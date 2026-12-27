@@ -13776,8 +13776,8 @@ Begin
    { unites presentes (bit 0 : A:, sans lire la disquette) }
    32 : KrnTaskCtl := GetLogicalDrives;
    { Gestionnaire des taches : 34 etat du systeme (P1 : 16 LongInt),
-     35 processus de l'entree P1 (P2 : 256 octets) ; 1 si l'entree est
-     un processus en cours }
+     35 processus de l'entree P1 (P2 : 256 octets ; P2+224 : classe de
+     priorite) ; 1 si l'entree est un processus en cours }
    34 : If P1 <> 0 Then
         Begin
           For K := 0 To 15 Do MemL[0:P1 + K * 4] := 0;
@@ -13863,8 +13863,23 @@ Begin
             MemL[0:P2 + 28] := Procs[P1].ImageSize;
             PutPStr(P2 + 32, Procs[P1].Name, 63);
             PutPStr(P2 + 96, Procs[P1].Path, 127);
+            { classe de priorite (1 temps libre, 2 normale, 3 temps critique,
+              4 serveur de premier plan ; HTOP : colonnes PRI et NI) }
+            MemL[0:P2 + 224] := Procs[P1].PrioCls;
             KrnTaskCtl := 1;
           End;
+   { 38 : classe de priorite du processus de PID P1 (HTOP, F7 et F8) :
+          P2 = 1 a 4 la change (0 : la lire seulement) ; rend la classe,
+          -1 si le processus n'existe pas }
+   38 : Begin
+          P := ProcBySerial(P1);
+          If (P < 0) Or Not Procs[P].Running Then KrnTaskCtl := -1
+          Else
+          Begin
+            If (P2 >= 1) And (P2 <= 4) Then Procs[P].PrioCls := P2;
+            KrnTaskCtl := Procs[P].PrioCls;
+          End;
+        End;
    { 100 : MAXWAIT= : rend les secondes ; P2 <> 0 : MemL[P2] = nombre de
            taches relancees (passees devant les autres) depuis le demarrage }
    100 : Begin

@@ -1,0 +1,88 @@
+/* LXDEMO.RC - ressources d'OS/2 de LXDEMO, programme LX (OS2PC -COS2LX)
+   Exemple de la commande RC d'OS2-Zero (demande 276).
+
+   Compiler et lier :    OS2PC -COS2LX LXDEMO.PAS LXDEMO.EXE
+                         RC LXDEMO.RC LXDEMO.EXE
+   Verifier :            RC /DUMP LXDEMO.RES
+   Variante :            RC -D SANS_POLICE LXDEMO.RC   (sans la police)
+
+   Montre : macros a parametres (#define F(a,b)), #if avec defined() et
+   une macro dans l'expression, #ifdef / #else, BITMAP d'un BMP de
+   Windows (converti au format d'OS/2 1.x), FONT d'une police .FNT de
+   Windows (convertie au format d'OS/2, repertoire FONTDIR ajoute),
+   ASSOCTABLE, et la liaison dans un executable LX. */
+
+#include <os2.h>
+#include "LXDEMO.H"
+
+#define VERSION        2
+#define BOUTON(texte, id, x)   PUSHBUTTON texte, id, x, 8, 60, 16
+#define TEXTE(t, y)            CTEXT t, -1, 10, y, 260, 10
+#define CHOIX(texte, id)       MENUITEM texte, id, MIS_TEXT, MIA_CHECKED
+
+#if VERSION >= 2 && defined(IDM_BITMAP) && IDM(13) == 113
+#define TITRE_APROPOS "A propos de LXDEMO (version 2)"
+#else
+#define TITRE_APROPOS "A propos de LXDEMO"
+#endif
+
+CODEPAGE 850
+
+ICON ID_LXDEMO RCDEMO.ICO
+
+BITMAP IDB_IMAGE LXDEMO.BMP
+
+#ifndef SANS_POLICE
+FONT IDF_BLOC LXDEMO.FNT
+#endif
+
+ASSOCTABLE IDA_ASSOC
+BEGIN
+  "Texte LXDEMO", "*.LXD", EAF_DEFAULTOWNER | EAF_REUSEICON, RCDEMO.ICO
+  "Plain Text",   "*.TXT", EAF_UNCHANGEABLE
+END
+
+MENU ID_LXDEMO
+BEGIN
+  SUBMENU "~Fichier", IDM_FICHIER
+  BEGIN
+    MENUITEM "~A propos de LXDEMO...\tF1", IDM_APROPOS
+    MENUITEM SEPARATOR
+    MENUITEM "~Quitter\tF3", IDM_QUITTER
+  END
+  SUBMENU "~Affichage", IDM_VUE
+  BEGIN
+    CHOIX("~Bitmap (BITMAP 10)", IDM_BITMAP)
+    CHOIX("~Police (FONT 20)", IDM_POLICE)
+    CHOIX("Table des ~associations (ASSOCTABLE 30)", IDM_ASSOC)
+  END
+END
+
+ACCELTABLE ID_LXDEMO
+BEGIN
+  VK_F1, IDM_APROPOS, VIRTUALKEY
+  VK_F3, IDM_QUITTER, VIRTUALKEY
+END
+
+DLGTEMPLATE IDD_APROPOS
+BEGIN
+  DIALOG TITRE_APROPOS, IDD_APROPOS, 30, 40, 280, 110, WS_VISIBLE,
+         FCF_TITLEBAR | FCF_SYSMENU | FCF_DLGBORDER
+  BEGIN
+    TEXTE("LXDEMO : programme LX d'OS/2 compil\x82 par OS2PC -COS2LX", 88)
+    TEXTE("Menu, touches, dialogue, cha\x8Cnes, bitmap, police et", 74)
+    TEXTE("table des associations : ressources li\x82\x65s par RC", 62)
+    TEXTE("dans l'ex\x82\x63utable LX (objet de ressources).", 50)
+    BOUTON("OK", DID_OK, 70)
+    BOUTON("Annuler", DID_CANCEL, 150)
+  END
+END
+
+STRINGTABLE
+BEGIN
+  IDS_TITRE,  "LXDEMO - ressources dans un ex\x82\x63utable LX"
+  IDS_BITMAP, "BITMAP 10 (BMP de Windows converti au format d'OS/2 1.x) :"
+  IDS_POLICE, "FONT 20 (police .FNT de Windows convertie) :"
+  IDS_ASSOC,  "ASSOCTABLE 30 :"
+  IDS_AIDE,   "F1 : A propos ; F3 : Quitter ; menu Affichage"
+END

@@ -1,0 +1,31 @@
+// THEME.SCS - @import d'un partiel, @media remontes, sortie compacte
+// Essayer : SASS THEME.SCS   puis   SASS /C THEME.SCS THEMEMIN.CSS
+
+@import "base";
+@import url("polices.css");
+
+.fenetre {
+  background: $fond;
+  color: $texte;
+  font-family: $police;
+  @include cadre($fond);
+  .barre-titre {
+    background: navy;
+    color: white;
+    @media print {
+      display: none;
+    }
+  }
+}
+
+@media screen and (min-width: 800px) {
+  .fenetre { width: 640px; }
+}
+
+@keyframes clignote {
+  from { opacity: 1; }
+  50% { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.curseur { animation: clignote 1s steps(1) infinite; }

@@ -12,6 +12,10 @@
 Program VOITURE;
 
 {$R-,S-,I-}
+{ optimiseur d'OS2PC (demande 278) : variables des boucles dans les
+  registres ESI, EDI, EBX, optimisations a lucarne ; les petites routines
+  appelees sans arret portent la directive Register }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 
 { Compilation : OS2PC VOITURE.PAS   (produit VOITURE.EXE)
 
@@ -147,11 +151,32 @@ Program VOITURE;
   Parametres : /SEED:n ; /VOITURE:n (modele 1 a 6) ; /KM:n (credit d'essai
   en km) ; /AUTO (demonstration :
   l'ordinateur conduit, pour les captures) ; /NOSOUND ; /BENCH (cadence
-  sur COM1) ; /TEST (essais sans fenetre, resultats sur le port serie
+  sur COM1) ; /BENCH:n (sans fenetre : n images de l'ordinateur au
+  volant, graine 12345 sauf /SEED:n ; temps de la simulation, de la vue
+  avant, de l'habitacle, du retroviseur et du tableau de bord, et
+  empreinte de l'image qui doit rester la meme d'une version a l'autre) ;
+  /TEST (essais sans fenetre, resultats sur le port serie
   COM1 : modeles, acceleration, vitesse de pointe, rapports et regime,
   boite automatique, distance, credit et fin de l'essai, collisions,
   sortie de route, police, essence, rendu de la vue, du retroviseur, du
-  volant et des cadrans, conduite par l'ordinateur). }
+  volant et des cadrans, conduite par l'ordinateur).
+
+  Optimisations (demande 278)
+  ---------------------------
+  La directive $OPTIMIZATION REGVAR,PEEPHOLE : variables des boucles dans
+  ESI, EDI et EBX. 33 petites routines portent la directive Register
+  (parametres dans EAX, EDX, ECX) : MinI, MaxI, AbsI, Clamp, Rnd, ISin,
+  ICos, ISqrt, RGB, Mix, RowA, Pix, GetPix, SegOfZ, RoadY, DZ, GX, GY,
+  GAng, TorqueAt, WheelRpm... Algorithmes, sans changer l'image : ISqrt
+  lit une table de 64 Ko pour N < 65536 (disques des cadrans et du
+  volant) ; chaque ligne de la route est remplie une seule fois, bande
+  par bande (herbe, bas-cote, bordure, route), au lieu de quatre
+  remplissages superposes ; le retroviseur calcule la colonne du
+  panorama une fois par colonne ; Text a l'echelle 1 dessine rangee par
+  rangee ; RingG sort ses carres des boucles. Mesure (/BENCH:1500, QEMU
+  -icount shift=1, mediane de 3) : 1500 images 20,1 -> 11,1 s (vue
+  avant 10,6 -> 6,1 s, tableau de bord 7,2 -> 3,7 s), total 25,6 ->
+  14,5 s, meme empreinte. }
 
 Const
   WM_CREATE = $0001; WM_SIZE = $0007; WM_COMMAND = $0020; WM_CONTROL = $0030; WM_PAINT = $0023;
@@ -482,33 +507,33 @@ Function DosQuerySysInfo(I0, I1, PBuf, Cb : LongInt) : LongInt; External 'DOSCAL
 Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
 Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
 
-Procedure WrB(A, V : LongInt);
+Procedure WrB(A, V : LongInt); Register;
 Var Q : PByte;
 Begin
   Q := Pointer(A);
   Q^ := V;
 End;
 
-Function RdB(A : LongInt) : LongInt;
+Function RdB(A : LongInt) : LongInt; Register;
 Var Q : PByte;
 Begin
   Q := Pointer(A);
   RdB := Q^;
 End;
 
-Procedure WrW(A, V : LongInt);
+Procedure WrW(A, V : LongInt); Register;
 Begin
   WrB(A, V And 255);
   WrB(A + 1, (V Shr 8) And 255);
 End;
 
-Procedure WrL(A, V : LongInt);
+Procedure WrL(A, V : LongInt); Register;
 Begin
   WrW(A, V And $FFFF);
   WrW(A + 2, (V Shr 16) And $FFFF);
 End;
 
-Function RdL(A : LongInt) : LongInt;
+Function RdL(A : LongInt) : LongInt; Register;
 Begin
   RdL := RdB(A) Or (RdB(A + 1) Shl 8) Or (RdB(A + 2) Shl 16) Or (RdB(A + 3) Shl 24);
 End;
@@ -568,50 +593,72 @@ Begin
   TStr := IStr(S Div 60) + ' min ' + R + ' s';
 End;
 
-Function Lo16(V : LongInt) : LongInt;
+Function Lo16(V : LongInt) : LongInt; Register;
 Begin
   Lo16 := V And $FFFF;
 End;
 
-Function Hi16(V : LongInt) : LongInt;
+Function Hi16(V : LongInt) : LongInt; Register;
 Begin
   Hi16 := (V Shr 16) And $FFFF;
 End;
 
-Function MinI(A, B : LongInt) : LongInt;
+Function MinI(A, B : LongInt) : LongInt; Register;
 Begin
   If A < B Then MinI := A Else MinI := B;
 End;
 
-Function MaxI(A, B : LongInt) : LongInt;
+Function MaxI(A, B : LongInt) : LongInt; Register;
 Begin
   If A > B Then MaxI := A Else MaxI := B;
 End;
 
-Function AbsI(A : LongInt) : LongInt;
+Function AbsI(A : LongInt) : LongInt; Register;
 Begin
   If A < 0 Then AbsI := -A Else AbsI := A;
 End;
 
-Function Clamp(V, A, B : LongInt) : LongInt;
+Function Clamp(V, A, B : LongInt) : LongInt; Register;
 Begin
   If V < A Then V := A;
   If V > B Then V := B;
   Clamp := V;
 End;
 
-Function Rnd(N : LongInt) : LongInt;
+Function Rnd(N : LongInt) : LongInt; Register;
 Begin
   Seed := (Seed * 1103515245 + 12345) And $7FFFFFFF;
   If N <= 0 Then Rnd := 0 Else Rnd := (Seed Shr 8) Mod N;
 End;
 
-Function ISqrt(N : LongInt) : LongInt;
+{ racine carree entiere (arrondie par defaut) ; de 0 a 65535 elle est lue
+  dans une table (demande 278 : les disques et les ellipses en demandent
+  une par ligne), au-dela calculee par la methode de Newton }
+Var
+  RacT : Array[0..65535] Of Byte;     { pas SqrT : ce serait Sqrt }
+
+Procedure InitSqrt;
+Var N, R : LongInt;
+Begin
+  R := 0;
+  For N := 0 To 65535 Do
+  Begin
+    While (R + 1) * (R + 1) <= N Do Inc(R);
+    RacT[N] := R;
+  End;
+End;
+
+Function ISqrt(N : LongInt) : LongInt; Register;
 Var X, Y : LongInt;
 Begin
   If N <= 0 Then
   Begin
     ISqrt := 0;
+    Exit;
+  End;
+  If N < 65536 Then
+  Begin
+    ISqrt := RacT[N];
     Exit;
   End;
   X := N;
@@ -625,12 +672,12 @@ Begin
 End;
 
 { sinus et cosinus x 16384 (A : 1024 pas par tour) }
-Function ISin(A : LongInt) : LongInt;
+Function ISin(A : LongInt) : LongInt; Register;
 Begin
   ISin := SinT[A And 1023];
 End;
 
-Function ICos(A : LongInt) : LongInt;
+Function ICos(A : LongInt) : LongInt; Register;
 Begin
   ICos := SinT[(A + 256) And 1023];
 End;
@@ -1064,7 +1111,7 @@ End;
 { Palette                                                               }
 { ==================================================================== }
 
-Procedure SetPal(I, C : LongInt);
+Procedure SetPal(I, C : LongInt); Register;
 Var A : LongInt;
 Begin
   Pal[I] := C;
@@ -1072,13 +1119,13 @@ Begin
   WrB(A, C And 255); WrB(A + 1, (C Shr 8) And 255); WrB(A + 2, (C Shr 16) And 255); WrB(A + 3, 0);
 End;
 
-Function RGB(R, G, B : LongInt) : LongInt;
+Function RGB(R, G, B : LongInt) : LongInt; Register;
 Begin
   RGB := (Clamp(R, 0, 255) Shl 16) Or (Clamp(G, 0, 255) Shl 8) Or Clamp(B, 0, 255);
 End;
 
 { melange de deux couleurs : T sur 256 }
-Function Mix(A, B, T : LongInt) : LongInt;
+Function Mix(A, B, T : LongInt) : LongInt; Register;
 Begin
   Mix := RGB(((A Shr 16) And 255) + (((B Shr 16) And 255) - ((A Shr 16) And 255)) * T Div 256,
              ((A Shr 8) And 255) + (((B Shr 8) And 255) - ((A Shr 8) And 255)) * T Div 256,
@@ -1202,12 +1249,12 @@ Begin
   ClX1 := MaxI(0, X1); ClY1 := MaxI(0, Y1); ClX2 := MinI(TgW - 1, X2); ClY2 := MinI(TgH - 1, Y2);
 End;
 
-Function RowA(Y : LongInt) : LongInt;
+Function RowA(Y : LongInt) : LongInt; Register;
 Begin
   RowA := TgA + (TgH - 1 - Y) * TgW;
 End;
 
-Procedure Pix(X, Y, C : LongInt);
+Procedure Pix(X, Y, C : LongInt); Register;
 Var Q : PByte;
 Begin
   If (X >= ClX1) And (X <= ClX2) And (Y >= ClY1) And (Y <= ClY2) Then
@@ -1217,7 +1264,7 @@ Begin
   End;
 End;
 
-Function GetPix(X, Y : LongInt) : LongInt;
+Function GetPix(X, Y : LongInt) : LongInt; Register;
 Var Q : PByte;
 Begin
   GetPix := 0;
@@ -1388,11 +1435,37 @@ Begin
   PFill16(C);
 End;
 
-{ texte avec la police 8 x 16 du VGA }
+{ texte avec la police 8 x 16 du VGA ; a l'echelle 1, la ligne et le
+  decoupage vertical sont calcules une fois par rangee (demande 278) }
 Procedure Text(X, Y : LongInt; S : String; C, Sc : LongInt);
-Var I, R, K, B : LongInt;
+Var I, R, K, B, Yr, Ra, Px : LongInt; Q : PByte;
 Begin
   If FontH = 0 Then Exit;
+  If Sc = 1 Then
+  Begin
+    For R := 0 To FontH - 1 Do
+    Begin
+      Yr := Y + R;
+      If (Yr < ClY1) Or (Yr > ClY2) Then Continue;
+      Ra := TgA + (TgH - 1 - Yr) * TgW;
+      For I := 1 To Length(S) Do
+      Begin
+        B := Font[Ord(S[I]) * FontH + R];
+        If B <> 0 Then
+          For K := 0 To 7 Do
+            If (B And ($80 Shr K)) <> 0 Then
+            Begin
+              Px := X + (I - 1) * 8 + K;
+              If (Px >= ClX1) And (Px <= ClX2) Then
+              Begin
+                Q := Pointer(Ra + Px);
+                Q^ := C;
+              End;
+            End;
+      End;
+    End;
+    Exit;
+  End;
   For I := 1 To Length(S) Do
     For R := 0 To FontH - 1 Do
     Begin
@@ -1449,7 +1522,7 @@ Var
   TrackSeed : LongInt;
 
 { lissage : T sur 1024 -> 0..1024 (debut et fin en douceur) }
-Function Smooth(T : LongInt) : LongInt;
+Function Smooth(T : LongInt) : LongInt; Register;
 Begin
   Smooth := T * T Div 1024 * (3072 - 2 * T) Div 1024;
 End;
@@ -1606,14 +1679,14 @@ Begin
 End;
 
 { numero du radar de police du segment S }
-Function PoliceIx(S : LongInt) : LongInt;
+Function PoliceIx(S : LongInt) : LongInt; Register;
 Var I : LongInt;
 Begin
   PoliceIx := 0;
   For I := 0 To NPol - 1 Do If PolZ[I] = S Then PoliceIx := I;
 End;
 
-Function SegOfZ(Z : LongInt) : LongInt;
+Function SegOfZ(Z : LongInt) : LongInt; Register;
 Begin
   Z := Z Mod TrackLen;
   If Z < 0 Then Z := Z + TrackLen;
@@ -1621,7 +1694,7 @@ Begin
 End;
 
 { altitude de la route a Z (cm) }
-Function RoadY(Z : LongInt) : LongInt;
+Function RoadY(Z : LongInt) : LongInt; Register;
 Var S, F : LongInt;
 Begin
   Z := Z Mod TrackLen;
@@ -1631,7 +1704,7 @@ Begin
 End;
 
 { ecart de Z a Z0 sur la boucle : -TrackLen/2 .. TrackLen/2 }
-Function DZ(Z, Z0 : LongInt) : LongInt;
+Function DZ(Z, Z0 : LongInt) : LongInt; Register;
 Var D : LongInt;
 Begin
   D := (Z - Z0) Mod TrackLen;
@@ -1644,7 +1717,7 @@ End;
 { Panoramas : ciel, nuages, montagnes, collines                         }
 { ==================================================================== }
 
-Procedure P1Pix(X, Y, C : LongInt);
+Procedure P1Pix(X, Y, C : LongInt); Register;
 Begin
   If (Y >= 0) And (Y < HZ + 8) Then Pan1[Y * 1024 + (X And 1023)] := C;
 End;
@@ -2131,12 +2204,18 @@ Begin
 End;
 
 { fond du retroviseur : panorama vu vers l'arriere, inverse par le miroir }
+Var
+  MPx : Array[0..BW - 1] Of LongInt;
+
 Procedure DrawMirrorSky;
 Var Y, X, Py, Px, O1, O2, R, C, Cx, Hy : LongInt;
 Begin
   O1 := ((BgAng Div 256) Mod 1024 + 1024) Mod 1024;
   O2 := ((BgAng * 3 Div 512) Mod 1024 + 1024) Mod 1024;
   Cx := O1 + 288 + 1257;
+  { demande 278 : la colonne du panorama ne depend que de X : calculee
+    une fois par colonne au lieu d'une fois par point }
+  For X := VX1 To VX2 Do MPx[X] := Cx - (X - VCtr) * FK Div VK;
   For Y := VY1 To VY2 Do
   Begin
     R := (BH - 1 - Y) * BW;
@@ -2150,7 +2229,7 @@ Begin
     Hy := Py - (HZ - 40);
     For X := VX1 To VX2 Do
     Begin
-      Px := Cx - (X - VCtr) * FK Div VK;
+      Px := MPx[X];
       C := 0;
       If Hy >= 0 Then C := Pan2[Hy * 1024 + ((Px - O1 + O2) And 1023)];
       If C = 0 Then C := Pan1[Py * 1024 + (Px And 1023)];
@@ -2181,10 +2260,26 @@ Begin
     Xc := X2 + (X1 - X2) * T Div 1024;
     W := W2 + (W1 - W2) * T Div 1024;
     Rb := W Div 8 + 1; Sh := W Div 4; Lw := W Div 40;
-    RowFill(Y, VX1, VX2, CGr);
-    RowFill(Y, Xc - W - Rb - Sh, Xc + W + Rb + Sh, CSh);
-    RowFill(Y, Xc - W - Rb, Xc + W + Rb, CRu);
-    RowFill(Y, Xc - W, Xc + W, CRo);
+    If W >= 0 Then
+    Begin
+      { demande 278 : les bandes sont emboitees (herbe, bas-cote, bordure,
+        route) : chaque point est ecrit une fois, de gauche a droite, au
+        lieu de quatre remplissages superposes ; meme image }
+      RowFill(Y, VX1, Xc - W - Rb - Sh - 1, CGr);
+      RowFill(Y, Xc - W - Rb - Sh, Xc - W - Rb - 1, CSh);
+      RowFill(Y, Xc - W - Rb, Xc - W - 1, CRu);
+      RowFill(Y, Xc - W, Xc + W, CRo);
+      RowFill(Y, Xc + W + 1, Xc + W + Rb, CRu);
+      RowFill(Y, Xc + W + Rb + 1, Xc + W + Rb + Sh, CSh);
+      RowFill(Y, Xc + W + Rb + Sh + 1, VX2, CGr);
+    End
+    Else
+    Begin
+      RowFill(Y, VX1, VX2, CGr);
+      RowFill(Y, Xc - W - Rb - Sh, Xc + W + Rb + Sh, CSh);
+      RowFill(Y, Xc - W - Rb, Xc + W + Rb, CRu);
+      RowFill(Y, Xc - W, Xc + W, CRo);
+    End;
     If W > 6 Then
     Begin
       RowFill(Y, Xc - W + Lw + 1, Xc - W + Lw * 2 + 1, CLn);
@@ -2428,39 +2523,40 @@ Var
   WheelRim : Array[0..WRWd * WRH - 1] Of Byte;
   TachMax, SpdMax : LongInt;
 
-Function DashTop(X : LongInt) : LongInt;
+Function DashTop(X : LongInt) : LongInt; Register;
 Begin
   DashTop := 200 + (X - 288) * (X - 288) * 22 Div 82944;
 End;
 
 { angle d'une aiguille : -120 a +120 degres (1024 pas par tour) }
-Function GAng(V, Mx : LongInt) : LongInt;
+Function GAng(V, Mx : LongInt) : LongInt; Register;
 Begin
   V := Clamp(V, 0, Mx);
   GAng := -341 + V * 682 Div Mx;
 End;
 
-Function GX(Cx, A, R : LongInt) : LongInt;
+Function GX(Cx, A, R : LongInt) : LongInt; Register;
 Begin
   GX := Cx + ISin(A) * R Div 16384;
 End;
 
-Function GY(Cy, A, R : LongInt) : LongInt;
+Function GY(Cy, A, R : LongInt) : LongInt; Register;
 Begin
   GY := Cy - ICos(A) * R Div 16384;
 End;
 
 Procedure RingG(Cx, Cy, R1, R2 : LongInt; Lt : Boolean);
-Var X, Y, D, C : LongInt;
+Var X, Y, D, C, Q1, Q2, Dv : LongInt;
 Begin
+  Q1 := R1 * R1; Q2 := R2 * R2; Dv := R2 * 2;       { hors des boucles (demande 278) }
   For Y := -R2 To R2 Do
     For X := -R2 To R2 Do
     Begin
       D := X * X + Y * Y;
-      If (D <= R2 * R2) And (D >= R1 * R1) Then
+      If (D <= Q2) And (D >= Q1) Then
       Begin
         { chrome : clair en haut a gauche, sombre en bas a droite }
-        C := (Y + X Div 2) * 4 Div (R2 * 2) ;
+        C := (Y + X Div 2) * 4 Div Dv;
         If Lt Then C := P_BEZ + Clamp(2 - C, 0, 3) Else C := P_DASH + Clamp(1 - C, 0, 3);
         Pix(Cx + X, Cy + Y, C);
       End;
@@ -3149,7 +3245,7 @@ Var
 
 { couple a un regime (N.m) : courbe passant par le ralenti, le couple
   maximal, la puissance maximale, le regime maximal }
-Function TorqueAt(R : LongInt) : LongInt;
+Function TorqueAt(R : LongInt) : LongInt; Register;
 Var Tr, Pr, Mr : LongInt;
 Begin
   Tr := ModTRpm[Model]; Pr := ModPRpm[Model]; Mr := ModMaxRpm[Model];
@@ -3160,7 +3256,7 @@ Begin
   Else TorqueAt := TqEnd * 6 Div 10;
 End;
 
-Function WheelRpm(G : LongInt) : LongInt;
+Function WheelRpm(G : LongInt) : LongInt; Register;
 Begin
   If (G < 1) Or (G > ModGears[Model]) Then WheelRpm := 0
   Else WheelRpm := (Vmm Div 64) * RpmK[G] Div 1024;
@@ -5242,8 +5338,89 @@ Begin
   For K := 0 To 256 * FontH - 1 Do Font[K] := RdB(P + K);
 End;
 
+
+{ ==================================================================== }
+{ Mesure du calcul (/BENCH:n) : resultats sur COM1                      }
+{ ==================================================================== }
+{ Sans fenetre ni attente : l'ordinateur conduit la Vento GT (boite
+  automatique, circulation et police, graine fixe) pendant N pas de jeu ;
+  chaque pas est suivi du dessin complet de l'image (vue avant, habitacle,
+  retroviseur, tableau de bord). Le programme ecrit le temps de chaque
+  partie et une empreinte des images : deux versions du programme
+  doivent donner la meme empreinte. (/BENCH seul mesure la cadence dans
+  la fenetre, recopie comprise.) }
+
+Function HexL(V : LongInt) : String;
+Const Hx : String[16] = '0123456789ABCDEF';
+Var S : String; K : LongInt;
+Begin
+  S := '';
+  For K := 7 DownTo 0 Do S := S + Hx[((V Shr (K * 4)) And 15) + 1];
+  HexL := S;
+End;
+
+Function FbSum : LongInt;
+Var I, S : LongInt; P : PLong;
+Begin
+  S := 0;
+  P := @Fb;
+  For I := 0 To SizeOf(Fb) Div 4 - 1 Do
+  Begin
+    S := S * 31 + P^;
+    P := Pointer(LongInt(P) + 4);
+  End;
+  FbSum := S;
+End;
+
+Procedure RunBench(N : LongInt);
+Var K, T, TAll, TSim, TFront, TCock, TMir, TDash, Sum : LongInt;
+Begin
+  TAll := NowMs;
+  Log('VOITURE /BENCH:' + IStr(N) + ' : mesure du calcul (graine ' + IStr(Seed) + ')');
+  If FontH = 0 Then Log('  (police VGA absente : textes non dessines)');
+  T := NowMs;
+  ComputeAccel;
+  GearBox := BX_AUTO; AutoAll := 1; PoliceOn := 1; Traffic := 1; CreditKm := 40;
+  SetModel(3);
+  Target(LongInt(@Fb), BW, BH);
+  ResetCar;
+  InitTraffic;
+  Paused := 0; State := S_DRIVE;
+  Log('BENCH preparation : ' + IStr(NowMs - T) + ' ms');
+  TSim := 0; TFront := 0; TCock := 0; TMir := 0; TDash := 0; Sum := 0;
+  For K := 1 To N Do
+  Begin
+    T := NowMs;
+    GameStep;
+    TSim := TSim + NowMs - T;
+    T := NowMs;
+    FlashPh := (Tick Div 3) And 1;
+    RenderFront;
+    TFront := TFront + NowMs - T;
+    T := NowMs;
+    Overlay;
+    TCock := TCock + NowMs - T;
+    T := NowMs;
+    RenderMirror;
+    TMir := TMir + NowMs - T;
+    T := NowMs;
+    If CrackT > 0 Then DrawCrack;
+    DrawBanners;
+    DrawDash;
+    TDash := TDash + NowMs - T;
+    Sum := Sum * 7 + FbSum;
+  End;
+  Log('BENCH ' + IStr(N) + ' images : ' + IStr(TSim + TFront + TCock + TMir + TDash) + ' ms (simulation ' + IStr(TSim) +
+      ', vue avant ' + IStr(TFront) + ', habitacle ' + IStr(TCock) + ', retroviseur ' + IStr(TMir) + ', tableau de bord ' +
+      IStr(TDash) + ')');
+  Log('BENCH ' + DStr(DistCm Div 10000) + ' km, ' + IStr(Vmm * 36 Div 10000) + ' km/h, accidents ' + IStr(Accidents) +
+      ', contraventions ' + IStr(Tickets) + ', empreinte ' + HexL(Sum));
+  Log('VOITURE /BENCH : total ' + IStr(NowMs - TAll) + ' ms');
+End;
+
 Var
-  Flg, Sw, Sh, FrW, FrH, M, K, E, X, Y : LongInt;
+  Flg, Sw, Sh, FrW, FrH, M, K, E, X, Y, BenchN : LongInt;
+  SeedArg : Boolean;
   Dt : Array[0..15] Of Byte;
   Rc : Array[0..3] Of LongInt;
   S : String;
@@ -5263,7 +5440,7 @@ BEGIN
   PadActive := 0; PadSteer := 0; PadThr := 0; PadBrk := 0; PadHorn := 0;
   FpsN := 0; FpsT0 := 0; ForceAll := 1; LastWheelA := -9999; LastTachA := -9999; LastSpdA := -9999; LastGear := -1;
   LastFuel := -1; DirtyWheel := 0; DirtyGauges := 0; DirtyLcd := 0; DirtyLever := 0;
-  PolCar := -1; NPol := 0;
+  PolCar := -1; NPol := 0; BenchN := 0; SeedArg := False;
   For K := 0 To 4 Do KeyT[K] := 0;
   For K := 0 To 255 Do Remap[K] := K;
   For K := 0 To MaxCar - 1 Do CarOn[K] := 0;
@@ -5271,7 +5448,11 @@ BEGIN
   Begin
     S := ParamStr(K);
     For E := 1 To Length(S) Do S[E] := UpCase(S[E]);
-    If (Length(S) > 6) And (Copy(S, 1, 6) = '/SEED:') Then Val(Copy(S, 7, 20), Seed, E);
+    If (Length(S) > 6) And (Copy(S, 1, 6) = '/SEED:') Then
+    Begin
+      Val(Copy(S, 7, 20), Seed, E);
+      SeedArg := True;
+    End;
     If (Length(S) > 9) And (Copy(S, 1, 9) = '/VOITURE:') Then
     Begin
       Val(Copy(S, 10, 20), M, E);
@@ -5285,9 +5466,16 @@ BEGIN
     If S = '/AUTO' Then AutoAll := 1;
     If S = '/NOSOUND' Then SoundOn := 0;
     If S = '/BENCH' Then BenchOn := 1;
+    If (Length(S) > 7) And (Copy(S, 1, 7) = '/BENCH:') Then
+    Begin
+      Val(Copy(S, 8, 20), BenchN, E);
+      If (E <> 0) Or (BenchN < 1) Then BenchN := 1000;
+    End;
     If S = '/TEST' Then TestMode := 1;
   End;
+  If (BenchN > 0) And Not SeedArg Then Seed := 12345;
   InitSin;
+  InitSqrt;
   LoadFont;
   InitPal;
   InitDark;
@@ -5297,6 +5485,12 @@ BEGIN
   If TestMode <> 0 Then
   Begin
     RunTests;
+    Halt(0);
+  End;
+  If BenchN > 0 Then
+  Begin
+    SoundOn := 0;
+    RunBench(BenchN);
     Halt(0);
   End;
   ComputeAccel;

@@ -2252,7 +2252,7 @@ GIT status
 GIT commit -a -m "Correction"
 :exmp.
 :p.Tapez :hp2.GIT /?:ehp2. pour l'aide compl&eg.te.
-:p.Voir aussi : :link reftype=hd refid=C_SVN.SVN:elink..
+:p.Voir aussi : :link reftype=hd refid=C_SVN.SVN:elink., :link reftype=hd refid=C_LAZYGIT.LAZYGIT:elink..
 :h2 res=170 id=C_GRAFTABL.GRAFTABL
 :i1.GRAFTABL
 :p.:hp2.GRAFTABL:ehp2. (commande externe)
@@ -2311,6 +2311,8 @@ GREP -r -i "OS2-Zero" C&colon.\DOCS
 :i1.WinHelp
 :i1.compilateur d'aide
 :i1.fichier .HLP
+:i1.WinHelp 4
+:i1.KWBTREE
 :p.:hp2.HC:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
 :xmp.
@@ -2333,11 +2335,16 @@ HC /DUMP fichier.HLP
 :pd.plus d'informations ; mode verbeux ; mode silencieux
 :pt.:hp2./T:ehp2.
 :pd.statistiques et temps de compilation
+:pt.:hp2./W30, /W31:ehp2.
+:pd.produire un fichier WinHelp 3.0 (sans compression) ; WinHelp 3.1 (d&ea.faut)
+:pt.:hp2./W4, /4:ehp2.
+:pd.produire un fichier WinHelp 4.0 (Windows 95) ; sans option, VERSION= de [OPTIONS], sinon WinHelp 4 si le projet a une ligne HCW= (Help Workshop), sinon 3.1
 :pt.:hp2./DUMP:ehp2.
-:pd.v&ea.rifier un .HLP &colon. en-t&ec.te, r&ea.pertoire interne (arbre B), fichiers internes, sommes CRC-32
+:pd.v&ea.rifier un .HLP &colon. en-t&ec.te, version de WinHelp et enregistrements de |SYSTEM, r&ea.pertoire interne (arbre B), fichiers internes, sommes CRC-32, contr&oc.le de chaque arbre B, liste de l'index des mots-cl&ea.s K et A
 :eparml.
 :p.:hp7.Description:ehp7.
-:p.Compilateur d'aide WinHelp 3.x (clone du Microsoft Help Compiler), port&ea. du d&ea.p&oc.t DEV-COOLS. Le projet .HPJ (format INI &colon. [OPTIONS], [FILES], [MAP], [ALIAS], [BITMAPS], [CONFIG]) cite les sources .RTF ; chaque topic finit par \page et ses notes de bas de page donnent le contexte (#), le titre ($) et les mots-cl&ea.s (K). HC &ea.crit projet.HLP &colon. fichiers internes |SYSTEM, |TOPIC (compression LZ77 de WinHelp), |CONTEXT, |CTXOMAP et |TTLBTREE ; les mots-cl&ea.s (K) sont compt&ea.s mais l'index |KWBTREE n'est pas &ea.crit. Exemples dans C&colon.\HC.
+:p.Compilateur d'aide WinHelp 3.x (clone du Microsoft Help Compiler), port&ea. du d&ea.p&oc.t DEV-COOLS. Le projet .HPJ (format INI &colon. [OPTIONS], [FILES], [MAP], [ALIAS], [BITMAPS], [CONFIG]) cite les sources .RTF ; chaque topic finit par \page et ses notes de bas de page donnent le contexte (#), le titre ($) et les mots-cl&ea.s (K). HC &ea.crit projet.HLP &colon. fichiers internes |SYSTEM, |TOPIC (compression LZ77 de WinHelp), |CONTEXT, |CTXOMAP, |TTLBTREE et l'index des mots-cl&ea.s |KWBTREE, |KWDATA, |KWMAP. Exemples dans C&colon.\HC.
+:p.:hp2.Nouveau (demande 277).:ehp2. Les mots-cl&ea.s K forment l'index de WinHelp &colon. |KWBTREE est un arbre B de pages de 2048 octets (plusieurs pages feuilles et des pages d'index si l'index est grand), |KWDATA la liste des topics de chaque mot-cl&ea., |KWMAP la liste des pages feuilles. |CONTEXT (avec les contextes de [ALIAS]) et |TTLBTREE sont aussi de vrais arbres B. HC produit WinHelp 3.0, 3.1 ou 4.0 (Windows 95) &colon. en WinHelp 4, |SYSTEM version 33 avec LCID=, CHARSET=, DEFFONT=, INDEX_SEPARATORS=, CNT=, les mots-cl&ea.s A (ALink &colon. |AWBTREE, |AWDATA, |AWMAP) et le fichier de contenu &colon. la section [CONTENTS] du projet est &ea.crite dans projet.CNT. [WINDOWS], [CONFIG] et CITATION= donnent leurs enregistrements de |SYSTEM. Non pris en charge &colon. compression de phrases (Hall), |FONT, [MACROS].
 :p.:hp7.Code de sortie:ehp7.
 :p.0 r&ea.ussite (/DUMP &colon. fichier valide), 1 erreurs dans le projet (/DUMP &colon. anomalie), 2 ligne de commande, projet introuvable ou arr&ec.t par /E.
 :p.:hp7.Exemple:ehp7.
@@ -2345,6 +2352,9 @@ HC /DUMP fichier.HLP
 CD C&colon.\HC
 HC /V /T EXEMPLE.HPJ
 HC /DUMP EXEMPLE.HLP
+HC /T CMDINDEX.HPJ
+HC /DUMP CMDINDEX.HLP
+HC /W4 AIDE95.HPJ
 :exmp.
 :p.Tapez :hp2.HC /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_RC.RC:elink..
@@ -2364,6 +2374,54 @@ HOST www.gladir.com
 :exmp.
 :p.Tapez :hp2.HOST (sans param&eg.tre):ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_PING.PING:elink., :link reftype=hd refid=C_IPCONFIG.IPCONFIG:elink..
+:h2 res=3790 id=C_HTOP.HTOP
+:i1.HTOP
+:i1.processus
+:i1.htop
+:i1.priorit&ea.
+:p.:hp2.HTOP:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+HTOP [-d d&ea.lai] [-s colonne] [-u [utilisateur]] [-p pid[,pid...]]
+     [-t] [-C] [-F filtre] [--readonly]
+HTOP -h | -v | /TEST
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.-d d&ea.lai:ehp2.
+:pd.temps entre deux mesures, en dixi&eg.mes de seconde (15 &colon. 1,5 s)
+:pt.:hp2.-s colonne:ehp2.
+:pd.colonne du tri &colon. PID, PPID, USER, PRIORITY, NICE, M_VIRT, M_RESIDENT, M_SHARE, STATE, PERCENT_CPU, PERCENT_MEM, TIME, NLWP, SESSION, COMM (ou CPU%, MEM%, TIME+...)
+:pt.:hp2.-u [nom]:ehp2.
+:pd.seulement les processus de cet utilisateur (sans nom &colon. celui de la session)
+:pt.:hp2.-p pid,...:ehp2.
+:pd.seulement ces processus
+:pt.:hp2.-t:ehp2.
+:pd.vue arborescente (parent et enfants)
+:pt.:hp2.-C:ehp2.
+:pd.monochrome (--no-color)
+:pt.:hp2.-F texte:ehp2.
+:pd.filtre sur le nom du programme
+:pt.:hp2.--readonly:ehp2.
+:pd.ni signal, ni changement de priorit&ea.
+:pt.:hp2./TEST:ehp2.
+:pd.une mesure, l'&ea.cran rendu en texte sur la sortie et des essais (console s&ea.rie)
+:pt.:hp2.-h, /?:ehp2.
+:pd.aide ; :hp2.-v:ehp2. version
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Visualiseur interactif des processus en mode texte, &ag. la fa&cc.on de htop (Linux) &colon. en haut une jauge du processeur (vert les programmes, rouge le noyau), de la m&ea.moire et de l'&ea.change, le nombre de t&ac.ches et de fils, la charge moyenne (1, 5 et 15 minutes) et le temps depuis le d&ea.marrage ; puis la liste des processus (PID, USER, PRI, NI, VIRT, RES, SHR, S, CPU%, MEM%, TIME+, Commande), rafra&ic.chie toutes les 1,5 s.
+:p.HTOP fonctionne en session plein &ea.cran, dans une fen&ec.tre OS/2 et dans un terminal SSH (Serveur SSH) ou sur la console s&ea.rie COM1 &colon. il y &ea.crit l'&ea.cran en s&ea.quences ANSI. La taille d'un terminal se donne par les variables COLUMNS et LINES (80 x 25 par d&ea.faut).
+:p.Touches &colon. fl&eg.ches, Pg.pr&ea.c., Pg.suiv., D&ea.but, Fin choisir un processus ; F1 aide ; F2 configuration (gard&ea.e dans C&colon.\HTOP.CFG) ; F3 ou / chercher ; F4 ou \ filtrer ; F5 ou t arbre ; F6 trier (P, M, T, N, I) ; F7 et F8 priorit&ea. (Nice - et Nice +) ; F9 ou k envoyer un signal (le processus est arr&ec.t&ea.) ; Espace marquer ; u utilisateur ; K noyau ; Z pause ; F10 ou q quitter.
+:p.OS2-Zero n'a pas d'utilisateurs Unix ni de fichier d'&ea.change &colon. USER est l'utilisateur SSH (sessions du Serveur SSH), system (noyau) ou root ; l'&ea.change vaut 0 ; NI est la classe de priorit&ea. d'OS/2 (temps libre 19, normale 0, serveur de premier plan -10, temps critique -20).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+HTOP
+HTOP -t -d 30
+HTOP -s PERCENT_MEM -u essai
+:exmp.
+:p.Tapez :hp2.HTOP -h:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_MEM.MEM:elink., :link reftype=hd refid=C_HOST.HOST:elink..
 :h2 res=173 id=C_IFCONFIG.IFCONFIG
 :i1.IFCONFIG
 :i1.interface r&ea.seau
@@ -2458,6 +2516,40 @@ LABEL [unit&ea.&colon.][nom]
 :p.:hp7.Description:ehp7.
 :p.Affiche ou change le nom de volume d'une unit&ea..
 :p.Voir aussi : :link reftype=hd refid=C_VOL.VOL:elink., :link reftype=hd refid=C_FORMAT.FORMAT:elink..
+:h2 res=3797 id=C_LAZYGIT.LAZYGIT
+:i1.LAZYGIT
+:i1.Zero Lazygit
+:i1.gestion de versions
+:p.:hp2.LAZYGIT:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+LAZYGIT [chemin] [-p chemin] [-h] [-v]
+LAZYGIT /TEST [/KEYS&colon.touches]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=24 break=fit compact.
+:pt.:hp2.chemin, -p chemin:ehp2.
+:pd.dossier du d&ea.p&oc.t git (sinon le dossier courant ; --path chemin est accept&ea. aussi)
+:pt.:hp2.-h, --help, /?:ehp2.
+:pd.aide
+:pt.:hp2.-v, --version:ehp2.
+:pd.version
+:pt.:hp2./TEST:ehp2.
+:pd.essai &colon. &ea.crit l'&ea.tat des panneaux et l'&ea.cran 80 x 25 en texte puis quitte
+:pt.:hp2./KEYS&colon.touches:ehp2.
+:pd.touches simul&ea.es pendant /TEST (~E Entr&ea.e, ~X &Ea.chap, ~_ espace, ~T Tab, ~U ~D ~L ~R fl&eg.ches)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Zero Lazygit &colon. interface texte de git en panneaux, dans l'esprit de lazygit (r&ea.alisation propre). &Ag. gauche, les panneaux Statut, Fichiers (arbres de travail, sous-modules), Branches (distants, &ea.tiquettes), Commits (reflog) et Remise ; &ag. droite, les diff&ea.rences en couleurs et le journal des commandes git ex&ea.cut&ea.es.
+:p.Touches &colon. 1 &ag. 5 et Tab choisissent le panneau ; espace indexe un fichier ou extrait une branche ; c valide ; Entr&ea.e indexe par lignes ; M fusionne, r rebase ; g remet &ag. z&ea.ro ; C et V copient et collent des commits (cherry-pick) ; s, f, r, d &colon. squash, fixup, reformuler, supprimer un commit ; p tire, P pousse, f r&ea.cup&eg.re ; z annule par le reflog ; / filtre ; ? donne tous les raccourcis ; x le menu du panneau ; q quitte.
+:p.Fonctionne en plein &ea.cran, dans une fen&ec.tre OS/2 et dans une session SSH (s&ea.quences ANSI). Utilise :link reftype=hd refid=C_GIT.GIT:elink. (option --stderr-to-stdout).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+LAZYGIT
+LAZYGIT D&colon.\DEPOT
+LAZYGIT /TEST
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_GIT.GIT:elink..
 :h2 res=179 id=C_LHICE.LHICE
 :i1.LHICE
 :i1.archives ICE
@@ -3296,7 +3388,7 @@ RC /DUMP fichier.RES
 :pt.:hp2.-i rep, -I<rep>:ehp2.
 :pd.r&ea.pertoire des fichiers inclus (#include, RCINCLUDE)
 :pt.:hp2.-d sym, -D<sym>[=val]:ehp2.
-:pd.d&ea.finir un symbole du pr&ea.processeur ; /u<sym> le retire
+:pd.d&ea.finir un symbole du pr&ea.processeur (aussi /D sym=val, une macro) ; /u<sym> le retire
 :pt.:hp2.-r:ehp2.
 :pd.compiler seulement, sans lier au programme
 :pt.:hp2.-x:ehp2.
@@ -3310,6 +3402,9 @@ RC /DUMP fichier.RES
 :p.Compilateur de ressources d'OS/2 et de Windows, port&ea. du d&ea.p&oc.t DEV-COOLS. Cible OS/2 &colon. ICON, POINTER, BITMAP, FONT, MENU (SUBMENU, MENUITEM, MIS_*, MIA_*), DLGTEMPLATE et DIALOG avec tous les contr&oc.les de PM (CONTROL, WINDOW, FRAME, PRESPARAMS, CTLDATA), STRINGTABLE, MESSAGETABLE, ACCELTABLE, RCDATA, RESOURCE, HELPTABLE, HELPSUBTABLE, DLGINCLUDE, CODEPAGE et RCINCLUDE ; les symboles FCF_*, WS_*, DT_*, BS_*, ES_*... sont connus sans os2.h. Cible Windows &colon. MENU/POPUP, DIALOG(EX), STRINGTABLE, ACCELERATORS, VERSIONINFO, ICON, CURSOR, BITMAP, RCDATA, MANIFEST... en .RES 16 ou 32 bits.
 :p.Sans /OS2 ni /WIN, RC lit le script et compte les mots propres &ag. chaque syst&eg.me (DLGTEMPLATE, SUBMENU, ACCELTABLE, MIS_, FCF_, <os2.h>... pour OS/2 ; POPUP, ACCELERATORS, VERSIONINFO, CAPTION, STYLE, <windows.h>... pour Windows) &colon. OS/2 doit l'emporter, sinon la cible est Windows.
 :p.Avec un programme .EXE en second param&eg.tre, RC compile le .RES puis le lie au programme (section .rsrc du PE produit par OS2PC) &colon. WinLoadString, WinLoadMenu, WinDlgBox, FCF_MENU, FCF_ACCELTABLE et DosGetResource le trouvent ensuite. Exemples dans C&colon.\RC (RCDEMO &colon. menu, touches, dialogue, cha&ic.nes et ic&oc.ne).
+:p.Nouveau (demande 276) &colon. le programme peut aussi &ec.tre un ex&ea.cutable LX (OS2PC -COS2LX, ou un LX d'OS/2) &colon. RC ajoute un objet de ressources et remplit la table des ressources de l'en-t&ec.te LX, comme le RC d'IBM ; un NE d'OS/2 1.x est refus&ea.. Exemple &colon. LXDEMO (C&colon.\RC\LXDEMO.RC, LXDEMO.PAS).
+:p.Nouveau (demande 276) &colon. pr&ea.processeur complet &colon. #define &ag. expression ou &ag. cha&ic.ne, macros &ag. param&eg.tres #define F(a,b) (avec #a et a ## b), #undef, #if et #elif avec defined() et des macros, #ifdef, #ifndef, #else, #endif, #include "x.h" ; constantes d'OS/2 pr&ea.d&ea.finies en cible OS/2, celles de Windows (IDOK, WS_*, DS_*...) en cible Windows.
+:p.Nouveau (demande 276) &colon. ASSOCTABLE id BEGIN "nom", "filtre", drapeaux [, ic&oc.ne] ... END (type 17 ; EAF_DEFAULTOWNER, EAF_UNCHANGEABLE, EAF_REUSEICON). BITMAP &colon. un BMP de Windows (1 &ag. 32 bits, RLE4, RLE8) est converti au format d'OS/2 1.x ; un bitmap d'OS/2 passe tel quel. FONT &colon. une police .FNT de Windows 2.0 ou 3.0 (matricielle) est convertie au format des polices d'OS/2 ; une police d'OS/2 passe telle quelle ; RC ajoute le r&ea.pertoire des polices (FONTDIR). /DUMP d&ea.taille les BITMAP, FONT, FONTDIR et ASSOCTABLE.
 :p.:hp7.Code de sortie:ehp7.
 :p.0 succ&eg.s (/DUMP &colon. .RES valide), 1 erreur de compilation ou de liaison (/DUMP &colon. anomalie), 2 ligne de commande ou fichier introuvable.
 :p.:hp7.Exemple:ehp7.
@@ -3319,6 +3414,8 @@ RC RCDEMO.RC
 RC /DUMP RCDEMO.RES
 RC RCDEMO.RC RCDEMO.EXE
 RC -16 WINDEMO.RC
+RC LXDEMO.RC LXDEMO.EXE
+RC -D SANS_POLICE LXDEMO.RC
 :exmp.
 :p.Tapez :hp2.RC /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_HC.HC:elink., :link reftype=hd refid=C_LINK.LINK:elink..
@@ -3444,6 +3541,48 @@ RUSTC /T&colon.WIN -o COLLECT.EXE COLLECT.RS
 :exmp.
 :p.Tapez :hp2.RUSTC /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_CPPC.CPPC:elink., :link reftype=hd refid=C_CSC.CSC:elink..
+:h2 res=3774 id=C_SASS.SASS
+:i1.SASS
+:i1.SCSS
+:i1.CSS
+:i1.feuille de style
+:p.:hp2.SASS:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+SASS [options] entree.scss [sortie.css | -]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.sortie.css:ehp2.
+:pd.fichier CSS (d&ea.faut &colon. nom de l'entr&ea.e avec .css) ; :hp2.-:ehp2. &ea.crit le CSS &ag. l'&ea.cran
+:pt.:hp2./C, /COMPRESSED:ehp2.
+:pd.CSS compact (aussi --style compressed)
+:pt.:hp2./E, /EXPANDED:ehp2.
+:pd.CSS lisible, une d&ea.claration par ligne (d&ea.faut ; aussi --style expanded)
+:pt.:hp2./I&colon.chemin, -I chemin:ehp2.
+:pd.r&ea.pertoire de plus pour @import (8 au plus)
+:pt.:hp2./STDOUT:ehp2.
+:pd.CSS &ag. l'&ea.cran (comme la sortie -)
+:pt.:hp2./NOLOGO, /Q:ehp2.
+:pd.sans banni&eg.re ; silencieux (ni banni&eg.re ni ligne OK)
+:pt.:hp2./V, --version:ehp2.
+:pd.version
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur de feuilles de style SCSS (syntaxe de Sass) vers CSS, port&ea. du d&ea.p&oc.t DEV-COOLS. SASS comprend les variables ($nom, !default, !global), l'imbrication des r&eg.gles et la r&ea.f&ea.rence au parent (&amp.&colon.hover, &amp.__element), les propri&ea.t&ea.s imbriqu&ea.es, l'interpolation #{...}, @mixin et @include (param&eg.tres par d&ea.faut et nomm&ea.s, bloc @content), @function et @return, @extend et les %substituts, @if, @else if, @else, @for, @each (listes et tables), @while, @import (fichier, .scss, .scs, _partiel), @at-root, @debug, @warn et @error.
+:p.Les r&eg.gles @media, @supports, @keyframes, @font-face... sont recopi&ea.es ; un @media plac&ea. dans une r&eg.gle remonte autour du s&ea.lecteur. Op&ea.rations + - * / % avec les unit&ea.s (la barre / reste un s&ea.parateur CSS, comme dans font&colon. 12px/1.5, sauf avec une variable, une fonction ou entre parenth&eg.ses), comparaisons, and, or, not. Fonctions de couleur (lighten, darken, saturate, desaturate, adjust-hue, mix, rgba, hsl, invert, grayscale, complement...), de nombres (percentage, round, ceil, floor, min, max, div...), de cha&ic.nes, de listes (length, nth, join, index) et de tables (map-get, map-keys). Les commentaires /* */ sont gard&ea.s en sortie lisible, /*! */ aussi en sortie compacte.
+:p.Non pris en charge &colon. la syntaxe indent&ea.e (.sass), les modules (@use ... as et @forward se comportent comme @import) et l'arithm&ea.tique des couleurs ; une valeur ou un s&ea.lecteur fait au plus 255 caract&eg.res. Exemples dans C&colon.\SASS (fichiers .SCS, partiel _BASE.SCS).
+:p.:hp7.Code de sortie:ehp7.
+:p.0 r&ea.ussite (avec ou sans avertissements), 1 erreurs dans la feuille SCSS, 2 ligne de commande incorrecte ou fichier introuvable.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CD C&colon.\SASS
+SASS VARIABLE.SCS
+SASS BOUCLES.SCS -
+SASS /C THEME.SCS THEMEMIN.CSS
+:exmp.
+:p.Tapez :hp2.SASS /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_TSC.TSC:elink., :link reftype=hd refid=C_NODE.NODE:elink..
 :h2 res=200 id=C_SETVER.SETVER
 :i1.SETVER
 :p.:hp2.SETVER:ehp2. (commande externe)

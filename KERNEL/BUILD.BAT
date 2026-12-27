@@ -644,6 +644,10 @@ REM d'aide WinHelp (.HPJ + .RTF -> .HLP), exemples IMAGE\HC dans C:\HC ;
 REM RC, compilateur de ressources d'OS/2 et de Windows, exemples IMAGE\RC dans
 REM C:\RC ; RCDEMO.EXE compile par OS2PC, ressources liees par RC construit
 REM pour l'hote par Free Pascal
+REM Demande 277 : IMAGE\HC compte aussi CMDINDEX.HPJ et CMDINDEX.RTF (index
+REM |KWBTREE de 286 mots-cles) et AIDE95.HPJ et AIDE95.RTF (projet WinHelp 4,
+REM [CONTENTS] -> AIDE95.CNT) ; les .HLP et .CNT ne sont pas livres (HC les
+REM produit)
 IF NOT EXIST ..\BUILD\CD\HC\NUL MD ..\BUILD\CD\HC
 COPY ..\IMAGE\HC\*.* ..\BUILD\CD\HC > NUL
 IF NOT EXIST ..\BUILD\CD\RC\NUL MD ..\BUILD\CD\RC
@@ -654,6 +658,14 @@ IF ERRORLEVEL 1 GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\RC\RCDEMO.EXE GOTO ERREUR
 CD ..\BUILD\CD\RC
 ..\..\RCHOTE RCDEMO.RC RCDEMO.EXE > NUL
+CD ..\..\..\KERNEL
+REM LXDEMO.EXE (demande 276) : executable LX compile par OS2PC -COS2LX ; RC
+REM lie ses ressources (ASSOCTABLE, macros, BITMAP et FONT de Windows
+REM converties au format d'OS/2...) dans un objet de ressources du LX
+..\BUILD\OS2PC -Q -COS2LX ..\IMAGE\RC\LXDEMO.PAS ..\BUILD\CD\RC\LXDEMO.EXE
+IF NOT EXIST ..\BUILD\CD\RC\LXDEMO.EXE GOTO ERREUR
+CD ..\BUILD\CD\RC
+..\..\RCHOTE LXDEMO.RC LXDEMO.EXE > NUL
 CD ..\..\..\KERNEL
 REM Dossier Developer Kit : assembleurs de DEV-COOLS a la racine (compiles
 REM avec les commandes) : ML, ASM68, ASM8080, ASMZ80, ASM6502, ASMZ8000,
@@ -864,6 +876,11 @@ ECHO == Ruby Developer (OS2PC : APPS\RUBYDEV.PAS, EDI de RUBYC.EXE)
 IF NOT EXIST ..\BUILD\CD\RUBYDEV.EXE GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\RUBY\NUL MD ..\BUILD\CD\RUBY
 COPY ..\IMAGE\RUBY\*.* ..\BUILD\CD\RUBY > NUL
+REM Commande SASS (SASS.PAS de la racine, compilee avec les commandes ;
+REM demande 272) : compilateur SCSS vers CSS porte du depot DEV-COOLS ;
+REM exemples IMAGE\SASS (.SCS) dans C:\SASS
+IF NOT EXIST ..\BUILD\CD\SASS\NUL MD ..\BUILD\CD\SASS
+COPY ..\IMAGE\SASS\*.* ..\BUILD\CD\SASS > NUL
 REM Dossier Developer Kit : Vitrine Studio (APPS\DEVENV.PAS), solutions .SLN,
 REM generation par CSC.EXE et CPPC.EXE, Git ; solution d'exemple dans C:\VITRINE
 ECHO == Vitrine Studio (OS2PC : APPS\DEVENV.PAS, solutions .SLN, CSC et CPPC)
@@ -1194,6 +1211,9 @@ COPY ..\BUILD\CD\TS\*.* ..\BUILD\CDINST\TS > NUL
 REM exemples de RUBYC et de Ruby Developer (C:\RUBY)
 IF NOT EXIST ..\BUILD\CDINST\RUBY\NUL MD ..\BUILD\CDINST\RUBY
 COPY ..\BUILD\CD\RUBY\*.* ..\BUILD\CDINST\RUBY > NUL
+REM exemples de SASS (C:\SASS)
+IF NOT EXIST ..\BUILD\CDINST\SASS\NUL MD ..\BUILD\CDINST\SASS
+COPY ..\BUILD\CD\SASS\*.* ..\BUILD\CDINST\SASS > NUL
 REM exemples de PSCRIPT (C:\PSCRIPT)
 IF NOT EXIST ..\BUILD\CDINST\PSCRIPT\NUL MD ..\BUILD\CDINST\PSCRIPT
 COPY ..\BUILD\CD\PSCRIPT\*.* ..\BUILD\CDINST\PSCRIPT > NUL

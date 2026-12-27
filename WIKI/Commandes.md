@@ -69,14 +69,16 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>GIT</b></td><td>Zero Git (nouveau) : la commande <code>git</code> de gestion de versions, compatible avec git 2.47 (mêmes commandes, options principales, sorties et format de dépôt <code>.git</code>) ; aide en français ; voir <a href="#commande-git--zero-git-gitpas">Commande GIT</a>.</td></tr>
 	<tr><td><b>GRAFTABL</b></td><td>Cette commande permet d'effectuer le chargement en mémoire conventionnelle d'une table de police de caractères pour les modes graphiques.</td></tr>
 	<tr><td><b>GREP</b></td><td>Cette commande cherche des motifs (expressions régulières de base ou étendues, chaînes fixes) dans des fichiers ou dans l'entrée standard, comme <code>grep</code> d'Unix : portage de la commande GREP de Linux-0 (<code>-i -v -w -x -n -c -l -L -o -r -E -F -e -f -A -B -C -m</code>, <code>--include</code>, <code>--exclude</code>, et <code>/I /V /N /C</code>) ; jokers développés par GREP lui-même, à droite d'un tube (<code>DIR | GREP -i "\.exe$"</code>) ou après <code>&lt;</code>.</td></tr>
-	<tr><td><b>HC</b></td><td>Compilateur d'aide WinHelp 3.x (clone du Microsoft Help Compiler), porté de HC.PAS du dépôt DEV-COOLS (nouveau, demande 272) : projet <code>.HPJ</code> + sources <code>.RTF</code> → fichier <code>.HLP</code> (|SYSTEM, |TOPIC compressé, |CONTEXT, |CTXOMAP, |TTLBTREE) ; <code>HC /DUMP fichier.HLP</code> vérifie un fichier d'aide ; exemples dans <code>C:\HC</code> ; voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">HC et RC</a>.</td></tr>
+	<tr><td><b>HC</b></td><td>Compilateur d'aide WinHelp 3.x et, depuis la demande 277, WinHelp 4 de Windows 95 (<code>/W4</code>) (clone du Microsoft Help Compiler), porté de HC.PAS du dépôt DEV-COOLS (nouveau, demande 272) : projet <code>.HPJ</code> + sources <code>.RTF</code> → fichier <code>.HLP</code> (|SYSTEM, |TOPIC compressé, |CONTEXT, |CTXOMAP, |TTLBTREE, et l'index des mots-clés |KWBTREE, |KWDATA, |KWMAP depuis la demande 277) ; <code>HC /DUMP fichier.HLP</code> vérifie un fichier d'aide ; exemples dans <code>C:\HC</code> ; voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">HC et RC</a>.</td></tr>
 	<tr><td><b>HOST</b></td><td>Adresse IP d'un nom (DNS, TCPIP32.DLL).</td></tr>
+	<tr><td><b>HTOP</b></td><td>Visualiseur interactif des processus, à la manière de <code>htop</code> (demande 273) : jauges du processeur, de la mémoire et de l'échange, tâches, charge moyenne, durée de marche, liste triable des processus (PID, utilisateur, priorité, mémoire, processeur, temps), arbre, recherche, filtre, signal (arrêt), priorité ; en plein écran, dans une fenêtre OS/2 et dans un terminal SSH. Voir <a href="#commande-htop--processus-en-direct-façon-htop-htoppas-nouveau-demande-273">Commande HTOP</a>.</td></tr>
 	<tr><td><b>IFCONFIG</b></td><td>État et configuration de l'interface réseau lan0 (TCPIP32.DLL).</td></tr>
 	<tr><td><b>IPCONFIG</b></td><td>Cette commande affiche la configuration IP de l'ordinateur, comme IPCONFIG de Windows : adresse, masque et passerelle de lan0 ; <code>/ALL</code> ajoute le nom de l'hôte, la carte, l'adresse physique, le DHCP (serveur, bail) et le DNS ; <code>/RENEW</code> refait la demande DHCP. Elle est portée de Pasdows 95 : IPHLPAPI y est remplacé par TCPIP32.DLL (TCPIPINFO). <code>/RENEW</code> affiche chaque étape du DHCP pendant la demande (TCPIPDHCPLOG) et un diagnostic en cas d'échec.</td></tr>
 	<tr><td><b>JOIN</b></td><td>Cette commande permet de créer une unité de disque virtuelle dont la racine est un répertoire (<code>JOIN X: C:\JEUX</code>) et de la retirer (<code>JOIN X: /D</code>) ; sans paramètre, elle affiche les unités virtuelles. Le noyau traduit les chemins (KrnTaskCtl 94/95) pour tous les programmes OS/2 et les sessions DOS.</td></tr>
 	<tr><td><b>KEYB</b></td><td>Cette commande permet de choisir la disposition du clavier : <code>KEYB xx[,yyy[,fichier]] [/E] [/ID:nnn]</code>, 23 pays (BE BR CF CZ DK FR GR HU IT LA NL NO PL PO SF SG SL SP SU SV UK US YU), pages de codes 437, 850, 852, 860, 863 et 865 ; plans normal, Maj et Alt Gr, touches mortes. Les dispositions sont écrites dans KEYB.PAS par <b>TOOLS/MKKEYB.PY</b> ; le noyau les applique (KrnKbdCtl 6) aux programmes en mode texte, aux sessions DOS et à Presentation Manager. Nouveau : l'objet Clavier du bureau choisit aussi la disposition et la garde dans CONFIG.SYS (<code>DEVINFO=KBD</code>, relue au démarrage), voir <a href="Workplace-Shell#nouveau--objet-clavier-disposition-et-minutage">Objet Clavier</a>.</td></tr>
 	<tr><td><b>KEYS</b></td><td>Cette commande permet de rappeler les commandes déjà tapées : <code>KEYS ON</code> (flèches haut et bas), <code>KEYS OFF</code>, <code>KEYS LIST</code> (les commandes gardées) ; sans paramètre, l'état actuel. L'historique est celui de l'éditeur de ligne du noyau (KrnTaskCtl 98/99).</td></tr>
 	<tr><td><b>LABEL</b></td><td>Cette commande permet d'afficher, de créer, de changer ou de supprimer le nom d'un volume (<code>LABEL [lecteur:][nom]</code>), comme LABEL d'OS/2 : numéro de série et nom par DosQueryFSInfo, nouveau nom par DosSetFSInfo (niveau 2) sur le système de fichiers de l'unité (HPFS, FAT32, NTFS...).</td></tr>
+	<tr><td><b>LAZYGIT</b></td><td>Zero Lazygit (nouveau, demande 274) : interface texte de git en panneaux, dans l'esprit de lazygit (statut, fichiers, branches, commits, remise, différences en couleurs, journal des commandes) ; plein écran, fenêtre OS/2 et <b>session SSH</b> ; voir <a href="Programmes-Developer-Kit#zero-lazygit-lazygitpas-nouveau-demande-274">Zero Lazygit</a>.</td></tr>
 	<tr><td><b>LHICE</b></td><td>Cette commande (portée du dépôt corail) crée et lit des archives LHarc/ICE (.ICE, méthodes -lh0- et -lh1-) : <code>LHICE a|u|m|f|d|e|x|p|l|v|t [/switches] archive[.ICE] [fichiers]</code>.</td></tr>
 	<tr><td><b>LINK</b></td><td>Éditeur de liens OMF, porté de LINK.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : lie les .OBJ de MASM et les bibliothèques .LIB en programme <b>MS-DOS</b> (MZ ou .COM avec /TINY), <b>OS/2 1.x</b> (NE 16 bits), <b>OS/2 2.x/Warp</b> (LX 32 bits) ou <b>Windows</b> (PE 32 bits, console ou fenêtre) ; syntaxe de LINK de Microsoft et de LINK386 (<code>LINK objs,exe,map,libs,def;</code>), fichier .DEF (NAME, EXETYPE, IMPORTS, STACKSIZE...), /FORMAT, /MAP, /API, fichiers de réponse.</td></tr>
 	<tr><td><b>MACHORUN</b></td><td>Couche macOS (nouveau, demande 240) : exécute un programme macOS en mode console (Mach-O 64 bits x86-64 ou arm64, ou fichier universel). Il n'est pas nécessaire de la taper : le chargeur du noyau la lance pour tout fichier Mach-O, il suffit de taper le nom du programme. <code>MACHORUN /INFO programme</code>, <code>MACHORUN /TRACE programme</code>, <code>MACHORUN /TEST</code>, <code>MACHORUN /ARCH:ARM64 programme</code> (tranche arm64 d'un fichier universel). Voir <a href="#programmes-macos-mach-o-dans-cmdexe-et-bash-nouveau-demande-240">Programmes macOS (Mach-O) dans CMD.EXE et Bash</a>. Nouveau (demande 262) : <code>MACHORUN programme</code> exécute aussi un programme ELF 64 bits aarch64 statique de Linux ou d'Android (par exemple écrit par <code>CPPC /T:ANDROID64</code>) ; voir <a href="Compatibilité-et-virtualisation#programmes-macos-mach-o-64-bits-x86-64-et-arm64--couche-machorun-nouveau">Programmes macOS (Mach-O)</a>.</td></tr>
@@ -103,11 +105,12 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>PMSHELL</b></td><td>Bureau de Presentation Manager (Workplace Shell), lancé au démarrage par <code>PROTSHELL=</code> ; <code>PMSHELL /?</code> affiche son aide en texte sans ouvrir le bureau (nouveau, demande 211). Voir <a href="Workplace-Shell#pmshell---aide-en-texte-corrigé-demande-211">Workplace Shell</a>.</td></tr>
 	<tr><td><b>POWER</b></td><td>Gestion de l'alimentation, portée de POWER.PAS de MSDOS-0 avec les mêmes paramètres (nouveau, demande 223) : <code>POWER</code> affiche l'état (réglage, économie d'énergie active ou non, temps de repos du processeur, extinction de l'écran, APM, ACPI), <code>POWER ADV:MAX|MIN|REG|STD</code> change le réglage gardé par le noyau, <code>POWER ADV:OFF</code> éteint l'ordinateur. Voir <a href="#commande-power--gestion-de-lalimentation-powerpas">Commande POWER</a>.</td></tr>
 	<tr><td><b>PSCRIPT</b></td><td>Interpréteur de PascalScript en mode console, porté de DEV-COOLS : <code>PSCRIPT script.psc [arguments]</code> ; exemples dans <code>C:\PSCRIPT</code>. Voir <a href="#commande-pscript--interpréteur-pascalscript-pscriptpas">PSCRIPT</a>.</td></tr>
-	<tr><td><b>RC</b></td><td>Compilateur de ressources d'OS/2 <b>et</b> de Windows, porté de RC.PAS du dépôt DEV-COOLS (nouveau, demande 272) : <code>.RC</code> → <code>.RES</code> d'OS/2 (Presentation Manager : ICON, POINTER, BITMAP, FONT, MENU/SUBMENU, DLGTEMPLATE et tous les contrôles de PM, STRINGTABLE, MESSAGETABLE, ACCELTABLE, RCDATA, HELPTABLE...) ou de Windows 16/32 bits ; cible par <code>/OS2</code>, <code>/WIN</code> ou détectée d'après le script ; <code>RC fichier.RC programme.EXE</code> lie les ressources au programme ; <code>RC /DUMP</code> ; exemples dans <code>C:\RC</code> ; voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">HC et RC</a>.</td></tr>
+	<tr><td><b>RC</b></td><td>Compilateur de ressources d'OS/2 <b>et</b> de Windows, porté de RC.PAS du dépôt DEV-COOLS (nouveau, demande 272) : <code>.RC</code> → <code>.RES</code> d'OS/2 (Presentation Manager : ICON, POINTER, BITMAP, FONT, MENU/SUBMENU, DLGTEMPLATE et tous les contrôles de PM, STRINGTABLE, MESSAGETABLE, ACCELTABLE, RCDATA, HELPTABLE...) ou de Windows 16/32 bits ; cible par <code>/OS2</code>, <code>/WIN</code> ou détectée d'après le script ; <code>RC fichier.RC programme.EXE</code> lie les ressources au programme (PE, ou LX depuis la demande 276) ; ASSOCTABLE, macros <code>#define</code> à paramètres, conversion des BMP et polices .FNT de Windows au format d'OS/2 (demande 276) ; <code>RC /DUMP</code> ; exemples dans <code>C:\RC</code> ; voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">HC et RC</a>.</td></tr>
 	<tr><td><b>REPLACE</b></td><td>Cette commande permet de remplacer un fichier. Cette commande est un équivalent du DOS.</td></tr>
 	<tr><td><b>RESTORE</b></td><td>Cette commande permet de restaurer les fichiers sauvegardés par BACKUP, à leur chemin d'origine, depuis des disquettes (demandées une par une, parties recollées) ou une unité de disque dur (/S, /P, /M, /N, /B:, /A:, /E:, /L:).</td></tr>
 	<tr><td><b>RUSTC</b></td><td>Compilateur Rust (commande RUSTC, dossier Developer Kit) écrit en un seul fichier Pascal (RUSTC.PAS, compilé par OS2PC) : édition 2021, propriété et emprunts vérifiés (erreurs E0382, E0502, E0384...), traits, génériques, <code>enum</code> et <code>match</code>, itérateurs, modules, bibliothèque std de base intégrée ; il produit lui-même des exécutables LX pour OS/2 (<code>/T:OS2</code>, par défaut), PE pour Windows (<code>/T:WIN</code>) et MZ pour MS-DOS (<code>/T:DOS</code>) ; exemples dans <code>C:\RUST</code>. Voir <a href="Programmes-Developer-Kit#rustc-compilateur-rust-rustcpas">RUSTC</a>.</td></tr>
 	<tr><td><b>RUBYC</b></td><td>Compilateur Ruby (commande RUBYC, dossier Developer Kit, demandes 266 et 266B) écrit en un seul fichier Pascal (RUBYC.PAS, compilé par OS2PC) : classes, modules et mixins, blocs, <code>proc</code> et <code>lambda</code>, exceptions, entiers illimités, String, Array, Hash, Range, Regexp, Struct, Set, File, <code>require_relative</code> ; il produit lui-même du code natif : exécutables LX pour OS/2 (<code>/T:OS2</code>, par défaut), PE pour Windows (<code>/T:WIN</code>) et MZ pour MS-DOS (<code>/T:DOS</code>) ; exemples dans <code>C:\RUBY</code>. Voir <a href="Programmes-Developer-Kit#rubyc-compilateur-ruby-rubycpas-nouveau-demandes-266-et-266b">RUBYC</a>.</td></tr>
+	<tr><td><b>SASS</b></td><td>Compilateur de feuilles de style SCSS vers CSS (nouveau, demande 272), porté de SASS.PAS du dépôt DEV-COOLS : <code>SASS [options] entree.scss [sortie.css | -]</code> ; variables, imbrication et <code>&amp;</code>, <code>@mixin</code>/<code>@include</code>/<code>@content</code>, <code>@function</code>, <code>@extend</code> et substituts <code>%</code>, <code>@if</code>, <code>@for</code>, <code>@each</code>, <code>@while</code>, <code>@import</code>, fonctions de couleur ; <code>/C</code> CSS compact ; exemples dans <code>C:\SASS</code>. Voir <a href="#commande-sass--compilateur-scss-vers-css-sasspas">SASS</a>.</td></tr>
 	<tr><td><b>SETVER</b></td><td>Cette commande permet de gérer la table des versions de DOS (C:\SETVER.DAT) : <code>SETVER [lecteur:chemin]</code> liste la table, <code>SETVER fichier n.nn</code> ajoute une entrée, <code>SETVER fichier /DELETE [/QUIET]</code> l'enlève ; le noyau relit la table et la session DOS rend cette version (INT 21h fonction 30h) au programme nommé.</td></tr>
 	<tr><td><b>SHARE</b></td><td>Cette commande permet d'activer le contrôle du partage des fichiers dans le noyau : <code>SHARE [/F:espace] [/L:verrous]</code> (modes de partage d'OS/2 pour tous les systèmes de fichiers, espace des noms et nombre de verrous limités) ; sans paramètre, elle affiche l'état et les fichiers ouverts.</td></tr>
 	<tr><td><b>SHUTDOWN</b></td><td>Fermer l'ordinateur depuis la ligne de commande (nouveau, demande 222) : sans paramètre, demande « Voulez-vous fermer l'ordinateur (O/N) ? » ; <code>/S</code> arrêt, <code>/R</code> redémarrage, <code>/L</code> fermeture de la session, <code>/T:n</code> délai avec compte à rebours, <code>/A</code> annulation, <code>/W</code> écriture des fichiers seulement, <code>/F</code>, <code>/Y</code>, <code>/C "texte"</code>. Voir <a href="#commande-shutdown--fermer-lordinateur-shutdownpas">Commande SHUTDOWN</a>.</td></tr>
@@ -136,6 +139,8 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>ZPSHELL</b></td><td>Zero PowerSheller : interpréteur de commandes à objets (langage et applets de PowerShell) : tubes d'objets, 136 applets, Invoke-WebRequest et Invoke-RestMethod, aide en français. Objets « Zero PowerSheller plein écran » et « Zero PowerSheller en fenêtre » du dossier Système OS2-Zero. Voir <a href="Programmes-Système#zero-powersheller-zpshellpas">Zero PowerSheller</a>.</td></tr>
 </table>
 
+<b>Corrigé (XCOPY, demande 275).</b> XCOPY affichait « Erreur de copie du fichier. » à la fin même quand tous les fichiers étaient copiés : la fonction qui parcourt les fichiers ne rendait jamais « réussi » (son résultat restait indéfini). Elle rend maintenant « réussi » sauf si une copie échoue, et les autres fichiers sont quand même copiés. La création et l'écriture de chaque fichier de destination sont vérifiées (« Impossible de créer le fichier ... », « Erreur d'écriture dans ... »). XCOPY affiche à la fin le nombre de fichiers copiés (« 12 fichier(s) copié(s) ») et rend le code de sortie 1 en cas d'erreur, utile avec <code>&amp;&amp;</code>, <code>||</code> et <code>%ERRORLEVEL%</code>. Essayé dans QEMU : <code>xcopy c:\ruby\*.rb c:\xt</code> copie les 12 exemples sans message d'erreur (code 0) ; une destination impossible (<code>z:\nulle\part</code>) affiche l'erreur et rend le code 1.
+
 **Sur cette page :**
 
 - [Commande CHKDSK : vérification et correction des disques (CHKDSK.PAS)](#commande-chkdsk--vérification-et-correction-des-disques-chkdskpas)
@@ -151,6 +156,8 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 - [Redirection d'entrée de CMD.EXE (&lt; fichier)](#redirection-dentrée-de-cmdexe--fichier)
 - [Bash (BASH.PAS)](#bash-bashpas)
 - [Commande GIT : Zero Git (GIT.PAS)](#commande-git--zero-git-gitpas)
+  - [Nouveau (demande 274) : option --stderr-to-stdout](#nouveau-demande-274--option---stderr-to-stdout)
+- [Commande LAZYGIT : Zero Lazygit (LAZYGIT.PAS)](#commande-lazygit--zero-lazygit-lazygitpas)
 - [Commande SVN : client Subversion (SVN.PAS)](#commande-svn--client-subversion-svnpas)
 - [Commande GREP (GREP.PAS)](#commande-grep-greppas)
 - [Corrections : fenêtres OS/2, clavier, SORT, FIND et OS2PC](#corrections--fenêtres-os2-clavier-sort-find-et-os2pc)
@@ -167,6 +174,10 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 - [Commande SOUND : régler le son et l'égaliseur (SOUND.PAS)](#commande-sound--régler-le-son-et-légaliseur-soundpas)
 - [Programmes Linux (ELF) dans CMD.EXE et Bash (nouveau, demande 230)](#programmes-linux-elf-dans-cmdexe-et-bash-nouveau-demande-230)
 - [Programmes macOS (Mach-O) dans CMD.EXE et Bash (nouveau, demande 240)](#programmes-macos-mach-o-dans-cmdexe-et-bash-nouveau-demande-240)
+- [Commandes HC et RC : aide WinHelp et ressources d'OS/2 et de Windows (HC.PAS et RC.PAS)](#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas)
+  - [RC : ASSOCTABLE, macros, BITMAP et FONT de Windows, liaison LX (nouveau, demande 276)](#rc--assoctable-macros-bitmap-et-font-de-windows-liaison-lx-nouveau-demande-276)
+- [Commande SASS : compilateur SCSS vers CSS (SASS.PAS)](#commande-sass--compilateur-scss-vers-css-sasspas)
+- [Commande HTOP : processus en direct, façon htop (HTOP.PAS, nouveau, demande 273)](#commande-htop--processus-en-direct-façon-htop-htoppas-nouveau-demande-273)
 
 ## Commande CHKDSK : vérification et correction des disques (CHKDSK.PAS)
 
@@ -1107,6 +1118,16 @@ Limites connues, par famille :
 
 <b>Essais</b> (QEMU, console série et fenêtre OS/2, exécutable compressé) : init, add, commit, branches, fusions avec et sans conflit, rebase, cherry-pick, revert, stash, reset, tag, describe, notes, bisect, worktree, submodule, bundle, format-patch, am, apply, gc, fsck, blame, range-diff ; clone, fetch, pull et push vers un dépôt local et vers <code>git http-backend</code> en HTTP et HTTPS (authentification, refus d'un push en retard). Sur l'hôte, le vrai git trouve les dépôts poussés depuis OS2-Zero sans erreur (<code>git fsck --full --strict</code>), <code>git archive</code> en tar est identique octet pour octet, et les correctifs de <code>format-patch</code> passent dans les deux sens par <code>git am</code>.
 
+### Nouveau (demande 274) : option --stderr-to-stdout
+
+Zero Git accepte une option globale propre à OS2-Zero, <code>git --stderr-to-stdout commande ...</code> : les messages d'erreur (<code>fatal:</code>, <code>error:</code>, <code>hint:</code>, la progression...) sont écrits dans la <b>sortie standard</b> au lieu de la sortie d'erreur, et git ne pose <b>aucune question à la console</b> (comme <code>GIT_TERMINAL_PROMPT=0</code> : une demande d'identifiants échoue par « terminal prompts disabled » au lieu d'attendre). Le noyau ne sait rediriger que la sortie standard d'un programme lancé (<code>SetStdHandle(-11)</code>) : sans cette option, un programme qui lit la sortie de git dans un fichier n'en recevait pas les erreurs, qui partaient à l'écran. C'est ce qu'utilise <a href="Programmes-Developer-Kit#zero-lazygit-lazygitpas-nouveau-demande-274">Zero Lazygit</a> pour chaque commande git qu'il lance ; <code>git help</code> mentionne l'option dans la liste des ajouts de Zero Git.
+
+## Commande LAZYGIT : Zero Lazygit (LAZYGIT.PAS)
+
+<b>Nouveau (demande 274).</b> <code>LAZYGIT [chemin] [-p chemin] [-h] [-v] [/TEST]</code> ouvre <b>Zero Lazygit</b>, une interface texte de git en panneaux dans l'esprit de lazygit (réalisation propre, en français), dans la session où elle est tapée : plein écran, fenêtre OS/2 ou <b>session SSH</b> (SSHSRV). <code>HELP</code> de CMD.EXE la liste (« Zero Lazygit : interface texte de git en panneaux ») et la Référence des commandes (<code>VIEW CMDREF LAZYGIT</code>) a sa page. Description complète, touches et captures : [Zero Lazygit](Programmes-Developer-Kit#zero-lazygit-lazygitpas-nouveau-demande-274).
+
+<img width="640" height="400" alt="OS2-Zero : Zero Lazygit dans une session SSH (rendu du flux ANSI reçu par le client)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LAZYGIT4.png" />
+
 ## Commande SVN : client Subversion (SVN.PAS)
 
 `SVN.EXE` (source [`SVN.PAS`](https://github.com/gladir/OS2-0/blob/main/SVN.PAS), un seul fichier) est un clone de la commande `svn` de Subversion 1.14. Il parle les protocoles **svn://** (svnserve, authentification CRAM-MD5) et **http://** (WebDAV d'Apache/mod_dav_svn), sans aucune bibliothèque externe, et reprend les mots-clés et les options de svn (`svn up`, `svn ci -m`, `svn st -u`, `svn log -v -l 5`...).
@@ -1202,6 +1223,8 @@ Essayé dans OS2-Zero (QEMU, fenêtre OS/2) : HELP montre les deux listes page p
 
 <b>Nouveau (demande 250).</b> WEBSRV (Serveur Web) est dans la liste des commandes externes : <code>HELP WEBSRV</code> affiche l'aide de <code>WEBSRV /?</code> (voir [Serveurs](Serveurs#ligne-de-commande--websrv--nouveau-demande-250)).
 
+<b>Nouveau (demande 273).</b> La liste des commandes externes de HELP contient <b>HTOP</b> (« Processus, processeur et mémoire en direct (façon htop ; SSH) ») ; <code>HELP HTOP</code> et <code>VIEW CMDREF HTOP</code> (page HTOP de la Référence des commandes) décrivent la commande.
+
 ## %VARIABLE% à l'invite de CMD.EXE et avec CMD /C (nouveau)
 
 CMD.EXE remplace maintenant les <code>%VARIABLE%</code> d'une ligne tapée à l'invite ou donnée par <code>CMD /C</code>, comme le CMD.EXE d'OS/2 et de Windows (avant, seulement dans les fichiers de commandes). <code>ECHO %PATH%</code> ou <code>SET PATH=%PATH%;D:\OUTILS</code> marchent donc à l'invite. Une variable absente ou vide reste écrite telle quelle, et <code>%%</code> et <code>%0</code> à <code>%9</code> ne sont pas touchés (ils ne servent que dans les fichiers de commandes et dans FOR). Les scripts de npm de style Windows (<code>"hello": "echo %npm_package_name%"</code>) passent par <code>CMD /C</code> et voient ainsi leurs valeurs.
@@ -1213,6 +1236,8 @@ HELP liste aussi <b>TSC</b>, le compilateur TypeScript, entre TREE et TURBO (dem
 HELP liste aussi <b>HC</b> (entre GREP et HOST) et <b>RC</b> (entre QP et REPLACE) depuis la demande 272 : la table <code>ExtCmdName</code> de CMD.PAS compte maintenant 128 commandes externes ; voir [HC et RC](#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas).
 
 HELP liste aussi <b>RUBYC</b>, le compilateur Ruby, entre RESTORE et RUSTC (demandes 266 et 266B ; 130 commandes externes avec PL1C, TSC, HC et RC) : « Compilateur Ruby (exécutables OS/2, Windows et DOS) ». <code>HELP RUBYC</code> affiche l'aide de <code>RUBYC /?</code>, et la Référence des commandes a sa page (<code>VIEW CMDREF RUBYC</code> : options <code>/T:OS2</code>, <code>/T:WIN</code>, <code>/T:DOS</code>, <code>/O:</code>, <code>/I:</code>, <code>/SYNTAX</code>, codes de sortie et exemples).
+
+HELP liste aussi <b>SASS</b>, le compilateur SCSS vers CSS, entre RUSTC et SETVER (demande 272 ; la table <code>ExtCmdName</code> de CMD.PAS compte maintenant 131 commandes externes) : « Compilateur SCSS (Sass) vers CSS : feuilles de style pour le Web ». <code>HELP SASS</code> affiche l'aide de <code>SASS /?</code>, et la Référence des commandes a sa page (<code>VIEW CMDREF SASS</code> : options, ce que comprend SASS, codes de sortie et exemples) ; voir [SASS](#commande-sass--compilateur-scss-vers-css-sasspas).
 
 HELP liste aussi <b>PERL</b> (Zero Perl) et <b>CPAN</b> (Zero CPAN) quand ils sont installés (demande 219 ; 122 commandes externes dans la table <code>ExtCmdName</code> de CMD.PAS). La Référence des commandes (<code>VIEW CMDREF PERL</code>, <code>VIEW CMDREF CPAN</code>) a une page pour chacune.
 
@@ -1881,12 +1906,12 @@ Les programmes macOS en mode console (Mach-O 64 bits pour Mac Intel x86-64 ou po
 
 ### HC : compilateur d'aide WinHelp
 
-`HC [options] projet[.HPJ]` compile un projet d'aide WinHelp 3.x (clone du Microsoft Help Compiler) : le `.HPJ` (format INI : `[OPTIONS]`, `[FILES]`, `[MAP]`, `[ALIAS]`, `[BITMAPS]`, `[CONFIG]`) cite les sources `.RTF` ; chaque topic finit par `\page`, ses notes de bas de page donnent le contexte (`#`), le titre (`$`) et les mots-clés (`K`). HC écrit `projet.HLP` : fichiers internes |SYSTEM, |TOPIC (compression LZ77 de WinHelp, sauf `/N`), |CONTEXT, |CTXOMAP et |TTLBTREE, dans le répertoire interne en arbre B. Options : `/A /C /E /L /M /N /P /Q /T /V`.
+`HC [options] projet[.HPJ]` compile un projet d'aide WinHelp 3.x, ou WinHelp 4 depuis la demande 277 (clone du Microsoft Help Compiler) : le `.HPJ` (format INI : `[OPTIONS]`, `[FILES]`, `[MAP]`, `[ALIAS]`, `[BITMAPS]`, `[CONFIG]`) cite les sources `.RTF` ; chaque topic finit par `\page`, ses notes de bas de page donnent le contexte (`#`), le titre (`$`) et les mots-clés (`K`). HC écrit `projet.HLP` : fichiers internes |SYSTEM, |TOPIC (compression LZ77 de WinHelp, sauf `/N`), |CONTEXT, |CTXOMAP et |TTLBTREE (et, depuis la demande 277, |KWBTREE, |KWDATA, |KWMAP), dans le répertoire interne en arbre B. Options : `/A /C /E /L /M /N /P /Q /T /V` (et `/W30 /W31 /W4`, demande 277).
 
 <ul>
 	<li><b>Nouveau :</b> <code>HC /DUMP fichier.HLP</code> vérifie un fichier d'aide (magie 00035F3F, répertoire interne, chaque fichier interne avec sa taille et son CRC-32, CRC-32 du fichier) ; code de sortie 0 si la structure est valide, 1 sinon, 2 si le fichier manque.</li>
 	<li><b>Corrigé :</b> l'en-tête de |SYSTEM était annoncé sur 10 octets alors qu'il en a 12 (Magic, Minor, Major, GenDate, Flags) : le champ « taille utilisée » du fichier interne est juste.</li>
-	<li>Exemple <code>C:\HC\EXEMPLE.HPJ</code> (EXEMPLE.RTF, COMMANDS.RTF) : 2 fichiers RTF, 5 topics, 18 mots-clés, 5 entrées [MAP] résolues, |TOPIC 2053 → 1012 octets, EXEMPLE.HLP de 2395 octets.</li>
+	<li>Exemple <code>C:\HC\EXEMPLE.HPJ</code> (EXEMPLE.RTF, COMMANDS.RTF) : 2 fichiers RTF, 5 topics, 18 mots-clés, 5 entrées [MAP] résolues, |TOPIC 2053 → 1012 octets, EXEMPLE.HLP de 2395 octets (8648 octets depuis la demande 277 : |CONTEXT, |TTLBTREE et l'index des mots-clés sont des arbres B à pages de 2048 octets ; |TOPIC 2051 → 1011 octets).</li>
 </ul>
 
 <img width="640" height="480" alt="Fenêtre OS/2 : HC /T EXEMPLE.HPJ" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HC_COMPILATION.png" />
@@ -1896,6 +1921,45 @@ Les programmes macOS en mode console (Mach-O 64 bits pour Mac Intel x86-64 ou po
 <img width="640" height="480" alt="Fenêtre OS/2 : HC /DUMP EXEMPLE.HLP" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HC_DUMP.png" />
 
 <i>Fenêtre OS/2 : <code>HC /DUMP EXEMPLE.HLP</code> (fichiers internes et CRC-32).</i>
+
+#### Index des mots-clés et WinHelp 4 (nouveau, demande 277)
+
+<b>Nouveau (demande 277).</b> HC écrit maintenant l'<b>index des mots-clés</b> de WinHelp et sait produire des fichiers <b>WinHelp 4 (Windows 95)</b> en plus de WinHelp 3.0 et 3.1. Le format suit la description « Windows Help File Format » (helpfile.txt de HELPDECO).
+
+<ul>
+	<li><b>|KWBTREE, |KWDATA, |KWMAP</b> : les mots-clés des notes <code>K</code> (<code>K{\footnote K mot1;mot2}</code>) forment un arbre B (structure <code>F24</code>) : chaque mot-clé distinct (chaîne terminée par 0, nombre de topics, position dans |KWDATA), trié sans tenir compte des majuscules ni des accents ; un mot-clé cité dans plusieurs topics n'a qu'une entrée. |KWDATA contient les positions (TOPICOFFSET) des topics de chaque mot-clé, |KWMAP le numéro du premier mot-clé de chaque page feuille (liste de la boîte « Rechercher » de WinHelp).</li>
+	<li><b>Arbres B à plusieurs pages</b> : pages de 2048 octets (1024 pour le répertoire), pages feuilles chaînées dans les deux sens, pages d'index (clé + numéro de page) sur autant de niveaux qu'il faut. Le même code écrit maintenant |CONTEXT (structure <code>L4</code>, triée par la valeur de hachage de WinHelp 3.1, avec les contextes de [ALIAS]), |TTLBTREE (<code>Lz</code>) et le répertoire (<code>z4</code>) : ce sont de vrais arbres B, et plus des listes. WinHelp 4 garde des pages de 2048 octets (helpfile.txt : « 1 Ko pour le répertoire, 2 Ko sinon, ou 4 Ko ») ; un lecteur prend la taille dans l'en-tête.</li>
+	<li><b>Version</b> : <code>/W30</code>, <code>/W31</code> (défaut) ou <code>/W4</code> (aussi <code>/4</code>) ; sans option, <code>VERSION=3.0</code>, <code>3.1</code> ou <code>4</code> de [OPTIONS] ; sinon un projet de Help Workshop (ligne <code>HCW=</code>) donne WinHelp 4. |SYSTEM porte Minor 15 (3.0 : titre seul, sans compression, fichier |TOMAP en plus), 21 (3.1, drapeaux 8 avec LZ77) ou 33 (4.0, drapeaux 4 avec LZ77).</li>
+	<li><b>Enregistrements de |SYSTEM</b> (3.1 et 4) : TITLE, COPYRIGHT, CONTENTS (désormais la position du topic de <code>CONTENTS=</code>, et non plus son nom), CONFIG (une macro de [CONFIG] par enregistrement), WINDOW (une fenêtre de [WINDOWS] : <code>nom="titre",(x,y,l,h),état,(r,g,b),(r,g,b),f2</code>), CITATION ; en WinHelp 4 seulement : LCID (<code>LCID=0x40c 0x0 0x0</code>), CNT, CHARSET, DEFFONT (<code>DEFFONT=MS Sans Serif,8,0</code>), INDEX_SEPARATORS. Compilées en 3.x, ces options et les mots-clés <code>A</code> donnent un avertissement (W1102, W1105).</li>
+	<li><b>Mots-clés A</b> (ALink de WinHelp 4) : |AWBTREE, |AWDATA, |AWMAP, comme les mots-clés K.</li>
+	<li><b>Fichier de contenu .CNT</b> : la section <code>[CONTENTS]</code> du projet (extension de HC d'OS2-Zero : lignes <code>:Base</code>, <code>:Title</code>, <code>:Index</code>, <code>1 Livre</code>, <code>2 Titre=contexte</code>) est écrite dans <code>projet.CNT</code> (ou le nom de <code>CNT=</code>), avec <code>:Base</code> et <code>:Title</code> ajoutées si elles manquent ; sans [CONTENTS], le fichier de <code>CNT=</code> est seulement vérifié. Un contexte cité qui n'existe pas donne l'avertissement W1401.</li>
+	<li><b>HC /DUMP</b> reconnaît WinHelp 3.0, 3.1 et 4.0, liste les enregistrements de |SYSTEM, contrôle chaque arbre B (pages, niveaux, chaînage des feuilles, nombre d'entrées) et liste l'index des mots-clés K et A (mot-clé, nombre de topics, titres) ; il contrôle aussi |KWMAP.</li>
+	<li><b>Corrigé (lecture du RTF)</b> : <code>\'e9</code> donne le caractère (Windows ANSI) dans les titres et les mots-clés (« table des mati'e8res » devient « table des matières ») ; un mot de contrôle suivi d'un autre (<code>\par\page</code>) ne fait plus manquer le second ; le caractère de référence d'une note est celui qui précède <code>\footnote</code> (notes de Word <code>{\super K}{\footnote {\super K} ...}</code>) ; une liste de mots-clés peut dépasser 255 caractères.</li>
+	<li><b>Exemples</b> (<code>C:\HC</code>) : <code>CMDINDEX.HPJ</code> (CMDINDEX.RTF : 138 topics, 600 mots-clés dont 286 distincts ; |KWBTREE de 3 pages feuilles et une page d'index, 2 niveaux ; le mot-clé « commandes » renvoie aux 138 topics) et <code>AIDE95.HPJ</code> (AIDE95.RTF, projet WinHelp 4 : ligne HCW=, notes à la manière de Word, mots-clés K et A, deux fenêtres, [CONTENTS] → AIDE95.CNT). Les .HLP et .CNT ne sont pas livrés : <code>HC CMDINDEX.HPJ</code> et <code>HC AIDE95.HPJ</code> les produisent.</li>
+	<li><b>Non pris en charge</b> : compression de phrases (|Phrases, |PhrIndex et |PhrImage, « Hall » de Help Workshop : <code>COMPRESS=12 Hall Zeck</code> ne donne que le LZ77), |FONT, [MACROS] (|Rose), [CONFIG:n] ; les topics restent en RTF dans |TOPIC. OS2-Zero n'a pas de visualiseur WinHelp (WIN-OS/2 répond que WINHELP n'est pas disponible) : les fichiers ont été vérifiés par <code>HC /DUMP</code> et par un lecteur indépendant écrit d'après helpfile.txt (chaque mot-clé retrouvé en descendant les pages d'index, chaque contexte par son hachage), jusqu'à un index de 4904 mots-clés sur 169 pages feuilles et 3 niveaux.</li>
+</ul>
+
+<img width="640" height="480" alt="Fenêtre OS/2 : HC /DUMP CMDINDEX.HLP, index des mots-clés sur plusieurs pages" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HC_KWBTREE.png" />
+
+<i>Fenêtre OS/2 : <code>HC /DUMP CMDINDEX.HLP</code> : |KWBTREE de 4 pages (3 feuilles et une page d'index, 2 niveaux), 286 mots-clés, puis la liste de l'index.</i>
+
+<img width="640" height="480" alt="Fenêtre OS/2 : HC /DUMP AIDE95.HLP, fichier WinHelp 4" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HC_WINHELP4.png" />
+
+<i>Fenêtre OS/2 : <code>HC /DUMP AIDE95.HLP</code> (première page) : WinHelp 4.0 (|SYSTEM 33, LZ77), fichiers internes dont |AWBTREE, |AWDATA, |AWMAP (mots-clés A), enregistrements TITLE, COPYRIGHT, CONTENTS, CONFIG et WINDOW.</i>
+
+<img width="640" height="480" alt="Fenêtre OS/2 : HC /DUMP AIDE95.HLP, deuxième page" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HC_DUMP4.png" />
+
+<i>Deuxième page : enregistrements LCID, CNT, CHARSET, DEFFONT et INDEX_SEPARATORS de WinHelp 4, les arbres B, puis l'index des mots-clés (mots-clés de deuxième niveau <code>dossiers:Jeux</code>).</i>
+
+<img width="640" height="480" alt="Fenêtre OS/2 : AIDE95.CNT écrit par HC, HC /W31 AIDE95.HPJ" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HC_CNT.png" />
+
+<i>Fenêtre OS/2 : <code>TYPE AIDE95.CNT</code> (fichier de contenu écrit par HC d'après [CONTENTS], <code>:Title</code> ajoutée), la version lue par <code>HC /DUMP</code>, puis <code>HC /Q /W31 AIDE95.HPJ</code> : les options de WinHelp 4 et les mots-clés A sont signalés.</i>
+
+<img width="640" height="480" alt="VIEW CMDREF HC : options /W30, /W31, /W4" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HC_CMDREF.png" />
+
+<i>Référence des commandes : page HC (<code>VIEW CMDREF HC</code>) avec les options <code>/W30</code>, <code>/W31</code>, <code>/W4</code> et le nouveau <code>/DUMP</code>.</i>
+
+Essais (QEMU, console série et Fenêtre OS/2, HC compilé par OS2PC) : <code>HC /T EXEMPLE.HPJ</code>, <code>HC /T CMDINDEX.HPJ</code>, <code>HC /T AIDE95.HPJ</code> (et <code>TYPE AIDE95.CNT</code>), <code>HC /W30 EXEMPLE.HPJ</code>, <code>HC /W31 AIDE95.HPJ</code> (deux avertissements), <code>HC /WX</code> (code 2) ; <code>HC /DUMP</code> de chaque fichier donne « Structure : valide » (code 0) et les mêmes sommes CRC-32 de chaque fichier interne que HC compilé par Free Pascal sous Linux.
 
 ### RC : compilateur de ressources d'OS/2 et de Windows
 
@@ -1910,8 +1974,8 @@ Les programmes macOS en mode console (Mach-O 64 bits pour Mac Intel x86-64 ou po
 <ul>
 	<li><b>Choix de la cible</b> : <code>/OS2</code>, <code>-OS2</code>, <code>-T:OS2</code> ou <code>/WIN</code>, <code>-WIN</code>, <code>-T:WIN</code>. Sans option, RC lit le script et compte les mots propres à chaque système (DLGTEMPLATE, SUBMENU, ACCELTABLE, RCINCLUDE, HELPTABLE, CODEPAGE, PRESPARAMS, <code>MIS_</code>, <code>FCF_</code>, <code>&lt;os2.h&gt;</code>... pour OS/2 ; POPUP, ACCELERATORS, VERSIONINFO, DIALOGEX, CAPTION, STYLE, LANGUAGE, <code>&lt;windows.h&gt;</code>... pour Windows) : OS/2 doit avoir plus de points, sinon la cible est Windows (celle de DEV-COOLS). RC affiche la cible choisie et la raison.</li>
 	<li><b>Options du RC d'OS/2</b> : <code>-r</code> (compiler seulement), <code>-i rep</code> (fichiers inclus), <code>-d sym</code>, <code>-x</code> (ignorer INCLUDE) ; aussi <code>-I</code>, <code>-D sym=val</code>, <code>/u sym</code>, <code>-o nom</code>, <code>/fo nom</code>, <code>-v</code>.</li>
-	<li><b>Préprocesseur</b> : <code>#include</code> ("fichier" ou &lt;fichier&gt;, variable INCLUDE), <code>#define</code>, <code>#undef</code>, <code>#if</code>/<code>#elif</code> (expressions de C, <code>defined</code>), <code>#ifdef</code>, <code>#ifndef</code>, <code>#else</code>, <code>#endif</code>, <code>#pragma code_page</code>, <code>#error</code> ; d'un fichier <code>.H</code> RC ne garde que les <code>#define</code>. <code>os2.h</code> et <code>windows.h</code> n'ont pas besoin d'exister. Chaînes : <code>\n \t \a \b \xHH \ooo</code> et <code>""</code> ; accents en page de codes 850 (<code>\x82</code> é).</li>
-	<li><b>Liaison</b> : <code>RC fichier.RC programme.EXE</code> compile puis lie le <code>.RES</code> au programme produit par OS2PC (section <code>.rsrc</code> du PE, agrandissement des en-têtes si la table des sections est pleine) ; <code>RC fichier.RES programme.EXE</code> lie seulement ; une ancienne section <code>.rsrc</code> est remplacée. <code>WinLoadString</code>, <code>WinLoadMenu</code>, <code>FCF_MENU</code>, <code>FCF_ACCELTABLE</code>, <code>WinDlgBox</code>, <code>WinLoadDlg</code> et <code>DosGetResource</code> trouvent ensuite les ressources (voir <a href="Presentation-Manager#menus-et-dialogues-des-ressources-du-rc-dos2-corrigé-demande-272">Presentation Manager</a>).</li>
+	<li><b>Préprocesseur</b> : <code>#include</code> ("fichier" ou &lt;fichier&gt;, variable INCLUDE), <code>#define</code>, <code>#undef</code>, <code>#if</code>/<code>#elif</code> (expressions de C, <code>defined</code>), <code>#ifdef</code>, <code>#ifndef</code>, <code>#else</code>, <code>#endif</code>, <code>#pragma code_page</code>, <code>#error</code> ; macros à paramètres <code>#define F(a,b)</code> avec <code>#a</code> et <code>a ## b</code> (demande 276) ; d'un fichier <code>.H</code> RC ne garde que les <code>#define</code>. <code>os2.h</code> et <code>windows.h</code> n'ont pas besoin d'exister. Chaînes : <code>\n \t \a \b \xHH \ooo</code> et <code>""</code> ; accents en page de codes 850 (<code>\x82</code> é).</li>
+	<li><b>Liaison</b> : <code>RC fichier.RC programme.EXE</code> compile puis lie le <code>.RES</code> au programme produit par OS2PC (section <code>.rsrc</code> du PE, agrandissement des en-têtes si la table des sections est pleine) ; <code>RC fichier.RES programme.EXE</code> lie seulement ; une ancienne section <code>.rsrc</code> est remplacée. Depuis la demande 276, le programme peut aussi être un exécutable <b>LX</b> (OS2PC <code>-COS2LX</code>, ou un LX d'OS/2) : voir plus bas. <code>WinLoadString</code>, <code>WinLoadMenu</code>, <code>FCF_MENU</code>, <code>FCF_ACCELTABLE</code>, <code>WinDlgBox</code>, <code>WinLoadDlg</code> et <code>DosGetResource</code> trouvent ensuite les ressources (voir <a href="Presentation-Manager#menus-et-dialogues-des-ressources-du-rc-dos2-corrigé-demande-272">Presentation Manager</a>).</li>
 	<li><b>Vérification</b> : <code>RC /DUMP fichier.RES</code> reconnaît les trois formats (OS/2, Windows 16 et 32 bits), liste chaque ressource (type, numéro, langue, drapeaux, taille, CRC-32), donne le CRC-32 du fichier et vérifie la structure (code de sortie 0 valide, 1 anomalie, 2 fichier absent).</li>
 	<li><b>Corrigé</b> (par rapport à DEV-COOLS) : en cible Windows, MENU, DIALOG, ACCELERATORS, STRINGTABLE et VERSIONINFO sont écrits avec leur en-tête de ressource et leur taille (le .RES de DEV-COOLS n'avait que leurs données : il n'était pas lisible) ; pas de bourrage d'alignement dans un .RES 16 bits ; <code>IDOK</code>, <code>IDCANCEL</code>... sont connus ; le préprocesseur, présent mais jamais appelé, est branché ; la variable <code>Continue</code> de l'analyseur, que OS2PC lisait comme l'instruction <code>Continue</code> (boucle sans fin), est renommée.</li>
 </ul>
@@ -1958,4 +2022,205 @@ Essais (QEMU, disque dur HPFS, console COM1 et Fenêtre OS/2) :
 
 <i>Référence des commandes : page RC (<code>VIEW CMDREF RC</code>).</i>
 
-Limites : ASSOCTABLE est reconnu puis ignoré (avertissement) ; les macros de <code>#define</code> à paramètres sont ignorées ; FONT et BITMAP d'OS/2 sont recopiés tels quels (pas de conversion) ; la liaison vise les programmes PE (ceux d'OS2PC), pas les LX ni les NE ; une seule langue par ressource dans le PE. HC compte les mots-clés (<code>K</code>) mais n'écrit pas encore |KWBTREE ni |KWDATA (l'index des mots-clés de WinHelp) ; il ne compile que les projets WinHelp 3.x (pas les .HLP de WinHelp 4 ni les .HHP de HTML Help) et ne remplace pas IPFC (documents .INF d'OS/2).
+### RC : ASSOCTABLE, macros, BITMAP et FONT de Windows, liaison LX (nouveau, demande 276)
+
+<ul>
+	<li><b>Nouveau : ASSOCTABLE</b> (syntaxe d'IBM) : <code>ASSOCTABLE id BEGIN "nom", "filtre", drapeaux [, icône] ... END</code> est compilé (il était ignoré). La ressource a le type 17 (<code>RT_FKALONG</code>, le numéro que RC donne à <code>RT_ASSOCTABLE</code>) : un USHORT nombre d'entrées, puis pour chaque entrée le nom et le filtre en ASCIIZ, un USHORT de drapeaux (<code>EAF_DEFAULTOWNER</code> 1, <code>EAF_UNCHANGEABLE</code> 2, <code>EAF_REUSEICON</code> 4, combinables par <code>|</code>), un USHORT taille de l'icône et les octets du fichier d'icône (0 sans icône). IBM ne publie pas le détail de ce format : c'est celui d'OS2-Zero, lu par LXDEMO. <code>RC /DUMP</code> liste les entrées.</li>
+	<li><b>Nouveau : vrai préprocesseur</b> : <code>#define</code> à expression entière ou à chaîne, <b>macros à paramètres</b> <code>#define F(a,b) corps</code> (texte de plusieurs instructions possible, <code>#a</code> met un paramètre entre guillemets, <code>a ## b</code> colle deux éléments ; une macro ne se développe pas dans son propre corps), <code>#undef</code>, <code>#if</code>/<code>#elif</code> avec <code>defined()</code> et des appels de macros (<code>#if IDM(13) == 113</code>), <code>#ifdef</code>, <code>#ifndef</code>, <code>#else</code>, <code>#endif</code>, <code>#include "x.h"</code> ; le remplacement se fait sur tout identificateur, partout dans le script. Les constantes d'OS/2 sont prédéfinies en cible OS/2 ; en cible Windows, celles de Windows (<code>IDOK</code>, <code>WS_*</code>, <code>DS_*</code>, <code>BS_*</code>, <code>ES_*</code>, <code>VK_*</code>...). <code>/D NOM=valeur</code>, <code>-DNOM=valeur</code>, <code>-d NOM</code> définissent une macro depuis la ligne de commande.</li>
+	<li><b>Nouveau : BITMAP converti</b> : un BMP de Windows (1, 4, 8, 16, 24 ou 32 bits par pel, compressé RLE4 ou RLE8, BITFIELDS, ou rangé de haut en bas) devient un bitmap d'OS/2 1.x (BITMAPFILEHEADER « BM », en-tête de 12 octets, table de couleurs RGB de 3 octets ; 16 et 32 bits deviennent 24 bits) ; un bitmap d'OS/2 (« BM » à en-tête de 12 ou 64 octets, tableau « BA », icônes et pointeurs) passe tel quel. <code>GpiLoadBitmap</code> charge le résultat.</li>
+	<li><b>Nouveau : FONT convertie</b> : une police d'OS/2 (<code>.FNT</code> à signature FFFFFFFEh) passe telle quelle ; une police <code>.FNT</code> matricielle de Windows 2.0 ou 3.0 devient une police d'OS/2 (signature « OS/2 FONT », FOCAMETRICS, FONTDEFINITIONHEADER, un FONTCHARDEF de 6 octets par caractère, images en colonnes de 8 pels, bloc de fin) ; RC ajoute le répertoire des polices <b>FONTDIR</b> (RT_FONTDIR 1) avec les mesures de chaque police. Les polices vectorielles et les fichiers <code>.FON</code> de Windows sont refusés.</li>
+	<li><b>Nouveau : liaison dans un LX</b>, comme le RC d'IBM : <code>RC fichier.RC programme.EXE</code> reconnaît un exécutable LX (OS/2 2.x et Warp) ; RC ajoute un objet de ressources (pages à la fin du fichier), remplit la table des ressources de l'en-tête LX, recopie les autres tables, prolonge la table des pages de corrections et décale les données. Relier le même programme remplace l'objet de ressources posé par RC. Le noyau (partie 13c) lit cette table : <code>DosGetResource</code>, <code>WinLoadString</code>, <code>FCF_MENU</code>, <code>FCF_ACCELTABLE</code>, <code>WinDlgBox</code> et <code>GpiLoadBitmap</code> trouvent les ressources du LX. Un NE d'OS/2 1.x est refusé avec un message.</li>
+	<li><b>Nouveau : <code>RC /DUMP</code></b> détaille, pour un .RES d'OS/2, les BITMAP (format, dimensions, bits par pel), FONT (nom, points, caractères, chasse, hauteur de la cellule), FONTDIR et ASSOCTABLE.</li>
+	<li><b>Nouvel exemple</b> dans <code>C:\RC</code> : <b>LXDEMO.RC</b> (ASSOCTABLE, macros <code>IDM(n)</code>, <code>BOUTON(texte, id, x)</code>, <code>TEXTE(t, y)</code> et <code>CHOIX(texte, id)</code>, <code>#if VERSION &gt;= 2 &amp;&amp; defined(IDM_BITMAP) &amp;&amp; IDM(13) == 113</code>, <code>#ifndef SANS_POLICE</code>, BITMAP <b>LXDEMO.BMP</b> — BMP de Windows de 96 × 64 en 16 couleurs —, FONT <b>LXDEMO.FNT</b> — police .FNT 3.0 de Windows « Zero Bloc », 16 pels, proportionnelle, dessinée pour OS2-Zero —, menu, touches, dialogue, chaînes ; numéros dans <b>LXDEMO.H</b>) et <b>LXDEMO.PAS</b>, programme de PM compilé par <code>OS2PC -COS2LX</code> : son menu, ses touches F1/F3, son dialogue et ses textes viennent des ressources du LX ; il dessine le BITMAP 10 par <code>GpiLoadBitmap</code> et <code>GpiWCBitBlt</code> (tel quel et agrandi), lit la FONT 20 par <code>DosGetResource</code> et dessine lui-même ses caractères, et liste l'ASSOCTABLE 30. Sans ressources, il dit quelle commande RC lancer. La construction compile et lie <b>LXDEMO.EXE</b>.</li>
+</ul>
+
+```
+CD C:\RC
+OS2PC -COS2LX LXDEMO.PAS LXDEMO.EXE
+RC LXDEMO.RC LXDEMO.EXE          -> 10 ressources liees dans l'objet 4 du LX
+RC /DUMP LXDEMO.RES
+RC -D SANS_POLICE LXDEMO.RC      -> sans la FONT ni le FONTDIR
+LXDEMO
+```
+
+Essais (QEMU, CD en direct, console COM1 et Fenêtre OS/2) :
+
+<ul>
+	<li>Sous Linux (RC compilé par Free Pascal) puis dans OS2-Zero (RC.EXE compilé par OS2PC) : <code>RC LXDEMO.RC</code> donne 10 ressources (POINTER 1, DEFAULTICON 22, BITMAP 10 de 3146 octets, FONT 20 de 3658 octets, ASSOCTABLE 30, MENU 1, ACCELTABLE 1, DIALOG 500, STRING 1, FONTDIR 1), 8947 octets, même CRC-32 du fichier (459FF727) des deux côtés ; RCDEMO.RES et les .RES 16 et 32 bits de WINDEMO.RC sont restés identiques octet pour octet à ceux de la demande 272.</li>
+	<li>Le même BMP enregistré en 4 bits, en 24 bits, en 24 bits de haut en bas et en RLE8 donne, après conversion, des pels identiques ; une police et un bitmap d'OS/2 passent tels quels.</li>
+	<li>Dans OS2-Zero : <code>COPY LXNU.EXE LX2.EXE</code> (LXDEMO sans ressources) puis <code>RC LXDEMO.RC LX2.EXE</code> : le noyau charge LX2.EXE (« 4 objets ») et le programme affiche son titre, son menu, le bitmap, la police et l'ASSOCTABLE ; F1 ouvre le dialogue dont le titre vient de la macro <code>TITRE_APROPOS</code> choisie par <code>#if</code> ; le menu Affichage, fait de la macro <code>CHOIX()</code>, montre et cache chaque partie.</li>
+	<li>Pour un programme LX, PMWIN appelle la procédure de fenêtre avec la convention <code>_System</code> d'OS/2 : dans un LX d'OS2PC, la procédure se déclare <code>Cdecl</code> (comme <code>ClientProc</code> de LXDEMO.PAS).</li>
+</ul>
+
+<img width="640" height="480" alt="LXDEMO : programme LX dont les ressources sont liées par RC" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RC_LXDEMO.png" />
+
+<i>LXDEMO (exécutable LX) : titre, menu et textes de la STRINGTABLE, BITMAP 10 (BMP de Windows converti, tel quel et agrandi), FONT 20 (police .FNT de Windows convertie, dessinée à partir de la ressource) et ASSOCTABLE 30.</i>
+
+<img width="640" height="480" alt="LXDEMO : menu Affichage fait de la macro CHOIX" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RC_LXMENU.png" />
+
+<i>LXDEMO : le menu Affichage (éléments écrits par la macro à paramètres <code>CHOIX(texte, id)</code>, cochés par <code>MIA_CHECKED</code>).</i>
+
+<img width="640" height="480" alt="LXDEMO : dialogue A propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RC_LXDLG.png" />
+
+<i>LXDEMO : F1 ouvre le DLGTEMPLATE 500 du LX ; titre choisi par <code>#if</code>, textes et boutons écrits par les macros <code>TEXTE()</code> et <code>BOUTON()</code>.</i>
+
+<img width="640" height="480" alt="Fenêtre OS/2 : RC LXDEMO.RC LX3.EXE" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RC_LXLIEN.png" />
+
+<i>Fenêtre OS/2 : <code>RC LXDEMO.RC LX3.EXE</code> convertit le BMP et la police de Windows, compile les 10 ressources et les lie dans l'objet de ressources 4 de l'exécutable LX.</i>
+
+<img width="640" height="480" alt="Fenêtre OS/2 : RC /DUMP LXDEMO.RES" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RC_LXDUMP.png" />
+
+<i>Fenêtre OS/2 : <code>RC /DUMP LXDEMO.RES</code> avec le détail du BITMAP, de la FONT, de l'ASSOCTABLE et du FONTDIR.</i>
+
+Limites : la liaison vise les programmes PE (ceux d'OS2PC) et, depuis la demande 276, les LX ; pas les NE d'OS/2 1.x ; un LX qui a un répertoire des modules est refusé et les sommes de contrôle par page d'un LX sont mises à 0 ; une seule langue par ressource dans le PE ; le GPI d'OS2-Zero n'a que la police du système (une FONT liée se lit par <code>DosGetResource</code>, comme dans LXDEMO) ; seules les polices <code>.FNT</code> matricielles de Windows sont converties. HC écrit l'index des mots-clés (|KWBTREE, |KWDATA, |KWMAP) et compile les projets WinHelp 3.0, 3.1 et 4 (Windows 95) depuis la demande 277 (voir [Index des mots-clés et WinHelp 4](#index-des-mots-clés-et-winhelp-4-nouveau-demande-277)) ; il ne compile pas les .HHP de HTML Help, ne fait pas la compression de phrases de WinHelp et ne remplace pas IPFC (documents .INF d'OS/2).
+
+## Commande SASS : compilateur SCSS vers CSS (SASS.PAS)
+
+<b>Nouveau (demande 272).</b> La commande <b>SASS</b> du dépôt [DEV-COOLS](https://github.com/gladir/DEV-COOLS) est portée dans OS2-Zero : un seul fichier, `SASS.PAS` à la racine, compilé par OS2PC (programme en mode texte) ; il se compile aussi par Free Pascal (`fpc -Mtp SASS.PAS`) pour les essais sous Linux. SASS compile une feuille de style **SCSS** (la syntaxe à accolades de Sass) en **CSS**.
+
+```
+SASS [options] entree.scss [sortie.css | -]
+
+  /C, /COMPRESSED, --style compressed   CSS compact
+  /E, /EXPANDED, --style expanded       CSS lisible (par défaut)
+  /I:chemin, -I chemin                  répertoire de plus pour @import (8 au plus)
+  /STDOUT ou sortie -                   CSS à l'écran
+  /NOLOGO, --no-logo                    sans bannière
+  /Q                                    silencieux (ni bannière ni ligne « OK »)
+  /V, --version                         version
+  /?, --help                            aide
+```
+
+Sans sortie, le CSS prend le nom de l'entrée avec `.css`, dans son répertoire. Codes de sortie : 0 réussite (avec ou sans avertissements), 1 erreurs dans la feuille, 2 ligne de commande incorrecte ou fichier introuvable. Les messages ont la forme `fichier(ligne,colonne): erreur: ...` ou `... avertissement: ...` (sur la sortie standard, comme les autres commandes d'OS2-Zero).
+
+<ul>
+	<li><b>Variables</b> : <code>$nom: valeur</code>, <code>!default</code>, <code>!global</code>, portée par bloc ; listes (virgules ou espaces) et tables <code>(cle: valeur, ...)</code>.</li>
+	<li><b>Règles</b> : imbrication, référence au parent <code>&amp;</code> (<code>&amp;:hover</code>, <code>&amp;__element</code>, <code>.theme &amp;</code>), propriétés imbriquées (<code>border: { width: 1px; }</code>), interpolation <code>#{...}</code> dans les sélecteurs, les propriétés et les valeurs, <code>@at-root</code>.</li>
+	<li><b>Réutilisation</b> : <code>@mixin</code> / <code>@include</code> (paramètres par défaut et nommés, <code>@content</code>), <code>@function</code> / <code>@return</code> (récursives), <code>@extend</code> et substituts <code>%nom</code> (le substitut n'est pas écrit), <code>@import</code> (fichier, <code>.scss</code>, <code>.scs</code>, partiel <code>_nom</code> ; <code>@import url(...)</code> et <code>.css</code> restent dans le CSS).</li>
+	<li><b>Contrôle</b> : <code>@if</code> / <code>@else if</code> / <code>@else</code>, <code>@for $i from 1 through 3</code> (et <code>to</code>, à rebours), <code>@each</code> sur une liste ou une table (<code>@each $cle, $val in $table</code>), <code>@while</code>, <code>@debug</code>, <code>@warn</code>, <code>@error</code>.</li>
+	<li><b>Règles @</b> : <code>@media</code>, <code>@supports</code>, <code>@keyframes</code>, <code>@font-face</code>, <code>@page</code>... sont recopiées ; un <code>@media</code> placé dans une règle remonte autour du sélecteur, comme dans Sass.</li>
+	<li><b>Expressions</b> : <code>+ - * / %</code> avec les unités, chaînes (<code>"a" + "b"</code>), comparaisons, <code>and</code>, <code>or</code>, <code>not</code> ; la barre <code>/</code> reste un séparateur CSS (<code>font: 12px/1.5</code>, <code>100% / 3</code>) sauf avec une variable, un appel de fonction ou entre parenthèses, comme dans dart-sass.</li>
+	<li><b>Fonctions</b> : couleurs (<code>rgb</code>, <code>rgba</code>, <code>hsl</code>, <code>lighten</code>, <code>darken</code>, <code>saturate</code>, <code>desaturate</code>, <code>adjust-hue</code>, <code>mix</code>, <code>transparentize</code>, <code>invert</code>, <code>grayscale</code>, <code>complement</code>, <code>red</code>, <code>hue</code>...), nombres (<code>percentage</code>, <code>round</code>, <code>ceil</code>, <code>floor</code>, <code>abs</code>, <code>min</code>, <code>max</code>, <code>math.div</code>...), chaînes (<code>quote</code>, <code>unquote</code>, <code>str-length</code>, <code>to-upper-case</code>...), listes (<code>length</code>, <code>nth</code>, <code>join</code>, <code>index</code>), tables (<code>map-get</code>, <code>map-keys</code>, <code>map-has-key</code>...), <code>type-of</code>, <code>unit</code>, <code>if()</code> ; <code>calc()</code>, <code>var()</code>, <code>url()</code> et les fonctions inconnues sont recopiées.</li>
+	<li><b>Sortie</b> : lisible (deux espaces de retrait, une ligne vide entre les groupes de règles, comme dart-sass ; les commentaires <code>/* */</code> sont gardés, <code>//</code> enlevés) ou compacte (<code>/C</code> : une seule ligne, seuls les commentaires <code>/*! */</code> restent).</li>
+</ul>
+
+<b>Adapté et corrigé par rapport à DEV-COOLS</b> : le source d'origine ne se compilait ni par OS2PC ni par Free Pascal en mode TP (commentaires imbriqués, mot réservé <code>unit</code>) ; il est réécrit autour d'une pile d'entrées (fichiers, corps de mixins et de fonctions, blocs <code>@content</code>) et d'une sortie mise en tampon, ce qui permet l'<code>@extend</code>, les règles parentes écrites avant leurs enfants et les <code>@media</code> remontés ; l'arrondi des couleurs suit dart-sass (moitié vers le haut : <code>darken(#336699, 10%)</code> donne <code>#264d73</code>) ; le marqueur d'une division n'est plus confondu avec un espace ; une liste passée en paramètre reste une seule valeur ; un <code>50%</code> de <code>@keyframes</code> n'est plus pris pour un substitut ; options à la DOS, messages en français, noms 8.3 du CD (<code>.SCS</code>).
+
+Exemples dans `C:\SASS` (le CD d'OS2-Zero est en ISO 9660 niveau 1 : les feuilles s'appellent `.SCS` ; `@import "base"` trouve `_BASE.SCS`) :
+
+<table>
+	<tr><th>Fichier</th><th>Montre</th></tr>
+	<tr><td>VARIABLE.SCS</td><td>variables, imbrication, <code>&amp;</code>, interpolation, propriétés imbriquées, calculs avec unités</td></tr>
+	<tr><td>MIXINS.SCS</td><td><code>@mixin</code> avec valeurs par défaut et paramètre nommé, <code>@content</code> pour un <code>@media</code>, substitut <code>%message</code> et <code>@extend</code>, <code>@at-root</code></td></tr>
+	<tr><td>BOUCLES.SCS</td><td><code>@function</code>, <code>@each</code> sur une liste et sur une table, <code>@for</code>, <code>@while</code>, <code>@if</code> / <code>@else</code>, <code>map-get</code>, <code>length</code></td></tr>
+	<tr><td>COULEURS.SCS</td><td>fonctions de couleur</td></tr>
+	<tr><td>THEME.SCS, _BASE.SCS</td><td><code>@import</code> d'un partiel, <code>@import url()</code>, <code>@media</code> remonté, <code>@keyframes</code></td></tr>
+</table>
+
+```
+CD C:\SASS
+SASS VARIABLE.SCS                  -> VARIABLE.css
+SASS BOUCLES.SCS -                 CSS à l'écran
+SASS /C THEME.SCS THEMEMIN.CSS     CSS compact
+```
+
+North Commander ouvre un `.SCS` ou un `.SCSS` avec SASS (le CSS est écrit à côté) ; l'Explorateur OS2-Zero l'ouvre dans le Bloc-notes.
+
+Essais :
+
+<ul>
+	<li>Sous Linux, contre dart-sass 1.69 sur les cinq exemples et sur une feuille d'essai de toutes les fonctions : VARIABLE.SCS, THEME.SCS et la feuille d'essai donnent un CSS identique ; les seules différences sont l'ordre des sélecteurs ajoutés par <code>@extend</code> (<code>.message, .succes, .erreur</code> au lieu de <code>.erreur, .succes, .message</code>), 8 décimales au lieu de 10 (<code>33.33333333%</code>) et <code>hsl(...)</code> / <code>rgb(...)</code> littéraux écrits en hexadécimal (<code>#336699</code>).</li>
+	<li>Le programme compilé par OS2PC pour Linux (<code>-CLINUX32</code>) et celui de Free Pascal donnent des sorties identiques octet pour octet sur tous les exemples, en sortie lisible et compacte.</li>
+	<li>Dans QEMU (CD en direct, console COM1 et Fenêtre OS/2) : <code>SASS VARIABLE.SCS</code> écrit VARIABLE.css ; <code>SASS MIXINS.SCS -</code>, <code>SASS BOUCLES.SCS -</code>, <code>SASS COULEURS.SCS -</code> et <code>SASS THEME.SCS -</code> donnent exactement le CSS de Linux ; <code>SASS /C THEME.SCS THEMEMIN.CSS</code> aussi ; une feuille avec une variable non définie et un mixin inconnu donne deux avertissements et une erreur (code de sortie 1) ; <code>SASS</code> seul affiche l'aide (code 2), un fichier absent donne le code 2 ; <code>HELP</code> liste SASS et <code>HELP SASS</code> affiche son aide.</li>
+</ul>
+
+<img width="640" height="480" alt="Fenêtre OS/2 : SASS MIXINS.SCS, SASS /C THEME.SCS THEMEMIN.CSS et SASS /C BOUCLES.SCS -" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SASS_COMPILATION.png" />
+
+<i>Fenêtre OS/2 : <code>SASS MIXINS.SCS</code>, <code>SASS /C THEME.SCS THEMEMIN.CSS</code> et <code>SASS /C /NOLOGO BOUCLES.SCS -</code> (CSS compact à l'écran : boucles <code>@each</code> et <code>@for</code>, fonction <code>rem()</code>).</i>
+
+<img width="640" height="480" alt="Fenêtre OS/2 : CSS produit par SASS VARIABLE.SCS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SASS_CSS.png" />
+
+<i>Fenêtre OS/2 : <code>SASS VARIABLE.SCS</code> puis <code>MORE VARIABLE.css</code> : règles imbriquées dépliées, variables et <code>font: 14px/1.5</code> gardé tel quel.</i>
+
+<img width="640" height="480" alt="VIEW CMDREF SASS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SASS_CMDREF.png" />
+
+<i>Référence des commandes : page SASS (<code>VIEW CMDREF SASS</code>).</i>
+
+Limites : pas de syntaxe indentée (`.sass`) ; `@use` et `@forward` se comportent comme `@import` (pas d'espaces de noms ni de `with`) ; pas de fusion des `@media` imbriqués ni d'arithmétique des couleurs (`#111 + #222`) ; une valeur ou un sélecteur fait au plus 255 caractères (chaînes de Turbo Pascal) ; avec la sortie `-`, les messages se mêlent au CSS à l'écran.
+
+## Commande HTOP : processus en direct, façon htop (HTOP.PAS, nouveau, demande 273)
+
+<b>HTOP</b> est un visualiseur interactif des processus à la manière de <code>htop</code> de Linux, écrit en un seul fichier Pascal (<a href="https://github.com/gladir/OS2-0/blob/main/HTOP.PAS">HTOP.PAS</a>, compilé par OS2PC). Il a été fait d'abord pour être utilisé dans une <b>session SSH</b> (<a href="Serveurs">SSHSRV</a>), mais il marche aussi en plein écran, dans une fenêtre OS/2 du bureau et sur la console série (COM1). L'écran reprend celui de htop : jauges en haut, en-tête des colonnes noir sur vert, ligne choisie en cyan, barre des touches F1 à F10 en bas ; les libellés sont en français.
+
+<img width="640" height="480" alt="HTOP dans un terminal SSH : jauges, liste des processus, barre des touches" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_SSH.png" />
+
+<i>HTOP dans une session SSH (client paramiko, terminal de 80 × 25) : les deux CMD.EXE et le HTOP de l'utilisateur « essai » sont en bas de la liste.</i>
+
+<img width="640" height="480" alt="HTOP en vue arborescente dans un terminal SSH" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_SSH_ARBRE.png" />
+
+<i>F5 : vue arborescente (OS2KRNL, puis PMSHELL et ses enfants ; SSHSRV, puis le CMD.EXE de la session SSH et HTOP).</i>
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_SSH_SIGNAL.png" width="400" alt="HTOP : panneau des signaux (F9)"><br><i>F9 ou k : le panneau des signaux, à gauche de la liste</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_SSH_CHERCHE.png" width="400" alt="HTOP : recherche (F3 ou /)"><br><i>F3 ou / : recherche « CMD » (la ligne trouvée est choisie)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_SSH_CONFIG.png" width="400" alt="HTOP : configuration (F2)"><br><i>F2 : configuration (jauges, affichage, couleurs, colonnes), gardée dans C:\HTOP.CFG</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_TRI.png" width="400" alt="HTOP en plein écran : panneau Trier par"><br><i>F6 (plein écran) : le panneau « Trier par », 15 colonnes</i></td>
+	</tr>
+</table>
+
+Les images de la session SSH sont le rendu, par un émulateur de terminal (pyte), du flux reçu par le client SSH depuis OS2-Zero dans QEMU ; les images en plein écran et en fenêtre OS/2 sont des captures de l'écran de QEMU (<code>screendump</code>).
+
+<img width="720" height="400" alt="HTOP dans une session OS/2 plein écran" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_PLEINECRAN.png" />
+
+<i>Session OS/2 plein écran (lancé par STARTUP.CMD) : même écran, rendu par VIOCALLS.</i>
+
+<img width="640" height="480" alt="HTOP dans une fenêtre OS/2 du bureau" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_FENETRE.png" />
+
+<i>Fenêtre OS/2 du bureau (PMVIOP) : <code>a:\htop</code>.</i>
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_FENETRE_ARBRE.png" width="400" alt="HTOP en vue arborescente dans une fenêtre OS/2"><br><i>Fenêtre OS/2 : touche t, la vue arborescente</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HTOP_AIDE.png" width="400" alt="HTOP : écran d'aide"><br><i>F1 ou h : l'aide (légende des jauges, toutes les touches)</i></td>
+	</tr>
+</table>
+
+<b>Ce qui est affiché</b>
+<ul>
+	<li><b>Jauges</b> : processeur (« 1 », programmes en vert et noyau en rouge, pourcentage), mémoire (« Mem » : utilisée en vert, tas du noyau en bleu, fichiers en mémoire en jaune ; utilisée/totale), échange (« Éch » : toujours 0K/0K, OS2-Zero n'a pas de fichier d'échange) ; à droite : « Tâches: N, M fils; R en cours », « Charge moyenne: » (1, 5 et 15 minutes) et « En marche depuis: ». Une horloge peut s'ajouter (F2, Jauges).</li>
+	<li><b>Colonnes</b> (15) : PID, PPID, USER, PRI, NI, VIRT, RES, SHR, S, CPU%, MEM%, TIME+, NLWP (nombre de fils), SESN (session), Commande ; PPID, NLWP et SESN sont cachées au départ (F2, Colonnes). Comme dans htop, les milliers de VIRT et RES sont en cyan, au-delà de 100 Mo l'unité est M, les heures de TIME+ sont en cyan, les valeurs nulles sont grisées et la commande montre le nom du programme en évidence dans son chemin.</li>
+	<li><b>OS2KRNL</b> (PID 0, utilisateur <i>system</i>) représente le noyau : son temps est celui que le noyau passe hors des processus ; K le cache ou le montre.</li>
+	<li><b>USER</b> : l'utilisateur SSH pour les processus d'une session SSH (lu dans le titre « SSH utilisateur (adresse) » que SSHSRV donne à la session), <i>root</i> pour les autres. <b>PRI/NI</b> : la classe de priorité OS/2 du processus traduite en valeur nice (temps libre 19, normale 0, serveur de premier plan -10, temps critique -20 ; PRI = 20 + NI).</li>
+</ul>
+
+<b>Touches</b> (les mêmes que htop quand la fonction existe)
+<table>
+	<tr><th>Touche</th><th>Effet</th></tr>
+	<tr><td>Flèches, Pg.préc, Pg.suiv, Début, Fin</td><td>choisir un processus ; Gauche et Droite font défiler horizontalement</td></tr>
+	<tr><td>F1, h, ?</td><td>aide</td></tr>
+	<tr><td>F2, S, C</td><td>configuration : jauges, affichage (arbre, noyau, chemin complet, nom en évidence, jauges cachées, délai), couleurs (htop ou monochrome), colonnes ; F10 la garde dans <code>C:\HTOP.CFG</code> (ou <code>D:\HTOP.CFG</code> si C: est en lecture seule), relue au démarrage</td></tr>
+	<tr><td>F3, /</td><td>chercher dans les noms (F3 : suivant, Maj+F3 : précédent)</td></tr>
+	<tr><td>F4, \</td><td>filtrer : seulement les processus dont le nom contient le texte</td></tr>
+	<tr><td>F5, t</td><td>vue arborescente ou liste ; + et - déplient et replient une branche</td></tr>
+	<tr><td>F6, &lt; &gt;</td><td>panneau « Trier par » ; P (CPU%), M (MEM%), T (TIME+), N (PID) ; I inverse l'ordre</td></tr>
+	<tr><td>F7, ] et F8, [</td><td>priorité : plus prioritaire (nice -) ou moins prioritaire (nice +), dans l'ordre temps libre, normale, serveur de premier plan, temps critique</td></tr>
+	<tr><td>F9, k</td><td>panneau des signaux : 15 SIGTERM, 9 SIGKILL, 1 SIGHUP, 2 SIGINT, 3 SIGQUIT ; tous arrêtent le processus (<code>DosKillProcess</code>), sur la ligne choisie ou sur les processus marqués</td></tr>
+	<tr><td>Espace, c, U</td><td>marquer un processus, marquer avec ses enfants, tout démarquer</td></tr>
+	<tr><td>u</td><td>panneau des utilisateurs : seulement les processus de l'un d'eux</td></tr>
+	<tr><td>0 à 9</td><td>aller au PID tapé</td></tr>
+	<tr><td>p, K, Z, #, Ctrl+L</td><td>chemin complet ou nom, noyau montré ou caché, pause (« EN PAUSE »), jauges cachées, redessiner</td></tr>
+	<tr><td>F10, q</td><td>quitter (l'écran d'avant revient)</td></tr>
+</table>
+
+<b>Options</b> : <code>HTOP [-d délai] [-s colonne] [-u [utilisateur]] [-p pid[,pid...]] [-t] [-C] [-F filtre] [--readonly] [-h] [-v] [/TEST]</code>. <code>-d</code> est en dixièmes de seconde (15 = 1,5 s, comme htop) ; <code>-s</code> prend les noms de htop (PID, PERCENT_CPU, PERCENT_MEM, TIME, M_RESIDENT...) ou ceux des colonnes, <code>-s help</code> les liste ; <code>-u</code> sans nom prend l'utilisateur de la session ; <code>-C</code> ou <code>--no-color</code> est monochrome ; <code>--readonly</code> interdit signaux et priorité ; les formes longues (<code>--delay=20</code>, <code>--sort-key=PID</code>, <code>--tree</code>, <code>--pid=</code>, <code>--user=</code>, <code>--filter=</code>, <code>--help</code>, <code>--version</code>) et <code>/?</code> sont acceptées. <code>/TEST</code> fait deux mesures, écrit l'écran rendu en texte (80 × 25), un résumé et huit essais (HTOP dans la liste, barre des touches, tri par PID, arbre, filtre, recherche, tri par processeur, priorité).
+
+<b>Écran.</b> Dans un terminal SSH ou sur la console série (<code>KrnSesCtl</code> 30), HTOP écrit des séquences ANSI (écran alterne, curseur caché, couleurs ; seules les cellules changées sont réécrites) ; le noyau les passe au client en UTF-8. Le client SSH ne transmet pas sa taille à la session : HTOP prend 80 × 25, ou les variables <code>COLUMNS</code> et <code>LINES</code> (<code>SET COLUMNS=100</code>, <code>SET LINES=40</code> avant <code>HTOP</code> pour un terminal plus grand ; jusqu'à 200 × 100). En plein écran et en fenêtre OS/2, HTOP écrit ses cellules par <code>VioWrtCellStr</code>, prend la taille de <code>VioGetMode</code> et rend l'écran d'avant en quittant. Le délai est découpé en attentes de 10 ms (<code>DosSleep</code>) : une touche est prise tout de suite.
+
+<b>D'où viennent les valeurs.</b> <code>KrnTaskCtl</code> 34 (tops depuis le démarrage, tops de repos, du noyau et des appels système, mémoire totale et libre, tas du noyau, fichiers en mémoire, tâches) et 35 (pour chacun des 64 processus : PID, parent, fils, tops du processeur, mémoire, session, taille de l'image, nom, chemin et, nouveau, classe de priorité), <code>KrnSesCtl</code> 7 (titre de la session). CPU% est la part des tops du processus entre deux mesures ; MEM% sa mémoire sur la mémoire totale ; la charge moyenne est calculée par HTOP (moyennes glissantes exponentielles sur 1, 5 et 15 minutes de l'occupation du processeur), parce qu'OS2-Zero n'a pas de file de processus prêts comme Linux. La priorité est changée par <code>KrnTaskCtl</code> 38 (nouveau, voir <a href="Amorce-et-noyau#htop--classe-de-priorité-dans-krntaskctl-35-et-krntaskctl-38-nouveau-demande-273">Amorce et noyau</a>).
+
+<b>Ce qui n'est pas repris de htop</b>, faute d'équivalent dans OS2-Zero : la liste des fils un par un (NLWP en donne le nombre), lsof, strace, l'environnement d'un processus, l'affinité et la priorité d'E/S, les signaux autres que l'arrêt (STOP, CONT, USR1...), les arguments de la ligne de commande des processus (le noyau ne garde que le chemin du programme), la mémoire partagée (SHR vaut 0), l'échange (0K/0K), un processeur par jauge (un seul processeur), la souris et la taille du terminal SSH lue automatiquement (un rapport de position <code>ESC[r;cR</code> serait pris pour F3 par le noyau). VIRT est une estimation (fenêtre de 4 Mo d'un processus ou mémoire résidente) et l'état S n'a que R (a eu du processeur pendant la dernière mesure) et S.
+
+<b>Essais (QEMU, demande 273).</b> Console série : <code>HTOP /TEST</code> (« Essais : 8/8 réussis », écran rendu juste), <code>HTOP -h</code>, <code>-v</code>, <code>-s help</code>, <code>-t</code>, options inconnues ou sans valeur (message d'erreur). Session SSH (SSHSRV, client paramiko 80 × 25 et 100 × 40) : écran en couleurs, flèches, F1, F2 (configuration gardée dans C:\HTOP.CFG), F3 et / (« LAUNCH », « CMD »), F4 (« cmd » : trois CMD.EXE), F5 et t, + et -, F6 (tri par PID), P, M, T, I, F7 (NI -10, PRI 10), F8 (NI 19, PRI 39), F9 puis Entrée (le CMD.EXE de la console série est arrêté, Tâches passe de 7 à 6), k puis Échap, u (root), Espace, U, Gauche, Droite, Z, q (l'invite d'avant revient), <code>-C --readonly</code> (monochrome ; F9 et F7 refusés avec un message), <code>-p 2,18 -u root</code>. Plein écran (lancé par STARTUP.CMD, amené au premier plan par Alt+Échap) : couleurs, F1, F6. Fenêtre OS/2 du bureau : couleurs, vue arborescente (traits de l'arbre dessinés par la police de PM).

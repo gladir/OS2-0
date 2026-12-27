@@ -660,6 +660,12 @@ Const
     point d'arret en rouge, ligne courante en cyan, volet des registres)
     et insecte noir (le "bogue") en bas a droite }
   IC_CV = 370;
+  { Developer Kit : Zero Lazygit (LAZYGIT.PAS, interface texte de git en
+    panneaux, aussi en session SSH) : ecran noir, trois petits panneaux
+    empiles a gauche (le premier au cadre vert, le panneau actif), grand
+    panneau de droite avec des lignes de difference vertes (+) et rouges
+    (-) et un en-tete de bloc cyan, ligne d'aide bleue en bas }
+  IC_LAZYGIT = 586;
   { Developer Kit : Zero Turbo Debugger (TD.PAS), debogueur en mode texte :
     ecran bleu, barre de menus grise, fenetre CPU cyan a double cadre blanc
     (ligne rouge du point d'arret, ligne choisie bleue au triangle blanc,
@@ -24274,6 +24280,11 @@ Begin
           dans une fenetre OS/2 ; exemple CVDEMO dans C:\CV }
         If FileExists('C:\CV.EXE') Then
           Dummy := NewItem(V, IC_CV, OB_GAME, 'Zero CodeView', 'C:\CV.EXE');
+        { Zero Lazygit : interface texte de git en panneaux (dans l'esprit
+          de lazygit), lancee dans une fenetre OS/2 ; utilisable aussi dans
+          une session SSH (commande LAZYGIT) }
+        If FileExists('C:\LAZYGIT.EXE') Then
+          Dummy := NewItem(V, IC_LAZYGIT, OB_GAME, 'Zero Lazygit', 'C:\LAZYGIT.EXE');
         { copie du code source d'OS/2-0 depuis GitHub }
         If FileExists('C:\GETSRC.EXE') Then
           Dummy := NewItem(V, IC_GETSRC, OB_GAME, 'T' + Chr(130) + 'l' + Chr(130) + 'charger le code source d''OS2-Zero',
@@ -28364,6 +28375,30 @@ Begin
         GDisc(Hps, X + 25, Y + 6, 3, CLR_BLACK);
         GDisc(Hps, X + 25, Y + 10, 2, CLR_BLACK);
         GDisc(Hps, X + 24, Y + 6, 1, CLR_DARKGRAY);
+      End;
+    IC_LAZYGIT :
+      Begin
+        { ecran noir : trois panneaux empiles a gauche (le premier, actif,
+          au cadre vert), grand panneau de droite aux lignes de difference
+          (en-tete cyan, ajouts verts, retraits rouges), aide bleue en bas }
+        FBox(Hps, X + 1, Y + 3, X + 30, Y + 28, CLR_BLACK, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 20, X + 11, Y + 27, CLR_GREEN, DRO_OUTLINE);
+        GLn(Hps, X + 4, Y + 24, X + 9, Y + 24, CLR_RED);
+        GLn(Hps, X + 4, Y + 22, X + 8, Y + 22, CLR_GREEN);
+        GBox(Hps, X + 2, Y + 12, X + 11, Y + 19, CLR_PALEGRAY, DRO_OUTLINE);
+        GLn(Hps, X + 4, Y + 16, X + 9, Y + 16, CLR_WHITE);
+        GLn(Hps, X + 4, Y + 14, X + 7, Y + 14, CLR_CYAN);
+        GBox(Hps, X + 2, Y + 6, X + 11, Y + 11, CLR_PALEGRAY, DRO_OUTLINE);
+        GLn(Hps, X + 4, Y + 9, X + 5, Y + 9, CLR_YELLOW);
+        GLn(Hps, X + 7, Y + 9, X + 9, Y + 9, CLR_WHITE);
+        GBox(Hps, X + 13, Y + 6, X + 29, Y + 27, CLR_PALEGRAY, DRO_OUTLINE);
+        GLn(Hps, X + 15, Y + 24, X + 25, Y + 24, CLR_CYAN);
+        GLn(Hps, X + 15, Y + 21, X + 24, Y + 21, CLR_RED);
+        GLn(Hps, X + 15, Y + 18, X + 27, Y + 18, CLR_GREEN);
+        GLn(Hps, X + 15, Y + 15, X + 22, Y + 15, CLR_GREEN);
+        GLn(Hps, X + 15, Y + 12, X + 23, Y + 12, CLR_WHITE);
+        GLn(Hps, X + 15, Y + 9, X + 20, Y + 9, CLR_RED);
+        GBox(Hps, X + 2, Y + 4, X + 29, Y + 4, CLR_BLUE, DRO_FILL);
       End;
     IC_QBASIC :
       Begin

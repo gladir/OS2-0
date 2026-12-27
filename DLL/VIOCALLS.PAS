@@ -1130,7 +1130,9 @@ Begin
     For I := 0 To 15 Do DefPal[I] := Snap[768 + I];
     MoveB(LongInt(@Snap), LongInt(@DefDac), 768);
     Overscan := Snap[768 + $11];
-    If (Snap[768 + $10] And 8) <> 0 Then Blink := 0 Else Blink := 1;
+    { fond intense par defaut (pas le clignotement du BIOS) : voir
+      VioHetInit }
+    Blink := 1;
     Underline := Snap[786] And $1F;
     For I := 0 To 255 * 16 + 15 Do
       If (I Mod 16) < CellHeight Then WrB(LongInt(@RomFont) + (I Div 16) * CellHeight + I Mod 16, Snap[1024 + I]);
@@ -1152,7 +1154,7 @@ Begin
   For I := 0 To 15 Do DefPal[I] := AcGet(I);
   For I := 0 To 255 Do DacGet(I, LongInt(@DefDac) + I * 3);
   Overscan := AcGet($11);
-  If (AcGet($10) And 8) <> 0 Then Blink := 0 Else Blink := 1;
+  Blink := 1;   { fond intense par defaut : voir VioHetInit }
   Underline := CrtcGet($14) And $1F;
   ReadFont(LongInt(@RomFont), CellHeight);
   MoveB(LongInt(@RomFont), LongInt(@FontBuf), 256 * CellHeight);
@@ -3606,7 +3608,19 @@ End;
   registres de couleur, clignotement, police et curseur d'origine }
 Function VioHetInit(Reserved : LongInt) : LongInt;
 Begin
-  Blink := 0;
+  { Fond intense par defaut dans les sessions plein ecran (bit 7 de
+    l'attribut : couleurs de fond 8 a 15), comme OS2-Zero l'a toujours
+    affiche ; un programme qui veut le clignotement le demande par
+    VioSetState (type 2), et ce choix est garde au retour du mode
+    graphique (GrLeave) et par HwReset. Avant la correction d'OS2PC
+    (variable globale du nom d'une constante predefinie), la lecture de
+    Blink rendait toujours 128 (constante BLINK de Crt) : HwReset et
+    GrLeave mettaient toujours le fond intense, meme apres un
+    VioSetState qui demandait le clignotement. Avec Blink := 0 ici, les
+    sessions seraient passees au clignotement (registre AC 10h = 0Ch,
+    essai VIOBLK dans QEMU) et les fonds clairs de CMD, HTOP, TURBO...
+    auraient clignote sur une vraie carte VGA. }
+  Blink := 1;
   HwReset;
   VioHetInit := NO_ERROR;
 End;

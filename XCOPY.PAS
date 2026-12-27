@@ -4,6 +4,15 @@
   @abstract(Target: Turbo Pascal, Free Pascal)
 }
 
+{ Corrige (demande 275) : CopyFiles ne recevait jamais la valeur True quand
+  tout se passait bien (resultat indefini), si bien que XCOPY affichait
+  "Erreur de copie du fichier." a la fin meme quand tous les fichiers
+  etaient copies. CopyFiles vaut maintenant True au depart et False des
+  qu'une copie echoue (les autres fichiers sont quand meme copies) ;
+  CopyFile verifie la creation et l'ecriture de la destination ; XCOPY
+  affiche le nombre de fichiers copies, comme le XCOPY d'OS/2 et de DOS,
+  et rend le code de sortie 1 en cas d'erreur (utile avec && et ||). }
+
 Program XCopy;
 
 Uses Crt,DOS;
@@ -14,6 +23,7 @@ Var
  Option:Set Of (_A,_P,_W);
  I:Integer;
  Source,Target:String;
+ FileCount:LongInt; { fichiers copies }
 
 Function StrToUpper(S:String):String;
 Var
@@ -164,15 +174,30 @@ Begin
   Exit;
  End;
  Assign(TargetFile,Target);
- {$I-}Rewrite(TargetFile,1);
+ {$I-}Rewrite(TargetFile,1);{$I+}
+ If IOResult<>0Then Begin
+  WriteLn('Impossible de cr'#130'er le fichier ',Target);
+  Close(SourceFile);
+  Exit;
+ End;
+ {$I-}
  BlockRead(SourceFile,Buffer,SizeOf(Buffer),RecordsRead);
- While RecordsRead>0 do Begin
+ While(RecordsRead>0)and(IOResult=0)do Begin
   BlockWrite(TargetFile,Buffer,RecordsRead);
+  If IOResult<>0Then Begin
+   WriteLn('Erreur d'''#130'criture dans ',Target);
+   Close(SourceFile);
+   Close(TargetFile);
+   {$I+}
+   Exit;
+  End;
   BlockRead(SourceFile,Buffer,SizeOf(Buffer),RecordsRead);
  End;
  Close(SourceFile);
  Close(TargetFile);
  {$I+}
+ If IOResult<>0Then Exit;
+ Inc(FileCount);
  CopyFile:=True;
 End;
 
@@ -181,6 +206,7 @@ Var
  Rec:SearchRec;
  TSource,TTarget:String;
 Begin
+ CopyFiles:=True;
  Source:=FExpand(Source);
  Target:=FExpand(Target);
  If Not DirExist(Target)Then Begin
@@ -217,7 +243,7 @@ Begin
      Write('Copier ',TSource,' vers ',TTarget,' (O/N) ? ');
      If ReadKey in['Y','y','O','o']Then Begin
       WriteLn('Oui');
-      CopyFile(TSource,TTarget);
+      If Not CopyFile(TSource,TTarget)Then CopyFiles:=False;
      End
       Else
      WriteLn('Non');
@@ -225,14 +251,14 @@ Begin
      Else
     Begin
      WriteLn(TSource,' -> ',TTarget);
-     CopyFile(TSource,TTarget);
+     If Not CopyFile(TSource,TTarget)Then CopyFiles:=False;
     End;
    End;
    FindNext(Rec);
   End;
  End
   Else
- CopyFile(Source,Target);
+ If Not CopyFile(Source,Target)Then CopyFiles:=False;
 End;
 
 BEGIN
@@ -298,9 +324,13 @@ BEGIN
    WriteLn('Appuyez sur une touche pour lancer la copie des fichiers');
    ReadKey;
   End;
+  FileCount:=0;
   If Not CopyFiles(Source,Target)Then Begin
+   WriteLn(FileCount,' fichier(s) copi'#130'(s)');
    WriteLn('Erreur de copie du fichier.');
+   Halt(1);
   End;
+  WriteLn(FileCount,' fichier(s) copi'#130'(s)');
  End
   Else
  WriteLn('Nombre de parametre invalide');

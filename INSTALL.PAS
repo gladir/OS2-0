@@ -8919,7 +8919,9 @@ Begin
     (Configuration des unites, dossier Configuration du systeme, demande
     165 : pilotes installes par leurs profils .DDP), dont les exemples
     C:\DDINSTAL (profils et pilotes) sont copies comme tous les
-    repertoires d'exemples (AddFiles) }
+    repertoires d'exemples (AddFiles) ; et HTOP.EXE (demande 273 :
+    visualiseur des processus en mode texte, plein ecran, fenetre OS/2
+    et SSH), une commande du systeme comme MEM }
   { CARTOGRA.PAK (cartes de Cartographium) n'est pas recopie : il est
     deplie dans C:\CARTOGRA (etape CS_PAK, PakStep) }
   If (U = 'CONFIG.SYS') Or (U = 'OS2BOOT') Or (U = 'INSTALL.EXE') Or (U = 'CARTOGRA.PAK') Then Wanted := False
@@ -9231,6 +9233,9 @@ Begin
           { dossier Developer Kit : compilateur Ruby (RUBYC) et son EDI
             Ruby Developer (RUBYDEV) ; exemples .RB dans C:\RUBY }
           (U = 'RUBYC.EXE') Or (U = 'RUBYDEV.EXE') Or
+          { dossier Developer Kit : commande SASS (compilateur SCSS vers CSS
+            porte de DEV-COOLS, demande 272) ; exemples .SCS dans C:\SASS }
+          (U = 'SASS.EXE') Or
           { dossier Developer Kit : Vitrine Studio (solutions .SLN, exemple
             dans C:\VITRINE) et Vitrine Studio Code (CODE ., exemple dans
             C:\VSCODE) }
@@ -9301,6 +9306,9 @@ Begin
           (U = 'CLEORIUM.EXE') Or (U = 'NES.EXE') Or
           { commande git (Zero Git, GIT.PAS) }
           (U = 'GIT.EXE') Or
+          { Zero Lazygit (LAZYGIT.PAS) : interface texte de git en
+            panneaux, avec la commande git }
+          (U = 'LAZYGIT.EXE') Or
           { commande svn (client Subversion, SVN.PAS) }
           (U = 'SVN.EXE') Or
           { dossier Systeme OS2-Zero : WIN-OS/2 plein ecran et en fenetre

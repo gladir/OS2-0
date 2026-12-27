@@ -920,12 +920,24 @@ Exemples MASM "$ROOT"/IMAGE/MASM/*.ASM
 # compile par OS2PC puis ses ressources (RCDEMO.RC : icone, menu, touches,
 # dialogue, chaines) sont compilees et liees par RC lui-meme, construit pour
 # l'hote par Free Pascal (fpc -Mtp RC.PAS) : RC RCDEMO.RC RCDEMO.EXE
+# Demande 277 : IMAGE/HC compte aussi CMDINDEX.HPJ et CMDINDEX.RTF (index
+# |KWBTREE de 286 mots-cles sur plusieurs pages) et AIDE95.HPJ et AIDE95.RTF
+# (projet WinHelp 4, [CONTENTS] -> AIDE95.CNT) ; les .HLP et .CNT ne sont pas
+# livres : HC les produit (HC CMDINDEX.HPJ, HC AIDE95.HPJ)
 Exemples HC "$ROOT"/IMAGE/HC/*.*
 Exemples RC "$ROOT"/IMAGE/RC/*.*
 "$FPC" -Mtp -O1 -FU"$W/obj" -o"$W/rc" "$ROOT/RC.PAS" > "$W/rc.log" 2>&1 || { cat "$W/rc.log"; exit 1; }
 "$W/os2pc" -Q "$ROOT/IMAGE/RC/RCDEMO.PAS" "$W/cd/RC/RCDEMO.EXE" > "$W/RCDEMO.log" 2>&1 || { cat "$W/RCDEMO.log"; exit 1; }
 (cd "$W/cd/RC" && "$W/rc" RCDEMO.RC RCDEMO.EXE > "$W/RCDEMO-RC.log" 2>&1) || { cat "$W/RCDEMO-RC.log"; exit 1; }
 echo "   RC\RCDEMO.EXE (ressources liees par RC)"
+# LXDEMO.EXE (demande 276) : executable LX d'OS/2 compile par OS2PC -COS2LX,
+# dont RC lie les ressources (LXDEMO.RC : ASSOCTABLE, macros a parametres,
+# #if/#ifdef, BITMAP d'un BMP de Windows et FONT d'une police .FNT de Windows
+# converties au format d'OS/2, menu, touches, dialogue, chaines) dans un objet
+# de ressources du LX : RC LXDEMO.RC LXDEMO.EXE
+"$W/os2pc" -Q -COS2LX "$ROOT/IMAGE/RC/LXDEMO.PAS" "$W/cd/RC/LXDEMO.EXE" > "$W/LXDEMO.log" 2>&1 || { cat "$W/LXDEMO.log"; exit 1; }
+(cd "$W/cd/RC" && "$W/rc" LXDEMO.RC LXDEMO.EXE > "$W/LXDEMO-RC.log" 2>&1) || { cat "$W/LXDEMO-RC.log"; exit 1; }
+echo "   RC\LXDEMO.EXE (programme LX, ressources liees par RC)"
 # Dossier Developer Kit : assembleurs de DEV-COOLS a la racine (compiles par la
 # boucle des commandes) : ML (80386, MASM 6, executable PE32), ASM68 (68000),
 # ASM8080, ASMZ80, ASM6502, ASMZ8000, OS9ASM (6809, ancien ASM.PAS), ASM430
@@ -1221,6 +1233,11 @@ Exemples PL1 "$ROOT"/IMAGE/PL1/*
 echo "== Ruby Developer (OS2PC : APPS/RUBYDEV.PAS, EDI de RUBYC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/RUBYDEV.PAS" "$W/cd/RUBYDEV.EXE" > "$W/RUBYDEV.log" 2>&1 || { cat "$W/RUBYDEV.log"; exit 1; }
 Exemples RUBY "$ROOT"/IMAGE/RUBY/*
+# Commande SASS (SASS.PAS de la racine, compile par la boucle des commandes ;
+# demande 272) : compilateur SCSS vers CSS porte du depot DEV-COOLS
+# (variables, imbrication, mixins, @extend, @each/@for, fonctions de couleur) ;
+# exemples IMAGE/SASS (.SCS, partiel _BASE.SCS) dans C:\SASS
+Exemples SASS "$ROOT"/IMAGE/SASS/*
 # Dossier Developer Kit : Vitrine Studio (APPS/DEVENV.PAS), environnement de
 # developpement dans l'esprit de Visual Studio 2022 : solutions .SLN et projets
 # .CSPROJ/.VCXPROJ reels, editeur a onglets (coloration C#, C++, XML),

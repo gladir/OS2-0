@@ -83,6 +83,8 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : symbole OS2 pour les cibles OS/2 (nouveau, demande 268)](#os2pc--symbole-os2-pour-les-cibles-os2-nouveau-demande-268)
 - [OS2PC : MonsterBook compilé pour MS-DOS dans OS2-Zero, gestionnaire de recouvrements (nouveau, demande 255)](#os2pc--monsterbook-compilé-pour-ms-dos-dans-os2-zero-gestionnaire-de-recouvrements-nouveau-demande-255)
 - [OS2PC : code 8086 plus compact pour la cible -CD (nouveau, demande 265)](#os2pc--code-8086-plus-compact-pour-la-cible--cd-nouveau-demande-265)
+- [OS2PC : variable Continue et ordre de l'affectation P^[I].C := F(...) (corrigé)](#os2pc--variable-continue-et-ordre-de-laffectation-pic--f-corrigé)
+- [OS2PC : variable globale du nom d'une constante prédéfinie (corrigé)](#os2pc--variable-globale-du-nom-dune-constante-prédéfinie-corrigé)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -531,6 +533,17 @@ Le déclencheur est <code>X := F;</code> (fonction sans paramètre) juste avant 
 	<tr><td>+ <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code></td><td>1 030 ms</td><td>110 ms</td><td>2 580 ms</td></tr>
 </table>
 La suite (recherche des commandes, TYPE et COPY par blocs, variables d'environnement du noyau) mène le banc complet à la moitié du temps de départ ; dans la version finale, la directive vaut encore 1 800 → 1 620 ms (−10 %), surtout dans TYPE. Détails : <a href="Commandes#dir-w-b-s-l-alias-de-touches-et-vitesse-de-cmdexe-demande-236">Commandes</a>.
+
+<b>Nouveau (demande 278, Mon Zoo, Les jeux d'hiver, Test de conduite)</b> : la directive est active dans ZOO.PAS, WINTER.PAS et VOITURE.PAS ; <code>Register</code> est posé sur 53, 50 et 33 petites routines (toutes vérifiées dans le listage <code>-asm</code> : entrée <code>NOM_R</code>) : accès mémoire, <code>MinI</code>, <code>MaxI</code>, <code>Clamp</code>, <code>ISin</code>, <code>ICos</code>, <code>ISqrt</code>, <code>Hash</code>, points (<code>Pix</code>, <code>PSet</code>, <code>PGet</code>), coordonnées de la carte, de l'écran et de la piste. Algorithmes : racine carrée entière lue dans une table de 64 Ko ; remplissages par <code>FillChar</code> et copies par <code>Move</code> ; texte dessiné rangée par rangée de la police ; sprites limités à leurs lignes visibles, pas horizontal par addition (Mon Zoo) ou par quotient et reste au lieu d'une division par point (Les jeux d'hiver) ; route de Test de conduite remplie une seule fois par ligne au lieu de quatre bandes superposées. Chaque jeu a un mode <code>/BENCH</code> (sans fenêtre, sortie sur COM1, graine fixe) qui donne les temps et une empreinte des images. Mesures (QEMU <code>-icount shift=1</code>, médiane de 3 tours, temps de l'invité) :
+<table>
+	<tr><th>Programme</th><th>Mesure</th><th>Avant</th><th>Après</th><th>EXE avant → après</th></tr>
+	<tr><td>ZOO.EXE</td><td><code>/BENCH</code> : 200 images complètes (hors images 3D)</td><td>11 410 ms</td><td>5 570 ms (−51 %)</td><td>673 792 → 600 576 octets</td></tr>
+	<tr><td>WINTER.EXE</td><td><code>/BENCH</code> : dessin de la cérémonie et des 12 épreuves</td><td>29 880 ms</td><td>18 570 ms (−38 %)</td><td>592 384 → 495 104 octets</td></tr>
+	<tr><td>VOITURE.EXE</td><td><code>/BENCH:1500</code> : 1 500 images</td><td>20 060 ms</td><td>11 070 ms (−45 %)</td><td>275 456 → 236 544 octets</td></tr>
+</table>
+Les empreintes sont identiques octet pour octet entre l'ancien et le nouvel EXE. Les images 3D des animaux de Mon Zoo (calcul en réels) ne gagnent rien : la directive ne met que des variables entières de 32 bits dans les registres. Aucun ensemble écrit dans le code (<code>C In [...]</code>) n'était dans une boucle de ces jeux. Détails : <a href="Programmes-Jeux#mon-zoo-zooexe">Mon Zoo</a>, <a href="Programmes-Jeux#les-jeux-dhiver-winterexe">Les jeux d'hiver</a>, <a href="Programmes-Loisirs#loisirs--test-de-conduite-voiturepas">Test de conduite</a>.
+
+<b>Défaut relevé (demande 278) : un tableau global nommé comme une fonction standard la remplace sans message.</b> Une table <code>SqrT : Array[0..65535] Of Byte</code> (Pascal ne distingue pas les majuscules : c'est <code>Sqrt</code>) a été acceptée par OS2PC, et chaque <code>Sqrt(X)</code> réel du programme est alors devenu une lecture du tableau, indicée par un réel, sans erreur de compilation ; dans Mon Zoo, le rendu des images 3D des animaux (qui normalise ses vecteurs par <code>Sqrt</code>) s'arrêtait sur une exception 0E (lecture hors de la mémoire), et deux empreintes des jeux d'hiver changeaient. Cas minimal : <code>Var SqrT : Array[0..9] Of Byte; X : Real; Begin X := Sqrt(X * X); End.</code> se compile (le listage montre <code>LEA EAX,[_TPV_SQRT]</code>). Contournement dans les trois jeux : la table s'appelle <code>RacT</code>. OS2PC devrait refuser un indice réel.
 
 La directive est décrite dans la référence du langage (PASCAL.INF, menu Aide de Pascal Developer) : sections <b>$OPTIMIZATION</b> et <b>Register</b>.
 
@@ -1154,6 +1167,54 @@ Un source qui veut une branche propre à OS/2 avant la branche Windows l'écrit 
 Soit −32 208 octets (−7,5 %) pour MB.EXE et −168 040 octets (−8,4 %) pour MB.OVR ; le code résident passe de 352 960 à 327 824 octets, les données ne changent pas (52 921 octets) ; MB.OVR garde 109 segments (tampon de 61 680 octets au lieu de 66 336). Le MonsterBook affiche environ 94 000 octets de mémoire libre. Les exemples <code>-CD</code> de <code>IMAGE/PASCAL</code> et <code>IMAGE/QP</code> sont 16 % plus petits (728 784 octets en tout au lieu de 870 096 : 01BONJOU 6720 → 5776, 11HANOI 8240 → 7008, 55CALCUL 26 304 → 21 376 ; OS2BOOT 6144 → 5632, OS2LDR 13 824 → 12 800).
 
 <b>Limites.</b> L'objectif de 200 000 octets pour MB.EXE n'est pas atteint. Le MonsterBook compilé par Borland Pascal 7 (même source) a une partie EXE de 239 536 octets (dont 15 552 d'en-tête et 3881 relocations) et un recouvrement de 1 311 228 octets : OS2PC reste à environ 1,66 fois le code de Borland Pascal pour MB.EXE (1,4 fois pour le recouvrement). Ce qui reste : le code des expressions passe par la pile (<code>PUSH AX ; MOV AX,n ; POP CX ; CMP CX,AX</code> au lieu de <code>CMP AX,n</code>), un paramètre <code>Var</code> est rechargé (<code>LES BX</code>) à chaque accès, un octet passé en paramètre est étendu (<code>MOV AH,0</code>), les booléens sont matérialisés avant un saut, chaque routine appelée depuis l'extérieur d'un recouvrement a un relais de 9 octets et une relocation (5 octets pour Borland Pascal, <code>INT 3Fh</code>), et les routines imbriquées ou <code>Near</code> restent lointaines.
+
+## OS2PC : variable Continue et ordre de l'affectation P^[I].C := F(...) (corrigé)
+
+Deux défauts d'OS2PC (code 32 bits : cibles OS/2, Windows, Linux...) relevés pendant les portages de RC, PL1C et RUBYC (demandes 266, 270 et 272) sont corrigés dans `TOOLS/OS2PC.PAS`.
+
+<b>Variable nommée Continue ou Break.</b> `Break` et `Continue` ne sont pas des mots réservés : un programme peut déclarer une variable de ce nom, qui l'emporte alors sur l'instruction (comme en Turbo Pascal et en Free Pascal). OS2PC ne reconnaissait que les variables <b>globales</b> de ce nom ; une variable <b>locale</b>, un paramètre ou une variable d'une procédure englobante était pris pour l'instruction : `Continue := False` dans une boucle sautait au début de la boucle (boucle sans fin de `NextToken` dans RC.PAS, dont la variable avait dû être renommée `Again`). La recherche couvre maintenant les locales, les paramètres et les procédures englobantes (`LoopKwIsLocalVar`) ; la cible 6809/68000 (`M6`) cherche aussi la variable avant l'instruction. La cible MS-DOS 16 bits (`-CD`) n'avait pas ce défaut.
+
+<b>Affectation P^[I].C := F(...).</b> OS2PC calculait l'adresse de la destination avant d'évaluer le membre de droite. Si la fonction `F` agrandit le bloc pointé par `P` (nouveau `GetMem`, recopie, `FreeMem` de l'ancien, `P := nouveau bloc`), la valeur était rangée dans l'ancien bloc, déjà libéré : PL1C passait par une variable temporaire `PNTmp` (63 endroits) et RUBYC par `GTmp` (110 endroits). Quand la destination passe par un pointeur (`^`) et que le membre de droite appelle une fonction du programme, le code produit évalue maintenant le membre de droite d'abord, puis l'adresse, comme Free Pascal. L'analyse garde l'ordre du source (le type de la destination doit être connu pour lire le membre de droite) ; c'est l'ordre d'exécution qui change, par trois sauts (`W32RhsFirstNeeded`, `RfBegin`, `RfMid`, `RfEnd`). Les quatre chemins d'affectation par adresse sont couverts : variable globale, variable locale ou paramètre, champ d'un `With`, transtypage `PRec(P)^.X`. Les autres affectations gardent exactement leur code.
+
+<b>Vérifié.</b>
+<ul>
+	<li>Programmes d'essai compilés pour Linux (`-CLINUX`) et comparés à Free Pascal : variable locale `Continue` dans une fonction (boucle terminée, résultat 3), affectation d'un entier, d'une chaîne, d'un réel, d'un Int64, d'un caractère et d'un octet dans `P^[1]` par une fonction qui réalloue `P` (même sortie que Free Pascal ; avant : 0, chaîne vide, 0.00...), aussi avec `{$OPTIMIZATION REGVAR}`.</li>
+	<li>Les 423 programmes de la racine, de `APPS/` et de `DLL/` compilés avec l'ancien et le nouvel OS2PC : mêmes codes de retour ; 297 exécutables identiques octet pour octet ; 126 changent, seulement là où une affectation `P^... := F(...)` passe maintenant par les trois sauts (8 endroits dans Zero 1-2-3, par exemple).</li>
+	<li>Dans QEMU, avec des exécutables recompilés : le bureau (PMSHELL) s'affiche, PYTHON3 (LX) exécute un script, <code>sqlcmd --selftest</code> réussit ses 259 essais.</li>
+</ul>
+
+Un autre écart relevé en passant n'est pas corrigé : `WriteLn` d'un champ `LongInt` lu par un transtypage (`PArr(G)^[3].I`) affiche la valeur sans signe (4294967295 au lieu de -1).
+
+## OS2PC : variable globale du nom d'une constante prédéfinie (corrigé)
+
+Défaut relevé pendant l'écriture de HTOP (demande 273) et corrigé dans `TOOLS/OS2PC.PAS` (`SymAdd`). OS2PC connaît d'avance les constantes des unités Crt, Dos et Graph (`MONO`, `BW40`, `CO80`, `BLACK` à `WHITE`, `BLINK`, `READONLY`, `HIDDEN`, `ARCHIVE`, `ANYFILE`, `FMINPUT`, `SOLIDFILL`, `CENTERLN`...). Quand un programme déclarait <b>au niveau global</b> une variable, une constante ou une routine du même nom, OS2PC gardait la constante (avertissement « symbole déjà défini ») : l'affectation allait bien au stockage de la variable, mais sa lecture rendait la valeur de la constante. En Turbo Pascal et en Free Pascal, l'identificateur déclaré par le programme cache celui de l'unité ; c'est maintenant aussi le cas avec OS2PC. Les variables locales et les paramètres n'étaient pas touchés, et la cible MS-DOS 16 bits (`-CD`) non plus.
+
+Exemples de ce qui se passait :
+<ul>
+	<li><code>Var Mono : Boolean;</code> puis <code>Mono := False; If Mono Then ...</code> : la condition était vraie (écran tout gris de HTOP en SSH ; HTOP avait renommé ses variables <code>MonoOn</code>, <code>RoMode</code>...).</li>
+	<li><code>Const Hidden = 'cache';</code> valait 0 ; une variable <code>Archive : String[10]</code> plantait le programme (erreur 216).</li>
+	<li>Alunissage (LUNAR) : <code>Blink := 1 - Blink</code> partait de 128, les balises des pistes ne clignotaient jamais ; elles clignotent maintenant (vérifié dans QEMU, deux captures à 1,5 s d'écart).</li>
+	<li>Cartographium : le tableau global <code>Hidden</code> (couches cachées) était lu comme la constante 2.</li>
+	<li>VIOCALLS.DLL : la variable <code>Blink</code> (clignotement ou fond intense, changée par <code>VioSetState</code>) était lue comme 128 ; le retour au mode texte après un mode graphique et la remise à zéro de la palette mettaient donc toujours le « fond intense », même quand un programme avait demandé le clignotement. Le fond intense reste l'état de départ des sessions plein écran (comme OS2-Zero l'a toujours affiché), et le choix fait par <code>VioSetState</code> est maintenant gardé au retour du mode graphique (voir l'essai plus bas).</li>
+</ul>
+
+<b>Vérifié.</b> Programmes d'essai (variables globales booléennes, entières, chaîne, tableau et réel, constantes entière, chaîne et typée, type énuméré, locales et paramètres du même nom) : même sortie que Free Pascal avec <code>-CLINUX</code> ; même sortie avec <code>-CD</code> dans DOSBox, avant comme après. Les 426 programmes de la racine, de `APPS/` et de `DLL/` compilés avec l'ancien et le nouvel OS2PC : mêmes codes de retour, 416 exécutables identiques ; 8 changent et déclarent tous un de ces noms (Cartographium, ChemDraw, Compteur Geiger, client SSH, VIOCALLS, Pendu, Alunissage, Monopoly) ; les ROM maison du C64 et de l'Apple II, compilées avec leur propre cible (<code>-CC64ROM</code>, <code>-CAPPLEIIROM</code>), restent identiques octet pour octet. Dans QEMU : bureau, VIOCALLS et Alunissage recompilés. Les renommages de HTOP ne sont plus nécessaires mais restent en place.
+
+<b>Essai de VIOCALLS dans QEMU (graphique vers texte).</b> Un petit programme plein écran lancé par STARTUP.CMD lit le registre 10h du contrôleur d'attributs VGA (bit 3 : 1 = clignotement, 0 = fond intense), passe en 640 × 480 × 16 par <code>VioSetMode</code>, revient au texte 80 × 25 et relit le registre ; il refait la même chose après <code>VioSetState</code> (type 2, clignotement demandé). Résultats, avec l'ancien VIOCALLS.DLL et le nouveau :
+
+<table>
+	<tr><th></th><th>Au départ</th><th>Après graphique → texte</th><th>VioSetState clignotement</th><th>Puis graphique → texte</th></tr>
+	<tr><td>Ancien VIOCALLS</td><td>04h (fond intense)</td><td>04h</td><td>0Ch</td><td><b>04h</b> (clignotement perdu)</td></tr>
+	<tr><td>Nouveau VIOCALLS</td><td>04h (fond intense)</td><td>04h</td><td>0Ch</td><td><b>0Ch</b> (clignotement gardé)</td></tr>
+</table>
+
+Une première version de la correction remettait l'état lu sur la carte au démarrage : l'essai a montré que ce serait le clignotement du BIOS (0Ch), et que les fonds clairs de CMD, HTOP, TURBO, North Commander... se seraient mis à clignoter sur une vraie carte VGA. <code>VioHetInit</code> et le démarrage de VIOCALLS partent donc du fond intense. L'écran de QEMU ne montre pas la différence (il dessine toujours les 16 couleurs de fond, même en mode clignotement) : la vérification se fait sur la valeur du registre, affichée par le programme et écrite dans un fichier relu par la console série.
+
+<img width="720" height="400" alt="Essai de VIOCALLS : clignotement gardé après un passage graphique vers texte" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIOCALLS_BLINK.png" />
+
+<i>Session plein écran, nouveau VIOCALLS.DLL : après <code>VioSetState</code> (clignotement), le registre AC 10h vaut 0Ch, et toujours 0Ch après le passage en 640 × 480 et le retour au texte.</i>
+
+Écart relevé en passant, non corrigé : `SizeOf` d'une variable `String[10]` vaut 256 dans la cible 32 bits (11 avec Free Pascal et avec `-CD`).
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

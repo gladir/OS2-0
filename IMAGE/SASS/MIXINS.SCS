@@ -1,0 +1,56 @@
+// MIXINS.SCS - @mixin, @include, @content, @extend et %substituts
+
+$coin: 4px;
+
+@mixin arrondi($rayon: $coin) {
+  border-radius: $rayon;
+}
+
+@mixin bouton($fond, $texte: white, $bord: null) {
+  @include arrondi;
+  background-color: $fond;
+  color: $texte;
+  border: $bord;
+  padding: 4px 12px;
+}
+
+@mixin ecran-etroit {
+  @media (max-width: 640px) {
+    @content;
+  }
+}
+
+%message {
+  border: 1px solid #ccc;
+  padding: 10px;
+  color: #333;
+}
+
+.message { @extend %message; }
+
+.succes {
+  @extend %message;
+  border-color: green;
+}
+
+.erreur {
+  @extend %message;
+  border-color: red;
+}
+
+.bouton {
+  @include bouton(#336699);
+  &-danger { @include bouton(#cc3333, $bord: 2px solid black); }
+  @include ecran-etroit {
+    width: 100%;
+    display: block;
+  }
+}
+
+.panneau {
+  @include arrondi(8px);
+  .titre {
+    @at-root .titre-seul { font-size: 18px; }
+    font-weight: bold;
+  }
+}

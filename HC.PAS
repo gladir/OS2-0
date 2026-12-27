@@ -5,8 +5,9 @@
   @abstract(Target: OS2PC -COS2, Turbo Pascal 7, Free Pascal 3.2 (-Mtp))
   @description: HC - compilateur d'aide compatible Microsoft Help Compiler :
                 compile un projet .HPJ et ses sources .RTF en un fichier
-                d'aide WinHelp 3.x (.HLP). Porte de HC.PAS du depot
-                DEV-COOLS pour OS2-Zero.
+                d'aide WinHelp 3.0, 3.1 ou 4.0 (Windows 95) (.HLP), avec
+                l'index des mots-cles (|KWBTREE, |KWDATA, |KWMAP). Porte
+                de HC.PAS du depot DEV-COOLS pour OS2-Zero.
   @license: MIT
 }
 
@@ -35,7 +36,7 @@
     sur 4 octets, Flags) : le champ UsedSpace de |SYSTEM etait faux de
     2 octets. Il vaut maintenant la vraie taille des donnees.
   - Nouveau : HC /DUMP fichier.hlp verifie un fichier d'aide : magie
-    00035F3Fh, en-tete, repertoire interne (B-tree d'une page, structure 'Fz4'),
+    00035F3Fh, en-tete, repertoire interne (B-tree, structure 'z4' depuis la demande 277),
     liste des fichiers internes (nom, position, taille, drapeaux) et
     sommes CRC-32 de chacun (la date de |SYSTEM est mise a zero pour la
     somme : deux compilations du meme projet donnent les memes sommes,
@@ -51,8 +52,9 @@
   Options : /A tous les topics, /C nettoyage, /E arret a la premiere
   erreur, /L journal .LOG, /M plus d'informations, /N sans compression
   du fichier |TOPIC, /P conserver les intermediaires, /Q silencieux,
-  /T statistiques, /V verbeux. Plusieurs lettres peuvent se suivre
-  (/LV). Le fichier .HLP prend le nom du projet ; les erreurs vont
+  /T statistiques, /V verbeux, /W30 /W31 /W4 (ou /4) version de WinHelp
+  produite (demande 277). Plusieurs lettres peuvent se suivre (/LV) ;
+  /Wnn termine l'argument. Le fichier .HLP prend le nom du projet ; les erreurs vont
   aussi dans projet.ERR (efface s'il n'y en a pas).
 
   Le projet (.HPJ, format INI)
@@ -61,6 +63,11 @@
                LANGUAGE=, ROOT=, BMROOT=, ICON=, REPORT=, OLDKEYPHRASE=
                (ERRORLOG, HLP, OPTCDROM, MAPFONTSIZE, REPLACE, FORCEFONT,
                MULTIKEY, CITATION, CNT : reconnus et ignores)
+               Demande 277 : VERSION=, HCW=, CITATION=, CNT=, LCID=,
+               CHARSET=, DEFFONT=, INDEX_SEPARATORS= sont pris en compte
+               (voir plus bas).
+    [WINDOWS]  (demande 277) fenetres : enregistrements WINDOW de |SYSTEM
+    [CONTENTS] (demande 277, extension) lignes du fichier .CNT a ecrire
     [FILES]    les sources .RTF (cherchees dans le repertoire du projet,
                puis dans ROOT=)
     [MAP]      NOM=valeur (decimal ou $hexadecimal) : contextes
@@ -68,7 +75,8 @@
     [ALIAS]    contexte=autre contexte
     [BITMAPS]  images referencees (verifiees)
     [CONFIG]   macros de demarrage (comptees)
-    [WINDOWS], [BAGGAGE] : reconnues et ignorees
+    [BAGGAGE] : reconnue et ignoree ([WINDOWS] l'etait avant la
+               demande 277)
   Le point-virgule commence un commentaire.
 
   Les sources RTF
@@ -77,7 +85,7 @@
   ses proprietes sont des notes de bas de page (\footnote) dont le texte
   commence par le caractere de reference : # contexte, $ titre, K mots
   cles (separes par ;), + sequence de parcours, * etiquette de
-  construction.
+  construction, A mots-cles ALink (WinHelp 4, demande 277).
 
   Fonctionnement
   --------------
@@ -99,12 +107,72 @@
        |CTXOMAP   valeur de [MAP] -> position du topic
        |TTLBTREE  position -> titre
      et enfin le repertoire, B-tree d'une page de 1024 octets (magie
-     293Bh, structure 'Fz4') : nom ASCIIZ et position de chaque fichier
+     293Bh, structure 'z4' depuis la demande 277) : nom ASCIIZ et position de chaque fichier
      interne, tries par nom.
   Le format est simplifie (les topics gardent leur RTF au lieu des
   enregistrements compiles de WinHelp, |TTLBTREE et |CONTEXT ne sont pas
   de vrais B-tree) : le conteneur, son repertoire et |SYSTEM suivent le
   format de WinHelp 3.x.
+  (Depuis la demande 277, |TTLBTREE et |CONTEXT sont de vrais B-arbres :
+  voir plus bas ; seul |TOPIC garde le RTF des topics.)
+
+  Nouveau (demande 277) : index des mots-cles et WinHelp 4
+  --------------------------------------------------------
+  Le format des fichiers internes suit la description "Windows Help
+  File Format" (helpfile.txt de HELPDECO, M. Winterhoff).
+  - Arbres B a plusieurs pages (WriteBTree) : en-tete de 38 octets
+    (magie 293Bh, drapeaux, taille de page, structure, page racine,
+    nombre de pages, de niveaux, d'entrees), pages feuilles (en-tete de
+    8 octets : octets libres, nombre d'entrees, page precedente, page
+    suivante, chainage double des feuilles) et pages d'index (en-tete de
+    6 octets : octets libres, nombre d'entrees, premiere page fille ;
+    puis cle + numero de page), autant de niveaux qu'il faut. Pages de
+    2048 octets (1024 pour le repertoire), en WinHelp 3.x comme en
+    WinHelp 4 : le lecteur prend la taille dans l'en-tete.
+  - |KWBTREE (structure 'F24') : un mot-cle par entree (chaine terminee
+    par 0, nombre de topics, position dans |KWDATA), tries sans tenir
+    compte des majuscules ni des accents ; un mot-cle repete dans
+    plusieurs topics n'a qu'une entree. |KWDATA : les TOPICOFFSET des
+    topics de chaque mot-cle, a la suite. |KWMAP : nombre de pages
+    feuilles puis, pour chacune, numero du premier mot-cle et numero de
+    la page (liste de la boite Rechercher de WinHelp). Les mots-cles A
+    (ALink de WinHelp 4) donnent de meme |AWBTREE, |AWDATA et |AWMAP.
+  - |CONTEXT (structure 'L4') : B-arbre trie par valeur de hachage
+    (table de hachage de WinHelp 3.1 : hash := hash*43 + table[c]), avec
+    les contextes de [ALIAS] ; |TTLBTREE (structure 'Lz') : B-arbre des
+    titres par TOPICOFFSET ; le repertoire est aussi ecrit par
+    WriteBTree (structure 'z4').
+  - Version : /W30, /W31 (defaut) ou /W4 (/4) en ligne de commande ;
+    sinon VERSION=3.0, 3.1 ou 4 dans [OPTIONS] ; sinon un projet de Help
+    Workshop (ligne HCW= dans [OPTIONS]) donne WinHelp 4. |SYSTEM :
+    Minor 15 (3.0 : titre seul, pas de compression, |TOMAP en plus),
+    21 (3.1, drapeaux 8 si LZ77) ou 33 (4.0, drapeaux 4 si LZ77).
+  - Enregistrements |SYSTEM (3.1 et 4.0) : 1 TITLE, 2 COPYRIGHT,
+    3 CONTENTS (TOPICOFFSET du topic de CONTENTS=, et non plus le nom),
+    4 CONFIG (une macro de [CONFIG] par enregistrement), 6 WINDOW (une
+    fenetre de [WINDOWS] : nom = "titre", (x,y,l,h), etat, (r,g,b),
+    (r,g,b), au-dessus ; 90 octets), 8 CITATION ; en WinHelp 4 seulement :
+    9 LCID (LCID=0x40c 0x0 0x0), 10 CNT, 11 CHARSET, 12 DEFFONT
+    (DEFFONT=nom,taille,jeu), 14 INDEX_SEPARATORS.
+  - Fichier de contenu (.CNT de WinHelp 4) : une section [CONTENTS] du
+    projet (lignes :Base, :Title, :Index, :Link, "1 Livre",
+    "2 Titre=contexte") est ecrite dans projet.CNT (ou le nom de CNT=),
+    avec :Base et :Title ajoutes s'ils manquent ; sans [CONTENTS], le
+    fichier de CNT= est seulement verifie. Les contextes cites doivent
+    exister (avertissement 1401 sinon).
+  - Lecture du RTF : \'hh donne le caractere (Windows ANSI) dans les
+    titres et les mots-cles ; un mot de controle termine par \ ou {
+    n'avale plus la suite (\par\page etait manque) ; le caractere de
+    reference de la note (# $ K A + * ! > @) est celui qui precede
+    \footnote.
+  - HC /DUMP : version de WinHelp et enregistrements de |SYSTEM, controle
+    de chaque B-arbre (pages, niveaux, chainage des feuilles, nombre
+    d'entrees), liste de l'index des mots-cles K et A (mot-cle, nombre de
+    topics, titres) et controle de |KWMAP.
+  - Non pris en charge : compression de phrases (|Phrases, |PhrIndex et
+    |PhrImage de WinHelp 4), |FONT, [MACROS] (|Rose), [CONFIG:n] ; les
+    topics restent en RTF dans |TOPIC (pas de blocs de 4 Ko ni de
+    TOPICLINK), un vrai WinHelp n'en afficherait donc pas le texte.
 }
 
 Program HC;
@@ -120,7 +188,7 @@ Program HC;
 Uses DOS;
 
 Const
- HC_VERSION = '1.00';
+ HC_VERSION = '1.10';
  HC_MAGIC   : LongInt = $00035F3F;   { Magic WinHelp .HLP }
  SYS_MAGIC  = $036C;                 { Magic du fichier interne |SYSTEM }
 
@@ -132,6 +200,42 @@ Const
  MAX_WINDOWS  = 64;                  { Fenetres secondaires }
  MAX_CONFIG   = 256;                 { Macros [CONFIG] }
  MAX_KEYS     = 8192;                { Mots-cles globaux }
+ MAX_DIR      = 128;                 { Fichiers internes (repertoire) }
+ MAX_CNT      = 256;                 { Lignes de [CONTENTS] }
+
+ { Arbres B (demande 277) }
+ BT_PAGE      = 2048;                { Page des B-arbres de donnees }
+ BT_DIRPAGE   = 1024;                { Page du repertoire interne }
+ BT_MAXPAGES  = 1024;                { Pages par B-arbre au plus }
+ DUMP_MAXE    = 16384;               { Entrees lues par B-arbre (/DUMP) }
+
+ { Versions de WinHelp produites (demande 277) }
+ HV_30        = 30;                  { Windows 3.0, |SYSTEM Minor 15 }
+ HV_31        = 31;                  { Windows 3.1, |SYSTEM Minor 21 }
+ HV_40        = 40;                  { Windows 95, |SYSTEM Minor 33 }
+
+ { Table de hachage des contextes de WinHelp 3.1 (helpfile.txt) }
+ CtxHashTab : Array[0..255] Of ShortInt = (
+ 0,-47,-46,-45,-44,-43,-42,-41,-40,-39,-38,-37,-36,-35,-34,-33,
+ -32,-31,-30,-29,-28,-27,-26,-25,-24,-23,-22,-21,-20,-19,-18,-17,
+ -16,11,-14,-13,-12,-11,-10,-9,-8,-7,-6,-5,-4,-3,12,-1,
+ 10,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,
+ 16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,
+ 32,33,34,35,36,37,38,39,40,41,42,11,12,13,14,13,
+ 16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,
+ 32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,
+ 80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,
+ 96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,
+ 112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,
+ -128,-127,-126,-125,11,-123,-122,-121,-120,-119,-118,-117,-116,-115,-114,-113,
+ -112,-111,-110,-109,-108,-107,-106,-105,-104,-103,-102,-101,-100,-99,-98,-97,
+ -96,-95,-94,-93,-92,-91,-90,-89,-88,-87,-86,-85,-84,-83,-82,-81,
+ -80,-79,-78,-77,-76,-75,-74,-73,-72,-71,-70,-69,-68,-67,-66,-65,
+ -64,-63,-62,-61,-60,-59,-58,-57,-56,-55,-54,-53,-52,-51,-50,-49);
+
+ { Lettre de base des lettres accentuees de Windows ANSI (C0h..FFh),
+   pour trier les mots-cles comme le fait WinHelp }
+ AnsiBase = 'AAAAAAACEEEEIIIIDNOOOOOXOUUUUYTSAAAAAAACEEEEIIIIDNOOOOO/OUUUUYTY';
 
  { Codes d'erreur HC (compatibles esprit Microsoft) }
  ERR_HPJ_NOTFOUND   = 1001;
@@ -143,6 +247,7 @@ Const
  ERR_NO_FILES       = 1007;
  ERR_BAD_RTF        = 1008;
  ERR_WRITE          = 1009;
+ ERR_BTREE          = 1010;          { B-arbre trop grand (demande 277) }
 
 Type
  TStr80   = String[80];
@@ -183,11 +288,36 @@ Type
   Target    : TStr80;
  End;
 
- { Mot-cle K }
+ { Mot-cle K (ou A) }
  TKeyword = Record
   Text      : TStr80;        { Mot-cle }
   TopicIdx  : Integer;       { Topic associe }
+  Kind      : Char;          { 'K' ou 'A' (demande 277) }
  End;
+
+ { Fenetre de [WINDOWS] (enregistrement WINDOW de |SYSTEM) }
+ TWinDef = Record
+  Name      : TStr80;        { nom (8 caracteres au plus) }
+  Caption   : TStr80;        { titre (50 caracteres au plus) }
+  Flags     : Word;          { champs valides (WSYSFLAG_*) }
+  X,Y,W,H   : Integer;       { position et taille (0..1023) }
+  Maximize  : Integer;
+  Rgb       : LongInt;       { couleur de la zone defilante }
+  RgbNsr    : LongInt;       { couleur de la zone fixe }
+ End;
+
+ PByteArr = ^TByteArr;
+ TByteArr = Array[0..0] Of Byte;
+
+ { Entree d'un B-arbre en construction : cle puis donnees, a la suite
+   dans BtPool }
+ TBtEnt = Record
+  Ofs   : LongInt;           { debut de l'entree dans BtPool }
+  KLen  : LongInt;           { longueur de la cle }
+  TLen  : LongInt;           { longueur totale (cle + donnees) }
+ End;
+ PBtEntArr = ^TBtEntArr;
+ TBtEntArr = Array[0..0] Of TBtEnt;
 
  { En-tete .HLP }
  THelpHeader = Record
@@ -209,7 +339,7 @@ Type
   Magic         : Word;      { 0x293B }
   Flags         : Word;      { 0x0402 = directory file }
   PageSize      : Word;      { 0x0400 = 1024 }
-  Structure     : Array[1..16] Of Char; { Description structure (ex: 'Fz4') }
+  Structure     : Array[1..16] Of Char; { Description structure (ex: 'z4') }
   MustBeZero    : Word;
   PageSplits    : Word;
   RootPage      : Word;
@@ -296,6 +426,38 @@ Var
  StartDateLo    : Word;
  StartDateHi    : Word;
  StartTicks     : LongInt;
+
+ { ----- Demande 277 : version, WinHelp 4, index ----- }
+ OptHelpVer     : Integer;   { /W30 /W31 /W4 : 0 = non precise }
+ HelpVer        : Integer;   { version produite : HV_30, HV_31, HV_40 }
+ ProjVersion    : Integer;   { VERSION= du projet (0 = absent) }
+ ProjHCW        : Boolean;   { HCW= : projet de Help Workshop }
+ ProjCitation   : TStr255;   { CITATION= }
+ ProjCnt        : TStr80;    { CNT= }
+ ProjLcid       : Array[1..3] Of LongInt; { LCID= }
+ ProjLcidSet    : Boolean;
+ ProjCharset    : LongInt;   { CHARSET= }
+ ProjCharsetSet : Boolean;
+ ProjDefFont    : TStr80;    { DEFFONT= nom }
+ ProjDefFontSz  : LongInt;   {          taille en points }
+ ProjDefFontCs  : LongInt;   {          jeu de caracteres }
+ ProjIndexSep   : TStr80;    { INDEX_SEPARATORS= }
+ Win4Options    : Integer;   { options propres a WinHelp 4 vues }
+ WinDefs        : Array[1..MAX_WINDOWS] Of TWinDef;
+ NumWinDefs     : Integer;
+ CntLines       : Array[1..MAX_CNT] Of TStr255;
+ NumCntLines    : Integer;
+ CntName        : TStr80;    { nom du .CNT (enregistrement CNT) }
+ CntPath        : TStr255;   { chemin du .CNT ecrit ou verifie }
+ CntWritten     : Boolean;
+ CntBooks       : Integer;
+ CntTopics      : Integer;
+ ContentsIdx    : Integer;   { topic de CONTENTS= (0 = aucun) }
+ NumKwUnique    : Integer;   { mots-cles K distincts }
+ NumAwUnique    : Integer;   { mots-cles A distincts }
+ KwLeafPages    : Integer;   { pages feuilles de |KWBTREE }
+ KwLevels       : Integer;   { niveaux de |KWBTREE }
+ TopicOffsets   : Array[1..MAX_TOPICS] Of LongInt; { TOPICOFFSET }
 
 { ============================================================
   UTILITAIRES GENERIQUES
@@ -542,13 +704,16 @@ End;
   ============================================================ }
 
 Function StripComment(Const Line:TStr255):TStr255;
-Var I:Integer;
+Var I:Integer; InQ:Boolean;
 Begin
- For I:=1 To Length(Line) Do
-  If Line[I]=';' Then Begin
+ InQ:=False;  { demande 277 : ';' entre guillemets (INDEX_SEPARATORS=";,") }
+ For I:=1 To Length(Line) Do Begin
+  If Line[I]='"' Then InQ:=Not InQ;
+  If(Line[I]=';')And Not InQ Then Begin
    StripComment:=Copy(Line,1,I-1);
    Exit;
   End;
+ End;
  StripComment:=Line;
 End;
 
@@ -567,13 +732,190 @@ Begin
  End;
 End;
 
+{ ---- Demande 277 : petites analyses des options de WinHelp 4 ---- }
+
+{ Nombre decimal, $hexadecimal ou 0xhexadecimal }
+Function ParseNum(Const S:TStr255;Var OK:Boolean):LongInt;
+Var T:TStr255;
+Begin
+ T:=Trim(S);
+ If(Length(T)>2)And(T[1]='0')And((T[2]='x')Or(T[2]='X'))Then
+  T:='$'+Copy(T,3,Length(T)-2);
+ ParseNum:=StrToInt(T,OK);
+End;
+
+{ Jusqu'a Max nombres separes par des espaces ou des virgules }
+Procedure ParseNumList(Const S:TStr255;Var A:Array Of LongInt;Max:Integer);
+Var I,N:Integer; W:TStr255; OK:Boolean;
+Begin
+ For I:=0 To Max-1 Do A[I]:=0;
+ N:=0; W:='';
+ For I:=1 To Length(S)+1 Do
+  If(I>Length(S))Or(S[I]=' ')Or(S[I]=',')Or(S[I]=#9)Then Begin
+   If(W<>'')And(N<Max)Then Begin
+    A[N]:=ParseNum(W,OK);
+    Inc(N);
+   End;
+   W:='';
+  End Else W:=W+S[I];
+End;
+
+{ Retire les guillemets qui entourent une valeur }
+Function Unquote(Const S:TStr255):TStr255;
+Var T:TStr255;
+Begin
+ T:=Trim(S);
+ If(Length(T)>=2)And(T[1]='"')And(T[Length(T)]='"')Then
+  T:=Copy(T,2,Length(T)-2);
+ Unquote:=T;
+End;
+
+{ VERSION= ou /Wnn : 3.0, 3.1 ou 4 -> HV_30, HV_31, HV_40 (0 si invalide) }
+Function ParseHelpVer(Const S:TStr255):Integer;
+Var T:TStr255;
+Begin
+ T:=Trim(S);
+ If(T='30')Or(T='3.0')Or(T='3.00')Then ParseHelpVer:=HV_30
+ Else If(T='3')Or(T='31')Or(T='3.1')Or(T='3.10')Then ParseHelpVer:=HV_31
+ Else If(T='4')Or(T='40')Or(T='4.0')Or(T='4.00')Or(T='95')Then ParseHelpVer:=HV_40
+ Else ParseHelpVer:=0;
+End;
+
+{ DEFFONT=nom,taille,jeu de caracteres }
+Procedure ParseDefFont(Const S:TStr255);
+Var P:Integer; R:TStr255; OK:Boolean;
+Begin
+ ProjDefFontSz:=8; ProjDefFontCs:=0;
+ R:=S; P:=Pos(',',R);
+ If P=0 Then Begin ProjDefFont:=Unquote(R); Exit; End;
+ ProjDefFont:=Unquote(Copy(R,1,P-1));
+ R:=Copy(R,P+1,Length(R)-P);
+ P:=Pos(',',R);
+ If P=0 Then Begin ProjDefFontSz:=ParseNum(R,OK); Exit; End;
+ ProjDefFontSz:=ParseNum(Copy(R,1,P-1),OK);
+ ProjDefFontCs:=ParseNum(Copy(R,P+1,Length(R)-P),OK);
+End;
+
+{ Decoupe Val aux virgules qui ne sont ni entre guillemets ni entre
+  parentheses ; renvoie le champ numero Idx (0 = premier) }
+Function WinField(Const Val:TStr255;Idx:Integer):TStr255;
+Var I,N,Depth:Integer; InQ:Boolean; R:TStr255;
+Begin
+ N:=0; Depth:=0; InQ:=False; R:='';
+ For I:=1 To Length(Val) Do Begin
+  If(Val[I]='"')Then InQ:=Not InQ;
+  If Not InQ Then Begin
+   If Val[I]='(' Then Inc(Depth);
+   If Val[I]=')' Then Dec(Depth);
+  End;
+  If(Val[I]=',')And(Not InQ)And(Depth=0)Then Begin
+   If N=Idx Then Begin WinField:=Trim(R); Exit; End;
+   Inc(N); R:='';
+  End Else R:=R+Val[I];
+ End;
+ If N=Idx Then WinField:=Trim(R) Else WinField:='';
+End;
+
+{ (a,b,c) -> champs ; renvoie le nombre de champs lus et Valid[k] }
+Procedure ParseTuple(Const S:TStr255;Var V:Array Of LongInt;
+                     Var Valid:Array Of Boolean;Max:Integer);
+Var I,N:Integer; T,W:TStr255; OK:Boolean;
+Begin
+ For I:=0 To Max-1 Do Begin V[I]:=0; Valid[I]:=False; End;
+ T:=Trim(S);
+ If(Length(T)>=2)And(T[1]='(')Then T:=Copy(T,2,Length(T)-1);
+ If(Length(T)>=1)And(T[Length(T)]=')')Then T:=Copy(T,1,Length(T)-1);
+ N:=0; W:='';
+ For I:=1 To Length(T)+1 Do
+  If(I>Length(T))Or(T[I]=',')Then Begin
+   If N<Max Then Begin
+    W:=Trim(W);
+    If W<>'' Then Begin V[N]:=ParseNum(W,OK); Valid[N]:=OK; End;
+   End;
+   Inc(N); W:='';
+  End Else W:=W+T[I];
+End;
+
+{ [WINDOWS] : nom = "titre", (x,y,largeur,hauteur), etat, (r,g,b),
+  (r,g,b), au-dessus (1, ou f1 f2 f3 de Help Workshop) }
+Procedure HandleWindows(Const Line:TStr255);
+Var Key,Val,F:TStr255; V:Array[0..3] Of LongInt; Ok4:Array[0..3] Of Boolean;
+    W:TWinDef; OK:Boolean; N:LongInt;
+Begin
+ SplitKV(Line,Key,Val);
+ If Key='' Then Exit;
+ If NumWinDefs>=MAX_WINDOWS Then Begin
+  EmitWarning(1103,'Trop de fenetres dans [WINDOWS]: '+Key);
+  Exit;
+ End;
+ FillChar(W,SizeOf(W),0);
+ W.Name:=Copy(Key,1,8);
+ W.Flags:=$0001 Or $0002;                         { type et nom }
+ F:=WinField(Val,0);
+ If F<>'' Then Begin W.Caption:=Copy(Unquote(F),1,50); W.Flags:=W.Flags Or $0004; End;
+ F:=WinField(Val,1);
+ If F<>'' Then Begin
+  ParseTuple(F,V,Ok4,4);
+  W.X:=V[0]; W.Y:=V[1]; W.W:=V[2]; W.H:=V[3];
+  If Ok4[0] Then W.Flags:=W.Flags Or $0008;
+  If Ok4[1] Then W.Flags:=W.Flags Or $0010;
+  If Ok4[2] Then W.Flags:=W.Flags Or $0020;
+  If Ok4[3] Then W.Flags:=W.Flags Or $0040;
+ End;
+ F:=WinField(Val,2);
+ If F<>'' Then Begin
+  W.Maximize:=ParseNum(F,OK);
+  If OK Then W.Flags:=W.Flags Or $0080;
+ End;
+ F:=WinField(Val,3);
+ If F<>'' Then Begin
+  ParseTuple(F,V,Ok4,3);
+  W.Rgb:=(V[0] And $FF) Or ((V[1] And $FF) Shl 8) Or ((V[2] And $FF) Shl 16);
+  W.Flags:=W.Flags Or $0100;
+ End;
+ F:=WinField(Val,4);
+ If F<>'' Then Begin
+  ParseTuple(F,V,Ok4,3);
+  W.RgbNsr:=(V[0] And $FF) Or ((V[1] And $FF) Shl 8) Or ((V[2] And $FF) Shl 16);
+  W.Flags:=W.Flags Or $0200;
+ End;
+ F:=UpStr(WinField(Val,5));
+ If F<>'' Then Begin
+  If F[1]='F' Then Begin
+   N:=ParseNum(Copy(F,2,Length(F)-1),OK);
+   If(N And 1)<>0 Then W.Flags:=W.Flags Or $0400;  { au-dessus }
+   If(N And 2)<>0 Then W.Flags:=W.Flags Or $0800;  { hauteur automatique (WinHelp 4) }
+  End Else If ParseNum(F,OK)<>0 Then W.Flags:=W.Flags Or $0400;
+ End;
+ Inc(NumWinDefs);
+ WinDefs[NumWinDefs]:=W;
+End;
+
+{ [CONTENTS] (extension d'OS2-Zero) : lignes du fichier .CNT }
+Procedure HandleContents(Const Line:TStr255);
+Begin
+ If NumCntLines>=MAX_CNT Then Begin
+  EmitWarning(1104,'Trop de lignes dans [CONTENTS]');
+  Exit;
+ End;
+ Inc(NumCntLines);
+ CntLines[NumCntLines]:=Trim(Line);
+End;
+
 Procedure HandleOptions(Const Key,Val:TStr255);
 Var U:TStr255; OK:Boolean; V:LongInt;
 Begin
  U:=UpStr(Key);
  If U='TITLE' Then ProjTitle:=Val
  Else If U='COPYRIGHT' Then ProjCopyright:=Val
- Else If U='COMPRESS' Then ProjCompress:=(UpStr(Val)='TRUE')Or(UpStr(Val)='YES')Or(Val='1')Or(UpStr(Val)='HIGH')Or(UpStr(Val)='MEDIUM')
+ Else If U='COMPRESS' Then Begin
+  ProjCompress:=(UpStr(Val)='TRUE')Or(UpStr(Val)='YES')Or(Val='1')Or(UpStr(Val)='HIGH')Or(UpStr(Val)='MEDIUM');
+  { Help Workshop : COMPRESS=12 Hall Zeck, 8 Zeck... (Zeck = LZ77 ;
+    Hall, la compression de phrases, n'est pas faite) }
+  If Pos('ZECK',UpStr(Val))>0 Then ProjCompress:=True;
+  V:=ParseNum(Copy(Val,1,Pos(' ',Val+' ')-1),OK);
+  If OK And(V>0)Then ProjCompress:=True;
+ End
  Else If U='CONTENTS' Then ProjContents:=Val
  Else If U='REPORT' Then ProjReport:=(UpStr(Val)='ON')Or(UpStr(Val)='YES')Or(Val='1')
  Else If U='WARNING' Then Begin
@@ -585,9 +927,33 @@ Begin
  Else If U='BMROOT' Then ProjBmRoot:=Val
  Else If U='ROOT' Then ProjRoot:=Val
  Else If U='ICON' Then ProjIcon:=Val
+ { ----- demande 277 : version et options de WinHelp 4 ----- }
+ Else If U='VERSION' Then Begin
+  ProjVersion:=ParseHelpVer(Val);
+  If ProjVersion=0 Then EmitWarning(1100,'VERSION= valeur invalide (3.0, 3.1 ou 4): '+Val);
+ End
+ Else If U='HCW' Then ProjHCW:=True
+ Else If U='CITATION' Then ProjCitation:=Val
+ Else If U='CNT' Then Begin ProjCnt:=Val; Inc(Win4Options); End
+ Else If U='LCID' Then Begin
+  ParseNumList(Val,ProjLcid,3);
+  ProjLcidSet:=True; Inc(Win4Options);
+ End
+ Else If U='CHARSET' Then Begin
+  ProjCharset:=ParseNum(Val,OK);
+  ProjCharsetSet:=OK; Inc(Win4Options);
+  If Not OK Then EmitWarning(1100,'CHARSET= valeur invalide: '+Val);
+ End
+ Else If U='DEFFONT' Then Begin
+  ParseDefFont(Val); Inc(Win4Options);
+ End
+ Else If U='INDEX_SEPARATORS' Then Begin
+  ProjIndexSep:=Unquote(Val); Inc(Win4Options);
+ End
  Else If(U='ERRORLOG')Or(U='HLP')Or(U='OPTCDROM')Or(U='MAPFONTSIZE')Or
-        (U='REPLACE')Or(U='FORCEFONT')Or(U='MULTIKEY')Or(U='CITATION')Or
-        (U='CNT')Then { reconnu, valeur conservee globalement non requise }
+        (U='REPLACE')Or(U='FORCEFONT')Or(U='MULTIKEY')Or
+        (U='DBCS')Or(U='TMPDIR')Or(U='NOTES')Or(U='FTS')Or
+        (U='PREFIX')Or(U='REVISIONS')Then { reconnu, valeur conservee globalement non requise }
  Else
   EmitWarning(1101,'Option [OPTIONS] inconnue: '+Key);
 End;
@@ -695,7 +1061,8 @@ Begin
   Else If SecU='ALIAS' Then HandleAlias(Line)
   Else If SecU='BITMAPS' Then HandleBitmaps(Line)
   Else If SecU='CONFIG' Then HandleConfig(Line)
-  Else If SecU='WINDOWS' Then  { reconnu, ignore pour ce clone }
+  Else If SecU='WINDOWS' Then HandleWindows(Line)
+  Else If SecU='CONTENTS' Then HandleContents(Trim(Raw)) { ';' garde dans les titres }
   Else If SecU='BAGGAGE' Then  { reconnu, ignore }
   Else If SecU='' Then
    EmitWarning(ERR_BAD_SECTION,'Donnees hors-section ignorees: '+Line)
@@ -737,63 +1104,150 @@ Begin
  T.KeyStart:=NumKeywords+1; T.KeyCount:=0;
 End;
 
-Procedure AddKeywordList(Var T:TTopic;Const List:TStr255);
-Var I,J:Integer; S:TStr255;
+{ Texte complet de la derniere note lue (une liste de mots-cles peut
+  depasser 255 caracteres) : FnBuf[FnStart..FnLen] (demande 277) }
+Const FN_MAX = 8192;
+Var FnBuf:Array[1..FN_MAX] Of Char;
+    FnLen,FnStart:Integer;
+
+Procedure AddKeywordList(Var T:TTopic;Kind:Char);
+Var I:Integer; S:TStr255;
 Begin
- I:=1; J:=1;
+ I:=FnStart;
  S:='';
- While I<=Length(List)+1 Do Begin
-  If(I>Length(List))Or(List[I]=';')Then Begin
+ While I<=FnLen+1 Do Begin
+  If(I>FnLen)Or(FnBuf[I]=';')Then Begin
    S:=Trim(S);
    If(S<>'')And(NumKeywords<MAX_KEYS)Then Begin
     Inc(NumKeywords);
     Keywords[NumKeywords].Text:=S;
     Keywords[NumKeywords].TopicIdx:=NumTopics+1; { topic en cours, sera ajoute apres }
+    Keywords[NumKeywords].Kind:=Kind;
     Inc(T.KeyCount);
    End;
    S:='';
   End Else
-   S:=S+List[I];
+   If Length(S)<255 Then S:=S+FnBuf[I];
   Inc(I);
  End;
 End;
 
-(* Recupere le texte d'un footnote RTF jusqu'au '}' fermant equilibre.
-   ConsumedBytes recoit le nombre exact d'octets lus depuis F. *)
-Function ReadGroup(Var F:Text;Var ConsumedBytes:LongInt):TStr255;
-Var Ch:Char; Depth:Integer; R:TStr255;
+{ ---- Lecture du RTF caractere par caractere (demande 277) ----
+  Un caractere peut etre remis (RtfUnget) : le mot de controle qui se
+  termine par une barre inverse ou une accolade ne
+  l'avale plus. RtfPos donne la position dans le fichier du prochain caractere a lire (topics de |TOPIC). }
+Var RtfHasPend:Boolean;
+    RtfPend:Char;
+    RtfRead:LongInt;
+
+Function RtfGet(Var F:Text;Var Ch:Char):Boolean;
 Begin
- R:=''; Depth:=1; ConsumedBytes:=0;
- While(Not Eof(F))And(Depth>0)Do Begin
-  Read(F,Ch); Inc(ConsumedBytes);
-  If Ch='\' Then Begin
-   { ignorer la sequence de controle }
-   If Not Eof(F) Then Begin
-    Read(F,Ch); Inc(ConsumedBytes);
-    If(Ch>='a')And(Ch<='z')Then
-     While(Not Eof(F))And(((Ch>='a')And(Ch<='z'))Or((Ch>='0')And(Ch<='9'))Or(Ch='-'))Do Begin
-      Read(F,Ch); Inc(ConsumedBytes);
-     End;
-    If Ch=' ' Then { delim consumed }
-    Else Begin
-     If Ch='{' Then Inc(Depth)
-     Else If Ch='}' Then Dec(Depth)
-     Else If(Ch<>#13)And(Ch<>#10)Then R:=R+Ch;
+ If RtfHasPend Then Begin
+  Ch:=RtfPend; RtfHasPend:=False; RtfGet:=True; Exit;
+ End;
+ If Eof(F) Then Begin RtfGet:=False; Exit; End;
+ Read(F,Ch);
+ Inc(RtfRead);
+ RtfGet:=True;
+End;
+
+Procedure RtfUnget(Ch:Char);
+Begin
+ RtfPend:=Ch; RtfHasPend:=True;
+End;
+
+Function RtfPos:LongInt;
+Begin
+ If RtfHasPend Then RtfPos:=RtfRead-1 Else RtfPos:=RtfRead;
+End;
+
+Function HexVal(Ch:Char):Integer;
+Begin
+ Case Ch Of
+  '0'..'9': HexVal:=Ord(Ch)-Ord('0');
+  'A'..'F': HexVal:=Ord(Ch)-Ord('A')+10;
+  'a'..'f': HexVal:=Ord(Ch)-Ord('a')+10;
+ Else HexVal:=-1;
+ End;
+End;
+
+{ Lit ce qui suit '\' : un mot de controle (Wd, en minuscules, son
+  parametre numerique et l'espace qui le termine sont consommes), ou un
+  symbole (Sym) ; pour \'hh, Hx recoit le code du caractere. }
+Procedure RtfCtl(Var F:Text;Var Wd:TStr80;Var Sym:Char;Var Hx:Integer);
+Var Ch:Char; H1,H2:Integer;
+Begin
+ Wd:=''; Sym:=#0; Hx:=-1;
+ If Not RtfGet(F,Ch) Then Exit;
+ If((Ch>='a')And(Ch<='z'))Or((Ch>='A')And(Ch<='Z'))Then Begin
+  While((Ch>='a')And(Ch<='z'))Or((Ch>='A')And(Ch<='Z'))Do Begin
+   If Length(Wd)<32 Then Begin
+    If(Ch>='A')And(Ch<='Z')Then Wd:=Wd+Chr(Ord(Ch)+32) Else Wd:=Wd+Ch;
+   End;
+   If Not RtfGet(F,Ch) Then Exit;
+  End;
+  If Ch='-' Then Begin
+   If Not RtfGet(F,Ch) Then Exit;
+  End;
+  While(Ch>='0')And(Ch<='9')Do Begin
+   If Not RtfGet(F,Ch) Then Exit;
+  End;
+  If Ch<>' ' Then RtfUnget(Ch);
+ End Else Begin
+  Sym:=Ch;
+  If Ch='''' Then Begin
+   H1:=-1; H2:=-1;
+   If RtfGet(F,Ch) Then Begin
+    H1:=HexVal(Ch);
+    If H1<0 Then RtfUnget(Ch)
+    Else If RtfGet(F,Ch) Then Begin
+     H2:=HexVal(Ch);
+     If H2<0 Then RtfUnget(Ch);
     End;
    End;
+   If(H1>=0)And(H2>=0)Then Hx:=H1*16+H2
+   Else If H1>=0 Then Hx:=H1;
+  End;
+ End;
+End;
+
+(* Recupere le texte d'un footnote RTF jusqu'au '}' fermant equilibre :
+   mots de controle ignores, \'hh traduit, \{ \} \\ gardes. *)
+Function ReadGroup(Var F:Text):TStr255;
+Var Ch,Sym:Char; Depth,Hx:Integer; R:TStr255; Wd:TStr80; Done:Boolean;
+
+ Procedure AddCh(C:Char);
+ Begin
+  If Length(R)<250 Then R:=R+C;
+  If FnLen<FN_MAX Then Begin Inc(FnLen); FnBuf[FnLen]:=C; End;
+ End;
+
+Begin
+ R:=''; Depth:=1; Done:=False; FnLen:=0;
+ While Not Done Do Begin
+  If Not RtfGet(F,Ch) Then Done:=True
+  Else If Ch='\' Then Begin
+   RtfCtl(F,Wd,Sym,Hx);
+   If Hx>=0 Then AddCh(Chr(Hx))
+   Else If(Sym='\')Or(Sym='{')Or(Sym='}')Then AddCh(Sym)
+   Else If Sym='~' Then AddCh(' ')
+   Else If Sym='_' Then AddCh('-')
+   Else If Wd='tab' Then AddCh(' ');
+   { autres mots de controle : ignores }
   End
   Else If Ch='{' Then Inc(Depth)
-  Else If Ch='}' Then Dec(Depth)
-  Else If(Ch<>#13)And(Ch<>#10)Then
-   If Length(R)<250 Then R:=R+Ch;
+  Else If Ch='}' Then Begin
+   Dec(Depth);
+   If Depth<=0 Then Done:=True;
+  End
+  Else If(Ch<>#13)And(Ch<>#10)Then AddCh(Ch);
  End;
  ReadGroup:=Trim(R);
 End;
 
 Procedure ScanRTF(FileIdx:Integer);
-Var F:Text; Ch,Nx:Char; Buf:TStr80; HasTopic:Boolean;
-    T:TTopic; FN:Char; Body:TStr255;
-    Sz,GroupBytes:LongInt;
+Var F:Text; Ch,Sym,FN,RefCh:Char; Wd:TStr80; HasTopic:Boolean;
+    T:TTopic; Body:TStr255; Hx:Integer; Sz:LongInt;
 Begin
  If Not RtfFiles[FileIdx].Exists Then Exit;
  EmitVerbose('Scan: '+RtfFiles[FileIdx].Name);
@@ -803,60 +1257,64 @@ Begin
   EmitError(ERR_RTF_NOTFOUND,'Echec ouverture RTF: '+RtfFiles[FileIdx].Name);
   Exit;
  End;
+ RtfHasPend:=False; RtfRead:=0; RefCh:=' ';
  HasTopic:=False;
  ResetTopic(T,FileIdx);
- T.Offset:=OutputBytes;
- Sz:=0;
- While Not Eof(F) Do Begin
-  Read(F,Ch);
-  Inc(Sz);
+ T.Offset:=0;
+ While RtfGet(F,Ch) Do Begin
   If Ch='\' Then Begin
-   { lire un mot de controle }
-   Buf:='';
-   While(Not Eof(F))Do Begin
-    Read(F,Nx); Inc(Sz);
-    If((Nx>='a')And(Nx<='z'))Or((Nx>='A')And(Nx<='Z'))Then Buf:=Buf+Nx
-    Else Break;
-   End;
-   { Nx contient le caractere de fin }
-   If UpStr(Buf)='PAGE' Then Begin
+   RtfCtl(F,Wd,Sym,Hx);
+   If Wd='page' Then Begin
     If HasTopic Then Begin
-     T.Size:=Sz-T.Offset;
+     T.Size:=RtfPos-T.Offset;
      AddTopic(T);
      HasTopic:=False;
     End;
     ResetTopic(T,FileIdx);
-    T.Offset:=Sz;
+    T.Offset:=RtfPos;
+    RefCh:=' ';
    End
-   Else If UpStr(Buf)='FOOTNOTE' Then Begin
-    { Le caractere de reference du footnote est le caractere
-      qui PRECEDE \footnote dans la source, mais en pratique
-      Word place \chftn juste avant. On scanne le contenu du groupe
-      a la recherche du marqueur # $ K + * en debut. }
-    Body:=ReadGroup(F,GroupBytes);
-    Inc(Sz,GroupBytes);
-    { Le contenu est typiquement: '# IDH_INDEX' ou simplement
-      le texte de la note avec le caractere de reference recupere
-      via le caractere qui precedait. Pour la robustesse on
-      cherche un des marqueurs au debut. }
-    If Length(Body)>=1 Then Begin
+   Else If Wd='footnote' Then Begin
+    { Le caractere de reference de la note est celui qui precede
+      \footnote (K suivi du groupe de la note, ou K en exposant) ;
+      Word le repete au debut du texte de la note. A defaut, on prend
+      le premier caractere du texte. }
+    Body:=ReadGroup(F);
+    FN:=' ';
+    FnStart:=1;                       { debut du texte dans FnBuf }
+    While(FnStart<=FnLen)And(FnBuf[FnStart] In [' ',#9])Do Inc(FnStart);
+    If RefCh In ['#','$','K','A','+','*','!','>','@'] Then Begin
+     FN:=RefCh;
+     If(Length(Body)>=1)And(Body[1]=RefCh)Then Begin
+      Body:=Trim(Copy(Body,2,Length(Body)-1));
+      Inc(FnStart);
+     End;
+    End
+    Else If(Length(Body)>=1)And(Body[1] In ['#','$','K','A','+','*','!','>','@'])Then Begin
      FN:=Body[1];
-     If FN In ['#','$','K','+','*'] Then
-      Body:=Trim(Copy(Body,2,Length(Body)-1))
-     Else
-      FN:=' ';
+     Body:=Trim(Copy(Body,2,Length(Body)-1));
+     Inc(FnStart);
+    End;
+    If(FN<>' ')Or(Body<>'')Then Begin
      HasTopic:=True;
      Case FN Of
       '#': T.Context:=Body;
       '$': T.Title:=Body;
-      'K': AddKeywordList(T,Body);
+      'K': AddKeywordList(T,'K');
+      'A': AddKeywordList(T,'A');
       '+': T.Browse:=Body;
       '*': T.BuildTag:=Body;
      End;
     End;
-   End;
-  End;
+    RefCh:=' ';
+   End
+   Else RefCh:=' ';
+  End
+  Else If(Ch='{')Or(Ch='}')Or(Ch=#13)Or(Ch=#10)Or(Ch=' ')Or(Ch=#9)Then
+   { ne change pas le caractere de reference }
+  Else RefCh:=Ch;
  End;
+ Sz:=RtfPos;
  If HasTopic Then Begin
   T.Size:=Sz-T.Offset;
   AddTopic(T);
@@ -942,59 +1400,139 @@ Begin
  Inc(OutputBytes,9);
 End;
 
+{ ---- Tampon en memoire d'un fichier interne (demande 277) ----
+  |SYSTEM, |KWDATA, |KWMAP, |TOMAP se construisent dans MB puis
+  s'ecrivent d'un coup (en-tete de 9 octets + donnees). }
+Const MB_SIZE = 262144;
+Var MB:PByteArr;
+    MBPos:LongInt;
+    MBOver:Boolean;
+
+Procedure MBReset;
+Begin
+ MBPos:=0;
+End;
+
+Procedure MBByte(B:Byte);
+Begin
+ If MBPos<MB_SIZE Then Begin MB^[MBPos]:=B; Inc(MBPos); End
+ Else MBOver:=True;
+End;
+
+Procedure MBWord(W:LongInt);
+Begin
+ MBByte(W And $FF);
+ MBByte((W Shr 8) And $FF);
+End;
+
+Procedure MBLong(L:LongInt);
+Begin
+ MBWord(L And $FFFF);
+ MBWord((L Shr 16) And $FFFF);
+End;
+
+Procedure MBStrZ(Const S:TStr255);
+Var I:Integer;
+Begin
+ For I:=1 To Length(S) Do MBByte(Ord(S[I]));
+ MBByte(0);
+End;
+
+{ Chaine dans un champ fixe de N octets (terminee par 0, completee de 0) }
+Procedure MBFixStr(Const S:TStr255;N:Integer);
+Var I:Integer;
+Begin
+ For I:=1 To N Do
+  If(I<=Length(S))And(I<N)Then MBByte(Ord(S[I])) Else MBByte(0);
+End;
+
+Procedure MBFlush(Var Ofs:LongInt);
+Begin
+ Ofs:=OutputBytes;
+ WriteFileHeader(MBPos);
+ If MBPos>0 Then WriteBytes(MB^,MBPos);
+End;
+
 { ---- Fichier interne |SYSTEM ---- }
 Var SystemFileOfs:LongInt;
-Function ComputeSystemSize:LongInt;
-Var S:LongInt;
+
+Procedure SysRecStr(RecType:Integer;Const S:TStr255);
 Begin
- { En-tete de |SYSTEM : Magic, Minor, Major (3 mots), GenDate (4 octets)
-   et Flags (1 mot) = 12 octets (l'original de DEV-COOLS comptait 10). }
- S:=12;
- If ProjTitle<>'' Then S:=S+4+Length(ProjTitle)+1;
- If ProjCopyright<>'' Then S:=S+4+Length(ProjCopyright)+1;
- If ProjContents<>'' Then S:=S+4+Length(ProjContents)+1;
- ComputeSystemSize:=S;
+ MBWord(RecType);
+ MBWord(Length(S)+1);
+ MBStrZ(S);
+End;
+
+Procedure SysRecWindow(Const W:TWinDef);
+Var Fl:Word;
+Begin
+ Fl:=W.Flags;
+ If HelpVer<>HV_40 Then Fl:=Fl And $07FF;      { hauteur auto : WinHelp 4 }
+ MBWord(6); MBWord(90);
+ MBWord(Fl);
+ If UpStr(W.Name)='MAIN' Then MBFixStr('main',10) Else MBFixStr('secondary',10);
+ MBFixStr(W.Name,9);
+ MBFixStr(W.Caption,51);
+ MBWord(W.X); MBWord(W.Y); MBWord(W.W); MBWord(W.H);
+ MBWord(W.Maximize);
+ MBLong(W.Rgb And $FFFFFF);
+ MBLong(W.RgbNsr And $FFFFFF);
 End;
 
 Procedure WriteSystemFile;
-Var Size:LongInt;
+Var I:Integer; Flags:Word;
 Begin
- SystemFileOfs:=OutputBytes;
- Size:=ComputeSystemSize;
- WriteFileHeader(Size);
- WriteWord(SYS_MAGIC);   { Magic 0x036C }
- WriteWord(21);          { MinorVer = HCW 3.1 }
- WriteWord(1);           { MajorVer }
- WriteLong(DosNow);      { GenDate }
- If ProjCompress And Not OptNoCompress Then
-  WriteWord(8)           { Flags : compresse }
- Else
-  WriteWord(0);
- If ProjTitle<>'' Then Begin
-  WriteWord(1);                       { type Title }
-  WriteWord(Length(ProjTitle)+1);
-  WriteAsciiZ(ProjTitle);
+ MBReset;
+ MBWord(SYS_MAGIC);               { Magic 0x036C }
+ Case HelpVer Of                  { Minor : 15 HC30, 21 HC31, 33 HCW 4.00 }
+  HV_30: MBWord(15);
+  HV_40: MBWord(33);
+ Else MBWord(21);
  End;
- If ProjCopyright<>'' Then Begin
-  WriteWord(2);
-  WriteWord(Length(ProjCopyright)+1);
-  WriteAsciiZ(ProjCopyright);
+ MBWord(1);                       { MajorVer }
+ MBLong(DosNow);                  { GenDate }
+ Flags:=0;
+ If CompressUsed Then Begin
+  If HelpVer=HV_40 Then Flags:=4  { LZ77, blocs de 4 Ko }
+                   Else Flags:=8; { LZ77, blocs de 2 Ko }
  End;
- If ProjContents<>'' Then Begin
-  WriteWord(3);
-  WriteWord(Length(ProjContents)+1);
-  WriteAsciiZ(ProjContents);
+ MBWord(Flags);
+ If HelpVer=HV_30 Then
+  MBStrZ(ProjTitle)               { WinHelp 3.0 : le titre seul }
+ Else Begin
+  If ProjTitle<>'' Then SysRecStr(1,ProjTitle);
+  If ProjCopyright<>'' Then SysRecStr(2,ProjCopyright);
+  If ContentsIdx>0 Then Begin     { CONTENTS : TOPICOFFSET }
+   MBWord(3); MBWord(4);
+   MBLong(TopicOffsets[ContentsIdx]);
+  End;
+  For I:=1 To NumConfig Do SysRecStr(4,ConfigMacros[I]);
+  For I:=1 To NumWinDefs Do SysRecWindow(WinDefs[I]);
+  If ProjCitation<>'' Then SysRecStr(8,ProjCitation);
+  If HelpVer=HV_40 Then Begin
+   If ProjLcidSet Then Begin      { LCID : 5 mots, le LCID principal en +8 }
+    MBWord(9); MBWord(10);
+    MBWord(ProjLcid[2]); MBWord(ProjLcid[3]); MBWord(0); MBWord(0);
+    MBWord(ProjLcid[1]);
+   End;
+   If CntName<>'' Then SysRecStr(10,CntName);
+   If ProjCharsetSet Then Begin
+    MBWord(11); MBWord(2); MBWord(ProjCharset);
+   End;
+   If ProjDefFont<>'' Then Begin  { DEFFONT : taille, jeu, nom }
+    MBWord(12); MBWord(2+Length(ProjDefFont)+1);
+    MBByte(ProjDefFontSz); MBByte(ProjDefFontCs);
+    MBStrZ(ProjDefFont);
+   End;
+   If ProjIndexSep<>'' Then SysRecStr(14,ProjIndexSep);
+  End;
  End;
+ MBFlush(SystemFileOfs);
 End;
 
 { ---- Fichier interne |TOPIC ---- }
 Var TopicFileOfs:LongInt;
     TopicDataSize:LongInt;
-    TopicOffsets:Array[1..MAX_TOPICS] Of LongInt;
-
-Type
- PByteArr = ^TByteArr;
- TByteArr = Array[0..0] Of Byte;
 
 { ------------------------------------------------------------
   LZ77 - Compression simple style WinHelp
@@ -1182,6 +1720,7 @@ Var I:Integer; LocalOfs,RawTotal,CompSize:LongInt;
 Begin
  TopicFileOfs:=OutputBytes;
  UseCompression:=ProjCompress And Not OptNoCompress;
+ If HelpVer=HV_30 Then UseCompression:=False;  { WinHelp 3.0 : pas de LZ77 }
 
  { Calculer la taille brute totale du fichier |TOPIC }
  RawTotal:=0;
@@ -1269,63 +1808,6 @@ Begin
   End;
 End;
 
-{ ---- Fichier interne |TTLBTREE : titres des topics ----- }
-Var TtlBtreeOfs:LongInt;
-
-Procedure WriteTtlBtree;
-Var I:Integer; Size:LongInt;
-Begin
- TtlBtreeOfs:=OutputBytes;
- { Format simplifie : suite de (LongInt offset + ASCIIZ title).
-   Le format reel utilise un B-tree, mais ce conteneur reste valide
-   comme fichier brut interne. }
- Size:=0;
- For I:=1 To NumTopics Do
-  Size:=Size+4+Length(Topics[I].Title)+1;
- If Size=0 Then Size:=1;
- WriteFileHeader(Size);
- If NumTopics=0 Then WriteByte(0)
- Else
-  For I:=1 To NumTopics Do Begin
-   WriteLong(TopicOffsets[I]);
-   WriteAsciiZ(Topics[I].Title);
-  End;
-End;
-
-{ ---- Fichier interne |CONTEXT : table des contextes haches ---- }
-Var ContextOfs:LongInt;
-
-Function HashContext(Const S:TStr255):LongInt;
-Var I:Integer; H:LongInt; C:Char;
-Begin
- { Hash WinHelp standard : sur chaine en majuscules sans certains chars }
- H:=0;
- For I:=1 To Length(S) Do Begin
-  C:=S[I];
-  If(C>='a')And(C<='z')Then C:=Chr(Ord(C)-32);
-  H:=H*43+Ord(C);
- End;
- HashContext:=H;
-End;
-
-Procedure WriteContextFile;
-Var I:Integer; Size:LongInt;
-Begin
- ContextOfs:=OutputBytes;
- Size:=0;
- For I:=1 To NumTopics Do
-  If Topics[I].Context<>'' Then Inc(Size,8);
- If Size=0 Then Size:=1;
- WriteFileHeader(Size);
- If Size=1 Then WriteByte(0)
- Else
-  For I:=1 To NumTopics Do
-   If Topics[I].Context<>'' Then Begin
-    WriteLong(HashContext(Topics[I].Context));
-    WriteLong(TopicOffsets[I]);
-   End;
-End;
-
 { ---- Repertoire (B-tree) du systeme de fichiers interne ---- }
 Var DirOfs:LongInt;
 
@@ -1335,11 +1817,12 @@ Type
   Ofs  : LongInt;
  End;
 
-Var DirEntries:Array[1..16] Of TDirEntry;
+Var DirEntries:Array[1..MAX_DIR] Of TDirEntry;
     NumDirEntries:Integer;
 
 Procedure AddDir(Const Name:TStr80;Ofs:LongInt);
 Begin
+ If NumDirEntries>=MAX_DIR Then Exit;
  Inc(NumDirEntries);
  DirEntries[NumDirEntries].Name:=Name;
  DirEntries[NumDirEntries].Ofs:=Ofs;
@@ -1350,69 +1833,467 @@ Var I,J:Integer; Tmp:TDirEntry;
 Begin
  For I:=1 To NumDirEntries-1 Do
   For J:=I+1 To NumDirEntries Do
-   If UpStr(DirEntries[I].Name)>UpStr(DirEntries[J].Name) Then Begin
+   If DirEntries[I].Name>DirEntries[J].Name Then Begin
     Tmp:=DirEntries[I]; DirEntries[I]:=DirEntries[J]; DirEntries[J]:=Tmp;
    End;
 End;
 
+{ ============================================================
+  ARBRES B (demande 277)
+  ============================================================
+  BtBegin reserve la place, BtKey* / BtData* ajoutent la cle puis les
+  donnees de chaque entree (dans l'ordre de tri), BtEndEnt la ferme ;
+  WriteBTree decoupe les entrees en pages feuilles, construit les
+  niveaux de pages d'index et ecrit le fichier interne. }
+
+Var BtPool:PByteArr;          { cles et donnees, a la suite }
+    BtPoolSize,BtPoolPos:LongInt;
+    BtEnt:PBtEntArr;
+    BtMaxEnt,BtN:LongInt;
+    BtCurOfs,BtCurKLen:LongInt;
+    BtLeaves:LongInt;         { pages feuilles du dernier B-arbre ecrit }
+    BtPages,BtLevels:LongInt; { pages et niveaux du dernier B-arbre }
+    BtLeafFirst:Array[0..BT_MAXPAGES-1] Of LongInt; { 1re entree par feuille }
+    BtCurPg,BtCurMin,BtNxtPg,BtNxtMin:Array[0..BT_MAXPAGES-1] Of LongInt;
+
+Procedure BtBegin(NEnt,Bytes:LongInt);
+Begin
+ If NEnt<1 Then NEnt:=1;
+ BtMaxEnt:=NEnt; BtPoolSize:=Bytes+16;
+ GetMem(BtEnt,BtMaxEnt*SizeOf(TBtEnt));
+ GetMem(BtPool,BtPoolSize);
+ BtN:=0; BtPoolPos:=0; BtCurOfs:=0; BtCurKLen:=-1;
+End;
+
+Procedure BtFree;
+Begin
+ FreeMem(BtEnt,BtMaxEnt*SizeOf(TBtEnt));
+ FreeMem(BtPool,BtPoolSize);
+End;
+
+Procedure BtByte(B:Byte);
+Begin
+ If BtPoolPos<BtPoolSize Then Begin BtPool^[BtPoolPos]:=B; Inc(BtPoolPos); End;
+End;
+
+Procedure BtStartEnt;
+Begin
+ BtCurOfs:=BtPoolPos; BtCurKLen:=-1;
+End;
+
+Procedure BtKeyStr(Const S:TStr255);
+Var I:Integer;
+Begin
+ BtStartEnt;
+ For I:=1 To Length(S) Do BtByte(Ord(S[I]));
+ BtByte(0);
+ BtCurKLen:=BtPoolPos-BtCurOfs;
+End;
+
+Procedure BtKeyLong(L:LongInt);
+Begin
+ BtStartEnt;
+ BtByte(L And $FF); BtByte((L Shr 8) And $FF);
+ BtByte((L Shr 16) And $FF); BtByte((L Shr 24) And $FF);
+ BtCurKLen:=BtPoolPos-BtCurOfs;
+End;
+
+Procedure BtDataWord(W:LongInt);
+Begin
+ BtByte(W And $FF); BtByte((W Shr 8) And $FF);
+End;
+
+Procedure BtDataLong(L:LongInt);
+Begin
+ BtDataWord(L And $FFFF); BtDataWord((L Shr 16) And $FFFF);
+End;
+
+Procedure BtDataStr(Const S:TStr255);
+Var I:Integer;
+Begin
+ For I:=1 To Length(S) Do BtByte(Ord(S[I]));
+ BtByte(0);
+End;
+
+Procedure BtEndEnt;
+Begin
+ If BtN>=BtMaxEnt Then Exit;
+ BtEnt^[BtN].Ofs:=BtCurOfs;
+ BtEnt^[BtN].KLen:=BtCurKLen;
+ BtEnt^[BtN].TLen:=BtPoolPos-BtCurOfs;
+ Inc(BtN);
+End;
+
+{ Ecrit le B-arbre construit : Flags (0002h, 0402h pour le repertoire),
+  taille de page, chaine de structure ('z4', 'L4', 'Lz', 'F24'...). }
+Procedure WriteBTree(Flags,PageSize:LongInt;Const Struct:TStr80;Var FileOfs:LongInt);
+Var Pages:PByteArr; MaxPages,NPages,I,K,P,Pos,Cnt,NCur,NNext,
+    TotalBytes,MaxLen,Len,Est:LongInt;
+
+ Procedure PutW(Pg,O,V:LongInt);
+ Begin
+  Pages^[Pg*PageSize+O]:=V And $FF;
+  Pages^[Pg*PageSize+O+1]:=(V Shr 8) And $FF;
+ End;
+
+ Procedure PutBytes(Pg,O,Src,N:LongInt);
+ Var J:LongInt;
+ Begin
+  For J:=0 To N-1 Do Pages^[Pg*PageSize+O+J]:=BtPool^[Src+J];
+ End;
+
+ Function NewPage:LongInt;
+ Begin
+  If NPages>=MaxPages Then Begin
+   EmitError(ERR_BTREE,'B-arbre '+Struct+' trop grand ('+IntToStr(MaxPages)+' pages)');
+   NewPage:=NPages-1;
+   Exit;
+  End;
+  NewPage:=NPages;
+  Inc(NPages);
+ End;
+
+Begin
+ { estimation du nombre de pages }
+ TotalBytes:=0; MaxLen:=0;
+ For I:=0 To BtN-1 Do Begin
+  Inc(TotalBytes,BtEnt^[I].TLen+2);
+  If BtEnt^[I].TLen+2>MaxLen Then MaxLen:=BtEnt^[I].TLen+2;
+ End;
+ If MaxLen+8>=PageSize Then MaxLen:=PageSize-16;
+ Est:=TotalBytes Div (PageSize-8-MaxLen)+1;
+ MaxPages:=2*Est+2;
+ If MaxPages>BT_MAXPAGES Then MaxPages:=BT_MAXPAGES;
+ GetMem(Pages,MaxPages*PageSize);
+ FillChar(Pages^,MaxPages*PageSize,0);
+ { pages feuilles }
+ NPages:=1; Pos:=8; Cnt:=0;
+ BtLeaves:=1; BtLeafFirst[0]:=0;
+ For I:=0 To BtN-1 Do Begin
+  If(Pos+BtEnt^[I].TLen>PageSize)And(Cnt>0)Then Begin
+   PutW(NPages-1,0,PageSize-Pos);           { octets libres }
+   PutW(NPages-1,2,Cnt);                    { entrees }
+   P:=NewPage;
+   Pos:=8; Cnt:=0;
+   If BtLeaves<BT_MAXPAGES Then BtLeafFirst[BtLeaves]:=I;
+   Inc(BtLeaves);
+  End;
+  PutBytes(NPages-1,Pos,BtEnt^[I].Ofs,BtEnt^[I].TLen);
+  Inc(Pos,BtEnt^[I].TLen); Inc(Cnt);
+ End;
+ PutW(NPages-1,0,PageSize-Pos);
+ PutW(NPages-1,2,Cnt);
+ If BtLeaves>NPages Then BtLeaves:=NPages;
+ For K:=0 To BtLeaves-1 Do Begin             { chainage double }
+  If K=0 Then PutW(K,4,-1) Else PutW(K,4,K-1);
+  If K=BtLeaves-1 Then PutW(K,6,-1) Else PutW(K,6,K+1);
+ End;
+ { niveaux de pages d'index }
+ NCur:=BtLeaves;
+ For K:=0 To NCur-1 Do Begin BtCurPg[K]:=K; BtCurMin[K]:=BtLeafFirst[K]; End;
+ BtLevels:=1;
+ While NCur>1 Do Begin
+  P:=NewPage; Pos:=6; Cnt:=0;
+  PutW(P,4,BtCurPg[0]);                      { page des cles plus petites }
+  BtNxtPg[0]:=P; BtNxtMin[0]:=BtCurMin[0]; NNext:=1;
+  For K:=1 To NCur-1 Do Begin
+   Len:=BtEnt^[BtCurMin[K]].KLen+2;
+   If Pos+Len>PageSize Then Begin
+    PutW(P,0,PageSize-Pos); PutW(P,2,Cnt);
+    P:=NewPage; Pos:=6; Cnt:=0;
+    PutW(P,4,BtCurPg[K]);
+    BtNxtPg[NNext]:=P; BtNxtMin[NNext]:=BtCurMin[K]; Inc(NNext);
+   End Else Begin
+    PutBytes(P,Pos,BtEnt^[BtCurMin[K]].Ofs,Len-2);
+    PutW(P,Pos+Len-2,BtCurPg[K]);
+    Inc(Pos,Len); Inc(Cnt);
+   End;
+  End;
+  PutW(P,0,PageSize-Pos); PutW(P,2,Cnt);
+  For K:=0 To NNext-1 Do Begin BtCurPg[K]:=BtNxtPg[K]; BtCurMin[K]:=BtNxtMin[K]; End;
+  NCur:=NNext;
+  Inc(BtLevels);
+ End;
+ BtPages:=NPages;
+ { ecriture : en-tete du fichier interne, BTREEHEADER, pages }
+ FileOfs:=OutputBytes;
+ WriteFileHeader(38+NPages*PageSize);
+ WriteWord($293B);
+ WriteWord(Flags);
+ WriteWord(PageSize);
+ For I:=1 To 16 Do
+  If I<=Length(Struct) Then WriteByte(Ord(Struct[I])) Else WriteByte(0);
+ WriteWord(0);                               { MustBeZero }
+ WriteWord(0);                               { PageSplits }
+ WriteWord(BtCurPg[0]);                      { RootPage }
+ WriteWord($FFFF);                           { MustBeNegOne }
+ WriteWord(NPages);                          { TotalPages }
+ WriteWord(BtLevels);                        { NLevels }
+ WriteLong(BtN);                             { TotalBtreeEntries }
+ WriteBytes(Pages^,NPages*PageSize);
+ FreeMem(Pages,MaxPages*PageSize);
+End;
+
+{ ---- Fichier interne |TTLBTREE : titres des topics (B-arbre 'Lz') ---- }
+Var TtlBtreeOfs:LongInt;
+
+Procedure WriteTtlBtree;
+Var I:Integer; Bytes:LongInt;
+Begin
+ Bytes:=0;
+ For I:=1 To NumTopics Do Inc(Bytes,5+Length(Topics[I].Title));
+ BtBegin(NumTopics,Bytes);
+ For I:=1 To NumTopics Do Begin              { deja tries par position }
+  BtKeyLong(TopicOffsets[I]);
+  BtDataStr(Topics[I].Title);
+  BtEndEnt;
+ End;
+ WriteBTree($0002,BT_PAGE,'Lz',TtlBtreeOfs);
+ BtFree;
+End;
+
+{ ---- Fichier interne |CONTEXT : B-arbre 'L4' hachage -> topic ---- }
+Var ContextOfs:LongInt;
+    CtxHash:Array[1..MAX_TOPICS+MAX_ALIAS] Of LongInt;
+    CtxTopic:Array[1..MAX_TOPICS+MAX_ALIAS] Of Integer;  { topic vise }
+    CtxSrc:Array[1..MAX_TOPICS+MAX_ALIAS] Of Integer;    { >0 topic, <0 alias }
+
+{ Hachage des contextes de WinHelp 3.1 (helpfile.txt) }
+Function HashContext(Const S:TStr255):LongInt;
+Var I:Integer; H:LongInt;
+Begin
+ H:=0;
+ For I:=1 To Length(S) Do
+  H:=H*43+CtxHashTab[Ord(S[I])];
+ If S='' Then H:=1;
+ HashContext:=H;
+End;
+
+Function FindTopicByContext(Const C:TStr255):Integer;
+Var J:Integer; U:TStr255;
+Begin
+ FindTopicByContext:=0;
+ U:=UpStr(C);
+ If U='' Then Exit;
+ For J:=1 To NumTopics Do
+  If UpStr(Topics[J].Context)=U Then Begin
+   FindTopicByContext:=J;
+   Exit;
+  End;
+End;
+
+Function CtxName(Src:Integer):TStr80;
+Begin
+ If Src>0 Then CtxName:=Topics[Src].Context
+ Else CtxName:=Aliases[-Src].Source;
+End;
+
+Procedure WriteContextFile;
+Var I,J,N,G:Integer; H,TL:LongInt; TI,TS:Integer;
+Begin
+ N:=0;
+ For I:=1 To NumTopics Do
+  If Topics[I].Context<>'' Then Begin
+   Inc(N); CtxHash[N]:=HashContext(Topics[I].Context);
+   CtxTopic[N]:=I; CtxSrc[N]:=I;
+  End;
+ For I:=1 To NumAliases Do Begin              { [ALIAS] : autre nom du topic }
+  J:=FindTopicByContext(Aliases[I].Target);
+  If J>0 Then Begin
+   Inc(N); CtxHash[N]:=HashContext(Aliases[I].Source);
+   CtxTopic[N]:=J; CtxSrc[N]:=-I;
+  End Else
+   EmitWarning(1303,'[ALIAS] : contexte cible introuvable: '+Aliases[I].Target);
+ End;
+ { tri par valeur de hachage (signee), tri par insertion stable }
+ For I:=2 To N Do Begin
+  H:=CtxHash[I]; TI:=CtxTopic[I]; TS:=CtxSrc[I];
+  J:=I-1;
+  While(J>=1)And(CtxHash[J]>H)Do Begin
+   CtxHash[J+1]:=CtxHash[J]; CtxTopic[J+1]:=CtxTopic[J]; CtxSrc[J+1]:=CtxSrc[J];
+   Dec(J);
+  End;
+  CtxHash[J+1]:=H; CtxTopic[J+1]:=TI; CtxSrc[J+1]:=TS;
+ End;
+ BtBegin(N,LongInt(N)*8);
+ G:=0;
+ For I:=1 To N Do Begin
+  If(I>1)And(CtxHash[I]=CtxHash[I-1])Then Begin
+   If UpStr(CtxName(CtxSrc[I]))=UpStr(CtxName(CtxSrc[I-1])) Then
+    EmitWarning(ERR_DUP_CONTEXT,'Contexte duplique: '+CtxName(CtxSrc[I]))
+   Else
+    EmitWarning(ERR_DUP_CONTEXT,'Meme hachage pour '+CtxName(CtxSrc[I-1])+
+                ' et '+CtxName(CtxSrc[I]));
+  End Else Begin
+   BtKeyLong(CtxHash[I]);
+   TL:=TopicOffsets[CtxTopic[I]];
+   BtDataLong(TL);
+   BtEndEnt;
+   Inc(G);
+  End;
+ End;
+ WriteBTree($0002,BT_PAGE,'L4',ContextOfs);
+ BtFree;
+End;
+
+{ ---- Fichier interne |TOMAP (WinHelp 3.0) : numero de topic -> position ---- }
+Var TomapOfs:LongInt;
+
+Procedure WriteTomap;
+Var I:Integer;
+Begin
+ MBReset;
+ If ContentsIdx>0 Then MBLong(TopicOffsets[ContentsIdx])
+ Else If NumTopics>0 Then MBLong(TopicOffsets[1])
+ Else MBLong(-1);
+ For I:=1 To 15 Do MBLong(-1);               { les numeros commencent a 16 }
+ For I:=1 To NumTopics Do MBLong(TopicOffsets[I]);
+ MBFlush(TomapOfs);
+End;
+
+{ ---- Index des mots-cles : |KWBTREE, |KWDATA, |KWMAP (et A) ---- }
+
+Var KwOrd:Array[1..MAX_KEYS] Of Integer;     { mots-cles d'un genre, tries }
+    KwGrpFirst:Array[1..MAX_KEYS] Of Integer;{ premier de chaque mot-cle distinct }
+    KwGrpLen:Array[1..MAX_KEYS] Of Integer;  { nombre de topics }
+
+{ Cle de tri : majuscules, lettres accentuees ramenees a leur base }
+Function FoldKey(Const S:TStr255):TStr255;
+Var I:Integer; R:TStr255; C:Char;
+Begin
+ R:=S;
+ For I:=1 To Length(R) Do Begin
+  C:=R[I];
+  If(C>='a')And(C<='z')Then R[I]:=Chr(Ord(C)-32)
+  Else If Ord(C)>=$C0 Then R[I]:=AnsiBase[Ord(C)-$C0+1];
+ End;
+ FoldKey:=R;
+End;
+
+{ Egalite sans tenir compte des majuscules (accents distincts) }
+Function CaseKey(Const S:TStr255):TStr255;
+Var I:Integer; R:TStr255; C:Char;
+Begin
+ R:=S;
+ For I:=1 To Length(R) Do Begin
+  C:=R[I];
+  If(C>='a')And(C<='z')Then R[I]:=Chr(Ord(C)-32)
+  Else If(Ord(C)>=$E0)And(Ord(C)<=$FE)And(Ord(C)<>$F7)Then R[I]:=Chr(Ord(C)-32);
+ End;
+ CaseKey:=R;
+End;
+
+{ <0, 0, >0 : ordre de deux mots-cles (puis topic) }
+Function KwCompare(A,B:Integer):Integer;
+Var FA,FB:TStr255;
+Begin
+ FA:=FoldKey(Keywords[A].Text); FB:=FoldKey(Keywords[B].Text);
+ If FA<FB Then Begin KwCompare:=-1; Exit; End;
+ If FA>FB Then Begin KwCompare:=1; Exit; End;
+ FA:=CaseKey(Keywords[A].Text); FB:=CaseKey(Keywords[B].Text);
+ If FA<FB Then Begin KwCompare:=-1; Exit; End;
+ If FA>FB Then Begin KwCompare:=1; Exit; End;
+ If Keywords[A].TopicIdx<Keywords[B].TopicIdx Then KwCompare:=-1
+ Else If Keywords[A].TopicIdx>Keywords[B].TopicIdx Then KwCompare:=1
+ Else KwCompare:=0;
+End;
+
+Procedure SortKw(N:Integer);
+Var Gap,I,J,T:Integer;
+Begin
+ Gap:=N Div 2;
+ While Gap>0 Do Begin
+  For I:=Gap+1 To N Do Begin
+   T:=KwOrd[I]; J:=I;
+   While(J>Gap)And(KwCompare(KwOrd[J-Gap],T)>0)Do Begin
+    KwOrd[J]:=KwOrd[J-Gap];
+    Dec(J,Gap);
+   End;
+   KwOrd[J]:=T;
+  End;
+  Gap:=Gap Div 2;
+ End;
+End;
+
+{ Ecrit |xWBTREE, |xWDATA et |xWMAP pour les mots-cles du genre Kind
+  ('K' ou 'A') ; renvoie le nombre de mots-cles distincts (0 = rien) }
+Function WriteKeywordFiles(Kind:Char):Integer;
+Var N,I,J,U,K,P:Integer; Bytes,DataOfs,O1,O2,O3:LongInt;
+Begin
+ N:=0;
+ For I:=1 To NumKeywords Do
+  If(Keywords[I].Kind=Kind)And(Keywords[I].TopicIdx>=1)And
+    (Keywords[I].TopicIdx<=NumTopics)Then Begin
+   Inc(N); KwOrd[N]:=I;
+  End;
+ WriteKeywordFiles:=0;
+ If N=0 Then Exit;
+ SortKw(N);
+ { regroupement : un mot-cle distinct par entree, un topic une fois }
+ U:=0; J:=0;
+ For I:=1 To N Do Begin
+  K:=KwOrd[I];
+  If(U>0)And(CaseKey(Keywords[K].Text)=CaseKey(Keywords[KwOrd[KwGrpFirst[U]]].Text))Then Begin
+   If Keywords[K].TopicIdx<>Keywords[KwOrd[J]].TopicIdx Then Begin
+    Inc(J); KwOrd[J]:=K; Inc(KwGrpLen[U]);
+   End;
+  End Else Begin
+   Inc(J); KwOrd[J]:=K;
+   Inc(U); KwGrpFirst[U]:=J; KwGrpLen[U]:=1;
+  End;
+ End;
+ { B-arbre }
+ Bytes:=0;
+ For I:=1 To U Do Inc(Bytes,Length(Keywords[KwOrd[KwGrpFirst[I]]].Text)+7);
+ BtBegin(U,Bytes);
+ DataOfs:=0;
+ For I:=1 To U Do Begin
+  BtKeyStr(Keywords[KwOrd[KwGrpFirst[I]]].Text);
+  BtDataWord(KwGrpLen[I]);
+  BtDataLong(DataOfs);
+  BtEndEnt;
+  Inc(DataOfs,4*LongInt(KwGrpLen[I]));
+ End;
+ WriteBTree($0002,BT_PAGE,'F24',O1);
+ BtFree;
+ AddDir('|'+Kind+'WBTREE',O1);
+ { |xWDATA : les TOPICOFFSET de chaque mot-cle, a la suite }
+ MBReset;
+ For I:=1 To U Do
+  For P:=KwGrpFirst[I] To KwGrpFirst[I]+KwGrpLen[I]-1 Do
+   MBLong(TopicOffsets[Keywords[KwOrd[P]].TopicIdx]);
+ MBFlush(O2);
+ AddDir('|'+Kind+'WDATA',O2);
+ { |xWMAP : premier mot-cle et numero de chaque page feuille }
+ MBReset;
+ MBWord(BtLeaves);
+ For I:=0 To BtLeaves-1 Do Begin
+  MBLong(BtLeafFirst[I]);
+  MBWord(I);
+ End;
+ MBFlush(O3);
+ AddDir('|'+Kind+'WMAP',O3);
+ If Kind='K' Then Begin KwLeafPages:=BtLeaves; KwLevels:=BtLevels; End;
+ WriteKeywordFiles:=U;
+End;
+
+{ Le repertoire est un B-arbre (structure 'z4', drapeaux 0402h, pages
+  de 1024 octets) : nom ASCIIZ et position de chaque fichier interne,
+  tries par nom. }
 Procedure WriteDirectory;
-Var I:Integer; DataSize:LongInt;
-    BT:TBTreeHeader;
-    PageBuf:Array[0..1023] Of Byte;
-    PagePos:Integer;
-    Name:TStr80;
-    L:Byte;
-    Hdr:LongInt;
+Var I:Integer; Bytes:LongInt;
 Begin
  SortDir;
- DirOfs:=OutputBytes;
- { Le 'directory' est lui-meme un fichier interne contenant une
-   B-tree d'une seule page de 1024 octets. }
- DataSize:=38+1024;  { en-tete B-tree + 1 page }
- WriteFileHeader(DataSize);
-
- FillChar(BT,SizeOf(BT),0);
- BT.Magic:=$293B;
- BT.Flags:=$0402;
- BT.PageSize:=$0400;
- FillChar(BT.Structure,16,0);
- BT.Structure[1]:='F'; BT.Structure[2]:='z'; BT.Structure[3]:='4';
- BT.MustBeZero:=0;
- BT.PageSplits:=0;
- BT.RootPage:=0;
- BT.MustBeNegOne:=$FFFF;
- BT.TotalPages:=1;
- BT.NLevels:=1;
- BT.TotalEntries:=NumDirEntries;
- BlockWrite(HlpF,BT,38);
- Inc(OutputBytes,38);
-
- { Construire la page : en-tete (2 octets unused, 2 octets nentries,
-   2 octets previous=-1, 2 octets next=-1) puis pour chaque entree :
-   ASCIIZ name + LongInt offset. }
- FillChar(PageBuf,SizeOf(PageBuf),0);
- PageBuf[0]:=0; PageBuf[1]:=0;
- PageBuf[2]:=NumDirEntries And $FF;
- PageBuf[3]:=(NumDirEntries Shr 8) And $FF;
- PageBuf[4]:=$FF; PageBuf[5]:=$FF;
- PageBuf[6]:=$FF; PageBuf[7]:=$FF;
- PagePos:=8;
+ Bytes:=0;
+ For I:=1 To NumDirEntries Do Inc(Bytes,Length(DirEntries[I].Name)+5);
+ BtBegin(NumDirEntries,Bytes);
  For I:=1 To NumDirEntries Do Begin
-  Name:=DirEntries[I].Name;
-  L:=Length(Name);
-  If PagePos+L+1+4>1024 Then Break;
-  If L>0 Then Move(Name[1],PageBuf[PagePos],L);
-  Inc(PagePos,L);
-  PageBuf[PagePos]:=0; Inc(PagePos);
-  Hdr:=DirEntries[I].Ofs;
-  PageBuf[PagePos]  := Hdr And $FF;
-  PageBuf[PagePos+1]:= (Hdr Shr 8) And $FF;
-  PageBuf[PagePos+2]:= (Hdr Shr 16) And $FF;
-  PageBuf[PagePos+3]:= (Hdr Shr 24) And $FF;
-  Inc(PagePos,4);
+  BtKeyStr(DirEntries[I].Name);
+  BtDataLong(DirEntries[I].Ofs);
+  BtEndEnt;
  End;
- BlockWrite(HlpF,PageBuf,1024);
- Inc(OutputBytes,1024);
+ WriteBTree($0402,BT_DIRPAGE,'z4',DirOfs);
+ BtFree;
 End;
 
 Procedure WriteHelpFile;
@@ -1427,6 +2308,7 @@ Begin
  End;
  HlpOpen:=True;
  OutputBytes:=0;
+ GetMem(MB,MB_SIZE); MBOver:=False;
 
  { Reserver 16 octets pour l'en-tete, a reecrire a la fin }
  FillChar(Hdr,SizeOf(Hdr),0);
@@ -1434,12 +2316,19 @@ Begin
  Inc(OutputBytes,16);
 
  NumDirEntries:=0;
- WriteSystemFile;   AddDir('|SYSTEM',  SystemFileOfs);
+ { |TOPIC d'abord : il donne les TOPICOFFSET et dit si la compression
+   LZ77 a servi (drapeaux de |SYSTEM) }
  WriteTopicFile;    AddDir('|TOPIC',   TopicFileOfs);
+ WriteSystemFile;   AddDir('|SYSTEM',  SystemFileOfs);
  WriteContextFile;  AddDir('|CONTEXT', ContextOfs);
  WriteCtxomap;      AddDir('|CTXOMAP', CtxOmapOfs);
  WriteTtlBtree;     AddDir('|TTLBTREE',TtlBtreeOfs);
+ NumKwUnique:=WriteKeywordFiles('K');
+ If HelpVer=HV_40 Then NumAwUnique:=WriteKeywordFiles('A');
+ If HelpVer=HV_30 Then Begin WriteTomap; AddDir('|TOMAP',TomapOfs); End;
  WriteDirectory;
+ If MBOver Then EmitError(ERR_WRITE,'Fichier interne trop grand (tampon de '+IntToStr(MB_SIZE)+' octets)');
+ FreeMem(MB,MB_SIZE);
 
  { Reecrire l'en-tete avec les bons offsets }
  Hdr.Magic    :=HC_MAGIC;
@@ -1455,19 +2344,147 @@ Begin
 End;
 
 { ============================================================
+  VERSION, CONTENU (.CNT) ET TOPIC DE CONTENTS= (demande 277)
+  ============================================================ }
+
+Function HelpVerName(V:Integer):TStr80;
+Begin
+ Case V Of
+  HV_30: HelpVerName:='WinHelp 3.0 (Windows 3.0, HC30)';
+  HV_40: HelpVerName:='WinHelp 4.0 (Windows 95, HCW 4.00)';
+ Else HelpVerName:='WinHelp 3.1 (Windows 3.1, HC31)';
+ End;
+End;
+
+Procedure DetermineVersion;
+Var I,NA:Integer;
+Begin
+ If OptHelpVer<>0 Then HelpVer:=OptHelpVer
+ Else If ProjVersion<>0 Then HelpVer:=ProjVersion
+ Else If ProjHCW Then HelpVer:=HV_40
+ Else HelpVer:=HV_31;
+ Emit('Format produit : '+HelpVerName(HelpVer));
+ If HelpVer<>HV_40 Then Begin
+  If Win4Options>0 Then
+   EmitWarning(1102,IntToStr(Win4Options)+' option(s) de WinHelp 4 ignoree(s) : compiler avec /W4');
+  NA:=0;
+  For I:=1 To NumKeywords Do If Keywords[I].Kind='A' Then Inc(NA);
+  If NA>0 Then
+   EmitWarning(1105,IntToStr(NA)+' mot(s)-cle(s) A (ALink) ignore(s) : WinHelp 4 seulement (/W4)');
+ End;
+End;
+
+Procedure FindContentsTopic;
+Begin
+ ContentsIdx:=0;
+ If ProjContents='' Then Exit;
+ ContentsIdx:=FindTopicByContext(ProjContents);
+ If ContentsIdx=0 Then
+  EmitWarning(1302,'CONTENTS= : contexte introuvable: '+ProjContents);
+End;
+
+Function ContextKnown(Const C:TStr255):Boolean;
+Var I:Integer;
+Begin
+ ContextKnown:=True;
+ If FindTopicByContext(C)>0 Then Exit;
+ For I:=1 To NumAliases Do
+  If UpStr(Aliases[I].Source)=UpStr(C) Then Exit;
+ ContextKnown:=False;
+End;
+
+{ Verifie une ligne du fichier de contenu : "n Titre=contexte[@fichier]
+  [>fenetre]" doit citer un contexte du projet }
+Procedure CheckCntLine(Const L:TStr255);
+Var T,C:TStr255; P:Integer;
+Begin
+ T:=Trim(L);
+ If(T='')Or(T[1]=';')Or(T[1]=':')Then Exit;
+ If Not(T[1] In ['1'..'9'])Then Begin
+  EmitWarning(1402,'Contenu (.CNT) : ligne incomprise: '+T);
+  Exit;
+ End;
+ P:=Pos('=',T);
+ If P=0 Then Begin Inc(CntBooks); Exit; End;   { livre (titre seul) }
+ Inc(CntTopics);
+ C:=Trim(Copy(T,P+1,Length(T)-P));
+ P:=Pos('>',C); If P>0 Then C:=Trim(Copy(C,1,P-1));
+ If(C='')Or(C[1]='!')Then Exit;               { macro }
+ If Pos('@',C)>0 Then Exit;                    { autre fichier d'aide }
+ If Not ContextKnown(C) Then
+  EmitWarning(1401,'Contenu (.CNT) : contexte introuvable: '+C);
+End;
+
+Procedure ProcessContents;
+Var F:Text; I:Integer; HasBase,HasTitle:Boolean; L:TStr255;
+Begin
+ CntName:=''; CntPath:=''; CntWritten:=False; CntBooks:=0; CntTopics:=0;
+ If(ProjCnt='')And(NumCntLines=0)Then Exit;
+ If ProjCnt<>'' Then Begin
+  If(Pos(':',ProjCnt)>0)Or((Length(ProjCnt)>0)And((ProjCnt[1]='\')Or(ProjCnt[1]='/')))Then
+   CntPath:=ProjCnt
+  Else CntPath:=HpjDir+ProjCnt;
+ End Else CntPath:=ChangeExt(HlpPath,'.CNT');
+ CntName:=ExtractFileName(CntPath);
+ If NumCntLines>0 Then Begin
+  { [CONTENTS] : ecrire le fichier de contenu }
+  HasBase:=False; HasTitle:=False;
+  For I:=1 To NumCntLines Do Begin
+   If UpStr(Copy(CntLines[I],1,5))=':BASE' Then HasBase:=True;
+   If UpStr(Copy(CntLines[I],1,6))=':TITLE' Then HasTitle:=True;
+  End;
+  Assign(F,CntPath);
+  {$I-} Rewrite(F); {$I+}
+  If IOResult<>0 Then Begin
+   EmitError(ERR_WRITE,'Impossible de creer '+CntPath);
+   Exit;
+  End;
+  { :Base d'abord, puis les lignes d'en-tete du projet (':'), :Title s'il
+    manque, puis les livres et les sujets }
+  If Not HasBase Then WriteLn(F,':Base ',ExtractFileName(HlpPath));
+  For I:=1 To NumCntLines Do Begin
+   If(Not HasTitle)And(ProjTitle<>'')And(Copy(CntLines[I],1,1)<>':')Then Begin
+    WriteLn(F,':Title ',ProjTitle);
+    HasTitle:=True;
+   End;
+   WriteLn(F,CntLines[I]);
+   CheckCntLine(CntLines[I]);
+  End;
+  If(Not HasTitle)And(ProjTitle<>'')Then WriteLn(F,':Title ',ProjTitle);
+  Close(F);
+  CntWritten:=True;
+  EmitVerbose('Fichier de contenu ecrit : '+CntPath);
+ End Else Begin
+  { CNT= sans [CONTENTS] : verifier le fichier existant }
+  Assign(F,CntPath);
+  {$I-} Reset(F); {$I+}
+  If IOResult<>0 Then Begin
+   EmitWarning(1400,'Fichier de contenu introuvable: '+CntPath);
+   Exit;
+  End;
+  While Not Eof(F) Do Begin
+   ReadLn(F,L);
+   CheckCntLine(L);
+  End;
+  Close(F);
+ End;
+End;
+
+{ ============================================================
   AIDE EN LIGNE DE COMMANDE
   ============================================================ }
 
 Procedure ShowHelp;Begin
- WriteLn('HC - Compilateur d''aide WinHelp 3.x (clone du Microsoft Help Compiler)');
+ WriteLn('HC - Compilateur d''aide WinHelp 3.0, 3.1 et 4.0 (clone du Microsoft Help Compiler)');
  WriteLn('     version ',HC_VERSION,', porte du depot DEV-COOLS pour OS2-Zero');
  WriteLn;
  WriteLn('Syntaxe : HC [options] projet[.HPJ]');
  WriteLn('          HC /DUMP fichier.HLP');
  WriteLn;
  WriteLn('Le projet .HPJ (format INI : [OPTIONS], [FILES], [MAP], [ALIAS],');
- WriteLn('[BITMAPS], [CONFIG]) cite les sources .RTF ; chaque topic finit par');
- WriteLn('\page et ses notes \footnote donnent # contexte, $ titre, K mots-cl'#130's.');
+ WriteLn('[BITMAPS], [CONFIG], [WINDOWS], [CONTENTS]) cite les sources .RTF ;');
+ WriteLn('chaque topic finit par \page et ses notes \footnote donnent # contexte,');
+ WriteLn('$ titre, K mots-cl'#130's (index |KWBTREE), A mots-cl'#130's ALink (WinHelp 4).');
  WriteLn('Le fichier d''aide porte le nom du projet, extension .HLP.');
  WriteLn;
  WriteLn('Options :');
@@ -1481,14 +2498,24 @@ Procedure ShowHelp;Begin
  WriteLn('  /Q     Mode silencieux.');
  WriteLn('  /T     Statistiques et temps de compilation.');
  WriteLn('  /V     Mode verbeux.');
- WriteLn('  /DUMP  V'#130'rifier un fichier .HLP : en-t'#136'te, r'#130'pertoire interne,');
- WriteLn('         fichiers internes et sommes CRC-32.');
+ WriteLn('  /W30   Produire un fichier WinHelp 3.0 (Windows 3.0, sans compression).');
+ WriteLn('  /W31   Produire un fichier WinHelp 3.1 (d'#130'faut).');
+ WriteLn('  /W4    Produire un fichier WinHelp 4.0 (Windows 95) ; aussi /4.');
+ WriteLn('         Sans option : VERSION= de [OPTIONS], sinon WinHelp 4 si le');
+ WriteLn('         projet vient de Help Workshop (ligne HCW=), sinon 3.1.');
+ WriteLn('  /DUMP  V'#130'rifier un fichier .HLP : en-t'#136'te, version, r'#130'pertoire,');
+ WriteLn('         fichiers internes, B-arbres, index des mots-cl'#130's, CRC-32.');
  WriteLn('  /?     Cette aide.');
+ WriteLn;
+ WriteLn('WinHelp 4 : CNT=, LCID=, CHARSET=, DEFFONT=, INDEX_SEPARATORS= dans');
+ WriteLn('[OPTIONS] ; la section [CONTENTS] (:Base, :Title, 1 Livre, 2 Titre=contexte)');
+ WriteLn('est '#130'crite dans le fichier de contenu projet.CNT.');
  WriteLn;
  WriteLn('Codes de sortie : 0 r'#130'ussite, 1 erreurs dans le projet, 2 erreur de');
  WriteLn('ligne de commande, projet introuvable ou arr'#136't par /E.');
  WriteLn;
- WriteLn('Exemple : HC /L /V C:\HC\EXEMPLE.HPJ');
+ WriteLn('Exemples : HC /L /V C:\HC\EXEMPLE.HPJ');
+ WriteLn('           HC /W4 C:\HC\AIDE95.HPJ');
 End;
 
 { ============================================================
@@ -1523,52 +2550,251 @@ Begin
  HexL:=S;
 End;
 
-Function RdL(Var F:File;Ofs:LongInt;Var OK:Boolean):LongInt;
-Var B:Array[0..3] Of Byte; Got:Word;
+{ ---- Le fichier entier est lu en memoire (demande 277) ---- }
+Var DB:PByteArr;               { contenu du fichier .HLP }
+    DBLen:LongInt;
+    DBOut:Boolean;             { lecture hors du fichier }
+    DBad:Integer;              { anomalies relevees }
+    DEnt:Array[0..DUMP_MAXE-1] Of LongInt; { entrees du dernier B-arbre }
+    DStruct:TStr80;
+    DPageSize,DPages,DLevels,DLeaves,DTotal:LongInt;
+
+Function DByte(O:LongInt):LongInt;
 Begin
- RdL:=0;
- If(Ofs<0)Or(Ofs+4>FileSize(F))Then Begin OK:=False; Exit; End;
- Seek(F,Ofs);
- BlockRead(F,B,4,Got);
- If Got<>4 Then Begin OK:=False; Exit; End;
- RdL:=LongInt(B[0]) Or (LongInt(B[1]) Shl 8) Or (LongInt(B[2]) Shl 16) Or
-      (LongInt(B[3]) Shl 24);
+ If(O<0)Or(O>=DBLen)Then Begin DBOut:=True; DByte:=0; End
+ Else DByte:=DB^[O];
 End;
 
-Function RdW(Var F:File;Ofs:LongInt;Var OK:Boolean):LongInt;
-Var B:Array[0..1] Of Byte; Got:Word;
+Function DW(O:LongInt):LongInt;       { mot non signe }
 Begin
- RdW:=0;
- If(Ofs<0)Or(Ofs+2>FileSize(F))Then Begin OK:=False; Exit; End;
- Seek(F,Ofs);
- BlockRead(F,B,2,Got);
- If Got<>2 Then Begin OK:=False; Exit; End;
- RdW:=LongInt(B[0]) Or (LongInt(B[1]) Shl 8);
+ DW:=DByte(O) Or (DByte(O+1) Shl 8);
+End;
+
+Function DSW(O:LongInt):LongInt;      { mot signe }
+Var W:LongInt;
+Begin
+ W:=DW(O);
+ If W>=32768 Then W:=W-65536;
+ DSW:=W;
+End;
+
+Function DL(O:LongInt):LongInt;
+Begin
+ DL:=DW(O) Or (DW(O+2) Shl 16);
+End;
+
+{ Chaine terminee par 0 a la position O (255 caracteres au plus) }
+Function DStr(O:LongInt):TStr255;
+Var R:TStr255; B:LongInt;
+Begin
+ R:='';
+ Repeat
+  B:=DByte(O); Inc(O);
+  If(B<>0)And(Length(R)<255)Then R:=R+Chr(B);
+ Until(B=0)Or DBOut;
+ DStr:=R;
+End;
+
+Function DStrLen(O:LongInt):LongInt;
+Var N:LongInt;
+Begin
+ N:=0;
+ While(DByte(O+N)<>0)And Not DBOut Do Inc(N);
+ DStrLen:=N+1;
+End;
+
+Procedure DAnomaly(Const S:TStr255);
+Begin
+ WriteLn('  ! ',S);
+ Inc(DBad);
 End;
 
 { CRC-32 des Len octets a partir de Ofs ; si IsSys, les octets 6 a 9
   (GenDate de |SYSTEM) comptent pour zero }
-Function CrcRange(Var F:File;Ofs,Len:LongInt;IsSys:Boolean):LongInt;
-Var Buf:Array[0..1023] Of Byte; C,Pos:LongInt; N,Got,K:Word;
+Function CrcMem(Ofs,Len:LongInt;IsSys:Boolean):LongInt;
+Var C,K:LongInt;
 Begin
- C:=LongInt($FFFFFFFF); Pos:=0;
- Seek(F,Ofs);
- While Pos<Len Do Begin
-  If Len-Pos>1024 Then N:=1024 Else N:=Len-Pos;
-  BlockRead(F,Buf,N,Got);
-  If Got=0 Then Break;
-  For K:=0 To Got-1 Do
-   If IsSys And(Pos+K>=6)And(Pos+K<=9)Then C:=CrcByte(C,0)
-   Else C:=CrcByte(C,Buf[K]);
-  Inc(Pos,Got);
+ C:=LongInt($FFFFFFFF);
+ If Ofs+Len>DBLen Then Len:=DBLen-Ofs;
+ For K:=0 To Len-1 Do
+  If IsSys And(K>=6)And(K<=9)Then C:=CrcByte(C,0)
+  Else C:=CrcByte(C,DB^[Ofs+K]);
+ CrcMem:=Not C;
+End;
+
+{ Windows ANSI -> page de code 850 pour l'affichage }
+Function AnsiTo850(Const S:TStr255):TStr255;
+Var I:Integer; R:TStr255; B:Integer;
+Begin
+ R:=S;
+ For I:=1 To Length(R) Do Begin
+  B:=Ord(R[I]);
+  If B>=128 Then Begin
+   Case B Of
+    $E0:B:=$85; $E1:B:=$A0; $E2:B:=$83; $E4:B:=$84; $E7:B:=$87;
+    $E8:B:=$8A; $E9:B:=$82; $EA:B:=$88; $EB:B:=$89; $ED:B:=$A1;
+    $EE:B:=$8C; $EF:B:=$8B; $F1:B:=$A4; $F3:B:=$A2; $F4:B:=$93;
+    $F6:B:=$94; $F9:B:=$97; $FA:B:=$A3; $FB:B:=$96; $FC:B:=$81;
+    $FF:B:=$98; $C0:B:=$B7; $C2:B:=$B6; $C7:B:=$80; $C8:B:=$D4;
+    $C9:B:=$90; $CA:B:=$D2; $CE:B:=$D7; $D1:B:=$A5; $D4:B:=$E2;
+    $D9:B:=$EB; $DB:B:=$EA; $DC:B:=$9A;
+   Else B:=Ord('?');
+   End;
+   R[I]:=Chr(B);
+  End;
  End;
- CrcRange:=Not C;
+ AnsiTo850:=R;
+End;
+
+{ Taille d'une entree de feuille selon la chaine de structure }
+Function DEntSize(O:LongInt;Const St:TStr80):LongInt;
+Var I:Integer; N:LongInt;
+Begin
+ N:=0;
+ For I:=1 To Length(St) Do
+  Case St[I] Of
+   'L','4','a': Inc(N,4);
+   '2': Inc(N,2);
+   'F','i','z': Inc(N,DStrLen(O+N));
+   '!': Inc(N,4+DL(O+N));
+  End;
+ DEntSize:=N;
+End;
+
+{ Parcourt le B-arbre du fichier interne dont l'en-tete est a FOfs :
+  descend de la racine a la premiere feuille, suit le chainage des
+  feuilles, range la position de chaque entree dans DEnt ; renvoie le
+  nombre d'entrees, -1 si ce n'est pas un B-arbre }
+Function DCollect(FOfs:LongInt;Const Name:TStr80):LongInt;
+Var Used,B,Base,Root,P,L,Prev,PO,N,E,I,Cnt,Guard:LongInt;
+Begin
+ DCollect:=-1;
+ Used:=DL(FOfs+4); B:=FOfs+9;
+ If DW(B)<>$293B Then Exit;
+ DPageSize:=DW(B+4);
+ DStruct:='';
+ For I:=0 To 15 Do
+  If(DByte(B+6+I)<>0)And(Length(DStruct)=I)Then DStruct:=DStruct+Chr(DByte(B+6+I));
+ Root:=DW(B+26); DPages:=DW(B+30); DLevels:=DW(B+32); DTotal:=DL(B+34);
+ DLeaves:=0;
+ Base:=B+38;
+ If(DPageSize<256)Or(DPageSize>16384)Then Begin
+  DAnomaly(Name+' : taille de page '+IntToStr(DPageSize)); DCollect:=0; Exit;
+ End;
+ If 38+DPages*DPageSize>Used Then
+  DAnomaly(Name+' : '+IntToStr(DPages)+' pages ne tiennent pas dans le fichier interne');
+ If(Root>=DPages)Or(DLevels<1)Then Begin
+  DAnomaly(Name+' : page racine ou niveaux invalides'); DCollect:=0; Exit;
+ End;
+ P:=Root;
+ For L:=2 To DLevels Do Begin
+  P:=DSW(Base+P*DPageSize+4);                 { premiere page fille }
+  If(P<0)Or(P>=DPages)Then Begin
+   DAnomaly(Name+' : page d''index invalide'); DCollect:=0; Exit;
+  End;
+ End;
+ Cnt:=0; Prev:=-1; Guard:=0;
+ While P<>-1 Do Begin
+  If(P<0)Or(P>=DPages)Or(Guard>DPages)Then Begin
+   DAnomaly(Name+' : chainage des feuilles invalide'); Break;
+  End;
+  PO:=Base+P*DPageSize;
+  N:=DSW(PO+2);
+  If DSW(PO+4)<>Prev Then DAnomaly(Name+' : page precedente fausse (page '+IntToStr(P)+')');
+  E:=PO+8;
+  For I:=1 To N Do Begin
+   If Cnt<DUMP_MAXE Then DEnt[Cnt]:=E;
+   Inc(Cnt);
+   Inc(E,DEntSize(E,DStruct));
+  End;
+  If E>PO+DPageSize Then DAnomaly(Name+' : page '+IntToStr(P)+' debordee');
+  Inc(DLeaves);
+  Prev:=P; P:=DSW(PO+6); Inc(Guard);
+ End;
+ If Cnt<>DTotal Then
+  DAnomaly(Name+' : '+IntToStr(Cnt)+' entrees lues, '+IntToStr(DTotal)+' annoncees');
+ If Cnt>DUMP_MAXE Then Cnt:=DUMP_MAXE;
+ DCollect:=Cnt;
+End;
+
+Function DFindDir(Const Name:TStr80):LongInt;
+Var I:Integer;
+Begin
+ DFindDir:=-1;
+ For I:=1 To NumDirEntries Do
+  If DirEntries[I].Name=Name Then Begin DFindDir:=DirEntries[I].Ofs; Exit; End;
+End;
+
+{ Titre du topic a la position Ofs (d'apres |TTLBTREE lu dans Topics) }
+Function DTitle(Ofs:LongInt):TStr80;
+Var I:Integer;
+Begin
+ For I:=1 To NumTopics Do
+  If Topics[I].Offset=Ofs Then Begin
+   If Topics[I].Title<>'' Then DTitle:=Topics[I].Title
+   Else DTitle:='(sans titre)';
+   Exit;
+  End;
+ DTitle:=HexL(Ofs)+'h';
+End;
+
+{ Liste de l'index des mots-cles de genre Kind ('K' ou 'A') }
+Procedure DumpKeywords(Kind:Char);
+Var BO,DO2,MO,N,I,J,E,Cnt,DOfs,Refs,Used2,NMap,PgF:LongInt;
+    Kw,Prev,Line:TStr255; T:TStr80;
+Begin
+ BO:=DFindDir('|'+Kind+'WBTREE');
+ If BO<0 Then Exit;
+ DO2:=DFindDir('|'+Kind+'WDATA');
+ MO:=DFindDir('|'+Kind+'WMAP');
+ N:=DCollect(BO,'|'+Kind+'WBTREE');
+ If N<0 Then Begin DAnomaly('|'+Kind+'WBTREE n''est pas un B-arbre'); Exit; End;
+ If DO2<0 Then DAnomaly('|'+Kind+'WDATA absent');
+ If Kind='K' Then WriteLn('Index des mots-cl'#130's K (|KWBTREE, |KWDATA, |KWMAP) :')
+ Else WriteLn('Mots-cl'#130's A, ALink (|AWBTREE, |AWDATA, |AWMAP) :');
+ WriteLn('  ''',DStruct,''', ',DPages,' page(s) de ',DPageSize,', ',
+         DLevels,' niveau(x), ',DLeaves,' feuille(s), ',N,' mot(s)-cl'#130'(s)');
+ { |xWMAP : une entree par page feuille }
+ If MO>=0 Then Begin
+  NMap:=DW(MO+9);
+  If NMap<>DLeaves Then
+   DAnomaly('|'+Kind+'WMAP : '+IntToStr(NMap)+' entree(s) pour '+IntToStr(DLeaves)+' feuille(s)');
+  PgF:=0;
+  For I:=0 To NMap-1 Do
+   If DW(MO+9+2+I*6+4)>=DPages Then Inc(PgF);
+  If PgF>0 Then DAnomaly('|'+Kind+'WMAP : numero de page invalide');
+ End;
+ Used2:=0; If DO2>=0 Then Used2:=DL(DO2+4);
+ Refs:=0; Prev:='';
+ For I:=0 To N-1 Do Begin
+  E:=DEnt[I];
+  Kw:=DStr(E);
+  Cnt:=DW(E+Length(Kw)+1);
+  DOfs:=DL(E+Length(Kw)+3);
+  Inc(Refs,Cnt);
+  If(I>0)And(FoldKey(Prev)>FoldKey(Kw))Then DAnomaly('ordre des mots-cles : '+AnsiTo850(Prev)+' > '+AnsiTo850(Kw));
+  Prev:=Kw;
+  If(DO2>=0)And(DOfs+4*Cnt>Used2)Then DAnomaly('|'+Kind+'WDATA trop court pour '+AnsiTo850(Kw));
+  Line:='  '+AnsiTo850(Kw);
+  While Length(Line)<26 Do Line:=Line+' ';
+  Line:=Line+' '+IntToStr(Cnt)+' ';
+  For J:=0 To Cnt-1 Do Begin
+   If DO2>=0 Then T:=AnsiTo850(DTitle(DL(DO2+9+DOfs+4*J))) Else T:='?';
+   If J>0 Then T:=', '+T;
+   If Length(Line)+Length(T)>78 Then Begin
+    If Length(Line)<76 Then Line:=Line+'...';
+    Break;
+   End;
+   Line:=Line+T;
+  End;
+  WriteLn(Line);
+ End;
+ WriteLn('  ',Refs,' renvoi(s) vers des topics.');
 End;
 
 Procedure DumpHelpFile(Const Path:TStr255);
-Var F:File; OK:Boolean; Magic,DirOfs,FreeCh,EofOfs,Used,PageOfs,Ent,Fo,
-    Sz,Res:LongInt; N,I,K,Fl:Integer; Name:TStr80; B:Byte; Got:Word;
-    Bad:Integer; OldFM:Byte;
+Var F:File; Magic,DirOf,FreeCh,EofOfs,Fo,Sz,Res,SO,SEnd,Minor,Flags,
+    RT,RL,E,N,I,K,Fl:LongInt; Name,Vn:TStr80; Got:Word; OldFM:Byte;
 Begin
  CrcInit;
  OldFM:=FileMode; FileMode:=0;
@@ -1579,48 +2805,135 @@ Begin
   WriteLn('HC E',ERR_HPJ_NOTFOUND,': fichier introuvable : ',Path);
   Halt(2);
  End;
- OK:=True; Bad:=0;
- Magic:=RdL(F,0,OK); DirOfs:=RdL(F,4,OK); FreeCh:=RdL(F,8,OK); EofOfs:=RdL(F,12,OK);
- WriteLn('Fichier          : ',Path,' (',FileSize(F),' octets)');
- Write('Magie            : ',HexL(Magic),'h');
- If Magic=HC_MAGIC Then WriteLn(' (WinHelp 3.x)') Else Begin WriteLn(' INVALIDE'); Inc(Bad); End;
- WriteLn('R'#130'pertoire       : ',DirOfs,'   bloc libre : ',FreeCh,'   taille : ',EofOfs);
- If EofOfs<>FileSize(F) Then Begin WriteLn('  taille de l''en-t'#136'te diff'#130'rente de celle du fichier'); Inc(Bad); End;
- Used:=RdL(F,DirOfs+4,OK);
- If RdW(F,DirOfs+9,OK)<>$293B Then Begin WriteLn('  B-tree du r'#130'pertoire : magie 293Bh absente'); Inc(Bad); End;
- Name:='';
- For I:=0 To 2 Do Begin
-  Seek(F,DirOfs+9+6+I); BlockRead(F,B,1,Got);
-  If B<>0 Then Name:=Name+Chr(B);
+ DBLen:=FileSize(F);
+ If(DBLen<16)Or(DBLen>16777216)Then Begin
+  WriteLn('HC E',ERR_BAD_RTF,': taille de fichier invalide : ',Path);
+  Close(F); Halt(1);
  End;
- N:=RdW(F,DirOfs+9+38+2,OK);
- WriteLn('B-tree           : structure ''',Name,''', ',N,' fichier(s) interne(s), ',Used,' octets');
- PageOfs:=DirOfs+9+38;
- Ent:=PageOfs+8;
+ GetMem(DB,DBLen);
+ Fo:=0;                              { lecture par morceaux de 32 Ko }
+ While Fo<DBLen Do Begin
+  If DBLen-Fo>32768 Then Sz:=32768 Else Sz:=DBLen-Fo;
+  BlockRead(F,DB^[Fo],Sz,Got);
+  If Got=0 Then Break;
+  Inc(Fo,Got);
+ End;
+ Close(F);
+ DBOut:=False; DBad:=0;
+ Magic:=DL(0); DirOf:=DL(4); FreeCh:=DL(8); EofOfs:=DL(12);
+ WriteLn('Fichier          : ',Path,' (',DBLen,' octets)');
+ Write('Magie            : ',HexL(Magic),'h');
+ If Magic=HC_MAGIC Then WriteLn(' (fichier d''aide WinHelp)')
+ Else Begin WriteLn(' INVALIDE'); Inc(DBad); End;
+ WriteLn('R'#130'pertoire       : ',DirOf,'   bloc libre : ',FreeCh,'   taille : ',EofOfs);
+ If EofOfs<>DBLen Then DAnomaly('taille de l''en-t'#136'te diff'#130'rente de celle du fichier');
+ { repertoire interne }
+ NumDirEntries:=0;
+ N:=DCollect(DirOf,'r'#130'pertoire');
+ If N<0 Then Begin DAnomaly('B-arbre du r'#130'pertoire : magie 293Bh absente'); N:=0; End;
+ For I:=0 To N-1 Do
+  If NumDirEntries<MAX_DIR Then Begin
+   Inc(NumDirEntries);
+   DirEntries[NumDirEntries].Name:=DStr(DEnt[I]);
+   DirEntries[NumDirEntries].Ofs:=DL(DEnt[I]+Length(DirEntries[NumDirEntries].Name)+1);
+  End;
+ WriteLn('B-tree           : ''',DStruct,''', ',N,' fichier(s), ',
+         DPages,' page(s) de ',DPageSize,', ',DLevels,' niveau(x)');
+ { version d'apres |SYSTEM }
+ SO:=DFindDir('|SYSTEM');
+ If SO<0 Then DAnomaly('|SYSTEM absent')
+ Else Begin
+  Minor:=DW(SO+9+2); Flags:=DW(SO+9+10);
+  Case Minor Of
+   15: Vn:='WinHelp 3.0 (HC30)';
+   21: Vn:='WinHelp 3.1 (HC31)';
+   27: Vn:='Multimedia Viewer (WMVC)';
+   33: Vn:='WinHelp 4.0 (HCW 4)';
+  Else Vn:='inconnue';
+  End;
+  Write('Version          : ',Vn,', |SYSTEM ',Minor,'/',DW(SO+9+4),', drap. ',Flags);
+  If Minor<=16 Then WriteLn(' (sans compression)')
+  Else If Flags=4 Then WriteLn(' (LZ77, 4 Ko)')
+  Else If Flags=8 Then WriteLn(' (LZ77, 2 Ko)')
+  Else WriteLn(' (sans compression)');
+ End;
  WriteLn('Fichier interne   Position  Taille  Drap.  CRC-32');
- For I:=1 To N Do Begin
-  Name:='';
-  K:=0;
-  Repeat
-   Seek(F,Ent); BlockRead(F,B,1,Got); Inc(Ent);
-   If(B<>0)And(Got=1)Then Name:=Name+Chr(B);
-   Inc(K);
-  Until(B=0)Or(Got=0)Or(K>79);
-  Fo:=RdL(F,Ent,OK); Inc(Ent,4);
-  Res:=RdL(F,Fo,OK); Sz:=RdL(F,Fo+4,OK);
-  Seek(F,Fo+8); BlockRead(F,B,1,Got); Fl:=B;
-  If(Fo+9+Sz>FileSize(F))Or(Res<Sz)Then Begin Inc(Bad); Write('! '); End Else Write('  ');
+ For I:=1 To NumDirEntries Do Begin
+  Name:=DirEntries[I].Name; Fo:=DirEntries[I].Ofs;
+  Res:=DL(Fo); Sz:=DL(Fo+4); Fl:=DByte(Fo+8);
+  If(Fo+9+Sz>DBLen)Or(Res<Sz)Or(Fo<16)Then Begin Inc(DBad); Write('! '); End Else Write('  ');
   Write(Name);
   For K:=Length(Name) To 15 Do Write(' ');
-  WriteLn(Fo:8,Sz:8,Fl:6,'  ',HexL(CrcRange(F,Fo+9,Sz,Name='|SYSTEM')));
-  If Name='|SYSTEM' Then
-   If RdW(F,Fo+9,OK)<>$036C Then Begin WriteLn('  |SYSTEM : magie 036Ch absente'); Inc(Bad); End;
+  WriteLn(Fo:8,Sz:8,Fl:6,'  ',HexL(CrcMem(Fo+9,Sz,Name='|SYSTEM')));
  End;
- WriteLn('CRC-32 du fichier: ',HexL(CrcRange(F,0,FileSize(F),False)));
- Close(F);
- If Not OK Then Inc(Bad);
- If Bad=0 Then WriteLn('Structure        : valide') Else WriteLn('Structure        : ',Bad,' anomalie(s)');
- If Bad=0 Then Halt(0) Else Halt(1);
+ { enregistrements de |SYSTEM }
+ If SO>=0 Then Begin
+  If DW(SO+9)<>$036C Then DAnomaly('|SYSTEM : magie 036Ch absente');
+  SEnd:=SO+9+DL(SO+4);
+  If Minor<=16 Then WriteLn('|SYSTEM           : TITLE=',AnsiTo850(DStr(SO+9+12)))
+  Else Begin
+   E:=SO+9+12;
+   While E+4<=SEnd Do Begin
+    RT:=DW(E); RL:=DW(E+2); Inc(E,4);
+    If E+RL>SEnd Then Begin DAnomaly('|SYSTEM : enregistrement '+IntToStr(RT)+' tronque'); Break; End;
+    Write('|SYSTEM ',RT:2,'        : ');
+    Case RT Of
+     1: WriteLn('TITLE=',AnsiTo850(DStr(E)));
+     2: WriteLn('COPYRIGHT=',AnsiTo850(DStr(E)));
+     3: WriteLn('CONTENTS=',HexL(DL(E)),'h (TOPICOFFSET)');
+     4: WriteLn('CONFIG ',DStr(E));
+     5: WriteLn('ICON (',RL,' octets)');
+     6: Begin
+         Write('WINDOW ',DStr(E+12));
+         If DStr(E+12)<>DStr(E+2) Then Write(' (',DStr(E+2),')');
+         If(DW(E) And 4)<>0 Then Write(' "',AnsiTo850(DStr(E+21)),'"');
+         If(DW(E) And $78)<>0 Then Write(' (',DSW(E+72),',',DSW(E+74),',',DSW(E+76),',',DSW(E+78),')');
+         If RL<>90 Then Write(' taille ',RL);
+         WriteLn;
+        End;
+     8: WriteLn('CITATION=',AnsiTo850(DStr(E)));
+     9: WriteLn('LCID=0x',HexL(DW(E+8)),' 0x',HexL(DW(E)),' 0x',HexL(DW(E+2)));
+     10: WriteLn('CNT=',DStr(E));
+     11: WriteLn('CHARSET=',DW(E));
+     12: WriteLn('DEFFONT=',DStr(E+2),',',DByte(E),',',DByte(E+1));
+     14: WriteLn('INDEX_SEPARATORS="',DStr(E),'"');
+    Else WriteLn('type ',RT,' (',RL,' octets)');
+    End;
+    Inc(E,RL);
+   End;
+  End;
+ End;
+ { titres (|TTLBTREE) pour la liste des mots-cles }
+ NumTopics:=0;
+ Fo:=DFindDir('|TTLBTREE');
+ If Fo>=0 Then Begin
+  N:=DCollect(Fo,'|TTLBTREE');
+  For I:=0 To N-1 Do
+   If NumTopics<MAX_TOPICS Then Begin
+    Inc(NumTopics);
+    Topics[NumTopics].Offset:=DL(DEnt[I]);
+    Topics[NumTopics].Title:=DStr(DEnt[I]+4);
+   End;
+ End;
+ { chaque B-arbre }
+ For I:=1 To NumDirEntries Do Begin
+  Fo:=DirEntries[I].Ofs;
+  If DW(Fo+9)=$293B Then Begin
+    N:=DCollect(Fo,DirEntries[I].Name);
+    Name:=DirEntries[I].Name;
+    Write('B-arbre ',Name);
+    For K:=Length(Name) To 9 Do Write(' ');
+    WriteLn(': ''',DStruct,''', ',DPages,' page(s) de ',DPageSize,', ',DLevels,
+            ' niveau(x), ',N,' entr'#130'e(s)');
+   End;
+ End;
+ DumpKeywords('K');
+ DumpKeywords('A');
+ WriteLn('CRC-32 du fichier: ',HexL(CrcMem(0,DBLen,False)));
+ If DBOut Then DAnomaly('lecture hors du fichier');
+ FreeMem(DB,DBLen);
+ If DBad=0 Then WriteLn('Structure        : valide') Else WriteLn('Structure        : ',DBad,' anomalie(s)');
+ If DBad=0 Then Halt(0) Else Halt(1);
 End;
 
 Procedure ParseCommandLine;
@@ -1638,10 +2951,22 @@ Begin
    Halt(2);
   End;
   If(Length(A)>=1)And((A[1]='/')Or(A[1]='-'))Then Begin
-   For J:=2 To Length(A) Do Begin
+   J:=1;
+   While J<Length(A) Do Begin
+    Inc(J);
     C:=A[J];
     If(C>='a')And(C<='z')Then C:=Chr(Ord(C)-32);
     Case C Of
+     'W': Begin                     { /W30 /W31 /W4 : version (demande 277) }
+           OptHelpVer:=ParseHelpVer(Copy(A,J+1,Length(A)-J));
+           If OptHelpVer=0 Then Begin
+            WriteLn('HC E',ERR_BAD_OPTION,': Version inconnue (/W30, /W31 ou /W4): ',A);
+            Halt(2);
+           End;
+           J:=Length(A);
+          End;
+     '4': OptHelpVer     :=HV_40;
+     '3': OptHelpVer     :=HV_31;
      'A': OptCompileAll  :=True;
      'C': OptCleanTmp    :=True;
      'E': OptStopOnError :=True;
@@ -1680,6 +3005,15 @@ End;
 
 Procedure InitGlobals;
 Begin
+ OptHelpVer:=0; HelpVer:=HV_31; ProjVersion:=0; ProjHCW:=False;
+ ProjCitation:=''; ProjCnt:=''; ProjLcidSet:=False;
+ ProjLcid[1]:=0; ProjLcid[2]:=0; ProjLcid[3]:=0;
+ ProjCharset:=0; ProjCharsetSet:=False;
+ ProjDefFont:=''; ProjDefFontSz:=8; ProjDefFontCs:=0; ProjIndexSep:='';
+ Win4Options:=0; NumWinDefs:=0; NumCntLines:=0;
+ CntName:=''; CntPath:=''; CntWritten:=False; CntBooks:=0; CntTopics:=0;
+ ContentsIdx:=0; NumKwUnique:=0; NumAwUnique:=0; KwLeafPages:=0; KwLevels:=0;
+
  OptCompileAll:=False; OptCleanTmp:=False; OptStopOnError:=False;
  OptMakeLog:=False; OptMoreInfo:=False; OptNoCompress:=False;
  OptKeepTmp:=False; OptQuiet:=False; OptStats:=False; OptVerbose:=False;
@@ -1718,7 +3052,17 @@ Begin
  WriteLn('--- Statistiques de compilation ---');
  WriteLn('Fichiers RTF traites  : ',NumRtfFiles);
  WriteLn('Topics decouverts     : ',NumTopics);
- WriteLn('Mots-cles indexes     : ',NumKeywords);
+ WriteLn('Format produit        : ',HelpVerName(HelpVer));
+ WriteLn('Mots-cles indexes     : ',NumKeywords,'  (K distincts: ',NumKwUnique,
+         ', A distincts: ',NumAwUnique,')');
+ If NumKwUnique>0 Then
+  WriteLn('Index |KWBTREE        : ',KwLeafPages,' page(s) feuille(s), ',KwLevels,' niveau(x)');
+ If NumWinDefs>0 Then
+  WriteLn('Fenetres [WINDOWS]    : ',NumWinDefs);
+ If CntName<>'' Then Begin
+  If CntWritten Then Write('Contenu (.CNT) ecrit  : ') Else Write('Contenu (.CNT) lu     : ');
+  WriteLn(CntName,'  (',CntBooks,' livre(s), ',CntTopics,' sujet(s))');
+ End;
  WriteLn('Entrees [MAP]         : ',NumMapEntries,
          '  (resolues: ',CtxResolved,', non resolues: ',CtxUnresolved,')');
  WriteLn('Bitmaps               : ',NumBitmaps);
@@ -1792,7 +3136,10 @@ BEGIN
 
  EmitVerbose('Verification de la table de mappage...');
  VerifyMap;
+ DetermineVersion;
+ FindContentsTopic;
 
+ If ErrorCount=0 Then ProcessContents;
  If ErrorCount=0 Then
   WriteHelpFile
  Else

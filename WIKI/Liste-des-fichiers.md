@@ -91,6 +91,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Zero Git (nouveau) : la commande <code>git</code> d'OS2-Zero, compatible avec git 2.47 (init, clone, add, commit, branch, merge, rebase, log, diff, blame, bisect, stash, tag, worktree, submodule, fetch, pull, push en HTTP et HTTPS, archive, format-patch, am, gc, fsck et la plomberie) ; même dépôt <code>.git</code> que le git d'origine ; aide en français ; <code>git gui</code> ouvre le Client GitHub. Moteur repris de APPS/GITCLI.PAS.</td>
 		</tr>
 		<tr>
+			<td><b>LAZYGIT.PAS</b></td>
+			<td>Zero Lazygit (nouveau, demande 274 ; dossier Developer Kit du bureau, commande <code>LAZYGIT [chemin] [-p chemin] [-h] [-v] [/TEST [/KEYS:touches]]</code>) : interface texte de git en panneaux dans l'esprit de lazygit de Jesse Duffield (réalisation propre, en français) : panneaux Statut, Fichiers (arbres de travail, sous-modules), Branches (distants, étiquettes), Commits (reflog) et Remise à gauche, différences en couleurs (non indexées et indexées) et journal des commandes git à droite ; indexation par fichier, par bloc ou par ligne, commit, amend, remise, branches (extraire, créer, fusionner, rebaser, renommer, supprimer), cherry-pick, squash, fixup, reformuler, supprimer ou déplacer un commit (git rebase -i avec Zero Lazygit comme éditeur), remise à zéro, étiquettes, pull, push, fetch, annuler par le reflog, filtre, menus ? et x ; plein écran, fenêtre OS/2 et session SSH (séquences ANSI). Lance GIT.EXE avec l'option <code>--stderr-to-stdout</code>.</td>
+		</tr>
+		<tr>
 			<td><b>CURL.PAS</b></td>
 			<td>Cette commande transfère une URL (<b>http://</b> et <b>https://</b>), comme la commande curl de Windows 10 : -o, -O, -I, -i, -X, -d, -H, -A, -L, -s, -v, -f, -x (proxy, ou <code>SET HTTPS_PROXY</code>/<code>HTTP_PROXY</code>). Elle est portée de Pasdows 95 : WININET y est remplacé par TCPIP32.DLL et TLS32.DLL (HTTP/1.1, corps « chunked », tunnel CONNECT).</td>
 		</tr>
@@ -276,7 +280,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>HC.PAS</b></td>
-			<td>Commande HC (nouveau, demande 272) : compilateur d'aide WinHelp 3.x porté de HC.PAS du dépôt DEV-COOLS (projet .HPJ et sources .RTF → fichier .HLP ; <code>HC /DUMP</code> vérifie un .HLP) ; exemples IMAGE/HC dans C:\HC. Voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">Commandes</a>.</td>
+			<td>Commande HC (nouveau, demande 272) : compilateur d'aide WinHelp 3.x porté de HC.PAS du dépôt DEV-COOLS (projet .HPJ et sources .RTF → fichier .HLP ; <code>HC /DUMP</code> vérifie un .HLP) ; exemples IMAGE/HC dans C:\HC. Demande 277 : index des mots-clés (|KWBTREE, |KWDATA, |KWMAP, arbres B à plusieurs pages), WinHelp 3.0, 3.1 et 4 (Windows 95, <code>/W4</code>, fichier de contenu .CNT) ; nouveaux exemples IMAGE/HC/CMDINDEX.HPJ et CMDINDEX.RTF (index de 286 mots-clés) et IMAGE/HC/AIDE95.HPJ et AIDE95.RTF (projet WinHelp 4). Voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">Commandes</a>.</td>
 		</tr>
 		<tr>
 			<td><b>HORLOGE.PAS</b></td>
@@ -515,6 +519,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Macro assembleur 8086 compatible MASM 5.x, porté de MASM.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : assemblage en deux passes, fichiers .OBJ (OMF) et .LST, macros, STRUC, blocs IF ; l'option /EXE écrit un exécutable MS-DOS que la machine virtuelle DOS lance directement ; exemples dans C:\MASM. Version 1.2 (demande 168) : corrections des EXTRN et des données relogeables ; exemple de deux modules EXTMAIN.ASM + EXTLIB.ASM (IMAGE/MASM).</td>
 		</tr>
 		<tr>
+			<td><b>HTOP.PAS</b></td>
+			<td>Cette commande (demande 273) est un visualiseur interactif des processus à la manière de <code>htop</code> : jauges du processeur, de la mémoire et de l'échange, tâches, charge moyenne, durée de marche, liste triable des processus (15 colonnes), arbre, recherche, filtre, signal (arrêt), priorité (F7/F8), marques, configuration gardée dans C:\HTOP.CFG ; en plein écran, dans une fenêtre OS/2 et dans un terminal SSH (séquences ANSI) ; options <code>-d -s -u -p -t -C -F --readonly -h -v /TEST</code>. Voir <a href="Commandes#commande-htop--processus-en-direct-façon-htop-htoppas-nouveau-demande-273">Commande HTOP</a>.</td>
+		</tr>
+		<tr>
 			<td><b>MEM.PAS</b></td>
 			<td>Cette commande permet d'afficher les informations sur la mémoire, comme MEM d'OS/2 : résumé (mémoire physique, zone des processus, tas du noyau, images des DLL), <code>/CLASSIFY</code> (programmes et DLL), <code>/DEBUG</code> (chaque bloc de mémoire physique et son propriétaire), <code>/FREE</code> (zones libres), <code>/MODULE nom</code>, <code>/PAGE</code> (pause à chaque écran) ; valeurs de MEMMAN= et MAXWAIT= de CONFIG.SYS ; blocs (MCB) d'une session DOS ouverte. Aussi commande interne de COMMAND.COM.</td>
 		</tr>
@@ -741,6 +749,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/RUBYDEV.PAS</b></td>
 			<td>Ruby Developer (dossier Developer Kit du bureau, demande 267) : EDI multifenêtre (MDI) du Ruby aux menus d'OS/2 (coloration, retrait automatique, structure du fichier, aller à la définition, require_relative, projets .RBP, choix de la cible OS/2, Windows ou DOS, modèles, exemples), qui appelle RUBYC.EXE sans bloquer le bureau.</td>
+		</tr>
+		<tr>
+			<td><b>SASS.PAS</b></td>
+			<td>Commande SASS (nouveau, demande 272) : compilateur de feuilles de style SCSS vers CSS porté de SASS.PAS du dépôt DEV-COOLS, compilé par OS2PC (aussi par Free Pascal pour les essais sous Linux) : variables, imbrication et <code>&amp;</code>, mixins et <code>@content</code>, fonctions, <code>@extend</code> et substituts <code>%</code>, <code>@if</code>, <code>@for</code>, <code>@each</code>, <code>@while</code>, <code>@import</code>, <code>@media</code> remontés, fonctions de couleur ; sortie lisible ou compacte (<code>/C</code>). Voir <a href="Commandes#commande-sass--compilateur-scss-vers-css-sasspas">SASS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/SASS/</b></td>
+			<td>Exemples de SASS (VARIABLE.SCS, MIXINS.SCS, BOUCLES.SCS, COULEURS.SCS, THEME.SCS et le partiel _BASE.SCS), copiés dans C:\SASS.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/DEVENV.PAS</b></td>
@@ -1179,7 +1195,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>RC.PAS</b></td>
-			<td>Commande RC (nouveau, demande 272) : compilateur de ressources d'OS/2 (.RES de Presentation Manager, liaison dans un .EXE d'OS2PC) et de Windows (.RES 16 et 32 bits), porté de RC.PAS du dépôt DEV-COOLS ; cible par /OS2, /WIN ou détectée ; <code>RC /DUMP</code> ; exemples IMAGE/RC dans C:\RC (RCDEMO.RC, RCDEMO.PAS, WINDEMO.RC). Voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">Commandes</a>.</td>
+			<td>Commande RC (nouveau, demande 272) : compilateur de ressources d'OS/2 (.RES de Presentation Manager, liaison dans un .EXE d'OS2PC) et de Windows (.RES 16 et 32 bits), porté de RC.PAS du dépôt DEV-COOLS ; cible par /OS2, /WIN ou détectée ; <code>RC /DUMP</code> ; exemples IMAGE/RC dans C:\RC (RCDEMO.RC, RCDEMO.PAS, WINDEMO.RC). Voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">Commandes</a>. Nouveau (demande 276) : ASSOCTABLE, macros <code>#define</code> à paramètres, conversion des BMP et des polices .FNT de Windows au format d'OS/2 (avec FONTDIR), liaison dans un exécutable LX ; exemple LXDEMO (<code>IMAGE/RC/LXDEMO.RC</code>, <code>LXDEMO.H</code>, <code>LXDEMO.PAS</code> compilé par <code>OS2PC -COS2LX</code>, <code>LXDEMO.BMP</code>, <code>LXDEMO.FNT</code>) ; voir <a href="Commandes#rc--assoctable-macros-bitmap-et-font-de-windows-liaison-lx-nouveau-demande-276">Commandes</a>.</td>
 		</tr>
 		<tr>
 			<td><b>REPLACE.PAS</b></td>

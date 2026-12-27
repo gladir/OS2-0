@@ -776,6 +776,29 @@ DLL, blocs de la zone des processus, zones libres, un module ; avec
 une session DOS ouverte, ses blocs (MCB). MEM est aussi une commande
 de COMMAND.COM.
 
+HTOP
+----
+HTOP (demande 273) est un visualiseur interactif des processus a la
+maniere de htop, fait d'abord pour une session SSH (SSHSRV), mais qui
+marche aussi en plein ecran, dans une fenetre OS/2 et sur la console
+serie. En haut : jauges du processeur (programmes et noyau), de la
+memoire et de l'echange (toujours 0K/0K), taches, charge moyenne et
+duree de marche ; puis la liste des processus (PID, PPID, USER, PRI,
+NI, VIRT, RES, SHR, S, CPU%, MEM%, TIME+, NLWP, SESN, Commande), avec
+OS2KRNL (PID 0) pour le noyau ; en bas, la barre des touches.
+Touches : F1/h aide, F2 configuration (gardee dans C:\HTOP.CFG), F3 /
+chercher, F4 \ filtrer, F5 t arbre, F6 trier (P M T N, I inverse),
+F7 F8 priorite (classe OS/2 traduite en nice), F9 k signal (arret du
+processus), Espace marquer, u utilisateur, K noyau, Z pause, F10 q
+quitter. Dans un terminal SSH, la taille est 80 x 25, ou les variables
+COLUMNS et LINES (SET COLUMNS=100, SET LINES=40).
+  HTOP [-d dixiemes] [-s colonne] [-u [nom]] [-p pid,...] [-t] [-C]
+       [-F filtre] [--readonly] [-h] [-v] [/TEST]
+Non repris de htop (pas d'equivalent dans OS2-Zero) : fils un par un,
+lsof, strace, environnement, affinite, priorite d'E/S, signaux autres
+que l'arret, arguments des processus, memoire partagee, souris.
+Voir la page Commandes du wiki (Commande HTOP).
+
 MODE
 ----
 MODE (ou MODE /STATUS) affiche l'etat de CON, COM1 a COM4 et LPT1 a
@@ -6978,6 +7001,35 @@ GIT_USERNAME/GIT_PASSWORD, GITHUB_TOKEN, .git-credentials ou question a
 la console). git help (en francais), git help -a, git <commande> -h ;
 git gui ouvre le Client GitHub. Pas de ssh://, pas de GPG ; les paquets
 ecrits n'ont pas de deltas.
+Nouveau (demande 274) : option globale --stderr-to-stdout (propre a
+Zero Git) : les messages d'erreur vont dans la sortie standard et git ne
+pose aucune question a la console (comme GIT_TERMINAL_PROMPT=0). Zero
+Lazygit s'en sert pour lire toute la sortie de git dans un fichier.
+
+Zero Lazygit (LAZYGIT.EXE)
+--------------------------
+LAZYGIT [chemin] [-p chemin] [-h] [-v] [/TEST] (dossier Developer Kit,
+objet Zero Lazygit) ouvre une interface texte de git en panneaux, dans
+l'esprit de lazygit de Jesse Duffield (realisation propre, en francais),
+qui pilote GIT.EXE. A gauche : 1 Statut, 2 Fichiers (arbres de travail,
+sous-modules), 3 Branches (distants, etiquettes), 4 Commits (reflog) et
+5 Remise ; a droite : les differences en couleurs (non indexees et
+indexees) et le journal des commandes git executees. Touches de
+lazygit : 1 a 5 et Tab choisissent le panneau ; espace indexe un fichier
+ou extrait une branche ; a indexe tout ; c valide (resume et
+description) ; Entree indexe par blocs ou par lignes ; d abandonne ; s
+remise ; M fusionne, r rebase, n cree une branche ; g remet a zero (soft,
+mixed, hard) ; C et V copient et collent des commits (cherry-pick) ; r,
+s, f, d, e sur un commit : reformuler, squash, fixup, supprimer,
+modifier (git rebase -i avec Zero Lazygit comme editeur) ; p tire, P
+pousse, f recupere ; z annule par le reflog ; / filtre ; ? donne les
+raccourcis ; x le menu du panneau ; q quitte. Marche en plein ecran,
+dans une fenetre OS/2 et surtout dans une session SSH (SSHSRV :
+sequences ANSI). Comme dans un terminal Ctrl+J arrive comme Entree, le
+deplacement des commits est aussi dans le menu x. Fichiers de travail
+(TEMP, TMP ou C:\) : LAZYGIT.OUT, LAZYGIT.MSG, LAZYGIT.PAT, LAZYGIT.INI
+(depots recents) et ZLGIT.EXE (copie decompressee de GIT.EXE, deux fois
+plus rapide a lancer).
 
 Commande SVN (client Subversion)
 -------------------------------
@@ -10115,6 +10167,16 @@ HC [options] projet.HPJ compile un projet d'aide WinHelp 3.x (sources
 .RTF, topics finis par \page, notes # $ K) en projet.HLP ; HC /DUMP
 fichier.HLP verifie un fichier d'aide (repertoire interne, CRC-32).
 Exemple : C:\HC\EXEMPLE.HPJ.
+Nouveau (demande 277) : HC ecrit l'index des mots-cles de WinHelp
+(|KWBTREE, |KWDATA, |KWMAP : arbre B a pages de 2048 octets, plusieurs
+pages feuilles et pages d'index si l'index est grand) ; |CONTEXT et
+|TTLBTREE sont aussi de vrais arbres B. HC /W30, /W31 (defaut) ou /W4
+(WinHelp 4 de Windows 95, aussi VERSION= ou HCW= dans [OPTIONS]) :
+|SYSTEM 33 avec LCID, CNT, CHARSET, DEFFONT, INDEX_SEPARATORS,
+fenetres de [WINDOWS], mots-cles A (|AWBTREE), et la section [CONTENTS]
+du projet ecrite dans projet.CNT. HC /DUMP liste l'index des mots-cles.
+Exemples : C:\HC\CMDINDEX.HPJ (286 mots-cles), C:\HC\AIDE95.HPJ
+(WinHelp 4). Pas de compression de phrases (Hall).
 RC compile un script de ressources pour OS/2 OU pour Windows :
   - OS/2 (Presentation Manager) : ICON, POINTER, BITMAP, FONT, MENU
     (SUBMENU, MIS_*, MIA_*), DLGTEMPLATE et DIALOG avec tous les
@@ -10141,8 +10203,106 @@ groupe sous leurs controles).
   RC RCDEMO.RC              RC /DUMP RCDEMO.RES
   RC RCDEMO.RC RCDEMO.EXE   RC -16 WINDEMO.RC
 Voir la page Commandes du wiki (HC et RC).
+Nouveau (demande 276) : RC compile ASSOCTABLE (type 17 : nom, filtre,
+drapeaux EAF_*, icone), a un vrai preprocesseur (macros a parametres
+#define F(a,b) avec #a et a ## b, #if et #elif avec defined() et des
+macros, #undef, #include "x.h", /D NOM=valeur ; constantes d'OS/2 ou de
+Windows predefinies selon la cible), convertit un BMP de Windows (1 a 32
+bits, RLE4, RLE8) au format d'OS/2 1.x et une police .FNT de Windows
+(2.0 ou 3.0, matricielle) au format des polices d'OS/2 avec le
+repertoire FONTDIR (les formats d'OS/2 passent tels quels), et lie les
+ressources dans un executable LX (OS2PC -COS2LX) comme le RC d'IBM
+(pas les NE d'OS/2 1.x). Exemple : C:\RC\LXDEMO.RC, LXDEMO.H,
+LXDEMO.PAS, LXDEMO.BMP, LXDEMO.FNT et LXDEMO.EXE (programme LX : menu,
+dialogue, chaines, bitmap, police et ASSOCTABLE lus dans ses
+ressources).
+  OS2PC -COS2LX LXDEMO.PAS LXDEMO.EXE
+  RC LXDEMO.RC LXDEMO.EXE   RC /DUMP LXDEMO.RES   LXDEMO
 
 RUBYC dans HELP
 ---------------
 HELP liste RUBYC (compilateur Ruby) ; HELP RUBYC affiche RUBYC /? et
 VIEW CMDREF RUBYC ouvre sa page dans la Reference des commandes.
+
+XCOPY : fin sans fausse erreur (demande 275)
+--------------------------------------------
+XCOPY affichait "Erreur de copie du fichier." a la fin meme quand tous
+les fichiers etaient copies. Il affiche maintenant le nombre de fichiers
+copies, verifie la creation et l'ecriture de chaque destination et rend
+le code de sortie 1 seulement en cas d'erreur.
+
+OS2PC : variable Continue et ordre de l'affectation
+---------------------------------------------------
+Une variable locale ou un parametre nomme Continue (ou Break) n'est plus
+pris pour l'instruction (boucle sans fin). Dans P^[I].C := F(...), quand
+F agrandit le bloc pointe par P, le membre de droite est maintenant evalue
+avant l'adresse de la destination, comme avec Free Pascal.
+
+
+SASS : compilateur SCSS vers CSS (SASS.EXE)
+-------------------------------------------
+Commande portee de SASS.PAS du depot DEV-COOLS (demande 272), un seul
+fichier compile par OS2PC (aussi par Free Pascal). Elle compile une
+feuille de style SCSS (syntaxe de Sass) en CSS :
+  SASS [options] entree.scss [sortie.css | -]
+  /C (--style compressed) CSS compact, /E CSS lisible (defaut),
+  /I:chemin repertoire des @import, - ou /STDOUT : CSS a l'ecran,
+  /NOLOGO, /Q, /V, /?.
+SCSS compris : variables ($nom, !default, !global), imbrication et &,
+proprietes imbriquees, #{interpolation}, @mixin/@include (parametres
+par defaut et nommes, @content), @function/@return, @extend et
+%substituts, @if/@else, @for, @each (listes et tables), @while,
+@import (fichier, .scss, .scs, _partiel), @at-root, @debug, @warn,
+@error ; @media place dans une regle remonte autour du selecteur ;
+operations + - * / % avec les unites, comparaisons, and/or/not ;
+fonctions de couleur (lighten, darken, saturate, mix, rgba, hsl,
+invert, grayscale...), de nombres, de chaines, de listes et de tables.
+Pas de syntaxe indentee (.sass) ; @use et @forward se comportent comme
+@import (sans espace de noms). Codes de sortie : 0 reussite, 1 erreurs
+dans la feuille, 2 ligne de commande ou fichier introuvable.
+Exemples dans C:\SASS (le CD n'a que des noms 8.3 : les feuilles sont en
+.SCS ; SASS cherche aussi nom.scss, nom.scs et _nom pour @import) :
+  CD C:\SASS
+  SASS VARIABLE.SCS          -> VARIABLE.css
+  SASS BOUCLES.SCS -         CSS a l'ecran
+  SASS /C THEME.SCS THEMEMIN.CSS
+HELP liste SASS parmi les commandes externes ; HELP SASS affiche
+SASS /? et VIEW CMDREF SASS ouvre sa page dans la Reference des
+commandes. North Commander ouvre un .SCS ou un .SCSS avec SASS (le CSS
+est ecrit a cote) ; l'Explorateur l'ouvre dans le Bloc-notes.
+Voir la page Commandes du wiki (SASS).
+
+OS2PC : variable du nom d'une constante predefinie
+--------------------------------------------------
+Une variable, une constante ou une routine globale du programme qui porte
+le nom d'une constante predefinie (Mono, ReadOnly, Black, Blink, Hidden,
+Archive, AnyFile...) cache maintenant cette constante, comme en Turbo
+Pascal : avant, sa lecture rendait la valeur de la constante. Les balises
+des pistes d'Alunissage clignotent de nouveau.
+VIOCALLS.DLL garde maintenant le clignotement demande par VioSetState
+apres un passage en mode graphique et le retour au texte (avant, le
+fond intense etait toujours remis) ; le fond intense reste l'etat de
+depart des sessions plein ecran. Essai dans QEMU : registre AC 10h a
+0Ch avant et apres le passage graphique.
+
+Mon Zoo, Les jeux d'hiver, Test de conduite : optimisations (demande 278)
+-------------------------------------------------------------------------
+ZOO.PAS, WINTER.PAS et VOITURE.PAS sont compiles avec l'optimiseur
+d'OS2PC ($OPTIMIZATION REGVAR,PEEPHOLE), Register sur 53, 50 et 33
+petites routines appelees sans arret, et quelques algorithmes refaits
+sans changer l'image : racine carree entiere lue dans une table,
+remplissages par FillChar et copies par Move, texte dessine rangee par
+rangee, sprites limites a leurs lignes visibles et sans division par
+point, route de Test de conduite remplie une seule fois par ligne. Dans
+QEMU (mode deterministe, mediane de 3 tours) : Mon Zoo, 200 images
+11,4 -> 5,6 s (les images 3D des animaux, calculees en reels, ne
+changent pas) ; Les jeux d'hiver, dessin des 13 parties 29,9 -> 18,6 s ;
+Test de conduite, 1500 images 20,1 -> 11,1 s. Images identiques avant et
+apres (memes empreintes). Tailles : ZOO.EXE 673792 -> 600576 octets,
+WINTER.EXE 592384 -> 495104, VOITURE.EXE 275456 -> 236544.
+Modes de mesure (sans fenetre, resultats sur COM1, graine 12345 sauf
+/SEED:n) :
+  ZOO /BENCH[:n]       simulation, images 3D, sol, n images (200)
+  WINTER /BENCH[:n]    ceremonie et 12 epreuves, n pas chacune (150)
+  VOITURE /BENCH:n     n images, l'ordinateur au volant
+                       (VOITURE /BENCH seul : cadence dans la fenetre)
