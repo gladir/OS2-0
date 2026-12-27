@@ -3017,7 +3017,8 @@ traditionnels, composant Jeux de l'installation) :
   (pomper avec Bas, rotations Gauche/Droite, salto arriere Haut,
   saisie Espace), chute si la reception est mal orientee, notes de
   huit juges. /EVENT:11 et /EVENT:12 ; records R11 et R12 dans
-  WINTER.INI ; /TEST : 62 essais.
+  WINTER.INI ; /TEST : 62 essais (78 avec la demonstration, voir
+  plus loin).
   Viveo (VIVEO.EXE) : simulateur de vie original. Creation de Viveos
   et de familles (sexe, age, peau, 8 formes de visage, 12 couleurs
   d'yeux, 20 coupes de cheveux, maquillage, personnalite en 5 axes et
@@ -10534,3 +10535,22 @@ L'editeur en mode texte EDIT (plein ecran et fenetre OS/2) recoit :
 Dans une fenetre OS/2, PMVIOP.DLL remet maintenant Alt+Maj+fleches et
 Ctrl+Maj+Haut/Bas au programme (Maj+fleches seul reste a l'historique
 de la fenetre).
+
+Les jeux d'hiver : mode Demonstration (demande 313)
+----------------------------------------------------
+Partie -> Demonstration (avant : Options -> Demonstration ; coche
+pendant la demonstration) ou WINTER /AUTO : l'ordinateur joue des
+competitions completes en boucle. Huit athletes de niveaux tres
+differents (de bons et de moins bons) ; a chaque epreuve un autre joue
+sous nos yeux (camera, sons, musique), puis resultat, classement et
+podium abreges. Le 1500 m, le biathlon et le combine nordique passent
+en accelere ("DEMONSTRATION x2"). Ceremonie d'ouverture au premier
+tour ; apres les 12 epreuves, medailles et ceremonie de cloture, puis
+un nouveau tour avec une autre graine, qui commence par une autre
+epreuve (une vingtaine de minutes par tour). Le cadre "DEMONSTRATION"
+et le titre de la fenetre le rappellent. Toute touche (sauf Alt et
+F10), un clic, la manette ou une commande du menu rend la main : la
+competition en cours du joueur, mise de cote, reprend (au debut de
+l'epreuve en cours, a son classement ou a son tableau des medailles).
+Aucun record du monde, aucune ecriture de WINTER.INI, aucun appel a
+GAMERS.DLL pendant la demonstration. /TEST : 78 essais.

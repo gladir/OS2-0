@@ -84,8 +84,8 @@
   joues par MDM.DLL ; statistiques par GAMERS.DLL ; records et options
   dans WINTER.INI a cote de WINTER.EXE (DosOpen / DosRead / DosWrite).
 
-  Parametres : /SEED:n, /NOSOUND, /AUTO (l'ordinateur joue toutes les
-  epreuves), /EVENT:n (ouvre directement l'epreuve n), /TEST (sans
+  Parametres : /SEED:n, /NOSOUND, /AUTO (demarre en mode Demonstration :
+  l'ordinateur joue toutes les epreuves), /EVENT:n (ouvre directement l'epreuve n), /TEST (sans
   fenetre : essais de la physique et des regles, sortie sur COM1),
   /BENCH (sans fenetre : mesure de la vitesse sur COM1 ; /BENCH:n : n pas
   par epreuve, 150 par defaut ; graine 12345 sauf /SEED:n) : ceremonie
@@ -108,6 +108,40 @@
   copies de l'ecran (SprCapture, KeyBoxGrab) passent par Move. Mesure
   (/BENCH, QEMU -icount shift=1, mediane de 3) : dessin 29,9 -> 18,6 s,
   total 34,1 -> 22,3 s, empreintes identiques dans les 13 parties.
+
+  Mode Demonstration (demande 313)
+  Partie -> Demonstration (avant : Options -> Demonstration ; coche
+  pendant la demonstration) ou /AUTO : l'ordinateur joue des competitions
+  completes en boucle, sous les yeux du spectateur. Huit athletes de
+  l'ordinateur, de niveaux tres differents (de 36 a 95 environ : de bons
+  et de moins bons concurrents) ; a chaque epreuve un autre athlete joue
+  sous nos yeux (camera, sons, musique de l'epreuve comme en vrai), les
+  autres sont simules ; resultats (3,6 s), classement (4,4 s), podium
+  avec les drapeaux et l'hymne (8,4 s), puis l'epreuve suivante. Les trois
+  longues courses (1500 m, biathlon, combine nordique) passent en
+  accelere (deux pas par pas, "DEMONSTRATION x2"). Le premier tour
+  commence par la ceremonie d'ouverture (36 s) ; apres les douze
+  epreuves : tableau des medailles (6 s), ceremonie de cloture (15 s),
+  puis un nouveau tour avec une autre graine (autres pays, autres
+  athletes), qui commence directement par une autre epreuve. Un tour dure
+  une vingtaine de minutes. Le cadre "DEMONSTRATION" en bas a droite de
+  l'image et le titre de la fenetre ("Les jeux d'hiver - Demonstration")
+  le rappellent. Toute touche (sauf Alt et F10, laissees aux menus), un
+  clic, un bouton, la croix ou le stick de la manette, ou une commande du
+  menu (sauf Son, Musique, niveau de l'ordinateur, manette et aide) rend
+  la main. Rien n'est perdu : avant la demonstration, la competition en
+  cours du joueur (concurrents, resultats, medailles, epreuve courante,
+  reglages, graine, partie GAMERS.DLL) est mise de cote (DemoXfer) et
+  revient a la fin : au debut de l'epreuve en cours si une tentative
+  etait commencee, au classement si l'epreuve etait finie, au tableau
+  des medailles si la competition l'etait ; sinon l'ecran d'inscription
+  ou l'ecran titre. La demonstration ne bat aucun record du monde, n'ecrit
+  pas WINTER.INI (une option changee pendant la demonstration y est
+  ecrite a la fin) et n'appelle jamais GAMERS.DLL. /TEST : 16 essais de la
+  demonstration (depart par le menu, niveaux, rappel a l'ecran, trois
+  epreuves enchainees, records, WINTER.INI et GAMERS.DLL intacts, fin par
+  une touche, un clic, Nouvelle competition, tour complet puis tour
+  suivant).
 }
 
 Program WINTER;
@@ -3019,6 +3053,16 @@ Var
   PadOk, PadUse, PadVib, PadConn, PadPrev, RumbleT : LongInt;
   GpSt : Array[0..15] Of LongInt;
   PlayerNm : String;
+  { demande 313 : appels a GAMERS.DLL (debut, trophee, fin de competition)
+    comptes dans GmCnt ; en essai (/TEST, TestGm = 1) ils sont seulement
+    comptes, sans DLL }
+  GmCnt, TestGm : LongInt;
+
+Function GmCall(Fn, A, B, C, D : LongInt) : LongInt;
+Begin
+  Inc(GmCnt);
+  If TestGm <> 0 Then GmCall := 7 Else GmCall := DllCall(Fn, A, B, C, D);
+End;
 
 Procedure GmLoad;
 Var B : Array[0..63] Of Byte;
@@ -3260,6 +3304,7 @@ Var
   IniPath : String;
   IniBuf : Array[0..4095] Of Byte;
   IniLen, IniSaved : LongInt;
+  IniNW : LongInt;            { demande 313 : nombre d'ecritures de WINTER.INI (essais) }
 
 Procedure IniPathSet;
 Var S : String; K : LongInt;
@@ -3299,6 +3344,7 @@ Var E, K : LongInt;
 Begin
   IniSaved := 0;
   If AutoAll <> 0 Then Exit;
+  Inc(IniNW);
   IniLen := 0;
   IniPut('[Les jeux d''hiver]');
   IniPut('Son=' + IStr(SoundOn));
@@ -11223,6 +11269,7 @@ Const
   VK_BACKSPACE = 5; VK_TAB = 6; VK_BACKTAB = 7; VK_NEWLINE = 8; VK_PAUSE = $0D; VK_ESC = $0F; VK_SPACE = $10;
   VK_PAGEUP = $11; VK_PAGEDOWN = $12; VK_END = $13; VK_HOME = $14; VK_LEFT = $15; VK_UP = $16; VK_RIGHT = $17;
   VK_DOWN = $18; VK_DELETE = $1B; VK_ENTER = $1E; VK_F1 = $20;
+  VK_ALT = $0B; VK_ALTGRAF = $0C; VK_F10 = $29;
   CLR_WHITE = -2; CLR_BLACK = -1; CLR_DARKGRAY = 8; CLR_PALEGRAY = 15;
   CWant = SCRW; CHWant = SCRH;
   { commandes des menus }
@@ -11233,6 +11280,7 @@ Const
   CM_EVENTS = 401; CM_KEYS = 402; CM_ABOUT = 403; CM_RULES = 404;
 
 Function WinInitialize(Fl : LongInt) : LongInt; External 'PMWIN';
+Function WinSetWindowText(H, P : LongInt) : LongInt; External 'PMWIN';
 Function WinCreateMsgQueue(Hab, N : LongInt) : LongInt; External 'PMWIN';
 Function WinGetMsg(Hab, P, HF, First, Last : LongInt) : LongInt; External 'PMWIN';
 Function WinDispatchMsg(Hab, P : LongInt) : LongInt; External 'PMWIN';
@@ -11328,6 +11376,14 @@ Begin
   SetMark(CM_PADUSE, PadUse <> 0); SetMark(CM_PADVIB, PadVib <> 0); SetMark(CM_PAUSE, Paused <> 0);
 End;
 
+{ titre de la fenetre : rappelle le mode Demonstration (demande 313) }
+Procedure SetTitle;
+Begin
+  If Frame = 0 Then Exit;
+  If AutoAll <> 0 Then Dummy := WinSetWindowText(Frame, Z2(GameName + ' - D'#130'monstration'))
+  Else Dummy := WinSetWindowText(Frame, Z2(GameName));
+End;
+
 Procedure MB(V : LongInt);
 Begin
   MenuT[MenuLen] := V And 255;
@@ -11382,6 +11438,7 @@ Begin
   MAdd(MIS_TEXT, 0, CM_NEW, '~Nouvelle comp'#130'tition...' + #9 + 'Ctrl+N');
   MAdd(MIS_TEXT, 0, CM_TRAIN, '~Entra'#140'nement...');
   MAdd(MIS_TEXT, 0, CM_CEREM, '~C'#130'r'#130'monie d''ouverture');
+  MAdd(MIS_TEXT, 0, CM_DEMO, '~D'#130'monstration');
   MSep;
   MAdd(MIS_TEXT, 0, CM_NEXT, #144'preuve ~suivante' + #9 + 'Entr'#130'e');
   MAdd(MIS_TEXT, 0, CM_PAUSE, '~Pause' + #9 + 'P');
@@ -11400,7 +11457,6 @@ Begin
   MSubBegin;
   MAdd(MIS_TEXT, 0, CM_SOUND, '~Son');
   MAdd(MIS_TEXT, 0, CM_MUSIC, '~Musique');
-  MAdd(MIS_TEXT, 0, CM_DEMO, '~D'#130'monstration (l''ordinateur joue)');
   MSep;
   MAdd(MIS_TEXT, 0, CM_D0, 'Ordinateur : ~d'#130'butant');
   MAdd(MIS_TEXT, 0, CM_D1, 'Ordinateur : ~confirm'#130);
@@ -11466,7 +11522,9 @@ Begin
   LAdd('Deuxi'#138'me joueur au patinage de vitesse : Q (ou A) et D.'#13#10#13#10);
   LAdd('Manette (GAMEPAD.DLL) : croix = fl'#138'ches, A = Espace, B = Bas, X = Gauche, Y = Haut, Menu = pause, ');
   LAdd('Vue = Entr'#130'e.'#13#10#13#10);
-  LAdd('Souris : clic dans les menus de l'''#130'cran, les boutons et les listes.');
+  LAdd('Souris : clic dans les menus de l'''#130'cran, les boutons et les listes.'#13#10#13#10);
+  LAdd('D'#130'monstration (Partie -> D'#130'monstration) : l''ordinateur encha'#140'ne les '#130'preuves ; ');
+  LAdd('une touche, un clic ou la manette rend la main (la comp'#130'tition en cours reprend).');
   Dummy := LMsgBox('Commandes', MB_OK Or MB_INFORMATION);
 End;
 
@@ -11479,7 +11537,9 @@ Begin
   LAdd('plateau. Apr'#138's chaque '#130'preuve : classement, podium (or, argent, bronze), hymne du vainqueur.'#13#10#13#10);
   LAdd('Le tableau des m'#130'dailles classe les pays (or, puis argent, puis bronze). Un record du monde battu ');
   LAdd('est enregistr'#130' dans WINTER.INI. La comp'#130'tition se termine par la c'#130'r'#130'monie de cl'#147'ture.'#13#10#13#10);
-  LAdd('Entra'#140'nement : une '#130'preuve, sans m'#130'dailles, autant de fois que l''on veut.');
+  LAdd('Entra'#140'nement : une '#130'preuve, sans m'#130'dailles, autant de fois que l''on veut.'#13#10#13#10);
+  LAdd('D'#130'monstration : l''ordinateur joue des comp'#130'titions en boucle, sans toucher aux records ');
+  LAdd('ni aux statistiques ; la comp'#130'tition du joueur est mise de c'#147't'#130' puis reprise.');
   Dummy := LMsgBox('D'#130'roulement de la comp'#130'tition', MB_OK Or MB_INFORMATION);
 End;
 
@@ -11531,6 +11591,11 @@ Var
   EvCount, EvPos, InComp, AttN, AttPos, ResT, ShowRet, StandE, PodT, CloseT, LastE : LongInt;
   AttA, AttB : Array[0..15] Of LongInt;
   InResult, ResRank, ResRec, AutoT, Started : LongInt;
+  { demande 313 : mode Demonstration (Partie -> Demonstration). DmCycle :
+    numero du tour (0 hors demonstration et pour /BENCH) ; DmSaved : l'etat
+    du joueur est garde dans DmBuf ; DmIniPend : une option changee pendant
+    la demonstration sera ecrite dans WINTER.INI a la fin }
+  DmCycle, DmSaved, DmIniPend, DmEvents : LongInt;
   OneEv : LongInt;
 
 { ---- concurrents ---- }
@@ -11926,7 +11991,7 @@ Begin
       P := P + CmG[K] * 300 + CmS[K] * 200 + CmB[K] * 100;
       If CmG[K] + CmS[K] + CmB[K] > 0 Then Won := 1;
     End;
-  Dummy := DllCall(FnGmEnd, GmId, P, Won, 0);
+  Dummy := GmCall(FnGmEnd, GmId, P, Won, 0);
   Reported := 1;
 End;
 
@@ -11985,9 +12050,13 @@ Begin
       End;
   If AttN = 0 Then
   Begin
-    { demonstration : le premier concurrent joue sous nos yeux }
-    AttA[0] := 0; AttB[0] := -1;
-    If ((CurE = E_SP500) Or (CurE = E_SP1500) Or (CurE = E_CURL)) And (NComp > 1) Then AttB[0] := 1;
+    { demonstration : un concurrent joue sous nos yeux (le premier ; dans le
+      mode Demonstration, demande 313, un autre a chaque epreuve, bon ou
+      moins bon) }
+    K := 0;
+    If (DmCycle > 0) And (NComp > 0) Then K := (EvPos * 3 + DmCycle) Mod NComp;
+    AttA[0] := K; AttB[0] := -1;
+    If ((CurE = E_SP500) Or (CurE = E_SP1500) Or (CurE = E_CURL)) And (NComp > 1) Then AttB[0] := (K + 1) Mod NComp;
     AttN := 1;
   End;
   For K := 0 To NComp - 1 Do ResDone[CurE * MAXC + K] := 0;
@@ -12081,8 +12150,64 @@ Begin
     If Rank[K] = C Then ProvRank := K + 1;
 End;
 
+{ ---- mode Demonstration (demande 313) : etat du joueur ---- }
+{ Avant la demonstration, tout ce qui decrit la competition du joueur (et
+  ses reglages : nombre de joueurs, formule, epreuves choisies, graine) est
+  copie dans DmBuf ; a la fin, tout est remis en place. La demonstration
+  ne touche ni aux joueurs inscrits (PlName, PlCtry), ni aux records du
+  monde (StoreResult et SaveIni ne font rien tant que AutoAll vaut 1), ni
+  a GAMERS.DLL (aucun appel : GmId vaut -1 pendant la demonstration). }
+Const
+  DMBUFSZ = 8192;
+Var
+  DmBuf : Array[0..DMBUFSZ - 1] Of Byte;
+  DmLen, DmDir : LongInt;
+
+Procedure DmCopy(A, N : LongInt);
+Begin
+  If DmLen + N > DMBUFSZ Then Exit;
+  If DmDir = 0 Then Move(PByte(A)^, DmBuf[DmLen], N) Else Move(DmBuf[DmLen], PByte(A)^, N);
+  DmLen := DmLen + N;
+End;
+
+{ D = 0 : copie l'etat dans DmBuf ; D = 1 : le remet en place }
+Procedure DemoXfer(D : LongInt);
+Begin
+  DmDir := D; DmLen := 0;
+  DmCopy(LongInt(@NHum), 4); DmCopy(LongInt(@NCpu), 4); DmCopy(LongInt(@NComp), 4);
+  DmCopy(LongInt(@CmpMode), 4); DmCopy(LongInt(@Seed), 4); DmCopy(LongInt(@EvCount), 4);
+  DmCopy(LongInt(@EvPos), 4); DmCopy(LongInt(@InComp), 4); DmCopy(LongInt(@ShowRet), 4);
+  DmCopy(LongInt(@StandE), 4); DmCopy(LongInt(@CurE), 4); DmCopy(LongInt(@GmId), 4);
+  DmCopy(LongInt(@Reported), 4); DmCopy(LongInt(@Started), 4); DmCopy(LongInt(@Mode), 4);
+  DmCopy(LongInt(@RegF), 4); DmCopy(LongInt(@TSel), 4);
+  DmCopy(LongInt(@CmName), SizeOf(CmName)); DmCopy(LongInt(@CmCtry), SizeOf(CmCtry));
+  DmCopy(LongInt(@CmHum), SizeOf(CmHum)); DmCopy(LongInt(@CmSkill), SizeOf(CmSkill));
+  DmCopy(LongInt(@CmSeed), SizeOf(CmSeed)); DmCopy(LongInt(@CmMale), SizeOf(CmMale));
+  DmCopy(LongInt(@EvSel), SizeOf(EvSel)); DmCopy(LongInt(@EvList), SizeOf(EvList));
+  DmCopy(LongInt(@Res), SizeOf(Res)); DmCopy(LongInt(@ResX), SizeOf(ResX));
+  DmCopy(LongInt(@ResY), SizeOf(ResY)); DmCopy(LongInt(@ResOk), SizeOf(ResOk));
+  DmCopy(LongInt(@ResDone), SizeOf(ResDone));
+  DmCopy(LongInt(@MedG), SizeOf(MedG)); DmCopy(LongInt(@MedS), SizeOf(MedS)); DmCopy(LongInt(@MedB), SizeOf(MedB));
+  DmCopy(LongInt(@CmG), SizeOf(CmG)); DmCopy(LongInt(@CmS), SizeOf(CmS)); DmCopy(LongInt(@CmB), SizeOf(CmB));
+  DmCopy(LongInt(@RecNew), SizeOf(RecNew));
+End;
+
+{ fin de la demonstration : l'etat du joueur revient (sans changer d'ecran) }
+Procedure DemoRestoreData;
+Begin
+  If DmSaved <> 0 Then DemoXfer(1);
+  DmSaved := 0; AutoAll := 0; DmCycle := 0;
+  Demo := 0; Paused := 0; InResult := 0;
+  If InComp <> 0 Then
+  Begin
+    RankEvent(CurE);
+    MedalOrder;
+  End;
+End;
+
 Procedure GoTitleScreen;
 Begin
+  If AutoAll <> 0 Then DemoRestoreData;
   Mode := GM_TITLE; ModeT := 0; InComp := 0; AutoAll := 0; Demo := 0;
   BgKind := 0;
   MusicStop;
@@ -12146,12 +12271,13 @@ Begin
     Begin
       C := Rank[K];
       If (CmHum[C] <> 0) And (ResOk[CurE * MAXC + C] <> 0) And (GmId >= 0) And (FnGmAward <> 0) And (AutoAll = 0) Then
-        Dummy := DllCall(FnGmAward, GmId, K + 1, Z(EvName[CurE]), 300 - K * 100);
+        Dummy := GmCall(FnGmAward, GmId, K + 1, Z(EvName[CurE]), 300 - K * 100);
     End;
   End;
   StandE := CurE;
   Mode := GM_STAND; ModeT := 0; ShowRet := 0;
   BgKind := 0;
+  If DmCycle > 0 Then Inc(DmEvents);
 End;
 
 { fin d'une tentative (appele par l'epreuve) }
@@ -12199,7 +12325,7 @@ Begin
   Reported := 1; GmId := -1;
   If (FnGmStart <> 0) And (AutoAll = 0) And (CmpMode <> M_TRAIN) Then
   Begin
-    GmId := DllCall(FnGmStart, Z(GameName), 0, 0, 0);
+    GmId := GmCall(FnGmStart, Z(GameName), 0, 0, 0);
     If GmId >= 0 Then Reported := 0;
   End;
   SaveIni;
@@ -12211,15 +12337,101 @@ Begin
   End;
 End;
 
-{ demonstration : l'ordinateur joue toute une competition }
+{ demonstration : l'ordinateur joue toute une competition (un tour du
+  mode Demonstration, demande 313). Chaque tour a une autre graine (autres
+  pays, autres athletes), des niveaux tres differents (de bons et de moins
+  bons concurrents), et commence par une autre epreuve ; le premier tour
+  commence par la ceremonie d'ouverture, les suivants directement par la
+  premiere epreuve. }
+Const
+  DmSkill : Array[0..7] Of LongInt = (91, 54, 86, 40, 88, 66, 83, 47);
+
 Procedure StartDemoComp;
-Var K : LongInt;
+Var K, T : LongInt;
 Begin
   AutoAll := 1;
+  Inc(DmCycle);
+  Seed := (Seed * 1103515245 + 12345 + NowMs + DmCycle * 7919) And $7FFFFFFF;
+  VSeed := Seed;
   NHum := 0; NCpu := 8; CmpMode := M_ALL;
   For K := 0 To NEV - 1 Do EvSel[K] := 1;
   StartCompetition;
+  For K := 0 To NComp - 1 Do CmSkill[K] := Clamp(DmSkill[(K + DmCycle) Mod 8] + VRnd(9) - 4, 20, 99);
+  T := ((DmCycle - 1) * 5) Mod NEV;
+  For K := 0 To EvCount - 1 Do EvList[K] := (K + T) Mod NEV;
+  If DmCycle > 1 Then
+  Begin
+    CeremEnd;
+    ShowIntro;
+  End;
   SetMarks;
+End;
+
+{ Partie -> Demonstration (ou /AUTO) : l'etat du joueur est garde, puis
+  l'ordinateur enchaine les epreuves en boucle }
+Procedure StartDemo;
+Begin
+  If AutoAll <> 0 Then Exit;
+  DemoXfer(0);
+  DmSaved := 1; DmCycle := 0; DmIniPend := 0;
+  Paused := 0; InResult := 0;
+  MusicStop;
+  StartDemoComp;
+  SetTitle;
+  SetMsg('D'#130'monstration : une touche, un clic ou la manette rend la main');
+  NeedDraw := 1;
+End;
+
+{ une touche, un clic, un bouton de la manette ou une commande : fin de la
+  demonstration ; le joueur retrouve sa competition (au debut de l'epreuve
+  en cours si une tentative etait commencee, sinon a l'ecran ou il etait),
+  son ecran d'inscription, ou l'ecran titre }
+Procedure StopDemo;
+Var M : LongInt;
+Begin
+  If AutoAll = 0 Then Exit;
+  MusicStop;
+  FwClear;
+  BgKind := 0;
+  DemoRestoreData;
+  M := Mode;
+  If ShowRet >= 100 Then M := ShowRet - 100;
+  ModeT := 0;
+  If (M = GM_REG) Or (M = GM_CTRY) Then
+  Begin
+    { ecran d'inscription }
+    Mode := GM_REG; ShowRet := 0;
+    SetMsg('Fin de la d'#130'monstration');
+  End
+  Else If InComp = 0 Then
+  Begin
+    GoTitleScreen;
+    SetMsg('Fin de la d'#130'monstration');
+  End
+  Else If (M = GM_MEDALS) Or (M = GM_CLOSE) Then
+  Begin
+    { competition finie : son tableau des medailles }
+    Mode := GM_MEDALS; ShowRet := 1;
+    SetMsg('Fin de la d'#130'monstration : votre comp'#130'tition est termin'#130'e');
+  End
+  Else If (M = GM_STAND) Or (M = GM_PODIUM) Then
+  Begin
+    { epreuve finie : son classement, puis le podium et la suite }
+    Mode := GM_STAND; ShowRet := 0; StandE := CurE;
+    SetMsg('Fin de la d'#130'monstration : votre comp'#130'tition reprend');
+  End
+  Else
+  Begin
+    ShowRet := 0;
+    ShowIntro;
+    SetMsg('Fin de la d'#130'monstration : votre comp'#130'tition reprend');
+  End;
+  If DmIniPend <> 0 Then SaveIni;
+  DmIniPend := 0;
+  SetMarks;
+  SetTitle;
+  ClearKeys;
+  NeedDraw := 1;
 End;
 
 { ==================================================================== }
@@ -12269,12 +12481,7 @@ End;
 
 Procedure FlowDemo;
 Begin
-  If AutoAll <> 0 Then
-  Begin
-    AutoAll := 0;
-    GoTitleScreen;
-  End
-  Else StartDemoComp;
+  If AutoAll <> 0 Then StopDemo Else StartDemo;
 End;
 
 Procedure FlowShow(M : LongInt);
@@ -12514,13 +12721,28 @@ Begin
     Case Mode Of
       GM_INTRO : If ModeT > 75 Then FlowNext;
       GM_STAND : If ModeT > 110 Then FlowNext;
-      GM_PODIUM : If ModeT > 260 Then FlowNext;
+      GM_PODIUM : If ModeT > 210 Then FlowNext;     { les drapeaux sont en haut a 200 }
       GM_MEDALS : If ModeT > 150 Then FlowNext;
       GM_CEREM : If ModeT > 900 Then FlowNext;
-      GM_CLOSE : If ModeT > 600 Then FlowNext;
+      GM_CLOSE : If ModeT > 375 Then FlowNext;
       GM_TITLE : StartDemoComp;
     End;
   End;
+End;
+
+{ mode Demonstration (demande 313) : les trois longues courses (1500 m,
+  biathlon, combine nordique) passent en accelere, deux pas par pas }
+Function DemoFast : Boolean;
+Begin
+  DemoFast := (AutoAll <> 0) And (DmCycle > 0) And (Mode = GM_PLAY) And (InResult = 0) And
+              ((CurE = E_SP1500) Or (CurE = E_BIATH) Or (CurE = E_NC));
+End;
+
+{ un pas de la minuterie : un pas de simulation (deux en accelere) }
+Procedure FlowTick;
+Begin
+  If DemoFast Then FlowStep;
+  FlowStep;
 End;
 
 Procedure FlowDraw;
@@ -12551,6 +12773,14 @@ Begin
     GM_RECORDS : DrawRecords;
   End;
   ClipAll;
+  { mode Demonstration (demande 313) : rappel en bas a droite de la scene }
+  If (AutoAll <> 0) And (DmCycle > 0) Then
+  Begin
+    RectDark(SCRW - 156, 290, SCRW - 6, 310);
+    RectO(SCRW - 157, 289, SCRW - 5, 311, C_YEL);
+    If DemoFast Then TTextCS(SCRW - 81, 292, 'D'#144'MONSTRATION x2', C_YEL)
+    Else TTextCS(SCRW - 81, 292, 'D'#144'MONSTRATION', C_YEL);
+  End;
   DrawMsg;
 End;
 Procedure Blit(H : LongInt);
@@ -12618,7 +12848,7 @@ Begin
     If RumbleT = 0 Then PadQuiet;
   End;
   If Paused <> 0 Then Steps := 0;
-  For N := 1 To Steps Do FlowStep;
+  For N := 1 To Steps Do FlowTick;
   If (Steps = 0) And (NeedDraw = 0) Then Exit;
   NeedDraw := 0;
   FlowDraw;
@@ -12636,6 +12866,23 @@ End;
 
 Procedure Command(C : LongInt);
 Begin
+  { mode Demonstration (demande 313) : une commande l'arrete (sauf les sons,
+    le niveau, la manette et l'aide) ; Partie -> Demonstration aussi }
+  If AutoAll <> 0 Then
+    Case C Of
+      CM_SOUND, CM_MUSIC, CM_D0, CM_D1, CM_D2, CM_PADUSE, CM_PADVIB, CM_PADINFO, CM_EVENTS, CM_KEYS, CM_RULES,
+      CM_ABOUT : DmIniPend := 1;
+    Else
+      Begin
+        StopDemo;
+        If (C = CM_DEMO) Or (C = CM_PAUSE) Or (C = CM_NEXT) Or (C = CM_ABORT) Then
+        Begin
+          SetMarks;
+          NeedDraw := 1;
+          Exit;
+        End;
+      End;
+    End;
   Case C Of
     CM_NEW : FlowNew(0);
     CM_TRAIN : FlowNew(1);
@@ -12660,7 +12907,7 @@ Begin
         If MusicOn = 0 Then MusicStop;
         SaveIni;
       End;
-    CM_DEMO : FlowDemo;
+    CM_DEMO : StartDemo;
     CM_D0, CM_D1, CM_D2 :
       Begin
         Diff := C - CM_D0;
@@ -12704,6 +12951,13 @@ Begin
     Exit;
   End;
   If (Fl And KC_VIRTUALKEY) = 0 Then Vk := 0;
+  { mode Demonstration (demande 313) : toute touche rend la main (Alt et
+    F10 restent aux menus) }
+  If AutoAll <> 0 Then
+  Begin
+    If (Vk = VK_ALT) Or (Vk = VK_ALTGRAF) Or (Vk = VK_F10) Then KeyChar := False Else StopDemo;
+    Exit;
+  End;
   If (Fl And KC_CHAR) = 0 Then Ch := 0;
   Case Vk Of
     VK_F1 : Begin ShowEvents; Exit; End;
@@ -12711,11 +12965,6 @@ Begin
     VK_F1 + 5 : Begin Command(CM_RECORDS); Exit; End;
     VK_F1 + 6 : Begin Command(CM_STAND); Exit; End;
     VK_PAUSE : Begin Command(CM_PAUSE); Exit; End;
-  End;
-  If (AutoAll <> 0) And ((Vk = VK_ESC) Or (Vk = VK_ENTER) Or (Vk = VK_NEWLINE) Or (Vk = VK_SPACE)) Then
-  Begin
-    FlowDemo;
-    Exit;
   End;
   If Not FlowKey(Vk, Ch) Then KeyChar := False;
   NeedDraw := 1;
@@ -12727,7 +12976,7 @@ Begin
   X := S16(Mp1); Y := CH - 1 - S16(Mp1 Shr 16);
   If AutoAll <> 0 Then
   Begin
-    FlowDemo;
+    StopDemo;
     Exit;
   End;
   FlowClick(X, Y);
@@ -12763,9 +13012,10 @@ Begin
   Nw := B And Not PadPrev;
   PadPrev := B;
   If Nw = 0 Then Exit;
+  { mode Demonstration (demande 313) : un bouton, la croix ou le stick rend la main }
   If AutoAll <> 0 Then
   Begin
-    If (Nw And (GB_A Or GB_MENU)) <> 0 Then FlowDemo;
+    StopDemo;
     Exit;
   End;
   If (Nw And GB_MENU) <> 0 Then Command(CM_PAUSE);
@@ -12782,8 +13032,9 @@ End;
 
 Procedure CloseGame;
 Begin
+  If AutoAll <> 0 Then DemoRestoreData;   { demande 313 : la competition du joueur }
   MusicStop;
-  If (GmId >= 0) And (Reported = 0) And (FnGmEnd <> 0) Then Dummy := DllCall(FnGmEnd, GmId, 0, 2, 0);
+  If (GmId >= 0) And (Reported = 0) And (FnGmEnd <> 0) Then Dummy := GmCall(FnGmEnd, GmId, 0, 2, 0);
   SaveIni;
 End;
 
@@ -13193,6 +13444,136 @@ Begin
   If Ok Then;
 End;
 
+{ demande 313 : le mode Demonstration. Une competition de joueur (deux
+  joueurs, troisieme epreuve, une medaille d'or) est en cours ; Partie ->
+  Demonstration la met de cote, l'ordinateur enchaine les epreuves (ceremonie,
+  tentative montree, resultats, classement, podium), sans battre de record,
+  sans ecrire WINTER.INI ni appeler GAMERS.DLL (appels comptes, TestGm) ;
+  une touche, un clic ou une commande rend la main et la competition du
+  joueur revient ; depuis l'ecran titre, un tour complet puis le suivant
+  (autre graine, autre premiere epreuve, sans ceremonie). }
+Procedure DemoRun(N, MaxSt : LongInt; Var St, Pod : LongInt);
+Var Pm, Ev0, T0, Target : LongInt;
+Begin
+  Target := DmEvents + N;
+  St := 0; Pod := 0; Pm := Mode; Ev0 := DmEvents; T0 := 0;
+  While (DmEvents < Target) And (St < MaxSt) And (AutoAll <> 0) Do
+  Begin
+    FlowTick;
+    Inc(St); Inc(T0);
+    If (Mode = GM_PODIUM) And (Pm <> GM_PODIUM) Then Inc(Pod);
+    If DmEvents <> Ev0 Then
+    Begin
+      Log('    ' + EvShort[CurE] + ' : ' + IStr(T0) + ' pas, montre : ' + CmName[AttA[0]] + ' (niveau ' +
+          IStr(CmSkill[AttA[0]]) + ') ' + ValStr(CurE, Res[CurE * MAXC + AttA[0]]) + ', rang ' + IStr(ProvRank(AttA[0])));
+      Ev0 := DmEvents; T0 := 0;
+    End;
+    Pm := Mode;
+  End;
+End;
+
+Procedure TestDemo;
+Var K, E, St, Pod, N0, Seed0, Seed1, E0, Mn, Mx, D0, Beat : LongInt; Ok : Boolean;
+    RvSave, RvWeak : Array[0..NEV - 1] Of LongInt;
+Begin
+  Log('');
+  Log('Mode Demonstration (demande 313)');
+  LoadFont;
+  FlakesInit;
+  MakeSprites;
+  Headless := 0; Demo := 0; AutoAll := 0; DmCycle := 0; DmEvents := 0; Paused := 0;
+  TestGm := 1; FnGmStart := 1; FnGmEnd := 1; FnGmAward := 1; GmCnt := 0; GmId := -1;
+  { la competition du joueur }
+  NHum := 2; NCpu := 4; CmpMode := M_ALL;
+  PlName[0] := 'Alice'; PlName[1] := 'Bruno';
+  For K := 0 To NEV - 1 Do EvSel[K] := 1;
+  StartCompetition;
+  Verdict((GmId = 7) And (GmCnt = 1) And (NComp = 6), 'competition du joueur : 2 joueurs, 4 athletes, GAMERS.DLL au debut');
+  EvPos := 2; CurE := EvList[2];
+  CmG[0] := 1; MedG[CmCtry[0]] := 1; Res[CurE * MAXC] := 1234; ResDone[CurE * MAXC] := 1;
+  Mode := GM_STAND; ShowRet := 0; StandE := CurE;
+  Seed0 := Seed;
+  { records faciles a battre : la demonstration ne doit pas les changer }
+  For E := 0 To NEV - 1 Do
+  Begin
+    RvSave[E] := RecVal[E];
+    If EvLow[E] <> 0 Then RecVal[E] := 99999999 Else RecVal[E] := 1;
+    RvWeak[E] := RecVal[E];
+  End;
+  N0 := IniNW; GmCnt := 0;
+  Command(CM_DEMO);
+  Verdict((AutoAll = 1) And (DmSaved = 1) And (DmCycle = 1) And (NHum = 0) And (NComp = 8) And (GmId = -1) And (Mode = GM_CEREM),
+    'Partie -> Demonstration : ceremonie d''ouverture, 8 athletes de l''ordinateur');
+  Mn := 99; Mx := 0;
+  For K := 0 To NComp - 1 Do
+  Begin
+    Mn := MinI(Mn, CmSkill[K]); Mx := MaxI(Mx, CmSkill[K]);
+  End;
+  Verdict(Mx - Mn >= 30, 'de bons et de moins bons concurrents : niveaux de ' + IStr(Mn) + ' a ' + IStr(Mx));
+  FlowDraw;
+  Verdict(Fb[Ofs(SCRW - 157, 300)] = C_YEL, 'rappel DEMONSTRATION dessine en bas a droite');
+  DemoRun(3, 150000, St, Pod);
+  Verdict((DmEvents >= 3) And (Pod >= 2), IStr(DmEvents) + ' epreuves enchainees (' + IStr(Pod) + ' podiums) en ' + IStr(St) +
+    ' pas (' + IStr(St * STEPMS Div 1000) + ' s)');
+  Beat := 0;
+  For K := 0 To EvPos Do
+    For E := 0 To NComp - 1 Do
+      If (ResOk[EvList[K] * MAXC + E] <> 0) And (ResDone[EvList[K] * MAXC + E] <> 0) Then Inc(Beat);
+  Ok := True;
+  For E := 0 To NEV - 1 Do
+    If (RecVal[E] <> RvWeak[E]) Or (RecNew[E] <> 0) Then Ok := False;
+  Verdict(Ok And (Beat > 0), 'records du monde intacts (' + IStr(Beat) + ' resultats valables meilleurs que le record)');
+  Verdict(IniNW = N0, 'WINTER.INI n''est pas ecrit par la demonstration');
+  Verdict(GmCnt = 0, 'GAMERS.DLL n''est pas appele par la demonstration');
+  For E := 0 To NEV - 1 Do RecVal[E] := RvSave[E];
+  { une touche rend la main }
+  Dummy := Ord(KeyChar(KC_CHAR, Ord('x')));
+  Verdict((AutoAll = 0) And (DmSaved = 0) And (NHum = 2) And (NCpu = 4) And (NComp = 6) And (CmName[0] = 'Alice') And (CmG[0] = 1) And
+    (MedG[CmCtry[0]] = 1) And (Res[CurE * MAXC] = 1234) And (EvPos = 2) And (CurE = EvList[2]) And (Mode = GM_STAND) And
+    (GmId = 7) And (Reported = 0) And (Seed = Seed0), 'une touche rend la main : competition du joueur retrouvee (epreuve 3, classement)');
+  { un clic pendant une tentative du joueur : l'epreuve reprend a son debut }
+  ShowIntro;
+  StartAttempt;
+  Command(CM_DEMO);
+  For K := 1 To 400 Do FlowStep;
+  MouseDown(0);
+  Verdict((AutoAll = 0) And (Mode = GM_INTRO) And (EvPos = 2) And (CurE = EvList[2]) And (CmHum[0] = 1) And (CmG[0] = 1),
+    'un clic rend la main : tentative commencee, l''epreuve ' + EvShort[CurE] + ' reprend a son debut');
+  { une commande du menu }
+  Command(CM_DEMO);
+  Command(CM_NEW);
+  Verdict((AutoAll = 0) And (Mode = GM_REG) And (NHum = 2) And (NCpu = 4), 'Nouvelle competition arrete la demonstration (inscription : 2 joueurs, 4 athletes)');
+  Command(CM_DEMO);
+  Command(CM_DEMO);
+  Verdict((AutoAll = 0) And (Mode = GM_REG), 'Partie -> Demonstration une seconde fois : retour a l''inscription');
+  { depuis l'ecran titre : un tour complet, puis le suivant }
+  GoTitleScreen;
+  D0 := Diff; N0 := IniNW; DmEvents := 0;
+  Command(CM_DEMO);
+  Seed1 := Seed; E0 := EvList[0];
+  Command(CM_D0 + (D0 + 1) Mod 3);
+  Verdict((AutoAll = 1) And (DmIniPend = 1), 'Options -> niveau pendant la demonstration : elle continue');
+  DemoRun(NEV, 400000, St, Pod);
+  Verdict((DmEvents >= NEV) And (Pod >= NEV - 1), 'tour complet : ' + IStr(NEV) + ' epreuves, ' + IStr(Pod) + ' podiums en ' + IStr(St) +
+    ' pas (' + IStr(St * STEPMS Div 60000) + ' min)');
+  St := 0;
+  While (DmCycle < 2) And (St < 20000) And (AutoAll <> 0) Do
+  Begin
+    FlowTick;
+    Inc(St);
+  End;
+  Verdict((DmCycle = 2) And (Mode = GM_INTRO) And (Seed <> Seed1) And (EvList[0] <> E0) And (NComp = 8),
+    'boucle : medailles et cloture en ' + IStr(St) + ' pas, puis tour 2 (autre graine, commence par ' + EvShort[EvList[0]] + ')');
+  Dummy := Ord(KeyChar(KC_VIRTUALKEY, VK_ESC Shl 16));
+  Verdict((AutoAll = 0) And (Mode = GM_TITLE) And (InComp = 0) And (IniNW = N0 + 1) And (Diff = (D0 + 1) Mod 3),
+    'Echap rend la main : ecran titre ; le niveau choisi est ecrit dans WINTER.INI a la fin');
+  Diff := D0;
+  SaveIni;
+  TestGm := 0; FnGmStart := 0; FnGmEnd := 0; FnGmAward := 0; GmId := -1; Reported := 1;
+  PlName[0] := 'Joueur 1'; PlName[1] := 'Joueur 2';
+  ClearResults;
+End;
+
 Procedure RunTests;
 Var E, K, Sv, C, D, Sv2, Sv3 : LongInt; Ok : Boolean; SvN : String;
 Begin
@@ -13255,6 +13636,7 @@ Begin
     'records R11 et R12 relus : ' + ValStr(E_CURL, RecVal[E_CURL]) + ' ; ' + ValStr(E_SNOW, RecVal[E_SNOW]));
   RecVal[E_CURL] := Sv2; RecVal[E_SNOW] := Sv3;
   SaveIni;
+  TestDemo;
   Log('');
   Log('LES JEUX D''HIVER /TEST : ' + IStr(TOk + TBad) + ' essais, ' + IStr(TOk) + ' OK, ' + IStr(TBad) + ' ECHEC');
 End;
@@ -13378,6 +13760,7 @@ BEGIN
   If Today < 20000101 Then Today := 20261212;
   Client := 0; Frame := 0; Frm := 0; DMode := 0; ClipAll;
   SoundOn := 1; MusicOn := 1; SndCur := 0; SndEnd := 0; TestMode := 0; Modal := 0; AutoAll := 0;
+  DmCycle := 0; DmSaved := 0; DmIniPend := 0; DmEvents := 0; GmCnt := 0; TestGm := 0; IniNW := 0;
   MenuUp := 0; MenuStale := 0; WasActive := 1; CW := CWant; CH := CHWant; MusKind := MU_NONE; MusEnd := 0;
   MdmFn := 0; FontH := 0; GmId := -1; GmMod := 0; FnGmStart := 0; FnGmEnd := 0; FnGmAward := 0; Reported := 1;
   PadOk := 0; GpMod := 0; PadUse := 1; PadVib := 1; PadConn := 0; PadPrev := 0; RumbleT := 0;
@@ -13454,7 +13837,11 @@ BEGIN
   HdrInit(LongInt(@Bmi), SCRW, SCRH);
   FlakesInit;
   MakeSprites;
-  If AutoAll <> 0 Then StartDemoComp
+  If AutoAll <> 0 Then
+  Begin
+    AutoAll := 0;
+    StartDemo;
+  End
   Else If StartEv >= 0 Then
   Begin
     CmpMode := M_ONE; NHum := 1; NCpu := 5;
@@ -13477,6 +13864,7 @@ BEGIN
   If X < 0 Then X := 0;
   If Y < 0 Then Y := ScH - FrH;
   SetMarks;
+  SetTitle;
   LastMs := NowMs; AccMs := 0;
   Dummy := WinSetWindowPos(Frame, HWND_TOP, X, Y, FrW, FrH, SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or
                            SWP_ACTIVATE);
