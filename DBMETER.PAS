@@ -6435,7 +6435,7 @@ Procedure ShowHelp;
 Begin
   LClr;
   LAdd('Le Compteur de d'#130'cibels mesure le niveau sonore du micro, de l''entr'#130'e ligne ou d''un fichier son, ');
-  LAdd('et le situe dans le tableau des bruits de la vie courante (' #133 ' gauche).' + #10);
+  LAdd('et le situe dans le tableau des bruits de la vie courante ('#133' gauche).' + #10);
   LAdd('F5 : d'#130'marrer ou arr'#136'ter la mesure en direct ; menu Mesure : Microphone ou Entr'#130'e ligne.' + #10);
   LAdd('Ctrl+O : analyser un fichier (WAV, AIFF, AU, VOC, FLAC, MP3, RAW) ; '#144'chap annule l''analyse.' + #10);
   LAdd('L''afficheur montre le niveau pond'#130'r'#130' (A, C ou Z) et moyenn'#130' (Rapide, Lent, Impulsion) en dBFS, ');

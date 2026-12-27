@@ -85,6 +85,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : code 8086 plus compact pour la cible -CD (nouveau, demande 265)](#os2pc--code-8086-plus-compact-pour-la-cible--cd-nouveau-demande-265)
 - [OS2PC : variable Continue et ordre de l'affectation P^[I].C := F(...) (corrigé)](#os2pc--variable-continue-et-ordre-de-laffectation-pic--f-corrigé)
 - [OS2PC : variable globale du nom d'une constante prédéfinie (corrigé)](#os2pc--variable-globale-du-nom-dune-constante-prédéfinie-corrigé)
+- [OS2PC : jetons en trop sautés sans message, indice réel accepté dans un tableau (corrigé)](#os2pc--jetons-en-trop-sautés-sans-message-indice-réel-accepté-dans-un-tableau-corrigé)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -1215,6 +1216,49 @@ Une première version de la correction remettait l'état lu sur la carte au dém
 <i>Session plein écran, nouveau VIOCALLS.DLL : après <code>VioSetState</code> (clignotement), le registre AC 10h vaut 0Ch, et toujours 0Ch après le passage en 640 × 480 et le retour au texte.</i>
 
 Écart relevé en passant, non corrigé : `SizeOf` d'une variable `String[10]` vaut 256 dans la cible 32 bits (11 avec Free Pascal et avec `-CD`).
+
+## OS2PC : jetons en trop sautés sans message, indice réel accepté dans un tableau (corrigé)
+
+Défaut relevé pendant l'écriture de HTOP : avec un tableau global `SqrT` (Pascal ne distingue pas les majuscules : c'est aussi le nom de la fonction `Sqrt`), <code>X := SqrT(X * X)</code> se compilait sans message. OS2PC lisait la variable (l'adresse du tableau, convertie en réel) et sautait <code>(X * X)</code>. Free Pascal refuse ce programme (« Incompatible types »). La cause était plus générale : quand une instruction était lue avant sa fin, les jetons qui restaient formaient de fausses « instructions » que l'analyseur sautait un par un, sans rien dire (`SkipStuckToken`, et la branche « Autre : avancer » de `ParseStmtCore`, dans `TOOLS/OS2PC.PAS`). <code>I := 1 2;</code> ou <code>I := A (I);</code> passaient aussi.
+
+<b>Corrigé.</b> Un jeton qui ne commence aucune instruction est maintenant une erreur, avec la ligne :
+<ul>
+	<li><code>OS2PC: FATAL: ligne 5 : "(" inattendu apres SqrT : ce nom designe ici une variable (une variable du meme nom cache-t-elle la fonction ou la procedure ?)</code></li>
+	<li><code>OS2PC: FATAL: ligne 4 : jeton inattendu 2 (instruction incomplete ou mal formee ; ";" manquant ?)</code></li>
+</ul>
+
+Avant de rendre l'erreur obligatoire, les 426 programmes de la racine, de `APPS/` et de `DLL/`, le noyau, le chargeur, l'amorce, les programmes d'essai des DLL et les exemples (`IMAGE/PASCAL`, `IMAGE/QP`, `IMAGE/EXEMPLES`, C64, CodeView, RC) ont été compilés avec un OS2PC qui signalait chaque jeton sauté. 26 sources en avaient. Une partie venait de constructions qu'OS2PC lisait mal ; les autres étaient de vrais défauts des programmes, dont plusieurs changeaient leur comportement.
+
+<b>Constructions qu'OS2PC lit maintenant</b> (essais avec <code>-CLINUX32</code> : même sortie que Free Pascal) :
+<table>
+	<tr><th>Construction</th><th>Avant</th><th>Programmes</th></tr>
+	<tr><td><code>SizeOf(String[78])</code></td><td>256 au lieu de 79, <code>)</code> sauté : <code>Move(TX^[1], TX^[5], TXN * SizeOf(String[78]))</code> recopiait plus de trois fois trop d'octets</td><td>Maximize</td></tr>
+	<tr><td><code>GetDir(0, P^.Champ)</code>, <code>GetDir(0, T[I])</code></td><td>seul le premier nom était lu : le chemin était écrit sur le pointeur <code>P</code> lui-même, ou toujours dans <code>T[1]</code></td><td>PMREXX, CMD</td></tr>
+	<tr><td><code>ReadLn(F, Buf^[N])</code>, <code>ReadLn(C^.F, C^.Names)</code></td><td>même défaut : la ligne était écrite sur la variable pointeur</td><td>ASM68 (fichiers INCLUDE), PMETER</td></tr>
+	<tr><td><code>High(F(X)^.Items)</code></td><td>0, et <code>(X)^.Items)</code> sauté : la boucle <code>For</code> ne tournait qu'une fois</td><td>AgentIA, ZeroCode</td></tr>
+	<tr><td>étiquette du nom d'une procédure (<code>Label Fail</code> ... <code>Fail:</code> avec une <code>Procedure Fail</code>)</td><td>prise pour un appel de <code>Fail</code> sans argument ; l'étiquette n'était pas posée</td><td>Convertisseur de format vidéo, Visionneuse vidéo</td></tr>
+	<tr><td><code>System.Pos(...)</code> avec une variable locale <code>pos</code></td><td>la variable était lue à la place de la fonction</td><td>Python 3</td></tr>
+</table>
+
+<b>Défauts des programmes corrigés</b> :
+<ul>
+	<li><b>WorDium</b> : trois lignes de la table des traductions (« Imprimer », « Pages à imprimer », « Sans titre ») avaient été collées dans la fonction <code>IsYesChar</code> ; la table avait 279 entrées pour 282 déclarées, et ces trois textes n'étaient jamais traduits. Elles sont revenues à la fin de la table.</li>
+	<li><b>Vitrine Studio Code</b> (Rechercher) : une variable locale <code>L2</code> cachait la fonction <code>L2(Fr, En)</code> ; après « Tout remplacer », le mot <code>Else</code> était sauté et les deux <code>If</code> suivants s'exécutaient aussi. Variable renommée <code>Ln2</code>.</li>
+	<li><b>Zero CodeView</b> : la variable globale <code>ExP</code> cachait la fonction <code>Exp</code> ; l'affichage des réels étendus hors des doubles lisait la variable. Renommée <code>ExPs</code>.</li>
+	<li><b>Bloc-notes</b> (tri numérique) et <b>Bowling</b> (son) : un paramètre nommé <code>Dec</code> cachait la procédure <code>Dec</code> ; <code>Dec(FL)</code> et <code>Dec(H)</code> ne faisaient rien. Paramètres renommés.</li>
+	<li><b>Calendrier</b> : une chaîne mal fermée (<code>'...|V'#130'rit'#130');</code>) avalait la ligne suivante : l'Action de grâce n'était jamais ajoutée aux jours fériés du Canada.</li>
+	<li><b>OpenVSP</b> : <code>'Impossible d''#130'crire '</code> au lieu de <code>'Impossible d'''#130'crire '</code> (message d'erreur tronqué).</li>
+	<li><b>Serveur de jeux</b> : <code>Check := H</code> au lieu de <code>ChkBox := H</code> (résultat de la fonction jamais rendu).</li>
+	<li><b>WIN-OS/2</b> : <code>MiTxt(MnItem[M, N)]</code> (crochet et parenthèse inversés, deux fois) ; une variable <code>UseS</code> (le mot réservé <code>Uses</code>) dont l'affectation était sautée. Renommée <code>UseSrc</code>.</li>
+	<li><b>Zero QBasic</b> : une variable booléenne <code>Shr</code> (mot réservé) dont l'affectation <code>Shr := AcceptWord('SHARED')</code> était sautée (<code>DIM SHARED</code> dans une procédure). Renommée <code>IsShr</code>.</li>
+	<li><b>Compteur de décibels</b> : <code>'(' #133 ' gauche)'</code> (espaces entre les morceaux d'une chaîne de l'aide).</li>
+	<li><b>DOSKEY</b> : <code>Inline</code> (CLI/STI du mode réel) gardé pour Turbo Pascal seulement ; variable <code>Mark</code> (procédure prédéfinie) renommée <code>MarkW</code>.</li>
+	<li>Commentaires qui contenaient eux-mêmes <code>{...}</code> (le premier <code>}</code> fermait le commentaire et la suite devenait du code) : noyau (<code>{$M}</code>), Bash, Navigateur Web (deux), Assembler Developer.</li>
+</ul>
+
+<b>Vérifié.</b> Les 426 programmes compilés avec l'ancien et le nouvel OS2PC : mêmes codes de retour (tous 0, sauf les ROM du C64 et de l'Apple II qui se compilent avec leur propre cible) ; seuls changent les exécutables des programmes qui utilisent une des constructions du tableau ci-dessus (AgentIA, ZeroCode, Maximize, PMREXX, PMETER, ASM68, CMD, Convertisseur de format vidéo, Visionneuse vidéo, Python 3). Noyau, chargeur et amorce : identiques avec les deux compilateurs (le noyau change seulement parce que la fin de son commentaire n'est plus prise pour une chaîne). Exemples Pascal, QuickPascal, C64, CodeView et RC : mêmes codes de retour, exécutables identiques. OS2PC se compile toujours lui-même (OS2PC.EXE du CD).
+
+Écart non corrigé, déjà noté plus haut : `SizeOf` d'une <b>variable</b> déclarée `String[10]` vaut toujours 256 dans la cible 32 bits (seule la forme `SizeOf(String[n])` est corrigée). OS2PC n'avertit pas non plus quand une constante typée tableau a moins d'éléments que déclaré (cas de WorDium).
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

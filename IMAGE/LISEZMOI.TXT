@@ -10306,3 +10306,23 @@ Modes de mesure (sans fenetre, resultats sur COM1, graine 12345 sauf
   WINTER /BENCH[:n]    ceremonie et 12 epreuves, n pas chacune (150)
   VOITURE /BENCH:n     n images, l'ordinateur au volant
                        (VOITURE /BENCH seul : cadence dans la fenetre)
+
+OS2PC : jetons en trop sautes sans message (corrige)
+----------------------------------------------------
+Quand une instruction etait lue avant sa fin, OS2PC sautait les jetons
+restants sans rien dire : avec un tableau SqrT (meme nom que Sqrt),
+X := SqrT(X * X) lisait le tableau et oubliait (X * X) ; I := 1 2;
+passait aussi. C'est maintenant une erreur avec le numero de ligne
+(« "(" inattendu apres SqrT : ce nom designe ici une variable » ou
+« jeton inattendu 2 »). Les 426 programmes, le noyau et les exemples
+ont ete verifies : 26 sources avaient de tels jetons. OS2PC lit
+maintenant SizeOf(String[n]), GetDir et ReadLn dans un champ ou un
+element de tableau (P^.Dir, T[I]), High(F(X)^.Champ), une etiquette du
+nom d'une procedure et System.Pos quand une variable pos existe ; ces
+cas touchaient Maximize, PMREXX, CMD, ASM68, PMETER, AgentIA, ZeroCode,
+ANYMP4, VIDPLAY et Python 3. Vrais defauts corriges dans les programmes :
+WorDium (3 traductions egarees), Vitrine Studio Code (Tout remplacer),
+Zero CodeView (variable ExP), Bloc-notes et Bowling (parametre Dec),
+Calendrier (Action de grace), OpenVSP, Serveur de jeux, WIN-OS/2, Zero
+QBasic (DIM SHARED), Compteur de decibels, DOSKEY, et des commentaires
+imbriques (noyau, Bash, Navigateur Web, Assembler Developer).

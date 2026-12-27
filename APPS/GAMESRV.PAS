@@ -4155,7 +4155,7 @@ Begin
   H := AddCtl(WC_BUTTON, BS_AUTOCHECKBOX, Lbl, X, Y, Length(Lbl) * 8 + 28, 20, 0, Id);
   GrayBg(H);
   If On_ Then Dummy := WinSendMsg(H, BM_SETCHECK, 1, 0);
-  Check := H;
+  ChkBox := H;
 End;
 
 Function Checked(Id : LongInt) : Boolean;

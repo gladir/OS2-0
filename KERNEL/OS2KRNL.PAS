@@ -11633,7 +11633,7 @@ Begin
   End;
   Total := (ImgSize + 4095) And Not 4095;
   { pile : 256 Ko, ou la reserve de l'en-tete PE (SizeOfStackReserve)
-    quand le programme en demande plus de 1 Mo ({$M} d'OS2PC ; 1 Mo est
+    quand le programme en demande plus de 1 Mo (directive $M d'OS2PC ; 1 Mo est
     la valeur par defaut), jusqu'a 8 Mo }
   StkSz := MemL[0:Opt + 72];
   If (StkSz > $100000) And (StkSz <= $800000) Then StkSz := (StkSz + 4095) And Not 4095

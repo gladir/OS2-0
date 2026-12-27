@@ -5185,7 +5185,7 @@ Begin
    ModelName := FN; Modified := False;
    StatusMsg := 'Enregistr'#130' : ' + FN;
   End
-  Else ShowMessage('Erreur', 'Impossible d''#130'crire ' + FN);
+  Else ShowMessage('Erreur', 'Impossible d'''#130'crire ' + FN);
  End;
 End;
 
@@ -5195,7 +5195,7 @@ Begin
  Else If SaveModel(ModelName) Then Begin
   Modified := False; StatusMsg := 'Enregistr'#130' : ' + ModelName;
  End
- Else ShowMessage('Erreur', 'Impossible d''#130'crire ' + ModelName);
+ Else ShowMessage('Erreur', 'Impossible d'''#130'crire ' + ModelName);
 End;
 
 Procedure DoExport(Kind: Integer);

@@ -76625,7 +76625,7 @@ Begin
   Begin
     { programme Linux : ELFRUN decoupe la ligne comme les bibliotheques C
       (\" = guillemet dans un argument) ; un argument qui contient des
-      guillemets (ex. AWK '{ print "total" }') arrive ainsi entier }
+      guillemets (ex. le programme AWK entre apostrophes) arrive ainsi entier }
     Args := '';
     For K := 1 To A.N - 1 Do
     Begin

@@ -1841,7 +1841,7 @@ Begin
   { ARM }
   If (Pos('R0', Op) > 0) Or (Pos('R1', Op) > 0) Or (Pos('LR', Op) > 0) Or (Pos('PC}', Op) > 0) Then DetAdd(CPU_ARM, 2);
   If (Pos(T, ' LDR STR LDMFD STMFD BX BL SVC SWI ADR ORR MVN ') > 0) Then DetAdd(CPU_ARM, 3);
-  { PUSH/POP : liste de registres {...} pour l'ARM, un seul operande pour le 386 }
+  { PUSH/POP : liste de registres entre accolades pour l'ARM, un seul operande pour le 386 }
   If (Mn = 'PUSH') Or (Mn = 'POP') Then
     If Copy(Op, 1, 1) = '{' Then DetAdd(CPU_ARM, 3) Else If Pos(',', Op) = 0 Then DetAdd(CPU_386, 3);
   If (Pos('[R', Op) > 0) Or (Pos('{R', Op) > 0) Or (Pos('=', Op) = 1) Then DetAdd(CPU_ARM, 4);

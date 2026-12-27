@@ -6799,7 +6799,7 @@ Begin
           If M >= 0 Then
             For I := 0 To MnN[M] - 1 Do
             Begin
-              S := MiTxt(MnItem[M, I)];
+              S := MiTxt(MnItem[M, I]);
               J := Pos('&', S);
               If (J > 0) And (J < Length(S)) And (UpCh(Ord(S[J + 1])) = UpCh(Mc)) Then
               Begin
@@ -7213,7 +7213,7 @@ Begin
                 I := -1;
                 For N := 0 To MnN[M] - 1 Do
                 Begin
-                  S := MiTxt(MnItem[M, N)];
+                  S := MiTxt(MnItem[M, N]);
                   X := Pos('&', S);
                   If (I < 0) And (X > 0) And (X < Length(S)) And (UpCh(Ord(S[X + 1])) = UpCh(K)) Then I := N;
                 End;
@@ -12004,12 +12004,12 @@ End;
 
 { BitBlt / StretchBlt general }
 Function GBlt(Dd, Xd, Yd, Wd, Hd, Ds, Xs, Ys, Ws, Hs, Rop : LongInt) : Boolean;
-Var Buf, R, I, J, Sx, Sy, Sv, Dv, P, Fg, Bk, Bs : LongInt; P0 : Pointer; UseS, UseP, SMono, DMono : Boolean;
+Var Buf, R, I, J, Sx, Sy, Sv, Dv, P, Fg, Bk, Bs : LongInt; P0 : Pointer; UseSrc, UseP, SMono, DMono : Boolean;
 Begin
   GBlt := False;
   If (Dd < 0) Or (Wd = 0) Or (Hd = 0) Then Exit;
   R := (Rop Shr 16) And $FF;
-  UseS := RopUsesSrc(R);
+  UseSrc := RopUsesSrc(R);
   UseP := RopUsesPat(R);
   { coordonnees en points }
   Xd := LPX(Dd, Xd); Yd := LPY(Dd, Yd);
@@ -12021,7 +12021,7 @@ Begin
   If Hd < 0 Then Hd := -Hd;
   Buf := 0;
   Bs := 0;
-  If UseS Then
+  If UseSrc Then
   Begin
     If Ds < 0 Then Exit;
     Xs := LPX(Ds, Xs); Ys := LPY(Ds, Ys);
@@ -12047,7 +12047,7 @@ Begin
     For J := 0 To Hd - 1 Do
     Begin
       If (Yd + J < ZY1) Or (Yd + J >= ZY2) Then Continue;
-      If UseS Then
+      If UseSrc Then
       Begin
         Sy := J * Hs Div Hd;
         If Hs = Hd Then Sy := J;
@@ -12056,7 +12056,7 @@ Begin
       Begin
         If (Xd + I < ZX1) Or (Xd + I >= ZX2) Then Continue;
         Sv := 0; Dv := 0; P := 0;
-        If UseS Then
+        If UseSrc Then
         Begin
           If Ws = Wd Then Sx := I Else Sx := I * Ws Div Wd;
           Sv := RdB(Buf + Sy * Ws + Sx);

@@ -1972,7 +1972,7 @@ Begin
 End;
 
 { bruit (Hold : echantillons tenus, plus grand = plus grave) ; Dec : decroissance rapide }
-Procedure AddNoise(Ms, Vol, Hold, Dec : LongInt);
+Procedure AddNoise(Ms, Vol, Hold, Dcy : LongInt);
 Var K, Len, V, Env, R, H : LongInt;
 Begin
   Len := SndRate * Ms Div 1000;
@@ -1988,7 +1988,7 @@ Begin
     End;
     Dec(H);
     If K < 60 Then Env := K * 255 Div 60 Else Env := 255 * (Len - K) Div (Len - 60 + 1);
-    If Dec <> 0 Then Env := Env * Env Div 255 * Env Div 255;
+    If Dcy <> 0 Then Env := Env * Env Div 255 * Env Div 255;
     PutS(NSndBuf + K, V * Vol Div 128 * Env Div 255);
   End;
   NSndBuf := NSndBuf + Len;
