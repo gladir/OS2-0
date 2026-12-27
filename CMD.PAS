@@ -4078,9 +4078,9 @@ Procedure UnknownCommand;Forward;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=124;
+ NExtCmd=125;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
-'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','ELFRUN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MACHORUN','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
+'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','ELFRUN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','HTOP','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MACHORUN','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
   'Zero 1-2-3 : tableur fa'#135'on Lotus 1-2-3 (fichiers .WK1, .WKS, .WK3, .WK4)',
   'Compilateur Ada (OS/2, Windows et DOS)',
@@ -4149,6 +4149,7 @@ Const
   'Charger la table des caract'#138'res des modes graphiques',
   'Chercher des motifs (expressions r'#130'guli'#138'res) dans des fichiers',
   'Adresse IP d''un nom (DNS)',
+  'Processus, processeur et m'#130'moire en direct (fa'#135'on htop ; SSH)',
   #144'tat et configuration de l''interface r'#130'seau',
   'Afficher la configuration IP (/ALL, /RENEW)',
   'Unit'#130' virtuelle dont la racine est un r'#130'pertoire',
