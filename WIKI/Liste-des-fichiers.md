@@ -1179,7 +1179,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>RC.PAS</b></td>
-			<td>Commande RC (nouveau, demande 272) : compilateur de ressources d'OS/2 (.RES de Presentation Manager, liaison dans un .EXE d'OS2PC) et de Windows (.RES 16 et 32 bits), porté de RC.PAS du dépôt DEV-COOLS ; cible par /OS2, /WIN ou détectée ; <code>RC /DUMP</code> ; exemples IMAGE/RC dans C:\RC (RCDEMO.RC, RCDEMO.PAS, WINDEMO.RC). Voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">Commandes</a>.</td>
+			<td>Commande RC (nouveau, demande 272) : compilateur de ressources d'OS/2 (.RES de Presentation Manager, liaison dans un .EXE d'OS2PC) et de Windows (.RES 16 et 32 bits), porté de RC.PAS du dépôt DEV-COOLS ; cible par /OS2, /WIN ou détectée ; <code>RC /DUMP</code> ; exemples IMAGE/RC dans C:\RC (RCDEMO.RC, RCDEMO.PAS, WINDEMO.RC). Voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">Commandes</a>. Nouveau (demande 276) : ASSOCTABLE, macros <code>#define</code> à paramètres, conversion des BMP et des polices .FNT de Windows au format d'OS/2 (avec FONTDIR), liaison dans un exécutable LX ; exemple LXDEMO (<code>IMAGE/RC/LXDEMO.RC</code>, <code>LXDEMO.H</code>, <code>LXDEMO.PAS</code> compilé par <code>OS2PC -COS2LX</code>, <code>LXDEMO.BMP</code>, <code>LXDEMO.FNT</code>) ; voir <a href="Commandes#rc--assoctable-macros-bitmap-et-font-de-windows-liaison-lx-nouveau-demande-276">Commandes</a>.</td>
 		</tr>
 		<tr>
 			<td><b>REPLACE.PAS</b></td>

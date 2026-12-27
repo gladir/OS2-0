@@ -70,7 +70,8 @@
   RCINCLUDE, CODEPAGE ; les symboles d'OS/2 (WS_*, FS_*, FCF_*, BS_*,
   SS_*, DT_*, ES_*, LS_*, CBS_*, MLS_*, SPBS_*, SLS_*, CCS_*, BKS_*,
   VS_*, MIS_*, MIA_*, DID_*, WC_*, VK_*, AF_*, SC_*, PP_*, CLR_*, RT_*)
-  sont connus sans os2.h. ASSOCTABLE est lu puis ignore (avertissement).
+  sont connus sans os2.h. ASSOCTABLE est compile (demande 276, voir
+  plus bas).
   Options du RC d'OS/2 : -r (compiler seulement), -i rep, -d sym, -x
   (ignorer INCLUDE). Le format des donnees est decrit plus bas, en tete
   de la partie OS/2.
@@ -85,6 +86,51 @@
   fichier et les sections sont decalees dans le fichier) ; le noyau la
   charge avec l'image et DosGetResource / WinLoadMenu / WinLoadDlg /
   WinLoadString / WinLoadAccelTable / WinLoadPointer la trouvent.
+  OS2-Zero (demande 276) : la liaison accepte aussi les executables LX
+  (OS/2 2.x et Warp, ex. OS2PC -COS2LX), comme le RC d'IBM : RC ajoute
+  un objet de ressources (drapeaux lisible + ressource, pages a la fin
+  du fichier) et remplit la table des ressources de l'en-tete LX
+  (type, numero, taille, objet, deplacement) ; les tables de l'en-tete
+  sont recopiees, la table des pages de corrections est prolongee et
+  les donnees qui suivent sont decalees. Relier un LX remplace l'objet
+  de ressources mis par RC. Le noyau (partie 13c) lit cette table :
+  DosGetResource, WinLoadMenu, WinDlgBox, WinLoadString, GpiLoadBitmap
+  trouvent les ressources (essai : C:\RC\LXDEMO.EXE). Les NE d'OS/2 1.x
+  ne sont pas pris en charge (message d'erreur).
+
+  Preprocesseur (demande 276)
+  ---------------------------
+  #define NOM valeur (expression entiere ou chaine), macros a parametres
+  #define F(a,b) corps (avec #a et a ## b), #undef, #ifdef, #ifndef,
+  #if / #elif avec defined() et les macros, #else, #endif, #include
+  "x.h" ; une macro est remplacee partout ou un identificateur peut
+  paraitre (nombres, styles, textes, instructions entieres comme
+  BOUTON("OK", 1, 10)). Les constantes d'OS/2 sont predefinies en cible
+  OS/2, celles de Windows (IDOK, WS_*, DS_*, BS_*, VK_*...) en cible
+  Windows. -D NOM=valeur (ou /D) definit une macro.
+
+  BITMAP et FONT (demande 276)
+  ----------------------------
+  BITMAP : un BMP de Windows (1, 4, 8, 16, 24 ou 32 bits, RLE4, RLE8,
+  BITFIELDS, de haut en bas) est converti au format d'OS/2 1.x
+  (BITMAPFILEHEADER 'BM' + en-tete de 12 octets, table de couleurs RGB
+  de 3 octets ; 16 et 32 bits deviennent 24 bits) ; un BMP d'OS/2 ('BM'
+  a en-tete de 12 ou 64 octets, tableau 'BA', icones 'CI'/'IC',
+  pointeurs 'PT'/'CP') passe tel quel. FONT : une police d'OS/2 (.FNT,
+  signature FFFFFFFEh) passe telle quelle ; une police .FNT de Windows
+  2.0 ou 3.0 (matricielle) est convertie au format d'OS/2 (signature
+  "OS/2 FONT", FOCAMETRICS, FONTDEFINITIONHEADER, FONTCHARDEF de 6
+  octets, images par colonnes de 8 pels, fin). RC ajoute le repertoire
+  des polices (RT_FONTDIR 1) avec les mesures de chaque police.
+
+  ASSOCTABLE (demande 276)
+  ------------------------
+  ASSOCTABLE id BEGIN "nom", "filtre", drapeaux [, icone] ... END :
+  ressource de type 17 (RT_FKALONG, le numero que donne pmwin.h a
+  RT_ASSOCTABLE dans OS2-Zero) : USHORT nombre d'entrees, puis pour
+  chacune nom ASCIIZ, filtre ASCIIZ, USHORT drapeaux (EAF_DEFAULTOWNER
+  1, EAF_UNCHANGEABLE 2, EAF_REUSEICON 4), USHORT taille de l'icone et
+  les octets de l'icone (0 sans icone). /DUMP en liste les entrees.
 
   /DUMP fichier.RES
   -----------------
@@ -92,14 +138,21 @@
   numero, langue, drapeaux, taille et CRC-32 des donnees, puis le CRC-32
   du fichier entier (pour comparer deux .RES, ou ceux produits sous
   Linux et dans OS2-Zero). Code de retour 0 si la structure est valide,
-  1 sinon, 2 si le fichier est introuvable.
+  1 sinon, 2 si le fichier est introuvable. Demande 276 : pour un .RES
+  d'OS/2, details des BITMAP (format, taille, bits par pel), FONT (nom,
+  points, caracteres), FONTDIR et ASSOCTABLE (entrees).
 
   Limites
   -------
-  FONT ne produit pas le repertoire des polices (FONTDIR) ; ASSOCTABLE
-  est ignore ; les macros a parametres (#define F(x)) sont ignorees ;
-  la liaison n'accepte que les PE (pas les LX ni les NE) et les
-  ressources numerotees. }
+  La liaison accepte les PE et les LX (pas les NE d'OS/2 1.x) et les
+  ressources numerotees ; un LX qui a un repertoire des modules ou des
+  sommes de controle par page est refuse ou perd ces sommes (mises a 0).
+  Les polices vectorielles et les .FON (polices dans un executable) de
+  Windows sont refusees : seule une police .FNT matricielle est
+  convertie. Le GPI d'OS2-Zero n'a que la police du systeme : une FONT
+  liee se lit par DosGetResource (LXDEMO.PAS dessine ses caracteres).
+  Le format de l'ASSOCTABLE est celui decrit plus haut (les outils
+  d'IBM n'en publient pas le detail). }
 
 
 (* ============================================================
@@ -973,7 +1026,9 @@ Const
   MAX_INCLUDES    = 64;
   MAX_DEFINES     = 256;
   MAX_INCLUDE_PATHS = 16;
-  MAX_INCLUDE_STACK = 16;     { TODO 21 : profondeur max de #include imbriques }
+  MAX_INCLUDE_STACK = 32;     { TODO 21 : profondeur max de #include imbriques
+                                (OS2-Zero : et des macros en cours d'expansion) }
+  MAC_BUFSIZE     = 2048;     { OS2-Zero : texte d'une expansion de macro }
   MAX_IFDEF_STACK = 32;       { TODO 21 : profondeur max de #ifdef imbriques }
 
   { OS2-Zero : symboles d'OS/2 connus de RC sans os2.h (valeurs des
@@ -1564,6 +1619,8 @@ Type
   TDefineEntry = Record
     Name  : TString;    { nom du symbole }
     Value : TString;    { valeur (peut etre vide) }
+    Params : TString;   { OS2-Zero (demande 276) : macro a parametres :
+                          '(a,b)' ; vide pour une constante }
   End;
 
   { TODO 21 : Structure pour la pile d'inclusion }
@@ -1682,7 +1739,7 @@ Begin
   WriteLn('  -o nom, /fo nom     nom du .RES (d'#130'faut : nom du .RC, extension .RES)');
   WriteLn('  -16 / -32           format de Windows 16 ou 32 bits');
   WriteLn('  -I<rep>, -i rep, /i rep   r'#130'pertoire des fichiers inclus');
-  WriteLn('  -D<sym>[=val], -d sym, /d sym   d'#130'finir un symbole');
+  WriteLn('  -D<sym>[=val], -d sym, /D sym=val   d'#130'finir un symbole (macro)');
   WriteLn('  /u<sym>             retirer un symbole');
   WriteLn('  -r                  compiler seulement (ne pas lier au programme)');
   WriteLn('  -x, /x              ignorer la variable INCLUDE');
@@ -1694,6 +1751,7 @@ Begin
   WriteLn('Exemples :');
   WriteLn('  RC RCDEMO.RC              RCDEMO.RES (OS/2, d'#130'tect'#130')');
   WriteLn('  RC RCDEMO.RC RCDEMO.EXE   compiler puis lier au programme d''OS2PC');
+  WriteLn('  RC LXDEMO.RC LXDEMO.EXE   lier a un ex'#130'cutable LX (OS2PC -COS2LX)');
   WriteLn('  RC /WIN -16 WINDEMO.RC    .RES de Windows 3.x');
   WriteLn('  RC /DUMP RCDEMO.RES       v'#130'rifier un .RES');
   WriteLn;
@@ -1966,7 +2024,19 @@ Type
 { ----- Variables globales du lexer ----- }
 { OS2-Zero : le lexer lit une pile de fichiers (#include, RCINCLUDE) ;
   LexFiles[LexLevel] est le fichier courant, LexSaved[] garde l'etat du
-  fichier qui a fait l'inclusion. }
+  fichier qui a fait l'inclusion. Demande 276 : un niveau de la pile
+  peut aussi etre le texte d'une macro en cours d'expansion (LexMac,
+  tampon de MAC_BUFSIZE caracteres) : il est relu comme un petit fichier
+  (les macros qu'il contient sont developpees a leur tour, sauf celles
+  de Hide, deja en cours : pas de recursion sans fin). }
+Type
+  TMacBuf = Record
+    Len, Pos : Integer;
+    Hide     : TString;
+    Txt      : Array[1..MAC_BUFSIZE] Of Char;
+  End;
+  PMacBuf = ^TMacBuf;
+
 Var
   LexFiles   : Array[1..MAX_INCLUDE_STACK] Of Text;
   LexLevel   : Integer;
@@ -1975,9 +2045,13 @@ Var
                  Line : Integer;
                  Col  : Integer;
                  Name : TString;
+                 Ef   : Boolean;
                End;
   LexName    : TString;    { Nom du fichier courant (messages) }
   LexHdr     : Array[1..MAX_INCLUDE_STACK] Of Boolean; { .H : directives seules }
+  LexMac     : Array[1..MAX_INCLUDE_STACK] Of PMacBuf;  { OS2-Zero (demande 276) :
+                                    expansion d'une macro (Nil : un fichier) }
+  LexTokHide : TString;    { macros en cours au debut du jeton (',A,B,') }
   Os2Mode    : Boolean;    { OS2-Zero : cible OS/2 (symboles d'OS/2) }
   LexLine    : Integer;    { Numero de ligne courant }
   LexCol     : Integer;    { Colonne courante }
@@ -1993,6 +2067,8 @@ Begin
   LexLevel := 1;
   LexName := FName;
   LexHdr[1] := False;
+  LexMac[1] := Nil;
+  LexTokHide := '';
   {$I-}
   Assign(LexFiles[LexLevel], FName);
   Reset(LexFiles[LexLevel]);
@@ -2024,7 +2100,8 @@ Begin
   {$I-}
   While LexLevel > 1 Do
   Begin
-    Close(LexFiles[LexLevel]);
+    If LexMac[LexLevel] = Nil Then Close(LexFiles[LexLevel])
+    Else Dispose(LexMac[LexLevel]);
     Dec(LexLevel);
   End;
   Close(LexFiles[LexLevel]);
@@ -2045,6 +2122,7 @@ Begin
   LexSaved[LexLevel].Col := LexCol;
   LexSaved[LexLevel].Name := LexName;
   Inc(LexLevel);
+  LexMac[LexLevel] := Nil;
   {$I-}
   Assign(LexFiles[LexLevel], FName);
   Reset(LexFiles[LexLevel]);
@@ -2076,6 +2154,27 @@ Begin
   End;
 
   ReadChar := LexChar;
+
+  { OS2-Zero (demande 276) : texte d'une macro }
+  If LexMac[LexLevel] <> Nil Then
+  Begin
+    If LexMac[LexLevel]^.Pos <= LexMac[LexLevel]^.Len Then
+    Begin
+      LexChar := LexMac[LexLevel]^.Txt[LexMac[LexLevel]^.Pos];
+      Inc(LexMac[LexLevel]^.Pos);
+      Exit;
+    End;
+    { fin de l'expansion : reprendre ou elle a commence }
+    Dispose(LexMac[LexLevel]);
+    LexMac[LexLevel] := Nil;
+    Dec(LexLevel);
+    LexEOF := LexSaved[LexLevel].Ef;
+    LexChar := LexSaved[LexLevel].Ch;
+    LexLine := LexSaved[LexLevel].Line;
+    LexCol := LexSaved[LexLevel].Col;
+    LexName := LexSaved[LexLevel].Name;
+    Exit;
+  End;
 
   { Fin d'un fichier inclus : reprendre dans le fichier parent }
   While (LexLevel > 1) And Eof(LexFiles[LexLevel]) Do
@@ -2397,6 +2496,414 @@ Begin
   LexReadLine := S;
 End;
 
+{ ----- Macros (OS2-Zero, demande 276) ----- }
+{ Un identificateur defini par #define est developpe ici, dans le
+  lexer, avant l'analyse : son texte (apres remplacement des parametres
+  pour une macro F(a,b)) est empile comme un petit fichier et relu ; les
+  macros qu'il contient sont developpees a leur tour (sauf celles deja
+  en cours : ensemble Hide, comme les ensembles caches du C). Une
+  constante dont la valeur n'est faite que de nombres et d'autres
+  constantes numeriques reste traitee par LexSubstitute (un nombre,
+  avec le suffixe L) ; une chaine "..." aussi. #x (parametre mis entre
+  guillemets) et a ## b (collage) sont compris. }
+Function FindDefine(Const AName : TString) : Integer; Forward;
+Function EvalCExpr(Const S : TString; Var V : LongInt; Var Unknown : Boolean) : Boolean; Forward;
+Procedure Warning(Const Msg : TString); Forward;
+
+Const
+  MAC_MAXARGS = 16;
+
+Type
+  TMacArgs = Array[1..MAC_MAXARGS] Of TString;
+
+Function MacIsIdCh(C : Char; First : Boolean) : Boolean;
+Begin
+  MacIsIdCh := ((C >= 'A') And (C <= 'Z')) Or ((C >= 'a') And (C <= 'z')) Or
+               (C = '_') Or ((Not First) And (C >= '0') And (C <= '9'));
+End;
+
+{ valeur faite de nombres et de constantes numeriques (sans symbole
+  d'OS/2 ou de Windows, sans macro a parametres) ? }
+Function MacIsNumeric(Const V : TString; Depth : Integer) : Boolean;
+Var
+  I, K : Integer;
+  Id   : TString;
+Begin
+  MacIsNumeric := False;
+  If (Depth > 16) Or (Trim(V) = '') Then Exit;
+  I := 1;
+  While I <= Length(V) Do
+  Begin
+    If (V[I] = '"') Or (V[I] = '''') Then Exit;
+    If (V[I] >= '0') And (V[I] <= '9') Then
+    Begin
+      While (I <= Length(V)) And MacIsIdCh(V[I], False) Do Inc(I);
+    End
+    Else If MacIsIdCh(V[I], True) Then
+    Begin
+      Id := '';
+      While (I <= Length(V)) And MacIsIdCh(V[I], False) Do
+      Begin
+        Id := Id + V[I];
+        Inc(I);
+      End;
+      K := FindDefine(Id);
+      If K = 0 Then Exit;
+      If DefineEntries[K].Params <> '' Then Exit;
+      If Not MacIsNumeric(DefineEntries[K].Value, Depth + 1) Then Exit;
+    End
+    Else
+      Inc(I);
+  End;
+  MacIsNumeric := True;
+End;
+
+{ ajoute un caractere au tampon d'expansion }
+Procedure MacPut(B : PMacBuf; C : Char);
+Begin
+  If B^.Len < MAC_BUFSIZE Then
+  Begin
+    Inc(B^.Len);
+    B^.Txt[B^.Len] := C;
+  End;
+End;
+
+Procedure MacPutS(B : PMacBuf; Const S : TString);
+Var I : Integer;
+Begin
+  For I := 1 To Length(S) Do MacPut(B, S[I]);
+End;
+
+{ retire les espaces de fin du tampon (avant ##) }
+Procedure MacTrimEnd(B : PMacBuf);
+Begin
+  While (B^.Len > 0) And ((B^.Txt[B^.Len] = ' ') Or (B^.Txt[B^.Len] = #9)) Do Dec(B^.Len);
+End;
+
+{ texte d'une macro : Body ou les parametres (Params = '(a,b)') sont
+  remplaces par les arguments }
+Procedure MacExpandBody(Const Body, Params : TString; Const Args : TMacArgs;
+                        NArgs : Integer; B : PMacBuf);
+Var
+  PNames      : TMacArgs;
+  NP, I, J, K : Integer;
+  Id, A       : TString;
+  Str         : Boolean;
+  Q           : Char;
+
+  Function ParamIndex(Const N : TString) : Integer;
+  Var M : Integer;
+  Begin
+    ParamIndex := 0;
+    For M := 1 To NP Do
+      If PNames[M] = N Then
+      Begin
+        ParamIndex := M;
+        Exit;
+      End;
+  End;
+
+Begin
+  { noms des parametres }
+  NP := 0;
+  Id := '';
+  For I := 2 To Length(Params) Do
+  Begin
+    If (Params[I] = ',') Or (Params[I] = ')') Then
+    Begin
+      If (Trim(Id) <> '') And (NP < MAC_MAXARGS) Then
+      Begin
+        Inc(NP);
+        PNames[NP] := Trim(Id);
+      End;
+      Id := '';
+    End
+    Else
+      Id := Id + Params[I];
+  End;
+  I := 1;
+  While I <= Length(Body) Do
+  Begin
+    If (Body[I] = '"') Or (Body[I] = '''') Then
+    Begin
+      Q := Body[I];
+      MacPut(B, Q);
+      Inc(I);
+      While (I <= Length(Body)) And (Body[I] <> Q) Do
+      Begin
+        If (Body[I] = '\') And (I < Length(Body)) Then
+        Begin
+          MacPut(B, Body[I]);
+          Inc(I);
+        End;
+        MacPut(B, Body[I]);
+        Inc(I);
+      End;
+      If I <= Length(Body) Then MacPut(B, Body[I]);
+      Inc(I);
+    End
+    Else If (Body[I] = '#') And (I < Length(Body)) And (Body[I + 1] = '#') Then
+    Begin
+      { collage : a ## b }
+      MacTrimEnd(B);
+      Inc(I, 2);
+      While (I <= Length(Body)) And ((Body[I] = ' ') Or (Body[I] = #9)) Do Inc(I);
+    End
+    Else If Body[I] = '#' Then
+    Begin
+      { #x : argument entre guillemets }
+      J := I + 1;
+      While (J <= Length(Body)) And ((Body[J] = ' ') Or (Body[J] = #9)) Do Inc(J);
+      Id := '';
+      While (J <= Length(Body)) And MacIsIdCh(Body[J], Id = '') Do
+      Begin
+        Id := Id + Body[J];
+        Inc(J);
+      End;
+      K := ParamIndex(Id);
+      If K > 0 Then
+      Begin
+        If K <= NArgs Then A := Args[K] Else A := '';
+        MacPut(B, '"');
+        For J := 1 To Length(A) Do
+        Begin
+          If (A[J] = '"') Or (A[J] = '\') Then MacPut(B, '\');
+          MacPut(B, A[J]);
+        End;
+        MacPut(B, '"');
+        I := I + 1;
+        While (I <= Length(Body)) And ((Body[I] = ' ') Or (Body[I] = #9)) Do Inc(I);
+        I := I + Length(Id);
+      End
+      Else
+      Begin
+        MacPut(B, '#');
+        Inc(I);
+      End;
+    End
+    Else If MacIsIdCh(Body[I], True) Then
+    Begin
+      Id := '';
+      While (I <= Length(Body)) And MacIsIdCh(Body[I], False) Do
+      Begin
+        Id := Id + Body[I];
+        Inc(I);
+      End;
+      K := ParamIndex(Id);
+      If K > 0 Then
+      Begin
+        If K <= NArgs Then MacPutS(B, Args[K]);
+      End
+      Else
+        MacPutS(B, Id);
+    End
+    Else If (Body[I] >= '0') And (Body[I] <= '9') Then
+    Begin
+      While (I <= Length(Body)) And MacIsIdCh(Body[I], False) Do
+      Begin
+        MacPut(B, Body[I]);
+        Inc(I);
+      End;
+    End
+    Else
+    Begin
+      Str := (Body[I] = #9) Or (Body[I] = #10) Or (Body[I] = #13);
+      If Str Then MacPut(B, ' ') Else MacPut(B, Body[I]);
+      Inc(I);
+    End;
+  End;
+End;
+
+{ separe les arguments d'un appel 'a, (b, c), "d,e"' (le texte entre
+  les parentheses) }
+Procedure MacSplitArgs(Const S : TString; Var Args : TMacArgs; Var NArgs : Integer);
+Var
+  I, Depth : Integer;
+  Cur      : TString;
+  Q        : Char;
+Begin
+  NArgs := 0;
+  Cur := '';
+  Depth := 0;
+  I := 1;
+  While I <= Length(S) Do
+  Begin
+    If (S[I] = '"') Or (S[I] = '''') Then
+    Begin
+      Q := S[I];
+      Cur := Cur + Q;
+      Inc(I);
+      While (I <= Length(S)) And (S[I] <> Q) Do
+      Begin
+        If (S[I] = '\') And (I < Length(S)) Then
+        Begin
+          Cur := Cur + S[I];
+          Inc(I);
+        End;
+        Cur := Cur + S[I];
+        Inc(I);
+      End;
+      If I <= Length(S) Then Cur := Cur + S[I];
+    End
+    Else If S[I] = '(' Then
+    Begin
+      Inc(Depth);
+      Cur := Cur + S[I];
+    End
+    Else If S[I] = ')' Then
+    Begin
+      Dec(Depth);
+      Cur := Cur + S[I];
+    End
+    Else If (S[I] = ',') And (Depth = 0) Then
+    Begin
+      If NArgs < MAC_MAXARGS Then
+      Begin
+        Inc(NArgs);
+        Args[NArgs] := Trim(Cur);
+      End;
+      Cur := '';
+    End
+    Else
+      Cur := Cur + S[I];
+    Inc(I);
+  End;
+  If (Trim(Cur) <> '') Or (NArgs > 0) Then
+    If NArgs < MAC_MAXARGS Then
+    Begin
+      Inc(NArgs);
+      Args[NArgs] := Trim(Cur);
+    End;
+End;
+
+{ nombre de parametres d'une liste '(a,b)' }
+Function MacParamCount(Const Params : TString) : Integer;
+Var I, N : Integer;
+Begin
+  N := 0;
+  If Trim(Copy(Params, 2, Length(Params) - 2)) <> '' Then
+  Begin
+    N := 1;
+    For I := 1 To Length(Params) Do
+      If Params[I] = ',' Then Inc(N);
+  End;
+  MacParamCount := N;
+End;
+
+{ empile le texte d'une expansion (lu avant le caractere courant) }
+Procedure LexPushMacro(B : PMacBuf);
+Begin
+  If (B^.Len = 0) Or (LexLevel >= MAX_INCLUDE_STACK) Then
+  Begin
+    If B^.Len > 0 Then Warning('Macros imbriquees trop profondement');
+    Dispose(B);
+    Exit;
+  End;
+  LexSaved[LexLevel].Ch := LexChar;
+  LexSaved[LexLevel].Line := LexLine;
+  LexSaved[LexLevel].Col := LexCol;
+  LexSaved[LexLevel].Name := LexName;
+  LexSaved[LexLevel].Ef := LexEOF;
+  Inc(LexLevel);
+  LexMac[LexLevel] := B;
+  LexHdr[LexLevel] := False;
+  LexEOF := False;
+  LexChar := B^.Txt[1];
+  B^.Pos := 2;
+End;
+
+{ developpe l'identificateur Name s'il est une macro : rend True si son
+  texte a ete empile (ou s'il est vide), False s'il reste tel quel }
+Function LexTryMacro(Const Name : TString) : Boolean;
+Var
+  K, NArgs, Depth : Integer;
+  Body, Params    : TString;
+  ArgTxt          : TString;
+  Args            : TMacArgs;
+  B               : PMacBuf;
+  C, Q            : Char;
+  V               : LongInt;
+  Unk             : Boolean;
+Begin
+  LexTryMacro := False;
+  K := FindDefine(Name);
+  If K = 0 Then Exit;
+  If Pos(',' + UpCaseStr(Name) + ',', LexTokHide) > 0 Then Exit;
+  Body := Trim(DefineEntries[K].Value);
+  Params := DefineEntries[K].Params;
+  NArgs := 0;
+  If Params = '' Then
+  Begin
+    { constante : nombre ou chaine -> LexSubstitute }
+    If (Length(Body) >= 2) And (Body[1] = '"') And (Body[Length(Body)] = '"') And
+       (Pos('"', Copy(Body, 2, Length(Body) - 2)) = 0) Then Exit;
+    If MacIsNumeric(Body, 0) Then
+    Begin
+      Unk := False;
+      If EvalCExpr(Body, V, Unk) And Not Unk Then Exit;
+    End;
+  End
+  Else
+  Begin
+    { macro a parametres : il faut une parenthese ouvrante }
+    While (Not LexEOF) And ((PeekChar = ' ') Or (PeekChar = #9)) Do ReadChar;
+    If PeekChar <> '(' Then Exit;
+    ReadChar;
+    ArgTxt := '';
+    Depth := 0;
+    While True Do
+    Begin
+      If LexEOF Then
+      Begin
+        Warning('Appel de la macro ' + Name + ' sans parenthese fermante');
+        Break;
+      End;
+      C := ReadChar;
+      If (C = '"') Or (C = '''') Then
+      Begin
+        Q := C;
+        ArgTxt := ArgTxt + C;
+        While (Not LexEOF) And (PeekChar <> Q) And (PeekChar <> #10) Do
+        Begin
+          C := ReadChar;
+          ArgTxt := ArgTxt + C;
+          If (C = '\') And (Not LexEOF) Then ArgTxt := ArgTxt + ReadChar;
+        End;
+        If PeekChar = Q Then ArgTxt := ArgTxt + ReadChar;
+      End
+      Else If C = '(' Then
+      Begin
+        Inc(Depth);
+        ArgTxt := ArgTxt + C;
+      End
+      Else If C = ')' Then
+      Begin
+        If Depth = 0 Then Break;
+        Dec(Depth);
+        ArgTxt := ArgTxt + C;
+      End
+      Else If (C = #10) Or (C = #13) Or (C = #9) Then
+        ArgTxt := ArgTxt + ' '
+      Else
+        ArgTxt := ArgTxt + C;
+    End;
+    MacSplitArgs(ArgTxt, Args, NArgs);
+    If NArgs <> MacParamCount(Params) Then
+      Warning('Macro ' + Name + ' : ' + IntToStr(MacParamCount(Params)) +
+              ' parametre(s) attendu(s), ' + IntToStr(NArgs) + ' donne(s)');
+  End;
+  New(B);
+  B^.Len := 0;
+  B^.Pos := 1;
+  If LexTokHide = '' Then B^.Hide := ',' + UpCaseStr(Name) + ','
+  Else B^.Hide := LexTokHide + UpCaseStr(Name) + ',';
+  MacExpandBody(Body, Params, Args, NArgs, B);
+  { le texte est suivi d'un espace : pas de collage avec ce qui suit }
+  MacPut(B, ' ');
+  LexPushMacro(B);
+  LexTryMacro := True;
+End;
+
 { ----- Function NextToken ----- }
 Function NextToken : TToken;
 Var
@@ -2548,9 +3055,20 @@ Begin
      ((C >= 'a') And (C <= 'z')) Or
      (C = '_') Then
   Begin
+    { OS2-Zero (demande 276) : macros en cours au debut du jeton }
+    If LexMac[LexLevel] <> Nil Then LexTokHide := LexMac[LexLevel]^.Hide
+    Else LexTokHide := '';
     Tok := LexIdent;
     Tok.IsLong := False;
-    { OS2-Zero : symbole defini (#define, symboles d'OS/2) }
+    { OS2-Zero : macro (texte relu), symbole defini (#define), symboles
+      d'OS/2 }
+    If (Tok.Kind = TK_IDENT) And LexTryMacro(Tok.Value) Then
+    Begin
+      Tok := NextToken;
+      CurrToken := Tok;
+      NextToken := Tok;
+      Exit;
+    End;
     If Tok.Kind = TK_IDENT Then
       LexSubstitute(Tok);
     CurrToken := Tok;
@@ -7832,6 +8350,7 @@ Begin
   Begin
     DefineEntries[I].Name := '';
     DefineEntries[I].Value := '';
+    DefineEntries[I].Params := '';
   End;
 
   For I := 1 To MAX_IFDEF_STACK Do
@@ -7856,6 +8375,7 @@ Begin
     If UpCaseStr(DefineEntries[I].Name) = UName Then
     Begin
       DefineEntries[I].Value := AValue;
+      DefineEntries[I].Params := '';
       Exit;
     End;
   End;
@@ -7868,6 +8388,7 @@ Begin
     Inc(DefineCount);
     DefineEntries[DefineCount].Name := AName;
     DefineEntries[DefineCount].Value := AValue;
+    DefineEntries[DefineCount].Params := '';
   End;
 End;
 
@@ -7931,6 +8452,41 @@ Begin
       Exit;
     End;
   End;
+End;
+
+{ ----- OS2-Zero (demande 276) : macros a parametres ----- }
+{ FindDefine rend l'indice d'un symbole (0 s'il n'est pas defini) ;
+  GetDefineParams rend la liste des parametres d'une macro '(a,b)' (vide
+  pour une constante) ; AddMacro definit une macro a parametres. }
+Function FindDefine(Const AName : TString) : Integer;
+Var
+  I     : Integer;
+  UName : TString;
+Begin
+  FindDefine := 0;
+  UName := UpCaseStr(AName);
+  For I := 1 To DefineCount Do
+    If UpCaseStr(DefineEntries[I].Name) = UName Then
+    Begin
+      FindDefine := I;
+      Exit;
+    End;
+End;
+
+Function GetDefineParams(Const AName : TString) : TString;
+Var I : Integer;
+Begin
+  I := FindDefine(AName);
+  If I = 0 Then GetDefineParams := ''
+  Else GetDefineParams := DefineEntries[I].Params;
+End;
+
+Procedure AddMacro(Const AName, AParams, AValue : TString);
+Var I : Integer;
+Begin
+  AddDefine(AName, AValue);
+  I := FindDefine(AName);
+  If I > 0 Then DefineEntries[I].Params := AParams;
 End;
 
 { ----- Function ExpandDefines ----- }
@@ -8890,7 +9446,7 @@ End;
   Ici :
   - LexDirective recoit la ligne d'une directive (lue par le lexer) et
     traite #include (pile de fichiers, LexPushFile), #define (symboles
-    simples ; les macros a parametres sont ignorees), #undef, #ifdef,
+    simples ; demande 276 : aussi les macros a parametres), #undef, #ifdef,
     #ifndef, #if, #elif, #else, #endif (avec defined(), les operateurs
     du C et les symboles connus), #pragma code_page(n) et #error ;
   - les lignes d'un bloc conditionnel inactif sont sautees ; dans un
@@ -8913,6 +9469,34 @@ Const
     'PMHELP.H', 'PMSHL.H', 'BSEDOS.H', 'PMGPI.H', 'PMBITMAP.H', 'OS2EMX.H',
     'PMWP.H', 'WPCONFIG.H');
 
+  { OS2-Zero (demande 276) : symboles d'OS/2 ajoutes a la table
+    O2SymName (ASSOCTABLE : EAF_* de pmwin.h ; RT_ASSOCTABLE, nom donne
+    par RC au type RT_FKALONG qui porte la table des associations) }
+  O2SYM2_COUNT = 5;
+  O2Sym2Name : Array[1..O2SYM2_COUNT] Of String[20] = (
+    'EAF_DEFAULTOWNER', 'EAF_UNCHANGEABLE', 'EAF_REUSEICON', 'RT_ASSOCTABLE',
+    'DID_HELP');
+  O2Sym2Value : Array[1..O2SYM2_COUNT] Of LongInt = (1, 2, 4, 17, 3);
+
+  { OS2-Zero (demande 276) : constantes de Windows (winuser.h) connues
+    du preprocesseur quand la cible est Windows (#if, valeurs de
+    #define) ; valeurs nulles et identificateurs de boutons }
+  WINSYM_COUNT = 40;
+  WinSymName : Array[1..WINSYM_COUNT] Of String[20] = (
+    'WS_OVERLAPPED', 'BS_PUSHBUTTON', 'SS_LEFT', 'ES_LEFT', 'IDOK',
+    'IDCANCEL', 'IDABORT', 'IDRETRY', 'IDIGNORE', 'IDYES', 'IDNO', 'IDCLOSE',
+    'IDHELP', 'IDC_STATIC', 'WM_USER', 'WS_EX_DLGMODALFRAME', 'WS_EX_TOPMOST',
+    'WS_EX_ACCEPTFILES', 'WS_EX_TRANSPARENT', 'WS_EX_TOOLWINDOW',
+    'WS_EX_WINDOWEDGE', 'WS_EX_CLIENTEDGE', 'WS_EX_CONTEXTHELP',
+    'WS_EX_STATICEDGE', 'WS_EX_APPWINDOW', 'WS_OVERLAPPEDWINDOW',
+    'WS_POPUPWINDOW', 'WS_CHILDWINDOW', 'WS_TILED', 'WS_ICONIC', 'WS_SIZEBOX',
+    'BS_OWNERDRAW', 'BS_ICON', 'BS_BITMAP', 'BS_FLAT', 'LBS_STANDARD',
+    'CBS_OWNERDRAWFIXED', 'SS_NOTIFY', 'ES_NUMBER', 'MB_OK');
+  WinSymValue : Array[1..WINSYM_COUNT] Of LongInt = (
+    0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, -1, $400, 1, 8, $10, $20, $80,
+    $100, $200, $400, $20000, $40000, $CF0000, LongInt($80880000), $40000000,
+    0, $20000000, $40000, $B, $40, $80, $8000, $A00003, $10, $100, $2000, 0);
+
 Var
   IfTaken    : Array[1..MAX_IFDEF_STACK] Of Boolean;
   O2CodePage : Word;        { CODEPAGE / #pragma code_page (OS/2) }
@@ -8926,6 +9510,14 @@ Var
 Begin
   O2SymLookup := False;
   If (Length(Name) < 4) Or (Length(Name) > 31) Then Exit;
+  { OS2-Zero (demande 276) : drapeaux de l'ASSOCTABLE (pmwin.h) }
+  For I := 1 To O2SYM2_COUNT Do
+    If O2Sym2Name[I] = Name Then
+    Begin
+      V := O2Sym2Value[I];
+      O2SymLookup := True;
+      Exit;
+    End;
   For I := 1 To O2SYM_COUNT Do
     If O2SymName[I] = Name Then
     Begin
@@ -8933,6 +9525,30 @@ Begin
       O2SymLookup := True;
       Exit;
     End;
+End;
+
+{ ----- Function WinSymLookup (OS2-Zero, demande 276) ----- }
+{ Cherche une constante de Windows (cible Windows) : styles WS_*, DS_*,
+  BS_*, SS_*, ES_*, LBS_*, CBS_* de l'analyseur d'origine, touches VK_*,
+  table WinSymName }
+Function WinSymLookup(Const Name : TString; Var V : LongInt) : Boolean;
+Var
+  I : Integer;
+  U : TString;
+Begin
+  WinSymLookup := False;
+  U := UpCaseStr(Name);
+  For I := 1 To WINSYM_COUNT Do
+    If WinSymName[I] = U Then
+    Begin
+      V := WinSymValue[I];
+      WinSymLookup := True;
+      Exit;
+    End;
+  V := DialogStyleFromName(U);
+  If V = 0 Then V := ControlStyleFromName(U);
+  If (V = 0) And (Copy(U, 1, 3) = 'VK_') Then V := VKeyFromName(U);
+  WinSymLookup := V <> 0;
 End;
 
 { ----- Evaluation d'une expression du C ----- }
@@ -8982,7 +9598,6 @@ End;
 
 Function EvCond : LongInt; Forward;
 Function EvUnary : LongInt; Forward;
-Function EvalCExpr(Const S : TString; Var V : LongInt; Var Unknown : Boolean) : Boolean; Forward;
 
 Function EvIdValue(Const Id : TString) : LongInt;
 Var
@@ -9002,7 +9617,9 @@ Begin
     If U Then EvUnk := True;
     Dec(SubstDepth);
   End
-  Else If O2SymLookup(Id, W) Then
+  Else If Os2Mode And O2SymLookup(Id, W) Then
+    EvIdValue := W
+  Else If (Not Os2Mode) And WinSymLookup(Id, W) Then
     EvIdValue := W
   Else If Id = 'WM_USER' Then
     EvIdValue := $1000
@@ -9016,6 +9633,12 @@ Var
   Id      : TString;
   Paren   : Boolean;
   C       : Char;
+  Depth   : Integer;
+  Args    : TMacArgs;
+  NArgs   : Integer;
+  B       : PMacBuf;
+  K       : Integer;
+  U       : Boolean;
 Begin
   EvPrimary := 0;
   EvBlank;
@@ -9098,6 +9721,40 @@ Begin
         If EvCur = ')' Then Inc(EvP) Else EvOk := False;
       End;
       If IsDefined(Id) Then EvPrimary := 1 Else EvPrimary := 0;
+    End
+    Else If (FindDefine(Id) > 0) And (DefineEntries[FindDefine(Id)].Params <> '') Then
+    Begin
+      { OS2-Zero (demande 276) : appel d'une macro a parametres }
+      EvBlank;
+      If (EvCur <> '(') Or (SubstDepth >= 16) Then
+      Begin
+        EvUnk := True;
+        Exit;
+      End;
+      Inc(EvP);
+      Save := EvP;
+      Depth := 0;
+      While (EvP <= Length(EvS)) And Not ((EvCur = ')') And (Depth = 0)) Do
+      Begin
+        If EvCur = '(' Then Inc(Depth)
+        Else If EvCur = ')' Then Dec(Depth);
+        Inc(EvP);
+      End;
+      MacSplitArgs(Copy(EvS, Save, EvP - Save), Args, NArgs);
+      If EvCur = ')' Then Inc(EvP) Else EvOk := False;
+      New(B);
+      B^.Len := 0;
+      K := FindDefine(Id);
+      MacExpandBody(DefineEntries[K].Value, DefineEntries[K].Params, Args, NArgs, B);
+      Id := '';
+      For K := 1 To B^.Len Do
+        If Length(Id) < 255 Then Id := Id + B^.Txt[K];
+      Dispose(B);
+      Inc(SubstDepth);
+      U := False;
+      If EvalCExpr(Id, R, U) Then EvPrimary := R Else EvOk := False;
+      If U Then EvUnk := True;
+      Dec(SubstDepth);
     End
     Else
       EvPrimary := EvIdValue(Id);
@@ -9601,8 +10258,21 @@ Begin
       Warning('#define sans nom')
     Else If (I <= Length(Rest)) And (Rest[I] = '(') Then
     Begin
-      If Opts.Verbose Then
-        WriteLn('  Macro a parametres ignoree : ', Name);
+      { OS2-Zero (demande 276) : macro a parametres F(a,b) valeur }
+      Value := '';
+      While (I <= Length(Rest)) And (Rest[I] <> ')') Do
+      Begin
+        If Rest[I] <> ' ' Then Value := Value + Rest[I];
+        Inc(I);
+      End;
+      If I > Length(Rest) Then
+        Warning('#define ' + Name + ' : parenthese fermante absente')
+      Else
+      Begin
+        AddMacro(Name, Value + ')', Trim(Copy(Rest, I + 1, 255)));
+        If Opts.Verbose Then
+          WriteLn('  Macro a parametres : ', Name, Value, ')');
+      End;
     End
     Else
     Begin
@@ -9643,13 +10313,14 @@ Var
   DV  : TString;
   V   : LongInt;
   Unk : Boolean;
-  Lev : Integer;
+  K   : Integer;
 Begin
-  Lev := 0;
-  While (Tok.Kind = TK_IDENT) And IsDefined(Tok.Value) And (Lev < 16) Do
+  { constante numerique ou chaine (les autres macros sont developpees
+    par LexTryMacro) }
+  K := FindDefine(Tok.Value);
+  If (Tok.Kind = TK_IDENT) And (K > 0) And (DefineEntries[K].Params = '') Then
   Begin
-    Inc(Lev);
-    DV := Trim(GetDefineValue(Tok.Value));
+    DV := Trim(DefineEntries[K].Value);
     If DV = '' Then Exit;
     If (Length(DV) >= 2) And (DV[1] = '"') And (DV[Length(DV)] = '"') Then
     Begin
@@ -9659,7 +10330,7 @@ Begin
     End;
     Unk := False;
     SubstDepth := 0;
-    If EvalCExpr(DV, V, Unk) And Not Unk Then
+    If MacIsNumeric(DV, 0) And EvalCExpr(DV, V, Unk) And Not Unk Then
     Begin
       Tok.Kind := TK_NUMBER;
       Tok.IntVal := V;
@@ -9667,17 +10338,6 @@ Begin
       Tok.IsLong := (DV[Length(DV)] = 'L') Or (DV[Length(DV)] = 'l');
       Exit;
     End;
-    { valeur = un autre identificateur : continuer avec lui }
-    If ((DV[1] >= 'A') And (DV[1] <= 'Z')) Or ((DV[1] >= 'a') And (DV[1] <= 'z')) Or
-       (DV[1] = '_') Then
-    Begin
-      If Pos(' ', DV) > 0 Then Exit;
-      Tok.Value := DV;
-      If UpCaseStr(DV) = 'BEGIN' Then Tok.Kind := TK_BEGIN
-      Else If UpCaseStr(DV) = 'END' Then Tok.Kind := TK_END;
-    End
-    Else
-      Exit;
   End;
   If (Tok.Kind = TK_IDENT) And Os2Mode And O2SymLookup(Tok.Value, V) Then
   Begin
@@ -9707,6 +10367,75 @@ Begin
       Tok.Value := IntToStr(V);
     End;
   End;
+End;
+
+{ ----- tampon d'octets et lecture d'un fichier entier (OS2-Zero) ----- }
+{ (servent a la conversion des BITMAP et FONT, a /DUMP et a la liaison) }
+Type
+  TBigBytes = Array[0..$7FFFFF] Of Byte;
+  PBigBytes = ^TBigBytes;
+
+{ ----- lecture d'un fichier entier en memoire ----- }
+Function LoadWhole(Const FName : TString; Var P : PBigBytes; Var Size : LongInt) : Boolean;
+Var
+  F     : File;
+  OldFM : Byte;
+  Got   : LongInt;
+  N     : Word;
+  Chunk : Word;
+Begin
+  LoadWhole := False;
+  P := Nil;
+  Size := 0;
+  OldFM := FileMode;
+  FileMode := 0;
+  Assign(F, FName);
+  {$I-}
+  Reset(F, 1);
+  {$I+}
+  FileMode := OldFM;
+  If IOResult <> 0 Then Exit;
+  Size := FileSize(F);
+  If (Size <= 0) Or (Size > $7FFFF0) Then
+  Begin
+    Close(F);
+    Exit;
+  End;
+  GetMem(P, Size + 16);
+  Got := 0;
+  While Got < Size Do
+  Begin
+    If Size - Got > 32768 Then Chunk := 32768 Else Chunk := Size - Got;
+    {$I-}
+    BlockRead(F, P^[Got], Chunk, N);
+    {$I+}
+    If (IOResult <> 0) Or (N = 0) Then Break;
+    Got := Got + N;
+  End;
+  Close(F);
+  LoadWhole := Got = Size;
+End;
+
+Function PW(P : PBigBytes; O : LongInt) : LongInt;
+Begin
+  PW := P^[O] Or (LongInt(P^[O + 1]) Shl 8);
+End;
+
+Function PL(P : PBigBytes; O : LongInt) : LongInt;
+Begin
+  PL := PW(P, O) Or (PW(P, O + 2) Shl 16);
+End;
+
+Procedure SetW(P : PBigBytes; O, V : LongInt);
+Begin
+  P^[O] := V And $FF;
+  P^[O + 1] := (V Shr 8) And $FF;
+End;
+
+Procedure SetL(P : PBigBytes; O, V : LongInt);
+Begin
+  SetW(P, O, V And $FFFF);
+  SetW(P, O + 2, (V Shr 16) And $FFFF);
 End;
 
 { ============================================================
@@ -9755,6 +10484,7 @@ Const
   O2RT_MENU         = 3;
   O2RT_DIALOG       = 4;
   O2RT_STRING       = 5;
+  O2RT_FONTDIR      = 6;
   O2RT_FONT         = 7;
   O2RT_ACCELTABLE   = 8;
   O2RT_RCDATA       = 9;
@@ -9763,6 +10493,8 @@ Const
   O2RT_HELPTABLE    = 18;
   O2RT_HELPSUBTABLE = 19;
   O2RT_DEFAULTICON  = 22;
+  O2RT_ASSOCTABLE   = 17;   { demande 276 : RT_FKALONG (voir O2AssocTable) }
+  O2_MAXFONTS       = 32;   { polices (repertoire FONTDIR) }
 
   O2MF_MDP = $1030;
   O2MF_MP  = $0030;
@@ -9827,6 +10559,10 @@ Var
   O2StrKind   : Array[1..MAX_STRINGS] Of Byte;   { 0 STRING, 1 MESSAGE }
   O2StrCp     : Array[1..MAX_STRINGS] Of Word;
   O2StrFl     : Array[1..MAX_STRINGS] Of Word;
+  O2FontCnt   : Integer;    { demande 276 : polices ecrites (FONTDIR) }
+  O2FontId    : Array[1..O2_MAXFONTS] Of Word;
+  O2FontMet   : Array[1..O2_MAXFONTS] Of Array[0..255] Of Byte;
+  O2FontMetSz : Array[1..O2_MAXFONTS] Of Integer;
   O2Mask      : LongInt;    { masque de la derniere expression }
   O2Long      : Boolean;    { derniere expression : nombre suffixe L }
 
@@ -10274,6 +11010,685 @@ Begin
   Else O2Expect('END');
 End;
 
+{ ============================================================
+  OS2-ZERO (demande 276) : BITMAP, FONT ET ASSOCTABLE
+  ============================================================
+  BITMAP id fichier.BMP
+    Un bitmap deja au format d'OS/2 passe tel quel : BITMAPFILEHEADER
+    d'OS/2 1.x (en-tete BITMAPINFOHEADER de 12 octets), d'OS/2 2.x
+    (BITMAPINFOHEADER2 de 16 a 64 octets, sauf 40), tableau de bitmaps
+    'BA', icones et pointeurs 'CI', 'IC', 'PT', 'CP'. Un BMP de Windows
+    (BITMAPINFOHEADER de 40 octets, V4 de 108, V5 de 124 ; 1, 4, 8, 16,
+    24 ou 32 bits par pel ; BI_RGB, BI_RLE8, BI_RLE4 ou BI_BITFIELDS ;
+    lignes de bas en haut ou de haut en bas) est converti au format le
+    plus repandu d'OS/2, celui d'OS/2 1.x que lisent toutes les versions
+    (et GpiLoadBitmap d'OS2-Zero) :
+      BITMAPFILEHEADER : usType 'BM', cbSize (taille de la structure,
+        26), xHotspot 0, yHotspot 0, offBits ;
+      BITMAPINFOHEADER : cbFix 12, cx et cy (USHORT), cPlanes 1,
+        cBitCount (1, 4, 8 ou 24 ; 16 et 32 bits deviennent 24) ;
+      table des couleurs : 2^n triplets RGB (bleu, vert, rouge) ;
+      pels : lignes de bas en haut, alignees sur 4 octets (RLE
+        decompresse).
+  FONT id fichier.FNT
+    Une police d'OS/2 (signature FFFFFFFEh, "OS/2 FONT") passe telle
+    quelle. Une police bitmap de Windows (.FNT version 2.0 ou 3.0 ; pas
+    les polices vectorielles ni les .FON) est convertie au format des
+    polices d'OS/2 :
+      FOCASIGNATURE  : FFFFFFFEh, 20, "OS/2 FONT" ;
+      FOCAMETRICS    : 1, 168, famille et nom (32 octets chacun, le nom
+        de Windows), page de codes 850, hauteurs (em, x, ascendante,
+        descendante, interligne), largeurs (moyenne, maximale),
+        resolution, premier caractere puis dernier, defaut et separateur
+        relatifs au premier, taille nominale (dixiemes de point),
+        drapeaux (FM_TYPE_FIXED, italique, souligne, barre, gras),
+        poids (1 a 9), soulignement et barre ;
+      FONTDEFINITIONHEADER : 2, 28, fsFontdef 47h (chasse fixe, type 1)
+        ou 42h (proportionnelle, type 2), fsChardef 81h, usCellSize 6,
+        xCellWidth, yCellHeight, xCellIncrement, A, B, C (0),
+        pCellBaseOffset (ascendante) ;
+      un FONTCHARDEF de 6 octets par caractere : deplacement de l'image
+        depuis le debut de la police (ULONG) et largeur (USHORT) ;
+      les images, comme dans la police de Windows : colonnes de 8 pels
+        de large, de haut en bas, un octet par ligne ;
+      fin : FFFFFFFFh, 8.
+    Chaque police ajoute ses mesures au repertoire des polices FONTDIR
+    (RT_FONTDIR, numero 1), ecrit a la fin : USHORT 6 (taille de
+    l'en-tete), USHORT nombre de polices, USHORT taille des mesures,
+    puis pour chaque police USHORT numero et sa FOCAMETRICS.
+    Limites : pas de table de crenage, ni de mesures supplementaires ;
+    les polices vectorielles et les .FON (ensemble de polices dans un
+    executable NE de Windows) sont refuses.
+  ASSOCTABLE id
+  BEGIN
+    "nom de l'association", "filtre", [drapeaux EAF_*], [icone]
+  END
+    Table des associations du Plan de travail (types et filtres de
+    fichiers que le programme sait ouvrir). pmwin.h ne nomme pas de
+    type RT_ASSOCTABLE : RC range la table sous le numero RT_FKALONG
+    (17), comme le RC d'IBM d'apres la documentation disponible (le nom
+    RT_ASSOCTABLE est accepte dans les expressions). Donnees : USHORT
+    nombre d'entrees, puis pour chacune le nom ASCIIZ, le filtre ASCIIZ,
+    USHORT drapeaux (EAF_DEFAULTOWNER 1, EAF_UNCHANGEABLE 2,
+    EAF_REUSEICON 4), USHORT taille de l'icone (0 sans icone) et le
+    fichier .ICO tel quel. }
+
+{ charge un fichier de ressource (chemin resolu) ; Nil s'il manque }
+Function O2LoadRes(Const FName : TString; Var P : PBigBytes; Var Size : LongInt) : Boolean;
+Var Full : TString;
+Begin
+  O2LoadRes := False;
+  P := Nil;
+  Size := 0;
+  Full := ResolveResourcePath(FName);
+  If (Full = '') Or Not FileExists(Full) Then
+  Begin
+    FileNotFoundError(FName);
+    Exit;
+  End;
+  If Not LoadWhole(Full, P, Size) Then
+  Begin
+    Error('Impossible de lire le fichier : ' + Full);
+    Exit;
+  End;
+  If Opts.Verbose Then
+    WriteLn('  Fichier ', Full, ' (', Size, ' octets)');
+  O2LoadRes := True;
+End;
+
+{ ecrit Size octets de P comme ressource }
+Procedure O2EmitBytes(Typ, Id, Flags : Word; P : PBigBytes; Size : LongInt);
+Var I : LongInt;
+Begin
+  O2Header(Typ, Id, Flags, Size);
+  For I := 0 To Size - 1 Do WriteByte(P^[I]);
+End;
+
+{ ----- BITMAP ----- }
+Procedure O2EmitBitmap(Id, Fl : Word; Const FName : TString);
+Var
+  P, Q, Pix          : PBigBytes;
+  Size, QSize        : LongInt;
+  HSz, W, H, Bpp, Cmp : LongInt;
+  NCol, OutBpp       : LongInt;
+  SrcStride, Stride  : LongInt;
+  Off, PalOfs, I, X, Y, Yo, Px : LongInt;
+  TopDown            : Boolean;
+  RMask, GMask, BMask : LongInt;
+  RSh, GSh, BSh, RBits, GBits, BBits : LongInt;
+  V, R, G, B, Cnt, C2 : LongInt;
+  Sig                : Word;
+
+  { position de depart et nombre de bits d'un masque }
+  Procedure MaskInfo(M : LongInt; Var Sh, Bits : LongInt);
+  Begin
+    Sh := 0;
+    Bits := 0;
+    If M = 0 Then Exit;
+    While (M And 1) = 0 Do
+    Begin
+      M := (M Shr 1) And $7FFFFFFF;
+      Inc(Sh);
+    End;
+    While (M And 1) <> 0 Do
+    Begin
+      M := (M Shr 1) And $7FFFFFFF;
+      Inc(Bits);
+    End;
+  End;
+
+  Function Scale(V, Bits : LongInt) : LongInt;
+  Begin
+    If Bits <= 0 Then Scale := 0
+    Else If Bits >= 8 Then Scale := (V Shr (Bits - 8)) And 255
+    Else Scale := (V * 255) Div ((1 Shl Bits) - 1);
+  End;
+
+  { pel (X, Y) de la ligne Y (0 : bas) dans l'image Pix (OutBpp) }
+  Procedure SetPel(X, Y, V : LongInt);
+  Var A : LongInt;
+  Begin
+    If (X < 0) Or (X >= W) Or (Y < 0) Or (Y >= H) Then Exit;
+    A := Y * Stride;
+    Case OutBpp Of
+      4 :
+        If (X And 1) = 0 Then
+          Pix^[A + X Shr 1] := (Pix^[A + X Shr 1] And $0F) Or ((V And 15) Shl 4)
+        Else
+          Pix^[A + X Shr 1] := (Pix^[A + X Shr 1] And $F0) Or (V And 15);
+      8 : Pix^[A + X] := V And 255;
+    End;
+  End;
+
+Begin
+  If Not O2LoadRes(FName, P, Size) Then Exit;
+  Sig := 0;
+  If Size >= 2 Then Sig := PW(P, 0);
+  { formats d'OS/2 : tels quels }
+  If (Sig = $4142) Or (Sig = $4943) Or (Sig = $4349) Or (Sig = $5450) Or (Sig = $5043) Then
+  Begin
+    O2EmitBytes(O2RT_BITMAP, Id, Fl, P, Size);
+    FreeMem(P, Size + 16);
+    Exit;
+  End;
+  If (Sig <> $4D42) Or (Size < 26) Then
+  Begin
+    Warning('BITMAP ' + FName + ' : format inconnu (ecrit tel quel)');
+    O2EmitBytes(O2RT_BITMAP, Id, Fl, P, Size);
+    FreeMem(P, Size + 16);
+    Exit;
+  End;
+  HSz := PL(P, 14);
+  If Not ((HSz = 40) Or (HSz = 52) Or (HSz = 56) Or (HSz = 108) Or (HSz = 124)) Then
+  Begin
+    { BITMAPINFOHEADER d'OS/2 (12 octets) ou BITMAPINFOHEADER2 }
+    If Opts.Verbose Then
+      WriteLn('  BITMAP ', FName, ' : format d''OS/2 (en-tete de ', HSz, ' octets)');
+    O2EmitBytes(O2RT_BITMAP, Id, Fl, P, Size);
+    FreeMem(P, Size + 16);
+    Exit;
+  End;
+  { BMP de Windows }
+  Off := PL(P, 10);
+  W := PL(P, 18);
+  H := PL(P, 22);
+  Bpp := PW(P, 28);
+  Cmp := PL(P, 30);
+  NCol := PL(P, 46);
+  TopDown := H < 0;
+  If TopDown Then H := -H;
+  If (W <= 0) Or (H <= 0) Or (W > 65535) Or (H > 65535) Then
+  Begin
+    Error('BITMAP ' + FName + ' : dimensions non acceptees par OS/2 (' +
+          IntToStr(W) + ' x ' + IntToStr(H) + ')');
+    FreeMem(P, Size + 16);
+    Exit;
+  End;
+  If Not ((Bpp = 1) Or (Bpp = 4) Or (Bpp = 8) Or (Bpp = 16) Or (Bpp = 24) Or (Bpp = 32)) Or
+     Not ((Cmp = 0) Or ((Cmp = 1) And (Bpp = 8)) Or ((Cmp = 2) And (Bpp = 4)) Or
+          ((Cmp = 3) And ((Bpp = 16) Or (Bpp = 32)))) Then
+  Begin
+    Error('BITMAP ' + FName + ' : ' + IntToStr(Bpp) + ' bits par pel, compression ' +
+          IntToStr(Cmp) + ' : non pris en charge');
+    FreeMem(P, Size + 16);
+    Exit;
+  End;
+  If Bpp <= 8 Then OutBpp := Bpp Else OutBpp := 24;
+  If (Bpp <= 8) And ((NCol <= 0) Or (NCol > (1 Shl Bpp))) Then NCol := 1 Shl Bpp;
+  If Bpp > 8 Then NCol := 0;
+  PalOfs := 14 + HSz;
+  If Cmp = 3 Then
+  Begin
+    If HSz = 40 Then
+    Begin
+      RMask := PL(P, PalOfs); GMask := PL(P, PalOfs + 4); BMask := PL(P, PalOfs + 8);
+    End
+    Else
+    Begin
+      RMask := PL(P, 54); GMask := PL(P, 58); BMask := PL(P, 62);
+    End;
+  End
+  Else If Bpp = 16 Then
+  Begin
+    RMask := $7C00; GMask := $03E0; BMask := $001F;
+  End
+  Else
+  Begin
+    RMask := $FF0000; GMask := $00FF00; BMask := $0000FF;
+  End;
+  MaskInfo(RMask, RSh, RBits);
+  MaskInfo(GMask, GSh, GBits);
+  MaskInfo(BMask, BSh, BBits);
+  SrcStride := ((W * Bpp + 31) Div 32) * 4;
+  Stride := ((W * OutBpp + 31) Div 32) * 4;
+  GetMem(Pix, Stride * H + 16);
+  FillChar(Pix^, Stride * H + 16, 0);
+  If Cmp = 0 Then
+  Begin
+    If Off + SrcStride * H > Size Then
+      Warning('BITMAP ' + FName + ' : fichier tronque');
+    For Y := 0 To H - 1 Do
+    Begin
+      If TopDown Then Yo := H - 1 - Y Else Yo := Y;
+      I := Off + Y * SrcStride;
+      If Bpp <= 8 Then
+      Begin
+        For X := 0 To SrcStride - 1 Do
+          If (X < Stride) And (I + X < Size) Then Pix^[Yo * Stride + X] := P^[I + X];
+      End
+      Else
+        For X := 0 To W - 1 Do
+        Begin
+          If Bpp = 24 Then
+          Begin
+            If I + X * 3 + 2 < Size Then
+            Begin
+              Pix^[Yo * Stride + X * 3] := P^[I + X * 3];
+              Pix^[Yo * Stride + X * 3 + 1] := P^[I + X * 3 + 1];
+              Pix^[Yo * Stride + X * 3 + 2] := P^[I + X * 3 + 2];
+            End;
+          End
+          Else
+          Begin
+            If Bpp = 16 Then V := PW(P, I + X * 2) Else V := PL(P, I + X * 4);
+            R := Scale((V Shr RSh) And ((1 Shl RBits) - 1), RBits);
+            G := Scale((V Shr GSh) And ((1 Shl GBits) - 1), GBits);
+            B := Scale((V Shr BSh) And ((1 Shl BBits) - 1), BBits);
+            Pix^[Yo * Stride + X * 3] := B;
+            Pix^[Yo * Stride + X * 3 + 1] := G;
+            Pix^[Yo * Stride + X * 3 + 2] := R;
+          End;
+        End;
+    End;
+  End
+  Else
+  Begin
+    { RLE8 / RLE4 : lignes de bas en haut }
+    I := Off;
+    X := 0;
+    Y := 0;
+    While I + 1 < Size Do
+    Begin
+      Cnt := P^[I];
+      V := P^[I + 1];
+      I := I + 2;
+      If Cnt > 0 Then
+      Begin
+        For Px := 0 To Cnt - 1 Do
+        Begin
+          If Cmp = 1 Then SetPel(X, Y, V)
+          Else If (Px And 1) = 0 Then SetPel(X, Y, V Shr 4)
+          Else SetPel(X, Y, V And 15);
+          Inc(X);
+        End;
+      End
+      Else If V = 0 Then
+      Begin
+        X := 0;
+        Inc(Y);
+      End
+      Else If V = 1 Then
+        Break
+      Else If V = 2 Then
+      Begin
+        If I + 1 < Size Then
+        Begin
+          X := X + P^[I];
+          Y := Y + P^[I + 1];
+        End;
+        I := I + 2;
+      End
+      Else
+      Begin
+        { suite de V pels litteraux (mots alignes) }
+        C2 := 0;
+        For Px := 0 To V - 1 Do
+        Begin
+          If Cmp = 1 Then
+          Begin
+            If I + Px < Size Then SetPel(X, Y, P^[I + Px]);
+            C2 := Px + 1;
+          End
+          Else
+          Begin
+            If I + Px Shr 1 < Size Then
+            Begin
+              If (Px And 1) = 0 Then SetPel(X, Y, P^[I + Px Shr 1] Shr 4)
+              Else SetPel(X, Y, P^[I + Px Shr 1] And 15);
+            End;
+            C2 := (Px + 2) Shr 1;
+          End;
+          Inc(X);
+        End;
+        I := I + ((C2 + 1) And Not 1);
+      End;
+    End;
+  End;
+  { bitmap d'OS/2 1.x }
+  QSize := 26 + NCol * 3 + Stride * H;
+  GetMem(Q, QSize + 16);
+  FillChar(Q^, QSize + 16, 0);
+  SetW(Q, 0, $4D42);
+  SetL(Q, 2, 26);
+  SetW(Q, 6, 0);
+  SetW(Q, 8, 0);
+  SetL(Q, 10, 26 + NCol * 3);
+  SetL(Q, 14, 12);
+  SetW(Q, 18, W);
+  SetW(Q, 20, H);
+  SetW(Q, 22, 1);
+  SetW(Q, 24, OutBpp);
+  For I := 0 To NCol - 1 Do
+    If PalOfs + I * 4 + 2 < Size Then
+    Begin
+      Q^[26 + I * 3] := P^[PalOfs + I * 4];
+      Q^[26 + I * 3 + 1] := P^[PalOfs + I * 4 + 1];
+      Q^[26 + I * 3 + 2] := P^[PalOfs + I * 4 + 2];
+    End;
+  Move(Pix^, Q^[26 + NCol * 3], Stride * H);
+  O2EmitBytes(O2RT_BITMAP, Id, Fl, Q, QSize);
+  WriteLn('  BITMAP ', Id, ' : BMP de Windows (', W, ' x ', H, ', ', Bpp,
+            ' bits) converti au format d''OS/2 1.x (', OutBpp, ' bits, ', QSize, ' octets)');
+  FreeMem(Q, QSize + 16);
+  FreeMem(Pix, Stride * H + 16);
+  FreeMem(P, Size + 16);
+End;
+
+{ ----- FONT ----- }
+{ retient les mesures d'une police pour le FONTDIR }
+Procedure O2KeepMetrics(Id : Word; P : PBigBytes; Ofs, Len : LongInt);
+Var I : Integer;
+Begin
+  If O2FontCnt >= O2_MAXFONTS Then
+  Begin
+    Warning('Trop de polices : le FONTDIR n''en garde que ' + IntToStr(O2_MAXFONTS));
+    Exit;
+  End;
+  If Len > 256 Then Len := 256;
+  Inc(O2FontCnt);
+  O2FontId[O2FontCnt] := Id;
+  O2FontMetSz[O2FontCnt] := Len;
+  For I := 0 To Len - 1 Do O2FontMet[O2FontCnt][I] := P^[Ofs + I];
+End;
+
+Procedure O2EmitFont(Id, Fl : Word; Const FName : TString);
+Var
+  P, Q                  : PBigBytes;
+  Size, QSize           : LongInt;
+  Ver, First, Last, NCh : LongInt;
+  PixW, PixH, Ascent    : LongInt;
+  IntLead, ExtLead      : LongInt;
+  CharTab, EntSz, I, K  : LongInt;
+  Wd, GOfs, GLen, MaxW  : LongInt;
+  SumW, Img, Pos0, MetO : LongInt;
+  DefO, CharO           : LongInt;
+  Face                  : TString;
+  Fixed                 : Boolean;
+  Weight, Sel           : LongInt;
+
+  Procedure PutZ32(O : LongInt; Const S : TString);
+  Var J : Integer;
+  Begin
+    For J := 1 To Length(S) Do
+      If J <= 31 Then Q^[O + J - 1] := Ord(S[J]);
+  End;
+
+Begin
+  If Not O2LoadRes(FName, P, Size) Then Exit;
+  { police d'OS/2 : telle quelle }
+  If (Size >= 32) And (PL(P, 0) = LongInt($FFFFFFFE)) Then
+  Begin
+    O2EmitBytes(O2RT_FONT, Id, Fl, P, Size);
+    MetO := PL(P, 4);
+    If (MetO > 0) And (MetO + 8 < Size) And (PL(P, MetO) = 1) Then
+      O2KeepMetrics(Id, P, MetO, PL(P, MetO + 4))
+    Else
+      Warning('FONT ' + FName + ' : mesures (FOCAMETRICS) introuvables');
+    FreeMem(P, Size + 16);
+    Exit;
+  End;
+  Ver := PW(P, 0);
+  If (Size < 118) Or ((Ver <> $0200) And (Ver <> $0300)) Then
+  Begin
+    Error('FONT ' + FName + ' : ni police d''OS/2, ni police .FNT de Windows (2.0 ou 3.0)');
+    FreeMem(P, Size + 16);
+    Exit;
+  End;
+  If (PW(P, 66) And 1) <> 0 Then
+  Begin
+    Error('FONT ' + FName + ' : police vectorielle de Windows non prise en charge');
+    FreeMem(P, Size + 16);
+    Exit;
+  End;
+  PixW := PW(P, 86);
+  PixH := PW(P, 88);
+  Ascent := PW(P, 74);
+  IntLead := PW(P, 76);
+  ExtLead := PW(P, 78);
+  First := P^[95];
+  Last := P^[96];
+  Fixed := PixW <> 0;
+  If Last < First Then Last := First;
+  NCh := Last - First + 1;
+  If Ver = $0200 Then
+  Begin
+    CharTab := 118;
+    EntSz := 4;
+  End
+  Else
+  Begin
+    CharTab := 148;
+    EntSz := 6;
+  End;
+  If CharTab + NCh * EntSz > Size Then
+  Begin
+    Error('FONT ' + FName + ' : table des caracteres tronquee');
+    FreeMem(P, Size + 16);
+    Exit;
+  End;
+  Face := '';
+  K := PL(P, 105);
+  If (K > 0) And (K < Size) Then
+    While (K < Size) And (P^[K] <> 0) And (Length(Face) < 31) Do
+    Begin
+      Face := Face + Chr(P^[K]);
+      Inc(K);
+    End;
+  If Face = '' Then Face := 'Police ' + IntToStr(Id);
+  { taille : en-tetes, table, images }
+  MaxW := 0;
+  SumW := 0;
+  Img := 0;
+  For I := 0 To NCh - 1 Do
+  Begin
+    Wd := PW(P, CharTab + I * EntSz);
+    If Wd > MaxW Then MaxW := Wd;
+    SumW := SumW + Wd;
+    Img := Img + ((Wd + 7) Div 8) * PixH;
+  End;
+  Pos0 := 20 + 168 + 28;
+  QSize := Pos0 + NCh * 6 + Img + 8;
+  GetMem(Q, QSize + 16);
+  FillChar(Q^, QSize + 16, 0);
+  { signature }
+  SetL(Q, 0, LongInt($FFFFFFFE));
+  SetL(Q, 4, 20);
+  PutZ32(8, 'OS/2 FONT');
+  { FOCAMETRICS }
+  MetO := 20;
+  SetL(Q, MetO, 1);
+  SetL(Q, MetO + 4, 168);
+  PutZ32(MetO + 8, Face);
+  PutZ32(MetO + 40, Face);
+  K := MetO + 72;
+  SetW(Q, K, 0);                                { usRegistryId }
+  SetW(Q, K + 2, 850);                          { usCodePage }
+  SetW(Q, K + 4, PixH - IntLead);               { yEmHeight }
+  SetW(Q, K + 6, ((Ascent - IntLead) * 2) Div 3); { yXHeight }
+  SetW(Q, K + 8, Ascent);                       { yMaxAscender }
+  SetW(Q, K + 10, PixH - Ascent);               { yMaxDescender }
+  SetW(Q, K + 12, Ascent - IntLead);            { yLowerCaseAscent }
+  SetW(Q, K + 14, PixH - Ascent);               { yLowerCaseDescent }
+  SetW(Q, K + 16, IntLead);                     { yInternalLeading }
+  SetW(Q, K + 18, ExtLead);                     { yExternalLeading }
+  If NCh > 0 Then SetW(Q, K + 20, SumW Div NCh); { xAveCharWidth }
+  SetW(Q, K + 22, MaxW);                        { xMaxCharInc }
+  SetW(Q, K + 24, MaxW);                        { xEmInc }
+  SetW(Q, K + 26, PixH + ExtLead);              { yMaxBaselineExt }
+  { sCharSlope, sInlineDir, sCharRot : 0 }
+  Weight := PW(P, 83) Div 100;
+  If Weight < 1 Then Weight := 5;
+  If Weight > 9 Then Weight := 9;
+  SetW(Q, K + 34, Weight);                      { usWeightClass }
+  SetW(Q, K + 36, 5);                           { usWidthClass }
+  SetW(Q, K + 38, PW(P, 72));                   { xDeviceRes }
+  SetW(Q, K + 40, PW(P, 70));                   { yDeviceRes }
+  SetW(Q, K + 42, First);                       { usFirstChar }
+  SetW(Q, K + 44, Last - First);                { usLastChar (relatif) }
+  DefO := P^[97];
+  If DefO > Last - First Then DefO := 0;
+  SetW(Q, K + 46, DefO);                        { usDefaultChar (relatif) }
+  CharO := P^[98];
+  If CharO > Last - First Then CharO := 0;
+  SetW(Q, K + 48, CharO);                       { usBreakChar (relatif) }
+  SetW(Q, K + 50, PW(P, 68) * 10);              { usNominalPointSize }
+  SetW(Q, K + 52, PW(P, 68) * 10);
+  SetW(Q, K + 54, PW(P, 68) * 10);
+  If Fixed Then SetW(Q, K + 56, 1);             { fsTypeFlags : FM_TYPE_FIXED }
+  SetW(Q, K + 58, 0);                           { fsDefn : bitmap }
+  Sel := 0;
+  If P^[80] <> 0 Then Sel := Sel Or 1;
+  If P^[81] <> 0 Then Sel := Sel Or 2;
+  If P^[82] <> 0 Then Sel := Sel Or $10;
+  If Weight >= 7 Then Sel := Sel Or $20;
+  SetW(Q, K + 60, Sel);                         { fsSelectionFlags }
+  SetW(Q, K + 62, 0);                           { fsCapabilities }
+  SetW(Q, K + 64, MaxW Div 2);                  { indices et exposants }
+  SetW(Q, K + 66, PixH Div 2);
+  SetW(Q, K + 68, 0);
+  SetW(Q, K + 70, PixH Div 5);
+  SetW(Q, K + 72, MaxW Div 2);
+  SetW(Q, K + 74, PixH Div 2);
+  SetW(Q, K + 76, 0);
+  SetW(Q, K + 78, PixH Div 3);
+  SetW(Q, K + 80, 1);                           { yUnderscoreSize }
+  SetW(Q, K + 82, 1);                           { yUnderscorePosition }
+  SetW(Q, K + 84, 1);                           { yStrikeoutSize }
+  SetW(Q, K + 86, (Ascent - IntLead) Div 3);    { yStrikeoutPosition }
+  { usKerningPairs, sFamilyClass, pszDeviceNameOffset : 0 }
+  { FONTDEFINITIONHEADER }
+  K := 20 + 168;
+  SetL(Q, K, 2);
+  SetL(Q, K + 4, 28);
+  If Fixed Then SetW(Q, K + 8, $47) Else SetW(Q, K + 8, $42);
+  SetW(Q, K + 10, $81);
+  SetW(Q, K + 12, 6);
+  If Fixed Then SetW(Q, K + 14, PixW) Else SetW(Q, K + 14, MaxW);
+  SetW(Q, K + 16, PixH);
+  If Fixed Then SetW(Q, K + 18, PixW) Else SetW(Q, K + 18, 0);
+  SetW(Q, K + 26, Ascent);
+  { caracteres et images }
+  Img := Pos0 + NCh * 6;
+  For I := 0 To NCh - 1 Do
+  Begin
+    Wd := PW(P, CharTab + I * EntSz);
+    If EntSz = 4 Then GOfs := PW(P, CharTab + I * EntSz + 2)
+    Else GOfs := PL(P, CharTab + I * EntSz + 2);
+    GLen := ((Wd + 7) Div 8) * PixH;
+    SetL(Q, Pos0 + I * 6, Img);
+    SetW(Q, Pos0 + I * 6 + 4, Wd);
+    For K := 0 To GLen - 1 Do
+      If GOfs + K < Size Then Q^[Img + K] := P^[GOfs + K];
+    Img := Img + GLen;
+  End;
+  SetL(Q, Img, LongInt($FFFFFFFF));
+  SetL(Q, Img + 4, 8);
+  O2EmitBytes(O2RT_FONT, Id, Fl, Q, QSize);
+  O2KeepMetrics(Id, Q, 20, 168);
+  WriteLn('  FONT ', Id, ' : police de Windows "', Face, '" (', PixH, ' pels, ',
+          First, '..', Last, ') convertie au format d''OS/2 (', QSize, ' octets)');
+  FreeMem(Q, QSize + 16);
+  FreeMem(P, Size + 16);
+End;
+
+{ repertoire des polices (a la fin de la compilation) }
+Procedure O2WriteFontDir;
+Var
+  I, J, MSz : Integer;
+Begin
+  If O2FontCnt = 0 Then Exit;
+  MSz := 0;
+  For I := 1 To O2FontCnt Do
+    If O2FontMetSz[I] > MSz Then MSz := O2FontMetSz[I];
+  O2Len := 0;
+  O2PutW(6);
+  O2PutW(O2FontCnt);
+  O2PutW(MSz);
+  For I := 1 To O2FontCnt Do
+  Begin
+    O2PutW(O2FontId[I]);
+    For J := 0 To MSz - 1 Do
+      If J < O2FontMetSz[I] Then O2PutB(O2FontMet[I][J]) Else O2PutB(0);
+  End;
+  O2Emit(O2RT_FONTDIR, 1, O2MF_MDP);
+End;
+
+{ ----- ASSOCTABLE ----- }
+Procedure O2AssocTable;
+Var
+  Id, Fl, Cp, N, Fla : Word;
+  CountOfs, I        : LongInt;
+  Nm, Filt, Ico      : TString;
+  P                  : PBigBytes;
+  Size               : LongInt;
+Begin
+  Id := O2ResIdent;
+  Fl := O2MemOptions(O2MF_MDP);
+  Cp := O2OptCodePage;
+  If Cp = 0 Then ;
+  O2ExpectBegin;
+  O2Len := 0;
+  CountOfs := O2Len;
+  O2PutW(0);
+  N := 0;
+  While Not O2IsEnd Do
+  Begin
+    If O2Tok.Kind <> TK_STRING Then
+    Begin
+      O2Expect('le nom de l''association (chaine)');
+      O2Advance;
+      Continue;
+    End;
+    Nm := O2String;
+    O2Comma;
+    Filt := '';
+    If O2Tok.Kind = TK_STRING Then Filt := O2String
+    Else O2Expect('le filtre des fichiers (chaine)');
+    Fla := 0;
+    Ico := '';
+    If O2Tok.Kind = TK_COMMA Then
+    Begin
+      O2Advance;
+      If O2StartsExpr And Not O2Nl Then Fla := Word(O2Expr);
+      If (O2Tok.Kind = TK_COMMA) And Not O2Nl Then
+      Begin
+        O2Advance;
+        If Not O2Nl Then Ico := O2FileName;
+      End
+      Else If (O2Tok.Kind = TK_STRING) And Not O2Nl Then
+        Ico := O2FileName;
+    End;
+    O2PutZ(Nm);
+    O2PutZ(Filt);
+    O2PutW(Fla);
+    If Ico <> '' Then
+    Begin
+      If O2LoadRes(Ico, P, Size) Then
+      Begin
+        If Size > 32000 Then
+        Begin
+          Error('ASSOCTABLE : icone trop grande : ' + Ico);
+          O2PutW(0);
+        End
+        Else
+        Begin
+          O2PutW(Size);
+          For I := 0 To Size - 1 Do O2PutB(P^[I]);
+        End;
+        FreeMem(P, Size + 16);
+      End
+      Else
+        O2PutW(0);
+    End
+    Else
+      O2PutW(0);
+    Inc(N);
+  End;
+  O2ExpectEnd;
+  O2PatchW(CountOfs, N);
+  O2Emit(O2RT_ASSOCTABLE, Id, Fl);
+End;
+
 { ----- ICON, POINTER, BITMAP, FONT, DEFAULTICON ----- }
 Procedure O2SingleLine(Const Kw : TString);
 Var
@@ -10310,12 +11725,9 @@ Begin
     End;
   End
   Else If Kw = 'BITMAP' Then
-    O2EmitFile(O2RT_BITMAP, Id, Fl, FName)
+    O2EmitBitmap(Id, Fl, FName)
   Else
-  Begin
-    O2EmitFile(O2RT_FONT, Id, Fl, FName);
-    Warning('FONT : le repertoire des polices (FONTDIR) n''est pas genere');
-  End;
+    O2EmitFont(Id, Fl, FName);
 End;
 
 { ----- MENU ----- }
@@ -11263,9 +12675,9 @@ Begin
   End
   Else If Kw = 'ASSOCTABLE' Then
   Begin
-    Warning('ASSOCTABLE n''est pas compile (instruction ignoree)');
+    { demande 276 : table des associations (RT_FKALONG, 17) }
     O2Advance;
-    O2SkipBlock;
+    O2AssocTable;
   End
   Else If (Kw = 'DIALOG') Or (Kw = 'DIALOGEX') Or (Kw = 'POPUP') Or
           (Kw = 'ACCELERATORS') Or (Kw = 'VERSIONINFO') Or (Kw = 'MENUEX') Or
@@ -11293,10 +12705,12 @@ Procedure O2ParseFile;
 Begin
   O2ResCount := 0;
   O2FirstIcon := True;
+  O2FontCnt := 0;
   O2Advance;
   While O2Tok.Kind <> TK_EOF Do
     O2Statement;
   O2WriteStrings;
+  O2WriteFontDir;
 End;
 
 { nom d'un type de ressource d'OS/2 }
@@ -11314,6 +12728,12 @@ Begin
     9  : O2TypeName := 'RCDATA';
     10 : O2TypeName := 'MESSAGE';
     11 : O2TypeName := 'DLGINCLUDE';
+    12 : O2TypeName := 'VKEYTBL';
+    13 : O2TypeName := 'KEYTBL';
+    14 : O2TypeName := 'CHARTBL';
+    15 : O2TypeName := 'DISPLAYINFO';
+    16 : O2TypeName := 'FKASHORT';
+    17 : O2TypeName := 'ASSOCTABLE';
     18 : O2TypeName := 'HELPTABLE';
     19 : O2TypeName := 'HELPSUBTABLE';
     22 : O2TypeName := 'DEFAULTICON';
@@ -11330,10 +12750,6 @@ Const
   TARGET_AUTO = 0;
   TARGET_WIN  = 1;
   TARGET_OS2  = 2;
-
-Type
-  TBigBytes = Array[0..$7FFFFF] Of Byte;
-  PBigBytes = ^TBigBytes;
 
 Var
   Target      : Integer;    { TARGET_AUTO, TARGET_WIN, TARGET_OS2 }
@@ -11371,69 +12787,6 @@ Begin
   For I := Ofs To Ofs + Len - 1 Do
     C := CrcTab[(C Xor P^[I]) And $FF] Xor (C Shr 8);
   CrcBlock := Not C;
-End;
-
-{ ----- lecture d'un fichier entier en memoire ----- }
-Function LoadWhole(Const FName : TString; Var P : PBigBytes; Var Size : LongInt) : Boolean;
-Var
-  F     : File;
-  OldFM : Byte;
-  Got   : LongInt;
-  N     : Word;
-  Chunk : Word;
-Begin
-  LoadWhole := False;
-  P := Nil;
-  Size := 0;
-  OldFM := FileMode;
-  FileMode := 0;
-  Assign(F, FName);
-  {$I-}
-  Reset(F, 1);
-  {$I+}
-  FileMode := OldFM;
-  If IOResult <> 0 Then Exit;
-  Size := FileSize(F);
-  If (Size <= 0) Or (Size > $7FFFF0) Then
-  Begin
-    Close(F);
-    Exit;
-  End;
-  GetMem(P, Size + 16);
-  Got := 0;
-  While Got < Size Do
-  Begin
-    If Size - Got > 32768 Then Chunk := 32768 Else Chunk := Size - Got;
-    {$I-}
-    BlockRead(F, P^[Got], Chunk, N);
-    {$I+}
-    If (IOResult <> 0) Or (N = 0) Then Break;
-    Got := Got + N;
-  End;
-  Close(F);
-  LoadWhole := Got = Size;
-End;
-
-Function PW(P : PBigBytes; O : LongInt) : LongInt;
-Begin
-  PW := P^[O] Or (LongInt(P^[O + 1]) Shl 8);
-End;
-
-Function PL(P : PBigBytes; O : LongInt) : LongInt;
-Begin
-  PL := PW(P, O) Or (PW(P, O + 2) Shl 16);
-End;
-
-Procedure SetW(P : PBigBytes; O, V : LongInt);
-Begin
-  P^[O] := V And $FF;
-  P^[O + 1] := (V Shr 8) And $FF;
-End;
-
-Procedure SetL(P : PBigBytes; O, V : LongInt);
-Begin
-  SetW(P, O, V And $FFFF);
-  SetW(P, O + 2, (V Shr 16) And $FFFF);
 End;
 
 { ----- lecture d'un .RES (OS/2, Windows 16 ou 32 bits) ----- }
@@ -11637,6 +12990,117 @@ Begin
   End;
 End;
 
+{ ----- details d'une ressource d'OS/2 (/DUMP, demande 276) ----- }
+{ BITMAP : format et dimensions ; FONT : nom, hauteur, caracteres ;
+  FONTDIR : polices ; ASSOCTABLE : entrees }
+Procedure DumpO2Details(P : PBigBytes; Typ, Id : Word; O, Sz : LongInt);
+Var
+  S, T     : TString;
+  N, I, K  : LongInt;
+  M        : LongInt;
+
+  Function Z(Var A : LongInt; Lim : LongInt) : TString;
+  Var R : TString;
+  Begin
+    R := '';
+    While (A < Lim) And (P^[A] <> 0) Do
+    Begin
+      If Length(R) < 200 Then R := R + Chr(P^[A]);
+      Inc(A);
+    End;
+    Inc(A);
+    Z := R;
+  End;
+
+  Function Fix32(A : LongInt) : TString;
+  Var R : TString; J : Integer;
+  Begin
+    R := '';
+    For J := 0 To 31 Do
+      If (P^[A + J] = 0) Then Break Else R := R + Chr(P^[A + J]);
+    Fix32 := R;
+  End;
+
+Begin
+  Case Typ Of
+    2 :
+      Begin
+        If Sz < 26 Then Exit;
+        K := O;
+        S := '';
+        If PW(P, K) = $4142 Then
+        Begin
+          S := 'tableau BA, ';
+          K := K + 14;
+        End;
+        If PW(P, K) <> $4D42 Then
+        Begin
+          WriteLn('     BITMAP ', Id, ' : signature ', HexWord(PW(P, K)), 'h');
+          Exit;
+        End;
+        M := PL(P, K + 14);
+        If M = 12 Then
+          WriteLn('     BITMAP ', Id, ' : ', S, 'OS/2 1.x (en-tete de 12 octets), ',
+                  PW(P, K + 18), ' x ', PW(P, K + 20), ', ', PW(P, K + 24), ' bits par pel')
+        Else
+          WriteLn('     BITMAP ', Id, ' : ', S, 'en-tete de ', M, ' octets (OS/2 2.x ou Windows), ',
+                  PL(P, K + 18), ' x ', PL(P, K + 22), ', ', PW(P, K + 28), ' bits par pel');
+      End;
+    7 :
+      Begin
+        If (Sz < 40) Or (PL(P, O) <> LongInt($FFFFFFFE)) Then
+        Begin
+          WriteLn('     FONT ', Id, ' : pas de signature de police d''OS/2');
+          Exit;
+        End;
+        K := O + PL(P, O + 4);
+        If PL(P, K) <> 1 Then Exit;
+        S := Fix32(K + 40);
+        N := PL(P, K + 8 + 64 + 0);
+        M := K + PL(P, K + 4);
+        T := '';
+        If PL(P, M) = 2 Then
+        Begin
+          If PW(P, M + 8) = $47 Then T := ', chasse fixe ' + IntToStr(PW(P, M + 14))
+          Else T := ', proportionnelle';
+          T := T + ', cellule ' + IntToStr(PW(P, M + 16)) + ' pels';
+        End;
+        WriteLn('     FONT ', Id, ' : "', S, '", ', PW(P, K + 72 + 50) Div 10, ' points, caracteres ',
+                PW(P, K + 72 + 42), '..', PW(P, K + 72 + 42) + PW(P, K + 72 + 44), T);
+      End;
+    6 :
+      Begin
+        N := PW(P, O + 2);
+        M := PW(P, O + 4);
+        Write('     FONTDIR ', Id, ' : ', N, ' police(s)');
+        K := O + PW(P, O);
+        For I := 1 To N Do
+        Begin
+          If K + 2 + M > O + Sz Then Break;
+          Write(' ; FONT ', PW(P, K), ' "', Fix32(K + 2 + 40), '"');
+          K := K + 2 + M;
+        End;
+        WriteLn;
+      End;
+    17 :
+      Begin
+        N := PW(P, O);
+        WriteLn('     ASSOCTABLE ', Id, ' : ', N, ' entree(s)');
+        K := O + 2;
+        For I := 1 To N Do
+        Begin
+          If K >= O + Sz Then Break;
+          S := Z(K, O + Sz);
+          T := Z(K, O + Sz);
+          M := PW(P, K);
+          WriteLn('       "', S, '", "', T, '", drapeaux ', HexWord(M), 'h, icone ',
+                  PW(P, K + 2), ' octets');
+          K := K + 4 + PW(P, K + 2);
+        End;
+      End;
+  End;
+End;
+
 { ----- /DUMP fichier.RES ----- }
 Procedure DumpResFile(Const FName : TString);
 Var
@@ -11672,6 +13136,10 @@ Begin
           HexWord(RlFlags[K]), ' ', RlSize[K]:7, '  ');
     WriteLn(HexDWord(CrcBlock(P, RlOfs[K], RlSize[K])));
   End;
+  If Fmt = RESFMT_OS2 Then
+    For K := 1 To RlCount Do
+      If (RlType[K] = 2) Or (RlType[K] = 6) Or (RlType[K] = 7) Or (RlType[K] = 17) Then
+        DumpO2Details(P, RlType[K], RlId[K], RlOfs[K], RlSize[K]);
   WriteLn('CRC-32 du fichier: ', HexDWord(CrcBlock(P, 0, Size)));
   If RlBad = '' Then
   Begin
@@ -11795,6 +13263,292 @@ Begin
   Inc(ErrorCount);
 End;
 
+{ ----- liaison dans un executable LX (OS2-Zero, demande 276) ----- }
+{ Comme le RC d'IBM : les ressources du .RES deviennent un objet de
+  ressources de plus (lecture seule, drapeaux 2009h : lisible,
+  ressource, 32 bits) dont les pages sont ajoutees a la fin du fichier,
+  et une table des ressources (type, numero, taille, objet, deplacement
+  ; 14 octets par ressource) dans la section du chargeur. Les tables du
+  chargeur et des corrections sont recopiees dans l'ordre normal du
+  format LX (objets, pages, ressources, noms residents, points
+  d'entree ; pages, enregistrements, modules et procedures importes
+  des corrections) avec une entree de plus par nouvelle page dans la
+  table des pages des corrections (pages sans correction) ; les pages de
+  donnees, les noms non residents et les informations de mise au point
+  sont decales d'autant. Des ressources deja liees par RC (un objet de
+  ressources en dernier, ses pages en dernier) sont remplacees.
+  Limites : pas de directives de module, la table des sommes de
+  controle par page est retiree ; les executables NE (OS/2 1.x) ne sont
+  pas pris en charge. }
+Function BindLX(R : PBigBytes; Var Order : Array Of Integer; E : PBigBytes;
+                ESize, H : LongInt; Const ResName, ExeName : TString) : Boolean;
+Var
+  Out                             : PBigBytes;
+  NObj, NPg, NRes, Shift, PgSz    : LongInt;
+  ObjT, PgT, ResT, RNm, Ent, FPg  : LongInt;
+  FRec, IMod, NMod, IProc, FixSz  : LongInt;
+  OldDP, OldEnd, RNmLen, EntLen   : LongInt;
+  IModLen, IProcLen, FRecLen      : LongInt;
+  StripObj                        : Boolean;
+  K, J, P, Cnt, Typ, Q            : LongInt;
+  ResData, NRPg, NewObjBase       : LongInt;
+  NewDP, Delta, Pos, ResStart     : LongInt;
+  OObj, OPg, ORes, ORNm, OEnt     : LongInt;
+  OFPg, OFRec, OIMod, OIProc      : LongInt;
+  LoaderEnd, FixEnd, OutSize      : LongInt;
+  RObj, RPmi, RPmn, RStart, A     : LongInt;
+  F                               : File;
+  Ok                              : Boolean;
+  Chunk                           : LongInt;
+
+  Function LxL(O : LongInt) : LongInt;
+  Begin
+    LxL := PL(E, H + O);
+  End;
+
+  Function Align(V, Al : LongInt) : LongInt;
+  Begin
+    If Al <= 1 Then Align := V Else Align := ((V + Al - 1) Div Al) * Al;
+  End;
+
+Begin
+  BindLX := False;
+  NObj := LxL($44);
+  NPg := LxL($14);
+  NRes := LxL($54);
+  Shift := LxL($2C);
+  PgSz := LxL($28);
+  ObjT := H + LxL($40);
+  PgT := H + LxL($48);
+  ResT := H + LxL($50);
+  RNm := H + LxL($58);
+  Ent := H + LxL($5C);
+  FPg := H + LxL($68);
+  FRec := H + LxL($6C);
+  IMod := H + LxL($70);
+  NMod := LxL($74);
+  IProc := H + LxL($78);
+  FixSz := LxL($30);
+  OldDP := LxL($80);
+  If (PgSz <> 4096) Or (NObj <= 0) Or (NObj > 250) Or (Shift < 0) Or (Shift > 15) Or
+     (ObjT + NObj * 24 > ESize) Or (FPg + (NPg + 1) * 4 > ESize) Or (OldDP > ESize) Then
+  Begin
+    BindErr(ExeName + ' : en-tete LX invalide');
+    Exit;
+  End;
+  If LxL($64) <> 0 Then
+  Begin
+    BindErr(ExeName + ' : directives de module LX non prises en charge');
+    Exit;
+  End;
+  If LxL($7C) <> 0 Then
+    WriteLn('  Table des sommes de controle par page retiree');
+  OldEnd := ESize;
+  { anciennes ressources : un objet de ressources en dernier }
+  StripObj := False;
+  If NRes > 0 Then
+  Begin
+    RObj := NObj;
+    Ok := True;
+    For K := 0 To NRes - 1 Do
+      If PW(E, ResT + K * 14 + 8) <> RObj Then Ok := False;
+    RPmi := PL(E, ObjT + (RObj - 1) * 24 + 12);
+    RPmn := PL(E, ObjT + (RObj - 1) * 24 + 16);
+    If (PL(E, ObjT + (RObj - 1) * 24 + 8) And 8) = 0 Then Ok := False;
+    If RPmi + RPmn - 1 <> NPg Then Ok := False;
+    If Not Ok Then
+    Begin
+      BindErr(ExeName + ' contient deja des ressources (autres que celles liees par RC)');
+      Exit;
+    End;
+    { donnees en fin de fichier : tronquees }
+    RStart := ESize;
+    For K := RPmi To RPmi + RPmn - 1 Do
+    Begin
+      A := OldDP + (PL(E, PgT + (K - 1) * 8) Shl Shift);
+      If A < RStart Then RStart := A;
+    End;
+    Ok := True;
+    For K := 1 To RPmi - 1 Do
+      If OldDP + (PL(E, PgT + (K - 1) * 8) Shl Shift) + PW(E, PgT + (K - 1) * 8 + 4) > RStart Then
+        Ok := False;
+    If (LxL($88) <> 0) And (LxL($88) + LxL($8C) > RStart) Then Ok := False;
+    If (LxL($98) <> 0) And (LxL($98) + LxL($9C) > RStart) Then Ok := False;
+    If Ok Then OldEnd := RStart;
+    Dec(NObj);
+    NPg := NPg - RPmn;
+    StripObj := True;
+    WriteLn('  Anciennes ressources remplacees (', NRes, ')');
+  End;
+  { longueurs des tables }
+  P := RNm;
+  While (P < ESize) And (E^[P] <> 0) Do P := P + E^[P] + 3;
+  RNmLen := P + 1 - RNm;
+  P := Ent;
+  While (P < ESize) And (E^[P] <> 0) Do
+  Begin
+    Cnt := E^[P];
+    Typ := E^[P + 1] And $7F;
+    Case Typ Of
+      0 : P := P + 2;
+      1 : P := P + 4 + Cnt * 3;
+      2, 3 : P := P + 4 + Cnt * 5;
+      4 : P := P + 4 + Cnt * 7;
+    Else
+      Begin
+        BindErr(ExeName + ' : table des points d''entree LX inconnue');
+        Exit;
+      End;
+    End;
+  End;
+  EntLen := P + 1 - Ent;
+  FRecLen := PL(E, FPg + NPg * 4);
+  If StripObj Then FRecLen := PL(E, FPg + (NPg + RPmn) * 4);
+  P := IMod;
+  For K := 1 To NMod Do P := P + E^[P] + 1;
+  IModLen := P - IMod;
+  IProcLen := FPg + FixSz - IProc;
+  If IProcLen < 0 Then IProcLen := 0;
+  { donnees des ressources (alignees sur 4 octets) }
+  ResData := 0;
+  For K := 1 To RlCount Do
+    ResData := Align(ResData, 4) + RlSize[Order[K - 1]];
+  If ResData = 0 Then ResData := 4;
+  NRPg := (ResData + 4095) Div 4096;
+  NewObjBase := 0;
+  For K := 0 To NObj - 1 Do
+  Begin
+    A := PL(E, ObjT + K * 24 + 4) + PL(E, ObjT + K * 24);
+    If A > NewObjBase Then NewObjBase := A;
+  End;
+  NewObjBase := Align(NewObjBase, $10000);
+  { nouvelle disposition }
+  OObj := $C4;
+  If ObjT - H > OObj Then OObj := ObjT - H;     { garder la taille de l'en-tete }
+  OPg := OObj + (NObj + 1) * 24;
+  ORes := OPg + (NPg + NRPg) * 8;
+  ORNm := ORes + RlCount * 14;
+  OEnt := ORNm + RNmLen;
+  LoaderEnd := OEnt + EntLen;
+  OFPg := LoaderEnd;
+  OFRec := OFPg + (NPg + NRPg + 1) * 4;
+  OIMod := OFRec + FRecLen;
+  OIProc := OIMod + IModLen;
+  FixEnd := OIProc + IProcLen;
+  NewDP := Align(H + FixEnd, 512);
+  If NewDP < OldDP Then NewDP := OldDP;          { jamais vers l'avant }
+  Delta := NewDP - OldDP;
+  ResStart := Align(NewDP + (OldEnd - OldDP), 16);
+  If Shift > 0 Then
+    ResStart := NewDP + Align(ResStart - NewDP, 1 Shl Shift);
+  OutSize := ResStart + NRPg * 4096;
+  GetMem(Out, OutSize + 16);
+  FillChar(Out^, OutSize + 16, 0);
+  Move(E^, Out^, H + OObj);
+  { objets }
+  Move(E^[ObjT], Out^[H + OObj], NObj * 24);
+  Q := H + OObj + NObj * 24;
+  SetL(Out, Q, ResData);
+  SetL(Out, Q + 4, NewObjBase);
+  SetL(Out, Q + 8, $2009);
+  SetL(Out, Q + 12, NPg + 1);
+  SetL(Out, Q + 16, NRPg);
+  SetL(Out, Q + 20, 0);
+  { pages }
+  Move(E^[PgT], Out^[H + OPg], NPg * 8);
+  For K := 0 To NRPg - 1 Do
+  Begin
+    Q := H + OPg + (NPg + K) * 8;
+    SetL(Out, Q, (ResStart - NewDP + K * 4096) Shr Shift);
+    If K < NRPg - 1 Then SetW(Out, Q + 4, 4096)
+    Else SetW(Out, Q + 4, ResData - K * 4096);
+    SetW(Out, Q + 6, 0);
+  End;
+  { table des ressources et donnees }
+  Pos := 0;
+  For K := 1 To RlCount Do
+  Begin
+    J := Order[K - 1];
+    Pos := Align(Pos, 4);
+    Q := H + ORes + (K - 1) * 14;
+    SetW(Out, Q, RlType[J]);
+    SetW(Out, Q + 2, RlId[J]);
+    SetL(Out, Q + 4, RlSize[J]);
+    SetW(Out, Q + 8, NObj + 1);
+    SetL(Out, Q + 10, Pos);
+    If RlSize[J] > 0 Then Move(R^[RlOfs[J]], Out^[ResStart + Pos], RlSize[J]);
+    Pos := Pos + RlSize[J];
+  End;
+  { noms residents, points d'entree }
+  Move(E^[RNm], Out^[H + ORNm], RNmLen);
+  Move(E^[Ent], Out^[H + OEnt], EntLen);
+  { corrections : table des pages (une entree de plus par page) }
+  Move(E^[FPg], Out^[H + OFPg], (NPg + 1) * 4);
+  For K := 1 To NRPg Do
+    SetL(Out, H + OFPg + (NPg + K) * 4, FRecLen);
+  Move(E^[FRec], Out^[H + OFRec], FRecLen);
+  Move(E^[IMod], Out^[H + OIMod], IModLen);
+  If IProcLen > 0 Then Move(E^[IProc], Out^[H + OIProc], IProcLen);
+  { pages de donnees, noms non residents, mise au point }
+  Move(E^[OldDP], Out^[NewDP], OldEnd - OldDP);
+  { en-tete LX }
+  Q := H;
+  SetL(Out, Q + $14, NPg + NRPg);
+  SetL(Out, Q + $30, FixEnd - OFPg);
+  SetL(Out, Q + $34, 0);
+  SetL(Out, Q + $38, LoaderEnd - OObj);
+  SetL(Out, Q + $3C, 0);
+  SetL(Out, Q + $40, OObj);
+  SetL(Out, Q + $44, NObj + 1);
+  SetL(Out, Q + $48, OPg);
+  If (LxL($4C) <> 0) And (LxL($4C) >= OldDP) Then SetL(Out, Q + $4C, LxL($4C) + Delta);
+  SetL(Out, Q + $50, ORes);
+  SetL(Out, Q + $54, RlCount);
+  SetL(Out, Q + $58, ORNm);
+  SetL(Out, Q + $5C, OEnt);
+  SetL(Out, Q + $60, 0);
+  SetL(Out, Q + $64, 0);
+  SetL(Out, Q + $68, OFPg);
+  SetL(Out, Q + $6C, OFRec);
+  SetL(Out, Q + $70, OIMod);
+  SetL(Out, Q + $78, OIProc);
+  SetL(Out, Q + $7C, 0);
+  SetL(Out, Q + $80, NewDP);
+  If LxL($88) <> 0 Then SetL(Out, Q + $88, LxL($88) + Delta);
+  If LxL($98) <> 0 Then SetL(Out, Q + $98, LxL($98) + Delta);
+  { ecriture }
+  Assign(F, ExeName);
+  {$I-}
+  Rewrite(F, 1);
+  {$I+}
+  If IOResult <> 0 Then
+  Begin
+    BindErr('Impossible d''ecrire ' + ExeName);
+    Exit;
+  End;
+  Ok := True;
+  Pos := 0;
+  While (Pos < OutSize) And Ok Do
+  Begin
+    If OutSize - Pos > 32768 Then Chunk := 32768 Else Chunk := OutSize - Pos;
+    {$I-}
+    BlockWrite(F, Out^[Pos], Chunk);
+    {$I+}
+    Ok := IOResult = 0;
+    Pos := Pos + Chunk;
+  End;
+  Close(F);
+  If Not Ok Then
+  Begin
+    BindErr('Erreur d''ecriture dans ' + ExeName);
+    Exit;
+  End;
+  WriteLn('Liaison reussie : ', RlCount, ' ressource(s) de ', ResName, ' dans ', ExeName, ' (LX)');
+  WriteLn('  Objet de ressources ', NObj + 1, ' : ', ResData, ' octets, ', NRPg,
+          ' page(s) ; programme : ', OutSize, ' octets');
+  BindLX := True;
+End;
+
 Function BindResources(Const ResName, ExeName : TString) : Boolean;
 Var
   R, E, Out         : PBigBytes;
@@ -11813,6 +13567,7 @@ Var
   TypeStart         : Integer;
   NIds              : Integer;
   Order             : Array[1..MAX_RESLIST] Of Integer;
+  OrdLx             : Array[0..MAX_RESLIST - 1] Of Integer;
   Tmp               : Integer;
   F                 : File;
   OutSize           : LongInt;
@@ -11861,6 +13616,38 @@ Begin
     BindErr('Programme introuvable : ' + ExeName);
     Exit;
   End;
+  { demande 276 : executable LX (OS/2 2.x, Warp), avec ou sans talon MZ }
+  Pe := -1;
+  If (ESize >= 64) And (PW(E, 0) = $5A4D) Then Pe := PL(E, $3C)
+  Else If (ESize >= $C4) And (PW(E, 0) = $584C) Then Pe := 0;
+  If (Pe >= 0) And (Pe + $C4 <= ESize) And (PW(E, Pe) = $584C) Then
+  Begin
+    For K := 1 To RlCount Do Order[K] := K;
+    For K := 1 To RlCount - 1 Do
+      For J := K + 1 To RlCount Do
+        If (RlType[Order[J]] < RlType[Order[K]]) Or
+           ((RlType[Order[J]] = RlType[Order[K]]) And (RlId[Order[J]] < RlId[Order[K]])) Then
+        Begin
+          Tmp := Order[K];
+          Order[K] := Order[J];
+          Order[J] := Tmp;
+        End;
+    For K := 1 To RlCount - 1 Do
+      If (RlType[Order[K]] = RlType[Order[K + 1]]) And (RlId[Order[K]] = RlId[Order[K + 1]]) Then
+      Begin
+        BindErr('Ressource en double : type ' + IntToStr(RlType[Order[K]]) + ', numero ' +
+              IntToStr(RlId[Order[K]]));
+        Exit;
+      End;
+    For K := 1 To RlCount Do OrdLx[K - 1] := Order[K];
+    BindResources := BindLX(R, OrdLx, E, ESize, Pe, ResName, ExeName);
+    Exit;
+  End;
+  If (Pe >= 0) And (Pe + 2 <= ESize) And (PW(E, Pe) = $454E) Then
+  Begin
+    BindErr(ExeName + ' est un executable NE (OS/2 1.x) : la liaison accepte les PE et les LX');
+    Exit;
+  End;
   { en-tete PE }
   If (ESize < 64) Or (PW(E, 0) <> $5A4D) Then
   Begin
@@ -11870,8 +13657,7 @@ Begin
   Pe := PL(E, $3C);
   If (Pe <= 0) Or (Pe + 248 > ESize) Or (PL(E, Pe) <> $00004550) Then
   Begin
-    BindErr(ExeName + ' n''est pas un PE (seuls les PE d''OS2PC peuvent etre lies ; ' +
-          'pas les LX ni les NE)');
+    BindErr(ExeName + ' n''est ni un PE ni un LX (pas les NE d''OS/2 1.x)');
     Exit;
   End;
   NSec := PW(E, Pe + 6);

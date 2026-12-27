@@ -655,6 +655,14 @@ IF NOT EXIST ..\BUILD\CD\RC\RCDEMO.EXE GOTO ERREUR
 CD ..\BUILD\CD\RC
 ..\..\RCHOTE RCDEMO.RC RCDEMO.EXE > NUL
 CD ..\..\..\KERNEL
+REM LXDEMO.EXE (demande 276) : executable LX compile par OS2PC -COS2LX ; RC
+REM lie ses ressources (ASSOCTABLE, macros, BITMAP et FONT de Windows
+REM converties au format d'OS/2...) dans un objet de ressources du LX
+..\BUILD\OS2PC -Q -COS2LX ..\IMAGE\RC\LXDEMO.PAS ..\BUILD\CD\RC\LXDEMO.EXE
+IF NOT EXIST ..\BUILD\CD\RC\LXDEMO.EXE GOTO ERREUR
+CD ..\BUILD\CD\RC
+..\..\RCHOTE LXDEMO.RC LXDEMO.EXE > NUL
+CD ..\..\..\KERNEL
 REM Dossier Developer Kit : assembleurs de DEV-COOLS a la racine (compiles
 REM avec les commandes) : ML, ASM68, ASM8080, ASMZ80, ASM6502, ASMZ8000,
 REM OS9ASM, ASM430, ASM89, ASMPCODE et ASMARM ; exemples IMAGE\ASMDEV dans
