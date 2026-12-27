@@ -474,6 +474,11 @@ Const
   { Rust Developer : EDI du compilateur RUSTC (Developer Kit) : fenetre
     d'editeur et plaque rouille portant une roue dentee }
   IC_RUSTDEV = 262;
+  { TypeScript Developer : EDI du compilateur TSC (Zero TypeScript,
+    Developer Kit) : fenetre d'editeur et carre bleu aux lettres TS
+    blanches ; numero pris a l'ecart de la suite pour ne pas croiser un
+    objet ajoute en meme temps }
+  IC_TSDEV = 612;
   { Configuration du systeme : Clavier (carnet : disposition du clavier
     dessinee, minutage de la repetition) ; numeros pris a l'ecart de la
     suite pour ne pas croiser un objet ajoute en meme temps }
@@ -24383,6 +24388,11 @@ Begin
           Windows et DOS), projets Cargo.toml, exemples dans C:\RUST }
         If FileExists('C:\RUSTDEV.EXE') Then
           Dummy := NewItem(V, IC_RUSTDEV, OB_GAME, 'Rust Developer', 'C:\RUSTDEV.EXE');
+        { TypeScript Developer : EDI du compilateur TypeScript (TSC.EXE :
+          JavaScript, ou executables OS/2, Windows et DOS), exemples dans
+          C:\TS }
+        If FileExists('C:\TSDEV.EXE') Then
+          Dummy := NewItem(V, IC_TSDEV, OB_GAME, 'TypeScript Developer', 'C:\TSDEV.EXE');
         { Vitrine Studio : solutions .SLN, generation par CSC et CPPC, Git ;
           solution d'exemple dans C:\VITRINE }
         If FileExists('C:\DEVENV.EXE') Then
@@ -28677,6 +28687,26 @@ Begin
         GBox(Hps, X + 16, Y + 5, X + 24, Y + 11, CLR_BLACK, DRO_FILL);
         GBox(Hps, X + 17, Y + 6, X + 23, Y + 10, CLR_YELLOW, DRO_FILL);
         GBox(Hps, X + 19, Y + 7, X + 21, Y + 9, CLR_BROWN, DRO_FILL);
+      End;
+    IC_TSDEV :
+      Begin
+        { fenetre d'editeur (titre bleu, lignes de code colorees) et, devant,
+          carre bleu de TypeScript aux lettres TS blanches }
+        FBox(Hps, X + 1, Y + 6, X + 22, Y + 28, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 21, Y + 27, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 4, Y + 20, X + 9, Y + 20, CLR_DARKBLUE);
+        GLn(Hps, X + 11, Y + 20, X + 15, Y + 20, CLR_DARKCYAN);
+        GLn(Hps, X + 6, Y + 17, X + 9, Y + 17, CLR_DARKRED);
+        FBox(Hps, X + 11, Y + 1, X + 31, Y + 18, CLR_BLUE, CLR_BLACK);
+        { T }
+        GBox(Hps, X + 13, Y + 13, X + 19, Y + 14, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 15, Y + 3, X + 16, Y + 14, CLR_WHITE, DRO_FILL);
+        { S }
+        GBox(Hps, X + 21, Y + 13, X + 28, Y + 14, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 21, Y + 8, X + 22, Y + 14, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 21, Y + 8, X + 28, Y + 9, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 27, Y + 3, X + 28, Y + 9, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 21, Y + 3, X + 28, Y + 4, CLR_WHITE, DRO_FILL);
       End;
     IC_COBOLDEV :
       Begin

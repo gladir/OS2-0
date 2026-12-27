@@ -711,6 +711,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Rust Developer (dossier Developer Kit du bureau) : EDI multifenêtre du Rust (coloration, retrait automatique, structure du fichier, aller à la définition, modules, projets Cargo.toml et .RSP, modèles, exemples) aux menus d'OS/2, qui appelle RUSTC.EXE sans bloquer le bureau.</td>
 		</tr>
 		<tr>
+			<td><b>TSC.PAS</b></td>
+			<td>TSC (commande TSC, dossier Developer Kit) : compilateur TypeScript « Zero TypeScript » écrit en un seul fichier Pascal, compilé par OS2PC, compatible avec tsc 5.9 (options --target, --outDir, --noEmit, --noCheck, --watch, --init, --declaration, --sourceMap, --version, -p, tsconfig.json) : analyse, liaison et vérification des types (TS2322, TS2345...), JavaScript ES3 à ESNext (CommonJS ou modules ES), .d.ts et .js.map ; avec --platform os2|win|dos, traduction en code natif (exécutables LX, PE ou MZ, par l'arrière du compilateur Modula-2 de COBOLC/MODULA2C et une bibliothèque d'exécution JavaScript intégrée). Exemples IMAGE/TS (C:\TS).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/TSDEV.PAS</b></td>
+			<td>TypeScript Developer (dossier Developer Kit du bureau) : EDI multifenêtre du TypeScript (coloration TypeScript, JavaScript, JSON et Markdown, retrait automatique, modèles, projets tsconfig.json et package.json) aux menus d'OS/2, qui appelle TSC.EXE (cible JavaScript ES5 à ESNext, OS/2, Windows ou DOS ; options --declaration, --sourceMap, --strict, --noEmit, --noCheck, --outDir), NODE.EXE et NPM.EXE dans un pseudo-terminal sans bloquer le bureau ; messages de tsc cliquables, compiler et exécuter (Ctrl+F9), tsc --init, tsc --watch.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/DEVENV.PAS</b></td>
 			<td>Vitrine Studio (dossier Developer Kit du bureau) : environnement de développement dans l'esprit de Visual Studio 2022, aux menus d'OS/2 : vraies solutions .SLN et projets .CSPROJ / .VCXPROJ, Explorateur de solutions, éditeur à onglets, Liste d'erreurs, génération par Zero C# (CSC.EXE) et CPPC.EXE sans bloquer le bureau, Git par GIT.EXE. Solution d'exemple IMAGE/VITRINE (C:\VITRINE).</td>
 		</tr>
@@ -781,6 +789,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>IMAGE/NODEJS/*.JS</b></td>
 			<td>Exemples de Zero Node.js installés dans C:\NODEJS (BONJOUR, ASYNC, CLASSES, ERREUR, EVENEMNT, LIREFICH, MATH, QUESTION, SERVEUR, TESTS).</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/TS/*</b></td>
+			<td>Exemples de TSC et de TypeScript Developer installés dans C:\TS : BONJOUR, CLASSES, GENERIQ, ENUMS, INTERFAC, EXCEPT, CALCUL (avec le module OUTILS), ERREURS (erreurs de types volontaires) et TSCONFIG.JSON (projet des sept programmes).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/SOLDERUN.PAS</b></td>

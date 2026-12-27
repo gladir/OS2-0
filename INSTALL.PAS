@@ -9216,6 +9216,10 @@ Begin
           { dossier Developer Kit : compilateur Rust (RUSTC) et son EDI
             Rust Developer (RUSTDEV) ; exemples .RS dans C:\RUST }
           (U = 'RUSTC.EXE') Or (U = 'RUSTDEV.EXE') Or
+          { dossier Developer Kit : compilateur TypeScript (TSC, Zero
+            TypeScript : JavaScript ou executables OS/2, Windows et DOS) et
+            son EDI TypeScript Developer (TSDEV) ; exemples .TS dans C:\TS }
+          (U = 'TSC.EXE') Or (U = 'TSDEV.EXE') Or
           { dossier Developer Kit : Vitrine Studio (solutions .SLN, exemple
             dans C:\VITRINE) et Vitrine Studio Code (CODE ., exemple dans
             C:\VSCODE) }

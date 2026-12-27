@@ -1162,6 +1162,20 @@ Exemples TCPP "$ROOT"/IMAGE/TCPP/*
 echo "== Rust Developer (OS2PC : APPS/RUSTDEV.PAS, EDI de RUSTC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/RUSTDEV.PAS" "$W/cd/RUSTDEV.EXE" > "$W/RUSTDEV.log" 2>&1 || { cat "$W/RUSTDEV.log"; exit 1; }
 Exemples RUST "$ROOT"/IMAGE/RUST/*
+# Dossier Developer Kit : TSC (TSC.PAS de la racine, compile par la boucle des
+# *.PAS), compilateur TypeScript "Zero TypeScript" compatible tsc 5.9 (tsc
+# programme.ts, --target, --outDir, --noEmit, --noCheck, --watch, --init,
+# --declaration, --sourceMap, --version, tsconfig.json) : il produit le
+# JavaScript (ES3 a ESNext, CommonJS ou modules ES) et, avec --platform
+# os2|win|dos, traduit le programme en code natif (executables LX, PE console
+# ou MZ ecrits par lui-meme, sans moteur JavaScript). TypeScript Developer
+# (APPS/TSDEV.PAS) est son EDI MDI (coloration TypeScript, cible et options de
+# compilation, messages de tsc cliquables, compiler et executer) : il lance
+# TSC.EXE, NODE.EXE et NPM.EXE dans un pseudo-terminal, sans geler le bureau.
+# Exemples IMAGE/TS (.TS et TSCONFIG.JSON) dans C:\TS
+echo "== TypeScript Developer (OS2PC : APPS/TSDEV.PAS, EDI de TSC.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/TSDEV.PAS" "$W/cd/TSDEV.EXE" > "$W/TSDEV.log" 2>&1 || { cat "$W/TSDEV.log"; exit 1; }
+Exemples TS "$ROOT"/IMAGE/TS/*
 # Dossier Developer Kit : Vitrine Studio (APPS/DEVENV.PAS), environnement de
 # developpement dans l'esprit de Visual Studio 2022 : solutions .SLN et projets
 # .CSPROJ/.VCXPROJ reels, editeur a onglets (coloration C#, C++, XML),

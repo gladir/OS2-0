@@ -2435,6 +2435,10 @@ Begin
     { source ou projet Rust : Rust Developer (EDI de RUSTC) }
     Else If ((X = 'RS') Or (X = 'RSP')) And
             (AppPath('RUSTDEV.EXE') <> '') Then A := AppPath('RUSTDEV.EXE')
+    { source TypeScript (.TS, .MTS, .CTS, .TSX) : TypeScript Developer (EDI
+      de TSC) }
+    Else If ((X = 'TS') Or (X = 'MTS') Or (X = 'CTS') Or (X = 'TSX')) And
+            (AppPath('TSDEV.EXE') <> '') Then A := AppPath('TSDEV.EXE')
     { programme Logo : Logo (interpreteur a tortue de DEV-COOLS) }
     Else If (X = 'LGO') And (AppPath('LOGO.EXE') <> '') Then A := AppPath('LOGO.EXE')
     { programme de l'Atari ST : l'emulateur Atari ST en fenetre ouvre le
