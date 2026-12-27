@@ -13186,11 +13186,23 @@ End;
   decalage des articles, cMti) ; article : afStyle, afAttribute, id,
   texte (sauf MIS_SEPARATOR/MIS_BITMAP/MIS_OWNERDRAW), puis le modele du
   sous-menu (MIS_SUBMENU). Rend la taille du modele. }
+{ Trois formes de gabarit : celle des programmes d'OS2-Zero (USHORT cb,
+  0, nombre d'elements, elements), la version 1 (cb, version, codepage,
+  offset, nombre), et celle du RC d'IBM (ressource MENU d'un .RES d'OS/2,
+  ecrite par RC.EXE) : ULONG cb, USHORT codepage, USHORT classe (4),
+  USHORT nombre d'elements, puis les elements ; le texte y suit tout
+  element qui n'est pas MIS_SEPARATOR }
 Function ParseMenu(I, P : LongInt) : LongInt;
-Var Cb, N, Off, K, St, At, Id, S, J, Sz : LongInt; T : String;
+Var Cb, N, Off, K, St, At, Id, S, J, Sz : LongInt; T : String; Ibm : Boolean;
 Begin
   Cb := RdW(P);
-  If RdW(P + 2) = 0 Then
+  Ibm := (RdW(P + 2) = 0) And (RdW(P + 6) = 4) And (Cb >= 10) And
+         ((RdW(P + 4) = 0) Or (RdW(P + 4) >= 256));
+  If Ibm Then
+  Begin
+    N := RdW(P + 8); Off := 10;
+  End
+  Else If RdW(P + 2) = 0 Then
   Begin
     N := RdW(P + 4); Off := 6;
   End
@@ -13206,7 +13218,8 @@ Begin
     St := RdW(P + Off); At := RdW(P + Off + 2); Id := RdW(P + Off + 4);
     Off := Off + 6;
     T := '';
-    If (St And (MIS_SEPARATOR Or 2 Or 8)) = 0 Then
+    If ((Not Ibm) And ((St And (MIS_SEPARATOR Or 2 Or 8)) = 0)) Or
+       (Ibm And ((St And MIS_SEPARATOR) = 0)) Then
     Begin
       T := GetZ(P + Off);
       Off := Off + Length(T) + 1;
@@ -13419,9 +13432,19 @@ End;
   DLGTITEM de 30 octets : fsItemStatus, cChildren, cchClassName,
   offClassName, cchText, offText, flStyle, x, y, cx, cy, id,
   offPresParams, offCtlData) et ses enfants ; unites de dialogue : 2 pels }
+Var
+  DlgFromRes : Boolean;   { modele lu dans les ressources (WinLoadDlg) }
+  { cadres de groupe (SS_GROUPBOX) d'un modele lu dans les ressources :
+    places sous leurs freres une fois le dialogue cree. Un modele du RC
+    d'OS/2 donne le GROUPBOX avant les controles qu'il entoure ; cree le
+    premier, il serait au-dessus d'eux et les cacherait }
+  DlgGroups : Array[0..31] Of LongInt;
+  DlgNGroups : LongInt;
+
 Function DlgCreate(T : LongInt; Var Idx : LongInt; HPar, HOwn : LongInt; Top : Boolean) : LongInt;
 Var A, NCh, Cls, Txt, St, Id, PP, Ctl, H, K, HD : LongInt;
     CBuf, TBuf : Array[0..259] Of Byte;
+    FrData : Array[0..11] Of Byte;
 Begin
   A := T + RdW(T + 6) + Idx * 30;
   Inc(Idx);
@@ -13444,8 +13467,26 @@ Begin
   PP := 0; Ctl := 0;
   If (RdW(A + 26) <> $FFFF) And (RdW(A + 26) <> 0) Then PP := T + RdW(A + 26);
   If (RdW(A + 28) <> $FFFF) And (RdW(A + 28) <> 0) Then Ctl := T + RdW(A + 28);
+  { cadre (DIALOG, FRAME) d'un modele du RC d'OS/2 : les donnees du
+    controle sont les FCF_* sur 4 octets ; le cadre attend un FRAMECDATA
+    (cb 10, flCreateFlags, hmodResources, idResources) }
+  If (Ctl <> 0) And (Cls = LongInt($FFFF0001)) And
+     (DlgFromRes Or ((RdW(Ctl) <> 10) And (RdW(Ctl) <> 12))) Then
+  Begin
+    WrW(LongInt(@FrData), 10);
+    WrL(LongInt(@FrData) + 2, RdL(Ctl));
+    WrW(LongInt(@FrData) + 6, 0);
+    WrW(LongInt(@FrData) + 8, 0);
+    Ctl := LongInt(@FrData);
+  End;
   H := WinCreateWindow(HPar, Cls, Txt, St, RdSW(A + 16) * 2, RdSW(A + 18) * 2, RdSW(A + 20) * 2, RdSW(A + 22) * 2,
                        HOwn, HWND_BOTTOM, Id, Ctl, PP);
+  If DlgFromRes And (Not Top) And (H <> 0) And (Cls = LongInt($FFFF0005)) And
+     ((St And $3F) = SS_GROUPBOX) And (DlgNGroups < 32) Then
+  Begin
+    DlgGroups[DlgNGroups] := H;
+    Inc(DlgNGroups);
+  End;
   If Top Then HD := H Else HD := HOwn;
   { boucle While : la borne d'un For d'OS2PC n'est pas reentrante }
   K := 1;
@@ -13468,7 +13509,13 @@ Begin
     Exit;
   End;
   Idx := 0;
+  DlgNGroups := 0;
   H := DlgCreate(T, Idx, HPar, HOwn, True);
+  While DlgNGroups > 0 Do
+  Begin
+    Dec(DlgNGroups);
+    If WIdx(DlgGroups[DlgNGroups]) > 1 Then ZBottom(WIdx(DlgGroups[DlgNGroups]));
+  End;
   I := WIdx(H);
   If I < 2 Then Exit;
   WFlags[I] := WFlags[I] Or 4;
@@ -13497,7 +13544,12 @@ Begin
     SetErr(PMERR_RESOURCE_NOT_FOUND);
     WinLoadDlg := 0;
   End
-  Else WinLoadDlg := WinCreateDlg(HPar, HOwn, Proc, P, PCreate);
+  Else
+  Begin
+    DlgFromRes := True;
+    WinLoadDlg := WinCreateDlg(HPar, HOwn, Proc, P, PCreate);
+    DlgFromRes := False;
+  End;
 End;
 
 { WinProcessDlg(hwndDlg) : boucle modale ; rend le resultat de
