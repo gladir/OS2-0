@@ -16427,6 +16427,14 @@ Var
     physique) ; rendus a la fin de la machine }
   VmBlkA, VmBlkK : Array[0..VmMaxBlk - 1] Of LongInt;
   VmFontBuf : LongInt;        { police 8x16 de la carte VGA (4096 octets) }
+  { police chargee par le programme DOS (INT 10h, AX=1100h/1110h) : 256
+    caracteres de 16 lignes ; en service au premier plan, en mode texte }
+  VmUFont : LongInt;
+  VmUFontOn : Boolean;
+  { police ecrite directement dans le plan 2 par les ports du VGA (comme
+    le fait MonsterBook) : au premier plan, dans la carte (relue en
+    quittant la session) ; a l'arriere-plan, dans GfxScratch }
+  VmFontDirty, VmFontBg : Boolean;
   VmCwdBuf : Array[0..259] Of Byte;
 
 { ------------------------------------------------------------------ }
@@ -16462,6 +16470,7 @@ Begin
   For I := 0 To MaxTasks - 1 Do TkEsp0[I] := 0;
   VmOn := False; VmTask := -1; VmSess := -1; VmPid := -1;
   VmHeapOwn := 0;
+  VmUFont := 0; VmUFontOn := False; VmFontDirty := False; VmFontBg := False;
   For I := 0 To VmMaxBlk - 1 Do VmBlkA[I] := 0;
 End;
 
@@ -18345,12 +18354,168 @@ Begin
   End;
 End;
 
+{ Ecrire une police de 256 caracteres de 16 lignes (Src, 4096 octets)
+  dans le generateur de caracteres de la carte VGA (plan 2, 32 octets
+  par caractere), puis rendre la carte au mode texte couleur. A appeler
+  seulement quand la carte est en mode texte (session texte au premier
+  plan) : en mode graphique, le plan 2 est une partie de l'image. }
+Procedure VgLoadFont(Src : LongInt);
+Var C, R : LongInt;
+Begin
+  If Src = 0 Then Exit;
+  asm
+    cli
+  end;
+  Port[$3C4] := 2; Port[$3C5] := 4;
+  Port[$3C4] := 4; Port[$3C5] := 7;
+  Port[$3CE] := 4; Port[$3CF] := 2;
+  Port[$3CE] := 5; Port[$3CF] := 0;
+  Port[$3CE] := 6; Port[$3CF] := 0;
+  For C := 0 To 255 Do
+  Begin
+    For R := 0 To 15 Do Mem[0:$A0000 + C * 32 + R] := Mem[0:Src + C * 16 + R];
+    For R := 16 To 31 Do Mem[0:$A0000 + C * 32 + R] := 0;
+  End;
+  Port[$3C4] := 2; Port[$3C5] := 3;
+  Port[$3C4] := 4; Port[$3C5] := 3;
+  Port[$3CE] := 4; Port[$3CF] := 0;
+  Port[$3CE] := 5; Port[$3CF] := $10;
+  Port[$3CE] := 6; Port[$3CF] := $0E;
+  asm
+    sti
+  end;
+End;
+
+{ Lire le generateur de caracteres de la carte VGA (plan 2) dans Dst
+  (256 caracteres de 16 lignes), puis rendre la carte au mode texte
+  couleur (comme VmGrabFont) }
+Procedure VgReadFont(Dst : LongInt);
+Var C, R : LongInt;
+Begin
+  If Dst = 0 Then Exit;
+  asm
+    cli
+  end;
+  Port[$3C4] := 2; Port[$3C5] := 4;
+  Port[$3C4] := 4; Port[$3C5] := 7;
+  Port[$3CE] := 4; Port[$3CF] := 2;
+  Port[$3CE] := 5; Port[$3CF] := 0;
+  Port[$3CE] := 6; Port[$3CF] := 0;
+  For C := 0 To 255 Do
+    For R := 0 To 15 Do Mem[0:Dst + C * 16 + R] := Mem[0:$A0000 + C * 32 + R];
+  Port[$3C4] := 2; Port[$3C5] := 3;
+  Port[$3C4] := 4; Port[$3C5] := 3;
+  Port[$3CE] := 4; Port[$3CF] := 0;
+  Port[$3CE] := 5; Port[$3CF] := $10;
+  Port[$3CE] := 6; Port[$3CF] := $0E;
+  asm
+    sti
+  end;
+End;
+
+{ Ecriture du registre 2 du sequenceur (masque des plans) par le
+  programme DOS en mode texte (VmOut) : 4 = plan 2 seul, debut d'un
+  chargement de police par les ports (SetMatrix de MonsterBook : SR2=4,
+  SR4=7, GR4=2, GR5=0, GR6=4, puis A000:caractere*32) ; une autre valeur
+  le termine. Au premier plan, la carte recoit directement les
+  caracteres : on note seulement qu'il faudra les relire en quittant la
+  session. A l'arriere-plan, la fenetre A0000h de la machine est
+  GfxScratch : on y met d'abord la police courante (les caracteres que
+  le programme n'ecrit pas restent justes), et a la fin on la reprend
+  dans VmUFont. }
+Procedure VmFontSeq(V : LongInt);
+Var C, R, Src : LongInt;
+Begin
+  If VmGfx Or (VmFontBuf = 0) Then Exit;
+  If V = 4 Then
+  Begin
+    If VmIsFg Then VmFontDirty := True
+    Else If Not VmFontBg And (GfxScratch <> 0) Then
+    Begin
+      If VmUFontOn And (VmUFont <> 0) Then Src := VmUFont Else Src := VmFontBuf;
+      For C := 0 To 255 Do
+        For R := 0 To 31 Do
+          If R < 16 Then Mem[0:GfxScratch + C * 32 + R] := Mem[0:Src + C * 16 + R]
+          Else Mem[0:GfxScratch + C * 32 + R] := 0;
+      VmFontBg := True;
+    End;
+  End
+  Else If VmFontBg Then
+  Begin
+    VmFontBg := False;
+    If VmUFont = 0 Then VmUFont := KAlloc(4096);
+    If VmUFont = 0 Then Exit;
+    For C := 0 To 255 Do
+      For R := 0 To 15 Do Mem[0:VmUFont + C * 16 + R] := Mem[0:GfxScratch + C * 32 + R];
+    VmUFontOn := True;
+  End;
+End;
+
+{ INT 10h AH=11h, chargement de police (AL = 00h, 10h : police du
+  programme ; 01h, 02h, 04h, 11h, 12h, 14h : police de la ROM). Les
+  caracteres sont gardes dans VmUFont (cellule de 16 lignes : une police
+  de moins de 16 lignes est completee de lignes vides) et la carte les
+  recoit tout de suite si la machine est au premier plan, en mode texte ;
+  DoSwitch les remet a chaque retour a la session (VmSwitchIn) et rend la
+  police d'OS2-Zero en la quittant (VmSwitchOut). Le nombre de lignes de
+  l'ecran ne change pas (cellule de 16 lignes, 25 lignes). }
+Procedure VmLoadFont(AL : LongInt);
+Var Src, N, First, H, C, R : LongInt;
+Begin
+  If VmFontBuf = 0 Then Exit;
+  If VmUFont = 0 Then VmUFont := KAlloc(4096);
+  If VmUFont = 0 Then Exit;
+  If Not VmUFontOn Then MoveMem(VmFontBuf, VmUFont, 4096);
+  If (AL = $00) Or (AL = $10) Then
+  Begin
+    { ES:BP table, CX caracteres, DX premier, BH octets par caractere,
+      BL bloc (seul le bloc 0 est affiche) }
+    If VRL(fEbx) <> 0 Then Exit;
+    Src := VmPtr(fEs, fEbp);
+    N := VR(fEcx); First := VR(fEdx) And $FF;
+    H := VRH(fEbx); If H = 0 Then H := 16;
+    If H > 32 Then H := 32;
+    For C := 0 To N - 1 Do
+    Begin
+      If First + C > 255 Then Break;
+      For R := 0 To 15 Do
+        If R < H Then Mem[0:VmUFont + (First + C) * 16 + R] := Mem[0:Src + C * H + R]
+        Else Mem[0:VmUFont + (First + C) * 16 + R] := 0;
+    End;
+    VmUFontOn := True;
+  End
+  Else If AL In [$01, $02, $04, $11, $12, $14] Then
+  Begin
+    If VRL(fEbx) <> 0 Then Exit;
+    MoveMem(VmFontBuf, VmUFont, 4096);
+    VmUFontOn := False;
+  End
+  Else Exit;
+  If VmIsFg And Not VmGfx And Not VgHwGfx Then
+  Begin
+    If VmUFontOn Then VgLoadFont(VmUFont) Else VgLoadFont(VmFontBuf);
+  End;
+End;
+
 { Quitter la session de la machine (DoSwitch, pages du noyau, carte au
   premier plan) : l'ecran graphique est sauve, la carte revient au
   texte }
 Procedure VmSwitchOut;
 Var P, I : LongInt;
 Begin
+  { police du programme DOS en mode texte : relue de la carte si le
+    programme l'a ecrite par les ports, puis celle d'OS2-Zero revient }
+  If VmOn And VmFontDirty And Not VgHwGfx And Not VmGfx Then
+  Begin
+    VmFontDirty := False;
+    If VmUFont = 0 Then VmUFont := KAlloc(4096);
+    If VmUFont <> 0 Then
+    Begin
+      VgReadFont(VmUFont);
+      VmUFontOn := True;
+    End;
+  End;
+  If VmOn And VmUFontOn And Not VgHwGfx Then VgLoadFont(VmFontBuf);
   If Not VmOn Or Not VgHwGfx Then Exit;
   If VgSave = 0 Then VgSave := PAlloc(4 * 65536 + 4096);
   If VgSave <> 0 Then
@@ -18407,6 +18572,8 @@ Begin
   End
   Else
   Begin
+    { police chargee par le programme DOS (INT 10h AH=11h) }
+    If VmUFontOn Then VgLoadFont(VmUFont);
     { curseur : BDA de la machine (memoire physique) }
     Pg := Mem[0:VmRamPhys + $462] And 7;
     P := Pg * 2048 + Mem[0:VmRamPhys + $451 + Pg * 2] * 80 + Mem[0:VmRamPhys + $450 + Pg * 2];
@@ -18506,6 +18673,13 @@ End;
 Procedure VmSetMode(M : LongInt);
 Var I : LongInt;
 Begin
+  { changement de mode : la police de la ROM revient (comme le BIOS) }
+  If VmUFontOn Or VmFontDirty Then
+  Begin
+    VmUFontOn := False; VmFontDirty := False;
+    If VmIsFg And Not VgHwGfx Then VgLoadFont(VmFontBuf);
+  End;
+  VmFontBg := False;
   Mem[0:VmBda($49)] := M And $7F;
   VmGfx := Not ((M And $7F) In [0..3, 7]);
   If (M And $7F) In [0, 1] Then MemW[0:VmBda($4A)] := 40
@@ -18699,7 +18873,8 @@ Begin
       End;
     End;
     $11 :
-      If AL = $30 Then
+      If AL In [$00, $01, $02, $04, $10, $11, $12, $14] Then VmLoadFont(AL)
+      Else If AL = $30 Then
       Begin
         { polices : 0 INT 1Fh, 1 INT 43h, 2 8x14, 3 et 4 8x8, 6 8x16 }
         VSeg(fEs, VmBios);
@@ -23464,6 +23639,8 @@ Procedure VmOut(Pt, V : LongInt);
 Var P : LongInt;
 Begin
   V := V And $FF;
+  { police chargee par les ports du VGA (plan 2) en mode texte }
+  If (Pt = $3C5) And ((VgSeqI And 7) = 2) Then VmFontSeq(V);
   If VmIsFg Then
   Begin
     { carte VGA et haut-parleur (canal 2 de la minuterie, port 61h) }
@@ -26572,6 +26749,15 @@ Begin
   VmFreeAll;
   VmHeapOwn := 0;
   VmGfx := False;
+  { police du programme DOS : celle d'OS2-Zero revient (session texte au
+    premier plan seulement : en mode graphique, le plan 2 est l'image) }
+  If VmUFontOn Or VmFontDirty Then
+  Begin
+    VmUFontOn := False; VmFontDirty := False;
+    If (FgSess >= 0) And (FgSess < MaxSess) And (SMode[FgSess] = 0) And Not VgHwGfx Then
+      VgLoadFont(VmFontBuf);
+  End;
+  VmFontBg := False;
   If VmTask >= 0 Then TkEsp0[VmTask] := 0;
   VmOn := False;
   VmTask := -1;
