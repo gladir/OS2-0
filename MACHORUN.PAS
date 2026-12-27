@@ -3,7 +3,9 @@
   @website(https://www.gladir.com/os2-0)
   @abstract(Target: OS2PC -COS2)
   @description: MACHORUN - couche macOS d'OS2-Zero : execute un programme
-  macOS en mode console (Mach-O 64 bits x86-64 et arm64, demande 240).
+  macOS en mode console (Mach-O 64 bits x86-64 et arm64, demande 240),
+  et les programmes ELF aarch64 statiques de Linux et d'Android
+  (demande 262).
 }
 
 { MACHORUN fait pour les programmes macOS ce que ELFRUN fait pour les
@@ -145,6 +147,29 @@
   Fautes : "Segmentation fault: 11" (code 139), "Illegal instruction: 4"
   (132), "Floating point exception: 8" (136), "Trace/BPT trap: 5" (133),
   "Abort trap: 6" (134), comme le shell de macOS.
+
+  Programmes Android et Linux arm64 (demande 262)
+  -----------------------------------------------
+  MACHORUN execute aussi un executable ELF 64 bits aarch64 (EM_AARCH64)
+  statique : ET_EXEC, ou PIE ET_DYN sans interpreteur comme ceux de
+  CPPC /T:ANDROID64 (place a 400000h, relogements R_AARCH64_RELATIVE de
+  PT_DYNAMIC appliques). Un programme dynamique (PT_INTERP, bionic ou
+  glibc) est refuse avec un message. Le processeur arm64 est le meme ;
+  la pile initiale est celle de Linux (argc, argv, envp, auxv avec
+  AT_PHDR, AT_PAGESZ, AT_ENTRY, AT_RANDOM...) et les appels systeme sont
+  ceux de Linux aarch64 (SVC #0, numero dans X8, -errno dans X0) :
+  read 63, write 64, openat 56, close 57, lseek 62, exit 93,
+  exit_group 94, unlinkat 35, faccessat 48, renameat 38, renameat2 276,
+  mkdirat 34, chdir 49, dup 23, dup3 24, fcntl 25, readv 65, writev 66,
+  pread64 67, pwrite64 68, truncate 45, ftruncate 46, newfstatat 79 et
+  fstat 80 (struct stat de Linux, 128 octets), getdents64 61, ioctl 29
+  (TCGETS, TCSETS, TIOCGWINSZ, FIONREAD), gettimeofday 169,
+  clock_gettime 113, nanosleep 101, clock_nanosleep 115, brk 214,
+  mmap 222, munmap 215, uname 160 (aarch64), getcwd 17, getrandom 278,
+  execve 221, getpid, getuid... (2000 : l'utilisateur shell d'Android) ;
+  les autres rendent -ENOSYS. Le chargeur du noyau confie un ELF a
+  ELFRUN (Linux x86) : un programme Android se lance par MACHORUN
+  programme arguments (Zero Turbo C++ le fait pour Ctrl+F9).
 
   Le meme source se compile avec Free Pascal sous Linux (essais : les
   fonctions de fichiers sont alors faites par l'unite BaseUnix), ce qui
@@ -12263,9 +12288,311 @@ End;
 { ---------------------------------------------------------------- }
 { Appels systeme (SVC #80h)                                          }
 { ---------------------------------------------------------------- }
+{ ---------------------------------------------------------------- }
+{ Programmes ELF aarch64 de Linux et d'Android (demande 262) : SVC #0 }
+{ avec le numero de Linux aarch64 dans X8 (table generique),         }
+{ arguments X0 a X5, resultat ou -errno (numeros de Linux) dans X0.  }
+{ Les appels qui ont un equivalent BSD passent par DoSyscall          }
+{ (numeros, AT_FDCWD -100 -> -2, drapeaux de open et de unlinkat     }
+{ convertis) ; stat, getdents64, termios, horloges, brk, uname...    }
+{ sont faits ici avec les structures de Linux aarch64.                }
+{ ---------------------------------------------------------------- }
+
+Var
+  LinuxAbi : Boolean;          { programme ELF aarch64 (Linux, Android) }
+  LxBrkBase, LxBrkCur, LxScratch : LongWord;
+
+{ errno de macOS (celui de MACHORUN) -> errno de Linux }
+Function LxErrno(E : Int64) : Int64;
+Begin
+  Case E Of
+    35 : LxErrno := 11;          { EAGAIN }
+    36 : LxErrno := 115;         { EINPROGRESS }
+    62 : LxErrno := 40;          { ELOOP }
+    63 : LxErrno := 36;          { ENAMETOOLONG }
+    66 : LxErrno := 39;          { ENOTEMPTY }
+    78 : LxErrno := 38;          { ENOSYS }
+  Else
+    LxErrno := E;
+  End;
+End;
+
+{ resultat interne (negatif : -errno de macOS) -> resultat de Linux }
+Function LxRes(R : Int64) : Int64;
+Begin
+  If (R < 0) And (R >= -4095) Then LxRes := -LxErrno(-R) Else LxRes := R;
+End;
+
+{ appel BSD de DoSyscall ; rend le resultat a la facon de Linux }
+Function LxBsd(N : LongInt; A1, A2, A3, A4, A5, A6 : Int64) : Int64;
+Begin
+  C.Q[0] := $2000000 + N;
+  C.Q[7] := A1; C.Q[6] := A2; C.Q[2] := A3; C.Q[10] := A4; C.Q[8] := A5; C.Q[9] := A6;
+  RFl := 0; FOp := FL_NONE;
+  DoSyscall;
+  MatFlags;
+  If (RFl And F_CF) <> 0 Then LxBsd := -LxErrno(C.Q[0]) Else LxBsd := C.Q[0];
+End;
+
+{ repertoire des appels ...at : AT_FDCWD de Linux (-100) -> celui de macOS (-2) }
+Function LxDir(D : Int64) : Int64;
+Begin
+  If LongInt(D) = -100 Then LxDir := -2 Else LxDir := D;
+End;
+
+{ struct stat de macOS (144 octets, dans LxScratch) -> struct stat de
+  Linux aarch64 (128 octets) }
+Procedure LxStatOut(A : LongWord);
+Var S : LongWord;
+Begin
+  S := LxScratch;
+  FillGuest(A, 0, 128);
+  WrQ(A, RdD(S));                          { st_dev }
+  WrQ(A + 8, RdQ(S + 8));                  { st_ino }
+  WrD(A + 16, RdW(S + 4));                 { st_mode }
+  WrD(A + 20, RdW(S + 6));                 { st_nlink }
+  WrD(A + 24, RdD(S + 16)); WrD(A + 28, RdD(S + 20));   { st_uid, st_gid }
+  WrQ(A + 32, RdD(S + 24));                { st_rdev }
+  WrQ(A + 48, RdQ(S + 96));                { st_size }
+  WrD(A + 56, 4096);                       { st_blksize }
+  WrQ(A + 64, (RdQ(S + 96) + 511) Div 512);   { st_blocks }
+  WrQ(A + 72, RdQ(S + 32)); WrQ(A + 80, RdQ(S + 40));   { st_atim }
+  WrQ(A + 88, RdQ(S + 48)); WrQ(A + 96, RdQ(S + 56));   { st_mtim }
+  WrQ(A + 104, RdQ(S + 64)); WrQ(A + 112, RdQ(S + 72)); { st_ctim }
+End;
+
+{ getdents64 : entrees de macOS (LxScratch) -> struct linux_dirent64
+  (d_ino 8, d_off 8, d_reclen 2, d_type 1, d_name) }
+Function LxGetdents(F : Int64; A : LongWord; Cnt : LongInt) : Int64;
+Var Used, L, RecLen, Save : LongInt; Nm : String; IsDir : Boolean;
+Begin
+  If Not FdOk(F) Then Begin LxGetdents := -9; Exit; End;
+  If Fds[F].Kind <> FK_DIR Then Begin LxGetdents := -20; Exit; End;
+  Used := 0;
+  Repeat
+    Save := Fds[F].Pos;
+    If Not DirNext(F, Nm, IsDir) Then Break;
+    L := Length(Nm);
+    RecLen := (19 + L + 1 + 7) And Not 7;
+    If Used + RecLen > Cnt Then
+    Begin
+      Fds[F].Pos := Save;
+      If Used = 0 Then Used := -22;
+      Break;
+    End;
+    FillGuest(A + LongWord(Used), 0, RecLen);
+    WrQ(A + LongWord(Used), PathIno(Fds[F].Path + '/' + Nm));
+    WrQ(A + LongWord(Used + 8), Fds[F].Pos);
+    WrW(A + LongWord(Used + 16), RecLen);
+    If IsDir Then WrB(A + LongWord(Used + 18), 4) Else WrB(A + LongWord(Used + 18), 8);
+    PutGStr(A + LongWord(Used + 19), Nm);
+    Used := Used + RecLen;
+  Until False;
+  LxGetdents := Used;
+End;
+
+{ drapeaux O_* de Linux aarch64 -> macOS (pour openat de DoSyscall) }
+Function LxMacOFlags(Fl : Int64) : Int64;
+Var R : Int64;
+Begin
+  R := Fl And 3;
+  If (Fl And $40) <> 0 Then R := R Or MO_CREAT;
+  If (Fl And $80) <> 0 Then R := R Or MO_EXCL;
+  If (Fl And $200) <> 0 Then R := R Or MO_TRUNC;
+  If (Fl And $400) <> 0 Then R := R Or MO_APPEND;
+  If (Fl And $800) <> 0 Then R := R Or MO_NONBLOCK;
+  If (Fl And $4000) <> 0 Then R := R Or MO_DIRECTORY;
+  LxMacOFlags := R;
+End;
+
+Procedure LxPutField(A : LongWord; S : String);
+Begin
+  FillGuest(A, 0, 65);
+  PutGStr(A, S);
+End;
+
+Procedure ArmLinuxSyscall;
+Var N, K : LongInt; A1, A2, A3, A4, A5, A6, R, Sec : Int64; U : LongInt; S : String; A, Lo, Hi : LongWord;
+Begin
+  N := LongInt(XR[8]);
+  A1 := XR[0]; A2 := XR[1]; A3 := XR[2]; A4 := XR[3]; A5 := XR[4]; A6 := XR[5];
+  R := 0;
+  Inc(SysCnt);
+  Case N Of
+    93, 94 : GuestExit(LongInt(A1));                         { exit, exit_group }
+    63 : R := LxRes(SysRead(A1, LongWord(A2), A3));          { read }
+    64 : R := LxRes(SysWrite(A1, LongWord(A2), A3));         { write }
+    57 : R := LxRes(SysClose(A1));                           { close }
+    62 : R := LxRes(SysLseek(A1, A2, LongInt(A3)));          { lseek }
+    56 : R := LxBsd(463, LxDir(A1), A2, LxMacOFlags(A3), A4, 0, 0);   { openat }
+    35 : Begin                                               { unlinkat }
+           If (A3 And $200) <> 0 Then K := $80 Else K := 0;
+           R := LxBsd(472, LxDir(A1), A2, K, 0, 0, 0);
+         End;
+    48, 439 : R := LxBsd(466, LxDir(A1), A2, A3, 0, 0, 0);   { faccessat, faccessat2 }
+    38 : R := LxBsd(465, LxDir(A1), A2, LxDir(A3), A4, 0, 0);    { renameat }
+    276 : If A5 <> 0 Then R := -22                           { renameat2 }
+          Else R := LxBsd(465, LxDir(A1), A2, LxDir(A3), A4, 0, 0);
+    34 : R := LxBsd(475, LxDir(A1), A2, A3, 0, 0, 0);        { mkdirat }
+    49 : R := LxBsd(12, A1, 0, 0, 0, 0, 0);                  { chdir }
+    50 : R := LxBsd(13, A1, 0, 0, 0, 0, 0);                  { fchdir }
+    23 : R := LxBsd(41, A1, 0, 0, 0, 0, 0);                  { dup }
+    24 : R := LxBsd(90, A1, A2, 0, 0, 0, 0);                 { dup3 }
+    25 : Begin                                               { fcntl }
+           If A2 = 1030 Then A2 := 67;                       { F_DUPFD_CLOEXEC }
+           R := LxBsd(92, A1, A2, A3, 0, 0, 0);
+         End;
+    65 : R := LxBsd(120, A1, A2, A3, 0, 0, 0);               { readv }
+    66 : R := LxBsd(121, A1, A2, A3, 0, 0, 0);               { writev }
+    67 : R := LxBsd(153, A1, A2, A3, A4, 0, 0);              { pread64 }
+    68 : R := LxBsd(154, A1, A2, A3, A4, 0, 0);              { pwrite64 }
+    45 : R := LxBsd(200, A1, A2, 0, 0, 0, 0);                { truncate }
+    46 : R := LxBsd(201, A1, A2, 0, 0, 0, 0);                { ftruncate }
+    221 : R := LxBsd(59, A1, A2, A3, 0, 0, 0);               { execve }
+    129 : R := LxBsd(37, A1, A2, 0, 0, 0, 0);                { kill }
+    172 : R := HPid;                                         { getpid }
+    173 : R := 1;                                            { getppid }
+    174, 175 : R := 2000;                                    { getuid, geteuid (shell d'Android) }
+    176, 177 : R := 2000;                                    { getgid, getegid }
+    178, 96 : R := HPid;                                     { gettid, set_tid_address }
+    82, 83, 52, 53, 54, 55, 88, 134, 135, 132, 226, 233, 99, 124, 98, 167 : R := 0;
+      { fsync, fdatasync, fchmod, fchmodat, fchownat, fchown, utimensat,
+        rt_sigaction, rt_sigprocmask, sigaltstack, mprotect, madvise,
+        set_robust_list, sched_yield, futex, prctl : sans effet }
+    79, 80 : Begin                                           { newfstatat, fstat }
+               If N = 80 Then R := SysFStat(A1, LxScratch)
+               Else
+               Begin
+                 S := GStr(LongWord(A2));
+                 If (S = '') And ((A4 And $1000) <> 0) Then R := SysFStat(A1, LxScratch)
+                 Else R := SysStat(AtPath(LxDir(A1), LongWord(A2)), LxScratch);
+               End;
+               If R = 0 Then
+                 If N = 80 Then LxStatOut(LongWord(A2)) Else LxStatOut(LongWord(A3));
+               R := LxRes(R);
+             End;
+    61 : R := LxRes(LxGetdents(A1, LongWord(A2), LongInt(A3)));   { getdents64 }
+    29 : Begin                                               { ioctl }
+           If Not FdOk(A1) Then R := -9
+           Else
+             Case LongWord(A2) Of
+               $5401 : If FdIsCon(A1) Then                   { TCGETS }
+                       Begin
+                         FillGuest(LongWord(A3), 0, 36);
+                         WrD(LongWord(A3), $500);            { ICRNL IXON }
+                         WrD(LongWord(A3) + 4, 5);           { OPOST ONLCR }
+                         WrD(LongWord(A3) + 8, $BF);         { CS8 CREAD B38400 }
+                         If ConRaw Then WrD(LongWord(A3) + 12, 0)
+                         Else WrD(LongWord(A3) + 12, $8A3B); { ISIG ICANON ECHO ECHOE ECHOK IEXTEN... }
+                         WrB(LongWord(A3) + 17 + 6, 1);      { VMIN }
+                       End
+                       Else R := -25;
+               $5402, $5403, $5404 : If FdIsCon(A1) Then     { TCSETS, TCSETSW, TCSETSF }
+                       Begin
+                         ConRaw := (RdD(LongWord(A3) + 12) And 2) = 0;
+                       End
+                       Else R := -25;
+               $5413 : R := LxRes(SysIoctl(A1, $40087468, LongWord(A3)));   { TIOCGWINSZ }
+               $541B : R := LxRes(SysIoctl(A1, $4004667F, LongWord(A3)));   { FIONREAD }
+               $5451, $5450 : R := 0;                        { FIOCLEX, FIONCLEX }
+             Else
+               R := -25;
+             End;
+         End;
+    169 : Begin                                              { gettimeofday }
+            NowTime(Sec, U);
+            If A1 <> 0 Then Begin WrQ(LongWord(A1), Sec); WrQ(LongWord(A1) + 8, U); End;
+            If A2 <> 0 Then FillGuest(LongWord(A2), 0, 8);
+          End;
+    113, 114 : Begin                                         { clock_gettime, clock_getres }
+                 If N = 114 Then
+                 Begin
+                   If A2 <> 0 Then Begin WrQ(LongWord(A2), 0); WrQ(LongWord(A2) + 8, 1000000); End;
+                 End
+                 Else If (A1 = 0) Or (A1 = 5) Or (A1 = 8) Then  { REALTIME, REALTIME_COARSE, ... }
+                 Begin
+                   NowTime(Sec, U);
+                   WrQ(LongWord(A2), Sec); WrQ(LongWord(A2) + 8, Int64(U) * 1000);
+                 End
+                 Else
+                 Begin
+                   K := HTicks - StartTicks;                 { MONOTONIC, BOOTTIME, CPUTIME... }
+                   WrQ(LongWord(A2), K Div 1000); WrQ(LongWord(A2) + 8, Int64(K Mod 1000) * 1000000);
+                 End;
+               End;
+    101, 115 : Begin                                         { nanosleep, clock_nanosleep }
+                 If N = 115 Then A1 := A3;
+                 If A1 <> 0 Then
+                 Begin
+                   Sec := RdQ(LongWord(A1)) * 1000 + RdQ(LongWord(A1) + 8) Div 1000000;
+                   If (Sec > 0) And (Sec < 100000000) Then HSleep(LongInt(Sec));
+                 End;
+               End;
+    214 : Begin                                              { brk }
+            A := LongWord(A1);
+            If (A1 > LxBrkBase) And (A1 < Int64(LxBrkBase) + $10000000) And (A1 < MMAP_BASE) Then
+            Begin
+              Lo := (LxBrkCur + 4095) And $FFFFF000;
+              Hi := (A + 4095) And $FFFFF000;
+              If Hi > Lo Then AddRegion(Lo, Hi);
+              LxBrkCur := A;
+            End;
+            R := LxBrkCur;
+          End;
+    222 : R := LxRes(SysMmap(A1, A2, LongInt(A3), LongInt(A4), A5, A6));   { mmap (drapeaux de Linux) }
+    215 : Begin                                              { munmap }
+            UnmapRange(LongWord(A1), LongWord(A1 + A2));
+          End;
+    160 : Begin                                              { uname }
+            LxPutField(LongWord(A1), 'Linux');
+            LxPutField(LongWord(A1) + 65, 'localhost');
+            LxPutField(LongWord(A1) + 130, '4.14.0-os2zero');
+            LxPutField(LongWord(A1) + 195, '#1 SMP (MACHORUN, OS2-Zero)');
+            LxPutField(LongWord(A1) + 260, 'aarch64');
+            LxPutField(LongWord(A1) + 325, '(none)');
+          End;
+    17 : Begin                                               { getcwd }
+           S := MacCwd;
+           If Length(S) + 1 > A2 Then R := -34
+           Else
+           Begin
+             PutGStr(LongWord(A1), S);
+             R := Length(S) + 1;
+           End;
+         End;
+    78 : R := -22;                                           { readlinkat : pas de liens }
+    278 : Begin                                              { getrandom }
+            For K := 0 To LongInt(A2) - 1 Do WrB(LongWord(A1) + LongWord(K), LongInt(Rnd64 Shr 24) And 255);
+            R := A2;
+          End;
+    261, 163, 164 : Begin                                    { prlimit64, getrlimit, setrlimit }
+                      If N = 261 Then A := LongWord(A4) Else If N = 163 Then A := LongWord(A2) Else A := 0;
+                      If N = 261 Then K := LongInt(A2) Else K := LongInt(A1);
+                      If A <> 0 Then
+                      Begin
+                        If K = 3 Then Begin WrQ(A, STACK_SIZE); WrQ(A + 8, STACK_SIZE); End
+                        Else If K = 7 Then Begin WrQ(A, MaxFd); WrQ(A + 8, MaxFd); End
+                        Else Begin WrQ(A, -1); WrQ(A + 8, -1); End;
+                      End;
+                    End;
+  Else
+    Begin
+      If Trace Then ErrLn('[MACHORUN : appel systeme de Linux aarch64 ' + IStr(N) + ' non pris en charge]');
+      R := -38;                                              { ENOSYS }
+    End;
+  End;
+  If Trace Then ErrLn('[MACHORUN : linux ' + IStr(N) + '(' + HexN(A1, 8) + ', ' + HexN(A2, 8) + ', ' + HexN(A3, 8) + ') = ' + IStr(R) + ']');
+  XR[0] := R;
+End;
+
 Procedure ArmSyscall;
 Var N : Int64;
 Begin
+  If LinuxAbi Then
+  Begin
+    ArmLinuxSyscall;
+    Exit;
+  End;
   N := XR[16];
   If N < 0 Then
   Begin
@@ -14774,6 +15101,236 @@ Begin
   WrQ(ProgVars + 32, DataAdr[D___PROGNAME]);
 End;
 
+{ ==================================================================== }
+{ Programmes ELF 64 bits aarch64 de Linux et d'Android (demande 262) :  }
+{ executables statiques (ET_EXEC ou PIE ET_DYN sans interpreteur, comme }
+{ ceux de CPPC /T:ANDROID64) ; un PIE est place a 400000h (relogements  }
+{ R_AARCH64_RELATIVE de PT_DYNAMIC appliques). Le processeur arm64 est  }
+{ celui des programmes macOS ; les appels systeme sont ceux de Linux    }
+{ aarch64 (ArmLinuxSyscall). Pile initiale de Linux : argc, argv[], 0,  }
+{ envp[], 0, auxv (AT_PHDR, AT_PHENT, AT_PHNUM, AT_PAGESZ, AT_ENTRY,    }
+{ AT_RANDOM...), SP aligne sur 16.                                      }
+{ ==================================================================== }
+
+Var
+  ElfEntry, ElfPhdr : LongWord;
+  ElfPhNum : LongInt;
+
+Function IsElfFile(Path : String) : Boolean;
+Var Fh : LongInt;
+Begin
+  IsElfFile := False;
+  Fh := HOpen(Path, 0, 3);
+  If Fh = HOST_BAD Then Exit;
+  FillChar(HdBuf, 64, 0);
+  HRead(Fh, TAdr(@HdBuf[0]), 64);
+  HClose(Fh);
+  IsElfFile := (HdBuf[0] = $7F) And (HdBuf[1] = Ord('E')) And (HdBuf[2] = Ord('L')) And (HdBuf[3] = Ord('F'));
+End;
+
+Procedure LoadElfA64(Path : String);
+Var Fh, K, Ty, PhOff, PhEnt, Mach : LongInt; Lo, Hi, VA, FO, FS, MS, DynVA, DynSz, RelaVA, RelaSz, Off, Add : Int64;
+    Ph : Array[0..63] Of Record T : LongInt; O, V, F, M : Int64; End;
+    J : LongInt; Tag, Val : Int64;
+Begin
+  Fh := HOpen(Path, 0, 3);
+  If Fh = HOST_BAD Then Refuse(Path + ' : fichier introuvable.', 127);
+  FillChar(HdBuf, SizeOf(HdBuf), 0);
+  HRead(Fh, TAdr(@HdBuf[0]), 4096);
+  Mach := U16(HdBuf, 18);
+  If (HdBuf[4] <> 2) Or (HdBuf[5] <> 1) Or (Mach <> 183) Then
+    Refuse(Path + ' : programme ELF qui n''est pas un ex'#130'cutable aarch64 64 bits (machine ' + IStr(Mach) +
+      ') : les programmes Linux x86 passent par ELFRUN.', 126);
+  Ty := U16(HdBuf, 16);
+  If (Ty <> 2) And (Ty <> 3) Then Refuse(Path + ' : fichier ELF qui n''est pas un ex'#130'cutable (type ' + IStr(Ty) + ').', 126);
+  PhOff := LongInt(U64(HdBuf, 32));
+  PhEnt := U16(HdBuf, 54);
+  ElfPhNum := U16(HdBuf, 56);
+  If (PhEnt <> 56) Or (ElfPhNum < 1) Or (ElfPhNum > 64) Or (PhOff + ElfPhNum * 56 > 4096) Then
+    Refuse(Path + ' : en-t'#136'tes de programme ELF illisibles.', 126);
+  Lo := -1; Hi := 0; DynVA := 0; DynSz := 0; ElfPhdr := 0;
+  For K := 0 To ElfPhNum - 1 Do
+  Begin
+    Ph[K].T := LongInt(U32(HdBuf, PhOff + K * 56));
+    Ph[K].O := U64(HdBuf, PhOff + K * 56 + 8);
+    Ph[K].V := U64(HdBuf, PhOff + K * 56 + 16);
+    Ph[K].F := U64(HdBuf, PhOff + K * 56 + 32);
+    Ph[K].M := U64(HdBuf, PhOff + K * 56 + 40);
+    If Ph[K].T = 3 Then
+      Refuse(Path + ' : programme dynamique (PT_INTERP, ' + CStr(HdBuf, LongInt(Ph[K].O), 4096) +
+        ') : seuls les programmes statiques (CPPC /T:ANDROID64...) sont pris en charge.', 126);
+    If Ph[K].T = 2 Then Begin DynVA := Ph[K].V; DynSz := Ph[K].M; End;
+    If (Ph[K].T = 1) And (Ph[K].M > 0) Then
+    Begin
+      If (Lo < 0) Or (Ph[K].V < Lo) Then Lo := Ph[K].V;
+      If Ph[K].V + Ph[K].M > Hi Then Hi := Ph[K].V + Ph[K].M;
+    End;
+  End;
+  If Lo < 0 Then Refuse(Path + ' : aucun segment a charger.', 126);
+  Slide := 0;
+  If Ty = 3 Then Slide := $00400000 - (Lo And Not Int64($FFF));
+  If (Lo + Slide < $1000) Or (Hi + Slide > LIBDATA) Then
+    Refuse(Path + ' : programme plac'#130' en ' + HexN(Lo, 9) + 'h - ' + HexN(Hi, 9) + 'h, hors du premier Go : non pris en charge.', 126);
+  For K := 0 To ElfPhNum - 1 Do
+    If (Ph[K].T = 1) And (Ph[K].M > 0) Then
+    Begin
+      VA := Ph[K].V + Slide; FO := Ph[K].O; FS := Ph[K].F; MS := Ph[K].M;
+      AddRegion(LongWord(VA), LongWord(VA + MS));
+      If FS > MS Then FS := MS;
+      If FS > 0 Then
+        If Not LoadBytes(Fh, FO, LongWord(VA), FS) Then
+          Refuse(Path + ' : lecture du fichier impossible (segment ' + IStr(K) + ').', 126);
+      If FO = 0 Then ElfPhdr := LongWord(VA + PhOff);
+    End;
+  HClose(Fh);
+  ImgBase := LongWord(Lo + Slide);
+  ElfEntry := LongWord(U64(HdBuf, 24) + Slide);
+  { relogements R_AARCH64_RELATIVE (PIE statique de l'editeur de liens) }
+  RelaVA := 0; RelaSz := 0;
+  If (DynVA <> 0) And (Ty = 3) Then
+  Begin
+    J := 0;
+    Repeat
+      Tag := RdQ(LongWord(DynVA + Slide + J * 16));
+      Val := RdQ(LongWord(DynVA + Slide + J * 16 + 8));
+      If Tag = 7 Then RelaVA := Val Else If Tag = 8 Then RelaSz := Val;
+      Inc(J);
+    Until (Tag = 0) Or (J * 16 >= DynSz);
+    J := 0;
+    While (RelaVA <> 0) And (J * 24 < RelaSz) Do
+    Begin
+      Off := RdQ(LongWord(RelaVA + Slide + J * 24));
+      Add := RdQ(LongWord(RelaVA + Slide + J * 24 + 16));
+      If (RdQ(LongWord(RelaVA + Slide + J * 24 + 8)) And $FFFFFFFF) = 1027 Then
+        WrQ(LongWord(Off + Slide), Add + Slide);
+      Inc(J);
+    End;
+  End;
+  { tas de brk apres le programme ; zone de travail des conversions }
+  LxBrkBase := (LongWord(Hi + Slide) + $FFFF) And $FFFF0000;
+  LxBrkCur := LxBrkBase;
+  LxScratch := LongWord(SysMmap(0, 65536, 3, $22, -1, 0));
+  IsArm := True;
+  LinuxAbi := True;
+End;
+
+Procedure SetupStackLx;
+Var Sp, PRand, PExe : LongWord; ArgP : Array[0..63] Of LongWord;
+    EnvS : Array[0..63] Of String; EnvA : Array[0..63] Of LongWord;
+    NEnv, K, Words : LongInt; P : TAdr; S : String; HasHome : Boolean;
+    {$IFDEF HOSTFPC} Pe : PPChar; {$ENDIF}
+
+  Function PushS(S : String) : LongWord;
+  Begin
+    Sp := Sp - LongWord(Length(S) + 1);
+    PutGStr(Sp, S);
+    PushS := Sp;
+  End;
+
+  Procedure PutW(V : Int64);
+  Begin
+    WrQ(Sp, V); Sp := Sp + 8;
+  End;
+
+Begin
+  AddRegion(STACK_TOP - STACK_SIZE, STACK_TOP);
+  Sp := STACK_TOP - 16;
+  NEnv := 0;
+  {$IFDEF HOSTFPC}
+  Pe := System.envp;
+  While (Pe <> Nil) And (Pe^ <> Nil) And (NEnv < 60) Do
+  Begin
+    EnvS[NEnv] := StrPas(Pe^);
+    Inc(NEnv);
+    Inc(Pe);
+  End;
+  {$ELSE}
+  P := KGetEnvironmentStrings;
+  If P <> 0 Then
+    While (PB(P)^ <> 0) And (NEnv < 60) Do
+    Begin
+      S := '';
+      While PB(P)^ <> 0 Do
+      Begin
+        If Length(S) < 255 Then S := S + Chr(PB(P)^);
+        P := P + 1;
+      End;
+      P := P + 1;
+      EnvS[NEnv] := S;
+      Inc(NEnv);
+    End;
+  {$ENDIF}
+  HasHome := False;
+  For K := 0 To NEnv - 1 Do
+    If Copy(UpS(EnvS[K]), 1, 5) = 'HOME=' Then HasHome := True;
+  If Not HasHome And (NEnv < 63) Then
+  Begin
+    EnvS[NEnv] := 'HOME=/'; Inc(NEnv);
+  End;
+  PExe := PushS(MacExe);
+  For K := NEnv - 1 DownTo 0 Do EnvA[K] := PushS(EnvS[K]);
+  For K := NArgs - 1 DownTo 0 Do ArgP[K] := PushS(GArgs[K]);
+  Sp := (Sp - 16) And $FFFFFFF0;
+  PRand := Sp;
+  For K := 0 To 15 Do WrB(PRand + LongWord(K), LongInt(Rnd64 Shr 24) And 255);
+  Words := 1 + NArgs + 1 + NEnv + 1 + 2 * 14;
+  Sp := (Sp - LongWord(Words * 8) - 64) And $FFFFFFF0;
+  C.Q[4] := Sp;
+  PutW(NArgs);
+  For K := 0 To NArgs - 1 Do PutW(ArgP[K]);
+  PutW(0);
+  For K := 0 To NEnv - 1 Do PutW(EnvA[K]);
+  PutW(0);
+  PutW(3); PutW(ElfPhdr);                  { AT_PHDR }
+  PutW(4); PutW(56);                       { AT_PHENT }
+  PutW(5); PutW(ElfPhNum);                 { AT_PHNUM }
+  PutW(6); PutW(4096);                     { AT_PAGESZ }
+  PutW(7); PutW(0);                        { AT_BASE : sans interpreteur }
+  PutW(9); PutW(ElfEntry);                 { AT_ENTRY }
+  PutW(11); PutW(2000); PutW(12); PutW(2000);   { AT_UID, AT_EUID }
+  PutW(13); PutW(2000); PutW(14); PutW(2000);   { AT_GID, AT_EGID }
+  PutW(16); PutW(0);                       { AT_HWCAP }
+  PutW(17); PutW(100);                     { AT_CLKTCK }
+  PutW(25); PutW(PRand);                   { AT_RANDOM }
+  PutW(31); PutW(PExe);                    { AT_EXECFN }
+  PutW(0); PutW(0);                        { AT_NULL }
+End;
+
+Procedure StartElfA64;
+Var K_ : LongInt;
+Begin
+  CodeVA := 1;
+  FOp := FL_NONE; RFl := 0;
+  For K_ := 0 To 30 Do XR[K_] := 0;
+  XR[31] := C.Q[4];
+  APC := ElfEntry;
+  ArmRun;
+  GuestExit(0);
+End;
+
+Procedure InfoElf(Path : String);
+Var K, Ty : LongInt;
+Begin
+  Log('Fichier      : ' + Path);
+  InitLib;
+  LoadElfA64(Path);
+  Ty := U16(HdBuf, 16);
+  Log('Format       : ELF 64 bits, petit-boutiste (Linux, Android)');
+  Log('Processeur   : arm64 (AArch64, EM_AARCH64)');
+  If Ty = 3 Then Log('Type         : ET_DYN (PIE), statique') Else Log('Type         : ET_EXEC, statique');
+  Log('Segments     : type       fichier    adresse    fichier    m'#130'moire');
+  For K := 0 To ElfPhNum - 1 Do
+    Log('               ' + HexN(U32(HdBuf, LongInt(U64(HdBuf, 32)) + K * 56), 8) + '   ' +
+      HexN(U64(HdBuf, LongInt(U64(HdBuf, 32)) + K * 56 + 8), 8) + '   ' +
+      HexN(U64(HdBuf, LongInt(U64(HdBuf, 32)) + K * 56 + 16), 8) + '   ' +
+      HexN(U64(HdBuf, LongInt(U64(HdBuf, 32)) + K * 56 + 32), 8) + '   ' +
+      HexN(U64(HdBuf, LongInt(U64(HdBuf, 32)) + K * 56 + 40), 8));
+  If Slide <> 0 Then Log('Placement    : PIE d'#130'cal'#130' en ' + HexN(ImgBase, 8) + 'h')
+  Else Log('Placement    : image en ' + HexN(ImgBase, 8) + 'h');
+  Log('Entr'#130'e       : ' + HexN(ElfEntry, 8) + 'h');
+  Log('Appels       : Linux aarch64 (SVC #0, num'#130'ro dans X8)');
+End;
+
 { constructeurs (__mod_init_func, __init_offsets), main, exit }
 Procedure StartProgram;
 Var K : LongInt; N, J, Fn, R : Int64;
@@ -14851,6 +15408,8 @@ Begin
   Log('Le chargeur du syst'#138'me lance MACHORUN tout seul pour un fichier Mach-O : il');
   Log('suffit de taper le nom du programme dans CMD, Bash, North Commander ou');
   Log('l''Explorateur OS2-Zero.');
+  Log('Aussi : programmes ELF 64 bits aarch64 statiques de Linux et d''Android (CPPC');
+  Log('/T:ANDROID64), avec les appels syst'#138'me de Linux aarch64 (SVC #0, X8).');
   Log('Code de sortie : celui du programme ; 126 fichier non ex'#130'cutable, 127 fichier');
   Log('introuvable, 132 instruction inconnue, 134 abort, 139 acc'#138's m'#130'moire.');
 End;
@@ -15112,7 +15671,7 @@ Begin
   {$ENDIF}
   If InfoOnly Then
   Begin
-    Info(Full);
+    If IsElfFile(Full) Then InfoElf(Full) Else Info(Full);
     HExit(0);
   End;
   ExePath := Full;
@@ -15133,6 +15692,13 @@ Begin
       Inc(NArgs);
     End;
   InitLib;
+  If IsElfFile(Full) Then
+  Begin
+    { programme ELF aarch64 de Linux ou d'Android (demande 262) }
+    LoadElfA64(Full);
+    SetupStackLx;
+    StartElfA64;
+  End;
   LoadMacho(Full, True);
   SetupStack;
   StartProgram;

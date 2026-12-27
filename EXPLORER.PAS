@@ -73,6 +73,7 @@ Program Explorer;
 Const
   WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_CLOSE = $0029; WM_QUIT = $002A;
   WM_MOUSEMOVE = $0070; WM_BUTTON1DOWN = $0071; WM_BUTTON1DBLCLK = $0073; WM_BUTTON2DOWN = $0074;
+  WM_VSCROLL = $0031; SB_LINEUP = 1; SB_LINEDOWN = 2;
   WM_CHAR = $007A;
   FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_SIZEBORDER = 8; FCF_MINBUTTON = $10; FCF_MAXBUTTON = $20;
   FCF_DLGBORDER = $100; FCF_TASKLIST = $800;
@@ -160,6 +161,8 @@ Function WinRegisterClass(Hab, PName, Proc, Style, Cb : LongInt) : LongInt; Exte
 Function WinCreateStdWindow(HPar, Style, PFl, PCls, PTitle, CStyle, Hmod, Id, PClient : LongInt) : LongInt; External 'PMWIN';
 Function WinDestroyWindow(H : LongInt) : LongInt; External 'PMWIN';
 Function WinDefWindowProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt; External 'PMWIN';
+Function WinQueryPointerPos(HDesk, P : LongInt) : LongInt; External 'PMWIN';
+Function WinMapWindowPoints(HFrom, HTo, P, N : LongInt) : LongInt; External 'PMWIN';
 Function WinBeginPaint(H, Hps, P : LongInt) : LongInt; External 'PMWIN';
 Function WinEndPaint(Hps : LongInt) : LongInt; External 'PMWIN';
 Function WinFillRect(Hps, P, C : LongInt) : LongInt; External 'PMWIN';
@@ -2406,13 +2409,15 @@ Begin
       fenetre deja ouverte) ; Pascal Developer s'il est absent }
     Else If (X = 'TXT') And (AppPath('NOTEPAD.EXE') <> '') Then A := AppPath('NOTEPAD.EXE')
     Else If (X = 'TXT') Or (X = 'PAS') Or (X = 'INI') Or (X = 'SYS') Or (X = 'LOG') Or (X = 'CFG') Or (X = 'ME') Or
-       (X = 'INC') Or (X = 'ASM') Or (X = 'DOC') Or (X = '') Then A := AppPath('PASDEV.EXE')
+       (X = 'INC') Or ((X = 'ASM') And (AppPath('ASMDEV.EXE') = '')) Or (X = 'DOC') Or (X = '') Then A := AppPath('PASDEV.EXE')
     Else If X = 'WAV' Then A := AppPath('DIGAUDIO.EXE')
     { source d'un des assembleurs de DEV-COOLS (Z80, 8080, 6502, 68000, ARM,
-      MSP430, 6809, Z8000, p-code, 8089) : Assembler Developer, qui choisit
-      le processeur d'apres l'extension et le contenu }
+      MSP430, 6809, Z8000, p-code, 8089), ou .ASM du 8086 / 80386 (MASM, ML ;
+      demande 257 : avant, le .ASM allait a Pascal Developer, qui ne le
+      reste que si Assembler Developer est absent) : Assembler Developer,
+      qui choisit le processeur d'apres l'extension et le contenu }
     Else If ((X = 'A65') Or (X = 'A69') Or (X = 'A80') Or (X = 'A89') Or (X = 'ARM') Or
-            (X = 'S43') Or (X = 'PCA') Or (X = 'X68') Or (X = 'Z80') Or (X = 'Z8K')) And
+            (X = 'S43') Or (X = 'PCA') Or (X = 'X68') Or (X = 'Z80') Or (X = 'Z8K') Or (X = 'ASM')) And
             (AppPath('ASMDEV.EXE') <> '') Then A := AppPath('ASMDEV.EXE')
     { source ou projet Oberon : Oberon Developer (EDI d'OBERONC) }
     Else If ((X = 'OBN') Or (X = 'OB') Or (X = 'OBR') Or (X = 'OBP')) And
@@ -6529,6 +6534,43 @@ Begin
   End;
 End;
 
+{ molette de la souris (demande 256) : PMWIN envoie WM_VSCROLL avec
+  SB_LINEUP ou SB_LINEDOWN (mp1 = 0) a la fenetre sous le pointeur ; le
+  panneau vise est celui sous le pointeur (contenu ou arbre), trois
+  lignes par cran (une rangee d'icones en Grandes icones) }
+Procedure Wheel(H, Cmd : LongInt);
+Var Pt : Array[0..1] Of LongInt; X, Y, D, N : LongInt;
+Begin
+  If (Cmd <> SB_LINEUP) And (Cmd <> SB_LINEDOWN) Then Exit;
+  Geometry;
+  Pt[0] := 0; Pt[1] := 0;
+  Dummy := WinQueryPointerPos(HWND_DESKTOP, LongInt(@Pt));
+  Dummy := WinMapWindowPoints(HWND_DESKTOP, H, LongInt(@Pt), 1);
+  X := Pt[0]; Y := CH - 1 - Pt[1];
+  If Cmd = SB_LINEUP Then D := -1 Else D := 1;
+  If (X >= TX1) And (X <= TX2) And (Y >= TY1) And (Y <= TY2) Then
+  Begin
+    If TN <= TVis Then Exit;
+    N := TTop + D * 3;
+    If N > TN - TVis Then N := TN - TVis;
+    If N < 0 Then N := 0;
+    If N = TTop Then Exit;
+    TTop := N;
+    Redraw;
+  End
+  Else
+  Begin
+    If TotRows <= VisRows Then Exit;
+    If View = 1 Then N := Top + D * 3 Else N := Top + D;
+    If N > TotRows - VisRows Then N := TotRows - VisRows;
+    If N < 0 Then N := 0;
+    If N = Top Then Exit;
+    SelMark;
+    Top := N;
+    SelRedraw;
+  End;
+End;
+
 { arbre au clavier : haut et bas (le dossier suit), gauche replie ou
   remonte, droite deplie }
 Procedure TreeKey(Vk : LongInt);
@@ -6998,6 +7040,11 @@ Begin
       End
       Else If KeyChar(Mp1, Mp2) Then ClientProc := 1
       Else ClientProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+    WM_VSCROLL :
+    Begin
+      Wheel(H, Hi16(Mp2));
+      ClientProc := 1;
+    End;
     WM_COMMAND : Command(Lo16(Mp1));
     WM_SIZE :
     Begin

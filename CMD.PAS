@@ -377,6 +377,7 @@ Function DosSetProcessCp(Cp:LongInt):LongInt; External 'DOSCALLS';
 Function KTaskCtl(Op,P1,P2,P3:LongInt):LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
 Function KKbdCtl(Op,V:LongInt):LongInt; External 'DOSCALLS' Name 'KrnKbdCtl';
 Function KSesCtl(Op,P1,P2:LongInt):LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
+Function KGetCmdLine:LongInt; External 'DOSCALLS' Name 'GetCommandLineA';
 
 { Ctrl+C ou Ctrl+Break pendant une longue sortie (DIR, TYPE) : le noyau
   note l'appui pour la session (KrnKbdCtl 11) sans consommer les touches
@@ -417,6 +418,7 @@ Function KTaskCtl(Op,P1,P2,P3:LongInt):LongInt;Begin KTaskCtl:=0;End;
    d'OS2-Zero, pas de Ctrl+C note par la session ni de terminal }
 Function KKbdCtl(Op,V:LongInt):LongInt;Begin KKbdCtl:=0;End;
 Function KSesCtl(Op,P1,P2:LongInt):LongInt;Begin KSesCtl:=0;End;
+Function KGetCmdLine:LongInt;Begin KGetCmdLine:=0;End;
 Function UserBreak:Boolean;Begin UserBreak:=False;End;
 Procedure TextModeBack;Begin End;
 {$ENDIF}
@@ -2931,7 +2933,7 @@ End;
 { %0 a %9, %% et %VARIABLE% d'une ligne de fichier de commandes }
 Function BatSubst(L:String):String;
 Var
- R:String;
+ R,V:String;
  I,K:Integer;
 Begin
  R:='';I:=1;
@@ -2959,7 +2961,13 @@ Begin
    K:=I+1;
    While(K<=Length(L))and(L[K]<>'%')and(L[K]<>' ')do Inc(K);
    If(K<=Length(L))and(L[K]='%')and(K>I+1)Then Begin
-    R:=R+GetEnv(Copy(L,I+1,K-I-1));
+    V:=GetEnv(Copy(L,I+1,K-I-1));
+     { demande 252 : %ERRORLEVEL% dans un fichier de commandes (comme a
+       l'invite, voir EnvSubst) : code de retour du dernier programme,
+       s'il n'y a pas de variable de ce nom ; il etait remplace par une
+       chaine vide }
+    If(V='')and(StrToUpper(Copy(L,I+1,K-I-1))='ERRORLEVEL')Then Str(ErrorLevel,V);
+    R:=R+V;
     I:=K+1;
     Continue;
    End;
@@ -4078,9 +4086,9 @@ Procedure UnknownCommand;Forward;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=124;
+ NExtCmd=125;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
-'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','ELFRUN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MACHORUN','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
+'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','ELFRUN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MACHORUN','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WEBSRV','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
   'Zero 1-2-3 : tableur fa'#135'on Lotus 1-2-3 (fichiers .WK1, .WKS, .WK3, .WK4)',
   'Compilateur Ada (OS/2, Windows et DOS)',
@@ -4205,6 +4213,7 @@ Const
   'Lister, tester et extraire des archives ZIP',
   'Copier une disquette dans un fichier image',
   'Compter les lignes, les mots et les octets',
+  'Serveur Web (HTTP, HTTPS, PSP, ASP, PHP) : /START, /STOP, /STATUS...',
   'T'#130'l'#130'charger un fichier par HTTP ou HTTPS',
   'Copier des fichiers et des sous-r'#130'pertoires',
   'Copier une disquette par un fichier image');
@@ -4773,6 +4782,55 @@ Restart:
  If CurIn<>''Then StdInClose(CurErase,InF,InOpen);
 End;
 
+
+{ CMD /C commande, CMD /K commande : la suite de la ligne de commande
+  brute (GetCommandLineA du noyau) apres le premier /C ou /K hors des
+  guillemets, telle qu'elle a ete tapee. ParamStr retire les guillemets :
+  refaire la commande avec ParamStr changeait CMD /C ECHO "a & b" en deux
+  commandes (demande 251). False : ligne absente ou sans /C ni /K. }
+Function RawCmdTail(Var S:String):Boolean;
+Type TZ=Array[0..1023]of Char;
+Var P:LongInt; Z:^TZ; L,T:String; K,N:Integer; InQ:Boolean;
+Begin
+ RawCmdTail:=False;
+ P:=KGetCmdLine;
+ If P=0Then Exit;
+ Z:=Pointer(P);
+ L:='';N:=0;
+ While(N<1000)and(Z^[N]<>#0)and(Length(L)<255)do Begin
+  L:=L+Z^[N];Inc(N);
+ End;
+ { sauter le nom du programme (entre guillemets ou jusqu'a l'espace) }
+ K:=1;
+ While(K<=Length(L))and(L[K]=' ')do Inc(K);
+ If(K<=Length(L))and(L[K]='"')Then Begin
+  Inc(K);
+  While(K<=Length(L))and(L[K]<>'"')do Inc(K);
+  Inc(K);
+ End
+ Else While(K<=Length(L))and(L[K]<>' ')do Inc(K);
+ InQ:=False;
+ While K<=Length(L)do Begin
+  If L[K]='"'Then InQ:=Not InQ
+  Else If(Not InQ)and(L[K]='/')and(K<Length(L))and(L[K-1]=' ')and
+         ((UpCase(L[K+1])='C')or(UpCase(L[K+1])='K'))and
+         ((K+2>Length(L))or(L[K+2]=' '))Then Begin
+   T:=Copy(L,K+2,255);
+   While(Length(T)>0)and(T[1]=' ')do Delete(T,1,1);
+   While(Length(T)>0)and(T[Length(T)]=' ')do Delete(T,Length(T),1);
+   { CMD /C "commande & suite" : des guillemets qui entourent toute la
+     commande (et seulement ces deux-la) sont retires, comme CMD.EXE }
+   If(Length(T)>=2)and(T[1]='"')and(T[Length(T)]='"')and(Pos('"',Copy(T,2,Length(T)-2))=0)Then
+    T:=Copy(T,2,Length(T)-2);
+   If T=''Then Exit;
+   S:=T;
+   RawCmdTail:=True;
+   Exit;
+  End;
+  Inc(K);
+ End;
+End;
+
 BEGIN
  {$IFDEF FPC}
   {$IFDEF WINDOWS}
@@ -4831,8 +4889,12 @@ BEGIN
     KeepOpen:=Option=optKeep;
     { /K : la banniere avant la commande, pour que sa sortie reste visible }
     If KeepOpen Then HomeMessage;
-    CmdStr:=ParamStr(I);
-    For J:=I+1 to ParamCount do CmdStr:=CmdStr+' '+ParamStr(J);
+    { la commande telle qu'elle a ete tapee (guillemets compris, demande
+      251) ; ParamStr les retire : CMD /C ECHO "a=6&b=7" coupait au & }
+    If Not RawCmdTail(CmdStr)Then Begin
+     CmdStr:=ParamStr(I);
+     For J:=I+1 to ParamCount do CmdStr:=CmdStr+' '+ParamStr(J);
+    End;
      { A & B, A && B, A || B : commandes enchainees }
     RunLine(CmdStr,True);
     Option:=optNone;
@@ -4864,5 +4926,8 @@ BEGIN
    RunLine(CmdStr,True);
   Until Terminated;
  End;
+ { CMD /C commande : le code de retour de la commande devient celui de
+   CMD.EXE, comme sous OS/2 (CMD /C PROG puis %ERRORLEVEL% ; demande 251) }
+ If(ParamCount>1)and Not KeepOpen Then Halt(ErrorLevel);
  End;
 END.

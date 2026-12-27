@@ -108,7 +108,7 @@
 
   Compilation : CPPC.EXE (a cote de TC.EXE, sinon C:\CPPC.EXE, ou le
   chemin d'Options, Repertoires). Ligne de commande : --turbocpp
-  /NOLOGO /PRG /T:DOS|WIN|OS2|LINUX32|LINUX64|MACOS64 [/MODEL:x /CPU:n /OVERLAY] [/PASCAL]
+  /NOLOGO /PRG /T:DOS|WIN|OS2|LINUX32|LINUX64|MACOS64|MACOSARM64|ANDROID64 [/MODEL:x /CPU:n /OVERLAY] [/PASCAL]
   [/ANSIKW] [/NESTED] [/NOCHECKS] [/NOWARN] [/ERRLIMIT:n] /STACK:n
   [/MAP] [/I:...] [/D:...] [options locales du projet] /O:exe sources.
   Le texte des fenetres modifiees ou sans nom est ecrit dans des copies
@@ -156,6 +156,21 @@
   par la couche macOS MACHORUN.EXE (MACHORUN programme arguments ; si
   MACHORUN.EXE est introuvable, le programme est passe au noyau, qui le
   reconnait apres la fusion de la couche macOS). Pas de debogueur.
+  macOS ARM (demande 254) : macOS 64 bits ARM (CPPC /T:MACOSARM64,
+  Mach-O arm64 signe ad hoc, pour les Mac a processeur Apple) : meme
+  bibliotheque et memes appels systeme que macOS 64 bits, code traduit en
+  AArch64 par CPPC ; Executer le lance aussi par MACHORUN (qui execute le
+  code arm64) ; /TEST compile l'essai pour les deux cibles macOS et
+  verifie le processeur de l'en-tete (01000007h ou 0100000Ch).
+  Android ARM64 (demande 262) : Android ARM64 (CPPC /T:ANDROID64, ELF
+  64 bits EM_AARCH64, PIE statique sans interpreteur, pour Android 5.0
+  et plus et Linux arm64) : code AArch64 de macOS ARM, appels systeme de
+  Linux aarch64 ; l'executable n'a pas d'extension. Executer le lance par
+  MACHORUN.EXE, qui execute aussi les ELF aarch64 statiques (processeur
+  arm64, appels de Linux aarch64) ; sans MACHORUN, une boite explique
+  comment le copier sur l'appareil (adb push ... /data/local/tmp/) ;
+  /TEST compile l'essai, verifie l'en-tete (7Fh 'ELF', ELFCLASS64,
+  ET_DYN, machine 183) et l'execute par MACHORUN s'il est la.
 
   Debogage : CPPC n'ecrit pas de numeros de ligne ; Tracer (F7), Pas a
   pas (F8) et Aller au curseur (F4) compilent avec /MAP et lancent Zero
@@ -217,8 +232,10 @@ Uses Dos;
 
 Const
   Version = '1.0';
-  ScrW = 80;
-  MaxRows = 50;
+  { ecran : ScrW x ScrH (VioGetMode) ; jusqu'a 160 x 64 dans une session
+    SSH (taille de la fenetre du client, demande 258) }
+  MaxCols = 160;
+  MaxRows = 64;
   MaxDoc = 33;              { 0 : presse-papiers ; 1..32 : fichiers }
   MaxWin = 40;
   MaxUndo = 4000;
@@ -408,16 +425,16 @@ Type
 
 Var
   { ecran }
-  ScrH : LongInt;
-  Scr, Old : Array[0..MaxRows * ScrW - 1] Of Word;
-  UserScr : Array[0..MaxRows * ScrW - 1] Of Word;
+  ScrW, ScrH : LongInt;
+  Scr, Old : Array[0..MaxRows * MaxCols - 1] Of Word;
+  UserScr : Array[0..MaxRows * MaxCols - 1] Of Word;
   UserCurX, UserCurY : LongInt;
   UserValid : Boolean;
   CurOn, CurBig : Boolean;
   CurX, CurY : LongInt;
   OldCurX, OldCurY, OldCurShape : LongInt;
   Pal : Array[0..NCol - 1] Of Byte;
-  SaveStack : Array[0..7, 0..MaxRows * ScrW - 1] Of Word;
+  SaveStack : Array[0..7, 0..MaxRows * MaxCols - 1] Of Word;
   SaveSP : LongInt;
 
   { evenements }
@@ -468,7 +485,9 @@ Var
   { options de Turbo C++ (Options, Application et Compilateur) }
   TcApp : LongInt;             { 0 DOS standard, 1 DOS recouvrement, 2 Windows, 3 DLL Windows, 4 OS/2,
                                  5 Linux 32 bits, 6 Linux 64 bits (demande 237),
-                                 7 macOS 64 bits (Mach-O, demande 241) }
+                                 7 macOS 64 bits (Mach-O, demande 241),
+                                 8 macOS 64 bits ARM (Mach-O arm64, demande 254),
+                                 9 Android ARM64 (ELF aarch64, demande 262) }
   TcModel : LongInt;           { 0 Tiny, 1 Small, 2 Medium, 3 Compact, 4 Large, 5 Huge }
   TcCpu : LongInt;             { 0 8088/8086, 1 80186, 2 80286, 3 80386 }
   TcFloat : LongInt;           { 0 aucune, 1 emulation, 2 8087, 3 80287 (sans effet) }
@@ -1249,7 +1268,7 @@ End;
 Procedure Invalidate;
 Var K : LongInt;
 Begin
-  For K := 0 To MaxRows * ScrW - 1 Do Old[K] := $FFFF;
+  For K := 0 To MaxRows * MaxCols - 1 Do Old[K] := $FFFF;
   OldCurShape := -1; OldCurX := -1; OldCurY := -1;
 End;
 
@@ -6653,6 +6672,8 @@ Begin
     5 : TargetOpt := 'LINUX32';
     6 : TargetOpt := 'LINUX64';
     7 : TargetOpt := 'MACOS64';
+    8 : TargetOpt := 'MACOSARM64';
+    9 : TargetOpt := 'ANDROID64';
   Else
     TargetOpt := 'DOS';
   End;
@@ -6672,7 +6693,14 @@ End;
 { cible macOS (demande 241) : Mach-O sans extension, lance par MACHORUN }
 Function IsMacApp : Boolean;
 Begin
-  IsMacApp := TcApp = 7;
+  IsMacApp := (TcApp = 7) Or (TcApp = 8);
+End;
+
+{ cible Android ARM64 (demande 262) : ELF aarch64 sans extension, lance
+  par MACHORUN (processeur arm64 et appels de Linux aarch64) }
+Function IsAndroidApp : Boolean;
+Begin
+  IsAndroidApp := TcApp = 9;
 End;
 
 Function TargetName(K : LongInt) : String;
@@ -6685,6 +6713,8 @@ Begin
     5 : TargetName := 'Linux 32 bits (ELF i386)';
     6 : TargetName := 'Linux 64 bits (ELF x86-64)';
     7 : TargetName := 'macOS 64 bits (Mach-O x86-64)';
+    8 : TargetName := 'macOS 64 bits ARM (Mach-O arm64)';
+    9 : TargetName := 'Android ARM64 (ELF aarch64)';
   Else
     TargetName := 'DOS standard';
   End;
@@ -6783,7 +6813,7 @@ Begin
   { DLL Windows : NOM.DLL (demande 229) }
   If TcApp = 3 Then E := ChangeExt(NameOf(Src), '.DLL')
   { programme Linux (demande 237) : sans extension, comme sous Linux }
-  Else If IsLinuxApp Or IsMacApp Then E := ChangeExt(NameOf(Src), '')
+  Else If IsLinuxApp Or IsMacApp Or IsAndroidApp Then E := ChangeExt(NameOf(Src), '')
   Else E := ChangeExt(NameOf(Src), '.EXE');
   { une DLL ne va pas en memoire (repertoire temporaire) : ses clients la
     cherchent a cote d'eux }
@@ -7448,7 +7478,7 @@ Var M, Q : String;
 Begin
   RunProg := Exe;
   M := '';
-  If IsMacApp Then M := MacRunner;
+  If IsMacApp Or IsAndroidApp Then M := MacRunner;
   If M = '' Then
   Begin
     SetArgs(Exe, Args);
@@ -7507,6 +7537,19 @@ Begin
       Exit;
     End;
     PendAfter := 0;
+  End;
+  If IsAndroidApp And (MacRunner = '') Then
+  Begin
+    { Android ARM64 (demande 262) : aucune couche pour l'ELF aarch64 }
+    If TestMode Then
+    Begin
+      Log('Execution : programme Android ' + NameOf(LastExe) + ' compile, MACHORUN.EXE absent');
+      Exit;
+    End;
+    InfoBox(NameOf(LastExe) + Acc(' est un programme Android ARM64 (ELF aarch64) : MACHORUN.EXE, qui l''ex^ecute ') +
+      Acc('sous OS2-Zero, est introuvable. Copiez-le sur l''appareil : adb push ') + NameOf(LastExe) +
+      Acc(' /data/local/tmp/ puis adb shell chmod 755 et adb shell /data/local/tmp/') + NameOf(LastExe) + '.');
+    Exit;
   End;
   Prog := RunProg(LastExe, RunParams);
   If TestMode Then
@@ -7683,6 +7726,11 @@ Begin
   If IsMacApp Then
   Begin
     ErrorBox(Acc('Pas de d^ebogueur pour les programmes macOS (Mach-O) : Zero Turbo Debugger d^ebogue les programmes OS/2 et Windows.'));
+    Exit;
+  End;
+  If IsAndroidApp Then
+  Begin
+    ErrorBox(Acc('Pas de d^ebogueur pour les programmes Android (ELF aarch64) : Zero Turbo Debugger d^ebogue les programmes OS/2 et Windows.'));
     Exit;
   End;
   Dbg := DebuggerPath;
@@ -9748,6 +9796,8 @@ Begin
   H('  OS/2           programme LX 32 bits');
   H('  Linux          ELF, par la couche Linux ELFRUN');
   H('  macOS          Mach-O, par la couche macOS MACHORUN');
+  H('  Android ARM64  ELF aarch64, par MACHORUN (sinon : adb push vers');
+  H('                 l''appareil, voir ~Programmes Android|ANDROID~)');
   H('Une DLL Windows ne s''ex^ecute pas : Ex^ecuter la compile (NOM.DLL) et');
   H('rappelle qu''elle se lance par le programme qui l''appelle. Les');
   H('~arguments|CMD_PARAMETRES~ sont transmis au programme.');
@@ -9932,7 +9982,7 @@ Begin
   H('');
   H('  ~Application|OPT_APPLICATION~       cible DOS, DOS avec recouvrements,');
   H('                    Windows, DLL Windows, OS/2, Linux 32 et 64 bits,');
-  H('                    macOS 64 bits');
+  H('                    macOS 64 bits, macOS 64 bits ARM');
   H('  ~Compilateur|OPT_COMPILATEUR~       code, mod^ele, C++, source, messages');
   H('  ~Transfert|OPT_TRANSFERT~         programmes du menu '#240);
   H('  ~Make|OPT_MAKE~              arr^xt, d^ependances');
@@ -9967,7 +10017,14 @@ Begin
   H('                      voir ~Programmes Linux|LINUX~');
   H('  macOS 64 bits       Mach-O x86-64 (/T:MACOS64), mode console ; voir');
   H('                      ~Programmes macOS|MACOS~');
-  H('Sous Windows, OS/2, Linux et macOS, conio.h ^ecrit des s^equences ANSI ;');
+  H('  macOS 64 bits ARM   Mach-O arm64 (/T:MACOSARM64) pour les Mac ^a');
+  H('                      processeur Apple, sign^e ad hoc ; voir');
+  H('                      ~Programmes macOS|MACOS~');
+  H('  Android ARM64       ELF aarch64 (/T:ANDROID64), PIE statique pour');
+  H('                      Android 5.0 et plus ; voir');
+  H('                      ~Programmes Android|ANDROID~');
+  H('Sous Windows, OS/2, Linux, macOS et Android, conio.h ^ecrit des');
+  H('s^equences ANSI ;');
   H('les pseudo-registres, asm, far et FP_SEG y sont refus^es avec un');
   H('message clair (voir ~Extensions de Turbo C++|EXTENSIONS~).');
 
@@ -9991,7 +10048,7 @@ Begin
   H('Exemples : C:\TCPP\LINUX.CPP et C:\TCPP\LINUXARG.CPP.');
 
   HT('MACOS', 'Programmes macOS');
-  HK('MACOS,MACH-O,MACHO,MACHORUN,MACOS64,APPLE');
+  HK('MACOS,MACH-O,MACHO,MACHORUN,MACOS64,APPLE,ARM64,MACOSARM64,AARCH64');
   H('=Programmes macOS (Options, Application)');
   H('');
   H('CPPC /T:MACOS64 produit un ex^ecutable Mach-O 64 bits pour macOS en');
@@ -10008,6 +10065,41 @@ Begin
   H('argc, argv, getenv, fichiers, malloc, time, exit ; pas de sleep ^a');
   H('l''attente passive. Pas de d^ebogueur.');
   H('Exemple : C:\TCPP\MACOS.CPP (CIBLE.CPP reconna^it aussi macOS).');
+  H('');
+  H('macOS 64 bits ARM (CPPC /T:MACOSARM64) : Mach-O arm64 pour les Mac ^a');
+  H('processeur Apple (M1 et suivants), MH_PIE au-dessus d''une page z^ero');
+  H('de 4 Go, sign^e ad hoc (macOS refuse un programme arm64 non sign^e).');
+  H('CPPC traduit son code 80386 en AArch64 ; m^xme biblioth^gque, m^xmes');
+  H('appels syst^gme (SVC #80h), m^xme mod^ele (long de 64 bits, pointeurs');
+  H('de 32 bits). Macros : __APPLE__, __MACH__, __aarch64__, __arm64__.');
+  H('sin, cos, tan, atan, exp et log sont calcul^es en C++ (pas de x87).');
+  H('Ex^ecuter le lance aussi par MACHORUN.EXE. Un programme t^el^echarg^e');
+  H('sur un Mac garde l''attribut de quarantaine (xattr -d');
+  H('com.apple.quarantine programme). Exemple : C:\TCPP\MACARM.CPP.');
+
+  HT('ANDROID', 'Programmes Android');
+  HK('ANDROID,ANDROID64,AARCH64,ARM64,ADB,ELF,MACHORUN,__ANDROID__');
+  H('=Programmes Android (Options, Application)');
+  H('');
+  H('CPPC /T:ANDROID64 produit un ex^ecutable ELF 64 bits pour processeur');
+  H('ARM 64 bits (aarch64) en mode console : PIE statique (ET_DYN, sans');
+  H('interpr^eteur ni biblioth^gque), pour Android 5.0 et plus (API 21) ;');
+  H('il tourne aussi sur Linux arm64. Le code est celui de macOS 64 bits');
+  H('ARM (CPPC traduit son code 80386 en AArch64) ; la biblioth^gque C et');
+  H('C++ fait elle-m^xme les appels syst^gme de Linux aarch64 (SVC #0 :');
+  H('read, write, openat, close, lseek, exit_group...). Le fichier n''a pas');
+  H('d''extension (ANDROID). Mod^ele : long de 64 bits, pointeurs de 32');
+  H('bits ; tas de 64 Mo dans le programme (CPPC /HEAP:).');
+  H('Macros : __ANDROID__, __ANDROID_API__ (21), __linux__, __aarch64__.');
+  H('Ex^ecuter (Ctrl+F9) le lance dans cette session par MACHORUN.EXE, qui');
+  H('ex^ecute aussi les ELF aarch64 statiques (son processeur arm64 et les');
+  H('appels de Linux aarch64). Sans MACHORUN, une bo^ite explique comment');
+  H('le copier sur l''appareil (mode d^eveloppeur, d^ebogage USB) :');
+  H('  adb push ANDROID /data/local/tmp/');
+  H('  adb shell chmod 755 /data/local/tmp/ANDROID');
+  H('  adb shell /data/local/tmp/ANDROID 10 20 30');
+  H('Pas de d^ebogueur. Exemple : C:\TCPP\ANDROID.CPP (CIBLE.CPP');
+  H('reconna^it aussi Android).');
 
   HT('DLLWIN', 'DLL Windows');
   HK('DLL,EXPORT,DLLMAIN,DEF,DLLEXPORT,DLLIMPORT');
@@ -10555,6 +10647,8 @@ Begin
   H('  __MSDOS__  _Windows  __OS2__ selon la cible');
   H('  __linux__  __i386__  __x86_64__ cibles Linux 32 et 64 bits');
   H('  __APPLE__  __MACH__          cible macOS 64 bits (avec __x86_64__)');
+  H('  __aarch64__  __arm64__       cible macOS 64 bits ARM (/T:MACOSARM64)');
+  H('  __ANDROID__  __aarch64__     cible Android ARM64 (/T:ANDROID64)');
   H('  __TINY__ ... __HUGE__        ~mod^ele|MODELES~ (DOS)');
   H('  __CDECL__ ou __PASCAL__      convention choisie');
   H('  __OVERLAY__                  DOS avec recouvrements');
@@ -11073,7 +11167,7 @@ End;
 Procedure OptAppDlg;
 Var I, R : LongInt;
 Begin
-  DlgBegin(60, 19, 'Application', 'OPT_APPLICATION');
+  DlgBegin(60, 21, 'Application', 'OPT_APPLICATION');
   I := AddCluster(ckRadio, 3, 2, 54, '~C~ible', TcApp);
   AddItemTo(I, 'DOS ~s~tandard (MZ 8086, /T:DOS)');
   AddItemTo(I, 'DOS avec ~r~ecouvrements (__OVERLAY__)');
@@ -11083,15 +11177,18 @@ Begin
   AddItemTo(I, '~L~inux 32 bits (ELF i386, /T:LINUX32)');
   AddItemTo(I, 'Linux ~6~4 bits (ELF x86-64, /T:LINUX64)');
   AddItemTo(I, '~m~acOS 64 bits (Mach-O x86-64, /T:MACOS64)');
-  Dummy := AddStatic(3, 12, 'DOS : pseudo-registres, asm, interrupt, conio.h par');
-  Dummy := AddStatic(3, 13, 'le BIOS. Autres cibles : code 32 ou 64 bits (sans');
-  Dummy := AddStatic(3, 14, 'asm) ; lanc^e par ELFRUN (Linux), MACHORUN (macOS).');
-  OkCancelHelp(60, 16);
+  AddItemTo(I, 'macOS 64 bits ~A~RM (Mach-O arm64, /T:MACOSARM64)');
+  AddItemTo(I, 'A~n~droid ARM64 (ELF aarch64, /T:ANDROID64)');
+  Dummy := AddStatic(3, 14, 'DOS : pseudo-registres, asm, interrupt, conio.h par');
+  Dummy := AddStatic(3, 15, 'le BIOS. Autres cibles : code 32 ou 64 bits (sans');
+  Dummy := AddStatic(3, 16, 'asm) ; ELFRUN (Linux), MACHORUN (macOS, Android).');
+  OkCancelHelp(60, 18);
   R := RunDlg('OPT_APPLICATION');
   If R = cmOK Then
   Begin
     If Ctl[I].Value <> TcApp Then LastOk := False;
     TcApp := Ctl[I].Value;
+    StatusInfo := 'Cible : ' + TargetName(TcApp) + ' (/T:' + TargetOpt + ')';
   End;
   DlgEnd;
 End;
@@ -11908,7 +12005,7 @@ Begin
     If K = 0 Then Continue;
     Key := UpStr(Copy(S, 1, K - 1));
     V := Copy(S, K + 1, 255);
-    If Key = 'APP' Then TcApp := StrVal(V, 0) Mod 8
+    If Key = 'APP' Then TcApp := StrVal(V, 0) Mod 10
     Else If Key = 'MODEL' Then TcModel := StrVal(V, 1) Mod 6
     Else If Key = 'CPU' Then TcCpu := StrVal(V, 0) Mod 4
     Else If Key = 'FLOAT' Then TcFloat := StrVal(V, 1) Mod 4
@@ -14566,6 +14663,24 @@ Begin
   If Got = 4 Then FileMagic := V;
 End;
 
+{ mot de 32 bits a la position Ofs d'un fichier (processeur d'un Mach-O,
+  demande 254) }
+Function FileDword(N : String; Ofs : LongInt) : LongInt;
+Var F : File; V, Got : LongInt;
+Begin
+  FileDword := 0;
+  Assign(F, N);
+  FileMode := 0;
+  {$I-} Reset(F, 1); {$I+}
+  FileMode := 2;
+  If IOResult <> 0 Then Exit;
+  V := 0; Got := 0;
+  {$I-} Seek(F, Ofs); BlockRead(F, V, 4, Got); {$I+}
+  If IOResult <> 0 Then Got := 0;
+  Close(F);
+  If Got = 4 Then FileDword := V;
+End;
+
 Procedure TestCompile;
 Var Src, Src2, Prog : String; D, W, Rc, Code, SvApp : LongInt; Ok : Boolean;
 Begin
@@ -14637,14 +14752,21 @@ Begin
         EraseFile(LastExe);
       End;
     End;
-    { macOS 64 bits (demande 241) : Mach-O, execute par MACHORUN s'il est la }
-    TcApp := 7;
+    { macOS 64 bits (demande 241) et macOS 64 bits ARM (demande 254) :
+      Mach-O x86-64 ou arm64, execute par MACHORUN s'il est la }
+    For Rc := 7 To 8 Do
+    Begin
+    TcApp := Rc;
     Ok := DoCompile;
     Check('Compiler pour ' + TargetName(TcApp), Ok And LastOk And FileExists(LastExe) And (ExtOf(LastExe) = ''),
           LastErrText + ' ' + LastExe);
     If Ok Then
     Begin
       Check('Fichier Mach-O 64 bits (FEEDFACFh)', FileMagic(LastExe) = LongInt($FEEDFACF), HexStr(FileMagic(LastExe), 8));
+      If Rc = 8 Then
+        Check('Processeur arm64 (CPU_TYPE_ARM64, 0100000Ch)', FileDword(LastExe, 4) = $0100000C, HexStr(FileDword(LastExe, 4), 8))
+      Else
+        Check('Processeur x86-64 (CPU_TYPE_X86_64, 01000007h)', FileDword(LastExe, 4) = $01000007, HexStr(FileDword(LastExe, 4), 8));
       If MacRunner <> '' Then
       Begin
         Prog := RunProg(LastExe, '');
@@ -14654,6 +14776,29 @@ Begin
         EraseFile(TempDir + 'TC$$$.RUN');
       End
       Else Log('MACHORUN.EXE absent : programme macOS non execute');
+      EraseFile(LastExe);
+    End;
+    End;
+    { Android ARM64 (demande 262) : ELF64 aarch64 PIE, execute par
+      MACHORUN s'il est la (processeur arm64, appels de Linux aarch64) }
+    TcApp := 9;
+    Ok := DoCompile;
+    Check('Compiler pour ' + TargetName(TcApp), Ok And LastOk And FileExists(LastExe) And (ExtOf(LastExe) = ''),
+          LastErrText + ' ' + LastExe);
+    If Ok Then
+    Begin
+      Check('Fichier ELF 64 bits (7Fh ELF, ELFCLASS64)', (FileMagic(LastExe) = $464C457F) And ((FileDword(LastExe, 4) And $FF) = 2),
+            HexStr(FileMagic(LastExe), 8) + ' ' + HexStr(FileDword(LastExe, 4), 8));
+      Check('PIE aarch64 (ET_DYN, EM_AARCH64 = 183)', FileDword(LastExe, 16) = $00B70003, HexStr(FileDword(LastExe, 16), 8));
+      If MacRunner <> '' Then
+      Begin
+        Prog := RunProg(LastExe, '');
+        Code := RunCapture(Prog, TempDir + 'TC$$$.RUN', False, W);
+        Check('Executer le programme Android (MACHORUN)', (Code = 0) And (FileText(TempDir + 'TC$$$.RUN') = 'Somme=110'),
+              'code ' + IStr(Code) + ' sortie "' + FileText(TempDir + 'TC$$$.RUN') + '"');
+        EraseFile(TempDir + 'TC$$$.RUN');
+      End
+      Else Log('MACHORUN.EXE absent : programme Android non execute (adb push)');
       EraseFile(LastExe);
     End;
     W := WinOfDoc(D);
@@ -14899,12 +15044,16 @@ BEGIN
   DlgDir := StartDir;
   CompilerPath := ExeDir + 'CPPC.EXE';
   If Not FileExists(CompilerPath) Then CompilerPath := 'C:\CPPC.EXE';
-  { ecran : 80 x 25 (VIO) }
-  ScrH := 25;
+  { ecran : VioGetMode (80 x 25 ; dans une session SSH, la taille de la
+    fenetre du client, demande 258) }
+  ScrW := 80; ScrH := 25;
   FillChar(Mi, SizeOf(Mi), 0);
   Mi[0] := 12;
   If VioGetMode(LongInt(@Mi), 0) = 0 Then
+  Begin
+    If (Mi[2] >= 80) And (Mi[2] <= MaxCols) Then ScrW := Mi[2];
     If (Mi[3] >= 25) And (Mi[3] <= MaxRows) Then ScrH := Mi[3];
+  End;
   MySes := KSes(1, 0, 0);
   Hcon := 0; HconT := 0; MouH := 0; ConMouAtt := 0; ConKbd := 0;
   BuildMenus;

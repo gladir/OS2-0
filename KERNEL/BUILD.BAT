@@ -157,12 +157,16 @@ COPY ..\IMAGE\EXEMPLES\*.GAT ..\BUILD\CD > NUL
 COPY ..\IMAGE\EXEMPLES\*.PDF ..\BUILD\CD > NUL
 COPY ..\IMAGE\EXEMPLES\*.XLC ..\BUILD\CD > NUL
 COPY ..\IMAGE\EXEMPLES\REVE.TXT ..\BUILD\CD > NUL
-REM exemples de Pascal Developer : 58 programmes Pascal commentes (IMAGE\PASCAL)
+REM exemples de Pascal Developer : 60 programmes Pascal commentes (IMAGE\PASCAL)
 REM dans C:\PASCAL, listes par Fichier -> Exemples de PASDEV.EXE
 REM (demande 238) 56LINUX.PAS et 57LNXCRT.PAS : programmes pour Linux, a compiler
 REM par OS2PC -CLINUX32 ou -CLINUX64 (ELF sans extension, lance par ELFRUN)
 REM (demande 242) 58MACOS.PAS : programme pour macOS, a compiler par OS2PC
 REM -CMACOS64 (Mach-O x86-64 sans extension, execute par MACHORUN.EXE)
+REM (demande 253) 59MACARM.PAS : programme pour macOS ARM, a compiler par OS2PC
+REM -CMACOSARM64 (Mach-O arm64 signe ad hoc, execute par MACHORUN.EXE)
+REM (demandes 259 et 264) 60ANDROI.PAS : programme pour Android ARM64, a
+REM compiler par OS2PC -CANDROID64 (ELF64 aarch64 PIE, execute par MACHORUN.EXE)
 IF NOT EXIST ..\BUILD\CD\PASCAL\NUL MD ..\BUILD\CD\PASCAL
 COPY ..\IMAGE\PASCAL\*.PAS ..\BUILD\CD\PASCAL > NUL
 ECHO == Bibliotheques DOSCALLS.DLL, FKA.DLL, HPFS.IFS, NTFS.IFS, VIOCALLS.DLL, MOUCALLS.DLL, NLS.DLL, KBDCALLS.DLL, MONCALLS.DLL, MSG.DLL, NAMPIPES.DLL, SESMGR.DLL, QUECALLS.DLL, SPOOLCP.DLL, RMINFO.DLL, OS2SM.DLL, HELPMGR.DLL, LIBUNI.DLL, PMDRAG.DLL, PMWIN.DLL, PMGPI.DLL, PMMERGE.DLL, PMPIC.DLL, PMSHAPI.DLL, PMSPL.DLL, PMVIOP.DLL, API16.DLL, PMWP.DLL et PMCTLS.DLL
@@ -686,6 +690,15 @@ REM OS/2 ; Fichier, Exemples ouvre C:\PERL
 ECHO == Perl Developer (OS2PC : APPS\PERLDEV.PAS, EDI de PERL.EXE et CPAN.EXE)
 ..\BUILD\OS2PC -Q ..\APPS\PERLDEV.PAS ..\BUILD\CD\PERLDEV.EXE
 IF NOT EXIST ..\BUILD\CD\PERLDEV.EXE GOTO ERREUR
+REM PHP Developer (APPS\PHPDEV.PAS, dossier Developer Kit, demande 251) :
+REM EDI multifenetre (MDI) de PHP, Smarty et Twig (coloration, menus OS/2)
+REM qui execute les scripts par le PHP du Serveur Web (WEBSRV /PSP) dans un
+REM pseudo-terminal du noyau ; exemples IMAGE\PHP dans C:\PHP
+ECHO == PHP Developer (OS2PC : APPS\PHPDEV.PAS, EDI de PHP, Smarty et Twig)
+..\BUILD\OS2PC -Q ..\APPS\PHPDEV.PAS ..\BUILD\CD\PHPDEV.EXE
+IF NOT EXIST ..\BUILD\CD\PHPDEV.EXE GOTO ERREUR
+IF NOT EXIST ..\BUILD\CD\PHP\NUL MD ..\BUILD\CD\PHP
+COPY ..\IMAGE\PHP\*.* ..\BUILD\CD\PHP > NUL
 REM Python Developer (APPS\PYDEV.PAS, dossier Developer Kit, demande 226) :
 REM EDI multifenetre (MDI) de PYTHON3.EXE, menus OS/2, coloration Python ;
 REM PYTHON3.EXE dans un pseudo-terminal du noyau (Sortie, console Python) ;
@@ -775,6 +788,8 @@ COPY ..\IMAGE\COBOL\*.* ..\BUILD\CD\COBOL > NUL
 REM Dossier Developer Kit : CPPC (CPPC.PAS de la racine), compilateur C++ de
 REM DEV-COOLS (cibles OS/2, Windows et DOS) ; C++ Developer (APPS\CPPDEV.PAS)
 REM est son EDI MDI ; exemples IMAGE\CPP dans C:\CPP
+REM demande 254 : CPPC /T:MACOSARM64 (Mach-O arm64 signe ad hoc) ; C++
+REM Developer : Projet, Cible, macOS 64 bits ARM
 ECHO == C++ Developer (OS2PC : APPS\CPPDEV.PAS, EDI de CPPC.EXE)
 ..\BUILD\OS2PC -Q ..\APPS\CPPDEV.PAS ..\BUILD\CD\CPPDEV.EXE
 IF NOT EXIST ..\BUILD\CD\CPPDEV.EXE GOTO ERREUR
@@ -788,6 +803,11 @@ REM demande 237 : cibles Linux 32 et 64 bits (CPPC /T:LINUX32, /T:LINUX64),
 REM exemples LINUX.CPP et LINUXARG.CPP
 REM demande 241 : cible macOS 64 bits (CPPC /T:MACOS64, Mach-O x86-64 lance
 REM par MACHORUN.EXE), exemple MACOS.CPP
+REM demande 254 : cible macOS 64 bits ARM (CPPC /T:MACOSARM64, Mach-O arm64
+REM signe ad hoc, lance par MACHORUN.EXE), exemple MACARM.CPP
+REM demande 262 : cible Android ARM64 (CPPC /T:ANDROID64, demande 263 : ELF
+REM aarch64 PIE statique ; Ctrl+F9 le lance par MACHORUN.EXE), exemple
+REM ANDROID.CPP ; C++ Developer : Projet, Cible, Android ARM64
 IF NOT EXIST ..\BUILD\CD\TCPP\NUL MD ..\BUILD\CD\TCPP
 COPY ..\IMAGE\TCPP\*.* ..\BUILD\CD\TCPP > NUL
 REM Dossier Developer Kit : RUSTC (RUSTC.PAS de la racine), compilateur Rust
@@ -1099,6 +1119,9 @@ FOR %%D IN (QBASIC CSHARP NODEJS PMREXX PICVIEW FLIGHT) DO COPY ..\BUILD\CD\%%D\
 REM exemples de Python Developer (C:\PYTHON, demande 226)
 IF NOT EXIST ..\BUILD\CDINST\PYTHON\NUL MD ..\BUILD\CDINST\PYTHON
 COPY ..\BUILD\CD\PYTHON\*.* ..\BUILD\CDINST\PYTHON > NUL
+REM exemples de PHP Developer (C:\PHP, demande 251)
+IF NOT EXIST ..\BUILD\CDINST\PHP\NUL MD ..\BUILD\CDINST\PHP
+COPY ..\BUILD\CD\PHP\*.* ..\BUILD\CDINST\PHP > NUL
 REM exemples de l'Atelier de ressources (C:\WORKSHOP)
 IF NOT EXIST ..\BUILD\CDINST\WORKSHOP\NUL MD ..\BUILD\CDINST\WORKSHOP
 COPY ..\BUILD\CD\WORKSHOP\*.* ..\BUILD\CDINST\WORKSHOP > NUL

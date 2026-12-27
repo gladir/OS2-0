@@ -37,6 +37,10 @@ Les options de destination les plus courantes sont `-COS2` (par défaut, program
 
 <b>Nouveau (demande 242, macOS).</b> `-CMACOS64` (aussi `-CMACHO64` et `-CMACOS`) compile un programme Pascal en exécutable Mach-O 64 bits x86-64 de macOS, en mode console ; dans OS2-Zero, MACHORUN.EXE (la couche macOS) l'exécute. Voir [OS2PC : cible macOS 64 bits](#os2pc--cible-macos-64-bits-nouveau-demande-242).
 
+<b>Nouveau (demandes 253 et 254, macOS ARM).</b> `-CMACOSARM64` (aussi `-CMACARM64`, `-CMACHOARM64` et `-CMACOSA64`) compile un programme Pascal en exécutable Mach-O 64 bits <b>arm64</b> pour les Mac à processeur Apple, en mode console, signé ad hoc ; dans OS2-Zero, MACHORUN.EXE l'exécute aussi. Voir [OS2PC : cible macOS 64 bits ARM](#os2pc--cible-macos-64-bits-arm-nouveau-demandes-253-et-254).
+
+<b>Nouveau (demande 264, Android).</b> `-CANDROID64` (aussi `-CANDROIDARM64`, `-CAARCH64` et `-CLINUXARM64`) compile un programme Pascal en exécutable ELF 64 bits <b>aarch64</b> pour Android (et Linux ARM64), en mode console, lié statiquement et indépendant de la position (PIE) ; sur le téléphone : `adb push`, puis `adb shell` ; dans OS2-Zero, MACHORUN.EXE l'exécute. Voir [OS2PC : cible Android ARM64](#os2pc--cible-android-arm64-nouveau-demande-264).
+
 <b>Nouveau (Apple II).</b> `-CAPPLEIIROM` et `-CAPPLEIIBIN` compilent un source Pascal en code 6502 : la ROM de 12 Ko de l'émulateur Apple II (`APPS/APPLEROM.PAS` → `C:\APPLE2\OS2ZERO.ROM`) et des binaires de DOS 3.3 (`.BIN`). Voir [OS2PC : compilateur Pascal -> 6502 pour l'Apple II (R65)](#os2pc--compilateur-pascal---6502-pour-lapple-ii-r65-nouveau).
 
 ## Conventions
@@ -72,6 +76,8 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : FindFirst rendait « .. » sous le nom « . » (corrigé, demande 216)](#os2pc--findfirst-rendait----sous-le-nom----corrigé-demande-216)
 - [OS2PC : cibles Linux 32 et 64 bits (nouveau, demande 238)](#os2pc--cibles-linux-32-et-64-bits-nouveau-demande-238)
 - [OS2PC : cible macOS 64 bits (nouveau, demande 242)](#os2pc--cible-macos-64-bits-nouveau-demande-242)
+- [OS2PC : cible macOS 64 bits ARM (nouveau, demandes 253 et 254)](#os2pc--cible-macos-64-bits-arm-nouveau-demandes-253-et-254)
+- [OS2PC : cible Android ARM64 (nouveau, demande 264)](#os2pc--cible-android-arm64-nouveau-demande-264)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -89,6 +95,8 @@ Le compilateur <b>OS2PC.PAS</b> (« OS/2 Pascal Compiler », dossier <b>TOOLS</b
 	<tr><td><b>-CLINUX32</b></td><td>Nouveau (demande 238) : exécutable ELF32 i386 pour Linux, statique (appels système par <code>int 80h</code>) ; aussi <code>-CLINUX</code> et <code>-CELF32</code>. Voir <a href="#os2pc--cibles-linux-32-et-64-bits-nouveau-demande-238">OS2PC : cibles Linux 32 et 64 bits</a>.</td></tr>
 	<tr><td><b>-CLINUX64</b></td><td>Nouveau (demande 238) : exécutable ELF64 x86-64 pour Linux, statique (<code>syscall</code>), chaque instruction 386 du générateur étant recopiée en son équivalent 64 bits ; aussi <code>-CELF64</code>.</td></tr>
 	<tr><td><b>-CMACOS64</b></td><td>Nouveau (demande 242) : exécutable Mach-O 64 bits x86-64 pour macOS, en mode console (appels système BSD directs par <code>syscall</code>, même traducteur 64 bits que <code>-CLINUX64</code>) ; aussi <code>-CMACHO64</code> et <code>-CMACOS</code>. Voir <a href="#os2pc--cible-macos-64-bits-nouveau-demande-242">OS2PC : cible macOS 64 bits</a>.</td></tr>
+	<tr><td><b>-CMACOSARM64</b></td><td>Nouveau (demandes 253 et 254) : exécutable Mach-O 64 bits arm64 pour macOS (Apple Silicon), en mode console, signé ad hoc (appels système BSD par <code>SVC #80h</code>, code ARM traduit en A64) ; aussi <code>-CMACARM64</code>, <code>-CMACHOARM64</code> et <code>-CMACOSA64</code>. Voir <a href="#os2pc--cible-macos-64-bits-arm-nouveau-demandes-253-et-254">OS2PC : cible macOS 64 bits ARM</a>.</td></tr>
+	<tr><td><b>-CANDROID64</b></td><td>Nouveau (demande 264) : exécutable ELF64 aarch64 pour Android (et Linux ARM64), en mode console, statique et PIE (appels système de Linux par <code>SVC #0</code>, même code A64 que <code>-CMACOSARM64</code>) ; aussi <code>-CANDROIDARM64</code>, <code>-CAARCH64</code> et <code>-CLINUXARM64</code>. Voir <a href="#os2pc--cible-android-arm64-nouveau-demande-264">OS2PC : cible Android ARM64</a>.</td></tr>
 	<tr><td><b>-COS2</b></td><td>Destination par défaut : programme 32 bits pour OS/2-0 (CMD.EXE et les commandes), dont les importations sont liées par le noyau. Un source commençant par <code>Library</code> produit une DLL (clause <code>exports nom [Name 'externe'] [Index ordinal]</code>, jusqu'à 4095 exportations, base préférée fixée par <code>{$IMAGEBASE $00D00000}</code>, section <code>.reloc</code> produite pour que le noyau puisse la reloger ; une constante <code>Const NOM = 'texte';</code> ou entière peut aussi être exportée comme donnée) ; une fonction déclarée <code>External 'DLL' [Name 'nom']</code> est importée de cette DLL.</td></tr>
 </table>
 
@@ -706,6 +714,8 @@ Essais : <code>PC.EXE</code> compilé par OS2PC tourne dans la session DOS d'OS2
 
 Ce qui manque encore pour MonsterBook : un vrai <b>gestionnaire de recouvrements</b> (<code>{$O}</code> : segments chargés à la demande depuis un fichier <code>.OVR</code>) ; un code 8086 plus compact (même un programme de 14 lignes comme SHELLDOS atteint 834 Ko, toutes les routines atteintes depuis son interpréteur de commandes étant gardées) ; les <b>objets</b> (<code>Object</code>, méthodes, <code>Virtual</code>) dans la cible <code>-CD</code> ; <code>FreeList</code> existe mais le tas de la cible <code>-CD</code> garde sa propre liste de blocs libres (en paragraphes).
 
+<b>Corrigé (demande 255).</b> Le gestionnaire de recouvrements existe maintenant (les unités de <code>{$O}</code> vont dans le fichier <code>.OVR</code>), OS2PC.EXE d'OS2-Zero compile lui aussi la cible <code>-CD</code>, et MonsterBook produit son exécutable : voir [MonsterBook compilé pour MS-DOS dans OS2-Zero](#os2pc--monsterbook-compilé-pour-ms-dos-dans-os2-zero-gestionnaire-de-recouvrements-nouveau-demande-255). Les objets ne sont toujours pas pris en charge par <code>-CD</code>.
+
 Régression : les fichiers produits par l'ancien et le nouvel OS2PC ont été comparés : OS2BOOT, OS2LDR, le noyau, DOSCALLS.DLL, PMWIN.DLL, PMSHELL, TURBO, CMD, EXPLORER, ARCHITEC, WEBSRV, PYTHON3 (<code>-COS2LX</code>), AGENTIA, LUNAR, ASTEROID, BREAKOUT, CHECKERS et OS2PC.EXE (OS2PC compilé par lui-même) sont identiques octet pour octet. Les programmes DOS 16 bits (<code>-CD</code> : TESTVDM et les exemples de <code>IMAGE/PASCAL</code> et <code>IMAGE/QP</code>) grandissent de 16 octets (nouvelles variables de <code>System</code>) et donnent les mêmes sorties dans DOSBox (47 sur 48 identiques, le dernier n'affiche qu'un temps mesuré différent) ; 43PROCVA et 45COURBE, refusés jusqu'ici en <code>-CD</code> (routine passée en paramètre procédural), se compilent maintenant.
 
 ## OS2PC : Cible ARM (nouveau, demande 213)
@@ -957,6 +967,140 @@ MH_MAGIC_64  X86_64        ALL  0x00     EXECUTE    12        840   NOUNDEFS DYL
 
 <b>Nouveau (demande 240) : exécution dans OS2-Zero.</b> La couche macOS <a href="Compatibilité-et-virtualisation#programmes-macos-mach-o-64-bits-x86-64-et-arm64--couche-machorun-nouveau">MACHORUN</a> exécute maintenant ces programmes : dans QEMU, <code>OS2PC -CMACOS64 58MACOS.PAS D:\P58</code> (l'OS2PC.EXE du CD, 7,5 s) puis <code>D:\P58 alpha</code> : sortie juste (fichier écrit, relu et effacé, FindFirst, date), code de sortie 1 ; de même par Ctrl+F9 dans Boréal Pascal.
 
+
+## OS2PC : cible macOS 64 bits ARM (nouveau, demandes 253 et 254)
+
+<b>Nouveau (demandes 253 et 254).</b> Après la cible macOS x86-64, OS2PC produit aussi des programmes pour les <b>Mac à processeur Apple</b> (M1 et suivants) : <code>-CMACOSARM64</code> (aussi <code>-CMACARM64</code>, <code>-CMACHOARM64</code> et <code>-CMACOSA64</code>) compile un programme Pascal en exécutable <b>Mach-O 64 bits arm64</b> en mode console, écrit <b>sans extension</b> et <b>signé ad hoc</b> (macOS refuse de lancer un programme arm64 qui n'est pas signé). Dans OS2-Zero, <b>MACHORUN.EXE</b> l'exécute (le chargeur du noyau le lui confie : il suffit de taper son nom) ; Boréal Pascal, Zero Turbo Pascal et Pascal Developer le proposent dans Compiler → Cible (<b>macOS 64 bits ARM</b>) et le lancent par Ctrl+F9 (voir [Developer Kit](Programmes-Developer-Kit#boréal-pascal-bppas)). Nouvel exemple : <code>C:\PASCAL\59MACARM.PAS</code>.
+
+<img width="640" height="480" alt="OS2PC -CMACOSARM64 59MACARM.PAS dans une Fenêtre OS/2, puis le programme arm64 exécuté par son nom" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_MACARM_CMD.png" />
+
+<table>
+	<tr><th>Option</th><th>Programme produit</th></tr>
+	<tr><td><b>-CMACOSARM64</b></td><td>Programme Mach-O 64 bits (<code>MH_EXECUTE</code>, <code>CPU_TYPE_ARM64</code>, <code>MH_PIE</code>) pour macOS sur Apple Silicon, en mode console, signé ad hoc. Symboles : <code>DARWIN</code>, <code>MACOS</code>, <code>MACOS64</code>, <code>UNIX</code>, <code>CPUAARCH64</code>, <code>CPUARM64</code>, <code>CPU64</code>, avec <code>FPC</code> et <code>OS2PC</code> (ni <code>LINUX</code>, ni <code>CPUX86_64</code>).</td></tr>
+</table>
+
+<pre>
+<b>os2pc -CMACOSARM64 59MACARM.PAS a59</b>
+Mach-O arm64 : 502600 octets de code, 120960 octets de donnees, entree 0047A484, signature ad hoc (133 pages)
+</pre>
+
+<b>Fonctionnement.</b>
+
+<ul>
+<li><b>Deux étapes de code</b> : le générateur produit d'abord du code <b>ARM 32 bits</b>, comme la cible <code>-CARM</code> (même assembleur ARM d'OS2PC, même couche ARL qui écrit les fonctions <code>Dos*</code> sur les appels système, même bloc <code>MCL1_LINES</code> que <code>-CMACOS64</code> pour les appels de macOS) ; puis chaque lot de mots A32 est <b>traduit en A64</b> (<code>A64Flush</code>) : registres A32 dans les registres w d'A64, drapeaux NZCV gardés, appels et retours, multiplications et divisions, virgule flottante VFP en double précision.</li>
+<li><b>Fenêtre de 4 Go</b> : le programme garde des adresses de 32 bits (<code>SizeOf(Pointer)</code> = 4) ; ce sont des déplacements dans une fenêtre dont la base est dans le registre <code>x27</code>. macOS arm64 n'accepte que des programmes relogeables (<code>MH_PIE</code>) au-dessus d'une <code>__PAGEZERO</code> de 4 Go : l'en-tête du fichier est à <code>00400000h</code> de la fenêtre (adresse <code>100000000h</code> du fichier), le code à <code>00404000h</code>, pages de 16 Ko ; l'amorce calcule <code>x27</code> au démarrage, recopie les arguments et l'environnement dans la fenêtre et range les bornes du tas.</li>
+<li><b>Appels système</b> : <code>SVC #80h</code> avec le numéro BSD dans <code>X16</code> ; une erreur revient avec le drapeau C à 1 et le numéro d'erreur positif, rendu négatif par le code comme sous Linux. Mêmes appels que <code>-CMACOS64</code>.</li>
+<li><b>Arrondis flottants</b> : <code>Round</code>, <code>Trunc</code>, <code>Int</code>, <code>Frac</code> choisissent <code>FRINTN</code>, <code>FRINTM</code>, <code>FRINTP</code> ou <code>FRINTZ</code> selon le mode du mot de contrôle (sans passer par <code>FPCR</code>).</li>
+<li><b>Signature ad hoc</b>, comme celle de l'éditeur de liens d'Apple : <code>LC_CODE_SIGNATURE</code> désigne un SuperBlob (<code>FADE0CC0h</code>) qui ne contient qu'un CodeDirectory (<code>FADE0C02h</code>, version <code>20400h</code>, drapeaux adhoc et linker-signed, empreinte <b>SHA-256</b> de chaque page de 4 Ko du fichier, segment exécutable <code>__TEXT</code>). OS2PC calcule lui-même les empreintes (SHA-256 écrit en Pascal). Treize commandes : celles de <code>-CMACOS64</code> plus <code>LC_CODE_SIGNATURE</code>.</li>
+</ul>
+
+<b>Limites</b> : aucun essai sur un vrai Mac (pas de Mac pour les essais) ; un programme téléchargé garde sur un Mac l'attribut <code>com.apple.quarantine</code> (<code>xattr -d com.apple.quarantine programme</code>) ; mêmes unités refusées que pour <code>-CMACOS64</code> (Graph, WinCrt, Printer, Overlay, DLL d'OS/2, <code>Library</code>) ; avec <code>-w</code> (avertissements, comme dans Boréal Pascal et Zero Turbo Pascal), OS2PC signale « cible ARM : étiquette(s) jamais définie(s) : CRT_CURSVIS CRT_CURINFO... » : c'est le défaut de la cible ARM déjà présent avec <code>-CARM</code> (la routine du curseur de Crt pour Win32 est émise sans ses données) ; il est sans effet tant que le programme n'appelle pas <code>DisplayCursor</code>.
+
+<b>Essais.</b>
+
+<ul>
+<li><b>Outils de LLVM</b> : <code>file</code> (« Mach-O 64-bit arm64 executable, flags:&lt;NOUNDEFS|DYLDLINK|TWOLEVEL|PIE&gt; »), <code>llvm-objdump --macho --private-headers</code> et <code>-d</code> ; la signature est relue par un vérificateur (SuperBlob, CodeDirectory, empreinte de chaque page recalculée : 133 sur 133 justes pour <code>59MACARM</code>), et le SHA-256 d'OS2PC comparé à celui de Python.</li>
+<li><b>Sous Linux</b> : les exemples de Pascal Developer compilés par <code>-CMACOSARM64</code> et par <code>-CMACOS64</code>, exécutés par MACHORUN (compilé par Free Pascal) : 43 sorties identiques sur 58, les autres différences sont attendues (nom du programme, branches <code>{$IFDEF}</code>, heure, programmes refusés de la même façon) ; un banc d'essai qui charge le Mach-O dans <code>qemu-aarch64</code> (vrai processeur ARMv8 émulé) et traduit les appels de macOS donne les mêmes sorties (42 identiques). <code>59MACARM</code> : sortie attendue, code de sortie = nombre de paramètres. Les autres cibles ne changent pas : 52 exemples × 5 cibles, fichiers identiques octet pour octet avant et après.</li>
+<li><b>OS2-Zero</b> (QEMU, <code>qemu-system-i386 -m 256</code>, CD de démonstration) : l'OS2PC.EXE du CD compile <code>C:\PASCAL\59MACARM.PAS</code> en <code>D:\A59</code> (mêmes tailles de code et de données, même point d'entrée, même nombre de pages signées que l'OS2PC hôte) ; <code>D:\A59 un deux</code> donne la sortie attendue et <code>%ERRORLEVEL%</code> = 2 (capture ci-dessus). <code>BP /TEST</code> : 117 essais réussis, 0 échec (dont six pour macOS ARM : compilation, argument, nom, en-tête arm64, signature, exécution par MACHORUN) ; <code>TURBO /TEST</code> : 65 réussis, 0 échec.</li>
+</ul>
+
+## OS2PC : cible Android ARM64 (nouveau, demande 264)
+
+<b>Nouveau (demande 264).</b> OS2PC produit aussi des programmes pour les <b>téléphones et tablettes Android</b> à processeur ARM 64 bits : <code>-CANDROID64</code> (aussi <code>-CANDROIDARM64</code>, <code>-CAARCH64</code> et <code>-CLINUXARM64</code>) compile un programme Pascal en exécutable <b>ELF 64 bits aarch64</b> en mode console, <b>lié statiquement</b> et <b>indépendant de la position</b> (PIE, qu'Android exige depuis sa version 5), écrit sans extension. Le programme fait lui-même ses appels système de Linux, sans la bibliothèque C d'Android (bionic) : il tourne aussi sous Linux ARM64 (Raspberry Pi en 64 bits, serveurs ARM). Dans OS2-Zero, le noyau confie un ELF aarch64 à <b>MACHORUN.EXE</b>, dont le processeur AArch64 interprété sert déjà aux programmes arm64 de macOS (voir <a href="Compatibilité-et-virtualisation#programmes-macos-mach-o-64-bits-x86-64-et-arm64--couche-machorun-nouveau">MACHORUN</a>) : il suffit de taper le nom du programme. Boréal Pascal, Zero Turbo Pascal et Pascal Developer proposent la cible dans Compiler → Cible (<b>Android ARM64</b>, demande 259) et la lancent par Ctrl+F9 (voir [Developer Kit](Programmes-Developer-Kit#boréal-pascal-bppas)). Nouvel exemple : <code>C:\PASCAL\60ANDROI.PAS</code>.
+
+<img width="640" height="480" alt="OS2PC -CANDROID64 60ANDROI.PAS dans une Fenêtre OS/2, puis le programme Android exécuté par son nom" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2PC_ANDROID_CMD.png" />
+
+<table>
+	<tr><th>Option</th><th>Programme produit</th></tr>
+	<tr><td><b>-CANDROID64</b></td><td>Programme ELF64 (<code>ET_DYN</code> sans <code>PT_INTERP</code>, <code>EM_AARCH64</code>) pour Android et Linux ARM64, en mode console. Symboles : <code>LINUX</code>, <code>ANDROID</code>, <code>UNIX</code>, <code>CPUAARCH64</code>, <code>CPUARM64</code>, <code>CPU64</code>, avec <code>FPC</code> et <code>OS2PC</code> (ni <code>DARWIN</code>, ni <code>CPUX86_64</code>).</td></tr>
+</table>
+
+<pre>
+<b>os2pc -CANDROID64 60ANDROI.PAS 60ANDROI</b>
+ELF64 aarch64 (Android, PIE) : 480220 octets de code, 128044 octets de donnees, entree 00474D3C
+</pre>
+
+Sur le téléphone (options pour les développeurs et débogage USB activés, outil <code>adb</code> sur l'ordinateur) :
+
+<pre>
+adb push 60ANDROI /data/local/tmp/
+adb shell chmod 755 /data/local/tmp/60ANDROI
+adb shell /data/local/tmp/60ANDROI un deux
+</pre>
+
+<code>/data/local/tmp</code> est le répertoire où l'utilisateur <code>shell</code> d'Android peut écrire et exécuter ; un programme qui écrit des fichiers doit y être lancé (<code>adb shell "cd /data/local/tmp &amp;&amp; ./60ANDROI"</code>).
+
+<b>Fonctionnement.</b>
+
+<ul>
+<li><b>Même code que macOS ARM</b> : le générateur produit du code ARM 32 bits (comme <code>-CARM</code>), traduit lot par lot en A64 (<code>A64Flush</code>) ; le programme garde des adresses de 32 bits, déplacements dans une fenêtre de 4 Go dont la base est dans <code>x27</code>. L'amorce calcule <code>x27</code> par <code>ADR</code> : Android (comme le noyau Linux) place un PIE à une adresse tirée au hasard, le code n'en dépend pas. Le registre <code>x18</code>, réservé par Android, n'est jamais touché.</li>
+<li><b>Fichier</b> (<code>WriteAndroidElfFile</code>) : quatre en-têtes de programme, <code>PT_LOAD</code> R-X (en-tête et code), <code>PT_LOAD</code> RW (données, puis la pile, la zone des arguments et un tas de 64 Mo en <code>.bss</code>), <code>PT_DYNAMIC</code> (seulement <code>DT_FLAGS_1</code> = <code>DF_1_PIE</code> : un PIE statique, sans relogement, puisque tout passe par <code>x27</code>), <code>PT_GNU_STACK</code> ; segments alignés sur 16 Ko (valables avec les pages de 4 Ko et de 16 Ko des appareils récents) ; sections <code>.text</code>, <code>.dynamic</code>, <code>.data</code>, <code>.bss</code>, <code>.shstrtab</code>, <code>.dynstr</code> pour les outils.</li>
+<li><b>Appels système</b> : la couche ARL de <code>-CARM</code> (fonctions <code>Dos*</code> du runtime sur les appels de Linux) reçoit un bloc <code>ANL1_LINES</code> qui traduit les numéros de l'ARM 32 bits vers la <b>table générique</b> de Linux aarch64 : <code>openat</code>, <code>unlinkat</code>, <code>mkdirat</code>, <code>renameat</code>, <code>newfstatat</code> / <code>fstat</code> (structure <code>stat</code> de 128 octets convertie), <code>getdents64</code>, <code>dup3</code>, <code>wait4</code>, <code>clock_gettime</code>, <code>nanosleep</code>, <code>statfs</code>, <code>utimensat</code>, <code>execve</code> (tableaux de pointeurs de 64 bits construits), <code>mmap</code> pour le tas au-delà des 64 Mo. La routine <code>_A64_SVC</code> met le numéro dans <code>X8</code>, ajoute <code>x27</code> aux arguments qui sont des adresses (une table de masques par numéro), fait <code>SVC #0</code> et ramène le résultat de <code>mmap</code> dans la fenêtre.</li>
+<li><b>Unités</b> : Dos, Strings et Crt (séquences ANSI, mode caractère par <code>TCSETS</code>) ; refusés comme pour les autres cibles Unix : Graph, WinCrt, Printer, Overlay, les <code>External</code> de DLL d'OS/2, <code>Library</code>.</li>
+</ul>
+
+<b>Limites</b> : <b>aucun essai sur un vrai téléphone Android</b> (pas d'appareil pour les essais) ; le programme est pour <code>adb shell</code> ou une application de terminal, pas une application Android à icône (APK) ; pointeurs de 4 octets et 4 Go au plus, comme les autres cibles d'OS2PC.
+
+<b>Essais.</b>
+
+<ul>
+<li><b>Outils</b> : <code>file</code> (« ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), static-pie linked »), <code>readelf -h -l -S -d</code> sans avertissement (<code>FLAGS_1 PIE</code>), <code>llvm-objdump -d</code> (amorce et code A64 ; seule la table de masques de <code>_A64_SVC</code>, à la fin de <code>.text</code>, n'est pas du code).</li>
+<li><b>Sous Linux</b> : les exemples de Pascal Developer compilés par <code>-CANDROID64</code> et exécutés par <code>qemu-aarch64</code> (vrai processeur ARMv8 émulé, programme placé à une adresse haute tirée au hasard), comparés aux mêmes exemples compilés par <code>-CLINUX64</code> et exécutés nativement (mêmes entrées, arguments <code>un deux</code>) : 44 sorties identiques sur 53 ; les autres différences sont attendues (centièmes de seconde, minutages, nom du répertoire, programmes sans fin à la fin de l'entrée, adresse d'une erreur d'exécution, branches <code>{$IFDEF}</code>) ; six exemples (Graph, Presentation Manager, DLL d'OS/2) sont refusés de la même façon par les deux cibles. Un programme d'essai des fonctions système (MkDir, ChDir, GetDir, fichier typé, Seek, Truncate, Rename, Get/SetFTime, FindFirst, Erase, RmDir, DiskFree, New/Dispose, GetMem, Delay, GetEnv, <code>Exec('/bin/sh', ...)</code> et DosExitCode, Halt(3)) donne la même sortie que <code>-CLINUX64</code> ; 30 blocs de 4 Mo alloués par New (au-delà du tas de 64 Mo, donc par <code>mmap</code>) aussi. MACHORUN (avec les programmes ELF aarch64 de la demande 262) compilé par Free Pascal exécute les mêmes programmes : 45 sorties sur 53 identiques à celles de <code>qemu-aarch64</code>, le reste étant les écarts attendus (heure, boucles sans fin, variable <code>HOME</code>, ordre des entrées d'un répertoire) et <code>DiskFree</code>, que MACHORUN ne traduit pas (« espace libre inconnu ») ; dans le programme d'essai des fonctions système, <code>Exec</code> (<code>execve</code>) et <code>SetFTime</code> (<code>utimensat</code>) ne sont pas traduits non plus par MACHORUN (voir <a href="Compatibilité-et-virtualisation#programmes-macos-mach-o-64-bits-x86-64-et-arm64--couche-machorun-nouveau">MACHORUN</a>).</li>
+<li><b>OS2-Zero</b> (QEMU, <code>qemu-system-i386 -m 256</code>, CD de démonstration) : l'OS2PC.EXE du CD compile <code>C:\PASCAL\60ANDROI.PAS</code> en <code>D:\D60</code> (mêmes tailles de code et de données et même point d'entrée que l'OS2PC hôte, comme pour 11HANOI, 24BULLE, 31REELS et 34REPERT) ; <code>D:\D60 un deux</code> donne la sortie attendue et <code>%ERRORLEVEL%</code> = 2 (capture ci-dessus) ; 24BULLE et 31REELS donnent dans OS2-Zero exactement la sortie de <code>qemu-aarch64</code>. <code>BP /TEST</code> : 123 essais réussis, 0 échec après la fusion avec la demande 255 (dont cinq pour Android : compilation, argument, nom, en-tête ELF aarch64 PIE, exécution par MACHORUN) ; <code>TURBO /TEST</code> : 65 réussis, 0 échec. Après la fusion avec la demande 255 (moteur DOS 16 bits dans OS2PC.EXE), les mêmes essais ont été refaits : le programme <code>-CANDROID64</code> est identique octet pour octet pour les 54 exemples qui se compilent, l'OS2PC.EXE du CD compile toujours <code>59MACARM.PAS</code> (<code>-CMACOSARM64</code>) et <code>01BONJOU.PAS</code> (<code>-CD</code>, exécuté par la machine virtuelle DOS, code 0) ; un programme de <code>CPPC /T:ANDROID64</code> (<code>D:\ANDROID 10 20 30</code>) se lance lui aussi par son nom (code de sortie 3).</li>
+</ul>
+
+## OS2PC : MonsterBook compilé pour MS-DOS dans OS2-Zero, gestionnaire de recouvrements (nouveau, demande 255)
+
+<b>Corrigé (demande 255).</b> Dans OS2-Zero, Boréal Pascal refusait la cible <b>MS-DOS mode réel</b> (<code>-CD</code>) avec un message, et <code>OS2PC -CD</code> lancé à la main répondait « SYSTEM (unite integree) Erreur: UNIT attendu ». La cause : dans <code>TOOLS/OS2PC.PAS</code>, le moteur DOS 16 bits (D16) était mis de côté quand OS2PC se compile lui-même (<code>{$IFNDEF OS2PC}</code> autour des sources de ses unités intégrées SYSTEM, CRT, DOS...), parce que ses tables étaient des tableaux statiques taillés pour l'OS2PC hôte : environ 756 Mo de données, impossibles à charger dans un processus d'OS2-Zero. Ces tables (symboles, types, champs, routines, étiquettes, code, segments...) sont maintenant allouées dans le tas et agrandies à la demande ; les unités intégrées sont compilées dans OS2PC.EXE comme dans l'OS2PC hôte ; l'accès aux fichiers de l'hôte (<code>Uses Dos</code>/<code>BaseUnix</code>, droits d'exécution) est réservé à Free Pascal. OS2PC.EXE d'OS2-Zero produit donc exactement les mêmes fichiers <code>-CD</code> que l'OS2PC hôte, sans Free Pascal ni autre outil extérieur.
+
+<b>Nouveau : gestionnaire de recouvrements (unité Overlay).</b> Comme Borland Pascal, une unité compilée avec <code>{$O+}</code> et nommée par <code>{$O Unite}</code> dans le programme principal n'est plus liée dans l'exécutable : son code va dans le fichier <code>.OVR</code> écrit à côté (<code>PROG.EXE</code> → <code>PROG.OVR</code>), un segment par unité (ou par morceau de 64 Ko d'une grosse unité). OS2PC l'annonce par une ligne « Recouvrements : PROG.OVR (N segments, X octets, R relais, tampon T octets) ».
+<ul>
+<li>Chaque routine d'une unité en recouvrement appelée de l'extérieur a un <b>relais</b> résident (segment <code>OVRSTUBS</code>) ; à l'appel, le gestionnaire charge le segment dans le <b>tampon de recouvrement</b> (lecture du fichier, relocations appliquées), puis saute dans la routine ; le retour passe par lui.</li>
+<li>Quand le tampon est plein, le segment le moins récemment utilisé est retiré, <b>même s'il est actif</b> (une de ses routines attend le retour d'un appel) : les adresses de retour vers lui, dans la pile des appels du gestionnaire et dans la chaîne des cadres <code>BP</code> de la pile courante, sont remplacées par des relais de rechargement (256 au plus) qui le rechargent au retour, registres et indicateurs gardés. C'est ce que fait Borland Pascal ; MonsterBook en dépend, car il garde le tampon par défaut.</li>
+<li>Le tampon fait par défaut la taille du plus gros segment ; il est pris en haut du tas (en bas s'il est vide) ; <code>OvrSetBuf</code>, <code>OvrGetBuf</code>, <code>OvrClearBuf</code>, <code>OvrInit</code>, <code>OvrInitEMS</code>, <code>OvrInitXMS</code> (sans effet : le fichier reste la source), <code>OvrResult</code>, <code>OvrTrapCount</code>, <code>OvrLoadCount</code> sont disponibles. Sans fichier <code>.OVR</code> ou s'il est abîmé, le programme s'arrête par l'erreur d'exécution 208 (« gestionnaire de recouvrements non installé »).</li>
+</ul>
+
+<b>Corrigé : défauts du moteur DOS 16 bits trouvés en compilant et en exécutant MonsterBook.</b>
+<ul>
+<li>routines <code>Near</code> : leur corps reste lointain, mais <code>Ofs(Routine)</code> donne un relais qu'on peut appeler par un <code>CALL</code> proche (MonsterBook appelle ainsi les routines d'affichage de la souris) ; avant, le <code>RETF</code> défaisait la pile (plantage « 0000:00DF ») ;</li>
+<li><code>@VarProc</code> d'une variable procédurale rend sa valeur, comme dans Borland Pascal (<code>If @Q.BackWait &lt;&gt; Nil</code>), et <code>@@VarProc</code> son adresse ; avant, <code>@</code> rendait toujours l'adresse et une routine <code>Nil</code> était appelée (« 0000:0007 ») ;</li>
+<li>routine <code>Assembler</code> sans paramètre ni variable locale : plus de cadre <code>PUSH BP</code>, comme dans Borland Pascal (du code qui se modifie lui-même compte sur la place de ses octets : <code>MOV Byte Ptr GetShade[1],AL</code>) ; pas de vérification de la pile dans une routine <code>Assembler</code> (elle écrasait AX) ;</li>
+<li>assembleur : la taille explicite l'emporte sur celle du champ (<code>MOV Word Ptr ES:[DI].Window.X,0</code> écrit X et Y ; avant, un seul octet) ; <code>OFFSET Etiquette-2</code> ; paramètres de plus de 4 octets d'une routine <code>Assembler</code> copiés comme en Pascal ;</li>
+<li>ensembles de la taille de Borland Pascal (un <code>Set Of 0..15</code> fait 2 octets) ; types <code>Single</code>, <code>Double</code>, <code>Extended</code> et <code>Comp</code> acceptés avec leur taille de Borland Pascal (les calculs gardent la précision du <code>Real</code> de 6 octets) ; grand littéral décimal lu comme un réel, littéral hexadécimal toujours entier ; jusqu'à 2048 fichiers sources et inclusions par compilation.</li>
+</ul>
+
+<b>Nouveau : la police d'un programme DOS.</b> MonsterBook redessine des caractères (cadres, ombres, cases à cocher, flèches des barres de défilement) par <code>INT 10h</code>, <code>AX=1100h</code>. La machine virtuelle DOS du noyau ignorait ce service : voir [Compatibilité et virtualisation](Compatibilité-et-virtualisation).
+
+<b>Résultats sur MonsterBook</b> (dépôt MonsterBook de l'auteur, copie de travail hors du dépôt OS2-Zero, symboles de son <code>BP.TP</code> : <code>Mouse;Overlay;Debug;Graf;ShortBF;H;DirectDos;Joystick;LuxeExtra;Adele;IDE</code>) :
+<ul>
+<li><b>Compilation</b> : <code>OS2PC -CD MB.PAS MB.EXE</code> compile 213 304 lignes (143 unités du source, 7 fichiers objets) : <b>MB.EXE</b> de 430 480 octets (352 960 octets de code résident, 52 922 octets de données) et <b>MB.OVR</b> de 1 998 746 octets (110 segments, 1394 relais, tampon par défaut de 66 608 octets). Il faut environ 400 Mo de mémoire à OS2PC (QEMU <code>-m 1024</code>).</li>
+<li><b>Compilation dans OS2-Zero</b> (QEMU <code>-m 1024</code>, CD de démonstration, sources sur un disque FAT32) : <code>C:\OS2PC -Q -CD "-DMouse;...;IDE" MB.PAS D:\MBN.EXE</code> dans une session OS/2 (environ 80 secondes), et <b>Boréal Pascal</b> (<code>BP MB.PAS</code>, Compiler → Cible → MS-DOS mode réel, Alt+F9 : « Compilation réussie », 213 304 lignes, symboles repris du <code>BP.TP</code> de MonsterBook) donnent un MB.EXE et un MB.OVR <b>identiques octet pour octet</b> à ceux de l'OS2PC hôte.</li>
+<li><b>Exécution dans DOSBox</b> : l'assistant de configuration (« Fichier de configuration absent ») se déroule écran par écran comme celui du MonsterBook 1.7.8 compilé par Borland Pascal (captures comparées) : chemins, système d'exploitation, affichage par défaut et liste des modes vidéo, mot de passe, enregistrement, lecture de <code>LISEZMOI.DOC</code> ; puis le bureau de MonsterBook avec son assistant ; Information système → Sommaire affiche l'ordinateur, les disques et la mémoire.</li>
+<li><b>Exécution dans OS2-Zero</b> (QEMU, session DOS plein écran) : même déroulement jusqu'au bureau et au menu Système d'information, avec les caractères redessinés par MonsterBook depuis que la machine virtuelle DOS garde la police d'un programme (voir plus haut). Le Sommaire (« Teste la vitesse d'horloge du processeur ») met fin au programme sans message ; le MonsterBook d'origine, compilé par Borland Pascal, s'arrête au même endroit dans OS2-Zero : c'est une limite de la machine virtuelle DOS, pas du compilateur.</li>
+</ul>
+
+<img width="720" height="400" alt="Boréal Pascal dans OS2-Zero : MB.PAS de MonsterBook compilé pour MS-DOS (cible -CD), 213 304 lignes, compilation réussie" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_MB_CD.png" />
+
+<i>Boréal Pascal dans OS2-Zero : <code>MB.PAS</code> de MonsterBook compilé pour MS-DOS (cible <code>-CD</code>, recouvrements dans <code>MB.OVR</code>).</i>
+
+<img width="720" height="400" alt="MonsterBook compilé par OS2PC dans une session DOS d'OS2-Zero : assistant de configuration, liste des modes vidéo" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MB_OS2PC_MODES.png" />
+
+<i>Le MonsterBook compilé par OS2PC, dans une session DOS plein écran d'OS2-Zero : assistant de configuration, « Sélecte Mode Vidéo ».</i>
+
+<img width="720" height="400" alt="MonsterBook compilé par OS2PC dans une session DOS d'OS2-Zero : bureau et assistant" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MB_OS2PC_BUREAU.png" />
+
+<i>Le bureau de MonsterBook et son assistant (même session).</i>
+
+<b>Limites.</b>
+<ul>
+<li>le code 8086 d'OS2PC est moins compact que celui de Borland Pascal : MonsterBook affiche environ 70 000 octets de mémoire libre au lieu d'environ 300 000 ;</li>
+<li>une fois la configuration enregistrée (<code>MB.INI</code>), le MonsterBook compilé par OS2PC affiche son image de démarrage puis un écran noir, dans DOSBox comme dans OS2-Zero (lancé par Ctrl+F9 de Boréal Pascal) ; ce défaut n'est pas encore résolu et n'a pas pu être comparé (le MonsterBook d'origine, dans la même configuration, s'arrête sur « Bibliothèque ADELE.RLL introuvable ») ; l'économiseur d'écran de MonsterBook ne s'arrête pas non plus à la frappe dans OS2-Zero ;</li>
+<li>objets (<code>Object</code>, méthodes) toujours refusés par <code>-CD</code> ; une variable procédurale ne reçoit pas encore le résultat d'une fonction qui rend une routine ; réels limités à la précision du <code>Real</code> ;</li>
+<li>une unité de plus de 64 Ko est coupée en plusieurs segments : un saut ou un appel proche écrit en assembleur d'une routine à une autre peut alors se trouver entre deux segments (« saut near vers un autre segment ») ;</li>
+<li>les relais de rechargement (256) et la pile des appels du gestionnaire (512) sont limités ; au-delà, erreur d'exécution 208.</li>
+</ul>
+
+<b>Non-régression.</b> Avec l'ancien et le nouvel OS2PC : OS2BOOT, OS2LDR, OS2KRNL, CMD, CALC, LUNAR, XCOPY, 123, PMSHELL, PMWIN.DLL, DOSCALLS.DLL, PYTHON3 (<code>-COS2LX</code>) et les programmes <code>-CLINUX32</code>, <code>-CW32</code>, <code>-CARM</code>, <code>-CMACOS64</code>, <code>-CC64ROM</code> sont identiques octet pour octet (seuls diffèrent OS2PC.EXE, BP, TURBO, PASDEV, modifiés, et les programmes <code>-CD</code>) ; les exemples <code>-CD</code> de <code>IMAGE/PASCAL</code> et <code>IMAGE/QP</code> donnent les mêmes sorties dans DOSBox (sauf l'heure affichée par 33DATES et 34REPERT) ; les mêmes exemples qu'avant sont refusés (Graph, PM, DOSCALLS). Essais du gestionnaire de recouvrements : petits programmes à plusieurs unités en recouvrement, avec tampon minuscule (173 chargements), changement de pile, retrait d'un recouvrement actif appelé par une variable procédurale : mêmes résultats que sans recouvrement. Dans QEMU : <code>BP /TEST</code> 112 essais réussis, 0 échec (dont la cible <code>-CD</code> : programme à unité et erreur placée dans l'unité) ; <code>TURBO /TEST</code> 63 réussis, 0 échec. Construction complète (<code>KERNEL/BUILD.sh</code>) réussie.
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

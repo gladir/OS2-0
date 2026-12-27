@@ -168,8 +168,11 @@
   $M ...) ; le texte d'origine suit, et les numeros de ligne des
   messages d'OS2PC sont diminues de un. OS2PC est lance par DosExecPgm (asynchrone) avec -PRG -v -w, la
   cible (-COS2, -COS2LX, -CP avec le symbole DPMI, -CW ou -CW32 :
-  Compiler, Cible ; la cible -CD est refusee avec un message, car
-  OS2PC.EXE d'OS2-Zero n'a pas le moteur DOS 16 bits de l'OS2PC hote ;
+  Compiler, Cible ; la cible -CD, demande 255 : OS2PC.EXE d'OS2-Zero a
+  le moteur DOS 16 bits, comme l'OS2PC hote : le source n'est pas reuni
+  avec ses unites (OS2PC les compile une a une, avec $O, $L et $I), et
+  -I, -U, -O recoivent le repertoire du source (DosDirArgs) ; Ctrl+F9
+  lance le programme MS-DOS dans la machine virtuelle du noyau ;
   -CLINUX32 et -CLINUX64, demande 238 : executable ELF de Linux, sans
   extension, i386 ou x86-64, que Ctrl+F9 lance comme les autres : le
   noyau reconnait l'ELF et le fait executer par ELFRUN ; -CMACOS64,
@@ -177,7 +180,13 @@
   sans extension, que Ctrl+F9 fait executer par MACHORUN.EXE, la couche
   macOS d'OS2-Zero, lancee explicitement avec le nom du programme et ses
   parametres : cela marche que le noyau connaisse ou non le format
-  Mach-O), les symboles (-D), la carte (-GS, -GP,
+  Mach-O ; -CMACOSARM64, demande 253 : executable Mach-O 64 bits arm64
+  de macOS (Apple Silicon), sans extension et signe ad hoc, que Ctrl+F9
+  fait executer de la meme facon par MACHORUN.EXE ; -CANDROID64, demande
+  259 : executable ELF64 aarch64 pour Android, statique et PIE, sans
+  extension, que Ctrl+F9 fait executer par MACHORUN.EXE, dont le
+  processeur AArch64 sert aussi aux programmes Linux ARM64 ; sans
+  MACHORUN, un message dit de le copier sur l'appareil par adb push), les symboles (-D), la carte (-GS, -GP,
   -GD), -V, les repertoires (-U, -I, -O) ; sa sortie standard va dans un
   fichier (SetStdHandle). La boite Compilation montre le fichier
   principal, la ligne en cours (memoire partagee \SHAREMEM\OS2PC.PRG
@@ -308,8 +317,10 @@ Uses Dos;
 
 Const
   Version = '7.0';
-  ScrW = 80;
-  MaxRows = 50;
+  { ecran : ScrW x ScrH (VioGetMode) ; jusqu'a 160 x 64 dans une session
+    SSH (taille de la fenetre du client, demande 258) }
+  MaxCols = 160;
+  MaxRows = 64;
   MaxDoc = 65;              { 0 : presse-papiers ; 1..64 : fichiers }
   MaxWin = 64;
   MaxUndo = 4000;
@@ -497,16 +508,16 @@ Type
 
 Var
   { ecran }
-  ScrH : LongInt;
-  Scr, Old : Array[0..MaxRows * ScrW - 1] Of Word;
-  UserScr : Array[0..MaxRows * ScrW - 1] Of Word;
+  ScrW, ScrH : LongInt;
+  Scr, Old : Array[0..MaxRows * MaxCols - 1] Of Word;
+  UserScr : Array[0..MaxRows * MaxCols - 1] Of Word;
   UserCurX, UserCurY : LongInt;
   UserValid : Boolean;
   CurOn, CurBig : Boolean;
   CurX, CurY : LongInt;
   OldCurX, OldCurY, OldCurShape : LongInt;
   Pal : Array[0..NCol - 1] Of Byte;
-  SaveStack : Array[0..7, 0..MaxRows * ScrW - 1] Of Word;
+  SaveStack : Array[0..7, 0..MaxRows * MaxCols - 1] Of Word;
   SaveSP : LongInt;
 
   { evenements }
@@ -561,7 +572,9 @@ Var
   DestMemory : Boolean;
   TargetKind : LongInt;        { 0 -COS2, 1 -COS2LX, 2 -CD, 3 -CP, 4 -CW, 5 -CW32,
                                  6 -CLINUX32, 7 -CLINUX64 (demande 238),
-                                 8 -CMACOS64 (demande 242) }
+                                 8 -CMACOS64 (demande 242),
+                                 9 -CMACOSARM64 (demande 253),
+                                 10 -CANDROID64 (demande 259) }
   TPVer : LongInt;             { 0 tp7, 1 tp6, 2 tp55, 3 tp5, 4 tp4 }
   SwR, SwS, SwI, SwQ, SwB, SwX, SwV, SwT, SwP, SwA, SwN, SwG, SwE, SwL, SwD, SwH : Boolean;
   CondDefs : String;
@@ -1318,7 +1331,7 @@ End;
 Procedure Invalidate;
 Var K : LongInt;
 Begin
-  For K := 0 To MaxRows * ScrW - 1 Do Old[K] := $FFFF;
+  For K := 0 To MaxRows * MaxCols - 1 Do Old[K] := $FFFF;
   OldCurShape := -1; OldCurX := -1; OldCurY := -1;
 End;
 
@@ -6628,6 +6641,8 @@ Begin
     6 : TargetName := 'Linux 32 bits';
     7 : TargetName := 'Linux 64 bits';
     8 : TargetName := 'macOS 64 bits';
+    9 : TargetName := 'macOS 64 bits ARM';
+    10 : TargetName := 'Android ARM64';
   Else
     TargetName := 'OS/2 PE';
   End;
@@ -6675,6 +6690,8 @@ Begin
     6 : A := A + '-CLINUX32 ';
     7 : A := A + '-CLINUX64 ';
     8 : A := A + '-CMACOS64 ';
+    9 : A := A + '-CMACOSARM64 ';
+    10 : A := A + '-CANDROID64 ';
   End;
   A := A + TPVerSw(TPVer) + ' ';
   { mode protege du DOS : le symbole DPMI, comme le compilateur d'origine }
@@ -6691,10 +6708,35 @@ Begin
     2 : A := A + '-GP ';
     3 : A := A + '-GD ';
   End;
-  If DirInc <> '' Then A := A + '-I' + DirInc + ' ';
-  If DirUnit <> '' Then A := A + '-U' + DirUnit + ' ';
-  If DirObj <> '' Then A := A + '-O' + DirObj + ' ';
+  { cible -CD : -I, -U et -O viennent de DosDirArgs (repertoire du source) }
+  If TargetKind <> 2 Then
+  Begin
+    If DirInc <> '' Then A := A + '-I' + DirInc + ' ';
+    If DirUnit <> '' Then A := A + '-U' + DirUnit + ' ';
+    If DirObj <> '' Then A := A + '-O' + DirObj + ' ';
+  End;
   CompilerArgs := A;
+End;
+
+{ cible -CD (demande 255) : le moteur DOS 16 bits d'OS2PC compile les
+  unites une a une, comme Borland Pascal (le source n'est pas reuni par
+  MgMerge) ; le source temporaire etant dans TempDir, les unites, les
+  fichiers d'inclusion et les fichiers objets du programme sont cherches
+  dans le repertoire du source, puis dans ceux d'Options, Repertoires }
+Function DosDirArgs(Src : String) : String;
+Var Dir, A : String;
+Begin
+  DosDirArgs := '';
+  If TargetKind <> 2 Then Exit;
+  Dir := DirOf(FullPath(Src));
+  If (Length(Dir) > 3) And (Dir[Length(Dir)] = '\') Then Dir := Copy(Dir, 1, Length(Dir) - 1);
+  A := '-I' + Dir;
+  If DirInc <> '' Then A := A + ';' + DirInc;
+  A := A + ' -U' + Dir;
+  If DirUnit <> '' Then A := A + ';' + DirUnit;
+  A := A + ' -O' + Dir;
+  If DirObj <> '' Then A := A + ';' + DirObj;
+  DosDirArgs := A + ' ';
 End;
 
 { source a compiler : Primary = fichier principal (Make, Build,
@@ -6724,8 +6766,9 @@ Var E, Dir : String;
 Begin
   If TargetKind = 2 Then E := ChangeExt(NameOf(Src), '.EXE')
   { cibles Linux : pas d'extension, comme sous Linux ; le noyau d'OS2-Zero
-    reconnait le format ELF et lance le programme par ELFRUN ; cible
-    macOS (8) : pas d'extension non plus, comme sous macOS }
+    reconnait le format ELF et lance le programme par ELFRUN ; cibles
+    macOS (8, et 9 : arm64, demande 253) : pas d'extension non plus,
+    comme sous macOS }
   Else If TargetKind >= 6 Then E := ChangeExt(NameOf(Src), '')
   Else E := ChangeExt(NameOf(Src), '.EXE');
   If DestMemory Then Dir := TempDir
@@ -7730,7 +7773,9 @@ Begin
   End;
   { unites du projet : reunies dans le source temporaire }
   CompUnits := 0; CompUnitSig := 0;
-  If MgMerge(Src, T) Then
+  { cible -CD : OS2PC compile lui-meme les unites (fichiers .PAS separes,
+    $O, $L, $I) : pas de fusion }
+  If (TargetKind <> 2) And MgMerge(Src, T) Then
   Begin
     CompUnits := MgNOrd;
     CompUnitSig := MgSig;
@@ -7973,7 +8018,7 @@ End;
 
 { une ligne de la sortie d'OS2PC -> fenetre Messages }
 Procedure AddCompilerLine(S, Src : String; D : LongInt);
-Var L, P, C : LongInt; Err : Boolean; T, Nm, F : String;
+Var L, P, C, K : LongInt; Err : Boolean; T, Nm, F : String;
 
   { document du fichier F (le source compile : D) }
   Function DocFor(F : String) : LongInt;
@@ -8040,14 +8085,68 @@ Begin
     LastData := NumAfter(S, 'data=');
     LastImports := NumAfter(S, 'imports=');
   End
-  Else If (Pos('ELF32 i386 :', S) = 1) Or (Pos('ELF64 x86-64 :', S) = 1) Or (Pos('Mach-O x86-64 :', S) = 1) Then
+  Else If (Pos('ELF32 i386 :', S) = 1) Or (Pos('ELF64 x86-64 :', S) = 1) Or (Pos('Mach-O x86-64 :', S) = 1) Or
+          (Pos('Mach-O arm64 :', S) = 1) Or (Pos('ELF64 aarch64', S) = 1) Then
   Begin
+    { cible Android ARM64 (demande 259) : "ELF64 aarch64 (Android, PIE) :
+      N octets de code, M octets de donnees, ..." }
     { cibles Linux : "ELF32 i386 : N octets de code, M octets de donnees" ;
-      cible macOS : "Mach-O x86-64 : N octets de code, ..." }
+      cible macOS : "Mach-O x86-64 : N octets de code, ..." ; cible macOS
+      ARM (demande 253) : "Mach-O arm64 : N octets de code, ..." }
     LastCode := NumAfter(S, ' : ');
     LastData := NumAfter(S, 'code, ');
   End
   Else If Pos('Lignes analysees', S) > 0 Then LastLines := NumAfter(S, ':')
+  Else If (Pos('OS2PC: ', S) = 1) And (Pos(') Erreur: ', S) > 0) Then
+  Begin
+    { moteur DOS 16 bits (-CD, demande 255) : "OS2PC: FICHIER(ligne,colonne)
+      Erreur: texte" ; FICHIER est le source temporaire (BP$$$.PAS : le
+      source compile, une ligne de directives en plus) ou une unite, un
+      fichier d'inclusion du projet ; "SYSTEM (unite integree) (l,c)" pour
+      une unite d'OS2PC }
+    P := Pos(') Erreur: ', S);
+    T := Trim(Copy(S, P + 10, 255));
+    Nm := Copy(S, 8, P - 8);
+    K := Length(Nm);
+    While (K > 0) And (Nm[K] <> '(') Do Dec(K);
+    L := -1; C := -1;
+    If K > 0 Then
+    Begin
+      S := Copy(Nm, K, 255);
+      L := NumAfter(S, '(');
+      C := NumAfter(S, ',') - 1;
+      F := Trim(Copy(Nm, 1, K - 1));
+      For P := 1 To Length(F) Do If F[P] = '/' Then F[P] := '\';
+    End;
+    If (K = 0) Or (Pos('(unite integree)', F) > 0) Then
+    Begin
+      F := ''; L := -1; C := -1;
+    End
+    Else If UpStr(NameOf(F)) = UpStr(NameOf(CompTmp)) Then
+    Begin
+      F := Src;
+      L := L - DirOffset;
+    End
+    Else If Pos('\', F) = 0 Then F := DirOf(FullPath(Src)) + F;
+    Inc(LastErrs);
+    If LastErrText = '' Then
+    Begin
+      LastErrText := T; LastErrLine := L; LastErrCol := C; LastErrFile := F;
+    End;
+    If (L >= 1) And (F <> '') Then MsgAdd(NameOf(F) + '(' + IStr(L) + ') Erreur : ' + T, F, L, C)
+    Else MsgAdd('Erreur : ' + T, '', -1, -1);
+  End
+  Else If Pos('Recouvrements : ', S) = 1 Then
+  Begin
+    { -CD : unites en recouvrement ($O), ecrites dans le fichier .OVR }
+    MsgAdd(Trim(S), '', -1, -1);
+  End
+  Else If (Pos(' octets de code, ', S) > 0) And (Pos('unites du source)', S) > 0) Then
+  Begin
+    { -CD : "N lignes (U unites du source), C octets de code, D octets de donnees." }
+    LastCode := NumAfter(S, '), ');
+    LastData := NumAfter(S, 'code, ');
+  End
   Else If (Pos('OS2PC', S) = 1) And (Pos('OS2PC v', S) <> 1) Then
   Begin
     Inc(LastErrs);
@@ -8069,35 +8168,28 @@ End;
 
 Procedure ShowMessages; Forward;
 Procedure GoToError; Forward;
+Function BorlandTPDefines(N : String) : String; Forward;
 
 { compile Src (document D ouvert, ou -1) ; vrai si reussi }
 Function CompileFile(Src : String; D : LongInt; ForDebug : Boolean) : Boolean;
-Var Exe, OutN, S, Args : String; R, Code, K : LongInt; EF : Text;
+Var Exe, OutN, S, Args, TPNote : String; R, Code, K : LongInt; EF : Text;
 Begin
   CompileFile := False;
-  If TargetKind = 2 Then
+  TPNote := '';
+  { cible -CD (demande 255) : OS2PC.EXE d'OS2-Zero contient maintenant le
+    moteur DOS 16 bits (unites, OMF, Overlay, Interrupt, BASM), comme
+    l'OS2PC hote : la compilation est lancee comme pour les autres cibles
+    (voir DosDirArgs et WriteCompSource) ; sans symboles conditionnels
+    (Options, Compilateur), ceux du BP.TP de Borland Pascal 7 range avec
+    le source (projet comme MonsterBook) sont repris }
+  If (TargetKind = 2) And (CondDefs = '') Then
   Begin
-    { le moteur DOS 16 bits d'OS2PC (programmes de Borland Pascal 7 a
-      unites, OMF, Overlay, Interrupt, BASM) n'existe que dans l'OS2PC
-      hote, construit par Free Pascal : OS2PC.EXE d'OS2-Zero ne produit
-      pas de programme -CD ; on le dit au lieu de lancer une compilation
-      qui ne peut pas aboutir }
-    MsgClear;
-    MsgAdd('Cible MS-DOS mode r'#130'el (-CD) : non disponible dans OS2-Zero.', '', -1, -1);
-    MsgAdd('OS2PC.EXE d''OS2-Zero ne contient pas le moteur DOS 16 bits ; seul l''OS2PC', '', -1, -1);
-    MsgAdd('h'#147'te (construit par Free Pascal) produit les programmes -CD, par exemple', '', -1, -1);
-    MsgAdd('  os2pc -CD --dosroot=REP PROG.PAS PROG.EXE', '', -1, -1);
-    MsgAdd('Choisir Compiler, Cible, OS/2 PE ou OS/2 LX pour compiler ici.', '', -1, -1);
-    LastErrText := 'Cible MS-DOS mode r'#130'el (-CD) non disponible dans OS2-Zero';
-    LastErrLine := -1; LastErrFile := ''; LastOk := False;
-    If TestMode Then Log('Cible -CD refusee : ' + LastErrText)
-    Else
+    S := BorlandTPDefines(DirOf(FullPath(Src)) + 'BP.TP');
+    If S <> '' Then
     Begin
-      ShowMessages;
-      ErrorBox(Acc('La cible MS-DOS mode r^eel (-CD) demande l''OS2PC h^ote (Free Pascal) : ') +
-               Acc('OS2PC.EXE d''OS2-Zero ne contient pas le moteur DOS 16 bits. Choisir OS/2 PE ou OS/2 LX.'));
+      CondDefs := S;
+      TPNote := Acc('Symboles conditionnels repris du BP.TP de Borland Pascal du projet : ') + S;
     End;
-    Exit;
   End;
   If Not CompilerOk Then Exit;
   If (D > 0) And PrefSaveEditor And Docs[D].Modified And (Docs[D].FileName <> '') Then
@@ -8122,13 +8214,14 @@ Begin
     Args := '-PRG ' + Args;
   End;
   EraseFile(Exe);
-  SetArgs(CompilerPath, Args + CompTmp + ' ' + Exe);
-  If TestMode Then Log('Compilation : ' + CompilerPath + ' ' + Args + CompTmp + ' ' + Exe);
+  SetArgs(CompilerPath, Args + DosDirArgs(Src) + CompTmp + ' ' + Exe);
+  If TestMode Then Log('Compilation : ' + CompilerPath + ' ' + Args + DosDirArgs(Src) + CompTmp + ' ' + Exe);
   CompT0 := KTicks;
   Code := RunCapture(CompilerPath, OutN, True, R);
   LastTime := KTicks - CompT0;
   MsgClear;
   MsgAdd('Compilation de ' + Src + ' -> ' + Exe + ' (' + TargetName(TargetKind) + ')', '', -1, -1);
+  If TPNote <> '' Then MsgAdd(Copy(TPNote, 1, 200), '', -1, -1);
   If CompUnits > 0 Then
   Begin
     S := '';
@@ -8380,10 +8473,19 @@ Begin
   Begin
     { programme MS-DOS : la machine virtuelle du noyau le lance }
   End;
-  { programme macOS (demande 242) : MACHORUN.EXE l'execute (nom du
-    programme, puis ses parametres) }
+  { programme macOS (demande 242 ; arm64, demande 253) : MACHORUN.EXE
+    l'execute (nom du programme, puis ses parametres) }
   RunProg := LastExe;
-  If TargetKind = 8 Then
+  { programme Android ARM64 (ELF aarch64, demande 259) : MACHORUN.EXE,
+    dont le processeur AArch64 execute aussi les programmes Linux ARM64 ;
+    sans lui, le programme est a copier sur l'appareil (adb push) }
+  If (TargetKind = 10) And (MachoRunPath = '') Then
+  Begin
+    InfoBox(Acc('Programme Android ') + NameOf(LastExe) +
+            Acc(' : MACHORUN.EXE est introuvable ; copier le programme sur l''appareil par adb push, puis le lancer par adb shell.'));
+    Exit;
+  End;
+  If (TargetKind = 8) Or (TargetKind = 9) Or (TargetKind = 10) Then
   Begin
     RunProg := MachoRunPath;
     If RunProg = '' Then
@@ -10464,10 +10566,11 @@ Begin
   H('  OS/2 PE (d^efaut)   programme 32 bits d''OS2-Zero (-COS2)');
   H('  OS/2 LX            ex^ecutable LX qui n''importe que DOSCALLS : il');
   H('                     tourne aussi sur un OS/2 d''origine (-COS2LX)');
-  H('  MS-DOS mode r^eel   programme 16 bits (-CD) : demande l''OS2PC h^ote');
-  H('                     (Free Pascal) ; OS2PC.EXE d''OS2-Zero ne contient');
-  H('                     pas le moteur DOS 16 bits : Bor^eal Pascal le dit');
-  H('                     et ne lance pas la compilation');
+  H('  MS-DOS mode r^eel   programme 16 bits (-CD) de Borland Pascal 7 :');
+  H('                     unit^es (.PAS du r^epertoire du source), $I, $L');
+  H('                     (OMF), Overlay et {$O} (fichier .OVR ^a c^ot^e de');
+  H('                     l''ex^ecutable), Interrupt, assembleur int^egr^e ;');
+  H('                     Ctrl+F9 le lance dans la machine virtuelle DOS');
   H('  MS-DOS mode prot^eg^e (-CP) : le symbole DPMI est d^efini, comme');
   H('                     dans l''EDI d''origine');
   H('  Windows 3.0        programme Windows 16 bits (-CW), ^a ex^ecuter sous');
@@ -10486,6 +10589,21 @@ Begin
   H('                     d''OS2-Zero ; symboles DARWIN, MACOS, MACOS64, UNIX.');
   H('                     Unit^es Crt, Dos, Strings ; pas de Graph, Printer,');
   H('                     Overlay, Exec ni de DLL d''OS/2');
+  H('  macOS 64 bits ARM  ex^ecutable Mach-O 64 bits arm64 pour macOS sur');
+  H('                     processeur Apple (M1 et suivants), en mode console');
+  H('                     (-CMACOSARM64), sans extension, sign^e ad hoc ;');
+  H('                     Ctrl+F9 le fait ex^ecuter par MACHORUN.EXE (qui');
+  H('                     interpr^ete le code arm64) ; symboles DARWIN, MACOS,');
+  H('                     MACOS64, UNIX, CPUAARCH64, CPUARM64. M^emes unit^es');
+  H('                     que macOS 64 bits.');
+  H('  Android ARM64      ex^ecutable ELF64 aarch64 pour Android (et Linux');
+  H('                     ARM64) en mode console (-CANDROID64), statique, PIE,');
+  H('                     sans extension ; sur un t^el^ephone : adb push PROG');
+  H('                     /data/local/tmp, puis adb shell chmod 755 et');
+  H('                     /data/local/tmp/PROG. Ctrl+F9 le fait ex^ecuter par');
+  H('                     MACHORUN.EXE (processeur AArch64 interpr^et^e) ;');
+  H('                     symboles LINUX, ANDROID, UNIX, CPUAARCH64, CPUARM64.');
+  H('                     Unit^es Crt (s^equences ANSI), Dos, Strings.');
   H('Les symboles conditionnels de la cible servent aussi au ~navigateur|NAVIGATEUR~.');
 
   HT('CMD_PRINCIPAL', 'Fichier principal');
@@ -12051,6 +12169,64 @@ Begin
   SaveConfig := IOResult = 0;
 End;
 
+{ BP.TP de Borland Pascal 7 (fichier binaire "Turbo Pascal Configuration
+  File", demande 255) : un projet ecrit pour Borland Pascal (MonsterBook)
+  garde ses symboles conditionnels dans son BP.TP. On n'en lit que les
+  symboles du mode reel : dans l'enregistrement des options du compilateur
+  (identifiant 2AFAh), apres les repertoires, la premiere chaine Pascal
+  faite de seuls identificateurs separes par des espaces (les symboles du
+  mode protege et de Windows viennent ensuite). Rend '' si le fichier
+  n'est pas un BP.TP de Borland ou n'a pas de symboles ; les symboles sont
+  rendus separes par ";" (forme d'OS2PC) }
+Function BorlandTPDefines(N : String) : String;
+Var F : File; Buf : Array[0..16383] Of Byte; Got, P, Q, L, K : LongInt; S, R : String; Ok, Sep : Boolean;
+Begin
+  BorlandTPDefines := '';
+  Assign(F, N);
+  {$I-} Reset(F, 1); {$I+}
+  If IOResult <> 0 Then Exit;
+  Got := 0;
+  {$I-} BlockRead(F, Buf, SizeOf(Buf), Got); {$I+}
+  If IOResult <> 0 Then Got := 0;
+  Close(F);
+  If Got < 64 Then Exit;
+  S := '';
+  For K := 0 To 30 Do S := S + Chr(Buf[K]);
+  If S <> 'Turbo Pascal Configuration File' Then Exit;
+  { enregistrement des options du compilateur }
+  P := 32;
+  While (P < Got - 1) And Not ((Buf[P] = $FA) And (Buf[P + 1] = $2A)) Do Inc(P);
+  If P >= Got - 1 Then Exit;
+  Inc(P, 2);
+  While P < Got Do
+  Begin
+    L := Buf[P];
+    If (L > 0) And (P + L < Got) And (Chr(Buf[P + 1]) In ['A'..'Z', 'a'..'z', '_']) Then
+    Begin
+      Ok := True;
+      For Q := P + 1 To P + L Do
+        If Not (Chr(Buf[Q]) In ['A'..'Z', 'a'..'z', '0'..'9', '_', ' ', ';']) Then Ok := False;
+      { la chaine est suivie d'un octet nul (reste de la String[n]) }
+      If Ok And (P + L + 1 < Got) And (Buf[P + L + 1] <> 0) Then Ok := False;
+      If Ok Then
+      Begin
+        R := ''; Sep := False;
+        For Q := P + 1 To P + L Do
+          If Chr(Buf[Q]) In [' ', ';'] Then Sep := True
+          Else
+          Begin
+            If Sep And (R <> '') Then R := R + ';';
+            Sep := False;
+            R := R + Chr(Buf[Q]);
+          End;
+        BorlandTPDefines := R;
+        Exit;
+      End;
+    End;
+    Inc(P);
+  End;
+End;
+
 Function LoadConfig(N : String) : Boolean;
 Var F : Text; S, Key, V, P : String; K, I : LongInt;
 
@@ -12076,6 +12252,14 @@ Var F : Text; S, Key, V, P : String; K, I : LongInt;
 
 Begin
   LoadConfig := False;
+  { BP.TP binaire de Borland Pascal 7 : ses symboles conditionnels }
+  S := BorlandTPDefines(N);
+  If S <> '' Then
+  Begin
+    CondDefs := S;
+    LoadConfig := True;
+    Exit;
+  End;
   Assign(F, N);
   {$I-} Reset(F); {$I+}
   If IOResult <> 0 Then Exit;
@@ -12094,7 +12278,7 @@ Begin
     Else If Key = 'SWV' Then SwV := B Else If Key = 'SWT' Then SwT := B Else If Key = 'SWP' Then SwP := B
     Else If Key = 'SWE' Then SwE := B Else If Key = 'SWL' Then SwL := B Else If Key = 'SWD' Then SwD := B
     Else If Key = 'TPVER' Then TPVer := StrVal(V, 0) Mod 5
-    Else If Key = 'TARGET' Then TargetKind := StrVal(V, 0) Mod 9
+    Else If Key = 'TARGET' Then TargetKind := StrVal(V, 0) Mod 11
     Else If Key = 'BROWSERFILTER' Then BrFilter := StrVal(V, BrFilter) And 63
     Else If Key = 'BROWSERVIEW' Then BrView := StrVal(V, BrView) And 3
     Else If Key = 'BROWSERSUB' Then BrSub := StrVal(V, BrSub) Mod 2
@@ -17035,6 +17219,8 @@ Begin
   If TPVer <= 1 Then S := S + 'VER60 ';
   If TPVer = 0 Then S := S + 'VER70 ';
   If TargetKind = 8 Then S := S + 'FPC DARWIN MACOS MACOS64 UNIX OS2PC CPUX86_64 CPUAMD64 CPU64 '
+  Else If TargetKind = 9 Then S := S + 'FPC DARWIN MACOS MACOS64 UNIX OS2PC CPUAARCH64 CPUARM64 CPU64 '
+  Else If TargetKind = 10 Then S := S + 'FPC LINUX ANDROID UNIX OS2PC CPUAARCH64 CPUARM64 CPU64 '
   Else If TargetKind >= 6 Then S := S + 'FPC LINUX UNIX OS2PC '
   Else If TargetKind <> 2 Then S := S + 'WIN32 FPC WINDOWS MSWINDOWS ';
   Case TargetKind Of
@@ -19530,29 +19716,28 @@ End;
 Procedure TargetDlg;
 Var I, R : LongInt;
 Begin
-  DlgBegin(52, 18, 'Cible', 'CMD_CIBLE');
-  I := AddCluster(ckRadio, 3, 2, 46, '~P~rogramme produit', TargetKind);
+  DlgBegin(58, 19, 'Cible', 'CMD_CIBLE');
+  I := AddCluster(ckRadio, 3, 2, 52, '~P~rogramme produit', TargetKind);
   AddItemTo(I, 'OS/2 PE 32 bits (-COS2, d^efaut)');
   AddItemTo(I, 'OS/2 LX (-COS2LX, aussi OS/2 d''origine)');
-  AddItemTo(I, 'MS-DOS mode r^eel (-CD, OS2PC h^ote)');
+  AddItemTo(I, 'MS-DOS mode r^eel (-CD, unit^es, .OVR)');
   AddItemTo(I, 'MS-DOS mode prot^eg^e (-CP, symbole DPMI)');
   AddItemTo(I, 'Windows 3.0 (-CW)');
   AddItemTo(I, 'Win32 (-CW32)');
   AddItemTo(I, 'Linux 32 bits (-CLINUX32, ELF i386)');
   AddItemTo(I, 'Linux 64 bits (-CLINUX64, ELF x86-64)');
   AddItemTo(I, 'macOS 64 bits (-CMACOS64, Mach-O x86-64)');
-  Dummy := AddButton(6, 14, 12, '  ~O~K  ', cmOK, True);
-  Dummy := AddButton(20, 14, 12, 'Annuler', cmCancel, False);
-  Dummy := AddButton(34, 14, 12, 'Aide', cmHelpBtn, False);
+  AddItemTo(I, 'macOS 64 bits ARM (-CMACOSARM64, Mach-O arm64)');
+  AddItemTo(I, 'Android ARM64 (-CANDROID64, ELF aarch64)');
+  Dummy := AddButton(9, 15, 12, '  ~O~K  ', cmOK, True);
+  Dummy := AddButton(23, 15, 12, 'Annuler', cmCancel, False);
+  Dummy := AddButton(37, 15, 12, 'Aide', cmHelpBtn, False);
   Repeat
     R := DlgExec;
     If R = cmHelpBtn Then ShowHelpTopic('CMD_CIBLE');
   Until (R = cmOK) Or (R = cmCancel);
   If R = cmOK Then TargetKind := Ctl[I].Value;
   DlgEnd;
-  If (R = cmOK) And (TargetKind = 2) Then
-    InfoBox(Acc('MS-DOS mode r^eel (-CD) : OS2PC.EXE d''OS2-Zero ne contient pas le moteur DOS 16 bits. ') +
-            Acc('Le navigateur suit cette cible, mais la compilation demande l''OS2PC h^ote (Free Pascal).'));
 End;
 
 Procedure PrinterDlg;
@@ -21297,19 +21482,43 @@ Begin
   EraseFile(ChangeExt(U, '.TPU')); EraseFile(ChangeExt(U, '.OBJ'));
 End;
 
-{ cible -CD : refusee clairement (pas de moteur DOS 16 bits dans OS2PC.EXE) }
+{ cible -CD (demande 255) : OS2PC.EXE compile un programme MS-DOS 16 bits
+  qui utilise une unite de son repertoire (le source temporaire est dans
+  TempDir : -U recoit le repertoire du source) ; MZ en tete du fichier ;
+  une erreur dans l'unite est rapportee a son fichier et a sa ligne }
 Procedure TestCibleCD;
-Var Old : LongInt; Okb : Boolean; P : String;
+Var Old : LongInt; Okb : Boolean; P, U, E : String; F : File; Hd : Array[0..1] Of Byte;
 Begin
   P := TempDir + 'BPTCD.PAS';
-  WriteTestFile(P, 'Program BptCd;|Begin|  WriteLn(1);|End.');
+  U := TempDir + 'BPTCDU.PAS';
+  WriteTestFile(U, 'Unit BptCdU;|Interface|Function Twice(N : Integer) : Integer;|Implementation|' +
+                   'Function Twice(N : Integer) : Integer;|Begin|  Twice := N * 2;|End;|End.');
+  WriteTestFile(P, 'Program BptCd;|Uses Crt, BptCdU;|Begin|  WriteLn(Twice(21));|End.');
   Old := TargetKind;
   TargetKind := 2;
   Okb := CompileFile(P, -1, False);
+  E := LastExe;
+  Hd[0] := 0; Hd[1] := 0;
+  If Okb Then
+  Begin
+    Assign(F, E);
+    {$I-} Reset(F, 1); {$I+}
+    If IOResult = 0 Then
+    Begin
+      BlockRead(F, Hd, 2);
+      Close(F);
+    End;
+  End;
+  Check('Cible -CD : programme MS-DOS avec une unite', Okb And (Hd[0] = Ord('M')) And (Hd[1] = Ord('Z')), LastErrText);
+  EraseFile(E);
+  { erreur dans l'unite : fichier et ligne de l'unite }
+  WriteTestFile(U, 'Unit BptCdU;|Interface|Function Twice(N : Integer) : Integer;|Implementation|' +
+                   'Function Twice(N : Integer) : Integer;|Begin|  Twice := N * Inconnu;|End;|End.');
+  Okb := CompileFile(P, -1, False);
   TargetKind := Old;
-  Check('Cible -CD signalee non disponible', (Not Okb) And (Pos('-CD', LastErrText) > 0) And (MsgN >= 3) And
-        (Pos('h'#147'te', MsgText[1] + MsgText[2]) > 0), LastErrText);
-  EraseFile(P);
+  Check('Cible -CD : erreur dans l''unite (fichier et ligne)', (Not Okb) And (LastErrLine = 7) And
+        (UpStr(NameOf(LastErrFile)) = 'BPTCDU.PAS'), NameOf(LastErrFile) + ' ' + IStr(LastErrLine) + ' ' + LastErrText);
+  EraseFile(P); EraseFile(U);
 End;
 
 { cibles Linux (demande 238) : -CLINUX32 et -CLINUX64 donnent un ELF
@@ -21396,6 +21605,124 @@ Begin
       Code := RunCapture(M, TempDir + 'BP$$$.RUN', False, Rc);
       Check('Cible macOS 64 bits : ex'#130'cution (MACHORUN)', (Code = 0) And
             (FileText(TempDir + 'BP$$$.RUN') = 'macOS=55'),
+            'code ' + IStr(Code) + ' sortie "' + FileText(TempDir + 'BP$$$.RUN') + '"');
+      EraseFile(TempDir + 'BP$$$.RUN');
+    End;
+    EraseFile(LastExe);
+  End;
+  TargetKind := Old;
+  EraseFile(P);
+End;
+
+{ cible macOS ARM (demande 253) : -CMACOSARM64 donne un Mach-O 64 bits
+  arm64 (MH_MAGIC_64 FEEDFACFh, CPU_TYPE_ARM64 0100000Ch, MH_EXECUTE,
+  MH_PIE) sans extension, signe ad hoc (LC_CODE_SIGNATURE, 1Dh) ;
+  MACHORUN.EXE (s'il est present) interprete son code arm64 }
+Procedure TestCibleMacArm;
+Var Old, Rc, Code, Got, K, Ofs, NCmd : LongInt; Okb, Sig : Boolean; P, M : String; F : File;
+    Hd : Array[0..2047] Of Byte;
+Begin
+  P := TempDir + 'BPTA.PAS';
+  WriteTestFile(P, 'Program BptA;|Var I, S : LongInt; R : Real;|Begin|  S := 0;|  For I := 1 To 10 Do S := S + I;|' +
+                   '  R := S / 4;|  {$IFDEF CPUAARCH64} WriteLn(''arm64='', S, '' '', R:0:2); {$ENDIF}|' +
+                   '  {$IFDEF CPUX86_64} WriteLn(''x86-64''); {$ENDIF}|End.');
+  Old := TargetKind;
+  TargetKind := 9;
+  Okb := CompileFile(P, -1, False);
+  Check('Cible macOS ARM : compilation', Okb And LastOk And FileExists(LastExe) And
+        (Pos('.', NameOf(LastExe)) = 0), LastErrText + ' ' + LastExe);
+  Check('Cible macOS ARM : argument -CMACOSARM64', Pos('-CMACOSARM64', CompilerArgs(False)) > 0, CompilerArgs(False));
+  Check('Cible macOS ARM : nom de la cible', TargetName(9) = 'macOS 64 bits ARM', TargetName(9));
+  If Okb Then
+  Begin
+    FillChar(Hd, SizeOf(Hd), 0);
+    Got := 0;
+    Assign(F, LastExe);
+    FileMode := 0;
+    {$I-} Reset(F, 1); {$I+}
+    FileMode := 2;
+    If IOResult = 0 Then
+    Begin
+      {$I-} BlockRead(F, Hd, 2048, Got); {$I+}
+      Close(F);
+    End;
+    Check('Cible macOS ARM : en-tete Mach-O arm64', (Got = 2048) And (Hd[0] = $CF) And (Hd[1] = $FA) And
+          (Hd[2] = $ED) And (Hd[3] = $FE) And (Hd[4] = $0C) And (Hd[7] = 1) And (Hd[12] = 2) And
+          (Hd[26] = $20),
+          IStr(Hd[0]) + ' ' + IStr(Hd[4]) + ' ' + IStr(Hd[12]) + ' ' + IStr(Hd[26]));
+    { commande LC_CODE_SIGNATURE parmi les commandes de chargement }
+    Sig := False;
+    NCmd := Hd[16] + 256 * Hd[17];
+    Ofs := 32;
+    K := 0;
+    While (K < NCmd) And (Ofs + 8 <= Got) And Not Sig Do
+    Begin
+      If (Hd[Ofs] = $1D) And (Hd[Ofs + 1] = 0) And (Hd[Ofs + 2] = 0) And (Hd[Ofs + 3] = 0) Then Sig := True;
+      If Hd[Ofs + 4] + 256 * Hd[Ofs + 5] = 0 Then K := NCmd;
+      Ofs := Ofs + Hd[Ofs + 4] + 256 * Hd[Ofs + 5];
+      Inc(K);
+    End;
+    Check('Cible macOS ARM : signature ad hoc (LC_CODE_SIGNATURE)', Sig, IStr(NCmd) + ' commandes');
+    M := MachoRunPath;
+    If M = '' Then Log('Cible macOS ARM : MACHORUN.EXE absent, execution non essayee')
+    Else
+    Begin
+      SetArgs(M, LastExe);
+      Code := RunCapture(M, TempDir + 'BP$$$.RUN', False, Rc);
+      Check('Cible macOS ARM : ex'#130'cution (MACHORUN)', (Code = 0) And
+            (FileText(TempDir + 'BP$$$.RUN') = 'arm64=55 13.75'),
+            'code ' + IStr(Code) + ' sortie "' + FileText(TempDir + 'BP$$$.RUN') + '"');
+      EraseFile(TempDir + 'BP$$$.RUN');
+    End;
+    EraseFile(LastExe);
+  End;
+  TargetKind := Old;
+  EraseFile(P);
+End;
+
+{ cible Android ARM64 (demande 259) : -CANDROID64 donne un ELF 64 bits
+  aarch64 (7Fh 'ELF', ELFCLASS64, ET_DYN = PIE, EM_AARCH64 = 183) sans
+  extension ; MACHORUN.EXE (s'il est present) interprete son code AArch64
+  et ses appels systeme de Linux }
+Procedure TestCibleAndroid;
+Var Old, Rc, Code, Got : LongInt; Okb : Boolean; P, M : String; F : File;
+    Hd : Array[0..63] Of Byte;
+Begin
+  P := TempDir + 'BPTD.PAS';
+  WriteTestFile(P, 'Program BptD;|Var I, S : LongInt; R : Real;|Begin|  S := 0;|  For I := 1 To 10 Do S := S + I;|' +
+                   '  R := S / 4;|  {$IFDEF ANDROID} WriteLn(''android='', S, '' '', R:0:2); {$ENDIF}|' +
+                   '  {$IFDEF DARWIN} WriteLn(''macos''); {$ENDIF}|End.');
+  Old := TargetKind;
+  TargetKind := 10;
+  Okb := CompileFile(P, -1, False);
+  Check('Cible Android ARM64 : compilation', Okb And LastOk And FileExists(LastExe) And
+        (Pos('.', NameOf(LastExe)) = 0), LastErrText + ' ' + LastExe);
+  Check('Cible Android ARM64 : argument -CANDROID64', Pos('-CANDROID64', CompilerArgs(False)) > 0, CompilerArgs(False));
+  Check('Cible Android ARM64 : nom de la cible', TargetName(10) = 'Android ARM64', TargetName(10));
+  If Okb Then
+  Begin
+    FillChar(Hd, SizeOf(Hd), 0);
+    Got := 0;
+    Assign(F, LastExe);
+    FileMode := 0;
+    {$I-} Reset(F, 1); {$I+}
+    FileMode := 2;
+    If IOResult = 0 Then
+    Begin
+      {$I-} BlockRead(F, Hd, 64, Got); {$I+}
+      Close(F);
+    End;
+    Check('Cible Android ARM64 : en-t'#136'te ELF aarch64 PIE', (Got = 64) And (Hd[0] = $7F) And (Hd[1] = $45) And
+          (Hd[2] = $4C) And (Hd[3] = $46) And (Hd[4] = 2) And (Hd[16] = 3) And (Hd[18] = 183),
+          IStr(Hd[0]) + ' ' + IStr(Hd[4]) + ' ' + IStr(Hd[16]) + ' ' + IStr(Hd[18]));
+    M := MachoRunPath;
+    If M = '' Then Log('Cible Android ARM64 : MACHORUN.EXE absent, execution non essayee')
+    Else
+    Begin
+      SetArgs(M, LastExe);
+      Code := RunCapture(M, TempDir + 'BP$$$.RUN', False, Rc);
+      Check('Cible Android ARM64 : ex'#130'cution (MACHORUN)', (Code = 0) And
+            (FileText(TempDir + 'BP$$$.RUN') = 'android=55 13.75'),
             'code ' + IStr(Code) + ' sortie "' + FileText(TempDir + 'BP$$$.RUN') + '"');
       EraseFile(TempDir + 'BP$$$.RUN');
     End;
@@ -21516,6 +21843,8 @@ Begin
   TestCibleCD;
   TestCibleLinux;
   TestCibleMac;
+  TestCibleMacArm;
+  TestCibleAndroid;
   TestProjets;
   Log('=== BP TEST : ' + IStr(TestOk) + ' reussi(s), ' + IStr(TestBad) + ' echec(s) ===');
 End;
@@ -21653,12 +21982,16 @@ BEGIN
   DlgDir := StartDir;
   CompilerPath := ExeDir + 'OS2PC.EXE';
   If Not FileExists(CompilerPath) Then CompilerPath := 'C:\OS2PC.EXE';
-  { ecran : 80 x 25 (VIO) }
-  ScrH := 25;
+  { ecran : VioGetMode (80 x 25 ; dans une session SSH, la taille de la
+    fenetre du client, demande 258) }
+  ScrW := 80; ScrH := 25;
   FillChar(Mi, SizeOf(Mi), 0);
   Mi[0] := 12;
   If VioGetMode(LongInt(@Mi), 0) = 0 Then
+  Begin
+    If (Mi[2] >= 80) And (Mi[2] <= MaxCols) Then ScrW := Mi[2];
     If (Mi[3] >= 25) And (Mi[3] <= MaxRows) Then ScrH := Mi[3];
+  End;
   MySes := KSes(1, 0, 0);
   Hcon := 0; HconT := 0; MouH := 0; ConMouAtt := 0; ConKbd := 0;
   BuildMenus;

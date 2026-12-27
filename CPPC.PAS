@@ -4,8 +4,8 @@
   @abstract(Target: OS2PC -COS2)
   @description: CPPC - Compilateur C++ (C++98/03 et apports de C++11)
                 pour OS/2 (LX), Windows (PE), MS-DOS (MZ 8086), Linux
-                (ELF i386 et x86-64) et macOS (Mach-O x86-64), avec les
-                bibliotheques C et C++ integrees.
+                (ELF i386 et x86-64) et macOS (Mach-O x86-64 et arm64),
+                avec les bibliotheques C et C++ integrees.
 }
 
 { CPPC - compilateur C++ d'OS2-Zero
@@ -49,6 +49,14 @@
       /T:MACOS64     executable Mach-O 64 bits pour macOS x86-64 en mode
                      console (aussi /T:MACHO64, /T:MACOS) : voir macOS
                      ci-dessous ; /HEAP:octets : taille de son tas
+      /T:MACOSARM64  executable Mach-O 64 bits pour macOS arm64 (Mac a
+                     processeur Apple), signe ad hoc (aussi /T:MACARM64,
+                     /T:MACHOARM64, /T:MACOSA64, /T:ARM64) : voir macOS
+                     ARM ci-dessous
+      /T:ANDROID64   executable ELF 64 bits pour Android ARM64 (et Linux
+                     aarch64), PIE statique, sans extension (aussi
+                     /T:ANDROIDARM64, /T:ANDROID, /T:AARCH64LINUX,
+                     /T:LINUXARM64) : voir Android ARM64 ci-dessous
       /O:fichier     nom de l'executable (defaut : nom du premier source,
                      extension .EXE ; .DLL pour une DLL)
       /I:rep[;rep]   repertoires des #include "..." (repetable)
@@ -192,6 +200,74 @@
     Nom par defaut sans extension ; sous OS2-Zero, la couche MACHORUN.EXE
     l'execute (MACHORUN programme arguments). __CPPC_LONG64__ (interne)
     marque dans la bibliotheque le long de 64 bits (LINUX64 et MACOS64).
+
+  macOS ARM (/T:MACOSARM64, demande 254)
+  --------------------------------------
+    CPPC produit un executable Mach-O 64 bits pour macOS arm64 (Mac a
+    processeur Apple, M1 et suivants) en mode console, signe ad hoc.
+    Le generateur reste celui du 80386 : apres la resolution des
+    etiquettes, la partie 10 ter ter traduit le code de chaque fonction en
+    AArch64 (registres EAX..EDI dans w0..w7, pile x87 dans d0..d7 suivie
+    a la traduction, drapeaux calcules seulement quand une instruction
+    les lit, adresses de 32 bits relatives a une fenetre de 4 Go dont la
+    base est dans x27 ; appels entre fonctions par BL, fixup FX_A64B26).
+    Fichier : MH_EXECUTE MH_PIE, CPU_TYPE_ARM64, pages de 16 Ko,
+    __PAGEZERO de 4 Go (exige par macOS arm64), __TEXT (amorce et code),
+    __DATA (donnees, zone a zero, pile, arguments, tas), __LINKEDIT
+    (exportations, symboles, signature) ; signature ad hoc (SuperBlob et
+    CodeDirectory, SHA-256 de chaque page de 4 Ko) : macOS refuse un
+    programme arm64 qui n'est pas signe. Bibliotheque et appels systeme
+    de /T:MACOS64 (SVC #80h, X16 = numero BSD, erreur par le drapeau C) ;
+    sin, cos, tan, atan, atan2, exp et log sont ecrits en C++ dans
+    __cppc.h (pas de x87 : macro interne __CPPC_A64__) ; sqrt, floor,
+    ceil, fabs restent des instructions (FSQRT, FRINTM, FRINTP...).
+    Macros : __APPLE__, __MACH__, __aarch64__, __arm64__,
+    __CPPC_MACOS64__, __CPPC_MACOSARM64__, __CPPC_LONG64__ (ni
+    __x86_64__, ni __i386__). Nom par defaut sans extension ; sous
+    OS2-Zero, la couche MACHORUN.EXE l'execute aussi. Un programme
+    telecharge garde sur un Mac l'attribut com.apple.quarantine (xattr -d
+    com.apple.quarantine programme).
+
+  Android ARM64 (/T:ANDROID64, demande 263)
+  ------------------------------------------
+    CPPC produit un executable ELF 64 bits pour processeur ARM 64 bits
+    (EM_AARCH64) en mode console : un programme pour Android 5.0 et plus
+    (API 21, la premiere en 64 bits), qui tourne aussi sur Linux arm64
+    (Raspberry Pi, serveurs ARM) ou par qemu-aarch64. Le code est celui
+    de /T:MACOSARM64 : le code 80386 de chaque fonction est traduit en
+    AArch64 par la partie 10 ter ter (EAX..EDI dans w0..w7, pile x87 dans
+    d0..d7, drapeaux paresseux, fenetre de 4 Go dans x27, appels par BL
+    et FX_A64B26) ; seuls changent les appels systeme et le fichier.
+    Appels : SVC #0, numero de Linux aarch64 dans x8 (table generique :
+    read 63, write 64, close 57, lseek 62, exit_group 94, ioctl 29 TCGETS
+    pour isatty, gettimeofday 169, nanosleep 101) ; il n'y a pas d'open,
+    d'unlink, d'access ni de rename sous Linux aarch64 : la bibliotheque
+    passe openat 56, unlinkat 35, faccessat 48 (plus 400h) et renameat 38
+    (plus 800h), et le code traduit ajoute AT_FDCWD (-100) devant le
+    chemin ; une erreur rend -errno dans x0. Fichier : ET_DYN (PIE, ce
+    qu'exige Android pour un programme dynamique) mais statique, sans
+    PT_INTERP ni PT_DYNAMIC ni relocalisation (toutes les adresses du code
+    sont relatives a x27, calcule par l'amorce) ; deux PT_LOAD (code en
+    lecture et execution, donnees en lecture et ecriture, alignes sur
+    64 Ko : pages de 4, 16 ou 64 Ko), PT_NOTE (note Android de type 1,
+    API 21, comme .note.android.ident du NDK), PT_GNU_STACK ; sections
+    .note.android.ident, .text, .data, .bss, .shstrtab pour readelf et
+    objdump. Le tas de malloc et new est dans la zone a zero (/HEAP:, 64
+    Mo par defaut), comme sous macOS : le brk d'un PIE statique est place
+    par le noyau loin du programme, hors de la fenetre de 4 Go. Amorce :
+    le noyau donne SP -> argc, argv[], 0, envp[], 0, auxv ; elle recopie
+    les chaines dans la fenetre et y construit argc, argv[], envp[] en
+    mots de 32 bits, comme celle de macOS arm64. Macros : __ANDROID__,
+    ANDROID, __ANDROID_API__ = 21, __linux__, __linux, __unix__, __unix,
+    __ELF__, __aarch64__, __ARM_64BIT_STATE, __ARM_ARCH = 8,
+    __CPPC_ANDROID64__, __CPPC_LONG64__ (ni __gnu_linux__, ni __x86_64__,
+    ni __i386__) ; long de 64 bits, pointeurs de 32 bits. Nom par defaut
+    sans extension. Sur l'appareil : adb push programme /data/local/tmp/,
+    adb shell chmod 755, puis adb shell /data/local/tmp/programme (le
+    repertoire /data/local/tmp permet l'execution ; une application ne
+    peut pas lancer un programme de son stockage partage). Sous OS2-Zero,
+    MACHORUN.EXE l'execute aussi (son processeur arm64 et les appels de
+    Linux aarch64, demande 262).
 
   Messages et codes de sortie
   ---------------------------
@@ -364,7 +440,8 @@
     1. Utilitaires, messages, table des en-tetes integres (CPPLIB_LINES)
     2. Analyseur lexical et preprocesseur
     3. Representation intermediaire (IR a pile) et arriere : 80386 (LX,
-       PE, ELF i386), traduction x86-64 (ELF x86-64) et 8086 (MZ),
+       PE, ELF i386), traduction x86-64 (ELF x86-64, Mach-O x86-64),
+       traduction AArch64 (Mach-O arm64) et 8086 (MZ),
        editeur de liens, routines d'execution (exceptions, tas,
        conversions flottantes)
     4. Types, portees, symboles
@@ -818,7 +895,12 @@ Type
     Dll : Boolean;            { /DLL, /T:WINDLL : DLL Windows (demande 229) }
     PlatSet : Boolean;        { cible donnee par /T: }
     Elf64 : Boolean;          { /T:LINUX64 : ELF x86-64 (demande 237) ; aussi vrai pour
-                                /T:MACOS64 : code x86-64 et long de 64 bits }
+                                /T:MACOS64 : code x86-64 et long de 64 bits ; et pour
+                                /T:MACOSARM64 (long de 64 bits) }
+    Arm64 : Boolean;          { /T:MACOSARM64 : Mach-O arm64, code traduit en AArch64 (demande 254) ;
+                                aussi vrai pour /T:ANDROID64 }
+    Android : Boolean;        { /T:ANDROID64 : ELF64 aarch64 pour Android (et Linux arm64),
+                                PIE statique, appels systeme de Linux aarch64 (demande 263) }
     HeapSize : LongInt;       { /HEAP: (macOS : tas dans la zone a zero ; defaut 64 Mo) }
     ImageBase : LongInt;      { /BASE: (DLL ; defaut 10000000h) }
   End;
@@ -1491,8 +1573,8 @@ End;
 { ==================================================================== }
 
 Const
-  CPPLIB_COUNT = 1695;
-  CPPLIB_TCPP_BASE = 1559;   { entrees avant les en-tetes de --turbocpp }
+  CPPLIB_COUNT = 1725;
+  CPPLIB_TCPP_BASE = 1589;   { entrees avant les en-tetes de --turbocpp }
   CPPLIB_LINES : Array[1..CPPLIB_COUNT] Of String[240] = (
     '%%HEADER __cppc.h'#10'// Support d''execution de CPPC : couche du systeme (DOSCALLS sous OS/2,'#10'// KERNEL32 sous Windows, INT 21h sous MS-DOS, appels Linux pour les'#10,
     '// essais), tas, arguments, sortie du programme, exceptions, RTTI et'#10'// routines appelees par le code produit. Inclus avant chaque unite.'#10'#ifndef __CPPC_H'#10'#define __CPPC_H'#10,
@@ -1501,11 +1583,35 @@ Const
     '__intrinsic("POKEW") void __pokew(void* a, unsigned v);'#10'__intrinsic("PEEKB") unsigned __peekb(const void* a);'#10'__intrinsic("POKEB") void __pokeb(void* a, unsigned v);'#10,
     '__intrinsic("MEMMOVE") void __memmove(void* d, const void* s, size_t n);'#10'__intrinsic("MEMSET") void __memset(void* d, int v, size_t n);'#10'__intrinsic("ALLOC") void* __alloc(size_t n);'#10,
     '__intrinsic("THROWRAW") void __throwraw(void* e);'#10'__intrinsic("STARTUPINFO") void* __startup(int i);'#10'__intrinsic("SETHEAP") void __setheap(void* p, void* e);'#10,
-    '__intrinsic("SQRT") double __fsqrt(double x);'#10'__intrinsic("SIN") double __fsin(double x);'#10'__intrinsic("COS") double __fcos(double x);'#10'__intrinsic("TAN") double __ftan(double x);'#10,
-    '__intrinsic("ATAN") double __fatan(double x);'#10'__intrinsic("ATAN2") double __fatan2(double y, double x);'#10'__intrinsic("EXP") double __fexp(double x);'#10'__intrinsic("LOG") double __flog(double x);'#10,
+    '__intrinsic("SQRT") double __fsqrt(double x);'#10'#if !defined(__CPPC_A64__)'#10'__intrinsic("SIN") double __fsin(double x);'#10'__intrinsic("COS") double __fcos(double x);'#10,
+    '__intrinsic("TAN") double __ftan(double x);'#10'__intrinsic("ATAN") double __fatan(double x);'#10'__intrinsic("ATAN2") double __fatan2(double y, double x);'#10,
+    '__intrinsic("EXP") double __fexp(double x);'#10'__intrinsic("LOG") double __flog(double x);'#10'#endif'#10,
     '__intrinsic("FLOOR") double __ffloor(double x);'#10'__intrinsic("CEILING") double __fceil(double x);'#10'__intrinsic("TRUNCATE") double __ftrunc(double x);'#10'__intrinsic("ROUNDEVEN") double __frint(double x);'#10,
     '__intrinsic("FABS") double __ffabs(double x);'#10'__intrinsic("ISNAN") int __fisnan(double x);'#10'__intrinsic("FMOD") double __ffmod(double x, double y);'#10'#if defined(__linux__) || defined(__APPLE__)'#10,
     '__intrinsic("SYSCALL") int __syscall(int n, int a, int b, int c);'#10'#endif'#10,
+    '#if defined(__CPPC_A64__)'#10'// /T:MACOSARM64 (demande 254) : pas de x87 ; sinus, cosinus, tangente,'#10'// arc tangente, exponentielle et logarithme calcules ici (reduction de'#10,
+    '// l''argument, puis polynomes de fdlibm ou series), en double precision'#10'union __cppc_dbits { double d; unsigned int u[2]; };'#10'double __cppc_pow2(int k)'#10'{'#10'  __cppc_dbits b;'#10'  b.u[0] = 0;'#10'  b.u[1] = (unsigned)(k + 1023) << 20;'#10,
+    '  return b.d;'#10'}'#10'double __cppc_scal2(double x, int k)'#10'{'#10'  while (k > 1000) { x = x * __cppc_pow2(1000); k -= 1000; }'#10'  while (k < -1000) { x = x * __cppc_pow2(-1000); k += 1000; }'#10'  return x * __cppc_pow2(k);'#10'}'#10'double __fexp(double x)'#10'{'#10,
+    '  if (x != x) return x;'#10'  if (x > 709.8) return __cppc_pow2(1023) * 2.0;'#10'  if (x < -745.2) return 0.0;'#10'  double fk = __ffloor(x * 1.44269504088896338700 + 0.5);'#10,
+    '  double hi = x - fk * 6.93147180369123816490e-01, lo = fk * 1.90821492927058770002e-10, r = hi - lo, t = r * r;'#10,
+    '  double c = r - t * (1.66666666666666019037e-01 + t * (-2.77777777770155933842e-03 + t * (6.61375632143793436117e-05'#10,
+    '    + t * (-1.65339022054652515390e-06 + t * 4.13813679705723846039e-08))));'#10,
+    '  return __cppc_scal2(1.0 - ((lo - (r * c) / (2.0 - c)) - hi), (int)fk);'#10'}'#10'double __flog(double x)'#10'{'#10,
+    '  __cppc_dbits b;'#10'  if (x != x) return x;'#10'  if (x < 0.0) { b.u[0] = 0; b.u[1] = 0x7FF80000; return b.d; }'#10'  if (x == 0.0) { b.u[0] = 0; b.u[1] = 0xFFF00000; return b.d; }'#10'  b.d = x;'#10'  int e = (int)((b.u[1] >> 20) & 0x7FF);'#10,
+    '  if (e == 0x7FF) return x;'#10'  if (e == 0) { b.d = x * __cppc_pow2(54); e = (int)((b.u[1] >> 20) & 0x7FF) - 54; }'#10'  e = e - 1023;'#10'  b.u[1] = (b.u[1] & 0x000FFFFF) | 0x3FF00000;'#10'  double m = b.d;'#10,
+    '  if (m > 1.41421356237309504880) { m = m * 0.5; e++; }'#10'  double s = (m - 1.0) / (m + 1.0), s2 = s * s, p = 0.0;'#10'  for (int i = 25; i >= 3; i -= 2) p = (p + 1.0 / i) * s2;'#10,
+    '  return e * 6.93147180369123816490e-01 + (e * 1.90821492927058770002e-10 + 2.0 * s * (1.0 + p));'#10'}'#10'double __cppc_sinp(double r)'#10'{'#10'  double z = r * r;'#10,
+    '  return r + r * z * (-1.66666666666666324348e-01 + z * (8.33333333332248946124e-03 + z * (-1.98412698298579493134e-04'#10'    + z * (2.75573137070700676789e-06 + z * (-2.50507602534068634195e-08 + z * 1.58969099521155010221e-10)))));'#10'}'#10,
+    'double __cppc_cosp(double r)'#10'{'#10'  double z = r * r;'#10'  return 1.0 - 0.5 * z + z * z * (4.16666666666666019037e-02 + z * (-1.38888888888741095749e-03 + z * (2.48015872894767294178e-05'#10,
+    '    + z * (-2.75573143513906633035e-07 + z * (2.08757232129817482790e-09 + z * -1.13596475577881948265e-11)))));'#10'}'#10'int __cppc_rpio2(double x, double* r)'#10'{'#10'  double fk = __ffloor(x * 6.36619772367581382433e-01 + 0.5);'#10,
+    '  *r = ((x - fk * 1.57079632673412561417e+00) - fk * 6.07710050630396597660e-11) - fk * 2.02226624879595063154e-21;'#10'  return (int)(fk - 4.0 * __ffloor(fk * 0.25));'#10'}'#10'double __fsin(double x)'#10'{'#10'  double r;'#10'  if (x != x) return x;'#10,
+    '  switch (__cppc_rpio2(x, &r)) {'#10'    case 0: return __cppc_sinp(r);'#10'    case 1: return __cppc_cosp(r);'#10'    case 2: return -__cppc_sinp(r);'#10'  }'#10'  return -__cppc_cosp(r);'#10'}'#10'double __fcos(double x)'#10'{'#10'  double r;'#10'  if (x != x) return x;'#10,
+    '  switch (__cppc_rpio2(x, &r)) {'#10'    case 0: return __cppc_cosp(r);'#10'    case 1: return -__cppc_sinp(r);'#10'    case 2: return -__cppc_cosp(r);'#10'  }'#10'  return __cppc_sinp(r);'#10'}'#10'double __ftan(double x)'#10'{'#10'  double r;'#10'  if (x != x) return x;'#10,
+    '  int n = __cppc_rpio2(x, &r);'#10'  double s = __cppc_sinp(r), c = __cppc_cosp(r);'#10'  if (n & 1) return -c / s;'#10'  return s / c;'#10'}'#10'double __fatan(double x)'#10'{'#10'  if (x != x) return x;'#10'  int neg = x < 0.0, inv = 0;'#10'  double off = 0.0;'#10,
+    '  if (neg) x = -x;'#10'  if (x > 1.0) { x = 1.0 / x; inv = 1; }'#10'  if (x > 0.26794919243112270647) { x = (x * 1.73205080756887729353 - 1.0) / (x + 1.73205080756887729353); off = 5.23598775598298873077e-01; }'#10'  double z = x * x, p = 0.0;'#10,
+    '  for (int i = 27; i >= 3; i -= 2) p = (p + ((i & 2) ? -1.0 : 1.0) / i) * z;'#10'  double a = off + x * (1.0 + p);'#10'  if (inv) a = 1.57079632679489661923 - a;'#10'  return neg ? -a : a;'#10'}'#10'double __fatan2(double y, double x)'#10'{'#10,
+    '  if (x != x || y != y) return x + y;'#10'  if (x == 0.0) {'#10'    if (y > 0.0) return 1.57079632679489661923;'#10'    if (y < 0.0) return -1.57079632679489661923;'#10'    return 0.0;'#10'  }'#10'  double a = __fatan(y / x);'#10'  if (x > 0.0) return a;'#10,
+    '  if (y >= 0.0) return a + 3.14159265358979323846;'#10'  return a - 3.14159265358979323846;'#10'}'#10'#endif'#10,
     '// numeros des appels systeme de macOS x86-64 (/T:MACOS64 : classe BSD 2000000h, SYSCALL ; erreur : CF = 1'#10,
     '// et errno positif, rendu negatif par le code traduit comme sous Linux)'#10'#if defined(__CPPC_MACOS64__)'#10,
     '#define __NR_exit 0x2000001'#10'#define __NR_read 0x2000003'#10'#define __NR_write 0x2000004'#10'#define __NR_open 0x2000005'#10,
@@ -1521,7 +1627,13 @@ Const
     '// numeros des appels systeme de Linux : x86-64 (/T:LINUX64, SYSCALL) ou i386 (INT 80h)'#10'#if defined(__CPPC_MACOS64__)'#10'#elif defined(__CPPC_LINUX64__)'#10,
     '#define __NR_exit 60'#10'#define __NR_read 0'#10'#define __NR_write 1'#10'#define __NR_open 2'#10'#define __NR_close 3'#10'#define __NR_unlink 87'#10'#define __NR_lseek 8'#10,
     '#define __NR_access 21'#10'#define __NR_rename 82'#10'#define __NR_brk 12'#10'#define __NR_ioctl 16'#10'#define __NR_gettimeofday 96'#10'#define __NR_nanosleep 35'#10,
-    '#define __CPPC_TVU 2'#10'#else'#10'#define __NR_exit 1'#10'#define __NR_read 3'#10'#define __NR_write 4'#10'#define __NR_open 5'#10'#define __NR_close 6'#10'#define __NR_unlink 10'#10,
+    '#define __CPPC_TVU 2'#10'#elif defined(__CPPC_ANDROID64__)'#10,
+    '// Linux aarch64 (/T:ANDROID64, demande 263) : table generique ; open, unlink, access et rename passent par'#10,
+    '// openat, unlinkat, faccessat et renameat (+400h, +800h : le code traduit ajoute AT_FDCWD) ; tas sans brk'#10,
+    '#define __NR_exit 94'#10'#define __NR_read 63'#10'#define __NR_write 64'#10'#define __NR_open 0x438'#10'#define __NR_close 57'#10'#define __NR_unlink 0x423'#10,
+    '#define __NR_lseek 62'#10'#define __NR_access 0x430'#10'#define __NR_rename 0x826'#10'#define __NR_brk 214'#10'#define __NR_ioctl 29'#10,
+    '#define __NR_gettimeofday 169'#10'#define __NR_nanosleep 101'#10'#define __CPPC_TVU 2'#10'unsigned __cppc_brk = 0;'#10,
+    '#else'#10'#define __NR_exit 1'#10'#define __NR_read 3'#10'#define __NR_write 4'#10'#define __NR_open 5'#10'#define __NR_close 6'#10'#define __NR_unlink 10'#10,
     '#define __NR_lseek 19'#10'#define __NR_access 33'#10'#define __NR_rename 38'#10'#define __NR_brk 45'#10'#define __NR_ioctl 54'#10'#define __NR_gettimeofday 78'#10,
     '#define __NR_nanosleep 162'#10'#define __CPPC_TVU 1'#10'#endif'#10'#if defined(__MSDOS__)'#10'__intrinsic("INTR") void __intr(int no, void* regs);'#10'#endif'#10#10'#if defined(_WIN32)'#10,
     '__import("KERNEL32", 1) int GetStdHandle(int n);'#10'__import("KERNEL32", 1) int WriteFile(int h, const void* b, int n, int* pw, void* ov);'#10,
@@ -1567,8 +1679,8 @@ Const
     'int __os_rename(const char* a, const char* b)'#10'{'#10'#if defined(__linux__) || defined(__APPLE__)'#10'  return __syscall(__NR_rename, (int)a, (int)b, 0) == 0;'#10'#elif defined(__OS2__)'#10'  return DosMove(a, b) == 0;'#10'#elif defined(_WIN32)'#10,
     '  return MoveFileA(a, b) != 0;'#10'#else'#10'  __os_setregs(0x5600, 0, 0, 0);'#10'  __os_setptr(3, 6, a);'#10'  __os_setptr(5, 7, b);'#10'  return __os_int(0x21);'#10'#endif'#10'}'#10#10'int __os_exists(const char* z)'#10'{'#10,
     '#if defined(__linux__) || defined(__APPLE__)'#10'  return __syscall(__NR_access, (int)z, 0, 0) == 0;'#10'#elif defined(__OS2__)'#10'  char buf[32];'#10'  return DosQueryPathInfo(z, 1, buf, 24) == 0;'#10'#elif defined(_WIN32)'#10,
-    '  return GetFileAttributesA(z) != -1;'#10'#else'#10'  return __os_dos(0x4300, 0, 0, z);'#10'#endif'#10'}'#10#10'void* __os_alloc(unsigned n)'#10'{'#10'#if defined(__APPLE__)'#10,
-    '  // macOS n''a pas brk : tas dans la zone a zero du segment __DATA, bornes posees par l''amorce'#10,
+    '  return GetFileAttributesA(z) != -1;'#10'#else'#10'  return __os_dos(0x4300, 0, 0, z);'#10'#endif'#10'}'#10#10'void* __os_alloc(unsigned n)'#10'{'#10'#if defined(__APPLE__) || defined(__CPPC_ANDROID64__)'#10,
+    '  // macOS n''a pas brk (Android : brk hors de la fenetre de 4 Go) : tas dans la zone a zero, bornes posees par l''amorce'#10,
     '  if (__cppc_brk == 0) __cppc_brk = (unsigned)__startup(4);'#10'  unsigned e = (unsigned)__startup(5);'#10,
     '  n = (n + 15) & ~15u;'#10'  if (n > e - __cppc_brk) return 0;'#10'  void* p = (void*)__cppc_brk;'#10'  __cppc_brk += n;'#10'  return p;'#10,
     '#elif defined(__linux__)'#10'  int p = __syscall(__NR_brk, 0, 0, 0);'#10,
@@ -5364,9 +5476,22 @@ Begin
     PL_LINUX :
       Begin
         DefineText('__linux__', '1'); DefineText('__linux', '1'); DefineText('__unix__', '1');
-        DefineText('__unix', '1'); DefineText('__ELF__', '1'); DefineText('__gnu_linux__', '1');
+        DefineText('__unix', '1'); DefineText('__ELF__', '1');
+        If Not Opt.Android Then DefineText('__gnu_linux__', '1');
+        { /T:ANDROID64 (demande 263) : comme clang pour Android arm64
+          (__ANDROID__, __linux__, __aarch64__ ; bionic, pas de
+          __gnu_linux__ ; API 21 = Android 5.0, la premiere en 64 bits) ;
+          __CPPC_ANDROID64__ choisit les numeros d'appels de Linux aarch64,
+          __CPPC_A64__ (interne) les fonctions mathematiques en C++ }
+        If Opt.Android Then
+        Begin
+          DefineText('__ANDROID__', '1'); DefineText('ANDROID', '1'); DefineText('__ANDROID_API__', '21');
+          DefineText('__aarch64__', '1'); DefineText('__ARM_64BIT_STATE', '1'); DefineText('__ARM_ARCH', '8');
+          DefineText('__CPPC_ANDROID64__', '1'); DefineText('__CPPC_A64__', '1');
+          DefineText('__CPPC_LONG64__', '1');
+        End
         { /T:LINUX64 (demande 237) : code x86-64, pointeurs de 32 bits (memoire sous 2 Go) }
-        If Opt.Elf64 Then
+        Else If Opt.Elf64 Then
         Begin
           DefineText('__x86_64__', '1'); DefineText('__x86_64', '1'); DefineText('__amd64__', '1');
           DefineText('__amd64', '1'); DefineText('__CPPC_LINUX64__', '1');
@@ -5379,8 +5504,21 @@ Begin
           __APPLE__ et __MACH__, ni __unix__ ni __linux__ ; pas de __LP64__
           (pointeurs de 32 bits, comme /T:LINUX64) }
         DefineText('__APPLE__', '1'); DefineText('__MACH__', '1');
-        DefineText('__x86_64__', '1'); DefineText('__x86_64', '1'); DefineText('__amd64__', '1');
-        DefineText('__amd64', '1'); DefineText('__CPPC_MACOS64__', '1'); DefineText('__CPPC_LONG64__', '1');
+        If Opt.Arm64 Then
+        Begin
+          { /T:MACOSARM64 (demande 254) : comme clang pour Apple Silicon
+            (__aarch64__, __arm64__) ; __CPPC_MACOS64__ garde les numeros
+            d'appels de macOS (les memes sur arm64) ; __CPPC_A64__ (interne)
+            : fonctions mathematiques en C++ (pas de x87) }
+          DefineText('__aarch64__', '1'); DefineText('__arm64__', '1'); DefineText('__arm64', '1');
+          DefineText('__CPPC_MACOSARM64__', '1'); DefineText('__CPPC_A64__', '1');
+        End
+        Else
+        Begin
+          DefineText('__x86_64__', '1'); DefineText('__x86_64', '1'); DefineText('__amd64__', '1');
+          DefineText('__amd64', '1');
+        End;
+        DefineText('__CPPC_MACOS64__', '1'); DefineText('__CPPC_LONG64__', '1');
         DefineText('__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__', '110000');
       End;
   End;
@@ -5959,6 +6097,7 @@ Const
   FX_BSS = 4;       { adresse absolue dans la zone a zero }
   FX_IMP = 5;       { adresse absolue d'une case de l'IAT }
   FX_CODE = 6;      { adresse absolue dans le code (deplacement) }
+  FX_A64B26 = 7;    { B ou BL d'arm64 vers une fonction (/T:MACOSARM64, demande 254) }
 
 Type
   TFix = Record
@@ -10091,6 +10230,1715 @@ Begin
   End;
 End;
 
+{ ==================================================================== }
+{ Partie 10 ter ter - Traduction AArch64 (/T:MACOSARM64, demande 254)  }
+{ ==================================================================== }
+{ Aussi pour /T:ANDROID64 (demande 263) : meme traduction, appels       }
+{ systeme de Linux aarch64 (A6SyscallLinux) et fichier ELF64           }
+{ (WriteElfArm64).                                                      }
+{ Comme pour x86-64 (partie 10 ter bis), le code 80386 d'une fonction,  }
+{ une fois produit et ses etiquettes resolues, est reecrit instruction  }
+{ par instruction, ici en code AArch64 (arm64, Apple Silicon). Le       }
+{ modele du code 386 ne change pas : valeurs et pointeurs de 32 bits,   }
+{ pile d'evaluation en mots de 4 octets, long de 64 bits (comme         }
+{ /T:MACOS64). macOS arm64 n'accepte que des programmes relogeables     }
+{ (MH_PIE) au-dessus de 4 Go : les adresses de 32 bits du programme     }
+{ sont des deplacements dans une fenetre de 4 Go dont le registre x27   }
+{ garde le debut (rempli par l'amorce de WriteMachOArm64) ; chaque     }
+{ acces memoire est LDR/STR Wt, [X27, Wm, UXTW] (repliement sur 32     }
+{ bits comme le 386).                                                   }
+{ Registres : EAX ECX EDX EBX ESP EBP ESI EDI -> w0 a w7 (meme numero), }
+{ w15 adresse calculee, w16 w17 w14 w13 temporaires, w12 drapeaux du    }
+{ coprocesseur (FNSTSW AX, relus par SAHF), w10 w11 sauvegardes de      }
+{ l'appel systeme, w26 mot de controle du x87 (arrondi), x27 fenetre.   }
+{ La pile du x87 devient d0 a d7 : sa profondeur est suivie pendant la  }
+{ traduction (ST(i) = d(profondeur - 1 - i)), et recopiee aux cibles    }
+{ des sauts (passe d'analyse avant les deux passes d'ecriture). Les     }
+{ calculs se font en double precision (comme le mot de controle 027Fh  }
+{ de CPPC) ; FRNDINT et FISTP suivent l'arrondi du mot de controle      }
+{ (FRINTN, FRINTM, FRINTP ou FRINTZ selon w26) ; FPREM devient          }
+{ x - trunc(x / y) * y. SIN, COS, TAN, ATAN, ATAN2, EXP et LOG ne       }
+{ passent pas par le x87 : la bibliotheque les calcule en C++ pour     }
+{ cette cible (__CPPC_A64__ dans __cppc.h).                             }
+{ Drapeaux : NZCV d'arm64 tient les drapeaux du 386 ; N Z V sont les    }
+{ memes que SF ZF OF ; C vaut CF apres une addition ou une operation   }
+{ logique (sorte AK_C), mais NON CF apres une soustraction, CMP ou NEG  }
+{ (sorte AK_B, retenue inversee d'arm64) ; la sorte est suivie et les  }
+{ conditions B/AE/BE/A s'ecrivent selon elle (BE et A apres une        }
+{ addition demandent deux conditions) ; ADC, SBB et RCL changent C au  }
+{ besoin (MRS/EOR/MSR). Apres une comparaison du x87 (FCMP, sorte       }
+{ AK_F), PF (non ordonne) est V. Une instruction ne calcule ses         }
+{ drapeaux que s'ils peuvent etre lus avant d'etre remplaces (lecture   }
+{ en avant jusqu'a 40 instructions ; une cible de saut ou un saut       }
+{ arrete la lecture et les garde). Les operations de 8 et 16 bits qui   }
+{ fixent les drapeaux decalent leurs operandes en haut du registre.     }
+{ Appels : CALL empile l'adresse de retour dans la fenetre (ADR, moins  }
+{ x27) puis saute (B vers une autre fonction : correction FX_A64B26) ;  }
+{ RET la reprend (ADD X17, X27, W ; BR X17), comme JMP et CALL          }
+{ indirects. Les valeurs de 32 bits accompagnees d'une correction       }
+{ (adresses de donnees, de fonctions, d'etiquettes) vont dans une       }
+{ reserve de mots a la fin de la fonction, lue par LDR (litteral) ; la  }
+{ correction suit le mot. INT 80h devient SVC #0x80 : numero BSD dans   }
+{ x16 (EAX sans la classe 2000000h), arguments EBX ECX EDX dans x0 x1   }
+{ x2, etendus avec leur signe, ou x27 + valeur pour les adresses        }
+{ (read, write, open, unlink, access, ioctl, gettimeofday, rename) ;    }
+{ une erreur (C a 1) rend -errno comme sous Linux. Une instruction sans }
+{ equivalent arrete la compilation avec un message.                     }
+{ ==================================================================== }
+
+Const
+  A6_EA = 15; A6_T1 = 16; A6_T2 = 17; A6_T3 = 14; A6_T4 = 13; A6_FSW = 12; A6_CW = 26;
+  AK_C = 0; AK_B = 1; AK_F = 2;
+  AC_EQ = 0; AC_NE = 1; AC_CS = 2; AC_CC = 3; AC_MI = 4; AC_PL = 5; AC_VS = 6; AC_VC = 7;
+  AC_HI = 8; AC_LS = 9; AC_GE = 10; AC_LT = 11; AC_GT = 12; AC_LE = 13;
+  { formes de base (registres de 32 bits) }
+  A6_ADDR = $0B000000; A6_ADDSR = $2B000000; A6_SUBR = $4B000000; A6_SUBSR = $6B000000;
+  A6_ANDR = $0A000000; A6_ANDSR = $6A000000; A6_ORRR = $2A000000; A6_EORR = $4A000000;
+  A6_ADCR = $1A000000; A6_ADCSR = $3A000000; A6_SBCR = $5A000000; A6_SBCSR = $7A000000;
+  A6_ADDI = $11000000; A6_ADDSI = $31000000; A6_SUBI = $51000000; A6_SUBSI = $71000000;
+  A6_LSLV = $1AC02000; A6_LSRV = $1AC02400; A6_ASRV = $1AC02800; A6_RORV = $1AC02C00;
+
+Var
+  A6Sv : PByteArr;           { etat aux cibles de saut : profondeur x87, sorte, DF, $80 = present }
+  A6SvCap : LongInt;
+  A6Pass, A6Depth, A6Kind, A6DF : LongInt;
+  A6Uncond : Boolean;        { instruction precedente : saut ou retour sans condition }
+  A6PoolV, A6PoolF : PLongArr;
+  A6PoolCap1, A6PoolCap2, A6PoolCnt, A6PoolBase : LongInt;
+
+Procedure AW(V : LongInt); Begin BufD(X64Out, V); End;
+
+{ deplacement d'une branche (B, BL, B.cond, CBZ, CBNZ, TBZ, TBNZ, LDR
+  litteral, ADR) deja ecrite en At vers Tgt (positions dans X64Out) }
+Procedure A6Patch(At, Tgt : LongInt);
+Var W, D : LongInt;
+Begin
+  W := BufGetD(X64Out, At);
+  D := (Tgt - At) Div 4;
+  If (W And $7C000000) = $14000000 Then W := (W And LongInt($FC000000)) Or (D And $3FFFFFF)
+  Else If (W And $7E000000) = $36000000 Then W := (W And LongInt($FFF8001F)) Or ((D And $3FFF) Shl 5)
+  Else If (W And LongInt($9F000000)) = $10000000 Then
+  Begin
+    D := Tgt - At;
+    W := (W And LongInt($9F00001F)) Or ((D And 3) Shl 29) Or (((D Shr 2) And $7FFFF) Shl 5);
+  End
+  Else W := (W And LongInt($FF00001F)) Or ((D And $7FFFF) Shl 5);
+  BufPutD(X64Out, At, W);
+End;
+
+Procedure A6Mov(D, S : LongInt);
+Begin
+  If D <> S Then AW($2A0003E0 Or (S Shl 16) Or D);
+End;
+
+{ constante de 32 bits dans Wd (MOVZ, MOVN, MOVK) }
+Procedure A6Imm(D, V : LongInt);
+Var Lo, Hi : LongInt;
+Begin
+  Lo := V And $FFFF; Hi := (V Shr 16) And $FFFF;
+  If Hi = 0 Then AW($52800000 Or (Lo Shl 5) Or D)
+  Else If Hi = $FFFF Then AW($12800000 Or (((Not V) And $FFFF) Shl 5) Or D)
+  Else If Lo = 0 Then AW($52A00000 Or (Hi Shl 5) Or D)
+  Else
+  Begin
+    AW($52800000 Or (Lo Shl 5) Or D);
+    AW($72A00000 Or (Hi Shl 5) Or D);
+  End;
+End;
+
+{ constante de 64 bits dans Xd (toujours quatre instructions) }
+Procedure A6Imm64(D, Lo, Hi : LongInt);
+Begin
+  AW(LongInt($D2800000) Or ((Lo And $FFFF) Shl 5) Or D);
+  AW(LongInt($F2A00000) Or (((Lo Shr 16) And $FFFF) Shl 5) Or D);
+  AW(LongInt($F2C00000) Or ((Hi And $FFFF) Shl 5) Or D);
+  AW(LongInt($F2E00000) Or (((Hi Shr 16) And $FFFF) Shl 5) Or D);
+End;
+
+{ mot de la reserve (valeur avec ou sans correction), lu par LDR Wd, litteral }
+Procedure A6LdrPool(D, FxIdx, V : LongInt);
+Var K : LongInt;
+Begin
+  If A6PoolCnt >= A6PoolCap1 Then Grow(Pointer(A6PoolV), A6PoolCap1, A6PoolCnt + 1, 4);
+  If A6PoolCnt >= A6PoolCap2 Then Grow(Pointer(A6PoolF), A6PoolCap2, A6PoolCnt + 1, 4);
+  K := A6PoolCnt;
+  A6PoolV^[K] := V;
+  A6PoolF^[K] := FxIdx;
+  Inc(A6PoolCnt);
+  AW($18000000 Or D);
+  If A6Pass = 2 Then A6Patch(X64Out.Len - 4, A6PoolBase + 4 * K);
+End;
+
+{ operande de 32 bits de l'ancien code (position Q) dans Wd : reserve s'il
+  porte une correction, sinon constante }
+Procedure A6Lit(D, Q : LongInt);
+Var K : LongInt;
+Begin
+  K := X64Fx^[Q - X64S];
+  If K > 0 Then A6LdrPool(D, K - 1, BufGetD(CodeB, Q))
+  Else A6Imm(D, BufGetD(CodeB, Q));
+End;
+
+{ adresse (dans la fenetre) d'un operande memoire : rend le registre qui la
+  contient (registre de base tel quel, sinon w15) ; w17 peut servir }
+Function A6EA(Var D : TX64Ins) : LongInt;
+Var Sib, Ss, Ix, Ba, Dp, DpPos, R : LongInt; HasDisp, DispFx : Boolean;
+Begin
+  If D.IsAbs Then
+  Begin
+    A6Lit(A6_EA, D.MPos + 1);
+    A6EA := A6_EA;
+    Exit;
+  End;
+  Ix := -1; Ss := 0; Ba := D.Rm; DpPos := D.MPos + 1;
+  If D.Rm = 4 Then
+  Begin
+    Sib := CodeB.P^[D.MPos + 1]; Inc(DpPos);
+    Ss := Sib Shr 6; Ix := (Sib Shr 3) And 7; Ba := Sib And 7;
+    If Ix = 4 Then Ix := -1;
+    If (D.Md = 0) And (Ba = 5) Then Ba := -1;
+  End;
+  HasDisp := False; DispFx := False; Dp := 0;
+  If D.Md = 1 Then
+  Begin
+    Dp := ShortInt(CodeB.P^[DpPos]);
+    HasDisp := Dp <> 0;
+  End
+  Else If (D.Md = 2) Or ((D.Md = 0) And (Ba = -1)) Then
+  Begin
+    Dp := BufGetD(CodeB, DpPos);
+    DispFx := X64Fx^[DpPos - X64S] > 0;
+    HasDisp := (Dp <> 0) Or DispFx;
+  End;
+  R := Ba;
+  If Ix >= 0 Then
+  Begin
+    If R < 0 Then
+    Begin
+      If Ss = 0 Then A6Mov(A6_EA, Ix)
+      Else AW($53000000 Or (((32 - Ss) And 31) Shl 16) Or ((31 - Ss) Shl 10) Or (Ix Shl 5) Or A6_EA);
+    End
+    Else AW(A6_ADDR Or (Ix Shl 16) Or (Ss Shl 10) Or (R Shl 5) Or A6_EA);
+    R := A6_EA;
+  End;
+  If HasDisp Then
+  Begin
+    If DispFx Or (Dp > 4095) Or (Dp < -4095) Then
+    Begin
+      If DispFx Then A6Lit(A6_T2, DpPos) Else A6Imm(A6_T2, Dp);
+      If R < 0 Then A6Mov(A6_EA, A6_T2) Else AW(A6_ADDR Or (A6_T2 Shl 16) Or (R Shl 5) Or A6_EA);
+    End
+    Else If R < 0 Then A6Imm(A6_EA, Dp)
+    Else If Dp > 0 Then AW(A6_ADDI Or (Dp Shl 10) Or (R Shl 5) Or A6_EA)
+    Else AW(A6_SUBI Or ((-Dp) Shl 10) Or (R Shl 5) Or A6_EA);
+    R := A6_EA;
+  End;
+  If R < 0 Then
+  Begin
+    A6Imm(A6_EA, 0);
+    R := A6_EA;
+  End;
+  A6EA := R;
+End;
+
+{ LDR / STR de 1, 2, 4 ou 8 octets a [x27 + Wea] }
+Procedure A6Ld(Sz : LongInt; Sgn : Boolean; Rt, Ea : LongInt);
+Var B : LongInt;
+Begin
+  Case Sz Of
+    1 : If Sgn Then B := $38E04800 Else B := $38604800;
+    2 : If Sgn Then B := $78E04800 Else B := $78604800;
+    8 : B := LongInt($F8604800);
+  Else B := LongInt($B8604800);
+  End;
+  AW(B Or (Ea Shl 16) Or (27 Shl 5) Or Rt);
+End;
+
+Procedure A6St(Sz, Rt, Ea : LongInt);
+Var B : LongInt;
+Begin
+  Case Sz Of
+    1 : B := $38204800;
+    2 : B := $78204800;
+    8 : B := LongInt($F8204800);
+  Else B := LongInt($B8204800);
+  End;
+  AW(B Or (Ea Shl 16) Or (27 Shl 5) Or Rt);
+End;
+
+{ registre du 386 (taille 1 : AL CL DL BL AH CH DH BH) lu dans un
+  registre (zero en tete) : rend son numero }
+Function A6GetR(R, Sz, Dst : LongInt) : LongInt;
+Begin
+  A6GetR := Dst;
+  If Sz = 4 Then A6GetR := R
+  Else If Sz = 2 Then AW($53003C00 Or (R Shl 5) Or Dst)
+  Else If R < 4 Then AW($53001C00 Or (R Shl 5) Or Dst)
+  Else AW($53083C00 Or ((R - 4) Shl 5) Or Dst);
+End;
+
+Procedure A6PutR(R, Sz, Src : LongInt);
+Begin
+  If Sz = 4 Then A6Mov(R, Src)
+  Else If Sz = 2 Then AW($33003C00 Or (Src Shl 5) Or R)
+  Else If R < 4 Then AW($33001C00 Or (Src Shl 5) Or R)
+  Else AW($33181C00 Or (Src Shl 5) Or (R - 4));
+End;
+
+{ operande r/m : valeur (registre rendu), ecriture }
+Function A6GetRM(Var D : TX64Ins; Sz, Ea, Dst : LongInt) : LongInt;
+Begin
+  If D.Md = 3 Then A6GetRM := A6GetR(D.Rm, Sz, Dst)
+  Else
+  Begin
+    A6Ld(Sz, False, Dst, Ea);
+    A6GetRM := Dst;
+  End;
+End;
+
+Procedure A6PutRM(Var D : TX64Ins; Sz, Ea, Src : LongInt);
+Begin
+  If D.Md = 3 Then A6PutR(D.Rm, Sz, Src)
+  Else A6St(Sz, Src, Ea);
+End;
+
+{ etat (profondeur du x87, sorte des drapeaux, DF) a une cible de saut }
+Procedure A6Rec(T : LongInt);
+Begin
+  If A6Pass <> 0 Then Exit;
+  If (T < X64S) Or (T >= X64E) Then Exit;
+  If A6Sv^[T - X64S] And $80 = 0 Then
+    A6Sv^[T - X64S] := $80 Or A6Depth Or (A6Kind Shl 4) Or (A6DF Shl 6);
+End;
+
+{ branche (Cond = -1 : B) vers l'ancienne position T de la fonction }
+Procedure A6BTo(Cond, T : LongInt);
+Var At : LongInt;
+Begin
+  A6Rec(T);
+  At := X64Out.Len;
+  If Cond < 0 Then AW($14000000) Else AW($54000000 Or Cond);
+  If A6Pass = 2 Then A6Patch(At, X64Target(T, At));
+End;
+
+{ condition du 386 -> condition d'arm64 selon la sorte des drapeaux ;
+  Mode 1 : C1 ou EQ (BE apres une addition) ; Mode 2 : C1 et NE (A) }
+Procedure A6Cond(P, Cc : LongInt; Var C1, Mode : LongInt);
+Begin
+  Mode := 0;
+  C1 := AC_EQ;
+  Case Cc Of
+    0 : C1 := AC_VS;
+    1 : C1 := AC_VC;
+    2 : If A6Kind = AK_C Then C1 := AC_CS Else C1 := AC_CC;
+    3 : If A6Kind = AK_C Then C1 := AC_CC Else C1 := AC_CS;
+    4 : C1 := AC_EQ;
+    5 : C1 := AC_NE;
+    6 : If A6Kind = AK_C Then Begin C1 := AC_CS; Mode := 1; End Else C1 := AC_LS;
+    7 : If A6Kind = AK_C Then Begin C1 := AC_CC; Mode := 2; End Else C1 := AC_HI;
+    8 : C1 := AC_MI;
+    9 : C1 := AC_PL;
+    10, 11 :
+      Begin
+        If A6Kind <> AK_F Then X64Fail(P, 'parit' + #130 + ' hors d''une comparaison du coprocesseur');
+        If Cc = 10 Then C1 := AC_VS Else C1 := AC_VC;
+      End;
+    12 : C1 := AC_LT;
+    13 : C1 := AC_GE;
+    14 : C1 := AC_LE;
+    15 : C1 := AC_GT;
+  End;
+End;
+
+{ C du NZCV dans le sens voulu (AK_C : C = CF ; AK_B : C = non CF) }
+Procedure A6WantC(K : LongInt);
+Var Cur : LongInt;
+Begin
+  Cur := A6Kind;
+  If Cur = AK_F Then Cur := AK_B;
+  If Cur <> K Then
+  Begin
+    AW(LongInt($D53B4200) Or A6_T3);                     { MRS x14, NZCV }
+    AW($520301CE);                                       { EOR w14, w14, #20000000h }
+    AW(LongInt($D51B4200) Or A6_T3);                     { MSR NZCV, x14 }
+  End;
+  A6Kind := K;
+End;
+
+{ les drapeaux ecrits a la position P peuvent-ils etre lus ? }
+Function A6Live(P : LongInt) : Boolean;
+Var D : TX64Ins; N, G : LongInt;
+Begin
+  A6Live := True;
+  N := 0;
+  While (P < X64E) And (N < 40) Do
+  Begin
+    If X64Tg^[P - X64S] <> 0 Then Exit;
+    X64Decode(P, D);
+    G := D.Rg;
+    Case D.Op Of
+      $70..$7F, $180..$18F, $190..$19F, $140..$14F, $9C, $9F, $10..$15, $18..$1D, $D6, $F5, $EB, $E9 : Exit;
+      $80..$83, $C0, $C1, $D0..$D3 :
+        Begin
+          If (G = 2) Or (G = 3) Then Exit;
+          A6Live := False; Exit;
+        End;
+      $00..$05, $08..$0D, $20..$25, $28..$2D, $30..$35, $38..$3D, $84, $85, $A8, $A9, $40..$4F, $9E,
+      $E8, $C2, $C3, $CD, $1AF, $69, $6B, $1A4, $1A5, $1AC, $1AD, $F8, $F9 :
+        Begin A6Live := False; Exit; End;
+      $F6, $F7 : If G <> 2 Then Begin A6Live := False; Exit; End;
+      $FE, $FF :
+        Begin
+          If G <= 2 Then Begin A6Live := False; Exit; End;
+          If G = 4 Then Exit;
+        End;
+      $DB, $DF : If (D.Md = 3) And ((G = 5) Or (G = 6)) Then Begin A6Live := False; Exit; End;
+    End;
+    Inc(P, D.Len);
+    Inc(N);
+  End;
+End;
+
+{ ---- coprocesseur ---- }
+
+{ registre d de ST(i) }
+Function A6StR(P, I : LongInt) : LongInt;
+Begin
+  If (I < 0) Or (I >= A6Depth) Then X64Fail(P, 'pile du coprocesseur (ST(' + IStr(I) + '), profondeur ' + IStr(A6Depth) + ')');
+  A6StR := A6Depth - 1 - I;
+End;
+
+Procedure A6FPush(P : LongInt);
+Begin
+  If A6Depth >= 8 Then X64Fail(P, 'pile du coprocesseur pleine');
+  Inc(A6Depth);
+End;
+
+Procedure A6FPop(P : LongInt);
+Begin
+  If A6Depth <= 0 Then X64Fail(P, 'pile du coprocesseur vide');
+  Dec(A6Depth);
+End;
+
+{ Dd := Dn op Dm (K : 0 +, 1 *, 4 n - m, 5 m - n, 6 n / m, 7 m / n) }
+Procedure A6FOp(P, K, Dd, Dn, Dm : LongInt);
+Begin
+  Case K Of
+    0 : AW($1E602800 Or (Dm Shl 16) Or (Dn Shl 5) Or Dd);
+    1 : AW($1E600800 Or (Dm Shl 16) Or (Dn Shl 5) Or Dd);
+    4 : AW($1E603800 Or (Dm Shl 16) Or (Dn Shl 5) Or Dd);
+    5 : AW($1E603800 Or (Dn Shl 16) Or (Dm Shl 5) Or Dd);
+    6 : AW($1E601800 Or (Dm Shl 16) Or (Dn Shl 5) Or Dd);
+    7 : AW($1E601800 Or (Dn Shl 16) Or (Dm Shl 5) Or Dd);
+  Else X64Fail(P, 'op' + #130 + 'ration du coprocesseur');
+  End;
+End;
+
+Procedure A6FCmp(Dn, Dm : LongInt);
+Begin
+  AW($1E602000 Or (Dm Shl 16) Or (Dn Shl 5));
+  A6Kind := AK_F;
+End;
+
+{ Dd := arrondi de Dn selon le mot de controle (bits 10 et 11 de w26) }
+Procedure A6Frint(Dd, Dn : LongInt);
+Begin
+  AW($37580000 Or (6 Shl 5) Or A6_CW);                   { TBNZ w26, #11, +6 }
+  AW($37500000 Or (3 Shl 5) Or A6_CW);                   { TBNZ w26, #10, +3 }
+  AW($1E644000 Or (Dn Shl 5) Or Dd);                     { FRINTN }
+  AW($14000000 Or 7);                                    { B fin }
+  AW($1E654000 Or (Dn Shl 5) Or Dd);                     { FRINTM }
+  AW($14000000 Or 5);
+  AW($37500000 Or (3 Shl 5) Or A6_CW);                   { TBNZ w26, #10, +3 }
+  AW($1E64C000 Or (Dn Shl 5) Or Dd);                     { FRINTP }
+  AW($14000000 Or 2);
+  AW($1E65C000 Or (Dn Shl 5) Or Dd);                     { FRINTZ }
+End;
+
+{ chargement d'un entier (taille 2, 4 ou 8) de [Ea] converti en double }
+Procedure A6FildM(Sz, Dd, Ea : LongInt);
+Begin
+  If Sz = 8 Then
+  Begin
+    A6Ld(8, False, A6_T1, Ea);
+    AW(LongInt($9E620000) Or (A6_T1 Shl 5) Or Dd);       { SCVTF d, x16 }
+  End
+  Else
+  Begin
+    A6Ld(Sz, True, A6_T1, Ea);
+    AW($1E620000 Or (A6_T1 Shl 5) Or Dd);                { SCVTF d, w16 }
+  End;
+End;
+
+Procedure A6FistM(Sz, Dn, Ea : LongInt);
+Begin
+  A6Frint(16, Dn);
+  If Sz = 8 Then
+  Begin
+    AW(LongInt($9E780000) Or (16 Shl 5) Or A6_T1);       { FCVTZS x16, d16 }
+    A6St(8, A6_T1, Ea);
+  End
+  Else
+  Begin
+    AW($1E780000 Or (16 Shl 5) Or A6_T1);                { FCVTZS w16, d16 }
+    A6St(Sz, A6_T1, Ea);
+  End;
+End;
+
+Procedure A6X87(P : LongInt; Var D : TX64Ins);
+Var Op, G, I, Ea, S0, Si, K : LongInt;
+Begin
+  Op := D.Op;
+  G := D.Rg;
+  I := D.Rm;
+  If D.Md <> 3 Then
+  Begin
+    Ea := A6EA(D);
+    Case Op Of
+      $D8, $DC, $DA, $DE :
+        Begin
+          Case Op Of
+            $D8 :
+              Begin
+                AW($BC604800 Or (Ea Shl 16) Or (27 Shl 5) Or 16);     { LDR s16 }
+                AW($1E22C000 Or (16 Shl 5) Or 16);                   { FCVT d16, s16 }
+              End;
+            $DC : AW(LongInt($FC604800) Or (Ea Shl 16) Or (27 Shl 5) Or 16);
+            $DA : A6FildM(4, 16, Ea);
+            $DE : A6FildM(2, 16, Ea);
+          End;
+          S0 := A6StR(P, 0);
+          If (G = 2) Or (G = 3) Then
+          Begin
+            A6FCmp(S0, 16);
+            If G = 3 Then A6FPop(P);
+          End
+          Else A6FOp(P, G, S0, S0, 16);
+        End;
+      $D9 :
+        Case G Of
+          0 :
+            Begin
+              A6FPush(P);
+              AW($BC604800 Or (Ea Shl 16) Or (27 Shl 5) Or 16);
+              AW($1E22C000 Or (16 Shl 5) Or A6StR(P, 0));
+            End;
+          2, 3 :
+            Begin
+              AW($1E624000 Or (A6StR(P, 0) Shl 5) Or 16);              { FCVT s16, d }
+              AW($BC204800 Or (Ea Shl 16) Or (27 Shl 5) Or 16);        { STR s16 }
+              If G = 3 Then A6FPop(P);
+            End;
+          5 : A6Ld(2, False, A6_CW, Ea);                                 { FLDCW }
+          7 : A6St(2, A6_CW, Ea);                                        { FNSTCW }
+        Else X64Fail(P, 'instruction du coprocesseur (D9 /' + IStr(G) + ')');
+        End;
+      $DD :
+        Case G Of
+          0 :
+            Begin
+              A6FPush(P);
+              AW(LongInt($FC604800) Or (Ea Shl 16) Or (27 Shl 5) Or A6StR(P, 0));
+            End;
+          2, 3 :
+            Begin
+              AW(LongInt($FC204800) Or (Ea Shl 16) Or (27 Shl 5) Or A6StR(P, 0));
+              If G = 3 Then A6FPop(P);
+            End;
+        Else X64Fail(P, 'instruction du coprocesseur (DD /' + IStr(G) + ')');
+        End;
+      $DB :
+        Case G Of
+          0 : Begin A6FPush(P); A6FildM(4, A6StR(P, 0), Ea); End;
+          2, 3 : Begin A6FistM(4, A6StR(P, 0), Ea); If G = 3 Then A6FPop(P); End;
+        Else X64Fail(P, 'instruction du coprocesseur (DB /' + IStr(G) + ', r' + #130 + 'el de 80 bits)');
+        End;
+      $DF :
+        Case G Of
+          0 : Begin A6FPush(P); A6FildM(2, A6StR(P, 0), Ea); End;
+          2, 3 : Begin A6FistM(2, A6StR(P, 0), Ea); If G = 3 Then A6FPop(P); End;
+          5 : Begin A6FPush(P); A6FildM(8, A6StR(P, 0), Ea); End;
+          7 : Begin A6FistM(8, A6StR(P, 0), Ea); A6FPop(P); End;
+        Else X64Fail(P, 'instruction du coprocesseur (DF /' + IStr(G) + ')');
+        End;
+    End;
+    Exit;
+  End;
+  { formes registre }
+  Case Op Of
+    $D8 :
+      Begin
+        S0 := A6StR(P, 0); Si := A6StR(P, I);
+        If (G = 2) Or (G = 3) Then
+        Begin
+          A6FCmp(S0, Si);
+          If G = 3 Then A6FPop(P);
+        End
+        Else A6FOp(P, G, S0, S0, Si);
+      End;
+    $DC, $DE :
+      Begin
+        If (Op = $DE) And (G = 3) And (I = 1) Then
+        Begin
+          A6FCmp(A6StR(P, 0), A6StR(P, 1));                  { FCOMPP }
+          A6FPop(P); A6FPop(P);
+          Exit;
+        End;
+        S0 := A6StR(P, 0); Si := A6StR(P, I);
+        Case G Of
+          0 : K := 0; 1 : K := 1; 4 : K := 5; 5 : K := 4; 6 : K := 7; 7 : K := 6;
+        Else
+          X64Fail(P, 'instruction du coprocesseur (' + HexStrN(Op, 2) + ' /' + IStr(G) + ')');
+          K := 0;
+        End;
+        A6FOp(P, K, Si, Si, S0);
+        If Op = $DE Then A6FPop(P);
+      End;
+    $D9 :
+      Case G Of
+        0 :
+          Begin
+            Si := A6StR(P, I);
+            A6FPush(P);
+            AW($1E604000 Or (Si Shl 5) Or A6StR(P, 0));      { FMOV d, d }
+          End;
+        1 :
+          Begin
+            S0 := A6StR(P, 0); Si := A6StR(P, I);
+            AW($1E604000 Or (S0 Shl 5) Or 16);
+            AW($1E604000 Or (Si Shl 5) Or S0);
+            AW($1E604000 Or (16 Shl 5) Or Si);
+          End;
+        2 : ;                                                 { FNOP }
+        4 :
+          Begin
+            S0 := A6StR(P, 0);
+            Case I Of
+              0 : AW($1E614000 Or (S0 Shl 5) Or S0);         { FCHS }
+              1 : AW($1E60C000 Or (S0 Shl 5) Or S0);         { FABS }
+              4 : Begin AW($1E602008 Or (S0 Shl 5)); A6Kind := AK_F; End;   { FTST }
+            Else X64Fail(P, 'instruction du coprocesseur (D9 E' + IStr(I) + ')');
+            End;
+          End;
+        5 :
+          Begin
+            A6FPush(P);
+            S0 := A6StR(P, 0);
+            Case I Of
+              0 : AW($1E6E1000 Or S0);                       { FLD1 }
+              1 : Begin A6Imm64(A6_T1, $0979A371, $400A934F); AW(LongInt($9E670200) Or S0); End;  { FLDL2T }
+              2 : Begin A6Imm64(A6_T1, $652B82FE, $3FF71547); AW(LongInt($9E670200) Or S0); End;  { FLDL2E }
+              3 : Begin A6Imm64(A6_T1, $54442D18, $400921FB); AW(LongInt($9E670200) Or S0); End;  { FLDPI }
+              4 : Begin A6Imm64(A6_T1, $509F79FF, $3FD34413); AW(LongInt($9E670200) Or S0); End;  { FLDLG2 }
+              5 : Begin A6Imm64(A6_T1, LongInt($FEFA39EF), $3FE62E42); AW(LongInt($9E670200) Or S0); End;  { FLDLN2 }
+              6 : AW(LongInt($9E6703E0) Or S0);              { FLDZ }
+            Else X64Fail(P, 'instruction du coprocesseur (D9 EF)');
+            End;
+          End;
+        7 :
+          Begin
+            S0 := A6StR(P, 0);
+            Case I Of
+              0 :
+                Begin                                        { FPREM : x - trunc(x / y) * y }
+                  Si := A6StR(P, 1);
+                  AW($1E601800 Or (Si Shl 16) Or (S0 Shl 5) Or 16);
+                  AW($1E65C000 Or (16 Shl 5) Or 16);
+                  AW($1F408000 Or (Si Shl 16) Or (S0 Shl 10) Or (16 Shl 5) Or S0);
+                  AW($6B1F03FF);                             { CMP wzr, wzr : C2 = 0 (V = 0) }
+                  A6Kind := AK_F;
+                End;
+              2 : AW($1E61C000 Or (S0 Shl 5) Or S0);         { FSQRT }
+              4 : A6Frint(S0, S0);                           { FRNDINT }
+            Else X64Fail(P, 'instruction du coprocesseur (D9 F' + HexStrN(8 + I, 1) + ') : fonction transcendante');
+            End;
+          End;
+      Else X64Fail(P, 'instruction du coprocesseur (D9 ' + HexStrN($C0 + G * 8 + I, 2) + ') : fonction transcendante');
+      End;
+    $DA :
+      If (G = 5) And (I = 1) Then
+      Begin
+        A6FCmp(A6StR(P, 0), A6StR(P, 1));                    { FUCOMPP }
+        A6FPop(P); A6FPop(P);
+      End
+      Else X64Fail(P, 'instruction du coprocesseur (DA)');
+    $DB :
+      If (G = 4) And ((I = 2) Or (I = 3)) Then
+      Begin
+        If I = 3 Then
+        Begin
+          A6Imm(A6_CW, $037F);                               { FNINIT }
+          A6Depth := 0;
+        End;
+      End
+      Else If (G = 5) Or (G = 6) Then A6FCmp(A6StR(P, 0), A6StR(P, I))
+      Else X64Fail(P, 'instruction du coprocesseur (DB)');
+    $DD :
+      Case G Of
+        0 : ;                                                 { FFREE }
+        2, 3 :
+          Begin
+            S0 := A6StR(P, 0); Si := A6StR(P, I);
+            If Si <> S0 Then AW($1E604000 Or (S0 Shl 5) Or Si);
+            If G = 3 Then A6FPop(P);
+          End;
+        4, 5 :
+          Begin
+            A6FCmp(A6StR(P, 0), A6StR(P, I));
+            If G = 5 Then A6FPop(P);
+          End;
+      Else X64Fail(P, 'instruction du coprocesseur (DD)');
+      End;
+    $DF :
+      If (G = 4) And (I = 0) Then AW(LongInt($D53B4200) Or A6_FSW)   { FNSTSW AX : NZCV dans w12 }
+      Else If (G = 5) Or (G = 6) Then
+      Begin
+        A6FCmp(A6StR(P, 0), A6StR(P, I));
+        A6FPop(P);
+      End
+      Else X64Fail(P, 'instruction du coprocesseur (DF)');
+  End;
+End;
+
+{ ---- operations entieres ---- }
+
+{ ADD OR ADC SBB AND SUB XOR CMP (K), Sz octets ; A et B : registres des
+  operandes ; resultat dans Rd ; Live : drapeaux voulus }
+Procedure A6AluOp(P, K, Sz, Rd, A, B : LongInt; Live : Boolean);
+Var Sh : LongInt;
+Begin
+  Sh := 32 - 8 * Sz;
+  If (Sz < 4) And Live Then
+  Begin
+    If (K = 2) Or (K = 3) Then X64Fail(P, 'ADC ou SBB de 8 ou 16 bits');
+    AW($53000000 Or ((32 - Sh) Shl 16) Or ((31 - Sh) Shl 10) Or (A Shl 5) Or A6_T1);   { LSL w16, A, #Sh }
+    AW($53000000 Or ((32 - Sh) Shl 16) Or ((31 - Sh) Shl 10) Or (B Shl 5) Or A6_T2);   { LSL w17, B, #Sh }
+    A := A6_T1; B := A6_T2;
+  End;
+  Case K Of
+    0 : If Live Then AW(A6_ADDSR Or (B Shl 16) Or (A Shl 5) Or Rd) Else AW(A6_ADDR Or (B Shl 16) Or (A Shl 5) Or Rd);
+    1 : AW(A6_ORRR Or (B Shl 16) Or (A Shl 5) Or Rd);
+    2 : Begin A6WantC(AK_C); If Live Then AW(A6_ADCSR Or (B Shl 16) Or (A Shl 5) Or Rd) Else AW(A6_ADCR Or (B Shl 16) Or (A Shl 5) Or Rd); End;
+    3 : Begin A6WantC(AK_B); If Live Then AW(A6_SBCSR Or (B Shl 16) Or (A Shl 5) Or Rd) Else AW(A6_SBCR Or (B Shl 16) Or (A Shl 5) Or Rd); End;
+    4 : If Live Then AW(A6_ANDSR Or (B Shl 16) Or (A Shl 5) Or Rd) Else AW(A6_ANDR Or (B Shl 16) Or (A Shl 5) Or Rd);
+    5, 7 : If Live Then AW(A6_SUBSR Or (B Shl 16) Or (A Shl 5) Or Rd) Else AW(A6_SUBR Or (B Shl 16) Or (A Shl 5) Or Rd);
+    6 : AW(A6_EORR Or (B Shl 16) Or (A Shl 5) Or Rd);
+  End;
+  If Live And ((K = 1) Or (K = 6)) And (Rd <> 31) Then AW(A6_ANDSR Or (Rd Shl 16) Or (Rd Shl 5) Or 31);   { TST }
+  If Live Then
+    Case K Of
+      0, 2, 1, 4, 6 : A6Kind := AK_C;
+      3, 5, 7 : A6Kind := AK_B;
+    End;
+  If (Sz < 4) And Live And (Rd <> 31) Then
+    AW($53000000 Or (Sh Shl 16) Or (31 Shl 10) Or (Rd Shl 5) Or Rd);                    { LSR Rd, Rd, #Sh }
+End;
+
+Procedure A6Alu(P : LongInt; Var D : TX64Ins);
+Var K, Sz, Op, Ea, A, B, Rd, ImmPos, ImmV, Form : LongInt; Live, IsImm, DstRM, ImmFx : Boolean;
+Begin
+  Op := D.Op;
+  Live := A6Live(P + D.Len);
+  ImmPos := D.MEnd; ImmV := 0; IsImm := False; ImmFx := False;
+  If Op < $40 Then
+  Begin
+    K := (Op Shr 3) And 7;
+    Form := Op And 7;
+    If (Form = 0) Or (Form = 2) Or (Form = 4) Then Sz := 1
+    Else If D.Sz16 Then Sz := 2 Else Sz := 4;
+    DstRM := Form <= 1;
+    If Form >= 4 Then
+    Begin
+      IsImm := True;
+      If Form = 4 Then ImmV := ShortInt(CodeB.P^[ImmPos])
+      Else If Sz = 2 Then ImmV := SmallInt(CodeB.P^[ImmPos] Or (CodeB.P^[ImmPos + 1] Shl 8))
+      Else
+      Begin
+        ImmV := BufGetD(CodeB, ImmPos);
+        ImmFx := X64Fx^[ImmPos - X64S] > 0;
+      End;
+    End;
+  End
+  Else
+  Begin
+    K := D.Rg;
+    If Op = $80 Then Sz := 1 Else If D.Sz16 Then Sz := 2 Else Sz := 4;
+    DstRM := True;
+    IsImm := True;
+    If (Op = $80) Or (Op = $83) Then ImmV := ShortInt(CodeB.P^[ImmPos])
+    Else If Sz = 2 Then ImmV := SmallInt(CodeB.P^[ImmPos] Or (CodeB.P^[ImmPos + 1] Shl 8))
+    Else
+    Begin
+      ImmV := BufGetD(CodeB, ImmPos);
+      ImmFx := X64Fx^[ImmPos - X64S] > 0;
+    End;
+  End;
+  If (K = 7) And Not Live Then Exit;
+  Ea := -1;
+  If (Op >= $40) Or (Form < 4) Then
+    If D.Md <> 3 Then Ea := A6EA(D);
+  { operande A (destination) }
+  If DstRM Then
+  Begin
+    If (D.Md = 3) And (Sz = 4) Then A := D.Rm
+    Else A := A6GetRM(D, Sz, Ea, A6_T1);
+  End
+  Else If Form >= 4 Then A := A6GetR(0, Sz, A6_T1)
+  Else A := A6GetR(D.Rg, Sz, A6_T1);
+  { resultat }
+  If K = 7 Then Rd := 31
+  Else If (Sz = 4) And (A <> A6_T1) Then Rd := A
+  Else Rd := A6_T1;
+  { operande B et operation }
+  If IsImm And Not ImmFx And (Sz = 4) And (K In [0, 5, 7]) And (ImmV >= -4095) And (ImmV <= 4095) Then
+  Begin
+    If (ImmV < 0) Then
+    Begin
+      If K = 0 Then K := 5 Else K := 0;
+      ImmV := -ImmV;
+      { la sorte suit l'operation du 386 (ADD -n garde CF de l'addition) }
+      If Live Then
+      Begin
+        If K = 5 Then AW(A6_SUBSI Or (ImmV Shl 10) Or (A Shl 5) Or Rd) Else AW(A6_ADDSI Or (ImmV Shl 10) Or (A Shl 5) Or Rd);
+        If K = 5 Then A6Kind := AK_C Else A6Kind := AK_B;
+      End
+      Else If K = 5 Then AW(A6_SUBI Or (ImmV Shl 10) Or (A Shl 5) Or Rd)
+      Else AW(A6_ADDI Or (ImmV Shl 10) Or (A Shl 5) Or Rd);
+      If (Rd = 31) And Not Live Then ;
+    End
+    Else
+    Begin
+      If K = 0 Then
+      Begin
+        If Live Then AW(A6_ADDSI Or (ImmV Shl 10) Or (A Shl 5) Or Rd) Else AW(A6_ADDI Or (ImmV Shl 10) Or (A Shl 5) Or Rd);
+        If Live Then A6Kind := AK_C;
+      End
+      Else
+      Begin
+        If Live Then AW(A6_SUBSI Or (ImmV Shl 10) Or (A Shl 5) Or Rd) Else AW(A6_SUBI Or (ImmV Shl 10) Or (A Shl 5) Or Rd);
+        If Live Then A6Kind := AK_B;
+      End;
+    End;
+  End
+  Else
+  Begin
+    If IsImm Then
+    Begin
+      If ImmFx Then A6Lit(A6_T2, ImmPos)
+      Else If Sz = 1 Then A6Imm(A6_T2, ImmV And $FF)
+      Else If Sz = 2 Then A6Imm(A6_T2, ImmV And $FFFF)
+      Else A6Imm(A6_T2, ImmV);
+      B := A6_T2;
+    End
+    Else If DstRM Then B := A6GetR(D.Rg, Sz, A6_T2)
+    Else If (D.Md = 3) Then B := A6GetR(D.Rm, Sz, A6_T2)
+    Else B := A6GetRM(D, Sz, Ea, A6_T2);
+    { XOR r, r : zero }
+    If (K = 6) And Not IsImm And (A = B) And (Sz = 4) And (Rd = A) Then
+    Begin
+      AW($52800000 Or Rd);
+      If Live Then
+      Begin
+        AW(A6_ANDSR Or (Rd Shl 16) Or (Rd Shl 5) Or 31);
+        A6Kind := AK_C;
+      End;
+    End
+    Else A6AluOp(P, K, Sz, Rd, A, B, Live);
+  End;
+  { ecriture }
+  If K = 7 Then Exit;
+  If DstRM Then
+  Begin
+    If Not ((D.Md = 3) And (Sz = 4)) Then A6PutRM(D, Sz, Ea, Rd);
+  End
+  Else If Form >= 4 Then A6PutR(0, Sz, Rd)
+  Else If Sz < 4 Then A6PutR(D.Rg, Sz, Rd)
+  Else A6Mov(D.Rg, Rd);
+End;
+
+{ TEST r/m, r ou imm }
+Procedure A6Test(P : LongInt; Var D : TX64Ins);
+Var Sz, Ea, A, B, ImmV, ImmPos : LongInt;
+Begin
+  If Not A6Live(P + D.Len) Then Exit;
+  Case D.Op Of
+    $84, $A8, $F6 : Sz := 1;
+  Else If D.Sz16 Then Sz := 2 Else Sz := 4;
+  End;
+  Ea := -1;
+  If D.HasM And (D.Md <> 3) Then Ea := A6EA(D);
+  If (D.Op = $A8) Or (D.Op = $A9) Then A := A6GetR(0, Sz, A6_T1)
+  Else A := A6GetRM(D, Sz, Ea, A6_T1);
+  If (D.Op = $84) Or (D.Op = $85) Then B := A6GetR(D.Rg, Sz, A6_T2)
+  Else
+  Begin
+    ImmPos := D.MEnd;
+    If Sz = 1 Then ImmV := CodeB.P^[ImmPos]
+    Else If Sz = 2 Then ImmV := CodeB.P^[ImmPos] Or (CodeB.P^[ImmPos + 1] Shl 8)
+    Else ImmV := BufGetD(CodeB, ImmPos);
+    A6Imm(A6_T2, ImmV);
+    B := A6_T2;
+  End;
+  If Sz = 4 Then AW(A6_ANDSR Or (B Shl 16) Or (A Shl 5) Or 31)
+  Else
+  Begin
+    AW(A6_ANDR Or (B Shl 16) Or (A Shl 5) Or A6_T1);
+    AW($53000000 Or ((8 * Sz) Shl 16) Or ((8 * Sz - 1) Shl 10) Or (A6_T1 Shl 5) Or A6_T1);   { LSL w16, #(32 - 8 Sz) }
+    AW(A6_ANDSR Or (A6_T1 Shl 16) Or (A6_T1 Shl 5) Or 31);
+  End;
+  A6Kind := AK_C;
+End;
+
+{ INC / DEC (Dec : soustraction) }
+Procedure A6IncDec(P : LongInt; Var D : TX64Ins; IsReg : Boolean; R : LongInt; IsDec : Boolean; Sz : LongInt);
+Var Live : Boolean; Ea, A, Rd : LongInt;
+Begin
+  Live := A6Live(P + D.Len);
+  Ea := -1;
+  If IsReg Then A := A6GetR(R, Sz, A6_T1)
+  Else
+  Begin
+    If D.Md <> 3 Then Ea := A6EA(D);
+    A := A6GetRM(D, Sz, Ea, A6_T1);
+  End;
+  If (Sz = 4) And (A <> A6_T1) Then Rd := A Else Rd := A6_T1;
+  If (Sz < 4) And Live Then
+  Begin
+    A6Imm(A6_T2, 1);
+    If IsDec Then A6AluOp(P, 5, Sz, Rd, A, A6_T2, True) Else A6AluOp(P, 0, Sz, Rd, A, A6_T2, True);
+  End
+  Else If IsDec Then
+  Begin
+    If Live Then AW(A6_SUBSI Or (1 Shl 10) Or (A Shl 5) Or Rd) Else AW(A6_SUBI Or (1 Shl 10) Or (A Shl 5) Or Rd);
+    If Live Then A6Kind := AK_B;
+  End
+  Else
+  Begin
+    If Live Then AW(A6_ADDSI Or (1 Shl 10) Or (A Shl 5) Or Rd) Else AW(A6_ADDI Or (1 Shl 10) Or (A Shl 5) Or Rd);
+    If Live Then A6Kind := AK_C;
+  End;
+  If IsReg Then
+  Begin
+    If Sz < 4 Then A6PutR(R, Sz, Rd);
+  End
+  Else If Not ((D.Md = 3) And (Sz = 4)) Then A6PutRM(D, Sz, Ea, Rd);
+End;
+
+{ drapeaux d'une multiplication : CF = OF = W (0 ou 1) }
+Procedure A6MulFlags(W : LongInt);
+Begin
+  AW($53000000 Or (4 Shl 16) Or (3 Shl 10) Or (W Shl 5) Or A6_T3);          { LSL w14, W, #28 }
+  AW(A6_ORRR Or (29 Shl 10) Or (W Shl 16) Or (A6_T3 Shl 5) Or A6_T3);       { ORR w14, w14, W, LSL #29 }
+  AW(LongInt($D51B4200) Or A6_T3);                                          { MSR NZCV, x14 }
+  A6Kind := AK_C;
+End;
+
+{ groupe F6 / F7 : TEST NOT NEG MUL IMUL DIV IDIV }
+Procedure A6Grp3(P : LongInt; Var D : TX64Ins);
+Var Sz, Ea, A, Rd : LongInt; Live : Boolean;
+Begin
+  If D.Rg <= 1 Then Begin A6Test(P, D); Exit; End;
+  If D.Op = $F6 Then Sz := 1 Else If D.Sz16 Then Sz := 2 Else Sz := 4;
+  If (D.Rg >= 4) And (Sz <> 4) Then X64Fail(P, 'multiplication ou division de 8 ou 16 bits');
+  Live := A6Live(P + D.Len);
+  Ea := -1;
+  If D.Md <> 3 Then Ea := A6EA(D);
+  A := A6GetRM(D, Sz, Ea, A6_T1);
+  Case D.Rg Of
+    2, 3 :
+      Begin
+        If (D.Md = 3) And (Sz = 4) Then Rd := A Else Rd := A6_T1;
+        If D.Rg = 2 Then AW($2A2003E0 Or (A Shl 16) Or Rd)          { MVN }
+        Else
+        Begin
+          If Live And (Sz < 4) Then X64Fail(P, 'NEG de 8 ou 16 bits');
+          If Live Then Begin AW($6B0003E0 Or (A Shl 16) Or Rd); A6Kind := AK_B; End
+          Else AW($4B0003E0 Or (A Shl 16) Or Rd);
+        End;
+        If Not ((D.Md = 3) And (Sz = 4)) Then A6PutRM(D, Sz, Ea, Rd);
+      End;
+    4, 5 :
+      Begin
+        If D.Rg = 4 Then AW(LongInt($9BA07C00) Or (A Shl 16) Or (0 Shl 5) Or A6_T1)   { UMULL x16, w0, A }
+        Else AW(LongInt($9B207C00) Or (A Shl 16) Or (0 Shl 5) Or A6_T1);              { SMULL x16, w0, A }
+        A6Mov(0, A6_T1);
+        AW(LongInt($D360FC00) Or (A6_T1 Shl 5) Or 2);                                  { LSR x2, x16, #32 }
+        If Live Then
+        Begin
+          If D.Rg = 4 Then AW(A6_SUBSR Or (31 Shl 16) Or (2 Shl 5) Or 31)               { CMP w2, wzr }
+          Else AW(LongInt($EB20C000) Or (A6_T1 Shl 16) Or (A6_T1 Shl 5) Or 31);       { CMP x16, w16, SXTW }
+          AW($1A9F07E0 Or (AC_EQ Shl 12) Or A6_T2);                                   { CSET w17, NE }
+          A6MulFlags(A6_T2);
+        End;
+      End;
+    6, 7 :
+      Begin
+        A6Mov(A6_T3, A);                                                              { diviseur }
+        A6Mov(A6_T1, 0);                                                              { EDX:EAX dans x16 }
+        AW(LongInt($AA000000) Or (2 Shl 16) Or (32 Shl 10) Or (A6_T1 Shl 5) Or A6_T1);  { ORR x16, x16, x2, LSL #32 }
+        If D.Rg = 6 Then
+        Begin
+          A6Mov(A6_T2, A6_T3);                                                        { x17 : diviseur sans signe }
+          AW(LongInt($9AC00800) Or (A6_T2 Shl 16) Or (A6_T1 Shl 5) Or A6_T3);         { UDIV x14, x16, x17 }
+        End
+        Else
+        Begin
+          AW(LongInt($93407C00) Or (A6_T3 Shl 5) Or A6_T2);                           { SXTW x17, w14 }
+          AW(LongInt($9AC00C00) Or (A6_T2 Shl 16) Or (A6_T1 Shl 5) Or A6_T3);         { SDIV x14, x16, x17 }
+        End;
+        AW(LongInt($9B008000) Or (A6_T2 Shl 16) Or (A6_T1 Shl 10) Or (A6_T3 Shl 5) Or A6_T4);  { MSUB x13, x14, x17, x16 }
+        A6Mov(0, A6_T3);
+        A6Mov(2, A6_T4);
+      End;
+  End;
+End;
+
+{ IMUL r, r/m (, imm) }
+Procedure A6Imul(P : LongInt; Var D : TX64Ins);
+Var Ea, A, B : LongInt; Live : Boolean;
+Begin
+  If D.Sz16 Then X64Fail(P, 'IMUL de 16 bits');
+  Live := A6Live(P + D.Len);
+  Ea := -1;
+  If D.Md <> 3 Then Ea := A6EA(D);
+  A := A6GetRM(D, 4, Ea, A6_T1);
+  If D.Op = $1AF Then B := D.Rg
+  Else
+  Begin
+    If D.Op = $6B Then A6Imm(A6_T2, ShortInt(CodeB.P^[D.MEnd])) Else A6Lit(A6_T2, D.MEnd);
+    B := A6_T2;
+  End;
+  AW(LongInt($9B207C00) Or (B Shl 16) Or (A Shl 5) Or A6_T1);                       { SMULL x16, A, B }
+  A6Mov(D.Rg, A6_T1);
+  If Live Then
+  Begin
+    AW(LongInt($EB20C000) Or (A6_T1 Shl 16) Or (A6_T1 Shl 5) Or 31);               { CMP x16, w16, SXTW }
+    AW($1A9F07E0 Or (AC_EQ Shl 12) Or A6_T2);                                       { CSET w17, NE }
+    A6MulFlags(A6_T2);
+  End;
+End;
+
+{ decalages et rotations (C0 C1 D0 D1 D2 D3) }
+Procedure A6Shift(P : LongInt; Var D : TX64Ins);
+Var Sz, Ea, A, Rd, C, G : LongInt; Live, ByCl : Boolean;
+Begin
+  If (D.Op = $C0) Or (D.Op = $D0) Or (D.Op = $D2) Then Sz := 1 Else If D.Sz16 Then Sz := 2 Else Sz := 4;
+  If Sz <> 4 Then X64Fail(P, 'd' + #130 + 'calage de 8 ou 16 bits');
+  G := D.Rg;
+  ByCl := (D.Op = $D2) Or (D.Op = $D3);
+  C := 1;
+  If (D.Op = $C0) Or (D.Op = $C1) Then C := CodeB.P^[D.MEnd] And 31;
+  If Not ByCl And (C = 0) Then Exit;
+  Live := A6Live(P + D.Len);
+  Ea := -1;
+  If D.Md <> 3 Then Ea := A6EA(D);
+  A := A6GetRM(D, 4, Ea, A6_T1);
+  Rd := A;
+  Case G Of
+    0, 1 :
+      If ByCl Then
+      Begin
+        If G = 0 Then
+        Begin
+          AW($4B0003E0 Or (1 Shl 16) Or A6_T2);                       { NEG w17, w1 }
+          AW(A6_RORV Or (A6_T2 Shl 16) Or (A Shl 5) Or Rd);
+        End
+        Else AW(A6_RORV Or (1 Shl 16) Or (A Shl 5) Or Rd);
+      End
+      Else
+      Begin
+        If G = 0 Then C := (32 - C) And 31;
+        AW($13800000 Or (A Shl 16) Or (C Shl 10) Or (A Shl 5) Or Rd);   { EXTR (ROR) }
+      End;
+    2 :
+      Begin
+        If ByCl Or (C <> 1) Then X64Fail(P, 'RCL de plus d''un bit');
+        A6WantC(AK_C);
+        AW(A6_ADCSR Or (A Shl 16) Or (A Shl 5) Or Rd);
+        A6Kind := AK_C;
+        Live := False;
+      End;
+    4, 6 :
+      If ByCl Then AW(A6_LSLV Or (1 Shl 16) Or (A Shl 5) Or Rd)
+      Else If (C = 1) And Live Then
+      Begin
+        AW(A6_ADDSR Or (A Shl 16) Or (A Shl 5) Or Rd);
+        A6Kind := AK_C;
+        Live := False;
+      End
+      Else AW($53000000 Or (((32 - C) And 31) Shl 16) Or ((31 - C) Shl 10) Or (A Shl 5) Or Rd);
+    5 :
+      If ByCl Then AW(A6_LSRV Or (1 Shl 16) Or (A Shl 5) Or Rd)
+      Else AW($53007C00 Or (C Shl 16) Or (A Shl 5) Or Rd);
+    7 :
+      If ByCl Then AW(A6_ASRV Or (1 Shl 16) Or (A Shl 5) Or Rd)
+      Else AW($13007C00 Or (C Shl 16) Or (A Shl 5) Or Rd);
+  Else X64Fail(P, 'RCR');
+  End;
+  If Live Then
+  Begin
+    AW(A6_ANDSR Or (Rd Shl 16) Or (Rd Shl 5) Or 31);
+    A6Kind := AK_C;
+  End;
+  If D.Md <> 3 Then A6PutRM(D, 4, Ea, Rd);
+End;
+
+{ SHLD / SHRD r/m32, r32, imm8 ou CL }
+Procedure A6ShDbl(P : LongInt; Var D : TX64Ins);
+Var Ea, A, B, C : LongInt; ByCl, IsR : Boolean;
+Begin
+  If D.Sz16 Then X64Fail(P, 'SHLD / SHRD de 16 bits');
+  ByCl := (D.Op = $1A5) Or (D.Op = $1AD);
+  IsR := (D.Op = $1AC) Or (D.Op = $1AD);
+  C := 0;
+  If Not ByCl Then C := CodeB.P^[D.MEnd] And 31;
+  Ea := -1;
+  If D.Md <> 3 Then Ea := A6EA(D);
+  A := A6GetRM(D, 4, Ea, A6_T4);
+  B := D.Rg;
+  If IsR Then
+  Begin
+    A6Mov(A6_T1, A);
+    AW(LongInt($AA000000) Or (B Shl 16) Or (32 Shl 10) Or (A6_T1 Shl 5) Or A6_T1);     { ORR x16, x16, xB, LSL #32 }
+  End
+  Else
+  Begin
+    A6Mov(A6_T1, B);
+    AW(LongInt($AA000000) Or (A Shl 16) Or (32 Shl 10) Or (A6_T1 Shl 5) Or A6_T1);     { ORR x16, x16, xA, LSL #32 }
+  End;
+  If ByCl Then
+  Begin
+    AW($12001000 Or (1 Shl 5) Or A6_T2);                                              { AND w17, w1, #31 }
+    If IsR Then AW(LongInt($9AC02400) Or (A6_T2 Shl 16) Or (A6_T1 Shl 5) Or A6_T1)    { LSRV x16 }
+    Else AW(LongInt($9AC02000) Or (A6_T2 Shl 16) Or (A6_T1 Shl 5) Or A6_T1);          { LSLV x16 }
+  End
+  Else If C <> 0 Then
+  Begin
+    If IsR Then AW(LongInt($D340FC00) Or (C Shl 16) Or (A6_T1 Shl 5) Or A6_T1)        { LSR x16, #C }
+    Else AW(LongInt($D3400000) Or (((64 - C) And 63) Shl 16) Or ((63 - C) Shl 10) Or (A6_T1 Shl 5) Or A6_T1);
+  End;
+  If Not IsR Then AW(LongInt($D360FC00) Or (A6_T1 Shl 5) Or A6_T1);                  { LSR x16, #32 }
+  If A6Live(P + D.Len) Then
+  Begin
+    AW(A6_ANDSR Or (A6_T1 Shl 16) Or (A6_T1 Shl 5) Or 31);
+    A6Kind := AK_C;
+  End;
+  A6PutRM(D, 4, Ea, A6_T1);
+End;
+
+{ instructions de chaines (MOVS STOS LODS, REP) }
+Procedure A6StrOp(P : LongInt; Var D : TX64Ins);
+Var Sz, Q, L0, L1 : LongInt; Rep : Boolean;
+
+  Procedure Step(R : LongInt);
+  Begin
+    If A6DF = 0 Then AW(A6_ADDI Or (Sz Shl 10) Or (R Shl 5) Or R)
+    Else AW(A6_SUBI Or (Sz Shl 10) Or (R Shl 5) Or R);
+  End;
+
+Begin
+  Rep := False;
+  For Q := P To D.OpS - 1 Do
+    If (CodeB.P^[Q] = $F3) Or (CodeB.P^[Q] = $F2) Then Rep := True;
+  If (D.Op And 1) = 0 Then Sz := 1 Else If D.Sz16 Then Sz := 2 Else Sz := 4;
+  L0 := 0; L1 := 0;
+  If Rep Then
+  Begin
+    L0 := X64Out.Len;
+    L1 := X64Out.Len;
+    AW($34000000 Or 1);                                   { CBZ w1, fin }
+  End;
+  Case D.Op Of
+    $A4, $A5 :
+      Begin
+        A6Ld(Sz, False, A6_T1, 6);
+        A6St(Sz, A6_T1, 7);
+        Step(6); Step(7);
+      End;
+    $AA, $AB :
+      Begin
+        A6St(Sz, 0, 7);
+        Step(7);
+      End;
+    $AC, $AD :
+      Begin
+        If Rep Then X64Fail(P, 'REP LODS');
+        A6Ld(Sz, False, A6_T1, 6);
+        A6PutR(0, Sz, A6_T1);
+        Step(6);
+      End;
+  Else X64Fail(P, 'CMPS ou SCAS');
+  End;
+  If Rep Then
+  Begin
+    AW(A6_SUBI Or (1 Shl 10) Or (1 Shl 5) Or 1);          { SUB w1, w1, #1 }
+    AW($14000000);
+    A6Patch(X64Out.Len - 4, L0);
+    A6Patch(L1, X64Out.Len);
+  End;
+End;
+
+{ empile la valeur du registre R }
+Procedure A6PushReg(R : LongInt);
+Begin
+  If R = 4 Then Begin A6Mov(A6_T1, 4); R := A6_T1; End;
+  AW(A6_SUBI Or (4 Shl 10) Or (4 Shl 5) Or 4);           { SUB w4, w4, #4 }
+  A6St(4, R, 4);
+End;
+
+Procedure A6PopReg(R : LongInt);
+Begin
+  A6Ld(4, False, R, 4);
+  AW(A6_ADDI Or (4 Shl 10) Or (4 Shl 5) Or 4);           { ADD w4, w4, #4 }
+End;
+
+{ empile l'adresse de retour (N instructions apres ADR) }
+Procedure A6PushRet(N : LongInt);
+Begin
+  AW($10000000 Or ((((4 * N) Shr 2) And $7FFFF) Shl 5) Or A6_T1);   { ADR x16, +4N }
+  AW(LongInt($CB1B0210));                                           { SUB x16, x16, x27 }
+  A6PushReg(A6_T1);
+End;
+
+{ saut a l'adresse (fenetre) du registre R }
+Procedure A6JmpReg(R : LongInt);
+Begin
+  AW(LongInt($8B204000) Or (R Shl 16) Or (27 Shl 5) Or A6_T2);     { ADD x17, x27, wR, UXTW }
+  AW(LongInt($D61F0220));                                           { BR x17 }
+End;
+
+{ appel systeme de Linux aarch64 (/T:ANDROID64, demande 263) : SVC #0,
+  numero dans x8, arguments x0 a x5, resultat (ou -errno) dans x0, les
+  autres registres gardes. La bibliotheque passe dans EAX le numero de la
+  table generique de Linux, plus 400h pour openat, unlinkat et faccessat
+  (open, unlink, access : AT_FDCWD = -100 est ajoute devant les
+  arguments) ou plus 800h pour renameat (rename : AT_FDCWD devant chacun
+  des deux chemins). Comme pour macOS, les arguments qui sont des
+  adresses (selon le numero) deviennent x27 + valeur ; EBX et ESP (w3,
+  w4), remplaces par le decalage des arguments, sont gardes dans w14 et
+  w17 pendant l'appel. }
+Procedure A6SyscallLinux;
+Const
+  SN : Array[0..8] Of Word = (63, 64, $438, $423, $430, $826, 29, 169, 101);
+  SM : Array[0..8] Of Byte = (2, 2, 1, 1, 1, 3, 4, 1, 1);
+  SRC : Array[0..2] Of Byte = (3, 11, 10);
+Var I, P1, P2, P3 : LongInt;
+Begin
+  A6Mov(11, 1);                                          { ECX, EDX gardes }
+  A6Mov(10, 2);
+  A6Imm(A6_T2, $FFF);
+  AW(A6_ANDR Or (A6_T2 Shl 16) Or (0 Shl 5) Or A6_T1);    { w16 = numero (et +400h, +800h) }
+  AW($52800000 Or A6_T4);                                 { w13 = masque des adresses }
+  For I := 0 To 8 Do
+  Begin
+    AW(A6_SUBSI Or (LongInt(SN[I]) Shl 10) Or (A6_T1 Shl 5) Or 31);
+    AW($52800000 Or (SM[I] Shl 5) Or A6_T2);
+    AW($1A800000 Or (A6_T4 Shl 16) Or (AC_EQ Shl 12) Or (A6_T2 Shl 5) Or A6_T4);   { CSEL w13, w17, w13, EQ }
+  End;
+  For I := 0 To 2 Do
+  Begin
+    P1 := X64Out.Len; AW($36000000 Or (I Shl 19) Or A6_T4);        { TBZ w13, #i }
+    P2 := X64Out.Len; AW($34000000 Or SRC[I]);                      { CBZ wsrc }
+    AW(LongInt($8B204000) Or (SRC[I] Shl 16) Or (27 Shl 5) Or I);   { ADD xi, x27, wsrc, UXTW }
+    P3 := X64Out.Len; AW($14000000);
+    A6Patch(P1, X64Out.Len); A6Patch(P2, X64Out.Len);
+    AW(LongInt($93407C00) Or (SRC[I] Shl 5) Or I);                  { SXTW xi, wsrc }
+    A6Patch(P3, X64Out.Len);
+  End;
+  A6Imm(A6_T2, $3FF);
+  AW(A6_ANDR Or (A6_T2 Shl 16) Or (A6_T1 Shl 5) Or 8);    { w8 = numero de Linux }
+  A6Mov(A6_T3, 3);                                       { EBX, ESP gardes }
+  A6Mov(A6_T2, 4);
+  P1 := X64Out.Len; AW($36000000 Or (10 Shl 19) Or A6_T1);  { TBZ w16, #10 }
+  AW(LongInt($AA0203E3));                                 { MOV x3, x2 }
+  AW(LongInt($AA0103E2));                                 { MOV x2, x1 }
+  AW(LongInt($AA0003E1));                                 { MOV x1, x0 }
+  AW(LongInt($92800000) Or (99 Shl 5) Or 0);              { MOVN x0, #99 : AT_FDCWD }
+  A6Patch(P1, X64Out.Len);
+  P1 := X64Out.Len; AW($36000000 Or (11 Shl 19) Or A6_T1);  { TBZ w16, #11 }
+  AW(LongInt($AA0103E3));                                 { MOV x3, x1 }
+  AW(LongInt($AA0003E1));                                 { MOV x1, x0 }
+  AW(LongInt($92800000) Or (99 Shl 5) Or 0);              { MOVN x0, #99 }
+  AW(LongInt($92800000) Or (99 Shl 5) Or 2);              { MOVN x2, #99 }
+  AW(LongInt($D2800000) Or 4);                            { MOVZ x4, #0 }
+  A6Patch(P1, X64Out.Len);
+  AW(LongInt($D4000001));                                 { SVC #0 }
+  A6Mov(3, A6_T3);
+  A6Mov(4, A6_T2);
+  A6Mov(1, 11);
+  A6Mov(2, 10);
+End;
+
+{ appel systeme (INT 80h) }
+Procedure A6Syscall;
+Const
+  SN : Array[0..7] Of Byte = (3, 4, 5, 10, 33, 54, 116, 128);
+  SM : Array[0..7] Of Byte = (2, 2, 1, 1, 1, 4, 3, 3);
+  SRC : Array[0..2] Of Byte = (3, 11, 10);
+Var I, P1, P2, P3 : LongInt;
+Begin
+  A6Mov(11, 1);                                          { ECX, EDX gardes }
+  A6Mov(10, 2);
+  A6Imm(A6_T2, $FFFFFF);
+  AW(A6_ANDR Or (A6_T2 Shl 16) Or (0 Shl 5) Or A6_T1);    { w16 = numero BSD }
+  AW($52800000 Or A6_T4);                                 { w13 = masque des adresses }
+  For I := 0 To 7 Do
+  Begin
+    AW(A6_SUBSI Or (SN[I] Shl 10) Or (A6_T1 Shl 5) Or 31);
+    AW($52800000 Or (SM[I] Shl 5) Or A6_T2);
+    AW($1A800000 Or (A6_T4 Shl 16) Or (AC_EQ Shl 12) Or (A6_T2 Shl 5) Or A6_T4);   { CSEL w13, w17, w13, EQ }
+  End;
+  For I := 0 To 2 Do
+  Begin
+    P1 := X64Out.Len; AW($36000000 Or (I Shl 19) Or A6_T4);        { TBZ w13, #i }
+    P2 := X64Out.Len; AW($34000000 Or SRC[I]);                      { CBZ wsrc }
+    AW(LongInt($8B204000) Or (SRC[I] Shl 16) Or (27 Shl 5) Or I);   { ADD xi, x27, wsrc, UXTW }
+    P3 := X64Out.Len; AW($14000000);
+    A6Patch(P1, X64Out.Len); A6Patch(P2, X64Out.Len);
+    AW(LongInt($93407C00) Or (SRC[I] Shl 5) Or I);                  { SXTW xi, wsrc }
+    A6Patch(P3, X64Out.Len);
+  End;
+  AW(LongInt($D4001001));                                 { SVC #0x80 }
+  AW($54000000 Or (2 Shl 5) Or AC_CC);                    { B.CC +8 }
+  AW(LongInt($CB0003E0));                                 { NEG x0, x0 }
+  A6Mov(1, 11);
+  A6Mov(2, 10);
+End;
+
+{ une instruction }
+Procedure A6One(P : LongInt; Var D : TX64Ins);
+Var Op, R, N, Ea, K, Sz, C1, Md, T, A : LongInt;
+Begin
+  Op := D.Op;
+  Case Op Of
+    $00..$05, $08..$0D, $10..$15, $18..$1D, $20..$25, $28..$2D, $30..$35, $38..$3D, $80, $81, $83 :
+      A6Alu(P, D);
+    $84, $85, $A8, $A9 : A6Test(P, D);
+    $F6, $F7 : A6Grp3(P, D);
+    $40..$47 : A6IncDec(P, D, True, Op - $40, False, 4);
+    $48..$4F : A6IncDec(P, D, True, Op - $48, True, 4);
+    $FE :
+      If D.Rg <= 1 Then A6IncDec(P, D, False, 0, D.Rg = 1, 1)
+      Else X64Fail(P, 'FE /' + IStr(D.Rg));
+    $FF :
+      Case D.Rg Of
+        0, 1 : If D.Sz16 Then A6IncDec(P, D, False, 0, D.Rg = 1, 2) Else A6IncDec(P, D, False, 0, D.Rg = 1, 4);
+        2 :
+          Begin
+            Ea := -1;
+            If D.Md <> 3 Then Ea := A6EA(D);
+            A := A6GetRM(D, 4, Ea, A6_T4);
+            A6Mov(A6_T4, A);
+            A6PushRet(6);
+            A6JmpReg(A6_T4);
+          End;
+        4 :
+          Begin
+            Ea := -1;
+            If D.Md <> 3 Then Ea := A6EA(D);
+            A := A6GetRM(D, 4, Ea, A6_T1);
+            A6JmpReg(A);
+            A6Uncond := True;
+          End;
+        6 :
+          Begin
+            Ea := -1;
+            If D.Md <> 3 Then Ea := A6EA(D);
+            A := A6GetRM(D, 4, Ea, A6_T1);
+            A6PushReg(A);
+          End;
+      Else X64Fail(P, 'appel ou saut lointain');
+      End;
+    $50..$57 : A6PushReg(Op - $50);
+    $58..$5F :
+      Begin
+        If Op = $5C Then X64Fail(P, 'POP ESP');
+        A6PopReg(Op - $58);
+      End;
+    $68, $6A :
+      Begin
+        If Op = $6A Then A6Imm(A6_T1, ShortInt(CodeB.P^[D.MEnd])) Else A6Lit(A6_T1, D.MEnd);
+        A6PushReg(A6_T1);
+      End;
+    $8F :
+      Begin
+        A6PopReg(A6_T1);
+        If D.Md = 3 Then A6Mov(D.Rm, A6_T1)
+        Else
+        Begin
+          Ea := A6EA(D);
+          A6St(4, A6_T1, Ea);
+        End;
+      End;
+    $88, $89 :
+      Begin
+        If Op = $88 Then Sz := 1 Else If D.Sz16 Then Sz := 2 Else Sz := 4;
+        If (D.Md = 3) And (Sz = 4) Then A6Mov(D.Rm, D.Rg)
+        Else
+        Begin
+          Ea := -1;
+          If D.Md <> 3 Then Ea := A6EA(D);
+          A := A6GetR(D.Rg, Sz, A6_T1);
+          A6PutRM(D, Sz, Ea, A);
+        End;
+      End;
+    $8A, $8B :
+      Begin
+        If Op = $8A Then Sz := 1 Else If D.Sz16 Then Sz := 2 Else Sz := 4;
+        If D.Md = 3 Then
+        Begin
+          If Sz = 4 Then A6Mov(D.Rg, D.Rm)
+          Else A6PutR(D.Rg, Sz, A6GetR(D.Rm, Sz, A6_T1));
+        End
+        Else
+        Begin
+          Ea := A6EA(D);
+          If Sz = 4 Then A6Ld(4, False, D.Rg, Ea)
+          Else
+          Begin
+            A6Ld(Sz, False, A6_T1, Ea);
+            A6PutR(D.Rg, Sz, A6_T1);
+          End;
+        End;
+      End;
+    $C6, $C7 :
+      Begin
+        If Op = $C6 Then Sz := 1 Else If D.Sz16 Then Sz := 2 Else Sz := 4;
+        Ea := -1;
+        If D.Md <> 3 Then Ea := A6EA(D);
+        If Sz = 1 Then A6Imm(A6_T1, CodeB.P^[D.MEnd])
+        Else If Sz = 2 Then A6Imm(A6_T1, CodeB.P^[D.MEnd] Or (CodeB.P^[D.MEnd + 1] Shl 8))
+        Else If D.Md = 3 Then Begin A6Lit(D.Rm, D.MEnd); Exit; End
+        Else A6Lit(A6_T1, D.MEnd);
+        A6PutRM(D, Sz, Ea, A6_T1);
+      End;
+    $B0..$B7 :
+      Begin
+        A6Imm(A6_T1, CodeB.P^[D.MEnd]);
+        A6PutR(Op - $B0, 1, A6_T1);
+      End;
+    $B8..$BF :
+      If D.Sz16 Then
+      Begin
+        A6Imm(A6_T1, CodeB.P^[D.MEnd] Or (CodeB.P^[D.MEnd + 1] Shl 8));
+        A6PutR(Op - $B8, 2, A6_T1);
+      End
+      Else A6Lit(Op - $B8, D.MEnd);
+    $A0..$A3 :
+      Begin
+        A6Lit(A6_EA, D.MEnd);
+        If (Op = $A0) Or (Op = $A2) Then Sz := 1 Else If D.Sz16 Then Sz := 2 Else Sz := 4;
+        If Op <= $A1 Then
+        Begin
+          If Sz = 4 Then A6Ld(4, False, 0, A6_EA)
+          Else Begin A6Ld(Sz, False, A6_T1, A6_EA); A6PutR(0, Sz, A6_T1); End;
+        End
+        Else A6St(Sz, 0, A6_EA);
+      End;
+    $8D :
+      Begin
+        If D.Md = 3 Then X64Fail(P, 'LEA registre');
+        Ea := A6EA(D);
+        If D.Sz16 Then A6PutR(D.Rg, 2, Ea) Else A6Mov(D.Rg, Ea);
+      End;
+    $1B6, $1B7, $1BE, $1BF :
+      Begin
+        If (Op = $1B6) Or (Op = $1BE) Then Sz := 1 Else Sz := 2;
+        If D.Md = 3 Then
+        Begin
+          A := A6GetR(D.Rm, Sz, A6_T1);
+          If Op = $1BE Then AW($13001C00 Or (A Shl 5) Or A6_T1)
+          Else If Op = $1BF Then AW($13003C00 Or (A Shl 5) Or A6_T1)
+          Else A6Mov(A6_T1, A);
+        End
+        Else
+        Begin
+          Ea := A6EA(D);
+          A6Ld(Sz, Op >= $1BE, A6_T1, Ea);
+        End;
+        If D.Sz16 Then A6PutR(D.Rg, 2, A6_T1) Else A6Mov(D.Rg, A6_T1);
+      End;
+    $86, $87 :
+      Begin
+        If Op = $86 Then Sz := 1 Else If D.Sz16 Then Sz := 2 Else Sz := 4;
+        Ea := -1;
+        If D.Md <> 3 Then Ea := A6EA(D);
+        A := A6GetRM(D, Sz, Ea, A6_T1);
+        A6Mov(A6_T1, A);
+        A6PutRM(D, Sz, Ea, A6GetR(D.Rg, Sz, A6_T2));
+        A6PutR(D.Rg, Sz, A6_T1);
+      End;
+    $90 : ;
+    $91..$97 :
+      Begin
+        If D.Sz16 Then X64Fail(P, 'XCHG de 16 bits');
+        R := Op - $90;
+        A6Mov(A6_T1, 0); A6Mov(0, R); A6Mov(R, A6_T1);
+      End;
+    $98 : If D.Sz16 Then Begin AW($13001C00 Or A6_T1); A6PutR(0, 2, A6_T1); End Else AW($13003C00);   { CBW, CWDE }
+    $99 :
+      Begin
+        If D.Sz16 Then X64Fail(P, 'CWD');
+        AW($131F7C02);                                    { ASR w2, w0, #31 }
+      End;
+    $190..$19F :
+      Begin
+        Ea := -1;
+        If D.Md <> 3 Then Ea := A6EA(D);
+        A6Cond(P, Op - $190, C1, Md);
+        If Md = 0 Then AW($1A9F07E0 Or ((C1 Xor 1) Shl 12) Or A6_T1)
+        Else If Md = 1 Then
+        Begin
+          AW($1A9F07E0 Or ((C1 Xor 1) Shl 12) Or A6_T1);
+          AW($1A9F0400 Or (AC_NE Shl 12) Or (A6_T1 Shl 5) Or A6_T1);   { CSINC w16, w16, wzr, NE }
+        End
+        Else
+        Begin
+          AW($1A9F07E0 Or ((C1 Xor 1) Shl 12) Or A6_T1);
+          AW($1A9F0000 Or (AC_NE Shl 12) Or (A6_T1 Shl 5) Or A6_T1);   { CSEL w16, w16, wzr, NE }
+        End;
+        A6PutRM(D, 1, Ea, A6_T1);
+      End;
+    $70..$7F, $180..$18F :
+      Begin
+        If Op < $100 Then
+        Begin
+          T := P + D.Len + ShortInt(CodeB.P^[D.MEnd]);
+          K := Op - $70;
+        End
+        Else
+        Begin
+          T := P + D.Len + BufGetD(CodeB, D.MEnd);
+          K := Op - $180;
+        End;
+        A6Cond(P, K, C1, Md);
+        If Md = 0 Then A6BTo(C1, T)
+        Else If Md = 1 Then Begin A6BTo(C1, T); A6BTo(AC_EQ, T); End
+        Else
+        Begin
+          AW($54000000 Or (2 Shl 5) Or AC_CS);            { B.CS +8 }
+          A6BTo(AC_NE, T);
+        End;
+      End;
+    $EB :
+      Begin
+        A6BTo(-1, P + D.Len + ShortInt(CodeB.P^[D.MEnd]));
+        A6Uncond := True;
+      End;
+    $E9, $E8 :
+      Begin
+        K := X64Fx^[D.MEnd - X64S];
+        If Op = $E8 Then A6PushRet(5);
+        If K > 0 Then
+        Begin
+          { vers une autre fonction : B, correction FX_A64B26 }
+          Dec(K);
+          If Fix^[K].Kind <> FX_REL32 Then X64Fail(P, 'correction de saut inattendue');
+          If A6Pass = 2 Then
+          Begin
+            X64NewOfs^[K - X64Fx0] := X64Out.Len;
+            Fix^[K].Kind := FX_A64B26;
+          End;
+          AW($14000000);
+        End
+        Else A6BTo(-1, P + D.Len + BufGetD(CodeB, D.MEnd));
+        If Op = $E9 Then A6Uncond := True;
+      End;
+    $C3, $C2 :
+      Begin
+        N := 4;
+        If Op = $C2 Then N := 4 + (CodeB.P^[D.MEnd] Or (CodeB.P^[D.MEnd + 1] Shl 8));
+        A6Ld(4, False, A6_T1, 4);
+        If N <= 4095 Then AW(A6_ADDI Or (N Shl 10) Or (4 Shl 5) Or 4)
+        Else Begin A6Imm(A6_T2, N); AW(A6_ADDR Or (A6_T2 Shl 16) Or (4 Shl 5) Or 4); End;
+        A6JmpReg(A6_T1);
+        A6Uncond := True;
+      End;
+    $C9 :
+      Begin
+        A6Mov(4, 5);
+        A6PopReg(5);
+      End;
+    $C0, $C1, $D0..$D3 : A6Shift(P, D);
+    $1A4, $1A5, $1AC, $1AD : A6ShDbl(P, D);
+    $1AF, $69, $6B : A6Imul(P, D);
+    $A4, $A5, $AA..$AD : A6StrOp(P, D);
+    $FC : A6DF := 0;
+    $FD : A6DF := 1;
+    $9B : ;
+    $9E :
+      Begin
+        AW(LongInt($D51B4200) Or A6_FSW);                 { MSR NZCV, x12 }
+        A6Kind := AK_F;
+      End;
+    $CD :
+      Begin
+        If CodeB.P^[D.MEnd] <> $80 Then X64Fail(P, 'interruption autre que 80h');
+        If Opt.Android Then A6SyscallLinux Else A6Syscall;
+      End;
+    $D8..$DF : A6X87(P, D);
+  Else
+    X64Fail(P, 'instruction sans ' + #130 + 'quivalent arm64');
+  End;
+End;
+
+{ empile puis depile (PUSH X ; POP Y) : copie directe }
+Procedure A6PushPop(Var A, B : TX64Ins);
+Var S, Ea, R2 : LongInt;
+Begin
+  R2 := -1;
+  If B.Op <> $8F Then R2 := B.Op - $58;
+  If (A.Op >= $50) And (A.Op <= $57) Then S := A.Op - $50
+  Else If (A.Op = $68) Or (A.Op = $6A) Then
+  Begin
+    If R2 >= 0 Then S := R2 Else S := A6_T1;
+    If A.Op = $6A Then A6Imm(S, ShortInt(CodeB.P^[A.MEnd])) Else A6Lit(S, A.MEnd);
+  End
+  Else
+  Begin
+    { FF /6 : memoire ou registre }
+    If A.Md = 3 Then S := A.Rm
+    Else
+    Begin
+      Ea := A6EA(A);
+      If R2 >= 0 Then S := R2 Else S := A6_T1;
+      A6Ld(4, False, S, Ea);
+    End;
+  End;
+  If R2 >= 0 Then A6Mov(R2, S)
+  Else If B.Md = 3 Then A6Mov(B.Rm, S)
+  Else
+  Begin
+    If S = A6_EA Then Begin A6Mov(A6_T1, S); S := A6_T1; End;
+    Ea := A6EA(B);
+    A6St(4, S, Ea);
+  End;
+End;
+
+Procedure A64Translate(F : LongInt; LnFirst : LongInt);
+Var P, I, K, N, T, V, Sv, CodeLen1 : LongInt; D, D2 : TX64Ins; Paired : Boolean;
+Begin
+  X64S := Fn^[F]^.Code;
+  X64E := CodeB.Len;
+  N := X64E - X64S;
+  If N <= 0 Then Exit;
+  If N + 1 > X64MapCap Then Grow(Pointer(X64Map), X64MapCap, N + 1, 4);
+  If N + 1 > X64FxCap Then Grow(Pointer(X64Fx), X64FxCap, N + 1, 4);
+  If N + 1 > A6SvCap Then Grow(Pointer(A6Sv), A6SvCap, N + 1, 1);
+  For I := 0 To N Do Begin X64Map^[I] := -1; X64Fx^[I] := 0; A6Sv^[I] := 0; End;
+  X64Fx0 := FixCnt;
+  For I := FixCnt - 1 DownTo 0 Do
+  Begin
+    If Not Fix^[I].InData Then
+    Begin
+      If Fix^[I].Ofs < X64S Then Break;
+      If Fix^[I].Ofs < X64E Then Begin X64Fx^[Fix^[I].Ofs - X64S] := I + 1; X64Fx0 := I; End;
+    End;
+  End;
+  If FixCnt - X64Fx0 + 1 > X64NewCap Then Grow(Pointer(X64NewOfs), X64NewCap, FixCnt - X64Fx0 + 1, 4);
+  For I := 0 To FixCnt - X64Fx0 Do X64NewOfs^[I] := -1;
+  { cibles des sauts et adresses d'etiquettes (FX_CODE) }
+  If N + 1 > X64TgCap Then Grow(Pointer(X64Tg), X64TgCap, N + 1, 1);
+  For I := 0 To N Do X64Tg^[I] := 0;
+  P := X64S;
+  While P < X64E Do
+  Begin
+    X64Decode(P, D);
+    T := -1;
+    Case D.Op Of
+      $70..$7F, $EB : T := P + D.Len + ShortInt(CodeB.P^[D.MEnd]);
+      $E8, $E9, $180..$18F : If X64Fx^[D.MEnd - X64S] = 0 Then T := P + D.Len + BufGetD(CodeB, D.MEnd);
+    End;
+    If (T >= X64S) And (T <= X64E) Then X64Tg^[T - X64S] := 1;
+    If D.Op = $E8 Then X64Tg^[P + D.Len - X64S] := 1;
+    Inc(P, D.Len);
+  End;
+  For I := X64Fx0 To FixCnt - 1 Do
+    If Not Fix^[I].InData And (Fix^[I].Kind = FX_CODE) And (Fix^[I].Ofs >= X64S) And (Fix^[I].Ofs < X64E) Then
+    Begin
+      T := BufGetD(CodeB, Fix^[I].Ofs);
+      If (T >= X64S) And (T <= X64E) Then X64Tg^[T - X64S] := 1;
+    End;
+  CodeLen1 := 0;
+  For A6Pass := 0 To 2 Do
+  Begin
+    If A6Pass = 2 Then X64Pass := 2 Else X64Pass := 1;
+    A6PoolBase := CodeLen1;
+    BufInit(X64Out);
+    A6PoolCnt := 0;
+    A6Depth := 0; A6Kind := AK_B; A6DF := 0; A6Uncond := False;
+    P := X64S;
+    While P < X64E Do
+    Begin
+      X64Decode(P, D);
+      If P + D.Len > X64E Then X64Fail(P, 'instruction tronqu' + #130 + 'e');
+      If A6Pass = 1 Then X64Map^[P - X64S] := X64Out.Len
+      Else If (A6Pass = 2) And (X64Map^[P - X64S] <> X64Out.Len) Then X64Fail(P, 'longueur instable');
+      Sv := A6Sv^[P - X64S];
+      If Sv And $80 <> 0 Then
+      Begin
+        A6Depth := Sv And 15; A6Kind := (Sv Shr 4) And 3; A6DF := (Sv Shr 6) And 1;
+      End
+      Else If A6Uncond Then
+      Begin
+        A6Depth := 0; A6Kind := AK_B; A6DF := 0;
+      End;
+      A6Uncond := False;
+      Paired := False;
+      If X64IsPush(D, P) And (P + D.Len < X64E) And (X64Tg^[P + D.Len - X64S] = 0) Then
+      Begin
+        X64Decode(P + D.Len, D2);
+        If X64IsPop(D2, P + D.Len) Then
+        Begin
+          A6PushPop(D, D2);
+          Inc(P, D.Len + D2.Len);
+          Paired := True;
+        End;
+      End;
+      If Not Paired Then
+      Begin
+        A6One(P, D);
+        Inc(P, D.Len);
+      End;
+    End;
+    If A6Pass = 1 Then X64Map^[N] := X64Out.Len;
+    If A6Pass = 1 Then CodeLen1 := X64Out.Len;
+    { reserve de mots (valeurs a correction) }
+    For K := 0 To A6PoolCnt - 1 Do
+    Begin
+      V := A6PoolV^[K];
+      If A6PoolF^[K] >= 0 Then
+      Begin
+        If A6Pass = 2 Then X64NewOfs^[A6PoolF^[K] - X64Fx0] := X64Out.Len;
+        If Fix^[A6PoolF^[K]].Kind = FX_CODE Then V := X64S + X64Target(V, X64S);
+      End;
+      AW(V);
+    End;
+    If A6Pass < 2 Then FreeMem(X64Out.P, X64Out.Cap);
+  End;
+  { remplacement du code }
+  CodeB.Len := X64S;
+  BufNeed(CodeB, X64Out.Len);
+  Move(X64Out.P^[0], CodeB.P^[X64S], X64Out.Len);
+  CodeB.Len := X64S + X64Out.Len;
+  FreeMem(X64Out.P, X64Out.Cap);
+  For I := X64Fx0 To FixCnt - 1 Do
+    If Not Fix^[I].InData And (Fix^[I].Ofs >= X64S) And (Fix^[I].Ofs < X64E) Then
+    Begin
+      K := X64NewOfs^[I - X64Fx0];
+      If K < 0 Then Fatal('traduction arm64 : correction perdue dans ' + Fn^[F]^.Name);
+      Fix^[I].Ofs := X64S + K;
+    End;
+  { table des lignes }
+  I := LnFirst;
+  While I < LnCnt Do
+  Begin
+    If (LnTab^[I] >= X64S) And (LnTab^[I] <= X64E) And (X64Map^[LnTab^[I] - X64S] >= 0) Then
+      LnTab^[I] := X64S + X64Map^[LnTab^[I] - X64S];
+    Inc(I, 3);
+  End;
+End;
+
 Procedure BackendFunc(F : LongInt);
 Var P : PFunc; I, K, Pos, LnFirst : LongInt;
 Begin
@@ -10148,7 +11996,8 @@ Begin
     End;
   End;
   ResolveLabels;
-  If Opt.Elf64 Then X64Translate(F, LnFirst);
+  If Opt.Arm64 Then A64Translate(F, LnFirst)
+  Else If Opt.Elf64 Then X64Translate(F, LnFirst);
   P^.CodeEnd := CodeB.Len;
   IRCnt := 0;
 End;
@@ -10268,6 +12117,14 @@ Begin
       P := Fix^[I].Ofs;
       If (T <= 0) Or (T > FnCnt) Or (Fn^[T]^.Code < 0) Then Fatal('fonction non produite : ' + IStr(T) + ' ' + Fn^[T]^.Name);
       BufPutD(CodeB, P, Fn^[T]^.Code - (P + 4));
+    End
+    Else If Fix^[I].Kind = FX_A64B26 Then
+    Begin
+      { arm64 : deplacement de 26 bits en mots }
+      T := Fix^[I].Target;
+      P := Fix^[I].Ofs;
+      If (T <= 0) Or (T > FnCnt) Or (Fn^[T]^.Code < 0) Then Fatal('fonction non produite : ' + IStr(T) + ' ' + Fn^[T]^.Name);
+      BufPutD(CodeB, P, (BufGetD(CodeB, P) And LongInt($FC000000)) Or (((Fn^[T]^.Code - P) Div 4) And $3FFFFFF));
     End;
 End;
 
@@ -25651,6 +27508,572 @@ Begin
   BufPutD(OutB, UuidOfs + 12, H4);
 End;
 
+{ Mach-O 64 bits pour macOS arm64 (/T:MACOSARM64, demande 254)
+  ------------------------------------------------------------
+  Le code est traduit en AArch64 par la partie 10 ter ter ; la
+  bibliotheque est celle de /T:MACOS64 (memes numeros d'appels BSD, memes
+  drapeaux de open, ioctl TIOCGETA, tas sans brk) sauf les fonctions
+  mathematiques (C++). macOS arm64 n'accepte que des programmes
+  relogeables (MH_PIE), signes, au-dessus d'une page zero de 4 Go : les
+  adresses de 32 bits du programme sont des deplacements dans une fenetre
+  de 4 Go (registre x27) dont l'en-tete du fichier occupe l'adresse
+  400000h (comme /T:MACOS64) ; le fichier decrit ces adresses + 4 Go
+  - 400000h (en-tete a 100000000h). Fichier MH_EXECUTE (CPU_TYPE_ARM64,
+  drapeaux MH_NOUNDEFS, MH_DYLDLINK, MH_TWOLEVEL, MH_PIE), pages de
+  16 Ko, commandes de chargement dans cet ordre :
+    LC_SEGMENT_64 __PAGEZERO  0 a 100000000h (4 Go), sans acces
+    LC_SEGMENT_64 __TEXT      en-tete, commandes, section __text (amorce
+                  puis code), lecture et execution
+    LC_SEGMENT_64 __DATA      __data, puis __bss (S_ZEROFILL) qui contient
+                  la zone a zero du programme, la pile (8 Mo au moins ;
+                  /STACK:), le vecteur des arguments (16 Ko, sommet de la
+                  pile), leurs chaines (128 Ko) et le tas (/HEAP:)
+    LC_SEGMENT_64 __LINKEDIT  arbre d'exportation, symboles
+                  (__mh_execute_header, _main), chaines, signature
+    LC_DYLD_INFO_ONLY (ni rebase ni liaison), LC_SYMTAB, LC_DYSYMTAB,
+    LC_LOAD_DYLINKER /usr/lib/dyld, LC_UUID, LC_BUILD_VERSION (macOS
+    11.0), LC_MAIN (l'amorce), LC_LOAD_DYLIB /usr/lib/libSystem.B.dylib
+    (exige par dyld, rien n'en est appele), LC_CODE_SIGNATURE.
+  Signature ad hoc, comme celle de l'editeur de liens d'Apple : un
+  SuperBlob (FADE0CC0h) qui ne contient qu'un CodeDirectory (FADE0C02h,
+  version 20400h, drapeaux adhoc + linker-signed, SHA-256 de chaque page
+  de 4 Ko du fichier jusqu'a la signature, segment executable __TEXT).
+  Elle n'engage personne (pas de certificat) : un programme telecharge
+  garde l'attribut com.apple.quarantine (xattr -d pour l'enlever).
+  Amorce (code arm64 ecrit ici) : dyld l'appelle comme main(argc, argv,
+  envp) avec des pointeurs de 64 bits ; elle calcule x27 (adresse reelle
+  de l'amorce moins son adresse dans la fenetre), range les bornes du tas
+  dans __startup(4) et __startup(5), recopie les chaines des arguments et
+  de l'environnement dans la fenetre et y construit argc, argv[], 0,
+  envp[], 0 en mots de 32 bits (comme la pile initiale de Linux i386) ;
+  ESP (w4) pointe sur argc, w26 = 027Fh (mot de controle du x87), puis
+  elle saute au point d'entree du programme (qui finit par l'appel
+  systeme exit, sans revenir a dyld). }
+
+{$Q-}{$R-}
+Const
+  SHA_K : Array[0..63] Of LongInt = (
+    1116352408, 1899447441, -1245643825, -373957723, 961987163, 1508970993, -1841331548, -1424204075,
+    -670586216, 310598401, 607225278, 1426881987, 1925078388, -2132889090, -1680079193, -1046744716,
+    -459576895, -272742522, 264347078, 604807628, 770255983, 1249150122, 1555081692, 1996064986,
+    -1740746414, -1473132947, -1341970488, -1084653625, -958395405, -710438585, 113926993, 338241895,
+    666307205, 773529912, 1294757372, 1396182291, 1695183700, 1986661051, -2117940946, -1838011259,
+    -1564481375, -1474664885, -1035236496, -949202525, -778901479, -694614492, -200395387, 275423344,
+    430227734, 506948616, 659060556, 883997877, 958139571, 1322822218, 1537002063, 1747873779,
+    1955562222, 2024104815, -2067236844, -1933114872, -1866530822, -1538233109, -1090935817, -965641998);
+  SHA_H0 : Array[0..7] Of LongInt = (
+    1779033703, -1150833019, 1013904242, -1521486534, 1359893119, -1694144372, 528734635, 1541459225);
+
+Var
+  ShaH : Array[0..7] Of LongInt;
+  ShaW : Array[0..63] Of LongInt;
+  ShaBlk : Array[0..63] Of Byte;
+
+Function ShaRor(X, N : LongInt) : LongInt;
+Begin
+  ShaRor := (X Shr N) Or (X Shl (32 - N));
+End;
+
+{ un bloc de 64 octets (ShaBlk) }
+Procedure ShaCompress;
+Var I, A, B, C, D, E, F, G, H, S0, S1, T1, T2 : LongInt;
+Begin
+  For I := 0 To 15 Do
+    ShaW[I] := (ShaBlk[4 * I] Shl 24) Or (ShaBlk[4 * I + 1] Shl 16) Or (ShaBlk[4 * I + 2] Shl 8) Or ShaBlk[4 * I + 3];
+  For I := 16 To 63 Do
+  Begin
+    S0 := ShaRor(ShaW[I - 15], 7) Xor ShaRor(ShaW[I - 15], 18) Xor (ShaW[I - 15] Shr 3);
+    S1 := ShaRor(ShaW[I - 2], 17) Xor ShaRor(ShaW[I - 2], 19) Xor (ShaW[I - 2] Shr 10);
+    ShaW[I] := ShaW[I - 16] + S0 + ShaW[I - 7] + S1;
+  End;
+  A := ShaH[0]; B := ShaH[1]; C := ShaH[2]; D := ShaH[3];
+  E := ShaH[4]; F := ShaH[5]; G := ShaH[6]; H := ShaH[7];
+  For I := 0 To 63 Do
+  Begin
+    S1 := ShaRor(E, 6) Xor ShaRor(E, 11) Xor ShaRor(E, 25);
+    T1 := H + S1 + ((E And F) Xor ((Not E) And G)) + SHA_K[I] + ShaW[I];
+    S0 := ShaRor(A, 2) Xor ShaRor(A, 13) Xor ShaRor(A, 22);
+    T2 := S0 + ((A And B) Xor (A And C) Xor (B And C));
+    H := G; G := F; F := E; E := D + T1;
+    D := C; C := B; B := A; A := T1 + T2;
+  End;
+  ShaH[0] := ShaH[0] + A; ShaH[1] := ShaH[1] + B; ShaH[2] := ShaH[2] + C; ShaH[3] := ShaH[3] + D;
+  ShaH[4] := ShaH[4] + E; ShaH[5] := ShaH[5] + F; ShaH[6] := ShaH[6] + G; ShaH[7] := ShaH[7] + H;
+End;
+
+{ empreinte SHA-256 de N octets (N <= 4096) de OutB a partir de Ofs }
+Procedure ShaPage(Ofs, N : LongInt);
+Var I, P, Q : LongInt;
+Begin
+  For I := 0 To 7 Do ShaH[I] := SHA_H0[I];
+  P := 0;
+  While P + 64 <= N Do
+  Begin
+    For I := 0 To 63 Do ShaBlk[I] := OutB.P^[Ofs + P + I];
+    ShaCompress;
+    P := P + 64;
+  End;
+  Q := N - P;
+  For I := 0 To 63 Do ShaBlk[I] := 0;
+  For I := 0 To Q - 1 Do ShaBlk[I] := OutB.P^[Ofs + P + I];
+  ShaBlk[Q] := $80;
+  If Q >= 56 Then
+  Begin
+    ShaCompress;
+    For I := 0 To 63 Do ShaBlk[I] := 0;
+  End;
+  ShaBlk[60] := Byte((N Shl 3) Shr 24); ShaBlk[61] := Byte((N Shl 3) Shr 16);
+  ShaBlk[62] := Byte((N Shl 3) Shr 8); ShaBlk[63] := Byte(N Shl 3);
+  ShaCompress;
+End;
+
+{ amorce des programmes arm64 (demandes 254 et 263) : mots arm64 dans
+  A64SB ; bornes de la zone des arguments et du tas dans A64ArgVec,
+  A64Strs, A64HeapLo, A64HeapHi ; Linux : point d'entree du noyau (SP ->
+  argc, argv[], 0, envp[], 0, auxv), sinon appel de dyld comme
+  main(argc, argv, envp) }
+Var
+  A64SB : TBuf;
+  A64ArgVec, A64Strs, A64HeapLo, A64HeapHi : LongInt;
+
+Procedure A64SW(V : LongInt); Begin BufD(A64SB, V); End;
+
+Procedure A64SImm(D, V : LongInt);
+Begin
+  A64SW($52800000 Or ((V And $FFFF) Shl 5) Or D);
+  A64SW($72A00000 Or (((V Shr 16) And $FFFF) Shl 5) Or D);
+End;
+
+Procedure A64SPatch(At, Tgt : LongInt);
+Var W, D : LongInt;
+Begin
+  W := BufGetD(A64SB, At);
+  D := (Tgt - At) Div 4;
+  If (W And $7C000000) = $14000000 Then W := (W And LongInt($FC000000)) Or (D And $3FFFFFF)
+  Else W := (W And LongInt($FF00001F)) Or ((D And $7FFFF) Shl 5);
+  BufPutD(A64SB, At, W);
+End;
+
+Procedure A64StubCode(StubVA, EntryDisp : LongInt; Linux : Boolean);
+Var K, P1, P2, P3, PEnt, L1, L2, L3 : LongInt;
+Begin
+  BufInit(A64SB);
+  If Linux Then
+  Begin
+    { noyau Linux : SP -> argc (64 bits), argv[], 0, envp[], 0 }
+    A64SW(LongInt($F94003E0));                                    { LDR x0, [sp] }
+    A64SW(LongInt($910023E1));                                    { ADD x1, sp, #8 }
+    A64SW(LongInt($8B000C22));                                    { ADD x2, x1, x0, LSL #3 }
+    A64SW(LongInt($91002042));                                    { ADD x2, x2, #8 }
+    StubVA := StubVA + 16;                                        { adresse de l'ADR }
+  End;
+  A64SW($10000000 Or 27);                                       { ADR x27, . }
+  A64SW(LongInt($D2800000) Or ((StubVA And $FFFF) Shl 5) Or 17);   { MOVZ x17 }
+  A64SW(LongInt($F2A00000) Or (((StubVA Shr 16) And $FFFF) Shl 5) Or 17);
+  A64SW(LongInt($CB000000) Or (17 Shl 16) Or (27 Shl 5) Or 27); { SUB x27, x27, x17 }
+  A64SImm(9, A64ArgVec);
+  A64SImm(10, A64Strs);
+  A64SImm(19, A64ArgVec + 16384 - 32);
+  A64SImm(20, A64Strs + 131072 - 4096);
+  A64SImm(21, A64Strs + 131072 - 1);
+  A64SW(LongInt($B8204800) Or (9 Shl 16) Or (27 Shl 5) Or 0);    { STR w0, [x27, w9, UXTW] }
+  A64SW($11001000 Or (9 Shl 5) Or 9);                           { ADD w9, w9, #4 }
+  A64SW(LongInt($AA0103EB));                                    { MOV x11, x1 }
+  P1 := A64SB.Len; A64SW(LongInt($94000000));                      { BL copie }
+  A64SW(LongInt($AA0203EB));                                    { MOV x11, x2 }
+  P2 := A64SB.Len; A64SW(LongInt($94000000));
+  A64SImm(12, A64HeapLo); A64SImm(13, BssVA + StartB + 16);
+  A64SW(LongInt($B8204800) Or (13 Shl 16) Or (27 Shl 5) Or 12);
+  A64SImm(12, A64HeapHi); A64SImm(13, BssVA + StartB + 20);
+  A64SW(LongInt($B8204800) Or (13 Shl 16) Or (27 Shl 5) Or 12);
+  A64SImm(4, A64ArgVec);                                           { ESP : argc }
+  For K := 0 To 7 Do
+    If K <> 4 Then A64SW($52800000 Or K);
+  A64SW($52800000 Or ($027F Shl 5) Or 26);                      { w26 : mot de controle du x87 }
+  PEnt := A64SB.Len; A64SW($14000000);                             { B point d'entree }
+  { copie : tableau de pointeurs de 64 bits en x11 (fin : 0) }
+  L1 := A64SB.Len;
+  A64SPatch(P1, L1); A64SPatch(P2, L1);
+  A64SW(LongInt($F8408400) Or (11 Shl 5) Or 12);                { LDR x12, [x11], #8 }
+  L3 := A64SB.Len; A64SW(LongInt($B4000000) Or 12);                { CBZ x12, fin }
+  A64SW($6B000000 Or (19 Shl 16) Or (9 Shl 5) Or 31);           { CMP w9, w19 }
+  P3 := A64SB.Len; A64SW($54000000 Or 2); A64SPatch(P3, L1);          { B.CS copie }
+  A64SW($6B000000 Or (20 Shl 16) Or (10 Shl 5) Or 31);          { CMP w10, w20 }
+  P3 := A64SB.Len; A64SW($54000000 Or 2); A64SPatch(P3, L1);
+  A64SW(LongInt($B8204800) Or (9 Shl 16) Or (27 Shl 5) Or 10);   { STR w10, [x27, w9, UXTW] }
+  A64SW($11001000 Or (9 Shl 5) Or 9);
+  L2 := A64SB.Len;
+  A64SW($38401400 Or (12 Shl 5) Or 15);                         { LDRB w15, [x12], #1 }
+  A64SW($38204800 Or (10 Shl 16) Or (27 Shl 5) Or 15);          { STRB w15, [x27, w10, UXTW] }
+  A64SW($11000400 Or (10 Shl 5) Or 10);                         { ADD w10, w10, #1 }
+  P3 := A64SB.Len; A64SW($34000000 Or 15); A64SPatch(P3, L1);         { CBZ w15, copie }
+  A64SW($6B000000 Or (21 Shl 16) Or (10 Shl 5) Or 31);          { CMP w10, w21 }
+  P3 := A64SB.Len; A64SW($54000000 Or 3); A64SPatch(P3, L2);          { B.CC }
+  A64SW($38204800 Or (10 Shl 16) Or (27 Shl 5) Or 31);          { STRB wzr }
+  A64SW($11000400 Or (10 Shl 5) Or 10);
+  P3 := A64SB.Len; A64SW($14000000); A64SPatch(P3, L1);
+  A64SPatch(L3, A64SB.Len);
+  A64SW(LongInt($B8204800) Or (9 Shl 16) Or (27 Shl 5) Or 31);   { STR wzr, [x27, w9, UXTW] }
+  A64SW($11001000 Or (9 Shl 5) Or 9);
+  A64SW(LongInt($D65F03C0));                                    { RET }
+  { saut au programme }
+  BufPutD(A64SB, PEnt, $14000000 Or (((EntryDisp - PEnt) Div 4) And $3FFFFFF));
+End;
+
+Procedure WriteMachOArm64;
+Const
+  MPG = $4000;
+  NCMD = 13;
+  SZCMD = 856;
+Var Base, StubOfs, CodeOfs, TextSize, DataSeg, DataFSize, LinkOfs, LinkVA, LinkLen : LongInt;
+  StackLo, StackTop, ArgVec, Strs, HeapLo, HeapHi, Stk, I, J, UuidOfs, H1, H2, H3, H4, B : LongInt;
+  ExpOff, SymOff, StrOff, SigOff, SigSz, SigA, NSlots, CdLen, N, L1, L2, L3, PB1, PB2, PEnt : LongInt;
+  Ident : String;
+  SB : TBuf;
+
+  Procedure OName(Const S : String);
+  Var K : LongInt;
+  Begin
+    For K := 1 To 16 Do
+      If K <= Length(S) Then OB(Ord(S[K])) Else OB(0);
+  End;
+
+  { adresse de la fenetre -> adresse de 64 bits du fichier }
+  Procedure OVA(W : LongInt);
+  Begin
+    OD(W - Base); OD(1);
+  End;
+
+  Procedure OSeg(Const Nm : String; VA, VSz, FOfs, FSz, Prot, NSect : LongInt);
+  Begin
+    OD($19); OD(72 + 80 * NSect);
+    OName(Nm);
+    OVA(VA); OD(VSz); OD(0);
+    OD(FOfs); OD(0); OD(FSz); OD(0);
+    OD(Prot); OD(Prot);
+    OD(NSect); OD(0);
+  End;
+
+  Procedure OSect(Const Sn, Gn : String; Addr, Sz, FOfs, Al, Flags : LongInt);
+  Begin
+    OName(Sn); OName(Gn);
+    OVA(Addr); OD(Sz); OD(0);
+    OD(FOfs); OD(Al); OD(0); OD(0);
+    OD(Flags); OD(0); OD(0); OD(0);
+  End;
+
+  Procedure OBE(V : LongInt);
+  Begin
+    OB((V Shr 24) And $FF); OB((V Shr 16) And $FF); OB((V Shr 8) And $FF); OB(V And $FF);
+  End;
+
+  Procedure StubCode(StubVA, EntryDisp : LongInt);
+  Begin
+    A64ArgVec := ArgVec; A64Strs := Strs; A64HeapLo := HeapLo; A64HeapHi := HeapHi;
+    A64StubCode(StubVA, EntryDisp, False);
+    SB := A64SB;
+  End;
+
+Begin
+  Base := $00400000;
+  StubOfs := AlignUp(32 + SZCMD, 16);
+  { longueur de l'amorce : une premiere fois pour la mesurer }
+  ArgVec := 0; Strs := 0; HeapLo := 0; HeapHi := 0;
+  StubCode(0, 0);
+  CodeOfs := AlignUp(StubOfs + SB.Len, 16);
+  FreeMem(SB.P, SB.Cap);
+  TextSize := AlignUp(CodeOfs + CodeB.Len, MPG);
+  DataSeg := Base + TextSize;
+  DataFSize := AlignUp(DataB.Len, MPG);
+  CodeVA := Base + CodeOfs;
+  DataVA := DataSeg;
+  BssVA := DataVA + AlignUp(DataB.Len, 16);
+  ImpVA := 0;
+  ApplyRel;
+  For I := 0 To FixCnt - 1 Do
+  Begin
+    If (Fix^[I].Kind = FX_REL32) Or (Fix^[I].Kind = FX_A64B26) Then Continue;
+    If Fix^[I].InData Then
+      BufPutD(DataB, Fix^[I].Ofs, FixTarget(Fix^[I], BufGetD(DataB, Fix^[I].Ofs)))
+    Else
+      BufPutD(CodeB, Fix^[I].Ofs, FixTarget(Fix^[I], BufGetD(CodeB, Fix^[I].Ofs)));
+  End;
+  { zone a zero : .bss, pile, vecteur des arguments, chaines, tas }
+  Stk := AlignUp(Opt.StackSize, MPG);
+  If Stk < $800000 Then Stk := $800000;
+  StackLo := AlignUp(BssVA + BssSize + 16, MPG);
+  StackTop := StackLo + Stk;
+  ArgVec := StackTop;
+  Strs := ArgVec + 16384;
+  HeapLo := AlignUp(Strs + 131072, MPG);
+  HeapHi := HeapLo + AlignUp(Opt.HeapSize, MPG);
+  LinkVA := AlignUp(HeapHi, MPG);
+  LinkOfs := TextSize + DataFSize;
+  If (HeapHi < 0) Or (HeapHi > $7FF00000) Then
+  Begin
+    ErrorNoPos('programme trop grand pour macOS (m' + #130 + 'moire sous 2 Go) : r' + #130 + 'duisez /HEAP: ou /STACK:');
+    Exit;
+  End;
+  StubCode(Base + StubOfs, CodeOfs + EntryCode - StubOfs);
+  If AlignUp(StubOfs + SB.Len, 16) <> CodeOfs Then Fatal('Mach-O arm64 : amorce');
+  { __LINKEDIT : arbre d'exportation (32), symboles (2 x 16), chaines (32), signature }
+  ExpOff := LinkOfs;
+  SymOff := ExpOff + 32;
+  StrOff := SymOff + 32;
+  SigOff := StrOff + 32;
+  Ident := FileBase(Opt.OutFile);
+  If Ident = '' Then Ident := 'a.out';
+  NSlots := (SigOff + 4095) Div 4096;
+  CdLen := 88 + Length(Ident) + 1 + 32 * NSlots;
+  SigSz := 20 + CdLen;
+  SigA := AlignUp(SigSz, 16);
+  LinkLen := (SigOff - LinkOfs) + SigA;
+  BufInit(OutB);
+  { mach_header_64 }
+  OD(LongInt($FEEDFACF));
+  OD($0100000C); OD(0);                   { CPU_TYPE_ARM64, CPU_SUBTYPE_ARM64_ALL }
+  OD(2);                                  { MH_EXECUTE }
+  OD(NCMD); OD(SZCMD);
+  OD($00200085);                          { MH_NOUNDEFS, MH_DYLDLINK, MH_TWOLEVEL, MH_PIE }
+  OD(0);
+  { __PAGEZERO : 0 a 100000000h }
+  OD($19); OD(72); OName('__PAGEZERO');
+  OD(0); OD(0); OD(0); OD(1); OD(0); OD(0); OD(0); OD(0);
+  OD(0); OD(0); OD(0); OD(0);
+  OSeg('__TEXT', Base, TextSize, 0, TextSize, 5, 1);
+  OSect('__text', '__TEXT', Base + StubOfs, CodeOfs + CodeB.Len - StubOfs, StubOfs, 4, LongInt($80000400));
+  OSeg('__DATA', DataSeg, LinkVA - DataSeg, TextSize, DataFSize, 3, 2);
+  If DataB.Len > 0 Then OSect('__data', '__DATA', DataVA, DataB.Len, TextSize, 4, 0)
+  Else OSect('__data', '__DATA', DataVA, 0, 0, 4, 0);
+  OSect('__bss', '__DATA', BssVA, LinkVA - BssVA, 0, 4, 1);
+  OSeg('__LINKEDIT', LinkVA, AlignUp(LinkLen, MPG), LinkOfs, LinkLen, 1, 0);
+  { LC_DYLD_INFO_ONLY : ni rebase ni liaison, arbre d'exportation }
+  OD(LongInt($80000022)); OD(48);
+  For I := 1 To 8 Do OD(0);
+  OD(ExpOff); OD(32);
+  { LC_SYMTAB, LC_DYSYMTAB }
+  OD(2); OD(24); OD(SymOff); OD(2); OD(StrOff); OD(32);
+  OD($B); OD(80);
+  OD(0); OD(0); OD(0); OD(2); OD(2); OD(0);
+  For I := 1 To 12 Do OD(0);
+  { LC_LOAD_DYLINKER }
+  OD($E); OD(32); OD(12);
+  OStr('/usr/lib/dyld'); OPad(OutB.Len + 7);
+  { LC_UUID (rempli a la fin) }
+  OD($1B); OD(24);
+  UuidOfs := OutB.Len;
+  OD(0); OD(0); OD(0); OD(0);
+  { LC_BUILD_VERSION : macOS 11.0 }
+  OD($32); OD(24); OD(1); OD($000B0000); OD($000B0000); OD(0);
+  { LC_MAIN : point d'entree (decalage dans le fichier), pile par defaut }
+  OD(LongInt($80000028)); OD(24); OD(StubOfs); OD(0); OD(0); OD(0);
+  { LC_LOAD_DYLIB }
+  OD($C); OD(56); OD(24); OD(2); OD($05270000); OD($00010000);
+  OStr('/usr/lib/libSystem.B.dylib'); OPad(OutB.Len + 6);
+  { LC_CODE_SIGNATURE }
+  OD($1D); OD(16); OD(SigOff); OD(SigA);
+  If OutB.Len <> 32 + SZCMD Then Fatal('Mach-O arm64 : commandes de chargement (' + IStr(OutB.Len) + ')');
+  OPad(StubOfs);
+  For I := 0 To SB.Len - 1 Do OB(SB.P^[I]);
+  FreeMem(SB.P, SB.Cap);
+  OPad(CodeOfs);
+  For I := 0 To CodeB.Len - 1 Do OB(CodeB.P^[I]);
+  OPad(TextSize);
+  For I := 0 To DataB.Len - 1 Do OB(DataB.P^[I]);
+  OPad(LinkOfs);
+  { arbre d'exportation : racine, un fils "__mh_execute_header" vers le
+    noeud 23, noeud terminal (drapeaux 0, adresse 0 = en-tete) }
+  OB(0); OB(1); OStr('__mh_execute_header'); OB(0); OB(23);
+  OB(2); OB(0); OB(0); OB(0);
+  OPad(SymOff);
+  { nlist_64 : __mh_execute_header, _main (N_SECT + N_EXT, section 1) }
+  OD(1); OB($0F); OB(1); OW($10); OVA(Base);
+  OD(21); OB($0F); OB(1); OW(0); OVA(Base + StubOfs);
+  OB(0); OStr('__mh_execute_header'); OB(0); OStr('_main'); OB(0);
+  OPad(SigOff);
+  { LC_UUID : quatre empreintes du fichier (UUID de version 4) }
+  H1 := $1234567; H2 := $3456789; H3 := $5678ABC; H4 := $789ABCD;
+  For I := 0 To OutB.Len - 1 Do
+  Begin
+    B := OutB.P^[I];
+    H1 := ((H1 Shl 5) Or ((H1 Shr 27) And $1F)) Xor B;
+    H2 := ((H2 Shl 7) Or ((H2 Shr 25) And $7F)) Xor (B + I);
+    H3 := ((H3 Shl 11) Or ((H3 Shr 21) And $7FF)) Xor (B * 3 + 1);
+    H4 := ((H4 Shl 13) Or ((H4 Shr 19) And $1FFF)) Xor (H1 And $FFFF);
+  End;
+  BufPutD(OutB, UuidOfs, H1);
+  BufPutD(OutB, UuidOfs + 4, (H2 And LongInt($FF0FFFFF)) Or $00400000);
+  BufPutD(OutB, UuidOfs + 8, (H3 And LongInt($FFFFFF3F)) Or $80);
+  BufPutD(OutB, UuidOfs + 12, H4);
+  { signature ad hoc : SuperBlob, CodeDirectory, empreinte de chaque page }
+  OBE(LongInt($FADE0CC0)); OBE(SigSz); OBE(1);
+  OBE(0); OBE(20);
+  OBE(LongInt($FADE0C02)); OBE(CdLen); OBE($00020400);
+  OBE($00020002);                         { CS_ADHOC + CS_LINKER_SIGNED }
+  OBE(88 + Length(Ident) + 1);            { hashOffset }
+  OBE(88);                                { identOffset }
+  OBE(0);                                 { nSpecialSlots }
+  OBE(NSlots);                            { nCodeSlots }
+  OBE(SigOff);                            { codeLimit }
+  OB(32); OB(2); OB(0); OB(12);           { SHA-256, 32 octets, pages de 4 Ko }
+  OBE(0); OBE(0); OBE(0); OBE(0);         { spare2, scatterOffset, teamOffset, spare3 }
+  OBE(0); OBE(0);                         { codeLimit64 }
+  OBE(0); OBE(0);                         { execSegBase }
+  OBE(0); OBE(TextSize);                  { execSegLimit }
+  OBE(0); OBE(1);                         { CS_EXECSEG_MAIN_BINARY }
+  OStr(Ident); OB(0);
+  For J := 0 To NSlots - 1 Do
+  Begin
+    N := SigOff - 4096 * J;
+    If N > 4096 Then N := 4096;
+    ShaPage(4096 * J, N);
+    For I := 0 To 7 Do OBE(ShaH[I]);
+  End;
+  OPad(SigOff + SigA);
+  If OutB.Len <> LinkOfs + LinkLen Then Fatal('Mach-O arm64 : signature (' + IStr(OutB.Len) + ')');
+End;
+
+{ ELF 64 bits pour Android ARM64 et Linux aarch64 (/T:ANDROID64, demande 263)
+  ---------------------------------------------------------------------------
+  Le code est le meme que pour /T:MACOSARM64 (traduit en AArch64 par la
+  partie 10 ter ter, adresses de 32 bits dans une fenetre de 4 Go dont x27
+  garde le debut) ; seuls changent la bibliotheque (numeros d'appels de
+  Linux aarch64, SVC #0 : voir A6SyscallLinux), l'amorce et la forme du
+  fichier. Executable ELF64 EM_AARCH64 (183), ET_DYN (PIE, comme l'exige
+  Android 5 et plus pour un programme dynamique) mais statique : ni
+  interpreteur (PT_INTERP), ni bibliotheque, ni relocalisation ; le code ne
+  contient que des adresses relatives a x27, qui recoit a l'amorce
+  l'adresse reelle de l'amorce moins son adresse dans la fenetre : le
+  programme tourne la ou le noyau le place. L'en-tete est a l'adresse
+  400000h de la fenetre (comme /T:MACOSARM64) et a l'adresse 0 du
+  fichier. En-tetes de programme :
+    PT_LOAD      0 : en-tete, note, amorce, code ; lecture et execution
+    PT_LOAD      donnees (au meme decalage modulo 64 Ko, 64 Ko plus loin
+                 que le code : pages de 4, 16 ou 64 Ko), puis la zone a
+                 zero, la pile (8 Mo au moins, /STACK:), le vecteur des
+                 arguments (16 Ko), leurs chaines (128 Ko) et le tas
+                 (/HEAP:, 64 Mo par defaut) ; lecture et ecriture
+    PT_NOTE      note "Android" de type 1 (.note.android.ident : niveau
+                 d'API 21, Android 5.0)
+    PT_GNU_STACK pile sans execution
+  Sections (pour les outils : readelf, objdump) : .note.android.ident,
+  .text, .data, .bss, .shstrtab. Le tas ne vient pas de brk : sous un
+  noyau recent, le brk d'un PIE statique est place loin du programme,
+  hors de la fenetre de 4 Go ; il est pris dans la zone a zero comme sous
+  macOS (__startup(4) et __startup(5)). Amorce : le noyau donne SP ->
+  argc, argv[], 0, envp[], 0, auxv ; elle charge x0 = argc, x1 = argv,
+  x2 = envp puis fait comme l'amorce de macOS arm64 (A64StubCode). }
+Procedure WriteElfArm64;
+Const
+  ALG = $10000;
+  NPH = 4;
+  NSH = 6;
+Var Base, NoteOfs, StubOfs, CodeOfs, TextEnd, DataOfs, DataRel, Stk, I : LongInt;
+  StackLo, StackTop, ArgVec, Strs, HeapLo, HeapHi, ShStr, ShOfs : LongInt;
+
+  Procedure OQ(V : LongInt); Begin OD(V); OD(0); End;
+
+  Procedure OPh(Typ, Flags, Ofs, VA, FSz, MSz, Al : LongInt);
+  Begin
+    OD(Typ); OD(Flags);
+    OQ(Ofs); OQ(VA); OQ(VA);
+    OQ(FSz); OQ(MSz); OQ(Al);
+  End;
+
+  Procedure OSh(Nm, Typ, Flags, VA, Ofs, Sz, Al : LongInt);
+  Begin
+    OD(Nm); OD(Typ); OQ(Flags);
+    OQ(VA); OQ(Ofs); OQ(Sz);
+    OD(0); OD(0); OQ(Al); OQ(0);
+  End;
+
+Begin
+  Base := $00400000;
+  NoteOfs := 64 + NPH * 56;
+  StubOfs := AlignUp(NoteOfs + 24, 16);
+  { longueur de l'amorce : une premiere fois pour la mesurer }
+  A64ArgVec := 0; A64Strs := 0; A64HeapLo := 0; A64HeapHi := 0;
+  A64StubCode(0, 0, True);
+  CodeOfs := AlignUp(StubOfs + A64SB.Len, 16);
+  FreeMem(A64SB.P, A64SB.Cap);
+  TextEnd := CodeOfs + CodeB.Len;
+  DataOfs := AlignUp(TextEnd, 16);
+  DataRel := DataOfs + ALG;
+  CodeVA := Base + CodeOfs;
+  DataVA := Base + DataRel;
+  BssVA := DataVA + AlignUp(DataB.Len, 16);
+  ImpVA := 0;
+  ApplyRel;
+  For I := 0 To FixCnt - 1 Do
+  Begin
+    If (Fix^[I].Kind = FX_REL32) Or (Fix^[I].Kind = FX_A64B26) Then Continue;
+    If Fix^[I].InData Then
+      BufPutD(DataB, Fix^[I].Ofs, FixTarget(Fix^[I], BufGetD(DataB, Fix^[I].Ofs)))
+    Else
+      BufPutD(CodeB, Fix^[I].Ofs, FixTarget(Fix^[I], BufGetD(CodeB, Fix^[I].Ofs)));
+  End;
+  { zone a zero : .bss, pile, vecteur des arguments, chaines, tas }
+  Stk := AlignUp(Opt.StackSize, $1000);
+  If Stk < $800000 Then Stk := $800000;
+  StackLo := AlignUp(BssVA + BssSize + 16, $1000);
+  StackTop := StackLo + Stk;
+  ArgVec := StackTop;
+  Strs := ArgVec + 16384;
+  HeapLo := AlignUp(Strs + 131072, $1000);
+  HeapHi := HeapLo + AlignUp(Opt.HeapSize, $1000);
+  If (HeapHi < 0) Or (HeapHi > $7FF00000) Then
+  Begin
+    ErrorNoPos('programme trop grand pour Android (m' + #130 + 'moire sous 2 Go) : r' + #130 + 'duisez /HEAP: ou /STACK:');
+    Exit;
+  End;
+  A64ArgVec := ArgVec; A64Strs := Strs; A64HeapLo := HeapLo; A64HeapHi := HeapHi;
+  A64StubCode(Base + StubOfs, CodeOfs + EntryCode - StubOfs, True);
+  If AlignUp(StubOfs + A64SB.Len, 16) <> CodeOfs Then Fatal('ELF aarch64 : amorce');
+  BufInit(OutB);
+  { en-tete ELF64 : ELFCLASS64, little-endian, System V, ET_DYN, EM_AARCH64 }
+  OB($7F); OStr('ELF'); OB(2); OB(1); OB(1); OB(0);
+  OD(0); OD(0);
+  OW(3); OW(183); OD(1);
+  OQ(StubOfs);                          { e_entry }
+  OQ(64);                               { e_phoff }
+  OQ(0);                                { e_shoff (rempli a la fin) }
+  OD(0);                                { e_flags }
+  OW(64); OW(56); OW(NPH); OW(64); OW(NSH); OW(NSH - 1);
+  { en-tetes de programme }
+  OPh(1, 5, 0, 0, TextEnd, TextEnd, ALG);
+  OPh(1, 6, DataOfs, DataRel, DataB.Len, HeapHi - DataVA, ALG);
+  OPh(4, 4, NoteOfs, NoteOfs, 24, 24, 4);
+  OPh($6474E551, 6, 0, 0, 0, 0, 16);
+  { note Android : namesz 8, descsz 4, type 1, "Android", API 21 }
+  OD(8); OD(4); OD(1); OStr('Android'); OB(0); OD(21);
+  OPad(StubOfs);
+  For I := 0 To A64SB.Len - 1 Do OB(A64SB.P^[I]);
+  FreeMem(A64SB.P, A64SB.Cap);
+  OPad(CodeOfs);
+  For I := 0 To CodeB.Len - 1 Do OB(CodeB.P^[I]);
+  OPad(DataOfs);
+  For I := 0 To DataB.Len - 1 Do OB(DataB.P^[I]);
+  { noms des sections }
+  ShStr := OutB.Len;
+  OB(0);
+  OStr('.note.android.ident'); OB(0);   { 1 }
+  OStr('.text'); OB(0);                 { 21 }
+  OStr('.data'); OB(0);                 { 27 }
+  OStr('.bss'); OB(0);                  { 33 }
+  OStr('.shstrtab'); OB(0);             { 38 }
+  OPad(AlignUp(OutB.Len, 8));
+  ShOfs := OutB.Len;
+  OSh(0, 0, 0, 0, 0, 0, 0);
+  OSh(1, 7, 2, NoteOfs, NoteOfs, 24, 4);                               { SHT_NOTE, SHF_ALLOC }
+  OSh(21, 1, 6, StubOfs, StubOfs, TextEnd - StubOfs, 16);              { SHT_PROGBITS, ALLOC + EXECINSTR }
+  OSh(27, 1, 3, DataRel, DataOfs, DataB.Len, 16);                      { ALLOC + WRITE }
+  OSh(33, 8, 3, BssVA - Base, DataOfs + DataB.Len, HeapHi - BssVA, 16); { SHT_NOBITS }
+  OSh(38, 3, 0, 0, ShStr, 48, 1);                                      { SHT_STRTAB }
+  BufPutD(OutB, 40, ShOfs);
+End;
+{$R-}
+
+
 { ---------------- bilan ---------------- }
 
 Procedure Bilan(Ok : Boolean);
@@ -26008,8 +28431,8 @@ Begin
   Case Opt.Platform Of
     PL_WIN32 : WritePE;
     PL_DOS : WriteMZ;
-    PL_LINUX : If Opt.Elf64 Then WriteELF64 Else WriteELF;
-    PL_MACOS : WriteMachO64;
+    PL_LINUX : If Opt.Arm64 Then WriteElfArm64 Else If Opt.Elf64 Then WriteELF64 Else WriteELF;
+    PL_MACOS : If Opt.Arm64 Then WriteMachOArm64 Else WriteMachO64;
   Else
     WriteLX(Nm);
   End;
@@ -26050,6 +28473,10 @@ Begin
   HelpLine('                bits, pointeurs et size_t de 32 bits (m' + #130 + 'moire sous 2 Go)');
   HelpLine(' /T:MACOS64     ex' + #130 + 'cutable Mach-O x86-64 pour macOS, en console (aussi');
   HelpLine('                /T:MACHO64, /T:MACOS) : comme /T:LINUX64 ; lanc' + #130 + ' par MACHORUN');
+  HelpLine(' /T:MACOSARM64  ex' + #130 + 'cutable Mach-O arm64 pour macOS (processeur Apple), en');
+  HelpLine('                console, sign' + #130 + ' ad hoc (aussi /T:MACARM64, /T:ARM64) ; lanc' + #130 + ' par MACHORUN');
+  HelpLine(' /T:ANDROID64   ex' + #130 + 'cutable ELF aarch64 pour Android 5+ (et Linux arm64), PIE');
+  HelpLine('                statique, sans extension (aussi /T:ANDROID, /T:AARCH64LINUX)');
   HelpLine(' /HEAP:octets   macOS : taille du tas (d' + #130 + 'faut 64 Mo, zone ' + #133 + ' z' + #130 + 'ro du programme)');
   HelpLine(' /O:fichier     nom de l''ex' + #130 + 'cutable (d' + #130 + 'faut : nom du premier source)');
   HelpLine(' DLL : exportations par __declspec(dllexport), _export ou un fichier .DEF');
@@ -26175,6 +28602,8 @@ Begin
       Begin
         V := UpStr(V);
         Opt.PlatSet := True;
+        Opt.Arm64 := False;
+        Opt.Android := False;
         If (V = 'OS2') Or (V = 'OS/2') Or (V = 'LX') Then Opt.Platform := PL_OS2
         Else If (V = 'WIN') Or (V = 'WIN32') Or (V = 'WINDOWS') Or (V = 'PE') Then Opt.Platform := PL_WIN32
         Else If (V = 'WINDLL') Or (V = 'DLL') Then Begin Opt.Platform := PL_WIN32; Opt.Dll := True; End
@@ -26185,7 +28614,17 @@ Begin
         { macOS x86-64, Mach-O (demande 241) : le code x86-64 de /T:LINUX64 }
         Else If (V = 'MACOS64') Or (V = 'MACHO64') Or (V = 'MACOS') Or (V = 'MACHO') Or (V = 'OSX') Then
           Begin Opt.Platform := PL_MACOS; Opt.Elf64 := True; End
-        Else UsageError('cible inconnue : ' + V + ' (OS2, WIN, WINDLL, DOS, LINUX32, LINUX64 ou MACOS64)');
+        { macOS arm64 (Apple Silicon), Mach-O signe ad hoc (demande 254) : le
+          code 386 traduit en AArch64 (partie 10 ter ter) }
+        Else If (V = 'MACOSARM64') Or (V = 'MACARM64') Or (V = 'MACHOARM64') Or (V = 'MACOSA64') Or (V = 'ARM64') Then
+          Begin Opt.Platform := PL_MACOS; Opt.Elf64 := True; Opt.Arm64 := True; End
+        { Android ARM64 (demande 263) : ELF64 EM_AARCH64, PIE statique sans
+          interpreteur ; le meme code AArch64 que /T:MACOSARM64, appels
+          systeme de Linux aarch64 (SVC #0, numero dans x8) }
+        Else If (V = 'ANDROID64') Or (V = 'ANDROIDARM64') Or (V = 'ANDROID') Or (V = 'AARCH64LINUX') Or
+                (V = 'LINUXARM64') Or (V = 'LINUXAARCH64') Then
+          Begin Opt.Platform := PL_LINUX; Opt.Elf64 := True; Opt.Arm64 := True; Opt.Android := True; End
+        Else UsageError('cible inconnue : ' + V + ' (OS2, WIN, WINDLL, DOS, LINUX32, LINUX64, MACOS64, MACOSARM64 ou ANDROID64)');
       End
       Else If (U = 'DLL') Then Opt.Dll := True
       Else If (U = 'BASE') Then

@@ -40,7 +40,8 @@ Program WebSrv;
     WEBSRV /STOP      arrete le serveur en marche ;
     WEBSRV /STATUS    etat du serveur (texte) ;
     WEBSRV /PSP page  execute une page PSP, ASP ou PHP et ecrit le resultat
-                      (essais) ;
+                      (essais ; PHP Developer) ; code de sortie 1 si la
+                      page a une erreur de compilation ou d'execution ;
     WEBSRV /PSPOUT fichier page [requete]
                       la meme chose, le resultat dans un fichier (Executer la
                       page de Web Developer) ;
@@ -32089,6 +32090,9 @@ Begin
   Else If Conns[0].State <> csVm Then WriteLn('*** compilation : ', CErr, ' (', ErrWhere(CErrLine, -1), ')');
   For K := 0 To VmOut.Len - 1 Do Write(Chr(VmOut.P^[K]));
   WriteLn;
+  { /PSP : code de sortie 1 si la page a echoue (PHP Developer, scripts
+    .CMD : IF ERRORLEVEL 1) }
+  If (VmErr <> '') Or (Conns[0].State <> csVm) Then Halt(1);
 End;
 
 { WEBSRV /SITE nom racine port [unites [url_virtuelle chemin]] : ajoute ou
@@ -32198,6 +32202,42 @@ Begin
   End;
 End;
 
+{ WEBSRV /? (demande 250) : aide de la ligne de commande, en texte, sans
+  ouvrir la console d'administration (utile dans une session SSH, ou la
+  console PM ne peut pas s'afficher). Aussi /H, /AIDE, -h, --help ;
+  HELP WEBSRV de CMD.EXE l'appelle. }
+Procedure CliHelp;
+Begin
+  WriteLn('WEBSRV - Serveur Web d''OS2-Zero (HTTP, HTTPS, PSP, ASP, PHP)');
+  WriteLn;
+  WriteLn('Syntaxe : WEBSRV [option]');
+  WriteLn;
+  WriteLn('  (sans option)  ouvre la console d''administration (Presentation Manager)');
+  WriteLn('  /START         demarre le serveur en service (en arriere-plan)');
+  WriteLn('  /STOP          arrete le serveur en marche');
+  WriteLn('  /STATUS        etat du serveur : requetes, connexions, octets, pages');
+  WriteLn('  /RELOAD        le serveur en marche relit WEBSRV.CFG');
+  WriteLn('  /SERVICE       execute le serveur dans cette session (RUN= de CONFIG.SYS)');
+  WriteLn('  /PSP page [requete]');
+  WriteLn('                 execute une page PSP, ASP ou PHP du site par defaut et');
+  WriteLn('                 ecrit la reponse sur la sortie standard');
+  WriteLn('  /PSPOUT fichier page [requete]');
+  WriteLn('                 idem, la reponse va dans un fichier');
+  WriteLn('  /SITE nom racine port [unites [url_virtuelle chemin]] [/404:page]');
+  WriteLn('                 ajoute ou modifie un site (page 404 : controleur frontal)');
+  WriteLn('  /DELSITE nom   retire un site de WEBSRV.CFG');
+  WriteLn('  /AUDIT         analyse de la securite de la configuration');
+  WriteLn('  /DBTEST        essais du moteur de base de donnees');
+  WriteLn('  /?             cette aide (aussi /H, /AIDE)');
+  WriteLn;
+  WriteLn('Exemples :');
+  WriteLn('  WEBSRV /START');
+  WriteLn('  WEBSRV /PSP index.php nom=Zero');
+  WriteLn('  WEBSRV /SITE intranet C:\WWW\INTRA 8080');
+  WriteLn;
+  WriteLn('Configuration : C:\WWW\WEBSRV.CFG ; journal : C:\WWW\WEBSRV.LOG.');
+End;
+
 BEGIN
   { grandes tables dans le tas (a zero, comme les variables globales) }
   GetMem(Syms, SizeOf(TSymArr));
@@ -32208,7 +32248,9 @@ BEGIN
   ServiceMode := False;
   Arg1 := '';
   If ParamCount > 0 Then Arg1 := UpStr(ParamStr(1));
-  If (Arg1 = '/PSP') And (ParamCount >= 2) Then
+  If (Arg1 = '/?') Or (Arg1 = '-?') Or (Arg1 = '/H') Or (Arg1 = '/AIDE') Or
+     (Arg1 = '/HELP') Or (Arg1 = '-H') Or (Arg1 = '--HELP') Then CliHelp
+  Else If (Arg1 = '/PSP') And (ParamCount >= 2) Then
   Begin
     VmInit;
     If ParamCount >= 3 Then RunPageCli(ParamStr(2), ParamStr(3), '') Else RunPageCli(ParamStr(2), '', '');

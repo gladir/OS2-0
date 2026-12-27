@@ -532,7 +532,7 @@ Begin
     ' d'#130'bogueur, 220-227 WIN-OS/2');
   ArCmd('B|320|202|306|97|O|KrnSesCtl(op, p1, p2)|3 avant-plan, 4 cr'#130'er, 5 session PM|12 session du' +
     ' prochain lancement|18/19 '#130'cran et touches (PMVIOP)|21 souris DOS, 24 Ctrl+Alt+Suppr|25-29' +
-    ' pseudo-terminaux, 30 terminal');
+    ' pty, 30-36 terminal VIO/souris');
   ArCmd('B|6|305|306|93|G|KrnDiskCtl(op, p1, p2)|0/1 disques, 2/3 lire/'#130'crire, 8 vider|5/11/22 formater, 20 disq., 23/24 MMC' +
     '|6/7/21 monter, 9 red'#130'marrer, 16 S5|13-15 distants, 17-19 CHKDSK, 40 alim');
   ArCmd('B|320|305|306|93|B|Autres exports Krn*|KrnVideo : VBE, mode BIOS, '#130'tat VGA|KrnKbdRead/Ctl ' +
@@ -968,7 +968,7 @@ Begin
     'DLL : DOSCALLS,|  PMWIN, PMGPI,|  TCPIP32');
   ArCmd('B|162|97|150|301|O|SSH (SSHSRV)');
   ArCmd('+|fen'#136'tre PM + fil|  DosCreateThread|/START /MIN|/PORT:n ; port 22|1 session|attend le bureau|' +
-    '  (KrnSesCtl 10)|pseudo-terminal|  noyau : 25 '#133' 28|  (4 de 16 Ko)|CMD.EXE dans sa|  session|' +
+    '  (KrnSesCtl 10)|pseudo-terminal|  noyau : 25 '#133' 28|  (4 de 16 Ko)|CMD.EXE ; VIO :|  KrnSesCtl 31-36|taille, souris|' +
     'C:\SSHSRV : CFG,|  USR AUT KEY LOG|crypto en Pascal');
   ArCmd('B|318|97|150|301|M|Bureau '#133' distance');
   ArCmd('+|RDPSRV : fen'#136'tre|  PM + fil|/START /PORT:n|port 3389|'#130'cran : PMWIN|  1012, tuiles|' +
@@ -1242,12 +1242,14 @@ End;
 
 { 28. Applications : Application Linux (ELFRUN.PAS, partie 13h de
   KERNEL/OS2KRNL.PAS : ElfLaunch, KrnTaskCtl 133 ; demande 230) et
-  application macOS (MACHORUN.PAS, MachoLaunch ; demande 240) }
+  application macOS (MACHORUN.PAS, MachoLaunch ; demande 240) ; un ELF
+  aarch64 (Linux ARM64, Android : demandes 259, 262 et 264) va aussi a
+  MACHORUN (LoadProgram : machine 183 -> MachoLaunch) }
 Procedure Vue28;
 Begin
   ArCmd('H|Applications Linux (ELF) et macOS (Mach-O) : ELFRUN.EXE, MACHORUN.EXE');
-  ArCmd('B|6|22|196|97|B|Programme Linux, macOS|ELF x86-64 ou i386|  (li'#130' statiquement)|Mach-O 64 : x86-64,|  arm64, universel (fat)');
-  ArCmd('B|214|22|196|97|M|Lancement|CMD, Bash, NC, EXPLORER|bureau, DosExecPgm|7Fh ELF -> ElfLaunch|CFFAEDFE -> MachoLaunch');
+  ArCmd('B|6|22|196|97|B|Programme Linux, macOS|ELF x86-64, i386, arm64|  (li'#130' statiquement)|Mach-O 64 : x86-64,|  arm64, universel (fat)');
+  ArCmd('B|214|22|196|97|M|Lancement|CMD, Bash, NC, EXPLORER|bureau, DosExecPgm|ELF -> Elf/MachoLaunch|CFFAEDFE -> MachoLaunch');
   ArCmd('B|422|22|204|97|R|Noyau : partie 13h|FindProgram ELFRUN.EXE|  ou MACHORUN.EXE|couche prog arguments|KrnTaskCtl 133 : isatty');
   ArCmd('A|K|202|70|214|70');
   ArCmd('A|K|410|70|422|70');
@@ -1257,13 +1259,13 @@ Begin
   ArCmd('+|segments sous 4 Go (Mach-O PIE en 400000h) ; mmap 40000000h ; pile 8 Mo');
   ArCmd('+|MACHORUN : libSystem int'#130'gr'#130'e (cases en 7FFF0000h), liaisons dyld, fixups');
   ArCmd('A|R|524|119|524|127');
-  ArCmd('B|6|232|306|113|G|Appels syst'#138'me Linux et macOS|Linux : SYSCALL, INT 80h (i386)|macOS : SYSCALL 2000000h+n, SVC #80|' +
+  ArCmd('B|6|232|306|113|G|Appels syst'#138'me Linux et macOS|Linux : SYSCALL, INT 80h, SVC #0|macOS : SYSCALL 2000000h+n, SVC #80|' +
     '  -> CreateFileA, ReadFile...|mmap, clock_gettime, uname, sysctl|execve -> DosExecPgm ; fork : vfork');
   ArCmd('B|320|232|306|113|O|Signaux et fin|SIGFPE, SIGSEGV : trame de Linux|macOS : "Segmentation fault: 11"|' +
     'abort -> SIGABRT ("Abort trap: 6")|code de sortie = exit, retour de main|ELF dynamique : refus, 126');
   ArCmd('A|N|159|224|159|232');
   ArCmd('A|N|473|224|473|232');
-  ArCmd('L|6|374|K|/INFO : en-t'#136'te ; /TRACE : appels ; /TEST : essais ; MACHORUN /ARCH:ARM64');
+  ArCmd('L|6|374|K|/INFO, /TRACE, /TEST, /ARCH:ARM64 ; ELF aarch64 (Android) : MACHORUN');
 End;
 
 Procedure Vue(N : LongInt);

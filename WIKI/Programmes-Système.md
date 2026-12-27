@@ -469,6 +469,8 @@ Essai (QEMU) : dossier <code>C:\LINUX</code> (commandes BINLINUX de DEV-COOLS), 
 
 Essai (QEMU) : dossier <code>C:\MACTEST</code>, Entrée sur BONJOURX (x86-64) puis sur BONJOURA (arm64).
 
+<b>Corrigé (demande 257) : un fichier .ASM s'ouvre dans Assembler Developer.</b> Dans les associations intégrées, .ASM figurait sur la ligne de Pascal Developer, avant celle d'Assembler Developer : Entrée ou un double-clic sur un source 8086 / 80386 (MASM, ML) ouvrait Pascal Developer. Assembler Developer passe maintenant en premier pour .ASM ; Pascal Developer reste le second choix s'il est absent. Un NC.EXT déjà écrit qui associe <code>asm:</code> à PASDEV garde la priorité : il suffit d'y retirer la ligne (Commandes → Éditer le fichier des extensions). Essayé dans OS2-Zero (QEMU) : <code>NC /GUI</code> dans C:\ASMT, Entrée sur ESSAI.ASM ouvre Assembler Developer (Intel 8086 (MS-DOS)).
+
 ## Grep pour OS2Zero (APPS/ZGREP.PAS)
 
 

@@ -3717,6 +3717,15 @@ table ASCII, mots de passe), Macros (macros.xml) et SFTP. Connexion
 rapide : utilisateur@serveur:port puis Entree. Fichiers dans C:\RESEAU\
 (knownhosts.txt commun avec le Client FTP). TCPIP32.DLL : select
 (ordinal 12) et bsdselect (ordinal 32).
+Corrige (demandes 248 et 248B) : les boites Nouvelle session SSH et
+Configuration du Client SSH restaient grises (champs, etiquettes et
+cases invisibles dans les cadres). Les controles sont crees avec
+HWND_BOTTOM : le cadre de groupe, cree d'abord, etait au-dessus des
+champs, et PMWIN excluait son rectangle de leur dessin (affichage sans
+eclairs). PMWIN.DLL tient maintenant les cadres de groupe et les cadres
+creux pour transparents : ils ne cachent plus les controles places sous
+eux et ne prennent plus les clics (un clic dans un champ lui donne le
+focus). Captures : SSHCLI_NOUVELLE_SESSION.PNG, SSHCLI_CONFIGURATION.PNG.
   OS2PC APPS\SSHCLI.PAS                     -> SSHCLI.EXE
 
 Connexion Bureau a distance (MSTSC.EXE, dossier Outils reseau)
@@ -4213,6 +4222,41 @@ l'etat est le fichier SSHSRV.STA du dossier des donnees.
 Corrige (demande 224) : quand le serveur ne pouvait pas demarrer (cle
 d'hote illisible, port deja pris, TCP/IP absent), la fenetre affichait
 quand meme "En marche" ; elle affiche maintenant "Arrete" et la raison.
+Corrige (demande 249) : BP, TURBO, TC (et QP, TD, CV, EDIT...) ne
+s'affichaient pas dans une session SSH : ils ecrivent l'ecran par
+VIOCALLS (VioWrtCellStr), que le terminal ne voyait pas. VIOCALLS
+signale maintenant chaque zone ecrite au noyau (KrnSesCtl 31 ; 32 pour
+le curseur cache ou visible), qui la recopie sur le terminal de la
+session (SSH ou console serie COM1) : ecran secondaire du terminal
+(ESC[?1049h) tant que le programme tourne, positions absolues, couleurs
+ANSI, UTF-8 ; a la fin, l'ecran d'avant revient (ESC[?1049l). Touches :
+ESC + lettre donne Alt+lettre, et les modificateurs xterm (ESC[1;3S,
+ESC[15;5~...) donnent Alt+F4, Ctrl+F5... comme en plein ecran. Essaye
+avec OpenSSH : bp, F10, Echap, Alt+X ; turbo, tc, qp, td, cv, edit.
+Limites de cette version (levees par la demande 258) : ecran de
+80 x 25, pas de souris.
+Corrige (demande 258) : taille du terminal, souris, menu systeme et
+invite. SSHSRV donne au noyau la taille de la fenetre du client
+(pty-req, puis window-change : KrnSesCtl 33) ; l'ecran de la session la
+prend (de 80 x 25 a 160 x 64) et VioGetMode la rend (KrnSesCtl 34) :
+BP, TURBO, TC, QP, TD, CV et EDIT occupent toute la fenetre du client.
+Un changement pendant un programme plein ecran vaut a la fin de ce
+programme. Souris : MOUCALLS demande au noyau le suivi de la souris du
+terminal (KrnSesCtl 35 : ESC[?1000h, 1002h, 1006h) et lit les clics,
+deplacements et crans de molette qu'il decode (ESC[<b;x;yM/m, ESC[M ;
+KrnSesCtl 36) ; le suivi s'arrete a la fin du programme. Le caractere
+F0h ("=" a trois traits du menu systeme de BP et de TC) est envoye
+selon la page 437 de la police du VGA (U+2261) : B0h-FFh suivent la
+page 437, 80h-AFh (lettres accentuees) la page 850. Apres QP (ou tout
+programme plein ecran), le curseur de la console est remis la ou il
+etait avant le programme : l'invite ne remonte plus d'une ligne.
+Essaye avec OpenSSH a 120 x 40 : bp occupe 120 x 40, un clic ouvre le
+menu Fichier ; qp, puis Alt+F4 : invite a la bonne ligne ; tc a
+100 x 30 (clic sur le menu systeme), turbo a 132 x 50 apres
+agrandissement. La console de la session (sortie de CMD.EXE) defile
+a la hauteur du terminal : la ligne du haut de CMD.EXE ne se redessine
+plus au milieu d'un terminal de plus de 25 lignes une fois l'ecran
+plein. La console serie COM1 reste en 80 x 25.
 
 Serveur FTP (FTPSRV.EXE, dossier Outils reseau)
 -----------------------------------------------
@@ -8332,6 +8376,32 @@ gettimeofday, exit). __PAGEZERO reduit a 4 Ko, segments __TEXT a
 __APPLE__, __MACH__, __x86_64__ (ni __linux__ ni __unix__). Sous
 OS2-Zero, la couche macOS MACHORUN.EXE execute le programme. Exemple
 C:\TCPP\MACOS.CPP.
+Nouveau (demande 254) : cible macOS ARM. CPPC /T:MACOSARM64 (aussi
+/T:MACARM64, /T:ARM64) ecrit un executable Mach-O 64 bits arm64 pour les
+Mac a processeur Apple (M1 et suivants), en mode console, sans
+extension, signe ad hoc (macOS refuse un programme arm64 non signe).
+CPPC traduit son code 80386 en instructions AArch64 ; meme bibliotheque,
+memes appels systeme (SVC #80h), meme modele que /T:MACOS64. sin, cos,
+tan, atan, exp et log sont calcules en C++ (pas de x87 sur ARM). Macros
+__APPLE__, __MACH__, __aarch64__, __arm64__. MACHORUN.EXE l'execute
+aussi sous OS2-Zero. Exemple C:\TCPP\MACARM.CPP. Un programme telecharge
+sur un Mac garde l'attribut de quarantaine : xattr -d
+com.apple.quarantine programme. Pas d'essai sur un vrai Mac.
+Nouveau (demande 263) : cible Android ARM64. CPPC /T:ANDROID64 (aussi
+/T:ANDROIDARM64, /T:ANDROID, /T:AARCH64LINUX) ecrit un executable
+Android ARM64 en mode console, sans extension : ELF 64 bits aarch64,
+PIE statique (Android 5.0 et plus, note .note.android.ident API 21). Le
+code est celui de /T:MACOSARM64 (code 80386 traduit en AArch64) ; les
+appels systeme sont ceux de Linux aarch64 (SVC #0, numero dans X8 ;
+open, unlink, access et rename passent par openat, unlinkat, faccessat
+et renameat). Macros __ANDROID__, __ANDROID_API__, __linux__,
+__aarch64__. Sur l'appareil : adb push ANDROID /data/local/tmp/, adb
+shell chmod 755 /data/local/tmp/ANDROID, puis adb shell
+/data/local/tmp/ANDROID 10 20 30. Sous OS2-Zero : MACHORUN ANDROID 10 20
+30 (taper le nom seul ne suffit pas : le noyau confie un ELF a ELFRUN,
+qui refuse aarch64). Exemple C:\TCPP\ANDROID.CPP. Verifie par file,
+readelf, llvm-objdump et qemu-aarch64 sous Linux ; aucun appareil
+Android n'etait disponible pour les essais.
 
 C++ Developer (CPPDEV.EXE, dossier Developer Kit)
 -------------------------------------------------
@@ -8356,6 +8426,16 @@ Nouveau (demande 241) : Projet -> Cible (et les Options du compilateur,
 Cible=MACOS64 dans un projet .CPJ) propose macOS 64 bits (Mach-O
 x86-64) : F9 compile par CPPC /T:MACOS64 un programme sans extension ;
 Ctrl+F9 le lance dans une fenetre par la couche macOS MACHORUN.
+Nouveau (demande 254) : Projet -> Cible (et une troisieme rangee dans les
+Options du compilateur, Cible=MACOSARM64 dans un projet .CPJ) propose
+macOS 64 bits ARM (Mach-O arm64) : F9 compile par CPPC /T:MACOSARM64,
+Ctrl+F9 le lance aussi par MACHORUN.
+Nouveau (demande 262) : Projet -> Cible (et les Options du compilateur,
+Cible=ANDROID64 dans un projet .CPJ) propose Android ARM64 (ELF
+aarch64) : F9 compile par CPPC /T:ANDROID64 (demande 263) un programme
+sans extension, Ctrl+F9 le lance par MACHORUN ; sans MACHORUN.EXE, une
+boite explique comment le copier sur l'appareil (adb push). CPPDEV
+/TEST : 79 essais.
 
 RUSTC (RUSTC.EXE, compilateur Rust, dossier Developer Kit)
 ---------------------------------------------------------
@@ -8943,6 +9023,23 @@ macOS MACHORUN.EXE (MACHORUN programme arguments). Pas de debogueur.
 Aide, rubrique Programmes macOS. Exemple C:\TCPP\MACOS.CPP ; CIBLE.CPP
 reconnait aussi macOS. TC /TEST compile aussi pour macOS et verifie la
 signature Mach-O du fichier (et l'execute si MACHORUN.EXE est la).
+Nouveau (demande 254) : cible macOS 64 bits ARM. Options -> Application
+propose macOS 64 bits ARM (Mach-O arm64, CPPC /T:MACOSARM64) pour les
+Mac a processeur Apple : programme sans extension, signe ad hoc ;
+Executer (Ctrl+F9) le lance par MACHORUN.EXE. Aide, rubrique Programmes
+macOS. Exemple C:\TCPP\MACARM.CPP ; CIBLE.CPP reconnait aussi cette
+cible. TC /TEST compile pour les deux cibles macOS et verifie le
+processeur inscrit dans l'en-tete (x86-64 ou arm64).
+Nouveau (demande 262) : cible Android ARM64. Options -> Application
+propose Android ARM64 (ELF aarch64, CPPC /T:ANDROID64 de la demande
+263) : programme sans extension pour Android 5.0 et plus, cible gardee
+dans la configuration et rappelee dans la barre d'etat. Executer
+(Ctrl+F9) le lance par MACHORUN.EXE ; sans lui, un message explique
+adb push NOM /data/local/tmp/. Pas de debogueur. Aide, rubrique
+Programmes Android. Exemple C:\TCPP\ANDROID.CPP ; CIBLE.CPP reconnait
+aussi cette cible. TC /TEST compile pour Android, verifie l'en-tete ELF
+(ELFCLASS64, ET_DYN, machine 183) et l'execute par MACHORUN (89 essais
+reussis dans QEMU). Pas d'appareil Android pour les essais.
 
 Boreal Pascal (BP.EXE, dossier Developer Kit)
 ---------------------------------------------
@@ -8964,9 +9061,9 @@ tout Zero Turbo Pascal et ajoute :
     MonsterBook (262 fichiers, 212983 lignes) donne 38140 symboles et
     294281 references en 21 secondes ;
   - Compiler -> Cible : OS/2 PE, OS/2 LX, MS-DOS mode reel (-CD :
-    demande l'OS2PC hote, construit par Free Pascal ; OS2PC.EXE
-    d'OS2-Zero n'a pas le moteur DOS 16 bits, BP le dit et ne lance pas
-    la compilation), mode protege (-CP, symbole DPMI), Windows 3.0, Win32 ;
+    depuis la demande 255, compile par OS2PC.EXE d'OS2-Zero, unites,
+    {$L}, Overlay et fichier .OVR ; Ctrl+F9 le lance dans la machine
+    virtuelle DOS), mode protege (-CP, symbole DPMI), Windows 3.0, Win32 ;
   - les programmes a unites : OS2PC ne compile pas les unites d'un
     projet ; BP les reunit dans un seul source (BP$$$.PAS) et ramene
     chaque message d'erreur a la ligne de son unite ;
@@ -9055,6 +9152,46 @@ et ses 7 fichiers objets mais fait 2,2 Mo de code (il faudrait les
 recouvrements de Borland Pascal) ; PC.EXE (compilateur Pascal de
 MonsterBook, 88 unites) tourne dans une Fenetre DOS d'OS2-Zero. Les
 objets ne sont pas encore acceptes par la cible -CD.
+Corrige (demande 255) : les recouvrements existent maintenant (voir
+"MonsterBook compile pour MS-DOS dans OS2-Zero").
+
+OS2PC : MonsterBook compile pour MS-DOS dans OS2-Zero (demande 255)
+-------------------------------------------------------------------
+Corrige : OS2PC.EXE d'OS2-Zero compile maintenant la cible MS-DOS 16
+bits (-CD) comme l'OS2PC hote, avec les memes fichiers produits : ses
+tables, autrefois statiques (trop grosses pour OS2-Zero), sont prises
+dans le tas, et les unites integrees (SYSTEM, CRT, DOS...) sont dans
+OS2PC.EXE. Boreal Pascal, Zero Turbo Pascal et Pascal Developer ne
+refusent plus cette cible : le programme MS-DOS est compile (unites du
+repertoire du source, {$I}, {$L}) et Ctrl+F9 le lance dans la machine
+virtuelle DOS. Boreal Pascal reprend les symboles conditionnels du BP.TP
+de Borland Pascal range avec le source.
+Nouveau : gestionnaire de recouvrements. Les unites {$O+} nommees par
+{$O Unite} vont dans PROG.OVR, chargees a la demande dans un tampon ;
+comme Borland Pascal, un recouvrement actif peut etre retire (ses
+adresses de retour sont remplacees par des relais qui le rechargent).
+Corriges en meme temps : routines Near appelees par un CALL proche,
+@VarProc (valeur de la variable procedurale), routines Assembler sans
+cadre, WORD PTR explicite devant un champ d'un octet, ensembles de la
+taille de Borland Pascal, Single/Double/Extended/Comp acceptes.
+MonsterBook : MB.EXE (430480 octets) et MB.OVR (110 segments) ; dans
+DOSBox, l'assistant de configuration et le bureau fonctionnent comme le
+MonsterBook compile par Borland Pascal ; dans OS2-Zero aussi, jusqu'au
+test de vitesse du processeur, ou le MonsterBook d'origine s'arrete de
+meme. Limites : code moins compact que celui de Borland Pascal (environ
+70 Ko de memoire libre au lieu de 300 Ko), objets refuses par -CD.
+
+Sessions DOS : police chargee par le programme (corrige, demande 255)
+----------------------------------------------------------------------
+Un programme DOS qui redessine des caracteres de la carte EGA/VGA
+(cadres, ombres, coches : MonsterBook) les voit maintenant dans sa
+session plein ecran : la machine virtuelle sert INT 10h AH=11h (AL=00h
+et 10h : police du programme ; 01h, 02h, 04h, 11h, 12h, 14h : police de
+la carte) et garde aussi une police ecrite directement dans le plan 2
+par les ports du VGA. Elle est remise a chaque retour a la session ;
+les autres sessions retrouvent la police d'OS2-Zero. Limites : une
+seule police (bloc 0), pas de passage en 43 ou 50 lignes, et une
+Fenetre DOS de Presentation Manager garde la police d'OS2-Zero.
 
 OS2PC : cible ARM pour Linux et le Raspberry Pi (nouveau, demande 213)
 ----------------------------------------------------------------------
@@ -9664,6 +9801,50 @@ OS2PC ecrit maintenant les programmes macOS et Linux (-CMACOS64,
 -CLINUX32, -CLINUX64, -CARM) sans extension, comme sous ces systemes :
 OS2PC -CMACOS64 58MACOS.PAS donne 58MACOS (et non plus 58MACOS.EXE).
 
+OS2PC : cible macOS 64 bits ARM (nouveau, demandes 253 et 254)
+--------------------------------------------------------------
+OS2PC -CMACOSARM64 (aussi -CMACARM64) produit un executable Mach-O 64
+bits arm64 pour les Mac a processeur Apple, en mode console, sans
+extension, signe ad hoc (SuperBlob et CodeDirectory, SHA-256 de chaque
+page de 4 Ko). Le code est d'abord produit en ARM 32 bits (comme -CARM),
+puis traduit en A64 ; les adresses de 32 bits du programme sont des
+deplacements dans une fenetre de 4 Go (MH_PIE au-dessus d'une page zero
+de 4 Go, exigee par macOS arm64). Appels systeme BSD par SVC #80h.
+Symboles DARWIN, MACOS, MACOS64, UNIX, CPUAARCH64, CPUARM64, CPU64.
+  OS2PC -CMACOSARM64 C:\PASCAL\59MACARM.PAS D:\A59
+  MACHORUN D:\A59 un deux                   (code de sortie 2)
+Boreal Pascal, Zero Turbo Pascal et Pascal Developer : Compiler, Cible,
+macOS 64 bits ARM ; Ctrl+F9 le fait executer par MACHORUN.EXE. Nouvel
+exemple de Pascal Developer : C:\PASCAL\59MACARM.PAS (59 exemples).
+Verifie par les outils de LLVM et execute par MACHORUN et par un banc
+d'essai sous Linux (qemu-aarch64) ; pas d'essai sur un vrai Mac.
+
+OS2PC : cible Android ARM64 (nouveau, demandes 264 et 259)
+----------------------------------------------------------
+OS2PC -CANDROID64 (aussi -CANDROIDARM64, -CAARCH64 et -CLINUXARM64,
+demande 264) produit un executable ELF 64 bits aarch64 pour Android (et
+Linux ARM64) en mode console : lie statiquement, independant de la
+position (PIE, comme l'exige Android), sans extension. Le code est celui
+de -CMACOSARM64 (ARM 32 bits traduit en A64, fenetre de 4 Go basee sur
+le registre x27) ; les appels systeme sont ceux de Linux (SVC #0, numero
+dans X8). Symboles LINUX, ANDROID, UNIX, CPUAARCH64, CPUARM64, CPU64.
+Sur un telephone (debogage USB actif, outil adb sur l'ordinateur) :
+  adb push 60ANDROI /data/local/tmp/
+  adb shell chmod 755 /data/local/tmp/60ANDROI
+  adb shell /data/local/tmp/60ANDROI un deux
+Dans OS2-Zero, le noyau confie un ELF aarch64 a MACHORUN.EXE, dont le
+processeur AArch64 execute aussi les programmes Linux ARM64 :
+  OS2PC -CANDROID64 C:\PASCAL\60ANDROI.PAS D:\D60
+  D:\D60 un deux                            (code de sortie 2)
+Boreal Pascal (demande 259), Zero Turbo Pascal et Pascal Developer :
+Compiler, Cible, Android ARM64 ; Ctrl+F9 fait executer le programme par
+MACHORUN.EXE (sans lui, un message dit de le copier sur l'appareil par
+adb push). Nouvel exemple de Pascal Developer : C:\PASCAL\60ANDROI.PAS
+(60 exemples). Verifie par readelf et llvm-objdump, execute sous Linux
+par qemu-aarch64 (sorties identiques a celles de -CLINUX64 sur les
+exemples) et dans OS2-Zero par MACHORUN ; pas d'essai sur un vrai
+telephone Android, faute d'appareil.
+
 Pascal Developer : choix de la cible (nouveau, demande 243)
 -----------------------------------------------------------
 Menu Compiler, Cible... : une boite a boutons radio choisit le programme
@@ -9675,9 +9856,9 @@ PASDEV.INI (a cote de PASDEV.EXE, sinon D:\PASDEV.INI). Les programmes
 Linux et macOS sont ecrits sans extension. Ctrl+F9 lance le programme
 dans une fenetre de console OS/2 : ELFRUN pour Linux, MACHORUN pour
 macOS ; un programme Linux ARM ne s'execute pas dans OS2-Zero (un
-message le dit). La cible MS-DOS 16 bits est refusee avec un message,
-comme dans Boreal Pascal : OS2PC.EXE d'OS2-Zero n'a pas le moteur DOS 16
-bits de l'OS2PC hote. Le debogueur (F7, F8,
+message le dit). La cible MS-DOS 16 bits est compilee par OS2PC.EXE
+d'OS2-Zero depuis la demande 255 (avant, elle etait refusee avec un
+message). Le debogueur (F7, F8,
 F4, Alt+F4) ne suit que les programmes OS/2 PE : ses commandes sont
 grisees pour les autres cibles. Le bouton Aide de la boite decrit chaque
 cible.
@@ -9723,3 +9904,76 @@ moins d'une a deux secondes dans QEMU).
   MACHORUN /ARCH:ARM64 programme   MACHORUN /ARCH:X86_64 programme
   OS2PC MACHORUN.PAS                        -> MACHORUN.EXE
 Voir la page Compatibilite et virtualisation du wiki (Programmes macOS).
+Nouveau (demande 262) : MACHORUN execute aussi les programmes ELF 64
+bits aarch64 statiques de Linux et d'Android (ET_EXEC, ou PIE place en
+400000h avec ses relogements R_AARCH64_RELATIVE ; un programme dynamique
+est refuse), comme ceux de CPPC /T:ANDROID64 (demande 263) : pile de
+Linux (argc, argv, envp, auxv) et appels systeme de Linux aarch64 (SVC
+#0, numero dans X8 : read, write, openat, close, lseek, newfstatat,
+getdents64, unlinkat, renameat, faccessat, ioctl, brk, mmap,
+clock_gettime, nanosleep, uname, exit...). MACHORUN /INFO decrit aussi un
+ELF. Le noyau confie toujours un ELF a ELFRUN : taper MACHORUN programme.
+Corrige (demandes 259 et 264) : le noyau confie maintenant un ELF
+aarch64 a MACHORUN (les ELF i386 et x86-64 restent a ELFRUN) ; taper le
+nom du programme suffit.
+
+WEBSRV /? : aide de la ligne de commande (nouveau, demande 250)
+-------------------------------------------------------------
+WEBSRV /? (aussi /H, /AIDE, -h, --help) affiche en texte l'aide du Serveur
+Web : /START, /STOP, /STATUS, /RELOAD, /SERVICE, /PSP, /PSPOUT, /SITE,
+/DELSITE, /AUDIT, /DBTEST, avec des exemples. Avant, /? ouvrait la console
+de Presentation Manager, et rien ne s'affichait dans une session SSH.
+HELP WEBSRV de CMD.EXE donne la meme aide.
+
+CMD.EXE : %ERRORLEVEL% dans un fichier .CMD (corrige, demande 252)
+----------------------------------------------------------------
+Dans un fichier de commandes, %ERRORLEVEL% etait remplace par une chaine
+vide ; il donne maintenant le code de retour du dernier programme, comme a
+l'invite (une variable d'environnement de ce nom garde la priorite).
+
+Bash : cat ecrit les octets tels quels (corrige, demande 252)
+-----------------------------------------------------------
+Quand sa sortie est un fichier ou un tube, la commande cat de Bash ecrit
+exactement les octets lus (une fin de ligne LF reste LF) ; elle ajoutait
+un CR devant chaque LF. A l'ecran, rien ne change.
+
+Explorateur OS2-Zero : molette de la souris (corrige, demande 256)
+----------------------------------------------------------------
+La molette fait defiler le panneau sous le pointeur : le contenu du
+dossier (trois lignes par cran en Details, une rangee en Grandes icones)
+ou l'arbre Tous les dossiers. Avant, elle ne faisait rien.
+
+Fichiers .ASM : Assembler Developer (corrige, demande 257)
+--------------------------------------------------------
+Un double-clic sur un .ASM dans l'Explorateur, ou Entree dans North
+Commander, ouvre Assembler Developer (8086 avec MASM, 80386 avec ML) et
+non plus Pascal Developer, qui ne reste que le second choix.
+
+PHP Developer (dossier Developer Kit, demande 251)
+--------------------------------------------------
+PHP Developer (PHPDEV.EXE, APPS/PHPDEV.PAS) est l'environnement de
+developpement PHP d'OS2-Zero, avec les menus et l'apparence d'OS/2 :
+plusieurs fenetres d'edition (Fenetre, Cascade, Mosaique), coloration du
+PHP (mots reserves, fonctions, variables, chaines, heredoc et nowdoc,
+commentaires, <?php ?>), du HTML autour (balises, attributs, entites,
+<script>, <style>) et des gabarits Smarty (.tpl : {$var}, {if},
+{foreach}, {* *}) et Twig (.twig, .twi sur le CD-ROM : {{ }}, {% %},
+{# #}, filtres |). L'EDI n'a pas d'interprete : il execute les scripts
+par le PHP du Serveur Web, WEBSRV /PSP fichier.php [requete], sans geler
+le bureau (F5 ou Ctrl+F9) ; Ctrl+F5 montre le resultat HTML dans une
+fenetre (WEBSRV /PSPOUT) ; Ctrl+R : requete ($_GET, ex. a=6&b=7) ;
+Ctrl+E : evaluer une ligne de PHP. Un double-clic sur "*** compilation :
+... (ligne N)" ou "*** erreur ligne N : ..." place le curseur sur la
+ligne N. Les gabarits Smarty et Twig sont colores et edites mais pas
+executes (le Serveur Web n'a pas de moteur de gabarits). Outils : etat,
+console et analyse de la securite du Serveur Web, version du PHP.
+WEBSRV /PSP rend maintenant le code de sortie 1 si la page a une erreur.
+Fichier, Exemples ouvre C:\PHP. PHPDEV /TEST : essais internes sur COM1.
+  OS2PC APPS\PHPDEV.PAS                     -> PHPDEV.EXE
+
+CMD /C et CMD /K : guillemets et code de retour (corrige)
+------------------------------------------------------
+La commande qui suit /C ou /K est prise telle qu'elle a ete tapee, avec
+ses guillemets : CMD /C ECHO "a=6&b=7" ne coupe plus au &, et
+CMD /C "ECHO x & ECHO y" execute les deux commandes. CMD /C rend le code
+de retour de la commande (%ERRORLEVEL% apres CMD /C PROG).

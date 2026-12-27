@@ -50,6 +50,18 @@ Library MOUCALLS;
   deplacements sans bouton) laissait son masque a PM : de retour au
   bureau, le pointeur n'avancait plus que par saccades.
 
+  Souris d'un terminal (demande 258) : dans une session SSH (ou la
+  console serie COM1) qui n'est pas au premier plan (KrnSesCtl 9 rend 2),
+  MouOpen marche meme sans souris PS/2 et demande au noyau le suivi de la
+  souris du terminal (KrnSesCtl 35 : ESC[?1000h, 1002h, 1006h envoyes au
+  client) ; le dernier MouClose de la session (ou la fin du programme,
+  cote noyau) l'arrete. Poll lit alors les evenements decodes par le
+  noyau (KrnSesCtl 36 : ligne, colonne, boutons, molette ; sequences
+  ESC[<b;x;yM/m et X10 ESC[M) au lieu des paquets PS/2 ; le pointeur
+  n'est pas dessine (le terminal montre le sien). L'ecran a la taille de
+  la session (KrnSesCtl 34 : jusqu'a 160 x 64 en SSH, 80 x 25 ailleurs)
+  au lieu de 80 x 25 fixes. Avant, il n'y avait pas de souris par SSH.
+
   Convention _System (comme DOSCALLS.DLL) : valeurs de 32 bits, pointeurs
   lineaires. Un pointeur vers une valeur simple (pcButtons, pfsEvents,
   pfWait...) designe un LongInt ; les structures gardent leur
@@ -129,8 +141,6 @@ Const
   ERROR_MOUSE_DEREGISTER   = 416;
 
   ScrBase   = $000B8000;
-  NCols     = 80;
-  NRows     = 25;
   MaxH      = 64;              { handles (ouvertures) }
   QMax      = 64;              { evenements en file }
   MaxSes    = 16;              { sessions du noyau }
@@ -203,6 +213,7 @@ Var
   Prm       : Array[0..7] Of LongInt;
 
   Pk        : Array[0..3] Of LongInt;
+  Dummy     : LongInt;
   GrW, GrH  : LongInt;                   { mode graphique : pels (0 : texte) }
   InfoK     : Array[0..3] Of LongInt;
   FailName  : Array[0..63] Of Byte;
@@ -230,12 +241,43 @@ Var
 Function KrnMouRead(P : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnMouRead';
 Function KrnMouInfo(P : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnMouInfo';
 Function KSleep(Ms : LongInt) : LongInt; External 'DOSCALLS' Name 'Sleep';
+Function KGetTickCount : LongInt; External 'DOSCALLS' Name 'GetTickCount';
 Function KGetCurrentProcessId : LongInt; External 'DOSCALLS' Name 'GetCurrentProcessId';
 Function KrnMonIo(Dev, Op, P : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnMonIo';
 Function KrnSesCtl(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
 Function DosLoadModule(PFail, CbFail, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
 Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
 Function VioGetMode(PMode, Hvio : LongInt) : LongInt; External 'VIOCALLS';
+
+{ ecran de la session : 80 x 25, ou la taille de son terminal (session
+  SSH, demande 258 : KrnSesCtl 34) }
+Function ScrGeo : LongInt;
+Var G, R, C : LongInt;
+Begin
+  G := KrnSesCtl(34, 0, 0);
+  R := (G Shr 16) And $FFFF; C := G And $FFFF;
+  If (R < 25) Or (R > 255) Or (C < 80) Or (C > 255) Then G := (25 Shl 16) Or 80;
+  ScrGeo := G;
+End;
+
+Function NCols : LongInt;
+Begin
+  NCols := ScrGeo And $FFFF;
+End;
+
+Function NRows : LongInt;
+Begin
+  NRows := (ScrGeo Shr 16) And $FFFF;
+End;
+
+{ la souris de l'appelant est-elle celle d'un terminal (demande 258) ?
+  Session SSH ou console serie COM1 qui n'est pas au premier plan
+  (KrnSesCtl 9 rend 2) : les evenements viennent des sequences de la
+  souris du terminal (KrnSesCtl 36), pas de la souris PS/2 }
+Function TermSes : Boolean;
+Begin
+  TermSes := KrnSesCtl(9, 0, 0) = 2;
+End;
 
 { ==================================================================== }
 { Partie 3 - Utilitaires                                               }
@@ -503,6 +545,8 @@ Function PtrVisible : Boolean;
 Var R, C : LongInt; V : Boolean;
 Begin
   V := (SesOpen > 0) And DrawOn And ((DevStatus And MOUSE_DISABLED) = 0);
+  { terminal : son propre pointeur suffit (demande 258) }
+  If V And TermSes Then V := False;
   If V And ExclOn Then
   Begin
     R := CurRow; C := CurCol;
@@ -674,12 +718,66 @@ Begin
   VBoxAbs := True;
 End;
 
+{ evenements de la souris du terminal de la session (demande 258) :
+  KrnSesCtl 36 rend ligne, colonne (caracteres), boutons (bit 0 gauche,
+  1 droit, 2 milieu) et molette (-1 haut, 1 bas) ; meme file et memes
+  bits d'evenement que la souris PS/2 }
+Procedure TermPoll;
+Var Ev : Array[0..3] Of LongInt; B, T, Fs, Px, Py, OldR, OldC, N : LongInt; Moved : Boolean;
+Begin
+  ModeCheck;
+  OldR := CurRow; OldC := CurCol;
+  N := 0;
+  While (N < 64) And (KrnSesCtl(36, 0, LongInt(@Ev)) = 1) Do
+  Begin
+    Inc(N);
+    T := KGetTickCount;
+    Px := PosX; Py := PosY;
+    PosY := RowPos(Ev[0]); PosX := ColPos(Ev[1]);
+    ClampPos;
+    B := Ev[2] And 7;
+    Moved := (PosX <> Px) Or (PosY <> Py);
+    Fs := 0;
+    If Ev[3] = 0 Then
+    Begin
+      If Moved Then
+      Begin
+        If B = 0 Then Fs := $01;
+        If (B And 1) <> 0 Then Fs := Fs Or $02;
+        If (B And 2) <> 0 Then Fs := Fs Or $08;
+        If (B And 4) <> 0 Then Fs := Fs Or $20;
+      End
+      Else
+      Begin
+        If (B And 1) <> 0 Then Fs := Fs Or $04;
+        If (B And 2) <> 0 Then Fs := Fs Or $10;
+        If (B And 4) <> 0 Then Fs := Fs Or $40;
+      End;
+      If SesOpen > 0 Then
+        If ((Fs And EvMask) <> 0) Or ((Fs = 0) And (B <> Buttons) And (EvMask <> 0)) Then
+          Enqueue(Fs, T, CurRow, CurCol);
+      Buttons := B;
+    End
+    Else If (SesOpen > 0) And ((EvMask And $0300) <> 0) Then
+    Begin
+      If Ev[3] < 0 Then Enqueue($0100, T, CurRow, CurCol) Else Enqueue($0200, T, CurRow, CurCol);
+    End;
+  End;
+  If (CurRow <> OldR) Or (CurCol <> OldC) Then Refresh;
+End;
+
 { Traiter les paquets en attente dans le noyau }
 Procedure Poll;
 Var Dx, Dy, B, T, Fs, OldR, OldC, Ax, Ay, Px, Py, Wz, K : LongInt; Moved : Boolean;
 Begin
   { souris arrivee depuis (souris rendue par le Serveur Bureau a distance) }
   SesSelect;
+  { session a terminal (SSH, COM1) : la souris du terminal (demande 258) }
+  If TermSes Then
+  Begin
+    TermPoll;
+    Exit;
+  End;
   If Not Present Then Present := KrnMouInfo(LongInt(@InfoK)) <> 0;
   If Not Present Then Exit;
   { la file du noyau est commune a toutes les sessions : un programme
@@ -819,7 +917,7 @@ End;
   pszDvrName : pilote de dessin du pointeur ("POINTER$") ou 0 ;
   *phmou <- handle }
 Function MouOpen(PDrv, PHmou : LongInt) : LongInt;
-Var R, I, F, R0, C0 : LongInt; S : String; Alone : Boolean;
+Var R, I, F, R0, C0 : LongInt; S : String; Alone, Ts : Boolean;
 Begin
   If Hooked(MB_OPEN, 2, PDrv, PHmou, 0) Then
   Begin
@@ -829,8 +927,10 @@ Begin
   R := NO_ERROR;
   S := GetZ(PDrv);
   If Not Present Then Present := KrnMouInfo(LongInt(@InfoK)) <> 0;
+  { session a terminal : la souris du terminal, meme sans souris PS/2 }
+  Ts := TermSes;
   If PHmou = 0 Then R := ERROR_MOUSE_INV_PARMS
-  Else If Not Present Then R := ERROR_MOUSE_NO_DEVICE
+  Else If Not Present And Not Ts Then R := ERROR_MOUSE_NO_DEVICE
   Else If (S <> '') And (S <> 'POINTER$') Then R := ERROR_MOUSE_INV_MODULE
   Else
   Begin
@@ -882,6 +982,9 @@ Begin
       End;
       Inc(OpenCount);
       WrL(PHmou, F);
+      { terminal : suivi de la souris (ESC[?1000h, 1002h, 1006h), arrete a
+        la derniere fermeture ou a la fin du programme (demande 258) }
+      If Ts Then Dummy := KrnSesCtl(35, 1, 0);
     End;
   End;
   MouOpen := R;
@@ -910,6 +1013,7 @@ Begin
     Begin
       HidePtr;
       DrawOn := False;
+      If TermSes Then Dummy := KrnSesCtl(35, 0, 0);
     End;
   End;
   MouClose := R;

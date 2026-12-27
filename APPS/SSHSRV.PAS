@@ -61,6 +61,14 @@ Program SshSrv;
   25 a 29 : ecran traduit en sequences ANSI et UTF-8, touches du client
   rendues au clavier de la session) ; "ssh hote commande" lance CMD.EXE
   /C commande (ou BASH.EXE -c "commande", ZPSHELL.EXE -Command).
+  Taille de la fenetre (demande 258) : les colonnes et lignes de pty-req
+  sont donnees au noyau avant la creation de la session (KrnSesCtl 33,
+  -1), celles de window-change pendant (KrnSesCtl 33, pseudo-terminal) ;
+  l'ecran de la session prend cette taille (80 x 25 a 160 x 64 ; un
+  terminal plus petit reste en 80 x 25, un changement pendant un
+  programme plein ecran vaut a la fin de ce programme). BP, TURBO, TC,
+  QP, TD, CV et EDIT occupent ainsi toute la fenetre du client, et la
+  souris du client (suivi xterm, active par MOUCALLS) leur parvient.
 
   Interpreteur de commandes (Options -> Interpreteur de commandes...) :
   une boite grise a boutons radio choisit le programme lance pour toute
@@ -5571,6 +5579,13 @@ End;
 { programme de la session : le champ "Programme libre" (Parametres,
   Shell= de SSHSRV.CFG) l'emporte s'il est rempli ; sinon
   l'interpreteur choisi (Options -> Interpreteur de commandes, ShTab) }
+{ taille annoncee par le client (lignes ou colonnes), 0 a 1000 }
+Function TermSz(N : LongInt) : LongInt;
+Begin
+  If (N < 0) Or (N > 1000) Then N := 0;
+  TermSz := N;
+End;
+
 Function StartProg(Cmd : String) : Boolean;
 Var L, Sh, F : String; I : LongInt;
 Begin
@@ -5598,6 +5613,10 @@ Begin
     End
     Else L := ShTab[I].Exe + ' ' + ShellSubst(ShTab[I].Exec, Cmd);
   End;
+  { taille de la fenetre du client (pty-req) pour l'ecran de la session :
+    les programmes plein ecran (BP, TURBO, EDIT...) l'occupent toute
+    (KrnSesCtl 33, demande 258) }
+  If PtyReq Then Dummy := KSesCtl(33, -1, (TermSz(TermRows) Shl 16) Or TermSz(TermCols));
   {$ELSE}
   L := Cmd;
   {$ENDIF}
@@ -5647,6 +5666,11 @@ Begin
   Else If Typ = 'window-change' Then
   Begin
     TermCols := GU32; TermRows := GU32;
+    {$IFDEF OS2PC}
+    { nouvelle taille de la fenetre du client : ecran de la session (des
+      la fin du programme plein ecran en cours ; demande 258) }
+    If PtyOn And (PtyH >= 0) Then Dummy := KSesCtl(33, PtyH, (TermSz(TermRows) Shl 16) Or TermSz(TermCols));
+    {$ENDIF}
     Ok := True;
   End;
   { env, subsystem (sftp), x11-req, auth-agent-req, signal... : refuses }
@@ -8600,7 +8624,7 @@ Begin
   ArCmd('B|12|326|296|68|O|Sortie (serveur -> client)|KrnSesCtl 26 : '#130'cran de la session|-> diff'#130're' +
     'nces -> ANSI + UTF-8|-> CHANNEL_DATA (dans la fen'#136'tre)');
   ArCmd('B|324|326|296|68|O|Entr'#130'e (client -> serveur)|CHANNEL_DATA -> s'#130'quences ANSI,|fl'#138'ches, F1-' +
-    'F12, UTF-8 -> touches|-> KrnSesCtl 27 ; window-change');
+    'F12, UTF-8 -> touches|-> KrnSesCtl 27 ; window-change|-> KrnSesCtl 33 (taille)');
   ArCmd('A|M|208|278|222|278');
   ArCmd('A|K|418|278|432|278');
   ArCmd('A|O|320|312|320|318|160|318|160|326');

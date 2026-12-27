@@ -20,6 +20,7 @@ Quelques règles qui comptent pour les programmes : les programmes PM ne sont pa
 - [Neuf pages de codes de plus (turc, grec, hébreu, balte, ukrainien, kazakh, ourdou) (nouveau)](#neuf-pages-de-codes-de-plus-turc-grec-hébreu-balte-ukrainien-kazakh-ourdou-nouveau)
 - [Écritures de l'Inde, thaï et vietnamien (nouveau)](#écritures-de-linde-thaï-et-vietnamien-nouveau)
 - [Page de codes 853 (maltais) (nouveau, demande 162)](#page-de-codes-853-maltais-nouveau-demande-162)
+- [Cadres de groupe transparents (corrigé, demandes 248 et 248B)](#cadres-de-groupe-transparents-corrigé-demandes-248-et-248b)
 
 ## Bibliothèque PMDRAG.DLL
 
@@ -369,3 +370,9 @@ Ce qui manque (mise en forme minimale) : pas de ligatures ni de conjointes (le v
 Essai (QEMU) : bureau en maltais (« Qattiegħ », « Teknoloġija », « Logħob », « Għodod tan-Netwerk », « Brawżer tal-Web », « Emerġenza »), dossier Logħob (« Ċess », « Ċentopiedi », « Erbgħa f'Ringiela ») et installation en maltais.
 
 <img width="640" height="480" alt="OS2-Zero : bureau en maltais (page 853), dossier Logħob" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUREAU_MT.png" />
+
+## Cadres de groupe transparents (corrigé, demandes 248 et 248B)
+
+<b>Corrigé.</b> Un cadre de groupe (statique <code>SS_GROUPBOX</code>) et les cadres creux (<code>SS_FGNDFRAME</code>, <code>SS_BKGNDFRAME</code>, <code>SS_HALFTONEFRAME</code>) ne peignent que leur bordure et leur titre. Quand une boîte crée ses contrôles avec <code>HWND_BOTTOM</code> (ordre de création = ordre de la touche Tab ; c'est aussi ce que font <code>WinLoadDlg</code> et <code>WinCreateDlg</code> pour un gabarit de dialogue), le cadre, créé avant les champs qu'il entoure, est au-dessus d'eux. Depuis le découpage par les fenêtres du dessus (affichage sans éclairs, demande 119), le dessin de chaque champ excluait le rectangle entier du cadre : dans le Client SSH, les boîtes « Nouvelle session SSH » et « Configuration du Client SSH » restaient grises, sans champs ni étiquettes. PMWIN.DLL tient maintenant ces cadres pour transparents (fonction <code>NotOpaque</code>) : <code>ObscRects</code> (et donc <code>WinBeginPaint</code>, <code>WinQueryObscuring</code> et le découpage de PMGPI) ne les compte plus parmi les fenêtres qui cachent, et <code>WinAtAbs</code> (clic de la souris, <code>WinWindowFromPoint</code>) passe au contrôle qu'ils recouvrent, comme <code>HT_TRANSPARENT</code> dans PM : un clic dans un champ d'un cadre lui donne le focus. Voir [Client SSH](Programmes-Outils-réseau#outils-réseau--client-ssh-appssshclipas).
+
+<img width="640" height="480" alt="OS2-Zero : Client SSH, boîte Nouvelle session SSH (cadres de groupe corrigés)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SSHCLI_NOUVELLE_SESSION.png" />
