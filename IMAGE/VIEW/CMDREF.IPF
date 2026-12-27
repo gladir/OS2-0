@@ -2306,6 +2306,48 @@ GREP -r -i "OS2-Zero" C&colon.\DOCS
 :exmp.
 :p.Tapez :hp2.GREP /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_FIND.FIND:elink., :link reftype=hd refid=C_WC.WC:elink..
+:h2 res=3772 id=C_HC.HC
+:i1.HC
+:i1.WinHelp
+:i1.compilateur d'aide
+:i1.fichier .HLP
+:p.:hp2.HC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+HC [options] projet[.HPJ]
+HC /DUMP fichier.HLP
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2./A:ehp2.
+:pd.compiler tous les topics, m&ec.me ceux qui ne sont pas r&ea.f&ea.renc&ea.s
+:pt.:hp2./C, /P:ehp2.
+:pd.supprimer ; garder les fichiers interm&ea.diaires
+:pt.:hp2./E:ehp2.
+:pd.arr&ec.ter &ag. la premi&eg.re erreur
+:pt.:hp2./L:ehp2.
+:pd.journal d&ea.taill&ea. (projet.LOG)
+:pt.:hp2./N:ehp2.
+:pd.ne pas compresser le fichier interne |TOPIC
+:pt.:hp2./M, /V, /Q:ehp2.
+:pd.plus d'informations ; mode verbeux ; mode silencieux
+:pt.:hp2./T:ehp2.
+:pd.statistiques et temps de compilation
+:pt.:hp2./DUMP:ehp2.
+:pd.v&ea.rifier un .HLP &colon. en-t&ec.te, r&ea.pertoire interne (arbre B), fichiers internes, sommes CRC-32
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur d'aide WinHelp 3.x (clone du Microsoft Help Compiler), port&ea. du d&ea.p&oc.t DEV-COOLS. Le projet .HPJ (format INI &colon. [OPTIONS], [FILES], [MAP], [ALIAS], [BITMAPS], [CONFIG]) cite les sources .RTF ; chaque topic finit par \page et ses notes de bas de page donnent le contexte (#), le titre ($) et les mots-cl&ea.s (K). HC &ea.crit projet.HLP &colon. fichiers internes |SYSTEM, |TOPIC (compression LZ77 de WinHelp), |CONTEXT, |CTXOMAP et |TTLBTREE ; les mots-cl&ea.s (K) sont compt&ea.s mais l'index |KWBTREE n'est pas &ea.crit. Exemples dans C&colon.\HC.
+:p.:hp7.Code de sortie:ehp7.
+:p.0 r&ea.ussite (/DUMP &colon. fichier valide), 1 erreurs dans le projet (/DUMP &colon. anomalie), 2 ligne de commande, projet introuvable ou arr&ec.t par /E.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CD C&colon.\HC
+HC /V /T EXEMPLE.HPJ
+HC /DUMP EXEMPLE.HLP
+:exmp.
+:p.Tapez :hp2.HC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_RC.RC:elink..
 :h2 res=172 id=C_HOST.HOST
 :i1.HOST
 :i1.DNS
@@ -3189,6 +3231,57 @@ QP [fichier.PAS ...] [/TEST] [/?]
 QP TRI.PAS
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_OS2PC.OS2PC:elink..
+:h2 res=3773 id=C_RC.RC
+:i1.RC
+:i1.ressources
+:i1.compilateur de ressources
+:i1.fichier .RES
+:p.:hp2.RC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+RC [options] fichier.RC [fichier.RES | programme.EXE]
+RC fichier.RES programme.EXE
+RC /DUMP fichier.RES
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./OS2, -T&colon.OS2:ehp2.
+:pd..RES d'OS/2 (Presentation Manager)
+:pt.:hp2./WIN, -T&colon.WIN:ehp2.
+:pd..RES de Windows (32 bits par d&ea.faut)
+:pt.:hp2.-16, -32:ehp2.
+:pd.format de Windows 16 bits (Windows 3.x) ou 32 bits
+:pt.:hp2.-o nom, /fo nom:ehp2.
+:pd.nom du .RES (d&ea.faut &colon. nom du .RC, extension .RES)
+:pt.:hp2.-i rep, -I<rep>:ehp2.
+:pd.r&ea.pertoire des fichiers inclus (#include, RCINCLUDE)
+:pt.:hp2.-d sym, -D<sym>[=val]:ehp2.
+:pd.d&ea.finir un symbole du pr&ea.processeur ; /u<sym> le retire
+:pt.:hp2.-r:ehp2.
+:pd.compiler seulement, sans lier au programme
+:pt.:hp2.-x:ehp2.
+:pd.ignorer la variable INCLUDE
+:pt.:hp2.-v:ehp2.
+:pd.mode d&ea.taill&ea.
+:pt.:hp2./DUMP:ehp2.
+:pd.lister les ressources d'un .RES (types, num&ea.ros, tailles, CRC-32) et v&ea.rifier sa structure
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur de ressources d'OS/2 et de Windows, port&ea. du d&ea.p&oc.t DEV-COOLS. Cible OS/2 &colon. ICON, POINTER, BITMAP, FONT, MENU (SUBMENU, MENUITEM, MIS_*, MIA_*), DLGTEMPLATE et DIALOG avec tous les contr&oc.les de PM (CONTROL, WINDOW, FRAME, PRESPARAMS, CTLDATA), STRINGTABLE, MESSAGETABLE, ACCELTABLE, RCDATA, RESOURCE, HELPTABLE, HELPSUBTABLE, DLGINCLUDE, CODEPAGE et RCINCLUDE ; les symboles FCF_*, WS_*, DT_*, BS_*, ES_*... sont connus sans os2.h. Cible Windows &colon. MENU/POPUP, DIALOG(EX), STRINGTABLE, ACCELERATORS, VERSIONINFO, ICON, CURSOR, BITMAP, RCDATA, MANIFEST... en .RES 16 ou 32 bits.
+:p.Sans /OS2 ni /WIN, RC lit le script et compte les mots propres &ag. chaque syst&eg.me (DLGTEMPLATE, SUBMENU, ACCELTABLE, MIS_, FCF_, <os2.h>... pour OS/2 ; POPUP, ACCELERATORS, VERSIONINFO, CAPTION, STYLE, <windows.h>... pour Windows) &colon. OS/2 doit l'emporter, sinon la cible est Windows.
+:p.Avec un programme .EXE en second param&eg.tre, RC compile le .RES puis le lie au programme (section .rsrc du PE produit par OS2PC) &colon. WinLoadString, WinLoadMenu, WinDlgBox, FCF_MENU, FCF_ACCELTABLE et DosGetResource le trouvent ensuite. Exemples dans C&colon.\RC (RCDEMO &colon. menu, touches, dialogue, cha&ic.nes et ic&oc.ne).
+:p.:hp7.Code de sortie:ehp7.
+:p.0 succ&eg.s (/DUMP &colon. .RES valide), 1 erreur de compilation ou de liaison (/DUMP &colon. anomalie), 2 ligne de commande ou fichier introuvable.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CD C&colon.\RC
+RC RCDEMO.RC
+RC /DUMP RCDEMO.RES
+RC RCDEMO.RC RCDEMO.EXE
+RC -16 WINDEMO.RC
+:exmp.
+:p.Tapez :hp2.RC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_HC.HC:elink., :link reftype=hd refid=C_LINK.LINK:elink..
 :h2 res=198 id=C_REPLACE.REPLACE
 :i1.REPLACE
 :p.:hp2.REPLACE:ehp2. (commande externe)

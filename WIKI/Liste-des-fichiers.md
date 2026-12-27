@@ -275,6 +275,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande cherche des motifs (expressions régulières de base ou étendues, chaînes fixes) dans des fichiers ou dans l'entrée standard, comme <code>grep</code> d'Unix : portage de la commande GREP de Linux-0 (<code>-i -v -w -x -n -c -l -L -o -r -E -F -e -f -A -B -C -m</code>, <code>--include</code>, <code>--exclude</code>, et <code>/I /V /N /C</code>) ; jokers développés par GREP lui-même, à droite d'un tube (<code>DIR | GREP -i "\.exe$"</code>) ou après <code>&lt;</code>.</td>
 		</tr>
 		<tr>
+			<td><b>HC.PAS</b></td>
+			<td>Commande HC (nouveau, demande 272) : compilateur d'aide WinHelp 3.x porté de HC.PAS du dépôt DEV-COOLS (projet .HPJ et sources .RTF → fichier .HLP ; <code>HC /DUMP</code> vérifie un .HLP) ; exemples IMAGE/HC dans C:\HC. Voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">Commandes</a>.</td>
+		</tr>
+		<tr>
 			<td><b>HORLOGE.PAS</b></td>
 			<td>Horloge (dossier Productivité du bureau) : cadran à aiguilles par défaut (trotteuse, date, chiffres arabes ou romains), affichage numérique à 7 segments, chronomètre à tours, minuterie, alarme avec rappel, carillon, format 12 ou 24 heures, réglage de la date et de l'heure ; menus et apparence d'OS/2, fenêtre redimensionnable, réglages dans C:\HORLOGE.INI.</td>
 		</tr>
@@ -1152,6 +1156,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/NOTEPAD.PAS</b></td>
 			<td>Bloc-notes (dossier Productivité du bureau) : le Bloc-notes de Pasdows 95 porté de l'API Win32 vers celle d'OS/2 (PMWIN, DOSCALLS).</td>
+		</tr>
+		<tr>
+			<td><b>RC.PAS</b></td>
+			<td>Commande RC (nouveau, demande 272) : compilateur de ressources d'OS/2 (.RES de Presentation Manager, liaison dans un .EXE d'OS2PC) et de Windows (.RES 16 et 32 bits), porté de RC.PAS du dépôt DEV-COOLS ; cible par /OS2, /WIN ou détectée ; <code>RC /DUMP</code> ; exemples IMAGE/RC dans C:\RC (RCDEMO.RC, RCDEMO.PAS, WINDEMO.RC). Voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">Commandes</a>.</td>
 		</tr>
 		<tr>
 			<td><b>REPLACE.PAS</b></td>
