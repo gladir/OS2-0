@@ -10146,3 +10146,10 @@ RUBYC dans HELP
 ---------------
 HELP liste RUBYC (compilateur Ruby) ; HELP RUBYC affiche RUBYC /? et
 VIEW CMDREF RUBYC ouvre sa page dans la Reference des commandes.
+
+XCOPY : fin sans fausse erreur (demande 275)
+--------------------------------------------
+XCOPY affichait "Erreur de copie du fichier." a la fin meme quand tous
+les fichiers etaient copies. Il affiche maintenant le nombre de fichiers
+copies, verifie la creation et l'ecriture de chaque destination et rend
+le code de sortie 1 seulement en cas d'erreur.

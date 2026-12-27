@@ -136,6 +136,8 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>ZPSHELL</b></td><td>Zero PowerSheller : interpréteur de commandes à objets (langage et applets de PowerShell) : tubes d'objets, 136 applets, Invoke-WebRequest et Invoke-RestMethod, aide en français. Objets « Zero PowerSheller plein écran » et « Zero PowerSheller en fenêtre » du dossier Système OS2-Zero. Voir <a href="Programmes-Système#zero-powersheller-zpshellpas">Zero PowerSheller</a>.</td></tr>
 </table>
 
+<b>Corrigé (XCOPY, demande 275).</b> XCOPY affichait « Erreur de copie du fichier. » à la fin même quand tous les fichiers étaient copiés : la fonction qui parcourt les fichiers ne rendait jamais « réussi » (son résultat restait indéfini). Elle rend maintenant « réussi » sauf si une copie échoue, et les autres fichiers sont quand même copiés. La création et l'écriture de chaque fichier de destination sont vérifiées (« Impossible de créer le fichier ... », « Erreur d'écriture dans ... »). XCOPY affiche à la fin le nombre de fichiers copiés (« 12 fichier(s) copié(s) ») et rend le code de sortie 1 en cas d'erreur, utile avec <code>&amp;&amp;</code>, <code>||</code> et <code>%ERRORLEVEL%</code>. Essayé dans QEMU : <code>xcopy c:\ruby\*.rb c:\xt</code> copie les 12 exemples sans message d'erreur (code 0) ; une destination impossible (<code>z:\nulle\part</code>) affiche l'erreur et rend le code 1.
+
 **Sur cette page :**
 
 - [Commande CHKDSK : vérification et correction des disques (CHKDSK.PAS)](#commande-chkdsk--vérification-et-correction-des-disques-chkdskpas)
