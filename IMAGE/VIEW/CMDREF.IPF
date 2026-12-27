@@ -3344,7 +3344,7 @@ RC /DUMP fichier.RES
 :pt.:hp2.-i rep, -I<rep>:ehp2.
 :pd.r&ea.pertoire des fichiers inclus (#include, RCINCLUDE)
 :pt.:hp2.-d sym, -D<sym>[=val]:ehp2.
-:pd.d&ea.finir un symbole du pr&ea.processeur ; /u<sym> le retire
+:pd.d&ea.finir un symbole du pr&ea.processeur (aussi /D sym=val, une macro) ; /u<sym> le retire
 :pt.:hp2.-r:ehp2.
 :pd.compiler seulement, sans lier au programme
 :pt.:hp2.-x:ehp2.
@@ -3358,6 +3358,9 @@ RC /DUMP fichier.RES
 :p.Compilateur de ressources d'OS/2 et de Windows, port&ea. du d&ea.p&oc.t DEV-COOLS. Cible OS/2 &colon. ICON, POINTER, BITMAP, FONT, MENU (SUBMENU, MENUITEM, MIS_*, MIA_*), DLGTEMPLATE et DIALOG avec tous les contr&oc.les de PM (CONTROL, WINDOW, FRAME, PRESPARAMS, CTLDATA), STRINGTABLE, MESSAGETABLE, ACCELTABLE, RCDATA, RESOURCE, HELPTABLE, HELPSUBTABLE, DLGINCLUDE, CODEPAGE et RCINCLUDE ; les symboles FCF_*, WS_*, DT_*, BS_*, ES_*... sont connus sans os2.h. Cible Windows &colon. MENU/POPUP, DIALOG(EX), STRINGTABLE, ACCELERATORS, VERSIONINFO, ICON, CURSOR, BITMAP, RCDATA, MANIFEST... en .RES 16 ou 32 bits.
 :p.Sans /OS2 ni /WIN, RC lit le script et compte les mots propres &ag. chaque syst&eg.me (DLGTEMPLATE, SUBMENU, ACCELTABLE, MIS_, FCF_, <os2.h>... pour OS/2 ; POPUP, ACCELERATORS, VERSIONINFO, CAPTION, STYLE, <windows.h>... pour Windows) &colon. OS/2 doit l'emporter, sinon la cible est Windows.
 :p.Avec un programme .EXE en second param&eg.tre, RC compile le .RES puis le lie au programme (section .rsrc du PE produit par OS2PC) &colon. WinLoadString, WinLoadMenu, WinDlgBox, FCF_MENU, FCF_ACCELTABLE et DosGetResource le trouvent ensuite. Exemples dans C&colon.\RC (RCDEMO &colon. menu, touches, dialogue, cha&ic.nes et ic&oc.ne).
+:p.Nouveau (demande 276) &colon. le programme peut aussi &ec.tre un ex&ea.cutable LX (OS2PC -COS2LX, ou un LX d'OS/2) &colon. RC ajoute un objet de ressources et remplit la table des ressources de l'en-t&ec.te LX, comme le RC d'IBM ; un NE d'OS/2 1.x est refus&ea.. Exemple &colon. LXDEMO (C&colon.\RC\LXDEMO.RC, LXDEMO.PAS).
+:p.Nouveau (demande 276) &colon. pr&ea.processeur complet &colon. #define &ag. expression ou &ag. cha&ic.ne, macros &ag. param&eg.tres #define F(a,b) (avec #a et a ## b), #undef, #if et #elif avec defined() et des macros, #ifdef, #ifndef, #else, #endif, #include "x.h" ; constantes d'OS/2 pr&ea.d&ea.finies en cible OS/2, celles de Windows (IDOK, WS_*, DS_*...) en cible Windows.
+:p.Nouveau (demande 276) &colon. ASSOCTABLE id BEGIN "nom", "filtre", drapeaux [, ic&oc.ne] ... END (type 17 ; EAF_DEFAULTOWNER, EAF_UNCHANGEABLE, EAF_REUSEICON). BITMAP &colon. un BMP de Windows (1 &ag. 32 bits, RLE4, RLE8) est converti au format d'OS/2 1.x ; un bitmap d'OS/2 passe tel quel. FONT &colon. une police .FNT de Windows 2.0 ou 3.0 (matricielle) est convertie au format des polices d'OS/2 ; une police d'OS/2 passe telle quelle ; RC ajoute le r&ea.pertoire des polices (FONTDIR). /DUMP d&ea.taille les BITMAP, FONT, FONTDIR et ASSOCTABLE.
 :p.:hp7.Code de sortie:ehp7.
 :p.0 succ&eg.s (/DUMP &colon. .RES valide), 1 erreur de compilation ou de liaison (/DUMP &colon. anomalie), 2 ligne de commande ou fichier introuvable.
 :p.:hp7.Exemple:ehp7.
@@ -3367,6 +3370,8 @@ RC RCDEMO.RC
 RC /DUMP RCDEMO.RES
 RC RCDEMO.RC RCDEMO.EXE
 RC -16 WINDEMO.RC
+RC LXDEMO.RC LXDEMO.EXE
+RC -D SANS_POLICE LXDEMO.RC
 :exmp.
 :p.Tapez :hp2.RC /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_HC.HC:elink., :link reftype=hd refid=C_LINK.LINK:elink..

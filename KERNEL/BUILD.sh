@@ -926,6 +926,14 @@ Exemples RC "$ROOT"/IMAGE/RC/*.*
 "$W/os2pc" -Q "$ROOT/IMAGE/RC/RCDEMO.PAS" "$W/cd/RC/RCDEMO.EXE" > "$W/RCDEMO.log" 2>&1 || { cat "$W/RCDEMO.log"; exit 1; }
 (cd "$W/cd/RC" && "$W/rc" RCDEMO.RC RCDEMO.EXE > "$W/RCDEMO-RC.log" 2>&1) || { cat "$W/RCDEMO-RC.log"; exit 1; }
 echo "   RC\RCDEMO.EXE (ressources liees par RC)"
+# LXDEMO.EXE (demande 276) : executable LX d'OS/2 compile par OS2PC -COS2LX,
+# dont RC lie les ressources (LXDEMO.RC : ASSOCTABLE, macros a parametres,
+# #if/#ifdef, BITMAP d'un BMP de Windows et FONT d'une police .FNT de Windows
+# converties au format d'OS/2, menu, touches, dialogue, chaines) dans un objet
+# de ressources du LX : RC LXDEMO.RC LXDEMO.EXE
+"$W/os2pc" -Q -COS2LX "$ROOT/IMAGE/RC/LXDEMO.PAS" "$W/cd/RC/LXDEMO.EXE" > "$W/LXDEMO.log" 2>&1 || { cat "$W/LXDEMO.log"; exit 1; }
+(cd "$W/cd/RC" && "$W/rc" LXDEMO.RC LXDEMO.EXE > "$W/LXDEMO-RC.log" 2>&1) || { cat "$W/LXDEMO-RC.log"; exit 1; }
+echo "   RC\LXDEMO.EXE (programme LX, ressources liees par RC)"
 # Dossier Developer Kit : assembleurs de DEV-COOLS a la racine (compiles par la
 # boucle des commandes) : ML (80386, MASM 6, executable PE32), ASM68 (68000),
 # ASM8080, ASMZ80, ASM6502, ASMZ8000, OS9ASM (6809, ancien ASM.PAS), ASM430

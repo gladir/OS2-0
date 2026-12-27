@@ -10164,6 +10164,21 @@ groupe sous leurs controles).
   RC RCDEMO.RC              RC /DUMP RCDEMO.RES
   RC RCDEMO.RC RCDEMO.EXE   RC -16 WINDEMO.RC
 Voir la page Commandes du wiki (HC et RC).
+Nouveau (demande 276) : RC compile ASSOCTABLE (type 17 : nom, filtre,
+drapeaux EAF_*, icone), a un vrai preprocesseur (macros a parametres
+#define F(a,b) avec #a et a ## b, #if et #elif avec defined() et des
+macros, #undef, #include "x.h", /D NOM=valeur ; constantes d'OS/2 ou de
+Windows predefinies selon la cible), convertit un BMP de Windows (1 a 32
+bits, RLE4, RLE8) au format d'OS/2 1.x et une police .FNT de Windows
+(2.0 ou 3.0, matricielle) au format des polices d'OS/2 avec le
+repertoire FONTDIR (les formats d'OS/2 passent tels quels), et lie les
+ressources dans un executable LX (OS2PC -COS2LX) comme le RC d'IBM
+(pas les NE d'OS/2 1.x). Exemple : C:\RC\LXDEMO.RC, LXDEMO.H,
+LXDEMO.PAS, LXDEMO.BMP, LXDEMO.FNT et LXDEMO.EXE (programme LX : menu,
+dialogue, chaines, bitmap, police et ASSOCTABLE lus dans ses
+ressources).
+  OS2PC -COS2LX LXDEMO.PAS LXDEMO.EXE
+  RC LXDEMO.RC LXDEMO.EXE   RC /DUMP LXDEMO.RES   LXDEMO
 
 RUBYC dans HELP
 ---------------
