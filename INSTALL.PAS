@@ -9034,6 +9034,9 @@ Begin
           (U = 'WIFI.EXE') Or
           { Messagerie Telegram (MTProto 2.0) et Configuration TCP/IP }
           (U = 'TELEGRAM.EXE') Or (U = 'TCPCFG.EXE') Or
+          { Watchium (APPS/WATCHIUM.PAS) : cameras de surveillance (Amazon
+            Blink, Reolink, Tapo, Amcrest, Axis, generiques) }
+          (U = 'WATCHIUM.EXE') Or
           { Serveur de jeux (GNP/1) et GAMENET.DLL, son client pour les jeux en ligne }
           (U = 'GAMESRV.EXE') Or (U = 'GAMENET.DLL') Or
           { Serveur Gopher (RFC 1436, port 70 ; APPS/GOPHSRV.PAS) }
@@ -9249,6 +9252,10 @@ Begin
             Python ; canal local dans C:\CONDAPKG) et ZeroConda (ZCONDA,
             interface de gestion dans l'esprit d'Anaconda Navigator) }
           (U = 'CONDA.EXE') Or (U = 'ZCONDA.EXE') Or
+          { commande PIP (clone de pip : wheels Python pures depuis PyPI
+            ou l'index local C:\PIPPKG, dans le site-packages de
+            PYTHON3.EXE) }
+          (U = 'PIP.EXE') Or
           { dossier Developer Kit : Logo (langage a tortue de DEV-COOLS) ;
             ses exemples .LGO sont dans C:\LOGO }
           (U = 'LOGO.EXE') Or

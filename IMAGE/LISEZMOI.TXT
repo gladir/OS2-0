@@ -3017,7 +3017,8 @@ traditionnels, composant Jeux de l'installation) :
   (pomper avec Bas, rotations Gauche/Droite, salto arriere Haut,
   saisie Espace), chute si la reception est mal orientee, notes de
   huit juges. /EVENT:11 et /EVENT:12 ; records R11 et R12 dans
-  WINTER.INI ; /TEST : 62 essais.
+  WINTER.INI ; /TEST : 62 essais (78 avec la demonstration, voir
+  plus loin).
   Viveo (VIVEO.EXE) : simulateur de vie original. Creation de Viveos
   et de familles (sexe, age, peau, 8 formes de visage, 12 couleurs
   d'yeux, 20 coupes de cheveux, maquillage, personnalite en 5 axes et
@@ -10652,3 +10653,202 @@ masquage d'un nom global par un nom local reste permis. Parmi les 426
 programmes du systeme, seul IMPERIUM etait touche : dans CityYields, la
 somme de la culture d'une ville (SC) partageait la place de la science
 d'une case (Sc) ; elle s'appelle maintenant SCu.
+
+Son muet du Televiseur avec la carte AC'97 (demande 305)
+---------------------------------------------------------
+Avec la carte Intel AC'97, le Televiseur ne jouait qu'une seconde de
+son puis restait muet (canal 0.1 Feu de cheminee et son AC-3 du canal
+2.1) ; avec la Sound Blaster 16, tout marchait. La cause etait dans
+MDM.DLL : la routine MulDiv (A x B / C) calculait le reste
+(A Mod C) x B sur 32 bits, qui deborde des que B et C depassent
+46 340. L'AC'97 (frequence variable) joue a 48 000 Hz : la position
+d'un flux a 48 000 Hz reculait d'environ 1,86 s pendant 7 % de chaque
+seconde, et le Televiseur, qui ne garde que 0,7 s d'avance, jetait son
+son. Un son entier a 48 000 Hz (MDMPLAY) pouvait aussi s'arreter tout
+de suite. La Sound Blaster 16 (44 100 Hz au plus) restait juste sous
+la limite. Le reste se calcule maintenant sur 64 bits ; tous les
+programmes qui jouent a 48 000 Hz en profitent sans changer.
+
+Les jeux d'hiver : mode Demonstration (demande 313)
+----------------------------------------------------
+Partie -> Demonstration (avant : Options -> Demonstration ; coche
+pendant la demonstration) ou WINTER /AUTO : l'ordinateur joue des
+competitions completes en boucle. Huit athletes de niveaux tres
+differents (de bons et de moins bons) ; a chaque epreuve un autre joue
+sous nos yeux (camera, sons, musique), puis resultat, classement et
+podium abreges. Le 1500 m, le biathlon et le combine nordique passent
+en accelere ("DEMONSTRATION x2"). Ceremonie d'ouverture au premier
+tour ; apres les 12 epreuves, medailles et ceremonie de cloture, puis
+un nouveau tour avec une autre graine, qui commence par une autre
+epreuve (une vingtaine de minutes par tour). Le cadre "DEMONSTRATION"
+et le titre de la fenetre le rappellent. Toute touche (sauf Alt et
+F10), un clic, la manette ou une commande du menu rend la main : la
+competition en cours du joueur, mise de cote, reprend (au debut de
+l'epreuve en cours, a son classement ou a son tableau des medailles).
+Aucun record du monde, aucune ecriture de WINTER.INI, aucun appel a
+GAMERS.DLL pendant la demonstration. /TEST : 78 essais.
+
+Lorenzo : le souterrain du monde 1-1 (314)
+------------------------------------------
+Au monde 1-1 de Lorenzo, Bas sur le premier tuyau fait descendre
+Lorenzo dans un grand souterrain de 4 ecrans de profondeur (18 colonnes
+sur 44 rangees, decor de la grotte) : onze poutrelles en zigzag (on
+descend par les passages, on remonte en sautant a travers les
+poutrelles), 189 pieces posees, 10 blocs a objets (pieces multiples,
+vie, champignon dore, etoile, cles de plombier) et un tresor au fond.
+Aucun ennemi, aucun trou, aucune lave, et le TEMPS est arrete tant que
+Lorenzo est en bas. La camera suit Lorenzo en hauteur (defilement
+vertical). Le tuyau du fond ramene Lorenzo a la surface : il ressort
+par le deuxieme tuyau. LORENZO /TEST : 46 essais (entree, descente
+complete et sortie comprises).
+
+Lorenzo : optimisations d'OS2PC (315)
+-------------------------------------
+LORENZO.PAS est compile avec $OPTIMIZATION REGVAR,PEEPHOLE (variables
+locales dans les registres ESI, EDI et EBX) et la directive Register sur
+59 petites routines (cases, collisions, personnages, points de l'image).
+Le dessin des personnages, du texte et des cases vides est refait, a
+image identique. LORENZO /BENCH mesure le dessin sur COM1 : dans QEMU
+(mode deterministe, mediane de 3 tours), 4595 images en 6,35 s avant et
+3,35 s apres (1,9 fois plus vite), simulation seule 0,93 -> 0,61 s ;
+images, demonstrations et 46 essais de /TEST identiques.
+
+Televiseur : canal 0.2 Meteo (demande 306)
+-------------------------------------------
+Le Televiseur a un deuxieme canal local, le 0.2 "Meteo", juste apres
+le 0.1 : avec ou sans syntoniseur, dans les trois modes, jamais dans
+CANAUX.DAT ; Canal + / -, 0.2 puis Entree, ou la liste des canaux ;
+horaire "Meteo en continu" 24 heures sur 24 ; il ne s'enregistre pas.
+Une presentatrice en dessin anime aux cheveux blonds (dessin original)
+presente en boucle les conditions actuelles de la grande ville du pays,
+les previsions de 4 jours, les villes du pays, la carte du monde (elle
+montre chaque ville du bras) et 20 grandes villes du monde avec leur
+heure locale ; bandeau defilant, heure, musique d'ambiance douce
+calculee (M coupe le son). Donnees : Open-Meteo (api.open-meteo.com,
+gratuit, sans clef, CC BY 4.0), en HTTPS puis en HTTP, par TCPIP32.DLL
+et TLS32.DLL chargees a la demande, dans un fil a part ; mise a jour
+toutes les 20 minutes tant que le canal est regarde. Pays courant :
+COUNTRY= de CONFIG.SYS (SET METEOPAYS= le remplace), sinon le Canada
+(Montreal). Sans Internet : "Nous eprouvons des difficultes
+techniques", la raison et un nouvel essai toutes les 60 secondes ; les
+donnees recentes (moins de 6 heures) restent affichees si une mise a
+jour echoue. Pour les essais : SET METEOHOTE=hote:port (HTTP) ou
+https://hote:port remplace api.open-meteo.com. TV /TEST essaie aussi
+le canal 0.2 (lecture JSON, codes WMO, reseau, images par seconde).
+La vraie API n'a pas pu etre appelee pendant les essais (pas d'acces a
+Internet) : les essais ont ete faits avec un serveur local au format
+d'Open-Meteo.
+
+Mon Zoo : mode Demonstration (demande 312)
+-------------------------------------------
+Le menu Partie de Mon Zoo (ZOO.EXE) a un article Demonstration : le jeu
+se joue tout seul, comme un joueur. La partie en cours est mise de cote
+en memoire ; la demonstration se joue sur un terrain vierge a part
+(100 000 $) : allees tracees case par case, terrain et cloture de
+chaque enclos tires a la souris, plantes, rochers, abri, mangeoire,
+jouet, borne et kiosque poses un a un, arrivee des animaux en gros plan
+avec leur fiche, embauche du personnel, puis le zoo vit en temps
+accelere (visiteurs, recettes, recherche) pendant que la camera se
+promene, tourne et zoome. Apres 16 enclos, une nouvelle demonstration
+recommence. Le titre de la fenetre et un bandeau DEMONSTRATION en bas
+de la vue disent ce qui se fait. Toute touche, un clic, un bouton de
+la manette ou une commande du menu y met fin : la partie du joueur
+reprend exactement ou elle en etait. Rien n'est ecrit dans ZOO.SAV,
+aucun trophee n'est envoye a GAMERS.DLL. ZOO /TEST : 53 essais.
+
+Imperium : optimisations registres d'OS2PC (demande 316)
+--------------------------------------------------------
+IMPERIUM.PAS est compile avec la directive OPTIMIZATION REGVAR,PEEPHOLE
+d'OS2PC (variables dans ESI, EDI et EBX) et 83 petites routines
+declarees Register (parametres dans EAX, EDX et ECX). Ameliorations
+d'algorithme sans changer les resultats : carte des distances de l'IA
+gardee par civilisation, CityNear refait seulement quand les villes
+changent, RingTile et HexDist plus simples, unites comptees par classe
+en un seul passage, merveilles naturelles relevees une fois, sol de la
+carte peint par un chemin court a l'interieur des cases, texte dessine
+rangee par rangee, horloge lue sur la minuterie du noyau. Nouveau mode
+IMPERIUM /BENCH (generateur, IA et rendu, empreintes, sur COM1). Dans
+QEMU (-icount shift=1) : partie IA de 300 tours 58,5 -> 29,1 s,
+generation des 6 cartes 3,7 -> 1,5 s, rendu 18,3 -> 5,1 s ; memes
+resultats de partie avec la meme graine (/TEST et /TEST:450), 118
+essais reussis, memes empreintes d'images ; IMPERIUM.EXE 1 579 008 ->
+1 355 264 octets.
+Corrige : le budget de temps de l'IA par civilisation (400 ms) n'etait
+donne que par /TEST ; dans une vraie partie il valait 0 et une
+civilisation laissait ses unites suivantes sur place des que son tour
+depassait 0 ms. Il vaut maintenant 400 ms.
+
+Bash : nano et les editeurs sans effacer l'ecran, registres d'OS2PC (demande 307)
+---------------------------------------------------------------------------------
+A chaque touche, meme un simple deplacement du curseur, nano, pico, emacs
+et vi de Bash redessinaient les 25 lignes de l'ecran (environ 2 100
+octets par touche). Ils dessinent maintenant dans un ecran fantome de
+80 x 25 cellules ; avant de lire la touche suivante, seules les cellules
+qui ont change sont envoyees a l'ecran. Un deplacement ne fait que placer
+le curseur, une frappe ne recrit que la ligne touchee. L'ecran n'est
+efface qu'a l'ouverture, a la sortie, apres l'aide et avec Ctrl+L
+(nouveau : redessine tout). 100 deplacements dans un fichier de 3 000
+lignes : 1,12 s et 211 966 octets avant, 0,10 s et 2 118 octets apres
+(QEMU, console serie). Les editeurs lisent leurs touches dans l'entree
+standard si elle est redirigee (nano fichier < touches).
+
+BASH.EXE est compile avec l'optimiseur d'OS2PC ({$OPTIMIZATION
+REGVAR,PEEPHOLE} et Register) : 2 838 528 octets au lieu de 3 232 768.
+Quatre lenteurs de l'interpreteur sont corrigees : recherche des
+variables (antememoire), copie des variables a chaque $( ), lecture des
+lignes octet par octet (read, grep, sort, sed, awk, wc...) et ArrClear.
+Corriges aussi : le mot [ de [ $i -lt 10 ] lisait tout le repertoire
+courant (13 ms par tour de boucle), et $((0x1F)) donnait une erreur de
+syntaxe. Dix essais de scripts : 41,61 s avant, 7,55 s apres, sorties
+identiques. Nouvelle variable EPOCHREALTIME.
+
+Commande PIP : clone de pip (demande 317)
+-----------------------------------------
+PIP.EXE (PIP.PAS, un seul fichier Pascal) est un clone de la commande
+pip 24.3.1 de Python, la derniere version de pip qui accepte Python 3.8
+(PYTHON3.EXE). Il installe des paquets en wheels Python pures avec leurs
+dependances, depuis PyPI (HTTPS) ou, sans reseau, depuis l'index local
+C:\PIPPKG (INDEX.JSN et 18 wheels copiees de PyPI : six, idna,
+packaging, pyparsing, colorama, attrs, tabulate, python-dateutil, tomli,
+toml, certifi, urllib3, charset-normalizer, requests, typing_extensions,
+click ; licences MIT, BSD, Apache, MPL et PSF). Commandes : install
+(-r, -c, -U, --no-deps, --force-reinstall, -t, --user, --index-url,
+--extra-index-url, --no-index, --find-links, --pre, --dry-run, fichier
+.whl), uninstall [-y], list [--outdated] [--format=columns|freeze|json],
+freeze, show [-f], check, download, wheel, search, index versions,
+cache, config (pip.ini), hash, inspect, debug ; pip /TEST lance les
+essais. Les paquets vont dans D:\PYTHON38\Lib\site-packages sur le CD
+en direct (C:\PYTHON38 sur disque dur), que PYTHON3.EXE ajoute
+maintenant a sys.path ; "python3 -m pip" lance aussi PIP.EXE. Seules les
+wheels pures (py3-none-any) s'installent ; les archives sources et les
+wheels compilees sont refusees avec un message clair. Exemple :
+  pip install six
+  python3 -c "import six; print(six.__version__)"
+  pip list
+  pip uninstall -y six
+
+Watchium : cameras de surveillance (demande 318)
+-------------------------------------------------
+WATCHIUM.EXE (dossier Outils reseau, source APPS/WATCHIUM.PAS) montre
+les cameras de surveillance : comptes Amazon Blink (API non officielle,
+suite des requetes relevee dans BlinkPy, licence MIT : connexion OAuth
+2.0 avec PKCE S256, code de verification par courriel ou SMS, jetons
+renouveles, systemes armes ou desarmes, vignettes, nouvel apercu,
+detection de mouvement, clips MP4) et cameras IP Reolink (api.cgi),
+TP-Link Tapo (RTSP, ONVIF), Amcrest/Dahua et Axis (Digest, JPEG, MJPEG)
+ou generiques (JPEG, MJPEG, RTSP, ONVIF). Arbre a gauche (comptes,
+systemes, sites, cameras ; menu contextuel), mosaique ou camera a
+droite avec la liste des clips. Vue en direct par instantanes ou MJPEG ;
+clips et extraits RTSP de 10 s (ecrits en MP4) joues par la Visionneuse
+video (VIDPLAY.EXE). Tout le reseau passe par un fil separe : le bureau
+n'est pas gele. Mode demonstration avec des scenes dessinees par le
+programme. Configuration dans X:\RESEAU\WATCHIUM.INI (C:, ou D: sur le
+CD en direct). Securite : le mot de passe Blink n'est jamais garde,
+seulement les jetons ; jetons et mots de passe des cameras sont
+chiffres (cle aleatoire dans WATCHIUM.CLE, a cote : ce n'est pas un
+coffre-fort) ; rien de secret dans le journal ni sur COM1 ; TLS32 ne
+verifie pas la chaine de certificats. Non pris en charge : la vue en
+direct de Blink (protocole immis non publie) et la recherche
+WS-Discovery. Essaye seulement dans QEMU contre des simulateurs de ces
+services, pas avec de vrais comptes ni de vraies cameras.
+WATCHIUM /TEST : 53 essais sur COM1.

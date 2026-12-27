@@ -79,6 +79,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Canal local « zero » de CONDA, copié dans C:\CONDAPKG : <code>REPODATA.JSN</code> (repodata.json du canal, noms 8.3 dans <code>zero_fn</code>) et 13 paquets <code>.TB2</code> (.tar.bz2) : paquets Python purs de conda-forge (appdirs, colorama, idna, jmespath, packaging, ply, pyparsing, toml, tomli ; licences MIT, BSD, Apache, fichiers de licence inclus) et le paquet python 3.8.20 d'OS2-Zero (sous-répertoire os2-32) qui représente C:\PYTHON3.EXE.</td>
 		</tr>
 		<tr>
+			<td><b>PIP.PAS</b></td>
+			<td>Commande PIP (demande 317) : clone de la commande pip 24.3.1 de Python, en un seul fichier Pascal (environ 9 300 lignes, compilé par OS2PC, aussi par Free Pascal pour des essais sous Linux) : <code>install</code> (exigences PEP 508, <code>-r</code>, <code>-c</code>, <code>-U</code>, <code>--no-deps</code>, <code>--force-reinstall</code>, <code>-t</code>, <code>--user</code>, <code>--index-url</code>, <code>--extra-index-url</code>, <code>--no-index</code>, <code>--find-links</code>, <code>--pre</code>, <code>--dry-run</code>, <code>--report</code>, <code>--require-hashes</code>, fichier <code>.whl</code>), <code>uninstall</code>, <code>list</code>, <code>freeze</code>, <code>show</code>, <code>check</code>, <code>download</code>, <code>wheel</code>, <code>search</code>, <code>index versions</code>, <code>cache</code>, <code>config</code> (pip.ini), <code>hash</code>, <code>inspect</code>, <code>debug</code>, <code>/TEST</code> ; wheels en Python pur seulement (ZIP et inflate en Pascal), versions PEP 440, marqueurs PEP 508, résolution des dépendances, RECORD identique à celui de pip ; PyPI en HTTPS (API simple PEP 691/503), index local C:\PIPPKG sans réseau ; installe dans le <code>site-packages</code> lu par PYTHON3.EXE (D:\PYTHON38 sur le CD en direct). Voir <a href="Commandes#commande-pip--clone-de-pip-pippas">PIP</a>.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/PIPPKG/*.*</b></td>
+			<td>Index local de PIP, copié dans C:\PIPPKG : <code>INDEX.JSN</code> (format de l'API simple JSON de PyPI, avec le nom 8.3 de chaque fichier dans <code>zero-fn</code>, l'empreinte sha256, Requires-Python et les dépendances) et 18 wheels pures copiées de PyPI octet pour octet (1,26 Mo) : six 1.16.0 et 1.17.0, idna 3.7 et 3.10, packaging 24.2, pyparsing 3.1.4, colorama 0.4.6, attrs 24.2.0, tabulate 0.9.0, python-dateutil 2.9.0.post0, tomli 2.2.1, toml 0.10.2, certifi 2024.8.30, urllib3 2.2.3, charset-normalizer 3.4.0, requests 2.32.3, typing_extensions 4.12.2, click 8.1.7 (licences MIT, BSD, Apache 2.0, MPL 2.0 et PSF ; la licence est dans le <code>.dist-info</code> de chaque wheel).</td>
+		</tr>
+		<tr>
 			<td><b>COPYDISK.PAS</b></td>
 			<td>Copie de disque (dossier Système OS2-Zero du bureau, menu « Copier le disque... » des lecteurs) : copie secteur par secteur d'une disquette, d'une partition de disque dur ou de clé USB, ou d'un fichier image vers une autre unité ou un fichier image, avec un seul lecteur de disquettes (changement de disquette), vérification de la copie et progression sans figer le bureau.</td>
 		</tr>
@@ -400,7 +408,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TV.PAS</b></td>
-			<td>Cette application, Téléviseur (dossier Multimédia, TV.EXE), est un syntoniseur TV aux menus d'OS/2 : modes Antenne (ATSC), Air (NTSC) et Câble (QAM et NTSC), recherche et changement de canal, horaire télé (tables PSIP), enregistrement en .TS maintenant ou programmé, relecture ; pilote de la clé USB Mygica A681B (MaxLinear MxL692) par GAMEPAD.DLL, démultiplexeur MPEG-TS, décodeurs MPEG-2 et AC-3 ; démonstration avec IMAGE/TV/DEMO.TS (C:\TV) sans clé ; mode <code>/TEST</code> sur COM1 ; canal local 0.1 « Feu de cheminée » (image et son du feu calculés en direct, toujours en tête de la liste), fenêtre agrandissable et plein écran (F11, Alt+Entrée).</td>
+			<td>Cette application, Téléviseur (dossier Multimédia, TV.EXE), est un syntoniseur TV aux menus d'OS/2 : modes Antenne (ATSC), Air (NTSC) et Câble (QAM et NTSC), recherche et changement de canal, horaire télé (tables PSIP), enregistrement en .TS maintenant ou programmé, relecture ; pilote de la clé USB Mygica A681B (MaxLinear MxL692) par GAMEPAD.DLL, démultiplexeur MPEG-TS, décodeurs MPEG-2 et AC-3 ; démonstration avec IMAGE/TV/DEMO.TS (C:\TV) sans clé ; mode <code>/TEST</code> sur COM1 ; canal local 0.1 « Feu de cheminée » (image et son du feu calculés en direct, toujours en tête de la liste), fenêtre agrandissable et plein écran (F11, Alt+Entrée) ; canal local 0.2 « Météo » (émission météo en continu d'après Open-Meteo, pays courant et grandes villes du monde, présentatrice en dessin animé aux cheveux blonds, « Nous éprouvons des difficultés techniques » sans Internet).</td>
 		</tr>
 		<tr>
 			<td><b>GLOBULE.PAS</b></td>
@@ -448,7 +456,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>ZOO.PAS</b></td>
-			<td>Ce jeu, Mon Zoo (dossier Jeux), est un jeu original de gestion de zoo en vue isométrique 3D : enclos, terrains, clôtures, allées, plantes, installations pour les visiteurs, 42 espèces modélisées en 3D (animaux terrestres et marins, dinosaures dont le Parasaurolophus, licorne et monstre du loch Ness), visiteurs et personnel en dessin animé, bassins, tunnel sous-marin, baignade avec les dauphins, mode visiteur, fenêtre agrandissable.</td>
+			<td>Ce jeu, Mon Zoo (dossier Jeux), est un jeu original de gestion de zoo en vue isométrique 3D : enclos, terrains, clôtures, allées, plantes, installations pour les visiteurs, 42 espèces modélisées en 3D (animaux terrestres et marins, dinosaures dont le Parasaurolophus, licorne et monstre du loch Ness), visiteurs et personnel en dessin animé, bassins, tunnel sous-marin, baignade avec les dauphins, mode visiteur, fenêtre agrandissable. Nouveau (demande 312) : mode Démonstration dans le menu Partie (le zoo se construit tout seul sur une carte à part ; une touche, un clic ou la manette rend la main et la partie du joueur reprend telle quelle).</td>
 		</tr>
 		<tr>
 			<td><b>SMILINGS.PAS</b></td>
@@ -460,7 +468,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>WINTER.PAS</b></td>
-			<td>Ce jeu, Les jeux d'hiver (dossier Jeux), est une compétition de sports d'hiver de 1 à 8 joueurs en 12 épreuves (patinage de vitesse 500 m et 1500 m, saut à ski au grand tremplin, biathlon, bobsleigh à deux, luge, patinage artistique, ski acrobatique, slalom géant, combiné nordique, curling, snowboard en half-pipe), avec cérémonies d'ouverture et de clôture, choix du pays parmi 25 drapeaux, notes des juges, podiums, tableau des médailles et records du monde enregistrés dans <code>WINTER.INI</code>.</td>
+			<td>Ce jeu, Les jeux d'hiver (dossier Jeux), est une compétition de sports d'hiver de 1 à 8 joueurs en 12 épreuves (patinage de vitesse 500 m et 1500 m, saut à ski au grand tremplin, biathlon, bobsleigh à deux, luge, patinage artistique, ski acrobatique, slalom géant, combiné nordique, curling, snowboard en half-pipe), avec cérémonies d'ouverture et de clôture, choix du pays parmi 25 drapeaux, notes des juges, podiums, tableau des médailles et records du monde enregistrés dans <code>WINTER.INI</code>. Mode Démonstration (Partie → Démonstration, <code>/AUTO</code>, demande 313) : l'ordinateur enchaîne les épreuves en boucle ; la compétition du joueur est mise de côté puis reprise, records et statistiques intacts.</td>
 		</tr>
 		<tr>
 			<td><b>VIVEO.PAS</b></td>
@@ -468,7 +476,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>LORENZO.PAS</b></td>
-			<td>Ce jeu, Lorenzo (dossier Jeux), est un jeu de plateformes à défilement horizontal aux règles du genre (course avec élan, saut plus haut quand on tient la touche, ennemis écrasés, carapaces qu'on pousse, blocs à surprise, tuyaux, mât d'arrivée, château et pont qui tombe) : Lorenzo, le plombier du Plombier, traverse 8 mondes de 4 niveaux originaux, au soleil, sous l'orage avec pluie et éclairs, dans les égouts, sous la mer, la nuit, en automne, sous la neige et dans les châteaux sur la lave. Tuyaux gris, crocodiles, rats, clés de plombier, champignon empoisonné ; démonstration qui finit le jeu, manette par GAMEPAD.DLL, mode <code>/TEST</code> (44 essais sur COM1).</td>
+			<td>Ce jeu, Lorenzo (dossier Jeux), est un jeu de plateformes à défilement horizontal aux règles du genre (course avec élan, saut plus haut quand on tient la touche, ennemis écrasés, carapaces qu'on pousse, blocs à surprise, tuyaux, mât d'arrivée, château et pont qui tombe) : Lorenzo, le plombier du Plombier, traverse 8 mondes de 4 niveaux originaux, au soleil, sous l'orage avec pluie et éclairs, dans les égouts, sous la mer, la nuit, en automne, sous la neige et dans les châteaux sur la lave. Tuyaux gris, crocodiles, rats, clés de plombier, champignon empoisonné ; démonstration qui finit le jeu, manette par GAMEPAD.DLL, mode <code>/TEST</code> (46 essais sur COM1). Au monde 1-1, le premier tuyau mène à un grand souterrain de 4 écrans de profondeur (défilement vertical), plein de pièces et sans aucun danger, dont le tuyau du fond ramène au deuxième tuyau (demande 314). Compilé avec les optimisations d'OS2PC (REGVAR, <code>Register</code> sur 59 petites routines, dessin des personnages refait) : une image se dessine 1,9 fois plus vite ; <code>/BENCH</code> donne la mesure sur COM1 (demande 315).</td>
 		</tr>
 		<tr>
 			<td><b>LORENZOK.PAS</b></td>
@@ -1028,6 +1036,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/TELEGRAM.PAS</b></td>
 			<td>Messagerie Telegram (dossier Outils réseau) : client <b>Telegram</b> pour un vrai compte, en un seul fichier source (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32, CAMERA.DLL) : protocole <b>MTProto 2.0</b> (clé d'autorisation Diffie-Hellman, AES-256 IGE, RSA, SRP pour la validation en deux étapes) par TCP ou HTTPS, conversations, messages, photos ; la <b>caméra USB</b> sert aux photos (JPEG) et aux messages vidéo (H.264 dans du MP4, vidéos rondes) ; schéma TL écrit dans le source par <code>TOOLS/MKTL.PY</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/WATCHIUM.PAS</b></td>
+			<td>Watchium (dossier Outils réseau) : <b>caméras de surveillance</b> en un seul fichier source (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32) : comptes <b>Amazon Blink</b> (API non officielle, d'après BlinkPy : connexion <b>OAuth 2.0 avec PKCE</b> S256 et code de vérification, jetons renouvelés, systèmes armés ou désarmés, vignettes, nouvel aperçu, détection de mouvement, clips MP4), caméras IP <b>Reolink</b> (api.cgi), <b>TP-Link Tapo</b> (RTSP, ONVIF), <b>Amcrest/Dahua</b> et <b>Axis</b> (Digest, JPEG, MJPEG) et génériques (JPEG, MJPEG, RTSP, ONVIF) ; arbre des comptes, systèmes, sites et caméras, mosaïque, vue en direct (instantanés ou MJPEG), extraits RTSP H.264 écrits en MP4, clips lus par la Visionneuse vidéo (VIDPLAY.EXE) ; mots de passe Blink jamais gardés, jetons et mots de passe des caméras chiffrés dans <code>X:\RESEAU\WATCHIUM.INI</code> ; mode démonstration ; essais <code>WATCHIUM /TEST</code> sur COM1.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/TORRENT.PAS</b></td>

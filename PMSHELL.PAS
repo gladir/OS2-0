@@ -238,6 +238,8 @@ Const
   { Outils reseau : Messagerie Telegram (APPS/TELEGRAM.PAS) et
     Configuration TCP/IP (TCPCFG.PAS) ; Jeux : Maitre des mots (MAITMOTS.PAS) }
   IC_TELEGRAM = 164; IC_TCPCFG = 165; IC_MAITMOTS = 166;
+  { Outils reseau : Watchium, cameras de surveillance (APPS/WATCHIUM.PAS) }
+  IC_WATCHIUM = 3180;
   { Outils reseau : Serveur de jeux (APPS/GAMESRV.PAS) }
   IC_GAMESRV = 167;
   { Jeux : Bataille de chars (CHARS.PAS) }
@@ -23531,7 +23533,7 @@ Begin
            FileExists('C:\GITCLI.EXE') Or FileExists('C:\SVNCLI.EXE') Or FileExists('C:\RDPSRV.EXE') Or
            FileExists('C:\SSHSRV.EXE') Or FileExists('C:\IRCCLI.EXE') Or FileExists('C:\TM.EXE') Or
            FileExists('C:\NNTPCLI.EXE') Or FileExists('C:\GOPHERCL.EXE') Or
-           FileExists('C:\TELEGRAM.EXE') Or FileExists('C:\TCPCFG.EXE') Or
+           FileExists('C:\TELEGRAM.EXE') Or FileExists('C:\TCPCFG.EXE') Or FileExists('C:\WATCHIUM.EXE') Or
            FileExists('C:\GAMESRV.EXE') Or FileExists('C:\GOPHSRV.EXE') Or FileExists('C:\GITSRV.EXE') Or
            FileExists('C:\FTPSRV.EXE') Or FileExists('C:\VCSMIG.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_NETTOOLS, 'Outils r'#130'seau', '');
@@ -24104,6 +24106,11 @@ Begin
           photos, messages video de la camera USB, APPS/TELEGRAM.PAS) }
         If FileExists('C:\TELEGRAM.EXE') Then
           Dummy := NewItem(V, IC_TELEGRAM, OB_GAME, 'Messagerie Telegram', 'C:\TELEGRAM.EXE');
+        { Watchium : cameras de surveillance (Amazon Blink par OAuth 2.0 et
+          PKCE, Reolink, TP-Link Tapo, Amcrest, Axis, MJPEG, RTSP, ONVIF),
+          arbre des comptes et des cameras, mosaique, clips (APPS/WATCHIUM.PAS) }
+        If FileExists('C:\WATCHIUM.EXE') Then
+          Dummy := NewItem(V, IC_WATCHIUM, OB_GAME, 'Watchium', 'C:\WATCHIUM.EXE');
         { Client Torrent (BitTorrent : fichiers .torrent et liens magnet,
           trackers HTTP, HTTPS et UDP, partage, creation de torrents,
           APPS/TORRENT.PAS) }
@@ -27993,6 +28000,22 @@ Begin
         GLn(Hps, X + 10, Y + 22, X + 20, Y + 13, CLR_DARKBLUE);
         GLn(Hps, X + 30, Y + 29, X + 16, Y + 18, CLR_DARKBLUE);
         For K := 0 To 2 Do GDisc(Hps, X + 21 + K * 3, Y + 6 + K * 2, 0, CLR_DARKGRAY);
+      End;
+    IC_WATCHIUM :
+      Begin
+        { Watchium : camera de surveillance grise sur son bras mural, objectif
+          bleu et voyant rouge, champ de vision jaune vers le bas a gauche }
+        GLn(Hps, X + 7, Y + 17, X + 1, Y + 4, CLR_YELLOW);
+        GLn(Hps, X + 7, Y + 17, X + 12, Y + 3, CLR_YELLOW);
+        GLn(Hps, X + 1, Y + 4, X + 12, Y + 3, CLR_YELLOW);
+        FBox(Hps, X + 22, Y + 6, X + 30, Y + 26, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 25, Y + 16, X + 22, Y + 16, CLR_BLACK);
+        GBox(Hps, X + 21, Y + 15, X + 25, Y + 18, CLR_DARKGRAY, DRO_FILL);
+        FBox(Hps, X + 6, Y + 18, X + 23, Y + 27, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 7, Y + 26, X + 22, Y + 26, CLR_WHITE);
+        FBox(Hps, X + 2, Y + 19, X + 7, Y + 26, CLR_DARKGRAY, CLR_BLACK);
+        GDisc(Hps, X + 4, Y + 22, 2, CLR_BLUE);
+        GDisc(Hps, X + 19, Y + 23, 1, CLR_RED);
       End;
     IC_TCPCFG :
       Begin
