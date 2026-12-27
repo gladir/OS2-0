@@ -10534,3 +10534,18 @@ L'editeur en mode texte EDIT (plein ecran et fenetre OS/2) recoit :
 Dans une fenetre OS/2, PMVIOP.DLL remet maintenant Alt+Maj+fleches et
 Ctrl+Maj+Haut/Bas au programme (Maj+fleches seul reste a l'historique
 de la fenetre).
+
+Son muet du Televiseur avec la carte AC'97 (demande 305)
+---------------------------------------------------------
+Avec la carte Intel AC'97, le Televiseur ne jouait qu'une seconde de
+son puis restait muet (canal 0.1 Feu de cheminee et son AC-3 du canal
+2.1) ; avec la Sound Blaster 16, tout marchait. La cause etait dans
+MDM.DLL : la routine MulDiv (A x B / C) calculait le reste
+(A Mod C) x B sur 32 bits, qui deborde des que B et C depassent
+46 340. L'AC'97 (frequence variable) joue a 48 000 Hz : la position
+d'un flux a 48 000 Hz reculait d'environ 1,86 s pendant 7 % de chaque
+seconde, et le Televiseur, qui ne garde que 0,7 s d'avance, jetait son
+son. Un son entier a 48 000 Hz (MDMPLAY) pouvait aussi s'arreter tout
+de suite. La Sound Blaster 16 (44 100 Hz au plus) restait juste sous
+la limite. Le reste se calcule maintenant sur 64 bits ; tous les
+programmes qui jouent a 48 000 Hz en profitent sans changer.
