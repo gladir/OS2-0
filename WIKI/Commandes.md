@@ -1751,7 +1751,7 @@ EDIT reçoit les optimisations d'OS2PC (voir <a href="Construction#os2pc--optimi
 	<tr><td><b>total</b></td><td>—</td><td><b>3 150 ms</b></td></tr>
 </table>
 
-Avant, le tri ne finissait pas : la copie pour Annuler réservait 20 000 lignes puis libérait les 20 000 originales, et le tas du noyau devient très lent après des milliers de <code>FreeMem</code> (liste des blocs libres parcourue à chaque réservation). EDIT.EXE passe de 306 176 à 283 136 octets (−7,5 %). <code>EDIT /TEST</code> donne les mêmes 66 résultats.
+Avant, le tri ne finissait pas : la copie pour Annuler réservait 20 000 lignes puis libérait les 20 000 originales, et le tas du noyau devenait très lent après des milliers de <code>FreeMem</code> (liste des blocs libres parcourue à chaque réservation ; corrigé par la demande 303, voir [Amorce et noyau](Amorce-et-noyau#tas-du-noyau-rapide-corrigé-demande-303)). La boucle sans fin elle-même venait d'un défaut d'OS2PC : <code>NI := Ord(P^[0])</code> écrit aussi un octet nul dans la pile de l'appelant et remettait à 0 une variable du tri ; l'ancienne version ne finit pas davantage avec le nouveau tas. Ce défaut d'OS2PC est corrigé par la demande 305 (voir « Corrigé (demande 305) » plus bas). EDIT.EXE passe de 306 176 à 283 136 octets (−7,5 %). <code>EDIT /TEST</code> donne les mêmes 66 résultats.
 
 ### Nouveau (demande 293) : HISTORY | EDIT, l'entrée standard dans l'éditeur
 

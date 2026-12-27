@@ -10590,3 +10590,17 @@ ERROR_NOT_READY (21) sans toucher au tampon. LABEL affiche alors
 "SYS0021: L'unite n'est pas prete" et DIR A: de CMD.EXE "SYS0021:
 L'unite A: n'est pas prete." (ERRORLEVEL 1) au lieu d'un volume vide et
 de "-1 octet(s) de libre".
+
+Noyau : tas rapide (303)
+------------------------
+Le tas du noyau et les arenes des processus (ou vont les GetMem, New,
+FreeMem et Dispose des programmes) ne parcourent plus leurs blocs un
+par un : listes de blocs libres par classe de taille (256 classes),
+fusion immediate des voisins libres (etiquettes de frontiere), listes
+rapides pour les petits blocs rendus, recherche dichotomique de
+l'arene d'un bloc. Reserver et liberer prennent un temps borne, meme
+avec des centaines de milliers de petits blocs. Dans QEMU (mode
+deterministe), 100000 petits blocs : 11,9 s -> 2,0 s (reallocations
+9,3 s -> 0,5 s) ; OS2PC compile EDIT.PAS en 18,9 s au lieu de 19,7 s.
+L'interface (en-tete de 16 octets, alignement, proprietaire, liberation
+a la fin d'un processus) ne change pas.
