@@ -69439,7 +69439,10 @@ Type
     Shape  : LongInt;      { forme de l instruction (demande 265, D16Shrink) :
                              0 quelconque, 1 JMP near (E9), 2 Jcc long
                              (Jcc inverse +3 ; JMP near), 3 CALL FAR (9A, ce
-                             fixup OFS16 suivi du fixup SEG) }
+                             fixup OFS16 suivi du fixup SEG), 4 SUB SP,imm16
+                             du prologue (taille du cadre, label absolu),
+                             6 Jcc court, 7 JMP court (code du compilateur,
+                             pas d un bloc asm) }
   End;
   { Operande decode par l assembleur }
   TD16Operand = Record
@@ -70004,7 +70007,11 @@ End;
     - forme 1 : JMP near -> JMP court (EB) si la cible est a moins de 128 ;
     - forme 2 : Jcc inverse +3 ; JMP near -> Jcc court ;
     - forme 3 : CALL FAR vers une routine du meme segment -> PUSH CS ;
-      CALL near (comme Borland Pascal : 4 octets, aucune relocation).
+      CALL near (comme Borland Pascal : 4 octets, aucune relocation) ;
+    - forme 4 : SUB SP,taille du cadre du prologue -> retire si le cadre
+      est vide, SUB SP,imm8 (3 octets) s il fait moins de 128 octets ;
+    - forme 6 : Jcc court par-dessus un JMP (Jcc X ; JMP Y ; X:) -> Jcc
+      inverse vers Y (le JMP est retire) si Y est assez proche.
   Les octets retires sont marques, puis les labels, les fixups et les plages
   (elimination du code mort) sont recalcules et le code compacte, segment
   par segment (chaque segment reste aligne au paragraphe). Une instruction
@@ -70023,6 +70030,21 @@ Var
   NewStart : Array[0..D16_MAX_SEG] Of LongInt;
   I, J, L, A, T, Rel, Sg, P, Cur, SegEnd, N, Total, MarkSz : LongInt;
   Ok : Boolean;
+  JHash : PD16LongA; JHSz, JHMask, F2, LJ, Y : LongInt;   { JMP par position (forme 6) }
+
+  Function JmpAt(Pos : LongInt) : LongInt;
+  Var H : LongInt;
+  Begin
+    JmpAt := -1;
+    If JHash = Nil Then Exit;
+    H := (Pos * 40503) And JHMask;
+    While JHash^[H] >= 0 Do
+    Begin
+      If D16SegStart[D16Fixups^[JHash^[H]]^.Seg] + D16Fixups^[JHash^[H]]^.Ofs = Pos Then
+      Begin JmpAt := JHash^[H]; Exit End;
+      H := (H + 1) And JHMask;
+    End;
+  End;
 
   Function Before(Pos : LongInt) : LongInt;
   Var Lo, Hi, Mid : LongInt;
@@ -70085,6 +70107,31 @@ Begin
       If T > D16CodeLen Then T := D16CodeLen;
       For J := P To T Do Mark^[J] := Mark^[J] Or 2;
     End;
+  { JMP du compilateur, par position de leur deplacement (forme 6) }
+  JHash := Nil; JHSz := 0;
+  If DoJumps Then
+  Begin
+    N := 0;
+    For I := 0 To D16FixupCnt - 1 Do
+      If ((D16Fixups^[I]^.Shape = 1) Or (D16Fixups^[I]^.Shape = 7)) And
+         (D16Fixups^[I]^.Seg >= 0) And (D16Fixups^[I]^.Seg < D16SegCount) Then Inc(N);
+    JHSz := 1024;
+    While JHSz < N * 2 Do JHSz := JHSz * 2;
+    JHMask := JHSz - 1;
+    GetMem(JHash, JHSz * SizeOf(LongInt));
+    If JHash <> Nil Then
+    Begin
+      For I := 0 To JHSz - 1 Do JHash^[I] := -1;
+      For I := 0 To D16FixupCnt - 1 Do
+        If ((D16Fixups^[I]^.Shape = 1) Or (D16Fixups^[I]^.Shape = 7)) And
+           (D16Fixups^[I]^.Seg >= 0) And (D16Fixups^[I]^.Seg < D16SegCount) Then
+        Begin
+          J := ((D16SegStart[D16Fixups^[I]^.Seg] + D16Fixups^[I]^.Ofs) * 40503) And JHMask;
+          While JHash^[J] >= 0 Do J := (J + 1) And JHMask;
+          JHash^[J] := I;
+        End;
+    End;
+  End;
   { candidats }
   Total := 0;
   For I := 0 To D16FixupCnt - 1 Do
@@ -70092,6 +70139,31 @@ Begin
     Sg := D16Fixups^[I]^.Seg;
     If (Sg < 0) Or (Sg >= D16SegCount) Or (D16Fixups^[I]^.Shape = 0) Then Continue;
     L := D16Fixups^[I]^.Lbl;
+    If (D16Fixups^[I]^.Shape = 4) And DoJumps Then
+    Begin
+      { 81 EC lo hi (SUB SP,OFFSET Fn) : taille du cadre connue }
+      A := D16SegStart[Sg] + D16Fixups^[I]^.Ofs;
+      If (L >= 0) And (D16Labels^[L]^.Seg = 253) And (D16Fixups^[I]^.Kind = D16_FX_OFS16) And
+         (A >= 2) And (D16Code^[A - 2] = $81) And (D16Code^[A - 1] = $EC) Then
+      Begin
+        T := D16Labels^[L]^.Ofs + D16Fixups^[I]^.Addend;
+        If (T = 0) And Free(A - 2, 4) Then
+        Begin
+          For J := A - 2 To A + 1 Do Mark^[J] := Mark^[J] Or 4;
+          D16Fixups^[I]^.Kind := -1;
+          Total := Total + 4;
+        End
+        Else If (T > 0) And (T <= 127) And Free(A - 2, 4) Then
+        Begin
+          D16Code^[A - 2] := $83; D16Code^[A] := Byte(T);
+          Mark^[A + 1] := Mark^[A + 1] Or 4;
+          D16Fixups^[I]^.Kind := -1;
+          Inc(Total);
+        End;
+      End;
+      D16Fixups^[I]^.Shape := 0;
+      Continue;
+    End;
     If Not CodeLbl(L) Then Continue;
     A := D16SegStart[Sg] + D16Fixups^[I]^.Ofs;    { position du champ d adresse }
     Case D16Fixups^[I]^.Shape Of
@@ -70108,7 +70180,7 @@ Begin
           Begin
             D16Code^[A - 1] := $EB;
             Mark^[A + 1] := Mark^[A + 1] Or 4;
-            D16Fixups^[I]^.Kind := D16_FX_REL8; D16Fixups^[I]^.Shape := 0;
+            D16Fixups^[I]^.Kind := D16_FX_REL8; D16Fixups^[I]^.Shape := 7;
             Inc(Total);
           End;
         End
@@ -70125,8 +70197,42 @@ Begin
             Mark^[A] := Mark^[A] Or 4;
             Mark^[A + 1] := Mark^[A + 1] Or 4;
             D16Fixups^[I]^.Ofs := D16Fixups^[I]^.Ofs - 2;
-            D16Fixups^[I]^.Kind := D16_FX_REL8; D16Fixups^[I]^.Shape := 0;
+            D16Fixups^[I]^.Kind := D16_FX_REL8; D16Fixups^[I]^.Shape := 6;
             Total := Total + 3;
+          End;
+        End;
+      End;
+      6 :
+      If DoJumps And (D16Labels^[L]^.Seg = Sg) And (D16Fixups^[I]^.Kind = D16_FX_REL8) And
+         (D16Fixups^[I]^.Addend = 0) And (D16Code^[A - 1] >= $70) And (D16Code^[A - 1] <= $7F) Then
+      Begin
+        { 7x d8 (-> X) ; JMP Y ; X: -> 7y d8 (-> Y) }
+        LJ := 0;
+        If A + 1 < D16CodeLen Then
+        Begin
+          If D16Code^[A + 1] = $EB Then LJ := 2
+          Else If D16Code^[A + 1] = $E9 Then LJ := 3;
+        End;
+        T := D16SegStart[Sg] + D16Labels^[L]^.Ofs;
+        If (LJ > 0) And (T = A + 1 + LJ) Then
+        Begin
+          F2 := JmpAt(A + 2);
+          If (F2 >= 0) And (F2 <> I) And (D16Fixups^[F2]^.Addend = 0) And
+             CodeLbl(D16Fixups^[F2]^.Lbl) And (D16Labels^[D16Fixups^[F2]^.Lbl]^.Seg = Sg) And
+             (((LJ = 2) And (D16Fixups^[F2]^.Kind = D16_FX_REL8)) Or
+              ((LJ = 3) And (D16Fixups^[F2]^.Kind = D16_FX_REL16))) Then
+          Begin
+            Y := D16SegStart[Sg] + D16Labels^[D16Fixups^[F2]^.Lbl]^.Ofs;
+            If Y >= T Then Rel := Y - T Else Rel := Y - (A + 1);
+            If (Rel >= -128) And (Rel <= 127) And (Mark^[A + 1] = 0) And Free(A + 1, LJ) And
+               ((Mark^[A - 1] And 6) = 0) And (Mark^[A] = 0) Then
+            Begin
+              D16Code^[A - 1] := D16Code^[A - 1] Xor 1;
+              D16Fixups^[I]^.Lbl := D16Fixups^[F2]^.Lbl;
+              D16Fixups^[F2]^.Kind := -1; D16Fixups^[F2]^.Shape := 0;
+              For J := A + 1 To A + LJ Do Mark^[J] := Mark^[J] Or 4;
+              Total := Total + LJ;
+            End;
           End;
         End;
       End;
@@ -70150,6 +70256,7 @@ Begin
       End;
     End;
   End;
+  If JHash <> Nil Then FreeMem(JHash, JHSz * SizeOf(LongInt));
   If Total = 0 Then
   Begin
     FreeMem(Mark, MarkSz); Exit;
@@ -70753,11 +70860,17 @@ Var
     Begin
       D := D16Labels^[L]^.Ofs - (D16CurOfs + 2);
       If (D >= -128) And (D <= 127) Then
-      Begin D16EmitB($70 + Cond); D16AddFixup(D16_FX_REL8, L, 0); D16EmitB(Byte(D And $FF)); Exit End;
+      Begin
+        D16EmitB($70 + Cond); D16AddFixup(D16_FX_REL8, L, 0); D16EmitB(Byte(D And $FF));
+        If Not D16UserAsm Then D16Fixups^[D16FixupCnt - 1]^.Shape := 6;
+        Exit;
+      End;
     End;
     If O1.Short Then
     Begin
-      D16EmitB($70 + Cond); D16AddFixup(D16_FX_REL8, L, 0); D16EmitB(0); Exit;
+      D16EmitB($70 + Cond); D16AddFixup(D16_FX_REL8, L, 0); D16EmitB(0);
+      If Not D16UserAsm Then D16Fixups^[D16FixupCnt - 1]^.Shape := 6;
+      Exit;
     End;
     { Jcc inverse +3 ; JMP rel16 (raccourci par D16Shrink si la cible est
       proche, forme 2) }
@@ -70775,10 +70888,18 @@ Var
     Begin
       D := D16Labels^[L]^.Ofs + O1.Disp - (D16CurOfs + 2);
       If (D >= -128) And (D <= 127) Then
-      Begin D16EmitB($EB); D16AddFixup(D16_FX_REL8, L, O1.Disp); D16EmitB(Byte(D And $FF)); Exit End;
+      Begin
+        D16EmitB($EB); D16AddFixup(D16_FX_REL8, L, O1.Disp); D16EmitB(Byte(D And $FF));
+        If Not D16UserAsm Then D16Fixups^[D16FixupCnt - 1]^.Shape := 7;
+        Exit;
+      End;
     End;
     If O1.Short Then
-    Begin D16EmitB($EB); D16AddFixup(D16_FX_REL8, L, O1.Disp); D16EmitB(0); Exit End;
+    Begin
+      D16EmitB($EB); D16AddFixup(D16_FX_REL8, L, O1.Disp); D16EmitB(0);
+      If Not D16UserAsm Then D16Fixups^[D16FixupCnt - 1]^.Shape := 7;
+      Exit;
+    End;
     D16EmitB($E9); D16AddFixup(D16_FX_REL16, L, O1.Disp); D16EmitW(0);
     If Not D16UserAsm Then D16Fixups^[D16FixupCnt - 1]^.Shape := 1;
   End;
@@ -79312,6 +79433,9 @@ Begin
       D16L(FrameLbl + 'S');
     End;
     D16E('SUB SP,OFFSET ' + FrameLbl);
+    { taille du cadre : SUB SP,imm8 ou rien (D16Shrink, forme 4) }
+    If (D16FixupCnt > 0) And (D16Fixups^[D16FixupCnt - 1]^.Ofs = D16CurOfs - 2) Then
+      D16Fixups^[D16FixupCnt - 1]^.Shape := 4;
     If D16Procs^[P].IsAsm Then
       D16AsmLargeParams(D16ProcFirstSym)
     Else
