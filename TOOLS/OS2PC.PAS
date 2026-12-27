@@ -69604,9 +69604,99 @@ Begin
   D16LabelRef := I;
 End;
 
+{ Adresse empilee sans passer par DX (demande 265) : la suite
+  MOV DX,SS / PUSH DX (ou DS, ES) devient PUSH SS ; DX n est charge (MOV
+  DX,SS) qu au moment ou une instruction suivante le lit : avant un label,
+  un saut, un retour, un appel du runtime, une directive DB/DW, une
+  instruction qui nomme DX, DL ou DH (sauf pour l ecraser) ou qui change
+  le registre de segment retenu. Un appel d une routine Pascal ou une
+  ecriture de DX abandonne ce chargement. }
+Var
+  D16LazyDX   : String[2];   { registre de segment que DX devrait contenir }
+  D16PrevSeg  : String[2];   { derniere instruction : MOV DX,<D16PrevSeg> }
+  D16PrevEnd  : LongInt;     { position de fin de cette instruction }
+  D16LastLbl  : LongInt;     { position du dernier label de code defini }
+  D16UserAsm  : Boolean;     { instructions d un bloc asm ou d un Inline : ni
+                               adresse empilee sans DX, ni forme raccourcie par
+                               D16Shrink (le programme peut compter sur la
+                               place et la taille de ses instructions, par
+                               exemple du code qui se modifie lui-meme) }
+
+Procedure D16EmitB(B : Byte); Forward;
+
+Function D16SegMovModRM(Const Sg : TString) : Byte;
+Begin
+  If Sg = 'ES' Then D16SegMovModRM := $C2
+  Else If Sg = 'SS' Then D16SegMovModRM := $D2
+  Else D16SegMovModRM := $DA;
+End;
+
+Procedure D16LazyFlush;
+Begin
+  If D16LazyDX = '' Then Exit;
+  D16EmitB($8C); D16EmitB(D16SegMovModRM(D16LazyDX));
+  D16LazyDX := '';
+End;
+
+{ le texte T nomme-t-il le registre R (mot entier) ? }
+Function D16HasReg(Const T, R : TString) : Boolean;
+Var I : LongInt; Ok : Boolean;
+Begin
+  D16HasReg := False;
+  I := 1;
+  While I <= Length(T) - 1 Do
+  Begin
+    If (T[I] = R[1]) And (T[I + 1] = R[2]) Then
+    Begin
+      Ok := True;
+      If (I > 1) And (T[I - 1] In ['A'..'Z', '0'..'9', '_', '@', '$']) Then Ok := False;
+      If (I + 2 <= Length(T)) And (T[I + 2] In ['A'..'Z', '0'..'9', '_', '@', '$']) Then Ok := False;
+      If Ok Then Begin D16HasReg := True; Exit End;
+    End;
+    Inc(I);
+  End;
+End;
+
+Function D16NamesDX(Const T : TString) : Boolean;
+Begin
+  D16NamesDX := D16HasReg(T, 'DX') Or D16HasReg(T, 'DL') Or D16HasReg(T, 'DH');
+End;
+
+{ Avant l instruction Mnem Rest (en majuscules, sans espaces dans Rest) :
+  charger DX s il le faut, ou oublier le chargement si DX est ecrase }
+Procedure D16LazyBefore(Const Mnem, Rest : TString);
+Var C : Char;
+Begin
+  If D16LazyDX = '' Then Exit;
+  If Mnem = '' Then Exit;
+  C := Mnem[1];
+  If ((Mnem = 'MOV') Or (Mnem = 'LEA')) And (Copy(Rest, 1, 3) = 'DX,') And
+     Not D16NamesDX(Copy(Rest, 4, 255)) Then
+  Begin D16LazyDX := ''; Exit End;
+  If ((Mnem = 'POP') And (Rest = 'DX')) Or (Mnem = 'CWD') Or
+     (((Mnem = 'XOR') Or (Mnem = 'SUB')) And (Rest = 'DX,DX')) Then
+  Begin D16LazyDX := ''; Exit End;
+  If (Mnem = 'CALL') And ((Copy(Rest, 1, 8) = 'FARPTRP_') Or (Copy(Rest, 1, 9) = 'FARPTRRP_') Or
+                          (Copy(Rest, 1, 9) = 'FARPTRNP_')) Then
+  Begin D16LazyDX := ''; Exit End;
+  If D16NamesDX(Rest) Or (C = 'J') Or (Copy(Mnem, 1, 4) = 'LOOP') Or (Copy(Mnem, 1, 3) = 'RET') Or
+     (Mnem = 'CALL') Or (Mnem = 'INT') Or (Mnem = 'INTO') Or (Mnem = 'IRET') Or
+     (Mnem = 'MUL') Or (Mnem = 'IMUL') Or (Mnem = 'DIV') Or (Mnem = 'IDIV') Or
+     (Mnem = 'DB') Or (Mnem = 'DW') Or (Mnem = 'DD') Or (Mnem = 'POPA') Or
+     (Mnem = 'HLT') Or (Mnem = 'IN') Or (Mnem = 'OUT') Or
+     (Mnem[Length(Mnem)] = ':') Then
+  Begin D16LazyFlush; Exit End;
+  { ecriture du registre de segment retenu }
+  If ((Mnem = 'POP') And (Rest = D16LazyDX)) Or (Copy(Rest, 1, 3) = D16LazyDX + ',') Or
+     ((D16LazyDX = 'ES') And (Mnem = 'LES')) Or ((D16LazyDX = 'DS') And (Mnem = 'LDS')) Then
+    D16LazyFlush;
+End;
+
 Procedure D16DefineCodeLabel(Const S : TString);
 Var I : LongInt;
 Begin
+  D16LazyFlush;
+  D16LastLbl := D16CodeLen;
   I := D16LabelRef(S);
   If D16Labels^[I]^.Seg >= 0 Then
   Begin
@@ -70700,7 +70790,7 @@ Var
       proche, forme 2) }
     D16EmitB($70 + (Cond Xor 1)); D16EmitB(3);
     D16EmitB($E9); D16AddFixup(D16_FX_REL16, L, 0); D16EmitW(0);
-    D16Fixups^[D16FixupCnt - 1]^.Shape := 2;
+    If Not D16UserAsm Then D16Fixups^[D16FixupCnt - 1]^.Shape := 2;
   End;
 
   Procedure JmpNear;
@@ -70717,7 +70807,7 @@ Var
     If O1.Short Then
     Begin D16EmitB($EB); D16AddFixup(D16_FX_REL8, L, O1.Disp); D16EmitB(0); Exit End;
     D16EmitB($E9); D16AddFixup(D16_FX_REL16, L, O1.Disp); D16EmitW(0);
-    D16Fixups^[D16FixupCnt - 1]^.Shape := 1;
+    If Not D16UserAsm Then D16Fixups^[D16FixupCnt - 1]^.Shape := 1;
   End;
 
   Procedure DataDirective(Sz : LongInt);
@@ -70785,6 +70875,38 @@ Begin
   While (P <= Length(S)) And (S[P] <> ' ') And (S[P] <> #9) Do Inc(P);
   Mnem := StrUpperCase(Copy(S, 1, P - 1));
   Rest := D16Trim(Copy(S, P, 255));
+  If D16UserAsm Then
+  Begin
+    { bloc asm, Inline : DX charge avant, instructions telles quelles }
+    D16LazyFlush; D16PrevSeg := '';
+  End
+  Else If Not D16OptOff Then
+  Begin
+    { adresse empilee sans DX (demande 265), voir D16LazyBefore }
+    U := '';
+    For I := 1 To Length(Rest) Do
+      If (Rest[I] <> ' ') And (Rest[I] <> #9) Then U := U + UpCase(Rest[I]);
+    If (Mnem = 'PUSH') And (U = 'DX') And (D16PrevSeg <> '') And
+       (D16PrevEnd = D16CodeLen) And (D16LastLbl <> D16CodeLen) And
+       (D16CodeLen - 2 > D16SegStart[D16CurSeg]) Then
+    Begin
+      Dec(D16CodeLen, 2);
+      If D16PrevSeg = 'ES' Then D16EmitB($06)
+      Else If D16PrevSeg = 'SS' Then D16EmitB($16)
+      Else D16EmitB($1E);
+      D16LazyDX := D16PrevSeg; D16PrevSeg := '';
+      Exit;
+    End;
+    D16PrevSeg := '';
+    D16LazyBefore(Mnem, U);
+    If (Mnem = 'MOV') And ((U = 'DX,SS') Or (U = 'DX,DS') Or (U = 'DX,ES')) Then
+    Begin
+      D16LazyDX := '';
+      D16EmitB($8C); D16EmitB(D16SegMovModRM(Copy(U, 4, 2)));
+      D16PrevSeg := Copy(U, 4, 2); D16PrevEnd := D16CodeLen;
+      Exit;
+    End;
+  End;
   { Prefixes REP }
   Prefix := False;
   If (Mnem = 'REP') Or (Mnem = 'REPE') Or (Mnem = 'REPZ') Then
@@ -70813,11 +70935,11 @@ Begin
   If Mnem = 'NOP' Then D16EmitB($90)
   Else If Mnem = 'RET' Then
   Begin
-    If (NOps = 1) And ((O1.Disp <> 0) Or D16OptOff) Then Begin D16EmitB($C2); D16EmitW(O1.Disp) End Else D16EmitB($C3);
+    If (NOps = 1) And ((O1.Disp <> 0) Or D16OptOff Or D16UserAsm) Then Begin D16EmitB($C2); D16EmitW(O1.Disp) End Else D16EmitB($C3);
   End
   Else If Mnem = 'RETF' Then
   Begin
-    If (NOps = 1) And ((O1.Disp <> 0) Or D16OptOff) Then Begin D16EmitB($CA); D16EmitW(O1.Disp) End Else D16EmitB($CB);
+    If (NOps = 1) And ((O1.Disp <> 0) Or D16OptOff Or D16UserAsm) Then Begin D16EmitB($CA); D16EmitW(O1.Disp) End Else D16EmitB($CB);
   End
   Else If Mnem = 'IRET' Then D16EmitB($CF)
   Else If Mnem = 'CBW' Then D16EmitB($98)
@@ -71057,9 +71179,9 @@ Begin
           forme 5 : relais 'R'+label d une routine proche, appel near direct
           du corps si l appelant est dans son segment (D16Shrink) }
         N := D16FixupCnt - 2;
-        D16Fixups^[N]^.Shape := 3;
+        If Not D16UserAsm Then D16Fixups^[N]^.Shape := 3;
         U := D16Labels^[O1.Lbl]^.Name;
-        If (Length(U) > 3) And (U[1] = 'R') And (U[2] = 'P') And (U[3] = '_') Then
+        If Not D16UserAsm And (Length(U) > 3) And (U[1] = 'R') And (U[2] = 'P') And (U[3] = '_') Then
         Begin
           D16Fixups^[N]^.Shape := 5;
           D16Fixups^[N]^.Alt := D16LabelRef(Copy(U, 2, 255));
@@ -71368,6 +71490,7 @@ Var I : LongInt;
 Begin
   D16CodeLen := 0; D16DataLen := 0; D16BssLen := 0;
   D16LabelCnt := 0; D16FixupCnt := 0; D16RelocCnt := 0;
+  D16LazyDX := ''; D16PrevSeg := ''; D16PrevEnd := -1; D16LastLbl := -1; D16UserAsm := False;
   D16SegCount := 0; D16CurSeg := 0; D16AsmErrors := 0; D16AsmLine := 0; D16AsmTok := -1;
   D16StackSize := 16384; D16HeapMin := 0; D16HeapMax := 655360;
   D16RangeCnt := 0; D16ElimBytes := 0;
@@ -76975,6 +77098,7 @@ Begin
   D16Next; { asm }
   D16HasAsmBlocks := True;
   Inc(D16AsmBlockSeq);
+  D16UserAsm := True;
   While Not D16IsKw('end') Do
   Begin
     If D16Pos >= D16End Then D16Error('asm: END attendu');
@@ -77055,6 +77179,7 @@ Begin
       Mnem := 'RETF';
     If Ops <> '' Then D16E(Mnem + ' ' + Ops) Else D16E(Mnem);
   End;
+  D16UserAsm := False;
   D16Next; { end }
   D16PendCC := -1;
 End;
