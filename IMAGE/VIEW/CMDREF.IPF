@@ -430,6 +430,17 @@ DIR C&colon.\OS2 /W
 DIR /B /S C&colon.\MATH
 DIR *.CMD /S /P
 :exmp.
+:h2 res=3808 id=C_DIRS.DIRS
+:i1.DIRS
+:i1.pile des r&ea.pertoires
+:p.:hp2.DIRS:ehp2. (commande interne, comme celle de 4DOS)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+DIRS
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.Affiche la pile des r&ea.pertoires remplie par :link reftype=hd refid=C_PUSHD.PUSHD:elink., le sommet en premier &colon. la premi&eg.re ligne est le r&ea.pertoire o&ug. reviendra le prochain :link reftype=hd refid=C_POPD.POPD:elink.. Une pile vide est signal&ea.e par un message.
+:p.Voir aussi : :link reftype=hd refid=C_PUSHD.PUSHD:elink., :link reftype=hd refid=C_POPD.POPD:elink..
 :h2 res=114 id=C_DPATH.DPATH
 :i1.DPATH
 :p.:hp2.DPATH:ehp2. (commande interne)
@@ -531,6 +542,28 @@ FOR %variable IN (groupe) DO commande [param&eg.tres]
 :xmp.
 FOR %F IN (*.CMD *.BAT) DO TYPE %F
 :exmp.
+:h2 res=3807 id=C_FREE.FREE
+:i1.FREE
+:i1.espace disque
+:p.:hp2.FREE:ehp2. (commande interne, comme celle de 4DOS)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+FREE [unit&ea.&colon. ...]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.unit&ea.&colon.:ehp2.
+:pd.une ou plusieurs unit&ea.s de disque &ag. analyser (C&colon., D&colon. ...) ; l'unit&ea. courante si aucune n'est donn&ea.e
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Affiche, pour chaque unit&ea., le nom du volume et son num&ea.ro de s&ea.rie, puis l'espace disque total, l'espace disque utilis&ea. et l'espace libre, en octets, avec des s&ea.parateurs de milliers (une espace en fran&cc.ais, une virgule avec SET LANGUAGE=EN). Les nombres sont calcul&ea.s sans limite de 2 Go. Sur le CD-ROM, l'espace libre est nul.
+:p.Une unit&ea. absente (lettre sans volume) ou pas pr&ea.te (disquette absente) donne un message et ERRORLEVEL 1 ; les autres unit&ea.s de la ligne sont quand m&ec.me affich&ea.es.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+FREE
+FREE C&colon. D&colon.
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_DIR.DIR:elink., :link reftype=hd refid=C_CHKDSK.CHKDSK:elink..
 :h2 res=120 id=C_GOTO.GOTO
 :i1.GOTO
 :p.:hp2.GOTO:ehp2. (commande interne)
@@ -571,6 +604,7 @@ HELP COPY
 :p.:hp7.Syntaxe:ehp7.
 :xmp.
 HISTORY [/A commande] [/F] [/P] [/R fichier]
+HISTORY EDIT
 :exmp.
 :p.:hp7.Param&eg.tres:ehp7.
 :parml tsize=14 break=fit compact.
@@ -582,10 +616,13 @@ HISTORY [/A commande] [/F] [/P] [/R fichier]
 :pd.pause apr&eg.s chaque page de la liste (&Ea.chap arr&ec.te la liste)
 :pt.:hp2./R fichier:ehp2.
 :pd.ajoute les commandes du fichier (une par ligne, lignes vides ignor&ea.es)
+:pt.:hp2.EDIT:ehp2.
+:pd.ouvre l'historique dans l'&ea.diteur EDIT
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Affiche ou modifie l'historique des commandes. C'est celui de l'&ea.diteur de ligne du noyau &colon. les fl&eg.ches haut et bas rappellent les m&ec.mes lignes, y compris celles ajout&ea.es par /A et /R. Il garde les 64 derni&eg.res lignes (127 caract&eg.res au plus) ; une ligne &ea.gale &ag. la pr&ea.c&ea.dente n'est gard&ea.e qu'une fois. Sans /A, /F ni /R, la liste est affich&ea.e, la plus ancienne en premier (la ligne HISTORY qui vient d'&ec.tre tap&ea.e est la derni&eg.re). L'historique est commun aux sessions en mode texte (plein &ea.cran et fen&ec.tres OS/2) ; KEYS OFF le vide et arr&ec.te le rappel.
 :p.HISTORY &gt. fichier garde l'historique ; HISTORY /R fichier le reprend.
+:p.HISTORY EDIT ouvre l'historique dans l'&ea.diteur :link reftype=hd refid=C_EDIT.EDIT:elink., dans un document sans nom (SANSNOM1) &colon. en plein &ea.cran dans une session plein &ea.cran, dans la fen&ec.tre dans une fen&ec.tre OS/2. L'historique passe par un fichier temporaire (HISTEDIT.TMP, dans le r&ea.pertoire de TEMP, sinon C&colon.\) donn&ea. comme entr&ea.e standard &ag. EDIT, comme HISTORY | EDIT ; il est supprim&ea. quand on quitte EDIT. Pour garder le texte modifi&ea., Fichier, Sauvegarde sous.
 :p.:hp7.Exemples:ehp7.
 :xmp.
 HISTORY
@@ -595,6 +632,7 @@ HISTORY &gt. C&colon.\HIST.TXT
 HISTORY /F
 HISTORY /R C&colon.\HIST.TXT
 HISTORY /A COPY A.TXT B.TXT
+HISTORY EDIT
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_KEYS.KEYS:elink., :link reftype=hd refid=C_ALIAS.ALIAS:elink..
 :h2 res=122 id=C_IF.IF
@@ -686,6 +724,28 @@ PAUSE [texte]
 :exmp.
 :p.:hp7.Description:ehp7.
 :p.Suspend un fichier de commandes jusqu'&ag. ce qu'une touche soit press&ea.e.
+:h2 res=3806 id=C_POPD.POPD
+:i1.POPD
+:i1.pile des r&ea.pertoires
+:p.:hp2.POPD:ehp2. (commande interne, comme celle de 4DOS)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+POPD [*]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.*:ehp2.
+:pd.vider compl&eg.tement la pile des r&ea.pertoires sauvegard&ea.s, sans changer de r&ea.pertoire courant
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Restitue l'unit&ea. de disque et le r&ea.pertoire courants &ag. partir du sommet de la pile remplie par :link reftype=hd refid=C_PUSHD.PUSHD:elink., puis le retire de la pile. Pile vide &colon. le message &odq.POPD &colon. la pile des r&ea.pertoires est vide.&cdq. et ERRORLEVEL 1. Si le r&ea.pertoire sauvegard&ea. n'existe plus, un message le dit (ERRORLEVEL 1) et il est retir&ea. de la pile.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+PUSHD D&colon.\OUTILS
+POPD
+POPD *
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_PUSHD.PUSHD:elink., :link reftype=hd refid=C_DIRS.DIRS:elink..
 :h2 res=128 id=C_PROMPT.PROMPT
 :i1.PROMPT
 :p.:hp2.PROMPT:ehp2. (commande interne)
@@ -729,6 +789,29 @@ PROMPT [texte]
 PROMPT [$T] $P$G
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_SET.SET:elink..
+:h2 res=3805 id=C_PUSHD.PUSHD
+:i1.PUSHD
+:i1.pile des r&ea.pertoires
+:p.:hp2.PUSHD:ehp2. (commande interne, comme celle de 4DOS)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+PUSHD [chemin]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.chemin:ehp2.
+:pd.nouvelle unit&ea. de disque et nouveau r&ea.pertoire o&ug. aller (facultatif) ; D&colon. seul va au r&ea.pertoire courant de l'unit&ea. D&colon.
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Sauvegarde dans la pile l'unit&ea. de disque et le r&ea.pertoire courants, pour y revenir ensuite avec :link reftype=hd refid=C_POPD.POPD:elink.. Avec un chemin, PUSHD change aussi d'unit&ea. et de r&ea.pertoire (contrairement &ag. CD, qui ne change pas d'unit&ea.). Un chemin introuvable donne un message et ERRORLEVEL 1, et rien n'est empil&ea..
+:p.La pile est propre &ag. l'interpr&ea.teur (un CMD.EXE lanc&ea. depuis un autre a la sienne) ; elle garde 32 r&ea.pertoires. :link reftype=hd refid=C_DIRS.DIRS:elink. l'affiche.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+PUSHD
+PUSHD D&colon.\OUTILS
+PUSHD ..
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_POPD.POPD:elink., :link reftype=hd refid=C_CD.CD:elink..
 :h2 res=129 id=C_RD.RD
 :i1.RD
 :i1.RMDIR
@@ -741,6 +824,36 @@ RMDIR [unit&ea.&colon.]chemin
 :p.:hp7.Description:ehp7.
 :p.Supprime un r&ea.pertoire vide.
 :p.Voir aussi : :link reftype=hd refid=C_MD.MD:elink., :link reftype=hd refid=C_DEL.DEL:elink..
+:h2 res=3804 id=C_REBOOT.REBOOT
+:i1.REBOOT
+:i1.red&ea.marrage
+:p.:hp2.REBOOT:ehp2. (commande interne, comme celle de 4DOS)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+REBOOT [/C] [/V] [/M] [/S]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2./C:ehp2.
+:pd.red&ea.marrage &ag. froid (le BIOS refait son autotest) ; par d&ea.faut, red&ea.marrage &ag. chaud
+:pt.:hp2./V:ehp2.
+:pd.demander confirmation avant de red&ea.marrer (OS2-Zero la demande toujours)
+:pt.:hp2./M:ehp2.
+:pd.d&ea.sactiver la surveillance (4DOS 7.96) &colon. sans effet, OS2-Zero n'a pas de surveillance mat&ea.rielle
+:pt.:hp2./S:ehp2.
+:pd.suspendre l'alimentation (4DOS 7.96) &colon. non disponible, OS2-Zero n'a pas de mise en veille
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Red&ea.marre l'ordinateur &ag. chaud ou &ag. froid. Une confirmation est toujours demand&ea.e, m&ec.me sans /V &colon. &odq.Confirmer le red&ea.marrage du syst&eg.me (O/N) ?&cdq. ; seule la touche O (ou Y) red&ea.marre, toute autre r&ea.ponse annule et rend l'invite avec ERRORLEVEL 1. La r&ea.ponse se tape au clavier (ou sur le terminal, console s&ea.rie ou SSH) ; elle n'est jamais lue dans une entr&ea.e redirig&ea.e.
+:p.Avant de red&ea.marrer, les fichiers ouverts et les tampons de tous les disques sont &ea.crits (comme SHUTDOWN /R et l'objet Arr&ec.t du bureau), puis le contr&oc.leur du clavier remet l'ordinateur &ag. z&ea.ro. &Ag. chaud, le drapeau de red&ea.marrage du BIOS (0040h&colon.0072h) vaut 1234h &colon. le BIOS saute le test de la m&ea.moire ; &ag. froid (/C), il vaut 0 et le BIOS refait tout son autotest.
+:p.REBOOT /S n'&ea.teint ni ne suspend rien &colon. un message indique d'utiliser SHUTDOWN /S ou POWER ADV&colon.OFF pour &ea.teindre l'ordinateur (ERRORLEVEL 1).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+REBOOT
+REBOOT /C
+REBOOT /V
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_SHUTDOWN.SHUTDOWN:elink., :link reftype=hd refid=C_POWER.POWER:elink..
 :h2 res=130 id=C_REM.REM
 :i1.REM
 :p.:hp2.REM:ehp2. (commande interne)

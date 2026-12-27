@@ -477,7 +477,7 @@ Begin
   ArCmd('+|1024 PDE de 4 Mo, identit'#130', drapeaux 87h|PDE 0 : table 4 Ko de la session (VGA)|PDE 1 : ' +
     'table du processus (MapWindow)|CR3 recharg'#130' si la session change|r'#130'pertoire de pages dans ' +
     'le tas noyau');
-  ArCmd('B|264|301|362|97|R|Allocateurs|KAlloc : premier ajustement, en-t'#136'te 16 o|PAlloc : blocs ph' +
+  ArCmd('B|264|301|362|97|R|Allocateurs|KAlloc : 256 listes libres, en-t'#136'te 16 o|PAlloc : blocs ph' +
     'ysiques > 16 Mo (2304)|XBlkAlloc : gros blocs (KrnTaskCtl 15)|fichiers > 32 Ko, tables de pages : PAlloc|p' +
     'rogrammes et DLL en anneau 0');
   ArCmd('A|G|256|147|260|147|260|260|264|260');

@@ -538,6 +538,8 @@ Un jeu original de stratégie 4X au tour par tour pour Presentation Manager, ave
 <img width="640" height="480" alt="OS2-Zero : Imperium, à la manette, focus dans l'arbre des technologies" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/IMP25.png" />
 <img width="640" height="480" alt="OS2-Zero : Imperium, aide de la manette" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/IMP26.png" />
 
+<b>Corrigé : culture des villes.</b> Dans <code>CityYields</code>, la variable de la science d'une case (<code>Sc</code>) et la somme de la culture de la ville (<code>SC</code>) n'avaient qu'un seul emplacement, parce que Pascal ne distingue pas les majuscules et qu'OS2PC acceptait les deux déclarations sans message. Chaque case remettait donc la somme de la culture à la science de cette case : la culture d'une ville ne comptait en fait que la dernière case exploitée, plus les bâtiments. La somme s'appelle maintenant <code>SCu</code> ; OS2PC refuse désormais ce genre de doublon (voir [Construction](Construction#os2pc--deux-identificateurs-de-même-nom-dans-une-routine-corrigé)). <code>IMPERIUM /TEST</code> : 118 essais réussis sur 118 dans QEMU, avant comme après ; la partie de l'IA se déroule autrement, puisque la culture des villes a changé.
+
 ## Les jeux d'hiver (WINTER.EXE)
 
 
