@@ -54,6 +54,12 @@ Program Git;
     et git <cmd> /? donnent la meme aide (comme les autres commandes) ; git
     citool et git gui lancent C:\GITCLI.EXE (client graphique) sur le
     depot courant, ou disent qu'il n'est pas installe.
+  - option globale de Zero Git --stderr-to-stdout (demande 274, pour Zero
+    Lazygit, LAZYGIT.PAS) : la sortie d'erreur suit la sortie standard
+    (le noyau ne redirige que la sortie standard d'un programme lance :
+    ainsi les messages d'erreur vont aussi dans le fichier du lanceur) et
+    aucune question n'est posee a la console (comme GIT_TERMINAL_PROMPT=0 :
+    "terminal prompts disabled" au lieu d'attendre des identifiants).
 
   Reseau et identifiants : http(s)://, git://, chemin local ou file://,
   paquet (bundle). Proxy : http.proxy, sinon https_proxy, http_proxy,
@@ -8128,6 +8134,7 @@ Var
   OutBuf : Array[0..8191] Of Byte;
   OutN : LongInt;
   OutTty, ErrTty, InTty : Boolean;     { console (et non fichier/tuyau) }
+  ErrToOut : Boolean;                  { --stderr-to-stdout (Zero Lazygit) }
   UseColor : Boolean;
   ColorMode : LongInt;                 { -1 auto, 0 jamais, 1 toujours }
   Quiet : Boolean;
@@ -8185,6 +8192,13 @@ End;
 Procedure ErrS(Const S : String);
 Var B : Array[0..519] Of Byte; I, W : LongInt;
 Begin
+  If ErrToOut Then
+  Begin
+    { --stderr-to-stdout : dans la sortie standard (fichier du lanceur) }
+    OutS(S);
+    OutFlush;
+    Exit;
+  End;
   OutFlush;
   W := 0;
   For I := 1 To Length(S) Do
@@ -28495,7 +28509,8 @@ Begin
   OutLn('avec git : m'#136'mes commandes, m'#136'mes options principales, m'#136'mes sorties et m'#136'me');
   OutLn('format de d'#130'p'#147't .git (lisible par le git d''origine et inversement), avec');
   OutLn('quelques ajouts : aide en fran'#135'ais ; ''git citool'' et ''git gui'' lancent');
-  OutLn('le client graphique GITCLI.');
+  OutLn('le client graphique GITCLI ; l''option globale --stderr-to-stdout met la sortie');
+  OutLn('d''erreur dans la sortie standard, sans question '#133' la console (Zero Lazygit).');
 End;
 
 Procedure HlpMain;
@@ -28859,6 +28874,7 @@ Begin
   DiffSrcP := 'a/'; DiffDstP := 'b/';
   MergeOurName := 'HEAD';
   ColorMode := -1;
+  ErrToOut := False;
   OutTty := IsConsole(1);
   ErrTty := IsConsole(2);
   InTty := IsConsole(0);
@@ -28896,6 +28912,14 @@ Begin
     Else If StartsWith(GA, '--git-dir=') Then
     Begin
       SetEnvS('GIT_DIR', Copy(GA, 11, 255)); ArgDel(GI);
+    End
+    { Zero Git : erreurs dans la sortie standard, pas de question a la
+      console (Zero Lazygit capture la sortie de git dans un fichier) }
+    Else If GA = '--stderr-to-stdout' Then
+    Begin
+      ErrToOut := True; ErrTty := False; InTty := False;
+      SetEnvS('GIT_TERMINAL_PROMPT', '0');
+      ArgDel(GI);
     End
     Else If StartsWith(GA, '--work-tree=') Then
     Begin

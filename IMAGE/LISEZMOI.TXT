@@ -7001,6 +7001,35 @@ GIT_USERNAME/GIT_PASSWORD, GITHUB_TOKEN, .git-credentials ou question a
 la console). git help (en francais), git help -a, git <commande> -h ;
 git gui ouvre le Client GitHub. Pas de ssh://, pas de GPG ; les paquets
 ecrits n'ont pas de deltas.
+Nouveau (demande 274) : option globale --stderr-to-stdout (propre a
+Zero Git) : les messages d'erreur vont dans la sortie standard et git ne
+pose aucune question a la console (comme GIT_TERMINAL_PROMPT=0). Zero
+Lazygit s'en sert pour lire toute la sortie de git dans un fichier.
+
+Zero Lazygit (LAZYGIT.EXE)
+--------------------------
+LAZYGIT [chemin] [-p chemin] [-h] [-v] [/TEST] (dossier Developer Kit,
+objet Zero Lazygit) ouvre une interface texte de git en panneaux, dans
+l'esprit de lazygit de Jesse Duffield (realisation propre, en francais),
+qui pilote GIT.EXE. A gauche : 1 Statut, 2 Fichiers (arbres de travail,
+sous-modules), 3 Branches (distants, etiquettes), 4 Commits (reflog) et
+5 Remise ; a droite : les differences en couleurs (non indexees et
+indexees) et le journal des commandes git executees. Touches de
+lazygit : 1 a 5 et Tab choisissent le panneau ; espace indexe un fichier
+ou extrait une branche ; a indexe tout ; c valide (resume et
+description) ; Entree indexe par blocs ou par lignes ; d abandonne ; s
+remise ; M fusionne, r rebase, n cree une branche ; g remet a zero (soft,
+mixed, hard) ; C et V copient et collent des commits (cherry-pick) ; r,
+s, f, d, e sur un commit : reformuler, squash, fixup, supprimer,
+modifier (git rebase -i avec Zero Lazygit comme editeur) ; p tire, P
+pousse, f recupere ; z annule par le reflog ; / filtre ; ? donne les
+raccourcis ; x le menu du panneau ; q quitte. Marche en plein ecran,
+dans une fenetre OS/2 et surtout dans une session SSH (SSHSRV :
+sequences ANSI). Comme dans un terminal Ctrl+J arrive comme Entree, le
+deplacement des commits est aussi dans le menu x. Fichiers de travail
+(TEMP, TMP ou C:\) : LAZYGIT.OUT, LAZYGIT.MSG, LAZYGIT.PAT, LAZYGIT.INI
+(depots recents) et ZLGIT.EXE (copie decompressee de GIT.EXE, deux fois
+plus rapide a lancer).
 
 Commande SVN (client Subversion)
 -------------------------------
