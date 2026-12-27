@@ -5894,6 +5894,7 @@ Const
 Var
   OptCur : Byte;   { etat courant pendant la lecture du source }
   OptCmd : Byte;   { etat donne par la ligne de commande (-O2, -OoREGVAR...) }
+  D16OptOff : Boolean;   { -O- : pas d optimisation du code 8086 (cible -CD, demande 265) }
 
 { OptWords : appliquer une liste de mots ON, OFF, DEFAULT, LEVEL1..LEVEL4,
   REGVAR, NOREGVAR, PEEPHOLE, NOPEEPHOLE a l etat V (les autres mots de
@@ -6204,6 +6205,7 @@ Begin
     Begin
       { optimisations (comme Free Pascal) : -O1 lucarne, -O2 et plus
         lucarne et variables dans les registres, -O- aucune }
+      D16OptOff := UA = '-O-';
       If UA = '-O-' Then OptCmd := 0
       Else If UA = '-O1' Then OptCmd := OPTF_PEEP
       Else OptCmd := OPTF_REGVAR Or OPTF_PEEP;
@@ -69434,6 +69436,12 @@ Type
     Lbl    : LongInt;      { index du label cible                         }
     Addend : LongInt;
     Line   : LongInt;      { ligne source pour les messages              }
+    Shape  : LongInt;      { forme de l instruction (demande 265, D16Shrink) :
+                             0 quelconque, 1 JMP near (E9), 2 Jcc long
+                             (Jcc inverse +3 ; JMP near), 3 CALL FAR (9A, ce
+                             fixup OFS16 suivi du fixup SEG), 5 CALL FAR vers
+                             le relais d une routine proche (Alt = corps) }
+    Alt    : LongInt;      { label du corps proche (forme 5), -1 sinon     }
   End;
   { Operande decode par l assembleur }
   TD16Operand = Record
@@ -69898,6 +69906,232 @@ Begin
   D16CodeLen := P;
 End;
 
+{ ------------------------------------------------------------ }
+{ Reduction du code apres l assemblage (demande 265)           }
+{ ------------------------------------------------------------ }
+{ Le mini-assembleur ecrit une instruction a la fois : un saut vers un label
+  pas encore defini est toujours long (JMP near, 3 octets ; Jcc inverse +3
+  suivi d un JMP near, 5 octets) et tout appel de procedure est un CALL FAR
+  (5 octets et une relocation MZ). D16Shrink parcourt les fixups marques par
+  leur forme (champ Shape) une fois tout le code produit :
+    - forme 1 : JMP near -> JMP court (EB) si la cible est a moins de 128 ;
+    - forme 2 : Jcc inverse +3 ; JMP near -> Jcc court ;
+    - forme 3 : CALL FAR vers une routine du meme segment -> PUSH CS ;
+      CALL near (comme Borland Pascal : 4 octets, aucune relocation) ;
+    - forme 5 : CALL FAR vers le relais lointain d une routine proche ->
+      CALL near du corps quand l appelant est dans son segment.
+  Les octets retires sont marques, puis les labels, les fixups et les plages
+  (elimination du code mort) sont recalcules et le code compacte, segment
+  par segment (chaque segment reste aligne au paragraphe). Une instruction
+  qui contient un label (ailleurs qu a son debut) n est pas touchee, ni le
+  code qui suit un label vise avec un deplacement (MOV Byte Ptr Proc[1],AL,
+  JMP @Lbl+2 : code qui se modifie lui-meme). Les distances ne font que
+  diminuer quand des octets sont retires : un saut raccourci reste valable
+  aux tours suivants (D16Run repete l operation tant qu elle gagne). }
+Var
+  D16ShrinkTot : LongInt;   { octets retires par D16Shrink }
+
+Function D16Shrink(DoCalls, DoJumps : Boolean) : LongInt;
+Var
+  Mark : PD16Bytes;            { 1 label, 2 gele, 4 octet a retirer }
+  DelPos : PD16LongA; DelCnt, DelCap : LongInt;
+  NewStart : Array[0..D16_MAX_SEG] Of LongInt;
+  I, J, L, A, T, Rel, Sg, P, Cur, SegEnd, N, Total, MarkSz : LongInt;
+  Ok : Boolean;
+
+  Function Before(Pos : LongInt) : LongInt;
+  Var Lo, Hi, Mid : LongInt;
+  Begin
+    { nombre d octets retires strictement avant Pos }
+    Lo := 0; Hi := DelCnt;
+    While Lo < Hi Do
+    Begin
+      Mid := (Lo + Hi) Div 2;
+      If DelPos^[Mid] < Pos Then Lo := Mid + 1 Else Hi := Mid;
+    End;
+    Before := Lo;
+  End;
+
+  Function NewOfs(Sgm, Of_ : LongInt) : LongInt;
+  Begin
+    NewOfs := Of_ - (Before(D16SegStart[Sgm] + Of_) - Before(D16SegStart[Sgm]));
+  End;
+
+  { instruction [A0, A0+Len) : aucun label ni gel apres son premier octet,
+    aucun octet deja retire }
+  Function Free(A0, Len : LongInt) : Boolean;
+  Var K : LongInt;
+  Begin
+    Free := False;
+    If (A0 < 0) Or (A0 + Len > D16CodeLen) Then Exit;
+    If (Mark^[A0] And 6) <> 0 Then Exit;
+    For K := A0 + 1 To A0 + Len - 1 Do
+      If Mark^[K] <> 0 Then Exit;
+    Free := True;
+  End;
+
+  Function CodeLbl(Lb : LongInt) : Boolean;
+  Begin
+    CodeLbl := (Lb >= 0) And (D16Labels^[Lb]^.Seg >= 0) And (D16Labels^[Lb]^.Seg < D16SegCount);
+  End;
+
+Begin
+  D16Shrink := 0;
+  If D16OptOff Or (D16AsmErrors > 0) Or (D16CodeLen = 0) Then Exit;
+  Mark := Nil; MarkSz := D16CodeLen + 16;
+  GetMem(Mark, MarkSz);
+  If Mark = Nil Then Exit;
+  FillChar(Mark^, MarkSz, 0);
+  { labels de code ; code vise par un label avec deplacement : gele }
+  For I := 0 To D16LabelCnt - 1 Do
+    If CodeLbl(I) Then
+    Begin
+      A := D16SegStart[D16Labels^[I]^.Seg] + D16Labels^[I]^.Ofs;
+      If A <= D16CodeLen Then Mark^[A] := Mark^[A] Or 1;
+    End;
+  For I := 0 To D16FixupCnt - 1 Do
+    If (D16Fixups^[I]^.Addend <> 0) And CodeLbl(D16Fixups^[I]^.Lbl) Then
+    Begin
+      L := D16Fixups^[I]^.Lbl;
+      A := D16SegStart[D16Labels^[L]^.Seg] + D16Labels^[L]^.Ofs;
+      If D16Fixups^[I]^.Addend > 0 Then Begin P := A; T := A + D16Fixups^[I]^.Addend + 2 End
+      Else Begin P := A + D16Fixups^[I]^.Addend; T := A + 1 End;
+      If P < 0 Then P := 0;
+      If T > D16CodeLen Then T := D16CodeLen;
+      For J := P To T Do Mark^[J] := Mark^[J] Or 2;
+    End;
+  { candidats }
+  Total := 0;
+  For I := 0 To D16FixupCnt - 1 Do
+  Begin
+    Sg := D16Fixups^[I]^.Seg;
+    If (Sg < 0) Or (Sg >= D16SegCount) Or (D16Fixups^[I]^.Shape = 0) Then Continue;
+    L := D16Fixups^[I]^.Lbl;
+    If Not CodeLbl(L) Then Continue;
+    A := D16SegStart[Sg] + D16Fixups^[I]^.Ofs;    { position du champ d adresse }
+    Case D16Fixups^[I]^.Shape Of
+      1, 2 :
+      If DoJumps And (D16Labels^[L]^.Seg = Sg) And (D16Fixups^[I]^.Kind = D16_FX_REL16) Then
+      Begin
+        T := D16SegStart[Sg] + D16Labels^[L]^.Ofs + D16Fixups^[I]^.Addend;
+        Rel := T - (A + 2);
+        If D16Fixups^[I]^.Shape = 1 Then
+        Begin
+          { E9 lo hi -> EB d8 }
+          If T <= A - 1 Then Inc(Rel);
+          If (Rel >= -128) And (Rel <= 127) And Free(A - 1, 3) And (D16Code^[A - 1] = $E9) Then
+          Begin
+            D16Code^[A - 1] := $EB;
+            Mark^[A + 1] := Mark^[A + 1] Or 4;
+            D16Fixups^[I]^.Kind := D16_FX_REL8; D16Fixups^[I]^.Shape := 0;
+            Inc(Total);
+          End;
+        End
+        Else
+        Begin
+          { 7x 03 E9 lo hi -> 7y d8 }
+          If T <= A - 3 Then Rel := Rel + 3;
+          If (Rel >= -128) And (Rel <= 127) And Free(A - 3, 5) And
+             (D16Code^[A - 3] >= $70) And (D16Code^[A - 3] <= $7F) And
+             (D16Code^[A - 2] = 3) And (D16Code^[A - 1] = $E9) Then
+          Begin
+            D16Code^[A - 3] := D16Code^[A - 3] Xor 1;
+            Mark^[A - 1] := Mark^[A - 1] Or 4;
+            Mark^[A] := Mark^[A] Or 4;
+            Mark^[A + 1] := Mark^[A + 1] Or 4;
+            D16Fixups^[I]^.Ofs := D16Fixups^[I]^.Ofs - 2;
+            D16Fixups^[I]^.Kind := D16_FX_REL8; D16Fixups^[I]^.Shape := 0;
+            Total := Total + 3;
+          End;
+        End;
+      End;
+      3, 5 :
+      If DoCalls And (I + 1 < D16FixupCnt) And (D16Fixups^[I]^.Kind = D16_FX_OFS16) And
+         (D16Fixups^[I + 1]^.Kind = D16_FX_SEG) And (D16Fixups^[I + 1]^.Seg = Sg) And
+         (D16Fixups^[I + 1]^.Ofs = D16Fixups^[I]^.Ofs + 2) And (D16Fixups^[I]^.Addend = 0) Then
+      Begin
+        Ok := Free(A - 1, 5) And (D16Code^[A - 1] = $9A);
+        If Ok And (D16Fixups^[I]^.Shape = 5) And CodeLbl(D16Fixups^[I]^.Alt) And
+           (D16Labels^[D16Fixups^[I]^.Alt]^.Seg = Sg) Then
+        Begin
+          { 9A ofs seg (relais) -> E8 rel16 (corps proche) }
+          D16Code^[A - 1] := $E8;
+          Mark^[A + 2] := Mark^[A + 2] Or 4;
+          Mark^[A + 3] := Mark^[A + 3] Or 4;
+          D16Fixups^[I]^.Lbl := D16Fixups^[I]^.Alt;
+          D16Fixups^[I]^.Kind := D16_FX_REL16; D16Fixups^[I]^.Shape := 0;
+          D16Fixups^[I + 1]^.Kind := -1;
+          Total := Total + 2;
+        End
+        Else If Ok And (D16Labels^[L]^.Seg = Sg) Then
+        Begin
+          { 9A ofs seg -> 0E E8 rel16 (PUSH CS ; CALL near) }
+          D16Code^[A - 1] := $0E;
+          D16Code^[A] := $E8;
+          Mark^[A + 3] := Mark^[A + 3] Or 4;
+          D16Fixups^[I]^.Ofs := D16Fixups^[I]^.Ofs + 1;
+          D16Fixups^[I]^.Kind := D16_FX_REL16; D16Fixups^[I]^.Shape := 0;
+          D16Fixups^[I + 1]^.Kind := -1;
+          Inc(Total);
+        End;
+      End;
+    End;
+  End;
+  If Total = 0 Then
+  Begin
+    FreeMem(Mark, MarkSz); Exit;
+  End;
+  { positions retirees, en ordre croissant }
+  DelCap := Total + 16; DelCnt := 0;
+  GetMem(DelPos, DelCap * SizeOf(LongInt));
+  For I := 0 To D16CodeLen - 1 Do
+    If (Mark^[I] And 4) <> 0 Then
+    Begin
+      DelPos^[DelCnt] := I; Inc(DelCnt);
+    End;
+  { labels, fixups, plages : nouveaux offsets (avant de deplacer le code) }
+  For I := 0 To D16LabelCnt - 1 Do
+    If CodeLbl(I) Then
+      D16Labels^[I]^.Ofs := NewOfs(D16Labels^[I]^.Seg, D16Labels^[I]^.Ofs);
+  N := 0;
+  For I := 0 To D16FixupCnt - 1 Do
+  Begin
+    If D16Fixups^[I]^.Kind < 0 Then Continue;
+    Sg := D16Fixups^[I]^.Seg;
+    If (Sg >= 0) And (Sg < D16SegCount) Then
+      D16Fixups^[I]^.Ofs := NewOfs(Sg, D16Fixups^[I]^.Ofs);
+    If N <> I Then D16Fixups^[N]^ := D16Fixups^[I]^;
+    Inc(N);
+  End;
+  D16FixupCnt := N;
+  For I := 0 To D16RangeCnt - 1 Do
+  Begin
+    Sg := D16Ranges^[I]^.Seg;
+    D16Ranges^[I]^.StartOfs := NewOfs(Sg, D16Ranges^[I]^.StartOfs);
+    D16Ranges^[I]^.EndOfs := NewOfs(Sg, D16Ranges^[I]^.EndOfs);
+  End;
+  { compactage, segment par segment (la destination precede la source) }
+  P := 0;
+  For Sg := 0 To D16SegCount - 1 Do
+  Begin
+    While (P And 15) <> 0 Do Begin D16Code^[P] := $90; Inc(P) End;
+    NewStart[Sg] := P;
+    If Sg + 1 < D16SegCount Then SegEnd := D16SegStart[Sg + 1] Else SegEnd := D16CodeLen;
+    For Cur := D16SegStart[Sg] To SegEnd - 1 Do
+      If (Mark^[Cur] And 4) = 0 Then
+      Begin
+        D16Code^[P] := D16Code^[Cur]; Inc(P);
+      End;
+  End;
+  For Sg := 0 To D16SegCount - 1 Do D16SegStart[Sg] := NewStart[Sg];
+  D16SegStart[D16SegCount] := P;
+  D16Shrink := D16CodeLen - P;
+  D16ShrinkTot := D16ShrinkTot + (D16CodeLen - P);
+  D16CodeLen := P;
+  FreeMem(DelPos, DelCap * SizeOf(LongInt));
+  FreeMem(Mark, MarkSz);
+End;
+
 { Une procedure a fait deborder le segment courant (plus de 64 Ko) : on ouvre
   un nouveau segment qui commence au paragraphe contenant le debut de la
   procedure (Start, position absolue dans D16Code) et on y relocalise les
@@ -69954,6 +70188,8 @@ Begin
   D16Fixups^[D16FixupCnt]^.Lbl := Lbl;
   D16Fixups^[D16FixupCnt]^.Addend := Addend;
   D16Fixups^[D16FixupCnt]^.Line := D16AsmLine;
+  D16Fixups^[D16FixupCnt]^.Shape := 0;
+  D16Fixups^[D16FixupCnt]^.Alt := -1;
   Inc(D16FixupCnt);
 End;
 
@@ -69967,6 +70203,8 @@ Begin
   D16Fixups^[D16FixupCnt]^.Lbl := Lbl;
   D16Fixups^[D16FixupCnt]^.Addend := Addend;
   D16Fixups^[D16FixupCnt]^.Line := D16AsmLine;
+  D16Fixups^[D16FixupCnt]^.Shape := 0;
+  D16Fixups^[D16FixupCnt]^.Alt := -1;
   Inc(D16FixupCnt);
 End;
 
@@ -70437,20 +70675,24 @@ Var
   Begin
     If (NOps <> 1) Or (O1.Kind <> 6) Then Begin D16AsmError('cible de saut invalide', Line); Exit End;
     L := O1.Lbl;
-    { Saut court si le label est deja defini dans ce segment et proche }
+    { Saut court si le label est deja defini dans ce segment et proche ;
+      le deplacement passe par un fixup (demande 265 : D16Shrink retire
+      des octets du code, les deplacements sont recalcules) }
     If (D16Labels^[L]^.Seg = D16CurSeg) Then
     Begin
       D := D16Labels^[L]^.Ofs - (D16CurOfs + 2);
       If (D >= -128) And (D <= 127) Then
-      Begin D16EmitB($70 + Cond); D16EmitB(Byte(D And $FF)); Exit End;
+      Begin D16EmitB($70 + Cond); D16AddFixup(D16_FX_REL8, L, 0); D16EmitB(Byte(D And $FF)); Exit End;
     End;
     If O1.Short Then
     Begin
       D16EmitB($70 + Cond); D16AddFixup(D16_FX_REL8, L, 0); D16EmitB(0); Exit;
     End;
-    { Jcc inverse +3 ; JMP rel16 }
+    { Jcc inverse +3 ; JMP rel16 (raccourci par D16Shrink si la cible est
+      proche, forme 2) }
     D16EmitB($70 + (Cond Xor 1)); D16EmitB(3);
     D16EmitB($E9); D16AddFixup(D16_FX_REL16, L, 0); D16EmitW(0);
+    D16Fixups^[D16FixupCnt - 1]^.Shape := 2;
   End;
 
   Procedure JmpNear;
@@ -70462,11 +70704,12 @@ Var
     Begin
       D := D16Labels^[L]^.Ofs + O1.Disp - (D16CurOfs + 2);
       If (D >= -128) And (D <= 127) Then
-      Begin D16EmitB($EB); D16EmitB(Byte(D And $FF)); Exit End;
+      Begin D16EmitB($EB); D16AddFixup(D16_FX_REL8, L, O1.Disp); D16EmitB(Byte(D And $FF)); Exit End;
     End;
     If O1.Short Then
     Begin D16EmitB($EB); D16AddFixup(D16_FX_REL8, L, O1.Disp); D16EmitB(0); Exit End;
     D16EmitB($E9); D16AddFixup(D16_FX_REL16, L, O1.Disp); D16EmitW(0);
+    D16Fixups^[D16FixupCnt - 1]^.Shape := 1;
   End;
 
   Procedure DataDirective(Sz : LongInt);
@@ -70802,6 +71045,17 @@ Begin
       Begin
         D16EmitB($9A); D16AddFixup(D16_FX_OFS16, O1.Lbl, 0); D16EmitW(0);
         D16AddFixup(D16_FX_SEG, O1.Lbl, 0); D16EmitW(0);
+        { forme 3 : PUSH CS ; CALL near si la cible est dans le meme segment ;
+          forme 5 : relais 'R'+label d une routine proche, appel near direct
+          du corps si l appelant est dans son segment (D16Shrink) }
+        N := D16FixupCnt - 2;
+        D16Fixups^[N]^.Shape := 3;
+        U := D16Labels^[O1.Lbl]^.Name;
+        If (Length(U) > 3) And (U[1] = 'R') And (U[2] = 'P') And (U[3] = '_') Then
+        Begin
+          D16Fixups^[N]^.Shape := 5;
+          D16Fixups^[N]^.Alt := D16LabelRef(Copy(U, 2, 255));
+        End;
       End
       Else
       Begin
@@ -70839,9 +71093,7 @@ Begin
     Else If Mnem = 'LOOP' Then D16EmitB($E2)
     Else If (Mnem = 'LOOPZ') Or (Mnem = 'LOOPE') Then D16EmitB($E1)
     Else D16EmitB($E0);
-    If (O1.Kind = 6) And (D16Labels^[O1.Lbl]^.Seg = D16CurSeg) Then
-      D16EmitB(Byte((D16Labels^[O1.Lbl]^.Ofs - (D16CurOfs + 1)) And $FF))
-    Else Begin D16AddFixup(D16_FX_REL8, O1.Lbl, 0); D16EmitB(0) End;
+    D16AddFixup(D16_FX_REL8, O1.Lbl, 0); D16EmitB(0);
   End
   Else
     D16AsmError('mnemonique inconnu', Line);
@@ -88712,6 +88964,8 @@ Begin
   D16Fixups^[D16FixupCnt]^.Lbl := Lbl;
   D16Fixups^[D16FixupCnt]^.Addend := Addend;
   D16Fixups^[D16FixupCnt]^.Line := D16AsmLine;
+  D16Fixups^[D16FixupCnt]^.Shape := 0;
+  D16Fixups^[D16FixupCnt]^.Alt := -1;
   Inc(D16FixupCnt);
 End;
 
@@ -89642,8 +89896,15 @@ Begin
   If OutFOpen Then Begin Close(OutF); OutFOpen := False End;
   D16AsmTok := -1;
   If D16AsmErrors > 0 Then FatalError('erreurs internes dans l assembleur 8086');
-  { retirer les procedures jamais referencees (unites integrees surtout) }
+  { appels proches et sauts courts (demande 265), puis retirer les
+    procedures jamais referencees (unites integrees surtout), puis de
+    nouveau les sauts (l elimination rapproche des cibles) }
+  D16ShrinkTot := 0;
+  For I := 1 To 8 Do
+    If D16Shrink(True, True) = 0 Then Break;
   D16Eliminate;
+  For I := 1 To 8 Do
+    If D16Shrink(False, True) = 0 Then Break;
   If D16OvlOn Then D16OvlLink;
   If Opts.Os2Flat <> OS2F_NONE Then
     D16WriteFlat(Opts.OutFile)
