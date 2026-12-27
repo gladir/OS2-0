@@ -10534,3 +10534,32 @@ L'editeur en mode texte EDIT (plein ecran et fenetre OS/2) recoit :
 Dans une fenetre OS/2, PMVIOP.DLL remet maintenant Alt+Maj+fleches et
 Ctrl+Maj+Haut/Bas au programme (Maj+fleches seul reste a l'historique
 de la fenetre).
+
+CMD.EXE : HISTORY EDIT, REBOOT, PUSHD, POPD, DIRS et FREE (demandes 307 a 311)
+------------------------------------------------------------------------------
+Dans CMD.EXE, en plein ecran, dans une fenetre OS/2, sur la console serie
+et en SSH (HELP commande, VIEW CMDREF commande) :
+  HISTORY EDIT   l'historique des commandes s'ouvre dans l'editeur EDIT,
+      dans un document sans nom (SANSNOM1) : en plein ecran, dans la
+      fenetre OS/2 ou dans le terminal. Il passe par un fichier
+      temporaire (HISTEDIT.TMP dans le repertoire de TEMP, sinon C:\)
+      donne comme entree standard a EDIT, supprime quand on quitte EDIT.
+  REBOOT [/C] [/V] [/M] [/S]   redemarre l'ordinateur, comme 4DOS, mais
+      toujours apres une confirmation (O/N ; Y en anglais) : une autre
+      reponse annule (ERRORLEVEL 1). Les fichiers et les tampons des
+      disques sont ecrits avant (comme SHUTDOWN /R). A chaud par defaut
+      (drapeau 1234h du BIOS : pas de test de la memoire), a froid avec
+      /C (autotest complet du BIOS). /V est accepte ; /M (surveillance)
+      est sans effet ; /S (suspendre l'alimentation) n'existe pas sous
+      OS2-Zero : message, ERRORLEVEL 1 (SHUTDOWN /S ou POWER ADV:OFF
+      eteignent).
+  PUSHD [chemin]   empile l'unite et le repertoire courants ; avec un
+      chemin, change aussi d'unite et de repertoire.
+  POPD [*]   revient a l'unite et au repertoire du sommet de la pile ;
+      POPD * vide la pile ; pile vide : message, ERRORLEVEL 1.
+  DIRS   affiche la pile (le prochain POPD en premier). La pile est
+      propre a chaque CMD.EXE et garde 32 repertoires.
+  FREE [unite: ...]   nom du volume, numero de serie, espace total,
+      utilise et libre en octets (separateurs de milliers, juste
+      au-dela de 2 Go) ; sans parametre, l'unite courante. Unite absente
+      ou pas prete (A: sans disquette) : message, ERRORLEVEL 1.
