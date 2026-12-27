@@ -10153,3 +10153,10 @@ XCOPY affichait "Erreur de copie du fichier." a la fin meme quand tous
 les fichiers etaient copies. Il affiche maintenant le nombre de fichiers
 copies, verifie la creation et l'ecriture de chaque destination et rend
 le code de sortie 1 seulement en cas d'erreur.
+
+OS2PC : variable Continue et ordre de l'affectation
+---------------------------------------------------
+Une variable locale ou un parametre nomme Continue (ou Break) n'est plus
+pris pour l'instruction (boucle sans fin). Dans P^[I].C := F(...), quand
+F agrandit le bloc pointe par P, le membre de droite est maintenant evalue
+avant l'adresse de la destination, comme avec Free Pascal.

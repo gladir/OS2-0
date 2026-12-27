@@ -19195,6 +19195,18 @@ Begin
   IsOuterVarName := (Not Is68kTarget) And (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode) And FindOuterVar(PI, Up, OLevel, OPI, OLI, OParI);
 End;
 
+{ LoopKwIsLocalVar : Up (BREAK ou CONTINUE) est une variable locale, un parametre  }
+{ ou une variable d une procedure englobante. Elle l emporte alors sur l instruction }
+{ (comme en Turbo Pascal et en Free Pascal) : avant, seule une variable GLOBALE de   }
+{ ce nom etait reconnue, et "Continue := False" dans une fonction sautait au debut  }
+{ de la boucle (boucle sans fin de NextToken dans RC.PAS, demande 272).              }
+Function LoopKwIsLocalVar(PI : LongInt; Const Up : TString) : Boolean;
+Var OLevel, OPI, OLI, OParI : LongInt;
+Begin
+  LoopKwIsLocalVar := (FindLocal(PI, Up) >= 0) Or (FindParam(PI, Up) >= 0) Or
+                      FindOuterVar(PI, Up, OLevel, OPI, OLI, OParI);
+End;
+
 { EmitOuterFrame : EDX = EBP de la procedure englobante situee Level cadres plus haut }
 Procedure EmitOuterFrame(Level : LongInt);
 Var K : LongInt;
@@ -35783,6 +35795,118 @@ Begin
     TokenPool^[EP]^.Val + ' (procedure predefinie : ' + TokenPool^[EP]^.Val + '(...))');
 End;
 
+{ Affectation P^[I].C := F(...) : membre de droite evalue AVANT l adresse   }
+{ ------------------------------------------------------------------------- }
+{ OS2PC calculait l adresse de la destination, l empilait, puis evaluait le }
+{ membre de droite : si F reallouait le bloc pointe par P (ReAllocMem, ou    }
+{ GetMem d un bloc plus grand puis P := nouveau bloc), la valeur etait      }
+{ ecrite dans l ancien bloc, deja libere (PL1C passait par PNTmp et RUBYC   }
+{ par GTmp, demandes 270 et 266). Free Pascal evalue d abord la fonction.   }
+{ L analyse reste dans l ordre du source (le type de la destination doit    }
+{ etre connu pour lire le membre de droite) ; c est le code produit qui     }
+{ s execute dans l autre ordre, par trois sauts :                           }
+{       JMP L1                                                              }
+{   L2: <adresse de la destination dans EAX>  JMP L3                        }
+{   L1: <membre de droite dans EAX/EDX/ST(0)> PUSH EDX PUSH EAX  JMP L2      }
+{   L3: MOV EBX,EAX  POP EAX  POP EDX  <rangement>                          }
+{ Seulement quand la destination passe par un pointeur (^) et que le membre }
+{ de droite appelle une fonction du programme : les autres affectations    }
+{ gardent leur code habituel.                                              }
+Function W32RhsFirstNeeded(PI : LongInt) : Boolean;
+Var Q, Depth, SI : LongInt; HasDeref, HasCall : Boolean; U : TString;
+Begin
+  W32RhsFirstNeeded := False;
+  If Not W32Fpu Then Exit;
+  Q := EP; Depth := 0; HasDeref := False;
+  { destination : jusqu au := de niveau 0 }
+  While Q < EPEnd Do
+  Begin
+    If TokenPool^[Q]^.Kind = TK_PUNCT Then
+    Begin
+      If TokIsP(Q, '(') Or TokIsP(Q, '[') Then Inc(Depth)
+      Else If TokIsP(Q, ')') Or TokIsP(Q, ']') Then Dec(Depth)
+      Else If (Depth = 0) And TokIsP(Q, ';') Then Exit;
+    End
+    Else If TokenPool^[Q]^.Kind = TK_OP Then
+    Begin
+      If TokenPool^[Q]^.Val = '^' Then HasDeref := True
+      Else If (Depth = 0) And (TokenPool^[Q]^.Val = ':=') Then Break;
+    End
+    Else If TokenPool^[Q]^.Kind = TK_KEYWORD Then Exit;
+    Inc(Q);
+  End;
+  If (Q >= EPEnd) Or (Not HasDeref) Then Exit;
+  Inc(Q); Depth := 0; HasCall := False;
+  { membre de droite : jusqu a ; END ELSE UNTIL de niveau 0 }
+  While (Q < EPEnd) And (Not HasCall) Do
+  Begin
+    If TokenPool^[Q]^.Kind = TK_PUNCT Then
+    Begin
+      If TokIsP(Q, '(') Or TokIsP(Q, '[') Then Inc(Depth)
+      Else If TokIsP(Q, ')') Or TokIsP(Q, ']') Then Dec(Depth)
+      Else If (Depth = 0) And TokIsP(Q, ';') Then Break;
+    End
+    Else If TokenPool^[Q]^.Kind = TK_KEYWORD Then
+    Begin
+      U := StrUpperCase(TokenPool^[Q]^.Val);
+      If (Depth = 0) And ((U = 'END') Or (U = 'ELSE') Or (U = 'UNTIL')) Then Break;
+    End
+    Else If (TokenPool^[Q]^.Kind = TK_IDENT) And
+            Not ((Q > 0) And (TokenPool^[Q - 1]^.Kind = TK_PUNCT) And TokIsP(Q - 1, '.')) Then
+    Begin
+      U := StrUpperCase(TokenPool^[Q]^.Val);
+      If (FindLocal(PI, U) < 0) And (FindParam(PI, U) < 0) Then
+      Begin
+        SI := SymFind(U);
+        If (SI >= 0) And (SymTab^[SI]^.Kind In [SK_PROC, SK_FUNC]) And
+           (Not SymTab^[SI]^.IsExternal) Then HasCall := True;
+      End;
+    End;
+    Inc(Q);
+  End;
+  W32RhsFirstNeeded := HasCall;
+End;
+
+{ RfBegin / RfMid / RfEnd : les trois points du schema ci-dessus ; avec    }
+{ RF faux, ils produisent exactement l ancien code (PUSH EAX ... POP EBX). }
+Procedure RfBegin(PI : LongInt; Var RF : Boolean; Var L1, L2, L3 : TString);
+Begin
+  RF := W32RhsFirstNeeded(PI);
+  If RF Then
+  Begin
+    L1 := LabelGen; L2 := LabelGen; L3 := LabelGen;
+    EmitInstr('JMP ' + L1);
+    EmitLabel(L2);
+  End;
+End;
+
+Procedure RfMid(RF : Boolean; Const L1, L3 : TString);
+Begin
+  If RF Then
+  Begin
+    EmitInstr('JMP ' + L3);
+    EmitLabel(L1);
+  End
+  Else
+    EmitInstr('PUSH EAX');
+End;
+
+Procedure RfEnd(RF : Boolean; Const L2, L3 : TString);
+Begin
+  If RF Then
+  Begin
+    EmitInstr('PUSH EDX');
+    EmitInstr('PUSH EAX');
+    EmitInstr('JMP ' + L2);
+    EmitLabel(L3);
+    EmitInstr('MOV EBX,EAX');
+    EmitInstr('POP EAX');
+    EmitInstr('POP EDX');
+  End
+  Else
+    EmitInstr('POP EBX');
+End;
+
 Procedure ParseStmtCore(PI : LongInt);
 Var
   Up    : TString;
@@ -35799,6 +35923,8 @@ Var
   ElemSz  : LongInt;
   WI      : LongInt;
   FDeref  : Boolean;     { F(args)^... := expr }
+  RfOn    : Boolean;     { P^[I] := F(...) : membre de droite d abord (W32RhsFirstNeeded) }
+  RfL1, RfL2, RfL3 : TString;
 Begin
   If PrgP <> Nil Then
     If (EP >= 0) And (EP < TokenCount) Then PrgP^[2] := TokenPool^[EP]^.Line;
@@ -35833,7 +35959,8 @@ Begin
   Begin
     Up := StrUpperCase(TokenPool^[EP]^.Val);
     If ((Up = 'BREAK') Or (Up = 'CONTINUE')) And
-       ((SymFind(Up) < 0) Or SymTab^[SymFind(Up)]^.IsExternal) Then
+       ((SymFind(Up) < 0) Or SymTab^[SymFind(Up)]^.IsExternal) And
+       (Not LoopKwIsLocalVar(PI, Up)) Then
     Begin
       Inc(EP);
       If Up = 'BREAK' Then
@@ -36215,17 +36342,18 @@ Begin
          ((TokIsP(EP + 1, '[')) Or (TokIsP(EP + 1, '.'))))) And
        (Not Is68kTarget) And (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode) Then
     Begin
+      RfBegin(PI, RfOn, RfL1, RfL2, RfL3);
       ParseLValueAddrW32(PI, TIdx);   { EAX = adresse du champ (et suffixes) }
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_OP) And
          (TokenPool^[EP]^.Val = ':=') Then
       Begin
         Inc(EP);
-        EmitInstr('PUSH EAX');
+        RfMid(RfOn, RfL1, RfL3);
         WantCharLit := (TIdx = TY_IDX_CHAR);
         ParseExpr(PI);
         WantCharLit := False;
         GenRangeCheckAssign(TIdx);
-        EmitInstr('POP EBX');
+        RfEnd(RfOn, RfL2, RfL3);
         GenStoreToAddr(TIdx);
         If LastIndexIsStrLen Then EmitStrLenNul;
       End;
@@ -36246,17 +36374,18 @@ Begin
          ((TokIsP(EP + 1, '[')) Or (TokIsP(EP + 1, '.'))))) And
        (Not Is68kTarget) And (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode) Then
     Begin
+      RfBegin(PI, RfOn, RfL1, RfL2, RfL3);
       ParseLValueAddrW32(PI, TIdx);   { EAX = adresse de la destination (et suffixes) }
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_OP) And
          (TokenPool^[EP]^.Val = ':=') Then
       Begin
         Inc(EP);
-        EmitInstr('PUSH EAX');
+        RfMid(RfOn, RfL1, RfL3);
         WantCharLit := (TIdx = TY_IDX_CHAR);
         ParseExpr(PI);
         WantCharLit := False;
         GenRangeCheckAssign(TIdx);
-        EmitInstr('POP EBX');
+        RfEnd(RfOn, RfL2, RfL3);
         GenStoreToAddr(TIdx);
         If LastIndexIsStrLen Then EmitStrLenNul;
       End;
@@ -41447,16 +41576,17 @@ Begin
     If (TypeFindByName(Up) >= 0) And TokIsPunct(EP + 1, '(') And W32CastOk(Up) And
        (FindLocal(PI, Up) < 0) And (FindParam(PI, Up) < 0) And Not IsOuterVarName(PI, Up) Then
     Begin
+      RfBegin(PI, RfOn, RfL1, RfL2, RfL3);
       ParseLValueAddrW32(PI, TIdx);
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_OP) And ((TokenPool^[EP]^.Val = ':=')) Then
       Begin
         Inc(EP);
-        EmitInstr('PUSH EAX');
+        RfMid(RfOn, RfL1, RfL3);
         WantCharLit := (TIdx = TY_IDX_CHAR);
         ParseExpr(PI);
         WantCharLit := False;
         GenRangeCheckAssign(TIdx);
-        EmitInstr('POP EBX');
+        RfEnd(RfOn, RfL2, RfL3);
         GenStoreToAddr(TIdx);
       End
       Else If (Not EPAtEnd) And TokIsPunct(EP, '(') And
@@ -41547,6 +41677,7 @@ Begin
          ((TokenPool^[EP]^.Kind = TK_OP) And (TokenPool^[EP]^.Val = '^')) Then
       Begin
         LvMethCalled := False;
+        RfBegin(PI, RfOn, RfL1, RfL2, RfL3);
         ParseLValueW32(PI, VName, TIdx);   { EAX = adresse destination }
         { V.M(...), P^.M : methode appelee en instruction (resultat ignore) }
         If LvMethCalled And TypeIsReal(TIdx) Then EmitInstr('FSTP ST(0)');
@@ -41555,12 +41686,12 @@ Begin
            (TokenPool^[EP]^.Val = ':=') Then
         Begin
           Inc(EP);
-          EmitInstr('PUSH EAX');
+          RfMid(RfOn, RfL1, RfL3);
           WantCharLit := (TIdx = TY_IDX_CHAR);
           ParseExpr(PI);               { EAX = valeur (ou adresse source) }
           WantCharLit := False;
           GenRangeCheckAssign(TIdx);
-          EmitInstr('POP EBX');
+          RfEnd(RfOn, RfL2, RfL3);
           GenStoreToAddr(TIdx);
           If LastIndexIsStrLen Then EmitStrLenNul;   { S[0] := n }
         End
@@ -87757,7 +87888,7 @@ Begin
     Inc(EP);
     M6Jmp(M6ExitLbl);
   End
-  Else If (Up = 'BREAK') Or (Up = 'CONTINUE') Then
+  Else If ((Up = 'BREAK') Or (Up = 'CONTINUE')) And (M6Find(Up) < 0) Then
   Begin
     Inc(EP);
     If M6LoopDep = 0 Then M6Err(Up + ' hors d''une boucle');
