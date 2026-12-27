@@ -798,6 +798,15 @@ ECHO == Rust Developer (OS2PC : APPS\RUSTDEV.PAS, EDI de RUSTC.EXE)
 IF NOT EXIST ..\BUILD\CD\RUSTDEV.EXE GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\RUST\NUL MD ..\BUILD\CD\RUST
 COPY ..\IMAGE\RUST\*.* ..\BUILD\CD\RUST > NUL
+REM Dossier Developer Kit : TSC (TSC.PAS de la racine), compilateur TypeScript
+REM "Zero TypeScript" compatible tsc 5.9 (JavaScript ES3 a ESNext ; avec
+REM --platform os2|win|dos, executables natifs LX, PE ou MZ) ; TypeScript
+REM Developer (APPS\TSDEV.PAS) est son EDI MDI ; exemples IMAGE\TS dans C:\TS
+ECHO == TypeScript Developer (OS2PC : APPS\TSDEV.PAS, EDI de TSC.EXE)
+..\BUILD\OS2PC -Q ..\APPS\TSDEV.PAS ..\BUILD\CD\TSDEV.EXE
+IF NOT EXIST ..\BUILD\CD\TSDEV.EXE GOTO ERREUR
+IF NOT EXIST ..\BUILD\CD\TS\NUL MD ..\BUILD\CD\TS
+COPY ..\IMAGE\TS\*.* ..\BUILD\CD\TS > NUL
 REM Dossier Developer Kit : Vitrine Studio (APPS\DEVENV.PAS), solutions .SLN,
 REM generation par CSC.EXE et CPPC.EXE, Git ; solution d'exemple dans C:\VITRINE
 ECHO == Vitrine Studio (OS2PC : APPS\DEVENV.PAS, solutions .SLN, CSC et CPPC)
@@ -1117,6 +1126,9 @@ COPY ..\BUILD\CD\CPP\*.* ..\BUILD\CDINST\CPP > NUL
 REM exemples de RUSTC et de Rust Developer (C:\RUST)
 IF NOT EXIST ..\BUILD\CDINST\RUST\NUL MD ..\BUILD\CDINST\RUST
 COPY ..\BUILD\CD\RUST\*.* ..\BUILD\CDINST\RUST > NUL
+REM exemples de TSC et de TypeScript Developer (C:\TS)
+IF NOT EXIST ..\BUILD\CDINST\TS\NUL MD ..\BUILD\CDINST\TS
+COPY ..\BUILD\CD\TS\*.* ..\BUILD\CDINST\TS > NUL
 REM exemples de PSCRIPT (C:\PSCRIPT)
 IF NOT EXIST ..\BUILD\CDINST\PSCRIPT\NUL MD ..\BUILD\CDINST\PSCRIPT
 COPY ..\BUILD\CD\PSCRIPT\*.* ..\BUILD\CDINST\PSCRIPT > NUL
