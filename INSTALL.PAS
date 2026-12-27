@@ -9006,6 +9006,8 @@ Begin
           (U = 'GITCLI.EXE') Or (U = 'WEBSRV.EXE') Or (U = 'RDPSRV.EXE') Or (U = 'SSHSRV.EXE') Or (U = 'FTPSRV.EXE') Or (U = 'ZEROSMB.EXE') Or
           { Serveur Git (git:// et smart HTTP, APPS/GITSRV.PAS) }
           (U = 'GITSRV.EXE') Or
+          { Migration de VCS (Git, SVN, Mercurial, CVS -> Git, SVN, APPS/VCSMIG.PAS) }
+          (U = 'VCSMIG.EXE') Or
           { UniPascal Administration et l'archive d'UniPascal (CRM en PSP) }
           (U = 'UPADMIN.EXE') Or (U = 'UNIPASCL.PAK') Or
           { CMS Administration et l'archive du CMS (blogue et site Web en PSP) }
