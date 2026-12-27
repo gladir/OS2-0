@@ -3760,6 +3760,65 @@ TREE [r&ea.pertoire]
 :xmp.
 TREE C&colon.\
 :exmp.
+:h2 res=3702 id=C_TSC.TSC
+:i1.TSC
+:i1.TypeScript
+:i1.compilateur TypeScript
+:p.:hp2.TSC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+TSC [options] [fichier.ts ...]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.(aucun):ehp2.
+:pd.compile le projet d&ea.crit par tsconfig.json (ou TSCONFIG.JSO) du r&ea.pertoire courant
+:pt.:hp2.--init:ehp2.
+:pd.cr&ea.e un tsconfig.json comment&ea.
+:pt.:hp2.--project, -p chemin:ehp2.
+:pd.compile le projet de ce dossier ou de ce fichier .json
+:pt.:hp2.--target, -t version:ehp2.
+:pd.version de JavaScript produite &colon. es3, es5 (d&ea.faut), es2015 &ag. es2023, esnext
+:pt.:hp2.--module, -m genre:ehp2.
+:pd.commonjs, es2015, esnext, none, node16, nodenext
+:pt.:hp2.--outDir dossier:ehp2.
+:pd.r&ea.pertoire des fichiers produits
+:pt.:hp2.--outFile fichier:ehp2.
+:pd.un seul fichier .js
+:pt.:hp2.--noEmit:ehp2.
+:pd.v&ea.rifie les types sans rien produire
+:pt.:hp2.--noCheck:ehp2.
+:pd.produit le JavaScript sans v&ea.rifier les types
+:pt.:hp2.--declaration, -d:ehp2.
+:pd.fichiers de d&ea.claration .d.ts
+:pt.:hp2.--sourceMap:ehp2.
+:pd.fichiers de correspondance .js.map
+:pt.:hp2.--strict:ehp2.
+:pd.toutes les v&ea.rifications strictes
+:pt.:hp2.--removeComments:ehp2.
+:pd.sans les commentaires
+:pt.:hp2.--watch, -w:ehp2.
+:pd.surveille les fichiers et recompile (Ctrl+C arr&ec.te)
+:pt.:hp2.--version, -v:ehp2.
+:pd.version du compilateur
+:pt.:hp2./T&colon.OS2, /T&colon.WIN, /T&colon.DOS:ehp2.
+:pd.ex&ea.cutable natif au lieu du JavaScript &colon. LX 32 bits pour OS/2 et OS2-Zero, PE 32 bits pour Windows (console), MZ 8086 pour MS-DOS (aussi --platform os2|win|dos)
+:pt.:hp2./O&colon.fichier, --outExe fichier:ehp2.
+:pd.nom de l'ex&ea.cutable natif
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur TypeScript (messages et codes TSnnnn de tsc 5.9) &colon. analyse, v&ea.rification des types (structurels, unions, g&ea.n&ea.riques, mode strict) et production de JavaScript (ES3 &ag. ESNext), &ag. ex&ea.cuter avec NODE. Avec /T&colon., le programme devient un ex&ea.cutable OS/2, Windows ou DOS (sans async/await, g&ea.n&ea.rateurs ni expressions r&ea.guli&eg.res). Sur le CD, tsconfig.json s'appelle TSCONFIG.JSO. Exemples dans C&colon.\TS ; EDI &colon. TypeScript Developer (dossier Developer Kit).
+:p.:hp7.Code de sortie:ehp7.
+:p.0 r&ea.ussite, 1 erreur d'options ou rien produit, 2 erreurs dans le programme.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+TSC BONJOUR.TS
+NODE BONJOUR.JS
+TSC --target es2020 --outDir dist
+TSC /T&colon.OS2 /O&colon.CLASSES.EXE CLASSES.TS
+:exmp.
+:p.Tapez :hp2.TSC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_NODE.NODE:elink., :link reftype=hd refid=C_RUSTC.RUSTC:elink..
 :h2 res=209 id=C_UNDELETE.UNDELETE
 :i1.UNDELETE
 :p.:hp2.UNDELETE:ehp2. (commande externe)

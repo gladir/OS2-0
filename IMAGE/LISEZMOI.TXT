@@ -10022,3 +10022,9 @@ maintenant le symbole conditionnel OS2, comme Virtual Pascal et Free Pascal
 pour OS/2. WIN32, FPC, WINDOWS et MSWINDOWS restent definis pour ne rien
 changer aux programmes d OS2-Zero. OS2 n est pas defini pour MS-DOS (-CD,
 -CP), Win32 (-CW32), Linux, macOS ni Android.
+
+CMD : TSC dans HELP (demande 269)
+---------------------------------
+HELP liste TSC (compilateur TypeScript) parmi les commandes externes ;
+HELP TSC affiche l aide de TSC /?, et VIEW CMDREF TSC ouvre sa page dans la
+Reference des commandes.

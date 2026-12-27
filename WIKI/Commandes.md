@@ -1204,6 +1204,8 @@ CMD.EXE remplace maintenant les <code>%VARIABLE%</code> d'une ligne tapée à l'
 
 HELP liste aussi les commandes <b>NODE</b>, <b>NPM</b> et <b>NPX</b> de Zero Node.js quand elles sont installées.
 
+HELP liste aussi <b>TSC</b>, le compilateur TypeScript, entre TREE et TURBO (demande 269 ; 126 commandes externes dans la table <code>ExtCmdName</code> de CMD.PAS) : « Compilateur TypeScript (JavaScript, exécutables OS/2, Windows et DOS) ». <code>HELP TSC</code> affiche l'aide de <code>TSC /?</code>, et la Référence des commandes a une page TSC (<code>VIEW CMDREF TSC</code> : syntaxe, options <code>--init</code>, <code>-p</code>, <code>--target</code>, <code>--outDir</code>, <code>--noEmit</code>, <code>--noCheck</code>, <code>--declaration</code>, <code>--sourceMap</code>, <code>--watch</code>, cibles natives <code>/T:OS2</code>, <code>/T:WIN</code>, <code>/T:DOS</code>, codes de sortie et exemples). Essai (QEMU, console COM1) : <code>HELP</code> montre TSC avec sa description entre TREE et TURBO, sans décalage des descriptions suivantes ; <code>HELP TSC</code> affiche l'aide de TSC.
+
 HELP liste aussi <b>PERL</b> (Zero Perl) et <b>CPAN</b> (Zero CPAN) quand ils sont installés (demande 219 ; 122 commandes externes dans la table <code>ExtCmdName</code> de CMD.PAS). La Référence des commandes (<code>VIEW CMDREF PERL</code>, <code>VIEW CMDREF CPAN</code>) a une page pour chacune.
 
 ## CMD /K : la commande, puis l'invite (nouveau)
