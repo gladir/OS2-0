@@ -11565,6 +11565,14 @@ Begin
   If (Size >= 4) And (Mem[0:Buf] = $7F) And (Mem[0:Buf + 1] = $45) And
      (Mem[0:Buf + 2] = $4C) And (Mem[0:Buf + 3] = $46) Then
   Begin
+    { ELF 64 bits aarch64 (EM_AARCH64 = 183 : Linux ARM64, Android ;
+      demandes 259 et 264) : MACHORUN, qui a le processeur AArch64 interprete }
+    If (Size >= 20) And (Mem[0:Buf + 4] = 2) And (Mem[0:Buf + 18] = 183) And (Mem[0:Buf + 19] = 0) Then
+    Begin
+      KFree(Buf);
+      LoadProgram := MachoLaunch(Path, CmdLine);
+      Exit;
+    End;
     KFree(Buf);
     LoadProgram := ElfLaunch(Path, CmdLine);
     Exit;
@@ -29535,7 +29543,10 @@ End;
   segments ELF (x86-64 ou i386, lies statiquement), interprete le code
   et traduit les appels systeme de Linux vers les fonctions du noyau ;
   il herite des entrees et sorties du processus (redirections < > |),
-  et son code de sortie est celui du programme Linux. }
+  et son code de sortie est celui du programme Linux. Un ELF 64 bits
+  aarch64 (Linux ARM64, Android : OS2PC -CANDROID64, demandes 259 et 264) va a
+  MACHORUN.EXE, dont le processeur AArch64 sert aussi aux programmes
+  arm64 de macOS (voir LoadProgram). }
 Function ElfLaunch(Path, CmdLine : String) : LongInt;
 Var W, Args : String; K : LongInt;
 Begin
