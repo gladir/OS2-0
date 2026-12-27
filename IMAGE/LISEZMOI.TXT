@@ -9913,6 +9913,9 @@ Linux (argc, argv, envp, auxv) et appels systeme de Linux aarch64 (SVC
 getdents64, unlinkat, renameat, faccessat, ioctl, brk, mmap,
 clock_gettime, nanosleep, uname, exit...). MACHORUN /INFO decrit aussi un
 ELF. Le noyau confie toujours un ELF a ELFRUN : taper MACHORUN programme.
+Corrige (demandes 259 et 264) : le noyau confie maintenant un ELF
+aarch64 a MACHORUN (les ELF i386 et x86-64 restent a ELFRUN) ; taper le
+nom du programme suffit.
 
 WEBSRV /? : aide de la ligne de commande (nouveau, demande 250)
 -------------------------------------------------------------
