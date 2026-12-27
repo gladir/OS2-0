@@ -2252,7 +2252,7 @@ GIT status
 GIT commit -a -m "Correction"
 :exmp.
 :p.Tapez :hp2.GIT /?:ehp2. pour l'aide compl&eg.te.
-:p.Voir aussi : :link reftype=hd refid=C_SVN.SVN:elink..
+:p.Voir aussi : :link reftype=hd refid=C_SVN.SVN:elink., :link reftype=hd refid=C_LAZYGIT.LAZYGIT:elink..
 :h2 res=170 id=C_GRAFTABL.GRAFTABL
 :i1.GRAFTABL
 :p.:hp2.GRAFTABL:ehp2. (commande externe)
@@ -2416,6 +2416,40 @@ LABEL [unit&ea.&colon.][nom]
 :p.:hp7.Description:ehp7.
 :p.Affiche ou change le nom de volume d'une unit&ea..
 :p.Voir aussi : :link reftype=hd refid=C_VOL.VOL:elink., :link reftype=hd refid=C_FORMAT.FORMAT:elink..
+:h2 res=3797 id=C_LAZYGIT.LAZYGIT
+:i1.LAZYGIT
+:i1.Zero Lazygit
+:i1.gestion de versions
+:p.:hp2.LAZYGIT:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+LAZYGIT [chemin] [-p chemin] [-h] [-v]
+LAZYGIT /TEST [/KEYS&colon.touches]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=24 break=fit compact.
+:pt.:hp2.chemin, -p chemin:ehp2.
+:pd.dossier du d&ea.p&oc.t git (sinon le dossier courant ; --path chemin est accept&ea. aussi)
+:pt.:hp2.-h, --help, /?:ehp2.
+:pd.aide
+:pt.:hp2.-v, --version:ehp2.
+:pd.version
+:pt.:hp2./TEST:ehp2.
+:pd.essai &colon. &ea.crit l'&ea.tat des panneaux et l'&ea.cran 80 x 25 en texte puis quitte
+:pt.:hp2./KEYS&colon.touches:ehp2.
+:pd.touches simul&ea.es pendant /TEST (~E Entr&ea.e, ~X &Ea.chap, ~_ espace, ~T Tab, ~U ~D ~L ~R fl&eg.ches)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Zero Lazygit &colon. interface texte de git en panneaux, dans l'esprit de lazygit (r&ea.alisation propre). &Ag. gauche, les panneaux Statut, Fichiers (arbres de travail, sous-modules), Branches (distants, &ea.tiquettes), Commits (reflog) et Remise ; &ag. droite, les diff&ea.rences en couleurs et le journal des commandes git ex&ea.cut&ea.es.
+:p.Touches &colon. 1 &ag. 5 et Tab choisissent le panneau ; espace indexe un fichier ou extrait une branche ; c valide ; Entr&ea.e indexe par lignes ; M fusionne, r rebase ; g remet &ag. z&ea.ro ; C et V copient et collent des commits (cherry-pick) ; s, f, r, d &colon. squash, fixup, reformuler, supprimer un commit ; p tire, P pousse, f r&ea.cup&eg.re ; z annule par le reflog ; / filtre ; ? donne tous les raccourcis ; x le menu du panneau ; q quitte.
+:p.Fonctionne en plein &ea.cran, dans une fen&ec.tre OS/2 et dans une session SSH (s&ea.quences ANSI). Utilise :link reftype=hd refid=C_GIT.GIT:elink. (option --stderr-to-stdout).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+LAZYGIT
+LAZYGIT D&colon.\DEPOT
+LAZYGIT /TEST
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_GIT.GIT:elink..
 :h2 res=179 id=C_LHICE.LHICE
 :i1.LHICE
 :i1.archives ICE

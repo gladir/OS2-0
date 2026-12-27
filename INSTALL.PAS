@@ -9282,6 +9282,9 @@ Begin
           (U = 'CLEORIUM.EXE') Or (U = 'NES.EXE') Or
           { commande git (Zero Git, GIT.PAS) }
           (U = 'GIT.EXE') Or
+          { Zero Lazygit (LAZYGIT.PAS) : interface texte de git en
+            panneaux, avec la commande git }
+          (U = 'LAZYGIT.EXE') Or
           { commande svn (client Subversion, SVN.PAS) }
           (U = 'SVN.EXE') Or
           { dossier Systeme OS2-Zero : WIN-OS/2 plein ecran et en fenetre
