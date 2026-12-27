@@ -273,6 +273,15 @@ Mesures (QEMU, <code>-audiodev wav</code>, <code>SOUND /TEST</code>) : mêmes r�
 
 <img width="640" height="480" alt="OS2-Zero : schéma Son (MDM.DLL) de l'application Architecture" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITEC_SON.png" />
 
+<b>Corrigé (demande 305) : son à 48 000 Hz muet ou coupé avec l'AC'97.</b> La routine <code>MulDiv</code> de MDM.DLL (A × B / C « sans dépasser 32 bits ») calculait le reste <code>(A Mod C) × B</code> sur 32 bits ; il déborde dès que B et C dépassent 46 340 (46 341² > 2³¹). Elle sert à convertir les trames de la carte en trames du programme (<code>PlayPos</code>, donc <code>MDMPOSITION</code> et <code>MDMFEED</code>) et à calculer la fin d'un son (<code>NeedDev</code> de <code>MDMPLAY</code>). Les deux fréquences valent 48 000 Hz quand un programme joue à 48 000 Hz sur une carte à fréquence variable (ICHAUDIO avec VRA, ESAUDIO) :
+
+<ul>
+	<li><b>Flux</b> (<code>MDMSTREAM</code>) : pendant 7 % de chaque seconde (reste de plus de 44 739 trames), la position jouée reculait d'environ 1,86 s, ou retombait à 0 pendant les deux premières secondes. Le <a href="Programmes-Multimédia#téléviseur-tvpas">Téléviseur</a>, qui ne garde que 0,7 s d'avance, croyait alors avoir trop d'avance et jetait le son : muet après la première seconde.</li>
+	<li><b>Son entier</b> (<code>MDMPLAY</code>) : un son de 48 000 Hz dont la durée dépasse un nombre entier de secondes de plus de 0,932 s s'arrêtait tout de suite (fin calculée négative) : aucun son.</li>
+</ul>
+
+La Sound Blaster 16 (44 100 Hz au plus : 44 099 × 48 000 < 2³¹) restait juste sous la limite, d'où un défaut propre à l'AC'97. Le reste se calcule maintenant sur 64 bits (IMUL donne EDX:EAX, IDIV le divise ; son quotient est plus petit que B, la division ne peut pas déborder). Mesures dans QEMU (<code>-device AC97</code>, <code>-audiodev wav</code>) : un flux de 3 s à 48 000 Hz rendait à la fin une position de 205 748 octets au lieu d'environ 565 000 (564 876 après) ; un son de 47 000 trames à 48 000 Hz par <code>MDMPLAY</code> donnait 0 s de son (1,00 s après) ; le Téléviseur rejoue son son (voir sa page). Avec la SB16, mêmes positions qu'avant (563 288 octets pour le même flux) ; 44 100 et 22 050 Hz n'étaient pas touchés. Les autres programmes à 48 000 Hz (Lecteur MP3, Visionneuse vidéo, émulateurs) profitent de la correction sans changer.
+
 ## Carte son : détection, Gestionnaire de périphériques et installation
 
 

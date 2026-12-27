@@ -371,15 +371,36 @@ Begin
   If DosScanEnv(Z(Name), LongInt(@P)) = 0 Then Env := GetZ(P) Else Env := '';
 End;
 
-{ A * B / C sans depasser 32 bits (A, B, C positifs) }
+{ A * B / C sans depasser 32 bits (A, B, C positifs).
+  Corrige (demande 305) : le reste (A Mod C) * B se calculait sur 32
+  bits ; il deborde des que B et C depassent 46 340 (46 341^2 > 2^31).
+  Une carte AC'97 a frequence variable (VRA) joue le son a 48 000 Hz :
+  pour un flux a 48 000 Hz, la position (PlayPos) reculait d'environ
+  1,86 s pendant 7 % de chaque seconde (reste > 44 739), et le
+  Televiseur, qui ne garde que 0,7 s d'avance, jetait son son et le
+  rendait muet. La Sound Blaster 16 (44 100 Hz au plus) restait juste
+  sous la limite. Le reste se calcule maintenant sur 64 bits (IMUL donne
+  EDX:EAX, IDIV le divise ; le quotient est plus petit que B : pas de
+  debordement de la division). }
 Function MulDiv(A, B, C : LongInt) : LongInt;
+Var M, R : LongInt;
 Begin
   If C <= 0 Then
   Begin
     MulDiv := 0;
     Exit;
   End;
-  MulDiv := (A Div C) * B + ((A Mod C) * B) Div C;
+  M := A Mod C;
+  R := 0;
+  asm
+    mov eax,M
+    mov ecx,B
+    imul ecx
+    mov ecx,C
+    idiv ecx
+    mov R,eax
+  end;
+  MulDiv := (A Div C) * B + R;
 End;
 
 { appel d'une fonction par son adresse (un parametre) }

@@ -202,10 +202,68 @@
   de FFmpeg, tables PSIP ecrites par un petit outil) : les emissions sont
   fictives.
 
+  Canal 0.1 "Feu de cheminee" (demande 306)
+  ------------------------------------------
+  Un canal local, qui ne vient ni de l'antenne ni du cable : il est en
+  tete de la liste dans les trois modes, avec ou sans syntoniseur (et
+  en demonstration), et il n'est jamais ecrit dans CANAUX.DAT. On y va
+  comme ailleurs (Canal + / -, taper 0.1 puis Entree, liste des
+  canaux) ; l'horaire donne "Feu de cheminee" 24 heures sur 24. Il ne
+  s'enregistre pas (aucun flux MPEG-2 : tout est calcule) : une boite
+  le dit.
+  - Image : calculee en direct par le fil de la source (pkFire,
+    FoFrame), en nombres entiers seulement (pas de virgule flottante).
+    La scene fixe (foyer voute de briques sable et ocre, briques du
+    fond et des cotes en perspective, sol de cendres, trois buches
+    procedurales : ecorce en plaques (cellules de Worley deformees),
+    bout coupe avec cernes et fentes, bois carbonise "en peau de
+    crocodile" dont les fentes rougeoient, lit de braises) est dessinee
+    une fois par taille d'image (FoPrepare) dans un tampon BGR, avec
+    pour chaque point une zone (fond, buche, braises, devant) et son
+    occlusion. A chaque image (FoFlames) : une grille de chaleur de
+    96 x 84 cases faite de langues de flamme (enveloppes gaussiennes
+    qui s'amincissent en montant, hauteurs en marche aleatoire lente,
+    balancement) erodees par un bruit de valeur fractal (fbm 8.8 fixe)
+    qui defile vers le haut, lissee dans le temps et par un filtre
+    [1 2 1] ; FoCompose l'agrandit (bilineaire) et ajoute la couleur du
+    corps noir (blanc-jaune au coeur, orange puis rouge aux bords) a la
+    scene eclairee par la lumiere du feu (tables FoMulR/G/B qui suivent
+    l'intensite des flammes) ; les fentes des buches et les braises
+    pulsent lentement (grille FoPul) ; de rares etincelles montent ; la
+    buche du milieu s'affaisse doucement toutes les 4 a 12 minutes. Les
+    decalages du bruit sont pris modulo 65536 : rien ne deborde, meme
+    apres des heures. Au-dela de 520000 points, l'image est calculee a
+    demi-resolution et doublee. En 16 couleurs (DevQueryCaps), l'image
+    est tramee (matrice de Bayer 4 x 4 entre deux couleurs du VGA) et
+    devient une image de 8 bits par point a palette (BgrIdx) : le
+    chemin rapide de PMGPI la recopie sans chercher la couleur la plus
+    proche de chaque point.
+  - Son : seulement le feu de bois (SfFill, dans le fil du son a la
+    place de la mire, par MdmStream/MdmFeed comme le reste) :
+    grondement doux (bruit brun filtre), froissement 300-1200 Hz,
+    crepitements et petits claquements au hasard (bruit derive sous
+    enveloppe, resonateurs amortis de 350 a 2050 Hz, grappes de
+    micro-crepitements, taux qui varie lentement), et, rarement, le
+    sifflement de la seve. Rien ne se repete en boucle ; le son coupe
+    (M) et le volume de Televiseur s'appliquent.
+
+  Fenetre agrandissable et plein ecran
+  ------------------------------------
+  La fenetre a une bordure de taille et un bouton Agrandir : le cadre
+  de l'image, les boutons et les colonnes suivent (Layout ; au moins
+  632 x 420). Les images (MPEG-2, mires, feu) sont produites a la
+  taille du cadre (VidBoxW x VidBoxH, BoxFit) pour garder le chemin
+  rapide de GpiDrawBits. Affichage -> Plein ecran (F11, Alt+Entree, ou
+  double clic sur l'image) : le cadre sort de l'ecran et seule l'image
+  reste, sur fond noir ; Echap, F11 ou un double clic reviennent a la
+  fenetre.
+
   /DEMO : demonstration meme si une clef est branchee.
   /TEST : essai sans fenetre (COM1, ou la sortie standard avec /CON) :
   detection USB, lecture de DEMO.TS (tables, image, son), recherche des
-  canaux de demonstration, enregistrement de 3 secondes et relecture.
+  canaux de demonstration, enregistrement de 3 secondes et relecture,
+  canal 0.1 (images par seconde en 448 x 336, 640 x 480 et tramee en
+  16 couleurs, son produit).
   /USBTEST : essai de la couche USB en bloc sur une cle de stockage. }
 
 Program TV;
@@ -223,34 +281,33 @@ Type
   PLong = ^LongInt;
 
 Const
-  { zone cliente et image en memoire }
-  CW = 632; CH = 420;
-  BW = 632; BH = 420;
+  { zone cliente de depart (la fenetre s'agrandit : voir Layout) }
+  CW0 = 632; CH0 = 420;
   TopH = 26;
-  StatY = 400;
   MaxLines = 600;
 
-  { cadre de l'image (vue Television) }
-  VX = 6; VY = 32; VW = 448; VH = 336;
-  PX1 = 460; PX2 = 626;
-  BtnY = 372;
+  { cadre de l'image de depart (vue Television) }
+  VW0 = 448; VH0 = 336;
 
   WM_PAINT = $0023; WM_COMMAND = $0020; WM_CONTROL = $0030; WM_TIMER = $0024; WM_CLOSE = $0029;
   WM_QUIT = $002A; WM_CHAR = $007A; WM_ERASEBACKGROUND = $004F;
   WM_BUTTON1DOWN = $0071; WM_BUTTON1DBLCLK = $0073;
-  FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_MINBUTTON = $10; FCF_DLGBORDER = $100; FCF_TASKLIST = $800;
+  FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_SIZEBORDER = 8; FCF_MINBUTTON = $10; FCF_MAXBUTTON = $20;
+  FCF_DLGBORDER = $100; FCF_TASKLIST = $800;
+  WM_SIZE = $0007;
   HWND_DESKTOP = 1; HWND_TOP = 3;
-  SWP_SIZE = 1; SWP_MOVE = 2; SWP_ZORDER = 4; SWP_SHOW = 8; SWP_ACTIVATE = $80;
+  SWP_SIZE = 1; SWP_MOVE = 2; SWP_ZORDER = 4; SWP_SHOW = 8; SWP_ACTIVATE = $80; SWP_MAXIMIZE = $800;
+  SWP_RESTORE = $1000;
   MIS_TEXT = 1; MIS_SUBMENU = $10; MIS_SEPARATOR = 4;
   MM_SETITEMATTR = $0192; MIA_CHECKED = $2000; MIA_DISABLED = $4000;
   SV_CXSCREEN = 20; SV_CYSCREEN = 21;
   MB_OK = 0; MB_OKCANCEL = 1; MB_YESNO = 4; MB_QUERY = $10; MB_ICONEXCLAMATION = $20; MB_ICONINFO = $30;
   MB_MOVEABLE = $4000; MBID_OK = 1; MBID_YES = 6;
-  KC_CHAR = 1; KC_VIRTUALKEY = 2; KC_KEYUP = $40;
+  KC_CHAR = 1; KC_VIRTUALKEY = 2; KC_ALT = $20; KC_KEYUP = $40;
   VK_BACKSPACE = $05; VK_TAB = $06; VK_BACKTAB = $07; VK_NEWLINE = $08; VK_ESC = $0F; VK_SPACE = $10;
   VK_PAGEUP = $11; VK_PAGEDOWN = $12; VK_END = $13; VK_HOME = $14;
   VK_LEFT = $15; VK_UP = $16; VK_RIGHT = $17; VK_DOWN = $18; VK_DELETE = $1B; VK_ENTER = $1E;
-  VK_F1 = $20; VK_F2 = $21; VK_F3 = $22; VK_F4 = $23; VK_F5 = $24;
+  VK_F1 = $20; VK_F2 = $21; VK_F3 = $22; VK_F4 = $23; VK_F5 = $24; VK_F11 = $2A;
   CLR_PALEGRAY = 15;
   DT_LEFT = 0; DT_VCENTER = $400;
   WC_BUTTON = $FFFF0003; WC_STATIC = $FFFF0005; WC_ENTRYFIELD = $FFFF0006; WC_LISTBOX = $FFFF0007;
@@ -267,7 +324,7 @@ Const
   cmOpen = 100; cmSnap = 101; cmQuit = 102;
   cmNext = 110; cmPrev = 111; cmGoto = 112; cmLast = 113; cmScan = 114; cmClear = 115;
   cmMode0 = 120; cmSrcTuner = 124; cmSrcDemo = 125;
-  cmView0 = 130; cmMute = 136;
+  cmView0 = 130; cmMute = 136; cmFull = 137;
   cmRecNow = 140; cmRecStop = 141; cmRecFor = 142; cmProg = 143; cmProgList = 144;
   cmGuide = 150; cmNow = 151; cmProgSel = 152; cmGuideRefresh = 153;
   cmHelp = 160; cmTuners = 161; cmAbout = 162;
@@ -280,10 +337,10 @@ Const
   mdAnt = 0; mdAir = 1; mdCab = 2;
   { modulations }
   moVsb = 1; moQam = 2; moNtsc = 3;
-  { genre d'un canal }
-  kdDigital = 0; kdAnalog = 1; kdBars = 2;
-  { origine }
-  orTuner = 0; orDemo = 1; orFile = 2;
+  { genre d'un canal (kdFire : canal local 0.1 Feu de cheminee) }
+  kdDigital = 0; kdAnalog = 1; kdBars = 2; kdFire = 3;
+  { origine (orLocal : canal calcule par Televiseur, ni antenne ni cable) }
+  orTuner = 0; orDemo = 1; orFile = 2; orLocal = 3;
   { sources }
   skNone = 0; skTuner = 1; skDemo = 2; skFile = 3;
 
@@ -370,6 +427,9 @@ Function WinQueryWindowText(H, Cch, P : LongInt) : LongInt; External 'PMWIN';
 Function WinSetPresParam(H, Id, Cb, P : LongInt) : LongInt; External 'PMWIN';
 Function WinStartTimer(Hab, H, Id, Dt : LongInt) : LongInt; External 'PMWIN';
 Function WinStopTimer(Hab, H, Id : LongInt) : LongInt; External 'PMWIN';
+Function WinQueryWindowPos(H, P : LongInt) : LongInt; External 'PMWIN';
+Function WinOpenWindowDC(H : LongInt) : LongInt; External 'PMWIN';
+Function DevQueryCaps(H, St, N, P : LongInt) : LongInt; External 'PMGPI';
 Function GpiDrawBits(Hps, PBits, Pbmi, N, P, Rop, Fl : LongInt) : LongInt; External 'PMGPI';
 Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
 Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
@@ -404,8 +464,19 @@ Var
   Font : Array[0..4095] Of Byte;
   FontH : LongInt;
 
+  { mise en page (Layout) : zone cliente CW x CH, image en memoire BW x BH
+    (BW multiple de 4), cadre de l'image VX, VY, VW x VH }
+  CW, CH, BW, BH, VX, VY, VW, VH, PX1, PX2, BtnY, StatY : LongInt;
+  FullScr : Boolean;                 { plein ecran : l'image seule }
+  SavX, SavY, SavW, SavH, SavMax : LongInt;
+  ScrW, ScrH, ScrBpp : LongInt;
+  FbMax : LongInt;
+  { taille de l'image voulue par la fenetre (lue par les fils qui la
+    produisent) ; plus grande taille possible des tampons BGR }
+  VidBoxW, VidBoxH, VidDither, RndMaxW, RndMaxH : LongInt;
+
   { image en memoire (8 bits par point, palette des 16 couleurs du VGA) }
-  Fb, Prev : Array[0..BW * BH - 1] Of Byte;
+  Fb, Prev : PBytes;
   Bmi : Array[0..16 + 256 * 4 - 1] Of Byte;
   VBmi : Array[0..15] Of Byte;
   PrevOk : Boolean;
@@ -1812,7 +1883,8 @@ End;
 
 Function ChVisible(I : LongInt) : Boolean;
 Begin
-  ChVisible := (I >= 0) And (I < NChans) And (Chans[I].Mode = CurMode) And (Chans[I].Origin = CurOrigin);
+  ChVisible := (I >= 0) And (I < NChans) And (((Chans[I].Mode = CurMode) And (Chans[I].Origin = CurOrigin)) Or
+               (Chans[I].Origin = orLocal));
 End;
 
 { liste des canaux visibles, tries }
@@ -1888,6 +1960,46 @@ Begin
   PutChan := I;
 End;
 
+{ canal 0.1 "Feu de cheminee" : local (ni antenne ni cable), toujours en
+  tete de la liste, avec ou sans syntoniseur ; jamais ecrit dans CANAUX.DAT }
+Function FireChan : LongInt;
+Var I : LongInt;
+Begin
+  FireChan := -1;
+  For I := 0 To NChans - 1 Do
+    If Chans[I].Origin = orLocal Then
+    Begin
+      FireChan := I;
+      Exit;
+    End;
+End;
+
+Procedure EnsureFire;
+Var C : TChan;
+Begin
+  If (FireChan >= 0) Or (NChans >= MaxCh) Then Exit;
+  FillChar(C, SizeOf(C), 0);
+  C.Origin := orLocal; C.Mode := mdAnt; C.Rf := 0; C.Freq := 0; C.Modul := 0; C.Kind := kdFire;
+  C.Major := 0; C.Minor := 1; C.Prog := 1; C.Src := 1; C.Vct := 1;
+  C.Name := 'FOYER'; C.Long := 'Feu de chemin'#130'e';
+  Chans[NChans] := C;
+  Inc(NChans);
+  Inc(ChanSeq);
+End;
+
+{ premier canal visible qui n'est pas le 0.1 (-1 : aucun) }
+Function FirstTvVis : LongInt;
+Var K : LongInt;
+Begin
+  FirstTvVis := -1;
+  For K := 0 To NVis - 1 Do
+    If Chans[VisIx[K]].Origin <> orLocal Then
+    Begin
+      FirstTvVis := VisIx[K];
+      Exit;
+    End;
+End;
+
 { efface les canaux d'un mode (recherche) }
 Procedure ClearChans(Org, M : LongInt);
 Var I, J : LongInt;
@@ -1920,7 +2032,7 @@ Begin
   For I := 0 To NChans - 1 Do
   Begin
     C := Chans[I];
-    If C.Origin <> orFile Then
+    If (C.Origin <> orFile) And (C.Origin <> orLocal) Then
       TwLine(IStr(C.Origin) + '|' + IStr(C.Mode) + '|' + IStr(C.Rf) + '|' + IStr(C.Freq) + '|' + IStr(C.Modul) + '|' +
              IStr(C.Kind) + '|' + IStr(C.Major) + '|' + IStr(C.Minor) + '|' + IStr(C.Prog) + '|' + IStr(C.Src) + '|' +
              IStr(C.Tsid) + '|' + IStr(C.Vct) + '|' + IStr(C.Svc) + '|' + IStr(C.VPid) + '|' + IStr(C.APid) + '|' +
@@ -1935,7 +2047,11 @@ Procedure LoadChans;
 Var S : String; C : TChan;
 Begin
   NChans := 0;
-  If Not TrOpen('C:\TV\CANAUX.DAT', 262144) Then Exit;
+  If Not TrOpen('C:\TV\CANAUX.DAT', 262144) Then
+  Begin
+    EnsureFire;
+    Exit;
+  End;
   While TrLine(S) Do
     If (S <> '') And (S[1] <> ';') And (NChans < MaxCh) Then
     Begin
@@ -1952,6 +2068,7 @@ Begin
       End;
     End;
   Inc(ChanSeq);
+  EnsureFire;
 End;
 
 { ==================================================================== }
@@ -2067,7 +2184,7 @@ Begin
   For I := 0 To NEvs - 1 Do
   Begin
     E := Evs[I];
-    If (E.Used <> 0) And (E.Origin <> orFile) And (E.Start + E.Dur > T) Then
+    If (E.Used <> 0) And (E.Origin <> orFile) And (E.Origin <> orLocal) And (E.Start + E.Dur > T) Then
       TwLine(IStr(E.Origin) + '|' + IStr(E.Mode) + '|' + IStr(E.Rf) + '|' + IStr(E.Src) + '|' + IStr(E.EvId) + '|' +
              IStr(E.Start) + '|' + IStr(E.Dur) + '|' + Clean(E.Title) + '|' + Clean(Copy(E.Desc, 1, 180)));
   End;
@@ -2238,13 +2355,15 @@ End;
 { ==================================================================== }
 
 Const
-  BgrMax = VW * VH * 3 + 1024;
   NBgr = 4;
   AspNone = 0; Asp43 = 1; Asp169 = 2;
 
 Var
   BgrBuf : Array[0..NBgr - 1] Of PBytes;
   BgrW, BgrH, BgrA : Array[0..NBgr - 1] Of LongInt;
+  { image de 8 bits par point (indices des 16 couleurs du VGA, canal 0.1
+    en 16 couleurs) au lieu de BGR 24 bits }
+  BgrIdx : Array[0..NBgr - 1] Of Boolean;
   VFront, FrameSeq, ShownSeq : LongInt;
   VDraw, VWkBuf, VMiBuf : LongInt;
   VidOn : Boolean;                 { une image est a montrer }
@@ -2275,11 +2394,12 @@ Begin
 End;
 
 { image YUV du decodeur MPEG-2 -> BGR a la taille du cadre (448 points de
-  large, 336 lignes en 4:3, 252 en 16:9) : la fenetre la recopie sans
-  etirement (chemin rapide de GpiDrawBits) }
+  large, 336 lignes en 4:3, 252 en 16:9 ; plus grande quand la fenetre
+  est agrandie ou en plein ecran : VidBoxW x VidBoxH) : la fenetre la
+  recopie sans etirement (chemin rapide de GpiDrawBits) }
 Var
   VidAspIn : LongInt;              { aspect_ratio_information de la sequence }
-  XMap : Array[0..447] Of LongInt;
+  XMap : Array[0..4095] Of LongInt;
 
 { tampon libre pour une nouvelle image (-1 : aucun) }
 Function PickBack : LongInt;
@@ -2290,6 +2410,7 @@ Begin
     If (B <> VFront) And (B <> VDraw) And (B <> VWkBuf) And (B <> VMiBuf) And (BgrBuf[B] <> Nil) Then
     Begin
       PickBack := B;
+      BgrIdx[B] := False;
       Exit;
     End;
 End;
@@ -2305,20 +2426,35 @@ Begin
   HoldFront := F;
 End;
 
+{ taille de sortie dans le cadre VidBoxW x VidBoxH, pour un rapport
+  largeur / hauteur AN / AD (largeur multiple de 4 : rangees BMP) }
+Procedure BoxFit(AN, AD : LongInt; Var OW, OH : LongInt);
+Var BW0, BH0 : LongInt;
+Begin
+  BW0 := VidBoxW; BH0 := VidBoxH;
+  If BW0 > RndMaxW Then BW0 := RndMaxW;
+  If BH0 > RndMaxH Then BH0 := RndMaxH;
+  If BW0 < 64 Then BW0 := 64;
+  If BH0 < 48 Then BH0 := 48;
+  OW := BW0; OH := BW0 * AD Div AN;
+  If OH > BH0 Then
+  Begin
+    OH := BH0; OW := BH0 * AN Div AD;
+  End;
+  OW := OW And Not 3; OH := OH And Not 1;
+End;
+
 Procedure VidFrameOut(Y, U, V : PEABuffer; W, H, Stride, CStride, CsX, CsY, PType : LongInt);
 Var OW, OH, B, R, X, Sy, Sx, Yo, Co, Cy, Cu, Cv, D, Rr, Gg : LongInt; Dst : PBytes;
 Begin
   If (W <= 0) Or (H <= 0) Then Exit;
-  OW := VW;
   Case VidAspIn Of
-    2 : OH := VH;
-    3 : OH := VW * 9 Div 16;
-    4 : OH := VW * 100 Div 221;
+    2 : BoxFit(4, 3, OW, OH);
+    3 : BoxFit(16, 9, OW, OH);
+    4 : BoxFit(221, 100, OW, OH);
   Else
-    OH := VW * H Div W;
+    BoxFit(W, H, OW, OH);
   End;
-  OH := OH And Not 1;
-  If OH > VH Then OH := VH;
   If OH < 2 Then Exit;
   B := PickBack;
   If B < 0 Then Exit;
@@ -2420,15 +2556,21 @@ Const
   BarG : Array[0..6] Of Byte = (192, 192, 192, 192, 0, 0, 0);
   BarB : Array[0..6] Of Byte = (192, 0, 192, 0, 192, 0, 192);
 
+Var
+  MireTmp : PBytes;                { mire dessinee a 448 x 336 avant mise a l'echelle }
+  MXMap : Array[0..4095] Of LongInt;
+
 { Kind : dkBars (numerique, nette) ou dkNtsc (analogique, neige) }
 Procedure MireFrame(Kind, Noise, Rf, Tick : LongInt; Const L1, L2 : String);
-Var P : PBytes; W, H, B, X, Y, K, A, N, Sh, Lv : LongInt; S : String;
+Var P, Q : PBytes; W, H, B, X, Y, K, A, N, Sh, Lv, OW, OH, Sy : LongInt; S : String;
 Begin
-  W := VW; H := VH;
+  W := VW0; H := VH0;
   B := PickBack;
   If B < 0 Then Exit;
   VMiBuf := B;
-  P := BgrBuf[B];
+  BoxFit(4, 3, OW, OH);
+  If (OW = W) And (OH = H) Then P := BgrBuf[B] Else P := MireTmp;
+  If P = Nil Then P := BgrBuf[B];
   { barres de couleur (SMPTE simplifiees) }
   For K := 0 To 6 Do BgrBox(P, W, H, K * W Div 7, 0, (K + 1) * W Div 7 - 1, 223, BarR[K], BarG[K], BarB[K]);
   For K := 0 To 6 Do
@@ -2473,6 +2615,24 @@ Begin
       End;
     End;
   End;
+  If P <> BgrBuf[B] Then
+  Begin
+    { agrandissement au plus proche voisin (rapide) }
+    Q := BgrBuf[B];
+    For X := 0 To OW - 1 Do MXMap[X] := (X * W Div OW) * 3;
+    For Y := 0 To OH - 1 Do
+    Begin
+      Sy := (Y * H Div OH) * W * 3;
+      A := Y * OW * 3;
+      For X := 0 To OW - 1 Do
+      Begin
+        K := Sy + MXMap[X];
+        Q^[A] := P^[K]; Q^[A + 1] := P^[K + 1]; Q^[A + 2] := P^[K + 2];
+        A := A + 3;
+      End;
+    End;
+    W := OW; H := OH;
+  End;
   BgrW[B] := W; BgrH[B] := H; BgrA[B] := AspNone;
   VidW := 640; VidH := 480; VidAsp := 2;
   VFront := B;
@@ -2481,6 +2641,1366 @@ Begin
   Inc(VidFrames);
   VidOn := True;
 End;
+{ ---- debut du canal 0.1 : image ---- }
+{ memoire de la scene du feu (un seul bloc, rendu a chaque nouvelle taille) }
+Var FoBlk, FoBlkSz : LongInt;
+
+Function FoGetMem(N : LongInt) : PBytes;
+Var P : LongInt;
+Begin
+  P := 0;
+  If DosAllocMem(LongInt(@P), N, $13) <> 0 Then P := 0;
+  FoBlk := P; FoBlkSz := N;
+  FoGetMem := PBytes(P);
+End;
+
+Procedure FoFreeMem;
+Begin
+  If FoBlk <> 0 Then Dummy := DosFreeMem(FoBlk);
+  FoBlk := 0;
+End;
+
+{ ==================================================================== }
+{ Canal 0.1 "Feu de cheminee" : image calculee (fil de la source)       }
+{ Voir l'en-tete du programme : scene precalculee a la taille de        }
+{ l'image (foyer, buches, braises), feu calcule sur une grille de       }
+{ FoGW x FoGH cases, etire en douceur, couleurs du corps noir.          }
+{ Tout est en entiers (pas de virgule flottante : mot de controle x87). }
+{ ==================================================================== }
+
+Const
+  FoGW = 96; FoGH = 84;            { grille du feu }
+  FoPW = 40; FoPH = 20;            { grille de la pulsation des braises }
+  FoNS = 11;                        { langues de flammes }
+  FoMaxSp = 48;                    { etincelles }
+  { zone du feu dans le dessin de reference de 640 x 480 }
+  FoRX0 = 100; FoRX1 = 540; FoRY0 = 30; FoRY1 = 414;
+  FoBay : Array[0..15] Of Byte = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+
+Type
+  TFoLog = Record
+    X1, Y1, X2, Y2, R : LongInt;   { points de reference }
+    Chr0, Occ0, Bark, Face1, Face2, Seed, Amb : LongInt;
+  End;
+
+Var
+  FoInit : Boolean;
+  FoPerm : Array[0..511] Of Byte;
+  FoVal : Array[0..255] Of Byte;
+  FoFade : Array[0..256] Of LongInt;
+  FoGauss : Array[0..256] Of LongInt;
+  FoCirc : Array[0..256] Of LongInt;
+  FoAsin : Array[0..256] Of LongInt;
+  FoSeed : LongInt;
+  { scene a la taille de l'image }
+  FoW, FoH, FoSc, FoDither : LongInt;    { FoSc : 2 = calcul a demi-taille }
+  FoWantW, FoWantH, FoWantDither : LongInt;
+  FoBase : PBytes;                 { BGR, rangees de haut en bas }
+  FoOcc, FoEmb, FoFront : PBytes;  { zone du feu : visibilite du feu, braises, buche avant }
+  FoZX0, FoZY0, FoZW, FoZH : LongInt;   { zone du feu (points) }
+  FoMem, FoMemSz : LongInt;
+  FoTmp : PBytes;                  { image a demi-taille (FoSc = 2) }
+  { buche du milieu (lutin : elle peut s'affaisser) }
+  FoMX0, FoMY0, FoMW, FoMH : LongInt;
+  FoMCol : PBytes;                 { BGR }
+  FoMA, FoMOcc, FoMEmb : PBytes;
+  FoDrop, FoDropT : LongInt;       { affaissement (1/256 de point de reference) }
+  { grille du feu }
+  FoHeat, FoHeat2, FoHeat3 : Array[0..FoGW * FoGH - 1] Of LongInt;
+  FoPul : Array[0..FoPW * FoPH - 1] Of LongInt;
+  FoRowH : Array[0..FoGW + 1] Of LongInt;
+  FoRowP : Array[0..FoPW + 1] Of LongInt;
+  FoXI, FoXW, FoXP, FoXQ : Array[0..2047] Of LongInt;
+  FoWarp : Array[0..FoGH - 1] Of LongInt;
+  { langues de flammes }
+  FoSU, FoSWd, FoSH, FoSHT, FoSSw, FoSSwT, FoSTm : Array[0..FoNS - 1] Of LongInt;
+  FoInt, FoIntT, FoIntTm : LongInt;
+  FoScr1, FoScr2, FoScr3, FoScrW, FoScrP, FoDrift, FoDriftT : LongInt;
+  FoLight, FoEnergy : LongInt;
+  FoSlump, FoSlumpT, FoNextSlump, FoFlare : LongInt;
+  FoLastT, FoClock : LongInt;
+  FoFrames, FoFps, FoFpsT, FoFpsN : LongInt;
+  { etincelles }
+  FoSpX, FoSpY, FoSpVX, FoSpVY, FoSpL, FoSpL0 : Array[0..FoMaxSp - 1] Of LongInt;
+  FoNextSp : LongInt;
+  { palettes }
+  FoFR, FoFG, FoFB : Array[0..255] Of LongInt;   { feu, additif }
+  FoER, FoEG, FoEB : Array[0..255] Of LongInt;   { braises, additif }
+  FoMulR, FoMulG, FoMulB : Array[0..255] Of LongInt;
+  FoClp : Array[0..1023] Of Byte;
+  FoClpB : Array[0..1023] Of Byte;
+  { tramage 16 couleurs }
+  FoDA, FoDB, FoDT : Array[0..4095] Of Byte;
+  FoDQ : Array[0..65535] Of Byte;  { (Bayer 4 x 4, couleur 12 bits) -> couleur du VGA }
+  FoDitOk : Boolean;
+  FoLogs : Array[0..2] Of TFoLog;
+
+Function FoRnd(N : LongInt) : LongInt;
+Begin
+  FoSeed := FoSeed * 1103515245 + 12345;
+  If N <= 0 Then FoRnd := 0 Else FoRnd := ((FoSeed Shr 8) And $FFFFFF) Mod N;
+End;
+
+{ bruit de valeur 2D lisse : X, Y en 8.8 (cases), rend 0..255 }
+Function FoNoise(X, Y : LongInt) : LongInt;
+Var Xi, Yi, Fx, Fy, A, B, C, D : LongInt;
+Begin
+  Xi := (X Shr 8) And 255; Yi := (Y Shr 8) And 255;
+  Fx := FoFade[X And 255]; Fy := FoFade[Y And 255];
+  A := FoPerm[Xi] + Yi; B := FoPerm[Xi + 1] + Yi;
+  C := FoVal[FoPerm[A]]; D := FoVal[FoPerm[B]];
+  A := FoVal[FoPerm[A + 1]]; B := FoVal[FoPerm[B + 1]];
+  C := C * (256 - Fx) + D * Fx;
+  A := A * (256 - Fx) + B * Fx;
+  FoNoise := (C * (256 - Fy) + A * Fy) Shr 16;
+End;
+
+Function FoFbm(X, Y : LongInt) : LongInt;
+Begin
+  FoFbm := (FoNoise(X, Y) * 4 + FoNoise(X * 2 + 3371, Y * 2 + 1197) * 2 + FoNoise(X * 4 + 917, Y * 4 + 5413)) Div 7;
+End;
+
+{ arete : 0 sur les lignes du bruit (fissures), 255 loin d'elles }
+Function FoRidge(X, Y : LongInt) : LongInt;
+Var N : LongInt;
+Begin
+  N := FoNoise(X, Y) - 128;
+  If N < 0 Then N := -N;
+  FoRidge := N * 2;
+End;
+
+Function FoHash(A, B : LongInt) : LongInt;
+Begin
+  FoHash := FoVal[FoPerm[(FoPerm[A And 255] + B) And 511]];
+End;
+
+Function FoClampI(V, A, B : LongInt) : LongInt;
+Begin
+  If V < A Then V := A Else If V > B Then V := B;
+  FoClampI := V;
+End;
+
+{ racine entiere }
+Function FoSqrt(V : LongInt) : LongInt;
+Var R, B : LongInt;
+Begin
+  R := 0; B := $40000000;
+  While B > V Do B := B Shr 2;
+  While B <> 0 Do
+  Begin
+    If V >= R + B Then
+    Begin
+      V := V - R - B;
+      R := (R Shr 1) + B;
+    End
+    Else R := R Shr 1;
+    B := B Shr 2;
+  End;
+  FoSqrt := R;
+End;
+
+{ angle 0..1023 (tour complet) }
+Function FoAtan2(Y, X : LongInt) : LongInt;
+Var Ax, Ay, A : LongInt;
+Begin
+  Ax := Abs(X); Ay := Abs(Y);
+  If (Ax = 0) And (Ay = 0) Then
+  Begin
+    FoAtan2 := 0;
+    Exit;
+  End;
+  { approximation de atan(t) sur [0,1] : t * (pi/4) + 0.273 t (1 - t) en 1/1024 de tour }
+  If Ax >= Ay Then
+  Begin
+    A := Ay * 256 Div Ax;
+    A := (A * 128 + A * (256 - A) * 45 Div 256) Div 256;
+  End
+  Else
+  Begin
+    A := Ax * 256 Div Ay;
+    A := 256 - (A * 128 + A * (256 - A) * 45 Div 256) Div 256;
+  End;
+  If X < 0 Then A := 512 - A;
+  If Y < 0 Then A := 1024 - A;
+  FoAtan2 := A And 1023;
+End;
+
+Procedure FoKey(Var R, G, B : Array Of LongInt; I0, I1, R0, G0, B0, R1, G1, B1 : LongInt);
+Var I : LongInt;
+Begin
+  For I := I0 To I1 Do
+  Begin
+    R[I] := R0 + (R1 - R0) * (I - I0) Div (I1 - I0);
+    G[I] := G0 + (G1 - G0) * (I - I0) Div (I1 - I0);
+    B[I] := B0 + (B1 - B0) * (I - I0) Div (I1 - I0);
+  End;
+End;
+
+Procedure FoTables;
+Var I, J, T, A : LongInt;
+Begin
+  FoSeed := 20261227;
+  For I := 0 To 255 Do
+  Begin
+    FoPerm[I] := I;
+    FoVal[I] := FoRnd(256);
+  End;
+  For I := 255 DownTo 1 Do
+  Begin
+    J := FoRnd(I + 1);
+    T := FoPerm[I]; FoPerm[I] := FoPerm[J]; FoPerm[J] := T;
+  End;
+  For I := 0 To 255 Do FoPerm[256 + I] := FoPerm[I];
+  For I := 0 To 256 Do
+  Begin
+    FoFade[I] := (I * I * (768 - 2 * I)) Div 65536;          { lissage 3t2 - 2t3 }
+    T := 256 - I;
+    FoCirc[I] := FoSqrt(65536 - I * I);                       { sqrt(1 - s2) }
+    A := (I * I) Div 256;                                     { exp(-3 t2) approche }
+    FoGauss[I] := 256 * (256 - A) Div 256;
+    FoGauss[I] := FoGauss[I] * FoGauss[I] Div 256;
+    FoGauss[I] := FoGauss[I] * FoGauss[I] Div 256;
+  End;
+  { asin(s) / (pi/2) en 0..256 }
+  For I := 0 To 256 Do
+  Begin
+    A := FoAtan2(I, FoCirc[I]);                               { 0..256 (quart de tour) }
+    FoAsin[I] := A;
+  End;
+  { feu : corps noir (additif) }
+  FoKey(FoFR, FoFG, FoFB, 0, 40, 0, 0, 0, 52, 6, 1);
+  FoKey(FoFR, FoFG, FoFB, 40, 90, 52, 6, 1, 160, 34, 3);
+  FoKey(FoFR, FoFG, FoFB, 90, 135, 160, 34, 3, 238, 96, 10);
+  FoKey(FoFR, FoFG, FoFB, 135, 175, 238, 96, 10, 255, 158, 34);
+  FoKey(FoFR, FoFG, FoFB, 175, 212, 255, 158, 34, 255, 208, 92);
+  FoKey(FoFR, FoFG, FoFB, 212, 240, 255, 208, 92, 255, 238, 168);
+  FoKey(FoFR, FoFG, FoFB, 240, 255, 255, 238, 168, 255, 248, 214);
+  { braises : rouge sombre -> orange vif -> jaune }
+  FoKey(FoER, FoEG, FoEB, 0, 60, 0, 0, 0, 90, 8, 0);
+  FoKey(FoER, FoEG, FoEB, 60, 140, 90, 8, 0, 220, 60, 4);
+  FoKey(FoER, FoEG, FoEB, 140, 210, 220, 60, 4, 255, 130, 20);
+  FoKey(FoER, FoEG, FoEB, 210, 255, 255, 130, 20, 255, 196, 80);
+  For I := 0 To 1023 Do
+  Begin
+    If I > 255 Then FoClp[I] := 255 Else FoClp[I] := I;
+    FoClpB[I] := FoClp[I];
+    { octet bleu : voir InitClip (couleurs par defaut de PM) }
+    Case FoClpB[I] Of
+      $00 : FoClpB[I] := $01;
+      $80 : FoClpB[I] := $81;
+      $CC : FoClpB[I] := $CD;
+      $FF : FoClpB[I] := $FE;
+    End;
+  End;
+  FoInit := True;
+End;
+
+{ tramage : couleur 12 bits -> deux couleurs du VGA et une proportion }
+Procedure FoInitDither;
+Var I, A, B, Best, D, T, R, G, Bl, Ra, Ga, Ba, Rb, Gb, Bb, Dx, Dy, Dz, L, Pa, E : LongInt;
+Begin
+  For I := 0 To 4095 Do
+  Begin
+    R := ((I Shr 8) And 15) * 17; G := ((I Shr 4) And 15) * 17; Bl := (I And 15) * 17;
+    Best := $7FFFFFFF; Pa := 0;
+    For A := 0 To 15 Do
+    Begin
+      Ra := (VgaRgb[A] Shr 16) And 255; Ga := (VgaRgb[A] Shr 8) And 255; Ba := VgaRgb[A] And 255;
+      D := (R - Ra) * (R - Ra) * 3 + (G - Ga) * (G - Ga) * 4 + (Bl - Ba) * (Bl - Ba) * 2;
+      If D < Best Then
+      Begin
+        Best := D; Pa := A;
+      End;
+    End;
+    FoDA[I] := Pa; FoDB[I] := Pa; FoDT[I] := 0;
+    Ra := (VgaRgb[Pa] Shr 16) And 255; Ga := (VgaRgb[Pa] Shr 8) And 255; Ba := VgaRgb[Pa] And 255;
+    For B := 0 To 15 Do
+      If B <> Pa Then
+      Begin
+        Rb := (VgaRgb[B] Shr 16) And 255; Gb := (VgaRgb[B] Shr 8) And 255; Bb := VgaRgb[B] And 255;
+        Dx := Rb - Ra; Dy := Gb - Ga; Dz := Bb - Ba;
+        L := Dx * Dx * 3 + Dy * Dy * 4 + Dz * Dz * 2;
+        If L > 0 Then
+        Begin
+          T := ((R - Ra) * Dx * 3 + (G - Ga) * Dy * 4 + (Bl - Ba) * Dz * 2) * 16 Div L;
+          If T > 0 Then
+          Begin
+            If T > 16 Then T := 16;
+            D := (R - (Ra + Dx * T Div 16)) * (R - (Ra + Dx * T Div 16)) * 3 +
+                 (G - (Ga + Dy * T Div 16)) * (G - (Ga + Dy * T Div 16)) * 4 +
+                 (Bl - (Ba + Dz * T Div 16)) * (Bl - (Ba + Dz * T Div 16)) * 2;
+            E := D + L * T * (16 - T) Div 1600;
+            If E < Best Then
+            Begin
+              Best := E; FoDB[I] := B; FoDT[I] := T;
+            End;
+          End;
+        End;
+      End;
+  End;
+  For A := 0 To 15 Do
+    For I := 0 To 4095 Do
+      If FoDT[I] > FoBay[A] Then FoDQ[A * 4096 + I] := FoDB[I] Else FoDQ[A * 4096 + I] := FoDA[I];
+  FoDitOk := True;
+End;
+
+{ ---- dessin de la scene (une fois par taille) ---- }
+
+Var
+  FoKx, FoKy : LongInt;            { points de reference par point x 65536 }
+
+{ melange d'un point de la scene : C couleur 00RRGGBB, A couverture 0..256 }
+Procedure FoPut(X, Y, R, G, B, A : LongInt);
+Var O : LongInt;
+Begin
+  If (X < 0) Or (Y < 0) Or (X >= FoW) Or (Y >= FoH) Or (A <= 0) Then Exit;
+  O := (Y * FoW + X) * 3;
+  If A >= 256 Then
+  Begin
+    FoBase^[O] := FoClampI(B, 0, 255); FoBase^[O + 1] := FoClampI(G, 0, 255); FoBase^[O + 2] := FoClampI(R, 0, 255);
+  End
+  Else
+  Begin
+    FoBase^[O] := (FoBase^[O] * (256 - A) + FoClampI(B, 0, 255) * A) Shr 8;
+    FoBase^[O + 1] := (FoBase^[O + 1] * (256 - A) + FoClampI(G, 0, 255) * A) Shr 8;
+    FoBase^[O + 2] := (FoBase^[O + 2] * (256 - A) + FoClampI(R, 0, 255) * A) Shr 8;
+  End;
+End;
+
+Function FoZone(X, Y : LongInt) : LongInt;
+Begin
+  If (X < FoZX0) Or (Y < FoZY0) Or (X >= FoZX0 + FoZW) Or (Y >= FoZY0 + FoZH) Then FoZone := -1
+  Else FoZone := (Y - FoZY0) * FoZW + X - FoZX0;
+End;
+
+{ brique : rend la teinte (0..255) et le joint (0 joint .. 256 brique) }
+Var FoBrId, FoBrJ, FoBrU, FoBrV : LongInt;
+
+Procedure FoBrick(Rx, Ry, Bw, Bh, Mj : LongInt);
+Var Row, Cx, U, V, J, Ju : LongInt;
+Begin
+  { Rx, Ry en 1/256 de point de reference }
+  Row := Ry Div (Bh * 256);
+  If Ry < 0 Then Row := Row - 1;
+  V := Ry - Row * Bh * 256;
+  If Odd(Row) Then Rx := Rx + Bw * 128;
+  Cx := Rx Div (Bw * 256);
+  If Rx < 0 Then Cx := Cx - 1;
+  U := Rx - Cx * Bw * 256;
+  FoBrId := FoHash(Cx * 7 + 13, Row * 3 + 5);
+  FoBrU := U Div Bw; FoBrV := V Div Bh;
+  { joint : distance au bord en 1/256 de point }
+  J := V; If Bh * 256 - V < J Then J := Bh * 256 - V;
+  Ju := U; If Bw * 256 - U < Ju Then Ju := Bw * 256 - U;
+  If Ju < J Then J := Ju;
+  J := (J - Mj * 128) * 2;
+  If J < 0 Then J := 0 Else If J > 256 Then J := 256;
+  FoBrJ := J;
+End;
+
+{ fond : facade de briques claires, voute, interieur, atre }
+Procedure FoBackPix(X, Y : LongInt; Var R, G, B : LongInt);
+Var Rx, Ry, Dx, Dy, Q, Qo, T, N, Lt, Lf, D, S, Ang, Br, Ar, Ag, Ab, Cy, Kd, Soot, Fx, Fy : LongInt;
+Begin
+  Rx := X * FoKx Div 256 + FoKx Div 512; Ry := Y * FoKy Div 256 + FoKy Div 512;   { 1/256 de point de reference }
+  Dx := Rx - 320 * 256; Dy := Ry - 182 * 256;
+  { ellipse de la voute : 232 x 122 }
+  Q := (Dx Div 64) * (Dx Div 64) Div ((232 * 4) * (232 * 4) Div 256) + (Dy Div 64) * (Dy Div 64) Div ((122 * 4) * (122 * 4) Div 256);
+  Qo := (Dx Div 64) * (Dx Div 64) Div ((268 * 4) * (268 * 4) Div 256) + (Dy Div 64) * (Dy Div 64) Div ((156 * 4) * (156 * 4) Div 256);
+  N := FoNoise(Rx Div 3, Ry Div 3) - 128;
+  { lumiere du feu (point lumineux vers 320, 300) }
+  Fx := (Rx - 320 * 256) Div 256; Fy := (Ry - 300 * 256) Div 256;
+  D := Fx * Fx + Fy * Fy * 2;
+  Lf := 256 * 26000 Div (26000 + D);                              { 0..256 }
+  If ((Dy >= 0) And (Abs(Dx) < 232 * 256) And (Ry < 412 * 256)) Or ((Dy < 0) And (Q < 256)) Then
+  Begin
+    { --- interieur du foyer --- }
+    { fond (mur du fond) : rectangle 172..468, voute 150 x 96 }
+    Cy := 196 * 256;
+    Kd := 0;
+    If Ry < 342 * 256 Then
+    Begin
+      T := (Rx - 320 * 256) Div 64; S := (Ry - Cy) Div 64;
+      If ((Ry >= Cy) And (Abs(Rx - 320 * 256) < 148 * 256)) Or
+         ((Ry < Cy) And (T * T Div ((148 * 4) * (148 * 4) Div 256) + S * S Div ((100 * 4) * (100 * 4) Div 256) < 256)) Then
+        Kd := 1
+      Else Kd := 2;
+    End
+    Else Kd := 3;
+    If Kd = 1 Then
+    Begin
+      FoBrick(Rx, Ry - 3 * 256, 30, 11, 2);
+      Br := FoBrId;
+    End
+    Else If Kd = 2 Then
+    Begin
+      { parois et plafond : briques en perspective vers le point (320, 270) }
+      T := Abs(Rx - 320 * 256) Div 256;
+      S := 256 + (232 - T) * 2;                                { echelle }
+      If S < 256 Then S := 256;
+      FoBrick(Rx * 256 Div S + 9000, (Ry - 270 * 256) * 300 Div S, 30, 12, 2);
+      Br := FoBrId;
+    End
+    Else
+    Begin
+      { sol : cendre et briques refractaires }
+      FoBrick(Rx + 5000, (Ry - 342 * 256) * 3, 34, 30, 3);
+      Br := FoBrId;
+    End;
+    { brique refractaire noircie de suie }
+    Ar := 92 + (Br - 128) Div 6 + N Div 10; Ag := 58 + (Br - 128) Div 8 + N Div 14; Ab := 42 + (Br - 128) Div 10 + N Div 16;
+    If FoBrJ < 256 Then
+    Begin
+      Ar := (Ar * FoBrJ + 62 * (256 - FoBrJ)) Div 256;
+      Ag := (Ag * FoBrJ + 52 * (256 - FoBrJ)) Div 256;
+      Ab := (Ab * FoBrJ + 44 * (256 - FoBrJ)) Div 256;
+    End;
+    Soot := FoFbm(Rx Div 40, Ry Div 26);
+    Soot := 40 + Soot Div 2 + (320 - Ry Div 256) Div 3;   { plus de suie en haut }
+    If Soot > 256 Then Soot := 256;
+    Soot := 256 - Soot;
+    If Soot < 40 Then Soot := 40;
+    If Kd = 3 Then
+    Begin
+      { cendre grise sur le sol }
+      T := FoFbm(Rx Div 12, Ry Div 6);
+      Ar := (Ar * (256 - T) + 120 * T) Div 256; Ag := (Ag * (256 - T) + 112 * T) Div 256; Ab := (Ab * (256 - T) + 104 * T) Div 256;
+      Soot := 200;
+    End;
+    Ar := Ar * Soot Div 256; Ag := Ag * Soot Div 256; Ab := Ab * Soot Div 256;
+    { lumiere : surtout celle du feu }
+    Lt := 20 + Lf * 380 Div 256;
+    R := Ar * Lt * 300 Div 65536; G := Ag * Lt * 210 Div 65536; B := Ab * Lt * 150 Div 65536;
+    { rebord interieur (epaisseur du mur) : bande plus claire pres de l'ouverture }
+    T := 232 * 256 - Abs(Dx);
+    If (Dy >= 0) And (T < 18 * 256) Then
+    Begin
+      S := 256 - T Div 18;                                     { 256 au bord }
+      FoBrick(Rx * 4, Ry, 30, 14, 2);
+      Ar := 196 + (FoBrId - 128) Div 6; Ag := 150 + (FoBrId - 128) Div 7; Ab := 100 + (FoBrId - 128) Div 8;
+      If FoBrJ < 256 Then
+      Begin
+        Ar := (Ar * FoBrJ + 150 * (256 - FoBrJ)) Div 256; Ag := (Ag * FoBrJ + 134 * (256 - FoBrJ)) Div 256;
+        Ab := (Ab * FoBrJ + 112 * (256 - FoBrJ)) Div 256;
+      End;
+      Lt := 60 + Lf * 300 Div 256;
+      Ar := Ar * Lt * 280 Div 65536; Ag := Ag * Lt * 205 Div 65536; Ab := Ab * Lt * 150 Div 65536;
+      S := S * S Div 256;
+      R := (R * (256 - S) + Ar * S) Div 256; G := (G * (256 - S) + Ag * S) Div 256; B := (B * (256 - S) + Ab * S) Div 256;
+    End
+    Else If (Dy < 0) And (Q > 210) Then
+    Begin
+      S := (Q - 210) * 256 Div 46;
+      If S > 256 Then S := 256;
+      Ang := FoAtan2(Dy, Dx);
+      FoBrick(Ang * 256 * 3, Q * 256, 9, 40, 1);
+      Ar := 190 + (FoBrId - 128) Div 6; Ag := 146 + (FoBrId - 128) Div 7; Ab := 98 + (FoBrId - 128) Div 8;
+      Lt := 50 + Lf * 280 Div 256;
+      Ar := Ar * Lt * 280 Div 65536; Ag := Ag * Lt * 205 Div 65536; Ab := Ab * Lt * 150 Div 65536;
+      S := S * S Div 256;
+      R := (R * (256 - S) + Ar * S) Div 256; G := (G * (256 - S) + Ag * S) Div 256; B := (B * (256 - S) + Ab * S) Div 256;
+    End;
+    Exit;
+  End;
+  If Ry >= 412 * 256 Then
+  Begin
+    { --- atre : dalle de pierre, bord avant --- }
+    T := FoFbm(Rx Div 20, Ry Div 9);
+    Ar := 150 + (T - 128) Div 5 + N Div 8; Ag := 132 + (T - 128) Div 5 + N Div 9; Ab := 112 + (T - 128) Div 6 + N Div 10;
+    If Ry < 418 * 256 Then
+    Begin
+      Ar := Ar * 70 Div 100; Ag := Ag * 70 Div 100; Ab := Ab * 70 Div 100;
+    End
+    Else If Ry > 452 * 256 Then
+    Begin
+      { face avant de la dalle, dans l'ombre }
+      Ar := Ar * 55 Div 100; Ag := Ag * 55 Div 100; Ab := Ab * 55 Div 100;
+      If Ry > 456 * 256 Then
+      Begin
+        Ar := 46 + N Div 12; Ag := 34 + N Div 14; Ab := 26 + N Div 16;   { plancher sombre }
+      End;
+    End;
+    Lt := 110 + Lf * 260 Div 256;
+    R := Ar * Lt * 270 Div 65536; G := Ag * Lt * 215 Div 65536; B := Ab * Lt * 170 Div 65536;
+    Exit;
+  End;
+  { --- facade --- }
+  If (Dy < 0) And (Qo < 256) Then
+  Begin
+    { claveaux de la voute, rayonnants }
+    Ang := FoAtan2(Dy, Dx);
+    FoBrick(Ang * 256 * 3 + 64, (Q - 256) * 256 * 2, 9, 1000, 2);
+    { joint aussi entre la voute et les rangs }
+    If Q < 262 Then FoBrJ := FoBrJ * (Q - 256) Div 6;
+    If Qo > 244 Then FoBrJ := FoBrJ * (256 - Qo) Div 12;
+    Br := FoBrId;
+  End
+  Else
+  Begin
+    FoBrick(Rx, Ry + 6 * 256, 44, 15, 2);
+    Br := FoBrId;
+  End;
+  { brique claire couleur sable / ocre, grain }
+  T := FoNoise(Rx Div 2 + Br * 97, Ry Div 2) - 128;
+  Ar := 202 + (Br - 128) Div 4 + T Div 8 + N Div 10;
+  Ag := 160 + (Br - 128) Div 5 + T Div 9 + N Div 11;
+  Ab := 108 + (Br - 128) Div 6 + T Div 10 + N Div 12;
+  If (Br And 15) = 3 Then
+  Begin
+    Ar := Ar - 30; Ag := Ag - 30; Ab := Ab - 24;           { quelques briques plus sombres }
+  End;
+  { arete : biseau eclaire en haut, ombre en bas }
+  If FoBrV < 22 Then
+  Begin
+    Ar := Ar + 10; Ag := Ag + 8; Ab := Ab + 6;
+  End
+  Else If FoBrV > 232 Then
+  Begin
+    Ar := Ar - 22; Ag := Ag - 20; Ab := Ab - 16;
+  End;
+  If FoBrJ < 256 Then
+  Begin
+    Ar := (Ar * FoBrJ + (168 + N Div 8) * (256 - FoBrJ)) Div 256;
+    Ag := (Ag * FoBrJ + (156 + N Div 8) * (256 - FoBrJ)) Div 256;
+    Ab := (Ab * FoBrJ + (138 + N Div 8) * (256 - FoBrJ)) Div 256;
+  End;
+  { suie au-dessus de la voute }
+  If (Dy < 0) And (Qo < 400) And (Qo >= 256) Then
+  Begin
+    S := 256 - (Qo - 256) * 256 Div 144;
+    S := S * (FoFbm(Rx Div 30, Ry Div 30) + 64) Div 384;
+    Ar := Ar * (256 - S) Div 256; Ag := Ag * (256 - S) Div 256; Ab := Ab * (256 - S) Div 256;
+  End;
+  { lumiere : piece tamisee + reflet chaud du feu pres de l'ouverture }
+  Dx := (Rx - 320 * 256) Div 256; Dy := (Ry - 260 * 256) Div 256;
+  D := Dx * Dx + Dy * Dy;
+  Lf := 256 * 40000 Div (40000 + D);
+  Lt := 118 + Lf * 110 Div 256;
+  R := Ar * Lt * (256 + Lf Div 3) Div 65536; G := Ag * Lt * (232 + Lf Div 8) Div 65536; B := Ab * Lt * (200 - Lf Div 8) Div 65536;
+End;
+
+{ buche : rend la couleur, la couverture (0..256), les braises et la visibilite du feu }
+Var FoLR, FoLG, FoLB, FoLA, FoLE, FoLO : LongInt;
+
+{ cellules (Worley) etirees : Px, Py en 1/256, cases de Cw x Ch points ;
+  rend FoCeE (distance au joint, 1/256 de case) et FoCeId (teinte 0..255) }
+Var FoCeE, FoCeId : LongInt;
+
+Procedure FoCell(Px, Py, Cw, Ch, Sd : LongInt);
+Var Gx, Gy, I, J, Hx, Hy, D, D1, D2, Qx, Qy : LongInt;
+Begin
+  Px := Px Div Cw; Py := Py Div Ch;                           { 1/256 de case }
+  Gx := Px Shr 8; Gy := Py Shr 8;
+  If Px < 0 Then Gx := -((-Px + 255) Shr 8);
+  If Py < 0 Then Gy := -((-Py + 255) Shr 8);
+  D1 := $7FFFFFFF; D2 := $7FFFFFFF; FoCeId := 0;
+  For J := -1 To 1 Do
+    For I := -1 To 1 Do
+    Begin
+      Hx := (Gx + I) * 256 + 40 + FoHash(Gx + I + Sd, Gy + J) * 176 Div 256;
+      Hy := (Gy + J) * 256 + 40 + FoHash(Gx + I + 101, Gy + J + Sd) * 176 Div 256;
+      Qx := Px - Hx; Qy := Py - Hy;
+      D := Qx * Qx + Qy * Qy;
+      If D < D1 Then
+      Begin
+        D2 := D1; D1 := D; FoCeId := FoHash(Gx + I + 7 + Sd, Gy + J + 3);
+      End
+      Else If D < D2 Then D2 := D;
+    End;
+  FoCeE := FoSqrt(D2) - FoSqrt(D1);
+End;
+
+Procedure FoLogPix(Const L : TFoLog; Rx, Ry : LongInt);
+Var Dx, Dy, Ux, Uy, Len, T, D, S, As0, Nz, Rr, A, Fc, Rho, Ang, Ar, Ag, Ab, C, Cr, N, Lf, La, E, Ex, Ey, Ap, Pe : LongInt;
+    Face : Boolean;
+Begin
+  FoLA := 0; FoLE := 0;
+  { Rx, Ry en 1/256 de point de reference }
+  Dx := L.X2 - L.X1; Dy := L.Y2 - L.Y1;
+  Len := FoSqrt(Dx * Dx + Dy * Dy);
+  Ux := Dx * 256 Div Len; Uy := Dy * 256 Div Len;
+  Ex := Rx - L.X1 * 256; Ey := Ry - L.Y1 * 256;
+  T := (Ex Div 16 * Ux + Ey Div 16 * Uy) Div 16;            { 1/256 de point, le long de la buche }
+  D := (-(Ex Div 16) * Uy + (Ey Div 16) * Ux) Div 16;       { en travers (+ : dessous) }
+  Rr := L.R * 256;
+  Fc := Rr * 46 Div 100;                                      { demi-largeur des bouts }
+  Pe := 65536 * 256 Div FoKx;                                 { un point de l'image, en 1/256 de point de reference }
+  Face := False;
+  A := 0; Rho := 0;
+  { bouts : ellipses }
+  If T < Fc Then
+  Begin
+    S := (T Div 64) * (T Div 64) * 256 Div ((Fc Div 64) * (Fc Div 64)) + (D Div 64) * (D Div 64) * 256 Div ((Rr Div 64) * (Rr Div 64));
+    If S <= 256 Then
+    Begin
+      If L.Face1 <> 0 Then
+      Begin
+        Face := True; Rho := S; A := 256;
+        If S > 244 Then A := (256 - S) * 21;
+      End
+      Else If T < 0 Then
+      Begin
+        A := 256;
+        If S > 236 Then A := (256 - S) * 12;
+      End;
+    End
+    Else If T < 0 Then Exit;
+  End;
+  If (Not Face) And (T > Len * 256 - Fc) Then
+  Begin
+    E := T - Len * 256;
+    S := (E Div 64) * (E Div 64) * 256 Div ((Fc Div 64) * (Fc Div 64)) + (D Div 64) * (D Div 64) * 256 Div ((Rr Div 64) * (Rr Div 64));
+    If S <= 256 Then
+    Begin
+      If L.Face2 <> 0 Then
+      Begin
+        Face := True; Rho := S; A := 256;
+        If S > 244 Then A := (256 - S) * 21;
+      End
+      Else If E > 0 Then
+      Begin
+        A := 256;
+        If S > 236 Then A := (256 - S) * 12;
+      End;
+    End
+    Else If E > 0 Then Exit;
+  End;
+  If Not Face Then
+  Begin
+    If Abs(D) >= Rr Then Exit;
+    E := (Rr - Abs(D)) * 256 Div Pe;                          { bord adouci sur un point }
+    If E > 256 Then E := 256;
+    If (A = 0) Or (E < A) Then A := E;
+  End;
+  If A <= 0 Then Exit;
+  S := D * 256 Div Rr;                                        { -256 (dessus) .. 256 (dessous) }
+  If S > 256 Then S := 256 Else If S < -256 Then S := -256;
+  Nz := FoCirc[Abs(S)];
+  As0 := FoAsin[Abs(S)];
+  If S < 0 Then As0 := -As0;
+  If Face Then
+  Begin
+    { bout coupe : bois clair, cernes, fentes rayonnantes, ecorce autour }
+    Rho := FoSqrt(Rho * 256);                                 { 0..256 }
+    If T > Fc Then Ex := T - Len * 256 Else Ex := T;
+    Ang := FoAtan2(D, Ex * Rr Div Fc);
+    N := FoNoise(Ang * 3 + L.Seed * 50, Rho * 2) - 128;
+    C := (Rho * 11 + N * 2) And 255;                          { cernes }
+    If C > 127 Then C := 255 - C;
+    Ar := 214 - C Div 4 + N Div 10; Ag := 172 - C Div 4 + N Div 12; Ab := 118 - C Div 5 + N Div 14;
+    If Rho < 22 Then
+    Begin
+      Ar := Ar - 40; Ag := Ag - 40; Ab := Ab - 30;          { coeur }
+    End;
+    Cr := FoRidge(Ang * 5 + L.Seed * 91, 200 + L.Seed * 30);
+    If (Cr < 14) And (Rho > 18) And (Rho < 225) Then
+    Begin
+      Ar := Ar * 2 Div 5; Ag := Ag * 2 Div 5; Ab := Ab * 2 Div 5;
+    End;
+    If Rho > 228 Then
+    Begin
+      Ar := 72 + N Div 6; Ag := 54 + N Div 7; Ab := 40 + N Div 8;    { ecorce }
+    End
+    Else If Rho > 208 Then
+    Begin
+      Ar := Ar * 80 Div 100; Ag := Ag * 72 Div 100; Ab := Ab * 64 Div 100;   { aubier plus sombre }
+    End;
+    { le haut du bout noircit }
+    C := (-D) * 256 Div Rr - 90 + N;
+    If C > 0 Then
+    Begin
+      C := C * 2;
+      If C > 230 Then C := 230;
+      Ar := (Ar * (256 - C) + 28 * C) Div 256; Ag := (Ag * (256 - C) + 22 * C) Div 256; Ab := (Ab * (256 - C) + 18 * C) Div 256;
+    End;
+    Lf := 150 + (-S) * 40 Div 256;
+    FoLR := Ar * Lf * 270 Div 65536; FoLG := Ag * Lf * 222 Div 65536; FoLB := Ab * Lf * 178 Div 65536;
+    FoLA := A; FoLE := 0; FoLO := 20;
+    Exit;
+  End;
+  { position sur l'ecorce : T le long, Ap autour (longueur d'arc) }
+  Ap := As0 * L.R * 402 Div 256;
+  { ecorce en plaques allongees, fissures sombres }
+  FoCell(T + L.Seed * 9000 + (FoNoise(T Div 24, Ap Div 10) - 128) * 40, Ap + L.Seed * 3000 + (FoNoise(T Div 30 + 500, Ap Div 8) - 128) * 14, 52, 7, L.Seed);
+  N := FoNoise(T Div 40 + L.Seed * 1000, Ap Div 12) - 128;
+  If L.Bark = 0 Then
+  Begin
+    Ar := 172 + (FoCeId - 128) Div 5 + N Div 4; Ag := 156 + (FoCeId - 128) Div 5 + N Div 4; Ab := 128 + (FoCeId - 128) Div 6 + N Div 5;
+    If FoCeId > 190 Then
+    Begin
+      Ar := (Ar + 112) Div 2; Ag := (Ag + 80) Div 2; Ab := (Ab + 56) Div 2;           { plaques brunes }
+    End;
+  End
+  Else
+  Begin
+    Ar := 98 + (FoCeId - 128) Div 6 + N Div 5; Ag := 72 + (FoCeId - 128) Div 7 + N Div 6; Ab := 52 + (FoCeId - 128) Div 8 + N Div 7;
+  End;
+  If FoCeE < 46 Then
+  Begin
+    C := 60 + FoCeE * 4;                                      { fissure }
+    Ar := Ar * C Div 256; Ag := Ag * C Div 256; Ab := Ab * C Div 256;
+  End;
+  { carbonisation : surtout le dessus, par taches }
+  C := L.Chr0 + (-S) * 100 Div 256 + (FoFbm(T Div 36 + 4000, Ap Div 20 + L.Seed * 13) - 128) * 3 Div 2;
+  If C < 0 Then C := 0 Else If C > 256 Then C := 256;
+  E := 0;
+  If C > 0 Then
+  Begin
+    { charbon en ecailles (peau de crocodile), fentes rougeoyantes }
+    FoCell(T + 5000 + L.Seed * 777, Ap + 9000, 10, 7, L.Seed + 40);
+    N := FoCeId;
+    Cr := 24 + N Div 14;
+    If N > 225 Then Cr := Cr + (N - 225) * 2;                 { ecailles de cendre grise }
+    Ar := (Ar * (256 - C) + Cr * C) Div 256;
+    Ag := (Ag * (256 - C) + (Cr * 92 Div 100) * C) Div 256;
+    Ab := (Ab * (256 - C) + (Cr * 86 Div 100) * C) Div 256;
+    If FoCeE < 28 Then
+    Begin
+      E := (28 - FoCeE) * 9 * C Div 256;
+      E := E * (90 + (S + 256) * 166 Div 512) Div 256;       { plus vif dessous }
+      Ar := Ar * FoCeE Div 28; Ag := Ag * FoCeE Div 28; Ab := Ab * FoCeE Div 28;
+    End;
+    E := E + C * (S + 256) Div 3000;                          { lueur douce du dessous }
+  End;
+  { lumiere : feu derriere et dessus (bord eclaire), ambiance devant }
+  Lf := -S;
+  If Lf < 0 Then Lf := 0;
+  Lf := 30 + Lf * Lf * 300 Div 65536;
+  La := L.Occ0 Shr 8;                                         { inutilise }
+  La := Nz * L.Amb Div 256;
+  FoLR := Ar * (Lf * 300 Div 256 + La) Div 256;
+  FoLG := Ag * (Lf * 200 Div 256 + La * 15 Div 16) Div 256;
+  FoLB := Ab * (Lf * 130 Div 256 + La * 13 Div 16) Div 256;
+  { ombre au contact du dessous }
+  If S > 140 Then
+  Begin
+    C := 256 - (S - 140) * 200 Div 116;
+    FoLR := FoLR * C Div 256; FoLG := FoLG * C Div 256; FoLB := FoLB * C Div 256;
+  End;
+  If E > 255 Then E := 255;
+  FoLA := A; FoLE := E;
+  FoLO := L.Occ0 + (-S) * L.Occ0 Div 400;                     { le feu passe surtout devant le dessus }
+  If FoLO > 255 Then FoLO := 255 Else If FoLO < 0 Then FoLO := 0;
+End;
+
+{ boite d'une buche en points }
+Procedure FoLogBox(Const L : TFoLog; Var X0, Y0, X1, Y1 : LongInt);
+Var A, B, M : LongInt;
+Begin
+  A := L.X1; B := L.X2;
+  If B < A Then
+  Begin
+    A := L.X2; B := L.X1;
+  End;
+  M := L.R + 2;
+  X0 := (A - M) * 65536 Div FoKx - 1; X1 := (B + M) * 65536 Div FoKx + 1;
+  A := L.Y1; B := L.Y2;
+  If B < A Then
+  Begin
+    A := L.Y2; B := L.Y1;
+  End;
+  Y0 := (A - M) * 65536 Div FoKy - 1; Y1 := (B + M) * 65536 Div FoKy + 1;
+  If X0 < 0 Then X0 := 0;
+  If Y0 < 0 Then Y0 := 0;
+  If X1 > FoW - 1 Then X1 := FoW - 1;
+  If Y1 > FoH - 1 Then Y1 := FoH - 1;
+End;
+
+Procedure FoDrawLog(Ix : LongInt; ToSprite : Boolean);
+Var X, Y, X0, Y0, X1, Y1, Z, O, A : LongInt;
+Begin
+  FoLogBox(FoLogs[Ix], X0, Y0, X1, Y1);
+  If ToSprite Then
+  Begin
+    FoMX0 := X0; FoMY0 := Y0; FoMW := X1 - X0 + 1; FoMH := Y1 - Y0 + 1;
+    If FoMW * FoMH > 0 Then
+    Begin
+      FillChar(FoMA^, FoMW * FoMH, 0);
+      FillChar(FoMEmb^, FoMW * FoMH, 0);
+    End;
+  End;
+  For Y := Y0 To Y1 Do
+    For X := X0 To X1 Do
+    Begin
+      FoLogPix(FoLogs[Ix], X * FoKx Div 256 + FoKx Div 512, Y * FoKy Div 256 + FoKy Div 512);
+      If FoLA > 0 Then
+      Begin
+        If ToSprite Then
+        Begin
+          O := (Y - Y0) * FoMW + X - X0;
+          A := FoLA; If A > 255 Then A := 255;
+          FoMA^[O] := A;
+          FoMCol^[O * 3] := FoClampI(FoLB, 0, 255); FoMCol^[O * 3 + 1] := FoClampI(FoLG, 0, 255);
+          FoMCol^[O * 3 + 2] := FoClampI(FoLR, 0, 255);
+          FoMOcc^[O] := FoLO; FoMEmb^[O] := FoLE;
+        End
+        Else
+        Begin
+          FoPut(X, Y, FoLR, FoLG, FoLB, FoLA);
+          Z := FoZone(X, Y);
+          If Z >= 0 Then
+          Begin
+            A := FoLA; If A > 256 Then A := 256;
+            FoOcc^[Z] := (FoOcc^[Z] * (256 - A) + FoLO * A) Shr 8;
+            FoEmb^[Z] := (FoEmb^[Z] * (256 - A) + FoLE * A) Shr 8;
+            If Ix = 2 Then FoFront^[Z] := FoClampI(A, 0, 255);
+          End;
+        End;
+      End;
+    End;
+End;
+
+{ lit de braises : morceaux de charbon (cellules), joints sombres }
+Procedure FoDrawBed(Cx, Cy, Rx, Ry, Hot : LongInt);
+Var X, Y, X0, Y0, X1, Y1, Px, Py, Gx, Gy, I, J, Hx, Hy, D, D1, D2, Id, Q, Z, Ar, Ag, Ab, E, A, Qx, Qy, Ash : LongInt;
+Begin
+  X0 := (Cx - Rx) * 65536 Div FoKx; X1 := (Cx + Rx) * 65536 Div FoKx;
+  Y0 := (Cy - Ry) * 65536 Div FoKy; Y1 := (Cy + Ry) * 65536 Div FoKy;
+  If X0 < 0 Then X0 := 0;
+  If Y0 < 0 Then Y0 := 0;
+  If X1 > FoW - 1 Then X1 := FoW - 1;
+  If Y1 > FoH - 1 Then Y1 := FoH - 1;
+  For Y := Y0 To Y1 Do
+    For X := X0 To X1 Do
+    Begin
+      Px := X * FoKx Div 256; Py := Y * FoKy Div 256;          { 1/256 de point de reference }
+      Qx := (Px - Cx * 256) Div Rx; Qy := (Py - Cy * 256) Div Ry;
+      Q := (Qx * Qx + Qy * Qy) Div 256;                        { 0..256 au bord }
+      If Q < 256 Then
+      Begin
+        { cellules de 11 x 7 points : distance au germe le plus proche et au suivant }
+        Gx := Px Div (11 * 256); Gy := Py Div (7 * 256);
+        D1 := $7FFFFFFF; D2 := $7FFFFFFF; Id := 0;
+        For J := -1 To 1 Do
+          For I := -1 To 1 Do
+          Begin
+            Hx := (Gx + I) * 11 * 256 + FoHash(Gx + I, Gy + J) * 11;
+            Hy := (Gy + J) * 7 * 256 + FoHash(Gx + I + 101, Gy + J + 37) * 7;
+            D := ((Px - Hx) Div 16) * ((Px - Hx) Div 16) + ((Py - Hy) Div 16) * ((Py - Hy) Div 16) * 2;
+            If D < D1 Then
+            Begin
+              D2 := D1; D1 := D; Id := FoHash(Gx + I + 7, Gy + J + 3);
+            End
+            Else If D < D2 Then D2 := D;
+          End;
+        D := FoSqrt(D2) - FoSqrt(D1);                         { 1/16 de point : distance au joint }
+        A := 256 - Q * Q Div 256;                              { bord du lit adouci }
+        If Q > 200 Then A := A * (256 - Q) Div 56;
+        { braise : coeur incandescent, croute grise ou noire }
+        E := Hot * (60 + Id) Div 316;
+        If D < 24 Then E := E * D Div 24;
+        Ash := FoNoise(Px Div 300 + Id * 9, Py Div 300);
+        Ar := 30 + Id Div 12; Ag := 24 + Id Div 14; Ab := 20 + Id Div 16;
+        If Ash > 190 Then
+        Begin
+          Ar := Ar + (Ash - 190) * 2; Ag := Ag + (Ash - 190) * 2; Ab := Ab + (Ash - 190) * 2;   { cendre blanche }
+          E := E Div 2;
+        End;
+        If D < 10 Then
+        Begin
+          Ar := Ar Div 2; Ag := Ag Div 2; Ab := Ab Div 2;
+        End;
+        E := E * A Div 256;
+        FoPut(X, Y, Ar, Ag, Ab, A);
+        Z := FoZone(X, Y);
+        If Z >= 0 Then
+          If E > FoEmb^[Z] Then FoEmb^[Z] := FoClampI(E, 0, 255);
+      End;
+    End;
+End;
+
+Procedure FoSetLogs;
+Begin
+  { buche du fond (charbonneuse) }
+  FoLogs[0].X1 := 180; FoLogs[0].Y1 := 318; FoLogs[0].X2 := 472; FoLogs[0].Y2 := 308; FoLogs[0].R := 27;
+  FoLogs[0].Chr0 := 170; FoLogs[0].Occ0 := 150; FoLogs[0].Bark := 1; FoLogs[0].Face1 := 0; FoLogs[0].Face2 := 0;
+  FoLogs[0].Seed := 3; FoLogs[0].Amb := 40; FoLogs[0].Occ0 := 40;
+  { buche du milieu (sur les deux autres ; peut s'affaisser) }
+  FoLogs[1].X1 := 232; FoLogs[1].Y1 := 330; FoLogs[1].X2 := 444; FoLogs[1].Y2 := 302; FoLogs[1].R := 22;
+  FoLogs[1].Chr0 := 140; FoLogs[1].Occ0 := 115; FoLogs[1].Bark := 1; FoLogs[1].Face1 := 0; FoLogs[1].Face2 := 1;
+  FoLogs[1].Seed := 7; FoLogs[1].Amb := 60; FoLogs[1].Occ0 := 22;
+  { buche avant : ecorce claire, bout coupe visible a gauche }
+  FoLogs[2].X1 := 150; FoLogs[2].Y1 := 374; FoLogs[2].X2 := 506; FoLogs[2].Y2 := 362; FoLogs[2].R := 31;
+  FoLogs[2].Chr0 := -40; FoLogs[2].Occ0 := 56; FoLogs[2].Bark := 0; FoLogs[2].Face1 := 1; FoLogs[2].Face2 := 0;
+  FoLogs[2].Seed := 11; FoLogs[2].Amb := 130; FoLogs[2].Occ0 := 14;
+End;
+
+{ prepare la scene pour une image de W x H points }
+Function FoPrepare(W, H, Dither : LongInt) : Boolean;
+Var X, Y, R, G, B, O, Need, Sc, Zs : LongInt;
+Begin
+  FoPrepare := False;
+  If Not FoInit Then FoTables;
+  If (Dither <> 0) And Not FoDitOk Then FoInitDither;
+  Sc := 1;
+  If W * H > 520000 Then Sc := 2;
+  FoFreeMem;
+  FoSc := Sc; FoDither := Dither;
+  FoW := W Div Sc; FoH := H Div Sc;
+  If (FoW < 16) Or (FoH < 16) Then Exit;
+  FoKx := 640 * 65536 Div FoW; FoKy := 480 * 65536 Div FoH;
+  FoZX0 := FoRX0 * 65536 Div FoKx; FoZY0 := FoRY0 * 65536 Div FoKy;
+  FoZW := FoRX1 * 65536 Div FoKx - FoZX0; FoZH := FoRY1 * 65536 Div FoKy - FoZY0;
+  If FoZX0 + FoZW > FoW Then FoZW := FoW - FoZX0;
+  If FoZY0 + FoZH > FoH Then FoZH := FoH - FoZY0;
+  Zs := FoZW * FoZH;
+  Need := FoW * FoH * 3 + Zs * 3 + (FoW * FoH Div 2) * 6 + 64;
+  If Sc > 1 Then Need := Need + FoW * FoH * 3;
+  FoBase := FoGetMem(Need);
+  If FoBase = Nil Then Exit;
+  FoOcc := PBytes(LongInt(FoBase) + FoW * FoH * 3);
+  FoEmb := PBytes(LongInt(FoOcc) + Zs);
+  FoFront := PBytes(LongInt(FoEmb) + Zs);
+  FoMCol := PBytes(LongInt(FoFront) + Zs);
+  FoMA := PBytes(LongInt(FoMCol) + (FoW * FoH Div 2) * 3);
+  FoMOcc := PBytes(LongInt(FoMA) + (FoW * FoH Div 2));
+  FoMEmb := PBytes(LongInt(FoMOcc) + (FoW * FoH Div 2));
+  If Sc > 1 Then FoTmp := PBytes(LongInt(FoMEmb) + (FoW * FoH Div 2) + 16) Else FoTmp := Nil;
+  For Y := 0 To FoH - 1 Do
+  Begin
+    O := Y * FoW * 3;
+    For X := 0 To FoW - 1 Do
+    Begin
+      FoBackPix(X, Y, R, G, B);
+      FoBase^[O] := FoClampI(B, 0, 255); FoBase^[O + 1] := FoClampI(G, 0, 255); FoBase^[O + 2] := FoClampI(R, 0, 255);
+      O := O + 3;
+    End;
+  End;
+  FillChar(FoOcc^, Zs, 255);
+  FillChar(FoEmb^, Zs, 0);
+  FillChar(FoFront^, Zs, 0);
+  FoSetLogs;
+  FoDrawBed(322, 352, 150, 16, 255);       { braises entre les buches }
+  FoDrawBed(326, 396, 212, 15, 235);       { lit de braises devant }
+  FoDrawLog(0, False);
+  FoDrawLog(1, True);
+  FoDrawLog(2, False);
+  { colonnes de la grille du feu et des braises }
+  For X := 0 To FoZW - 1 Do
+  Begin
+    FoXI[X] := X * (FoGW - 1) * 256 Div FoZW;
+    FoXW[X] := FoXI[X] And 255; FoXI[X] := FoXI[X] Shr 8;
+    FoXP[X] := X * (FoPW - 1) * 256 Div FoZW;
+    FoXQ[X] := FoXP[X] And 255; FoXP[X] := FoXP[X] Shr 8;
+  End;
+  FoPrepare := True;
+End;
+
+{ ---- animation ---- }
+
+Procedure FoStart;
+Var K : LongInt;
+Begin
+  If Not FoInit Then FoTables;
+  FoSeed := FoSeed Xor MsNow;
+  For K := 0 To FoNS - 1 Do
+  Begin
+    FoSU[K] := 46 + K * 164 Div (FoNS - 1) + FoRnd(10) - 5;
+    FoSWd[K] := 22 + FoRnd(12);
+    FoSH[K] := 120; FoSHT[K] := 150; FoSSw[K] := 0; FoSSwT[K] := 0; FoSTm[K] := 0;
+  End;
+  FoInt := 230; FoIntT := 240; FoIntTm := 0;
+  FoScr1 := FoRnd(65536); FoScr2 := FoRnd(65536); FoScr3 := FoRnd(65536); FoScrW := FoRnd(65536); FoScrP := FoRnd(65536);
+  FoDrift := 0; FoDriftT := 0;
+  FillChar(FoHeat, SizeOf(FoHeat), 0);
+  For K := 0 To FoMaxSp - 1 Do FoSpL[K] := 0;
+  FoNextSp := 0; FoLight := 256; FoEnergy := 0;
+  FoSlump := 0; FoNextSlump := 240000 + FoRnd(480000); FoFlare := 0; FoDrop := 0;
+  FoLastT := MsNow; FoClock := 0;
+  FoFps := 0; FoFpsN := 0; FoFpsT := MsNow;
+End;
+
+{ etat lent : langues, intensite, affaissement, etincelles }
+Procedure FoStep(Dt : LongInt);
+Var K, Ht, Prof, U, P : LongInt;
+Begin
+  FoClock := FoClock + Dt;
+  For K := 0 To FoNS - 1 Do
+  Begin
+    FoSTm[K] := FoSTm[K] - Dt;
+    If FoSTm[K] <= 0 Then
+    Begin
+      FoSTm[K] := 1200 + FoRnd(3500);
+      U := Abs(FoSU[K] - 128);                                { centre : plus haut }
+      Prof := 256 - U * U Div 70;
+      If Prof < 70 Then Prof := 70;
+      FoSHT[K] := (70 + FoRnd(220)) * Prof Div 256;
+      If FoRnd(6) = 0 Then FoSHT[K] := FoSHT[K] * 3 Div 2;
+      If FoRnd(5) = 0 Then FoSHT[K] := FoSHT[K] Div 3;
+      FoSSwT[K] := FoRnd(61) - 30;
+    End;
+    FoSH[K] := FoSH[K] + (FoSHT[K] - FoSH[K]) * Dt Div 1400;
+    FoSSw[K] := FoSSw[K] + (FoSSwT[K] - FoSSw[K]) * Dt Div 2500;
+  End;
+  FoIntTm := FoIntTm - Dt;
+  If FoIntTm <= 0 Then
+  Begin
+    FoIntTm := 15000 + FoRnd(40000);
+    FoIntT := 205 + FoRnd(52);
+  End;
+  FoInt := FoInt + (FoIntT - FoInt) * Dt Div 9000;
+  FoDriftT := FoDriftT + Dt;
+  If FoDriftT > 30000 Then
+  Begin
+    FoDriftT := 0;
+    FoDrift := FoDrift + FoRnd(2000) - 1000;
+  End;
+  { affaissement d'une buche (toutes les 4 a 12 minutes) }
+  FoNextSlump := FoNextSlump - Dt;
+  If (FoSlump = 0) And (FoNextSlump <= 0) Then
+  Begin
+    FoSlump := 1; FoSlumpT := 0;
+    FoNextSlump := 240000 + FoRnd(480000);
+  End;
+  If FoSlump = 1 Then
+  Begin
+    FoSlumpT := FoSlumpT + Dt;
+    P := FoSlumpT * 256 Div 3500;                            { descente en 3,5 s }
+    If P > 256 Then P := 256;
+    P := FoFade[P];
+    FoDropT := 6 * 256 * P Div 256;
+    If FoDrop < FoDropT Then FoDrop := FoDropT;
+    If (FoSlumpT > 600) And (FoSlumpT - Dt <= 600) Then
+    Begin
+      FoFlare := 256;
+      FoInt := FoInt * 70 Div 100;
+      For K := 0 To 13 Do FoNextSp := -1000;
+    End;
+    If FoSlumpT >= 3500 Then FoSlump := 2;
+  End
+  Else If FoDrop > 0 Then
+  Begin
+    { la buche reprend sa place, tres lentement (imperceptible) }
+    FoSlumpT := FoSlumpT + Dt;
+    If FoSlumpT > 60000 Then
+    Begin
+      FoSlumpT := FoSlumpT - 60000 + 60000 - 60000;
+      FoSlumpT := 0;
+      FoDrop := FoDrop - 128 * 60 Div 60;
+      If FoDrop < 0 Then FoDrop := 0;
+    End;
+    If FoDrop = 0 Then FoSlump := 0;
+  End;
+  If FoFlare > 0 Then FoFlare := FoFlare - Dt * 256 Div 20000;
+  If FoFlare < 0 Then FoFlare := 0;
+  { etincelles : rares, plus nombreuses quand une buche s'affaisse }
+  FoNextSp := FoNextSp - Dt;
+  While FoNextSp <= 0 Do
+  Begin
+    If FoSlump = 1 Then FoNextSp := FoNextSp + 60 + FoRnd(120)
+    Else FoNextSp := FoNextSp + 900 + FoRnd(4000);
+    For K := 0 To FoMaxSp - 1 Do
+      If FoSpL[K] <= 0 Then
+      Begin
+        FoSpX[K] := (230 + FoRnd(190)) * 256;
+        FoSpY[K] := (300 + FoRnd(30)) * 256;
+        FoSpVX[K] := FoRnd(41) - 20;
+        FoSpVY[K] := -(40 + FoRnd(70));
+        FoSpL0[K] := 900 + FoRnd(1800);
+        FoSpL[K] := FoSpL0[K];
+        Break;
+      End;
+  End;
+  For K := 0 To FoMaxSp - 1 Do
+    If FoSpL[K] > 0 Then
+    Begin
+      FoSpL[K] := FoSpL[K] - Dt;
+      FoSpX[K] := FoSpX[K] + FoSpVX[K] * Dt * 256 Div 1000 + (FoNoise(FoSpY[K] Div 16, K * 300) - 128) * Dt Div 40;
+      FoSpY[K] := FoSpY[K] + FoSpVY[K] * Dt * 256 Div 1000;
+      FoSpVY[K] := FoSpVY[K] - Dt Div 60;                    { l'air chaud les accelere un peu }
+      If FoSpY[K] < 20 * 256 Then FoSpL[K] := 0;
+    End;
+  { defilement du bruit (modulo 256 cases : pas de debordement apres des heures) }
+  FoScr1 := (FoScr1 + Dt * 230 Div 1000) And $FFFF;
+  FoScr2 := (FoScr2 + Dt * 390 Div 1000) And $FFFF;
+  FoScr3 := (FoScr3 + Dt * 610 Div 1000) And $FFFF;
+  FoScrW := (FoScrW + Dt * 160 Div 1000) And $FFFF;
+  FoScrP := (FoScrP + Dt * 40 Div 1000) And $FFFF;
+  Ht := 0;
+End;
+
+{ grille du feu }
+Procedure FoFlames;
+Var I, J, V, U, E, K, G, Dx, Wd, Ek, Fr, N, H, Vb, Er, Ci, Sum, Hx, O, Xs, Rise, Ws : LongInt;
+    Cen : Array[0..FoNS - 1] Of LongInt;
+Begin
+  Vb := 62;
+  Sum := 0;
+  For J := 0 To FoGH - 1 Do
+  Begin
+    V := (FoGH - 1 - J) * 256 Div (FoGH - 1);
+    { ondulation laterale qui monte avec la flamme }
+    FoWarp[J] := (FoNoise(V * 2 + 7777, FoScrW) - 128) * (V - Vb + 30) Div 400;
+    If V < Vb Then FoWarp[J] := 0;
+    Rise := V - Vb;
+    If Rise < 0 Then Rise := 0;
+    For K := 0 To FoNS - 1 Do Cen[K] := FoSU[K] + FoSSw[K] * Rise Div 256 + FoWarp[J];
+    O := J * FoGW;
+    For I := 0 To FoGW - 1 Do
+    Begin
+      U := I * 256 Div (FoGW - 1);
+      { enveloppe : la plus haute des langues a cette colonne ; une langue
+        s'amincit en montant (pointe) }
+      E := 0;
+      For K := 0 To FoNS - 1 Do
+      Begin
+        Ws := FoSWd[K] * (256 - Rise * 150 Div (FoSH[K] + 1)) Div 256;
+        If Ws < FoSWd[K] Div 4 Then Ws := FoSWd[K] Div 4;
+        Dx := Abs(U - Cen[K]) * 256 Div Ws;
+        If Dx < 256 Then
+        Begin
+          Ek := FoSH[K] * FoGauss[Dx] Div 256;
+          If Ek > E Then E := Ek;
+        End;
+      End;
+      { grandes variations lentes de la silhouette }
+      E := E * (150 + FoNoise(U * 5 + FoDrift, FoScrW * 2 + 40000) * 3 Div 4) Div 256;
+      E := E * FoInt Div 256 + Vb;
+      H := 0;
+      If (E > Vb + 2) And (V < E + 30) And (V > 26) Then
+      Begin
+        Fr := (E - V) * 256 Div (E - Vb);
+        If Fr > 256 Then Fr := 256;
+        Xs := U * 7 + FoDrift + FoWarp[J] * 3;
+        N := (FoNoise(Xs, V * 4 - FoScr1) * 4 + FoNoise(Xs * 2 + 1000, V * 7 - FoScr2) * 2 +
+              FoNoise(Xs * 4 + 3000, V * 13 - FoScr3)) Div 7;
+        Er := 46 + Rise * 3 Div 2;
+        H := Fr * 420 Div 256 - (N - 84) * Er Div 40;
+        If V < Vb Then H := H * (V - 26) Div (Vb - 26);         { sous les buches : s'eteint vers le sol }
+        If H < 0 Then H := 0 Else If H > 255 Then H := 255;
+      End;
+      FoHeat[O + I] := (FoHeat[O + I] * 3 + H * 5) Shr 3;
+      Sum := Sum + FoHeat[O + I];
+    End;
+  End;
+  FoEnergy := Sum Div (FoGW * FoGH);
+  { flou [1 2 1] : contours doux }
+  For J := 0 To FoGH - 1 Do
+  Begin
+    O := J * FoGW;
+    For I := 0 To FoGW - 1 Do
+    Begin
+      If I = 0 Then Hx := FoHeat[O] * 3 + FoHeat[O + 1]
+      Else If I = FoGW - 1 Then Hx := FoHeat[O + I] * 3 + FoHeat[O + I - 1]
+      Else Hx := FoHeat[O + I - 1] + FoHeat[O + I] * 2 + FoHeat[O + I + 1];
+      FoHeat2[O + I] := Hx;
+    End;
+  End;
+  For J := 0 To FoGH - 1 Do
+  Begin
+    O := J * FoGW;
+    For I := 0 To FoGW - 1 Do
+    Begin
+      If J = 0 Then Hx := FoHeat2[O + I] * 3 + FoHeat2[O + FoGW + I]
+      Else If J = FoGH - 1 Then Hx := FoHeat2[O + I] * 3 + FoHeat2[O - FoGW + I]
+      Else Hx := FoHeat2[O - FoGW + I] + FoHeat2[O + I] * 2 + FoHeat2[O + FoGW + I];
+      FoHeat3[O + I] := Hx;                                   { x 16 }
+    End;
+  End;
+  { pulsation lente des braises }
+  For J := 0 To FoPH - 1 Do
+    For I := 0 To FoPW - 1 Do
+    Begin
+      N := (FoNoise(I * 90 + FoScrP, J * 120 + 500) + FoNoise(I * 170 + 900, J * 200 - FoScrP * 2)) Div 2;
+      N := 120 + (N - 128) * 3 Div 2 + FoFlare Div 3;
+      If N < 40 Then N := 40 Else If N > 300 Then N := 300;
+      FoPul[J * FoPW + I] := N;
+    End;
+  { lumiere generale (suit l'energie du feu, adoucie) }
+  K := 216 + FoEnergy * 2 Div 3 + FoFlare Div 8;
+  FoLight := FoLight + (K - FoLight) Div 4;
+  For I := 0 To 255 Do
+  Begin
+    FoMulR[I] := I * FoLight Div 256;
+    FoMulG[I] := I * (FoLight * 15 Div 16 + 16) Div 256;
+    FoMulB[I] := I * (FoLight * 7 Div 8 + 32) Div 256;
+  End;
+End;
+
+{ image du feu dans Dst (BGR, rangees de bas en haut, W x H de la scene) }
+Procedure FoCompose(Dst : PBytes);
+Var X, Y, O, D, Gy, Gw, Py, Pw, I, H, E, Z, R, G, B, Mi, Ma, MyD, Mx : LongInt;
+    Src : PBytes;
+Begin
+  MyD := FoDrop * 65536 Div FoKy Div 256;                     { affaissement en points }
+  For Y := 0 To FoH - 1 Do
+  Begin
+    O := Y * FoW * 3;
+    D := (FoH - 1 - Y) * FoW * 3;
+    If (Y < FoZY0) Or (Y >= FoZY0 + FoZH) Then
+    Begin
+      For X := 0 To FoW - 1 Do
+      Begin
+        Dst^[D] := FoClpB[FoMulB[FoBase^[O]]];
+        Dst^[D + 1] := FoMulG[FoBase^[O + 1]];
+        Dst^[D + 2] := FoMulR[FoBase^[O + 2]];
+        O := O + 3; D := D + 3;
+      End;
+      Continue;
+    End;
+    { rangee de la grille du feu et des braises }
+    Gy := (Y - FoZY0) * (FoGH - 1) * 256 Div FoZH;
+    Gw := Gy And 255; Gy := Gy Shr 8;
+    If Gy >= FoGH - 1 Then
+    Begin
+      Gy := FoGH - 2; Gw := 256;
+    End;
+    For I := 0 To FoGW - 1 Do
+      FoRowH[I] := (FoHeat3[Gy * FoGW + I] * (256 - Gw) + FoHeat3[(Gy + 1) * FoGW + I] * Gw) Shr 4;   { 8.8 }
+    FoRowH[FoGW] := FoRowH[FoGW - 1];
+    Py := (Y - FoZY0) * (FoPH - 1) * 256 Div FoZH;
+    Pw := Py And 255; Py := Py Shr 8;
+    If Py >= FoPH - 1 Then
+    Begin
+      Py := FoPH - 2; Pw := 256;
+    End;
+    For I := 0 To FoPW - 1 Do
+      FoRowP[I] := (FoPul[Py * FoPW + I] * (256 - Pw) + FoPul[(Py + 1) * FoPW + I] * Pw) Shr 8;
+    FoRowP[FoPW] := FoRowP[FoPW - 1];
+    For X := 0 To FoZX0 - 1 Do
+    Begin
+      Dst^[D] := FoClpB[FoMulB[FoBase^[O]]];
+      Dst^[D + 1] := FoMulG[FoBase^[O + 1]];
+      Dst^[D + 2] := FoMulR[FoBase^[O + 2]];
+      O := O + 3; D := D + 3;
+    End;
+    Z := (Y - FoZY0) * FoZW;
+    { buche du milieu dans cette rangee ? }
+    Mi := Y - MyD - FoMY0;
+    For X := 0 To FoZW - 1 Do
+    Begin
+      B := FoBase^[O]; G := FoBase^[O + 1]; R := FoBase^[O + 2];
+      I := FoXI[X];
+      H := (FoRowH[I] * (256 - FoXW[X]) + FoRowH[I + 1] * FoXW[X]) Shr 16;
+      Ma := FoOcc^[Z];
+      E := FoEmb^[Z];
+      If (Mi >= 0) And (Mi < FoMH) Then
+      Begin
+        Mx := FoZX0 + X - FoMX0;
+        If (Mx >= 0) And (Mx < FoMW) Then
+        Begin
+          I := Mi * FoMW + Mx;
+          Pw := FoMA^[I];
+          If Pw > 0 Then
+          Begin
+            Pw := Pw * (255 - FoFront^[Z]) Div 255;
+            B := (B * (256 - Pw) + FoMCol^[I * 3] * Pw) Shr 8;
+            G := (G * (256 - Pw) + FoMCol^[I * 3 + 1] * Pw) Shr 8;
+            R := (R * (256 - Pw) + FoMCol^[I * 3 + 2] * Pw) Shr 8;
+            Ma := (Ma * (256 - Pw) + FoMOcc^[I] * Pw) Shr 8;
+            E := (E * (256 - Pw) + FoMEmb^[I] * Pw) Shr 8;
+          End;
+        End;
+      End;
+      H := H * Ma Shr 8;
+      If E > 0 Then
+      Begin
+        I := FoXP[X];
+        E := E * ((FoRowP[I] * (256 - FoXQ[X]) + FoRowP[I + 1] * FoXQ[X]) Shr 8) Shr 8;
+        If E > 255 Then E := 255;
+      End;
+      Dst^[D] := FoClpB[FoMulB[B] + FoFB[H] + FoEB[E]];
+      Dst^[D + 1] := FoClp[FoMulG[G] + FoFG[H] + FoEG[E]];
+      Dst^[D + 2] := FoClp[FoMulR[R] + FoFR[H] + FoER[E]];
+      O := O + 3; D := D + 3; Inc(Z);
+    End;
+    For X := FoZX0 + FoZW To FoW - 1 Do
+    Begin
+      Dst^[D] := FoClpB[FoMulB[FoBase^[O]]];
+      Dst^[D + 1] := FoMulG[FoBase^[O + 1]];
+      Dst^[D + 2] := FoMulR[FoBase^[O + 2]];
+      O := O + 3; D := D + 3;
+    End;
+  End;
+End;
+
+{ etincelles : petits points jaunes qui montent et s'eteignent }
+Procedure FoSparks(Dst : PBytes);
+Var K, X, Y, D, L, R, G, B : LongInt;
+Begin
+  For K := 0 To FoMaxSp - 1 Do
+    If FoSpL[K] > 0 Then
+    Begin
+      X := (FoSpX[K] Div 256) * 65536 Div FoKx; Y := (FoSpY[K] Div 256) * 65536 Div FoKy;
+      If (X >= 1) And (Y >= 1) And (X < FoW - 1) And (Y < FoH - 1) Then
+      Begin
+        L := FoSpL[K] * 256 Div FoSpL0[K];
+        R := 120 + L; G := 30 + L * 3 Div 4; B := L Div 4;
+        D := ((FoH - 1 - Y) * FoW + X) * 3;
+        Dst^[D] := FoClpB[Dst^[D] + B]; Dst^[D + 1] := FoClp[Dst^[D + 1] + G]; Dst^[D + 2] := FoClp[Dst^[D + 2] + R];
+        If L > 120 Then
+        Begin
+          D := D + 3;
+          Dst^[D] := FoClpB[Dst^[D] + B Div 2]; Dst^[D + 1] := FoClp[Dst^[D + 1] + G Div 2]; Dst^[D + 2] := FoClp[Dst^[D + 2] + R Div 2];
+        End;
+      End;
+    End;
+End;
+
+{ 16 couleurs : tramage ordonne vers les couleurs du VGA. L'image BGR
+  devient sur place une image de 8 bits par point (indices des 16
+  couleurs du VGA, W octets par rangee) : GpiDrawBits la recopie par son
+  chemin rapide des images a palette, sans chercher la couleur la plus
+  proche pour chaque point. }
+Procedure FoDitherImg(Dst : PBytes; W, H : LongInt);
+Var X, Y, S, D, Bo : LongInt;
+Begin
+  S := 0; D := 0;
+  For Y := 0 To H - 1 Do
+  Begin
+    Bo := (Y And 3) Shl 14;
+    For X := 0 To W - 1 Do
+    Begin
+      Dst^[D] := FoDQ[Bo + ((X And 3) Shl 12) + ((Dst^[S + 2] Shr 4) Shl 8) + (Dst^[S + 1] And $F0) + (Dst^[S] Shr 4)];
+      S := S + 3; Inc(D);
+    End;
+  End;
+End;
+
+{ une image : Dst recoit W x H (taille demandee) }
+Procedure FoFrame(Dst : PBytes; W, H : LongInt);
+Var T, Dt, X, Y, S, D, Sw : LongInt;
+    P : PBytes;
+Begin
+  T := MsNow;
+  Dt := T - FoLastT;
+  If Dt < 0 Then Dt := 0;
+  If Dt > 250 Then Dt := 250;
+  FoLastT := T;
+  FoStep(Dt);
+  FoFlames;
+  If FoSc > 1 Then P := FoTmp Else P := Dst;
+  FoCompose(P);
+  FoSparks(P);
+  If FoSc > 1 Then
+  Begin
+    { agrandissement x 2 (point double) }
+    Sw := FoW * 3;
+    For Y := 0 To H - 1 Do
+    Begin
+      S := ((Y Div 2) * FoW) * 3;
+      If S >= FoW * FoH * 3 Then S := (FoH - 1) * Sw;
+      D := Y * W * 3;
+      For X := 0 To W - 1 Do
+      Begin
+        If X Div 2 < FoW Then
+        Begin
+          Dst^[D] := P^[S + (X Div 2) * 3]; Dst^[D + 1] := P^[S + (X Div 2) * 3 + 1]; Dst^[D + 2] := P^[S + (X Div 2) * 3 + 2];
+        End;
+        D := D + 3;
+      End;
+    End;
+  End;
+  If FoDither <> 0 Then FoDitherImg(Dst, W, H);
+  Inc(FoFrames);
+  Inc(FoFpsN);
+  If T - FoFpsT >= 2000 Then
+  Begin
+    FoFps := FoFpsN * 10000 Div (T - FoFpsT);                { dixiemes d'image par seconde }
+    FoFpsN := 0; FoFpsT := T;
+  End;
+End;
+{ ---- fin du canal 0.1 : image ---- }
 { ==================================================================== }
 { Decodeur video MPEG-1/2 (ISO/IEC 13818-2) : V2*, recopie de           }
 { APPS/ANYMP4.PAS (portage de FFmpeg mpeg12dec.c, mpeg12data.c,          }
@@ -4019,6 +5539,246 @@ Begin
   Else AudFeedUpdate;
 End;
 
+{ ---- debut du canal 0.1 : son ---- }
+{ ==================================================================== }
+{ Canal 0.1 : son d'un feu de bois, calcule en direct (fil du son)       }
+{ Souffle grave (bruit filtre), craquements et petits claquements       }
+{ (salves), eclats plus forts et rares (resonance amortie), sifflements }
+{ de seve tres rares. Generateur pseudo-aleatoire : jamais de boucle.   }
+{ ==================================================================== }
+
+Const
+  SfNV = 16;                       { voix de craquement }
+
+Var
+  SfSeed, SfRate : LongInt;
+  SfLp1L, SfLp2L, SfLp1R, SfLp2R, SfLp3, SfLp4, SfCrL, SfCrR : LongInt;   { 16.8 }
+  SfEnv, SfEnvT, SfEnvTm, SfFl, SfFlT, SfFlTm : LongInt;
+  SfLam, SfLamT, SfLamTm : LongInt;     { craquements par seconde x 256 }
+  SfKind, SfAmp, SfEnvV, SfDec, SfY1, SfY2, SfC, SfR2, SfGL, SfGR, SfPrev, SfLeft, SfNz : Array[0..SfNV - 1] Of LongInt;
+  SfClLeft, SfClNext : LongInt;
+  SfHsOn, SfHsPos, SfHsLen, SfHsAmp, SfHsLp, SfHsLp2, SfHsPh, SfHsF, SfHsW, SfHsWa : LongInt;
+  SfReady : Boolean;
+  SfSamples, SfPeak : LongInt;    { echantillons produits, crete (essai /TEST) }
+
+Function SfRnd : LongInt;
+Begin
+  SfSeed := SfSeed * 1664525 + 1013904223;
+  SfRnd := (SfSeed Shr 8) And $FFFFFF;     { 24 bits }
+End;
+
+{ bruit blanc -32768..32767 }
+Function SfWhite : LongInt;
+Begin
+  SfSeed := SfSeed * 1664525 + 1013904223;
+  SfWhite := ((SfSeed Shr 16) And $FFFF) - 32768;
+End;
+
+{ sinus approche, phase 0..65535, rend -32768..32767 }
+Function SfSin(Ph : LongInt) : LongInt;
+Var V, S : LongInt;
+Begin
+  Ph := Ph And $FFFF;
+  If Ph < 32768 Then S := 1 Else S := -1;
+  V := (Ph And $7FFF) * 2;                 { 0..65535 sur une demi-periode }
+  V := V * (65536 - V) Div 16384;          { parabole 0..65536 }
+  If V > 65535 Then V := 65535;
+  SfSin := S * (V Shr 1);
+End;
+
+Procedure SfStart(Rate : LongInt);
+Var K : LongInt;
+Begin
+  SfSeed := SfSeed Xor MsNow Xor $5A17;
+  SfRate := Rate;
+  SfLp1L := 0; SfLp2L := 0; SfLp1R := 0; SfLp2R := 0; SfLp3 := 0; SfLp4 := 0; SfCrL := 0; SfCrR := 0;
+  SfEnv := 200; SfEnvT := 220; SfEnvTm := 0;
+  SfFl := 128; SfFlT := 128; SfFlTm := 0;
+  SfLam := 4 * 256; SfLamT := 4 * 256; SfLamTm := 0;
+  For K := 0 To SfNV - 1 Do SfLeft[K] := 0;
+  SfClLeft := 0; SfClNext := 0;
+  SfHsOn := 0;
+  SfReady := True;
+End;
+
+{ nouvelle voix : Kind 0 claquement sec, 1 eclat resonant }
+Procedure SfVoice(Kind, Amp : LongInt);
+Var K, V, F, Tau, P : LongInt;
+Begin
+  V := -1;
+  For K := 0 To SfNV - 1 Do
+    If (V < 0) And (SfLeft[K] <= 0) Then V := K;
+  If V < 0 Then Exit;
+  SfKind[V] := Kind; SfAmp[V] := Amp;
+  SfEnvV[V] := 65536;
+  If Kind = 0 Then
+  Begin
+    Tau := 20 + SfRnd Mod 160;                        { 0,4 a 3,7 ms a 48 kHz }
+    If SfRnd Mod 5 = 0 Then Tau := Tau * 3;
+  End
+  Else Tau := 150 + SfRnd Mod 700;                    { 3 a 18 ms }
+  Tau := Tau * SfRate Div 48000;
+  If Tau < 4 Then Tau := 4;
+  { decroissance exp(-1/Tau) en 16.16 : 1 - 1/Tau + 1/(2 Tau2) }
+  SfDec[V] := 65536 - 65536 Div Tau + 32768 Div (Tau * Tau) ;
+  SfLeft[V] := Tau * 7;
+  SfY1[V] := 0; SfY2[V] := 0; SfPrev[V] := 0;
+  SfNz[V] := 0;
+  If Kind = 1 Then
+  Begin
+    F := 350 + SfRnd Mod 1700;                          { Hz }
+    { c = 2 r cos(w) en 2.14, r2 = r^2 en 2.14 ; w = 2 pi F / Rate }
+    P := F * 65536 Div SfRate;                          { phase par echantillon }
+    SfC[V] := SfSin(P + 16384);                         { 2 cos(w) en 2.14 }
+    SfR2[V] := 16384 - 16384 * 2 Div (Tau + 1);
+    SfC[V] := SfC[V] * (16384 - 16384 Div (Tau + 1)) Div 16384;
+    SfY1[V] := Amp; SfY2[V] := Amp * (SfC[V] Div 2) Div 16384;   { depart au sommet : amplitude Amp }
+  End;
+  { position stereo : proche du centre }
+  P := 96 + SfRnd Mod 64;
+  SfGL[V] := 256 - P + 64; SfGR[V] := P + 64;
+End;
+
+{ N echantillons stereo 16 bits dans P }
+Procedure SfFill(P : PBytes; N : LongInt; Mute : Boolean);
+Var I, K, L, R, W, A, X, Fl, Hs, Th, O, Rate, Cl, Cr : LongInt;
+Begin
+  If Not SfReady Then SfStart(48000);
+  Rate := SfRate;
+  { etat lent, une fois par bloc }
+  SfEnvTm := SfEnvTm - N;
+  If SfEnvTm <= 0 Then
+  Begin
+    SfEnvTm := Rate * (2 + SfRnd Mod 6);
+    SfEnvT := 150 + SfRnd Mod 106;
+  End;
+  SfEnv := SfEnv + (SfEnvT - SfEnv) * N Div (Rate * 2);
+  SfFlTm := SfFlTm - N;
+  If SfFlTm <= 0 Then
+  Begin
+    SfFlTm := Rate Div 6 + SfRnd Mod (Rate Div 3);
+    SfFlT := 60 + SfRnd Mod 196;
+  End;
+  SfFl := SfFl + (SfFlT - SfFl) * N Div (Rate Div 4);
+  SfLamTm := SfLamTm - N;
+  If SfLamTm <= 0 Then
+  Begin
+    SfLamTm := Rate * (3 + SfRnd Mod 9);
+    SfLamT := 768 + SfRnd Mod 2600;                     { 3 a 13 par seconde }
+  End;
+  SfLam := SfLam + (SfLamT - SfLam) * N Div (Rate * 3);
+  Th := SfLam * 65536 Div Rate;                         { seuil sur 24 bits }
+  SfSamples := SfSamples + N;
+  O := 0;
+  For I := 0 To N - 1 Do
+  Begin
+    { souffle grave : bruit brun (deux passe-bas), un peu different a gauche et a droite }
+    W := SfWhite;
+    SfLp1L := SfLp1L + (W * 256 - SfLp1L) Div 48;
+    SfLp2L := SfLp2L + (SfLp1L - SfLp2L) Div 24;
+    W := SfWhite;
+    SfLp1R := SfLp1R + (W * 256 - SfLp1R) Div 48;
+    SfLp2R := SfLp2R + (SfLp1R - SfLp2R) Div 24;
+    { bruissement (bande 300 - 1200 Hz) module par le vacillement }
+    W := SfWhite;
+    SfLp3 := SfLp3 + (W * 256 - SfLp3) Div 8;
+    SfLp4 := SfLp4 + (SfLp3 - SfLp4) Div 40;
+    Fl := ((SfLp3 - SfLp4) Div 256) * SfFl Div 2600;
+    L := (SfLp2L Div 256) * SfEnv Div 800 + Fl;
+    R := (SfLp2R Div 256) * SfEnv Div 800 + Fl;
+    { craquements }
+    If SfRnd < Th Then
+    Begin
+      A := SfRnd And 1023;
+      A := 200 + (A * A Div 1024) * (A * A Div 1024) Div 1024 * 9;    { beaucoup de petits, peu de forts }
+      SfVoice(0, A);
+      If (SfRnd And 3) = 0 Then
+      Begin
+        SfClLeft := 3 + SfRnd Mod 10;
+        SfClNext := Rate Div 200 + SfRnd Mod (Rate Div 18);
+      End;
+    End;
+    If SfClLeft > 0 Then
+    Begin
+      Dec(SfClNext);
+      If SfClNext <= 0 Then
+      Begin
+        Dec(SfClLeft);
+        SfClNext := Rate Div 300 + SfRnd Mod (Rate Div 14);
+        SfVoice(0, 150 + SfRnd Mod 1800);
+      End;
+    End;
+    { eclat plus fort, rare (en moyenne toutes les 6 s) }
+    If SfRnd < 16777216 Div (Rate * 6) Then
+    Begin
+      A := 1500 + SfRnd Mod 4500;
+      SfVoice(1, A);
+      SfVoice(0, A * 3 Div 4);
+    End;
+    Cl := 0; Cr := 0;
+    For K := 0 To SfNV - 1 Do
+      If SfLeft[K] > 0 Then
+      Begin
+        Dec(SfLeft[K]);
+        If SfKind[K] = 0 Then
+        Begin
+          W := SfWhite * SfAmp[K] Div 32768 * SfEnvV[K] Div 65536;
+          X := W - SfPrev[K];                             { derivee : son clair et sec }
+          SfPrev[K] := W;
+        End
+        Else
+        Begin
+          X := (SfC[K] * SfY1[K] - SfR2[K] * SfY2[K]) Div 16384;
+          SfY2[K] := SfY1[K]; SfY1[K] := X;
+        End;
+        SfEnvV[K] := SfEnvV[K] * (SfDec[K] Shr 4) Div 4096;
+        Cl := Cl + X * SfGL[K] Div 256;
+        Cr := Cr + X * SfGR[K] Div 256;
+      End;
+    { passe-bas doux (vers 6 kHz) : craquements moins durs }
+    SfCrL := SfCrL + (Cl - SfCrL) * 9 Div 16;
+    SfCrR := SfCrR + (Cr - SfCrR) * 9 Div 16;
+    L := L + SfCrL * 3 Div 2; R := R + SfCrR * 3 Div 2;
+    { sifflement de seve, tres rare (en moyenne toutes les 75 s) }
+    If (SfHsOn = 0) And (SfRnd < 16777216 Div (Rate * 75)) Then
+    Begin
+      SfHsOn := 1; SfHsPos := 0;
+      SfHsLen := Rate * (15 + SfRnd Mod 35) Div 10;
+      SfHsAmp := 140 + SfRnd Mod 220;
+      SfHsF := (2200 + SfRnd Mod 1400) * 65536 Div Rate;
+      SfHsW := 0; SfHsWa := 0;
+    End;
+    If SfHsOn <> 0 Then
+    Begin
+      Inc(SfHsPos);
+      A := SfHsPos * 256 Div (Rate Div 2 + 1);           { attaque 0,5 s }
+      If A > 256 Then A := 256;
+      X := (SfHsLen - SfHsPos) * 256 Div (Rate + 1);     { extinction 1 s }
+      If X < A Then A := X;
+      If A < 0 Then A := 0;
+      W := SfWhite;
+      SfHsLp := SfHsLp + (W - SfHsLp) Div 4;
+      SfHsLp2 := SfHsLp2 + ((W - SfHsLp) - SfHsLp2) Div 2;
+      SfHsPh := (SfHsPh + SfHsF + (SfSin(SfHsW) Div 2048) * SfHsF Div 1024) And $FFFF;
+      SfHsW := (SfHsW + 2) And $FFFF;
+      Hs := (SfHsLp2 * SfHsAmp Div 22000 + SfSin(SfHsPh) * SfHsAmp Div 60000) * A Div 256;
+      L := L + Hs; R := R + Hs * 3 Div 4;
+      If SfHsPos >= SfHsLen Then SfHsOn := 0;
+    End;
+    If Mute Then
+    Begin
+      L := 0; R := 0;
+    End;
+    If L > 32767 Then L := 32767 Else If L < -32768 Then L := -32768;
+    If R > 32767 Then R := 32767 Else If R < -32768 Then R := -32768;
+    If Abs(L) > SfPeak Then SfPeak := Abs(L);
+    P^[O] := L And 255; P^[O + 1] := (L Shr 8) And 255;
+    P^[O + 2] := R And 255; P^[O + 3] := (R Shr 8) And 255;
+    O := O + 4;
+  End;
+End;
+{ ---- fin du canal 0.1 : son ---- }
+
 { pas de trame : son de la mire, ou silence pour ne pas manquer }
 Procedure A3Idle;
 Var Buf : Array[0..4095] Of Byte; K, V, S, Bf : LongInt;
@@ -4031,7 +5791,15 @@ Begin
   If AudRate <= 0 Then AudRate := 48000;
   AudFeedUpdate;
   Bf := AudFed - AudPlayed;
-  If (ToneOn <> 0) And (Bf < AudRate * 4 Div 4) Then
+  If (ToneOn = 2) And (Bf < AudRate * 4 Div 4) Then
+  Begin
+    { canal 0.1 : le feu de bois, rien d'autre }
+    If (Not SfReady) Or (SfRate <> AudRate) Then SfStart(AudRate);
+    SfFill(@Buf, 1024, Muted);
+    AudPut(LongInt(@Buf), 4096, AudRate);
+    Exit;
+  End;
+  If (ToneOn = 1) And (Bf < AudRate * 4 Div 4) Then
   Begin
     For K := 0 To 1023 Do
     Begin
@@ -5679,7 +7447,8 @@ End;
 { ==================================================================== }
 
 Const
-  pkNone = 0; pkTuner = 1; pkFile = 2; pkBars = 3; pkNtsc = 4;
+  pkNone = 0; pkTuner = 1; pkFile = 2; pkBars = 3; pkNtsc = 4; pkFire = 5;
+  FireMs = 50;                     { canal 0.1 : une image toutes les 50 ms au plus (20 images/s) }
   rqTune = 1; rqFile = 2; rqScan = 3; rqGuide = 4; rqStop = 5; rqSource = 6; rqCancel = 7;
 
 Type
@@ -5708,6 +7477,9 @@ Var
   DfName : String[120];
   { mires }
   MireT, MireTick, MireNoise : LongInt;
+  { canal 0.1 }
+  FireT, FirePrepMs : LongInt;
+  FireReady : Boolean;
   MireL1, MireL2 : String[40];
   { recherche }
   ScanOn : Boolean;
@@ -5933,6 +7705,50 @@ Begin
   MireT := 0;
 End;
 
+{ canal 0.1 : une image du feu (scene refaite si la taille a change) }
+Procedure FireProduce;
+Var B, W, H, Dit, T0 : LongInt;
+Begin
+  BoxFit(4, 3, W, H);
+  Dit := VidDither;
+  If (Not FireReady) Or (W Div FoSc <> FoW) Or (H Div FoSc <> FoH) Or (Dit <> FoDither) Then
+  Begin
+    T0 := MsNow;
+    If Not FireReady Then SrcMsg := 'Allumage du feu...';
+    FireReady := FoPrepare(W, H, Dit);
+    FirePrepMs := MsNow - T0;
+    SrcMsg := '';
+    If Not FireReady Then
+    Begin
+      SrcMsg := 'M'#130'moire insuffisante pour le canal 0.1';
+      Exit;
+    End;
+    Log('Canal 0.1 : sc'#138'ne de ' + IStr(W) + ' x ' + IStr(H) + ' pr'#130'par'#130'e en ' + IStr(FirePrepMs) + ' ms');
+    FoFpsN := 0; FoFpsT := MsNow; FoLastT := MsNow;
+  End;
+  B := PickBack;
+  If B < 0 Then Exit;
+  VMiBuf := B;
+  FoFrame(BgrBuf[B], W, H);
+  BgrIdx[B] := FoDither <> 0;
+  BgrW[B] := W; BgrH[B] := H; BgrA[B] := AspNone;
+  VidW := W; VidH := H; VidAsp := 2;
+  VFront := B;
+  VMiBuf := -1;
+  Inc(FrameSeq);
+  Inc(VidFrames);
+  VidOn := True;
+End;
+
+Procedure StartFire;
+Begin
+  PlayKind := pkFire;
+  FoStart;
+  SigLock := 1; SigSnr10 := 0; SigQual := 100;
+  ToneOn := 2;
+  FireT := 0;
+End;
+
 Procedure TuneChannel(Const C : TChan);
 Var Kd : LongInt; SameMux : Boolean;
 Begin
@@ -5952,6 +7768,13 @@ Begin
   Inc(TsGen);
   StgN := 0;
   SigDemo := C.Origin = orDemo;
+  If C.Origin = orLocal Then
+  Begin
+    { canal 0.1 : calcule ici, sans syntoniseur }
+    TnFreq := 0;
+    StartFire;
+    Exit;
+  End;
   If C.Origin = orDemo Then
   Begin
     Kd := DemoKind(C.Mode, C.Rf);
@@ -6001,6 +7824,19 @@ End;
 Procedure SynthGuide(Const C : TChan);
 Var H, T0, Id : LongInt; S : String;
 Begin
+  If C.Kind = kdFire Then
+  Begin
+    { canal 0.1 : le meme programme en continu, une emission par jour }
+    T0 := (NowLocal Div 86400) * 86400;
+    For H := -1 To 1 Do
+    Begin
+      Id := ((T0 Div 86400) + H) Mod 16000;
+      PutEv(C.Origin, C.Mode, C.Rf, C.Src, Id, T0 + H * 86400, 86400, 'Feu de chemin'#130'e');
+      PutEvDesc(C.Origin, C.Mode, C.Rf, C.Src, Id, 'Des b'#150'ches br'#150'lent doucement dans un foyer de briques : ' +
+                'flammes, braises et cr'#130'pitement du bois, sans musique ni parole. En continu, 24 heures sur 24.');
+    End;
+    Exit;
+  End;
   T0 := (NowLocal Div 3600) * 3600;
   For H := -1 To 11 Do
   Begin
@@ -6027,7 +7863,8 @@ Procedure SynthGuideAll;
 Var K : LongInt;
 Begin
   For K := 0 To NChans - 1 Do
-    If (Chans[K].Origin = orDemo) And (Chans[K].Kind <> kdDigital) Then SynthGuide(Chans[K]);
+    If ((Chans[K].Origin = orDemo) And (Chans[K].Kind <> kdDigital)) Or (Chans[K].Origin = orLocal) Then
+      SynthGuide(Chans[K]);
 End;
 
 Procedure ScanFinish(Msg : String);
@@ -6290,6 +8127,15 @@ Begin
                  Dummy := DosSleep(4);
                  Did := True;
                End;
+      pkFire : Begin
+                 If MsNow - FireT >= FireMs Then
+                 Begin
+                   FireT := MsNow;
+                   FireProduce;
+                 End;
+                 Dummy := DosSleep(2);
+                 Did := True;
+               End;
       pkBars, pkNtsc : Begin
                          If MsNow - MireT >= 100 Then
                          Begin
@@ -6381,6 +8227,49 @@ Begin
   End;
 End;
 
+{ mise en page pour une zone cliente de W x H : fenetre (au moins
+  632 x 420 ; plus grande, le cadre de l'image et les boutons suivent) ou
+  plein ecran (l'image seule) }
+Procedure Layout(W, H : LongInt);
+Var LW, LH : LongInt;
+Begin
+  If W < 1 Then W := 1;
+  If H < 1 Then H := 1;
+  CW := W; CH := H;
+  If FullScr Then
+  Begin
+    LW := W; LH := H;
+  End
+  Else
+  Begin
+    LW := W; LH := H;
+    If LW < CW0 Then LW := CW0;
+    If LH < CH0 Then LH := CH0;
+  End;
+  BW := (LW + 3) And Not 3; BH := LH;
+  If BW * BH > FbMax Then
+  Begin
+    { ecran agrandi depuis le depart : on garde la taille de l'image en memoire }
+    BW := CW0; BH := CH0; LW := CW0; LH := CH0;
+  End;
+  If FullScr Then
+  Begin
+    VX := 0; VY := 0; VW := LW; VH := LH;
+    PX1 := LW; PX2 := LW; BtnY := LH + 40; StatY := LH;
+  End
+  Else
+  Begin
+    VX := 6; VY := 32;
+    PX2 := LW - 6; PX1 := PX2 - 166;
+    VW := PX1 - 6 - VX; VH := LH - 84;
+    BtnY := LH - 48; StatY := LH - 20;
+  End;
+  VidBoxW := VW; VidBoxH := VH;
+  InitBmi;
+  PrevOk := False;
+  LastVW := 0;
+End;
+
 Procedure LoadFont;
 Var P, K : LongInt; Inf : Array[0..15] Of Byte;
 Begin
@@ -6397,7 +8286,7 @@ End;
 
 Procedure Pix(X, Y, C : LongInt);
 Begin
-  If (X >= 0) And (X < BW) And (Y >= 0) And (Y < BH) Then Fb[(BH - 1 - Y) * BW + X] := C;
+  If (X >= 0) And (X < BW) And (Y >= 0) And (Y < BH) Then Fb^[(BH - 1 - Y) * BW + X] := C;
 End;
 
 Procedure Box(X1, Y1, X2, Y2, C : LongInt);
@@ -6411,7 +8300,7 @@ Begin
   For Y := Y1 To Y2 Do
   Begin
     B := (BH - 1 - Y) * BW;
-    FillChar(Fb[B + X1], X2 - X1 + 1, C);
+    FillChar(Fb^[B + X1], X2 - X1 + 1, C);
   End;
 End;
 
@@ -6563,6 +8452,7 @@ End;
 Function SrcName : String;
 Begin
   If PlayCh.Origin = orFile Then SrcName := 'Fichier'
+  Else If PlayCh.Origin = orLocal Then SrcName := 'Local (Feu)'
   Else If CurOrigin = orDemo Then SrcName := ModeName[CurMode] + ' (d'#130'mo)'
   Else SrcName := ModeName[CurMode];
 End;
@@ -6659,6 +8549,17 @@ Begin
   ShowVideo := VidOn And (PlayKind <> pkNone) And Not ScanOn And (BgrBuf[VFront] <> Nil) And (BgrW[VFront] > 0);
 End;
 
+{ boutons de la vue Television : 5 sur la largeur (6 .. PX2) }
+Function BtnX1(K : LongInt) : LongInt;
+Begin
+  BtnX1 := 6 + K * (PX2 - 6 + 4) Div 5;
+End;
+
+Function BtnX2(K : LongInt) : LongInt;
+Begin
+  If K = 4 Then BtnX2 := PX2 Else BtnX2 := BtnX1(K + 1) - 4;
+End;
+
 Procedure ViewTv;
 Var S, T : String; E, N, Y, Pc, X, Ci : LongInt; Now0 : LongInt;
 Begin
@@ -6707,7 +8608,8 @@ Begin
   Begin
     Txt(PX1 + 8, VY + 96, Cut(WrapPart(Evs[E].Title, 19, 0), 19), cBlack);
     Txt(PX1 + 8, VY + 112, Cut(WrapPart(Evs[E].Title, 19, 1), 19), cBlack);
-    Txt(PX1 + 8, VY + 130, HM(Evs[E].Start) + ' - ' + HM(Evs[E].Start + Evs[E].Dur), cDGray);
+    If Evs[E].Dur >= 86400 Then Txt(PX1 + 8, VY + 130, 'En continu, 24 h', cDGray)
+    Else Txt(PX1 + 8, VY + 130, HM(Evs[E].Start) + ' - ' + HM(Evs[E].Start + Evs[E].Dur), cDGray);
     If Evs[E].Dur > 0 Then Pc := (Now0 - Evs[E].Start) * 100 Div Evs[E].Dur Else Pc := 0;
     Bar(PX1 + 8, VY + 148, PX2 - 8, VY + 154, Pc, cDBlue);
   End
@@ -6719,7 +8621,13 @@ Begin
   Group(PX1, VY + 182, PX2, VY + 282, 'Signal');
   Y := VY + 198;
   Txt(PX1 + 8, Y, Cut(SrcName, 19), cBlack);
-  If (PlayCh.Origin <> orFile) And (TnRf > 0) Then
+  If PlayKind = pkFire Then
+  Begin
+    Txt(PX1 + 8, Y + 16, 'Canal local', cBlack);
+    If FoFps > 0 Then Txt(PX1 + 8, Y + 32, Dec10(FoFps) + ' images/s', cDGray)
+    Else Txt(PX1 + 8, Y + 32, 'Calcul en direct', cDGray);
+  End
+  Else If (PlayCh.Origin <> orFile) And (TnRf > 0) Then
   Begin
     Txt(PX1 + 8, Y + 16, 'RF ' + IStr(TnRf) + ' ' + FreqStr(TnFreq), cBlack);
     Txt(PX1 + 8, Y + 32, ModulName(TnModul), cDGray);
@@ -6742,14 +8650,14 @@ Begin
     Txt(PX1 + 8, VY + 318, Cut(Copy(RecName, 7, 12) + ' ' + SizeStr(RecBytes + RecN), 19), cBlack);
   End
   Else Txt(PX1 + 8, VY + 304, 'Aucun', cDGray);
-  { boutons }
-  Button(6, BtnY, 125, BtnY + 22, '< Canal -', False);
-  Button(129, BtnY, 248, BtnY + 22, 'Canal + >', False);
-  If ScanOn Then Button(252, BtnY, 371, BtnY + 22, 'Arr'#136'ter', False)
-  Else Button(252, BtnY, 371, BtnY + 22, 'Rechercher', False);
-  If RecOn Then Button(375, BtnY, 494, BtnY + 22, 'Arr'#136'ter REC', False)
-  Else Button(375, BtnY, 494, BtnY + 22, 'Enregistrer', False);
-  Button(498, BtnY, 626, BtnY + 22, 'Horaire', False);
+  { boutons (repartis sur la largeur de la fenetre) }
+  Button(BtnX1(0), BtnY, BtnX2(0), BtnY + 22, '< Canal -', False);
+  Button(BtnX1(1), BtnY, BtnX2(1), BtnY + 22, 'Canal + >', False);
+  If ScanOn Then Button(BtnX1(2), BtnY, BtnX2(2), BtnY + 22, 'Arr'#136'ter', False)
+  Else Button(BtnX1(2), BtnY, BtnX2(2), BtnY + 22, 'Rechercher', False);
+  If RecOn Then Button(BtnX1(3), BtnY, BtnX2(3), BtnY + 22, 'Arr'#136'ter REC', False)
+  Else Button(BtnX1(3), BtnY, BtnX2(3), BtnY + 22, 'Enregistrer', False);
+  Button(BtnX1(4), BtnY, BtnX2(4), BtnY + 22, 'Horaire', False);
 End;
 
 Const
@@ -6790,9 +8698,14 @@ Begin
       Fg := cWhite;
     End;
     If VisIx[I] = CurCh Then S := '>' Else S := ' ';
-    S := S + RPad(ChNum(C), 6) + RPad(C.Name, 9) + RPad(Cut(C.Long, 22), 23) + LPad(IStr(C.Rf), 3) + ' ' +
-         LPad(FreqStr(C.Freq), 11) + ' ';
-    If C.Kind = kdAnalog Then S := S + 'NTSC   -'
+    If C.Kind = kdFire Then
+      S := S + RPad(ChNum(C), 6) + RPad(C.Name, 9) + RPad(Cut(C.Long, 22), 23) + '  -' + ' ' + LPad('local', 11) + ' '
+    Else
+      S := S + RPad(ChNum(C), 6) + RPad(C.Name, 9) + RPad(Cut(C.Long, 22), 23) + LPad(IStr(C.Rf), 3) + ' ' +
+           LPad(FreqStr(C.Freq), 11) + ' ';
+    If C.Kind = kdFire Then
+      S := S + 'Local  -'
+    Else If C.Kind = kdAnalog Then S := S + 'NTSC   -'
     Else S := S + RPad(ModulName(C.Modul), 7) + IStr(C.Prog);
     Txt(12, Y, S, Fg);
   End;
@@ -7068,6 +8981,14 @@ End;
 
 Procedure RenderAll;
 Begin
+  If FullScr Then
+  Begin
+    { plein ecran : fond noir, l'image par-dessus (DrawVideo) }
+    Box(0, 0, BW - 1, BH - 1, cBlack);
+    If Not ShowVideo Then TxtC(CW Div 2, CH Div 2 - 8, Cut(VideoMsg, 70), cWhite);
+    LastRender := MsNow;
+    Exit;
+  End;
   Box(0, 0, BW - 1, BH - 1, cGray);
   DrawTabs;
   If ChBusy = 0 Then
@@ -7096,7 +9017,7 @@ Begin
   If (X2 < X1) Or (Y2 < Y1) Then Exit;
   P[0] := X1; P[1] := CH - 1 - Y2; P[2] := X2 + 1; P[3] := CH - Y1;
   P[4] := X1; P[5] := BH - 1 - Y2; P[6] := X2 + 1; P[7] := BH - Y1;
-  Dummy := GpiDrawBits(H, LongInt(@Fb), LongInt(@Bmi), 4, LongInt(@P), $CC, 0);
+  Dummy := GpiDrawBits(H, LongInt(Fb), LongInt(@Bmi), 4, LongInt(@P), $CC, 0);
 End;
 
 Function Overlap(X1, Y1, X2, Y2 : LongInt) : Boolean;
@@ -7119,13 +9040,13 @@ Begin
     End;
     BlitRect(Hps, 0, 0, BW - 1, BH - 1);
     Dummy := WinReleasePS(Hps);
-    Move(Fb, Prev, SizeOf(Fb));
+    Move(Fb^, Prev^, BW * BH);
     PrevOk := True;
     LastVW := 0;
     Present := True;
     Exit;
   End;
-  A := @Fb; B := @Prev;
+  A := PLongs(Fb); B := PLongs(Prev);
   L4 := BW Div 4;
   Hps := 0;
   Any := False;
@@ -7173,13 +9094,15 @@ Begin
     If Overlap(X1, Y1, X2, Y2) Then Hit := True;
   End;
   If Hps <> 0 Then Dummy := WinReleasePS(Hps);
-  Move(Fb, Prev, SizeOf(Fb));
+  Move(Fb^, Prev^, BW * BH);
   Present := Hit;
 End;
 
 { image du canal, dans le cadre 4:3 (16:9 : bandes noires) }
+Var IBmi : Array[0..16 + 256 * 4 - 1] Of Byte;
+
 Procedure DrawVideo(H : LongInt);
-Var B, W, Hh, X, Y, DW, DH, Own : LongInt; P : Array[0..7] Of LongInt;
+Var B, W, Hh, X, Y, DW, DH, Own, K : LongInt; P : Array[0..7] Of LongInt;
 Begin
   If (MainCl = 0) Or (View <> 0) Or Not ShowVideo Then Exit;
   B := HoldFront;
@@ -7189,7 +9112,7 @@ Begin
     VDraw := -1;
     Exit;
   End;
-  If (W = VW) And (Hh <= VH) Then
+  If (W <= VW) And (Hh <= VH) Then
   Begin
     DW := W; DH := Hh;
   End
@@ -7216,13 +9139,32 @@ Begin
   If (LastVW > 0) And ((LastVX <> X) Or (LastVY <> Y) Or (LastVW <> DW) Or (LastVH <> DH)) Then
     BlitRect(H, VX, VY, VX + VW - 1, VY + VH - 1);
   LastVX := X; LastVY := Y; LastVW := DW; LastVH := DH;
-  WrL(LongInt(@VBmi), 16);
-  WrL(LongInt(@VBmi) + 4, W);
-  WrL(LongInt(@VBmi) + 8, Hh);
-  WrL(LongInt(@VBmi) + 12, 1 Or (24 Shl 16));
   P[0] := X; P[1] := CH - (Y + DH); P[2] := X + DW; P[3] := CH - Y;
   P[4] := 0; P[5] := 0; P[6] := W; P[7] := Hh;
-  Dummy := GpiDrawBits(H, LongInt(BgrBuf[B]), LongInt(@VBmi), 4, LongInt(@P), $CC, 2);
+  If BgrIdx[B] Then
+  Begin
+    { 16 couleurs tramees : image a palette (chemin rapide de PMGPI) }
+    For K := 0 To 15 Do
+    Begin
+      IBmi[16 + K * 4] := VgaRgb[K] And 255;
+      IBmi[17 + K * 4] := (VgaRgb[K] Shr 8) And 255;
+      IBmi[18 + K * 4] := (VgaRgb[K] Shr 16) And 255;
+      IBmi[19 + K * 4] := 0;
+    End;
+    WrL(LongInt(@IBmi), 16);
+    WrL(LongInt(@IBmi) + 4, W);
+    WrL(LongInt(@IBmi) + 8, Hh);
+    WrL(LongInt(@IBmi) + 12, 1 Or (8 Shl 16));
+    Dummy := GpiDrawBits(H, LongInt(BgrBuf[B]), LongInt(@IBmi), 4, LongInt(@P), $CC, 2);
+  End
+  Else
+  Begin
+    WrL(LongInt(@VBmi), 16);
+    WrL(LongInt(@VBmi) + 4, W);
+    WrL(LongInt(@VBmi) + 8, Hh);
+    WrL(LongInt(@VBmi) + 12, 1 Or (24 Shl 16));
+    Dummy := GpiDrawBits(H, LongInt(BgrBuf[B]), LongInt(@VBmi), 4, LongInt(@P), $CC, 2);
+  End;
   VDraw := -1;
   If Own <> 0 Then Dummy := WinReleasePS(H);
   ShownSeq := FrameSeq;
@@ -7292,6 +9234,7 @@ Begin
   MenuEnable(cmSrcTuner, TunerFound);
   For K := 0 To NViews - 1 Do MenuCheck(cmView0 + K, K = View);
   MenuCheck(cmMute, Muted);
+  MenuCheck(cmFull, FullScr);
   MenuEnable(cmRecStop, RecOn);
   MenuEnable(cmRecNow, Not RecOn);
 End;
@@ -7365,6 +9308,7 @@ Begin
   MAdd(cmView0 + 3, '~Enregistrements');
   MAdd(cmView0 + 4, '~Syntoniseur');
   MAdd(0, '');
+  MAdd(cmFull, '~Plein '#130'cran'#9'F11');
   MAdd(cmMute, 'Son ~coup'#130#9'M');
   MSubEnd;
   MSubBegin(304, '~Enregistrement');
@@ -7633,9 +9577,12 @@ Begin
   RowEv := Best;
 End;
 
+Procedure SetFull(On : Boolean); Forward;
+
 Procedure SetView(V : LongInt);
 Begin
   If (V < 0) Or (V >= NViews) Then Exit;
+  If FullScr And (V <> 0) Then SetFull(False);
   View := V;
   If V = 3 Then ScanFiles;
   If V = 2 Then
@@ -7728,7 +9675,9 @@ Begin
   SaveGuide;
   If ScanMsg <> '' Then Note(ScanMsg);
   Ix := -1;
-  If (CurCh >= 0) And (VisPos(CurCh) >= 0) Then Ix := CurCh;
+  If (CurCh >= 0) And (VisPos(CurCh) >= 0) And (Chans[CurCh].Origin <> orLocal) Then Ix := CurCh;
+  If Ix < 0 Then Ix := FirstTvVis;
+  If (Ix < 0) And (CurCh >= 0) And (VisPos(CurCh) >= 0) Then Ix := CurCh;
   If (Ix < 0) And (NVis > 0) Then Ix := VisIx[0];
   CurCh := -1;
   If Ix >= 0 Then Tune(Ix);
@@ -7744,7 +9693,7 @@ Begin
   SyncMenu;
   CurCh := -1;
   If (ModeCh[M] >= 0) And ChVisible(ModeCh[M]) Then Tune(ModeCh[M])
-  Else If NVis > 0 Then Tune(VisIx[0])
+  Else If FirstTvVis >= 0 Then Tune(FirstTvVis)
   Else
   Begin
     Post(rqStop, 0);
@@ -7753,7 +9702,12 @@ Begin
       AutoScanDone[M] := True;
       StartScan(1);
     End
-    Else Note('Aucun canal : Canal -> Rechercher (F5)');
+    Else
+    Begin
+      { aucun canal recu : le canal local 0.1 reste la }
+      If FireChan >= 0 Then Tune(FireChan);
+      Note('Aucun canal : Canal -> Rechercher (F5)');
+    End;
   End;
   Dirty := True;
   Update;
@@ -7829,7 +9783,11 @@ Begin
   If RecOn Then Exit;
   If (PlayKind <> pkTuner) And (PlayKind <> pkFile) Then
   Begin
-    If (PlayKind = pkBars) Or (PlayKind = pkNtsc) Then
+    If PlayKind = pkFire Then
+      MsgBox('Le canal 0.1 Feu de chemin'#130'e est calcul'#130' en direct par T'#130'l'#130'viseur : il n''y a pas ',
+             'de flux MPEG-2 '#133' enregistrer (il se regarde quand on veut, 24 heures sur 24). ',
+             'Les canaux num'#130'riques s''enregistrent en .TS.', MB_ICONINFO)
+    Else If (PlayKind = pkBars) Or (PlayKind = pkNtsc) Then
       MsgBox('Ce canal de d'#130'monstration est une mire calcul'#130'e : il n''y a pas de flux MPEG-2 ',
              #133' enregistrer. Les canaux num'#130'riques (Antenne 2.1 et 2.2, C'#131'ble 78-1 et 78-2) ',
              's''enregistrent en .TS.', MB_ICONINFO)
@@ -7990,6 +9948,12 @@ Begin
         Ok := False;
       End;
     End;
+    If Ok And (Chans[Ci].Kind = kdFire) Then
+    Begin
+      MsgBox('Le canal 0.1 Feu de chemin'#130'e est calcul'#130' en direct : il ne s''enregistre pas ',
+             '(il est l'#133' 24 heures sur 24).', '', MB_ICONINFO);
+      Exit;
+    End;
     If Ok Then
     Begin
       If St = '' Then St := 'Canal ' + ChNum(Chans[Ci]);
@@ -8063,6 +10027,10 @@ Begin
   BigAdd('enregistre plus tard (T'#130'l'#130'viseur doit rester ouvert).'#10#10);
   BigAdd('F2 : horaire (guide PSIP) ; fl'#138'ches pour choisir, Entr'#130'e pour programmer. ');
   BigAdd('Horaire -> Actualiser lit l''horaire de tous les canaux.'#10#10);
+  BigAdd('Canal 0.1 : Feu de chemin'#130'e, un canal local (sans antenne ni c'#131'ble) toujours en t'#136'te de la liste : ');
+  BigAdd('des b'#150'ches qui br'#150'lent, avec le seul cr'#130'pitement du feu.'#10#10);
+  BigAdd('F11 ou Alt+Entr'#130'e (ou double clic sur l''image) : plein '#130'cran ; Echap revient '#133' la fen'#136'tre. ');
+  BigAdd('La fen'#136'tre s''agrandit (bouton Agrandir ou bordure).'#10#10);
   BigAdd('Tab : vue suivante ; M : son coup'#130' ; F3 : quitter.');
   Dummy := Box2('Utilisation', MB_OK Or MB_ICONINFO);
 End;
@@ -8088,6 +10056,7 @@ Begin
   BigAdd('T'#130'l'#130'viseur pour OS2-Zero'#10#10);
   BigAdd('Syntoniseur TV : ATSC (Antenne), NTSC (Air), QAM (C'#131'ble), horaire PSIP, ');
   BigAdd('enregistrement MPEG-2 TS.'#10#10);
+  BigAdd('Canal 0.1 Feu de chemin'#130'e : image et son calcul'#130's en direct (flammes, b'#150'ches, braises).'#10#10);
   BigAdd('Pilote de la Mygica A681B d''apr'#138's les pilotes Linux mxl692 et dvbsky (GPL). ');
   BigAdd('D'#130'codeurs MPEG-2 et AC-3 d''apr'#138's FFmpeg (LGPL), repris de ANYMP4 et VIDPLAY.'#10#10);
   BigAdd('Sylvain Maltais - www.gladir.com/os2-0');
@@ -8118,7 +10087,7 @@ End;
 
 { image du canal en BMP 24 bits dans C:\TV }
 Procedure SaveSnap;
-Var H, B, W, Hh, N, Sz : LongInt; Hd : Array[0..53] Of Byte; S : String;
+Var H, B, W, Hh, N, Sz : LongInt; Hd : Array[0..53] Of Byte; S : String; Pal : Array[0..63] Of Byte;
 Begin
   If Not ShowVideo Then
   Begin
@@ -8132,11 +10101,21 @@ Begin
     S := 'C:\TV\IMAGE' + Chr(48 + N Div 100) + Chr(48 + (N Div 10) Mod 10) + Chr(48 + N Mod 10) + '.BMP';
     Inc(N);
   Until Not FileExists(S) Or (N > 999);
-  Sz := W * Hh * 3;
+  If BgrIdx[B] Then Sz := W * Hh Else Sz := W * Hh * 3;
   FillChar(Hd, SizeOf(Hd), 0);
   Hd[0] := Ord('B'); Hd[1] := Ord('M');
   PutLE(Hd, 2, 54 + Sz); PutLE(Hd, 10, 54); PutLE(Hd, 14, 40); PutLE(Hd, 18, W); PutLE(Hd, 22, Hh);
   Hd[26] := 1; Hd[28] := 24; PutLE(Hd, 34, Sz);
+  If BgrIdx[B] Then
+  Begin
+    { 16 couleurs tramees : BMP de 8 bits par point, palette du VGA }
+    PutLE(Hd, 2, 54 + 64 + Sz); PutLE(Hd, 10, 54 + 64); Hd[28] := 8; PutLE(Hd, 46, 16);
+    For N := 0 To 15 Do
+    Begin
+      Pal[N * 4] := VgaRgb[N] And 255; Pal[N * 4 + 1] := (VgaRgb[N] Shr 8) And 255;
+      Pal[N * 4 + 2] := (VgaRgb[N] Shr 16) And 255; Pal[N * 4 + 3] := 0;
+    End;
+  End;
   H := FCreate(S);
   If H = 0 Then
   Begin
@@ -8145,6 +10124,7 @@ Begin
     Exit;
   End;
   Dummy := FWrite(H, LongInt(@Hd), 54);
+  If BgrIdx[B] Then Dummy := FWrite(H, LongInt(@Pal), 64);
   Dummy := FWrite(H, LongInt(BgrBuf[B]), Sz);
   Dummy := DosClose(H);
   VDraw := -1;
@@ -8200,6 +10180,12 @@ Begin
   If Evs[GSelEv].Start + Evs[GSelEv].Dur <= NowLocal Then
   Begin
     MsgBox('Cette '#130'mission est termin'#130'e.', '', '', MB_ICONINFO);
+    Exit;
+  End;
+  If Chans[VisIx[GRow]].Kind = kdFire Then
+  Begin
+    MsgBox('Le canal 0.1 Feu de chemin'#130'e est calcul'#130' en direct : il ne s''enregistre pas ',
+           '(il est l'#133' 24 heures sur 24).', '', MB_ICONINFO);
     Exit;
   End;
   DlgProg(VisIx[GRow], Evs[GSelEv].Start, Evs[GSelEv].Dur, Evs[GSelEv].Title);
@@ -8295,9 +10281,59 @@ Begin
   Else If (View = 0) And (FrameSeq <> ShownSeq) Then DrawVideo(0);
 End;
 
+{ plein ecran : le cadre, le titre et le menu sortent de l'ecran, la zone
+  cliente le couvre en entier et ne montre que l'image (comme NES.PAS) }
+Procedure SetFull(On : Boolean);
+Var Rc : Array[0..3] Of LongInt; Swp : Array[0..8] Of LongInt;
+Begin
+  If (On = FullScr) Or (MainFr = 0) Then Exit;
+  ScrW := WinQuerySysValue(HWND_DESKTOP, SV_CXSCREEN); ScrH := WinQuerySysValue(HWND_DESKTOP, SV_CYSCREEN);
+  If On Then
+  Begin
+    FillChar(Swp, SizeOf(Swp), 0);
+    Dummy := WinQueryWindowPos(MainFr, LongInt(@Swp));
+    { fenetre agrandie : d'abord retablie (SWP_RESTORE reprendrait sinon
+      la taille d'avant l'agrandissement), agrandie de nouveau au retour }
+    SavMax := 0;
+    If (Swp[0] And SWP_MAXIMIZE) <> 0 Then
+    Begin
+      SavMax := 1;
+      Dummy := WinSetWindowPos(MainFr, 0, 0, 0, 0, 0, SWP_RESTORE);
+      Dummy := WinQueryWindowPos(MainFr, LongInt(@Swp));
+    End;
+    SavX := Swp[4]; SavY := Swp[3]; SavW := Swp[2]; SavH := Swp[1];
+    FullScr := True;
+    View := 0;
+    NumEntry := '';
+    Rc[0] := 0; Rc[1] := 0; Rc[2] := ScrW; Rc[3] := ScrH;
+    Dummy := WinCalcFrameRect(MainFr, LongInt(@Rc), 0);
+    Dummy := WinSetWindowPos(MainFr, HWND_TOP, Rc[0], Rc[1], Rc[2] - Rc[0], Rc[3] - Rc[1],
+                             SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW);
+  End
+  Else
+  Begin
+    FullScr := False;
+    If (SavW > 0) And (SavH > 0) Then
+      Dummy := WinSetWindowPos(MainFr, HWND_TOP, SavX, SavY, SavW, SavH, SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW);
+    If SavMax <> 0 Then Dummy := WinSetWindowPos(MainFr, HWND_TOP, 0, 0, 0, 0, SWP_MAXIMIZE Or SWP_ZORDER Or SWP_SHOW);
+  End;
+  Dummy := WinQueryWindowRect(MainCl, LongInt(@Rc));
+  Layout(Rc[2] - Rc[0], Rc[3] - Rc[1]);
+  Dummy := WinSetFocus(HWND_DESKTOP, MainCl);
+  SyncMenu;
+  Dirty := True;
+  Dummy := WinInvalidateRect(MainCl, 0, 0);
+End;
+
 Procedure Click(X, Y : LongInt; Dbl : Boolean);
 Var K, Np, T : LongInt;
 Begin
+  If FullScr Then
+  Begin
+    { plein ecran : un double clic revient a la fenetre }
+    If Dbl Then SetFull(False);
+    Exit;
+  End;
   If Y <= TopH Then
   Begin
     For K := 0 To NViews - 1 Do
@@ -8307,14 +10343,20 @@ Begin
   Case View Of
     0 : If (Y >= BtnY) And (Y <= BtnY + 22) Then
         Begin
-          If (X >= 6) And (X <= 125) Then ChanStep(-1)
-          Else If (X >= 129) And (X <= 248) Then ChanStep(1)
-          Else If (X >= 252) And (X <= 371) Then StartScan(1)
-          Else If (X >= 375) And (X <= 494) Then
+          If (X >= BtnX1(0)) And (X <= BtnX2(0)) Then ChanStep(-1)
+          Else If (X >= BtnX1(1)) And (X <= BtnX2(1)) Then ChanStep(1)
+          Else If (X >= BtnX1(2)) And (X <= BtnX2(2)) Then StartScan(1)
+          Else If (X >= BtnX1(3)) And (X <= BtnX2(3)) Then
           Begin
             If RecOn Then RecHalt Else RecNow(0);
           End
-          Else If (X >= 498) And (X <= 626) Then SetView(2);
+          Else If (X >= BtnX1(4)) And (X <= BtnX2(4)) Then SetView(2);
+        End
+        Else If Dbl And (X >= VX) And (X < VX + VW) And (Y >= VY) And (Y < VY + VH) Then
+        Begin
+          { double clic sur l'image : plein ecran }
+          SetFull(True);
+          Exit;
         End;
     1 : If (Y >= LRow0) And (Y < LRow0 + ListRows * LRowH) Then
         Begin
@@ -8449,6 +10491,7 @@ Begin
     cmSrcDemo : SetSource(skDemo);
     cmView0..cmView0 + 4 : SetView(Id - cmView0);
     cmMute : ToggleMute;
+    cmFull : SetFull(Not FullScr);
     cmRecNow : RecNow(0);
     cmRecStop : RecHalt;
     cmRecFor : DlgRecFor;
@@ -8466,12 +10509,19 @@ Begin
 End;
 
 Function MainProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
-Var Fl, Vk, Cc0 : LongInt;
+Var Fl, Vk, Cc0 : LongInt; Rc : Array[0..3] Of LongInt;
 Begin
   MainProc := 0;
   Case Msg Of
     WM_PAINT : Paint(H);
     WM_ERASEBACKGROUND : MainProc := 0;
+    WM_SIZE :
+      Begin
+        { fenetre agrandie, retablie ou redimensionnee : l'image suit }
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        Layout(Rc[2] - Rc[0], Rc[3] - Rc[1]);
+        Dirty := True;
+      End;
     WM_TIMER : If ((Mp1 And $FFFF) = TM_UI) And (InDlg = 0) Then Tick;
     WM_BUTTON1DOWN, WM_BUTTON1DBLCLK :
       Begin
@@ -8485,6 +10535,11 @@ Begin
         Fl := Mp1 And $FFFF; Vk := (Mp2 Shr 16) And $FFFF; Cc0 := Mp2 And $FFFF;
         MainProc := 1;
         If (Fl And KC_KEYUP) <> 0 Then MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2)
+        Else If ((Fl And KC_VIRTUALKEY) <> 0) And (((Vk = VK_F11)) Or
+                (((Fl And KC_ALT) <> 0) And ((Vk = VK_ENTER) Or (Vk = VK_NEWLINE)))) Then
+          SetFull(Not FullScr)
+        Else If FullScr And ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_ESC) And (NumEntry = '') Then
+          SetFull(False)
         Else If ((Fl And KC_CHAR) <> 0) And (((Cc0 >= Ord('0')) And (Cc0 <= Ord('9'))) Or
                 ((NumEntry <> '') And ((Cc0 = Ord('.')) Or (Cc0 = Ord('-'))))) Then
         Begin
@@ -8600,7 +10655,7 @@ Begin
 End;
 
 Procedure RunTest;
-Var K, T, F0, A0, E, N, Ix : LongInt; S : String;
+Var K, T, T0, F0, A0, E, N, Ix : LongInt; S : String;
 Begin
   Out('TV /TEST');
   Case UsbState Of
@@ -8695,6 +10750,52 @@ Begin
   WaitMs(300);
   SaveChans;
   SaveGuide;
+  { canal local 0.1 : feu de cheminee (image et son calcules) }
+  Ix := ChanByNum('0.1');
+  If Ix < 0 Then Out('ECHEC : canal 0.1 introuvable')
+  Else
+  Begin
+    Out('Canal ' + ChNum(Chans[Ix]) + ' ' + Chans[Ix].Name + ' (' + Chans[Ix].Long + '), position ' + IStr(VisPos(Ix)) +
+        ' dans la liste de ' + IStr(NVis) + ' canaux');
+    F0 := VidFrames; A0 := SfSamples;
+    PostTune(Ix);
+    CurCh := Ix;
+    WaitMs(8000);
+    Out('Canal 0.1 ' + IStr(VidW) + ' x ' + IStr(VidH) + ' : ' + IStr(VidFrames - F0) + ' images en 8 s (' + Dec10(FoFps) +
+        ' images/s), scene preparee en ' + IStr(FirePrepMs) + ' ms');
+    If AudNoCard Then Out('  son : pas de carte son')
+    Else Out('  son : ' + IStr(SfSamples - A0) + ' echantillons a ' + IStr(AudRate) + ' Hz, crete ' + IStr(SfPeak));
+    E := EvAt(Ix, NowLocal);
+    If E >= 0 Then Out('  Horaire : ' + Evs[E].Title + ' ' + HM(Evs[E].Start) + ' ' + DurStr(Evs[E].Dur))
+    Else Out('  ECHEC : pas d''emission en cours sur 0.1');
+    VidBoxW := 640; VidBoxH := 480;
+    WaitMs(3000);
+    F0 := VidFrames;
+    WaitMs(6000);
+    Out('Canal 0.1 ' + IStr(VidW) + ' x ' + IStr(VidH) + ' : ' + IStr(VidFrames - F0) + ' images en 6 s (' + Dec10(FoFps) +
+        ' images/s), scene preparee en ' + IStr(FirePrepMs) + ' ms');
+    VidDither := 1;
+    WaitMs(3000);
+    F0 := VidFrames;
+    WaitMs(6000);
+    Out('Canal 0.1 en 16 couleurs tramees ' + IStr(VidW) + ' x ' + IStr(VidH) + ' : ' + IStr(VidFrames - F0) + ' images en 6 s');
+    VidDither := 0; VidBoxW := VW0; VidBoxH := VH0;
+    Post(rqStop, 0);
+    WaitMs(300);
+    { cout d'une image, sans limite de cadence (fil de l'essai seul) }
+    If FoPrepare(640, 480, 0) And (BgrBuf[0] <> Nil) Then
+    Begin
+      T0 := MsNow;
+      For K := 1 To 20 Do FoFrame(BgrBuf[0], 640, 480);
+      Out('Canal 0.1 : ' + IStr((MsNow - T0) Div 20) + ' ms par image en 640 x 480 (sans limite de cadence)');
+      If FoPrepare(448, 336, 0) Then
+      Begin
+        T0 := MsNow;
+        For K := 1 To 20 Do FoFrame(BgrBuf[0], 448, 336);
+        Out('Canal 0.1 : ' + IStr((MsNow - T0) Div 20) + ' ms par image en 448 x 336 (sans limite de cadence)');
+      End;
+    End;
+  End;
   Out('Pertes TS ' + IStr(TsDrops) + ', file AC-3 pleine ' + IStr(AesDrops) + ', silences ' + IStr(AudSil));
   Out('TV /TEST : fin');
 End;
@@ -8861,7 +10962,25 @@ Begin
   Volume := 80;
   TsRing := Alloc(RingPk * 188);
   VDraw := -1; VWkBuf := -1; VMiBuf := -1; VFront := 0;
-  For K := 0 To NBgr - 1 Do BgrBuf[K] := Alloc(BgrMax);
+  { tampons d'image a la taille de l'ecran (fenetre agrandie, plein ecran) }
+  ScrW := WinQuerySysValue(HWND_DESKTOP, SV_CXSCREEN); ScrH := WinQuerySysValue(HWND_DESKTOP, SV_CYSCREEN);
+  If (ScrW < 640) Or (ScrH < 480) Then
+  Begin
+    ScrW := 640; ScrH := 480;
+  End;
+  RndMaxW := ScrW And Not 3; RndMaxH := ScrH;
+  If RndMaxW > 1600 Then RndMaxW := 1600;
+  If RndMaxH > 1200 Then RndMaxH := 1200;
+  For K := 0 To NBgr - 1 Do BgrBuf[K] := Alloc(RndMaxW * RndMaxH * 3 + 1024);
+  If (BgrBuf[0] = Nil) Or (BgrBuf[NBgr - 1] = Nil) Then
+  Begin
+    For K := 0 To NBgr - 1 Do
+      If BgrBuf[K] <> Nil Then Dummy := DosFreeMem(LongInt(BgrBuf[K]));
+    RndMaxW := 640; RndMaxH := 480;
+    For K := 0 To NBgr - 1 Do BgrBuf[K] := Alloc(RndMaxW * RndMaxH * 3 + 1024);
+  End;
+  MireTmp := Alloc(VW0 * VH0 * 3 + 1024);
+  VidBoxW := VW0; VidBoxH := VH0;
   VEs := Alloc(1572864 + 65536);
   FrBuf := Alloc(1572864 + 65536);
   RecBuf := Alloc(262144 + 4096);
@@ -8923,14 +11042,29 @@ Begin
   End;
   Hab := WinInitialize(0);
   Hmq := WinCreateMsgQueue(Hab, 0);
-  InitBmi;
+  { image en memoire de la fenetre : assez grande pour tout l'ecran }
+  ScrW := WinQuerySysValue(HWND_DESKTOP, SV_CXSCREEN); ScrH := WinQuerySysValue(HWND_DESKTOP, SV_CYSCREEN);
+  E := ScrW; If E < CW0 Then E := CW0;
+  K := ScrH; If K < CH0 Then K := CH0;
+  FbMax := ((E + 3) And Not 3) * K;
+  Fb := Alloc(FbMax + 64); Prev := Alloc(FbMax + 64);
+  If (Fb = Nil) Or (Prev = Nil) Then Halt(1);
+  FullScr := False;
+  Layout(CW0, CH0);
   Dummy := WinRegisterClass(Hab, Z('TvMain'), LongInt(@MainProc), 0, 0);
-  Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON Or FCF_DLGBORDER Or FCF_TASKLIST;
+  { cadre redimensionnable et bouton Agrandir ; plein ecran par F11 }
+  Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_SIZEBORDER Or FCF_MINBUTTON Or FCF_MAXBUTTON Or FCF_TASKLIST;
   MainFr := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('TvMain'), Z2('T'#130'l'#130'viseur'), 0, 0, 0,
                                LongInt(@MainCl));
   If MainFr = 0 Then Halt(1);
   BuildMenu;
   SetTitle;
+  { profondeur de l'ecran : en 16 couleurs, le canal 0.1 est trame }
+  ScrBpp := 24;
+  K := WinOpenWindowDC(MainCl);
+  If K <> 0 Then
+    If DevQueryCaps(K, 16, 1, LongInt(@ScrBpp)) = 0 Then ScrBpp := 24;
+  If ScrBpp <= 4 Then VidDither := 1 Else VidDither := 0;
   Rc[0] := 0; Rc[1] := 0; Rc[2] := CW; Rc[3] := CH;
   Dummy := WinCalcFrameRect(MainFr, LongInt(@Rc), 0);
   Cx := WinQuerySysValue(HWND_DESKTOP, SV_CXSCREEN); Cy := WinQuerySysValue(HWND_DESKTOP, SV_CYSCREEN);
