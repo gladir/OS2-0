@@ -35,6 +35,15 @@ Program GitSrv;
                           cree ou change un compte (envoi) puis quitte ;
     GITSRV /DELUSER:nom   supprime un compte puis quitte ;
     GITSRV /SELFTEST      verifie SHA-1, SHA-256, PBKDF2, zlib et deltas ;
+    GITSRV /STATUS        (ou -STATUS, --status ; demande 299) : un GITSRV
+                          est-il en cours, et sert-il les depots ? Texte
+                          sur la sortie (PID, ports git:// et HTTP sondes,
+                          depuis quand, connexion en cours, compteurs,
+                          depots servis, comptes, version) et code de
+                          sortie : 0 en service, 1 en cours sans service,
+                          2 pas en cours (voir "GITSRV /STATUS" plus bas) ;
+    GITSRV /STOP          arrete le GITSRV en cours (serveur et fenetre) :
+                          0 arrete, 1 pas arrete en 15 s, 2 pas en cours ;
     GITSRV /?             aide des parametres.
 
   Aucun processus ne tourne si le programme n'est pas lance : le serveur
@@ -170,6 +179,11 @@ Function SockIoctl(S, C, A, L : LongInt) : LongInt; External 'TCPIP32' Name 'ioc
 Function SockSelect(N, R, W, E, T : LongInt) : LongInt; External 'TCPIP32' Name 'bsdselect';
 Function SockErrno : LongInt; External 'TCPIP32' Name 'sock_errno';
 Function SockHostId : LongInt; External 'TCPIP32' Name 'gethostid';
+Function SockConnect(S, A, L : LongInt) : LongInt; External 'TCPIP32' Name 'connect';
+Function DosAllocSharedMem(PPb, PName, Cb, Flag : LongInt) : LongInt; External 'DOSCALLS';
+Function DosGetNamedSharedMem(PPb, PName, Flag : LongInt) : LongInt; External 'DOSCALLS';
+Function KTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
+Function KGetPid : LongInt; External 'DOSCALLS' Name 'GetCurrentProcessId';
 
 Type
   TZPath = Array[0..299] Of Byte;
@@ -772,6 +786,50 @@ Begin
     If (B >= 0) And ((M[B Shr 5] And (1 Shl (B And 31))) <> 0) Then R := R Or 2;
   End;
   PWait2 := R;
+End;
+
+{ connexion TCP a Ip:Port (GITSRV /STATUS : 127.0.0.1) ; rend la socket
+  (non bloquante une fois connectee) ou -1 (Refus : connexion refusee,
+  sinon delai depasse ou erreur) ; meme fonction que dans SSHSRV }
+Function PConnect(Ip, Port : LongInt; Var Refus : Boolean) : LongInt;
+Var S, One : LongInt;
+{$IFDEF OS2PC}
+    A : Array[0..15] Of Byte; K : LongInt;
+{$ELSE}
+    A : TInetSockAddr;
+{$ENDIF}
+Begin
+  PConnect := -1;
+  Refus := False;
+  {$IFDEF OS2PC}
+  S := SockSocket(2, 1, 0);
+  If S < 0 Then Exit;
+  For K := 0 To 15 Do A[K] := 0;
+  A[0] := 16; A[1] := 2; A[2] := (Port Shr 8) And 255; A[3] := Port And 255;
+  A[4] := (Ip Shr 24) And 255; A[5] := (Ip Shr 16) And 255; A[6] := (Ip Shr 8) And 255; A[7] := Ip And 255;
+  If SockConnect(S, LongInt(@A), 16) <> 0 Then
+  Begin
+    Refus := SockErrno = 10061;
+    Dummy := SockClose(S);
+    Exit;
+  End;
+  One := 1;
+  Dummy := SockIoctl(S, $8004667E, LongInt(@One), 4);
+  {$ELSE}
+  S := fpSocket(AF_INET, SOCK_STREAM, 0);
+  If S < 0 Then Exit;
+  FillChar(A, SizeOf(A), 0);
+  A.sin_family := AF_INET; A.sin_port := htons(Port); A.sin_addr.s_addr := htonl(LongWord(Ip));
+  If fpConnect(S, @A, SizeOf(A)) <> 0 Then
+  Begin
+    Refus := SocketError = ESysECONNREFUSED;
+    fpClose(S);
+    Exit;
+  End;
+  fpFcntl(S, F_SETFL, fpFcntl(S, F_GETFL) Or O_NONBLOCK);
+  One := 0;
+  {$ENDIF}
+  PConnect := S;
 End;
 
 { ==================================================================== }
@@ -3454,6 +3512,7 @@ Var
   InMax : LongInt;                     { taille permise de l'entree }
   { etat montre par la fenetre (chaines courtes seulement) }
   CurOn : Boolean;
+  CProbe : Boolean;                    { connexion : sonde de GITSRV /STATUS }
   CurProto : String[8];
   CurSvc : String[20];
   CurRepo : String[44];
@@ -4641,6 +4700,14 @@ Var S, Cmd, Path, Nm : String; Flush : Boolean; K : LongInt;
 Begin
   InMax := CfgMaxPushMb * 1048576 + 65536;
   If Not PktRead(S, Flush) Or Flush Then Exit;
+  { sonde de GITSRV /STATUS : reponse courte, sans journal ni compteur }
+  If Copy(S, 1, 13) = 'gitsrv-status' Then
+  Begin
+    CProbe := True;
+    PktOut('gitsrv-status ok GITSRV/' + AppVer + #10);
+    OutFlush;
+    Exit;
+  End;
   K := Pos(' ', S);
   If K = 0 Then Exit;
   Cmd := Copy(S, 1, K - 1);
@@ -4969,6 +5036,13 @@ Begin
       Else If Hn = 'USER-AGENT' Then HAgent := Clean(Hv);
     End;
   End;
+  { sonde de GITSRV /STATUS : reponse courte, sans journal ni compteur }
+  If HPath = '/gitsrv-status' Then
+  Begin
+    CProbe := True;
+    HttpText(200, 'OK', 'gitsrv-status ok GITSRV/' + AppVer, '');
+    Exit;
+  End;
   { route : /, /nom.git/info/refs, /nom.git/git-upload-pack, /nom.git/git-receive-pack }
   Action := 0; Nm := '';
   If (HPath = '/') Or (HPath = '') Or (UpStr(HPath) = '/INDEX.HTML') Then Action := 1
@@ -5083,10 +5157,282 @@ Var
   SrvGitOk, SrvHttpOk : Boolean;
   NetOk : Boolean;
 
+{ ==================================================================== }
+{ Etat publie pour GITSRV /STATUS (et GITSRV /STOP)                     }
+{ ==================================================================== }
+
+{ Meme mecanisme que SSHSRV /STATUS. Chaque GITSRV qui ouvre sa fenetre
+  (ou, sous Linux, qui sert) prend une case du bloc d'etat et la tient a
+  jour une fois par seconde (minuterie de la fenetre ; sous Linux, boucle
+  du serveur) : numero de processus, etat, ports git:// et HTTP (et ceux
+  qui ecoutent vraiment), heures de lancement et de demarrage du
+  serveur, battement de coeur, connexion en cours (protocole, adresse,
+  service, depot, compte), compteurs (connexions, clones/fetch, push,
+  refus, mots de passe refuses, octets), dossier des depots, comptes,
+  options de lecture et d'envoi anonymes, message d'arret, version.
+  Jamais de mot de passe ni d'empreinte de compte. Sous OS2-Zero le bloc
+  est la memoire partagee nommee \SHAREMEM\GITSRV.STA (quatre cases) ;
+  sous Linux, le fichier GITSRV.STA du dossier des donnees. En quittant,
+  le programme libere sa case ; une case dont le processus n'existe plus
+  (programme arrete brutalement) est reprise par le suivant, et
+  GITSRV /STATUS la signale sans la croire.
+
+  GITSRV /STOP met StopReq a 1 dans la case de chaque GITSRV en cours :
+  la fenetre (minuterie) arrete alors le serveur et quitte ; sous Linux,
+  la boucle du serveur s'arrete. }
+
+Const
+  StaMagic = $53544947;       { 'GITS' }
+  StaVer = 1;
+  StaSlots = 4;
+  StaName = '\SHAREMEM\GITSRV.STA';
+  { etats d'une case }
+  StFree = 0; StStopped = 1; StListen = 2;
+  { Flags d'une case }
+  SfGit = 1; SfHttp = 2; SfAnonRead = 4; SfGitPush = 8; SfGitOn = 16; SfHttpOn = 32;
+
+Type
+  TStaSlot = Record
+    Pid, State, GitPort, HttpPort, Flags, Ip : LongInt;
+    ProcT0, SrvT0 : LongInt;        { heures (Unix, heure locale) du lancement, du demarrage du serveur }
+    Beat, BeatT : LongInt;          { dernier battement : heure Unix, tops (ms) }
+    IsBusy, CliIp, BusyMs, BusyOut : LongInt;
+    NConn, NFetch, NPush, NRefused, NAuthFail, NBytesOut, NBytesIn, NUsr : LongInt;
+    StopReq : LongInt;              { GITSRV /STOP : arret demande }
+    Proto : String[8];
+    Svc : String[20];
+    Repo : String[44];
+    User : String[32];
+    Root : String[80];
+    Msg : String[80];
+    Ver : String[8];
+  End;
+  TStaBlock = Record
+    Magic, Version, Rsv1, Rsv2 : LongInt;   { Rsv1 : taille du bloc (SizeOf) }
+    Slot : Array[0..StaSlots - 1] Of TStaSlot;
+  End;
+  PStaBlock = ^TStaBlock;
+
+Var
+  Sta : PStaBlock;            { bloc d'etat (Nil : pas publie) }
+  StaIx, StaLast, StaProcT0, StaSrvT0 : LongInt;
+  {$IFNDEF OS2PC}
+  StaLocal : TStaBlock;
+  {$ENDIF}
+
+Function MyPid : LongInt;
+Begin
+  {$IFDEF OS2PC}
+  MyPid := KGetPid;
+  {$ELSE}
+  MyPid := fpGetPid;
+  {$ENDIF}
+End;
+
+{ le processus Pid existe-t-il encore ? (OS2-Zero : liste des processus
+  du noyau, KrnTaskCtl 35 ; Nm : son nom) }
+Function PidAlive(Pid : LongInt; Var Nm : String) : Boolean;
+{$IFDEF OS2PC}
+Var PB : Array[0..63] Of LongInt; K, J : LongInt; P : PBytes;
+Begin
+  PidAlive := False; Nm := '';
+  If Pid <= 0 Then Exit;
+  For K := 0 To 63 Do
+    If KTaskCtl(35, K, LongInt(@PB), 0) = 1 Then
+      If PB[0] = Pid Then
+      Begin
+        P := @PB[8];
+        J := 0;
+        While (J < 40) And (P^[J] <> 0) Do
+        Begin
+          Nm := Nm + Chr(P^[J]);
+          Inc(J);
+        End;
+        PidAlive := True;
+        Exit;
+      End;
+End;
+{$ELSE}
+Var H, N, K : LongInt; B : Array[0..255] Of Byte;
+Begin
+  Nm := '';
+  PidAlive := (Pid > 0) And ((fpKill(Pid, 0) = 0) Or (fpGetErrno = ESysEPERM));
+  { processus termine que son parent n'a pas encore attendu (etat Z) }
+  If POpenRead('/proc/' + IStr(Pid) + '/stat', H) Then
+  Begin
+    N := PRead(H, @B, 256);
+    PClose(H);
+    For K := N - 3 DownTo 0 Do
+      If (B[K] = Ord(')')) And (B[K + 1] = 32) Then
+      Begin
+        If B[K + 2] = Ord('Z') Then PidAlive := False;
+        Break;
+      End;
+  End;
+End;
+{$ENDIF}
+
+{$IFNDEF OS2PC}
+Function StaFile : String;
+Begin
+  StaFile := DataDir + '\GITSRV.STA';
+End;
+
+{ Linux : le bloc est relu du fichier (autres instances) }
+Procedure StaLoad(Var B : TStaBlock);
+Var H, N : LongInt;
+Begin
+  FillChar(B, SizeOf(B), 0);
+  If POpenRead(StaFile, H) Then
+  Begin
+    N := PRead(H, @B, SizeOf(B));
+    PClose(H);
+    If (N <> SizeOf(B)) Or (B.Magic <> StaMagic) Or (B.Version <> StaVer) Or (B.Rsv1 <> SizeOf(B)) Then
+      FillChar(B, SizeOf(B), 0);
+  End;
+End;
+
+Procedure StaSave(Var B : TStaBlock);
+Var H : LongInt;
+Begin
+  B.Magic := StaMagic; B.Version := StaVer; B.Rsv1 := SizeOf(B);
+  If POpenWrite(StaFile, False, H) Then
+  Begin
+    Dummy := PWrite(H, @B, SizeOf(B));
+    PClose(H);
+  End;
+End;
+{$ENDIF}
+
+{ prendre une case : la sienne, une libre, ou celle d'un processus qui
+  n'existe plus }
+Procedure StaClaim;
+Var K : LongInt; Nm : String;
+Begin
+  StaIx := -1;
+  If Sta = Nil Then Exit;
+  For K := 0 To StaSlots - 1 Do
+    If Sta^.Slot[K].Pid = MyPid Then StaIx := K;
+  If StaIx < 0 Then
+    For K := 0 To StaSlots - 1 Do
+      If StaIx < 0 Then
+        If (Sta^.Slot[K].Pid = 0) Or Not PidAlive(Sta^.Slot[K].Pid, Nm) Then StaIx := K;
+  If StaIx >= 0 Then
+  Begin
+    FillChar(Sta^.Slot[StaIx], SizeOf(TStaSlot), 0);
+    Sta^.Slot[StaIx].Pid := MyPid;
+  End;
+End;
+
+{ ouvrir le bloc d'etat (programme qui va servir) }
+Procedure StaOpen;
+{$IFDEF OS2PC}
+Var Zb : TZPath;
+{$ENDIF}
+Begin
+  Sta := Nil; StaIx := -1; StaLast := PTicks - 100000;
+  StaProcT0 := NowUnix; StaSrvT0 := 0;
+  {$IFDEF OS2PC}
+  { taille du bloc : celle du record, arrondie a la page ; un bloc deja
+    cree d'une autre taille (Rsv1) n'est pas touche }
+  If DosAllocSharedMem(LongInt(@Sta), ZP(StaName, Zb), (SizeOf(TStaBlock) + 4095) And Not 4095, $13) = 0 Then
+  Begin
+    FillChar(Sta^, SizeOf(TStaBlock), 0);
+    Sta^.Rsv1 := SizeOf(TStaBlock);
+  End
+  Else If DosGetNamedSharedMem(LongInt(@Sta), ZP(StaName, Zb), 3) <> 0 Then Sta := Nil;
+  If Sta = Nil Then Exit;
+  If Sta^.Rsv1 <> SizeOf(TStaBlock) Then
+  Begin
+    Sta := Nil;
+    Exit;
+  End;
+  If (Sta^.Magic <> StaMagic) Or (Sta^.Version <> StaVer) Then FillChar(Sta^, SizeOf(TStaBlock), 0);
+  Sta^.Magic := StaMagic; Sta^.Version := StaVer; Sta^.Rsv1 := SizeOf(TStaBlock);
+  {$ELSE}
+  Sta := @StaLocal;
+  StaLoad(StaLocal);
+  {$ENDIF}
+  StaClaim;
+End;
+
+{ mettre la case a jour (au plus une fois par seconde sauf Force) ; rend
+  Vrai si GITSRV /STOP a demande l'arret }
+Function StaSync(Force : Boolean) : Boolean;
+Var F : LongInt;
+Begin
+  StaSync := False;
+  If Sta = Nil Then Exit;
+  If (Not Force) And (PTicks - StaLast < 1000) And (PTicks - StaLast >= 0) Then Exit;
+  StaLast := PTicks;
+  {$IFNDEF OS2PC}
+  StaLoad(StaLocal);
+  {$ENDIF}
+  If (StaIx < 0) Or (Sta^.Slot[StaIx].Pid <> MyPid) Then StaClaim;
+  If StaIx < 0 Then Exit;
+  If SrvRun And (SrvGitOk Or SrvHttpOk) Then
+  Begin
+    If StaSrvT0 = 0 Then StaSrvT0 := NowUnix;
+  End
+  Else StaSrvT0 := 0;
+  F := 0;
+  If SrvRun And SrvGitOk Then F := F Or SfGit;
+  If SrvRun And SrvHttpOk Then F := F Or SfHttp;
+  If CfgAnonRead Then F := F Or SfAnonRead;
+  If CfgGitPush Then F := F Or SfGitPush;
+  If CfgGitOn Then F := F Or SfGitOn;
+  If CfgHttpOn Then F := F Or SfHttpOn;
+  With Sta^.Slot[StaIx] Do
+  Begin
+    StaSync := StopReq <> 0;
+    Pid := MyPid;
+    If SrvRun And (SrvGitOk Or SrvHttpOk) Then State := StListen Else State := StStopped;
+    GitPort := SrvGitPort; HttpPort := SrvHttpPort; Flags := F; Ip := MyIpAddr;
+    ProcT0 := StaProcT0; SrvT0 := StaSrvT0;
+    Beat := NowUnix; BeatT := PTicks;
+    IsBusy := Ord(CurOn And Not CProbe);
+    If IsBusy <> 0 Then
+    Begin
+      CliIp := CIp; BusyMs := PTicks - CurT0; BusyOut := CurOut;
+      Proto := CurProto; Svc := CurSvc; Repo := CurRepo; User := CurUser;
+    End
+    Else
+    Begin
+      CliIp := 0; BusyMs := 0; BusyOut := 0;
+      Proto := ''; Svc := ''; Repo := ''; User := '';
+    End;
+    NConn := StatConn; NFetch := StatFetch; NPush := StatPush; NRefused := StatRefused;
+    NAuthFail := StatAuthFail; NBytesOut := StatBytesOut; NBytesIn := StatBytesIn; NUsr := NUsers;
+    Root := Copy(CfgRoot, 1, 80);
+    Msg := Copy(SrvMsg, 1, 80);
+    Ver := AppVer;
+  End;
+  {$IFNDEF OS2PC}
+  StaSave(StaLocal);
+  {$ENDIF}
+End;
+
+{ fin du programme : liberer la case }
+Procedure StaDone;
+Begin
+  If Sta = Nil Then Exit;
+  {$IFNDEF OS2PC}
+  StaLoad(StaLocal);
+  {$ENDIF}
+  If (StaIx >= 0) And (Sta^.Slot[StaIx].Pid = MyPid) Then
+    FillChar(Sta^.Slot[StaIx], SizeOf(TStaSlot), 0);
+  {$IFNDEF OS2PC}
+  StaSave(StaLocal);
+  {$ENDIF}
+  Sta := Nil;
+End;
+
 Procedure Serve(S, Ip : LongInt; IsHttp : Boolean);
+Var BOut, BIn : LongInt;
 Begin
   RandStir(Ip);
   Inc(StatConn);
+  CProbe := False; BOut := StatBytesOut; BIn := StatBytesIn;
   CSock := S; CIp := Ip; CDead := False; CLast := PTicks; CHttp := False;
   Inb.N := 0; InP := 0; Outb.N := 0; BufOom := False;
   CurUser := ''; CurRepo := ''; CurSvc := ''; CurIn := 0; CurOut := 0; CurT0 := PTicks;
@@ -5095,7 +5441,14 @@ Begin
   If IsHttp Then HttpSession Else GitSession;
   If Not CDead Then OutFlush;
   CloseRepo;
+  { sonde de GITSRV /STATUS : ne compte pas }
+  If CProbe Then
+  Begin
+    Dec(StatConn);
+    StatBytesOut := BOut; StatBytesIn := BIn;
+  End;
   CurOn := False;
+  CProbe := False;
   If (CurRepo <> '') And (CurSvc <> '') Then
     RecAdd(IpStr(Ip) + ' ' + CurProto + ' ' + CurRepo + ' ' + Copy(CurSvc, 5, 12));
   { gros tampons rendus a la memoire }
@@ -5142,6 +5495,14 @@ Begin
     Copy('HTTP port ' + IStr(SrvHttpPort), 1, 40 * Ord(LH >= 0)) + ' ; d'#130'p'#147'ts dans ' + CfgRoot + '.');
   While Not SrvStop Do
   Begin
+    {$IFNDEF OS2PC}
+    { Linux : case du bloc d'etat (GITSRV /STATUS) ; GITSRV /STOP }
+    If StaSync(False) Then
+    Begin
+      LogMsg('Arr'#136't demand'#130' par GITSRV /STOP.');
+      SrvStop := True;
+    End;
+    {$ENDIF}
     R := PWait2(LG, LH, 250);
     If (R And 1) <> 0 Then
     Begin
@@ -5165,6 +5526,468 @@ Begin
   PSockClose(LG); PSockClose(LH);
   SrvRun := False; SrvGitOk := False; SrvHttpOk := False;
   LogMsg('Serveur arr'#136't'#130'.');
+End;
+
+{ ==================================================================== }
+{ GITSRV /STATUS : un GITSRV tourne-t-il, et sert-il les depots ?        }
+{ ==================================================================== }
+
+{ GITSRV /STATUS n'ouvre ni fenetre ni serveur (comme SSHSRV /STATUS).
+  Il lit le bloc d'etat (\SHAREMEM\GITSRV.STA ; Linux : GITSRV.STA du
+  dossier des donnees), verifie que chaque processus inscrit existe
+  encore (OS2-Zero : liste des processus du noyau, KrnTaskCtl 35 ; un
+  GITSRV sans case est trouve aussi par cette liste), puis sonde le
+  service sur 127.0.0.1 :
+    - git:// : la ligne pkt-line "gitsrv-status" ; le serveur repond
+      "gitsrv-status ok GITSRV/version" et ferme ;
+    - HTTP : GET /gitsrv-status ; le serveur repond 200 et le meme
+      texte.
+  Ces deux sondes ne comptent pas comme des connexions et n'ecrivent
+  rien au journal. Le serveur sert une connexion a la fois : occupe par
+  un clone ou un push, il ne repond a la sonde qu'apres (4 s d'attente
+  par port) ; /STATUS le dit et compte le serveur comme en service. Les
+  depots servis sont relus dans le dossier des depots de l'instance.
+
+  Code de sortie (IF ERRORLEVEL dans un .CMD) :
+    0  en service : un GITSRV tourne et au moins un de ses ports (git://
+       ou HTTP) repond ;
+    1  GITSRV tourne mais ne fournit pas le service : serveur arrete
+       (Serveur -> Demarrer), ports deja pris, TCP/IP absent, ou les
+       ports ne repondent pas ;
+    2  aucun GITSRV en cours d'execution (une case orpheline, laissee par
+       un programme arrete brutalement, est signalee).
+
+  GITSRV /STOP demande l'arret a chaque GITSRV en cours (case du bloc
+  d'etat) et attend leur fin (15 s au plus) : 0 arretes, 1 pas arretes
+  a temps, 2 aucun GITSRV en cours. }
+
+Var
+  StaCode : LongInt;          { code de sortie de /STATUS et /STOP }
+
+{$IFNDEF OS2PC}
+Function Plain850(C : LongInt) : LongInt;
+Begin
+  Case C Of
+    130, 136, 137, 138 : Plain850 := Ord('e');
+    131, 132, 133, 134 : Plain850 := Ord('a');
+    135 : Plain850 := Ord('c');
+    139, 140, 141 : Plain850 := Ord('i');
+    147, 148, 149 : Plain850 := Ord('o');
+    150, 151 : Plain850 := Ord('u');
+    144, 210 : Plain850 := Ord('E');
+    183 : Plain850 := Ord('A');
+    128 : Plain850 := Ord('C');
+  Else
+    Plain850 := C;
+  End;
+End;
+{$ENDIF}
+
+{ ligne de /STATUS : page de code 850 sous OS2-Zero, sans accents sous
+  Linux }
+Procedure SOut(S : String);
+Var K : LongInt;
+Begin
+  {$IFNDEF OS2PC}
+  For K := 1 To Length(S) Do S[K] := Chr(Plain850(Ord(S[K])));
+  {$ELSE}
+  K := 0;
+  {$ENDIF}
+  WriteLn(S);
+End;
+
+Function StaDate(T : LongInt) : String;
+Var Y, Mo, D, H, Mi, S, Wd, Days, Z_, Era, Doe, Yoe, Doy, Mp : LongInt;
+Begin
+  If T <= 0 Then
+  Begin
+    StaDate := '?';
+    Exit;
+  End;
+  { heure Unix -> date (calcul civil) }
+  Days := T Div 86400;
+  T := T Mod 86400;
+  H := T Div 3600; Mi := (T Div 60) Mod 60; S := T Mod 60;
+  Wd := (Days + 4) Mod 7;
+  Z_ := Days + 719468;
+  Era := Z_ Div 146097;
+  Doe := Z_ - Era * 146097;
+  Yoe := (Doe - Doe Div 1460 + Doe Div 36524 - Doe Div 146096) Div 365;
+  Y := Yoe + Era * 400;
+  Doy := Doe - (365 * Yoe + Yoe Div 4 - Yoe Div 100);
+  Mp := (5 * Doy + 2) Div 153;
+  D := Doy - (153 * Mp + 2) Div 5 + 1;
+  If Mp < 10 Then Mo := Mp + 3 Else Mo := Mp - 9;
+  If Mo <= 2 Then Inc(Y);
+  If Wd < 0 Then Wd := 0;
+  StaDate := IStr(Y) + '-' + Pad2(Mo) + '-' + Pad2(D) + ' ' + Pad2(H) + ':' + Pad2(Mi) + ':' + Pad2(S);
+End;
+
+Function StaDur(S : LongInt) : String;
+Begin
+  If S < 0 Then S := 0;
+  If S < 60 Then StaDur := IStr(S) + ' s'
+  Else If S < 3600 Then StaDur := IStr(S Div 60) + ' min ' + IStr(S Mod 60) + ' s'
+  Else If S < 86400 Then StaDur := IStr(S Div 3600) + ' h ' + IStr((S Div 60) Mod 60) + ' min'
+  Else StaDur := IStr(S Div 86400) + ' j ' + IStr((S Div 3600) Mod 24) + ' h';
+End;
+
+Function StaOct(N : LongInt) : String;
+Begin
+  If N < 10240 Then StaOct := IStr(N) + ' octets'
+  Else If N < 10485760 Then StaOct := IStr(N Div 1024) + ' Ko'
+  Else StaOct := IStr(N Div 1048576) + ' Mo';
+End;
+
+Function OuiNon(B : Boolean) : String;
+Begin
+  If B Then OuiNon := 'oui' Else OuiNon := 'non';
+End;
+
+{ sonde d'un port (127.0.0.1) : 0 reponse de GITSRV (Ban : sa version),
+  1 connexion refusee, 2 connexion acceptee mais rien recu en 4 s,
+  3 fermee sans reponse, 4 TCP/IP indisponible, 5 pas de reponse a la
+  connexion, 6 reponse qui n'est pas de GITSRV ; IsHttp : sonde HTTP
+  (GET /gitsrv-status), sinon git:// (pkt-line gitsrv-status) ; Ms :
+  duree }
+Function StaProbePort(Port : LongInt; IsHttp : Boolean; Var Ban : String; Var Ms : LongInt) : LongInt;
+Var S, T0, R, K, N : LongInt; Refus, Fin : Boolean; B : Array[0..255] Of Byte; L : String;
+Begin
+  Ban := ''; Ms := 0;
+  If Not NetOk Then NetOk := PNetInit;
+  If Not NetOk Then
+  Begin
+    StaProbePort := 4;
+    Exit;
+  End;
+  T0 := PTicks;
+  S := PConnect($7F000001, Port, Refus);
+  If S < 0 Then
+  Begin
+    If Refus Then StaProbePort := 1 Else StaProbePort := 5;
+    Ms := PTicks - T0;
+    Exit;
+  End;
+  If IsHttp Then
+    L := 'GET /gitsrv-status HTTP/1.0' + Crlf + 'Host: 127.0.0.1' + Crlf + 'User-Agent: gitsrv-status' + Crlf + Crlf
+  Else L := '0012gitsrv-status'#10;
+  Dummy := PSend(S, @L[1], Length(L));
+  { la reponse, jusqu'a la fermeture par le serveur (4 s au plus) }
+  N := 0; Fin := False;
+  Repeat
+    If PWait(S, False, 250) Then
+    Begin
+      K := PRecv(S, @B[N], 255 - N);
+      If K > 0 Then N := N + K
+      Else If K <> -1 Then Fin := True;
+    End;
+  Until Fin Or (N >= 255) Or (PTicks - T0 > 4000);
+  PSockClose(S);
+  Ms := PTicks - T0;
+  L := '';
+  For K := 0 To N - 1 Do L := L + Chr(B[K]);
+  K := Pos('gitsrv-status ok ', L);
+  If K > 0 Then
+  Begin
+    R := 0;
+    Ban := Copy(L, K + 17, 40);
+    K := 1;
+    While (K <= Length(Ban)) And (Ban[K] > ' ') Do Inc(K);
+    Ban := Clean(Copy(Ban, 1, K - 1));
+  End
+  Else If N > 0 Then
+  Begin
+    R := 6;
+    { premiere ligne (HTTP) ou ligne pkt-line (git://) }
+    K := Pos(#10, L);
+    If K > 0 Then L := Copy(L, 1, K - 1);
+    If (Not IsHttp) And (Length(L) > 4) Then L := Copy(L, 5, 255);
+    Ban := Clean(L);
+  End
+  Else If Fin Then R := 3
+  Else R := 2;
+  StaProbePort := R;
+End;
+
+Function StaProbeText(R, Port : LongInt; Ban : String; Ms : LongInt) : String;
+Var S : String;
+Begin
+  Case R Of
+    0 : S := 'r'#130'pond (' + Ban + '), ' + IStr(Ms) + ' ms';
+    1 : S := 'connexion refus'#130'e (personne n'''#130'coute sur le port ' + IStr(Port) + ')';
+    2 : S := 'connexion accept'#130'e, mais aucune r'#130'ponse en 4 s';
+    3 : S := 'connexion ferm'#130'e sans r'#130'ponse';
+    4 : S := 'TCP/IP indisponible : sonde impossible';
+    5 : S := 'pas de r'#130'ponse '#133' la connexion (port ' + IStr(Port) + ')';
+    6 : S := 'r'#130'ponse qui n''est pas de GITSRV : ' + Copy(Ban, 1, 40);
+  Else
+    S := '?';
+  End;
+  StaProbeText := S;
+End;
+
+{ bloc d'etat lu par /STATUS et /STOP (Nil : absent ou illisible) }
+Function StaPeek(Rw : Boolean) : PStaBlock;
+Var B : PStaBlock; Fl : LongInt;
+{$IFDEF OS2PC}
+    Zb : TZPath;
+{$ENDIF}
+Begin
+  B := Nil;
+  {$IFDEF OS2PC}
+  If Rw Then Fl := 3 Else Fl := 1;
+  If DosGetNamedSharedMem(LongInt(@B), ZP(StaName, Zb), Fl) <> 0 Then B := Nil;
+  {$ELSE}
+  StaLoad(StaLocal);
+  B := @StaLocal;
+  Fl := Ord(Rw);
+  {$ENDIF}
+  If B <> Nil Then
+    If (B^.Magic <> StaMagic) Or (B^.Version <> StaVer) Or (B^.Rsv1 <> SizeOf(TStaBlock)) Then B := Nil;
+  StaPeek := B;
+End;
+
+{ la case K est-elle celle d'un GITSRV vivant ? }
+Function SlotAlive(B : PStaBlock; K : LongInt) : Boolean;
+Var Nm : String;
+Begin
+  SlotAlive := False;
+  If B = Nil Then Exit;
+  If (B^.Slot[K].Pid <> 0) And (B^.Slot[K].Pid <> MyPid) Then
+    If PidAlive(B^.Slot[K].Pid, Nm) Then
+      { numero repris par un autre programme : pas GITSRV }
+      SlotAlive := (Nm = '') Or (Pos('GITSRV', UpStr(Nm)) > 0);
+End;
+
+{ texte d'une ligne de sonde ; Ok : le port repond }
+Function StaPortLine(Lbl : String; Port : LongInt; IsHttp, Listening, Enabled, Busy : Boolean;
+  Var Ok : Boolean) : String;
+Var R, Ms : LongInt; Ban, S : String;
+Begin
+  S := Lbl + 'port ' + IStr(Port) + ' : ';
+  If Not Enabled Then S := S + 'd'#130'sactiv'#130' (Serveur -> Param'#138'tres)'
+  Else If Not Listening Then S := S + 'pas d'''#130'coute (port d'#130'j'#133' pris ?)'
+  Else
+  Begin
+    R := StaProbePort(Port, IsHttp, Ban, Ms);
+    If R = 0 Then Ok := True;
+    S := S + StaProbeText(R, Port, Ban, Ms);
+    If (R = 2) And Busy Then S := S + ' (occup'#130')';
+  End;
+  StaPortLine := S;
+End;
+
+Procedure StatusCmd;
+Var K, J, NAlive, NOk, NOther, Now_ : LongInt;
+    Nm, S, OldRoot, LG, LH : String; B : PStaBlock; Ok : Boolean;
+    Alive : Array[0..StaSlots - 1] Of Boolean;
+    {$IFDEF OS2PC}
+    PB : Array[0..63] Of LongInt; P : PBytes; Known : Boolean;
+    {$ENDIF}
+Begin
+  SOut('GITSRV ' + AppVer + ' /STATUS - Serveur Git d''OS2-Zero');
+  SOut('');
+  Now_ := NowUnix;
+  NAlive := 0; NOk := 0; NOther := 0;
+  B := StaPeek(False);
+  For K := 0 To StaSlots - 1 Do Alive[K] := SlotAlive(B, K);
+  { instances inscrites }
+  If B <> Nil Then
+    For K := 0 To StaSlots - 1 Do
+      If Alive[K] Then
+      With B^.Slot[K] Do
+      Begin
+        Inc(NAlive);
+        SOut('Instance ' + IStr(NAlive) + ' : processus GITSRV.EXE, PID ' + IStr(Pid) + ', lanc'#130' le ' +
+             StaDate(ProcT0));
+        Ok := False;
+        If State = StListen Then
+        Begin
+          LG := StaPortLine('  Sonde git:// : ', GitPort, False, (Flags And SfGit) <> 0, (Flags And SfGitOn) <> 0,
+            IsBusy <> 0, Ok);
+          LH := StaPortLine('  Sonde HTTP   : ', HttpPort, True, (Flags And SfHttp) <> 0, (Flags And SfHttpOn) <> 0,
+            IsBusy <> 0, Ok);
+          If Ok Or (IsBusy <> 0) Then
+          Begin
+            Inc(NOk);
+            If Ok Then SOut('  '#144'tat         : EN SERVICE (le serveur Git r'#130'pond)')
+            Else SOut('  '#144'tat         : EN SERVICE, OCCUP'#144' (une connexion '#133' la fois)');
+          End
+          Else SOut('  '#144'tat         : en '#130'coute, mais LE SERVICE NE R'#144'POND PAS');
+          SOut(LG);
+          SOut(LH);
+          S := '  Adresses     : ';
+          If (Flags And SfGit) <> 0 Then S := S + 'git://' + IpStr(Ip) + ':' + IStr(GitPort) + '/nom.git  ';
+          If (Flags And SfHttp) <> 0 Then S := S + 'http://' + IpStr(Ip) + ':' + IStr(HttpPort) + '/nom.git';
+          SOut(S);
+          If SrvT0 > 0 Then
+            SOut('  Depuis       : ' + StaDate(SrvT0) + ' (' + StaDur(Now_ - SrvT0) + ')');
+          If IsBusy <> 0 Then
+          Begin
+            S := '  Connexion    : 1 en cours : ' + Proto + ' ' + IpStr(CliIp) + ' ' + Svc + ' ' + Repo;
+            If User <> '' Then S := S + ' (' + User + ')';
+            SOut(S);
+            SOut('                 depuis ' + StaDur(BusyMs Div 1000) + ', ' + StaOct(BusyOut) + ' envoy'#130's');
+          End
+          Else SOut('  Connexion    : aucune en cours (en attente d''un client)');
+        End
+        Else
+        Begin
+          SOut('  '#144'tat         : SERVEUR ARR'#210'T'#144' (fen'#136'tre ouverte : Serveur -> D'#130'marrer)');
+          If Msg <> '' Then SOut('  Raison       : ' + Msg);
+          SOut('  Ports pr'#130'vus : git:// ' + IStr(GitPort) + ', HTTP ' + IStr(HttpPort));
+        End;
+        SOut('  Connexions   : ' + IStr(NConn) + ' ; clones/fetch : ' + IStr(NFetch) + ' ; push : ' + IStr(NPush));
+        SOut('  Refus        : ' + IStr(NRefused) + ' ; mots de passe refus'#130's : ' + IStr(NAuthFail));
+        SOut('  Octets       : ' + StaOct(NBytesOut) + ' envoy'#130's, ' + StaOct(NBytesIn) + ' re'#135'us');
+        { depots servis : relus dans le dossier de l'instance }
+        OldRoot := CfgRoot;
+        CfgRoot := Root;
+        RepoScan(SrvRepos);
+        CfgRoot := OldRoot;
+        SOut('  D'#130'p'#147'ts       : ' + IStr(SrvRepos.N) + ' dans ' + Root);
+        For J := 0 To SrvRepos.N - 1 Do
+          If J < 8 Then
+            SOut('                 ' + SrvRepos.Nm[J] + '.git  ' + IStr(SrvRepos.Br[J]) + ' branche(s), ' +
+                 IStr(SrvRepos.Tg[J]) + ' '#130'tiquette(s)')
+          Else If J = 8 Then SOut('                 ... et ' + IStr(SrvRepos.N - 8) + ' autre(s) (GITSRV /LIST)');
+        S := '  Comptes      : ' + IStr(NUsr) + ' ; lecture anonyme : ' + OuiNon((Flags And SfAnonRead) <> 0) +
+             ' ; envoi anonyme par git:// : ' + OuiNon((Flags And SfGitPush) <> 0);
+        SOut(S);
+        If NUsr = 0 Then SOut('                 (aucun compte : envoi (push) par HTTP impossible)');
+        SOut('  Version      : ' + Ver + ' ; dernier signe de vie il y a ' + StaDur(Now_ - Beat));
+        If (PTicks - BeatT > 15000) And (PTicks - BeatT >= 0) Then
+          SOut('  Attention    : aucun battement depuis ' + StaDur((PTicks - BeatT) Div 1000) +
+               ' (programme bloqu'#130' ?)');
+        SOut('');
+      End;
+  {$IFDEF OS2PC}
+  { GITSRV sans case (bloc d'etat absent) }
+  For K := 0 To 63 Do
+    If KTaskCtl(35, K, LongInt(@PB), 0) = 1 Then
+      If PB[0] <> MyPid Then
+      Begin
+        P := @PB[8];
+        Nm := '';
+        J := 0;
+        While (J < 40) And (P^[J] <> 0) Do
+        Begin
+          Nm := Nm + Chr(P^[J]);
+          Inc(J);
+        End;
+        If Pos('GITSRV', UpStr(Nm)) > 0 Then
+        Begin
+          Known := False;
+          If B <> Nil Then
+            For J := 0 To StaSlots - 1 Do
+              If Alive[J] And (B^.Slot[J].Pid = PB[0]) Then Known := True;
+          If Not Known Then
+          Begin
+            Inc(NOther);
+            SOut('Processus ' + Nm + ', PID ' + IStr(PB[0]) + ' : GITSRV sans bloc d'''#130'tat ;');
+            SOut('  sonde des ports de GITSRV.CFG :');
+            Ok := False;
+            SOut(StaPortLine('  Sonde git:// : ', CfgGitPort, False, True, CfgGitOn, False, Ok));
+            SOut(StaPortLine('  Sonde HTTP   : ', CfgHttpPort, True, True, CfgHttpOn, False, Ok));
+            If Ok Then Inc(NOk);
+            SOut('');
+          End;
+        End;
+      End;
+  {$ELSE}
+  J := 0;
+  {$ENDIF}
+  { cases orphelines (programme arrete sans liberer sa case) }
+  If B <> Nil Then
+    For K := 0 To StaSlots - 1 Do
+      If (B^.Slot[K].Pid <> 0) And (B^.Slot[K].Pid <> MyPid) And Not Alive[K] Then
+      Begin
+        SOut('Note : GITSRV (PID ' + IStr(B^.Slot[K].Pid) + ') s''est arr'#136't'#130' sans se fermer');
+        SOut('  (case orpheline) ;');
+        SOut('  dernier signe de vie le ' + StaDate(B^.Slot[K].Beat) + '.');
+      End;
+  If NAlive + NOther = 0 Then
+  Begin
+    SOut('GITSRV n''est pas en cours d''ex'#130'cution : aucun serveur Git d''OS2-Zero.');
+    SOut('  (GITSRV /START le d'#130'marre ; dans la fen'#136'tre, Options -> D'#130'marrer avec');
+    SOut('  OS/2 ajoute la ligne RUN= '#133' CONFIG.SYS)');
+    { autre programme sur les ports configures ? }
+    K := StaProbePort(CfgGitPort, False, S, J);
+    If (K = 0) Or (K = 6) Then
+      SOut('  Le port ' + IStr(CfgGitPort) + ' r'#130'pond pourtant (autre programme) : ' + Copy(S, 1, 40));
+    K := StaProbePort(CfgHttpPort, True, S, J);
+    If (K = 0) Or (K = 6) Then
+      SOut('  Le port ' + IStr(CfgHttpPort) + ' r'#130'pond pourtant (autre programme) : ' + Copy(S, 1, 40));
+    StaCode := 2;
+    SOut('');
+  End
+  Else If NOk > 0 Then StaCode := 0
+  Else StaCode := 1;
+  Case StaCode Of
+    0 : SOut('R'#130'sultat : EN SERVICE (code de sortie 0)');
+    1 : SOut('R'#130'sultat : GITSRV EN COURS, SANS SERVICE GIT (code de sortie 1)');
+  Else
+    SOut('R'#130'sultat : PAS EN COURS (code de sortie 2)');
+  End;
+End;
+
+{ GITSRV /STOP : demander l'arret a chaque GITSRV en cours }
+Procedure StopCmd;
+Var K, N, T0 : LongInt; B : PStaBlock; Pids : Array[0..StaSlots - 1] Of LongInt; Left : Boolean; Nm : String;
+Begin
+  B := StaPeek(True);
+  N := 0;
+  For K := 0 To StaSlots - 1 Do
+  Begin
+    Pids[K] := 0;
+    If SlotAlive(B, K) Then
+    Begin
+      Pids[K] := B^.Slot[K].Pid;
+      B^.Slot[K].StopReq := 1;
+      Inc(N);
+    End;
+  End;
+  If N = 0 Then
+  Begin
+    SOut('GITSRV n''est pas en cours d''ex'#130'cution (rien '#133' arr'#136'ter).');
+    StaCode := 2;
+    Exit;
+  End;
+  {$IFNDEF OS2PC}
+  StaSave(StaLocal);
+  {$ENDIF}
+  SOut('Arr'#136't du serveur Git demand'#130' (' + IStr(N) + ' instance(s)) ...');
+  T0 := PTicks;
+  Repeat
+    PSleep(500);
+    Left := False;
+    For K := 0 To StaSlots - 1 Do
+      If Pids[K] <> 0 Then
+        If PidAlive(Pids[K], Nm) Then Left := True Else Pids[K] := 0;
+    {$IFNDEF OS2PC}
+    { Linux : la demande a pu etre ecrasee par une mise a jour du serveur }
+    If Left Then
+    Begin
+      B := StaPeek(True);
+      If B <> Nil Then
+      Begin
+        For K := 0 To StaSlots - 1 Do
+          If (Pids[K] <> 0) And (B^.Slot[K].Pid = Pids[K]) Then B^.Slot[K].StopReq := 1;
+        StaSave(StaLocal);
+      End;
+    End;
+    {$ENDIF}
+  Until (Not Left) Or (PTicks - T0 > 15000);
+  If Left Then
+  Begin
+    SOut('Le serveur Git ne s''est pas arr'#136't'#130' en 15 s (bo'#140'te de dialogue ouverte ?).');
+    StaCode := 1;
+  End
+  Else
+  Begin
+    SOut('Serveur Git arr'#136't'#130'.');
+    StaCode := 0;
+  End;
 End;
 
 { ==================================================================== }
@@ -5242,6 +6065,13 @@ Begin
   WriteLn('  GITSRV /ADDUSER:nom /PASSWORD:motdepasse   creer ou changer un compte (push)');
   WriteLn('  GITSRV /DELUSER:nom    supprimer un compte');
   WriteLn('  GITSRV /SELFTEST       essais des algorithmes');
+  WriteLn('  GITSRV /STATUS         un GITSRV tourne-t-il et sert-il les depots ? (PID, ports');
+  WriteLn('                         git:// et HTTP sondes, depuis quand, connexion en cours,');
+  WriteLn('                         compteurs, depots servis, comptes) ; code de sortie 0 en');
+  WriteLn('                         service, 1 en cours sans service, 2 pas en cours');
+  WriteLn('                         (aussi -STATUS, --status)');
+  WriteLn('  GITSRV /STOP           arreter le GITSRV en cours (serveur et fenetre) ; code 0');
+  WriteLn('                         arrete, 1 pas arrete en 15 s, 2 pas en cours');
   WriteLn('  GITSRV /?              cette aide');
   WriteLn;
   WriteLn('Cloner : git clone git://adresse/nom.git ou git clone http://adresse:8080/nom.git');
@@ -5250,7 +6080,7 @@ End;
 
 Var
   OptStart, OptMin, OptQuit : Boolean;
-  OptPort, OptHttpPort : LongInt;
+  OptPort, OptHttpPort, OptExit : LongInt;
 
 Function ArgVal(A : String; P : LongInt; Var K : LongInt) : String;
 Var V : String;
@@ -5282,7 +6112,7 @@ End;
 Procedure ParseArgs;
 Var K, Act : LongInt; A, U, Nm, Pw, R : String;
 Begin
-  OptStart := False; OptMin := False; OptQuit := False; OptPort := 0; OptHttpPort := 0;
+  OptStart := False; OptMin := False; OptQuit := False; OptPort := 0; OptHttpPort := 0; OptExit := 0;
   Act := 0; Nm := ''; Pw := '';
   K := 0;
   While K < ParamCount Do
@@ -5320,6 +6150,20 @@ Begin
       Act := 2; Nm := ArgVal(A, 10, K);
     End
     Else If Copy(U, 1, 10) = '/PASSWORD:' Then Pw := ArgVal(A, 11, K)
+    Else If (U = '/STATUS') Or (U = '-STATUS') Or (U = '--STATUS') Then
+    Begin
+      StatusCmd;
+      OptExit := StaCode;
+      OptQuit := True;
+      Exit;
+    End
+    Else If (U = '/STOP') Or (U = '-STOP') Or (U = '--STOP') Then
+    Begin
+      StopCmd;
+      OptExit := StaCode;
+      OptQuit := True;
+      Exit;
+    End
     Else If U = '/SELFTEST' Then
     Begin
       SelfTest;
@@ -6834,7 +7678,9 @@ Begin
   HelpAdd('4. Sur un autre ordinateur : git clone http://adresse:' + IStr(SrvHttpPort) + '/nom.git, ');
   HelpAdd('ou git clone git://adresse/nom.git ; git push demande le compte et le mot de passe.'#10#10);
   HelpAdd('Fichier -> Informations de connexion donne les commandes exactes. Journal : ' + DataDir + '\GITSRV.LOG ; ');
-  HelpAdd('param'#138'tres de la ligne de commande : GITSRV /?.');
+  HelpAdd('param'#138'tres de la ligne de commande : GITSRV /?.'#10#10);
+  HelpAdd('GITSRV /STATUS (ligne de commande) dit si un Serveur Git tourne et s''il r'#130'pond (code 0 en ');
+  HelpAdd('service, 1 en cours sans service, 2 pas en cours) ; GITSRV /STOP l''arr'#136'te.');
   HelpShow('Aide - Serveur Git');
 End;
 
@@ -6854,6 +7700,9 @@ Begin
   HelpShow('Protocole Git');
 End;
 
+Var
+  StaStopping : Boolean;       { GITSRV /STOP recu }
+
 Function MainProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
 Var Fs, Vk : LongInt;
 Begin
@@ -6861,6 +7710,16 @@ Begin
   Case Msg Of
     WM_PAINT : PaintMain(H);
     WM_TIMER :
+      Begin
+      { case du bloc d'etat (GITSRV /STATUS) ; GITSRV /STOP : arreter le
+        serveur et quitter (pas pendant une boite de message) }
+      If StaSync(False) And (InBox = 0) And Not StaStopping Then
+      Begin
+        StaStopping := True;
+        LogMsg('Arr'#136't demand'#130' par GITSRV /STOP.');
+        StopServer;
+        Dummy := WinPostMsg(H, WM_QUIT, 0, 0);
+      End;
       { boite ou schemas ouverts : rien a rafraichir (sinon PM redessine
         sans arret) }
       If (ArFrame = 0) And (DlgFr = 0) And (InBox = 0) Then
@@ -6873,6 +7732,7 @@ Begin
         End;
         MenuState;
         Dummy := WinInvalidateRect(H, 0, 0);
+      End;
       End;
     WM_SIZE : Dummy := WinInvalidateRect(H, 0, 0);
     WM_CHAR :
@@ -7021,12 +7881,17 @@ Begin
   If OptMin Then Dummy := WinSetWindowPos(MainFr, HWND_TOP, 0, 0, 0, 0, SWP_MINIMIZE Or SWP_SHOW);
   AutoOn := AutoStartOn;
   NetOk := PNetInit;
+  { case du bloc d'etat (GITSRV /STATUS, GITSRV /STOP) }
+  StaStopping := False;
+  StaOpen;
+  Dummy := Ord(StaSync(True));
   RepoScan(WinRepos);
   Dummy := WinStartTimer(Hab, MainCl, 1, 1000);
   If OptStart Then StartServer;
   MenuState;
   While WinGetMsg(Hab, LongInt(@Qmsg), 0, 0, 0) <> 0 Do Dummy := WinDispatchMsg(Hab, LongInt(@Qmsg));
   StopServer;
+  StaDone;
 End;
 
 { lance par CONFIG.SYS (RUN=) : attendre que Presentation Manager et le
@@ -7049,7 +7914,7 @@ End;
 BEGIN
   CoreInit;
   ParseArgs;
-  If OptQuit Then Halt(0);
+  If OptQuit Then Halt(OptExit);
   SrvGitPort := CfgGitPort; SrvHttpPort := CfgHttpPort;
   If OptPort > 0 Then SrvGitPort := OptPort;
   If OptHttpPort > 0 Then SrvHttpPort := OptHttpPort;
@@ -7060,7 +7925,9 @@ BEGIN
   RunWindow;
   Dummy := 0;
   {$ELSE}
+  StaOpen;
   ServerLoop;
+  StaDone;
   If SrvMsg <> '' Then WriteLn('GITSRV : ', SrvMsg);
   {$ENDIF}
 END.

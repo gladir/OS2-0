@@ -10306,3 +10306,24 @@ Modes de mesure (sans fenetre, resultats sur COM1, graine 12345 sauf
   WINTER /BENCH[:n]    ceremonie et 12 epreuves, n pas chacune (150)
   VOITURE /BENCH:n     n images, l'ordinateur au volant
                        (VOITURE /BENCH seul : cadence dans la fenetre)
+
+Serveur Git : GITSRV /STATUS et GITSRV /STOP (demande 299)
+----------------------------------------------------------
+GITSRV n'avait pas de parametre /STATUS. GITSRV /STATUS (ou -STATUS,
+--status) dit maintenant, comme SSHSRV /STATUS, sans ouvrir de fenetre,
+si un Serveur Git tourne et s'il sert les depots : PID et heure de
+lancement, etat, sondes des ports git:// (pkt-line "gitsrv-status") et
+HTTP (GET /gitsrv-status) sur 127.0.0.1 avec leur delai, adresses a
+donner aux clients, depuis quand le serveur sert, connexion en cours,
+compteurs (connexions, clones/fetch, push, refus, mots de passe refuses,
+octets), depots servis avec leurs branches et etiquettes, comptes,
+lecture et envoi anonymes, version et dernier signe de vie. Code de
+sortie (IF ERRORLEVEL) : 0 en service, 1 GITSRV en cours sans service
+(serveur arrete, ports pris, TCP/IP absent), 2 pas en cours. Les sondes
+ne comptent pas comme des connexions et n'ecrivent rien au journal.
+Chaque GITSRV tient a jour une case de la memoire partagee
+\SHAREMEM\GITSRV.STA (sous Linux, le fichier GITSRV.STA) ; une case
+dont le processus a disparu est signalee comme orpheline.
+GITSRV /STOP arrete le GITSRV en cours (serveur et fenetre, par exemple
+celui de la ligne RUN= de CONFIG.SYS) : code 0 arrete, 1 pas arrete en
+15 s, 2 pas en cours.
