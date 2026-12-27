@@ -103,6 +103,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Zero CodeView (dossier Developer Kit du bureau, commande CV) : débogueur en mode texte dans l'esprit de CodeView, porté et complété du prototype CV.PAS du dépôt DEV-COOLS ; il tourne en session plein écran ou dans une fenêtre OS/2 (souris dans les deux) ; menus Fichier, Edition, Vue, Recherche, Exécute, Surveille, Options, Appels, Aide ; fenêtres Source (source, mixte, assembleur 386), Mémoire, Registres, 8087, Locale, Surveille, Commande et Aide ; vrai débogage par le noyau (DosExecPgm EXEC_TRACE, KrnTaskCtl 60 à 71) ; symboles de la carte .MAP d'OS2PC (<code>-GD</code>) ; exemple IMAGE/CV/CVDEMO.PAS dans C:\CV ; mode <code>/TEST</code> sur COM1.</td>
 		</tr>
 		<tr>
+			<td><b>CVS.PAS</b></td>
+			<td>Zero CVS (nouveau, demande 301 ; commande <code>cvs</code>) : clone de CVS 1.12 (init, import, checkout, update avec fusion, commit, add, remove, status, log, rlog, diff, annotate, tag, rtag, export, history, release, version, login et logout) ; dépôt local de fichiers RCS <code>,v</code> (Attic, CVSROOT) compatible avec le cvs d'origine, copie de travail avec ses répertoires CVS ; client <b>pserver</b> (port 2401, <code>.cvspass</code> brouillé, mot de passe jamais écrit en clair) ; sorties et codes de retour de cvs, aide en français. Voir <a href="Commandes#commande-cvs--zero-cvs-cvspas-nouveau-demande-301">Commandes</a>.</td>
+		</tr>
+		<tr>
 			<td><b>DBASE.PAS</b></td>
 			<td>Commande DBASE (objet Zero dBASE du dossier Productivité) : gestionnaire de bases de données en mode texte à la manière de dBASE III Plus pour MS-DOS, achèvement du prototype DBASE.PAS du dépôt Corail (Assistant et ses menus en français ou en anglais, point d'invite, langage de commandes et programmes .PRG, écrans de saisie, BROWSE, peintres d'écran, de rapport et d'étiquettes, impression) ; plein écran ou fenêtre OS/2 ; lit et écrit les fichiers .DBF, .DBT, .NDX, .FRM, .LBL, .MEM et .CAT de dBASE III ; exemples <code>IMAGE/DBASE/*</code> dans <code>C:\DBASE</code> ; options <code>/INVITE</code>, <code>/TEST</code>, <code>/EXEMPLES</code>. Voir <a href="Programmes-Productivité#zero-dbase-dbasepas--bases-de-données-en-mode-texte-façon-dbase-iii-plus">Zero dBASE</a>.</td>
 		</tr>
@@ -281,6 +285,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>HC.PAS</b></td>
 			<td>Commande HC (nouveau, demande 272) : compilateur d'aide WinHelp 3.x porté de HC.PAS du dépôt DEV-COOLS (projet .HPJ et sources .RTF → fichier .HLP ; <code>HC /DUMP</code> vérifie un .HLP) ; exemples IMAGE/HC dans C:\HC. Demande 277 : index des mots-clés (|KWBTREE, |KWDATA, |KWMAP, arbres B à plusieurs pages), WinHelp 3.0, 3.1 et 4 (Windows 95, <code>/W4</code>, fichier de contenu .CNT) ; nouveaux exemples IMAGE/HC/CMDINDEX.HPJ et CMDINDEX.RTF (index de 286 mots-clés) et IMAGE/HC/AIDE95.HPJ et AIDE95.RTF (projet WinHelp 4). Voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">Commandes</a>.</td>
+		</tr>
+		<tr>
+			<td><b>HG.PAS</b></td>
+			<td>Zero Hg (nouveau, demande 301 ; commande <code>hg</code>) : clone de Mercurial (init, clone, add, addremove, forget, remove, status, commit, log et log -G, diff, update, merge, resolve, revert, cat, manifest, files, annotate, branch, branches, tag, tags, heads, parents, identify, summary, root, paths, pull, push, incoming, outgoing, serve, version, help) ; dépôt <code>.hg</code> de Mercurial (revlog v1, store avec fncache et dotencode, dirstate v1), vérifié par <code>hg verify</code> du Mercurial d'origine ; clone et pull par http://, <code>hg serve</code> (serveur HTTP en lecture) ; aide en français. Voir <a href="Commandes#commande-hg--zero-hg-clone-de-mercurial-hgpas-nouveau-demande-301">Commandes</a>.</td>
 		</tr>
 		<tr>
 			<td><b>HORLOGE.PAS</b></td>
