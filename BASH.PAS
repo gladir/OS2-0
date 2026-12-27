@@ -108,6 +108,15 @@
     environnement est commun a tout le systeme : en sortant, BASH retire
     les variables qu'il y a mises et rend leur valeur aux autres
     (EnvRestore), comme un processus Unix dont l'environnement disparait.
+  - Editeurs (nano, pico, emacs, vi ; demande 307) : ils dessinent dans un
+    ecran fantome (module Ec*) ; seules les cellules changees sont
+    envoyees a l'ecran avant chaque touche (plus d'effacement de l'ecran
+    a chaque deplacement du curseur) ; Ctrl+L redessine tout ; touches
+    lues dans l'entree standard si elle est redirigee (EdKey).
+  - Rapidite (demande 307) : optimiseur d'OS2PC (REGVAR, Register),
+    antememoire de FindVar, sous-interpreteurs qui ne gardent que les
+    variables, fonctions et alias utilises, lignes des fichiers lues par
+    blocs de 512 octets (SysReadLine, read).
 
   Limites : la sortie d'erreur d'un programme externe va toujours a
   l'ecran (le noyau ne redirige que l'entree et la sortie standard) ;
@@ -124,6 +133,14 @@ Program Bash;
 
 {$R-,S-,I-}
 {$M 4194304}
+{ optimiseur d'OS2PC (demande 307) : variables de 32 bits des boucles
+  dans ESI, EDI et EBX, optimisations a lucarne ; les petites routines
+  d'acces a la memoire (PeekB, PokeB, PeekL, PokeL, MoveMem) et de
+  l'ecran fantome des editeurs (EcSetAttr, EcGoReal) recoivent leurs
+  parametres dans EAX, EDX et ECX (Register). Register est sans effet
+  sur une routine qui recoit une Const chaine (FindVar...) : OS2PC
+  n'accepte en registre que des valeurs de 32 bits ou des Var }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 
 Uses Crt, Dos;
 
@@ -143,6 +160,7 @@ Function KCreateProcess(App, Cmd, PAttr, TAttr, Inherit, Flags, Env, Dir, SInfo,
 Function KWaitForSingleObject(H, Ms : LongInt) : LongInt; External 'DOSCALLS' Name 'WaitForSingleObject';
 Function KGetExitCodeProcess(H, PCode : LongInt) : LongInt; External 'DOSCALLS' Name 'GetExitCodeProcess';
 Function KGetCurrentProcessId : LongInt; External 'DOSCALLS' Name 'GetCurrentProcessId';
+Function LxTicks : LongInt; External 'DOSCALLS' Name 'GetTickCount';
 Function KGetEnvironmentStrings : LongInt; External 'DOSCALLS' Name 'GetEnvironmentStringsA';
 Function KSetEnvironmentVariable(N, V : LongInt) : LongInt; External 'DOSCALLS' Name 'SetEnvironmentVariableA';
 Function KTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
@@ -190,31 +208,31 @@ Var
   LastWr : Array[0..MAXFD - 1] Of Byte;
   MemZ : PBytes;                            { adresse 0 : Mem[0:x] de Linux-0 }
 
-Function PeekB(A : LongInt) : LongInt;
+Function PeekB(A : LongInt) : LongInt; Register;
 Begin
   PeekB := MemZ^[A];
 End;
 
-Procedure PokeB(A, V : LongInt);
+Procedure PokeB(A, V : LongInt); Register;
 Begin
   MemZ^[A] := V;
 End;
 
-Function PeekL(A : LongInt) : LongInt;
+Function PeekL(A : LongInt) : LongInt; Register;
 Var P : PLong;
 Begin
   P := PLong(A);
   PeekL := P^;
 End;
 
-Procedure PokeL(A, V : LongInt);
+Procedure PokeL(A, V : LongInt); Register;
 Var P : PLong;
 Begin
   P := PLong(A);
   P^ := V;
 End;
 
-Procedure MoveMem(Src, Dst, N : LongInt);
+Procedure MoveMem(Src, Dst, N : LongInt); Register;
 Begin
   If N > 0 Then Move(MemZ^[Src], MemZ^[Dst], N);
 End;
@@ -597,12 +615,72 @@ Begin
   End;
 End;
 
+{ Fd est-il un fichier ordinaire, ou l'on peut revenir en arriere ?
+  (demande 307 : lecture par blocs de SysReadLine et de read). Un tuyau
+  rend 0 pour la position courante mais refuse tout deplacement : en
+  debut de fichier, on essaie un deplacement a la position 0 ; la console
+  refuse tout. }
+Function FdSeekable(Fd : LongInt) : Boolean;
+Var H, P : LongInt;
+Begin
+  FdSeekable := False;
+  If (Fd < 0) Or (Fd >= MAXFD) Then Exit;
+  H := FdH[Fd];
+  If H = -1 Then Exit;
+  P := KSetFilePointer(H, 0, 0, 1);
+  If P > 0 Then FdSeekable := True
+  Else If P = 0 Then FdSeekable := KSetFilePointer(H, 0, 0, 0) = 0;
+End;
+
 { une ligne (sans CR LF) du descripteur Fd }
+{ ligne de Fd (sans CR ni LF, 255 caracteres au plus ; le reste de la
+  ligne est saute). Demande 307 : dans un fichier ordinaire, la ligne est
+  lue par blocs de 512 octets puis la position du fichier est ramenee
+  juste apres le LF (SetFilePointer) : le fichier est laisse exactement
+  la ou la lecture octet par octet le laissait (une commande suivante qui
+  lit le meme descripteur ne perd rien). Avant, chaque octet coutait un
+  appel ReadFile au noyau : grep, sort, wc, awk, sed, read et
+  l'ouverture d'un fichier dans un editeur passaient l'essentiel de leur
+  temps dans le noyau. Console et tuyaux (pas de deplacement possible) :
+  octet par octet, comme avant. }
 Function SysReadLine(Fd : LongInt; Var L : String) : Boolean;
-Var C : Char; Any : Boolean;
+Var C : Char; Any, Fin : Boolean; H, Got, K, N, R : LongInt;
+    B : Array[0..511] Of Char;
 Begin
   L := '';
   Any := False;
+  If FdSeekable(Fd) Then
+  Begin
+    H := FdH[Fd];
+    N := 0;
+    Fin := False;
+    Repeat
+      Got := 0;
+      If KReadFile(H, LongInt(@B[0]), 512, LongInt(@Got), 0) = 0 Then Got := 0;
+      If Got <= 0 Then Break;
+      Any := True;
+      K := 0;
+      While K < Got Do
+      Begin
+        C := B[K];
+        Inc(K);
+        If C = #10 Then
+        Begin
+          Fin := True;
+          Break;
+        End;
+        If (C <> #13) And (N < 255) Then
+        Begin
+          Inc(N);
+          L[N] := C;
+        End;
+      End;
+      If Fin And (K < Got) Then R := KSetFilePointer(H, K - Got, 0, 1);
+    Until Fin;
+    L[0] := Chr(N);
+    SysReadLine := Any;
+    Exit;
+  End;
   While True Do
   Begin
     If FdRead(Fd, LongInt(@C), 1) <= 0 Then Break;
@@ -1090,6 +1168,7 @@ Var
   AoShort, NoErrChk, InDebug, InErrTrap, DbParse : Boolean;
   FnDepth : LongInt;
   StartTime : LongInt;
+  StartTick : LongInt;               { GetTickCount au lancement (EPOCHREALTIME) }
   CurLine : LongInt;
   { <(..) >(..) : fichiers temporaires a effacer (et commande de >(..)) }
   ProcTmp : Array[0..15] Of String[100];
@@ -1381,16 +1460,69 @@ End;
 
 Var AnyRef : Boolean;
 
-Function FindVar(Const N : String) : LongInt;
-Var I : LongInt;
+{ antememoire de FindVar (demande 307) : pour chaque valeur de hachage
+  du nom, l'indice de la derniere variable trouvee. L'indice est verifie
+  a chaque emploi (variable utilisee et de meme nom) : une entree perimee
+  (variable effacee, sous-interpreteur rendu) ne donne jamais un faux
+  resultat, seulement la recherche complete d'avant. Les noms sont
+  uniques parmi les variables utilisees (SetVar cherche avant de creer).
+  Avant, chaque lecture ou ecriture de variable comparait le nom a toutes
+  les variables, une par une (6 a 14 % du temps des boucles). }
+Const
+  VarCacheN = 1024;
+
+Var
+  VarCache : Array[0..VarCacheN - 1] Of LongInt;
+
+Function VarHash(Const N : String) : LongInt;
+Var K, H : LongInt;
 Begin
-  For I := 0 To VarHi - 1 Do
+  H := Length(N);
+  For K := 1 To Length(N) Do H := (H * 33) Xor Ord(N[K]);
+  VarHash := H And (VarCacheN - 1);
+End;
+
+Function FindVar(Const N : String) : LongInt;
+Var I, H, L : LongInt;
+Begin
+  H := VarHash(N);
+  I := VarCache[H];
+  If (I >= 0) And (I < VarHi) Then
     If Vars[I].Used And (Vars[I].Name = N) Then
     Begin
       FindVar := I;
       Exit;
     End;
+  L := Length(N);
+  For I := 0 To VarHi - 1 Do
+    If Vars[I].Used And (Length(Vars[I].Name) = L) Then
+      If Vars[I].Name = N Then
+      Begin
+        VarCache[H] := I;
+        FindVar := I;
+        Exit;
+      End;
   FindVar := -1;
+End;
+
+{ VarHi redescend sous les variables effacees du haut de la table
+  (demande 307 : apres un grand tableau efface par unset, chaque
+  recherche et chaque $(..) parcouraient ou copiaient encore toute la
+  place qu'il avait occupee) }
+Procedure VarTrim;
+Begin
+  While (VarHi > 0) And Not Vars[VarHi - 1].Used Do Dec(VarHi);
+End;
+
+{ le nom Name commence-t-il par P ? (sans chaine temporaire) }
+Function NamePfx(Const Name, P : String) : Boolean;
+Var K : LongInt;
+Begin
+  NamePfx := False;
+  If Length(Name) < Length(P) Then Exit;
+  For K := 1 To Length(P) Do
+    If Name[K] <> P[K] Then Exit;
+  NamePfx := True;
 End;
 
 { suit les variables nameref : nom effectif }
@@ -1566,6 +1698,17 @@ Begin
       V := IntStr(SysTime);
       Exit;
     End;
+    { secondes et microsecondes (bash 5) : heure du lancement plus les
+      millisecondes du noyau depuis (GetTickCount, 10 ms pres) ; sert a
+      mesurer une duree : e=$EPOCHREALTIME ... }
+    If N = 'EPOCHREALTIME' Then
+    Begin
+      K := LxTicks - StartTick;
+      S := IntStr(((K Mod 1000) + 1000) Mod 1000 * 1000);
+      While Length(S) < 6 Do S := '0' + S;
+      V := IntStr(StartTime + K Div 1000) + '.' + S;
+      Exit;
+    End;
     If N = 'EUID' Then
     Begin
       V := IntStr(SysGetEUid);
@@ -1675,6 +1818,7 @@ Begin
   End;
   If Vars[I].Kind > 0 Then ArrClear(N);
   Vars[I].Used := False;
+  VarTrim;
 End;
 
 { environnement des programmes lances : les variables exportees sont
@@ -1822,26 +1966,30 @@ Begin
   Vars[I].Kind := Kind;
 End;
 
+{ (demande 307 : le prefixe N[ est forme une seule fois et compare sans
+  chaine temporaire ; ArrClear est appele a chaque commande, pour
+  PIPESTATUS) }
 Procedure ArrClear(Const N0 : String);
-Var I, L : LongInt; N : String;
+Var I : LongInt; N : String;
 Begin
-  N := ResolveRef(N0);
-  L := Length(N) + 1;
+  N := ResolveRef(N0) + '[';
   For I := 0 To VarHi - 1 Do
-    If Vars[I].Used And (Copy(Vars[I].Name, 1, L) = N + '[') Then
-      Vars[I].Used := False;
+    If Vars[I].Used Then
+      If NamePfx(Vars[I].Name, N) Then Vars[I].Used := False;
+  VarTrim;
 End;
 
 { cles de N : Keys.It = chaines ; tableau indexe : ordre numerique }
 Procedure ArrKeys(Const N0 : String; Var Keys : TArgs);
-Var I, L, J, X, Y : LongInt; K : String; Tmp : PStr; Num : Boolean; N : String;
+Var I, L, J, X, Y : LongInt; K, Pf : String; Tmp : PStr; Num : Boolean; N : String;
 Begin
   N := ResolveRef(N0);
   ArgsInit(Keys);
   L := Length(N) + 1;
   Num := ArrKind(N) <> 2;
+  Pf := N + '[';
   For I := 0 To VarHi - 1 Do
-    If Vars[I].Used And (Copy(Vars[I].Name, 1, L) = N + '[') Then
+    If Vars[I].Used And NamePfx(Vars[I].Name, Pf) Then
     Begin
       K := Copy(Vars[I].Name, L + 1, Length(Vars[I].Name) - L - 1);
       ArgsAdd(Keys, K);
@@ -3733,12 +3881,40 @@ Begin
   Inc(E.Added);
 End;
 
+{ un [ n'est un joker que s'il a sa ] fermante, comme dans PatMatchAt :
+  sinon il se compare litteralement (demande 307 : le mot [ de la
+  commande [ $i -lt 10 ] faisait lire tout le repertoire courant a chaque
+  essai, 10 ms sur le CD-ROM, pour finir par le garder tel quel) }
+Function GlobBracket(Const S : String; K : LongInt) : Boolean;
+Var J, M : LongInt;
+Begin
+  GlobBracket := False;
+  J := K + 1;
+  M := K + 1;
+  If (J <= Length(S)) And ((S[J] = '!') Or (S[J] = '^')) Then
+  Begin
+    Inc(J);
+    Inc(M);
+  End;
+  While J <= Length(S) Do
+  Begin
+    If (S[J] = ']') And (J > M) Then
+    Begin
+      GlobBracket := True;
+      Exit;
+    End;
+    If (J + 2 <= Length(S)) And (S[J + 1] = '-') And (S[J + 2] <> ']') Then J := J + 3
+    Else Inc(J);
+  End;
+End;
+
 Function HasGlob(Const S, F : String) : Boolean;
 Var K : LongInt;
 Begin
   HasGlob := False;
   For K := 1 To Length(S) Do
-    If (F[K] <> '1') And ((S[K] = '*') Or (S[K] = '?') Or (S[K] = '[')) Then
+    If (F[K] <> '1') And ((S[K] = '*') Or (S[K] = '?') Or
+       ((S[K] = '[') And GlobBracket(S, K))) Then
     Begin
       HasGlob := True;
       Exit;
@@ -5860,6 +6036,15 @@ Begin
   Else If C = '_' Then ArDigit := 63;
 End;
 
+{ chiffre dans une base : jusqu'a la base 36, majuscules et minuscules
+  se valent (0x1F, 16#ff), comme dans bash (demande 307 : $((0x1F))
+  etait refuse) }
+Function ArDigitB(C : Char; Base : LongInt) : LongInt;
+Begin
+  If (Base <= 36) And (C >= 'A') And (C <= 'Z') Then ArDigitB := Ord(C) - 55
+  Else ArDigitB := ArDigit(C);
+End;
+
 { valeur numerique du texte d'une variable (evaluee comme expression) }
 Function ArValueOf(Const Nm : String) : LongInt;
 Var T : String; V : LongInt;
@@ -5900,10 +6085,10 @@ Begin
      ((ArS[ArP + 1] = 'x') Or (ArS[ArP + 1] = 'X')) Then
   Begin
     ArP := ArP + 2;
-    While (ArP <= Length(ArS)) And (ArDigit(ArS[ArP]) >= 0) And
-          (ArDigit(ArS[ArP]) < 16) Do
+    While (ArP <= Length(ArS)) And (ArDigitB(ArS[ArP], 16) >= 0) And
+          (ArDigitB(ArS[ArP], 16) < 16) Do
     Begin
-      V := V * 16 + ArDigit(ArS[ArP]);
+      V := V * 16 + ArDigitB(ArS[ArP], 16);
       Inc(ArP);
     End;
     ArNumber := V;
@@ -5919,10 +6104,10 @@ Begin
     Base := V;
     V := 0;
     Inc(ArP);
-    While (ArP <= Length(ArS)) And (ArDigit(ArS[ArP]) >= 0) And
-          (ArDigit(ArS[ArP]) < Base) Do
+    While (ArP <= Length(ArS)) And (ArDigitB(ArS[ArP], Base) >= 0) And
+          (ArDigitB(ArS[ArP], Base) < Base) Do
     Begin
-      V := V * Base + ArDigit(ArS[ArP]);
+      V := V * Base + ArDigitB(ArS[ArP], Base);
       Inc(ArP);
     End;
     ArNumber := V;
@@ -42645,6 +42830,326 @@ Begin
 End;
 
 
+
+{ touche d'un editeur plein ecran (demande 307) : du clavier ou, si
+  l'entree standard est redirigee (nano f < touches), de ce fichier, un
+  octet par touche (#0 puis le code de balayage pour une fleche) ; a la
+  fin du fichier, le clavier reprend. Sert aux essais mesures et aux
+  modifications scriptees. }
+Function EdKey : Char;
+Var C : Char;
+Begin
+  If Not SysIsATty(0) Then
+    If FdRead(0, LongInt(@C), 1) = 1 Then
+    Begin
+      EdKey := C;
+      Exit;
+    End;
+  EdKey := ReadKey;
+End;
+
+{ ----- ecran fantome des editeurs plein ecran (demande 307) -----
+  Avant, nano, pico, emacs et vi redessinaient tout l'ecran a chaque
+  touche : pour chacune des 25 lignes, GotoXY, ClrEol (la ligne passe en
+  blanc), puis le texte. Un simple deplacement du curseur effacait et
+  recrivait les 2000 cellules : l'ecran clignotait dans une Fenetre OS/2
+  (PMVIOP recopie l'ecran de la session pendant qu'il est blanc) et, sur
+  un terminal (SSH, console serie COM1), chaque touche envoyait plus de
+  2 Ko de sequences ANSI.
+
+  Maintenant les editeurs dessinent dans un ecran virtuel de 80 x 25
+  cellules (EcWant : caractere + couleur) avec les memes operations que
+  l'unite Crt (EcGoto, EcColor, EcBack, EcClrEol, EcClr, EcW, EcWln,
+  EcLn). EcShow garde ce qui est vraiment affiche. EcFlush, appele avant
+  chaque lecture du clavier (EcKey), compare les deux ecrans ligne par
+  ligne (seulement les lignes touchees, EcDirty) et n'ecrit que les
+  cellules qui different : un seul positionnement par suite de cellules
+  changees, une couleur par groupe de cellules de meme couleur, et une
+  fin de ligne blanche effacee par FillConsoleOutputCharacter (le noyau
+  en fait ESC[K pour un terminal). Il remet enfin le curseur a sa place.
+  Un deplacement du curseur n'ecrit donc qu'un positionnement (et la
+  barre d'etat si elle change) ; une frappe recrit la fin de la ligne ;
+  une page recrit les lignes dont le texte change, sans effacer l'ecran.
+  L'ecran est redessine en entier a l'ouverture (EcInit), avec Ctrl+L
+  (EcRedraw), et apres l'aide (seules les cellules qui changent).
+
+  Cas du bord droit : apres une ecriture dans la colonne 80, la console
+  passe au debut de la ligne suivante alors qu'un terminal attend en fin
+  de ligne ; la cellule 1 de la ligne suivante est alors recrite tout de
+  suite, ce qui remet les deux curseurs au meme endroit (le noyau deplace
+  le curseur du terminal en relatif). La cellule 80 de la ligne 25 n'est
+  jamais ecrite par WriteFile (l'ecran defilerait) : elle est remplie par
+  FillConsoleOutputCharacter/Attribute.
+
+  Les caracteres de controle d'une ligne (tabulation...) sont montres en
+  une cellule (espace pour la tabulation, ? pour les autres) : avant, une
+  tabulation deplacait le curseur de la console et decalait la ligne. }
+
+Function KSetConAttr(H, A : LongInt) : LongInt; External 'DOSCALLS' Name 'SetConsoleTextAttribute';
+Function KSetConPos(H, C : LongInt) : LongInt; External 'DOSCALLS' Name 'SetConsoleCursorPosition';
+Function KFillConChar(H, Ch, Len, Coord, PWritten : LongInt) : LongInt; External 'DOSCALLS' Name 'FillConsoleOutputCharacterA';
+Function KFillConAttr(H, Attr, Len, Coord, PWritten : LongInt) : LongInt; External 'DOSCALLS' Name 'FillConsoleOutputAttribute';
+
+Const
+  EcCols = 80;
+  EcRows = 25;
+
+Var
+  EcWant : Array[1..EcRows, 1..EcCols] Of Word;   { ecran voulu }
+  EcShow : Array[1..EcRows, 1..EcCols] Of Word;   { ecran affiche ($FFFF : inconnu) }
+  EcDirty : Array[1..EcRows] Of Boolean;          { lignes touchees depuis EcFlush }
+  EcX, EcY, EcAttr : LongInt;                     { curseur et couleur virtuels }
+  EcRx, EcRy, EcRAttr : LongInt;                  { curseur et couleur reels (-1 : inconnus) }
+
+{ couleur reelle de la console (et TextAttr de Crt, pour ClrEol/ClrScr) }
+Procedure EcSetAttr(A : LongInt); Register;
+Var R : LongInt;
+Begin
+  If A <> EcRAttr Then
+  Begin
+    TextAttr := A;
+    R := KSetConAttr(0, A);
+    EcRAttr := A;
+  End;
+End;
+
+{ curseur reel de la console (1..80, 1..25) }
+Procedure EcGoReal(X, Y : LongInt); Register;
+Var R : LongInt;
+Begin
+  If (X <> EcRx) Or (Y <> EcRy) Then
+  Begin
+    R := KSetConPos(0, ((Y - 1) Shl 16) Or (X - 1));
+    EcRx := X;
+    EcRy := Y;
+  End;
+End;
+
+Procedure EcGoto(X, Y : LongInt);
+Begin
+  If X < 1 Then X := 1;
+  If X > EcCols Then X := EcCols;
+  If Y < 1 Then Y := 1;
+  If Y > EcRows Then Y := EcRows;
+  EcX := X;
+  EcY := Y;
+End;
+
+Procedure EcColor(C : LongInt);
+Begin
+  EcAttr := (EcAttr And $F0) Or (C And $0F);
+End;
+
+Procedure EcBack(C : LongInt);
+Begin
+  EcAttr := (EcAttr And $0F) Or ((C And 7) Shl 4);
+End;
+
+Procedure EcClrEol;
+Var X, W : LongInt;
+Begin
+  W := (EcAttr Shl 8) Or 32;
+  For X := EcX To EcCols Do EcWant[EcY, X] := W;
+  EcDirty[EcY] := True;
+End;
+
+Procedure EcClr;
+Var X, Y, W : LongInt;
+Begin
+  W := (EcAttr Shl 8) Or 32;
+  For Y := 1 To EcRows Do
+  Begin
+    For X := 1 To EcCols Do EcWant[Y, X] := W;
+    EcDirty[Y] := True;
+  End;
+  EcX := 1;
+  EcY := 1;
+End;
+
+{ texte au curseur virtuel ; passe a la ligne au bord droit comme la
+  console, sans faire defiler l'ecran }
+Procedure EcW(Const S : String);
+Var K, X, Y, A, C : LongInt;
+Begin
+  X := EcX;
+  Y := EcY;
+  A := EcAttr Shl 8;
+  EcDirty[Y] := True;
+  For K := 1 To Length(S) Do
+  Begin
+    C := Ord(S[K]);
+    If C < 32 Then
+      If C = 9 Then C := 32 Else C := 63;
+    EcWant[Y, X] := A Or C;
+    Inc(X);
+    If X > EcCols Then
+    Begin
+      X := 1;
+      If Y < EcRows Then Inc(Y);
+      EcDirty[Y] := True;
+    End;
+  End;
+  EcX := X;
+  EcY := Y;
+End;
+
+Procedure EcLn;
+Begin
+  EcX := 1;
+  If EcY < EcRows Then Inc(EcY);
+End;
+
+Procedure EcWln(Const S : String);
+Begin
+  EcW(S);
+  EcLn;
+End;
+
+{ ecrit les cellules X0..X1 de la ligne Y (meme ligne, curseur reel
+  place en X0), par groupes de meme couleur }
+Procedure EcPutSpan(Y, X0, X1 : LongInt);
+Var X, N, A, W, R : LongInt; Buf : Array[0..EcCols] Of Char;
+Begin
+  EcGoReal(X0, Y);
+  X := X0;
+  While X <= X1 Do
+  Begin
+    A := EcWant[Y, X] Shr 8;
+    N := 0;
+    Repeat
+      W := EcWant[Y, X];
+      Buf[N] := Chr(W And $FF);
+      EcShow[Y, X] := W;
+      Inc(N);
+      Inc(X);
+    Until (X > X1) Or ((EcWant[Y, X] Shr 8) <> A);
+    EcSetAttr(A);
+    R := FdWriteRaw(1, LongInt(@Buf[0]), N);
+    Inc(EcRx, N);
+  End;
+  If EcRx > EcCols Then
+  Begin
+    { la console est passee a la ligne suivante : un terminal attend
+      encore en fin de ligne ; la cellule 1 de la ligne suivante, recrite
+      aussitot, les remet ensemble }
+    EcRx := 1;
+    Inc(EcRy);
+    If EcRy <= EcRows Then
+    Begin
+      W := EcWant[EcRy, 1];
+      Buf[0] := Chr(W And $FF);
+      EcShow[EcRy, 1] := W;
+      EcSetAttr(W Shr 8);
+      R := FdWriteRaw(1, LongInt(@Buf[0]), 1);
+      EcRx := 2;
+    End;
+  End;
+End;
+
+{ remplit les cellules X..80 de la ligne Y par FillConsoleOutput (sans
+  deplacer le curseur ; ESC[K pour un terminal si ce sont des espaces) }
+Procedure EcFillTail(Y, X : LongInt);
+Var W, Co, N, R, K : LongInt;
+Begin
+  W := EcWant[Y, X];
+  EcGoReal(X, Y);
+  EcSetAttr(W Shr 8);
+  N := EcCols - X + 1;
+  Co := ((Y - 1) Shl 16) Or (X - 1);
+  R := KFillConChar(0, W And $FF, N, Co, LongInt(@K));
+  R := KFillConAttr(0, W Shr 8, N, Co, LongInt(@K));
+  For K := X To EcCols Do EcShow[Y, K] := W;
+End;
+
+{ met l'ecran reel a jour (seulement les differences) }
+Procedure EcFlush;
+Var Y, X0, X1, T, W, Lim : LongInt;
+Begin
+  For Y := 1 To EcRows Do
+    If EcDirty[Y] Then
+    Begin
+      EcDirty[Y] := False;
+      X0 := 1;
+      While (X0 <= EcCols) And (EcWant[Y, X0] = EcShow[Y, X0]) Do Inc(X0);
+      If X0 > EcCols Then Continue;
+      X1 := EcCols;
+      While EcWant[Y, X1] = EcShow[Y, X1] Do Dec(X1);
+      { fin de ligne d'espaces d'une meme couleur, jusqu'a la colonne 80 }
+      T := EcCols + 1;
+      If X1 = EcCols Then
+      Begin
+        W := EcWant[Y, EcCols];
+        If (W And $FF) = 32 Then
+        Begin
+          T := EcCols;
+          While (T > X0) And (EcWant[Y, T - 1] = W) Do Dec(T);
+          If (EcCols - T < 3) And (Y < EcRows) Then T := EcCols + 1;
+        End
+        Else If Y = EcRows Then T := EcCols;
+      End;
+      Lim := X1;
+      If T <= Lim Then Lim := T - 1;
+      If Lim >= X0 Then EcPutSpan(Y, X0, Lim);
+      If T <= EcCols Then EcFillTail(Y, T);
+    End;
+  EcGoReal(EcX, EcY);
+End;
+
+{ touche lue apres la mise a jour de l'ecran }
+Function EcKey : Char;
+Begin
+  EcFlush;
+  EcKey := EdKey;
+End;
+
+Procedure EcWait;
+Var C : Char;
+Begin
+  C := EcKey;
+End;
+
+{ ecran affiche inconnu : tout sera recrit au prochain EcFlush }
+Procedure EcForget;
+Var X, Y : LongInt;
+Begin
+  For Y := 1 To EcRows Do
+  Begin
+    For X := 1 To EcCols Do EcShow[Y, X] := $FFFF;
+    EcDirty[Y] := True;
+  End;
+  EcRx := -1;
+  EcRy := -1;
+  EcRAttr := -1;
+End;
+
+{ debut d'un editeur : ecran efface (gris sur noir), ecran virtuel vide }
+Procedure EcInit;
+Begin
+  TextBackground(Black);
+  TextColor(LightGray);
+  ClrScr;
+  EcAttr := $07;
+  EcClr;
+  EcForget;
+End;
+
+{ Ctrl+L : l'ecran est recrit en entier }
+Procedure EcRedraw;
+Begin
+  TextBackground(Black);
+  TextColor(LightGray);
+  ClrScr;
+  EcForget;
+End;
+
+{ fin d'un editeur : ecran efface, curseur en haut a gauche }
+Procedure EcDone;
+Begin
+  TextBackground(Black);
+  TextColor(LightGray);
+  ClrScr;
+End;
+
 { types du nano au niveau global (OS2PC perd les String[n] nommes imbriques) }
 Type
   nanoTText = String[255];
@@ -42763,13 +43268,13 @@ End;
 
 Procedure DrawShortcut(RowPosition,ColumnPosition:Integer;
                        Const KeyName,Description:nanoTText);Begin
- GotoXY(ColumnPosition,RowPosition);
- TextBackground(White);
- TextColor(Magenta);
- LxW(KeyName);
- TextBackground(Magenta);
- TextColor(White);
- LxW(' '+Description);
+ EcGoto(ColumnPosition,RowPosition);
+ EcBack(White);
+ EcColor(Magenta);
+ EcW(KeyName);
+ EcBack(Magenta);
+ EcColor(White);
+ EcW(' '+Description);
 End;
 
 Procedure EnsureCursorVisible;Begin
@@ -42790,35 +43295,35 @@ Var
  Title:nanoTText;
 Begin
  EnsureCursorVisible;
- TextBackground(White);
- TextColor(Magenta);
- GotoXY(1,1);
- ClrEol;
+ EcBack(White);
+ EcColor(Magenta);
+ EcGoto(1,1);
+ EcClrEol;
  Title:=' GNU nano  '+FileName;
  If Modified Then Title:=Title+' *';
- LxW(Copy(Title,1,ScreenColumns_B478));
- TextBackground(Magenta);
- TextColor(LightGray);
+ EcW(Copy(Title,1,ScreenColumns_B478));
+ EcBack(Magenta);
+ EcColor(LightGray);
  Node:=NodeAt(TopLine);
  For RowNumber:=0 To VisibleTextRows-1 Do Begin
   ScreenLine:=FirstTextRow_B478+RowNumber;
-  GotoXY(1,ScreenLine);
-  ClrEol;
+  EcGoto(1,ScreenLine);
+  EcClrEol;
   If Node<>Nil Then Begin
-   LxW(Copy(Node^.Text,LeftColumn+1,ScreenColumns_B478));
+   EcW(Copy(Node^.Text,LeftColumn+1,ScreenColumns_B478));
    Node:=Node^.Next;
   End;
  End;
- TextBackground(Magenta);
- TextColor(White);
- GotoXY(1,StatusRow_B478);
- ClrEol;
- If StatusMessage<>''Then LxW(Copy(StatusMessage,1,ScreenColumns_B478))
- Else If ConstantPosition And(CurrentLineNumber>0)Then    LxW(LText('Ligne ','Line ')+LxIStr(CurrentLineNumber,0)+'/'+LxIStr(LineCount,0)+'  '+LText('Colonne ','Column ')+LxIStr(CursorColumn+1,0))
- Else If FileName<>''Then LxW(FileName+'  '+LxIStr(LineCount,0)+' '+LText('lignes','lines'));
+ EcBack(Magenta);
+ EcColor(White);
+ EcGoto(1,StatusRow_B478);
+ EcClrEol;
+ If StatusMessage<>''Then EcW(Copy(StatusMessage,1,ScreenColumns_B478))
+ Else If ConstantPosition And(CurrentLineNumber>0)Then    EcW(LText('Ligne ','Line ')+LxIStr(CurrentLineNumber,0)+'/'+LxIStr(LineCount,0)+'  '+LText('Colonne ','Column ')+LxIStr(CursorColumn+1,0))
+ Else If FileName<>''Then EcW(FileName+'  '+LxIStr(LineCount,0)+' '+LText('lignes','lines'));
  If Not NoHelp Then Begin
-  GotoXY(1,ShortcutRow_B478);ClrEol;
-  GotoXY(1,SecondShortcutRow);ClrEol;
+  EcGoto(1,ShortcutRow_B478);EcClrEol;
+  EcGoto(1,SecondShortcutRow);EcClrEol;
   DrawShortcut(ShortcutRow_B478,1,'^G',LText('Aide','Help'));
   DrawShortcut(ShortcutRow_B478,14,'^O',LText('Ecrire','Write'));
   DrawShortcut(ShortcutRow_B478,27,'^R',LText('Lire fich.','Read File'));
@@ -42832,8 +43337,8 @@ Begin
   DrawShortcut(SecondShortcutRow,53,'^U',LText('Coller','UnCut'));
   DrawShortcut(SecondShortcutRow,66,'^T',LText('Orthograph.','Spell'));
  End;
- TextBackground(Magenta);
- TextColor(LightGray);
+ EcBack(Magenta);
+ EcColor(LightGray);
  If CurrentLineNumber>0 Then Begin
   CursorY:=CurrentLineNumber-TopLine+FirstTextRow_B478;
   CursorX:=CursorColumn-LeftColumn+1;
@@ -42841,8 +43346,8 @@ Begin
   If CursorY>FirstTextRow_B478+VisibleTextRows-1 Then CursorY:=FirstTextRow_B478+VisibleTextRows-1;
   If CursorX<1 Then CursorX:=1;
   If CursorX>ScreenColumns_B478 Then CursorX:=ScreenColumns_B478;
-  GotoXY(CursorX,CursorY);
- End Else GotoXY(1,FirstTextRow_B478);
+  EcGoto(CursorX,CursorY);
+ End Else EcGoto(1,FirstTextRow_B478);
 End;
 
 Procedure InsertCharacter(Character:Char);
@@ -43097,12 +43602,12 @@ Begin
  ResultText:=DefaultText;
  Cancelled:=False;
  Repeat
- GotoXY(1,StatusRow_B478);
-  TextBackground(Magenta);
- TextColor(White);
- ClrEol;
- LxW(PromptText+ResultText);
- Key:=ReadKey;
+ EcGoto(1,StatusRow_B478);
+  EcBack(Magenta);
+ EcColor(White);
+ EcClrEol;
+ EcW(PromptText+ResultText);
+ Key:=EcKey;
  If Key=#27 Then Begin
   Cancelled:=True;ResultText:='';
  End
@@ -43340,11 +43845,11 @@ Begin
   End Else QuitRequested:=True;
   Exit;
  End;
- GotoXY(1,StatusRow_B478);
-  TextBackground(Magenta);TextColor(White);ClrEol;
- LxW(LText('Enregistrer les modifications? (O)ui/(N)on/(A)nnuler: ',
+ EcGoto(1,StatusRow_B478);
+  EcBack(Magenta);EcColor(White);EcClrEol;
+ EcW(LText('Enregistrer les modifications? (O)ui/(N)on/(A)nnuler: ',
  'Save modified buffer? (Y)es/(N)o/(C)ancel: '));
- Key:=UpCase(ReadKey);
+ Key:=UpCase(EcKey);
  If(Key='Y')Or(Key='O')Then Begin
   If FileName=''Then SavePrompt Else SaveTextFile(FileName);
   If Not Modified Then Begin
@@ -43365,20 +43870,20 @@ Procedure ShowHelp;
 Var
  Key:Char;
 Begin
- ClrScr;TextBackground(Magenta);TextColor(White);GotoXY(1,2);
- LxWln('GNU nano - '+LText('Aide','Help'));LxLn;
- LxWln('^G  '+LText('Afficher cette aide','Display this help'));
- LxWln('^O  '+LText('Ecrire le fichier','Write Out'));
- LxWln('^R  '+LText('Inserer un fichier','Read File'));
- LxWln('^W  '+LText('Chercher du texte','Where Is'));
- LxWln('^K  '+LText('Couper du texte','Cut Text'));
- LxWln('^U  '+LText('Coller du texte','Uncut Text'));
- LxWln('^X  '+LText('Quitter','Exit'));LxLn;
- LxWln(LText('Fleches: deplacer le curseur','Arrow keys: move cursor'));
- LxWln('Backspace/Delete: '+LText('effacer','delete'));
- GotoXY(1,ShortcutRow_B478);ClrEol;
- LxW(LText('Appuyez sur une touche pour revenir','Press any key to return'));
- Key:=ReadKey;StatusMessage:='';
+ EcClr;EcBack(Magenta);EcColor(White);EcGoto(1,2);
+ EcWln('GNU nano - '+LText('Aide','Help'));EcLn;
+ EcWln('^G  '+LText('Afficher cette aide','Display this help'));
+ EcWln('^O  '+LText('Ecrire le fichier','Write Out'));
+ EcWln('^R  '+LText('Inserer un fichier','Read File'));
+ EcWln('^W  '+LText('Chercher du texte','Where Is'));
+ EcWln('^K  '+LText('Couper du texte','Cut Text'));
+ EcWln('^U  '+LText('Coller du texte','Uncut Text'));
+ EcWln('^X  '+LText('Quitter','Exit'));EcLn;
+ EcWln(LText('Fleches: deplacer le curseur','Arrow keys: move cursor'));
+ EcWln('Backspace/Delete: '+LText('effacer','delete'));
+ EcGoto(1,ShortcutRow_B478);EcClrEol;
+ EcW(LText('Appuyez sur une touche pour revenir','Press any key to return'));
+ Key:=EcKey;StatusMessage:='';
 End;
 
 Procedure HandleControlKey(Key:Char);
@@ -43387,6 +43892,7 @@ Var
 Begin
  Case Ord(Key)Of
  7:ShowHelp;
+ 12:EcRedraw;
   3:Begin
    ConstantPosition:=Not ConstantPosition;
    If ConstantPosition Then SetStatus(LText('Position du curseur affichee','Constant cursor position enabled'))
@@ -43423,7 +43929,7 @@ Procedure HandleExtendedKey;
 Var
  Key:Char;
 Begin
- Key:=ReadKey;
+ Key:=EcKey;
  Case Ord(Key)Of
  71:MoveHome;
  72:MoveVertical(-1);
@@ -43661,16 +44167,16 @@ Begin
    StatusMessage:=LText('Nouveau fichier','New file');
   End;
  End Else StatusMessage:=LText('Nouveau fichier','New file');
- TextBackground(Black);TextColor(LightGray);ClrScr;
+ EcInit;
  Repeat
  DrawEditor;
  StatusMessage:='';
- Key:=ReadKey;
+ Key:=EcKey;
  If Key=#0 Then HandleExtendedKey Else
  If Ord(Key)<32 Then HandleControlKey(Key) Else
  If Ord(Key)<127 Then InsertCharacter(Key);
  Until QuitRequested;
- TextBackground(Black);TextColor(LightGray);ClrScr;
+ EcDone;
  FreeBuffer;
 End;
 
@@ -43788,37 +44294,37 @@ Var
   Title:String[255];
 Begin
   EnsureCursorVisible;
-  TextBackground(Blue);
-  TextColor(White);
-  GotoXY(1,1);
-  ClrEol;
+  EcBack(Blue);
+  EcColor(White);
+  EcGoto(1,1);
+  EcClrEol;
   Title:=' PICO - Pine Composer  '+FileName;
   If Modified Then Title:=Title+' *';
-  LxW(Copy(Title,1,ScreenColumns_B480));
-  TextBackground(Black);
-  TextColor(LightGray);
+  EcW(Copy(Title,1,ScreenColumns_B480));
+  EcBack(Black);
+  EcColor(LightGray);
   Node:=NodeAt(TopLine);
   For RowNumber:=0 to TextRows_B480-1 Do Begin
     ScreenLine:=FirstTextRow_B480+RowNumber;
-    GotoXY(1,ScreenLine);
-    ClrEol;
+    EcGoto(1,ScreenLine);
+    EcClrEol;
     If Node<>Nil Then Begin
-      LxW(Copy(Node^.Text,LeftColumn+1,ScreenColumns_B480));
+      EcW(Copy(Node^.Text,LeftColumn+1,ScreenColumns_B480));
       Node:=Node^.Next;
     End;
   End;
-  TextBackground(Blue);
-  TextColor(White);
-  GotoXY(1,StatusRow_B480);
-  ClrEol;
-  If StatusMessage<>''Then LxW(Copy(StatusMessage,1,ScreenColumns_B480))
+  EcBack(Blue);
+  EcColor(White);
+  EcGoto(1,StatusRow_B480);
+  EcClrEol;
+  If StatusMessage<>''Then EcW(Copy(StatusMessage,1,ScreenColumns_B480))
   Else If CurrentLineNumber>0 Then
-    LxW(LText('Ligne ','Line ')+LxIStr(CurrentLineNumber,0)+'/'+LxIStr(LineCount,0)+'  '+LText('Colonne ','Column ')+LxIStr(CursorColumn+1,0));
-  GotoXY(1,ShortcutRow_B480);
-  ClrEol;
-  LxW('^G '+LText('Aide','Help')+'  ^O '+LText('Ecrire','Write')+'  ^R '+LText('Lire','Read')+'  ^W '+LText('Chercher','Where Is')+'  ^K '+LText('Couper','Cut')+'  ^U '+LText('Coller','Uncut')+'  ^X '+LText('Quitter','Exit'));
-  TextBackground(Black);
-  TextColor(LightGray);
+    EcW(LText('Ligne ','Line ')+LxIStr(CurrentLineNumber,0)+'/'+LxIStr(LineCount,0)+'  '+LText('Colonne ','Column ')+LxIStr(CursorColumn+1,0));
+  EcGoto(1,ShortcutRow_B480);
+  EcClrEol;
+  EcW('^G '+LText('Aide','Help')+'  ^O '+LText('Ecrire','Write')+'  ^R '+LText('Lire','Read')+'  ^W '+LText('Chercher','Where Is')+'  ^K '+LText('Couper','Cut')+'  ^U '+LText('Coller','Uncut')+'  ^X '+LText('Quitter','Exit'));
+  EcBack(Black);
+  EcColor(LightGray);
   If CurrentLineNumber>0 Then Begin
     CursorY:=CurrentLineNumber-TopLine+FirstTextRow_B480;
     CursorX:=CursorColumn-LeftColumn+1;
@@ -43826,8 +44332,8 @@ Begin
     If CursorY>FirstTextRow_B480+TextRows_B480-1 Then CursorY:=FirstTextRow_B480+TextRows_B480-1;
     If CursorX<1 Then CursorX:=1;
     If CursorX>ScreenColumns_B480 Then CursorX:=ScreenColumns_B480;
-    GotoXY(CursorX,CursorY);
-  End Else GotoXY(1,FirstTextRow_B480);
+    EcGoto(CursorX,CursorY);
+  End Else EcGoto(1,FirstTextRow_B480);
 End;
 
 Procedure SetStatus(Const MessageText:picoTText);
@@ -44115,12 +44621,12 @@ Begin
   ResultText:=DefaultText;
   Cancelled:=False;
   Repeat
-    GotoXY(1,StatusRow_B480);
-    TextBackground(Blue);
-    TextColor(White);
-    ClrEol;
-    LxW(PromptText+ResultText);
-    Key:=ReadKey;
+    EcGoto(1,StatusRow_B480);
+    EcBack(Blue);
+    EcColor(White);
+    EcClrEol;
+    EcW(PromptText+ResultText);
+    Key:=EcKey;
     If Key=#27 Then Begin
       Cancelled:=True;
       ResultText:='';
@@ -44220,30 +44726,30 @@ Procedure ShowHelp;
 Var
   Key:Char;
 Begin
-  ClrScr;
-  TextBackground(Blue);
-  TextColor(White);
-  GotoXY(1,2);
-  LxWln('PICO - '+LText('Aide','Help'));
-  LxLn;
-  LxWln('^G  '+LText('Afficher cette aide','Display this help'));
-  LxWln('^O  '+LText('Ecrire le fichier','Write Out'));
-  LxWln('^R  '+LText('Lire un fichier dans le buffer','Read File'));
-  LxWln('^W  '+LText('Chercher du texte','Where Is'));
-  LxWln('^K  '+LText('Couper la ligne courante','Cut line'));
-  LxWln('^U  '+LText('Inserer la ligne coupee','Uncut line'));
-  LxWln('^X  '+LText('Quitter','Exit'));
-  LxLn;
-  LxWln(LText('Fleches: deplacer le curseur',
+  EcClr;
+  EcBack(Blue);
+  EcColor(White);
+  EcGoto(1,2);
+  EcWln('PICO - '+LText('Aide','Help'));
+  EcLn;
+  EcWln('^G  '+LText('Afficher cette aide','Display this help'));
+  EcWln('^O  '+LText('Ecrire le fichier','Write Out'));
+  EcWln('^R  '+LText('Lire un fichier dans le buffer','Read File'));
+  EcWln('^W  '+LText('Chercher du texte','Where Is'));
+  EcWln('^K  '+LText('Couper la ligne courante','Cut line'));
+  EcWln('^U  '+LText('Inserer la ligne coupee','Uncut line'));
+  EcWln('^X  '+LText('Quitter','Exit'));
+  EcLn;
+  EcWln(LText('Fleches: deplacer le curseur',
                 'Arrow keys: move the cursor'));
-  LxWln(LText('Entree: couper la ligne au curseur',
+  EcWln(LText('Entree: couper la ligne au curseur',
                 'Enter: split the line at the cursor'));
-  LxWln(LText('Echap: annuler une invite','Escape: cancel a prompt'));
-  GotoXY(1,ShortcutRow_B480);
-  ClrEol;
-  LxW(LText('Appuyez sur une touche pour revenir',
+  EcWln(LText('Echap: annuler une invite','Escape: cancel a prompt'));
+  EcGoto(1,ShortcutRow_B480);
+  EcClrEol;
+  EcW(LText('Appuyez sur une touche pour revenir',
                'Press any key to return'));
-  Key:=ReadKey;
+  Key:=EcKey;
   StatusMessage:='';
 End;
 
@@ -44255,13 +44761,13 @@ Begin
     QuitRequested:=True;
     Exit;
   End;
-  GotoXY(1,StatusRow_B480);
-  TextBackground(Blue);
-  TextColor(White);
-  ClrEol;
-  LxW(LText('Enregistrer les modifications? (O)ui/(N)on/(A)nnuler: ',
+  EcGoto(1,StatusRow_B480);
+  EcBack(Blue);
+  EcColor(White);
+  EcClrEol;
+  EcW(LText('Enregistrer les modifications? (O)ui/(N)on/(A)nnuler: ',
                'Save modified buffer? (Y)es/(N)o/(C)ancel: '));
-  Key:=ReadKey;
+  Key:=EcKey;
   If English Then Key:=UpCase(Key)
   Else Key:=UpCase(Key);
   If(Key='Y')or(Key='O')Then Begin
@@ -44282,6 +44788,7 @@ Begin
         SetStatus(LText('Ligne ','Line ')+LongIntText(CurrentLineNumber));
     End;
     7:ShowHelp;
+    12:EcRedraw;
     9:Begin
       Spaces:=8-(CursorColumn Mod 8);
       For Index:=1 to Spaces Do InsertCharacter(' ');
@@ -44304,7 +44811,7 @@ Procedure HandleExtendedKey;
 Var
   Key:Char;
 Begin
-  Key:=ReadKey;
+  Key:=EcKey;
   Case Ord(Key)Of
     71:If CurrentLine<>Nil Then CursorColumn:=0;
     72:MoveVertical(-1);
@@ -44386,20 +44893,16 @@ Begin
     End;
   End;
 
-  TextBackground(Black);
-  TextColor(LightGray);
-  ClrScr;
+  EcInit;
   Repeat
     DrawEditor;
     StatusMessage:='';
-    Key:=ReadKey;
+    Key:=EcKey;
     If Key=#0 Then HandleExtendedKey
     Else If Ord(Key)<32 Then HandleControlKey(Key)
     Else If Ord(Key)<127 Then InsertCharacter(Key);
   Until QuitRequested;
-  TextBackground(Black);
-  TextColor(LightGray);
-  ClrScr;
+  EcDone;
   FreeBuffer;
 End;
 
@@ -44535,39 +45038,39 @@ Var
  Title:emacsTText;
 Begin
  EnsureCursorVisible;
- TextBackground(Blue);
- TextColor(White);
- GotoXY(1,1);
- ClrEol;
+ EcBack(Blue);
+ EcColor(White);
+ EcGoto(1,1);
+ EcClrEol;
  If FileName=''Then Title:=' GNU Emacs  *scratch*'
                  Else Title:=' GNU Emacs  '+FileName;
  If Modified Then Title:=Title+' *';
- LxW(Copy(Title,1,ScreenColumns_B482));
- TextBackground(Black);
- TextColor(LightGray);
+ EcW(Copy(Title,1,ScreenColumns_B482));
+ EcBack(Black);
+ EcColor(LightGray);
  Node:=LineAt(TopLine);
  For RowIndex:=0 To TextRows_B482-1 Do Begin
   ScreenRow:=FirstTextRow_B482+RowIndex;
-  GotoXY(1,ScreenRow);
-  ClrEol;
+  EcGoto(1,ScreenRow);
+  EcClrEol;
   If Node<>Nil Then Begin
-   LxW(Copy(Node^.Text,LeftColumn+1,ScreenColumns_B482));
+   EcW(Copy(Node^.Text,LeftColumn+1,ScreenColumns_B482));
    Node:=Node^.Next;
   End;
  End;
- TextBackground(Blue);
- TextColor(White);
- GotoXY(1,StatusRow_B482);
- ClrEol;
- If StatusMessage<>''Then LxW(Copy(StatusMessage,1,ScreenColumns_B482))
+ EcBack(Blue);
+ EcColor(White);
+ EcGoto(1,StatusRow_B482);
+ EcClrEol;
+ If StatusMessage<>''Then EcW(Copy(StatusMessage,1,ScreenColumns_B482))
  Else If CurrentLineNumber>0 Then
-  LxW(LxIStr(CurrentLineNumber,0)+'/'+LxIStr(LineCount,0)+'  '+LText('Colonne ','Column ')+LxIStr(CursorColumn+1,0))
- Else LxW(LText('Tampon vide','Empty buffer'));
- GotoXY(1,ShortcutRow_B482);
- ClrEol;
- LxW('^X^S '+LText('Ecrire','Save')+'  ^X^C '+LText('Quitter','Quit')+'  F7/^S '+LText('Chercher','Search')+'  ^K '+LText('Couper','Kill')+'  ^Y '+LText('Coller','Yank'));
- TextBackground(Black);
- TextColor(LightGray);
+  EcW(LxIStr(CurrentLineNumber,0)+'/'+LxIStr(LineCount,0)+'  '+LText('Colonne ','Column ')+LxIStr(CursorColumn+1,0))
+ Else EcW(LText('Tampon vide','Empty buffer'));
+ EcGoto(1,ShortcutRow_B482);
+ EcClrEol;
+ EcW('^X^S '+LText('Ecrire','Save')+'  ^X^C '+LText('Quitter','Quit')+'  F7/^S '+LText('Chercher','Search')+'  ^K '+LText('Couper','Kill')+'  ^Y '+LText('Coller','Yank'));
+ EcBack(Black);
+ EcColor(LightGray);
  If CurrentLineNumber>0 Then Begin
   CursorY:=CurrentLineNumber-TopLine+FirstTextRow_B482;
   CursorX:=CursorColumn-LeftColumn+1;
@@ -44576,8 +45079,8 @@ Begin
    CursorY:=FirstTextRow_B482+TextRows_B482-1;
   If CursorX<1 Then CursorX:=1;
   If CursorX>ScreenColumns_B482 Then CursorX:=ScreenColumns_B482;
-  GotoXY(CursorX,CursorY);
- End Else GotoXY(1,FirstTextRow_B482);
+  EcGoto(CursorX,CursorY);
+ End Else EcGoto(1,FirstTextRow_B482);
 End;
 
 Procedure InsertCharacter(Character:Char);
@@ -44768,20 +45271,20 @@ Begin
  Cancelled:=False;
  PromptLength:=Length(PromptText);
  Repeat
-  TextBackground(Blue);
-  TextColor(White);
-  GotoXY(1,StatusRow_B482);
-  ClrEol;
-  LxW(PromptText+ResultText);
+  EcBack(Blue);
+  EcColor(White);
+  EcGoto(1,StatusRow_B482);
+  EcClrEol;
+  EcW(PromptText+ResultText);
   If PromptLength+Length(ResultText)+1>ScreenColumns_B482 Then
-   GotoXY(ScreenColumns_B482,StatusRow_B482)
-  Else GotoXY(PromptLength+Length(ResultText)+1,StatusRow_B482);
-  Key:=ReadKey;
+   EcGoto(ScreenColumns_B482,StatusRow_B482)
+  Else EcGoto(PromptLength+Length(ResultText)+1,StatusRow_B482);
+  Key:=EcKey;
   If(Key=#27)Or(Key=#7)Then Cancelled:=True
   Else If Key=#13 Then Exit
   Else If Key=#8 Then Begin
    If ResultText<>''Then Delete(ResultText,Length(ResultText),1);
-  End Else If Key=#0 Then Key:=ReadKey
+  End Else If Key=#0 Then Key:=EcKey
   Else If(Ord(Key)>=32)And(Length(ResultText)<MaxTextLength_B482)Then
    ResultText:=ResultText+Key;
  Until Cancelled;
@@ -44829,15 +45332,15 @@ Begin
    PromptText:=LText('Recherche: ','I-search: ')
   Else PromptText:=LText('Echec recherche: ','Failing I-search: ');
   PromptLength:=Length(PromptText);
-  TextBackground(Blue);
-  TextColor(White);
-  GotoXY(1,StatusRow_B482);
-  ClrEol;
-  LxW(PromptText+SearchTextValue);
+  EcBack(Blue);
+  EcColor(White);
+  EcGoto(1,StatusRow_B482);
+  EcClrEol;
+  EcW(PromptText+SearchTextValue);
   If PromptLength+Length(SearchTextValue)+1>ScreenColumns_B482 Then
-   GotoXY(ScreenColumns_B482,StatusRow_B482)
-  Else GotoXY(PromptLength+Length(SearchTextValue)+1,StatusRow_B482);
-  Key:=ReadKey;
+   EcGoto(ScreenColumns_B482,StatusRow_B482)
+  Else EcGoto(PromptLength+Length(SearchTextValue)+1,StatusRow_B482);
+  Key:=EcKey;
   QueryChanged:=False;
   If(Key=#27)Or(Key=#7)Then Cancelled:=True
   Else If Key=#13 Then Break
@@ -44846,7 +45349,7 @@ Begin
     Delete(SearchTextValue,Length(SearchTextValue),1);
     QueryChanged:=True;
    End;
-  End Else If Key=#0 Then Key:=ReadKey
+  End Else If Key=#0 Then Key:=EcKey
   Else If(Key=#19)Or(Ord(Key)=31)Then Begin
    If SearchTextValue<>''Then Begin
     StartLine:=CurrentLine;
@@ -44998,7 +45501,7 @@ Begin
                  'Save changes? (y/n/cancel)'));
  DrawEditor;
  Repeat
-  Key:=UpCase(ReadKey);
+  Key:=UpCase(EcKey);
  Until(Key='O')Or(Key='Y')Or(Key='N')Or(Key=#27)Or(Key=#7);
  If(Key='N')Then Exit;
  If(Key=#27)Or(Key=#7)Then Begin SaveChanges:=False;Exit;End;
@@ -45063,7 +45566,7 @@ Procedure HandleControlX;
 Var
  Key:Char;
 Begin
- Key:=ReadKey;
+ Key:=EcKey;
  Case Key Of
   #19:Key:='S';
   #23:Key:='W';
@@ -45082,24 +45585,24 @@ End;
 
 Procedure ShowHelp;
 Begin
- ClrScr;
- LxWln('GNU Emacs - '+LText('editeur de texte','text editor'));
- LxLn;
- LxWln('C-x C-s  '+LText('Enregistrer','Save'));
- LxWln('C-x C-w  '+LText('Enregistrer sous','Save as'));
- LxWln('C-x C-f  '+LText('Ouvrir un fichier','Open a file'));
- LxWln('C-x C-c  '+LText('Quitter','Quit'));
- LxWln('C-s / C-r  '+LText('Rechercher avant / arriere',
+ EcClr;
+ EcWln('GNU Emacs - '+LText('editeur de texte','text editor'));
+ EcLn;
+ EcWln('C-x C-s  '+LText('Enregistrer','Save'));
+ EcWln('C-x C-w  '+LText('Enregistrer sous','Save as'));
+ EcWln('C-x C-f  '+LText('Ouvrir un fichier','Open a file'));
+ EcWln('C-x C-c  '+LText('Quitter','Quit'));
+ EcWln('C-s / C-r  '+LText('Rechercher avant / arriere',
                             'Search forward / backward'));
- LxWln('F7  '+LText('Rechercher (raccourci alternatif)',
+ EcWln('F7  '+LText('Rechercher (raccourci alternatif)',
                      'Search (alternative shortcut)'));
- LxWln('C-k / C-y  '+LText('Couper la fin de ligne / coller',
+ EcWln('C-k / C-y  '+LText('Couper la fin de ligne / coller',
                             'Kill to end of line / yank'));
- LxWln('C-a / C-e  '+LText('Debut / fin de ligne','Beginning / end of line'));
- LxLn;
- LxW(LText('Appuyez sur une touche pour continuer...',
+ EcWln('C-a / C-e  '+LText('Debut / fin de ligne','Beginning / end of line'));
+ EcLn;
+ EcW(LText('Appuyez sur une touche pour continuer...',
              'Press any key to continue...'));
- ReadKey;
+ EcWait;
 End;
 
 Procedure ShowUsage;
@@ -45162,13 +45665,13 @@ Begin
   InsertLineAfter(Nil,'',CurrentLine);
   CurrentLineNumber:=1;
  End;
- ClrScr;
+ EcInit;
  Repeat
   DrawEditor;
-  Key:=ReadKey;
+  Key:=EcKey;
   StatusMessage:='';
   If Key=#0 Then Begin
-   Key:=ReadKey;
+   Key:=EcKey;
     If(Ord(Key)=31)Or(Ord(Key)=65)Then SearchText(1)
    Else HandleExtendedKey(Key);
   End
@@ -45193,10 +45696,11 @@ Begin
    #9:Begin InsertCharacter(' ');InsertCharacter(' ');
         InsertCharacter(' ');InsertCharacter(' ');End;
    #27:ShowHelp;
+   #12:EcRedraw;
   Else If Ord(Key)>=32 Then InsertCharacter(Key);
   End;
  Until QuitRequested;
- ClrScr;
+ EcDone;
  ClearBuffer;
 End;
 
@@ -45353,61 +45857,61 @@ Procedure ViDraw(Const CmdLine : String; InCmd : Boolean);
 Var R : LongInt; S, P : String;
 Begin
   ViClamp;
-  TextBackground(0);
+  EcBack(0);
   For R := 0 To ViRows - 1 Do
   Begin
-    GotoXY(1, 1 + R);
-    TextColor(7);
+    EcGoto(1, 1 + R);
+    EcColor(7);
     If ViTop + R > ViN Then
     Begin
-      TextColor(Cyan);
-      LxW('~');
+      EcColor(Cyan);
+      EcW('~');
     End
     Else
     Begin
       S := Copy(ViGet(ViTop + R), ViLeft + 1, 80);
       If Length(S) = 80 Then S := Copy(S, 1, 79);
-      LxW(S);
+      EcW(S);
     End;
-    ClrEol;
+    EcClrEol;
   End;
-  GotoXY(1, 25);
-  TextColor(7);
-  TextBackground(0);
-  If InCmd Then LxW(Copy(CmdLine, 1, 78))
+  EcGoto(1, 25);
+  EcColor(7);
+  EcBack(0);
+  If InCmd Then EcW(Copy(CmdLine, 1, 78))
   Else If ViMsg <> '' Then
   Begin
     If ViMsgErr Then
     Begin
-      TextBackground(4);
-      TextColor(15);
+      EcBack(4);
+      EcColor(15);
     End;
-    LxW(Copy(ViMsg, 1, 58));
-    TextBackground(0);
-    TextColor(7);
+    EcW(Copy(ViMsg, 1, 58));
+    EcBack(0);
+    EcColor(7);
   End
-  Else If ViIns Then LxW('-- INSERT --');
-  ClrEol;
+  Else If ViIns Then EcW('-- INSERT --');
+  EcClrEol;
   If Not InCmd Then
   Begin
     P := LxIStr(ViCy, 0) + ',' + LxIStr(ViCx + 1, 0);
-    GotoXY(60, 25);
-    LxW(P);
-    ClrEol;
-    GotoXY(ViCx - ViLeft + 1, ViCy - ViTop + 1);
+    EcGoto(60, 25);
+    EcW(P);
+    EcClrEol;
+    EcGoto(ViCx - ViLeft + 1, ViCy - ViTop + 1);
   End
-  Else GotoXY(Length(CmdLine) + 1, 25);
+  Else EcGoto(Length(CmdLine) + 1, 25);
 End;
 
 Function ViReadKey(Var Ext : Boolean) : Char;
 Var C : Char;
 Begin
-  C := ReadKey;
+  C := EcKey;
   Ext := False;
   If C = #0 Then
   Begin
     Ext := True;
-    C := ReadKey;
+    C := EcKey;
   End;
   ViReadKey := C;
 End;
@@ -45702,6 +46206,7 @@ Begin
               ViCx := 0;
             End;
       #6 : Inc(ViCy, ViRows);
+      #12 : EcRedraw;
       #2 : Dec(ViCy, ViRows);
       '0' : ViCx := 0;
       '^' : Begin
@@ -45958,13 +46463,9 @@ Begin
     End
     Else ViMsg := '"' + ViFile + '" [Nouveau fichier]';
   End;
-  TextBackground(0);
-  TextColor(7);
-  ClrScr;
+  EcInit;
   ViNormal;
-  TextColor(7);
-  TextBackground(0);
-  ClrScr;
+  EcDone;
   ViFreeAll;
 End;
 
@@ -76154,8 +76655,8 @@ Procedure RunString(Addr, Len : LongInt); Forward;
 Type
   PSubSave = ^TSubSave;
   TSubSave = Record
-    VBuf, VN : LongInt;
-    FBuf, ABuf : LongInt;
+    VBuf, VN, VCnt : LongInt;
+    FBuf, ABuf, FN, AN : LongInt;
     PArr, PN : LongInt;
     Arg0 : String;
     Opts : Array[0..23] Of Boolean;
@@ -76189,16 +76690,40 @@ Begin
 End;
 
 Function EnterSub : PSubSave;
-Var S : PSubSave; I : LongInt;
+Var S : PSubSave; I, K : LongInt;
 Begin
   S := PSubSave(Alloc(SizeOf(TSubSave)));
+  { variables : seules les variables utilisees sont gardees, chacune
+    precedee de son indice (demande 307 : toute la table jusqu'a VarHi
+    etait copiee, 328 octets par place, meme les places liberees par un
+    grand tableau efface ; R5 du banc : 330 Ko copies deux fois par $(..)) }
+  VarTrim;
   S^.VN := VarHi;
-  S^.VBuf := Alloc(VarHi * SizeOf(TVar) + 4);
-  If VarHi > 0 Then Move(Vars[0], MemZ^[S^.VBuf], VarHi * SizeOf(TVar));
-  S^.FBuf := Alloc(SizeOf(Funcs) + 4);
-  Move(Funcs, MemZ^[S^.FBuf], SizeOf(Funcs));
-  S^.ABuf := Alloc(SizeOf(Aliases) + 4);
-  Move(Aliases, MemZ^[S^.ABuf], SizeOf(Aliases));
+  S^.VCnt := 0;
+  For I := 0 To VarHi - 1 Do
+    If Vars[I].Used Then Inc(S^.VCnt);
+  S^.VBuf := Alloc(S^.VCnt * (SizeOf(TVar) + 4) + 4);
+  K := S^.VBuf;
+  For I := 0 To VarHi - 1 Do
+    If Vars[I].Used Then
+    Begin
+      PokeL(K, I);
+      Move(Vars[I], MemZ^[K + 4], SizeOf(TVar));
+      K := K + SizeOf(TVar) + 4;
+    End;
+  { fonctions et alias : jusqu'au plus haut utilise seulement (demande
+    307 : les deux tables entieres, 17 Ko, etaient copiees deux fois par
+    $(..), meme sans fonction ni alias) }
+  S^.FN := 0;
+  For I := 0 To MAXFUNCS - 1 Do
+    If Funcs[I].Used Then S^.FN := I + 1;
+  S^.FBuf := Alloc(S^.FN * (SizeOf(Funcs) Div MAXFUNCS) + 4);
+  If S^.FN > 0 Then Move(Funcs, MemZ^[S^.FBuf], S^.FN * (SizeOf(Funcs) Div MAXFUNCS));
+  S^.AN := 0;
+  For I := 0 To MAXALIAS - 1 Do
+    If Aliases[I].Used Then S^.AN := I + 1;
+  S^.ABuf := Alloc(S^.AN * (SizeOf(Aliases) Div MAXALIAS) + 4);
+  If S^.AN > 0 Then Move(Aliases, MemZ^[S^.ABuf], S^.AN * (SizeOf(Aliases) Div MAXALIAS));
   { parametres positionnels : copie }
   S^.PArr := PosArr;
   S^.PN := NPos;
@@ -76262,13 +76787,20 @@ Begin
   ExitPend := False;
   Dec(SubDepth);
   { variables }
-  If S^.VN > 0 Then Move(MemZ^[S^.VBuf], Vars[0], S^.VN * SizeOf(TVar));
-  For I := S^.VN To VarHi - 1 Do Vars[I].Used := False;
+  For I := 0 To VarHi - 1 Do Vars[I].Used := False;
+  K := S^.VBuf;
+  For I := 1 To S^.VCnt Do
+  Begin
+    Move(MemZ^[K + 4], Vars[PeekL(K)], SizeOf(TVar));
+    K := K + SizeOf(TVar) + 4;
+  End;
   VarHi := S^.VN;
   HeapFree(1, 0, S^.VBuf);
-  Move(MemZ^[S^.FBuf], Funcs, SizeOf(Funcs));
+  If S^.FN > 0 Then Move(MemZ^[S^.FBuf], Funcs, S^.FN * (SizeOf(Funcs) Div MAXFUNCS));
+  For I := S^.FN To MAXFUNCS - 1 Do Funcs[I].Used := False;
   HeapFree(1, 0, S^.FBuf);
-  Move(MemZ^[S^.ABuf], Aliases, SizeOf(Aliases));
+  If S^.AN > 0 Then Move(MemZ^[S^.ABuf], Aliases, S^.AN * (SizeOf(Aliases) Div MAXALIAS));
+  For I := S^.AN To MAXALIAS - 1 Do Aliases[I].Used := False;
   HeapFree(1, 0, S^.ABuf);
   PosClear;
   HeapFree(1, 0, PosArr);
@@ -78354,6 +78886,7 @@ Var
   C : Char; Eof, Esc : Boolean; Pr : String; Names : TArgs; NChars : LongInt;
   B : Array[0..3] Of Byte; ArrN : String; Delim : Char; Exact : Boolean;
   Tmo : LongInt; Silent, KeyMode : Boolean;
+  RdB : Array[0..511] Of Byte; RdPos, RdGot, RdR : LongInt; RdBlk : Boolean;
 Begin
   ArgsInit(Names);
   Silent := False;
@@ -78427,6 +78960,12 @@ Begin
     BiRead := 1;
     Exit;
   End;
+  { fichier ordinaire : lu par blocs de 512 octets, la position etant
+    ramenee apres le dernier octet pris (demande 307 : un appel ReadFile
+    par octet avant) }
+  RdBlk := (Not KeyMode) And FdSeekable(Fd);
+  RdPos := 0;
+  RdGot := 0;
   While True Do
   Begin
     If KeyMode Then
@@ -78458,6 +78997,23 @@ Begin
       End;
       B[0] := Ord(C);
     End
+    Else If RdBlk Then
+    Begin
+      If RdPos >= RdGot Then
+      Begin
+        RdPos := 0;
+        RdGot := 0;
+        If KReadFile(FdH[Fd], LongInt(@RdB[0]), 512, LongInt(@RdGot), 0) = 0 Then RdGot := 0;
+        If RdGot <= 0 Then
+        Begin
+          RdGot := 0;
+          Eof := True;
+          Break;
+        End;
+      End;
+      B[0] := RdB[RdPos];
+      Inc(RdPos);
+    End
     Else
     Begin
       N := FdRead(Fd, LongInt(@B), 1);
@@ -78485,6 +79041,7 @@ Begin
     If Length(Line) < 254 Then Line := Line + C;
     If (NChars > 0) And (Length(Line) >= NChars) Then Break;
   End;
+  If RdBlk And (RdPos < RdGot) Then RdR := KSetFilePointer(FdH[Fd], RdPos - RdGot, 0, 1);
   If Not GetVarRaw('IFS', Ifs) Then Ifs := ' ' + #9 + #10;
   If ArrN <> '' Then
   Begin
@@ -81527,6 +82084,7 @@ BEGIN
   NoRc := False;
   BashMode := True;
   StartTime := SysTime;
+  StartTick := LxTicks;
   SetVar('BASH', 'C:\BASH.EXE');
   SetVar('BASH_VERSION', '5.2.0(1)-release');
   SetVar('OSTYPE', 'os2');

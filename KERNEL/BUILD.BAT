@@ -340,6 +340,10 @@ REM Messagerie Telegram (Outils reseau) : MTProto 2.0 en Pascal, vrai compte, ph
 ECHO == Messagerie Telegram (OS2PC : APPS\TELEGRAM.PAS, MTProto 2.0, camera)
 ..\BUILD\OS2PC -Q ..\APPS\TELEGRAM.PAS ..\BUILD\CD\TELEGRAM.EXE
 IF NOT EXIST ..\BUILD\CD\TELEGRAM.EXE GOTO ERREUR
+REM Watchium : cameras de surveillance (Blink OAuth PKCE, Reolink, Tapo, Amcrest, Axis)
+ECHO == Watchium (OS2PC : APPS\WATCHIUM.PAS, Blink OAuth PKCE, Reolink, Tapo, Amcrest, Axis)
+..\BUILD\OS2PC -Q ..\APPS\WATCHIUM.PAS ..\BUILD\CD\WATCHIUM.EXE
+IF NOT EXIST ..\BUILD\CD\WATCHIUM.EXE GOTO ERREUR
 REM Client Torrent (Outils reseau) : BitTorrent en Pascal, .torrent et liens magnet, trackers HTTP/HTTPS/UDP, partage, creation
 ECHO == Client Torrent (OS2PC : APPS\TORRENT.PAS, BitTorrent, magnet, trackers)
 ..\BUILD\OS2PC -Q ..\APPS\TORRENT.PAS ..\BUILD\CD\TORRENT.EXE
@@ -929,6 +933,10 @@ REM Commande CONDA (CONDA.PAS de la racine) : clone de la commande conda
 REM (environnements et paquets Python) ; canal local IMAGE\CONDAPKG dans C:\CONDAPKG
 IF NOT EXIST ..\BUILD\CD\CONDAPKG\NUL MD ..\BUILD\CD\CONDAPKG
 COPY ..\IMAGE\CONDAPKG\*.* ..\BUILD\CD\CONDAPKG > NUL
+REM Commande PIP (PIP.PAS de la racine) : clone de pip 24.3.1 (wheels Python
+REM pures, PyPI ou index local) ; index local IMAGE\PIPPKG (INDEX.JSN et wheels) dans C:\PIPPKG
+IF NOT EXIST ..\BUILD\CD\PIPPKG\NUL MD ..\BUILD\CD\PIPPKG
+COPY ..\IMAGE\PIPPKG\*.* ..\BUILD\CD\PIPPKG > NUL
 REM Dossier Developer Kit : ZeroConda (APPS\ZCONDA.PAS), interface de gestion
 REM des environnements et des paquets Python dans l'esprit d'Anaconda Navigator
 ECHO == ZeroConda (OS2PC : APPS\ZCONDA.PAS, interface de CONDA.EXE)
@@ -1247,6 +1255,9 @@ COPY ..\BUILD\CD\LOGO\*.* ..\BUILD\CDINST\LOGO > NUL
 REM canal local de CONDA (C:\CONDAPKG)
 IF NOT EXIST ..\BUILD\CDINST\CONDAPKG\NUL MD ..\BUILD\CDINST\CONDAPKG
 COPY ..\BUILD\CD\CONDAPKG\*.* ..\BUILD\CDINST\CONDAPKG > NUL
+REM index local de PIP (C:\PIPPKG)
+IF NOT EXIST ..\BUILD\CDINST\PIPPKG\NUL MD ..\BUILD\CDINST\PIPPKG
+COPY ..\BUILD\CD\PIPPKG\*.* ..\BUILD\CDINST\PIPPKG > NUL
 REM exemples du Convertisseur de format video (C:\ANYMP4)
 IF NOT EXIST ..\BUILD\CDINST\ANYMP4\NUL MD ..\BUILD\CDINST\ANYMP4
 COPY ..\BUILD\CD\ANYMP4\*.* ..\BUILD\CDINST\ANYMP4 > NUL

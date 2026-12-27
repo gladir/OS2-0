@@ -96,6 +96,24 @@
     vitre : les visiteurs y passent sous l'eau ; la fenetre "Vue du tunnel"
     montre les animaux qui nagent au-dessus.
 
+  Demonstration (Partie -> Demonstration, demande 312)
+    Le jeu se joue tout seul, comme un joueur : sur un terrain vierge a
+    part, allees tracees case par case, puis pour chaque enclos le
+    terrain et la cloture tires a la souris, plantes, rochers, abri,
+    mangeoire, jouet, borne et kiosque poses un a un (fantome d'abord),
+    arrivee des animaux en gros plan avec leur fiche, embauche du
+    personnel, puis le zoo vit en temps accelere (visiteurs, argent,
+    recherche) pendant que la camera se promene, tourne et zoome et que
+    le panneau Informations montre un visiteur ou un animal. Apres 16
+    enclos, vue d'ensemble et nouvelle demonstration. Le bandeau
+    "DEMONSTRATION" (en bas de la vue) dit ce qui se fait ; le titre de
+    la fenetre et la coche du menu aussi. Une touche, un clic, un bouton
+    de la manette ou une commande du menu y met fin : la partie du
+    joueur, mise de cote en memoire au debut (SavData, SavLive), reprend
+    exactement ou elle en etait. Rien n'est ecrit dans ZOO.SAV ; aucun
+    trophee ni aucun score n'est envoye a GAMERS.DLL pendant la
+    demonstration. Sons du jeu comme en partie normale.
+
   Enregistrement
     ZOO.SAV, plusieurs emplacements (un en-tete de 512 octets avec la
     description de chaque emplacement, puis les donnees).
@@ -108,13 +126,17 @@
     1, 2, 3 : vitesse ; F1 : regles ; F2 / F3 : enregistrer / charger ;
     A : acheter un animal ; F : bilan financier ; V / G : modes a pied.
     Manette (GAMEPAD.DLL) : stick, A action, B pause, LB/RB tourner, X/Y zoom.
+    Partie -> Demonstration : le zoo se construit tout seul ; toute
+    touche, un clic ou un bouton de la manette rend la main.
 
   Parametres
     /SEED:n   graine du hasard
     /MAP:n    carte de depart (0 a 3), /LIBRE : mode libre
     /AUTO     le zoo se construit tout seul (demonstration et essais)
     /NOSOUND  sans son
-    /TEST     essais automatiques, resultats sur COM1
+    /TEST     essais automatiques, resultats sur COM1 (dont le mode
+              Demonstration : demarrage, construction, fin par une
+              touche, un clic ou le menu, partie du joueur intacte)
     /BENCH    mesure de la vitesse sur COM1, sans fenetre (/BENCH:n : n
               images, 200 par defaut ; graine 12345 sauf /SEED:n) :
               simulation de 1500 pas du zoo construit par /AUTO, images
@@ -205,6 +227,10 @@ Var
   LLen : LongInt;
   FailBuf : Array[0..127] Of Byte;
   Seed, TestMode, AutoAll, SoundOn, Modal, MenuUp, MenuStale, WasActive, LastMs, AccMs : LongInt;
+  { mode Demonstration (demande 312) : 1 pendant la demonstration ; DmMsg : ce
+    que fait la demonstration (bandeau de la vue) }
+  DemoOn : LongInt;
+  DmMsg : String[60];
   SinT : Array[0..1023] Of LongInt;
   Pal : Array[0..255] Of LongInt;
 
@@ -449,6 +475,7 @@ Begin
 End;
 
 Function WinInitialize(Fl : LongInt) : LongInt; External 'PMWIN';
+Function WinSetWindowText(H, P : LongInt) : LongInt; External 'PMWIN';
 Function WinCreateMsgQueue(Hab, N : LongInt) : LongInt; External 'PMWIN';
 Function WinGetMsg(Hab, P, HF, First, Last : LongInt) : LongInt; External 'PMWIN';
 Function WinDispatchMsg(Hab, P : LongInt) : LongInt; External 'PMWIN';
@@ -665,7 +692,8 @@ End;
 
 Procedure PadRumble(L, R, T : LongInt);
 Begin
-  If (PadOk = 0) Or (PadUse = 0) Or (PadVib = 0) Or (PadConn = 0) Or (AutoAll <> 0) Or (FnRumble = 0) Then Exit;
+  If (PadOk = 0) Or (PadUse = 0) Or (PadVib = 0) Or (PadConn = 0) Or (AutoAll <> 0) Or (DemoOn <> 0) Or
+     (FnRumble = 0) Then Exit;
   Dummy := DllCall(FnRumble, PadIdx, L, R, 0);
   RumbleT := T;
 End;
@@ -7831,7 +7859,8 @@ Begin
   Money := Money + Prize;
   News('Troph'#130'e : ' + AwName[K] + ' ! Prime de ' + NStr(Prize) + ' $');
   PlaySnd(SN_AWARD);
-  If (GmId >= 0) And (FnGmAward <> 0) Then Dummy := DllCall(FnGmAward, GmId, 1 + K Mod 3, Z(AwName[K]), ZooValue);
+  { la demonstration ne donne pas de trophee a GAMERS.DLL }
+  If (GmId >= 0) And (FnGmAward <> 0) And (DemoOn = 0) Then Dummy := DllCall(FnGmAward, GmId, 1 + K Mod 3, Z(AwName[K]), ZooValue);
 End;
 
 Procedure CheckAwards;
@@ -7885,7 +7914,7 @@ Begin
     GoalDone := 1;
     News('Objectif atteint : bravo ! Le zoo continue, sans limite.');
     GiveAward(11, 25000);
-    If (GmId >= 0) And (FnGmEnd <> 0) And (Reported = 0) Then
+    If (GmId >= 0) And (FnGmEnd <> 0) And (Reported = 0) And (DemoOn = 0) Then
     Begin
       Dummy := DllCall(FnGmEnd, GmId, ZooValue, 1, GameSteps Div 20);
       Reported := 1;
@@ -9567,11 +9596,24 @@ Begin
     RectT(K, 30, K + 72, 50, DarkT);
     TextB(K + 12, 32, 'PAUSE', C_WHITE);
   End;
+  { mode Demonstration (demande 312) : bandeau en bas a gauche }
+  If DemoOn <> 0 Then
+  Begin
+    S := 'Touche ou clic : fin de la d'#130'monstration';
+    W := MinI(VW - 2, MaxI(MaxI(Length(S), Length(DmMsg)), 13) * 8 + 12);
+    RectT(0, VH - 56, W, VH - 1, DarkT);
+    Frame2(0, VH - 56, W, VH - 1, C_GOLD);
+    TextB(6, VH - 54, 'D'#144'MONSTRATION', C_YELLOW);
+    Text(6, VH - 37, Fit(DmMsg, (W - 10) Div 8), C_WHITE);
+    Text(6, VH - 19, Fit(S, (W - 10) Div 8), C_LGRAY);
+  End;
   If RqN > 0 Then
   Begin
     S := 'Dessin des animaux... ' + IStr(RqN);
     { au-dessus de l'aide du mode visiteur }
     If ViewOn >= 0 Then Y := 21 Else Y := 0;
+    { et au-dessus du bandeau de la demonstration }
+    If DemoOn <> 0 Then Y := 57;
     RectT(VW - Length(S) * 8 - 10, VH - 20 - Y, VW - 1, VH - 1 - Y, DarkT);
     Text(VW - Length(S) * 8 - 6, VH - 18 - Y, S, C_LGRAY);
   End;
@@ -11357,7 +11399,7 @@ End;
 { une partie commence pour GAMERS.DLL }
 Procedure GmStartGame;
 Begin
-  If (TestMode = 0) And (AutoAll = 0) And (FnGmStart <> 0) Then
+  If (TestMode = 0) And (AutoAll = 0) And (DemoOn = 0) And (FnGmStart <> 0) Then
   Begin
     If (GmId >= 0) And (Reported = 0) And (FnGmEnd <> 0) Then Dummy := DllCall(FnGmEnd, GmId, ZooValue, 2, GameSteps Div 20);
     GmId := DllCall(FnGmStart, Z(GameName), 0, 0, 0);
@@ -11498,12 +11540,27 @@ Var
   SavF : File;
   SavOk : Boolean;
   SV : Array[0..127] Of LongInt;
+  { copie en memoire au lieu du fichier (demonstration, demande 312) :
+    SavMem <> Nil, SavPos octets deja copies, SavMax taille du bloc }
+  SavMem : PBA;
+  SavPos, SavMax : LongInt;
 
 Procedure SavBlock(A, N : LongInt; W : Boolean);
 Var P : PByte;
 Begin
   If Not SavOk Then Exit;
   P := Pointer(A);
+  If SavMem <> Nil Then
+  Begin
+    If SavPos + N > SavMax Then
+    Begin
+      SavOk := False;
+      Exit;
+    End;
+    If W Then Move(P^, SavMem^[SavPos], N) Else Move(SavMem^[SavPos], P^, N);
+    SavPos := SavPos + N;
+    Exit;
+  End;
   If W Then BlockWrite(SavF, P^, N) Else BlockRead(SavF, P^, N);
   If IOResult <> 0 Then SavOk := False;
 End;
@@ -11524,6 +11581,62 @@ Begin
   X(AvgAnHap); X(Clean); X(Awards); X(ZooOpen); X(GoalRating); X(GoalVis); X(GoalSpec); X(GoalMoney); X(GoalYears);
   X(GoalDone); X(GoalDino); X(GoalMarine); X(EntX); X(EntZ); X(Swims); X(TunnelVis); X(NAn); X(NVi); X(NSt);
   X(CamX); X(CamZ); X(Rot); X(AutoK); X(AutoSlot);
+End;
+
+{ les donnees d'une partie, dans l'ordre de ZOO.SAV (fichier ou memoire) }
+Procedure SavData(W : Boolean);
+Begin
+  SavBlock(LongInt(@SV), SizeOf(SV), W);
+  SavBlock(LongInt(@Ter), SizeOf(Ter), W); SavBlock(LongInt(@Hgt), SizeOf(Hgt), W);
+  SavBlock(LongInt(@ObjT), SizeOf(ObjT), W); SavBlock(LongInt(@ObjR), SizeOf(ObjR), W);
+  SavBlock(LongInt(@FenN), SizeOf(FenN), W); SavBlock(LongInt(@FenW), SizeOf(FenW), W);
+  SavBlock(LongInt(@FenCN), SizeOf(FenCN), W); SavBlock(LongInt(@FenCW), SizeOf(FenCW), W);
+  SavBlock(LongInt(@Litter), SizeOf(Litter), W); SavBlock(LongInt(@EnFood), SizeOf(EnFood), W);
+  SavBlock(LongInt(@FinCur), SizeOf(FinCur), W); SavBlock(LongInt(@FinLast), SizeOf(FinLast), W);
+  SavBlock(LongInt(@FinYear), SizeOf(FinYear), W);
+  SavBlock(LongInt(@AnSp), SizeOf(AnSp), W); SavBlock(LongInt(@AnX), SizeOf(AnX), W);
+  SavBlock(LongInt(@AnZ), SizeOf(AnZ), W); SavBlock(LongInt(@AnA), SizeOf(AnA), W);
+  SavBlock(LongInt(@AnAge), SizeOf(AnAge), W); SavBlock(LongInt(@AnSex), SizeOf(AnSex), W);
+  SavBlock(LongInt(@AnHun), SizeOf(AnHun), W); SavBlock(LongInt(@AnHea), SizeOf(AnHea), W);
+  SavBlock(LongInt(@AnHap), SizeOf(AnHap), W); SavBlock(LongInt(@AnFree), SizeOf(AnFree), W);
+  SavBlock(LongInt(@AnBaby), SizeOf(AnBaby), W); SavBlock(LongInt(@AnSick), SizeOf(AnSick), W);
+  SavBlock(LongInt(@AnId), SizeOf(AnId), W); SavBlock(LongInt(@AnNm), SizeOf(AnNm), W);
+  SavBlock(LongInt(@ViX), SizeOf(ViX), W); SavBlock(LongInt(@ViZ), SizeOf(ViZ), W);
+  SavBlock(LongInt(@ViK), SizeOf(ViK), W); SavBlock(LongInt(@ViCol), SizeOf(ViCol), W);
+  SavBlock(LongInt(@ViMon), SizeOf(ViMon), W); SavBlock(LongInt(@ViHap), SizeOf(ViHap), W);
+  SavBlock(LongInt(@ViHun), SizeOf(ViHun), W); SavBlock(LongInt(@ViThi), SizeOf(ViThi), W);
+  SavBlock(LongInt(@ViLoo), SizeOf(ViLoo), W); SavBlock(LongInt(@ViEne), SizeOf(ViEne), W);
+  SavBlock(LongInt(@ViSeen), SizeOf(ViSeen), W); SavBlock(LongInt(@ViSpent), SizeOf(ViSpent), W);
+  SavBlock(LongInt(@StK), SizeOf(StK), W); SavBlock(LongInt(@StX), SizeOf(StX), W);
+  SavBlock(LongInt(@StZ), SizeOf(StZ), W); SavBlock(LongInt(@StWork), SizeOf(StWork), W);
+  SavBlock(LongInt(@NewsS), SizeOf(NewsS), W); SavBlock(LongInt(@NewsD), SizeOf(NewsD), W);
+  SavBlock(LongInt(@GoalText), SizeOf(GoalText), W); SavBlock(LongInt(@ScenName), SizeOf(ScenName), W);
+End;
+
+{ etat en cours des animaux, visiteurs et employes (memoire seulement :
+  la partie du joueur reprend exactement ou elle en etait apres la
+  demonstration) }
+Procedure SavLive(W : Boolean);
+Begin
+  SavBlock(LongInt(@AnTx), SizeOf(AnTx), W); SavBlock(LongInt(@AnTz), SizeOf(AnTz), W);
+  SavBlock(LongInt(@AnSt), SizeOf(AnSt), W); SavBlock(LongInt(@AnT), SizeOf(AnT), W);
+  SavBlock(LongInt(@AnFr), SizeOf(AnFr), W); SavBlock(LongInt(@AnSwim), SizeOf(AnSwim), W);
+  SavBlock(LongInt(@AnPreg), SizeOf(AnPreg), W);
+  SavBlock(LongInt(@ViA), SizeOf(ViA), W); SavBlock(LongInt(@ViSt), SizeOf(ViSt), W);
+  SavBlock(LongInt(@ViT), SizeOf(ViT), W); SavBlock(LongInt(@ViTh), SizeOf(ViTh), W);
+  SavBlock(LongInt(@ViThT), SizeOf(ViThT), W); SavBlock(LongInt(@ViTx), SizeOf(ViTx), W);
+  SavBlock(LongInt(@ViTz), SizeOf(ViTz), W); SavBlock(LongInt(@ViGoal), SizeOf(ViGoal), W);
+  SavBlock(LongInt(@ViNp), SizeOf(ViNp), W); SavBlock(LongInt(@ViPi), SizeOf(ViPi), W);
+  SavBlock(LongInt(@ViAge), SizeOf(ViAge), W); SavBlock(LongInt(@ViFr), SizeOf(ViFr), W);
+  SavBlock(LongInt(@ViLit), SizeOf(ViLit), W); SavBlock(LongInt(@ViPath), SizeOf(ViPath), W);
+  SavBlock(LongInt(@StA), SizeOf(StA), W); SavBlock(LongInt(@StSt), SizeOf(StSt), W);
+  SavBlock(LongInt(@StT), SizeOf(StT), W); SavBlock(LongInt(@StTx), SizeOf(StTx), W);
+  SavBlock(LongInt(@StTz), SizeOf(StTz), W); SavBlock(LongInt(@StJob), SizeOf(StJob), W);
+  SavBlock(LongInt(@StEn), SizeOf(StEn), W); SavBlock(LongInt(@StNp), SizeOf(StNp), W);
+  SavBlock(LongInt(@StPi), SizeOf(StPi), W); SavBlock(LongInt(@StFr), SizeOf(StFr), W);
+  SavBlock(LongInt(@StHome), SizeOf(StHome), W); SavBlock(LongInt(@StFx), SizeOf(StFx), W);
+  SavBlock(LongInt(@StFz), SizeOf(StFz), W); SavBlock(LongInt(@StPath), SizeOf(StPath), W);
+  SavBlock(LongInt(@NewsN), 4, W); SavBlock(LongInt(@TickerT), 4, W);
 End;
 
 Function SlotIO(Slot : LongInt; W : Boolean) : Boolean;
@@ -11591,31 +11704,7 @@ Begin
     End;
   End;
   Seek(SavF, Off);
-  SavBlock(LongInt(@SV), SizeOf(SV), W);
-  SavBlock(LongInt(@Ter), SizeOf(Ter), W); SavBlock(LongInt(@Hgt), SizeOf(Hgt), W);
-  SavBlock(LongInt(@ObjT), SizeOf(ObjT), W); SavBlock(LongInt(@ObjR), SizeOf(ObjR), W);
-  SavBlock(LongInt(@FenN), SizeOf(FenN), W); SavBlock(LongInt(@FenW), SizeOf(FenW), W);
-  SavBlock(LongInt(@FenCN), SizeOf(FenCN), W); SavBlock(LongInt(@FenCW), SizeOf(FenCW), W);
-  SavBlock(LongInt(@Litter), SizeOf(Litter), W); SavBlock(LongInt(@EnFood), SizeOf(EnFood), W);
-  SavBlock(LongInt(@FinCur), SizeOf(FinCur), W); SavBlock(LongInt(@FinLast), SizeOf(FinLast), W);
-  SavBlock(LongInt(@FinYear), SizeOf(FinYear), W);
-  SavBlock(LongInt(@AnSp), SizeOf(AnSp), W); SavBlock(LongInt(@AnX), SizeOf(AnX), W);
-  SavBlock(LongInt(@AnZ), SizeOf(AnZ), W); SavBlock(LongInt(@AnA), SizeOf(AnA), W);
-  SavBlock(LongInt(@AnAge), SizeOf(AnAge), W); SavBlock(LongInt(@AnSex), SizeOf(AnSex), W);
-  SavBlock(LongInt(@AnHun), SizeOf(AnHun), W); SavBlock(LongInt(@AnHea), SizeOf(AnHea), W);
-  SavBlock(LongInt(@AnHap), SizeOf(AnHap), W); SavBlock(LongInt(@AnFree), SizeOf(AnFree), W);
-  SavBlock(LongInt(@AnBaby), SizeOf(AnBaby), W); SavBlock(LongInt(@AnSick), SizeOf(AnSick), W);
-  SavBlock(LongInt(@AnId), SizeOf(AnId), W); SavBlock(LongInt(@AnNm), SizeOf(AnNm), W);
-  SavBlock(LongInt(@ViX), SizeOf(ViX), W); SavBlock(LongInt(@ViZ), SizeOf(ViZ), W);
-  SavBlock(LongInt(@ViK), SizeOf(ViK), W); SavBlock(LongInt(@ViCol), SizeOf(ViCol), W);
-  SavBlock(LongInt(@ViMon), SizeOf(ViMon), W); SavBlock(LongInt(@ViHap), SizeOf(ViHap), W);
-  SavBlock(LongInt(@ViHun), SizeOf(ViHun), W); SavBlock(LongInt(@ViThi), SizeOf(ViThi), W);
-  SavBlock(LongInt(@ViLoo), SizeOf(ViLoo), W); SavBlock(LongInt(@ViEne), SizeOf(ViEne), W);
-  SavBlock(LongInt(@ViSeen), SizeOf(ViSeen), W); SavBlock(LongInt(@ViSpent), SizeOf(ViSpent), W);
-  SavBlock(LongInt(@StK), SizeOf(StK), W); SavBlock(LongInt(@StX), SizeOf(StX), W);
-  SavBlock(LongInt(@StZ), SizeOf(StZ), W); SavBlock(LongInt(@StWork), SizeOf(StWork), W);
-  SavBlock(LongInt(@NewsS), SizeOf(NewsS), W); SavBlock(LongInt(@NewsD), SizeOf(NewsD), W);
-  SavBlock(LongInt(@GoalText), SizeOf(GoalText), W); SavBlock(LongInt(@ScenName), SizeOf(ScenName), W);
+  SavData(W);
   Close(SavF);
   If IOResult <> 0 Then SavOk := False;
   If Not SavOk Then Exit;
@@ -11704,7 +11793,7 @@ End;
 { ==================================================================== }
 
 Const
-  CM_NEW = 101; CM_SAVE = 102; CM_LOAD = 103; CM_PAUSE = 104; CM_QUIT = 105;
+  CM_NEW = 101; CM_SAVE = 102; CM_LOAD = 103; CM_PAUSE = 104; CM_QUIT = 105; CM_DEMO = 106;
   CM_B0 = 200;          { 200 + categorie d'outil }
   CM_A_BUY = 301; CM_A_LIST = 302; CM_A_RES = 303;
   CM_S_HIRE = 401; CM_S_LIST = 402;
@@ -11724,6 +11813,8 @@ Var
   RDrag, RDX, RDY, RMoved, LDown : LongInt;
   EdgeOn, MusicOn, MusicT, MsT, LastHovX, LastHovZ : LongInt;
   Tick : LongInt;
+
+Procedure StopDemo; Forward;
 
 { ---- curseur de l'outil (appele a la fin du dessin de la vue) ---- }
 Procedure DrawCursor;
@@ -12173,6 +12264,8 @@ End;
 Procedure MouseMove(Mp1 : LongInt);
 Var X, Y, Ok : LongInt;
 Begin
+  { la demonstration tient la souris de la vue (curseur des outils) }
+  If DemoOn <> 0 Then Exit;
   X := S16(Lo16(Mp1)); Y := CH - 1 - S16(Hi16(Mp1));
   If RDrag <> 0 Then
   Begin
@@ -12200,6 +12293,12 @@ End;
 Procedure MouseDown(Mp1 : LongInt);
 Var X, Y : LongInt;
 Begin
+  { un clic arrete la demonstration (et ne fait rien d'autre) }
+  If DemoOn <> 0 Then
+  Begin
+    StopDemo;
+    Exit;
+  End;
   X := S16(Lo16(Mp1)); Y := CH - 1 - S16(Hi16(Mp1));
   MouseMove(Mp1);
   If AutoAll <> 0 Then AutoAll := 0;
@@ -12253,7 +12352,9 @@ Begin
   LAdd('Espace : pause     1, 2, 3 : pause, normal, rapide'#13#10);
   LAdd('F2 : enregistrer     F3 : charger     F1 : r'#138'gles'#13#10);
   LAdd('V : mode visiteur (G : mode gardien) ; fl'#138'ches ou ZQSD pour marcher, Espace : action'#13#10);
-  LAdd('A : acheter un animal     F : bilan financier'#13#10#13#10);
+  LAdd('A : acheter un animal     F : bilan financier'#13#10);
+  LAdd('Partie, D'#130'monstration : le zoo se construit tout seul ; une touche, un clic ou un ');
+  LAdd('bouton de la manette rend la main (votre partie reprend).'#13#10#13#10);
   LAdd('Manette : stick pour faire d'#130'filer ou marcher, A : action, B : pause, LB/RB : tourner, ');
   LAdd('X/Y : zoom.');
   Dummy := LMsgBox('Touches', MB_OK Or MB_INFORMATION);
@@ -12295,7 +12396,790 @@ Begin
   SetMark(CM_O_PAD, PadUse <> 0); SetMark(CM_O_PADVIB, PadVib <> 0);
   SetMark(CM_V_MAP, ShowMap <> 0); SetMark(CM_V_GRID, ShowGrid <> 0); SetMark(CM_V_HFENCE, HideFence <> 0);
   SetMark(CM_V_HOBJ, HideObj <> 0); SetMark(CM_Z_VISIT, ViewOn = 0); SetMark(CM_Z_KEEPER, ViewOn = 1);
+  SetMark(CM_DEMO, DemoOn <> 0);
 End;
+
+{ ==================================================================== }
+{ Demonstration (Partie -> Demonstration, demande 312)                  }
+{ ==================================================================== }
+
+{ La partie du joueur est mise de cote en memoire (SavData et SavLive,
+  comme ZOO.SAV, plus l'etat en cours des personnages) ; la
+  demonstration se joue sur une carte "Terrain vierge" a part, puis la
+  partie du joueur est retablie telle quelle. Rien n'est ecrit dans
+  ZOO.SAV, aucun trophee ni aucune partie n'est annonce a GAMERS.DLL.
+
+  Deroulement, comme un joueur, a la minuterie (DemoTick, appele par
+  TimerTick ; une etape attend DmDue) : choix de la prochaine espece
+  abordable (liste de /AUTO, AutoPick), trace des allees d'une nouvelle
+  rangee (outil Allees, la souris glisse case par case), terrain de
+  l'enclos (outil Terrain, rectangle tire a la souris), cloture assez
+  solide (outil Clotures), plantes, rochers, abri, mangeoire, jouet,
+  borne et kiosque (un objet a la fois, son fantome d'abord), arrivee
+  des animaux en gros plan (outil Animaux) avec la fiche du premier,
+  embauche de gardiens et d'employes, puis le zoo vit en temps
+  accelere (visiteurs, argent, recherche) pendant que la camera se
+  promene, tourne et change de zoom, avec la fiche d'un visiteur ou
+  d'un animal. Les vrais outils du jeu sont employes (PaintRect,
+  FenceRect, PlaceObj, PlaceAnimal, HireAt) : prix, sons et nouvelles
+  sont ceux d'une partie normale. Apres 16 enclos (deux rangees), vue
+  d'ensemble puis une nouvelle demonstration recommence. }
+
+Const
+  DEMOSZ = 640000;           { copie de la partie du joueur }
+  DEMOSLOTS = 16;            { enclos d'une demonstration }
+  DP_START = 0; DP_CHOOSE = 1; DP_MOVE = 2; DP_PATH = 3; DP_TER = 4; DP_FENCE = 5; DP_OBJ = 6;
+  DP_ANIMAL = 7; DP_STAFF = 8; DP_LIVE = 9; DP_FINAL = 10;
+
+Var
+  DemoBuf : PBA;
+  DmPh, DmSub, DmDue, DmSp, DmSlot, DmRows, DmLoop, DmLives, DmWaitM : LongInt;
+  DmX1, DmZ1, DmX2, DmZ2, DmGs : LongInt;         { enclos en construction }
+  DmAx, DmAz, DmBx, DmBz, DmStep, DmSteps : LongInt; { glisser de la souris, de A vers B }
+  DmTx, DmTz : LongInt;                          { cible de la camera (monde) }
+  DmN, DmI, DmCard, DmSegN, DmSegI, DmCards : LongInt;
+  DmOX, DmOZ, DmOO, DmOR : Array[0..39] Of LongInt;  { objets a poser (-1 : une case d'allee) }
+  DmSX1, DmSZ1, DmSX2, DmSZ2 : Array[0..3] Of LongInt; { segments d'allee }
+  { reglages du joueur pendant la demonstration }
+  DkSpeed, DkZoom, DkTool, DkItem, DkView, DkGhost : LongInt;
+
+{ copie de la partie (W) ou retour a la partie copiee }
+Function DemoSnap(W : Boolean) : Boolean;
+Begin
+  DemoSnap := False;
+  If DemoBuf = Nil Then DemoBuf := MemGet(DEMOSZ);
+  If DemoBuf = Nil Then Exit;
+  SavMem := DemoBuf; SavPos := 0; SavMax := DEMOSZ; SavOk := True;
+  If W Then Scalars(True);
+  SavData(W);
+  SavLive(W);
+  SavMem := Nil;
+  If Not SavOk Then Exit;
+  If Not W Then
+  Begin
+    Scalars(False);
+    ScanEnclosures;
+    Changed := 0;
+    ComputeRating;
+    NeedBg := 1; MiniT := 0; NeedPanel := 1;
+  End;
+  DemoSnap := True;
+End;
+
+{ la camera glisse vers la case (X, Z) }
+Procedure DmLook(X, Z : LongInt);
+Begin
+  DmTx := X * FP + FP Div 2; DmTz := Z * FP + FP Div 2;
+End;
+
+Procedure DmCam;
+Var D : LongInt;
+Begin
+  FollowA := -1;
+  D := DmTx - CamX;
+  If D <> 0 Then
+  Begin
+    If AbsI(D) <= 24 Then CamX := DmTx Else CamX := CamX + D Div 5;
+    NeedBg := 1;
+  End;
+  D := DmTz - CamZ;
+  If D <> 0 Then
+  Begin
+    If AbsI(D) <= 24 Then CamZ := DmTz Else CamZ := CamZ + D Div 5;
+    NeedBg := 1;
+  End;
+End;
+
+{ la "souris" de la demonstration sur la case (X, Z) : curseur de
+  l'outil, fantome de l'objet, prix du rectangle }
+Procedure DmHover(X, Z : LongInt);
+Var Sx, Sy, Px, Pz : LongInt;
+Begin
+  HovX := X; HovZ := Z; HovOk := 1; HovEdge := 0;
+  CamFix;
+  Px := X * FP + FP Div 2; Pz := Z * FP + FP Div 2;
+  W2S(Px, Pz, GroundAt(Px, Pz), Sx, Sy);
+  MsX := Clamp(Sx, 0, VW - 1); MsY := Clamp(Sy, 0, VH - 1); MsIn := 1;
+End;
+
+{ choisit l'outil T et l'article V dans la palette }
+Procedure DmTool(T, V : LongInt);
+Var K : LongInt;
+Begin
+  If Tool <> T Then PlaySnd(SN_CLICK);
+  SetTool(T);
+  For K := 0 To ItN - 1 Do
+    If ItV[K] = V Then ToolItem := K;
+  HelpS := CatName[T];
+End;
+
+{ la souris glisse de (Ax, Az) a (Bx, Bz) en N pas, bouton enfonce }
+Procedure DmDrag(Ax, Az, Bx, Bz, N : LongInt);
+Begin
+  DmAx := Ax; DmAz := Az; DmBx := Bx; DmBz := Bz; DmStep := 0; DmSteps := MaxI(1, N);
+  DragOn := 1; DragX0 := Ax; DragZ0 := Az;
+  DmHover(Ax, Az);
+End;
+
+Function DmDragStep : Boolean;
+Begin
+  If DmStep < DmSteps Then Inc(DmStep);
+  DmHover(DmAx + (DmBx - DmAx) * DmStep Div DmSteps, DmAz + (DmBz - DmAz) * DmStep Div DmSteps);
+  DmDragStep := DmStep >= DmSteps;
+End;
+
+{ terrain voulu dans l'enclos de l'espece Sp (comme BuildFor) }
+Function DmTerAt(Sp, X, Z : LongInt) : LongInt;
+Var T, R : LongInt;
+Begin
+  T := SpBio1[Sp]; R := T;
+  If (SpKind[Sp] = 2) And (X >= DmX2 - 3) And (Z >= DmZ1 + 2) And (Z <= DmZ2 - 2) Then
+  Begin
+    If T = T_SNOW Then R := T_SALT Else R := T_FRESH;
+  End;
+  If (SpKind[Sp] = 0) And (X > DmX1 + 1) And (Z > DmZ1 + 1) And (Hash(X, Z, Sp) Mod 4 = 0) Then R := SpBio2[Sp];
+  If SpKind[Sp] = 1 Then
+  Begin
+    If (X = DmX1) Or (Z = DmZ1) Or (X = DmX2) Or (Z = DmZ2) Then R := T_SAND Else R := T;
+  End;
+  DmTerAt := R;
+End;
+
+{ cloture assez solide pour l'espece (comme BuildFor) }
+Function DmFence(Sp : LongInt) : LongInt;
+Var F : LongInt;
+Begin
+  F := 1;
+  While (F < NFT - 1) And (FtStr[F] < SpFence[Sp]) Do Inc(F);
+  If (F = FT_IRON) And (SpKind[Sp] <> 0) Then F := FT_GLASS;
+  If SpFence[Sp] <= 1 Then
+    If (Sp = SP_PENGUIN) Or (SpKind[Sp] = 1) Then F := FT_GLASS Else F := FT_WOOD;
+  DmFence := F;
+End;
+
+{ nombre d'animaux achetes pour l'enclos (comme BuildFor) }
+Function DmCount(Sp : LongInt) : LongInt;
+Var N : LongInt;
+Begin
+  N := MinI(SpGroup[Sp], 3);
+  If N < 2 Then N := 2;
+  If (Sp = SP_TREX) Or (Sp = SP_SPINO) Or (Sp = SP_NESSIE) Or (Sp = SP_SPERM) Or (Sp = SP_HUMP) Then N := 1;
+  DmCount := N;
+End;
+
+{ prix approximatif de tout l'enclos de l'espece Sp dans l'emplacement K }
+Function DmCost(Sp, K : LongInt) : LongInt;
+Var X1, Z1, X2, Z2, Gs, C : LongInt;
+Begin
+  SlotRect(K, X1, Z1, X2, Z2, Gs);
+  C := (X2 - X1 + 1) * (Z2 - Z1 + 1) * TerPrice[SpBio1[Sp]];
+  C := C + (2 * (X2 - X1 + 1) + 2 * (Z2 - Z1 + 1)) * FtPrice[DmFence(Sp)];
+  C := C + 3000 + DmCount(Sp) * SpPrice[Sp];
+  If (Sp = SP_DOLPHIN) Or (Sp = SP_ORCA) Then C := C + (Z2 - Z1 + 1) * ObjPrice[O_TUNNEL] + ObjPrice[O_DSWIM];
+  If K Div 8 >= DmRows Then C := C + 120 * TerPrice[T_PATH];
+  DmCost := C + 2000;
+End;
+
+{ prochaine espece abordable de la liste de /AUTO ; -1 : aucune }
+Function DmPick : LongInt;
+Var J, Sp : LongInt;
+Begin
+  DmPick := -1;
+  For J := 0 To NAUTO + 9 Do
+  Begin
+    Sp := AutoPick(AutoK + J);
+    If Locked(SpTier[Sp]) Then Continue;
+    If CountSp(-1, Sp) > 0 Then Continue;
+    If HasSpecies(Sp, Sp) > 0 Then Continue;
+    If Not CanPay(DmCost(Sp, AutoSlot)) Then Continue;
+    AutoK := AutoK + J + 1;
+    DmPick := Sp;
+    Exit;
+  End;
+End;
+
+{ case libre pour un objet du plan }
+Function DmFree(X, Z : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  DmFree := False;
+  If Not InMap(X, Z) Then Exit;
+  If ObjT[TI(X, Z)] <> 0 Then Exit;
+  For K := 0 To DmN - 1 Do
+    If (DmOX[K] = X) And (DmOZ[K] = Z) Then Exit;
+  DmFree := True;
+End;
+
+Procedure DmAdd(X, Z, O, R : LongInt);
+Begin
+  If DmN > 39 Then Exit;
+  DmOX[DmN] := X; DmOZ[DmN] := Z; DmOO[DmN] := O; DmOR[DmN] := R And 3;
+  Inc(DmN);
+End;
+
+{ objets de l'enclos, dans l'ordre ou un joueur les poserait (decor de
+  BuildFor : plantes, rochers, abri, mangeoire, jouet, borne, kiosque) }
+Procedure DmPlan(Sp : LongInt);
+Var J, X, Z, N, O, K : LongInt;
+Begin
+  DmN := 0; K := DmSlot;
+  N := 0;
+  For J := 0 To 40 Do
+  Begin
+    If N >= 5 Then Break;
+    X := DmX1 + 1 + Hash(J, K, 1) Mod (DmX2 - DmX1 - 1); Z := DmZ1 + 1 + Hash(J, K, 2) Mod (DmZ2 - DmZ1 - 1);
+    If DmFree(X, Z) And Not IsWater(Ter[TI(X, Z)]) And Not ((X = DmX1 + 1) And (Z = DmZ1 + 1)) Then
+    Begin
+      If N < 3 Then O := SpPlant[Sp] Else If N = 3 Then O := O_ROCK Else O := O_BOULDER;
+      If O = O_ICEBERG Then O := O_ICEROCK;
+      DmAdd(X, Z, O, J);
+      Inc(N);
+    End;
+  End;
+  If SpKind[Sp] = 1 Then
+  Begin
+    If DmFree(DmX1 + 2, DmZ1 + 3) Then DmAdd(DmX1 + 2, DmZ1 + 3, O_ROCK, 0);
+    If (Sp = SP_DOLPHIN) Or (Sp = SP_ORCA) Then
+    Begin
+      { tunnel au milieu du bassin, case d'allee et baignade au bord }
+      X := (DmX1 + DmX2) Div 2;
+      For Z := DmZ1 To DmZ2 Do
+        If ObjT[TI(X, Z)] <> O_TUNNEL + 1 Then DmAdd(X, Z, O_TUNNEL, 0);
+      If DmGs = 2 Then Z := DmZ2 + 1 Else Z := DmZ1 - 1;
+      DmAdd(X, Z, -1, 0);
+      If DmFree(DmX1 + 2, Z) Then DmAdd(DmX1 + 2, Z, O_DSWIM, 0);
+    End;
+  End
+  Else
+  Begin
+    X := DmX1 + 1; Z := DmZ1 + 1;
+    If Not DmFree(X, Z) Then X := X + 1;
+    If SpTier[Sp] >= 5 Then DmAdd(X, Z, O_CAVE, 0) Else DmAdd(X, Z, O_HUT, 1);
+    If DmFree(DmX2 - 1, DmZ1 + 1) Then DmAdd(DmX2 - 1, DmZ1 + 1, O_TROUGH, 0);
+    If DmFree(DmX1 + 2, DmZ2 - 1) Then
+    Begin
+      If (Sp = SP_GORILLA) Or (Sp = SP_PANDA) Then DmAdd(DmX1 + 2, DmZ2 - 1, O_CLIMB, 0)
+      Else If SpTier[Sp] < 5 Then DmAdd(DmX1 + 2, DmZ2 - 1, O_LOG, 1);
+    End;
+  End;
+  If DmGs = 2 Then Z := DmZ2 + 1 Else Z := DmZ1 - 1;
+  If InMap(DmX1 + 1, Z) And (Ter[TI(DmX1 + 1, Z)] <> T_PATH) And DmFree(DmX1 + 1, Z) Then DmAdd(DmX1 + 1, Z, O_INFO, 0);
+  If InMap(DmX2 - 1, Z) And (Ter[TI(DmX2 - 1, Z)] <> T_PATH) And DmFree(DmX2 - 1, Z) Then
+    Case K Mod 6 Of
+      0 : DmAdd(DmX2 - 1, Z, O_DRINKS, 2);
+      1 : DmAdd(DmX2 - 1, Z, O_ICECR, 2);
+      2 : DmAdd(DmX2 - 1, Z, O_BENCH, 2);
+      3 : DmAdd(DmX2 - 1, Z, O_HOTDOG, 2);
+      4 : DmAdd(DmX2 - 1, Z, O_BIN, 0);
+    Else
+      DmAdd(DmX2 - 1, Z, O_TOILET, 2);
+    End;
+End;
+
+{ outil de la palette qui pose l'objet O }
+Function DmObjTool(O : LongInt) : LongInt;
+Begin
+  If O < 0 Then DmObjTool := CT_PATH
+  Else
+    Case ObjCat[O] Of
+      OC_PLANT, OC_ROCK : If O = O_ICEBERG Then DmObjTool := CT_MARINE Else DmObjTool := CT_PLANT;
+      OC_SHELTER, OC_TOY : DmObjTool := CT_SHELT;
+      OC_FAC, OC_DECO : DmObjTool := CT_FAC;
+    Else
+      DmObjTool := CT_MARINE;
+    End;
+End;
+
+{ allees d'une nouvelle rangee : prolongement de l'allee de l'entree,
+  puis vers l'ouest et vers l'est (la grille de /AUTO) }
+Procedure DmPathPlan(R : LongInt);
+Var Zp : LongInt;
+Begin
+  Zp := 100 - R * 26;
+  DmSegN := 0;
+  If R > 0 Then
+  Begin
+    DmSX1[0] := EntX; DmSZ1[0] := Zp + 25; DmSX2[0] := EntX; DmSZ2[0] := Zp;
+    DmSegN := 1;
+  End;
+  DmSX1[DmSegN] := EntX - 1; DmSZ1[DmSegN] := Zp; DmSX2[DmSegN] := 28; DmSZ2[DmSegN] := Zp;
+  Inc(DmSegN);
+  DmSX1[DmSegN] := EntX + 1; DmSZ1[DmSegN] := Zp; DmSX2[DmSegN] := 82; DmSZ2[DmSegN] := Zp;
+  Inc(DmSegN);
+  DmSegI := 0;
+End;
+
+{ un zoo neuf pour la demonstration }
+Procedure DemoReset;
+Begin
+  NewGame(0, 0);
+  Money := 100000; ResBudget := 3;
+  NewsN := 0; TickerT := 0;
+  News('D'#130'monstration : un zoo se construit sur un terrain vierge.');
+  AutoK := (DmLoop * 3) Mod 10; AutoSlot := 0;
+  DmRows := 0; DmLives := 0; DmWaitM := 0; DmCards := 0;
+  Speed := 1; SetZoom(1); Rot := 0;
+  DmTx := CamX; DmTz := CamZ;
+  DmTool(CT_INFO, 0);
+  HovOk := 0; DragOn := 0; SelKind := 0;
+  DmPh := DP_START; DmSub := 0; DmDue := NowMs + 2500;
+  DmMsg := 'Un terrain vierge, 100 000 $';
+  NeedBg := 1; MiniT := 0; NeedPanel := 1;
+End;
+
+Procedure DemoTitle;
+Begin
+  If Frame = 0 Then Exit;
+  If DemoOn <> 0 Then Dummy := WinSetWindowText(Frame, Z2('Mon Zoo - D'#130'monstration'))
+  Else Dummy := WinSetWindowText(Frame, Z2('Mon Zoo'));
+End;
+
+Procedure StartDemo;
+Var K : LongInt;
+Begin
+  If DemoOn <> 0 Then Exit;
+  If DlgK <> DK_NONE Then CloseDlg;
+  AutoAll := 0;
+  If Not DemoSnap(True) Then
+  Begin
+    HelpS := 'M'#130'moire insuffisante pour la d'#130'monstration.';
+    PlaySnd(SN_ERR);
+    Exit;
+  End;
+  DkSpeed := Speed; DkZoom := Zoom; DkTool := Tool; DkItem := ToolItem; DkView := ViewOn; DkGhost := GhostRot;
+  DemoOn := 1; DmLoop := 0;
+  ViewOn := -1; DragOn := 0; RDrag := 0; LDown := 0;
+  For K := 0 To 3 Do KeyT[K] := 0;
+  DemoReset;
+  DemoTitle;
+  SetMarks;
+  PlaySnd(SN_START);
+End;
+
+Procedure StopDemo;
+Begin
+  If DemoOn = 0 Then Exit;
+  DemoOn := 0;
+  If DlgK <> DK_NONE Then CloseDlg;
+  DragOn := 0; HovOk := 0; SelKind := 0; FollowA := -1;
+  If Not DemoSnap(False) Then NewGame(0, 0);
+  Speed := DkSpeed; SetZoom(DkZoom); SetTool(DkTool); ToolItem := DkItem; ViewOn := DkView; GhostRot := DkGhost;
+  HelpS := 'Fin de la d'#130'monstration : votre partie reprend.';
+  DmMsg := '';
+  NeedBg := 1; MiniT := 0; NeedPanel := 1; PrvOk := 0;
+  LastMs := NowMs; AccMs := 0;
+  DemoTitle;
+  SetMarks;
+  PlaySnd(SN_CLICK);
+End;
+
+{ fin du mode Demonstration : vue d'ensemble, puis on recommence }
+Procedure DmFinal;
+Begin
+  DmPh := DP_FINAL; DmSub := 0; DmDue := NowMs + 500;
+End;
+
+Procedure DmLive;
+Begin
+  DmPh := DP_LIVE; DmSub := 0; DmDue := NowMs + 400;
+End;
+
+Procedure DemoTick;
+Var Now, K, X, Z, A, N, T, P, Nk, Nc : LongInt; Ok : Boolean;
+Begin
+  If DemoOn = 0 Then Exit;
+  Now := NowMs;
+  DmCam;
+  If HovOk <> 0 Then DmHover(HovX, HovZ);
+  If (Now < DmDue) And (DmDue - Now < 60000) Then Exit;
+  Case DmPh Of
+    DP_START :
+      Begin
+        DmPh := DP_CHOOSE; DmDue := Now + 200;
+      End;
+    DP_CHOOSE :
+      Begin
+        DmTool(CT_INFO, 0);
+        HovOk := 0; DragOn := 0;
+        If AutoSlot >= DEMOSLOTS Then
+        Begin
+          DmFinal;
+          Exit;
+        End;
+        DmSlot := AutoSlot;
+        SlotRect(DmSlot, DmX1, DmZ1, DmX2, DmZ2, DmGs);
+        DmSp := DmPick;
+        If DmSp < 0 Then
+        Begin
+          { pas assez d'argent : le zoo travaille encore un peu }
+          Inc(DmWaitM);
+          If DmWaitM > 8 Then DmFinal
+          Else
+          Begin
+            DmMsg := 'On attend les recettes des visiteurs...';
+            DmLive;
+          End;
+          Exit;
+        End;
+        DmWaitM := 0;
+        DmMsg := 'Nouvel enclos : ' + SpName[DmSp];
+        If Zoom <> 1 Then SetZoom(1);
+        DmLook((DmX1 + DmX2) Div 2, (DmZ1 + DmZ2) Div 2);
+        DmPh := DP_MOVE; DmDue := Now + 1500;
+      End;
+    DP_MOVE :
+      Begin
+        If DmSlot Div 8 >= DmRows Then
+        Begin
+          DmPathPlan(DmSlot Div 8);
+          DmPh := DP_PATH;
+        End
+        Else DmPh := DP_TER;
+        DmSub := 0; DmDue := Now + 200;
+      End;
+    DP_PATH :
+      If DmSub = 0 Then
+      Begin
+        DmTool(CT_PATH, 0);
+        DmMsg := 'Trac'#130' d''une all'#130'e';
+        K := DmSegI;
+        DmDrag(DmSX1[K], DmSZ1[K], DmSX2[K], DmSZ2[K], AbsI(DmSX2[K] - DmSX1[K]) + AbsI(DmSZ2[K] - DmSZ1[K]));
+        DmLook(HovX, HovZ);
+        DmSub := 1; DmDue := Now + 400;
+      End
+      Else
+      Begin
+        Ok := DmDragStep;
+        DmLook(HovX, HovZ);
+        DmDue := Now + 60;
+        If Ok Then
+        Begin
+          K := DmSegI;
+          PaintRect(DmSX1[K], DmSZ1[K], DmSX2[K], DmSZ2[K], T_PATH);
+          { arbres sur le trace : enleves, comme PathLine }
+          For Z := MinI(DmSZ1[K], DmSZ2[K]) To MaxI(DmSZ1[K], DmSZ2[K]) Do
+            For X := MinI(DmSX1[K], DmSX2[K]) To MaxI(DmSX1[K], DmSX2[K]) Do
+              If InMap(X, Z) And (ObjT[TI(X, Z)] <> 0) And (ObjT[TI(X, Z)] <> O_ENTRY + 1) Then
+                If Blocks(TI(X, Z)) Then ObjT[TI(X, Z)] := 0;
+          DragOn := 0;
+          Inc(DmSegI);
+          DmSub := 0; DmDue := Now + 700;
+          If DmSegI >= DmSegN Then
+          Begin
+            Inc(DmRows);
+            HovOk := 0;
+            DmLook((DmX1 + DmX2) Div 2, (DmZ1 + DmZ2) Div 2);
+            DmPh := DP_TER; DmDue := Now + 1200;
+          End;
+        End;
+      End;
+    DP_TER :
+      If DmSub = 0 Then
+      Begin
+        T := SpBio1[DmSp];
+        DmTool(CT_TER, T);
+        DmMsg := SpName[DmSp] + ' : terrain (' + TerName[T] + ')';
+        DmDrag(DmX1, DmZ1, DmX2, DmZ2, 12);
+        DmSub := 1; DmDue := Now + 300;
+      End
+      Else If DmDragStep Then
+      Begin
+        N := 0;
+        For Z := DmZ1 To DmZ2 Do
+          For X := DmX1 To DmX2 Do
+          Begin
+            T := DmTerAt(DmSp, X, Z);
+            If (Ter[TI(X, Z)] <> T) And CanPay(TerPrice[T]) Then
+              If PaintTer(X, Z, T) Then
+              Begin
+                Spend(EX_BUILD, TerPrice[T]);
+                Inc(N);
+              End;
+          End;
+        If N > 0 Then PlaySnd(SN_BUILD);
+        AfterBuild;
+        DragOn := 0;
+        DmPh := DP_FENCE; DmSub := 0; DmDue := Now + 800;
+      End
+      Else DmDue := Now + 90;
+    DP_FENCE :
+      If DmSub = 0 Then
+      Begin
+        K := DmFence(DmSp);
+        DmTool(CT_FENCE, K);
+        DmMsg := SpName[DmSp] + ' : cl'#147'ture (' + FtName[K] + ')';
+        DmDrag(DmX1, DmZ1, DmX2, DmZ2, 10);
+        DmSub := 1; DmDue := Now + 300;
+      End
+      Else If DmDragStep Then
+      Begin
+        K := DmFence(DmSp);
+        P := (2 * (DmX2 - DmX1 + 1) + 2 * (DmZ2 - DmZ1 + 1)) * FtPrice[K];
+        If TryPay(P) Then
+        Begin
+          FenceRect(DmX1, DmZ1, DmX2, DmZ2, K, DmGs);
+          Changed := 1;
+          PlaySnd(SN_FENCE);
+          AfterBuild;
+        End;
+        DragOn := 0;
+        DmPh := DP_OBJ; DmSub := 0; DmDue := Now + 800;
+      End
+      Else DmDue := Now + 90;
+    DP_OBJ :
+      If DmSub = 0 Then
+      Begin
+        DmPlan(DmSp);
+        DmI := 0; DmSub := 1; DmDue := Now + 100;
+      End
+      Else If DmSub = 1 Then
+      Begin
+        If DmI >= DmN Then
+        Begin
+          HovOk := 0;
+          DmPh := DP_ANIMAL; DmSub := 0; DmDue := Now + 600;
+          Exit;
+        End;
+        A := DmOO[DmI];
+        If A < 0 Then
+        Begin
+          DmTool(CT_PATH, 0);
+          DmMsg := SpName[DmSp] + ' : all'#130'e vers le tunnel';
+        End
+        Else
+        Begin
+          DmTool(DmObjTool(A), A);
+          DmMsg := SpName[DmSp] + ' : ' + ObjName[A];
+        End;
+        GhostRot := DmOR[DmI];
+        DmHover(DmOX[DmI], DmOZ[DmI]);
+        DmSub := 2;
+        If A = O_TUNNEL Then DmDue := Now + 220 Else DmDue := Now + 600;
+      End
+      Else
+      Begin
+        A := DmOO[DmI]; X := DmOX[DmI]; Z := DmOZ[DmI];
+        If A < 0 Then PaintRect(X, Z, X, Z, T_PATH)
+        Else
+        Begin
+          If (A = O_TUNNEL) And Not IsWater(Ter[TI(X, Z)]) Then
+            Dummy := Ord(PaintTer(X, Z, SpBio1[DmSp]));
+          If PlaceOk(X, Z, A) Then Dummy := Ord(PlaceObj(X, Z, A, DmOR[DmI]));
+        End;
+        { la souris se leve : plus de fantome sur l'objet pose }
+        HovOk := 0;
+        Inc(DmI);
+        DmSub := 1;
+        If A = O_TUNNEL Then DmDue := Now + 80 Else DmDue := Now + 250;
+      End;
+    DP_ANIMAL :
+      If DmSub = 0 Then
+      Begin
+        DmN := DmCount(DmSp); DmI := 0;
+        DmTool(CT_ANIMAL, DmSp);
+        DmMsg := 'Arriv'#130'e : ' + SpName[DmSp];
+        SetZoom(2);
+        DmLook((DmX1 + DmX2) Div 2, (DmZ1 + DmZ2) Div 2);
+        DmSub := 1; DmDue := Now + 1000;
+      End
+      Else If DmSub = 1 Then
+      Begin
+        If DmI >= DmN Then
+        Begin
+          HovOk := 0;
+          Inc(AutoSlot);
+          DmPh := DP_STAFF; DmSub := 0; DmI := 0; DmDue := Now + 1500;
+          Exit;
+        End;
+        { une case de l'enclos qui convient (comme BuildFor) }
+        Ok := False;
+        For K := 0 To 30 Do
+        Begin
+          If Ok Then Break;
+          X := DmX1 + 1 + Rnd(DmX2 - DmX1 - 1); Z := DmZ1 + 1 + Rnd(DmZ2 - DmZ1 - 1);
+          If ((SpKind[DmSp] = 1) = IsWater(Ter[TI(X, Z)])) Or (SpKind[DmSp] = 2) Then
+            If Not Blocks(TI(X, Z)) And (Encl[TI(X, Z)] > 0) Then Ok := True;
+        End;
+        If Not Ok Then
+        Begin
+          Inc(DmI);
+          Exit;
+        End;
+        DmHover(X, Z);
+        DmSub := 2; DmDue := Now + 550;
+      End
+      Else If DmSub = 2 Then
+      Begin
+        A := PlaceAnimal(DmSp, HovX, HovZ);
+        HovOk := 0;
+        If A >= 0 Then EnFood[AnEn[A]] := 100;
+        Inc(DmI);
+        DmSub := 1; DmDue := Now + 650;
+        If (DmI = 1) And (A >= 0) Then
+        Begin
+          DmCard := A;
+          DmSub := 3; DmDue := Now + 900;
+        End;
+      End
+      Else If DmSub = 3 Then
+      Begin
+        { la fiche du nouveau pensionnaire (panneau Informations) }
+        HovOk := 0;
+        If DmCard < NAn Then
+        Begin
+          SelKind := 1; SelIdx := DmCard;
+          OpenDlg(DK_ANIMAL);
+          DlgSel := DmCard;
+          DmMsg := 'Fiche de l''animal : ' + SpName[AnSp[DmCard]];
+          Inc(DmCards);
+        End;
+        DmSub := 4; DmDue := Now + 3800;
+      End
+      Else
+      Begin
+        If DlgK <> DK_NONE Then CloseDlg;
+        SelKind := 0;
+        DmMsg := 'Arriv'#130'e : ' + SpName[DmSp];
+        DmSub := 1; DmDue := Now + 500;
+      End;
+    DP_STAFF :
+      If DmSub = 0 Then
+      Begin
+        { un gardien pour deux enclos, un employe pour 40 visiteurs }
+        Nk := 0; Nc := 0;
+        For K := 0 To NSt - 1 Do
+          If StK[K] = ST_KEEPER Then Inc(Nk) Else If StK[K] = ST_CLEANER Then Inc(Nc);
+        DmN := -1;
+        If (Nk * 2 < AutoSlot) And CanPay(StSalary[ST_KEEPER] * 2) Then DmN := ST_KEEPER
+        Else If (Nc * 40 < NVi + 20) And (Nc < 6) And CanPay(StSalary[ST_CLEANER] * 2) Then DmN := ST_CLEANER;
+        If (DmN < 0) Or (DmI >= 2) Then
+        Begin
+          DmLive;
+          Exit;
+        End;
+        If Zoom <> 1 Then SetZoom(1);
+        DmTool(CT_STAFF, DmN);
+        DmMsg := 'Embauche : ' + StName[DmN];
+        DmLook(EntX, EntZ - 5);
+        DmHover(EntX, EntZ - 2);
+        DmSub := 1; DmDue := Now + 1200;
+      End
+      Else
+      Begin
+        Dummy := HireAt(DmN, EntX, EntZ - 2);
+        Inc(DmI);
+        DmSub := 0; DmDue := Now + 900;
+      End;
+    DP_LIVE :
+      If DmSub = 0 Then
+      Begin
+        DmTool(CT_INFO, 0);
+        HovOk := 0;
+        Speed := 2;
+        Inc(DmLives);
+        If DmLives Mod 3 = 0 Then SetZoom(0) Else SetZoom(1);
+        If DmLives Mod 2 = 0 Then RotateView(1);
+        If DmWaitM = 0 Then DmMsg := 'Le zoo vit : visiteurs et recettes, temps acc'#130'l'#130'r'#130;
+        DmI := 0;
+        DmSub := 1; DmDue := Now + 300;
+      End
+      Else If DmSub = 1 Then
+      Begin
+        Inc(DmI);
+        If DmI > 4 Then
+        Begin
+          Speed := 1;
+          DmPh := DP_CHOOSE; DmSub := 0; DmDue := Now + 300;
+          Exit;
+        End;
+        { la camera se promene : un visiteur, un animal, l'entree }
+        A := -1;
+        If (NVi > 0) And (Rnd(2) = 0) Then
+        Begin
+          A := Rnd(NVi);
+          If ViSt[A] = VS_HIDE Then A := -1
+          Else
+          Begin
+            DmTx := ViX[A]; DmTz := ViZ[A];
+          End;
+        End;
+        If (A < 0) And (NAn > 0) Then
+        Begin
+          A := Rnd(NAn);
+          DmTx := AnX[A]; DmTz := AnZ[A];
+        End;
+        If A < 0 Then DmLook(EntX, EntZ - 8);
+        If DmI = 3 Then
+        Begin
+          DmSub := 2; DmDue := Now + 1800;
+        End
+        Else DmDue := Now + 2300;
+      End
+      Else If DmSub = 2 Then
+      Begin
+        { fiche d'un visiteur (ou d'un animal) }
+        A := -1;
+        If (NVi > 0) And ((DmCards And 1) = 0) Then
+        Begin
+          A := Rnd(NVi);
+          If ViSt[A] = VS_HIDE Then A := -1
+          Else
+          Begin
+            DmTx := ViX[A]; DmTz := ViZ[A];
+            SelKind := 2; SelIdx := A;
+            OpenDlg(DK_VISITOR);
+            DlgSel := A;
+            DmMsg := 'Fiche d''un visiteur';
+          End;
+        End;
+        If (A < 0) And (NAn > 0) Then
+        Begin
+          A := Rnd(NAn);
+          DmTx := AnX[A]; DmTz := AnZ[A];
+          SelKind := 1; SelIdx := A;
+          OpenDlg(DK_ANIMAL);
+          DlgSel := A;
+          DmMsg := 'Fiche de l''animal : ' + SpName[AnSp[A]];
+        End;
+        Inc(DmCards);
+        DmSub := 3; DmDue := Now + 3500;
+      End
+      Else
+      Begin
+        If DlgK <> DK_NONE Then CloseDlg;
+        SelKind := 0;
+        If DmWaitM = 0 Then DmMsg := 'Le zoo vit : visiteurs et recettes, temps acc'#130'l'#130'r'#130
+        Else DmMsg := 'On attend les recettes des visiteurs...';
+        DmSub := 1; DmDue := Now + 300;
+      End;
+    DP_FINAL :
+      If DmSub = 0 Then
+      Begin
+        DmTool(CT_INFO, 0);
+        HovOk := 0;
+        News('D'#130'monstration : le zoo est complet ! Une nouvelle d'#130'monstration va commencer.');
+        PlaySnd(SN_AWARD);
+        DmMsg := 'Le zoo est complet : vue d''ensemble';
+        SetZoom(0);
+        DmLook(56, 86);
+        Speed := 2;
+        DmI := 0;
+        DmSub := 1; DmDue := Now + 4000;
+      End
+      Else If DmI < 4 Then
+      Begin
+        RotateView(1);
+        Inc(DmI);
+        DmDue := Now + 4000;
+      End
+      Else
+      Begin
+        Inc(DmLoop);
+        DemoReset;
+      End;
+  End;
+End;
+
 
 Procedure MB(V : LongInt);
 Begin
@@ -12354,6 +13238,7 @@ Begin
   MItem(MIS_TEXT, 0, CM_LOAD, '~Charger...' + #9 + 'F3');
   MSep;
   MItem(MIS_TEXT, 0, CM_PAUSE, 'P~ause' + #9 + 'Espace');
+  MItem(MIS_TEXT, 0, CM_DEMO, '~D'#130'monstration');
   MSep;
   MItem(MIS_TEXT, 0, CM_QUIT, '~Quitter');
   MenuClose;
@@ -12434,6 +13319,17 @@ End;
 Procedure Command(C : LongInt);
 Var K, I : LongInt;
 Begin
+  { une commande du menu (sauf Sons et Musique) arrete la demonstration :
+    elle s'applique a la partie du joueur, retablie }
+  If (DemoOn <> 0) And (C <> CM_O_SOUND) And (C <> CM_O_MUSIC) Then
+  Begin
+    StopDemo;
+    If C = CM_DEMO Then
+    Begin
+      SetMarks;
+      Exit;
+    End;
+  End;
   If (C <> CM_QUIT) And (DlgK <> DK_NONE) Then
     If (C <> CM_O_SOUND) And (C <> CM_O_MUSIC) Then CloseDlg;
   Case C Of
@@ -12441,6 +13337,7 @@ Begin
     CM_SAVE : OpenDlg(DK_SAVE);
     CM_LOAD : OpenDlg(DK_LOAD);
     CM_PAUSE : If Speed = 0 Then Speed := 1 Else Speed := 0;
+    CM_DEMO : StartDemo;
     CM_QUIT : Dummy := WinPostMsg(Frame, WM_CLOSE, 0, 0);
     CM_B0..CM_B0 + NCAT - 1 :
       Begin
@@ -12543,6 +13440,13 @@ Begin
   Begin
     KeyChar := False;
     If D >= 0 Then KeyT[D] := 0;
+    Exit;
+  End;
+  { toute touche arrete la demonstration ; Ctrl et Alt vont ensuite a PM }
+  If DemoOn <> 0 Then
+  Begin
+    StopDemo;
+    If (Fl And (KC_CTRL Or KC_ALT)) <> 0 Then KeyChar := False;
     Exit;
   End;
   If (Fl And (KC_CTRL Or KC_ALT)) <> 0 Then
@@ -12665,6 +13569,12 @@ Begin
   B := GpSt[1];
   Nw := B And Not PadPrev;
   PadPrev := B;
+  { un bouton de la manette arrete la demonstration }
+  If DemoOn <> 0 Then
+  Begin
+    If Nw <> 0 Then StopDemo;
+    Exit;
+  End;
   If DlgK <> DK_NONE Then
   Begin
     If (Nw And (GB_A Or GB_B)) <> 0 Then CloseDlg;
@@ -12826,7 +13736,7 @@ Begin
   End;
   If (Steps = 0) And (ViewOn >= 0) And (DlgK = DK_NONE) Then PlayerStep;
   { defilement : fleches, bords de la vue }
-  If (ViewOn < 0) And (DlgK = DK_NONE) Then
+  If (ViewOn < 0) And (DlgK = DK_NONE) And (DemoOn = 0) Then
   Begin
     Sp := 12 + TW Div 4;
     If KeyT[0] > 0 Then ScrollBy(-Sp, 0);
@@ -12858,6 +13768,8 @@ Begin
   Begin
     If Steps = 0 Then PumpCache(60) Else PumpCache(35);
   End;
+  { mode Demonstration : une etape quand elle est due }
+  If DemoOn <> 0 Then DemoTick;
   RenderAll;
   Hps := WinGetPS(Client);
   If Hps = 0 Then Exit;
@@ -12911,7 +13823,8 @@ Begin
     WM_BUTTON2DOWN :
       Begin
         Dummy := WinSetFocus(HWND_DESKTOP, H);
-        If DlgK <> DK_NONE Then CloseDlg
+        If DemoOn <> 0 Then StopDemo
+        Else If DlgK <> DK_NONE Then CloseDlg
         Else
         Begin
           DragOn := 0;
@@ -12942,6 +13855,8 @@ Begin
       If Not KeyChar(Mp1, Mp2) Then MainProc := WinDefWindowProc(H, Msg_, Mp1, Mp2) Else MainProc := 1;
     WM_CLOSE :
       Begin
+        { la partie du joueur d'abord (GAMERS.DLL recoit son score) }
+        StopDemo;
         CloseGame;
         Dummy := WinPostMsg(H, WM_QUIT, 0, 0);
       End;
@@ -13329,6 +14244,69 @@ Begin
   RenderAll;
   Verdict(True, 'une image de la vue : ' + IStr(NowMs - N) + ' ms (' + IStr(RqN) + ' images en attente)');
 
+  { 27. mode Demonstration (demande 312) : la partie du joueur est mise de
+    cote, la demonstration construit un zoo a part, une touche, un clic ou
+    le menu rend la main et la partie du joueur reprend telle quelle }
+  NewGame(1, 0);
+  Steps(300);
+  Sum0 := MapSum; M0 := Money; N := NAn; V := NVi; E := Day; S := NSt;
+  StartDemo;
+  Verdict((DemoOn <> 0) And (Scen = 0) And (NAn = 0) And (Money = 100000) And (Speed = 1),
+          'Demonstration : partie a part, terrain vierge et 100 000 $');
+  B := 0; J := 0;
+  For K := 1 To 8000 Do
+  Begin
+    DmDue := 0;
+    DemoTick;
+    If DlgK = DK_ANIMAL Then B := B Or 1;
+    If DlgK = DK_VISITOR Then B := B Or 2;
+    If DragOn <> 0 Then B := B Or 4;
+    If (DmPh = DP_OBJ) And (HovOk <> 0) Then B := B Or 8;
+    If DmPh = DP_LIVE Then B := B Or 16;
+    If (DlgK = DK_NONE) And (Speed > 0) Then
+    Begin
+      If Speed = 2 Then Steps(4) Else Steps(1);
+    End;
+    J := K;
+    If (AutoSlot >= 4) And ((B And 2) <> 0) Then Break;
+  End;
+  Verdict((DemoOn <> 0) And (AutoSlot >= 3) And (NAn >= 4) And (Ter[TI(40, 100)] = T_PATH) And (NSt > 0),
+          'Demonstration : allees, ' + IStr(AutoSlot) + ' enclos, ' + IStr(CountSpecies) + ' especes, ' + IStr(NAn) +
+          ' animaux, ' + IStr(NSt) + ' employes, ' + IStr(NVi) + ' visiteurs en ' + IStr(J) + ' etapes');
+  Verdict((B And 29) = 29, 'Demonstration : rectangles tires, objets poses, fiche d''animal, zoo en temps accelere (' +
+          IStr(B) + ')');
+  { zoo complet : vue d'ensemble, puis une nouvelle demonstration }
+  AutoSlot := DEMOSLOTS; DmPh := DP_CHOOSE; DmSub := 0;
+  For K := 1 To 20 Do
+  Begin
+    DmDue := 0;
+    DemoTick;
+  End;
+  Verdict((DemoOn <> 0) And (DmLoop = 1) And (AutoSlot = 0) And (NAn = 0),
+          'Demonstration complete (16 enclos) : vue d''ensemble puis nouvelle demonstration');
+  Ok := KeyChar(KC_CHAR, Ord('x'));
+  Verdict((DemoOn = 0) And Ok And (MapSum = Sum0) And (Money = M0) And (NAn = N) And (NVi = V) And (Day = E) And
+          (NSt = S) And (Scen = 1), 'une touche arrete la demonstration : la partie du joueur reprend intacte');
+  StartDemo;
+  For K := 1 To 300 Do
+  Begin
+    DmDue := 0;
+    DemoTick;
+    If (DlgK = DK_NONE) And (Speed > 0) Then Steps(1);
+  End;
+  A := NAn;
+  MouseDown(100 + (200 Shl 16));
+  Verdict((DemoOn = 0) And (MapSum = Sum0) And (Money = M0) And (NAn = N), 'un clic arrete la demonstration (' +
+          IStr(A) + ' animaux dans la demonstration)');
+  Command(CM_DEMO);
+  Ok := DemoOn <> 0;
+  Command(CM_DEMO);
+  Verdict(Ok And (DemoOn = 0) And (MapSum = Sum0) And (Money = M0), 'Partie -> Demonstration : marche, puis arret');
+  Command(CM_DEMO);
+  Command(CM_Z_FIN);
+  Verdict((DemoOn = 0) And (DlgK = DK_FIN) And (MapSum = Sum0), 'une autre commande du menu arrete la demonstration');
+  CloseDlg;
+
   Log('ZOO /TEST : ' + IStr(TOk) + ' reussis, ' + IStr(TBad) + ' echecs, ' + IStr(NowMs - T0) + ' ms');
   If TBad = 0 Then Log('ZOO TEST OK') Else Log('ZOO TEST ECHEC');
 End;
@@ -13514,6 +14492,7 @@ BEGIN
   Client := 0; Frame := 0; Fb := Nil; Bg := Nil; FbL := Nil; PrvL := Nil; PrvOk := 0;
   IdLutOk := 0;
   SoundOn := 1; TestMode := 0; Modal := 0; AutoAll := 0; MenuUp := 0; MenuStale := 0; WasActive := 1;
+  DemoOn := 0; DmMsg := ''; SavMem := Nil; DemoBuf := Nil;
   FpsV := 0; FpsN := 0; FpsT := 0;
   CW := CWant; CH := CHWant; FontH := 0; GmId := -1; GmMod := 0; FnGmStart := 0; FnGmEnd := 0; FnGmAward := 0;
   FnGmBest := 0; FnGmPlayer := 0; Reported := 1;

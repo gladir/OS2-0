@@ -493,6 +493,15 @@ echo "== Client Gopher (OS2PC : APPS/GOPHERCL.PAS, Gopher RFC 1436, signets)"
 # ceux de l'utilisateur (my.telegram.org), saisis dans le programme.
 echo "== Messagerie Telegram (OS2PC : APPS/TELEGRAM.PAS, MTProto 2.0, camera)"
 "$W/os2pc" -Q "$ROOT/APPS/TELEGRAM.PAS" "$W/cd/TELEGRAM.EXE"
+# Watchium (dossier Outils reseau) : un seul source, APPS/WATCHIUM.PAS (cameras
+# de surveillance : Amazon Blink par son API non officielle, d'apres BlinkPy,
+# connexion OAuth 2.0 + PKCE S256 et code de verification, jetons renouveles ;
+# Reolink (api.cgi), TP-Link Tapo (RTSP, ONVIF), Amcrest/Dahua et Axis (Digest
+# MD5, JPEG, MJPEG), cameras generiques (JPEG, MJPEG, RTSP, ONVIF) ; arbre des
+# comptes et des cameras, mosaique, vue en direct, clips MP4 lus par VIDPLAY,
+# extraits RTSP H.264 ecrits en MP4 ; fil reseau separe ; mode demonstration).
+echo "== Watchium (OS2PC : APPS/WATCHIUM.PAS, Blink OAuth PKCE, Reolink, Tapo, Amcrest, Axis)"
+"$W/os2pc" -Q "$ROOT/APPS/WATCHIUM.PAS" "$W/cd/WATCHIUM.EXE"
 # Client Torrent (dossier Outils reseau) : un seul source, APPS/TORRENT.PAS
 # (BitTorrent ecrit en Pascal : fichiers .torrent et liens magnet (ut_metadata),
 # trackers HTTP, HTTPS (TLS32.DLL) et UDP, protocole entre pairs avec controle
@@ -1299,6 +1308,12 @@ Exemples CSCRIPT "$ROOT"/IMAGE/CSCRIPT/*
 # (IMAGE/CONDAPKG : REPODATA.JSN et paquets Python purs .TB2) va dans
 # C:\CONDAPKG
 Exemples CONDAPKG "$ROOT"/IMAGE/CONDAPKG/*
+# Commande PIP (PIP.PAS de la racine, compile par la boucle des *.PAS) :
+# clone de pip 24.3.1 (wheels Python pures, PyPI en HTTPS, resolution des
+# dependances PEP 440/508, RECORD, desinstallation) ; son index local
+# (IMAGE/PIPPKG : INDEX.JSN et 18 wheels pures de PyPI sous des noms 8.3,
+# copiees octet pour octet) va dans C:\PIPPKG, utilise sans reseau
+Exemples PIPPKG "$ROOT"/IMAGE/PIPPKG/*
 # Dossier Developer Kit : ZeroConda (APPS/ZCONDA.PAS), interface de gestion
 # des environnements et des paquets Python dans l'esprit d'Anaconda
 # Navigator (Accueil, Environnements, Canaux) ; travaille en lancant
