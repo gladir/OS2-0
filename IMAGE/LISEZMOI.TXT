@@ -8640,7 +8640,7 @@ commandes (Ctrl+Maj+P), ouverture rapide (Ctrl+P), terminal integre
 (CMD.EXE), panneau Problemes. Ctrl+F5 compile et execute avec les outils
 d'OS2-Zero selon l'extension (OS2PC, CSC, CPPC, ADAC, MODULA2C, OBERONC,
 F77C, COBOLC, PYTHON3, NODE, QBASIC, PMREXX, CMD). Projet d'exemple
-C:\VSCODE. CODE /TEST : 222 essais sur COM1. Pas de debogueur.
+C:\VSCODE. CODE /TEST : 248 essais sur COM1. Pas de debogueur.
 
 Logo (LOGO.EXE, dossier Developer Kit)
 --------------------------------------
@@ -8748,7 +8748,7 @@ et adresse de chaque onglet), Agrandir et Fermer le panneau ; separateur
 deplacable a la souris. Sans cle d'API, l'onglet le dit en rouge.
 Nouveaux parametres de ZeroCode : /LISTE /JSON (evenement "sessions"),
 /MODELES /JSON (evenement "models") et /SESSION:id /REJOUER (relit une
-conversation en evenements JSON). CODE /TEST : 222 essais sur COM1.
+conversation en evenements JSON). CODE /TEST : 248 essais sur COM1.
 
 ZeroCode : telechargement d'un modele local (corrige)
 -----------------------------------------------------
@@ -10393,3 +10393,26 @@ commande) :
       l'interpreteur (l'ecran continue d'afficher) ; CTTY CON la rend.
       Refuse si COM1 sert deja de console a une autre session. COM2 a
       COM4 ne sont pas des terminaux du systeme.
+
+Vitrine Studio Code : extensions et page de details (demande 298)
+------------------------------------------------------------------
+La vue Extensions de CODE.EXE compte 21 extensions integrees. Nouvelles :
+TypeScript (os2zero.typescript, separee de JavaScript ; Ctrl+F5 :
+TSC --platform os2 puis le programme), Ruby (os2zero.ruby ; RUBYC),
+Perl (os2zero.perl ; PERL dans le terminal), PHP (os2zero.php ; WEBSRV
+/PSP dans le terminal, HTML colore autour de <?php ?>), Rust
+(os2zero.rust ; RUSTC), Oberon (os2zero.oberon, separee de Modula-2,
+avec ses propres mots-cles ; OBERONC) et PL/I (os2zero.pl1 ; PL1C).
+Chacune colore ses fichiers (.TS, .RB, .PL .PM, .PHP, .RS, .OBN, .PLI
+.PL1 : mots-cles, commentaires, chaines, variables, POD, =begin/=end,
+macros, durees de vie, %INCLUDE...), donne le plan des symboles et
+lance son compilateur ou son interprete par Ctrl+F5. Un clic sur une
+extension (ou la selection au clavier) ouvre a droite l'onglet
+"Extension : nom" : plaque, nom, identifiant, version, editeur,
+categorie, bouton Desactiver/Activer, description, extensions de
+fichiers, fonctions, commande exacte d'Executer, outils trouves ou
+introuvables, raccourcis et lien vers un exemple (C:\RUBY\BONJOUR.RB...).
+Une extension desactivee laisse ses fichiers en texte brut et Executer
+les refuse ; le choix est garde dans CODE.INI (Ext.os2zero.ruby=0).
+--disable-extensions les desactive toutes pour la session et
+--disable-extension id une seule. CODE /TEST : 248 essais.
