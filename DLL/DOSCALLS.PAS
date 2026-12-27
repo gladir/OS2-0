@@ -305,6 +305,9 @@ Type
     Owner   : LongInt;       { processus }
     LockId  : LongInt;       { DosProtect* }
     Path    : String[127];
+    StdT    : LongInt;       { copie de 0 a 2 (DosDupHandle) : redirection
+                               du noyau du moment (fichier ou tuyau), ou 0
+                               (console) ; remise par StdSync (302) }
   End;
 
 Var
@@ -682,16 +685,29 @@ Begin
   HValid := (Hd[H].Kind <> HK_FREE) And (Hd[H].Owner = MyPid);
 End;
 
+{ Demande 302 : les entrees 0 a 2 de la table sont communes a tous les
+  processus (la table est dans la DLL). Une entree 0 a 2 posee par un
+  autre processus (DosDupHandle) ne vaut pas pour l'appelant : pour lui,
+  0, 1 et 2 sont l'entree, la sortie et la sortie d'erreur standard du
+  noyau, que le noyau redirige pour chaque processus (heritees du parent).
+  Ainsi un enfant lance avec la sortie dans un fichier ou un tuyau y ecrit
+  aussi par DosWrite(1) ou DosWrite(2), et un autre programme n'ecrit pas
+  dans le tuyau d'un processus qui a redirige sa sortie. }
+Function HStdFree(H : LongInt) : Boolean;
+Begin
+  HStdFree := (H >= 0) And (H <= 2) And ((Hd[H].Kind = HK_FREE) Or (Hd[H].Owner <> MyPid));
+End;
+
 Function HKind(H : LongInt) : LongInt;
 Begin
-  If (H >= 0) And (H <= 2) And (Hd[H].Kind = HK_FREE) Then HKind := HK_DEV
+  If HStdFree(H) Then HKind := HK_DEV
   Else HKind := Hd[H].Kind;
 End;
 
 { handle du noyau d'un handle OS/2 }
 Function HKernel(H : LongInt) : LongInt;
 Begin
-  If (H >= 0) And (H <= 2) And (Hd[H].Kind = HK_FREE) Then
+  If HStdFree(H) Then
   Begin
     If H = 0 Then HKernel := KStdIn
     Else If H = 1 Then HKernel := KStdOut
@@ -711,6 +727,7 @@ Begin
     Begin
       Hd[I].Kind := HK_DEV; Hd[I].KH := -1; Hd[I].Pipe := -1;
       Hd[I].Mode := 0; Hd[I].Owner := Pid; Hd[I].LockId := 0; Hd[I].Path := '';
+      Hd[I].StdT := 0;
       HAlloc := I;
       Exit;
     End;
@@ -720,6 +737,7 @@ Begin
     Begin
       Hd[I].Kind := HK_DEV; Hd[I].KH := -1; Hd[I].Pipe := -1;
       Hd[I].Mode := 0; Hd[I].Owner := Pid; Hd[I].LockId := 0; Hd[I].Path := '';
+      Hd[I].StdT := 0;
       HAlloc := I;
       Exit;
     End;
@@ -737,30 +755,40 @@ End;
   HAlloc ne rend jamais 16 a 18 : un tel handle se confondrait avec
   l'entree/sortie standard du noyau passee a SetStdHandle. }
 
-{ redirection du noyau (entree 0 ou sortie 1 standard) d'apres Hd[T] :
-  fichier ou peripherique -> son handle du noyau ; sinon (libre, tuyau)
-  retour a la console }
+{ redirection du noyau (entree 0, sortie 1 ou sortie d'erreur 2) d'apres
+  Hd[T] : fichier, peripherique ou tuyau anonyme du noyau (demande 302)
+  -> son handle du noyau ; copie de 0 a 2 faite par DosDupHandle -> la
+  redirection du moment de la copie (StdT : celle heritee du parent, par
+  exemple) ; sinon (libre, tuyau de la DLL) retour a la console }
 Procedure StdSync(T : LongInt);
-Var K, KH : LongInt;
+Var K, KH, N, R : LongInt;
 Begin
+  If (T < 0) Or (T > 2) Then Exit;
   K := HKind(T);
   KH := -1;
-  If (K = HK_FILE) Or (K = HK_DEV) Then KH := HKernel(T);
-  If (KH = KStdIn) Or (KH = KStdOut) Or (KH = KStdErr) Then KH := -1;
-  If T = 0 Then
+  If (K = HK_FILE) Or (K = HK_DEV) Or (K = HK_PIPER) Or (K = HK_PIPEW) Then KH := HKernel(T);
+  If (KH = KStdIn) Or (KH = KStdOut) Or (KH = KStdErr) Then
   Begin
-    If KH = -1 Then KSetStdHandle(-10, KStdIn) Else KSetStdHandle(-10, KH);
-  End
-  Else If T = 1 Then
+    KH := -1;
+    If Not HStdFree(T) Then
+      If Hd[T].StdT <> 0 Then KH := Hd[T].StdT;
+  End;
+  N := -10 - T;
+  R := 0;
+  If KH <> -1 Then R := KSetStdHandle(N, KH);
+  If R = 0 Then
   Begin
-    If KH = -1 Then KSetStdHandle(-11, KStdOut) Else KSetStdHandle(-11, KH);
+    If T = 0 Then KSetStdHandle(-10, KStdIn)
+    Else If T = 1 Then KSetStdHandle(-11, KStdOut)
+    Else KSetStdHandle(-12, KStdErr);
   End;
 End;
 
 { DOSKRNHANDLE (interne, appele par SetStdHandle du noyau) : handle du
   noyau d'un handle OS/2 de l'appelant (fichier ou peripherique ouvert
-  par DosOpen, DosDupHandle ; 0 a 2 : entree/sortie standard du noyau),
-  -1 sinon (handle libre, d'un autre processus, tuyau) }
+  par DosOpen, DosDupHandle, bout d'un tuyau de DosCreatePipe ; 0 a 2 :
+  entree/sortie standard du noyau), -1 sinon (handle libre, d'un autre
+  processus, tuyau nomme) }
 Function DosKrnHandle(H : LongInt) : LongInt;
 Var K : LongInt;
 Begin
@@ -768,7 +796,8 @@ Begin
   If (H < 0) Or (H >= MaxH) Then Exit;
   If Not HValid(H) Then Exit;
   K := HKind(H);
-  If (K = HK_FILE) Or (K = HK_DEV) Then DosKrnHandle := HKernel(H);
+  If (K = HK_FILE) Or (K = HK_DEV) Or (K = HK_PIPER) Or (K = HK_PIPEW) Then
+    DosKrnHandle := HKernel(H);
 End;
 
 { Nombre de handles OS/2 partageant le meme handle du noyau }
@@ -776,8 +805,11 @@ Function KRefCount(KH : LongInt) : LongInt;
 Var I, N : LongInt;
 Begin
   N := 0;
+  { handles de l'appelant seulement (DosDupHandle ne passe pas d'un
+    processus a l'autre), tuyaux anonymes du noyau compris (302) }
   For I := 0 To MaxH - 1 Do
-    If ((Hd[I].Kind = HK_FILE) Or (Hd[I].Kind = HK_DEV)) And (Hd[I].KH = KH) Then Inc(N);
+    If ((Hd[I].Kind = HK_FILE) Or (Hd[I].Kind = HK_DEV) Or (Hd[I].Kind = HK_PIPER) Or
+        (Hd[I].Kind = HK_PIPEW)) And (Hd[I].KH = KH) And (Hd[I].Owner = MyPid) Then Inc(N);
   KRefCount := N;
 End;
 
@@ -970,13 +1002,14 @@ Begin
   K := HKind(H);
   If (K = HK_PIPER) Or (K = HK_PIPEW) Or (K = HK_NPSRV) Or (K = HK_NPCLI) Then
     PipeCloseEnd(H)
-  Else If (H > 2) Or (Hd[H].Kind <> HK_FREE) Then
+  Else If Not HStdFree(H) Then
   Begin
     If (Hd[H].KH <> -1) And (KRefCount(Hd[H].KH) <= 1) Then KCloseHandle(Hd[H].KH);
   End;
-  Hd[H].Kind := HK_FREE;
-  { 0 ou 1 rendu : la redirection du noyau revient a la console }
-  If H <= 1 Then StdSync(H);
+  { une entree 0 a 2 d'un autre processus reste a lui (302) }
+  If Not HStdFree(H) Then Hd[H].Kind := HK_FREE;
+  { 0, 1 ou 2 rendu : la redirection du noyau revient a la console }
+  If H <= 2 Then StdSync(H);
   DosClose := NO_ERROR;
 End;
 
@@ -1014,7 +1047,7 @@ Begin
     DosRead := ERROR_ACCESS_DENIED;
     Exit;
   End;
-  If (Hd[H].Kind = HK_FILE) And ((Hd[H].Mode And 7) = OPEN_ACCESS_WRITEONLY) Then
+  If (HKind(H) = HK_FILE) And ((Hd[H].Mode And 7) = OPEN_ACCESS_WRITEONLY) Then
   Begin
     DosRead := ERROR_ACCESS_DENIED;
     Exit;
@@ -1051,7 +1084,7 @@ Begin
     DosWrite := ERROR_ACCESS_DENIED;
     Exit;
   End;
-  If (Hd[H].Kind = HK_FILE) And ((Hd[H].Mode And 7) = OPEN_ACCESS_READONLY) Then
+  If (HKind(H) = HK_FILE) And ((Hd[H].Mode And 7) = OPEN_ACCESS_READONLY) Then
   Begin
     DosWrite := ERROR_ACCESS_DENIED;
     Exit;
@@ -1210,7 +1243,7 @@ Begin
   Begin
     K := HKind(H);
     If (K = HK_PIPER) Or (K = HK_PIPEW) Or (K = HK_NPSRV) Or (K = HK_NPCLI) Then
-      If Hd[H].Pipe < 0 Then
+      If (Hd[H].Pipe < 0) And (Hd[H].KH = -1) Then
       Begin
         DosBufReset := ERROR_BROKEN_PIPE;
         Exit;
@@ -1461,7 +1494,7 @@ Begin
     DosQueryFHState := ERROR_INVALID_HANDLE;
     Exit;
   End;
-  If (H <= 2) And (Hd[H].Kind = HK_FREE) Then
+  If HStdFree(H) Then
   Begin
     If H = 0 Then PokeL(PMode, OPEN_ACCESS_READONLY) Else PokeL(PMode, OPEN_ACCESS_WRITEONLY);
   End
@@ -1483,7 +1516,7 @@ Begin
     DosSetFHState := ERROR_INVALID_PARAMETER;
     Exit;
   End;
-  If (H > 2) Or (Hd[H].Kind <> HK_FREE) Then
+  If Not HStdFree(H) Then
     Hd[H].Mode := (Hd[H].Mode And Not $6180) Or Mode;
   DosSetFHState := NO_ERROR;
 End;
@@ -1561,19 +1594,24 @@ Begin
       DosDupHandle := NO_ERROR;
       Exit;
     End;
-    If HValid(T) And ((T > 2) Or (Hd[T].Kind <> HK_FREE)) Then DosClose(T);
+    If HValid(T) And Not HStdFree(T) Then DosClose(T);
   End;
-  If (H <= 2) And (Hd[H].Kind = HK_FREE) Then
+  If HStdFree(H) Then
   Begin
+    { copie de l'entree/sortie standard du noyau : la redirection du
+      moment est retenue (KrnTaskCtl 144), pour que DosDupHandle(copie, 1)
+      la remette, celle heritee du parent comprise (demande 302) }
     Hd[T].Kind := HK_DEV; Hd[T].KH := HKernel(H); Hd[T].Pipe := -1;
     Hd[T].Mode := 0; Hd[T].Path := 'CON';
+    Hd[T].LockId := 0;
+    Hd[T].StdT := KTaskCtl(144, -10 - H, 0, 0);
   End
   Else
     Hd[T] := Hd[H];
   Hd[T].Owner := MyPid;
-  { vers 0 ou 1 : la redirection du noyau suit, et les programmes lances
-    ensuite (DosExecPgm) en heritent (demande 279) }
-  If T <= 1 Then StdSync(T);
+  { vers 0, 1 ou 2 : la redirection du noyau suit, et les programmes lances
+    ensuite (DosExecPgm) en heritent (demandes 279 et 302) }
+  If T <= 2 Then StdSync(T);
   PokeL(PH2, T);
   DosDupHandle := NO_ERROR;
 End;
@@ -2621,7 +2659,9 @@ End;
   tuyau anonyme n'utilise que le tampon A (ecriture -> lecture). Un tuyau
   nomme a deux tampons : A (serveur -> client) et B (client -> serveur).
   Comme un seul processus leger s'execute, une lecture d'un tuyau vide ne
-  bloque pas : elle rend 0 octet (fin de fichier si l'autre bout est ferme). }
+  bloque pas : elle rend 0 octet (fin de fichier si l'autre bout est ferme).
+  Demande 302 : les tuyaux anonymes sont maintenant ceux du noyau (voir
+  MakePipe) ; ce tampon de la DLL ne sert plus qu'a defaut. }
 
 Const
   MaxPipes = 16;
@@ -2726,9 +2766,39 @@ Begin
   Pipes[P].Used := False;
 End;
 
+{ Demande 302 : un tuyau anonyme est d'abord demande au noyau (KrnTaskCtl
+  143) : ses deux bouts sont des handles de fichiers du noyau (Hd[].KH),
+  qui peuvent devenir l'entree, la sortie ou la sortie d'erreur standard
+  d'un enfant (DosDupHandle vers 0, 1 ou 2, SetStdHandle) ; le noyau
+  attend l'ecrivain d'un autre processus a la lecture et rend 0 octet
+  quand plus personne n'ecrit (voir la partie des tuyaux du noyau). Si le
+  noyau n'en a plus, l'ancien tuyau de la DLL (tampon partage, Hd[].KH =
+  -1) sert, pour ce processus seulement. }
 Function MakePipe(PRead, PWrite, Size : LongInt) : LongInt;
-Var P, HR, HW : LongInt;
+Var P, HR, HW : LongInt; KP : Array[0..1] Of LongInt;
 Begin
+  If Size <= 0 Then Size := 4096;
+  KP[0] := -1; KP[1] := -1;
+  If KTaskCtl(143, LongInt(@KP), Size, 0) = 1 Then
+  Begin
+    HR := HAlloc;
+    HW := HAlloc;
+    If (HR < 0) Or (HW < 0) Then
+    Begin
+      If HR >= 0 Then Hd[HR].Kind := HK_FREE;
+      If HW >= 0 Then Hd[HW].Kind := HK_FREE;
+      KCloseHandle(KP[0]);
+      KCloseHandle(KP[1]);
+      MakePipe := ERROR_TOO_MANY_OPEN_FILES;
+      Exit;
+    End;
+    Hd[HR].Kind := HK_PIPER; Hd[HR].KH := KP[0]; Hd[HR].Pipe := -1; Hd[HR].Mode := OPEN_ACCESS_READONLY;
+    Hd[HW].Kind := HK_PIPEW; Hd[HW].KH := KP[1]; Hd[HW].Pipe := -1; Hd[HW].Mode := OPEN_ACCESS_WRITEONLY;
+    PokeL(PRead, HR);
+    PokeL(PWrite, HW);
+    MakePipe := NO_ERROR;
+    Exit;
+  End;
   P := NewPipe;
   If P < 0 Then
   Begin
@@ -2779,6 +2849,14 @@ Begin
     If (R <> NO_ERROR) And (R <> ERROR_MORE_DATA) Then PipeRead := -R Else PipeRead := Got;
     Exit;
   End;
+  { tuyau du noyau (demande 302) : lecture qui attend l'ecrivain }
+  If Hd[H].KH <> -1 Then
+  Begin
+    Got := 0;
+    If KReadFile(Hd[H].KH, Buf, N, LongInt(@Got), 0) = 0 Then PipeRead := -KErr
+    Else PipeRead := Got;
+    Exit;
+  End;
   P := Hd[H].Pipe;
   If (P < 0) Or Not Pipes[P].Used Then
   Begin
@@ -2789,12 +2867,28 @@ Begin
 End;
 
 Function PipeWrite(H, Buf, N : LongInt; Var Written : LongInt) : LongInt;
-Var P : LongInt;
+Var P, D : LongInt;
 Begin
   Written := 0;
   If (Hd[H].Kind = HK_NPSRV) Or (Hd[H].Kind = HK_NPCLI) Then
   Begin
     PipeWrite := NpIo(H, Buf, N, True, Written);
+    Exit;
+  End;
+  { tuyau du noyau (demande 302) : 109 (ERROR_BROKEN_PIPE) sans lecteur }
+  If Hd[H].KH <> -1 Then
+  Begin
+    D := 0;
+    If KWriteFile(Hd[H].KH, Buf, N, LongInt(@D), 0) = 0 Then
+    Begin
+      Written := 0;
+      PipeWrite := KErr;
+    End
+    Else
+    Begin
+      Written := D;
+      PipeWrite := NO_ERROR;
+    End;
     Exit;
   End;
   P := Hd[H].Pipe;
@@ -2819,6 +2913,13 @@ Begin
   Begin
     If Hd[H].Kind = HK_NPSRV Then D := NpCall(104, Hd[H].Pipe, 1, 0, 0, 0, 0, 0)
     Else D := NpCall(104, Hd[H].Pipe, 0, 0, 0, 0, 0, 0);
+    Exit;
+  End;
+  { tuyau du noyau (demande 302) : le dernier handle de ce bout le ferme
+    (le noyau garde le bout tant qu'un enfant s'en sert comme redirection) }
+  If Hd[H].KH <> -1 Then
+  Begin
+    If KRefCount(Hd[H].KH) <= 1 Then KCloseHandle(Hd[H].KH);
     Exit;
   End;
   P := Hd[H].Pipe;

@@ -126,6 +126,11 @@ Var
  RedirOn:Boolean;      { sortie standard redirigee (>, >> ou |) }
  RedirLevel:Byte;      { niveau de traitement par lots de la redirection }
  RedirFile:Text;
+ ErrRedirOn:Boolean;   { sortie d'erreur redirigee (2>, 2>>, 2>&1) }
+ ErrRedirFile:Text;
+ ErrRedirOpen:Boolean; { ErrRedirFile ouvert (pas pour 2>&1) }
+ ErrTarget:String;     { 2> de la commande : fichier ou '&1' }
+ ErrAdd:Boolean;       { 2>> : ajout a la fin }
  InCmd:Byte;
  Option:(optNone,optCommand,optKeep);
  KeepOpen:Boolean;     { CMD /K : l'invite reste ouverte apres la commande }
@@ -532,6 +537,65 @@ Begin
  RedirOn:=False;
 End;
 
+ { Demande 302 : 2> fichier, 2>> fichier, 2>&1 : la sortie d'erreur des
+   programmes lances (WriteFile sur STD_ERROR_HANDLE, DosWrite(2)) va dans
+   le fichier, ou suit la sortie standard du moment (2>&1, apres > ou |) :
+   SetStdHandle(-12) du noyau, herite par les programmes lances. Les
+   messages de CMD.EXE lui-meme vont toujours a la sortie standard. }
+Procedure StartErrRedir(Name:String;Add:Boolean);
+Var
+ Err:Integer;
+ {$IFDEF OS2PC}
+ PL:^LongInt;
+ R:LongInt;
+ {$ENDIF}
+Begin
+ If(ErrRedirOn)or(Name='')Then Exit;
+ {$IFDEF OS2PC}
+  If Name='&1'Then Begin
+    { $11 : sortie standard du noyau = la suivre }
+   R:=SetStdHandle(-12,$11);
+   ErrRedirOpen:=False;
+   ErrRedirOn:=True;
+   Exit;
+  End;
+  Assign(ErrRedirFile,Name);
+  {$I-}
+  If(Add)Then Begin
+   Append(ErrRedirFile);
+   If IoResult<>0Then Rewrite(ErrRedirFile);
+  End
+   Else
+  Rewrite(ErrRedirFile);
+  Err:=IoResult;
+  {$I+}
+  If Err<>0Then Begin
+   WriteLn('Redirection impossible vers ',Name,' : ',GetErrorMessage(Err));
+   Exit;
+  End;
+  PL:=@ErrRedirFile;
+  R:=SetStdHandle(-12,PL^);
+  ErrRedirOpen:=True;
+  ErrRedirOn:=True;
+ {$ENDIF}
+End;
+
+ { Retour de la sortie d'erreur a la console }
+Procedure StopErrRedir;
+{$IFDEF OS2PC}
+Var
+ R:LongInt;
+{$ENDIF}
+Begin
+ If Not(ErrRedirOn)Then Exit;
+ {$IFDEF OS2PC}
+  R:=SetStdHandle(-12,0);
+  If(ErrRedirOpen)Then Close(ErrRedirFile);
+ {$ENDIF}
+ ErrRedirOpen:=False;
+ ErrRedirOn:=False;
+End;
+
 { Nom du fichier temporaire N (1 ou 2) d'un tube : dans TEMP ou TMP si
   definis, sinon a la racine de C: sous OS2-Zero (le repertoire courant
   peut etre le CD), sinon dans le repertoire courant. Deux fichiers
@@ -613,6 +677,7 @@ Var
  BQ:Boolean;           { ALIAS : `...` protege aussi | < > }
 Begin
  InRedir:='';
+ ErrTarget:='';ErrAdd:=False;
  { nom de programme entre guillemets ("PROG.EXE" arguments) : retirer
    les guillemets (un nom sans espace) }
  If(Length(CmdStr)>2)and(CmdStr[1]='"')Then Begin
@@ -665,6 +730,38 @@ Begin
       Delete(ParamList,P1,P3-P1);
       Continue;
      End;
+      { demande 302 : 2> fichier, 2>> fichier, 2>&1 (2 en debut de mot) }
+     If(ParamList[P1]='2')and(P1<Length(ParamList))and(ParamList[P1+1]='>')and
+       ((P1=1)or(ParamList[P1-1]in CsBlank))Then Begin
+      P2:=P1+2;
+      ErrAdd:=False;
+      If(P2<=Length(ParamList))and(ParamList[P2]='>')Then Begin
+       ErrAdd:=True;
+       Inc(P2);
+      End;
+      If Copy(ParamList,P2,2)='&1'Then Begin
+       ErrTarget:='&1';
+       P3:=P2+2;
+      End
+       Else
+      Begin
+       While(P2<=Length(ParamList))and(ParamList[P2]in CsBlank)do Inc(P2);
+       If(P2<=Length(ParamList))and(ParamList[P2]='"')Then Begin
+        P3:=P2+1;
+        While(P3<=Length(ParamList))and(ParamList[P3]<>'"')do Inc(P3);
+        ErrTarget:=Copy(ParamList,P2+1,P3-P2-1);
+        If P3<=Length(ParamList)Then Inc(P3);
+       End
+        Else
+       Begin
+        P3:=P2;
+        While(P3<=Length(ParamList))and Not(ParamList[P3]in CsBlankRedir)do Inc(P3);
+        ErrTarget:=Copy(ParamList,P2,P3-P2);
+       End;
+      End;
+      Delete(ParamList,P1,P3-P1);
+      Continue;
+     End;
     End;
     Inc(P1);
    End;
@@ -704,6 +801,8 @@ Begin
      End;
     End;
    End;
+    { 2> apres > et | : 2>&1 suit la sortie deja redirigee }
+   If ErrTarget<>''Then StartErrRedir(ErrTarget,ErrAdd);
    Exit;
   End;
  End;
@@ -4089,7 +4188,7 @@ Begin
    Inc(I);
   End
    Else
-  If(Not Q)and((L[I]='&')or((L[I]='|')and(I<Length(L))and(L[I+1]='|')))Then Any:=True;
+  If(Not Q)and(((L[I]='&')and Not((I>1)and(L[I-1]='>')))or((L[I]='|')and(I<Length(L))and(L[I+1]='|')))Then Any:=True;
   Inc(I);
  End;
  If Not Any Then Begin
@@ -4122,7 +4221,8 @@ Begin
    Inc(I);
   End
    Else
-  If(Not Q)and(L[I]='&')Then Begin
+   { demande 302 : le & de 2>&1 ne separe pas deux commandes }
+  If(Not Q)and(L[I]='&')and Not((I>1)and(L[I-1]='>'))Then Begin
    NextOp:=0;
    If(I<Length(L))and(L[I+1]='&')Then Begin NextOp:=1;Inc(I);End;
   End
@@ -5432,8 +5532,10 @@ Var
  MyPipeCmd,MyOut:String;
  MyIn:String;          { redirection d'entree < de cette commande }
  CurErase:String;      { fichier a effacer apres la commande (tube) }
+ WasErr:Boolean;       { 2> deja en place (commande imbriquee) }
 Begin
  WasRedir:=RedirOn;
+ WasErr:=ErrRedirOn;
  CurIn:='';CurErase:='';InOpen:=False;MyPipe:=False;
   { ligne vide : rien a faire (sans cela, l'ancien nom de commande
     restait et donnait "Programme introuvable") }
@@ -5471,6 +5573,7 @@ Restart:
   If(StrToUpper(MyIn)<>'NUL')and Not FileExist(MyIn)Then Begin
     { la sortie > ou | est deja ouverte : le message va a l'ecran }
    If Not(WasRedir)Then StopRedir;
+   If Not(WasErr)Then StopErrRedir;
    WriteLn('Fichier introuvable : ',MyIn);
    ErrorLevel:=1;Inc(LevelSet);
    If CurIn<>''Then StdInClose(CurIn,InF,InOpen);
@@ -5584,6 +5687,7 @@ Restart:
  If(MyPipe)Then Begin
    { la commande de gauche est finie : la suivante lit son fichier }
   If Not(WasRedir)Then StopRedir;
+  If Not(WasErr)Then StopErrRedir;
   If CurIn<>''Then StdInClose(CurErase,InF,InOpen);
   CurIn:='';
   PipeIn:=MyOut;
@@ -5624,6 +5728,8 @@ Restart:
  End;
   { fin du cote droit d'un tube : clavier et fichier supprime }
  If CurIn<>''Then StdInClose(CurErase,InF,InOpen);
+  { fin du 2> de la commande (demande 302) }
+ If Not(WasErr)Then StopErrRedir;
 End;
 
 
@@ -5695,6 +5801,7 @@ BEGIN
   If(StrToUpper(Copy(TmpLanguage,1,2))='SP')or(StrToUpper(Copy(TmpLanguage,1,2))='ES')Then Language:=_Spain;
  End;
  Echo:=True;Pipe:=False;PipeToCommand:=False;RedirOn:=False;
+ ErrRedirOn:=False;ErrRedirOpen:=False;ErrTarget:='';
  PipeIn:='';PipeOut:='';PipeCommand:='';InRedir:='';
  InCmd:=0;LocalN:=0;Terminated:=False;
  ErrorLevel:=0;LevelSet:=0;PendingGoto:='';GotoLevel:=0;Nested:=0;ForN:=0;
