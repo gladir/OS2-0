@@ -9212,6 +9212,9 @@ Begin
           { dossier Developer Kit : compilateur Rust (RUSTC) et son EDI
             Rust Developer (RUSTDEV) ; exemples .RS dans C:\RUST }
           (U = 'RUSTC.EXE') Or (U = 'RUSTDEV.EXE') Or
+          { dossier Developer Kit : compilateur Ruby (RUBYC) et son EDI
+            Ruby Developer (RUBYDEV) ; exemples .RB dans C:\RUBY }
+          (U = 'RUBYC.EXE') Or (U = 'RUBYDEV.EXE') Or
           { dossier Developer Kit : Vitrine Studio (solutions .SLN, exemple
             dans C:\VITRINE) et Vitrine Studio Code (CODE ., exemple dans
             C:\VSCODE) }

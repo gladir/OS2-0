@@ -2430,6 +2430,9 @@ Begin
     { source ou projet Rust : Rust Developer (EDI de RUSTC) }
     Else If ((X = 'RS') Or (X = 'RSP')) And
             (AppPath('RUSTDEV.EXE') <> '') Then A := AppPath('RUSTDEV.EXE')
+    { source ou projet Ruby : Ruby Developer (EDI de RUBYC) }
+    Else If ((X = 'RB') Or (X = 'RBW') Or (X = 'RBP')) And
+            (AppPath('RUBYDEV.EXE') <> '') Then A := AppPath('RUBYDEV.EXE')
     { programme Logo : Logo (interpreteur a tortue de DEV-COOLS) }
     Else If (X = 'LGO') And (AppPath('LOGO.EXE') <> '') Then A := AppPath('LOGO.EXE')
     { programme de l'Atari ST : l'emulateur Atari ST en fenetre ouvre le
