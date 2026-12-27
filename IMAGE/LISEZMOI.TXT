@@ -8385,6 +8385,34 @@ leur ligne et colonne. Ctrl+F9 execute le programme dans une fenetre ;
 une panique est reprise dans Messages. 8 modeles. Fichier -> Exemples
 ouvre les exemples de C:\RUST. RUSTDEV /TEST : 109 essais sur COM1.
 
+RUBYC (RUBYC.EXE, compilateur Ruby, dossier Developer Kit)
+----------------------------------------------------------
+RUBYC [options] programme.rb compile un programme Ruby en code natif
+(sans interpreteur embarque) et ecrit lui-meme l'executable : /T:OS2
+(LX, par defaut), /T:WIN (PE Win32) ou /T:DOS (MZ 8086). Classes,
+modules et mixins, blocs, proc et lambda, exceptions, entiers illimites,
+Float, String, Symbol, Array, Hash, Range, Regexp, Struct, Set, Time,
+File, gets ; require_relative lit nom.rb a cote du fichier. Pas de
+case/in, d'eval, de Thread ni de ramasse-miettes ; les chaines sont en
+page de code 850. Options /O:, /I:, /SYNTAX, /ERRLIMIT:n, /NOWARN ;
+codes de sortie 0, 1 (erreurs) et 2 ; une exception non rattrapee
+termine le programme avec le code 1. Douze exemples dans C:\RUBY
+(SYNTAXE.RB ne compile pas expres). RUBYC /? donne l'aide. Ruby
+Developer l'utilise pour compiler.
+
+Ruby Developer (RUBYDEV.EXE, dossier Developer Kit)
+---------------------------------------------------
+Environnement de developpement du Ruby, aux menus d'OS/2 : fenetres
+multiples (MDI), coloration (symboles, @variables, interpolation,
+heredocs, =begin/=end), retrait automatique, Structure du fichier
+(Ctrl+L), Aller a la definition (F12), F12 sur require_relative ouvre le
+fichier. Projets .RBP. F9 compile avec RUBYC.EXE (cible OS/2, Windows ou
+DOS, menu Projet -> Cible) sans bloquer le bureau ; les erreurs vont dans
+la fenetre Messages et menent a leur ligne et colonne. Ctrl+F9 execute le
+programme dans une fenetre ; une exception non rattrapee est reprise
+dans Messages. 8 modeles. Fichier -> Exemples ouvre les exemples de
+C:\RUBY. RUBYDEV /TEST : 85 essais sur COM1.
+
 Vitrine Studio (DEVENV.EXE, dossier Developer Kit)
 --------------------------------------------------
 Environnement de developpement dans l'esprit de Visual Studio 2022, aux

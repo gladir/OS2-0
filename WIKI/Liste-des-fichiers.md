@@ -711,6 +711,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Rust Developer (dossier Developer Kit du bureau) : EDI multifenêtre du Rust (coloration, retrait automatique, structure du fichier, aller à la définition, modules, projets Cargo.toml et .RSP, modèles, exemples) aux menus d'OS/2, qui appelle RUSTC.EXE sans bloquer le bureau.</td>
 		</tr>
 		<tr>
+			<td><b>RUBYC.PAS</b></td>
+			<td>RUBYC (commande RUBYC, dossier Developer Kit, demandes 266 et 266B) : compilateur Ruby en code natif écrit en un seul fichier Pascal, compilé par OS2PC : classes, modules, blocs et fermetures, exceptions, entiers illimités, String, Array, Hash, Regexp, Struct, Set, avec sa bibliothèque intégrée ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/RUBY (C:\RUBY).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/RUBYDEV.PAS</b></td>
+			<td>Ruby Developer (dossier Developer Kit du bureau, demande 267) : EDI multifenêtre (MDI) du Ruby aux menus d'OS/2 (coloration, retrait automatique, structure du fichier, aller à la définition, require_relative, projets .RBP, choix de la cible OS/2, Windows ou DOS, modèles, exemples), qui appelle RUBYC.EXE sans bloquer le bureau.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/DEVENV.PAS</b></td>
 			<td>Vitrine Studio (dossier Developer Kit du bureau) : environnement de développement dans l'esprit de Visual Studio 2022, aux menus d'OS/2 : vraies solutions .SLN et projets .CSPROJ / .VCXPROJ, Explorateur de solutions, éditeur à onglets, Liste d'erreurs, génération par Zero C# (CSC.EXE) et CPPC.EXE sans bloquer le bureau, Git par GIT.EXE. Solution d'exemple IMAGE/VITRINE (C:\VITRINE).</td>
 		</tr>
