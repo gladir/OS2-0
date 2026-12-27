@@ -1242,12 +1242,14 @@ End;
 
 { 28. Applications : Application Linux (ELFRUN.PAS, partie 13h de
   KERNEL/OS2KRNL.PAS : ElfLaunch, KrnTaskCtl 133 ; demande 230) et
-  application macOS (MACHORUN.PAS, MachoLaunch ; demande 240) }
+  application macOS (MACHORUN.PAS, MachoLaunch ; demande 240) ; un ELF
+  aarch64 (Linux ARM64, Android : demandes 259, 262 et 264) va aussi a
+  MACHORUN (LoadProgram : machine 183 -> MachoLaunch) }
 Procedure Vue28;
 Begin
   ArCmd('H|Applications Linux (ELF) et macOS (Mach-O) : ELFRUN.EXE, MACHORUN.EXE');
-  ArCmd('B|6|22|196|97|B|Programme Linux, macOS|ELF x86-64 ou i386|  (li'#130' statiquement)|Mach-O 64 : x86-64,|  arm64, universel (fat)');
-  ArCmd('B|214|22|196|97|M|Lancement|CMD, Bash, NC, EXPLORER|bureau, DosExecPgm|7Fh ELF -> ElfLaunch|CFFAEDFE -> MachoLaunch');
+  ArCmd('B|6|22|196|97|B|Programme Linux, macOS|ELF x86-64, i386, arm64|  (li'#130' statiquement)|Mach-O 64 : x86-64,|  arm64, universel (fat)');
+  ArCmd('B|214|22|196|97|M|Lancement|CMD, Bash, NC, EXPLORER|bureau, DosExecPgm|ELF -> Elf/MachoLaunch|CFFAEDFE -> MachoLaunch');
   ArCmd('B|422|22|204|97|R|Noyau : partie 13h|FindProgram ELFRUN.EXE|  ou MACHORUN.EXE|couche prog arguments|KrnTaskCtl 133 : isatty');
   ArCmd('A|K|202|70|214|70');
   ArCmd('A|K|410|70|422|70');
