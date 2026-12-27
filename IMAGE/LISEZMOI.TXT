@@ -10534,3 +10534,18 @@ L'editeur en mode texte EDIT (plein ecran et fenetre OS/2) recoit :
 Dans une fenetre OS/2, PMVIOP.DLL remet maintenant Alt+Maj+fleches et
 Ctrl+Maj+Haut/Bas au programme (Maj+fleches seul reste a l'historique
 de la fenetre).
+
+EDIT et OS2PC : plantage SYS3175 avec LnNew/LnDispose corrige (305)
+--------------------------------------------------------------------
+EDIT reserve et libere maintenant chaque ligne par deux petites routines,
+LnNew et LnDispose. Cette version plantait (SYS3175, EIP=0000000B) a cause
+d'un defaut d'OS2PC : apres S[0] := n, OS2PC ecrit un octet 0 derriere les
+caracteres, et il le decidait d'apres le membre de droite. Dans
+P := LnNew(Ord(Lines^[J]^[0])), le [0] de droite faisait ecrire un 0 dans
+la pile, au-dessus de P. Le meme defaut ecrivait deja un 0 dans la table
+des vecteurs d'interruption (adresses 1 a 256) a chaque affichage de
+l'EDIT precedent (Len := Ord(Q^[0])). OS2PC releve maintenant la
+destination avant le membre de droite. Seuls EDIT (cinq ecritures fautives
+en moins) et MIGTOOLS (un NUL qui manquait) changent parmi les programmes
+du depot. EDIT /TEST : 66 essais sur 66 ; EDIT /BENCH : memes empreintes,
+memes temps.

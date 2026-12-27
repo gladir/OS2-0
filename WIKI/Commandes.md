@@ -184,6 +184,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
   - [Nouveau (demande 291) : le menu Edition du Bloc-notes](#nouveau-demande-291--le-menu-edition-du-bloc-notes)
   - [Nouveau (demande 292) : optimisations d'OS2PC et mode /BENCH](#nouveau-demande-292--optimisations-dos2pc-et-mode-bench)
   - [Nouveau (demande 293) : HISTORY | EDIT, l'entrée standard dans l'éditeur](#nouveau-demande-293--history--edit-lentrée-standard-dans-léditeur)
+  - [Corrigé (demande 305) : plantage SYS3175 avec LnNew/LnDispose (défaut d'OS2PC)](#corrigé-demande-305--plantage-sys3175-avec-lnnewlndispose-défaut-dos2pc)
 - [Commande SQLCMD : clone de SQL Server pour les fichiers .MDF (SQLCMD.PAS)](#commande-sqlcmd--clone-de-sql-server-pour-les-fichiers-mdf-sqlcmdpas)
 - [Commande SOUND : régler le son et l'égaliseur (SOUND.PAS)](#commande-sound--régler-le-son-et-légaliseur-soundpas)
 - [Programmes Linux (ELF) dans CMD.EXE et Bash (nouveau, demande 230)](#programmes-linux-elf-dans-cmdexe-et-bash-nouveau-demande-230)
@@ -1749,6 +1750,32 @@ Quand son entrée standard est redirigée (tube de CMD.EXE) et qu'aucun fichier 
 <img width="640" height="480" alt="EDIT dans une fenêtre OS/2 : HISTORY | EDIT, l'historique de la fenêtre dans SANSNOM1" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EDIT_HISTORYWIN.png" />
 
 <b>Essais faits dans OS2-Zero (QEMU), demandes 280 à 293.</b> <code>EDIT /TEST</code> : <b>66 essais sur 66 réussis</b> (les 40 d'avant, plus 26 : bloc par Alt+Maj+flèches, Copier en colonne, frappe et Retour arrière sur trois lignes, Annuler et second Annuler, collage en colonne, Alt+glisser, Suppr sur un bloc ; par le menu Edition au clavier : Trier sans la casse et en ordre d'entier, Supprimer les doubles, Indentation ; Ctrl+A puis Ctrl+Maj+U (MAJUSCULES, accents de la page 850) et Annuler, Ctrl+Q (commenter puis décommenter), Ctrl+D, Ctrl+Maj+Bas, Maj+Tab, Ctrl+J, F5 ; à la souris, survol de Ligne puis de Trier les lignes et clic sur un tri ; Annuler d'une frappe groupée, second Annuler, Annuler après Entrée). À la main, en plein écran (STARTUP.CMD puis <code>CMD</code>) : <code>HISTORY | EDIT</code>, <code>TYPE C:\CONFIG.SYS | EDIT</code> ; menu Edition ouvert d'un clic, Ligne et Trier les lignes ouverts au survol, tri choisi d'un clic (les trois lignes triées), Ctrl+Z ; aide F1 (nouvelles sections Sélection en bloc et Entrée standard). Dans une fenêtre OS/2 : <code>HISTORY | EDIT</code>, bloc 4 × 4 par Alt+Maj+flèches, <code>REM </code> tapé sur sept lignes, Ctrl+Maj+Haut (ligne déplacée), menu Edition au clic et sous-menu Commentaire au survol, clic hors du menu (fermé) ; Maj+Pg.Préc parcourt toujours l'historique de la fenêtre.
+
+### Corrigé (demande 305) : plantage SYS3175 avec LnNew/LnDispose (défaut d'OS2PC)
+
+Pendant les optimisations de la demande 292, deux petites routines <code>LnNew</code> (réserve une ligne de L caractères, L + 1 octets) et <code>LnDispose</code> (la libère), qui ne faisaient qu'appeler <code>GetMem</code> et <code>FreeMem</code>, plantaient EDIT de façon reproductible (SYS3175, <code>EIP=0000000B</code>) ou le bloquaient, dans <code>Snap</code> ou <code>ReplaceLines</code>, avec ou sans <code>Register</code> et la directive d'optimisation ; elles avaient été remplacées par des <code>GetMem</code>/<code>FreeMem</code> directs sans que la cause soit trouvée. Reconstruite, cette version plante bien : <code>EDIT /TEST</code> s'arrête après 46 essais réussis, au tri par le menu Edition (Ligne, Trier), sur « EXCEPTION 06 EDIT.EXE EIP=0000000B ... Runtime error 216 ».
+
+<b>La cause est un défaut de génération de code d'OS2PC</b>, ni le tas du noyau ni EDIT. Depuis qu'OS2PC garde un NUL après les caractères d'une chaîne, une affectation <code>S[0] := n</code> est suivie d'un petit bloc qui écrit un octet 0 en <code>[EBX + n + 1]</code> (EBX = adresse de S). OS2PC décidait de l'émettre d'après un drapeau global, « la dernière expression indexée est un S[0] », lu <b>après</b> le membre de droite. Dans <code>P := LnNew(Ord(Lines^[J]^[0]))</code> (DupLine), le <code>[0]</code> du membre de droite mettait ce drapeau : OS2PC traitait P comme l'octet de longueur d'une chaîne et écrivait un 0 en <code>[@P + (octet bas du pointeur rendu) + 1]</code>, jusqu'à 256 octets au-dessus de P dans la pile : EBP sauvegardé, adresse de retour ou variables de l'appelant. D'où le retour à une adresse fausse (EIP=0B) ou le blocage, selon la disposition de la pile. Le listage <code>-asm</code> le montre (DupLine) :
+
+<pre>
+        CALL _TPF_LNNEW
+        ADD ESP,4
+        POP EBX                    ; EBX = @P (pile)
+        MOV DWORD PTR [EBX],EAX    ; P := resultat
+        MOVZX ECX,AL               ; octet bas du pointeur pris pour une longueur
+        CMP ECX,255
+        JAE ...
+        ADD ECX,EBX
+        MOV BYTE PTR [ECX+1],0     ; octet 0 ecrit dans la pile
+</pre>
+
+Le même défaut touchait déjà <b>l'EDIT livré</b> (demande 292), sans fonction : <code>Len := Ord(Q^[0])</code> dans DrawPane, <code>NI := Ord(P^[0])</code> et <code>NJ := Ord(Q^[0])</code> dans LineCmp, et la même forme dans SearchFrom. Là, EBX valait 0 (il venait du test <code>Q &lt;&gt; Nil</code>) : chaque affichage d'une ligne écrivait un 0 à l'adresse <i>longueur + 1</i>, dans la table des vecteurs d'interruption du mode réel (les programmes tournent en anneau 0, la page 0 est accessible). Relevé dans QEMU par le moniteur (<code>xp /64xw 0</code>) avant et après <code>EDIT /TEST</code> : avec l'ancien EDIT.EXE, les vecteurs 00h à 06h, 0Bh et 3Fh sont abîmés (<code>F000FF53</code> devient <code>0000FF53</code>, <code>00000000</code>...) ; avec le nouveau, la table est inchangée. Le défaut inverse existait aussi : un indice dans le membre de droite (<code>S[0] := Chr(MinI(P^[K + 6], 60))</code>, MIGTOOLS) effaçait le drapeau, et le NUL de la vraie affectation <code>S[0] := n</code> était oublié (MIGTOOLS l'écrivait lui-même juste après).
+
+<b>Correction</b> (<code>TOOLS/OS2PC.PAS</code>, voir <a href="Construction#os2pc--s0--n-décidé-daprès-le-membre-de-droite-corrigé-demande-305">Construction</a>) : la destination est relevée juste après son analyse et le bloc du NUL n'est émis que si elle est un <code>S[0]</code>. EDIT garde maintenant <code>LnNew</code> et <code>LnDispose</code> pour toutes ses lignes (SetLn, FreeLn, DupLine, FreeLines, NlAdd, NlDrop) ; EDIT.EXE passe de 283 136 à 282 624 octets (les cinq blocs fautifs ont disparu). Le « pool » de lignes essayé avant la demande 292, qui rendait des blocs remis à zéro, a sans doute été victime du même défaut (version non conservée : non vérifié).
+
+<b>Essais faits dans OS2-Zero (QEMU).</b> <code>EDIT /TEST</code> : 66 essais sur 66 avec <code>-m 128</code>, <code>-m 256</code> et <code>-m 256 -icount shift=1</code> (la même source compilée par l'ancien OS2PC : plantage après 46 essais). <code>EDIT /BENCH</code> (lancé par STARTUP.CMD, <code>-icount shift=1</code>, trois tours de chaque version, médianes) : mêmes empreintes à chaque étape que l'EDIT d'avant, mêmes temps à 10 ms près (lecture 780 ms, affichage 520, recherches 350 et 290, remplacer tout 300, tri 320, doubles 190, MAJUSCULES 230, suppression 90, sauvegarde 90 ; total 3 160 ms contre 3 170 pour l'ancien). À la main, en plein écran (STARTUP.CMD qui écrit un petit fichier puis lance EDIT) : menu Edition, Ligne, Trier les lignes, Lexicographique sans casse croissant, Ctrl+Z, Recherche, Remplace, « Remplacer tout » (3 remplacements), Ctrl+Z.
+
+<img width="720" height="400" alt="EDIT en plein écran : lignes triées sans la casse par le menu Edition, Ligne, Trier les lignes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EDIT_TRI305.png" />
 
 ## Commande SQLCMD : clone de SQL Server pour les fichiers .MDF (SQLCMD.PAS)
 

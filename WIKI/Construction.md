@@ -86,6 +86,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : variable Continue et ordre de l'affectation P^[I].C := F(...) (corrigé)](#os2pc--variable-continue-et-ordre-de-laffectation-pic--f-corrigé)
 - [OS2PC : variable globale du nom d'une constante prédéfinie (corrigé)](#os2pc--variable-globale-du-nom-dune-constante-prédéfinie-corrigé)
 - [OS2PC : jetons en trop sautés sans message, indice réel accepté dans un tableau (corrigé)](#os2pc--jetons-en-trop-sautés-sans-message-indice-réel-accepté-dans-un-tableau-corrigé)
+- [OS2PC : S[0] := n décidé d'après le membre de droite (corrigé, demande 305)](#os2pc--s0--n-décidé-daprès-le-membre-de-droite-corrigé-demande-305)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -1274,6 +1275,26 @@ Avant de rendre l'erreur obligatoire, les 426 programmes de la racine, de `APPS/
 <b>Vérifié.</b> Les 426 programmes compilés avec l'ancien et le nouvel OS2PC : mêmes codes de retour (tous 0, sauf les ROM du C64 et de l'Apple II qui se compilent avec leur propre cible) ; seuls changent les exécutables des programmes qui utilisent une des constructions du tableau ci-dessus (AgentIA, ZeroCode, Maximize, PMREXX, PMETER, ASM68, CMD, Convertisseur de format vidéo, Visionneuse vidéo, Python 3). Noyau, chargeur et amorce : identiques avec les deux compilateurs (le noyau change seulement parce que la fin de son commentaire n'est plus prise pour une chaîne). Exemples Pascal, QuickPascal, C64, CodeView et RC : mêmes codes de retour, exécutables identiques. OS2PC se compile toujours lui-même (OS2PC.EXE du CD).
 
 Écart non corrigé, déjà noté plus haut : `SizeOf` d'une <b>variable</b> déclarée `String[10]` vaut toujours 256 dans la cible 32 bits (seule la forme `SizeOf(String[n])` est corrigée). OS2PC n'avertit pas non plus quand une constante typée tableau a moins d'éléments que déclaré (cas de WorDium).
+
+## OS2PC : S[0] := n décidé d'après le membre de droite (corrigé, demande 305)
+
+Défaut de génération de code (cibles 32 bits : OS/2, Windows, Linux, macOS...) trouvé en cherchant le plantage SYS3175 d'EDIT avec <code>LnNew</code>/<code>LnDispose</code> (voir [Commande EDIT](Commandes#corrigé-demande-305--plantage-sys3175-avec-lnnewlndispose-défaut-dos2pc)), corrigé dans `TOOLS/OS2PC.PAS`.
+
+Une chaîne d'OS2PC garde un NUL après ses caractères : après <code>S[0] := n</code>, OS2PC écrit un octet 0 en <code>[EBX + n + 1]</code> (EBX = adresse de S ; <code>EmitStrLenNul</code>), sauf si la chaîne est pleine. Il le décidait d'après le drapeau global <code>LastIndexIsStrLen</code> (« la dernière expression indexée est un <code>[0]</code> de chaîne »), mis par <code>ParseIndexW32</code>, mais lu <b>après</b> l'analyse du membre de droite, qui passe aussi par <code>ParseIndexW32</code>. Deux erreurs en sortaient :
+<ul>
+	<li><b>NUL écrit au hasard</b> : quand le membre de droite contient un <code>S[0]</code> (<code>N := Ord(S[0])</code>, <code>P := F(Ord(S[0]))</code>, <code>Inc(N, Ord(S[0]))</code>, <code>R.F := Ord(S[0])</code>, <code>With R Do F := ...</code>), la destination était prise pour un octet de longueur. Un 0 était écrit en <code>[EBX + octet bas de la valeur + 1]</code> : dans la pile au-dessus de la variable (EBX = son adresse ; EBP sauvegardé, adresse de retour, variables de l'appelant), ou à une adresse basse si EBX venait d'un test <code>P &lt;&gt; Nil</code> (EBX = 0 : table des vecteurs du mode réel, en anneau 0). Il en est sorti le plantage d'EDIT (<code>EIP=0000000B</code>).</li>
+	<li><b>NUL oublié</b> : quand le membre de droite d'un vrai <code>S[0] := ...</code> contient un autre indice (<code>S[0] := Chr(MinI(P^[K + 6], 60))</code>), le drapeau était effacé et le NUL n'était pas écrit.</li>
+</ul>
+Un indice dans la destination (<code>A[Ord(S[0])] := V</code>), les arguments de <code>F(...)^</code> ou d'une méthode, ou un drapeau laissé par l'instruction précédente (destination <code>R.X</code> sans indice) pouvaient aussi le fausser.
+
+<b>Correction.</b> Les cinq chemins qui émettent ce bloc (affectation à une variable globale avec suffixes, à une variable locale ou un paramètre, au champ d'un <code>With</code>, <code>Inc</code> et <code>Dec</code>) relèvent le drapeau <b>juste après la destination</b> (<code>StrLenLv</code> : -1 ou la capacité de la chaîne) et émettent le bloc après le membre de droite seulement si la destination était un <code>S[0]</code> (<code>EmitStrLenNulIf</code>). Le drapeau est remis à faux après la valeur de chaque indice (<code>ParseIndexW32</code>), au début des suffixes d'une destination et après chaque <code>^</code>, <code>.champ</code> ou appel de méthode (<code>ParseLValueSuffixW32</code>), et au début de <code>ParseLValueW32</code>. Les vraies affectations <code>S[0] := n</code>, <code>Inc(S[0])</code>, <code>R.S[0] := n</code>, <code>T[I][0] := n</code> et <code>With R Do S[0] := n</code> gardent leur NUL.
+
+<b>Vérifié.</b>
+<ul>
+	<li>Programme d'essai (<code>-CLINUX32</code>, sous Linux) : <code>P := F(Ord(G^[0]))</code>, <code>N := Ord(B^[0])</code> après <code>B &lt;&gt; Nil</code>, <code>Inc(N, Ord(S[0]))</code>, <code>A[Ord(S[0])] := 7</code>, <code>R.F := Ord(S[0])</code> et <code>With</code> entourés de tableaux témoins remplis de FFh : l'ancien OS2PC met des octets à zéro dans les témoins et, par <code>R.F := Ord(S[0])</code>, l'octet de longueur du champ voisin <code>R.S</code> (le <code>With</code> qui suit lit alors une chaîne vide : 1 au lieu de 4) ; le nouveau, aucun ; les NUL des vraies affectations <code>S[0]</code> sont là avec les deux.</li>
+	<li>Les 426 programmes de la racine, de `APPS/` et de `DLL/`, plus le noyau, OS2LDR, OS2BOOT (avec leurs options), PYTHON3 (<code>-COS2LX</code>), un exemple <code>-CLINUX32</code>, les ROM du C64 et de l'Apple II (<code>-CC64ROM</code>, <code>-CAPPLEIIROM</code>), la démo C64, MAKEISO, MKPAK et OS2PC lui-même, compilés avec l'ancien et le nouvel OS2PC : mêmes codes de retour ; tous les fichiers produits sont identiques octet pour octet sauf deux. <b>EDIT</b> : cinq blocs fautifs en moins (DrawPane, DupLine, LineCmp deux fois, SearchFrom), rien d'autre (listages <code>-asm</code> comparés sans les numéros d'étiquettes). <b>MIGTOOLS</b> : un bloc en plus, le NUL de <code>S[0] := Chr(MinI(P^[K + 6], 60))</code> dans <code>NameCN</code>, que MIGTOOLS écrivait déjà lui-même à la ligne suivante (même comportement).</li>
+	<li>Dans QEMU : EDIT avec <code>LnNew</code>/<code>LnDispose</code>, compilé par le nouvel OS2PC, réussit ses 66 essais ; compilé par l'ancien, il plante.</li>
+</ul>
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

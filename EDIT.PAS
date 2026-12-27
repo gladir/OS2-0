@@ -118,6 +118,14 @@
     - entree standard (demande 293) : "HISTORY | EDIT", "DIR | EDIT",
       "TYPE fichier | EDIT" ouvrent un document SANSNOM1 avec le texte
       recu (KrnTaskCtl 133, puis ReadFile sur GetStdHandle(-10)).
+    - lignes (demande 305) : LnNew et LnDispose reservent et liberent
+      chaque ligne (L + 1 octets). Elles plantaient EDIT (SYS3175,
+      EIP=0000000B) a cause d'un defaut d'OS2PC, corrige : dans
+      P := LnNew(Ord(Lines^[J]^[0])), le S[0] du membre de droite faisait
+      croire a OS2PC que la destination etait l'octet de longueur d'une
+      chaine, et il ecrivait un octet 0 en [@P + octet bas de P + 1]
+      (dans la pile de DupLine). Le meme defaut ecrivait aussi un 0 en
+      page zero dans DrawPane, LineCmp et SearchFrom (Len := Ord(Q^[0])).
 
   Couche OS/2 (a la place de Crt, de la memoire video B800h et des
   interruptions de MS-DOS) :
@@ -833,6 +841,20 @@ Begin
  LCap:=NC;
 End;
 
+{ une ligne de L caracteres (L+1 octets : longueur et caracteres) }
+Function LnNew(L:LongInt):PLine;
+Var
+ P:PLine;
+Begin
+ GetMem(P,L+1);
+ LnNew:=P;
+End;
+
+{ libere une ligne (Nil : rien) }
+Procedure LnDispose(P:PLine);Begin
+ If P<>Nil Then FreeMem(P,Ord(P^[0])+1);
+End;
+
 Function LnLen(J:LongInt):LongInt;Register;Begin
  LnLen:=0;
  If(J<0)or(J>=NLines)Then Exit;
@@ -854,7 +876,7 @@ End;
 
 Procedure FreeLn(J:LongInt);Register;Begin
  If Lines^[J]<>Nil Then Begin
-  FreeMem(Lines^[J],Ord(Lines^[J]^[0])+1);
+  LnDispose(Lines^[J]);
   Lines^[J]:=Nil;
  End;
 End;
@@ -866,7 +888,7 @@ Begin
  If(J<0)or(J>=NLines)Then Exit;
  FreeLn(J);
  If Length(S)>0 Then Begin
-  GetMem(P,Length(S)+1);
+  P:=LnNew(Length(S));
   Move(S,P^,Length(S)+1);
   Lines^[J]:=P;
  End;
@@ -2658,7 +2680,7 @@ Begin
  DupLine:=Nil;
  If(J<0)or(J>=NLines)Then Exit;
  If Lines^[J]=Nil Then Exit;
- GetMem(P,Ord(Lines^[J]^[0])+1);
+ P:=LnNew(Ord(Lines^[J]^[0]));
  Move(Lines^[J]^,P^,Ord(Lines^[J]^[0])+1);
  DupLine:=P;
 End;
@@ -2669,7 +2691,7 @@ Var
  K:LongInt;
 Begin
  If P=Nil Then Exit;
- For K:=0 to N-1 do If P^[K]<>Nil Then FreeMem(P^[K],Ord(P^[K]^[0])+1);
+ For K:=0 to N-1 do LnDispose(P^[K]);
  FreeMem(P,MaxL(1,N)*4);
 End;
 
@@ -3619,7 +3641,7 @@ Begin
  End;
  P:=Nil;
  If Length(S)>0 Then Begin
-  GetMem(P,Length(S)+1);
+  P:=LnNew(Length(S));
   Move(S,P^,Length(S)+1);
  End;
  NlAddP(P);
@@ -3634,7 +3656,7 @@ Procedure NlDrop;
 Var
  K:LongInt;
 Begin
- For K:=0 to TN-1 do If TL^[K]<>Nil Then FreeMem(TL^[K],Ord(TL^[K]^[0])+1);
+ For K:=0 to TN-1 do LnDispose(TL^[K]);
  FreeMem(TL,TCap*4);
 End;
 
