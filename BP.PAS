@@ -21535,6 +21535,18 @@ Begin
   End;
   Check('Cible -CD : programme MS-DOS avec une unite', Okb And (Hd[0] = Ord('M')) And (Hd[1] = Ord('Z')), LastErrText);
   EraseFile(E);
+  Check('Cible -CD : sans recouvrement, ligne Recouvrement absent', Okb And (LastOvr = ''), LastOvr);
+  { unite en recouvrement : Information montre le .OVR et sa taille (demande 265) }
+  WriteTestFile(U, 'Unit BptCdU;|{$O+,F+}|Interface|Function Twice(N : Integer) : Integer;|Implementation|' +
+                   'Function Twice(N : Integer) : Integer;|Begin|  Twice := N * 2;|End;|End.');
+  WriteTestFile(P, 'Program BptCd;|{$F+}|Uses Overlay, Crt, BptCdU;|{$O BptCdU}|Begin|' +
+                   '  OvrInit(''BPTCD.OVR'');|  WriteLn(Twice(21));|End.');
+  Okb := CompileFile(P, -1, False);
+  E := LastExe;
+  Check('Cible -CD : recouvrement BPTCD.OVR et sa taille', Okb And (UpStr(NameOf(LastOvr)) = 'BPTCD.OVR') And
+        (LastOvrSize > 0) And (LastOvrSize = FileSizeOf(LastOvr)), LastErrText + ' ' + LastOvr + ' ' + IStr(LastOvrSize));
+  If LastOvr <> '' Then EraseFile(LastOvr);
+  EraseFile(E);
   { erreur dans l'unite : fichier et ligne de l'unite }
   WriteTestFile(U, 'Unit BptCdU;|Interface|Function Twice(N : Integer) : Integer;|Implementation|' +
                    'Function Twice(N : Integer) : Integer;|Begin|  Twice := N * Inconnu;|End;|End.');
