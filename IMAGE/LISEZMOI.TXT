@@ -10250,3 +10250,8 @@ le nom d'une constante predefinie (Mono, ReadOnly, Black, Blink, Hidden,
 Archive, AnyFile...) cache maintenant cette constante, comme en Turbo
 Pascal : avant, sa lecture rendait la valeur de la constante. Les balises
 des pistes d'Alunissage clignotent de nouveau.
+VIOCALLS.DLL garde maintenant le clignotement demande par VioSetState
+apres un passage en mode graphique et le retour au texte (avant, le
+fond intense etait toujours remis) ; le fond intense reste l'etat de
+depart des sessions plein ecran. Essai dans QEMU : registre AC 10h a
+0Ch avant et apres le passage graphique.

@@ -1184,10 +1184,24 @@ Exemples de ce qui se passait :
 	<li><code>Const Hidden = 'cache';</code> valait 0 ; une variable <code>Archive : String[10]</code> plantait le programme (erreur 216).</li>
 	<li>Alunissage (LUNAR) : <code>Blink := 1 - Blink</code> partait de 128, les balises des pistes ne clignotaient jamais ; elles clignotent maintenant (vérifié dans QEMU, deux captures à 1,5 s d'écart).</li>
 	<li>Cartographium : le tableau global <code>Hidden</code> (couches cachées) était lu comme la constante 2.</li>
-	<li>VIOCALLS.DLL : la variable <code>Blink</code> (clignotement ou fond intense lu sur la carte VGA au démarrage, changé par <code>VioSetState</code>) était lue comme 128 ; le retour au mode texte après un mode graphique et la remise à zéro de la palette mettaient donc toujours le « fond intense ». Ils remettent maintenant l'état mémorisé.</li>
+	<li>VIOCALLS.DLL : la variable <code>Blink</code> (clignotement ou fond intense, changée par <code>VioSetState</code>) était lue comme 128 ; le retour au mode texte après un mode graphique et la remise à zéro de la palette mettaient donc toujours le « fond intense », même quand un programme avait demandé le clignotement. Le fond intense reste l'état de départ des sessions plein écran (comme OS2-Zero l'a toujours affiché), et le choix fait par <code>VioSetState</code> est maintenant gardé au retour du mode graphique (voir l'essai plus bas).</li>
 </ul>
 
 <b>Vérifié.</b> Programmes d'essai (variables globales booléennes, entières, chaîne, tableau et réel, constantes entière, chaîne et typée, type énuméré, locales et paramètres du même nom) : même sortie que Free Pascal avec <code>-CLINUX</code> ; même sortie avec <code>-CD</code> dans DOSBox, avant comme après. Les 426 programmes de la racine, de `APPS/` et de `DLL/` compilés avec l'ancien et le nouvel OS2PC : mêmes codes de retour, 416 exécutables identiques ; 8 changent et déclarent tous un de ces noms (Cartographium, ChemDraw, Compteur Geiger, client SSH, VIOCALLS, Pendu, Alunissage, Monopoly) ; les ROM maison du C64 et de l'Apple II, compilées avec leur propre cible (<code>-CC64ROM</code>, <code>-CAPPLEIIROM</code>), restent identiques octet pour octet. Dans QEMU : bureau, VIOCALLS et Alunissage recompilés. Les renommages de HTOP ne sont plus nécessaires mais restent en place.
+
+<b>Essai de VIOCALLS dans QEMU (graphique vers texte).</b> Un petit programme plein écran lancé par STARTUP.CMD lit le registre 10h du contrôleur d'attributs VGA (bit 3 : 1 = clignotement, 0 = fond intense), passe en 640 × 480 × 16 par <code>VioSetMode</code>, revient au texte 80 × 25 et relit le registre ; il refait la même chose après <code>VioSetState</code> (type 2, clignotement demandé). Résultats, avec l'ancien VIOCALLS.DLL et le nouveau :
+
+<table>
+	<tr><th></th><th>Au départ</th><th>Après graphique → texte</th><th>VioSetState clignotement</th><th>Puis graphique → texte</th></tr>
+	<tr><td>Ancien VIOCALLS</td><td>04h (fond intense)</td><td>04h</td><td>0Ch</td><td><b>04h</b> (clignotement perdu)</td></tr>
+	<tr><td>Nouveau VIOCALLS</td><td>04h (fond intense)</td><td>04h</td><td>0Ch</td><td><b>0Ch</b> (clignotement gardé)</td></tr>
+</table>
+
+Une première version de la correction remettait l'état lu sur la carte au démarrage : l'essai a montré que ce serait le clignotement du BIOS (0Ch), et que les fonds clairs de CMD, HTOP, TURBO, North Commander... se seraient mis à clignoter sur une vraie carte VGA. <code>VioHetInit</code> et le démarrage de VIOCALLS partent donc du fond intense. L'écran de QEMU ne montre pas la différence (il dessine toujours les 16 couleurs de fond, même en mode clignotement) : la vérification se fait sur la valeur du registre, affichée par le programme et écrite dans un fichier relu par la console série.
+
+<img width="720" height="400" alt="Essai de VIOCALLS : clignotement gardé après un passage graphique vers texte" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIOCALLS_BLINK.png" />
+
+<i>Session plein écran, nouveau VIOCALLS.DLL : après <code>VioSetState</code> (clignotement), le registre AC 10h vaut 0Ch, et toujours 0Ch après le passage en 640 × 480 et le retour au texte.</i>
 
 Écart relevé en passant, non corrigé : `SizeOf` d'une variable `String[10]` vaut 256 dans la cible 32 bits (11 avec Free Pascal et avec `-CD`).
 
