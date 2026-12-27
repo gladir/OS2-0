@@ -10326,3 +10326,26 @@ Zero CodeView (variable ExP), Bloc-notes et Bowling (parametre Dec),
 Calendrier (Action de grace), OpenVSP, Serveur de jeux, WIN-OS/2, Zero
 QBasic (DIM SHARED), Compteur de decibels, DOSKEY, et des commentaires
 imbriques (noyau, Bash, Navigateur Web, Assembler Developer).
+
+Redirection, curseur cache et SSHSRV /START (corrige, demande 279)
+------------------------------------------------------------------
+Trois defauts releves pendant l'ecriture de Zero Lazygit :
+- SetStdHandle n'acceptait pas un handle ouvert par DosOpen (il
+  appartient a DOSCALLS.DLL, le noyau ne connait que les siens) : la
+  sortie d'un programme lance par DosExecPgm restait a l'ecran.
+  Le noyau fait maintenant traduire ce handle par DOSCALLS.DLL (export
+  interne DOSKRNHANDLE) ; DosDupHandle(fichier, 1) et DosClose de 0 ou 1
+  mettent aussi a jour la redirection du noyau, dont heritent les
+  programmes lances ensuite. La sortie d'erreur (2) et les tuyaux de
+  DosCreatePipe ne sont pas rediriges vers un enfant.
+- Le curseur cache par VioSetCurType (attribut FFFFh) restait dessine
+  dans une fenetre OS/2. Le noyau retient l'etat du curseur de chaque
+  session (KrnSesCtl 32, lu par KrnSesCtl 18) ; PMVIOP.DLL ne dessine
+  plus un curseur cache ; en plein ecran, la forme du curseur de la
+  session est remise quand elle revient au premier plan ; a la fin du
+  programme qui l'a cache, le curseur redevient visible.
+- CMD /C SSHSRV /START bloquait la console serie tant que le serveur
+  tournait (CMD attend la fin du programme). SSHSRV /START tape a une
+  invite relance maintenant SSHSRV.EXE detache, attend qu'il ecoute,
+  ecrit son PID et son port et rend la main ; un serveur deja en marche
+  est signale. La ligne RUN= de CONFIG.SYS garde l'ancien chemin.
