@@ -9231,6 +9231,9 @@ Begin
           { dossier Developer Kit : compilateur Ruby (RUBYC) et son EDI
             Ruby Developer (RUBYDEV) ; exemples .RB dans C:\RUBY }
           (U = 'RUBYC.EXE') Or (U = 'RUBYDEV.EXE') Or
+          { dossier Developer Kit : commande SASS (compilateur SCSS vers CSS
+            porte de DEV-COOLS, demande 272) ; exemples .SCS dans C:\SASS }
+          (U = 'SASS.EXE') Or
           { dossier Developer Kit : Vitrine Studio (solutions .SLN, exemple
             dans C:\VITRINE) et Vitrine Studio Code (CODE ., exemple dans
             C:\VSCODE) }

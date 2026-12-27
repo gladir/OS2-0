@@ -1,0 +1,48 @@
+// VARIABLE.SCS - variables, imbrication, reference au parent,
+// operations et interpolation (exemple de SASS pour OS2-Zero)
+// Compiler : SASS VARIABLE.SCS   (ou SASS VARIABLE.SCS - pour l'ecran)
+
+/* Feuille de style generee a partir de VARIABLE.SCS */
+
+$police: "Helv", Arial, sans-serif;
+$taille: 14px;
+$bleu: #336699;
+$marge: 8px;
+$nom: "menu";
+
+body {
+  font: #{$taille}/1.5 $police;
+  margin: 0;
+  padding: $marge * 2 $marge;
+}
+
+nav {
+  background: $bleu;
+  ul {
+    list-style: none;
+    margin: 0 (-$marge);
+  }
+  li { display: inline-block; }
+  a {
+    color: white;
+    padding: $marge / 2 $marge;
+    &:hover { text-decoration: underline; }
+    &.actif { font-weight: bold; }
+  }
+}
+
+.#{$nom}-titre {
+  font-size: $taille * 1.5;
+  width: 100% / 3;
+  border: {
+    width: 1px;
+    style: solid;
+    color: $bleu;
+  }
+}
+
+.carte {
+  &__entete { height: 2 * $marge + 20px; }
+  .theme-sombre & { background: #222; }
+  > p + p { margin-top: $marge; }
+}

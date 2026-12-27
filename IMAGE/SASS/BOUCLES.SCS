@@ -1,0 +1,58 @@
+// BOUCLES.SCS - @each, @for, @while, @if/@else, @function et tables
+
+$tailles: petit 12px, moyen 16px, grand 24px;
+$couleurs: (primaire: #336699, alerte: #cc3333, neutre: #808080);
+
+@function rem($px, $base: 16px) {
+  @return $px / $base * 1rem;
+}
+
+@function contraste($fond) {
+  @if lightness($fond) > 50% {
+    @return black;
+  } @else {
+    @return white;
+  }
+}
+
+@each $nom, $taille in $tailles {
+  .texte-#{$nom} { font-size: rem($taille); }
+}
+
+@each $nom, $c in $couleurs {
+  .fond-#{$nom} {
+    background: $c;
+    color: contraste($c);
+  }
+}
+
+@each $cote in haut, bas {
+  .marge-#{$cote} { margin-#{if($cote == haut, top, bottom)}: 1em; }
+}
+
+@for $i from 1 through 3 {
+  .colonne-#{$i} { width: percentage($i / 3); }
+}
+
+$n: 4;
+@while $n > 0 {
+  .niveau-#{$n} { z-index: $n * 10; }
+  $n: $n - 2;
+}
+
+@mixin titre($niveau) {
+  @if $niveau == 1 {
+    font-size: 2em;
+  } @else if $niveau == 2 {
+    font-size: 1.5em;
+  } @else {
+    font-size: 1em;
+  }
+}
+
+h1 { @include titre(1); }
+h2 { @include titre(2); }
+h3 { @include titre(3); }
+
+.alerte { color: map-get($couleurs, alerte); }
+.info::after { content: "#{length($tailles)} tailles"; }

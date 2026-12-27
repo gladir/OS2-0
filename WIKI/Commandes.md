@@ -108,6 +108,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>RESTORE</b></td><td>Cette commande permet de restaurer les fichiers sauvegardés par BACKUP, à leur chemin d'origine, depuis des disquettes (demandées une par une, parties recollées) ou une unité de disque dur (/S, /P, /M, /N, /B:, /A:, /E:, /L:).</td></tr>
 	<tr><td><b>RUSTC</b></td><td>Compilateur Rust (commande RUSTC, dossier Developer Kit) écrit en un seul fichier Pascal (RUSTC.PAS, compilé par OS2PC) : édition 2021, propriété et emprunts vérifiés (erreurs E0382, E0502, E0384...), traits, génériques, <code>enum</code> et <code>match</code>, itérateurs, modules, bibliothèque std de base intégrée ; il produit lui-même des exécutables LX pour OS/2 (<code>/T:OS2</code>, par défaut), PE pour Windows (<code>/T:WIN</code>) et MZ pour MS-DOS (<code>/T:DOS</code>) ; exemples dans <code>C:\RUST</code>. Voir <a href="Programmes-Developer-Kit#rustc-compilateur-rust-rustcpas">RUSTC</a>.</td></tr>
 	<tr><td><b>RUBYC</b></td><td>Compilateur Ruby (commande RUBYC, dossier Developer Kit, demandes 266 et 266B) écrit en un seul fichier Pascal (RUBYC.PAS, compilé par OS2PC) : classes, modules et mixins, blocs, <code>proc</code> et <code>lambda</code>, exceptions, entiers illimités, String, Array, Hash, Range, Regexp, Struct, Set, File, <code>require_relative</code> ; il produit lui-même du code natif : exécutables LX pour OS/2 (<code>/T:OS2</code>, par défaut), PE pour Windows (<code>/T:WIN</code>) et MZ pour MS-DOS (<code>/T:DOS</code>) ; exemples dans <code>C:\RUBY</code>. Voir <a href="Programmes-Developer-Kit#rubyc-compilateur-ruby-rubycpas-nouveau-demandes-266-et-266b">RUBYC</a>.</td></tr>
+	<tr><td><b>SASS</b></td><td>Compilateur de feuilles de style SCSS vers CSS (nouveau, demande 272), porté de SASS.PAS du dépôt DEV-COOLS : <code>SASS [options] entree.scss [sortie.css | -]</code> ; variables, imbrication et <code>&amp;</code>, <code>@mixin</code>/<code>@include</code>/<code>@content</code>, <code>@function</code>, <code>@extend</code> et substituts <code>%</code>, <code>@if</code>, <code>@for</code>, <code>@each</code>, <code>@while</code>, <code>@import</code>, fonctions de couleur ; <code>/C</code> CSS compact ; exemples dans <code>C:\SASS</code>. Voir <a href="#commande-sass--compilateur-scss-vers-css-sasspas">SASS</a>.</td></tr>
 	<tr><td><b>SETVER</b></td><td>Cette commande permet de gérer la table des versions de DOS (C:\SETVER.DAT) : <code>SETVER [lecteur:chemin]</code> liste la table, <code>SETVER fichier n.nn</code> ajoute une entrée, <code>SETVER fichier /DELETE [/QUIET]</code> l'enlève ; le noyau relit la table et la session DOS rend cette version (INT 21h fonction 30h) au programme nommé.</td></tr>
 	<tr><td><b>SHARE</b></td><td>Cette commande permet d'activer le contrôle du partage des fichiers dans le noyau : <code>SHARE [/F:espace] [/L:verrous]</code> (modes de partage d'OS/2 pour tous les systèmes de fichiers, espace des noms et nombre de verrous limités) ; sans paramètre, elle affiche l'état et les fichiers ouverts.</td></tr>
 	<tr><td><b>SHUTDOWN</b></td><td>Fermer l'ordinateur depuis la ligne de commande (nouveau, demande 222) : sans paramètre, demande « Voulez-vous fermer l'ordinateur (O/N) ? » ; <code>/S</code> arrêt, <code>/R</code> redémarrage, <code>/L</code> fermeture de la session, <code>/T:n</code> délai avec compte à rebours, <code>/A</code> annulation, <code>/W</code> écriture des fichiers seulement, <code>/F</code>, <code>/Y</code>, <code>/C "texte"</code>. Voir <a href="#commande-shutdown--fermer-lordinateur-shutdownpas">Commande SHUTDOWN</a>.</td></tr>
@@ -169,6 +170,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 - [Commande SOUND : régler le son et l'égaliseur (SOUND.PAS)](#commande-sound--régler-le-son-et-légaliseur-soundpas)
 - [Programmes Linux (ELF) dans CMD.EXE et Bash (nouveau, demande 230)](#programmes-linux-elf-dans-cmdexe-et-bash-nouveau-demande-230)
 - [Programmes macOS (Mach-O) dans CMD.EXE et Bash (nouveau, demande 240)](#programmes-macos-mach-o-dans-cmdexe-et-bash-nouveau-demande-240)
+- [Commande SASS : compilateur SCSS vers CSS (SASS.PAS)](#commande-sass--compilateur-scss-vers-css-sasspas)
 
 ## Commande CHKDSK : vérification et correction des disques (CHKDSK.PAS)
 
@@ -1216,6 +1218,8 @@ HELP liste aussi <b>HC</b> (entre GREP et HOST) et <b>RC</b> (entre QP et REPLAC
 
 HELP liste aussi <b>RUBYC</b>, le compilateur Ruby, entre RESTORE et RUSTC (demandes 266 et 266B ; 130 commandes externes avec PL1C, TSC, HC et RC) : « Compilateur Ruby (exécutables OS/2, Windows et DOS) ». <code>HELP RUBYC</code> affiche l'aide de <code>RUBYC /?</code>, et la Référence des commandes a sa page (<code>VIEW CMDREF RUBYC</code> : options <code>/T:OS2</code>, <code>/T:WIN</code>, <code>/T:DOS</code>, <code>/O:</code>, <code>/I:</code>, <code>/SYNTAX</code>, codes de sortie et exemples).
 
+HELP liste aussi <b>SASS</b>, le compilateur SCSS vers CSS, entre RUSTC et SETVER (demande 272 ; la table <code>ExtCmdName</code> de CMD.PAS compte maintenant 131 commandes externes) : « Compilateur SCSS (Sass) vers CSS : feuilles de style pour le Web ». <code>HELP SASS</code> affiche l'aide de <code>SASS /?</code>, et la Référence des commandes a sa page (<code>VIEW CMDREF SASS</code> : options, ce que comprend SASS, codes de sortie et exemples) ; voir [SASS](#commande-sass--compilateur-scss-vers-css-sasspas).
+
 HELP liste aussi <b>PERL</b> (Zero Perl) et <b>CPAN</b> (Zero CPAN) quand ils sont installés (demande 219 ; 122 commandes externes dans la table <code>ExtCmdName</code> de CMD.PAS). La Référence des commandes (<code>VIEW CMDREF PERL</code>, <code>VIEW CMDREF CPAN</code>) a une page pour chacune.
 
 ## CMD /K : la commande, puis l'invite (nouveau)
@@ -1961,3 +1965,77 @@ Essais (QEMU, disque dur HPFS, console COM1 et Fenêtre OS/2) :
 <i>Référence des commandes : page RC (<code>VIEW CMDREF RC</code>).</i>
 
 Limites : ASSOCTABLE est reconnu puis ignoré (avertissement) ; les macros de <code>#define</code> à paramètres sont ignorées ; FONT et BITMAP d'OS/2 sont recopiés tels quels (pas de conversion) ; la liaison vise les programmes PE (ceux d'OS2PC), pas les LX ni les NE ; une seule langue par ressource dans le PE. HC compte les mots-clés (<code>K</code>) mais n'écrit pas encore |KWBTREE ni |KWDATA (l'index des mots-clés de WinHelp) ; il ne compile que les projets WinHelp 3.x (pas les .HLP de WinHelp 4 ni les .HHP de HTML Help) et ne remplace pas IPFC (documents .INF d'OS/2).
+
+## Commande SASS : compilateur SCSS vers CSS (SASS.PAS)
+
+<b>Nouveau (demande 272).</b> La commande <b>SASS</b> du dépôt [DEV-COOLS](https://github.com/gladir/DEV-COOLS) est portée dans OS2-Zero : un seul fichier, `SASS.PAS` à la racine, compilé par OS2PC (programme en mode texte) ; il se compile aussi par Free Pascal (`fpc -Mtp SASS.PAS`) pour les essais sous Linux. SASS compile une feuille de style **SCSS** (la syntaxe à accolades de Sass) en **CSS**.
+
+```
+SASS [options] entree.scss [sortie.css | -]
+
+  /C, /COMPRESSED, --style compressed   CSS compact
+  /E, /EXPANDED, --style expanded       CSS lisible (par défaut)
+  /I:chemin, -I chemin                  répertoire de plus pour @import (8 au plus)
+  /STDOUT ou sortie -                   CSS à l'écran
+  /NOLOGO, --no-logo                    sans bannière
+  /Q                                    silencieux (ni bannière ni ligne « OK »)
+  /V, --version                         version
+  /?, --help                            aide
+```
+
+Sans sortie, le CSS prend le nom de l'entrée avec `.css`, dans son répertoire. Codes de sortie : 0 réussite (avec ou sans avertissements), 1 erreurs dans la feuille, 2 ligne de commande incorrecte ou fichier introuvable. Les messages ont la forme `fichier(ligne,colonne): erreur: ...` ou `... avertissement: ...` (sur la sortie standard, comme les autres commandes d'OS2-Zero).
+
+<ul>
+	<li><b>Variables</b> : <code>$nom: valeur</code>, <code>!default</code>, <code>!global</code>, portée par bloc ; listes (virgules ou espaces) et tables <code>(cle: valeur, ...)</code>.</li>
+	<li><b>Règles</b> : imbrication, référence au parent <code>&amp;</code> (<code>&amp;:hover</code>, <code>&amp;__element</code>, <code>.theme &amp;</code>), propriétés imbriquées (<code>border: { width: 1px; }</code>), interpolation <code>#{...}</code> dans les sélecteurs, les propriétés et les valeurs, <code>@at-root</code>.</li>
+	<li><b>Réutilisation</b> : <code>@mixin</code> / <code>@include</code> (paramètres par défaut et nommés, <code>@content</code>), <code>@function</code> / <code>@return</code> (récursives), <code>@extend</code> et substituts <code>%nom</code> (le substitut n'est pas écrit), <code>@import</code> (fichier, <code>.scss</code>, <code>.scs</code>, partiel <code>_nom</code> ; <code>@import url(...)</code> et <code>.css</code> restent dans le CSS).</li>
+	<li><b>Contrôle</b> : <code>@if</code> / <code>@else if</code> / <code>@else</code>, <code>@for $i from 1 through 3</code> (et <code>to</code>, à rebours), <code>@each</code> sur une liste ou une table (<code>@each $cle, $val in $table</code>), <code>@while</code>, <code>@debug</code>, <code>@warn</code>, <code>@error</code>.</li>
+	<li><b>Règles @</b> : <code>@media</code>, <code>@supports</code>, <code>@keyframes</code>, <code>@font-face</code>, <code>@page</code>... sont recopiées ; un <code>@media</code> placé dans une règle remonte autour du sélecteur, comme dans Sass.</li>
+	<li><b>Expressions</b> : <code>+ - * / %</code> avec les unités, chaînes (<code>"a" + "b"</code>), comparaisons, <code>and</code>, <code>or</code>, <code>not</code> ; la barre <code>/</code> reste un séparateur CSS (<code>font: 12px/1.5</code>, <code>100% / 3</code>) sauf avec une variable, un appel de fonction ou entre parenthèses, comme dans dart-sass.</li>
+	<li><b>Fonctions</b> : couleurs (<code>rgb</code>, <code>rgba</code>, <code>hsl</code>, <code>lighten</code>, <code>darken</code>, <code>saturate</code>, <code>desaturate</code>, <code>adjust-hue</code>, <code>mix</code>, <code>transparentize</code>, <code>invert</code>, <code>grayscale</code>, <code>complement</code>, <code>red</code>, <code>hue</code>...), nombres (<code>percentage</code>, <code>round</code>, <code>ceil</code>, <code>floor</code>, <code>abs</code>, <code>min</code>, <code>max</code>, <code>math.div</code>...), chaînes (<code>quote</code>, <code>unquote</code>, <code>str-length</code>, <code>to-upper-case</code>...), listes (<code>length</code>, <code>nth</code>, <code>join</code>, <code>index</code>), tables (<code>map-get</code>, <code>map-keys</code>, <code>map-has-key</code>...), <code>type-of</code>, <code>unit</code>, <code>if()</code> ; <code>calc()</code>, <code>var()</code>, <code>url()</code> et les fonctions inconnues sont recopiées.</li>
+	<li><b>Sortie</b> : lisible (deux espaces de retrait, une ligne vide entre les groupes de règles, comme dart-sass ; les commentaires <code>/* */</code> sont gardés, <code>//</code> enlevés) ou compacte (<code>/C</code> : une seule ligne, seuls les commentaires <code>/*! */</code> restent).</li>
+</ul>
+
+<b>Adapté et corrigé par rapport à DEV-COOLS</b> : le source d'origine ne se compilait ni par OS2PC ni par Free Pascal en mode TP (commentaires imbriqués, mot réservé <code>unit</code>) ; il est réécrit autour d'une pile d'entrées (fichiers, corps de mixins et de fonctions, blocs <code>@content</code>) et d'une sortie mise en tampon, ce qui permet l'<code>@extend</code>, les règles parentes écrites avant leurs enfants et les <code>@media</code> remontés ; l'arrondi des couleurs suit dart-sass (moitié vers le haut : <code>darken(#336699, 10%)</code> donne <code>#264d73</code>) ; le marqueur d'une division n'est plus confondu avec un espace ; une liste passée en paramètre reste une seule valeur ; un <code>50%</code> de <code>@keyframes</code> n'est plus pris pour un substitut ; options à la DOS, messages en français, noms 8.3 du CD (<code>.SCS</code>).
+
+Exemples dans `C:\SASS` (le CD d'OS2-Zero est en ISO 9660 niveau 1 : les feuilles s'appellent `.SCS` ; `@import "base"` trouve `_BASE.SCS`) :
+
+<table>
+	<tr><th>Fichier</th><th>Montre</th></tr>
+	<tr><td>VARIABLE.SCS</td><td>variables, imbrication, <code>&amp;</code>, interpolation, propriétés imbriquées, calculs avec unités</td></tr>
+	<tr><td>MIXINS.SCS</td><td><code>@mixin</code> avec valeurs par défaut et paramètre nommé, <code>@content</code> pour un <code>@media</code>, substitut <code>%message</code> et <code>@extend</code>, <code>@at-root</code></td></tr>
+	<tr><td>BOUCLES.SCS</td><td><code>@function</code>, <code>@each</code> sur une liste et sur une table, <code>@for</code>, <code>@while</code>, <code>@if</code> / <code>@else</code>, <code>map-get</code>, <code>length</code></td></tr>
+	<tr><td>COULEURS.SCS</td><td>fonctions de couleur</td></tr>
+	<tr><td>THEME.SCS, _BASE.SCS</td><td><code>@import</code> d'un partiel, <code>@import url()</code>, <code>@media</code> remonté, <code>@keyframes</code></td></tr>
+</table>
+
+```
+CD C:\SASS
+SASS VARIABLE.SCS                  -> VARIABLE.css
+SASS BOUCLES.SCS -                 CSS à l'écran
+SASS /C THEME.SCS THEMEMIN.CSS     CSS compact
+```
+
+North Commander ouvre un `.SCS` ou un `.SCSS` avec SASS (le CSS est écrit à côté) ; l'Explorateur OS2-Zero l'ouvre dans le Bloc-notes.
+
+Essais :
+
+<ul>
+	<li>Sous Linux, contre dart-sass 1.69 sur les cinq exemples et sur une feuille d'essai de toutes les fonctions : VARIABLE.SCS, THEME.SCS et la feuille d'essai donnent un CSS identique ; les seules différences sont l'ordre des sélecteurs ajoutés par <code>@extend</code> (<code>.message, .succes, .erreur</code> au lieu de <code>.erreur, .succes, .message</code>), 8 décimales au lieu de 10 (<code>33.33333333%</code>) et <code>hsl(...)</code> / <code>rgb(...)</code> littéraux écrits en hexadécimal (<code>#336699</code>).</li>
+	<li>Le programme compilé par OS2PC pour Linux (<code>-CLINUX32</code>) et celui de Free Pascal donnent des sorties identiques octet pour octet sur tous les exemples, en sortie lisible et compacte.</li>
+	<li>Dans QEMU (CD en direct, console COM1 et Fenêtre OS/2) : <code>SASS VARIABLE.SCS</code> écrit VARIABLE.css ; <code>SASS MIXINS.SCS -</code>, <code>SASS BOUCLES.SCS -</code>, <code>SASS COULEURS.SCS -</code> et <code>SASS THEME.SCS -</code> donnent exactement le CSS de Linux ; <code>SASS /C THEME.SCS THEMEMIN.CSS</code> aussi ; une feuille avec une variable non définie et un mixin inconnu donne deux avertissements et une erreur (code de sortie 1) ; <code>SASS</code> seul affiche l'aide (code 2), un fichier absent donne le code 2 ; <code>HELP</code> liste SASS et <code>HELP SASS</code> affiche son aide.</li>
+</ul>
+
+<img width="640" height="480" alt="Fenêtre OS/2 : SASS MIXINS.SCS, SASS /C THEME.SCS THEMEMIN.CSS et SASS /C BOUCLES.SCS -" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SASS_COMPILATION.png" />
+
+<i>Fenêtre OS/2 : <code>SASS MIXINS.SCS</code>, <code>SASS /C THEME.SCS THEMEMIN.CSS</code> et <code>SASS /C /NOLOGO BOUCLES.SCS -</code> (CSS compact à l'écran : boucles <code>@each</code> et <code>@for</code>, fonction <code>rem()</code>).</i>
+
+<img width="640" height="480" alt="Fenêtre OS/2 : CSS produit par SASS VARIABLE.SCS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SASS_CSS.png" />
+
+<i>Fenêtre OS/2 : <code>SASS VARIABLE.SCS</code> puis <code>MORE VARIABLE.css</code> : règles imbriquées dépliées, variables et <code>font: 14px/1.5</code> gardé tel quel.</i>
+
+<img width="640" height="480" alt="VIEW CMDREF SASS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SASS_CMDREF.png" />
+
+<i>Référence des commandes : page SASS (<code>VIEW CMDREF SASS</code>).</i>
+
+Limites : pas de syntaxe indentée (`.sass`) ; `@use` et `@forward` se comportent comme `@import` (pas d'espaces de noms ni de `with`) ; pas de fusion des `@media` imbriqués ni d'arithmétique des couleurs (`#111 + #222`) ; une valeur ou un sélecteur fait au plus 255 caractères (chaînes de Turbo Pascal) ; avec la sortie `-`, les messages se mêlent au CSS à l'écran.

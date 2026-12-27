@@ -5601,6 +5601,9 @@ Begin
   DefAdd('PS1', 'C:\ZPSHELL.EXE' + F);
   DefAdd('VPP', 'C:\VP.EXE' + F);
   DefAdd('PHP ASP PSP CSS', 'C:\WEBDEV.EXE' + F);
+  { feuille SCSS (.SCS sur le CD, .SCSS) : SASS la compile en .CSS dans
+    son repertoire (demande 272) }
+  DefAdd('SCS SCSS', 'C:\SASS.EXE' + F);
   DefAdd('SQL DBF CSV MYD MDF', 'C:\SQLDEV.EXE' + F);
   { documents }
   DefAdd('DOC DOCX WPD GAT GPX', 'C:\WORDIUM.EXE' + F);

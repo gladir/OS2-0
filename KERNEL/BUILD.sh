@@ -1221,6 +1221,11 @@ Exemples PL1 "$ROOT"/IMAGE/PL1/*
 echo "== Ruby Developer (OS2PC : APPS/RUBYDEV.PAS, EDI de RUBYC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/RUBYDEV.PAS" "$W/cd/RUBYDEV.EXE" > "$W/RUBYDEV.log" 2>&1 || { cat "$W/RUBYDEV.log"; exit 1; }
 Exemples RUBY "$ROOT"/IMAGE/RUBY/*
+# Commande SASS (SASS.PAS de la racine, compile par la boucle des commandes ;
+# demande 272) : compilateur SCSS vers CSS porte du depot DEV-COOLS
+# (variables, imbrication, mixins, @extend, @each/@for, fonctions de couleur) ;
+# exemples IMAGE/SASS (.SCS, partiel _BASE.SCS) dans C:\SASS
+Exemples SASS "$ROOT"/IMAGE/SASS/*
 # Dossier Developer Kit : Vitrine Studio (APPS/DEVENV.PAS), environnement de
 # developpement dans l'esprit de Visual Studio 2022 : solutions .SLN et projets
 # .CSPROJ/.VCXPROJ reels, editeur a onglets (coloration C#, C++, XML),

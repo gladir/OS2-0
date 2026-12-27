@@ -3444,6 +3444,48 @@ RUSTC /T&colon.WIN -o COLLECT.EXE COLLECT.RS
 :exmp.
 :p.Tapez :hp2.RUSTC /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_CPPC.CPPC:elink., :link reftype=hd refid=C_CSC.CSC:elink..
+:h2 res=3774 id=C_SASS.SASS
+:i1.SASS
+:i1.SCSS
+:i1.CSS
+:i1.feuille de style
+:p.:hp2.SASS:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+SASS [options] entree.scss [sortie.css | -]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.sortie.css:ehp2.
+:pd.fichier CSS (d&ea.faut &colon. nom de l'entr&ea.e avec .css) ; :hp2.-:ehp2. &ea.crit le CSS &ag. l'&ea.cran
+:pt.:hp2./C, /COMPRESSED:ehp2.
+:pd.CSS compact (aussi --style compressed)
+:pt.:hp2./E, /EXPANDED:ehp2.
+:pd.CSS lisible, une d&ea.claration par ligne (d&ea.faut ; aussi --style expanded)
+:pt.:hp2./I&colon.chemin, -I chemin:ehp2.
+:pd.r&ea.pertoire de plus pour @import (8 au plus)
+:pt.:hp2./STDOUT:ehp2.
+:pd.CSS &ag. l'&ea.cran (comme la sortie -)
+:pt.:hp2./NOLOGO, /Q:ehp2.
+:pd.sans banni&eg.re ; silencieux (ni banni&eg.re ni ligne OK)
+:pt.:hp2./V, --version:ehp2.
+:pd.version
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur de feuilles de style SCSS (syntaxe de Sass) vers CSS, port&ea. du d&ea.p&oc.t DEV-COOLS. SASS comprend les variables ($nom, !default, !global), l'imbrication des r&eg.gles et la r&ea.f&ea.rence au parent (&amp.&colon.hover, &amp.__element), les propri&ea.t&ea.s imbriqu&ea.es, l'interpolation #{...}, @mixin et @include (param&eg.tres par d&ea.faut et nomm&ea.s, bloc @content), @function et @return, @extend et les %substituts, @if, @else if, @else, @for, @each (listes et tables), @while, @import (fichier, .scss, .scs, _partiel), @at-root, @debug, @warn et @error.
+:p.Les r&eg.gles @media, @supports, @keyframes, @font-face... sont recopi&ea.es ; un @media plac&ea. dans une r&eg.gle remonte autour du s&ea.lecteur. Op&ea.rations + - * / % avec les unit&ea.s (la barre / reste un s&ea.parateur CSS, comme dans font&colon. 12px/1.5, sauf avec une variable, une fonction ou entre parenth&eg.ses), comparaisons, and, or, not. Fonctions de couleur (lighten, darken, saturate, desaturate, adjust-hue, mix, rgba, hsl, invert, grayscale, complement...), de nombres (percentage, round, ceil, floor, min, max, div...), de cha&ic.nes, de listes (length, nth, join, index) et de tables (map-get, map-keys). Les commentaires /* */ sont gard&ea.s en sortie lisible, /*! */ aussi en sortie compacte.
+:p.Non pris en charge &colon. la syntaxe indent&ea.e (.sass), les modules (@use ... as et @forward se comportent comme @import) et l'arithm&ea.tique des couleurs ; une valeur ou un s&ea.lecteur fait au plus 255 caract&eg.res. Exemples dans C&colon.\SASS (fichiers .SCS, partiel _BASE.SCS).
+:p.:hp7.Code de sortie:ehp7.
+:p.0 r&ea.ussite (avec ou sans avertissements), 1 erreurs dans la feuille SCSS, 2 ligne de commande incorrecte ou fichier introuvable.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CD C&colon.\SASS
+SASS VARIABLE.SCS
+SASS BOUCLES.SCS -
+SASS /C THEME.SCS THEMEMIN.CSS
+:exmp.
+:p.Tapez :hp2.SASS /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_TSC.TSC:elink., :link reftype=hd refid=C_NODE.NODE:elink..
 :h2 res=200 id=C_SETVER.SETVER
 :i1.SETVER
 :p.:hp2.SETVER:ehp2. (commande externe)
