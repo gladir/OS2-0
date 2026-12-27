@@ -10306,3 +10306,31 @@ Modes de mesure (sans fenetre, resultats sur COM1, graine 12345 sauf
   WINTER /BENCH[:n]    ceremonie et 12 epreuves, n pas chacune (150)
   VOITURE /BENCH:n     n images, l'ordinateur au volant
                        (VOITURE /BENCH seul : cadence dans la fenetre)
+
+EDIT : bloc, menus a la souris, menu Edition du Bloc-notes (280 a 293)
+-----------------------------------------------------------------------
+L'editeur en mode texte EDIT (plein ecran et fenetre OS/2) recoit :
+  - la selection en bloc (rectangulaire), comme Notepad++ :
+    Alt+Maj+fleches (et Debut, Fin, Pg.Prec, Pg.Suiv) ou Alt+glisser ;
+    la frappe, Retour arriere et Suppr agissent sur toutes les lignes
+    du bloc ; Ctrl+C et Ctrl+V copient et collent en colonne
+    (demande 280) ;
+  - des menus conduits a la souris : survol, sous-menus en cascade,
+    clic ailleurs pour fermer (demande 290) ;
+  - dans le menu Edition, tous les articles du Bloc-notes : Annuler
+    (Ctrl+Z, un niveau, un second Annuler retablit), Selectionner tout
+    (Ctrl+A), Heure/Date (F5), Indentation, MAJUSCULE/minuscule,
+    Ligne (dupliquer Ctrl+D, joindre Ctrl+J, deplacer Ctrl+Maj+Haut/Bas,
+    doubles, lignes vides, inverser, trier), Commentaire (Ctrl+Q),
+    Traitement des espacements (demande 291) ;
+  - les optimisations d'OS2PC ($OPTIMIZATION REGVAR,PEEPHOLE, Register
+    sur 12 petites routines) et des algorithmes refaits : dans QEMU
+    (mode deterministe, mediane de 3 tours, texte de 20000 lignes),
+    lecture 3,9 -> 0,8 s, recherche sans la casse 12,7 -> 0,35 s,
+    remplacer tout 2,75 -> 0,31 s, tri 0,32 s (avant : pas fini) ;
+    EDIT /BENCH donne ces mesures sur COM1 (demande 292) ;
+  - HISTORY | EDIT (ou DIR | EDIT, TYPE fichier | EDIT) ouvre le texte
+    recu dans un document sans nom (demande 293).
+Dans une fenetre OS/2, PMVIOP.DLL remet maintenant Alt+Maj+fleches et
+Ctrl+Maj+Haut/Bas au programme (Maj+fleches seul reste a l'historique
+de la fenetre).

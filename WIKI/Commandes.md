@@ -57,7 +57,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>DISSYS</b></td><td>Désassembleur récursif de noyaux et pilotes DOS 16 bits (MSDOS.SYS, IO.SYS, pilotes DEVICE=, .COM, .EXE MZ, image brute comme OS2LDR) : suit les CALL et JMP, annote l'en-tête de pilote (Strategy, Interrupt), les appels INT 21h/2Fh/13h/10h et les structures DOS (DPB, SFT, MCB, InDOS). Exemple : DISSYS C:\OS2LDR /FMT:RAW /SEG:2000 /O:D:\LDR.ASM. Syntaxe : <code>DISSYS fichier [/O:fichier] [/FMT:SYS|COM|EXE|RAW|AUTO] [/SEG:xxxx] [options]</code>. Porté de DISSYS.PAS du dépôt DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td></tr>
 	<tr><td><b>DISZ80</b></td><td>Désassembleur Zilog Z80 complet (CB, ED, DD/FD, DDCB, IXH/IXL, SLL) : listing ou source réassemblable par ASMZ80 (-S). Syntaxe : <code>DISZ80 [-A=adr] [-D=adr,nb] [-S] [-O=nom] fichier</code>. Porté de DISZ80.PAS du dépôt DEV-COOLS (commande de CMD.EXE, demande 164) ; voir <a href="Programmes-Developer-Kit#désassembleurs-de-dev-cools-14-commandes">Désassembleurs de DEV-COOLS</a>.</td></tr>
 	<tr><td><b>DOSKEY</b></td><td>Cette commande permet de charger le programme DOSKEY.</td></tr>
-	<tr><td><b>EDIT</b></td><td>Éditeur de texte plein écran en mode texte, portage d'EDIT.PAS du dépôt Pasdows95 (clone de l'éditeur de MS-DOS) : menus Fichier, Edition, Recherche, Vue, Options et Aide, sélection, presse-papiers du système, recherche et remplacement, fenêtre fragmentée, barres de défilement ; en session plein écran ou dans une fenêtre OS/2, avec la souris dans les deux cas (demande 207) ; <code>EDIT [/ASCII128] [fichier]</code>, <code>EDIT /?</code>, <code>EDIT /TEST</code>. Voir <a href="#commande-edit--éditeur-de-texte-plein-écran-editpas">Commande EDIT</a>.</td></tr>
+	<tr><td><b>EDIT</b></td><td>Éditeur de texte plein écran en mode texte, portage d'EDIT.PAS du dépôt Pasdows95 (clone de l'éditeur de MS-DOS) : menus Fichier, Edition, Recherche, Vue, Options et Aide, sélection, presse-papiers du système, recherche et remplacement, fenêtre fragmentée, barres de défilement ; en session plein écran ou dans une fenêtre OS/2, avec la souris dans les deux cas (demande 207) ; sélection en bloc par Alt+Maj+flèches (demande 280), menus en cascade à la souris (demande 290), outils du menu Edition du Bloc-notes et Annuler (demande 291), <code>HISTORY | EDIT</code> (demande 293) ; <code>EDIT [/ASCII128] [fichier]</code>, <code>commande | EDIT</code>, <code>EDIT /?</code>, <code>EDIT /TEST</code>, <code>EDIT /BENCH</code>. Voir <a href="#commande-edit--éditeur-de-texte-plein-écran-editpas">Commande EDIT</a>.</td></tr>
 	<tr><td><b>EDLIN</b></td><td>Cette commande permet de lancer l'éditeur en ligne de commande.</td></tr>
 	<tr><td><b>ELFRUN</b></td><td>Couche Linux (nouveau, demande 230) : exécute un programme Linux lié statiquement (ELF x86-64 ou i386). Il n'est pas nécessaire de la taper : le chargeur du noyau la lance pour tout fichier ELF, il suffit de taper le nom du programme (<code>ASM68 TEST.ASM</code>). <code>ELFRUN /INFO programme</code>, <code>ELFRUN /TRACE programme</code>, <code>ELFRUN /TEST</code>. Voir <a href="#programmes-linux-elf-dans-cmdexe-et-bash-nouveau-demande-230">Programmes Linux (ELF) dans CMD.EXE et Bash</a>.</td></tr>
 	<tr><td><b>EXE2BIN</b></td><td>Cette commande permet de convertir un fichier EXE en binaire (COM).</td></tr>
@@ -170,6 +170,12 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 - [Complétion des noms par Tab dans CMD.EXE (nouveau)](#complétion-des-noms-par-tab-dans-cmdexe-nouveau)
 - [Commandes ALIAS, UNALIAS et HISTORY de CMD.EXE (nouveau, demandes 233 et 234)](#commandes-alias-unalias-et-history-de-cmdexe-nouveau-demandes-233-et-234)
 - [DIR /W, /B, /S, /L, alias de touches et vitesse de CMD.EXE (demande 236)](#dir-w-b-s-l-alias-de-touches-et-vitesse-de-cmdexe-demande-236)
+- [Commande EDIT : éditeur de texte plein écran (EDIT.PAS)](#commande-edit--éditeur-de-texte-plein-écran-editpas)
+  - [Nouveau (demande 280) : sélection en bloc (Alt+Maj+flèches)](#nouveau-demande-280--sélection-en-bloc-altmajflèches)
+  - [Nouveau (demande 290) : menus à la souris, sous-menus en cascade](#nouveau-demande-290--menus-à-la-souris-sous-menus-en-cascade)
+  - [Nouveau (demande 291) : le menu Edition du Bloc-notes](#nouveau-demande-291--le-menu-edition-du-bloc-notes)
+  - [Nouveau (demande 292) : optimisations d'OS2PC et mode /BENCH](#nouveau-demande-292--optimisations-dos2pc-et-mode-bench)
+  - [Nouveau (demande 293) : HISTORY | EDIT, l'entrée standard dans l'éditeur](#nouveau-demande-293--history--edit-lentrée-standard-dans-léditeur)
 - [Commande SQLCMD : clone de SQL Server pour les fichiers .MDF (SQLCMD.PAS)](#commande-sqlcmd--clone-de-sql-server-pour-les-fichiers-mdf-sqlcmdpas)
 - [Commande SOUND : régler le son et l'égaliseur (SOUND.PAS)](#commande-sound--régler-le-son-et-légaliseur-soundpas)
 - [Programmes Linux (ELF) dans CMD.EXE et Bash (nouveau, demande 230)](#programmes-linux-elf-dans-cmdexe-et-bash-nouveau-demande-230)
@@ -1461,6 +1467,8 @@ L'historique garde maintenant les <b>64</b> dernières lignes (16 avant), de 127
 
 <img width="720" height="400" alt="OS2-Zero : HISTORY /P en plein écran après HISTORY /R" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_HISTORY_P.png" />
 
+<b>Nouveau (demande 293) : <code>HISTORY | EDIT</code>.</b> L'historique s'ouvre dans l'éditeur EDIT, dans une fenêtre OS/2 comme en plein écran : EDIT lit son entrée standard quand elle est redirigée et qu'aucun fichier n'est donné, et la met dans un document <code>SANSNOM1</code> (voir <a href="#nouveau-demande-293--history--edit-lentrée-standard-dans-léditeur">EDIT</a>).
+
 HELP liste ALIAS, HISTORY et UNALIAS ; <code>ALIAS /?</code>, <code>UNALIAS /?</code> et <code>HISTORY /?</code> donnent leur aide, et la Référence des commandes a une page pour chacune (<code>VIEW CMDREF ALIAS</code>, <code>VIEW CMDREF HISTORY</code>, <code>VIEW CMDREF UNALIAS</code>).
 
 <img width="640" height="480" alt="OS2-Zero : VIEW CMDREF ALIAS, page ALIAS de la Référence des commandes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_ALIAS_VIEW.png" />
@@ -1562,7 +1570,7 @@ La commande <b>EDIT</b> (<code>EDIT.EXE</code>, source [EDIT.PAS](https://github
 
 <b>Plein écran et fenêtre OS/2</b> : le même programme sert dans les deux cas. Dans une fenêtre OS/2, PMVIOP.DLL relit le tampon vidéo logique de la session et lui remet les touches frappées dans la fenêtre. MOUCALLS et Alt seul (qui ouvre la barre de menus) ne sont lus que lorsque la session a l'écran (<code>KrnSesCtl</code> 9) : dans une fenêtre OS/2, la file de la souris du noyau appartient à Presentation Manager, et EDIT lit la souris de sa fenêtre par PMVIOP.DLL (demande 207). Quelques touches appartiennent à la fenêtre et n'arrivent pas à EDIT : Maj+Inser et Ctrl+Inser (coller et copier de la fenêtre), Maj+Haut, Maj+Bas et Maj+Pg.Préc/Pg.Suiv (historique de la fenêtre) ; F10, qui ouvrait le menu de la fenêtre, arrive au programme depuis la demande 148 (le menu système s'ouvre par Alt+Espace, voir <a href="Presentation-Manager#bibliothèque-pmviopdll-et-fenêtres-os2">PMVIOP.DLL</a>) ; Ctrl+V, Ctrl+C, Maj+Gauche/Droite/Fin, Maj+Début et Alt+lettre les remplacent. L'aide (F1) le rappelle.
 
-<b>Limites</b> : une ligne a au plus 254 caractères (chaîne courte, comme l'original ; les chaînes d'OS2PC ont 254 caractères utiles) ; une ligne plus longue est coupée en plusieurs lignes à la lecture, avec un avertissement. Les réglages (taquets, couleurs) ne sont pas enregistrés d'une fois à l'autre. Pas d'annulation (l'éditeur de MS-DOS n'en avait pas non plus).
+<b>Limites</b> : une ligne a au plus 254 caractères (chaîne courte, comme l'original ; les chaînes d'OS2PC ont 254 caractères utiles) ; une ligne plus longue est coupée en plusieurs lignes à la lecture, avec un avertissement. Les réglages (taquets, couleurs) ne sont pas enregistrés d'une fois à l'autre. L'original n'avait pas d'annulation (l'éditeur de MS-DOS non plus) ; <b>Annuler</b> (Ctrl+Z, un niveau, un second Annuler rétablit) existe depuis la demande 291 (voir plus bas).
 
 <b>Corrigé en chemin (PMVIOP.DLL).</b> Dans une fenêtre OS/2, Ctrl+flèches, Ctrl+Début, Ctrl+Fin, Ctrl+Pg.Préc/Pg.Suiv, Alt+touches de déplacement et Maj/Ctrl/Alt+F1 à F12 étaient perdus pour tous les programmes en mode texte : voir <a href="Presentation-Manager#bibliothèque-pmviopdll-et-fenêtres-os2">PMVIOP.DLL</a>.
 
@@ -1605,6 +1613,81 @@ La commande <b>EDIT</b> (<code>EDIT.EXE</code>, source [EDIT.PAS](https://github
 <b>Corrigé (demande 249) : EDIT dans une session SSH.</b> Lancé d'une session SSH ou de la console série COM1, EDIT n'affichait rien (son écran passe par <code>VioWrtCellStr</code>, que le terminal ne voyait pas). Le noyau recopie maintenant sur le terminal l'écran écrit par VIOCALLS (<code>KrnSesCtl</code> 31) : EDIT s'affiche dans le client SSH (barre de menus, fenêtre SANSNOM1, ascenseurs) et Alt+lettre ouvre ses menus. Essayé dans QEMU avec le client OpenSSH. Voir [Serveur SSH](Serveurs#outils-réseau--serveur-ssh-appssshsrvpas).
 
 <b>Corrigé (demande 258) : EDIT occupe toute la fenêtre du client SSH, et la souris passe.</b> L'écran de la session a maintenant la taille du terminal du client (de 80 × 25 à 160 × 64) ; EDIT, qui lisait déjà la taille par <code>VioGetMode</code>, l'occupe toute. La souris du client (suivi xterm, séquences SGR décodées par le noyau, lues par MOUCALLS) ouvre les menus et place le curseur. Essayé dans QEMU avec le client OpenSSH à 120 × 40 : EDIT occupe les 40 lignes, un clic sur « Fichier » ouvre le menu. Voir [Serveur SSH](Serveurs#outils-réseau--serveur-ssh-appssshsrvpas).
+
+### Nouveau (demande 280) : sélection en bloc (Alt+Maj+flèches)
+
+EDIT sait maintenant sélectionner un <b>bloc rectangulaire</b>, comme Notepad++ : <b>Alt+Maj+flèches</b> (et Alt+Maj+Début, Fin, Pg.Préc, Pg.Suiv) étendent le bloc depuis la position du curseur ; avec la souris, <b>Alt+glisser</b> le trace. Le bloc est montré en vidéo inverse et la ligne d'état affiche sa taille (« Bloc 4x4 » : lignes × colonnes) ; ses colonnes peuvent dépasser la fin d'une ligne courte.
+<ul>
+	<li><b>Copier</b> (Ctrl+C, Ctrl+Inser, menu Edition), <b>Couper</b> (Ctrl+X, Maj+Suppr) et <b>Efface</b> (Suppr) agissent sur le rectangle ; le texte copié est mis dans le presse-papiers du système, une ligne par ligne du bloc.</li>
+	<li><b>Coller</b> (Ctrl+V, Maj+Inser) : un bloc copié dans EDIT (reconnu par la longueur et l'empreinte du presse-papiers) se recolle <b>en colonne</b> à partir du curseur, chaque ligne du bloc dans la ligne suivante du texte (les lignes trop courtes sont complétées par des espaces, des lignes sont ajoutées à la fin du texte au besoin) ; un autre texte se colle normalement.</li>
+	<li><b>Frappe sur plusieurs lignes</b> : un caractère tapé remplace le bloc et s'écrit sur <b>toutes ses lignes</b> ; Retour arrière et Suppr effacent sur toutes les lignes. Un bloc de largeur nulle (Alt+Maj+Haut/Bas seulement) est un curseur sur plusieurs lignes : par exemple <code>REM </code> tapé devant sept lignes à la fois.</li>
+	<li>Échap, un clic ou un déplacement sans Alt+Maj termine le bloc. Annuler (Ctrl+Z) défait l'opération faite sur le bloc.</li>
+</ul>
+
+Dans une <b>fenêtre OS/2</b>, PMVIOP.DLL prenait toutes les touches Maj+flèches pour l'historique de la fenêtre : Alt+Maj+flèches et Ctrl+Maj+Haut/Bas arrivent maintenant au programme (Maj+Haut, Maj+Bas et Maj+Pg.Préc/Pg.Suiv seuls restent à l'historique de la fenêtre, voir <a href="Presentation-Manager#bibliothèque-pmviopdll-et-fenêtres-os2">PMVIOP.DLL</a>).
+
+<img width="640" height="480" alt="EDIT dans une fenêtre OS/2 : bloc de 4 lignes sur 4 colonnes sélectionné par Alt+Maj+flèches, « Bloc 4x4 » dans la ligne d'état" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EDIT_BLOCWIN.png" />
+
+<img width="640" height="480" alt="EDIT dans une fenêtre OS/2 : « REM » tapé en une fois devant les sept lignes d'un bloc de largeur nulle" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EDIT_BLOCFRAPPE.png" />
+
+### Nouveau (demande 290) : menus à la souris, sous-menus en cascade
+
+Les menus se conduisent maintenant à la souris comme ceux d'OS/2 : un <b>clic</b> sur un titre ouvre le menu et le laisse ouvert ; le <b>survol</b> met en évidence l'article sous le pointeur et, sur la barre de menus, passe d'un menu à l'autre ; un article qui a un <b>sous-menu</b> (marqué ►) l'ouvre au survol, en cascade (Edition → Ligne → Trier les lignes) ; un clic sur un article le choisit, un clic hors des menus les ferme. Appuyer sur un titre, glisser et relâcher sur un article marche toujours. Un sous-menu qui cacherait le menu parent (écran de 80 colonnes) est placé au-dessus ou au-dessous de l'article parent. Les articles sans effet à ce moment (Annuler sans rien à annuler ; Couper, Copier, Efface sans sélection ; Coller avec un presse-papiers vide) sont grisés et ne se choisissent pas. Le clavier ne change pas (flèches, Entrée, Échap, lettres soulignées ; Droite ouvre un sous-menu, Gauche le ferme).
+
+<img width="720" height="400" alt="EDIT en plein écran : menu Edition ouvert à la souris, sous-menu Ligne ouvert au survol" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EDIT_SOUSMENU.png" />
+
+<img width="720" height="400" alt="EDIT en plein écran : Edition → Ligne → Trier les lignes, troisième niveau ouvert au survol" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EDIT_CASCADE.png" />
+
+<img width="640" height="480" alt="EDIT dans une fenêtre OS/2 : menu Edition ouvert par un clic, sous-menu Commentaire ouvert au survol" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EDIT_MENUWIN.png" />
+
+### Nouveau (demande 291) : le menu Edition du Bloc-notes
+
+Le menu <b>Edition</b> d'EDIT reçoit tous les articles du menu Edition du <a href="Programmes-Productivité">Bloc-notes</a> d'OS2-Zero, en gardant ceux de l'original :
+<ul>
+	<li><b>Annuler</b> (Ctrl+Z) : un niveau, comme le Bloc-notes ; un second Annuler <b>rétablit</b>. Une suite de caractères tapés compte pour une seule opération. Chaque commande garde seulement les lignes qu'elle change (le texte entier pour Remplacer tout).</li>
+	<li>Couper, Copier, Coller, Efface (ceux de l'original) ; <b>Sélectionner tout</b> (Ctrl+A) ; <b>Heure/Date</b> (F5, format <code>HH:MM JJ/MM/AAAA</code>, comme le Bloc-notes).</li>
+	<li><b>Indentation</b> : augmenter (Tab sur une sélection de plusieurs lignes) ou diminuer (Maj+Tab).</li>
+	<li><b>MAJUSCULE/minuscule</b> : MAJUSCULES (Ctrl+Maj+U), minuscules (Ctrl+U), Première Lettre En Majuscule, Première lettre de la phrase, Inverser la casse, Casse aléatoire ; les lettres accentuées de la page de code 850 sont traitées.</li>
+	<li><b>Ligne</b> : dupliquer la ligne (Ctrl+D), supprimer les lignes en double ou les doubles consécutifs, séparer en plusieurs lignes (aux blancs, à la largeur de l'écran), joindre plusieurs lignes (Ctrl+J), déplacer vers le haut ou le bas (Ctrl+Maj+Haut/Bas), enlever les lignes vides (ou blanches), insérer une ligne vide avant ou après, inverser l'ordre, trier aléatoirement, et <b>Trier les lignes</b> : lexicographique, sans casse, ordre d'entier, décimal (virgule ou point), croissant ou décroissant (tri par fusion, stable).</li>
+	<li><b>Commentaire</b> : commenter/décommenter (Ctrl+Q), commenter, décommenter ; le préfixe dépend de l'extension du fichier (<code>REM</code> pour .CMD, .BAT, .SYS ; <code>;</code> pour .INI, .ASM ; <code>--</code> pour .SQL, .ADA ; <code>'</code> pour .BAS ; <code>%</code> pour .TEX ; <code>#</code> pour .PY, .SH, .TXT... ; <code>//</code> sinon).</li>
+	<li><b>Traitement des espacements</b> : supprimer les blancs de fin de ligne, de début de ligne, des deux côtés ; tabulations en espaces ; espaces en tabulations (au début de ligne ou partout).</li>
+</ul>
+Chaque outil agit sur la sélection (ou le bloc) ; sans sélection, les tris, les doubles, les lignes vides, Séparer et le Traitement des espacements prennent tout le texte, Dupliquer, Déplacer, Indentation et Commentaire la ligne du curseur, Joindre la ligne du curseur et la suivante, MAJUSCULE/minuscule le mot sous le curseur. Les menus anglais et allemands (<code>LANGUAGE=EN</code>, <code>GR</code>) ont les mêmes articles. L'aide (F1) donne les nouveaux raccourcis.
+
+### Nouveau (demande 292) : optimisations d'OS2PC et mode /BENCH
+
+EDIT reçoit les optimisations d'OS2PC (voir <a href="Construction#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau">Construction</a>) : la directive <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> pour tout le programme et la convention <code>Register</code> sur douze petites routines (MinL, MaxL, LnLen, FreeLn, DupLine, BlkHash, IsLetter, IsDigit, LnEq, LnHash, NumCmp, LineCmp ; toutes vérifiées dans le listage <code>-asm</code>, entrée <code>NOM_R</code>). Les algorithmes changent là où le temps se passe : la recherche lit les lignes sur place et compare par une table de majuscules (au lieu de copier et de convertir chaque ligne), la lecture d'un fichier remplit la ligne caractère par caractère sans concaténer de chaînes, une sélection de plusieurs lignes est supprimée par un seul décalage du tableau des lignes, l'affichage lit les lignes sans les copier, et la copie pour Annuler reprend les lignes enlevées elles-mêmes au lieu d'en faire une copie puis de libérer les originales.
+
+<code>EDIT /BENCH</code> écrit un texte de 20 000 lignes (<code>D:\EDB.TXT</code>, une ligne sur dix en double, une tabulation toutes les sept lignes), fait les opérations ci-dessous avec les routines des commandes, et écrit sur COM1 le temps de chacune, le nombre de lignes et une empreinte du texte (identique entre les deux versions pour chaque étape faite par les deux). Mesures dans QEMU en mode déterministe (<code>-icount shift=1</code>), trois tours par version (les trois tours donnent les mêmes temps à 10 ms près ; médiane), avant et après la demande 292 (même source, mêmes fonctions, sans puis avec les optimisations) :
+
+<table>
+	<tr><th>Opération</th><th>Avant</th><th>Après</th></tr>
+	<tr><td>lecture du fichier de 20 000 lignes (× 3)</td><td>3 930 ms</td><td>770 ms (−80 %)</td></tr>
+	<tr><td>affichage de 300 écrans</td><td>640 ms</td><td>520 ms (−19 %)</td></tr>
+	<tr><td>recherche d'un texte absent, sans la casse (× 5)</td><td>12 720 ms</td><td>350 ms (−97 %)</td></tr>
+	<tr><td>recherche d'un texte absent, avec la casse (× 5)</td><td>1 570 ms</td><td>290 ms (−82 %)</td></tr>
+	<tr><td>remplacer tout (18 000 remplacements)</td><td>2 750 ms</td><td>310 ms (−89 %)</td></tr>
+	<tr><td>trier les 20 000 lignes (sans la casse)</td><td>pas fini (voir ci-dessous)</td><td>320 ms</td></tr>
+	<tr><td>supprimer les doubles</td><td>—</td><td>180 ms</td></tr>
+	<tr><td>annuler</td><td>—</td><td>0 ms</td></tr>
+	<tr><td>MAJUSCULES sur tout le texte</td><td>—</td><td>220 ms</td></tr>
+	<tr><td>supprimer une sélection de 14 900 lignes</td><td>—</td><td>90 ms</td></tr>
+	<tr><td>annuler</td><td>—</td><td>0 ms</td></tr>
+	<tr><td>sauvegarde</td><td>—</td><td>90 ms</td></tr>
+	<tr><td><b>total</b></td><td>—</td><td><b>3 150 ms</b></td></tr>
+</table>
+
+Avant, le tri ne finissait pas : la copie pour Annuler réservait 20 000 lignes puis libérait les 20 000 originales, et le tas du noyau devient très lent après des milliers de <code>FreeMem</code> (liste des blocs libres parcourue à chaque réservation). EDIT.EXE passe de 306 176 à 283 136 octets (−7,5 %). <code>EDIT /TEST</code> donne les mêmes 66 résultats.
+
+### Nouveau (demande 293) : HISTORY | EDIT, l'entrée standard dans l'éditeur
+
+Quand son entrée standard est redirigée (tube de CMD.EXE) et qu'aucun fichier n'est donné, EDIT lit tout le texte reçu et l'ouvre dans un document sans nom (<code>SANSNOM1</code>, non modifié) : <code>HISTORY | EDIT</code> ouvre l'historique des commandes dans l'éditeur, <code>DIR | EDIT</code> la liste d'un répertoire, <code>TYPE C:\CONFIG.SYS | EDIT</code> un fichier. Le clavier et la souris restent ceux de la session (EDIT lit le clavier par KBDCALLS, pas par l'entrée standard). Fonctionne dans une fenêtre OS/2 et en plein écran. Les lignes trop longues sont coupées comme à la lecture d'un fichier ; Sauvegarde demande un nom.
+
+<img width="720" height="400" alt="EDIT en plein écran : HISTORY | EDIT ouvre l'historique des commandes dans SANSNOM1" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EDIT_HISTORY.png" />
+
+<img width="640" height="480" alt="EDIT dans une fenêtre OS/2 : HISTORY | EDIT, l'historique de la fenêtre dans SANSNOM1" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EDIT_HISTORYWIN.png" />
+
+<b>Essais faits dans OS2-Zero (QEMU), demandes 280 à 293.</b> <code>EDIT /TEST</code> : <b>66 essais sur 66 réussis</b> (les 40 d'avant, plus 26 : bloc par Alt+Maj+flèches, Copier en colonne, frappe et Retour arrière sur trois lignes, Annuler et second Annuler, collage en colonne, Alt+glisser, Suppr sur un bloc ; par le menu Edition au clavier : Trier sans la casse et en ordre d'entier, Supprimer les doubles, Indentation ; Ctrl+A puis Ctrl+Maj+U (MAJUSCULES, accents de la page 850) et Annuler, Ctrl+Q (commenter puis décommenter), Ctrl+D, Ctrl+Maj+Bas, Maj+Tab, Ctrl+J, F5 ; à la souris, survol de Ligne puis de Trier les lignes et clic sur un tri ; Annuler d'une frappe groupée, second Annuler, Annuler après Entrée). À la main, en plein écran (STARTUP.CMD puis <code>CMD</code>) : <code>HISTORY | EDIT</code>, <code>TYPE C:\CONFIG.SYS | EDIT</code> ; menu Edition ouvert d'un clic, Ligne et Trier les lignes ouverts au survol, tri choisi d'un clic (les trois lignes triées), Ctrl+Z ; aide F1 (nouvelles sections Sélection en bloc et Entrée standard). Dans une fenêtre OS/2 : <code>HISTORY | EDIT</code>, bloc 4 × 4 par Alt+Maj+flèches, <code>REM </code> tapé sur sept lignes, Ctrl+Maj+Haut (ligne déplacée), menu Edition au clic et sous-menu Commentaire au survol, clic hors du menu (fermé) ; Maj+Pg.Préc parcourt toujours l'historique de la fenêtre.
 
 ## Commande SQLCMD : clone de SQL Server pour les fichiers .MDF (SQLCMD.PAS)
 
