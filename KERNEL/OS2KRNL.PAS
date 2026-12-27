@@ -140,6 +140,7 @@ Const
   { Tas du noyau }
   HeapMagicUsed = $55534544;   { 'DESU' }
   HeapMagicFree = $45455246;   { 'FREE' }
+  HeapMagicFast = $54534146;   { 'FAST' : petit bloc rendu, en attente de fusion (demande 303) }
 
   { Handles }
   HStdIn        = $10;
@@ -4099,54 +4100,425 @@ End;
 { ==================================================================== }
 { Partie 7 - Memoire : tas du noyau et memoire physique                }
 { ==================================================================== }
-{ Le tas est une suite de blocs : en-tete de 16 octets
-    +0 signature (utilise / libre)  +4 taille totale du bloc
-    +8 processus proprietaire        +12 reserve                       }
+{ Le tas est une suite de blocs contigus : en-tete de 16 octets
+    +0 signature (utilise / libre)  +4 taille totale du bloc (multiple
+    de 16, au moins 32)
+    bloc utilise : +8 processus proprietaire (-1 : noyau ou partage)
+                   +12 taille du bloc precedent s'il est libre, sinon 0
+    bloc libre   : +8 bloc libre suivant de sa classe (0 : fin)
+                   +12 bloc libre precedent de sa classe (0 : tete)
+    bloc rendu   : (signature 'FAST') +8 suivant de sa liste rapide,
+                   +12 comme un bloc utilise
+
+  Tas rapide (demande 303). Avant, KAlloc parcourait tous les blocs du
+  tas depuis le debut a chaque reservation (premier bloc libre assez
+  grand, fusion des blocs libres voisins au passage) et les arenes des
+  processus (Partie 9) faisaient de meme a partir du dernier bloc donne :
+  avec des dizaines de milliers de petits blocs, chaque GetMem parcourait
+  des dizaines de milliers d'en-tetes (le tri de l'ancienne version
+  d'EDIT, 20 000 copies puis 20 000 liberations, ne finissait pas).
+  Maintenant, chaque region (le tas du noyau, chaque arene) a une table
+  de controle (RgCtlSize octets) :
+    +0     256 tetes de listes de blocs libres, une par classe de taille
+    +1024  16 compteurs de listes non vides (groupes de 16 classes)
+    +1088  premier bloc  +1092 fin  +1096 octets libres
+    +1100  plus petite demande refusee depuis (voir RgAlloc)
+    +1104  bloc designe : dernier reste coupe pour un petit bloc (0 : aucun)
+    +1108  nombre de blocs dans les listes rapides
+    +1120  64 tetes de listes rapides (petits blocs rendus, par taille)
+  Classes : de 32 a 1008 octets, une classe par taille (taille Div 16) ;
+  a partir de 1024, chaque puissance de deux est coupee en 8 classes
+  (64 + 8 * (log2 - 10) + 3 bits suivants). Reserver un petit bloc :
+  la liste de sa taille exacte, sinon le bloc designe (le reste de la
+  derniere coupe, comme dlmalloc : des reservations successives se
+  suivent en memoire), sinon le premier groupe puis la premiere classe
+  non vide plus grande (au plus 48 tests) ; un bloc plus grand est coupe
+  et le reste va dans sa classe (ou prend sa place dans la liste s'il
+  reste dans la meme classe).
+  Liberer : fusion immediate avec le voisin suivant (son en-tete) et avec
+  le voisin precedent (sa taille est dans +12 du bloc libere, verifiee
+  par sa signature et sa propre taille), puis insertion en tete de la
+  liste de sa classe. Deux blocs libres ne sont jamais voisins. Les deux
+  operations prennent un temps borne, quel que soit le nombre de blocs.
+  Petits blocs (moins de 1024 octets) : rendus, ils vont d'abord dans
+  une liste rapide de leur taille, sans fusion (signature 'FAST', comme
+  les fastbins de dlmalloc) ; une reservation de la meme taille les
+  reprend aussitot. Ils sont fusionnes (RgFlush) avant toute reservation
+  de 1024 octets et plus, et avant de refuser une demande : la
+  fragmentation ne fait donc jamais echouer une reservation.
+  Les donnees d'un bloc libere ne sont pas touchees (seuls ses 16 octets
+  d'en-tete changent), comme avant. }
+
+Const
+  RgCtlSize = 1376;          { table de controle d'une region (multiple de 16) }
+  RgNoFail  = $7FFFFFFF;
+
+Var
+  KHeapCtl : Array[0..(RgCtlSize Div 4) - 1] Of LongInt;   { controle du tas du noyau }
+  KRg      : LongInt;                                      { son adresse }
+
+{ classe d'un bloc de BS octets (multiple de 16, au moins 32) }
+Function RgCls(BS : LongInt) : LongInt;
+Var F, T : LongInt;
+Begin
+  If BS < 1024 Then RgCls := BS Shr 4
+  Else
+  Begin
+    { F = partie entiere de log2(BS), par dichotomie }
+    F := 10;
+    T := BS Shr 10;
+    If T >= 65536 Then Begin F := F + 16; T := T Shr 16; End;
+    If T >= 256 Then Begin F := F + 8; T := T Shr 8; End;
+    If T >= 16 Then Begin F := F + 4; T := T Shr 4; End;
+    If T >= 4 Then Begin F := F + 2; T := T Shr 2; End;
+    If T >= 2 Then F := F + 1;
+    RgCls := 64 + (F - 10) * 8 + ((BS Shr (F - 3)) And 7);
+  End;
+End;
+
+{ mettre le bloc libre P (signature et taille deja ecrites) en tete de
+  la liste de sa classe }
+Procedure RgLink(C, P : LongInt);
+Var K, H : LongInt;
+Begin
+  K := MemL[0:P + 4];
+  If K < 1024 Then K := K Shr 4 Else K := RgCls(K);
+  H := MemL[0:C + K * 4];
+  MemL[0:P + 8] := H;
+  MemL[0:P + 12] := 0;
+  If H <> 0 Then MemL[0:H + 12] := P
+  Else MemL[0:C + 1024 + (K Shr 4) * 4] := MemL[0:C + 1024 + (K Shr 4) * 4] + 1;
+  MemL[0:C + K * 4] := P;
+End;
+
+{ retirer le bloc libre P de la liste de sa classe (taille inchangee) }
+Procedure RgUnlink(C, P : LongInt);
+Var K, N, Q : LongInt;
+Begin
+  If MemL[0:C + 1104] = P Then MemL[0:C + 1104] := 0;
+  K := MemL[0:P + 4];
+  If K < 1024 Then K := K Shr 4 Else K := RgCls(K);
+  N := MemL[0:P + 8];
+  Q := MemL[0:P + 12];
+  If Q <> 0 Then MemL[0:Q + 8] := N
+  Else If MemL[0:C + K * 4] = P Then
+  Begin
+    MemL[0:C + K * 4] := N;
+    If N = 0 Then MemL[0:C + 1024 + (K Shr 4) * 4] := MemL[0:C + 1024 + (K Shr 4) * 4] - 1;
+  End;
+  If N <> 0 Then MemL[0:N + 12] := Q;
+End;
+
+{ premiere classe non vide a partir de K (-1 : aucune) }
+Function RgFirst(C, K : LongInt) : LongInt;
+Var G, I : LongInt;
+Begin
+  RgFirst := -1;
+  If K > 255 Then Exit;
+  G := K Shr 4;
+  If MemL[0:C + 1024 + G * 4] > 0 Then
+    For I := K To G * 16 + 15 Do
+      If MemL[0:C + I * 4] <> 0 Then
+      Begin
+        RgFirst := I;
+        Exit;
+      End;
+  For G := G + 1 To 15 Do
+    If MemL[0:C + 1024 + G * 4] > 0 Then
+      For I := G * 16 To G * 16 + 15 Do
+        If MemL[0:C + I * 4] <> 0 Then
+        Begin
+          RgFirst := I;
+          Exit;
+        End;
+End;
+
+{ preparer la region de controle C : blocs de Start a Stop (multiples de
+  16), un seul bloc libre }
+Procedure RgInit(C, Start, Stop : LongInt);
+Var I : LongInt;
+Begin
+  For I := 0 To (RgCtlSize Div 4) - 1 Do MemL[0:C + I * 4] := 0;
+  MemL[0:C + 1088] := Start;
+  MemL[0:C + 1092] := Stop;
+  MemL[0:C + 1100] := RgNoFail;
+  If Stop - Start < 32 Then
+  Begin
+    MemL[0:C + 1092] := Start;
+    Exit;
+  End;
+  MemL[0:Start] := HeapMagicFree;
+  MemL[0:Start + 4] := Stop - Start;
+  RgLink(C, Start);
+  MemL[0:C + 1096] := Stop - Start;
+End;
+
+{ prendre un bloc de Need octets dans les listes de blocs libres (voir
+  RgAlloc) ; 0 s'il n'y en a pas }
+Function RgTake(C, Need : LongInt) : LongInt;
+Var K, J, P, Q, I, BS, R, N, E : LongInt;
+Begin
+  RgTake := 0;
+  P := 0;
+  J := -1;
+  If Need < 1024 Then
+  Begin
+    { classes d'une seule taille : un bloc de la classe K convient
+      exactement ; sinon le dernier reste coupe (bloc designe, +1104 :
+      les petits blocs reserves a la suite se suivent en memoire) ;
+      sinon tout bloc d'une classe plus grande }
+    K := Need Shr 4;
+    P := MemL[0:C + K * 4];
+    If P <> 0 Then J := K
+    Else
+    Begin
+      Q := MemL[0:C + 1104];
+      If (Q <> 0) And (MemL[0:Q + 4] >= Need) Then P := Q
+      Else
+      Begin
+        J := RgFirst(C, K + 1);
+        If J >= 0 Then P := MemL[0:C + J * 4];
+      End;
+    End;
+  End
+  Else
+  Begin
+    { classe a plage de tailles : premier bloc assez grand parmi les 32
+      premiers de la classe, sinon un bloc d'une classe plus grande (tous
+      conviennent), sinon toute la classe (dernier recours, region
+      presque pleine) }
+    K := RgCls(Need);
+    Q := MemL[0:C + K * 4];
+    I := 0;
+    While (Q <> 0) And (I < 32) Do
+    Begin
+      If MemL[0:Q + 4] >= Need Then
+      Begin
+        P := Q;
+        Break;
+      End;
+      Q := MemL[0:Q + 8];
+      Inc(I);
+    End;
+    If P = 0 Then
+    Begin
+      J := RgFirst(C, K + 1);
+      If J >= 0 Then P := MemL[0:C + J * 4]
+      Else
+        While Q <> 0 Do
+        Begin
+          If MemL[0:Q + 4] >= Need Then
+          Begin
+            P := Q;
+            Break;
+          End;
+          Q := MemL[0:Q + 8];
+        End;
+    End;
+  End;
+  If P = 0 Then Exit;
+  E := MemL[0:C + 1092];
+  BS := MemL[0:P + 4];
+  If J < 0 Then J := RgCls(BS);
+  If BS - Need >= 32 Then
+  Begin
+    { couper : le reste reste libre, dans sa classe ; s'il reste dans la
+      meme classe (cas du grand bloc de la fin), il prend simplement la
+      place de P dans la liste }
+    R := P + Need;
+    MemL[0:R] := HeapMagicFree;
+    MemL[0:R + 4] := BS - Need;
+    If RgCls(BS - Need) = J Then
+    Begin
+      Q := MemL[0:P + 12];
+      I := MemL[0:P + 8];
+      MemL[0:R + 8] := I;
+      MemL[0:R + 12] := Q;
+      If Q <> 0 Then MemL[0:Q + 8] := R
+      Else MemL[0:C + J * 4] := R;
+      If I <> 0 Then MemL[0:I + 12] := R;
+    End
+    Else
+    Begin
+      RgUnlink(C, P);
+      RgLink(C, R);
+    End;
+    { le reste d'un petit bloc devient le bloc designe }
+    If (Need < 1024) Or (MemL[0:C + 1104] = P) Then MemL[0:C + 1104] := R;
+    MemL[0:P + 4] := Need;
+    N := P + BS;
+    If (N < E) And ((MemL[0:N] = HeapMagicUsed) Or (MemL[0:N] = HeapMagicFast)) Then MemL[0:N + 12] := BS - Need;
+    BS := Need;
+  End
+  Else
+  Begin
+    RgUnlink(C, P);
+    N := P + BS;
+    If (N < E) And ((MemL[0:N] = HeapMagicUsed) Or (MemL[0:N] = HeapMagicFast)) Then MemL[0:N + 12] := 0;
+  End;
+  MemL[0:P] := HeapMagicUsed;
+  MemL[0:P + 8] := -1;
+  MemL[0:P + 12] := 0;
+  MemL[0:C + 1096] := MemL[0:C + 1096] - BS;
+  RgTake := P;
+End;
+
+{ liberer le bloc utilise P de la region C ; rend l'adresse du bloc
+  libre qui le contient apres fusion (0 : P n'est pas un bloc utilise) }
+Function RgFree(C, P : LongInt) : LongInt;
+Var St, E, BS, PS, N, NB, Q : LongInt;
+Begin
+  RgFree := 0;
+  St := MemL[0:C + 1088];
+  E := MemL[0:C + 1092];
+  If (P < St) Or (P >= E) Or ((P And 15) <> (St And 15)) Then Exit;
+  If MemL[0:P] <> HeapMagicUsed Then Exit;
+  BS := MemL[0:P + 4];
+  If (BS < 32) Or (BS > E - P) Then Exit;
+  MemL[0:C + 1096] := MemL[0:C + 1096] + BS;
+  PS := MemL[0:P + 12];
+  { voisin suivant libre }
+  N := P + BS;
+  If (N < E) And (MemL[0:N] = HeapMagicFree) Then
+  Begin
+    NB := MemL[0:N + 4];
+    If (NB >= 32) And (NB <= E - N) Then
+    Begin
+      RgUnlink(C, N);
+      BS := BS + NB;
+    End;
+  End;
+  { voisin precedent libre : sa taille est dans +12, verifiee par sa
+    signature et sa propre taille }
+  If (PS >= 32) And (PS <= P - St) Then
+  Begin
+    Q := P - PS;
+    If (MemL[0:Q] = HeapMagicFree) And (MemL[0:Q + 4] = PS) Then
+    Begin
+      RgUnlink(C, Q);
+      BS := BS + PS;
+      P := Q;
+    End;
+  End;
+  MemL[0:P] := HeapMagicFree;
+  MemL[0:P + 4] := BS;
+  RgLink(C, P);
+  N := P + BS;
+  If (N < E) And ((MemL[0:N] = HeapMagicUsed) Or (MemL[0:N] = HeapMagicFast)) Then MemL[0:N + 12] := BS;
+  { un bloc libre de BS octets : les demandes jusqu'a BS peuvent reussir }
+  If BS >= MemL[0:C + 1100] Then MemL[0:C + 1100] := BS + 1;
+  RgFree := P;
+End;
+
+{ fusionner tous les blocs des listes rapides de la region C (chacun une
+  seule fois : cout amorti constant par liberation) }
+Procedure RgFlush(C : LongInt);
+Var K, P, Nx : LongInt;
+Begin
+  For K := 2 To 63 Do
+  Begin
+    P := MemL[0:C + 1120 + K * 4];
+    MemL[0:C + 1120 + K * 4] := 0;
+    While P <> 0 Do
+    Begin
+      If MemL[0:P] <> HeapMagicFast Then Break;
+      Nx := MemL[0:P + 8];
+      MemL[0:P] := HeapMagicUsed;
+      MemL[0:C + 1096] := MemL[0:C + 1096] - MemL[0:P + 4];
+      RgFree(C, P);
+      P := Nx;
+    End;
+  End;
+  MemL[0:C + 1108] := 0;
+End;
+
+{ reserver un bloc de Need octets (en-tete compris, multiple de 16, au
+  moins 32) dans la region C ; rend l'adresse du bloc (en-tete) ou 0.
+  Proprietaire -1 : a l'appelant de le changer. }
+Function RgAlloc(C, Need : LongInt) : LongInt;
+Var K, P : LongInt;
+Begin
+  RgAlloc := 0;
+  { plus petite demande refusee depuis la derniere liberation qui a cree
+    un bloc assez grand : pas de recherche inutile quand la region est
+    pleine (sauf s'il reste des blocs a fusionner dans les listes
+    rapides : la fusion peut creer un bloc bien plus grand) }
+  If (Need >= MemL[0:C + 1100]) And (MemL[0:C + 1108] = 0) Then Exit;
+  If Need < 1024 Then
+  Begin
+    { petit bloc de la meme taille rendu recemment : repris tel quel }
+    K := Need Shr 4;
+    P := MemL[0:C + 1120 + K * 4];
+    If P <> 0 Then
+    Begin
+      If MemL[0:P] = HeapMagicFast Then
+      Begin
+        MemL[0:C + 1120 + K * 4] := MemL[0:P + 8];
+        MemL[0:C + 1108] := MemL[0:C + 1108] - 1;
+        MemL[0:P] := HeapMagicUsed;
+        MemL[0:P + 8] := -1;
+        MemL[0:C + 1096] := MemL[0:C + 1096] - Need;
+        RgAlloc := P;
+        Exit;
+      End;
+      MemL[0:C + 1120 + K * 4] := 0;   { liste abimee : abandonnee }
+    End;
+  End
+  Else If MemL[0:C + 1108] > 0 Then RgFlush(C);
+  P := RgTake(C, Need);
+  If (P = 0) And (MemL[0:C + 1108] > 0) Then
+  Begin
+    RgFlush(C);
+    P := RgTake(C, Need);
+  End;
+  If P = 0 Then
+  Begin
+    If Need < MemL[0:C + 1100] Then MemL[0:C + 1100] := Need;
+    Exit;
+  End;
+  RgAlloc := P;
+End;
+
+{ rendre le bloc utilise P de la region C : un petit bloc va dans la
+  liste rapide de sa taille (fusionne plus tard par RgFlush), un grand
+  est fusionne tout de suite (RgFree) }
+Procedure RgRelease(C, P : LongInt);
+Var BS, K : LongInt;
+Begin
+  If (P < MemL[0:C + 1088]) Or (P >= MemL[0:C + 1092]) Or ((P And 15) <> (MemL[0:C + 1088] And 15)) Then Exit;
+  If MemL[0:P] <> HeapMagicUsed Then Exit;
+  BS := MemL[0:P + 4];
+  If (BS >= 32) And (BS < 1024) Then
+  Begin
+    K := BS Shr 4;
+    MemL[0:P] := HeapMagicFast;
+    MemL[0:P + 8] := MemL[0:C + 1120 + K * 4];
+    MemL[0:C + 1120 + K * 4] := P;
+    MemL[0:C + 1108] := MemL[0:C + 1108] + 1;
+    MemL[0:C + 1096] := MemL[0:C + 1096] + BS;
+    If BS >= MemL[0:C + 1100] Then MemL[0:C + 1100] := BS + 1;
+  End
+  Else RgFree(C, P);
+End;
 
 Procedure HeapInit(Start, Stop : LongInt);
 Begin
   HeapStart := (Start + 15) And Not 15;
   HeapEnd := Stop And Not 15;
-  MemL[0:HeapStart] := HeapMagicFree;
-  MemL[0:HeapStart + 4] := HeapEnd - HeapStart;
-  MemL[0:HeapStart + 8] := -1;
+  KRg := LongInt(@KHeapCtl);
+  RgInit(KRg, HeapStart, HeapEnd);
 End;
 
 Function KAlloc(Size : LongInt) : LongInt;
-Var P, BS, Need : LongInt;
+Var P : LongInt;
 Begin
   KAlloc := 0;
   If Size <= 0 Then Size := 1;
-  Need := ((Size + 15) And Not 15) + 16;
-  P := HeapStart;
-  While P < HeapEnd Do
-  Begin
-    BS := MemL[0:P + 4];
-    If BS <= 0 Then Exit;   { tas corrompu }
-    If (MemL[0:P] = HeapMagicFree) Then
-    Begin
-      { fusionner les blocs libres suivants }
-      While (P + BS < HeapEnd) And (MemL[0:P + BS] = HeapMagicFree) Do
-      Begin
-        BS := BS + MemL[0:P + BS + 4];
-        MemL[0:P + 4] := BS;
-      End;
-      If BS >= Need Then
-      Begin
-        If BS - Need >= 32 Then
-        Begin
-          MemL[0:P + Need] := HeapMagicFree;
-          MemL[0:P + Need + 4] := BS - Need;
-          MemL[0:P + 4] := Need;
-        End;
-        MemL[0:P] := HeapMagicUsed;
-        MemL[0:P + 8] := -1;          { proprietaire : noyau (voir HeapAlloc) }
-        KAlloc := P + 16;
-        Exit;
-      End;
-    End;
-    P := P + BS;
-  End;
+  If Size > HeapEnd - HeapStart Then Exit;
+  P := RgAlloc(KRg, ((Size + 15) And Not 15) + 16);
+  If P = 0 Then Exit;
+  MemL[0:P + 8] := -1;          { proprietaire : noyau (voir HeapAlloc) }
+  KAlloc := P + 16;
 End;
 
 Procedure PFree(Base : LongInt); Forward;
@@ -4170,8 +4542,7 @@ Begin
     Exit;
   End;
   If (A < HeapStart + 16) Or (A >= HeapEnd) Then Exit;
-  If MemL[0:A - 16] <> HeapMagicUsed Then Exit;
-  MemL[0:A - 16] := HeapMagicFree;
+  RgRelease(KRg, A - 16);
 End;
 
 Function KBlockSize(A : LongInt) : LongInt;
@@ -4185,9 +4556,10 @@ End;
 Var
   KUse : Array[0..MaxProcs - 1] Of LongInt;   { octets du tas du noyau pris par chaque processus (HeapAlloc) }
 
-{ Liberer tous les blocs d'un processus termine }
+{ Liberer tous les blocs d'un processus termine (un seul parcours du tas :
+  RgFree rend le bloc libre fusionne, on continue apres lui) }
 Procedure KFreeOwner(Pid : LongInt);
-Var P, BS : LongInt;
+Var P, BS, Q : LongInt;
 Begin
   If (Pid >= 0) And (Pid < MaxProcs) Then KUse[Pid] := 0;
   P := HeapStart;
@@ -4196,24 +4568,22 @@ Begin
     BS := MemL[0:P + 4];
     If BS <= 0 Then Exit;
     If (MemL[0:P] = HeapMagicUsed) And (MemL[0:P + 8] = Pid) Then
-      MemL[0:P] := HeapMagicFree;
+    Begin
+      Q := RgFree(KRg, P);
+      If Q <> 0 Then
+      Begin
+        P := Q;
+        BS := MemL[0:P + 4];
+      End;
+    End;
     P := P + BS;
   End;
 End;
 
+{ octets libres du tas du noyau (tenus a jour par RgAlloc et RgFree) }
 Function HeapFreeBytes : LongInt;
-Var P, BS, T : LongInt;
 Begin
-  T := 0;
-  P := HeapStart;
-  While P < HeapEnd Do
-  Begin
-    BS := MemL[0:P + 4];
-    If BS <= 0 Then Break;
-    If MemL[0:P] = HeapMagicFree Then T := T + BS;
-    P := P + BS;
-  End;
-  HeapFreeBytes := T;
+  HeapFreeBytes := MemL[0:KRg + 1096];
 End;
 
 { ==================================================================== }
@@ -12378,67 +12748,53 @@ End;
 
 { --- Arenes des processus : petits blocs (moins de 64 Ko) au-dela du
   quota du tas du noyau. Une arene est un grand bloc du processus (rendu
-  avec eux a la fin du processus) decoupe comme le tas du noyau (en-tete
-  de 16 octets : signature, taille, proprietaire). Recherche du premier
-  bloc libre a partir du dernier bloc donne (ArRover) ; ArFail retient
-  la plus petite demande refusee depuis la derniere liberation, pour ne
-  pas reparcourir une arene pleine. --- }
+  avec eux a la fin du processus) gere comme le tas du noyau (Partie 7,
+  demande 303) : sa table de controle (RgCtlSize octets : listes de blocs
+  libres par classe de taille) est au debut de l'arene, les blocs (en-tete
+  de 16 octets : signature, taille, proprietaire) la suivent. Reserver et
+  liberer prennent un temps borne. Avant, la recherche partait du dernier
+  bloc donne et parcourait l'arene bloc par bloc (et chaque arene du
+  processus quand la derniere etait pleine). L'arene d'une adresse a
+  liberer (ArOf) se trouve par dichotomie dans la liste des arenes triee
+  par adresse (ArSorted), apres deux essais directs (derniere arene
+  servie, derniere ou un bloc a ete libere) ; avant, les 256 entrees
+  etaient parcourues. --- }
 Const
   MaxAr = 256;
 Var
-  ArBase, ArEnd, ArOwner, ArRover, ArFail : Array[0..MaxAr - 1] Of LongInt;
-  ArLast : LongInt;
+  ArBase, ArEnd, ArOwner : Array[0..MaxAr - 1] Of LongInt;
+  ArLast, ArLastF : LongInt;   { derniere arene servie, derniere ou un bloc a ete libere }
+  ArSorted : Array[0..MaxAr - 1] Of LongInt;   { arenes en service, triees par adresse }
+  ArCnt    : LongInt;
+
+{ refaire la liste triee des arenes (creation ou fin d'un processus :
+  rare) }
+Procedure ArSort;
+Var K, I : LongInt;
+Begin
+  ArCnt := 0;
+  For K := 0 To MaxAr - 1 Do
+    If ArBase[K] <> 0 Then
+    Begin
+      I := ArCnt;
+      While (I > 0) And (ArBase[ArSorted[I - 1]] > ArBase[K]) Do
+      Begin
+        ArSorted[I] := ArSorted[I - 1];
+        Dec(I);
+      End;
+      ArSorted[I] := K;
+      Inc(ArCnt);
+    End;
+End;
 
 Function ArFit(K, Need : LongInt) : LongInt;
-Var P, BS, Start : LongInt; Wrap : Boolean;
+Var P : LongInt;
 Begin
   ArFit := 0;
-  If Need >= ArFail[K] Then Exit;
-  Start := ArRover[K];
-  P := Start; Wrap := False;
-  While True Do
-  Begin
-    If P >= ArEnd[K] Then
-    Begin
-      If Wrap Then Break;
-      Wrap := True;
-      P := ArBase[K];
-    End;
-    If Wrap And (P >= Start) Then Break;
-    BS := MemL[0:P + 4];
-    If (BS <= 0) Or (P + BS > ArEnd[K]) Then
-    Begin
-      ArFail[K] := 0;   { arene abimee : ne plus s'en servir }
-      Exit;
-    End;
-    If MemL[0:P] = HeapMagicFree Then
-    Begin
-      While (P + BS < ArEnd[K]) And (MemL[0:P + BS] = HeapMagicFree) Do
-      Begin
-        BS := BS + MemL[0:P + BS + 4];
-        MemL[0:P + 4] := BS;
-      End;
-      If (ArRover[K] > P) And (ArRover[K] < P + BS) Then ArRover[K] := P;
-      If BS >= Need Then
-      Begin
-        If BS - Need >= 32 Then
-        Begin
-          MemL[0:P + Need] := HeapMagicFree;
-          MemL[0:P + Need + 4] := BS - Need;
-          MemL[0:P + Need + 8] := -1;
-          MemL[0:P + 4] := Need;
-        End;
-        MemL[0:P] := HeapMagicUsed;
-        MemL[0:P + 8] := ArOwner[K];
-        ArRover[K] := P + MemL[0:P + 4];
-        If ArRover[K] >= ArEnd[K] Then ArRover[K] := ArBase[K];
-        ArFit := P + 16;
-        Exit;
-      End;
-    End;
-    P := P + BS;
-  End;
-  ArFail[K] := Need;
+  P := RgAlloc(ArBase[K], Need);
+  If P = 0 Then Exit;
+  MemL[0:P + 8] := ArOwner[K];
+  ArFit := P + 16;
 End;
 
 Function ArAlloc(Size : LongInt) : LongInt;
@@ -12492,27 +12848,49 @@ Begin
     S := XBlkAlloc(Sz);
     If S = 0 Then Exit;
   End;
-  MemL[0:S] := HeapMagicFree;
-  MemL[0:S + 4] := Sz;
-  MemL[0:S + 8] := -1;
+  RgInit(S, S + RgCtlSize, S + Sz);
   ArBase[Free] := S; ArEnd[Free] := S + Sz; ArOwner[Free] := CurProc;
-  ArRover[Free] := S; ArFail[Free] := $7FFFFFFF;
   ArLast := Free;
+  ArSort;
   ArAlloc := ArFit(Free, Need);
 End;
 
-{ arene contenant l'adresse A (-1 sinon) }
+{ arene contenant l'adresse A (-1 sinon) : la derniere servie et la
+  derniere ou un bloc a ete libere d'abord }
 Function ArOf(A : LongInt) : LongInt;
-Var K : LongInt;
+Var K, Lo, Hi, Mi : LongInt;
 Begin
   ArOf := -1;
   If A < PhysProcBase Then Exit;
-  For K := 0 To MaxAr - 1 Do
-    If (ArBase[K] <> 0) And (A > ArBase[K]) And (A < ArEnd[K]) Then
+  If (ArLast >= 0) And (ArBase[ArLast] <> 0) And (A > ArBase[ArLast]) And (A < ArEnd[ArLast]) Then
+  Begin
+    ArOf := ArLast;
+    Exit;
+  End;
+  If (ArLastF >= 0) And (ArLastF < MaxAr) And (ArBase[ArLastF] <> 0) And (A > ArBase[ArLastF]) And (A < ArEnd[ArLastF]) Then
+  Begin
+    ArOf := ArLastF;
+    Exit;
+  End;
+  { recherche dichotomique dans la liste triee : derniere arene qui
+    commence avant A }
+  Lo := 0; Hi := ArCnt - 1;
+  While Lo <= Hi Do
+  Begin
+    Mi := (Lo + Hi) Shr 1;
+    K := ArSorted[Mi];
+    If ArBase[K] < A Then
     Begin
-      ArOf := K;
-      Exit;
-    End;
+      If A < ArEnd[K] Then
+      Begin
+        ArOf := K;
+        ArLastF := K;
+        Exit;
+      End;
+      Lo := Mi + 1;
+    End
+    Else Hi := Mi - 1;
+  End;
 End;
 
 { liberer le bloc A d'une arene ; False si A n'est pas dans une arene }
@@ -12522,9 +12900,7 @@ Begin
   K := ArOf(A);
   ArFree := K >= 0;
   If K < 0 Then Exit;
-  If MemL[0:A - 16] <> HeapMagicUsed Then Exit;
-  MemL[0:A - 16] := HeapMagicFree;
-  ArFail[K] := $7FFFFFFF;
+  RgRelease(ArBase[K], A - 16);
 End;
 
 Function ArSize(A : LongInt) : LongInt;
@@ -12532,7 +12908,8 @@ Var K : LongInt;
 Begin
   ArSize := -1;
   K := ArOf(A);
-  If (K >= 0) And (MemL[0:A - 16] = HeapMagicUsed) Then ArSize := MemL[0:A - 12] - 16;
+  If (K >= 0) And (A >= ArBase[K] + RgCtlSize + 16) And (MemL[0:A - 16] = HeapMagicUsed) Then
+    ArSize := MemL[0:A - 12] - 16;
 End;
 
 { fin du processus Pid : ses arenes (grands blocs, rendus par l'appelant) }
@@ -12541,6 +12918,7 @@ Var K : LongInt;
 Begin
   For K := 0 To MaxAr - 1 Do
     If (ArBase[K] <> 0) And (ArOwner[K] = Pid) Then ArBase[K] := 0;
+  ArSort;
   KUse[Pid] := 0;
 End;
 

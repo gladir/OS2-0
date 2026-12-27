@@ -60,7 +60,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>		
 		<tr>
 			<td><b>CMD.PAS</b></td>
-			<td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2. Nouveau : complétion des noms par Tab et Maj+Tab, DEL et ERASE avec masques, paramètres entre guillemets ; voir <a href="Commandes#complétion-des-noms-par-tab-dans-cmdexe-nouveau">Complétion par Tab</a>. Nouveau (demandes 233 et 234) : commandes ALIAS, UNALIAS (alias prédéfinis EXCEL, WORD, .., ...) et HISTORY, comme 4DOS ; voir <a href="Commandes#commandes-alias-unalias-et-history-de-cmdexe-nouveau-demandes-233-et-234">ALIAS, UNALIAS et HISTORY</a>. Nouveau (demandes 294 à 297) : commandes DESCRIBE (descriptions des fichiers dans DESCRIPT.ION, affichées par DIR), COLOR, BEEP et CTTY (COM1 / CON), comme 4DOS ; voir <a href="Commandes#commandes-de-4dos--describe-color-beep-ctty-nouveau-demandes-294-à-297">Commandes de 4DOS</a>.</td>
+			<td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2. Nouveau : complétion des noms par Tab et Maj+Tab, DEL et ERASE avec masques, paramètres entre guillemets ; voir <a href="Commandes#complétion-des-noms-par-tab-dans-cmdexe-nouveau">Complétion par Tab</a>. Nouveau (demandes 233 et 234) : commandes ALIAS, UNALIAS (alias prédéfinis EXCEL, WORD, .., ...) et HISTORY, comme 4DOS ; voir <a href="Commandes#commandes-alias-unalias-et-history-de-cmdexe-nouveau-demandes-233-et-234">ALIAS, UNALIAS et HISTORY</a>. Nouveau (demandes 294 à 297) : commandes DESCRIBE (descriptions des fichiers dans DESCRIPT.ION, affichées par DIR), COLOR, BEEP et CTTY (COM1 / CON), comme 4DOS ; voir <a href="Commandes#commandes-de-4dos--describe-color-beep-ctty-nouveau-demandes-294-à-297">Commandes de 4DOS</a>. Nouveau (demandes 307 à 311) : <code>HISTORY EDIT</code> (l'historique dans l'éditeur EDIT), commandes REBOOT (redémarrage à chaud ou à froid, toujours après confirmation), PUSHD, POPD, DIRS et FREE, comme 4DOS ; voir <a href="Commandes#commandes-de-4dos--history-edit-reboot-pushd-popd-free-nouveau-demandes-307-à-311">Commandes de 4DOS (307 à 311)</a>.</td>
 		</tr>  
 		<tr>
 			<td><b>COMMAND.PAS</b></td>
@@ -388,7 +388,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/VIDPLAY.PAS</b></td>
-			<td>Cette application, Visionneuse vidéo (dossier Multimédia, VIDPLAY.EXE), lit les vidéos MP4, M4V, MOV, 3GP, 3G2, F4V, FLV, AVI, DivX, WMV, ASF et MKV avec le son, synchronisé sur l'horloge de MDM.DLL ; décodeurs H.264, HEVC, MPEG-4 part 2 (XviD, DivX), H.263/Sorenson, WMV1/2, Motion JPEG et VP8, son AAC, MP3, MP2, AC-3, WMA, PCM et ADPCM, repris du Convertisseur de format vidéo ; barre de commande à la MMPM/2, liste de lecture, vues 1x, 2x et ajustée ; exemples dans C:\VIDPLAY.</td>
+			<td>Cette application, Visionneuse vidéo (dossier Multimédia, VIDPLAY.EXE), lit les vidéos MP4, M4V, MOV, 3GP, 3G2, F4V, FLV, AVI, DivX, WMV, ASF et MKV avec le son, synchronisé sur l'horloge de MDM.DLL ; décodeurs H.264, HEVC, MPEG-4 part 2 (XviD, DivX), H.263/Sorenson, WMV1/2, Motion JPEG et VP8, son AAC, MP3, MP2, AC-3, WMA, PCM et ADPCM, repris du Convertisseur de format vidéo ; barre de commande à la MMPM/2, liste de lecture, vues 1x, 2x et ajustée ; exemples dans C:\VIDPLAY. Compilée avec l'optimiseur d'OS2PC (REGVAR, PEEPHOLE, 42 routines Register) ; <code>VIDPLAY /BENCH</code> mesure chaque étape sur COM1 (demande 304).</td>
 		</tr>
 		<tr>
 			<td><b>DBMETER.PAS</b></td>
@@ -400,7 +400,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TV.PAS</b></td>
-			<td>Cette application, Téléviseur (dossier Multimédia, TV.EXE), est un syntoniseur TV aux menus d'OS/2 : modes Antenne (ATSC), Air (NTSC) et Câble (QAM et NTSC), recherche et changement de canal, horaire télé (tables PSIP), enregistrement en .TS maintenant ou programmé, relecture ; pilote de la clé USB Mygica A681B (MaxLinear MxL692) par GAMEPAD.DLL, démultiplexeur MPEG-TS, décodeurs MPEG-2 et AC-3 ; démonstration avec IMAGE/TV/DEMO.TS (C:\TV) sans clé ; mode <code>/TEST</code> sur COM1.</td>
+			<td>Cette application, Téléviseur (dossier Multimédia, TV.EXE), est un syntoniseur TV aux menus d'OS/2 : modes Antenne (ATSC), Air (NTSC) et Câble (QAM et NTSC), recherche et changement de canal, horaire télé (tables PSIP), enregistrement en .TS maintenant ou programmé, relecture ; pilote de la clé USB Mygica A681B (MaxLinear MxL692) par GAMEPAD.DLL, démultiplexeur MPEG-TS, décodeurs MPEG-2 et AC-3 ; démonstration avec IMAGE/TV/DEMO.TS (C:\TV) sans clé ; mode <code>/TEST</code> sur COM1 ; canal local 0.1 « Feu de cheminée » (image et son du feu calculés en direct, toujours en tête de la liste), fenêtre agrandissable et plein écran (F11, Alt+Entrée).</td>
 		</tr>
 		<tr>
 			<td><b>GLOBULE.PAS</b></td>
