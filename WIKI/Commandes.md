@@ -69,6 +69,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>GIT</b></td><td>Zero Git (nouveau) : la commande <code>git</code> de gestion de versions, compatible avec git 2.47 (mêmes commandes, options principales, sorties et format de dépôt <code>.git</code>) ; aide en français ; voir <a href="#commande-git--zero-git-gitpas">Commande GIT</a>.</td></tr>
 	<tr><td><b>GRAFTABL</b></td><td>Cette commande permet d'effectuer le chargement en mémoire conventionnelle d'une table de police de caractères pour les modes graphiques.</td></tr>
 	<tr><td><b>GREP</b></td><td>Cette commande cherche des motifs (expressions régulières de base ou étendues, chaînes fixes) dans des fichiers ou dans l'entrée standard, comme <code>grep</code> d'Unix : portage de la commande GREP de Linux-0 (<code>-i -v -w -x -n -c -l -L -o -r -E -F -e -f -A -B -C -m</code>, <code>--include</code>, <code>--exclude</code>, et <code>/I /V /N /C</code>) ; jokers développés par GREP lui-même, à droite d'un tube (<code>DIR | GREP -i "\.exe$"</code>) ou après <code>&lt;</code>.</td></tr>
+	<tr><td><b>HC</b></td><td>Compilateur d'aide WinHelp 3.x (clone du Microsoft Help Compiler), porté de HC.PAS du dépôt DEV-COOLS (nouveau, demande 272) : projet <code>.HPJ</code> + sources <code>.RTF</code> → fichier <code>.HLP</code> (|SYSTEM, |TOPIC compressé, |CONTEXT, |CTXOMAP, |TTLBTREE) ; <code>HC /DUMP fichier.HLP</code> vérifie un fichier d'aide ; exemples dans <code>C:\HC</code> ; voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">HC et RC</a>.</td></tr>
 	<tr><td><b>HOST</b></td><td>Adresse IP d'un nom (DNS, TCPIP32.DLL).</td></tr>
 	<tr><td><b>IFCONFIG</b></td><td>État et configuration de l'interface réseau lan0 (TCPIP32.DLL).</td></tr>
 	<tr><td><b>IPCONFIG</b></td><td>Cette commande affiche la configuration IP de l'ordinateur, comme IPCONFIG de Windows : adresse, masque et passerelle de lan0 ; <code>/ALL</code> ajoute le nom de l'hôte, la carte, l'adresse physique, le DHCP (serveur, bail) et le DNS ; <code>/RENEW</code> refait la demande DHCP. Elle est portée de Pasdows 95 : IPHLPAPI y est remplacé par TCPIP32.DLL (TCPIPINFO). <code>/RENEW</code> affiche chaque étape du DHCP pendant la demande (TCPIPDHCPLOG) et un diagnostic en cas d'échec.</td></tr>
@@ -101,6 +102,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>PMSHELL</b></td><td>Bureau de Presentation Manager (Workplace Shell), lancé au démarrage par <code>PROTSHELL=</code> ; <code>PMSHELL /?</code> affiche son aide en texte sans ouvrir le bureau (nouveau, demande 211). Voir <a href="Workplace-Shell#pmshell---aide-en-texte-corrigé-demande-211">Workplace Shell</a>.</td></tr>
 	<tr><td><b>POWER</b></td><td>Gestion de l'alimentation, portée de POWER.PAS de MSDOS-0 avec les mêmes paramètres (nouveau, demande 223) : <code>POWER</code> affiche l'état (réglage, économie d'énergie active ou non, temps de repos du processeur, extinction de l'écran, APM, ACPI), <code>POWER ADV:MAX|MIN|REG|STD</code> change le réglage gardé par le noyau, <code>POWER ADV:OFF</code> éteint l'ordinateur. Voir <a href="#commande-power--gestion-de-lalimentation-powerpas">Commande POWER</a>.</td></tr>
 	<tr><td><b>PSCRIPT</b></td><td>Interpréteur de PascalScript en mode console, porté de DEV-COOLS : <code>PSCRIPT script.psc [arguments]</code> ; exemples dans <code>C:\PSCRIPT</code>. Voir <a href="#commande-pscript--interpréteur-pascalscript-pscriptpas">PSCRIPT</a>.</td></tr>
+	<tr><td><b>RC</b></td><td>Compilateur de ressources d'OS/2 <b>et</b> de Windows, porté de RC.PAS du dépôt DEV-COOLS (nouveau, demande 272) : <code>.RC</code> → <code>.RES</code> d'OS/2 (Presentation Manager : ICON, POINTER, BITMAP, FONT, MENU/SUBMENU, DLGTEMPLATE et tous les contrôles de PM, STRINGTABLE, MESSAGETABLE, ACCELTABLE, RCDATA, HELPTABLE...) ou de Windows 16/32 bits ; cible par <code>/OS2</code>, <code>/WIN</code> ou détectée d'après le script ; <code>RC fichier.RC programme.EXE</code> lie les ressources au programme ; <code>RC /DUMP</code> ; exemples dans <code>C:\RC</code> ; voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">HC et RC</a>.</td></tr>
 	<tr><td><b>REPLACE</b></td><td>Cette commande permet de remplacer un fichier. Cette commande est un équivalent du DOS.</td></tr>
 	<tr><td><b>RESTORE</b></td><td>Cette commande permet de restaurer les fichiers sauvegardés par BACKUP, à leur chemin d'origine, depuis des disquettes (demandées une par une, parties recollées) ou une unité de disque dur (/S, /P, /M, /N, /B:, /A:, /E:, /L:).</td></tr>
 	<tr><td><b>RUSTC</b></td><td>Compilateur Rust (commande RUSTC, dossier Developer Kit) écrit en un seul fichier Pascal (RUSTC.PAS, compilé par OS2PC) : édition 2021, propriété et emprunts vérifiés (erreurs E0382, E0502, E0384...), traits, génériques, <code>enum</code> et <code>match</code>, itérateurs, modules, bibliothèque std de base intégrée ; il produit lui-même des exécutables LX pour OS/2 (<code>/T:OS2</code>, par défaut), PE pour Windows (<code>/T:WIN</code>) et MZ pour MS-DOS (<code>/T:DOS</code>) ; exemples dans <code>C:\RUST</code>. Voir <a href="Programmes-Developer-Kit#rustc-compilateur-rust-rustcpas">RUSTC</a>.</td></tr>
@@ -1839,3 +1841,88 @@ Les programmes macOS en mode console (Mach-O 64 bits pour Mac Intel x86-64 ou po
 <img width="640" height="480" alt="Bash : programmes macOS arm64" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MACHO_ARM64_BASH.png" />
 
 <i>Bash : programmes macOS arm64 (classes C++, qsort et bsearch, tube, programme sans libSystem et son code de sortie).</i>
+
+## Commandes HC et RC : aide WinHelp et ressources d'OS/2 et de Windows (HC.PAS et RC.PAS)
+
+<b>Nouveau (demande 272).</b> Les commandes <b>HC</b> et <b>RC</b> du dépôt [DEV-COOLS](https://github.com/gladir/DEV-COOLS) sont portées dans OS2-Zero (un seul fichier chacune, `HC.PAS` et `RC.PAS` à la racine, compilés par OS2PC ; ils se compilent aussi par Free Pascal, `fpc -Mtp HC.PAS` et `fpc -Mtp RC.PAS`, pour Linux). Leurs exemples sont dans `C:\HC` et `C:\RC` ; `HELP HC`, `HELP RC`, `HC /?`, `RC /?` et la Référence des commandes (`VIEW CMDREF HC`, `VIEW CMDREF RC`) les décrivent.
+
+### HC : compilateur d'aide WinHelp
+
+`HC [options] projet[.HPJ]` compile un projet d'aide WinHelp 3.x (clone du Microsoft Help Compiler) : le `.HPJ` (format INI : `[OPTIONS]`, `[FILES]`, `[MAP]`, `[ALIAS]`, `[BITMAPS]`, `[CONFIG]`) cite les sources `.RTF` ; chaque topic finit par `\page`, ses notes de bas de page donnent le contexte (`#`), le titre (`$`) et les mots-clés (`K`). HC écrit `projet.HLP` : fichiers internes |SYSTEM, |TOPIC (compression LZ77 de WinHelp, sauf `/N`), |CONTEXT, |CTXOMAP et |TTLBTREE, dans le répertoire interne en arbre B. Options : `/A /C /E /L /M /N /P /Q /T /V`.
+
+<ul>
+	<li><b>Nouveau :</b> <code>HC /DUMP fichier.HLP</code> vérifie un fichier d'aide (magie 00035F3F, répertoire interne, chaque fichier interne avec sa taille et son CRC-32, CRC-32 du fichier) ; code de sortie 0 si la structure est valide, 1 sinon, 2 si le fichier manque.</li>
+	<li><b>Corrigé :</b> l'en-tête de |SYSTEM était annoncé sur 10 octets alors qu'il en a 12 (Magic, Minor, Major, GenDate, Flags) : le champ « taille utilisée » du fichier interne est juste.</li>
+	<li>Exemple <code>C:\HC\EXEMPLE.HPJ</code> (EXEMPLE.RTF, COMMANDS.RTF) : 2 fichiers RTF, 5 topics, 18 mots-clés, 5 entrées [MAP] résolues, |TOPIC 2053 → 1012 octets, EXEMPLE.HLP de 2395 octets.</li>
+</ul>
+
+<img width="640" height="480" alt="Fenêtre OS/2 : HC /T EXEMPLE.HPJ" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HC_COMPILATION.png" />
+
+<i>Fenêtre OS/2 : <code>HC /T EXEMPLE.HPJ</code> (statistiques de compilation).</i>
+
+<img width="640" height="480" alt="Fenêtre OS/2 : HC /DUMP EXEMPLE.HLP" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HC_DUMP.png" />
+
+<i>Fenêtre OS/2 : <code>HC /DUMP EXEMPLE.HLP</code> (fichiers internes et CRC-32).</i>
+
+### RC : compilateur de ressources d'OS/2 et de Windows
+
+`RC [options] fichier.RC [fichier.RES | programme.EXE]` compile un script de ressources pour **les deux cibles** :
+
+<table>
+	<tr><th>Cible</th><th>Instructions</th><th>Sortie</th></tr>
+	<tr><td><b>OS/2</b> (Presentation Manager)</td><td>ICON, POINTER, BITMAP, FONT, MENU (SUBMENU, MENUITEM, SEPARATOR, <code>MIS_*</code>, <code>MIA_*</code>), DLGTEMPLATE et DIALOG avec tous les contrôles de PM (CONTROL, WINDOW, FRAME, LTEXT, CTEXT, RTEXT, GROUPBOX, PUSHBUTTON, DEFPUSHBUTTON, CHECKBOX, AUTOCHECKBOX, RADIOBUTTON, AUTORADIOBUTTON, ENTRYFIELD, LISTBOX, COMBOBOX, MLE, SPINBUTTON, VALUESET, NOTEBOOK, CONTAINER, SLIDER, ICON...) avec PRESPARAMS et CTLDATA, STRINGTABLE, MESSAGETABLE, ACCELTABLE, RCDATA, RESOURCE, HELPTABLE, HELPSUBTABLE, DLGINCLUDE, CODEPAGE, RCINCLUDE ; les quelque 400 symboles <code>FCF_*</code>, <code>WS_*</code>, <code>FS_*</code>, <code>DT_*</code>, <code>BS_*</code>, <code>ES_*</code>, <code>SS_*</code>, <code>VK_*</code>, <code>DID_*</code>, <code>PP_*</code>, <code>CLR_*</code>... sont connus sans <code>os2.h</code></td><td><code>.RES</code> d'OS/2 (en-tête FF type FF id, drapeaux, taille), lu par le RC d'IBM et lié par RC lui-même</td></tr>
+	<tr><td><b>Windows</b></td><td>MENU/POPUP, DIALOG, DIALOGEX, STRINGTABLE, ACCELERATORS, VERSIONINFO, ICON, CURSOR, BITMAP, RCDATA, MANIFEST, MESSAGETABLE...</td><td><code>.RES</code> 32 bits (<code>-32</code>, par défaut) ou 16 bits de Windows 3.x (<code>-16</code>)</td></tr>
+</table>
+
+<ul>
+	<li><b>Choix de la cible</b> : <code>/OS2</code>, <code>-OS2</code>, <code>-T:OS2</code> ou <code>/WIN</code>, <code>-WIN</code>, <code>-T:WIN</code>. Sans option, RC lit le script et compte les mots propres à chaque système (DLGTEMPLATE, SUBMENU, ACCELTABLE, RCINCLUDE, HELPTABLE, CODEPAGE, PRESPARAMS, <code>MIS_</code>, <code>FCF_</code>, <code>&lt;os2.h&gt;</code>... pour OS/2 ; POPUP, ACCELERATORS, VERSIONINFO, DIALOGEX, CAPTION, STYLE, LANGUAGE, <code>&lt;windows.h&gt;</code>... pour Windows) : OS/2 doit avoir plus de points, sinon la cible est Windows (celle de DEV-COOLS). RC affiche la cible choisie et la raison.</li>
+	<li><b>Options du RC d'OS/2</b> : <code>-r</code> (compiler seulement), <code>-i rep</code> (fichiers inclus), <code>-d sym</code>, <code>-x</code> (ignorer INCLUDE) ; aussi <code>-I</code>, <code>-D sym=val</code>, <code>/u sym</code>, <code>-o nom</code>, <code>/fo nom</code>, <code>-v</code>.</li>
+	<li><b>Préprocesseur</b> : <code>#include</code> ("fichier" ou &lt;fichier&gt;, variable INCLUDE), <code>#define</code>, <code>#undef</code>, <code>#if</code>/<code>#elif</code> (expressions de C, <code>defined</code>), <code>#ifdef</code>, <code>#ifndef</code>, <code>#else</code>, <code>#endif</code>, <code>#pragma code_page</code>, <code>#error</code> ; d'un fichier <code>.H</code> RC ne garde que les <code>#define</code>. <code>os2.h</code> et <code>windows.h</code> n'ont pas besoin d'exister. Chaînes : <code>\n \t \a \b \xHH \ooo</code> et <code>""</code> ; accents en page de codes 850 (<code>\x82</code> é).</li>
+	<li><b>Liaison</b> : <code>RC fichier.RC programme.EXE</code> compile puis lie le <code>.RES</code> au programme produit par OS2PC (section <code>.rsrc</code> du PE, agrandissement des en-têtes si la table des sections est pleine) ; <code>RC fichier.RES programme.EXE</code> lie seulement ; une ancienne section <code>.rsrc</code> est remplacée. <code>WinLoadString</code>, <code>WinLoadMenu</code>, <code>FCF_MENU</code>, <code>FCF_ACCELTABLE</code>, <code>WinDlgBox</code>, <code>WinLoadDlg</code> et <code>DosGetResource</code> trouvent ensuite les ressources (voir <a href="Presentation-Manager#menus-et-dialogues-des-ressources-du-rc-dos2-corrigé-demande-272">Presentation Manager</a>).</li>
+	<li><b>Vérification</b> : <code>RC /DUMP fichier.RES</code> reconnaît les trois formats (OS/2, Windows 16 et 32 bits), liste chaque ressource (type, numéro, langue, drapeaux, taille, CRC-32), donne le CRC-32 du fichier et vérifie la structure (code de sortie 0 valide, 1 anomalie, 2 fichier absent).</li>
+	<li><b>Corrigé</b> (par rapport à DEV-COOLS) : en cible Windows, MENU, DIALOG, ACCELERATORS, STRINGTABLE et VERSIONINFO sont écrits avec leur en-tête de ressource et leur taille (le .RES de DEV-COOLS n'avait que leurs données : il n'était pas lisible) ; pas de bourrage d'alignement dans un .RES 16 bits ; <code>IDOK</code>, <code>IDCANCEL</code>... sont connus ; le préprocesseur, présent mais jamais appelé, est branché ; la variable <code>Continue</code> de l'analyseur, que OS2PC lisait comme l'instruction <code>Continue</code> (boucle sans fin), est renommée.</li>
+</ul>
+
+Exemples dans `C:\RC` : <b>RCDEMO.RC</b> (OS/2 : icône RCDEMO.ICO, menu avec sous-menus, séparateur, coche et <code>MIS_HELP</code>, ACCELTABLE F1, F3, Ctrl+B, Ctrl+R, DLGTEMPLATE « A propos » avec texte, cadre de groupe, case à cocher, boutons radio, zone de saisie, boutons et PRESPARAMS, STRINGTABLE, RCDATA, HELPTABLE et HELPSUBTABLE ; numéros dans RCDEMO.H), <b>RCDEMO.PAS</b> (programme de PM sans menu ni texte : tout vient des ressources) et <b>RCDEMO.EXE</b> (déjà lié par la construction), <b>WINDEMO.RC</b> (Windows : menu POPUP, ACCELERATORS, DIALOG avec STYLE et CAPTION, STRINGTABLE, VERSIONINFO).
+
+```
+CD C:\RC
+RC RCDEMO.RC                     -> RCDEMO.RES (OS/2, cible détectée)
+RC /DUMP RCDEMO.RES
+OS2PC RCDEMO.PAS RCDEMO.EXE
+RC RCDEMO.RC RCDEMO.EXE          -> ressources liées au programme
+RCDEMO
+RC WINDEMO.RC                    -> WINDEMO.RES (Windows 32 bits)
+RC -16 WINDEMO.RC -o WIN16.RES   -> Windows 3.x
+```
+
+Essais (QEMU, disque dur HPFS, console COM1 et Fenêtre OS/2) :
+
+<ul>
+	<li><code>RC RCDEMO.RC</code> : cible OS/2 détectée (34 contre 0), 10 ressources (POINTER 1, DEFAULTICON 22, MENU 1, ACCELTABLE 1, DIALOG 500, RCDATA 1, HELPTABLE 1000, HELPSUBTABLE 1001, STRING 1 et 2), 1659 octets ; <code>RC /DUMP</code> : structure valide, même CRC-32 du fichier que sous Linux (version Free Pascal et version OS2PC <code>-CLINUX32</code>).</li>
+	<li><code>RC WINDEMO.RC</code> (Windows 32 bits, 724 octets) et <code>RC -16 WINDEMO.RC</code> (582 octets) : 5 ressources, structure valide, CRC-32 identiques à ceux de Linux.</li>
+	<li><code>OS2PC RCDEMO.PAS</code> puis <code>RC RCDEMO.RC RCDEMO2.EXE</code> dans OS2-Zero : programme identique octet pour octet (COMP) à RCDEMO.EXE lié par la construction ; RCDEMO affiche le titre, les textes de la STRINGTABLE et le RCDATA, le menu (coches déplacées par Ctrl+B / Ctrl+R), et F1 ouvre le dialogue avec tous ses contrôles.</li>
+	<li>Le .RES d'OS/2 a été vérifié octet par octet contre le format du RC d'IBM (en-têtes, gabarit de menu, DLGTEMPLATE et DLGTITEM, paquets de 16 chaînes, ACCELTABLE). Sur un .RC de Windows sans <code>#define</code> ni ressource à en-tête manquant (RCDATA), les .RES 16 et 32 bits sont identiques à ceux du RC de DEV-COOLS.</li>
+</ul>
+
+<img width="640" height="480" alt="Fenêtre OS/2 : RC RCDEMO.RC RCDEMO.EXE" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RC_LIAISON.png" />
+
+<i>Fenêtre OS/2 : <code>RC RCDEMO.RC RCDEMO.EXE</code> compile les 10 ressources d'OS/2 et les lie au programme (l'ancienne section .rsrc est remplacée).</i>
+
+<img width="640" height="480" alt="Fenêtre OS/2 : RC /DUMP RCDEMO.RES" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RC_DUMP.png" />
+
+<i>Fenêtre OS/2 : <code>RC /DUMP RCDEMO.RES</code>.</i>
+
+<img width="640" height="480" alt="RCDEMO : menu et textes lus dans les ressources" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RC_MENU.png" />
+
+<i>RCDEMO : titre, textes (STRINGTABLE), RCDATA et menu Couleur (Ctrl+R a déplacé la coche) viennent des ressources liées par RC.</i>
+
+<img width="640" height="480" alt="RCDEMO : dialogue A propos (DLGTEMPLATE)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RC_DIALOGUE.png" />
+
+<i>RCDEMO : F1 ouvre le dialogue « A propos » du DLGTEMPLATE 500 (cadre de groupe, case à cocher, boutons radio, zone de saisie ; couleur du bouton Annuler par PRESPARAMS).</i>
+
+<img width="640" height="480" alt="VIEW CMDREF RC" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RC_CMDREF.png" />
+
+<i>Référence des commandes : page RC (<code>VIEW CMDREF RC</code>).</i>
+
+Limites : ASSOCTABLE est reconnu puis ignoré (avertissement) ; les macros de <code>#define</code> à paramètres sont ignorées ; FONT et BITMAP d'OS/2 sont recopiés tels quels (pas de conversion) ; la liaison vise les programmes PE (ceux d'OS2PC), pas les LX ni les NE ; une seule langue par ressource dans le PE. HC compte les mots-clés (<code>K</code>) mais n'écrit pas encore |KWBTREE ni |KWDATA (l'index des mots-clés de WinHelp) ; il ne compile que les projets WinHelp 3.x (pas les .HLP de WinHelp 4 ni les .HHP de HTML Help) et ne remplace pas IPFC (documents .INF d'OS/2).

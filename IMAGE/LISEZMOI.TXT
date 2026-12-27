@@ -9723,3 +9723,38 @@ moins d'une a deux secondes dans QEMU).
   MACHORUN /ARCH:ARM64 programme   MACHORUN /ARCH:X86_64 programme
   OS2PC MACHORUN.PAS                        -> MACHORUN.EXE
 Voir la page Compatibilite et virtualisation du wiki (Programmes macOS).
+
+HC et RC : aide WinHelp et ressources d'OS/2 et de Windows (HC.EXE, RC.EXE)
+---------------------------------------------------------------------------
+Commandes portees de HC.PAS et RC.PAS du depot DEV-COOLS (demande 272),
+un seul fichier chacune, compilees par OS2PC (aussi par Free Pascal).
+HC [options] projet.HPJ compile un projet d'aide WinHelp 3.x (sources
+.RTF, topics finis par \page, notes # $ K) en projet.HLP ; HC /DUMP
+fichier.HLP verifie un fichier d'aide (repertoire interne, CRC-32).
+Exemple : C:\HC\EXEMPLE.HPJ.
+RC compile un script de ressources pour OS/2 OU pour Windows :
+  - OS/2 (Presentation Manager) : ICON, POINTER, BITMAP, FONT, MENU
+    (SUBMENU, MIS_*, MIA_*), DLGTEMPLATE et DIALOG avec tous les
+    controles de PM, PRESPARAMS, CTLDATA, STRINGTABLE, MESSAGETABLE,
+    ACCELTABLE, RCDATA, HELPTABLE, HELPSUBTABLE, CODEPAGE, RCINCLUDE ;
+    symboles FCF_*, WS_*, DT_*, BS_*, ES_*... connus sans os2.h ;
+    options -r, -i, -d, -x du RC d'OS/2 ;
+  - Windows : .RES 32 bits (defaut) ou 16 bits (-16).
+  - cible : /OS2 (-T:OS2) ou /WIN (-T:WIN) ; sans option, RC compte les
+    mots propres a chaque systeme dans le script (DLGTEMPLATE, SUBMENU,
+    FCF_... pour OS/2 ; POPUP, ACCELERATORS, VERSIONINFO... pour
+    Windows) : OS/2 doit l'emporter, sinon Windows.
+  - RC fichier.RC programme.EXE compile et lie les ressources au
+    programme d'OS2PC (WinLoadString, WinLoadMenu, WinDlgBox,
+    FCF_MENU, FCF_ACCELTABLE et DosGetResource les trouvent) ;
+    RC /DUMP fichier.RES liste et verifie un .RES (OS/2, Windows 16/32).
+  - exemples dans C:\RC : RCDEMO.RC, RCDEMO.H, RCDEMO.ICO, RCDEMO.PAS,
+    RCDEMO.EXE (deja lie : menu, touches F1 F3 Ctrl+B Ctrl+R, dialogue
+    A propos, chaines), WINDEMO.RC (Windows).
+PMWIN.DLL lit maintenant les menus et les dialogues du RC d'OS/2
+(en-tete du menu sur un ULONG, FCF_* du cadre d'un dialogue, cadres de
+groupe sous leurs controles).
+  CD C:\RC
+  RC RCDEMO.RC              RC /DUMP RCDEMO.RES
+  RC RCDEMO.RC RCDEMO.EXE   RC -16 WINDEMO.RC
+Voir la page Commandes du wiki (HC et RC).

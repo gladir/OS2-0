@@ -20,6 +20,7 @@ Quelques règles qui comptent pour les programmes : les programmes PM ne sont pa
 - [Neuf pages de codes de plus (turc, grec, hébreu, balte, ukrainien, kazakh, ourdou) (nouveau)](#neuf-pages-de-codes-de-plus-turc-grec-hébreu-balte-ukrainien-kazakh-ourdou-nouveau)
 - [Écritures de l'Inde, thaï et vietnamien (nouveau)](#écritures-de-linde-thaï-et-vietnamien-nouveau)
 - [Page de codes 853 (maltais) (nouveau, demande 162)](#page-de-codes-853-maltais-nouveau-demande-162)
+- [Menus et dialogues des ressources du RC d'OS/2 (corrigé, demande 272)](#menus-et-dialogues-des-ressources-du-rc-dos2-corrigé-demande-272)
 
 ## Bibliothèque PMDRAG.DLL
 
@@ -369,3 +370,17 @@ Ce qui manque (mise en forme minimale) : pas de ligatures ni de conjointes (le v
 Essai (QEMU) : bureau en maltais (« Qattiegħ », « Teknoloġija », « Logħob », « Għodod tan-Netwerk », « Brawżer tal-Web », « Emerġenza »), dossier Logħob (« Ċess », « Ċentopiedi », « Erbgħa f'Ringiela ») et installation en maltais.
 
 <img width="640" height="480" alt="OS2-Zero : bureau en maltais (page 853), dossier Logħob" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUREAU_MT.png" />
+
+## Menus et dialogues des ressources du RC d'OS/2 (corrigé, demande 272)
+
+<b>Corrigé.</b> PMWIN.DLL lit maintenant les menus et les dialogues tels que les écrit le compilateur de ressources d'OS/2 (la commande [RC](Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas), comme le RC d'IBM) : ceux d'un programme dont les ressources ont été liées par `RC fichier.RC programme.EXE`, et ceux des programmes LX d'OS/2 d'origine.
+
+<ul>
+	<li><b>Menu</b> (<code>WinLoadMenu</code>, <code>FCF_MENU</code>) : le gabarit du RC commence par un ULONG (taille), la page de codes, la classe 4 et le nombre d'éléments ; <code>ParseMenu</code> le reconnaît (les deux formes déjà lues, celle des programmes d'OS2-Zero et la version 1, restent lues comme avant) et y lit le texte de tout élément qui n'est pas <code>MIS_SEPARATOR</code>.</li>
+	<li><b>Cadre d'un dialogue</b> (<code>WinLoadDlg</code>, <code>WinDlgBox</code>) : dans un modèle du RC, les données du cadre (DIALOG, FRAME) sont les <code>FCF_*</code> sur 4 octets ; <code>DlgCreate</code> en fait le FRAMECDATA (cb 10, flCreateFlags) qu'attend le cadre : barre de titre, menu système et bordure apparaissent.</li>
+	<li><b>Cadres de groupe</b> : un modèle du RC donne le <code>GROUPBOX</code> avant les contrôles qu'il entoure ; une fois le dialogue créé, les cadres de groupe passent sous leurs frères (ils cachaient les cases à cocher, boutons radio et zones de saisie).</li>
+</ul>
+
+Essai (QEMU) : RCDEMO (exemple de C:\RC, compilé par OS2PC, ressources liées par RC) : titre, menu, coches, touches F1, F3, Ctrl+B et Ctrl+R, dialogue « A propos » avec tous ses contrôles. Voir la capture de la [commande RC](Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas).
+
+<img width="640" height="480" alt="RCDEMO : dialogue lu dans les ressources (DLGTEMPLATE compilé par RC)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RC_DIALOGUE.png" />
