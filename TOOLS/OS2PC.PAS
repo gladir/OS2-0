@@ -10020,6 +10020,34 @@ Begin
       SymAdd := Dup;
       Exit;
     End
+    { constante predefinie (Crt, Dos : MONO, READONLY, BW40, CO80, BLACK..
+      WHITE, BLINK, HIDDEN, ARCHIVE, ANYFILE, FMINPUT...) redeclaree au niveau
+      global par le programme comme variable, constante (chaine, reel,
+      constante typee) ou routine : la declaration du programme la remplace,
+      comme en Turbo Pascal et en Free Pascal ou l identificateur du
+      programme cache celui de l unite. Avant, le symbole restait la
+      constante (avertissement "symbole deja defini") : l affectation
+      allait au stockage de la variable mais la lecture rendait la valeur
+      de la constante (Var Mono : Boolean ; Mono := False ; If Mono... etait
+      vrai : ecran gris de HTOP en SSH), une constante chaine Hidden = 'x'
+      valait 0, une variable Archive : String[10] plantait le programme.
+      Les locales et les parametres n etaient pas touches (nouveau
+      symbole dans leur portee). }
+    Else If (SymTab^[Dup]^.Kind = SK_CONST) And (Dup < PredefSymEnd) And
+            (Kind In [SK_VAR, SK_CONST, SK_PROC, SK_FUNC]) Then
+    Begin
+      SymTab^[Dup]^.MangledName := SymMangle(Up, Kind);
+      SymTab^[Dup]^.Kind        := Kind;
+      SymTab^[Dup]^.TypeIdx     := TIdx;
+      SymTab^[Dup]^.Offset      := 0;
+      SymTab^[Dup]^.ParamCount  := 0;
+      SymTab^[Dup]^.IsExternal  := False;
+      SymTab^[Dup]^.IsGlobal    := (CurScopeLevel = 0);
+      SymTab^[Dup]^.UnitName    := '';
+      SymTab^[Dup]^.ImmVal      := 0; SymTab^[Dup]^.Imm64 := False; SymTab^[Dup]^.ImmHi := 0;
+      SymAdd := Dup;
+      Exit;
+    End
     { sous-programme imbrique dans un autre : il n est visible que dans la
       routine englobante ; un symbole du meme nom declare ailleurs (variable
       globale, autre routine, autre sous-programme imbrique) en est un

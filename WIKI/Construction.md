@@ -84,6 +84,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : MonsterBook compilé pour MS-DOS dans OS2-Zero, gestionnaire de recouvrements (nouveau, demande 255)](#os2pc--monsterbook-compilé-pour-ms-dos-dans-os2-zero-gestionnaire-de-recouvrements-nouveau-demande-255)
 - [OS2PC : code 8086 plus compact pour la cible -CD (nouveau, demande 265)](#os2pc--code-8086-plus-compact-pour-la-cible--cd-nouveau-demande-265)
 - [OS2PC : variable Continue et ordre de l'affectation P^[I].C := F(...) (corrigé)](#os2pc--variable-continue-et-ordre-de-laffectation-pic--f-corrigé)
+- [OS2PC : variable globale du nom d'une constante prédéfinie (corrigé)](#os2pc--variable-globale-du-nom-dune-constante-prédéfinie-corrigé)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -1172,6 +1173,23 @@ Deux défauts d'OS2PC (code 32 bits : cibles OS/2, Windows, Linux...) relevés p
 </ul>
 
 Un autre écart relevé en passant n'est pas corrigé : `WriteLn` d'un champ `LongInt` lu par un transtypage (`PArr(G)^[3].I`) affiche la valeur sans signe (4294967295 au lieu de -1).
+
+## OS2PC : variable globale du nom d'une constante prédéfinie (corrigé)
+
+Défaut relevé pendant l'écriture de HTOP (demande 273) et corrigé dans `TOOLS/OS2PC.PAS` (`SymAdd`). OS2PC connaît d'avance les constantes des unités Crt, Dos et Graph (`MONO`, `BW40`, `CO80`, `BLACK` à `WHITE`, `BLINK`, `READONLY`, `HIDDEN`, `ARCHIVE`, `ANYFILE`, `FMINPUT`, `SOLIDFILL`, `CENTERLN`...). Quand un programme déclarait <b>au niveau global</b> une variable, une constante ou une routine du même nom, OS2PC gardait la constante (avertissement « symbole déjà défini ») : l'affectation allait bien au stockage de la variable, mais sa lecture rendait la valeur de la constante. En Turbo Pascal et en Free Pascal, l'identificateur déclaré par le programme cache celui de l'unité ; c'est maintenant aussi le cas avec OS2PC. Les variables locales et les paramètres n'étaient pas touchés, et la cible MS-DOS 16 bits (`-CD`) non plus.
+
+Exemples de ce qui se passait :
+<ul>
+	<li><code>Var Mono : Boolean;</code> puis <code>Mono := False; If Mono Then ...</code> : la condition était vraie (écran tout gris de HTOP en SSH ; HTOP avait renommé ses variables <code>MonoOn</code>, <code>RoMode</code>...).</li>
+	<li><code>Const Hidden = 'cache';</code> valait 0 ; une variable <code>Archive : String[10]</code> plantait le programme (erreur 216).</li>
+	<li>Alunissage (LUNAR) : <code>Blink := 1 - Blink</code> partait de 128, les balises des pistes ne clignotaient jamais ; elles clignotent maintenant (vérifié dans QEMU, deux captures à 1,5 s d'écart).</li>
+	<li>Cartographium : le tableau global <code>Hidden</code> (couches cachées) était lu comme la constante 2.</li>
+	<li>VIOCALLS.DLL : la variable <code>Blink</code> (clignotement ou fond intense lu sur la carte VGA au démarrage, changé par <code>VioSetState</code>) était lue comme 128 ; le retour au mode texte après un mode graphique et la remise à zéro de la palette mettaient donc toujours le « fond intense ». Ils remettent maintenant l'état mémorisé.</li>
+</ul>
+
+<b>Vérifié.</b> Programmes d'essai (variables globales booléennes, entières, chaîne, tableau et réel, constantes entière, chaîne et typée, type énuméré, locales et paramètres du même nom) : même sortie que Free Pascal avec <code>-CLINUX</code> ; même sortie avec <code>-CD</code> dans DOSBox, avant comme après. Les 426 programmes de la racine, de `APPS/` et de `DLL/` compilés avec l'ancien et le nouvel OS2PC : mêmes codes de retour, 416 exécutables identiques ; 8 changent et déclarent tous un de ces noms (Cartographium, ChemDraw, Compteur Geiger, client SSH, VIOCALLS, Pendu, Alunissage, Monopoly) ; les ROM maison du C64 et de l'Apple II, compilées avec leur propre cible (<code>-CC64ROM</code>, <code>-CAPPLEIIROM</code>), restent identiques octet pour octet. Dans QEMU : bureau, VIOCALLS et Alunissage recompilés. Les renommages de HTOP ne sont plus nécessaires mais restent en place.
+
+Écart relevé en passant, non corrigé : `SizeOf` d'une variable `String[10]` vaut 256 dans la cible 32 bits (11 avec Free Pascal et avec `-CD`).
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

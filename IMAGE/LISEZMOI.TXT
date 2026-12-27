@@ -10217,3 +10217,11 @@ SASS /? et VIEW CMDREF SASS ouvre sa page dans la Reference des
 commandes. North Commander ouvre un .SCS ou un .SCSS avec SASS (le CSS
 est ecrit a cote) ; l'Explorateur l'ouvre dans le Bloc-notes.
 Voir la page Commandes du wiki (SASS).
+
+OS2PC : variable du nom d'une constante predefinie
+--------------------------------------------------
+Une variable, une constante ou une routine globale du programme qui porte
+le nom d'une constante predefinie (Mono, ReadOnly, Black, Blink, Hidden,
+Archive, AnyFile...) cache maintenant cette constante, comme en Turbo
+Pascal : avant, sa lecture rendait la valeur de la constante. Les balises
+des pistes d'Alunissage clignotent de nouveau.
