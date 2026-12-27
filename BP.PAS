@@ -588,6 +588,9 @@ Var
   RunParams : String;
   LastOk, LastMap : Boolean;
   LastSrc, LastExe : String;
+  LastOvr : String;      { fichier de recouvrement (-CD, unites $O) de la
+                           derniere compilation, '' s il n y en a pas }
+  LastOvrSize : LongInt; { sa taille en octets }
   LastLines, LastCode, LastData, LastSize, LastErrs, LastWarns, LastImports, LastTime : LongInt;
   LastTarget : LongInt;
   LastErrText : String;
@@ -8138,8 +8141,15 @@ Begin
   End
   Else If Pos('Recouvrements : ', S) = 1 Then
   Begin
-    { -CD : unites en recouvrement ($O), ecrites dans le fichier .OVR }
+    { -CD : unites en recouvrement ($O), ecrites dans le fichier .OVR ;
+      "Recouvrements : C:\DIR\MB.OVR (109 segments, 1831092 octets, ...)"
+      donne le nom et la taille montres par Compiler -> Information }
     MsgAdd(Trim(S), '', -1, -1);
+    If Pos(' (', S) > 17 Then
+    Begin
+      LastOvr := Copy(S, 17, Pos(' (', S) - 17);
+      LastOvrSize := NumAfter(S, 'segments, ');
+    End;
   End
   Else If (Pos(' octets de code, ', S) > 0) And (Pos('unites du source)', S) > 0) Then
   Begin
@@ -8200,6 +8210,7 @@ Begin
   Args := CompilerArgs(ForDebug);
   LastSrc := Src; LastExe := Exe; LastTarget := TargetKind;
   LastLines := 0; LastCode := 0; LastData := 0; LastImports := 0; LastSize := 0;
+  LastOvr := ''; LastOvrSize := 0;
   LastErrs := 0; LastWarns := 0; LastOk := False;
   LastErrText := ''; LastErrLine := -1; LastErrCol := -1; LastErrFile := '';
   LastMap := ForDebug Or (MapKind > 0);
@@ -8273,6 +8284,15 @@ Begin
     Inc(LastErrs);
   End;
   If LastOk And (LastSize <= 0) Then LastSize := FileSizeOf(Exe);
+  { recouvrement : seulement s il a ete ecrit par cette compilation (un
+    ancien .OVR reste sur le disque n est pas montre) ; taille relue }
+  If Not LastOk Then LastOvr := '';
+  If (LastOvr <> '') And (FileSizeOf(LastOvr) > 0) Then LastOvrSize := FileSizeOf(LastOvr);
+  If TestMode And LastOk Then
+  Begin
+    If LastOvr <> '' Then Log('Recouvrement : ' + NameOf(LastOvr) + ', ' + IStr(LastOvrSize) + ' octets')
+    Else Log('Recouvrement : absent');
+  End;
   If LastOk And DestMemory Then
   Begin
     K := 0;
@@ -19680,7 +19700,7 @@ End;
 Procedure InfoDlg;
 Var Y : LongInt; S : String;
 Begin
-  DlgBegin(62, 20, 'Informations', 'CMD_INFO');
+  DlgBegin(62, 21, 'Informations', 'CMD_INFO');
   Y := 2;
   If LastSrc = '' Then
   Begin
@@ -19697,6 +19717,10 @@ Begin
     Dummy := AddStatic(3, Y, 'Lignes       : ' + IStr(MaxI(0, LastLines - DirOffset))); Inc(Y);
     Dummy := AddStatic(3, Y, 'Taille       : ' + IStr(LastSize) + ' octets (code ' + IStr(LastCode) + ', donn^ees ' +
                              IStr(LastData) + ')'); Inc(Y);
+    If LastOvr <> '' Then
+      Dummy := AddStatic(3, Y, 'Recouvrement : ' + NameOf(LastOvr) + ', ' + IStr(LastOvrSize) + ' octets')
+    Else Dummy := AddStatic(3, Y, 'Recouvrement : absent');
+    Inc(Y);
     Dummy := AddStatic(3, Y, 'Importations : ' + IStr(LastImports)); Inc(Y);
     Dummy := AddStatic(3, Y, 'Dur^ee        : ' + IStr(LastTime Div 1000) + ',' + Copy(IStr(1000 + LastTime Mod 1000), 2, 2) + ' s'); Inc(Y);
     Dummy := AddStatic(3, Y, 'Avertissements : ' + IStr(LastWarns)); Inc(Y);
@@ -19708,7 +19732,7 @@ Begin
   If BReady Then
     Dummy := AddStatic(3, Y, 'Navigateur  : ' + IStr(BNFile - 1) + ' fichiers, ' + IStr(BNSym) + ' symboles, ' +
                              IStr(BNRef) + ' r^ef^erences');
-  Dummy := AddButton(25, 17, 12, '  ~O~K  ', cmOK, True);
+  Dummy := AddButton(25, 18, 12, '  ~O~K  ', cmOK, True);
   Dummy := DlgExec;
   DlgEnd;
 End;
