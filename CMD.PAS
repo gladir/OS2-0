@@ -46,6 +46,15 @@ Uses Crt,DOS;
    BEEP        son du haut-parleur du PC, comme 4DOS (demande 296)
    CTTY        console de l'interpreteur sur COM1 (CTTY COM1) ou retour a
                l'ecran (CTTY CON) (demande 297)
+   HISTORY EDIT l'historique dans l'editeur EDIT (demande 307)
+   REBOOT      redemarrer l'ordinateur, a chaud ou a froid (/C), toujours
+               apres confirmation, comme 4DOS (demande 308)
+   PUSHD       empiler l'unite et le repertoire courants (et en changer),
+               comme 4DOS (demande 309)
+   POPD        revenir au repertoire du sommet de la pile ; POPD * la vide
+               (demande 310) ; DIRS affiche la pile
+   FREE        espace total, utilise et libre des unites, comme 4DOS
+               (demande 311)
   FOR %%v IN (groupe) DO commande : le groupe est une liste de mots
   (separes par des espaces, des virgules ou des points-virgules) ; un mot
   avec * ou ? donne les fichiers qui lui correspondent (avec le chemin
@@ -72,7 +81,7 @@ Uses Crt,DOS;
   %ERRORLEVEL% (s'il n'y a pas de variable de ce nom) est le code de
   retour du dernier programme, lu au moment ou la commande s'execute. }
 Const
- CommandList:Array[0..54]of String[11]=(
+ CommandList:Array[0..59]of String[11]=(
   'BREAK','CALL','CD','CHCP','CHDIR','CLS','COPY','CTTY','DEL','DELETE',
   'DIR','ECHO','ERA','ERASE','EXIT','FOR','HELP','IF','LOADHIGH','MD','MKDIR',
   'PATH','PAUSE','PROMPT','RD','REM','REN','RENAME','RMDIR','SET',
@@ -80,7 +89,9 @@ Const
   'CODEPAGE','DETACH','DPATH','DUMPPROCESS','ENDLOCAL','EXTPROC','SETLOCAL',
   'GOTO','LIBPATH','LH','TRACE',
   'ALIAS','UNALIAS','HISTORY',
-  'DESCRIBE','COLOR','BEEP'
+  'DESCRIBE','COLOR','BEEP',
+  { demandes 308 a 311 }
+  'REBOOT','PUSHD','POPD','DIRS','FREE'
  );
 
 { Demande 236 : ensembles de caracteres en constantes typees. OS2PC
@@ -4051,6 +4062,9 @@ Begin
  KTaskCtl(98,-2,LongInt(@B),0);
 End;
 
+{ demande 307 : HISTORY EDIT, plus bas (avec les commandes de 4DOS) }
+Procedure HistEditCommand;Forward;
+
 Procedure HistoryCommand;
 Var
  P,F,L:String;
@@ -4066,14 +4080,21 @@ Begin
   WriteLn('        commandes (celui des fl'#138'ches haut et bas, 64 lignes).');
   WriteLn;
   WriteLn('Syntaxe : HISTORY [/A commande] [/F] [/P] [/R fichier]');
+  WriteLn('          HISTORY EDIT');
   WriteLn;
   WriteLn('  /A commande  Ajouter la commande '#133' l''historique.');
   WriteLn('  /F           Effacer l''historique.');
   WriteLn('  /P           Pause apr'#138's chaque page de la liste.');
   WriteLn('  /R fichier   Ajouter les commandes du fichier (une par ligne).');
+  WriteLn('  EDIT         Ouvrir l''historique dans l'''#130'diteur EDIT (document sans nom).');
   WriteLn;
   WriteLn('Sans /A, /F ni /R, la liste est affich'#130'e (la plus ancienne en premier) ;');
   WriteLn('HISTORY > fichier la garde, HISTORY /R fichier la reprend.');
+  Exit;
+ End;
+  { demande 307 : HISTORY EDIT }
+ If StrToUpper(TrimR(P))='EDIT'Then Begin
+  HistEditCommand;
   Exit;
  End;
  Pause:=False;Act:=False;
@@ -5009,6 +5030,514 @@ End;
 
 Procedure UnknownCommand;Forward;
 
+{ =====================================================================
+  Demandes 307 a 311 : HISTORY EDIT, et les commandes REBOOT, PUSHD,
+  POPD (avec DIRS) et FREE de 4DOS
+  ===================================================================== }
+{$IFDEF OS2PC}
+Function DosShutdown(Reserved:LongInt):LongInt; External 'DOSCALLS';
+Function KDiskCtl(Op,P1,P2:LongInt):LongInt; External 'DOSCALLS' Name 'KrnDiskCtl';
+Function GetDiskFreeSpaceA(PRoot,PSpc,PBps,PFree,PTotal:LongInt):LongInt; External 'DOSCALLS';
+{$ELSE}
+Function DosShutdown(Reserved:LongInt):LongInt;Begin DosShutdown:=0;End;
+Function KDiskCtl(Op,P1,P2:LongInt):LongInt;Begin KDiskCtl:=0;End;
+{$ENDIF}
+
+{ texte selon la langue (SET LANGUAGE=EN : anglais ; francais sinon) }
+Function Tr2(Const Fr,En:String):String;Begin
+ If Language=_English Then Tr2:=En
+                      Else Tr2:=Fr;
+End;
+
+{ --- HISTORY EDIT (demande 307) ---
+  L'historique de l'editeur de ligne du noyau (KrnTaskCtl 98, celui que
+  HISTORY affiche) est ecrit dans un fichier temporaire, HISTEDIT.TMP du
+  repertoire de %TEMP% (sinon %TMP%, sinon C:\, comme les fichiers des
+  tubes), qui devient l'entree standard d'EDIT (StdInOpen :
+  SetStdHandle(-10), heritee par le programme lance). EDIT, lance sans
+  nom de fichier avec l'entree standard redirigee, ouvre le texte dans un
+  document sans nom (SANSNOM1, demande 293 : c'est le chemin deja essaye
+  de HISTORY | EDIT, sans fichier de tube partage avec une autre
+  commande). Le clavier et la souris restent ceux de la session : EDIT
+  les lit par KBDCALLS et MOUCALLS, pas par l'entree standard ; il
+  s'ouvre donc en plein ecran dans une session plein ecran, dans la
+  fenetre dans une Fenetre OS/2, et dans le terminal (console serie COM1,
+  SSH), ou le noyau traduit l'ecran de la session en sequences ANSI. A la
+  sortie d'EDIT, l'entree standard revient au clavier et le fichier
+  temporaire est supprime (StdInClose) ; le texte modifie se garde par
+  Fichier -> Sauvegarde sous (un nom est demande). }
+Procedure HistEditCommand;
+Var
+ Tmp:String;
+ T:Text;
+ F:File;
+ Opened:Boolean;
+ I,N:LongInt;
+ E:Integer;
+Begin
+  { meme repertoire que les fichiers des tubes (PipeName) }
+ Tmp:=PipeName(1);
+ Tmp:=Copy(Tmp,1,Length(Tmp)-Length('COMMAND.TMP'))+'HISTEDIT.TMP';
+ Assign(T,Tmp);
+ {$I-}Rewrite(T);{$I+}
+ E:=IoResult;
+ If E<>0Then Begin
+  WriteLn('HISTORY EDIT : impossible de cr'#130'er ',Tmp,' : ',GetErrorMessage(E));
+  ErrorLevel:=1;Inc(LevelSet);
+  Exit;
+ End;
+ N:=KTaskCtl(98,-1,0,0);
+ For I:=0 to N-1 do WriteLn(T,HistLine(I));
+ {$I-}Close(T);{$I+}
+ E:=IoResult;
+ If E<>0Then Begin
+  WriteLn('HISTORY EDIT : erreur d'''#130'criture dans ',Tmp,' : ',GetErrorMessage(E));
+  {$I-}Erase(T);{$I+}
+  If IoResult<>0Then;
+  ErrorLevel:=1;Inc(LevelSet);
+  Exit;
+ End;
+ StdInOpen(Tmp,F,Opened);
+ CurrCommand:='EDIT';
+ ParamList:='';
+ UnknownCommand;
+ StdInClose(Tmp,F,Opened);
+End;
+
+{ --- REBOOT [/C] [/V] [/M] [/S] (demande 308) ---
+  Redemarre l'ordinateur, comme REBOOT de 4DOS, mais demande TOUJOURS
+  confirmation (O/N ; Y aussi, pour l'anglais), avec ou sans /V : toute
+  autre reponse (N, Echap, Entree...) annule, retour a l'invite avec
+  ERRORLEVEL 1. La reponse est une touche du clavier de la session (ou
+  du terminal : console serie, SSH), jamais lue dans l'entree standard
+  redirigee (ECHO O | REBOOT ne redemarre pas sans qu'on reponde).
+  Apres l'accord, le meme chemin que SHUTDOWN /R et le bouton Arret du
+  bureau : DosShutdown(0) ecrit les fichiers ouverts du processus,
+  KrnDiskCtl 8 vide les tampons de tous les volumes (caches des FSD),
+  puis KrnDiskCtl 9 (vide encore, attend la fin de la sortie serie, puis
+  impulsion de remise a zero du controleur du clavier, commande FEh, et
+  en dernier recours remise a zero du processeur par une IDT vide).
+   - a chaud (par defaut) : comme 4DOS, le mot 1234h est ecrit a
+     0040h:0072h (drapeau de redemarrage du BIOS) : le BIOS saute le test
+     de la memoire ;
+   - a froid (/C) : le drapeau est mis a 0 : le BIOS refait tout son
+     autotest (POST). Sous QEMU, les deux donnent une remise a zero
+     complete de la machine.
+  /V : confirmation (toujours faite dans OS2-Zero ; accepte pour les
+  fichiers de commandes de 4DOS). /M (4DOS 7.96 : desactiver la
+  surveillance) : OS2-Zero n'a pas de surveillance materielle (chien de
+  garde) a arreter avant de redemarrer : accepte et sans effet. /S
+  (4DOS 7.96 : suspendre l'alimentation) : OS2-Zero n'a pas de mise en
+  veille (pas d'APM ni d'etat ACPI S3, voir POWER) : message, ERRORLEVEL
+  1, rien n'est redemarre (SHUTDOWN /S ou POWER ADV:OFF eteignent). }
+Procedure RebootCommand;
+Var
+ S,U:String;
+ K,I:LongInt;
+ Cold,Suspend,Watch,Bad:Boolean;
+ C:Char;
+Begin
+ Cold:=False;Suspend:=False;Watch:=False;Bad:=False;
+ K:=1;
+ Repeat
+  S:=ExtractParam(K);
+  If S<>''Then Begin
+   U:=StrToUpper(S);
+   If U='/?'Then Begin
+    WriteLn('REBOOT   Cette commande permet d''effectuer un red'#130'marrage de l''ordinateur');
+    WriteLn('         '#133' chaud ou '#133' froid, comme 4DOS.');
+    WriteLn;
+    WriteLn('Syntaxe : REBOOT [/C] [/V] [/M] [/S]');
+    WriteLn;
+    WriteLn('  /C  Red'#130'marrage '#133' froid (le BIOS refait son autotest) ; '#133' chaud par d'#130'faut.');
+    WriteLn('  /V  Demander confirmation (OS2-Zero la demande toujours).');
+    WriteLn('  /M  D'#130'sactiver la surveillance (sans effet : OS2-Zero n''en a pas).');
+    WriteLn('  /S  Suspendre l''alimentation (non disponible : pas de mise en veille).');
+    WriteLn;
+    WriteLn('Une confirmation (O/N) est toujours demand'#130'e ; les fichiers et les tampons');
+    WriteLn('des disques sont '#130'crits avant le red'#130'marrage. Autre r'#130'ponse que O : annul'#130'.');
+    Exit;
+   End;
+    { /C/V : plusieurs options collees }
+   I:=1;
+   While I<=Length(U)do Begin
+    If(U[I]='/')and(I<Length(U))Then Begin
+     Case U[I+1]of
+      'C':Cold:=True;
+      'V':;
+      'M':Watch:=True;
+      'S':Suspend:=True;
+      Else Bad:=True;
+     End;
+     Inc(I,2);
+    End
+     Else
+    Begin
+     Bad:=True;
+     Inc(I);
+    End;
+   End;
+   If(Bad)Then Begin
+    WriteLn('REBOOT : param'#138'tre invalide : ',S);
+    WriteLn('Syntaxe : REBOOT [/C] [/V] [/M] [/S]');
+    ErrorLevel:=1;Inc(LevelSet);
+    Exit;
+   End;
+   Inc(K);
+  End;
+ Until S='';
+ If(Suspend)Then Begin
+  WriteLn(Tr2('REBOOT /S : OS2-Zero ne sait pas suspendre l''alimentation (pas de mise en',
+              'REBOOT /S: OS2-Zero cannot suspend the power (no sleep mode: no APM'));
+  WriteLn(Tr2('veille : ni APM ni '#130'tat ACPI S3). SHUTDOWN /S ou POWER ADV:OFF '#130'teignent.',
+              'nor ACPI S3 state). SHUTDOWN /S or POWER ADV:OFF turn the computer off.'));
+  ErrorLevel:=1;Inc(LevelSet);
+  Exit;
+ End;
+ If(Cold)Then Write(Tr2('Confirmer le red'#130'marrage '#133' froid du syst'#138'me (O/N) ? ',
+                        'Confirm system cold reboot (Y/N)? '))
+         Else Write(Tr2('Confirmer le red'#130'marrage du syst'#138'me (O/N) ? ',
+                        'Confirm system reboot (Y/N)? '));
+ C:=ReadKey;
+ If C=#0Then Begin
+  C:=ReadKey;
+  C:='N';
+ End;
+ If C>=' 'Then WriteLn(C)
+          Else WriteLn;
+ If Not((C='O')or(C='o')or(C='Y')or(C='y'))Then Begin
+  WriteLn(Tr2('Red'#130'marrage annul'#130'.','Reboot cancelled.'));
+  ErrorLevel:=1;Inc(LevelSet);
+  Exit;
+ End;
+ If(Watch)Then WriteLn(Tr2('/M : aucune surveillance '#133' d'#130'sactiver.','/M: no monitoring to disable.'));
+ WriteLn(Tr2(#144'criture des fichiers sur les disques...','Writing files to the disks...'));
+ DosShutdown(0);
+ KDiskCtl(8,0,0);
+ {$IFDEF OS2PC}
+   { drapeau de redemarrage du BIOS (0040h:0072h) : 1234h a chaud, 0 a
+     froid ; la premiere page de 4 Mo est en identite dans tous les
+     processus (le noyau y lit lui-meme 0040h:0000h) }
+  If(Cold)Then MemW[0:$472]:=0
+          Else MemW[0:$472]:=$1234;
+ {$ENDIF}
+ If(Cold)Then WriteLn(Tr2('Red'#130'marrage '#133' froid...','Cold reboot...'))
+         Else WriteLn(Tr2('Red'#130'marrage...','Rebooting...'));
+ Delay(300);
+ KDiskCtl(9,0,0);
+  { ne revient pas, sauf noyau sans KrnDiskCtl 9 }
+ WriteLn(Tr2('REBOOT : le red'#130'marrage a '#130'chou'#130' ; appuyez sur Ctrl+Alt+Suppr.',
+             'REBOOT: the reboot failed; press Ctrl+Alt+Del.'));
+ ErrorLevel:=1;Inc(LevelSet);
+End;
+
+{ --- PUSHD [chemin], POPD [*], DIRS (demandes 309 et 310) ---
+  Pile des repertoires de l'interpreteur (comme 4DOS : propre a ce
+  CMD.EXE, 32 entrees ; un CMD enfant a la sienne) ; chaque entree est
+  l'unite et le repertoire complets (GetDir).
+   - PUSHD : empile l'unite et le repertoire courants ; avec un chemin
+     (C:\REP, D:, ..), change aussi d'unite et de repertoire ; chemin
+     introuvable : message, ERRORLEVEL 1, rien n'est empile.
+   - POPD : retourne a l'unite et au repertoire du sommet de la pile et
+     le retire ; pile vide : message, ERRORLEVEL 1 ; repertoire disparu :
+     message, ERRORLEVEL 1 (l'entree est retiree). POPD * vide la pile
+     sans changer de repertoire.
+   - DIRS : la pile, le sommet (le prochain POPD) en premier. }
+Const
+ MaxPdStk=32;
+Var
+ PdStkN:LongInt;
+ PdStk:Array[1..MaxPdStk]of String;
+
+{ aller a l'unite et au repertoire P (D: seul : le repertoire courant de
+  l'unite D) ; 0 ou le code d'erreur }
+Function GoDrvDir(P:String):Word;
+Var
+ D:String;
+ E:Word;
+Begin
+ If(Length(P)=2)and(P[2]=':')and(P[1]in CsLetter)Then Begin
+  {$I-}GetDir(Ord(UpCase(P[1]))-64,D);{$I+}
+  E:=IoResult;
+  If(E<>0)or(D='')Then D:=P+'\';
+  P:=D;
+ End;
+ {$I-}ChDir(P);{$I+}
+ GoDrvDir:=IoResult;
+End;
+
+Procedure PushdCommand;
+Var
+ S,Cur:String;
+ E:Word;
+Begin
+ S:=ExtractParam(1);
+ If S='/?'Then Begin
+  WriteLn('PUSHD   Cette commande permet de sauvegarder dans la pile l''unit'#130' de disque et');
+  WriteLn('        le r'#130'pertoire courants, pour y revenir ensuite avec POPD, comme 4DOS.');
+  WriteLn;
+  WriteLn('Syntaxe : PUSHD [chemin]');
+  WriteLn;
+  WriteLn('  chemin  Nouvelle unit'#130' de disque et nouveau r'#130'pertoire o'#151' aller (facultatif).');
+  WriteLn;
+  WriteLn('La pile garde 32 r'#130'pertoires ; DIRS l''affiche. Exemple :');
+  WriteLn('  PUSHD D:\OUTILS   (puis POPD pour revenir)');
+  Exit;
+ End;
+ If PdStkN>=MaxPdStk Then Begin
+  WriteLn(Tr2('PUSHD : la pile des r'#130'pertoires est pleine (32).',
+              'PUSHD: directory stack full (32).'));
+  ErrorLevel:=1;Inc(LevelSet);
+  Exit;
+ End;
+ GetDir(0,Cur);
+ If S<>''Then Begin
+  E:=GoDrvDir(S);
+  If E<>0Then Begin
+   WriteLn('PUSHD : ',S,' : ',GetErrorMessage(E));
+   {$I-}ChDir(Cur);{$I+}
+   If IoResult<>0Then;
+   ErrorLevel:=1;Inc(LevelSet);
+   Exit;
+  End;
+ End;
+ Inc(PdStkN);
+ PdStk[PdStkN]:=Cur;
+End;
+
+Procedure PopdCommand;
+Var
+ S,P:String;
+ E:Word;
+Begin
+ S:=ExtractParam(1);
+ If S='/?'Then Begin
+  WriteLn('POPD   Cette commande permet de restituer l''unit'#130' de disque et le r'#130'pertoire');
+  WriteLn('       courants sauvegard'#130's dans la pile par PUSHD, comme 4DOS.');
+  WriteLn;
+  WriteLn('Syntaxe : POPD [*]');
+  WriteLn;
+  WriteLn('  *   Vider compl'#138'tement la pile des r'#130'pertoires sans changer de r'#130'pertoire.');
+  WriteLn;
+  WriteLn('Pile vide : message et ERRORLEVEL 1. DIRS affiche la pile.');
+  Exit;
+ End;
+ If S='*'Then Begin
+  PdStkN:=0;
+  Exit;
+ End;
+ If S<>''Then Begin
+  WriteLn('POPD : param'#138'tre invalide : ',S);
+  ErrorLevel:=1;Inc(LevelSet);
+  Exit;
+ End;
+ If PdStkN<=0Then Begin
+  WriteLn(Tr2('POPD : la pile des r'#130'pertoires est vide.','POPD: directory stack empty.'));
+  ErrorLevel:=1;Inc(LevelSet);
+  Exit;
+ End;
+ P:=PdStk[PdStkN];
+ Dec(PdStkN);
+ E:=GoDrvDir(P);
+ If E<>0Then Begin
+  WriteLn('POPD : ',P,' : ',GetErrorMessage(E));
+  ErrorLevel:=1;Inc(LevelSet);
+ End;
+End;
+
+Procedure DirsCommand;
+Var
+ K:LongInt;
+Begin
+ If ExtractParam(1)='/?'Then Begin
+  WriteLn('DIRS   Cette commande permet d''afficher la pile des r'#130'pertoires de PUSHD,');
+  WriteLn('       comme 4DOS (le prochain r'#130'pertoire de POPD en premier).');
+  WriteLn;
+  WriteLn('Syntaxe : DIRS');
+  Exit;
+ End;
+ If PdStkN<=0Then WriteLn(Tr2('La pile des r'#130'pertoires est vide.','Directory stack empty.'));
+ For K:=PdStkN downto 1 do WriteLn(PdStk[K]);
+End;
+
+{ --- FREE [unite: ...] (demande 311) ---
+  Pour chaque unite (l'unite courante sans parametre), comme FREE de
+  4DOS : le nom du volume et son numero de serie (DosQueryFSInfo niveau
+  2), puis l'espace total, l'espace utilise et l'espace libre en octets
+  (niveau 1 : unites d'allocation totales et libres, secteurs par unite,
+  octets par secteur), avec des separateurs de milliers (espace en
+  francais, virgule en anglais). Les octets sont calcules en base 1000
+  (TBig) : un disque de plus de 2 Go depasse un LongInt. Unite absente ou
+  pas prete (disquette, CD sans disque) : message, ERRORLEVEL 1 (les
+  autres unites sont quand meme affichees). Les nombres viennent de
+  GetDiskFreeSpaceA du noyau, dont le resultat dit si l'unite est prete :
+  DosQueryFSInfo niveau 1 de DOSCALLS ne le regarde pas et rend 0 (fait)
+  avec des valeurs au hasard pour une disquette absente (lecteur A: de
+  QEMU sans disquette). DosQueryFSInfo sert a reconnaitre une lettre sans
+  unite (ERROR_INVALID_DRIVE, 15) et a lire le nom et le numero de serie. }
+Type
+ TBig=Array[0..5]of LongInt;   { base 1000, [0] : les unites }
+
+Procedure BigMul(Var B:TBig;F:LongInt);
+Var
+ K,C,X:LongInt;
+Begin
+  { F <= 2000000 : B[K]*F+C reste sous 2^31 }
+ While(F>2000000)and((F and 1)=0)do Begin
+  BigMul(B,2);
+  F:=F shr 1;
+ End;
+ C:=0;
+ For K:=0 to 5 do Begin
+  X:=B[K]*F+C;
+  B[K]:=X mod 1000;
+  C:=X div 1000;
+ End;
+End;
+
+{ Units unites d'allocation de Spc secteurs de Bps octets, en texte }
+Function BigBytes(Units,Spc,Bps:LongInt):String;
+Var
+ B:TBig;
+ K,Top:LongInt;
+ S,G:String;
+ Sep:Char;
+Begin
+ If Units<0Then Units:=0;
+ For K:=0 to 5 do B[K]:=0;
+ B[0]:=Units mod 1000;
+ B[1]:=(Units div 1000)mod 1000;
+ B[2]:=(Units div 1000000)mod 1000;
+ B[3]:=Units div 1000000000;
+ If Spc>0Then BigMul(B,Spc);
+ If Bps>0Then BigMul(B,Bps);
+ If Language=_English Then Sep:=','
+                      Else Sep:=' ';
+ Top:=0;
+ For K:=5 downto 0 do If(Top=0)and(B[K]<>0)Then Top:=K;
+ Str(B[Top],S);
+ For K:=Top-1 downto 0 do Begin
+  Str(B[K],G);
+  While Length(G)<3 do G:='0'+G;
+  S:=S+Sep+G;
+ End;
+ BigBytes:=S;
+End;
+
+Function Hex4(W:LongInt):String;
+Const
+ HexD:Array[0..15]of Char='0123456789ABCDEF';
+Begin
+ Hex4:=HexD[(W shr 12)and 15]+HexD[(W shr 8)and 15]+HexD[(W shr 4)and 15]+HexD[W and 15];
+End;
+
+{ False : unite absente ou pas prete (message deja ecrit) }
+Function FreeDrive(D:Char):Boolean;
+Var
+ A:Array[0..7]of LongInt;
+ L:Array[0..63]of Byte;
+ R,K,Serial,Spc,Bps:LongInt;
+ Lbl,ST,SU,SF:String;
+ W:Integer;
+ Root:Array[0..3]of Char;
+Begin
+ FreeDrive:=False;
+ For K:=0 to 7 do A[K]:=0;
+ {$IFDEF OS2PC}
+ R:=DosQueryFSInfoL(Ord(D)-64,1,LongInt(@A),32);
+  { unite prete ? (A[1] secteurs par unite, A[4] octets par secteur, A[3]
+    unites libres, A[2] unites en tout, comme FSALLOCATE) }
+ If R=0Then Begin
+  Root[0]:=D;Root[1]:=':';Root[2]:='\';Root[3]:=#0;
+  For K:=0 to 7 do A[K]:=0;
+  If GetDiskFreeSpaceA(LongInt(@Root),LongInt(@A[1]),LongInt(@A[4]),LongInt(@A[3]),LongInt(@A[2]))=0Then R:=21;
+ End;
+ {$ELSE}
+ R:=15;
+ {$ENDIF}
+ If R<>0Then Begin
+  If R=15Then WriteLn(Tr2('FREE : l''unit'#130' '+D+': n''existe pas.','FREE: invalid drive '+D+':'))
+         Else WriteLn(Tr2('FREE : l''unit'#130' '+D+': n''est pas pr'#136'te.','FREE: drive '+D+': not ready.'));
+  Exit;
+ End;
+ Spc:=A[1];
+ Bps:=A[4]and $FFFF;
+ Serial:=0;Lbl:='';
+ For K:=0 to 63 do L[K]:=0;
+ {$IFDEF OS2PC}
+ If DosQueryFSInfoL(Ord(D)-64,2,LongInt(@L),64)=0Then Begin
+  Serial:=L[0]or(L[1]shl 8)or(L[2]shl 16)or(L[3]shl 24);
+  For K:=1 to L[4]do If(K<=11)and(L[4+K]<>0)Then Lbl:=Lbl+Chr(L[4+K]);
+ End;
+ {$ENDIF}
+ Lbl:=TrimR(Lbl);
+ If Lbl=''Then Write(Tr2(' Le volume de l''unit'#130' '+D+': n''a pas d'''#130'tiquette',
+                         ' Volume in drive '+D+': is unlabeled'))
+          Else Write(Tr2(' Le volume de l''unit'#130' '+D+': est '+Lbl,
+                         ' Volume in drive '+D+': is '+Lbl));
+ If Serial<>0Then Write(Tr2('   Num'#130'ro de s'#130'rie : ','   Serial number is '),
+                        Hex4(Serial shr 16),'-',Hex4(Serial and $FFFF));
+ WriteLn;
+ ST:=BigBytes(A[2],Spc,Bps);
+ SU:=BigBytes(A[2]-A[3],Spc,Bps);
+ SF:=BigBytes(A[3],Spc,Bps);
+ W:=Length(ST);
+ If W<13Then W:=13;
+ WriteLn(ST:W+2,Tr2(' octets d''espace disque total',' bytes total disk space'));
+ WriteLn(SU:W+2,Tr2(' octets utilis'#130's',' bytes used'));
+ WriteLn(SF:W+2,Tr2(' octets libres sur l''unit'#130' '+D+':',' bytes free on drive '+D+':'));
+ FreeDrive:=True;
+End;
+
+Procedure FreeCommand;
+Var
+ K,N:LongInt;
+ S:String;
+ D:Char;
+ Err:Boolean;
+Begin
+ S:=ExtractParam(1);
+ If S='/?'Then Begin
+  WriteLn('FREE   Cette commande permet d''afficher l''espace disque total, l''espace disque');
+  WriteLn('       utilis'#130' et l''espace libre sur l''unit'#130' de disque sp'#130'cifi'#130'e, comme 4DOS.');
+  WriteLn;
+  WriteLn('Syntaxe : FREE [unit'#130': ...]');
+  WriteLn;
+  WriteLn('  unit'#130':  Unit'#130'(s) de disque '#133' analyser (l''unit'#130' courante si absente).');
+  WriteLn;
+  WriteLn('Exemple : FREE C: D:');
+  Exit;
+ End;
+ Err:=False;
+ If S=''Then Begin
+  If Not FreeDrive(UpCase(GetCurrentDisk))Then Err:=True;
+ End
+  Else
+ Begin
+  K:=1;N:=0;
+  Repeat
+   S:=ExtractParam(K);
+   If S<>''Then Begin
+    If N>0Then WriteLn;
+    D:=UpCase(S[1]);
+    If(D in CsUpper)and((Length(S)=1)or((S[2]=':')and((Length(S)=2)or((Length(S)=3)and(S[3]='\')))))Then Begin
+     If Not FreeDrive(D)Then Err:=True;
+    End
+     Else
+    Begin
+     WriteLn('FREE : unit'#130' invalide : ',S);
+     Err:=True;
+    End;
+    Inc(N);
+    Inc(K);
+   End;
+  Until S='';
+ End;
+ If(Err)Then Begin
+  ErrorLevel:=1;Inc(LevelSet);
+ End;
+End;
+
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
@@ -5273,6 +5802,12 @@ Procedure HelpCommand;Begin
      52:DescribeCommand;
      53:ColorCommand;
      54:BeepCommand;
+     { demandes 308 a 311 }
+     55:RebootCommand;
+     56:PushdCommand;
+     57:PopdCommand;
+     58:DirsCommand;
+     59:FreeCommand;
     End;
     Exit;
    End;
@@ -5316,6 +5851,7 @@ Procedure HelpCommand;Begin
   'd''un fichier (4DOS).');
  HelpLn('DIR       Cette commande permet d''afficher le contenu d''un repertoire dans '+
   'l''unite de disque.');
+ HelpLn('DIRS      Cette commande permet d''afficher la pile des r'#130'pertoires de PUSHD (4DOS).');
  HelpLn('ECHO      Cette commande permet d''activer ou desactiver le prompt de commande '+
   'ou d''afficher un message sur le console du systeme d''exploitation.');
  HelpLn('ENDLOCAL  Cette commande permet de rendre l''environnement sauve par SETLOCAL.');
@@ -5325,8 +5861,11 @@ Procedure HelpCommand;Begin
  HelpLn('EXTPROC   Cette directive designe l''interpreteur d''un fichier de commandes.');
  HelpLn('FOR       Cette commande permet d''effectuer le traitement d''un groupe de '+
   'fichier a une commande.');
+ HelpLn('FREE      Cette commande permet d''afficher l''espace total, utilis'#130' et libre des '+
+  'unit'#130's de disque (4DOS).');
  HelpLn('HELP      Cette commande permet d''afficher la liste des commandes');
- HelpLn('HISTORY   Cette commande permet d''afficher ou de modifier l''historique des commandes.');
+ HelpLn('HISTORY   Cette commande permet d''afficher ou de modifier l''historique des commandes '+
+  '(HISTORY EDIT : dans l'''#130'diteur).');
  HelpLn('GOTO      Cette commande permet d''aller '#133' une '#130'tiquette d''un fichier de commandes.');
  HelpLn('IF        Cette commande permet d''effectuer une commande conditionnelle.');
  HelpLn('LH        Cette commande est l''abr'#130'viation de LOADHIGH.');
@@ -5339,9 +5878,12 @@ Procedure HelpCommand;Begin
   'trouver les ex‚cutables dans le systŠme d''exploitation.');
  HelpLn('PAUSE     Cette commande permet d''afficher un message de pause et une '+
   'attente d''une action utilisateur pour poursuivre.');
+ HelpLn('POPD      Cette commande permet de revenir au r'#130'pertoire sauvegard'#130' par PUSHD (4DOS).');
  HelpLn('PROMPT    Cette commande permet de fixer ou de demander le prompt affich‚ par l''interpr‚teur '+
   'de commande du systŠme d''exploitation.');
+ HelpLn('PUSHD     Cette commande permet d''empiler l''unit'#130' et le r'#130'pertoire courants (4DOS).');
  HelpLn('RD        Cette commande permet de supprimer un repertoire vide.');
+ HelpLn('REBOOT    Cette commande permet de red'#130'marrer l''ordinateur, apr'#138's confirmation (4DOS).');
  HelpLn('REM       Cette commande permet d''indiquer une remarque.');
  HelpLn('REN       Cette commande permet de renommer un fichier.');
  HelpLn('RENAME    Cette commande permet de renommer un fichier.');
@@ -5675,6 +6217,12 @@ Restart:
     52:DescribeCommand;
     53:ColorCommand;
     54:BeepCommand;
+    { demandes 308 a 311 }
+    55:RebootCommand;
+    56:PushdCommand;
+    57:PopdCommand;
+    58:DirsCommand;
+    59:FreeCommand;
    End;
    { J (globale) peut avoir change dans un appel imbrique (CALL) }
    CommandFound:=True;
@@ -5807,6 +6355,8 @@ BEGIN
  PipeIn:='';PipeOut:='';PipeCommand:='';InRedir:='';
  InCmd:=0;LocalN:=0;Terminated:=False;
  ErrorLevel:=0;LevelSet:=0;PendingGoto:='';GotoLevel:=0;Nested:=0;ForN:=0;
+  { demandes 309 et 310 : pile de PUSHD et POPD vide }
+ PdStkN:=0;
   { demande 233 : alias predefinis et fichier d'alias }
  AliasInit;
  If(ParamStr(1)='/?')or(ParamStr(1)='--help')or(ParamStr(1)='-h')Then Begin
