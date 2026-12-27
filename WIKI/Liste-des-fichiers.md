@@ -408,7 +408,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TV.PAS</b></td>
-			<td>Cette application, Téléviseur (dossier Multimédia, TV.EXE), est un syntoniseur TV aux menus d'OS/2 : modes Antenne (ATSC), Air (NTSC) et Câble (QAM et NTSC), recherche et changement de canal, horaire télé (tables PSIP), enregistrement en .TS maintenant ou programmé, relecture ; pilote de la clé USB Mygica A681B (MaxLinear MxL692) par GAMEPAD.DLL, démultiplexeur MPEG-TS, décodeurs MPEG-2 et AC-3 ; démonstration avec IMAGE/TV/DEMO.TS (C:\TV) sans clé ; mode <code>/TEST</code> sur COM1 ; canal local 0.1 « Feu de cheminée » (image et son du feu calculés en direct, toujours en tête de la liste), fenêtre agrandissable et plein écran (F11, Alt+Entrée).</td>
+			<td>Cette application, Téléviseur (dossier Multimédia, TV.EXE), est un syntoniseur TV aux menus d'OS/2 : modes Antenne (ATSC), Air (NTSC) et Câble (QAM et NTSC), recherche et changement de canal, horaire télé (tables PSIP), enregistrement en .TS maintenant ou programmé, relecture ; pilote de la clé USB Mygica A681B (MaxLinear MxL692) par GAMEPAD.DLL, démultiplexeur MPEG-TS, décodeurs MPEG-2 et AC-3 ; démonstration avec IMAGE/TV/DEMO.TS (C:\TV) sans clé ; mode <code>/TEST</code> sur COM1 ; canal local 0.1 « Feu de cheminée » (image et son du feu calculés en direct, toujours en tête de la liste), fenêtre agrandissable et plein écran (F11, Alt+Entrée) ; canal local 0.2 « Météo » (émission météo en continu d'après Open-Meteo, pays courant et grandes villes du monde, présentatrice en dessin animé aux cheveux blonds, « Nous éprouvons des difficultés techniques » sans Internet).</td>
 		</tr>
 		<tr>
 			<td><b>GLOBULE.PAS</b></td>
@@ -456,7 +456,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>ZOO.PAS</b></td>
-			<td>Ce jeu, Mon Zoo (dossier Jeux), est un jeu original de gestion de zoo en vue isométrique 3D : enclos, terrains, clôtures, allées, plantes, installations pour les visiteurs, 42 espèces modélisées en 3D (animaux terrestres et marins, dinosaures dont le Parasaurolophus, licorne et monstre du loch Ness), visiteurs et personnel en dessin animé, bassins, tunnel sous-marin, baignade avec les dauphins, mode visiteur, fenêtre agrandissable.</td>
+			<td>Ce jeu, Mon Zoo (dossier Jeux), est un jeu original de gestion de zoo en vue isométrique 3D : enclos, terrains, clôtures, allées, plantes, installations pour les visiteurs, 42 espèces modélisées en 3D (animaux terrestres et marins, dinosaures dont le Parasaurolophus, licorne et monstre du loch Ness), visiteurs et personnel en dessin animé, bassins, tunnel sous-marin, baignade avec les dauphins, mode visiteur, fenêtre agrandissable. Nouveau (demande 312) : mode Démonstration dans le menu Partie (le zoo se construit tout seul sur une carte à part ; une touche, un clic ou la manette rend la main et la partie du joueur reprend telle quelle).</td>
 		</tr>
 		<tr>
 			<td><b>SMILINGS.PAS</b></td>
@@ -468,7 +468,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>WINTER.PAS</b></td>
-			<td>Ce jeu, Les jeux d'hiver (dossier Jeux), est une compétition de sports d'hiver de 1 à 8 joueurs en 12 épreuves (patinage de vitesse 500 m et 1500 m, saut à ski au grand tremplin, biathlon, bobsleigh à deux, luge, patinage artistique, ski acrobatique, slalom géant, combiné nordique, curling, snowboard en half-pipe), avec cérémonies d'ouverture et de clôture, choix du pays parmi 25 drapeaux, notes des juges, podiums, tableau des médailles et records du monde enregistrés dans <code>WINTER.INI</code>.</td>
+			<td>Ce jeu, Les jeux d'hiver (dossier Jeux), est une compétition de sports d'hiver de 1 à 8 joueurs en 12 épreuves (patinage de vitesse 500 m et 1500 m, saut à ski au grand tremplin, biathlon, bobsleigh à deux, luge, patinage artistique, ski acrobatique, slalom géant, combiné nordique, curling, snowboard en half-pipe), avec cérémonies d'ouverture et de clôture, choix du pays parmi 25 drapeaux, notes des juges, podiums, tableau des médailles et records du monde enregistrés dans <code>WINTER.INI</code>. Mode Démonstration (Partie → Démonstration, <code>/AUTO</code>, demande 313) : l'ordinateur enchaîne les épreuves en boucle ; la compétition du joueur est mise de côté puis reprise, records et statistiques intacts.</td>
 		</tr>
 		<tr>
 			<td><b>VIVEO.PAS</b></td>
@@ -476,7 +476,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>LORENZO.PAS</b></td>
-			<td>Ce jeu, Lorenzo (dossier Jeux), est un jeu de plateformes à défilement horizontal aux règles du genre (course avec élan, saut plus haut quand on tient la touche, ennemis écrasés, carapaces qu'on pousse, blocs à surprise, tuyaux, mât d'arrivée, château et pont qui tombe) : Lorenzo, le plombier du Plombier, traverse 8 mondes de 4 niveaux originaux, au soleil, sous l'orage avec pluie et éclairs, dans les égouts, sous la mer, la nuit, en automne, sous la neige et dans les châteaux sur la lave. Tuyaux gris, crocodiles, rats, clés de plombier, champignon empoisonné ; démonstration qui finit le jeu, manette par GAMEPAD.DLL, mode <code>/TEST</code> (44 essais sur COM1).</td>
+			<td>Ce jeu, Lorenzo (dossier Jeux), est un jeu de plateformes à défilement horizontal aux règles du genre (course avec élan, saut plus haut quand on tient la touche, ennemis écrasés, carapaces qu'on pousse, blocs à surprise, tuyaux, mât d'arrivée, château et pont qui tombe) : Lorenzo, le plombier du Plombier, traverse 8 mondes de 4 niveaux originaux, au soleil, sous l'orage avec pluie et éclairs, dans les égouts, sous la mer, la nuit, en automne, sous la neige et dans les châteaux sur la lave. Tuyaux gris, crocodiles, rats, clés de plombier, champignon empoisonné ; démonstration qui finit le jeu, manette par GAMEPAD.DLL, mode <code>/TEST</code> (46 essais sur COM1). Au monde 1-1, le premier tuyau mène à un grand souterrain de 4 écrans de profondeur (défilement vertical), plein de pièces et sans aucun danger, dont le tuyau du fond ramène au deuxième tuyau (demande 314). Compilé avec les optimisations d'OS2PC (REGVAR, <code>Register</code> sur 59 petites routines, dessin des personnages refait) : une image se dessine 1,9 fois plus vite ; <code>/BENCH</code> donne la mesure sur COM1 (demande 315).</td>
 		</tr>
 		<tr>
 			<td><b>LORENZOK.PAS</b></td>

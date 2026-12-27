@@ -3017,7 +3017,8 @@ traditionnels, composant Jeux de l'installation) :
   (pomper avec Bas, rotations Gauche/Droite, salto arriere Haut,
   saisie Espace), chute si la reception est mal orientee, notes de
   huit juges. /EVENT:11 et /EVENT:12 ; records R11 et R12 dans
-  WINTER.INI ; /TEST : 62 essais.
+  WINTER.INI ; /TEST : 62 essais (78 avec la demonstration, voir
+  plus loin).
   Viveo (VIVEO.EXE) : simulateur de vie original. Creation de Viveos
   et de familles (sexe, age, peau, 8 formes de visage, 12 couleurs
   d'yeux, 20 coupes de cheveux, maquillage, personnalite en 5 axes et
@@ -10668,6 +10669,138 @@ de suite. La Sound Blaster 16 (44 100 Hz au plus) restait juste sous
 la limite. Le reste se calcule maintenant sur 64 bits ; tous les
 programmes qui jouent a 48 000 Hz en profitent sans changer.
 
+Les jeux d'hiver : mode Demonstration (demande 313)
+----------------------------------------------------
+Partie -> Demonstration (avant : Options -> Demonstration ; coche
+pendant la demonstration) ou WINTER /AUTO : l'ordinateur joue des
+competitions completes en boucle. Huit athletes de niveaux tres
+differents (de bons et de moins bons) ; a chaque epreuve un autre joue
+sous nos yeux (camera, sons, musique), puis resultat, classement et
+podium abreges. Le 1500 m, le biathlon et le combine nordique passent
+en accelere ("DEMONSTRATION x2"). Ceremonie d'ouverture au premier
+tour ; apres les 12 epreuves, medailles et ceremonie de cloture, puis
+un nouveau tour avec une autre graine, qui commence par une autre
+epreuve (une vingtaine de minutes par tour). Le cadre "DEMONSTRATION"
+et le titre de la fenetre le rappellent. Toute touche (sauf Alt et
+F10), un clic, la manette ou une commande du menu rend la main : la
+competition en cours du joueur, mise de cote, reprend (au debut de
+l'epreuve en cours, a son classement ou a son tableau des medailles).
+Aucun record du monde, aucune ecriture de WINTER.INI, aucun appel a
+GAMERS.DLL pendant la demonstration. /TEST : 78 essais.
+
+Lorenzo : le souterrain du monde 1-1 (314)
+------------------------------------------
+Au monde 1-1 de Lorenzo, Bas sur le premier tuyau fait descendre
+Lorenzo dans un grand souterrain de 4 ecrans de profondeur (18 colonnes
+sur 44 rangees, decor de la grotte) : onze poutrelles en zigzag (on
+descend par les passages, on remonte en sautant a travers les
+poutrelles), 189 pieces posees, 10 blocs a objets (pieces multiples,
+vie, champignon dore, etoile, cles de plombier) et un tresor au fond.
+Aucun ennemi, aucun trou, aucune lave, et le TEMPS est arrete tant que
+Lorenzo est en bas. La camera suit Lorenzo en hauteur (defilement
+vertical). Le tuyau du fond ramene Lorenzo a la surface : il ressort
+par le deuxieme tuyau. LORENZO /TEST : 46 essais (entree, descente
+complete et sortie comprises).
+
+Lorenzo : optimisations d'OS2PC (315)
+-------------------------------------
+LORENZO.PAS est compile avec $OPTIMIZATION REGVAR,PEEPHOLE (variables
+locales dans les registres ESI, EDI et EBX) et la directive Register sur
+59 petites routines (cases, collisions, personnages, points de l'image).
+Le dessin des personnages, du texte et des cases vides est refait, a
+image identique. LORENZO /BENCH mesure le dessin sur COM1 : dans QEMU
+(mode deterministe, mediane de 3 tours), 4595 images en 6,35 s avant et
+3,35 s apres (1,9 fois plus vite), simulation seule 0,93 -> 0,61 s ;
+images, demonstrations et 46 essais de /TEST identiques.
+
+Televiseur : canal 0.2 Meteo (demande 306)
+-------------------------------------------
+Le Televiseur a un deuxieme canal local, le 0.2 "Meteo", juste apres
+le 0.1 : avec ou sans syntoniseur, dans les trois modes, jamais dans
+CANAUX.DAT ; Canal + / -, 0.2 puis Entree, ou la liste des canaux ;
+horaire "Meteo en continu" 24 heures sur 24 ; il ne s'enregistre pas.
+Une presentatrice en dessin anime aux cheveux blonds (dessin original)
+presente en boucle les conditions actuelles de la grande ville du pays,
+les previsions de 4 jours, les villes du pays, la carte du monde (elle
+montre chaque ville du bras) et 20 grandes villes du monde avec leur
+heure locale ; bandeau defilant, heure, musique d'ambiance douce
+calculee (M coupe le son). Donnees : Open-Meteo (api.open-meteo.com,
+gratuit, sans clef, CC BY 4.0), en HTTPS puis en HTTP, par TCPIP32.DLL
+et TLS32.DLL chargees a la demande, dans un fil a part ; mise a jour
+toutes les 20 minutes tant que le canal est regarde. Pays courant :
+COUNTRY= de CONFIG.SYS (SET METEOPAYS= le remplace), sinon le Canada
+(Montreal). Sans Internet : "Nous eprouvons des difficultes
+techniques", la raison et un nouvel essai toutes les 60 secondes ; les
+donnees recentes (moins de 6 heures) restent affichees si une mise a
+jour echoue. Pour les essais : SET METEOHOTE=hote:port (HTTP) ou
+https://hote:port remplace api.open-meteo.com. TV /TEST essaie aussi
+le canal 0.2 (lecture JSON, codes WMO, reseau, images par seconde).
+La vraie API n'a pas pu etre appelee pendant les essais (pas d'acces a
+Internet) : les essais ont ete faits avec un serveur local au format
+d'Open-Meteo.
+
+Mon Zoo : mode Demonstration (demande 312)
+-------------------------------------------
+Le menu Partie de Mon Zoo (ZOO.EXE) a un article Demonstration : le jeu
+se joue tout seul, comme un joueur. La partie en cours est mise de cote
+en memoire ; la demonstration se joue sur un terrain vierge a part
+(100 000 $) : allees tracees case par case, terrain et cloture de
+chaque enclos tires a la souris, plantes, rochers, abri, mangeoire,
+jouet, borne et kiosque poses un a un, arrivee des animaux en gros plan
+avec leur fiche, embauche du personnel, puis le zoo vit en temps
+accelere (visiteurs, recettes, recherche) pendant que la camera se
+promene, tourne et zoome. Apres 16 enclos, une nouvelle demonstration
+recommence. Le titre de la fenetre et un bandeau DEMONSTRATION en bas
+de la vue disent ce qui se fait. Toute touche, un clic, un bouton de
+la manette ou une commande du menu y met fin : la partie du joueur
+reprend exactement ou elle en etait. Rien n'est ecrit dans ZOO.SAV,
+aucun trophee n'est envoye a GAMERS.DLL. ZOO /TEST : 53 essais.
+
+Imperium : optimisations registres d'OS2PC (demande 316)
+--------------------------------------------------------
+IMPERIUM.PAS est compile avec la directive OPTIMIZATION REGVAR,PEEPHOLE
+d'OS2PC (variables dans ESI, EDI et EBX) et 83 petites routines
+declarees Register (parametres dans EAX, EDX et ECX). Ameliorations
+d'algorithme sans changer les resultats : carte des distances de l'IA
+gardee par civilisation, CityNear refait seulement quand les villes
+changent, RingTile et HexDist plus simples, unites comptees par classe
+en un seul passage, merveilles naturelles relevees une fois, sol de la
+carte peint par un chemin court a l'interieur des cases, texte dessine
+rangee par rangee, horloge lue sur la minuterie du noyau. Nouveau mode
+IMPERIUM /BENCH (generateur, IA et rendu, empreintes, sur COM1). Dans
+QEMU (-icount shift=1) : partie IA de 300 tours 58,5 -> 29,1 s,
+generation des 6 cartes 3,7 -> 1,5 s, rendu 18,3 -> 5,1 s ; memes
+resultats de partie avec la meme graine (/TEST et /TEST:450), 118
+essais reussis, memes empreintes d'images ; IMPERIUM.EXE 1 579 008 ->
+1 355 264 octets.
+Corrige : le budget de temps de l'IA par civilisation (400 ms) n'etait
+donne que par /TEST ; dans une vraie partie il valait 0 et une
+civilisation laissait ses unites suivantes sur place des que son tour
+depassait 0 ms. Il vaut maintenant 400 ms.
+
+Bash : nano et les editeurs sans effacer l'ecran, registres d'OS2PC (demande 307)
+---------------------------------------------------------------------------------
+A chaque touche, meme un simple deplacement du curseur, nano, pico, emacs
+et vi de Bash redessinaient les 25 lignes de l'ecran (environ 2 100
+octets par touche). Ils dessinent maintenant dans un ecran fantome de
+80 x 25 cellules ; avant de lire la touche suivante, seules les cellules
+qui ont change sont envoyees a l'ecran. Un deplacement ne fait que placer
+le curseur, une frappe ne recrit que la ligne touchee. L'ecran n'est
+efface qu'a l'ouverture, a la sortie, apres l'aide et avec Ctrl+L
+(nouveau : redessine tout). 100 deplacements dans un fichier de 3 000
+lignes : 1,12 s et 211 966 octets avant, 0,10 s et 2 118 octets apres
+(QEMU, console serie). Les editeurs lisent leurs touches dans l'entree
+standard si elle est redirigee (nano fichier < touches).
+
+BASH.EXE est compile avec l'optimiseur d'OS2PC ({$OPTIMIZATION
+REGVAR,PEEPHOLE} et Register) : 2 838 528 octets au lieu de 3 232 768.
+Quatre lenteurs de l'interpreteur sont corrigees : recherche des
+variables (antememoire), copie des variables a chaque $( ), lecture des
+lignes octet par octet (read, grep, sort, sed, awk, wc...) et ArrClear.
+Corriges aussi : le mot [ de [ $i -lt 10 ] lisait tout le repertoire
+courant (13 ms par tour de boucle), et $((0x1F)) donnait une erreur de
+syntaxe. Dix essais de scripts : 41,61 s avant, 7,55 s apres, sorties
+identiques. Nouvelle variable EPOCHREALTIME.
 Commande PIP : clone de pip (demande 317)
 -----------------------------------------
 PIP.EXE (PIP.PAS, un seul fichier Pascal) est un clone de la commande
