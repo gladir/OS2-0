@@ -706,6 +706,8 @@ Essais : <code>PC.EXE</code> compilé par OS2PC tourne dans la session DOS d'OS2
 
 Ce qui manque encore pour MonsterBook : un vrai <b>gestionnaire de recouvrements</b> (<code>{$O}</code> : segments chargés à la demande depuis un fichier <code>.OVR</code>) ; un code 8086 plus compact (même un programme de 14 lignes comme SHELLDOS atteint 834 Ko, toutes les routines atteintes depuis son interpréteur de commandes étant gardées) ; les <b>objets</b> (<code>Object</code>, méthodes, <code>Virtual</code>) dans la cible <code>-CD</code> ; <code>FreeList</code> existe mais le tas de la cible <code>-CD</code> garde sa propre liste de blocs libres (en paragraphes).
 
+<b>Corrigé (demande 255).</b> Le gestionnaire de recouvrements existe maintenant (les unités de <code>{$O}</code> vont dans le fichier <code>.OVR</code>), OS2PC.EXE d'OS2-Zero compile lui aussi la cible <code>-CD</code>, et MonsterBook produit son exécutable : voir [MonsterBook compilé pour MS-DOS dans OS2-Zero](#os2pc--monsterbook-compilé-pour-ms-dos-dans-os2-zero-gestionnaire-de-recouvrements-nouveau-demande-255). Les objets ne sont toujours pas pris en charge par <code>-CD</code>.
+
 Régression : les fichiers produits par l'ancien et le nouvel OS2PC ont été comparés : OS2BOOT, OS2LDR, le noyau, DOSCALLS.DLL, PMWIN.DLL, PMSHELL, TURBO, CMD, EXPLORER, ARCHITEC, WEBSRV, PYTHON3 (<code>-COS2LX</code>), AGENTIA, LUNAR, ASTEROID, BREAKOUT, CHECKERS et OS2PC.EXE (OS2PC compilé par lui-même) sont identiques octet pour octet. Les programmes DOS 16 bits (<code>-CD</code> : TESTVDM et les exemples de <code>IMAGE/PASCAL</code> et <code>IMAGE/QP</code>) grandissent de 16 octets (nouvelles variables de <code>System</code>) et donnent les mêmes sorties dans DOSBox (47 sur 48 identiques, le dernier n'affiche qu'un temps mesuré différent) ; 43PROCVA et 45COURBE, refusés jusqu'ici en <code>-CD</code> (routine passée en paramètre procédural), se compilent maintenant.
 
 ## OS2PC : Cible ARM (nouveau, demande 213)
@@ -957,6 +959,59 @@ MH_MAGIC_64  X86_64        ALL  0x00     EXECUTE    12        840   NOUNDEFS DYL
 
 <b>Nouveau (demande 240) : exécution dans OS2-Zero.</b> La couche macOS <a href="Compatibilité-et-virtualisation#programmes-macos-mach-o-64-bits-x86-64-et-arm64--couche-machorun-nouveau">MACHORUN</a> exécute maintenant ces programmes : dans QEMU, <code>OS2PC -CMACOS64 58MACOS.PAS D:\P58</code> (l'OS2PC.EXE du CD, 7,5 s) puis <code>D:\P58 alpha</code> : sortie juste (fichier écrit, relu et effacé, FindFirst, date), code de sortie 1 ; de même par Ctrl+F9 dans Boréal Pascal.
 
+
+## OS2PC : MonsterBook compilé pour MS-DOS dans OS2-Zero, gestionnaire de recouvrements (nouveau, demande 255)
+
+<b>Corrigé (demande 255).</b> Dans OS2-Zero, Boréal Pascal refusait la cible <b>MS-DOS mode réel</b> (<code>-CD</code>) avec un message, et <code>OS2PC -CD</code> lancé à la main répondait « SYSTEM (unite integree) Erreur: UNIT attendu ». La cause : dans <code>TOOLS/OS2PC.PAS</code>, le moteur DOS 16 bits (D16) était mis de côté quand OS2PC se compile lui-même (<code>{$IFNDEF OS2PC}</code> autour des sources de ses unités intégrées SYSTEM, CRT, DOS...), parce que ses tables étaient des tableaux statiques taillés pour l'OS2PC hôte : environ 756 Mo de données, impossibles à charger dans un processus d'OS2-Zero. Ces tables (symboles, types, champs, routines, étiquettes, code, segments...) sont maintenant allouées dans le tas et agrandies à la demande ; les unités intégrées sont compilées dans OS2PC.EXE comme dans l'OS2PC hôte ; l'accès aux fichiers de l'hôte (<code>Uses Dos</code>/<code>BaseUnix</code>, droits d'exécution) est réservé à Free Pascal. OS2PC.EXE d'OS2-Zero produit donc exactement les mêmes fichiers <code>-CD</code> que l'OS2PC hôte, sans Free Pascal ni autre outil extérieur.
+
+<b>Nouveau : gestionnaire de recouvrements (unité Overlay).</b> Comme Borland Pascal, une unité compilée avec <code>{$O+}</code> et nommée par <code>{$O Unite}</code> dans le programme principal n'est plus liée dans l'exécutable : son code va dans le fichier <code>.OVR</code> écrit à côté (<code>PROG.EXE</code> → <code>PROG.OVR</code>), un segment par unité (ou par morceau de 64 Ko d'une grosse unité). OS2PC l'annonce par une ligne « Recouvrements : PROG.OVR (N segments, X octets, R relais, tampon T octets) ».
+<ul>
+<li>Chaque routine d'une unité en recouvrement appelée de l'extérieur a un <b>relais</b> résident (segment <code>OVRSTUBS</code>) ; à l'appel, le gestionnaire charge le segment dans le <b>tampon de recouvrement</b> (lecture du fichier, relocations appliquées), puis saute dans la routine ; le retour passe par lui.</li>
+<li>Quand le tampon est plein, le segment le moins récemment utilisé est retiré, <b>même s'il est actif</b> (une de ses routines attend le retour d'un appel) : les adresses de retour vers lui, dans la pile des appels du gestionnaire et dans la chaîne des cadres <code>BP</code> de la pile courante, sont remplacées par des relais de rechargement (256 au plus) qui le rechargent au retour, registres et indicateurs gardés. C'est ce que fait Borland Pascal ; MonsterBook en dépend, car il garde le tampon par défaut.</li>
+<li>Le tampon fait par défaut la taille du plus gros segment ; il est pris en haut du tas (en bas s'il est vide) ; <code>OvrSetBuf</code>, <code>OvrGetBuf</code>, <code>OvrClearBuf</code>, <code>OvrInit</code>, <code>OvrInitEMS</code>, <code>OvrInitXMS</code> (sans effet : le fichier reste la source), <code>OvrResult</code>, <code>OvrTrapCount</code>, <code>OvrLoadCount</code> sont disponibles. Sans fichier <code>.OVR</code> ou s'il est abîmé, le programme s'arrête par l'erreur d'exécution 208 (« gestionnaire de recouvrements non installé »).</li>
+</ul>
+
+<b>Corrigé : défauts du moteur DOS 16 bits trouvés en compilant et en exécutant MonsterBook.</b>
+<ul>
+<li>routines <code>Near</code> : leur corps reste lointain, mais <code>Ofs(Routine)</code> donne un relais qu'on peut appeler par un <code>CALL</code> proche (MonsterBook appelle ainsi les routines d'affichage de la souris) ; avant, le <code>RETF</code> défaisait la pile (plantage « 0000:00DF ») ;</li>
+<li><code>@VarProc</code> d'une variable procédurale rend sa valeur, comme dans Borland Pascal (<code>If @Q.BackWait &lt;&gt; Nil</code>), et <code>@@VarProc</code> son adresse ; avant, <code>@</code> rendait toujours l'adresse et une routine <code>Nil</code> était appelée (« 0000:0007 ») ;</li>
+<li>routine <code>Assembler</code> sans paramètre ni variable locale : plus de cadre <code>PUSH BP</code>, comme dans Borland Pascal (du code qui se modifie lui-même compte sur la place de ses octets : <code>MOV Byte Ptr GetShade[1],AL</code>) ; pas de vérification de la pile dans une routine <code>Assembler</code> (elle écrasait AX) ;</li>
+<li>assembleur : la taille explicite l'emporte sur celle du champ (<code>MOV Word Ptr ES:[DI].Window.X,0</code> écrit X et Y ; avant, un seul octet) ; <code>OFFSET Etiquette-2</code> ; paramètres de plus de 4 octets d'une routine <code>Assembler</code> copiés comme en Pascal ;</li>
+<li>ensembles de la taille de Borland Pascal (un <code>Set Of 0..15</code> fait 2 octets) ; types <code>Single</code>, <code>Double</code>, <code>Extended</code> et <code>Comp</code> acceptés avec leur taille de Borland Pascal (les calculs gardent la précision du <code>Real</code> de 6 octets) ; grand littéral décimal lu comme un réel, littéral hexadécimal toujours entier ; jusqu'à 2048 fichiers sources et inclusions par compilation.</li>
+</ul>
+
+<b>Nouveau : la police d'un programme DOS.</b> MonsterBook redessine des caractères (cadres, ombres, cases à cocher, flèches des barres de défilement) par <code>INT 10h</code>, <code>AX=1100h</code>. La machine virtuelle DOS du noyau ignorait ce service : voir [Compatibilité et virtualisation](Compatibilité-et-virtualisation).
+
+<b>Résultats sur MonsterBook</b> (dépôt MonsterBook de l'auteur, copie de travail hors du dépôt OS2-Zero, symboles de son <code>BP.TP</code> : <code>Mouse;Overlay;Debug;Graf;ShortBF;H;DirectDos;Joystick;LuxeExtra;Adele;IDE</code>) :
+<ul>
+<li><b>Compilation</b> : <code>OS2PC -CD MB.PAS MB.EXE</code> compile 213 304 lignes (143 unités du source, 7 fichiers objets) : <b>MB.EXE</b> de 430 480 octets (352 960 octets de code résident, 52 922 octets de données) et <b>MB.OVR</b> de 1 998 746 octets (110 segments, 1394 relais, tampon par défaut de 66 608 octets). Il faut environ 400 Mo de mémoire à OS2PC (QEMU <code>-m 1024</code>).</li>
+<li><b>Compilation dans OS2-Zero</b> (QEMU <code>-m 1024</code>, CD de démonstration, sources sur un disque FAT32) : <code>C:\OS2PC -Q -CD "-DMouse;...;IDE" MB.PAS D:\MBN.EXE</code> dans une session OS/2 (environ 80 secondes), et <b>Boréal Pascal</b> (<code>BP MB.PAS</code>, Compiler → Cible → MS-DOS mode réel, Alt+F9 : « Compilation réussie », 213 304 lignes, symboles repris du <code>BP.TP</code> de MonsterBook) donnent un MB.EXE et un MB.OVR <b>identiques octet pour octet</b> à ceux de l'OS2PC hôte.</li>
+<li><b>Exécution dans DOSBox</b> : l'assistant de configuration (« Fichier de configuration absent ») se déroule écran par écran comme celui du MonsterBook 1.7.8 compilé par Borland Pascal (captures comparées) : chemins, système d'exploitation, affichage par défaut et liste des modes vidéo, mot de passe, enregistrement, lecture de <code>LISEZMOI.DOC</code> ; puis le bureau de MonsterBook avec son assistant ; Information système → Sommaire affiche l'ordinateur, les disques et la mémoire.</li>
+<li><b>Exécution dans OS2-Zero</b> (QEMU, session DOS plein écran) : même déroulement jusqu'au bureau et au menu Système d'information, avec les caractères redessinés par MonsterBook depuis que la machine virtuelle DOS garde la police d'un programme (voir plus haut). Le Sommaire (« Teste la vitesse d'horloge du processeur ») met fin au programme sans message ; le MonsterBook d'origine, compilé par Borland Pascal, s'arrête au même endroit dans OS2-Zero : c'est une limite de la machine virtuelle DOS, pas du compilateur.</li>
+</ul>
+
+<img width="720" height="400" alt="Boréal Pascal dans OS2-Zero : MB.PAS de MonsterBook compilé pour MS-DOS (cible -CD), 213 304 lignes, compilation réussie" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_MB_CD.png" />
+
+<i>Boréal Pascal dans OS2-Zero : <code>MB.PAS</code> de MonsterBook compilé pour MS-DOS (cible <code>-CD</code>, recouvrements dans <code>MB.OVR</code>).</i>
+
+<img width="720" height="400" alt="MonsterBook compilé par OS2PC dans une session DOS d'OS2-Zero : assistant de configuration, liste des modes vidéo" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MB_OS2PC_MODES.png" />
+
+<i>Le MonsterBook compilé par OS2PC, dans une session DOS plein écran d'OS2-Zero : assistant de configuration, « Sélecte Mode Vidéo ».</i>
+
+<img width="720" height="400" alt="MonsterBook compilé par OS2PC dans une session DOS d'OS2-Zero : bureau et assistant" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MB_OS2PC_BUREAU.png" />
+
+<i>Le bureau de MonsterBook et son assistant (même session).</i>
+
+<b>Limites.</b>
+<ul>
+<li>le code 8086 d'OS2PC est moins compact que celui de Borland Pascal : MonsterBook affiche environ 70 000 octets de mémoire libre au lieu d'environ 300 000 ;</li>
+<li>une fois la configuration enregistrée (<code>MB.INI</code>), le MonsterBook compilé par OS2PC affiche son image de démarrage puis un écran noir, dans DOSBox comme dans OS2-Zero (lancé par Ctrl+F9 de Boréal Pascal) ; ce défaut n'est pas encore résolu et n'a pas pu être comparé (le MonsterBook d'origine, dans la même configuration, s'arrête sur « Bibliothèque ADELE.RLL introuvable ») ; l'économiseur d'écran de MonsterBook ne s'arrête pas non plus à la frappe dans OS2-Zero ;</li>
+<li>objets (<code>Object</code>, méthodes) toujours refusés par <code>-CD</code> ; une variable procédurale ne reçoit pas encore le résultat d'une fonction qui rend une routine ; réels limités à la précision du <code>Real</code> ;</li>
+<li>une unité de plus de 64 Ko est coupée en plusieurs segments : un saut ou un appel proche écrit en assembleur d'une routine à une autre peut alors se trouver entre deux segments (« saut near vers un autre segment ») ;</li>
+<li>les relais de rechargement (256) et la pile des appels du gestionnaire (512) sont limités ; au-delà, erreur d'exécution 208.</li>
+</ul>
+
+<b>Non-régression.</b> Avec l'ancien et le nouvel OS2PC : OS2BOOT, OS2LDR, OS2KRNL, CMD, CALC, LUNAR, XCOPY, 123, PMSHELL, PMWIN.DLL, DOSCALLS.DLL, PYTHON3 (<code>-COS2LX</code>) et les programmes <code>-CLINUX32</code>, <code>-CW32</code>, <code>-CARM</code>, <code>-CMACOS64</code>, <code>-CC64ROM</code> sont identiques octet pour octet (seuls diffèrent OS2PC.EXE, BP, TURBO, PASDEV, modifiés, et les programmes <code>-CD</code>) ; les exemples <code>-CD</code> de <code>IMAGE/PASCAL</code> et <code>IMAGE/QP</code> donnent les mêmes sorties dans DOSBox (sauf l'heure affichée par 33DATES et 34REPERT) ; les mêmes exemples qu'avant sont refusés (Graph, PM, DOSCALLS). Essais du gestionnaire de recouvrements : petits programmes à plusieurs unités en recouvrement, avec tampon minuscule (173 chargements), changement de pile, retrait d'un recouvrement actif appelé par une variable procédurale : mêmes résultats que sans recouvrement. Dans QEMU : <code>BP /TEST</code> 112 essais réussis, 0 échec (dont la cible <code>-CD</code> : programme à unité et erreur placée dans l'unité) ; <code>TURBO /TEST</code> 63 réussis, 0 échec. Construction complète (<code>KERNEL/BUILD.sh</code>) réussie.
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 
