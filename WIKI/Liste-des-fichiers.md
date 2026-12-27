@@ -743,6 +743,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Ruby Developer (dossier Developer Kit du bureau, demande 267) : EDI multifenêtre (MDI) du Ruby aux menus d'OS/2 (coloration, retrait automatique, structure du fichier, aller à la définition, require_relative, projets .RBP, choix de la cible OS/2, Windows ou DOS, modèles, exemples), qui appelle RUBYC.EXE sans bloquer le bureau.</td>
 		</tr>
 		<tr>
+			<td><b>SASS.PAS</b></td>
+			<td>Commande SASS (nouveau, demande 272) : compilateur de feuilles de style SCSS vers CSS porté de SASS.PAS du dépôt DEV-COOLS, compilé par OS2PC (aussi par Free Pascal pour les essais sous Linux) : variables, imbrication et <code>&amp;</code>, mixins et <code>@content</code>, fonctions, <code>@extend</code> et substituts <code>%</code>, <code>@if</code>, <code>@for</code>, <code>@each</code>, <code>@while</code>, <code>@import</code>, <code>@media</code> remontés, fonctions de couleur ; sortie lisible ou compacte (<code>/C</code>). Voir <a href="Commandes#commande-sass--compilateur-scss-vers-css-sasspas">SASS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/SASS/</b></td>
+			<td>Exemples de SASS (VARIABLE.SCS, MIXINS.SCS, BOUCLES.SCS, COULEURS.SCS, THEME.SCS et le partiel _BASE.SCS), copiés dans C:\SASS.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/DEVENV.PAS</b></td>
 			<td>Vitrine Studio (dossier Developer Kit du bureau) : environnement de développement dans l'esprit de Visual Studio 2022, aux menus d'OS/2 : vraies solutions .SLN et projets .CSPROJ / .VCXPROJ, Explorateur de solutions, éditeur à onglets, Liste d'erreurs, génération par Zero C# (CSC.EXE) et CPPC.EXE sans bloquer le bureau, Git par GIT.EXE. Solution d'exemple IMAGE/VITRINE (C:\VITRINE).</td>
 		</tr>

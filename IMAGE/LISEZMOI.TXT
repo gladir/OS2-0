@@ -10146,3 +10146,37 @@ RUBYC dans HELP
 ---------------
 HELP liste RUBYC (compilateur Ruby) ; HELP RUBYC affiche RUBYC /? et
 VIEW CMDREF RUBYC ouvre sa page dans la Reference des commandes.
+
+
+SASS : compilateur SCSS vers CSS (SASS.EXE)
+-------------------------------------------
+Commande portee de SASS.PAS du depot DEV-COOLS (demande 272), un seul
+fichier compile par OS2PC (aussi par Free Pascal). Elle compile une
+feuille de style SCSS (syntaxe de Sass) en CSS :
+  SASS [options] entree.scss [sortie.css | -]
+  /C (--style compressed) CSS compact, /E CSS lisible (defaut),
+  /I:chemin repertoire des @import, - ou /STDOUT : CSS a l'ecran,
+  /NOLOGO, /Q, /V, /?.
+SCSS compris : variables ($nom, !default, !global), imbrication et &,
+proprietes imbriquees, #{interpolation}, @mixin/@include (parametres
+par defaut et nommes, @content), @function/@return, @extend et
+%substituts, @if/@else, @for, @each (listes et tables), @while,
+@import (fichier, .scss, .scs, _partiel), @at-root, @debug, @warn,
+@error ; @media place dans une regle remonte autour du selecteur ;
+operations + - * / % avec les unites, comparaisons, and/or/not ;
+fonctions de couleur (lighten, darken, saturate, mix, rgba, hsl,
+invert, grayscale...), de nombres, de chaines, de listes et de tables.
+Pas de syntaxe indentee (.sass) ; @use et @forward se comportent comme
+@import (sans espace de noms). Codes de sortie : 0 reussite, 1 erreurs
+dans la feuille, 2 ligne de commande ou fichier introuvable.
+Exemples dans C:\SASS (le CD n'a que des noms 8.3 : les feuilles sont en
+.SCS ; SASS cherche aussi nom.scss, nom.scs et _nom pour @import) :
+  CD C:\SASS
+  SASS VARIABLE.SCS          -> VARIABLE.css
+  SASS BOUCLES.SCS -         CSS a l'ecran
+  SASS /C THEME.SCS THEMEMIN.CSS
+HELP liste SASS parmi les commandes externes ; HELP SASS affiche
+SASS /? et VIEW CMDREF SASS ouvre sa page dans la Reference des
+commandes. North Commander ouvre un .SCS ou un .SCSS avec SASS (le CSS
+est ecrit a cote) ; l'Explorateur l'ouvre dans le Bloc-notes.
+Voir la page Commandes du wiki (SASS).
