@@ -10852,3 +10852,24 @@ direct de Blink (protocole immis non publie) et la recherche
 WS-Discovery. Essaye seulement dans QEMU contre des simulateurs de ces
 services, pas avec de vrais comptes ni de vraies cameras.
 WATCHIUM /TEST : 53 essais sur COM1.
+
+CMD.EXE : %* dans un fichier de commandes (demande 318)
+------------------------------------------------------
+Dans un fichier .CMD ou .BAT, %* donne maintenant tous les parametres,
+tels qu'ils ont ete tapes (guillemets compris), sans le nom du fichier ;
+SHIFT ne le change pas (comme dans CMD.EXE de Windows). Un parametre
+entre guillemets ("b c") compte pour un seul dans %1 a %9. Les scripts
+que PIP cree pour les paquets (D:\PYTHON38\Scripts\NOM.CMD) passent
+donc tous leurs arguments (ils etaient limites a 9).
+
+Watchium : choix des serveurs Blink (demande 320)
+--------------------------------------------------
+Dans la boite d'un compte Blink, le champ libre "Serveur d'essai" est
+remplace par la liste Serveurs : "Amazon Blink (officiels, automatique)"
+(par defaut ; Watchium trouve lui-meme les adresses de Blink et de la
+region du compte) ou "Serveur d'essai (simulateur)", avec le champ
+Simulateur (http://10.0.2.2:8081 ou SET WATCHIUM_BLINK). Une adresse
+officielle de Blink tapee la est comprise comme "serveurs officiels" ;
+une adresse sans http:// ni https:// est refusee. Premier essai avec un
+vrai compte Amazon Blink (fait par l'auteur) : connexion et vignettes
+des vraies cameras.
