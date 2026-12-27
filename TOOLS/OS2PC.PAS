@@ -69439,9 +69439,7 @@ Type
     Shape  : LongInt;      { forme de l instruction (demande 265, D16Shrink) :
                              0 quelconque, 1 JMP near (E9), 2 Jcc long
                              (Jcc inverse +3 ; JMP near), 3 CALL FAR (9A, ce
-                             fixup OFS16 suivi du fixup SEG), 5 CALL FAR vers
-                             le relais d une routine proche (Alt = corps) }
-    Alt    : LongInt;      { label du corps proche (forme 5), -1 sinon     }
+                             fixup OFS16 suivi du fixup SEG) }
   End;
   { Operande decode par l assembleur }
   TD16Operand = Record
@@ -69676,8 +69674,7 @@ Begin
   If ((Mnem = 'POP') And (Rest = 'DX')) Or (Mnem = 'CWD') Or
      (((Mnem = 'XOR') Or (Mnem = 'SUB')) And (Rest = 'DX,DX')) Then
   Begin D16LazyDX := ''; Exit End;
-  If (Mnem = 'CALL') And ((Copy(Rest, 1, 8) = 'FARPTRP_') Or (Copy(Rest, 1, 9) = 'FARPTRRP_') Or
-                          (Copy(Rest, 1, 9) = 'FARPTRNP_')) Then
+  If (Mnem = 'CALL') And (Copy(Rest, 1, 8) = 'FARPTRP_') Then
   Begin D16LazyDX := ''; Exit End;
   If D16NamesDX(Rest) Or (C = 'J') Or (Copy(Mnem, 1, 4) = 'LOOP') Or (Copy(Mnem, 1, 3) = 'RET') Or
      (Mnem = 'CALL') Or (Mnem = 'INT') Or (Mnem = 'INTO') Or (Mnem = 'IRET') Or
@@ -70007,9 +70004,7 @@ End;
     - forme 1 : JMP near -> JMP court (EB) si la cible est a moins de 128 ;
     - forme 2 : Jcc inverse +3 ; JMP near -> Jcc court ;
     - forme 3 : CALL FAR vers une routine du meme segment -> PUSH CS ;
-      CALL near (comme Borland Pascal : 4 octets, aucune relocation) ;
-    - forme 5 : CALL FAR vers le relais lointain d une routine proche ->
-      CALL near du corps quand l appelant est dans son segment.
+      CALL near (comme Borland Pascal : 4 octets, aucune relocation).
   Les octets retires sont marques, puis les labels, les fixups et les plages
   (elimination du code mort) sont recalcules et le code compacte, segment
   par segment (chaque segment reste aligne au paragraphe). Une instruction
@@ -70135,25 +70130,13 @@ Begin
           End;
         End;
       End;
-      3, 5 :
+      3 :
       If DoCalls And (I + 1 < D16FixupCnt) And (D16Fixups^[I]^.Kind = D16_FX_OFS16) And
          (D16Fixups^[I + 1]^.Kind = D16_FX_SEG) And (D16Fixups^[I + 1]^.Seg = Sg) And
          (D16Fixups^[I + 1]^.Ofs = D16Fixups^[I]^.Ofs + 2) And (D16Fixups^[I]^.Addend = 0) Then
       Begin
         Ok := Free(A - 1, 5) And (D16Code^[A - 1] = $9A);
-        If Ok And (D16Fixups^[I]^.Shape = 5) And CodeLbl(D16Fixups^[I]^.Alt) And
-           (D16Labels^[D16Fixups^[I]^.Alt]^.Seg = Sg) Then
-        Begin
-          { 9A ofs seg (relais) -> E8 rel16 (corps proche) }
-          D16Code^[A - 1] := $E8;
-          Mark^[A + 2] := Mark^[A + 2] Or 4;
-          Mark^[A + 3] := Mark^[A + 3] Or 4;
-          D16Fixups^[I]^.Lbl := D16Fixups^[I]^.Alt;
-          D16Fixups^[I]^.Kind := D16_FX_REL16; D16Fixups^[I]^.Shape := 0;
-          D16Fixups^[I + 1]^.Kind := -1;
-          Total := Total + 2;
-        End
-        Else If Ok And (D16Labels^[L]^.Seg = Sg) Then
+        If Ok And (D16Labels^[L]^.Seg = Sg) Then
         Begin
           { 9A ofs seg -> 0E E8 rel16 (PUSH CS ; CALL near) }
           D16Code^[A - 1] := $0E;
@@ -70257,14 +70240,6 @@ Begin
     Begin
       D16Fixups^[I]^.Seg := Nw; Dec(D16Fixups^[I]^.Ofs, Rel);
     End;
-  { plages des routines imbriquees deja terminees (groupe deplace en entier,
-    demande 265) }
-  For I := 0 To D16RangeCnt - 1 Do
-    If (D16Ranges^[I]^.Seg = Old) And (D16Ranges^[I]^.StartOfs >= Lim) Then
-    Begin
-      D16Ranges^[I]^.Seg := Nw;
-      Dec(D16Ranges^[I]^.StartOfs, Rel); Dec(D16Ranges^[I]^.EndOfs, Rel);
-    End;
 End;
 
 { agrandir la table des fixups (demande 255) }
@@ -70287,7 +70262,6 @@ Begin
   D16Fixups^[D16FixupCnt]^.Addend := Addend;
   D16Fixups^[D16FixupCnt]^.Line := D16AsmLine;
   D16Fixups^[D16FixupCnt]^.Shape := 0;
-  D16Fixups^[D16FixupCnt]^.Alt := -1;
   Inc(D16FixupCnt);
 End;
 
@@ -70302,7 +70276,6 @@ Begin
   D16Fixups^[D16FixupCnt]^.Addend := Addend;
   D16Fixups^[D16FixupCnt]^.Line := D16AsmLine;
   D16Fixups^[D16FixupCnt]^.Shape := 0;
-  D16Fixups^[D16FixupCnt]^.Alt := -1;
   Inc(D16FixupCnt);
 End;
 
@@ -71175,17 +71148,10 @@ Begin
       Begin
         D16EmitB($9A); D16AddFixup(D16_FX_OFS16, O1.Lbl, 0); D16EmitW(0);
         D16AddFixup(D16_FX_SEG, O1.Lbl, 0); D16EmitW(0);
-        { forme 3 : PUSH CS ; CALL near si la cible est dans le meme segment ;
-          forme 5 : relais 'R'+label d une routine proche, appel near direct
-          du corps si l appelant est dans son segment (D16Shrink) }
+        { forme 3 : PUSH CS ; CALL near si la cible est dans le meme
+          segment (D16Shrink) }
         N := D16FixupCnt - 2;
         If Not D16UserAsm Then D16Fixups^[N]^.Shape := 3;
-        U := D16Labels^[O1.Lbl]^.Name;
-        If Not D16UserAsm And (Length(U) > 3) And (U[1] = 'R') And (U[2] = 'P') And (U[3] = '_') Then
-        Begin
-          D16Fixups^[N]^.Shape := 5;
-          D16Fixups^[N]^.Alt := D16LabelRef(Copy(U, 2, 255));
-        End;
       End
       Else
       Begin
@@ -71640,10 +71606,6 @@ Type
     IsExternal: Boolean;
     IsNear    : Boolean;    { directive Near : corps lointain, precede d un
                               relais proche pour Ofs(Routine) (demande 255) }
-    NearCall  : Boolean;    { modele proche (demande 265) : routine imbriquee
-                              ou declaree Near, corps termine par RET n,
-                              appels CALL near ; relais lointain 'R'+Lbl }
-    FarDir    : Boolean;    { directive Far explicite }
     LocalSize : LongInt;
     SymIdx    : LongInt;
     ResultOfs : LongInt;    { offset BP du resultat (ordinal) ou du pointeur (grands types) }
@@ -71758,10 +71720,6 @@ Var
   D16Pos     : LongInt;        { index du token courant }
   D16End     : LongInt;        { fin de la zone de tokens courante }
   D16Level   : LongInt;        { niveau d imbrication courant (0 = principal) }
-  D16LinkAt  : Array[0..63] Of LongInt;  { offset BP du lien statique dans le
-                                           cadre du niveau N (4 proche, 6 lointain) }
-  D16GroupStart : LongInt;     { debut (absolu) du groupe d une routine de
-                                 niveau 1 et de ses routines imbriquees }
   D16CurProc : LongInt;        { -1 = bloc principal }
   D16LocalOfs: LongInt;        { prochain offset local libre (negatif) }
   D16MaxLocal: LongInt;        { profondeur maximale du cadre }
@@ -72609,23 +72567,9 @@ End;
 { Ofs(Routine) : une routine Near donne son relais proche ('N' + label),
   appelable par CALL proche (demande 255) ; Seg et les autres routines
   donnent le corps lointain }
-{ Label d un appel ou d une adresse lointaine (@Proc, variable procedurale)
-  d une routine : une routine proche (demande 265) est atteinte par son
-  relais lointain 'R' + label }
-Function D16FarLbl(P : LongInt) : TString;
-Begin
-  If D16Procs^[P].NearCall Then D16FarLbl := 'R' + D16Procs^[P].Lbl
-  Else D16FarLbl := D16Procs^[P].Lbl;
-End;
-
 Function D16OfsLabel(P : LongInt; Const U : TString) : TString;
 Begin
-  If D16Procs^[P].NearCall Then
-  Begin
-    { routine proche : Ofs donne le corps, Seg et @ le relais lointain }
-    If U = 'OFS' Then D16OfsLabel := D16Procs^[P].Lbl Else D16OfsLabel := D16FarLbl(P);
-  End
-  Else If (U = 'OFS') And D16Procs^[P].IsNear And Not D16Procs^[P].IsInterrupt Then
+  If (U = 'OFS') And D16Procs^[P].IsNear And Not D16Procs^[P].IsInterrupt Then
     D16OfsLabel := 'N' + D16Procs^[P].Lbl
   Else D16OfsLabel := D16Procs^[P].Lbl;
 End;
@@ -72731,7 +72675,7 @@ Begin
         Begin
           If (S < 0) Or (D16Syms^[S]^.Kind <> DSK_PROC) Then D16Error('procedure ou variable attendue apres @');
           C.Kind := DT_POINTER; C.TypeIdx := DTI_POINTER;
-          C.Lbl := D16LabelRef(D16FarLbl(D16Syms^[S]^.ProcIdx));
+          C.Lbl := D16LabelRef(D16Procs^[D16Syms^[S]^.ProcIdx].Lbl);
         End;
       End
       Else If D16IsOp('^') Then
@@ -72968,7 +72912,7 @@ Begin
           If D16Procs^[D16Syms^[S]^.ProcIdx].IsInline Then D16Error('procedure Inline sans adresse: ' + U);
           D16Next;
           C.Kind := DT_POINTER; C.TypeIdx := DTI_PROC;
-          C.Lbl := D16LabelRef(D16FarLbl(D16Syms^[S]^.ProcIdx));
+          C.Lbl := D16LabelRef(D16Procs^[D16Syms^[S]^.ProcIdx].Lbl);
         End;
       Else D16Error('constante attendue: ' + U);
       End;
@@ -74126,8 +74070,8 @@ End;
 Procedure D16LoadFrame(Lvl : LongInt; Var A : TD16Addr);
 Var K : LongInt;
 Begin
-  D16E('MOV BX,SS:[BP+' + D16Str(D16LinkAt[D16Level]) + ']');
-  For K := 1 To D16Level - 1 - Lvl Do D16E('MOV BX,SS:[BX+' + D16Str(D16LinkAt[D16Level - K]) + ']');
+  D16E('MOV BX,SS:[BP+6]');
+  For K := 1 To D16Level - 1 - Lvl Do D16E('MOV BX,SS:[BX+6]');
   D16AddrClear(A);
   A.Seg := 1; A.Idx := 1;
 End;
@@ -74492,8 +74436,8 @@ Begin
   If D16Level = Lvl - 1 Then D16E('PUSH BP')
   Else
   Begin
-    D16E('MOV BX,SS:[BP+' + D16Str(D16LinkAt[D16Level]) + ']');
-    For K := 1 To D16Level - Lvl Do D16E('MOV BX,SS:[BX+' + D16Str(D16LinkAt[D16Level - K]) + ']');
+    D16E('MOV BX,SS:[BP+6]');
+    For K := 1 To D16Level - Lvl Do D16E('MOV BX,SS:[BX+6]');
     D16E('PUSH BX');
   End;
 End;
@@ -74652,8 +74596,8 @@ Begin
     { FileUnzip(..., ZipReport, ...) : une procedure passee a un parametre
       procedure (Borland Pascal) : son adresse }
     O := D16ProcAhead;
-    D16E('MOV AX,OFFSET ' + D16FarLbl(D16Syms^[O]^.ProcIdx));
-    D16E('MOV DX,SEG ' + D16FarLbl(D16Syms^[O]^.ProcIdx));
+    D16E('MOV AX,OFFSET ' + D16Procs^[D16Syms^[O]^.ProcIdx].Lbl);
+    D16E('MOV DX,SEG ' + D16Procs^[D16Syms^[O]^.ProcIdx].Lbl);
     D16E('PUSH DX'); D16E('PUSH AX');
     Exit;
   End;
@@ -74714,7 +74658,7 @@ Begin
     D16ExpectPunct(')');
   End;
   D16PushStaticLink(D16Procs^[P].Level);
-  D16E('CALL FAR PTR ' + D16FarLbl(P));
+  D16E('CALL FAR PTR ' + D16Procs^[P].Lbl);
   If (RT <> 0) And D16IsLarge(RT) Then
   Begin
     D16E('LEA AX,SS:[BP' + D16Str(O) + ']'); D16E('MOV DX,SS');
@@ -74772,7 +74716,7 @@ Begin
   S := D16LookupSys(Name);
   If (S < 0) Or (D16Syms^[S]^.Kind <> DSK_PROC) Then
     D16Error('routine systeme introuvable: ' + Name);
-  D16E('CALL FAR PTR ' + D16FarLbl(D16Syms^[S]^.ProcIdx));
+  D16E('CALL FAR PTR ' + D16Procs^[D16Syms^[S]^.ProcIdx].Lbl);
   D16PendCC := -1;
 End;
 
@@ -75463,8 +75407,8 @@ Begin
           If S >= 0 Then
           Begin
             If D16Procs^[D16Syms^[S]^.ProcIdx].IsInline Then D16Error('procedure Inline sans adresse');
-            D16E('MOV AX,OFFSET ' + D16FarLbl(D16Syms^[S]^.ProcIdx));
-            D16E('MOV DX,SEG ' + D16FarLbl(D16Syms^[S]^.ProcIdx));
+            D16E('MOV AX,OFFSET ' + D16Procs^[D16Syms^[S]^.ProcIdx].Lbl);
+            D16E('MOV DX,SEG ' + D16Procs^[D16Syms^[S]^.ProcIdx].Lbl);
             D16Factor0 := DTI_POINTER; Exit;
           End;
         End;
@@ -77020,7 +76964,7 @@ Begin
           End;
           D16AsmOperand := Res;
         End
-        Else D16AsmOperand := 'FAR PTR ' + D16FarLbl(D16Syms^[Sym]^.ProcIdx);
+        Else D16AsmOperand := 'FAR PTR ' + D16Procs^[D16Syms^[Sym]^.ProcIdx].Lbl;
         If Not IsMem Then Exit;
       End;
       DSK_VAR :
@@ -77159,9 +77103,7 @@ Begin
       End
       Else If (Mnem = 'SHORT') Then Op := ''
       Else Op := D16AsmOperand(Line);
-      If (Mnem = 'JMP') And (Copy(Op, 1, 11) = 'FAR PTR RP_') Then
-        Op := Copy(Op, 10, 255)    { JMP vers une routine proche : saut near }
-      Else If (Mnem = 'JMP') Or (Mnem = 'CALL') Then
+      If (Mnem = 'JMP') Or (Mnem = 'CALL') Then
       Begin
         If Copy(Op, 1, 8) = 'FAR PTR ' Then
         Else If Copy(Op, 1, 9) = 'NEAR PTR ' Then Op := Copy(Op, 10, 255)
@@ -77175,8 +77117,7 @@ Begin
     { RET suit le modele d appel de la procedure (lointain pour -CD) ;
       RETN est toujours proche, RETF toujours lointain (BASM) }
     If Mnem = 'RETN' Then Mnem := 'RET'
-    Else If (Mnem = 'RET') And Not ((D16CurProc >= 0) And D16Procs^[D16CurProc].NearCall) Then
-      Mnem := 'RETF';
+    Else If Mnem = 'RET' Then Mnem := 'RETF';
     If Ops <> '' Then D16E(Mnem + ' ' + Ops) Else D16E(Mnem);
   End;
   D16UserAsm := False;
@@ -77975,8 +77916,8 @@ Begin
     If D16IsIdent And (D16Lookup(D16UVal) >= 0) And (D16Syms^[D16Lookup(D16UVal)]^.Kind = DSK_PROC) Then
     Begin
       S := D16Lookup(D16UVal); D16Next;
-      D16E('MOV AX,OFFSET ' + D16FarLbl(D16Syms^[S]^.ProcIdx));
-      D16E('MOV DX,SEG ' + D16FarLbl(D16Syms^[S]^.ProcIdx));
+      D16E('MOV AX,OFFSET ' + D16Procs^[D16Syms^[S]^.ProcIdx].Lbl);
+      D16E('MOV DX,SEG ' + D16Procs^[D16Syms^[S]^.ProcIdx].Lbl);
     End
     Else
     Begin
@@ -77994,7 +77935,7 @@ Begin
        Not ((D16PeekKind(1) = TK_PUNCT) And (D16PeekVal(1) = '(')) Then S := D16ProcAhead;
     If S >= 0 Then
     Begin
-      If U = 'SEG' Then D16E('MOV AX,SEG ' + D16FarLbl(D16Syms^[S]^.ProcIdx))
+      If U = 'SEG' Then D16E('MOV AX,SEG ' + D16Procs^[D16Syms^[S]^.ProcIdx].Lbl)
       Else D16E('MOV AX,OFFSET ' + D16OfsLabel(D16Syms^[S]^.ProcIdx, U));
     End
     Else
@@ -78859,8 +78800,8 @@ Begin
         Begin
           S := D16Lookup(D16UVal); D16Next;
           If D16AddrDynamic(A) Then D16AddrPush(A);
-          D16E('MOV AX,OFFSET ' + D16FarLbl(D16Syms^[S]^.ProcIdx));
-          D16E('MOV DX,SEG ' + D16FarLbl(D16Syms^[S]^.ProcIdx));
+          D16E('MOV AX,OFFSET ' + D16Procs^[D16Syms^[S]^.ProcIdx].Lbl);
+          D16E('MOV DX,SEG ' + D16Procs^[D16Syms^[S]^.ProcIdx].Lbl);
           If D16AddrDynamic(A) Then D16AddrPop(A);
           D16Store(A, T);
           Exit;
@@ -79134,8 +79075,6 @@ Begin
     D16Procs^[P].IsInline := False;
     D16Procs^[P].IsExternal := False;
     D16Procs^[P].IsNear := False;
-    D16Procs^[P].NearCall := False;
-    D16Procs^[P].FarDir := False;
     D16Procs^[P].ResLocal := 0;
     D16Procs^[P].SymIdx := S;
     D16Procs^[P].RetType := 0;
@@ -79176,8 +79115,7 @@ Begin
       End
       Else If (D16IsIdentU('NEAR')) Or (D16IsIdentU('FAR')) Then
       Begin
-        If D16IsIdentU('NEAR') Then D16Procs^[P].IsNear := True
-        Else D16Procs^[P].FarDir := True;
+        If D16IsIdentU('NEAR') Then D16Procs^[P].IsNear := True;
         D16Next; D16ExpectPunct(';');
       End
       Else If D16IsIdentU('ASSEMBLER') Then
@@ -79198,21 +79136,6 @@ Begin
         Exit;
       End
       Else Break;
-    End;
-    { modele proche (demande 265), comme Borland Pascal : une routine
-      imbriquee ou declaree Near (hors interface d une unite) est appelee
-      par CALL near et se termine par RET n ; ses parametres commencent a
-      [BP+4] (adresse de retour de 2 octets). Pas pour une routine Inline,
-      Interrupt ou External (fichier objet), ni avec la directive Far.
-      Option -O- : modele lointain partout, comme avant. }
-    If Not D16OptOff And Not D16InInterface And Not D16IsKw('inline') And
-       Not D16Procs^[P].IsInterrupt And Not D16Procs^[P].FarDir And
-       (D16Procs^[P].IsNear Or (D16Procs^[P].Level >= 2)) Then
-    Begin
-      D16Procs^[P].NearCall := True;
-      For I := 0 To D16Procs^[P].PCount - 1 Do
-        D16Params^[D16Procs^[P].PStart + I].Ofs := D16Params^[D16Procs^[P].PStart + I].Ofs - 2;
-      If D16Procs^[P].ResultOfs > 0 Then D16Procs^[P].ResultOfs := D16Procs^[P].ResultOfs - 2;
     End;
     If D16IsKw('inline') Then
     Begin
@@ -79248,10 +79171,6 @@ Begin
   SaveExit := D16ExitLbl; SaveWith := D16WithCnt; SaveLoop := D16LoopCnt;
   Inc(D16Level);
   D16CurProc := P;
-  If D16Level <= 63 Then
-  Begin
-    If D16Procs^[P].NearCall Then D16LinkAt[D16Level] := 4 Else D16LinkAt[D16Level] := 6;
-  End;
   D16LocalOfs := 0; D16MaxLocal := 0;
   D16WithCnt := 0; D16LoopCnt := 0;
   FirstSym := D16SymCnt;
@@ -79315,22 +79234,11 @@ Procedure D16Block(ProcIdx : LongInt);
 Var
   FirstSym : LongInt; FrameLbl : TString; P : LongInt; RT : LongInt; A : TD16Addr;
   S : LongInt; BodyStart : LongInt; SaveListing : Boolean; MaxDecl : LongInt;
-  NoFrame : Boolean; BodyEnd, RelayStart, RelayEnd, K : LongInt; IsNearP : Boolean;
+  NoFrame : Boolean;
 Begin
   FirstSym := D16SymCnt;
   MaxDecl := D16MaxLocal;
   NoFrame := False;
-  IsNearP := (ProcIdx >= 0) And D16Procs^[ProcIdx].NearCall;
-  RelayStart := -1; RelayEnd := -1;
-  { routine de niveau 1 : ses routines imbriquees (appelees par CALL near,
-    demande 265) et elle-meme forment un groupe qui reste dans un seul
-    segment de code ; le nouveau segment eventuel est ouvert avant le
-    groupe (et le groupe y est deplace en entier s il deborde) }
-  If (ProcIdx >= 0) And (D16Procs^[ProcIdx].Level <= 1) Then
-  Begin
-    If D16SegSize(D16CurSeg) > D16_SEG_LIMIT Then D16NewSegment;
-    D16GroupStart := D16CodeLen;
-  End;
   { declarations }
   While True Do
   Begin
@@ -79347,11 +79255,11 @@ Begin
   If ProcIdx >= 0 Then
   Begin
     P := ProcIdx;
-    { la place dans le segment est verifiee au debut du groupe (routine de
-      niveau 1, voir plus haut) }
+    { verifier que le segment courant a de la place }
+    If D16SegSize(D16CurSeg) > D16_SEG_LIMIT Then D16NewSegment;
     BodyStart := D16CodeLen;
     D16C('procedure ' + D16Syms^[D16Procs^[P].SymIdx]^.Name);
-    If D16Procs^[P].IsNear And Not D16Procs^[P].IsInterrupt And Not IsNearP Then
+    If D16Procs^[P].IsNear And Not D16Procs^[P].IsInterrupt Then
     Begin
       { routine Near (demande 255) : le corps reste lointain (RETF n, appels
         CALL FAR) ; Ofs(Routine) donne ce relais, appele par CALL proche
@@ -79537,10 +79445,7 @@ Begin
       D16AddrClear(A); A.Seg := 1; A.UseBP := True; A.Disp := D16Procs^[P].ResultOfs;
       D16Load(A, RT);
     End;
-    If NoFrame Then
-    Begin
-      If IsNearP Then D16E('RET') Else D16E('RETF');
-    End
+    If NoFrame Then D16E('RETF')
     Else If D16Procs^[P].IsInterrupt Then
     Begin
       D16E('MOV SP,BP'); D16E('POP BP');
@@ -79551,8 +79456,7 @@ Begin
     Else
     Begin
       D16E('MOV SP,BP'); D16E('POP BP');
-      If IsNearP Then D16E('RET ' + D16Str(D16Procs^[P].ParamBytes))
-      Else D16E('RETF ' + D16Str(D16Procs^[P].ParamBytes));
+      D16E('RETF ' + D16Str(D16Procs^[P].ParamBytes));
     End;
     If Odd(D16MaxLocal) Then Inc(D16MaxLocal);
     D16DefineDataLabel(FrameLbl, D16MaxLocal);
@@ -79585,45 +79489,11 @@ Begin
   End;
   { chaines litterales du bloc rangees dans le code (apres le retour) }
   D16FlushCodeLits;
-  BodyEnd := D16CodeLen;
-  If IsNearP Then
-  Begin
-    { relais lointain d une routine proche (demande 265) : @Proc, variable
-      procedurale, appel depuis un autre segment. Il recopie les parametres
-      sous une adresse de retour proche et appelle le corps ; sa propre plage
-      est retiree par l elimination du code mort s il n est pas utilise }
-    RelayStart := D16CodeLen;
-    D16L('R' + D16Procs^[ProcIdx].Lbl);
-    D16E('PUSH BP'); D16E('MOV BP,SP');
-    For K := D16Procs^[ProcIdx].ParamBytes Div 2 - 1 DownTo 0 Do
-      D16E('PUSH WORD PTR SS:[BP+' + D16Str(6 + K * 2) + ']');
-    D16E('CALL ' + D16Procs^[ProcIdx].Lbl);
-    D16E('POP BP');
-    D16E('RETF ' + D16Str(D16Procs^[ProcIdx].ParamBytes));
-    RelayEnd := D16CodeLen;
-  End;
-  { une procedure volumineuse a fait deborder le segment : la deplacer dans
-    un nouveau (avec tout son groupe : routine de niveau 1 et routines
-    imbriquees, qui s appellent par CALL near) }
-  If ProcIdx < 0 Then
-  Begin
-    If D16SegSize(D16CurSeg) > 65535 Then D16SplitSegmentAt(BodyStart);
-  End
-  Else If D16Procs^[ProcIdx].Level <= 1 Then
-  Begin
-    If D16SegSize(D16CurSeg) > 65535 Then
-    Begin
-      D16SplitSegmentAt(D16GroupStart);
-      If D16SegSize(D16CurSeg) > 65535 Then
-        D16Error('routine et routines imbriquees de plus de 64 Ko de code : ' +
-                 D16Syms^[D16Procs^[ProcIdx].SymIdx]^.Name);
-    End;
-  End;
+  { une procedure volumineuse a fait deborder le segment : la deplacer dans un nouveau }
+  If D16SegSize(D16CurSeg) > 65535 Then D16SplitSegmentAt(BodyStart);
   { plage de code du bloc, pour l elimination du code mort (racine : programme, init d unite) }
-  D16AddRange(D16CurSeg, BodyStart - D16SegStart[D16CurSeg], BodyEnd - D16SegStart[D16CurSeg],
+  D16AddRange(D16CurSeg, BodyStart - D16SegStart[D16CurSeg], D16CodeLen - D16SegStart[D16CurSeg],
               ProcIdx < 0);
-  If RelayStart >= 0 Then
-    D16AddRange(D16CurSeg, RelayStart - D16SegStart[D16CurSeg], RelayEnd - D16SegStart[D16CurSeg], False);
   { les symboles locaux sont retires par l appelant (D16ParseProcDecl) }
 End;
 
@@ -82833,8 +82703,8 @@ Begin
 End;
 
 Const
-  D16SRC_OVERLAY_N = 453;
-  D16SrcOverlay1 : Array[1..453] Of String[96] = (
+  D16SRC_OVERLAY_N = 454;
+  D16SrcOverlay1 : Array[1..454] Of String[96] = (
     'Unit Overlay;',
     '{ Unite OVERLAY de Borland Pascal 7 : gestionnaire de recouvrements du',
     '  moteur DOS 16 bits d OS2PC (demande 255). Les unites nommees par $O',
@@ -83049,9 +82919,10 @@ Const
     '  End;',
     'End;',
     '{ RO (dans le segment LS) suit-il un appel lointain : CALL FAR (9A),',
-    '  PUSH CS + CALL near (0E E8) ou CALL FAR indirect (FF /3) ? Un cadre',
-    '  d une routine proche (demande 265) a une adresse de retour de 2 octets',
-    '  et son mot suivant (parametre) ne doit pas etre pris pour un segment }',
+    '  PUSH CS + CALL near (0E E8) ou CALL FAR indirect (FF /3) ? Un mot de',
+    '  la chaine des cadres BP qui n est pas une adresse de retour lointaine',
+    '  (cadre d une routine sans PUSH BP, BP pris par de l assembleur) ne',
+    '  doit pas etre change (demande 265) }',
     'Function OvrFarRet(LS, RO : Word) : Boolean;',
     'Var K : Word;',
     'Begin',
@@ -89209,7 +89080,6 @@ Begin
   D16Fixups^[D16FixupCnt]^.Addend := Addend;
   D16Fixups^[D16FixupCnt]^.Line := D16AsmLine;
   D16Fixups^[D16FixupCnt]^.Shape := 0;
-  D16Fixups^[D16FixupCnt]^.Alt := -1;
   Inc(D16FixupCnt);
 End;
 
@@ -89826,12 +89696,6 @@ Begin
         If D16SegOvl[T] Then
           FatalError('procedure Interrupt dans une unite en recouvrement : ' +
                      D16Syms^[D16Procs^[P].SymIdx]^.Name);
-    End;
-    { relais lointain d une routine proche (demande 265) }
-    If D16Procs^[P].NearCall Then
-    Begin
-      L := D16FindLabel('R' + D16Procs^[P].Lbl);
-      If (L >= 0) And (L < Cap) Then IsEntry^[L] := True;
     End;
   End;
   For I := 1 To D16UnitCount Do
