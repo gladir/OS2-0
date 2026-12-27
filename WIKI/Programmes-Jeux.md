@@ -805,6 +805,28 @@ Essais : <code>EXCAVAT /TEST</code> (sans fenêtre, résultat sur COM1) fait 5 e
 <img width="640" height="480" alt="OS2-Zero : Lorenzo, le fond du souterrain : le trésor de pièces et le tuyau de sortie" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LORENZO_SOUTERRAIN_BAS.png" />
 <img width="640" height="480" alt="OS2-Zero : Lorenzo, ressorti par le deuxième tuyau du monde 1-1" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LORENZO_TUYAU2.png" />
 
+<p><b>Optimisé (demande 315) : registres d'OS2PC.</b> LORENZO.PAS est maintenant compilé avec <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> (voir <a href="Construction#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau">Construction</a>) : OS2PC garde dans ESI, EDI et EBX les variables locales les plus utilisées de 75 routines, et la lucarne retire les chargements inutiles. 59 petites routines appelées très souvent reçoivent la directive <code>Register</code> (paramètres dans EAX, EDX et ECX, entrée <code>NOM_R</code> dans la liste <code>-asm</code>) : <code>MinI</code>, <code>MaxI</code>, <code>Sgn</code>, <code>Clamp</code>, <code>FDiv</code>, <code>SinA</code>, <code>CosA</code>, <code>GRnd</code>, <code>TileAt</code>, <code>SetTile</code>, <code>KindAt</code>, <code>ItemAt</code>, <code>HeadHit</code>, <code>OnPipe</code>, <code>FloorRow</code>, <code>MoveEX</code>, <code>MoveEY</code>, <code>Gravity</code>, <code>StepEnt</code>, <code>IsEnemy</code>, <code>GetFg</code>/<code>GetBk</code>/<code>PutFg</code>/<code>PutBk</code>, <code>FPix</code>, <code>SX</code>, <code>SY</code>, <code>DrawEnt</code>, <code>DrawScore</code>, <code>DecPix</code>, <code>RdB</code>/<code>WrB</code>/<code>RdL</code>/<code>WrL</code>... Trois dessins sont refaits, à résultat identique :</p>
+<ul>
+	<li><b>Art1</b> (les personnages, 2 × 2 points par point du dessin) : la lettre de chaque point et la couleur de chaque lettre pour les quatre jeux de couleurs (normal, mécanicien, deux de l'étoile) sont mises au démarrage dans deux tables (<code>ArtPx</code>, <code>ColTab</code>) ; avant, chaque point refaisait un <code>Pos</code> dans une chaîne et quatre appels de <code>FPix</code>, maintenant les points vont directement dans l'image, avec les mêmes bornes ;</li>
+	<li><b>DText</b> (le texte du bandeau et des écrans) écrit chaque ligne de lettre directement dans l'image ;</li>
+	<li><b>DrawCell</b> (une case du décor) remplit une case vide d'un seul <code>FillChar</code> et calcule l'adresse de la ligne de l'atlas une fois par ligne.</li>
+</ul>
+<p>Nouveau paramètre <code>LORENZO /BENCH</code> (sans fenêtre ni son, résultats sur COM1) : trois tours ; dans chaque tour, les démonstrations des niveaux 1-1, 2-1 (orage), 2-2 (sous la mer) et 3-4 (château) puis la descente complète du souterrain du 1-1, avec le dessin de chaque image (décor, défilements horizontal et vertical, personnages, bandeau, éclairs), et une empreinte de l'image toutes les 32 images ; puis la simulation seule (les quatre démonstrations dix fois, sans image). Mesures dans QEMU en mode déterministe (<code>-icount shift=1</code>, médiane des 3 tours), même OS2PC (avec la vérification des doublons locaux) :</p>
+<table>
+	<tr><th>Mesure</th><th>Avant</th><th>REGVAR et Register seuls</th><th>Après</th></tr>
+	<tr><td>1-1 (860 images)</td><td>1 400 ms</td><td>950 ms</td><td>770 ms</td></tr>
+	<tr><td>2-1, orage (815 images)</td><td>1 650 ms</td><td>1 110 ms</td><td>880 ms</td></tr>
+	<tr><td>2-2, sous la mer (1 066 images)</td><td>1 420 ms</td><td>960 ms</td><td>740 ms</td></tr>
+	<tr><td>3-4, château (681 images)</td><td>1 080 ms</td><td>740 ms</td><td>620 ms</td></tr>
+	<tr><td>Souterrain (1 173 images, défilement vertical)</td><td>810 ms</td><td>480 ms</td><td>360 ms</td></tr>
+	<tr><td><b>Total, 4 595 images</b></td><td><b>6 350 ms</b> (1 381 µs par image)</td><td>4 250 ms (924 µs)</td><td><b>3 350 ms</b> (729 µs par image)</td></tr>
+	<tr><td>Simulation seule (34 220 pas)</td><td>930 ms</td><td>620 ms</td><td>610 ms</td></tr>
+	<tr><td>LORENZO.EXE</td><td>590 336 octets (91 380 compressé OS2Z)</td><td>536 064 octets</td><td>537 088 octets (91 114 compressé OS2Z)</td></tr>
+</table>
+<p>Le dessin d'une image prend donc presque deux fois moins de temps (1,9 fois plus rapide) et la simulation un tiers de moins ; le programme non compressé est plus petit de 53 Ko. Le comportement est le même : les empreintes des images sont identiques avant et après pour les cinq parcours, les 32 démonstrations donnent les mêmes pas et les mêmes points, et <code>LORENZO /TEST</code> donne les mêmes 46 lignes, mot pour mot, avant et après (46 essais, 46 OK). Essai réel du jeu optimisé dans QEMU : niveau 1-1, entrée dans le souterrain et descente (image ci-dessous). Aucun défaut d'OS2PC rencontré : aucune instruction non assemblée, aucun doublon refusé.</p>
+
+<img width="640" height="480" alt="OS2-Zero : Lorenzo optimisé par OS2PC, dans le souterrain du monde 1-1" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LORENZO_REGISTRES.png" />
+
 ## Lorenzo Kart (LORENZOK.EXE)
 
 

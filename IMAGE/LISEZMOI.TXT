@@ -10681,3 +10681,14 @@ Lorenzo est en bas. La camera suit Lorenzo en hauteur (defilement
 vertical). Le tuyau du fond ramene Lorenzo a la surface : il ressort
 par le deuxieme tuyau. LORENZO /TEST : 46 essais (entree, descente
 complete et sortie comprises).
+
+Lorenzo : optimisations d'OS2PC (315)
+-------------------------------------
+LORENZO.PAS est compile avec $OPTIMIZATION REGVAR,PEEPHOLE (variables
+locales dans les registres ESI, EDI et EBX) et la directive Register sur
+59 petites routines (cases, collisions, personnages, points de l'image).
+Le dessin des personnages, du texte et des cases vides est refait, a
+image identique. LORENZO /BENCH mesure le dessin sur COM1 : dans QEMU
+(mode deterministe, mediane de 3 tours), 4595 images en 6,35 s avant et
+3,35 s apres (1,9 fois plus vite), simulation seule 0,93 -> 0,61 s ;
+images, demonstrations et 46 essais de /TEST identiques.

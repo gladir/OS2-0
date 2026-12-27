@@ -98,11 +98,31 @@
   Parametres : /SEED:n /NOSOUND /DEMO /TOUT /VITE:n /NIVEAU:m-n /COL:n
   /ECRAN:n /NOINI /TEST (essais sur COM1, derniere ligne
   "LORENZO /TEST : n essais, n OK, 0 ECHEC"). Les meilleurs scores et
-  les options sont dans LORENZO.INI.
+  les options sont dans LORENZO.INI. /BENCH : mesure du dessin (COM1).
 
   Sous Linux (essais) : fpc -Mtp -O2 -oLOR LORENZO.PAS, puis
   LOR VERIFIE (rejoue les demonstrations), LOR CARTE n (plan d'un niveau),
   LOR CHERCHE fichier [premier [dernier]] (recherche les demonstrations).
+
+  Optimisations d'OS2PC (demande 315)
+  -----------------------------------
+  La directive $OPTIMIZATION REGVAR,PEEPHOLE : OS2PC garde dans ESI, EDI et EBX les
+  variables locales les plus utilisees (75 routines) ; Register sur 59
+  petites routines appelees souvent (MinI, MaxI, Clamp, FDiv, TileAt,
+  KindAt, FPix, SX, SY, MoveEX, MoveEY, StepEnt, DrawEnt...) : leurs
+  parametres passent par EAX, EDX et ECX. Trois dessins refaits : Art1
+  (personnages) ecrit ses points directement dans l'image avec deux
+  tables faites au demarrage (ArtPx : lettre de chaque point, ColTab :
+  couleur de chaque lettre pour les quatre jeux de couleurs) au lieu de
+  Pos et de quatre appels de FPix par point ; DText ecrit chaque ligne de
+  lettre directement ; DrawCell remplit une case vide d'un FillChar.
+  LORENZO /BENCH (sans fenetre, resultats sur COM1) rejoue trois fois les
+  demonstrations des niveaux 1-1, 2-1, 2-2, 3-4 et la descente du
+  souterrain en dessinant chaque image, avec l'empreinte de l'image, puis
+  la simulation seule. Dans QEMU (-icount shift=1, mediane de 3 tours) :
+  dessin et simulation de 4595 images 6350 -> 3350 ms (1381 -> 729 us
+  par image), simulation seule 930 -> 610 ms ; empreintes, demonstrations
+  et 46 essais de /TEST identiques.
 }
 
 Program LORENZO;
@@ -4948,8 +4968,15 @@ Begin
 End;
 
 { couleurs des lettres des dessins (fixes) }
+Var
+  { dessin des personnages (demande 315) : lettre de chaque point des
+    dessins (ArtR) et couleur de chaque lettre pour les quatre jeux de
+    couleurs (0 normal, 1 mecanicien, 2 et 3 etoile ; -1 : transparent) }
+  ArtPx : Array[0..938 * 32 - 1] Of Byte;
+  ColTab : Array[0..4 * 128 - 1] Of LongInt;
+
 Procedure InitSprPal;
-Var I, K : LongInt;
+Var I, K, Col, B : LongInt;
 Begin
   For I := 0 To 127 Do CMap[I] := -1;
   For I := 1 To Length(PalLet) Do
@@ -4971,6 +4998,24 @@ Begin
   SetPal(C_LSTAR1 + 5, $A02A6A); SetPal(C_LSTAR1 + 6, $FFFFFF); SetPal(C_LSTAR1 + 7, $B4B4B4);
   SetPal(C_LSTAR2 + 2, $7AF0FF); SetPal(C_LSTAR2 + 3, $20A0C0); SetPal(C_LSTAR2 + 4, $9AF05A);
   SetPal(C_LSTAR2 + 5, $4A9A2A); SetPal(C_LSTAR2 + 6, $FFD23C); SetPal(C_LSTAR2 + 7, $B48A10);
+  For K := 0 To 3 Do
+    For I := 0 To 127 Do
+    Begin
+      Col := CMap[I];
+      If (K <> 0) And (Col >= 0) Then
+      Begin
+        B := Pos(Chr(I), 'sSgGoOcCbhy');
+        If B > 0 Then
+        Begin
+          If K = 1 Then Col := C_LMECA + B - 1 Else If K = 2 Then Col := C_LSTAR1 + B - 1
+          Else Col := C_LSTAR2 + B - 1;
+        End;
+      End;
+      ColTab[K * 128 + I] := Col;
+    End;
+  For I := 0 To 937 Do
+    For K := 0 To 31 Do
+      If K < Length(ArtR[I]) Then ArtPx[I * 32 + K] := Ord(ArtR[I][K + 1]) And 127 Else ArtPx[I * 32 + K] := 0;
 End;
 
 Procedure InitBmi;
@@ -5833,7 +5878,7 @@ End;
 
 { texte (police 8 x 16 ; Sc : 1, 2 ou 3) }
 Procedure DText(X, Y : LongInt; S : String; C, Sc : LongInt);
-Var I, R, K, B : LongInt;
+Var I, R, K, B, PX, PY, Bs : LongInt;
 Begin
   If FontH = 0 Then Exit;
   For I := 1 To Length(S) Do
@@ -5841,13 +5886,26 @@ Begin
     Begin
       B := Font[Ord(S[I]) * FontH + R];
       If B <> 0 Then
-        For K := 0 To 7 Do
-          If (B And ($80 Shr K)) <> 0 Then
+      Begin
+        If Sc = 1 Then
+        Begin
+          { demande 315 : une ligne de la lettre ecrite directement (memes
+            bornes que FPix) }
+          PY := Y + R;
+          If (PY >= ClipT) And (PY <= ClipB) Then
           Begin
-            If Sc = 1 Then FPix(X + (I - 1) * 8 + K, Y + R, C)
-            Else FRect(X + ((I - 1) * 8 + K) * Sc, Y + R * Sc, X + ((I - 1) * 8 + K) * Sc + Sc - 1,
-                       Y + R * Sc + Sc - 1, C);
+            Bs := (BH - 1 - PY) * BW;
+            PX := X + (I - 1) * 8;
+            For K := 0 To 7 Do
+              If ((B And ($80 Shr K)) <> 0) And (PX + K >= 0) And (PX + K < BW) Then Fb[Bs + PX + K] := C;
           End;
+        End
+        Else
+          For K := 0 To 7 Do
+            If (B And ($80 Shr K)) <> 0 Then
+              FRect(X + ((I - 1) * 8 + K) * Sc, Y + R * Sc, X + ((I - 1) * 8 + K) * Sc + Sc - 1,
+                    Y + R * Sc + Sc - 1, C);
+      End;
     End;
 End;
 
@@ -5867,38 +5925,45 @@ End;
   VF : a l'envers ; LV : couleurs de Lorenzo (0 normal, 1 mecanicien,
   2 et 3 etoile) }
 Procedure Art1(Id, X, Y, HF, VF, LV : LongInt);
-Var W, H, R, C, Col, Src, Row, PX, PY, B, Ch : LongInt; S : String[32];
+Var W, H, R, C, Col, Row, PX, PY, A, B0, B1, T : LongInt;
 Begin
+  { demande 315 : points ecrits directement dans Fb (deux lignes, deux
+    colonnes par point du dessin), lettres et couleurs lues dans ArtPx et
+    ColTab ; memes points et memes bornes que les quatre appels de FPix
+    d'avant }
   W := ArtW[Id]; H := ArtH[Id];
+  T := LV * 128;
   For R := 0 To H - 1 Do
   Begin
-    If VF <> 0 Then Row := H - 1 - R Else Row := R;
-    S := ArtR[ArtS[Id] + Row];
     PY := Y + R * 2;
     If (PY + 1 >= ClipT) And (PY <= ClipB) Then
+    Begin
+      If VF <> 0 Then Row := H - 1 - R Else Row := R;
+      A := (ArtS[Id] + Row) * 32;
+      If PY >= ClipT Then B0 := (BH - 1 - PY) * BW Else B0 := -1;
+      If PY + 1 <= ClipB Then B1 := (BH - 2 - PY) * BW Else B1 := -1;
       For C := 0 To W - 1 Do
       Begin
-        If HF <> 0 Then Src := W - C Else Src := C + 1;
-        Ch := Ord(S[Src]) And 127;
-        Col := CMap[Ch];
+        If HF <> 0 Then Col := ColTab[T + ArtPx[A + W - 1 - C]] Else Col := ColTab[T + ArtPx[A + C]];
         If Col >= 0 Then
         Begin
-          If LV <> 0 Then
-          Begin
-            B := Pos(Chr(Ch), 'sSgGoOcCbhy');
-            If B > 0 Then
-            Begin
-              If LV = 1 Then Col := C_LMECA + B - 1 Else If LV = 2 Then Col := C_LSTAR1 + B - 1
-              Else Col := C_LSTAR2 + B - 1;
-            End;
-          End;
           PX := X + C * 2;
           If (PX >= -1) And (PX < BW) Then
           Begin
-            FPix(PX, PY, Col); FPix(PX + 1, PY, Col); FPix(PX, PY + 1, Col); FPix(PX + 1, PY + 1, Col);
+            If PX >= 0 Then
+            Begin
+              If B0 >= 0 Then Fb[B0 + PX] := Col;
+              If B1 >= 0 Then Fb[B1 + PX] := Col;
+            End;
+            If PX + 1 < BW Then
+            Begin
+              If B0 >= 0 Then Fb[B0 + PX + 1] := Col;
+              If B1 >= 0 Then Fb[B1 + PX + 1] := Col;
+            End;
           End;
         End;
       End;
+    End;
   End;
 End;
 
@@ -5947,7 +6012,7 @@ End;
 { ---- decor : une case (C, R) du niveau, points X1..X2 de l'ecran ---- }
 
 Procedure DrawCell(C, R, X1, X2 : LongInt);
-Var SX, SY, X, Y, Y1, Y2, T, D, B, CB, CF, V, Hole, Sk : LongInt;
+Var SX, SY, X, Y, Y1, Y2, T, D, B, CB, CF, V, Hole, Sk, AF, AB : LongInt;
 Begin
   SX := C * 32 - DrawnCam;
   SY := PY0 + R * 32 - DrawnCamY;
@@ -5974,13 +6039,19 @@ Begin
     { fond : ciel du niveau, ou degrade sur les 44 rangees du souterrain }
     If G.InRoom = 2 Then Sk := P_SKY + (R * 32 + Y) * 24 Div (DeepH * 32)
     Else Sk := SkyIdx[MinI(R * 32 + Y, 351)];
-    For X := X1 To X2 Do
+    { demande 315 : case vide remplie d'un coup, adresses de la ligne
+      calculees une fois }
+    If (CF < 0) And (CB < 0) Then FillChar(Bg[B + X1], X2 - X1 + 1, Sk)
+    Else
     Begin
-      V := C_TRANS;
-      If CF >= 0 Then V := Atl[CF + Y * 32 + X - SX];
-      If (V = C_TRANS) And (CB >= 0) Then V := Atl[CB + Y * 32 + X - SX];
-      If V = C_TRANS Then V := Sk;
-      Bg[B + X] := V;
+      AF := CF + Y * 32 - SX; AB := CB + Y * 32 - SX;
+      For X := X1 To X2 Do
+      Begin
+        If CF >= 0 Then V := Atl[AF + X] Else V := C_TRANS;
+        If (V = C_TRANS) And (CB >= 0) Then V := Atl[AB + X];
+        If V = C_TRANS Then V := Sk;
+        Bg[B + X] := V;
+      End;
     End;
   End;
   Hole := 0;
