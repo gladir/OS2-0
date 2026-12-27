@@ -474,6 +474,8 @@ Profils enregistrés (sans mot de passe) et Aide → À propos :
 
 <img width="640" height="480" alt="OS2-Zero : Serveur Git en marche" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GITSRV.png" />
 
+<b>Nouveau (demande 299)</b> : <code>GITSRV /STATUS</code> dit en texte, sans ouvrir de fenêtre, si un Serveur Git tourne et s'il répond (sondes git:// et HTTP, depuis quand, connexion en cours, compteurs, dépôts servis, comptes), avec le code de sortie 0 (en service), 1 (en cours sans service) ou 2 (pas en cours) ; <code>GITSRV /STOP</code> l'arrête. Détails : [Serveurs → GITSRV /STATUS](Serveurs#nouveau-demande-299--gitsrv-status-et-gitsrv-stop).
+
 ## Outils réseau : Zero TeleMate (TM.PAS) (nouveau)
 
 
