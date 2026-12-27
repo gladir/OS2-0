@@ -8385,6 +8385,43 @@ leur ligne et colonne. Ctrl+F9 execute le programme dans une fenetre ;
 une panique est reprise dans Messages. 8 modeles. Fichier -> Exemples
 ouvre les exemples de C:\RUST. RUSTDEV /TEST : 109 essais sur COM1.
 
+TSC (TSC.EXE, compilateur TypeScript, dossier Developer Kit)
+-----------------------------------------------------------
+Zero TypeScript, compatible avec la commande tsc 5.9 : tsc programme.ts
+compile un fichier (et les modules qu'il importe) en JavaScript ; tsc
+sans fichier compile le projet tsconfig.json du repertoire (tsc -p
+dossier). Options : --target ES3..ES2024|ESNext, --module commonjs|
+es2015|esnext|none, --outDir dist, --outFile, --noEmit (verifier sans
+produire), --noCheck (produire sans verifier les types), --watch (-w),
+--init (cree tsconfig.json), --declaration (-d, fichiers .d.ts),
+--sourceMap (.js.map), --strict, --noImplicitAny, --strictNullChecks,
+--removeComments, --pretty, --listFiles, --version (-v), --help (-h, /?).
+Messages comme tsc : fichier.ts(ligne,col): error TS2322: ... ; codes de
+sortie 0, 1 (options) et 2 (erreurs). Avec --platform os2, win ou dos
+(ou /T:OS2, /T:WIN, /T:DOS), TSC traduit le programme en code natif et
+ecrit lui-meme un executable LX (OS/2), PE console (Windows) ou MZ
+(MS-DOS), sans moteur JavaScript : BONJOUR.TS donne BONJOUR.EXE. Pas
+d'async, de generateurs, d'expressions regulieres ni de BigInt en natif
+(erreur TS9100 ; le JavaScript les garde). Exemples dans C:\TS
+(ERREURS.TS contient des erreurs volontaires). TSC /TEST fait les essais
+internes (sortie sur COM1).
+
+TypeScript Developer (TSDEV.EXE, dossier Developer Kit)
+-------------------------------------------------------
+Environnement de developpement du TypeScript, aux menus d'OS/2 : fenetres
+multiples (MDI), coloration TypeScript, JavaScript, JSON et Markdown,
+retrait automatique, accolade correspondante, modeles (programme,
+classes, module, .d.ts, tsconfig.json). Menu Compiler : F9 compile le
+source avec TSC.EXE, Maj+F9 le projet (tsc -p .), Ctrl+F7 verifie les
+types, Ctrl+F9 compile puis execute (node pour le JavaScript ; executable
+OS/2, Windows ou DOS en natif) ; Cible : JavaScript ES5, ES2015, ES2020,
+ESNext, OS/2, Windows ou DOS ; Options : --declaration, --sourceMap,
+--strict, --noEmit, --noCheck, --removeComments, --outDir. Projet :
+Initialiser tsconfig.json (tsc --init), Surveiller (tsc --watch). Les
+programmes tournent dans un pseudo-terminal sans bloquer le bureau ; les
+messages de tsc de la fenetre Sortie menent a leur ligne et colonne (clic,
+F8). Fichier -> Exemples ouvre C:\TS. TSDEV /TEST : essais sur COM1.
+
 Vitrine Studio (DEVENV.EXE, dossier Developer Kit)
 --------------------------------------------------
 Environnement de developpement dans l'esprit de Visual Studio 2022, aux
