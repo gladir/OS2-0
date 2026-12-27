@@ -1,0 +1,38 @@
+/*********************************************************************/
+/* MOYENNE.PLI - entree au clavier : GET LIST lit des nombres        */
+/* separes par des blancs ou des virgules (sur une ou plusieurs      */
+/* lignes) jusqu'a 0 ; ON ENDFILE(SYSIN) traite aussi la fin de      */
+/* l'entree (Ctrl+Z). DISPLAY ... REPLY demande le nom.              */
+/*********************************************************************/
+MOYENNE: PROCEDURE OPTIONS(MAIN);
+   DECLARE NOM CHARACTER(30) VARYING;
+   DECLARE X FLOAT DECIMAL(6);
+   DECLARE (SOMME, MINI, MAXI) FLOAT DECIMAL(6);
+   DECLARE N FIXED BINARY(31) INITIAL(0);
+   DECLARE FIN BIT(1) INITIAL('0'B);
+
+   DISPLAY('Votre nom ?') REPLY(NOM);
+   ON ENDFILE(SYSIN) FIN = '1'B;
+   PUT LIST('Bonjour ' || NOM || ', entrez des nombres (0 pour finir) :');
+   PUT SKIP;
+   SOMME = 0;
+   GET LIST(X);
+   DO WHILE(^FIN & X ^= 0);
+      N = N + 1;
+      SOMME = SOMME + X;
+      IF N = 1 THEN DO; MINI = X; MAXI = X; END;
+      ELSE DO;
+         MINI = MIN(MINI, X);
+         MAXI = MAX(MAXI, X);
+      END;
+      GET LIST(X);
+   END;
+   IF N = 0 THEN PUT SKIP LIST('Aucun nombre.');
+   ELSE DO;
+      PUT SKIP EDIT('Nombres :', N) (A, COLUMN(12), F(8));
+      PUT SKIP EDIT('Somme :', SOMME) (A, COLUMN(12), F(12,3));
+      PUT SKIP EDIT('Moyenne :', SOMME / N) (A, COLUMN(12), F(12,3));
+      PUT SKIP EDIT('Minimum :', MINI) (A, COLUMN(12), F(12,3));
+      PUT SKIP EDIT('Maximum :', MAXI) (A, COLUMN(12), F(12,3));
+   END;
+END MOYENNE;

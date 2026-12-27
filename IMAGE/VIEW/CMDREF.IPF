@@ -3063,6 +3063,46 @@ PING www.gladir.com 10
 :exmp.
 :p.Tapez :hp2.PING (sans param&eg.tre):ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_HOST.HOST:elink., :link reftype=hd refid=C_IPCONFIG.IPCONFIG:elink..
+:h2 res=3660 id=C_PL1C.PL1C
+:i1.PL1C
+:i1.PL/I
+:i1.compilateur PL/I
+:p.:hp2.PL1C:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+PL1C [options] programme.pli [autres sources .pli]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./O&colon.fichier:ehp2.
+:pd.nom de l'ex&ea.cutable
+:pt.:hp2./I&colon.r&ea.p:ehp2.
+:pd.r&ea.pertoires des fichiers %INCLUDE
+:pt.:hp2./MARGINS&colon.g,d:ehp2.
+:pd.colonnes lues dans chaque ligne (ex. 2,72)
+:pt.:hp2./SYNTAX:ehp2.
+:pd.analyse seulement, sans ex&ea.cutable
+:pt.:hp2./NOCHECKS:ehp2.
+:pd.sans contr&oc.les &ag. l'ex&ea.cution
+:pt.:hp2./V, /TIME:ehp2.
+:pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur PL/I (PL/1) pour OS/2, Windows et DOS, tir&ea. des compilateurs PL/I du d&ea.p&oc.t DEV-COOLS. Il accepte un sous-ensemble r&ea.aliste du langage &colon. DECLARE (FIXED BINARY et DECIMAL, FLOAT, CHARACTER VARYING, BIT, PICTURE, POINTER), tableaux et structures (LIKE, BY NAME), INITIAL, BASED avec ALLOCATE et FREE, DO (WHILE, UNTIL, TO BY, REPEAT), SELECT, LEAVE, ITERATE, proc&ea.dures internes et externes, RECURSIVE, RETURNS, PUT et GET LIST, EDIT et DATA, fichiers STREAM et RECORD, ON-units (ENDFILE, ZERODIVIDE, CONVERSION, ERROR, CONDITION...), %INCLUDE et %REPLACE, plus de 90 fonctions pr&ea.d&ea.finies. Le premier source contient la proc&ea.dure OPTIONS(MAIN), les autres des proc&ea.dures externes. Exemples dans C&colon.\PL1 ; EDI &colon. PL/1 Developer (dossier Developer Kit).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CD C&colon.\PL1
+PL1C BONJOUR.PLI
+PL1C /T&colon.DOS /O&colon.FACTDOS.EXE FACTOR.PLI
+:exmp.
+:p.Tapez :hp2.PL1C /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_COBOLC.COBOLC:elink., :link reftype=hd refid=C_MODULA2C.MODULA2C:elink..
 :h2 res=251 id=C_CSCRIPT.CSCRIPT
 :i1.CSCRIPT
 :i1.VBScript

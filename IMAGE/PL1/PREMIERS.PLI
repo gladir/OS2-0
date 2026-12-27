@@ -1,0 +1,38 @@
+/*********************************************************************/
+/* PREMIERS.PLI - crible d'Eratosthene avec un tableau de BIT(1),    */
+/* affectation d'un tableau entier (CRIBLE = '1'B), operateurs sur   */
+/* les bits (^ & |), BOOL et une fonction qui retourne BIT(1).       */
+/*********************************************************************/
+PREMIERS: PROCEDURE OPTIONS(MAIN);
+   %REPLACE LIMITE BY 200;
+   DECLARE CRIBLE(2:LIMITE) BIT(1);
+   DECLARE (I, J, N) FIXED BINARY(31);
+   DECLARE MASQUE BIT(8) INITIAL('11001010'B);
+
+   CRIBLE = '1'B;
+   DO I = 2 TO LIMITE;
+      IF CRIBLE(I) THEN
+         DO J = I * I TO LIMITE BY I;
+            CRIBLE(J) = '0'B;
+         END;
+   END;
+   PUT LIST('Nombres premiers jusqu''a', LIMITE, ':');
+   PUT SKIP;
+   N = 0;
+   DO I = 2 TO LIMITE;
+      IF CRIBLE(I) THEN DO;
+         N = N + 1;
+         PUT EDIT(I) (F(5));
+         IF MOD(N, 15) = 0 THEN PUT SKIP;
+      END;
+   END;
+   PUT SKIP LIST('Total :', N);
+   PUT SKIP LIST('PAIR(10), PAIR(7) :', PAIR(10), PAIR(7));
+   PUT SKIP LIST('MASQUE, ^MASQUE :', MASQUE, ^MASQUE);
+   PUT SKIP LIST('MASQUE & ''11110000''B :', MASQUE & '11110000'B);
+
+PAIR: PROCEDURE(K) RETURNS(BIT(1));
+   DECLARE K FIXED BINARY(31);
+   RETURN(MOD(K, 2) = 0);
+END PAIR;
+END PREMIERS;

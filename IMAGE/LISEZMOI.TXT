@@ -8502,6 +8502,33 @@ programmes tournent dans un pseudo-terminal sans bloquer le bureau ; les
 messages de tsc de la fenetre Sortie menent a leur ligne et colonne (clic,
 F8). Fichier -> Exemples ouvre C:\TS. TSDEV /TEST : essais sur COM1.
 
+PL1C (PL1C.EXE, compilateur PL/I, dossier Developer Kit)
+--------------------------------------------------------
+PL1C [options] programme.pli [autres sources] compile un programme PL/I
+(PL/1, sous-ensemble proche du PL/I Subset G et du PL/I d'IBM, d'apres
+les compilateurs PL/I du depot DEV-COOLS) et ecrit lui-meme
+l'executable : /T:OS2 (LX, par defaut), /T:WIN (PE Win32) ou /T:DOS
+(MZ 8086). DECLARE (FIXED BIN et DEC, FLOAT, CHAR VARYING, BIT,
+PICTURE, POINTER), tableaux et structures (LIKE, BY NAME), DO, SELECT,
+procedures internes et externes, RECURSIVE, RETURNS, PUT/GET LIST et
+EDIT, PUT DATA, fichiers STREAM et RECORD, ON-units, BASED et ALLOCATE,
+%INCLUDE et %REPLACE, plus de 90 fonctions predefinies. Options /O:,
+/I:, /MARGINS:, /SYNTAX, /NOCHECKS, /M2... ; codes de sortie 0, 1
+(erreurs) et 2. Treize exemples dans C:\PL1. PL1C /? donne l'aide,
+HELP PL1C aussi. PL/1 Developer l'utilise pour compiler.
+
+PL/1 Developer (PL1DEV.EXE, dossier Developer Kit)
+--------------------------------------------------
+Environnement de developpement du PL/I, aux menus d'OS/2 : fenetres
+multiples (MDI), coloration du PL/I, retrait automatique, commentaires
+/* */, Procedures du fichier (Ctrl+L), Aller a la definition (F12), F12
+sur %INCLUDE ouvre le fichier inclus, mots-cles en majuscules, projets
+.PLP. F9 compile avec PL1C.EXE (cible OS/2, Windows ou DOS, menu Projet
+-> Cible) sans bloquer le bureau ; les erreurs vont dans la fenetre
+Messages et menent a leur ligne et colonne. Ctrl+F9 execute le
+programme dans une fenetre. 9 modeles. Fichier -> Exemples ouvre les
+exemples de C:\PL1. PL1DEV /TEST : 49 essais sur COM1.
+
 Vitrine Studio (DEVENV.EXE, dossier Developer Kit)
 --------------------------------------------------
 Environnement de developpement dans l'esprit de Visual Studio 2022, aux

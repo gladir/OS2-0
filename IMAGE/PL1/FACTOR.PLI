@@ -1,0 +1,38 @@
+/*********************************************************************/
+/* FACTOR.PLI - procedures recursives et fonctions (RETURNS).        */
+/* FACT et FIB sont internes a la procedure principale ; PGCD est    */
+/* une procedure externe placee apres elle dans le meme source.      */
+/*********************************************************************/
+FACTOR: PROCEDURE OPTIONS(MAIN);
+   DECLARE (I, N) FIXED BINARY(31);
+
+   FACT: PROCEDURE(N) RETURNS(FIXED BINARY(31)) RECURSIVE;
+      DECLARE N FIXED BINARY(31);
+      IF N <= 1 THEN RETURN(1);
+      RETURN(N * FACT(N - 1));
+   END FACT;
+
+   FIB: PROCEDURE(N) RETURNS(FIXED BINARY(31)) RECURSIVE;
+      DECLARE N FIXED BINARY(31);
+      IF N < 2 THEN RETURN(N);
+      RETURN(FIB(N - 1) + FIB(N - 2));
+   END FIB;
+
+   PUT LIST('N', 'N!', 'FIB(N)');
+   PUT SKIP;
+   DO I = 0 TO 12;
+      PUT SKIP LIST(I, FACT(I), FIB(I));
+   END;
+   PUT SKIP(2) LIST('PGCD(1071, 462) =', PGCD(1071, 462));
+END FACTOR;
+
+PGCD: PROCEDURE(A, B) RETURNS(FIXED BINARY(31));
+   DECLARE (A, B, X, Y, R) FIXED BINARY(31);
+   X = A; Y = B;
+   DO WHILE(Y ^= 0);
+      R = MOD(X, Y);
+      X = Y;
+      Y = R;
+   END;
+   RETURN(X);
+END PGCD;

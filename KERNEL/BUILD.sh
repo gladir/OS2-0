@@ -1190,6 +1190,22 @@ Exemples RUST "$ROOT"/IMAGE/RUST/*
 echo "== TypeScript Developer (OS2PC : APPS/TSDEV.PAS, EDI de TSC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/TSDEV.PAS" "$W/cd/TSDEV.EXE" > "$W/TSDEV.log" 2>&1 || { cat "$W/TSDEV.log"; exit 1; }
 Exemples TS "$ROOT"/IMAGE/TS/*
+
+# Dossier Developer Kit : PL1C (PL1C.PAS de la racine, compile par la boucle
+# des *.PAS ; demande 270), compilateur PL/I (PL/1) en un seul fichier,
+# d'apres les compilateurs PL/I du depot DEV-COOLS (PLI86, PL1CW32) : le PL/I
+# (DECLARE, structures, PICTURE, PUT/GET LIST et EDIT, fichiers STREAM et
+# RECORD, ON-units, BASED, %INCLUDE...) est traduit en un module intermediaire
+# compile par l'arriere de MODULA2C, avec la bibliotheque PL1LIB integree ; il
+# ecrit lui-meme des executables LX pour OS/2 (cible par defaut), PE pour
+# Windows et MZ pour MS-DOS. PL/1 Developer (APPS/PL1DEV.PAS ; demande 271)
+# est son EDI MDI (coloration PL/I, retrait automatique, procedures du
+# fichier, aller a la definition, %INCLUDE, projets .PLP) : il ne lance que
+# PL1C.EXE (en asynchrone, progression par \SHAREMEM\ZPL1C.PRG). Exemples
+# IMAGE/PL1 (.PLI et CONST.INC) dans C:\PL1
+echo "== PL/1 Developer (OS2PC : APPS/PL1DEV.PAS, EDI de PL1C.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/PL1DEV.PAS" "$W/cd/PL1DEV.EXE" > "$W/PL1DEV.log" 2>&1 || { cat "$W/PL1DEV.log"; exit 1; }
+Exemples PL1 "$ROOT"/IMAGE/PL1/*
 # Dossier Developer Kit : Vitrine Studio (APPS/DEVENV.PAS), environnement de
 # developpement dans l'esprit de Visual Studio 2022 : solutions .SLN et projets
 # .CSPROJ/.VCXPROJ reels, editeur a onglets (coloration C#, C++, XML),

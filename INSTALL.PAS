@@ -9224,6 +9224,10 @@ Begin
             TypeScript : JavaScript ou executables OS/2, Windows et DOS) et
             son EDI TypeScript Developer (TSDEV) ; exemples .TS dans C:\TS }
           (U = 'TSC.EXE') Or (U = 'TSDEV.EXE') Or
+          { dossier Developer Kit : compilateur PL/I (PL1C, demande 270) et
+            son EDI PL/1 Developer (PL1DEV, demande 271) ; exemples .PLI
+            dans C:\PL1 }
+          (U = 'PL1C.EXE') Or (U = 'PL1DEV.EXE') Or
           { dossier Developer Kit : Vitrine Studio (solutions .SLN, exemple
             dans C:\VITRINE) et Vitrine Studio Code (CODE ., exemple dans
             C:\VSCODE) }
