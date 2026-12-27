@@ -383,6 +383,12 @@ REM clone, fetch, push avec un compte ; RUN=C:\GITSRV.EXE /START /MIN dans CONFI
 ECHO == Serveur Git (OS2PC : APPS\GITSRV.PAS, git:// et smart HTTP ; GITSRV /? pour les parametres)
 ..\BUILD\OS2PC -Q ..\APPS\GITSRV.PAS ..\BUILD\CD\GITSRV.EXE
 IF NOT EXIST ..\BUILD\CD\GITSRV.EXE GOTO ERREUR
+REM Migration de VCS (demande 300) : GitHub, GitLab, Serveur Git d'OS2-Zero, Git,
+REM SVN, Mercurial, CVS -> Git, SVN ou Serveur Git d'OS2-Zero, fichiers et historique ;
+REM deux panneaux, migration dans un fil separe ; VCSMIG /? pour les parametres
+ECHO == Migration de VCS (OS2PC : APPS\VCSMIG.PAS, Git, SVN, Mercurial, CVS -> Git, SVN)
+..\BUILD\OS2PC -Q ..\APPS\VCSMIG.PAS ..\BUILD\CD\VCSMIG.EXE
+IF NOT EXIST ..\BUILD\CD\VCSMIG.EXE GOTO ERREUR
 ECHO == Serveur de jeux (OS2PC : APPS\GAMESRV.PAS, GNP/1, salons, relais, statistiques ; GAMESRV /? pour les parametres)
 ..\BUILD\OS2PC -Q ..\APPS\GAMESRV.PAS ..\BUILD\CD\GAMESRV.EXE
 IF NOT EXIST ..\BUILD\CD\GAMESRV.EXE GOTO ERREUR

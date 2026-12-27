@@ -10306,3 +10306,30 @@ Modes de mesure (sans fenetre, resultats sur COM1, graine 12345 sauf
   WINTER /BENCH[:n]    ceremonie et 12 epreuves, n pas chacune (150)
   VOITURE /BENCH:n     n images, l'ordinateur au volant
                        (VOITURE /BENCH seul : cadence dans la fenetre)
+
+Migration de VCS (demande 300)
+------------------------------
+Migration de VCS (VCSMIG.EXE, dossier Outils reseau) copie un depot
+d'un gestionnaire de versions vers un autre, avec les fichiers ET
+l'historique (auteurs, dates, messages, branches, etiquettes). Sources :
+GitHub, GitLab, Serveur Git d'OS2-Zero, Git (dossier, http(s)://,
+git://), SVN (svn://), Mercurial (dossier .hg, revlog v1, zlib ou zstd)
+et CVS (fichiers ,v). Destinations : Git (dossier ou envoi), SVN
+(svn://) et le Serveur Git d'OS2-Zero (C:\GIT\nom.git ou
+http://hote:8080/nom). Fenetre a deux panneaux, la source a gauche et
+la destination a droite, menus Fichier, Source, Destination, Migration
+(Analyser F5, Migrer F9, Migrer les fichiers seulement, Arreter,
+Correspondance des auteurs, Options), Affichage et Aide ; le travail
+se fait dans un fil separe et le bureau reste libre. Les mots de passe
+et les jetons restent en memoire : ni le projet (.VCM) ni le journal
+VCSMIG.LOG ne les contiennent. Fichier -> Creer le depot de
+demonstration (ou VCSMIG /DEMO) cree un depot Git de 5 commits dans
+C:\VCSMIG\DEMO (D:\VCSMIG\DEMO sur le CD en direct). Sans fenetre :
+  VCSMIG /SRC:git:C:\DEP1 /DST:git:C:\DEP2 /TEST
+  VCSMIG /SRC:svn:svn://hote/depot /DST:os2git:projet /AUTHORS:AUTEURS.TXT
+  VCSMIG /?            toutes les options
+Limites : SVN seulement par svn:// (pas WebDAV) ; Mercurial et CVS en
+dossier local ; les branches CVS autres que celle du fournisseur ne
+sont pas migrees ; une fusion Git devient lineaire dans SVN. Les depots
+CVS et Mercurial peuvent aussi etre crees avec les commandes cvs et hg
+d'OS2-Zero.

@@ -587,6 +587,18 @@ echo "== ZeroSMB (OS2PC : APPS/ZEROSMB.PAS, serveur SMB2/SMB3 compatible Windows
 #   fpc -Mtp -O1 -ogitsrv APPS/GITSRV.PAS
 echo "== Serveur Git (OS2PC : APPS/GITSRV.PAS, git:// et smart HTTP, clone/fetch/push)"
 "$W/os2pc" -Q "$ROOT/APPS/GITSRV.PAS" "$W/cd/GITSRV.EXE"
+# Migration de VCS (dossier Outils reseau, demande 300) : un seul source,
+# APPS/VCSMIG.PAS ; migre un depot GitHub, GitLab, du Serveur Git d'OS2-Zero,
+# Git, SVN (svn://), Mercurial (revlog v1, zlib ou zstd) ou CVS (fichiers ,v)
+# vers Git, SVN ou le Serveur Git d'OS2-Zero, fichiers ET historique (auteurs,
+# dates, messages, branches, etiquettes, correspondance des auteurs) ; fenetre
+# de PM a deux panneaux (source a gauche, destination a droite), migration
+# dans un fil separe ; VCSMIG /SRC:type:adresse /DST:type:adresse sans fenetre
+# (VCSMIG /? pour les options, /DEMO cree un depot git de demonstration) ; il
+# se compile aussi avec Free Pascal pour les essais sous Linux :
+#   fpc -Mtp -O1 -ovcsmig APPS/VCSMIG.PAS
+echo "== Migration de VCS (OS2PC : APPS/VCSMIG.PAS, Git, SVN, Mercurial, CVS -> Git, SVN)"
+"$W/os2pc" -Q "$ROOT/APPS/VCSMIG.PAS" "$W/cd/VCSMIG.EXE"
 # Serveur de jeux (dossier Outils reseau) : un seul source, APPS/GAMESRV.PAS
 # (protocole GNP/1 sur TCP 7700 : comptes avec mot de passe PBKDF2 ou clef .GSK,
 # invites, salons, partie rapide, relais en temps reel des paquets des joueurs,
