@@ -2352,7 +2352,16 @@ Begin
       DosQueryFSInfo := ERROR_BUFFER_OVERFLOW;
       Exit;
     End;
-    KGetDiskFreeSpaceA(Z(Root, 0), LongInt(@Spc), LongInt(@Bps), LongInt(@Free), LongInt(@Total));
+    { Corrige : le resultat du noyau etait ignore ; A: sans disquette
+      rendait NO_ERROR avec des valeurs indefinies (FREE A: affichait des
+      petaoctets). Unite presente mais pas prete : ERROR_NOT_READY, et le
+      tampon n'est pas rempli. }
+    Spc := 0; Bps := 0; Free := 0; Total := 0;
+    If KGetDiskFreeSpaceA(Z(Root, 0), LongInt(@Spc), LongInt(@Bps), LongInt(@Free), LongInt(@Total)) = 0 Then
+    Begin
+      DosQueryFSInfo := ERROR_NOT_READY;
+      Exit;
+    End;
     PokeL(PBuf, 0);
     PokeL(PBuf + 4, Spc);
     PokeL(PBuf + 8, Total);
@@ -2368,7 +2377,19 @@ Begin
       Exit;
     End;
     Serial := 0;
-    KGetVolumeInformationA(Z(Root, 0), LongInt(@Scratch2), 64, LongInt(@Serial), 0, 0, 0, 0);
+    PutStr(LongInt(@Scratch2), '', 2);
+    { Corrige : volume illisible (A: sans disquette) = ERROR_NOT_READY ;
+      une unite prete sans volume lisible garde une etiquette vide }
+    If KGetVolumeInformationA(Z(Root, 0), LongInt(@Scratch2), 64, LongInt(@Serial), 0, 0, 0, 0) = 0 Then
+    Begin
+      If KGetDiskFreeSpaceA(Z(Root, 0), LongInt(@Spc), LongInt(@Bps), LongInt(@Free), LongInt(@Total)) = 0 Then
+      Begin
+        DosQueryFSInfo := ERROR_NOT_READY;
+        Exit;
+      End;
+      Serial := 0;
+      PutStr(LongInt(@Scratch2), '', 2);
+    End;
     Lbl := Copy(GetStr(LongInt(@Scratch2)), 1, 11);
     { FSINFO : date et heure de creation (numero de serie), etiquette }
     PokeW(PBuf, Serial And $FFFF);
