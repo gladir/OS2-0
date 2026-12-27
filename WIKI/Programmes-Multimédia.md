@@ -7,6 +7,7 @@ Le dossier **Multimédia** regroupe les applications du son et de la vidéo. Les
 - [Zero Scream Tracker (ST.PAS)](#zero-scream-tracker-stpas)
 - [Convertisseur de format vidéo (APPS/ANYMP4.PAS)](#convertisseur-de-format-vidéo-appsanymp4pas)
 - [Visionneuse vidéo (APPS/VIDPLAY.PAS)](#visionneuse-vidéo-appsvidplaypas)
+  - [Nouveau (demande 304) : optimisations d'OS2PC et mode /BENCH](#nouveau-demande-304--optimisations-dos2pc-et-mode-bench)
 - [Compteur de décibels (DBMETER.PAS)](#compteur-de-décibels-dbmeterpas)
 - [Graveur CD/DVD (GRAVEUR.PAS)](#graveur-cddvd-graveurpas)
 - [Téléviseur (TV.PAS)](#téléviseur-tvpas)
@@ -198,7 +199,7 @@ Le dossier <b>Multimédia</b> contient la <b>Visionneuse vidéo</b> (VIDPLAY.EXE
 	<li><b>Menus</b> à l'OS/2 : <b>Fichier</b> (Ouvrir, Ouvrir plusieurs fichiers, Liste de lecture, Fichiers récents, Informations, Quitter), <b>Lecture</b> (lecture et pause, arrêt, image suivante, avancer et reculer de 5 s ou d'une minute, boucle, fichier suivant et précédent), <b>Affichage</b> (tailles, barre de commande), <b>Son</b> (volume, sourdine, piste audio), <b>Aide</b> (Touches, À propos).</li>
 	<li><b>Barre de commande</b> grise à la MMPM/2 : curseur de position cliquable et déplaçable avec le temps écoulé et la durée, boutons début, reculer, lecture, pause, arrêt, avancer, fin, sourdine et volume.</li>
 	<li><b>Fichiers</b> : réglages et fichiers récents dans VIDPLAY.INI à côté de l'exécutable. Exemples synthétiques dans <code>C:\VIDPLAY</code> : MANDEL.MP4 (H.264 et AAC), VIE.FLV (Sorenson et MP3), MIRE.AVI (XviD et MP3), DEGRADE.WMV (WMV2 et WMA2), BARRES.MOV (H.264 et AAC, mire avec code temporel). La boîte Ouvrir se place dans ce dossier à la première ouverture.</li>
-	<li><b>Ligne de commande</b> : <code>VIDPLAY [fichier ...]</code> ; <code>/TEST[:dossier]</code> décode des fichiers d'essai sans affichage et compare chaque image à une référence (résultats sur COM1) ; <code>/PERF</code> mesure la lecture.</li>
+	<li><b>Ligne de commande</b> : <code>VIDPLAY [fichier ...]</code> ; <code>/TEST[:dossier]</code> décode des fichiers d'essai sans affichage et compare chaque image à une référence (résultats sur COM1) ; <code>/PERF</code> mesure la lecture ; <code>/BENCH[:n]</code> mesure chaque étape du décodage et de la conversion, sans fenêtre (voir plus bas) ; <code>/?</code> montre ces options.</li>
 </ul>
 
 <img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, lecture de VIE.FLV (Sorenson Spark et MP3)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_FLV.png" />
@@ -251,6 +252,50 @@ Le dossier <b>Multimédia</b> contient la <b>Visionneuse vidéo</b> (VIDPLAY.EXE
 </ul>
 
 <b>Décodeur AAC (corrigé, OS2PC)</b> : comme dans le Convertisseur de format vidéo, dont le décodeur est repris, <code>SizeOf(TChannel)</code> du décodeur AAC donnait le <code>TChannel</code> du décodeur AC3 et 31 octets de chaque canal n'étaient pas remis à zéro ; corrigé dans OS2PC (portée des types locaux), programme recompilé.
+
+
+### Nouveau (demande 304) : optimisations d'OS2PC et mode /BENCH
+
+
+La Visionneuse vidéo reçoit les optimisations d'OS2PC (voir <a href="Construction#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau">Construction</a>) : la directive <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> est active dans tout VIDPLAY.PAS (l'ancien <code>{$OPTIMIZATION NOREGVAR}</code> placé après l'encodeur H.264 est retiré) et <b>42 petites routines</b> sont déclarées <code>Register</code> (paramètres dans EAX, EDX et ECX ; toutes vérifiées dans le listage <code>-asm</code> : entrée <code>NOM_R</code>) : <code>SarLongint</code>, <code>Max</code>, <code>Min</code>, <code>CB</code> ; H.264 : <code>H4Bits</code>, <code>H4Te</code>, <code>H4GetVlc</code>, <code>H4Sar</code>, <code>H4Clip</code>, <code>H4Clip3</code>, <code>H4CbDec</code>, <code>H4HasCoef</code>, <code>H4Ref8</code>, <code>H4MvX</code>, <code>H4MvY</code>, <code>H4SameBlk</code> ; H.263, Sorenson et MPEG-4 : <code>H3Show</code>, <code>H3Bits</code>, <code>H3Skip</code>, <code>H3SBits</code>, <code>H3Sar</code>, <code>H3Mid</code>, <code>H3Clip</code>, <code>H3GetVlc</code>, <code>M4Sar</code>, <code>M4Qcm</code>, <code>M4Mir</code>, <code>M4XvMult</code> ; VP8 : <code>V8Sc</code> ; HEVC : <code>HvSar</code>, <code>HvMin</code>, <code>HvMax</code>, <code>HvClip</code>, <code>HvAbs</code>, <code>HvBits</code>, <code>HvBin</code>, <code>HvBypN</code>, <code>HvClip16</code> ; Motion JPEG : <code>MJPeek</code>, <code>MJGet</code>, <code>MJXbits</code> ; son : <code>AudMs</code>.
+<ul>
+	<li><b>Conversion YUV vers l'écran</b> refaite par rangées (<code>CvRgb1</code>, <code>CvRgbN</code>, <code>CvCube</code>, <code>CvVga</code>) : la chrominance est calculée une fois par paire de points (ou une fois par colonne source à l'échelle 2x), une rangée identique à la précédente est recopiée par <code>Move</code>, et en 256 et 16 couleurs le tramage de Bayer passe par des tables par point de la matrice (<code>CubR</code>, <code>CubG</code>, <code>CubB</code>, <code>VgaR</code>, <code>VgaG</code>, <code>VgaB</code>, remplies une fois) au lieu de <code>Clamp</code>, <code>Q6</code> et d'un produit à chaque point.</li>
+	<li><b>Lecteurs de bits</b> H.264, H.263/MPEG-4 et JPEG sur 32 bits (<code>H4PeekL</code>, chemins rapides de <code>H3Show</code> et <code>MJPeek</code>) au lieu d'entiers de 64 bits, dont chaque décalage appelait une routine du runtime.</li>
+	<li><b>IDCT</b> : l'IDCT XviD calcule en LongInt (ses sommes Int64 étaient de toute façon ramenées à 32 bits par <code>M4W32</code> : même résultat modulo 2<sup>32</sup>) ; l'IDCT H.263/MPEG-4 (<code>H3Idct</code>) calcule en LongInt toute ligne ou colonne dont les valeurs sont entre −16384 et 16383 (aucune somme n'atteint alors 2<sup>31</sup>) et garde le calcul Int64 d'origine pour les autres.</li>
+	<li><b>Compensation de mouvement</b> : <code>H4McLuma</code> (H.264) calcule les demi-points de tout le bloc dans des tableaux au lieu d'appels de fonctions imbriquées à chaque point, et lit directement l'image quand le bloc est dedans ; <code>H4McChroma</code> calcule poids et colonnes une fois par bloc ; <code>H4PutBlock</code> a une boucle par mode (copie, pondéré, moyenne) ; <code>M4Fetch</code> recopie une rangée entière par <code>Move</code>, <code>M4Hpel</code> et <code>H3Pel</code> choisissent le cas du demi-point une fois par rangée.</li>
+	<li><b>Son</b> : en 16 bits mono ou stéréo, <code>AudPcm</code> recopie les trames par blocs (mêmes octets, mêmes envois à l'anneau).</li>
+</ul>
+
+<b>Mode <code>VIDPLAY /BENCH[:n] [fichier|dossier\ ...]</code></b> (sans fenêtre, sortie sur COM1) : pour chaque vidéo (par défaut les cinq exemples de C:\VIDPLAY), ouverture, décodage des <i>n</i> premières images (100 par défaut), conversion de ces images en 24 bits, 256 et 16 couleurs à trois tailles (1x, 2x et ajustée dans 480 × 270), puis décodage du son jusqu'à la même durée. Chaque ligne donne le temps et une <b>empreinte</b> des images décodées, des points convertis ou des échantillons ; la dernière ligne, le total et l'empreinte de l'ensemble. Le code du mode /BENCH lui-même est compilé sans optimisation, pour que les deux versions mesurées le partagent.
+
+Mesures dans QEMU en mode déterministe (<code>-icount shift=1</code>, temps de l'invité), <code>VIDPLAY /BENCH</code> sur les cinq exemples, trois tours par version (médiane ; les tours diffèrent au plus de 20 ms), avant et après (même source, mêmes fonctions, sans puis avec les optimisations) :
+<table>
+	<tr><th>VIDPLAY /BENCH (100 images)</th><th>Avant</th><th>Après</th></tr>
+	<tr><td>décodage MANDEL.MP4 (H.264)</td><td>9 960 ms</td><td>4 970 ms (−50 %)</td></tr>
+	<tr><td>décodage BARRES.MOV (H.264)</td><td>5 910 ms</td><td>2 950 ms (−50 %)</td></tr>
+	<tr><td>décodage MIRE.AVI (XviD)</td><td>3 410 ms</td><td>830 ms (−76 %)</td></tr>
+	<tr><td>décodage VIE.FLV (Sorenson)</td><td>3 680 ms</td><td>960 ms (−74 %)</td></tr>
+	<tr><td>décodage DEGRADE.WMV (WMV2)</td><td>2 210 ms</td><td>850 ms (−62 %)</td></tr>
+	<tr><td>conversion 24 bits, 176 × 144</td><td>1 050 ms</td><td>500 ms (−52 %)</td></tr>
+	<tr><td>conversion 24 bits, 352 × 288</td><td>4 200 ms</td><td>1 080 ms (−74 %)</td></tr>
+	<tr><td>conversion 256 couleurs, 352 × 288</td><td>5 680 ms</td><td>2 300 ms (−60 %)</td></tr>
+	<tr><td>conversion 16 couleurs, 352 × 288</td><td>6 090 ms</td><td>2 420 ms (−60 %)</td></tr>
+	<tr><td>son AAC (MANDEL, 8 s)</td><td>2 490 ms</td><td>1 560 ms (−37 %)</td></tr>
+	<tr><td>son MP3 (MIRE, 8 s)</td><td>2 840 ms</td><td>1 970 ms (−31 %)</td></tr>
+	<tr><td>son WMA2 (DEGRADE, 8 s)</td><td>1 950 ms</td><td>1 320 ms (−32 %)</td></tr>
+	<tr><td>total des 60 étapes</td><td>206 040 ms</td><td>81 890 ms (−60 %)</td></tr>
+</table>
+Les <b>62 empreintes sont les mêmes</b> dans les six tours (empreinte de l'ensemble <code>0403D9C9</code>) : les images, les conversions et le son sont identiques octet pour octet. Même vérification sur 14 fichiers d'essai de 2 s (fabriqués par ffmpeg sur une autre machine, 50 images) qui couvrent les autres décodeurs : H.264 en MP4, FLV et MKV (−50 %), HEVC (−41 %), VP8 (−40 %), MPEG-4 et H.263 en AVI, 3GP et 3G2 (−74 à −75 %), WMV1 (−74 %), Motion JPEG (−32 %), son AC-3, MP2, PCM et ADPCM ; 158 empreintes identiques, total 267,4 → 108,5 s (−59 %). VIDPLAY.EXE passe de 5 086 208 à 4 173 312 octets (−18 %, avant la compression OS2Z du CD).
+
+<b>Lecture réelle</b> (bureau, écran 32 bits, carte AC97, toujours en <code>-icount shift=1</code>, où le processeur de QEMU est lent ; <code>VIDPLAY /PERF</code>, vidéos de 8 s et 200 images) : MIRE.AVI affiche 191 images au lieu de 33 (décodage 64 → 10 ms par image), VIE.FLV 196 au lieu de 20, MANDEL.MP4 31 au lieu de 9 (décodage 147 → 70 ms par image ; la lecture dure 8,6 s au lieu de 11,5 s). Le son est joué dans les deux versions (enregistré par QEMU dans un fichier WAV : niveau régulier d'une seconde à l'autre, sur toute la durée).
+
+<img width="640" height="480" alt="Visionneuse vidéo optimisée : lecture de MANDEL.MP4 avec le son" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_OPTIM.png" />
+
+<img width="640" height="480" alt="Visionneuse vidéo : VIDPLAY /?, options de la ligne de commande" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_LIGNECMD.png" />
+
+<b>Défaut relevé (demande 304) : OS2PC accepte deux variables locales de même nom.</b> Pascal ne distingue pas les majuscules ; une première version de <code>H4McLuma</code> déclarait dans la même routine un tableau <code>Sa</code> et un LongInt <code>SA</code>. OS2PC n'a donné aucune erreur et les a placés à la même adresse (le listage montre <code>LEA EAX,[EBP-5508]</code> pour les deux) : le programme s'arrêtait d'abord sur une exception 0E, puis, la routine un peu changée, donnait des images H.264 fausses (empreintes différentes). Les noms ont été changés ; OS2PC devrait refuser un identificateur déclaré deux fois.
+
+Limites : le temps restant est surtout dans le décodage H.264 (compensation de mouvement, CABAC, filtre de déblocage) et le son en virgule flottante (fenêtre et DCT de la synthèse MP3, AAC), laissé tel quel pour ne pas changer d'arrondi ; l'IDCT du WMV2 (<code>W2IdctBlk</code>) calcule encore en Int64. Non essayés : les 83 essais de <code>VIDPLAY /TEST</code> (leurs fichiers de référence ne sont pas sur le CD), VirtualBox et une vraie machine.
 
 ## Compteur de décibels (DBMETER.PAS)
 

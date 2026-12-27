@@ -109,6 +109,47 @@
   fichiers abimes. Resultats sur COM1, derniere ligne
   "VIDPLAY /TEST : n essais, n OK, 0 ECHEC". VIDPLAY /PERF fichier ecrit sur
   COM1 les temps de decodage, de conversion et d'affichage.
+  VIDPLAY /BENCH[:n] [fichier|dossier\ ...] (demande 304) mesure sans
+  fenetre, sur COM1, chaque etape : ouverture, decodage des n premieres
+  images (100 par defaut), conversion de ces images en 24 bits, 256 et 16
+  couleurs a trois tailles (1x, 2x, ajustee dans 480x270), decodage du son
+  (jusqu'a la duree des n images). Chaque ligne donne le temps et une
+  empreinte (S:=S*31+octet) des images, des points convertis ou des
+  echantillons : deux versions du programme doivent donner les memes
+  empreintes. Sans fichier : les exemples de C:\VIDPLAY. VIDPLAY /? montre
+  les options.
+
+  Optimisations d'OS2PC (demande 304)
+  -----------------------------------
+  Tout le programme est compile avec la directive $OPTIMIZATION REGVAR,PEEPHOLE
+  (l'ancien NOREGVAR apres l'encodeur H.264 est retire ; le mode /BENCH
+  lui-meme reste sans optimisation, pour mesurer les deux versions avec le
+  meme code). Routines en Register (parametres dans EAX, EDX, ECX) :
+  SarLongint, Max, Min, CB, H4Bits, H4Te, H4GetVlc, H4Sar, H4Clip, H4Clip3,
+  H4CbDec, H4HasCoef, H4Ref8, H4MvX, H4MvY, H4SameBlk, H3Show, H3Bits,
+  H3Skip, H3SBits, H3Sar, H3Mid, H3Clip, H3GetVlc, M4Sar, M4Qcm, M4Mir,
+  M4XvMult, V8Sc, HvSar, HvMin, HvMax, HvClip, HvAbs, HvBits, HvBin, HvBypN,
+  HvClip16, MJPeek, MJGet, MJXbits, AudMs. Autres changements, tous a
+  resultat identique (memes empreintes /BENCH avant et apres) :
+   - conversion YUV -> ecran par rangees (CvRgb1, CvRgbN, CvCube, CvVga) :
+     tables par point de la matrice de Bayer (CubR/G/B, VgaR/G/B) au lieu
+     de Clamp + Q6/Clp + produit a chaque point, chrominance calculee une
+     fois par paire de points, rangee identique recopiee par Move ;
+   - lecteurs de bits H.264, H.263/MPEG-4 et JPEG sur 32 bits (H4PeekL,
+     chemins rapides de H3Show et MJPeek) au lieu d'Int64 ;
+   - IDCT XviD en LongInt (les sommes Int64 etaient ramenees a 32 bits par
+     M4W32 : meme resultat modulo 2^32) ; IDCT H.263/MPEG-4 (H3Idct) en
+     LongInt pour toute ligne ou colonne dont les valeurs sont entre -16384
+     et 16383 (sommes < 2^31), Int64 sinon ;
+   - H.264 : H4McLuma calcule les demi-points une fois par bloc (tableaux)
+     au lieu de fonctions imbriquees par point ; H4McChroma calcule poids et
+     colonnes une fois ; H4PutBlock copie et moyenne sans choix par point ;
+   - MPEG-4/H.263 : M4Fetch copie une rangee entiere par Move, M4Hpel et
+     H3Pel choisissent le cas une fois par rangee ;
+   - son 16 bits mono ou stereo : AudPcm recopie les trames par blocs.
+  Note : OS2PC accepte sans erreur deux variables locales de meme nom a la
+  casse pres (un tableau Sa et un LongInt SA dans H4McLuma) et les place a
+  la meme adresse : premier essai plante (exception 0E), noms changes.
 
   Corrections faites dans la copie des moteurs (ANYMP4.PAS n'est pas
   modifie) :
@@ -138,6 +179,9 @@ Program VIDPLAY;
  {$N+,E+}{$R-}{$S-}{$M 32768,0,655360}
 {$ENDIF}
 Uses DOS;
+{ Optimiseur d'OS2PC (demande 304) : variables dans ESI, EDI, EBX et
+  optimisations a lucarne dans tout le programme ; voir l'en-tete. }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 Type
  TPmBytes = Array[0..$3FFFFFFF] Of Byte;
  PPmBytes = ^TPmBytes;
@@ -183,7 +227,7 @@ Begin
 End;
 
 { decalages arithmetiques (Free Pascal) }
-Function SarLongint(V: LongInt; N: Byte): LongInt;
+Function SarLongint(V: LongInt; N: Byte): LongInt; Register;
 Begin
  If V>=0 Then SarLongint:=V Shr N Else SarLongint:=Not ((Not V) Shr N);
 End;
@@ -355,12 +399,12 @@ Begin
  If N<10 Then Pad2:='0'+IStr(N) Else Pad2:=IStr(N);
 End;
 
-Function Max(A,B: LongInt): LongInt;
+Function Max(A,B: LongInt): LongInt; Register;
 Begin
  If A>B Then Max:=A Else Max:=B;
 End;
 
-Function Min(A,B: LongInt): LongInt;
+Function Min(A,B: LongInt): LongInt; Register;
 Begin
  If A<B Then Min:=A Else Min:=B;
 End;
@@ -698,7 +742,7 @@ Begin
  If COpened Then Begin Close(CF); COpened:=False; End;
 End;
 
-Function CB(P: LongInt): Byte;
+Function CB(P: LongInt): Byte; Register;
 Var N: Word;
 Begin
  CB:=0;
@@ -7358,10 +7402,35 @@ Begin
  End;
  H4Peek32:=(V Shr (8-(H4Pos And 7))) And $FFFFFFFF;
 End;
-Function H4Bits(N: LongInt): LongInt;
+{ les 32 bits qui suivent H4Pos, dans un LongInt (meme motif de bits que
+  H4Peek32, sans les calculs en Int64 : demande 304) }
+Function H4PeekL: LongInt;
+Var B,K,W,I: LongInt;
+Begin
+ B:=H4Pos Shr 3; K:=H4Pos And 7;
+ If B+4<H4RbSize Then Begin
+  W:=(LongInt(H4Rb^[B]) Shl 24) Or (LongInt(H4Rb^[B+1]) Shl 16) Or (LongInt(H4Rb^[B+2]) Shl 8) Or H4Rb^[B+3];
+  If K<>0 Then W:=(W Shl K) Or (H4Rb^[B+4] Shr (8-K));
+ End Else Begin
+  { fin du tampon : octets absents lus comme 0 }
+  W:=0;
+  For I:=0 To 3 Do Begin
+   W:=W Shl 8;
+   If B+I<H4RbSize Then W:=W Or H4Rb^[B+I];
+  End;
+  If K<>0 Then Begin
+   W:=W Shl K;
+   If B+4<H4RbSize Then W:=W Or (H4Rb^[B+4] Shr (8-K));
+  End;
+ End;
+ H4PeekL:=W;
+End;
+Function H4Bits(N: LongInt): LongInt; Register;
 Begin
  If N=0 Then Begin H4Bits:=0; Exit; End;
- H4Bits:=H4Peek32 Shr (32-N); Inc(H4Pos,N);
+ If (N>0) And (N<=32) Then H4Bits:=H4PeekL Shr (32-N)
+ Else H4Bits:=H4Peek32 Shr (32-N);
+ Inc(H4Pos,N);
  If H4Pos>H4RbSize*8+64 Then H4Err:=True;
 End;
 Function H4Bit: LongInt;
@@ -7372,17 +7441,17 @@ Begin
  If H4Pos>H4RbSize*8+64 Then H4Err:=True;
 End;
 Function H4Ue: LongInt;
-Var Z,V: LongInt; P: Int64;
+Var Z,V,P: LongInt;
 Begin
  Z:=0;
- P:=H4Peek32;
- While (Z<32) And ((P And (Int64(1) Shl (31-Z)))=0) Do Inc(Z);
+ P:=H4PeekL;
+ While (Z<32) And ((P And (LongInt(1) Shl (31-Z)))=0) Do Inc(Z);
  If Z>=32 Then Begin H4Err:=True; Inc(H4Pos,32); H4Ue:=0; Exit; End;
  If Z<=15 Then Begin
-  V:=(P Shr (31-2*Z)) And ((Int64(1) Shl (Z+1))-1);
+  V:=(P Shr (31-2*Z)) And ((LongInt(1) Shl (Z+1))-1);
   Inc(H4Pos,2*Z+1); H4Ue:=V-1;
  End Else Begin
-  Inc(H4Pos,Z+1); V:=H4Bits(Z); H4Ue:=((Int64(1) Shl Z)-1)+V;
+  Inc(H4Pos,Z+1); V:=H4Bits(Z); H4Ue:=((LongInt(1) Shl Z)-1)+V;
  End;
 End;
 Function H4Se: LongInt;
@@ -7391,7 +7460,7 @@ Begin
  K:=H4Ue;
  If Odd(K) Then H4Se:=(K+1) Div 2 Else H4Se:=-(K Div 2);
 End;
-Function H4Te(Max: LongInt): LongInt;
+Function H4Te(Max: LongInt): LongInt; Register;
 Begin
  If Max>1 Then H4Te:=H4Ue Else H4Te:=1-H4Bit;
 End;
@@ -8137,10 +8206,10 @@ Begin
    PWordArr(V.T)^[(C Shl (MaxBits-L))+J]:=(I Shl 5) Or L;
  End;
 End;
-Function H4GetVlc(Var V: TH4Vlc): LongInt;
-Var E: Word; P: Int64;
+Function H4GetVlc(Var V: TH4Vlc): LongInt; Register;
+Var E: Word; P: LongInt;
 Begin
- P:=H4Peek32;
+ P:=H4PeekL;
  E:=PWordArr(V.T)^[P Shr (32-V.Bits)];
  If (E And 31)=0 Then Begin H4Err:=True; H4GetVlc:=-1; Exit; End;
  Inc(H4Pos,E And 31);
@@ -8241,11 +8310,11 @@ End;
 
 
 { ---- prediction intra et transformees ---- }
-Function H4Sar(V: LongInt; N: LongInt): LongInt;
+Function H4Sar(V: LongInt; N: LongInt): LongInt; Register;
 Begin If V>=0 Then H4Sar:=V Shr N Else H4Sar:=-((-V+(1 Shl N)-1) Shr N); End;
-Function H4Clip(V: LongInt): LongInt;
+Function H4Clip(V: LongInt): LongInt; Register;
 Begin If V<0 Then H4Clip:=0 Else If V>255 Then H4Clip:=255 Else H4Clip:=V; End;
-Function H4Clip3(Lo,Hi,V: LongInt): LongInt;
+Function H4Clip3(Lo,Hi,V: LongInt): LongInt; Register;
 Begin If V<Lo Then H4Clip3:=Lo Else If V>Hi Then H4Clip3:=Hi Else H4Clip3:=V;
  End;
 
@@ -8789,7 +8858,7 @@ Begin
  H4CbRange:=510; H4CbOffset:=H4Bits(9);
 End;
 
-Function H4CbDec(Ctx: LongInt): LongInt;
+Function H4CbDec(Ctx: LongInt): LongInt; Register;
 Var S,St,Mps,RLps,N: LongInt;
 Begin
  S:=H4CbSt[Ctx]; St:=S Shr 1; Mps:=S And 1;
@@ -9535,7 +9604,7 @@ Begin
 End;
 
 { coefficients non nuls du bloc 4x4 (en tenant compte de la transformee 8x8) }
-Function H4HasCoef(Addr,Blk: LongInt): Boolean;
+Function H4HasCoef(Addr,Blk: LongInt): Boolean; Register;
 Var Bx,By,B0: LongInt;
 Begin
  If H4Tx8Tab^[Addr]<>0 Then Begin
@@ -9932,13 +10001,13 @@ Var
  H4McC: Array[0..1,0..1,0..63] Of LongInt; { predictions chroma par liste et
   composante (pas 8) }
 
-Function H4Ref8(L,Addr,B8: LongInt): LongInt;
+Function H4Ref8(L,Addr,B8: LongInt): LongInt; Register;
 Begin
  H4Ref8:=ShortInt(PEABuffer(H4Pics[H4Cur].Ref[L])^[Addr*4+B8]);
 End;
-Function H4MvX(L,Addr,Blk: LongInt): LongInt;
+Function H4MvX(L,Addr,Blk: LongInt): LongInt; Register;
 Begin H4MvX:=PSmallArr(H4Pics[H4Cur].Mv[L])^[(Addr*16+Blk)*2]; End;
-Function H4MvY(L,Addr,Blk: LongInt): LongInt;
+Function H4MvY(L,Addr,Blk: LongInt): LongInt; Register;
 Begin H4MvY:=PSmallArr(H4Pics[H4Cur].Mv[L])^[(Addr*16+Blk)*2+1]; End;
 
 { voisin en coordonnees de blocs 4x4 relatives au macrobloc ; R=-2 :
@@ -10143,69 +10212,116 @@ Begin
 End;
 
 { ---- compensation de mouvement ---- }
+{ demande 304 : memes valeurs que la version d'origine (filtre a 6 points
+  de la norme, demi-points B, H, J, M, S bornes par H4Clip), mais calculees
+  une fois par bloc dans des tableaux puis moyennees, au lieu d'appels de
+  fonctions imbriquees a chaque point }
 Procedure H4McLuma(Src: PEABuffer; X,Y,Fx,Fy,Bw,Bh: LongInt; Dst: PLongArr);
 Const PS=21;
 Var P,Hb,Vh: Array[0..440] Of LongInt; Cx,Cy: Array[0..20] Of LongInt; R,C,I,J,
- PW,PH,G,V: LongInt;
-Function Tap(A,B,Cc,D,E,F: LongInt): LongInt;
-Begin Tap:=A-5*B+20*Cc+20*D-5*E+F; End;
-Function Bq(Ii,Jj: LongInt): LongInt;
-Begin Bq:=H4Clip(H4Sar(Hb[(Jj+2)*PS+Ii]+16,5)); End;
-Function Sq(Ii,Jj: LongInt): LongInt;
-Begin Sq:=H4Clip(H4Sar(Hb[(Jj+3)*PS+Ii]+16,5)); End;
-Function Hq(Ii,Jj: LongInt): LongInt;
-Begin Hq:=H4Clip(H4Sar(Vh[Jj*PS+Ii+2]+16,5)); End;
-Function Mq(Ii,Jj: LongInt): LongInt;
-Begin Mq:=H4Clip(H4Sar(Vh[Jj*PS+Ii+3]+16,5)); End;
-Function Jq(Ii,Jj: LongInt): LongInt;
-Begin Jq:=H4Clip(H4Sar(Tap(Hb[Jj*PS+Ii],Hb[(Jj+1)*PS+Ii],Hb[(Jj+2)*PS+Ii],Hb[(
- Jj+3)*PS+Ii],Hb[(Jj+4)*PS+Ii],Hb[(Jj+5)*PS+Ii])+512,10)); End;
+ PW,PH,V,K,Q,OA,OB,StA,StB: LongInt;
+ Ba,Ha,Ja,Ma,Sx: Array[0..255] Of LongInt; PA,PB: PLongArr;
 Begin
  PW:=H4MbW*16; PH:=H4MbH*16;
- For C:=0 To Bw+4 Do Begin V:=X-2+C; If V<0 Then V:=0 Else If V>PW-1 Then V:=PW-
-  1; Cx[C]:=V; End;
- For R:=0 To Bh+4 Do Begin V:=Y-2+R; If V<0 Then V:=0 Else If V>PH-1 Then V:=PH-
-  1; Cy[R]:=V*PW; End;
- For R:=0 To Bh+4 Do For C:=0 To Bw+4 Do P[R*PS+C]:=Src^[Cy[R]+Cx[C]];
+ If (Fx=0) And (Fy=0) And (X>=0) And (Y>=0) And (X+Bw<=PW) And (Y+Bh<=PH) Then Begin
+  { point entier, bloc dans l'image : copie directe (memes points) }
+  For J:=0 To Bh-1 Do Begin
+   Q:=(Y+J)*PW+X; R:=J*16;
+   For I:=0 To Bw-1 Do Dst^[R+I]:=Src^[Q+I];
+  End;
+  Exit;
+ End;
+ If (X>=2) And (Y>=2) And (X+Bw+3<=PW) And (Y+Bh+3<=PH) Then Begin
+  { fenetre dans l'image : pas de bornes a chaque point }
+  For R:=0 To Bh+4 Do Begin
+   Q:=(Y-2+R)*PW+X-2; V:=R*PS;
+   For C:=0 To Bw+4 Do P[V+C]:=Src^[Q+C];
+  End;
+ End Else Begin
+  For C:=0 To Bw+4 Do Begin V:=X-2+C; If V<0 Then V:=0 Else If V>PW-1 Then V:=PW-
+   1; Cx[C]:=V; End;
+  For R:=0 To Bh+4 Do Begin V:=Y-2+R; If V<0 Then V:=0 Else If V>PH-1 Then V:=PH-
+   1; Cy[R]:=V*PW; End;
+  For R:=0 To Bh+4 Do For C:=0 To Bw+4 Do P[R*PS+C]:=Src^[Cy[R]+Cx[C]];
+ End;
  If (Fx=0) And (Fy=0) Then Begin
   For J:=0 To Bh-1 Do For I:=0 To Bw-1 Do Dst^[J*16+I]:=P[(J+2)*PS+I+2];
   Exit;
  End;
  If Fx<>0 Then
-  For R:=0 To Bh+4 Do For C:=0 To Bw-1 Do
-   Hb[R*PS+C]:=Tap(P[R*PS+C],P[R*PS+C+1],P[R*PS+C+2],P[R*PS+C+3],P[R*PS+C+4],P[
-    R*PS+C+5]);
- If Fy<>0 Then
-  For R:=0 To Bh-1 Do For C:=0 To Bw+4 Do
-   Vh[R*PS+C]:=Tap(P[R*PS+C],P[(R+1)*PS+C],P[(R+2)*PS+C],P[(R+3)*PS+C],P[(R+4)*
-    PS+C],P[(R+5)*PS+C]);
- For J:=0 To Bh-1 Do For I:=0 To Bw-1 Do Begin
-  G:=P[(J+2)*PS+I+2];
-  Case Fy*4+Fx Of
-   1: V:=(G+Bq(I,J)+1) Shr 1;
-   2: V:=Bq(I,J);
-   3: V:=(P[(J+2)*PS+I+3]+Bq(I,J)+1) Shr 1;
-   4: V:=(G+Hq(I,J)+1) Shr 1;
-   5: V:=(Bq(I,J)+Hq(I,J)+1) Shr 1;
-   6: V:=(Bq(I,J)+Jq(I,J)+1) Shr 1;
-   7: V:=(Bq(I,J)+Mq(I,J)+1) Shr 1;
-   8: V:=Hq(I,J);
-   9: V:=(Hq(I,J)+Jq(I,J)+1) Shr 1;
-   10: V:=Jq(I,J);
-   11: V:=(Jq(I,J)+Mq(I,J)+1) Shr 1;
-   12: V:=(P[(J+3)*PS+I+2]+Hq(I,J)+1) Shr 1;
-   13: V:=(Hq(I,J)+Sq(I,J)+1) Shr 1;
-   14: V:=(Jq(I,J)+Sq(I,J)+1) Shr 1;
-  Else V:=(Mq(I,J)+Sq(I,J)+1) Shr 1;
+  For R:=0 To Bh+4 Do For C:=0 To Bw-1 Do Begin
+   Q:=R*PS+C;
+   Hb[Q]:=P[Q]-5*P[Q+1]+20*P[Q+2]+20*P[Q+3]-5*P[Q+4]+P[Q+5];
   End;
-  Dst^[J*16+I]:=V;
+ If Fy<>0 Then
+  For R:=0 To Bh-1 Do For C:=0 To Bw+4 Do Begin
+   Q:=R*PS+C;
+   Vh[Q]:=P[Q]-5*P[Q+PS]+20*P[Q+2*PS]+20*P[Q+3*PS]-5*P[Q+4*PS]+P[Q+5*PS];
+  End;
+ K:=Fy*4+Fx;
+ If (K=1) Or (K=2) Or (K=3) Or (K=5) Or (K=6) Or (K=7) Then
+  For J:=0 To Bh-1 Do For I:=0 To Bw-1 Do Ba[J*16+I]:=H4Clip(H4Sar(Hb[(J+2)*PS+I]+16,5));
+ If K>=13 Then
+  For J:=0 To Bh-1 Do For I:=0 To Bw-1 Do Sx[J*16+I]:=H4Clip(H4Sar(Hb[(J+3)*PS+I]+16,5));
+ If (K=4) Or (K=5) Or (K=8) Or (K=9) Or (K=12) Or (K=13) Then
+  For J:=0 To Bh-1 Do For I:=0 To Bw-1 Do Ha[J*16+I]:=H4Clip(H4Sar(Vh[J*PS+I+2]+16,5));
+ If (K=7) Or (K=11) Or (K=15) Then
+  For J:=0 To Bh-1 Do For I:=0 To Bw-1 Do Ma[J*16+I]:=H4Clip(H4Sar(Vh[J*PS+I+3]+16,5));
+ If (K=6) Or (K=9) Or (K=10) Or (K=11) Or (K=14) Then
+  For J:=0 To Bh-1 Do For I:=0 To Bw-1 Do Begin
+   Q:=J*PS+I;
+   Ja[J*16+I]:=H4Clip(H4Sar(Hb[Q]-5*Hb[Q+PS]+20*Hb[Q+2*PS]+20*Hb[Q+3*PS]-5*Hb[Q+4*PS]+Hb[Q+5*PS]+512,10));
+  End;
+ { deux sources (ou une) : pointeur, decalage, pas }
+ PA:=PLongArr(@P); OA:=2*PS+2; StA:=PS; PB:=Nil; OB:=0; StB:=16;
+ Case K Of
+  1: PB:=PLongArr(@Ba);
+  2: Begin PA:=PLongArr(@Ba); OA:=0; StA:=16; End;
+  3: Begin OA:=2*PS+3; PB:=PLongArr(@Ba); End;
+  4: PB:=PLongArr(@Ha);
+  5: Begin PA:=PLongArr(@Ba); OA:=0; StA:=16; PB:=PLongArr(@Ha); End;
+  6: Begin PA:=PLongArr(@Ba); OA:=0; StA:=16; PB:=PLongArr(@Ja); End;
+  7: Begin PA:=PLongArr(@Ba); OA:=0; StA:=16; PB:=PLongArr(@Ma); End;
+  8: Begin PA:=PLongArr(@Ha); OA:=0; StA:=16; End;
+  9: Begin PA:=PLongArr(@Ha); OA:=0; StA:=16; PB:=PLongArr(@Ja); End;
+  10: Begin PA:=PLongArr(@Ja); OA:=0; StA:=16; End;
+  11: Begin PA:=PLongArr(@Ja); OA:=0; StA:=16; PB:=PLongArr(@Ma); End;
+  12: Begin OA:=3*PS+2; PB:=PLongArr(@Ha); End;
+  13: Begin PA:=PLongArr(@Ha); OA:=0; StA:=16; PB:=PLongArr(@Sx); End;
+  14: Begin PA:=PLongArr(@Ja); OA:=0; StA:=16; PB:=PLongArr(@Sx); End;
+ Else Begin PA:=PLongArr(@Ma); OA:=0; StA:=16; PB:=PLongArr(@Sx); End;
+ End;
+ For J:=0 To Bh-1 Do Begin
+  Q:=OA+J*StA; R:=J*16;
+  If PB=Nil Then For I:=0 To Bw-1 Do Dst^[R+I]:=PA^[Q+I]
+  Else Begin
+   C:=OB+J*StB;
+   For I:=0 To Bw-1 Do Dst^[R+I]:=(PA^[Q+I]+PB^[C+I]+1) Shr 1;
+  End;
  End;
 End;
 
 Procedure H4McChroma(Src: PEABuffer; X,Y,Fx,Fy,Bw,Bh: LongInt; Dst: PLongArr);
-Var I,J,PW,PH,X0,X1,Y0,Y1: LongInt;
+Var I,J,PW,PH,X0,X1,Y0,Y1,A,B,C,D,R0,R1,O: LongInt; Xa,Xb: Array[0..63] Of LongInt;
 Begin
  PW:=H4MbW*8; PH:=H4MbH*8;
+ If Bw<=64 Then Begin
+  { demande 304 : poids et colonnes bornees calcules une fois par bloc }
+  A:=(8-Fx)*(8-Fy); B:=Fx*(8-Fy); C:=(8-Fx)*Fy; D:=Fx*Fy;
+  For I:=0 To Bw-1 Do Begin
+   X0:=X+I; If X0<0 Then X0:=0 Else If X0>PW-1 Then X0:=PW-1;
+   X1:=X+I+1; If X1<0 Then X1:=0 Else If X1>PW-1 Then X1:=PW-1;
+   Xa[I]:=X0; Xb[I]:=X1;
+  End;
+  For J:=0 To Bh-1 Do Begin
+   Y0:=Y+J; If Y0<0 Then Y0:=0 Else If Y0>PH-1 Then Y0:=PH-1;
+   Y1:=Y+J+1; If Y1<0 Then Y1:=0 Else If Y1>PH-1 Then Y1:=PH-1;
+   R0:=Y0*PW; R1:=Y1*PW; O:=J*8;
+   For I:=0 To Bw-1 Do
+    Dst^[O+I]:=(A*Src^[R0+Xa[I]]+B*Src^[R0+Xb[I]]+C*Src^[R1+Xa[I]]+D*Src^[R1+Xb[I]]+32) Shr 6;
+  End;
+  Exit;
+ End;
  For J:=0 To Bh-1 Do Begin
   Y0:=Y+J; If Y0<0 Then Y0:=0 Else If Y0>PH-1 Then Y0:=PH-1;
   Y1:=Y+J+1; If Y1<0 Then Y1:=0 Else If Y1>PH-1 Then Y1:=PH-1;
@@ -10221,8 +10337,24 @@ End;
 { Mode 0 copie, 1 pondere (une liste), 2 moyenne, 3 pondere bi-predit }
 Procedure H4PutBlock(Dst: PEABuffer; DStr,Bw,Bh: LongInt; A0,A1: PLongArr; PStr,
  Mode,W0,W1,O,Lg: LongInt);
-Var I,J,V,P0,P1: LongInt;
+Var I,J,V,P0,P1,S,D,Rn: LongInt;
 Begin
+ { demande 304 : une boucle par mode (memes formules que la boucle d'origine,
+   gardee plus bas pour les cas restants) au lieu du choix a chaque point }
+ If (Mode=0) Or ((Mode=2) And (A1<>Nil)) Or ((Mode=1) And (Lg>=1)) Or
+  ((Mode=3) And (A1<>Nil)) Then Begin
+  If Mode=1 Then Rn:=1 Shl (Lg-1) Else Rn:=1 Shl Lg;
+  For J:=0 To Bh-1 Do Begin
+   S:=J*PStr; D:=J*DStr;
+   Case Mode Of
+    0: For I:=0 To Bw-1 Do Dst^[D+I]:=A0^[S+I];
+    1: For I:=0 To Bw-1 Do Dst^[D+I]:=H4Clip(H4Sar(A0^[S+I]*W0+Rn,Lg)+O);
+    2: For I:=0 To Bw-1 Do Dst^[D+I]:=(A0^[S+I]+A1^[S+I]+1) Shr 1;
+   Else For I:=0 To Bw-1 Do Dst^[D+I]:=H4Clip(H4Sar(A0^[S+I]*W0+A1^[S+I]*W1+Rn,Lg+1)+O);
+   End;
+  End;
+  Exit;
+ End;
  For J:=0 To Bh-1 Do For I:=0 To Bw-1 Do Begin
   P0:=A0^[J*PStr+I]; P1:=0;
   If A1<>Nil Then P1:=A1^[J*PStr+I];
@@ -10321,7 +10453,7 @@ Begin
  End;
 End;
 
-Function H4SameBlk(A,B: LongInt): Boolean;
+Function H4SameBlk(A,B: LongInt): Boolean; Register;
 Var L,Ra,Rb: LongInt;
 Begin
  H4SameBlk:=False;
@@ -13518,7 +13650,7 @@ Begin
  X4Active:=False;
 End;
 
-{$OPTIMIZATION NOREGVAR}
+{ (l'optimiseur reste actif apres l'encodeur : demande 304) }
 { ---- programme principal de l'encodeur ---- }
 { ---- Encodeur AAC-LC (libfaac) : tables Huffman et bandes issues de aactab.c
  de FFmpeg (LGPL-2.1-or-later) ---- }
@@ -14335,34 +14467,42 @@ Var
  H3AltHRE,H3AltVRE: Array[0..63] Of Byte;
 
 Function H3Left: LongInt;Begin H3Left:=H3Size*8-H3Pos; End;
-Function H3Show(N: LongInt): LongInt;
-Var P: LongInt; V: Int64;
+Function H3Show(N: LongInt): LongInt; Register;
+Var P,K,W: LongInt; V: Int64;
 Begin
  If N=0 Then Begin H3Show:=0; Exit; End;
  P:=H3Pos Shr 3;
+ If (N>0) And (N<=32) Then Begin
+  { meme resultat sans Int64 (demande 304) : les 32 bits qui suivent H3Pos }
+  K:=H3Pos And 7;
+  W:=(LongInt(H3Buf^[P]) Shl 24) Or (LongInt(H3Buf^[P+1]) Shl 16) Or (LongInt(H3Buf^[P+2]) Shl 8) Or H3Buf^[P+3];
+  If K<>0 Then W:=(W Shl K) Or (H3Buf^[P+4] Shr (8-K));
+  H3Show:=W Shr (32-N);
+  Exit;
+ End;
  V:=(Int64(H3Buf^[P]) Shl 32) Or (Int64(H3Buf^[P+1]) Shl 24) Or (Int64(H3Buf^[P+
   2]) Shl 16) Or (Int64(H3Buf^[P+3]) Shl 8) Or Int64(H3Buf^[P+4]);
  H3Show:=(V Shr (40-(H3Pos And 7)-N)) And ((Int64(1) Shl N)-1);
 End;
-Function H3Bits(N: LongInt): LongInt;Begin H3Bits:=H3Show(N); Inc(H3Pos,N); End;
+Function H3Bits(N: LongInt): LongInt; Register;Begin H3Bits:=H3Show(N); Inc(H3Pos,N); End;
 Function H3Bit: LongInt;Begin H3Bit:=(H3Buf^[H3Pos Shr 3] Shr (7-(H3Pos And 7)))
  And 1; Inc(H3Pos); End;
-Procedure H3Skip(N: LongInt);Begin Inc(H3Pos,N); End;
-Function H3SBits(N: LongInt): LongInt;
+Procedure H3Skip(N: LongInt); Register;Begin Inc(H3Pos,N); End;
+Function H3SBits(N: LongInt): LongInt; Register;
 Var V: LongInt;
 Begin V:=H3Show(N); If V>=(LongInt(1) Shl (N-1)) Then V:=V-(LongInt(1) Shl N);
  H3SBits:=V; End;
 Procedure H3Align;Begin H3Pos:=(H3Pos+7) And -8; End;
-Function H3Sar(V: LongInt; N: LongInt): LongInt;
+Function H3Sar(V: LongInt; N: LongInt): LongInt; Register;
 Begin If V>=0 Then H3Sar:=V Shr N Else H3Sar:=-1-((-1-V) Shr N); End;
-Function H3Mid(A,B,C: LongInt): LongInt;
+Function H3Mid(A,B,C: LongInt): LongInt; Register;
 Var Lo,Hi: LongInt;
 Begin
  If A<B Then Begin Lo:=A; Hi:=B; End Else Begin Lo:=B; Hi:=A; End;
  If C<Hi Then Hi:=C;
  If Lo>Hi Then H3Mid:=Lo Else H3Mid:=Hi;
 End;
-Function H3Clip(V,Lo,Hi: LongInt): LongInt;Begin If V<Lo Then V:=Lo; If V>Hi
+Function H3Clip(V,Lo,Hi: LongInt): LongInt; Register;Begin If V<Lo Then V:=Lo; If V>Hi
  Then V:=Hi; H3Clip:=V; End;
 
 { construit une table VLC directe a partir de (code,longueur); Pas = 1 (tables
@@ -14386,7 +14526,7 @@ Begin
  End;
 End;
 
-Function H3GetVlc(Var T: TH3Vlc): LongInt;
+Function H3GetVlc(Var T: TH3Vlc): LongInt; Register;
 Var Ix: LongInt;
 Begin
  Ix:=H3Show(T.Bits);
@@ -15399,9 +15539,35 @@ End;
 
 { interpolation demi-pel de H3Emu vers Dst (W x H) }
 Procedure H3Pel(Dst: PEABuffer; DOff,DStr,Dxy,W,H,NoRnd: LongInt);
-Var X,Y,A,B,C,D,R1,R2,V: LongInt;
+Var X,Y,A,B,C,D,R1,R2,V,P,Q: LongInt;
 Begin
  R1:=1-NoRnd; R2:=2-NoRnd;
+ { demande 304 : le choix du cas est fait une fois par ligne (memes formules) }
+ If (Dxy>=0) And (Dxy<=3) Then Begin
+  For Y:=0 To H-1 Do Begin
+   P:=Y*24; Q:=DOff+Y*DStr;
+   Case Dxy Of
+    0: If H3Avg=0 Then Move(H3Emu[P],Dst^[Q],W)
+       Else For X:=0 To W-1 Do Dst^[Q+X]:=(Dst^[Q+X]+H3Emu[P+X]+1) Shr 1;
+    1: For X:=0 To W-1 Do Begin
+        V:=(H3Emu[P+X]+H3Emu[P+X+1]+R1) Shr 1;
+        If H3Avg<>0 Then V:=(Dst^[Q+X]+V+1) Shr 1;
+        Dst^[Q+X]:=V;
+       End;
+    2: For X:=0 To W-1 Do Begin
+        V:=(H3Emu[P+X]+H3Emu[P+X+24]+R1) Shr 1;
+        If H3Avg<>0 Then V:=(Dst^[Q+X]+V+1) Shr 1;
+        Dst^[Q+X]:=V;
+       End;
+    Else For X:=0 To W-1 Do Begin
+        V:=(H3Emu[P+X]+H3Emu[P+X+1]+H3Emu[P+X+24]+H3Emu[P+X+25]+R2) Shr 2;
+        If H3Avg<>0 Then V:=(Dst^[Q+X]+V+1) Shr 1;
+        Dst^[Q+X]:=V;
+       End;
+   End;
+  End;
+  Exit;
+ End;
  For Y:=0 To H-1 Do
   For X:=0 To W-1 Do Begin
    A:=H3Emu[Y*24+X];
@@ -15556,15 +15722,21 @@ Begin
  H3Chroma4Mv(P^.U,P^.V,Cur^.U,Cur^.V,H3MbY*8*H3LC+H3MbX*8,Mx,My,NoRnd);
 End;
 
-{ IDCT simple 8 bits : Add=0 ecrit, Add=1 ajoute ; Dest = plan, Off decalage }
+{ IDCT simple 8 bits : Add=0 ecrit, Add=1 ajoute ; Dest = plan, Off decalage.
+  Demande 304 : chaque ligne (puis chaque colonne) dont les 8 valeurs sont
+  comprises entre -16384 et 16383 est calculee en LongInt : aucune somme ne
+  depasse alors 2 006 319 072 (< 2^31), les formules sont les memes et H3Sar
+  est le meme decalage arithmetique qu'AVSar, donc le resultat est identique.
+  Une ligne ou une colonne hors de ces bornes garde le calcul d'origine en
+  Int64. }
 Procedure H3Idct(Var Blk: TH3Blk; Dest: PEABuffer; Off,Stride: LongInt; Add:
  Boolean);
 Const W1=22725; W2=21407; W3=19266; W4=16383; W5=12873; W6=8867; W7=4520;
 Var
- I,K: Integer; A0,A1,A2,A3,B0,B1,B2,B3: Int64; R: Array[0..7] Of Int64; V:
-  Int64;
+ I,K: Integer; A0,A1,A2,A3,B0,B1,B2,B3: Int64; R: Array[0..7] Of Int64;
+ X0,X1,X2,X3,X4,X5,X6,X7,L0,L1,L2,L3,M0,M1,M2,M3,X,J,O: LongInt;
+ Lr: Array[0..7] Of LongInt;
 Procedure Put(Col,Row: Integer; X: Int64);
-Var D: Int64;
 Begin
  X:=AVSar(X,20);
  If Add Then X:=X+Dest^[Off+Row*Stride+Col];
@@ -15573,10 +15745,29 @@ Begin
 End;
 Begin
  For I:=0 To 7 Do Begin
-  For K:=0 To 7 Do R[K]:=Blk[I*8+K];
-  If (R[1] Or R[2] Or R[3] Or R[4] Or R[5] Or R[6] Or R[7])=0 Then Begin
-   V:=SmallInt(R[0]*8); For K:=0 To 7 Do Blk[I*8+K]:=V;
+  O:=I*8;
+  X0:=Blk[O]; X1:=Blk[O+1]; X2:=Blk[O+2]; X3:=Blk[O+3];
+  X4:=Blk[O+4]; X5:=Blk[O+5]; X6:=Blk[O+6]; X7:=Blk[O+7];
+  If (X1 Or X2 Or X3 Or X4 Or X5 Or X6 Or X7)=0 Then Begin
+   X:=SmallInt(X0*8);
+   Blk[O]:=X; Blk[O+1]:=X; Blk[O+2]:=X; Blk[O+3]:=X;
+   Blk[O+4]:=X; Blk[O+5]:=X; Blk[O+6]:=X; Blk[O+7]:=X;
+  End Else If (((X0+16384) Or (X1+16384) Or (X2+16384) Or (X3+16384) Or (X4+16384) Or
+   (X5+16384) Or (X6+16384) Or (X7+16384)) And (-32768))=0 Then Begin
+   L0:=W4*X0+(1 Shl 10); L1:=L0; L2:=L0; L3:=L0;
+   Inc(L0,W2*X2); Inc(L1,W6*X2); Dec(L2,W6*X2); Dec(L3,W2*X2);
+   M0:=W1*X1+W3*X3; M1:=W3*X1-W7*X3; M2:=W5*X1-W1*X3; M3:=W7*X1-W5*X3;
+   If (X4 Or X5 Or X6 Or X7)<>0 Then Begin
+    Inc(L0,W4*X4+W6*X6); Inc(L1,-W4*X4-W2*X6); Inc(L2,-W4*X4+W2*X6); Inc(L3,W4*X4-W6*X6);
+    Inc(M0,W5*X5+W7*X7); Inc(M1,-W1*X5-W5*X7); Inc(M2,W7*X5+W3*X7); Inc(M3,W3*X5-W1*X7);
+   End;
+   Blk[O]:=SmallInt(H3Sar(L0+M0,11)); Blk[O+7]:=SmallInt(H3Sar(L0-M0,11));
+   Blk[O+1]:=SmallInt(H3Sar(L1+M1,11)); Blk[O+6]:=SmallInt(H3Sar(L1-M1,11));
+   Blk[O+2]:=SmallInt(H3Sar(L2+M2,11)); Blk[O+5]:=SmallInt(H3Sar(L2-M2,11));
+   Blk[O+3]:=SmallInt(H3Sar(L3+M3,11)); Blk[O+4]:=SmallInt(H3Sar(L3-M3,11));
   End Else Begin
+   { calcul d'origine (Int64) }
+   For K:=0 To 7 Do R[K]:=Blk[I*8+K];
    A0:=W4*R[0]+(1 Shl 10); A1:=A0; A2:=A0; A3:=A0;
    Inc(A0,W2*R[2]); Inc(A1,W6*R[2]); Dec(A2,W6*R[2]); Dec(A3,W2*R[2]);
    B0:=W1*R[1]+W3*R[3]; B1:=W3*R[1]-W7*R[3]; B2:=W5*R[1]-W1*R[3]; B3:=W7*R[1]-
@@ -15594,21 +15785,45 @@ Begin
   End;
  End;
  For I:=0 To 7 Do Begin
-  For K:=0 To 7 Do R[K]:=Blk[K*8+I];
-  A0:=W4*(R[0]+32); A1:=A0; A2:=A0; A3:=A0;
-  Inc(A0,W2*R[2]); Inc(A1,W6*R[2]); Dec(A2,W6*R[2]); Dec(A3,W2*R[2]);
-  B0:=W1*R[1]+W3*R[3]; B1:=W3*R[1]-W7*R[3]; B2:=W5*R[1]-W1*R[3]; B3:=W7*R[1]-W5*
-   R[3];
-  If R[4]<>0 Then Begin Inc(A0,W4*R[4]); Dec(A1,W4*R[4]); Dec(A2,W4*R[4]); Inc(
-   A3,W4*R[4]); End;
-  If R[5]<>0 Then Begin Inc(B0,W5*R[5]); Dec(B1,W1*R[5]); Inc(B2,W7*R[5]); Inc(
-   B3,W3*R[5]); End;
-  If R[6]<>0 Then Begin Inc(A0,W6*R[6]); Dec(A1,W2*R[6]); Inc(A2,W2*R[6]); Dec(
-   A3,W6*R[6]); End;
-  If R[7]<>0 Then Begin Inc(B0,W7*R[7]); Dec(B1,W5*R[7]); Inc(B2,W3*R[7]); Dec(
-   B3,W1*R[7]); End;
-  Put(I,0,A0+B0); Put(I,1,A1+B1); Put(I,2,A2+B2); Put(I,3,A3+B3);
-  Put(I,4,A3-B3); Put(I,5,A2-B2); Put(I,6,A1-B1); Put(I,7,A0-B0);
+  X0:=Blk[I]; X1:=Blk[8+I]; X2:=Blk[16+I]; X3:=Blk[24+I];
+  X4:=Blk[32+I]; X5:=Blk[40+I]; X6:=Blk[48+I]; X7:=Blk[56+I];
+  If (((X0+16384) Or (X1+16384) Or (X2+16384) Or (X3+16384) Or (X4+16384) Or
+   (X5+16384) Or (X6+16384) Or (X7+16384)) And (-32768))=0 Then Begin
+   L0:=W4*(X0+32); L1:=L0; L2:=L0; L3:=L0;
+   Inc(L0,W2*X2); Inc(L1,W6*X2); Dec(L2,W6*X2); Dec(L3,W2*X2);
+   M0:=W1*X1+W3*X3; M1:=W3*X1-W7*X3; M2:=W5*X1-W1*X3; M3:=W7*X1-W5*X3;
+   If X4<>0 Then Begin Inc(L0,W4*X4); Dec(L1,W4*X4); Dec(L2,W4*X4); Inc(L3,W4*X4); End;
+   If X5<>0 Then Begin Inc(M0,W5*X5); Dec(M1,W1*X5); Inc(M2,W7*X5); Inc(M3,W3*X5); End;
+   If X6<>0 Then Begin Inc(L0,W6*X6); Dec(L1,W2*X6); Inc(L2,W2*X6); Dec(L3,W6*X6); End;
+   If X7<>0 Then Begin Inc(M0,W7*X7); Dec(M1,W5*X7); Inc(M2,W3*X7); Dec(M3,W1*X7); End;
+   Lr[0]:=L0+M0; Lr[1]:=L1+M1; Lr[2]:=L2+M2; Lr[3]:=L3+M3;
+   Lr[4]:=L3-M3; Lr[5]:=L2-M2; Lr[6]:=L1-M1; Lr[7]:=L0-M0;
+   O:=Off+I;
+   For J:=0 To 7 Do Begin
+    X:=H3Sar(Lr[J],20);
+    If Add Then X:=X+Dest^[O];
+    If X<0 Then X:=0; If X>255 Then X:=255;
+    Dest^[O]:=X;
+    Inc(O,Stride);
+   End;
+  End Else Begin
+   { calcul d'origine (Int64) }
+   For K:=0 To 7 Do R[K]:=Blk[K*8+I];
+   A0:=W4*(R[0]+32); A1:=A0; A2:=A0; A3:=A0;
+   Inc(A0,W2*R[2]); Inc(A1,W6*R[2]); Dec(A2,W6*R[2]); Dec(A3,W2*R[2]);
+   B0:=W1*R[1]+W3*R[3]; B1:=W3*R[1]-W7*R[3]; B2:=W5*R[1]-W1*R[3]; B3:=W7*R[1]-W5*
+    R[3];
+   If R[4]<>0 Then Begin Inc(A0,W4*R[4]); Dec(A1,W4*R[4]); Dec(A2,W4*R[4]); Inc(
+    A3,W4*R[4]); End;
+   If R[5]<>0 Then Begin Inc(B0,W5*R[5]); Dec(B1,W1*R[5]); Inc(B2,W7*R[5]); Inc(
+    B3,W3*R[5]); End;
+   If R[6]<>0 Then Begin Inc(A0,W6*R[6]); Dec(A1,W2*R[6]); Inc(A2,W2*R[6]); Dec(
+    A3,W6*R[6]); End;
+   If R[7]<>0 Then Begin Inc(B0,W7*R[7]); Dec(B1,W5*R[7]); Inc(B2,W3*R[7]); Dec(
+    B3,W1*R[7]); End;
+   Put(I,0,A0+B0); Put(I,1,A1+B1); Put(I,2,A2+B2); Put(I,3,A3+B3);
+   Put(I,4,A3-B3); Put(I,5,A2-B2); Put(I,6,A1-B1); Put(I,7,A0-B0);
+  End;
  End;
 End;
 
@@ -16210,7 +16425,7 @@ Var
  M4Err: Boolean;
  M4Ms: LongInt; M4CodedBlk: PEABuffer; M4YDcT,M4CDcT: Array[0..31] Of Byte;
 
-Function M4Sar(V,N: LongInt): LongInt;
+Function M4Sar(V,N: LongInt): LongInt; Register;
 Begin If V>=0 Then M4Sar:=V Shr N Else M4Sar:=-1-((-1-V) Shr N); End;
 Function M4Sar64(V: Int64; N: LongInt): Int64;
 Begin If V>=0 Then M4Sar64:=V Shr N Else M4Sar64:=-1-((-1-V) Shr N); End;
@@ -17860,6 +18075,10 @@ Begin
  For J:=0 To NH-1 Do Begin
   Y:=RowBase+J*RowStep;
   If Y<0 Then Y:=0 Else If Y>=EH Then Y:=EH-1;
+  { demande 304 : ligne entiere dans l'image, copie directe }
+  If (X0>=0) And (X0+NW<=EW) And (NW>0) Then Begin
+   Move(Pl^[Y*PStr+X0],M4Win[J*24],NW); Continue;
+  End;
   For I:=0 To NW-1 Do Begin
    X:=X0+I;
    If X<0 Then X:=0 Else If X>=EW Then X:=EW-1;
@@ -17870,8 +18089,36 @@ End;
 
 Procedure M4Hpel(Dst: PEABuffer; DOff,DStr,Dxy,W,H: LongInt; NoRnd,Avg:
  Boolean);
-Var X,Y,A,B,C,D,V,P: LongInt;
+Var X,Y,A,B,C,D,V,P,Q,R1,R2: LongInt;
 Begin
+ { demande 304 : le choix du cas est fait une fois par ligne ; memes
+   formules que la boucle d'origine ci-dessous (gardee pour Dxy>3) }
+ If (Dxy>=0) And (Dxy<=3) Then Begin
+  If NoRnd Then Begin R1:=0; R2:=1; End Else Begin R1:=1; R2:=2; End;
+  For Y:=0 To H-1 Do Begin
+   P:=Y*24; Q:=DOff+Y*DStr;
+   Case Dxy Of
+    0: If Not Avg Then Move(M4Win[P],Dst^[Q],W)
+       Else For X:=0 To W-1 Do Dst^[Q+X]:=(Dst^[Q+X]+M4Win[P+X]+1) Shr 1;
+    1: For X:=0 To W-1 Do Begin
+        V:=(M4Win[P+X]+M4Win[P+X+1]+R1) Shr 1;
+        If Avg Then V:=(Dst^[Q+X]+V+1) Shr 1;
+        Dst^[Q+X]:=V;
+       End;
+    2: For X:=0 To W-1 Do Begin
+        V:=(M4Win[P+X]+M4Win[P+X+24]+R1) Shr 1;
+        If Avg Then V:=(Dst^[Q+X]+V+1) Shr 1;
+        Dst^[Q+X]:=V;
+       End;
+    Else For X:=0 To W-1 Do Begin
+        V:=(M4Win[P+X]+M4Win[P+X+1]+M4Win[P+X+24]+M4Win[P+X+25]+R2) Shr 2;
+        If Avg Then V:=(Dst^[Q+X]+V+1) Shr 1;
+        Dst^[Q+X]:=V;
+       End;
+   End;
+  End;
+  Exit;
+ End;
  For Y:=0 To H-1 Do For X:=0 To W-1 Do Begin
   P:=Y*24+X;
   A:=M4Win[P];
@@ -17891,7 +18138,7 @@ Begin
  End;
 End;
 
-Function M4Qcm(B,Rc: LongInt): LongInt;
+Function M4Qcm(B,Rc: LongInt): LongInt; Register;
 Var V: LongInt;
 Begin
  V:=M4Sar(B+Rc,5);
@@ -17899,7 +18146,7 @@ Begin
  M4Qcm:=V;
 End;
 
-Function M4Mir(J,W: LongInt): LongInt;
+Function M4Mir(J,W: LongInt): LongInt; Register;
 Begin
  If J<0 Then M4Mir:=-1-J Else If J>W Then M4Mir:=2*W+1-J Else M4Mir:=J;
 End;
@@ -18336,24 +18583,24 @@ Begin
  Left:=R[Base+1] Or R[Base+2] Or R[Base+3];
  M4XvRow:=True;
  If (Right Or R[Base+4])=0 Then Begin
-  K:=M4W32(Int64(C4)*R[Base]+Rnd);
+  K:=(LongInt(C4)*R[Base]+Rnd);
   If Left<>0 Then Begin
-   A0:=M4W32(Int64(K)+Int64(C2)*R[Base+2]); A1:=M4W32(Int64(K)+Int64(C6)*R[Base+
+   A0:=(LongInt(K)+LongInt(C2)*R[Base+2]); A1:=(LongInt(K)+LongInt(C6)*R[Base+
     2]);
-   A2:=M4W32(Int64(K)-Int64(C6)*R[Base+2]); A3:=M4W32(Int64(K)-Int64(C2)*R[Base+
+   A2:=(LongInt(K)-LongInt(C6)*R[Base+2]); A3:=(LongInt(K)-LongInt(C2)*R[Base+
     2]);
-   B0:=M4W32(Int64(C1)*R[Base+1]+Int64(C3)*R[Base+3]); B1:=M4W32(Int64(C3)*R[
-    Base+1]-Int64(C7)*R[Base+3]);
-   B2:=M4W32(Int64(C5)*R[Base+1]-Int64(C1)*R[Base+3]); B3:=M4W32(Int64(C7)*R[
-    Base+1]-Int64(C5)*R[Base+3]);
-   R[Base]:=SmallInt(M4Sar(M4W32(Int64(A0)+B0),11)); R[Base+1]:=SmallInt(M4Sar(
-    M4W32(Int64(A1)+B1),11));
-   R[Base+2]:=SmallInt(M4Sar(M4W32(Int64(A2)+B2),11)); R[Base+3]:=SmallInt(
-    M4Sar(M4W32(Int64(A3)+B3),11));
-   R[Base+4]:=SmallInt(M4Sar(M4W32(Int64(A3)-B3),11)); R[Base+5]:=SmallInt(
-    M4Sar(M4W32(Int64(A2)-B2),11));
-   R[Base+6]:=SmallInt(M4Sar(M4W32(Int64(A1)-B1),11)); R[Base+7]:=SmallInt(
-    M4Sar(M4W32(Int64(A0)-B0),11));
+   B0:=(LongInt(C1)*R[Base+1]+LongInt(C3)*R[Base+3]); B1:=(LongInt(C3)*R[
+    Base+1]-LongInt(C7)*R[Base+3]);
+   B2:=(LongInt(C5)*R[Base+1]-LongInt(C1)*R[Base+3]); B3:=(LongInt(C7)*R[
+    Base+1]-LongInt(C5)*R[Base+3]);
+   R[Base]:=SmallInt(M4Sar((LongInt(A0)+B0),11)); R[Base+1]:=SmallInt(M4Sar(
+    (LongInt(A1)+B1),11));
+   R[Base+2]:=SmallInt(M4Sar((LongInt(A2)+B2),11)); R[Base+3]:=SmallInt(
+    M4Sar((LongInt(A3)+B3),11));
+   R[Base+4]:=SmallInt(M4Sar((LongInt(A3)-B3),11)); R[Base+5]:=SmallInt(
+    M4Sar((LongInt(A2)-B2),11));
+   R[Base+6]:=SmallInt(M4Sar((LongInt(A1)-B1),11)); R[Base+7]:=SmallInt(
+    M4Sar((LongInt(A0)-B0),11));
   End Else Begin
    A0:=M4Sar(K,11);
    If A0<>0 Then Begin
@@ -18361,84 +18608,87 @@ Begin
    End Else M4XvRow:=False;
   End;
  End Else If (Left Or Right)=0 Then Begin
-  A0:=M4Sar(M4W32(Int64(Rnd)+Int64(C4)*(R[Base]+R[Base+4])),11);
-  A1:=M4Sar(M4W32(Int64(Rnd)+Int64(C4)*(R[Base]-R[Base+4])),11);
+  A0:=M4Sar((LongInt(Rnd)+LongInt(C4)*(R[Base]+R[Base+4])),11);
+  A1:=M4Sar((LongInt(Rnd)+LongInt(C4)*(R[Base]-R[Base+4])),11);
   R[Base]:=SmallInt(A0); R[Base+3]:=SmallInt(A0); R[Base+4]:=SmallInt(A0); R[
    Base+7]:=SmallInt(A0);
   R[Base+1]:=SmallInt(A1); R[Base+2]:=SmallInt(A1); R[Base+5]:=SmallInt(A1); R[
    Base+6]:=SmallInt(A1);
  End Else Begin
-  K:=M4W32(Int64(C4)*R[Base]+Rnd);
-  A0:=M4W32(Int64(K)+Int64(C2)*R[Base+2]+Int64(C4)*R[Base+4]+Int64(C6)*R[Base+
+  K:=(LongInt(C4)*R[Base]+Rnd);
+  A0:=(LongInt(K)+LongInt(C2)*R[Base+2]+LongInt(C4)*R[Base+4]+LongInt(C6)*R[Base+
    6]);
-  A1:=M4W32(Int64(K)+Int64(C6)*R[Base+2]-Int64(C4)*R[Base+4]-Int64(C2)*R[Base+
+  A1:=(LongInt(K)+LongInt(C6)*R[Base+2]-LongInt(C4)*R[Base+4]-LongInt(C2)*R[Base+
    6]);
-  A2:=M4W32(Int64(K)-Int64(C6)*R[Base+2]-Int64(C4)*R[Base+4]+Int64(C2)*R[Base+
+  A2:=(LongInt(K)-LongInt(C6)*R[Base+2]-LongInt(C4)*R[Base+4]+LongInt(C2)*R[Base+
    6]);
-  A3:=M4W32(Int64(K)-Int64(C2)*R[Base+2]+Int64(C4)*R[Base+4]-Int64(C6)*R[Base+
+  A3:=(LongInt(K)-LongInt(C2)*R[Base+2]+LongInt(C4)*R[Base+4]-LongInt(C6)*R[Base+
    6]);
-  B0:=M4W32(Int64(C1)*R[Base+1]+Int64(C3)*R[Base+3]+Int64(C5)*R[Base+5]+Int64(
+  B0:=(LongInt(C1)*R[Base+1]+LongInt(C3)*R[Base+3]+LongInt(C5)*R[Base+5]+LongInt(
    C7)*R[Base+7]);
-  B1:=M4W32(Int64(C3)*R[Base+1]-Int64(C7)*R[Base+3]-Int64(C1)*R[Base+5]-Int64(
+  B1:=(LongInt(C3)*R[Base+1]-LongInt(C7)*R[Base+3]-LongInt(C1)*R[Base+5]-LongInt(
    C5)*R[Base+7]);
-  B2:=M4W32(Int64(C5)*R[Base+1]-Int64(C1)*R[Base+3]+Int64(C7)*R[Base+5]+Int64(
+  B2:=(LongInt(C5)*R[Base+1]-LongInt(C1)*R[Base+3]+LongInt(C7)*R[Base+5]+LongInt(
    C3)*R[Base+7]);
-  B3:=M4W32(Int64(C7)*R[Base+1]-Int64(C5)*R[Base+3]+Int64(C3)*R[Base+5]-Int64(
+  B3:=(LongInt(C7)*R[Base+1]-LongInt(C5)*R[Base+3]+LongInt(C3)*R[Base+5]-LongInt(
    C1)*R[Base+7]);
-  R[Base]:=SmallInt(M4Sar(M4W32(Int64(A0)+B0),11)); R[Base+1]:=SmallInt(M4Sar(
-   M4W32(Int64(A1)+B1),11));
-  R[Base+2]:=SmallInt(M4Sar(M4W32(Int64(A2)+B2),11)); R[Base+3]:=SmallInt(M4Sar(
-   M4W32(Int64(A3)+B3),11));
-  R[Base+4]:=SmallInt(M4Sar(M4W32(Int64(A3)-B3),11)); R[Base+5]:=SmallInt(M4Sar(
-   M4W32(Int64(A2)-B2),11));
-  R[Base+6]:=SmallInt(M4Sar(M4W32(Int64(A1)-B1),11)); R[Base+7]:=SmallInt(M4Sar(
-   M4W32(Int64(A0)-B0),11));
+  R[Base]:=SmallInt(M4Sar((LongInt(A0)+B0),11)); R[Base+1]:=SmallInt(M4Sar(
+   (LongInt(A1)+B1),11));
+  R[Base+2]:=SmallInt(M4Sar((LongInt(A2)+B2),11)); R[Base+3]:=SmallInt(M4Sar(
+   (LongInt(A3)+B3),11));
+  R[Base+4]:=SmallInt(M4Sar((LongInt(A3)-B3),11)); R[Base+5]:=SmallInt(M4Sar(
+   (LongInt(A2)-B2),11));
+  R[Base+6]:=SmallInt(M4Sar((LongInt(A1)-B1),11)); R[Base+7]:=SmallInt(M4Sar(
+   (LongInt(A0)-B0),11));
  End;
 End;
 
-Function M4XvMult(C,X: LongInt; N: LongInt): LongInt;
-Begin M4XvMult:=M4Sar(M4W32(Int64(C)*(X And $FFFFFFFF)),N); End;
+{ demande 304 : calculs en LongInt ; M4W32 gardait les 32 bits de poids
+  faible des sommes et produits en Int64, ce que donnent directement les
+  operations sur 32 bits (meme resultat, sans les appels de l'Int64) }
+Function M4XvMult(C,X: LongInt; N: LongInt): LongInt; Register;
+Begin M4XvMult:=M4Sar(C*X,N); End;
 
 Procedure M4XvCol(Var R: Array Of SmallInt; Base,Kind: LongInt);
 Var Mm0,Mm1,Mm2,Mm3,Mm4,Mm5,Mm6,Mm7,Sp: LongInt;
 Const TAN1=$32EC; TAN2=$6A0A; TAN3=$AB0E; SQRT2=$5A82;
 Procedure Bf(Var A,B: LongInt; Var Tmp: LongInt);
-Begin Tmp:=M4W32(Int64(A)+B); B:=M4W32(Int64(A)-B); A:=Tmp; End;
+Begin Tmp:=(LongInt(A)+B); B:=(LongInt(A)-B); A:=Tmp; End;
 Begin
  Case Kind Of
   8: Begin
    Mm4:=R[Base+56]; Mm5:=R[Base+40]; Mm6:=R[Base+24]; Mm7:=R[Base+8];
-   Mm0:=M4W32(Int64(M4XvMult(TAN1,Mm4,16))+Mm7);
-   Mm1:=M4W32(Int64(M4XvMult(TAN1,Mm7,16))-Mm4);
-   Mm2:=M4W32(Int64(M4XvMult(TAN3,Mm5,16))+Mm6);
-   Mm3:=M4W32(Int64(M4XvMult(TAN3,Mm6,16))-Mm5);
-   Mm7:=M4W32(Int64(Mm0)+Mm2); Mm4:=M4W32(Int64(Mm1)-Mm3); Mm0:=M4W32(Int64(
-    Mm0)-Mm2); Mm1:=M4W32(Int64(Mm1)+Mm3);
-   Mm6:=M4W32(Int64(Mm0)+Mm1); Mm5:=M4W32(Int64(Mm0)-Mm1);
-   Mm5:=M4W32(2*Int64(M4XvMult(SQRT2,Mm5,16)));
-   Mm6:=M4W32(2*Int64(M4XvMult(SQRT2,Mm6,16)));
+   Mm0:=(LongInt(M4XvMult(TAN1,Mm4,16))+Mm7);
+   Mm1:=(LongInt(M4XvMult(TAN1,Mm7,16))-Mm4);
+   Mm2:=(LongInt(M4XvMult(TAN3,Mm5,16))+Mm6);
+   Mm3:=(LongInt(M4XvMult(TAN3,Mm6,16))-Mm5);
+   Mm7:=(LongInt(Mm0)+Mm2); Mm4:=(LongInt(Mm1)-Mm3); Mm0:=(LongInt(
+    Mm0)-Mm2); Mm1:=(LongInt(Mm1)+Mm3);
+   Mm6:=(LongInt(Mm0)+Mm1); Mm5:=(LongInt(Mm0)-Mm1);
+   Mm5:=(2*LongInt(M4XvMult(SQRT2,Mm5,16)));
+   Mm6:=(2*LongInt(M4XvMult(SQRT2,Mm6,16)));
    Mm1:=R[Base+16]; Mm2:=R[Base+48];
-   Mm3:=M4W32(Int64(M4XvMult(TAN2,Mm2,16))+Mm1);
-   Mm2:=M4W32(Int64(M4XvMult(TAN2,Mm1,16))-Mm2);
+   Mm3:=(LongInt(M4XvMult(TAN2,Mm2,16))+Mm1);
+   Mm2:=(LongInt(M4XvMult(TAN2,Mm1,16))-Mm2);
    Mm0:=R[Base]+R[Base+32]; Mm1:=R[Base]-R[Base+32];
   End;
   4: Begin
    Mm0:=R[Base+8]; Mm2:=R[Base+24];
    Mm1:=M4XvMult(TAN1,Mm0,16); Mm3:=M4XvMult(TAN3,Mm2,16);
-   Mm7:=M4W32(Int64(Mm0)+Mm2); Mm4:=M4W32(Int64(Mm1)-Mm3); Mm0:=M4W32(Int64(
-    Mm0)-Mm2); Mm1:=M4W32(Int64(Mm1)+Mm3);
-   Mm6:=M4W32(Int64(Mm0)+Mm1); Mm5:=M4W32(Int64(Mm0)-Mm1);
-   Mm6:=M4W32(2*Int64(M4XvMult(SQRT2,Mm6,16)));
-   Mm5:=M4W32(2*Int64(M4XvMult(SQRT2,Mm5,16)));
+   Mm7:=(LongInt(Mm0)+Mm2); Mm4:=(LongInt(Mm1)-Mm3); Mm0:=(LongInt(
+    Mm0)-Mm2); Mm1:=(LongInt(Mm1)+Mm3);
+   Mm6:=(LongInt(Mm0)+Mm1); Mm5:=(LongInt(Mm0)-Mm1);
+   Mm6:=(2*LongInt(M4XvMult(SQRT2,Mm6,16)));
+   Mm5:=(2*LongInt(M4XvMult(SQRT2,Mm5,16)));
    Mm0:=R[Base]; Mm1:=Mm0; Mm3:=R[Base+16];
    Mm2:=M4XvMult(TAN2,Mm3,16);
   End;
   Else Begin
    Mm7:=R[Base+8];
    Mm4:=M4XvMult(TAN1,Mm7,16);
-   Mm6:=M4W32(Int64(Mm7)+Mm4); Mm5:=M4W32(Int64(Mm7)-Mm4);
-   Mm6:=M4W32(2*Int64(M4XvMult(SQRT2,Mm6,16)));
-   Mm5:=M4W32(2*Int64(M4XvMult(SQRT2,Mm5,16)));
+   Mm6:=(LongInt(Mm7)+Mm4); Mm5:=(LongInt(Mm7)-Mm4);
+   Mm6:=(2*LongInt(M4XvMult(SQRT2,Mm6,16)));
+   Mm5:=(2*LongInt(M4XvMult(SQRT2,Mm5,16)));
    Mm0:=R[Base]; Mm1:=Mm0; Mm3:=R[Base+16];
    Mm2:=M4XvMult(TAN2,Mm3,16);
   End;
@@ -19727,7 +19977,7 @@ Begin
 End;
 
 { ---- filtre de boucle ---- }
-Function V8Sc(V: LongInt): LongInt;
+Function V8Sc(V: LongInt): LongInt; Register;
 Begin
  If V<-128 Then V:=-128; If V>127 Then V:=127; V8Sc:=V;
 End;
@@ -23310,7 +23560,7 @@ Var
 { ---------------------------------------------------------------- }
 { utilitaires                                                      }
 { ---------------------------------------------------------------- }
-Function HvSar(V,N: LongInt): LongInt;
+Function HvSar(V,N: LongInt): LongInt; Register;
 Begin
  HvSar:=((V+$40000000) Shr N)-($40000000 Shr N);
 End;
@@ -23320,10 +23570,10 @@ Begin
  If V>=0 Then HvSar64:=V Shr N Else HvSar64:=-((-V-1) Shr N)-1;
 End;
 
-Function HvMin(A,B: LongInt): LongInt;Begin If A<B Then HvMin:=A Else HvMin:=B; End;
-Function HvMax(A,B: LongInt): LongInt;Begin If A>B Then HvMax:=A Else HvMax:=B; End;
-Function HvClip(V,Lo,Hi: LongInt): LongInt;Begin If V<Lo Then HvClip:=Lo Else If V>Hi Then HvClip:=Hi Else HvClip:=V; End;
-Function HvAbs(V: LongInt): LongInt;Begin If V<0 Then HvAbs:=-V Else HvAbs:=V; End;
+Function HvMin(A,B: LongInt): LongInt; Register;Begin If A<B Then HvMin:=A Else HvMin:=B; End;
+Function HvMax(A,B: LongInt): LongInt; Register;Begin If A>B Then HvMax:=A Else HvMax:=B; End;
+Function HvClip(V,Lo,Hi: LongInt): LongInt; Register;Begin If V<Lo Then HvClip:=Lo Else If V>Hi Then HvClip:=Hi Else HvClip:=V; End;
+Function HvAbs(V: LongInt): LongInt; Register;Begin If V<0 Then HvAbs:=-V Else HvAbs:=V; End;
 Function HvCeilLog2(V: LongInt): LongInt;
 Var R: LongInt;
 Begin
@@ -23342,7 +23592,7 @@ Begin
  Inc(HvBp);
 End;
 
-Function HvBits(N: LongInt): LongInt;
+Function HvBits(N: LongInt): LongInt; Register;
 Var R,I: LongInt;
 Begin
  R:=0;
@@ -23910,7 +24160,7 @@ Begin
  HvCbBits:=-8;
 End;
 
-Function HvBin(Ctx: LongInt): LongInt;
+Function HvBin(Ctx: LongInt): LongInt; Register;
 Var St,S,Mps,Lps,Sc,Nb: LongInt;
 Begin
  St:=HvCtx[Ctx]; S:=St Shr 1; Mps:=St And 1;
@@ -23951,7 +24201,7 @@ Begin
  If HvCbValue>=Sc Then Begin Dec(HvCbValue,Sc); HvByp:=1; End Else HvByp:=0;
 End;
 
-Function HvBypN(N: LongInt): LongInt;
+Function HvBypN(N: LongInt): LongInt; Register;
 Var R,I: LongInt;
 Begin
  R:=0;
@@ -24344,7 +24594,7 @@ Const
 Var
  HvTrTmp: Array[0..1023] Of LongInt;
 
-Function HvClip16(V: LongInt): LongInt;
+Function HvClip16(V: LongInt): LongInt; Register;
 Begin
  If V<-32768 Then HvClip16:=-32768 Else If V>32767 Then HvClip16:=32767 Else HvClip16:=V;
 End;
@@ -120121,9 +120371,16 @@ Const
   40,48,41,34,27,20,13,6,7,14,21,28,35,42,49,56,57,50,43,36,29,22,15,23,30,37,
   44,51,58,59,52,45,38,31,39,46,53,60,61,54,47,55,62,63);
 Function MJLeft: LongInt; Begin MJLeft:=MJEnd-MJPos; End;
-Function MJPeek(N: LongInt): LongInt;
-Var V,I,B,Q: LongInt;
+Function MJPeek(N: LongInt): LongInt; Register;
+Var V,I,B,Q,K,P: LongInt;
 Begin
+ If (N>=1) And (N<=25) And (MJPos>=0) And (MJPos+32<=MJEnd) Then Begin
+  { tous les bits sont dans le tampon : lecture d'un mot (demande 304) }
+  P:=MJPos Shr 3; K:=MJPos And 7;
+  V:=(LongInt(MJBuf^[P]) Shl 24) Or (LongInt(MJBuf^[P+1]) Shl 16) Or (LongInt(MJBuf^[P+2]) Shl 8) Or MJBuf^[P+3];
+  MJPeek:=(V Shl K) Shr (32-N);
+  Exit;
+ End;
  V:=0; Q:=MJPos;
  For I:=1 To N Do Begin
   If Q<MJEnd Then B:=(MJBuf^[Q Shr 3] Shr (7-(Q And 7))) And 1 Else B:=0;
@@ -120131,9 +120388,9 @@ Begin
  End;
  MJPeek:=V;
 End;
-Function MJGet(N: LongInt): LongInt;
+Function MJGet(N: LongInt): LongInt; Register;
 Begin MJGet:=MJPeek(N); Inc(MJPos,N); End;
-Function MJXbits(N: LongInt): LongInt;
+Function MJXbits(N: LongInt): LongInt; Register;
 Var V: LongInt;
 Begin
  V:=MJGet(N);
@@ -123659,11 +123916,17 @@ Var
  Clp: Array[-64..319] Of Byte;
  V16: Array[0..4095] Of Byte;
  BayC,BayV: Array[0..15] Of LongInt;
+ { tables fusionnees (demande 304) : indice (case de Bayer Shl 11) + valeur
+   (YV+chrominance) Shr 16 (0..1279) ; Clamp, tramage, Q6/Clp et poids
+   deja appliques }
+ CubR,CubG,CubB: Array[0..16*2048-1] Of Byte;  { 16+Q6*36, Q6*6, Q6 }
+ VgaR: Array[0..16*2048-1] Of Word;            { (Clp Shr 4) Shl 8 }
+ VgaG,VgaB: Array[0..16*2048-1] Of Byte;       { (Clp Shr 4) Shl 4, Clp Shr 4 }
 
 { ---------------------------------------------------------------------- }
 { Horloge de la lecture                                                   }
 { ---------------------------------------------------------------------- }
-Function AudMs(B: LongInt): LongInt;
+Function AudMs(B: LongInt): LongInt; Register;
 Begin
  If AudBps<=0 Then AudMs:=0
  Else AudMs:=(B Div AudBps)*1000+((B Mod AudBps)*1000) Div AudBps;
@@ -123702,7 +123965,7 @@ Begin
 End;
 
 Procedure InitConv;
-Var I,V: LongInt;
+Var I,V,K,C: LongInt;
 Begin
  { BT.601, plage limitee ; resultats en 16.16 decales de 512 (jamais negatifs) }
  For I:=0 To 255 Do Begin
@@ -123724,12 +123987,102 @@ Begin
   BayC[I]:=((Bayer4[I]*2-15)*51) Div 32;     { +-24 : cube 6x6x6 }
   BayV[I]:=((Bayer4[I]*2-15)*85) Div 32;     { +-40 : 16 couleurs }
  End;
+ For K:=0 To 15 Do
+  For I:=0 To 2047 Do Begin
+   If I<1280 Then C:=Clamp[I] Else C:=255;
+   V:=Q6[C+BayC[K]];
+   CubR[K*2048+I]:=16+V*36; CubG[K*2048+I]:=V*6; CubB[K*2048+I]:=V;
+   V:=Clp[C+BayV[K]] Shr 4;
+   VgaR[K*2048+I]:=V Shl 8; VgaG[K*2048+I]:=V Shl 4; VgaB[K*2048+I]:=V;
+  End;
 End;
 
-{ image S.Yuv (S.W x S.H) -> S.Bits (DW x DH, lignes de bas en haut) }
+{ Conversion d'une ligne (demande 304). Ys, Us, Vs : lignes de luminance et
+  de chrominance de l'image source, D : ligne de destination, N : points.
+  Memes calculs que l'ancienne boucle par point (BT.601 en 16.16, Clamp,
+  tramage de Bayer 4x4), dans le meme ordre : le resultat est identique a
+  l'octet pres. Les routines sont courtes pour que REGVAR garde leurs
+  indices dans ESI, EDI et EBX. }
+
+{ 24 bits, taille d'origine : la chrominance sert a deux points voisins }
+Procedure CvRgb1(Ys,Us,Vs,D: PPmBytes; N: LongInt);
+Var I,J,K,Yv,Cb,Cg,Cr,U,V: LongInt;
+Begin
+ I:=0; J:=0; K:=0;
+ While I<N-1 Do Begin
+  U:=Us^[J]; V:=Vs^[J]; Inc(J);
+  Cb:=CvBU[U]; Cg:=CvGU[U]+CvGV[V]; Cr:=CvRV[V];
+  Yv:=CvY[Ys^[I]];
+  D^[K]:=Clamp[(Yv+Cb) Shr 16]; D^[K+1]:=Clamp[(Yv+Cg) Shr 16]; D^[K+2]:=Clamp[(Yv+Cr) Shr 16];
+  Yv:=CvY[Ys^[I+1]];
+  D^[K+3]:=Clamp[(Yv+Cb) Shr 16]; D^[K+4]:=Clamp[(Yv+Cg) Shr 16]; D^[K+5]:=Clamp[(Yv+Cr) Shr 16];
+  Inc(I,2); Inc(K,6);
+ End;
+ If I<N Then Begin
+  U:=Us^[J]; V:=Vs^[J];
+  Yv:=CvY[Ys^[I]];
+  D^[K]:=Clamp[(Yv+CvBU[U]) Shr 16]; D^[K+1]:=Clamp[(Yv+CvGU[U]+CvGV[V]) Shr 16]; D^[K+2]:=Clamp[(Yv+CvRV[V]) Shr 16];
+ End;
+End;
+
+{ 24 bits, mise a l'echelle : XM/XC donnent la colonne source de chaque
+  point ; la chrominance n'est recalculee que si sa colonne change }
+Procedure CvRgbN(Ys,Us,Vs,D: PPmBytes; N: LongInt; Var XM,XC: TXMap);
+Var X,K,C,LastC,Yv,Cb,Cg,Cr,U,V: LongInt;
+Begin
+ K:=0; LastC:=-1; Cb:=0; Cg:=0; Cr:=0;
+ For X:=0 To N-1 Do Begin
+  C:=XC[X];
+  If C<>LastC Then Begin
+   U:=Us^[C]; V:=Vs^[C]; LastC:=C;
+   Cb:=CvBU[U]; Cg:=CvGU[U]+CvGV[V]; Cr:=CvRV[V];
+  End;
+  Yv:=CvY[Ys^[XM[X]]];
+  D^[K]:=Clamp[(Yv+Cb) Shr 16]; D^[K+1]:=Clamp[(Yv+Cg) Shr 16]; D^[K+2]:=Clamp[(Yv+Cr) Shr 16];
+  Inc(K,3);
+ End;
+End;
+
+{ 256 couleurs : cube 6x6x6 trame ; Bi = (Y And 3) Shl 2 }
+Procedure CvCube(Ys,Us,Vs,D: PPmBytes; N: LongInt; Var XM,XC: TXMap; Bi: LongInt);
+Var X,T,C,LastC,Yv,Cb,Cg,Cr,U,V: LongInt;
+Begin
+ LastC:=-1; Cb:=0; Cg:=0; Cr:=0;
+ For X:=0 To N-1 Do Begin
+  C:=XC[X];
+  If C<>LastC Then Begin
+   U:=Us^[C]; V:=Vs^[C]; LastC:=C;
+   Cb:=CvBU[U]; Cg:=CvGU[U]+CvGV[V]; Cr:=CvRV[V];
+  End;
+  Yv:=CvY[Ys^[XM[X]]];
+  T:=(Bi Or (X And 3)) Shl 11;
+  D^[X]:=CubR[T+(Yv+Cr) Shr 16]+CubG[T+(Yv+Cg) Shr 16]+CubB[T+(Yv+Cb) Shr 16];
+ End;
+End;
+
+{ 16 couleurs : tramage vers les couleurs du VGA }
+Procedure CvVga(Ys,Us,Vs,D: PPmBytes; N: LongInt; Var XM,XC: TXMap; Bi: LongInt);
+Var X,T,C,LastC,Yv,Cb,Cg,Cr,U,V: LongInt;
+Begin
+ LastC:=-1; Cb:=0; Cg:=0; Cr:=0;
+ For X:=0 To N-1 Do Begin
+  C:=XC[X];
+  If C<>LastC Then Begin
+   U:=Us^[C]; V:=Vs^[C]; LastC:=C;
+   Cb:=CvBU[U]; Cg:=CvGU[U]+CvGV[V]; Cr:=CvRV[V];
+  End;
+  Yv:=CvY[Ys^[XM[X]]];
+  T:=(Bi Or (X And 3)) Shl 11;
+  D^[X]:=V16[VgaR[T+(Yv+Cr) Shr 16]+VgaG[T+(Yv+Cg) Shr 16]+VgaB[T+(Yv+Cb) Shr 16]];
+ End;
+End;
+
+{ image S.Yuv (S.W x S.H) -> S.Bits (DW x DH, lignes de bas en haut).
+  En 24 bits, une ligne qui reprend la meme ligne source que la precedente
+  (agrandissement) en est une simple copie. }
 Procedure ConvSlot(Var S: TSlot; DW,DH: LongInt; Var XM,XC: TXMap);
-Var X,Y,R,G,B,YV,U,V,Cr,Cg,Cb,Stride,Need,CW,CH,SY,SYC,YRow,URow,VRow,O,D,Fm: LongInt;
- P: PPmBytes;
+Var X,Y,Stride,Need,CW,CH,SY,SYC,LastSY,O,Fm,SW,UBase,VBase: LongInt;
+ P,Bits: PPmBytes;
 Begin
  If (S.W<2) Or (S.H<2) Then Exit;
  If DW<1 Then DW:=1; If DH<1 Then DH:=1;
@@ -123742,39 +124095,24 @@ Begin
   S.BitsCap:=Need; GetMem(S.Bits,Need);
  End;
  S.BW:=DW; S.BH:=DH; S.Fmt:=Fm;
- CW:=(S.W+1) Div 2; CH:=(S.H+1) Div 2;
- For X:=0 To DW-1 Do Begin XM[X]:=(X*S.W) Div DW; XC[X]:=XM[X] Shr 1; End;
- P:=S.Yuv;
+ SW:=S.W;
+ CW:=(SW+1) Div 2; CH:=(S.H+1) Div 2;
+ For X:=0 To DW-1 Do Begin XM[X]:=(X*SW) Div DW; XC[X]:=XM[X] Shr 1; End;
+ P:=S.Yuv; Bits:=S.Bits;
+ UBase:=SW*S.H; VBase:=SW*S.H+CW*CH;
+ LastSY:=-1;
  For Y:=0 To DH-1 Do Begin
   SY:=(Y*S.H) Div DH; SYC:=SY Shr 1;
-  YRow:=SY*S.W; URow:=S.W*S.H+SYC*CW; VRow:=S.W*S.H+CW*CH+SYC*CW;
   O:=(DH-1-Y)*Stride;
-  Case Fm Of
-   dfRGB:
-    For X:=0 To DW-1 Do Begin
-     YV:=CvY[P^[YRow+XM[X]]]; U:=P^[URow+XC[X]]; V:=P^[VRow+XC[X]];
-     S.Bits^[O]:=Clamp[(YV+CvBU[U]) Shr 16];
-     S.Bits^[O+1]:=Clamp[(YV+CvGU[U]+CvGV[V]) Shr 16];
-     S.Bits^[O+2]:=Clamp[(YV+CvRV[V]) Shr 16];
-     Inc(O,3);
-    End;
-   dfCube:
-    For X:=0 To DW-1 Do Begin
-     YV:=CvY[P^[YRow+XM[X]]]; U:=P^[URow+XC[X]]; V:=P^[VRow+XC[X]];
-     D:=BayC[((Y And 3) Shl 2) Or (X And 3)];
-     R:=Clamp[(YV+CvRV[V]) Shr 16]+D; G:=Clamp[(YV+CvGU[U]+CvGV[V]) Shr 16]+D; B:=Clamp[(YV+CvBU[U]) Shr 16]+D;
-     S.Bits^[O]:=16+Q6[R]*36+Q6[G]*6+Q6[B];
-     Inc(O);
-    End;
-   Else
-    For X:=0 To DW-1 Do Begin
-     YV:=CvY[P^[YRow+XM[X]]]; U:=P^[URow+XC[X]]; V:=P^[VRow+XC[X]];
-     D:=BayV[((Y And 3) Shl 2) Or (X And 3)];
-     R:=Clp[Clamp[(YV+CvRV[V]) Shr 16]+D]; G:=Clp[Clamp[(YV+CvGU[U]+CvGV[V]) Shr 16]+D]; B:=Clp[Clamp[(YV+CvBU[U]) Shr 16]+D];
-     S.Bits^[O]:=V16[((R Shr 4) Shl 8) Or ((G Shr 4) Shl 4) Or (B Shr 4)];
-     Inc(O);
-    End;
-  End;
+  If Fm=dfRGB Then Begin
+   If SY=LastSY Then Move(Bits^[O+Stride],Bits^[O],DW*3)
+   Else If DW=SW Then CvRgb1(@P^[SY*SW],@P^[UBase+SYC*CW],@P^[VBase+SYC*CW],@Bits^[O],DW)
+   Else CvRgbN(@P^[SY*SW],@P^[UBase+SYC*CW],@P^[VBase+SYC*CW],@Bits^[O],DW,XM,XC);
+  End Else If Fm=dfCube Then
+   CvCube(@P^[SY*SW],@P^[UBase+SYC*CW],@P^[VBase+SYC*CW],@Bits^[O],DW,XM,XC,(Y And 3) Shl 2)
+  Else
+   CvVga(@P^[SY*SW],@P^[UBase+SYC*CW],@P^[VBase+SYC*CW],@Bits^[O],DW,XM,XC,(Y And 3) Shl 2);
+  LastSY:=SY;
  End;
 End;
 
@@ -124456,9 +124794,13 @@ Begin
  If AudOutCh=2 Then Begin AOut[AOutN]:=R And 255; AOut[AOutN+1]:=(R Shr 8) And 255; Inc(AOutN,2); End;
 End;
 
-{ PcmHook : echantillons du decodeur (apres l'en-tete WAV) }
+{ PcmHook : echantillons du decodeur (apres l'en-tete WAV).
+  Demande 304 : en 16 bits, 1 ou 2 canaux, AudFrame recopie chaque trame
+  telle quelle (meme valeur signee, bornes sans effet) ; ces trames sont
+  donc recopiees par blocs, avec les memes envois a l'anneau (AOutFlush
+  quand AOutN+4 depasse SizeOf(AOut)) que trame par trame. }
 Procedure AudPcm(P: PPmBytes; N: LongInt);
-Var Fb,I,K: LongInt;
+Var Fb,I,K,Room: LongInt;
 Begin
  If AAbortReq<>0 Then Fail('');
  If AudRate=0 Then Begin
@@ -124474,6 +124816,12 @@ Begin
  If (Fb<1) Or (Fb>64) Then Fail('Format du son non pris en charge.');
  I:=0;
  While I<N Do Begin
+  If (PcmCarryN=0) And (N-I>=Fb) And (AudSkipFrames<=0) And (PcmBits=16) And (PcmCh<=2) And (AudOutCh=PcmCh) Then Begin
+   If AOutN+4>SizeOf(AOut) Then AOutFlush;
+   Room:=(SizeOf(AOut)-4-AOutN) Div Fb+1;
+   K:=(N-I) Div Fb; If K>Room Then K:=Room;
+   Move(P^[I],AOut[AOutN],K*Fb); Inc(AOutN,K*Fb); Inc(I,K*Fb);
+  End Else
   If (PcmCarryN>0) Or (N-I<Fb) Then Begin
    K:=Fb-PcmCarryN; If K>N-I Then K:=N-I;
    Move(P^[I],PcmCarry[PcmCarryN],K); Inc(PcmCarryN,K); Inc(I,K);
@@ -126085,8 +126433,24 @@ Begin
  LAdd('de lecture. Fichier > Liste de lecture : jouer, ajouter, retirer.'+#10);
  LAdd('Barre de commande : pr'#130'c'#130'dent, reculer, lecture, pause, arr'#136't, avancer, suivant ; ');
  LAdd('glissi'#138're de position (cliquer ou glisser) ; volume (cliquer sur le haut-parleur : sourdine).'+#10);
- LAdd('L''horloge est celle du son : une image en retard est saut'#130'e.');
+ LAdd('L''horloge est celle du son : une image en retard est saut'#130'e.'+#10#10);
+ LAdd('Ligne de commande : VIDPLAY /? pour la liste des options.');
  PmDummy:=LMsgBox('Sommaire de l''aide',MB_OK Or MB_INFORMATION);
+End;
+
+{ VIDPLAY /? : options de la ligne de commande }
+Procedure ShowCmdLine;
+Begin
+ LClr;
+ LAdd('VIDPLAY [fichier ...] : joue les fichiers (liste de lecture).'+#10#10);
+ LAdd('/TEST[:dossier] : essais sans fen'#136'tre (VIDTEST.REF), r'#130'sultats sur COM1.'+#10);
+ LAdd('/PERF : temps de d'#130'codage, de conversion et d''affichage de la lecture, sur COM1.'+#10);
+ LAdd('/BENCH[:n] [fichier|dossier\ ...] : mesure sans fen'#136'tre, sur COM1 : ouverture, ');
+ LAdd('d'#130'codage des n premi'#138'res images (100 par d'#130'faut), conversion en 24 bits, 256 et 16 ');
+ LAdd('couleurs (trois tailles), d'#130'codage du son ; temps et empreinte de chaque '#130'tape. ');
+ LAdd('Sans fichier : les exemples de C:\VIDPLAY.'+#10);
+ LAdd('/? : cette aide.');
+ PmDummy:=LMsgBox('Ligne de commande',MB_OK Or MB_INFORMATION);
 End;
 
 Procedure ShowKeys;
@@ -126797,6 +127161,182 @@ Begin
  TestThread:=0;
 End;
 
+{ Le code de la mesure elle-meme (empreintes, boucles de BenchOne) est
+  compile sans l'optimiseur : il reste le meme qu'avant la demande 304 et
+  les temps mesures ne comptent que les routines de la visionneuse. }
+{$OPTIMIZATION NOREGVAR,NOPEEPHOLE}
+{ ---------------------------------------------------------------------- }
+{ Mesure (/BENCH[:n] [fichier|dossier\ ...]) : resultats sur COM1          }
+{ ---------------------------------------------------------------------- }
+{ Sans fenetre, avec les memes routines que la lecture. Pour chaque video
+  (par defaut les exemples du dossier VIDPLAY\ a cote de l'EXE, sinon
+  C:\VIDPLAY\) : ouverture et demultiplexage ; decodage des n premieres
+  images (n = 100 par defaut), image seule, gardees en memoire ; conversion
+  de ces images vers l'ecran dans les trois formats (24 bits, 256 couleurs
+  en cube 6x6x6 trame, 16 couleurs VGA tramees) et trois tailles (origine,
+  x2, ajustee a une zone de 480 x 270) ; decodage de tout le son. Chaque
+  etape donne son temps (GetTickCount, au centieme de seconde) et une
+  empreinte de son resultat (images YUV decodees, images converties
+  ligne par ligne sans les octets de bourrage, echantillons du son) : deux
+  versions du programme doivent donner les memes empreintes. La derniere
+  ligne donne le temps total et l'empreinte de toutes les etapes. Le temps
+  de GpiDrawBits (PMGPI.DLL) n'est pas compte : voir /PERF. }
+Const
+ BnMax = 1000;
+Var
+ BnN,BnCnt,BnW,BnH,BnABytes,BnASum,BnAll,BnTot: LongInt;
+ BnFr: Array[0..BnMax-1] Of PPmBytes;
+ BnFrSz: Array[0..BnMax-1] Of LongInt;
+
+Function BnSum(P: PPmBytes; N,S: LongInt): LongInt;
+Var I: LongInt;
+Begin
+ For I:=0 To N-1 Do S:=S*31+P^[I];
+ BnSum:=S;
+End;
+
+Procedure BnFrame(B: PPmBytes; W,H,Pts: LongInt);
+Var Sz: LongInt;
+Begin
+ If BnCnt>=BnN Then Begin VAbortReq:=1; Exit; End;
+ Sz:=W*H+2*((W+1) Div 2)*((H+1) Div 2);
+ GetMem(BnFr[BnCnt],Sz+16); BnFrSz[BnCnt]:=Sz+16;
+ Move(B^,BnFr[BnCnt]^,Sz);
+ BnW:=W; BnH:=H; Inc(BnCnt);
+ If BnCnt>=BnN Then VAbortReq:=1;
+End;
+
+Procedure BnAud(P: PPmBytes; N: LongInt);
+Begin
+ BnASum:=BnSum(P,N,BnASum); Inc(BnABytes,N);
+End;
+
+Procedure BnLog(Const S: String; T,Sum: LongInt);
+Begin
+ ComLog('BENCH '+S+' : '+IStr(T)+' ms, empreinte '+HexStr(Sum,8));
+ BnAll:=BnAll*7+Sum; Inc(BnTot,T);
+End;
+
+{ conversion des images gardees : format F, taille DW x DH }
+Procedure BnConv(F,DW,DH: LongInt; Const Nm: String);
+Var S: TSlot; I,Y,T0,T,Sum,Stride,Bpp: LongInt;
+Begin
+ If BnCnt=0 Then Exit;
+ FillChar(S,SizeOf(S),0);
+ DispFmt:=F;
+ T0:=GetTickCount;
+ For I:=0 To BnCnt-1 Do Begin
+  S.Yuv:=BnFr[I]; S.W:=BnW; S.H:=BnH;
+  ConvSlot(S,DW,DH,XMapV,XMapCV);
+ End;
+ T:=GetTickCount-T0;
+ { empreinte (hors du temps mesure) : chaque image reconvertie }
+ If F=dfRGB Then Bpp:=3 Else Bpp:=1;
+ Stride:=(DW*Bpp+3) And Not 3;
+ Sum:=0;
+ For I:=0 To BnCnt-1 Do Begin
+  S.Yuv:=BnFr[I]; S.W:=BnW; S.H:=BnH;
+  ConvSlot(S,DW,DH,XMapV,XMapCV);
+  For Y:=0 To DH-1 Do Sum:=BnSum(PPmBytes(@S.Bits^[Y*Stride]),DW*Bpp,Sum);
+ End;
+ If S.Bits<>Nil Then FreeMem(S.Bits,S.BitsCap);
+ BnLog('conversion '+Nm+' '+IStr(DW)+'x'+IStr(DH)+' ('+IStr(BnCnt)+' images)',T,Sum);
+End;
+
+Procedure BenchOne(Const Path: String);
+Var T0,T,K,Sum,SaveA,SaveK,FW,FH,Sv: LongInt; S: String;
+Begin
+ FPath:=Path;
+ TReset; BnCnt:=0;
+ T0:=GetTickCount;
+ DoOpen;
+ T:=GetTickCount-T0;
+ If OpenErr<>'' Then Begin ComLog('== '+NameOf(Path)+' : '+OpenErr); CloseFile; Exit; End;
+ S:='== '+NameOf(Path)+' : '+FCont;
+ If VKind<>vkNone Then S:=S+', image '+VCodecName(VFourCC)+' '+IStr(VW)+'x'+IStr(VH)+' ('+IStr(VPtsN)+' images)';
+ If ACur>=0 Then S:=S+', son '+AT[ACur].Name+' '+IStr(AT[ACur].Rate)+' Hz '+IStr(AT[ACur].Chans)+' canaux';
+ ComLog(S);
+ BnLog('ouverture',T,VPtsN*65536+VW*256+VH);
+ { 1. image : n premieres images, sans le son }
+ If VKind<>vkNone Then Begin
+  SaveA:=ACur; ACur:=-1;
+  TReset;
+  T0:=GetTickCount;
+  DoPlay(0);
+  T:=GetTickCount-T0;
+  ACur:=SaveA; VAbortReq:=0;
+  Sum:=0;
+  For K:=0 To BnCnt-1 Do Sum:=BnSum(BnFr[K],BnFrSz[K]-16,Sum);
+  BnLog('decodage de l''image ('+IStr(BnCnt)+' images, '+IStr(T Div Max(1,BnCnt))+' ms/image)',T,Sum);
+  If VErrMsg<>'' Then ComLog('BENCH erreur : '+VErrMsg);
+  { 2. conversion vers l'ecran }
+  If BnCnt>0 Then Begin
+   Sv:=DispFmt;
+   FH:=270; FW:=(270*BnW) Div BnH;
+   If FW>480 Then Begin FW:=480; FH:=(480*BnH) Div BnW; End;
+   BnConv(dfRGB,BnW,BnH,'24 bits');
+   BnConv(dfRGB,BnW*2,BnH*2,'24 bits');
+   BnConv(dfRGB,FW,FH,'24 bits');
+   BnConv(dfCube,BnW,BnH,'256 couleurs');
+   BnConv(dfCube,BnW*2,BnH*2,'256 couleurs');
+   BnConv(dfCube,FW,FH,'256 couleurs');
+   BnConv(dfVga,BnW,BnH,'16 couleurs');
+   BnConv(dfVga,BnW*2,BnH*2,'16 couleurs');
+   BnConv(dfVga,FW,FH,'16 couleurs');
+   DispFmt:=Sv;
+  End;
+  For K:=0 To BnCnt-1 Do FreeMem(BnFr[K],BnFrSz[K]);
+  BnCnt:=0;
+ End;
+ { 3. tout le son }
+ If ACur>=0 Then Begin
+  SaveK:=VKind; VKind:=vkNone;
+  TReset; BnABytes:=0; BnASum:=0;
+  T0:=GetTickCount;
+  DoPlay(0);
+  TWaitAudio;
+  T:=GetTickCount-T0;
+  VKind:=SaveK;
+  BnLog('decodage du son ('+IStr(BnABytes)+' octets, '+IStr(AudMs(BnABytes))+' ms de son)',T,BnASum);
+  If AErrMsg<>'' Then ComLog('BENCH erreur : '+AErrMsg);
+ End;
+ CloseFile;
+End;
+
+Procedure RunBench;
+Var I,N0,T0: LongInt; P: String;
+Begin
+ TestMode:=True; TFrameH:=BnFrame; TAudH:=BnAud;
+ BnAll:=0; BnTot:=0;
+ ComLog('VIDPLAY /BENCH : '+IStr(BnN)+' images par video (memoire libre '+IStr(FreeKo)+' Ko)');
+ If PlN=0 Then Begin
+  If DirExists(ExeDir+'VIDPLAY') Then PlAddDir(ExeDir+'VIDPLAY\') Else PlAddDir('C:\VIDPLAY\');
+ End Else Begin
+  N0:=PlN;
+  For I:=0 To N0-1 Do Begin
+   P:=Pl^[I]^;
+   If (P<>'') And (P[Length(P)]<>'\') And DirExists(P) Then P:=P+'\';
+   If (P<>'') And (P[Length(P)]='\') Then PlAddDir(P);
+  End;
+ End;
+ T0:=GetTickCount;
+ For I:=0 To PlN-1 Do Begin
+  P:=Pl^[I]^;
+  If (P<>'') And (P[Length(P)]<>'\') And Not DirExists(P) Then BenchOne(P);
+ End;
+ ComLog('VIDPLAY /BENCH : total des etapes '+IStr(BnTot)+' ms ('+IStr(GetTickCount-T0)+' ms en tout), empreinte '+HexStr(BnAll,8));
+End;
+
+Function BenchThread(Arg: LongInt): LongInt;
+Begin
+ PmDummy:=KrnTaskCtl(37,1,0,0);
+ Set8087CW($137F);
+ RunBench;
+ TDone:=1;
+ BenchThread:=0;
+End;
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+
 { ---------------------------------------------------------------------- }
 { Programme principal                                                     }
 { ---------------------------------------------------------------------- }
@@ -126804,7 +127344,7 @@ Var
  MFl,MK,MCX,MCY,MHdc,MI,MW0,MH0,MTid: LongInt;
  MRc: Array[0..3] Of LongInt;
  MS,MU: String;
- MTest: Boolean;
+ MTest,MHelp: Boolean;
 
 BEGIN
  Assign(EngOut,'NUL'); {$I-}Rewrite(EngOut);{$I+} If IOResult<>0 Then ;
@@ -126819,17 +127359,27 @@ BEGIN
  VPts:=Nil; VSorted:=Nil; LastPosShown:=-1; StatusMsg:='';
  FillChar(Q,SizeOf(Q),0);
  GetMem(Ring,RingMax+64);
- MTest:=False; TDir:='';
+ MTest:=False; TDir:=''; BnN:=0; MHelp:=False;
  For MI:=1 To ParamCount Do Begin
   MS:=ParamStr(MI); MU:=UpStr(MS);
   If MU='/TEST' Then MTest:=True
   Else If Copy(MU,1,6)='/TEST:' Then Begin MTest:=True; TDir:=Copy(MS,7,200); End
   Else If MU='/PERF' Then PerfMode:=True
+  Else If MU='/BENCH' Then BnN:=100
+  Else If Copy(MU,1,7)='/BENCH:' Then Begin BnN:=ValL(Copy(MU,8,10)); If (BnN<1) Or (BnN>BnMax) Then BnN:=100; End
+  Else If (MU='/?') Or (MU='/H') Or (MU='-?') Then MHelp:=True
   Else If (MS<>'') And (MS[1]<>'/') Then PlAdd(MS);
  End;
  LoadIni;
  DispFmt:=dfRGB;
  If DosCreateThread(LongInt(@ATid),LongInt(@AudThread),0,0,8*1048576)<>0 Then Halt(1);
+ If BnN>0 Then Begin
+  TDone:=0;
+  If DosCreateThread(LongInt(@MTid),LongInt(@BenchThread),0,0,8*1048576)<>0 Then Halt(1);
+  While TDone=0 Do PmDummy:=DosSleep(50);
+  Quitting:=1;
+  Halt(0);
+ End;
  If MTest Then Begin
   TDone:=0;
   If DosCreateThread(LongInt(@MTid),LongInt(@TestThread),0,0,8*1048576)<>0 Then Halt(1);
@@ -126878,7 +127428,7 @@ BEGIN
   Halt(1);
  End;
  PmDummy:=WinStartTimer(UHab,UClient,1,20);
- If PlN>0 Then PlayIndex(0);
+ If MHelp Then ShowCmdLine Else If PlN>0 Then PlayIndex(0);
  While WinGetMsg(UHab,LongInt(@UQmsg),0,0,0)<>0 Do PmDummy:=WinDispatchMsg(UHab,LongInt(@UQmsg));
  PmDummy:=WinStopTimer(UHab,UClient,1);
  SaveIni;

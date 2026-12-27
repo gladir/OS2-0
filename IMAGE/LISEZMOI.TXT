@@ -10534,3 +10534,20 @@ L'editeur en mode texte EDIT (plein ecran et fenetre OS/2) recoit :
 Dans une fenetre OS/2, PMVIOP.DLL remet maintenant Alt+Maj+fleches et
 Ctrl+Maj+Haut/Bas au programme (Maj+fleches seul reste a l'historique
 de la fenetre).
+
+Visionneuse video : optimisations d'OS2PC et VIDPLAY /BENCH (304)
+-----------------------------------------------------------------
+La Visionneuse video (VIDPLAY.EXE) est compilee avec la directive
+$OPTIMIZATION REGVAR,PEEPHOLE d'OS2PC, 42 petites routines des
+decodeurs sont declarees Register, et plusieurs parties sont refaites
+sans changer le resultat : conversion YUV vers l'ecran par rangees avec
+des tables de tramage, lecteurs de bits et IDCT sur 32 bits au lieu de
+64, compensation de mouvement calculee par bloc. Dans QEMU (mode
+deterministe, mediane de 3 tours, 100 images des cinq exemples) :
+decodage H.264 -50 %, XviD -76 %, Sorenson -74 %, WMV2 -62 %,
+conversions -52 a -74 %, son -31 a -37 %, total 206,0 -> 81,9 s ; les
+images, les conversions et le son sont identiques octet pour octet.
+En lecture sur un processeur lent, MIRE.AVI affiche 191 images sur 200
+au lieu de 33. Nouveau mode VIDPLAY /BENCH[:n] [fichier|dossier\] :
+mesure sans fenetre de chaque etape, temps et empreinte sur COM1.
+VIDPLAY /? montre les options de la ligne de commande.
