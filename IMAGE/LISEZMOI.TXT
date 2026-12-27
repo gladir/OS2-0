@@ -10639,3 +10639,16 @@ La fenetre s'agrandit (bouton Agrandir, bordure) et l'image suit sa
 taille. Affichage -> Plein ecran (F11, Alt+Entree ou double clic sur
 l'image) ne montre plus que l'image, sur tout l'ecran ; Echap, F11 ou un
 double clic reviennent a la fenetre. Valable pour tous les canaux.
+
+OS2PC : deux identificateurs de meme nom dans une routine (corrige)
+-------------------------------------------------------------------
+
+OS2PC acceptait deux parametres, deux variables locales ou une constante
+et une variable locale de meme nom (la casse ne compte pas) et les
+placait au meme endroit de la pile (VIDPLAY : un tableau Sa et un
+LongInt SA, images fausses). Il arrete maintenant la compilation :
+"identificateur deja declare dans ROUTINE : NOM (lignes x, y)". Le
+masquage d'un nom global par un nom local reste permis. Parmi les 426
+programmes du systeme, seul IMPERIUM etait touche : dans CityYields, la
+somme de la culture d'une ville (SC) partageait la place de la science
+d'une case (Sc) ; elle s'appelle maintenant SCu.

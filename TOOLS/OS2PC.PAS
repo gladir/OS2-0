@@ -91988,9 +91988,82 @@ Begin
   RedeclLines := R;
 End;
 
+{ Parametres et variables ou constantes locales d une meme routine
+  declares deux fois (Turbo Pascal : erreur 4, Duplicate identifier ;
+  la casse ne compte pas). Avant, OS2PC les acceptait et placait les
+  deux variables au meme endroit du cadre (VIDPLAY, demande 304 : un
+  tableau Sa et un LongInt SA dans H4McLuma : exception 0E puis images
+  fausses). Le masquage d un nom global par un nom local reste permis. }
+Procedure CheckLocalRedecl;
+Var PI, I, J, Cnt, NA, Hd, K, N : LongInt;
+    Nm, Sh, R, PNm : TString; Hit : Boolean;
+  { nom I (parametres d abord, puis locales) de la routine PI }
+  Function NameAt(X : LongInt) : TString;
+  Begin
+    If X < ProcTab^[PI]^.ParamCount Then NameAt := ProcTab^[PI]^.Params^[X].Name
+    Else NameAt := ProcTab^[PI]^.Locals^[X - ProcTab^[PI]^.ParamCount].Name;
+  End;
+Begin
+  Cnt := 0;
+  For PI := 0 To ProcCount - 1 Do
+  Begin
+    If ProcTab^[PI]^.IsExternal Then Continue;
+    NA := ProcTab^[PI]^.ParamCount + ProcTab^[PI]^.LocalCount;
+    For I := 1 To NA - 1 Do
+    Begin
+      Nm := NameAt(I);
+      If Nm = '' Then Continue;
+      Hit := False;
+      For J := 0 To I - 1 Do
+        If NameAt(J) = Nm Then Begin Hit := True; Break; End;
+      If Not Hit Then Continue;
+      { lignes : declarations de Nm entre l en-tete de la routine et son corps }
+      PNm := ProcTab^[PI]^.Name;
+      Sh := PNm;
+      K := Length(Sh);
+      While (K > 0) And (Sh[K] <> '.') Do Dec(K);
+      If K > 0 Then Sh := Copy(Sh, K + 1, 255);
+      Hd := 0;
+      K := ProcTab^[PI]^.BodyStart;
+      If K > TokenCount - 1 Then K := TokenCount - 1;
+      While K > 1 Do
+      Begin
+        If ((TokenPool^[K]^.Kind = TK_IDENT) Or (TokenPool^[K]^.Kind = TK_KEYWORD)) And
+           (StrUpperCase(TokenPool^[K]^.Val) = Sh) And
+           (TokIsKw(K - 1, 'PROCEDURE') Or TokIsKw(K - 1, 'FUNCTION') Or
+            TokIsKw(K - 1, 'CONSTRUCTOR') Or TokIsKw(K - 1, 'DESTRUCTOR') Or
+            TokIsPunct(K - 1, '.')) Then
+        Begin Hd := K; Break; End;
+        Dec(K);
+      End;
+      R := ''; N := 0;
+      K := Hd;
+      While (K < ProcTab^[PI]^.BodyStart) And (K < TokenCount - 1) Do
+      Begin
+        If (N < 6) And ((TokenPool^[K]^.Kind = TK_IDENT) Or (TokenPool^[K]^.Kind = TK_KEYWORD)) And
+           (StrUpperCase(TokenPool^[K]^.Val) = Nm) And
+           (TokIsPunct(K + 1, ':') Or TokIsPunct(K + 1, ',') Or TokIsOp(K + 1, '=') Or
+            TokIsPunct(K + 1, '=') Or TokIsPunct(K + 1, ')') Or TokIsPunct(K + 1, ';')) Then
+        Begin
+          If R <> '' Then R := R + ', ';
+          R := R + IntToStr_(TokenPool^[K]^.Line);
+          Inc(N);
+        End;
+        Inc(K);
+      End;
+      WriteLn('OS2PC: erreur : identificateur deja declare dans ', PNm, ' : ', Nm,
+              ' (lignes ', R, ')');
+      Inc(Cnt);
+    End;
+  End;
+  If Cnt > 0 Then
+    FatalError(IntToStr_(Cnt) + ' identificateur(s) local(aux) redeclare(s) (parametre, variable ou constante locale)');
+End;
+
 Procedure CheckRedeclared(DataEnd : LongInt);
 Var I, J : LongInt; Nm : TString;
 Begin
+  CheckLocalRedecl;
   { routines de meme nom dans une meme portee }
   For I := 0 To ProcCount - 1 Do
   Begin
