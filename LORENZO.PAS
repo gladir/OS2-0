@@ -108,6 +108,10 @@
 Program LORENZO;
 
 {$R-,S-,I-}
+{$IFDEF OS2PC}
+{ demande 315 : variables en registres (ESI, EDI, EBX) et lucarne d'OS2PC }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 
 {$IFNDEF OS2PC}
 Type
@@ -236,22 +240,22 @@ Begin
   ZStr := S;
 End;
 
-Function MinI(A, B : LongInt) : LongInt;
+Function MinI(A, B : LongInt) : LongInt; Register;
 Begin
   If A < B Then MinI := A Else MinI := B;
 End;
 
-Function MaxI(A, B : LongInt) : LongInt;
+Function MaxI(A, B : LongInt) : LongInt; Register;
 Begin
   If A > B Then MaxI := A Else MaxI := B;
 End;
 
-Function Sgn(A : LongInt) : LongInt;
+Function Sgn(A : LongInt) : LongInt; Register;
 Begin
   If A > 0 Then Sgn := 1 Else If A < 0 Then Sgn := -1 Else Sgn := 0;
 End;
 
-Function Clamp(V, A, B : LongInt) : LongInt;
+Function Clamp(V, A, B : LongInt) : LongInt; Register;
 Begin
   If V < A Then V := A;
   If V > B Then V := B;
@@ -260,14 +264,14 @@ End;
 
 { hasard du jeu (graine fixe par niveau : les demonstrations rejouent
   exactement la meme partie) }
-Function GRnd(N : LongInt) : LongInt;
+Function GRnd(N : LongInt) : LongInt; Register;
 Begin
   G.Seed := (G.Seed * 1103515245 + 12345) And $7FFFFFFF;
   GRnd := (G.Seed Shr 8) Mod N;
 End;
 
 { sinus d'un angle 0..255 (x 256) }
-Function SinA(A : LongInt) : LongInt;
+Function SinA(A : LongInt) : LongInt; Register;
 Begin
   A := A And 255;
   If A < 64 Then SinA := SinQ[A]
@@ -276,13 +280,13 @@ Begin
   Else SinA := -SinQ[256 - A];
 End;
 
-Function CosA(A : LongInt) : LongInt;
+Function CosA(A : LongInt) : LongInt; Register;
 Begin
   CosA := SinA(A + 64);
 End;
 
 { division arrondie vers le bas (coordonnees negatives) }
-Function FDiv(A, B : LongInt) : LongInt;
+Function FDiv(A, B : LongInt) : LongInt; Register;
 Begin
   If A >= 0 Then FDiv := A Div B Else FDiv := -((-A + B - 1) Div B);
 End;
@@ -294,18 +298,18 @@ End;
 Procedure SndHook(N : LongInt); Forward;
 Procedure RumbleHook(N : LongInt); Forward;
 
-Procedure Snd(N : LongInt);
+Procedure Snd(N : LongInt); Register;
 Begin
   If SimMode = 0 Then SndHook(N);
 End;
 
-Procedure Rumble(N : LongInt);
+Procedure Rumble(N : LongInt); Register;
 Begin
   If SimMode = 0 Then RumbleHook(N);
 End;
 
 { tuile changee : l'affichage la redessine }
-Procedure TileChg(C, R : LongInt);
+Procedure TileChg(C, R : LongInt); Register;
 Begin
   If SimMode <> 0 Then Exit;
   If TqN < 64 Then
@@ -334,7 +338,7 @@ Begin
   TKind[T_GIRDER] := TK_SEMI;
 End;
 
-Function TileAt(C, R : LongInt) : LongInt;
+Function TileAt(C, R : LongInt) : LongInt; Register;
 Begin
   If (C < 0) Or (C >= MaxCol) Then TileAt := T_HARD
   Else If (R < 0) Or (R >= DeepH) Then TileAt := T_NONE
@@ -348,14 +352,14 @@ Begin
   If G.InRoom = 2 Then RowsNow := DeepH Else RowsNow := NR;
 End;
 
-Procedure SetTile(C, R, T : LongInt);
+Procedure SetTile(C, R, T : LongInt); Register;
 Begin
   If (C < 0) Or (C >= MaxCol) Or (R < 0) Or (R >= DeepH) Then Exit;
   Fg[R * MaxCol + C] := T;
   TileChg(C, R);
 End;
 
-Function KindAt(C, R : LongInt) : LongInt;
+Function KindAt(C, R : LongInt) : LongInt; Register;
 Begin
   KindAt := TKind[TileAt(C, R)];
 End;
@@ -392,7 +396,7 @@ Begin
   FreeEnt := R;
 End;
 
-Procedure ClearEnt(I : LongInt);
+Procedure ClearEnt(I : LongInt); Register;
 Begin
   FillChar(E[I], SizeOf(TEnt), 0);
 End;
@@ -410,7 +414,7 @@ Begin
   NewEnt := I;
 End;
 
-Function CountK(K : LongInt) : LongInt;
+Function CountK(K : LongInt) : LongInt; Register;
 Var I, N : LongInt;
 Begin
   N := 0;
@@ -419,7 +423,7 @@ Begin
   CountK := N;
 End;
 
-Function IsEnemy(K : LongInt) : Boolean;
+Function IsEnemy(K : LongInt) : Boolean; Register;
 Begin
   IsEnemy := (K >= EK_MOLE) And (K <= EK_BOSS2);
 End;
@@ -490,7 +494,7 @@ End;
 { ==================================================================== }
 
 { horizontal : Hit = 1 si un mur arrete le personnage }
-Procedure MoveEX(I : LongInt; Var Hit : LongInt);
+Procedure MoveEX(I : LongInt; Var Hit : LongInt); Register;
 Var C, R, X, Y1, Y2 : LongInt;
 Begin
   Hit := 0;
@@ -530,7 +534,7 @@ Begin
 End;
 
 { vertical : sol (plein ou traversable par-dessous) et plafond }
-Procedure MoveEY(I : LongInt);
+Procedure MoveEY(I : LongInt); Register;
 Var C, R, Y, Y0, K : LongInt; Hit : Boolean;
 Begin
   Y0 := E[I].Y;
@@ -571,7 +575,7 @@ Begin
 End;
 
 { sol devant le personnage (pour faire demi-tour au bord du vide) }
-Function GroundAhead(I : LongInt) : Boolean;
+Function GroundAhead(I : LongInt) : Boolean; Register;
 Var C, R, K : LongInt;
 Begin
   If E[I].VX > 0 Then C := (E[I].X + E[I].W + PU * 2) Div TS Else C := FDiv(E[I].X - PU * 2, TS);
@@ -811,7 +815,7 @@ End;
 { Blocs et objets                                                       }
 { ==================================================================== }
 
-Function ItemAt(C, R : LongInt) : LongInt;
+Function ItemAt(C, R : LongInt) : LongInt; Register;
 Var I, J : LongInt;
 Begin
   J := -1;
@@ -984,30 +988,30 @@ Begin
   LorCX := G.LX + G.LW Div 2;
 End;
 
-Function OnScreen(I : LongInt) : Boolean;
+Function OnScreen(I : LongInt) : Boolean; Register;
 Begin
   OnScreen := (E[I].X + E[I].W > G.CamX) And (E[I].X < G.CamX + ViewC * TS);
 End;
 
-Procedure Gravity(I, Gr, Mx : LongInt);
+Procedure Gravity(I, Gr, Mx : LongInt); Register;
 Begin
   E[I].VY := E[I].VY + Gr;
   If E[I].VY > Mx Then E[I].VY := Mx;
 End;
 
-Procedure Reverse(I : LongInt);
+Procedure Reverse(I : LongInt); Register;
 Begin
   E[I].VX := -E[I].VX;
   If E[I].VX > 0 Then E[I].Dir := 1 Else If E[I].VX < 0 Then E[I].Dir := -1;
 End;
 
 { hauteur des formes : carapace (boule d'ecailles) }
-Function ShellH(K : LongInt) : LongInt;
+Function ShellH(K : LongInt) : LongInt; Register;
 Begin
   If K = EK_CROC Then ShellH := 12 * PU Else ShellH := 10 * PU;
 End;
 
-Function WalkH(K : LongInt) : LongInt;
+Function WalkH(K : LongInt) : LongInt; Register;
 Begin
   If K = EK_CROC Then WalkH := 14 * PU Else WalkH := 12 * PU;
 End;
@@ -1087,7 +1091,7 @@ Begin
   End;
 End;
 
-Procedure StepEnt(I : LongInt);
+Procedure StepEnt(I : LongInt); Register;
 Var Hit, D, J, T : LongInt;
 Begin
   Case E[I].K Of
@@ -1375,19 +1379,19 @@ End;
 { Rencontres : Lorenzo, carapaces, cles lancees                         }
 { ==================================================================== }
 
-Function Stompable(K : LongInt) : Boolean;
+Function Stompable(K : LongInt) : Boolean; Register;
 Begin
   Stompable := (K = EK_MOLE) Or (K = EK_CROC) Or (K = EK_TURT) Or (K = EK_BIRD) Or (K = EK_RAT) Or
                (K = EK_MECA) Or (K = EK_CLOUDE);
 End;
 
-Function StompValue(K : LongInt) : LongInt;
+Function StompValue(K : LongInt) : LongInt; Register;
 Begin
   If G.Combo >= 10 Then StompValue := -1 Else StompValue := StompPts[G.Combo];
   If (K = EK_MECA) And (G.Combo < 5) Then StompValue := 1000;
 End;
 
-Function ShotValue(K : LongInt) : LongInt;
+Function ShotValue(K : LongInt) : LongInt; Register;
 Begin
   Case K Of
     EK_MOLE, EK_RAT : ShotValue := 100;
@@ -1621,7 +1625,7 @@ End;
 { ==================================================================== }
 
 { dessus du sol a la colonne C (premiere tuile pleine en descendant depuis R0) }
-Function FloorRow(C, R0 : LongInt) : LongInt;
+Function FloorRow(C, R0 : LongInt) : LongInt; Register;
 Var R, F, K, A : LongInt;
 Begin
   { premiere rangee pleine sous de l'air (un plafond est saute) }
@@ -1641,7 +1645,7 @@ End;
 
 { rangee du bord d'un tuyau ou Lorenzo entre ou d'ou il sort (dans le
   souterrain profond, des poutrelles sont au-dessus du tuyau de sortie) }
-Function PipeTopRow(C : LongInt) : LongInt;
+Function PipeTopRow(C : LongInt) : LongInt; Register;
 Begin
   If G.InRoom = 2 Then PipeTopRow := DeepExitR Else PipeTopRow := FloorRow(C, 0);
 End;
@@ -1749,7 +1753,7 @@ End;
 { Lorenzo                                                               }
 { ==================================================================== }
 
-Function HeadHit(C, R : LongInt) : Boolean;
+Function HeadHit(C, R : LongInt) : Boolean; Register;
 Var K : LongInt;
 Begin
   K := KindAt(C, R);
@@ -1927,7 +1931,7 @@ Begin
   Snd(SND_THROW);
 End;
 
-Function OnPipe(C : LongInt) : Boolean;
+Function OnPipe(C : LongInt) : Boolean; Register;
 Var R, X : LongInt;
 Begin
   OnPipe := False;
@@ -2389,28 +2393,28 @@ Var
   BSeed, BCur : LongInt;
   BTok : String;
 
-Function BRnd(N : LongInt) : LongInt;
+Function BRnd(N : LongInt) : LongInt; Register;
 Begin
   BSeed := (BSeed * 1103515245 + 12345) And $7FFFFFFF;
   BRnd := (BSeed Shr 8) Mod N;
 End;
 
-Procedure PutFg(C, R, T : LongInt);
+Procedure PutFg(C, R, T : LongInt); Register;
 Begin
   If (C >= 0) And (C < MaxCol) And (R >= 0) And (R < DeepH) Then Fg[R * MaxCol + C] := T;
 End;
 
-Procedure PutBk(C, R, T : LongInt);
+Procedure PutBk(C, R, T : LongInt); Register;
 Begin
   If (C >= 0) And (C < MaxCol) And (R >= 0) And (R < DeepH) Then Bk[R * MaxCol + C] := T;
 End;
 
-Function GetFg(C, R : LongInt) : LongInt;
+Function GetFg(C, R : LongInt) : LongInt; Register;
 Begin
   If (C >= 0) And (C < MaxCol) And (R >= 0) And (R < DeepH) Then GetFg := Fg[R * MaxCol + C] Else GetFg := 0;
 End;
 
-Function GetBk(C, R : LongInt) : LongInt;
+Function GetBk(C, R : LongInt) : LongInt; Register;
 Begin
   If (C >= 0) And (C < MaxCol) And (R >= 0) And (R < DeepH) Then GetBk := Bk[R * MaxCol + C] Else GetBk := 0;
 End;
@@ -3295,9 +3299,35 @@ Begin
   TEnemy := I;
 End;
 
+{ pilote du souterrain profond (essais et /BENCH) : suit les passages
+  des poutrelles jusqu'au sol, puis saute sur le tuyau de sortie et y
+  entre ; Rf : rangee de la derniere poutrelle touchee }
+Function DeepIn(Steps : LongInt; Var Rf : LongInt) : LongInt;
+Var Inp, X : LongInt;
+Begin
+  If G.Gnd <> 0 Then Rf := (G.LY + G.LH) Div TS;
+  Inp := 0;
+  If (G.Gnd <> 0) And OnPipe(ExitC) Then Inp := IB_DOWN
+  Else If Rf <= 36 Then
+  Begin
+    { poutrelles : passage a gauche (paires) ou a droite (impaires) }
+    If (((Rf - 6) Div 3) Mod 2) = 0 Then Inp := IB_L Else Inp := IB_R;
+  End
+  Else If Rf = DeepH - 5 Then Inp := IB_R
+  Else
+  Begin
+    { au sol : vers le tuyau de sortie, en sautant dessus }
+    X := (ExitC + 1) * TS;
+    If LorCX < X - 2 * PU Then Inp := IB_R Else If LorCX > X + 2 * PU Then Inp := IB_L;
+    If (G.Gnd <> 0) And (LorCX > X - 3 * TS) And ((Steps Mod 2) = 0) Then Inp := Inp Or IB_JUMP;
+    If (G.Gnd = 0) And (G.LVY < 0) Then Inp := Inp Or IB_JUMP;
+  End;
+  DeepIn := Inp;
+End;
+
 Procedure RunTests;
 Var Y0, MinY, K, I, J, S0, L, Steps, A, B : LongInt; Ok : Boolean;
-    N, Lv, Fl, Sp, Bl, C, R, Inp, Rf, T0, Dead, En, MaxCam, X, P1, P2 : LongInt;
+    N, Lv, Fl, Sp, Bl, C, R, Rf, T0, Dead, En, MaxCam, P1, P2 : LongInt;
 Begin
   SimMode := 1; TNb := 0; TOk := 0;
   InitTKind;
@@ -3454,24 +3484,7 @@ Begin
   T0 := G.Time; L := G.Lives; S0 := G.CoinsLv; Rf := 6; Dead := 0; En := 0; Steps := 0; MaxCam := 0;
   While (G.InRoom = 2) And (Steps < 6000) Do
   Begin
-    If G.Gnd <> 0 Then Rf := (G.LY + G.LH) Div TS;
-    Inp := 0;
-    If (G.Gnd <> 0) And OnPipe(ExitC) Then Inp := IB_DOWN
-    Else If Rf <= 36 Then
-    Begin
-      { poutrelles : passage a gauche (paires) ou a droite (impaires) }
-      If (((Rf - 6) Div 3) Mod 2) = 0 Then Inp := IB_L Else Inp := IB_R;
-    End
-    Else If Rf = DeepH - 5 Then Inp := IB_R
-    Else
-    Begin
-      { au sol : vers le tuyau de sortie, en sautant dessus }
-      X := (ExitC + 1) * TS;
-      If LorCX < X - 2 * PU Then Inp := IB_R Else If LorCX > X + 2 * PU Then Inp := IB_L;
-      If (G.Gnd <> 0) And (LorCX > X - 3 * TS) And ((Steps Mod 2) = 0) Then Inp := Inp Or IB_JUMP;
-      If (G.Gnd = 0) And (G.LVY < 0) Then Inp := Inp Or IB_JUMP;
-    End;
-    G.In0 := Inp;
+    G.In0 := DeepIn(Steps, Rf);
     SimStep;
     Inc(Steps);
     For I := 0 To MaxE - 1 Do
@@ -3608,31 +3621,31 @@ Function KrnKbdCtl(Op, V : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnKbdC
 Function KTicks : LongInt; External 'DOSCALLS' Name 'GetTickCount';
 Function MdmPlay(PData, Bytes, Rate, Bits, Ch : LongInt) : LongInt; External 'MDM' Name 'MDMPLAY';
 
-Procedure WrB(A, V : LongInt);
+Procedure WrB(A, V : LongInt); Register;
 Var Q : PByte;
 Begin
   Q := Pointer(A);
   Q^ := V;
 End;
 
-Function RdB(A : LongInt) : LongInt;
+Function RdB(A : LongInt) : LongInt; Register;
 Var Q : PByte;
 Begin
   Q := Pointer(A);
   RdB := Q^;
 End;
 
-Procedure WrW(A, V : LongInt);
+Procedure WrW(A, V : LongInt); Register;
 Begin
   WrB(A, V And 255); WrB(A + 1, (V Shr 8) And 255);
 End;
 
-Procedure WrL(A, V : LongInt);
+Procedure WrL(A, V : LongInt); Register;
 Begin
   WrW(A, V And $FFFF); WrW(A + 2, (V Shr 16) And $FFFF);
 End;
 
-Function RdL(A : LongInt) : LongInt;
+Function RdL(A : LongInt) : LongInt; Register;
 Begin
   RdL := RdB(A) Or (RdB(A + 1) Shl 8) Or (RdB(A + 2) Shl 16) Or (RdB(A + 3) Shl 24);
 End;
@@ -3656,17 +3669,17 @@ Begin
   Z2 := LongInt(@NameZ2);
 End;
 
-Function Lo16(V : LongInt) : LongInt;
+Function Lo16(V : LongInt) : LongInt; Register;
 Begin
   Lo16 := V And $FFFF;
 End;
 
-Function Hi16(V : LongInt) : LongInt;
+Function Hi16(V : LongInt) : LongInt; Register;
 Begin
   Hi16 := (V Shr 16) And $FFFF;
 End;
 
-Function S16(V : LongInt) : LongInt;
+Function S16(V : LongInt) : LongInt; Register;
 Begin
   V := V And $FFFF;
   If V >= $8000 Then V := V - $10000;
@@ -3674,7 +3687,7 @@ Begin
 End;
 
 { hasard de l'affichage (pluie, eclairs) : distinct du hasard du jeu }
-Function CRnd(N : LongInt) : LongInt;
+Function CRnd(N : LongInt) : LongInt; Register;
 Begin
   CSeed := (CSeed * 1103515245 + 12345) And $7FFFFFFF;
   CRnd := (CSeed Shr 8) Mod N;
@@ -4917,7 +4930,7 @@ Var
   ThDrawn, ThCur : LongInt;
   PalSky : Array[0..23] Of LongInt;            { ciel normal (l'eclair le change) }
 
-Procedure SetPal(I, C : LongInt);
+Procedure SetPal(I, C : LongInt); Register;
 Var A : LongInt;
 Begin
   A := LongInt(@Bmi) + 16 + I * 4;
@@ -4982,7 +4995,7 @@ Begin
   FillChar(TA, SizeOf(TA), C_TRANS);
 End;
 
-Procedure TP(X, Y, C : LongInt);
+Procedure TP(X, Y, C : LongInt); Register;
 Begin
   If (X >= 0) And (X < 16) And (Y >= 0) And (Y < 16) Then TA[Y * 16 + X] := C;
 End;
@@ -4995,7 +5008,7 @@ Begin
 End;
 
 { petit hasard fixe (motifs de la terre, de la pierre) }
-Function Hash(X, Y, S : LongInt) : LongInt;
+Function Hash(X, Y, S : LongInt) : LongInt; Register;
 Var H : LongInt;
 Begin
   H := (X * 73856093) Xor (Y * 19349663) Xor (S * 83492791);
@@ -5116,7 +5129,7 @@ Begin
 End;
 
 { tuyau gris : la bride du haut et le corps (deux tuiles de large) }
-Function PipeShade(X : LongInt) : LongInt;
+Function PipeShade(X : LongInt) : LongInt; Register;
 Begin
   If X < 2 Then PipeShade := 4
   Else If X < 5 Then PipeShade := 1
@@ -5329,7 +5342,7 @@ End;
 
 { point (X, Y) d'un objet de decor (coordonnees de l'objet entier, en
   points de dessin) ; rend une couleur ou C_TRANS }
-Function DecPix(Base, X, Y : LongInt) : LongInt;
+Function DecPix(Base, X, Y : LongInt) : LongInt; Register;
 Var C, D, DX, DY, H, R : LongInt;
 Begin
   C := C_TRANS;
@@ -5798,7 +5811,7 @@ End;
 
 { ---- trace dans l'image ---- }
 
-Procedure FPix(X, Y, C : LongInt);
+Procedure FPix(X, Y, C : LongInt); Register;
 Begin
   If (X >= 0) And (X < BW) And (Y >= ClipT) And (Y <= ClipB) Then Fb[(BH - 1 - Y) * BW + X] := C;
 End;
@@ -6028,17 +6041,17 @@ End;
 
 { ---- personnages ---- }
 
-Function SX(X : LongInt) : LongInt;
+Function SX(X : LongInt) : LongInt; Register;
 Begin
   SX := X Div 128 - DrawnCam;
 End;
 
-Function SY(Y : LongInt) : LongInt;
+Function SY(Y : LongInt) : LongInt; Register;
 Begin
   SY := PY0 + FDiv(Y, 128) - DrawnCamY;
 End;
 
-Procedure DrawEnt(I : LongInt);
+Procedure DrawEnt(I : LongInt); Register;
 Var K, A, HF, VF, Cx, Fy, N, D, X, Y, J, Ang : LongInt;
 Begin
   K := E[I].K;
@@ -6169,7 +6182,7 @@ Begin
 End;
 
 { points qui montent : petits chiffres de la police }
-Procedure DrawScore(I : LongInt);
+Procedure DrawScore(I : LongInt); Register;
 Var S : String; X, Y : LongInt;
 Begin
   If E[I].Aux < 0 Then S := '+1 VIE' Else S := IStr(E[I].Aux);
@@ -6323,7 +6336,7 @@ Begin
 End;
 
 { eclair : un trait brise dessine dans le ciel de Fb }
-Procedure BoltPix(X, Y, C : LongInt);
+Procedure BoltPix(X, Y, C : LongInt); Register;
 Var B : LongInt;
 Begin
   If (Y >= PY0) And (Y < BH) And (X >= 0) And (X < BW) Then
@@ -7752,6 +7765,125 @@ Begin
   Frame1;
 End;
 
+{ ---- /BENCH : temps de la simulation et du dessin de l'image (sans
+  fenetre ni son ; resultats sur COM1). Trois tours ; dans chaque tour,
+  les demonstrations de quatre niveaux (1-1, 2-1 sous l'orage, 2-2 sous la
+  mer, 3-4 au chateau), puis la descente du souterrain du 1-1 (defilement
+  vertical). L'empreinte de l'image (Fb, une image sur 32) doit etre la
+  meme d'une version du programme a l'autre. ---- }
+
+Const
+  BenchLv : Array[0..3] Of LongInt = (0, 4, 5, 11);
+
+Var
+  BenchH, BenchHT : LongInt;
+
+Procedure BenchHash;
+Var I, H, T : LongInt;
+Begin
+  T := KTicks;
+  H := BenchH;
+  For I := 0 To BW * BH - 1 Do H := H * 31 + Fb[I];
+  BenchH := H;
+  BenchHT := BenchHT + KTicks - T;
+End;
+
+Procedure BenchFrame(N : LongInt);
+Begin
+  RenderPlay(False);
+  Lightning;
+  DirN := 0; ScrollD := 0; ScrollDY := 0;
+  If (N Mod 32) = 0 Then BenchHash;
+End;
+
+Procedure BenchStart(L : LongInt);
+Begin
+  FillChar(G, SizeOf(G), 0);
+  G.Stage := L; G.Lives := 3; G.Size := DemoSize[L];
+  StartLevel;
+  FullReq := 1; BumpHole := 0; PrN := 0; CuN := 0; DirN := 0; DrawnCam := 0; DrawnCamY := 0;
+  WxInit;
+End;
+
+Procedure RunBench;
+Var Tour, J, L, N, T, Tot, Rf, Fr : LongInt; S, P : String;
+Begin
+  SimMode := 0;
+  LoadFont;
+  InitBmi;
+  Log('LORENZO /BENCH : debut');
+  For Tour := 1 To 3 Do
+  Begin
+    CSeed := 12345; Tot := 0; Fr := 0;
+    S := 'LORENZO /BENCH : tour ' + IStr(Tour) + ' :';
+    For J := 0 To 4 Do
+    Begin
+      BenchH := 0; BenchHT := 0; N := 0;
+      If J < 4 Then
+      Begin
+        L := BenchLv[J];
+        BenchStart(L);
+        DemoStart(L);
+        T := KTicks;
+        While (G.Out = OUT_NONE) And (N < 3000) Do
+        Begin
+          G.In0 := DemoNext;
+          SimStep;
+          Inc(N);
+          BenchFrame(N);
+        End;
+      End
+      Else
+      Begin
+        { souterrain : Bas sur le premier tuyau, descente, sortie }
+        BenchStart(0);
+        For L := 0 To SpN - 1 Do SpDone[L] := 1;
+        PlaceLor(SecC);
+        G.CamX := FDiv((SecC - 4) * TS, 1024) * 1024;
+        Rf := 6;
+        T := KTicks;
+        While (N < 3000) And ((G.InRoom = 2) Or (N < 50) Or (G.St <> ST_PLAY)) Do
+        Begin
+          If (N < 5) Or (G.InRoom = 2) Then G.In0 := DeepIn(N, Rf) Else G.In0 := IB_DOWN;
+          If N < 5 Then G.In0 := 0;
+          SimStep;
+          Inc(N);
+          BenchFrame(N);
+        End;
+      End;
+      T := KTicks - T - BenchHT;
+      Tot := Tot + T; Fr := Fr + N;
+      If J < 4 Then P := IStr(BenchLv[J] Div 4 + 1) + '-' + IStr(BenchLv[J] Mod 4 + 1) Else P := 'souterrain';
+      P := P + ' ' + IStr(T) + ' ms/' + IStr(N);
+      S := S + ' ' + P;
+      Log('LORENZO /BENCH : tour ' + IStr(Tour) + ', ' + P + ' images, empreinte ' + IStr(BenchH));
+    End;
+    Log(S);
+    Log('LORENZO /BENCH : tour ' + IStr(Tour) + ' : total ' + IStr(Tot) + ' ms pour ' + IStr(Fr) + ' images, ' +
+        IStr(Tot * 1000 Div Fr) + ' us par image');
+    { la simulation seule (les memes demonstrations, sans image), dix fois }
+    SimMode := 1; N := 0;
+    T := KTicks;
+    For J := 1 To 10 Do
+      For L := 0 To 3 Do
+      Begin
+        BenchStart(BenchLv[L]);
+        DemoStart(BenchLv[L]);
+        While G.Out = OUT_NONE Do
+        Begin
+          G.In0 := DemoNext;
+          SimStep;
+          Inc(N);
+        End;
+      End;
+    T := KTicks - T;
+    SimMode := 0;
+    Log('LORENZO /BENCH : tour ' + IStr(Tour) + ' : simulation seule ' + IStr(T) + ' ms pour ' + IStr(N) +
+        ' pas, points ' + IStr(G.Score));
+  End;
+  Log('LORENZO /BENCH : fin');
+End;
+
 Function MainProc(H, Msg0, Mp1, Mp2 : LongInt) : LongInt;
 Var Rc : Array[0..3] Of LongInt;
 Begin
@@ -7889,6 +8021,12 @@ BEGIN
     If S = '/NOSOUND' Then SoundOn := 0;
     If S = '/NOINI' Then NoIni := 1;
     If S = '/TEST' Then TestMode := 1;
+    If S = '/BENCH' Then TestMode := 2;
+  End;
+  If TestMode = 2 Then
+  Begin
+    RunBench;
+    Halt(0);
   End;
   If TestMode <> 0 Then
   Begin
