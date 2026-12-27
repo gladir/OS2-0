@@ -276,7 +276,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>HC.PAS</b></td>
-			<td>Commande HC (nouveau, demande 272) : compilateur d'aide WinHelp 3.x porté de HC.PAS du dépôt DEV-COOLS (projet .HPJ et sources .RTF → fichier .HLP ; <code>HC /DUMP</code> vérifie un .HLP) ; exemples IMAGE/HC dans C:\HC. Voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">Commandes</a>.</td>
+			<td>Commande HC (nouveau, demande 272) : compilateur d'aide WinHelp 3.x porté de HC.PAS du dépôt DEV-COOLS (projet .HPJ et sources .RTF → fichier .HLP ; <code>HC /DUMP</code> vérifie un .HLP) ; exemples IMAGE/HC dans C:\HC. Demande 277 : index des mots-clés (|KWBTREE, |KWDATA, |KWMAP, arbres B à plusieurs pages), WinHelp 3.0, 3.1 et 4 (Windows 95, <code>/W4</code>, fichier de contenu .CNT) ; nouveaux exemples IMAGE/HC/CMDINDEX.HPJ et CMDINDEX.RTF (index de 286 mots-clés) et IMAGE/HC/AIDE95.HPJ et AIDE95.RTF (projet WinHelp 4). Voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">Commandes</a>.</td>
 		</tr>
 		<tr>
 			<td><b>HORLOGE.PAS</b></td>

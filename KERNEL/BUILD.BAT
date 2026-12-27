@@ -644,6 +644,10 @@ REM d'aide WinHelp (.HPJ + .RTF -> .HLP), exemples IMAGE\HC dans C:\HC ;
 REM RC, compilateur de ressources d'OS/2 et de Windows, exemples IMAGE\RC dans
 REM C:\RC ; RCDEMO.EXE compile par OS2PC, ressources liees par RC construit
 REM pour l'hote par Free Pascal
+REM Demande 277 : IMAGE\HC compte aussi CMDINDEX.HPJ et CMDINDEX.RTF (index
+REM |KWBTREE de 286 mots-cles) et AIDE95.HPJ et AIDE95.RTF (projet WinHelp 4,
+REM [CONTENTS] -> AIDE95.CNT) ; les .HLP et .CNT ne sont pas livres (HC les
+REM produit)
 IF NOT EXIST ..\BUILD\CD\HC\NUL MD ..\BUILD\CD\HC
 COPY ..\IMAGE\HC\*.* ..\BUILD\CD\HC > NUL
 IF NOT EXIST ..\BUILD\CD\RC\NUL MD ..\BUILD\CD\RC

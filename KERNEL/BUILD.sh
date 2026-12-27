@@ -920,6 +920,10 @@ Exemples MASM "$ROOT"/IMAGE/MASM/*.ASM
 # compile par OS2PC puis ses ressources (RCDEMO.RC : icone, menu, touches,
 # dialogue, chaines) sont compilees et liees par RC lui-meme, construit pour
 # l'hote par Free Pascal (fpc -Mtp RC.PAS) : RC RCDEMO.RC RCDEMO.EXE
+# Demande 277 : IMAGE/HC compte aussi CMDINDEX.HPJ et CMDINDEX.RTF (index
+# |KWBTREE de 286 mots-cles sur plusieurs pages) et AIDE95.HPJ et AIDE95.RTF
+# (projet WinHelp 4, [CONTENTS] -> AIDE95.CNT) ; les .HLP et .CNT ne sont pas
+# livres : HC les produit (HC CMDINDEX.HPJ, HC AIDE95.HPJ)
 Exemples HC "$ROOT"/IMAGE/HC/*.*
 Exemples RC "$ROOT"/IMAGE/RC/*.*
 "$FPC" -Mtp -O1 -FU"$W/obj" -o"$W/rc" "$ROOT/RC.PAS" > "$W/rc.log" 2>&1 || { cat "$W/rc.log"; exit 1; }

@@ -1,0 +1,19 @@
+; CMDINDEX.HPJ - index des mots-cles d'OS2-Zero pour HC (demande 277)
+; 138 topics, 600 mots-cles K (286 distincts) : l'index |KWBTREE occupe plusieurs
+; pages feuilles de 2048 octets et une page d'index (|KWMAP en tient la
+; liste). Le mot-cle "commandes" renvoie a 138 topics.
+; Compilation   : HC /T CMDINDEX.HPJ   ->  CMDINDEX.HLP (WinHelp 3.1)
+; Verification  : HC /DUMP CMDINDEX.HLP (liste de l'index des mots-cles)
+
+[OPTIONS]
+TITLE=Commandes d'OS2-Zero
+COPYRIGHT=Exemple libre, OS2-Zero
+CONTENTS=IDH_INDEX
+COMPRESS=TRUE
+WARNING=3
+
+[FILES]
+CMDINDEX.RTF
+
+[CONFIG]
+BrowseButtons()

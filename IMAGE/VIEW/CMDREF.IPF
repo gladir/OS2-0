@@ -2311,6 +2311,8 @@ GREP -r -i "OS2-Zero" C&colon.\DOCS
 :i1.WinHelp
 :i1.compilateur d'aide
 :i1.fichier .HLP
+:i1.WinHelp 4
+:i1.KWBTREE
 :p.:hp2.HC:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
 :xmp.
@@ -2333,11 +2335,16 @@ HC /DUMP fichier.HLP
 :pd.plus d'informations ; mode verbeux ; mode silencieux
 :pt.:hp2./T:ehp2.
 :pd.statistiques et temps de compilation
+:pt.:hp2./W30, /W31:ehp2.
+:pd.produire un fichier WinHelp 3.0 (sans compression) ; WinHelp 3.1 (d&ea.faut)
+:pt.:hp2./W4, /4:ehp2.
+:pd.produire un fichier WinHelp 4.0 (Windows 95) ; sans option, VERSION= de [OPTIONS], sinon WinHelp 4 si le projet a une ligne HCW= (Help Workshop), sinon 3.1
 :pt.:hp2./DUMP:ehp2.
-:pd.v&ea.rifier un .HLP &colon. en-t&ec.te, r&ea.pertoire interne (arbre B), fichiers internes, sommes CRC-32
+:pd.v&ea.rifier un .HLP &colon. en-t&ec.te, version de WinHelp et enregistrements de |SYSTEM, r&ea.pertoire interne (arbre B), fichiers internes, sommes CRC-32, contr&oc.le de chaque arbre B, liste de l'index des mots-cl&ea.s K et A
 :eparml.
 :p.:hp7.Description:ehp7.
-:p.Compilateur d'aide WinHelp 3.x (clone du Microsoft Help Compiler), port&ea. du d&ea.p&oc.t DEV-COOLS. Le projet .HPJ (format INI &colon. [OPTIONS], [FILES], [MAP], [ALIAS], [BITMAPS], [CONFIG]) cite les sources .RTF ; chaque topic finit par \page et ses notes de bas de page donnent le contexte (#), le titre ($) et les mots-cl&ea.s (K). HC &ea.crit projet.HLP &colon. fichiers internes |SYSTEM, |TOPIC (compression LZ77 de WinHelp), |CONTEXT, |CTXOMAP et |TTLBTREE ; les mots-cl&ea.s (K) sont compt&ea.s mais l'index |KWBTREE n'est pas &ea.crit. Exemples dans C&colon.\HC.
+:p.Compilateur d'aide WinHelp 3.x (clone du Microsoft Help Compiler), port&ea. du d&ea.p&oc.t DEV-COOLS. Le projet .HPJ (format INI &colon. [OPTIONS], [FILES], [MAP], [ALIAS], [BITMAPS], [CONFIG]) cite les sources .RTF ; chaque topic finit par \page et ses notes de bas de page donnent le contexte (#), le titre ($) et les mots-cl&ea.s (K). HC &ea.crit projet.HLP &colon. fichiers internes |SYSTEM, |TOPIC (compression LZ77 de WinHelp), |CONTEXT, |CTXOMAP, |TTLBTREE et l'index des mots-cl&ea.s |KWBTREE, |KWDATA, |KWMAP. Exemples dans C&colon.\HC.
+:p.:hp2.Nouveau (demande 277).:ehp2. Les mots-cl&ea.s K forment l'index de WinHelp &colon. |KWBTREE est un arbre B de pages de 2048 octets (plusieurs pages feuilles et des pages d'index si l'index est grand), |KWDATA la liste des topics de chaque mot-cl&ea., |KWMAP la liste des pages feuilles. |CONTEXT (avec les contextes de [ALIAS]) et |TTLBTREE sont aussi de vrais arbres B. HC produit WinHelp 3.0, 3.1 ou 4.0 (Windows 95) &colon. en WinHelp 4, |SYSTEM version 33 avec LCID=, CHARSET=, DEFFONT=, INDEX_SEPARATORS=, CNT=, les mots-cl&ea.s A (ALink &colon. |AWBTREE, |AWDATA, |AWMAP) et le fichier de contenu &colon. la section [CONTENTS] du projet est &ea.crite dans projet.CNT. [WINDOWS], [CONFIG] et CITATION= donnent leurs enregistrements de |SYSTEM. Non pris en charge &colon. compression de phrases (Hall), |FONT, [MACROS].
 :p.:hp7.Code de sortie:ehp7.
 :p.0 r&ea.ussite (/DUMP &colon. fichier valide), 1 erreurs dans le projet (/DUMP &colon. anomalie), 2 ligne de commande, projet introuvable ou arr&ec.t par /E.
 :p.:hp7.Exemple:ehp7.
@@ -2345,6 +2352,9 @@ HC /DUMP fichier.HLP
 CD C&colon.\HC
 HC /V /T EXEMPLE.HPJ
 HC /DUMP EXEMPLE.HLP
+HC /T CMDINDEX.HPJ
+HC /DUMP CMDINDEX.HLP
+HC /W4 AIDE95.HPJ
 :exmp.
 :p.Tapez :hp2.HC /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_RC.RC:elink..

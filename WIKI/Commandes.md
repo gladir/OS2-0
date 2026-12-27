@@ -69,7 +69,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>GIT</b></td><td>Zero Git (nouveau) : la commande <code>git</code> de gestion de versions, compatible avec git 2.47 (mêmes commandes, options principales, sorties et format de dépôt <code>.git</code>) ; aide en français ; voir <a href="#commande-git--zero-git-gitpas">Commande GIT</a>.</td></tr>
 	<tr><td><b>GRAFTABL</b></td><td>Cette commande permet d'effectuer le chargement en mémoire conventionnelle d'une table de police de caractères pour les modes graphiques.</td></tr>
 	<tr><td><b>GREP</b></td><td>Cette commande cherche des motifs (expressions régulières de base ou étendues, chaînes fixes) dans des fichiers ou dans l'entrée standard, comme <code>grep</code> d'Unix : portage de la commande GREP de Linux-0 (<code>-i -v -w -x -n -c -l -L -o -r -E -F -e -f -A -B -C -m</code>, <code>--include</code>, <code>--exclude</code>, et <code>/I /V /N /C</code>) ; jokers développés par GREP lui-même, à droite d'un tube (<code>DIR | GREP -i "\.exe$"</code>) ou après <code>&lt;</code>.</td></tr>
-	<tr><td><b>HC</b></td><td>Compilateur d'aide WinHelp 3.x (clone du Microsoft Help Compiler), porté de HC.PAS du dépôt DEV-COOLS (nouveau, demande 272) : projet <code>.HPJ</code> + sources <code>.RTF</code> → fichier <code>.HLP</code> (|SYSTEM, |TOPIC compressé, |CONTEXT, |CTXOMAP, |TTLBTREE) ; <code>HC /DUMP fichier.HLP</code> vérifie un fichier d'aide ; exemples dans <code>C:\HC</code> ; voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">HC et RC</a>.</td></tr>
+	<tr><td><b>HC</b></td><td>Compilateur d'aide WinHelp 3.x et, depuis la demande 277, WinHelp 4 de Windows 95 (<code>/W4</code>) (clone du Microsoft Help Compiler), porté de HC.PAS du dépôt DEV-COOLS (nouveau, demande 272) : projet <code>.HPJ</code> + sources <code>.RTF</code> → fichier <code>.HLP</code> (|SYSTEM, |TOPIC compressé, |CONTEXT, |CTXOMAP, |TTLBTREE, et l'index des mots-clés |KWBTREE, |KWDATA, |KWMAP depuis la demande 277) ; <code>HC /DUMP fichier.HLP</code> vérifie un fichier d'aide ; exemples dans <code>C:\HC</code> ; voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">HC et RC</a>.</td></tr>
 	<tr><td><b>HOST</b></td><td>Adresse IP d'un nom (DNS, TCPIP32.DLL).</td></tr>
 	<tr><td><b>HTOP</b></td><td>Visualiseur interactif des processus, à la manière de <code>htop</code> (demande 273) : jauges du processeur, de la mémoire et de l'échange, tâches, charge moyenne, durée de marche, liste triable des processus (PID, utilisateur, priorité, mémoire, processeur, temps), arbre, recherche, filtre, signal (arrêt), priorité ; en plein écran, dans une fenêtre OS/2 et dans un terminal SSH. Voir <a href="#commande-htop--processus-en-direct-façon-htop-htoppas-nouveau-demande-273">Commande HTOP</a>.</td></tr>
 	<tr><td><b>IFCONFIG</b></td><td>État et configuration de l'interface réseau lan0 (TCPIP32.DLL).</td></tr>
@@ -1893,12 +1893,12 @@ Les programmes macOS en mode console (Mach-O 64 bits pour Mac Intel x86-64 ou po
 
 ### HC : compilateur d'aide WinHelp
 
-`HC [options] projet[.HPJ]` compile un projet d'aide WinHelp 3.x (clone du Microsoft Help Compiler) : le `.HPJ` (format INI : `[OPTIONS]`, `[FILES]`, `[MAP]`, `[ALIAS]`, `[BITMAPS]`, `[CONFIG]`) cite les sources `.RTF` ; chaque topic finit par `\page`, ses notes de bas de page donnent le contexte (`#`), le titre (`$`) et les mots-clés (`K`). HC écrit `projet.HLP` : fichiers internes |SYSTEM, |TOPIC (compression LZ77 de WinHelp, sauf `/N`), |CONTEXT, |CTXOMAP et |TTLBTREE, dans le répertoire interne en arbre B. Options : `/A /C /E /L /M /N /P /Q /T /V`.
+`HC [options] projet[.HPJ]` compile un projet d'aide WinHelp 3.x, ou WinHelp 4 depuis la demande 277 (clone du Microsoft Help Compiler) : le `.HPJ` (format INI : `[OPTIONS]`, `[FILES]`, `[MAP]`, `[ALIAS]`, `[BITMAPS]`, `[CONFIG]`) cite les sources `.RTF` ; chaque topic finit par `\page`, ses notes de bas de page donnent le contexte (`#`), le titre (`$`) et les mots-clés (`K`). HC écrit `projet.HLP` : fichiers internes |SYSTEM, |TOPIC (compression LZ77 de WinHelp, sauf `/N`), |CONTEXT, |CTXOMAP et |TTLBTREE (et, depuis la demande 277, |KWBTREE, |KWDATA, |KWMAP), dans le répertoire interne en arbre B. Options : `/A /C /E /L /M /N /P /Q /T /V` (et `/W30 /W31 /W4`, demande 277).
 
 <ul>
 	<li><b>Nouveau :</b> <code>HC /DUMP fichier.HLP</code> vérifie un fichier d'aide (magie 00035F3F, répertoire interne, chaque fichier interne avec sa taille et son CRC-32, CRC-32 du fichier) ; code de sortie 0 si la structure est valide, 1 sinon, 2 si le fichier manque.</li>
 	<li><b>Corrigé :</b> l'en-tête de |SYSTEM était annoncé sur 10 octets alors qu'il en a 12 (Magic, Minor, Major, GenDate, Flags) : le champ « taille utilisée » du fichier interne est juste.</li>
-	<li>Exemple <code>C:\HC\EXEMPLE.HPJ</code> (EXEMPLE.RTF, COMMANDS.RTF) : 2 fichiers RTF, 5 topics, 18 mots-clés, 5 entrées [MAP] résolues, |TOPIC 2053 → 1012 octets, EXEMPLE.HLP de 2395 octets.</li>
+	<li>Exemple <code>C:\HC\EXEMPLE.HPJ</code> (EXEMPLE.RTF, COMMANDS.RTF) : 2 fichiers RTF, 5 topics, 18 mots-clés, 5 entrées [MAP] résolues, |TOPIC 2053 → 1012 octets, EXEMPLE.HLP de 2395 octets (8648 octets depuis la demande 277 : |CONTEXT, |TTLBTREE et l'index des mots-clés sont des arbres B à pages de 2048 octets ; |TOPIC 2051 → 1011 octets).</li>
 </ul>
 
 <img width="640" height="480" alt="Fenêtre OS/2 : HC /T EXEMPLE.HPJ" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HC_COMPILATION.png" />
@@ -1908,6 +1908,45 @@ Les programmes macOS en mode console (Mach-O 64 bits pour Mac Intel x86-64 ou po
 <img width="640" height="480" alt="Fenêtre OS/2 : HC /DUMP EXEMPLE.HLP" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HC_DUMP.png" />
 
 <i>Fenêtre OS/2 : <code>HC /DUMP EXEMPLE.HLP</code> (fichiers internes et CRC-32).</i>
+
+#### Index des mots-clés et WinHelp 4 (nouveau, demande 277)
+
+<b>Nouveau (demande 277).</b> HC écrit maintenant l'<b>index des mots-clés</b> de WinHelp et sait produire des fichiers <b>WinHelp 4 (Windows 95)</b> en plus de WinHelp 3.0 et 3.1. Le format suit la description « Windows Help File Format » (helpfile.txt de HELPDECO).
+
+<ul>
+	<li><b>|KWBTREE, |KWDATA, |KWMAP</b> : les mots-clés des notes <code>K</code> (<code>K{\footnote K mot1;mot2}</code>) forment un arbre B (structure <code>F24</code>) : chaque mot-clé distinct (chaîne terminée par 0, nombre de topics, position dans |KWDATA), trié sans tenir compte des majuscules ni des accents ; un mot-clé cité dans plusieurs topics n'a qu'une entrée. |KWDATA contient les positions (TOPICOFFSET) des topics de chaque mot-clé, |KWMAP le numéro du premier mot-clé de chaque page feuille (liste de la boîte « Rechercher » de WinHelp).</li>
+	<li><b>Arbres B à plusieurs pages</b> : pages de 2048 octets (1024 pour le répertoire), pages feuilles chaînées dans les deux sens, pages d'index (clé + numéro de page) sur autant de niveaux qu'il faut. Le même code écrit maintenant |CONTEXT (structure <code>L4</code>, triée par la valeur de hachage de WinHelp 3.1, avec les contextes de [ALIAS]), |TTLBTREE (<code>Lz</code>) et le répertoire (<code>z4</code>) : ce sont de vrais arbres B, et plus des listes. WinHelp 4 garde des pages de 2048 octets (helpfile.txt : « 1 Ko pour le répertoire, 2 Ko sinon, ou 4 Ko ») ; un lecteur prend la taille dans l'en-tête.</li>
+	<li><b>Version</b> : <code>/W30</code>, <code>/W31</code> (défaut) ou <code>/W4</code> (aussi <code>/4</code>) ; sans option, <code>VERSION=3.0</code>, <code>3.1</code> ou <code>4</code> de [OPTIONS] ; sinon un projet de Help Workshop (ligne <code>HCW=</code>) donne WinHelp 4. |SYSTEM porte Minor 15 (3.0 : titre seul, sans compression, fichier |TOMAP en plus), 21 (3.1, drapeaux 8 avec LZ77) ou 33 (4.0, drapeaux 4 avec LZ77).</li>
+	<li><b>Enregistrements de |SYSTEM</b> (3.1 et 4) : TITLE, COPYRIGHT, CONTENTS (désormais la position du topic de <code>CONTENTS=</code>, et non plus son nom), CONFIG (une macro de [CONFIG] par enregistrement), WINDOW (une fenêtre de [WINDOWS] : <code>nom="titre",(x,y,l,h),état,(r,g,b),(r,g,b),f2</code>), CITATION ; en WinHelp 4 seulement : LCID (<code>LCID=0x40c 0x0 0x0</code>), CNT, CHARSET, DEFFONT (<code>DEFFONT=MS Sans Serif,8,0</code>), INDEX_SEPARATORS. Compilées en 3.x, ces options et les mots-clés <code>A</code> donnent un avertissement (W1102, W1105).</li>
+	<li><b>Mots-clés A</b> (ALink de WinHelp 4) : |AWBTREE, |AWDATA, |AWMAP, comme les mots-clés K.</li>
+	<li><b>Fichier de contenu .CNT</b> : la section <code>[CONTENTS]</code> du projet (extension de HC d'OS2-Zero : lignes <code>:Base</code>, <code>:Title</code>, <code>:Index</code>, <code>1 Livre</code>, <code>2 Titre=contexte</code>) est écrite dans <code>projet.CNT</code> (ou le nom de <code>CNT=</code>), avec <code>:Base</code> et <code>:Title</code> ajoutées si elles manquent ; sans [CONTENTS], le fichier de <code>CNT=</code> est seulement vérifié. Un contexte cité qui n'existe pas donne l'avertissement W1401.</li>
+	<li><b>HC /DUMP</b> reconnaît WinHelp 3.0, 3.1 et 4.0, liste les enregistrements de |SYSTEM, contrôle chaque arbre B (pages, niveaux, chaînage des feuilles, nombre d'entrées) et liste l'index des mots-clés K et A (mot-clé, nombre de topics, titres) ; il contrôle aussi |KWMAP.</li>
+	<li><b>Corrigé (lecture du RTF)</b> : <code>\'e9</code> donne le caractère (Windows ANSI) dans les titres et les mots-clés (« table des mati'e8res » devient « table des matières ») ; un mot de contrôle suivi d'un autre (<code>\par\page</code>) ne fait plus manquer le second ; le caractère de référence d'une note est celui qui précède <code>\footnote</code> (notes de Word <code>{\super K}{\footnote {\super K} ...}</code>) ; une liste de mots-clés peut dépasser 255 caractères.</li>
+	<li><b>Exemples</b> (<code>C:\HC</code>) : <code>CMDINDEX.HPJ</code> (CMDINDEX.RTF : 138 topics, 600 mots-clés dont 286 distincts ; |KWBTREE de 3 pages feuilles et une page d'index, 2 niveaux ; le mot-clé « commandes » renvoie aux 138 topics) et <code>AIDE95.HPJ</code> (AIDE95.RTF, projet WinHelp 4 : ligne HCW=, notes à la manière de Word, mots-clés K et A, deux fenêtres, [CONTENTS] → AIDE95.CNT). Les .HLP et .CNT ne sont pas livrés : <code>HC CMDINDEX.HPJ</code> et <code>HC AIDE95.HPJ</code> les produisent.</li>
+	<li><b>Non pris en charge</b> : compression de phrases (|Phrases, |PhrIndex et |PhrImage, « Hall » de Help Workshop : <code>COMPRESS=12 Hall Zeck</code> ne donne que le LZ77), |FONT, [MACROS] (|Rose), [CONFIG:n] ; les topics restent en RTF dans |TOPIC. OS2-Zero n'a pas de visualiseur WinHelp (WIN-OS/2 répond que WINHELP n'est pas disponible) : les fichiers ont été vérifiés par <code>HC /DUMP</code> et par un lecteur indépendant écrit d'après helpfile.txt (chaque mot-clé retrouvé en descendant les pages d'index, chaque contexte par son hachage), jusqu'à un index de 4904 mots-clés sur 169 pages feuilles et 3 niveaux.</li>
+</ul>
+
+<img width="640" height="480" alt="Fenêtre OS/2 : HC /DUMP CMDINDEX.HLP, index des mots-clés sur plusieurs pages" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HC_KWBTREE.png" />
+
+<i>Fenêtre OS/2 : <code>HC /DUMP CMDINDEX.HLP</code> : |KWBTREE de 4 pages (3 feuilles et une page d'index, 2 niveaux), 286 mots-clés, puis la liste de l'index.</i>
+
+<img width="640" height="480" alt="Fenêtre OS/2 : HC /DUMP AIDE95.HLP, fichier WinHelp 4" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HC_WINHELP4.png" />
+
+<i>Fenêtre OS/2 : <code>HC /DUMP AIDE95.HLP</code> (première page) : WinHelp 4.0 (|SYSTEM 33, LZ77), fichiers internes dont |AWBTREE, |AWDATA, |AWMAP (mots-clés A), enregistrements TITLE, COPYRIGHT, CONTENTS, CONFIG et WINDOW.</i>
+
+<img width="640" height="480" alt="Fenêtre OS/2 : HC /DUMP AIDE95.HLP, deuxième page" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HC_DUMP4.png" />
+
+<i>Deuxième page : enregistrements LCID, CNT, CHARSET, DEFFONT et INDEX_SEPARATORS de WinHelp 4, les arbres B, puis l'index des mots-clés (mots-clés de deuxième niveau <code>dossiers:Jeux</code>).</i>
+
+<img width="640" height="480" alt="Fenêtre OS/2 : AIDE95.CNT écrit par HC, HC /W31 AIDE95.HPJ" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HC_CNT.png" />
+
+<i>Fenêtre OS/2 : <code>TYPE AIDE95.CNT</code> (fichier de contenu écrit par HC d'après [CONTENTS], <code>:Title</code> ajoutée), la version lue par <code>HC /DUMP</code>, puis <code>HC /Q /W31 AIDE95.HPJ</code> : les options de WinHelp 4 et les mots-clés A sont signalés.</i>
+
+<img width="640" height="480" alt="VIEW CMDREF HC : options /W30, /W31, /W4" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HC_CMDREF.png" />
+
+<i>Référence des commandes : page HC (<code>VIEW CMDREF HC</code>) avec les options <code>/W30</code>, <code>/W31</code>, <code>/W4</code> et le nouveau <code>/DUMP</code>.</i>
+
+Essais (QEMU, console série et Fenêtre OS/2, HC compilé par OS2PC) : <code>HC /T EXEMPLE.HPJ</code>, <code>HC /T CMDINDEX.HPJ</code>, <code>HC /T AIDE95.HPJ</code> (et <code>TYPE AIDE95.CNT</code>), <code>HC /W30 EXEMPLE.HPJ</code>, <code>HC /W31 AIDE95.HPJ</code> (deux avertissements), <code>HC /WX</code> (code 2) ; <code>HC /DUMP</code> de chaque fichier donne « Structure : valide » (code 0) et les mêmes sommes CRC-32 de chaque fichier interne que HC compilé par Free Pascal sous Linux.
 
 ### RC : compilateur de ressources d'OS/2 et de Windows
 
@@ -2020,7 +2059,7 @@ Essais (QEMU, CD en direct, console COM1 et Fenêtre OS/2) :
 
 <i>Fenêtre OS/2 : <code>RC /DUMP LXDEMO.RES</code> avec le détail du BITMAP, de la FONT, de l'ASSOCTABLE et du FONTDIR.</i>
 
-Limites : la liaison vise les programmes PE (ceux d'OS2PC) et, depuis la demande 276, les LX ; pas les NE d'OS/2 1.x ; un LX qui a un répertoire des modules est refusé et les sommes de contrôle par page d'un LX sont mises à 0 ; une seule langue par ressource dans le PE ; le GPI d'OS2-Zero n'a que la police du système (une FONT liée se lit par <code>DosGetResource</code>, comme dans LXDEMO) ; seules les polices <code>.FNT</code> matricielles de Windows sont converties. HC compte les mots-clés (<code>K</code>) mais n'écrit pas encore |KWBTREE ni |KWDATA (l'index des mots-clés de WinHelp) ; il ne compile que les projets WinHelp 3.x (pas les .HLP de WinHelp 4 ni les .HHP de HTML Help) et ne remplace pas IPFC (documents .INF d'OS/2).
+Limites : la liaison vise les programmes PE (ceux d'OS2PC) et, depuis la demande 276, les LX ; pas les NE d'OS/2 1.x ; un LX qui a un répertoire des modules est refusé et les sommes de contrôle par page d'un LX sont mises à 0 ; une seule langue par ressource dans le PE ; le GPI d'OS2-Zero n'a que la police du système (une FONT liée se lit par <code>DosGetResource</code>, comme dans LXDEMO) ; seules les polices <code>.FNT</code> matricielles de Windows sont converties. HC écrit l'index des mots-clés (|KWBTREE, |KWDATA, |KWMAP) et compile les projets WinHelp 3.0, 3.1 et 4 (Windows 95) depuis la demande 277 (voir [Index des mots-clés et WinHelp 4](#index-des-mots-clés-et-winhelp-4-nouveau-demande-277)) ; il ne compile pas les .HHP de HTML Help, ne fait pas la compression de phrases de WinHelp et ne remplace pas IPFC (documents .INF d'OS/2).
 
 ## Commande SASS : compilateur SCSS vers CSS (SASS.PAS)
 

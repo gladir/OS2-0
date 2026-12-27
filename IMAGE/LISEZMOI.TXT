@@ -10138,6 +10138,16 @@ HC [options] projet.HPJ compile un projet d'aide WinHelp 3.x (sources
 .RTF, topics finis par \page, notes # $ K) en projet.HLP ; HC /DUMP
 fichier.HLP verifie un fichier d'aide (repertoire interne, CRC-32).
 Exemple : C:\HC\EXEMPLE.HPJ.
+Nouveau (demande 277) : HC ecrit l'index des mots-cles de WinHelp
+(|KWBTREE, |KWDATA, |KWMAP : arbre B a pages de 2048 octets, plusieurs
+pages feuilles et pages d'index si l'index est grand) ; |CONTEXT et
+|TTLBTREE sont aussi de vrais arbres B. HC /W30, /W31 (defaut) ou /W4
+(WinHelp 4 de Windows 95, aussi VERSION= ou HCW= dans [OPTIONS]) :
+|SYSTEM 33 avec LCID, CNT, CHARSET, DEFFONT, INDEX_SEPARATORS,
+fenetres de [WINDOWS], mots-cles A (|AWBTREE), et la section [CONTENTS]
+du projet ecrite dans projet.CNT. HC /DUMP liste l'index des mots-cles.
+Exemples : C:\HC\CMDINDEX.HPJ (286 mots-cles), C:\HC\AIDE95.HPJ
+(WinHelp 4). Pas de compression de phrases (Hall).
 RC compile un script de ressources pour OS/2 OU pour Windows :
   - OS/2 (Presentation Manager) : ICON, POINTER, BITMAP, FONT, MENU
     (SUBMENU, MIS_*, MIA_*), DLGTEMPLATE et DIALOG avec tous les
