@@ -10801,6 +10801,7 @@ Corriges aussi : le mot [ de [ $i -lt 10 ] lisait tout le repertoire
 courant (13 ms par tour de boucle), et $((0x1F)) donnait une erreur de
 syntaxe. Dix essais de scripts : 41,61 s avant, 7,55 s apres, sorties
 identiques. Nouvelle variable EPOCHREALTIME.
+
 Commande PIP : clone de pip (demande 317)
 -----------------------------------------
 PIP.EXE (PIP.PAS, un seul fichier Pascal) est un clone de la commande
