@@ -1,0 +1,44 @@
+/*********************************************************************/
+/* STRUCT.PLI - structures a niveaux, tableau de structures, noms    */
+/* qualifies (EMP(2).NOM) ou partiellement qualifies (SALAIRE(2)),   */
+/* LIKE, affectation de structures et BY NAME.                       */
+/*********************************************************************/
+STRUCT: PROCEDURE OPTIONS(MAIN);
+   DECLARE 1 EMP(3),
+             2 NOM      CHARACTER(12),
+             2 SALAIRE  FIXED DECIMAL(8,2),
+             2 ADRESSE,
+               3 VILLE  CHARACTER(12),
+               3 CODE   CHARACTER(7);
+   DECLARE 1 COPIE LIKE EMP;
+   DECLARE 1 FICHE,
+             2 CODE     CHARACTER(7),
+             2 NOM      CHARACTER(12),
+             2 AGE      FIXED BINARY(15);
+   DECLARE I FIXED BINARY(15);
+   DECLARE TOTAL FIXED DECIMAL(10,2) INITIAL(0);
+
+   EMP(1).NOM = 'Tremblay'; EMP(1).SALAIRE = 52000.50;
+   EMP(1).VILLE = 'Montreal'; EMP(1).ADRESSE.CODE = 'H2X 1Y4';
+   EMP(2).NOM = 'Gagnon';   EMP(2).SALAIRE = 48750;
+   EMP(2).VILLE = 'Quebec';   EMP(2).ADRESSE.CODE = 'G1R 2B5';
+   EMP(3) = EMP(1);                    /* structure entiere */
+   EMP(3).NOM = 'Roy';
+   EMP(3).SALAIRE = EMP(1).SALAIRE * 1.10;
+
+   PUT EDIT('Nom', 'Ville', 'Code', 'Salaire')
+           (A(12), A(12), A(9), A(10));
+   DO I = 1 TO 3;
+      PUT SKIP EDIT(EMP(I).NOM, EMP(I).VILLE, EMP(I).ADRESSE.CODE,
+                    EMP(I).SALAIRE) (A(12), A(12), A(9), F(10,2));
+      TOTAL = TOTAL + EMP(I).SALAIRE;
+   END;
+   PUT SKIP EDIT('Total', TOTAL) (A(33), F(10,2));
+
+   COPIE = EMP(2);
+   PUT SKIP(2) LIST('COPIE (LIKE) :', COPIE.NOM, COPIE.ADRESSE.VILLE);
+   FICHE = EMP(1).ADRESSE, BY NAME;    /* seulement CODE */
+   FICHE.NOM = EMP(1).NOM;
+   FICHE.AGE = 41;
+   PUT SKIP LIST('FICHE (BY NAME) :', FICHE.CODE, FICHE.NOM);
+END STRUCT;

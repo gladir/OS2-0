@@ -1,0 +1,49 @@
+/*********************************************************************/
+/* TABLEAUX.PLI - tableaux a une et deux dimensions, INITIAL avec    */
+/* facteurs de repetition, affectation de tableau entier, SUM, HBOUND*/
+/* et un tri par une procedure qui recoit un tableau (*).            */
+/*********************************************************************/
+TABLEAUX: PROCEDURE OPTIONS(MAIN);
+   DECLARE V(8) FIXED BINARY(31) INITIAL(42, 7, 19, 3, 88, 1, 56, 23);
+   DECLARE M(3, 4) FIXED BINARY(31);
+   DECLARE C(5) FLOAT INITIAL((5) 1.5);
+   DECLARE (I, J) FIXED BINARY(31);
+
+   PUT LIST('Avant le tri :');
+   PUT SKIP EDIT((V(I) DO I = 1 TO 8)) (F(5));
+   CALL TRIER(V);
+   PUT SKIP LIST('Apres le tri :');
+   PUT SKIP EDIT((V(I) DO I = 1 TO 8)) (F(5));
+   PUT SKIP LIST('Somme :', SUM(V));
+   PUT SKIP LIST('Bornes :', LBOUND(V, 1), HBOUND(V, 1));
+
+   DO I = 1 TO 3;
+      DO J = 1 TO 4;
+         M(I, J) = I * 10 + J;
+      END;
+   END;
+   PUT SKIP(2) LIST('Matrice 3 x 4 :');
+   DO I = 1 TO 3;
+      PUT SKIP EDIT((M(I, J) DO J = 1 TO 4)) (F(5));
+   END;
+   M = M * 2;                          /* tableau entier */
+   PUT SKIP LIST('M = M * 2 : M(3,4) =', M(3, 4));
+   PUT SKIP LIST('Somme de M :', SUM(M));
+   C = C + 1;
+   PUT SKIP LIST('C(5) =', C(5));
+
+TRIER: PROCEDURE(T);
+   DECLARE T(*) FIXED BINARY(31);
+   DECLARE (I, J, X) FIXED BINARY(31);
+   DO I = LBOUND(T, 1) + 1 TO HBOUND(T, 1);
+      X = T(I);
+      J = I - 1;
+      DO WHILE(J >= LBOUND(T, 1));
+         IF T(J) <= X THEN LEAVE;
+         T(J + 1) = T(J);
+         J = J - 1;
+      END;
+      T(J + 1) = X;
+   END;
+END TRIER;
+END TABLEAUX;

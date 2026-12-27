@@ -1,0 +1,60 @@
+/*********************************************************************/
+/* FICHIERS.PLI - fichiers : un fichier STREAM ecrit par PUT FILE    */
+/* puis relu par GET FILE jusqu'a ON ENDFILE ; un fichier RECORD     */
+/* ecrit par WRITE FROM et relu par READ INTO (une structure).       */
+/* Les fichiers NOTES.TXT et ELEVES.DAT sont crees dans le           */
+/* repertoire courant.                                               */
+/*********************************************************************/
+FICHIERS: PROCEDURE OPTIONS(MAIN);
+   DECLARE NOTES FILE STREAM;
+   DECLARE ELEVES FILE RECORD;
+   DECLARE NOM CHARACTER(10) VARYING;
+   DECLARE NOTE FIXED DECIMAL(5,1);
+   DECLARE 1 ELEVE,
+             2 NUMERO FIXED BINARY(31),
+             2 PRENOM CHARACTER(10),
+             2 MOY    FIXED DECIMAL(5,1);
+   DECLARE (FIN, FIN2) BIT(1) INITIAL('0'B);
+   DECLARE (N, I) FIXED BINARY(31) INITIAL(0);
+   DECLARE SOMME FIXED DECIMAL(7,1) INITIAL(0);
+
+   /* ecriture d'un fichier texte */
+   OPEN FILE(NOTES) TITLE('NOTES.TXT') OUTPUT;
+   PUT FILE(NOTES) LIST('Alice', 17.5);
+   PUT FILE(NOTES) SKIP LIST('Bruno', 12);
+   PUT FILE(NOTES) SKIP LIST('Chloe', 15.5);
+   PUT FILE(NOTES) SKIP LIST('David', 9.5);
+   CLOSE FILE(NOTES);
+
+   /* relecture jusqu'a la fin du fichier */
+   OPEN FILE(NOTES) TITLE('NOTES.TXT') INPUT;
+   ON ENDFILE(NOTES) FIN = '1'B;
+   GET FILE(NOTES) LIST(NOM, NOTE);
+   DO WHILE(^FIN);
+      N = N + 1;
+      SOMME = SOMME + NOTE;
+      PUT SKIP EDIT(NOM, NOTE) (A(10), F(6,1));
+      GET FILE(NOTES) LIST(NOM, NOTE);
+   END;
+   CLOSE FILE(NOTES);
+   PUT SKIP EDIT('Moyenne', SOMME / N) (A(10), F(6,2));
+
+   /* fichier d'enregistrements */
+   OPEN FILE(ELEVES) TITLE('ELEVES.DAT') OUTPUT;
+   DO I = 1 TO 3;
+      ELEVE.NUMERO = 1000 + I;
+      ELEVE.PRENOM = SUBSTR('AliceBrunoChloe', I * 5 - 4, 5);
+      ELEVE.MOY = 10 + I * 2.5;
+      WRITE FILE(ELEVES) FROM(ELEVE);
+   END;
+   CLOSE FILE(ELEVES);
+   OPEN FILE(ELEVES) TITLE('ELEVES.DAT') INPUT;
+   ON ENDFILE(ELEVES) FIN2 = '1'B;
+   PUT SKIP(2) LIST('Enregistrements relus :');
+   READ FILE(ELEVES) INTO(ELEVE);
+   DO WHILE(^FIN2);
+      PUT SKIP LIST(ELEVE.NUMERO, ELEVE.PRENOM, ELEVE.MOY);
+      READ FILE(ELEVES) INTO(ELEVE);
+   END;
+   CLOSE FILE(ELEVES);
+END FICHIERS;

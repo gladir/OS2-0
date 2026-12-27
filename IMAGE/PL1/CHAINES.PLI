@@ -1,0 +1,35 @@
+/*********************************************************************/
+/* CHAINES.PLI - chaines de caracteres : CHARACTER fixe et VARYING,  */
+/* concatenation ||, SUBSTR (fonction et pseudo-variable), INDEX,    */
+/* LENGTH, TRIM, TRANSLATE, VERIFY, REVERSE, UPPERCASE, COPY.        */
+/*********************************************************************/
+CHAINES: PROCEDURE OPTIONS(MAIN);
+   DECLARE PHRASE CHARACTER(60) VARYING;
+   DECLARE MOT    CHARACTER(10);
+   DECLARE (I, N, P) FIXED BINARY(31);
+
+   PHRASE = 'Le PL/I est un langage cree par IBM en 1964';
+   PUT LIST('Phrase  :', PHRASE);
+   PUT SKIP LIST('Longueur:', LENGTH(PHRASE));
+   P = INDEX(PHRASE, 'IBM');
+   PUT SKIP LIST('IBM est a la position', P);
+   PUT SKIP LIST('SUBSTR(1,6) :', SUBSTR(PHRASE, 1, 6));
+
+   MOT = 'pascal';
+   SUBSTR(MOT, 1, 1) = 'P';            /* pseudo-variable SUBSTR */
+   PUT SKIP LIST('[' || MOT || ']', '[' || TRIM(MOT) || ']');
+   PUT SKIP LIST(UPPERCASE(PHRASE));
+   PUT SKIP LIST(REVERSE('PL/I'), COPY('ab', 4));
+   PUT SKIP LIST(TRANSLATE('2026-12-27', '/', '-'));
+   PUT SKIP LIST('VERIFY :', VERIFY('12a45', '0123456789'));
+
+   /* compter les voyelles */
+   N = 0;
+   DO I = 1 TO LENGTH(PHRASE);
+      IF INDEX('aeiouyAEIOUY', SUBSTR(PHRASE, I, 1)) > 0 THEN N = N + 1;
+   END;
+   PUT SKIP LIST('Voyelles :', N);
+
+   /* nombre -> chaine : CHAR garde les blancs de tete */
+   PUT SKIP LIST('[' || CHAR(42) || ']', '[' || TRIM(CHAR(42)) || ']');
+END CHAINES;
