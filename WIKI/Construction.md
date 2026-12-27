@@ -78,6 +78,8 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : cible macOS 64 bits (nouveau, demande 242)](#os2pc--cible-macos-64-bits-nouveau-demande-242)
 - [OS2PC : cible macOS 64 bits ARM (nouveau, demandes 253 et 254)](#os2pc--cible-macos-64-bits-arm-nouveau-demandes-253-et-254)
 - [OS2PC : cible Android ARM64 (nouveau, demande 264)](#os2pc--cible-android-arm64-nouveau-demande-264)
+- [OS2PC : MonsterBook compilé pour MS-DOS dans OS2-Zero, gestionnaire de recouvrements (nouveau, demande 255)](#os2pc--monsterbook-compilé-pour-ms-dos-dans-os2-zero-gestionnaire-de-recouvrements-nouveau-demande-255)
+- [OS2PC : code 8086 plus compact pour la cible -CD (nouveau, demande 265)](#os2pc--code-8086-plus-compact-pour-la-cible--cd-nouveau-demande-265)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -1101,6 +1103,36 @@ adb shell /data/local/tmp/60ANDROI un deux
 </ul>
 
 <b>Non-régression.</b> Avec l'ancien et le nouvel OS2PC : OS2BOOT, OS2LDR, OS2KRNL, CMD, CALC, LUNAR, XCOPY, 123, PMSHELL, PMWIN.DLL, DOSCALLS.DLL, PYTHON3 (<code>-COS2LX</code>) et les programmes <code>-CLINUX32</code>, <code>-CW32</code>, <code>-CARM</code>, <code>-CMACOS64</code>, <code>-CC64ROM</code> sont identiques octet pour octet (seuls diffèrent OS2PC.EXE, BP, TURBO, PASDEV, modifiés, et les programmes <code>-CD</code>) ; les exemples <code>-CD</code> de <code>IMAGE/PASCAL</code> et <code>IMAGE/QP</code> donnent les mêmes sorties dans DOSBox (sauf l'heure affichée par 33DATES et 34REPERT) ; les mêmes exemples qu'avant sont refusés (Graph, PM, DOSCALLS). Essais du gestionnaire de recouvrements : petits programmes à plusieurs unités en recouvrement, avec tampon minuscule (173 chargements), changement de pile, retrait d'un recouvrement actif appelé par une variable procédurale : mêmes résultats que sans recouvrement. Dans QEMU : <code>BP /TEST</code> 112 essais réussis, 0 échec (dont la cible <code>-CD</code> : programme à unité et erreur placée dans l'unité) ; <code>TURBO /TEST</code> 63 réussis, 0 échec. Construction complète (<code>KERNEL/BUILD.sh</code>) réussie.
+
+## OS2PC : code 8086 plus compact pour la cible -CD (nouveau, demande 265)
+
+<b>Nouveau (demande 265).</b> Le moteur DOS 16 bits d'OS2PC (cible <code>-CD</code>, utilisé aussi pour OS2BOOT et OS2LDR) écrit son code une instruction à la fois : un saut vers un label pas encore défini était toujours long, chaque appel de procédure était un <code>CALL FAR</code> (5 octets et une relocation dans l'en-tête MZ) et chaque adresse passée en paramètre passait par <code>DX</code>. Le MonsterBook compilé par OS2PC (dépôt de l'auteur, copie de travail hors du dépôt) faisait ainsi 430 480 octets (MB.EXE) et 1 998 746 octets (MB.OVR). Les réductions suivantes, faites dans <code>TOOLS/OS2PC.PAS</code>, sont celles de Borland Pascal :
+<ul>
+<li><b>sauts courts</b> : une fois tout le code produit, <code>D16Shrink</code> remplace un <code>JMP</code> near (3 octets) par un <code>JMP</code> court (2 octets) et la paire « Jcc inverse +3 ; JMP near » (5 octets) par un Jcc court (2 octets) quand la cible est à moins de 128 octets ; « Jcc X ; JMP Y ; X: » devient « Jcc inverse Y » ; les labels, les fixups et les plages de l'élimination du code mort sont recalculés et le code compacté (plusieurs passes, avant et après l'élimination du code mort) ;</li>
+<li><b>appels dans le même segment</b> : <code>CALL FAR</code> vers une routine du même segment de code devient <code>PUSH CS ; CALL near</code> (4 octets, aucune relocation) : l'en-tête de MB.EXE passe de 8919 à 7150 relocations ;</li>
+<li><b>adresses empilées sans DX</b> : « <code>MOV DX,SS ; PUSH DX</code> » (ou <code>DS</code>, <code>ES</code>) devient <code>PUSH SS</code> ; <code>DX</code> n'est chargé que si une instruction suivante le lit (avant un label, un saut, un retour, un appel du runtime, une instruction qui nomme <code>DX</code>, <code>DL</code> ou <code>DH</code>), et le chargement est abandonné quand <code>DX</code> est écrasé ou qu'une routine Pascal est appelée ;</li>
+<li><b>prologue et épilogue</b> : le <code>SUB SP,taille</code> d'une routine sans variable locale est retiré, celui d'un cadre de moins de 128 octets prend 3 octets au lieu de 4, et <code>RETF 0</code> s'écrit <code>RETF</code> (1 octet au lieu de 3) ;</li>
+<li>le code des blocs <code>asm</code> et des <code>Inline(...)</code> n'est <b>jamais</b> modifié : un programme peut compter sur la taille et la place de ses instructions (MonsterBook a du code qui se modifie lui-même) ;</li>
+<li>l'option <code>-O-</code> retire ces réductions (le code d'un programme sans recouvrement est alors identique octet pour octet à celui d'avant la demande 265).</li>
+</ul>
+
+<b>Corrigé : gestionnaire de recouvrements.</b> Quand il retire du tampon un recouvrement encore actif, <code>OvrUnload</code> parcourt la chaîne des cadres <code>BP</code> de la pile et remplace chaque adresse de retour vers ce recouvrement par un relais qui le recharge. Il prenait pour une adresse de retour tout mot qui y ressemblait (segment de chargement du recouvrement, décalage plus petit que sa taille), même dans un cadre qui n'en contenait pas, et écrivait alors dans la pile du programme. Il vérifie maintenant que l'adresse suit bien un appel lointain (<code>CALL FAR</code>, <code>PUSH CS ; CALL near</code> ou <code>CALL FAR</code> indirect). Ce défaut existait depuis la demande 255 ; il dépendait de la taille des segments : avec certaines tailles, MonsterBook perdait son fond d'écran à la fermeture d'une boîte (Système d'information → Sommaire), écran noir ou boîte à moitié redessinée. Trouvé par bissection (plus de 30 compilations de MonsterBook essayées dans DOSBox) ; avec la vérification, les quinze tailles essayées donnent toutes l'écran attendu.
+
+<b>Essayé puis retiré : routines imbriquées et <code>Near</code> en modèle proche.</b> Comme Borland Pascal, les routines imbriquées et celles déclarées <code>Near</code> ont été compilées un moment avec <code>CALL near</code> et <code>RET n</code> (relais lointain pour <code>@Routine</code>). Le gain était faible (2 Ko sur MB.EXE, 12 Ko sur MB.OVR) et les cadres à adresse de retour de 2 octets trompaient le gestionnaire de recouvrements : ce modèle a été retiré, ces routines restent lointaines.
+
+<b>Résultats sur MonsterBook</b> (mêmes symboles qu'à la demande 255, <code>OS2PC -CD MB.PAS MB.EXE</code>, 213 304 lignes) :
+<table>
+<tr><th>Étape</th><th>MB.EXE</th><th>MB.OVR</th></tr>
+<tr><td>avant (demande 255)</td><td>430 480</td><td>1 998 746</td></tr>
+<tr><td>sauts courts, PUSH CS ; CALL near</td><td>406 032</td><td>1 897 008</td></tr>
+<tr><td>+ adresses sans DX, RETF court, asm laissé tel quel, gestionnaire de recouvrements corrigé</td><td>401 664</td><td>1 843 474</td></tr>
+<tr><td>+ SUB SP du prologue</td><td>399 216</td><td>1 839 906</td></tr>
+<tr><td>+ Jcc par-dessus un JMP</td><td><b>398 272</b></td><td><b>1 830 706</b></td></tr>
+</table>
+
+Soit −32 208 octets (−7,5 %) pour MB.EXE et −168 040 octets (−8,4 %) pour MB.OVR ; le code résident passe de 352 960 à 327 824 octets, les données ne changent pas (52 921 octets) ; MB.OVR garde 109 segments (tampon de 61 680 octets au lieu de 66 336). Le MonsterBook affiche environ 94 000 octets de mémoire libre. Les exemples <code>-CD</code> de <code>IMAGE/PASCAL</code> et <code>IMAGE/QP</code> sont 16 % plus petits (728 784 octets en tout au lieu de 870 096 : 01BONJOU 6720 → 5776, 11HANOI 8240 → 7008, 55CALCUL 26 304 → 21 376 ; OS2BOOT 6144 → 5632, OS2LDR 13 824 → 12 800).
+
+<b>Limites.</b> L'objectif de 200 000 octets pour MB.EXE n'est pas atteint. Le MonsterBook compilé par Borland Pascal 7 (même source) a une partie EXE de 239 536 octets (dont 15 552 d'en-tête et 3881 relocations) et un recouvrement de 1 311 228 octets : OS2PC reste à environ 1,66 fois le code de Borland Pascal pour MB.EXE (1,4 fois pour le recouvrement). Ce qui reste : le code des expressions passe par la pile (<code>PUSH AX ; MOV AX,n ; POP CX ; CMP CX,AX</code> au lieu de <code>CMP AX,n</code>), un paramètre <code>Var</code> est rechargé (<code>LES BX</code>) à chaque accès, un octet passé en paramètre est étendu (<code>MOV AH,0</code>), les booléens sont matérialisés avant un saut, chaque routine appelée depuis l'extérieur d'un recouvrement a un relais de 9 octets et une relocation (5 octets pour Borland Pascal, <code>INT 3Fh</code>), et les routines imbriquées ou <code>Near</code> restent lointaines.
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

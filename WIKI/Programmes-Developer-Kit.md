@@ -236,6 +236,8 @@ Essai dans QEMU : <code>PASDEV C:\PASCAL\60ANDROI.PAS</code>, Compiler → Cible
 
 <b>Corrigé (demande 255) : cible MS-DOS 16 bits.</b> OS2PC.EXE d'OS2-Zero contient maintenant le moteur DOS 16 bits (voir [Construction](Construction#os2pc--monsterbook-compilé-pour-ms-dos-dans-os2-zero-gestionnaire-de-recouvrements-nouveau-demande-255)) : Pascal Developer ne refuse plus la cible <code>-CD</code>. Les unités, fichiers d'inclusion et fichiers objets sont cherchés d'abord dans le répertoire du source (<code>-I</code>, <code>-U</code>, <code>-O</code>), une erreur dans une unité est placée dans son fichier, et Ctrl+F9 lance le programme MS-DOS dans la machine virtuelle DOS du noyau.
 
+<b>Nouveau (demande 265).</b> La boîte <b>Information</b> a une ligne <b>Recouvrement</b> sous « Taille du fichier » : le fichier <code>.OVR</code> écrit par la dernière compilation (cible MS-DOS 16 bits avec des unités en recouvrement) et sa taille, ou « absent ».
+
 ## Pascal Developer : 55 exemples (IMAGE/PASCAL, C:\PASCAL)
 
 <b>Nouveau.</b> Pascal Developer, l'EDI d'OS2PC, est livré avec <b>55 programmes d'exemple</b> pour apprendre le Pascal d'OS2-Zero : du premier <code>WriteLn</code> aux programmes Presentation Manager, en passant par les algorithmes classiques, les fichiers et les unités Dos, Crt, Strings, Graph et SANE. Ils sont dans <code>IMAGE/PASCAL</code> du dépôt, sur le CD dans <b>C:\PASCAL</b> (sur le disque dur après l'installation, comme les autres répertoires d'exemples). Chaque fichier (noms 8.3, numérotés dans l'ordre où les lire) commence par un commentaire dont la première ligne dit ce qu'il montre, suivie d'une explication ; le source lui-même est commenté.
@@ -2334,6 +2336,8 @@ Le dossier <b>Developer Kit</b> contient l'objet <b>Zero Turbo Pascal</b> (TURBO
 
 <b>Corrigé (demande 255) : cible MS-DOS 16 bits.</b> Compiler → Cible → MS-DOS 16 bits compile maintenant dans OS2-Zero : OS2PC.EXE a le moteur DOS 16 bits et compile lui-même les unités du programme, une à une (le source temporaire <code>TURBO$$$.PAS</code> reçoit <code>-I</code>, <code>-U</code> et <code>-O</code> avec le répertoire du source, puis ceux d'Options → Répertoires) ; les messages d'OS2PC sous la forme « FICHIER(ligne,colonne) Erreur: texte » sont ramenés au source ou à l'unité ; Ctrl+F9 lance le programme MS-DOS dans la machine virtuelle DOS. <code>TURBO /TEST</code> : 63 essais réussis dans QEMU.
 
+<b>Nouveau (demande 265).</b> Comme dans <a href="#boréal-pascal-bppas">Boréal Pascal</a>, Compiler → <b>Informations</b> a une ligne <b>Recouvrement</b> sous <b>Taille</b> : nom et taille du fichier <code>.OVR</code> écrit par la dernière compilation (« Recouvrement : MB.OVR, 1830706 octets »), ou « Recouvrement : absent » ; un ancien <code>.OVR</code> resté sur le disque n'est pas montré.
+
 ## Zero Turbo C++ (TC.PAS)
 
 <b>Nouveau (demande 228).</b> Le dossier <b>Developer Kit</b> contient l'objet <b>Zero Turbo C++</b> (TC.EXE, source [TC.PAS](https://github.com/gladir/OS2-0/blob/main/TC.PAS), un seul fichier d'environ 14 700 lignes compilé par OS2PC, sans <code>{$I}</code> ; icône d'un écran bleu à cadre double avec deux croix jaunes « ++ » et la bande cyan de la fenêtre Messages) : un <b>environnement de développement intégré C/C++ en mode texte</b> (80 × 25) dans l'esprit de l'EDI de Turbo C++ 3.0, en français, qui compile avec <a href="#cppc-compilateur-c-cppcpas">CPPC</a> lancé avec l'option <code>--turbocpp</code>. Il tourne en session OS/2 plein écran (commande <code>TC</code>) ou dans une fenêtre OS/2 du bureau (objet du dossier Developer Kit). La charpente (éditeur, fenêtres, boîtes, souris, aide à liens) vient de <a href="#zero-turbo-pascal-turbo">Zero Turbo Pascal</a> ; menus, compilation, projets, options, évaluateur et aide sont ceux du C/C++. Tous les textes (menus, boîtes, aide, boîte À propos) sont propres à OS2-Zero : rien n'est repris du logiciel d'origine.
@@ -2669,6 +2673,16 @@ Comme l'ObjectBrowser de Borland Pascal, le navigateur parcourt les unités, les
 <b>Essais (QEMU, <code>-m 1024</code>).</b> <code>BP MB.PAS</code> dans <code>D:\SOURCE\CHANTAL</code>, Cible → MS-DOS mode réel, Alt+F9 : « Compilation réussie », 213 304 lignes ; MB.EXE (430 480 octets) et MB.OVR (110 segments) identiques octet pour octet à ceux de l'OS2PC hôte. <code>BP /TEST</code> : 112 essais réussis, 0 échec (dont un programme MS-DOS à unité et une erreur placée dans l'unité). Ctrl+F9 a lancé MonsterBook dans la machine virtuelle DOS ; avec la configuration enregistrée par son assistant, il reste sur un écran noir après son image de démarrage (défaut non résolu, voir Construction).
 
 <img width="720" height="400" alt="Boréal Pascal : MB.PAS de MonsterBook compilé pour MS-DOS dans OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_MB_CD.png" />
+
+### Compiler → Informations : le fichier de recouvrement (nouveau, demande 265)
+
+<b>Nouveau (demande 265).</b> La boîte <b>Compiler → Informations</b> montrait la taille de l'exécutable seulement. Elle a maintenant une ligne <b>Recouvrement</b>, sous <b>Taille</b> : le nom court et la taille du fichier <code>.OVR</code> écrit par la dernière compilation (cible MS-DOS mode réel avec des unités <code>{$O}</code>), par exemple « Recouvrement : MB.OVR, 1830706 octets », ou « Recouvrement : absent » quand la compilation n'en a pas écrit (autre cible, programme sans recouvrement, compilation échouée). Le nom vient de la ligne « Recouvrements : ... » d'OS2PC et la taille est relue sur le disque : un ancien <code>.OVR</code> laissé à côté du programme par une compilation précédente n'est pas montré. La boîte a une ligne de plus. En mode <code>/TEST</code>, le journal donne la même ligne après chaque compilation réussie, et deux essais de plus vérifient la cible MS-DOS sans recouvrement (« absent ») et avec une unité <code>{$O}</code> (nom et taille du <code>.OVR</code>). Le code produit pour MS-DOS est aussi plus compact (MB.EXE de 430 480 à 398 272 octets, MB.OVR de 1 998 746 à 1 830 706 octets) : voir [Construction](Construction#os2pc--code-8086-plus-compact-pour-la-cible--cd-nouveau-demande-265).
+
+Ci-dessous, dans OS2-Zero : un programme MS-DOS dont l'unité <code>Calcul</code> est en recouvrement (<code>{$O Calcul}</code>), compilé pour MS-DOS mode réel, puis le même source compilé pour OS/2 : DEMO.OVR est encore sur le disque, mais la ligne indique « absent ».
+
+<img width="720" height="400" alt="Boréal Pascal : Compiler, Informations, Recouvrement : DEMO.OVR, 62 octets" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_INFO_OVR.png" />
+
+<img width="720" height="400" alt="Boréal Pascal : Compiler, Informations, Recouvrement : absent" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_INFO_SANSOVR.png" />
 
 ## Zero QuickPascal (QP.PAS)
 

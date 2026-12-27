@@ -9181,6 +9181,28 @@ test de vitesse du processeur, ou le MonsterBook d'origine s'arrete de
 meme. Limites : code moins compact que celui de Borland Pascal (environ
 70 Ko de memoire libre au lieu de 300 Ko), objets refuses par -CD.
 
+OS2PC : code 8086 plus compact pour la cible -CD (demande 265)
+--------------------------------------------------------------
+Nouveau : une fois le code produit, OS2PC raccourcit les sauts (JMP et
+Jcc courts quand la cible est a moins de 128 octets, "Jcc X ; JMP Y ;
+X:" devient "Jcc inverse Y"), remplace un CALL FAR vers une routine du
+meme segment par PUSH CS ; CALL near (4 octets au lieu de 5, aucune
+relocation), empile une adresse par PUSH SS au lieu de MOV DX,SS ; PUSH
+DX, retire le SUB SP d'une routine sans variable locale et ecrit RETF 0
+en un octet. Le code des blocs asm et des Inline n'est jamais change.
+L'option -O- retire ces reductions. MonsterBook : MB.EXE de 430480 a
+398272 octets, MB.OVR de 1998746 a 1830706 octets ; exemples -CD 16 %
+plus petits. Corrige : le gestionnaire de recouvrements ne change plus
+dans la pile un mot qui n'est pas une adresse de retour lointaine
+(MonsterBook perdait parfois le fond d'ecran a la fermeture d'une
+boite). Limite : l'objectif de 200000 octets n'est pas atteint ; le
+MonsterBook de Borland Pascal fait 239536 octets (EXE) et 1311228
+octets (OVR).
+Nouveau : Boreal Pascal, Zero Turbo Pascal et Pascal Developer montrent
+dans la boite Information(s) une ligne "Recouvrement : MB.OVR, N
+octets" (nom et taille du fichier .OVR ecrit par la derniere
+compilation) ou "Recouvrement : absent".
+
 Sessions DOS : police chargee par le programme (corrige, demande 255)
 ----------------------------------------------------------------------
 Un programme DOS qui redessine des caracteres de la carte EGA/VGA
