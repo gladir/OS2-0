@@ -9723,3 +9723,25 @@ moins d'une a deux secondes dans QEMU).
   MACHORUN /ARCH:ARM64 programme   MACHORUN /ARCH:X86_64 programme
   OS2PC MACHORUN.PAS                        -> MACHORUN.EXE
 Voir la page Compatibilite et virtualisation du wiki (Programmes macOS).
+
+Mon Zoo, Les jeux d'hiver, Test de conduite : optimisations (demande 278)
+-------------------------------------------------------------------------
+ZOO.PAS, WINTER.PAS et VOITURE.PAS sont compiles avec l'optimiseur
+d'OS2PC ($OPTIMIZATION REGVAR,PEEPHOLE), Register sur 53, 50 et 33
+petites routines appelees sans arret, et quelques algorithmes refaits
+sans changer l'image : racine carree entiere lue dans une table,
+remplissages par FillChar et copies par Move, texte dessine rangee par
+rangee, sprites limites a leurs lignes visibles et sans division par
+point, route de Test de conduite remplie une seule fois par ligne. Dans
+QEMU (mode deterministe, mediane de 3 tours) : Mon Zoo, 200 images
+11,4 -> 5,6 s (les images 3D des animaux, calculees en reels, ne
+changent pas) ; Les jeux d'hiver, dessin des 13 parties 29,9 -> 18,6 s ;
+Test de conduite, 1500 images 20,1 -> 11,1 s. Images identiques avant et
+apres (memes empreintes). Tailles : ZOO.EXE 673792 -> 600576 octets,
+WINTER.EXE 592384 -> 495104, VOITURE.EXE 275456 -> 236544.
+Modes de mesure (sans fenetre, resultats sur COM1, graine 12345 sauf
+/SEED:n) :
+  ZOO /BENCH[:n]       simulation, images 3D, sol, n images (200)
+  WINTER /BENCH[:n]    ceremonie et 12 epreuves, n pas chacune (150)
+  VOITURE /BENCH:n     n images, l'ordinateur au volant
+                       (VOITURE /BENCH seul : cadence dans la fenetre)

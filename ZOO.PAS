@@ -115,11 +115,41 @@
     /AUTO     le zoo se construit tout seul (demonstration et essais)
     /NOSOUND  sans son
     /TEST     essais automatiques, resultats sur COM1
+    /BENCH    mesure de la vitesse sur COM1, sans fenetre (/BENCH:n : n
+              images, 200 par defaut ; graine 12345 sauf /SEED:n) :
+              simulation de 1500 pas du zoo construit par /AUTO, images
+              3D des animaux, 12 dessins du sol, puis n images completes
+              (vue, palette, barre d'etat) en tournant la vue et en
+              changeant de zoom ; chaque etape donne son temps et une
+              empreinte (somme des points de l'image, de la carte) qui
+              doit rester la meme d'une version a l'autre
+
+  Optimisations (demande 278)
+    La directive $OPTIMIZATION REGVAR,PEEPHOLE : variables des boucles dans
+    ESI, EDI et EBX. 53 petites routines appelees sans arret portent la
+    directive Register (parametres dans EAX, EDX, ECX) : memoire (WrB,
+    RdB, WrL...), MinI, MaxI, Clamp, ISin, ICos, ISqrt, Hash, Rnd, Pix,
+    GetPix, RowA, TI, InMap, IsWater, GroundAt, CornerH, ScrX, ScrY,
+    TexCol, SprW, SprH... Algorithmes, sans changer l'image : ISqrt lit
+    une table de 64 Ko pour N < 65536 (disques, ellipses) ; Rect remplit
+    une ligne par FillChar ; Text dessine rangee par rangee (ligne et
+    decoupage vertical calcules une fois) ; DrawSprite ne parcourt que
+    les lignes visibles et avance l'indice source par addition ; les
+    tables de couleurs des sprites (LutReset, eau, malade, objets) sont
+    copiees par Move ; la mini-carte est recopiee ligne par ligne ;
+    FindPath separe X et Z par masque et decalage. Mesure (/BENCH, QEMU
+    -icount shift=1, mediane de 3) : images completes 11,4 -> 5,6 s
+    (vue 8,1 -> 3,5 s), total 27,8 -> 21,0 s, empreintes identiques ;
+    les images 3D des animaux (calcul en reels) ne changent pas.
 }
 
 Program ZOO;
 
 {$R-,S-,I-}
+{ optimiseur d'OS2PC (demande 278) : variables des boucles dans les
+  registres ESI, EDI, EBX, optimisations a lucarne ; les petites routines
+  appelees sans arret portent la directive Register }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 
 
 Const
@@ -182,34 +212,34 @@ Var
 { Outils                                                                }
 { ==================================================================== }
 
-Procedure WrB(A, V : LongInt);
+Procedure WrB(A, V : LongInt); Register;
 Var Q : PByte;
 Begin
   Q := Pointer(A);
   Q^ := V;
 End;
 
-Function RdB(A : LongInt) : LongInt;
+Function RdB(A : LongInt) : LongInt; Register;
 Var Q : PByte;
 Begin
   Q := Pointer(A);
   RdB := Q^;
 End;
 
-Procedure WrW(A, V : LongInt);
+Procedure WrW(A, V : LongInt); Register;
 Begin
   WrB(A, V And 255);
   WrB(A + 1, (V Shr 8) And 255);
 End;
 
-Procedure WrL(A, V : LongInt);
+Procedure WrL(A, V : LongInt); Register;
 Var Q : PLong;
 Begin
   Q := Pointer(A);
   Q^ := V;
 End;
 
-Function RdL(A : LongInt) : LongInt;
+Function RdL(A : LongInt) : LongInt; Register;
 Var Q : PLong;
 Begin
   Q := Pointer(A);
@@ -279,53 +309,53 @@ Begin
   If V < 10 Then Two := '0' + IStr(V) Else Two := IStr(V);
 End;
 
-Function Lo16(V : LongInt) : LongInt;
+Function Lo16(V : LongInt) : LongInt; Register;
 Begin
   Lo16 := V And $FFFF;
 End;
 
-Function Hi16(V : LongInt) : LongInt;
+Function Hi16(V : LongInt) : LongInt; Register;
 Begin
   Hi16 := (V Shr 16) And $FFFF;
 End;
 
-Function S16(V : LongInt) : LongInt;
+Function S16(V : LongInt) : LongInt; Register;
 Begin
   V := V And $FFFF;
   If V >= 32768 Then V := V - 65536;
   S16 := V;
 End;
 
-Function MinI(A, B : LongInt) : LongInt;
+Function MinI(A, B : LongInt) : LongInt; Register;
 Begin
   If A < B Then MinI := A Else MinI := B;
 End;
 
-Function MaxI(A, B : LongInt) : LongInt;
+Function MaxI(A, B : LongInt) : LongInt; Register;
 Begin
   If A > B Then MaxI := A Else MaxI := B;
 End;
 
-Function AbsI(A : LongInt) : LongInt;
+Function AbsI(A : LongInt) : LongInt; Register;
 Begin
   If A < 0 Then AbsI := -A Else AbsI := A;
 End;
 
-Function Clamp(V, A, B : LongInt) : LongInt;
+Function Clamp(V, A, B : LongInt) : LongInt; Register;
 Begin
   If V < A Then V := A;
   If V > B Then V := B;
   Clamp := V;
 End;
 
-Function Rnd(N : LongInt) : LongInt;
+Function Rnd(N : LongInt) : LongInt; Register;
 Begin
   Seed := (Seed * 1103515245 + 12345) And $7FFFFFFF;
   If N <= 0 Then Rnd := 0 Else Rnd := (Seed Shr 8) Mod N;
 End;
 
 { hachage (decor stable, sans changer le hasard du jeu) }
-Function Hash(X, Y, K : LongInt) : LongInt;
+Function Hash(X, Y, K : LongInt) : LongInt; Register;
 Var H : LongInt;
 Begin
   H := (X * 73856093) Xor (Y * 19349663) Xor (K * 83492791);
@@ -334,12 +364,34 @@ Begin
   Hash := H And $7FFF;
 End;
 
-Function ISqrt(N : LongInt) : LongInt;
+{ racine carree entiere (arrondie par defaut) ; de 0 a 65535 elle est lue
+  dans une table (demande 278 : les disques et les ellipses en demandent
+  une par ligne), au-dela calculee par la methode de Newton }
+Var
+  RacT : Array[0..65535] Of Byte;     { pas SqrT : ce serait Sqrt }
+
+Procedure InitSqrt;
+Var N, R : LongInt;
+Begin
+  R := 0;
+  For N := 0 To 65535 Do
+  Begin
+    While (R + 1) * (R + 1) <= N Do Inc(R);
+    RacT[N] := R;
+  End;
+End;
+
+Function ISqrt(N : LongInt) : LongInt; Register;
 Var X, Y : LongInt;
 Begin
   If N <= 0 Then
   Begin
     ISqrt := 0;
+    Exit;
+  End;
+  If N < 65536 Then
+  Begin
+    ISqrt := RacT[N];
     Exit;
   End;
   X := N;
@@ -367,12 +419,12 @@ Begin
   SinT[0] := 0; SinT[256] := 16384; SinT[512] := 0; SinT[768] := -16384;
 End;
 
-Function ISin(A : LongInt) : LongInt;
+Function ISin(A : LongInt) : LongInt; Register;
 Begin
   ISin := SinT[A And 1023];
 End;
 
-Function ICos(A : LongInt) : LongInt;
+Function ICos(A : LongInt) : LongInt; Register;
 Begin
   ICos := SinT[(A + 256) And 1023];
 End;
@@ -856,7 +908,7 @@ Var
   DarkT, LightT, WaterT, SeaT, DeepT, GlassT, SelT, BadT, GoodT, NightT : Array[0..255] Of Byte;
   ShadeT : Array[0..6, 0..255] Of Byte;
 
-Function RGB(R, G, B : LongInt) : LongInt;
+Function RGB(R, G, B : LongInt) : LongInt; Register;
 Begin
   RGB := (Clamp(R, 0, 255) Shl 16) Or (Clamp(G, 0, 255) Shl 8) Or Clamp(B, 0, 255);
 End;
@@ -870,13 +922,13 @@ Begin
   Mix := (R Shl 16) Or (G Shl 8) Or B;
 End;
 
-Function Col(R, S : LongInt) : LongInt;
+Function Col(R, S : LongInt) : LongInt; Register;
 Begin
   Col := RAMP0 + R * NSH + S;
 End;
 
 { couleur la plus proche de C dans la palette (rampes et interface) }
-Function Nearest(C : LongInt) : LongInt;
+Function Nearest(C : LongInt) : LongInt; Register;
 Var K, D, Bd, B, R, G, Bl, Dr, Dg, Db : LongInt;
 Begin
   R := (C Shr 16) And 255; G := (C Shr 8) And 255; Bl := C And 255;
@@ -974,17 +1026,21 @@ Begin
   ClX1 := 0; ClY1 := 0; ClX2 := TgtW - 1; ClY2 := TgtH - 1;
 End;
 
-Function RowA(Y : LongInt) : LongInt;
+Function RowA(Y : LongInt) : LongInt; Register;
 Begin
   If TgtFlip <> 0 Then RowA := (TgtH - 1 - Y) * TgtW Else RowA := Y * TgtW;
 End;
 
-Procedure Pix(X, Y, C : LongInt);
+Procedure Pix(X, Y, C : LongInt); Register;
 Begin
-  If (X >= ClX1) And (X <= ClX2) And (Y >= ClY1) And (Y <= ClY2) Then TgtP^[RowA(Y) + X] := C;
+  If (X >= ClX1) And (X <= ClX2) And (Y >= ClY1) And (Y <= ClY2) Then
+  Begin
+    If TgtFlip <> 0 Then Y := TgtH - 1 - Y;
+    TgtP^[Y * TgtW + X] := C;
+  End;
 End;
 
-Function GetPix(X, Y : LongInt) : LongInt;
+Function GetPix(X, Y : LongInt) : LongInt; Register;
 Begin
   If (X >= 0) And (X < TgtW) And (Y >= 0) And (Y < TgtH) Then GetPix := TgtP^[RowA(Y) + X] Else GetPix := -1;
 End;
@@ -1008,10 +1064,12 @@ Begin
   If X2 > ClX2 Then X2 := ClX2;
   If Y2 > ClY2 Then Y2 := ClY2;
   If (X2 < X1) Or (Y2 < Y1) Then Exit;
+  { une ligne : FillChar (demande 278) }
+  X := X2 - X1 + 1;
   For Y := Y1 To Y2 Do
   Begin
     B := RowA(Y);
-    For X := X1 To X2 Do TgtP^[B + X] := C;
+    FillChar(TgtP^[B + X1], X, C);
   End;
 End;
 
@@ -1154,19 +1212,32 @@ Begin
   End;
 End;
 
-{ texte (police 8 x 16 de VIOCALLS) }
+{ texte (police 8 x 16 de VIOCALLS) ; la ligne et le decoupage vertical
+  sont calcules une fois par rangee de la police (demande 278) }
 Procedure Text(X, Y : LongInt; S : String; C : LongInt);
-Var I, R, K, B : LongInt;
+Var I, R, K, B, Yr, Ra, X0, Px, G : LongInt;
 Begin
   If FontH = 0 Then Exit;
-  For I := 1 To Length(S) Do
-    For R := 0 To FontH - 1 Do
+  For R := 0 To FontH - 1 Do
+  Begin
+    Yr := Y + R;
+    If (Yr < ClY1) Or (Yr > ClY2) Then Continue;
+    Ra := RowA(Yr);
+    X0 := X;
+    For I := 1 To Length(S) Do
     Begin
-      B := Font[Ord(S[I]) * FontH + R];
+      G := Ord(S[I]) * FontH + R;
+      B := Font[G];
       If B <> 0 Then
         For K := 0 To 7 Do
-          If (B And ($80 Shr K)) <> 0 Then Pix(X + (I - 1) * 8 + K, Y + R, C);
+          If (B And ($80 Shr K)) <> 0 Then
+          Begin
+            Px := X0 + K;
+            If (Px >= ClX1) And (Px <= ClX2) Then TgtP^[Ra + Px] := C;
+          End;
+      X0 := X0 + 8;
     End;
+  End;
 End;
 
 { texte gras (double frappe) }
@@ -1306,7 +1377,7 @@ Begin
   If W > 0 Then Rect(X1, Y1, X1 + W - 1, Y2, C);
 End;
 
-Function HapCol(V : LongInt) : LongInt;
+Function HapCol(V : LongInt) : LongInt; Register;
 Begin
   If V >= 70 Then HapCol := C_GREEN Else If V >= 40 Then HapCol := C_GOLD Else HapCol := C_RED;
 End;
@@ -2344,22 +2415,22 @@ End;
 { sprite : largeur, hauteur, point d'ancrage (x, y) sur 16 bits, puis les
   points (0 transparent, 1 ombre portee) }
 
-Function SprW(S : LongInt) : LongInt;
+Function SprW(S : LongInt) : LongInt; Register;
 Begin
   SprW := PoolP^[S] + PoolP^[S + 1] * 256;
 End;
 
-Function SprH(S : LongInt) : LongInt;
+Function SprH(S : LongInt) : LongInt; Register;
 Begin
   SprH := PoolP^[S + 2] + PoolP^[S + 3] * 256;
 End;
 
-Function SprAX(S : LongInt) : LongInt;
+Function SprAX(S : LongInt) : LongInt; Register;
 Begin
   SprAX := S16(PoolP^[S + 4] + PoolP^[S + 5] * 256);
 End;
 
-Function SprAY(S : LongInt) : LongInt;
+Function SprAY(S : LongInt) : LongInt; Register;
 Begin
   SprAY := S16(PoolP^[S + 6] + PoolP^[S + 7] * 256);
 End;
@@ -2460,7 +2531,7 @@ Var
   Wl : les points sous la ligne Wl passent par SprLut2 (sous l'eau), les
   autres par SprLut ; NoSh : sans ombre portee }
 Procedure DrawSprite(S, X, Y, Flip, Dv, Wl, NoSh : LongInt);
-Var W, H, Ax, Ay, Dw, Dh, I, J, Sx, Sy, Px, Py, B, C, C2, Rb, Xa, Xb : LongInt;
+Var W, H, Ax, Ay, Dw, Dh, I, J, Sx, Sy, Px, Py, B, C, C2, Rb, Xa, Xb, Ya, Yb, Dx : LongInt;
 Begin
   If (S < 0) Or (PoolP = Nil) Then Exit;
   W := SprW(S); H := SprH(S); Ax := SprAX(S); Ay := SprAY(S);
@@ -2472,15 +2543,20 @@ Begin
   If (Px > ClX2) Or (Py > ClY2) Or (Px + Dw - 1 < ClX1) Or (Py + Dh - 1 < ClY1) Then Exit;
   Xa := MaxI(0, ClX1 - Px); Xb := MinI(Dw - 1, ClX2 - Px);
   B := S + 8;
-  For J := 0 To Dh - 1 Do
+  { demande 278 : lignes visibles seulement, adresse de la ligne source
+    calculee une fois par ligne, pas horizontal sans multiplication }
+  Ya := MaxI(0, ClY1 - Py); Yb := MinI(Dh - 1, ClY2 - Py);
+  If Flip <> 0 Then Dx := -Dv Else Dx := Dv;
+  For J := Ya To Yb Do
   Begin
     Sy := Py + J;
-    If (Sy < ClY1) Or (Sy > ClY2) Then Continue;
     Rb := RowA(Sy) + Px;
+    If Flip <> 0 Then Sx := B + J * Dv * W + (Dw - 1 - Xa) * Dv Else Sx := B + J * Dv * W + Xa * Dv;
+    Sx := Sx - Dx;
     For I := Xa To Xb Do
     Begin
-      If Flip <> 0 Then Sx := (Dw - 1 - I) * Dv Else Sx := I * Dv;
-      C := PoolP^[B + J * Dv * W + Sx];
+      Sx := Sx + Dx;
+      C := PoolP^[Sx];
       If C = 0 Then Continue;
       If C = 1 Then
       Begin
@@ -2500,13 +2576,22 @@ Begin
   End;
 End;
 
+{ tables identite : copiees par Move (demande 278 ; appele deux fois par
+  objet ou animal dessine) }
+Var
+  IdLut : Array[0..255] Of Byte;
+  IdLutOk : LongInt;
+
 Procedure LutReset;
 Var K : LongInt;
 Begin
-  For K := 0 To 255 Do
+  If IdLutOk = 0 Then
   Begin
-    SprLut[K] := K; SprLut2[K] := K;
+    For K := 0 To 255 Do IdLut[K] := K;
+    IdLutOk := 1;
   End;
+  Move(IdLut, SprLut, 256);
+  Move(IdLut, SprLut2, 256);
 End;
 
 { sprite reduit pour tenir dans une case Bw x Bh (vignettes, fiches) }
@@ -6061,28 +6146,28 @@ Var
   StPath : Array[0..MAXS - 1, 0..MAXP - 1] Of SmallInt;
 
 { case -> indice }
-Function TI(X, Z : LongInt) : LongInt;
+Function TI(X, Z : LongInt) : LongInt; Register;
 Begin
   TI := Z * MW + X;
 End;
 
-Function InMap(X, Z : LongInt) : Boolean;
+Function InMap(X, Z : LongInt) : Boolean; Register;
 Begin
   InMap := (X >= 0) And (Z >= 0) And (X < MW) And (Z < MH);
 End;
 
-Function HI(X, Z : LongInt) : LongInt;
+Function HI(X, Z : LongInt) : LongInt; Register;
 Begin
   HI := Z * (MW + 1) + X;
 End;
 
-Function IsWater(T : LongInt) : Boolean;
+Function IsWater(T : LongInt) : Boolean; Register;
 Begin
   IsWater := (T = T_FRESH) Or (T = T_SALT);
 End;
 
 { hauteur moyenne d'une case (en niveaux x 4) }
-Function TileH4(X, Z : LongInt) : LongInt;
+Function TileH4(X, Z : LongInt) : LongInt; Register;
 Begin
   If Not InMap(X, Z) Then
   Begin
@@ -6092,14 +6177,14 @@ Begin
   TileH4 := Hgt[HI(X, Z)] + Hgt[HI(X + 1, Z)] + Hgt[HI(X, Z + 1)] + Hgt[HI(X + 1, Z + 1)];
 End;
 
-Function MinH(X, Z : LongInt) : LongInt;
+Function MinH(X, Z : LongInt) : LongInt; Register;
 Begin
   MinH := MinI(MinI(Hgt[HI(X, Z)], Hgt[HI(X + 1, Z)]), MinI(Hgt[HI(X, Z + 1)], Hgt[HI(X + 1, Z + 1)]));
 End;
 
 { hauteur du sol en un point (unites FP) : interpolation des coins ;
   l'eau est plate, au niveau du coin le plus bas }
-Function GroundAt(Px, Pz : LongInt) : LongInt;
+Function GroundAt(Px, Pz : LongInt) : LongInt; Register;
 Var X, Z, Fx, Fz, H0, H1, H2, H3 : LongInt;
 Begin
   X := Px Div FP; Z := Pz Div FP;
@@ -6606,7 +6691,7 @@ Var
   PathN, PgTx, PgTz, PgObj, PgEn : LongInt;
   PathEnd : LongInt;
 
-Function Blocks(I : LongInt) : Boolean;
+Function Blocks(I : LongInt) : Boolean; Register;
 Var O : LongInt;
 Begin
   O := ObjT[I];
@@ -6649,7 +6734,7 @@ Begin
   StaffOk := True;
 End;
 
-Function Adj4Obj(X, Z, O : LongInt) : Boolean;
+Function Adj4Obj(X, Z, O : LongInt) : Boolean; Register;
 Var J, Nx, Nz : LongInt;
 Begin
   Adj4Obj := False;
@@ -6666,7 +6751,7 @@ Begin
   End;
 End;
 
-Function GoalHit(Kind, X, Z : LongInt) : Boolean;
+Function GoalHit(Kind, X, Z : LongInt) : Boolean; Register;
 Var I, J, Nx, Nz : LongInt;
 Begin
   GoalHit := False;
@@ -6721,7 +6806,7 @@ Begin
   While (Qh < Qt) And (Found < 0) Do
   Begin
     K := BfsQ[Qh]; Inc(Qh);
-    X := K Mod MW; Z := K Div MW;
+    X := K And (MW - 1); Z := K Shr 7;        { MW = 128, K >= 0 (demande 278) }
     If GoalHit(Kind, X, Z) Then
     Begin
       Found := K;
@@ -6747,7 +6832,7 @@ Begin
   BfsQ[0] := K; N := 1;
   While D > 0 Do
   Begin
-    X := K Mod MW; Z := K Div MW;
+    X := K And (MW - 1); Z := K Shr 7;        { MW = 128, K >= 0 (demande 278) }
     Cx := -1;
     For J := 0 To 3 Do
     Begin
@@ -6790,13 +6875,13 @@ Const
     'Kali', 'Simba', 'Nala', 'Zora', 'Bao', 'Tika', 'Moka', 'Rio', 'Luna', 'Pepin', 'Tango', 'Olga', 'Boris',
     'Fifi', 'Gaspard', 'Lulu', 'Nemo', 'Plume', 'Caramel', 'Hector', 'Iris', 'Jade', 'Kiwi', 'Max');
 
-Function Aquatic(Sp : LongInt) : Boolean;
+Function Aquatic(Sp : LongInt) : Boolean; Register;
 Begin
   Aquatic := SpKind[Sp] = 1;
 End;
 
 { l'animal peut-il etre sur cette case ? }
-Function AnOk(A, X, Z : LongInt) : Boolean;
+Function AnOk(A, X, Z : LongInt) : Boolean; Register;
 Var I, Sp : LongInt;
 Begin
   AnOk := False;
@@ -6854,7 +6939,7 @@ Begin
 End;
 
 { nombre d'animaux d'une espece dans un enclos }
-Function CountSp(E, Sp : LongInt) : LongInt;
+Function CountSp(E, Sp : LongInt) : LongInt; Register;
 Var A, N : LongInt;
 Begin
   N := 0;
@@ -6863,7 +6948,7 @@ Begin
   CountSp := N;
 End;
 
-Function CountIn(E : LongInt) : LongInt;
+Function CountIn(E : LongInt) : LongInt; Register;
 Var A, N : LongInt;
 Begin
   N := 0;
@@ -6956,7 +7041,7 @@ Begin
   AnTx[A] := AnX[A]; AnTz[A] := AnZ[A];
 End;
 
-Function AnSpeed(A : LongInt) : LongInt;
+Function AnSpeed(A : LongInt) : LongInt; Register;
 Var Sp, V : LongInt;
 Begin
   Sp := AnSp[A];
@@ -7138,7 +7223,7 @@ Begin
     End;
 End;
 
-Function AnimalNear(Tx, Tz, R : LongInt) : LongInt;
+Function AnimalNear(Tx, Tz, R : LongInt) : LongInt; Register;
 Var A, Best, D, Bd : LongInt;
 Begin
   Best := -1; Bd := R * R * FP * FP;
@@ -7154,7 +7239,7 @@ Begin
 End;
 
 { le visiteur veut un service : quel objet ? }
-Function ViNeed(V : LongInt) : LongInt;
+Function ViNeed(V : LongInt) : LongInt; Register;
 Begin
   ViNeed := -1;
   If ViLoo[V] > 75 Then ViNeed := O_TOILET
@@ -8069,7 +8154,7 @@ Begin
 End;
 
 { hauteur (niveaux) d'un coin affiche }
-Function CornerH(A, B : LongInt) : LongInt;
+Function CornerH(A, B : LongInt) : LongInt; Register;
 Var X, Z : LongInt;
 Begin
   Case Rot Of
@@ -8084,17 +8169,17 @@ Begin
 End;
 
 { hauteur en points d'un nombre de niveaux (FP) }
-Function HPx(HFp : LongInt) : LongInt;
+Function HPx(HFp : LongInt) : LongInt; Register;
 Begin
   HPx := (HFp * TW * 13) Div (64 * FP);
 End;
 
-Function ScrX(Da, Db : LongInt) : LongInt;
+Function ScrX(Da, Db : LongInt) : LongInt; Register;
 Begin
   ScrX := ((Da - Db + 300 * FP) * TW) Div (2 * FP) - 150 * TW - OffX;
 End;
 
-Function ScrY(Da, Db, HFp : LongInt) : LongInt;
+Function ScrY(Da, Db, HFp : LongInt) : LongInt; Register;
 Begin
   ScrY := ((Da + Db) * TW) Div (4 * FP) - HPx(HFp) - OffY;
 End;
@@ -8177,7 +8262,7 @@ Var
   TexTer, TexSh, TexWin : LongInt;
 
 { couleur d'un point du sol (Ax, Ay : coordonnees absolues) }
-Function TexCol(Ax, Ay : LongInt) : LongInt;
+Function TexCol(Ax, Ay : LongInt) : LongInt; Register;
 Var N, S, R, U, V, Q : LongInt;
 Begin
   N := Hash(Ax, Ay, 7);
@@ -8339,7 +8424,7 @@ Begin
   TexTri(X1, Y1, X3, Y3, X4, Y4);
 End;
 
-Function IsPathT(A, B : LongInt) : Boolean;
+Function IsPathT(A, B : LongInt) : Boolean; Register;
 Var X, Z : LongInt;
 Begin
   If (A < 0) Or (B < 0) Or (A >= MW) Or (B >= MH) Then
@@ -8351,7 +8436,7 @@ Begin
   IsPathT := Ter[TI(X, Z)] = T_PATH;
 End;
 
-Function IsWaterT(A, B : LongInt) : Boolean;
+Function IsWaterT(A, B : LongInt) : Boolean; Register;
 Var X, Z : LongInt;
 Begin
   If (A < 0) Or (B < 0) Or (A >= MW) Or (B >= MH) Then
@@ -8486,7 +8571,7 @@ End;
 { ---- entites ---- }
 
 { direction affichee (0..4) et miroir pour un angle du monde (0..1023) }
-Procedure DirOf(Ang : LongInt; Var D, Flip : LongInt);
+Procedure DirOf(Ang : LongInt; Var D, Flip : LongInt); Register;
 Var H, C : LongInt;
 Begin
   H := (Ang + 256 * Rot) And 1023;
@@ -8607,10 +8692,8 @@ Begin
 End;
 
 Procedure WaterLut(Salt : Boolean);
-Var K : LongInt;
 Begin
-  For K := 0 To 255 Do
-    If Salt Then SprLut2[K] := SeaT[K] Else SprLut2[K] := WaterT[K];
+  If Salt Then Move(SeaT, SprLut2, 256) Else Move(WaterT, SprLut2, 256);
 End;
 
 { dessin d'un animal }
@@ -8646,8 +8729,7 @@ Begin
   Begin
     Ring(Sx, Sy, 10 Div Dvv + TW Div 4, C_YELLOW);
   End;
-  If AnSick[A] <> 0 Then
-    For K := 0 To 255 Do SprLut[K] := GoodT[K];
+  If AnSick[A] <> 0 Then Move(GoodT, SprLut, 256);
   If S < 0 Then
   Begin
     Placeholder(Sx, Sy, MaxI(3, SpSc[Sp] * TW Div 400 Div Dvv), Col(R_TAWNY, 4));
@@ -8832,7 +8914,7 @@ Begin
   S := FeSprite(T, G, Zi, False);
   LutReset;
   If Cond < 35 Then
-    For K := 0 To 255 Do SprLut[K] := DarkT[K];
+    Move(DarkT, SprLut, 256);                       { demande 278 }
   If S >= 0 Then DrawSprite(S, Sx, Sy, Fl, Dv, 30000, 0)
   Else
   Begin
@@ -8874,10 +8956,8 @@ Begin
   End;
   S := ObSprite(O, Zi, C, False);
   LutReset;
-  If Lut = 1 Then
-    For K := 0 To 255 Do SprLut[K] := GoodT[K]
-  Else If Lut = 2 Then
-    For K := 0 To 255 Do SprLut[K] := BadT[K];
+  If Lut = 1 Then Move(GoodT, SprLut, 256)
+  Else If Lut = 2 Then Move(BadT, SprLut, 256);
   If S >= 0 Then DrawSprite(S, Sx, Sy, Fl, Dv, 30000, 0)
   Else
   Begin
@@ -8967,7 +9047,7 @@ Begin
   Target(Fb, FbW, CH, 1);
   SetClip(0, 0, VW - 1, VH - 1);
   { listes d'entites par case }
-  For I := 0 To MN - 1 Do TileHd[I] := -1;
+  FillChar(TileHd, SizeOf(TileHd), $FF);        { -1 partout (demande 278) }
   For K := 0 To NAn - 1 Do LinkEnt(K, AnX[K], AnZ[K]);
   For K := 0 To NVi - 1 Do LinkEnt(EL_VIS + K, ViX[K], ViZ[K]);
   For K := 0 To NSt - 1 Do LinkEnt(EL_STAFF + K, StX[K], StZ[K]);
@@ -9273,7 +9353,7 @@ Begin
   Begin
     K := RowA(Y0 + B) + X0;
     If (Y0 + B < 0) Or (Y0 + B >= CH) Then Continue;
-    For A := 0 To MW - 1 Do TgtP^[K + A] := MiniImg[B * MW + A];
+    Move(MiniImg[B * MW], TgtP^[K], MW);           { une ligne (demande 278) }
   End;
   { personnes }
   For K := 0 To NVi - 1 Do
@@ -13267,18 +13347,172 @@ Begin
   For K := 0 To 256 * FontH - 1 Do Font[K] := RdB(P + K);
 End;
 
+
+{ ==================================================================== }
+{ Mesure (/BENCH) : resultats sur COM1                                  }
+{ ==================================================================== }
+{ Sans fenetre ni attente : une partie de la carte "Petit zoo de
+  campagne" se construit seule (/AUTO, graine fixe), puis le programme
+  rend toutes les images 3D demandees, redessine plusieurs fois le sol
+  (quatre orientations) et fait N images de jeu (un pas de simulation et
+  un dessin complet de la fenetre par image, au zoom moyen puis au gros
+  zoom). Il ecrit le temps de chaque partie et une empreinte de chaque
+  resultat (carte, images, sol), pour comparer deux versions du
+  programme : les empreintes doivent etre les memes. }
+
 Var
-  Flg, ScW, ScH, FrW, FrH, M, K, E, X, Y, MapArg, FreeArg : LongInt;
+  BnSum : LongInt;
+
+Function FbSum : LongInt;
+Var I, S : LongInt;
+Begin
+  S := 0;
+  For I := 0 To (FbW * CH) Div 4 - 1 Do S := S * 31 + FbL^[I];
+  FbSum := S;
+End;
+
+Function BgSum : LongInt;
+Var I, S : LongInt;
+Begin
+  S := 0;
+  For I := 0 To FbW * CH - 1 Do S := S * 31 + Bg^[I];
+  BgSum := S;
+End;
+
+Function HexL(V : LongInt) : String;
+Const Hx : String[16] = '0123456789ABCDEF';
+Var S : String; K : LongInt;
+Begin
+  S := '';
+  For K := 7 DownTo 0 Do S := S + Hx[((V Shr (K * 4)) And 15) + 1];
+  HexL := S;
+End;
+
+{ rend toutes les images 3D en attente ; rend le temps pris }
+Function BnPump : LongInt;
+Var T : LongInt;
+Begin
+  T := NowMs;
+  While RqN > 0 Do PumpCache(100000000);
+  BnPump := NowMs - T;
+End;
+
+{ une image : un pas de simulation, le dessin de la fenetre }
+Procedure BnFrame(Var TSim, TView, TPanel, TSpr : LongInt);
+Var T : LongInt;
+Begin
+  T := NowMs;
+  GameStep;
+  TSim := TSim + NowMs - T;
+  T := NowMs;
+  CamFix;
+  RenderView;
+  TView := TView + NowMs - T;
+  T := NowMs;
+  DrawOverlay;
+  DrawPalette;
+  DrawStatus;
+  Inc(Frames);
+  TPanel := TPanel + NowMs - T;
+  BnSum := BnSum * 7 + FbSum;
+  TSpr := TSpr + BnPump;
+End;
+
+Procedure RunBench(N : LongInt);
+Var K, T0, T, TSim, TView, TPanel, TSpr, TAll, NImg : LongInt; PvTmp : Pointer;
+Begin
+  TAll := NowMs;
+  Log('ZOO /BENCH : mesure de Mon Zoo (graine ' + IStr(Seed) + ', ' + IStr(N) + ' images)');
+  LoadFont;
+  InitRender;
+  PvTmp := MemGet(MaxVW * MaxVH); Fb := PvTmp; FbL := PvTmp;
+  Bg := MemGet(MaxVW * MaxVH);
+  If (Fb = Nil) Or (Bg = Nil) Or (PoolP = Nil) Then
+  Begin
+    Log('ZOO /BENCH : memoire insuffisante');
+    Exit;
+  End;
+  Resize(CWant, CHWant);
+  SetZoom(1);
+  CacheReset;
+  { 1. simulation : le zoo se construit seul }
+  NewGame(1, 0);
+  AutoAll := 1;
+  ScanEnclosures;
+  T := NowMs;
+  For K := 1 To 1500 Do
+  Begin
+    PlayerStep;
+    GameStep;
+    AutoStep;
+  End;
+  T := NowMs - T;
+  AutoAll := 0;
+  Log('BENCH SIM 1500 pas : ' + IStr(T) + ' ms (' + IStr(NAn) + ' animaux, ' + IStr(NVi) + ' visiteurs, ' +
+      IStr(NSt) + ' employes) carte ' + HexL(MapSum));
+  { 2. images 3D de la vue de depart }
+  T := 0; NImg := RqDone;
+  For K := 1 To 4 Do
+  Begin
+    CamFix;
+    RenderView;
+    T := T + BnPump;
+  End;
+  Log('BENCH SPRITES : ' + IStr(T) + ' ms (' + IStr(RqDone - NImg) + ' images rendues)');
+  { 3. sol : quatre orientations, trois fois }
+  T := NowMs; BnSum := 0;
+  For K := 0 To 11 Do
+  Begin
+    Rot := K And 3;
+    CamFix;
+    RenderBg;
+    BnSum := BnSum * 7 + BgSum;
+  End;
+  T := NowMs - T;
+  Rot := 0; NeedBg := 1;
+  Log('BENCH SOL 12 dessins : ' + IStr(T) + ' ms empreinte ' + HexL(BnSum));
+  { 4. images de jeu, zoom moyen puis gros zoom }
+  For K := 0 To 3 Do
+  Begin
+    Rot := K; NeedBg := 1;
+    CamFix;
+    RenderView;
+    Dummy := BnPump;
+  End;
+  Rot := 0; NeedBg := 1;
+  TSim := 0; TView := 0; TPanel := 0; TSpr := 0; BnSum := 0;
+  T0 := NowMs;
+  For K := 1 To N Do
+  Begin
+    If K = N Div 2 + 1 Then SetZoom(2);
+    If (K Mod 25) = 0 Then
+    Begin
+      Rot := (K Div 25) And 3; NeedBg := 1;
+    End;
+    BnFrame(TSim, TView, TPanel, TSpr);
+  End;
+  T0 := NowMs - T0;
+  Log('BENCH IMAGES ' + IStr(N) + ' : ' + IStr(T0 - TSpr) + ' ms hors images 3D (simulation ' + IStr(TSim) +
+      ', vue ' + IStr(TView) + ', palette et barre ' + IStr(TPanel) + ', images 3D ' + IStr(TSpr) + ') empreinte ' + HexL(BnSum));
+  SetZoom(1);
+  Log('BENCH carte finale ' + HexL(MapSum) + ', ' + IStr(NAn) + ' animaux, ' + IStr(NVi) + ' visiteurs');
+  Log('ZOO /BENCH : total ' + IStr(NowMs - TAll) + ' ms');
+End;
+
+Var
+  Flg, ScW, ScH, FrW, FrH, M, K, E, X, Y, MapArg, FreeArg, BenchN : LongInt;
   DTim : Array[0..15] Of Byte;
   Rc : Array[0..3] Of LongInt;
   S : String;
   PvTmp : Pointer;
+  SeedArg : Boolean;
 
 BEGIN
   For K := 0 To 15 Do DTim[K] := 0;
   Dummy := DosGetDateTime(LongInt(@DTim));
   Seed := DTim[0] * 3600 + DTim[1] * 60 + DTim[2] + DTim[3] * 7919;
   Client := 0; Frame := 0; Fb := Nil; Bg := Nil; FbL := Nil; PrvL := Nil; PrvOk := 0;
+  IdLutOk := 0;
   SoundOn := 1; TestMode := 0; Modal := 0; AutoAll := 0; MenuUp := 0; MenuStale := 0; WasActive := 1;
   FpsV := 0; FpsN := 0; FpsT := 0;
   CW := CWant; CH := CHWant; FontH := 0; GmId := -1; GmMod := 0; FnGmStart := 0; FnGmEnd := 0; FnGmAward := 0;
@@ -13286,27 +13520,45 @@ BEGIN
   PadOk := 0; GpMod := 0; PadUse := 0; PadVib := 1; PadIdx := 0; PadConn := 0; PadPrev := 0; RumbleT := 0;
   Speed := 1; ShowMap := 1; ShowGrid := 0; HideFence := 0; HideObj := 0; EdgeOn := 1; MusicOn := 0;
   Rot := 0; Tool := CT_INFO; HelpS := ''; DlgK := DK_NONE; ViewOn := -1; FollowA := -1; RDrag := 0; LDown := 0;
-  MapArg := 0; FreeArg := 0; BfsGen := 0; NewMap := 0; NewMode := 0; CacheGen := 0;
+  MapArg := 0; FreeArg := 0; BenchN := 0; SeedArg := False; BfsGen := 0; NewMap := 0; NewMode := 0; CacheGen := 0;
   For K := 0 To 3 Do KeyT[K] := 0;
   For K := 1 To ParamCount Do
   Begin
     S := ParamStr(K);
     For E := 1 To Length(S) Do S[E] := UpCase(S[E]);
-    If (Length(S) > 6) And (Copy(S, 1, 6) = '/SEED:') Then Val(Copy(S, 7, 20), Seed, E);
+    If (Length(S) > 6) And (Copy(S, 1, 6) = '/SEED:') Then
+    Begin
+      Val(Copy(S, 7, 20), Seed, E);
+      SeedArg := True;
+    End;
     If (Length(S) > 5) And (Copy(S, 1, 5) = '/MAP:') Then Val(Copy(S, 6, 20), MapArg, E);
     If S = '/LIBRE' Then FreeArg := 1;
     If S = '/AUTO' Then AutoAll := 1;
     If S = '/NOSOUND' Then SoundOn := 0;
     If S = '/TEST' Then TestMode := 1;
+    If S = '/BENCH' Then BenchN := 200;
+    If (Length(S) > 7) And (Copy(S, 1, 7) = '/BENCH:') Then
+    Begin
+      Val(Copy(S, 8, 20), BenchN, E);
+      If (E <> 0) Or (BenchN < 2) Then BenchN := 200;
+    End;
   End;
   MapArg := Clamp(MapArg, 0, NMAP - 1);
   InitSin;
+  InitSqrt;
   InitPal;
   LutReset;
   If TestMode <> 0 Then
   Begin
     SoundOn := 0;
     RunTests;
+    Halt(0);
+  End;
+  If BenchN > 0 Then
+  Begin
+    SoundOn := 0;
+    If Not SeedArg Then Seed := 12345;
+    RunBench(BenchN);
     Halt(0);
   End;
   GmLoad;

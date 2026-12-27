@@ -248,6 +248,21 @@ En paramètres : <code>VOITURE [/VOITURE:n] [/KM:n] [/SEED:n] [/AUTO] [/NOSOUND]
 
 <img width="640" height="480" alt="Le dossier Loisirs du bureau avec Test de conduite (icône d'un volant)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VOITURE6.png" />
 
+<b>Nouveau (demande 278) : optimisations.</b> VOITURE.PAS est compilé avec la directive <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> d'OS2PC et 33 petites routines portent la directive <code>Register</code> (<code>MinI</code>, <code>MaxI</code>, <code>Clamp</code>, <code>Rnd</code>, <code>ISin</code>, <code>ICos</code>, <code>ISqrt</code>, <code>RGB</code>, <code>Mix</code>, <code>RowA</code>, <code>Pix</code>, <code>GetPix</code>, <code>SegOfZ</code>, <code>RoadY</code>, <code>DZ</code>, <code>GX</code>, <code>GY</code>, <code>GAng</code>, <code>TorqueAt</code>, <code>WheelRpm</code>...). Algorithmes, sans rien changer à l'image : racine carrée entière lue dans une table de 64 Ko (disques des cadrans et du volant) ; chaque ligne de la route est remplie une seule fois, bande par bande (herbe, bas-côté, bordure, route), au lieu de quatre remplissages superposés ; le rétroviseur calcule la colonne du panorama une fois par colonne et non une fois par point ; le texte est dessiné rangée par rangée ; les anneaux chromés des cadrans sortent leurs carrés des boucles. Le paramètre <code>/BENCH:n</code> (le <code>/BENCH</code> seul mesure toujours la cadence dans la fenêtre) fait conduire l'ordinateur sans fenêtre pendant n images (graine 12345 sauf <code>/SEED:n</code>) et écrit sur COM1 le temps de la simulation, de la vue avant, de l'habitacle, du rétroviseur et du tableau de bord, puis la distance, la vitesse et une empreinte de l'image. Mesures dans QEMU (<code>-icount shift=1</code>, médiane de 3 tours, ancien et nouvel EXE dans le même système) :
+<table>
+	<tr><th>VOITURE /BENCH:1500</th><th>Avant</th><th>Après</th></tr>
+	<tr><td>Vue avant (route, paysage, circulation)</td><td>10 630 ms</td><td>6 130 ms (−42 %)</td></tr>
+	<tr><td>Tableau de bord (cadrans, volant, afficheurs)</td><td>7 160 ms</td><td>3 660 ms (−49 %)</td></tr>
+	<tr><td>Rétroviseur</td><td>1 600 ms</td><td>980 ms (−39 %)</td></tr>
+	<tr><td>Habitacle</td><td>400 ms</td><td>290 ms</td></tr>
+	<tr><td>Simulation</td><td>200 ms</td><td>80 ms</td></tr>
+	<tr><td>1 500 images</td><td>20 060 ms</td><td>11 070 ms (−45 %)</td></tr>
+	<tr><td>Total (préparation comprise)</td><td>25 590 ms</td><td>14 510 ms (−43 %)</td></tr>
+</table>
+L'empreinte est la même (<code>534953A9</code>, 2,3 km, 161 km/h, aucun accident). VOITURE.EXE passe de 275 456 à 236 544 octets (mode <code>/BENCH:n</code> compris ; 271 360 octets avant la demande). Dans la fenêtre, la recopie par <code>GpiDrawBits</code> reste la plus grosse part du temps de chaque image.
+
+<img width="640" height="480" alt="OS2-Zero : Test de conduite, démonstration (l'ordinateur conduit la Vento GT) avec la version optimisée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VOITURE7.png" />
+
 ## Loisirs : Flight, simulateur de vol (APPS/FLIGHT.PAS)
 
 
