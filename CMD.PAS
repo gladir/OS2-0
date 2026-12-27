@@ -39,6 +39,13 @@ Uses Crt,DOS;
    UNALIAS     supprimer des alias
    HISTORY     historique des commandes (fleches haut et bas), comme 4DOS
                (demande 234) : /A, /F, /P, /R
+   DESCRIBE    description des fichiers (DESCRIPT.ION), comme 4DOS
+               (demande 294) ; DIR l'affiche a droite de la date
+   COLOR       couleurs du texte et du fond, comme 4DOS (demande 295) ;
+               aussi COLOR 1F (style de Windows)
+   BEEP        son du haut-parleur du PC, comme 4DOS (demande 296)
+   CTTY        console de l'interpreteur sur COM1 (CTTY COM1) ou retour a
+               l'ecran (CTTY CON) (demande 297)
   FOR %%v IN (groupe) DO commande : le groupe est une liste de mots
   (separes par des espaces, des virgules ou des points-virgules) ; un mot
   avec * ou ? donne les fichiers qui lui correspondent (avec le chemin
@@ -65,14 +72,15 @@ Uses Crt,DOS;
   %ERRORLEVEL% (s'il n'y a pas de variable de ce nom) est le code de
   retour du dernier programme, lu au moment ou la commande s'execute. }
 Const
- CommandList:Array[0..51]of String[11]=(
+ CommandList:Array[0..54]of String[11]=(
   'BREAK','CALL','CD','CHCP','CHDIR','CLS','COPY','CTTY','DEL','DELETE',
   'DIR','ECHO','ERA','ERASE','EXIT','FOR','HELP','IF','LOADHIGH','MD','MKDIR',
   'PATH','PAUSE','PROMPT','RD','REM','REN','RENAME','RMDIR','SET',
   'SHIFT','TIME','TRUENAME','TYPE','VER','VERIFY','VOL','DATE',
   'CODEPAGE','DETACH','DPATH','DUMPPROCESS','ENDLOCAL','EXTPROC','SETLOCAL',
   'GOTO','LIBPATH','LH','TRACE',
-  'ALIAS','UNALIAS','HISTORY'
+  'ALIAS','UNALIAS','HISTORY',
+  'DESCRIBE','COLOR','BEEP'
  );
 
 { Demande 236 : ensembles de caracteres en constantes typees. OS2PC
@@ -158,6 +166,9 @@ Var
  CmdRows:Byte;         { lignes de l'ecran (Hi(WindMax)+1 au depart) : bas de la
                         fenetre de defilement ; Hi(WindMax) apres Window() est
                         numerote a partir de 0 et ne doit pas servir de Y2 }
+ CmdAttr:Byte;         { demande 295 : couleur choisie par COLOR (attribut du
+                        texte, $07 gris sur noir au depart) ; remise par
+                        HomeMessage, HelpLine et l'invite }
 
 Function PadRight(S:String;Space:Byte):String;
 Var
@@ -342,6 +353,7 @@ Function GetErrorMessage(Code:Word):String;Begin
   15:GetErrorMessage:='Num‚ro de disque invalide';
   16:GetErrorMessage:='Impossible de supprimer le r‚pertoire';
   17:GetErrorMessage:='Impossible de renommer sur plusieurs volumes';
+  19:GetErrorMessage:='Disque prot'#130'g'#130' en '#130'criture';
   100:GetErrorMessage:='Erreur de lecture … partir du disque';
   101:GetErrorMessage:='Erreur d''ecriture sur le disque';
   102:GetErrorMessage:='Fichier non attribue';
@@ -746,6 +758,18 @@ Function ScrollTop:Byte;Begin
  {$ENDIF}
 End;
 
+{ demande 295 : attribut A pour le texte ecrit ensuite et l'effacement
+  (ClrScr, ClrEol). TextColor et TextBackground d'OS2PC ne gardent pas
+  le bit 7 (clignotement ou fond intense) : TextAttr est pose en entier,
+  puis TextColor le passe a la console (SetConsoleTextAttribute ; le
+  noyau envoie la sequence ANSI au terminal, console serie ou SSH). }
+Procedure ApplyAttr(A:Byte);Begin
+ TextAttr:=A;
+ {$IFDEF OS2PC}
+  TextColor(A and 15);
+ {$ENDIF}
+End;
+
 Procedure HomeMessage;Begin
  Window(1,1,Lo(WindMax)+1,CmdRows);
  TextBackground(0);
@@ -758,8 +782,7 @@ Procedure HomeMessage;Begin
  GotoXY(63,1);
  Write('Type HELP = aide');
  Window(1,ScrollTop,Lo(WindMax)+1,CmdRows);
- TextBackground(0);
- TextColor(7);
+ ApplyAttr(CmdAttr);
  WriteLn;
  WriteLn('Operating System/2 Command Interpreter');
  WriteLn;
@@ -781,8 +804,7 @@ Begin
  GotoXY(63,1);
  Write('Type HELP = aide');
  Window(1,ScrollTop,Lo(WindMax)+1,R);
- TextBackground(0);
- TextColor(7);
+ ApplyAttr(CmdAttr);
  GotoXY(X,Y);
 End;
 
@@ -796,6 +818,8 @@ Var
  Y,M,D,W,H,Mi,Sc,Cs:Word;
 Begin
  If Not(Echo)Then Exit;
+  { demande 295 : un programme lance a pu changer la couleur de la console }
+ If CmdAttr<>$07 Then ApplyAttr(CmdAttr);
  P:=GetEnv('PROMPT');
  If P=''Then P:='[$P]';
  S:='';
@@ -1082,6 +1106,234 @@ Begin
  End;
 End;
 
+{ ---------------------------------------------------------------------
+  Descriptions des fichiers (demande 294 : DESCRIBE de 4DOS)
+  Comme 4DOS, la description d'un fichier est gardee dans le fichier
+  cache DESCRIPT.ION de son repertoire, une ligne par fichier :
+  "NOM description" (le nom entre guillemets s'il contient des espaces).
+  DESCRIBE les cree, les change et les supprime ; DIR les affiche a
+  droite de la date ; COPY recopie la description avec le fichier, REN
+  la fait suivre au nouveau nom et DEL (ERASE) la retire. Quand la
+  derniere description d'un repertoire est retiree, DESCRIPT.ION est
+  efface. Les lignes d'un DESCRIPT.ION sont lues sur le tas (DescL, une
+  chaine par ligne, majuscules et minuscules confondues pour les noms) ;
+  une seule liste a la fois, celle du repertoire DescDir. Ces routines
+  n'appellent pas FindFirst : elles peuvent servir pendant une recherche
+  (le runtime d'OS2PC n'en fait qu'une a la fois).
+  --------------------------------------------------------------------- }
+Const
+ DescMax=1024;         { lignes d'un DESCRIPT.ION gardees }
+ DescLen=200;          { longueur maximale d'une description }
+ DescFName='DESCRIPT.ION';
+Type
+ PDescLine=^String;
+Var
+ DescN:LongInt;
+ DescL:Array[1..DescMax]of PDescLine;
+ DescDir:String;       { repertoire de la liste (complet, \ final, majuscules) }
+ DescDirty:Boolean;    { liste changee depuis la lecture }
+
+Procedure DescFree;
+Var
+ K:LongInt;
+Begin
+ For K:=1 to DescN do FreeMem(DescL[K],Length(DescL[K]^)+1);
+ DescN:=0;DescDir:='';DescDirty:=False;
+End;
+
+{ repertoire complet du fichier Path (avec \ final, en majuscules) }
+Function DescDirOf(Const Path:String):String;Begin
+ DescDirOf:=StrToUpper(DirPart(FExpand(Path)));
+End;
+
+{ nom du fichier de Path (sans le repertoire) }
+Function DescBase(Const Path:String):String;Begin
+ DescBase:=Copy(Path,Length(DirPart(Path))+1,255);
+End;
+
+{ nom d'une ligne de DESCRIPT.ION (entre guillemets ou jusqu'a l'espace)
+  et, dans Rest, sa description }
+Function DescLineName(Const L:String;Var Rest:String):String;
+Var
+ K:LongInt;
+Begin
+ K:=1;
+ If(L<>'')and(L[1]='"')Then Begin
+  K:=2;
+  While(K<=Length(L))and(L[K]<>'"')do Inc(K);
+  DescLineName:=Copy(L,2,K-2);
+  Inc(K);
+ End
+  Else
+ Begin
+  While(K<=Length(L))and Not(L[K]in CsBlank)do Inc(K);
+  DescLineName:=Copy(L,1,K-1);
+ End;
+ While(K<=Length(L))and(L[K]in CsBlank)do Inc(K);
+ Rest:=Copy(L,K,255);
+End;
+
+{ lire le DESCRIPT.ION du repertoire Dir (forme de DescDirOf) ; liste
+  vide s'il n'existe pas }
+Procedure DescLoad(Const Dir:String);
+Var
+ F:Text;
+ L:String;
+ E:Integer;
+Begin
+ DescFree;
+ DescDir:=Dir;
+ Assign(F,Dir+DescFName);
+ {$I-}Reset(F);{$I+}
+ E:=IoResult;
+ If E<>0Then Exit;
+ {$I-}
+ While Not EOF(F)and(DescN<DescMax)do Begin
+  ReadLn(F,L);
+  If IoResult<>0Then Break;
+  L:=TrimR(L);
+  If L<>''Then Begin
+   Inc(DescN);
+   GetMem(DescL[DescN],Length(L)+1);
+   DescL[DescN]^:=L;
+  End;
+ End;
+ Close(F);
+ {$I+}
+ If IoResult<>0Then;
+End;
+
+{ ligne du fichier Name dans la liste (0 : aucune) }
+Function DescFind(Const Name:String):LongInt;
+Var
+ K:LongInt;
+ U,R:String;
+Begin
+ DescFind:=0;
+ U:=StrToUpper(Name);
+ For K:=1 to DescN do
+  If StrToUpper(DescLineName(DescL[K]^,R))=U Then Begin
+   DescFind:=K;
+   Exit;
+  End;
+End;
+
+Function DescGet(Const Name:String):String;
+Var
+ K:LongInt;
+ R:String;
+Begin
+ DescGet:='';
+ K:=DescFind(Name);
+ If K>0Then Begin
+  DescLineName(DescL[K]^,R);
+  DescGet:=R;
+ End;
+End;
+
+{ description Text du fichier Name dans la liste (Text vide : retiree) }
+Procedure DescPut(Const Name,Text:String);
+Var
+ K,I:LongInt;
+ L:String;
+Begin
+ K:=DescFind(Name);
+ If Text=''Then Begin
+  If K>0Then Begin
+   FreeMem(DescL[K],Length(DescL[K]^)+1);
+   For I:=K to DescN-1 do DescL[I]:=DescL[I+1];
+   Dec(DescN);
+   DescDirty:=True;
+  End;
+  Exit;
+ End;
+ If Pos(' ',Name)>0Then L:='"'+Name+'" '
+                   Else L:=Name+' ';
+ L:=L+Copy(Text,1,DescLen);
+ If K>0Then FreeMem(DescL[K],Length(DescL[K]^)+1)
+  Else
+ Begin
+  If DescN>=DescMax Then Exit;
+  Inc(DescN);
+  K:=DescN;
+ End;
+ GetMem(DescL[K],Length(L)+1);
+ DescL[K]^:=L;
+ DescDirty:=True;
+End;
+
+{ ecrire la liste dans le DESCRIPT.ION de DescDir (cache) ; liste vide :
+  le fichier est efface. Rend le code d'erreur (0 : reussi). }
+Function DescSave:Integer;
+Var
+ F:Text;
+ K:LongInt;
+ E:Integer;
+Begin
+ DescSave:=0;
+ If DescDir=''Then Exit;
+ Assign(F,DescDir+DescFName);
+  { un fichier cache ou en lecture seule ne se remplace pas partout }
+ SetFAttr(F,0);
+ If DescN=0Then Begin
+  {$I-}Erase(F);{$I+}
+  E:=IoResult;
+  If(E=2)or(E=3)Then E:=0;
+  DescSave:=E;
+  DescDirty:=False;
+  Exit;
+ End;
+ {$I-}Rewrite(F);{$I+}
+ E:=IoResult;
+  { la disquette A: (lecture seule) refuse la creation par "fichier
+    introuvable" : le message dit alors que le disque est protege }
+ If E=2Then E:=19;
+ If E<>0Then Begin
+  DescSave:=E;
+  Exit;
+ End;
+ {$I-}
+ For K:=1 to DescN do If E=0Then Begin
+  WriteLn(F,DescL[K]^);
+  E:=IoResult;
+ End;
+ Close(F);
+ If E=0Then E:=IoResult
+       Else If IoResult<>0Then;
+ {$I+}
+ SetFAttr(F,Hidden);
+ DescSave:=E;
+ DescDirty:=False;
+End;
+
+{ description du fichier Path ('' : aucune) }
+Function DescOfFile(Const Path:String):String;Begin
+ DescLoad(DescDirOf(Path));
+ DescOfFile:=DescGet(DescBase(Path));
+End;
+
+{ changer (Text vide : retirer) la description du fichier Path ; rend le
+  code d'erreur de l'ecriture de DESCRIPT.ION (0 : reussi ou rien a
+  changer) }
+Function DescSetFile(Const Path,Text:String):Integer;Begin
+ DescLoad(DescDirOf(Path));
+ DescPut(DescBase(Path),Text);
+ If DescDirty Then DescSetFile:=DescSave
+              Else DescSetFile:=0;
+End;
+
+{ COPY et REN : la description de Src va a Dst (Move : retiree de Src) ;
+  les erreurs sont ignorees (volume en lecture seule...) }
+Procedure DescFollow(Const Src,Dst:String;Move:Boolean);
+Var
+ D:String;
+Begin
+ D:=DescOfFile(Src);
+ If D=''Then Exit;
+ If(Move)Then If DescSetFile(Src,'')<>0Then;
+ If DescSetFile(Dst,D)<>0Then;
+End;
+
 Procedure CopyCommand;
 Var
  P:Byte;
@@ -1151,7 +1403,9 @@ Begin
    TDir:=IsDirPath(Target);
    FindFirst(Source,ReadOnly+Archive+Hidden+SysFile,Info);
    While DosError=0do Begin
-    If(Info.Attr and Directory)=0Then Begin
+     { demande 294 : DESCRIPT.ION n'est pas copie en bloc : la description
+       de chaque fichier copie le suit (DescFollow) }
+    If((Info.Attr and Directory)=0)and(StrToUpper(Info.Name)<>DescFName)Then Begin
      If TDir Then Begin
       If Target[Length(Target)]='\'Then T:=Target+Info.Name
                                     Else T:=Target+'\'+Info.Name;
@@ -1159,7 +1413,10 @@ Begin
       Else
      T:=Target;
      WriteLn(DirPart(Source)+Info.Name);
-     If CopyFile(DirPart(Source)+Info.Name,T,ShowProgression)Then Inc(N);
+     If CopyFile(DirPart(Source)+Info.Name,T,ShowProgression)Then Begin
+      Inc(N);
+      DescFollow(DirPart(Source)+Info.Name,T,False);
+     End;
     End;
     FindNext(Info);
    End;
@@ -1174,15 +1431,17 @@ Begin
     If Target[Length(Target)]='\'Then Target:=Target+T
                                   Else Target:=Target+'\'+T;
    End;
-   If CopyFile(Source,Target,ShowProgression)Then WriteLn('1 fichier copie')
-                                             Else WriteLn('Echec de copie de fichier');
+   If CopyFile(Source,Target,ShowProgression)Then Begin
+    DescFollow(Source,Target,False);
+    WriteLn('1 fichier copie');
+   End
+    Else
+   WriteLn('Echec de copie de fichier');
   End;
  End;
 End;
 
-Procedure CTTYCommand;Begin
- WriteLn('Cette commande n''est pas mise en oeuvre');
-End;
+Procedure CTTYCommand;Forward;   { demande 297 : plus bas, avec DESCRIBE }
 
 Procedure DateCommand;
 Var
@@ -1239,8 +1498,13 @@ Begin
   Erase(F);
   {$I+}
   Err:=IoResult;
-  If Err=0Then WriteLn('1 fichier de supprime')
-          Else WriteLn(GetErrorMessage(Err));
+  If Err=0Then Begin
+    { demande 294 : la description du fichier est retiree }
+   If DescSetFile(CurrParam,'')<>0Then;
+   WriteLn('1 fichier de supprime');
+  End
+   Else
+  WriteLn(GetErrorMessage(Err));
   Exit;
  End;
  Name:=Copy(CurrParam,Length(DirPart(CurrParam))+1,255);
@@ -1256,7 +1520,9 @@ Begin
   K:=0;
   FindFirst(CurrParam,ReadOnly+Archive+Hidden+SysFile,Info);
   While(DosError=0)and Not(Found)do Begin
-   If(Info.Attr and(Directory or VolumeID))=0Then Begin
+    { demande 294 : DESCRIPT.ION reste ; les descriptions des fichiers
+      supprimes en sont retirees (efface quand il n'en reste aucune) }
+   If((Info.Attr and(Directory or VolumeID))=0)and(StrToUpper(Info.Name)<>DescFName)Then Begin
     If K>=Skip Then Found:=True
                Else Inc(K);
    End;
@@ -1268,7 +1534,10 @@ Begin
    Erase(F);
    {$I+}
    Err:=IoResult;
-   If Err=0Then Inc(N)
+   If Err=0Then Begin
+    Inc(N);
+    If DescSetFile(Name,'')<>0Then;
+   End
     Else
    Begin
     WriteLn(Name,' : ',GetErrorMessage(Err));
@@ -1348,6 +1617,7 @@ Const
 
 Var
  DirBrief,DirSub,DirLower,DirPause,DirWide,DirTwo:Boolean;
+ DirAll:Boolean;       { /A : DESCRIPT.ION (cache) aussi montre (demande 294) }
  DirRows:LongInt;      { lignes ecrites depuis la derniere pause (/P) }
  DirStop:Boolean;      { Echap a la pause ou Ctrl+C : fin de DIR }
  DirCol:LongInt;       { colonne courante de /W ou /2 (0 : debut de rangee) }
@@ -1419,8 +1689,11 @@ Procedure DirEntry(Const Dir:String;Var Info:SearchRec);
 Var
  S:String;
  IsDir:Boolean;
+ W:LongInt;
 Begin
  IsDir:=(Info.Attr and Directory)=Directory;
+  { demande 294 : le fichier des descriptions est cache, comme sous 4DOS }
+ If Not(DirAll)and Not(IsDir)and(StrToUpper(Info.Name)=DescFName)Then Exit;
  If DirBrief Then Begin
   If IsDir and((Info.Name='.')or(Info.Name='..'))Then Exit;
   If DirSub Then Write(DirName(Dir+Info.Name))
@@ -1453,6 +1726,15 @@ Begin
  If IsDir Then S:=PadRight('<DIR>',15)
           Else Str(Info.Size:15,S);
  Write(PadRight(DirName(Info.Name),13),S,' ',DirDate(Info.Time));
+  { demande 294 : la description (DESCRIBE) a droite de la date, coupee a
+    la largeur de la fenetre (comme 4DOS) }
+ If DescN>0Then Begin
+  S:=DescGet(Info.Name);
+  If S<>''Then Begin
+   W:=Lo(WindMax)-Lo(WindMin)-46;
+   If W>=8Then Write(' ',Copy(S,1,W));
+  End;
+ End;
  DirEol;
 End;
 
@@ -1494,11 +1776,19 @@ Var
  Tmp:PDirName;
 Begin
  N:=0;
+  { demande 294 : descriptions du repertoire, lues avant la recherche }
+ If Not(DirBrief or DirWide or DirTwo)Then DescLoad(DescDirOf(Dir+'X'))
+                                     Else DescFree;
  FindFirst(Dir+DirMask,AnyFile,Info);
  While(DosError=0)and Not(DirStop)do Begin
   If UserBreak Then Begin
    DirStop:=True;
    Break;
+  End;
+   { demande 294 : DESCRIPT.ION (cache) ni montre ni compte, sauf /A }
+  If Not(DirAll)and((Info.Attr and Directory)=0)and(StrToUpper(Info.Name)=DescFName)Then Begin
+   FindNext(Info);
+   Continue;
   End;
    { /S sans /B : titre du repertoire avant son premier fichier }
   If(N=0)and(DirSub)and Not(DirBrief)Then Begin
@@ -1547,7 +1837,7 @@ Var
  CurrDrive:Char;
 Begin
  DirBrief:=False;DirSub:=False;DirLower:=False;DirPause:=False;
- DirWide:=False;DirTwo:=False;
+ DirWide:=False;DirTwo:=False;DirAll:=False;
  P:=0;
  ShowDir:='*.*';
  Repeat
@@ -1559,7 +1849,7 @@ Begin
     _English:Begin
      WriteLn('Purpose:  Display information about files and subdirectories.');
      WriteLn;
-     WriteLn('Format:   DIR [/?] [/2|/W] [/B] [/L] [/P] [/S] [path]');
+     WriteLn('Format:   DIR [/?] [/2|/W] [/A] [/B] [/L] [/P] [/S] [path]');
      Exit;
     End;
     Else Begin
@@ -1567,10 +1857,11 @@ Begin
      WriteLn;
      WriteLn('Syntaxe:');
      WriteLn;
-     WriteLn('DIR [/?] [/2|/W] [/B] [/L] [/P] [/S] [chemin]');
+     WriteLn('DIR [/?] [/2|/W] [/A] [/B] [/L] [/P] [/S] [chemin]');
      WriteLn;
      WriteLn(' /?   Ce parametre permet d''afficher l''aide sur cette commande');
      WriteLn(' /2   Ce parametre permet d''afficher sur 2 colonnes');
+     WriteLn(' /A   Ce parametre montre aussi DESCRIPT.ION (descriptions de DESCRIBE)');
      WriteLn(' /B   Ce parametre n''affiche que les noms, un par ligne (sans en-t'#136'te ni r'#130'sum'#130')');
      WriteLn(' /L   Ce parametre affiche les noms en minuscules');
      WriteLN(' /P   Ce parametre affiche une pause apres l''affichage d''une page pleine');
@@ -1587,6 +1878,7 @@ Begin
   If(CurrParam='/P')or(CurrParam='/p')Then DirPause:=True Else
   If(CurrParam='/S')or(CurrParam='/s')Then DirSub:=True Else
   If(CurrParam='/W')or(CurrParam='/w')Then DirWide:=True Else
+  If(Copy(CurrParam,1,2)='/A')or(Copy(CurrParam,1,2)='/a')Then DirAll:=True Else
    { une option inconnue (/A, /O... du CMD.EXE d'OS/2) est ignoree }
   If CurrParam[1]<>'/'Then ShowDir:=CurrParam;
   If P>99Then Break;
@@ -1618,6 +1910,7 @@ Begin
  End;
  If Not DirStop Then DirScan(Dir);
  While DirTop>0 do DirPop;
+ DescFree;
  If DirStop Then Exit;
  If Not(DirBrief or DirWide or DirTwo)Then Begin
   If DirSub Then WriteLn(' Total des fichiers :');
@@ -2320,8 +2613,13 @@ Begin
   Rename(F,Target);
   {$I+}
   Err:=IoResult;
-  If Err=0Then WriteLn('1 fichier de renomme')
-          Else WriteLn(GetErrorMessage(Err));
+  If Err=0Then Begin
+    { demande 294 : la description suit le fichier }
+   DescFollow(Source,Target,True);
+   WriteLn('1 fichier de renomme');
+  End
+   Else
+  WriteLn(GetErrorMessage(Err));
  End;
 End;
 
@@ -4081,6 +4379,534 @@ Begin
  End;
 End;
 
+{ =====================================================================
+  Commandes de 4DOS : DESCRIBE, COLOR, BEEP et CTTY (demandes 294 a 297)
+  ===================================================================== }
+{$IFDEF OS2PC}
+Function DosBeep(F,D:LongInt):LongInt; External 'DOSCALLS';
+Function VioSetState(P,H:LongInt):LongInt; External 'VIOCALLS';
+{$ELSE}
+Function DosBeep(F,D:LongInt):LongInt;Begin Delay(D);DosBeep:=0;End;
+Function VioSetState(P,H:LongInt):LongInt;Begin VioSetState:=1;End;
+{$ENDIF}
+
+{ --- DESCRIBE fichier ["description"] ... (demande 294) ---
+  Chaque description entre guillemets s'applique aux fichiers nommes
+  avant elle (jokers acceptes, repertoires compris) ; un texte entre
+  guillemets sans fichier avant lui est un nom de fichier (nom long avec
+  des espaces). Un fichier sans description : la description est
+  demandee, la ligne d'edition du noyau commence avec l'ancienne
+  (DescStuff : ses caracteres sont mis dans le clavier de la session,
+  KrnSesCtl 19, 60 au plus) ; une description vide la supprime (Echap
+  efface la ligne) ; en plein ecran, Ctrl+C puis Entree arrete sans rien
+  changer (le noyau ne note Ctrl+C que pour le clavier de la session au
+  premier plan, KrnKbdCtl 11). Les descriptions vont dans le
+  DESCRIPT.ION du repertoire de chaque fichier (DescSetFile) ; un volume
+  en lecture seule donne un message et ERRORLEVEL 1. }
+Const
+ DscMaxTok=32;
+ DscMaxHit=512;
+Var
+ DscN:LongInt;
+ DscTok:Array[1..DscMaxTok]of String;
+ DscQ:Array[1..DscMaxTok]of Boolean;   { parametre entre guillemets }
+ DscHit:Array[1..DscMaxHit]of PDescLine;
+ DscHitN:LongInt;
+ DscErr,DscStop:Boolean;
+
+Procedure DscFreeHits;
+Var
+ K:LongInt;
+Begin
+ For K:=1 to DscHitN do FreeMem(DscHit[K],Length(DscHit[K]^)+1);
+ DscHitN:=0;
+End;
+
+{ les noms qui vont avec Spec, releves avant tout traitement (une seule
+  recherche FindFirst a la fois) }
+Procedure DscCollect(Const Spec:String);
+Var
+ Info:SearchRec;
+Begin
+ DscFreeHits;
+ FindFirst(Spec,AnyFile,Info);
+ While DosError=0do Begin
+  If((Info.Attr and VolumeID)=0)and(Info.Name<>'.')and(Info.Name<>'..')and
+    (Info.Name<>'')and(StrToUpper(Info.Name)<>DescFName)and(DscHitN<DscMaxHit)Then Begin
+   Inc(DscHitN);
+   GetMem(DscHit[DscHitN],Length(Info.Name)+1);
+   DscHit[DscHitN]^:=Info.Name;
+  End;
+  FindNext(Info);
+ End;
+ FindClose(Info);
+End;
+
+{ ligne d'edition du noyau commencee avec S (ancienne description) }
+Procedure DescStuff(Const S:String);
+{$IFDEF OS2PC}
+Var
+ Kv:Array[0..1]of LongInt;
+ Ses,K:LongInt;
+{$ENDIF}
+Begin
+ {$IFDEF OS2PC}
+  Ses:=KSesCtl(1,0,0);
+  For K:=1 to Length(S)do Begin
+   If K>60 Then Break;
+   Kv[0]:=Ord(S[K]);Kv[1]:=0;
+   If KSesCtl(19,Ses,LongInt(@Kv))=0Then Break;
+  End;
+ {$ENDIF}
+End;
+
+Procedure DscApply(Const Spec,Desc:String;Ask:Boolean);
+Var
+ K:LongInt;
+ Path,Old,NewD:String;
+ E:Integer;
+Begin
+ DscCollect(Spec);
+ If DscHitN=0Then Begin
+  WriteLn('Fichier introuvable : ',Spec);
+  ErrorLevel:=2;Inc(LevelSet);
+  Exit;
+ End;
+ For K:=1 to DscHitN do Begin
+  If(DscErr)or(DscStop)Then Break;
+  Path:=DirPart(Spec)+DscHit[K]^;
+  If(Ask)Then Begin
+   Old:=DescOfFile(Path);
+   Write('Description de ',DscHit[K]^,' : ');
+   KKbdCtl(11,1);
+   DescStuff(Old);
+   ReadLn(NewD);
+   If KKbdCtl(11,0)<>0Then Begin
+    KKbdCtl(3,0);
+    WriteLn('^C');
+    DscStop:=True;
+    Break;
+   End;
+   NewD:=TrimR(TrimL(NewD));
+  End
+   Else
+  NewD:=TrimR(TrimL(Desc));
+  E:=DescSetFile(Path,NewD);
+  If E<>0Then Begin
+   WriteLn('DESCRIBE : impossible d'''#130'crire ',DescDir,DescFName,' : ',GetErrorMessage(E));
+   ErrorLevel:=1;Inc(LevelSet);
+   DscErr:=True;
+  End;
+ End;
+End;
+
+{ parametres de DESCRIBE, avec leurs guillemets (ExtractParam les retire) }
+Procedure DscSplit;
+Var
+ K:LongInt;
+ T:String;
+ Q:Boolean;
+Begin
+ DscN:=0;K:=1;
+ While K<=Length(ParamList)do Begin
+  While(K<=Length(ParamList))and(ParamList[K]in CsBlank)do Inc(K);
+  If K>Length(ParamList)Then Break;
+  T:='';Q:=False;
+  If ParamList[K]='"'Then Begin
+   Q:=True;
+   Inc(K);
+   While(K<=Length(ParamList))and(ParamList[K]<>'"')do Begin
+    T:=T+ParamList[K];
+    Inc(K);
+   End;
+   Inc(K);
+  End
+   Else
+  While(K<=Length(ParamList))and Not(ParamList[K]in CsBlank)do Begin
+   T:=T+ParamList[K];
+   Inc(K);
+  End;
+  If DscN<DscMaxTok Then Begin
+   Inc(DscN);
+   DscTok[DscN]:=T;
+   DscQ[DscN]:=Q;
+  End;
+ End;
+End;
+
+Procedure DescribeCommand;
+Var
+ K,M,First:LongInt;
+Begin
+ DscSplit;
+ If(DscN=0)or((DscTok[1]='/?')and Not DscQ[1])Then Begin
+  WriteLn('DESCRIBE   Cette commande permet de cr'#130'er, de modifier ou de supprimer la');
+  WriteLn('           description d''un fichier (affich'#130'e par DIR), comme 4DOS.');
+  WriteLn;
+  WriteLn('Syntaxe : DESCRIBE fichier ["description"] ...');
+  WriteLn;
+  WriteLn('  fichier      Fichier(s) ou r'#130'pertoire(s) (* et ? accept'#130's ; nom avec des');
+  WriteLn('               espaces entre guillemets).');
+  WriteLn('  description  Description (entre guillemets) des fichiers nomm'#130's avant elle ;');
+  WriteLn('               "" la supprime. Sans description, elle est demand'#130'e (ligne');
+  WriteLn('               d'''#130'dition avec l''ancienne ; vide : supprim'#130'e).');
+  WriteLn;
+  WriteLn('Les descriptions sont gard'#130'es dans le fichier cach'#130' DESCRIPT.ION du');
+  WriteLn('r'#130'pertoire ; COPY, REN et DEL les font suivre. Exemples :');
+  WriteLn('  DESCRIBE LISEZMOI.TXT "Notes de la version"');
+  WriteLn('  DESCRIBE *.CMD "Fichier de commandes" A.TXT "Premier essai"');
+  If DscN=0Then Begin
+   ErrorLevel:=1;Inc(LevelSet);
+  End;
+  Exit;
+ End;
+ DscErr:=False;DscStop:=False;
+ First:=1;
+ For K:=1 to DscN do
+  If(DscQ[K])and(K>First)Then Begin
+   For M:=First to K-1 do If Not(DscErr or DscStop)Then DscApply(DscTok[M],DscTok[K],False);
+   First:=K+1;
+  End;
+ For M:=First to DscN do If Not(DscErr or DscStop)Then DscApply(DscTok[M],'',True);
+ DscFreeHits;
+ DescFree;
+End;
+
+{ --- COLOR [[BRIght] [BLInk] texte ON fond] [BORder bordure] (demande 295) ---
+  Noms de couleurs de 4DOS (Black, Blue, Green, Cyan, Red, Magenta,
+  Yellow, White ; Brown, Gray et Grey en plus) ou en francais (Noir,
+  Bleu, Vert, Cyan, Rouge, Magenta, Jaune, Brun, Blanc, Gris), trois
+  lettres au moins ; BRIght (BRIllant) : texte intense ; BLInk
+  (CLIgnotant), ou BRIght devant le fond : bit 7 de l'attribut (en plein
+  ecran, OS2-Zero est en mode "fond intense" : le fond devient clair au
+  lieu de clignoter ; sans effet dans une fenetre OS/2 et dans un
+  terminal, ou le noyau n'envoie pas le bit 7) ; ON (ou SUR) entre le texte et le fond ; BORder
+  (BORdure) : couleur du cadre de l'ecran (VioSetState type 1, en plein
+  ecran au premier plan seulement ; ignoree dans une fenetre OS/2 ou un
+  terminal). COLOR 1F (style de Windows : fond puis texte en hexadecimal)
+  est aussi accepte. Sans parametre : la couleur courante. }
+Const
+ ColNameN=19;
+ ColName:Array[1..ColNameN]of String[7]=('BLACK','BLUE','GREEN','CYAN','RED','MAGENTA',
+  'YELLOW','WHITE','BROWN','GRAY','GREY','NOIR','BLEU','VERT','ROUGE','JAUNE','BRUN',
+  'BLANC','GRIS');
+ ColVal:Array[1..ColNameN]of Byte=(0,1,2,3,4,5,6,7,6,7,7,0,1,2,4,6,6,7,7);
+ ColShow:Array[0..7]of String[7]=('Black','Blue','Green','Cyan','Red','Magenta','Yellow','White');
+
+Function ColorOf(W:String;Var C:Byte):Boolean;
+Var
+ K:LongInt;
+Begin
+ ColorOf:=False;
+ If Length(W)<3Then Exit;
+ For K:=1 to ColNameN do
+  If W=Copy(ColName[K],1,Length(W))Then Begin
+   C:=ColVal[K];
+   ColorOf:=True;
+   Exit;
+  End;
+End;
+
+{ W est-il une abreviation (3 lettres au moins) de Key ? }
+Function ColKey(Const W,Key:String):Boolean;Begin
+ ColKey:=(Length(W)>=3)and(W=Copy(Key,1,Length(W)));
+End;
+
+Procedure ColorCommand;
+Var
+ T:Array[1..12]of String[20];
+ N,K,State,V:LongInt;
+ Fg,Bg,Bc,C:Byte;
+ Bright,Blink,BgBright,HasFg,HasBc,Ok:Boolean;
+ S:String;
+ St:Array[0..2]of Word;
+Begin
+ N:=0;
+ Repeat
+  S:=ExtractParam(N+1);
+  If S<>''Then Begin
+   Inc(N);
+   T[N]:=StrToUpper(S);
+  End;
+ Until(S='')or(N>=12);
+ If(N>0)and(T[1]='/?')Then Begin
+  WriteLn('COLOR   Cette commande permet de d'#130'finir la couleur du texte et de son');
+  WriteLn('        arri'#138're-plan (et du cadre de l'''#130'cran), comme 4DOS.');
+  WriteLn;
+  WriteLn('Syntaxe : COLOR [[BRIght] [BLInk] texte ON fond] [BORder cadre]');
+  WriteLn('          COLOR fond_texte   (style de Windows, ex. COLOR 1F)');
+  WriteLn;
+  WriteLn('  texte, fond, cadre  Black, Blue, Green, Cyan, Red, Magenta, Yellow (Brown),');
+  WriteLn('                      White (Gray) ; ou Noir, Bleu, Vert, Rouge, Jaune, Blanc...');
+  WriteLn('  BRIght  Texte en surbrillance (BRIght devant le fond : fond intense).');
+  WriteLn('  BLInk   Texte clignotant (bit 7 ; en plein '#130'cran OS2-Zero : fond intense).');
+  WriteLn('  BORder  Couleur du cadre de l'''#130'cran (plein '#130'cran seulement).');
+  WriteLn;
+  WriteLn('Sans param'#138'tre : la couleur courante. Exemple : COLOR BRI WHI ON BLU');
+  Exit;
+ End;
+ If N=0Then Begin
+  S:='COLOR ';
+  If(CmdAttr and 8)<>0Then S:=S+'BRIGHT ';
+  If(CmdAttr and $80)<>0Then S:=S+'BLINK ';
+  WriteLn(S,ColShow[CmdAttr and 7],' ON ',ColShow[(CmdAttr shr 4)and 7]);
+  Exit;
+ End;
+  { style de Windows : un ou deux chiffres hexadecimaux (fond, texte) }
+ If(N=1)and(Length(T[1])<=2)Then Begin
+  Ok:=True;V:=0;
+  For K:=1 to Length(T[1])do
+   If T[1][K]in CsDigit Then V:=V*16+Ord(T[1][K])-48 Else
+   If(T[1][K]>='A')and(T[1][K]<='F')Then V:=V*16+Ord(T[1][K])-55
+                                    Else Ok:=False;
+  If(Ok)Then Begin
+   If(V shr 4)=(V and 15)Then Begin
+    WriteLn('COLOR : le texte et le fond ont la m'#136'me couleur.');
+    ErrorLevel:=1;Inc(LevelSet);
+    Exit;
+   End;
+   CmdAttr:=V;
+   ApplyAttr(CmdAttr);
+   Exit;
+  End;
+ End;
+  { syntaxe de 4DOS : etat 0 avant le texte, 1 attend ON, 2 attend le
+    fond, 3 apres le fond (seul BORder peut suivre) }
+ State:=0;Fg:=7;Bg:=0;Bc:=0;
+ Bright:=False;Blink:=False;BgBright:=False;HasFg:=False;HasBc:=False;
+ K:=1;
+ While K<=N do Begin
+  S:=T[K];
+  If((State=0)or(State=3))and(ColKey(S,'BORDER')or ColKey(S,'BORDURE'))Then Begin
+   Inc(K);
+   If(K>N)or Not ColorOf(T[K],Bc)Then Begin
+    If K>N Then WriteLn('COLOR : couleur du cadre manquante.')
+           Else WriteLn('COLOR : couleur inconnue : ',T[K]);
+    ErrorLevel:=1;Inc(LevelSet);
+    Exit;
+   End;
+   HasBc:=True;
+  End
+   Else
+  If(State=0)and(ColKey(S,'BRIGHT')or ColKey(S,'BRILLANT'))Then Bright:=True Else
+  If(State=0)and(ColKey(S,'BLINK')or ColKey(S,'CLIGNOTANT'))Then Blink:=True Else
+  If(State=2)and(ColKey(S,'BRIGHT')or ColKey(S,'BRILLANT'))Then BgBright:=True Else
+  If(State=1)and((S='ON')or(S='SUR'))Then State:=2 Else
+  If((State=0)or(State=2))and ColorOf(S,C)Then Begin
+   If State=0Then Begin
+    Fg:=C;HasFg:=True;State:=1;
+   End
+    Else
+   Begin
+    Bg:=C;State:=3;
+   End;
+  End
+   Else
+  Begin
+   If(State=0)or(State=2)Then WriteLn('COLOR : couleur inconnue : ',S)
+                         Else WriteLn('COLOR : param'#138'tre inattendu : ',S);
+   WriteLn('Syntaxe : COLOR [[BRIght] [BLInk] texte ON fond] [BORder cadre]');
+   ErrorLevel:=1;Inc(LevelSet);
+   Exit;
+  End;
+  Inc(K);
+ End;
+ If(State=1)or(State=2)or((State=0)and Not(HasBc))Then Begin
+  WriteLn('Syntaxe : COLOR [[BRIght] [BLInk] texte ON fond] [BORder cadre]');
+  ErrorLevel:=1;Inc(LevelSet);
+  Exit;
+ End;
+ If(HasFg)Then Begin
+  CmdAttr:=Fg or(Bg shl 4);
+  If(Bright)Then CmdAttr:=CmdAttr or 8;
+  If(Blink)or(BgBright)Then CmdAttr:=CmdAttr or $80;
+  ApplyAttr(CmdAttr);
+ End;
+ If(HasBc)Then Begin
+  {$IFDEF OS2PC}
+    { cadre (overscan) : seulement en plein ecran au premier plan (dans une
+      fenetre OS/2, l'ecran est celui de Presentation Manager) }
+   If(KSesCtl(30,0,0)=0)and(KSesCtl(0,0,0)=KSesCtl(1,0,0))Then Begin
+    St[0]:=6;St[1]:=1;St[2]:=Bc;
+    VioSetState(LongInt(@St),0);
+   End;
+  {$ENDIF}
+ End;
+End;
+
+{ --- BEEP [frequence duree ...] (demande 296) ---
+  Sans parametre : le bip habituel (440 Hz pendant 2/18 s ; dans un
+  terminal, le caractere BEL, que le terminal fait sonner). Sinon, des
+  paires frequence (Hz) / duree (en 1/18 s, comme 4DOS) jouees dans
+  l'ordre sur le haut-parleur du PC (DosBeep) ; une frequence de 0 (ou
+  inferieure a 37 Hz, le minimum de DosBeep) donne un silence de la
+  duree ; une frequence seule a la fin dure 2/18 s. Ctrl+C arrete. }
+Procedure BeepCommand;
+Const
+ BeepMax=64;
+Var
+ S:String;
+ Vals:Array[1..BeepMax]of LongInt;
+ N,K,F,D,Ms:LongInt;
+ E:Integer;
+Begin
+ S:=ExtractParam(1);
+ If S='/?'Then Begin
+  WriteLn('BEEP   Cette commande permet d'''#130'mettre un son par le haut-parleur du PC,');
+  WriteLn('       comme 4DOS.');
+  WriteLn;
+  WriteLn('Syntaxe : BEEP [fr'#130'quence dur'#130'e ...]');
+  WriteLn;
+  WriteLn('  fr'#130'quence  Fr'#130'quence en Hertz (37 '#133' 32767 ; 0 : silence).');
+  WriteLn('  dur'#130'e      Dur'#130'e en 1/18 de seconde (2 si absente).');
+  WriteLn;
+  WriteLn('Sans param'#138'tre : le bip habituel. Les paires sont jou'#130'es dans l''ordre ;');
+  WriteLn('Ctrl+C arr'#136'te. Exemple : BEEP 262 4 330 4 392 4 523 8');
+  Exit;
+ End;
+ If S=''Then Begin
+  {$IFDEF OS2PC}
+   If KSesCtl(30,0,0)=1Then Write(#7)
+                       Else DosBeep(440,111);
+  {$ELSE}
+   Write(#7);
+  {$ENDIF}
+  Exit;
+ End;
+ N:=0;
+ Repeat
+  S:=ExtractParam(N+1);
+  If S<>''Then Begin
+   Val(S,F,E);
+   If(E<>0)or(F<0)or(F>32767)Then Begin
+    WriteLn('BEEP : param'#138'tre invalide : ',S);
+    ErrorLevel:=1;Inc(LevelSet);
+    Exit;
+   End;
+   Inc(N);
+   Vals[N]:=F;
+  End;
+ Until(S='')or(N>=BeepMax);
+ KKbdCtl(11,1);
+ K:=1;
+ While K<=N do Begin
+  F:=Vals[K];
+  If K<N Then D:=Vals[K+1] Else D:=2;
+  Ms:=(D*1000+9)Div 18;
+  If Ms>0Then Begin
+   If F>=37Then DosBeep(F,Ms)
+           Else Delay(Ms);
+  End;
+  If UserBreak Then Break;
+  Inc(K,2);
+ End;
+End;
+
+{ --- CTTY peripherique (demande 297) ---
+  CTTY COM1 (ou AUX) : la console serie du noyau (COM1, 115200 bauds)
+  devient celle de la session de CMD.EXE (KrnSesCtl 40) : les sorties de
+  CMD et des programmes qu'il lance vont aussi sur le port, les touches
+  recues par COM1 vont a CMD ; l'ecran de la session (plein ecran ou
+  fenetre OS/2) continue d'afficher et son clavier de servir. CTTY CON
+  (tape sur COM1 ou sur la session) rend le port : la console serie est
+  fermee, la prochaine touche recue par COM1 en ouvre une autre (session
+  CMD.EXE neuve). COM1 deja console d'une autre session (une touche
+  recue sur le port a ouvert la console serie), port absent, SET
+  SERIALCONSOLE=NON ou session SSH : message, ERRORLEVEL 1. COM2 a COM4
+  ne sont pas des terminaux du systeme (les programmes les pilotent
+  eux-memes, ex. TM) : refuses. }
+Procedure CttyRewin;
+Var
+ Y,T:LongInt;
+Begin
+  { fenetre de defilement : tout l'ecran avec un terminal (sinon le texte
+    pose cellule par cellule n'irait pas au port), lignes 2 a la fin sans }
+ Y:=WhereY+Hi(WindMin);
+ T:=ScrollTop;
+ Window(1,T,Lo(WindMax)+1,CmdRows);
+ Y:=Y-T+1;
+ If Y<1Then Y:=1;
+ GotoXY(1,Y);
+ If T=2Then HelpLine;
+End;
+
+Procedure CTTYCommand;
+Var
+ S:String;
+ R,Ses:LongInt;
+Begin
+ S:=StrToUpper(ExtractParam(1));
+ If S='/?'Then Begin
+  WriteLn('CTTY   Cette commande permet de changer le p'#130'riph'#130'rique d''entr'#130'e et de sortie');
+  WriteLn('       de l''interpr'#130'teur de commandes.');
+  WriteLn;
+  WriteLn('Syntaxe : CTTY [COM1 | AUX | CON]');
+  WriteLn;
+  WriteLn('  COM1, AUX  La console s'#130'rie (COM1, 115200 bauds) devient celle de cette');
+  WriteLn('             session : CMD y lit les commandes et y '#130'crit (l'''#130'cran continue');
+  WriteLn('             d''afficher).');
+  WriteLn('  CON        Rendre le port s'#130'rie : la console revient au clavier et '#133' l'''#130'cran.');
+  WriteLn;
+  WriteLn('Sans param'#138'tre : la console courante. COM2 '#133' COM4 ne sont pas des terminaux');
+  WriteLn('du syst'#138'me.');
+  Exit;
+ End;
+ If(S<>'')and(S[Length(S)]=':')Then Delete(S,Length(S),1);
+ {$IFDEF OS2PC}
+ If S=''Then Begin
+  If KSesCtl(40,0,0)=1Then
+   WriteLn('CTTY : la console de l''interpr'#130'teur est COM1 (CTTY CON pour la rendre).')
+  Else If KSesCtl(30,0,0)=1Then
+   WriteLn('CTTY : la console de l''interpr'#130'teur est un terminal SSH.')
+  Else
+   WriteLn('CTTY : la console de l''interpr'#130'teur est CON (clavier et '#130'cran).');
+  Exit;
+ End;
+ If(S='COM1')or(S='AUX')Then Begin
+  Ses:=-1;
+  R:=KSesCtl(40,1,LongInt(@Ses));
+  Case R of
+   1:Begin
+    CttyRewin;
+    WriteLn('CTTY : console de l''interpr'#130'teur sur COM1 (CTTY CON pour revenir).');
+   End;
+   2:WriteLn('CTTY : COM1 est d'#130'j'#133' la console de cette session.');
+   -1:WriteLn('CTTY : pas de port s'#130'rie COM1.');
+   -2:WriteLn('CTTY : COM1 est r'#130'serv'#130' au journal du noyau (SET SERIALCONSOLE=NON).');
+   -3:WriteLn('CTTY : la session a d'#130'j'#133' un terminal (SSH) ; CTTY COM1 n''y est pas permis.');
+   -4:WriteLn('CTTY : COM1 sert d'#130'j'#133' de console '#133' la session ',Ses,
+              ' (EXIT ou CTTY CON sur COM1).');
+   Else WriteLn('CTTY : ce noyau ne permet pas CTTY.');
+  End;
+  If R<=0Then Begin
+   ErrorLevel:=1;Inc(LevelSet);
+  End;
+ End
+  Else
+ If S='CON'Then Begin
+  R:=KSesCtl(40,2,0);
+  If R=1Then Begin
+   CttyRewin;
+   WriteLn('CTTY : la console de l''interpr'#130'teur est revenue au clavier et '#133' l'''#130'cran.');
+  End
+  Else If KSesCtl(30,0,0)=1Then
+   WriteLn('CTTY : la session est un terminal SSH ; CTTY CON ne rend que la console s'#130'rie COM1.')
+  Else
+   WriteLn('CTTY : la console de l''interpr'#130'teur est d'#130'j'#133' CON.');
+ End
+  Else
+ Begin
+  If(S='COM2')or(S='COM3')or(S='COM4')Then
+   WriteLn('CTTY : ',S,' n''est pas un terminal du syst'#138'me (seul COM1, la console s'#130'rie du noyau).')
+  Else
+   WriteLn('CTTY : p'#130'riph'#130'rique inconnu : ',S,' (COM1, AUX ou CON)');
+  ErrorLevel:=1;Inc(LevelSet);
+ End;
+ {$ELSE}
+ WriteLn('CTTY : seulement sous OS2-Zero.');
+ {$ENDIF}
+End;
+
 Procedure UnknownCommand;Forward;
 
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
@@ -4342,6 +5168,9 @@ Procedure HelpCommand;Begin
      49:AliasCommand;
      50:UnaliasCommand;
      51:HistoryCommand;
+     52:DescribeCommand;
+     53:ColorCommand;
+     54:BeepCommand;
     End;
     Exit;
    End;
@@ -4360,6 +5189,7 @@ Procedure HelpCommand;Begin
  HelpLn('Commandes internes de CMD.EXE :');
  HelpLn('');
  HelpLn('ALIAS     Cette commande permet de d'#130'finir un alias (raccourci) de commande.');
+ HelpLn('BEEP      Cette commande permet d'''#130'mettre un son par le haut-parleur du PC (4DOS).');
  HelpLn('BREAK     Cette commande permet de fixer ou de demander l''etat du Ctrl+Break.');
  HelpLn('CALL      Cette commande permet d''appeler une sous-routine');
  HelpLn('CD        Cette commande permet de fixer ou de demander le repertoire courant.');
@@ -4367,10 +5197,11 @@ Procedure HelpCommand;Begin
  HelpLn('CHDIR     Cette commande permet de fixer ou de demander le repertoire courant.');
  HelpLn('CLS       Cette commande permet d''effacer l''ecran.');
  HelpLn('CODEPAGE  Cette commande permet de preparer les pages de codes du systeme.');
+ HelpLn('COLOR     Cette commande permet de d'#130'finir la couleur du texte et du fond (4DOS).');
  HelpLn('COPY      Cette commande permet d''effacer la copie de fichier vers un autre '+
   'emplacement.');
- HelpLn('CTTY      Cette commande permet de changer un peripherique du prompt '+
-  'de commande du systŠme d''exploitation.');
+ HelpLn('CTTY      Cette commande permet de changer le p'#130'riph'#130'rique de la console de '+
+  'l''interpr'#130'teur (CTTY COM1, CTTY CON).');
  HelpLn('DATE      Cette commande permet de fixer ou de demander la date du systeme d''exploitation');
  HelpLn('DETACH    Cette commande permet de lancer un programme en arriere-plan, sans fenetre.');
  HelpLn('DPATH     Cette commande permet d''indiquer les repertoires des fichiers de donnees.');
@@ -4379,6 +5210,8 @@ Procedure HelpCommand;Begin
   'unite de disque.');
  HelpLn('DELETE    Cette commande permet d''effectuer la suppression de fichier sur un '+
   'unite de disque.');
+ HelpLn('DESCRIBE  Cette commande permet de cr'#130'er, modifier ou supprimer la description '+
+  'd''un fichier (4DOS).');
  HelpLn('DIR       Cette commande permet d''afficher le contenu d''un repertoire dans '+
   'l''unite de disque.');
  HelpLn('ECHO      Cette commande permet d''activer ou desactiver le prompt de commande '+
@@ -4734,6 +5567,9 @@ Restart:
     49:AliasCommand;
     50:UnaliasCommand;
     51:HistoryCommand;
+    52:DescribeCommand;
+    53:ColorCommand;
+    54:BeepCommand;
    End;
    { J (globale) peut avoir change dans un appel imbrique (CALL) }
    CommandFound:=True;
@@ -4848,6 +5684,7 @@ BEGIN
   {$ENDIF}
  {$ENDIF}
  CmdRows:=Hi(WindMax)+1;
+ CmdAttr:=$07;
  Language:=_French;
  TmpLanguage:=GetEnv('LANGUAGE');
  If TmpLanguage<>''Then Begin
