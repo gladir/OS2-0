@@ -327,6 +327,7 @@ Var
   sont renommees K* pour ne pas masquer les fonctions du runtime. }
 
 Function KGetStdHandle(N : LongInt) : LongInt; External 'DOSCALLS' Name 'GetStdHandle';
+Function KSetStdHandle(N, H : LongInt) : LongInt; External 'DOSCALLS' Name 'SetStdHandle';
 Function KReadFile(H, Buf, N, PRead, Ovl : LongInt) : LongInt; External 'DOSCALLS' Name 'ReadFile';
 Function KWriteFile(H, Buf, N, PWritten, Ovl : LongInt) : LongInt; External 'DOSCALLS' Name 'WriteFile';
 Function KCreateFileA(PName, Access, Share, Sec, Disp, Flags, Templ : LongInt) : LongInt; External 'DOSCALLS' Name 'CreateFileA';
@@ -706,7 +707,7 @@ Begin
   HAlloc := -1;
   Pid := MyPid;
   For I := 3 To MaxH - 1 Do
-    If Hd[I].Kind = HK_FREE Then
+    If (Hd[I].Kind = HK_FREE) And ((I < 16) Or (I > 18)) Then
     Begin
       Hd[I].Kind := HK_DEV; Hd[I].KH := -1; Hd[I].Pipe := -1;
       Hd[I].Mode := 0; Hd[I].Owner := Pid; Hd[I].LockId := 0; Hd[I].Path := '';
@@ -715,13 +716,59 @@ Begin
     End;
   { table pleine : reprendre les handles d'autres processus (termines) }
   For I := 3 To MaxH - 1 Do
-    If Hd[I].Owner <> Pid Then
+    If (Hd[I].Owner <> Pid) And ((I < 16) Or (I > 18)) Then
     Begin
       Hd[I].Kind := HK_DEV; Hd[I].KH := -1; Hd[I].Pipe := -1;
       Hd[I].Mode := 0; Hd[I].Owner := Pid; Hd[I].LockId := 0; Hd[I].Path := '';
       HAlloc := I;
       Exit;
     End;
+End;
+
+{ Demande 279 : un handle de DosOpen sert a la redirection du noyau.
+  Le noyau tient, pour chaque processus, l'entree et la sortie standard
+  redirigees (SetStdHandle -10 et -11, heritees par les programmes lances
+  ensuite : DosExecPgm, CreateProcessA) ; ses handles de fichiers valent
+  100h et plus, ses entrees/sorties standard 10h, 11h et 12h. Les handles
+  OS/2 de cette table (0 a 63) n'ont pas de sens pour lui : SetStdHandle
+  du noyau demande la traduction a DOSKRNHANDLE (plus bas), et
+  DosDupHandle vers 0 ou 1 (le chemin d'OS/2 pour rediriger un enfant)
+  ou DosClose de 0 ou 1 met la redirection du noyau a jour (StdSync).
+  HAlloc ne rend jamais 16 a 18 : un tel handle se confondrait avec
+  l'entree/sortie standard du noyau passee a SetStdHandle. }
+
+{ redirection du noyau (entree 0 ou sortie 1 standard) d'apres Hd[T] :
+  fichier ou peripherique -> son handle du noyau ; sinon (libre, tuyau)
+  retour a la console }
+Procedure StdSync(T : LongInt);
+Var K, KH : LongInt;
+Begin
+  K := HKind(T);
+  KH := -1;
+  If (K = HK_FILE) Or (K = HK_DEV) Then KH := HKernel(T);
+  If (KH = KStdIn) Or (KH = KStdOut) Or (KH = KStdErr) Then KH := -1;
+  If T = 0 Then
+  Begin
+    If KH = -1 Then KSetStdHandle(-10, KStdIn) Else KSetStdHandle(-10, KH);
+  End
+  Else If T = 1 Then
+  Begin
+    If KH = -1 Then KSetStdHandle(-11, KStdOut) Else KSetStdHandle(-11, KH);
+  End;
+End;
+
+{ DOSKRNHANDLE (interne, appele par SetStdHandle du noyau) : handle du
+  noyau d'un handle OS/2 de l'appelant (fichier ou peripherique ouvert
+  par DosOpen, DosDupHandle ; 0 a 2 : entree/sortie standard du noyau),
+  -1 sinon (handle libre, d'un autre processus, tuyau) }
+Function DosKrnHandle(H : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  DosKrnHandle := -1;
+  If (H < 0) Or (H >= MaxH) Then Exit;
+  If Not HValid(H) Then Exit;
+  K := HKind(H);
+  If (K = HK_FILE) Or (K = HK_DEV) Then DosKrnHandle := HKernel(H);
 End;
 
 { Nombre de handles OS/2 partageant le meme handle du noyau }
@@ -928,6 +975,8 @@ Begin
     If (Hd[H].KH <> -1) And (KRefCount(Hd[H].KH) <= 1) Then KCloseHandle(Hd[H].KH);
   End;
   Hd[H].Kind := HK_FREE;
+  { 0 ou 1 rendu : la redirection du noyau revient a la console }
+  If H <= 1 Then StdSync(H);
   DosClose := NO_ERROR;
 End;
 
@@ -1522,6 +1571,9 @@ Begin
   Else
     Hd[T] := Hd[H];
   Hd[T].Owner := MyPid;
+  { vers 0 ou 1 : la redirection du noyau suit, et les programmes lances
+    ensuite (DosExecPgm) en heritent (demande 279) }
+  If T <= 1 Then StdSync(T);
   PokeL(PH2, T);
   DosDupHandle := NO_ERROR;
 End;
@@ -7948,7 +8000,7 @@ End;
 { ==================================================================== }
 
 exports
-  ThrEntry32, DosAcknowledgeSignalException Index 418,
+  ThrEntry32, DosKrnHandle Name 'DOSKRNHANDLE', DosAcknowledgeSignalException Index 418,
   DosAddMuxWaitSem Index 341, DosAliasMem Index 298, DosAllocHuge,
   DosAllocMem Index 299, DosAllocSeg, DosAllocSharedMem Index 300,
   DosAllocShrSeg, DosAllocThreadLocalMemory Index 454,

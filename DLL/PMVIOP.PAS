@@ -158,6 +158,9 @@ Var
     evenements de la souris du programme (demande 207) }
   CPB, CCapt : Array[0..MaxCon - 1] Of LongInt;
   CPLen, CPPos, COldFrame, CSnapR, CSnapC, CFull, CVisR, CVisC, COrgR, COrgC : Array[0..MaxCon - 1] Of LongInt;
+  { curseur de la session cache par son programme (VioSetCurType, attribut
+    FFFFh ; KrnSesCtl 18, 7e valeur ; demande 279) : 1 cache, 0 visible }
+  CCurHid : Array[0..MaxCon - 1] Of LongInt;
   { hauteur de la bande libre sous le texte quand la zone client est plus
     haute que les lignes visibles (fenetre agrandie) : le texte reste en
     haut, comme sous OS/2, et la bande est peinte en noir }
@@ -840,8 +843,8 @@ Begin
         End;
     End;
   End;
-  { curseur (session) : trait sous la cellule }
-  If (CSess[I] >= 0) And (CBack[I] = 0) And (CSnapR[I] >= COrgR[I]) And (CSnapR[I] < RE) And (CSnapC[I] >= COrgC[I]) And
+  { curseur (session) : trait sous la cellule, sauf s'il est cache }
+  If (CSess[I] >= 0) And (CBack[I] = 0) And (CCurHid[I] = 0) And (CSnapR[I] >= COrgR[I]) And (CSnapR[I] < RE) And (CSnapC[I] >= COrgC[I]) And
      (CSnapC[I] < CE) Then
   Begin
     Rc[0] := XOf(I, CSnapC[I]); Rc[2] := Rc[0] + CCw[I]; Rc[1] := YOf(I, CSnapR[I]) + 1; Rc[3] := Rc[1] + 2;
@@ -856,6 +859,7 @@ Procedure RefreshCon(I : LongInt);
 Var Inf : Array[0..7] Of LongInt; R, K, Src, Base, Cnt, Tot : LongInt; Diff : Boolean; Kv : Array[0..1] Of LongInt;
 Begin
   If CSess[I] < 0 Then Exit;
+  Inf[6] := 0;
   If KSes(18, CSess[I], LongInt(@Inf)) = 0 Then
   Begin
     { la session n'existe plus }
@@ -913,6 +917,13 @@ Begin
     End;
   End;
   CFull[I] := 0;
+  { curseur cache ou montre par le programme (demande 279) : avant, la
+    fenetre le dessinait toujours }
+  If (Inf[6] And 1) <> CCurHid[I] Then
+  Begin
+    CCurHid[I] := Inf[6] And 1;
+    If CSnapR[I] >= 0 Then InvalCell(I, CSnapR[I], CSnapC[I]);
+  End;
   If (Inf[1] <> CSnapR[I]) Or (Inf[2] <> CSnapC[I]) Then
   Begin
     If CSnapR[I] >= 0 Then InvalCell(I, CSnapR[I], CSnapC[I]);
@@ -1593,7 +1604,7 @@ Begin
   End;
   CCurR[F] := 0; CCurC[F] := 0; CStatus[F] := 0; CCp[F] := 850; CKbd[F] := 0; CFocus[F] := 0; CLock[F] := 0;
   CMou[F] := 0; CFilter[F] := 0; CPtrR[F] := 0; CPtrC[F] := 0; CBtn[F] := 0; CPB[F] := 0; CCapt[F] := 0; CXlt[F] := 0; CKH[F] := 0; CKT[F] := 0;
-  CPH[F] := 0; CPT[F] := 0; CMark[F] := 0; CPLen[F] := 0; CPPos[F] := 0; CSnapR[F] := -1; CSnapC[F] := 0;
+  CPH[F] := 0; CPT[F] := 0; CMark[F] := 0; CPLen[F] := 0; CPPos[F] := 0; CSnapR[F] := -1; CSnapC[F] := 0; CCurHid[F] := 0;
   CFull[F] := 1;
   If (Fl And CON_KBD) <> 0 Then CKbd[F] := 1;
   For K := 0 To ConCells - 1 Do

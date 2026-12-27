@@ -796,7 +796,7 @@ Comme en Visual Basic, le code accède aux contrôles par leurs propriétés et 
 
 <img width="1024" height="768" alt="OS/2-0 : Visual Pascal, l'exemple Démonstration exécuté (boutons d'option dans un cadre, heure par un Timer, MsgBox)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VISUALPASCAL_DEMO.png" />
 
-Écrire Visual Pascal a montré un autre piège d'OS2PC : le résultat d'une fonction de type <code>String</code> affecté en tête de la fonction (<code>LoadFromBuf := '';</code>) est écrasé par les appels de fonctions de chaînes qui suivent ; le résultat est donc gardé dans une variable locale et affecté à la fin. Et <code>SetStdHandle</code>, qui redirige la sortie d'OS2PC vers un fichier, n'accepte que les descripteurs ouverts par l'unité d'exécution Pascal (<code>Rewrite</code>), pas ceux de <code>DosOpen</code>.
+Écrire Visual Pascal a montré un autre piège d'OS2PC : le résultat d'une fonction de type <code>String</code> affecté en tête de la fonction (<code>LoadFromBuf := '';</code>) est écrasé par les appels de fonctions de chaînes qui suivent ; le résultat est donc gardé dans une variable locale et affecté à la fin. Et <code>SetStdHandle</code>, qui redirige la sortie d'OS2PC vers un fichier, n'accepte que les descripteurs ouverts par l'unité d'exécution Pascal (<code>Rewrite</code>), pas ceux de <code>DosOpen</code>. (Corrigé depuis, demande 279 : <code>SetStdHandle</code> accepte aussi un handle de <code>DosOpen</code>, voir [Amorce et noyau](Amorce-et-noyau#redirection--handles-de-dosopen-dans-setstdhandle--curseur-caché-des-sessions-corrigé-demande-279).)
 
 ## Zero GW-BASIC (APPS/GWBASIC.PAS)
 
@@ -3400,7 +3400,7 @@ Ce sont celles de lazygit ; <code>?</code> les donne toutes pour le panneau acti
 ### Comment Zero Lazygit lance git
 
 <ul>
-	<li>Chaque commande est un <code>DosExecPgm</code> synchrone de <b>GIT.EXE</b> (C:\, D:\ ou le <code>PATH</code>) dans le dossier du dépôt ; la sortie standard est redirigée vers un fichier de travail (<code>SetStdHandle(-11)</code>, héritée par git) ouvert par <code>CreateFileA</code> du noyau. Zero Git reçoit l'option <a href="Commandes#nouveau-demande-274--option---stderr-to-stdout"><code>--stderr-to-stdout</code></a> (nouvelle) : ses erreurs vont dans le même fichier et il ne pose aucune question à la console. La sortie (UTF-8) est convertie en page de code 850.</li>
+	<li>Chaque commande est un <code>DosExecPgm</code> synchrone de <b>GIT.EXE</b> (C:\, D:\ ou le <code>PATH</code>) dans le dossier du dépôt ; la sortie standard est redirigée vers un fichier de travail (<code>SetStdHandle(-11)</code>, héritée par git) ouvert par <code>CreateFileA</code> du noyau (depuis la demande 279, un handle de <code>DosOpen</code> conviendrait aussi ; Zero Lazygit garde <code>CreateFileA</code>). Zero Git reçoit l'option <a href="Commandes#nouveau-demande-274--option---stderr-to-stdout"><code>--stderr-to-stdout</code></a> (nouvelle) : ses erreurs vont dans le même fichier et il ne pose aucune question à la console. La sortie (UTF-8) est convertie en page de code 850.</li>
 	<li>Quand git a besoin d'identifiants (pull, push, fetch en HTTPS), Zero Lazygit propose de relancer la commande à l'écran : git pose ses questions, puis une touche ramène les panneaux.</li>
 	<li>Les messages de commit passent par un fichier (<code>git commit -F</code>, <code>LAZYGIT.MSG</code>), les correctifs d'indexation par <code>LAZYGIT.PAT</code>, dans le dossier <code>TEMP</code> ou <code>TMP</code>, sinon C:\.</li>
 	<li><b>Rebase interactif</b> (reformuler, squash, fixup, drop, edit, déplacer, amender un ancien commit) : comme lazygit, <code>git -c core.editor="LAZYGIT.EXE --zl-edit=action:hash" rebase -i base</code> ; git appelle Zero Lazygit comme éditeur, qui récrit <code>git-rebase-todo</code> (verbe changé, lignes échangées, ligne <code>fixup</code> déplacée) ou le message du commit, puis rend la main.</li>
@@ -3415,8 +3415,15 @@ Ce sont celles de lazygit ; <code>?</code> les donne toutes pour le panneau acti
 	<li>Pas de vue en arbre des fichiers, pas de sélection de plusieurs lignes dans les listes (une à la fois), pas de « correctif personnalisé » tiré d'un ancien commit, pas de panneau de résolution des conflits : on édite le fichier (<code>e</code>), on l'indexe puis <code>m</code> → continuer.</li>
 	<li>Les arbres de travail et les sous-modules s'affichent et s'ouvrent (Espace), sans création ni suppression ; pas de remise des seules modifications indexées (Zero Git n'a pas <code>stash push --staged</code>).</li>
 	<li><b>Ctrl+J</b> arrive comme Entrée dans une session SSH ou sur la console série (le terminal envoie le même octet) : le déplacement des commits est aussi dans le menu <code>x</code>.</li>
-	<li>Dans la fenêtre OS/2, le curseur caché reste dessiné : Zero Lazygit le range dans la dernière case de l'écran, toujours vide. Les flèches ↑ ↓ du statut et des branches s'écrivent <code>^</code> et <code>v</code> dans un terminal (le noyau ne traduit pas les caractères de contrôle de la page 850).</li>
+	<li>Zero Lazygit range le curseur caché dans la dernière case de l'écran, toujours vide : avant la demande 279, la fenêtre OS/2 le dessinait quand même ; elle ne le dessine plus (corrigé dans le noyau et PMVIOP.DLL). Les flèches ↑ ↓ du statut et des branches s'écrivent <code>^</code> et <code>v</code> dans un terminal (le noyau ne traduit pas les caractères de contrôle de la page 850).</li>
 	<li>Comme dans lazygit, <code>t</code> sur un commit l'annule (revert) et <code>T</code> l'étiquette.</li>
+</ul>
+
+<b>Corrigé (demande 279) : trois défauts du système relevés pendant l'écriture de Zero Lazygit.</b>
+<ul>
+	<li><code>SetStdHandle</code> accepte maintenant un handle ouvert par <code>DosOpen</code>, et <code>DosDupHandle(fichier, 1)</code> redirige aussi les programmes lancés ensuite par <code>DosExecPgm</code> ([Amorce et noyau](Amorce-et-noyau#redirection--handles-de-dosopen-dans-setstdhandle--curseur-caché-des-sessions-corrigé-demande-279)).</li>
+	<li>Le curseur caché (<code>VioSetCurType</code>, attribut FFFFh) n'est plus dessiné dans une fenêtre OS/2 ([Presentation Manager](Presentation-Manager#bibliothèque-pmviopdll-et-fenêtres-os2)).</li>
+	<li><code>CMD /C SSHSRV /START</code> ne bloque plus la console série : le serveur part en arrière-plan et l'invite revient ([Serveurs](Serveurs#corrigé-demande-279--sshsrv-start-rend-la-main)).</li>
 </ul>
 
 ### Essais de Zero Lazygit (QEMU et SSH)
