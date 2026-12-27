@@ -9125,6 +9125,10 @@ Begin
           { dossier Developer Kit : MASM (DEV-COOLS) et ses exemples .ASM
             (C:\MASM) }
           (U = 'MASM.EXE') Or (Copy(U, Length(U) - 3, 4) = '.ASM') Or
+          { dossier Developer Kit : HC (aide WinHelp) et RC (ressources d'OS/2
+            et de Windows), portes de DEV-COOLS ; leurs exemples C:\HC et
+            C:\RC sont copies comme tous les repertoires d'exemples }
+          (U = 'HC.EXE') Or (U = 'RC.EXE') Or
           { dossier Developer Kit : assembleurs de DEV-COOLS (ML 80386,
             ASM68, ASM8080, ASMZ80, ASM6502, ASMZ8000, OS9ASM, ASM430, ASM89,
             ASMPCODE) et ASMARM, et Assembler Developer qui les pilote ;
@@ -9216,6 +9220,17 @@ Begin
           { dossier Developer Kit : compilateur Rust (RUSTC) et son EDI
             Rust Developer (RUSTDEV) ; exemples .RS dans C:\RUST }
           (U = 'RUSTC.EXE') Or (U = 'RUSTDEV.EXE') Or
+          { dossier Developer Kit : compilateur TypeScript (TSC, Zero
+            TypeScript : JavaScript ou executables OS/2, Windows et DOS) et
+            son EDI TypeScript Developer (TSDEV) ; exemples .TS dans C:\TS }
+          (U = 'TSC.EXE') Or (U = 'TSDEV.EXE') Or
+          { dossier Developer Kit : compilateur PL/I (PL1C, demande 270) et
+            son EDI PL/1 Developer (PL1DEV, demande 271) ; exemples .PLI
+            dans C:\PL1 }
+          (U = 'PL1C.EXE') Or (U = 'PL1DEV.EXE') Or
+          { dossier Developer Kit : compilateur Ruby (RUBYC) et son EDI
+            Ruby Developer (RUBYDEV) ; exemples .RB dans C:\RUBY }
+          (U = 'RUBYC.EXE') Or (U = 'RUBYDEV.EXE') Or
           { dossier Developer Kit : Vitrine Studio (solutions .SLN, exemple
             dans C:\VITRINE) et Vitrine Studio Code (CODE ., exemple dans
             C:\VSCODE) }

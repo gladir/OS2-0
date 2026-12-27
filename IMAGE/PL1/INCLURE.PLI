@@ -1,0 +1,33 @@
+/*********************************************************************/
+/* INCLURE.PLI - preprocesseur : %INCLUDE (CONST.INC est cherche     */
+/* dans le repertoire du source, puis dans ceux de /I:) et %REPLACE; */
+/* une facture calculee en FIXED DECIMAL.                            */
+/*********************************************************************/
+INCLURE: PROCEDURE OPTIONS(MAIN);
+   %INCLUDE CONST;
+   DECLARE 1 ARTICLE(3),
+             2 DESCR CHARACTER(16),
+             2 QTE   FIXED BINARY(15),
+             2 PRIX  FIXED DECIMAL(7,2);
+   DECLARE (SOUS_TOTAL, TPS, TVQ) FIXED DECIMAL(9,2) INITIAL(0);
+   DECLARE I FIXED BINARY(15);
+
+   DESCR(1) = 'Clavier';  QTE(1) = 2; PRIX(1) = 24.99;
+   DESCR(2) = 'Souris';   QTE(2) = 1; PRIX(2) = 12.50;
+   DESCR(3) = 'Ecran';    QTE(3) = 1; PRIX(3) = 189.00;
+
+   PUT EDIT('Facture de ', ENTREPRISE) (A, A);
+   PUT SKIP EDIT((40)'=') (A);
+   DO I = 1 TO 3;
+      PUT SKIP EDIT(DESCR(I), QTE(I), PRIX(I), QTE(I) * PRIX(I))
+                   (A(16), F(4), F(10,2), F(10,2));
+      SOUS_TOTAL = SOUS_TOTAL + QTE(I) * PRIX(I);
+   END;
+   TPS = SOUS_TOTAL * TAUX_TPS;
+   TVQ = SOUS_TOTAL * TAUX_TVQ;
+   PUT SKIP EDIT((40)'-') (A);
+   PUT SKIP EDIT('Sous-total', SOUS_TOTAL) (A, COLUMN(31), F(10,2));
+   PUT SKIP EDIT('TPS (5 %)', TPS) (A, COLUMN(31), F(10,2));
+   PUT SKIP EDIT('TVQ (9,975 %)', TVQ) (A, COLUMN(31), F(10,2));
+   PUT SKIP EDIT('Total', SOUS_TOTAL + TPS + TVQ) (A, COLUMN(31), F(10,2));
+END INCLURE;

@@ -275,6 +275,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande cherche des motifs (expressions régulières de base ou étendues, chaînes fixes) dans des fichiers ou dans l'entrée standard, comme <code>grep</code> d'Unix : portage de la commande GREP de Linux-0 (<code>-i -v -w -x -n -c -l -L -o -r -E -F -e -f -A -B -C -m</code>, <code>--include</code>, <code>--exclude</code>, et <code>/I /V /N /C</code>) ; jokers développés par GREP lui-même, à droite d'un tube (<code>DIR | GREP -i "\.exe$"</code>) ou après <code>&lt;</code>.</td>
 		</tr>
 		<tr>
+			<td><b>HC.PAS</b></td>
+			<td>Commande HC (nouveau, demande 272) : compilateur d'aide WinHelp 3.x porté de HC.PAS du dépôt DEV-COOLS (projet .HPJ et sources .RTF → fichier .HLP ; <code>HC /DUMP</code> vérifie un .HLP) ; exemples IMAGE/HC dans C:\HC. Voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">Commandes</a>.</td>
+		</tr>
+		<tr>
 			<td><b>HORLOGE.PAS</b></td>
 			<td>Horloge (dossier Productivité du bureau) : cadran à aiguilles par défaut (trotteuse, date, chiffres arabes ou romains), affichage numérique à 7 segments, chronomètre à tours, minuterie, alarme avec rappel, carillon, format 12 ou 24 heures, réglage de la date et de l'heure ; menus et apparence d'OS/2, fenêtre redimensionnable, réglages dans C:\HORLOGE.INI.</td>
 		</tr>
@@ -711,6 +715,34 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Rust Developer (dossier Developer Kit du bureau) : EDI multifenêtre du Rust (coloration, retrait automatique, structure du fichier, aller à la définition, modules, projets Cargo.toml et .RSP, modèles, exemples) aux menus d'OS/2, qui appelle RUSTC.EXE sans bloquer le bureau.</td>
 		</tr>
 		<tr>
+			<td><b>TSC.PAS</b></td>
+			<td>TSC (commande TSC, dossier Developer Kit) : compilateur TypeScript « Zero TypeScript » écrit en un seul fichier Pascal, compilé par OS2PC, compatible avec tsc 5.9 (options --target, --outDir, --noEmit, --noCheck, --watch, --init, --declaration, --sourceMap, --version, -p, tsconfig.json) : analyse, liaison et vérification des types (TS2322, TS2345...), JavaScript ES3 à ESNext (CommonJS ou modules ES), .d.ts et .js.map ; avec --platform os2|win|dos, traduction en code natif (exécutables LX, PE ou MZ, par l'arrière du compilateur Modula-2 de COBOLC/MODULA2C et une bibliothèque d'exécution JavaScript intégrée). Exemples IMAGE/TS (C:\TS).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/TSDEV.PAS</b></td>
+			<td>TypeScript Developer (dossier Developer Kit du bureau) : EDI multifenêtre du TypeScript (coloration TypeScript, JavaScript, JSON et Markdown, retrait automatique, modèles, projets tsconfig.json et package.json) aux menus d'OS/2, qui appelle TSC.EXE (cible JavaScript ES5 à ESNext, OS/2, Windows ou DOS ; options --declaration, --sourceMap, --strict, --noEmit, --noCheck, --outDir), NODE.EXE et NPM.EXE dans un pseudo-terminal sans bloquer le bureau ; messages de tsc cliquables, compiler et exécuter (Ctrl+F9), tsc --init, tsc --watch.</td>
+		</tr>
+		<tr>
+			<td><b>PL1C.PAS</b></td>
+			<td>PL1C (commande PL1C, dossier Developer Kit ; demande 270) : compilateur PL/I (PL/1) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs PL/I du dépôt DEV-COOLS (PLI86, PL1CW32) : DECLARE, structures, PICTURE, PUT/GET LIST, EDIT et DATA, fichiers STREAM et RECORD, ON-units, BASED, %INCLUDE, plus de 90 fonctions prédéfinies, bibliothèque PL1LIB intégrée ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/PL1 (C:\PL1).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/PL1DEV.PAS</b></td>
+			<td>PL/1 Developer (dossier Developer Kit du bureau ; demande 271) : EDI multifenêtre du PL/I (coloration, retrait automatique, procédures du fichier, aller à la définition, fichiers %INCLUDE, projets .PLP, modèles, exemples) aux menus d'OS/2, qui appelle PL1C.EXE sans bloquer le bureau.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/PL1/</b></td>
+			<td>Exemples PL/I de PL1C et de PL/1 Developer (13 sources .PLI et CONST.INC), copiés dans C:\PL1.</td>
+		</tr>
+		<tr>
+			<td><b>RUBYC.PAS</b></td>
+			<td>RUBYC (commande RUBYC, dossier Developer Kit, demandes 266 et 266B) : compilateur Ruby en code natif écrit en un seul fichier Pascal, compilé par OS2PC : classes, modules, blocs et fermetures, exceptions, entiers illimités, String, Array, Hash, Regexp, Struct, Set, avec sa bibliothèque intégrée ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/RUBY (C:\RUBY).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/RUBYDEV.PAS</b></td>
+			<td>Ruby Developer (dossier Developer Kit du bureau, demande 267) : EDI multifenêtre (MDI) du Ruby aux menus d'OS/2 (coloration, retrait automatique, structure du fichier, aller à la définition, require_relative, projets .RBP, choix de la cible OS/2, Windows ou DOS, modèles, exemples), qui appelle RUBYC.EXE sans bloquer le bureau.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/DEVENV.PAS</b></td>
 			<td>Vitrine Studio (dossier Developer Kit du bureau) : environnement de développement dans l'esprit de Visual Studio 2022, aux menus d'OS/2 : vraies solutions .SLN et projets .CSPROJ / .VCXPROJ, Explorateur de solutions, éditeur à onglets, Liste d'erreurs, génération par Zero C# (CSC.EXE) et CPPC.EXE sans bloquer le bureau, Git par GIT.EXE. Solution d'exemple IMAGE/VITRINE (C:\VITRINE).</td>
 		</tr>
@@ -781,6 +813,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>IMAGE/NODEJS/*.JS</b></td>
 			<td>Exemples de Zero Node.js installés dans C:\NODEJS (BONJOUR, ASYNC, CLASSES, ERREUR, EVENEMNT, LIREFICH, MATH, QUESTION, SERVEUR, TESTS).</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/TS/*</b></td>
+			<td>Exemples de TSC et de TypeScript Developer installés dans C:\TS : BONJOUR, CLASSES, GENERIQ, ENUMS, INTERFAC, EXCEPT, CALCUL (avec le module OUTILS), ERREURS (erreurs de types volontaires) et TSCONFIG.JSON (projet des sept programmes).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/SOLDERUN.PAS</b></td>
@@ -1140,6 +1176,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/NOTEPAD.PAS</b></td>
 			<td>Bloc-notes (dossier Productivité du bureau) : le Bloc-notes de Pasdows 95 porté de l'API Win32 vers celle d'OS/2 (PMWIN, DOSCALLS).</td>
+		</tr>
+		<tr>
+			<td><b>RC.PAS</b></td>
+			<td>Commande RC (nouveau, demande 272) : compilateur de ressources d'OS/2 (.RES de Presentation Manager, liaison dans un .EXE d'OS2PC) et de Windows (.RES 16 et 32 bits), porté de RC.PAS du dépôt DEV-COOLS ; cible par /OS2, /WIN ou détectée ; <code>RC /DUMP</code> ; exemples IMAGE/RC dans C:\RC (RCDEMO.RC, RCDEMO.PAS, WINDEMO.RC). Voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">Commandes</a>.</td>
 		</tr>
 		<tr>
 			<td><b>REPLACE.PAS</b></td>

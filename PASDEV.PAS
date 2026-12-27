@@ -296,6 +296,8 @@ Var
   Drag, DragWin, DragDX, DragDY : LongInt;
   { derniere compilation (Information) }
   LastSrc, LastExe : String;
+  LastOvr : String;      { fichier de recouvrement (-CD, unites $O), '' sinon }
+  LastOvrSize : LongInt; { sa taille en octets }
   LastOk, LastDone : Boolean;
   LastLines, LastCode, LastData, LastImports, LastSize, LastErrs, LastWarns, LastTime : LongInt;
   LastTarget : LongInt;
@@ -2560,7 +2562,16 @@ Begin
     Inc(LastErrs);
     MsgAdd(T, L);
   End
-  Else If Pos('Recouvrements : ', S) = 1 Then MsgAdd(Trim(S), -1)
+  Else If Pos('Recouvrements : ', S) = 1 Then
+  Begin
+    { -CD : "Recouvrements : C:\DIR\MB.OVR (109 segments, 1831092 octets, ...)" }
+    MsgAdd(Trim(S), -1);
+    If Pos(' (', S) > 17 Then
+    Begin
+      LastOvr := Copy(S, 17, Pos(' (', S) - 17);
+      LastOvrSize := NumAfter(S, 'segments, ');
+    End;
+  End
   Else If (Pos(' octets de code, ', S) > 0) And (Pos('unites du source)', S) > 0) Then
   Begin
     { -CD : "N lignes (U unites du source), C octets de code, D octets de donnees." }
@@ -2764,6 +2775,7 @@ Begin
   End;
   LastSrc := Src; LastExe := Exe; LastTarget := Target; LastCible := Cible;
   LastLines := 0; LastCode := 0; LastData := 0; LastImports := 0; LastSize := 0;
+  LastOvr := ''; LastOvrSize := 0;
   LastErrs := 0; LastWarns := 0; LastOk := False; LastDone := True;
   LastMap := CompMap;
   StatusMsg := 'Compilation de ' + NameOf(Src) + ' (' + CibleName(Cible, Target) + ')...';
@@ -2891,6 +2903,9 @@ Begin
   K := IOResult;
   LastOk := (LastErrs = 0) And FileExists(Exe);
   If LastOk And (LastSize <= 0) Then LastSize := FileSizeOf(Exe);
+  { recouvrement ecrit par cette compilation seulement ; taille relue }
+  If Not LastOk Then LastOvr := '';
+  If (LastOvr <> '') And (FileSizeOf(LastOvr) > 0) Then LastOvrSize := FileSizeOf(LastOvr);
   If LastOk Then
   Begin
     MsgAdd(Acc('Compilation r^eussie : ') + NStr(LastLines) + Acc(' lignes, ') + NameOf(Exe) + ' (' +
@@ -3808,7 +3823,11 @@ Begin
           InfoLine(Hps, Hh, Y, Acc('Taille des donn^ees :'), NStr(LastData) + ' octets'); Y := Y + 20;
           InfoLine(Hps, Hh, Y, 'Taille de la pile :', '262 144 octets'); Y := Y + 20;
           InfoLine(Hps, Hh, Y, 'Importations (API) :', NStr(LastImports)); Y := Y + 20;
-          InfoLine(Hps, Hh, Y, Acc('Taille du fichier :'), NStr(LastSize) + ' octets'); Y := Y + 26;
+          InfoLine(Hps, Hh, Y, Acc('Taille du fichier :'), NStr(LastSize) + ' octets'); Y := Y + 20;
+          If LastOvr <> '' Then
+            InfoLine(Hps, Hh, Y, 'Recouvrement :', NameOf(LastOvr) + ', ' + NStr(LastOvrSize) + ' octets')
+          Else InfoLine(Hps, Hh, Y, 'Recouvrement :', 'absent');
+          Y := Y + 26;
           InfoLine(Hps, Hh, Y, Acc('Dur^ee :'), IStr(LastTime Div 1000) + ',' + IStr((LastTime Mod 1000) Div 100) + ' s');
           Y := Y + 20;
           InfoLine(Hps, Hh, Y, 'Avertissements :', IStr(LastWarns) + '   Erreurs : ' + IStr(LastErrs));

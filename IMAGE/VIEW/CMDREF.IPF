@@ -2306,6 +2306,48 @@ GREP -r -i "OS2-Zero" C&colon.\DOCS
 :exmp.
 :p.Tapez :hp2.GREP /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_FIND.FIND:elink., :link reftype=hd refid=C_WC.WC:elink..
+:h2 res=3772 id=C_HC.HC
+:i1.HC
+:i1.WinHelp
+:i1.compilateur d'aide
+:i1.fichier .HLP
+:p.:hp2.HC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+HC [options] projet[.HPJ]
+HC /DUMP fichier.HLP
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2./A:ehp2.
+:pd.compiler tous les topics, m&ec.me ceux qui ne sont pas r&ea.f&ea.renc&ea.s
+:pt.:hp2./C, /P:ehp2.
+:pd.supprimer ; garder les fichiers interm&ea.diaires
+:pt.:hp2./E:ehp2.
+:pd.arr&ec.ter &ag. la premi&eg.re erreur
+:pt.:hp2./L:ehp2.
+:pd.journal d&ea.taill&ea. (projet.LOG)
+:pt.:hp2./N:ehp2.
+:pd.ne pas compresser le fichier interne |TOPIC
+:pt.:hp2./M, /V, /Q:ehp2.
+:pd.plus d'informations ; mode verbeux ; mode silencieux
+:pt.:hp2./T:ehp2.
+:pd.statistiques et temps de compilation
+:pt.:hp2./DUMP:ehp2.
+:pd.v&ea.rifier un .HLP &colon. en-t&ec.te, r&ea.pertoire interne (arbre B), fichiers internes, sommes CRC-32
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur d'aide WinHelp 3.x (clone du Microsoft Help Compiler), port&ea. du d&ea.p&oc.t DEV-COOLS. Le projet .HPJ (format INI &colon. [OPTIONS], [FILES], [MAP], [ALIAS], [BITMAPS], [CONFIG]) cite les sources .RTF ; chaque topic finit par \page et ses notes de bas de page donnent le contexte (#), le titre ($) et les mots-cl&ea.s (K). HC &ea.crit projet.HLP &colon. fichiers internes |SYSTEM, |TOPIC (compression LZ77 de WinHelp), |CONTEXT, |CTXOMAP et |TTLBTREE ; les mots-cl&ea.s (K) sont compt&ea.s mais l'index |KWBTREE n'est pas &ea.crit. Exemples dans C&colon.\HC.
+:p.:hp7.Code de sortie:ehp7.
+:p.0 r&ea.ussite (/DUMP &colon. fichier valide), 1 erreurs dans le projet (/DUMP &colon. anomalie), 2 ligne de commande, projet introuvable ou arr&ec.t par /E.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CD C&colon.\HC
+HC /V /T EXEMPLE.HPJ
+HC /DUMP EXEMPLE.HLP
+:exmp.
+:p.Tapez :hp2.HC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_RC.RC:elink..
 :h2 res=172 id=C_HOST.HOST
 :i1.HOST
 :i1.DNS
@@ -3021,6 +3063,46 @@ PING www.gladir.com 10
 :exmp.
 :p.Tapez :hp2.PING (sans param&eg.tre):ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_HOST.HOST:elink., :link reftype=hd refid=C_IPCONFIG.IPCONFIG:elink..
+:h2 res=3660 id=C_PL1C.PL1C
+:i1.PL1C
+:i1.PL/I
+:i1.compilateur PL/I
+:p.:hp2.PL1C:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+PL1C [options] programme.pli [autres sources .pli]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./O&colon.fichier:ehp2.
+:pd.nom de l'ex&ea.cutable
+:pt.:hp2./I&colon.r&ea.p:ehp2.
+:pd.r&ea.pertoires des fichiers %INCLUDE
+:pt.:hp2./MARGINS&colon.g,d:ehp2.
+:pd.colonnes lues dans chaque ligne (ex. 2,72)
+:pt.:hp2./SYNTAX:ehp2.
+:pd.analyse seulement, sans ex&ea.cutable
+:pt.:hp2./NOCHECKS:ehp2.
+:pd.sans contr&oc.les &ag. l'ex&ea.cution
+:pt.:hp2./V, /TIME:ehp2.
+:pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur PL/I (PL/1) pour OS/2, Windows et DOS, tir&ea. des compilateurs PL/I du d&ea.p&oc.t DEV-COOLS. Il accepte un sous-ensemble r&ea.aliste du langage &colon. DECLARE (FIXED BINARY et DECIMAL, FLOAT, CHARACTER VARYING, BIT, PICTURE, POINTER), tableaux et structures (LIKE, BY NAME), INITIAL, BASED avec ALLOCATE et FREE, DO (WHILE, UNTIL, TO BY, REPEAT), SELECT, LEAVE, ITERATE, proc&ea.dures internes et externes, RECURSIVE, RETURNS, PUT et GET LIST, EDIT et DATA, fichiers STREAM et RECORD, ON-units (ENDFILE, ZERODIVIDE, CONVERSION, ERROR, CONDITION...), %INCLUDE et %REPLACE, plus de 90 fonctions pr&ea.d&ea.finies. Le premier source contient la proc&ea.dure OPTIONS(MAIN), les autres des proc&ea.dures externes. Exemples dans C&colon.\PL1 ; EDI &colon. PL/1 Developer (dossier Developer Kit).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CD C&colon.\PL1
+PL1C BONJOUR.PLI
+PL1C /T&colon.DOS /O&colon.FACTDOS.EXE FACTOR.PLI
+:exmp.
+:p.Tapez :hp2.PL1C /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_COBOLC.COBOLC:elink., :link reftype=hd refid=C_MODULA2C.MODULA2C:elink..
 :h2 res=251 id=C_CSCRIPT.CSCRIPT
 :i1.CSCRIPT
 :i1.VBScript
@@ -3189,6 +3271,57 @@ QP [fichier.PAS ...] [/TEST] [/?]
 QP TRI.PAS
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_OS2PC.OS2PC:elink..
+:h2 res=3773 id=C_RC.RC
+:i1.RC
+:i1.ressources
+:i1.compilateur de ressources
+:i1.fichier .RES
+:p.:hp2.RC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+RC [options] fichier.RC [fichier.RES | programme.EXE]
+RC fichier.RES programme.EXE
+RC /DUMP fichier.RES
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./OS2, -T&colon.OS2:ehp2.
+:pd..RES d'OS/2 (Presentation Manager)
+:pt.:hp2./WIN, -T&colon.WIN:ehp2.
+:pd..RES de Windows (32 bits par d&ea.faut)
+:pt.:hp2.-16, -32:ehp2.
+:pd.format de Windows 16 bits (Windows 3.x) ou 32 bits
+:pt.:hp2.-o nom, /fo nom:ehp2.
+:pd.nom du .RES (d&ea.faut &colon. nom du .RC, extension .RES)
+:pt.:hp2.-i rep, -I<rep>:ehp2.
+:pd.r&ea.pertoire des fichiers inclus (#include, RCINCLUDE)
+:pt.:hp2.-d sym, -D<sym>[=val]:ehp2.
+:pd.d&ea.finir un symbole du pr&ea.processeur ; /u<sym> le retire
+:pt.:hp2.-r:ehp2.
+:pd.compiler seulement, sans lier au programme
+:pt.:hp2.-x:ehp2.
+:pd.ignorer la variable INCLUDE
+:pt.:hp2.-v:ehp2.
+:pd.mode d&ea.taill&ea.
+:pt.:hp2./DUMP:ehp2.
+:pd.lister les ressources d'un .RES (types, num&ea.ros, tailles, CRC-32) et v&ea.rifier sa structure
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur de ressources d'OS/2 et de Windows, port&ea. du d&ea.p&oc.t DEV-COOLS. Cible OS/2 &colon. ICON, POINTER, BITMAP, FONT, MENU (SUBMENU, MENUITEM, MIS_*, MIA_*), DLGTEMPLATE et DIALOG avec tous les contr&oc.les de PM (CONTROL, WINDOW, FRAME, PRESPARAMS, CTLDATA), STRINGTABLE, MESSAGETABLE, ACCELTABLE, RCDATA, RESOURCE, HELPTABLE, HELPSUBTABLE, DLGINCLUDE, CODEPAGE et RCINCLUDE ; les symboles FCF_*, WS_*, DT_*, BS_*, ES_*... sont connus sans os2.h. Cible Windows &colon. MENU/POPUP, DIALOG(EX), STRINGTABLE, ACCELERATORS, VERSIONINFO, ICON, CURSOR, BITMAP, RCDATA, MANIFEST... en .RES 16 ou 32 bits.
+:p.Sans /OS2 ni /WIN, RC lit le script et compte les mots propres &ag. chaque syst&eg.me (DLGTEMPLATE, SUBMENU, ACCELTABLE, MIS_, FCF_, <os2.h>... pour OS/2 ; POPUP, ACCELERATORS, VERSIONINFO, CAPTION, STYLE, <windows.h>... pour Windows) &colon. OS/2 doit l'emporter, sinon la cible est Windows.
+:p.Avec un programme .EXE en second param&eg.tre, RC compile le .RES puis le lie au programme (section .rsrc du PE produit par OS2PC) &colon. WinLoadString, WinLoadMenu, WinDlgBox, FCF_MENU, FCF_ACCELTABLE et DosGetResource le trouvent ensuite. Exemples dans C&colon.\RC (RCDEMO &colon. menu, touches, dialogue, cha&ic.nes et ic&oc.ne).
+:p.:hp7.Code de sortie:ehp7.
+:p.0 succ&eg.s (/DUMP &colon. .RES valide), 1 erreur de compilation ou de liaison (/DUMP &colon. anomalie), 2 ligne de commande ou fichier introuvable.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CD C&colon.\RC
+RC RCDEMO.RC
+RC /DUMP RCDEMO.RES
+RC RCDEMO.RC RCDEMO.EXE
+RC -16 WINDEMO.RC
+:exmp.
+:p.Tapez :hp2.RC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_HC.HC:elink., :link reftype=hd refid=C_LINK.LINK:elink..
 :h2 res=198 id=C_REPLACE.REPLACE
 :i1.REPLACE
 :p.:hp2.REPLACE:ehp2. (commande externe)
@@ -3219,6 +3352,51 @@ RESTORE unit&ea._source&colon. [unit&ea._cible&colon.][chemin]nomfich [/S] [/P] 
 :p.:hp7.Description:ehp7.
 :p.R&ea.tablit des fichiers sauvegard&ea.s par BACKUP.
 :p.Voir aussi : :link reftype=hd refid=C_BACKUP.BACKUP:elink..
+:h2 res=3661 id=C_RUBYC.RUBYC
+:i1.RUBYC
+:i1.Ruby
+:i1.compilateur Ruby
+:p.:hp2.RUBYC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+RUBYC [options] programme.rb
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./O&colon.fichier, -o fichier:ehp2.
+:pd.nom de l'ex&ea.cutable (d&ea.faut &colon. nom du source)
+:pt.:hp2./I&colon.rep1;rep2:ehp2.
+:pd.r&ea.pertoires des fichiers de require "nom"
+:pt.:hp2./SYNTAX, -c:ehp2.
+:pd.analyse seulement, sans ex&ea.cutable
+:pt.:hp2./ERRLIMIT&colon.n:ehp2.
+:pd.arr&ec.t apr&eg.s n erreurs (100 par d&ea.faut)
+:pt.:hp2./NOWARN, -W0:ehp2.
+:pd.sans avertissements
+:pt.:hp2./STACK&colon.octets:ehp2.
+:pd.taille de la pile (1 Mo par d&ea.faut)
+:pt.:hp2./V, /TIME:ehp2.
+:pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:pt.:hp2./VERSION, --version, -v:ehp2.
+:pd.version du compilateur
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur Ruby 3 pour OS/2, Windows et DOS &colon. le programme est compil&ea. en code natif, sans interpr&eg.te embarqu&ea.. Entiers illimit&ea.s, Float, String, Symbol, Array, Hash, Range, blocs, yield, Proc et lambda, classes, modules et mixins, exceptions (retry, catch et throw), Struct, Comparable, Enumerable, Regexp, Set, Time, File, gets, format, require_relative. Ne sont pas pris en charge &colon. case ... in, eval, Thread, Fiber, Rational, Complex et les gems. Les cha&ic.nes sont en octets (page de codes 850). Ruby Developer (Developer Kit) est son EDI. Exemples dans C&colon.\RUBY.
+:p.:hp7.Code de sortie:ehp7.
+:p.0 compilation r&ea.ussie, 1 erreurs de compilation, 2 ligne de commande ou fichier introuvable. Un programme compil&ea. qui l&eg.ve une exception non rattrap&ea.e se termine avec le code 1.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+RUBYC BONJOUR.RB
+RUBYC /T&colon.DOS -o HANOI.EXE HANOI.RB
+:exmp.
+:p.Tapez :hp2.RUBYC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_RUSTC.RUSTC:elink., :link reftype=hd refid=C_PL1C.PL1C:elink..
 :h2 res=252 id=C_RUSTC.RUSTC
 :i1.RUSTC
 :i1.Rust
@@ -3760,6 +3938,65 @@ TREE [r&ea.pertoire]
 :xmp.
 TREE C&colon.\
 :exmp.
+:h2 res=3702 id=C_TSC.TSC
+:i1.TSC
+:i1.TypeScript
+:i1.compilateur TypeScript
+:p.:hp2.TSC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+TSC [options] [fichier.ts ...]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.(aucun):ehp2.
+:pd.compile le projet d&ea.crit par tsconfig.json (ou TSCONFIG.JSO) du r&ea.pertoire courant
+:pt.:hp2.--init:ehp2.
+:pd.cr&ea.e un tsconfig.json comment&ea.
+:pt.:hp2.--project, -p chemin:ehp2.
+:pd.compile le projet de ce dossier ou de ce fichier .json
+:pt.:hp2.--target, -t version:ehp2.
+:pd.version de JavaScript produite &colon. es3, es5 (d&ea.faut), es2015 &ag. es2023, esnext
+:pt.:hp2.--module, -m genre:ehp2.
+:pd.commonjs, es2015, esnext, none, node16, nodenext
+:pt.:hp2.--outDir dossier:ehp2.
+:pd.r&ea.pertoire des fichiers produits
+:pt.:hp2.--outFile fichier:ehp2.
+:pd.un seul fichier .js
+:pt.:hp2.--noEmit:ehp2.
+:pd.v&ea.rifie les types sans rien produire
+:pt.:hp2.--noCheck:ehp2.
+:pd.produit le JavaScript sans v&ea.rifier les types
+:pt.:hp2.--declaration, -d:ehp2.
+:pd.fichiers de d&ea.claration .d.ts
+:pt.:hp2.--sourceMap:ehp2.
+:pd.fichiers de correspondance .js.map
+:pt.:hp2.--strict:ehp2.
+:pd.toutes les v&ea.rifications strictes
+:pt.:hp2.--removeComments:ehp2.
+:pd.sans les commentaires
+:pt.:hp2.--watch, -w:ehp2.
+:pd.surveille les fichiers et recompile (Ctrl+C arr&ec.te)
+:pt.:hp2.--version, -v:ehp2.
+:pd.version du compilateur
+:pt.:hp2./T&colon.OS2, /T&colon.WIN, /T&colon.DOS:ehp2.
+:pd.ex&ea.cutable natif au lieu du JavaScript &colon. LX 32 bits pour OS/2 et OS2-Zero, PE 32 bits pour Windows (console), MZ 8086 pour MS-DOS (aussi --platform os2|win|dos)
+:pt.:hp2./O&colon.fichier, --outExe fichier:ehp2.
+:pd.nom de l'ex&ea.cutable natif
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur TypeScript (messages et codes TSnnnn de tsc 5.9) &colon. analyse, v&ea.rification des types (structurels, unions, g&ea.n&ea.riques, mode strict) et production de JavaScript (ES3 &ag. ESNext), &ag. ex&ea.cuter avec NODE. Avec /T&colon., le programme devient un ex&ea.cutable OS/2, Windows ou DOS (sans async/await, g&ea.n&ea.rateurs ni expressions r&ea.guli&eg.res). Sur le CD, tsconfig.json s'appelle TSCONFIG.JSO. Exemples dans C&colon.\TS ; EDI &colon. TypeScript Developer (dossier Developer Kit).
+:p.:hp7.Code de sortie:ehp7.
+:p.0 r&ea.ussite, 1 erreur d'options ou rien produit, 2 erreurs dans le programme.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+TSC BONJOUR.TS
+NODE BONJOUR.JS
+TSC --target es2020 --outDir dist
+TSC /T&colon.OS2 /O&colon.CLASSES.EXE CLASSES.TS
+:exmp.
+:p.Tapez :hp2.TSC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_NODE.NODE:elink., :link reftype=hd refid=C_RUSTC.RUSTC:elink..
 :h2 res=209 id=C_UNDELETE.UNDELETE
 :i1.UNDELETE
 :p.:hp2.UNDELETE:ehp2. (commande externe)

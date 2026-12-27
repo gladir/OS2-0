@@ -1,0 +1,18 @@
+/*********************************************************************/
+/* BONJOUR.PLI - premier programme PL/I pour OS2-Zero.               */
+/* Compiler : PL1C BONJOUR.PLI        puis lancer : BONJOUR          */
+/* Montre PROCEDURE OPTIONS(MAIN), DECLARE, une boucle DO, PUT LIST  */
+/* et PUT SKIP LIST (taquets de 24 colonnes), les chaines VARYING.   */
+/*********************************************************************/
+BONJOUR: PROCEDURE OPTIONS(MAIN);
+   DECLARE NOM CHARACTER(20) VARYING INITIAL('OS2-Zero');
+   DECLARE I FIXED BINARY(15);
+
+   PUT LIST('Bonjour, ' || NOM || ' !');
+   PUT SKIP;
+   DO I = 1 TO 5;
+      PUT SKIP LIST('Ligne', I, I * I);
+   END;
+   PUT SKIP(2) LIST('Le nom contient', LENGTH(NOM), 'caracteres.');
+   PUT SKIP LIST('Au revoir.');
+END BONJOUR;

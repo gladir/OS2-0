@@ -21,6 +21,7 @@ Quelques règles qui comptent pour les programmes : les programmes PM ne sont pa
 - [Écritures de l'Inde, thaï et vietnamien (nouveau)](#écritures-de-linde-thaï-et-vietnamien-nouveau)
 - [Page de codes 853 (maltais) (nouveau, demande 162)](#page-de-codes-853-maltais-nouveau-demande-162)
 - [Cadres de groupe transparents (corrigé, demandes 248 et 248B)](#cadres-de-groupe-transparents-corrigé-demandes-248-et-248b)
+- [Menus et dialogues des ressources du RC d'OS/2 (corrigé, demande 272)](#menus-et-dialogues-des-ressources-du-rc-dos2-corrigé-demande-272)
 
 ## Bibliothèque PMDRAG.DLL
 
@@ -376,3 +377,17 @@ Essai (QEMU) : bureau en maltais (« Qattiegħ », « Teknoloġija », « Logħo
 <b>Corrigé.</b> Un cadre de groupe (statique <code>SS_GROUPBOX</code>) et les cadres creux (<code>SS_FGNDFRAME</code>, <code>SS_BKGNDFRAME</code>, <code>SS_HALFTONEFRAME</code>) ne peignent que leur bordure et leur titre. Quand une boîte crée ses contrôles avec <code>HWND_BOTTOM</code> (ordre de création = ordre de la touche Tab ; c'est aussi ce que font <code>WinLoadDlg</code> et <code>WinCreateDlg</code> pour un gabarit de dialogue), le cadre, créé avant les champs qu'il entoure, est au-dessus d'eux. Depuis le découpage par les fenêtres du dessus (affichage sans éclairs, demande 119), le dessin de chaque champ excluait le rectangle entier du cadre : dans le Client SSH, les boîtes « Nouvelle session SSH » et « Configuration du Client SSH » restaient grises, sans champs ni étiquettes. PMWIN.DLL tient maintenant ces cadres pour transparents (fonction <code>NotOpaque</code>) : <code>ObscRects</code> (et donc <code>WinBeginPaint</code>, <code>WinQueryObscuring</code> et le découpage de PMGPI) ne les compte plus parmi les fenêtres qui cachent, et <code>WinAtAbs</code> (clic de la souris, <code>WinWindowFromPoint</code>) passe au contrôle qu'ils recouvrent, comme <code>HT_TRANSPARENT</code> dans PM : un clic dans un champ d'un cadre lui donne le focus. Voir [Client SSH](Programmes-Outils-réseau#outils-réseau--client-ssh-appssshclipas).
 
 <img width="640" height="480" alt="OS2-Zero : Client SSH, boîte Nouvelle session SSH (cadres de groupe corrigés)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SSHCLI_NOUVELLE_SESSION.png" />
+
+## Menus et dialogues des ressources du RC d'OS/2 (corrigé, demande 272)
+
+<b>Corrigé.</b> PMWIN.DLL lit maintenant les menus et les dialogues tels que les écrit le compilateur de ressources d'OS/2 (la commande [RC](Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas), comme le RC d'IBM) : ceux d'un programme dont les ressources ont été liées par `RC fichier.RC programme.EXE`, et ceux des programmes LX d'OS/2 d'origine.
+
+<ul>
+	<li><b>Menu</b> (<code>WinLoadMenu</code>, <code>FCF_MENU</code>) : le gabarit du RC commence par un ULONG (taille), la page de codes, la classe 4 et le nombre d'éléments ; <code>ParseMenu</code> le reconnaît (les deux formes déjà lues, celle des programmes d'OS2-Zero et la version 1, restent lues comme avant) et y lit le texte de tout élément qui n'est pas <code>MIS_SEPARATOR</code>.</li>
+	<li><b>Cadre d'un dialogue</b> (<code>WinLoadDlg</code>, <code>WinDlgBox</code>) : dans un modèle du RC, les données du cadre (DIALOG, FRAME) sont les <code>FCF_*</code> sur 4 octets ; <code>DlgCreate</code> en fait le FRAMECDATA (cb 10, flCreateFlags) qu'attend le cadre : barre de titre, menu système et bordure apparaissent.</li>
+	<li><b>Cadres de groupe</b> : un modèle du RC donne le <code>GROUPBOX</code> avant les contrôles qu'il entoure ; une fois le dialogue créé, les cadres de groupe passent sous leurs frères (ils cachaient les cases à cocher, boutons radio et zones de saisie).</li>
+</ul>
+
+Essai (QEMU) : RCDEMO (exemple de C:\RC, compilé par OS2PC, ressources liées par RC) : titre, menu, coches, touches F1, F3, Ctrl+B et Ctrl+R, dialogue « A propos » avec tous ses contrôles. Voir la capture de la [commande RC](Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas).
+
+<img width="640" height="480" alt="RCDEMO : dialogue lu dans les ressources (DLGTEMPLATE compilé par RC)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RC_DIALOGUE.png" />

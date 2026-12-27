@@ -912,6 +912,20 @@ Exemples CV "$ROOT"/IMAGE/CV/CVEXC.PAS
 # DEV-COOLS ; MASM /EXE ecrit un executable MS-DOS lance par la machine
 # virtuelle DOS ; exemples IMAGE/MASM (.ASM) dans C:\MASM
 Exemples MASM "$ROOT"/IMAGE/MASM/*.ASM
+# Dossier Developer Kit : HC et RC (HC.PAS et RC.PAS de la racine, compiles par
+# la boucle des commandes), portes du depot DEV-COOLS. HC : compilateur d'aide
+# WinHelp (.HPJ + .RTF -> .HLP) ; exemples IMAGE/HC dans C:\HC. RC : compilateur
+# de ressources d'OS/2 (.RES de Presentation Manager, liaison dans un .EXE) et de
+# Windows (.RES 16 et 32 bits) ; exemples IMAGE/RC dans C:\RC. RCDEMO.EXE est
+# compile par OS2PC puis ses ressources (RCDEMO.RC : icone, menu, touches,
+# dialogue, chaines) sont compilees et liees par RC lui-meme, construit pour
+# l'hote par Free Pascal (fpc -Mtp RC.PAS) : RC RCDEMO.RC RCDEMO.EXE
+Exemples HC "$ROOT"/IMAGE/HC/*.*
+Exemples RC "$ROOT"/IMAGE/RC/*.*
+"$FPC" -Mtp -O1 -FU"$W/obj" -o"$W/rc" "$ROOT/RC.PAS" > "$W/rc.log" 2>&1 || { cat "$W/rc.log"; exit 1; }
+"$W/os2pc" -Q "$ROOT/IMAGE/RC/RCDEMO.PAS" "$W/cd/RC/RCDEMO.EXE" > "$W/RCDEMO.log" 2>&1 || { cat "$W/RCDEMO.log"; exit 1; }
+(cd "$W/cd/RC" && "$W/rc" RCDEMO.RC RCDEMO.EXE > "$W/RCDEMO-RC.log" 2>&1) || { cat "$W/RCDEMO-RC.log"; exit 1; }
+echo "   RC\RCDEMO.EXE (ressources liees par RC)"
 # Dossier Developer Kit : assembleurs de DEV-COOLS a la racine (compiles par la
 # boucle des commandes) : ML (80386, MASM 6, executable PE32), ASM68 (68000),
 # ASM8080, ASMZ80, ASM6502, ASMZ8000, OS9ASM (6809, ancien ASM.PAS), ASM430
@@ -1162,6 +1176,51 @@ Exemples TCPP "$ROOT"/IMAGE/TCPP/*
 echo "== Rust Developer (OS2PC : APPS/RUSTDEV.PAS, EDI de RUSTC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/RUSTDEV.PAS" "$W/cd/RUSTDEV.EXE" > "$W/RUSTDEV.log" 2>&1 || { cat "$W/RUSTDEV.log"; exit 1; }
 Exemples RUST "$ROOT"/IMAGE/RUST/*
+# Dossier Developer Kit : TSC (TSC.PAS de la racine, compile par la boucle des
+# *.PAS), compilateur TypeScript "Zero TypeScript" compatible tsc 5.9 (tsc
+# programme.ts, --target, --outDir, --noEmit, --noCheck, --watch, --init,
+# --declaration, --sourceMap, --version, tsconfig.json) : il produit le
+# JavaScript (ES3 a ESNext, CommonJS ou modules ES) et, avec --platform
+# os2|win|dos, traduit le programme en code natif (executables LX, PE console
+# ou MZ ecrits par lui-meme, sans moteur JavaScript). TypeScript Developer
+# (APPS/TSDEV.PAS) est son EDI MDI (coloration TypeScript, cible et options de
+# compilation, messages de tsc cliquables, compiler et executer) : il lance
+# TSC.EXE, NODE.EXE et NPM.EXE dans un pseudo-terminal, sans geler le bureau.
+# Exemples IMAGE/TS (.TS et TSCONFIG.JSON) dans C:\TS
+echo "== TypeScript Developer (OS2PC : APPS/TSDEV.PAS, EDI de TSC.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/TSDEV.PAS" "$W/cd/TSDEV.EXE" > "$W/TSDEV.log" 2>&1 || { cat "$W/TSDEV.log"; exit 1; }
+Exemples TS "$ROOT"/IMAGE/TS/*
+
+# Dossier Developer Kit : PL1C (PL1C.PAS de la racine, compile par la boucle
+# des *.PAS ; demande 270), compilateur PL/I (PL/1) en un seul fichier,
+# d'apres les compilateurs PL/I du depot DEV-COOLS (PLI86, PL1CW32) : le PL/I
+# (DECLARE, structures, PICTURE, PUT/GET LIST et EDIT, fichiers STREAM et
+# RECORD, ON-units, BASED, %INCLUDE...) est traduit en un module intermediaire
+# compile par l'arriere de MODULA2C, avec la bibliotheque PL1LIB integree ; il
+# ecrit lui-meme des executables LX pour OS/2 (cible par defaut), PE pour
+# Windows et MZ pour MS-DOS. PL/1 Developer (APPS/PL1DEV.PAS ; demande 271)
+# est son EDI MDI (coloration PL/I, retrait automatique, procedures du
+# fichier, aller a la definition, %INCLUDE, projets .PLP) : il ne lance que
+# PL1C.EXE (en asynchrone, progression par \SHAREMEM\ZPL1C.PRG). Exemples
+# IMAGE/PL1 (.PLI et CONST.INC) dans C:\PL1
+echo "== PL/1 Developer (OS2PC : APPS/PL1DEV.PAS, EDI de PL1C.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/PL1DEV.PAS" "$W/cd/PL1DEV.EXE" > "$W/PL1DEV.log" 2>&1 || { cat "$W/PL1DEV.log"; exit 1; }
+Exemples PL1 "$ROOT"/IMAGE/PL1/*
+
+# Dossier Developer Kit (demandes 266 et 267) : RUBYC (RUBYC.PAS de la
+# racine, compile par la boucle des *.PAS), compilateur Ruby en code natif
+# (classes, modules, mixins, blocs, proc et lambda, exceptions, entiers
+# illimites, Float, String, Symbol, Array, Hash, Range, Regexp, Struct, Set,
+# Time, File, Comparable, Enumerable), avec sa bibliotheque de base
+# integree ; il ecrit lui-meme des executables LX pour OS/2 (cible par
+# defaut), PE pour Windows et MZ pour MS-DOS (demande 266B). Ruby Developer
+# (APPS/RUBYDEV.PAS) est son EDI MDI (coloration du Ruby, retrait par blocs,
+# structure, aller a la definition, projets .RBP, choix de la cible) : il ne
+# lance que RUBYC.EXE (en asynchrone, progression par \SHAREMEM\ZRUBYC.PRG).
+# Exemples IMAGE/RUBY (.RB en UTF-8) dans C:\RUBY
+echo "== Ruby Developer (OS2PC : APPS/RUBYDEV.PAS, EDI de RUBYC.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/RUBYDEV.PAS" "$W/cd/RUBYDEV.EXE" > "$W/RUBYDEV.log" 2>&1 || { cat "$W/RUBYDEV.log"; exit 1; }
+Exemples RUBY "$ROOT"/IMAGE/RUBY/*
 # Dossier Developer Kit : Vitrine Studio (APPS/DEVENV.PAS), environnement de
 # developpement dans l'esprit de Visual Studio 2022 : solutions .SLN et projets
 # .CSPROJ/.VCXPROJ reels, editeur a onglets (coloration C#, C++, XML),

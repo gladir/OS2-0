@@ -1,0 +1,48 @@
+/*********************************************************************/
+/* LISTE.PLI - memoire dynamique : variable BASED, ALLOCATE SET,     */
+/* pointeurs (->), NULL, FREE. Une liste chainee triee de nombres.   */
+/*********************************************************************/
+LISTE: PROCEDURE OPTIONS(MAIN);
+   DECLARE 1 NOEUD BASED(P),
+             2 VALEUR  FIXED BINARY(31),
+             2 SUIVANT POINTER;
+   DECLARE (P, TETE, Q, PREC) POINTER;
+   DECLARE DONNEES(8) FIXED BINARY(31) INITIAL(42, 7, 19, 3, 88, 1, 56, 23);
+   DECLARE (I, N) FIXED BINARY(31);
+
+   TETE = NULL();
+   DO I = 1 TO 8;
+      ALLOCATE NOEUD SET(P);
+      P->VALEUR = DONNEES(I);
+      /* insertion a sa place (liste triee) */
+      PREC = NULL();
+      Q = TETE;
+      DO WHILE(Q ^= NULL());
+         IF Q->VALEUR > P->VALEUR THEN LEAVE;
+         PREC = Q;
+         Q = Q->SUIVANT;
+      END;
+      P->SUIVANT = Q;
+      IF PREC = NULL() THEN TETE = P;
+      ELSE PREC->SUIVANT = P;
+   END;
+
+   PUT LIST('Liste triee :');
+   PUT SKIP;
+   N = 0;
+   Q = TETE;
+   DO WHILE(Q ^= NULL());
+      PUT EDIT(Q->VALEUR) (F(5));
+      N = N + 1;
+      Q = Q->SUIVANT;
+   END;
+   PUT SKIP LIST('Elements :', N);
+
+   /* liberation de la memoire */
+   DO WHILE(TETE ^= NULL());
+      P = TETE;
+      TETE = TETE->SUIVANT;
+      FREE P->NOEUD;
+   END;
+   PUT SKIP LIST('Memoire liberee.');
+END LISTE;

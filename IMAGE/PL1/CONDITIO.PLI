@@ -1,0 +1,43 @@
+/*********************************************************************/
+/* CONDITIO.PLI - conditions et ON-units : ZERODIVIDE, CONVERSION,   */
+/* ERROR et ONCODE, CONDITION definie par le programme et SIGNAL,    */
+/* REVERT, et GOTO hors d'une ON-unit.                               */
+/*********************************************************************/
+CONDITIO: PROCEDURE OPTIONS(MAIN);
+   DECLARE (A, B, C) FIXED BINARY(31);
+   DECLARE TEXTE CHARACTER(8);
+   DECLARE ALERTE CONDITION;
+   DECLARE NB FIXED BINARY(15) INITIAL(0);
+
+   ON ZERODIVIDE BEGIN;
+      PUT SKIP LIST('ZERODIVIDE : division par zero interceptee');
+      NB = NB + 1;
+   END;
+   A = 10; B = 0;
+   C = A / B;
+   PUT SKIP LIST('Le programme continue apres la ON-unit.');
+
+   ON CONVERSION BEGIN;
+      PUT SKIP LIST('CONVERSION : ''' || TEXTE || ''' n''est pas un nombre');
+      GOTO SUITE;
+   END;
+   TEXTE = '12X4';
+   A = TEXTE;
+   PUT SKIP LIST('jamais affiche');
+SUITE:
+   ON CONDITION(ALERTE) BEGIN;
+      PUT SKIP LIST('Condition ALERTE signalee par le programme');
+      NB = NB + 1;
+   END;
+   SIGNAL CONDITION(ALERTE);
+
+   ON ERROR BEGIN;
+      PUT SKIP LIST('ERROR, ONCODE =', ONCODE());
+      GOTO FIN;
+   END;
+   REVERT ZERODIVIDE;                  /* retour a l'action du systeme */
+   C = A / B;                          /* ZERODIVIDE -> ERROR */
+   PUT SKIP LIST('jamais affiche');
+FIN:
+   PUT SKIP LIST('ON-units executees :', NB);
+END CONDITIO;

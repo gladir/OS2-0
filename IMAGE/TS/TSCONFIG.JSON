@@ -1,0 +1,12 @@
+{
+  // Projet d'exemple : "tsc" sans argument dans C:\TS compile ces fichiers
+  "compilerOptions": {
+    "target": "es2020",
+    "module": "commonjs",
+    "outDir": "dist",
+    "strict": true,
+    "sourceMap": true,
+    "declaration": false
+  },
+  "files": ["BONJOUR.TS", "CLASSES.TS", "GENERIQ.TS", "ENUMS.TS", "INTERFAC.TS", "EXCEPT.TS", "CALCUL.TS"]
+}

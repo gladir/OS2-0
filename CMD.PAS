@@ -4086,9 +4086,9 @@ Procedure UnknownCommand;Forward;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=125;
+ NExtCmd=130;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
-'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','ELFRUN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MACHORUN','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','REPLACE','RESTORE','RUSTC','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WEBSRV','WGET','XCOPY','XDFCOPY');
+'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','ELFRUN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HC','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MACHORUN','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PL1C','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','RC','REPLACE','RESTORE','RUBYC','RUSTC','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TSC','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WEBSRV','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
   'Zero 1-2-3 : tableur fa'#135'on Lotus 1-2-3 (fichiers .WK1, .WKS, .WK3, .WK4)',
   'Compilateur Ada (OS/2, Windows et DOS)',
@@ -4156,6 +4156,7 @@ Const
   'Gestion de versions git (Zero Git : clone, commit, push, log...)',
   'Charger la table des caract'#138'res des modes graphiques',
   'Chercher des motifs (expressions r'#130'guli'#138'res) dans des fichiers',
+  'Compilateur d''aide WinHelp (.HPJ et .RTF -> .HLP)',
   'Adresse IP d''un nom (DNS)',
   #144'tat et configuration de l''interface r'#130'seau',
   'Afficher la configuration IP (/ALL, /RENEW)',
@@ -4185,13 +4186,16 @@ Const
   'Appliquer des correctifs (octets) '#133' un fichier',
   'Zero Perl : interpr'#138'te Perl 5 (-e, -n, -p, -i, -c, -w, modules en Perl pur)',
   #144'cho ICMP vers un h'#147'te',
+  'Compilateur PL/I (PL/1) : OS/2, Windows et DOS',
   'Bureau de Presentation Manager (Workplace Shell)',
   'Gestion de l''alimentation (ADV:MAX, MIN, REG, STD, OFF)',
   'Interpr'#130'teur de PascalScript (fichiers .PSC)',
   'Interpr'#130'teur Python 3',
   'Zero QuickPascal : EDI texte, compile avec OS2PC --quickpascal',
+  'Compilateur de ressources d''OS/2 et de Windows (.RC -> .RES)',
   'Remplacer des fichiers',
   'Restaurer les fichiers sauvegard'#130's par BACKUP',
+  'Compilateur Ruby (ex'#130'cutables OS/2, Windows et DOS)',
   'Compilateur Rust (OS/2, Windows et DOS)',
   'Table des versions de DOS rendues aux programmes',
   'Contr'#147'le du partage des fichiers',
@@ -4206,6 +4210,7 @@ Const
   'Zero Turbo Debugger : d'#130'bogueur texte (CPU, points d''arr'#136't)',
   'Zero TeleMate : modem et Telnet (ZMODEM, YMODEM, XMODEM, Kermit, scripts)',
   'Afficher l''arbre des r'#130'pertoires',
+  'Compilateur TypeScript (JavaScript, ex'#130'cutables OS/2, Windows et DOS)',
   'Zero Turbo Pascal : EDI texte (compilateur OS2PC)',
   'R'#130'cup'#130'rer des fichiers effac'#130's (DELDIR)',
   'Extraire les fichiers d''une image de disque FAT',

@@ -1,0 +1,70 @@
+/*********************************************************************/
+/* CONTROLE.PLI - structures de controle : DO WHILE, DO UNTIL,       */
+/* DO TO BY (plusieurs specifications), DO REPEAT, groupes nommes    */
+/* avec LEAVE et ITERATE, SELECT avec et sans sujet, IF imbriques,   */
+/* GOTO et etiquettes, bloc BEGIN.                                   */
+/*********************************************************************/
+CONTROLE: PROCEDURE OPTIONS(MAIN);
+   DECLARE (I, J, N) FIXED BINARY(31);
+   DECLARE JOUR FIXED BINARY(15);
+
+   PUT LIST('DO TO BY :');
+   DO I = 1 TO 10 BY 3, 20, 100 TO 103;
+      PUT EDIT(I) (F(5));
+   END;
+   PUT SKIP LIST('DO REPEAT (puissances de 3) :');
+   DO I = 1 REPEAT I * 3 WHILE(I < 1000);
+      PUT EDIT(I) (F(5));
+   END;
+   N = 0;
+   DO WHILE(N < 5);
+      N = N + 1;
+   END;
+   PUT SKIP LIST('DO WHILE : N =', N);
+   DO UNTIL(N = 0);
+      N = N - 1;
+   END;
+   PUT SKIP LIST('DO UNTIL : N =', N);
+
+   PUT SKIP LIST('Nombres impairs < 20 (ITERATE, LEAVE) :');
+   EXTERNE: DO I = 1 BY 1;
+      IF MOD(I, 2) = 0 THEN ITERATE EXTERNE;
+      IF I > 20 THEN LEAVE EXTERNE;
+      PUT EDIT(I) (F(4));
+   END EXTERNE;
+
+   PUT SKIP LIST('Table de multiplication jusqu''a 5 x 5 :');
+   LIGNES: DO I = 1 TO 9;
+      IF I > 5 THEN LEAVE LIGNES;
+      PUT SKIP;
+      DO J = 1 TO 9;
+         IF J > 5 THEN ITERATE LIGNES;
+         PUT EDIT(I * J) (F(4));
+      END;
+   END LIGNES;
+
+   DO JOUR = 1 TO 7;
+      SELECT (JOUR);
+         WHEN (1, 7) PUT SKIP LIST(JOUR, 'fin de semaine');
+         WHEN (3)    PUT SKIP LIST(JOUR, 'milieu de semaine');
+         OTHERWISE   PUT SKIP LIST(JOUR, 'jour ouvrable');
+      END;
+   END;
+   N = 75;
+   SELECT;
+      WHEN (N < 50) PUT SKIP LIST('Note : echec');
+      WHEN (N < 80) PUT SKIP LIST('Note : bien');
+      OTHERWISE     PUT SKIP LIST('Note : excellent');
+   END;
+
+   N = 0;
+RECOMMENCER:
+   N = N + 1;
+   IF N < 3 THEN GOTO RECOMMENCER;
+   PUT SKIP LIST('GOTO : N =', N);
+
+   BEGIN;
+      DECLARE LOCAL CHARACTER(20) INITIAL('variable du bloc');
+      PUT SKIP LIST('BEGIN :', LOCAL);
+   END;
+END CONTROLE;

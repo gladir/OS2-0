@@ -1,0 +1,70 @@
+/* WINDEMO.RC - ressources de Windows pour RC (OS2-Zero)
+   Exemple de la cible Windows de la commande RC (portee de DEV-COOLS).
+
+   Compiler :   RC WINDEMO.RC          -> WINDEMO.RES (Windows 32 bits)
+                RC -16 WINDEMO.RC      -> WINDEMO.RES (Windows 3.x)
+   Verifier :   RC /DUMP WINDEMO.RES
+
+   POPUP, CAPTION, STYLE, ACCELERATORS et VERSIONINFO designent la cible
+   Windows (/WIN la force). */
+
+#include <windows.h>
+
+#define IDM_OUVRIR   101
+#define IDM_QUITTER  102
+#define IDM_APROPOS  201
+#define IDD_APROPOS  300
+#define IDS_TITRE    1
+#define IDS_PRET     2
+
+1 MENU
+BEGIN
+  POPUP "&Fichier"
+  BEGIN
+    MENUITEM "&Ouvrir...\tCtrl+O", IDM_OUVRIR
+    MENUITEM SEPARATOR
+    MENUITEM "&Quitter", IDM_QUITTER
+  END
+  POPUP "&Aide"
+  BEGIN
+    MENUITEM "&A propos...", IDM_APROPOS
+  END
+END
+
+1 ACCELERATORS
+BEGIN
+  "^O", IDM_OUVRIR
+  VK_F1, IDM_APROPOS, VIRTKEY
+END
+
+IDD_APROPOS DIALOG 20, 20, 180, 70
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "A propos de WINDEMO"
+BEGIN
+  LTEXT         "WINDEMO - exemple de la cible Windows de RC", -1, 10, 10, 160, 10
+  DEFPUSHBUTTON "OK", IDOK, 65, 45, 50, 14
+END
+
+STRINGTABLE
+BEGIN
+  IDS_TITRE, "WINDEMO"
+  IDS_PRET,  "Pr\x88t"
+END
+
+1 VERSIONINFO
+FILEVERSION 1, 0, 0, 0
+PRODUCTVERSION 1, 0, 0, 0
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040C04E4"
+    BEGIN
+      VALUE "FileDescription", "Exemple de RC (OS2-Zero)"
+      VALUE "ProductName", "OS2-Zero"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x040C, 1252
+  END
+END

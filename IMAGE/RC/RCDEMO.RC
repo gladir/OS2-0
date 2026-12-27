@@ -1,0 +1,88 @@
+/* RCDEMO.RC - ressources d'OS/2 (Presentation Manager) de RCDEMO
+   Exemple de la commande RC d'OS2-Zero.
+
+   Compiler :            RC RCDEMO.RC              -> RCDEMO.RES
+   Compiler et lier :    OS2PC RCDEMO.PAS RCDEMO.EXE
+                         RC RCDEMO.RC RCDEMO.EXE
+   Verifier :            RC /DUMP RCDEMO.RES
+
+   RC reconnait la syntaxe d'OS/2 (DLGTEMPLATE, SUBMENU, ACCELTABLE,
+   MIS_*, FCF_*...) : la cible OS/2 est choisie sans option (/OS2 la
+   force). Les symboles d'OS/2 sont connus sans os2.h ; les accents
+   s'ecrivent en page de codes 850 avec \x82 (e aigu), \x8A (e grave),
+   \x85 (a grave). */
+
+#include <os2.h>
+#include "RCDEMO.H"
+
+CODEPAGE 850
+
+ICON ID_RCDEMO RCDEMO.ICO
+
+MENU ID_RCDEMO
+BEGIN
+  SUBMENU "~Fichier", IDM_FICHIER
+  BEGIN
+    MENUITEM "~A propos de RCDEMO...\tF1", IDM_APROPOS
+    MENUITEM SEPARATOR
+    MENUITEM "~Quitter\tF3", IDM_QUITTER
+  END
+  SUBMENU "~Couleur", IDM_OPTIONS
+  BEGIN
+    MENUITEM "~Bleu\tCtrl+B", IDM_BLEU, MIS_TEXT, MIA_CHECKED
+    MENUITEM "~Rouge\tCtrl+R", IDM_ROUGE
+  END
+  MENUITEM "Aid~e", IDM_AIDE, MIS_TEXT | MIS_HELP
+END
+
+ACCELTABLE ID_RCDEMO
+BEGIN
+  VK_F1, IDM_APROPOS, VIRTUALKEY
+  VK_F3, IDM_QUITTER, VIRTUALKEY
+  "^B",  IDM_BLEU
+  "^R",  IDM_ROUGE
+END
+
+DLGTEMPLATE IDD_APROPOS LOADONCALL MOVEABLE DISCARDABLE
+BEGIN
+  DIALOG "A propos de RCDEMO", IDD_APROPOS, 40, 30, 220, 130, WS_VISIBLE,
+         FCF_TITLEBAR | FCF_SYSMENU | FCF_DLGBORDER
+  BEGIN
+    LTEXT          "RCDEMO - ressources compil\x82\x65s par RC", -1, 10, 104, 200, 10
+    CTEXT          "Menu, dialogue, cha\x8Cnes et touches", -1, 10, 92, 200, 10
+    GROUPBOX       "Options", -1, 8, 30, 204, 58
+    AUTOCHECKBOX   "~Son", IDC_SON, 16, 68, 80, 10
+    AUTORADIOBUTTON "~Bleu", IDC_BLEU, 16, 54, 60, 10, WS_GROUP | WS_TABSTOP
+    AUTORADIOBUTTON "~Rouge", IDC_ROUGE, 90, 54, 60, 10
+    LTEXT          "Nom :", -1, 16, 38, 40, 10
+    ENTRYFIELD     "OS2-Zero", IDC_NOM, 60, 38, 140, 10, ES_MARGIN
+    DEFPUSHBUTTON  "OK", DID_OK, 40, 8, 60, 16
+    PUSHBUTTON     "Annuler", DID_CANCEL, 120, 8, 60, 16
+                   PRESPARAMS PP_FOREGROUNDCOLORINDEX, CLR_DARKRED
+  END
+END
+
+STRINGTABLE
+BEGIN
+  IDS_TITRE,   "RCDEMO - ressources d'OS/2"
+  IDS_BONJOUR, "Bonjour ! Ce texte vient de la STRINGTABLE."
+  IDS_BLEU,    "Couleur : bleu"
+  IDS_ROUGE,   "Couleur : rouge"
+  IDS_AIDE,    "F1 : A propos ; F3 : Quitter ; Ctrl+B / Ctrl+R : couleur"
+END
+
+RCDATA ID_RCDEMO
+BEGIN
+  1, 2, 3, 0x12345678L, "RCDATA"
+END
+
+HELPTABLE IDH_TABLE
+BEGIN
+  HELPITEM ID_RCDEMO, IDH_SOUS, 100
+END
+
+HELPSUBTABLE IDH_SOUS
+BEGIN
+  HELPSUBITEM IDM_APROPOS, 101
+  HELPSUBITEM IDM_QUITTER, 102
+END

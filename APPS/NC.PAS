@@ -5582,6 +5582,9 @@ Begin
   DefAdd('CBL COB CPY CBP', 'C:\COBOLDEV.EXE' + F);
   DefAdd('CPP CXX CC C HPP HXX HH H CPJ', 'C:\CPPDEV.EXE' + F);
   DefAdd('RS RSP', 'C:\RUSTDEV.EXE' + F);
+  DefAdd('TS MTS CTS TSX', 'C:\TSDEV.EXE' + F);
+  DefAdd('PLI PL1 PLP', 'C:\PL1DEV.EXE' + F);
+  DefAdd('RB RBW RBP', 'C:\RUBYDEV.EXE' + F);
   { sources des assembleurs de DEV-COOLS (Z80, 8080, 6502, 68000, ARM,
     MSP430, 6809, Z8000, p-code, 8089) et .ASM du 8086 / 80386 (MASM, ML) ;
     demande 257 : le .ASM va d'abord a Assembler Developer, Pascal Developer
