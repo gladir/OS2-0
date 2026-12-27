@@ -57,7 +57,11 @@ Program PASDEV;
       fait executer par MACHORUN.EXE, la couche macOS d'OS2-Zero),
     macOS 64 bits ARM (-CMACOSARM64, demande 253 : Mach-O arm64 pour les
       Mac a processeur Apple, signe ad hoc, que MACHORUN.EXE execute
-      aussi, en interpretant le code arm64).
+      aussi, en interpretant le code arm64),
+    Android ARM64 (-CANDROID64, demande 259 : ELF64 aarch64 statique et
+      PIE pour Android, a copier sur l'appareil par adb push ; Ctrl+F9
+      le fait executer par MACHORUN.EXE, dont le processeur AArch64
+      execute aussi les programmes Linux ARM64).
   Les programmes Linux et macOS s'ecrivent sans extension (comme sur ces
   systemes), les autres en .EXE. Executer (Ctrl+F9) lance un programme
   qui n'est pas OS/2 PE dans une fenetre de console OS/2 (CMD /C, comme
@@ -120,7 +124,7 @@ Program PASDEV;
   la ligne, Ctrl+Entree ouvrir le fichier au curseur, Ctrl+fleches mot
   par mot, Ctrl+Origine/Fin debut/fin du fichier.
 
-  Exemples : 59 programmes Pascal (IMAGE/PASCAL du depot), copies sur le
+  Exemples : 60 programmes Pascal (IMAGE/PASCAL du depot), copies sur le
   CD-ROM et sur le disque dur dans C:\PASCAL, pour se familiariser avec
   OS2PC : du premier WriteLn aux pointeurs, fichiers, tris, unites Dos,
   Crt, Strings, SANE et Graph, et programmes Presentation Manager et
@@ -204,7 +208,8 @@ Const
   { cibles d'OS2PC (demande 243) }
   CB_OS2 = 0; CB_LX = 1; CB_W32 = 2; CB_DOS = 3; CB_ARM = 4; CB_L32 = 5; CB_L64 = 6; CB_MAC = 7;
   CB_MACA = 8;                         { macOS arm64 (demande 253) }
-  NCIBLE = 9;
+  CB_AND = 9;                          { Android ARM64 (demande 259) }
+  NCIBLE = 10;
   { dialogues }
   DM_SAVEAS = 1; DM_FIND = 2; DM_GOTO = 3; DM_PARAMS = 4; DM_OPEN = 5;
   DM_PRIMARY = 6; DM_RUNDIR = 7; DM_SAMPLES = 8;
@@ -1504,6 +1509,7 @@ Begin
     CB_L64 : CibleShort := 'Linux 64 bits';
     CB_MAC : CibleShort := 'macOS 64 bits';
     CB_MACA : CibleShort := 'macOS 64 bits ARM';
+    CB_AND : CibleShort := 'Android ARM64';
   Else
     CibleShort := 'OS/2 PE';
   End;
@@ -1527,6 +1533,7 @@ Begin
     CB_L64 : CibleOpt := '-CLINUX64';
     CB_MAC : CibleOpt := '-CMACOS64';
     CB_MACA : CibleOpt := '-CMACOSARM64';
+    CB_AND : CibleOpt := '-CANDROID64';
   Else
     CibleOpt := '-COS2';
   End;
@@ -1543,6 +1550,7 @@ Begin
     CB_L64 : CibleLabel := 'Linux 64 bits (-CLINUX64, ELF x86-64)';
     CB_MAC : CibleLabel := 'macOS 64 bits (-CMACOS64, Mach-O x86-64)';
     CB_MACA : CibleLabel := 'macOS 64 bits ARM (-CMACOSARM64, Mach-O arm64)';
+    CB_AND : CibleLabel := 'Android ARM64 (-CANDROID64, ELF aarch64)';
   Else
     CibleLabel := 'OS/2 PE 32 bits (-COS2, d'#130'faut)';
   End;
@@ -1557,7 +1565,7 @@ Begin
     CB_DOS : CibleRun := Acc('Demande l''OS2PC h^ote (Free Pascal) : pas ici');
     CB_ARM : CibleRun := Acc('Pour Linux sur ARM : pas d''ex^ecution dans OS2-Zero');
     CB_L32, CB_L64 : CibleRun := Acc('Ctrl+F9 : console OS/2, ex^ecut^e par ELFRUN');
-    CB_MAC, CB_MACA : CibleRun := Acc('Ctrl+F9 : console OS/2, ex^ecut^e par MACHORUN');
+    CB_MAC, CB_MACA, CB_AND : CibleRun := Acc('Ctrl+F9 : console OS/2, ex^ecut^e par MACHORUN');
   Else
     CibleRun := Acc('Ctrl+F9 : PM ou console (Destination) ; d^ebogueur');
   End;
@@ -1565,7 +1573,7 @@ End;
 
 Function CibleExt(C : LongInt) : String;
 Begin
-  If C In [CB_ARM, CB_L32, CB_L64, CB_MAC, CB_MACA] Then CibleExt := '' Else CibleExt := '.EXE';
+  If C In [CB_ARM, CB_L32, CB_L64, CB_MAC, CB_MACA, CB_AND] Then CibleExt := '' Else CibleExt := '.EXE';
 End;
 
 Procedure PaintStatus(Hps : LongInt);
@@ -3083,6 +3091,14 @@ Begin
   End;
   { macOS (demande 242) : MACHORUN.EXE, la couche macOS d'OS2-Zero,
     l'execute (son nom, puis ses parametres) }
+  { Android ARM64 (demande 259) : MACHORUN.EXE aussi ; sans lui, le
+    programme est a copier sur l'appareil }
+  If (LastCible = CB_AND) And (MachoRunPath = '') Then
+  Begin
+    ShowMsg(Acc('Programme Android ') + NameOf(Exe) + Acc(' : MACHORUN.EXE est introuvable ; copier le programme ') +
+            Acc('sur l''appareil par adb push, puis le lancer par adb shell.'), Acc('Ex^ecuter'), MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
   If ((LastCible = CB_MAC) Or (LastCible = CB_MACA)) And (MachoRunPath = '') Then
   Begin
     ShowMsg(Acc('Programme macOS ') + NameOf(Exe) + Acc(' : MACHORUN.EXE, la couche macOS d''OS2-Zero, ') +
@@ -3120,7 +3136,7 @@ Begin
       comme une seule commande, "/C PAUSE" devenait un parametre du
       programme et la fenetre se fermait aussitot. }
     Note2 := Exe;
-    If (LastCible = CB_MAC) Or (LastCible = CB_MACA) Then Note2 := MachoRunPath + ' ' + Exe;
+    If (LastCible = CB_MAC) Or (LastCible = CB_MACA) Or (LastCible = CB_AND) Then Note2 := MachoRunPath + ' ' + Exe;
     If RunParams <> '' Then Note2 := Note2 + ' ' + RunParams;
     SetArgs(ComSpec, '/C ' + Note2 + ' & ECHO. & ECHO ' +
       Acc('*** ') + NameOf(Exe) + Acc(' : programme termin^e (code de retour %ERRORLEVEL%) ***') +
@@ -4803,6 +4819,8 @@ Begin
        Acc('Linux 32 et 64 bits (-CLINUX32, -CLINUX64) : ELF que le noyau fait ex^ecuter par ELFRUN. '));
   LAdd(Acc('macOS 64 bits (-CMACOS64) : Mach-O x86-64 de macOS en mode console, que MACHORUN.EXE ex^ecute. ') +
        Acc('macOS 64 bits ARM (-CMACOSARM64) : Mach-O arm64 sign^e ad hoc pour les Mac ^a processeur Apple ; MACHORUN.EXE l''ex^ecute aussi. '));
+  LAdd(Acc('Android ARM64 (-CANDROID64) : ELF64 aarch64 statique et PIE, ^a copier sur l''appareil (adb push ') +
+       Acc('/data/local/tmp, puis adb shell) ; MACHORUN.EXE l''ex^ecute aussi. '));
   LAdd(Acc('Linux et macOS : programme sans extension ; les autres : .EXE. Le choix est gard^e dans PASDEV.INI.'));
   { proprietaire : la boite Cible (sinon elle passerait derriere la
     fenetre principale a la fermeture du message) }
@@ -4834,12 +4852,12 @@ Begin
     WM_CREATE :
       Begin
         Dummy := WinCreateWindow(H, WC_STATIC, Z('Programme produit'), WS_VISIBLE Or SS_GROUPBOX,
-                                 8, 82, 438, 225, H, HWND_TOP, ID_CGRP, 0, 0);
+                                 8, 82, 438, 246, H, HWND_TOP, ID_CGRP, 0, 0);
         For K := 0 To NCIBLE - 1 Do
         Begin
           St := WS_VISIBLE Or WS_TABSTOP Or BS_AUTORADIOBUTTON;
           If K = 0 Then St := St Or WS_GROUP;
-          C := WinCreateWindow(H, WC_BUTTON, Z(CibleLabel(K)), St, 18, 271 - K * 21, 420, 20, H, HWND_TOP,
+          C := WinCreateWindow(H, WC_BUTTON, Z(CibleLabel(K)), St, 18, 292 - K * 21, 420, 20, H, HWND_TOP,
                                ID_CB0 + K, 0, 0);
           If K = CibSel Then Dummy := WinSendMsg(C, BM_SETCHECK, 1, 0);
         End;
@@ -4903,7 +4921,7 @@ Begin
     Exit;
   End;
   CibSel := Cible;
-  CibFr := OpenBox('PDCIBLE', 'Cible', 462, 351, Cl);
+  CibFr := OpenBox('PDCIBLE', 'Cible', 462, 372, Cl);
   If (CibFr <> 0) And (Cl <> 0) Then
     Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(Cl, ID_CB0 + CibSel));
 End;

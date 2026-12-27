@@ -147,7 +147,8 @@
   fait executer par MACHORUN.EXE, la couche macOS d'OS2-Zero, demande
   242 ; -CMACOSARM64 : executable Mach-O 64 bits arm64 de macOS (Apple
   Silicon), signe ad hoc, execute de meme par MACHORUN.EXE, demande
-  253), les symboles (-D), la carte (-GS, -GP,
+  253 ; -CANDROID64 : executable ELF64 aarch64 pour Android, statique et
+  PIE, execute par MACHORUN.EXE, demande 259), les symboles (-D), la carte (-GS, -GP,
   -GD), -V, les repertoires (-U, -I, -O) ; sa sortie standard va dans un
   fichier (SetStdHandle). La boite Compilation montre le fichier
   principal, la ligne en cours (memoire partagee \SHAREMEM\OS2PC.PRG
@@ -488,7 +489,8 @@ Var
   PrimaryFile : String;
   DestMemory : Boolean;
   TargetKind : LongInt;        { 0 -COS2, 1 -COS2LX, 2 -CD, 3 -CLINUX32, 4 -CLINUX64 (demande 238),
-                                 5 -CMACOS64 (demande 242), 6 -CMACOSARM64 (demande 253) }
+                                 5 -CMACOS64 (demande 242), 6 -CMACOSARM64 (demande 253),
+                                 7 -CANDROID64 (demande 259) }
   TPVer : LongInt;             { 0 tp7, 1 tp6, 2 tp55, 3 tp5, 4 tp4 }
   SwR, SwS, SwI, SwQ, SwB, SwX, SwV, SwT, SwP, SwA, SwN, SwG, SwE, SwL, SwD, SwH : Boolean;
   CondDefs : String;
@@ -6502,6 +6504,7 @@ Begin
     4 : TargetName := 'Linux 64 bits';
     5 : TargetName := 'macOS 64 bits';
     6 : TargetName := 'macOS 64 bits ARM';
+    7 : TargetName := 'Android ARM64';
   Else
     TargetName := 'OS/2 PE';
   End;
@@ -6547,6 +6550,7 @@ Begin
     4 : A := A + '-CLINUX64 ';
     5 : A := A + '-CMACOS64 ';
     6 : A := A + '-CMACOSARM64 ';
+    7 : A := A + '-CANDROID64 ';
   End;
   A := A + TPVerSw(TPVer) + ' ';
   If CondDefs <> '' Then A := A + '-D' + CondDefs + ' ';
@@ -6914,7 +6918,7 @@ Begin
     LastImports := NumAfter(S, 'imports=');
   End
   Else If (Pos('ELF32 i386 :', S) = 1) Or (Pos('ELF64 x86-64 :', S) = 1) Or (Pos('Mach-O x86-64 :', S) = 1) Or
-          (Pos('Mach-O arm64 :', S) = 1) Then
+          (Pos('Mach-O arm64 :', S) = 1) Or (Pos('ELF64 aarch64', S) = 1) Then
   Begin
     { cibles Linux : "ELF32 i386 : N octets de code, M octets de donnees" ;
       cible macOS : "Mach-O x86-64 : N octets de code, ..." ; macOS ARM
@@ -7224,7 +7228,15 @@ Begin
   { programme macOS (demande 242 ; arm64, demande 253) : MACHORUN.EXE
     l'execute (nom du programme, puis ses parametres) }
   RunProg := LastExe;
-  If (TargetKind = 5) Or (TargetKind = 6) Then
+  { programme Android ARM64 (demande 259) : MACHORUN.EXE (processeur
+    AArch64) ; sans lui, le programme est a copier sur l'appareil }
+  If (TargetKind = 7) And (MachoRunPath = '') Then
+  Begin
+    InfoBox(Acc('Programme Android ') + NameOf(LastExe) +
+            Acc(' : MACHORUN.EXE est introuvable ; copier le programme sur l''appareil par adb push, puis le lancer par adb shell.'));
+    Exit;
+  End;
+  If (TargetKind = 5) Or (TargetKind = 6) Or (TargetKind = 7) Then
   Begin
     RunProg := MachoRunPath;
     If RunProg = '' Then
@@ -9256,6 +9268,10 @@ Begin
   H('                     processeur Apple (M1 et suivants), en mode console');
   H('                     (-CMACOSARM64), sans extension, sign^e ad hoc ;');
   H('                     Ctrl+F9 le fait ex^ecuter par MACHORUN.EXE');
+  H('  Android ARM64      ex^ecutable ELF64 aarch64 pour Android (et Linux');
+  H('                     ARM64), console, statique, PIE (-CANDROID64), sans');
+  H('                     extension ; sur le t^el^ephone : adb push, puis adb');
+  H('                     shell ; Ctrl+F9 le fait ex^ecuter par MACHORUN.EXE');
 
   HT('CMD_PRINCIPAL', 'Fichier principal');
   H('=Compiler, Fichier principal');
@@ -10747,7 +10763,7 @@ Begin
     Else If Key = 'SWV' Then SwV := B Else If Key = 'SWT' Then SwT := B Else If Key = 'SWP' Then SwP := B
     Else If Key = 'SWE' Then SwE := B Else If Key = 'SWL' Then SwL := B Else If Key = 'SWD' Then SwD := B
     Else If Key = 'TPVER' Then TPVer := StrVal(V, 0) Mod 5
-    Else If Key = 'TARGET' Then TargetKind := StrVal(V, 0) Mod 7
+    Else If Key = 'TARGET' Then TargetKind := StrVal(V, 0) Mod 8
     Else If Key = 'DEFINES' Then CondDefs := V
     Else If Key = 'DEBUGINFO' Then OptDebugInfo := B
     Else If Key = 'STACK' Then StackSize := StrVal(V, StackSize)
@@ -11678,6 +11694,7 @@ Begin
   AddItemTo(I, 'Linux 64 bits (-CLINUX64, ELF x86-64)');
   AddItemTo(I, 'macOS 64 bits (-CMACOS64, Mach-O)');
   AddItemTo(I, 'macOS ARM (-CMACOSARM64, Mach-O arm64)');
+  AddItemTo(I, 'Android ARM64 (-CANDROID64, ELF)');
   Dummy := AddButton(6, 12, 11, '  ~O~K  ', cmOK, True);
   Dummy := AddButton(19, 12, 11, 'Annuler', cmCancel, False);
   Dummy := AddButton(32, 12, 11, 'Aide', cmHelpBtn, False);

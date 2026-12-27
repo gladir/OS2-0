@@ -179,7 +179,11 @@
   parametres : cela marche que le noyau connaisse ou non le format
   Mach-O ; -CMACOSARM64, demande 253 : executable Mach-O 64 bits arm64
   de macOS (Apple Silicon), sans extension et signe ad hoc, que Ctrl+F9
-  fait executer de la meme facon par MACHORUN.EXE), les symboles (-D), la carte (-GS, -GP,
+  fait executer de la meme facon par MACHORUN.EXE ; -CANDROID64, demande
+  259 : executable ELF64 aarch64 pour Android, statique et PIE, sans
+  extension, que Ctrl+F9 fait executer par MACHORUN.EXE, dont le
+  processeur AArch64 sert aussi aux programmes Linux ARM64 ; sans
+  MACHORUN, un message dit de le copier sur l'appareil par adb push), les symboles (-D), la carte (-GS, -GP,
   -GD), -V, les repertoires (-U, -I, -O) ; sa sortie standard va dans un
   fichier (SetStdHandle). La boite Compilation montre le fichier
   principal, la ligne en cours (memoire partagee \SHAREMEM\OS2PC.PRG
@@ -566,7 +570,8 @@ Var
   TargetKind : LongInt;        { 0 -COS2, 1 -COS2LX, 2 -CD, 3 -CP, 4 -CW, 5 -CW32,
                                  6 -CLINUX32, 7 -CLINUX64 (demande 238),
                                  8 -CMACOS64 (demande 242),
-                                 9 -CMACOSARM64 (demande 253) }
+                                 9 -CMACOSARM64 (demande 253),
+                                 10 -CANDROID64 (demande 259) }
   TPVer : LongInt;             { 0 tp7, 1 tp6, 2 tp55, 3 tp5, 4 tp4 }
   SwR, SwS, SwI, SwQ, SwB, SwX, SwV, SwT, SwP, SwA, SwN, SwG, SwE, SwL, SwD, SwH : Boolean;
   CondDefs : String;
@@ -6634,6 +6639,7 @@ Begin
     7 : TargetName := 'Linux 64 bits';
     8 : TargetName := 'macOS 64 bits';
     9 : TargetName := 'macOS 64 bits ARM';
+    10 : TargetName := 'Android ARM64';
   Else
     TargetName := 'OS/2 PE';
   End;
@@ -6682,6 +6688,7 @@ Begin
     7 : A := A + '-CLINUX64 ';
     8 : A := A + '-CMACOS64 ';
     9 : A := A + '-CMACOSARM64 ';
+    10 : A := A + '-CANDROID64 ';
   End;
   A := A + TPVerSw(TPVer) + ' ';
   { mode protege du DOS : le symbole DPMI, comme le compilateur d'origine }
@@ -8049,8 +8056,10 @@ Begin
     LastImports := NumAfter(S, 'imports=');
   End
   Else If (Pos('ELF32 i386 :', S) = 1) Or (Pos('ELF64 x86-64 :', S) = 1) Or (Pos('Mach-O x86-64 :', S) = 1) Or
-          (Pos('Mach-O arm64 :', S) = 1) Then
+          (Pos('Mach-O arm64 :', S) = 1) Or (Pos('ELF64 aarch64', S) = 1) Then
   Begin
+    { cible Android ARM64 (demande 259) : "ELF64 aarch64 (Android, PIE) :
+      N octets de code, M octets de donnees, ..." }
     { cibles Linux : "ELF32 i386 : N octets de code, M octets de donnees" ;
       cible macOS : "Mach-O x86-64 : N octets de code, ..." ; cible macOS
       ARM (demande 253) : "Mach-O arm64 : N octets de code, ..." }
@@ -8393,7 +8402,16 @@ Begin
   { programme macOS (demande 242 ; arm64, demande 253) : MACHORUN.EXE
     l'execute (nom du programme, puis ses parametres) }
   RunProg := LastExe;
-  If (TargetKind = 8) Or (TargetKind = 9) Then
+  { programme Android ARM64 (ELF aarch64, demande 259) : MACHORUN.EXE,
+    dont le processeur AArch64 execute aussi les programmes Linux ARM64 ;
+    sans lui, le programme est a copier sur l'appareil (adb push) }
+  If (TargetKind = 10) And (MachoRunPath = '') Then
+  Begin
+    InfoBox(Acc('Programme Android ') + NameOf(LastExe) +
+            Acc(' : MACHORUN.EXE est introuvable ; copier le programme sur l''appareil par adb push, puis le lancer par adb shell.'));
+    Exit;
+  End;
+  If (TargetKind = 8) Or (TargetKind = 9) Or (TargetKind = 10) Then
   Begin
     RunProg := MachoRunPath;
     If RunProg = '' Then
@@ -10503,6 +10521,14 @@ Begin
   H('                     interpr^ete le code arm64) ; symboles DARWIN, MACOS,');
   H('                     MACOS64, UNIX, CPUAARCH64, CPUARM64. M^emes unit^es');
   H('                     que macOS 64 bits.');
+  H('  Android ARM64      ex^ecutable ELF64 aarch64 pour Android (et Linux');
+  H('                     ARM64) en mode console (-CANDROID64), statique, PIE,');
+  H('                     sans extension ; sur un t^el^ephone : adb push PROG');
+  H('                     /data/local/tmp, puis adb shell chmod 755 et');
+  H('                     /data/local/tmp/PROG. Ctrl+F9 le fait ex^ecuter par');
+  H('                     MACHORUN.EXE (processeur AArch64 interpr^et^e) ;');
+  H('                     symboles LINUX, ANDROID, UNIX, CPUAARCH64, CPUARM64.');
+  H('                     Unit^es Crt (s^equences ANSI), Dos, Strings.');
   H('Les symboles conditionnels de la cible servent aussi au ~navigateur|NAVIGATEUR~.');
 
   HT('CMD_PRINCIPAL', 'Fichier principal');
@@ -12111,7 +12137,7 @@ Begin
     Else If Key = 'SWV' Then SwV := B Else If Key = 'SWT' Then SwT := B Else If Key = 'SWP' Then SwP := B
     Else If Key = 'SWE' Then SwE := B Else If Key = 'SWL' Then SwL := B Else If Key = 'SWD' Then SwD := B
     Else If Key = 'TPVER' Then TPVer := StrVal(V, 0) Mod 5
-    Else If Key = 'TARGET' Then TargetKind := StrVal(V, 0) Mod 10
+    Else If Key = 'TARGET' Then TargetKind := StrVal(V, 0) Mod 11
     Else If Key = 'BROWSERFILTER' Then BrFilter := StrVal(V, BrFilter) And 63
     Else If Key = 'BROWSERVIEW' Then BrView := StrVal(V, BrView) And 3
     Else If Key = 'BROWSERSUB' Then BrSub := StrVal(V, BrSub) Mod 2
@@ -17053,6 +17079,7 @@ Begin
   If TPVer = 0 Then S := S + 'VER70 ';
   If TargetKind = 8 Then S := S + 'FPC DARWIN MACOS MACOS64 UNIX OS2PC CPUX86_64 CPUAMD64 CPU64 '
   Else If TargetKind = 9 Then S := S + 'FPC DARWIN MACOS MACOS64 UNIX OS2PC CPUAARCH64 CPUARM64 CPU64 '
+  Else If TargetKind = 10 Then S := S + 'FPC LINUX ANDROID UNIX OS2PC CPUAARCH64 CPUARM64 CPU64 '
   Else If TargetKind >= 6 Then S := S + 'FPC LINUX UNIX OS2PC '
   Else If TargetKind <> 2 Then S := S + 'WIN32 FPC WINDOWS MSWINDOWS ';
   Case TargetKind Of
@@ -19548,7 +19575,7 @@ End;
 Procedure TargetDlg;
 Var I, R : LongInt;
 Begin
-  DlgBegin(58, 18, 'Cible', 'CMD_CIBLE');
+  DlgBegin(58, 19, 'Cible', 'CMD_CIBLE');
   I := AddCluster(ckRadio, 3, 2, 52, '~P~rogramme produit', TargetKind);
   AddItemTo(I, 'OS/2 PE 32 bits (-COS2, d^efaut)');
   AddItemTo(I, 'OS/2 LX (-COS2LX, aussi OS/2 d''origine)');
@@ -19560,9 +19587,10 @@ Begin
   AddItemTo(I, 'Linux 64 bits (-CLINUX64, ELF x86-64)');
   AddItemTo(I, 'macOS 64 bits (-CMACOS64, Mach-O x86-64)');
   AddItemTo(I, 'macOS 64 bits ARM (-CMACOSARM64, Mach-O arm64)');
-  Dummy := AddButton(9, 14, 12, '  ~O~K  ', cmOK, True);
-  Dummy := AddButton(23, 14, 12, 'Annuler', cmCancel, False);
-  Dummy := AddButton(37, 14, 12, 'Aide', cmHelpBtn, False);
+  AddItemTo(I, 'Android ARM64 (-CANDROID64, ELF aarch64)');
+  Dummy := AddButton(9, 15, 12, '  ~O~K  ', cmOK, True);
+  Dummy := AddButton(23, 15, 12, 'Annuler', cmCancel, False);
+  Dummy := AddButton(37, 15, 12, 'Aide', cmHelpBtn, False);
   Repeat
     R := DlgExec;
     If R = cmHelpBtn Then ShowHelpTopic('CMD_CIBLE');
@@ -21490,6 +21518,58 @@ Begin
   EraseFile(P);
 End;
 
+{ cible Android ARM64 (demande 259) : -CANDROID64 donne un ELF 64 bits
+  aarch64 (7Fh 'ELF', ELFCLASS64, ET_DYN = PIE, EM_AARCH64 = 183) sans
+  extension ; MACHORUN.EXE (s'il est present) interprete son code AArch64
+  et ses appels systeme de Linux }
+Procedure TestCibleAndroid;
+Var Old, Rc, Code, Got : LongInt; Okb : Boolean; P, M : String; F : File;
+    Hd : Array[0..63] Of Byte;
+Begin
+  P := TempDir + 'BPTD.PAS';
+  WriteTestFile(P, 'Program BptD;|Var I, S : LongInt; R : Real;|Begin|  S := 0;|  For I := 1 To 10 Do S := S + I;|' +
+                   '  R := S / 4;|  {$IFDEF ANDROID} WriteLn(''android='', S, '' '', R:0:2); {$ENDIF}|' +
+                   '  {$IFDEF DARWIN} WriteLn(''macos''); {$ENDIF}|End.');
+  Old := TargetKind;
+  TargetKind := 10;
+  Okb := CompileFile(P, -1, False);
+  Check('Cible Android ARM64 : compilation', Okb And LastOk And FileExists(LastExe) And
+        (Pos('.', NameOf(LastExe)) = 0), LastErrText + ' ' + LastExe);
+  Check('Cible Android ARM64 : argument -CANDROID64', Pos('-CANDROID64', CompilerArgs(False)) > 0, CompilerArgs(False));
+  Check('Cible Android ARM64 : nom de la cible', TargetName(10) = 'Android ARM64', TargetName(10));
+  If Okb Then
+  Begin
+    FillChar(Hd, SizeOf(Hd), 0);
+    Got := 0;
+    Assign(F, LastExe);
+    FileMode := 0;
+    {$I-} Reset(F, 1); {$I+}
+    FileMode := 2;
+    If IOResult = 0 Then
+    Begin
+      {$I-} BlockRead(F, Hd, 64, Got); {$I+}
+      Close(F);
+    End;
+    Check('Cible Android ARM64 : en-t'#136'te ELF aarch64 PIE', (Got = 64) And (Hd[0] = $7F) And (Hd[1] = $45) And
+          (Hd[2] = $4C) And (Hd[3] = $46) And (Hd[4] = 2) And (Hd[16] = 3) And (Hd[18] = 183),
+          IStr(Hd[0]) + ' ' + IStr(Hd[4]) + ' ' + IStr(Hd[16]) + ' ' + IStr(Hd[18]));
+    M := MachoRunPath;
+    If M = '' Then Log('Cible Android ARM64 : MACHORUN.EXE absent, execution non essayee')
+    Else
+    Begin
+      SetArgs(M, LastExe);
+      Code := RunCapture(M, TempDir + 'BP$$$.RUN', False, Rc);
+      Check('Cible Android ARM64 : ex'#130'cution (MACHORUN)', (Code = 0) And
+            (FileText(TempDir + 'BP$$$.RUN') = 'android=55 13.75'),
+            'code ' + IStr(Code) + ' sortie "' + FileText(TempDir + 'BP$$$.RUN') + '"');
+      EraseFile(TempDir + 'BP$$$.RUN');
+    End;
+    EraseFile(LastExe);
+  End;
+  TargetKind := Old;
+  EraseFile(P);
+End;
+
 { Fichier, Telecharger des projets (demande 239) : noms de repertoires,
   adresses, et l'archive zip d'essai ci-dessous (repertoire Demo-main/, un
   fichier en Huffman dynamique, un fichier stocke, un en Huffman fixe ;
@@ -21602,6 +21682,7 @@ Begin
   TestCibleLinux;
   TestCibleMac;
   TestCibleMacArm;
+  TestCibleAndroid;
   TestProjets;
   Log('=== BP TEST : ' + IStr(TestOk) + ' reussi(s), ' + IStr(TestBad) + ' echec(s) ===');
 End;
