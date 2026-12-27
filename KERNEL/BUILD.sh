@@ -1299,6 +1299,12 @@ Exemples CSCRIPT "$ROOT"/IMAGE/CSCRIPT/*
 # (IMAGE/CONDAPKG : REPODATA.JSN et paquets Python purs .TB2) va dans
 # C:\CONDAPKG
 Exemples CONDAPKG "$ROOT"/IMAGE/CONDAPKG/*
+# Commande PIP (PIP.PAS de la racine, compile par la boucle des *.PAS) :
+# clone de pip 24.3.1 (wheels Python pures, PyPI en HTTPS, resolution des
+# dependances PEP 440/508, RECORD, desinstallation) ; son index local
+# (IMAGE/PIPPKG : INDEX.JSN et 18 wheels pures de PyPI sous des noms 8.3,
+# copiees octet pour octet) va dans C:\PIPPKG, utilise sans reseau
+Exemples PIPPKG "$ROOT"/IMAGE/PIPPKG/*
 # Dossier Developer Kit : ZeroConda (APPS/ZCONDA.PAS), interface de gestion
 # des environnements et des paquets Python dans l'esprit d'Anaconda
 # Navigator (Accueil, Environnements, Canaux) ; travaille en lancant

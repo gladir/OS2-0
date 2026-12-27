@@ -10801,3 +10801,28 @@ Corriges aussi : le mot [ de [ $i -lt 10 ] lisait tout le repertoire
 courant (13 ms par tour de boucle), et $((0x1F)) donnait une erreur de
 syntaxe. Dix essais de scripts : 41,61 s avant, 7,55 s apres, sorties
 identiques. Nouvelle variable EPOCHREALTIME.
+
+Commande PIP : clone de pip (demande 317)
+-----------------------------------------
+PIP.EXE (PIP.PAS, un seul fichier Pascal) est un clone de la commande
+pip 24.3.1 de Python, la derniere version de pip qui accepte Python 3.8
+(PYTHON3.EXE). Il installe des paquets en wheels Python pures avec leurs
+dependances, depuis PyPI (HTTPS) ou, sans reseau, depuis l'index local
+C:\PIPPKG (INDEX.JSN et 18 wheels copiees de PyPI : six, idna,
+packaging, pyparsing, colorama, attrs, tabulate, python-dateutil, tomli,
+toml, certifi, urllib3, charset-normalizer, requests, typing_extensions,
+click ; licences MIT, BSD, Apache, MPL et PSF). Commandes : install
+(-r, -c, -U, --no-deps, --force-reinstall, -t, --user, --index-url,
+--extra-index-url, --no-index, --find-links, --pre, --dry-run, fichier
+.whl), uninstall [-y], list [--outdated] [--format=columns|freeze|json],
+freeze, show [-f], check, download, wheel, search, index versions,
+cache, config (pip.ini), hash, inspect, debug ; pip /TEST lance les
+essais. Les paquets vont dans D:\PYTHON38\Lib\site-packages sur le CD
+en direct (C:\PYTHON38 sur disque dur), que PYTHON3.EXE ajoute
+maintenant a sys.path ; "python3 -m pip" lance aussi PIP.EXE. Seules les
+wheels pures (py3-none-any) s'installent ; les archives sources et les
+wheels compilees sont refusees avec un message clair. Exemple :
+  pip install six
+  python3 -c "import six; print(six.__version__)"
+  pip list
+  pip uninstall -y six

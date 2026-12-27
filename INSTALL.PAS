@@ -9249,6 +9249,10 @@ Begin
             Python ; canal local dans C:\CONDAPKG) et ZeroConda (ZCONDA,
             interface de gestion dans l'esprit d'Anaconda Navigator) }
           (U = 'CONDA.EXE') Or (U = 'ZCONDA.EXE') Or
+          { commande PIP (clone de pip : wheels Python pures depuis PyPI
+            ou l'index local C:\PIPPKG, dans le site-packages de
+            PYTHON3.EXE) }
+          (U = 'PIP.EXE') Or
           { dossier Developer Kit : Logo (langage a tortue de DEV-COOLS) ;
             ses exemples .LGO sont dans C:\LOGO }
           (U = 'LOGO.EXE') Or
