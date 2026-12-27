@@ -511,6 +511,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Macro assembleur 8086 compatible MASM 5.x, porté de MASM.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : assemblage en deux passes, fichiers .OBJ (OMF) et .LST, macros, STRUC, blocs IF ; l'option /EXE écrit un exécutable MS-DOS que la machine virtuelle DOS lance directement ; exemples dans C:\MASM. Version 1.2 (demande 168) : corrections des EXTRN et des données relogeables ; exemple de deux modules EXTMAIN.ASM + EXTLIB.ASM (IMAGE/MASM).</td>
 		</tr>
 		<tr>
+			<td><b>HTOP.PAS</b></td>
+			<td>Cette commande (demande 273) est un visualiseur interactif des processus à la manière de <code>htop</code> : jauges du processeur, de la mémoire et de l'échange, tâches, charge moyenne, durée de marche, liste triable des processus (15 colonnes), arbre, recherche, filtre, signal (arrêt), priorité (F7/F8), marques, configuration gardée dans C:\HTOP.CFG ; en plein écran, dans une fenêtre OS/2 et dans un terminal SSH (séquences ANSI) ; options <code>-d -s -u -p -t -C -F --readonly -h -v /TEST</code>. Voir <a href="Commandes#commande-htop--processus-en-direct-façon-htop-htoppas-nouveau-demande-273">Commande HTOP</a>.</td>
+		</tr>
+		<tr>
 			<td><b>MEM.PAS</b></td>
 			<td>Cette commande permet d'afficher les informations sur la mémoire, comme MEM d'OS/2 : résumé (mémoire physique, zone des processus, tas du noyau, images des DLL), <code>/CLASSIFY</code> (programmes et DLL), <code>/DEBUG</code> (chaque bloc de mémoire physique et son propriétaire), <code>/FREE</code> (zones libres), <code>/MODULE nom</code>, <code>/PAGE</code> (pause à chaque écran) ; valeurs de MEMMAN= et MAXWAIT= de CONFIG.SYS ; blocs (MCB) d'une session DOS ouverte. Aussi commande interne de COMMAND.COM.</td>
 		</tr>

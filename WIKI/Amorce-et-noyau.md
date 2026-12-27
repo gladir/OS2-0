@@ -19,6 +19,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [Programmes macOS (Mach-O) : MachoLaunch (nouveau, demande 240)](#programmes-macos-mach-o--macholaunch-nouveau-demande-240)
 - [Éditeur de ligne : alias de touches, KrnTaskCtl 125 ; environnement et disque virtuel plus rapides (nouveau, demande 236)](#éditeur-de-ligne--alias-de-touches-krntaskctl-125--environnement-et-disque-virtuel-plus-rapides-nouveau-demande-236)
 - [Clavier : Verr num au démarrage et pavé numérique dans Presentation Manager (corrigé, demande 244)](#clavier--verr-num-au-démarrage-et-pavé-numérique-dans-presentation-manager-corrigé-demande-244)
+- [HTOP : classe de priorité dans KrnTaskCtl 35 et KrnTaskCtl 38 (nouveau, demande 273)](#htop--classe-de-priorité-dans-krntaskctl-35-et-krntaskctl-38-nouveau-demande-273)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
 
@@ -220,3 +221,12 @@ Essai dans QEMU : dans une Fenêtre OS/2, <code>ECHO</code> suivi des touches 7 
 ## Programmes macOS (Mach-O) : MachoLaunch (nouveau, demande 240)
 
 Le chargeur du noyau reconnaît aussi les programmes <b>macOS</b>. Dans <code>LoadProgram</code>, juste après le test d'un fichier ELF, <code>IsMachO</code> regarde les premiers octets : <code>CFh FAh EDh FEh</code> (Mach-O 64 bits) avec le processeur x86_64 (01000007h) ou arm64 (0100000Ch), ou <code>CAh FEh BAh BEh</code> / <code>CAh FEh BAh BFh</code> (fichier universel) avec moins de 20 tranches (une classe Java a la même signature mais un numéro de version plus grand). Le fichier est alors confié à <code>MachoLaunch</code> (partie 13h, à côté d'<code>ElfLaunch</code>) : la couche macOS <code>MACHORUN.EXE</code> est cherchée comme un programme (<code>FindProgram</code>) et chargée à sa place avec la ligne <code>MACHORUN chemin arguments</code> ; sans elle, « SYS1804: ... est un programme macOS : MACHORUN.EXE est introuvable. ». <code>IsDosFile</code> ne prend pas un fichier Mach-O sans extension pour un programme MS-DOS. Le noyau reste en 32 bits : le code x86-64 ou arm64 est interprété par MACHORUN ; détails, appels système, libSystem intégrée, essais et limites : <a href="Compatibilité-et-virtualisation#programmes-macos-mach-o-64-bits-x86-64-et-arm64--couche-machorun-nouveau">Programmes macOS (Mach-O)</a>. Schéma 28 (« Applications Linux et macOS ») de l'application Architecture.
+
+## HTOP : classe de priorité dans KrnTaskCtl 35 et KrnTaskCtl 38 (nouveau, demande 273)
+
+Pour les colonnes PRI et NI et les touches F7/F8 de la commande <a href="Commandes#commande-htop--processus-en-direct-façon-htop-htoppas-nouveau-demande-273">HTOP</a>, le noyau a reçu deux petits ajouts dans <code>KrnTaskCtl</code> (partie des processus) :
+<ul>
+	<li><b>KrnTaskCtl 35</b> (description d'un processus dans un tampon de 256 octets) écrit maintenant aussi, à l'octet <b>224</b> du tampon, la classe de priorité du processus (<code>PrioCls</code> : 1 temps libre, 2 normale, 3 temps critique, 4 serveur de premier plan). Les champs existants ne changent pas : les programmes qui lisent ce tampon (TASKMGR, MEM, PSTAT...) ne sont pas touchés.</li>
+	<li><b>KrnTaskCtl 38</b> (nouveau) : P1 = PID (numéro de série du processus), P2 = nouvelle classe (1 à 4) ou 0 pour seulement la lire. Rend la classe en vigueur, ou -1 si le processus n'existe pas ou ne s'exécute plus. C'est le même champ que <code>KrnTaskCtl</code> 36 (classe du processus appelant, utilisé par <code>DosSetPriority</code>), mais pour un autre processus. L'ordonnanceur ne traite à part que la classe temps libre (tranche de 10 ms au lieu de 30, puis une tranche passée) ; les autres classes sont gardées et affichées.</li>
+</ul>
+La copie de la priorité que DOSCALLS garde pour chaque processus (lue par <code>DosGetPrty</code> dans le processus lui-même) n'est pas mise à jour par KrnTaskCtl 38 : un programme dont HTOP change la priorité continue de lire l'ancienne valeur par DosGetPrty, alors que le noyau applique la nouvelle. L'architecture ne change pas (aucun schéma d'ARCHITEC à modifier).
