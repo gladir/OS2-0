@@ -929,6 +929,10 @@ REM Commande CONDA (CONDA.PAS de la racine) : clone de la commande conda
 REM (environnements et paquets Python) ; canal local IMAGE\CONDAPKG dans C:\CONDAPKG
 IF NOT EXIST ..\BUILD\CD\CONDAPKG\NUL MD ..\BUILD\CD\CONDAPKG
 COPY ..\IMAGE\CONDAPKG\*.* ..\BUILD\CD\CONDAPKG > NUL
+REM Commande PIP (PIP.PAS de la racine) : clone de pip 24.3.1 (wheels Python
+REM pures, PyPI ou index local) ; index local IMAGE\PIPPKG (INDEX.JSN et wheels) dans C:\PIPPKG
+IF NOT EXIST ..\BUILD\CD\PIPPKG\NUL MD ..\BUILD\CD\PIPPKG
+COPY ..\IMAGE\PIPPKG\*.* ..\BUILD\CD\PIPPKG > NUL
 REM Dossier Developer Kit : ZeroConda (APPS\ZCONDA.PAS), interface de gestion
 REM des environnements et des paquets Python dans l'esprit d'Anaconda Navigator
 ECHO == ZeroConda (OS2PC : APPS\ZCONDA.PAS, interface de CONDA.EXE)
@@ -1247,6 +1251,9 @@ COPY ..\BUILD\CD\LOGO\*.* ..\BUILD\CDINST\LOGO > NUL
 REM canal local de CONDA (C:\CONDAPKG)
 IF NOT EXIST ..\BUILD\CDINST\CONDAPKG\NUL MD ..\BUILD\CDINST\CONDAPKG
 COPY ..\BUILD\CD\CONDAPKG\*.* ..\BUILD\CDINST\CONDAPKG > NUL
+REM index local de PIP (C:\PIPPKG)
+IF NOT EXIST ..\BUILD\CDINST\PIPPKG\NUL MD ..\BUILD\CDINST\PIPPKG
+COPY ..\BUILD\CD\PIPPKG\*.* ..\BUILD\CDINST\PIPPKG > NUL
 REM exemples du Convertisseur de format video (C:\ANYMP4)
 IF NOT EXIST ..\BUILD\CDINST\ANYMP4\NUL MD ..\BUILD\CDINST\ANYMP4
 COPY ..\BUILD\CD\ANYMP4\*.* ..\BUILD\CDINST\ANYMP4 > NUL

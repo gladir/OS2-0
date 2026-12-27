@@ -46656,6 +46656,38 @@ Begin
  End;
  ObjAdd(l, VStr('/usr/lib/python3.8'));
  ObjAdd(l, VStr('/usr/lib/python3.8/lib-dynload'));
+ {$IFNDEF UNIX}
+ { demande 317 : site-packages ou PIP.EXE installe les paquets (comme le
+   module site de CPython sous Windows) : site utilisateur
+   (PYTHONUSERBASE, sinon APPDATA\Python ; sauf -s / -I / PYTHONNOUSERSITE)
+   puis <prefix>\Lib\site-packages (PYTHONHOME, sinon D:\PYTHON38 sur le
+   CD en direct, C:\PYTHON38 sur disque dur) ; sauf -S ; seulement s'ils
+   existent }
+ If Not Opts.optSS Then Begin
+  If Not Opts.optS Then Begin
+   p := '';
+   If Not Opts.optE Then p := GetEnv('PYTHONUSERBASE');
+   If p = '' Then Begin
+    s := '';
+    If Not Opts.optE Then s := GetEnv('APPDATA');
+    If s = '' Then Begin
+     If FileExists('C:\OS2BOOT') Then s := 'D:\APPDATA' Else s := 'C:\APPDATA';
+    End;
+    p := s + '\Python';
+   End;
+   p := p + '\Python38\site-packages';
+   If DirectoryExists(p) Then ObjAdd(l, VStr(p));
+  End;
+  p := '';
+  If Not Opts.optE Then p := GetEnv('PYTHONHOME');
+  If p = '' Then Begin
+   If FileExists('C:\OS2BOOT') Then p := 'D:\PYTHON38' Else p := 'C:\PYTHON38';
+  End;
+  While (Length(p) > 3) And ((p[Length(p)] = '\') Or (p[Length(p)] = '/')) Do Delete(p, Length(p), 1);
+  p := p + '\Lib\site-packages';
+  If DirectoryExists(p) Then ObjAdd(l, VStr(p));
+ End;
+ {$ENDIF}
  If Not Opts.optIso Then
   If Not Opts.optP Then Begin
    If Opts.hasScript And (Opts.script <> '-') Then
