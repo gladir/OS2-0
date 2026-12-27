@@ -10777,3 +10777,27 @@ Corrige : le budget de temps de l'IA par civilisation (400 ms) n'etait
 donne que par /TEST ; dans une vraie partie il valait 0 et une
 civilisation laissait ses unites suivantes sur place des que son tour
 depassait 0 ms. Il vaut maintenant 400 ms.
+
+Bash : nano et les editeurs sans effacer l'ecran, registres d'OS2PC (demande 307)
+---------------------------------------------------------------------------------
+A chaque touche, meme un simple deplacement du curseur, nano, pico, emacs
+et vi de Bash redessinaient les 25 lignes de l'ecran (environ 2 100
+octets par touche). Ils dessinent maintenant dans un ecran fantome de
+80 x 25 cellules ; avant de lire la touche suivante, seules les cellules
+qui ont change sont envoyees a l'ecran. Un deplacement ne fait que placer
+le curseur, une frappe ne recrit que la ligne touchee. L'ecran n'est
+efface qu'a l'ouverture, a la sortie, apres l'aide et avec Ctrl+L
+(nouveau : redessine tout). 100 deplacements dans un fichier de 3 000
+lignes : 1,12 s et 211 966 octets avant, 0,10 s et 2 118 octets apres
+(QEMU, console serie). Les editeurs lisent leurs touches dans l'entree
+standard si elle est redirigee (nano fichier < touches).
+
+BASH.EXE est compile avec l'optimiseur d'OS2PC ({$OPTIMIZATION
+REGVAR,PEEPHOLE} et Register) : 2 838 528 octets au lieu de 3 232 768.
+Quatre lenteurs de l'interpreteur sont corrigees : recherche des
+variables (antememoire), copie des variables a chaque $( ), lecture des
+lignes octet par octet (read, grep, sort, sed, awk, wc...) et ArrClear.
+Corriges aussi : le mot [ de [ $i -lt 10 ] lisait tout le repertoire
+courant (13 ms par tour de boucle), et $((0x1F)) donnait une erreur de
+syntaxe. Dix essais de scripts : 41,61 s avant, 7,55 s apres, sorties
+identiques. Nouvelle variable EPOCHREALTIME.
