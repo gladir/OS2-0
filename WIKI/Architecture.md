@@ -98,6 +98,8 @@ Essai dans QEMU (disque construit par MIGTOOLS) : les 22 vues affichées l'une a
 
 <img width="640" height="480" alt="Architecture : schéma 28, applications Linux et macOS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MACHO_ARCHITEC.png" />
 
+<b>Complété (demande 262).</b> Dans le schéma 28, la boîte des appels système nomme aussi <code>SVC #0</code> (appels de Linux aarch64) et la dernière ligne rappelle que MACHORUN exécute les ELF aarch64 de Linux et d'Android (<code>MACHORUN programme</code> ; le chargeur du noyau confie toujours un ELF à ELFRUN).
+
 <b>Nouveau (schéma 27, demande 174).</b> Menu DLL → <b>Son (MDM.DLL)</b> : les programmes qui jouent du son (MDMPLAY, MDMSTREAM, MCI), l'objet Son (SOUND.EXE : MDMMIXER, MDMSOUNDFILE, fenêtre /VOLUME du LaunchPad) et OS2.INI (<code>MMPM2_Son</code>, <code>MMPM2_AlarmSounds</code>) mènent aux données globales de MDM.DLL ; à chaque trame, PutDev applique le volume général, le son numérique, la balance et le volume du programme, superpose le son du système, passe l'égaliseur (dix cloches RBJ et la préamplification, Q28, EqRun) et écrit dans l'anneau de la carte ; en dessous, les sons du système (événements venus de PMWIN et de PMSHELL), l'hôte PMSHELL (<code>MDMMIXER</code> 11, <code>WM_SYSSOUND</code>) et la commande 9 MELANGEUR des pilotes. La case « Réseau et multimédia » du schéma 8 compte maintenant 18 exportations pour MDM.
 
 <img width="640" height="480" alt="OS2-Zero : Architecture, DLL → Son (MDM.DLL) (schéma 27)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITEC_SON.png" />
