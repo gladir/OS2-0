@@ -912,6 +912,20 @@ Exemples CV "$ROOT"/IMAGE/CV/CVEXC.PAS
 # DEV-COOLS ; MASM /EXE ecrit un executable MS-DOS lance par la machine
 # virtuelle DOS ; exemples IMAGE/MASM (.ASM) dans C:\MASM
 Exemples MASM "$ROOT"/IMAGE/MASM/*.ASM
+# Dossier Developer Kit : HC et RC (HC.PAS et RC.PAS de la racine, compiles par
+# la boucle des commandes), portes du depot DEV-COOLS. HC : compilateur d'aide
+# WinHelp (.HPJ + .RTF -> .HLP) ; exemples IMAGE/HC dans C:\HC. RC : compilateur
+# de ressources d'OS/2 (.RES de Presentation Manager, liaison dans un .EXE) et de
+# Windows (.RES 16 et 32 bits) ; exemples IMAGE/RC dans C:\RC. RCDEMO.EXE est
+# compile par OS2PC puis ses ressources (RCDEMO.RC : icone, menu, touches,
+# dialogue, chaines) sont compilees et liees par RC lui-meme, construit pour
+# l'hote par Free Pascal (fpc -Mtp RC.PAS) : RC RCDEMO.RC RCDEMO.EXE
+Exemples HC "$ROOT"/IMAGE/HC/*.*
+Exemples RC "$ROOT"/IMAGE/RC/*.*
+"$FPC" -Mtp -O1 -FU"$W/obj" -o"$W/rc" "$ROOT/RC.PAS" > "$W/rc.log" 2>&1 || { cat "$W/rc.log"; exit 1; }
+"$W/os2pc" -Q "$ROOT/IMAGE/RC/RCDEMO.PAS" "$W/cd/RC/RCDEMO.EXE" > "$W/RCDEMO.log" 2>&1 || { cat "$W/RCDEMO.log"; exit 1; }
+(cd "$W/cd/RC" && "$W/rc" RCDEMO.RC RCDEMO.EXE > "$W/RCDEMO-RC.log" 2>&1) || { cat "$W/RCDEMO-RC.log"; exit 1; }
+echo "   RC\RCDEMO.EXE (ressources liees par RC)"
 # Dossier Developer Kit : assembleurs de DEV-COOLS a la racine (compiles par la
 # boucle des commandes) : ML (80386, MASM 6, executable PE32), ASM68 (68000),
 # ASM8080, ASMZ80, ASM6502, ASMZ8000, OS9ASM (6809, ancien ASM.PAS), ASM430

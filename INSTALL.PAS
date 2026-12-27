@@ -9125,6 +9125,10 @@ Begin
           { dossier Developer Kit : MASM (DEV-COOLS) et ses exemples .ASM
             (C:\MASM) }
           (U = 'MASM.EXE') Or (Copy(U, Length(U) - 3, 4) = '.ASM') Or
+          { dossier Developer Kit : HC (aide WinHelp) et RC (ressources d'OS/2
+            et de Windows), portes de DEV-COOLS ; leurs exemples C:\HC et
+            C:\RC sont copies comme tous les repertoires d'exemples }
+          (U = 'HC.EXE') Or (U = 'RC.EXE') Or
           { dossier Developer Kit : assembleurs de DEV-COOLS (ML 80386,
             ASM68, ASM8080, ASMZ80, ASM6502, ASMZ8000, OS9ASM, ASM430, ASM89,
             ASMPCODE) et ASMARM, et Assembler Developer qui les pilote ;
