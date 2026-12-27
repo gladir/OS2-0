@@ -711,6 +711,18 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Rust Developer (dossier Developer Kit du bureau) : EDI multifenêtre du Rust (coloration, retrait automatique, structure du fichier, aller à la définition, modules, projets Cargo.toml et .RSP, modèles, exemples) aux menus d'OS/2, qui appelle RUSTC.EXE sans bloquer le bureau.</td>
 		</tr>
 		<tr>
+			<td><b>PL1C.PAS</b></td>
+			<td>PL1C (commande PL1C, dossier Developer Kit ; demande 270) : compilateur PL/I (PL/1) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs PL/I du dépôt DEV-COOLS (PLI86, PL1CW32) : DECLARE, structures, PICTURE, PUT/GET LIST, EDIT et DATA, fichiers STREAM et RECORD, ON-units, BASED, %INCLUDE, plus de 90 fonctions prédéfinies, bibliothèque PL1LIB intégrée ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/PL1 (C:\PL1).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/PL1DEV.PAS</b></td>
+			<td>PL/1 Developer (dossier Developer Kit du bureau ; demande 271) : EDI multifenêtre du PL/I (coloration, retrait automatique, procédures du fichier, aller à la définition, fichiers %INCLUDE, projets .PLP, modèles, exemples) aux menus d'OS/2, qui appelle PL1C.EXE sans bloquer le bureau.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/PL1/</b></td>
+			<td>Exemples PL/I de PL1C et de PL/1 Developer (13 sources .PLI et CONST.INC), copiés dans C:\PL1.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/DEVENV.PAS</b></td>
 			<td>Vitrine Studio (dossier Developer Kit du bureau) : environnement de développement dans l'esprit de Visual Studio 2022, aux menus d'OS/2 : vraies solutions .SLN et projets .CSPROJ / .VCXPROJ, Explorateur de solutions, éditeur à onglets, Liste d'erreurs, génération par Zero C# (CSC.EXE) et CPPC.EXE sans bloquer le bureau, Git par GIT.EXE. Solution d'exemple IMAGE/VITRINE (C:\VITRINE).</td>
 		</tr>
