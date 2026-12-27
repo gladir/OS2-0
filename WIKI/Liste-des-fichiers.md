@@ -1030,6 +1030,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Messagerie Telegram (dossier Outils réseau) : client <b>Telegram</b> pour un vrai compte, en un seul fichier source (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32, CAMERA.DLL) : protocole <b>MTProto 2.0</b> (clé d'autorisation Diffie-Hellman, AES-256 IGE, RSA, SRP pour la validation en deux étapes) par TCP ou HTTPS, conversations, messages, photos ; la <b>caméra USB</b> sert aux photos (JPEG) et aux messages vidéo (H.264 dans du MP4, vidéos rondes) ; schéma TL écrit dans le source par <code>TOOLS/MKTL.PY</code>.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/WATCHIUM.PAS</b></td>
+			<td>Watchium (dossier Outils réseau) : <b>caméras de surveillance</b> en un seul fichier source (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32) : comptes <b>Amazon Blink</b> (API non officielle, d'après BlinkPy : connexion <b>OAuth 2.0 avec PKCE</b> S256 et code de vérification, jetons renouvelés, systèmes armés ou désarmés, vignettes, nouvel aperçu, détection de mouvement, clips MP4), caméras IP <b>Reolink</b> (api.cgi), <b>TP-Link Tapo</b> (RTSP, ONVIF), <b>Amcrest/Dahua</b> et <b>Axis</b> (Digest, JPEG, MJPEG) et génériques (JPEG, MJPEG, RTSP, ONVIF) ; arbre des comptes, systèmes, sites et caméras, mosaïque, vue en direct (instantanés ou MJPEG), extraits RTSP H.264 écrits en MP4, clips lus par la Visionneuse vidéo (VIDPLAY.EXE) ; mots de passe Blink jamais gardés, jetons et mots de passe des caméras chiffrés dans <code>X:\RESEAU\WATCHIUM.INI</code> ; mode démonstration ; essais <code>WATCHIUM /TEST</code> sur COM1.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/TORRENT.PAS</b></td>
 			<td>Client Torrent (dossier Outils réseau) : client <b>BitTorrent</b> en un seul fichier source (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32) : fichiers .torrent et liens magnet (ut_metadata), trackers HTTP, HTTPS et UDP, protocole entre pairs avec contrôle SHA-1 des pièces, partage et ratio, limites de débit, reprise, création de torrents ; un fil réseau à part (le bureau n'est jamais bloqué) ; aussi compilable avec Free Pascal pour des essais sous Linux.</td>
 		</tr>

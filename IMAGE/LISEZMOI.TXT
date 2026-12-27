@@ -10687,3 +10687,29 @@ competition en cours du joueur, mise de cote, reprend (au debut de
 l'epreuve en cours, a son classement ou a son tableau des medailles).
 Aucun record du monde, aucune ecriture de WINTER.INI, aucun appel a
 GAMERS.DLL pendant la demonstration. /TEST : 78 essais.
+
+Watchium : cameras de surveillance (demande 318)
+-------------------------------------------------
+WATCHIUM.EXE (dossier Outils reseau, source APPS/WATCHIUM.PAS) montre
+les cameras de surveillance : comptes Amazon Blink (API non officielle,
+suite des requetes relevee dans BlinkPy, licence MIT : connexion OAuth
+2.0 avec PKCE S256, code de verification par courriel ou SMS, jetons
+renouveles, systemes armes ou desarmes, vignettes, nouvel apercu,
+detection de mouvement, clips MP4) et cameras IP Reolink (api.cgi),
+TP-Link Tapo (RTSP, ONVIF), Amcrest/Dahua et Axis (Digest, JPEG, MJPEG)
+ou generiques (JPEG, MJPEG, RTSP, ONVIF). Arbre a gauche (comptes,
+systemes, sites, cameras ; menu contextuel), mosaique ou camera a
+droite avec la liste des clips. Vue en direct par instantanes ou MJPEG ;
+clips et extraits RTSP de 10 s (ecrits en MP4) joues par la Visionneuse
+video (VIDPLAY.EXE). Tout le reseau passe par un fil separe : le bureau
+n'est pas gele. Mode demonstration avec des scenes dessinees par le
+programme. Configuration dans X:\RESEAU\WATCHIUM.INI (C:, ou D: sur le
+CD en direct). Securite : le mot de passe Blink n'est jamais garde,
+seulement les jetons ; jetons et mots de passe des cameras sont
+chiffres (cle aleatoire dans WATCHIUM.CLE, a cote : ce n'est pas un
+coffre-fort) ; rien de secret dans le journal ni sur COM1 ; TLS32 ne
+verifie pas la chaine de certificats. Non pris en charge : la vue en
+direct de Blink (protocole immis non publie) et la recherche
+WS-Discovery. Essaye seulement dans QEMU contre des simulateurs de ces
+services, pas avec de vrais comptes ni de vraies cameras.
+WATCHIUM /TEST : 53 essais sur COM1.
