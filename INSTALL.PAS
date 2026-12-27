@@ -9034,6 +9034,9 @@ Begin
           (U = 'WIFI.EXE') Or
           { Messagerie Telegram (MTProto 2.0) et Configuration TCP/IP }
           (U = 'TELEGRAM.EXE') Or (U = 'TCPCFG.EXE') Or
+          { Watchium (APPS/WATCHIUM.PAS) : cameras de surveillance (Amazon
+            Blink, Reolink, Tapo, Amcrest, Axis, generiques) }
+          (U = 'WATCHIUM.EXE') Or
           { Serveur de jeux (GNP/1) et GAMENET.DLL, son client pour les jeux en ligne }
           (U = 'GAMESRV.EXE') Or (U = 'GAMENET.DLL') Or
           { Serveur Gopher (RFC 1436, port 70 ; APPS/GOPHSRV.PAS) }
