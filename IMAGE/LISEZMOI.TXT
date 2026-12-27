@@ -9061,9 +9061,9 @@ tout Zero Turbo Pascal et ajoute :
     MonsterBook (262 fichiers, 212983 lignes) donne 38140 symboles et
     294281 references en 21 secondes ;
   - Compiler -> Cible : OS/2 PE, OS/2 LX, MS-DOS mode reel (-CD :
-    demande l'OS2PC hote, construit par Free Pascal ; OS2PC.EXE
-    d'OS2-Zero n'a pas le moteur DOS 16 bits, BP le dit et ne lance pas
-    la compilation), mode protege (-CP, symbole DPMI), Windows 3.0, Win32 ;
+    depuis la demande 255, compile par OS2PC.EXE d'OS2-Zero, unites,
+    {$L}, Overlay et fichier .OVR ; Ctrl+F9 le lance dans la machine
+    virtuelle DOS), mode protege (-CP, symbole DPMI), Windows 3.0, Win32 ;
   - les programmes a unites : OS2PC ne compile pas les unites d'un
     projet ; BP les reunit dans un seul source (BP$$$.PAS) et ramene
     chaque message d'erreur a la ligne de son unite ;
@@ -9152,6 +9152,46 @@ et ses 7 fichiers objets mais fait 2,2 Mo de code (il faudrait les
 recouvrements de Borland Pascal) ; PC.EXE (compilateur Pascal de
 MonsterBook, 88 unites) tourne dans une Fenetre DOS d'OS2-Zero. Les
 objets ne sont pas encore acceptes par la cible -CD.
+Corrige (demande 255) : les recouvrements existent maintenant (voir
+"MonsterBook compile pour MS-DOS dans OS2-Zero").
+
+OS2PC : MonsterBook compile pour MS-DOS dans OS2-Zero (demande 255)
+-------------------------------------------------------------------
+Corrige : OS2PC.EXE d'OS2-Zero compile maintenant la cible MS-DOS 16
+bits (-CD) comme l'OS2PC hote, avec les memes fichiers produits : ses
+tables, autrefois statiques (trop grosses pour OS2-Zero), sont prises
+dans le tas, et les unites integrees (SYSTEM, CRT, DOS...) sont dans
+OS2PC.EXE. Boreal Pascal, Zero Turbo Pascal et Pascal Developer ne
+refusent plus cette cible : le programme MS-DOS est compile (unites du
+repertoire du source, {$I}, {$L}) et Ctrl+F9 le lance dans la machine
+virtuelle DOS. Boreal Pascal reprend les symboles conditionnels du BP.TP
+de Borland Pascal range avec le source.
+Nouveau : gestionnaire de recouvrements. Les unites {$O+} nommees par
+{$O Unite} vont dans PROG.OVR, chargees a la demande dans un tampon ;
+comme Borland Pascal, un recouvrement actif peut etre retire (ses
+adresses de retour sont remplacees par des relais qui le rechargent).
+Corriges en meme temps : routines Near appelees par un CALL proche,
+@VarProc (valeur de la variable procedurale), routines Assembler sans
+cadre, WORD PTR explicite devant un champ d'un octet, ensembles de la
+taille de Borland Pascal, Single/Double/Extended/Comp acceptes.
+MonsterBook : MB.EXE (430480 octets) et MB.OVR (110 segments) ; dans
+DOSBox, l'assistant de configuration et le bureau fonctionnent comme le
+MonsterBook compile par Borland Pascal ; dans OS2-Zero aussi, jusqu'au
+test de vitesse du processeur, ou le MonsterBook d'origine s'arrete de
+meme. Limites : code moins compact que celui de Borland Pascal (environ
+70 Ko de memoire libre au lieu de 300 Ko), objets refuses par -CD.
+
+Sessions DOS : police chargee par le programme (corrige, demande 255)
+----------------------------------------------------------------------
+Un programme DOS qui redessine des caracteres de la carte EGA/VGA
+(cadres, ombres, coches : MonsterBook) les voit maintenant dans sa
+session plein ecran : la machine virtuelle sert INT 10h AH=11h (AL=00h
+et 10h : police du programme ; 01h, 02h, 04h, 11h, 12h, 14h : police de
+la carte) et garde aussi une police ecrite directement dans le plan 2
+par les ports du VGA. Elle est remise a chaque retour a la session ;
+les autres sessions retrouvent la police d'OS2-Zero. Limites : une
+seule police (bloc 0), pas de passage en 43 ou 50 lignes, et une
+Fenetre DOS de Presentation Manager garde la police d'OS2-Zero.
 
 OS2PC : cible ARM pour Linux et le Raspberry Pi (nouveau, demande 213)
 ----------------------------------------------------------------------
@@ -9790,9 +9830,9 @@ PASDEV.INI (a cote de PASDEV.EXE, sinon D:\PASDEV.INI). Les programmes
 Linux et macOS sont ecrits sans extension. Ctrl+F9 lance le programme
 dans une fenetre de console OS/2 : ELFRUN pour Linux, MACHORUN pour
 macOS ; un programme Linux ARM ne s'execute pas dans OS2-Zero (un
-message le dit). La cible MS-DOS 16 bits est refusee avec un message,
-comme dans Boreal Pascal : OS2PC.EXE d'OS2-Zero n'a pas le moteur DOS 16
-bits de l'OS2PC hote. Le debogueur (F7, F8,
+message le dit). La cible MS-DOS 16 bits est compilee par OS2PC.EXE
+d'OS2-Zero depuis la demande 255 (avant, elle etait refusee avec un
+message). Le debogueur (F7, F8,
 F4, Alt+F4) ne suit que les programmes OS/2 PE : ses commandes sont
 grisees pour les autres cibles. Le bouton Aide de la boite decrit chaque
 cible.

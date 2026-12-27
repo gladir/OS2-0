@@ -8,6 +8,7 @@ OS2-Zero exécute d'autres programmes que les siens : les programmes **MS-DOS** 
 - [Presse-papiers du système : plein écran, Fenêtre OS/2, bash, Bloc-notes](#presse-papiers-du-système--plein-écran-fenêtre-os2-bash-bloc-notes)
 - [VMware Workstation : VMware Tools d'OS/2-0](#vmware-workstation--vmware-tools-dos2-0)
 - [Sessions DOS : machine virtuelle 8086 (Turbo Pascal, DPMI, EMS, XMS)](#sessions-dos--machine-virtuelle-8086-turbo-pascal-dpmi-ems-xms)
+- [Sessions DOS : police chargée par le programme (EGA/VGA, nouveau, demande 255)](#sessions-dos--police-chargée-par-le-programme-egavga-nouveau-demande-255)
 - [Paramètres DOS d'un objet programme (comme OS/2 Warp 3)](#paramètres-dos-dun-objet-programme-comme-os2-warp-3)
 - [Noms longs dans les sessions DOS : DOS_LFN (INT 21h fonction 71h)](#noms-longs-dans-les-sessions-dos--dos_lfn-int-21h-fonction-71h)
 - [DOS à partir de A: (DOS_STARTUP_DRIVE)](#dos-à-partir-de-a-dos_startup_drive)
@@ -265,6 +266,28 @@ Comme OS/2 2.0, OS/2-0 exécute les programmes <b>MS-DOS</b> (fichiers <b>.COM</
 Limites : une seule session DOS à la fois ; les modes graphiques s'affichent en plein écran seulement (pas dans une fenêtre) ; la disquette est en lecture seule ; pas de carte son émulée pour la machine (le haut-parleur seulement) ; pas de modes VESA pour les programmes DOS ; la zone haute (HMA) n'est pas disponible ; seuls des clients DPMI 16 bits (Borland Pascal) ont été essayés.
 
 <b>.EXE sans en-tête MZ et clavier après une bascule.</b> Comme MS-DOS, la machine charge comme un .COM un fichier .EXE qui ne commence pas par <b>MZ</b> : des jeux des années 1980 sont des images .COM renommées en .EXE (un module OS/2 nu, LX, LE, NE ou PE, n'en est pas un ; <b>DosQueryAppType</b> rend alors « programme DOS »). Les jeux CGA de cette époque (mode 4, 320 x 200 en 4 couleurs, palette par le port 3D9h, haut-parleur par les ports 42h, 43h et 61h, cadence par INT 1Ah) fonctionnent dans la session plein écran. Le noyau vide en outre le contrôleur 8042 après chaque appel du BIOS en mode réel : KERNEL/BIOSCALL.ASM réinitialise les 8259 autour de l'appel, et une touche relâchée pendant ce temps (Alt+Échap vers une session DOS graphique, dont le mode est remis par le BIOS) perdait son interruption, ce qui bloquait le clavier et la souris.
+
+## Sessions DOS : police chargée par le programme (EGA/VGA, nouveau, demande 255)
+
+<b>Corrigé (demande 255).</b> Beaucoup de programmes DOS en mode texte redessinent des caractères de la carte EGA/VGA pour tracer des cadres fins, des ombres, des cases à cocher ou des flèches (MonsterBook le fait pour toute son interface). Dans une session DOS d'OS2-Zero, ces caractères gardaient leur dessin d'origine (◘, ♦, ▲...) : la machine virtuelle ne servait de l'<code>INT 10h</code>, fonction <code>11h</code>, que la sous-fonction <code>30h</code> (adresse des polices), et une police écrite directement dans le plan 2 de la carte par ses ports était perdue (programme lancé à l'arrière-plan, ou retour à la session après Presentation Manager).
+
+Le noyau (<code>KERNEL/OS2KRNL.PAS</code>) garde maintenant la police du programme DOS (256 caractères de 16 lignes) et la donne à la carte quand la session est au premier plan en mode texte :
+<ul>
+<li><b>INT 10h, AH=11h</b> : <code>AL=00h</code> et <code>10h</code> (police du programme : table en <code>ES:BP</code>, <code>CX</code> caractères à partir de <code>DX</code>, <code>BH</code> octets par caractère, bloc <code>BL</code> = 0 ; une police de moins de 16 lignes est complétée de lignes vides) ; <code>AL=01h</code>, <code>02h</code>, <code>04h</code>, <code>11h</code>, <code>12h</code>, <code>14h</code> rendent la police de la carte. Le nombre de lignes de l'écran ne change pas (cellule de 16 lignes).</li>
+<li><b>Ports du VGA</b> (méthode de MonsterBook : masque des plans <code>SR2=4</code>, <code>SR4=7</code>, <code>GR4=2</code>, <code>GR5=0</code>, <code>GR6=4</code>, puis écriture en <code>A000:caractère×32</code>) : au premier plan, la carte reçoit directement les caractères et le noyau les relit en quittant la session ; à l'arrière-plan, la fenêtre <code>A0000h</code> de la machine est une mémoire de travail où le noyau a d'abord mis la police courante, et il la reprend quand le programme rend le masque des plans.</li>
+<li>En quittant la session (Alt+Échap, Ctrl+Échap), la police d'OS2-Zero revient pour les autres sessions ; au retour, celle du programme est remise. Un changement de mode vidéo (<code>INT 10h</code>, <code>AH=00h</code>) et la fin de la machine rendent la police d'OS2-Zero.</li>
+</ul>
+
+<b>Essais (QEMU).</b> Le MonsterBook compilé par OS2PC, lancé à l'arrière-plan depuis la console série puis amené au premier plan : avant, cadres et coches en caractères d'origine ; après, l'interface est la même que dans DOSBox (assistant de configuration, liste des modes vidéo avec coches et barre de défilement, bureau). Aller-retour entre la session DOS et Presentation Manager : le bureau de PM est intact, la police de MonsterBook revient avec la session.
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MB_POLICE_AVANT.png" width="400" alt="Avant : MonsterBook dans une session DOS, cadres et ombres en caractères d'origine"><br><i>Avant : caractères d'origine de la carte</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MB_OS2PC_BUREAU.png" width="400" alt="Après : MonsterBook avec sa propre police"><br><i>Après : la police de MonsterBook</i></td>
+	</tr>
+</table>
+
+<b>Limites.</b> Une seule police (bloc 0) ; les polices de 8 ou 14 lignes ne passent pas l'écran en 43 ou 50 lignes ; dans une <b>Fenêtre DOS</b> de Presentation Manager, le texte est dessiné avec la police d'OS2-Zero (seule la session plein écran utilise la police du programme).
 
 ## Paramètres DOS d'un objet programme (comme OS/2 Warp 3)
 
