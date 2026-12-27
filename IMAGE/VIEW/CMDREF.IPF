@@ -2187,7 +2187,9 @@ DOSKEY /SHELL
 :p.:hp7.Syntaxe:ehp7.
 :xmp.
 EDIT [/ASCII128] [[unit&ea.&colon.][chemin]nomfich]
+commande | EDIT
 EDIT /TEST
+EDIT /BENCH
 :exmp.
 :p.:hp7.Param&eg.tres:ehp7.
 :parml tsize=14 break=fit compact.
@@ -2197,12 +2199,19 @@ EDIT /TEST
 :pd.cadres dessin&ea.s avec les caract&eg.res - | +
 :pt.:hp2./TEST:ehp2.
 :pd.essais automatiques, r&ea.sultats sur le port s&ea.rie COM1
+:pt.:hp2./BENCH:ehp2.
+:pd.mesures sur un texte de 20 000 lignes (lecture, affichage, recherche, remplacer tout, tri, annuler, sauvegarde), temps sur COM1
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.&Ea.diteur de texte en mode texte &ag. la mani&eg.re de l'&ea.diteur de MS-DOS (portage d'EDIT.PAS de Pasdows95), en session plein &ea.cran ou dans une fen&ec.tre OS/2 &colon. menus Fichier, Edition, Recherche, Vue, Options et Aide (Alt, F10 ou Alt+lettre), s&ea.lection par Maj+d&ea.placement, presse-papiers du syst&eg.me (Ctrl+X, Ctrl+C, Ctrl+V), recherche et remplacement (F3), fen&ec.tre fragment&ea.e (F6), souris en plein &ea.cran. F1 affiche les touches.
-:p.:hp7.Exemple:ehp7.
+:p.S&ea.lection en bloc (rectangulaire) par Alt+Maj+fl&eg.ches ou Alt+glisser &colon. la frappe, Retour arri&eg.re et Suppr agissent sur toutes les lignes du bloc, Ctrl+C et Ctrl+V copient et collent en colonne. Les menus se conduisent &ag. la souris (survol, sous-menus en cascade, clic ailleurs pour fermer).
+:p.Le menu Edition a aussi les articles du Bloc-notes &colon. Annuler (Ctrl+Z, un niveau, un second Annuler r&ea.tablit), S&ea.lectionner tout (Ctrl+A), Heure/Date (F5), Indentation (Tab, Maj+Tab), MAJUSCULE/minuscule (Ctrl+Maj+U, Ctrl+U), Ligne (dupliquer Ctrl+D, joindre Ctrl+J, d&ea.placer Ctrl+Maj+Haut/Bas, doubles, lignes vides, inverser, trier), Commentaire (Ctrl+Q) et Traitement des espacements.
+:p.Quand l'entr&ea.e standard est redirig&ea.e et qu'aucun fichier n'est donn&ea., EDIT ouvre le texte re&cc.u dans un document sans nom (SANSNOM1).
+:p.:hp7.Exemples:ehp7.
 :xmp.
 EDIT D&colon.\NOTES.TXT
+HISTORY | EDIT
+TYPE C&colon.\CONFIG.SYS | EDIT
 :exmp.
 :p.Tapez :hp2.EDIT /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_EDLIN.EDLIN:elink..

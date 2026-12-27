@@ -1334,9 +1334,13 @@ Begin
           Dummy := WinPostMsg(CFrame[I], WM_SYSCOMMAND, SC_SYSMENU, CMDSRC_ACCELERATOR Or $10000);
           Exit;
         End;
-        { Maj+Pg.prec., Pg.suiv., fleches, Debut, Fin : historique }
+        { Maj+Pg.prec., Pg.suiv., fleches, Debut, Fin : historique ; Alt+Maj
+          et Ctrl+Maj+fleche vont au programme (bloc et deplacement de
+          lignes d'EDIT, demandes 280 et 291) }
         If ((Fl And KC_SHIFT) <> 0) And ((Fl And KC_VIRTUALKEY) <> 0) And (CSess[I] >= 0) And
-           ((Vk = VK_PAGEUP) Or (Vk = VK_PAGEDOWN) Or (Vk = VK_UP) Or (Vk = VK_DOWN) Or
+           ((Fl And KC_ALT) = 0) And
+           ((Vk = VK_PAGEUP) Or (Vk = VK_PAGEDOWN) Or
+            (((Vk = VK_UP) Or (Vk = VK_DOWN)) And ((Fl And KC_CTRL) = 0)) Or
             (((Vk = VK_HOME) Or (Vk = VK_END)) And ((Fl And KC_CTRL) <> 0))) Then
         Begin
           Case Vk Of
