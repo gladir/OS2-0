@@ -47,6 +47,7 @@ Const
  ERROR_WRITE_PROTECT=19;
  ERROR_NOT_SUPPORTED=50;
  ERROR_INVALID_NAME=123;
+ ERROR_NOT_READY=21;  { unite presente mais pas prete (A: sans disquette) }
 
 Var
  Drive:Integer;          { 1 = A: }
@@ -101,6 +102,7 @@ Begin
   ERROR_NOT_SUPPORTED:WriteLn('SYS0050: Le syst'#138'me de fichiers de cette unit'#130' ne permet pas de ',
                               'changer le nom de volume.');
   ERROR_INVALID_NAME:WriteLn('SYS0123: Le nom de volume n''est pas valide.');
+  ERROR_NOT_READY:WriteLn('SYS0021: L''unit'#130' n''est pas pr'#136'te (lecteur sans disque ?).');
   Else WriteLn('SYS',Code,': Impossible de changer le nom de volume.');
  End;
 End;

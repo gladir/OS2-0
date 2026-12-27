@@ -21928,7 +21928,13 @@ Var
 
 { S[0] := n (EBX = adresse de S, AL = n) : maintenir le terminateur NUL de la
   vue ASCIIZ, sauf si la chaine est pleine (n = capacite) : le NUL tomberait
-  hors de la variable (sur la pile : l EBP sauvegarde de l appelant) }
+  hors de la variable (sur la pile : l EBP sauvegarde de l appelant)
+  LastIndexIsStrLen decrit la DERNIERE expression indexee analysee : le
+  membre de droite d une affectation (Ord(S[0]), Length...) peut le mettre a
+  True apres la destination. L appelant le releve donc juste apres la
+  destination (StrLenLv) et le reprend apres le membre de droite
+  (EmitStrLenNulIf) ; sinon X := Ord(S[0]) ou P := F(Ord(S[0])) ecrivait un
+  octet 0 en [EBX + AL + 1] (EBX quelconque : pile, page zero...) }
 Procedure EmitStrLenNul;
 Var L : TString;
 Begin
@@ -21939,6 +21945,21 @@ Begin
   EmitInstr('ADD ECX,EBX');
   EmitInstr('MOV BYTE PTR [ECX+1],0');
   EmitLabel(L);
+End;
+
+{ releve de LastIndexIsStrLen apres la destination d une affectation :
+  -1 (pas S[0]) ou capacite de la chaine }
+Function StrLenLv : LongInt;
+Begin
+  If LastIndexIsStrLen Then StrLenLv := LastIndexStrCap Else StrLenLv := -1;
+End;
+
+{ apres le membre de droite : NUL de S[0] := n si la destination l etait }
+Procedure EmitStrLenNulIf(Cap : LongInt);
+Begin
+  If Cap < 0 Then Exit;
+  LastIndexStrCap := Cap;
+  EmitStrLenNul;
 End;
 
 { CharLitArgFollows : l argument qui suit est un litteral d un seul caractere : ('x') }
@@ -22278,6 +22299,7 @@ Var
   LblDone : TString;
   PosSubP : Boolean;   { Pos : SubStr au format Pascal }
   LblLoop : TString;
+  SLv     : LongInt;     { destination S[0] de Inc/Dec (StrLenLv) }
 Begin
   LastPrimaryName := '';
   LastVarTypeIdx := -1;
@@ -23833,6 +23855,7 @@ Begin
       Begin
         If ParseLValueAddrW32(PI, LI) Then
         Begin
+          SLv := StrLenLv;
           EmitInstr('PUSH EAX');
           If EPMatch(',') Then
           Begin
@@ -23860,7 +23883,7 @@ Begin
           EmitInstr('ADD EAX,ECX');
           GenRangeCheck(LI);
           GenStoreScalar('[EBX]', LI);
-          If LastIndexIsStrLen Then EmitStrLenNul;
+          EmitStrLenNulIf(SLv);
         End;
         EPMatch(')');
       End;
@@ -23875,6 +23898,7 @@ Begin
       Begin
         If ParseLValueAddrW32(PI, LI) Then
         Begin
+          SLv := StrLenLv;
           EmitInstr('PUSH EAX');
           If EPMatch(',') Then
           Begin
@@ -23902,7 +23926,7 @@ Begin
           EmitInstr('SUB EAX,ECX');
           GenRangeCheck(LI);
           GenStoreScalar('[EBX]', LI);
-          If LastIndexIsStrLen Then EmitStrLenNul;
+          EmitStrLenNulIf(SLv);
         End;
         EPMatch(')');
       End;
@@ -30941,6 +30965,7 @@ Begin
     IsZero := (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_INTEGER) And (TokenPool^[EP]^.IntVal = 0) And
               (EP + 1 < EPEnd) And (TokenPool^[EP + 1]^.Kind = TK_PUNCT) And (TokIsP(EP + 1, ']'));
     ParseIndexValW32(PI);
+    LastIndexIsStrLen := False;   { l indice (A[Ord(S[0])]) ne compte pas }
     If (T >= 0) And (T < TypeCount) And (TypeTab^[T]^.Kind = TYK_ARRAY) Then
     Begin
       If RangeCheckAt(EP) And (TypeTab^[T]^.Hi >= TypeTab^[T]^.Lo) Then
@@ -31030,12 +31055,16 @@ Begin
     pointeur, le premier suffixe ne doit pas la recharger }
   PtrVal := LvPtrValue;
   LvPtrValue := False;
+  { S[0] seulement si le dernier suffixe est cet indice (pas les arguments
+    de F(...)^, ni un transtypage PS(Ord(S[0]))^) }
+  LastIndexIsStrLen := False;
   While Not EPAtEnd Do
   Begin
     { P^ : dereference }
     If (TokenPool^[EP]^.Kind = TK_OP) And (TokenPool^[EP]^.Val = '^') Then
     Begin
       Inc(EP);
+      LastIndexIsStrLen := False;
       If Not PtrVal Then EmitInstr('MOV EAX,[EAX]');
       PtrVal := False;
       LvPoly := True;
@@ -31100,8 +31129,10 @@ Begin
         T := LastVarTypeIdx;
         PtrVal := True;
         LvPoly := True;
+        LastIndexIsStrLen := False;   { arguments de la methode }
         Continue;
       End;
+      LastIndexIsStrLen := False;
       If FOfs >= 0 Then
       Begin
         LvPoly := False;
@@ -31130,6 +31161,7 @@ End;
 
 Procedure ParseLValueW32(PI : LongInt; Const VName : TString; Var T : LongInt);
 Begin
+  LastIndexIsStrLen := False;
   GenLoadAddr(PI, VName);
   T := GetVarTypeIdx(PI, VName);
   If MethCnt > 0 Then LvPoly := MethPolyRoot(PI, StrUpperCase(VName));
@@ -36084,6 +36116,7 @@ Var
   FDeref  : Boolean;     { F(args)^... := expr }
   RfOn    : Boolean;     { P^[I] := F(...) : membre de droite d abord (W32RhsFirstNeeded) }
   RfL1, RfL2, RfL3 : TString;
+  SLv     : LongInt;     { destination S[0] (StrLenLv), relevee avant le membre de droite }
 Begin
   If PrgP <> Nil Then
     If (EP >= 0) And (EP < TokenCount) Then PrgP^[2] := TokenPool^[EP]^.Line;
@@ -36516,6 +36549,7 @@ Begin
     Begin
       RfBegin(PI, RfOn, RfL1, RfL2, RfL3);
       ParseLValueAddrW32(PI, TIdx);   { EAX = adresse du champ (et suffixes) }
+      SLv := StrLenLv;
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_OP) And
          (TokenPool^[EP]^.Val = ':=') Then
       Begin
@@ -36527,7 +36561,7 @@ Begin
         GenRangeCheckAssign(TIdx);
         RfEnd(RfOn, RfL2, RfL3);
         GenStoreToAddr(TIdx);
-        If LastIndexIsStrLen Then EmitStrLenNul;
+        EmitStrLenNulIf(SLv);
       End;
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then
@@ -36548,6 +36582,7 @@ Begin
     Begin
       RfBegin(PI, RfOn, RfL1, RfL2, RfL3);
       ParseLValueAddrW32(PI, TIdx);   { EAX = adresse de la destination (et suffixes) }
+      SLv := StrLenLv;
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_OP) And
          (TokenPool^[EP]^.Val = ':=') Then
       Begin
@@ -36559,7 +36594,7 @@ Begin
         GenRangeCheckAssign(TIdx);
         RfEnd(RfOn, RfL2, RfL3);
         GenStoreToAddr(TIdx);
-        If LastIndexIsStrLen Then EmitStrLenNul;
+        EmitStrLenNulIf(SLv);
       End;
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then
@@ -41851,6 +41886,7 @@ Begin
         LvMethCalled := False;
         RfBegin(PI, RfOn, RfL1, RfL2, RfL3);
         ParseLValueW32(PI, VName, TIdx);   { EAX = adresse destination }
+        SLv := StrLenLv;
         { V.M(...), P^.M : methode appelee en instruction (resultat ignore) }
         If LvMethCalled And TypeIsReal(TIdx) Then EmitInstr('FSTP ST(0)');
         If LvMethCalled And Not ((Not EPAtEnd) And TokIsOp(EP, ':=')) Then
@@ -41865,7 +41901,7 @@ Begin
           GenRangeCheckAssign(TIdx);
           RfEnd(RfOn, RfL2, RfL3);
           GenStoreToAddr(TIdx);
-          If LastIndexIsStrLen Then EmitStrLenNul;   { S[0] := n }
+          EmitStrLenNulIf(SLv);   { S[0] := n (destination relevee avant le membre de droite) }
         End
         { champ procedural appele en instruction : Obj.Proc(args) }
         Else If W32Fpu And (Not EPAtEnd) And TokIsPunct(EP, '(') And (TIdx >= 0) And
@@ -91952,9 +91988,82 @@ Begin
   RedeclLines := R;
 End;
 
+{ Parametres et variables ou constantes locales d une meme routine
+  declares deux fois (Turbo Pascal : erreur 4, Duplicate identifier ;
+  la casse ne compte pas). Avant, OS2PC les acceptait et placait les
+  deux variables au meme endroit du cadre (VIDPLAY, demande 304 : un
+  tableau Sa et un LongInt SA dans H4McLuma : exception 0E puis images
+  fausses). Le masquage d un nom global par un nom local reste permis. }
+Procedure CheckLocalRedecl;
+Var PI, I, J, Cnt, NA, Hd, K, N : LongInt;
+    Nm, Sh, R, PNm : TString; Hit : Boolean;
+  { nom I (parametres d abord, puis locales) de la routine PI }
+  Function NameAt(X : LongInt) : TString;
+  Begin
+    If X < ProcTab^[PI]^.ParamCount Then NameAt := ProcTab^[PI]^.Params^[X].Name
+    Else NameAt := ProcTab^[PI]^.Locals^[X - ProcTab^[PI]^.ParamCount].Name;
+  End;
+Begin
+  Cnt := 0;
+  For PI := 0 To ProcCount - 1 Do
+  Begin
+    If ProcTab^[PI]^.IsExternal Then Continue;
+    NA := ProcTab^[PI]^.ParamCount + ProcTab^[PI]^.LocalCount;
+    For I := 1 To NA - 1 Do
+    Begin
+      Nm := NameAt(I);
+      If Nm = '' Then Continue;
+      Hit := False;
+      For J := 0 To I - 1 Do
+        If NameAt(J) = Nm Then Begin Hit := True; Break; End;
+      If Not Hit Then Continue;
+      { lignes : declarations de Nm entre l en-tete de la routine et son corps }
+      PNm := ProcTab^[PI]^.Name;
+      Sh := PNm;
+      K := Length(Sh);
+      While (K > 0) And (Sh[K] <> '.') Do Dec(K);
+      If K > 0 Then Sh := Copy(Sh, K + 1, 255);
+      Hd := 0;
+      K := ProcTab^[PI]^.BodyStart;
+      If K > TokenCount - 1 Then K := TokenCount - 1;
+      While K > 1 Do
+      Begin
+        If ((TokenPool^[K]^.Kind = TK_IDENT) Or (TokenPool^[K]^.Kind = TK_KEYWORD)) And
+           (StrUpperCase(TokenPool^[K]^.Val) = Sh) And
+           (TokIsKw(K - 1, 'PROCEDURE') Or TokIsKw(K - 1, 'FUNCTION') Or
+            TokIsKw(K - 1, 'CONSTRUCTOR') Or TokIsKw(K - 1, 'DESTRUCTOR') Or
+            TokIsPunct(K - 1, '.')) Then
+        Begin Hd := K; Break; End;
+        Dec(K);
+      End;
+      R := ''; N := 0;
+      K := Hd;
+      While (K < ProcTab^[PI]^.BodyStart) And (K < TokenCount - 1) Do
+      Begin
+        If (N < 6) And ((TokenPool^[K]^.Kind = TK_IDENT) Or (TokenPool^[K]^.Kind = TK_KEYWORD)) And
+           (StrUpperCase(TokenPool^[K]^.Val) = Nm) And
+           (TokIsPunct(K + 1, ':') Or TokIsPunct(K + 1, ',') Or TokIsOp(K + 1, '=') Or
+            TokIsPunct(K + 1, '=') Or TokIsPunct(K + 1, ')') Or TokIsPunct(K + 1, ';')) Then
+        Begin
+          If R <> '' Then R := R + ', ';
+          R := R + IntToStr_(TokenPool^[K]^.Line);
+          Inc(N);
+        End;
+        Inc(K);
+      End;
+      WriteLn('OS2PC: erreur : identificateur deja declare dans ', PNm, ' : ', Nm,
+              ' (lignes ', R, ')');
+      Inc(Cnt);
+    End;
+  End;
+  If Cnt > 0 Then
+    FatalError(IntToStr_(Cnt) + ' identificateur(s) local(aux) redeclare(s) (parametre, variable ou constante locale)');
+End;
+
 Procedure CheckRedeclared(DataEnd : LongInt);
 Var I, J : LongInt; Nm : TString;
 Begin
+  CheckLocalRedecl;
   { routines de meme nom dans une meme portee }
   For I := 0 To ProcCount - 1 Do
   Begin

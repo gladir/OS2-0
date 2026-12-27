@@ -5155,17 +5155,17 @@ End;
 Function CityConnected(Cn : LongInt) : Boolean; Forward;
 
 Procedure CityYields(Cn : LongInt);
-Var K, J, P, F, Pr, G, Sc, Cu, Fa, SF, SP, SG, SS, SC, SFa, B, PP, PG, PS, PCu, Hp, Cv : LongInt;
+Var K, J, P, F, Pr, G, Sc, Cu, Fa, SF, SP, SG, SS, SCu, SFa, B, PP, PG, PS, PCu, Hp, Cv : LongInt;
 Begin
   P := C^[Cn].Own;
-  SF := 0; SP := 0; SG := 0; SS := 0; SC := 0; SFa := 0; Hp := 0;
+  SF := 0; SP := 0; SG := 0; SS := 0; SCu := 0; SFa := 0; Hp := 0;
   For K := 0 To 36 Do
     If (K = 0) Or TileWorked(Cn, K) Then
     Begin
       J := RingTile(C^[Cn].Pos, K);
       If J < 0 Then Continue;
       TileYield(J, P, F, Pr, G, Sc, Cu, Fa);
-      SF := SF + F; SP := SP + Pr; SG := SG + G; SS := SS + Sc; SC := SC + Cu; SFa := SFa + Fa;
+      SF := SF + F; SP := SP + Pr; SG := SG + G; SS := SS + Sc; SCu := SCu + Cu; SFa := SFa + Fa;
     End;
   { specialistes : +2 science chacun }
   SS := SS + C^[Cn].Spec * 2;
@@ -5176,7 +5176,7 @@ Begin
     If C^[Cn].B[B] <> 0 Then
     Begin
       SF := SF + BYield[B, 0]; SP := SP + BYield[B, 1]; SG := SG + BYield[B, 2]; SS := SS + BYield[B, 3];
-      SC := SC + BYield[B, 4]; SFa := SFa + BYield[B, 5]; Hp := Hp + BYield[B, 6];
+      SCu := SCu + BYield[B, 4]; SFa := SFa + BYield[B, 5]; Hp := Hp + BYield[B, 6];
       PP := PP + BPct[B, 0]; PG := PG + BPct[B, 1]; PS := PS + BPct[B, 2]; PCu := PCu + BPct[B, 3];
       If (BFlags[B] And BF_SCIPOP) <> 0 Then SS := SS + C^[Cn].Pop Div 2;
     End;
@@ -5187,12 +5187,12 @@ Begin
   If (Cv = 3) And (Pl[P].Era < 4) Then PCu := PCu + 25;
   If Cv = 13 Then PS := PS + 10;
   If (P < BARB) And (Pl[P].GATurns > 0) Then PP := PP + 20;
-  Phase3City(Cn, SF, SP, SG, SS, SC, SFa, Hp, PP, PG, PS, PCu);
+  Phase3City(Cn, SF, SP, SG, SS, SCu, SFa, Hp, PP, PG, PS, PCu);
   C^[Cn].YF := SF - C^[Cn].Pop * 2;
   C^[Cn].YP := SP * (100 + PP) Div 100;
   C^[Cn].YG := SG * (100 + PG) Div 100;
   C^[Cn].YS := SS * (100 + PS) Div 100;
-  C^[Cn].YC := SC * (100 + PCu) Div 100;
+  C^[Cn].YC := SCu * (100 + PCu) Div 100;
   C^[Cn].YFa := SFa;
   C^[Cn].Happy := Hp;
   { marionnette : pas de science ni de culture pleines }
