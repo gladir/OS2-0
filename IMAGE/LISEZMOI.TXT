@@ -10604,3 +10604,20 @@ deterministe), 100000 petits blocs : 11,9 s -> 2,0 s (reallocations
 9,3 s -> 0,5 s) ; OS2PC compile EDIT.PAS en 18,9 s au lieu de 19,7 s.
 L'interface (en-tete de 16 octets, alignement, proprietaire, liberation
 a la fin d'un processus) ne change pas.
+
+Visionneuse video : optimisations d'OS2PC et VIDPLAY /BENCH (304)
+-----------------------------------------------------------------
+La Visionneuse video (VIDPLAY.EXE) est compilee avec la directive
+$OPTIMIZATION REGVAR,PEEPHOLE d'OS2PC, 42 petites routines des
+decodeurs sont declarees Register, et plusieurs parties sont refaites
+sans changer le resultat : conversion YUV vers l'ecran par rangees avec
+des tables de tramage, lecteurs de bits et IDCT sur 32 bits au lieu de
+64, compensation de mouvement calculee par bloc. Dans QEMU (mode
+deterministe, mediane de 3 tours, 100 images des cinq exemples) :
+decodage H.264 -50 %, XviD -76 %, Sorenson -74 %, WMV2 -62 %,
+conversions -52 a -74 %, son -31 a -37 %, total 206,0 -> 81,9 s ; les
+images, les conversions et le son sont identiques octet pour octet.
+En lecture sur un processeur lent, MIRE.AVI affiche 191 images sur 200
+au lieu de 33. Nouveau mode VIDPLAY /BENCH[:n] [fichier|dossier\] :
+mesure sans fenetre de chaque etape, temps et empreinte sur COM1.
+VIDPLAY /? montre les options de la ligne de commande.
