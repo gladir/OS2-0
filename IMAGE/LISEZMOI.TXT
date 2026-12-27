@@ -10667,6 +10667,7 @@ son. Un son entier a 48 000 Hz (MDMPLAY) pouvait aussi s'arreter tout
 de suite. La Sound Blaster 16 (44 100 Hz au plus) restait juste sous
 la limite. Le reste se calcule maintenant sur 64 bits ; tous les
 programmes qui jouent a 48 000 Hz en profitent sans changer.
+
 Mon Zoo : mode Demonstration (demande 312)
 -------------------------------------------
 Le menu Partie de Mon Zoo (ZOO.EXE) a un article Demonstration : le jeu
@@ -10682,4 +10683,4 @@ recommence. Le titre de la fenetre et un bandeau DEMONSTRATION en bas
 de la vue disent ce qui se fait. Toute touche, un clic, un bouton de
 la manette ou une commande du menu y met fin : la partie du joueur
 reprend exactement ou elle en etait. Rien n'est ecrit dans ZOO.SAV,
-aucun trophee n'est envoye a GAMERS.DLL. ZOO /TEST : 52 essais.
+aucun trophee n'est envoye a GAMERS.DLL. ZOO /TEST : 53 essais.

@@ -12966,6 +12966,8 @@ Begin
             Dummy := Ord(PaintTer(X, Z, SpBio1[DmSp]));
           If PlaceOk(X, Z, A) Then Dummy := Ord(PlaceObj(X, Z, A, DmOR[DmI]));
         End;
+        { la souris se leve : plus de fantome sur l'objet pose }
+        HovOk := 0;
         Inc(DmI);
         DmSub := 1;
         If A = O_TUNNEL Then DmDue := Now + 80 Else DmDue := Now + 250;
@@ -13009,6 +13011,7 @@ Begin
       Else If DmSub = 2 Then
       Begin
         A := PlaceAnimal(DmSp, HovX, HovZ);
+        HovOk := 0;
         If A >= 0 Then EnFood[AnEn[A]] := 100;
         Inc(DmI);
         DmSub := 1; DmDue := Now + 650;
@@ -13036,6 +13039,7 @@ Begin
       Begin
         If DlgK <> DK_NONE Then CloseDlg;
         SelKind := 0;
+        DmMsg := 'Arriv'#130'e : ' + SpName[DmSp];
         DmSub := 1; DmDue := Now + 500;
       End;
     DP_STAFF :
@@ -14271,6 +14275,15 @@ Begin
           ' animaux, ' + IStr(NSt) + ' employes, ' + IStr(NVi) + ' visiteurs en ' + IStr(J) + ' etapes');
   Verdict((B And 29) = 29, 'Demonstration : rectangles tires, objets poses, fiche d''animal, zoo en temps accelere (' +
           IStr(B) + ')');
+  { zoo complet : vue d'ensemble, puis une nouvelle demonstration }
+  AutoSlot := DEMOSLOTS; DmPh := DP_CHOOSE; DmSub := 0;
+  For K := 1 To 20 Do
+  Begin
+    DmDue := 0;
+    DemoTick;
+  End;
+  Verdict((DemoOn <> 0) And (DmLoop = 1) And (AutoSlot = 0) And (NAn = 0),
+          'Demonstration complete (16 enclos) : vue d''ensemble puis nouvelle demonstration');
   Ok := KeyChar(KC_CHAR, Ord('x'));
   Verdict((DemoOn = 0) And Ok And (MapSum = Sum0) And (Money = M0) And (NAn = N) And (NVi = V) And (Day = E) And
           (NSt = S) And (Scen = 1), 'une touche arrete la demonstration : la partie du joueur reprend intacte');
