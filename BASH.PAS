@@ -108,6 +108,15 @@
     environnement est commun a tout le systeme : en sortant, BASH retire
     les variables qu'il y a mises et rend leur valeur aux autres
     (EnvRestore), comme un processus Unix dont l'environnement disparait.
+  - Editeurs (nano, pico, emacs, vi ; demande 307) : ils dessinent dans un
+    ecran fantome (module Ec*) ; seules les cellules changees sont
+    envoyees a l'ecran avant chaque touche (plus d'effacement de l'ecran
+    a chaque deplacement du curseur) ; Ctrl+L redessine tout ; touches
+    lues dans l'entree standard si elle est redirigee (EdKey).
+  - Rapidite (demande 307) : optimiseur d'OS2PC (REGVAR, Register),
+    antememoire de FindVar, sous-interpreteurs qui ne gardent que les
+    variables, fonctions et alias utilises, lignes des fichiers lues par
+    blocs de 512 octets (SysReadLine, read).
 
   Limites : la sortie d'erreur d'un programme externe va toujours a
   l'ecran (le noyau ne redirige que l'entree et la sortie standard) ;
@@ -124,6 +133,14 @@ Program Bash;
 
 {$R-,S-,I-}
 {$M 4194304}
+{ optimiseur d'OS2PC (demande 307) : variables de 32 bits des boucles
+  dans ESI, EDI et EBX, optimisations a lucarne ; les petites routines
+  d'acces a la memoire (PeekB, PokeB, PeekL, PokeL, MoveMem) et de
+  l'ecran fantome des editeurs (EcSetAttr, EcGoReal) recoivent leurs
+  parametres dans EAX, EDX et ECX (Register). Register est sans effet
+  sur une routine qui recoit une Const chaine (FindVar...) : OS2PC
+  n'accepte en registre que des valeurs de 32 bits ou des Var }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 
 Uses Crt, Dos;
 
@@ -191,31 +208,31 @@ Var
   LastWr : Array[0..MAXFD - 1] Of Byte;
   MemZ : PBytes;                            { adresse 0 : Mem[0:x] de Linux-0 }
 
-Function PeekB(A : LongInt) : LongInt;
+Function PeekB(A : LongInt) : LongInt; Register;
 Begin
   PeekB := MemZ^[A];
 End;
 
-Procedure PokeB(A, V : LongInt);
+Procedure PokeB(A, V : LongInt); Register;
 Begin
   MemZ^[A] := V;
 End;
 
-Function PeekL(A : LongInt) : LongInt;
+Function PeekL(A : LongInt) : LongInt; Register;
 Var P : PLong;
 Begin
   P := PLong(A);
   PeekL := P^;
 End;
 
-Procedure PokeL(A, V : LongInt);
+Procedure PokeL(A, V : LongInt); Register;
 Var P : PLong;
 Begin
   P := PLong(A);
   P^ := V;
 End;
 
-Procedure MoveMem(Src, Dst, N : LongInt);
+Procedure MoveMem(Src, Dst, N : LongInt); Register;
 Begin
   If N > 0 Then Move(MemZ^[Src], MemZ^[Dst], N);
 End;
@@ -598,12 +615,72 @@ Begin
   End;
 End;
 
+{ Fd est-il un fichier ordinaire, ou l'on peut revenir en arriere ?
+  (demande 307 : lecture par blocs de SysReadLine et de read). Un tuyau
+  rend 0 pour la position courante mais refuse tout deplacement : en
+  debut de fichier, on essaie un deplacement a la position 0 ; la console
+  refuse tout. }
+Function FdSeekable(Fd : LongInt) : Boolean;
+Var H, P : LongInt;
+Begin
+  FdSeekable := False;
+  If (Fd < 0) Or (Fd >= MAXFD) Then Exit;
+  H := FdH[Fd];
+  If H = -1 Then Exit;
+  P := KSetFilePointer(H, 0, 0, 1);
+  If P > 0 Then FdSeekable := True
+  Else If P = 0 Then FdSeekable := KSetFilePointer(H, 0, 0, 0) = 0;
+End;
+
 { une ligne (sans CR LF) du descripteur Fd }
+{ ligne de Fd (sans CR ni LF, 255 caracteres au plus ; le reste de la
+  ligne est saute). Demande 307 : dans un fichier ordinaire, la ligne est
+  lue par blocs de 512 octets puis la position du fichier est ramenee
+  juste apres le LF (SetFilePointer) : le fichier est laisse exactement
+  la ou la lecture octet par octet le laissait (une commande suivante qui
+  lit le meme descripteur ne perd rien). Avant, chaque octet coutait un
+  appel ReadFile au noyau : grep, sort, wc, awk, sed, read et
+  l'ouverture d'un fichier dans un editeur passaient l'essentiel de leur
+  temps dans le noyau. Console et tuyaux (pas de deplacement possible) :
+  octet par octet, comme avant. }
 Function SysReadLine(Fd : LongInt; Var L : String) : Boolean;
-Var C : Char; Any : Boolean;
+Var C : Char; Any, Fin : Boolean; H, Got, K, N, R : LongInt;
+    B : Array[0..511] Of Char;
 Begin
   L := '';
   Any := False;
+  If FdSeekable(Fd) Then
+  Begin
+    H := FdH[Fd];
+    N := 0;
+    Fin := False;
+    Repeat
+      Got := 0;
+      If KReadFile(H, LongInt(@B[0]), 512, LongInt(@Got), 0) = 0 Then Got := 0;
+      If Got <= 0 Then Break;
+      Any := True;
+      K := 0;
+      While K < Got Do
+      Begin
+        C := B[K];
+        Inc(K);
+        If C = #10 Then
+        Begin
+          Fin := True;
+          Break;
+        End;
+        If (C <> #13) And (N < 255) Then
+        Begin
+          Inc(N);
+          L[N] := C;
+        End;
+      End;
+      If Fin And (K < Got) Then R := KSetFilePointer(H, K - Got, 0, 1);
+    Until Fin;
+    L[0] := Chr(N);
+    SysReadLine := Any;
+    Exit;
+  End;
   While True Do
   Begin
     If FdRead(Fd, LongInt(@C), 1) <= 0 Then Break;
@@ -1383,16 +1460,69 @@ End;
 
 Var AnyRef : Boolean;
 
-Function FindVar(Const N : String) : LongInt;
-Var I : LongInt;
+{ antememoire de FindVar (demande 307) : pour chaque valeur de hachage
+  du nom, l'indice de la derniere variable trouvee. L'indice est verifie
+  a chaque emploi (variable utilisee et de meme nom) : une entree perimee
+  (variable effacee, sous-interpreteur rendu) ne donne jamais un faux
+  resultat, seulement la recherche complete d'avant. Les noms sont
+  uniques parmi les variables utilisees (SetVar cherche avant de creer).
+  Avant, chaque lecture ou ecriture de variable comparait le nom a toutes
+  les variables, une par une (6 a 14 % du temps des boucles). }
+Const
+  VarCacheN = 1024;
+
+Var
+  VarCache : Array[0..VarCacheN - 1] Of LongInt;
+
+Function VarHash(Const N : String) : LongInt;
+Var K, H : LongInt;
 Begin
-  For I := 0 To VarHi - 1 Do
+  H := Length(N);
+  For K := 1 To Length(N) Do H := (H * 33) Xor Ord(N[K]);
+  VarHash := H And (VarCacheN - 1);
+End;
+
+Function FindVar(Const N : String) : LongInt;
+Var I, H, L : LongInt;
+Begin
+  H := VarHash(N);
+  I := VarCache[H];
+  If (I >= 0) And (I < VarHi) Then
     If Vars[I].Used And (Vars[I].Name = N) Then
     Begin
       FindVar := I;
       Exit;
     End;
+  L := Length(N);
+  For I := 0 To VarHi - 1 Do
+    If Vars[I].Used And (Length(Vars[I].Name) = L) Then
+      If Vars[I].Name = N Then
+      Begin
+        VarCache[H] := I;
+        FindVar := I;
+        Exit;
+      End;
   FindVar := -1;
+End;
+
+{ VarHi redescend sous les variables effacees du haut de la table
+  (demande 307 : apres un grand tableau efface par unset, chaque
+  recherche et chaque $(..) parcouraient ou copiaient encore toute la
+  place qu'il avait occupee) }
+Procedure VarTrim;
+Begin
+  While (VarHi > 0) And Not Vars[VarHi - 1].Used Do Dec(VarHi);
+End;
+
+{ le nom Name commence-t-il par P ? (sans chaine temporaire) }
+Function NamePfx(Const Name, P : String) : Boolean;
+Var K : LongInt;
+Begin
+  NamePfx := False;
+  If Length(Name) < Length(P) Then Exit;
+  For K := 1 To Length(P) Do
+    If Name[K] <> P[K] Then Exit;
+  NamePfx := True;
 End;
 
 { suit les variables nameref : nom effectif }
@@ -1688,6 +1818,7 @@ Begin
   End;
   If Vars[I].Kind > 0 Then ArrClear(N);
   Vars[I].Used := False;
+  VarTrim;
 End;
 
 { environnement des programmes lances : les variables exportees sont
@@ -1835,26 +1966,30 @@ Begin
   Vars[I].Kind := Kind;
 End;
 
+{ (demande 307 : le prefixe N[ est forme une seule fois et compare sans
+  chaine temporaire ; ArrClear est appele a chaque commande, pour
+  PIPESTATUS) }
 Procedure ArrClear(Const N0 : String);
-Var I, L : LongInt; N : String;
+Var I : LongInt; N : String;
 Begin
-  N := ResolveRef(N0);
-  L := Length(N) + 1;
+  N := ResolveRef(N0) + '[';
   For I := 0 To VarHi - 1 Do
-    If Vars[I].Used And (Copy(Vars[I].Name, 1, L) = N + '[') Then
-      Vars[I].Used := False;
+    If Vars[I].Used Then
+      If NamePfx(Vars[I].Name, N) Then Vars[I].Used := False;
+  VarTrim;
 End;
 
 { cles de N : Keys.It = chaines ; tableau indexe : ordre numerique }
 Procedure ArrKeys(Const N0 : String; Var Keys : TArgs);
-Var I, L, J, X, Y : LongInt; K : String; Tmp : PStr; Num : Boolean; N : String;
+Var I, L, J, X, Y : LongInt; K, Pf : String; Tmp : PStr; Num : Boolean; N : String;
 Begin
   N := ResolveRef(N0);
   ArgsInit(Keys);
   L := Length(N) + 1;
   Num := ArrKind(N) <> 2;
+  Pf := N + '[';
   For I := 0 To VarHi - 1 Do
-    If Vars[I].Used And (Copy(Vars[I].Name, 1, L) = N + '[') Then
+    If Vars[I].Used And NamePfx(Vars[I].Name, Pf) Then
     Begin
       K := Copy(Vars[I].Name, L + 1, Length(Vars[I].Name) - L - 1);
       ArgsAdd(Keys, K);
@@ -42767,7 +42902,7 @@ Var
   EcRx, EcRy, EcRAttr : LongInt;                  { curseur et couleur reels (-1 : inconnus) }
 
 { couleur reelle de la console (et TextAttr de Crt, pour ClrEol/ClrScr) }
-Procedure EcSetAttr(A : LongInt);
+Procedure EcSetAttr(A : LongInt); Register;
 Var R : LongInt;
 Begin
   If A <> EcRAttr Then
@@ -42779,7 +42914,7 @@ Begin
 End;
 
 { curseur reel de la console (1..80, 1..25) }
-Procedure EcGoReal(X, Y : LongInt);
+Procedure EcGoReal(X, Y : LongInt); Register;
 Var R : LongInt;
 Begin
   If (X <> EcRx) Or (Y <> EcRy) Then
@@ -76520,8 +76655,8 @@ Procedure RunString(Addr, Len : LongInt); Forward;
 Type
   PSubSave = ^TSubSave;
   TSubSave = Record
-    VBuf, VN : LongInt;
-    FBuf, ABuf : LongInt;
+    VBuf, VN, VCnt : LongInt;
+    FBuf, ABuf, FN, AN : LongInt;
     PArr, PN : LongInt;
     Arg0 : String;
     Opts : Array[0..23] Of Boolean;
@@ -76555,16 +76690,40 @@ Begin
 End;
 
 Function EnterSub : PSubSave;
-Var S : PSubSave; I : LongInt;
+Var S : PSubSave; I, K : LongInt;
 Begin
   S := PSubSave(Alloc(SizeOf(TSubSave)));
+  { variables : seules les variables utilisees sont gardees, chacune
+    precedee de son indice (demande 307 : toute la table jusqu'a VarHi
+    etait copiee, 328 octets par place, meme les places liberees par un
+    grand tableau efface ; R5 du banc : 330 Ko copies deux fois par $(..)) }
+  VarTrim;
   S^.VN := VarHi;
-  S^.VBuf := Alloc(VarHi * SizeOf(TVar) + 4);
-  If VarHi > 0 Then Move(Vars[0], MemZ^[S^.VBuf], VarHi * SizeOf(TVar));
-  S^.FBuf := Alloc(SizeOf(Funcs) + 4);
-  Move(Funcs, MemZ^[S^.FBuf], SizeOf(Funcs));
-  S^.ABuf := Alloc(SizeOf(Aliases) + 4);
-  Move(Aliases, MemZ^[S^.ABuf], SizeOf(Aliases));
+  S^.VCnt := 0;
+  For I := 0 To VarHi - 1 Do
+    If Vars[I].Used Then Inc(S^.VCnt);
+  S^.VBuf := Alloc(S^.VCnt * (SizeOf(TVar) + 4) + 4);
+  K := S^.VBuf;
+  For I := 0 To VarHi - 1 Do
+    If Vars[I].Used Then
+    Begin
+      PokeL(K, I);
+      Move(Vars[I], MemZ^[K + 4], SizeOf(TVar));
+      K := K + SizeOf(TVar) + 4;
+    End;
+  { fonctions et alias : jusqu'au plus haut utilise seulement (demande
+    307 : les deux tables entieres, 17 Ko, etaient copiees deux fois par
+    $(..), meme sans fonction ni alias) }
+  S^.FN := 0;
+  For I := 0 To MAXFUNCS - 1 Do
+    If Funcs[I].Used Then S^.FN := I + 1;
+  S^.FBuf := Alloc(S^.FN * (SizeOf(Funcs) Div MAXFUNCS) + 4);
+  If S^.FN > 0 Then Move(Funcs, MemZ^[S^.FBuf], S^.FN * (SizeOf(Funcs) Div MAXFUNCS));
+  S^.AN := 0;
+  For I := 0 To MAXALIAS - 1 Do
+    If Aliases[I].Used Then S^.AN := I + 1;
+  S^.ABuf := Alloc(S^.AN * (SizeOf(Aliases) Div MAXALIAS) + 4);
+  If S^.AN > 0 Then Move(Aliases, MemZ^[S^.ABuf], S^.AN * (SizeOf(Aliases) Div MAXALIAS));
   { parametres positionnels : copie }
   S^.PArr := PosArr;
   S^.PN := NPos;
@@ -76628,13 +76787,20 @@ Begin
   ExitPend := False;
   Dec(SubDepth);
   { variables }
-  If S^.VN > 0 Then Move(MemZ^[S^.VBuf], Vars[0], S^.VN * SizeOf(TVar));
-  For I := S^.VN To VarHi - 1 Do Vars[I].Used := False;
+  For I := 0 To VarHi - 1 Do Vars[I].Used := False;
+  K := S^.VBuf;
+  For I := 1 To S^.VCnt Do
+  Begin
+    Move(MemZ^[K + 4], Vars[PeekL(K)], SizeOf(TVar));
+    K := K + SizeOf(TVar) + 4;
+  End;
   VarHi := S^.VN;
   HeapFree(1, 0, S^.VBuf);
-  Move(MemZ^[S^.FBuf], Funcs, SizeOf(Funcs));
+  If S^.FN > 0 Then Move(MemZ^[S^.FBuf], Funcs, S^.FN * (SizeOf(Funcs) Div MAXFUNCS));
+  For I := S^.FN To MAXFUNCS - 1 Do Funcs[I].Used := False;
   HeapFree(1, 0, S^.FBuf);
-  Move(MemZ^[S^.ABuf], Aliases, SizeOf(Aliases));
+  If S^.AN > 0 Then Move(MemZ^[S^.ABuf], Aliases, S^.AN * (SizeOf(Aliases) Div MAXALIAS));
+  For I := S^.AN To MAXALIAS - 1 Do Aliases[I].Used := False;
   HeapFree(1, 0, S^.ABuf);
   PosClear;
   HeapFree(1, 0, PosArr);
@@ -78720,6 +78886,7 @@ Var
   C : Char; Eof, Esc : Boolean; Pr : String; Names : TArgs; NChars : LongInt;
   B : Array[0..3] Of Byte; ArrN : String; Delim : Char; Exact : Boolean;
   Tmo : LongInt; Silent, KeyMode : Boolean;
+  RdB : Array[0..511] Of Byte; RdPos, RdGot, RdR : LongInt; RdBlk : Boolean;
 Begin
   ArgsInit(Names);
   Silent := False;
@@ -78793,6 +78960,12 @@ Begin
     BiRead := 1;
     Exit;
   End;
+  { fichier ordinaire : lu par blocs de 512 octets, la position etant
+    ramenee apres le dernier octet pris (demande 307 : un appel ReadFile
+    par octet avant) }
+  RdBlk := (Not KeyMode) And FdSeekable(Fd);
+  RdPos := 0;
+  RdGot := 0;
   While True Do
   Begin
     If KeyMode Then
@@ -78824,6 +78997,23 @@ Begin
       End;
       B[0] := Ord(C);
     End
+    Else If RdBlk Then
+    Begin
+      If RdPos >= RdGot Then
+      Begin
+        RdPos := 0;
+        RdGot := 0;
+        If KReadFile(FdH[Fd], LongInt(@RdB[0]), 512, LongInt(@RdGot), 0) = 0 Then RdGot := 0;
+        If RdGot <= 0 Then
+        Begin
+          RdGot := 0;
+          Eof := True;
+          Break;
+        End;
+      End;
+      B[0] := RdB[RdPos];
+      Inc(RdPos);
+    End
     Else
     Begin
       N := FdRead(Fd, LongInt(@B), 1);
@@ -78851,6 +79041,7 @@ Begin
     If Length(Line) < 254 Then Line := Line + C;
     If (NChars > 0) And (Length(Line) >= NChars) Then Break;
   End;
+  If RdBlk And (RdPos < RdGot) Then RdR := KSetFilePointer(FdH[Fd], RdPos - RdGot, 0, 1);
   If Not GetVarRaw('IFS', Ifs) Then Ifs := ' ' + #9 + #10;
   If ArrN <> '' Then
   Begin
