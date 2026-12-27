@@ -10416,3 +10416,21 @@ Une extension desactivee laisse ses fichiers en texte brut et Executer
 les refuse ; le choix est garde dans CODE.INI (Ext.os2zero.ruby=0).
 --disable-extensions les desactive toutes pour la session et
 --disable-extension id une seule. CODE /TEST : 248 essais.
+
+Sortie d'erreur et tuyaux vers un programme lance (demande 302)
+----------------------------------------------------------------
+La sortie d'erreur (handle 2) se redirige maintenant comme la sortie
+standard : SetStdHandle(-12, h) du noyau, heritee par les programmes
+lances ; DosDupHandle(fichier, 2) de DOSCALLS.DLL fait de meme. Un
+programme ecrit sur sa sortie d'erreur par WriteFile(GetStdHandle(-12))
+ou DosWrite(2) ; par defaut, elle va a l'ecran comme avant.
+CMD.EXE accepte PROG 2> ERR.TXT, PROG 2>> ERR.TXT et
+PROG > TOUT.TXT 2>&1 (ou PROG 2>&1 | SORT).
+Les tuyaux de DosCreatePipe sont maintenant geres par le noyau
+(KrnTaskCtl 143) : un bout peut devenir l'entree, la sortie ou la sortie
+d'erreur d'un enfant (DosDupHandle vers 0, 1 ou 2, puis DosExecPgm, en
+EXEC_SYNC, EXEC_ASYNC, EXEC_ASYNCRESULT ou EXEC_BACKGROUND). Le parent
+lit ce qu'ecrit l'enfant (par exemple CMD /C DIR) : la lecture attend
+l'enfant et rend 0 octet quand plus personne n'ecrit. Le parent peut
+aussi ecrire dans l'entree d'un enfant (par exemple SORT). Le tampon
+grandit jusqu'a 64 Ko, puis l'ecrivain attend le lecteur.
