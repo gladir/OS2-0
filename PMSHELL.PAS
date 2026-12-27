@@ -602,6 +602,12 @@ Const
     reliee a un graphe de commits (deux commits rouges sur la branche
     principale, une branche vers un commit bleu) }
   IC_GITSRV = 305;
+  { Outils reseau : Migration de VCS (APPS/VCSMIG.PAS) : deux depots (le
+    depot source jaune a gauche, le depot de destination cyan a droite),
+    chacun avec ses commits, relies par une grosse fleche verte ; numero
+    pris a l'ecart de la suite pour ne pas croiser un objet ajoute en meme
+    temps }
+  IC_VCSMIG = 3001;
   { Outils reseau : Serveur FTP (APPS/FTPSRV.PAS), serveur FTP (RFC 959)
     qui n'existe que tant que le programme tourne : serveur (tour grise) et
     dossier jaune avec une fleche verte (envoi) et une fleche bleue
@@ -23527,7 +23533,7 @@ Begin
            FileExists('C:\NNTPCLI.EXE') Or FileExists('C:\GOPHERCL.EXE') Or
            FileExists('C:\TELEGRAM.EXE') Or FileExists('C:\TCPCFG.EXE') Or
            FileExists('C:\GAMESRV.EXE') Or FileExists('C:\GOPHSRV.EXE') Or FileExists('C:\GITSRV.EXE') Or
-           FileExists('C:\FTPSRV.EXE') Then
+           FileExists('C:\FTPSRV.EXE') Or FileExists('C:\VCSMIG.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_NETTOOLS, 'Outils r'#130'seau', '');
         { Outils IA : Python 3, Sumy et l'Agent conversationnel }
         If FileExists('C:\PYTHON3.EXE') Or FileExists('C:\SUMY.EXE') Or FileExists('C:\AGENTIA.EXE') Then
@@ -24169,6 +24175,11 @@ Begin
           la ligne RUN= y est) (APPS/GITSRV.PAS) }
         If FileExists('C:\GITSRV.EXE') Then
           Dummy := NewItem(V, IC_GITSRV, OB_GAME, 'Serveur Git', 'C:\GITSRV.EXE');
+        { Migration de VCS : GitHub, GitLab, Serveur Git d'OS2-Zero, Git,
+          SVN, Mercurial ou CVS vers Git, SVN ou le Serveur Git d'OS2-Zero,
+          fichiers et historique ; deux panneaux (APPS/VCSMIG.PAS) }
+        If FileExists('C:\VCSMIG.EXE') Then
+          Dummy := NewItem(V, IC_VCSMIG, OB_GAME, 'Migration de VCS', 'C:\VCSMIG.EXE');
         { Serveur de jeux (GNP/1 sur TCP 7700) : comptes, salons, relais en
           temps reel des jeux a plusieurs, statistiques et trophees cumules
           des postes (APPS/GAMESRV.PAS) }
@@ -29953,6 +29964,30 @@ Begin
         GDisc(Hps, X + 20, Y + 26, 3, CLR_RED);
         GDisc(Hps, X + 27, Y + 20, 3, CLR_BLUE);
         GDisc(Hps, X + 20, Y + 15, 2, CLR_DARKRED);
+      End;
+    IC_VCSMIG :
+      Begin
+        { deux depots (classeurs) : la source jaune a gauche, la destination
+          cyan a droite, chacun avec un fil de trois commits ; grosse fleche
+          verte de l'un a l'autre }
+        FBox(Hps, X + 1, Y + 3, X + 11, Y + 27, CLR_YELLOW, CLR_BLACK);
+        GLn(Hps, X + 1, Y + 24, X + 11, Y + 24, CLR_BLACK);
+        GLn(Hps, X + 6, Y + 6, X + 6, Y + 21, CLR_DARKGRAY);
+        GDisc(Hps, X + 6, Y + 7, 2, CLR_RED);
+        GDisc(Hps, X + 6, Y + 13, 2, CLR_RED);
+        GDisc(Hps, X + 6, Y + 19, 2, CLR_RED);
+        FBox(Hps, X + 20, Y + 3, X + 30, Y + 27, CLR_CYAN, CLR_BLACK);
+        GLn(Hps, X + 20, Y + 24, X + 30, Y + 24, CLR_BLACK);
+        GLn(Hps, X + 25, Y + 6, X + 25, Y + 21, CLR_DARKGRAY);
+        GDisc(Hps, X + 25, Y + 7, 2, CLR_DARKBLUE);
+        GDisc(Hps, X + 25, Y + 13, 2, CLR_DARKBLUE);
+        GDisc(Hps, X + 25, Y + 19, 2, CLR_DARKBLUE);
+        GBox(Hps, X + 12, Y + 14, X + 16, Y + 16, CLR_GREEN, DRO_FILL);
+        GLn(Hps, X + 16, Y + 11, X + 19, Y + 15, CLR_DARKGREEN);
+        GLn(Hps, X + 16, Y + 19, X + 19, Y + 15, CLR_DARKGREEN);
+        GLn(Hps, X + 16, Y + 11, X + 16, Y + 19, CLR_DARKGREEN);
+        GLn(Hps, X + 17, Y + 13, X + 17, Y + 17, CLR_GREEN);
+        GLn(Hps, X + 18, Y + 14, X + 18, Y + 16, CLR_GREEN);
       End;
     IC_GAMESRV :
       Begin

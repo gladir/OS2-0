@@ -60,7 +60,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>		
 		<tr>
 			<td><b>CMD.PAS</b></td>
-			<td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2. Nouveau : complétion des noms par Tab et Maj+Tab, DEL et ERASE avec masques, paramètres entre guillemets ; voir <a href="Commandes#complétion-des-noms-par-tab-dans-cmdexe-nouveau">Complétion par Tab</a>. Nouveau (demandes 233 et 234) : commandes ALIAS, UNALIAS (alias prédéfinis EXCEL, WORD, .., ...) et HISTORY, comme 4DOS ; voir <a href="Commandes#commandes-alias-unalias-et-history-de-cmdexe-nouveau-demandes-233-et-234">ALIAS, UNALIAS et HISTORY</a>.</td>
+			<td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2. Nouveau : complétion des noms par Tab et Maj+Tab, DEL et ERASE avec masques, paramètres entre guillemets ; voir <a href="Commandes#complétion-des-noms-par-tab-dans-cmdexe-nouveau">Complétion par Tab</a>. Nouveau (demandes 233 et 234) : commandes ALIAS, UNALIAS (alias prédéfinis EXCEL, WORD, .., ...) et HISTORY, comme 4DOS ; voir <a href="Commandes#commandes-alias-unalias-et-history-de-cmdexe-nouveau-demandes-233-et-234">ALIAS, UNALIAS et HISTORY</a>. Nouveau (demandes 294 à 297) : commandes DESCRIBE (descriptions des fichiers dans DESCRIPT.ION, affichées par DIR), COLOR, BEEP et CTTY (COM1 / CON), comme 4DOS ; voir <a href="Commandes#commandes-de-4dos--describe-color-beep-ctty-nouveau-demandes-294-à-297">Commandes de 4DOS</a>.</td>
 		</tr>  
 		<tr>
 			<td><b>COMMAND.PAS</b></td>
@@ -101,6 +101,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>CV.PAS</b></td>
 			<td>Zero CodeView (dossier Developer Kit du bureau, commande CV) : débogueur en mode texte dans l'esprit de CodeView, porté et complété du prototype CV.PAS du dépôt DEV-COOLS ; il tourne en session plein écran ou dans une fenêtre OS/2 (souris dans les deux) ; menus Fichier, Edition, Vue, Recherche, Exécute, Surveille, Options, Appels, Aide ; fenêtres Source (source, mixte, assembleur 386), Mémoire, Registres, 8087, Locale, Surveille, Commande et Aide ; vrai débogage par le noyau (DosExecPgm EXEC_TRACE, KrnTaskCtl 60 à 71) ; symboles de la carte .MAP d'OS2PC (<code>-GD</code>) ; exemple IMAGE/CV/CVDEMO.PAS dans C:\CV ; mode <code>/TEST</code> sur COM1.</td>
+		</tr>
+		<tr>
+			<td><b>CVS.PAS</b></td>
+			<td>Zero CVS (nouveau, demande 301 ; commande <code>cvs</code>) : clone de CVS 1.12 (init, import, checkout, update avec fusion, commit, add, remove, status, log, rlog, diff, annotate, tag, rtag, export, history, release, version, login et logout) ; dépôt local de fichiers RCS <code>,v</code> (Attic, CVSROOT) compatible avec le cvs d'origine, copie de travail avec ses répertoires CVS ; client <b>pserver</b> (port 2401, <code>.cvspass</code> brouillé, mot de passe jamais écrit en clair) ; sorties et codes de retour de cvs, aide en français. Voir <a href="Commandes#commande-cvs--zero-cvs-cvspas-nouveau-demande-301">Commandes</a>.</td>
 		</tr>
 		<tr>
 			<td><b>DBASE.PAS</b></td>
@@ -188,7 +192,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>EDIT.PAS</b></td>
-			<td>Commande EDIT (objet Edit (mode texte) du dossier Productivité) : éditeur de texte plein écran en mode texte, portage d'EDIT.PAS du dépôt Pasdows95 (clone de l'éditeur de MS-DOS) avec ses menus Fichier, Edition, Recherche, Vue, Options et Aide ; en session plein écran ou dans une fenêtre OS/2, avec la souris dans les deux cas (menus, texte, barres de défilement, boîtes : demande 207) ; sélection, presse-papiers du système, recherche et remplacement, fenêtre fragmentée, impression ; <code>EDIT /TEST</code> (essais sur COM1).</td>
+			<td>Commande EDIT (objet Edit (mode texte) du dossier Productivité) : éditeur de texte plein écran en mode texte, portage d'EDIT.PAS du dépôt Pasdows95 (clone de l'éditeur de MS-DOS) avec ses menus Fichier, Edition, Recherche, Vue, Options et Aide ; en session plein écran ou dans une fenêtre OS/2, avec la souris dans les deux cas (menus, texte, barres de défilement, boîtes : demande 207) ; sélection, presse-papiers du système, recherche et remplacement, fenêtre fragmentée, impression ; <code>EDIT /TEST</code> (essais sur COM1). Sélection en bloc Alt+Maj+flèches (demande 280), menus à la souris en cascade (290), outils du menu Edition du Bloc-notes et Annuler (291), optimisations d'OS2PC et <code>EDIT /BENCH</code> (292), <code>HISTORY | EDIT</code> (293).</td>
 		</tr>
 		<tr>
 			<td><b>EDLIN.PAS</b></td>
@@ -281,6 +285,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>HC.PAS</b></td>
 			<td>Commande HC (nouveau, demande 272) : compilateur d'aide WinHelp 3.x porté de HC.PAS du dépôt DEV-COOLS (projet .HPJ et sources .RTF → fichier .HLP ; <code>HC /DUMP</code> vérifie un .HLP) ; exemples IMAGE/HC dans C:\HC. Demande 277 : index des mots-clés (|KWBTREE, |KWDATA, |KWMAP, arbres B à plusieurs pages), WinHelp 3.0, 3.1 et 4 (Windows 95, <code>/W4</code>, fichier de contenu .CNT) ; nouveaux exemples IMAGE/HC/CMDINDEX.HPJ et CMDINDEX.RTF (index de 286 mots-clés) et IMAGE/HC/AIDE95.HPJ et AIDE95.RTF (projet WinHelp 4). Voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">Commandes</a>.</td>
+		</tr>
+		<tr>
+			<td><b>HG.PAS</b></td>
+			<td>Zero Hg (nouveau, demande 301 ; commande <code>hg</code>) : clone de Mercurial (init, clone, add, addremove, forget, remove, status, commit, log et log -G, diff, update, merge, resolve, revert, cat, manifest, files, annotate, branch, branches, tag, tags, heads, parents, identify, summary, root, paths, pull, push, incoming, outgoing, serve, version, help) ; dépôt <code>.hg</code> de Mercurial (revlog v1, store avec fncache et dotencode, dirstate v1), vérifié par <code>hg verify</code> du Mercurial d'origine ; clone et pull par http://, <code>hg serve</code> (serveur HTTP en lecture) ; aide en français. Voir <a href="Commandes#commande-hg--zero-hg-clone-de-mercurial-hgpas-nouveau-demande-301">Commandes</a>.</td>
 		</tr>
 		<tr>
 			<td><b>HORLOGE.PAS</b></td>
@@ -1087,7 +1095,11 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/GITSRV.PAS</b></td>
-			<td>Serveur Git (dossier Outils réseau du bureau, nouveau) : héberge des dépôts Git nus dans <code>C:\GIT</code> pour n'importe quel client <code>git</code> (clone, fetch, pull, ls-remote, push) par le protocole git:// (TCP 9418, lecture) et le « smart HTTP » de Git (TCP 8080, lecture et envoi) ; négociation multi_ack_detailed, packs faits à la volée (zlib, side-band-64k), packs reçus vérifiés (deltas OFS/REF, index v2, report-status) ; envoi avec compte et mot de passe (PBKDF2-HMAC-SHA-256 salé, jamais enregistré en clair, verrouillage après 5 échecs) ; lecture anonyme réglable ; fenêtre de Presentation Manager à menus déroulants (Fichier, Serveur, Utilisateurs, Options, Aide → Architecture en trois schémas) ; paramètres <code>/?</code>, <code>/START</code>, <code>/MIN</code>, <code>/NEWREPO</code>, <code>/ADDUSER</code>, <code>/LIST</code>, <code>/SELFTEST</code>... ; le serveur n'existe que pendant que le programme est chargé ; démarrage avec OS/2 par la ligne <code>RUN=C:\GITSRV.EXE /START /MIN</code> de CONFIG.SYS (Options → Démarrer avec OS/2). Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+			<td>Serveur Git (dossier Outils réseau du bureau, nouveau) : héberge des dépôts Git nus dans <code>C:\GIT</code> pour n'importe quel client <code>git</code> (clone, fetch, pull, ls-remote, push) par le protocole git:// (TCP 9418, lecture) et le « smart HTTP » de Git (TCP 8080, lecture et envoi) ; négociation multi_ack_detailed, packs faits à la volée (zlib, side-band-64k), packs reçus vérifiés (deltas OFS/REF, index v2, report-status) ; envoi avec compte et mot de passe (PBKDF2-HMAC-SHA-256 salé, jamais enregistré en clair, verrouillage après 5 échecs) ; lecture anonyme réglable ; fenêtre de Presentation Manager à menus déroulants (Fichier, Serveur, Utilisateurs, Options, Aide → Architecture en trois schémas) ; paramètres <code>/?</code>, <code>/START</code>, <code>/MIN</code>, <code>/NEWREPO</code>, <code>/ADDUSER</code>, <code>/LIST</code>, <code>/SELFTEST</code>, <code>/STATUS</code> (état du serveur, sondes git:// et HTTP, code de sortie 0, 1 ou 2 ; demande 299), <code>/STOP</code>... ; le serveur n'existe que pendant que le programme est chargé ; démarrage avec OS/2 par la ligne <code>RUN=C:\GITSRV.EXE /START /MIN</code> de CONFIG.SYS (Options → Démarrer avec OS/2). Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/VCSMIG.PAS</b></td>
+			<td>Migration de VCS (dossier Outils réseau du bureau, nouveau, demande 300) : migre un dépôt GitHub, GitLab, du Serveur Git d'OS2-Zero, Git, SVN (svn://), Mercurial (revlog v1, zlib ou zstd) ou CVS (fichiers <code>,v</code>) vers Git, SVN ou le Serveur Git d'OS2-Zero, <b>fichiers et historique</b> (auteurs, dates, messages, branches, étiquettes, fusions vers Git) ; correspondance des auteurs, migration des fichiers seulement, projets <code>.VCM</code> sans mot de passe ; fenêtre de Presentation Manager à deux panneaux (source à gauche, destination à droite) et menus d'OS/2, travail dans un fil séparé ; <code>VCSMIG /SRC:type:adresse /DST:type:adresse</code> sans fenêtre, <code>/DEMO</code> crée un dépôt Git de démonstration. Se compile aussi avec Free Pascal pour les essais sous Linux. Voir <a href="Programmes-Outils-réseau#outils-réseau--migration-de-vcs-appsvcsmigpas-nouveau">Outils réseau</a>.</td>
 		</tr>
 		<tr>
 			<td><b>DLL/W32GUI.PAS</b></td>

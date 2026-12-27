@@ -85,6 +85,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : code 8086 plus compact pour la cible -CD (nouveau, demande 265)](#os2pc--code-8086-plus-compact-pour-la-cible--cd-nouveau-demande-265)
 - [OS2PC : variable Continue et ordre de l'affectation P^[I].C := F(...) (corrigé)](#os2pc--variable-continue-et-ordre-de-laffectation-pic--f-corrigé)
 - [OS2PC : variable globale du nom d'une constante prédéfinie (corrigé)](#os2pc--variable-globale-du-nom-dune-constante-prédéfinie-corrigé)
+- [OS2PC : jetons en trop sautés sans message, indice réel accepté dans un tableau (corrigé)](#os2pc--jetons-en-trop-sautés-sans-message-indice-réel-accepté-dans-un-tableau-corrigé)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -544,6 +545,21 @@ La suite (recherche des commandes, TYPE et COPY par blocs, variables d'environne
 Les empreintes sont identiques octet pour octet entre l'ancien et le nouvel EXE. Les images 3D des animaux de Mon Zoo (calcul en réels) ne gagnent rien : la directive ne met que des variables entières de 32 bits dans les registres. Aucun ensemble écrit dans le code (<code>C In [...]</code>) n'était dans une boucle de ces jeux. Détails : <a href="Programmes-Jeux#mon-zoo-zooexe">Mon Zoo</a>, <a href="Programmes-Jeux#les-jeux-dhiver-winterexe">Les jeux d'hiver</a>, <a href="Programmes-Loisirs#loisirs--test-de-conduite-voiturepas">Test de conduite</a>.
 
 <b>Défaut relevé (demande 278) : un tableau global nommé comme une fonction standard la remplace sans message.</b> Une table <code>SqrT : Array[0..65535] Of Byte</code> (Pascal ne distingue pas les majuscules : c'est <code>Sqrt</code>) a été acceptée par OS2PC, et chaque <code>Sqrt(X)</code> réel du programme est alors devenu une lecture du tableau, indicée par un réel, sans erreur de compilation ; dans Mon Zoo, le rendu des images 3D des animaux (qui normalise ses vecteurs par <code>Sqrt</code>) s'arrêtait sur une exception 0E (lecture hors de la mémoire), et deux empreintes des jeux d'hiver changeaient. Cas minimal : <code>Var SqrT : Array[0..9] Of Byte; X : Real; Begin X := Sqrt(X * X); End.</code> se compile (le listage montre <code>LEA EAX,[_TPV_SQRT]</code>). Contournement dans les trois jeux : la table s'appelle <code>RacT</code>. OS2PC devrait refuser un indice réel.
+
+<b>Nouveau (demande 292, EDIT)</b> : la directive est active dans tout EDIT.PAS (l'éditeur en mode texte, voir <a href="Commandes#nouveau-demande-292--optimisations-dos2pc-et-mode-bench">Commande EDIT</a>) ; <code>Register</code> est posé sur douze petites routines (MinL, MaxL, LnLen, FreeLn, DupLine, BlkHash, IsLetter, IsDigit, LnEq, LnHash, NumCmp, LineCmp ; toutes vérifiées dans le listage <code>-asm</code> : entrée <code>NOM_R</code>). Algorithmes : recherche faite sur les lignes en place avec une table de majuscules de 256 octets et un premier test sur le premier caractère (au lieu d'une copie de la ligne passée par <code>StrToUpper</code>) ; lecture d'un fichier sans <code>S := S + C</code> ; suppression d'une sélection de plusieurs lignes par un seul décalage du tableau des lignes ; affichage sans copie des lignes ; la copie pour Annuler d'une commande qui remplace des lignes (tri, doubles, remplacer tout) reprend les lignes enlevées au lieu de les copier puis de libérer les originales ; tri par fusion d'un tableau d'indices. Nouveau mode <code>EDIT /BENCH</code> (texte de 20 000 lignes, sortie sur COM1, empreinte du texte après chaque étape). Mesures (QEMU <code>-icount shift=1</code>, médiane de 3 tours, temps de l'invité ; même source sans puis avec les optimisations) :
+<table>
+	<tr><th>EDIT /BENCH</th><th>Avant</th><th>Après</th></tr>
+	<tr><td>lecture de 20 000 lignes (× 3)</td><td>3 930 ms</td><td>770 ms (−80 %)</td></tr>
+	<tr><td>affichage de 300 écrans</td><td>640 ms</td><td>520 ms (−19 %)</td></tr>
+	<tr><td>recherche absente sans la casse (× 5)</td><td>12 720 ms</td><td>350 ms (−97 %)</td></tr>
+	<tr><td>recherche absente avec la casse (× 5)</td><td>1 570 ms</td><td>290 ms (−82 %)</td></tr>
+	<tr><td>remplacer tout (18 000)</td><td>2 750 ms</td><td>310 ms (−89 %)</td></tr>
+	<tr><td>trier 20 000 lignes</td><td>pas fini</td><td>320 ms</td></tr>
+	<tr><td>total des 12 étapes</td><td>—</td><td>3 150 ms</td></tr>
+</table>
+Les empreintes sont les mêmes avant et après pour les cinq étapes faites par les deux versions ; les trois tours de chaque version donnent les mêmes temps à 10 ms près. Avant, le tri restait bloqué : il copiait les 20 000 lignes pour Annuler puis libérait les 20 000 originales, et chaque réservation parcourt alors des dizaines de milliers de blocs du tas du noyau (défaut du tas relevé, non corrigé : voir ci-dessous). EDIT.EXE passe de 306 176 à 283 136 octets (−7,5 %).
+
+<b>Défaut relevé (demande 292) : le tas du noyau ralentit beaucoup quand un programme a des dizaines de milliers de petits blocs.</b> À chaque réservation, <code>KAlloc</code> (<code>KERNEL/OS2KRNL.PAS</code>) parcourt les blocs du tas du noyau depuis le début, pris et libres, jusqu'au premier bloc libre assez grand (les blocs libres voisins sont fusionnés au passage) : avec 20 000 lignes en mémoire et autant de lignes libérées, chaque <code>GetMem</code> parcourt des dizaines de milliers de blocs. Le tri de l'ancienne version d'EDIT (20 000 copies de lignes pour Annuler, puis 20 000 libérations et 20 000 nouvelles lignes) n'a pas fini en plus de dix minutes. EDIT l'évite en réutilisant les lignes ; le tas n'est pas changé ici (le noyau est modifié par un autre travail en parallèle).
 
 La directive est décrite dans la référence du langage (PASCAL.INF, menu Aide de Pascal Developer) : sections <b>$OPTIMIZATION</b> et <b>Register</b>.
 
@@ -1215,6 +1231,49 @@ Une première version de la correction remettait l'état lu sur la carte au dém
 <i>Session plein écran, nouveau VIOCALLS.DLL : après <code>VioSetState</code> (clignotement), le registre AC 10h vaut 0Ch, et toujours 0Ch après le passage en 640 × 480 et le retour au texte.</i>
 
 Écart relevé en passant, non corrigé : `SizeOf` d'une variable `String[10]` vaut 256 dans la cible 32 bits (11 avec Free Pascal et avec `-CD`).
+
+## OS2PC : jetons en trop sautés sans message, indice réel accepté dans un tableau (corrigé)
+
+Défaut relevé pendant l'écriture de HTOP : avec un tableau global `SqrT` (Pascal ne distingue pas les majuscules : c'est aussi le nom de la fonction `Sqrt`), <code>X := SqrT(X * X)</code> se compilait sans message. OS2PC lisait la variable (l'adresse du tableau, convertie en réel) et sautait <code>(X * X)</code>. Free Pascal refuse ce programme (« Incompatible types »). La cause était plus générale : quand une instruction était lue avant sa fin, les jetons qui restaient formaient de fausses « instructions » que l'analyseur sautait un par un, sans rien dire (`SkipStuckToken`, et la branche « Autre : avancer » de `ParseStmtCore`, dans `TOOLS/OS2PC.PAS`). <code>I := 1 2;</code> ou <code>I := A (I);</code> passaient aussi.
+
+<b>Corrigé.</b> Un jeton qui ne commence aucune instruction est maintenant une erreur, avec la ligne :
+<ul>
+	<li><code>OS2PC: FATAL: ligne 5 : "(" inattendu apres SqrT : ce nom designe ici une variable (une variable du meme nom cache-t-elle la fonction ou la procedure ?)</code></li>
+	<li><code>OS2PC: FATAL: ligne 4 : jeton inattendu 2 (instruction incomplete ou mal formee ; ";" manquant ?)</code></li>
+</ul>
+
+Avant de rendre l'erreur obligatoire, les 426 programmes de la racine, de `APPS/` et de `DLL/`, le noyau, le chargeur, l'amorce, les programmes d'essai des DLL et les exemples (`IMAGE/PASCAL`, `IMAGE/QP`, `IMAGE/EXEMPLES`, C64, CodeView, RC) ont été compilés avec un OS2PC qui signalait chaque jeton sauté. 26 sources en avaient. Une partie venait de constructions qu'OS2PC lisait mal ; les autres étaient de vrais défauts des programmes, dont plusieurs changeaient leur comportement.
+
+<b>Constructions qu'OS2PC lit maintenant</b> (essais avec <code>-CLINUX32</code> : même sortie que Free Pascal) :
+<table>
+	<tr><th>Construction</th><th>Avant</th><th>Programmes</th></tr>
+	<tr><td><code>SizeOf(String[78])</code></td><td>256 au lieu de 79, <code>)</code> sauté : <code>Move(TX^[1], TX^[5], TXN * SizeOf(String[78]))</code> recopiait plus de trois fois trop d'octets</td><td>Maximize</td></tr>
+	<tr><td><code>GetDir(0, P^.Champ)</code>, <code>GetDir(0, T[I])</code></td><td>seul le premier nom était lu : le chemin était écrit sur le pointeur <code>P</code> lui-même, ou toujours dans <code>T[1]</code></td><td>PMREXX, CMD</td></tr>
+	<tr><td><code>ReadLn(F, Buf^[N])</code>, <code>ReadLn(C^.F, C^.Names)</code></td><td>même défaut : la ligne était écrite sur la variable pointeur</td><td>ASM68 (fichiers INCLUDE), PMETER</td></tr>
+	<tr><td><code>High(F(X)^.Items)</code></td><td>0, et <code>(X)^.Items)</code> sauté : la boucle <code>For</code> ne tournait qu'une fois</td><td>AgentIA, ZeroCode</td></tr>
+	<tr><td>étiquette du nom d'une procédure (<code>Label Fail</code> ... <code>Fail:</code> avec une <code>Procedure Fail</code>)</td><td>prise pour un appel de <code>Fail</code> sans argument ; l'étiquette n'était pas posée</td><td>Convertisseur de format vidéo, Visionneuse vidéo</td></tr>
+	<tr><td><code>System.Pos(...)</code> avec une variable locale <code>pos</code></td><td>la variable était lue à la place de la fonction</td><td>Python 3</td></tr>
+</table>
+
+<b>Défauts des programmes corrigés</b> :
+<ul>
+	<li><b>WorDium</b> : trois lignes de la table des traductions (« Imprimer », « Pages à imprimer », « Sans titre ») avaient été collées dans la fonction <code>IsYesChar</code> ; la table avait 279 entrées pour 282 déclarées, et ces trois textes n'étaient jamais traduits. Elles sont revenues à la fin de la table.</li>
+	<li><b>Vitrine Studio Code</b> (Rechercher) : une variable locale <code>L2</code> cachait la fonction <code>L2(Fr, En)</code> ; après « Tout remplacer », le mot <code>Else</code> était sauté et les deux <code>If</code> suivants s'exécutaient aussi. Variable renommée <code>Ln2</code>.</li>
+	<li><b>Zero CodeView</b> : la variable globale <code>ExP</code> cachait la fonction <code>Exp</code> ; l'affichage des réels étendus hors des doubles lisait la variable. Renommée <code>ExPs</code>.</li>
+	<li><b>Bloc-notes</b> (tri numérique) et <b>Bowling</b> (son) : un paramètre nommé <code>Dec</code> cachait la procédure <code>Dec</code> ; <code>Dec(FL)</code> et <code>Dec(H)</code> ne faisaient rien. Paramètres renommés.</li>
+	<li><b>Calendrier</b> : une chaîne mal fermée (<code>'...|V'#130'rit'#130');</code>) avalait la ligne suivante : l'Action de grâce n'était jamais ajoutée aux jours fériés du Canada.</li>
+	<li><b>OpenVSP</b> : <code>'Impossible d''#130'crire '</code> au lieu de <code>'Impossible d'''#130'crire '</code> (message d'erreur tronqué).</li>
+	<li><b>Serveur de jeux</b> : <code>Check := H</code> au lieu de <code>ChkBox := H</code> (résultat de la fonction jamais rendu).</li>
+	<li><b>WIN-OS/2</b> : <code>MiTxt(MnItem[M, N)]</code> (crochet et parenthèse inversés, deux fois) ; une variable <code>UseS</code> (le mot réservé <code>Uses</code>) dont l'affectation était sautée. Renommée <code>UseSrc</code>.</li>
+	<li><b>Zero QBasic</b> : une variable booléenne <code>Shr</code> (mot réservé) dont l'affectation <code>Shr := AcceptWord('SHARED')</code> était sautée (<code>DIM SHARED</code> dans une procédure). Renommée <code>IsShr</code>.</li>
+	<li><b>Compteur de décibels</b> : <code>'(' #133 ' gauche)'</code> (espaces entre les morceaux d'une chaîne de l'aide).</li>
+	<li><b>DOSKEY</b> : <code>Inline</code> (CLI/STI du mode réel) gardé pour Turbo Pascal seulement ; variable <code>Mark</code> (procédure prédéfinie) renommée <code>MarkW</code>.</li>
+	<li>Commentaires qui contenaient eux-mêmes <code>{...}</code> (le premier <code>}</code> fermait le commentaire et la suite devenait du code) : noyau (<code>{$M}</code>), Bash, Navigateur Web (deux), Assembler Developer.</li>
+</ul>
+
+<b>Vérifié.</b> Les 426 programmes compilés avec l'ancien et le nouvel OS2PC : mêmes codes de retour (tous 0, sauf les ROM du C64 et de l'Apple II qui se compilent avec leur propre cible) ; seuls changent les exécutables des programmes qui utilisent une des constructions du tableau ci-dessus (AgentIA, ZeroCode, Maximize, PMREXX, PMETER, ASM68, CMD, Convertisseur de format vidéo, Visionneuse vidéo, Python 3). Noyau, chargeur et amorce : identiques avec les deux compilateurs (le noyau change seulement parce que la fin de son commentaire n'est plus prise pour une chaîne). Exemples Pascal, QuickPascal, C64, CodeView et RC : mêmes codes de retour, exécutables identiques. OS2PC se compile toujours lui-même (OS2PC.EXE du CD).
+
+Écart non corrigé, déjà noté plus haut : `SizeOf` d'une <b>variable</b> déclarée `String[10]` vaut toujours 256 dans la cible 32 bits (seule la forme `SizeOf(String[n])` est corrigée). OS2PC n'avertit pas non plus quand une constante typée tableau a moins d'éléments que déclaré (cas de WorDium).
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

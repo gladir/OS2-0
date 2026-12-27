@@ -5991,7 +5991,7 @@ Begin
   End;
   Pad := MinI(30, MaxI(0, SVal(GetAttr(T, 'cellpadding'), 1)));
   { sans cellpadding : le padding des cellules de la feuille de style
-    (table.grid td { padding: 6px 8px }), d'apres la premiere cellule }
+    (table.grid td, padding: 6px 8px), d'apres la premiere cellule }
   If Not HasAttr(T, 'cellpadding') Then
   Begin
     C := FirstCell(T);
@@ -49902,7 +49902,7 @@ Begin
   JxObjV(V, K); JxDefData(T, JxAtomP('tags'), V, JP_WEC);
   JxObjV(V, T); JxDefData(H, JxAtomP('protos'), V, JP_WEC);
   BwH := H;
-  { prelude : (function (H, G) {...}) appele avec H et l'objet global }
+  { prelude : (function (H, G) ...) appele avec H et l'objet global }
   JxExc := False;
   BwScriptName := 'prelude';
   If Not JxCompile(BwPreludeSrc, SC_SCRIPT, False, Code) Or Not JxRunCode(Code, F) Then

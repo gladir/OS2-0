@@ -6363,9 +6363,9 @@ Var
  T:Char;
  D,L:Array[0..MaxDim-1]of Integer;
  N,Ty,F:Integer;
- IsA,Shr,HasAs:Boolean;
+ IsA,IsShr,HasAs:Boolean;
 Begin
- Shr:=AcceptWord('SHARED');
+ IsShr:=AcceptWord('SHARED');
  Repeat
   If Not(NextCh in['A'..'Z'])Then Begin
    SynErr;
@@ -6425,7 +6425,7 @@ Begin
    If T=' 'Then T:=DefT[B[1]];
   End;
   If(HasAs)Then AddDecl(B,T,Ty);
-  If(Shr)and(FrDepth=0)Then AddShared(B,1);
+  If(IsShr)and(FrDepth=0)Then AddShared(B,1);
   If ErrCode<>0 Then Exit;
   If T='R'Then Begin
    For F:=TyF1[Ty]to TyFN[Ty]do Begin

@@ -177,6 +177,7 @@ Const
   ErrInvalidParam = 87;
   ErrDirNotEmpty  = 145;
   ErrAlreadyExists = 183;
+  ErrBrokenPipe   = 109;     { tuyau : plus de lecteur (demande 302) }
 
   FileAttrReadOnly  = $01;
   FileAttrHidden    = $02;
@@ -221,6 +222,14 @@ Type
     ShMode   : LongInt;      { SHARE : partage permis (bit 0 lecture, 1 ecriture) }
     Sffsi    : Array[0..63] Of Byte;   { SFT : partie du noyau }
     Sffsd    : Array[0..31] Of Byte;   { SFT : partie du pilote }
+    { demande 302 : bout d'un tuyau anonyme du noyau (KrnTaskCtl 143 :
+      DosCreatePipe), numero du tuyau, bout d'ecriture ; fermeture
+      differee (CloseHandle d'un handle qui est encore l'entree, la sortie
+      ou la sortie d'erreur standard d'un processus en vie) }
+    IsPipe   : Boolean;
+    PipeWr   : Boolean;
+    PClosed  : Boolean;
+    PipeIdx  : LongInt;
   End;
 
   { Recherche FindFirst/FindNext }
@@ -275,6 +284,8 @@ Type
     StdOutH   : LongInt;     { sortie standard redirigee (0 : console) }
     StdInH    : LongInt;     { entree standard redirigee (0 : clavier) :
                                cote droit d'un tube de CMD.EXE }
+    StdErrH   : LongInt;     { sortie d'erreur redirigee (0 : console),
+                               SetStdHandle -12 (demande 302) }
     CurDir    : String[127];
     MemLive   : Boolean;     { memoire physique pas encore rendue }
     HandleOpen : Boolean;    { handle du processus ouvert (code de sortie) }
@@ -547,6 +558,12 @@ Var
   SHist, SHistCap, SHistHead, SHistCnt, SHistTot : Array[0..MaxSess - 1] Of LongInt;
   SCurRow, SCurCol, SAttr, SConRows, SConOwn, SKbdMode, SKbdHead, SKbdTail, SLinePos : Array[0..MaxSess - 1] Of LongInt;
   SLineReady       : Array[0..MaxSess - 1] Of Boolean;
+  { curseur de la session donne par VIOCALLS (KrnSesCtl 32, demande 279) :
+    cache (VioSetCurType, attribut FFFFh), processus qui l'a fixe, forme
+    connue (lignes de debut Shl 8 + fin) ; lu par la fenetre OS/2 (KrnSesCtl
+    18) et remis au CRTC quand la session revient au premier plan }
+  SCurHid, SCurSet : Array[0..MaxSess - 1] Of Boolean;
+  SCurPid, SCurShp : Array[0..MaxSess - 1] Of LongInt;
   SLineBuf         : Array[0..MaxSess - 1] Of String;
   STitle           : Array[0..MaxSess - 1] Of String[47];
   SKbdBuf, SKbdXt, SKbdTm : Array[0..MaxSess * 64 - 1] Of LongInt;
@@ -7077,6 +7094,8 @@ Begin
       Files[I].IsIfs := False;
       Files[I].ShAcc := 0; Files[I].ShMode := 3;
       Files[I].IsFlp := False;
+      Files[I].IsPipe := False; Files[I].PipeWr := False;
+      Files[I].PClosed := False; Files[I].PipeIdx := -1;
       NewFileSlot := I;
       Exit;
     End;
@@ -7525,34 +7544,54 @@ End;
   processus vers le fichier H (HStdOut : retour a la console), ou son
   entree standard (N = -10) depuis le fichier H (HStdIn ou 0 : retour
   au clavier ; tube de CMD.EXE : DIR | SORT). Les processus lances
-  ensuite heritent de la redirection. }
+  ensuite heritent de la redirection.
+  Demande 279 : H peut aussi etre un handle OS/2 de DOSCALLS.DLL (DosOpen,
+  DosDupHandle : 1 a 63, jamais 10h a 12h) ; DOSCALLS.DLL le traduit en
+  handle du noyau (DcKrnHandle) ; 0 garde son sens (retour a la console). }
+Function DcKrnHandle(H : LongInt) : LongInt; Forward;
+
+Function StdInTarget : LongInt; Forward;
+Function StdOutTarget : LongInt; Forward;
+Function StdErrTarget : LongInt; Forward;
+Procedure KFileSweep(Excl : LongInt); Forward;
+
+{ Demande 302 : N = -12 redirige la sortie d'erreur (heritee comme la
+  sortie standard) ; SetStdHandle(-12, HStdOut) la fait suivre la sortie
+  standard du moment (2>&1), SetStdHandle(-11, HStdErr) l'inverse. H peut
+  etre un bout de tuyau anonyme du noyau (KrnTaskCtl 143, DosCreatePipe).
+  Un handle ferme qui n'est plus la redirection de personne est rendu
+  (KFileSweep : fermeture differee). }
 Function SetStdHandle(N, H : LongInt) : LongInt;
+Var T : LongInt;
 Begin
   SetStdHandle := 0;
-  If (N = -10) And (CurProc >= 0) Then
+  If (H > 0) And (H < 64) And ((H < HStdIn) Or (H > HStdErr)) Then
   Begin
-    If (H = HStdIn) Or (H = 0) Then Procs[CurProc].StdInH := 0
-    Else If FileSlot(H) >= 0 Then Procs[CurProc].StdInH := H
-    Else
+    H := DcKrnHandle(H);
+    If H = -1 Then
     Begin
       LastError := ErrInvalidHandle;
       Exit;
     End;
-    SetStdHandle := 1;
-    Exit;
   End;
-  If (N <> -11) Or (CurProc < 0) Then
+  If (CurProc < 0) Or (N < -12) Or (N > -10) Then
   Begin
     LastError := ErrInvalidHandle;
     Exit;
   End;
-  If (H = HStdOut) Or (H = 0) Then Procs[CurProc].StdOutH := 0
-  Else If FileSlot(H) >= 0 Then Procs[CurProc].StdOutH := H
+  If (N = -12) And (H = HStdOut) Then H := StdOutTarget
+  Else If (N = -11) And (H = HStdErr) Then H := StdErrTarget;
+  If (H = 0) Or (H = HStdIn) Or (H = HStdOut) Or (H = HStdErr) Then T := 0
+  Else If FileSlot(H) >= 0 Then T := H
   Else
   Begin
     LastError := ErrInvalidHandle;
     Exit;
   End;
+  If N = -10 Then Procs[CurProc].StdInH := T
+  Else If N = -11 Then Procs[CurProc].StdOutH := T
+  Else Procs[CurProc].StdErrH := T;
+  KFileSweep(-1);
   SetStdHandle := 1;
 End;
 
@@ -8691,6 +8730,322 @@ Begin
   TraceEv(4, 4, 'verrouille ' + Files[F].Name);
 End;
 
+{ --- Tuyaux anonymes du noyau (demande 302) ---
+  DosCreatePipe de DOSCALLS.DLL demande au noyau (KrnTaskCtl 143) un tuyau
+  dont les deux bouts sont des handles de fichiers du noyau (100h et
+  plus) : ils peuvent devenir l'entree, la sortie ou la sortie d'erreur
+  standard d'un processus (SetStdHandle -10, -11, -12) et passent aux
+  programmes lances ensuite, comme un fichier. Le tampon circulaire est
+  dans le tas du noyau (commun a tous les processus) ; plein, il double
+  jusqu'a KPipeMax, puis l'ecrivain attend que le lecteur le vide.
+  Lecture d'un tuyau vide : on attend (Idle, attente cooperative) tant
+  qu'un AUTRE processus peut encore y ecrire (bout d'ecriture ouvert par
+  lui, ou sortie standard ou d'erreur d'un processus en vie) ; sinon la
+  lecture rend 0 octet : fin du tuyau quand plus personne n'ecrit, ou
+  rien pour l'instant si seul l'appelant ecrit (pas d'interblocage d'un
+  programme qui lit son propre tuyau, comme avant dans DOSCALLS). De meme,
+  l'ecriture dans un tuyau plein n'attend qu'un lecteur d'un autre
+  processus, et rend ERROR_BROKEN_PIPE (109) s'il n'y a plus de lecteur.
+  Le code du noyau n'est pas preempte : les operations sur le tampon sont
+  atomiques. Fermeture (CloseHandle) d'un handle de fichier ou de tuyau
+  qui est encore la redirection d'un processus en vie (l'enfant lance
+  avec la sortie dans le tuyau) : differee (PClosed) jusqu'a la fin de ce
+  processus ou jusqu'au SetStdHandle qui le libere (KFileSweep). }
+Const
+  MaxKPipes = 16;
+  KPipeMax  = 65536;
+Var
+  KPBuf, KPSize, KPCount, KPRPos, KPRdF, KPWrF : Array[0..MaxKPipes - 1] Of LongInt;
+  KPUsed : Array[0..MaxKPipes - 1] Of Boolean;
+
+{ H est-il l'entree, la sortie ou la sortie d'erreur standard d'un
+  processus en vie autre que Excl ? }
+Function KStdRefd(H, Excl : LongInt) : Boolean;
+Var I : LongInt;
+Begin
+  KStdRefd := False;
+  For I := 0 To MaxProcs - 1 Do
+    If (I <> Excl) And Procs[I].Used And Procs[I].Running Then
+      If (Procs[I].StdInH = H) Or (Procs[I].StdOutH = H) Or (Procs[I].StdErrH = H) Then
+      Begin
+        KStdRefd := True;
+        Exit;
+      End;
+End;
+
+{ rendre le slot F (fichier ou bout de tuyau) ; le tuyau est libere quand
+  ses deux bouts le sont }
+Procedure FileRelease(F : LongInt);
+Var P : LongInt;
+Begin
+  If Files[F].IsPipe Then
+  Begin
+    P := Files[F].PipeIdx;
+    If (P >= 0) And (P < MaxKPipes) And KPUsed[P] Then
+    Begin
+      If KPRdF[P] = F Then KPRdF[P] := -1;
+      If KPWrF[P] = F Then KPWrF[P] := -1;
+      If (KPRdF[P] = -1) And (KPWrF[P] = -1) Then
+      Begin
+        KFree(KPBuf[P]);
+        KPBuf[P] := 0;
+        KPUsed[P] := False;
+      End;
+    End;
+    Files[F].IsPipe := False;
+  End
+  Else
+  Begin
+    If Files[F].IsIfs Then IfsClose(F);
+    If LkUsed > 0 Then LockFreeSlot(F);
+  End;
+  Files[F].PClosed := False;
+  Files[F].Used := False;
+End;
+
+{ fermetures differees : rendre les slots fermes qui ne sont plus la
+  redirection d'aucun processus en vie (Excl : processus qui se termine) }
+Procedure KFileSweep(Excl : LongInt);
+Var F : LongInt;
+Begin
+  For F := 0 To MaxFiles - 1 Do
+    If Files[F].Used And Files[F].PClosed Then
+      If Not KStdRefd(HFileBase + F, Excl) Then FileRelease(F);
+End;
+
+{ Le bout d'ecriture (Wr) ou de lecture du tuyau P est-il encore tenu ?
+  Other : par un autre processus que l'appelant }
+Function KPipeHeld(P : LongInt; Wr : Boolean; Var Other : Boolean) : Boolean;
+Var F, H, I : LongInt; Held : Boolean;
+Begin
+  Held := False;
+  Other := False;
+  If Wr Then F := KPWrF[P] Else F := KPRdF[P];
+  If F >= 0 Then
+  Begin
+    If Not Files[F].PClosed Then
+    Begin
+      Held := True;
+      If Files[F].Owner <> CurProc Then Other := True;
+    End;
+    H := HFileBase + F;
+    For I := 0 To MaxProcs - 1 Do
+      If Procs[I].Used And Procs[I].Running Then
+        If (Wr And ((Procs[I].StdOutH = H) Or (Procs[I].StdErrH = H))) Or
+           ((Not Wr) And (Procs[I].StdInH = H)) Then
+        Begin
+          Held := True;
+          If I <> CurProc Then Other := True;
+        End;
+  End;
+  KPipeHeld := Held;
+End;
+
+{ KrnTaskCtl 143 : nouveau tuyau ; MemL[PH] = bout de lecture, MemL[PH +
+  4] = bout d'ecriture ; rend 1, ou 0 (LastError) }
+Function KPipeNew(PH, Size : LongInt) : LongInt;
+Var P, I, FR, FW : LongInt;
+Begin
+  KPipeNew := 0;
+  If PH = 0 Then
+  Begin
+    LastError := ErrInvalidParam;
+    Exit;
+  End;
+  P := -1;
+  For I := 0 To MaxKPipes - 1 Do
+    If (P < 0) And Not KPUsed[I] Then P := I;
+  If P < 0 Then
+  Begin
+    LastError := ErrTooManyOpen;
+    Exit;
+  End;
+  If Size < 4096 Then Size := 4096;
+  If Size > KPipeMax Then Size := KPipeMax;
+  KPBuf[P] := KAlloc(Size);
+  If KPBuf[P] = 0 Then
+  Begin
+    LastError := ErrNotEnoughMem;
+    Exit;
+  End;
+  FR := NewFileSlot;
+  FW := -1;
+  If FR >= 0 Then FW := NewFileSlot;
+  If FW < 0 Then
+  Begin
+    If FR >= 0 Then Files[FR].Used := False;
+    KFree(KPBuf[P]);
+    KPBuf[P] := 0;
+    LastError := ErrTooManyOpen;
+    Exit;
+  End;
+  KPUsed[P] := True;
+  KPSize[P] := Size; KPCount[P] := 0; KPRPos[P] := 0;
+  KPRdF[P] := FR; KPWrF[P] := FW;
+  Files[FR].IsPipe := True; Files[FR].PipeIdx := P; Files[FR].PipeWr := False;
+  Files[FW].IsPipe := True; Files[FW].PipeIdx := P; Files[FW].PipeWr := True;
+  Files[FW].CanWrite := True;
+  Files[FR].Name := '\PIPE\ANONYME'; Files[FW].Name := '\PIPE\ANONYME';
+  Files[FR].Time := DosNow; Files[FW].Time := Files[FR].Time;
+  MemL[0:PH] := HFileBase + FR;
+  MemL[0:PH + 4] := HFileBase + FW;
+  KPipeNew := 1;
+End;
+
+{ tampon plein : le doubler (jusqu'a KPipeMax), contenu remis au debut }
+Function KPipeGrow(P : LongInt) : Boolean;
+Var NS, NB, C1 : LongInt;
+Begin
+  KPipeGrow := False;
+  If KPSize[P] >= KPipeMax Then Exit;
+  NS := KPSize[P] * 2;
+  If NS > KPipeMax Then NS := KPipeMax;
+  NB := KAlloc(NS);
+  If NB = 0 Then Exit;
+  C1 := KPSize[P] - KPRPos[P];
+  If C1 > KPCount[P] Then C1 := KPCount[P];
+  MoveMem(KPBuf[P] + KPRPos[P], NB, C1);
+  If KPCount[P] > C1 Then MoveMem(KPBuf[P], NB + C1, KPCount[P] - C1);
+  KFree(KPBuf[P]);
+  KPBuf[P] := NB;
+  KPSize[P] := NS;
+  KPRPos[P] := 0;
+  KPipeGrow := True;
+End;
+
+{ lire N octets (N <= KPCount) vers Dst }
+Procedure KPipeTake(P, Dst, N : LongInt);
+Var C1 : LongInt;
+Begin
+  C1 := KPSize[P] - KPRPos[P];
+  If C1 > N Then C1 := N;
+  MoveMem(KPBuf[P] + KPRPos[P], Dst, C1);
+  If N > C1 Then MoveMem(KPBuf[P], Dst + C1, N - C1);
+  KPRPos[P] := (KPRPos[P] + N) Mod KPSize[P];
+  KPCount[P] := KPCount[P] - N;
+End;
+
+{ ecrire N octets (N <= place libre) depuis Src }
+Procedure KPipePut(P, Src, N : LongInt);
+Var W, C1 : LongInt;
+Begin
+  W := (KPRPos[P] + KPCount[P]) Mod KPSize[P];
+  C1 := KPSize[P] - W;
+  If C1 > N Then C1 := N;
+  MoveMem(Src, KPBuf[P] + W, C1);
+  If N > C1 Then MoveMem(Src + C1, KPBuf[P], N - C1);
+  KPCount[P] := KPCount[P] + N;
+End;
+
+{ Lecture du bout F : octets lus (0 : fin du tuyau ou rien d'un ecrivain
+  qui est l'appelant), -1 si F est le bout d'ecriture. Line (entree
+  standard redirigee) : au plus une ligne, LF compris, comme la console
+  et les tubes de CMD.EXE ; une ligne incomplete attend la suite tant
+  qu'un autre processus ecrit. }
+Function KPipeRead(F, Buf, N : LongInt; Line : Boolean) : LongInt;
+Var P, C, T, K : LongInt; Other, Found, Held : Boolean;
+Begin
+  KPipeRead := 0;
+  If Files[F].PipeWr Then
+  Begin
+    LastError := ErrAccessDenied;
+    KPipeRead := -1;
+    Exit;
+  End;
+  P := Files[F].PipeIdx;
+  If (N <= 0) Or (P < 0) Or (P >= MaxKPipes) Or Not KPUsed[P] Then Exit;
+  While True Do
+  Begin
+    C := KPCount[P];
+    Held := KPipeHeld(P, True, Other);
+    If C > 0 Then
+    Begin
+      T := C;
+      If T > N Then T := N;
+      If Line Then
+      Begin
+        K := 0;
+        Found := False;
+        While (K < T) And Not Found Do
+        Begin
+          If Mem[0:KPBuf[P] + (KPRPos[P] + K) Mod KPSize[P]] = 10 Then Found := True;
+          Inc(K);
+        End;
+        If Found Then T := K
+        Else If (T < N) And (C < KPSize[P]) And Other Then T := 0;
+      End;
+      If T > 0 Then
+      Begin
+        KPipeTake(P, Buf, T);
+        KPipeRead := T;
+        Exit;
+      End;
+    End
+    Else If Not Other Then Exit;
+    Idle;
+  End;
+End;
+
+{ Octets a lire dans le bout de lecture F (GetFileSize : EOF(Input) du
+  runtime d'OS2PC compare la position, toujours 0, a la taille) : attend
+  des donnees tant qu'un autre processus ecrit ; 0 = fin du tuyau }
+Function KPipeAvail(F : LongInt) : LongInt;
+Var P : LongInt; Other, Held : Boolean;
+Begin
+  KPipeAvail := 0;
+  P := Files[F].PipeIdx;
+  If Files[F].PipeWr Or (P < 0) Or (P >= MaxKPipes) Or Not KPUsed[P] Then Exit;
+  While KPCount[P] = 0 Do
+  Begin
+    Held := KPipeHeld(P, True, Other);
+    If Not Other Then Exit;
+    Idle;
+  End;
+  KPipeAvail := KPCount[P];
+End;
+
+{ Ecriture dans le bout F : octets ecrits, -1 (LastError : 109 plus de
+  lecteur, 5 bout de lecture) }
+Function KPipeWrite(F, Buf, N : LongInt) : LongInt;
+Var P, Done, Room, T : LongInt; Other : Boolean;
+Begin
+  KPipeWrite := -1;
+  If Not Files[F].PipeWr Then
+  Begin
+    LastError := ErrAccessDenied;
+    Exit;
+  End;
+  P := Files[F].PipeIdx;
+  If (P < 0) Or (P >= MaxKPipes) Or Not KPUsed[P] Then
+  Begin
+    LastError := ErrBrokenPipe;
+    Exit;
+  End;
+  Done := 0;
+  While Done < N Do
+  Begin
+    If Not KPipeHeld(P, False, Other) Then
+    Begin
+      LastError := ErrBrokenPipe;
+      If Done = 0 Then Exit;
+      Break;
+    End;
+    Room := KPSize[P] - KPCount[P];
+    If Room = 0 Then
+      If KPipeGrow(P) Then Room := KPSize[P] - KPCount[P];
+    If Room > 0 Then
+    Begin
+      T := N - Done;
+      If T > Room Then T := Room;
+      KPipePut(P, Buf + Done, T);
+      Done := Done + T;
+    End
+    Else If Other Then Idle
+    Else Break;
+  End;
+  KPipeWrite := Done;
+End;
+
 Function CloseHandle(H : LongInt) : LongInt;
 Var F : LongInt;
 Begin
@@ -8698,9 +9053,14 @@ Begin
   F := FileSlot(H);
   If F >= 0 Then
   Begin
-    If Files[F].IsIfs Then IfsClose(F);
-    If LkUsed > 0 Then LockFreeSlot(F);
-    Files[F].Used := False;
+    { encore la redirection d'un processus en vie (enfant lance avec la
+      sortie dans ce fichier ou ce tuyau) : fermeture differee (302) }
+    If KStdRefd(H, -1) Then
+    Begin
+      Files[F].PClosed := True;
+      Exit;
+    End;
+    FileRelease(F);
     Exit;
   End;
   If (H >= HProcBase) And (H < HProcBase + MaxProcs) Then
@@ -8765,7 +9125,7 @@ End;
 
 Function ReadFile(H, Buf, N, PRead, Ovl : LongInt) : LongInt;
 Var F, Got, A, Sect, Ofs, Chunk, Ram, IR : LongInt; S : String; Ret : LongInt;
-    Redir : Boolean; K : LongInt;
+    Redir : Boolean; K, PF : LongInt;
 Begin
   ReadFile := 1;
   Got := 0;
@@ -8786,7 +9146,21 @@ Begin
   Redir := False;
   If H = HStdIn Then
     If StdInTarget <> 0 Then Begin H := StdInTarget; Redir := True; End;
-  If (H = HStdIn) Or ((FileSlot(H) >= 0) And Files[FileSlot(H)].IsCon) Then
+  { bout de lecture d'un tuyau anonyme (demande 302) : KPipeRead attend
+    l'ecrivain et fait lui-meme le mode ligne de l'entree standard }
+  PF := FileSlot(H);
+  If (PF >= 0) And Not Files[PF].IsPipe Then PF := -1;
+  If PF >= 0 Then
+  Begin
+    Got := KPipeRead(PF, Buf, N, Redir);
+    If Got < 0 Then
+    Begin
+      Got := 0;
+      ReadFile := 0;
+    End;
+    Redir := False;
+  End
+  Else If (H = HStdIn) Or ((FileSlot(H) >= 0) And Files[FileSlot(H)].IsCon) Then
   Begin
     { lecture de la console en mode ligne : echo, edition, CR LF final }
     If Not LineReady Then
@@ -8905,6 +9279,17 @@ Begin
   StdOutTarget := T;
 End;
 
+{ Sortie d'erreur du processus courant : 0 (console) ou handle de
+  fichier ou de tuyau (SetStdHandle -12, demande 302) }
+Function StdErrTarget : LongInt;
+Var T : LongInt;
+Begin
+  T := 0;
+  If CurProc >= 0 Then T := Procs[CurProc].StdErrH;
+  If (T <> 0) And (FileSlot(T) < 0) Then T := 0;
+  StdErrTarget := T;
+End;
+
 { CD en direct : premiere ecriture dans un fichier du CD-ROM ouvert en
   ecriture : son contenu est recopie dans le disque virtuel (copie sur
   ecriture) et la poignee y est rattachee, a la meme position. Une copie
@@ -8956,6 +9341,9 @@ Begin
   End;
   If H = HStdOut Then
     If StdOutTarget <> 0 Then H := StdOutTarget;
+  { sortie d'erreur redirigee (demande 302) }
+  If H = HStdErr Then
+    If StdErrTarget <> 0 Then H := StdErrTarget;
   If (H = HStdOut) Or (H = HStdErr) Then
     ConWrite(Buf, N)
   Else
@@ -8966,6 +9354,17 @@ Begin
       LastError := ErrInvalidHandle;
       WriteFile := 0;
       N := 0;
+    End
+    Else If Files[F].IsPipe Then
+    Begin
+      { bout d'ecriture d'un tuyau anonyme (demande 302) }
+      Done := KPipeWrite(F, Buf, N);
+      If Done < 0 Then
+      Begin
+        WriteFile := 0;
+        N := 0;
+      End
+      Else N := Done;
     End
     Else If Files[F].IsCon Then
       ConWrite(Buf, N)
@@ -9053,6 +9452,22 @@ Begin
     SetFilePointer := -1;
     Exit;
   End;
+  { tuyau (demande 302) : position toujours 0, pas de deplacement }
+  If Files[F].IsPipe Then
+  Begin
+    If PHigh <> 0 Then MemL[0:PHigh] := 0;
+    If (Method = 1) And (Dist = 0) Then
+    Begin
+      LastError := 0;
+      SetFilePointer := 0;
+    End
+    Else
+    Begin
+      LastError := 132;
+      SetFilePointer := -1;
+    End;
+    Exit;
+  End;
   If Files[F].IsIfs Then
   Begin
     IfsArgs4(LongInt(@Files[F].Sffsi), LongInt(@Files[F].Sffsd), Dist, Method);
@@ -9097,7 +9512,9 @@ Begin
     If StdInTarget <> 0 Then H := StdInTarget;   { entree redirigee (tube) }
   F := FileSlot(H);
   If PHigh <> 0 Then MemL[0:PHigh] := 0;
-  If F < 0 Then GetFileSize := -1 Else GetFileSize := FileSizeOf(F);
+  If F < 0 Then GetFileSize := -1
+  Else If Files[F].IsPipe Then GetFileSize := KPipeAvail(F)   { tuyau : 302 }
+  Else GetFileSize := FileSizeOf(F);
 End;
 
 Function SetEndOfFile(H : LongInt) : LongInt;
@@ -11185,6 +11602,41 @@ Begin
     End;
 End;
 
+{ Handle OS/2 de DOSCALLS.DLL -> handle du noyau (SetStdHandle, demande
+  279) : DOSKRNHANDLE de la DLL, cherche une fois ; -1 si la DLL n'est pas
+  chargee ou si le handle n'est pas un fichier ou un peripherique ouvert
+  par l'appelant. Convention d'OS2PC : pile nettoyee par l'appelant. }
+Var DcXlate : LongInt;
+
+Function DcKrnHandle(H : LongInt) : LongInt;
+Var F, R, M : LongInt;
+Begin
+  DcKrnHandle := -1;
+  If DcXlate = 0 Then
+  Begin
+    M := FindModule('DOSCALLS.DLL');
+    If M >= 0 Then DcXlate := ModuleExport(M, 'DOSKRNHANDLE', 0);
+  End;
+  F := DcXlate;
+  If F = 0 Then Exit;
+  R := -1;
+  asm
+    push ebx
+    push esi
+    push edi
+    mov eax,H
+    push eax
+    mov eax,F
+    call eax
+    add esp,4
+    mov R,eax
+    pop edi
+    pop esi
+    pop ebx
+  end;
+  DcKrnHandle := R;
+End;
+
 { Initialisation d'une DLL dans le fil qui la charge. Le code d'entree
   d'une DLL d'OS2PC charge le mot de controle x87 1332h (exceptions IE,
   ZE et OE demasquees). Un fil cree par DosCreateThread commence avec
@@ -11633,7 +12085,7 @@ Begin
   End;
   Total := (ImgSize + 4095) And Not 4095;
   { pile : 256 Ko, ou la reserve de l'en-tete PE (SizeOfStackReserve)
-    quand le programme en demande plus de 1 Mo ({$M} d'OS2PC ; 1 Mo est
+    quand le programme en demande plus de 1 Mo (directive $M d'OS2PC ; 1 Mo est
     la valeur par defaut), jusqu'a 8 Mo }
   StkSz := MemL[0:Opt + 72];
   If (StkSz > $100000) And (StkSz <= $800000) Then StkSz := (StkSz + 4095) And Not 4095
@@ -11803,6 +12255,9 @@ Begin
   Procs[Pid].StdInH := 0;
   If CurProc >= 0 Then Procs[Pid].StdOutH := Procs[CurProc].StdOutH;
   If CurProc >= 0 Then Procs[Pid].StdInH := Procs[CurProc].StdInH;
+  { sortie d'erreur heritee aussi (demande 302) }
+  Procs[Pid].StdErrH := 0;
+  If CurProc >= 0 Then Procs[Pid].StdErrH := Procs[CurProc].StdErrH;
   Procs[Pid].CurDir := CurDir;
   Procs[Pid].MemLive := True;
   Procs[Pid].HandleOpen := False;
@@ -12122,6 +12577,7 @@ Begin
   SUsed[S] := True; SNew[S] := False; SPause[S] := False; SPrompt[S] := False; SMode[S] := Mode; STitle[S] := Title; SRet[S] := CurSess;
   SCurRow[S] := 0; SCurCol[S] := 0; SAttr[S] := 7; SConRows[S] := ScrRows; SConOwn[S] := -2;
   SVRows[S] := ScrRows; SVCols[S] := ScrCols;
+  SCurHid[S] := False; SCurSet[S] := False; SCurPid[S] := -1; SCurShp[S] := $0D0E;
   SKbdMode[S] := 0; SKbdHead[S] := 0; SKbdTail[S] := 0; SLinePos[S] := 0;
   SLineReady[S] := False; SLineBuf[S] := '';
   SessMap(S, False);
@@ -12210,6 +12666,37 @@ Begin
   SessProcs := N;
 End;
 
+{ Curseur de la session S (demande 279) : forme donnee par VIOCALLS
+  (KrnSesCtl 32) remise au CRTC ; rien si aucun programme de la session
+  n'a fixe son curseur. Avant, un curseur cache dans une session plein
+  ecran dependait de l'etat commun de VIOCALLS au retour de la session. }
+Procedure CurShape(S : LongInt);
+Begin
+  If Not SCurSet[S] Then Exit;
+  If SCurHid[S] Then
+  Begin
+    Port[$3D4] := $0A; Port[$3D5] := $20;
+  End
+  Else
+  Begin
+    Port[$3D4] := $0A; Port[$3D5] := (SCurShp[S] Shr 8) And $1F;
+    Port[$3D4] := $0B; Port[$3D5] := SCurShp[S] And $1F;
+  End;
+End;
+
+{ fin du processus Pid : un curseur qu'il a cache redevient visible (la
+  fenetre OS/2 le redessine ; au premier plan, le CRTC le montre) }
+Procedure CurProcEnd(Pid : LongInt);
+Var S : LongInt;
+Begin
+  For S := 0 To MaxSess - 1 Do
+    If SUsed[S] And SCurHid[S] And (SCurPid[S] = Pid) Then
+    Begin
+      SCurHid[S] := False;
+      If (S = FgSess) And (SMode[S] = 0) Then CurShape(S);
+    End;
+End;
+
 { Mettre la session T au premier plan : l'ecran de la session quittee est
   garde dans son tampon, celui de T est affiche (mode texte : crochet de
   VIOCALLS.DLL ; Presentation Manager se redessine en voyant changer le
@@ -12257,6 +12744,9 @@ Begin
     P := R * ScrCols + C;
     Port[$3D4] := $0F; Port[$3D5] := P And $FF;
     Port[$3D4] := $0E; Port[$3D5] := (P Shr 8) And $FF;
+    { forme du curseur de cette session (cache ou non), apres le crochet
+      de VIOCALLS dont l'etat du curseur est commun a toutes les sessions }
+    CurShape(T);
   End;
   If VmOn And (T = VmSess) Then VmSwitchIn;
   MemL[0:PageDir] := CurPde;
@@ -12692,8 +13182,13 @@ Begin
   KbdMode := 0;
   MonProcessExit(Procs[Pid].Serial);
   IfsProcessExit(Pid);
+  { demande 302 : un bout de tuyau peut rester la redirection d'un enfant
+    en vie : seulement ferme (rendu par KFileSweep quand plus personne ne
+    s'en sert) }
   For I := 0 To MaxFiles - 1 Do
-    If Files[I].Used And (Files[I].Owner = Pid) Then Files[I].Used := False;
+    If Files[I].Used And (Files[I].Owner = Pid) Then
+      If Files[I].IsPipe Then Files[I].PClosed := True Else Files[I].Used := False;
+  KFileSweep(Pid);
   For I := 0 To MaxFinds - 1 Do
     If Finds[I].Used And (Finds[I].Owner = Pid) Then Finds[I].Used := False;
   KFreeOwner(Pid);
@@ -12708,6 +13203,8 @@ Begin
   { terminal de la session : fin de l'ecran secondaire et du suivi de la
     souris de ce programme (demande 258) }
   TmProcEnd(Pid);
+  { curseur cache par ce programme : visible de nouveau (demande 279) }
+  CurProcEnd(Pid);
   KFree(Procs[Pid].CmdBuf);
   Procs[Pid].CmdBuf := 0;
   LineReady := False;
@@ -13173,7 +13670,9 @@ Begin
     Procs[P].LxFs := 0;
   End;
   For K := 0 To MaxFiles - 1 Do
-    If Files[K].Used And (Files[K].Owner = P) Then Files[K].Used := False;
+    If Files[K].Used And (Files[K].Owner = P) Then
+      If Files[K].IsPipe Then Files[K].PClosed := True Else Files[K].Used := False;
+  KFileSweep(P);
   For K := 0 To MaxFinds - 1 Do
     If Finds[K].Used And (Finds[K].Owner = P) Then Finds[K].Used := False;
   MonProcessExit(Procs[P].Serial);
@@ -13617,8 +14116,18 @@ Begin
             K := 0;
             If StdInTarget <> 0 Then K := K Or 1;
             If StdOutTarget <> 0 Then K := K Or 2;
+            { bit 2 : sortie d'erreur redirigee (demande 302) }
+            If StdErrTarget <> 0 Then K := K Or 4;
             KrnTaskCtl := K;
           End;
+    { tuyau anonyme (DosCreatePipe, demande 302) : P1 = 2 mots (bout de
+      lecture, bout d'ecriture), P2 = taille du tampon ; rend 1 ou 0 }
+    143 : KrnTaskCtl := KPipeNew(P1, P2);
+    { redirection du moment : P1 = -10, -11 ou -12 ; rend le handle du
+      noyau (fichier ou tuyau) ou 0 (console) (DOSCALLS : DosDupHandle) }
+    144 : If P1 = -10 Then KrnTaskCtl := StdInTarget
+          Else If P1 = -11 Then KrnTaskCtl := StdOutTarget
+          Else If P1 = -12 Then KrnTaskCtl := StdErrTarget;
     { TCPIP32 : routine de lecture des trames appelee pendant les attentes }
     150 : Begin
             NetHook := P1;
@@ -14288,7 +14797,7 @@ Begin
            ou acces (bits 0-1) + partage (bits 2-3) * 4 + PID * 256 }
    118 : If P1 = -1 Then KrnTaskCtl := MaxFiles
          Else If (P1 < 0) Or (P1 >= MaxFiles) Then KrnTaskCtl := -1
-         Else If Not Files[P1].Used Or Files[P1].IsCon Or Files[P1].IsNul Or Files[P1].IsPrn Then KrnTaskCtl := -1
+         Else If Not Files[P1].Used Or Files[P1].IsCon Or Files[P1].IsNul Or Files[P1].IsPrn Or Files[P1].IsPipe Then KrnTaskCtl := -1
          Else
          Begin
            If (P2 <> 0) And (P3 > 0) Then PutPStr(P2, Files[P1].Name, P3);
@@ -14574,7 +15083,8 @@ End;
       retour a la session d'origine
    17 supprimer la session p1 (sans processus, pas au premier plan)
    18 ecran de la session p1 dans p2 : tampon video, ligne et colonne du
-      curseur, lignes, colonnes, processus (PMVIOP.DLL)
+      curseur, lignes, colonnes, processus (PMVIOP.DLL), curseur cache (1)
+      ou non (0) (demande 279) : 7 valeurs de 32 bits
    19 touche p2 (caractere + code Shl 8, etat) pour la session p1
    20 terminer les processus de la session p1 (fenetre OS/2 fermee)
    21 souris de la fenetre DOS p1 : p2 = ligne, colonne, boutons
@@ -14611,7 +15121,9 @@ End;
       recopiee (ecran secondaire du terminal tant que le programme vit) ;
       rend 1 si elle l'a ete, 0 sinon
    32 VIOCALLS : curseur visible (p1 = 1) ou cache (p1 = 0) sur le
-      terminal de la session
+      terminal de la session ; retenu pour la session (18, retour au
+      premier plan ; p2 = 10000h + ligne de debut Shl 8 + ligne de fin :
+      sa forme ; demande 279)
    33 taille du terminal (SSHSRV : pty-req, window-change) : p1 =
       pseudo-terminal (-1 : le prochain cree par 25), p2 = lignes Shl 16
       + colonnes ; l'ecran de sa session prend cette taille, bornee a
@@ -14632,8 +15144,20 @@ End;
   sa souris (MOUCALLS) passent par le terminal ; les programmes qui ne
   font que tester "au premier plan" (<> 0 : BP, TURBO, TC, QP, TD, CV,
   EDIT...) ouvrent alors la souris, ceux qui testent = 1 (emulateurs,
-  QBASIC, North Commander...) ne touchent pas au materiel }
+  QBASIC, North Commander...) ne touchent pas au materiel
+  Demande 297 (CTTY de CMD.EXE) :
+   40 console serie COM1 et session de l'appelant (SerCtty) : p1 = 0
+      etat (1 la session de l'appelant est la console serie, 0 non, -1 pas
+      de port COM1) ; p1 = 1 la session de l'appelant devient la console
+      serie (CTTY COM1) : ses sorties vont aussi sur COM1 et les touches
+      recues par COM1 vont dans son clavier ; rend 1 (2 : deja), -1 pas
+      de port COM1, -2 SET SERIALCONSOLE=NON, -3 la session a deja un
+      terminal SSH, -4 COM1 sert deja de console a une autre session
+      (numero de cette session dans p2 si p2 <> 0) ; p1 = 2 la session de
+      l'appelant rend le port (CTTY CON) : rend 1, 0 si elle n'etait pas
+      la console serie }
 Function PtyCtl(Op, P1, P2 : LongInt) : LongInt; Forward;
+Function SerCtty(Op, P2 : LongInt) : LongInt; Forward;
 
 Function KrnSesCtl(Op, P1, P2 : LongInt) : LongInt;
 Var S, Old, KsSave : LongInt;
@@ -14721,6 +15245,8 @@ Begin
           End;
           MemL[0:P2 + 12] := ScrRows; MemL[0:P2 + 16] := ScrCols;
           MemL[0:P2 + 20] := SessProcs(P1);
+          { curseur cache par le programme (demande 279) }
+          MemL[0:P2 + 24] := Ord(SCurHid[P1]);
           KrnSesCtl := 1;
         End;
    19 : If (P1 >= 0) And (P1 < MaxSess) And SUsed[P1] And (P2 <> 0) Then
@@ -14831,10 +15357,22 @@ Begin
            TermMirror((P1 Shr 16) And $FFFF, P1 And $FFFF, (P2 Shr 16) And $FFFF, P2 And $FFFF);
            KrnSesCtl := 1;
          End;
-    32 : TermCursor(P1 <> 0);
+    32 : Begin
+           { retenu pour la session (fenetre OS/2, retour au premier plan,
+             demande 279) ; p2 : 10000h + debut Shl 8 + fin (forme) }
+           If (CurSess >= 0) And (CurSess < MaxSess) Then
+           Begin
+             SCurHid[CurSess] := P1 = 0;
+             SCurSet[CurSess] := True;
+             SCurPid[CurSess] := CurProc;
+             If (P2 And $10000) <> 0 Then SCurShp[CurSess] := P2 And $FFFF;
+           End;
+           TermCursor(P1 <> 0);
+         End;
     34 : KrnSesCtl := (SesRows(CurSess) Shl 16) Or SesCols(CurSess);
     35 : KrnSesCtl := TmMouCtl(P1 <> 0);
     36 : KrnSesCtl := TmMouRead(P2);
+    40 : KrnSesCtl := SerCtty(P1, P2);
     24 : Case P1 Of
            0 : If SasPend Then
                Begin
@@ -27106,6 +27644,7 @@ Begin
   Inc(NextSerial);
   Procs[Pid].StdOutH := 0;
   Procs[Pid].StdInH := 0;
+  Procs[Pid].StdErrH := 0;
   Procs[Pid].CurDir := CurDir;
   Procs[Pid].MemLive := True;
   Procs[Pid].HandleOpen := False;
@@ -28285,6 +28824,9 @@ Begin
   Procs[Pid].StdInH := 0;
   If CurProc >= 0 Then Procs[Pid].StdOutH := Procs[CurProc].StdOutH;
   If CurProc >= 0 Then Procs[Pid].StdInH := Procs[CurProc].StdInH;
+  { sortie d'erreur heritee aussi (demande 302) }
+  Procs[Pid].StdErrH := 0;
+  If CurProc >= 0 Then Procs[Pid].StdErrH := Procs[CurProc].StdErrH;
   Procs[Pid].CurDir := CurDir;
   Procs[Pid].HandleOpen := False;
   Procs[Pid].NoPreempt := False;
@@ -29162,6 +29704,9 @@ Begin
   Procs[Pid].StdInH := 0;
   If CurProc >= 0 Then Procs[Pid].StdOutH := Procs[CurProc].StdOutH;
   If CurProc >= 0 Then Procs[Pid].StdInH := Procs[CurProc].StdInH;
+  { sortie d'erreur heritee aussi (demande 302) }
+  Procs[Pid].StdErrH := 0;
+  If CurProc >= 0 Then Procs[Pid].StdErrH := Procs[CurProc].StdErrH;
   Procs[Pid].CurDir := CurDir;
   Procs[Pid].HandleOpen := False;
   Procs[Pid].NoPreempt := False;
@@ -33205,6 +33750,55 @@ Begin
   SerOut(#13#10'Console serie fermee. Appuyez sur une touche pour en ouvrir une autre.'#13#10);
 End;
 
+{ CTTY de CMD.EXE (demande 297, KrnSesCtl 40) : la session de l'appelant
+  prend la console serie COM1 (Op 1), la rend (Op 2), ou l'etat (Op 0).
+  La session ainsi attachee est traitee comme celle que la premiere
+  touche recue sur COM1 ouvre (SerConStart) : TermOn est vrai pour elle,
+  ses sorties (WriteFile, VIOCALLS) sont aussi envoyees sur le port et
+  les touches recues vont dans son clavier ; son propre ecran (plein
+  ecran ou fenetre OS/2) continue d'afficher et son clavier de servir.
+  Si le processus appelant se termine (EXIT), SerPoll ferme la console
+  comme pour une session ouverte par COM1. }
+Function SerCtty(Op, P2 : LongInt) : LongInt;
+Var S : LongInt;
+Begin
+  SerCtty := 0;
+  S := -1;
+  If CurProc >= 0 Then S := Procs[CurProc].Sess;
+  Case Op Of
+    0 : If Not SerialOk Then SerCtty := -1
+        Else If SerConOn And (SerSess = S) Then SerCtty := 1;
+    1 : If Not SerialOk Then SerCtty := -1
+        Else If Not SerConAllowed Then SerCtty := -2
+        Else If PtyCur >= 0 Then SerCtty := -3
+        Else If SerConOn And (SerSess = S) Then SerCtty := 2
+        Else If SerConOn Then
+        Begin
+          If P2 <> 0 Then MemL[0:P2] := SerSess;
+          SerCtty := -4;
+        End
+        Else If (S < 0) Or (S >= MaxSess) Or Not SUsed[S] Then SerCtty := -1
+        Else
+        Begin
+          SerSess := S; SerPid := CurProc; SerPidSer := Procs[CurProc].Serial;
+          SerEsc := 0; SerUtfNeed := 0; SerLastCr := False;
+          TmAlt[MaxPty] := False; TmMou[MaxPty] := False; TmMqN[MaxPty] := 0; TmMb[MaxPty] := 0;
+          SerChkT := Ticks;
+          SerRxHead := SerRxTail;
+          SerConOn := True;
+          SerOut(#13#10'OS2-Zero ' + KVersion + ' - CTTY COM1 : console de la session ' + IntStr(S) +
+                 ' (CTTY CON pour la rendre).'#13#10);
+          SerCtty := 1;
+        End;
+    2 : If SerConOn And (SerSess = S) Then
+        Begin
+          SerOut(#13#10'CTTY CON : la console revient a l''ecran et au clavier de la session ' + IntStr(S) + '.');
+          SerConEnd;
+          SerCtty := 1;
+        End;
+  End;
+End;
+
 { --- pseudo-terminaux (KrnSesCtl 25 a 29) --- }
 
 Function PtyAlive(K : LongInt) : Boolean;
@@ -33617,7 +34211,9 @@ BEGIN
   SplStep(4);
   { COMSPEC : celui de CONFIG.SYS (SET COMSPEC=), sinon le PROTSHELL }
   If EnvFind('COMSPEC') = 0 Then EnvSet('COMSPEC', ShellPath);
-  { bibliotheque DOSCALLS.DLL (API Dos* d'OS/2), si elle est presente }
+  { bibliotheque DOSCALLS.DLL (API Dos* d'OS/2), si elle est presente ;
+    DOSKRNHANDLE (SetStdHandle) y sera cherche au premier besoin }
+  DcXlate := 0;
   If FindLibrary('DOSCALLS.DLL') <> '' Then
   Begin
     I := LoadModule('DOSCALLS.DLL');

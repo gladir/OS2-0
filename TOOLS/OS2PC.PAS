@@ -6412,6 +6412,7 @@ End;
 
 Const
   MAX_STR = 255;
+  TOK_QUALIF = -77;   { RealKind d un identificateur prefixe d une unite (System.Pos) }
 
 Type
   TTokenKind = (
@@ -9722,6 +9723,12 @@ Begin
       If (Up = 'SYSTEM') Or (Up = 'DOS') Or (Up = 'CRT') Or (Up = 'STRINGS') Or
          (Up = 'PRINTER') Or (Up = 'GRAPH') Then
       Begin
+        { l identificateur qualifie (System.Pos) designe la primitive meme
+          si une variable locale ou globale du programme porte son nom
+          (PYTHON3 : Var pos : Integer, puis System.Pos(...) lisait la
+          variable) : marque RealKind = TOK_QUALIF, inutilise pour un
+          identificateur }
+        TokenPool^[I + 2]^.RealKind := TOK_QUALIF;
         Inc(I, 2);   { sauter Unite et '.' ; l identificateur suit }
         Continue;
       End;
@@ -19380,11 +19387,30 @@ End;
 
 { SkipStuckToken : ParseStmt n a pas avance (construction non reconnue) : }
 { signaler le jeton en mode -d et le sauter pour eviter une boucle infinie }
+{ Un jeton qui reste apres une instruction complete etait saute sans
+  message : I := 1 2 compilait I := 1 ; X := SqrT(X * X), avec une
+  variable globale SqrT (meme nom que Sqrt : Pascal ne distingue pas les
+  majuscules), lisait l adresse du tableau et sautait (X * X) ; une
+  variable locale L2 : LongInt masquant la fonction L2(Fr, En) faisait
+  sauter la parenthese puis la branche Else du If (Vitrine Studio Code) ;
+  Free Pascal et Turbo Pascal refusent ces programmes. C'est maintenant
+  une erreur, avec la ligne et, devant une parenthese, le nom de la
+  variable qui cache la fonction ou la procedure. }
 Procedure SkipStuckToken;
+Var V : TString;
 Begin
-  If Opts.DebugMode And (EP < TokenCount) Then
-    WriteLn('  [stmt] jeton inattendu ligne ', TokenPool^[EP]^.Line, ' : ',
-            TokenPool^[EP]^.Val);
+  If EP < TokenCount Then
+  Begin
+    V := TokenPool^[EP]^.Val;
+    If TokenPool^[EP]^.Kind = TK_STRING Then V := '''' + V + '''';
+    If (V = '(') And (EP > 0) And (TokenPool^[EP - 1]^.Kind = TK_IDENT) Then
+      FatalError('ligne ' + IntToStr_(TokenPool^[EP]^.Line) + ' : "(" inattendu apres ' +
+                 TokenPool^[EP - 1]^.Val + ' : ce nom designe ici une variable (une variable ' +
+                 'du meme nom cache-t-elle la fonction ou la procedure ?)')
+    Else
+      FatalError('ligne ' + IntToStr_(TokenPool^[EP]^.Line) + ' : jeton inattendu ' + V +
+                 ' (instruction incomplete ou mal formee ; ";" manquant ?)');
+  End;
   Inc(EP);
 End;
 
@@ -22238,6 +22264,7 @@ Var
   WI0    : LongInt;
   CopyAnsi : Boolean;
   CopyDynT, CopyDynSz, GdTy : LongInt;
+  GdCx : Boolean;
   Up     : TString;
   GmCast : Boolean;    { GetMem(Pointer(V), n) }
   Lbl    : TString;
@@ -22355,7 +22382,7 @@ Begin
 
     { Une variable locale ou un parametre masque les fonctions predefinies (ex: Str, Val, Pos) ;
       un champ d un WITH actif masque les variables (comme en Pascal) }
-    If (TokenPool^[EP]^.Kind = TK_IDENT) And
+    If (TokenPool^[EP]^.Kind = TK_IDENT) And (TokenPool^[EP]^.RealKind <> TOK_QUALIF) And
        Not ((WithDepth > 0) And (WithFieldIndex(Up, WFOfs) >= 0)) And
        (((PI >= 0) And
          ((FindLocal(PI, Up) >= 0) Or (FindParam(PI, Up) >= 0) Or IsOuterVarName(PI, Up)) And
@@ -22430,6 +22457,7 @@ Begin
 
     { fonction declaree par le programme : prioritaire sur une primitive }
     If (TokenPool^[EP]^.Kind = TK_IDENT) And W32Fpu And (W32FindProc(PI, Up) >= 0) And
+       (TokenPool^[EP]^.RealKind <> TOK_QUALIF) And
        Not ((WithDepth > 0) And (WithFieldIndex(Up, WFOfs) >= 0)) And
        (Not ProcTab^[W32FindProc(PI, Up)]^.IsExternal) And
        ((PI < 0) Or ((FindLocal(PI, Up) < 0) And (FindParam(PI, Up) < 0))) And
@@ -22614,7 +22642,16 @@ Begin
         Begin
           Up := StrUpperCase(TokenPool^[EP]^.Val);
           SI := TypeFindByName(Up);
-          If SI >= 0 Then
+          { SizeOf(String[n]) : n + 1 octets ; le crochet n'etait pas lu,
+            SizeOf valait 256 et la parenthese fermante etait sautee (MAXIMIZE :
+            Move(TX^[1], TX^[5], TXN * SizeOf(String[78]))) }
+          If (Up = 'STRING') And (EP + 3 < EPEnd) And TokIsPunct(EP + 1, '[') And
+             (TokenPool^[EP + 2]^.Kind = TK_INTEGER) And TokIsPunct(EP + 3, ']') Then
+          Begin
+            EmitInstr('MOV EAX,' + IntToStr_(TokenPool^[EP + 2]^.IntVal + 1));
+            Inc(EP, 3);
+          End
+          Else If SI >= 0 Then
             EmitInstr('MOV EAX,' + IntToStr_(TypeSizeofIdx(SI)))
           Else
           Begin
@@ -23689,7 +23726,16 @@ Begin
           Inc(EP);
           { transtypage PRec(P).Champ : sauter (P), le type est celui du transtypage }
           If (TypeFindByName(Up) >= 0) And (Not EPAtEnd) And TokIsPunct(EP, '(') Then
+            SkipBalancedAt(EP)
+          { High(F(X)^.Items) : type du resultat de la fonction, puis les
+            suffixes ; le nom de la fonction n'avait pas de type, High valait
+            0 et la suite (X)^.Items) etait sautee (AGENTIA, ZEROCODE) }
+          Else If W32Fpu And (Not EPAtEnd) And TokIsPunct(EP, '(') And
+                  (W32FindProc(PI, Up) >= 0) And ProcTab^[W32FindProc(PI, Up)]^.IsFunction Then
+          Begin
+            SI := ProcTab^[W32FindProc(PI, Up)]^.RetTypeIdx;
             SkipBalancedAt(EP);
+          End;
           { suffixes ^ .champ [i] : suivre le type }
           While (Not EPAtEnd) And (SI >= 0) And (SI < TypeCount) And
                 (((TokenPool^[EP]^.Kind = TK_OP) And ((TokenPool^[EP]^.Val = '^'))) Or
@@ -25000,8 +25046,28 @@ Begin
             { --- Intel 80386 (Win32) : GetCurrentDirectoryA --- }
             ParseExpr(PI);    { drive : 0 = courante, 1 = A: ... }
             EPMatch(',');
+            { variable complexe (P^.Champ, T[I], R.Champ) : son adresse est
+              calculee avant l'appel et gardee sur la pile ; seul le premier
+              nom etait lu, GetDir(0, P^.Dir) ecrivait le chemin sur le
+              pointeur P lui-meme et GetDir(0, T[I]) toujours dans T[1]
+              (le reste etait saute sans message : PMREXX, CMD) }
+            GdCx := False;
             If Not EPAtEnd Then
-            Begin Lbl := TokenPool^[EP]^.Val; Inc(EP); End;
+            Begin
+              Lbl := TokenPool^[EP]^.Val;
+              If (EP + 1 < EPEnd) And Not TokIsPunct(EP + 1, ')') Then
+              Begin
+                GdCx := True;
+                EmitInstr('PUSH EAX');
+                If Not ParseLValueAddrW32(PI, GdTy) Then
+                  FatalError('ligne ' + IntToStr_(TokenPool^[EP]^.Line) + ' : GetDir : variable chaine attendue');
+                EmitInstr('POP EDX');
+                EmitInstr('PUSH EAX');
+                EmitInstr('MOV EAX,EDX');
+              End
+              Else
+                Inc(EP);
+            End;
             LblLoop := LabelGen;
             LblDone := LabelGen;
             EmitInstr('AND EAX,0FFh');
@@ -25024,8 +25090,8 @@ Begin
             EmitInstr('PUSH 260');
             EmitInstr('CALL GetCurrentDirectoryA');
             EmitLabel(LblDone);
-            GdTy := GetVarTypeIdx(PI, Lbl);
-            If (StrUpperCase(Lbl) = 'RESULT') And (PI >= 0) And ProcTab^[PI]^.IsFunction Then
+            If Not GdCx Then GdTy := GetVarTypeIdx(PI, Lbl);
+            If (Not GdCx) And (StrUpperCase(Lbl) = 'RESULT') And (PI >= 0) And ProcTab^[PI]^.IsFunction Then
               GdTy := ProcTab^[PI]^.RetTypeIdx;
             If W32Fpu And TypeIsAnsi(GdTy) Then
             Begin
@@ -25033,18 +25099,28 @@ Begin
               EmitInstr('LEA ESI,[DIR_NAMEBUF]');
               EmitAnsiTemp;
               EmitInstr('CALL ' + TP_RT_PFX + 'ASTRFROMZ');
-              EmitInstr('PUSH EAX');
-              GenLoadAddr(PI, Lbl);
-              EmitInstr('MOV EBX,EAX');
-              EmitInstr('POP EAX');
+              If GdCx Then
+                EmitInstr('POP EBX')
+              Else
+              Begin
+                EmitInstr('PUSH EAX');
+                GenLoadAddr(PI, Lbl);
+                EmitInstr('MOV EBX,EAX');
+                EmitInstr('POP EAX');
+              End;
               EmitInstr('CALL ' + TP_RT_PFX + 'MGASSIGN');
             End
             Else
             Begin
             { Copier DIR_NAMEBUF -> variable chaine Pascal }
             EmitInstr('LEA ESI,[DIR_NAMEBUF]');
-            GenLoadAddr(PI, Lbl);
-            EmitInstr('MOV EDI,EAX');
+            If GdCx Then
+              EmitInstr('POP EDI')
+            Else
+            Begin
+              GenLoadAddr(PI, Lbl);
+              EmitInstr('MOV EDI,EAX');
+            End;
             { Mesurer longueur de la chaine ASCIIZ }
             EmitInstr('PUSH EDI');
             EmitInstr('XOR ECX,ECX');
@@ -34615,7 +34691,62 @@ Begin
     If (TokenPool^[EP]^.Kind = TK_PUNCT) And (TokIsP(EP, ')')) Then
       Break;
 
-    If TokenPool^[EP]^.Kind = TK_IDENT Then
+    { variable complexe (P^.Champ, T^[I], R.Champ, T[I]) : adresse calculee
+      par ParseLValueAddrW32. Seul le premier nom etait lu : ReadLn(F,
+      Buf^[N]) ecrivait la ligne sur le pointeur Buf lui-meme et le reste
+      (^[N]) etait saute sans message (ASM68, PMETER) }
+    If W32Fpu And (TokenPool^[EP]^.Kind = TK_IDENT) And (EP + 1 < EPEnd) And
+       Not TokIsPunct(EP + 1, ',') And Not TokIsPunct(EP + 1, ')') Then
+    Begin
+      If Not ParseLValueAddrW32(PI, TIdx) Then
+        FatalError('ligne ' + IntToStr_(TokenPool^[EP]^.Line) + ' : Read/ReadLn : variable attendue');
+      SMax := StrMaxLenOf(TIdx);
+      EmitInstr('PUSH EAX');          { adresse de la variable }
+      If TypeIsAnsi(TIdx) Then
+      Begin
+        EmitInstr('LEA ESI,[INBUF]');
+        EmitAnsiTemp;
+        EmitInstr('CALL ' + TP_RT_PFX + 'ASTRFROMZ');
+        EmitInstr('POP EBX');
+        EmitInstr('CALL ' + TP_RT_PFX + 'MGASSIGN');
+      End
+      Else
+      Begin
+        If (TIdx >= 0) And (TIdx < TypeCount) Then TIdx := TypeResolve(TIdx);
+        If TypeIsString(TIdx) Or (TIdx = TY_IDX_PCHAR) Then
+        Begin
+          EmitInstr('POP EDI');
+          EmitInstr('LEA ESI,[INBUF]');
+          EmitInstr('CALL ' + TP_RT_PFX + 'STRASSIGN');
+          If TIdx <> TY_IDX_PCHAR Then GenStrTruncN(SMax, 'EDI');
+        End
+        Else If TIdx = TY_IDX_CHAR Then
+        Begin
+          EmitInstr('POP EBX');
+          EmitInstr('MOV AL,BYTE PTR [INBUF]');
+          EmitInstr('MOV [EBX],AL');
+        End
+        Else If TypeIsReal(TIdx) Then
+        Begin
+          EmitInstr('LEA ESI,[INBUF]');
+          EmitInstr('CALL ' + TP_RT_PFX + 'VALREAL');
+          LastVarTypeIdx := TY_IDX_EXTENDED;
+          LastExprIsPascalStr := False;
+          EmitInstr('POP EBX');
+          GenStoreScalar('[EBX]', TIdx);
+        End
+        Else
+        Begin
+          EmitInstr('LEA ESI,[INBUF]');
+          EmitInstr('CALL ' + TP_RT_PFX + 'STRTONUM');
+          LastVarTypeIdx := TY_IDX_INTEGER;
+          LastExprIsPascalStr := False;
+          EmitInstr('POP EBX');
+          GenStoreScalar('[EBX]', TIdx);
+        End;
+      End;
+    End
+    Else If TokenPool^[EP]^.Kind = TK_IDENT Then
     Begin
       VName := TokenPool^[EP]^.Val;
       Up := StrUpperCase(VName);
@@ -35979,6 +36110,19 @@ Begin
   If (TokenPool^[EP]^.Kind = TK_PUNCT) And (TokIsP(EP, '.')) Then
   Begin
     Inc(EP);
+    Exit;
+  End;
+
+  { Etiquette (Nom:) avant tout le reste : une etiquette du meme nom qu'une
+    procedure (Label Fail ... Fail: dans ANYMP4 et VIDPLAY, ou existe aussi
+    Procedure Fail) etait prise pour un appel de Fail sans argument, et
+    l'etiquette n'etait pas posee (le ':' etait saute sans message) }
+  If (TokenPool^[EP]^.Kind = TK_IDENT) And (EP + 1 < EPEnd) And
+     (TokenPool^[EP + 1]^.Kind = TK_PUNCT) And TokIsP(EP + 1, ':') And
+     Not ((EP + 2 < EPEnd) And (TokenPool^[EP + 2]^.Val = '=')) Then
+  Begin
+    EmitLabel(UserLblName(StrUpperCase(TokenPool^[EP]^.Val)));
+    Inc(EP, 2);
     Exit;
   End;
 
@@ -41834,8 +41978,10 @@ Begin
     Exit;
   End;
 
-  { Autre : avancer }
-  Inc(EP);
+  { Autre : jeton qui ne commence aucune instruction (reste d'une
+    instruction mal lue ou mal ecrite) : erreur, il etait saute sans
+    message (voir SkipStuckToken) }
+  SkipStuckToken;
 End;
 { ------------------------------------------------------------ }
 { ParseStmt : une instruction, puis liberation des chaines       }

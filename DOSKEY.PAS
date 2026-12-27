@@ -256,7 +256,7 @@ Var
  QptrW:Word Absolute QPtr;
  TptrW:Word Absolute TPtr;
  MarkX,MarkY:Byte;
- Mark:Word Absolute MarkX;
+ MarkW:Word Absolute MarkX;
  Ch:Char;
  Scan:Byte;
  Key:Word Absolute Ch;
@@ -492,9 +492,9 @@ END;
 {$ENDIF}
 
 Function Keypress:Boolean;Begin
- Inline($FA); (* CLI *)
+ {$IFNDEF OS2PC}Inline($FA); (* CLI *){$ENDIF}
  Keypress:=MemW[$0040:$1A]<>MemW[$0040:$1C];
- Inline($FB); (* STI *)
+ {$IFNDEF OS2PC}Inline($FB); (* STI *){$ENDIF}
 End;
 
 Function ReadKey:Word;Assembler;ASM
@@ -534,10 +534,10 @@ End;
 
 Procedure CursorLeft;Begin
  If LinePos>1Then Begin
-  Mark:=ReadCursor;
+  MarkW:=ReadCursor;
   WriteChar(#8);Dec(LinePos);
   If(WhereX=MarkX)Then Begin
-   Dec(MarkY);MarkX:=MaxColumn;SetCursor(Mark);
+   Dec(MarkY);MarkX:=MaxColumn;SetCursor(MarkW);
   End;
  End;
 End;
@@ -574,14 +574,14 @@ End;
 Procedure InsertChar(Ch1:Char);Var Mark2:Word;Begin
  IF CurrentLineLen<MaxChars-1Then Begin
   Insert(Ch1,CurrentLine,LinePos);CursorRight;
-  Mark:=ReadCursor;
+  MarkW:=ReadCursor;
   WriteSubStr(CurrentLine,LinePos,1+CurrentLineLen-LinePos);
   If(LinePos<=Length(CurrentLine))and(WhereY=MarkY)Then Begin
    Mark2:=ReadCursor; WriteChar(#8);
    If(Mark2=ReadCursor)Then Dec(MarkY)
                        Else MarkY:=WhereY;
   End;
-  SetCursor(Mark);
+  SetCursor(MarkW);
  End;
 End;
 
@@ -595,11 +595,11 @@ End;
 
 Procedure DeleteChar;Begin
  If LinePos<=CurrentLineLen Then Begin
-  Mark:=ReadCursor;
+  MarkW:=ReadCursor;
   Delete(CurrentLine,LinePos,1);
   WriteSubStr(CurrentLine,LinePos,1+CurrentLineLen-LinePos);
   WriteChar(' '); SetCursor
-  (Mark);
+  (MarkW);
  End;
 End;
 
@@ -619,9 +619,9 @@ Begin
  If Not(CtrlMode)Then Begin
   PutTxt(Cmd);
   If(OldLen>CmdLen)Then Begin
-   Mark:=ReadCursor;
+   MarkW:=ReadCursor;
    For n:=CmdLen to OldLen-1do WriteChar(' ');
-   SetCursor(Mark);
+   SetCursor(MarkW);
   End;
  End;
  CurrentLine:=Cmd;LinePos:=CurrentLineLen+1;

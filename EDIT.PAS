@@ -75,6 +75,50 @@
       (texte et fond, apercu) ;
     - Aide : Commandes (liste des touches, F1), A propos.
 
+  Ajouts d'OS2-Zero (demandes 280 a 293) :
+
+    - selection en bloc (rectangulaire), comme Notepad++ (demande 280) :
+      Alt+Maj+fleches, Alt+Maj+Debut/Fin/Pg.Prec/Pg.Suiv, ou Alt+glisser
+      avec la souris ; la ligne d'etat montre "Bloc LxC" ; Copier, Couper,
+      Efface et Coller agissent sur le bloc (un bloc copie se recolle en
+      colonne, reconnu par sa longueur et son empreinte) ; la frappe,
+      Retour arriere et Suppr s'appliquent a toutes les lignes du bloc
+      (un bloc de largeur nulle est un curseur sur plusieurs lignes) ;
+      Echap ou un deplacement sans Alt+Maj termine le bloc ;
+    - menus a la souris (demande 290) : clic sur un titre ouvre le menu
+      sans le refermer au relachement, le survol met l'article en
+      evidence et passe d'un titre a l'autre, les sous-menus s'ouvrent
+      au survol (en cascade, places au-dessus ou au-dessous de l'article
+      parent s'ils cacheraient le menu parent), un clic hors des menus
+      les ferme, glisser puis relacher choisit aussi ;
+    - menu Edition du Bloc-notes (demande 291) : Annuler (Ctrl+Z, un
+      niveau, un second Annuler retablit ; la frappe continue compte
+      pour une seule operation), Selectionner tout (Ctrl+A), Heure/Date
+      (F5), Indentation (Tab, Maj+Tab), MAJUSCULE/minuscule (Ctrl+Maj+U,
+      Ctrl+U, casse de titre, de phrase, inverser, aleatoire), Ligne
+      (dupliquer Ctrl+D, supprimer les doubles ou les doubles
+      consecutifs, joindre Ctrl+J, separer, deplacer Ctrl+Maj+Haut/Bas,
+      enlever ou inserer des lignes vides, inverser, melanger, trier :
+      lexicographique, sans casse, entier, decimal, croissant ou
+      decroissant, tri stable), Commentaire (Ctrl+Q, prefixe selon
+      l'extension : REM, //, ;, #, --, ' ...), Traitement des espacements
+      (blancs de fin, de debut, les deux, tabulations en espaces,
+      espaces en tabulations au debut ou partout) ; chaque operation
+      agit sur la selection ; sans selection, sur tout le texte (tris,
+      doubles, lignes vides, separer, espacements), sur la ligne du
+      curseur (dupliquer, deplacer, indentation, commentaire ; joindre :
+      avec la suivante) ou sur le mot du curseur (casse) ;
+    - optimisations d'OS2PC (demande 292) : {$OPTIMIZATION REGVAR,
+      PEEPHOLE}, convention Register sur les petites routines (MinL,
+      MaxL, LnLen, FreeLn, DupLine, LnEq, LnHash, LineCmp, NumCmp,
+      IsDigit, IsLetter, BlkHash), recherche par table de majuscules et
+      lecture directe des lignes, lecture du fichier sans concatenation
+      de chaines, suppression de lignes et affichage sans copie ; mode
+      /BENCH (mesures sur COM1) ;
+    - entree standard (demande 293) : "HISTORY | EDIT", "DIR | EDIT",
+      "TYPE fichier | EDIT" ouvrent un document SANSNOM1 avec le texte
+      recu (KrnTaskCtl 133, puis ReadFile sur GetStdHandle(-10)).
+
   Couche OS/2 (a la place de Crt, de la memoire video B800h et des
   interruptions de MS-DOS) :
 
@@ -133,7 +177,11 @@
 
   Syntaxe :
     EDIT [/ASCII128] [[unite:][chemin]fichier]
+    commande | EDIT   texte de l'entree standard dans SANSNOM1
     EDIT /?       aide
+    EDIT /BENCH   mesures (20000 lignes : lecture, affichage, recherche,
+                  remplacer tout, tri, doubles, annuler, majuscules,
+                  suppression, sauvegarde ; temps en ms sur COM1)
     EDIT /TEST    essais automatiques (resultats sur le port serie COM1) :
                   lecture d'un fichier de 20000 lignes, lecture d'un
                   fichier avec tabulation et ligne trop longue, frappe,
@@ -145,11 +193,14 @@
                   molette, barres de defilement, ligne d'etat, aide,
                   boites, liste de la boite Ouvrir), Sortir avec la
                   question d'enregistrement (fichiers D:\EDT*.TXT,
-                  disque virtuel du CD) *)
+                  disque virtuel du CD) ; bloc (Alt+Maj+fleches, frappe,
+                  collage en colonne, Alt+glisser), outils du menu
+                  Edition, Annuler, menus en cascade au survol *)
 
 Program EDIT;
 
 {$R-,S-,I-}
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 
 Uses DOS;
 
@@ -170,7 +221,11 @@ Const
  DlgList=1000;  { resultat de DlgRun : Entree ou double clic dans la liste }
 
  { codes de balayage des touches etendues (BIOS) }
- kF1=$3B;kF3=$3D;kF6=$40;kF10=$44;
+ kF1=$3B;kF3=$3D;kF5=$3F;kF6=$40;kF10=$44;
+ { Alt+touches grises de deplacement (BIOS) : selection en bloc
+   (Alt+Maj+fleches, demande 280) }
+ kAltHome=$97;kAltUp=$98;kAltPgUp=$99;kAltLeft=$9B;kAltRight=$9D;
+ kAltEnd=$9F;kAltDown=$A0;kAltPgDn=$A1;
  kHome=$47;kUp=$48;kPgUp=$49;kLeft=$4B;kRight=$4D;kEnd=$4F;kDown=$50;kPgDn=$51;
  kIns=$52;kDel=$53;kShTab=$0F;
  kCtLeft=$73;kCtRight=$74;kCtEnd=$75;kCtPgDn=$76;kCtHome=$77;kCtPgUp=$84;
@@ -204,16 +259,28 @@ Const
   'Schlie'#225'en','','Drucken...','','Beenden'
  );
 
- SubMenuEdit:Array[0..3]of String[16]=(
-  'Couper','Copier','Coller','Efface'
+ { menu Edition : les articles de l'original (Couper, Copier, Coller,
+   Efface) et ceux du menu Edition du Bloc-notes (demande 291) ; les
+   cinq derniers ouvrent un sous-menu (SubOf) }
+ SubMenuEdit:Array[0..14]of String[28]=(
+  'Annuler','','Couper','Copier','Coller','Efface','',
+  'S'#130'lectionner tout','Heure/Date','',
+  'Indentation','MAJUSCULE/minuscule','Ligne','Commentaire',
+  'Traitement des espacements'
  );
 
- SubMenuEditEnglish:Array[0..3]of String[16]=(
-  'Cut','Copy','Paste','Clear'
+ SubMenuEditEnglish:Array[0..14]of String[28]=(
+  'Undo','','Cut','Copy','Paste','Clear','',
+  'Select All','Time/Date','',
+  'Indent','UPPER/lower case','Line operations','Comment',
+  'Blank operations'
  );
 
- SubMenuEditGermany:Array[0..3]of String[16]=(
-  'Ausschneiden','Kopieren','Einf'#129'gen','L'#148'schen'
+ SubMenuEditGermany:Array[0..14]of String[28]=(
+  'R'#129'ckg'#132'ngig','','Ausschneiden','Kopieren','Einf'#129'gen','L'#148'schen','',
+  'Alles markieren','Uhrzeit/Datum','',
+  'Einzug','GROSS/klein','Zeilen','Kommentar',
+  'Leerraum'
  );
 
  SubMenuSearch:Array[0..2]of String[30]=(
@@ -264,10 +331,15 @@ Const
   'Befehle...','Info...'
  );
 
- YMenuMax:Array[1..6]of Byte=(8,3,2,2,1,1);
+ { menus 1 a 6 : la barre de menus ; 7 a 12 : sous-menus du menu
+   Edition (demande 291) : 7 Indentation, 8 MAJUSCULE/minuscule, 9 Ligne,
+   10 Trier les lignes (sous-menu de Ligne), 11 Commentaire, 12
+   Traitement des espacements }
+ NMenus=12;
+ YMenuMax:Array[1..NMenus]of Byte=(8,14,2,2,1,1,1,5,15,10,2,6);
 
  { largeur interieure minimale des menus (celle de l'original) }
- MenuMinW:Array[1..6]of Byte=(26,29,30,23,16,15);
+ MenuMinW:Array[1..NMenus]of Byte=(26,29,30,23,16,15,10,10,10,10,10,10);
 
  ColorName:Array[0..15]of String[16]=(
   'Noir','Bleu','Vert','Cyan','Rouge','Magenta','Brun','Gris clair',
@@ -281,7 +353,7 @@ Const
   'Light magenta','Yellow','White'
  );
 
- NHelp=48;
+ NHelp=65;
  HelpFr:Array[1..NHelp]of String[80]=(
   'EDIT - touches de l'''#130'diteur',
   '',
@@ -290,6 +362,7 @@ Const
   '                           Alt+V Vue, Alt+O Options, Alt+A Aide',
   '  Fl'#138'ches, Entr'#130'e, '#144'chap   choisir un article, fermer le menu',
   '  Souris                   cliquer/glisser sur un titre, puis sur un article',
+  '                           survol : article, sous-menu ; clic ailleurs : fermer',
   '',
   'D'#130'placements',
   '  Fl'#138'ches                  caract'#138're, ligne',
@@ -311,6 +384,19 @@ Const
   '  Maj+Suppr ou Ctrl+X      couper la s'#130'lection',
   '  Ctrl+Inser ou Ctrl+C     copier la s'#130'lection',
   '  Maj+Inser ou Ctrl+V      coller le presse-papiers du syst'#138'me',
+  '  Ctrl+Z                   annuler (une seconde fois : r'#130'tablir)',
+  '  Ctrl+A, F5               s'#130'lectionner tout, ins'#130'rer l''heure et la date',
+  '  Tab, Maj+Tab             indenter, d'#130'sindenter les lignes s'#130'lectionn'#130'es',
+  '  Ctrl+Maj+U, Ctrl+U       MAJUSCULES, minuscules',
+  '  Ctrl+D, Ctrl+J           dupliquer la ligne, joindre les lignes',
+  '  Ctrl+Maj+Haut/Bas        d'#130'placer la ligne vers le haut, vers le bas',
+  '  Ctrl+Q                   commenter, d'#130'commenter',
+  '',
+  'S'#130'lection en bloc (rectangulaire)',
+  '  Alt+Maj+fl'#138'ches          '#130'tendre le bloc (aussi D'#130'but, Fin, Pg.Pr'#130'c/Suiv)',
+  '  Alt+glisser (souris)     tracer le bloc',
+  '  Frappe, Retour, Suppr    sur toutes les lignes du bloc',
+  '  Ctrl+C, Ctrl+X, Ctrl+V   copier, couper, coller (en colonne)',
   '  Fen'#136'tre OS/2 : Maj+Inser, Ctrl+Inser, Maj+Haut/Bas, F10 et Alt seul vont',
   '  '#133' la fen'#136'tre : Ctrl+V, Ctrl+C, Maj+Gauche/Droite/Fin, Alt+lettre suffisent.',
   '',
@@ -330,6 +416,9 @@ Const
   '  Ligne d'''#130'tat            F1=Aide : aide ; Mode : Insertion ou '#144'crasement',
   '  Bo'#140'tes                   boutons, cases, listes (double clic = Entr'#130'e)',
   '',
+  'Entr'#130'e standard',
+  '  HISTORY | EDIT           ouvrir le texte re'#135'u dans un document SANSNOM1',
+  '',
   'Portage d''EDIT.PAS de Pasdows95 pour OS2-Zero (plein '#130'cran et fen'#136'tre OS/2)'
  );
 
@@ -341,6 +430,7 @@ Const
   '                           Alt+S Search, Alt+V View, Alt+O Options, Alt+H Help',
   '  Arrows, Enter, Esc       choose an item, close the menu',
   '  Mouse                    click or drag on a title, release on an item',
+  '                           (hover: item and submenu; click elsewhere: close)',
   '',
   'Moving',
   '  Arrows                   character, line',
@@ -362,6 +452,19 @@ Const
   '  Shift+Del or Ctrl+X      cut the selection',
   '  Ctrl+Ins or Ctrl+C       copy the selection',
   '  Shift+Ins or Ctrl+V      paste the system clipboard',
+  '  Ctrl+Z                   undo (a second time: redo)',
+  '  Ctrl+A, F5               select all, insert the time and date',
+  '  Tab, Shift+Tab           indent, unindent the selected lines',
+  '  Ctrl+Shift+U, Ctrl+U     UPPER CASE, lower case',
+  '  Ctrl+D, Ctrl+J           duplicate the line, join the lines',
+  '  Ctrl+Shift+Up/Down       move the line up, down',
+  '  Ctrl+Q                   comment, uncomment',
+  '',
+  'Block (rectangular) selection',
+  '  Alt+Shift+arrows         extend the block (also Home, End, PgUp/PgDn)',
+  '  Alt+drag (mouse)         draw the block',
+  '  Typing, Backspace, Del   on every line of the block',
+  '  Ctrl+C, Ctrl+X, Ctrl+V   copy, cut, paste (as a column)',
   '  OS/2 window: Shift+Ins, Ctrl+Ins, Shift+Up/Down, F10 and Alt alone belong to',
   '  the window: use Ctrl+V, Ctrl+C, Shift+Left/Right/End, Alt+letter instead.',
   '',
@@ -381,6 +484,9 @@ Const
   '  Status line              F1=Help: this help; Mode: Insert or Overwrite',
   '  Dialog boxes             buttons, check boxes, lists (double click = Enter)',
   '',
+  'Standard input',
+  '  HISTORY | EDIT           open the received text in an untitled document',
+  '',
   'Port of EDIT.PAS from Pasdows95 to OS2-Zero (full screen and OS/2 window)'
  );
 
@@ -390,6 +496,8 @@ Type
  PLineArr=^TLineArr;
  TBytes=Array[0..0]of Char;
  PBytes=^TBytes;
+ TLongArr=Array[0..0]of LongInt;
+ PLongArr=^TLongArr;
 
 { ==================================================================== }
 { Services d'OS/2 (VIOCALLS, KBDCALLS, MOUCALLS) et du noyau           }
@@ -419,6 +527,11 @@ Function KKbdCtl(Op,V:LongInt):LongInt; External 'DOSCALLS' Name 'KrnKbdCtl';
 Function KTicks:LongInt; External 'DOSCALLS' Name 'GetTickCount';
 Function DosSleep(Ms:LongInt):LongInt; External 'DOSCALLS';
 Function DosBeep(F,D:LongInt):LongInt; External 'DOSCALLS';
+Function DosGetDateTime(P:LongInt):LongInt; External 'DOSCALLS';
+{ entree standard redirigee (tube de CMD.EXE : HISTORY | EDIT, demande
+  293) : KrnTaskCtl 133 bit 0, puis lecture par ReadFile }
+Function GetStdHandle(N:LongInt):LongInt; External 'DOSCALLS' Name 'GetStdHandle';
+Function ReadFile(H,PBuf,N,PRead,Ovl:LongInt):LongInt; External 'DOSCALLS' Name 'ReadFile';
 
 { ==================================================================== }
 { Variables                                                            }
@@ -432,7 +545,7 @@ Type
 Var
  Language:Byte;
  TmpLanguage:String;
- ShowASCII128,TestMode,Terminated,InsMode,Modified,AutoIndent,UnixEOL:Boolean;
+ ShowASCII128,TestMode,BenchMode,Terminated,InsMode,Modified,AutoIndent,UnixEOL:Boolean;
  FileName:String;
  TabSize:LongInt;
  TxtAttr:Byte;
@@ -477,9 +590,32 @@ Var
  SbDrag,SbHeld,BtnDown,ListDrag,ListHeld:LongInt;
  HelpTopLast:LongInt;
  AltWasDown,AltArmed:Boolean;
+ { menus (demande 290) : evenement de survol (EvMk 8, deplacement sans
+   bouton) rendu seulement quand un menu est ouvert }
+ WantHover:Boolean;
+ HovX,HovY:LongInt;
 
- { recherche }
+ { selection en bloc (rectangulaire, Alt+Maj+fleches ou Alt+glisser,
+   demande 280) : coin d'ancrage BkL1/BkC1, coin du curseur BkL2/BkC2
+   (la colonne peut depasser la fin de la ligne) ; BlkClipN/BlkClipH :
+   longueur et empreinte du dernier bloc copie (collage en colonne) }
+ BlkOn,MouseBlk:Boolean;
+ BkL1,BkC1,BkL2,BkC2:LongInt;
+ BlkClipN,BlkClipH:LongInt;
+
+ { Annuler (demande 291) : avant chaque operation, les lignes UA a
+   UA+USaveN-1 sont gardees (USave) avec le nombre de lignes du texte
+   (UBaseN) ; la region modifiee a ensuite USaveN+NLines-UBaseN lignes.
+   Annuler echange la region et la copie : un second Annuler retablit,
+   comme dans le Bloc-notes. La frappe sur une meme ligne est groupee. }
+ UOk,UTyping,CmdSnapped:Boolean;
+ UA,USaveN,UBaseN:LongInt;
+ USave:PLineArr;
+ UCurL,UCurC:LongInt;
+
+ { recherche ; UpTab : majuscule de chaque caractere (comme UpC) }
  FindStr,ReplStr:String;
+ UpTab:Array[0..255]of Char;
  MatchCase,WholeWord:Boolean;
 
  { boites de dialogue }
@@ -573,11 +709,11 @@ Begin
  BaseName:=Copy(S,J+1,255);
 End;
 
-Function MinL(A,B:LongInt):LongInt;Begin
+Function MinL(A,B:LongInt):LongInt;Register;Begin
  If A<B Then MinL:=A Else MinL:=B;
 End;
 
-Function MaxL(A,B:LongInt):LongInt;Begin
+Function MaxL(A,B:LongInt):LongInt;Register;Begin
  If A>B Then MaxL:=A Else MaxL:=B;
 End;
 
@@ -697,7 +833,7 @@ Begin
  LCap:=NC;
 End;
 
-Function LnLen(J:LongInt):LongInt;Begin
+Function LnLen(J:LongInt):LongInt;Register;Begin
  LnLen:=0;
  If(J<0)or(J>=NLines)Then Exit;
  If Lines^[J]<>Nil Then LnLen:=Ord(Lines^[J]^[0]);
@@ -716,7 +852,7 @@ Begin
  GetLn:=S;
 End;
 
-Procedure FreeLn(J:LongInt);Begin
+Procedure FreeLn(J:LongInt);Register;Begin
  If Lines^[J]<>Nil Then Begin
   FreeMem(Lines^[J],Ord(Lines^[J]^[0])+1);
   Lines^[J]:=Nil;
@@ -1001,7 +1137,9 @@ Begin
  MouH:=0;
  If MouOpen(0,LongInt(@MouH))=0 Then Begin
   MouOk:=True;
-  Mask:=$031E;  { boutons 1 et 2, glisser, molette }
+  { deplacement sans bouton (survol des menus, demande 290), boutons 1
+    et 2, glisser, molette }
+  Mask:=$031F;
   MouSetEventMask(LongInt(@Mask),MouH);
   MouDrawPtr(MouH);
  End;
@@ -1086,7 +1224,10 @@ End;
   (fenetre OS/2) ou des essais : rend True s'il donne un evenement de
   l'editeur (EvType 2, EvMk, EvMx, EvMy, EvSt = Maj). fs : 1 deplacement
   sans bouton, 2 deplacement bouton 1 tenu, 4 bouton 1 enfonce, 0
-  relachement, 100h et 200h molette ; le bouton 2 est ignore. }
+  relachement, 100h et 200h molette ; le bouton 2 est ignore. Sh : etat
+  des touches Maj (bits 0 et 1) et Alt (bit 3 : Alt+glisser = bloc).
+  Survol (demande 290) : un deplacement sans bouton donne EvMk 8 quand
+  un menu est ouvert (WantHover), une fois par cellule. }
 Function MouDecode(Fs,Tm,R,C,Sh:LongInt):Boolean;
 Var
  Down:Boolean;
@@ -1096,7 +1237,7 @@ Begin
  If R>ScrH-1 Then R:=ScrH-1;
  If C<0 Then C:=0;
  If C>ScrW-1 Then C:=ScrW-1;
- EvMx:=C;EvMy:=R;EvSt:=Sh and 3;
+ EvMx:=C;EvMy:=R;EvSt:=Sh and $0B;
  If(Fs and $0100)<>0 Then Begin
   EvType:=2;EvMk:=4;MouDecode:=True;Exit;
  End;
@@ -1127,6 +1268,10 @@ Begin
   MouBtn:=False;MouRow:=R;MouCol:=C;
   EvType:=2;EvMk:=3;MouDecode:=True;
   Exit;
+ End;
+ If(Not Down)and(Not MouBtn)and WantHover and((R<>HovY)or(C<>HovX))Then Begin
+  HovX:=C;HovY:=R;
+  EvType:=2;EvMk:=8;MouDecode:=True;
  End;
 End;
 
@@ -1227,7 +1372,7 @@ Begin
      EvType:=2;EvMk:=7;EvMx:=MouCol;EvMy:=MouRow;EvSt:=0;
     End
      Else
-    If Not MouDecode(Fs and $FFFF,TClock,St div 1000,St mod 1000,(Fs shr 16)and 3)Then Begin
+    If Not MouDecode(Fs and $FFFF,TClock,St div 1000,St mod 1000,(Fs shr 16)and $0B)Then Begin
      EvType:=2;EvMk:=0;
     End;
    End;
@@ -1238,7 +1383,7 @@ Begin
   If(Ki[2]and $40)<>0 Then Begin
    EvType:=1;
    EvCh:=Ki[0];EvSc:=Ki[1];EvSt:=Ki[4]+Ki[5]*256;
-   If(EvCh=$E0)and(((Ki[2]and 2)<>0)or(EvSc in[$47..$53,$73..$77,$84..$93]))Then EvCh:=0;
+   If(EvCh=$E0)and(((Ki[2]and 2)<>0)or(EvSc in[$47..$53,$73..$77,$84..$93,$97..$A3]))Then EvCh:=0;
    { fenetre OS/2 (PMVIOP) : code de balayage de la touche et etat Ctrl
      ou Maj a part ; on le ramene aux codes etendus du BIOS }
    If(EvCh=0)and((EvSt and 4)<>0)Then Case EvSc of
@@ -1287,12 +1432,17 @@ Begin
    Got:=ConEvent;
    If(Not Got)and(Hcon=0)Then MouBtn:=False;
   End;
-  If Got Then Exit;
+  If Got Then Begin
+   { Alt tenu pendant un clic (Alt+glisser) : pas de barre de menus au
+     relachement d'Alt }
+   AltArmed:=False;
+   Exit;
+  End;
   { bouton tenu sans mouvement : repetition (defilement automatique au
     bord du texte, fleches et pistes des barres de defilement) }
   If MouBtn and(KTicks-RepT>=0)Then Begin
    RepT:=KTicks+60;
-   EvType:=2;EvMk:=7;EvMx:=MouCol;EvMy:=MouRow;EvSt:=KKbdCtl(0,0)and 3;
+   EvType:=2;EvMk:=7;EvMx:=MouCol;EvMy:=MouRow;EvSt:=KKbdCtl(0,0)and $0B;
    Exit;
   End;
   DosSleep(10);
@@ -1346,6 +1496,79 @@ Function MenuName(M:LongInt):String;Begin
  End;
 End;
 
+Function T3(Fr,En,Gr:String):String;Begin
+ Case Language of
+  _English:T3:=En;
+  _Germany:T3:=Gr;
+  Else T3:=Fr;
+ End;
+End;
+
+{ articles des sous-menus du menu Edition : ceux du menu Edition du
+  Bloc-notes (APPS/NOTEPAD.PAS, demandes 26 et 28), demande 291 }
+Function SubItemName(M,Y:LongInt):String;
+Var
+ S:String;
+Begin
+ S:='';
+ Case M of
+  7:Case Y of
+   0:S:=T3('Augmenter l''indentation','Increase indent','Einzug vergr'#148#225'ern');
+   1:S:=T3('Diminuer l''indentation','Decrease indent','Einzug verkleinern');
+  End;
+  8:Case Y of
+   0:S:=T3('MAJUSCULES','UPPERCASE','GROSSBUCHSTABEN');
+   1:S:=T3('minuscules','lowercase','kleinbuchstaben');
+   2:S:=T3('Premi'#138're Lettre En Majuscule','Proper Case','Erster Buchstabe Gross');
+   3:S:=T3('Premi'#138're lettre de la phrase','Sentence case','Satzanfang gross');
+   4:S:=T3('Inverser la casse','Invert case','Gross/klein umkehren');
+   5:S:=T3('Casse al'#130'atoire','Random case','Zuf'#132'llig gross/klein');
+  End;
+  9:Case Y of
+   0:S:=T3('Dupliquer la ligne actuelle','Duplicate current line','Zeile duplizieren');
+   1:S:=T3('Supprimer les lignes en double','Remove duplicate lines','Doppelte Zeilen entfernen');
+   2:S:=T3('Supprimer les doubles cons'#130'cutifs','Remove consecutive duplicates','Aufeinanderfolgende Doppelte entfernen');
+   3:S:=T3('S'#130'parer en plusieurs lignes','Split lines','Zeilen teilen');
+   4:S:=T3('Joindre plusieurs lignes','Join lines','Zeilen verbinden');
+   5:S:=T3('D'#130'placer vers le haut','Move line up','Nach oben verschieben');
+   6:S:=T3('D'#130'placer vers le bas','Move line down','Nach unten verschieben');
+   8:S:=T3('Enlever les lignes vides','Remove empty lines','Leere Zeilen entfernen');
+   9:S:=T3('Enlever les lignes vides (avec blancs)','Remove empty lines (with blanks)','Leere Zeilen (mit Leerzeichen)');
+   10:S:=T3('Ins'#130'rer une ligne vide avant','Insert blank line above','Leerzeile dar'#129'ber einf'#129'gen');
+   11:S:=T3('Ins'#130'rer une ligne vide apr'#138's','Insert blank line below','Leerzeile darunter einf'#129'gen');
+   13:S:=T3('Inverser l''ordre des lignes','Reverse line order','Reihenfolge umkehren');
+   14:S:=T3('Trier al'#130'atoirement','Randomize line order','Zuf'#132'llig sortieren');
+   15:S:=T3('Trier les lignes','Sort lines','Zeilen sortieren');
+  End;
+  10:Case Y of
+   0:S:=T3('Lexicographique croissant','Lexicographic ascending','Lexikografisch aufsteigend');
+   1:S:=T3('Lexicographique sans casse croissant','Lexicographic, ignore case, ascending','Lexikografisch ohne Gross/klein auf.');
+   2:S:=T3('Ordre d''entier croissant','Integer ascending','Ganzzahl aufsteigend');
+   3:S:=T3('D'#130'cimal (virgule) croissant','Decimal (comma) ascending','Dezimal (Komma) aufsteigend');
+   4:S:=T3('D'#130'cimal (point) croissant','Decimal (dot) ascending','Dezimal (Punkt) aufsteigend');
+   6:S:=T3('Lexicographique d'#130'croissant','Lexicographic descending','Lexikografisch absteigend');
+   7:S:=T3('Lexicographique sans casse d'#130'croissant','Lexicographic, ignore case, descending','Lexikografisch ohne Gross/klein abst.');
+   8:S:=T3('Ordre d''entier d'#130'croissant','Integer descending','Ganzzahl absteigend');
+   9:S:=T3('D'#130'cimal (virgule) d'#130'croissant','Decimal (comma) descending','Dezimal (Komma) absteigend');
+   10:S:=T3('D'#130'cimal (point) d'#130'croissant','Decimal (dot) descending','Dezimal (Punkt) absteigend');
+  End;
+  11:Case Y of
+   0:S:=T3('Commenter/D'#130'commenter','Toggle comment','Kommentar umschalten');
+   1:S:=T3('Commenter les lignes','Comment lines','Zeilen auskommentieren');
+   2:S:=T3('D'#130'commenter les lignes','Uncomment lines','Kommentar entfernen');
+  End;
+  12:Case Y of
+   0:S:=T3('Supprimer les blancs en fin de ligne','Trim trailing space','Leerzeichen am Ende entfernen');
+   1:S:=T3('Supprimer les blancs en d'#130'but de ligne','Trim leading space','Leerzeichen am Anfang entfernen');
+   2:S:=T3('Supprimer les blancs au d'#130'but et '#133' la fin','Trim leading and trailing','Leerzeichen vorn und hinten entfernen');
+   4:S:=T3('Tabulations en espaces','TAB to space','Tabulatoren in Leerzeichen');
+   5:S:=T3('Espaces en tabulations (d'#130'but)','Space to TAB (leading)','Leerzeichen in Tabs (Anfang)');
+   6:S:=T3('Espaces en tabulations (tout)','Space to TAB (all)','Leerzeichen in Tabs (alle)');
+  End;
+ End;
+ SubItemName:=S;
+End;
+
 Function ItemName(M,Y:LongInt):String;
 Var
  S:String;
@@ -1382,8 +1605,25 @@ Begin
    _Germany:S:=SubMenuHelpGermany[Y];
    Else S:=SubMenuHelp[Y];
   End;
+  Else S:=SubItemName(M,Y);
  End;
  ItemName:=S;
+End;
+
+{ sous-menu ouvert par l'article Y du menu M (0 : aucun) }
+Function SubOf(M,Y:LongInt):LongInt;Begin
+ SubOf:=0;
+ If M=2 Then Begin
+  Case Y of
+   10:SubOf:=7;
+   11:SubOf:=8;
+   12:SubOf:=9;
+   13:SubOf:=11;
+   14:SubOf:=12;
+  End;
+ End
+  Else
+ If(M=9)and(Y=15)Then SubOf:=10;
 End;
 
 Function ItemKey(M,Y:LongInt):String;
@@ -1391,32 +1631,35 @@ Var
  S:String;
 Begin
  S:='';
- If M=2 Then Begin
-  Case Language of
-   _English:Case Y of
-    0:S:='Shift+Del';
-    1:S:='Ctrl+Ins';
-    2:S:='Shift+Ins';
-    3:S:='Del';
-   End;
-   _Germany:Case Y of
-    0:S:='Umschalt+Entf';
-    1:S:='Strg+Einfg';
-    2:S:='Umschalt+Einfg';
-    3:S:='Entf';
-   End;
-   Else Case Y of
-    0:S:='Maj+Suppr';
-    1:S:='Ctrl+Inser';
-    2:S:='Maj+Inser';
-    3:S:='Suppr';
-   End;
+ Case M of
+  2:Case Y of
+   0:S:=T3('Ctrl+Z','Ctrl+Z','Strg+Z');
+   2:S:=T3('Maj+Suppr','Shift+Del','Umschalt+Entf');
+   3:S:=T3('Ctrl+Inser','Ctrl+Ins','Strg+Einfg');
+   4:S:=T3('Maj+Inser','Shift+Ins','Umschalt+Einfg');
+   5:S:=T3('Suppr','Del','Entf');
+   7:S:=T3('Ctrl+A','Ctrl+A','Strg+A');
+   8:S:='F5';
   End;
- End
-  Else
- If(M=3)and(Y=1)Then S:='F3' Else
- If(M=4)and(Y=0)Then S:='F6' Else
- If(M=6)and(Y=0)Then S:='F1';
+  3:If Y=1 Then S:='F3';
+  4:If Y=0 Then S:='F6';
+  6:If Y=0 Then S:='F1';
+  7:Case Y of
+   0:S:='Tab';
+   1:S:=T3('Maj+Tab','Shift+Tab','Umschalt+Tab');
+  End;
+  8:Case Y of
+   0:S:=T3('Ctrl+Maj+U','Ctrl+Shift+U','Strg+Umsch+U');
+   1:S:=T3('Ctrl+U','Ctrl+U','Strg+U');
+  End;
+  9:Case Y of
+   0:S:=T3('Ctrl+D','Ctrl+D','Strg+D');
+   4:S:=T3('Ctrl+J','Ctrl+J','Strg+J');
+   5:S:=T3('Ctrl+Maj+Haut','Ctrl+Shift+Up','Strg+Umsch+Auf');
+   6:S:=T3('Ctrl+Maj+Bas','Ctrl+Shift+Down','Strg+Umsch+Ab');
+  End;
+  11:If Y=0 Then S:=T3('Ctrl+Q','Ctrl+Q','Strg+Q');
+ End;
  ItemKey:=S;
 End;
 
@@ -1424,11 +1667,18 @@ Function HasSel:Boolean;Begin
  HasSel:=SelOn and((SelL<>V[Act].Line)or(SelC<>V[Act].Col));
 End;
 
+{ lignes et colonnes du bloc (L1 <= L2, C1 <= C2 ; demande 280) }
+Procedure BlkBounds(Var L1,L2,C1,C2:LongInt);Begin
+ L1:=MinL(BkL1,BkL2);L2:=MaxL(BkL1,BkL2);
+ C1:=MinL(BkC1,BkC2);C2:=MaxL(BkC1,BkC2);
+End;
+
 Function ItemEnabled(M,Y:LongInt):Boolean;Begin
  ItemEnabled:=True;
  If ItemName(M,Y)=''Then ItemEnabled:=False Else
- If(M=2)and(Y in[0,1,3])Then ItemEnabled:=HasSel Else
- If(M=2)and(Y=2)Then ItemEnabled:=KTaskCtl(141,0,0,0)>0 Else
+ If(M=2)and(Y=0)Then ItemEnabled:=UOk Else
+ If(M=2)and(Y in[2,3,5])Then ItemEnabled:=HasSel or BlkOn Else
+ If(M=2)and(Y=4)Then ItemEnabled:=KTaskCtl(141,0,0,0)>0 Else
  If(M=3)and(Y=1)Then ItemEnabled:=FindStr<>'' Else
  If(M=4)and(Y=0)Then ItemEnabled:=(Not Split)and(TxtRows>=7) Else
  If(M=4)and(Y in[1,2])Then ItemEnabled:=Split;
@@ -1474,6 +1724,7 @@ Begin
  For Y:=0 to YMenuMax[M]do Begin
   L:=Length(ItemName(M,Y))+2;
   If ItemKey(M,Y)<>''Then L:=L+Length(ItemKey(M,Y))+3;
+  If SubOf(M,Y)>0 Then L:=L+3;
   If L>W Then W:=L;
  End;
  MenuInnerW:=W;
@@ -1505,38 +1756,44 @@ Begin
  End;
 End;
 
-Procedure SubMenuItem(M,Y,Sel:LongInt);
+{ article Y du menu M dans la boite dont le coin haut gauche est (X, Y0)
+  (Sel : article en surbrillance, -1 aucun) ; un article qui ouvre un
+  sous-menu finit par une fleche }
+Procedure MenuItemAt(M,Y,Sel,X,Y0:LongInt);
 Var
- X,W,P:LongInt;
+ W,P,R:LongInt;
  S,Key:String;
  A:Byte;
  En:Boolean;
 Begin
- X:=MenuBoxX(M);W:=MenuInnerW(M);
+ W:=MenuInnerW(M);R:=Y0+1+Y;
  S:=ItemName(M,Y);
  If S=''Then Begin
-  PutC(X,2+Y,BoxCh(6),$70);
-  PutS(X+1,2+Y,DuplicateString(BoxCh(0),W),$70);
-  PutC(X+W+1,2+Y,BoxCh(7),$70);
+  PutC(X,R,BoxCh(6),$70);
+  PutS(X+1,R,DuplicateString(BoxCh(0),W),$70);
+  PutC(X+W+1,R,BoxCh(7),$70);
   Exit;
  End;
  En:=ItemEnabled(M,Y);
  If Y=Sel Then A:=$0F Else If En Then A:=$70 Else A:=$78;
  Key:=ItemKey(M,Y);
- PutS(X+1,2+Y,' '+PadRight(S,W-1),A);
- If Key<>''Then PutS(X+W-Length(Key),2+Y,Key,A);
+ PutS(X+1,R,' '+PadRight(S,W-1),A);
+ If Key<>''Then PutS(X+W-Length(Key),R,Key,A);
+ If SubOf(M,Y)>0 Then Begin
+  If ShowASCII128 Then PutC(X+W-1,R,'>',A)Else PutC(X+W-1,R,#16,A);
+ End;
  P:=HotPos(M,Y);
- If En and(P>0)and(Y<>Sel)Then PutC(X+1+P,2+Y,S[P],$7F);
+ If En and(P>0)and(Y<>Sel)Then PutC(X+1+P,R,S[P],$7F);
 End;
 
-Procedure ShowSubMenu(M,Sel:LongInt);
+Procedure MenuBoxAt(M,Sel,X,Y0:LongInt);
 Var
- X,W,Y:LongInt;
+ W,Y:LongInt;
 Begin
- X:=MenuBoxX(M);W:=MenuInnerW(M);
- Box(X,1,X+W+1,3+YMenuMax[M],$70);
- FrameEmpty(X,1,X+W+1,3+YMenuMax[M],$70);
- For Y:=0 to YMenuMax[M]do SubMenuItem(M,Y,Sel);
+ W:=MenuInnerW(M);
+ Box(X,Y0,X+W+1,Y0+2+YMenuMax[M],$70);
+ FrameEmpty(X,Y0,X+W+1,Y0+2+YMenuMax[M],$70);
+ For Y:=0 to YMenuMax[M]do MenuItemAt(M,Y,Sel,X,Y0);
 End;
 
 Function MenuAtX(X:LongInt):LongInt;
@@ -1579,104 +1836,202 @@ Begin
  NextItem:=Y;
 End;
 
-{ menu ouvert : rend le code de la commande (menu * 100 + article) ou 0 }
-Function RunMenu(M:LongInt):LongInt;
+{ menus ouverts (MnDep + 1 niveaux) : niveau 0 le menu de la barre,
+  niveaux suivants les sous-menus en cascade ; menu, article choisi
+  (-1 : aucun), colonne et ligne du coin haut gauche de chaque boite }
 Var
- Y,R,K,X0,W:LongInt;
- Done:Boolean;
+ MnM,MnY,MnX,MnT:Array[0..3]of LongInt;
+ MnDep:LongInt;
+
+{ place la boite du niveau L : sous son titre (niveau 0), sinon a droite
+  de la boite du niveau precedent (a gauche s'il n'y a pas la place), le
+  premier article en face de l'article qui l'ouvre, sans passer sous la
+  ligne d'etat }
+{ position (colonne X du cadre, ligne T du cadre) du sous-menu M ouvert
+  par l'article PY du menu PM place en PX, PT : a droite du menu parent,
+  sinon a gauche, sinon contre le bord ; premier article en face de
+  l'article parent, sans depasser le bas de l'ecran }
+Procedure MenuPos(M,PM,PX,PT,PY:LongInt;Var X,T:LongInt);
+Var
+ W,WP,R:LongInt;
+Begin
+ W:=MenuInnerW(M);WP:=MenuInnerW(PM);
+ X:=PX+WP+2;
+ If X+W+1>ScrW-1 Then X:=PX-W-2;
+ If X<0 Then X:=ScrW-W-2;
+ If X<0 Then X:=0;
+ T:=PT+PY;
+ If T+YMenuMax[M]+2>ScrH-2 Then T:=ScrH-4-YMenuMax[M];
+ If T<1 Then T:=1;
+ { sous-menu par-dessus son menu parent (ecran trop etroit) : l'article
+   parent reste visible, le sous-menu va au-dessus ou au-dessous de lui
+   s'il y a la place }
+ R:=PT+1+PY;
+ If(X<PX+WP+2)and(X+W+2>PX)and(R>=T)and(R<=T+YMenuMax[M]+2)Then Begin
+  If R-YMenuMax[M]-3>=1 Then T:=R-YMenuMax[M]-3 Else
+  If R+1+YMenuMax[M]+2<=ScrH-2 Then T:=R+1;
+ End;
+End;
+
+Procedure MenuPlace(L:LongInt);Begin
+ If L=0 Then Begin
+  MnX[0]:=MenuBoxX(MnM[0]);MnT[0]:=1;
+  Exit;
+ End;
+ MenuPos(MnM[L],MnM[L-1],MnX[L-1],MnT[L-1],MnY[L-1],MnX[L],MnT[L]);
+End;
+
+Procedure MenuOpenSub(L:LongInt);Begin
+ If(L>=3)or(MnY[L]<0)or(SubOf(MnM[L],MnY[L])=0)Then Exit;
+ MnDep:=L+1;
+ MnM[MnDep]:=SubOf(MnM[L],MnY[L]);
+ MnY[MnDep]:=-1;
+ MenuPlace(MnDep);
+End;
+
+{ boite de menu sous la cellule (X, Y) : rend son niveau (-1 : aucune) ;
+  It : article sous la cellule (-2 : cadre ou separateur) }
+Function MenuHit(X,Y:LongInt;Var It:LongInt):LongInt;
+Var
+ L,W,M:LongInt;
+Begin
+ MenuHit:=-1;It:=-2;
+ For L:=MnDep downto 0 do Begin
+  M:=MnM[L];W:=MenuInnerW(M);
+  If(X>=MnX[L])and(X<=MnX[L]+W+1)and(Y>=MnT[L])and(Y<=MnT[L]+2+YMenuMax[M])Then Begin
+   MenuHit:=L;
+   If(X>MnX[L])and(X<=MnX[L]+W)and(Y>MnT[L])and(Y<=MnT[L]+1+YMenuMax[M])Then
+    If ItemName(M,Y-MnT[L]-1)<>''Then It:=Y-MnT[L]-1;
+   Exit;
+  End;
+ End;
+End;
+
+{ menu ouvert : rend le code de la commande (menu * 100 + article) ou 0 ;
+  ByMouse : ouvert par un clic (aucun article choisi avant le survol) }
+Function RunMenu(M:LongInt;ByMouse:Boolean):LongInt;
+Var
+ R,K,L,It,Tl:LongInt;
+ Done,Dragged,OldHover:Boolean;
  C:Char;
 Begin
- R:=0;Done:=False;
- Y:=0;
+ R:=0;Done:=False;Dragged:=False;
+ MnDep:=0;MnM[0]:=M;
+ If ByMouse Then MnY[0]:=-1 Else MnY[0]:=0;
+ MenuPlace(0);
+ OldHover:=WantHover;WantHover:=True;HovX:=-1;HovY:=-1;
  PushScr;
  Repeat
   TopScr;
-  ShowMenu(M);
-  ShowSubMenu(M,Y);
+  ShowMenu(MnM[0]);
+  For L:=0 to MnDep do MenuBoxAt(MnM[L],MnY[L],MnX[L],MnT[L]);
   CurOn:=False;
   WaitEvent;
+  L:=MnDep;
   If EvType=1 Then Begin
    If EvCh=0 Then Begin
     C:=#0;
     If KAlt Then C:=AltLetter;
     If(C<>#0)and(MenuByLetter(C)>0)Then Begin
-     M:=MenuByLetter(C);Y:=0;
+     MnDep:=0;MnM[0]:=MenuByLetter(C);MnY[0]:=0;MenuPlace(0);
     End
      Else
     Case EvSc of
      kAltAlone,kF10:Done:=True;
-     kLeft:Begin
-      If M>1 Then Dec(M)Else M:=6;
-      Y:=0;
+     kLeft:If L>0 Then Dec(MnDep)Else Begin
+      If MnM[0]>1 Then Dec(MnM[0])Else MnM[0]:=6;
+      MnY[0]:=0;MenuPlace(0);
      End;
-     kRight:Begin
-      If M<6 Then Inc(M)Else M:=1;
-      Y:=0;
+     kRight:If(MnY[L]>=0)and(SubOf(MnM[L],MnY[L])>0)Then Begin
+      MenuOpenSub(L);
+      MnY[MnDep]:=NextItem(MnM[MnDep],-1,1);
+     End
+      Else
+     Begin
+      MnDep:=0;
+      If MnM[0]<6 Then Inc(MnM[0])Else MnM[0]:=1;
+      MnY[0]:=0;MenuPlace(0);
      End;
-     kUp:Y:=NextItem(M,Y,-1);
-     kDown:Y:=NextItem(M,Y,1);
-     kHome:Y:=0;
-     kEnd:Y:=YMenuMax[M];
+     kUp:MnY[L]:=NextItem(MnM[L],MnY[L],-1);
+     kDown:MnY[L]:=NextItem(MnM[L],MnY[L],1);
+     kHome:MnY[L]:=NextItem(MnM[L],-1,1);
+     kEnd:MnY[L]:=NextItem(MnM[L],YMenuMax[MnM[L]]+1,-1);
      kCheck:Done:=True;
     End;
    End
     Else
    Case EvCh of
-    27:Done:=True;
-    13:If ItemEnabled(M,Y)Then Begin
-     R:=M*100+Y;Done:=True;
-    End
-     Else
-    Beep;
+    27:If L>0 Then Dec(MnDep)Else Done:=True;
+    13:If MnY[L]>=0 Then Begin
+     If SubOf(MnM[L],MnY[L])>0 Then Begin
+      MenuOpenSub(L);
+      MnY[MnDep]:=NextItem(MnM[MnDep],-1,1);
+     End
+      Else
+     If ItemEnabled(MnM[L],MnY[L])Then Begin
+      R:=MnM[L]*100+MnY[L];Done:=True;
+     End
+      Else
+     Beep;
+    End;
     Else Begin
+     { lettre en surbrillance d'un article du menu le plus a droite }
      C:=UpC(Chr(EvCh));
-     For K:=0 to YMenuMax[M]do Begin
-      If(HotPos(M,K)>0)and(UpC(ItemName(M,K)[HotPos(M,K)])=C)and ItemEnabled(M,K)Then Begin
-       R:=M*100+K;Done:=True;
+     For K:=0 to YMenuMax[MnM[L]]do Begin
+      If(Not Done)and(MnDep=L)and(HotPos(MnM[L],K)>0)and ItemEnabled(MnM[L],K)Then
+      If UpC(ItemName(MnM[L],K)[HotPos(MnM[L],K)])=C Then Begin
+       MnY[L]:=K;
+       If SubOf(MnM[L],K)>0 Then Begin
+        MenuOpenSub(L);
+        MnY[MnDep]:=NextItem(MnM[MnDep],-1,1);
+       End
+        Else
+       Begin
+        R:=MnM[L]*100+K;Done:=True;
+       End;
       End;
      End;
     End;
    End;
   End
    Else
-  If(EvType=2)and(EvMk in[1,2,3,6])Then Begin
-   { souris : clic sur un titre (ouvre ce menu, ferme le menu ouvert),
-     glisser bouton enfonce sur la barre (change de menu) et dans le
-     menu (article en surbrillance), relacher sur un article le choisit ;
-     un clic hors du menu le ferme }
-   X0:=MenuBoxX(M);W:=MenuInnerW(M);
-   If EvMy=0 Then Begin
-    If MenuAtX(EvMx)>0 Then Begin
-     If EvMk in[1,6]Then Begin
-      If MenuAtX(EvMx)=M Then Done:=True
-       Else
-      Begin
-       M:=MenuAtX(EvMx);Y:=0;
-      End;
-     End
-      Else
-     If(EvMk=2)and(MenuAtX(EvMx)<>M)Then Begin
-      M:=MenuAtX(EvMx);Y:=0;
-     End;
-    End
-     Else
-    If EvMk in[1,6]Then Done:=True;
-   End
-    Else
-   If(EvMx>X0)and(EvMx<X0+W+1)and(EvMy>=2)and(EvMy<=2+YMenuMax[M])Then Begin
-    If ItemName(M,EvMy-2)<>''Then Y:=EvMy-2;
-    If(EvMk=3)and ItemEnabled(M,Y)and(ItemName(M,EvMy-2)<>'')Then Begin
-     R:=M*100+Y;Done:=True;
+  If(EvType=2)and(EvMk in[1,2,3,6,8])Then Begin
+   { souris (demande 290) : le survol ou le glisser met l'article sous le
+     pointeur en surbrillance et ouvre son sous-menu ; sur la barre, il
+     ouvre le menu du titre ; relacher sur un article le choisit ; un
+     clic sur le titre du menu ouvert ou hors des menus les ferme, comme
+     un relachement hors des menus apres un glisser }
+   If EvMk=2 Then Dragged:=True;
+   If EvMk in[1,6]Then Dragged:=False;
+   Tl:=0;
+   If EvMy=0 Then Tl:=MenuAtX(EvMx);
+   L:=MenuHit(EvMx,EvMy,It);
+   If Tl>0 Then Begin
+    If(EvMk in[1,6])and(Tl=MnM[0])Then Done:=True Else
+    If(Tl<>MnM[0])and(EvMk<>3)Then Begin
+     MnDep:=0;MnM[0]:=Tl;MnY[0]:=-1;MenuPlace(0);
     End;
    End
     Else
-   If(EvMx>=X0)and(EvMx<=X0+W+1)and(EvMy>=1)and(EvMy<=3+YMenuMax[M])Then Begin
-    { cadre du menu : rien }
+   If L>=0 Then Begin
+    If It>=0 Then Begin
+     If Not((L<MnDep)and(It=MnY[L]))Then MnDep:=L;
+     MnY[L]:=It;
+     If SubOf(MnM[L],It)>0 Then Begin
+      If MnDep=L Then MenuOpenSub(L);
+     End
+      Else
+     If(EvMk=3)and ItemEnabled(MnM[L],It)Then Begin
+      R:=MnM[L]*100+It;Done:=True;
+     End;
+    End;
    End
     Else
-   If EvMk in[1,6]Then Done:=True;
+   If EvMk in[1,6]Then Done:=True Else
+   If(EvMk=3)and Dragged Then Done:=True;
   End;
  Until Done;
+ WantHover:=OldHover;
  PopScr;
  RunMenu:=R;
 End;
@@ -2169,27 +2524,37 @@ End;
 
 Procedure DrawPane(N:LongInt);
 Var
- R,X,Y,L,C,B,WT,L1,C1,L2,C2,Len:LongInt;
- Sel,InS:Boolean;
- S:String;
+ R,X,Y,L,C,B,WT,L1,C1,L2,C2,Len,BL1,BL2,BC1,BC2:LongInt;
+ Sel,InS,Blk:Boolean;
+ Q:PLine;
  A,SA:Byte;
  Ch:Char;
 Begin
  WT:=ScrW-2;
  Sel:=(N=Act)and HasSel;
  If Sel Then SelNorm(L1,C1,L2,C2);
+ { bloc (demande 280) : rectangle en video inverse ; un bloc de largeur
+   nulle montre sa colonne }
+ Blk:=(N=Act)and BlkOn;
+ If Blk Then Begin
+  BlkBounds(BL1,BL2,BC1,BC2);
+  If BC1=BC2 Then Inc(BC2);
+ End;
  SA:=SelAttr;
  For R:=0 to V[N].H-1 do Begin
   Y:=V[N].Y0+R;
   L:=V[N].Top+R;
   PutC(0,Y,BoxCh(1),TxtAttr);
   PutC(ScrW-1,Y,BoxCh(1),TxtAttr);
-  If L<NLines Then S:=GetLn(L)Else S:='';
-  Len:=Length(S);
+  { la ligne est lue sur place (demande 292 : plus de copie par GetLn) }
+  Q:=Nil;
+  If L<NLines Then Q:=Lines^[L];
+  Len:=0;
+  If Q<>Nil Then Len:=Ord(Q^[0]);
   B:=Y*ScrW+1;
   For X:=0 to WT-1 do Begin
    C:=V[N].Left+X;
-   If C<Len Then Ch:=S[C+1]Else Ch:=' ';
+   If C<Len Then Ch:=Q^[C+1]Else Ch:=' ';
    A:=TxtAttr;
    If Sel and(L<NLines)and(L>=L1)and(L<=L2)Then Begin
     If L1=L2 Then InS:=(C>=C1)and(C<C2) Else
@@ -2197,6 +2562,7 @@ Begin
     If L=L2 Then InS:=C<C2 Else InS:=True;
     If InS Then A:=SA;
    End;
+   If Blk and(L>=BL1)and(L<=BL2)and(C>=BC1)and(C<BC2)Then A:=SA;
    Scr[B+X]:=Ord(Ch)or(A shl 8);
   End;
  End;
@@ -2207,7 +2573,7 @@ End;
 
 Procedure DrawStatus;
 Var
- Y:LongInt;
+ Y,L1,L2,C1,C2:LongInt;
  S:String;
 Begin
  Y:=ScrH-1;
@@ -2216,6 +2582,11 @@ Begin
   PutS(1,Y,StatusMsg,$70);
   Exit;
  End;
+ If BlkOn Then Begin
+  BlkBounds(L1,L2,C1,C2);
+  PutS(1,Y,T('Bloc ','Block ')+IStr(L2-L1+1)+'x'+IStr(C2-C1),$70);
+ End
+  Else
  PutS(1,Y,T('F1=Aide','F1=Help'),$70);
  S:=T('Mode : ','Mode : ');
  If InsMode Then S:=S+T('Insertion','Insert')Else S:=S+T(#144'crasement','Overwrite');
@@ -2276,36 +2647,196 @@ Procedure SetModified;Begin
 End;
 
 { ==================================================================== }
+{ Annuler (demande 291) : copie de la region touchee par l'operation   }
+{ ==================================================================== }
+
+{ copie de la ligne J (Nil pour une ligne vide) }
+Function DupLine(J:LongInt):PLine;Register;
+Var
+ P:PLine;
+Begin
+ DupLine:=Nil;
+ If(J<0)or(J>=NLines)Then Exit;
+ If Lines^[J]=Nil Then Exit;
+ GetMem(P,Ord(Lines^[J]^[0])+1);
+ Move(Lines^[J]^,P^,Ord(Lines^[J]^[0])+1);
+ DupLine:=P;
+End;
+
+{ libere les N lignes du tableau P et le tableau }
+Procedure FreeLines(P:PLineArr;N:LongInt);
+Var
+ K:LongInt;
+Begin
+ If P=Nil Then Exit;
+ For K:=0 to N-1 do If P^[K]<>Nil Then FreeMem(P^[K],Ord(P^[K]^[0])+1);
+ FreeMem(P,MaxL(1,N)*4);
+End;
+
+{ les lignes A..A+OldN-1 du texte sont remplacees par les NewN lignes
+  de Src (pointeurs recopies, rien n'est libere) ; le texte garde au
+  moins une ligne }
+Procedure SpliceLines(A,OldN:LongInt;Src:PLineArr;NewN:LongInt);
+Var
+ K,NN,D:LongInt;
+Begin
+ NN:=NLines-OldN+NewN;
+ DocGrow(NN+1);
+ D:=NewN-OldN;
+ If D>0 Then Begin
+  For K:=NLines-1 downto A+OldN do Lines^[K+D]:=Lines^[K];
+ End
+  Else
+ If D<0 Then Begin
+  For K:=A+OldN to NLines-1 do Lines^[K+D]:=Lines^[K];
+ End;
+ For K:=0 to NewN-1 do Lines^[A+K]:=Src^[K];
+ NLines:=NN;
+ If NLines<=0 Then Begin
+  NLines:=1;
+  Lines^[0]:=Nil;
+ End;
+End;
+
+Procedure UFree;Begin
+ If USave<>Nil Then FreeLines(USave,USaveN);
+ USave:=Nil;USaveN:=0;UOk:=False;UTyping:=False;
+End;
+
+Procedure SnapDo(A,B:LongInt);
+Var
+ K:LongInt;
+Begin
+ UFree;
+ If A>NLines-1 Then A:=NLines-1;
+ If A<0 Then A:=0;
+ If B>NLines-1 Then B:=NLines-1;
+ If B<A Then B:=A;
+ USaveN:=B-A+1;
+ GetMem(USave,USaveN*4);
+ For K:=0 to USaveN-1 do USave^[K]:=DupLine(A+K);
+ UA:=A;UBaseN:=NLines;
+ UCurL:=V[Act].Line;UCurC:=V[Act].Col;
+ UOk:=True;
+End;
+
+{ avant une operation qui change les lignes A..B (et peut en ajouter ou
+  en enlever juste apres) : la premiere copie d'une commande compte }
+Procedure Snap(A,B:LongInt);Begin
+ If CmdSnapped Then Exit;
+ CmdSnapped:=True;
+ SnapDo(A,B);
+ UTyping:=False;
+End;
+
+{ frappe sur la ligne L : groupee avec la frappe precedente sur la meme
+  ligne (un seul Annuler defait le mot tape) }
+Procedure SnapType(L:LongInt);Begin
+ If CmdSnapped Then Exit;
+ CmdSnapped:=True;
+ If UTyping and UOk and(UA=L)and(USaveN=1)and(NLines=UBaseN)Then Exit;
+ SnapDo(L,L);
+ UTyping:=True;
+End;
+
+{ Annuler : la region et sa copie sont echangees (un second Annuler
+  retablit), le curseur revient ou il etait }
+Procedure DoUndo;
+Var
+ R,S,K,NB:LongInt;
+ T:PLineArr;
+Begin
+ If Not UOk Then Begin
+  Beep;
+  Exit;
+ End;
+ S:=USaveN;
+ R:=USaveN+NLines-UBaseN;
+ If UA+R>NLines Then R:=NLines-UA;
+ If R<0 Then R:=0;
+ GetMem(T,MaxL(1,R)*4);
+ For K:=0 to R-1 do T^[K]:=Lines^[UA+K];
+ SpliceLines(UA,R,USave,S);
+ FreeMem(USave,MaxL(1,S)*4);
+ USave:=T;USaveN:=R;
+ UBaseN:=NLines+R-S;
+ K:=V[Act].Line;NB:=V[Act].Col;
+ V[Act].Line:=MinL(UCurL,NLines-1);V[Act].Col:=UCurC;
+ UCurL:=K;UCurC:=NB;
+ SelOn:=False;BlkOn:=False;UTyping:=False;
+ Modified:=True;
+ ClampOther;
+End;
+
+{ les lignes A..A+OldN-1 deviennent les NewN lignes de NL (qui
+  appartiennent ensuite au texte ; le tableau NL est libere) }
+Procedure ReplaceLines(A,OldN:LongInt;NL:PLineArr;NewN,NLCap:LongInt);
+Var
+ K:LongInt;
+Begin
+ If Not CmdSnapped Then Begin
+  { la copie pour Annuler est faite des lignes enlevees elles-memes
+    (demande 292 : ni copie ni liberation de chaque ligne) }
+  CmdSnapped:=True;
+  UFree;
+  GetMem(USave,MaxL(1,OldN)*4);
+  For K:=0 to OldN-1 do Begin
+   USave^[K]:=Lines^[A+K];Lines^[A+K]:=Nil;
+  End;
+  USaveN:=OldN;UA:=A;UBaseN:=NLines;
+  UCurL:=V[Act].Line;UCurC:=V[Act].Col;
+  UOk:=True;
+ End
+  Else
+ For K:=A to A+OldN-1 do FreeLn(K);
+ SpliceLines(A,OldN,NL,NewN);
+ FreeMem(NL,MaxL(1,NLCap)*4);
+ SetModified;
+End;
+
+{ ==================================================================== }
 { Fichiers                                                             }
 { ==================================================================== }
 
 Procedure LoadText(Name:String;Var Ok:Boolean);
 Var
  F:File;
- N,J,K,Loaded:LongInt;
+ N,J,K,Loaded,HIn:LongInt;
  S:String;
  C:Char;
- LastCR,HasCR,HasLF,Done,Cut:Boolean;
+ LastCR,HasCR,HasLF,Done,Cut,StdIn:Boolean;
+ SL:LongInt;   { longueur de S (demande 292 : S[SL] au lieu de S:=S+C) }
 
  Procedure AddLine;Begin
+  S[0]:=Chr(SL);
   If Loaded=0 Then SetLn(0,S)Else AppendLn(S);
   Inc(Loaded);
-  S:='';
+  SL:=0;
  End;
 
 Begin
  Ok:=False;
  DocClear;
  LongCut:=0;UnixEOL:=False;
- If Not FileExists(Name)Then Exit;
- FileMode:=0;
- Assign(F,Name);
- Reset(F,1);
- FileMode:=2;
- If IOResult<>0 Then Exit;
- S:='';Loaded:=0;LastCR:=False;HasCR:=False;HasLF:=False;Done:=False;Cut:=False;
+ { nom vide : l'entree standard redirigee (HISTORY | EDIT, demande 293) }
+ StdIn:=Name='';
+ If StdIn Then HIn:=GetStdHandle(-10)
+  Else
+ Begin
+  If Not FileExists(Name)Then Exit;
+  FileMode:=0;
+  Assign(F,Name);
+  Reset(F,1);
+  FileMode:=2;
+  If IOResult<>0 Then Exit;
+ End;
+ S:='';SL:=0;Loaded:=0;LastCR:=False;HasCR:=False;HasLF:=False;Done:=False;Cut:=False;
  Repeat
   N:=0;
+  If StdIn Then Begin
+   If ReadFile(HIn,LongInt(@IOBuf),SizeOf(IOBuf),LongInt(@N),0)=0 Then N:=0;
+  End
+   Else
   BlockRead(F,IOBuf,SizeOf(IOBuf),N);
   If(IOResult<>0)or(N<=0)Then Done:=True;
   J:=0;
@@ -2330,36 +2861,36 @@ Begin
      Else
     If C=#0 Then Begin
      { #0 : les chaines d'OS2PC s'arretent au premier #0 }
-     If Length(S)>=MaxLineLen Then Begin
+     If SL>=MaxLineLen Then Begin
       AddLine;
       If Not Cut Then Inc(LongCut);
       Cut:=True;
      End;
-     S:=S+' ';
+     Inc(SL);S[SL]:=' ';
     End
      Else
     If C=#9 Then Begin
-     K:=TabSize-(Length(S)mod TabSize);
-     While(K>0)and(Length(S)<MaxLineLen)do Begin
-      S:=S+' ';Dec(K);
+     K:=TabSize-(SL mod TabSize);
+     While(K>0)and(SL<MaxLineLen)do Begin
+      Inc(SL);S[SL]:=' ';Dec(K);
      End;
     End
      Else
     Begin
-     If Length(S)>=MaxLineLen Then Begin
+     If SL>=MaxLineLen Then Begin
       AddLine;
       If Not Cut Then Inc(LongCut);
       Cut:=True;
      End;
-     S:=S+C;
+     Inc(SL);S[SL]:=C;
     End;
    End;
    Inc(J);
   End;
  Until Done;
- Close(F);
+ If Not StdIn Then Close(F);
  If IOResult<>0 Then;
- If S<>''Then AddLine;
+ If SL>0 Then AddLine;
  UnixEOL:=HasLF and Not HasCR;
  Ok:=True;
 End;
@@ -2447,11 +2978,18 @@ Begin
   Exit;
  End;
  SelNorm(L1,C1,L2,C2);
+ Snap(L1,L2);
  S1:=GetLn(L1);S2:=GetLn(L2);
  S1:=Copy(S1,1,C1);
  If C2<Length(S2)Then S1:=S1+Copy(S2,C2+1,255);
  SetLn(L1,S1);
- For J:=L2 downto L1+1 do DelLn(J);
+ { lignes L1+1 a L2 enlevees d'un coup (demande 292 : une boucle DelLn
+   deplacait la fin du texte a chaque ligne) }
+ For J:=L1+1 to L2 do FreeLn(J);
+ If L2>L1 Then Begin
+  For J:=L2+1 to NLines-1 do Lines^[J-(L2-L1)]:=Lines^[J];
+  NLines:=NLines-(L2-L1);
+ End;
  V[Act].Line:=L1;V[Act].Col:=C1;
  SelOn:=False;
  SetModified;
@@ -2485,6 +3023,7 @@ Begin
  If HasSel Then DeleteSel;
  SelOn:=False;
  L:=V[Act].Line;
+ Snap(L,L);
  S:=GetLn(L);
  If V[Act].Col>Length(S)Then S:=PadRight(S,V[Act].Col);
  Cur:=Copy(S,1,V[Act].Col);
@@ -2538,6 +3077,229 @@ Begin
 End;
 
 { ==================================================================== }
+{ Selection en bloc (rectangulaire), comme Notepad++ (demande 280)      }
+{ ==================================================================== }
+
+{ Alt+Maj+fleches (et Alt+Maj+Debut, Fin, Pg.Prec, Pg.Suiv) ou
+  Alt+glisser avec la souris choisissent un rectangle de texte : lignes
+  BkL1..BkL2, colonnes BkC1..BkC2 ; la colonne du curseur peut depasser
+  la fin des lignes. Sur le bloc (repris du Bloc-notes, demande 125) :
+   - Copier (Ctrl+C, Ctrl+Inser) : chaque ligne du bloc, suivie de CR LF ;
+   - Couper (Ctrl+X, Maj+Suppr), Suppr, Retour arriere : le rectangle est
+     enleve de chaque ligne ; sur un bloc de largeur nulle (une colonne),
+     Suppr et Retour arriere enlevent un caractere de chaque ligne ;
+   - un caractere tape remplace le rectangle sur chaque ligne (saisie sur
+     plusieurs lignes a la fois ; les lignes trop courtes sont completees
+     par des espaces) ;
+   - Coller (Ctrl+V, Maj+Inser) : un texte copie depuis un bloc est colle
+     en colonne (une ligne du presse-papiers par ligne du texte, a la
+     colonne du bloc ou du curseur), sinon le rectangle est enleve et le
+     texte est colle normalement.
+  Annuler defait chaque operation. Une fleche sans Alt, un clic sans Alt
+  ou Echap quittent le mode bloc. }
+
+{ le curseur suit le coin du curseur du bloc }
+Procedure BlkSync;Begin
+ V[Act].Line:=BkL2;V[Act].Col:=BkC2;
+ SelOn:=False;
+ EnsureVisible;
+End;
+
+Procedure BlkStart;Begin
+ If BlkOn Then Exit;
+ BkL1:=V[Act].Line;BkC1:=V[Act].Col;
+ BkL2:=BkL1;BkC2:=BkC1;
+ SelOn:=False;
+ BlkOn:=True;
+End;
+
+Procedure BlkEnd;Begin
+ BlkOn:=False;MouseBlk:=False;
+End;
+
+{ empreinte d'un texte (reconnaitre au collage un bloc copie) }
+Function BlkHash(B:PBytes;N:LongInt):LongInt;Register;
+Var
+ I,H:LongInt;
+Begin
+ H:=N*7+3;
+ For I:=0 to N-1 do H:=(H*31+Ord(B^[I]))and $3FFFFFFF;
+ BlkHash:=H;
+End;
+
+Procedure BlkCopy;
+Var
+ L1,L2,C1,C2,L,J,N,Sz:LongInt;
+ B:PBytes;
+ S:String;
+Begin
+ If Not BlkOn Then Exit;
+ BlkBounds(L1,L2,C1,C2);
+ Sz:=(L2-L1+1)*(C2-C1+2)+16;
+ GetMem(B,Sz);
+ N:=0;
+ For L:=L1 to L2 do Begin
+  S:=GetLn(L);
+  For J:=C1+1 to MinL(C2,Length(S))do Begin
+   B^[N]:=S[J];Inc(N);
+  End;
+  B^[N]:=#13;B^[N+1]:=#10;N:=N+2;
+ End;
+ B^[N]:=#0;
+ ClipSet(B,N);
+ BlkClipN:=N;BlkClipH:=BlkHash(B,N);
+ FreeMem(B,Sz);
+End;
+
+{ chaque ligne du bloc : Mode 0 enleve le rectangle, 1 le remplace par
+  le caractere Ch, 2 Retour arriere, 3 Suppr (2 et 3 : sur un bloc de
+  largeur nulle seulement, sinon comme 0) }
+Procedure BlkEdit(Mode:LongInt;Ch:Char);
+Var
+ L1,L2,C1,C2,L,A,Z,NC:LongInt;
+ S:String;
+ Full:Boolean;
+Begin
+ If Not BlkOn Then Exit;
+ BlkBounds(L1,L2,C1,C2);
+ If(C1<>C2)and(Mode>=2)Then Mode:=0;
+ If(Mode=2)and(C1=0)Then Exit;
+ Snap(L1,L2);
+ Full:=False;
+ For L:=L1 to L2 do Begin
+  S:=GetLn(L);
+  Case Mode of
+   2:Begin A:=C1-1;Z:=C1;End;
+   3:Begin A:=C1;Z:=C1+1;End;
+   Else Begin A:=C1;Z:=C2;End;
+  End;
+  If A<Length(S)Then Delete(S,A+1,MinL(Z,Length(S))-A);
+  If Mode=1 Then Begin
+   If(Not InsMode)and(C1=C2)and(C1<Length(S))Then S[C1+1]:=Ch Else
+   If Length(S)<MaxLineLen Then Begin
+    If Length(S)<C1 Then S:=PadRight(S,C1);
+    Insert(Ch,S,C1+1);
+   End
+    Else
+   Full:=True;
+  End;
+  SetLn(L,S);
+ End;
+ Case Mode of
+  1:NC:=C1+1;
+  2:NC:=C1-1;
+  Else NC:=C1;
+ End;
+ BkC1:=NC;BkC2:=NC;
+ SetModified;
+ If Full Then Beep;
+ BlkSync;
+End;
+
+{ colle en colonne le texte B (N octets, lignes CR LF) a la colonne du
+  bloc (enleve d'abord) ou du curseur, une ligne par ligne du texte ;
+  des lignes sont ajoutees au bout du texte si besoin }
+Procedure BlkPasteCol(B:PBytes;N:LongInt);
+Var
+ L1,L2,C1,C2,NL,I,L,LastW:LongInt;
+ S,T:String;
+ Full:Boolean;
+Begin
+ If BlkOn Then BlkBounds(L1,L2,C1,C2)
+  Else
+ Begin
+  L1:=V[Act].Line;C1:=V[Act].Col;
+ End;
+ NL:=0;
+ For I:=0 to N-1 do If B^[I]=#10 Then Inc(NL);
+ If(N>0)and(B^[N-1]<>#10)Then Inc(NL);
+ If NL=0 Then Exit;
+ Snap(L1,L1+NL-1);
+ If BlkOn Then BlkEdit(0,' ');
+ BlkEnd;
+ While NLines<L1+NL do AppendLn('');
+ I:=0;L:=L1;LastW:=0;Full:=False;
+ While(I<N)and(L<L1+NL)do Begin
+  T:='';
+  While(I<N)and(B^[I]<>#10)do Begin
+   If(B^[I]<>#13)and(B^[I]<>#0)and(Length(T)<MaxLineLen)Then T:=T+B^[I];
+   Inc(I);
+  End;
+  Inc(I);
+  S:=GetLn(L);
+  If Length(S)<C1 Then S:=PadRight(S,C1);
+  If Length(S)+Length(T)>MaxLineLen Then Begin
+   T:=Copy(T,1,MaxLineLen-Length(S));
+   Full:=True;
+  End;
+  Insert(T,S,C1+1);
+  SetLn(L,S);
+  LastW:=Length(T);
+  Inc(L);
+ End;
+ V[Act].Line:=L-1;V[Act].Col:=C1+LastW;
+ SelOn:=False;
+ SetModified;
+ If Full Then Beep;
+End;
+
+{ Coller : en colonne si le presse-papiers contient le dernier bloc
+  copie, sinon collage normal (apres avoir enleve le bloc) }
+Procedure BlkPaste;
+Var
+ N,M:LongInt;
+ B:PBytes;
+Begin
+ N:=KTaskCtl(141,0,0,0);
+ If N<=0 Then Exit;
+ GetMem(B,N+8);
+ M:=KTaskCtl(141,LongInt(B),N+8,0);
+ If M>N Then M:=N;
+ If(M>0)and(M=BlkClipN)and(BlkHash(B,M)=BlkClipH)Then BlkPasteCol(B,M)
+  Else
+ Begin
+  If BlkOn Then BlkEdit(0,' ');
+  BlkEnd;
+  If M>0 Then InsertText(B,M);
+ End;
+ FreeMem(B,N+8);
+End;
+
+{ Alt+Maj+touche de deplacement : etendre le bloc }
+Procedure BlkKey(Sc:LongInt);Begin
+ BlkStart;
+ Case Sc of
+  kLeft,kAltLeft:If BkC2>0 Then Dec(BkC2);
+  kRight,kAltRight:If BkC2<MaxLineLen Then Inc(BkC2);
+  kUp,kAltUp:If BkL2>0 Then Dec(BkL2);
+  kDown,kAltDown:If BkL2<NLines-1 Then Inc(BkL2);
+  kPgUp,kAltPgUp:BkL2:=MaxL(0,BkL2-(V[Act].H-1));
+  kPgDn,kAltPgDn:BkL2:=MinL(NLines-1,BkL2+(V[Act].H-1));
+  kHome,kAltHome:BkC2:=0;
+  kEnd,kAltEnd:BkC2:=LnLen(BkL2);
+ End;
+ BlkSync;
+End;
+
+{ commandes du menu Edition qui tiennent compte du bloc }
+Procedure DoCopy;Begin
+ If BlkOn Then BlkCopy Else CopySel;
+End;
+
+Procedure DoCut;Begin
+ If BlkOn Then Begin
+  BlkCopy;
+  BlkEdit(0,' ');
+ End
+  Else
+ CutSel;
+End;
+
+Procedure DoClear;Begin
+ If BlkOn Then BlkEdit(3,' ')Else DeleteSel;
+End;
+
+{ ==================================================================== }
 { Edition                                                              }
 { ==================================================================== }
 
@@ -2554,10 +3316,14 @@ Begin
    Beep;
    Exit;
   End;
+  SnapType(V[Act].Line);
   Insert(C,S,V[Act].Col+1);
  End
   Else
- S[V[Act].Col+1]:=C;
+ Begin
+  SnapType(V[Act].Line);
+  S[V[Act].Col+1]:=C;
+ End;
  SetLn(V[Act].Line,S);
  Inc(V[Act].Col);
  SetModified;
@@ -2574,6 +3340,7 @@ Begin
  SelOn:=False;
  S:=GetLn(V[Act].Line);
  If V[Act].Col<Length(S)Then Begin
+  SnapType(V[Act].Line);
   Delete(S,V[Act].Col+1,1);
   SetLn(V[Act].Line,S);
   SetModified;
@@ -2585,6 +3352,7 @@ Begin
    Beep;
    Exit;
   End;
+  Snap(V[Act].Line,V[Act].Line+1);
   S:=PadRight(S,V[Act].Col)+N;
   SetLn(V[Act].Line,S);
   DelLn(V[Act].Line+1);
@@ -2604,6 +3372,7 @@ Begin
  If V[Act].Col>0 Then Begin
   S:=GetLn(V[Act].Line);
   If V[Act].Col<=Length(S)Then Begin
+   SnapType(V[Act].Line);
    Delete(S,V[Act].Col,1);
    SetLn(V[Act].Line,S);
    SetModified;
@@ -2618,6 +3387,7 @@ Begin
    Beep;
    Exit;
   End;
+  Snap(V[Act].Line-1,V[Act].Line);
   SetLn(V[Act].Line-1,P+S);
   DelLn(V[Act].Line);
   Dec(V[Act].Line);
@@ -2633,6 +3403,7 @@ Var
 Begin
  If HasSel Then DeleteSel;
  SelOn:=False;
+ Snap(V[Act].Line,V[Act].Line);
  S:=GetLn(V[Act].Line);
  If V[Act].Col>=Length(S)Then Begin
   Head:=S;Tail:='';
@@ -2677,6 +3448,7 @@ Var
  S:String;
 Begin
  SelOn:=False;
+ Snap(V[Act].Line,V[Act].Line);
  S:=GetLn(V[Act].Line)+#13#10;
  KTaskCtl(140,LongInt(@S[1]),Length(S),0);
  If NLines>1 Then DelLn(V[Act].Line)Else SetLn(0,'');
@@ -2753,6 +3525,929 @@ Begin
 End;
 
 { ==================================================================== }
+{ Outils du menu Edition, repris du Bloc-notes (demande 291)           }
+{ ==================================================================== }
+
+{ Indentation, MAJUSCULE/minuscule, Ligne (et Trier les lignes),
+  Commentaire et Traitement des espacements, avec le meme comportement
+  que le menu Edition du Bloc-notes (APPS/NOTEPAD.PAS). Les operations de
+  lignes portent sur les lignes touchees par la selection (ou par le
+  bloc), ou sur tout le texte sans selection (la ligne courante pour
+  Dupliquer, Deplacer, Indentation et Commentaire) ; la casse porte sur
+  la selection, sur le bloc, ou sur le mot sous le curseur. Les nouvelles
+  lignes sont preparees dans TL puis remplacent la region d'un coup
+  (ReplaceLines) : Annuler defait chaque operation. Une ligne garde au
+  plus 254 caracteres : une operation qui la rallongerait au-dela laisse
+  la ligne telle quelle (bip). }
+
+Var
+ TL:PLineArr;
+ TN,TCap:LongInt;
+ TOver:Boolean;
+ Up850,Lo850:Array[0..255]of Byte;
+ SortMode:LongInt;
+ SortDesc:Boolean;
+ LIx,LTm:PLongArr;  { indices des lignes (tri, doublons) }
+
+{ casse de la page de codes 850 : lettres accentuees comprises }
+Procedure CaseInit;
+Const
+ Pairs:Array[0..31]of Byte=(
+  $87,$80, $81,$9A, $82,$90, $83,$B6, $84,$8E, $85,$B7, $86,$8F, $88,$D2,
+  $89,$D3, $8A,$D4, $8B,$D8, $8C,$D7, $8D,$DE, $91,$92, $93,$E2, $94,$99);
+ Pairs2:Array[0..29]of Byte=(
+  $95,$E3, $96,$EA, $97,$EB, $9B,$9D, $A0,$B5, $A1,$D6, $A2,$E0, $A3,$E9,
+  $A4,$A5, $C6,$C7, $D0,$D1, $E4,$E5, $E7,$E8, $EC,$ED, $00,$00);
+Var
+ K:LongInt;
+Begin
+ For K:=0 to 255 do Begin
+  Up850[K]:=K;Lo850[K]:=K;
+ End;
+ For K:=Ord('a')to Ord('z')do Begin
+  Up850[K]:=K-32;Lo850[K-32]:=K;
+ End;
+ For K:=0 to 15 do Begin
+  Up850[Pairs[K*2]]:=Pairs[K*2+1];Lo850[Pairs[K*2+1]]:=Pairs[K*2];
+ End;
+ For K:=0 to 13 do Begin
+  Up850[Pairs2[K*2]]:=Pairs2[K*2+1];Lo850[Pairs2[K*2+1]]:=Pairs2[K*2];
+ End;
+End;
+
+Function IsLetter(C:LongInt):Boolean;Register;Begin
+ IsLetter:=(Up850[C]<>C)or(Lo850[C]<>C)or(C=$E1)or(C=$98);
+End;
+
+Function IsDigit(C:LongInt):Boolean;Register;Begin
+ IsDigit:=(C>=48)and(C<=57);
+End;
+
+Function IsBlank(C:Char):Boolean;Begin
+ IsBlank:=(C=' ')or(C=#9);
+End;
+
+Procedure NlStart;Begin
+ TN:=0;TCap:=64;TOver:=False;
+ GetMem(TL,TCap*4);
+End;
+
+Procedure NlAddP(P:PLine);
+Var
+ NC,K:LongInt;
+ N:PLineArr;
+Begin
+ If TN>=TCap Then Begin
+  NC:=TCap*2;
+  GetMem(N,NC*4);
+  For K:=0 to TN-1 do N^[K]:=TL^[K];
+  FreeMem(TL,TCap*4);
+  TL:=N;TCap:=NC;
+ End;
+ TL^[TN]:=P;
+ Inc(TN);
+End;
+
+{ ajoute une ligne (coupee a 254 caracteres) }
+Procedure NlAdd(S:String);
+Var
+ P:PLine;
+Begin
+ If Length(S)>MaxLineLen Then Begin
+  S:=Copy(S,1,MaxLineLen);
+  TOver:=True;
+ End;
+ P:=Nil;
+ If Length(S)>0 Then Begin
+  GetMem(P,Length(S)+1);
+  Move(S,P^,Length(S)+1);
+ End;
+ NlAddP(P);
+End;
+
+{ ajoute une copie de la ligne J du texte }
+Procedure NlAddLn(J:LongInt);Begin
+ NlAddP(DupLine(J));
+End;
+
+Procedure NlDrop;
+Var
+ K:LongInt;
+Begin
+ For K:=0 to TN-1 do If TL^[K]<>Nil Then FreeMem(TL^[K],Ord(TL^[K]^[0])+1);
+ FreeMem(TL,TCap*4);
+End;
+
+{ les lignes A..A+N-1 deviennent celles de TL ; False si rien ne change }
+Function NlStore(A,N:LongInt):Boolean;
+Var
+ K:LongInt;
+ Same:Boolean;
+Begin
+ NlStore:=False;
+ If TOver Then Beep;
+ Same:=TN=N;
+ K:=0;
+ While Same and(K<N)do Begin
+  If TL^[K]=Nil Then Same:=Lines^[A+K]=Nil Else
+  If Lines^[A+K]=Nil Then Same:=False Else
+  Same:=TL^[K]^=Lines^[A+K]^;
+  Inc(K);
+ End;
+ If Same Then Begin
+  NlDrop;
+  Exit;
+ End;
+ ReplaceLines(A,N,TL,TN,TCap);
+ NlStore:=True;
+End;
+
+{ region d'une operation : les lignes de la selection (une selection
+  qui finit au debut d'une ligne ne prend pas cette ligne) ou du bloc,
+  sinon tout le texte (Doc) ou la ligne courante }
+Procedure Region(Doc:Boolean;Var A,N:LongInt);
+Var
+ L1,C1,L2,C2:LongInt;
+Begin
+ If BlkOn Then Begin
+  BlkBounds(L1,L2,C1,C2);
+  A:=L1;N:=L2-L1+1;
+ End
+  Else
+ If HasSel Then Begin
+  SelNorm(L1,C1,L2,C2);
+  If(C2=0)and(L2>L1)Then Dec(L2);
+  A:=L1;N:=L2-L1+1;
+ End
+  Else
+ If Doc Then Begin
+  A:=0;N:=NLines;
+ End
+  Else
+ Begin
+  A:=V[Act].Line;N:=1;
+ End;
+End;
+
+{ fin d'une operation : la region reste selectionnee s'il y avait une
+  selection, sinon le curseur va en (NL, NC) }
+Procedure ToolDone(WasSel:Boolean;A,NewN,NL,NC:LongInt);Begin
+ BlkEnd;
+ If WasSel and(NewN>0)Then Begin
+  SelOn:=True;SelL:=A;SelC:=0;
+  V[Act].Line:=MinL(NLines-1,A+NewN-1);
+  V[Act].Col:=LnLen(V[Act].Line);
+  If Not HasSel Then SelOn:=False;
+ End
+  Else
+ Begin
+  SelOn:=False;
+  V[Act].Line:=MaxL(0,MinL(NLines-1,NL));
+  V[Act].Col:=MaxL(0,MinL(MaxLineLen,NC));
+ End;
+ EnsureVisible;
+End;
+
+{ ----- comparaison des lignes (tri, doublons) }
+
+Function LnEq(I,J:LongInt):Boolean;Register;Begin
+ If(Lines^[I]=Nil)or(Lines^[J]=Nil)Then LnEq:=Lines^[I]=Lines^[J]
+                                   Else LnEq:=Lines^[I]^=Lines^[J]^;
+End;
+
+Function LnHash(I:LongInt):LongInt;Register;
+Var
+ K,H:LongInt;
+ P:PLine;
+Begin
+ H:=5381;
+ P:=Lines^[I];
+ If P<>Nil Then
+  For K:=1 to Ord(P^[0])do H:=((H shl 5)xor((H shr 26)and 31)xor Ord(P^[K]))and $7FFFFFFF;
+ LnHash:=H;
+End;
+
+{ nombre en tete de la ligne S (blancs, signe, chiffres, separateur
+  decimal Dc, 0 : entier) ; IP/IL partie entiere sans les zeros de
+  tete, FP/FL decimales sans les zeros de fin ; False : pas de nombre }
+Function NumOf(Var S:String;Dc:LongInt;Var Neg:Boolean;Var IP,IL,FP,FL:LongInt):Boolean;
+Var
+ P,E:LongInt;
+ Ok:Boolean;
+Begin
+ P:=1;E:=Length(S)+1;
+ While(P<E)and IsBlank(S[P])do Inc(P);
+ Neg:=False;
+ If(P<E)and((S[P]='-')or(S[P]='+'))Then Begin
+  Neg:=S[P]='-';
+  Inc(P);
+ End;
+ Ok:=False;
+ While(P<E)and(S[P]='0')do Begin Inc(P);Ok:=True;End;
+ IP:=P;
+ While(P<E)and IsDigit(Ord(S[P]))do Begin Inc(P);Ok:=True;End;
+ IL:=P-IP;
+ FP:=P;FL:=0;
+ If(Dc<>0)and(P+1<E)and(Ord(S[P])=Dc)and IsDigit(Ord(S[P+1]))Then Begin
+  Inc(P);FP:=P;
+  While(P<E)and IsDigit(Ord(S[P]))do Inc(P);
+  FL:=P-FP;
+  While(FL>0)and(S[FP+FL-1]='0')do Dec(FL);
+  Ok:=True;
+ End;
+ If(IL=0)and(FL=0)Then Neg:=False;
+ NumOf:=Ok;
+End;
+
+Function NumCmp(I,J,Dc:LongInt):LongInt;Register;
+Var
+ SI,SJ:String;
+ NI,NJ,OI,OJ:Boolean;
+ IPi,ILi,FPi,FLi,IPj,ILj,FPj,FLj,K,R,A,B:LongInt;
+Begin
+ SI:=GetLn(I);SJ:=GetLn(J);
+ OI:=NumOf(SI,Dc,NI,IPi,ILi,FPi,FLi);
+ OJ:=NumOf(SJ,Dc,NJ,IPj,ILj,FPj,FLj);
+ NumCmp:=0;
+ If Not OI or Not OJ Then Begin
+  { lignes sans nombre : avant les nombres }
+  If OI Then NumCmp:=1 Else If OJ Then NumCmp:=-1;
+  Exit;
+ End;
+ If NI<>NJ Then Begin
+  If NI Then NumCmp:=-1 Else NumCmp:=1;
+  Exit;
+ End;
+ R:=0;
+ If ILi<>ILj Then Begin
+  If ILi<ILj Then R:=-1 Else R:=1;
+ End
+  Else
+ Begin
+  K:=0;
+  While(R=0)and(K<ILi)do Begin
+   If SI[IPi+K]<>SJ[IPj+K]Then Begin
+    If SI[IPi+K]<SJ[IPj+K]Then R:=-1 Else R:=1;
+   End;
+   Inc(K);
+  End;
+  K:=0;
+  While(R=0)and(K<MaxL(FLi,FLj))do Begin
+   If K<FLi Then A:=Ord(SI[FPi+K])Else A:=48;
+   If K<FLj Then B:=Ord(SJ[FPj+K])Else B:=48;
+   If A<B Then R:=-1 Else If A>B Then R:=1;
+   Inc(K);
+  End;
+ End;
+ If NI Then R:=-R;
+ NumCmp:=R;
+End;
+
+Function LineCmp(I,J:LongInt):LongInt;Register;
+Var
+ P,Q:PLine;
+ NI,NJ,N,K,A,B,R:LongInt;
+Begin
+ Case SortMode of
+  2:R:=NumCmp(I,J,0);
+  3:R:=NumCmp(I,J,Ord(','));
+  4:R:=NumCmp(I,J,Ord('.'));
+  Else Begin
+   P:=Lines^[I];Q:=Lines^[J];
+   NI:=0;NJ:=0;
+   If P<>Nil Then NI:=Ord(P^[0]);
+   If Q<>Nil Then NJ:=Ord(Q^[0]);
+   N:=MinL(NI,NJ);
+   R:=0;K:=1;
+   While(R=0)and(K<=N)do Begin
+    A:=Ord(P^[K]);B:=Ord(Q^[K]);
+    If SortMode=1 Then Begin
+     A:=Lo850[A];B:=Lo850[B];
+    End;
+    If A<B Then R:=-1 Else If A>B Then R:=1;
+    Inc(K);
+   End;
+   If R=0 Then Begin
+    If NI<NJ Then R:=-1 Else If NI>NJ Then R:=1;
+   End;
+  End;
+ End;
+ If SortDesc Then R:=-R;
+ LineCmp:=R;
+End;
+
+{ tri stable (fusion de bas en haut) des N indices de LIx (lignes du
+  texte a partir de A) }
+Procedure SortIx(A,N:LongInt);
+Var
+ W,Lo,Mi,Hi,I,J,K:LongInt;
+ T:PLongArr;
+Begin
+ W:=1;
+ While W<N do Begin
+  Lo:=0;
+  While Lo<N do Begin
+   Mi:=MinL(Lo+W,N);Hi:=MinL(Lo+2*W,N);
+   I:=Lo;J:=Mi;K:=Lo;
+   While(I<Mi)and(J<Hi)do Begin
+    If LineCmp(A+LIx^[I],A+LIx^[J])<=0 Then Begin
+     LTm^[K]:=LIx^[I];Inc(I);
+    End
+     Else
+    Begin
+     LTm^[K]:=LIx^[J];Inc(J);
+    End;
+    Inc(K);
+   End;
+   While I<Mi do Begin LTm^[K]:=LIx^[I];Inc(I);Inc(K);End;
+   While J<Hi do Begin LTm^[K]:=LIx^[J];Inc(J);Inc(K);End;
+   Lo:=Hi;
+  End;
+  T:=LIx;LIx:=LTm;LTm:=T;
+  W:=W*2;
+ End;
+End;
+
+{ Ligne : supprimer les doubles (901), les doubles consecutifs (902),
+  enlever les lignes vides (908) ou blanches (909), inverser (913),
+  trier aleatoirement (914), trier (1000 a 1010) : la region (selection
+  ou tout le texte) devient la liste des lignes de LIx }
+Procedure LinesOp(Op:LongInt);
+Var
+ A,N,Cnt,I,J,K,T,HSz,H,OldL:LongInt;
+ WasSel,Keep:Boolean;
+ Ht:PLongArr;
+ S:String;
+Begin
+ WasSel:=HasSel or BlkOn;OldL:=V[Act].Line;
+ Region(True,A,N);
+ GetMem(LIx,MaxL(1,N)*4);GetMem(LTm,MaxL(1,N)*4);
+ For I:=0 to N-1 do LIx^[I]:=I;
+ Cnt:=0;
+ Case Op of
+  901:Begin
+   { table de hachage (adressage ouvert) : la premiere ligne reste }
+   HSz:=16;
+   While HSz<N*2 do HSz:=HSz*2;
+   GetMem(Ht,HSz*4);
+   For K:=0 to HSz-1 do Ht^[K]:=-1;
+   For I:=0 to N-1 do Begin
+    H:=LnHash(A+I)and(HSz-1);
+    Keep:=True;
+    While Keep and(Ht^[H]>=0)do Begin
+     If LnEq(A+Ht^[H],A+I)Then Keep:=False
+                                    Else H:=(H+1)and(HSz-1);
+    End;
+    If Keep Then Begin
+     Ht^[H]:=I;
+     LIx^[Cnt]:=I;Inc(Cnt);
+    End;
+   End;
+   FreeMem(Ht,HSz*4);
+  End;
+  902:For I:=0 to N-1 do If(I=0)or Not LnEq(A+I-1,A+I)Then Begin
+   LIx^[Cnt]:=I;Inc(Cnt);
+  End;
+  908:For I:=0 to N-1 do If Lines^[A+I]<>Nil Then Begin
+   LIx^[Cnt]:=I;Inc(Cnt);
+  End;
+  909:For I:=0 to N-1 do Begin
+   S:=GetLn(A+I);
+   Keep:=False;
+   For J:=1 to Length(S)do If Not IsBlank(S[J])Then Keep:=True;
+   If Keep Then Begin
+    LIx^[Cnt]:=I;Inc(Cnt);
+   End;
+  End;
+  913:Begin
+   For I:=0 to N-1 do LIx^[I]:=N-1-I;
+   Cnt:=N;
+  End;
+  914:Begin
+   Cnt:=N;
+   For I:=N-1 downto 1 do Begin
+    J:=Random(I+1);
+    T:=LIx^[I];LIx^[I]:=LIx^[J];LIx^[J]:=T;
+   End;
+  End;
+  Else Begin
+   { tris : 1000 + 0..4 croissant, 1000 + 6..10 decroissant }
+   K:=Op-1000;
+   If K>5 Then Dec(K);
+   SortMode:=K mod 5;
+   SortDesc:=K>=5;
+   Cnt:=N;
+   SortIx(A,N);
+  End;
+ End;
+ NlStart;
+ For I:=0 to Cnt-1 do NlAddLn(A+LIx^[I]);
+ FreeMem(LIx,MaxL(1,N)*4);FreeMem(LTm,MaxL(1,N)*4);
+ If NlStore(A,N)Then ToolDone(WasSel,A,Cnt,MinL(OldL,A+Cnt-1),0)
+  Else
+ If Cnt<N Then Beep;
+End;
+
+{ Dupliquer : la ligne courante (ou les lignes de la selection) est
+  recopiee en dessous ; le curseur et la selection restent sur l'original }
+Procedure DupLines;
+Var
+ A,N,K,OL,OC:LongInt;
+ OS:Boolean;
+Begin
+ OL:=V[Act].Line;OC:=V[Act].Col;OS:=SelOn;
+ Region(False,A,N);
+ NlStart;
+ For K:=0 to N-1 do NlAddLn(A+K);
+ For K:=0 to N-1 do NlAddLn(A+K);
+ If NlStore(A,N)Then Begin
+  V[Act].Line:=OL;V[Act].Col:=OC;SelOn:=OS;BlkEnd;
+ End;
+End;
+
+{ Deplacer la ligne (ou les lignes de la selection) d'un cran }
+Procedure MoveLines(Down:Boolean);
+Var
+ A,N,K,D:LongInt;
+Begin
+ Region(False,A,N);
+ NlStart;
+ If Not Down Then Begin
+  If A=0 Then Begin
+   NlDrop;Beep;
+   Exit;
+  End;
+  For K:=0 to N-1 do NlAddLn(A+K);
+  NlAddLn(A-1);
+  D:=-1;
+  If Not NlStore(A-1,N+1)Then Exit;
+ End
+  Else
+ Begin
+  If A+N>=NLines Then Begin
+   NlDrop;Beep;
+   Exit;
+  End;
+  NlAddLn(A+N);
+  For K:=0 to N-1 do NlAddLn(A+K);
+  D:=1;
+  If Not NlStore(A,N+1)Then Exit;
+ End;
+ V[Act].Line:=V[Act].Line+D;
+ If SelOn Then SelL:=SelL+D;
+ If BlkOn Then Begin
+  BkL1:=BkL1+D;BkL2:=BkL2+D;
+ End;
+End;
+
+{ Inserer une ligne vide avant ou apres la ligne courante : le curseur
+  va sur la nouvelle ligne }
+Procedure InsBlankLine(After:Boolean);
+Var
+ L:LongInt;
+Begin
+ L:=V[Act].Line;
+ Snap(L,L);
+ If After Then Inc(L);
+ InsLn(L,'');
+ SelOn:=False;BlkEnd;
+ V[Act].Line:=L;V[Act].Col:=0;
+ SetModified;
+End;
+
+{ Joindre : les lignes de la selection (sans selection : la ligne
+  courante et la suivante) ; une espace entre deux lignes, les blancs de
+  tete des lignes jointes enleves ; une ligne qui deborderait (254
+  caracteres) en commence une autre }
+Procedure JoinLines;
+Var
+ A,N,I,P,J0:LongInt;
+ WasSel:Boolean;
+ Cur,S:String;
+Begin
+ WasSel:=HasSel or BlkOn;
+ If WasSel Then Region(False,A,N)
+  Else
+ Begin
+  A:=V[Act].Line;N:=2;
+  If A+1>=NLines Then Begin
+   Beep;
+   Exit;
+  End;
+ End;
+ If N<2 Then Begin
+  Beep;
+  Exit;
+ End;
+ NlStart;
+ Cur:=GetLn(A);J0:=Length(Cur);
+ For I:=1 to N-1 do Begin
+  S:=GetLn(A+I);
+  P:=1;
+  While(P<=Length(S))and IsBlank(S[P])do Inc(P);
+  If P<=Length(S)Then Begin
+   S:=Copy(S,P,255);
+   If(Length(Cur)>0)and Not IsBlank(Cur[Length(Cur)])Then Begin
+    If Length(Cur)+1+Length(S)>MaxLineLen Then Begin
+     NlAdd(Cur);Cur:=S;TOver:=True;
+    End
+     Else
+    Cur:=Cur+' '+S;
+   End
+    Else
+   If Length(Cur)+Length(S)>MaxLineLen Then Begin
+    NlAdd(Cur);Cur:=S;TOver:=True;
+   End
+    Else
+   Cur:=Cur+S;
+  End;
+ End;
+ NlAdd(Cur);
+ I:=TN;
+ If NlStore(A,N)Then ToolDone(WasSel,A,I,A,J0);
+End;
+
+{ Separer : les lignes plus longues que la largeur de la fenetre sont
+  coupees aux blancs }
+Procedure SplitLines;
+Var
+ A,N,I,P,W,K,B,OldL:LongInt;
+ WasSel:Boolean;
+ S:String;
+Begin
+ WasSel:=HasSel or BlkOn;OldL:=V[Act].Line;
+ Region(True,A,N);
+ W:=MaxL(8,ScrW-3);
+ NlStart;
+ For I:=0 to N-1 do Begin
+  S:=GetLn(A+I);
+  P:=1;
+  While Length(S)-P+1>W do Begin
+   { dernier blanc avant la limite, sinon premier apres }
+   B:=-1;
+   For K:=P+W downto P+1 do If(B<0)and IsBlank(S[K])Then B:=K;
+   If B<0 Then For K:=P+W+1 to Length(S)do If(B<0)and IsBlank(S[K])Then B:=K;
+   If B<0 Then Break;
+   K:=B;
+   While(K>P)and IsBlank(S[K-1])do Dec(K);
+   NlAdd(Copy(S,P,K-P));
+   P:=B;
+   While(P<=Length(S))and IsBlank(S[P])do Inc(P);
+  End;
+  NlAdd(Copy(S,P,255));
+ End;
+ I:=TN;
+ If NlStore(A,N)Then ToolDone(WasSel,A,I,MinL(OldL,A+I-1),0);
+End;
+
+{ ----- indentation }
+
+{ unite d'indentation : une tabulation si le texte indente deja par
+  tabulations, sinon TabSize espaces }
+Function IndUnit:String;
+Var
+ J:LongInt;
+ S:String;
+Begin
+ For J:=0 to NLines-1 do If Lines^[J]<>Nil Then Begin
+  If Lines^[J]^[1]=#9 Then Begin
+   IndUnit:=#9;
+   Exit;
+  End;
+  If Lines^[J]^[1]=' 'Then Break;
+ End;
+ S:='';
+ For J:=1 to TabSize do S:=S+' ';
+ IndUnit:=S;
+End;
+
+Procedure Indent(More:Boolean);
+Var
+ A,N,I,K,D,OL,OC:LongInt;
+ WasSel:Boolean;
+ U,S:String;
+Begin
+ WasSel:=HasSel or BlkOn;OL:=V[Act].Line;OC:=V[Act].Col;
+ Region(False,A,N);
+ U:=IndUnit;D:=0;
+ NlStart;
+ For I:=0 to N-1 do Begin
+  S:=GetLn(A+I);
+  If More Then Begin
+   If((Length(S)>0)or(N=1))and(Length(S)+Length(U)<=MaxLineLen)Then Begin
+    S:=U+S;
+    If A+I=OL Then D:=Length(U);
+   End
+    Else
+   If Length(S)+Length(U)>MaxLineLen Then TOver:=True;
+  End
+   Else
+  Begin
+   K:=0;
+   If(Length(S)>0)and(S[1]=#9)Then K:=1
+    Else
+   While(K<TabSize)and(K<Length(S))and(S[K+1]=' ')do Inc(K);
+   Delete(S,1,K);
+   If A+I=OL Then D:=-K;
+  End;
+  NlAdd(S);
+ End;
+ I:=TN;
+ If NlStore(A,N)Then ToolDone(WasSel,A,I,OL,MaxL(0,OC+D));
+End;
+
+{ ----- MAJUSCULE/minuscule (800 a 805) }
+
+{ change la casse de S[A..B] (positions 1..) ; InWord, Start : etat
+  (Premiere Lettre En Majuscule, Premiere lettre de la phrase) }
+Procedure CaseRange(Op:LongInt;Var S:String;A,B:LongInt;Var InWord,Start:Boolean);
+Var
+ I,C:LongInt;
+Begin
+ For I:=A to B do Begin
+  C:=Ord(S[I]);
+  Case Op of
+   800:C:=Up850[C];
+   801:C:=Lo850[C];
+   804:If Up850[C]<>C Then C:=Up850[C]Else C:=Lo850[C];
+   805:If Random(2)=0 Then C:=Up850[C]Else C:=Lo850[C];
+   802:If IsLetter(C)Then Begin
+    If InWord Then C:=Lo850[C]Else C:=Up850[C];
+    InWord:=True;
+   End
+    Else
+   If IsDigit(C)Then InWord:=True Else
+   If(C=39)and InWord and(I<B)and IsLetter(Ord(S[I+1]))Then InWord:=True
+    Else
+   InWord:=False;
+   803:If IsLetter(C)Then Begin
+    If Start Then C:=Up850[C]Else C:=Lo850[C];
+    Start:=False;
+   End
+    Else
+   If(C=Ord('.'))or(C=Ord('!'))or(C=Ord('?'))Then Start:=True Else
+   If IsDigit(C)Then Start:=False;
+  End;
+  S[I]:=Chr(C);
+ End;
+End;
+
+Procedure ChangeCase(Op:LongInt);
+Var
+ L1,C1,L2,C2,L,A,B,OL,OC:LongInt;
+ S:String;
+ InWord,Start,WasSel,WasBlk:Boolean;
+Begin
+ WasSel:=HasSel;WasBlk:=BlkOn;OL:=V[Act].Line;OC:=V[Act].Col;
+ If WasBlk Then BlkBounds(L1,L2,C1,C2)
+  Else
+ If WasSel Then SelNorm(L1,C1,L2,C2)
+  Else
+ Begin
+  { le mot sous le curseur }
+  S:=GetLn(OL);
+  C1:=MinL(OC,Length(S));C2:=C1;
+  While(C1>0)and(IsLetter(Ord(S[C1]))or IsDigit(Ord(S[C1])))do Dec(C1);
+  While(C2<Length(S))and(IsLetter(Ord(S[C2+1]))or IsDigit(Ord(S[C2+1])))do Inc(C2);
+  If C1>=C2 Then Begin
+   Beep;
+   Exit;
+  End;
+  L1:=OL;L2:=OL;
+ End;
+ NlStart;
+ InWord:=False;Start:=True;
+ If(Op=802)and(C1>0)and Not WasBlk Then Begin
+  S:=GetLn(L1);
+  If C1<=Length(S)Then InWord:=IsLetter(Ord(S[C1]))or IsDigit(Ord(S[C1]));
+ End;
+ For L:=L1 to L2 do Begin
+  S:=GetLn(L);
+  If WasBlk Then Begin
+   A:=C1+1;B:=MinL(C2,Length(S));
+   InWord:=False;
+  End
+   Else
+  Begin
+   If L=L1 Then A:=C1+1 Else A:=1;
+   If L=L2 Then B:=MinL(C2,Length(S))Else B:=Length(S);
+  End;
+  If A<=B Then CaseRange(Op,S,A,B,InWord,Start);
+  { fin de ligne : fin de mot }
+  InWord:=False;
+  NlAdd(S);
+ End;
+ If NlStore(L1,L2-L1+1)Then Begin
+  V[Act].Line:=OL;V[Act].Col:=OC;
+  SelOn:=WasSel;BlkOn:=WasBlk;
+  If Not WasSel and Not WasBlk Then SelOn:=False;
+ End;
+End;
+
+{ ----- commentaire d'une ligne (selon l'extension du fichier) }
+
+Function ComPrefix:String;
+Var
+ X:String;
+ K:LongInt;
+Begin
+ X:=StrToUpper(FileName);
+ K:=Length(X);
+ While(K>0)and(X[K]<>'.')and(X[K]<>'\')do Dec(K);
+ If(K>0)and(X[K]='.')Then X:=Copy(X,K+1,8)Else X:='';
+ If(X='CMD')or(X='BAT')or(X='SYS')Then ComPrefix:='REM' Else
+ If(X='INI')or(X='ASM')or(X='INF')or(X='LSP')or(X='SCM')or(X='CLJ')Then ComPrefix:=';' Else
+ If(X='SQL')or(X='ADA')or(X='ADB')or(X='LUA')or(X='HS')Then ComPrefix:='--' Else
+ If(X='BAS')or(X='VB')or(X='FRM')Then ComPrefix:='''' Else
+ If(X='TEX')or(X='STY')Then ComPrefix:='%' Else
+ If(X='PY')or(X='SH')or(X='PL')or(X='RB')or(X='MAK')or(X='CONF')or(X='CFG')or
+   (X='YML')or(X='YAML')or(X='TCL')or(X='PS1')or(X='R')or(X='TXT')or(X='')Then ComPrefix:='#'
+  Else
+ ComPrefix:='//';
+End;
+
+{ la ligne S a le prefixe Pf (sans la casse) a la position P }
+Function HasPf(Var S,Pf:String;P:LongInt):Boolean;
+Var
+ J:LongInt;
+Begin
+ HasPf:=False;
+ If Length(S)-P+1<Length(Pf)Then Exit;
+ For J:=1 to Length(Pf)do If Chr(Up850[Ord(S[P+J-1])])<>Pf[J]Then Exit;
+ HasPf:=True;
+End;
+
+{ Op : 1100 commenter/decommenter, 1101 commenter, 1102 decommenter }
+Procedure Comment(Op:LongInt);
+Var
+ A,N,I,K,D,OL,OC:LongInt;
+ WasSel,All,Add,Has:Boolean;
+ Pf,S:String;
+Begin
+ WasSel:=HasSel or BlkOn;OL:=V[Act].Line;OC:=V[Act].Col;
+ Region(False,A,N);
+ Pf:=ComPrefix;
+ All:=True;Has:=False;
+ For I:=0 to N-1 do Begin
+  S:=GetLn(A+I);
+  K:=1;
+  While(K<=Length(S))and IsBlank(S[K])do Inc(K);
+  If K<=Length(S)Then Begin
+   Has:=True;
+   If Not HasPf(S,Pf,K)Then All:=False;
+  End;
+ End;
+ Case Op of
+  1101:Add:=True;
+  1102:Add:=False;
+  Else Add:=Not(All and Has);
+ End;
+ D:=0;
+ NlStart;
+ For I:=0 to N-1 do Begin
+  S:=GetLn(A+I);
+  K:=1;
+  While(K<=Length(S))and IsBlank(S[K])do Inc(K);
+  If Add and((K<=Length(S))or(N=1))Then Begin
+   If Length(S)+Length(Pf)+1<=MaxLineLen Then Begin
+    Insert(Pf+' ',S,K);
+    If A+I=OL Then D:=Length(Pf)+1;
+   End
+    Else
+   TOver:=True;
+  End
+   Else
+  If(Not Add)and HasPf(S,Pf,K)Then Begin
+   If(K+Length(Pf)<=Length(S))and(S[K+Length(Pf)]=' ')Then Begin
+    Delete(S,K,Length(Pf)+1);
+    If A+I=OL Then D:=-(Length(Pf)+1);
+   End
+    Else
+   Begin
+    Delete(S,K,Length(Pf));
+    If A+I=OL Then D:=-Length(Pf);
+   End;
+  End;
+  NlAdd(S);
+ End;
+ I:=TN;
+ If NlStore(A,N)Then ToolDone(WasSel,A,I,OL,MaxL(0,OC+D));
+End;
+
+{ ----- traitement des espacements (region : selection ou texte) }
+
+Procedure Blanks(Op:LongInt);
+Var
+ A,N,I,K,Col,W,Sp,OldL,P,Q:LongInt;
+ WasSel:Boolean;
+ S,O:String;
+ Over:Boolean;
+Begin
+ WasSel:=HasSel or BlkOn;OldL:=V[Act].Line;
+ Region(True,A,N);
+ NlStart;
+ For I:=0 to N-1 do Begin
+  S:=GetLn(A+I);
+  P:=1;Q:=Length(S);
+  O:='';Over:=False;
+  Case Op of
+   1200,1201,1202:Begin
+    If Op<>1200 Then While(P<=Q)and IsBlank(S[P])do Inc(P);
+    If Op<>1201 Then While(Q>=P)and IsBlank(S[Q])do Dec(Q);
+    O:=Copy(S,P,Q-P+1);
+   End;
+   1204:Begin
+    Col:=0;
+    For K:=1 to Length(S)do
+     If S[K]=#9 Then Begin
+      Repeat
+       If Length(O)<MaxLineLen Then O:=O+' ' Else Over:=True;
+       Inc(Col);
+      Until Col mod TabSize=0;
+     End
+      Else
+     Begin
+      If Length(O)<MaxLineLen Then O:=O+S[K]Else Over:=True;
+      Inc(Col);
+     End;
+   End;
+   1205:Begin
+    { blancs de tete : largeur W -> W div TabSize tabulations + reste }
+    W:=0;K:=1;
+    While(K<=Length(S))and IsBlank(S[K])do Begin
+     If S[K]=#9 Then W:=(W div TabSize+1)*TabSize Else Inc(W);
+     Inc(K);
+    End;
+    For Col:=1 to W div TabSize do O:=O+#9;
+    For Col:=1 to W mod TabSize do O:=O+' ';
+    If Length(O)+Length(S)-K+1>MaxLineLen Then Over:=True
+                                          Else O:=O+Copy(S,K,255);
+   End;
+   1206:Begin
+    { au moins deux espaces qui finissent sur un taquet -> tabulation }
+    Col:=0;Sp:=0;
+    For K:=1 to Length(S)do Begin
+     If S[K]=' 'Then Begin
+      Inc(Sp);Inc(Col);
+      If Col mod TabSize=0 Then Begin
+       If Sp>=2 Then O:=O+#9 Else O:=O+' ';
+       Sp:=0;
+      End;
+     End
+      Else
+     If S[K]=#9 Then Begin
+      Sp:=0;O:=O+#9;
+      Col:=(Col div TabSize+1)*TabSize;
+     End
+      Else
+     Begin
+      While Sp>0 do Begin O:=O+' ';Dec(Sp);End;
+      O:=O+S[K];Inc(Col);
+     End;
+    End;
+    While Sp>0 do Begin O:=O+' ';Dec(Sp);End;
+   End;
+  End;
+  { une ligne qui deborderait reste telle quelle }
+  If Over Then Begin
+   TOver:=True;
+   NlAdd(S);
+  End
+   Else
+  NlAdd(O);
+ End;
+ I:=TN;
+ If NlStore(A,N)Then ToolDone(WasSel,A,I,MinL(OldL,A+I-1),0);
+End;
+
+{ Selectionner tout }
+Procedure SelectAll;Begin
+ BlkEnd;
+ SelOn:=True;SelL:=0;SelC:=0;
+ V[Act].Line:=NLines-1;V[Act].Col:=LnLen(NLines-1);
+ If Not HasSel Then SelOn:=False;
+End;
+
+Function Pad2(N:LongInt):String;Begin
+ If N<10 Then Pad2:='0'+IStr(N)Else Pad2:=IStr(N);
+End;
+
+{ Heure/Date (F5) : comme le Bloc-notes, HH:MM JJ/MM/AAAA au curseur }
+Procedure TimeDate;
+Var
+ B:Array[0..15]of Byte;
+ S:String;
+Begin
+ FillChar(B,SizeOf(B),0);
+ DosGetDateTime(LongInt(@B));
+ S:=Pad2(B[0])+':'+Pad2(B[1])+' '+Pad2(B[4])+'/'+Pad2(B[5])+'/'+IStr(B[6]or(B[7]shl 8));
+ If BlkOn Then Begin
+  BlkEdit(0,' ');BlkEnd;
+ End;
+ InsertText(@S[1],Length(S));
+End;
+
+{ ==================================================================== }
 { Recherche et remplacement                                            }
 { ==================================================================== }
 
@@ -2777,13 +4472,23 @@ Begin
 End;
 
 { recherche a partir de (L, C) ; Wrap : reprendre au debut du texte }
+{ cherche FindStr a partir de la ligne L, colonne C (avec retour au
+  debut si Wrap) ; meme resultat que MatchAt a chaque position, mais
+  (demande 292) sans recopier les lignes (acces direct a Lines^), avec
+  une table des majuscules et un premier caractere teste avant le reste }
 Function SearchFrom(L,C:LongInt;Wrap:Boolean;Var FL,FC:LongInt):Boolean;
 Var
- J,P,First,Last,Pass:LongInt;
- S:String;
+ J,P,K,M,N,Lo,Hi,First,Last,Pass:LongInt;
+ Q:PLine;
+ F:String;
+ F1:Char;
+ Ok:Boolean;
 Begin
  SearchFrom:=False;
  If FindStr=''Then Exit;
+ F:=FindStr;M:=Length(F);
+ If Not MatchCase Then For K:=1 to M do F[K]:=UpTab[Ord(F[K])];
+ F1:=F[1];
  For Pass:=0 to 1 do Begin
   If(Pass=1)and Not Wrap Then Exit;
   If Pass=0 Then Begin
@@ -2794,14 +4499,33 @@ Begin
    First:=0;Last:=MinL(L,NLines-1);
   End;
   For J:=First to Last do Begin
-   S:=GetLn(J);
-   For P:=1 to Length(S)-Length(FindStr)+1 do Begin
-    If((Pass=0)and(J=L)and(P-1<C))or((Pass=1)and(J=L)and(P-1>=C))Then
-    Else
-    If MatchAt(S,P)Then Begin
-     FL:=J;FC:=P-1;
-     SearchFrom:=True;
-     Exit;
+   Q:=Lines^[J];
+   N:=0;
+   If Q<>Nil Then N:=Ord(Q^[0]);
+   Lo:=1;Hi:=N-M+1;
+   If J=L Then Begin
+    If Pass=0 Then Lo:=MaxL(1,C+1)Else Hi:=MinL(Hi,C);
+   End;
+   For P:=Lo to Hi do Begin
+    If MatchCase Then Ok:=Q^[P]=F1 Else Ok:=UpTab[Ord(Q^[P])]=F1;
+    If Ok Then Begin
+     K:=2;
+     If MatchCase Then Begin
+      While(K<=M)and(Q^[P+K-1]=F[K])do Inc(K);
+     End
+      Else
+     While(K<=M)and(UpTab[Ord(Q^[P+K-1])]=F[K])do Inc(K);
+     If K>M Then Begin
+      If WholeWord Then Begin
+       If(P>1)and IsWordCh(Q^[P-1])Then Ok:=False;
+       If(P+M<=N)and IsWordCh(Q^[P+M])Then Ok:=False;
+      End;
+      If Ok Then Begin
+       FL:=J;FC:=P-1;
+       SearchFrom:=True;
+       Exit;
+      End;
+     End;
     End;
    End;
   End;
@@ -2894,6 +4618,27 @@ Begin
  ReplaceAt:=True;
 End;
 
+{ Remplacer tout : FindStr -> ReplStr dans tout le texte ; N
+  remplacements, Skip lignes trop longues }
+Procedure ReplaceAllCore(Var N,Skip:LongInt);
+Var
+ L,C,FL,FC:LongInt;
+Begin
+ N:=0;Skip:=0;
+ L:=0;C:=0;
+ While SearchFrom(L,C,False,FL,FC)do Begin
+  If ReplaceAt(FL,FC)Then Begin
+   Inc(N);
+   L:=FL;C:=FC+Length(ReplStr);
+  End
+   Else
+  Begin
+   Inc(Skip);
+   L:=FL;C:=FC+1;
+  End;
+ End;
+End;
+
 Procedure DoReplace;
 Var
  FIn,RIn,FCase,FWord,R,BVerify,BAll,FL,FC,L,C,N,Skip,Ans,OL,OC:LongInt;
@@ -2920,21 +4665,10 @@ Begin
  FindStr:=CT[FIn];ReplStr:=CT[RIn];
  MatchCase:=CV[FCase]<>0;WholeWord:=CV[FWord]<>0;
  SelOn:=False;
+ { Annuler defait tous les remplacements d'un coup }
+ Snap(0,NLines-1);
  N:=0;Skip:=0;
- If R=BAll Then Begin
-  L:=0;C:=0;
-  While SearchFrom(L,C,False,FL,FC)do Begin
-   If ReplaceAt(FL,FC)Then Begin
-    Inc(N);
-    L:=FL;C:=FC+Length(ReplStr);
-   End
-    Else
-   Begin
-    Inc(Skip);
-    L:=FL;C:=FC+1;
-   End;
-  End;
- End
+ If R=BAll Then ReplaceAllCore(N,Skip)
   Else
  Begin
   OL:=V[Act].Line;OC:=V[Act].Col;
@@ -3134,7 +4868,7 @@ End;
 { ==================================================================== }
 
 Procedure ResetViews;Begin
- Split:=False;Act:=0;
+ Split:=False;Act:=0;BlkOn:=False;MouseBlk:=False;
  V[0].Top:=0;V[0].Left:=0;V[0].Line:=0;V[0].Col:=0;
  V[0].Y0:=2;V[0].H:=TxtRows;
  V[1]:=V[0];
@@ -3142,6 +4876,7 @@ Procedure ResetViews;Begin
 End;
 
 Procedure LoadFile(Name:String;Var Ok:Boolean);Begin
+ UFree;
  LoadText(Name,Ok);
  FileName:=Name;
  Modified:=False;
@@ -3205,6 +4940,7 @@ End;
 
 Procedure DoNew;Begin
  If Not AskSave Then Exit;
+ UFree;
  DocClear;
  FileName:='';
  Modified:=False;
@@ -3626,10 +5362,48 @@ Procedure TClickCtl(K:LongInt);Begin
  TClick(DlgX+CX[K]+1,DlgY+CY[K],False);
 End;
 
+{ texte d'essai : lignes separees par '|', curseur en (L, C) ; Annuler
+  oublie, pas de selection ni de bloc }
+Procedure TDoc(S:String;L,C:LongInt);
+Var
+ J:LongInt;
+ Cur:String;
+Begin
+ UFree;
+ DocClear;
+ Cur:='';
+ For J:=1 to Length(S)do
+  If S[J]='|'Then Begin
+   SetLn(NLines-1,Cur);AppendLn('');Cur:='';
+  End
+   Else
+  Cur:=Cur+S[J];
+ SetLn(NLines-1,Cur);
+ FileName:='D:\EDT3.TXT';
+ ResetViews;
+ SelOn:=False;BlkEnd;
+ V[0].Line:=L;V[0].Col:=C;
+ Modified:=True;
+End;
+
+{ toutes les lignes du texte, separees par '|' }
+Function TAll:String;
+Var
+ J:LongInt;
+ S:String;
+Begin
+ S:='';
+ For J:=0 to NLines-1 do Begin
+  If J>0 Then S:=S+'|';
+  S:=S+GetLn(J);
+ End;
+ TAll:=S;
+End;
+
 Procedure TestCheck(Id:LongInt);
 Var
  Ok:Boolean;
- J,K,Th,Y0,H:LongInt;
+ J,K,Th,Y0,H,L1,L2,C1,C2:LongInt;
 Begin
  Y0:=V[Act].Y0;H:=V[Act].H;
  { essais qui ajoutent des evenements (positions connues seulement
@@ -3664,6 +5438,13 @@ Begin
    TClickCtl(TBtn('OK'));
   End;
   170:TClickCtl(TBtn(T('Non','No')));
+  { demandes 280, 291 : textes d'essai }
+  180:TDoc('abcdef|ghijkl|mnopqr|st',0,1);
+  188:TDoc('pomme|Banane|c'#130'rise|banane|10|9|pomme',0,0);
+  210:TDoc('b|a|c',0,0);
+  211:TDoc('abcdef|ghijkl|mnopqr',0,0);
+  212:TDoc('abc',0,3);
+  213:TDoc('abcdef',0,3);
   171,173:Begin
    { Ouvrir : clic (171) puis double clic (173) sur EDT1.TXT dans la liste }
    K:=TCtl(ckList,0);
@@ -3717,6 +5498,40 @@ Begin
   41:TResult('souris : Ajustements, case cochee, Annuler relache dehors, OK',Not AutoIndent);
   42:TResult('souris : Couleurs, fleche de droite, OK (texte gris fonce)',TxtAttr=$08);
   43:TResult('souris : Couleurs, fleche de gauche, OK (texte gris clair)',TxtAttr=$07);
+  { selection en bloc (demande 280) }
+  181:Begin
+   BlkBounds(L1,L2,C1,C2);
+   TResult('bloc : Alt+Maj+Droite x 2, Alt+Maj+Bas x 2 = lignes 1-3, colonnes 2-3',BlkOn and(L1=0)and(L2=2)and(C1=1)and(C2=3));
+  End;
+  182:TResult('bloc : Ctrl+C = colonne "bc hi no"',TClip='bc'#13#10'hi'#13#10'no'#13#10);
+  183:TResult('bloc : frappe "X" sur les 3 lignes',(TAll='aXdef|gXjkl|mXpqr|st')and BlkOn);
+  184:TResult('bloc : Retour arriere sur les 3 lignes',TAll='adef|gjkl|mpqr|st');
+  185:TResult('Annuler (Ctrl+Z) : retour avant Retour arriere',TAll='aXdef|gXjkl|mXpqr|st');
+  186:TResult('second Annuler : retablit',TAll='adef|gjkl|mpqr|st');
+  187:TResult('bloc : Ctrl+V = collage en colonne',TAll='bcadef|higjkl|nompqr|st');
+  { outils du menu Edition (demande 291) }
+  189:TResult('menu Edition, Ligne, Trier, sans casse croissant',TAll='10|9|Banane|banane|c'#130'rise|pomme|pomme');
+  190:TResult('menu Edition, Ligne, Supprimer les lignes en double',TAll='10|9|Banane|banane|c'#130'rise|pomme');
+  191:TResult('menu Edition, Ligne, Trier, entier croissant',TAll='Banane|banane|c'#130'rise|pomme|9|10');
+  192:TResult('Ctrl+A, Ctrl+Maj+U : MAJUSCULES (accents de la page 850)',TAll='BANANE|BANANE|C'#144'RISE|POMME|9|10');
+  193:TResult('Annuler : minuscules revenues',TAll='Banane|banane|c'#130'rise|pomme|9|10');
+  194:TResult('Ctrl+Q : commentaire "# " (fichier .TXT)',GetLn(0)='# Banane');
+  195:TResult('Ctrl+Q : decommenter',GetLn(0)='Banane');
+  196:TResult('Ctrl+D : dupliquer la ligne',(NLines=7)and(GetLn(0)='Banane')and(GetLn(1)='Banane'));
+  197:TResult('Ctrl+Maj+Bas : deplacer la ligne vers le bas',(GetLn(1)='banane')and(GetLn(2)='Banane')and(V[Act].Line=2));
+  198:TResult('menu Edition, Indentation, Augmenter',GetLn(1)=DuplicateString(' ',TabSize)+'banane');
+  199:TResult('Maj+Tab : diminuer l''indentation',GetLn(1)='banane');
+  200:TResult('Ctrl+J : joindre deux lignes',(GetLn(1)='banane Banane')and(NLines=6));
+  201:TResult('F5 : heure et date (hh:mm jj/mm/aaaa)',(LnLen(1)=13+16)and(Copy(GetLn(1),9,1)=':')and(Copy(GetLn(1),15,1)='/'));
+  202:TResult('souris : survol de Ligne, Trier, clic sur Lexicographique croissant',TAll='a|b|c');
+  203:Begin
+   BlkBounds(L1,L2,C1,C2);
+   TResult('souris : Alt+glisser = bloc lignes 1-3, colonnes 2-4',BlkOn and(L1=0)and(L2=2)and(C1=1)and(C2=4));
+  End;
+  204:TResult('bloc : Suppr enleve le rectangle',TAll='aef|gkl|mqr');
+  205:TResult('Annuler : la frappe "xyz" est defaite d''un coup',TAll='abc');
+  206:TResult('second Annuler : "xyz" retabli',TAll='abcxyz');
+  207:TResult('Annuler apres Entree : ligne rejointe',(TAll='abcdef')and(NLines=1));
   172:Begin
    K:=TCtl(ckList,0);
    Ok:=(K>=0)and(DlgLinkInput>=0);
@@ -3728,9 +5543,121 @@ Begin
  End;
 End;
 
+{ ==================================================================== }
+{ Mesure des performances (/BENCH, demande 292)                        }
+{ ==================================================================== }
+
+{ EDIT /BENCH : sans clavier, chaque etape sur un texte de 20000 lignes
+  (ecrit dans D:\EDB.TXT), avec son temps (ms, GetTickCount) et une
+  empreinte du texte sur COM1 ; l'empreinte doit etre la meme avant et
+  apres une optimisation (meme comportement). }
+
+Function DocHash:LongInt;
+Var
+ J,K,H:LongInt;
+ P:PLine;
+Begin
+ H:=NLines;
+ For J:=0 to NLines-1 do Begin
+  P:=Lines^[J];
+  If P<>Nil Then For K:=1 to Ord(P^[0])do H:=((H shl 5)+H+Ord(P^[K]))and $FFFFFF;
+  H:=((H shl 5)+H+13)and $FFFFFF;
+ End;
+ DocHash:=H;
+End;
+
+Var
+ BT0,BTot:LongInt;
+
+Procedure BStart;Begin
+ BT0:=KTicks;
+End;
+
+Procedure BStop(Name:String);
+Var
+ D:LongInt;
+Begin
+ D:=KTicks-BT0;
+ BTot:=BTot+D;
+ LogCom('EDIT /BENCH : '+PadRight(Name,34)+IStr(D)+' ms  ('+IStr(NLines)+' lignes, empreinte '+IStr(DocHash)+')');
+End;
+
+Procedure BenchRun;
+Var
+ J,K,N,Skip,FL,FC:LongInt;
+ Ok:Boolean;
+ B:PBytes;
+ S:String;
+Begin
+ LogCom('EDIT /BENCH : debut ('+IStr(ScrW)+' x '+IStr(ScrH)+')');
+ BTot:=0;
+ GetMem(B,1200000);
+ N:=0;
+ For J:=1 to 20000 do Begin
+  If J mod 10=0 Then S:='doublon '+IStr(J mod 100)
+   Else
+  S:='Ligne '+IStr(J)+' : le renard brun saute par-dessus le chien '+IStr((J*7919)mod 20011);
+  If J mod 7=0 Then S:=#9+S;
+  For K:=1 to Length(S)do Begin B^[N]:=S[K];Inc(N);End;
+  B^[N]:=#13;B^[N+1]:=#10;N:=N+2;
+ End;
+ Ok:=TWrite('D:\EDB.TXT',B,N);
+ FreeMem(B,1200000);
+ If Not Ok Then LogCom('EDIT /BENCH : D:\EDB.TXT non ecrit');
+ FileName:='D:\EDB.TXT';
+ BStart;
+ For K:=1 to 3 do LoadText('D:\EDB.TXT',Ok);
+ ResetViews;
+ BStop('lecture du fichier (x 3)');
+ BStart;
+ For K:=0 to 299 do Begin
+  V[0].Top:=(K*67)mod(NLines-30);V[0].Line:=V[0].Top+5;V[0].Left:=(K mod 3)*7;
+  ShowEditor;Flush;
+ End;
+ V[0].Top:=0;V[0].Line:=0;V[0].Left:=0;
+ BStop('affichage de 300 ecrans');
+ FindStr:='renard gris';MatchCase:=False;WholeWord:=False;
+ BStart;
+ For K:=1 to 5 do If SearchFrom(0,0,False,FL,FC)Then LogCom('EDIT /BENCH : trouve ?');
+ BStop('recherche absente, sans casse (x 5)');
+ MatchCase:=True;
+ BStart;
+ For K:=1 to 5 do If SearchFrom(0,0,False,FL,FC)Then LogCom('EDIT /BENCH : trouve ?');
+ BStop('recherche absente, casse (x 5)');
+ MatchCase:=False;FindStr:='RENARD';ReplStr:='loup';
+ BStart;
+ CmdSnapped:=False;Snap(0,NLines-1);
+ ReplaceAllCore(N,Skip);
+ BStop('remplacer tout ('+IStr(N)+')');
+ BStart;
+ CmdSnapped:=False;LinesOp(1001);
+ BStop('trier (sans casse)');
+ BStart;
+ CmdSnapped:=False;LinesOp(901);
+ BStop('supprimer les doubles');
+ BStart;
+ DoUndo;
+ BStop('annuler');
+ BStart;
+ CmdSnapped:=False;SelectAll;ChangeCase(800);
+ BStop('MAJUSCULES (tout)');
+ BStart;
+ CmdSnapped:=False;
+ SelOn:=True;SelL:=100;SelC:=3;V[0].Line:=15000;V[0].Col:=5;
+ DeleteSel;
+ BStop('supprimer une selection de 14900 lignes');
+ BStart;
+ DoUndo;
+ BStop('annuler');
+ BStart;
+ Ok:=SaveText('D:\EDB2.TXT');
+ BStop('sauvegarde');
+ LogCom('EDIT /BENCH : total '+IStr(BTot)+' ms');
+End;
+
 Procedure TestRun;
 Var
- J,Y0,Y1,H,HX:LongInt;
+ J,Y0,Y1,H,HX,SX,ST,SX2,ST2:LongInt;
  Ok:Boolean;
  T0:LongInt;
 Begin
@@ -3789,7 +5716,7 @@ Begin
  TKey(kCtHome,4);
  TClick(1+3,Y0+1,False);TCheck(20);
  TMou(4,1,Y0,700);TMou(2,4,Y0,40);TMou(2,8,Y0,40);TMou(0,8,Y0,40);TCheck(21);
- TClick(MenuTitleX(2)+1,0,False);TClick(MenuBoxX(2)+3,2+1,False);TCheck(22);
+ TClick(MenuTitleX(2)+1,0,False);TClick(MenuBoxX(2)+3,2+3,False);TCheck(22);
  TMou(4,MenuTitleX(1)+1,0,700);TMou(2,MenuTitleX(4)+1,0,60);TMou(2,MenuBoxX(4)+3,2,60);TMou(0,MenuBoxX(4)+3,2,60);TCheck(23);
  TClick(5,Y1+1,False);TCheck(24);
  TMou(4,10,Y1-1,700);TMou(2,10,Y1+1,60);TMou(2,10,Y1+2,60);TMou(0,10,Y1+2,60);TCheck(25);
@@ -3813,6 +5740,56 @@ Begin
  TClick(MenuTitleX(5)+1,0,False);TClick(MenuBoxX(5)+3,3,False);TCheck(162);TCheck(43);
  TClick(MenuTitleX(1)+1,0,False);TClick(MenuBoxX(1)+3,3,False);
  TCheck(170);TCheck(171);TCheck(172);TCheck(173);TCheck(174);
+ { 5. selection en bloc (demande 280) : codes Alt du BIOS (plein ecran,
+   SSH) et code de la touche avec Alt+Maj (fenetre OS/2) }
+ TCheck(180);
+ TKey(kAltRight,$0A);TKey(kRight,$0A);TKey(kAltDown,$0A);TKey(kDown,$0A);TCheck(181);
+ TPush(3,$2E,4);TCheck(182);
+ TType('X');TCheck(183);
+ TPush(8,$0E,0);TCheck(184);
+ TPush(26,$2C,4);TCheck(185);
+ TPush(26,$2C,4);TCheck(186);
+ TKey(kCtHome,4);TPush(22,$2F,4);TCheck(187);
+ { 6. outils du menu Edition (demande 291), au clavier : Alt+E, Fin
+   (Traitement des espacements), Haut, Haut (Ligne), Droite (sous-menu) }
+ TCheck(188);
+ TKey($12,8);TKey(kEnd,0);TKey(kUp,0);TKey(kUp,0);TKey(kRight,0);
+ TKey(kEnd,0);TKey(kRight,0);TKey(kDown,0);TPush(13,$1C,0);TCheck(189);
+ TKey($12,8);TKey(kEnd,0);TKey(kUp,0);TKey(kUp,0);TKey(kRight,0);
+ TKey(kDown,0);TPush(13,$1C,0);TCheck(190);
+ TKey($12,8);TKey(kEnd,0);TKey(kUp,0);TKey(kUp,0);TKey(kRight,0);
+ TKey(kEnd,0);TKey(kRight,0);TKey(kDown,0);TKey(kDown,0);TPush(13,$1C,0);TCheck(191);
+ TPush(1,$1E,4);TPush(21,$16,5);TCheck(192);
+ TPush(26,$2C,4);TCheck(193);
+ TKey(kCtHome,4);TPush(17,$10,4);TCheck(194);
+ TPush(17,$10,4);TCheck(195);
+ TPush(4,$20,4);TCheck(196);
+ TKey(kDown,0);TKey(kCtDown,5);TCheck(197);
+ TKey(kUp,0);TKey($12,8);TKey(kEnd,0);For J:=1 to 4 do TKey(kUp,0);TKey(kRight,0);TPush(13,$1C,0);TCheck(198);
+ TKey(kShTab,1);TCheck(199);
+ TPush(10,$24,4);TCheck(200);
+ TKey(kF5,0);TCheck(201);
+ { 7. souris : survol des menus (demande 290) : clic sur Edition, survol
+   de Recherche puis retour sur Edition, survol de Ligne (sous-menu),
+   de Trier les lignes (sous-sous-menu), clic sur le premier tri }
+ TCheck(210);
+ TClick(MenuTitleX(2)+1,0,False);
+ TMou(0,MenuTitleX(3)+1,0,60);TMou(0,MenuTitleX(2)+1,0,60);
+ TMou(0,MenuBoxX(2)+3,2+12,60);
+ MenuPos(9,2,MenuBoxX(2),1,12,SX,ST);
+ TMou(0,SX+3,ST+1+15,60);
+ MenuPos(10,9,SX,ST,15,SX2,ST2);
+ TMou(0,SX2+3,ST2+1,60);
+ TClick(SX2+3,ST2+1,False);TCheck(202);
+ { Alt+glisser (demande 280) puis Suppr }
+ TCheck(211);
+ TMou(4+$80000,1+1,Y0,700);TMou(2+$80000,1+3,Y0+1,60);TMou(2+$80000,1+4,Y0+2,60);TMou(0+$80000,1+4,Y0+2,60);
+ TCheck(203);
+ TKey(kDel,0);TCheck(204);
+ { Annuler : frappe groupee, Entree }
+ TCheck(212);TType('xyz');TPush(26,$2C,4);TCheck(205);
+ TPush(26,$2C,4);TCheck(206);
+ TCheck(213);TPush(13,$1C,0);TPush(26,$2C,4);TCheck(207);
  { Sortir : Echap -> "Sauvegarder ?" -> Tab (Non), Entree }
  TPush(27,1,0);TPush(9,$0F,0);TPush(13,$1C,0);
 End;
@@ -3839,10 +5816,28 @@ Procedure DoCommand(R:LongInt);Begin
   104:DoNew;
   106:DoPrint;
   108:If AskSave Then Terminated:=True;
-  200:CutSel;
-  201:CopySel;
-  202:PasteClip;
-  203:DeleteSel;
+  { menu Edition (demande 291) }
+  200:DoUndo;
+  202:DoCut;
+  203:DoCopy;
+  204:BlkPaste;
+  205:DoClear;
+  207:SelectAll;
+  208:TimeDate;
+  700:Indent(True);
+  701:Indent(False);
+  800..805:ChangeCase(R);
+  900:DupLines;
+  901,902,908,909,913,914:LinesOp(R);
+  903:SplitLines;
+  904:JoinLines;
+  905:MoveLines(False);
+  906:MoveLines(True);
+  910:InsBlankLine(False);
+  911:InsBlankLine(True);
+  1000..1004,1006..1010:LinesOp(R);
+  1100..1102:Comment(R);
+  1200..1202,1204..1206:Blanks(R);
   300:DoFind;
   301:DoFindNext;
   302:DoReplace;
@@ -3863,6 +5858,9 @@ Var
  Sh:Boolean;
  H:LongInt;
 Begin
+ { une touche de deplacement sans Alt quitte le mode bloc (le curseur
+   reste au coin du bloc) }
+ BlkEnd;
  Sh:=KShift;
  If Sh and Not SelOn Then Begin
   SelOn:=True;SelL:=V[Act].Line;SelC:=V[Act].Col;
@@ -3906,25 +5904,34 @@ Begin
    TestCheck(EvSt);
    Exit;
   End;
+  { Alt+Maj+touche de deplacement : selection en bloc (demande 280) ;
+    plein ecran et SSH : codes Alt du BIOS (97h a A1h), fenetre OS/2 :
+    code de la touche avec l'etat Alt }
+  If KAlt and KShift and(EvSc in[kHome,kUp,kPgUp,kLeft,kRight,kEnd,kDown,kPgDn,$97..$A1])Then Begin
+   BlkKey(EvSc);
+   Exit;
+  End;
   If KAlt Then Begin
    C:=AltLetter;
    If C<>#0 Then Begin
     M:=MenuByLetter(C);
-    If M>0 Then DoCommand(RunMenu(M));
+    If M>0 Then DoCommand(RunMenu(M,False));
     Exit;
    End;
   End;
   Case EvSc of
-   kAltAlone,kF10:DoCommand(RunMenu(1));
+   kAltAlone,kF10:DoCommand(RunMenu(1,False));
    kF1:DoHelp;
    kF3:If FindStr<>''Then DoFindNext Else DoFind;
-   kF6:SwitchPane;
+   kF5:DoCommand(208);
+   kF6:Begin BlkEnd;SwitchPane;End;
+   kShTab:DoCommand(701);
    kLeft,kRight,kUp,kDown,kHome,kEnd,kPgUp,kPgDn,kCtHome,kCtEnd,kCtLeft,kCtRight:MoveKey(EvSc);
-   kCtUp:Begin
+   kCtUp:If KShift Then DoCommand(905)Else Begin
     If V[Act].Top>0 Then Dec(V[Act].Top);
     If V[Act].Line>=V[Act].Top+V[Act].H Then V[Act].Line:=V[Act].Top+V[Act].H-1;
    End;
-   kCtDown:Begin
+   kCtDown:If KShift Then DoCommand(906)Else Begin
     If V[Act].Top<NLines-1 Then Inc(V[Act].Top);
     If V[Act].Line<V[Act].Top Then V[Act].Line:=MinL(NLines-1,V[Act].Top);
    End;
@@ -3939,12 +5946,13 @@ Begin
     EnsureVisible;
    End;
    kIns:Begin
-    If KShift Then PasteClip Else InsMode:=Not InsMode;
+    If KShift Then BlkPaste Else InsMode:=Not InsMode;
     EnsureVisible;
    End;
-   kCtIns:CopySel;
+   kCtIns:DoCopy;
    kDel:Begin
-    If KShift Then CutSel Else DeleteLetter;
+    If KShift Then DoCut Else
+    If BlkOn Then BlkEdit(3,' ')Else DeleteLetter;
     EnsureVisible;
    End;
   End;
@@ -3952,15 +5960,27 @@ Begin
   Else
  Begin
   Case EvCh of
-   8:BackSpaceLetter;
-   9:KbdTab;
-   13:KbdEnter;
-   27:If HasSel Then SelOn:=False Else DoCommand(108);
-   3:CopySel;
-   22:PasteClip;
-   24:CutSel;
-   25:DeleteLine;
-   Else If EvCh>=32 Then InsertLetter(Chr(EvCh));
+   8:If BlkOn Then BlkEdit(2,' ')Else BackSpaceLetter;
+   9:Begin
+    { Tab sur une selection de plusieurs lignes : indenter }
+    BlkEnd;
+    If HasSel and(SelL<>V[Act].Line)Then DoCommand(700)Else KbdTab;
+   End;
+   13:Begin BlkEnd;KbdEnter;End;
+   27:If BlkOn Then BlkEnd Else If HasSel Then SelOn:=False Else DoCommand(108);
+   1:SelectAll;                                 { Ctrl+A }
+   3:DoCopy;                                    { Ctrl+C }
+   4:DoCommand(900);                            { Ctrl+D : dupliquer }
+   10:If EvSc=$24 Then DoCommand(904);          { Ctrl+J : joindre }
+   17:DoCommand(1100);                          { Ctrl+Q : commentaire }
+   21:If KShift Then DoCommand(800)Else DoCommand(801); { Ctrl+(Maj+)U }
+   22:BlkPaste;                                 { Ctrl+V }
+   24:DoCut;                                    { Ctrl+X }
+   25:Begin BlkEnd;DeleteLine;End;              { Ctrl+Y }
+   26:DoUndo;                                   { Ctrl+Z }
+   Else If EvCh>=32 Then Begin
+    If BlkOn Then BlkEdit(1,Chr(EvCh))Else InsertLetter(Chr(EvCh));
+   End;
   End;
   EnsureVisible;
  End;
@@ -4104,7 +6124,7 @@ Begin
   { barre de menus }
   If EvMy=0 Then Begin
    N:=MenuAtX(EvMx);
-   If N>0 Then DoCommand(RunMenu(N));
+   If N>0 Then DoCommand(RunMenu(N,True));
    Exit;
   End;
   { ligne d'etat : F1=Aide ouvre l'aide, Mode : change de mode }
@@ -4151,6 +6171,17 @@ Begin
   If N<>Act Then Begin
    Act:=N;SelOn:=False;
   End;
+  BlkEnd;
+  { Alt+clic, Alt+glisser : selection en bloc (demande 280) }
+  If(EvMk=1)and((EvSt and 8)<>0)Then Begin
+   V[Act].Line:=MinL(NLines-1,V[Act].Top+EvMy-V[Act].Y0);
+   V[Act].Col:=MinL(MaxLineLen,V[Act].Left+EvMx-1);
+   SelOn:=False;
+   BlkStart;
+   MouseBlk:=True;
+   EnsureVisible;
+   Exit;
+  End;
   If(EvMk=1)and((EvSt and 3)<>0)Then Begin
    If Not SelOn Then Begin
     SelOn:=True;SelL:=V[Act].Line;SelC:=V[Act].Col;
@@ -4190,7 +6221,16 @@ Begin
     HSbDo(SbHeld);EnsureVisible;
    End;
    5:SplitTo(EvMy);
-   Else If MouseSel Then Begin
+   Else If MouseBlk and BlkOn Then Begin
+    X0:=EvMx;WM:=EvMy;
+    If(EvMk=2)or(WM<V[Act].Y0)or(WM>=V[Act].Y0+V[Act].H)or(X0<1)or(X0>WT)Then Begin
+     MouseSelTo(X0,WM);
+     BkL2:=V[Act].Line;BkC2:=V[Act].Col;
+     SelOn:=False;
+    End;
+   End
+    Else
+   If MouseSel Then Begin
     { au repos dans le texte, la repetition ne change rien }
     X0:=EvMx;WM:=EvMy;
     If(EvMk=2)or(WM<V[Act].Y0)or(WM>=V[Act].Y0+V[Act].H)or(X0<1)or(X0>WT)Then MouseSelTo(X0,WM);
@@ -4201,7 +6241,7 @@ Begin
  If EvMk=3 Then Begin
   { simple clic : pas de selection vide (Echap quitte aussitot) }
   If MouseSel and Not HasSel Then SelOn:=False;
-  MouseSel:=False;SbDrag:=0;SbHeld:=0;
+  MouseSel:=False;SbDrag:=0;SbHeld:=0;MouseBlk:=False;
  End;
 End;
 
@@ -4210,6 +6250,10 @@ Procedure RunEditor;Begin
  Repeat
   ShowEditor;
   WaitEvent;
+  { une copie pour Annuler par commande au plus (Snap) }
+  CmdSnapped:=False;
+  { la frappe groupee (SnapType) s'arrete a toute autre touche ou clic }
+  If Not((EvType=1)and((EvCh>=32)or(EvCh=8)or((EvCh=0)and(EvSc in[kDel,kCheck]))))Then UTyping:=False;
   If EvType=1 Then HandleKey Else
   If EvType=2 Then HandleMouse;
   If TestMode and(TQHead=TQTail)Then Terminated:=True;
@@ -4282,8 +6326,10 @@ BEGIN
     WriteLn;
     WriteLn('  /ASCII128  frames drawn with - | + characters');
     WriteLn('  /TEST      automatic tests (results on the COM1 serial port)');
+    WriteLn('  /BENCH     performance measurement (results on COM1)');
     WriteLn;
     WriteLn('Full screen session or OS/2 window. Alt or F10: menus; F1: keys.');
+    WriteLn('Standard input redirected (HISTORY | EDIT): its text in an untitled document.');
    End;
    Else Begin
     WriteLn('EDIT : Cette commande permet d'''#130'diter un fichier texte ASCII.');
@@ -4292,9 +6338,11 @@ BEGIN
     WriteLn;
     WriteLn('  /ASCII128  cadres dessin'#130's avec les caract'#138'res - | +');
     WriteLn('  /TEST      essais automatiques (r'#130'sultats sur le port s'#130'rie COM1)');
+    WriteLn('  /BENCH     mesure des performances (r'#130'sultats sur COM1)');
     WriteLn;
     WriteLn('Session plein '#130'cran ou fen'#136'tre OS/2. Alt ou F10 : menus ; F1 : touches.');
     WriteLn('Un fichier qui n''existe pas est cr'#130#130' '#133' la premi'#138're sauvegarde.');
+    WriteLn('Entr'#130'e standard redirig'#130'e (HISTORY | EDIT) : son texte dans un document sans nom.');
    End;
   End;
  End
@@ -4303,7 +6351,7 @@ BEGIN
   { cadres en caracteres semi-graphiques (page de codes 437 ou 850) ;
     /ASCII128 pour des cadres en - | + }
   ShowASCII128:=False;
-  TestMode:=False;
+  TestMode:=False;BenchMode:=False;
   Modified:=False;
   InsMode:=True;
   AutoIndent:=True;
@@ -4317,20 +6365,40 @@ BEGIN
   SbDrag:=0;SbHeld:=0;BtnDown:=-1;ListDrag:=-1;ListHeld:=0;HelpTopLast:=-1;
   PQHead:=0;PQTail:=0;TClock:=100000;TFront:=False;
   AltWasDown:=False;AltArmed:=False;
+  WantHover:=False;HovX:=-1;HovY:=-1;
+  BlkOn:=False;MouseBlk:=False;BlkClipN:=-1;BlkClipH:=0;
+  UOk:=False;UTyping:=False;CmdSnapped:=False;USave:=Nil;USaveN:=0;
+  CaseInit;
+  For I:=0 to 255 do UpTab[I]:=UpC(Chr(I));
   TQHead:=0;TQTail:=0;TestOk:=0;TestFail:=0;
   FileName:='';
   For I:=1 to ParamCount do Begin
    P:=ParamStr(I);
    If StrToUpper(P)='/ASCII128'Then ShowASCII128:=True Else
-   If StrToUpper(P)='/TEST'Then TestMode:=True
+   If StrToUpper(P)='/TEST'Then TestMode:=True Else
+   If StrToUpper(P)='/BENCH'Then BenchMode:=True
                          Else FileName:=P;
   End;
   DocInit;
   InitScreen;
   ResetViews;
+  If BenchMode Then Begin
+   BenchRun;
+   DoneEditor;
+   Halt(0);
+  End;
   If TestMode Then Begin
    FileName:='';
    TestRun;
+  End
+   Else
+  If(FileName='')and((KTaskCtl(133,0,0,0)and 1)<>0)Then Begin
+   { HISTORY | EDIT, DIR | EDIT, TYPE F | EDIT (demande 293) : le texte
+     de l'entree standard dans un document sans nom ; le clavier et la
+     souris restent ceux de la console }
+   LoadText('',Ok);
+   FileName:='';Modified:=False;
+   ResetViews;
   End
    Else
   If FileName<>''Then Begin

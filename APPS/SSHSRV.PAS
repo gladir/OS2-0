@@ -24,6 +24,10 @@ Program SshSrv;
     SSHSRV /START         la meme fenetre, serveur demarre tout de suite
                           (ligne RUN= de CONFIG.SYS : Options -> Demarrer
                           avec OS/2 ; le programme attend alors le bureau) ;
+                          tape a une invite de commandes (plein ecran,
+                          fenetre OS/2, console serie, CMD /C), le serveur
+                          est lance en arriere-plan et l'invite revient
+                          (voir "SSHSRV /START a une invite" plus bas) ;
     SSHSRV /PORT:n        port d'ecoute (22 par defaut), pour cette fois ;
     SSHSRV /MIN           fenetre reduite (avec /START) ;
     SSHSRV /ADDUSER:nom /PASSWORD:motdepasse
@@ -55,6 +59,20 @@ Program SshSrv;
 
   Aucun processus ne tourne si le programme n'est pas lance : le serveur
   est une tache du programme et s'arrete avec lui.
+
+  SSHSRV /START a une invite (demande 279) : SSHSRV est un programme de
+  Presentation Manager ; CMD.EXE attend la fin d'un programme qu'il lance,
+  donc "CMD /C SSHSRV /START" (ou SSHSRV /START tape a l'invite) bloquait
+  la console (serie, plein ecran ou fenetre OS/2) tant que le serveur
+  tournait. Maintenant, comme WEBSRV /START, SSHSRV /START relance
+  SSHSRV.EXE detache (DosExecPgm EXEC_BACKGROUND) avec les memes
+  parametres et /DETACHED (interne), attend au plus 20 secondes que ce
+  processus ecoute (bloc d'etat de SSHSRV /STATUS), ecrit son PID et son
+  port, puis rend la main (code 0 ; 1 s'il n'ecoute pas encore). Un
+  serveur deja en marche est signale sans en lancer un second. Lance
+  avant le bureau (ligne RUN= de CONFIG.SYS, deja detachee par le noyau),
+  SSHSRV /START garde l'ancien chemin : il attend le bureau puis ouvre sa
+  fenetre dans le meme processus.
 
   Session : le programme CMD.EXE (CMD.PAS) d'OS/2-0, ou l'interpreteur
   choisi (voir ci-dessous), dans un pseudo-terminal du noyau (KrnSesCtl
@@ -7128,7 +7146,8 @@ Begin
   WriteLn('SSHSRV ', AppVer, ' - Serveur SSH d''OS/2-0 (SSH-2, toujours chiffre)');
   WriteLn;
   WriteLn('  SSHSRV                 fenetre du serveur');
-  WriteLn('  SSHSRV /START          serveur demarre tout de suite (CONFIG.SYS : RUN=)');
+  WriteLn('  SSHSRV /START          serveur demarre tout de suite (CONFIG.SYS : RUN=) ;');
+  WriteLn('                         a une invite : lance en arriere-plan, l''invite revient');
   WriteLn('  SSHSRV /PORT:n         port d''ecoute (defaut 22)');
   WriteLn('  SSHSRV /MIN            fenetre reduite (avec /START)');
   WriteLn('  SSHSRV /ADDUSER:nom /PASSWORD:motdepasse   creer ou changer un compte');
@@ -7157,6 +7176,7 @@ End;
 
 Var
   OptStart, OptMin, OptQuit : Boolean;
+  OptDetached : Boolean;      { /DETACHED (interne) : instance lancee par SSHSRV /START }
   OptPort, OptExit : LongInt;
 
 Function ArgVal(A : String; P : LongInt; Var K : LongInt) : String;
@@ -7180,6 +7200,7 @@ Procedure ParseArgs;
 Var K : LongInt; A, U, Nm, Pw, KDir : String; Act : LongInt;
 Begin
   OptStart := False; OptMin := False; OptQuit := False; OptPort := 0; OptExit := 0;
+  OptDetached := False;
   Act := 0; Nm := ''; Pw := ''; KDir := '';
   K := 0;
   While K < ParamCount Do
@@ -7195,6 +7216,7 @@ Begin
       Exit;
     End
     Else If U = '/START' Then OptStart := True
+    Else If U = '/DETACHED' Then OptDetached := True
     Else If U = '/MIN' Then OptMin := True
     Else If Copy(U, 1, 6) = '/PORT:' Then
     Begin
@@ -9152,6 +9174,92 @@ Begin
   { le bureau finit de s'ouvrir }
   If T > 0 Then PSleep(8000);
 End;
+
+{ instance de SSHSRV (autre que celle-ci) qui ecoute, d'apres le bloc
+  d'etat de SSHSRV /STATUS ; Only <> 0 : seulement ce PID }
+Function ListenPid(Only : LongInt; Var Port : LongInt) : LongInt;
+Var B : PStaBlock; K : LongInt; Nm : String;
+Begin
+  ListenPid := 0; Port := 0;
+  B := Nil;
+  If DosGetNamedSharedMem(LongInt(@B), Z(StaName), 1) <> 0 Then Exit;
+  If B = Nil Then Exit;
+  If (B^.Magic <> StaMagic) Or (B^.Version <> StaVer) Or (B^.Rsv1 <> SizeOf(TStaBlock)) Then Exit;
+  For K := 0 To StaSlots - 1 Do
+    If (B^.Slot[K].Pid <> 0) And (B^.Slot[K].Pid <> MyPid) And (B^.Slot[K].State = StListen) And
+       ((Only = 0) Or (B^.Slot[K].Pid = Only)) Then
+      If PidAlive(B^.Slot[K].Pid, Nm) Then
+        If (Nm = '') Or (Pos('SSHSRV', UpStr(Nm)) > 0) Then
+        Begin
+          ListenPid := B^.Slot[K].Pid;
+          Port := B^.Slot[K].Port;
+          Exit;
+        End;
+End;
+
+{ SSHSRV /START tape a une invite (demande 279) : lancer le serveur
+  detache et rendre la main (voir l'en-tete) ; rend False quand ce
+  processus doit ouvrir lui-meme la fenetre (RUN= de CONFIG.SYS avant le
+  bureau, instance deja detachee) }
+Function DetachStart : Boolean;
+Var Args : Array[0..599] Of Byte; Res : Array[0..1] Of LongInt; Fail : Array[0..259] Of Byte;
+    P, K, R, Pid, Port, T0 : LongInt; Exe, Prm, A : String;
+Begin
+  DetachStart := False;
+  If (Not OptStart) Or OptDetached Then Exit;
+  { Presentation Manager pas encore la : RUN= de CONFIG.SYS }
+  If KSesCtl(10, 0, 0) < 0 Then Exit;
+  DetachStart := True;
+  OptExit := 0;
+  Pid := ListenPid(0, Port);
+  If Pid <> 0 Then
+  Begin
+    WriteLn('Le serveur SSH d''OS2-Zero est d'#130'j'#133' en marche (PID ', Pid, ', port ', Port, ').');
+    Exit;
+  End;
+  Exe := ParamStr(0);
+  If Exe = '' Then Exe := 'SSHSRV.EXE';
+  Prm := '';
+  For K := 1 To ParamCount Do
+  Begin
+    A := ParamStr(K);
+    If (Pos(' ', A) > 0) And (A[1] <> '"') Then A := '"' + A + '"';
+    If Length(Prm) + Length(A) < 200 Then Prm := Prm + A + ' ';
+  End;
+  Prm := Prm + '/DETACHED';
+  P := 0;
+  For K := 1 To Length(Exe) Do
+  Begin
+    Args[P] := Ord(Exe[K]); Inc(P);
+  End;
+  Args[P] := 0; Inc(P);
+  For K := 1 To Length(Prm) Do
+  Begin
+    Args[P] := Ord(Prm[K]); Inc(P);
+  End;
+  Args[P] := 0; Args[P + 1] := 0;
+  Res[0] := 0; Res[1] := 0;
+  R := DosExecPgm(LongInt(@Fail), 260, 4, LongInt(@Args), 0, LongInt(@Res), Z(Exe));
+  If R <> 0 Then
+  Begin
+    WriteLn('SSHSRV : impossible de lancer le serveur en arri'#138're-plan (erreur ', R, ').');
+    OptExit := 1;
+    Exit;
+  End;
+  { attendre qu'il ecoute (reseau, cle d'hote creee au premier demarrage) }
+  T0 := PTicks;
+  Repeat
+    PSleep(250);
+    Pid := ListenPid(Res[0], Port);
+  Until (Pid <> 0) Or (PTicks - T0 > 20000);
+  If Pid <> 0 Then
+    WriteLn('Serveur SSH d'#130'marr'#130' en arri'#138're-plan (PID ', Pid, ', port ', Port, ').')
+  Else
+  Begin
+    WriteLn('Serveur SSH lanc'#130' (PID ', Res[0], ') ; il n'''#130'coute pas encore (SSHSRV /STATUS, SSHSRV.LOG).');
+    OptExit := 1;
+  End;
+End;
 {$ENDIF}
 
 
@@ -9163,6 +9271,8 @@ BEGIN
   If OptPort > 0 Then SrvPort := OptPort;
   SrvStop := False;
   {$IFDEF OS2PC}
+  { tape a une invite : serveur detache, l'invite revient (demande 279) }
+  If DetachStart Then Halt(OptExit);
   { lance par CONFIG.SYS avant le bureau : attendre Presentation Manager }
   If OptStart Then WaitDesktop;
   { bloc d'etat (SSHSRV /STATUS) : des l'ouverture de la fenetre }

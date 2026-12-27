@@ -1092,6 +1092,13 @@ Begin
   End;
 End;
 
+{ forme du curseur pour le noyau (KrnSesCtl 32, p2) : 10000h + ligne de
+  debut Shl 8 + ligne de fin }
+Function CurShapeArg : LongInt;
+Begin
+  CurShapeArg := $10000 Or ((CurStart And $1F) Shl 8) Or (CurEnd And $1F);
+End;
+
 { Ligne du curseur : valeur negative = pourcentage de la hauteur }
 Function CurLine(V, H : LongInt) : LongInt;
 Var R : LongInt;
@@ -2253,8 +2260,10 @@ Begin
       CurStart := St; CurEnd := En; CurAttr := RdW(PInfo + 6);
       If RdW(PInfo + 4) = 0 Then CurWidth := 1 Else CurWidth := RdW(PInfo + 4);
       CursorApply;
-      { terminal de la session : curseur cache (attribut FFFFh) ou non }
-      If Not Blocked Then Dummy := KSes(32, Ord(CurAttr <> $FFFF), 0);
+      { terminal de la session : curseur cache (attribut FFFFh) ou non ;
+        le noyau le retient aussi pour la session, avec sa forme : la
+        fenetre OS/2 ne dessine plus un curseur cache (demande 279) }
+      If Not Blocked Then Dummy := KSes(32, Ord(CurAttr <> $FFFF), CurShapeArg);
     End
     Else
     Begin
@@ -2797,6 +2806,8 @@ Begin
     SetCur(0, 0, 0);
     CurStart := CellHeight - 3; CurEnd := CellHeight - 2; CurAttr := 0; CurWidth := 1;
     CursorApply;
+    { curseur de nouveau visible : le noyau le retient (demande 279) }
+    If Not Blocked Then Dummy := KSes(32, 1, CurShapeArg);
   End;
   VioSetMode := R;
 End;

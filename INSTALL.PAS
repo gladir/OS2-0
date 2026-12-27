@@ -9006,6 +9006,8 @@ Begin
           (U = 'GITCLI.EXE') Or (U = 'WEBSRV.EXE') Or (U = 'RDPSRV.EXE') Or (U = 'SSHSRV.EXE') Or (U = 'FTPSRV.EXE') Or (U = 'ZEROSMB.EXE') Or
           { Serveur Git (git:// et smart HTTP, APPS/GITSRV.PAS) }
           (U = 'GITSRV.EXE') Or
+          { Migration de VCS (Git, SVN, Mercurial, CVS -> Git, SVN, APPS/VCSMIG.PAS) }
+          (U = 'VCSMIG.EXE') Or
           { UniPascal Administration et l'archive d'UniPascal (CRM en PSP) }
           (U = 'UPADMIN.EXE') Or (U = 'UNIPASCL.PAK') Or
           { CMS Administration et l'archive du CMS (blogue et site Web en PSP) }
@@ -9311,6 +9313,9 @@ Begin
           (U = 'LAZYGIT.EXE') Or
           { commande svn (client Subversion, SVN.PAS) }
           (U = 'SVN.EXE') Or
+          { demande 301 : commandes cvs (Zero CVS, CVS.PAS) et hg (Zero Hg,
+            clone de Mercurial, HG.PAS) }
+          (U = 'CVS.EXE') Or (U = 'HG.EXE') Or
           { dossier Systeme OS2-Zero : WIN-OS/2 plein ecran et en fenetre
             (WINOS2.EXE, programmes Windows 3.x) }
           (U = 'WINOS2.EXE') Or

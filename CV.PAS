@@ -2828,7 +2828,9 @@ End;
 
 Var
   ExS : String;
-  ExP : LongInt;
+  ExPs : LongInt;   { et non ExP : Pascal ne distingue pas les majuscules, ExP
+                      cachait la fonction Exp (ExtStr : Exp((L - D10) * Ln(10.0))
+                      lisait la variable et sautait la parenthese) }
   ExErr : String;
 
 Function IsIdCh(C : Char; First : Boolean) : Boolean;
@@ -2840,7 +2842,7 @@ End;
 
 Procedure ExSkip;
 Begin
-  While (ExP <= Length(ExS)) And (ExS[ExP] = ' ') Do Inc(ExP);
+  While (ExPs <= Length(ExS)) And (ExS[ExPs] = ' ') Do Inc(ExPs);
 End;
 
 { valeur d'un registre par son nom ; False si ce n'est pas un registre }
@@ -2930,97 +2932,97 @@ Var S : String; V, K : LongInt;
 Begin
   ExPrim := 0;
   ExSkip;
-  If ExP > Length(ExS) Then
+  If ExPs > Length(ExS) Then
   Begin
     If ExErr = '' Then ExErr := T('expression incompl'#138'te', 'incomplete expression');
     Exit;
   End;
-  If ExS[ExP] = '(' Then
+  If ExS[ExPs] = '(' Then
   Begin
-    Inc(ExP);
+    Inc(ExPs);
     V := ExCmp;
     ExSkip;
-    If (ExP <= Length(ExS)) And (ExS[ExP] = ')') Then Inc(ExP)
+    If (ExPs <= Length(ExS)) And (ExS[ExPs] = ')') Then Inc(ExPs)
     Else If ExErr = '' Then ExErr := T(') manquante', 'missing )');
     ExPrim := V;
     Exit;
   End;
-  If ExS[ExP] = '[' Then
+  If ExS[ExPs] = '[' Then
   Begin
-    Inc(ExP);
+    Inc(ExPs);
     V := ExExpr;
     ExSkip;
-    If (ExP <= Length(ExS)) And (ExS[ExP] = ']') Then Inc(ExP)
+    If (ExPs <= Length(ExS)) And (ExS[ExPs] = ']') Then Inc(ExPs)
     Else If ExErr = '' Then ExErr := T('] manquant', 'missing ]');
     If Not PrOk(V) And (ExErr = '') Then ExErr := T('adresse illisible ', 'unreadable address ') + Hex8(V);
     ExPrim := PrL(V);
     Exit;
   End;
   { .123 : debut de la ligne 123 du source (comme CodeView ; carte -GD) }
-  If (ExS[ExP] = '.') And (ExP < Length(ExS)) And (ExS[ExP + 1] >= '0') And (ExS[ExP + 1] <= '9') Then
+  If (ExS[ExPs] = '.') And (ExPs < Length(ExS)) And (ExS[ExPs + 1] >= '0') And (ExS[ExPs + 1] <= '9') Then
   Begin
-    Inc(ExP);
+    Inc(ExPs);
     V := 0;
-    While (ExP <= Length(ExS)) And (ExS[ExP] >= '0') And (ExS[ExP] <= '9') Do
+    While (ExPs <= Length(ExS)) And (ExS[ExPs] >= '0') And (ExS[ExPs] <= '9') Do
     Begin
-      V := V * 10 + Ord(ExS[ExP]) - 48;
-      Inc(ExP);
+      V := V * 10 + Ord(ExS[ExPs]) - 48;
+      Inc(ExPs);
     End;
     K := AddrOfLine(V - 1);
     If (K = -1) And (ExErr = '') Then ExErr := T('pas de code '#133' la ligne ', 'no code at line ') + IStr(V);
     ExPrim := K;
     Exit;
   End;
-  If (ExS[ExP] = '.') And ((ExP = Length(ExS)) Or Not IsIdCh(ExS[ExP + 1], False)) Then
+  If (ExS[ExPs] = '.') And ((ExPs = Length(ExS)) Or Not IsIdCh(ExS[ExPs + 1], False)) Then
   Begin
-    Inc(ExP);
+    Inc(ExPs);
     ExPrim := Regs[rEIP];
     Exit;
   End;
-  If ExS[ExP] = '$' Then
+  If ExS[ExPs] = '$' Then
   Begin
     { $1234 : hexadecimal a la Pascal ; $ seul : EIP }
-    If (ExP < Length(ExS)) And (DigVal(ExS[ExP + 1]) < 16) Then
+    If (ExPs < Length(ExS)) And (DigVal(ExS[ExPs + 1]) < 16) Then
     Begin
       S := '';
-      Inc(ExP);
-      While (ExP <= Length(ExS)) And (DigVal(ExS[ExP]) < 16) Do Begin S := S + ExS[ExP]; Inc(ExP); End;
+      Inc(ExPs);
+      While (ExPs <= Length(ExS)) And (DigVal(ExS[ExPs]) < 16) Do Begin S := S + ExS[ExPs]; Inc(ExPs); End;
       If ParseNum(S, 16, V) Then ExPrim := V;
       Exit;
     End;
-    Inc(ExP);
+    Inc(ExPs);
     ExPrim := Regs[rEIP];
     Exit;
   End;
-  If (ExS[ExP] = '''') Then
+  If (ExS[ExPs] = '''') Then
   Begin
     { caractere : 'A' }
-    If (ExP + 2 <= Length(ExS)) And (ExS[ExP + 2] = '''') Then
+    If (ExPs + 2 <= Length(ExS)) And (ExS[ExPs + 2] = '''') Then
     Begin
-      ExPrim := Ord(ExS[ExP + 1]);
-      ExP := ExP + 3;
+      ExPrim := Ord(ExS[ExPs + 1]);
+      ExPs := ExPs + 3;
       Exit;
     End;
   End;
   S := '';
-  If (ExS[ExP] >= '0') And (ExS[ExP] <= '9') Then
+  If (ExS[ExPs] >= '0') And (ExS[ExPs] <= '9') Then
   Begin
-    While (ExP <= Length(ExS)) And IsIdCh(ExS[ExP], False) And (ExS[ExP] <> '.') Do
+    While (ExPs <= Length(ExS)) And IsIdCh(ExS[ExPs], False) And (ExS[ExPs] <> '.') Do
     Begin
-      S := S + ExS[ExP];
-      Inc(ExP);
+      S := S + ExS[ExPs];
+      Inc(ExPs);
     End;
   End
-  Else If IsIdCh(ExS[ExP], True) Then
-    While (ExP <= Length(ExS)) And IsIdCh(ExS[ExP], False) Do
+  Else If IsIdCh(ExS[ExPs], True) Then
+    While (ExPs <= Length(ExS)) And IsIdCh(ExS[ExPs], False) Do
     Begin
-      S := S + ExS[ExP];
-      Inc(ExP);
+      S := S + ExS[ExPs];
+      Inc(ExPs);
     End;
   If S = '' Then
   Begin
-    If ExErr = '' Then ExErr := T('caract'#138're inattendu : ', 'unexpected character: ') + ExS[ExP];
-    Inc(ExP);
+    If ExErr = '' Then ExErr := T('caract'#138're inattendu : ', 'unexpected character: ') + ExS[ExPs];
+    Inc(ExPs);
     Exit;
   End;
   If RegValue(S, V) Then Begin ExPrim := V; Exit; End;
@@ -3040,23 +3042,23 @@ Function ExUnary : LongInt;
 Var U : String; V : LongInt;
 Begin
   ExSkip;
-  If (ExP <= Length(ExS)) And (ExS[ExP] = '-') Then
+  If (ExPs <= Length(ExS)) And (ExS[ExPs] = '-') Then
   Begin
-    Inc(ExP);
+    Inc(ExPs);
     ExUnary := -ExUnary;
     Exit;
   End;
-  If (ExP <= Length(ExS)) And (ExS[ExP] = '~') Then
+  If (ExPs <= Length(ExS)) And (ExS[ExPs] = '~') Then
   Begin
-    Inc(ExP);
+    Inc(ExPs);
     ExUnary := Not ExUnary;
     Exit;
   End;
-  U := UpStr(Copy(ExS, ExP, 3));
+  U := UpStr(Copy(ExS, ExPs, 3));
   If (Length(U) = 3) And ((U[3] = '(') Or (U[3] = '[')) Then U[3] := ' ';
   If ((U = 'BY ') Or (U = 'WO ') Or (U = 'DW ')) Then
   Begin
-    ExP := ExP + 2;
+    ExPs := ExPs + 2;
     V := ExUnary;
     If Not PrOk(V) And (ExErr = '') Then ExErr := T('adresse illisible ', 'unreadable address ') + Hex8(V);
     If U = 'BY ' Then ExUnary := PrB(V) And 255
@@ -3073,10 +3075,10 @@ Begin
   V := ExUnary;
   Repeat
     ExSkip;
-    If ExP > Length(ExS) Then Break;
-    C := ExS[ExP];
+    If ExPs > Length(ExS) Then Break;
+    C := ExS[ExPs];
     If (C <> '*') And (C <> '/') And (C <> '%') And (C <> '&') Then Break;
-    Inc(ExP);
+    Inc(ExPs);
     W := ExUnary;
     Case C Of
       '*' : V := V * W;
@@ -3096,10 +3098,10 @@ Begin
   V := ExTerm;
   Repeat
     ExSkip;
-    If ExP > Length(ExS) Then Break;
-    C := ExS[ExP];
+    If ExPs > Length(ExS) Then Break;
+    C := ExS[ExPs];
     If (C <> '+') And (C <> '-') And (C <> '|') And (C <> '^') Then Break;
-    Inc(ExP);
+    Inc(ExPs);
     W := ExTerm;
     Case C Of
       '+' : V := V + W;
@@ -3118,14 +3120,14 @@ Begin
   V := ExExpr;
   ExSkip;
   Op := '';
-  If ExP <= Length(ExS) Then
+  If ExPs <= Length(ExS) Then
   Begin
-    Op := Copy(ExS, ExP, 2);
-    If (Op = '==') Or (Op = '!=') Or (Op = '<>') Or (Op = '<=') Or (Op = '>=') Then ExP := ExP + 2
+    Op := Copy(ExS, ExPs, 2);
+    If (Op = '==') Or (Op = '!=') Or (Op = '<>') Or (Op = '<=') Or (Op = '>=') Then ExPs := ExPs + 2
     Else
     Begin
-      Op := Copy(ExS, ExP, 1);
-      If (Op = '<') Or (Op = '>') Or (Op = '=') Then Inc(ExP) Else Op := '';
+      Op := Copy(ExS, ExPs, 1);
+      If (Op = '<') Or (Op = '>') Or (Op = '=') Then Inc(ExPs) Else Op := '';
     End;
   End;
   If Op <> '' Then
@@ -3144,10 +3146,10 @@ End;
 { evaluer S ; False (et ExErr) si erreur }
 Function Eval(S : String; Var V : LongInt) : Boolean;
 Begin
-  ExS := S; ExP := 1; ExErr := '';
+  ExS := S; ExPs := 1; ExErr := '';
   V := ExCmp;
   ExSkip;
-  If (ExErr = '') And (ExP <= Length(ExS)) Then ExErr := T('texte en trop : ', 'extra text: ') + Copy(ExS, ExP, 20);
+  If (ExErr = '') And (ExPs <= Length(ExS)) Then ExErr := T('texte en trop : ', 'extra text: ') + Copy(ExS, ExPs, 20);
   Eval := ExErr = '';
 End;
 

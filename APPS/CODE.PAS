@@ -69,7 +69,9 @@ Program Code;
   PATH) : CSC.EXE (Zero C#, .cs), CPPC.EXE (.cpp .cc .cxx .c), OS2PC.EXE
   (.pas .pp .dpr), MODULA2C.EXE (.mod), ADAC.EXE (.adb .ada), OBERONC.EXE
   (.obn .ob2), F77C.EXE (.f .for .f77 .f90), COBOLC.EXE (.cbl .cob),
-  PYTHON3.EXE (.py), NODE.EXE (.js .mjs .cjs), QBASIC.EXE /RUN (.bas),
+  PYTHON3.EXE (.py), NODE.EXE (.js .mjs .cjs), TSC.EXE --platform os2
+  (.ts), RUBYC.EXE (.rb), RUSTC.EXE (.rs), PL1C.EXE (.pli .pl1), PERL.EXE
+  (.pl .t), WEBSRV.EXE /PSP (.php), QBASIC.EXE /RUN (.bas),
   PMREXX.EXE (.rex .rexx), CMD.EXE /C (.cmd .bat), GIT.EXE (Zero Git) pour
   le controle de code source, EXPLORER.EXE pour Reveler dans
   l'Explorateur. Un programme compile est lance dans une session OS/2 en
@@ -105,6 +107,12 @@ Program Code;
   avec un modele local tres lent ; Arreter tue le processus. Suite de la
   conversation par /SESSION:id, historique par /LISTE /JSON, relecture
   par /REJOUER, modeles par /MODELES /JSON (voir la section Clavardage).
+
+  Extensions (vue Ctrl+Maj+X) : 21 extensions integrees (une par langage
+  ou groupe de langages, Git, theme) ; un clic ou la selection au
+  clavier ouvre leur page de details (document DK_EXTINFO, onglet
+  "Extension : nom") ; Desactiver laisse les fichiers du langage en
+  texte brut et fait refuser Executer (CODE.INI, Ext.os2zero.xxx=0).
 
   CODE /TEST (ou --test) : essais internes sans fenetre, resultats sur la
   sortie standard et sur COM1. }
@@ -204,7 +212,7 @@ Const
   { --- zones du clavier --- }
   FA_EDITOR = 0; FA_SIDE = 1; FA_PANEL = 2; FA_CHAT = 3;
   { --- genres de documents --- }
-  DK_TEXT = 0; DK_WELCOME = 1; DK_DIFF = 2; DK_KEYS = 3;
+  DK_TEXT = 0; DK_WELCOME = 1; DK_DIFF = 2; DK_KEYS = 3; DK_EXTINFO = 4;
   { --- encodages, fins de ligne --- }
   EN_UTF8 = 0; EN_UTF8BOM = 1; EN_CP850 = 2;
   EL_CRLF = 0; EL_LF = 1;
@@ -214,7 +222,8 @@ Const
   LG_JSONC = 8; LG_PY = 9; LG_MD = 10; LG_HTML = 11; LG_XML = 12; LG_CSS = 13; LG_ADA = 14;
   LG_M2 = 15; LG_OBERON = 16; LG_FORTRAN = 17; LG_COBOL = 18; LG_BASIC = 19; LG_REXX = 20;
   LG_BAT = 21; LG_ASM = 22; LG_INI = 23; LG_DIFF = 24; LG_JAVA = 25;
-  NLANG = 26;
+  LG_RUBY = 26; LG_PERL = 27; LG_PHP = 28; LG_RUST = 29; LG_PLI = 30;
+  NLANG = 31;
 
   { etats du lexeur au debut d'une ligne (bits 0..3 : genre, 4..7 : profondeur) }
   ST_NORMAL = 0; ST_CMT = 1; ST_CMT2 = 2; ST_STR = 3; ST_STR2 = 4; ST_FENCE = 5; ST_CSSB = 6;
@@ -1587,24 +1596,26 @@ End;
 Const
   LangName : Array[0..NLANG - 1] Of String[22] = ('Texte brut', 'Pascal', 'C', 'C++', 'C#', 'JavaScript',
     'TypeScript', 'JSON', 'JSON avec commentaires', 'Python', 'Markdown', 'HTML', 'XML', 'CSS', 'Ada',
-    'Modula-2', 'Oberon', 'Fortran', 'COBOL', 'BASIC', 'Rexx', 'Batch (CMD)', 'Assembleur', 'Ini', 'Diff', 'Java');
+    'Modula-2', 'Oberon', 'Fortran', 'COBOL', 'BASIC', 'Rexx', 'Batch (CMD)', 'Assembleur', 'Ini', 'Diff', 'Java',
+    'Ruby', 'Perl', 'PHP', 'Rust', 'PL/I');
   LangId : Array[0..NLANG - 1] Of String[12] = ('plaintext', 'pascal', 'c', 'cpp', 'csharp', 'javascript',
     'typescript', 'json', 'jsonc', 'python', 'markdown', 'html', 'xml', 'css', 'ada', 'modula2', 'oberon',
-    'fortran', 'cobol', 'basic', 'rexx', 'bat', 'asm', 'ini', 'diff', 'java');
+    'fortran', 'cobol', 'basic', 'rexx', 'bat', 'asm', 'ini', 'diff', 'java', 'ruby', 'perl', 'php', 'rust', 'pli');
   LangExt : Array[0..NLANG - 1] Of String[60] = (' .TXT .LOG .TEXT ', ' .PAS .PP .DPR .LPR .INC ', ' .C .H ',
     ' .CPP .CC .CXX .HPP .HXX .HH .C++ ', ' .CS ', ' .JS .MJS .CJS .JSX ', ' .TS .TSX .MTS ', ' .JSON .MAP ',
     ' .JSONC .JSN .CODE-WORKSPACE .CWS ', ' .PY .PYW ', ' .MD .MARKDOWN .MKD ', ' .HTM .HTML .XHTML ',
     ' .XML .XSL .XSD .SVG .CSPROJ .PLIST ', ' .CSS ', ' .ADB .ADS .ADA ', ' .MOD .DEF .MI ',
     ' .OBN .OB2 .OBERON ', ' .F .FOR .F77 .F90 .F95 .FTN ', ' .CBL .COB .CPY ', ' .BAS .BI ',
     ' .REX .REXX .ERX ', ' .CMD .BAT .SYS ', ' .ASM .S .A86 ', ' .INI .CFG .RC .GITCONFIG .EDITORCONFIG ',
-    ' .DIFF .PATCH .REJ ', ' .JAVA ');
+    ' .DIFF .PATCH .REJ ', ' .JAVA ', ' .RB .RBW .RAKE .GEMSPEC ', ' .PL .PM .T .POD ', ' .PHP .PHTML .PHP3 .PHP4 .PHP5 ',
+    ' .RS ', ' .PLI .PL1 ');
   { commentaire de ligne (Ctrl+/) ; '' : commentaire de bloc }
   LangCmt : Array[0..NLANG - 1] Of String[4] = ('', '//', '//', '//', '//', '//', '//', '', '//', '#', '',
-    '', '', '', '--', '', '', '!', '*>', '''', '', 'REM ', ';', ';', '', '//');
+    '', '', '', '--', '', '', '!', '*>', '''', '', 'REM ', ';', ';', '', '//', '#', '#', '//', '//', '');
   LangBlkO : Array[0..NLANG - 1] Of String[4] = ('', '{', '/*', '/*', '/*', '/*', '/*', '', '/*', '', '<!--',
-    '<!--', '<!--', '/*', '', '(*', '(*', '', '', '', '/*', '', '', '', '', '/*');
+    '<!--', '<!--', '/*', '', '(*', '(*', '', '', '', '/*', '', '', '', '', '/*', '', '', '/*', '/*', '/*');
   LangBlkC : Array[0..NLANG - 1] Of String[4] = ('', '}', '*/', '*/', '*/', '*/', '*/', '', '*/', '', '-->',
-    '-->', '-->', '*/', '', '*)', '*)', '', '', '', '*/', '', '', '', '', '*/');
+    '-->', '-->', '*/', '', '*)', '*)', '', '', '', '*/', '', '', '', '', '*/', '', '', '*/', '*/', '*/');
 
   { mots-clefs (en minuscules pour les langages sans casse) }
   KwPas1 = ' and array as asm begin case class const constructor destructor div do downto else end except ' +
@@ -1695,6 +1706,48 @@ Const
   TyAsm1 = ' eax ebx ecx edx esi edi ebp esp ax bx cx dx si di bp sp al ah bl bh cl ch dl dh cs ds es fs ' +
            'gs ss db dw dd dq byte word dword ptr offset proc endp segment ends assume org equ model ';
   TyAsm2 = ' code data stack end .model .code .data .stack public extrn include macro endm near far ';
+  { Ruby (extension os2zero.ruby) }
+  KwRb1 = ' alias and begin break case class def defined do else elsif end ensure false for if in module ' +
+          'next nil not or redo rescue retry return self super then true undef unless until when while yield ';
+  KwRb2 = ' BEGIN END __FILE__ __LINE__ __method__ lambda proc loop raise require require_relative include ' +
+          'extend attr_accessor attr_reader attr_writer private public protected ';
+  TyRb = ' puts print p gets format sprintf new each map select times Integer Float String Array Hash ' +
+         'Symbol Struct Range Comparable Enumerable Kernel Math Time File IO Dir STDOUT STDIN ARGV ENV ';
+  { Perl (extension os2zero.perl) }
+  KwPl1 = ' my our local sub if elsif else unless while until for foreach do last next redo return package ' +
+          'use no require BEGIN END and or not xor eq ne lt gt le ge cmp x wantarray __END__ __DATA__ ';
+  TyPl1 = ' print printf say chomp chop split join push pop shift unshift keys values each exists delete ' +
+          'defined length substr index sprintf open close die warn eval sort reverse map grep scalar ref ';
+  TyPl2 = ' bless time localtime lc uc lcfirst ucfirst abs int sqrt binmode readline STDIN STDOUT STDERR ' +
+          'strict warnings utf8 constant ';
+  { PHP (extension os2zero.php ; mots en minuscules : PHP ignore leur casse) }
+  KwPhp1 = ' abstract and as break callable case catch class clone const continue declare default do echo ' +
+           'else elseif empty enddeclare endfor endforeach endif endswitch endwhile enum extends final ';
+  KwPhp2 = ' finally fn for foreach function global goto if implements include include_once instanceof ' +
+           'insteadof interface isset list match namespace new or print private protected public readonly ';
+  KwPhp3 = ' require require_once return static switch throw trait try unset use var while xor yield die exit ';
+  TyPhp = ' int float string bool array object mixed void null true false self parent iterable never ' +
+          'strlen count printf sprintf str_repeat implode explode htmlspecialchars round date in_array ';
+  { Rust (extension os2zero.rust) }
+  KwRs1 = ' as async await break const continue crate dyn else enum extern false fn for if impl in let loop ' +
+          'match mod move mut pub ref return self Self static struct super trait true type unsafe use where while ';
+  TyRs = ' i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64 bool char str String Vec Option Some ' +
+         'None Result Ok Err Box HashMap Rc RefCell ';
+  { PL/I (extension os2zero.pl1 ; mots en minuscules : PL/I ignore leur casse) }
+  KwPli1 = ' procedure proc begin end declare dcl do while until to by if then else select when otherwise ' +
+           'call return go goto stop leave iterate on signal revert put get edit list data skip page line ';
+  KwPli2 = ' file open close read write allocate free options main recursive returns entry initial init ' +
+           'like based static automatic external internal controlled label format into from set ';
+  TyPli1 = ' pointer ptr character char varying fixed float binary bin decimal dec bit area offset ' +
+           'complex real picture pic ';
+  TyPli2 = ' substr length index verify translate trim mod abs max min sqrt sum date time null addr string ' +
+           'repeat hbound lbound dim round floor ceil sysprint sysin endfile conversion zerodivide ';
+  { Oberon (extension os2zero.oberon) : Oberon, Oberon-2, Oberon-07 }
+  KwOb = ' ARRAY BEGIN BY CASE CONST DIV DO ELSE ELSIF END EXIT FOR IF IMPORT IN IS LOOP MOD MODULE OF OR ' +
+         'POINTER PROCEDURE RECORD REPEAT RETURN THEN TO TYPE UNTIL VAR WHILE WITH ';
+  TyOb1 = ' BOOLEAN CHAR INTEGER REAL LONGINT LONGREAL SHORTINT SET BYTE TRUE FALSE NIL ABS ASH ASR ASSERT ' +
+          'CAP CHR COPY DEC ENTIER EXCL FLOOR FLT HALT INC INCL LEN LONG LSL MAX MIN NEW ODD ORD ';
+  TyOb2 = ' PACK ROR SHORT SIZE UNPK SYSTEM Out In Texts Math Strings Files Int Real Ln String Char ';
 
 { langage d'un nom de fichier }
 Function LangOfName(N : String) : LongInt;
@@ -1710,6 +1763,11 @@ Begin
   If (U = '.GITIGNORE') Or (U = '.GITATTRIBUTES') Then
   Begin
     LangOfName := LG_INI;
+    Exit;
+  End;
+  If (U = 'GEMFILE') Or (U = 'RAKEFILE') Then
+  Begin
+    LangOfName := LG_RUBY;
     Exit;
   End;
   If (U = 'SETTINGS.JSON') Or (U = 'TASKS.JSON') Or (U = 'LAUNCH.JSON') Or (U = 'KEYBINDINGS.JSON') Or
@@ -1745,13 +1803,19 @@ Begin
   Else If (S = 'py') Then LangOfId := LG_PY
   Else If (S = 'md') Then LangOfId := LG_MD
   Else If (S = 'text') Or (S = 'txt') Then LangOfId := LG_TEXT
-  Else If (S = 'cmd') Or (S = 'batch') Then LangOfId := LG_BAT;
+  Else If (S = 'cmd') Or (S = 'batch') Then LangOfId := LG_BAT
+  Else If (S = 'ts') Then LangOfId := LG_TS
+  Else If (S = 'rb') Then LangOfId := LG_RUBY
+  Else If (S = 'rs') Then LangOfId := LG_RUST
+  Else If (S = 'pl1') Or (S = 'pl/1') Or (S = 'pl/i') Then LangOfId := LG_PLI
+  Else If (S = 'ob2') Or (S = 'obn') Then LangOfId := LG_OBERON;
 End;
 
 { le langage ignore-t-il la casse ? }
 Function LangNoCase(L : LongInt) : Boolean;
 Begin
-  LangNoCase := L In [LG_PASCAL, LG_ADA, LG_FORTRAN, LG_COBOL, LG_BASIC, LG_REXX, LG_BAT, LG_ASM, LG_HTML, LG_CSS];
+  LangNoCase := L In [LG_PASCAL, LG_ADA, LG_FORTRAN, LG_COBOL, LG_BASIC, LG_REXX, LG_BAT, LG_ASM, LG_HTML, LG_CSS,
+                      LG_PHP, LG_PLI];
 End;
 
 Function InList(Const W, L : String) : Boolean;
@@ -1800,7 +1864,19 @@ Begin
     LG_M2 :
       If InList(W, KwM2) Or InList(W, KwM22) Then R := C_KW Else If InList(W, TyM2) Then R := C_TYPE;
     LG_OBERON :
-      If InList(W, KwM2) Or InList(W, KwM22) Then R := C_KW Else If InList(W, TyM2) Then R := C_TYPE;
+      If InList(W, KwOb) Then R := C_KW Else If InList(W, TyOb1) Or InList(W, TyOb2) Then R := C_TYPE;
+    LG_RUBY :
+      If InList(W, KwRb1) Or InList(W, KwRb2) Then R := C_KW Else If InList(W, TyRb) Then R := C_TYPE;
+    LG_PERL :
+      If InList(W, KwPl1) Then R := C_KW Else If InList(W, TyPl1) Or InList(W, TyPl2) Then R := C_TYPE;
+    LG_PHP :
+      If InList(W, KwPhp1) Or InList(W, KwPhp2) Or InList(W, KwPhp3) Then R := C_KW
+      Else If InList(W, TyPhp) Then R := C_TYPE;
+    LG_RUST :
+      If InList(W, KwRs1) Then R := C_KW Else If InList(W, TyRs) Then R := C_TYPE;
+    LG_PLI :
+      If InList(W, KwPli1) Or InList(W, KwPli2) Then R := C_KW
+      Else If InList(W, TyPli1) Or InList(W, TyPli2) Then R := C_TYPE;
     LG_FORTRAN :
       If InList(W, KwF1) Or InList(W, KwF2) Then R := C_KW Else If InList(W, TyF) Then R := C_TYPE;
     LG_COBOL :
@@ -1818,6 +1894,197 @@ Begin
   End;
   WordClass := R;
 End;
+
+{ ==================================================================== }
+{ Extensions integrees (prises en charge des langages)                  }
+{ ==================================================================== }
+{ Chaque extension est une ligne des tableaux suivants : identifiant
+  (os2zero.xxx), nom, categorie de VS Code (--category), langages
+  qu'elle colore (ExtLangs : numeros LG_* sur deux chiffres), outils
+  qu'elle appelle (ExtTool, separes par des espaces : ceux de ToolFor
+  pour Executer, GIT.EXE pour le controle de code source), exemple a
+  ouvrir depuis sa page de details, description et ce que reconnait sa
+  coloration (francais et anglais). Une extension desactivee (bouton
+  Desactiver de la page de details, CODE.INI) laisse ses langages en
+  texte brut et Executer refuse ses fichiers ; --disable-extensions les
+  desactive toutes pour la session. }
+
+Const
+  NEXT = 21;
+  EX_TS = 4; EX_RUBY = 6; EX_PERL = 7; EX_PHP = 8; EX_RUST = 9; EX_OBERON = 15; EX_PLI = 16;
+  EX_GIT = 19; EX_THEME = 20;
+  ExtIds : Array[0..NEXT - 1] Of String[40] = ('os2zero.pascal', 'os2zero.csharp', 'os2zero.cpptools',
+    'os2zero.javascript', 'os2zero.typescript', 'os2zero.python', 'os2zero.ruby', 'os2zero.perl', 'os2zero.php',
+    'os2zero.rust', 'os2zero.markdown', 'os2zero.html-css', 'os2zero.json', 'os2zero.ada', 'os2zero.modula2',
+    'os2zero.oberon', 'os2zero.pl1', 'os2zero.fortran-cobol', 'os2zero.basic-rexx-cmd', 'os2zero.git',
+    'os2zero.theme-warp');
+  ExtNames : Array[0..NEXT - 1] Of String[40] = ('Pascal (OS2PC)', 'C# (Zero C#, CSC)', 'C/C++ (CPPC)',
+    'JavaScript (NODE)', 'TypeScript (TSC)', 'Python (PYTHON3)', 'Ruby (RUBYC)', 'Perl (PERL)', 'PHP (WEBSRV)',
+    'Rust (RUSTC)', 'Markdown', 'HTML / XML / CSS', 'JSON avec commentaires', 'Ada (ADAC)', 'Modula-2 (MODULA2C)',
+    'Oberon (OBERONC)', 'PL/I (PL1C)', 'Fortran / COBOL', 'BASIC / Rexx / CMD', 'Git (Zero Git)', 'Th'#138'me OS/2 Warp');
+  ExtCat : Array[0..NEXT - 1] Of String[24] = ('Programming Languages', 'Programming Languages',
+    'Programming Languages', 'Programming Languages', 'Programming Languages', 'Programming Languages',
+    'Programming Languages', 'Programming Languages', 'Programming Languages', 'Programming Languages',
+    'Programming Languages', 'Programming Languages', 'Programming Languages', 'Programming Languages',
+    'Programming Languages', 'Programming Languages', 'Programming Languages', 'Programming Languages',
+    'Programming Languages', 'SCM Providers', 'Themes');
+  ExtLangs : Array[0..NEXT - 1] Of String[8] = ('01', '04', '0203', '05', '06', '09', '26', '27', '28', '29',
+    '10', '111213', '0708', '14', '15', '16', '30', '1718', '192021', '', '');
+  ExtTool : Array[0..NEXT - 1] Of String[40] = ('OS2PC.EXE', 'CSC.EXE', 'CPPC.EXE', 'NODE.EXE', 'TSC.EXE',
+    'PYTHON3.EXE', 'RUBYC.EXE', 'PERL.EXE', 'WEBSRV.EXE', 'RUSTC.EXE', '', '', '', 'ADAC.EXE', 'MODULA2C.EXE',
+    'OBERONC.EXE', 'PL1C.EXE', 'F77C.EXE COBOLC.EXE', 'QBASIC.EXE PMREXX.EXE CMD.EXE', 'GIT.EXE', '');
+  ExtAbbr : Array[0..NEXT - 1] Of String[6] = ('PAS', 'C#', 'C++', 'JS', 'TS', 'PY', 'RB', 'PL', 'PHP', 'RS',
+    'MD', 'HTML', '{ }', 'ADA', 'M2', 'OB', 'PL/I', 'F77', 'CMD', 'GIT', 'WARP');
+  ExtSample : Array[0..NEXT - 1] Of String[24] = ('C:\VSCODE\BONJOUR.PAS', 'C:\CSHARP\BONJOUR.CS',
+    'C:\CPP\BONJOUR.CPP', 'C:\NODEJS\BONJOUR.JS', 'C:\TS\BONJOUR.TS', 'C:\PYTHON\BONJOUR.PY',
+    'C:\RUBY\BONJOUR.RB', 'C:\PERL\BONJOUR.PL', 'C:\PHP\BONJOUR.PHP', 'C:\RUST\BONJOUR.RS',
+    'C:\VSCODE\LISEZMOI.MD', '', 'C:\VSCODE\TASKS.JSN', 'C:\ADA\BONJOUR.ADB', 'C:\MODULA2\BONJOUR.MOD',
+    'C:\OBERON\HELLO.OBN', 'C:\PL1\BONJOUR.PLI', 'C:\F77\BONJOUR.F', 'C:\PMREXX\BONJOUR.CMD', '', '');
+  ExtDescF : Array[0..NEXT - 1] Of String[200] = (
+    'Langage Pascal (Turbo Pascal, Free Pascal, OS2PC) : coloration, plan des proc'#130'dures et des fonctions, compilation par OS2PC.EXE puis ex'#130'cution du programme.',
+    'Langage C# : coloration, plan des classes et des m'#130'thodes, compilation par Zero C# (CSC.EXE) puis ex'#130'cution du programme.',
+    'Langages C et C++ : coloration, directives du pr'#130'processeur, plan des fonctions et des classes, compilation par CPPC.EXE.',
+    'Langage JavaScript : coloration (gabarits `...`), plan des fonctions, ex'#130'cution du script par Zero Node.js (NODE.EXE) dans le terminal.',
+    'Langage TypeScript : coloration (types, interfaces, d'#130'corateurs), plan, compilation par Zero TypeScript (TSC.EXE) en ex'#130'cutable OS/2.',
+    'Langage Python : coloration (cha'#140'nes triples, d'#130'corateurs), plan des fonctions et des classes, ex'#130'cution par PYTHON3.EXE.',
+    'Langage Ruby : coloration (symboles, variables @ et $, =begin/=end), plan des m'#130'thodes, classes et modules, compilation par RUBYC.EXE.',
+    'Langage Perl 5 : coloration (variables $ @ %, expressions r'#130'guli'#138'res, POD), plan des sous-programmes, ex'#130'cution par Zero Perl (PERL.EXE).',
+    'Langage PHP : coloration du code entre <?php et ?> et du HTML autour, plan des fonctions et des classes, ex'#130'cution par le PHP du Serveur Web (WEBSRV /PSP).',
+    'Langage Rust : coloration (dur'#130'es de vie, macros !, attributs #[...]), plan des fonctions, structures et traits, compilation par RUSTC.EXE.',
+    'Documents Markdown : coloration des titres, listes, citations, code et emphase ; plan des titres.',
+    'Langages HTML, XML et CSS : coloration des balises, des attributs et des r'#138'gles ; plan des titres et des r'#138'gles.',
+    'Fichiers JSON et JSON avec commentaires (settings.json, tasks.json, launch.json) : coloration des cl'#130's et des valeurs.',
+    'Langage Ada : coloration, plan des paquetages, proc'#130'dures et types, compilation par ADAC.EXE puis ex'#130'cution.',
+    'Langage Modula-2 : coloration (commentaires imbriqu'#130's), plan des modules et des proc'#130'dures, compilation par MODULA2C.EXE.',
+    'Langages Oberon, Oberon-2 et Oberon-07 : coloration (commentaires imbriqu'#130's), plan, compilation par OBERONC.EXE puis ex'#130'cution.',
+    'Langage PL/I : coloration (DECLARE, PUT EDIT, %INCLUDE), plan des proc'#130'dures, compilation par PL1C.EXE puis ex'#130'cution.',
+    'Langages Fortran 77/90 et COBOL : coloration (colonnes de COBOL), plan, compilation par F77C.EXE et COBOLC.EXE.',
+    'BASIC, Rexx et fichiers de commandes : coloration, '#130'tiquettes, ex'#130'cution par QBASIC (ou GWBASIC), PMREXX et CMD.EXE.',
+    'Contr'#147'le de code source par Zero Git (GIT.EXE) : '#130'tat, indexer, valider, branches, pull et push, comparaison.',
+    'Th'#138'me de couleurs OS/2 Warp : panneaux gris en relief, s'#130'lection bleu fonc'#130', 16 couleurs.');
+  ExtDescE : Array[0..NEXT - 1] Of String[200] = (
+    'Pascal language (Turbo Pascal, Free Pascal, OS2PC): highlighting, outline of procedures and functions, build with OS2PC.EXE then run.',
+    'C# language: highlighting, outline of classes and methods, build with Zero C# (CSC.EXE) then run.',
+    'C and C++ languages: highlighting, preprocessor directives, outline of functions and classes, build with CPPC.EXE.',
+    'JavaScript language: highlighting (`...` templates), outline of functions, run the script with Zero Node.js (NODE.EXE) in the terminal.',
+    'TypeScript language: highlighting (types, interfaces, decorators), outline, build with Zero TypeScript (TSC.EXE) into an OS/2 program.',
+    'Python language: highlighting (triple-quoted strings, decorators), outline of functions and classes, run with PYTHON3.EXE.',
+    'Ruby language: highlighting (symbols, @ and $ variables, =begin/=end), outline of methods, classes and modules, build with RUBYC.EXE.',
+    'Perl 5 language: highlighting ($ @ % variables, regular expressions, POD), outline of subroutines, run with Zero Perl (PERL.EXE).',
+    'PHP language: highlighting of the code between <?php and ?> and of the HTML around it, outline, run with the Web Server PHP (WEBSRV /PSP).',
+    'Rust language: highlighting (lifetimes, ! macros, #[...] attributes), outline of functions, structs and traits, build with RUSTC.EXE.',
+    'Markdown documents: highlighting of headings, lists, quotes, code and emphasis; outline of headings.',
+    'HTML, XML and CSS languages: highlighting of tags, attributes and rules; outline of headings and rules.',
+    'JSON and JSON with Comments files (settings.json, tasks.json, launch.json): highlighting of keys and values.',
+    'Ada language: highlighting, outline of packages, procedures and types, build with ADAC.EXE then run.',
+    'Modula-2 language: highlighting (nested comments), outline of modules and procedures, build with MODULA2C.EXE.',
+    'Oberon, Oberon-2 and Oberon-07 languages: highlighting (nested comments), outline, build with OBERONC.EXE then run.',
+    'PL/I language: highlighting (DECLARE, PUT EDIT, %INCLUDE), outline of procedures, build with PL1C.EXE then run.',
+    'Fortran 77/90 and COBOL languages: highlighting (COBOL columns), outline, build with F77C.EXE and COBOLC.EXE.',
+    'BASIC, Rexx and command files: highlighting, labels, run with QBASIC (or GWBASIC), PMREXX and CMD.EXE.',
+    'Source control with Zero Git (GIT.EXE): status, stage, commit, branches, pull and push, diff.',
+    'OS/2 Warp color theme: raised gray panels, dark blue selection, 16 colors.');
+  { ce que reconnait la coloration (vide : pas de coloration propre) }
+  ExtSynF : Array[0..NEXT - 1] Of String[160] = (
+    'mots-cl'#130's, { } (* *) //, directives {$...}, cha'#140'nes '#39'...'#39' et #nn, nombres $hex',
+    'mots-cl'#130's, // /* */, #region et directives, cha'#140'nes "..." et @"..."',
+    'mots-cl'#130's, // /* */, directives #include #define, cha'#140'nes et caract'#138'res',
+    'mots-cl'#130's, // /* */, cha'#140'nes "..." '#39'...'#39' et `...` sur plusieurs lignes',
+    'mots-cl'#130's de JavaScript et de TypeScript (interface, type, enum, readonly...), types any number string, d'#130'corateurs @nom',
+    'mots-cl'#130's, # commentaires, cha'#140'nes triples """ et '#39#39#39', d'#130'corateurs @nom',
+    'mots-cl'#130's, # et =begin/=end, cha'#140'nes, symboles :nom, variables @x @@x $x, m'#130'thodes nom? et nom!',
+    'mots-cl'#130's, # et POD (=pod ... =cut), variables $x @x %x, m// s/// tr/// qw() et /.../, __END__',
+    '<?php ?> et <?= (HTML autour), mots-cl'#130's sans casse, // # /* */, variables $x, cha'#140'nes',
+    'mots-cl'#130's, // et /* */ imbriqu'#130's, cha'#140'nes "..." et r"...", caract'#138'res et dur'#130'es de vie '#39'a, macros nom!, #[attributs]',
+    'titres #, listes, citations >, code `...` et ```, **gras**',
+    'balises, attributs, <!-- -->, r'#138'gles et propri'#130't'#130's CSS',
+    'cl'#130's, cha'#140'nes, nombres, true false null, // et /* */ (JSONC)',
+    'mots-cl'#130's sans casse, -- commentaires, cha'#140'nes, caract'#138'res et attributs X'#39'First',
+    'mots-cl'#130's en majuscules, (* *) imbriqu'#130's, cha'#140'nes',
+    'mots-cl'#130's d'#39'Oberon-07 et d'#39'Oberon-2 (IS, LOOP, EXIT, WITH), proc'#130'dures standard, (* *) imbriqu'#130's',
+    'mots-cl'#130's et attributs sans casse (DECLARE, FIXED, CHARACTER...), /* */, cha'#140'nes '#39'...'#39', %INCLUDE',
+    'Fortran : C * ! en colonne 1, .EQ. .AND. ; COBOL : num'#130'ros de s'#130'quence, *> et * en colonne 7',
+    'BASIC : REM et '#39' ; Rexx : /* */ imbriqu'#130's, '#130'tiquettes ; CMD : REM, ::, %variables%',
+    '', '');
+  ExtSynE : Array[0..NEXT - 1] Of String[160] = (
+    'keywords, { } (* *) //, {$...} directives, '#39'...'#39' and #nn strings, $hex numbers',
+    'keywords, // /* */, #region and directives, "..." and @"..." strings',
+    'keywords, // /* */, #include #define directives, strings and characters',
+    'keywords, // /* */, "..." '#39'...'#39' strings and multi-line `...`',
+    'JavaScript and TypeScript keywords (interface, type, enum, readonly...), any number string types, @name decorators',
+    'keywords, # comments, """ and '#39#39#39' triple strings, @name decorators',
+    'keywords, # and =begin/=end, strings, :name symbols, @x @@x $x variables, name? and name! methods',
+    'keywords, # and POD (=pod ... =cut), $x @x %x variables, m// s/// tr/// qw() and /.../, __END__',
+    '<?php ?> and <?= (HTML around), case-insensitive keywords, // # /* */, $x variables, strings',
+    'keywords, // and nested /* */, "..." and r"..." strings, characters and '#39'a lifetimes, name! macros, #[attributes]',
+    '# headings, lists, > quotes, `...` and ``` code, **bold**',
+    'tags, attributes, <!-- -->, CSS rules and properties',
+    'keys, strings, numbers, true false null, // and /* */ (JSONC)',
+    'case-insensitive keywords, -- comments, strings, characters and X'#39'First attributes',
+    'upper-case keywords, nested (* *), strings',
+    'Oberon-07 and Oberon-2 keywords (IS, LOOP, EXIT, WITH), standard procedures, nested (* *)',
+    'case-insensitive keywords and attributes (DECLARE, FIXED, CHARACTER...), /* */, '#39'...'#39' strings, %INCLUDE',
+    'Fortran: C * ! in column 1, .EQ. .AND.; COBOL: sequence numbers, *> and * in column 7',
+    'BASIC: REM and '#39'; Rexx: nested /* */, labels; CMD: REM, ::, %variables%',
+    '', '');
+
+Var
+  ExtOff : Array[0..NEXT - 1] Of Boolean;     { extension desactivee (page de details, CODE.INI) }
+  ExtOffCli : Array[0..NEXT - 1] Of Boolean;  { --disable-extension id : pour la session }
+  LangOff : Array[0..NLANG - 1] Of Boolean;   { langage sans coloration (son extension est desactivee) }
+
+{ nombre de langages de l'extension I et le J-ieme (0..) }
+Function ExtNLang(I : LongInt) : LongInt;
+Begin
+  ExtNLang := Length(ExtLangs[I]) Div 2;
+End;
+
+Function ExtLang(I, J : LongInt) : LongInt;
+Begin
+  ExtLang := (Ord(ExtLangs[I][J * 2 + 1]) - 48) * 10 + Ord(ExtLangs[I][J * 2 + 2]) - 48;
+End;
+
+{ extension qui prend en charge le langage L (-1 : aucune, langage toujours actif) }
+Function ExtOfLang(L : LongInt) : LongInt;
+Var I, J : LongInt;
+Begin
+  ExtOfLang := -1;
+  For I := 0 To NEXT - 1 Do
+    For J := 0 To ExtNLang(I) - 1 Do
+      If ExtLang(I, J) = L Then
+      Begin
+        ExtOfLang := I;
+        Exit;
+      End;
+End;
+
+{ extension d'apres son identifiant (-1 : inconnue) }
+Function ExtIndex(Id : String) : LongInt;
+Var I : LongInt;
+Begin
+  ExtIndex := -1;
+  Id := LowStr(Trim(Id));
+  For I := 0 To NEXT - 1 Do
+    If ExtIds[I] = Id Then
+    Begin
+      ExtIndex := I;
+      Exit;
+    End;
+End;
+
+{ l'extension I est-elle active ? }
+Function ExtActive(I : LongInt) : Boolean;
+Begin
+  ExtActive := (I < 0) Or Not (ExtDisabled Or ExtOff[I] Or ExtOffCli[I]);
+End;
+
+{ recalcule LangOff apres un changement d'ExtOff ou d'ExtDisabled }
+Procedure ExtLangsApply;
+Var L : LongInt;
+Begin
+  For L := 0 To NLANG - 1 Do LangOff[L] := Not ExtActive(ExtOfLang(L));
+End;
+
 
 { ==================================================================== }
 { Coloration syntaxique                                                 }
@@ -1903,7 +2170,15 @@ Begin
         ((LexLang = LG_BASIC) And (S[J] = '$')) Or ((LexLang = LG_ASM) And (S[J] = '.') And (J = K))) Do Inc(J);
   W := Copy(S, K, J - K);
   C := WordClass(LexLang, W);
-  If (C = C_TEXT) And (J <= Length(S)) And (S[J] = '(') And Not (LexLang In [LG_COBOL, LG_BAT, LG_TEXT]) Then
+  { Ruby : methodes vide? et trie! ; Rust : macros println! }
+  If (LexLang = LG_RUBY) And (J <= Length(S)) And (S[J] In ['?', '!']) And ((J = Length(S)) Or (S[J + 1] <> '=')) Then
+    Inc(J)
+  Else If (LexLang = LG_RUST) And (C = C_TEXT) And (J <= Length(S)) And (S[J] = '!') And ((J = Length(S)) Or (S[J + 1] <> '=')) Then
+  Begin
+    C := C_FUNC;
+    Inc(J);
+  End;
+  If (C = C_TEXT) And (J <= Length(S)) And (S[J] = '(') And Not (LexLang In [LG_COBOL, LG_BAT, LG_TEXT, LG_PLI]) Then
     C := C_FUNC;
   If C <> C_TEXT Then SetC(K, J - 1, C);
   LexIdent := J;
@@ -2225,9 +2500,378 @@ End;
 
 { lexeur general : commentaires de ligne et de bloc, chaines, nombres,
   mots-clefs, directives ; regles propres a chaque langage }
-Function LexLine(Const S : String; St, Lang : LongInt; Paint : Boolean) : LongInt;
-Var N, K, J, D, Kind : LongInt; Ch : Char; T, Bo, Bc : String; Nest, First : Boolean;
+{ Perl (extension os2zero.perl) : variables $x @x %x ($#t, $Paquet::x),
+  # commentaires, POD (=pod, =head1... jusqu'a =cut : etat ST_CMT),
+  __END__ et __DATA__ (la suite du fichier : etat ST_CMT2), chaines
+  "..." '...' `...`, operateurs de citation m// s/// tr/// y/// q() qq()
+  qw() qr() (delimiteurs quelconques, paires () [] accolades <>) et /.../
+  la ou une expression est attendue (apres =~ ( , = ! accolade ; ou un
+  mot-clef). Les
+  documents "here-doc" (<<FIN) ne sont pas suivis : leur marque seule est
+  coloree. }
+Function LexPerl(Const S : String; St : LongInt) : LongInt;
+Var N, K, J, E, Parts, Dp : LongInt; Ch, Op, Cl, Prev : Char; W, T : String;
+
+  { fin de la partie delimitee qui commence apres K (Op deja lu) : rend
+    l'indice du delimiteur fermant, 0 si la ligne finit avant }
+  Function PartEnd(K : LongInt) : LongInt;
+  Var J : LongInt;
+  Begin
+    PartEnd := 0;
+    Dp := 1;
+    J := K;
+    While J <= N Do
+    Begin
+      If S[J] = '\' Then
+      Begin
+        J := J + 2;
+        Continue;
+      End;
+      If (Cl <> Op) And (S[J] = Op) Then Inc(Dp)
+      Else If S[J] = Cl Then
+      Begin
+        Dec(Dp);
+        If Dp = 0 Then
+        Begin
+          PartEnd := J;
+          Exit;
+        End;
+      End;
+      Inc(J);
+    End;
+  End;
+
+  Procedure SetDelims(C : Char);
+  Begin
+    Op := C;
+    Case C Of
+      '(' : Cl := ')';
+      '[' : Cl := ']';
+      '{' : Cl := '}';
+      '<' : Cl := '>';
+    Else
+      Cl := C;
+    End;
+  End;
+
 Begin
+  N := Length(S);
+  LexPerl := ST_NORMAL;
+  If St = ST_CMT2 Then
+  Begin
+    SetC(1, N, C_CMT);
+    LexPerl := ST_CMT2;
+    Exit;
+  End;
+  If (St = ST_CMT) Or ((N >= 2) And (S[1] = '=') And IsLetter(S[2])) Then
+  Begin
+    SetC(1, N, C_CMT);
+    If Copy(S, 1, 4) <> '=cut' Then LexPerl := ST_CMT;
+    Exit;
+  End;
+  T := Trim(S);
+  If (T = '__END__') Or (T = '__DATA__') Then
+  Begin
+    SetC(1, N, C_DIR);
+    LexPerl := ST_CMT2;
+    Exit;
+  End;
+  K := 1;
+  Prev := ' ';
+  While K <= N Do
+  Begin
+    Ch := S[K];
+    { variables }
+    If (Ch = '$') Or (Ch = '@') Or (Ch = '%') Then
+    Begin
+      J := K + 1;
+      If (Ch = '$') And (J <= N) And ((S[J] = '#') Or (S[J] = '$')) Then Inc(J);
+      While (J <= N) And (IsIdCh(S[J]) Or ((S[J] = ':') And (J < N) And (S[J + 1] = ':') And (J + 2 <= N) And IsIdCh(S[J + 2]))) Do
+        If S[J] = ':' Then J := J + 2 Else Inc(J);
+      If (J = K + 1) And (Ch = '$') And (J <= N) And (S[J] In ['&', '!', '@', '/', '\', ',', ';', '.', '+', '^', '0'..'9']) Then Inc(J);
+      If (J > K + 1) And Not ((Ch = '%') And (Prev In ['a', ')', ']', '}'])) Then
+      Begin
+        SetC(K, J - 1, C_TYPE);
+        K := J;
+        Prev := 'a';
+        Continue;
+      End;
+    End;
+    If Ch = '#' Then
+    Begin
+      SetC(K, N, C_CMT);
+      Exit;
+    End;
+    If (Ch = '"') Or (Ch = '''') Or (Ch = '`') Then
+    Begin
+      K := LexQuote(S, K, Ch, True, False);
+      Prev := 'a';
+      Continue;
+    End;
+    { << 'FIN' : marque d'un here-doc }
+    If (Ch = '<') And (Copy(S, K, 2) = '<<') And (K + 2 <= N) And (S[K + 2] In ['''', '"', 'A'..'Z', '_']) Then
+    Begin
+      J := K + 2;
+      If S[J] In ['''', '"'] Then
+      Begin
+        J := PosFrom(S[J], S, J + 1);
+        If J = 0 Then J := N;
+      End
+      Else
+      Begin
+        While (J <= N) And IsIdCh(S[J]) Do Inc(J);
+        Dec(J);
+      End;
+      SetC(K, J, C_STR);
+      K := J + 1;
+      Prev := 'a';
+      Continue;
+    End;
+    { /.../ la ou une expression est attendue }
+    If (Ch = '/') And (Prev In [' ', '~', '(', ',', '=', '!', '{', ';', '&', '|', '?', ':', 'k']) Then
+    Begin
+      SetDelims('/');
+      J := PartEnd(K + 1);
+      If J = 0 Then
+      Begin
+        SetC(K, N, C_STR);
+        Exit;
+      End;
+      While (J < N) And IsLetter(S[J + 1]) Do Inc(J);
+      SetC(K, J, C_STR);
+      K := J + 1;
+      Prev := 'a';
+      Continue;
+    End;
+    If IsDigit(Ch) Then
+    Begin
+      If (K > 1) And IsIdCh(S[K - 1]) Then
+      Begin
+        Inc(K);
+        Continue;
+      End;
+      K := LexNumber(S, K);
+      Prev := 'a';
+      Continue;
+    End;
+    If IsLetter(Ch) Then
+    Begin
+      J := K;
+      While (J <= N) And IsIdCh(S[J]) Do Inc(J);
+      W := Copy(S, K, J - K);
+      { operateurs de citation : m// s/// tr/// y/// q() qq() qw() qr() }
+      If ((W = 'm') Or (W = 's') Or (W = 'y') Or (W = 'q') Or (W = 'tr') Or (W = 'qq') Or (W = 'qw') Or (W = 'qr')) And
+         (J <= N) And Not IsIdCh(S[J]) And Not (S[J] In [' ', ',', ';', ')', ']', '}', '=', '-']) And
+         ((K = 1) Or Not (S[K - 1] In ['$', '@', '%', '-', '>'])) Then
+      Begin
+        SetDelims(S[J]);
+        If (W = 's') Or (W = 'tr') Or (W = 'y') Then Parts := 2 Else Parts := 1;
+        E := PartEnd(J + 1);
+        If (E > 0) And (Parts = 2) Then
+        Begin
+          If Cl <> Op Then
+          Begin
+            (* s{...}{...} : seconde partie avec ses propres delimiteurs *)
+            E := E + 1;
+            While (E <= N) And (S[E] = ' ') Do Inc(E);
+            If E <= N Then
+            Begin
+              SetDelims(S[E]);
+              E := PartEnd(E + 1);
+            End
+            Else E := 0;
+          End
+          Else E := PartEnd(E + 1);
+        End;
+        If E = 0 Then
+        Begin
+          SetC(K, N, C_STR);
+          Exit;
+        End;
+        While (E < N) And IsLetter(S[E + 1]) Do Inc(E);
+        SetC(K, E, C_STR);
+        K := E + 1;
+        Prev := 'a';
+        Continue;
+      End;
+      J := LexIdent(S, K);
+      If WordClass(LG_PERL, W) <> C_TEXT Then Prev := 'k' Else Prev := 'a';
+      K := J;
+      Continue;
+    End;
+    If Ch <> ' ' Then
+    Begin
+      If Ch In [')', ']', '}'] Then Prev := ')' Else Prev := Ch;
+    End;
+    Inc(K);
+  End;
+End;
+
+{ PHP (extension os2zero.php) : le fichier commence en HTML ; <?php, <?=
+  et <? ouvrent le code, ?> le ferme. Etat : bit 16 = dans le code PHP,
+  ST_CMT = commentaire /* */ ouvert. Dans le HTML : balises, attributs,
+  valeurs et <!-- -->. Dans le code : // et # (jusqu'a ?>), /* */,
+  #[attributs], variables $x, chaines "..." et '...', mots-clefs sans
+  casse. }
+Procedure PhpHtml(Const S : String; A, B : LongInt);
+Var K, J : LongInt;
+Begin
+  K := A;
+  While K <= B Do
+  Begin
+    If (S[K] = '<') And (Copy(S, K, 4) = '<!--') Then
+    Begin
+      J := PosFrom('-->', S, K);
+      If (J = 0) Or (J + 2 > B) Then J := B Else J := J + 2;
+      SetC(K, J, C_CMT);
+      K := J + 1;
+      Continue;
+    End;
+    If (S[K] = '<') And (K < B) And (IsLetter(S[K + 1]) Or (S[K + 1] = '/') Or (S[K + 1] = '!')) Then
+    Begin
+      J := K + 1;
+      While (J <= B) And (S[J] <> ' ') And (S[J] <> '>') Do Inc(J);
+      SetC(K, J - 1, C_KW);
+      K := J;
+      While (K <= B) And (S[K] <> '>') Do
+      Begin
+        If (S[K] = '"') Or (S[K] = '''') Then
+        Begin
+          J := PosFrom(S[K], S, K + 1);
+          If (J = 0) Or (J > B) Then J := B;
+          SetC(K, J, C_STR);
+          K := J + 1;
+          Continue;
+        End;
+        If IsLetter(S[K]) Or (S[K] = '-') Then SetC(K, K, C_TYPE);
+        Inc(K);
+      End;
+      If K <= B Then SetC(K, K, C_KW);
+      Inc(K);
+      Continue;
+    End;
+    Inc(K);
+  End;
+End;
+
+Function LexPhp(Const S : String; St : LongInt) : LongInt;
+Var N, K, J, D : LongInt; Ch : Char; InPhp : Boolean;
+Begin
+  N := Length(S);
+  InPhp := (St And 16) <> 0;
+  K := 1;
+  If (St And 15) = ST_CMT Then
+  Begin
+    J := PosFrom('*/', S, 1);
+    If J = 0 Then
+    Begin
+      SetC(1, N, C_CMT);
+      LexPhp := ST_CMT Or 16;
+      Exit;
+    End;
+    SetC(1, J + 1, C_CMT);
+    K := J + 2;
+    InPhp := True;
+  End;
+  While K <= N Do
+  Begin
+    If Not InPhp Then
+    Begin
+      J := PosFrom('<?', S, K);
+      If J = 0 Then
+      Begin
+        PhpHtml(S, K, N);
+        Break;
+      End;
+      PhpHtml(S, K, J - 1);
+      If LowStr(Copy(S, J, 5)) = '<?php' Then D := J + 4
+      Else If Copy(S, J, 3) = '<?=' Then D := J + 2
+      Else D := J + 1;
+      SetC(J, D, C_DIR);
+      K := D + 1;
+      InPhp := True;
+      Continue;
+    End;
+    Ch := S[K];
+    If (Ch = '?') And (K < N) And (S[K + 1] = '>') Then
+    Begin
+      SetC(K, K + 1, C_DIR);
+      K := K + 2;
+      InPhp := False;
+      Continue;
+    End;
+    If (Ch = '#') And (K < N) And (S[K + 1] = '[') Then
+    Begin
+      J := PosFrom(']', S, K);
+      If J = 0 Then J := N;
+      SetC(K, J, C_DIR);
+      K := J + 1;
+      Continue;
+    End;
+    If ((Ch = '/') And (K < N) And (S[K + 1] = '/')) Or (Ch = '#') Then
+    Begin
+      J := PosFrom('?>', S, K);
+      If J = 0 Then
+      Begin
+        SetC(K, N, C_CMT);
+        Break;
+      End;
+      SetC(K, J - 1, C_CMT);
+      K := J;
+      Continue;
+    End;
+    If (Ch = '/') And (K < N) And (S[K + 1] = '*') Then
+    Begin
+      J := PosFrom('*/', S, K + 2);
+      If J = 0 Then
+      Begin
+        SetC(K, N, C_CMT);
+        LexPhp := ST_CMT Or 16;
+        Exit;
+      End;
+      SetC(K, J + 1, C_CMT);
+      K := J + 2;
+      Continue;
+    End;
+    If (Ch = '$') And (K < N) And (IsLetter(S[K + 1]) Or (S[K + 1] = '_') Or (S[K + 1] = '$')) Then
+    Begin
+      J := K + 1;
+      If S[J] = '$' Then Inc(J);
+      While (J <= N) And IsIdCh(S[J]) Do Inc(J);
+      SetC(K, J - 1, C_TYPE);
+      K := J;
+      Continue;
+    End;
+    If (Ch = '"') Or (Ch = '''') Then
+    Begin
+      K := LexQuote(S, K, Ch, True, False);
+      Continue;
+    End;
+    If IsDigit(Ch) Then
+    Begin
+      If (K > 1) And IsIdCh(S[K - 1]) Then
+      Begin
+        Inc(K);
+        Continue;
+      End;
+      K := LexNumber(S, K);
+      Continue;
+    End;
+    If IsLetter(Ch) Then
+    Begin
+      K := LexIdent(S, K);
+      Continue;
+    End;
+    Inc(K);
+  End;
+  If InPhp Then LexPhp := 16 Else LexPhp := ST_NORMAL;
+End;
+
+Function LexLine(Const S : String; St, Lang : LongInt; Paint : Boolean) : LongInt;
+Var N, K, J, D, E, Kind : LongInt; Ch : Char; T, Bo, Bc : String; Nest, First : Boolean;
+Begin
+  { extension du langage desactivee : texte brut }
+  If (Lang >= 0) And (Lang < NLANG) Then If LangOff[Lang] Then Lang := LG_TEXT;
   LexPaint := Paint;
   LexLang := Lang;
   N := Length(S);
@@ -2235,6 +2879,8 @@ Begin
   LexLine := ST_NORMAL;
   Case Lang Of
     LG_TEXT : Exit;
+    LG_PERL : Begin LexLine := LexPerl(S, St); Exit; End;
+    LG_PHP : Begin LexLine := LexPhp(S, St); Exit; End;
     LG_MD : Begin LexLine := LexMd(S, St); Exit; End;
     LG_HTML, LG_XML : Begin LexLine := LexHtml(S, St); Exit; End;
     LG_CSS : Begin LexLine := LexCss(S, St); Exit; End;
@@ -2244,8 +2890,16 @@ Begin
   Kind := St And 15;
   D := St Shr 4;
   Bo := LangBlkO[Lang]; Bc := LangBlkC[Lang];
-  Nest := Lang In [LG_M2, LG_OBERON, LG_REXX];
+  Nest := Lang In [LG_M2, LG_OBERON, LG_REXX, LG_RUST];
   K := 1;
+  { Ruby : =begin ... =end en debut de ligne }
+  If Lang = LG_RUBY Then
+    If (Kind = ST_CMT) Or (Copy(S, 1, 6) = '=begin') Then
+    Begin
+      SetC(1, N, C_CMT);
+      If (Kind = ST_CMT) And (Copy(S, 1, 4) = '=end') Then LexLine := ST_NORMAL Else LexLine := ST_CMT;
+      Exit;
+    End;
   { suite d'une construction commencee plus haut }
   If Kind = ST_CMT Then
   Begin
@@ -2386,12 +3040,12 @@ Begin
     Ch := S[K];
     { commentaire de ligne }
     T := LangCmt[Lang];
-    If (Lang In [LG_C, LG_CPP, LG_CS, LG_JS, LG_TS, LG_JSONC, LG_JSON, LG_JAVA, LG_PASCAL]) And (Ch = '/') And (K < N) And (S[K + 1] = '/') Then
+    If (Lang In [LG_C, LG_CPP, LG_CS, LG_JS, LG_TS, LG_JSONC, LG_JSON, LG_JAVA, LG_PASCAL, LG_RUST]) And (Ch = '/') And (K < N) And (S[K + 1] = '/') Then
     Begin
       SetC(K, N, C_CMT);
       Exit;
     End;
-    If ((Lang = LG_PY) And (Ch = '#')) Or ((Lang = LG_ADA) And (Ch = '-') And (K < N) And (S[K + 1] = '-')) Or
+    If ((Lang In [LG_PY, LG_RUBY]) And (Ch = '#')) Or ((Lang = LG_ADA) And (Ch = '-') And (K < N) And (S[K + 1] = '-')) Or
        ((Lang = LG_FORTRAN) And (Ch = '!')) Or ((Lang = LG_ASM) And (Ch = ';')) Or
        ((Lang = LG_BASIC) And (Ch = '''')) Or ((Lang = LG_COBOL) And (Ch = '*') And (K < N) And (S[K + 1] = '>')) Then
     Begin
@@ -2440,6 +3094,94 @@ Begin
         K := LexNumber(S, K);
         Continue;
       End;
+    End;
+    { Rust : #[attribut] et #![attribut] }
+    If (Lang = LG_RUST) And (Ch = '#') And (K < N) And (S[K + 1] In ['[', '!']) Then
+    Begin
+      J := PosFrom(']', S, K);
+      If J = 0 Then J := N;
+      SetC(K, J, C_DIR);
+      K := J + 1;
+      Continue;
+    End;
+    { PL/I : %INCLUDE, %DECLARE... ; TypeScript : @decorateur }
+    If ((Lang = LG_PLI) And (Ch = '%')) Or ((Lang = LG_TS) And (Ch = '@')) Then
+      If (K < N) And IsLetter(S[K + 1]) Then
+      Begin
+        J := K + 1;
+        While (J <= N) And (IsIdCh(S[J]) Or (S[J] = '.')) Do Inc(J);
+        SetC(K, J - 1, C_DIR);
+        K := J;
+        Continue;
+      End;
+    { Ruby : variables @x @@x $x, symboles :nom }
+    If (Lang = LG_RUBY) And ((Ch = '@') Or (Ch = '$')) And (K < N) And (IsIdCh(S[K + 1]) Or (S[K + 1] = '@')) Then
+    Begin
+      J := K + 1;
+      If S[J] = '@' Then Inc(J);
+      While (J <= N) And IsIdCh(S[J]) Do Inc(J);
+      SetC(K, J - 1, C_TYPE);
+      K := J;
+      First := False;
+      Continue;
+    End;
+    If (Lang = LG_RUBY) And (Ch = ':') And (K < N) And (IsLetter(S[K + 1]) Or (S[K + 1] = '_')) And
+       ((K = 1) Or Not (IsIdCh(S[K - 1]) Or (S[K - 1] = ':'))) Then
+    Begin
+      J := K + 1;
+      While (J <= N) And IsIdCh(S[J]) Do Inc(J);
+      If (J <= N) And (S[J] In ['?', '!']) Then Inc(J);
+      SetC(K, J - 1, C_STR);
+      K := J;
+      Continue;
+    End;
+    { Rust : chaines brutes r"..." r#"..."# et d'octets b"..." }
+    If (Lang = LG_RUST) And ((Ch = 'r') Or (Ch = 'b')) And (K < N) And ((K = 1) Or Not IsIdCh(S[K - 1])) Then
+    Begin
+      J := K + 1;
+      If (Ch = 'b') And (J <= N) And (S[J] = 'r') Then Inc(J);
+      If (Ch = 'b') And (J = K + 1) And (J <= N) And (S[J] = '"') Then
+      Begin
+        K := LexQuote(S, J, '"', True, False);
+        SetC(J - 1, J - 1, C_STR);
+        Continue;
+      End;
+      D := 0;
+      While (J <= N) And (S[J] = '#') Do Begin Inc(D); Inc(J); End;
+      If (J <= N) And (S[J] = '"') And ((D > 0) Or (S[J - 1] = 'r')) Then
+      Begin
+        T := '"';
+        While Length(T) <= D Do T := T + '#';
+        E := PosFrom(T, S, J + 1);
+        If E = 0 Then E := N Else E := E + D;
+        SetC(K, E, C_STR);
+        K := E + 1;
+        Continue;
+      End;
+    End;
+    { Rust : caractere 'x' ou duree de vie 'a }
+    If (Lang = LG_RUST) And (Ch = '''') Then
+    Begin
+      If (K < N) And (S[K + 1] = '') Then K := LexQuote(S, K, '''', True, False)
+      Else If (K + 2 <= N) And (S[K + 2] = '''') Then
+      Begin
+        SetC(K, K + 2, C_STR);
+        K := K + 3;
+      End
+      Else If (K < N) And (S[K + 1] >= #128) And (PosFrom('''', S, K + 1) > 0) And (PosFrom('''', S, K + 1) <= K + 5) Then
+      Begin
+        J := PosFrom('''', S, K + 1);
+        SetC(K, J, C_STR);
+        K := J + 1;
+      End
+      Else
+      Begin
+        J := K + 1;
+        While (J <= N) And IsIdCh(S[J]) Do Inc(J);
+        SetC(K, J - 1, C_TYPE);
+        K := J;
+      End;
+      Continue;
     End;
     { chaines }
     If Lang = LG_PY Then
@@ -2513,8 +3255,8 @@ Begin
     End;
     If (Ch = '"') And (Lang <> LG_PASCAL) Then
     Begin
-      J := LexQuote(S, K, '"', Lang In [LG_C, LG_CPP, LG_CS, LG_JS, LG_TS, LG_JSON, LG_JSONC, LG_PY, LG_JAVA],
-                    Lang In [LG_ADA, LG_BASIC, LG_COBOL, LG_FORTRAN, LG_REXX]);
+      J := LexQuote(S, K, '"', Lang In [LG_C, LG_CPP, LG_CS, LG_JS, LG_TS, LG_JSON, LG_JSONC, LG_PY, LG_JAVA, LG_RUBY, LG_RUST],
+                    Lang In [LG_ADA, LG_BASIC, LG_COBOL, LG_FORTRAN, LG_REXX, LG_PLI]);
       { JSON : une cle (chaine suivie de ":") }
       If Lang In [LG_JSON, LG_JSONC] Then
       Begin
@@ -2539,10 +3281,10 @@ Begin
         Continue;
       End;
       If Lang In [LG_PASCAL, LG_C, LG_CPP, LG_CS, LG_JS, LG_TS, LG_PY, LG_M2, LG_OBERON, LG_FORTRAN, LG_COBOL,
-                  LG_REXX, LG_ASM, LG_JAVA] Then
+                  LG_REXX, LG_ASM, LG_JAVA, LG_RUBY, LG_PLI] Then
       Begin
-        K := LexQuote(S, K, '''', Lang In [LG_C, LG_CPP, LG_CS, LG_JS, LG_TS, LG_PY, LG_JAVA],
-                      Lang In [LG_PASCAL, LG_FORTRAN, LG_COBOL, LG_REXX]);
+        K := LexQuote(S, K, '''', Lang In [LG_C, LG_CPP, LG_CS, LG_JS, LG_TS, LG_PY, LG_JAVA, LG_RUBY],
+                      Lang In [LG_PASCAL, LG_FORTRAN, LG_COBOL, LG_REXX, LG_PLI]);
         Continue;
       End;
     End;
@@ -2923,6 +3665,107 @@ Begin
         Nm := Copy(T, 2, Pos(']', T) - 2);
         Kind := SK_MODULE;
       End;
+    LG_RUBY :
+      Begin
+        U := T;
+        W := FirstWord(U);
+        If W = 'def' Then Nm := IdentAt(U, 1, True)
+        Else If (W = 'class') Or (W = 'module') Then
+        Begin
+          If (U <> '') And (U[1] = '<') Then Exit;     { class << self }
+          Nm := IdentAt(U, 1, False);
+          While (Length(U) > Length(Nm) + 2) And (Copy(U, Length(Nm) + 1, 2) = '::') Do
+            Nm := Nm + '::' + IdentAt(U, Length(Nm) + 3, False);
+          If W = 'class' Then Kind := SK_CLASS Else Kind := SK_MODULE;
+        End;
+        Depth := Ind Div 2;
+      End;
+    LG_PERL :
+      Begin
+        U := T;
+        W := FirstWord(U);
+        If (W = 'sub') Or (W = 'package') Then
+        Begin
+          K := 1;
+          While (K <= Length(U)) And (IsIdCh(U[K]) Or (U[K] = ':')) Do Inc(K);
+          Nm := Copy(U, 1, K - 1);
+          If W = 'package' Then Kind := SK_MODULE;
+        End;
+        If Ind >= 4 Then Depth := 1;
+      End;
+    LG_PHP :
+      Begin
+        If (Copy(T, 1, 2) = '//') Or (T[1] = '#') Or (T[1] = '*') Or (Copy(T, 1, 2) = '/*') Then Exit;
+        U := T;
+        Repeat
+          W := FirstWord(U);
+        Until Not InList(W, ' public private protected static abstract final readonly ') Or (U = '');
+        If W = 'function' Then
+        Begin
+          If (U <> '') And (U[1] = '&') Then U := Copy(U, 2, 255);
+          Nm := IdentAt(U, 1, False);
+        End
+        Else If (W = 'class') Or (W = 'interface') Or (W = 'trait') Or (W = 'enum') Then
+        Begin
+          Nm := IdentAt(U, 1, False);
+          Kind := SK_CLASS;
+        End
+        Else If W = 'namespace' Then
+        Begin
+          Nm := IdentAt(Replace(U, '\', '.'), 1, True);
+          Kind := SK_MODULE;
+        End;
+        If Ind >= 4 Then Depth := 1;
+      End;
+    LG_RUST :
+      Begin
+        If (Copy(T, 1, 2) = '//') Or (T[1] = '#') Then Exit;
+        U := T;
+        { extern "C" fn : sans la chaine }
+        K := Pos('"', U);
+        If (K > 0) And (PosFrom('"', U, K + 1) > 0) And (Pos('fn ', U) > PosFrom('"', U, K + 1)) Then
+          U := Copy(U, 1, K - 1) + Copy(U, PosFrom('"', U, K + 1) + 1, 255);
+        Repeat
+          W := FirstWord(U);
+          If (W = 'pub') And (U <> '') And (U[1] = '(') And (Pos(')', U) > 0) Then U := Copy(U, Pos(')', U) + 1, 255);
+        Until Not InList(W, ' pub async unsafe const extern default ') Or (U = '');
+        If W = 'fn' Then Nm := IdentAt(U, 1, False)
+        Else If (W = 'struct') Or (W = 'enum') Or (W = 'trait') Or (W = 'union') Then
+        Begin
+          Nm := IdentAt(U, 1, False);
+          Kind := SK_CLASS;
+        End
+        Else If W = 'impl' Then
+        Begin
+          K := Pos('{', U);
+          If K = 0 Then K := Length(U) + 1;
+          Nm := Trim(Copy(U, 1, K - 1));
+          If (Nm <> '') And (Nm[1] = '<') And (Pos('>', Nm) > 0) Then Nm := Trim(Copy(Nm, Pos('>', Nm) + 1, 255));
+          Nm := 'impl ' + Nm;
+          Kind := SK_CLASS;
+        End
+        Else If W = 'mod' Then
+        Begin
+          Nm := IdentAt(U, 1, False);
+          Kind := SK_MODULE;
+        End;
+        Depth := MinI(Ind Div 4, 3);
+      End;
+    LG_PLI :
+      Begin
+        K := Pos(':', T);
+        If (K > 1) And (Copy(T, 1, 2) <> '/*') Then
+        Begin
+          U := Copy(T, K + 1, 255);
+          W := FirstWord(U);
+          If (W = 'procedure') Or (W = 'proc') Then
+          Begin
+            Nm := Trim(Copy(T, 1, K - 1));
+            If IdentAt(Nm, 1, False) <> Nm Then Nm := '';
+          End;
+        End;
+        If Ind >= 3 Then Depth := 1;
+      End;
     LG_JSON, LG_JSONC :
       If (T[1] = '"') And (Ind >= 2) And (Ind <= 4) Then
       Begin
@@ -2969,7 +3812,8 @@ Begin
   Begin
     If NSyms >= MAXSYM Then Break;
     { pas dans un commentaire de bloc ou une chaine }
-    If Docs[W].Lang In [LG_C, LG_CPP, LG_CS, LG_JS, LG_TS, LG_JAVA, LG_PASCAL, LG_PY] Then
+    If Docs[W].Lang In [LG_C, LG_CPP, LG_CS, LG_JS, LG_TS, LG_JAVA, LG_PASCAL, LG_PY, LG_RUBY, LG_PERL, LG_PHP, LG_RUST,
+                        LG_PLI] Then
     Begin
       St := StateAt(W, I) And 15;
       If (St = ST_CMT) Or (St = ST_CMT2) Or (St = ST_STR) Or (St = ST_STR2) Then Continue;
@@ -4724,12 +5568,12 @@ Begin
   Case L Of
     LG_PASCAL, LG_M2, LG_OBERON, LG_ADA : FileIcon := IC_PAS;
     LG_CS, LG_JAVA : FileIcon := IC_CS;
-    LG_C, LG_CPP, LG_FORTRAN, LG_COBOL, LG_ASM : FileIcon := IC_CPP;
+    LG_C, LG_CPP, LG_FORTRAN, LG_COBOL, LG_ASM, LG_RUST, LG_PLI : FileIcon := IC_CPP;
     LG_JS, LG_TS : FileIcon := IC_JS;
     LG_JSON, LG_JSONC, LG_INI : FileIcon := IC_JSON;
     LG_MD : FileIcon := IC_MD;
-    LG_PY : FileIcon := IC_PY;
-    LG_HTML, LG_XML, LG_CSS : FileIcon := IC_HTML;
+    LG_PY, LG_RUBY, LG_PERL : FileIcon := IC_PY;
+    LG_HTML, LG_XML, LG_CSS, LG_PHP : FileIcon := IC_HTML;
     LG_BAT, LG_REXX, LG_BASIC : FileIcon := IC_CMD;
   Else
     FileIcon := IC_FILE;
@@ -5732,7 +6576,7 @@ End;
 
 Function BraceLang(L : LongInt) : Boolean;
 Begin
-  BraceLang := L In [LG_C, LG_CPP, LG_CS, LG_JS, LG_TS, LG_JSON, LG_JSONC, LG_CSS, LG_JAVA];
+  BraceLang := L In [LG_C, LG_CPP, LG_CS, LG_JS, LG_TS, LG_JSON, LG_JSONC, LG_CSS, LG_JAVA, LG_PERL, LG_PHP, LG_RUST];
 End;
 
 Function CanEdit(W : LongInt) : Boolean;
@@ -5893,6 +6737,16 @@ Begin
     LG_M2, LG_OBERON : If (U = 'begin') Or (U = 'then') Or (U = 'do') Or (U = 'else') Or (U = 'loop') Or (U = 'repeat') Or
                           (U = 'var') Or (U = 'const') Or (U = 'type') Or (U = 'record') Or (U = 'of') Then OpensBlock := True;
     LG_BASIC : If (U = 'then') Or (U = 'else') Or (U = 'do') Then OpensBlock := True;
+    LG_RUBY :
+      Begin
+        If (U = 'do') Or (U = 'begin') Or (U = 'else') Or (U = 'then') Or (U = 'ensure') Or (U = 'rescue') Then
+          OpensBlock := True;
+        T := Trim(T);
+        U := LowStr(Copy(T, 1, Pos(' ', T + ' ') - 1));
+        If ((U = 'def') Or (U = 'class') Or (U = 'module') Or (U = 'if') Or (U = 'unless') Or (U = 'while') Or
+            (U = 'until') Or (U = 'case') Or (U = 'elsif') Or (U = 'when')) And (Copy(T, Length(T) - 2, 3) <> 'end') Then
+          OpensBlock := True;
+      End;
   End;
 End;
 
@@ -8040,6 +8894,20 @@ Begin
   Begin Prog := 'PYTHON3.EXE'; Args := Q; Interp := True; End
   Else If (E = '.JS') Or (E = '.MJS') Or (E = '.CJS') Then
   Begin Prog := 'NODE.EXE'; Args := Q; Interp := True; End
+  { extensions os2zero.typescript, .ruby, .rust, .pl1 : compilateurs natifs ;
+    .perl et .php : interpretes (Zero Perl, PHP du Serveur Web) }
+  Else If (E = '.TS') Or (E = '.MTS') Or (E = '.CTS') Then
+  Begin Prog := 'TSC.EXE'; Args := '--platform os2 /O:' + Base + ' ' + Q; End
+  Else If (E = '.RB') Or (E = '.RBW') Then
+  Begin Prog := 'RUBYC.EXE'; Args := '/NOLOGO /FULLPATHS /T:OS2 /O:' + Base + ' ' + Q; End
+  Else If E = '.RS' Then
+  Begin Prog := 'RUSTC.EXE'; Args := '/NOLOGO /FULLPATHS /T:OS2 /O:' + Base + ' ' + Q; End
+  Else If (E = '.PLI') Or (E = '.PL1') Then
+  Begin Prog := 'PL1C.EXE'; Args := '/NOLOGO /FULLPATHS /T:OS2 /O:' + Base + ' ' + Q; End
+  Else If (E = '.PL') Or (E = '.T') Then
+  Begin Prog := 'PERL.EXE'; Args := Q; Interp := True; End
+  Else If (E = '.PHP') Or (E = '.PHTML') Or (E = '.PHP3') Or (E = '.PHP4') Or (E = '.PHP5') Then
+  Begin Prog := 'WEBSRV.EXE'; Args := '/PSP ' + Q; Interp := True; End
   Else If (E = '.BAS') Then
   Begin
     If ToolPath('QBASIC.EXE') <> '' Then Begin Prog := 'QBASIC.EXE'; Args := '/RUN ' + Q; End
@@ -8840,6 +9708,12 @@ Begin
     Else If K = 'CHATW' Then ChatW := MaxI(0, MinI(2000, StrToInt(V, 0)))
     Else If K = 'CHATTAB' Then ChatTab := MaxI(0, MinI(CHATN - 1, StrToInt(V, 0)))
     Else If K = 'CHATMAX' Then ChatMax := V = '1'
+    Else If Copy(K, 1, 4) = 'EXT.' Then
+    Begin
+      { extension desactivee par sa page de details : Ext.os2zero.ruby=0 }
+      I := ExtIndex(Copy(K, 5, 40));
+      If I >= 0 Then ExtOff[I] := V = '0';
+    End
     Else If Copy(K, 1, 5) = 'CHSES' Then
     Begin
       I := StrToInt(Copy(K, 6, 2), 0);
@@ -8882,6 +9756,8 @@ Begin
       WriteLn(F, 'ChSes', K, '=', Chats[K - 1].SesId);
       WriteLn(F, 'ChTit', K, '=', Chats[K - 1].Title);
     End;
+  For K := 0 To NEXT - 1 Do
+    If ExtOff[K] Then WriteLn(F, 'Ext.', ExtIds[K], '=0');
   For K := 1 To MAXREC Do
     If RecFiles[K] <> '' Then WriteLn(F, 'RecF', K, '=', RecFiles[K]);
   For K := 1 To MAXREC Do
@@ -9527,7 +10403,13 @@ Begin
       Else If O = '--category' Then Begin If V = '' Then V := NextArg; CliCategory := V; End
       Else If O = '--install-extension' Then Begin If V = '' Then V := NextArg; CliInstall := V; End
       Else If O = '--uninstall-extension' Then Begin If V = '' Then V := NextArg; CliUninstall := V; End
-      Else If (O = '--disable-extension') Or (O = '--log') Or (O = '--sync') Or (O = '--inspect-extensions') Or
+      Else If O = '--disable-extension' Then
+      Begin
+        If V = '' Then V := NextArg;
+        If ExtIndex(V) >= 0 Then ExtOffCli[ExtIndex(V)] := True
+        Else CliWarnAdd(L2('Extension inconnue : ', 'Unknown extension: ') + V);
+      End
+      Else If (O = '--log') Or (O = '--sync') Or (O = '--inspect-extensions') Or
               (O = '--inspect-brk-extensions') Or (O = '--locate-extension') Or (O = '--enable-proposed-api') Or
               (O = '--folder-uri') Or (O = '--file-uri') Then
       Begin
@@ -9601,6 +10483,7 @@ Begin
     P('  --install-extension <ext-id|path> Installs or updates an extension.');
     P('  --uninstall-extension <ext-id>    Uninstalls an extension.');
     P('  --disable-extensions              Disable all installed extensions.');
+    P('  --disable-extension <ext-id>      Disable the provided extension.');
     P('');
     P('Troubleshooting');
     P('  -v --version                      Print version.');
@@ -9643,6 +10526,7 @@ Begin
     P('  --install-extension <id|chemin>   Installe une extension.');
     P('  --uninstall-extension <id>        D'#130'sinstalle une extension.');
     P('  --disable-extensions              D'#130'sactive les extensions.');
+    P('  --disable-extension <id>          D'#130'sactive une extension (session).');
     P('');
     P('D'#130'pannage');
     P('  -v --version                      Affiche la version.');
@@ -9654,20 +10538,6 @@ Begin
   End;
 End;
 
-{ extensions integrees (prises en charge des langages) }
-Const
-  NEXT = 14;
-  ExtIds : Array[0..NEXT - 1] Of String[40] = ('os2zero.pascal', 'os2zero.csharp', 'os2zero.cpptools',
-    'os2zero.javascript', 'os2zero.python', 'os2zero.markdown', 'os2zero.html-css', 'os2zero.json',
-    'os2zero.ada', 'os2zero.modula2-oberon', 'os2zero.fortran-cobol', 'os2zero.basic-rexx-cmd',
-    'os2zero.git', 'os2zero.theme-warp');
-  ExtNames : Array[0..NEXT - 1] Of String[40] = ('Pascal (OS2PC)', 'C# (Zero C#, CSC)', 'C/C++ (CPPC)',
-    'JavaScript / TypeScript (NODE)', 'Python (PYTHON3)', 'Markdown', 'HTML / XML / CSS', 'JSON avec commentaires',
-    'Ada (ADAC)', 'Modula-2 / Oberon', 'Fortran / COBOL', 'BASIC / Rexx / CMD', 'Git (Zero Git)', 'Th'#138'me OS/2 Warp');
-  ExtCat : Array[0..NEXT - 1] Of String[24] = ('Programming Languages', 'Programming Languages',
-    'Programming Languages', 'Programming Languages', 'Programming Languages', 'Programming Languages',
-    'Programming Languages', 'Programming Languages', 'Programming Languages', 'Programming Languages',
-    'Programming Languages', 'Programming Languages', 'SCM Providers', 'Themes');
 
 { ==================================================================== }
 { Fenetre deja ouverte (--reuse-window) : memoire partagee              }
@@ -10556,7 +11426,7 @@ Begin
     FillR(Hps, SideX1, Y, SideX2, Y + 36, Bg);
     DrawIconBg(Hps, IC_EXT, SideX1 + 6, Y + 2, $FFFFFF * Ord(Bg = CLR_WHITE) + $000080 * Ord(Bg <> CLR_WHITE));
     TextAt(Hps, SideX1 + 28, Y + 1, SideX2 - 16, Acc(ExtNames[I]), Fg, Bg);
-    If ExtDisabled Then
+    If Not ExtActive(I) Then
       TextAt(Hps, SideX1 + 28, Y + 18, SideX2 - 4, ExtIds[I] + L2(' (d'#130'sactiv'#130'e)', ' (disabled)'), CLR_DARKGRAY * Ord(Bg = CLR_WHITE) + CLR_PALEGRAY * Ord(Bg <> CLR_WHITE), Bg)
     Else
       TextAt(Hps, SideX1 + 28, Y + 18, SideX2 - 4, ExtIds[I] + ' ' + VERSION, CLR_DARKGRAY * Ord(Bg = CLR_WHITE) + CLR_PALEGRAY * Ord(Bg <> CLR_WHITE), Bg);
@@ -10669,7 +11539,8 @@ Begin
       FillR(Hps, X, Y1 + 4, X + Wd, Y2 - 1, Bg);
       Bevel(Hps, X, Y1 + 4, X + Wd, Y2, True);
     End;
-    If Docs[W].Kind = DK_TEXT Then Ic := FileIcon(S) Else If Docs[W].Kind = DK_DIFF Then Ic := IC_SPLIT Else Ic := IC_INFO;
+    If Docs[W].Kind = DK_TEXT Then Ic := FileIcon(S) Else If Docs[W].Kind = DK_DIFF Then Ic := IC_SPLIT
+    Else If Docs[W].Kind = DK_EXTINFO Then Ic := IC_EXT Else Ic := IC_INFO;
     If Act Then DrawIconBg(Hps, Ic, X + 4, Y1 + 5, $FFFFFF) Else DrawIconBg(Hps, Ic, X + 4, Y1 + 6, $CCCCCC);
     Fg := CLR_BLACK;
     If (Docs[W].Kind = DK_TEXT) And (Docs[W].FileName <> '') And (NProbs > 0) Then
@@ -11022,6 +11893,227 @@ Begin
   End;
 End;
 
+{ page de details d'une extension (onglet "Extension : nom", comme
+  l'onglet de details de VS Code) : en-tete fixe (plaque, nom,
+  identifiant, version, editeur, bouton Desactiver/Activer et etat),
+  puis un corps qui defile (Haut, Bas, Page, Debut, Fin, ou les petites
+  fleches a droite) : description, langages et extensions de fichiers,
+  fonctions (coloration, plan, commentaire, Executer avec la commande
+  exacte de ToolFor), outils d'OS2-Zero trouves ou non, commandes et
+  lien vers un exemple. }
+Var
+  ExtInfoI : LongInt;                  { extension montree }
+  ExtInfoTop : LongInt;                { premiere rangee du corps (defilement) }
+  ExtInfoRows, ExtInfoVis : LongInt;   { rangees du corps, rangees visibles }
+  ExtLX1, ExtLY1, ExtLX2, ExtLY2, ExtLCmd : Array[0..7] Of LongInt;   { liens et bouton }
+  NExtL : LongInt;
+
+Procedure ExtLinkAdd(X1, Y1, X2, Y2, Cmd : LongInt);
+Begin
+  If NExtL >= 8 Then Exit;
+  ExtLX1[NExtL] := X1; ExtLY1[NExtL] := Y1; ExtLX2[NExtL] := X2; ExtLY2[NExtL] := Y2;
+  ExtLCmd[NExtL] := Cmd;
+  Inc(NExtL);
+End;
+
+Procedure PaintExtInfo(Hps, X1, Y1, X2, Y2 : LongInt);
+Var I, J, L, X, Y, Top, BTop, Wd, K, Bg : LongInt; S, T, P, Prog, Args, Exe : String; Interp, On : Boolean;
+
+  Function Vis : Boolean;
+  Begin
+    Vis := (Y - Top >= BTop) And (Y - Top + 16 <= Y2);
+  End;
+
+  { une rangee du corps }
+  Procedure ELn(Xa : LongInt; S : String; Fg : LongInt);
+  Begin
+    If Vis Then TextAt(Hps, Xa, Y - Top, X2 - 16, S, Fg, CLR_WHITE);
+    Y := Y + 16;
+  End;
+
+  { paragraphe coupe aux blancs ; les rangees suivantes sont en retrait de Ind }
+  Procedure Para(Xa, Ind : LongInt; S : String; Fg : LongInt);
+  Var N, Q : LongInt;
+  Begin
+    N := MaxI(10, (X2 - 16 - Xa) Div CHW);
+    While Length(S) > N Do
+    Begin
+      Q := N + 1;
+      While (Q > 1) And (S[Q] <> ' ') Do Dec(Q);
+      If Q <= 1 Then Q := N + 1;
+      ELn(Xa, Copy(S, 1, Q - 1), Fg);
+      S := Copy(S, Q, 255);
+      While (S <> '') And (S[1] = ' ') Do Delete(S, 1, 1);
+      If Ind > 0 Then
+      Begin
+        Xa := Xa + Ind;
+        N := MaxI(10, (X2 - 16 - Xa) Div CHW);
+        Ind := 0;
+      End;
+    End;
+    If S <> '' Then ELn(Xa, S, Fg);
+  End;
+
+  Procedure Head(S : String);
+  Begin
+    Y := Y + 6;
+    If Vis Then
+    Begin
+      TextAt(Hps, X1 + 16, Y - Top, X2 - 16, S, CLR_DARKBLUE, CLR_WHITE);
+      DrawLn(Hps, X1 + 16, Y - Top + 16, X2 - 20, Y - Top + 16, CLR_PALEGRAY);
+    End;
+    Y := Y + 20;
+  End;
+
+  Procedure Link(Xa : LongInt; S : String; Cmd : LongInt);
+  Var Xb : LongInt;
+  Begin
+    Xb := MinI(X2 - 16, Xa + Length(S) * CHW);
+    If Vis Then
+    Begin
+      TextAt(Hps, Xa, Y - Top, X2 - 16, S, CLR_BLUE, CLR_WHITE);
+      DrawLn(Hps, Xa, Y - Top + 15, Xb - 1, Y - Top + 15, CLR_BLUE);
+      ExtLinkAdd(Xa, Y - Top, Xb, Y - Top + 16, Cmd);
+    End;
+    Y := Y + 16;
+  End;
+
+Begin
+  FillR(Hps, X1, Y1, X2, Y2, CLR_WHITE);
+  NExtL := 0;
+  I := ExtInfoI;
+  If (I < 0) Or (I >= NEXT) Then Exit;
+  On := ExtActive(I);
+  { --- en-tete --- }
+  X := X1 + 16;
+  Y := Y1 + 10;
+  If On Then Bg := CLR_DARKBLUE Else Bg := CLR_DARKGRAY;
+  FillR(Hps, X, Y, X + 48, Y + 48, Bg);
+  Bevel(Hps, X, Y, X + 48, Y + 48, True);
+  TextCenter(Hps, X, Y + 16, X + 48, Y + 32, ExtAbbr[I], CLR_WHITE, Bg);
+  X := X + 64;
+  TextZ(Hps, X, Y, X2, '', 0, 0);
+  ZW := 12; ZH := 24;
+  TextZ(Hps, X, Y - 4, X2 - 4, Acc(ExtNames[I]), CLR_BLACK, CLR_WHITE);
+  ApplyZoom;
+  TextAt(Hps, X, Y + 20, X2 - 4, ExtIds[I] + '   v' + VERSION, CLR_DARKGRAY, CLR_WHITE);
+  TextAt(Hps, X, Y + 36, X2 - 4, 'OS2-Zero  |  ' + L2('Int'#130'gr'#130'e', 'Built-in') + '  |  ' + ExtCat[I], CLR_DARKGRAY, CLR_WHITE);
+  Y := Y + 58;
+  If (I = EX_GIT) Or (I = EX_THEME) Then
+    TextAt(Hps, X, Y + 3, X2 - 4, L2('Activ'#130'e (toujours : n'#130'cessaire '#133' l'''#130'diteur)', 'Enabled (always: required by the editor)'), CLR_DARKGREEN, CLR_WHITE)
+  Else
+  Begin
+    If ExtOff[I] Or ExtOffCli[I] Then S := L2('Activer', 'Enable') Else S := L2('D'#130'sactiver', 'Disable');
+    Wd := Length(S) * CHW + 24;
+    FillR(Hps, X, Y, X + Wd, Y + 22, CLR_PALEGRAY);
+    Frame1(Hps, X - 1, Y - 1, X + Wd + 1, Y + 23, CLR_BLACK);
+    Bevel(Hps, X, Y, X + Wd, Y + 22, True);
+    TextCenter(Hps, X, Y + 3, X + Wd, Y + 19, S, CLR_BLACK, CLR_PALEGRAY);
+    ExtLinkAdd(X - 1, Y - 1, X + Wd + 1, Y + 23, 1);
+    If On Then TextAt(Hps, X + Wd + 12, Y + 3, X2 - 4, L2('Install'#130'e, activ'#130'e', 'Installed, enabled'), CLR_DARKGREEN, CLR_WHITE)
+    Else If ExtDisabled Then
+      TextAt(Hps, X + Wd + 12, Y + 3, X2 - 4, L2('D'#130'sactiv'#130'e (--disable-extensions)', 'Disabled (--disable-extensions)'), CLR_RED, CLR_WHITE)
+    Else If ExtOffCli[I] Then
+      TextAt(Hps, X + Wd + 12, Y + 3, X2 - 4, L2('D'#130'sactiv'#130'e (--disable-extension)', 'Disabled (--disable-extension)'), CLR_RED, CLR_WHITE)
+    Else TextAt(Hps, X + Wd + 12, Y + 3, X2 - 4, L2('Install'#130'e, d'#130'sactiv'#130'e', 'Installed, disabled'), CLR_RED, CLR_WHITE);
+  End;
+  Y := Y + 30;
+  { onglet DETAILS (a la maniere des carnets) }
+  DrawLn(Hps, X1 + 8, Y + 19, X2 - 8, Y + 19, CLR_DARKGRAY);
+  FillR(Hps, X1 + 16, Y, X1 + 16 + 10 * CHW, Y + 20, CLR_PALEGRAY);
+  Bevel(Hps, X1 + 16, Y, X1 + 16 + 10 * CHW, Y + 20, True);
+  TextCenter(Hps, X1 + 16, Y + 2, X1 + 16 + 10 * CHW, Y + 18, L2('D'#144'TAILS', 'DETAILS'), CLR_BLACK, CLR_PALEGRAY);
+  BTop := Y + 22;
+  { --- corps (defile) --- }
+  ExtInfoVis := MaxI(1, (Y2 - BTop) Div 16);
+  If ExtInfoTop < 0 Then ExtInfoTop := 0;
+  Top := ExtInfoTop * 16;
+  Y := BTop;
+  Head('Description');
+  Para(X1 + 16, 0, L2(ExtDescF[I], ExtDescE[I]), CLR_BLACK);
+  If ExtNLang(I) > 0 Then
+  Begin
+    Head(L2('Langages et fichiers pris en charge', 'Languages and supported files'));
+    For J := 0 To ExtNLang(I) - 1 Do
+    Begin
+      L := ExtLang(I, J);
+      Para(X1 + 16, 16, LangName[L] + ' (' + LangId[L] + ') :' + TrimR(LangExt[L]), CLR_BLACK);
+    End;
+    Head(L2('Fonctions', 'Features'));
+    If On Then K := CLR_BLACK Else K := CLR_DARKGRAY;
+    Para(X1 + 16, 16, #7' ' + L2('Coloration syntaxique : ', 'Syntax highlighting: ') + L2(ExtSynF[I], ExtSynE[I]), K);
+    Para(X1 + 16, 16, #7' ' + L2('Plan, fil d''Ariane et symboles (Ctrl+Maj+O, "@" de Ctrl+P)', 'Outline, breadcrumbs and symbols (Ctrl+Shift+O, "@" in Ctrl+P)'), K);
+    L := ExtLang(I, 0);
+    If LangCmt[L] <> '' Then T := TrimR(LangCmt[L]) Else If LangBlkO[L] <> '' Then T := LangBlkO[L] + ' ' + LangBlkC[L] Else T := '';
+    If T <> '' Then
+      Para(X1 + 16, 16, #7' ' + L2('Commenter la ligne (Ctrl+K Ctrl+C) : ', 'Toggle line comment (Ctrl+K Ctrl+C): ') + T, K);
+    { Executer : la commande exacte pour un fichier de chaque langage }
+    For J := 0 To ExtNLang(I) - 1 Do
+    Begin
+      L := ExtLang(I, J);
+      T := Trim(LangExt[L]);
+      T := Copy(T, 1, Pos(' ', T + ' ') - 1);
+      If (T <> '') And ToolFor('FICHIER' + T, Prog, Args, Exe, Interp) Then
+      Begin
+        If Interp Then S := L2('Ex'#130'cuter (Ctrl+F5, F5) : ', 'Run (Ctrl+F5, F5): ')
+        Else S := L2('Compiler et ex'#130'cuter (Ctrl+F5, F5) : ', 'Build and run (Ctrl+F5, F5): ');
+        S := S + Prog + ' ' + Args;
+        If Not Interp Then S := S + L2(', puis ', ', then ') + Exe + L2(' dans une session OS/2 en fen'#130'tre', ' in a windowed OS/2 session')
+        Else S := S + L2(' dans le terminal', ' in the terminal');
+        Para(X1 + 16, 16, #7' ' + S, K);
+      End;
+    End;
+  End;
+  If ExtTool[I] <> '' Then
+  Begin
+    Head(L2('Outils d''OS2-Zero', 'OS2-Zero tools'));
+    T := ExtTool[I] + ' ';
+    While Pos(' ', T) > 1 Do
+    Begin
+      S := Copy(T, 1, Pos(' ', T) - 1);
+      T := Copy(T, Pos(' ', T) + 1, 255);
+      P := ToolPath(S);
+      If P <> '' Then ELn(X1 + 16, S + ' : ' + P, CLR_BLACK)
+      Else ELn(X1 + 16, S + L2(' : introuvable (ni '#133' c'#147't'#130' de CODE.EXE, ni dans C:\, ni dans le PATH)', ': not found'), CLR_RED);
+    End;
+  End;
+  Head(L2('Commandes et raccourcis', 'Commands and shortcuts'));
+  If I = EX_GIT Then
+  Begin
+    ELn(X1 + 16, L2('Ctrl+Maj+G   Contr'#147'le de code source', 'Ctrl+Shift+G   Source Control'), CLR_BLACK);
+    ELn(X1 + 16, L2('Ctrl+Entr'#130'e  Valider (message de validation)', 'Ctrl+Enter     Commit'), CLR_BLACK);
+  End
+  Else If ExtNLang(I) > 0 Then
+  Begin
+    If ExtTool[I] <> '' Then
+    Begin
+      ELn(X1 + 16, L2('Ctrl+F5      Ex'#130'cuter sans d'#130'bogage', 'Ctrl+F5        Run Without Debugging'), CLR_BLACK);
+      ELn(X1 + 16, L2('F5           D'#130'marrer (launch.json ou Ctrl+F5)', 'F5             Start (launch.json or Ctrl+F5)'), CLR_BLACK);
+    End;
+    ELn(X1 + 16, L2('Ctrl+K M     Changer le mode de langage', 'Ctrl+K M       Change Language Mode'), CLR_BLACK);
+    ELn(X1 + 16, L2('Ctrl+Maj+O   Atteindre le symbole', 'Ctrl+Shift+O   Go to Symbol'), CLR_BLACK);
+  End;
+  ELn(X1 + 16, L2('Ctrl+Maj+X   Vue Extensions', 'Ctrl+Shift+X   Extensions view'), CLR_BLACK);
+  If (ExtSample[I] <> '') And FileExists(ExtSample[I]) Then
+  Begin
+    Y := Y + 6;
+    Link(X1 + 16, L2('Ouvrir l''exemple ', 'Open sample ') + ExtSample[I], 2);
+  End;
+  ExtInfoRows := (Y - BTop + 15) Div 16;
+  If ExtInfoTop > MaxI(0, ExtInfoRows - ExtInfoVis) Then ExtInfoTop := MaxI(0, ExtInfoRows - ExtInfoVis);
+  { petites fleches de defilement a droite (cliquables) }
+  If ExtInfoTop > 0 Then
+  Begin
+    Arrow(Hps, X2 - 14, BTop + 2, X2 - 2, BTop + 16, 0, CLR_BLACK);
+    ExtLinkAdd(X2 - 16, BTop, X2, BTop + 18, 3);
+  End;
+  If Y - Top > Y2 Then
+  Begin
+    Arrow(Hps, X2 - 14, Y2 - 16, X2 - 2, Y2 - 2, 1, CLR_BLACK);
+    ExtLinkAdd(X2 - 16, Y2 - 18, X2, Y2, 4);
+  End;
+End;
+
 { document de diff : cote a cote (ou en ligne) }
 Procedure PaintDiff(Hps, G, W, X1, Y1, X2, Y2 : LongInt);
 Var R, Row, Y, K, Xm, Bg, NR, LnA, LnB, I, Sub, Kd : LongInt; S, Pf : String;
@@ -11146,6 +12238,11 @@ Begin
   If Docs[W].Kind = DK_WELCOME Then
   Begin
     PaintWelcome(Hps, G, GX1[G], Y1 - BRH, GX2[G], GY2[G]);
+    Exit;
+  End;
+  If Docs[W].Kind = DK_EXTINFO Then
+  Begin
+    PaintExtInfo(Hps, GX1[G], Y1 - BRH, GX2[G], GY2[G]);
     Exit;
   End;
   If Docs[W].Kind = DK_DIFF Then
@@ -13896,6 +14993,15 @@ End;
 Procedure RunFile(N, ExtraArgs : String);
 Var Prog, Args, Exe, P : String; Interp : Boolean; T : LongInt;
 Begin
+  { l'extension du langage est desactivee : Executer ne s'en sert pas }
+  T := ExtOfLang(LangOfName(N));
+  If (T >= 0) And Not ExtActive(T) Then
+  Begin
+    ShowMsg(L2('L''extension ', 'The extension ') + ExtIds[T] + ' (' + Acc(ExtNames[T]) +
+            L2(') est d'#130'sactiv'#130'e : activez-la dans la vue Extensions (Ctrl+Maj+X) pour ex'#130'cuter ', ') is disabled: enable it in the Extensions view (Ctrl+Shift+X) to run ') +
+            NameOf(N) + '.', PRODUCT, MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
   If Not ToolFor(N, Prog, Args, Exe, Interp) Then
   Begin
     { programme deja compile }
@@ -18166,11 +19272,70 @@ Begin
   End;
 End;
 
-{ Extensions : detail de l'extension choisie (clic ou Entree) }
+{ Extensions : page de details de l'extension I dans le groupe actif
+  (un seul onglet "Extension : nom", reutilise d'une extension a
+  l'autre ; le focus ne change pas : la liste garde le clavier) }
+Procedure ExtShow(I : LongInt);
+Var K, W, F : LongInt;
+Begin
+  If (I < 0) Or (I >= NEXT) Then Exit;
+  W := -1;
+  For K := 0 To MAXDOC - 1 Do
+    If Docs[K].Used And (Docs[K].Kind = DK_EXTINFO) Then W := K;
+  If W < 0 Then
+  Begin
+    W := NewDocOf(DK_EXTINFO, 64);
+    If W < 0 Then Exit;
+    Docs[W].ReadOnly := True;
+    If DocIns(W, 0, '') Then ;
+    Docs[W].Modified := False;
+    UndoMarkSaved(W);
+  End;
+  If ExtInfoI <> I Then ExtInfoTop := 0;
+  ExtInfoI := I;
+  Docs[W].Caption := Copy(L2('Extension : ', 'Extension: ') + Acc(ExtNames[I]), 1, 60);
+  F := Focus;
+  ShowDoc(CurGrp, W, False);
+  Focus := F;
+End;
+
+{ Desactiver / Activer l'extension I (bouton de la page de details) :
+  ses langages perdent ou retrouvent leur coloration tout de suite, et
+  Executer refuse ou accepte leurs fichiers ; le choix est garde dans
+  CODE.INI (Ext.os2zero.xxx=0). Git et le theme restent actifs. }
+Procedure ExtToggle(I : LongInt);
+Var K : LongInt;
+Begin
+  If (I < 0) Or (I >= NEXT) Or (I = EX_GIT) Or (I = EX_THEME) Then Exit;
+  If ExtOffCli[I] Then ExtOffCli[I] := False Else ExtOff[I] := Not ExtOff[I];
+  ExtLangsApply;
+  For K := 0 To MAXDOC - 1 Do
+    If Docs[K].Used Then Docs[K].StValid := 0;
+  Inc(EditSeq);
+  IniSave;
+  If ExtActive(I) Then StatusMsg := ExtIds[I] + L2(' : extension activ'#130'e', ': extension enabled')
+  Else If ExtDisabled Then StatusMsg := ExtIds[I] + L2(' : les extensions restent d'#130'sactiv'#130'es (--disable-extensions)', ': extensions stay disabled (--disable-extensions)')
+  Else StatusMsg := ExtIds[I] + L2(' : extension d'#130'sactiv'#130'e (texte brut, Ex'#130'cuter refus'#130')', ': extension disabled (plain text, Run refused)');
+End;
+
+{ liens de la page de details : 1 bouton, 2 exemple, 3 et 4 defilement }
+Procedure ExtInfoCmd(C : LongInt);
+Begin
+  Case C Of
+    1 : ExtToggle(ExtInfoI);
+    2 : If (ExtInfoI >= 0) And (ExtInfoI < NEXT) And (ExtSample[ExtInfoI] <> '') Then
+          If OpenFile(ExtSample[ExtInfoI]) >= 0 Then Focus := FA_EDITOR;
+    3 : ExtInfoTop := MaxI(0, ExtInfoTop - MaxI(1, ExtInfoVis - 1));
+    4 : ExtInfoTop := MaxI(0, MinI(ExtInfoRows - ExtInfoVis, ExtInfoTop + MaxI(1, ExtInfoVis - 1)));
+  End;
+End;
+
+{ Extensions : detail de l'extension choisie (clic, Entree ou fleches) }
 Procedure ExtPick(I : LongInt);
 Begin
   If (I < 0) Or (I >= NEXT) Then Exit;
   ExtSel := I;
+  ExtShow(I);
   StatusMsg := ExtIds[I] + ' : ' + Acc(ExtNames[I]) + L2(' (int'#130'gr'#130'e)', ' (built-in)');
 End;
 
@@ -18501,6 +19666,16 @@ Begin
       If (X >= WelLX1[K]) And (X < WelLX2[K]) And (Y >= WelLY1[K]) And (Y < WelLY2[K]) Then
       Begin
         WelcomeCmd(WelLCmd[K]);
+        Exit;
+      End;
+    Exit;
+  End;
+  If Docs[W].Kind = DK_EXTINFO Then
+  Begin
+    For K := 0 To NExtL - 1 Do
+      If (X >= ExtLX1[K]) And (X < ExtLX2[K]) And (Y >= ExtLY1[K]) And (Y < ExtLY2[K]) Then
+      Begin
+        ExtInfoCmd(ExtLCmd[K]);
         Exit;
       End;
     Exit;
@@ -19310,7 +20485,11 @@ End;
 
 { widget Rechercher }
 Function KeyFind(W, Fl, Vk, KCh : LongInt) : Boolean;
-Var Sh, Al, Ct, Chg : Boolean; L1, C1, L2, C2 : LongInt; C : Char;
+{ Ln2 (et non L2) : une variable locale L2 cachait la fonction L2(Fr, En) ;
+  OS2PC sautait sans message la parenthese et le mot Else qui suivaient, si
+  bien que les deux If suivants s executaient aussi apres Tout remplacer
+  (le message et la recherche suivante ecrasaient le compte). }
+Var Sh, Al, Ct, Chg : Boolean; L1, C1, Ln2, C2 : LongInt; C : Char;
 Begin
   KeyFind := True;
   Sh := (Fl And KC_SHIFT) <> 0;
@@ -19373,7 +20552,7 @@ Begin
       { recherche incrementale depuis le debut de la selection }
       If HasSel(W) Then
       Begin
-        SelRange(W, L1, C1, L2, C2);
+        SelRange(W, L1, C1, Ln2, C2);
         CurTo(W, C1, L1, False);
       End;
       If FindStr <> '' Then If FindNextIn(W, False) Then ;
@@ -19622,12 +20801,12 @@ Begin
         { extensions installees : fleches, Page, Debut, Fin ; Entree = detail (comme le clic) }
         If (Fl And KC_VIRTUALKEY) = 0 Then Begin KeySide := False; Exit; End;
         Case Vk Of
-          VK_UP : ExtSel := ListMove(ExtSel, -1, NEXT);
-          VK_DOWN : ExtSel := ListMove(ExtSel, 1, NEXT);
-          VK_PAGEUP : ExtSel := ListMove(ExtSel, -MaxI(1, ExtVisR - 1), NEXT);
-          VK_PAGEDOWN : ExtSel := ListMove(ExtSel, MaxI(1, ExtVisR - 1), NEXT);
-          VK_HOME : ExtSel := ListMove(ExtSel, -NEXT, NEXT);
-          VK_END : ExtSel := ListMove(ExtSel, NEXT, NEXT);
+          VK_UP : ExtPick(ListMove(ExtSel, -1, NEXT));
+          VK_DOWN : ExtPick(ListMove(ExtSel, 1, NEXT));
+          VK_PAGEUP : ExtPick(ListMove(ExtSel, -MaxI(1, ExtVisR - 1), NEXT));
+          VK_PAGEDOWN : ExtPick(ListMove(ExtSel, MaxI(1, ExtVisR - 1), NEXT));
+          VK_HOME : ExtPick(ListMove(ExtSel, -NEXT, NEXT));
+          VK_END : ExtPick(ListMove(ExtSel, NEXT, NEXT));
           VK_ENTER, VK_NEWLINE, VK_SPACE : ExtPick(ExtSel);
           VK_ESC : Focus := FA_EDITOR;
         Else
@@ -20005,6 +21184,21 @@ Begin
                 Begin
                   If FindKbd And ((Fl And KC_VIRTUALKEY) <> 0) And (Vk <> VK_ESC) Then FindKbd := False;
                   Done := KeyEdit(W, Fl, Vk, KCh);
+                End;
+              End
+              Else If (ActDoc >= 0) And ((Fl And KC_VIRTUALKEY) <> 0) And (Docs[ActDoc].Kind = DK_EXTINFO) Then
+              Begin
+                { page de details d'une extension : defilement du corps }
+                Done := True;
+                Case Vk Of
+                  VK_UP : ExtInfoTop := MaxI(0, ExtInfoTop - 1);
+                  VK_DOWN : ExtInfoTop := MaxI(0, MinI(ExtInfoRows - ExtInfoVis, ExtInfoTop + 1));
+                  VK_PAGEUP : ExtInfoCmd(3);
+                  VK_PAGEDOWN : ExtInfoCmd(4);
+                  VK_HOME : ExtInfoTop := 0;
+                  VK_END : ExtInfoTop := MaxI(0, ExtInfoRows - ExtInfoVis);
+                Else
+                  Done := False;
                 End;
               End
               Else If (ActDoc >= 0) And ((Fl And KC_VIRTUALKEY) <> 0) Then
@@ -20585,6 +21779,54 @@ Begin
   TNum('langage de TASKS.JSN', LangOfName('TASKS.JSN'), LG_JSONC);
   TNum('langage de LISEZMOI.MD', LangOfName('LISEZMOI.MD'), LG_MD);
   TNum('langage par identifiant', LangOfId('cpp'), LG_CPP);
+  { extensions de la demande 298 : TypeScript, Ruby, Perl, PHP, Rust, Oberon, PL/I }
+  S := LexLine('def f(x) # c', 0, LG_RUBY, True);
+  TCheck('Ruby : def, commentaire #', (Col[1] = C_KW) And (Col[10] = C_CMT));
+  S := LexLine('@n = :sym', 0, LG_RUBY, True);
+  TCheck('Ruby : variable @n, symbole :sym', (Col[1] = C_TYPE) And (Col[6] = C_STR));
+  S := LexLine('=begin', 0, LG_RUBY, True);
+  TNum('Ruby : =begin ouvre un commentaire', S And 15, ST_CMT);
+  S := LexLine('=end', ST_CMT, LG_RUBY, True);
+  TNum('Ruby : =end le ferme', S And 15, ST_NORMAL);
+  S := LexLine('my $x = 1; # c', 0, LG_PERL, True);
+  TCheck('Perl : my, $x, commentaire', (Col[1] = C_KW) And (Col[4] = C_TYPE) And (Col[13] = C_CMT));
+  S := LexLine('$t =~ s/a/b/g;', 0, LG_PERL, True);
+  TCheck('Perl : s///g', (Col[7] = C_STR) And (Col[13] = C_STR) And (Col[14] = C_TEXT));
+  S := LexLine('=head1 NOM', 0, LG_PERL, True);
+  TNum('Perl : POD', S And 15, ST_CMT);
+  S := LexLine('<p><?php echo $a; ?></p>', 0, LG_PHP, True);
+  TCheck('PHP : HTML, <?php, echo, $a', (Col[1] = C_KW) And (Col[4] = C_DIR) And (Col[10] = C_KW) And (Col[15] = C_TYPE));
+  TNum('PHP : retour au HTML apres ?>', S, ST_NORMAL);
+  S := LexLine('<?php', 0, LG_PHP, True);
+  TNum('PHP : dans le code apres <?php', S, 16);
+  S := LexLine('fn main() { println!("x"); } // c', 0, LG_RUST, True);
+  TCheck('Rust : fn, macro, chaine, commentaire', (Col[1] = C_KW) And (Col[13] = C_FUNC) And (Col[20] = C_FUNC) And
+         (Col[22] = C_STR) And (Col[30] = C_CMT));
+  S := LexLine('fn f<''a>(x: &''a str) /* a /* b */ c', 0, LG_RUST, True);
+  TCheck('Rust : duree de vie, commentaires imbriques', (Col[6] = C_TYPE) And ((S And 15) = ST_CMT));
+  S := LexLine('DCL X FIXED BIN(15); /* c */', 0, LG_PLI, True);
+  TCheck('PL/I : DCL, FIXED BIN, commentaire', (Col[1] = C_KW) And (Col[7] = C_TYPE) And (Col[13] = C_TYPE) And (Col[22] = C_CMT));
+  S := LexLine('%INCLUDE CONST;', 0, LG_PLI, True);
+  TCheck('PL/I : %INCLUDE', Col[1] = C_DIR);
+  S := LexLine('MODULE M; IMPORT Out; (* c (* d *) *)', 0, LG_OBERON, True);
+  TCheck('Oberon : MODULE, IMPORT, Out, (* (* *) *)', (Col[1] = C_KW) And (Col[11] = C_KW) And (Col[18] = C_TYPE) And
+         (Col[23] = C_CMT) And (S = ST_NORMAL));
+  S := LexLine('@Component class A {}', 0, LG_TS, True);
+  TCheck('TypeScript : decorateur, class', (Col[1] = C_DIR) And (Col[12] = C_KW));
+  TCheck('langages : .RB .PL1 .PHP .RS .PM', (LangOfName('A.RB') = LG_RUBY) And (LangOfName('B.PL1') = LG_PLI) And
+         (LangOfName('C.PHP') = LG_PHP) And (LangOfName('D.RS') = LG_RUST) And (LangOfName('E.PM') = LG_PERL));
+  TCheck('extensions : TypeScript et Oberon separees', (NEXT = 21) And (ExtOfLang(LG_TS) = EX_TS) And
+         (ExtOfLang(LG_OBERON) = EX_OBERON) And (ExtOfLang(LG_M2) <> EX_OBERON) And (ExtOfLang(LG_JAVA) = -1));
+  TCheck('extensions : identifiants', (ExtIndex('OS2ZERO.RUBY') = EX_RUBY) And (ExtIndex('os2zero.pl1') = EX_PLI) And
+         (ExtIndex('os2zero.php') = EX_PHP) And (ExtIndex('os2zero.perl') = EX_PERL) And (ExtIndex('os2zero.rust') = EX_RUST));
+  ExtOff[EX_RUBY] := True;
+  ExtLangsApply;
+  S := LexLine('def f', 0, LG_RUBY, True);
+  TCheck('extension desactivee : texte brut', (Col[1] = C_TEXT) And Not ExtActive(EX_RUBY));
+  ExtOff[EX_RUBY] := False;
+  ExtLangsApply;
+  S := LexLine('def f', 0, LG_RUBY, True);
+  TCheck('extension reactivee : coloration', Col[1] = C_KW);
 End;
 
 Procedure TestDiag;
@@ -20733,6 +21975,26 @@ Begin
          (Prog = 'OBERONC.EXE') And ToolFor('A.F', Prog, Args, Exe, Interp) And (Prog = 'F77C.EXE') And
          ToolFor('A.CBL', Prog, Args, Exe, Interp) And (Prog = 'COBOLC.EXE'));
   TCheck('outil : extension inconnue', Not ToolFor('A.XYZ', Prog, Args, Exe, Interp));
+  TCheck('outil : .ts .rb .rs .pli -> TSC RUBYC RUSTC PL1C', ToolFor('A.TS', Prog, Args, Exe, Interp) And (Prog = 'TSC.EXE') And
+         Not Interp And (Exe = 'A.EXE') And ToolFor('A.RB', Prog, Args, Exe, Interp) And (Prog = 'RUBYC.EXE') And
+         ToolFor('A.RS', Prog, Args, Exe, Interp) And (Prog = 'RUSTC.EXE') And ToolFor('A.PLI', Prog, Args, Exe, Interp) And
+         (Prog = 'PL1C.EXE'));
+  TCheck('outil : .pl -> PERL, .php -> WEBSRV /PSP (interpretes)', ToolFor('A.PL', Prog, Args, Exe, Interp) And
+         (Prog = 'PERL.EXE') And Interp And ToolFor('A.PHP', Prog, Args, Exe, Interp) And (Prog = 'WEBSRV.EXE') And
+         (Copy(Args, 1, 5) = '/PSP ') And Interp);
+  { symboles des nouveaux langages }
+  W := MkDoc('class A|  def b|  end|end', LG_RUBY);
+  ScanSymbols(W);
+  TCheck('symboles Ruby : class, def', (NSyms = 2) And (Syms[0].Name = 'A') And (Syms[1].Name = 'b'));
+  FreeDocNow(W);
+  W := MkDoc('pub fn main() {|}|struct P { x: i32 }', LG_RUST);
+  ScanSymbols(W);
+  TCheck('symboles Rust : fn, struct', (NSyms = 2) And (Syms[0].Name = 'main') And (Syms[1].Name = 'P'));
+  FreeDocNow(W);
+  W := MkDoc('BONJOUR: PROCEDURE OPTIONS(MAIN);|END BONJOUR;', LG_PLI);
+  ScanSymbols(W);
+  TCheck('symboles PL/I : PROCEDURE', (NSyms = 1) And (Syms[0].Name = 'BONJOUR'));
+  FreeDocNow(W);
   Ar := 0;
 End;
 
@@ -20982,6 +22244,7 @@ BEGIN
   Locale := Copy(CliLocale, 1, 8);
   If CliProfile <> '' Then Profile := Copy(CliProfile, 1, 40);
   ExtDisabled := CliDisableExt;
+  ExtLangsApply;
   DataDir := PickDataDir;
   If Profile <> '' Then UserSetN := DataDir + Copy(UpStr(Replace(Profile, ' ', '')), 1, 8) + '.JSN'
   Else UserSetN := DataDir + 'CODEUSER.JSN';
@@ -21047,6 +22310,7 @@ BEGIN
   End;
   CmdInit;
   IniLoad;
+  ExtLangsApply;
   LoadAllSettings;
   MiniOn := SetMinimap Or MiniOn;
   If Profile <> '' Then Begin End;

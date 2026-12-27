@@ -804,7 +804,7 @@ Begin
       If Y >= 1983 Then HAddDay(ToJdn(Y, 7, 1), True, 'F'#136'te du Canada|Canada')
       Else If Y >= 1879 Then HAddDay(ToJdn(Y, 7, 1), True, 'F'#136'te du Dominion|Domin.');
       If Y >= 1894 Then HAddDay(NthWeekday(Y, 9, 1, 1), True, 'F'#136'te du Travail|Trav.');
-      If Y >= 2021 Then HAddDay(ToJdn(Y, 9, 30), True, 'V'#130'rit'#130' et r'#130'conciliation|V'#130'rit'#130');
+      If Y >= 2021 Then HAddDay(ToJdn(Y, 9, 30), True, 'V'#130'rit'#130' et r'#130'conciliation|V'#130'rit.');
       If Y >= 1957 Then HAddDay(NthWeekday(Y, 10, 1, 2), True, 'Action de gr'#131'ce|A.gr'#131'.');
       If Y >= 1931 Then HAddDay(ToJdn(Y, 11, 11), True, 'Jour du Souvenir|Souv.');
       HAddDay(ToJdn(Y, 12, 26), True, 'Lendemain de No'#137'l|L.No'#137'l');

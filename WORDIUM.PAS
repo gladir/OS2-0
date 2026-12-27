@@ -3128,7 +3128,25 @@ Const
     'Bilder (*.BMP;*.PCX;*.GIF;*.JPG;*.GPX)|*.BMP;*.GPX;*.PCX;*.BGX;*.XBM;*.T'+
       'IF;*.TIFF;*.GIF;*.JPG;*.JPEG|BMP (*.BMP)|*.BMP|PCX (*.PCX)|*.PCX|GIF ('+
       '*.GIF)|*.GIF|JPEG (*.JPG;*.JPEG)|*.JPG;*.JPEG|TIFF (*.TIF;*.TIFF)|*.TI'+
-      'F;*.TIFF|Alle (*.*)|*.*'))
+      'F;*.TIFF|Alle (*.*)|*.*')),
+  (K: 'Imprimer';
+   V: ('Imprimer',
+    'Print',
+    'Imprimir',
+    'Stampa',
+    'Drucken')),
+  (K: 'Pages a imprimer (ex. 1-3) :';
+   V: ('Pages '#133' imprimer (ex. 1-3) :',
+    'Pages to print (e.g. 1-3):',
+    'P'#160'ginas a imprimir (ej. 1-3):',
+    'Pagine da stampare (es. 1-3):',
+    'Zu druckende Seiten (z. B. 1-3):')),
+  (K: 'Sans titre';
+   V: ('Sans titre',
+    'Untitled',
+    'Sin t'#161'tulo',
+    'Senza titolo',
+    'Unbenannt'))
   );
 
 Var
@@ -3186,25 +3204,7 @@ Begin
  C := UpCase(C);
  IsYesChar := (C = 'Y') Or ((UILang = LANG_FR) And (C = 'O')) Or
    (((UILang = LANG_ES) Or (UILang = LANG_IT)) And (C = 'S')) Or
-   ((UILang = LANG_DE) And (C = 'J')),
-  (K: 'Imprimer';
-   V: ('Imprimer',
-    'Print',
-    'Imprimir',
-    'Stampa',
-    'Drucken')),
-  (K: 'Pages a imprimer (ex. 1-3) :';
-   V: ('Pages '#133' imprimer (ex. 1-3) :',
-    'Pages to print (e.g. 1-3):',
-    'P'#160'ginas a imprimir (ej. 1-3):',
-    'Pagine da stampare (es. 1-3):',
-    'Zu druckende Seiten (z. B. 1-3):')),
-  (K: 'Sans titre';
-   V: ('Sans titre',
-    'Untitled',
-    'Sin t'#161'tulo',
-    'Senza titolo',
-    'Unbenannt'));
+   ((UILang = LANG_DE) And (C = 'J'));
 End;
 
 { Raccourci clavier affiche : Ctrl+ -> Strg+ (allemand), nom de la

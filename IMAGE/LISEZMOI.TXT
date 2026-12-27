@@ -8640,7 +8640,7 @@ commandes (Ctrl+Maj+P), ouverture rapide (Ctrl+P), terminal integre
 (CMD.EXE), panneau Problemes. Ctrl+F5 compile et execute avec les outils
 d'OS2-Zero selon l'extension (OS2PC, CSC, CPPC, ADAC, MODULA2C, OBERONC,
 F77C, COBOLC, PYTHON3, NODE, QBASIC, PMREXX, CMD). Projet d'exemple
-C:\VSCODE. CODE /TEST : 222 essais sur COM1. Pas de debogueur.
+C:\VSCODE. CODE /TEST : 248 essais sur COM1. Pas de debogueur.
 
 Logo (LOGO.EXE, dossier Developer Kit)
 --------------------------------------
@@ -8748,7 +8748,7 @@ et adresse de chaque onglet), Agrandir et Fermer le panneau ; separateur
 deplacable a la souris. Sans cle d'API, l'onglet le dit en rouge.
 Nouveaux parametres de ZeroCode : /LISTE /JSON (evenement "sessions"),
 /MODELES /JSON (evenement "models") et /SESSION:id /REJOUER (relit une
-conversation en evenements JSON). CODE /TEST : 222 essais sur COM1.
+conversation en evenements JSON). CODE /TEST : 248 essais sur COM1.
 
 ZeroCode : telechargement d'un modele local (corrige)
 -----------------------------------------------------
@@ -10306,3 +10306,231 @@ Modes de mesure (sans fenetre, resultats sur COM1, graine 12345 sauf
   WINTER /BENCH[:n]    ceremonie et 12 epreuves, n pas chacune (150)
   VOITURE /BENCH:n     n images, l'ordinateur au volant
                        (VOITURE /BENCH seul : cadence dans la fenetre)
+
+OS2PC : jetons en trop sautes sans message (corrige)
+----------------------------------------------------
+Quand une instruction etait lue avant sa fin, OS2PC sautait les jetons
+restants sans rien dire : avec un tableau SqrT (meme nom que Sqrt),
+X := SqrT(X * X) lisait le tableau et oubliait (X * X) ; I := 1 2;
+passait aussi. C'est maintenant une erreur avec le numero de ligne
+(« "(" inattendu apres SqrT : ce nom designe ici une variable » ou
+« jeton inattendu 2 »). Les 426 programmes, le noyau et les exemples
+ont ete verifies : 26 sources avaient de tels jetons. OS2PC lit
+maintenant SizeOf(String[n]), GetDir et ReadLn dans un champ ou un
+element de tableau (P^.Dir, T[I]), High(F(X)^.Champ), une etiquette du
+nom d'une procedure et System.Pos quand une variable pos existe ; ces
+cas touchaient Maximize, PMREXX, CMD, ASM68, PMETER, AgentIA, ZeroCode,
+ANYMP4, VIDPLAY et Python 3. Vrais defauts corriges dans les programmes :
+WorDium (3 traductions egarees), Vitrine Studio Code (Tout remplacer),
+Zero CodeView (variable ExP), Bloc-notes et Bowling (parametre Dec),
+Calendrier (Action de grace), OpenVSP, Serveur de jeux, WIN-OS/2, Zero
+QBasic (DIM SHARED), Compteur de decibels, DOSKEY, et des commentaires
+imbriques (noyau, Bash, Navigateur Web, Assembler Developer).
+
+Redirection, curseur cache et SSHSRV /START (corrige, demande 279)
+------------------------------------------------------------------
+Trois defauts releves pendant l'ecriture de Zero Lazygit :
+- SetStdHandle n'acceptait pas un handle ouvert par DosOpen (il
+  appartient a DOSCALLS.DLL, le noyau ne connait que les siens) : la
+  sortie d'un programme lance par DosExecPgm restait a l'ecran.
+  Le noyau fait maintenant traduire ce handle par DOSCALLS.DLL (export
+  interne DOSKRNHANDLE) ; DosDupHandle(fichier, 1) et DosClose de 0 ou 1
+  mettent aussi a jour la redirection du noyau, dont heritent les
+  programmes lances ensuite. La sortie d'erreur (2) et les tuyaux de
+  DosCreatePipe ne sont pas rediriges vers un enfant.
+- Le curseur cache par VioSetCurType (attribut FFFFh) restait dessine
+  dans une fenetre OS/2. Le noyau retient l'etat du curseur de chaque
+  session (KrnSesCtl 32, lu par KrnSesCtl 18) ; PMVIOP.DLL ne dessine
+  plus un curseur cache ; en plein ecran, la forme du curseur de la
+  session est remise quand elle revient au premier plan ; a la fin du
+  programme qui l'a cache, le curseur redevient visible.
+- CMD /C SSHSRV /START bloquait la console serie tant que le serveur
+  tournait (CMD attend la fin du programme). SSHSRV /START tape a une
+  invite relance maintenant SSHSRV.EXE detache, attend qu'il ecoute,
+  ecrit son PID et son port et rend la main ; un serveur deja en marche
+  est signale. La ligne RUN= de CONFIG.SYS garde l'ancien chemin.
+
+Serveur Git : GITSRV /STATUS et GITSRV /STOP (demande 299)
+----------------------------------------------------------
+GITSRV n'avait pas de parametre /STATUS. GITSRV /STATUS (ou -STATUS,
+--status) dit maintenant, comme SSHSRV /STATUS, sans ouvrir de fenetre,
+si un Serveur Git tourne et s'il sert les depots : PID et heure de
+lancement, etat, sondes des ports git:// (pkt-line "gitsrv-status") et
+HTTP (GET /gitsrv-status) sur 127.0.0.1 avec leur delai, adresses a
+donner aux clients, depuis quand le serveur sert, connexion en cours,
+compteurs (connexions, clones/fetch, push, refus, mots de passe refuses,
+octets), depots servis avec leurs branches et etiquettes, comptes,
+lecture et envoi anonymes, version et dernier signe de vie. Code de
+sortie (IF ERRORLEVEL) : 0 en service, 1 GITSRV en cours sans service
+(serveur arrete, ports pris, TCP/IP absent), 2 pas en cours. Les sondes
+ne comptent pas comme des connexions et n'ecrivent rien au journal.
+Chaque GITSRV tient a jour une case de la memoire partagee
+\SHAREMEM\GITSRV.STA (sous Linux, le fichier GITSRV.STA) ; une case
+dont le processus a disparu est signalee comme orpheline.
+GITSRV /STOP arrete le GITSRV en cours (serveur et fenetre, par exemple
+celui de la ligne RUN= de CONFIG.SYS) : code 0 arrete, 1 pas arrete en
+15 s, 2 pas en cours.
+
+CMD.EXE : commandes DESCRIBE, COLOR, BEEP et CTTY de 4DOS (demandes 294 a 297)
+-------------------------------------------------------------------------------
+Quatre commandes internes de plus dans CMD.EXE, en plein ecran, dans une
+fenetre OS/2, sur la console serie et en SSH (HELP commande, VIEW CMDREF
+commande) :
+  DESCRIBE fichier ["description"] ...   description d'un ou de plusieurs
+      fichiers (jokers acceptes), gardee dans le fichier cache DESCRIPT.ION
+      du repertoire ; sans description, elle est demandee (ligne d'edition
+      avec l'ancienne ; vide : supprimee). DIR l'affiche a droite de la
+      date (DIR /A montre aussi DESCRIPT.ION) ; COPY, REN et DEL la font
+      suivre.
+  COLOR [[BRIght] [BLInk] texte ON fond] [BORder cadre]   couleur du texte
+      et du fond (Black, Blue, Green, Cyan, Red, Magenta, Yellow, White, ou
+      Noir, Bleu, Vert, Rouge, Jaune, Blanc...) ; COLOR 1F (style Windows)
+      aussi. En plein ecran, BLInk donne un fond clair (mode fond intense) ;
+      le cadre (BORder) ne change qu'en plein ecran.
+  BEEP [frequence duree ...]   son du haut-parleur du PC (duree en 1/18 s,
+      frequence 0 : silence) ; seul : le bip habituel.
+  CTTY COM1 | AUX | CON   la console serie COM1 devient celle de
+      l'interpreteur (l'ecran continue d'afficher) ; CTTY CON la rend.
+      Refuse si COM1 sert deja de console a une autre session. COM2 a
+      COM4 ne sont pas des terminaux du systeme.
+
+Vitrine Studio Code : extensions et page de details (demande 298)
+------------------------------------------------------------------
+La vue Extensions de CODE.EXE compte 21 extensions integrees. Nouvelles :
+TypeScript (os2zero.typescript, separee de JavaScript ; Ctrl+F5 :
+TSC --platform os2 puis le programme), Ruby (os2zero.ruby ; RUBYC),
+Perl (os2zero.perl ; PERL dans le terminal), PHP (os2zero.php ; WEBSRV
+/PSP dans le terminal, HTML colore autour de <?php ?>), Rust
+(os2zero.rust ; RUSTC), Oberon (os2zero.oberon, separee de Modula-2,
+avec ses propres mots-cles ; OBERONC) et PL/I (os2zero.pl1 ; PL1C).
+Chacune colore ses fichiers (.TS, .RB, .PL .PM, .PHP, .RS, .OBN, .PLI
+.PL1 : mots-cles, commentaires, chaines, variables, POD, =begin/=end,
+macros, durees de vie, %INCLUDE...), donne le plan des symboles et
+lance son compilateur ou son interprete par Ctrl+F5. Un clic sur une
+extension (ou la selection au clavier) ouvre a droite l'onglet
+"Extension : nom" : plaque, nom, identifiant, version, editeur,
+categorie, bouton Desactiver/Activer, description, extensions de
+fichiers, fonctions, commande exacte d'Executer, outils trouves ou
+introuvables, raccourcis et lien vers un exemple (C:\RUBY\BONJOUR.RB...).
+Une extension desactivee laisse ses fichiers en texte brut et Executer
+les refuse ; le choix est garde dans CODE.INI (Ext.os2zero.ruby=0).
+--disable-extensions les desactive toutes pour la session et
+--disable-extension id une seule. CODE /TEST : 248 essais.
+
+Sortie d'erreur et tuyaux vers un programme lance (demande 302)
+----------------------------------------------------------------
+La sortie d'erreur (handle 2) se redirige maintenant comme la sortie
+standard : SetStdHandle(-12, h) du noyau, heritee par les programmes
+lances ; DosDupHandle(fichier, 2) de DOSCALLS.DLL fait de meme. Un
+programme ecrit sur sa sortie d'erreur par WriteFile(GetStdHandle(-12))
+ou DosWrite(2) ; par defaut, elle va a l'ecran comme avant.
+CMD.EXE accepte PROG 2> ERR.TXT, PROG 2>> ERR.TXT et
+PROG > TOUT.TXT 2>&1 (ou PROG 2>&1 | SORT).
+Les tuyaux de DosCreatePipe sont maintenant geres par le noyau
+(KrnTaskCtl 143) : un bout peut devenir l'entree, la sortie ou la sortie
+d'erreur d'un enfant (DosDupHandle vers 0, 1 ou 2, puis DosExecPgm, en
+EXEC_SYNC, EXEC_ASYNC, EXEC_ASYNCRESULT ou EXEC_BACKGROUND). Le parent
+lit ce qu'ecrit l'enfant (par exemple CMD /C DIR) : la lecture attend
+l'enfant et rend 0 octet quand plus personne n'ecrit. Le parent peut
+aussi ecrire dans l'entree d'un enfant (par exemple SORT). Le tampon
+grandit jusqu'a 64 Ko, puis l'ecrivain attend le lecteur.
+
+Migration de VCS (demande 300)
+------------------------------
+Migration de VCS (VCSMIG.EXE, dossier Outils reseau) copie un depot
+d'un gestionnaire de versions vers un autre, avec les fichiers ET
+l'historique (auteurs, dates, messages, branches, etiquettes). Sources :
+GitHub, GitLab, Serveur Git d'OS2-Zero, Git (dossier, http(s)://,
+git://), SVN (svn://), Mercurial (dossier .hg, revlog v1, zlib ou zstd)
+et CVS (fichiers ,v). Destinations : Git (dossier ou envoi), SVN
+(svn://) et le Serveur Git d'OS2-Zero (C:\GIT\nom.git ou
+http://hote:8080/nom). Fenetre a deux panneaux, la source a gauche et
+la destination a droite, menus Fichier, Source, Destination, Migration
+(Analyser F5, Migrer F9, Migrer les fichiers seulement, Arreter,
+Correspondance des auteurs, Options), Affichage et Aide ; le travail
+se fait dans un fil separe et le bureau reste libre. Les mots de passe
+et les jetons restent en memoire : ni le projet (.VCM) ni le journal
+VCSMIG.LOG ne les contiennent. Fichier -> Creer le depot de
+demonstration (ou VCSMIG /DEMO) cree un depot Git de 5 commits dans
+C:\VCSMIG\DEMO (D:\VCSMIG\DEMO sur le CD en direct). Sans fenetre :
+  VCSMIG /SRC:git:C:\DEP1 /DST:git:C:\DEP2 /TEST
+  VCSMIG /SRC:svn:svn://hote/depot /DST:os2git:projet /AUTHORS:AUTEURS.TXT
+  VCSMIG /?            toutes les options
+Limites : SVN seulement par svn:// (pas WebDAV) ; Mercurial et CVS en
+dossier local ; les branches CVS autres que celle du fournisseur ne
+sont pas migrees ; une fusion Git devient lineaire dans SVN. Les depots
+CVS et Mercurial peuvent aussi etre crees avec les commandes cvs et hg
+d'OS2-Zero.
+
+Commande CVS : Zero CVS (demande 301)
+-------------------------------------
+CVS.EXE (CVS.PAS) est la commande cvs d'OS2-Zero, un clone de CVS 1.12
+(Concurrent Versions System) : init, import, checkout (co), update (up,
+fusion a trois voies et marques de conflit), commit (ci), add, remove,
+status, log, rlog, diff (-u, -c), annotate, tag et rtag (-b : branche),
+export, history, release, version, login et logout. Le depot est un
+repertoire de fichiers RCS (,v, Attic, CVSROOT) lu et modifie par le cvs
+d'origine ; la copie de travail a ses repertoires CVS (Root, Repository,
+Entries). Depot : -d D:\ARCHIVES, la variable CVSROOT ou CVS\Root ;
+:pserver:utilisateur@hote/chemin pour un serveur pserver (cvs login :
+mot de passe cache, .cvspass brouille comme cvs, jamais ecrit en clair).
+Sorties et codes de retour de cvs ; cvs --help, cvs /? et cvs commande
+/? donnent l'aide en francais.
+  SET CVSROOT=D:\ARCHIVES
+  cvs init
+  cvs import -m "Import initial" appli gladir debut
+  cvs checkout appli
+  cvs commit -m "Version 1.1"
+Limites : pas de serveur, pas de :ext:, pas de watch/edit/admin, fins de
+ligne gardees telles quelles.
+
+Commande HG : Zero Hg, clone de Mercurial (demande 301)
+-------------------------------------------------------
+HG.EXE (HG.PAS) est la commande hg d'OS2-Zero, un clone de Mercurial :
+init, clone, add, addremove, forget, remove, status (st), commit (ci),
+log (-G : graphe), diff, update (up), merge, resolve, revert, cat,
+manifest, files, annotate, branch, branches, tag, tags, heads, parents,
+identify, summary, root, paths, pull, push, incoming, outgoing, serve,
+version et help. Le depot .hg est celui de Mercurial (revlog, store,
+dirstate) : memes identifiants de changesets, depots verifies par hg
+verify du Mercurial d'origine. clone et pull fonctionnent entre depots
+locaux et par http:// ; hg serve -p 8000 sert un depot en lecture (Ctrl+C
+l'arrete). L'auteur vient de HGUSER ou de [ui] username (.hg\hgrc,
+C:\MERCURIAL.INI). Sorties et codes de retour de hg ; hg help et hg /?
+donnent l'aide en francais.
+  hg init
+  hg add
+  hg commit -m "Version 1.0"
+  hg clone D:\WEB D:\COPIE
+  hg update 1
+Limites : pas de compression zstd (creer le depot avec --config
+format.revlog-compression=zlib), pas de push par HTTP, pas d'extensions,
+pas de revsets, pas de signets ni de phases.
+
+EDIT : bloc, menus a la souris, menu Edition du Bloc-notes (280 a 293)
+-----------------------------------------------------------------------
+L'editeur en mode texte EDIT (plein ecran et fenetre OS/2) recoit :
+  - la selection en bloc (rectangulaire), comme Notepad++ :
+    Alt+Maj+fleches (et Debut, Fin, Pg.Prec, Pg.Suiv) ou Alt+glisser ;
+    la frappe, Retour arriere et Suppr agissent sur toutes les lignes
+    du bloc ; Ctrl+C et Ctrl+V copient et collent en colonne
+    (demande 280) ;
+  - des menus conduits a la souris : survol, sous-menus en cascade,
+    clic ailleurs pour fermer (demande 290) ;
+  - dans le menu Edition, tous les articles du Bloc-notes : Annuler
+    (Ctrl+Z, un niveau, un second Annuler retablit), Selectionner tout
+    (Ctrl+A), Heure/Date (F5), Indentation, MAJUSCULE/minuscule,
+    Ligne (dupliquer Ctrl+D, joindre Ctrl+J, deplacer Ctrl+Maj+Haut/Bas,
+    doubles, lignes vides, inverser, trier), Commentaire (Ctrl+Q),
+    Traitement des espacements (demande 291) ;
+  - les optimisations d'OS2PC ($OPTIMIZATION REGVAR,PEEPHOLE, Register
+    sur 12 petites routines) et des algorithmes refaits : dans QEMU
+    (mode deterministe, mediane de 3 tours, texte de 20000 lignes),
+    lecture 3,9 -> 0,8 s, recherche sans la casse 12,7 -> 0,35 s,
+    remplacer tout 2,75 -> 0,31 s, tri 0,32 s (avant : pas fini) ;
+    EDIT /BENCH donne ces mesures sur COM1 (demande 292) ;
+  - HISTORY | EDIT (ou DIR | EDIT, TYPE fichier | EDIT) ouvre le texte
+    recu dans un document sans nom (demande 293).
+Dans une fenetre OS/2, PMVIOP.DLL remet maintenant Alt+Maj+fleches et
+Ctrl+Maj+Haut/Bas au programme (Maj+fleches seul reste a l'historique
+de la fenetre).

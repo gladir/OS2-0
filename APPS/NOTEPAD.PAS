@@ -1673,7 +1673,7 @@ End;
 { nombre en tete de la ligne I (blancs, signe, chiffres, separateur
   decimal Dec, 0 : entier) ; IP/IL partie entiere sans les zeros de
   tete, FP/FL decimales sans les zeros de fin ; False : pas de nombre }
-Function NumOf(I, Dec : LongInt; Var Neg : Boolean; Var IP, IL, FP, FL : LongInt) : Boolean;
+Function NumOf(I, Dcm : LongInt; Var Neg : Boolean; Var IP, IL, FP, FL : LongInt) : Boolean;
 Var P, E : LongInt; Ok : Boolean;
 Begin
   P := LS^[I]; E := LS^[I + 1] - 1;
@@ -1690,7 +1690,7 @@ Begin
   While (P < E) And IsDigit(Buf^[P]) Do Begin Inc(P); Ok := True; End;
   IL := P - IP;
   FP := P; FL := 0;
-  If (Dec <> 0) And (P + 1 < E) And (Buf^[P] = Dec) And IsDigit(Buf^[P + 1]) Then
+  If (Dcm <> 0) And (P + 1 < E) And (Buf^[P] = Dcm) And IsDigit(Buf^[P + 1]) Then
   Begin
     Inc(P); FP := P;
     While (P < E) And IsDigit(Buf^[P]) Do Inc(P);
