@@ -474,6 +474,11 @@ Const
   { Rust Developer : EDI du compilateur RUSTC (Developer Kit) : fenetre
     d'editeur et plaque rouille portant une roue dentee }
   IC_RUSTDEV = 262;
+  { PL/1 Developer : EDI du compilateur PL1C (Developer Kit, demande 271) :
+    fenetre d'editeur et plaque mauve portant "PL/I" en blanc ; numero
+    pris a l'ecart de la suite pour ne pas croiser un objet ajoute en meme
+    temps }
+  IC_PL1DEV = 571;
   { Configuration du systeme : Clavier (carnet : disposition du clavier
     dessinee, minutage de la repetition) ; numeros pris a l'ecart de la
     suite pour ne pas croiser un objet ajoute en meme temps }
@@ -24373,6 +24378,10 @@ Begin
           Windows et DOS), projets Cargo.toml, exemples dans C:\RUST }
         If FileExists('C:\RUSTDEV.EXE') Then
           Dummy := NewItem(V, IC_RUSTDEV, OB_GAME, 'Rust Developer', 'C:\RUSTDEV.EXE');
+        { PL/1 Developer : EDI du compilateur PL/I (PL1C.EXE, cibles OS/2,
+          Windows et DOS ; demandes 270 et 271), exemples dans C:\PL1 }
+        If FileExists('C:\PL1DEV.EXE') Then
+          Dummy := NewItem(V, IC_PL1DEV, OB_GAME, 'PL/1 Developer', 'C:\PL1DEV.EXE');
         { Vitrine Studio : solutions .SLN, generation par CSC et CPPC, Git ;
           solution d'exemple dans C:\VITRINE }
         If FileExists('C:\DEVENV.EXE') Then
@@ -28640,6 +28649,33 @@ Begin
         GBox(Hps, X + 16, Y + 5, X + 24, Y + 11, CLR_BLACK, DRO_FILL);
         GBox(Hps, X + 17, Y + 6, X + 23, Y + 10, CLR_YELLOW, DRO_FILL);
         GBox(Hps, X + 19, Y + 7, X + 21, Y + 9, CLR_BROWN, DRO_FILL);
+      End;
+    IC_PL1DEV :
+      Begin
+        { fenetre d'editeur (titre bleu, lignes de code colorees) et plaque
+          mauve portant "PL/I" en blanc, dessine en traits }
+        FBox(Hps, X + 1, Y + 6, X + 22, Y + 28, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 21, Y + 27, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 4, Y + 20, X + 15, Y + 20, CLR_DARKBLUE);
+        GLn(Hps, X + 6, Y + 17, X + 12, Y + 17, CLR_DARKCYAN);
+        GLn(Hps, X + 6, Y + 14, X + 9, Y + 14, CLR_DARKGREEN);
+        FBox(Hps, X + 9, Y + 1, X + 31, Y + 14, CLR_DARKPINK, CLR_BLACK);
+        { P }
+        GLn(Hps, X + 11, Y + 3, X + 11, Y + 11, CLR_WHITE);
+        GLn(Hps, X + 12, Y + 3, X + 12, Y + 11, CLR_WHITE);
+        GLn(Hps, X + 12, Y + 11, X + 14, Y + 11, CLR_WHITE);
+        GLn(Hps, X + 15, Y + 8, X + 15, Y + 10, CLR_WHITE);
+        GLn(Hps, X + 12, Y + 7, X + 14, Y + 7, CLR_WHITE);
+        { L }
+        GLn(Hps, X + 17, Y + 3, X + 17, Y + 11, CLR_WHITE);
+        GLn(Hps, X + 18, Y + 3, X + 18, Y + 11, CLR_WHITE);
+        GLn(Hps, X + 18, Y + 3, X + 20, Y + 3, CLR_WHITE);
+        { / }
+        GLn(Hps, X + 21, Y + 3, X + 24, Y + 11, CLR_WHITE);
+        { I }
+        GLn(Hps, X + 27, Y + 3, X + 27, Y + 11, CLR_WHITE);
+        GLn(Hps, X + 26, Y + 11, X + 28, Y + 11, CLR_WHITE);
+        GLn(Hps, X + 26, Y + 3, X + 28, Y + 3, CLR_WHITE);
       End;
     IC_COBOLDEV :
       Begin

@@ -798,6 +798,15 @@ ECHO == Rust Developer (OS2PC : APPS\RUSTDEV.PAS, EDI de RUSTC.EXE)
 IF NOT EXIST ..\BUILD\CD\RUSTDEV.EXE GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\RUST\NUL MD ..\BUILD\CD\RUST
 COPY ..\IMAGE\RUST\*.* ..\BUILD\CD\RUST > NUL
+REM Dossier Developer Kit : PL1C (PL1C.PAS de la racine ; demande 270),
+REM compilateur PL/I de DEV-COOLS (cibles OS/2, Windows et DOS) ; PL/1
+REM Developer (APPS\PL1DEV.PAS ; demande 271) est son EDI MDI ; exemples
+REM IMAGE\PL1 dans C:\PL1
+ECHO == PL/1 Developer (OS2PC : APPS\PL1DEV.PAS, EDI de PL1C.EXE)
+..\BUILD\OS2PC -Q ..\APPS\PL1DEV.PAS ..\BUILD\CD\PL1DEV.EXE
+IF NOT EXIST ..\BUILD\CD\PL1DEV.EXE GOTO ERREUR
+IF NOT EXIST ..\BUILD\CD\PL1\NUL MD ..\BUILD\CD\PL1
+COPY ..\IMAGE\PL1\*.* ..\BUILD\CD\PL1 > NUL
 REM Dossier Developer Kit : Vitrine Studio (APPS\DEVENV.PAS), solutions .SLN,
 REM generation par CSC.EXE et CPPC.EXE, Git ; solution d'exemple dans C:\VITRINE
 ECHO == Vitrine Studio (OS2PC : APPS\DEVENV.PAS, solutions .SLN, CSC et CPPC)
