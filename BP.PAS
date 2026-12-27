@@ -17224,8 +17224,8 @@ Begin
   Else If TargetKind >= 6 Then S := S + 'FPC LINUX UNIX OS2PC '
   Else If TargetKind <> 2 Then S := S + 'WIN32 FPC WINDOWS MSWINDOWS ';
   Case TargetKind Of
-    0 : S := S + 'OS2PC ';
-    1 : S := S + 'OS2PC OS2LX ';
+    0 : S := S + 'OS2PC OS2 ';          { OS2 : demande 268 }
+    1 : S := S + 'OS2PC OS2LX OS2 ';
     3 : S := S + 'DPMI ';
     6 : S := S + 'LINUX32 CPU386 CPUI386 CPU32 ';
     7 : S := S + 'LINUX64 CPUX86_64 CPUAMD64 CPU64 ';

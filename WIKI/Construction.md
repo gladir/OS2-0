@@ -78,6 +78,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : cible macOS 64 bits (nouveau, demande 242)](#os2pc--cible-macos-64-bits-nouveau-demande-242)
 - [OS2PC : cible macOS 64 bits ARM (nouveau, demandes 253 et 254)](#os2pc--cible-macos-64-bits-arm-nouveau-demandes-253-et-254)
 - [OS2PC : cible Android ARM64 (nouveau, demande 264)](#os2pc--cible-android-arm64-nouveau-demande-264)
+- [OS2PC : symbole OS2 pour les cibles OS/2 (nouveau, demande 268)](#os2pc--symbole-os2-pour-les-cibles-os2-nouveau-demande-268)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -1101,6 +1102,24 @@ adb shell /data/local/tmp/60ANDROI un deux
 </ul>
 
 <b>Non-régression.</b> Avec l'ancien et le nouvel OS2PC : OS2BOOT, OS2LDR, OS2KRNL, CMD, CALC, LUNAR, XCOPY, 123, PMSHELL, PMWIN.DLL, DOSCALLS.DLL, PYTHON3 (<code>-COS2LX</code>) et les programmes <code>-CLINUX32</code>, <code>-CW32</code>, <code>-CARM</code>, <code>-CMACOS64</code>, <code>-CC64ROM</code> sont identiques octet pour octet (seuls diffèrent OS2PC.EXE, BP, TURBO, PASDEV, modifiés, et les programmes <code>-CD</code>) ; les exemples <code>-CD</code> de <code>IMAGE/PASCAL</code> et <code>IMAGE/QP</code> donnent les mêmes sorties dans DOSBox (sauf l'heure affichée par 33DATES et 34REPERT) ; les mêmes exemples qu'avant sont refusés (Graph, PM, DOSCALLS). Essais du gestionnaire de recouvrements : petits programmes à plusieurs unités en recouvrement, avec tampon minuscule (173 chargements), changement de pile, retrait d'un recouvrement actif appelé par une variable procédurale : mêmes résultats que sans recouvrement. Dans QEMU : <code>BP /TEST</code> 112 essais réussis, 0 échec (dont la cible <code>-CD</code> : programme à unité et erreur placée dans l'unité) ; <code>TURBO /TEST</code> 63 réussis, 0 échec. Construction complète (<code>KERNEL/BUILD.sh</code>) réussie.
+
+
+## OS2PC : symbole OS2 pour les cibles OS/2 (nouveau, demande 268)
+
+<b>Nouveau (demande 268).</b> Pour les cibles OS/2, OS2PC définit maintenant le symbole conditionnel <code>OS2</code>, comme Virtual Pascal et Free Pascal pour OS/2 : un source peut tester <code>{$IFDEF OS2}</code>. Cibles concernées : l'exécutable PE d'OS2-Zero (<code>-COS2</code>, la cible par défaut), l'exécutable LX pour un OS/2 d'origine (<code>-COS2LX</code>) et le noyau (<code>-COS2KRNL</code>). Pour ne rien casser, les symboles d'avant restent tous définis : <code>WIN32</code>, <code>FPC</code>, <code>WINDOWS</code> et <code>MSWINDOWS</code> (dans les sources d'OS2-Zero, la branche <code>WINDOWS</code> est celle du mode protégé 32 bits), avec <code>OS2PC</code>, <code>MSDOS</code>, <code>CPU86</code> et <code>CPU87</code>. <code>OS2</code> n'est pas défini pour MS-DOS (<code>-CD</code>, <code>-CP</code>), Win32 (<code>-CW32</code>), Linux, macOS ni Android, qui sont pourtant produits par le même générateur que <code>-COS2LX</code>.
+
+<table>
+	<tr><th>Cible</th><th>Symboles de système (en plus de CPU86, CPU87 et de la version)</th></tr>
+	<tr><td><code>-COS2</code> (défaut)</td><td><code>OS2</code>, <code>OS2PC</code>, <code>WIN32</code>, <code>FPC</code>, <code>WINDOWS</code>, <code>MSWINDOWS</code>, <code>MSDOS</code></td></tr>
+	<tr><td><code>-COS2LX</code></td><td>les mêmes, avec <code>OS2LX</code></td></tr>
+	<tr><td><code>-CW32</code></td><td><code>WIN32</code>, <code>FPC</code>, <code>WINDOWS</code>, <code>MSWINDOWS</code>, <code>MSDOS</code> (pas <code>OS2</code>)</td></tr>
+	<tr><td><code>-CD</code></td><td><code>MSDOS</code> seulement</td></tr>
+	<tr><td>Linux, macOS, Android</td><td><code>FPC</code>, <code>OS2PC</code> et les symboles du système (<code>LINUX</code>, <code>DARWIN</code>...), pas <code>OS2</code></td></tr>
+</table>
+
+Un source qui veut une branche propre à OS/2 avant la branche Windows l'écrit donc dans cet ordre : <code>{$IFDEF OS2} ... {$ELSE}{$IFDEF WINDOWS} ... {$ENDIF}{$ENDIF}</code>. Le navigateur de Boréal Pascal (BP.PAS, symboles de départ de l'analyse) définit lui aussi <code>OS2</code> pour les cibles OS/2.
+
+<b>Vérifié.</b> Aucun source du dépôt ne teste <code>OS2</code> (<code>git grep</code> de <code>IFDEF OS2</code>, <code>IFNDEF OS2</code> et <code>DEFINED(OS2)</code>) : BP, CMD, PMSHELL et NC compilés par l'OS2PC d'avant et par celui-ci sont identiques octet pour octet. Un programme d'essai qui affiche les symboles définis donne <code>OS2 WINDOWS OS2PC MSDOS</code> en <code>-COS2</code> et en <code>-COS2LX</code>, <code>WINDOWS MSDOS</code> en <code>-CW32</code>, <code>MSDOS</code> en <code>-CD</code>, <code>OS2PC LINUX</code> en <code>-CLINUX32</code> et <code>OS2PC</code> en <code>-CMACOS64</code>. OS2PC se compile toujours avec Free Pascal et avec lui-même.
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

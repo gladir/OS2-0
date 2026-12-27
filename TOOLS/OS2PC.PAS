@@ -8880,6 +8880,14 @@ Begin
 
   If (Opts.DestTarget = DEST_OS2) Or (Opts.DestTarget = DEST_OS2KRNL) Then
     DefineAdd('OS2PC');
+  { demande 268 : symbole OS2 pour les cibles OS/2 (PE d OS2-Zero, -COS2LX,
+    noyau), comme Virtual Pascal et Free Pascal pour OS/2. WINDOWS, MSWINDOWS,
+    WIN32 et FPC restent definis (voir plus haut) pour ne rien changer aux
+    programmes d OS2-Zero ; pas pour les cibles Linux, macOS et Android
+    (LnxElf, aussi DEST_OS2) ni pour le DOS 16 bits. }
+  If ((Opts.DestTarget = DEST_OS2) Or (Opts.DestTarget = DEST_OS2KRNL)) And
+     Not Opts.LnxElf And Not D16Selected Then
+    DefineAdd('OS2');
   { -COS2LX : programme pour le vrai OS/2 (API Dos* seulement) }
   If Opts.Os2Lx And Not Opts.LnxElf Then
     DefineAdd('OS2LX');

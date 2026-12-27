@@ -9977,3 +9977,11 @@ La commande qui suit /C ou /K est prise telle qu'elle a ete tapee, avec
 ses guillemets : CMD /C ECHO "a=6&b=7" ne coupe plus au &, et
 CMD /C "ECHO x & ECHO y" execute les deux commandes. CMD /C rend le code
 de retour de la commande (%ERRORLEVEL% apres CMD /C PROG).
+
+OS2PC : symbole OS2 pour les cibles OS/2 (demande 268)
+------------------------------------------------------
+Pour les cibles OS/2 (-COS2 par defaut, -COS2LX, -COS2KRNL), OS2PC definit
+maintenant le symbole conditionnel OS2, comme Virtual Pascal et Free Pascal
+pour OS/2. WIN32, FPC, WINDOWS et MSWINDOWS restent definis pour ne rien
+changer aux programmes d OS2-Zero. OS2 n est pas defini pour MS-DOS (-CD,
+-CP), Win32 (-CW32), Linux, macOS ni Android.
