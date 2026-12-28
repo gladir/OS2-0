@@ -1503,6 +1503,10 @@ Essais :
 	<li><b>Avec NPM, NPX et l'EDI</b> : <code>npm init -y</code>, <code>npm pkg set scripts.start="node index.js"</code>, <code>npm start -- a b</code>, <code>npx -c "node -v"</code> ; dans l'EDI, F5 sur ERREUR.JS.</li>
 </ul>
 
+<b>Corrigé (demande 361).</b> Dans <code>NODE C:\SOURCE\corail-DarkGreen\gwbasic.js</code>, les commandes tapées n'étaient pas reconnues : gwbasic.js lit le clavier par <code>fs.readSync(0, ...)</code>, et la première lecture appelait <code>binding.readStdin()</code>, qui lisait toute l'entrée jusqu'à Ctrl+Z avant de rendre quoi que ce soit. À la console, <code>readSync(0)</code> fait maintenant une seule lecture (<code>binding.readStdinChunk</code>, nouveau) et rend la ligne tapée dès qu'on appuie sur Entrée ; Ctrl+Z en début de ligne marque la fin de l'entrée. Une entrée redirigée (<code>&lt; fichier</code>, tube) est toujours lue en entier d'un coup. Essai (QEMU, Fenêtre OS/2) : <code>NODE C:\GWBASIC.JS</code>, puis <code>print "hello"</code>, <code>cls</code>, <code>print 42</code> et <code>system</code> donnent la bonne sortie ; <code>NODE C:\GWBASIC.JS &lt; D:\IN.TXT</code> aussi.
+
+<img width="640" height="480" alt="OS2-Zero : gwbasic.js de corail-DarkGreen lancé par NODE dans une Fenêtre OS/2, après CLS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODE_GWBASIC.png" />
+
 ### NPM : gestionnaire de paquets compatible npm 10
 
 `NPM.EXE` est un programme natif (il ne lance NODE.EXE que pour les scripts du package.json et les exécutables des paquets). Il lit le registre **registry.npmjs.org** en HTTPS (TCPIP32.DLL et TLS32.DLL, mandataire HTTP accepté) et écrit les mêmes fichiers que npm 10 : `package.json`, `package-lock.json` (version 3), `node_modules` et `node_modules/.package-lock.json`. Les sorties lisibles par une machine (`--json`, `--parseable`, le verrou, les messages `npm error ...`) restent en anglais et identiques à celles de npm.
