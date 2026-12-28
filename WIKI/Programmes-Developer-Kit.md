@@ -25,6 +25,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Zero C# (CSC.PAS) et Zero C# Developer (APPS/CSDEV.PAS)](#zero-c-cscpas-et-zero-c-developer-appscsdevpas)
   - [Nouveau (demande 325) : ASP.NET Web Forms (System.Web) et compilation de boso](#nouveau-demande-325--aspnet-web-forms-systemweb-et-compilation-de-boso)
   - [Nouveau (demande 326) : SqlClient sur les bases .MDF (SQLCMD)](#nouveau-demande-326--sqlclient-sur-les-bases-mdf-sqlcmd)
+  - [Nouveau (demande 326) : Zero ASP.NET (exécution des pages, ASPNET.EXE)](#nouveau-demande-326--zero-aspnet-exécution-des-pages-aspnetexe)
 - [Éditeur de liens LINK (LINK.PAS)](#éditeur-de-liens-link-linkpas)
 - [Python 3 dans le Developer Kit (nouveau)](#python-3-dans-le-developer-kit-nouveau)
 - [Zero Node.js : NPM, NPX et Zero Node.js Developer (nouveau)](#zero-nodejs--npm-npx-et-zero-nodejs-developer-nouveau)
@@ -1227,7 +1228,7 @@ Console.WriteLine(sw.ToString());
 </pre>
 <img width="640" height="480" alt="OS2-Zero : une page .aspx (Label, Button, DropDownList, DataGrid, Repeater) compilée par Zero C# et rendue en HTML" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSC_PAGE_ASPX.png" />
 
-<b>Ce qui ne s'exécute pas</b> (exception <code>NotSupportedException</code> avec un message en français) : la connexion à un vrai serveur SQL Server (pas de protocole TDS ; <i>depuis la demande 326, une base .MDF locale s'ouvre par SQLCMD.EXE, et l'alias de SQLALIAS.INI y mène la chaîne <code>server=...</code> de boso</i>), l'envoi d'un courriel par SMTP, <code>DataBinder.Eval</code> sur un objet quelconque (pas de réflexion : DataRowView, DataRow, Hashtable, Dictionary, XmlNode, NameValueCollection ou l'interface <code>IDataBindable</code> de Zero C#). Il n'y a pas de serveur ASP.NET : pas d'aller-retour (postback), pas de ViewState conservé entre deux requêtes, pas d'AJAX ; les blocs <code>&lt;% code %&gt;</code> sont ignorés ; le modèle <code>CodeBehind</code> (projet d'application Web) attend les champs des contrôles dans le fichier <code>.designer.cs</code>.
+<b>Ce qui ne s'exécute pas</b> (exception <code>NotSupportedException</code> avec un message en français) : la connexion à un vrai serveur SQL Server (pas de protocole TDS ; <i>depuis la demande 326, une base .MDF locale s'ouvre par SQLCMD.EXE, et l'alias de SQLALIAS.INI y mène la chaîne <code>server=...</code> de boso</i>), l'envoi d'un courriel par SMTP, <code>DataBinder.Eval</code> sur un objet quelconque (pas de réflexion : DataRowView, DataRow, Hashtable, Dictionary, XmlNode, NameValueCollection ou l'interface <code>IDataBindable</code> de Zero C#). Il n'y a pas de serveur ASP.NET : pas d'aller-retour (postback), pas de ViewState conservé entre deux requêtes, pas d'AJAX <i>(depuis la demande 326, Zero ASP.NET exécute les pages avec aller-retour, ViewState et sessions : voir plus bas ; toujours pas d'AJAX)</i> ; les blocs <code>&lt;% code %&gt;</code> sont ignorés ; le modèle <code>CodeBehind</code> (projet d'application Web) attend les champs des contrôles dans le fichier <code>.designer.cs</code>.
 
 <b>Essais réels</b> :
 <ul>
@@ -1300,7 +1301,76 @@ Il n'y a pas d'autre donnée à ajouter pour ouvrir le site : <code>Default.aspx
 	<li>Pas de verrou entre deux programmes qui écrivent la même base au même moment (chaque instruction de SQLCMD est atomique, pas une suite d'instructions) ; <code>SqlTransaction</code> ne fait rien : Commit et Rollback sont acceptés, sans effet.</li>
 	<li>Les limites de SQLCMD : 1 000 lignes lues par table, 32 colonnes, valeurs de 120 caractères au plus, PRIMARY KEY non vérifiée (boso vérifie lui-même avant d'ajouter), pas de sous-requête (<code>IF NOT EXISTS (SELECT ...)</code>), ni de procédure stockée.</li>
 	<li><code>SqlDataAdapter.Update</code> lève NotSupportedException (pas de génération des commandes) ; les paramètres Output et ReturnValue ne reçoivent rien.</li>
-	<li><code>Convert.ToInt32</code> d'une énumération lève InvalidCastException dans la bibliothèque de base de Zero C# : le SqlClient lit lui-même la valeur d'une énumération passée en paramètre (le cas de <code>WriteAction</code> de boso).</li>
+	<li><code>Convert.ToInt32</code> d'une énumération lève InvalidCastException dans la bibliothèque de base de Zero C# : le SqlClient lit lui-même la valeur d'une énumération passée en paramètre (le cas de <code>WriteAction</code> de boso). <i>Corrigé ensuite dans la même demande (Zero ASP.NET) : <code>Convert.ToInt32</code> rend la valeur de l'énumération.</i></li>
+</ul>
+
+### Nouveau (demande 326) : Zero ASP.NET (exécution des pages, ASPNET.EXE)
+
+Les sites ASP.NET Web Forms compilés par Zero C# <b>s'exécutent</b> maintenant, page par page, derrière le [Serveur Web](Serveurs#nouveau-demande-326--gestionnaires-externes-cgi-isapi-et-express) d'OS2-Zero ou à l'invite de commandes. Deux pièces : l'option <code>/target:aspnet</code> de CSC, qui fait du site un programme CGI, et <b>ASPNET.EXE</b> (« Zero ASP.NET », <code>ASPNET.PAS</code> à la racine du dépôt, un seul fichier Pascal, composant Developer Kit), le gestionnaire que le serveur lance pour les extensions <code>.aspx</code> et <code>.ashx</code> (WEBSRV lui confie aussi <code>.asmx</code> et <code>.axd</code>, qui n'ont pas de gestionnaire : page 404 d'ASP.NET). Rien n'est chargé tant qu'aucune page ASP.NET n'est demandée : ASPNET.EXE et le programme du site sont des processus lancés pour une requête, puis terminés.
+
+<img width="640" height="480" alt="Page d'accueil de boso servie par WEBSRV et Zero ASP.NET dans le Navigateur Web" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASPNET_BOSO.png" />
+
+<b>CSC /target:aspnet</b> (aussi <code>/target:web</code>) : les pages <code>.aspx</code> passées à CSC sont rangées dans une table chemin virtuel → classe, et CSC ajoute un <code>Main</code> qui appelle <code>System.Web.Hosting.__CgiHost.Run</code>. Options qui vont avec :
+<table>
+	<tr><th>Option</th><th>Rôle</th></tr>
+	<tr><td><code>/approot:dossier</code></td><td>racine du site (dossier de Web.config) : les chemins virtuels des pages en sont relatifs (par défaut : le dossier courant)</td></tr>
+	<tr><td><code>/codepage:n</code></td><td>page de codes des sources sans BOM : 850, 437, 1252 (Windows, celle de boso), 28591, 65001</td></tr>
+	<tr><td><code>/msgfile:fichier</code></td><td>les messages du compilateur vont dans ce fichier (ASPNET.EXE en fait une page d'erreur)</td></tr>
+</table>
+Les gestionnaires <code>.ashx</code> (<code>&lt;%@ WebHandler Class="..." %&gt;</code>) sont aussi servis. La cible <code>/platform:dos</code> est refusée (CS9020).
+
+<b>ASPNET.EXE</b>, pour chaque requête :
+<ol>
+	<li>trouve la racine du site : <code>APPL_PHYSICAL_PATH</code> (donné par le serveur) si elle contient la page, sinon le premier dossier au-dessus de la page qui porte un <code>Web.config</code> ;</li>
+	<li>relève les sources : <code>App_Code\*.cs</code>, les <code>.aspx</code>, <code>.ascx</code>, <code>.master</code>, <code>.asax</code>, <code>.ashx</code> et leur fichier <code>CodeFile</code>/<code>CodeBehind</code>/<code>Src</code> ; les dossiers <code>bin</code>, <code>obj</code>, <code>App_Data</code>, <code>.git</code>... et tout sous-dossier qui a son propre Web.config (une autre application) sont exclus ;</li>
+	<li><b>compile seulement si un source a changé</b> : <code>&lt;racine&gt;\obj\ZeroAspNet\SITE.EXE</code> est refait quand un source, la liste des sources (<code>SOURCES.LST</code>) ou CSC.EXE est plus récent ; un verrou (<code>BUILD.LCK</code>) empêche deux compilations du même site en même temps. CSC est cherché dans <code>ZEROASPNET_CSC</code>, puis à côté d'ASPNET.EXE, puis <code>C:\CSC.EXE</code>. Si la racine n'est pas inscriptible (CD), le dossier devient <code>%TEMP%\ZeroAspNet\&lt;empreinte&gt;</code> ;</li>
+	<li>une erreur de compilation donne la page « Erreur de compilation » d'ASP.NET (code 500) : message, lignes du source autour de l'erreur (la ligne fautive en rouge), fichier et ligne, sortie complète du compilateur ;</li>
+	<li>lance <code>SITE.EXE /zasproot:&lt;racine&gt; /zaspses:&lt;sessions&gt;</code>, qui hérite des variables CGI, de l'entrée (corps du POST) et de la sortie ; le code de sortie d'ASPNET.EXE est celui du site.</li>
+</ol>
+<code>ASPNET page.aspx</code> sert une page à l'invite (variables CGI posées par <code>SET</code>) ; <code>ASPNET /BUILD dossier</code> compile seulement et affiche les messages.
+
+<b>Le programme du site</b> (module W de la bibliothèque, <code>__CgiHost</code>) :
+<ul>
+	<li>lit <code>REQUEST_METHOD</code>, <code>QUERY_STRING</code>, <code>CONTENT_TYPE</code>/<code>CONTENT_LENGTH</code> (formulaire <code>application/x-www-form-urlencoded</code> et <code>multipart/form-data</code> avec fichiers), <code>HTTP_COOKIE</code>, <code>SCRIPT_NAME</code>, <code>PATH_INFO</code>, <code>PATH_TRANSLATED</code>, <code>SERVER_NAME</code>/<code>SERVER_PORT</code>, <code>HTTPS</code>, <code>REMOTE_ADDR</code>, les <code>HTTP_*</code> ; <code>Request.QueryString</code>, <code>Form</code>, <code>Cookies</code>, <code>ServerVariables</code>, <code>Headers</code>, <code>Files</code>, <code>Params</code> ;</li>
+	<li>lit dans Web.config <code>sessionState</code> (timeout, mode Off, cookieName), <code>customErrors</code> (mode, defaultRedirect) ; <code>HttpRuntime.AppDomainAppPath</code> donne aussi |DataDirectory| au SqlClient ;</li>
+	<li>choisit la classe de la page par son chemin virtuel, appelle <code>ProcessRequest</code> et écrit les en-têtes CGI (<code>Status</code>, <code>Location</code>, <code>Content-Type</code>, plusieurs <code>Set-Cookie</code>) puis la page ;</li>
+	<li><code>Response.Redirect</code> (302 et page « Object moved »), <code>Server.Transfer</code> et <code>Server.Execute</code> dans le même processus (<code>PreviousPage</code>, <code>CurrentExecutionFilePath</code>), <code>Server.MapPath</code> (<code>~</code>, chemins absolus et relatifs), <code>Response.Cookies</code> ;</li>
+	<li><b>Session</b> en fichiers : cookie <code>ASP.NET_SessionId</code> (24 caractères, HttpOnly), fichier <code>&lt;id&gt;.ses</code> dans <code>obj\ZeroAspNet\Sessions</code> (ou <code>ZEROASPNET_SESSIONS</code>), délai d'expiration de Web.config, verrou par session ; <code>Application</code> pour la durée de la requête ;</li>
+	<li><b>Aller-retour (postback)</b> : <code>IsPostBack</code>, champ caché <code>__VIEWSTATE</code> (propriétés modifiées des contrôles, ViewState de la page, lignes d'un DataGrid), script <code>__doPostBack</code>, <code>__EVENTTARGET</code>/<code>__EVENTARGUMENT</code> ; l'état des TextBox, CheckBox, RadioButton, DropDownList, ListBox, HiddenField et des contrôles HTML <code>runat="server"</code> revient du formulaire ; événements <code>Click</code> (Button, LinkButton, ImageButton avec ses coordonnées), <code>TextChanged</code>, <code>SelectedIndexChanged</code>, <code>CheckedChanged</code>, <code>AutoPostBack</code>, <code>Command</code>, <code>ItemCommand</code>/<code>EditCommand</code>/<code>SortCommand</code>/<code>PageIndexChanged</code> du DataGrid ; validateurs (<code>RequiredFieldValidator</code>, <code>CompareValidator</code>, <code>RangeValidator</code>, <code>RegularExpressionValidator</code>, <code>CustomValidator</code>, <code>ValidationSummary</code>, <code>Page.IsValid</code>) vérifiés au serveur ;</li>
+	<li>une exception non traitée donne la page d'erreur jaune d'ASP.NET (« Erreur du serveur dans l'application », code 500), ou la page réduite / la redirection de <code>customErrors</code> pour un client distant.</li>
+</ul>
+
+<b>Avec le Serveur Web</b> : <code>WEBSRV /EXPRESS:D:\SOURCE\boso\Sources /PORT:8080</code> publie le dossier et associe <code>.aspx</code>, <code>.ashx</code>, <code>.asmx</code> et <code>.axd</code> à <code>C:\ASPNET.EXE</code> (programme CGI ; le dossier courant est celui de la page, l'entrée est le corps de la requête) ; les fichiers statiques (CSS, images) sont servis par WEBSRV lui-même. La page d'une ressource absente est la page 404 d'ASP.NET. Puis <code>BROWSER http://127.0.0.1:8080/Default.aspx</code>.
+
+<img width="640" height="480" alt="Page de connexion admin.aspx de boso dans le Navigateur Web" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASPNET_ADMIN.png" />
+
+<b>Corrigé dans Zero C# en chemin</b> (défauts de CSC trouvés par boso) :
+<ul>
+	<li>Un champ statique d'une structure de son propre type (<code>Unit.Empty</code> dans <code>Unit</code>, comme <code>DateTime.MinValue</code>) recevait la place de la taille provisoire de la structure (8 octets au lieu de 16) et écrasait les statiques voisins : selon la disposition du programme, <code>HttpRuntime.AppDomainAppPath</code> de boso devenait faux (NullReferenceException dans <code>Server.MapPath</code> d'admin.aspx) ou une session était détruite (IndexOutOfRangeException). Les statiques sont maintenant placés une fois connue la taille de leur type, y compris dans un cycle entre deux structures.</li>
+	<li>L'adresse affichée par une <code>NullReferenceException</code>, <code>IndexOutOfRangeException</code>, <code>InvalidCastException</code>... levée par le code produit est celle de la routine fautive, et non plus celle de la routine interne qui crée l'exception (avec <code>/map</code>, elle désigne la méthode).</li>
+	<li><code>Convert.ToInt32</code> d'une énumération rend sa valeur (InvalidCastException auparavant).</li>
+</ul>
+
+<b>Essais réels</b> (OS2-Zero dans QEMU sans KVM, CD en direct, disque HPFS en D: portant le clone de boso, disque FAT en E: portant un site d'essai ; les sites sont compilés <b>dans OS2-Zero</b> par CSC.EXE ; requêtes posées par <code>SET</code>, <code>&lt;</code> et <code>&gt;</code>, puis par WEBSRV et CURL) :
+<ul>
+	<li>Site d'essai, <code>Default.aspx</code> en GET : 200, page complète (ViewState, script <code>__doPostBack</code>, DataGrid, DropDownList AutoPostBack). POST du bouton (Nom=Alice) : « Bonjour Alice ! (Click, couleur Rouge, gras False) », la zone de texte garde Alice, <code>Set-Cookie: ASP.NET_SessionId=...; path=/; HttpOnly</code>.</li>
+	<li>DataGrid : LinkButton d'une ligne (« ItemCommand Lien ligne 1 : Id=2 Nom=Poire »), bouton d'une ligne (« ItemCommand Choisir ligne 2 »), tri par l'en-tête (« SortCommand Nom ») ; DropDownList en AutoPostBack (« SelectedIndexChanged : Bleu », Bleu resté choisi, case cochée) ; RequiredFieldValidator sur un nom vide (« Le nom est obligatoire. »).</li>
+	<li>Session gardée entre deux requêtes avec le cookie reçu : « Visite n° 1 de la session ... nom=Alice », puis « Visite n° 2 », même identifiant, pas de nouveau Set-Cookie.</li>
+	<li><code>redir.aspx</code> : <code>Status: 302 Found</code>, <code>Location: Default.aspx?de=redir</code>, page « Object moved ». <code>transfert.aspx</code> : Server.Transfer vers <code>sous/cible.aspx</code> (PreviousPage, MapPath relatif au dossier de la cible, action du formulaire <code>cible.aspx?x=42</code>).</li>
+	<li>Erreur de compilation voulue (<code>+ Inconnu</code> dans un .aspx.cs) : code de sortie 1, <code>Status: 500</code>, page « Erreur de compilation » avec CS0103 « Le nom 'Inconnu' n'existe pas dans le contexte actuel », la ligne 15 en rouge (compilation : 1,46 s).</li>
+	<li><b>boso</b> (base créée par <code>C:\SQLDATA\BOSODB.CMD</code>) : première requête de <code>Default.aspx</code>, compilation comprise, en 7 s environ (CSC : 4,3 s pour 60 sources, SITE.EXE de 1,2 Mo) : 200, 2 152 octets, page d'accueil avec le texte de la base. <code>admin.aspx</code> : 200, formulaire de connexion avec les étiquettes de <code>templates\language.xml</code>. POST de connexion de l'utilisateur de démonstration (bouton image <code>ButtonLogin.x/.y</code>) : Server.Transfer vers <code>homeservice.aspx</code>, menu d'administration, nouvelle session ; avec ce cookie, <code>adminuserlist.aspx</code> montre le DataGrid des utilisateurs lu dans boso.mdf (compteur de visites passé à 1).</li>
+	<li><b>Bout à bout</b> : <code>WEBSRV /EXPRESS:D:\SOURCE\boso\Sources /PORT:8080</code> rend 0 (« Site Express prêt ») ; <code>CURL -i http://127.0.0.1:8080/Default.aspx</code> : <code>HTTP/1.1 200 OK</code>, 2 152 octets ; POST de connexion par <code>CURL -d</code> : menu d'administration et <code>Set-Cookie</code> ; <code>homeservice.aspx</code> avec ce cookie : menu (2 725 octets), sans cookie : retour à la page de connexion (1 905 octets) ; les deux captures ci-dessus sont celles du Navigateur Web sur ce serveur.</li>
+	<li>Sur l'hôte : <code>CSC /TEST</code> 27 essais réussis sur 27 ; la bibliothèque complète (<code>/checklib</code>) se compile en os2 et en win32.</li>
+</ul>
+
+<b>Limites</b> :
+<ul>
+	<li>ViewState sans MAC ni validation des événements (<code>EnableEventValidation</code>) : un client peut le modifier ; identifiants de session tirés de l'horloge et d'un compteur, pas d'un générateur cryptographique. À réserver à un réseau de confiance.</li>
+	<li>Le ViewState conserve les propriétés simples et les lignes du DataGrid ; GridView, DataList, Repeater et FormView ne sont pas reconstruits à l'aller-retour (il faut les relier à chaque requête) ; pas de ScriptManager, d'UpdatePanel ni de <code>ScriptResource.axd</code>/<code>WebResource.axd</code> (validation côté client absente : elle se fait au serveur) ; <code>Application</code> ne survit pas à la requête ; pas de <code>Global.asax</code> (Application_Start, Session_Start).</li>
+	<li>Les blocs <code>&lt;% code %&gt;</code> restent ignorés ; la pile d'une exception n'est qu'une adresse (à retrouver dans le fichier <code>/map</code>).</li>
+	<li>Un processus par requête : chaque page coûte le lancement d'ASPNET.EXE et de SITE.EXE (plus les lancements de SQLCMD pour la base).</li>
+	<li>Le noyau ajoute l'environnement global au bloc d'environnement que WEBSRV donne au CGI : une variable posée par <code>SET</code> dans la session où WEBSRV a été lancé (par exemple <code>HTTP_COOKIE</code>, lors d'un essai) arrive aux pages si la requête ne la redéfinit pas.</li>
+	<li>Pages de boso non essayées une à une : seules <code>Default.aspx</code>, <code>admin.aspx</code>, <code>homeservice.aspx</code> et <code>adminuserlist.aspx</code> l'ont été ; le Navigateur Web n'affiche pas le bouton image de connexion ni le lien « English » placé en <code>float: right</code>.</li>
 </ul>
 
 ## Éditeur de liens LINK (LINK.PAS)

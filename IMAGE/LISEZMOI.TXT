@@ -11118,3 +11118,56 @@ LoadList) lisent et ecrivent boso.mdf. Une commande coute environ
 335 ms sous QEMU sans acceleration (lancement de SQLCMD et ouverture
 de la base : 200 ms) ; un mode serveur de SQLCMD est la piste pour
 aller plus vite.
+
+Zero ASP.NET : execution des pages ASP.NET (ASPNET.EXE, demande 326)
+--------------------------------------------------------------------
+
+Les sites ASP.NET Web Forms compiles par Zero C# s'executent
+maintenant, page par page, derriere le Serveur Web ou a l'invite.
+CSC /target:aspnet fait du site un programme CGI (table chemin virtuel
+-> classe de la page ; /approot:dossier racine du site, /codepage:1252
+pour des sources Windows, /msgfile:fichier pour les messages).
+ASPNET.EXE (Zero ASP.NET, composant Developer Kit) est le gestionnaire
+CGI des .aspx et .ashx : il trouve la racine (dossier de Web.config),
+compile le site dans <racine>\obj\ZeroAspNet\SITE.EXE seulement quand
+un source a change (verrou BUILD.LCK ; les sous-dossiers qui ont leur
+propre Web.config sont exclus), montre une erreur de compilation en
+page "Erreur de compilation" (code 500), puis lance SITE.EXE.
+ASPNET page.aspx sert une page a l'invite (variables CGI par SET) ;
+ASPNET /BUILD dossier compile seulement.
+
+Le programme du site lit les variables CGI (QueryString, Form
+urlencoded et multipart, Cookies, ServerVariables, Headers), choisit
+la page, ecrit les en-tetes CGI (Status, Location, Content-Type,
+Set-Cookie) ; Response.Redirect, Server.Transfer et Server.Execute
+dans le meme processus, Server.MapPath ; session en fichiers
+(obj\ZeroAspNet\Sessions, cookie ASP.NET_SessionId, timeout de
+Web.config) ; aller-retour : IsPostBack, __VIEWSTATE, __doPostBack,
+etat des controles rendu, evenements Click, SelectedIndexChanged,
+ItemCommand et SortCommand du DataGrid, validateurs ; une exception
+donne la page d'erreur jaune d'ASP.NET (code 500).
+
+Avec le Serveur Web :
+  WEBSRV /EXPRESS:D:\SOURCE\boso\Sources /PORT:8080
+  BROWSER http://127.0.0.1:8080/Default.aspx
+
+Essais dans QEMU (sites compiles dans OS2-Zero) : page en GET, POST
+d'un bouton, LinkButton et tri d'un DataGrid, DropDownList en
+AutoPostBack, validateur, session gardee entre deux requetes,
+redirection 302, Server.Transfer, erreur de compilation voulue (CS0103,
+code 500). boso (base creee par C:\SQLDATA\BOSODB.CMD) : Default.aspx
+en 7 s la premiere fois, compilation comprise (CSC : 4,3 s pour 60
+sources) ; admin.aspx ; connexion de l'utilisateur demo puis
+homeservice.aspx et adminuserlist.aspx (DataGrid lu dans boso.mdf) ;
+tout cela aussi par WEBSRV /EXPRESS, CURL et le Navigateur Web.
+
+Corrige dans Zero C# : un champ statique d'une structure de son propre
+type (Unit.Empty) ecrasait les statiques voisins ; l'adresse d'une
+NullReferenceException designe la routine fautive ; Convert.ToInt32
+d'une enumeration rend sa valeur.
+
+Limites : ViewState sans MAC ni validation des evenements, identifiants
+de session non cryptographiques (reseau de confiance seulement) ;
+GridView, DataList et Repeater non reconstruits a l'aller-retour ; pas
+d'AJAX (ScriptManager, ScriptResource.axd), pas de Global.asax ; blocs
+<% code %> ignores ; un processus par requete.
