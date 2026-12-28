@@ -10943,3 +10943,22 @@ casse), $variables en brun, chaines '...' et "..." (avec $var et
 {$expression} colores dedans), nombres, commentaires //, # et /* */.
 Un heredoc (<<<EOT) ou un nowdoc (<<<'EOT') garde sa couleur jusqu'a
 la ligne de l'etiquette de fin.
+
+Vitrine Studio : creer la solution d'un dossier sans solution (demande 323)
+--------------------------------------------------------------------------
+
+Dans un dossier ouvert sans solution (Fichier, Ouvrir un dossier, ou un
+projet telecharge comme boso), Demarrer, Generer, Regenerer ou Nettoyer
+proposent de creer une solution (Oui/Non) au lieu d'un simple message.
+Vitrine Studio releve les sources du dossier et de ses sous-dossiers
+(sauf .git, bin, obj) et cree NOM.sln avec : un projet C# de style SDK
+(NOM.csproj ; Exe si un .cs contient static Main, sinon Library ; un
+site ASP.NET Web Forms vise net48 et ses pages .aspx, .ascx, .master
+sont des elements Content), ou un projet C/C++ (NOM.vcxproj avec les
+.c, .cpp et .h ; Application si main() est trouve). Un projet deja a la
+racine est repris. Oui ouvre la solution et continue la generation ;
+Non ne cree rien. Demarrer une bibliotheque explique qu'elle ne peut
+pas etre demarree directement et propose de generer la solution. Pour
+boso (site ASP.NET Web Forms), la generation echoue et les erreurs de
+Zero C# s'affichent dans la Liste d'erreurs : Zero C# n'a pas les
+classes d'ASP.NET (System.Web). DEVENV /TEST : 326 essais.

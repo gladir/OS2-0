@@ -83,6 +83,10 @@
   dedans (mots-clefs sans casse, $variables, chaines '...' et "..." avec
   $var, expressions entre accolades, heredoc, nowdoc, commentaires //, # et /* */).
 
+  Dossier sans solution (demande 323) : Generer ou Demarrer propose de
+  creer NOM.sln et un projet (C# SDK ou C++) d'apres les sources du
+  dossier, puis ouvre la solution et continue (voir FolderSlnOffer).
+
   Solutions (.sln, format 12.00 de Visual Studio 2010 a 2022) : lignes
   Project("(type)") = "Nom", "chemin", "(GUID)" ... EndProject, sections
   SolutionItems et ProjectDependencies, sections globales
@@ -4325,6 +4329,53 @@ Begin
   WriteCsProject := OutClose;
 End;
 
+{ projet C++ d'un dossier sans solution (demande 323) : CppFromList
+  vrai -> les sources sont les fichiers .c/.cpp/.h de TmpL (pas de
+  NOM.cpp ecrit), type CppConfType (Application ou StaticLibrary) }
+Var
+  CppFromList : Boolean;
+  CppConfType : String[20];
+
+Function IsCppSrc(E : String) : Boolean;
+Begin
+  IsCppSrc := (E = '.C') Or (E = '.CPP') Or (E = '.CC') Or (E = '.CXX');
+End;
+
+Function IsCppHdr(E : String) : Boolean;
+Begin
+  IsCppHdr := (E = '.H') Or (E = '.HPP') Or (E = '.HXX') Or (E = '.HH');
+End;
+
+{ ClCompile et ClInclude de TmpL (avec Filtre : pour le .filters) }
+Procedure CppListItems(Filtre : Boolean);
+Var K : LongInt; E : String;
+Begin
+  For K := 0 To NTmp - 1 Do
+  Begin
+    E := UpStr(ExtOf(TmpL^[K]));
+    If IsCppSrc(E) Then
+    Begin
+      If Filtre Then
+      Begin
+        OutLn('    <ClCompile Include="' + XmlEsc(U8(TmpL^[K])) + '">');
+        OutLn('      <Filter>Fichiers sources</Filter>');
+        OutLn('    </ClCompile>');
+      End
+      Else OutLn('    <ClCompile Include="' + XmlEsc(U8(TmpL^[K])) + '" />');
+    End
+    Else If IsCppHdr(E) Then
+    Begin
+      If Filtre Then
+      Begin
+        OutLn('    <ClInclude Include="' + XmlEsc(U8(TmpL^[K])) + '">');
+        OutLn('      <Filter>Fichiers d''en-t' + U8(Chr(136)) + 'te</Filter>');
+        OutLn('    </ClInclude>');
+      End
+      Else OutLn('    <ClInclude Include="' + XmlEsc(U8(TmpL^[K])) + '" />');
+    End;
+  End;
+End;
+
 { projet C++ (Visual Studio 2022, v143) }
 Function WriteCppProject(Dir, Name, Guid : String) : Boolean;
 Var K : LongInt; C, Pl : String;
@@ -4362,7 +4413,8 @@ Begin
     If K < 2 Then C := 'Debug' Else C := 'Release';
     If Odd(K) Then Pl := 'x64' Else Pl := 'Win32';
     OutLn('  <PropertyGroup Condition="''$(Configuration)|$(Platform)''==''' + C + '|' + Pl + '''" Label="Configuration">');
-    OutLn('    <ConfigurationType>Application</ConfigurationType>');
+    If CppFromList Then OutLn('    <ConfigurationType>' + CppConfType + '</ConfigurationType>')
+    Else OutLn('    <ConfigurationType>Application</ConfigurationType>');
     If K < 2 Then OutLn('    <UseDebugLibraries>true</UseDebugLibraries>')
     Else OutLn('    <UseDebugLibraries>false</UseDebugLibraries>');
     OutLn('    <PlatformToolset>v143</PlatformToolset>');
@@ -4390,7 +4442,8 @@ Begin
     OutLn('  </ItemDefinitionGroup>');
   End;
   OutLn('  <ItemGroup>');
-  OutLn('    <ClCompile Include="' + XmlEsc(U8(Name)) + '.cpp" />');
+  If CppFromList Then CppListItems(False)
+  Else OutLn('    <ClCompile Include="' + XmlEsc(U8(Name)) + '.cpp" />');
   OutLn('  </ItemGroup>');
   OutLn('  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />');
   OutLn('  <ImportGroup Label="ExtensionTargets">');
@@ -4412,12 +4465,21 @@ Begin
   OutLn('    </Filter>');
   OutLn('  </ItemGroup>');
   OutLn('  <ItemGroup>');
-  OutLn('    <ClCompile Include="' + XmlEsc(U8(Name)) + '.cpp">');
-  OutLn('      <Filter>Fichiers sources</Filter>');
-  OutLn('    </ClCompile>');
+  If CppFromList Then CppListItems(True)
+  Else
+  Begin
+    OutLn('    <ClCompile Include="' + XmlEsc(U8(Name)) + '.cpp">');
+    OutLn('      <Filter>Fichiers sources</Filter>');
+    OutLn('    </ClCompile>');
+  End;
   OutLn('  </ItemGroup>');
   OutLn('</Project>');
   If Not OutClose Then Exit;
+  If CppFromList Then
+  Begin
+    WriteCppProject := True;
+    Exit;
+  End;
   If Not OutOpen(AddSl(Dir) + Name + '.cpp', True, True) Then Exit;
   OutLn('// ' + U8(Name) + '.cpp : ce fichier contient la fonction ''main''. L''ex' + U8(Chr(130)) +
         'cution du programme commence et se termine ' + U8(Chr(133)) + ' cet endroit.');
@@ -13459,6 +13521,403 @@ End;
 { Generer, Regenerer, Nettoyer                                          }
 { ==================================================================== }
 
+{ ==================================================================== }
+{ Solution creee pour un dossier sans solution (demande 323)            }
+{ ==================================================================== }
+{ Generer ou Demarrer dans un dossier ouvert (Fichier, Ouvrir un
+  dossier, ou un projet telecharge) qui n'a pas de .sln : au lieu d'un
+  simple message, Vitrine Studio propose (Oui/Non) de creer NOM.sln et un
+  projet a la racine du dossier, puis ouvre la solution et continue la
+  generation demandee. FolderScan releve les sources du dossier (tous les
+  sous-dossiers, sauf .git, bin, obj... comme un projet SDK) :
+  - des .cs ou des pages ASP.NET (.aspx, .ascx, .master, .asmx, .ashx,
+    .asax) -> NOM.csproj de style SDK : Exe si un .cs contient une
+    methode static Main, sinon Library ; un site ASP.NET (pages ou
+    App_Code) vise net48, les pages y sont des elements Content ;
+  - sinon des .c/.cpp -> NOM.vcxproj (ClCompile, ClInclude) : Application
+    si un main() est trouve, sinon StaticLibrary ;
+  - un projet deja present a la racine (*.csproj, *.vcxproj) est repris
+    tel quel ; une solution deja a la racine est simplement ouverte.
+  Non : rien n'est cree. }
+
+Const
+  FS_NONE = 0; FS_CS = 1; FS_CPP = 2;
+
+Var
+  FsNCs, FsNPage, FsNCpp, FsNH : LongInt;
+  FsMain, FsAppCode : Boolean;
+  FsKind : LongInt;
+  FsMainFile, FsSubSln, FsRootSln, FsProj : String;
+
+Function IsAspPage(E : String) : Boolean;
+Begin
+  IsAspPage := (E = '.ASPX') Or (E = '.ASCX') Or (E = '.MASTER') Or (E = '.ASMX') Or (E = '.ASHX') Or
+               (E = '.ASAX') Or (E = '.MAS');
+End;
+
+{ un fichier source contient-il un point d'entree (static Main du C#,
+  main ou WinMain du C) ? }
+Function FileHasMain(P : String; Cpp : Boolean) : Boolean;
+Var F : Text; L, U : String; N : LongInt;
+Begin
+  FileHasMain := False;
+  Assign(F, HostPath(P));
+  {$I-} Reset(F); {$I+}
+  If IOResult <> 0 Then Exit;
+  N := 0;
+  While Not Eof(F) And (N < 5000) Do
+  Begin
+    ReadLn(F, L);
+    Inc(N);
+    U := ' ' + UpStr(L);
+    If Cpp Then
+    Begin
+      If (Pos(' MAIN(', U) > 0) Or (Pos(' MAIN (', U) > 0) Or (Pos('WINMAIN(', U) > 0) Or (Pos(' WMAIN(', U) > 0) Then
+        If (Pos('{', U) > 0) Or (Pos(');', U) = 0) Then
+        Begin
+          FileHasMain := True;
+          Break;
+        End;
+    End
+    Else If (Pos('STATIC ', U) > 0) And ((Pos(' MAIN(', U) > 0) Or (Pos(' MAIN (', U) > 0)) Then
+    Begin
+      FileHasMain := True;
+      Break;
+    End;
+  End;
+  Close(F);
+  If IOResult <> 0 Then ;
+End;
+
+{ premier .sln des sous-dossiers de Base+Rel (Depth niveaux) }
+Function FindSlnDeep(Base, Rel : String; Depth : LongInt) : String;
+Var SR : SearchRec; Subs : Array[0..31] Of String[100]; NS, K : LongInt; R : String;
+Begin
+  FindSlnDeep := '';
+  NS := 0;
+  R := '';
+  FindFirst(AddSl(Base) + Rel + '*.*', AnyFile, SR);
+  While DosError = 0 Do
+  Begin
+    If (SR.Name <> '.') And (SR.Name <> '..') Then
+    Begin
+      If (SR.Attr And Directory) <> 0 Then
+      Begin
+        If (Depth > 0) And (NS < 32) And Not SdkExcluded(Rel + SR.Name, True) Then
+        Begin
+          Subs[NS] := SR.Name;
+          Inc(NS);
+        End;
+      End
+      Else If (R = '') And (Rel <> '') And (ExtOf(SR.Name) = '.SLN') Then R := Rel + SR.Name;
+    End;
+    FindNext(SR);
+  End;
+  {$IFNDEF OS2PC} FindClose(SR); {$ENDIF}
+  If R <> '' Then
+  Begin
+    FindSlnDeep := R;
+    Exit;
+  End;
+  For K := 0 To NS - 1 Do
+  Begin
+    R := FindSlnDeep(Base, Rel + Subs[K] + '\', Depth - 1);
+    If R <> '' Then
+    Begin
+      FindSlnDeep := R;
+      Exit;
+    End;
+  End;
+End;
+
+{ premier fichier du motif Pat (ex. '*.CSPROJ') a la racine de D }
+Function FirstMatch(D, Pat : String) : String;
+Var SR : SearchRec;
+Begin
+  FirstMatch := '';
+  FindFirst(AddSl(D) + Pat, AnyFile, SR);
+  If DosError = 0 Then FirstMatch := SR.Name;
+  {$IFNDEF OS2PC} FindClose(SR); {$ENDIF}
+End;
+
+{ relever les sources du dossier D (TmpL recoit les fichiers) }
+Procedure FolderScan(D : String);
+Var K : LongInt; E, U : String;
+Begin
+  D := AddSl(D);
+  FsNCs := 0; FsNPage := 0; FsNCpp := 0; FsNH := 0;
+  FsMain := False; FsAppCode := False; FsMainFile := '';
+  FsKind := FS_NONE; FsProj := '';
+  FsRootSln := FirstMatch(D, '*.SLN');
+  FsSubSln := FindSlnDeep(D, '', 4);
+  NTmp := 0;
+  EnumFiles(D, '', 8, True, True);
+  For K := 0 To NTmp - 1 Do
+  Begin
+    E := ExtOf(TmpL^[K]);
+    U := UpStr(TmpL^[K]);
+    If (Copy(U, 1, 9) = 'APP_CODE\') Or (Pos('\APP_CODE\', U) > 0) Then FsAppCode := True;
+    If E = '.CS' Then
+    Begin
+      Inc(FsNCs);
+      If Not FsMain Then
+        If FileHasMain(D + TmpL^[K], False) Then
+        Begin
+          FsMain := True;
+          FsMainFile := TmpL^[K];
+        End;
+    End
+    Else If IsAspPage(E) Then Inc(FsNPage)
+    Else If IsCppSrc(E) Then
+    Begin
+      Inc(FsNCpp);
+      If Not FsMain Then
+        If FileHasMain(D + TmpL^[K], True) Then
+        Begin
+          FsMain := True;
+          FsMainFile := TmpL^[K];
+        End;
+    End
+    Else If IsCppHdr(E) Then Inc(FsNH);
+  End;
+  If (FsNCs > 0) Or (FsNPage > 0) Then
+  Begin
+    FsKind := FS_CS;
+    FsProj := FirstMatch(D, '*.CSPROJ');
+  End
+  Else If FsNCpp > 0 Then
+  Begin
+    FsKind := FS_CPP;
+    FsProj := FirstMatch(D, '*.VCXPROJ');
+  End;
+End;
+
+Function FsWeb : Boolean;
+Begin
+  FsWeb := (FsKind = FS_CS) And ((FsNPage > 0) Or FsAppCode);
+End;
+
+{ description du projet qui sera cree (pour la question et les essais) }
+Function FsDesc : String;
+Var T : String;
+Begin
+  If FsKind = FS_CS Then
+  Begin
+    If FsMain Then T := Acc('C#, application console (Main dans ') + FsMainFile + ')'
+    Else T := Acc('C#, biblioth^gque de classes');
+    If FsWeb Then T := T + Acc(', site ASP.NET Web Forms');
+  End
+  Else If FsKind = FS_CPP Then
+  Begin
+    If FsMain Then T := Acc('C/C++, application (main dans ') + FsMainFile + ')'
+    Else T := Acc('C/C++, biblioth^gque statique');
+  End
+  Else T := '';
+  FsDesc := T;
+End;
+
+{ NOM.csproj de style SDK pour le dossier D (pages en Content) }
+Function WriteFolderCsProj(D, Name : String) : Boolean;
+Var K : LongInt;
+Begin
+  WriteFolderCsProj := False;
+  If Not OutOpen(AddSl(D) + Name + '.csproj', False, True) Then Exit;
+  OutLn('<Project Sdk="Microsoft.NET.Sdk">');
+  OutLn('');
+  OutLn('  <PropertyGroup>');
+  If FsMain Then OutLn('    <OutputType>Exe</OutputType>') Else OutLn('    <OutputType>Library</OutputType>');
+  If FsWeb Then OutLn('    <TargetFramework>net48</TargetFramework>')
+  Else
+  Begin
+    OutLn('    <TargetFramework>net8.0</TargetFramework>');
+    OutLn('    <ImplicitUsings>enable</ImplicitUsings>');
+  End;
+  OutLn('    <RootNamespace>' + U8(IdentOf(Name)) + '</RootNamespace>');
+  OutLn('    <AssemblyName>' + XmlEsc(U8(Name)) + '</AssemblyName>');
+  OutLn('  </PropertyGroup>');
+  If FsNPage > 0 Then
+  Begin
+    OutLn('');
+    OutLn('  <ItemGroup>');
+    For K := 0 To NTmp - 1 Do
+      If IsAspPage(ExtOf(TmpL^[K])) Then OutLn('    <Content Include="' + XmlEsc(U8(TmpL^[K])) + '" />');
+    OutLn('  </ItemGroup>');
+  End;
+  OutLn('');
+  OutLn('</Project>');
+  WriteFolderCsProj := OutClose;
+End;
+
+{ NOM.sln avec le projet PRel (configurations Debug et Release) }
+Function WriteFolderSln(Path, PName, PRel, Guid : String; Cpp : Boolean) : Boolean;
+Var K : LongInt; C, PC : String;
+Begin
+  WriteFolderSln := False;
+  If Not OutOpen(Path, True, True) Then Exit;
+  OutLn('');
+  OutLn('Microsoft Visual Studio Solution File, Format Version 12.00');
+  OutLn('# Visual Studio Version 17');
+  OutLn('VisualStudioVersion = 17.8.34330.188');
+  OutLn('MinimumVisualStudioVersion = 10.0.40219.1');
+  If Cpp Then C := G_CPP Else C := G_CSSDK;
+  OutLn('Project("' + C + '") = "' + U8(PName) + '", "' + U8(PRel) + '", "' + Guid + '"');
+  OutLn('EndProject');
+  OutLn('Global');
+  OutLn(#9'GlobalSection(SolutionConfigurationPlatforms) = preSolution');
+  For K := 0 To 3 Do
+  Begin
+    If K < 2 Then C := 'Debug' Else C := 'Release';
+    If Cpp Then
+    Begin
+      If Odd(K) Then C := C + '|x86' Else C := C + '|x64';
+      OutLn(#9#9 + C + ' = ' + C);
+    End
+    Else If Not Odd(K) Then OutLn(#9#9 + C + '|Any CPU = ' + C + '|Any CPU');
+  End;
+  OutLn(#9'EndGlobalSection');
+  OutLn(#9'GlobalSection(ProjectConfigurationPlatforms) = postSolution');
+  For K := 0 To 3 Do
+  Begin
+    If K < 2 Then C := 'Debug' Else C := 'Release';
+    If Cpp Then
+    Begin
+      If Odd(K) Then PC := C + '|Win32' Else PC := C + '|x64';
+      If Odd(K) Then C := C + '|x86' Else C := C + '|x64';
+    End
+    Else
+    Begin
+      If Odd(K) Then Continue;
+      C := C + '|Any CPU';
+      PC := C;
+    End;
+    OutLn(#9#9 + Guid + '.' + C + '.ActiveCfg = ' + PC);
+    OutLn(#9#9 + Guid + '.' + C + '.Build.0 = ' + PC);
+  End;
+  OutLn(#9'EndGlobalSection');
+  OutLn(#9'GlobalSection(SolutionProperties) = preSolution');
+  OutLn(#9#9'HideSolutionNode = FALSE');
+  OutLn(#9'EndGlobalSection');
+  OutLn(#9'GlobalSection(ExtensibilityGlobals) = postSolution');
+  OutLn(#9#9'SolutionGuid = ' + NewGuid);
+  OutLn(#9'EndGlobalSection');
+  OutLn('EndGlobal');
+  WriteFolderSln := OutClose;
+End;
+
+{ creer NOM.sln (et le projet s'il n'existe pas) dans D, d'apres
+  FolderScan ; rend le chemin de la solution ('' : echec, EditErr) }
+Function FolderSlnCreate(D : String) : String;
+Var Name, Guid, PRel : String; Cpp : Boolean;
+Begin
+  FolderSlnCreate := '';
+  D := AddSl(D);
+  Name := NameOf(NoTrail(D));
+  If Name = '' Then Name := 'Solution';
+  If FsRootSln <> '' Then
+  Begin
+    FolderSlnCreate := D + FsRootSln;
+    Exit;
+  End;
+  If FsKind = FS_NONE Then
+  Begin
+    EditErr := Acc('aucun fichier source C# ou C/C++ dans ce dossier');
+    Exit;
+  End;
+  Cpp := FsKind = FS_CPP;
+  Guid := NewGuid;
+  If FsProj <> '' Then PRel := FsProj
+  Else If Cpp Then
+  Begin
+    PRel := Name + '.vcxproj';
+    CppFromList := True;
+    If FsMain Then CppConfType := 'Application' Else CppConfType := 'StaticLibrary';
+    If Not WriteCppProject(D, Name, Guid) Then
+    Begin
+      CppFromList := False;
+      Exit;
+    End;
+    CppFromList := False;
+  End
+  Else
+  Begin
+    PRel := Name + '.csproj';
+    If Not WriteFolderCsProj(D, Name) Then Exit;
+  End;
+  If Not WriteFolderSln(D + Name + '.sln', BaseOf(PRel), PRel, Guid, Cpp) Then Exit;
+  FolderSlnCreate := D + Name + '.sln';
+End;
+
+{ proposer la solution du dossier ouvert ; Vrai : solution creee (ou
+  trouvee) et ouverte, la generation peut continuer }
+Function FolderSlnOffer : Boolean;
+Var D, Name, N : String; R : LongInt;
+Begin
+  FolderSlnOffer := False;
+  D := AddSl(SlnDir);
+  Name := NameOf(NoTrail(D));
+  FolderScan(D);
+  LClr;
+  If FsRootSln <> '' Then
+  Begin
+    LAdd(Acc('Le dossier ') + Name + Acc(' est ouvert comme dossier, mais il contient la solution ') + FsRootSln + '.' + #10#10);
+    LAdd(Acc('Ouvrir cette solution et lancer la g^en^eration ?'));
+  End
+  Else If FsKind = FS_NONE Then
+  Begin
+    ShowMsg(Acc('Le dossier ') + Name + Acc(' n''a pas de solution (.sln) et ne contient aucun fichier source C# (.cs, ') +
+            Acc('.aspx) ni C/C++ (.c, .cpp) : il n''y a rien ^a g^en^erer.'), Acc('G^en^erer'), MB_OK Or MB_INFORMATION);
+    Exit;
+  End
+  Else
+  Begin
+    LAdd(Acc('Le dossier ') + Name + Acc(' n''a pas de solution (.sln) : Vitrine Studio ne sait pas quoi g^en^erer.') + #10#10);
+    LAdd(Acc('Cr^eer une solution pour ce dossier ?') + #10#10);
+    LAdd(Acc('Solution : ') + D + Name + '.sln' + #10);
+    If FsProj <> '' Then LAdd(Acc('Projet : ') + FsProj + Acc(' (d^ej^a pr^esent, repris tel quel)') + #10)
+    Else If FsKind = FS_CS Then LAdd(Acc('Projet : ') + Name + '.csproj (' + FsDesc + ')' + #10)
+    Else LAdd(Acc('Projet : ') + Name + '.vcxproj (' + FsDesc + ')' + #10);
+    If FsKind = FS_CS Then
+    Begin
+      LAdd(Acc('Fichiers : ') + IStr(FsNCs) + Acc(' fichier(s) .cs'));
+      If FsNPage > 0 Then LAdd(', ' + IStr(FsNPage) + Acc(' page(s) ASP.NET (.aspx, .ascx, .master) en contenu'));
+    End
+    Else LAdd(Acc('Fichiers : ') + IStr(FsNCpp) + Acc(' source(s) C/C++, ') + IStr(FsNH) + Acc(' en-t^xte(s)'));
+    LAdd(Acc(', dans le dossier et ses sous-dossiers (sauf .git, bin, obj).') + #10);
+    If FsSubSln <> '' Then
+      LAdd(#10 + Acc('Une solution existe d^ej^a dans un sous-dossier (') + FsSubSln + Acc(') : elle n''est pas modifi^ee.') + #10);
+    LAdd(#10 + Acc('Oui : cr^eer la solution, l''ouvrir et lancer la g^en^eration. Non : ne rien cr^eer.'));
+  End;
+  R := LMsgBox(Acc('Cr^eer une solution'), MB_YESNO Or MB_QUERY);
+  If R <> MBID_YES Then
+  Begin
+    StatusMsg := Acc('Aucune solution cr^e^ee : le dossier reste ouvert sans solution.');
+    RedrawStatus;
+    Exit;
+  End;
+  N := FolderSlnCreate(D);
+  If N = '' Then
+  Begin
+    ShowMsg(Acc('Impossible de cr^eer la solution : ') + EditErr, Acc('Cr^eer une solution'), MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  If Not OpenSolution(N) Then Exit;
+  OutAdd(OS_BUILD, Acc('Solution cr^e^ee pour le dossier : ') + N);
+  FolderSlnOffer := SolKind <> SK_FOLDER;
+End;
+
+{ la solution a-t-elle une bibliotheque (projet qui ne demarre pas) ? }
+Function HasLibProj : Boolean;
+Var K : LongInt;
+Begin
+  HasLibProj := False;
+  For K := 0 To NPrj - 1 Do
+    If Prj^[K].Loaded And (IsCsKind(Prj^[K].Kind) Or (Prj^[K].Kind = PK_CPP)) And Not IsExeProj(K) Then
+    Begin
+      HasLibProj := True;
+      Exit;
+    End;
+End;
+
 Function CanBuild : Boolean;
 Begin
   CanBuild := False;
@@ -13468,7 +13927,12 @@ Begin
     RedrawStatus;
     Exit;
   End;
-  If (SolKind = SK_NONE) Or (SolKind = SK_FOLDER) Then
+  If SolKind = SK_FOLDER Then
+  Begin
+    { dossier sans solution : proposer d'en creer une (demande 323) }
+    If Not FolderSlnOffer Then Exit;
+  End
+  Else If SolKind = SK_NONE Then
   Begin
     ShowMsg(Acc('Ouvrez d''abord une solution ou un projet (Fichier, Ouvrir).'), Acc('G^en^erer'), MB_OK Or MB_INFORMATION);
     Exit;
@@ -13682,6 +14146,18 @@ Begin
   End;
   If Not CanBuild Then Exit;
   P := StartupProject;
+  If (P < 0) And HasLibProj Then
+  Begin
+    { comme Visual Studio : une bibliotheque ne demarre pas ; proposer
+      de generer la solution (les erreurs vont dans la Liste d'erreurs) }
+    LClr;
+    LAdd(Acc('Un projet dont le type de sortie est Biblioth^gque de classes ne peut pas ^xtre d^emarr^e directement.') + #10#10);
+    LAdd(Acc('Pour l''ex^ecuter, ajoutez ^a la solution un projet ex^ecutable (application console) qui r^ef^erence ') +
+         Acc('la biblioth^gque, et d^efinissez-le comme projet de d^emarrage.') + #10#10);
+    LAdd(Acc('G^en^erer la solution maintenant ?'));
+    If LMsgBox(Acc('D^emarrer'), MB_YESNO Or MB_INFORMATION) = MBID_YES Then BuildStart(0, -1);
+    Exit;
+  End;
   If P < 0 Then
   Begin
     RunStartup;
@@ -14444,7 +14920,7 @@ Begin
   If (P < 0) Or (Prj^[P].Kind = PK_FOLDER) Then Exit;
   If Not IsExeProj(P) Then
   Begin
-    ShowMsg(Acc('''') + Prj^[P].Name + Acc(''' ne produit pas d''ex^ecutable : il ne peut pas ^etre d^emarr^e.'),
+    ShowMsg(Acc('''') + Prj^[P].Name + Acc(''' ne produit pas d''ex^ecutable : il ne peut pas ^xtre d^emarr^e.'),
             PRODUCT, MB_OK Or MB_INFORMATION);
     Exit;
   End;
@@ -18908,6 +19384,109 @@ Begin
   DocText := Copy(S, 1, 255);
 End;
 
+{ fichier d'essai de deux lignes (demande 323) }
+Procedure TWrite2(P, A, B : String);
+Begin
+  If OutOpen(P, False, True) Then
+  Begin
+    OutLn(A);
+    If B <> '' Then OutLn(B);
+    If OutClose Then ;
+  End;
+End;
+
+{ Solution creee pour un dossier sans solution (demande 323) }
+Procedure FolderTests;
+Var F, S : String; K, N : LongInt;
+Begin
+  Log('Solution creee pour un dossier sans solution');
+  { site ASP.NET Web Forms (comme boso) : bibliotheque, pages en Content }
+  F := TestDir + 'SITEWEB\';
+  If EraseFile(F + 'SITEWEB.sln') Then ;
+  If EraseFile(F + 'SITEWEB.csproj') Then ;
+  If MakeDirs(F + 'App_Code') And MakeDirs(F + 'bin') And MakeDirs(F + '.git') And MakeDirs(F + 'Ancien\Vieux') Then ;
+  TWrite2(F + 'Default.aspx', '<%@ Page Language="C#" CodeFile="Default.aspx.cs" Inherits="_Default" %>', '');
+  TWrite2(F + 'Site.master', '<%@ Master Language="C#" %>', '');
+  TWrite2(F + 'Default.aspx.cs', 'public partial class _Default : System.Web.UI.Page', '{ protected void Page_Load() { } }');
+  TWrite2(F + 'App_Code\Util.cs', 'public static class Util', '{ public static int Main2() { return 0; } }');
+  TWrite2(F + 'bin\Vieux.cs', 'class Vieux { static void Main() { } }', '');
+  TWrite2(F + '.git\X.cs', 'class X { static void Main() { } }', '');
+  TWrite2(F + 'Ancien\Vieux\Vieux.sln', '', '');
+  FolderScan(F);
+  TEqI(FsKind, FS_CS, 'site ASP.NET : projet C#');
+  TEqI(FsNCs, 2, 'site : .cs releves (sans bin ni .git)');
+  TEqI(FsNPage, 2, 'site : pages .aspx et .master');
+  TCheck(Not FsMain And FsWeb And FsAppCode, 'site : bibliotheque, ASP.NET, App_Code');
+  TEq(FsSubSln, 'Ancien\Vieux\Vieux.sln', 'solution d''un sous-dossier signalee');
+  TEq(FsRootSln, '', 'pas de solution a la racine');
+  S := FolderSlnCreate(F);
+  TEq(S, F + 'SITEWEB.sln', 'solution creee a la racine');
+  TCheck(LoadSolution(S), 'solution creee relue ' + ModelErr);
+  TEqI(NPrj, 1, 'un projet');
+  TCheck((NPrj = 1) And (Prj^[0].Kind = PK_CSSDK) And Prj^[0].Loaded, 'projet C# style SDK');
+  TEq(Prj^[0].OutputType, 'Library', 'OutputType Library');
+  TEq(Prj^[0].TFw, 'net48', 'site ASP.NET : net48');
+  TEqI(TItems(0, IK_COMPILE), 2, 'les .cs a compiler');
+  N := 0;
+  For K := 0 To NItm - 1 Do
+    If (Itm^[K].Proj = 0) And Not Itm^[K].Implicit And IsAspPage(ExtOf(Itm^[K].Rel)) Then Inc(N);
+  TEqI(N, 2, 'les pages en Content (elements explicites)');
+  TCheck(HasLibProj And (StartupProject < 0), 'bibliotheque : pas de projet de demarrage');
+  TEqI(NSlnCfg, 2, 'Debug et Release');
+  FolderScan(F);
+  TEq(FsRootSln, 'SITEWEB.sln', 'solution deja a la racine : reprise');
+  TEq(FolderSlnCreate(F), F + 'SITEWEB.sln', 'solution existante ouverte');
+  ClearModel;
+  { application console C# : Exe }
+  F := TestDir + 'CONSOLE\';
+  If EraseFile(F + 'CONSOLE.sln') Then ;
+  If EraseFile(F + 'CONSOLE.csproj') Then ;
+  If MakeDirs(F + 'Outils') Then ;
+  TWrite2(F + 'Program.cs', 'class Program {', '  static void Main(string[] args) { Outils.Dire(); } }');
+  TWrite2(F + 'Outils\Outils.cs', 'static class Outils {', '  public static void Dire() { System.Console.WriteLine("Bonjour"); } }');
+  FolderScan(F);
+  TCheck((FsKind = FS_CS) And FsMain And (FsMainFile = 'Program.cs') And Not FsWeb, 'console : Main dans Program.cs');
+  S := FolderSlnCreate(F);
+  TCheck((S <> '') And LoadSolution(S), 'console : solution creee et relue');
+  TEq(Prj^[0].OutputType, 'Exe', 'console : OutputType Exe');
+  TEqI(StartupProject, 0, 'console : projet de demarrage');
+  ClearModel;
+  { programme C : vcxproj avec ClCompile et ClInclude }
+  F := TestDir + 'PROGC\';
+  If EraseFile(F + 'PROGC.sln') Then ;
+  If EraseFile(F + 'PROGC.vcxproj') Then ;
+  If EraseFile(F + 'PROGC.vcxproj.filters') Then ;
+  If MakeDirs(F) Then ;
+  TWrite2(F + 'main.c', '#include "util.h"', 'int main(void) { return carre(3) - 9; }');
+  TWrite2(F + 'util.c', '#include "util.h"', 'int carre(int x) { return x * x; }');
+  TWrite2(F + 'util.h', 'int carre(int x);', '');
+  FolderScan(F);
+  TCheck((FsKind = FS_CPP) And (FsNCpp = 2) And (FsNH = 1) And FsMain, 'C : sources, en-tete et main');
+  S := FolderSlnCreate(F);
+  TCheck((S <> '') And LoadSolution(S), 'C : solution creee et relue ' + ModelErr);
+  TCheck((NPrj = 1) And (Prj^[0].Kind = PK_CPP) And IsExeProj(0), 'C : projet C++ Application');
+  TEqI(TItems(0, IK_COMPILE), 2, 'C : ClCompile');
+  TEqI(TItems(0, IK_INCLUDE), 1, 'C : ClInclude');
+  TCheck(Not FileExists(F + 'PROGC.cpp'), 'C : pas de PROGC.cpp ajoute');
+  ClearModel;
+  { dossier sans source : rien a creer }
+  F := TestDir + 'NOTES\';
+  If MakeDirs(F) Then ;
+  TWrite2(F + 'lisezmoi.txt', 'notes', '');
+  FolderScan(F);
+  TEqI(FsKind, FS_NONE, 'dossier sans source');
+  TEq(FolderSlnCreate(F), '', 'dossier sans source : pas de solution');
+  { Non (reponse des essais) : rien n'est cree }
+  F := TestDir + 'NONCREE\';
+  If EraseFile(F + 'NONCREE.sln') Then ;
+  If MakeDirs(F) Then ;
+  TWrite2(F + 'A.cs', 'class A { }', '');
+  If OpenFolder(F) Then ;
+  TCheck((SolKind = SK_FOLDER) And Not CanBuild, 'Non : la generation ne part pas');
+  TCheck(Not FileExists(F + 'NONCREE.sln') And Not FileExists(F + 'NONCREE.csproj'), 'Non : rien n''est cree');
+  ClearModel;
+End;
+
 Procedure RunUiTests;
 Var W, K, N : LongInt; S, F : String; P0 : TDlProj;
 Begin
@@ -18989,6 +19568,7 @@ Begin
   TEq(DlCheck(P0, -1), '', 'projet ajoute valable');
   TEq(KbStr(5800), '5,6 Mo', 'taille en Mo');
   NDl := 0; DlDrv := '';
+  FolderTests;
 End;
 
 { ==================================================================== }
