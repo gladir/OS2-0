@@ -103,7 +103,10 @@
   ProjectReference, PackageReference, EnableDefaultItems), .csproj ancien
   style (Compile explicites, Reference), .vcxproj (ClCompile, ClInclude,
   ConfigurationType, PreprocessorDefinitions, AdditionalIncludeDirectories)
-  et son .vcxproj.filters (dossiers virtuels).
+  et son .vcxproj.filters (dossiers virtuels). Sans OutputType, un
+  projet de SDK Microsoft.NET.Sdk.Web, .Worker ou .BlazorWebAssembly est
+  un executable, comme avec dotnet build (demande 332 : CRM-DarkSlateBlue,
+  ASP.NET Core, se genere et demarre ; voir l'en-tete de CSC.PAS, 10).
   Enregistrement sans perte : chaque fichier est garde octet pour octet
   dans un magasin de lignes (voir "Magasin des fichiers texte") ; l'EDI ne
   reecrit que les lignes qu'il change (ajout ou exclusion d'un fichier,
@@ -3309,6 +3312,10 @@ Function IsExeProj(P : LongInt) : Boolean;
 Var U : String;
 Begin
   U := UpStr(Prj^[P].OutputType);
+  { sans OutputType, les SDK Web et Worker (ASP.NET Core, service) donnent
+    un executable, comme dotnet build (demande 332, CRM-DarkSlateBlue) }
+  If (U = '') And ((UpStr(Prj^[P].Sdk) = 'MICROSOFT.NET.SDK.WEB') Or (UpStr(Prj^[P].Sdk) = 'MICROSOFT.NET.SDK.WORKER') Or
+     (UpStr(Prj^[P].Sdk) = 'MICROSOFT.NET.SDK.BLAZORWEBASSEMBLY')) Then U := 'EXE';
   If IsCsKind(Prj^[P].Kind) Then IsExeProj := (U = 'EXE') Or (U = 'WINEXE')
   Else If Prj^[P].Kind = PK_CPP Then IsExeProj := UpStr(Prj^[P].ConfType) = 'APPLICATION'
   Else IsExeProj := False;
@@ -7623,6 +7630,14 @@ Begin
     If (Refs^[K].Proj = P) And (Refs^[K].Kind = RF_PKG) And (Refs^[K].Name = 'Newtonsoft.Json') And (Refs^[K].Path = '13.0.3') Then Inc(N);
   TEqI(N, 1, 'PackageReference et version');
   TCheck(IsExeProj(P) And Not IsExeProj(TP('Lib')), 'executable et bibliotheque');
+  { SDK Web sans OutputType : executable (demande 332) }
+  K := TP('Lib');
+  If K >= 0 Then
+  Begin
+    S := Prj^[K].Sdk; Prj^[K].Sdk := 'Microsoft.NET.Sdk.Web';
+    TCheck((Prj^[K].OutputType <> '') Or IsExeProj(K), 'SDK Web sans OutputType : executable (demande 332)');
+    Prj^[K].Sdk := S;
+  End;
 
   Log('Projet C# ancien style et projet C++');
   K := TP('Legacy');

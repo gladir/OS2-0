@@ -6718,8 +6718,9 @@ Zero C# est compatible C# mais ne respecte pas toutes ses regles : un
 programme C# se compile avec Zero C#, le contraire n'est pas forcement
 vrai. Extension principale : fonctions et variables hors des classes
 (globales, void Main() global) ; /strict les refuse. Symboles ZEROCS et
-ZCS_OS2, ZCS_WIN32 ou ZCS_DOS. Non pris en charge : async/await, fils,
-dynamic, pointeurs, types anonymes, reflexion ; decimal calcule en
+ZCS_OS2, ZCS_WIN32 ou ZCS_DOS. Non pris en charge : fils, dynamic (sauf
+DynamicObject), pointeurs, reflexion (async/await et types anonymes :
+voir la demande 332 plus bas) ; decimal calcule en
 double ; pas de ramasse-miettes (memoire rendue a la fin).
 Exemples dans C:\CSHARP : BONJOUR, GLOBAL (fonctions hors des classes),
 FORMES, COLLECT, REQUETES (LINQ), ITERAT (yield), ERREURS, FICHIERS,
@@ -11340,3 +11341,41 @@ Corrige dans Acrodoc : Fichier -> Enregistrer sous (reecriture
 complete) s'arretait (exception 06) ; les tables de compression
 (256 Ko) etaient dans la pile du programme, elles sont maintenant
 prises dans le tas.
+
+Zero C# et Vitrine Studio : CRM-DarkSlateBlue (ASP.NET Core) (demande 332)
+---------------------------------------------------------------------------
+
+Zero C# compile maintenant le projet ASP.NET Core CRM-DarkSlateBlue
+(CRM.Web.csproj, MVC, Razor Pages, Identity, Entity Framework Core) :
+0 erreur au lieu de 59. Langage : async/await (execution synchrone,
+taches deja terminees), lambdas et fonctions locales async, await
+using et await foreach, Main qui rend Task ; types anonymes
+(new { area = "Identity", code }) ; ViewBag (membres dynamiques d'un
+DynamicObject) ; DbSet<T> d'un DbContext initialises par Set<T>() ;
+using implicites du SDK Web. Corriges : classe partielle sur deux
+fichiers (chaque membre garde les using de son fichier : migrations
+.Designer.cs), regle "Color Color" (DateTime.Now dans une classe qui a
+une propriete DateTime), base[cle] dans un indexeur, appel d'une
+methode generique virtuelle, CS0103 au lieu d'un CS1503 trompeur.
+
+Bibliotheques integrees (modules charges seulement si un source les
+nomme ; les autres programmes se compilent comme avant) : T (Tasks,
+CancellationToken), K (DataAnnotations et validation), E
+(Microsoft.Extensions : injection de dependances, journal, configuration
+avec appsettings.json, Options, Hosting ; Entity Framework Core en
+memoire ; migrations), A (ASP.NET Core : WebApplication, Http, Routing,
+Mvc, Razor Pages, Identity avec UserManager et SignInManager,
+Authentication, Authorization, WebUtilities, HtmlEncoder, Claims).
+
+Limites : WebApplication.Run decrit la configuration puis indique que
+le serveur Kestrel n'est pas disponible sous OS2-Zero (employer
+WEBSRV.EXE) ; les vues .cshtml ne sont pas compilees ; EF Core ne lit
+ni n'ecrit app.db ; pas de reflexion ; async est synchrone.
+
+Vitrine Studio : un projet de SDK Microsoft.NET.Sdk.Web (ou Worker)
+sans OutputType donne maintenant un executable, comme dotnet build
+(avant : une DLL, et Demarrer refusait). Essai dans QEMU :
+CRM.Web.csproj ouvert, Ctrl+Maj+B : 0 erreur ; Ctrl+F5 : CRM.Web.exe
+affiche sa configuration (12 services, pipeline, routes) et le message
+sur Kestrel. DEVENV /TEST : 263 essais puis 335 avec l'editeur, 0
+echec.
