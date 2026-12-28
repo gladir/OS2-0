@@ -61,6 +61,16 @@ Library TCPIP32;
     fichier HOSTS : %ETC%\HOSTS, sinon C:\HOSTS puis D:\HOSTS (lignes
       "adresse nom [alias...]", # commentaire), lu par gethostbyname
       avant le DNS.
+    Demande 327 : le fichier HOSTS est a sa place d'OS/2 Warp,
+      C:\MPTN\ETC\HOSTS (SET ETC=C:\MPTN\ETC dans le CONFIG.SYS ecrit par
+      l'installation ; D:\MPTN\ETC sur le CD-ROM en direct, dont les
+      repertoires sont en lecture seule). Ordre de recherche : %ETC%\HOSTS,
+      C:\MPTN\ETC\HOSTS, D:\MPTN\ETC\HOSTS, puis les anciens C:\HOSTS et
+      D:\HOSTS. S'il n'y en a aucun, TCPIP32 cree %ETC%\HOSTS (sinon
+      C:\MPTN\ETC\HOSTS, ou D:\MPTN\ETC\HOSTS si C: refuse) avec la ligne
+      "127.0.0.1 localhost" a la premiere mise en service du reseau. Le
+      fichier passe maintenant avant les noms connus d'avance : localhost
+      et le nom de l'ordinateur ne sont plus que des valeurs de repli.
   TCPIPINFO donne aussi P[13] le DNS secondaire et P[14] des indicateurs
   (bit 0 : interface desactivee par IP_INTERFACE=OFF). Les echos ICMP
   vers 127.x ou vers notre propre adresse sont repondus par la boucle
@@ -100,6 +110,7 @@ Var
   MyIp, Mask, Gw, Dns, DhcpSrv, Lease : LongInt;
   Dns2, IfOff : LongInt;           { DNS secondaire (IP_DNS2), IP_INTERFACE=OFF }
   HostsBuf : Array[0..8191] Of Byte;
+  HostsMade : Boolean;               { HOSTS par defaut deja verifie }
   IpId, NextPort, Errno, HErr : LongInt;
   RxPkts, TxPkts : LongInt;
   RxBytes, TxBytes : LongInt;      { octets des trames (TCPIPSTATS) }
@@ -155,6 +166,8 @@ Function KPid : LongInt; External 'DOSCALLS' Name 'GetCurrentProcessId';
 Function DosOpen(PName, PH, PAct, Size, Attr, OFlag, OMode, Ea : LongInt) : LongInt; External 'DOSCALLS';
 Function DosRead(H, P, N, PGot : LongInt) : LongInt; External 'DOSCALLS';
 Function DosClose(H : LongInt) : LongInt; External 'DOSCALLS';
+Function DosWrite(H, P, N, PDone : LongInt) : LongInt; External 'DOSCALLS';
+Function DosCreateDir(PName, PEa : LongInt) : LongInt; External 'DOSCALLS';
 
 { ==================================================================== }
 { Utilitaires                                                           }
@@ -959,6 +972,8 @@ Begin
 End;
 
 { configuration de l'interface (au premier usage) }
+Procedure HostsEnsure; Forward;
+
 Function NetReady : Boolean;
 Var S : String; K, T : LongInt;
 Begin
@@ -973,6 +988,7 @@ Begin
   If Ready = 0 Then
   Begin
     Ready := 2;
+    HostsEnsure;
     Dns2 := ParseIp(Env('IP_DNS2'));
     IfOff := Ord(UpStr(Env('IP_INTERFACE')) = 'OFF');
     If IfOff <> 0 Then
@@ -2379,8 +2395,9 @@ Begin
   DnsQuery := Ip;
 End;
 
-{ fichier HOSTS : %ETC%\HOSTS, sinon C:\HOSTS, puis D:\HOSTS (CD-ROM en
-  direct : disque virtuel) ; lignes "adresse nom [alias...]" ; 0 : absent }
+{ fichier HOSTS (demande 327) : %ETC%\HOSTS, C:\MPTN\ETC\HOSTS,
+  D:\MPTN\ETC\HOSTS (CD-ROM en direct : disque virtuel), puis les anciens
+  C:\HOSTS et D:\HOSTS ; lignes "adresse nom [alias...]" ; 0 : absent }
 Function HostsRead(Path : String) : LongInt;
 Var H, A, Got : LongInt;
 Begin
@@ -2394,19 +2411,81 @@ Begin
   HostsRead := Got;
 End;
 
+{ repertoire de %ETC% (avec \ final), '' sans la variable }
+Function EtcDir : String;
+Var S : String;
+Begin
+  S := Env('ETC');
+  If (S <> '') And (S[Length(S)] <> '\') Then S := S + '\';
+  EtcDir := S;
+End;
+
+Function HostsLoad : LongInt;
+Var N : LongInt; S : String;
+Begin
+  N := 0;
+  S := EtcDir;
+  If S <> '' Then N := HostsRead(S + 'HOSTS');
+  If N = 0 Then N := HostsRead('C:\MPTN\ETC\HOSTS');
+  If N = 0 Then N := HostsRead('D:\MPTN\ETC\HOSTS');
+  If N = 0 Then N := HostsRead('C:\HOSTS');
+  If N = 0 Then N := HostsRead('D:\HOSTS');
+  HostsLoad := N;
+End;
+
+{ cree le repertoire D (sans \ final) et ses parents (erreurs ignorees :
+  repertoire deja la, ou lecteur en lecture seule) }
+Procedure MkDirs(D : String);
+Var K : LongInt;
+Begin
+  For K := 4 To Length(D) Do
+    If (D[K] = '\') Or (K = Length(D)) Then
+    Begin
+      If D[K] = '\' Then PutZ(LongInt(@NameZ), Copy(D, 1, K - 1))
+      Else PutZ(LongInt(@NameZ), D);
+      Dummy := DosCreateDir(LongInt(@NameZ), 0);
+    End;
+End;
+
+{ ecrit le HOSTS par defaut dans le repertoire D (avec \ final), sans
+  jamais remplacer un fichier present (ouverture "creer si absent") }
+Function HostsWrite(D : String) : Boolean;
+Var H, A, Done, N : LongInt; T : String;
+Begin
+  HostsWrite := False;
+  If Length(D) < 4 Then Exit;
+  MkDirs(Copy(D, 1, Length(D) - 1));
+  H := 0; A := 0; Done := 0;
+  PutZ(LongInt(@NameZ), D + 'HOSTS');
+  If DosOpen(LongInt(@NameZ), LongInt(@H), LongInt(@A), 0, 0, $10, $41, 0) <> 0 Then Exit;
+  T := '# HOSTS d''OS2-Zero (' + D + 'HOSTS) : noms locaux, lus par TCPIP32.DLL'#13#10 +
+       '# avant le DNS. Format : adresse nom [alias...] ; # commentaire.'#13#10 +
+       '127.0.0.1       localhost'#13#10;
+  N := Length(T);
+  Move(T[1], HostsBuf, N);
+  If DosWrite(H, LongInt(@HostsBuf), N, LongInt(@Done)) = 0 Then HostsWrite := Done = N;
+  Dummy := DosClose(H);
+End;
+
+{ a la premiere mise en service du reseau : HOSTS par defaut s'il n'y en
+  a aucun (%ETC%, sinon C:\MPTN\ETC, sinon D:\MPTN\ETC) }
+Procedure HostsEnsure;
+Var S : String;
+Begin
+  If HostsMade Then Exit;
+  HostsMade := True;
+  If HostsLoad > 0 Then Exit;
+  S := EtcDir;
+  If (S <> '') And HostsWrite(S) Then Exit;
+  If HostsWrite('C:\MPTN\ETC\') Then Exit;
+  If HostsWrite('D:\MPTN\ETC\') Then ;
+End;
+
 Function HostsLookup(Name : String) : LongInt;
 Var N, K, Ip : LongInt; S, Tok : String; Words : LongInt; C : Char;
 Begin
   HostsLookup := 0;
-  S := Env('ETC');
-  N := 0;
-  If S <> '' Then
-  Begin
-    If S[Length(S)] <> '\' Then S := S + '\';
-    N := HostsRead(S + 'HOSTS');
-  End;
-  If N = 0 Then N := HostsRead('C:\HOSTS');
-  If N = 0 Then N := HostsRead('D:\HOSTS');
+  N := HostsLoad;
   If N = 0 Then Exit;
   Name := UpStr(Name);
   Ip := 0; Words := 0; Tok := '';
@@ -2454,9 +2533,13 @@ Begin
   Ip := ParseIp(S);
   If Ip = 0 Then
   Begin
-    { localhost, notre nom (HOSTNAME), le fichier HOSTS, puis le DNS (et
-      le domaine IP_DOMAIN pour un nom sans point) }
-    If UpStr(S) = 'LOCALHOST' Then Ip := $7F000001
+    { le fichier HOSTS (demande 327 : en premier), puis localhost et
+      notre nom (HOSTNAME) s'il ne les donne pas, puis le DNS (et le
+      domaine IP_DOMAIN pour un nom sans point) }
+    HostsEnsure;
+    Ip := HostsLookup(S);
+    If Ip <> 0 Then Dummy := 0
+    Else If UpStr(S) = 'LOCALHOST' Then Ip := $7F000001
     Else If ((Env('HOSTNAME') <> '') And (UpStr(S) = UpStr(Env('HOSTNAME')))) Or
             ((Env('HOSTNAME') = '') And (UpStr(S) = 'OS2-0')) Then
     Begin
@@ -2465,8 +2548,7 @@ Begin
     End
     Else
     Begin
-      Ip := HostsLookup(S);
-      If Ip = 0 Then Ip := DnsQuery(S);
+      Ip := DnsQuery(S);
       D := Env('IP_DOMAIN');
       If (Ip = 0) And (D <> '') And (Pos('.', S) = 0) Then
       Begin

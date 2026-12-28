@@ -271,6 +271,8 @@ La cinquième destination de l'étape 1, <b>Clé USB (OS/2-0 amorçable)</b>, é
 	<li>Ces essais ont fait adapter le source à OS2PC : une chaîne construite par <code>S[0] := Chr(N)</code> et <code>Move</code> doit aussi se terminer par un octet nul ; une constante faite de deux chaînes jointes par <code>+</code> ne garde que la première ; la vérification de la chaîne de certificats est écrite avec une boucle <code>While</code>.</li>
 </ul>
 
+<b>Nouveau (demande 327) : fichier HOSTS.</b> Le disque construit (système ou Serveur Web) reçoit <code>C:\MPTN\ETC\HOSTS</code> (ligne <code>127.0.0.1 localhost</code>) et son CONFIG.SYS la ligne <code>SET ETC=C:\MPTN\ETC</code>, comme OS/2 Warp ; un dossier <code>MPTN</code> du système d'origine est copié tel quel à la place. Essai : image construite par MIGTOOLS compilé pour Linux (<code>/CONTENT:SYSTEM /FORMAT:RAW</code>), démarrée dans QEMU : le fichier est là et <code>PING localhost</code> répond. Voir [Réseau](Réseau#fichier-hosts--cmptnetchosts-nouveau-demande-327).
+
 ## North Commander (APPS/NC.PAS) : gestionnaire de fichiers à deux panneaux
 
 

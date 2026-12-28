@@ -10356,6 +10356,8 @@ Begin
   WLine(H, 'SET PATH=C:\;C:\NPM;');
   WLine(H, 'SET LANGUAGE=' + LangCode(Lang));
   WLine(H, 'SET HELP=C:\AIDE;');
+  { demande 327 : repertoire ETC de TCP/IP, comme OS/2 Warp (HOSTS) }
+  WLine(H, 'SET ETC=C:\MPTN\ETC');
   WLine(H, 'SET OS2_SHELL=C:\CMD.EXE');
   If OptDesk <> 0 Then WLine(H, 'SET RUNWORKPLACE=C:\PMSHELL.EXE');
   If OptMM <> 0 Then
@@ -10413,6 +10415,22 @@ Begin
   Dummy := DosClose(H);
   WritePrinter;
   WriteConfig := True;
+End;
+
+{ demande 327 : fichier HOSTS de TCP/IP a sa place d'OS/2 Warp,
+  C:\MPTN\ETC\HOSTS (SET ETC=C:\MPTN\ETC dans CONFIG.SYS), avec au moins
+  la ligne de localhost ; un HOSTS deja present (reinstallation) est garde }
+Procedure WriteHosts;
+Var H, A : LongInt;
+Begin
+  Dummy := DosCreateDir(Z(Dst('MPTN')), 0);
+  Dummy := DosCreateDir(Z(Dst('MPTN\ETC')), 0);
+  H := 0; A := 0;
+  If DosOpen(Z(Dst('MPTN\ETC\HOSTS')), LongInt(@H), LongInt(@A), 0, 0, $10, $41, 0) <> 0 Then Exit;
+  WLine(H, '# HOSTS d''OS2-Zero (C:\MPTN\ETC\HOSTS) : noms locaux, lus par TCPIP32.DLL');
+  WLine(H, '# avant le DNS. Format : adresse nom [alias...] ; # commentaire.');
+  WLine(H, '127.0.0.1       localhost');
+  Dummy := DosClose(H);
 End;
 
 { zone d'amorcage : repertoire au secteur 1, puis OS2LDR, OS2KRNL et
@@ -11150,6 +11168,7 @@ Begin
         Begin
           Dummy := DosCreateDir(Z(Dst('DESKTOP')), 0);
           Dummy := DosCreateDir(Z(Dst('AIDE')), 0);
+          WriteHosts;
           If WriteConfig Then CopyStep := CS_BOOT
           Else Fail(L('Impossible d''ecrire CONFIG.SYS.', 'Cannot write CONFIG.SYS.', 'CONFIG.SYS nicht schreibbar.',
                       'No se puede escribir CONFIG.SYS.', 'Impossibile scrivere CONFIG.SYS.', 'Nuk shkruhet CONFIG.SYS.'));
