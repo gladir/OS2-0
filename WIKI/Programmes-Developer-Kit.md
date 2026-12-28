@@ -72,6 +72,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Boréal Pascal (BP.PAS)](#boréal-pascal-bppas)
   - [Télécharger des projets (nouveau, demande 239)](#télécharger-des-projets-nouveau-demande-239)
   - [Ctrl+F9 sous VirtualBox (demande 246)](#ctrlf9-sous-virtualbox-demande-246)
+  - [Optimisé : registres d'OS2PC (demande 351)](#optimisé--registres-dos2pc-demande-351)
 - [Zero QuickPascal (QP.PAS)](#zero-quickpascal-qppas)
 - [Zero Turbo Debugger (TD.PAS)](#zero-turbo-debugger-tdpas)
 - [ZeroConda (APPS/ZCONDA.PAS)](#zeroconda-appszcondapas)
@@ -3415,6 +3416,41 @@ Ci-dessous, dans OS2-Zero : un programme MS-DOS dont l'unité <code>Calcul</code
 <img width="720" height="400" alt="Boréal Pascal : Compiler, Informations, Recouvrement : DEMO.OVR, 62 octets" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_INFO_OVR.png" />
 
 <img width="720" height="400" alt="Boréal Pascal : Compiler, Informations, Recouvrement : absent" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BP_INFO_SANSOVR.png" />
+
+### Optimisé : registres d'OS2PC (demande 351)
+
+<b>Optimisé (demande 351) : registres d'OS2PC.</b> BP.PAS est maintenant compilé avec la directive <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> d'OS2PC (voir [Construction](Construction#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau)) : dans 104 routines, les variables 32 bits les plus employées restent dans ESI, EDI et EBX, et la lucarne retire les chargements inutiles. 54 petites routines appelées sans arrêt sont déclarées <code>Register</code> (paramètres dans EAX, EDX et ECX ; toutes vérifiées dans le listage <code>-asm</code> : entrée <code>NOM_R</code>) : accès à la mémoire (<code>RdB</code>, <code>WrB</code>, <code>RdL</code>, <code>WrL</code>, <code>MemAlloc</code>, <code>MemFree</code>), <code>MinI</code>, <code>MaxI</code>, <code>LoCase</code>, <code>IsIdCh</code>, <code>IsIdStart</code>, lignes du texte (<code>LineCap</code>, <code>TxLen</code>, <code>DLen</code>, <code>DN</code>, <code>DLineP</code>, <code>TxAddP</code>, <code>LineNewP</code>, <code>TxInsGap</code>, <code>TxDelRange</code>, <code>PStrCopyTo</code>, <code>HasTab</code>), éditeur (<code>UndoAt</code>, <code>SynDirty</code>, <code>HasBlock</code>, <code>InBlock</code>, <code>IsBreakLine</code>, <code>EdRows</code>, <code>EdCols</code>, <code>GotoPos</code>), coloration (<code>ResIndex</code>, <code>ColorLineP</code>), recherche (<code>FindInLine</code>, <code>RxOne</code>, <code>RxHere</code>), navigateur d'objets (<code>BSym</code>, <code>BRef</code>, <code>BName</code>, <code>SyBucket</code>, <code>SyFind</code>, <code>Bit</code>, <code>HasBit</code>, <code>FlBits</code>, <code>FlNeed</code>, <code>RecOf</code>, <code>AncOf</code>, <code>MemberLookup</code>, <code>TypeOfSym</code>, <code>IsTypeKind</code>, <code>IsRoutineKind</code>, <code>IsModuleKind</code>, <code>DelphiOnlyKw</code>, <code>IsKw</code>, <code>ExprKw</code>).
+
+Profil relevé par le moniteur de QEMU (adresse d'exécution, avec la carte <code>-asm</code> du programme) : le dessin de la fenêtre d'édition passait l'essentiel de son temps à copier des chaînes (chaque ligne copiée par <code>DLine</code>, chaque caractère écrit par <code>PutC</code>), la coloration comparait chaque identificateur aux 63 mots réservés un par un, et la recherche faisait une copie en majuscules de chaque ligne. Ce qui a changé, sans rien changer aux résultats :
+
+<ul>
+	<li>Un paramètre <code>Const S : String</code> est recopié par OS2PC à l'entrée de la routine (256 octets, et ESI/EDI pris, ce qui empêche REGVAR) : les routines chaudes reçoivent maintenant l'adresse de la ligne dans le texte (<code>PStr</code>) : <code>ColorLineP</code>, <code>FindInLine</code>, <code>HasTab</code>, <code>TxAddP</code> ; <code>ColorLine</code> reste pour <code>/TEST</code>.</li>
+	<li>Texte de la fenêtre d'édition dessiné par la nouvelle procédure <code>DrawEditText</code> : ligne lue en place, seulement les colonnes visibles, bloc et ligne d'erreur ou de point d'arrêt calculés une fois par ligne, écriture directe dans le tampon de l'écran. <code>PutS</code>, <code>FillR</code> et <code>AttrR</code> écrivent aussi directement (rectangle ramené une fois à l'écran) ; cadres et barres de défilement par <code>FillR</code>.</li>
+	<li>Tables de 256 cases (<code>ChUp</code>, <code>ChId</code>, <code>ChIdSt</code>) au lieu de <code>UpCase</code> et des ensembles <code>In [...]</code> ; mots réservés chaînés par première lettre (<code>ResIndex</code>), comparés sur place ; résultat de <code>HiExtOk</code> (extension colorée ?) gardé tant que le nom du fichier et l'option ne changent pas.</li>
+	<li>Recherche : le motif est mis en majuscules une fois (<code>FindPrep</code>) et chaque ligne est comparée sur place, sans copie ni <code>UpStr</code>.</li>
+	<li>Lecture d'un fichier : la ligne est construite dans un tampon et ajoutée d'un seul <code>Move</code> (toujours coupée à 254 caractères, comme avant) ; enregistrement sans copie de ligne.</li>
+	<li>Coller ou supprimer plusieurs lignes : un seul déplacement de la table des lignes (<code>TxInsGap</code>, <code>TxDelRange</code>) au lieu d'un par ligne ; copie d'un bloc ligne à ligne sans chaîne intermédiaire.</li>
+</ul>
+
+<b>Nouveau mode <code>BP /BENCH[:fichier]</code></b> (aussi dans <code>BP /?</code>) : sans fichier, BP produit un source Pascal de 19 625 lignes (1 200 routines) ; puis il chronomètre et donne l'empreinte (FNV du tampon de l'écran ou du texte) de chaque étape sur COM1 : lecture du fichier, ouverture et premier dessin, analyse du navigateur, affichage page par page, avec un bloc, 3 200 touches de curseur, 1 900 touches de frappe, annulation, recherches (sans et avec la casse, en arrière, mots entiers, expression régulière), remplacer tout, bloc copié, décalé et collé, enregistrement. Mesures dans QEMU (<code>-icount shift=1</code>, temps de l'invité, mêmes empreintes avant et après) :
+
+<table>
+	<tr><th>Étape</th><th>Avant (ms)</th><th>Après (ms)</th></tr>
+	<tr><td>Lecture du fichier (× 3)</td><td>1 640</td><td>460</td></tr>
+	<tr><td>Ouverture et premier dessin</td><td>590</td><td>160</td></tr>
+	<tr><td>Analyse du navigateur</td><td>710</td><td>570</td></tr>
+	<tr><td>Affichage page par page (983 pages)</td><td>3 630</td><td>670</td></tr>
+	<tr><td>Affichage avec bloc (300 pages)</td><td>1 320</td><td>170</td></tr>
+	<tr><td>Curseur (3 200 touches)</td><td>9 230</td><td>1 810</td></tr>
+	<tr><td>Frappe (1 900 touches)</td><td>6 650</td><td>1 330</td></tr>
+	<tr><td>Chercher (absent, × 5, sans la casse)</td><td>730</td><td>210</td></tr>
+	<tr><td>Remplacer tout (1 201 remplacements)</td><td>960</td><td>230</td></tr>
+	<tr><td>Bloc copié, décalé et collé</td><td>600</td><td>180</td></tr>
+	<tr><td>Enregistrer (× 3)</td><td>780</td><td>200</td></tr>
+	<tr><td><b>Total</b></td><td><b>28 730</b></td><td><b>6 940</b></td></tr>
+</table>
+
+La directive et <code>Register</code> seules donnent 23 370 ms ; le reste vient des changements ci-dessus. Avec un fichier difficile (<code>/BENCH:</code> sur 22 459 lignes avec tabulations, lignes de plus de 254 caractères, fins de ligne CR, LF et CR LF, ^Z) : 31 700 → 7 160 ms, toutes les empreintes identiques à celles de l'ancien programme ; <code>/NAVTEST</code> sur ce fichier : 1 940 → 610 ms, même résultat. <code>BP /TEST</code> : 125 réussis, 0 échec, sortie identique à celle de l'ancien BP.EXE. BP.EXE passe de 943 104 à 839 680 octets (avec le banc d'essai ; 956 928 octets sans optimisation).
 
 ## Zero QuickPascal (QP.PAS)
 
