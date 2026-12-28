@@ -419,6 +419,7 @@ Function KCreateFile(PName, Access, Share, Sec, Disp, Flags, Templ : LongInt) : 
 Function KCloseHandle(H : LongInt) : LongInt; External 'DOSCALLS' Name 'CloseHandle';
 Function KGetStdHandle(N : LongInt) : LongInt; External 'DOSCALLS' Name 'GetStdHandle';
 Function KReadFile(H, Buf, N, PRd, Ovl : LongInt) : LongInt; External 'DOSCALLS' Name 'ReadFile';
+Function KWriteFile(H, Buf, N, PWr, Ovl : LongInt) : LongInt; External 'DOSCALLS' Name 'WriteFile';
 Function KSetStdHandle(N, H : LongInt) : LongInt; External 'DOSCALLS' Name 'SetStdHandle';
 Function KCreateProcess(App, Cmd, PAttr, TAttr, Inherit, Flags, Env, Dir, SInfo, PInfo : LongInt) : LongInt;
   External 'DOSCALLS' Name 'CreateProcessA';
@@ -21555,6 +21556,9 @@ Var
   PFhBuf : Array[0..18] Of TBuf;
   PFhUsed : Array[0..18] Of Boolean;
   PStdinDone : Boolean;
+  PStdinEof : Boolean;            { STDIN : fin de l'entree atteinte (demande 360) }
+  PCliLive : Boolean;             { /PSP sans /PSPOUT : sortie ecrite au fur et a mesure }
+  PCliLast : LongInt;             { dernier octet ecrit par PCliFlush (-1 : rien) }
   PMd5Out : TBlk;
   PShaOut : TB20;
 
@@ -25275,29 +25279,123 @@ End;
 Var
   PhpArg0 : LongInt;              { /PSP : indice de ParamStr du script }
 
-{ lire toute l'entree standard (STDIN, ligne de commande) dans PFhBuf[16] }
+{ Demande 360 : en ligne de commande (WEBSRV /PSP, alias PHP de CMD),
+  STDIN n'est plus lu en entier a la premiere demande (il fallait taper
+  Ctrl+Z avant que le script commence, puis il ne recevait plus rien) :
+  PStdinNeed lit au fur et a mesure (une ligne au clavier, un bloc d'un
+  fichier ou d'un tube), et la sortie deja produite est ecrite avant
+  chaque lecture (PCliFlush), comme PHP. }
 Procedure PStdinLoad;
-Var H, Got : LongInt; Blk : Array[0..4095] Of Byte;
 Begin
   If PStdinDone Then Exit;
   PStdinDone := True;
+  PStdinEof := Not PhpCli;
   BufInit(PFhBuf[16]);
   PFhPos[16] := 0; PFhMode[16] := 0; PFhUsed[16] := True;
-  If Not PhpCli Then Exit;
-  H := 0;
+End;
+
+{ ecrire tout de suite la sortie deja produite (pas dans un ob_start),
+  directement sur la sortie standard (Write garderait "Nom ? " en tampon
+  jusqu'a la fin de la ligne) ; a la console, LF seul -> CR LF, comme
+  PHP sous Windows (sinon les lignes font un escalier) }
+Function PStdTty(K : LongInt) : Boolean; Forward;
+
+Procedure PCliFlush;
+Var K, N, W : LongInt; Blk : Array[0..1023] Of Byte; Con : Boolean;
+Begin
+  If Not PCliLive Or (PNOb > 0) Or (VmOut.Len = 0) Then Exit;
+  {$IFDEF OS2PC}
+  Con := PStdTty(17);
+  K := 0; N := 0;
+  While K < VmOut.Len Do
+  Begin
+    If Con And (VmOut.P^[K] = 10) And ((K = 0) Or (VmOut.P^[K - 1] <> 13)) Then
+    Begin
+      Blk[N] := 13;
+      Inc(N);
+    End;
+    Blk[N] := VmOut.P^[K];
+    Inc(N); Inc(K);
+    If (N >= 1022) Or (K >= VmOut.Len) Then
+    Begin
+      W := 0;
+      Dummy := Ord(KWriteFile(KGetStdHandle(-11), LongInt(@Blk), N, LongInt(@W), 0) <> 0);
+      N := 0;
+    End;
+  End;
+  {$ELSE}
+  Con := False;
+  For K := 0 To VmOut.Len - 1 Do Write(Chr(VmOut.P^[K]));
+  Flush(Output);
+  {$ENDIF}
+  PCliLast := VmOut.P^[VmOut.Len - 1];
+  VmOut.Len := 0;
+End;
+
+{ vrai si le flux standard K (16 STDIN, 17 STDOUT, 18 STDERR) est la
+  console (ni fichier ni tube) : stream_isatty, posix_isatty }
+Function PStdTty(K : LongInt) : Boolean;
+Begin
+  PStdTty := False;
+  If Not PhpCli Or (K < 16) Or (K > 18) Then Exit;
+  {$IFDEF OS2PC}
+  PStdTty := (KTaskCtl(133, 0, 0, 0) And (1 Shl (K - 16))) = 0;
+  {$ENDIF}
+End;
+
+{ lire un morceau de plus de l'entree standard (bloquant) }
+Procedure PStdinMore;
+Var H, Got, J, D : LongInt; Blk : Array[0..4095] Of Byte; Con : Boolean;
+Begin
+  If PStdinEof Then Exit;
+  PCliFlush;
+  Got := 0; H := 0; Con := False;
   {$IFDEF OS2PC}
   H := KGetStdHandle(-10);
-  Repeat
-    Got := 0;
-    If KReadFile(H, LongInt(@Blk), 4096, LongInt(@Got), 0) = 0 Then Got := 0;
-    If Got > 0 Then BufAddB(PFhBuf[16], @Blk, Got);
-  Until (Got <= 0) Or (PFhBuf[16].Len > 33554432);
+  Con := PStdTty(16);
+  If KReadFile(H, LongInt(@Blk), 4096, LongInt(@Got), 0) = 0 Then Got := 0;
   {$ELSE}
-  Repeat
-    Got := fpRead(H, Blk, 4096);
-    If Got > 0 Then BufAddB(PFhBuf[16], @Blk, Got);
-  Until (Got <= 0) Or (PFhBuf[16].Len > 33554432);
+  Got := fpRead(H, Blk, 4096);
   {$ENDIF}
+  If Con And (Got > 0) Then
+  Begin
+    { clavier : Ctrl+Z en debut de ligne = fin de l'entree ; CR LF -> LF }
+    If Blk[0] = 26 Then Got := 0;
+    D := 0;
+    For J := 0 To Got - 1 Do
+      If Not ((Blk[J] = 13) And (J + 1 < Got) And (Blk[J + 1] = 10)) Then
+      Begin
+        Blk[D] := Blk[J];
+        Inc(D);
+      End;
+    Got := D;
+  End;
+  If Got > 0 Then BufAddB(PFhBuf[16], @Blk, Got) Else PStdinEof := True;
+  If PFhBuf[16].Len > 33554432 Then PStdinEof := True;
+End;
+
+{ STDIN : au moins N octets apres la position (N = -1 : une ligne
+  entiere, N = 2147483647 : tout jusqu'a la fin) }
+Procedure PStdinNeed(N : LongInt);
+Var J : LongInt; Ok : Boolean;
+Begin
+  PStdinLoad;
+  While Not PStdinEof Do
+  Begin
+    If N < 0 Then
+    Begin
+      Ok := False;
+      J := PFhPos[16];
+      While (J < PFhBuf[16].Len) And Not Ok Do
+      Begin
+        If PFhBuf[16].P^[J] = 10 Then Ok := True;
+        Inc(J);
+      End;
+    End
+    Else Ok := PFhBuf[16].Len - PFhPos[16] >= N;
+    If Ok Then Exit;
+    PStdinMore;
+  End;
 End;
 
 { indice d'un fichier ouvert (STDIN : lu a la premiere demande) }
@@ -26071,7 +26169,8 @@ Const
 Begin
   MkNil(R);
   Case Id Of
-    pfIsLink, pfReadlink, pfVt100, pfStreamIsatty, pfPosixIsatty : MkBool(False, R);
+    pfIsLink, pfReadlink, pfVt100 : MkBool(False, R);
+    pfStreamIsatty, pfPosixIsatty : MkBool(PStdTty(PInt(Arg[0]) - 1), R);
     pfStreamSelect : MkInt(0, R);
     pfRegShutdown :
       Begin
@@ -26595,6 +26694,8 @@ Begin
       Begin
         MkBool(False, R);
         K := PFhIdx(Arg[0]);
+        If K = 16 Then
+          If Id = pfFread Then PStdinNeed(1) Else PStdinNeed(2147483647);
         If (K < 0) Or (K > 18) Or Not PFhUsed[K] Or (PFhMode[K] <> 0) Then Exit;
         St := PFhPos[K];
         N := PFhBuf[K].Len - St;
@@ -26645,7 +26746,11 @@ Begin
           End;
         End;
       End;
-    pfFflush : MkBool(True, R);
+    pfFflush :
+      Begin
+        PCliFlush;
+        MkBool(True, R);
+      End;
     pfIsResource :
       Begin
         K := PInt(Arg[0]) - 1;
@@ -26920,7 +27025,7 @@ Begin
   NPTry := 0; PTryFloor := 0; VmExitCode := 0; RxLastErr := 0; PendOn := False;
   SortCbOn := False;
   PShutOn := False; MkNil(PShutFn);
-  PStdinDone := False;
+  PStdinDone := False; PStdinEof := False;
   For K := 16 To 18 Do
   Begin
     If PFhUsed[K] Then BufFree(PFhBuf[K]);
@@ -28669,7 +28774,11 @@ Begin
       End
       Else MkBool(False, R);
     pfObGetLevel : MkInt(PNOb, R);
-    pfUsleep, pfSleep, pfFlush, pfGcCollectCycles : MkInt(0, R);
+    pfUsleep, pfSleep, pfFlush, pfGcCollectCycles :
+      Begin
+        If Id = pfFlush Then PCliFlush;
+        MkInt(0, R);
+      End;
     pfGetenv : If Argc > 0 Then MkStr(PEnv(ArgPStr(Arg[0])), R) Else MkObj(PArrNew, R);
     pfGethostname : MkStr(ServerName, R);
     pfErrorLog :
@@ -28917,6 +29026,8 @@ Begin
     pfFgets, pfFgetc, pfFeof :
       Begin
         K := PFhIdx(Arg[0]);
+        If K = 16 Then
+          If Id = pfFgets Then PStdinNeed(-1) Else PStdinNeed(1);
         If (K < 0) Or (K > 18) Or Not PFhUsed[K] Or (PFhMode[K] <> 0) Then
         Begin
           MkBool(Id = pfFeof, R);
@@ -42657,12 +42768,16 @@ Begin
   { PHP en ligne de commande : $argv, STDIN, exit(n) (demande 334) }
   PhpCli := True;
   If OutF <> '' Then PhpArg0 := 3 Else PhpArg0 := 2;
+  { sortie ecrite au fur et a mesure (demande 360), sauf /PSPOUT }
+  PCliLive := OutF = ''; PCliLast := -1;
   VmStart(0);
   While VmOn Do
   Begin
     VmRun(100000);
+    PCliFlush;
     If VmWait Then PSleep(1);
   End;
+  PCliFlush;
   If PShutOn And (VmErr = '') And (Conns[0].State = csVm) Then
   Begin
     { register_shutdown_function (demande 355) : appelee a la fin }
@@ -42671,6 +42786,7 @@ Begin
     Dummy := Ord(PhpCallValue(PShutFn, 0, ShArg, ShRes));
     VmOn := False;
   End;
+  PCliFlush;
   If OutF <> '' Then
   Begin
     { /PSPOUT : resultat dans un fichier (Web Developer) }
@@ -42686,7 +42802,8 @@ Begin
   Else If Conns[0].State <> csVm Then WriteLn('*** compilation : ', CErr, ' (', ErrWhere(CErrLine, -1), ')');
   For K := 0 To VmOut.Len - 1 Do Write(Chr(VmOut.P^[K]));
   { la sortie telle quelle ; une fin de ligne seulement si elle manque }
-  If (VmOut.Len > 0) And (VmOut.P^[VmOut.Len - 1] <> 10) Then WriteLn;
+  If (VmOut.Len > 0) And (VmOut.P^[VmOut.Len - 1] <> 10) Then WriteLn
+  Else If (VmOut.Len = 0) And (PCliLast >= 0) And (PCliLast <> 10) Then WriteLn;
   { /PSP : code de sortie 1 si la page a echoue (PHP Developer, scripts
     .CMD : IF ERRORLEVEL 1), sinon celui d'exit(n) }
   If (VmErr <> '') Or (Conns[0].State <> csVm) Then Halt(1);

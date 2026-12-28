@@ -5,6 +5,7 @@ OS2-Zero peut servir de serveur : Serveur Web (HTTP et HTTPS, PHP compilé, base
 - [Outils réseau : Serveur Web (APPS/WEBSRV.PAS)](#outils-réseau--serveur-web-appswebsrvpas)
   - [Nouveau (demande 334) : PHP en ligne de commande, expressions régulières, exceptions et fonctions anonymes](#nouveau-demande-334--php-en-ligne-de-commande-expressions-régulières-exceptions-et-fonctions-anonymes)
   - [Nouveau (demande 355) : classes PHP](#nouveau-demande-355--classes-php)
+  - [Corrigé (demande 360) : PHP en ligne de commande au clavier](#corrigé-demande-360--php-en-ligne-de-commande-au-clavier)
   - [Ligne de commande : WEBSRV /? (nouveau, demande 250)](#ligne-de-commande--websrv--nouveau-demande-250)
   - [Nouveau (demande 326) : gestionnaires externes (CGI, ISAPI) et /EXPRESS](#nouveau-demande-326--gestionnaires-externes-cgi-isapi-et-express)
 - [Outils réseau : Serveur Bureau à distance (APPS/RDPSRV.PAS)](#outils-réseau--serveur-bureau-à-distance-appsrdpsrvpas)
@@ -218,6 +219,21 @@ Le PHP du Serveur Web connaît maintenant les <b>classes définies par le progra
 <b>Limites</b> : pas de <code>trait</code>, d'<code>enum</code>, de classe anonyme (<code>new class</code>), de méthodes magiques <code>__get</code>, <code>__set</code>, <code>__call</code>, <code>__callStatic</code>, <code>__invoke</code>, ni d'<code>ArrayAccess</code>, <code>Iterator</code> ou <code>IteratorAggregate</code> (<code>foreach</code> parcourt les propriétés) ; la visibilité n'est pas vérifiée (une propriété privée se lit du dehors) ; <code>...$tableau</code> dans un appel ne va que vers un paramètre <code>...$reste</code> (sinon : <code>call_user_func_array</code>) ; <code>static::$x</code> désigne la propriété de la classe qui la déclare ; <code>Closure::bind</code> n'existe pas ; le numéro d'objet de <code>var_dump</code> diffère de PHP ; l'entrée standard est lue en entier à la première lecture (pas de saisie au clavier ligne par ligne sans redirection : terminer par Ctrl+Z).
 
 <b>Taille</b> : WEBSRV.EXE (non compressé, compilé par OS2PC) passe de 1 337 856 à 1 437 696 octets avec la demande 355, soit <b>+99 840 octets</b> (+7,5 %) ; WEBSRV.PAS passe de 40 034 à 43 255 lignes. Ce code en plus : le moteur des classes et des objets, <code>match</code> et les rappels, l'affichage des objets (<code>print_r</code>, <code>var_dump</code>, <code>var_export</code>, <code>json_encode</code>) et les fonctions ajoutées pour Corail-DarkSlateBlue. Sur le CD, WEBSRV.EXE est compressé par MKZEXE (plus de 300 000 octets).
+
+### Corrigé (demande 360) : PHP en ligne de commande au clavier
+
+<b>Corrigé (demande 360).</b> <code>PHP C:\SOURCE\Corail-DarkSlateBlue\gwbasic.php</code> (alias <code>PHP</code> de CMD, c'est-à-dire <code>WEBSRV /PSP</code>) n'affichait rien tant qu'on n'avait pas tapé deux fois Ctrl+Z, puis se terminait sans traiter les commandes tapées. Deux causes dans <code>APPS/WEBSRV.PAS</code> :
+<ul>
+	<li><b>Entrée</b> : à la première lecture de <code>STDIN</code> (<code>fgets</code>, <code>fgetc</code>, <code>fread</code>, <code>feof</code>...), <code>PStdinLoad</code> lisait toute l'entrée standard jusqu'à la fin (Ctrl+Z à la console) avant de rendre la première ligne. Maintenant <code>PStdinNeed</code> ne lit que ce qu'il faut : une ligne pour <code>fgets</code>, un octet pour <code>fgetc</code> et <code>feof</code>, tout pour <code>stream_get_contents</code>. À la console, chaque lecture rend la ligne tapée dès qu'on appuie sur Entrée ; Ctrl+Z en début de ligne marque la fin de l'entrée, et CR LF devient LF, comme PHP sous Windows.</li>
+	<li><b>Sortie</b> : tout ce qu'écrivait le programme restait en mémoire jusqu'à la fin ; une invite comme <code>Nom ? </code> n'apparaissait donc pas avant la saisie. Sans <code>/PSPOUT</code>, la sortie est maintenant écrite au fur et à mesure (<code>PCliFlush</code>) : avant chaque lecture de l'entrée, après chaque tranche de la machine virtuelle, à <code>fflush</code> et <code>flush</code> (sauf dans un <code>ob_start</code>). À la console, LF seul s'écrit CR LF (avant : lignes en escalier).</li>
+	<li><code>stream_isatty(STDOUT)</code> et <code>posix_isatty</code> disent maintenant si le flux est la console (<code>KrnTaskCtl 133</code>) : gwbasic.php écrit ses séquences ANSI (CLS, ligne des touches) à l'écran, pas dans un fichier.</li>
+</ul>
+
+<b>Essais</b> (QEMU, Fenêtre OS/2, avec le noyau de la même correction, voir <a href="Amorce-et-noyau#console-vt100--position-mémorisée-zone-de-défilement-et-handles-redirigés-corrigé">Console VT100</a>) : <code>PHP C:\GWBASIC.PHP</code> affiche tout de suite la bannière, répond à <code>print "hello"</code>, efface l'écran à <code>cls</code> et rend l'invite à <code>system</code>. Un petit script qui demande un nom et un âge par <code>fgets(STDIN)</code> affiche chaque invite avant la saisie. Entrée redirigée (<code>PHP C:\GWBASIC.PHP &lt; D:\IN.TXT</code>) et version Free Pascal sous Linux (<code>printf ... | websrv /PSP</code>) : même sortie qu'avant.
+
+<img width="640" height="480" alt="OS2-Zero : gwbasic.php de Corail-DarkSlateBlue dans une Fenêtre OS/2, commandes tapées au clavier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WEBSRV_PHP_GWBASIC.png" />
+
+<img width="640" height="480" alt="OS2-Zero : script PHP qui lit le clavier ligne par ligne avec fgets(STDIN)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WEBSRV_PHP_STDIN.png" />
 
 ### Analyse de la sécurité du Serveur Web
 
