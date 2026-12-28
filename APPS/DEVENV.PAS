@@ -4794,12 +4794,32 @@ End;
   verification seule (bibliotheque de classes : Zero C# ne produit que des
   .EXE, la bibliotheque est verifiee avec un Main de verification et
   compilee avec les projets qui la referencent) ; Stub : fichier du Main
-  de verification ('' si aucun) }
+  de verification ('' si aucun).
+  Demande 325 : Zero C# produit maintenant des bibliotheques
+  (/target:library, PE ou module LX) : une bibliotheque sans Stub donne
+  bin\Debug\NOM.dll ; la verification par un Main (Stub) ne reste que pour
+  la cible DOS, ou /target:library est refuse (CS9020). Les pages
+  ASP.NET du projet (.aspx, .ascx, .master) sont passees a Zero C#, qui
+  en tire les champs des controles des classes partielles (modele
+  CodeFile) ; sans elles, les controles des pages seraient inconnus. }
+Function CscPage(E : String) : Boolean;
+Begin
+  CscPage := (E = '.ASPX') Or (E = '.ASCX') Or (E = '.MASTER');
+End;
+
+Function LibFileOf(P : LongInt) : String;
+Var S : String;
+Begin
+  S := OutFileOf(P);
+  LibFileOf := Copy(S, 1, Length(S) - 4) + '.dll';
+End;
+
 Function CscArgs(P : LongInt; Stub : String) : Boolean;
-Var L : Array[0..MAXPRJ - 1] Of LongInt; N, K, J, Q : LongInt; D, F : String; Lib : Boolean;
+Var L : Array[0..MAXPRJ - 1] Of LongInt; N, K, J, Q : LongInt; D, F : String; Lib, LibOut : Boolean;
 Begin
   CscArgs := False;
   Lib := Not IsExeProj(P);
+  LibOut := Lib And (Stub = '') And (TargetOf(CurPlat) <> TG_DOS);
   ArgBegin(CscPath);
   ArgDir := Prj^[P].Dir;
   ArgAdd('/nologo');
@@ -4807,7 +4827,13 @@ Begin
   ArgAdd('/fullpaths');
   ArgAdd('/errorlimit:100');
   ArgAdd('/platform:' + PlatArg(TargetOf(CurPlat)));
-  If Lib Then
+  If LibOut Then
+  Begin
+    ArgAdd('/target:library');
+    BuildExe := LibFileOf(P);
+    ArgAddQ('/out:' + ArgPath(BuildExe));
+  End
+  Else If Lib Then
   Begin
     ArgAdd('/syntaxonly');
     BuildExe := '';
@@ -4836,7 +4862,8 @@ Begin
   Begin
     Q := L[K];
     For J := 0 To NItm - 1 Do
-      If (Itm^[J].Proj = Q) And (Itm^[J].Kind = IK_COMPILE) Then
+      If (Itm^[J].Proj = Q) And ((Itm^[J].Kind = IK_COMPILE) Or
+         ((Itm^[J].Kind = IK_NONE) And CscPage(ExtOf(Itm^[J].Rel)))) Then
       Begin
         F := ItemFull(J);
         ArgAddQ(ArgPath(F));
@@ -7707,6 +7734,8 @@ Begin
   TCheck(WriteRsp(P) And (Copy(ArgText, 1, 1) = '@') And FileExists(RspFile(P)), 'CSC : fichier de reponse @');
   CurCfg := 'Debug'; CurPlat := 'Any CPU';
   TCheck(CscArgs(TP('Biblio1'), 'C:\OBJ\VERIFLIB.CS') And ArgHas('/syntaxonly') And ArgHas('VERIFLIB.CS') And Not ArgHas('/out:'), 'CSC : bibliotheque verifiee');
+  TCheck(CscArgs(TP('Biblio1'), '') And ArgHas('/target:library') And ArgHas('/out:bin\Debug\Biblio1.dll') And
+         Not ArgHas('/syntaxonly'), 'CSC : bibliotheque -> /target:library et Biblio1.dll (demande 325)');
   TCheck(CppcArgs(TP('Cpp1')) And ArgHas('/NOLOGO /PRG /FULLPATHS /ERRLIMIT:100 /T:OS2') And ArgHas('Cpp1.cpp'), 'CPPC : options et source');
   TCheck(ArgHas('/D:_DEBUG') And ArgHas('/D:_CONSOLE') And ArgHas('Debug\Cpp1.exe'), 'CPPC : definitions et /O:');
   TCheck(LoadSolution(D + 'Essai.sln') And CppcArgs(TP('Cpp')) And Not ArgHas('/D:WIN32') And ArgHas('/I:') And
@@ -13209,8 +13238,13 @@ Begin
     JK_CSCLIB :
       Begin
         Prog := CscPath;
-        JobStub := ObjDirOf(P) + 'VERIFLIB.CS';
-        If Not CscArgs(P, JobStub) Then Exit;
+        { DOS : pas de /target:library, verification par un Main }
+        If TargetOf(CurPlat) = TG_DOS Then
+        Begin
+          JobStub := ObjDirOf(P) + 'VERIFLIB.CS';
+          If Not CscArgs(P, JobStub) Then Exit;
+        End
+        Else If Not CscArgs(P, '') Then Exit;
       End;
   Else
     Begin
@@ -13538,16 +13572,26 @@ End;
     si un main() est trouve, sinon StaticLibrary ;
   - un projet deja present a la racine (*.csproj, *.vcxproj) est repris
     tel quel ; une solution deja a la racine est simplement ouverte.
-  Non : rien n'est cree. }
+  Non : rien n'est cree.
+  Demande 325 : un dossier qui contient plusieurs sites (plusieurs
+  Web.config dans des sous-dossiers, comme boso : Sources\ et TesteDLL\)
+  donne le projet du site principal (celui qui a le plus de pages) ; les
+  autres sites sont ecartes du projet (Compile Remove et None Remove),
+  car ASP.NET compile chaque site a part et leurs classes (_Default...)
+  entreraient en conflit dans une seule bibliotheque. }
 
 Const
-  FS_NONE = 0; FS_CS = 1; FS_CPP = 2;
+  FS_NONE = 0; FS_CS = 1; FS_CPP = 2; MAXWROOT = 8;
 
 Var
   FsNCs, FsNPage, FsNCpp, FsNH : LongInt;
   FsMain, FsAppCode : Boolean;
   FsKind : LongInt;
   FsMainFile, FsSubSln, FsRootSln, FsProj : String;
+  FsNRoot, FsNExcl : LongInt;
+  FsRoot : Array[0..MAXWROOT - 1] Of String[100];
+  FsRootPg : Array[0..MAXWROOT - 1] Of LongInt;
+  FsExcl : Array[0..MAXWROOT - 1] Of Boolean;
 
 Function IsAspPage(E : String) : Boolean;
 Begin
@@ -13640,20 +13684,70 @@ Begin
   {$IFNDEF OS2PC} FindClose(SR); {$ENDIF}
 End;
 
+{ site (dossier d'un Web.config) auquel appartient le fichier Rel : le
+  plus long prefixe ; -1 : aucun }
+Function FsRootOf(Rel : String) : LongInt;
+Var K, B : LongInt; U : String;
+Begin
+  U := UpStr(Rel);
+  B := -1;
+  For K := 0 To FsNRoot - 1 Do
+    If Copy(U, 1, Length(FsRoot[K])) = FsRoot[K] Then
+      If (B < 0) Or (Length(FsRoot[K]) > Length(FsRoot[B])) Then B := K;
+  FsRootOf := B;
+End;
+
+{ fichier d'un site ecarte du projet ? }
+Function FsSkip(Rel : String) : Boolean;
+Var R : LongInt;
+Begin
+  R := FsRootOf(Rel);
+  FsSkip := (R >= 0) And FsExcl[R];
+End;
+
 { relever les sources du dossier D (TmpL recoit les fichiers) }
 Procedure FolderScan(D : String);
-Var K : LongInt; E, U : String;
+Var K, B : LongInt; E, U : String;
 Begin
   D := AddSl(D);
   FsNCs := 0; FsNPage := 0; FsNCpp := 0; FsNH := 0;
   FsMain := False; FsAppCode := False; FsMainFile := '';
   FsKind := FS_NONE; FsProj := '';
+  FsNRoot := 0; FsNExcl := 0;
   FsRootSln := FirstMatch(D, '*.SLN');
   FsSubSln := FindSlnDeep(D, '', 4);
   NTmp := 0;
   EnumFiles(D, '', 8, True, True);
+  { les sites : dossiers d'un Web.config }
+  For K := 0 To NTmp - 1 Do
+    If (UpStr(NameOf(TmpL^[K])) = 'WEB.CONFIG') And (FsNRoot < MAXWROOT) Then
+    Begin
+      FsRoot[FsNRoot] := UpStr(Copy(TmpL^[K], 1, Length(TmpL^[K]) - 10));
+      FsRootPg[FsNRoot] := 0;
+      FsExcl[FsNRoot] := False;
+      Inc(FsNRoot);
+    End;
+  If FsNRoot > 1 Then
+  Begin
+    For K := 0 To NTmp - 1 Do
+      If IsAspPage(ExtOf(TmpL^[K])) Then
+      Begin
+        B := FsRootOf(TmpL^[K]);
+        If B >= 0 Then Inc(FsRootPg[B]);
+      End;
+    B := 0;
+    For K := 1 To FsNRoot - 1 Do
+      If FsRootPg[K] > FsRootPg[B] Then B := K;
+    For K := 0 To FsNRoot - 1 Do
+      If K <> B Then
+      Begin
+        FsExcl[K] := True;
+        Inc(FsNExcl);
+      End;
+  End;
   For K := 0 To NTmp - 1 Do
   Begin
+    If FsSkip(TmpL^[K]) Then Continue;
     E := ExtOf(TmpL^[K]);
     U := UpStr(TmpL^[K]);
     If (Copy(U, 1, 9) = 'APP_CODE\') Or (Pos('\APP_CODE\', U) > 0) Then FsAppCode := True;
@@ -13716,6 +13810,33 @@ Begin
   FsDesc := T;
 End;
 
+{ un site ecarte, avec la casse d'origine (FsRoot est en majuscules) }
+Function FsCase(R : String) : String;
+Var K : LongInt;
+Begin
+  FsCase := R;
+  For K := 0 To NTmp - 1 Do
+    If UpStr(Copy(TmpL^[K], 1, Length(R))) = R Then
+    Begin
+      FsCase := Copy(TmpL^[K], 1, Length(R));
+      Exit;
+    End;
+End;
+
+{ libelle des sites ecartes (pour la question) }
+Function FsExclList : String;
+Var K : LongInt; S : String;
+Begin
+  S := '';
+  For K := 0 To FsNRoot - 1 Do
+    If FsExcl[K] Then
+    Begin
+      If S <> '' Then S := S + ', ';
+      S := S + NoTrail(FsCase(FsRoot[K]));
+    End;
+  FsExclList := S;
+End;
+
 { NOM.csproj de style SDK pour le dossier D (pages en Content) }
 Function WriteFolderCsProj(D, Name : String) : Boolean;
 Var K : LongInt;
@@ -13735,12 +13856,26 @@ Begin
   OutLn('    <RootNamespace>' + U8(IdentOf(Name)) + '</RootNamespace>');
   OutLn('    <AssemblyName>' + XmlEsc(U8(Name)) + '</AssemblyName>');
   OutLn('  </PropertyGroup>');
+  If FsNExcl > 0 Then
+  Begin
+    { les autres sites du dossier (leur propre Web.config) : a part }
+    OutLn('');
+    OutLn('  <ItemGroup>');
+    For K := 0 To FsNRoot - 1 Do
+      If FsExcl[K] Then
+      Begin
+        OutLn('    <Compile Remove="' + XmlEsc(U8(FsCase(FsRoot[K]))) + '**" />');
+        OutLn('    <None Remove="' + XmlEsc(U8(FsCase(FsRoot[K]))) + '**" />');
+      End;
+    OutLn('  </ItemGroup>');
+  End;
   If FsNPage > 0 Then
   Begin
     OutLn('');
     OutLn('  <ItemGroup>');
     For K := 0 To NTmp - 1 Do
-      If IsAspPage(ExtOf(TmpL^[K])) Then OutLn('    <Content Include="' + XmlEsc(U8(TmpL^[K])) + '" />');
+      If IsAspPage(ExtOf(TmpL^[K])) And Not FsSkip(TmpL^[K]) Then
+        OutLn('    <Content Include="' + XmlEsc(U8(TmpL^[K])) + '" />');
     OutLn('  </ItemGroup>');
   End;
   OutLn('');
@@ -13883,6 +14018,9 @@ Begin
     End
     Else LAdd(Acc('Fichiers : ') + IStr(FsNCpp) + Acc(' source(s) C/C++, ') + IStr(FsNH) + Acc(' en-t^xte(s)'));
     LAdd(Acc(', dans le dossier et ses sous-dossiers (sauf .git, bin, obj).') + #10);
+    If FsNExcl > 0 Then
+      LAdd(#10 + Acc('Site s^epar^e ^ecart^e du projet : ') + FsExclList +
+           Acc(' (son propre Web.config ; ASP.NET compile chaque site ^a part).') + #10);
     If FsSubSln <> '' Then
       LAdd(#10 + Acc('Une solution existe d^ej^a dans un sous-dossier (') + FsSubSln + Acc(') : elle n''est pas modifi^ee.') + #10);
     LAdd(#10 + Acc('Oui : cr^eer la solution, l''ouvrir et lancer la g^en^eration. Non : ne rien cr^eer.'));
@@ -19432,10 +19570,38 @@ Begin
     If (Itm^[K].Proj = 0) And Not Itm^[K].Implicit And IsAspPage(ExtOf(Itm^[K].Rel)) Then Inc(N);
   TEqI(N, 2, 'les pages en Content (elements explicites)');
   TCheck(HasLibProj And (StartupProject < 0), 'bibliotheque : pas de projet de demarrage');
+  CscPath := 'C:\CSC.EXE'; CurCfg := 'Debug'; CurPlat := 'Any CPU';
+  TCheck(CscArgs(0, '') And ArgHas('/target:library') And ArgHas('/out:bin\Debug\SITEWEB.dll'), 'site : /target:library et SITEWEB.dll');
+  N := 0;
+  For K := 0 To ArgNL - 1 Do
+    If (ExtOf(ArgL[K]) = '.ASPX') Or (ExtOf(ArgL[K]) = '.MASTER') Then Inc(N);
+  TEqI(N, 2, 'site : pages .aspx et .master passees a Zero C# (une fois chacune)');
   TEqI(NSlnCfg, 2, 'Debug et Release');
   FolderScan(F);
   TEq(FsRootSln, 'SITEWEB.sln', 'solution deja a la racine : reprise');
   TEq(FolderSlnCreate(F), F + 'SITEWEB.sln', 'solution existante ouverte');
+  ClearModel;
+  { deux sites (deux Web.config, comme boso : Sources et TesteDLL) : le
+    site qui a le plus de pages, l'autre ecarte }
+  F := TestDir + 'DEUXSITE\';
+  If EraseFile(F + 'DEUXSITE.sln') Then ;
+  If EraseFile(F + 'DEUXSITE.csproj') Then ;
+  If MakeDirs(F + 'Sources') And MakeDirs(F + 'TesteDLL') Then ;
+  TWrite2(F + 'Sources\Web.config', '<configuration />', '');
+  TWrite2(F + 'Sources\Default.aspx', '<%@ Page Language="C#" CodeFile="Default.aspx.cs" Inherits="_Default" %>', '');
+  TWrite2(F + 'Sources\Default.aspx.cs', 'public partial class _Default : System.Web.UI.Page', '{ }');
+  TWrite2(F + 'Sources\Admin.aspx', '<%@ Page Language="C#" CodeFile="Admin.aspx.cs" Inherits="Admin" %>', '');
+  TWrite2(F + 'Sources\Admin.aspx.cs', 'public partial class Admin : System.Web.UI.Page', '{ }');
+  TWrite2(F + 'TesteDLL\Web.config', '<configuration />', '');
+  TWrite2(F + 'TesteDLL\Default.aspx', '<%@ Page Language="C#" CodeFile="Default.aspx.cs" Inherits="_Default" %>', '');
+  TWrite2(F + 'TesteDLL\Default.aspx.cs', 'public partial class _Default : System.Web.UI.Page', '{ }');
+  FolderScan(F);
+  TCheck((FsNRoot = 2) And (FsNExcl = 1) And (UpStr(FsExclList) = 'TESTEDLL'), 'deux sites : TesteDLL ecarte');
+  TCheck((FsNCs = 2) And (FsNPage = 2), 'deux sites : seulement les fichiers de Sources');
+  S := FolderSlnCreate(F);
+  TCheck((S <> '') And LoadSolution(S), 'deux sites : solution creee et relue ' + ModelErr);
+  TEqI(TItems(0, IK_COMPILE), 2, 'deux sites : TesteDLL\*.cs retires (Compile Remove)');
+  TCheck(CscArgs(0, '') And Not ArgHas('TesteDLL'), 'deux sites : rien de TesteDLL pour Zero C#');
   ClearModel;
   { application console C# : Exe }
   F := TestDir + 'CONSOLE\';

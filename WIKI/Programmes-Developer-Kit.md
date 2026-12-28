@@ -55,6 +55,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
   - [Nouveau (demande 322) : coloration HTML, ASP.NET, CSS et JavaScript](#nouveau-demande-322--coloration-html-aspnet-css-et-javascript)
   - [Nouveau (demande 324) : coloration PHP](#nouveau-demande-324--coloration-php)
   - [Nouveau (demande 323) : créer la solution d'un dossier sans solution](#nouveau-demande-323--créer-la-solution-dun-dossier-sans-solution)
+  - [Nouveau (demande 325) : générer un site ASP.NET comme boso](#nouveau-demande-325--générer-un-site-aspnet-comme-boso)
 - [Vitrine Studio Code (APPS/CODE.PAS)](#vitrine-studio-code-appscodepas)
 - [Vitrine Studio Code : menu Chat et clavardage avec ZeroCode (nouveau)](#vitrine-studio-code--menu-chat-et-clavardage-avec-zerocode-nouveau)
 - [Logo (APPS/LOGO.PAS)](#logo-appslogopas)
@@ -1212,7 +1213,7 @@ Un bloc <code>&lt;% code %&gt;</code> n'est pas pris en charge : il donne un ave
 <pre>
 CSC /nologo /target:library /out:BOSO.DLL App_Code\*.cs App_Code\Properties\*.cs *.cs *.aspx
 </pre>
-Le dossier <code>TesteDLL</code> de boso est un projet d'essai séparé : sa page <code>Default.aspx</code> définit, elle aussi, la classe <code>_Default</code>. ASP.NET compile chaque page à part ; Zero C# compile un seul assemblage, et avec les deux dossiers il signale honnêtement <code>CS0111</code> (<code>Page_Load</code> défini deux fois) et <code>CS0102</code> (<code>form1</code>, <code>ScriptManager1</code>). Il faut le compiler à part.
+Le dossier <code>TesteDLL</code> de boso est un projet d'essai séparé : sa page <code>Default.aspx</code> définit, elle aussi, la classe <code>_Default</code>. ASP.NET compile chaque page à part ; Zero C# compile un seul assemblage, et avec les deux dossiers il signale honnêtement <code>CS0111</code> (<code>Page_Load</code> défini deux fois) et <code>CS0102</code> (<code>form1</code>, <code>ScriptManager1</code>). Il faut le compiler à part. Vitrine Studio l'écarte lui-même de la solution qu'il crée pour le dossier boso (voir [Vitrine Studio, demande 325](#nouveau-demande-325--générer-un-site-aspnet-comme-boso)).
 
 <b>Exécution d'une page.</b> Une page se rend sans serveur Web : un programme crée un <code>HttpContext</code> avec une requête et une réponse écrite dans un <code>StringWriter</code>, puis appelle <code>ProcessRequest</code> de la page :
 <pre>
@@ -1233,6 +1234,8 @@ Console.WriteLine(sw.ToString());
 	<li>Rien n'a changé pour les programmes existants : <code>CSC /TEST</code> (27 réussis) ; les 12 exemples de <code>C:\CSHARP</code> compilés pour les trois cibles donnent la même sortie qu'avant (DOS : seules l'heure de BONJOUR et une durée en millisecondes de PREMIERS diffèrent) ; dans OS2-Zero, REQUETES.CS et BONJOUR.CS donnent des exécutables de même taille avec l'ancien et le nouveau CSC.EXE (147 835 et 60 929 octets) en un temps semblable (0,6 à 1,3 s pour les deux) ; l'exemple de Vitrine Studio (BONJOUR + OUTILS) donne la même sortie. <code>/checklib</code> : 0 erreur sur toute la bibliothèque.</li>
 	<li>Taille : CSC.EXE passe de 1,4 Mo à 2,36 Mo (498 Ko une fois compressé par MKZEXE, au lieu de 315 Ko). Une page tire beaucoup de code de la bibliothèque (méthodes virtuelles des contrôles) : un programme de pages dépasse souvent les 576 Ko d'un programme MS-DOS (CS9024) ; viser OS/2 ou Windows.</li>
 </ul>
+
+<b>Corrigé (ordre des pages et de leur code).</b> Quand une page <code>.aspx</code> était passée <b>avant</b> son <code>.aspx.cs</code> (ce que fait Vitrine Studio), Zero C# déclarait la classe partielle avec le contexte de la partie tirée de la page, qui n'a pas de directives <code>using</code> : les types non qualifiés des méthodes du code (<code>DataGridSortCommandEventArgs</code>...) étaient introuvables (CS0246 ; 101 erreurs pour boso). Zero C# déclare maintenant les sources C# avant les pages ; boso se compile sans erreur quel que soit l'ordre des fichiers (cinq ordres essayés), et depuis Vitrine Studio (voir [Vitrine Studio, demande 325](#nouveau-demande-325--générer-un-site-aspnet-comme-boso)).
 
 ## Éditeur de liens LINK (LINK.PAS)
 
@@ -2344,7 +2347,7 @@ Essais dans QEMU (CD en direct avec un disque dur HPFS de 300 Mo en D:) : <code>
 <li><b>Démarrer une bibliothèque</b> : comme Visual Studio, « Un projet dont le type de sortie est Bibliothèque de classes ne peut pas être démarré directement » ; la boîte explique qu'il faut un projet exécutable qui référence la bibliothèque et propose de <b>générer la solution</b> (les erreurs vont dans la Liste d'erreurs).</li>
 </ul>
 
-<b>Le cas de boso</b> (<code>D:\SOURCE\boso</code>, cloné par Télécharger un projet) : Démarrer propose <code>boso.sln</code> + <code>boso.csproj</code> (« C#, bibliothèque de classes, site ASP.NET Web Forms : 38 fichier(s) .cs, 24 page(s) ASP.NET » ; la solution de 2008 de <code>Sources\App_Code\boso.sln</code> est signalée et laissée telle quelle). Après Oui, la solution est ouverte, Démarrer explique qu'une bibliothèque ne démarre pas, et la génération (Oui) lance Zero C#. <b>Résultat réel : la génération échoue</b>, et les erreurs s'affichent dans la Liste d'erreurs : Zero C# s'arrête sur trois erreurs de syntaxe dans <code>Sources\App_Code\Properties\AssemblyInfo.cs</code> (lignes 35 et 36 : des attributs <code>[assembly: ...]</code> en fin de fichier, que Zero C# n'accepte pas encore). Au-delà, boso est un site ASP.NET Web Forms : son code utilise <code>System.Web</code>, <code>System.Data</code> et <code>System.Data.SqlClient</code>, et les contrôles déclarés dans les pages <code>.aspx</code> (modèle <code>CodeFile</code>) ; Zero C# n'a pas ces bibliothèques (essai de Zero C# sur la machine hôte avec les <code>.cs</code> de <code>Sources</code> et <code>Sources\App_Code</code>, sans <code>AssemblyInfo.cs</code> : 74 erreurs CS0234 et CS0246 de types introuvables).
+<b>Le cas de boso</b> (<code>D:\SOURCE\boso</code>, cloné par Télécharger un projet) : Démarrer propose <code>boso.sln</code> + <code>boso.csproj</code> (« C#, bibliothèque de classes, site ASP.NET Web Forms : 38 fichier(s) .cs, 24 page(s) ASP.NET » ; la solution de 2008 de <code>Sources\App_Code\boso.sln</code> est signalée et laissée telle quelle). Après Oui, la solution est ouverte, Démarrer explique qu'une bibliothèque ne démarre pas, et la génération (Oui) lance Zero C#. <b>Résultat à la livraison de la demande 323 : la génération échouait</b>, et les erreurs s'affichaient dans la Liste d'erreurs : Zero C# s'arrêtait sur trois erreurs de syntaxe dans <code>Sources\App_Code\Properties\AssemblyInfo.cs</code> (lignes 35 et 36 : des attributs <code>[assembly: ...]</code> en fin de fichier). Au-delà, boso est un site ASP.NET Web Forms : son code utilise <code>System.Web</code>, <code>System.Data</code> et <code>System.Data.SqlClient</code>, et les contrôles déclarés dans les pages <code>.aspx</code> (modèle <code>CodeFile</code>) ; Zero C# n'avait pas ces bibliothèques (74 erreurs CS0234 et CS0246 sans <code>AssemblyInfo.cs</code>). <b>Depuis la demande 325</b>, Zero C# a ces bibliothèques et lit les pages, et Vitrine Studio génère boso : voir [Nouveau (demande 325)](#nouveau-demande-325--générer-un-site-aspnet-comme-boso) ci-dessous.
 
 <b>Dossier console</b> : <code>D:\SOURCE\essai\console\Bonjour</code> (Program.cs avec <code>Main</code>, Outils.cs) : Générer → question → <b>Non</b> (barre d'état « Aucune solution créée », aucun fichier écrit) ; puis Ctrl+F5 → <b>Oui</b> : <code>Bonjour.sln</code> et <code>Bonjour.csproj</code> (Exe) créés, compilés (« Compilation réussie : 0 erreur(s) ») et le programme exécuté (« Bonjour de Vitrine Studio ! », « 2 + 3 = 5 »).
 
@@ -2358,6 +2361,32 @@ Essais dans QEMU (CD en direct avec un disque dur HPFS de 300 Mo en D:) : <code>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_SOLUTION_CONSOLE.png" width="400" alt="Dossier console : solution créée, compilée et exécutée"><br><i>Dossier console : solution créée, compilée et exécutée</i></td>
 	</tr>
 </table>
+
+### Nouveau (demande 325) : générer un site ASP.NET comme boso
+
+<b>Nouveau.</b> Avec la [bibliothèque ASP.NET de Zero C#](#nouveau-demande-325--aspnet-web-forms-systemweb-et-compilation-de-boso), Vitrine Studio <b>génère</b> maintenant un site ASP.NET Web Forms comme boso, jusqu'à la DLL :
+
+<ul>
+<li><b>Bibliothèque de classes → vraie DLL</b> : un projet <code>Library</code> n'est plus seulement vérifié (<code>/syntaxonly</code> avec un <code>Main</code> de vérification) ; Vitrine Studio passe <code>/target:library</code> et <code>/out:bin\Debug\NOM.dll</code> à Zero C# (la Sortie affiche <code>boso -&gt; D:\SOURCE\boso\bin\Debug\boso.dll</code>, et « à jour » se juge sur cette DLL). Pour la cible DOS, où Zero C# refuse <code>/target:library</code> (CS9020), l'ancienne vérification reste.</li>
+<li><b>Pages passées à Zero C#</b> : les pages <code>.aspx</code>, <code>.ascx</code> et <code>.master</code> du projet (éléments Content ou fichiers implicites) sont ajoutées à la ligne de commande, chacune une fois ; Zero C# en tire les champs des contrôles des classes partielles (modèle <code>CodeFile</code>). Sans elles, les contrôles des pages seraient inconnus (CS0103).</li>
+<li><b>Plusieurs sites dans le dossier</b> : quand un dossier contient plusieurs <code>Web.config</code> dans ses sous-dossiers (boso : <code>Sources\</code> et <code>TesteDLL\</code>), la solution créée vise le site qui a le plus de pages ; les autres sont écartés du projet par <code>&lt;Compile Remove="TesteDLL\**" /&gt;</code> et <code>&lt;None Remove="TesteDLL\**" /&gt;</code>, et la question le dit (« Site séparé écarté du projet : TesteDLL (son propre Web.config ; ASP.NET compile chaque site à part) »). ASP.NET compile chaque site à part ; dans une seule bibliothèque, les deux classes <code>_Default</code> entreraient en conflit (CS0111, CS0102).</li>
+</ul>
+
+<b>Corrigé dans Zero C#</b> : la génération de boso par Vitrine Studio échouait d'abord sur 101 erreurs CS0246 (<code>DataGridSortCommandEventArgs</code>, <code>DataGridItemEventArgs</code>... introuvables), alors que la même compilation réussissait en ligne de commande. Vitrine Studio passe chaque page juste <b>avant</b> son <code>.aspx.cs</code> ; la partie partielle tirée d'une page n'a pas de directives <code>using</code>, et Zero C# déclarait la classe avec le contexte de sa première partie. Zero C# déclare maintenant les sources C# avant les pages : l'ordre des fichiers n'a plus d'importance.
+
+<b>Essais</b> (QEMU, CD en direct et disque dur HPFS en D: avec le clone de boso) :
+<ul>
+<li><code>DEVENV /TEST</code> réussit ses <b>334 essais</b> (8 nouveaux : bibliothèque → <code>/target:library</code> et <code>Biblio1.dll</code> ; site : <code>SITEWEB.dll</code>, pages <code>.aspx</code> et <code>.master</code> passées une fois chacune ; dossier à deux sites : TesteDLL écarté, seulement les fichiers de Sources, solution relue, <code>TesteDLL\*.cs</code> retirés, rien de TesteDLL pour Zero C#).</li>
+<li><code>D:\SOURCE\boso</code> ouvert comme dossier, Ctrl+Maj+B : la question propose <code>boso.sln</code> + <code>boso.csproj</code> (37 fichiers .cs, 23 pages, TesteDLL écarté) ; Oui : <code>boso.csproj</code> écrit (relu par TYPE : Library, net48, Compile Remove et None Remove de TesteDLL, 23 Content), solution ouverte, Zero C# lancé.</li>
+<li>Avec le Zero C# corrigé : « Compilation réussie : 0 erreur(s), 0 avertissement(s) », <code>boso -&gt; D:\SOURCE\boso\bin\Debug\boso.dll</code>, « Génération : 1 a réussi, 0 a échoué » ; <code>DIR D:\SOURCE\boso\bin\Debug</code> : <code>boso.dll</code>, 896 515 octets.</li>
+<li>Zero C# (compilé pour Linux) sur la même liste de fichiers dans cinq ordres différents (pages avant leur code, après, mélangées) : 0 erreur à chaque fois ; <code>CSC /TEST</code> : 27 réussis ; les 12 exemples de <code>C:\CSHARP</code> compilent.</li>
+</ul>
+
+Limite : boso se compile, mais ne s'exécute pas dans OS2-Zero : il lui faut SQL Server, que Zero C# ne sait pas joindre (<code>NotSupportedException</code>, voir la section de Zero C#) ; une bibliothèque ne se démarre pas directement (Démarrer l'explique).
+
+<img width="640" height="480" alt="Vitrine Studio : créer la solution de boso (37 fichiers .cs, 23 pages, TesteDLL écarté)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_BOSO_SOLUTION.png" />
+
+<img width="640" height="480" alt="Vitrine Studio : boso généré, 0 erreur, boso.dll" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_BOSO_GENERE.png" />
 
 ## Vitrine Studio Code (APPS/CODE.PAS)
 

@@ -10979,9 +10979,10 @@ sont des elements Content), ou un projet C/C++ (NOM.vcxproj avec les
 racine est repris. Oui ouvre la solution et continue la generation ;
 Non ne cree rien. Demarrer une bibliotheque explique qu'elle ne peut
 pas etre demarree directement et propose de generer la solution. Pour
-boso (site ASP.NET Web Forms), la generation echoue et les erreurs de
-Zero C# s'affichent dans la Liste d'erreurs : Zero C# n'a pas les
-classes d'ASP.NET (System.Web). DEVENV /TEST : 326 essais.
+boso (site ASP.NET Web Forms), la generation echouait a la livraison
+de cette demande : Zero C# n'avait pas les classes d'ASP.NET
+(System.Web) ; depuis la demande 325, boso se genere (voir plus bas).
+DEVENV /TEST : 326 essais.
 
 Zero C# : ASP.NET Web Forms et compilation de boso (demande 325)
 ----------------------------------------------------------------
@@ -11010,3 +11011,27 @@ Ne s'executent pas (NotSupportedException) : la connexion a SQL Server,
 l'envoi par SMTP et Eval sans reflexion sur un objet quelconque ; la
 page d'accueil de boso s'arrete donc a l'ouverture de sa base de
 donnees. Les blocs <% code %> sont ignores (avertissement).
+
+Vitrine Studio : generer un site ASP.NET comme boso (demande 325)
+-----------------------------------------------------------------
+
+Vitrine Studio genere maintenant un site ASP.NET Web Forms jusqu'a la
+DLL. Un projet Library est compile par Zero C# avec /target:library
+vers bin\Debug\NOM.dll (la cible DOS garde la simple verification).
+Les pages .aspx, .ascx et .master du projet sont passees a Zero C#,
+chacune une fois. Quand le dossier contient plusieurs sites (un
+Web.config dans plusieurs sous-dossiers, comme Sources et TesteDLL dans
+boso), la solution creee vise le site qui a le plus de pages et ecarte
+les autres du projet (<Compile Remove="TesteDLL\**" /> et
+<None Remove="TesteDLL\**" />) ; la question l'indique.
+
+Corrige dans Zero C# : quand une page etait passee avant son .aspx.cs
+(ordre de Vitrine Studio), la classe partielle etait declaree sans les
+directives using de son code et boso echouait sur 101 erreurs CS0246.
+Les sources C# sont maintenant declarees avant les pages, quel que soit
+l'ordre des fichiers.
+
+Essai dans QEMU : D:\SOURCE\boso ouvert comme dossier, Ctrl+Maj+B, Oui
+(37 fichiers .cs, 23 pages, TesteDLL ecarte) : 0 erreur, boso.dll de
+896 515 octets dans bin\Debug. DEVENV /TEST : 334 essais, 0 echec.
+boso ne s'execute pas sans SQL Server (NotSupportedException).
