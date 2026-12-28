@@ -11524,3 +11524,21 @@ requete (Ctrl+R) etant passee en arguments.
 Limites : pas de classes ni de match ; les entiers au-dela de 2^31 sont
 des reels ; break et continue n'executent pas le finally qu'ils
 quittent ; les avertissements de PHP ne sont pas ecrits.
+
+OS2PC : n'effacer que les variables gerees
+------------------------------------------
+
+Des qu'un programme contenait une AnsiString ou un tableau dynamique,
+OS2PC effacait au debut de chaque routine toutes ses variables locales
+par REP STOSB, que l'optimiseur des registres compte comme prenant ESI
+et EDI : presque aucune variable n'allait plus dans un registre.
+Maintenant seules les routines qui ont une variable geree (ou un
+resultat de fonction gere) effacent leurs variables, par la routine
+MGZFRAME du runtime qui conserve EBX, ESI et EDI. Zero 1-2-3 avec un
+tableau dynamique : 5 -> 90 variables en registre, banc 10,69 s ->
+7,48 s (6,86 s sans type gere). 26 programmes a types geres changent
+(NODE, PYTHON3, PERL, RUSTC, ZPSHELL, PAINT...) : code plus petit,
+Zero PowerSheller 9 % et Zero Rust 7 % plus rapides, memes resultats
+dans QEMU. ADAC, Zero 1-2-3 et les autres programmes sans type gere ne
+changent pas. Une variable locale non geree n'est plus mise a zero a
+l'entree de sa routine (comme en Turbo Pascal).

@@ -42214,6 +42214,30 @@ Begin
   End;
 End;
 
+{ W32ProcHasMgdLocal : la routine FI a-t-elle une variable locale geree
+  (AnsiString, tableau dynamique, ou enregistrement / tableau qui en
+  contient) ? Seules ces routines effacent leurs variables locales au
+  prologue (une variable geree doit partir de nil : l affectation libere
+  l ancienne valeur) ; les autres laissent leurs variables comme dans un
+  programme sans type gere (demande 335 : l effacement de toutes les
+  routines coutait cher) }
+Function W32ProcHasMgdLocal(FI : LongInt) : Boolean;
+Var J : LongInt;
+Begin
+  W32ProcHasMgdLocal := True;
+  { resultat de fonction gere (Result := ... rend l ancienne valeur) }
+  If ProcTab^[FI]^.IsFunction And (ProcTab^[FI]^.RetOffset < 0) And
+     TypeHasMgd(ProcTab^[FI]^.RetTypeIdx, 0) Then Exit;
+  W32ProcHasMgdLocal := False;
+  For J := 0 To ProcTab^[FI]^.LocalCount - 1 Do
+    If (Not ProcTab^[FI]^.Locals^[J].IsStatic) And (Not ProcTab^[FI]^.Locals^[J].IsConst) And
+       TypeHasMgd(ProcTab^[FI]^.Locals^[J].TypeIdx, 0) Then
+    Begin
+      W32ProcHasMgdLocal := True;
+      Exit;
+    End;
+End;
+
 { W32ParamCopied : le parametre PK de FI est-il recopie dans le cadre de
   la routine a l'entree ? Parametres valeur chaine ou agregat (semantique
   Pascal), et parametres CONST chaine courte : l'argument est souvent une
@@ -42434,7 +42458,15 @@ Begin
   If (Length(T) > 2) And (Copy(T, Length(T) - 1, 2) = '_R') Then
     T := Copy(T, 1, Length(T) - 2);
   FI := RvFindProc(T);
-  If FI >= 0 Then RvKeepOf := RvKeep^[FI];
+  If FI >= 0 Then RvKeepOf := RvKeep^[FI]
+  { routines du runtime des types geres qui preservent EBX, ESI et EDI
+    (PUSHAD ou registres non touches) : les variables placees dans ces
+    registres restent valides pendant l appel (ASTRGC apres chaque
+    instruction, MGRELEASE en fin de routine...) }
+  Else If (T = TP_RT_PFX + 'MGZFRAME') Or (T = TP_RT_PFX + 'ASTRGC') Or
+          (T = TP_RT_PFX + 'MGRELEASE') Or (T = TP_RT_PFX + 'MGADDREF') Or
+          (T = TP_RT_PFX + 'MGFREE') Then
+    RvKeepOf := 7;
 End;
 
 Function RvTrim(Const S : TString) : TString;
@@ -43872,14 +43904,17 @@ Begin
       { procedure Register : ses parametres, deja copies depuis EAX, EDX
         et ECX dans les 4 * ParamCount octets du bas du cadre (voir
         RegProcsConvert), ne sont pas effaces }
+      { effacement par la routine MGZFRAME du runtime (EBX, ESI et EDI
+        preserves) et non plus par LEA EDI / REP STOSB dans la routine :
+        REP STOSB comptait pour ESI et EDI dans l optimiseur (RvRegMask),
+        et dans un programme a types geres presque aucune variable ne
+        pouvait aller dans un registre (demande 335) }
       ZLen := ProcTab^[FI]^.LocalSize;
       If ProcReg^[FI] Then ZLen := ZLen - 4 * ProcTab^[FI]^.ParamCount;
-      If ZLen > 0 Then
+      If (ZLen > 0) And W32ProcHasMgdLocal(FI) Then
       Begin
-        EmitInstr('LEA EDI,' + EBPOfs(-ZLen));
-        EmitInstr('MOV ECX,' + IntToStr_(ZLen));
-        EmitInstr('XOR EAX,EAX');
-        EmitInstr('REP STOSB');
+        EmitInstr('MOV EAX,' + IntToStr_(ZLen));
+        EmitInstr('CALL ' + TP_RT_PFX + 'MGZFRAME');
       End;
       EmitInstr('MOV EAX,DWORD PTR [ASTRTOP]');
       EmitInstr('MOV DWORD PTR ' + EBPOfs(-ProcAnsiSlot^[FI]) + ',EAX');
@@ -90731,6 +90766,17 @@ Begin
   E('SUB EAX,8');
   E('PUSH EAX'); E('PUSH 0'); E('PUSH DWORD PTR [HHEAP]'); E('CALL HeapFree');
   E('POPAD'); E('RET');
+  { MGZFRAME : EAX = octets ; met a zero [EBP-EAX, EBP) (variables
+    locales de la routine appelante, au prologue) ; EAX et ECX changes,
+    EBX, EDX, ESI et EDI preserves (RvKeepOf) }
+  L('MGZFRAME');
+  E('PUSH EDI');
+  E('MOV ECX,EAX');
+  E('MOV EDI,EBP'); E('SUB EDI,ECX');
+  E('XOR EAX,EAX');
+  E('PUSH ECX'); E('SHR ECX,2'); E('REP STOSD');
+  E('POP ECX'); E('AND ECX,3'); E('REP STOSB');
+  E('POP EDI'); E('RET');
   { MGRELEASE : EAX = donnees (ou nil) }
   L('MGRELEASE');
   E('TEST EAX,EAX'); E('JZ ' + R('MGR_X'));
