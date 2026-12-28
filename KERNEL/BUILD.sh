@@ -1078,6 +1078,11 @@ echo "== Archive compresse (OS2PC : APPS/ARCHIVE.PAS)"
 # exemples de Zero C# IMAGE/CSHARP (.CS) dans C:\CSHARP (BONJOUR, fonctions
 # hors des classes, LINQ, iterateurs, fichiers, jeu de devinette, Mandelbrot...)
 Exemples CSHARP "$ROOT"/IMAGE/CSHARP/*.CS
+# demande 326 : C:\SQLDATA, base de demonstration du site ASP.NET boso pour le
+# SqlClient de Zero C# (moteur SQLCMD) : BOSODB.CMD cree <depot boso>\Sources\
+# App_Data\boso.mdf (Script\boso.sql de boso puis BOSODEMO.SQL) et ecrit l'alias
+# mssql.gladir.com/boso dans SQLALIAS.INI (SQLCMD --alias)
+Exemples SQLDATA "$ROOT"/IMAGE/SQLDATA/BOSODB.CMD "$ROOT"/IMAGE/SQLDATA/BOSODEMO.SQL
 # Dossier Developer Kit : ADAC (ADAC.PAS de la racine, compile par la boucle
 # des commandes), compilateur Ada ecrit en un seul fichier, d'apres ADA86 et
 # ADACW32 du depot DEV-COOLS : il produit lui-meme des executables LX pour
