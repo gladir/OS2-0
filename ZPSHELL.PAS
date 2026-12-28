@@ -22904,11 +22904,36 @@ Begin
   HostLine('');
 End;
 
+{ ShowUsage : aide de ZPSHELL /? (demande 338 : la description du
+  programme et de chaque option manquait, seule la syntaxe etait
+  donnee) }
 Procedure ShowUsage;
 Begin
-  HostLine('ZPSHELL [-NoLogo] [-NoProfile] [-NoExit] [-Command texte] [-File script.ps1 [arguments]]');
-  HostLine('ZPSHELL script.ps1 [arguments]      ex'#130'cute un script');
-  HostLine('ZPSHELL /TEST [script.ps1]          essais (sortie copi'#130'e sur COM1)');
+  HostLine('Zero PowerSheller pour OS2-Zero - version 1.0');
+  HostLine('Interpr'#130'teur de commandes '#133' objets : langage et applets de commande');
+  HostLine('(cmdlets) fa'#135'on PowerShell, variables $x, tubes d''objets, scripts .PS1,');
+  HostLine('en session plein '#130'cran, en fen'#136'tre OS/2 et sur la console s'#130'rie COM1.');
+  HostLine('');
+  HostLine('Syntaxe :');
+  HostLine('  ZPSHELL [-NoLogo] [-NoProfile] [-NoExit] [-Command texte]');
+  HostLine('  ZPSHELL [-NoLogo] [-NoProfile] [-NoExit] [-File script.ps1 [arguments]]');
+  HostLine('  ZPSHELL script.ps1 [arguments]');
+  HostLine('  ZPSHELL /TEST [script.ps1]');
+  HostLine('');
+  HostLine('  -NoLogo             n''affiche pas la banni'#138're de d'#130'marrage');
+  HostLine('  -NoProfile, -NoP    ne lit pas le profil C:\ZPROFILE.PS1');
+  HostLine('  -NoExit             reste dans l''interpr'#130'teur apr'#138's -Command ou -File');
+  HostLine('  -Command, -C texte  ex'#130'cute le texte (le reste de la ligne) puis quitte');
+  HostLine('  -File, -F script    ex'#130'cute un script ; les arguments vont dans $args');
+  HostLine('  -NonInteractive, -ExecutionPolicy x');
+  HostLine('                      accept'#130's pour la compatibilit'#130', sans effet');
+  HostLine('  /TEST [script.ps1]  essais automatiques : ex'#130'cute C:\ZPSHELL\TESTS.PS1');
+  HostLine('                      (ou le script), sortie copi'#130'e sur COM1');
+  HostLine('  /?, -?, -Help       affiche cette aide');
+  HostLine('');
+  HostLine('Sans param'#138'tre, ZPSHELL ouvre une session interactive : Get-Help pour');
+  HostLine('l''aide, Get-Command pour la liste des commandes, exit pour quitter.');
+  HostLine('Historique : ZPSHIST.TXT (r'#130'pertoire HOME, sinon C:\).');
 End;
 
 Var

@@ -9,6 +9,7 @@
 Program ANAGRAM;
 
 {$R-,S-,I-}
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 
 { Compilation : OS2PC ANAGRAM.PAS   (produit ANAGRAM.EXE)
 
@@ -47,7 +48,10 @@ Program ANAGRAM;
   (regles).
   Parametres : /SEED:n ; /AUTO (demonstration) ; /NOSOUND ; /TEST (liste
   des mots, accents, resolution de chaque mot par les indices, reponses
-  refusees, 50 parties jouees ; resultats sur le port serie COM1). }
+  refusees, 50 parties jouees ; resultats sur le port serie COM1) ;
+  /BENCH (demande 343 : mesure, sans fenetre ni son, de la palette et des
+  sons, d'une demonstration avec image, de l'image seule et de la
+  simulation seule, trois tours ; temps et empreintes sur COM1). }
 
 Const
   WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024; WM_CLOSE = $0029; WM_QUIT = $002A;
@@ -189,6 +193,8 @@ Type
 Var
   Hab, Hmq, Frame, Client, Dummy, CW, CH, Hps : LongInt;
   Fb, Prv : Array[0..BW * BH - 1] Of Byte;
+  Back : Array[0..BW * BH - 1] Of Byte;     { fond degrade, calcule une fois (BackOk) }
+  BackOk : LongInt;
   Bmi : Array[0..16 + 256 * 4 - 1] Of Byte;
   { mot en cours }
   CurSet, CurMem, NLet : LongInt;
@@ -250,38 +256,39 @@ Function VioGetFont(PInfo, H : LongInt) : LongInt; External 'VIOCALLS' Name 'Vio
 Function DosGetDateTime(P : LongInt) : LongInt; External 'DOSCALLS';
 Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
 Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
+Function KTicks : LongInt; External 'DOSCALLS' Name 'GetTickCount';
 
 { ==================================================================== }
 { Utilitaires                                                           }
 { ==================================================================== }
 
-Procedure WrB(A, V : LongInt);
+Procedure WrB(A, V : LongInt); Register;
 Var Q : PByte;
 Begin
   Q := Pointer(A);
   Q^ := V;
 End;
 
-Function RdB(A : LongInt) : LongInt;
+Function RdB(A : LongInt) : LongInt; Register;
 Var Q : PByte;
 Begin
   Q := Pointer(A);
   RdB := Q^;
 End;
 
-Procedure WrW(A, V : LongInt);
+Procedure WrW(A, V : LongInt); Register;
 Begin
   WrB(A, V And 255);
   WrB(A + 1, (V Shr 8) And 255);
 End;
 
-Procedure WrL(A, V : LongInt);
+Procedure WrL(A, V : LongInt); Register;
 Begin
   WrW(A, V And $FFFF);
   WrW(A + 2, (V Shr 16) And $FFFF);
 End;
 
-Function RdL(A : LongInt) : LongInt;
+Function RdL(A : LongInt) : LongInt; Register;
 Begin
   RdL := RdB(A) Or (RdB(A + 1) Shl 8) Or (RdB(A + 2) Shl 16) Or (RdB(A + 3) Shl 24);
 End;
@@ -328,49 +335,58 @@ Begin
   Money := R;
 End;
 
-Function Lo16(V : LongInt) : LongInt;
+Function Lo16(V : LongInt) : LongInt; Register;
 Begin
   Lo16 := V And $FFFF;
 End;
 
-Function Hi16(V : LongInt) : LongInt;
+Function Hi16(V : LongInt) : LongInt; Register;
 Begin
   Hi16 := (V Shr 16) And $FFFF;
 End;
 
-Function S16(V : LongInt) : LongInt;
+Function S16(V : LongInt) : LongInt; Register;
 Begin
   V := V And $FFFF;
   If V >= $8000 Then V := V - $10000;
   S16 := V;
 End;
 
-Function MinI(A, B : LongInt) : LongInt;
+Function MinI(A, B : LongInt) : LongInt; Register;
 Begin
   If A < B Then MinI := A Else MinI := B;
 End;
 
-Function MaxI(A, B : LongInt) : LongInt;
+Function MaxI(A, B : LongInt) : LongInt; Register;
 Begin
   If A > B Then MaxI := A Else MaxI := B;
 End;
 
-Function Rnd(N : LongInt) : LongInt;
+Function Rnd(N : LongInt) : LongInt; Register;
 Begin
   Seed := (Seed * 1103515245 + 12345) And $7FFFFFFF;
   If N <= 0 Then Rnd := 0 Else Rnd := (Seed Shr 8) Mod N;
 End;
 
-Function ISqrt(N : LongInt) : LongInt;
-Var X, Y : LongInt;
+{ racine carree entiere par defaut (Newton). Le depart 2^B (4^B > N) est
+  deja au-dessus de la racine : meme resultat qu'en partant de N, en
+  quelques pas au lieu d'une quinzaine pour les grands N }
+Function ISqrt(N : LongInt) : LongInt; Register;
+Var X, Y, B : LongInt;
 Begin
   If N <= 0 Then
   Begin
     ISqrt := 0;
     Exit;
   End;
-  X := N;
-  Y := (X + 1) Div 2;
+  B := 0; X := N;
+  While X > 0 Do
+  Begin
+    X := X Shr 2;
+    Inc(B);
+  End;
+  X := 1 Shl B;
+  Y := (X + N Div X) Div 2;
   While Y < X Do
   Begin
     X := Y;
@@ -442,7 +458,7 @@ End;
 { ==================================================================== }
 
 { lettre sans accent, en majuscule (page de code 850) }
-Function BaseCh(C : LongInt) : LongInt;
+Function BaseCh(C : LongInt) : LongInt; Register;
 Begin
   Case C Of
     130, 136, 137, 138, 144, 210, 211, 212 : C := Ord('E');
@@ -457,32 +473,40 @@ Begin
   BaseCh := C;
 End;
 
+{ les lettres sont ecrites directement dans le resultat (sans concatenation) }
 Function Norm(S : String) : String;
 Var K : LongInt; R : String;
 Begin
-  R := '';
-  For K := 1 To Length(S) Do R := R + Chr(BaseCh(Ord(S[K])));
+  R[0] := S[0];
+  For K := 1 To Length(S) Do R[K] := Chr(BaseCh(Ord(S[K])));
   Norm := R;
 End;
 
-Function SetCount(I : LongInt) : LongInt;
-Var K, N : LongInt; S : String;
+{ les familles sont lues sur place (WordSet[I][K]), sans copie }
+Function SetCount(I : LongInt) : LongInt; Register;
+Var K, N : LongInt;
 Begin
-  S := WordSet[I]; N := 1;
-  For K := 1 To Length(S) Do
-    If S[K] = '|' Then Inc(N);
+  N := 1;
+  For K := 1 To Length(WordSet[I]) Do
+    If WordSet[I][K] = '|' Then Inc(N);
   SetCount := N;
 End;
 
-{ K-ieme mot (0..) de la famille I, tel qu'ecrit (accents) }
+{ K-ieme mot (0..) de la famille I, tel qu'ecrit (accents) : on repere son
+  debut et sa fin, puis une seule copie }
 Function Member(I, K : LongInt) : String;
-Var P, N : LongInt; S, R : String;
+Var P, N, P0, L : LongInt;
 Begin
-  S := WordSet[I]; R := ''; N := 0;
-  For P := 1 To Length(S) Do
-    If S[P] = '|' Then Inc(N)
-    Else If N = K Then R := R + S[P];
-  Member := R;
+  N := 0; P0 := 0; L := 0;
+  If K = 0 Then P0 := 1;
+  For P := 1 To Length(WordSet[I]) Do
+    If WordSet[I][P] = '|' Then
+    Begin
+      Inc(N);
+      If N = K Then P0 := P + 1;
+    End
+    Else If N = K Then Inc(L);
+  If L = 0 Then Member := '' Else Member := Copy(WordSet[I], P0, L);
 End;
 
 { un mot en majuscules avec ses accents (pour l'affichage) }
@@ -494,7 +518,7 @@ Begin
   Upper := S;
 End;
 
-Function LevelOK(I : LongInt) : Boolean;
+Function LevelOK(I : LongInt) : Boolean; Register;
 Var L : LongInt;
 Begin
   L := Length(Member(I, 0));
@@ -511,8 +535,8 @@ End;
 Function AnswerStr : String;
 Var K : LongInt; R : String;
 Begin
-  R := '';
-  For K := 0 To NAns - 1 Do R := R + Chr(PoolCh[Ans[K]]);
+  R[0] := Chr(NAns);
+  For K := 0 To NAns - 1 Do R[K + 1] := Chr(PoolCh[Ans[K]]);
   AnswerStr := R;
 End;
 
@@ -557,7 +581,7 @@ Begin
 End;
 
 { tuile I du jeu de lettres vers la reponse }
-Procedure TakeTile(I : LongInt);
+Procedure TakeTile(I : LongInt); Register;
 Begin
   If (I < 0) Or (I >= NLet) Or (PoolAt[I] >= 0) Or (NAns >= NLet) Then Exit;
   PoolAt[I] := NAns; Ans[NAns] := I;
@@ -565,7 +589,7 @@ Begin
 End;
 
 { retire la lettre K de la reponse et les suivantes }
-Procedure DropFrom(K : LongInt);
+Procedure DropFrom(K : LongInt); Register;
 Begin
   While NAns > K Do
   Begin
@@ -575,7 +599,7 @@ Begin
 End;
 
 { lettre tapee : premiere tuile libre portant cette lettre }
-Function TypeCh(C : LongInt) : Boolean;
+Function TypeCh(C : LongInt) : Boolean; Register;
 Var I : LongInt;
 Begin
   TypeCh := False;
@@ -646,7 +670,7 @@ End;
 { Image en memoire (8 bits, palette en vraies couleurs)                 }
 { ==================================================================== }
 
-Procedure SetPal(I, C : LongInt);
+Procedure SetPal(I, C : LongInt); Register;
 Var A : LongInt;
 Begin
   A := LongInt(@Bmi) + 16 + I * 4;
@@ -662,9 +686,48 @@ Begin
   Mix := (R Shl 16) Or (G Shl 8) Or B;
 End;
 
-Procedure Pix(X, Y, C : LongInt);
+{ copie de N mots de 4 octets (REP MOVSD : Move copie octet par octet) }
+Procedure CopyL(Src, Dst, N : LongInt);
+Begin
+  asm
+    push esi
+    push edi
+    mov esi,Src
+    mov edi,Dst
+    mov ecx,N
+    cld
+    rep movsd
+    pop edi
+    pop esi
+  end;
+End;
+
+Procedure Pix(X, Y, C : LongInt); Register;
 Begin
   If (X >= 0) And (X < BW) And (Y >= 0) And (Y < BH) Then Fb[(BH - 1 - Y) * BW + X] := C;
+End;
+
+{ remplit N octets (N > 0) a l'adresse Dst avec l'octet C : par mots de
+  4 octets (REP STOSD), puis les 0 a 3 derniers (REP STOSB) }
+Procedure FillB(Dst, N, C : LongInt); Register;
+Begin
+  asm
+    push edi
+    mov edi,Dst
+    mov eax,C
+    and eax,0FFh
+    mov edx,01010101h
+    mul edx
+    mov ecx,N
+    mov edx,ecx
+    shr ecx,2
+    cld
+    rep stosd
+    mov ecx,edx
+    and ecx,3
+    rep stosb
+    pop edi
+  end;
 End;
 
 Procedure Rect(X1, Y1, X2, Y2, C : LongInt);
@@ -674,11 +737,16 @@ Begin
   If Y1 < 0 Then Y1 := 0;
   If X2 > BW - 1 Then X2 := BW - 1;
   If Y2 > BH - 1 Then Y2 := BH - 1;
-  For Y := Y1 To Y2 Do
-  Begin
-    B := (BH - 1 - Y) * BW;
-    For X := X1 To X2 Do Fb[B + X] := C;
-  End;
+  If X2 < X1 Then Exit;
+  If X2 - X1 >= 7 Then
+    { rangees de 8 points ou plus : FillB (mots de 4 octets) }
+    For Y := Y1 To Y2 Do FillB(LongInt(@Fb[(BH - 1 - Y) * BW + X1]), X2 - X1 + 1, C)
+  Else
+    For Y := Y1 To Y2 Do
+    Begin
+      B := (BH - 1 - Y) * BW;
+      For X := X1 To X2 Do Fb[B + X] := C;
+    End;
 End;
 
 Procedure Frame2(X1, Y1, X2, Y2, C : LongInt);
@@ -697,15 +765,20 @@ Begin
   End;
 End;
 
+{ anneau : les points (X, Y) avec (R - T)^2 + (R - T) < X^2 + Y^2 <= R^2 + R ;
+  pour chaque rangee, ISqrt (racine entiere par defaut) donne directement
+  les deux segments de l'anneau au lieu d'essayer les (2R + 1)^2 points }
 Procedure Ring(Cx, Cy, R, T, C : LongInt);
-Var X, Y, D2 : LongInt;
+Var X, Y, Hi, Lo, W1, W0 : LongInt;
 Begin
+  Hi := R * R + R; Lo := (R - T) * (R - T) + (R - T);
   For Y := -R To R Do
-    For X := -R To R Do
-    Begin
-      D2 := X * X + Y * Y;
-      If (D2 <= R * R + R) And (D2 > (R - T) * (R - T) + (R - T)) Then Pix(Cx + X, Cy + Y, C);
-    End;
+  Begin
+    W1 := MinI(R, ISqrt(Hi - Y * Y));
+    If Lo - Y * Y >= 0 Then W0 := ISqrt(Lo - Y * Y) Else W0 := -1;
+    For X := -W1 To -W0 - 1 Do Pix(Cx + X, Cy + Y, C);
+    For X := MaxI(W0 + 1, -W1) To W1 Do Pix(Cx + X, Cy + Y, C);
+  End;
 End;
 
 Procedure RRect(X1, Y1, X2, Y2, R, C : LongInt);
@@ -721,14 +794,17 @@ Begin
   End;
 End;
 
-Procedure FbText(X, Y : LongInt; S : String; C, Sc : LongInt);
-Var I, R, K, B : LongInt;
+{ les routines de texte lisent les N caracteres a l'adresse P + 1 (P : la
+  chaine) : sans chaine a recopier, leurs variables vont dans les registres }
+Procedure FbTextP(X, Y, P, N, C, Sc : LongInt);
+Var I, R, K, B, F : LongInt;
 Begin
-  If FontH = 0 Then Exit;
-  For I := 1 To Length(S) Do
+  For I := 1 To N Do
+  Begin
+    F := RdB(P + I) * FontH;
     For R := 0 To FontH - 1 Do
     Begin
-      B := Font[Ord(S[I]) * FontH + R];
+      B := Font[F + R];
       For K := 0 To 7 Do
         If (B And ($80 Shr K)) <> 0 Then
         Begin
@@ -736,6 +812,13 @@ Begin
           Else Rect(X + ((I - 1) * 8 + K) * Sc, Y + R * Sc, X + ((I - 1) * 8 + K) * Sc + Sc - 1, Y + R * Sc + Sc - 1, C);
         End;
     End;
+  End;
+End;
+
+Procedure FbText(X, Y : LongInt; S : String; C, Sc : LongInt);
+Begin
+  If FontH = 0 Then Exit;
+  FbTextP(X, Y, LongInt(@S), Length(S), C, Sc);
 End;
 
 Procedure FbTextSh(X, Y : LongInt; S : String; C, Sc : LongInt);
@@ -756,18 +839,25 @@ Begin
 End;
 
 { chiffres etroits (colonnes 1 a 6 de la police, 7 points par chiffre) centres en Cx }
-Procedure FbNarrow(Cx, Y : LongInt; S : String; C : LongInt);
-Var I, R, K, B, X : LongInt;
+Procedure FbNarrowP(X, Y, P, N, C : LongInt);
+Var I, R, K, B, F : LongInt;
 Begin
-  If FontH = 0 Then Exit;
-  X := Cx - (Length(S) * 7 - 1) Div 2;
-  For I := 1 To Length(S) Do
+  For I := 1 To N Do
+  Begin
+    F := RdB(P + I) * FontH;
     For R := 0 To FontH - 1 Do
     Begin
-      B := Font[Ord(S[I]) * FontH + R];
+      B := Font[F + R];
       For K := 1 To 6 Do
         If (B And ($80 Shr K)) <> 0 Then Pix(X + (I - 1) * 7 + K - 1, Y + R, C);
     End;
+  End;
+End;
+
+Procedure FbNarrow(Cx, Y : LongInt; S : String; C : LongInt);
+Begin
+  If FontH = 0 Then Exit;
+  FbNarrowP(Cx - (Length(S) * 7 - 1) Div 2, Y, LongInt(@S), Length(S), C);
 End;
 
 
@@ -814,12 +904,12 @@ Begin
   FbText(X + (W - 16) Div 2, Y + (H - 4 - 32) Div 2, S, Ink, 2);
 End;
 
-Function PoolX(I : LongInt) : LongInt;
+Function PoolX(I : LongInt) : LongInt; Register;
 Begin
   PoolX := (BW - NLet * (TW + TGap) + TGap) Div 2 + I * (TW + TGap);
 End;
 
-Function WordX(I : LongInt) : LongInt;
+Function WordX(I : LongInt) : LongInt; Register;
 Begin
   WordX := (BW - NLet * (SW_ + SGap) + SGap) Div 2 + I * (SW_ + SGap);
 End;
@@ -843,8 +933,15 @@ End;
 Procedure RenderScene;
 Var Y, K, X, Kind, Off, Wd, C : LongInt; S : String;
 Begin
-  For Y := 0 To BH - 1 Do Rect(0, Y, BW - 1, Y, C_BG + MinI(15, Y * 16 Div BH));
-  Rect(0, 38, BW - 1, 38, C_DIM);
+  { le fond ne change pas : il est dessine une fois dans Back, puis recopie }
+  If BackOk = 0 Then
+  Begin
+    For Y := 0 To BH - 1 Do Rect(0, Y, BW - 1, Y, C_BG + MinI(15, Y * 16 Div BH));
+    Rect(0, 38, BW - 1, 38, C_DIM);
+    CopyL(LongInt(@Fb), LongInt(@Back), SizeOf(Fb) Div 4);
+    BackOk := 1;
+  End
+  Else CopyL(LongInt(@Back), LongInt(@Fb), SizeOf(Fb) Div 4);
   FbTextSh(16, 2, 'ANAGRAMME', C_GOLD, 2);
   S := 'Score : ' + IStr(Score) + '   Record : ' + IStr(Best);
   FbTextSh(BW - 16 - Length(S) * 8, 4, S, C_YEL, 1);
@@ -993,7 +1090,7 @@ Begin
   SndNow := ((T[0] * 60 + T[1]) * 60 + T[2]) * 1000 + T[3] * 10;
 End;
 
-Procedure PlaySnd(N : LongInt);
+Procedure PlaySnd(N : LongInt); Register;
 Var T : LongInt;
 Begin
   If (SoundOn = 0) Or (TestMode <> 0) Or (SndLen[N] = 0) Or (MdmFn = 0) Then Exit;
@@ -1044,28 +1141,76 @@ Begin
   Dummy := GpiDrawBits(H, LongInt(@Fb), LongInt(@Bmi), 4, LongInt(@P), $CC, 0);
 End;
 
-{ compare Fb a Prv (par mots de 4 octets) et recopie le rectangle qui englobe les changements }
-Procedure BlitChanged(H : LongInt);
-Var R, K, A, B, NW, X1, X2, R1, R2, F, L : LongInt; P, Q : PLong;
+{ indice du premier mot de 4 octets different entre A et B (N mots, N > 0) ;
+  N s'ils sont tous egaux (REPE CMPSD) }
+Function FirstDiff(A, B, N : LongInt) : LongInt; Register;
+Var R : LongInt;
+Begin
+  R := N;
+  asm
+    push esi
+    push edi
+    mov esi,A
+    mov edi,B
+    mov ecx,N
+    cld
+    repe cmpsd
+    je @fd
+    mov eax,N
+    sub eax,ecx
+    dec eax
+    mov R,eax
+  @fd:
+    pop edi
+    pop esi
+  end;
+  FirstDiff := R;
+End;
+
+{ indice du dernier mot different (il y en a au moins un) : REPE CMPSD a rebours }
+Function LastDiff(A, B, N : LongInt) : LongInt; Register;
+Var R : LongInt;
+Begin
+  R := 0;
+  asm
+    push esi
+    push edi
+    mov ecx,N
+    mov eax,ecx
+    dec eax
+    shl eax,2
+    mov esi,A
+    add esi,eax
+    mov edi,B
+    add edi,eax
+    std
+    repe cmpsd
+    cld
+    mov R,ecx
+    pop edi
+    pop esi
+  end;
+  LastDiff := R;
+End;
+
+{ compare Fb a Prv (par mots de 4 octets), met Prv a jour et rend le
+  rectangle qui englobe les changements (mots X1..X2, rangees R1..R2 de
+  l'image) ; False si rien n'a change. Chaque rangee : premier et dernier
+  mot different par REPE CMPSD, puis copie de l'intervalle (les mots
+  egaux qu'il contient restent egaux) }
+Function ChangedRect(Var X1, R1, X2, R2 : LongInt) : Boolean;
+Var R, A, B, NW, F, L : LongInt;
 Begin
   NW := BW Div 4;
   X1 := NW; X2 := -1; R1 := -1; R2 := -1;
   A := LongInt(@Fb); B := LongInt(@Prv);
   For R := 0 To BH - 1 Do
   Begin
-    F := -1; L := -1;
-    For K := 0 To NW - 1 Do
+    F := FirstDiff(A, B, NW);
+    If F < NW Then
     Begin
-      P := Pointer(A + K * 4); Q := Pointer(B + K * 4);
-      If P^ <> Q^ Then
-      Begin
-        If F < 0 Then F := K;
-        L := K;
-        Q^ := P^;
-      End;
-    End;
-    If F >= 0 Then
-    Begin
+      L := LastDiff(A, B, NW);
+      CopyL(A + F * 4, B + F * 4, L - F + 1);
       If R1 < 0 Then R1 := R;
       R2 := R;
       If F < X1 Then X1 := F;
@@ -1073,8 +1218,14 @@ Begin
     End;
     A := A + BW; B := B + BW;
   End;
-  If R1 < 0 Then Exit;
-  BlitRect(H, X1 * 4, BH - 1 - R2, X2 * 4 + 3, BH - 1 - R1);
+  ChangedRect := R1 >= 0;
+End;
+
+{ recopie le rectangle qui englobe les changements }
+Procedure BlitChanged(H : LongInt);
+Var X1, X2, R1, R2 : LongInt;
+Begin
+  If ChangedRect(X1, R1, X2, R2) Then BlitRect(H, X1 * 4, BH - 1 - R2, X2 * 4 + 3, BH - 1 - R1);
 End;
 
 Procedure Button(X, Y, W, H : LongInt; S : String; On : Boolean);
@@ -1088,7 +1239,7 @@ Begin
 End;
 
 
-Function BtnX(I : LongInt) : LongInt;
+Function BtnX(I : LongInt) : LongInt; Register;
 Begin
   BtnX := 8 + I * 152;
 End;
@@ -1128,7 +1279,7 @@ Begin
   Edge(OX - 2, OY - 2, OX + BW + 1, OY + BH + 1, CLR_DARKGRAY, CLR_WHITE);
   Edge(OX - 1, OY - 1, OX + BW, OY + BH, CLR_BLACK, CLR_PALEGRAY);
   RenderScene;
-  Move(Fb, Prv, SizeOf(Fb));
+  CopyL(LongInt(@Fb), LongInt(@Prv), SizeOf(Fb) Div 4);
   BlitRect(Hps, 0, 0, BW - 1, BH - 1);
   DrawButtons;
   DrawStatus;
@@ -1214,8 +1365,8 @@ Begin
       J := Rnd(K + 1);
       T := PoolCh[K]; PoolCh[K] := PoolCh[J]; PoolCh[J] := T;
     End;
-    S := '';
-    For K := 0 To NLet - 1 Do S := S + Chr(PoolCh[K]);
+    S[0] := Chr(NLet);
+    For K := 0 To NLet - 1 Do S[K + 1] := Chr(PoolCh[K]);
     Inc(Tries_);
     T := 0;
     For K := 0 To SetCount(CurSet) - 1 Do
@@ -1267,7 +1418,7 @@ Begin
 End;
 
 { fin d'un mot : Ok = 1 trouve, 0 passe ou temps ecoule }
-Procedure FinishWord(Ok : LongInt);
+Procedure FinishWord(Ok : LongInt); Register;
 Var P : LongInt;
 Begin
   State := S_SHOW; ShowT := 0; OkWord := Ok;
@@ -1344,6 +1495,33 @@ Begin
   Else If (State = S_OVER) And (ShowT > 150) Then NewGame;
 End;
 
+{ un pas du jeu (40 ms) : chronometre, secousse, demonstration }
+Procedure GameTick;
+Begin
+  Inc(Tick);
+  Inc(ShowT);
+  If ShakeT > 0 Then
+  Begin
+    Dec(ShakeT);
+    Dirty := 1;
+  End;
+  If (State = S_PLAY) And (TimerOn <> 0) Then
+  Begin
+    Dec(TimeLeft);
+    If TimeLeft Mod 25 = 0 Then
+    Begin
+      Dirty := 1;
+      If (TimeLeft > 0) And (TimeLeft <= 5 * 25) Then PlaySnd(SN_TICK);
+    End;
+    If TimeLeft <= 0 Then
+    Begin
+      TimeLeft := 0;
+      FinishWord(0);
+    End;
+  End;
+  If AutoAll <> 0 Then DemoStep;
+End;
+
 Procedure TimerTick;
 Var Cap : LongInt;
 Begin
@@ -1368,28 +1546,7 @@ Begin
     Redraw;
     Exit;
   End;
-  Inc(Tick);
-  Inc(ShowT);
-  If ShakeT > 0 Then
-  Begin
-    Dec(ShakeT);
-    Dirty := 1;
-  End;
-  If (State = S_PLAY) And (TimerOn <> 0) Then
-  Begin
-    Dec(TimeLeft);
-    If TimeLeft Mod 25 = 0 Then
-    Begin
-      Dirty := 1;
-      If (TimeLeft > 0) And (TimeLeft <= 5 * 25) Then PlaySnd(SN_TICK);
-    End;
-    If TimeLeft <= 0 Then
-    Begin
-      TimeLeft := 0;
-      FinishWord(0);
-    End;
-  End;
-  If AutoAll <> 0 Then DemoStep;
+  GameTick;
   Frame1;
 End;
 
@@ -1773,6 +1930,122 @@ Begin
 End;
 
 { ==================================================================== }
+{ Mesure (/BENCH) : sans fenetre ni son, resultats sur COM1             }
+{ ==================================================================== }
+
+{ Trois tours ; dans chaque tour : palette et sons (InitPal et
+  MakeSounds, 20 fois) ; une demonstration de 3 000 pas avec l'image de
+  chaque pas qui change (comme Frame1 : RenderScene, puis la comparaison
+  avec l'image precedente de BlitChanged) ; l'image seule (RenderScene,
+  300 fois, pendant une demonstration) ; la simulation seule
+  (demonstration de 30 000 pas sans image). Les empreintes (hachage des
+  tampons, une image sur 32) doivent etre les memes d'une version du
+  programme a l'autre ; le temps du hachage est retire des mesures. }
+
+Var
+  BenchH, BenchHT : LongInt;
+
+Procedure BenchBuf(A, N : LongInt);
+Var I, H, T : LongInt; P : PByte;
+Begin
+  T := KTicks;
+  H := BenchH;
+  For I := 0 To N - 1 Do
+  Begin
+    P := Pointer(A + I);
+    H := H * 31 + P^;
+  End;
+  BenchH := H;
+  BenchHT := BenchHT + KTicks - T;
+End;
+
+Procedure BenchStr(S : String);
+Var I : LongInt;
+Begin
+  For I := 1 To Length(S) Do BenchH := BenchH * 31 + Ord(S[I]);
+End;
+
+Procedure BenchLog(Tour : LongInt; S : String; T : LongInt);
+Begin
+  Log('ANAGRAM /BENCH : tour ' + IStr(Tour) + ' : ' + S + ' ' + IStr(T) + ' ms, empreinte ' + IStr(BenchH));
+End;
+
+Procedure BenchGame(Sd : LongInt);
+Begin
+  Seed := Sd; AutoAll := 1; Level := 3; TimerOn := 1; NWords := 10; Best := 0; Games := 0; DemoT := 0;
+  Banner := ''; Banner2 := ''; ShowT := 0; ShakeT := 0;
+  NewGame;
+End;
+
+Procedure RunBench;
+Var Tour, K, N, T, Tot, X1, R1, X2, R2, Nb : LongInt;
+Begin
+  Log('ANAGRAM /BENCH : debut');
+  LoadFont;
+  For Tour := 1 To 3 Do
+  Begin
+    Tot := 0;
+    { palette et sons }
+    BenchH := 0; BenchHT := 0;
+    T := KTicks;
+    For K := 1 To 20 Do
+    Begin
+      InitPal;
+      MakeSounds;
+    End;
+    T := KTicks - T;
+    BenchBuf(LongInt(@Bmi), SizeOf(Bmi));
+    BenchBuf(LongInt(@SndBuf), NSndBuf);
+    BenchLog(Tour, 'palette et sons (x20)', T); Tot := Tot + T;
+    { demonstration avec l'image }
+    BenchGame(1234);
+    FillChar(Prv, SizeOf(Prv), 0);
+    Nb := 0;
+    BenchH := 0; BenchHT := 0;
+    T := KTicks;
+    For N := 1 To 3000 Do
+    Begin
+      GameTick;
+      If Dirty <> 0 Then
+      Begin
+        RenderScene;
+        If ChangedRect(X1, R1, X2, R2) Then Nb := Nb + (X2 - X1 + 1) * (R2 - R1 + 1);
+        Dirty := 0;
+      End;
+      If N Mod 32 = 0 Then BenchBuf(LongInt(@Fb), SizeOf(Fb));
+    End;
+    T := KTicks - T - BenchHT;
+    BenchH := (BenchH * 31 + Nb) * 31 + Score;
+    BenchLog(Tour, 'demonstration de 3000 pas avec image (' + IStr(Games) + ' parties, score ' + IStr(Score) + ')', T);
+    Tot := Tot + T;
+    { image seule }
+    BenchGame(99);
+    BenchH := 0; BenchHT := 0;
+    T := KTicks;
+    For N := 1 To 300 Do
+    Begin
+      GameTick; GameTick; GameTick;
+      RenderScene;
+      If N Mod 8 = 0 Then BenchBuf(LongInt(@Fb), SizeOf(Fb));
+    End;
+    T := KTicks - T - BenchHT;
+    BenchLog(Tour, 'image (x300)', T); Tot := Tot + T;
+    { simulation seule }
+    BenchGame(4321);
+    BenchH := 0; BenchHT := 0;
+    T := KTicks;
+    For N := 1 To 30000 Do GameTick;
+    T := KTicks - T;
+    BenchStr(Hist[0]); BenchStr(Hist[1]); BenchStr(Msg);
+    BenchH := (BenchH * 31 + Score) * 31 + Games;
+    BenchLog(Tour, 'simulation seule 30000 pas (' + IStr(Games) + ' parties, score ' + IStr(Score) + ')', T);
+    Tot := Tot + T;
+    Log('ANAGRAM /BENCH : tour ' + IStr(Tour) + ' : total ' + IStr(Tot) + ' ms');
+  End;
+  Log('ANAGRAM /BENCH : fin');
+End;
+
+{ ==================================================================== }
 { Menus                                                                 }
 { ==================================================================== }
 
@@ -1901,6 +2174,12 @@ BEGIN
     If S = '/AUTO' Then AutoAll := 1;
     If S = '/NOSOUND' Then SoundOn := 0;
     If S = '/TEST' Then TestMode := 1;
+    If S = '/BENCH' Then TestMode := 2;
+  End;
+  If TestMode = 2 Then
+  Begin
+    RunBench;
+    Halt(0);
   End;
   If TestMode <> 0 Then
   Begin

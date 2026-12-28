@@ -12,7 +12,7 @@
 
   Syntaxe :
 
-    BP [fichier...] [/TEST] [/NAVTEST:fichier [/TRACE[:NOM]]] [/?]
+    BP [fichier...] [/TEST] [/NAVTEST:fichier [/TRACE[:NOM]]] [/BENCH[:fichier]] [/?]
 
     fichier   sources ouverts chacun dans une fenetre d'edition
     /?        aide de la ligne de commande en texte (aussi /H, /AIDE),
@@ -28,6 +28,12 @@
               references et la duree, puis fin du programme
     /TRACE    avec /NAVTEST : modules et inclusions lus (et chaque ligne
               des fichiers dont le nom commence par NOM avec /TRACE:NOM)
+    /BENCH[:fichier]  banc d'essai de l'editeur (demande 351) : lecture,
+              ouverture, analyse du navigateur, affichage page par page,
+              curseur, frappe, annulation, recherche, remplacement, blocs,
+              enregistrement, sur le fichier donne ou sur un source de
+              20 000 lignes produit par le banc ; duree et empreinte de
+              chaque etape sur COM1, puis fin du programme (Partie 21b)
 
   Boreal Pascal reprend BP.EXE, l'EDI en mode texte de Borland Pascal 7
   (le nom, les textes et l'aide sont ceux d'OS2-Zero) ; il est derive de
@@ -299,6 +305,7 @@
     Partie 19 - Navigateur d'objets (2) : fenetres et commandes
     Partie 20 - Commandes des menus, dessin, evenements
     Partie 21 - Essais (/TEST)
+    Partie 21b - Banc d'essai (/BENCH)
     Programme principal *)
 
 Program BP;
@@ -308,6 +315,9 @@ Program BP;
   demande 1 Mo ou moins ; l'analyseur du navigateur descend dans les
   unites d'un gros projet (MonsterBook) de facon recursive }
 {$M 4194304}
+{ demande 351 : variables en registres (ESI, EDI, EBX) et lucarne d'OS2PC
+  pour tout le programme (les routines qui suivent la directive) }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 
 Uses Dos;
 
@@ -691,28 +701,28 @@ Function KTicks : LongInt; External 'DOSCALLS' Name 'GetTickCount';
 { Partie 2 - Utilitaires (chaines, memoire, fichiers)                  }
 { ==================================================================== }
 
-Procedure WrB(A, V : LongInt);
+Procedure WrB(A, V : LongInt); Register;
 Var Q : PByte;
 Begin
   Q := Pointer(A);
   Q^ := V;
 End;
 
-Function RdB(A : LongInt) : LongInt;
+Function RdB(A : LongInt) : LongInt; Register;
 Var Q : PByte;
 Begin
   Q := Pointer(A);
   RdB := Q^;
 End;
 
-Procedure WrL(A, V : LongInt);
+Procedure WrL(A, V : LongInt); Register;
 Var Q : PLong;
 Begin
   Q := Pointer(A);
   Q^ := V;
 End;
 
-Function RdL(A : LongInt) : LongInt;
+Function RdL(A : LongInt) : LongInt; Register;
 Var Q : PLong;
 Begin
   Q := Pointer(A);
@@ -732,12 +742,12 @@ Begin
   Z := LongInt(@NameZ);
 End;
 
-Function MinI(A, B : LongInt) : LongInt;
+Function MinI(A, B : LongInt) : LongInt; Register;
 Begin
   If A < B Then MinI := A Else MinI := B;
 End;
 
-Function MaxI(A, B : LongInt) : LongInt;
+Function MaxI(A, B : LongInt) : LongInt; Register;
 Begin
   If A > B Then MaxI := A Else MaxI := B;
 End;
@@ -774,7 +784,7 @@ Begin
   UpStr := S;
 End;
 
-Function LoCase(C : Char) : Char;
+Function LoCase(C : Char) : Char; Register;
 Begin
   If (C >= 'A') And (C <= 'Z') Then LoCase := Chr(Ord(C) + 32) Else LoCase := C;
 End;
@@ -894,14 +904,32 @@ Begin
   Plain := S;
 End;
 
-Function IsIdCh(C : Char) : Boolean;
+Function IsIdCh(C : Char) : Boolean; Register;
 Begin
   IsIdCh := ((C >= 'A') And (C <= 'Z')) Or ((C >= 'a') And (C <= 'z')) Or ((C >= '0') And (C <= '9')) Or (C = '_');
 End;
 
-Function IsIdStart(C : Char) : Boolean;
+Function IsIdStart(C : Char) : Boolean; Register;
 Begin
   IsIdStart := ((C >= 'A') And (C <= 'Z')) Or ((C >= 'a') And (C <= 'z')) Or (C = '_');
+End;
+
+{ tables des caracteres (demande 351) : faites au demarrage par UpCase,
+  IsIdCh et IsIdStart eux-memes, elles donnent les memes reponses sans
+  appel ; servent aux boucles de la coloration et de la recherche }
+Var
+  ChUp : Array[0..255] Of Char;
+  ChId, ChIdSt : Array[0..255] Of Boolean;
+
+Procedure InitCharTabs;
+Var K : LongInt;
+Begin
+  For K := 0 To 255 Do
+  Begin
+    ChUp[K] := UpCase(Chr(K));
+    ChId[K] := IsIdCh(Chr(K));
+    ChIdSt[K] := IsIdStart(Chr(K));
+  End;
 End;
 
 Function FileExists(N : String) : Boolean;
@@ -1142,10 +1170,22 @@ Begin
     Scr[Y * ScrW + X] := Ord(C) Or ((At And 255) Shl 8);
 End;
 
-Procedure PutS(X, Y : LongInt; S : String; At : LongInt);
-Var K : LongInt;
+{ chaine : les cellules hors de l'ecran sont sautees (comme PutC) }
+Procedure PutS(X, Y : LongInt; Const S : String; At : LongInt);
+Var K, I, N, V : LongInt;
 Begin
-  For K := 1 To Length(S) Do PutC(X + K - 1, Y, S[K], At);
+  If (Y < 0) Or (Y >= ScrH) Then Exit;
+  N := Length(S);
+  If X + N > ScrW Then N := ScrW - X;
+  K := 1;
+  If X < 0 Then K := 1 - X;
+  V := (At And 255) Shl 8;
+  I := Y * ScrW + X + K - 1;
+  While K <= N Do
+  Begin
+    Scr[I] := Ord(S[K]) Or V;
+    Inc(I); Inc(K);
+  End;
 End;
 
 { chaine avec ~ : le texte entre deux ~ prend l'attribut AH }
@@ -1182,20 +1222,44 @@ Begin
   If (K > 0) And (K < Length(S)) And ((S[K + 1] = #144) Or (S[K + 1] = #130)) Then HotOf := 'E';
 End;
 
+{ rectangle rempli : limite a l'ecran une fois, puis ecrit les cellules
+  de chaque ligne a la suite (meme resultat que PutC cellule par cellule) }
 Procedure FillR(X1, Y1, X2, Y2 : LongInt; C : Char; At : LongInt);
-Var X, Y : LongInt;
+Var X, Y, I, V : LongInt;
 Begin
+  If X1 < 0 Then X1 := 0;
+  If Y1 < 0 Then Y1 := 0;
+  If X2 > ScrW - 1 Then X2 := ScrW - 1;
+  If Y2 > ScrH - 1 Then Y2 := ScrH - 1;
+  V := Ord(C) Or ((At And 255) Shl 8);
   For Y := Y1 To Y2 Do
-    For X := X1 To X2 Do PutC(X, Y, C, At);
+  Begin
+    I := Y * ScrW + X1;
+    For X := X1 To X2 Do
+    Begin
+      Scr[I] := V;
+      Inc(I);
+    End;
+  End;
 End;
 
 Procedure AttrR(X1, Y1, X2, Y2 : LongInt; At : LongInt);
-Var X, Y : LongInt;
+Var X, Y, I, V : LongInt;
 Begin
+  If X1 < 0 Then X1 := 0;
+  If Y1 < 0 Then Y1 := 0;
+  If X2 > ScrW - 1 Then X2 := ScrW - 1;
+  If Y2 > ScrH - 1 Then Y2 := ScrH - 1;
+  V := (At And 255) Shl 8;
   For Y := Y1 To Y2 Do
+  Begin
+    I := Y * ScrW + X1;
     For X := X1 To X2 Do
-      If (X >= 0) And (X < ScrW) And (Y >= 0) And (Y < ScrH) Then
-        Scr[Y * ScrW + X] := (Scr[Y * ScrW + X] And 255) Or ((At And 255) Shl 8);
+    Begin
+      Scr[I] := (Scr[I] And 255) Or V;
+      Inc(I);
+    End;
+  End;
 End;
 
 { cadre : Dbl double trait, sinon simple }
@@ -1210,16 +1274,11 @@ Begin
   Begin
     H := #196; V := #179; TL := #218; TR := #191; BL := #192; BR := #217;
   End;
-  For X := X1 + 1 To X2 - 1 Do
-  Begin
-    PutC(X, Y1, H, At);
-    PutC(X, Y2, H, At);
-  End;
-  For Y := Y1 + 1 To Y2 - 1 Do
-  Begin
-    PutC(X1, Y, V, At);
-    PutC(X2, Y, V, At);
-  End;
+  { traits par FillR (cellules hors de l'ecran sautees, comme PutC) }
+  FillR(X1 + 1, Y1, X2 - 1, Y1, H, At);
+  FillR(X1 + 1, Y2, X2 - 1, Y2, H, At);
+  FillR(X1, Y1 + 1, X1, Y2 - 1, V, At);
+  FillR(X2, Y1 + 1, X2, Y2 - 1, V, At);
   PutC(X1, Y1, TL, At); PutC(X2, Y1, TR, At);
   PutC(X1, Y2, BL, At); PutC(X2, Y2, BR, At);
 End;
@@ -1644,14 +1703,14 @@ End;
   ligne deplace les adresses (Move gere le chevauchement). Il n'y a pas
   d'autre limite que la memoire (programme OS/2 32 bits). }
 
-Function MemAlloc(Size : LongInt) : LongInt;
+Function MemAlloc(Size : LongInt) : LongInt; Register;
 Var P : Pointer;
 Begin
   GetMem(P, Size);
   MemAlloc := LongInt(P);
 End;
 
-Procedure MemFree(A, Size : LongInt);
+Procedure MemFree(A, Size : LongInt); Register;
 Var P : Pointer;
 Begin
   If A = 0 Then Exit;
@@ -1659,7 +1718,7 @@ Begin
   FreeMem(P, Size);
 End;
 
-Function LineCap(Len : LongInt) : LongInt;
+Function LineCap(Len : LongInt) : LongInt; Register;
 Begin
   LineCap := ((Len + 1 + 15) Div 16) * 16;
 End;
@@ -1702,7 +1761,7 @@ Begin
   End;
 End;
 
-Function TxLen(Var T : TText; I : LongInt) : LongInt;
+Function TxLen(Var T : TText; I : LongInt) : LongInt; Register;
 Begin
   If (I < 0) Or (I >= T.N) Then TxLen := 0
   Else TxLen := RdB(RdL(T.A + I * 4));
@@ -1742,6 +1801,32 @@ Begin
   TxIns(T, T.N, S);
 End;
 
+{ copie de la chaine d'adresse P dans le bloc A, comme l'affectation
+  P^ := S d'OS2PC (_TPRT_PSTRASSIGN : au plus 254 caracteres, suivis
+  d'un octet nul : les comparaisons de chaines d'OS2PC lisent les
+  caracteres jusqu'a cet octet) }
+Procedure PStrCopyTo(P : PStr; A : LongInt); Register;
+Var N : LongInt;
+Begin
+  N := Ord(P^[0]);
+  If N > 254 Then N := 254;
+  WrB(A, N);
+  If N > 0 Then Move(P^[1], PByte(A + 1)^, N);
+  WrB(A + N + 1, 0);
+End;
+
+{ ajoute la chaine d'adresse P a la fin de T (comme TxAdd, sans les
+  copies d'un parametre Const String ; lecture des fichiers) }
+Procedure TxAddP(Var T : TText; P : PStr); Register;
+Var A : LongInt;
+Begin
+  TxNeed(T, T.N + 1);
+  A := MemAlloc(LineCap(Ord(P^[0])));
+  PStrCopyTo(P, A);
+  WrL(T.A + T.N * 4, A);
+  Inc(T.N);
+End;
+
 Procedure TxDel(Var T : TText; I : LongInt);
 Var A : LongInt;
 Begin
@@ -1769,7 +1854,44 @@ Var I : LongInt;
 Begin
   TxClear(Dst);
   TxNeed(Dst, Src.N);
-  For I := 0 To Src.N - 1 Do TxAdd(Dst, TxGet(Src, I));
+  For I := 0 To Src.N - 1 Do TxAddP(Dst, PStr(RdL(Src.A + I * 4)));
+End;
+
+{ nouvelle ligne : copie de la chaine d'adresse P (comme LineNew) }
+Function LineNewP(P : PStr) : LongInt; Register;
+Var A : LongInt;
+Begin
+  A := MemAlloc(LineCap(Ord(P^[0])));
+  PStrCopyTo(P, A);
+  LineNewP := A;
+End;
+
+{ ouvre Cnt places vides (a remplir par l'appelant) a partir de la
+  ligne I : un seul deplacement des adresses au lieu d'un par ligne
+  inseree (demande 351) }
+Procedure TxInsGap(Var T : TText; I, Cnt : LongInt); Register;
+Begin
+  If Cnt <= 0 Then Exit;
+  TxNeed(T, T.N + Cnt);
+  If I < T.N Then Move(PByte(T.A + I * 4)^, PByte(T.A + (I + Cnt) * 4)^, (T.N - I) * 4);
+  T.N := T.N + Cnt;
+End;
+
+{ supprime les lignes I1..I2 (liberees de I2 a I1, comme des TxDel
+  successifs) puis un seul deplacement des adresses (demande 351) }
+Procedure TxDelRange(Var T : TText; I1, I2 : LongInt); Register;
+Var I, A : LongInt;
+Begin
+  If I1 < 0 Then I1 := 0;
+  If I2 >= T.N Then I2 := T.N - 1;
+  If I2 < I1 Then Exit;
+  For I := I2 DownTo I1 Do
+  Begin
+    A := RdL(T.A + I * 4);
+    MemFree(A, LineCap(RdB(A)));
+  End;
+  If I2 < T.N - 1 Then Move(PByte(T.A + (I2 + 1) * 4)^, PByte(T.A + I1 * 4)^, (T.N - 1 - I2) * 4);
+  T.N := T.N - (I2 - I1 + 1);
 End;
 
 { ==================================================================== }
@@ -1784,14 +1906,25 @@ Begin
   DLine := TxGet(Docs[D].T, I);
 End;
 
-Function DLen(D, I : LongInt) : LongInt;
+Function DLen(D, I : LongInt) : LongInt; Register;
 Begin
   DLen := TxLen(Docs[D].T, I);
 End;
 
-Function DN(D : LongInt) : LongInt;
+Function DN(D : LongInt) : LongInt; Register;
 Begin
   DN := Docs[D].T.N;
+End;
+
+{ adresse de la ligne I du document D (lue en place, sans copie) ; une
+  chaine vide hors du texte, comme DLine (demande 351) }
+Const
+  EmptyStr : String[1] = '';
+
+Function DLineP(D, I : LongInt) : PStr; Register;
+Begin
+  If (I < 0) Or (I >= Docs[D].T.N) Then DLineP := @EmptyStr
+  Else DLineP := PStr(RdL(Docs[D].T.A + I * 4));
 End;
 
 Function PosLess(L1, C1, L2, C2 : LongInt) : Boolean;
@@ -1799,7 +1932,7 @@ Begin
   PosLess := (L1 < L2) Or ((L1 = L2) And (C1 < C2));
 End;
 
-Function UndoAt(D, I : LongInt) : PUndo;
+Function UndoAt(D, I : LongInt) : PUndo; Register;
 Begin
   UndoAt := Pointer(Docs[D].UA + I * SizeOf(TUndo));
 End;
@@ -1878,7 +2011,7 @@ Begin
 End;
 
 Procedure AdjustLines(D, AtLine, Delta : LongInt); Forward;
-Procedure SynDirty(D, L : LongInt); Forward;
+Procedure SynDirty(D, L : LongInt); Register; Forward;
 
 Procedure AdjAllIns(D, L, C, EL, EC : LongInt);
 Var K, ML, MC : LongInt;
@@ -1946,8 +2079,10 @@ Begin
     If (Length(Head) + TxLen(T, 0) > MaxLineLen) Or (TxLen(T, T.N - 1) + Length(Tail) > MaxLineLen) Then Exit;
     TxSet(Docs[D].T, L, Head + TxGet(T, 0));
     TxNeed(Docs[D].T, Docs[D].T.N + T.N);
-    For K := 1 To T.N - 2 Do TxIns(Docs[D].T, L + K, TxGet(T, K));
-    TxIns(Docs[D].T, L + T.N - 1, TxGet(T, T.N - 1) + Tail);
+    { les T.N - 1 lignes suivantes : une place ouverte d'un coup }
+    TxInsGap(Docs[D].T, L + 1, T.N - 1);
+    For K := 1 To T.N - 2 Do WrL(Docs[D].T.A + (L + K) * 4, LineNewP(PStr(RdL(T.A + K * 4))));
+    WrL(Docs[D].T.A + (L + T.N - 1) * 4, LineNew(TxGet(T, T.N - 1) + Tail));
   End;
   TextEnd(T, L, C, EL, EC);
   SynDirty(D, L);
@@ -1970,7 +2105,7 @@ Begin
   End;
   S := DLine(D, L1);
   TxAdd(T, Copy(S, C1 + 1, 255));
-  For K := L1 + 1 To L2 - 1 Do TxAdd(T, DLine(D, K));
+  For K := L1 + 1 To L2 - 1 Do TxAddP(T, DLineP(D, K));
   S := DLine(D, L2);
   TxAdd(T, Copy(S, 1, C2));
 End;
@@ -1992,7 +2127,7 @@ Begin
     S2 := Copy(DLine(D, L2), C2 + 1, 255);
     If Length(S) + Length(S2) > MaxLineLen Then Exit;
     TxSet(Docs[D].T, L1, S + S2);
-    For K := L2 DownTo L1 + 1 Do TxDel(Docs[D].T, K);
+    TxDelRange(Docs[D].T, L1 + 1, L2);
   End;
   SynDirty(D, L1);
   Inc(DocEdits[D]);
@@ -2173,12 +2308,12 @@ Begin
 End;
 
 { bloc visible et non vide ? }
-Function HasBlock(D : LongInt) : Boolean;
+Function HasBlock(D : LongInt) : Boolean; Register;
 Begin
   HasBlock := (Not Docs[D].BHidden) And PosLess(Docs[D].BBL, Docs[D].BBC, Docs[D].BEL, Docs[D].BEC);
 End;
 
-Function InBlock(D, L, C : LongInt) : Boolean;
+Function InBlock(D, L, C : LongInt) : Boolean; Register;
 Begin
   InBlock := HasBlock(D) And Not PosLess(L, C, Docs[D].BBL, Docs[D].BBC) And PosLess(L, C, Docs[D].BEL, Docs[D].BEC);
 End;
@@ -2199,7 +2334,7 @@ End;
   255 caracteres coupees) ; rend le nombre de lignes coupees, -1 en cas
   d'erreur }
 Function LoadText(N : String; Var T : TText) : LongInt;
-Var F : File; Buf : Array[0..8191] Of Byte; Got, K, Cut, R : LongInt; S : String; LastCR : Boolean;
+Var F : File; Buf : Array[0..8191] Of Byte; Got, K, Cut, R, SL, B : LongInt; S : String; LastCR : Boolean;
 Begin
   LoadText := -1;
   Assign(F, N);
@@ -2209,40 +2344,67 @@ Begin
   FileMode := 2;
   If R <> 0 Then Exit;
   TxClear(T);
-  S := ''; Cut := 0; LastCR := False;
+  { la ligne en cours est formee dans S, sa longueur dans SL (S[0] est
+    mis a jour seulement quand la ligne est ajoutee : pas de
+    concatenation caractere par caractere, demande 351) }
+  SL := 0; Cut := 0; LastCR := False;
   Repeat
     Got := 0;
     {$I-} BlockRead(F, Buf, SizeOf(Buf), Got); {$I+}
     If IOResult <> 0 Then Got := 0;
     For K := 0 To Got - 1 Do
     Begin
-      Case Buf[K] Of
-        13 :
-          Begin
-            TxAdd(T, S);
-            S := '';
-            LastCR := True;
-          End;
-        10 :
-          Begin
-            If Not LastCR Then
-            Begin
-              TxAdd(T, S);
-              S := '';
-            End;
-            LastCR := False;
-          End;
-        26 : LastCR := False;
-      Else
+      B := Buf[K];
+      If B > 26 Then
+      Begin
+        LastCR := False;
+        If SL >= MaxLineLen Then
         Begin
-          LastCR := False;
-          If Length(S) >= MaxLineLen Then
-          Begin
-            TxAdd(T, S);
-            S := '';
-            Inc(Cut);
-          End;
-          S := S + Chr(Buf[K]);
+          S[0] := Chr(SL);
+          TxAddP(T, @S);
+          SL := 0;
+          Inc(Cut);
+        End;
+        { comme S := S + Chr(...) d'OS2PC (_TPRT_PCONCAT) : une chaine
+          s'arrete a 254 caracteres, les suivants sont perdus }
+        If SL < 254 Then
+        Begin
+          Inc(SL);
+          S[SL] := Chr(B);
+        End;
+      End
+      Else If B = 13 Then
+      Begin
+        S[0] := Chr(SL);
+        TxAddP(T, @S);
+        SL := 0;
+        LastCR := True;
+      End
+      Else If B = 10 Then
+      Begin
+        If Not LastCR Then
+        Begin
+          S[0] := Chr(SL);
+          TxAddP(T, @S);
+          SL := 0;
+        End;
+        LastCR := False;
+      End
+      Else If B = 26 Then LastCR := False
+      Else
+      Begin
+        LastCR := False;
+        If SL >= MaxLineLen Then
+        Begin
+          S[0] := Chr(SL);
+          TxAddP(T, @S);
+          SL := 0;
+          Inc(Cut);
+        End;
+        If SL < 254 Then
+        Begin
+          Inc(SL);
+          S[SL] := Chr(B);
         End;
       End;
     End;
@@ -2250,13 +2412,14 @@ Begin
   Close(F);
   { derniere ligne (vide si le fichier finit par une fin de ligne :
     l'enregistrement la remet) }
-  TxAdd(T, S);
+  S[0] := Chr(SL);
+  TxAddP(T, @S);
   LoadText := Cut;
 End;
 
 { enregistrement (CR LF) ; faux en cas d'erreur }
 Function SaveText(N : String; Var T : TText) : Boolean;
-Var F : File; Buf : Array[0..8191] Of Byte; P, K, I, R : LongInt; S : String;
+Var F : File; Buf : Array[0..8191] Of Byte; P, K, I, R : LongInt; Q : PStr;
 Begin
   SaveText := False;
   Assign(F, N);
@@ -2265,8 +2428,10 @@ Begin
   P := 0;
   For I := 0 To T.N - 1 Do
   Begin
-    S := TxGet(T, I);
-    If P + Length(S) + 2 > SizeOf(Buf) Then
+    { ligne lue en place, copiee d'un bloc dans le tampon }
+    Q := PStr(RdL(T.A + I * 4));
+    K := Length(Q^);
+    If P + K + 2 > SizeOf(Buf) Then
     Begin
       {$I-} BlockWrite(F, Buf, P); {$I+}
       If IOResult <> 0 Then
@@ -2276,11 +2441,8 @@ Begin
       End;
       P := 0;
     End;
-    For K := 1 To Length(S) Do
-    Begin
-      Buf[P] := Ord(S[K]);
-      Inc(P);
-    End;
+    If K > 0 Then Move(Q^[1], Buf[P], K);
+    P := P + K;
     If I < T.N - 1 Then
     Begin
       Buf[P] := 13; Buf[P + 1] := 10;
@@ -2513,50 +2675,111 @@ Var
   StA, StCap, StValid : Array[0..MaxDoc - 1] Of LongInt;
   LAttr : Array[0..300] Of Byte;
 
-Procedure SynDirty(D, L : LongInt);
+Procedure SynDirty(D, L : LongInt); Register;
 Begin
   If L < StValid[D] Then StValid[D] := MaxI(0, L);
 End;
 
-Function IsReserved(W : String) : Boolean;
-Var K : LongInt;
+{ numero du mot reserve S[J..J+N-1] (sans egard a la casse), 0 si ce
+  n'en est pas un : les caracteres sont compares sur place (table ChUp),
+  sans former le mot (demande 351) }
+Const
+  ResASM = 2; ResEND = 13;     { ResWords[2] = 'ASM', ResWords[13] = 'END' }
+
+Var
+  { mots reserves par premiere lettre : ResHead[lettre] = premier mot,
+    ResLink[K] = mot suivant de meme premiere lettre (0 : fin) }
+  ResHead : Array[0..255] Of Byte;
+  ResLink : Array[0..NRes] Of Byte;
+
+Procedure InitResWords;
+Var K : LongInt; C : Byte;
 Begin
-  IsReserved := False;
-  W := UpStr(W);
-  For K := 1 To NRes Do
-    If ResWords[K] = W Then
+  FillChar(ResHead, SizeOf(ResHead), 0);
+  For K := NRes DownTo 1 Do
+  Begin
+    C := Ord(ResWords[K][1]);
+    ResLink[K] := ResHead[C];
+    ResHead[C] := K;
+  End;
+End;
+
+Function ResIndex(S : PStr; J, N : LongInt) : LongInt; Register;
+Var K, I : LongInt;
+Begin
+  ResIndex := 0;
+  If (N < 2) Or (N > 14) Then Exit;
+  K := ResHead[Ord(ChUp[Ord(S^[J])])];
+  While K <> 0 Do
+  Begin
+    If Ord(ResWords[K][0]) = N Then
     Begin
-      IsReserved := True;
-      Exit;
+      I := 2;
+      While (I <= N) And (ChUp[Ord(S^[J + I - 1])] = ResWords[K][I]) Do Inc(I);
+      If I > N Then
+      Begin
+        ResIndex := K;
+        Exit;
+      End;
     End;
+    K := ResLink[K];
+  End;
+End;
+
+Function IsReserved(W : String) : Boolean;
+Begin
+  IsReserved := ResIndex(@W, 1, Length(W)) > 0;
 End;
 
 (* coloration d'une ligne : LAttr[1..Length(S)] ; St : etat au debut puis a
    la fin (0 normal, 1 commentaire entre accolades, 2 commentaire entre
    parentheses-etoiles, 4 directive ; bit 8 : bloc asm) *)
-Procedure ColorLine(Const S : String; Var St : LongInt);
-Var K, J, Cm, AsmF, A : LongInt; W : String;
+{ S : adresse de la ligne (lue en place : un parametre Const String est
+  recopie par OS2PC a l'entree de la routine, demande 351) }
+Procedure ColorLineP(S : PStr; Var St : LongInt); Register;
+Var K, J, N, Cm, AsmF, A, R : LongInt; C : Char;
 Begin
   Cm := St And 255; AsmF := St And 256;
+  N := Ord(S^[0]);
   K := 1;
-  While K <= Length(S) Do
+  While K <= N Do
   Begin
+    C := S^[K];
     If Cm = 1 Then
     Begin
-      LAttr[K] := Pal[clSynComment];
-      If S[K] = '}' Then Cm := 0;
-      Inc(K);
+      { commentaire : jusqu'a l'accolade fermante }
+      A := Pal[clSynComment];
+      While (K <= N) And (S^[K] <> '}') Do
+      Begin
+        LAttr[K] := A;
+        Inc(K);
+      End;
+      If K <= N Then
+      Begin
+        LAttr[K] := A;
+        Cm := 0;
+        Inc(K);
+      End;
     End
     Else If Cm = 4 Then
     Begin
-      LAttr[K] := Pal[clSynDirective];
-      If S[K] = '}' Then Cm := 0;
-      Inc(K);
+      A := Pal[clSynDirective];
+      While (K <= N) And (S^[K] <> '}') Do
+      Begin
+        LAttr[K] := A;
+        Inc(K);
+      End;
+      If K <= N Then
+      Begin
+        LAttr[K] := A;
+        Cm := 0;
+        Inc(K);
+      End;
     End
     Else If Cm = 2 Then
     Begin
       LAttr[K] := Pal[clSynComment];
-      If (S[K] = '*') And (K < Length(S)) And (S[K + 1] = ')') Then
+      If (C = '*') And (K < N) And (S^[K + 1] = ')') Then
       Begin
         LAttr[K + 1] := Pal[clSynComment];
         Cm := 0;
@@ -2564,9 +2787,9 @@ Begin
       End;
       Inc(K);
     End
-    Else If S[K] = '{' Then
+    Else If C = '{' Then
     Begin
-      If (K < Length(S)) And (S[K + 1] = '$') Then
+      If (K < N) And (S^[K + 1] = '$') Then
       Begin
         Cm := 4;
         LAttr[K] := Pal[clSynDirective];
@@ -2578,64 +2801,63 @@ Begin
       End;
       Inc(K);
     End
-    Else If (S[K] = '(') And (K < Length(S)) And (S[K + 1] = '*') Then
+    Else If (C = '(') And (K < N) And (S^[K + 1] = '*') Then
     Begin
       Cm := 2;
       LAttr[K] := Pal[clSynComment]; LAttr[K + 1] := Pal[clSynComment];
       K := K + 2;
     End
-    Else If (S[K] = '/') And (K < Length(S)) And (S[K + 1] = '/') Then
+    Else If (C = '/') And (K < N) And (S^[K + 1] = '/') Then
     Begin
-      For J := K To Length(S) Do LAttr[J] := Pal[clSynComment];
-      K := Length(S) + 1;
+      A := Pal[clSynComment];
+      For J := K To N Do LAttr[J] := A;
+      K := N + 1;
     End
-    Else If (S[K] = '''') Or (S[K] = '#') And (AsmF = 0) Then
+    Else If (C = '''') Or (C = '#') And (AsmF = 0) Then
     Begin
-      If S[K] = '#' Then
+      A := Pal[clSynString];
+      If C = '#' Then
       Begin
-        LAttr[K] := Pal[clSynString];
+        LAttr[K] := A;
         Inc(K);
-        If (K <= Length(S)) And (S[K] = '$') Then
+        If (K <= N) And (S^[K] = '$') Then
         Begin
-          LAttr[K] := Pal[clSynString];
+          LAttr[K] := A;
           Inc(K);
         End;
-        While (K <= Length(S)) And IsIdCh(S[K]) Do
+        While (K <= N) And ChId[Ord(S^[K])] Do
         Begin
-          LAttr[K] := Pal[clSynString];
+          LAttr[K] := A;
           Inc(K);
         End;
       End
       Else
       Begin
-        LAttr[K] := Pal[clSynString];
+        LAttr[K] := A;
         Inc(K);
-        While (K <= Length(S)) And (S[K] <> '''') Do
+        While (K <= N) And (S^[K] <> '''') Do
         Begin
-          LAttr[K] := Pal[clSynString];
+          LAttr[K] := A;
           Inc(K);
         End;
-        If K <= Length(S) Then
+        If K <= N Then
         Begin
-          LAttr[K] := Pal[clSynString];
+          LAttr[K] := A;
           Inc(K);
         End;
       End;
     End
-    Else If IsIdStart(S[K]) Then
+    Else If ChIdSt[Ord(C)] Then
     Begin
+      { identificateur : mot reserve cherche sur place (ResIndex) }
       J := K;
-      W := '';
-      While (K <= Length(S)) And IsIdCh(S[K]) Do
-      Begin
-        W := W + UpCase(S[K]);
-        Inc(K);
-      End;
-      If IsReserved(W) Then
+      While (K <= N) And ChId[Ord(S^[K])] Do Inc(K);
+      R := ResIndex(S, J, K - J);
+      If R > 0 Then
       Begin
         A := Pal[clSynReserved];
-        If W = 'ASM' Then AsmF := 256
-        Else If (W = 'END') And (AsmF <> 0) Then AsmF := 0;
+        If R = ResASM Then AsmF := 256
+        Else If (R = ResEND) And (AsmF <> 0) Then AsmF := 0;
       End
       Else If AsmF <> 0 Then A := Pal[clSynAsm]
       Else A := Pal[clSynIdent];
@@ -2645,26 +2867,32 @@ Begin
         Inc(J);
       End;
     End
-    Else If ((S[K] >= '0') And (S[K] <= '9')) Or ((S[K] = '$') And (AsmF = 0)) Then
+    Else If ((C >= '0') And (C <= '9')) Or ((C = '$') And (AsmF = 0)) Then
     Begin
-      LAttr[K] := Pal[clSynNumber];
+      A := Pal[clSynNumber];
+      LAttr[K] := A;
       Inc(K);
-      While (K <= Length(S)) And (IsIdCh(S[K]) Or (S[K] = '.')) Do
+      While (K <= N) And (ChId[Ord(S^[K])] Or (S^[K] = '.')) Do
       Begin
-        If (S[K] = '.') And (K < Length(S)) And (S[K + 1] = '.') Then Break;
-        LAttr[K] := Pal[clSynNumber];
+        If (S^[K] = '.') And (K < N) And (S^[K + 1] = '.') Then Break;
+        LAttr[K] := A;
         Inc(K);
       End;
     End
     Else
     Begin
-      If S[K] = ' ' Then LAttr[K] := Pal[clEdText]
+      If C = ' ' Then LAttr[K] := Pal[clEdText]
       Else If AsmF <> 0 Then LAttr[K] := Pal[clSynAsm]
       Else LAttr[K] := Pal[clSynSymbol];
       Inc(K);
     End;
   End;
   St := Cm Or AsmF;
+End;
+
+Procedure ColorLine(Const S : String; Var St : LongInt);
+Begin
+  ColorLineP(@S, St);
 End;
 
 { etat de coloration au debut de la ligne L (cache par document) }
@@ -2697,7 +2925,8 @@ Begin
   While I <= L Do
   Begin
     St := RdB(StA[D] + (I - 1) * 2) Or (RdB(StA[D] + (I - 1) * 2 + 1) Shl 8);
-    ColorLine(DLine(D, I - 1), St);
+    { la ligne est lue en place (sans copie) ; au-dela du texte : '' }
+    ColorLineP(DLineP(D, I - 1), St);
     WrB(StA[D] + I * 2, St And 255); WrB(StA[D] + I * 2 + 1, St Shr 8);
     Inc(I);
   End;
@@ -2705,10 +2934,17 @@ Begin
   SynStateAt := RdB(StA[D] + L * 2) Or (RdB(StA[D] + L * 2 + 1) Shl 8);
 End;
 
-Function HiExtOk(D : LongInt) : Boolean;
+{ HiExtOk est appele a chaque dessin d'une fenetre d'edition : la
+  reponse pour le dernier nom et la derniere liste d'extensions est
+  gardee (demande 351) }
+Var
+  HiCacheName, HiCacheExt : String;
+  HiCacheOk, HiCacheRes : Boolean;
+
+Function HiExtOk0(D : LongInt) : Boolean;
 Var E, M, P : String;
 Begin
-  HiExtOk := True;
+  HiExtOk0 := True;
   If Docs[D].FileName = '' Then Exit;
   E := ExtOf(Docs[D].FileName);
   M := UpStr(OptHiExt) + ';';
@@ -2720,10 +2956,22 @@ Begin
     If P <> '' Then
       If WildMatch(P, NameOf(Docs[D].FileName)) Then Exit;
   End;
-  HiExtOk := False;
+  HiExtOk0 := False;
 End;
 
-Function IsBreakLine(D, L : LongInt) : Boolean;
+Function HiExtOk(D : LongInt) : Boolean;
+Begin
+  If Not (HiCacheOk And (HiCacheName = Docs[D].FileName) And (HiCacheExt = OptHiExt)) Then
+  Begin
+    HiCacheRes := HiExtOk0(D);
+    HiCacheName := Docs[D].FileName;
+    HiCacheExt := OptHiExt;
+    HiCacheOk := True;
+  End;
+  HiExtOk := HiCacheRes;
+End;
+
+Function IsBreakLine(D, L : LongInt) : Boolean; Register;
 Var K : LongInt;
 Begin
   IsBreakLine := False;
@@ -2753,7 +3001,7 @@ Begin
   If Y2 - Y1 < 2 Then Exit;
   PutC(X, Y1, #30, At);
   PutC(X, Y2, #31, At);
-  For Y := Y1 + 1 To Y2 - 1 Do PutC(X, Y, #177, At);
+  FillR(X, Y1 + 1, X, Y2 - 1, #177, At);
   If Total <= 1 Then T := 0 Else T := (Pos * (Y2 - Y1 - 2)) Div (Total - 1);
   If T > Y2 - Y1 - 2 Then T := Y2 - Y1 - 2;
   If T < 0 Then T := 0;
@@ -2766,7 +3014,7 @@ Begin
   If X2 - X1 < 2 Then Exit;
   PutC(X1, Y, #17, At);
   PutC(X2, Y, #16, At);
-  For X := X1 + 1 To X2 - 1 Do PutC(X, Y, #177, At);
+  FillR(X1 + 1, Y, X2 - 1, Y, #177, At);
   If Total <= 1 Then T := 0 Else T := (Pos * (X2 - X1 - 2)) Div (Total - 1);
   If T > X2 - X1 - 2 Then T := X2 - X1 - 2;
   If T < 0 Then T := 0;
@@ -2798,58 +3046,95 @@ Begin
   End;
 End;
 
+{ texte de la fenetre d'edition W (document D) : routine a part, sans
+  chaine, pour que ses variables restent dans les registres (demande
+  351) ; meme dessin que l'ancienne boucle de DrawEditWin, cellule par
+  cellule }
+Procedure DrawEditText(W, D : LongInt; Syn, Blk : Boolean);
+Var X1, Y1, X2, L, Y, X, K, St, Col, A, BL1, BC1, BL2, BC2, Lines : LongInt;
+    NL, N, I, C, SY, XA, XB, B0, B1, LineOv, TxtA, BlkA, LeftC : LongInt;
+    P : PStr;
+Begin
+  X1 := Wins[W].X1; Y1 := Wins[W].Y1; X2 := Wins[W].X2;
+  Lines := Wins[W].Y2 - Y1 - 1;
+  BL1 := Docs[D].BBL; BC1 := Docs[D].BBC; BL2 := Docs[D].BEL; BC2 := Docs[D].BEC;
+  If Syn Then St := SynStateAt(D, Docs[D].TopL) Else St := 0;
+  NL := DN(D);
+  TxtA := Pal[clEdText];
+  BlkA := Pal[clEdBlock];
+  LeftC := Docs[D].LeftC;
+  { colonnes de la fenetre visibles a l'ecran (les autres cellules sont
+    sautees, comme par PutC) }
+  XA := 0; XB := X2 - X1 - 2;
+  If X1 + 1 + XA < 0 Then XA := -(X1 + 1);
+  If X1 + 1 + XB > ScrW - 1 Then XB := ScrW - 1 - (X1 + 1);
+  P := Nil;
+  For Y := 0 To Lines - 1 Do
+  Begin
+    L := Docs[D].TopL + Y;
+    N := 0;
+    LineOv := -1;
+    B0 := 0; B1 := 0;
+    If L < NL Then
+    Begin
+      { la ligne est lue en place (sans copie) }
+      P := PStr(RdL(Docs[D].T.A + L * 4));
+      N := Ord(P^[0]);
+      If Syn Then ColorLineP(P, St)
+      Else For K := 1 To N Do LAttr[K] := TxtA;
+      { couleur de toute la ligne (erreur, point d'arret) ou colonnes du
+        bloc [B0, B1[ : une fois par ligne au lieu de chaque cellule }
+      If L = Docs[D].ErrLine Then LineOv := Pal[clEdError]
+      Else If IsBreakLine(D, L) Then LineOv := Pal[clEdBreak]
+      Else If Blk And (L >= BL1) And (L <= BL2) Then
+      Begin
+        If L = BL1 Then B0 := BC1;
+        If L = BL2 Then B1 := BC2 Else B1 := $7FFFFFFF;
+      End;
+    End;
+    SY := Y1 + 1 + Y;
+    If (SY >= 0) And (SY < ScrH) Then
+    Begin
+      I := SY * ScrW + X1 + 1 + XA;
+      Col := LeftC + XA;
+      For X := XA To XB Do
+      Begin
+        If Col < N Then
+        Begin
+          A := LAttr[Col + 1];
+          C := Ord(P^[Col + 1]);
+          If C = 9 Then C := 32;
+        End
+        Else
+        Begin
+          A := TxtA;
+          C := 32;
+        End;
+        If LineOv >= 0 Then A := LineOv
+        Else If (Col >= B0) And (Col < B1) Then A := BlkA;
+        Scr[I] := C Or ((A And 255) Shl 8);
+        Inc(I); Inc(Col);
+      End;
+    End;
+  End;
+End;
+
 Procedure DrawEditWin(W : LongInt; Act : Boolean);
-Var X1, Y1, X2, Y2, D, L, Y, X, K, St, Col, A, BL1, BC1, BL2, BC2, Lines : LongInt;
-    S, P : String; Syn, Blk : Boolean;
+Var X1, Y1, X2, Y2, D, A : LongInt;
+    T : String; Syn, Blk : Boolean;
 Begin
   X1 := Wins[W].X1; Y1 := Wins[W].Y1; X2 := Wins[W].X2; Y2 := Wins[W].Y2;
   D := Wins[W].Doc;
   WinFrame(W, Act, Pal[clEdFrame], Pal[clEdFrameAct], Pal[clEdIcons], DocTitle(D));
-  Lines := Y2 - Y1 - 1;
   Syn := OptSyntax And HiExtOk(D) And (D <> 0);
   Blk := HasBlock(D);
-  BL1 := Docs[D].BBL; BC1 := Docs[D].BBC; BL2 := Docs[D].BEL; BC2 := Docs[D].BEC;
-  If Syn Then St := SynStateAt(D, Docs[D].TopL) Else St := 0;
-  For Y := 0 To Lines - 1 Do
-  Begin
-    L := Docs[D].TopL + Y;
-    If L < DN(D) Then
-    Begin
-      S := DLine(D, L);
-      If Syn Then ColorLine(S, St)
-      Else For K := 1 To Length(S) Do LAttr[K] := Pal[clEdText];
-    End
-    Else S := '';
-    For X := 0 To X2 - X1 - 2 Do
-    Begin
-      Col := Docs[D].LeftC + X;
-      If Col < Length(S) Then
-      Begin
-        A := LAttr[Col + 1];
-        If S[Col + 1] = #9 Then PutC(X1 + 1 + X, Y1 + 1 + Y, ' ', A)
-        Else PutC(X1 + 1 + X, Y1 + 1 + Y, S[Col + 1], A);
-      End
-      Else
-      Begin
-        A := Pal[clEdText];
-        PutC(X1 + 1 + X, Y1 + 1 + Y, ' ', A);
-      End;
-      If L < DN(D) Then
-      Begin
-        If L = Docs[D].ErrLine Then A := Pal[clEdError]
-        Else If IsBreakLine(D, L) Then A := Pal[clEdBreak]
-        Else If Blk And InBlock(D, L, Col) Then A := Pal[clEdBlock]
-        Else A := -1;
-        If A >= 0 Then AttrR(X1 + 1 + X, Y1 + 1 + Y, X1 + 1 + X, Y1 + 1 + Y, A);
-      End;
-    End;
-  End;
+  DrawEditText(W, D, Syn, Blk);
   { bas du cadre : modification, ligne:colonne ; ascenseurs }
   If Docs[D].Modified Then PutC(X1 + 2, Y2, '*', Pal[clEdFrameAct])
   Else If Not Act Then PutC(X1 + 2, Y2, #196, Pal[clEdFrame]);
-  P := ' ' + IStr(Docs[D].CL + 1) + ':' + IStr(Docs[D].CC + 1) + ' ';
+  T := ' ' + IStr(Docs[D].CL + 1) + ':' + IStr(Docs[D].CC + 1) + ' ';
   If Act Then A := Pal[clEdFrameAct] Else A := Pal[clEdFrame];
-  If X2 - X1 > 20 Then PutS(X1 + 9 - Length(P) Div 2, Y2, P, A);
+  If X2 - X1 > 20 Then PutS(X1 + 9 - Length(T) Div 2, Y2, T, A);
   If Act Then
   Begin
     VScroll(X2, Y1 + 1, Y2 - 1, Docs[D].CL, DN(D), Pal[clEdScroll]);
@@ -4925,7 +5210,7 @@ Begin
   RxCompile := True;
 End;
 
-Function RxOne(T, P : LongInt) : Boolean;
+Function RxOne(T, P : LongInt) : Boolean; Register;
 Var C : Char;
 Begin
   RxOne := False;
@@ -4940,7 +5225,7 @@ End;
 
 { correspondance des jetons T.. a partir de la position P ; rend la
   position qui suit la correspondance, 0 si aucune }
-Function RxHere(T, P : LongInt) : LongInt;
+Function RxHere(T, P : LongInt) : LongInt; Register;
 Var Q, R, Mn : LongInt;
 Begin
   RxHere := 0;
@@ -5004,22 +5289,32 @@ End;
 
 { recherche simple (ou expression) dans une ligne a partir de From ;
   respecte les options (casse, mots entiers) }
-Function FindInLine(Const S : String; From : LongInt; Var Len : LongInt) : LongInt;
-Var P, K : LongInt; U, F : String; Ok : Boolean;
+Var
+  FPat : String;               { texte cherche (majuscules sans la casse) }
+
+Procedure FindPrep;
+Begin
+  If FindCase Then FPat := FindStr Else FPat := UpStr(FindStr);
+End;
+
+{ S : adresse de la ligne (lue en place, sans la copie d'un parametre
+  Const String) ; FindPrep doit avoir ete appele (SearchDoc) }
+Function FindInLine(S : PStr; From : LongInt; Var Len : LongInt) : LongInt; Register;
+Var P, K, N : LongInt; F1 : Char; Ok : Boolean;
 Begin
   FindInLine := 0;
   If FindRegex Then
   Begin
     P := From;
-    While P <= Length(S) + 1 Do
+    While P <= Ord(S^[0]) + 1 Do
     Begin
-      K := RxFind(S, P, Len);
+      K := RxFind(S^, P, Len);
       If K = 0 Then Exit;
       Ok := True;
       If FindWhole Then
       Begin
-        If (K > 1) And IsIdCh(S[K - 1]) Then Ok := False;
-        If (K + Len <= Length(S)) And IsIdCh(S[K + Len]) Then Ok := False;
+        If (K > 1) And IsIdCh(S^[K - 1]) Then Ok := False;
+        If (K + Len <= Ord(S^[0])) And IsIdCh(S^[K + Len]) Then Ok := False;
       End;
       If Ok And ((Len > 0) Or (RxN > 0)) Then
       Begin
@@ -5030,26 +5325,39 @@ Begin
     End;
     Exit;
   End;
-  If FindStr = '' Then Exit;
-  If FindCase Then
-  Begin
-    U := S; F := FindStr;
-  End
-  Else
-  Begin
-    U := UpStr(S); F := UpStr(FindStr);
-  End;
-  Len := Length(F);
+  If Ord(FindStr[0]) = 0 Then Exit;
+  { comparaison sur place : FPat (FindStr, en majuscules sans la casse)
+    est prepare par FindPrep ; sans la casse, chaque caractere de la
+    ligne passe par la table ChUp (= UpCase), au lieu de copier la ligne
+    en majuscules (UpStr) a chaque appel (demande 351) }
+  Len := Ord(FPat[0]);
+  N := Ord(S^[0]);
+  F1 := FPat[1];
   P := From;
-  While P + Len - 1 <= Length(U) Do
+  While P + Len - 1 <= N Do
   Begin
-    If (U[P] = F[1]) And (Copy(U, P, Len) = F) Then
+    If FindCase Then Ok := S^[P] = F1 Else Ok := ChUp[Ord(S^[P])] = F1;
+    If Ok Then
     Begin
-      Ok := True;
-      If FindWhole Then
+      K := 2;
+      If FindCase Then
+        While (K <= Len) And (S^[P + K - 1] = FPat[K]) Do Inc(K)
+      Else
+        While (K <= Len) And (ChUp[Ord(S^[P + K - 1])] = FPat[K]) Do Inc(K);
+      Ok := K > Len;
+      If Ok And FindWhole Then
       Begin
-        If (P > 1) And IsIdCh(U[P - 1]) Then Ok := False;
-        If (P + Len <= Length(U)) And IsIdCh(U[P + Len]) Then Ok := False;
+        { comme avant : caracteres de la ligne en majuscules sans la casse }
+        If FindCase Then
+        Begin
+          If (P > 1) And ChId[Ord(S^[P - 1])] Then Ok := False;
+          If (P + Len <= N) And ChId[Ord(S^[P + Len])] Then Ok := False;
+        End
+        Else
+        Begin
+          If (P > 1) And ChId[Ord(ChUp[Ord(S^[P - 1])])] Then Ok := False;
+          If (P + Len <= N) And ChId[Ord(ChUp[Ord(S^[P + Len])])] Then Ok := False;
+        End;
       End;
       If Ok Then
       Begin
@@ -5065,9 +5373,10 @@ End;
   correspondance qui commence avant (L, C). Bornes : la portee. Rend vrai
   et (FL, FC, FLen) si trouve. }
 Function SearchDoc(D, L, C : LongInt; Back : Boolean; Var FL, FC, FLen : LongInt) : Boolean;
-Var SL, SC, EL, EC, I, P, Len, Best, BestLen, From : LongInt; S : String;
+Var SL, SC, EL, EC, I, P, Len, Best, BestLen, From : LongInt; S : String; Q : PStr;
 Begin
   SearchDoc := False;
+  FindPrep;
   If FindBlock And HasBlock(D) Then
   Begin
     SL := Docs[D].BBL; SC := Docs[D].BBC; EL := Docs[D].BEL; EC := Docs[D].BEC;
@@ -5085,11 +5394,16 @@ Begin
     I := L;
     While I <= EL Do
     Begin
-      S := DLine(D, I);
-      If I = EL Then S := Copy(S, 1, EC);
+      { ligne lue en place ; copiee seulement si la portee la coupe }
+      Q := DLineP(D, I);
+      If (I = EL) And (EC < Length(Q^)) Then
+      Begin
+        S := Copy(Q^, 1, EC);
+        Q := @S;
+      End;
       If I = L Then From := C + 1 Else From := 1;
       If (I = SL) And (From < SC + 1) Then From := SC + 1;
-      P := FindInLine(S, From, Len);
+      P := FindInLine(Q, From, Len);
       If P > 0 Then
       Begin
         FL := I; FC := P - 1; FLen := Len;
@@ -5108,12 +5422,16 @@ Begin
     I := L;
     While I >= SL Do
     Begin
-      S := DLine(D, I);
-      If I = EL Then S := Copy(S, 1, EC);
+      Q := DLineP(D, I);
+      If (I = EL) And (EC < Length(Q^)) Then
+      Begin
+        S := Copy(Q^, 1, EC);
+        Q := @S;
+      End;
       If (I = SL) Then From := SC + 1 Else From := 1;
       Best := 0; BestLen := 0;
       Repeat
-        P := FindInLine(S, From, Len);
+        P := FindInLine(Q, From, Len);
         If (P > 0) And ((I <> L) Or (P - 1 < C)) Then
         Begin
           Best := P; BestLen := Len;
@@ -5297,12 +5615,12 @@ Var
 
 Procedure ShowHelpWord(W : String); Forward;
 
-Function EdRows(W : LongInt) : LongInt;
+Function EdRows(W : LongInt) : LongInt; Register;
 Begin
   EdRows := MaxI(1, Wins[W].Y2 - Wins[W].Y1 - 1);
 End;
 
-Function EdCols(W : LongInt) : LongInt;
+Function EdCols(W : LongInt) : LongInt; Register;
 Begin
   EdCols := MaxI(1, Wins[W].X2 - Wins[W].X1 - 1);
 End;
@@ -5334,6 +5652,19 @@ Begin
   D := Wins[W].Doc;
   Docs[D].TopL := MaxI(0, Docs[D].CL - EdRows(W) Div 2);
   TrackCursor(W);
+End;
+
+Function HasTab(S : PStr) : Boolean; Register;
+Var K, N : LongInt;
+Begin
+  HasTab := False;
+  N := Ord(S^[0]);
+  For K := 1 To N Do
+    If S^[K] = #9 Then
+    Begin
+      HasTab := True;
+      Exit;
+    End;
 End;
 
 Function ExpandTabs(Const S : String; TS : LongInt) : String;
@@ -5414,7 +5745,7 @@ Begin
   End;
 End;
 
-Procedure GotoPos(D, L, C : LongInt);
+Procedure GotoPos(D, L, C : LongInt); Register;
 Begin
   Docs[D].LastPosL := Docs[D].CL; Docs[D].LastPosC := Docs[D].CC;
   Docs[D].CL := MaxI(0, MinI(L, DN(D) - 1));
@@ -6075,8 +6406,10 @@ Begin
     End;
     TxClear(Docs[D].T);
     Docs[D].T := T;
+    { tabulations : la ligne est examinee en place, copiee seulement si
+      elle en contient }
     For K := 0 To DN(D) - 1 Do
-      If Pos(#9, DLine(D, K)) > 0 Then TxSet(Docs[D].T, K, ExpandTabs(DLine(D, K), OptTabSize));
+      If HasTab(PStr(RdL(Docs[D].T.A + K * 4))) Then TxSet(Docs[D].T, K, ExpandTabs(DLine(D, K), OptTabSize));
   End;
   { la fenetre NONAME vide prend la place }
   If (AW >= 0) And (Wins[AW].Kind = wkEdit) And IsBlankDoc(Wins[AW].Doc) Then
@@ -11568,12 +11901,12 @@ End;
 { Partie 17 - Options et configuration                                 }
 { ==================================================================== }
 
-Function Bit(B : Boolean; N : LongInt) : LongInt;
+Function Bit(B : Boolean; N : LongInt) : LongInt; Register;
 Begin
   If B Then Bit := 1 Shl N Else Bit := 0;
 End;
 
-Function HasBit(V, N : LongInt) : Boolean;
+Function HasBit(V, N : LongInt) : Boolean; Register;
 Begin
   HasBit := (V And (1 Shl N)) <> 0;
 End;
@@ -13236,7 +13569,7 @@ Begin
 End;
 
 { au moins N bits (16 au plus) dans FlBit ; zeros apres la fin }
-Procedure FlNeed(N : LongInt);
+Procedure FlNeed(N : LongInt); Register;
 Begin
   While FlBitN < N Do
   Begin
@@ -13247,7 +13580,7 @@ Begin
   End;
 End;
 
-Function FlBits(N : LongInt) : LongInt;
+Function FlBits(N : LongInt) : LongInt; Register;
 Begin
   If N = 0 Then
   Begin
@@ -14694,17 +15027,17 @@ Begin
   BAllocCh := A;
 End;
 
-Function BSym(I : LongInt) : PBSym;
+Function BSym(I : LongInt) : PBSym; Register;
 Begin
   BSym := Pointer(BSymCh[I Shr BrChSh] + (I And BrChMask) * SizeOf(TBSym));
 End;
 
-Function BRef(I : LongInt) : PBRef;
+Function BRef(I : LongInt) : PBRef; Register;
 Begin
   BRef := Pointer(BRefCh[I Shr BrChSh] + (I And BrChMask) * SizeOf(TBRef));
 End;
 
-Function BName(I : LongInt) : PBName;
+Function BName(I : LongInt) : PBName; Register;
 Begin
   BName := Pointer(BNmCh[I Shr BrChSh] + (I And BrChMask) * SizeOf(TBName));
 End;
@@ -14809,12 +15142,12 @@ End;
 
 { ---- symboles ---- }
 
-Function SyBucket(Scope, Nm : LongInt) : LongInt;
+Function SyBucket(Scope, Nm : LongInt) : LongInt; Register;
 Begin
   SyBucket := BSyHash + (((Nm * 31) + (Scope * 131)) And (SyHashN - 1)) * SizeOf(LongInt);
 End;
 
-Function SyFind(Scope, Nm : LongInt) : LongInt;
+Function SyFind(Scope, Nm : LongInt) : LongInt; Register;
 Var I : LongInt; P : PBSym;
 Begin
   SyFind := 0;
@@ -14906,24 +15239,24 @@ Begin
   Inc(P^.RefCnt);
 End;
 
-Function IsTypeKind(K : LongInt) : Boolean;
+Function IsTypeKind(K : LongInt) : Boolean; Register;
 Begin
   IsTypeKind := (K = skType) Or (K = skRecord) Or (K = skObject) Or (K = skClass);
 End;
 
-Function IsRoutineKind(K : LongInt) : Boolean;
+Function IsRoutineKind(K : LongInt) : Boolean; Register;
 Begin
   IsRoutineKind := (K >= skProc) And (K <= skDtor);
 End;
 
-Function IsModuleKind(K : LongInt) : Boolean;
+Function IsModuleKind(K : LongInt) : Boolean; Register;
 Begin
   IsModuleKind := (K = skProgram) Or (K = skUnit) Or (K = skLibrary);
 End;
 
 { enregistrement, objet ou classe d'un type (suit les alias, les
   pointeurs et les tableaux) ; 0 si aucun }
-Function RecOf(T : LongInt) : LongInt;
+Function RecOf(T : LongInt) : LongInt; Register;
 Var N, X : LongInt; P : PBSym;
 Begin
   RecOf := 0;
@@ -14951,7 +15284,7 @@ Begin
 End;
 
 { ancetre d'un objet ou d'une classe }
-Function AncOf(O : LongInt) : LongInt;
+Function AncOf(O : LongInt) : LongInt; Register;
 Begin
   AncOf := 0;
   O := RecOf(O);
@@ -14960,7 +15293,7 @@ Begin
 End;
 
 { membre Nm d'un type (champs, methodes, puis ceux des ancetres) }
-Function MemberLookup(T, Nm : LongInt) : LongInt;
+Function MemberLookup(T, Nm : LongInt) : LongInt; Register;
 Var R, S, N : LongInt;
 Begin
   MemberLookup := 0;
@@ -14980,7 +15313,7 @@ Begin
 End;
 
 { type d'une operande (pour A.B, A^.B, A[I].B, F(X).B) }
-Function TypeOfSym(S : LongInt) : LongInt;
+Function TypeOfSym(S : LongInt) : LongInt; Register;
 Var P : PBSym;
 Begin
   TypeOfSym := 0;
@@ -15214,7 +15547,7 @@ Begin
 End;
 
 { mots reserves seulement en mode Delphi / ObjFPC (directive $MODE) }
-Function DelphiOnlyKw(K : LongInt) : Boolean;
+Function DelphiOnlyKw(K : LongInt) : Boolean; Register;
 Begin
   DelphiOnlyKw := (K = kwCLASS) Or (K = kwEXCEPT) Or (K = kwFINALIZATION) Or (K = kwFINALLY) Or
                   (K = kwINITIALIZATION) Or (K = kwPROPERTY) Or (K = kwRAISE) Or
@@ -15735,7 +16068,7 @@ Begin
   IsSym := (Lx.Tk.K = tkSym) And (Lx.Tk.S = S);
 End;
 
-Function IsKw(K : LongInt) : Boolean;
+Function IsKw(K : LongInt) : Boolean; Register;
 Begin
   IsKw := (Lx.Tk.K = tkKw) And (Lx.Tk.Kw = K);
 End;
@@ -15838,7 +16171,7 @@ Begin
   Next;
 End;
 
-Function ExprKw(K : LongInt) : Boolean;
+Function ExprKw(K : LongInt) : Boolean; Register;
 Begin
   ExprKw := (K = kwAND) Or (K = kwOR) Or (K = kwNOT) Or (K = kwDIV) Or (K = kwMOD) Or
             (K = kwSHL) Or (K = kwSHR) Or (K = kwXOR) Or (K = kwIN) Or (K = kwNIL) Or
@@ -21885,6 +22218,323 @@ Begin
   Log('=== BP TEST : ' + IStr(TestOk) + ' reussi(s), ' + IStr(TestBad) + ' echec(s) ===');
 End;
 
+{ le banc lui-meme (empreintes, source produit) est compile sans
+  optimisation : son propre cout reste le meme d'une version a l'autre }
+{$OPTIMIZATION OFF}
+
+{ ==================================================================== }
+{ Partie 21b - Banc d'essai (/BENCH, demande 351)                      }
+{ ==================================================================== }
+{ BP /BENCH[:fichier] : mesures de l'editeur sans ecran, resultats sur
+  COM1, puis fin du programme. Sans fichier, un source Pascal de plus de
+  20 000 lignes est produit (BenchGen : routines, commentaires, chaines,
+  nombres, blocs asm) et ecrit dans le repertoire temporaire. Chaque
+  etape donne sa duree (temps de GetTickCount) et une empreinte de ses
+  resultats (FNV-1a) : texte du document, ecrans dessines par DrawAll
+  (cellules et curseur), positions trouvees. Les touches passent par
+  HandleKey puis DrawAll, comme dans la boucle principale (seul Flush,
+  l'ecriture des cellules changees par VioWrtCellStr, est saute en mode
+  d'essai). Deux versions du programme qui donnent les memes empreintes
+  ont le meme comportement sur ces etapes. }
+
+Var
+  BnT0, BnTotal : LongInt;
+  BnSrcFile : String;
+
+Function BnMix(H, V : LongInt) : LongInt;
+Begin
+  BnMix := (H Xor V) * 16777619;
+End;
+
+Function BnScr(H : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  For K := 0 To ScrW * ScrH - 1 Do H := (H Xor Scr[K]) * 16777619;
+  H := BnMix(H, CurX * 65536 + CurY * 2 + Ord(CurOn));
+  BnScr := H;
+End;
+
+Function BnText(H : LongInt; Var T : TText) : LongInt;
+Var I, K, A : LongInt; P : PStr;
+Begin
+  For I := 0 To T.N - 1 Do
+  Begin
+    P := Pointer(RdL(T.A + I * 4));
+    A := Length(P^);
+    H := BnMix(H, A);
+    For K := 1 To A Do H := (H Xor Ord(P^[K])) * 16777619;
+  End;
+  BnText := H;
+End;
+
+Procedure BnStart;
+Begin
+  BnT0 := KTicks;
+End;
+
+Procedure BnEnd(Name : String; H : LongInt; Info : String);
+Var T : LongInt;
+Begin
+  T := KTicks - BnT0;
+  BnTotal := BnTotal + T;
+  If Info <> '' Then Info := ' ' + Info;
+  Log(PadR(Name, 36) + ' ms=' + IStrW(T, 6) + ' empreinte=' + HexStr(H, 8) + Info);
+End;
+
+{ touche : HandleKey puis DrawAll (comme la boucle principale) }
+Function BnKey(H, K : LongInt) : LongInt;
+Var E : TEvent;
+Begin
+  E.What := evKey; E.Key := K; E.Shift := 0; E.MX := 0; E.MY := 0; E.Btn := 0; E.Dbl := False;
+  HandleKey(E);
+  DrawAll;
+  BnKey := BnScr(H);
+End;
+
+{ source Pascal du banc (NProc routines) }
+Procedure BenchGen(Var T : TText; NProc : LongInt);
+Var K : LongInt; N : String;
+Begin
+  TxClear(T);
+  TxAdd(T, 'Program BancBP;');
+  TxAdd(T, '{ Texte produit par BP /BENCH : banc d''essai de l''editeur }');
+  TxAdd(T, '{$R-,S-}');
+  TxAdd(T, 'Const');
+  TxAdd(T, '  Taille = 100; Masque = $FF;');
+  TxAdd(T, 'Type');
+  TxAdd(T, '  TPoint = Record X, Y : LongInt; End;');
+  TxAdd(T, '  TForme = Object');
+  TxAdd(T, '    P : TPoint;');
+  TxAdd(T, '    Procedure Dessine; Virtual;');
+  TxAdd(T, '  End;');
+  TxAdd(T, 'Var');
+  TxAdd(T, '  Total : LongInt;');
+  TxAdd(T, '  Nom : String;');
+  TxAdd(T, '  Forme : TForme;');
+  TxAdd(T, '');
+  TxAdd(T, 'Procedure TForme.Dessine;');
+  TxAdd(T, 'Begin');
+  TxAdd(T, '  Total := Total + P.X * Taille;');
+  TxAdd(T, 'End;');
+  For K := 1 To NProc Do
+  Begin
+    N := IStr(K);
+    TxAdd(T, '');
+    TxAdd(T, '{ Calcul' + N + ' : boucle, chaine, nombres et assembleur }');
+    TxAdd(T, 'Function Calcul' + N + '(A, B : LongInt) : LongInt;');
+    TxAdd(T, 'Var I, J : LongInt; S : String;');
+    TxAdd(T, 'Begin');
+    TxAdd(T, '  J := 0;');
+    TxAdd(T, '  For I := 1 To A Do');
+    TxAdd(T, '  Begin');
+    TxAdd(T, '    J := (I * ' + IStr(K Mod 9 + 2) + ' + B) Mod 7; (* reste de la division *)');
+    TxAdd(T, '    If J > $' + HexStr(K And 255, 2) + ' Then S := ''texte ' + N + ''' Else S := #39''autre''#39;');
+    TxAdd(T, '    Total := Total + J + Length(S) And Masque; // somme');
+    TxAdd(T, '  End;');
+    If K Mod 4 = 0 Then
+    Begin
+      TxAdd(T, '  asm');
+      TxAdd(T, '    mov eax,' + N);
+      TxAdd(T, '    add eax,ebx');
+      TxAdd(T, '  end;');
+    End;
+    If K Mod 3 = 0 Then TxAdd(T, '  Forme.P.X := J; Forme.Dessine;');
+    TxAdd(T, '  Calcul' + N + ' := J + Total Div ' + IStr(K Mod 5 + 1) + ';');
+    TxAdd(T, 'End;');
+  End;
+  TxAdd(T, '');
+  TxAdd(T, 'Begin');
+  TxAdd(T, '  Total := 0; Nom := ''banc'';');
+  For K := 1 To NProc Do
+    TxAdd(T, '  Total := Total + Calcul' + IStr(K) + '(' + IStr(K Mod 13) + ', ' + IStr(K Mod 7) + ');');
+  TxAdd(T, '  WriteLn(Nom, '' '', Total);');
+  TxAdd(T, 'End.');
+End;
+
+Procedure RunBench;
+Var T : TText; D, W, K, H, N, L, C, FL, FC, Len, Top0, H0 : LongInt; Ok : Boolean; S, Gen : String;
+Begin
+  BnTotal := 0;
+  Log('');
+  Log('=== Boreal Pascal ' + Version + ' : banc d''essai (/BENCH) ===');
+  TxInit(T);
+  Gen := '';
+  If BnSrcFile = '' Then
+  Begin
+    BnStart;
+    BenchGen(T, 1200);
+    BnSrcFile := TempDir + 'BPBENCH.PAS';
+    Ok := SaveText(BnSrcFile, T);
+    BnEnd('source produit (1200 routines)', BnText(0, T), IStr(T.N) + ' lignes');
+    If Not Ok Then
+    Begin
+      Log('impossible d''ecrire ' + BnSrcFile);
+      Exit;
+    End;
+    Gen := BnSrcFile;
+  End;
+  BnSrcFile := FullPath(BnSrcFile);
+  { lecture du fichier (x 3) }
+  BnStart;
+  For K := 1 To 3 Do N := LoadText(BnSrcFile, T);
+  BnEnd('lecture du fichier (x 3)', BnText(0, T), IStr(T.N) + ' lignes');
+  H0 := BnText(0, T);
+  TxClear(T);
+  { ouverture dans une fenetre agrandie }
+  BnStart;
+  D := OpenFile(BnSrcFile, 0);
+  If D <= 0 Then
+  Begin
+    Log('impossible d''ouvrir ' + BnSrcFile);
+    Exit;
+  End;
+  W := WinOfDoc(D);
+  If Not Wins[W].Zoomed Then ZoomWin(W);
+  DrawAll;
+  BnEnd('ouverture et premier dessin', BnScr(BnText(0, Docs[D].T)), IStr(DN(D)) + ' lignes');
+  { navigateur d'objets : analyse du fichier }
+  BnStart;
+  Ok := BrBuild(BnSrcFile);
+  H := BnMix(BnMix(BnMix(BnMix(0, Ord(Ok)), BNSym), BNRef), BLines);
+  BnEnd('analyse du navigateur', H, 'symboles=' + IStr(BNSym) + ' references=' + IStr(BNRef) + ' lignes=' + IStr(BLines));
+  { affichage : tout le texte page par page }
+  BnStart;
+  H := BnKey(0, kbCtPgUp);
+  N := 0;
+  Repeat
+    Top0 := Docs[D].TopL;
+    H := BnKey(H, kbPgDn);
+    Inc(N);
+  Until (Docs[D].TopL = Top0) Or (N >= 2000);
+  BnEnd('affichage page par page', H, IStr(N) + ' pages');
+  { affichage avec un bloc et un point d'arret }
+  BnStart;
+  SetBlock(D, 10, 3, DN(D) - 10, 5);
+  NBrk := 1; BrkFile[0] := Docs[D].FileName; BrkLine[0] := 40; BrkCond[0] := ''; BrkPass[0] := 0;
+  H := BnKey(0, kbCtPgUp);
+  For K := 1 To 300 Do H := BnKey(H, kbPgDn);
+  Docs[D].BHidden := True;
+  NBrk := 0;
+  BnEnd('affichage avec bloc (300 pages)', H, '');
+  { deplacements du curseur }
+  BnStart;
+  H := BnKey(0, kbCtPgUp);
+  For K := 1 To 1500 Do H := BnKey(H, kbDown);
+  For K := 1 To 400 Do H := BnKey(H, kbCtRight);
+  For K := 1 To 300 Do H := BnKey(H, kbRight);
+  For K := 1 To 100 Do
+  Begin
+    H := BnKey(H, kbEnd);
+    H := BnKey(H, kbHome);
+  End;
+  For K := 1 To 800 Do H := BnKey(H, kbUp);
+  BnEnd('curseur (3 200 touches)', H, 'ligne ' + IStr(Docs[D].CL + 1) + ' colonne ' + IStr(Docs[D].CC + 1));
+  { frappe }
+  BnStart;
+  GotoPos(D, 3000, 0);
+  H := BnKey(0, kbHome);
+  S := 'Total := Total + Calcul(1, 2); { frappe } ';
+  For K := 1 To 1500 Do
+    If K Mod 60 = 0 Then H := BnKey(H, kbEnter)
+    Else H := BnKey(H, Ord(S[(K Mod Length(S)) + 1]));
+  For K := 1 To 300 Do H := BnKey(H, kbBack);
+  For K := 1 To 100 Do H := BnKey(H, 25);   { Ctrl+Y }
+  BnEnd('frappe (1 900 touches)', BnText(H, Docs[D].T), IStr(DN(D)) + ' lignes');
+  { annuler tout }
+  BnStart;
+  N := 0;
+  While DoUndo(D) Do Inc(N);
+  DrawAll;
+  H := BnText(0, Docs[D].T);
+  BnEnd('annuler tout', BnScr(H), IStr(N) + ' groupes, texte d''origine : ' + IStr(Ord(H = H0)));
+  { recherche }
+  FindCase := False; FindWhole := False; FindRegex := False; FindBack := False;
+  FindBlock := False; FindEntire := True; FindPrompt := False;
+  FindStr := 'QZXJW';
+  BnStart;
+  H := 0;
+  For K := 1 To 5 Do H := BnMix(H, 1 + Ord(SearchDoc(D, 0, 0, False, FL, FC, Len)));
+  BnEnd('chercher absent, sans la casse (x 5)', H, '');
+  FindCase := True;
+  BnStart;
+  H := 0;
+  For K := 1 To 5 Do H := BnMix(H, 1 + Ord(SearchDoc(D, 0, 0, False, FL, FC, Len)));
+  BnEnd('chercher absent, avec la casse (x 5)', H, '');
+  FindCase := False;
+  BnStart;
+  H := 0;
+  For K := 1 To 2 Do H := BnMix(H, 1 + Ord(SearchDoc(D, DN(D) - 1, 255, True, FL, FC, Len)));
+  BnEnd('chercher absent, en arriere (x 2)', H, '');
+  { toutes les occurrences : sans la casse, mots entiers, expression }
+  For K := 0 To 2 Do
+  Begin
+    FindWhole := K = 1;
+    FindRegex := K = 2;
+    If K = 0 Then FindStr := 'total' Else If K = 1 Then FindStr := 'j' Else FindStr := '[0-9]+ *[;)]';
+    If FindRegex Then Ok := RxCompile(FindStr, True);
+    BnStart;
+    H := 0; N := 0; L := 0; C := 0;
+    While SearchDoc(D, L, C, False, FL, FC, Len) Do
+    Begin
+      Inc(N);
+      H := BnMix(BnMix(BnMix(H, FL), FC), Len);
+      L := FL; C := FC + MaxI(1, Len);
+    End;
+    If K = 0 Then S := 'occurrences de "total"' Else If K = 1 Then S := 'mots entiers "j"' Else S := 'expression [0-9]+ *[;)]';
+    BnEnd(S, H, IStr(N) + ' trouvees');
+  End;
+  FindWhole := False; FindRegex := False;
+  { remplacer tout (mots entiers), puis annuler }
+  FindStr := 'Masque'; ReplStr := 'Filtre'; FindWhole := True;
+  BnStart;
+  { comme Tout changer de DoReplace (sans la boite) }
+  BeginCmd;
+  N := 0; L := 0; C := 0;
+  While SearchDoc(D, L, C, False, FL, FC, Len) Do
+  Begin
+    GotoPos(D, FL, FC);
+    TrackCursor(W);
+    If DelText(D, FL, FC, FL, FC + Len) Then
+      If InsStr(D, FL, FC, ReplStr, False) Then Inc(N);
+    Docs[D].BHidden := True;
+    L := FL; C := FC + Length(ReplStr);
+    Docs[D].CC := C;
+  End;
+  UpdModified(D);
+  DrawAll;
+  BnEnd('remplacer tout (mots entiers)', BnScr(BnText(0, Docs[D].T)), IStr(N) + ' remplacements');
+  BnStart;
+  N := 0;
+  While DoUndo(D) Do Inc(N);
+  H := BnText(0, Docs[D].T);
+  BnEnd('annuler le remplacement', H, IStr(N) + ' groupes, texte d''origine : ' + IStr(Ord(H = H0)));
+  FindWhole := False;
+  { bloc : copier, decaler de 2 000 lignes, coller }
+  BnStart;
+  SetBlock(D, 100, 0, 2100, 0);
+  EdCopy(D);
+  EdIndentBlock(D, 1);
+  GotoPos(D, 5000, 0);
+  Docs[D].BHidden := True;
+  EdPaste(D);
+  DrawAll;
+  BnEnd('bloc : copier, decaler, coller', BnScr(BnText(0, Docs[D].T)), IStr(DN(D)) + ' lignes');
+  { enregistrer (x 3) }
+  OptBackup := False; OptUseTabs := False;
+  Docs[D].FileName := TempDir + 'BPBENCH.OUT';
+  BnStart;
+  Ok := True;
+  For K := 1 To 3 Do Ok := Ok And DocSave(D);
+  N := LoadText(Docs[D].FileName, T);
+  BnEnd('enregistrer (x 3)', BnText(0, T), IStr(FileSizeOf(Docs[D].FileName)) + ' octets');
+  TxClear(T);
+  EraseFile(Docs[D].FileName);
+  If Gen <> '' Then EraseFile(Gen);
+  Log('=== BP BENCH : total ms=' + IStr(BnTotal) + ' ===');
+End;
+
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+
 { ==================================================================== }
 { Programme principal                                                  }
 { ==================================================================== }
@@ -21934,7 +22584,7 @@ Procedure CliHelp;
 Begin
   WriteLn('BP - Bor'#130'al Pascal : EDI texte fa'#135'on Borland Pascal 7 et navigateur d''objets');
   WriteLn;
-  WriteLn('Syntaxe : BP [fichier...] [/TEST] [/NAVTEST:fichier [/TRACE[:NOM]]] [/?]');
+  WriteLn('Syntaxe : BP [fichier...] [/TEST] [/NAVTEST:fichier [/TRACE[:NOM]]] [/BENCH[:fichier]] [/?]');
   WriteLn;
   WriteLn('  fichier   source ouvert dans une fen'#136'tre d'''#130'dition ; .PAS est ajout'#130' si le');
   WriteLn('            nom n''a pas d''extension et n''existe pas tel quel');
@@ -21943,6 +22593,8 @@ Begin
   WriteLn('            COM1 les fichiers, lignes, symboles, r'#130'f'#130'rences et la dur'#130'e');
   WriteLn('  /TRACE[:NOM]  avec /NAVTEST : modules et inclusions lus (et chaque ligne des');
   WriteLn('            fichiers dont le nom commence par NOM)');
+  WriteLn('  /BENCH[:fichier]  banc d''essai de l'''#130'diteur (sans fichier : source de 20 000');
+  WriteLn('            lignes produit) : dur'#130'e et empreinte de chaque '#130'tape sur COM1, puis fin');
   WriteLn('  /?        cette aide (aussi /H, /AIDE) sans ouvrir l''EDI');
   WriteLn;
   WriteLn('Sans fichier : bureau pr'#130'c'#130'dent rouvert, navigateurs compris (case Bureau de');
@@ -21970,7 +22622,7 @@ Begin
   Begin
     S := UpStr(ParamStr(K));
     If (S <> '') And (S[1] = '/') And (S <> '/TEST') And (Copy(S, 1, 9) <> '/NAVTEST:') And
-       (S <> '/TRACE') And (Copy(S, 1, 7) <> '/TRACE:') Then
+       (S <> '/TRACE') And (Copy(S, 1, 7) <> '/TRACE:') And (S <> '/BENCH') And (Copy(S, 1, 7) <> '/BENCH:') Then
     Begin
       WriteLn('BP : option inconnue : ' + ParamStr(K) + ' (BP /? pour l''aide).');
       Halt(1);
@@ -21983,12 +22635,16 @@ Var
   Ev0 : TEvent;
   ArgI, NArgs, D0 : LongInt;
   A0 : String;
-  HasFile : Boolean;
+  HasFile, BenchMode : Boolean;
 
 BEGIN
+  InitCharTabs;
+  InitResWords;
   CliArgs;
   FileMode := 2;
   TestMode := False;
+  BenchMode := False;
+  BnSrcFile := '';
   For ArgI := 1 To ParamCount Do
   Begin
     If UpStr(ParamStr(ArgI)) = '/TEST' Then TestMode := True;
@@ -21996,6 +22652,12 @@ BEGIN
     Begin
       TestMode := True;
       NavTestFile := Copy(ParamStr(ArgI), 10, 255);
+    End;
+    If Copy(UpStr(ParamStr(ArgI)), 1, 6) = '/BENCH' Then
+    Begin
+      TestMode := True;
+      BenchMode := True;
+      BnSrcFile := Copy(ParamStr(ArgI), 8, 255);
     End;
     If Copy(UpStr(ParamStr(ArgI)), 1, 6) = '/TRACE' Then
     Begin
@@ -22054,6 +22716,12 @@ BEGIN
       Log('fichiers=' + IStr(BNFile - 1) + ' lignes=' + IStr(BLines) + ' symboles=' + IStr(BNSym) + ' references=' +
           IStr(BNRef) + ' dependances=' + IStr(BNDep) + ' non resolus=' + IStr(BUnres) + ' ms=' + IStr(BTime))
     Else Log('echec de l''analyse');
+    Halt(0);
+  End;
+  If BenchMode Then
+  Begin
+    { /BENCH[:fichier] : banc d'essai de l'editeur, resultat sur COM1 }
+    RunBench;
     Halt(0);
   End;
   If TestMode Then

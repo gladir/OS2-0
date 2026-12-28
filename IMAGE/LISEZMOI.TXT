@@ -11542,3 +11542,235 @@ Zero PowerSheller 9 % et Zero Rust 7 % plus rapides, memes resultats
 dans QEMU. ADAC, Zero 1-2-3 et les autres programmes sans type gere ne
 changent pas. Une variable locale non geree n'est plus mise a zero a
 l'entree de sa routine (comme en Turbo Pascal).
+
+ZPSHELL /? : description et options (demande 338)
+-------------------------------------------------
+L'aide de ZPSHELL /? (aussi -? et -Help) decrit maintenant Zero PowerSheller
+(interpreteur de commandes a objets facon PowerShell, scripts .PS1, plein
+ecran, fenetre OS/2, COM1), ses syntaxes et chacune de ses options :
+-NoLogo, -NoProfile (-NoP), -NoExit, -Command (-C), -File (-F),
+-NonInteractive et -ExecutionPolicy (acceptees, sans effet), /TEST.
+
+Calendrier agricole : icones des cultures (demande 339)
+-------------------------------------------------------
+Dans la liste Culture (20), chaque nom est precede d'une petite icone
+dessinee (14 x 14 points, 16 couleurs) : betterave, carotte, celeri, chou,
+chou-fleur, ..., tomate, tomates cerises. La liste est dessinee par le
+programme (LS_OWNERDRAW, message WM_DRAWITEM) et se manie comme avant.
+
+CMD : alias PHP (demande 354)
+-----------------------------
+CMD.EXE definit un cinquieme alias au demarrage : PHP=WEBSRV /PSP.
+PHP fichier.php parametres execute donc le programme PHP en ligne de
+commande ($argv, STDIN, exit(n) dans ERRORLEVEL), avec les redirections.
+L'alias se redefinit ou se supprime (UNALIAS PHP) ; ALIAS /? le cite.
+
+Python Developer : Fichier, Telecharger un projet (nouveau, demande 356)
+------------------------------------------------------------------------
+Le menu Fichier de Python Developer a, apres une barre, l'element
+"Telecharger un projet..." entre "Fermer le dossier (explorateur)" et
+"Enregistrer". Il ouvre la boite "Telecharger des projets", comme dans
+PHP Developer : boutons Telecharger, Ajouter..., Modifier...,
+Supprimer, Fermer et Aide. Projet predefini : corail-yellow
+(https://github.com/gladir/corail-yellow, utilitaires ecrits en
+Python), telecharge dans C:\SOURCE\corail-yellow par GIT.EXE clone
+(ou pull si le depot y est deja). Sans code de sortie, la reussite se
+juge ainsi : aucune ligne "fatal:" ou "error:" de git et un dossier
+.git cree ; le dossier est alors ouvert dans l'explorateur.
+
+Zero Node.js Developer : Fichier, Telecharger un projet (demande 357)
+---------------------------------------------------------------------
+Le menu Fichier de Zero Node.js Developer a maintenant "Ouvrir un
+dossier...", "Fermer le dossier" et, entre deux barres, "Telecharger un
+projet...", avant "Enregistrer". La boite "Telecharger des projets" a
+le projet predefini corail-DarkGreen
+(https://github.com/gladir/corail-DarkGreen, utilitaires ecrits en
+Node.js), telecharge dans C:\SOURCE\corail-DarkGreen ; le dossier
+telecharge est ouvert comme projet.
+
+PHP Developer : barre avant Telecharger un projet (corrige, demande 358)
+------------------------------------------------------------------------
+Dans le menu Fichier de PHP Developer, une barre separe maintenant
+"Fermer le dossier" de "Telecharger un projet...". Le mnemonique de
+"Fermer le dossier" devient L (R etait deja celui d'Enregistrer).
+
+ARJ : optimisations registres d'OS2PC (demande 345)
+---------------------------------------------------
+
+ARJ.EXE est compile avec l'optimiseur d'OS2PC (variables en registres,
+routines Register) et compresse plus vite, au meme resultat octet pour
+octet : bits ecrits par paquets, arbre de Huffman construit avec un
+tas, listes de hachage refaites en une boucle apres chaque decalage de
+la fenetre. Banc dans QEMU (ajout par les methodes 0 a 4, test et
+extraction) : 28,1 s avant, 12,8 s apres. Archives et fichiers extraits
+identiques. ARJ.EXE passe de 81 920 a 73 216 octets.
+
+ASM430, ASM6502, ASM8080 : optimisations registres d'OS2PC
+----------------------------------------------------------
+
+Demandes 347, 348 et 350. Les trois assembleurs sont compiles avec
+l'optimiseur d'OS2PC et vont plus vite, aux memes fichiers produits
+(binaire, objet, listing) : index de hachage des symboles et des
+mnemoniques, decoupage des mots sans copie caractere par caractere,
+tri par fusion de la table des symboles, binaire d'ASM430 ecrit par
+blocs de 4 Ko. Gros source assemble cinq fois dans QEMU : ASM430
+10,9 s -> 5,9 s, ASM6502 8,9 s -> 4,3 s, ASM8080 12,2 s -> 7,1 s.
+Taille : ASM430.EXE 57 344 -> 52 224 octets, ASM6502.EXE 78 848 ->
+73 216 octets, ASM8080.EXE 64 000 -> 61 440 octets.
+
+ASM68 : optimisations registres d'OS2PC (demande 349)
+-----------------------------------------------------
+
+ASM68 est compile avec l'optimiseur d'OS2PC (variables dans les
+registres, routines Register). Le listing et le S-Record sont ecrits
+par blocs, et les symboles, mnemoniques et directives sont cherches
+dans des index de hachage : un source de 8 321 lignes s'assemble 8 fois
+plus vite (28,3 s -> 3,4 s dans QEMU). Les fichiers produits sont
+identiques octet pour octet. ASM68.EXE passe de 216 064 a 169 984
+octets.
+
+COBOLC : optimisations registres d'OS2PC (demande 353)
+------------------------------------------------------
+
+COBOLC est compile avec l'optimiseur d'OS2PC (variables dans les
+registres, 62 routines Register) ; la recherche des noms dans une
+portee passe par un index de hachage. Les 16 exemples de C:\COBOL se
+compilent en 4,6 s au lieu de 8,5 s (QEMU, cible OS/2). Les
+executables produits sont identiques octet pour octet.
+COBOLC.EXE passe de 1 179 648 a 1 091 584 octets.
+
+Boreal Pascal : optimisations registres d'OS2PC (demande 351)
+-------------------------------------------------------------
+BP.PAS est compile avec la directive OPTIMIZATION REGVAR,PEEPHOLE
+d'OS2PC (variables dans ESI, EDI et EBX) et 54 petites routines
+declarees Register (parametres dans EAX, EDX et ECX). Sans changer les
+resultats : texte de la fenetre d'edition dessine sans copie de ligne
+(colonnes visibles seulement, ecriture directe dans le tampon de
+l'ecran), coloration et recherche sur place (tables de caracteres, mots
+reserves ranges par premiere lettre, motif mis en majuscules une fois),
+lecture des fichiers sans concatenation, lignes collees ou supprimees
+d'un seul deplacement. Nouveau mode BP /BENCH[:fichier] (source de
+19 625 lignes produit, duree et empreinte de chaque etape sur COM1).
+Dans QEMU (-icount shift=1) : banc d'essai 28,7 -> 6,9 s, affichage
+page par page 3,6 -> 0,7 s, curseur 9,2 -> 1,8 s ; memes empreintes,
+BP /TEST : 125 essais reussis ; BP.EXE 943 104 -> 839 680 octets.
+
+Apocalypse des Smilings : optimisations registres d'OS2PC (demande 344)
+-----------------------------------------------------------------------
+
+APOCAL.EXE est compile avec l'optimiseur d'OS2PC (variables en
+registres, routines Register) et dessine la vue environ deux fois plus
+vite, aux memes images : mur, sol et arme traces dans des routines a
+part dont les boucles ont les registres, colonne de texture d'un mur
+proche ombree une fois, divisions remplacees par des tables. Nouveau
+parametre /BENCH : banc d'essai sur COM1 (temps et empreintes). Dans
+QEMU : 35,5 s avant, 19,8 s apres, empreintes et essais (/TEST)
+identiques.
+APOCAL.EXE passe de 479 744 a 407 040 octets.
+
+Cleorium : optimisations registres d'OS2PC (demande 352)
+--------------------------------------------------------
+
+CLEORIUM.EXE est compile avec l'optimiseur d'OS2PC et chiffre, hache
+et derive les cles plus vite, aux memes resultats : rotations en ligne
+(SHA-256, AES, Twofish, ChaCha20, Salsa20), etat de ChaCha20 et Salsa20
+en variables locales, fonction G d'Argon2 en ligne. Une base a
+l'Argon2d s'ouvre environ 3,8 fois plus vite. Nouveau parametre
+/BENCH : banc d'essai sur COM1 (temps et empreintes). Dans QEMU :
+141,8 s avant, 41,5 s apres, empreintes et essais (/TEST) identiques.
+CLEORIUM.EXE passe de 751 104 a 708 608 octets.
+
+Aviation de 1942 : optimisations registres d'OS2PC (demande 340)
+----------------------------------------------------------------
+1942.PAS est compile avec la directive OPTIMIZATION REGVAR,PEEPHOLE
+d'OS2PC (variables dans ESI, EDI et EBX) et 38 petites routines
+declarees Register (parametres dans EAX, EDX et ECX). Ameliorations
+sans changer les resultats : positions prevues des balles et des
+ennemis calculees une fois par decision du pilote automatique, nuages
+parcourus seulement sur leurs points non vides, houle de l'ocean par
+pas fixes et tables, copies et remplissages par mots de 4 octets,
+textes sans copie de chaine. Nouveau mode 1942 /BENCH (dessins, fond,
+partie avec image, panneau, simulation, empreintes, sur COM1). Dans
+QEMU (-icount shift=1) : un tour de mesure 42,0 -> 11,2 s, partie de
+3000 pas avec image 21,4 -> 5,8 s ; memes empreintes et memes resultats
+de /TEST (8 essais sur 8) ; 1942.EXE 203 264 -> 178 176 octets.
+
+421 : optimisations registres d'OS2PC (demande 341)
+---------------------------------------------------
+421.PAS est compile avec la directive OPTIMIZATION REGVAR,PEEPHOLE
+d'OS2PC et 31 petites routines declarees Register. L'ordinateur
+(MaskAvg) additionne les mains distinctes obtenues en relancant les
+des, chacune avec son nombre de tirages (au plus 56 au lieu de 216) :
+meme resultat. Nouveau mode 421 /BENCH (sons, table du meneur, 1400
+manches, parties de demonstration, empreintes, sur COM1). Dans QEMU
+(-icount shift=1) : un tour de mesure 11,8 -> 3,1 s ; table du meneur
+de /TEST 460 -> 100 ms ; memes empreintes et memes resultats de /TEST
+(6 essais sur 6) ; 421.EXE 143 360 -> 128 512 octets.
+
+7/47 : optimisations registres d'OS2PC (demande 342)
+----------------------------------------------------
+747.PAS est compile avec la directive OPTIMIZATION REGVAR,PEEPHOLE
+d'OS2PC et 37 petites routines declarees Register. Anneau de verre du
+boulier trace par rangees (et garde d'une image a l'autre), boules
+ecrites directement dans l'image, petits disques en table, racine du
+boulier calculee seulement pour les boules qui touchent, copies et
+remplissages par mots de 4 octets, changements de l'image cherches par
+REPE CMPSD. Nouveau mode 747 /BENCH (sur COM1). Dans QEMU (-icount
+shift=1) : un tour de mesure 57,0 -> 8,8 s, demonstration avec image
+49,8 -> 5,6 s ; memes empreintes et memes resultats de /TEST (5 essais
+sur 5) ; 747.EXE 103 424 -> 96 256 octets.
+
+Anagramme : optimisations registres d'OS2PC (demande 343)
+---------------------------------------------------------
+ANAGRAM.PAS est compile avec la directive OPTIMIZATION REGVAR,PEEPHOLE
+d'OS2PC et 28 petites routines declarees Register. Mots ecrits
+directement dans la chaine resultat (sans concatenation lettre par
+lettre), fond degrade dessine une fois puis recopie, remplissages par
+mots de 4 octets, changements de l'image cherches par REPE CMPSD.
+Nouveau mode ANAGRAM /BENCH (sur COM1). Dans QEMU (-icount shift=1) :
+un tour de mesure 10,9 -> 2,1 s, image (x300) 6,3 -> 1,2 s ; memes
+empreintes et memes resultats de /TEST (5 essais sur 5) ; ANAGRAM.EXE
+110 592 -> 104 448 octets.
+
+Casse-tete de fleches : optimisations registres d'OS2PC (demande 346)
+---------------------------------------------------------------------
+ARRAYP.PAS est compile avec la directive OPTIMIZATION REGVAR,PEEPHOLE
+d'OS2PC et 33 petites routines declarees Register. L'image, effacee
+deux fois a chaque image octet par octet (79 % du temps), est remplie
+par mots de 4 octets ; changements de l'image cherches par REPE CMPSD ;
+distance des cases au bord calculee une fois par grille. Nouveau mode
+ARRAYP /BENCH (sur COM1). Dans QEMU (-icount shift=1) : un tour de
+mesure 117,8 -> 6,8 s, demonstration de 6000 pas avec image 109,9 ->
+5,6 s ; memes empreintes et memes resultats de /TEST (5 essais sur 5) ;
+ARRAYP.EXE 84 480 -> 78 848 octets.
+
+Serveur Web : classes PHP (nouveau, demande 355)
+------------------------------------------------
+
+Le PHP du Serveur Web accepte les classes definies par le programme :
+class, extends et parent::, abstract, final, interface et implements,
+proprietes avec valeur par defaut et visibilite (public, protected,
+private), static (proprietes et methodes, self::, static::), const de
+classe, __construct et proprietes declarees dans ses parametres
+(PHP 8), $this, new, ->, ?->, instanceof, clone, __toString, match,
+...$reste, get_class, method_exists, property_exists, class_exists.
+Un objet est une poignee, comme en PHP : apres $b = $a, c'est le meme
+objet. Une exception peut etre une classe du programme
+(class GwError extends Exception {}, attrapee par catch (GwError $e),
+getMessage, getCode). print_r, var_dump et json_encode ecrivent les
+objets ; le ramasse-miettes les libere.
+
+Ainsi l'interpreteur GW-BASIC de Corail-DarkSlateBlue tourne dans
+OS2-Zero : WEBSRV /PSP GWBASIC.PHP PROG.BAS < ENTREE.TXT. ls.php
+(stat, fnmatch) et comp.php fonctionnent aussi ; les neuf programmes
+de Corail-DarkSlateBlue donnent la meme sortie que PHP 8. Nouvel
+exemple de PHP Developer : C:\PHP\CLASSES.PHP.
+
+Limites : pas de trait, d'enum, de classe anonyme, de __get, __set ni
+__call, d'ArrayAccess ni d'Iterator ; la visibilite n'est pas
+verifiee ; ...$tableau dans un appel seulement vers un parametre
+...$reste.
+
+Taille : WEBSRV.EXE (non compresse) passe de 1 337 856 a 1 437 696
+octets (+99 840 octets, +7,5 %) ; WEBSRV.PAS passe de 40 034 a
+43 255 lignes.

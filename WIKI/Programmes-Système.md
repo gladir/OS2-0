@@ -681,7 +681,7 @@ Essais : <code>ARCHIVE /TEST</code> (137 étapes : création, ouverture, essai d
 	<li><b>Contenu</b> : groupes (arbre), entrées (titre, utilisateur, mot de passe, URL, notes, champs personnalisés, pièces jointes, étiquettes, expiration, icône parmi les 69 icônes standard redessinées), historique des versions, corbeille ; les éléments XML inconnus sont gardés, un aller-retour ne perd rien.</li>
 	<li><b>Fenêtre</b> : menus Fichier, Groupe, Entrée, Rechercher, Affichage, Outils, Aide ; barre d'outils et recherche (Ctrl+F) ; arbre des groupes, liste triable (mots de passe masqués), volet des détails, barre d'état. Le carnet d'une entrée a quatre onglets (Entrée, Avancé, Propriétés, Historique).</li>
 	<li><b>Outils</b> : générateur de mots de passe et de phrases de passe (256 mots français) avec la qualité en bits ; copie dans le presse-papiers effacée après 12 secondes ; verrouillage manuel ou après inactivité ; glisser une entrée sur un groupe ; import et export CSV (l'export avertit que les mots de passe sont en clair) ; Paramètres de la base (chiffrement, dérivation, mémoire, itérations) ; options dans <code>CLEORIUM.INI</code>.</li>
-	<li><b>Ligne de commande</b> : <code>CLEORIUM [base]</code>, <code>/TEST</code> (essais des algorithmes), <code>/DUMP</code>, <code>/NEW</code>, <code>/CONVERT</code>, <code>/KEYFILE</code> (voir <code>CLEORIUM /?</code>).</li>
+	<li><b>Ligne de commande</b> : <code>CLEORIUM [base]</code>, <code>/TEST</code> (essais des algorithmes), <code>/DUMP</code>, <code>/NEW</code>, <code>/CONVERT</code>, <code>/KEYFILE</code>, <code>/BENCH</code> (banc d'essai, voir plus bas) (voir <code>CLEORIUM /?</code>).</li>
 	<li><b>Exemple</b> : <code>C:\CLEORIUM\EXEMPLE.KDB</code> (KDBX 4, AES-256, Argon2d), mot de passe <code>demo</code>, données entièrement fictives (domaines <code>exemple.test</code>, adresse de documentation 192.0.2.1).</li>
 </ul>
 
@@ -695,6 +695,17 @@ Essais : <code>ARCHIVE /TEST</code> (137 étapes : création, ouverture, essai d
 <b>Limites</b> : pas d'écriture au format <code>.kdb</code> 1.x ; les champs de saisie de PM s'arrêtent à 255 caractères (des notes plus longues sont gardées intactes mais en lecture seule dans le carnet) ; une base verrouillée reste déchiffrée en mémoire (seuls l'affichage et l'accès sont bloqués) ; la saisie automatique (AutoType) et les icônes personnalisées sont gardées dans la base mais pas utilisées.
 
 <b>Essais</b> : <code>CLEORIUM /TEST</code> dans QEMU : 18 réussis sur 18 (vecteurs officiels SHA-256, SHA-512, HMAC, AES, Twofish, ChaCha20, Salsa20, Argon2d/i/id, inflate/deflate, Base64 ; base d'exemple ouverte, enregistrée et relue en KDBX 4 et 3.1). Sous Linux (même source compilé par Free Pascal), les bases d'essai de pykeepass et de KeePassXC s'ouvrent ; après <code>/CONVERT</code>, pykeepass retrouve un contenu identique, et keepassxc-cli lit les bases écrites par Cléorium. Dans QEMU, la base d'exemple s'ouvre par l'objet du bureau avec le mot de passe <code>demo</code>.
+
+<b>Optimisé (demande 352) : registres d'OS2PC.</b> <code>CLEORIUM.PAS</code> est compilé avec <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> (voir [Construction](Construction#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau) ; entre <code>{$IFDEF OS2PC}</code>, car le source se compile aussi avec Free Pascal), sauf le banc d'essai : 86 routines gardent leurs variables les plus employées dans des registres (aucune avant). 28 petites routines reçoivent <code>Register</code> (entrée <code>NOM_R</code> vérifiée dans le listage <code>-asm</code>) : <code>Sr</code>, <code>Rol</code>, <code>Ror</code>, <code>ULess</code>, <code>MinI</code>, <code>MaxI</code>, <code>G16</code>, <code>G32</code>, <code>S32</code>, <code>BufAddB</code>, <code>BufAdd32</code>, <code>GMul</code>, <code>SubW</code>, <code>TfG</code>, <code>TfMdsCol</code>, <code>ArgBlk</code>, <code>IxBits</code>, <code>IxDecode</code>, <code>DfPut</code>, <code>DfLit</code>, <code>B64Val</code>... Améliorations, sans rien changer aux résultats :
+
+<ul>
+	<li>SHA-256, AES, Twofish, ChaCha20, Salsa20 et CRC-32 font leurs rotations et décalages en ligne, sans appel de routine ; SHA-256 lit ses mots gros-boutistes directement ;</li>
+	<li>ChaCha20 et Salsa20 gardent leurs 16 mots d'état dans des variables locales, et <code>StreamXor</code> combine un bloc entier de 64 octets par mots de 32 bits ;</li>
+	<li>Argon2 (la dérivation de clé par défaut de KeePass) : la fonction G et le mélange BlaMka sont faits en ligne dans <code>ArgFill</code>, qui passe les 128 appels de G d'un bloc dans une seule boucle (positions des mots dans la table <code>ArgIx</code>, faite une fois) ; la copie du bloc de travail se fait par une boucle, car la copie d'un enregistrement prend ESI et EDI et privait la routine de registres ;</li>
+	<li>inflate ne remplit plus son tampon de bits à chaque lecture, CRC-32 décale en ligne ; Base64 écrit directement dans la place réservée.</li>
+</ul>
+
+<b>Nouveau : <code>CLEORIUM /BENCH [/CON]</code></b>, un banc d'essai sur COM1 (ou la console) : temps en millisecondes et empreinte (8 premiers octets du SHA-256 du résultat) de SHA-256 (4 Mo), SHA-512 (1 Mo), HMAC, AES-256 et Twofish en CBC (1 Mo, chiffrement et déchiffrement), ChaCha20 et Salsa20 (4 Mo), AES-KDF (60 000 tours), Argon2d (16 Mo, 2 passes, 2 voies), Argon2id (8 Mo, 3 passes), deflate et inflate (1 Mo), Base64, et une base de 400 entrées fictives écrite en XML, enregistrée en KDBX 4 puis relue (<code>D:\CLBENCH.KDB</code>) ; aucun vrai mot de passe ni clé. Dans QEMU (<code>-icount shift=1</code>) : total de <b>141 760 à 41 490 ms</b> (3,4 fois plus vite) ; SHA-256 de 9 850 à 2 420 ms, HMAC de 2 470 à 600, AES de 2 030 à 730, Twofish de 2 090 à 780, ChaCha20 de 7 190 à 1 310, Salsa20 de 6 320 à 1 400, AES-KDF de 3 520 à 1 170, <b>Argon2d de 36 520 à 9 690 ms</b>, Argon2id de 27 510 à 7 300, SHA-512 de 5 710 à 4 080, deflate de 960 à 530, Base64 de 420 à 90, enregistrement et relecture de la base de 1 000 et 980 à 490 et 510 ms. L'ouverture de la base d'exemple (Argon2d 8 Mo) passe de 9,2 à 2,5 s dans <code>CLEORIUM /TEST</code> ; une base à l'Argon2d par défaut de KeePass (64 Mo, 2 passes) s'ouvrirait en 39 s au lieu de 146 s environ. Toutes les empreintes sont identiques avant et après, <code>CLEORIUM /TEST</code> donne toujours 18 réussis sur 18, et la version compilée par Free Pascal donne les mêmes empreintes avec le source d'avant et celui d'après. <code>CLEORIUM.EXE</code> passe de 751 104 à 708 608 octets.
 
 ## Émulateur NES (NES.PAS)
 
@@ -964,6 +975,38 @@ Options : `ZPSHELL [-NoLogo] [-NoProfile] [-NoExit] [-Command texte] [-File scri
 <b>Nouveau (Référence des commandes).</b> La partie « Commandes de Zero PowerSheller » de la Référence des commandes (<code>VIEW CMDREF</code>, ou <code>VIEW CMDREF Get-ChildItem</code> pour une applet) décrit les 136 applets, une page chacune (syntaxe de <code>Get-Help</code>, alias, paramètres, exemples), avec les paramètres communs et la table des 107 alias ; voir <a href="Commandes#commandes-prompt-qbasic-setver-share-subst-threads-timeslice-trace-tracebuf-tracefmt-trapdump-undelete-unpack-view-vmdisk-et-xdfcopy">VIEW</a>.
 
 <b>Corrigé.</b> <code>Get-CimInstance</code> répondait toujours « Classe non valide « » » : ses paramètres rangent la classe sous <code>ClassName</code> alors que l'applet lisait <code>Class</code> (le nom de Get-WmiObject). Elle lit maintenant les deux. Essai (QEMU, console COM1) : <code>Get-CimInstance Win32_OperatingSystem</code> et <code>Get-CimInstance -ClassName Win32_ComputerSystem</code> rendent leurs objets (Caption OS2-Zero, Name OS2-ZERO) ; une classe inconnue donne « Classe non valide « Win32_Nimporte » » avec la liste des classes connues.
+
+<b>Corrigé (demande 338) : aide de <code>ZPSHELL /?</code>.</b> L'aide ne donnait que la syntaxe, sans dire ce qu'est le programme ni ce que fait chaque option. Elle décrit maintenant Zero PowerSheller, ses syntaxes et chacune de ses options, en lignes de moins de 80 colonnes :
+
+<pre>
+Zero PowerSheller pour OS2-Zero - version 1.0
+Interpréteur de commandes à objets : langage et applets de commande
+(cmdlets) façon PowerShell, variables $x, tubes d'objets, scripts .PS1,
+en session plein écran, en fenêtre OS/2 et sur la console série COM1.
+
+Syntaxe :
+  ZPSHELL [-NoLogo] [-NoProfile] [-NoExit] [-Command texte]
+  ZPSHELL [-NoLogo] [-NoProfile] [-NoExit] [-File script.ps1 [arguments]]
+  ZPSHELL script.ps1 [arguments]
+  ZPSHELL /TEST [script.ps1]
+
+  -NoLogo             n'affiche pas la bannière de démarrage
+  -NoProfile, -NoP    ne lit pas le profil C:\ZPROFILE.PS1
+  -NoExit             reste dans l'interpréteur après -Command ou -File
+  -Command, -C texte  exécute le texte (le reste de la ligne) puis quitte
+  -File, -F script    exécute un script ; les arguments vont dans $args
+  -NonInteractive, -ExecutionPolicy x
+                      acceptés pour la compatibilité, sans effet
+  /TEST [script.ps1]  essais automatiques : exécute C:\ZPSHELL\TESTS.PS1
+                      (ou le script), sortie copiée sur COM1
+  /?, -?, -Help       affiche cette aide
+
+Sans paramètre, ZPSHELL ouvre une session interactive : Get-Help pour
+l'aide, Get-Command pour la liste des commandes, exit pour quitter.
+Historique : ZPSHIST.TXT (répertoire HOME, sinon C:\).
+</pre>
+
+<code>-?</code> et <code>-Help</code> donnent la même aide. Essai (QEMU, console COM1) : <code>ZPSHELL /?</code> affiche ce texte et rend l'invite ; la version Free Pascal pour Linux donne le même.
 
 ## Atari ST (APPS/ATARIST.PAS)
 

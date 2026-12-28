@@ -87,6 +87,7 @@ ALIAS [/P] [/R fichier [fichier...]] [nom[=][valeur]]
 &period...=CD ..\..
 &period..=CD ..
 EXCEL=EXCELSIO
+PHP=WEBSRV /PSP
 WORD=WORDIUM
 :exmp.
 :p.Ensuite, CMD.EXE lit le fichier nomm&ea. par la variable ALIASFILE, sinon C&colon.\ALIAS.LST s'il existe. ALIAS &gt. C&colon.\ALIAS.LST garde les alias de la session pour les prochaines. Les alias valent pour l'interpr&ea.teur courant &colon. un CMD.EXE lanc&ea. depuis celui-ci repart des alias pr&ea.d&ea.finis et du fichier.
