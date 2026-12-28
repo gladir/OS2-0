@@ -217,6 +217,8 @@ Le PHP du Serveur Web connaît maintenant les <b>classes définies par le progra
 
 <b>Limites</b> : pas de <code>trait</code>, d'<code>enum</code>, de classe anonyme (<code>new class</code>), de méthodes magiques <code>__get</code>, <code>__set</code>, <code>__call</code>, <code>__callStatic</code>, <code>__invoke</code>, ni d'<code>ArrayAccess</code>, <code>Iterator</code> ou <code>IteratorAggregate</code> (<code>foreach</code> parcourt les propriétés) ; la visibilité n'est pas vérifiée (une propriété privée se lit du dehors) ; <code>...$tableau</code> dans un appel ne va que vers un paramètre <code>...$reste</code> (sinon : <code>call_user_func_array</code>) ; <code>static::$x</code> désigne la propriété de la classe qui la déclare ; <code>Closure::bind</code> n'existe pas ; le numéro d'objet de <code>var_dump</code> diffère de PHP ; l'entrée standard est lue en entier à la première lecture (pas de saisie au clavier ligne par ligne sans redirection : terminer par Ctrl+Z).
 
+<b>Taille</b> : WEBSRV.EXE (non compressé, compilé par OS2PC) passe de 1 337 856 à 1 437 696 octets avec la demande 355, soit <b>+99 840 octets</b> (+7,5 %) ; WEBSRV.PAS passe de 40 034 à 43 255 lignes. Ce code en plus : le moteur des classes et des objets, <code>match</code> et les rappels, l'affichage des objets (<code>print_r</code>, <code>var_dump</code>, <code>var_export</code>, <code>json_encode</code>) et les fonctions ajoutées pour Corail-DarkSlateBlue. Sur le CD, WEBSRV.EXE est compressé par MKZEXE (plus de 300 000 octets).
+
 ### Analyse de la sécurité du Serveur Web
 
 

@@ -11770,3 +11770,7 @@ Limites : pas de trait, d'enum, de classe anonyme, de __get, __set ni
 __call, d'ArrayAccess ni d'Iterator ; la visibilite n'est pas
 verifiee ; ...$tableau dans un appel seulement vers un parametre
 ...$reste.
+
+Taille : WEBSRV.EXE (non compresse) passe de 1 337 856 a 1 437 696
+octets (+99 840 octets, +7,5 %) ; WEBSRV.PAS passe de 40 034 a
+43 255 lignes.
