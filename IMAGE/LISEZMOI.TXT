@@ -11638,3 +11638,19 @@ portee passe par un index de hachage. Les 16 exemples de C:\COBOL se
 compilent en 4,6 s au lieu de 8,5 s (QEMU, cible OS/2). Les
 executables produits sont identiques octet pour octet.
 COBOLC.EXE passe de 1 179 648 a 1 091 584 octets.
+
+Boreal Pascal : optimisations registres d'OS2PC (demande 351)
+-------------------------------------------------------------
+BP.PAS est compile avec la directive OPTIMIZATION REGVAR,PEEPHOLE
+d'OS2PC (variables dans ESI, EDI et EBX) et 54 petites routines
+declarees Register (parametres dans EAX, EDX et ECX). Sans changer les
+resultats : texte de la fenetre d'edition dessine sans copie de ligne
+(colonnes visibles seulement, ecriture directe dans le tampon de
+l'ecran), coloration et recherche sur place (tables de caracteres, mots
+reserves ranges par premiere lettre, motif mis en majuscules une fois),
+lecture des fichiers sans concatenation, lignes collees ou supprimees
+d'un seul deplacement. Nouveau mode BP /BENCH[:fichier] (source de
+19 625 lignes produit, duree et empreinte de chaque etape sur COM1).
+Dans QEMU (-icount shift=1) : banc d'essai 28,7 -> 6,9 s, affichage
+page par page 3,6 -> 0,7 s, curseur 9,2 -> 1,8 s ; memes empreintes,
+BP /TEST : 125 essais reussis ; BP.EXE 943 104 -> 839 680 octets.
