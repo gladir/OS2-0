@@ -49,6 +49,17 @@ Program WebSrv;
     WEBSRV /AUDIT     analyse de la securite (note sur 100, points forts,
                       points a surveiller, risques ; comme Outils ->
                       Analyse de la securite de la console).
+    WEBSRV /EXPRESS:dossier [/PORT:n] [/MAP:.ext=module[,CGI|ISAPI]]
+                      (demande 326, comme IIS Express) : publie le dossier
+                      comme site "Express" (http, toutes les adresses, port
+                      8080 par defaut), demarre le serveur s'il ne tourne pas
+                      ou lui fait relire sa configuration, puis attend que le
+                      site reponde sur 127.0.0.1 : code de sortie 0 (site
+                      pret), 1 (parametres ou dossier), 2 (WEBSRV.CFG), 3
+                      (port deja pris), 4 (serveur pas demarre), 5 (pas de
+                      reponse) ; WEBSRV /EXPRESS /STOP retire le site.
+                      /DELAICGI:s et /ISAPI:s reglent le delai d'un programme
+                      CGI et le dechargement d'une DLL ISAPI inutilisee.
 
   Le serveur :
     - HTTP/1.1 (connexions persistantes, HEAD, GET, POST, en-tetes If-Modified-
@@ -98,6 +109,21 @@ Program WebSrv;
       c'est le controleur frontal des adresses lisibles du CMS
       (/2026/12/bonjour/, /categorie/nouvelles/, /flux/) ;
     - journal W3C par site (C:\WWW\LOGS\W3SVCn\exAAMMJJ.LOG) ;
+    - gestionnaires externes (demande 326), comme les mappages de
+      gestionnaires d'IIS : une extension (.aspx...) et des verbes vont a un
+      programme CGI (EXE, CGI/1.1 : variables d'environnement, corps sur
+      l'entree standard, en-tetes et page sur la sortie standard) ou a une
+      extension ISAPI (DLL : GetExtensionVersion, HttpExtensionProc,
+      EXTENSION_CONTROL_BLOCK). Rien n'est charge avant la premiere requete
+      qui en a besoin, et seulement si le serveur ne sait pas servir
+      l'extension lui-meme (.psp, .asp, .php restent internes) ; le
+      programme CGI tourne a cote du serveur (entree et sorties dans des
+      fichiers de WWW\TEMP, fin attendue dans la boucle principale, sans
+      bloquer les autres connexions, arrete apres DelaiCgi secondes :
+      504) ; une DLL ISAPI est dechargee apres DechargementIsapi secondes
+      sans requete. Par defaut : .aspx .ashx .asmx .axd -> C:\ASPNET.EXE
+      (CGI) ; section [Gestionnaires] de WEBSRV.CFG, lignes Mappage= des
+      sites ;
     - pense pour un fort trafic sans ralentir OS/2 : une seule tache, sockets
       non bloquants et select (jusqu'a 48 connexions par liaison), classe de
       priorite "temps libre" (DosSetPriority : tranches de 10 ms), les pages
@@ -141,6 +167,13 @@ Const
   MaxOut = 8388608;         { reponse d'une page PSP au plus }
   { etats d'une connexion }
   csFree = 0; csTls = 1; csRead = 2; csBody = 3; csSend = 4; csWaitVm = 5; csVm = 6; csClose = 7;
+  csCgi = 8;                { demande 326 : programme CGI ou extension ISAPI en cours }
+  { gestionnaires externes (demande 326) }
+  MaxMapG = 16;             { mappages du serveur ([Gestionnaires]) }
+  MaxMapS = 8;              { mappages d'un site }
+  mkNone = 0; mkCgi = 1; mkIsapi = 2;
+  MaxCgi = 8;               { programmes CGI en meme temps }
+  MaxIsapi = 4;             { extensions ISAPI chargees en meme temps }
   { sources du corps de la reponse }
   bsNone = 0; bsMem = 1; bsFile = 2;
   Crlf = #13#10;
@@ -156,6 +189,15 @@ Type
     Ip : LongInt;           { 0 : toutes les adresses }
     Port : LongInt;
     Host : String[63];      { '' : tous les noms }
+  End;
+
+  { demande 326 : mappage d'une extension vers un gestionnaire externe }
+  TMap = Record
+    Ext : String[15];       { .aspx (minuscules) }
+    Kind : LongInt;         { mkCgi, mkIsapi ; mkNone : AUCUN (retire un mappage du serveur pour ce site) }
+    Module : String[127];   { C:\ASPNET.EXE ; "C:\PHP\PHP-CGI.EXE %s" : %s = fichier du script }
+    Verbs : String[63];     { * ou GET,HEAD,POST }
+    Check : Boolean;        { le fichier demande doit exister (sinon 404) }
   End;
 
   TSite = Record
@@ -184,6 +226,9 @@ Type
     AuthUser, AuthPass : String[31];   { authentification de base ; '' : anonyme }
     Requests, BytesOut : LongInt;
     Status : String[79];    { erreur de liaison, etc. }
+    NMap : LongInt;         { demande 326 : mappages propres au site }
+    Map : Array[0..MaxMapS - 1] Of TMap;
+    Express : Boolean;      { site cree par WEBSRV /EXPRESS }
   End;
 
   TConn = Record
@@ -233,6 +278,9 @@ Var
   MimeTyp : Array[0..MaxMime - 1] Of String[63];
   { reglages du serveur }
   KeepAliveS, ConnTimeoutS, ScriptTimeoutS, SessionTimeoutM, MaxConnCfg : LongInt;
+  CgiTimeoutS, IsapiIdleS : LongInt;  { demande 326 : DelaiCgi=, DechargementIsapi= }
+  GMapN : LongInt;                    { mappages du serveur }
+  GMap : Array[0..MaxMapG - 1] Of TMap;
   ServerName : String[63];
   WwwBase, WwwData : String[63];      { C:\WWW ; C:\WWW ou D:\WWW (ecriture) }
   CfgPath : String[79];
@@ -266,6 +314,10 @@ Type
     LastMsg : String[127];
     SiteMsg : Array[0..MaxSites - 1] Of String[79];  { erreur du site (certificat, port) }
     ConnIp, ConnUrl : Array[0..15] Of LongInt;        { reserve }
+    { demande 326 : gestionnaires externes }
+    CgiRuns, CgiErrs, CgiNow, IsaCalls, IsaN : LongInt;
+    IsaName : Array[0..MaxIsapi - 1] Of String[63];
+    IsaUse : Array[0..MaxIsapi - 1] Of LongInt;      { appels de chaque extension chargee }
   End;
   PStatRec = ^TStat;
 
@@ -299,6 +351,20 @@ Function DosAllocSharedMem(PPb, PName, Cb, Fl : LongInt) : LongInt; External 'DO
 Function DosGetNamedSharedMem(PPb, PName, Fl : LongInt) : LongInt; External 'DOSCALLS';
 Function DosExecPgm(PObj, CbObj, Flags, PArg, PEnv, PRes, PName : LongInt) : LongInt; External 'DOSCALLS';
 Function DosAllocMem(PPb, Cb, Flag : LongInt) : LongInt; External 'DOSCALLS';
+{ demande 326 : programmes CGI (processus du noyau, poignees du noyau) et
+  extensions ISAPI }
+Function DosLoadModule(PObj, Cb, PName, PH : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryProcAddr(H, Ord_, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
+Function DosFreeModule(H : LongInt) : LongInt; External 'DOSCALLS';
+Function KCreateFile(PName, Access, Share, Sec, Disp, Flags, Templ : LongInt) : LongInt;
+  External 'DOSCALLS' Name 'CreateFileA';
+Function KCloseHandle(H : LongInt) : LongInt; External 'DOSCALLS' Name 'CloseHandle';
+Function KGetStdHandle(N : LongInt) : LongInt; External 'DOSCALLS' Name 'GetStdHandle';
+Function KSetStdHandle(N, H : LongInt) : LongInt; External 'DOSCALLS' Name 'SetStdHandle';
+Function KCreateProcess(App, Cmd, PAttr, TAttr, Inherit, Flags, Env, Dir, SInfo, PInfo : LongInt) : LongInt;
+  External 'DOSCALLS' Name 'CreateProcessA';
+Function KGetExitCodeProcess(H, PCode : LongInt) : LongInt; External 'DOSCALLS' Name 'GetExitCodeProcess';
+Function KGetCurDir(N, Buf : LongInt) : LongInt; External 'DOSCALLS' Name 'GetCurrentDirectoryA';
 Function KTicks : LongInt; External 'DOSCALLS' Name 'GetTickCount';
 Function KPid : LongInt; External 'DOSCALLS' Name 'GetCurrentProcessId';
 Function KTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
@@ -504,6 +570,139 @@ Begin
   Dummy := DosClose(H);
   {$ELSE}
   fpClose(H);
+  {$ENDIF}
+End;
+
+{ --- demande 326 : programme CGI lance a cote du serveur, entree et
+  sorties standard redirigees vers des fichiers. OS/2-0 : CreateProcessA
+  du noyau avec le bloc d'environnement (pEnv) ; les poignees standard du
+  serveur sont changees le temps du lancement (SetStdHandle, l'enfant les
+  herite), puis refermees : le noyau garde ouvert un fichier qu'un processus
+  vivant utilise encore comme entree ou sortie standard. Linux : fork,
+  dup2, execve. Rend la poignee du processus (OS/2-0) ou son numero
+  (Linux) ; 0 : echec. --- }
+Function PSpawn(Exe, Args, Dir, FIn, FOut, FErr : String; Env : PBytes; Var Pid : LongInt) : LongInt;
+{$IFDEF OS2PC}
+Var HI, HO, HE, S0, S1, S2, R, K : LongInt; SInfo : Array[0..16] Of LongInt; PInfo : Array[0..3] Of LongInt;
+    Cmd : Array[0..767] Of Byte; DirZ : Array[0..259] Of Byte; S : String;
+Begin
+  PSpawn := 0; Pid := 0;
+  HI := KCreateFile(Z(FIn), LongInt($80000000), 3, 0, 3, $80, 0);
+  HO := KCreateFile(Z(FOut), $40000000, 3, 0, 2, $80, 0);
+  HE := KCreateFile(Z(FErr), $40000000, 3, 0, 2, $80, 0);
+  If (HI = -1) Or (HO = -1) Or (HE = -1) Then
+  Begin
+    If HI <> -1 Then Dummy := KCloseHandle(HI);
+    If HO <> -1 Then Dummy := KCloseHandle(HO);
+    If HE <> -1 Then Dummy := KCloseHandle(HE);
+    Exit;
+  End;
+  S0 := KGetStdHandle(-10); S1 := KGetStdHandle(-11); S2 := KGetStdHandle(-12);
+  Dummy := KSetStdHandle(-10, HI); Dummy := KSetStdHandle(-11, HO); Dummy := KSetStdHandle(-12, HE);
+  S := '"' + Exe + '"';
+  R := 0;
+  For K := 1 To Length(S) Do
+  Begin
+    Cmd[R] := Ord(S[K]); Inc(R);
+  End;
+  If Args <> '' Then
+  Begin
+    Cmd[R] := 32; Inc(R);
+    For K := 1 To Length(Args) Do
+    Begin
+      Cmd[R] := Ord(Args[K]); Inc(R);
+    End;
+  End;
+  Cmd[R] := 0;
+  For K := 1 To Length(Dir) Do DirZ[K - 1] := Ord(Dir[K]);
+  DirZ[Length(Dir)] := 0;
+  FillChar(SInfo, SizeOf(SInfo), 0);
+  SInfo[0] := 68;
+  FillChar(PInfo, SizeOf(PInfo), 0);
+  If Dir <> '' Then
+    R := KCreateProcess(0, LongInt(@Cmd), 0, 0, 1, 0, LongInt(Env), LongInt(@DirZ), LongInt(@SInfo), LongInt(@PInfo))
+  Else R := KCreateProcess(0, LongInt(@Cmd), 0, 0, 1, 0, LongInt(Env), 0, LongInt(@SInfo), LongInt(@PInfo));
+  Dummy := KSetStdHandle(-10, S0); Dummy := KSetStdHandle(-11, S1); Dummy := KSetStdHandle(-12, S2);
+  Dummy := KCloseHandle(HI); Dummy := KCloseHandle(HO); Dummy := KCloseHandle(HE);
+  If R = 0 Then Exit;
+  Pid := PInfo[2];
+  PSpawn := PInfo[0];
+End;
+{$ELSE}
+Var P, HI, HO, HE, K, N : LongInt; ExeZ, ArgZ, DirZ : Array[0..259] Of Char;
+    Argv : Array[0..3] Of PChar; Envp : Array[0..511] Of PChar;
+  Procedure ToZ(S : String; Var A : Array Of Char);
+  Var J : LongInt;
+  Begin
+    For J := 1 To Length(S) Do
+      If S[J] = '\' Then A[J - 1] := '/' Else A[J - 1] := S[J];
+    A[Length(S)] := #0;
+  End;
+Begin
+  PSpawn := 0; Pid := 0;
+  ToZ(Exe, ExeZ); ToZ(Args, ArgZ); ToZ(Dir, DirZ);
+  For K := 1 To Length(FIn) Do If FIn[K] = '\' Then FIn[K] := '/';
+  For K := 1 To Length(FOut) Do If FOut[K] = '\' Then FOut[K] := '/';
+  For K := 1 To Length(FErr) Do If FErr[K] = '\' Then FErr[K] := '/';
+  { bloc NOM=VALEUR#0...#0#0 -> tableau de pointeurs }
+  N := 0; K := 0;
+  While (Env^[K] <> 0) And (N < 510) Do
+  Begin
+    Envp[N] := @Env^[K]; Inc(N);
+    While Env^[K] <> 0 Do Inc(K);
+    Inc(K);
+  End;
+  Envp[N] := Nil;
+  Argv[0] := @ExeZ;
+  If Args <> '' Then
+  Begin
+    Argv[1] := @ArgZ; Argv[2] := Nil;
+  End
+  Else Argv[1] := Nil;
+  P := fpFork;
+  If P = 0 Then
+  Begin
+    HI := fpOpen(FIn, O_RDONLY);
+    HO := fpOpen(FOut, O_WRONLY Or O_CREAT Or O_TRUNC, 420);
+    HE := fpOpen(FErr, O_WRONLY Or O_CREAT Or O_TRUNC, 420);
+    fpDup2(HI, 0); fpDup2(HO, 1); fpDup2(HE, 2);
+    If Dir <> '' Then fpChdir(@DirZ);
+    FpExecve(@ExeZ, @Argv, @Envp);
+    fpExit(127);
+  End;
+  If P < 0 Then Exit;
+  Pid := P;
+  PSpawn := P;
+End;
+{$ENDIF}
+
+{ fin du programme CGI ? (Code : code de sortie ; la poignee est alors
+  rendue) }
+Function PChildDone(H, Pid : LongInt; Var Code : LongInt) : Boolean;
+{$IFDEF OS2PC}
+Begin
+  Code := 259;
+  Dummy := KGetExitCodeProcess(H, LongInt(@Code));
+  PChildDone := Code <> 259;
+  If Code <> 259 Then Dummy := KCloseHandle(H);
+End;
+{$ELSE}
+Var St, R : LongInt;
+Begin
+  St := 0;
+  R := fpWaitPid(Pid, @St, WNOHANG);
+  PChildDone := R <> 0;
+  If R = Pid Then Code := (St Shr 8) And 255 Else Code := -1;
+End;
+{$ENDIF}
+
+{ arreter le programme CGI (delai depasse, connexion fermee) }
+Procedure PKill(H, Pid : LongInt);
+Begin
+  {$IFDEF OS2PC}
+  Dummy := KTaskCtl(5, Pid, -2, 0);
+  {$ELSE}
+  fpKill(Pid, 9);
   {$ENDIF}
 End;
 
@@ -2647,16 +2846,103 @@ Begin
   S.Root := WwwData + '\ROOT';
   S.Started := True;
   S.NB := 1; S.B[0].Tls := False; S.B[0].Ip := 0; S.B[0].Port := 80; S.B[0].Host := '';
-  S.ND := 6;
+  S.ND := 8;
   S.Docs[0] := 'index.html'; S.Docs[1] := 'index.htm'; S.Docs[2] := 'default.htm';
   S.Docs[3] := 'index.psp'; S.Docs[4] := 'default.asp'; S.Docs[5] := 'index.php';
+  { demande 326 : documents d'ASP.NET (comme IIS) }
+  S.Docs[6] := 'Default.aspx'; S.Docs[7] := 'default.aspx';
   S.Browse := False; S.LogOn := True; S.Psp := True; S.Asp := True; S.Php := True;
+End;
+
+{ --- demande 326 : mappages de gestionnaires externes --- }
+
+Function YesNo_(B : Boolean) : String;
+Begin
+  If B Then YesNo_ := 'Oui' Else YesNo_ := 'Non';
+End;
+
+Procedure MapSet(Var M : TMap; E : String; K : LongInt; Md, Vb : String; Ck : Boolean);
+Begin
+  E := LoStr(Trim(E));
+  If (E <> '') And (E[1] <> '.') Then E := '.' + E;
+  M.Ext := Copy(E, 1, 15); M.Kind := K; M.Module := Copy(Trim(Md), 1, 127);
+  Vb := UpStr(Trim(Vb));
+  If Vb = '' Then Vb := '*';
+  M.Verbs := Copy(Vb, 1, 63); M.Check := Ck;
+End;
+
+{ mappages du serveur par defaut : ASP.NET (ASPNET.EXE, programme CGI),
+  charge seulement a la premiere requete .aspx }
+Procedure MapDefaults;
+Begin
+  GMapN := 4;
+  MapSet(GMap[0], '.aspx', mkCgi, 'C:\ASPNET.EXE', '*', True);
+  MapSet(GMap[1], '.ashx', mkCgi, 'C:\ASPNET.EXE', '*', True);
+  MapSet(GMap[2], '.asmx', mkCgi, 'C:\ASPNET.EXE', '*', True);
+  MapSet(GMap[3], '.axd', mkCgi, 'C:\ASPNET.EXE', '*', False);
+End;
+
+Function KindName_(K : LongInt) : String;
+Begin
+  If K = mkCgi Then KindName_ := 'CGI'
+  Else If K = mkIsapi Then KindName_ := 'ISAPI'
+  Else KindName_ := 'AUCUN';
+End;
+
+{ Mappage=.ext,CGI|ISAPI|AUCUN,module[,verbes][,Oui|Non] (les verbes
+  peuvent eux-memes etre separes par des virgules) }
+Function ParseMap(V : String; Var M : TMap) : Boolean;
+Var F : Array[0..15] Of String[127]; N, P, K, Kd : LongInt; Vb, T : String; Ck : Boolean;
+Begin
+  ParseMap := False;
+  N := 0;
+  V := V + ',';
+  While (Pos(',', V) > 0) And (N < 16) Do
+  Begin
+    P := Pos(',', V);
+    F[N] := Trim(Copy(V, 1, P - 1));
+    Inc(N);
+    V := Copy(V, P + 1, 255);
+  End;
+  If N < 2 Then Exit;
+  T := UpStr(F[1]);
+  If T = 'CGI' Then Kd := mkCgi Else If T = 'ISAPI' Then Kd := mkIsapi
+  Else If (T = 'AUCUN') Or (T = 'NONE') Then Kd := mkNone
+  Else Exit;
+  If (N < 3) And (Kd <> mkNone) Then Exit;
+  Ck := Kd <> mkNone;
+  If N > 3 Then
+  Begin
+    T := UpStr(F[N - 1]);
+    If (T = 'OUI') Or (T = 'NON') Or (T = 'YES') Or (T = 'NO') Then
+    Begin
+      Ck := (T = 'OUI') Or (T = 'YES');
+      Dec(N);
+    End;
+  End;
+  Vb := '';
+  For K := 3 To N - 1 Do
+    If F[K] <> '' Then
+    Begin
+      If Vb <> '' Then Vb := Vb + ',';
+      Vb := Vb + F[K];
+    End;
+  If N < 3 Then F[2] := '';
+  MapSet(M, F[0], Kd, F[2], Vb, Ck);
+  ParseMap := Length(M.Ext) >= 2;
+End;
+
+Function MapStr(Var M : TMap) : String;
+Begin
+  MapStr := M.Ext + ',' + KindName_(M.Kind) + ',' + M.Module + ',' + M.Verbs + ',' + YesNo_(M.Check);
 End;
 
 Procedure CfgDefaults;
 Var K : LongInt;
 Begin
   KeepAliveS := 15; ConnTimeoutS := 120; ScriptTimeoutS := 90; SessionTimeoutM := 20; MaxConnCfg := MaxConn;
+  CgiTimeoutS := 300; IsapiIdleS := 300;
+  MapDefaults;
   ServerName := 'OS2-0-WebSrv/' + AppVer;
   MimeDefaults;
   For K := 0 To MaxSites - 1 Do Sites[K].Used := False;
@@ -2764,6 +3050,13 @@ Var Bf : TBuf; K, Cur, I : LongInt; L, U, V : String; C : Char; Tb : TBind;
         Cur := -3;
         NMime := 0;
       End
+      Else If U = '[GESTIONNAIRES]' Then
+      Begin
+        { demande 326 : la section remplace les mappages par defaut (vide :
+          aucun mappage du serveur) }
+        Cur := -4;
+        GMapN := 0;
+      End
       Else If Copy(U, 1, 6) = '[SITE:' Then
       Begin
         N := SVal(Copy(U, 7, 5));
@@ -2788,9 +3081,24 @@ Var Bf : TBuf; K, Cur, I : LongInt; L, U, V : String; C : Char; Tb : TBind;
       Else If Key = 'DELAISCRIPT' Then ScriptTimeoutS := SVal(V)
       Else If Key = 'DELAISESSION' Then SessionTimeoutM := SVal(V)
       Else If Key = 'MAXCONNEXIONS' Then MaxConnCfg := SVal(V)
+      Else If Key = 'DELAICGI' Then
+      Begin
+        CgiTimeoutS := SVal(V);
+        If CgiTimeoutS < 5 Then CgiTimeoutS := 5;
+      End
+      Else If Key = 'DECHARGEMENTISAPI' Then
+      Begin
+        IsapiIdleS := SVal(V);
+        If IsapiIdleS < 5 Then IsapiIdleS := 5;
+      End
       Else If Key = 'NOMSERVEUR' Then ServerName := V;
     End
     Else If Cur = -3 Then MimeAdd(Copy(L, 1, P - 1), V)
+    Else If Cur = -4 Then
+    Begin
+      If (Key = 'MAPPAGE') And (GMapN < MaxMapG) Then
+        If ParseMap(V, GMap[GMapN]) Then Inc(GMapN);
+    End
     Else If Cur >= 0 Then
       With Sites[Cur] Do
       Begin
@@ -2856,7 +3164,13 @@ Var Bf : TBuf; K, Cur, I : LongInt; L, U, V : String; C : Char; Tb : TBind;
         Else If Key = 'CERTIFICAT' Then Cert := V
         Else If Key = 'UNITES' Then Units := V
         Else If Key = 'UTILISATEUR' Then AuthUser := V
-        Else If Key = 'MOTDEPASSE' Then AuthPass := V;
+        Else If Key = 'MOTDEPASSE' Then AuthPass := V
+        Else If Key = 'MAPPAGE' Then
+        Begin
+          If NMap < MaxMapS Then
+            If ParseMap(V, Map[NMap]) Then Inc(NMap);
+        End
+        Else If Key = 'EXPRESS' Then Express := IsYes(V);
       End;
   End;
 
@@ -2895,8 +3209,13 @@ Begin
   BufAdd(Bf, 'DelaiConnexion=' + IStr(ConnTimeoutS) + Crlf);
   BufAdd(Bf, 'DelaiScript=' + IStr(ScriptTimeoutS) + Crlf);
   BufAdd(Bf, 'DelaiSession=' + IStr(SessionTimeoutM) + Crlf);
+  BufAdd(Bf, 'DelaiCgi=' + IStr(CgiTimeoutS) + Crlf);
+  BufAdd(Bf, 'DechargementIsapi=' + IStr(IsapiIdleS) + Crlf);
   BufAdd(Bf, Crlf + '[Mime]' + Crlf);
   For K := 0 To NMime - 1 Do BufAdd(Bf, MimeExt[K] + '=' + MimeTyp[K] + Crlf);
+  { demande 326 : Mappage=.ext,CGI|ISAPI,module,verbes,verifier le fichier }
+  BufAdd(Bf, Crlf + '[Gestionnaires]' + Crlf);
+  For K := 0 To GMapN - 1 Do BufAdd(Bf, 'Mappage=' + MapStr(GMap[K]) + Crlf);
   For K := 0 To MaxSites - 1 Do
     If Sites[K].Used Then
       With Sites[K] Do
@@ -2928,6 +3247,8 @@ Begin
           BufAdd(Bf, 'Utilisateur=' + AuthUser + Crlf);
           BufAdd(Bf, 'MotDePasse=' + AuthPass + Crlf);
         End;
+        For J := 0 To NMap - 1 Do BufAdd(Bf, 'Mappage=' + MapStr(Map[J]) + Crlf);
+        If Express Then BufAdd(Bf, 'Express=Oui' + Crlf);
       End;
   CfgPath := WwwData + '\WEBSRV.CFG';
   CfgSave := WriteFileBuf(CfgPath, Bf.P, Bf.Len);
@@ -3498,6 +3819,7 @@ Var
 
 Procedure VmEnqueue(C : LongInt); Forward;
 Procedure VmAbort(C : LongInt); Forward;
+Procedure CgiAbort(C : LongInt); Forward;
 
 { en-tete de la requete (insensible a la casse) ; '' : absent }
 Function HdrGet(C : LongInt; Name : String) : String;
@@ -3576,6 +3898,7 @@ Procedure ConnClose(C : LongInt);
 Begin
   If Conns[C].State = csFree Then Exit;
   If (Conns[C].State = csWaitVm) Or (Conns[C].State = csVm) Then VmAbort(C);
+  If Conns[C].State = csCgi Then CgiAbort(C);
   ConnFreeBody(C);
   PSockClose(Conns[C].Sock);
   Conns[C].State := csFree;
@@ -3699,7 +4022,9 @@ Begin
     431 : StatusText := 'Request Header Fields Too Large';
     500 : StatusText := 'Internal Server Error';
     501 : StatusText := 'Not Implemented';
+    502 : StatusText := 'Bad Gateway';
     503 : StatusText := 'Service Unavailable';
+    504 : StatusText := 'Gateway Timeout';
   Else
     StatusText := 'Status';
   End;
@@ -3801,7 +4126,9 @@ Begin
     416 : T := 'Plage demand'#130'e impossible';
     500 : T := 'Erreur interne du serveur';
     501 : T := 'M'#130'thode non prise en charge';
+    502 : T := 'R'#130'ponse incorrecte du gestionnaire (passerelle)';
     503 : T := 'Service indisponible';
+    504 : T := 'D'#130'lai du gestionnaire d'#130'pass'#130;
   Else
     T := StatusText(Code);
   End;
@@ -3987,6 +4314,1130 @@ Var
   ScriptAsp : Array[0..MaxConn - 1] Of Boolean;
   ScriptPhp : Array[0..MaxConn - 1] Of Boolean;
 
+{ ==================================================================== }
+{ Gestionnaires externes (demande 326) : programmes CGI (EXE) et        }
+{ extensions ISAPI (DLL), comme les mappages de gestionnaires d'IIS     }
+{ ==================================================================== }
+{ Une requete dont l'extension n'est pas servie par le serveur lui-meme
+  (.psp, .asp, .php gardent leurs moteurs internes) et qui a un mappage
+  (celui du site d'abord, sinon celui du serveur, section [Gestionnaires])
+  va au gestionnaire externe ; rien n'est charge avant cette requete.
+
+  Programme CGI (CGI/1.1) : le corps de la requete est ecrit dans
+  WWW\TEMP\Wnnnnni.TMP (entree standard, exactement CONTENT_LENGTH
+  octets), le programme est lance a cote du serveur avec ses variables
+  (bloc d'environnement de CreateProcessA) et ses sorties dans
+  Wnnnnno.TMP (sortie) et Wnnnnne.TMP (erreurs) ; la connexion passe a
+  l'etat csCgi et la boucle principale regarde, entre deux select de 20 ms,
+  si le programme a fini : les autres connexions continuent d'etre
+  servies. La sortie (en-tetes Status, Location, Content-Type, Set-Cookie...,
+  ligne vide, page) devient la reponse ; rien ou des en-tetes illisibles :
+  502 ; pas fini apres DelaiCgi secondes : le programme est arrete, 504 ;
+  programme absent : 500. La premiere ligne des erreurs va dans
+  WEBSRV.LOG.
+
+  Extension ISAPI : DosLoadModule a la premiere requete, GetExtensionVersion,
+  puis HttpExtensionProc(EXTENSION_CONTROL_BLOCK) pour chaque requete ; les
+  rappels (GetServerVariable, WriteClient, ReadClient, ServerSupportFunction)
+  sont des fonctions stdcall du serveur. La DLL est dechargee
+  (TerminateExtension, DosFreeModule) apres DechargementIsapi secondes sans
+  requete. Seulement sous OS/2-0 (Linux : 501). }
+
+Const
+  EcbMagic = $57450000;       { ConnID d'une requete ISAPI : EcbMagic + connexion }
+
+Type
+  TCgiRun = Record
+    H, Pid, T0, Seq : LongInt;   { H : poignee du programme CGI (0 : aucun) }
+    IsaK : LongInt;              { extension ISAPI en cours + 1 (0 : aucune) }
+    Pend, Done, Hdr : Boolean;   { ISAPI : HSE_STATUS_PENDING, DONE_WITH_SESSION, en-tetes envoyes }
+    Rd, Avail : LongInt;         { ISAPI : octets rendus par ReadClient, cbAvailable }
+    Module : String[127];
+    SUrl : String;               { SCRIPT_NAME }
+    PInfo : String;              { PATH_INFO }
+    SFile : String[127];         { SCRIPT_FILENAME }
+  End;
+
+  TIsapi = Record
+    Used : Boolean;
+    Path : String[127];
+    H, PProc, PTerm : LongInt;
+    Last, Calls, Busy : LongInt;
+    Desc : String[79];
+  End;
+
+Var
+  CgiR : Array[0..MaxConn - 1] Of TCgiRun;
+  CgiCount, CgiSeq, CgiRuns, CgiErrs, IsaCalls : LongInt;
+  { programmes arretes dont on attend la fin (fichiers a effacer ensuite) }
+  ZH, ZPid, ZSeq, ZTry : Array[0..15] Of LongInt;
+  ZN : LongInt;
+  Isa : Array[0..MaxIsapi - 1] Of TIsapi;
+  EcbMem : Array[0..MaxConn * 36 - 1] Of LongInt;      { un EXTENSION_CONTROL_BLOCK (144 octets) par connexion }
+  EcbStr : Array[0..MaxConn * 1280 - 1] Of Byte;       { ses chaines (methode, requete, chemins, type) }
+  EcbOut : Array[0..MaxConn - 1] Of TBuf;              { reponse ecrite par l'extension }
+
+Function ConnBody(C : LongInt) : PBytes;
+Begin
+  With Conns[C] Do
+    If Body <> Nil Then ConnBody := Body Else ConnBody := @Req^[HdrEnd];
+End;
+
+Function CgiTmp(Seq : LongInt; Ch : Char) : String;
+Begin
+  CgiTmp := WwwData + '\TEMP\W' + Hex(Seq And $FFFFF, 5) + Ch + '.TMP';
+End;
+
+{ effacer les fichiers d'un programme CGI ; Faux : l'un d'eux reste }
+Function CgiClean(Seq : LongInt) : Boolean;
+Var Ok : Boolean;
+Begin
+  Ok := True;
+  If PExists(CgiTmp(Seq, 'I')) And Not PDelete(CgiTmp(Seq, 'I')) Then Ok := False;
+  If PExists(CgiTmp(Seq, 'O')) And Not PDelete(CgiTmp(Seq, 'O')) Then Ok := False;
+  If PExists(CgiTmp(Seq, 'E')) And Not PDelete(CgiTmp(Seq, 'E')) Then Ok := False;
+  CgiClean := Ok;
+End;
+
+{ l'extension E (.ASPX, majuscules) est-elle servie par le serveur lui-meme ? }
+Function InternalExt(I : LongInt; E : String) : Boolean;
+Begin
+  InternalExt := ((E = '.PSP') And Sites[I].Psp) Or ((E = '.ASP') And Sites[I].Asp) Or ((E = '.PHP') And Sites[I].Php);
+End;
+
+{ mappage externe de l'extension E pour le site I : celui du site, sinon
+  celui du serveur ; AUCUN retire le mappage du serveur pour ce site }
+Function MapFind(I : LongInt; E : String; Var M : TMap) : Boolean;
+Var K : LongInt;
+Begin
+  MapFind := False;
+  If (E = '') Or InternalExt(I, E) Then Exit;
+  For K := 0 To Sites[I].NMap - 1 Do
+    If UpStr(Sites[I].Map[K].Ext) = E Then
+    Begin
+      M := Sites[I].Map[K];
+      MapFind := M.Kind <> mkNone;
+      Exit;
+    End;
+  For K := 0 To GMapN - 1 Do
+    If UpStr(GMap[K].Ext) = E Then
+    Begin
+      M := GMap[K];
+      MapFind := M.Kind <> mkNone;
+      Exit;
+    End;
+End;
+
+Function VerbOk(Var M : TMap; Meth : String) : Boolean;
+Begin
+  VerbOk := (M.Verbs = '*') Or (M.Verbs = '') Or (Pos(',' + Meth + ',', ',' + UpStr(M.Verbs) + ',') > 0);
+End;
+
+{ /dossier/page.aspx/suite : le premier segment dont l'extension a un
+  mappage externe (et dont le fichier existe si le mappage le demande) ;
+  SUrl : /dossier/page.aspx, PInfo : /suite }
+Function MapSplit(I : LongInt; Url : String; Var M : TMap; Var SUrl, PInfo : String) : Boolean;
+Var K, J, Sz, Mt : LongInt; Seg, E, P : String; Dr : Boolean;
+Begin
+  MapSplit := False;
+  For K := 2 To Length(Url) Do
+    If (K = Length(Url)) Or (Url[K + 1] = '/') Then
+    Begin
+      J := K;
+      While (J > 1) And (Url[J] <> '.') And (Url[J] <> '/') Do Dec(J);
+      If (Url[J] = '.') And (K - J < 15) And (K > J) Then
+      Begin
+        E := UpStr(Copy(Url, J, K - J + 1));
+        If MapFind(I, E, M) Then
+        Begin
+          Seg := Copy(Url, 1, K);
+          P := MapPath(I, Seg);
+          If (P <> '') And ((Not M.Check) Or (PStat(P, Sz, Mt, Dr) And Not Dr)) Then
+          Begin
+            SUrl := Seg;
+            PInfo := Copy(Url, K + 1, 255);
+            MapSplit := True;
+            Exit;
+          End;
+        End;
+      End;
+    End;
+End;
+
+{ nom du serveur demande (Host sans le port), sinon l'adresse locale }
+Function HostOnly(C : LongInt) : String;
+Var H : String; K : LongInt;
+Begin
+  H := Conns[C].Host;
+  K := Pos(':', H);
+  If K > 0 Then H := Copy(H, 1, K - 1);
+  If H = '' Then H := IpStr(Conns[C].LocalIp);
+  HostOnly := H;
+End;
+
+{ chemin pour le programme : tel quel sous OS/2-0, / sous Linux (essais) }
+Function NatPath(S : String) : String;
+{$IFNDEF OS2PC}
+Var K : LongInt;
+{$ENDIF}
+Begin
+  {$IFNDEF OS2PC}
+  For K := 1 To Length(S) Do If S[K] = '\' Then S[K] := '/';
+  {$ENDIF}
+  NatPath := S;
+End;
+
+Procedure EnvAdd(Var B : TBuf; Const N, V : String);
+Begin
+  BufAdd(B, N + '=');
+  BufAdd(B, V);
+  BufAddC(B, 0);
+End;
+
+{ PATH_TRANSLATED : chemin du disque de PATH_INFO, sinon du script }
+Function CgiPathT(C : LongInt) : String;
+Begin
+  If CgiR[C].PInfo <> '' Then CgiPathT := MapPath(Conns[C].Site, CgiR[C].PInfo) Else CgiPathT := CgiR[C].SFile;
+End;
+
+{ variables CGI/1.1 (et celles d'IIS) de la requete : bloc NOM=VALEUR#0...#0#0 }
+Procedure CgiEnv(C : LongInt; Var B : TBuf);
+Var I, K, E, J, L, P : LongInt; Q : PBytes; Nm : String;
+Begin
+  BufInit(B);
+  I := Conns[C].Site;
+  With Conns[C] Do
+  Begin
+    EnvAdd(B, 'GATEWAY_INTERFACE', 'CGI/1.1');
+    EnvAdd(B, 'SERVER_SOFTWARE', ServerName);
+    EnvAdd(B, 'SERVER_NAME', HostOnly(C));
+    EnvAdd(B, 'SERVER_PORT', IStr(LocalPort));
+    EnvAdd(B, 'SERVER_PROTOCOL', Ver);
+    EnvAdd(B, 'SERVER_PORT_SECURE', IStr(Ord(IsTls)));
+    If IsTls Then EnvAdd(B, 'HTTPS', 'on') Else EnvAdd(B, 'HTTPS', 'off');
+    EnvAdd(B, 'REQUEST_METHOD', Method);
+    EnvAdd(B, 'QUERY_STRING', Query);
+    BufAdd(B, 'REQUEST_URI=' + Uri);
+    If Query <> '' Then BufAdd(B, '?' + Query);
+    BufAddC(B, 0);
+    EnvAdd(B, 'SCRIPT_NAME', CgiR[C].SUrl);
+    EnvAdd(B, 'URL', CgiR[C].SUrl);
+    EnvAdd(B, 'PATH_INFO', CgiR[C].PInfo);
+    EnvAdd(B, 'PATH_TRANSLATED', NatPath(CgiPathT(C)));
+    EnvAdd(B, 'SCRIPT_FILENAME', NatPath(CgiR[C].SFile));
+    EnvAdd(B, 'DOCUMENT_ROOT', NatPath(Sites[I].Root));
+    EnvAdd(B, 'APPL_PHYSICAL_PATH', NatPath(Sites[I].Root + '\'));
+    EnvAdd(B, 'APPL_MD_PATH', '/LM/W3SVC/' + IStr(Sites[I].Id) + '/ROOT');
+    EnvAdd(B, 'INSTANCE_ID', IStr(Sites[I].Id));
+    EnvAdd(B, 'CONTENT_TYPE', HdrGet(C, 'Content-Type'));
+    EnvAdd(B, 'CONTENT_LENGTH', IStr(BodyLen));
+    EnvAdd(B, 'REMOTE_ADDR', IpStr(PeerIp));
+    EnvAdd(B, 'REMOTE_HOST', IpStr(PeerIp));
+    EnvAdd(B, 'REMOTE_PORT', IStr(PeerPort));
+    EnvAdd(B, 'LOCAL_ADDR', IpStr(LocalIp));
+    EnvAdd(B, 'REDIRECT_STATUS', '200');
+    If Sites[I].AuthUser <> '' Then
+    Begin
+      EnvAdd(B, 'AUTH_TYPE', 'Basic');
+      EnvAdd(B, 'AUTH_USER', Sites[I].AuthUser);
+      EnvAdd(B, 'REMOTE_USER', Sites[I].AuthUser);
+    End;
+    { en-tetes de la requete : HTTP_NOM (les - deviennent _), valeurs
+      entieres (cookies de plus de 255 caracteres) }
+    Q := Req;
+    K := 0;
+    While (K < HdrEnd) And (Q^[K] <> 10) Do Inc(K);
+    Inc(K);
+    While K < HdrEnd - 2 Do
+    Begin
+      E := K;
+      While (E < HdrEnd) And (Q^[E] <> 10) Do Inc(E);
+      L := E;
+      If (L > K) And (Q^[L - 1] = 13) Then Dec(L);
+      J := K;
+      While (J < L) And (Q^[J] <> Ord(':')) Do Inc(J);
+      If (J < L) And (J > K) And (J - K < 60) Then
+      Begin
+        Nm := '';
+        For P := K To J - 1 Do
+          If Q^[P] = Ord('-') Then Nm := Nm + '_' Else Nm := Nm + UpCase(Chr(Q^[P]));
+        { Proxy : jamais (HTTP_PROXY detournerait les programmes) }
+        If (Nm <> 'PROXY') And (Nm <> 'CONTENT_TYPE') And (Nm <> 'CONTENT_LENGTH') Then
+        Begin
+          Inc(J);
+          While (J < L) And (Q^[J] = 32) Do Inc(J);
+          BufAdd(B, 'HTTP_' + Nm + '=');
+          BufAddB(B, @Q^[J], L - J);
+          BufAddC(B, 0);
+        End;
+      End;
+      K := E + 1;
+    End;
+  End;
+  {$IFNDEF OS2PC}
+  { Linux : l'environnement du serveur a la suite (PATH...) ; OS/2-0 : le
+    noyau ajoute lui-meme les variables du systeme }
+  For K := 1 To EnvCount Do
+  Begin
+    BufAdd(B, EnvStr(K));
+    BufAddC(B, 0);
+  End;
+  {$ENDIF}
+  BufAddC(B, 0);
+  BufAddC(B, 0);
+End;
+
+{ module "C:\PHP\PHP-CGI.EXE %s" : programme et arguments (premier %s :
+  fichier du script, second : la requete) ; "..." : chemin avec espaces }
+Procedure ModSplit(M, SFile, Q : String; Var Exe, Args : String);
+Var P, N : LongInt; A : String;
+Begin
+  M := Trim(M); Args := '';
+  If (M <> '') And (M[1] = '"') Then
+  Begin
+    P := Pos('"', Copy(M, 2, 255));
+    If P > 0 Then
+    Begin
+      Exe := Copy(M, 2, P - 1);
+      Args := Trim(Copy(M, P + 2, 255));
+    End
+    Else Exe := Copy(M, 2, 255);
+  End
+  Else If (Pos('%', M) > 0) And (Pos(' ', M) > 0) Then
+  Begin
+    P := Pos(' ', M);
+    Exe := Copy(M, 1, P - 1);
+    Args := Trim(Copy(M, P + 1, 255));
+  End
+  Else Exe := M;
+  A := ''; N := 0; P := 1;
+  While P <= Length(Args) Do
+  Begin
+    If (Args[P] = '%') And (P < Length(Args)) And (UpCase(Args[P + 1]) = 'S') Then
+    Begin
+      If N = 0 Then A := A + SFile Else A := A + Q;
+      Inc(N);
+      Inc(P, 2);
+    End
+    Else
+    Begin
+      A := A + Args[P];
+      Inc(P);
+    End;
+  End;
+  Args := A;
+End;
+
+{ reponse d'un programme CGI ou d'une extension ISAPI dans B : en-tetes
+  (Status, Location, Content-Type, Set-Cookie..., ou ligne HTTP/1.x),
+  ligne vide, page. Lenient (ISAPI) : sans en-tetes lisibles, tout B est
+  la page (text/html). Faux : en-tetes illisibles (B garde) }
+Function CgiReply(C : LongInt; Var B : TBuf; Lenient : Boolean) : Boolean;
+Var K, E, Le, J, P, Code, BodyAt : LongInt; Nm, V, CType, Loc : String; Ex : TBuf; First, Bad : Boolean;
+Begin
+  CgiReply := False;
+  Code := 200; CType := ''; Loc := ''; BodyAt := -1; Bad := False; First := True;
+  BufInit(Ex);
+  K := 0;
+  While (K < B.Len) And Not Bad Do
+  Begin
+    E := K;
+    While (E < B.Len) And (B.P^[E] <> 10) Do Inc(E);
+    Le := E;
+    If (Le > K) And (B.P^[Le - 1] = 13) Then Dec(Le);
+    If Le = K Then
+    Begin
+      If First Then Bad := True
+      Else
+      Begin
+        BodyAt := E + 1;
+        If BodyAt > B.Len Then BodyAt := B.Len;
+      End;
+      Break;
+    End;
+    If E >= B.Len Then
+    Begin
+      Bad := True;
+      Break;
+    End;
+    If First And (Le - K >= 12) And (B.P^[K] = Ord('H')) And (B.P^[K + 1] = Ord('T')) And (B.P^[K + 2] = Ord('T')) And
+       (B.P^[K + 3] = Ord('P')) And (B.P^[K + 4] = Ord('/')) Then
+    Begin
+      { HTTP/1.x nnn texte (extension ISAPI, programme "nph") }
+      V := '';
+      For J := K To Le - 1 Do If Length(V) < 60 Then V := V + Chr(B.P^[J]);
+      J := Pos(' ', V);
+      Code := SVal(Copy(V, J + 1, 3));
+    End
+    Else
+    Begin
+      J := K;
+      While (J < Le) And (B.P^[J] <> Ord(':')) Do Inc(J);
+      If (J >= Le) Or (J = K) Or (J - K > 60) Then
+      Begin
+        Bad := True;
+        Break;
+      End;
+      Nm := '';
+      For P := K To J - 1 Do Nm := Nm + UpCase(Chr(B.P^[P]));
+      Nm := Trim(Nm);
+      V := '';
+      For P := J + 1 To Le - 1 Do If Length(V) < 255 Then V := V + Chr(B.P^[P]);
+      V := Trim(V);
+      If Nm = 'STATUS' Then Code := SVal(Copy(V, 1, 3))
+      Else If Nm = 'CONTENT-TYPE' Then CType := V
+      Else If (Nm <> 'CONTENT-LENGTH') And (Nm <> 'CONNECTION') And (Nm <> 'TRANSFER-ENCODING') And (Nm <> 'DATE') And
+              (Nm <> 'SERVER') And (Nm <> 'KEEP-ALIVE') Then
+      Begin
+        If Nm = 'LOCATION' Then Loc := V;
+        BufAddB(Ex, @B.P^[K], Le - K);
+        BufAdd(Ex, Crlf);
+      End;
+    End;
+    First := False;
+    K := E + 1;
+  End;
+  If Bad Or (BodyAt < 0) Then
+  Begin
+    BufFree(Ex);
+    If Not Lenient Then Exit;
+    Code := 200; CType := 'text/html'; BodyAt := 0; Loc := '';
+  End;
+  If (Loc <> '') And (Code = 200) Then Code := 302;
+  If (Code < 100) Or (Code > 599) Then Code := 200;
+  If (CType = '') And (B.Len > BodyAt) Then CType := 'text/html';
+  If BodyAt > 0 Then
+  Begin
+    If B.Len > BodyAt Then Move(B.P^[BodyAt], B.P^[0], B.Len - BodyAt);
+    B.Len := B.Len - BodyAt;
+  End;
+  Conns[C].State := csSend;
+  PutHeadBuf(C, Code, CType, B.Len, Ex);
+  BufFree(Ex);
+  If Conns[C].Head Or (B.Len = 0) Then BufFree(B)
+  Else
+  Begin
+    Conns[C].BSrc := bsMem; Conns[C].BMem := B.P; Conns[C].BLen := B.Len; Conns[C].BPos := 0;
+    Conns[C].BMemOwn := True; Conns[C].BMemCap := B.Cap;
+  End;
+  BufInit(B);
+  CgiReply := True;
+End;
+
+{ lancer le programme CGI de la requete }
+Procedure CgiStart(C : LongInt; Var M : TMap);
+Var Exe, Args, Dir : String; B : TBuf; H, Hp, Pid, K : LongInt;
+Begin
+  ModSplit(M.Module, CgiR[C].SFile, Conns[C].Query, Exe, Args);
+  If (Exe = '') Or Not PExists(Exe) Then
+  Begin
+    SysLog('CGI : gestionnaire de ' + M.Ext + ' introuvable : ' + Exe);
+    Inc(CgiErrs);
+    SendError(C, 500, 'Le gestionnaire de l''extension ' + HtmlEnc(M.Ext) + ' est introuvable (' + HtmlEnc(Exe) + ').');
+    Exit;
+  End;
+  If CgiCount >= MaxCgi Then
+  Begin
+    SendError(C, 503, 'Trop de programmes CGI en cours (' + IStr(MaxCgi) + ').');
+    Exit;
+  End;
+  Inc(CgiSeq);
+  CgiR[C].Seq := CgiSeq;
+  If Not POpenWrite(CgiTmp(CgiSeq, 'I'), False, H) Then
+  Begin
+    PMkDir(WwwData + '\TEMP');
+    If Not POpenWrite(CgiTmp(CgiSeq, 'I'), False, H) Then
+    Begin
+      SysLog('CGI : impossible d''ecrire dans ' + WwwData + '\TEMP');
+      SendError(C, 500, 'Dossier temporaire du serveur inaccessible.');
+      Exit;
+    End;
+  End;
+  If Conns[C].BodyLen > 0 Then Dummy := PWrite(H, ConnBody(C), Conns[C].BodyLen);
+  PClose(H);
+  CgiEnv(C, B);
+  { dossier courant du programme : celui du script }
+  Dir := CgiR[C].SFile;
+  K := Length(Dir);
+  While (K > 0) And (Dir[K] <> '\') Do Dec(K);
+  Dir := Copy(Dir, 1, K - 1);
+  If (Length(Dir) = 2) And (Dir[2] = ':') Then Dir := Dir + '\';
+  Hp := PSpawn(Exe, Args, Dir, CgiTmp(CgiSeq, 'I'), CgiTmp(CgiSeq, 'O'), CgiTmp(CgiSeq, 'E'), B.P, Pid);
+  BufFree(B);
+  If Hp = 0 Then
+  Begin
+    Dummy := Ord(CgiClean(CgiSeq));
+    SysLog('CGI : impossible de lancer ' + Exe);
+    Inc(CgiErrs);
+    SendError(C, 500, 'Le programme CGI ' + HtmlEnc(Exe) + ' n''a pas pu '#136'tre lanc'#130'.');
+    Exit;
+  End;
+  CgiR[C].H := Hp; CgiR[C].Pid := Pid; CgiR[C].T0 := PTicks; CgiR[C].IsaK := 0;
+  CgiR[C].Module := Copy(Exe, 1, 127);
+  Inc(CgiCount); Inc(CgiRuns);
+  Conns[C].State := csCgi;
+End;
+
+{ le programme CGI a fini : sa sortie devient la reponse }
+Procedure CgiDone(C, Code : LongInt);
+Var B, Er : TBuf; L : String; K : LongInt;
+Begin
+  Dec(CgiCount);
+  CgiR[C].H := 0;
+  If Not ReadFileBuf(CgiTmp(CgiR[C].Seq, 'O'), B, MaxOut) Then BufInit(B);
+  L := '';
+  If ReadFileBuf(CgiTmp(CgiR[C].Seq, 'E'), Er, 4096) Then
+  Begin
+    K := 0;
+    While (K < Er.Len) And (Er.P^[K] <> 10) And (Er.P^[K] <> 13) And (Length(L) < 160) Do
+    Begin
+      L := L + Chr(Er.P^[K]);
+      Inc(K);
+    End;
+    BufFree(Er);
+  End;
+  If (L <> '') Or (Code <> 0) Then
+    SysLog('CGI : ' + CgiR[C].Module + ' (code ' + IStr(Code) + ', ' + IStr(PTicks - CgiR[C].T0) + ' ms) ' + L);
+  If Not CgiClean(CgiR[C].Seq) And (ZN < 16) Then
+  Begin
+    ZH[ZN] := 0; ZPid[ZN] := 0; ZSeq[ZN] := CgiR[C].Seq; ZTry[ZN] := 0;
+    Inc(ZN);
+  End;
+  If Conns[C].State <> csCgi Then
+  Begin
+    BufFree(B);
+    Exit;
+  End;
+  If B.Len = 0 Then
+  Begin
+    Inc(CgiErrs);
+    SendError(C, 502, 'Le programme CGI ' + HtmlEnc(CgiR[C].Module) + ' n''a rien renvoy'#130' (code de sortie ' +
+              IStr(Code) + ').');
+  End
+  Else If Not CgiReply(C, B, False) Then
+  Begin
+    BufFree(B);
+    Inc(CgiErrs);
+    SendError(C, 502, 'La r'#130'ponse du programme CGI ' + HtmlEnc(CgiR[C].Module) +
+              ' n''a pas d''en-t'#136'tes valides (Content-Type, puis une ligne vide).');
+  End;
+End;
+
+{ programme arrete : attendre sa fin (Housekeeping), puis effacer ses
+  fichiers }
+Procedure ZombieAdd(H, Pid, Seq : LongInt);
+Var K, Code : LongInt;
+Begin
+  If ZN >= 16 Then
+  Begin
+    K := 0;
+    While (ZH[0] <> 0) And (K < 50) Do
+    Begin
+      If PChildDone(ZH[0], ZPid[0], Code) Then ZH[0] := 0 Else PSleep(10);
+      Inc(K);
+    End;
+    Dummy := Ord(CgiClean(ZSeq[0]));
+    For K := 1 To ZN - 1 Do
+    Begin
+      ZH[K - 1] := ZH[K]; ZPid[K - 1] := ZPid[K]; ZSeq[K - 1] := ZSeq[K]; ZTry[K - 1] := ZTry[K];
+    End;
+    Dec(ZN);
+  End;
+  ZH[ZN] := H; ZPid[ZN] := Pid; ZSeq[ZN] := Seq; ZTry[ZN] := 0;
+  Inc(ZN);
+End;
+
+Procedure ZombiePoll;
+Var K, J, Code : LongInt; Keep : Boolean;
+Begin
+  J := 0;
+  For K := 0 To ZN - 1 Do
+  Begin
+    Keep := True;
+    If ZH[K] <> 0 Then
+      If PChildDone(ZH[K], ZPid[K], Code) Then ZH[K] := 0;
+    If ZH[K] = 0 Then
+    Begin
+      Inc(ZTry[K]);
+      If CgiClean(ZSeq[K]) Or (ZTry[K] > 30) Then Keep := False;
+    End;
+    If Keep Then
+    Begin
+      ZH[J] := ZH[K]; ZPid[J] := ZPid[K]; ZSeq[J] := ZSeq[K]; ZTry[J] := ZTry[K];
+      Inc(J);
+    End;
+  End;
+  ZN := J;
+End;
+
+{ arreter le programme CGI de la connexion C }
+Procedure CgiDrop(C : LongInt);
+Begin
+  If CgiR[C].H = 0 Then Exit;
+  PKill(CgiR[C].H, CgiR[C].Pid);
+  ZombieAdd(CgiR[C].H, CgiR[C].Pid, CgiR[C].Seq);
+  CgiR[C].H := 0;
+  Dec(CgiCount);
+End;
+
+{$IFDEF OS2PC}
+
+{ appel d'une fonction de la DLL : un argument 32 bits ; la pile est remise
+  en place apres (stdcall ou _System) }
+Function CallFn1(F, P1 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := 0;
+  asm
+    push ebx
+    push esi
+    push edi
+    mov ebx,esp
+    mov eax,P1
+    push eax
+    mov eax,F
+    call eax
+    mov esp,ebx
+    pop edi
+    pop esi
+    pop ebx
+    mov R,eax
+  end;
+  CallFn1 := R;
+End;
+
+Function ZLen(A, Max : LongInt) : LongInt;
+Var Q : PBytes; N : LongInt;
+Begin
+  N := 0;
+  If A <> 0 Then
+  Begin
+    Q := Pointer(A);
+    While (N < Max) And (Q^[N] <> 0) Do Inc(N);
+  End;
+  ZLen := N;
+End;
+
+Function ZStr(A : LongInt) : String;
+Var Q : PBytes; N, K : LongInt; S : String;
+Begin
+  S := '';
+  N := ZLen(A, 255);
+  Q := Pointer(A);
+  For K := 0 To N - 1 Do S := S + Chr(Q^[K]);
+  ZStr := S;
+End;
+
+Procedure PokeZ(A : LongInt; S : String);
+Var Q : PBytes; K : LongInt;
+Begin
+  Q := Pointer(A);
+  For K := 1 To Length(S) Do Q^[K - 1] := Ord(S[K]);
+  Q^[Length(S)] := 0;
+End;
+
+{ connexion d'un ConnID ; -1 : inconnu ou requete finie }
+Function IsaC(H : LongInt) : LongInt;
+Begin
+  IsaC := -1;
+  If (H >= EcbMagic) And (H < EcbMagic + MaxConn) Then
+    If CgiR[H - EcbMagic].IsaK > 0 Then IsaC := H - EcbMagic;
+End;
+
+{ variable du serveur (GetServerVariable) : les variables CGI, ALL_HTTP,
+  ALL_RAW }
+Function ReqVar(C : LongInt; Nm : String; Var V : TBuf) : Boolean;
+Var B : TBuf; K, J, L, Q : LongInt; Ok : Boolean;
+Begin
+  ReqVar := False;
+  BufInit(V);
+  If Nm = 'ALL_RAW' Then
+  Begin
+    K := 0;
+    While (K < Conns[C].HdrEnd) And (Conns[C].Req^[K] <> 10) Do Inc(K);
+    Inc(K);
+    If Conns[C].HdrEnd - 2 > K Then BufAddB(V, @Conns[C].Req^[K], Conns[C].HdrEnd - 2 - K);
+    ReqVar := True;
+    Exit;
+  End;
+  CgiEnv(C, B);
+  K := 0;
+  While (K < B.Len) And (B.P^[K] <> 0) Do
+  Begin
+    L := K;
+    While (L < B.Len) And (B.P^[L] <> 0) Do Inc(L);
+    If Nm = 'ALL_HTTP' Then
+    Begin
+      If (L - K > 5) And (B.P^[K] = Ord('H')) And (B.P^[K + 1] = Ord('T')) And (B.P^[K + 4] = Ord('_')) Then
+      Begin
+        Q := K;
+        While (Q < L) And (B.P^[Q] <> Ord('=')) Do Inc(Q);
+        BufAddB(V, @B.P^[K], Q - K);
+        BufAddC(V, Ord(':'));
+        If L > Q + 1 Then BufAddB(V, @B.P^[Q + 1], L - Q - 1);
+        BufAddC(V, 10);
+      End;
+    End
+    Else
+    Begin
+      Ok := (L - K > Length(Nm)) And (B.P^[K + Length(Nm)] = Ord('='));
+      J := 1;
+      While Ok And (J <= Length(Nm)) Do
+      Begin
+        If B.P^[K + J - 1] <> Ord(Nm[J]) Then Ok := False;
+        Inc(J);
+      End;
+      If Ok Then
+      Begin
+        BufAddB(V, @B.P^[K + Length(Nm) + 1], L - K - Length(Nm) - 1);
+        ReqVar := True;
+        BufFree(B);
+        Exit;
+      End;
+    End;
+    K := L + 1;
+  End;
+  If Nm = 'ALL_HTTP' Then ReqVar := True;
+  BufFree(B);
+End;
+
+{ --- rappels de l'EXTENSION_CONTROL_BLOCK (stdcall, comme sous IIS) --- }
+
+Function IsaGetVar(HConn, PName, PBuf, PSize : LongInt) : LongInt; stdcall;
+Var C : LongInt; V : TBuf; Q : PBytes; Sz : PLongs;
+Begin
+  IsaGetVar := 0;
+  C := IsaC(HConn);
+  If (C < 0) Or (PName = 0) Or (PSize = 0) Then Exit;
+  If Not ReqVar(C, UpStr(ZStr(PName)), V) Then Exit;
+  Sz := Pointer(PSize);
+  If (PBuf = 0) Or (Sz^[0] < V.Len + 1) Then
+  Begin
+    { tampon trop petit (ERROR_INSUFFICIENT_BUFFER) : la taille utile }
+    Sz^[0] := V.Len + 1;
+    BufFree(V);
+    Exit;
+  End;
+  Q := Pointer(PBuf);
+  If V.Len > 0 Then Move(V.P^[0], Q^[0], V.Len);
+  Q^[V.Len] := 0;
+  Sz^[0] := V.Len + 1;
+  BufFree(V);
+  IsaGetVar := 1;
+End;
+
+Function IsaWrite(HConn, PBuf, PLen, Res : LongInt) : LongInt; stdcall;
+Var C, N : LongInt; L : PLongs;
+Begin
+  IsaWrite := 0;
+  C := IsaC(HConn);
+  If (C < 0) Or (PLen = 0) Then Exit;
+  L := Pointer(PLen);
+  N := L^[0];
+  If (N < 0) Or (EcbOut[C].Len + N > MaxOut) Then Exit;
+  If N > 0 Then BufAddB(EcbOut[C], Pointer(PBuf), N);
+  IsaWrite := 1;
+End;
+
+{ ReadClient : la suite du corps, apres les cbAvailable octets de lpbData }
+Function IsaRead(HConn, PBuf, PSize : LongInt) : LongInt; stdcall;
+Var C, N, Rest : LongInt; L : PLongs; Q, Bd : PBytes;
+Begin
+  IsaRead := 0;
+  C := IsaC(HConn);
+  If (C < 0) Or (PSize = 0) Then Exit;
+  L := Pointer(PSize);
+  Rest := Conns[C].BodyLen - CgiR[C].Avail - CgiR[C].Rd;
+  N := L^[0];
+  If N > Rest Then N := Rest;
+  If N < 0 Then N := 0;
+  If (N > 0) And (PBuf <> 0) Then
+  Begin
+    Q := Pointer(PBuf);
+    Bd := ConnBody(C);
+    Move(Bd^[CgiR[C].Avail + CgiR[C].Rd], Q^[0], N);
+  End;
+  CgiR[C].Rd := CgiR[C].Rd + N;
+  L^[0] := N;
+  IsaRead := 1;
+End;
+
+{ en-tetes de la reponse ISAPI : HTTP/1.1 statut, puis les en-tetes
+  (termines par une ligne vide), avant ce qui est deja ecrit }
+Procedure IsaHead(C : LongInt; Status : String; PHdr : LongInt; Const Extra : String);
+Var B : TBuf; N : LongInt;
+Begin
+  If CgiR[C].Hdr Then Exit;
+  CgiR[C].Hdr := True;
+  BufInit(B);
+  BufAdd(B, 'HTTP/1.1 ' + Status + Crlf);
+  BufAdd(B, Extra);
+  N := ZLen(PHdr, 65536);
+  If N > 0 Then BufAddB(B, Pointer(PHdr), N);
+  If ((B.Len >= 4) And (B.P^[B.Len - 4] = 13) And (B.P^[B.Len - 3] = 10) And (B.P^[B.Len - 2] = 13) And
+      (B.P^[B.Len - 1] = 10)) Or ((B.Len >= 2) And (B.P^[B.Len - 2] = 10) And (B.P^[B.Len - 1] = 10)) Then
+  Begin
+    { deja termine par une ligne vide }
+  End
+  Else If B.P^[B.Len - 1] = 10 Then BufAdd(B, Crlf)
+  Else BufAdd(B, Crlf + Crlf);
+  If EcbOut[C].Len > 0 Then BufAddB(B, EcbOut[C].P, EcbOut[C].Len);
+  BufFree(EcbOut[C]);
+  EcbOut[C] := B;
+End;
+
+Function IsaSsf(HConn, Req_, PBuf, PSize, PType : LongInt) : LongInt; stdcall;
+Var C : LongInt; S : String; Q : PLongs;
+Begin
+  IsaSsf := 0;
+  C := IsaC(HConn);
+  If C < 0 Then Exit;
+  Case Req_ Of
+    1, 2 :
+      Begin
+        { HSE_REQ_SEND_URL_REDIRECT_RESP, HSE_REQ_SEND_URL : redirection }
+        S := ZStr(PBuf);
+        IsaHead(C, '302 Object Moved', 0, 'Location: ' + S + Crlf);
+        IsaSsf := 1;
+      End;
+    3 :
+      Begin
+        { HSE_REQ_SEND_RESPONSE_HEADER : statut (lpvBuffer), en-tetes
+          (lpdwDataType) }
+        If PBuf <> 0 Then S := ZStr(PBuf) Else S := '200 OK';
+        IsaHead(C, S, PType, '');
+        IsaSsf := 1;
+      End;
+    4 :
+      Begin
+        { HSE_REQ_DONE_WITH_SESSION (apres HSE_STATUS_PENDING) }
+        CgiR[C].Done := True;
+        IsaSsf := 1;
+      End;
+    1001 :
+      If (PBuf <> 0) And (PSize <> 0) Then
+      Begin
+        { HSE_REQ_MAP_URL_TO_PATH : l'URL du tampon devient un chemin }
+        S := MapPath(Conns[C].Site, ZStr(PBuf));
+        Q := Pointer(PSize);
+        If Length(S) + 1 <= Q^[0] Then
+        Begin
+          PokeZ(PBuf, S);
+          IsaSsf := 1;
+        End;
+        Q^[0] := Length(S) + 1;
+      End;
+    1008 :
+      If PBuf <> 0 Then
+      Begin
+        { HSE_REQ_IS_KEEP_CONN }
+        Q := Pointer(PBuf);
+        Q^[0] := Ord(Conns[C].KeepAlive);
+        IsaSsf := 1;
+      End;
+    1016 :
+      If PBuf <> 0 Then
+      Begin
+        { HSE_REQ_SEND_RESPONSE_HEADER_EX : HSE_SEND_HEADER_EX_INFO
+          (pszStatus, pszHeader, cchStatus, cchHeader, fKeepConn) }
+        Q := Pointer(PBuf);
+        If Q^[0] <> 0 Then S := ZStr(Q^[0]) Else S := '200 OK';
+        IsaHead(C, S, Q^[1], '');
+        IsaSsf := 1;
+      End;
+  End;
+End;
+
+Procedure IsapiUnload(K : LongInt; Why : String);
+Begin
+  If Not Isa[K].Used Then Exit;
+  If Isa[K].PTerm <> 0 Then Dummy := CallFn1(Isa[K].PTerm, 1);      { HSE_TERM_MUST_UNLOAD }
+  Dummy := DosFreeModule(Isa[K].H);
+  SysLog('ISAPI : ' + Isa[K].Path + ' dechargee (' + Why + ', ' + IStr(Isa[K].Calls) + ' appel(s)).');
+  Isa[K].Used := False;
+End;
+
+{ charger l'extension (ou la retrouver) ; -1 : Err }
+Function IsapiLoad(Path : String; Var Err : String) : LongInt;
+Var K, F, H, PV, PP, PT, R, Old : LongInt; Fail : Array[0..259] Of Byte; Ver : Array[0..65] Of LongInt; Desc : String;
+Begin
+  IsapiLoad := -1;
+  Err := '';
+  F := -1;
+  For K := MaxIsapi - 1 DownTo 0 Do
+    If Isa[K].Used And (UpStr(Isa[K].Path) = UpStr(Path)) Then
+    Begin
+      IsapiLoad := K;
+      Exit;
+    End
+    Else If Not Isa[K].Used Then F := K;
+  If F < 0 Then
+  Begin
+    { toutes les places prises : la moins recemment servie s'en va }
+    Old := -1;
+    For K := 0 To MaxIsapi - 1 Do
+      If (Isa[K].Busy = 0) And ((Old < 0) Or (Isa[K].Last - Isa[Old].Last < 0)) Then Old := K;
+    If Old < 0 Then
+    Begin
+      Err := 'trop d''extensions ISAPI en cours';
+      Exit;
+    End;
+    IsapiUnload(Old, 'place pour ' + Path);
+    F := Old;
+  End;
+  If Not PExists(Path) Then
+  Begin
+    Err := 'fichier introuvable';
+    Exit;
+  End;
+  H := 0;
+  R := DosLoadModule(LongInt(@Fail), 260, Z(Path), LongInt(@H));
+  If (R <> 0) Or (H = 0) Then
+  Begin
+    Err := 'DosLoadModule : erreur ' + IStr(R);
+    Exit;
+  End;
+  PV := 0; PP := 0; PT := 0;
+  Dummy := DosQueryProcAddr(H, 0, Z('GetExtensionVersion'), LongInt(@PV));
+  Dummy := DosQueryProcAddr(H, 0, Z('HttpExtensionProc'), LongInt(@PP));
+  Dummy := DosQueryProcAddr(H, 0, Z('TerminateExtension'), LongInt(@PT));
+  If (PV = 0) Or (PP = 0) Then
+  Begin
+    Dummy := DosFreeModule(H);
+    Err := 'pas d''exportation GetExtensionVersion et HttpExtensionProc';
+    Exit;
+  End;
+  FillChar(Ver, SizeOf(Ver), 0);
+  If CallFn1(PV, LongInt(@Ver)) = 0 Then
+  Begin
+    Dummy := DosFreeModule(H);
+    Err := 'GetExtensionVersion a refus'#130;
+    Exit;
+  End;
+  Desc := ZStr(LongInt(@Ver[1]));
+  Isa[F].Used := True; Isa[F].Path := Copy(Path, 1, 127); Isa[F].H := H; Isa[F].PProc := PP; Isa[F].PTerm := PT;
+  Isa[F].Last := PTicks; Isa[F].Calls := 0; Isa[F].Busy := 0; Isa[F].Desc := Copy(Desc, 1, 79);
+  SysLog('ISAPI : ' + Path + ' chargee (' + Copy(Desc, 1, 60) + ', HSE ' + IStr(Sr(Ver[0], 16)) + '.' +
+         IStr(Ver[0] And $FFFF) + ', module ' + Hex(H, 8) + 'h).');
+  IsapiLoad := F;
+End;
+
+{ fin de la requete ISAPI : la reponse }
+Procedure IsapiEnd(C, R : LongInt);
+Var K, Code : LongInt; B : TBuf; E : PLongs;
+Begin
+  K := CgiR[C].IsaK - 1;
+  CgiR[C].IsaK := 0;
+  If K >= 0 Then
+  Begin
+    Dec(Isa[K].Busy);
+    Isa[K].Last := PTicks;
+  End;
+  B := EcbOut[C];
+  BufInit(EcbOut[C]);
+  If Conns[C].State <> csCgi Then
+  Begin
+    BufFree(B);
+    Exit;
+  End;
+  E := @EcbMem[C * 36];
+  If B.Len = 0 Then
+  Begin
+    If R = 4 Then
+    Begin
+      Inc(CgiErrs);
+      SendError(C, 500, 'L''extension ISAPI ' + HtmlEnc(CgiR[C].Module) + ' a renvoy'#130' HSE_STATUS_ERROR.');
+      Exit;
+    End;
+    Code := E^[3];
+    If (Code < 100) Or (Code > 599) Then Code := 200;
+    BufAdd(B, 'HTTP/1.1 ' + IStr(Code) + ' ' + StatusText(Code) + Crlf + Crlf);
+  End;
+  Dummy := Ord(CgiReply(C, B, True));
+  BufFree(B);
+End;
+
+{ requete servie par une extension ISAPI }
+Procedure IsapiRun(C : LongInt; Var M : TMap);
+Var K, R, A, S0 : LongInt; Err : String; E : PLongs;
+Begin
+  K := IsapiLoad(M.Module, Err);
+  If K < 0 Then
+  Begin
+    SysLog('ISAPI : ' + M.Module + ' : ' + Err);
+    Inc(CgiErrs);
+    SendError(C, 500, 'L''extension ISAPI de ' + HtmlEnc(M.Ext) + ' (' + HtmlEnc(M.Module) + ') ne peut pas '#136'tre ' +
+              'charg'#130'e : ' + HtmlEnc(Err) + '.');
+    Exit;
+  End;
+  E := @EcbMem[C * 36];
+  FillChar(E^, 144, 0);
+  S0 := LongInt(@EcbStr[C * 1280]);
+  PokeZ(S0, Conns[C].Method);
+  PokeZ(S0 + 256, Conns[C].Query);
+  PokeZ(S0 + 512, Copy(CgiR[C].SUrl + CgiR[C].PInfo, 1, 255));
+  PokeZ(S0 + 768, CgiPathT(C));
+  PokeZ(S0 + 1024, HdrGet(C, 'Content-Type'));
+  A := Conns[C].BodyLen;
+  If A > 49152 Then A := 49152;
+  E^[0] := 144;                       { cbSize }
+  E^[1] := $00050000;                 { dwVersion : HSE 5.0 }
+  E^[2] := EcbMagic + C;              { ConnID }
+  E^[3] := 200;                       { dwHttpStatusCode }
+  E^[24] := S0;                       { lpszMethod }
+  E^[25] := S0 + 256;                 { lpszQueryString }
+  E^[26] := S0 + 512;                 { lpszPathInfo }
+  E^[27] := S0 + 768;                 { lpszPathTranslated }
+  E^[28] := Conns[C].BodyLen;         { cbTotalBytes }
+  E^[29] := A;                        { cbAvailable }
+  E^[30] := LongInt(ConnBody(C));     { lpbData }
+  E^[31] := S0 + 1024;                { lpszContentType }
+  E^[32] := LongInt(@IsaGetVar);
+  E^[33] := LongInt(@IsaWrite);
+  E^[34] := LongInt(@IsaRead);
+  E^[35] := LongInt(@IsaSsf);
+  BufInit(EcbOut[C]);
+  CgiR[C].IsaK := K + 1; CgiR[C].Hdr := False; CgiR[C].Done := False; CgiR[C].Pend := False;
+  CgiR[C].Rd := 0; CgiR[C].Avail := A; CgiR[C].T0 := PTicks; CgiR[C].Module := Copy(M.Module, 1, 127);
+  Inc(Isa[K].Busy); Inc(Isa[K].Calls); Isa[K].Last := PTicks;
+  Inc(IsaCalls);
+  Conns[C].State := csCgi;
+  R := CallFn1(Isa[K].PProc, LongInt(E));
+  If (R = 3) And Not CgiR[C].Done Then
+  Begin
+    { HSE_STATUS_PENDING : la reponse viendra avec DONE_WITH_SESSION }
+    CgiR[C].Pend := True;
+    Exit;
+  End;
+  IsapiEnd(C, R);
+End;
+
+Procedure IsapiPoll(C : LongInt);
+Begin
+  If CgiR[C].Done Then IsapiEnd(C, 1)
+  Else If PTicks - CgiR[C].T0 > CgiTimeoutS * 1000 Then
+  Begin
+    SysLog('ISAPI : ' + CgiR[C].Module + ' sans DONE_WITH_SESSION apres ' + IStr(CgiTimeoutS) + ' s');
+    Dec(Isa[CgiR[C].IsaK - 1].Busy);
+    CgiR[C].IsaK := 0;
+    BufFree(EcbOut[C]);
+    Inc(CgiErrs);
+    SendError(C, 504, 'L''extension ISAPI n''a pas termin'#130' la requ'#136'te dans le d'#130'lai.');
+  End;
+End;
+
+Procedure IsapiAbort(C : LongInt);
+Begin
+  If CgiR[C].IsaK <= 0 Then Exit;
+  Dec(Isa[CgiR[C].IsaK - 1].Busy);
+  CgiR[C].IsaK := 0;
+  BufFree(EcbOut[C]);
+End;
+
+{ toutes les secondes : decharger les extensions inactives }
+Procedure IsapiHouse;
+Var K : LongInt;
+Begin
+  For K := 0 To MaxIsapi - 1 Do
+    If Isa[K].Used And (Isa[K].Busy = 0) And (PTicks - Isa[K].Last > IsapiIdleS * 1000) Then
+      IsapiUnload(K, 'inactive depuis ' + IStr(IsapiIdleS) + ' s');
+End;
+
+Procedure IsapiUnloadAll(Why : String);
+Var K : LongInt;
+Begin
+  For K := 0 To MaxIsapi - 1 Do If Isa[K].Used Then IsapiUnload(K, Why);
+End;
+
+{$ELSE}
+
+Procedure IsapiRun(C : LongInt; Var M : TMap);
+Begin
+  SendError(C, 501, 'Les extensions ISAPI (DLL) ne fonctionnent que sous OS/2-0.');
+End;
+
+Procedure IsapiPoll(C : LongInt);
+Begin
+End;
+
+Procedure IsapiAbort(C : LongInt);
+Begin
+  CgiR[C].IsaK := 0;
+End;
+
+Procedure IsapiHouse;
+Begin
+End;
+
+Procedure IsapiUnloadAll(Why : String);
+Begin
+End;
+
+{$ENDIF}
+
+{ connexion fermee pendant le programme CGI ou l'extension ISAPI }
+Procedure CgiAbort(C : LongInt);
+Begin
+  If CgiR[C].IsaK > 0 Then IsapiAbort(C) Else CgiDrop(C);
+End;
+
+{ boucle principale : programmes CGI finis, delais }
+Procedure CgiPoll;
+Var C, Code : LongInt;
+Begin
+  For C := 0 To MaxConn - 1 Do
+    If Conns[C].State = csCgi Then
+    Begin
+      If CgiR[C].IsaK > 0 Then
+      Begin
+        If CgiR[C].Pend Then IsapiPoll(C);
+      End
+      Else If CgiR[C].H <> 0 Then
+      Begin
+        If PChildDone(CgiR[C].H, CgiR[C].Pid, Code) Then CgiDone(C, Code)
+        Else If PTicks - CgiR[C].T0 > CgiTimeoutS * 1000 Then
+        Begin
+          SysLog('CGI : ' + CgiR[C].Module + ' arrete apres ' + IStr(CgiTimeoutS) + ' s (DelaiCgi) : ' + Conns[C].Uri);
+          CgiDrop(C);
+          Inc(CgiErrs);
+          SendError(C, 504, 'Le programme CGI n''a pas r'#130'pondu dans le d'#130'lai (' + IStr(CgiTimeoutS) + ' s).');
+        End;
+      End;
+    End;
+End;
+
+{ requete pour un gestionnaire externe : verbes, puis CGI ou ISAPI }
+Procedure ExtStart(C : LongInt; Var M : TMap; SUrl, PInfo, SFile : String);
+Begin
+  If Not VerbOk(M, Conns[C].Method) Then
+  Begin
+    SendError(C, 405, 'Verbes permis pour ' + HtmlEnc(M.Ext) + ' : ' + HtmlEnc(M.Verbs) + '.');
+    Exit;
+  End;
+  CgiR[C].SUrl := SUrl; CgiR[C].PInfo := PInfo; CgiR[C].SFile := Copy(SFile, 1, 127);
+  CgiR[C].IsaK := 0; CgiR[C].H := 0; CgiR[C].Pend := False; CgiR[C].Done := False;
+  If M.Kind = mkIsapi Then IsapiRun(C, M) Else CgiStart(C, M);
+End;
+
+{ demarrage du service : dossier temporaire vide }
+Procedure CgiInit;
+Var Nm : String; Sz, Mt, N : LongInt; Dr, Ok : Boolean;
+Begin
+  CgiCount := 0; ZN := 0;
+  PMkDir(WwwData + '\TEMP');
+  N := 0;
+  Ok := PFindFirst(WwwData + '\TEMP', Nm, Sz, Mt, Dr);
+  While Ok And (N < 500) Do
+  Begin
+    If (Not Dr) And (Length(Nm) = 11) And (UpCase(Nm[1]) = 'W') And (UpStr(Copy(Nm, 8, 4)) = '.TMP') Then
+      Dummy := Ord(PDelete(WwwData + '\TEMP\' + Nm));
+    Inc(N);
+    Ok := PFindNext(Nm, Sz, Mt, Dr);
+  End;
+  PFindClose;
+End;
+
+
 { page d'erreur 404 du site ecrite en PSP (Erreur=404,/INDEX.PSP) : elle
   est executee a la place de la page d'erreur statique, l'adresse demandee
   restant celle de la requete (Request.ServerVariables('URL')) ; c'est le
@@ -4017,7 +5468,7 @@ End;
 
 { requete complete (en-tetes et corps) : y repondre }
 Procedure Dispatch(C : LongInt);
-Var I, K, Sz, Mt : LongInt; Path, Url, S, E : String; Dr : Boolean;
+Var I, K, Sz, Mt : LongInt; Path, Url, S, E, SUrl, PInfo : String; Dr, Std : Boolean; M : TMap;
 Begin
   With Conns[C] Do
   Begin
@@ -4030,7 +5481,10 @@ Begin
       Exit;
     End;
     Inc(Sites[I].Requests);
-    If (Method <> 'GET') And (Method <> 'HEAD') And (Method <> 'POST') And (Method <> 'OPTIONS') Then
+    { demande 326 : les autres verbes (PUT, DELETE...) seulement pour un
+      gestionnaire externe qui les accepte }
+    Std := (Method = 'GET') Or (Method = 'HEAD') Or (Method = 'POST') Or (Method = 'OPTIONS');
+    If (Not Std) And ((Length(Method) > 12) Or (Method = '')) Then
     Begin
       SendError(C, 501, HtmlEnc(Method));
       Exit;
@@ -4062,6 +5516,17 @@ Begin
     If Path = '' Then
     Begin
       SendError(C, 403, '');
+      Exit;
+    End;
+    { demande 326 : gestionnaire externe (/page.aspx, /page.aspx/suite) }
+    If MapSplit(I, Url, M, SUrl, PInfo) Then
+    Begin
+      ExtStart(C, M, SUrl, PInfo, MapPath(I, SUrl));
+      Exit;
+    End;
+    If Not Std Then
+    Begin
+      SendError(C, 501, HtmlEnc(Method));
       Exit;
     End;
     If Not PStat(Path, Sz, Mt, Dr) Then
@@ -4099,6 +5564,13 @@ Begin
       ScriptAsp[C] := E = '.ASP';
       ScriptPhp[C] := E = '.PHP';
       VmEnqueue(C);
+      Exit;
+    End;
+    { demande 326 : document par defaut servi par un gestionnaire externe
+      (Default.aspx) }
+    If MapFind(I, E, M) Then
+    Begin
+      ExtStart(C, M, Url, '', Path);
       Exit;
     End;
     If Method = 'POST' Then
@@ -27657,6 +29129,16 @@ Begin
     Else Shm^.SiteState[I] := 0;
   End;
   Shm^.LastMsg := LogMsg;
+  { demande 326 }
+  Shm^.CgiRuns := CgiRuns; Shm^.CgiErrs := CgiErrs; Shm^.CgiNow := CgiCount; Shm^.IsaCalls := IsaCalls;
+  Shm^.IsaN := 0;
+  For I := 0 To MaxIsapi - 1 Do
+    If Isa[I].Used Then
+    Begin
+      Shm^.IsaName[Shm^.IsaN] := Copy(Isa[I].Path, 1, 63);
+      Shm^.IsaUse[Shm^.IsaN] := Isa[I].Calls;
+      Inc(Shm^.IsaN);
+    End;
 End;
 
 { sockets d'ecoute : un par port des sites demarres }
@@ -27899,11 +29381,14 @@ Begin
       Idle := (PTicks - Conns[C].TLast) Div 1000;
       If (Conns[C].State = csRead) And (Conns[C].ReqLen = 0) And (Conns[C].NReq > 0) Then Lim := KeepAliveS
       Else If (Conns[C].State = csVm) Or (Conns[C].State = csWaitVm) Then Lim := ScriptTimeoutS + 30
+      Else If Conns[C].State = csCgi Then Lim := CgiTimeoutS + 30
       Else Lim := ConnTimeoutS;
       If Idle > Lim Then ConnClose(C);
     End;
   If PTicks - LastLogFlush > 2000 Then LogFlushAll;
   VmHouse;
+  If ZN > 0 Then ZombiePoll;
+  IsapiHouse;
   StatUpdate;
   If Shm^.CmdSeq <> Shm^.CmdAck Then
   Begin
@@ -27927,7 +29412,7 @@ Begin
 End;
 
 Procedure ServiceLoop;
-Var R, W : TFdMask; I, MaxFd, N, Ms : LongInt; Busy : Boolean;
+Var R, W : TFdMask; I, MaxFd, N, Ms : LongInt; Busy, CgiW : Boolean;
 Begin
   While Running Do
   Begin
@@ -27952,9 +29437,14 @@ Begin
       If DbWaitSock + 1 > MaxFd Then MaxFd := DbWaitSock + 1;
     End;
     Busy := VmBusy;
+    CgiW := False;
     For I := 0 To MaxConn - 1 Do
+    Begin
       If (Conns[I].State = csSend) And (Conns[I].TxLen = 0) Then Busy := True;
-    If Busy Then Ms := 0 Else Ms := 200;
+      If Conns[I].State = csCgi Then CgiW := True;
+    End;
+    { demande 326 : un programme CGI en cours est regarde toutes les 20 ms }
+    If Busy Then Ms := 0 Else If CgiW Then Ms := 20 Else Ms := 200;
     N := PSelect(R, W, MaxFd, Ms);
     If N > 0 Then
     Begin
@@ -27969,6 +29459,7 @@ Begin
     End;
     For I := 0 To MaxConn - 1 Do
       If (Conns[I].State = csSend) And (Conns[I].TxLen = 0) Then Pump(I);
+    If CgiW Then CgiPoll;
     VmStep;
     If PTicks - LastHouse >= 1000 Then Housekeeping;
     {$IFDEF OS2PC}
@@ -28014,6 +29505,7 @@ Begin
   Begin
     BufInit(LogBuf[I]); BufInit(CertDer[I]);
   End;
+  CgiInit;
   If Not PNetInit Then
   Begin
     SysLog('Reseau indisponible (TCPIP32.DLL : aucune carte ou adresse).');
@@ -28031,6 +29523,14 @@ Begin
   ServiceLoop;
   For I := 0 To MaxConn - 1 Do
     If Conns[I].State <> csFree Then ConnClose(I);
+  IsapiUnloadAll('arret du serveur');
+  I := 0;
+  While (ZN > 0) And (I < 20) Do
+  Begin
+    ZombiePoll;
+    PSleep(50);
+    Inc(I);
+  End;
   For I := 0 To NListen - 1 Do PSockClose(LSock[I]);
   LogFlushAll;
   Shm^.Running := 0;
@@ -28072,7 +29572,7 @@ End;
   points qui portent sur les sites nomment le premier site en cause. }
 
 Const
-  MaxSec = 20;
+  MaxSec = 26;
   SecOk = 0; SecWarn = 1; SecRisk = 2; SecInfo = 3;
 
 Var
@@ -28165,9 +29665,24 @@ Begin
   WeakPw := (Length(S) < 10) Or Not (L And D);
 End;
 
+{ demande 326 : un mappage externe pour l'analyse : module absent, module
+  dans le dossier publie d'un site, verbes non limites }
+Procedure MapAudit(Var M : TMap; Var Miss, Pub, AllV : String; Var NX : LongInt);
+Var K : LongInt; Exe, Args : String;
+Begin
+  If M.Kind = mkNone Then Exit;
+  Inc(NX);
+  ModSplit(M.Module, '', '', Exe, Args);
+  If (Miss = '') And Not PExists(Exe) Then Miss := M.Ext + ' -> ' + Exe;
+  For K := 0 To MaxSites - 1 Do
+    If Sites[K].Used And (Pub = '') And (Length(Sites[K].Root) > 3) And
+       (UpStr(Copy(Exe, 1, Length(Sites[K].Root) + 1)) = UpStr(Sites[K].Root + '\')) Then Pub := M.Ext + ' (' + Exe + ')';
+  If (AllV = '') And (M.Verbs = '*') Then AllV := M.Ext;
+End;
+
 Procedure SecAnalyze(Known, AutoOn, RunOn : Boolean);
-Var I, J, K, N, NS, NTls, NNoTls, T, E, D, St : LongInt; S, NoTls, Mixed, SelfC, Brw, NoLog, RootBad,
-    AuthHttp, AuthOk, WeakA, Act, NoHdr : String;
+Var I, J, K, N, NS, NTls, NNoTls, T, E, D, St, NX : LongInt; S, NoTls, Mixed, SelfC, Brw, NoLog, RootBad,
+    AuthHttp, AuthOk, WeakA, Act, NoHdr, Miss, Pub, AllV : String;
     Tot, Got : Array[1..5] Of LongInt;
 Begin
   SecN := 0;
@@ -28326,6 +29841,33 @@ Begin
       'Avec la ligne RUN= de CONFIG.SYS, les sites sont publi'#130's d'#138's le d'#130'marrage d''OS/2.',
       'Normal pour un serveur ; sinon Outils -> D'#130'marrer avec OS/2.');
   End;
+  { --- demande 326 : gestionnaires externes (CGI, ISAPI) --- }
+  NX := 0; Miss := ''; Pub := ''; AllV := '';
+  For K := 0 To GMapN - 1 Do MapAudit(GMap[K], Miss, Pub, AllV, NX);
+  For I := 0 To MaxSites - 1 Do
+    If Sites[I].Used Then
+      For J := 0 To Sites[I].NMap - 1 Do MapAudit(Sites[I].Map[J], Miss, Pub, AllV, NX);
+  If Pub <> '' Then
+    SecAdd(4, 3, SecRisk, 'Module externe dans un dossier publi'#130' : ' + Copy(Pub, 1, 28),
+      'Le programme CGI ou la DLL ISAPI est sous la racine d''un site : on peut le t'#130'l'#130'charger, et un envoi de ' +
+      'fichier mal contr'#147'l'#130' pourrait le remplacer.', 'Rangez les modules hors des sites (C:\ ou un dossier ' +
+      'r'#130'serv'#130').')
+  Else If NX > 0 Then
+    SecAdd(4, 2, SecOk, 'Modules externes hors des dossiers publi'#130's',
+      'Aucun programme CGI ni DLL ISAPI n''est sous la racine d''un site.', 'Rien '#133' faire.');
+  If Miss <> '' Then
+    SecAdd(4, 1, SecWarn, 'Gestionnaire externe absent : ' + Copy(Miss, 1, 30),
+      'Les requ'#136'tes de cette extension re'#135'oivent l''erreur 500 tant que le module manque.',
+      'Mappages de gestionnaires : installez le module ou retirez le mappage.');
+  If AllV <> '' Then
+    SecAdd(3, 0, SecInfo, 'Verbes non limit'#130's (*) : ' + Copy(AllV, 1, 30),
+      'Toutes les m'#130'thodes (PUT, DELETE...) vont au gestionnaire externe : il doit les refuser lui-m'#136'me.',
+      'Mappages : GET,HEAD,POST si le gestionnaire n''en veut pas d''autres.');
+  If NX > 0 Then
+    SecAdd(4, 0, SecInfo, 'Gestionnaires externes : ' + IStr(NX) + ' mappage(s) (CGI, ISAPI)',
+      'Charg'#130's seulement '#133' la premi'#138're requ'#136'te ; un programme CGI tourne avec les droits du serveur et ' +
+      'est arr'#136't'#130' apr'#138's ' + IStr(CgiTimeoutS) + ' s, une DLL ISAPI s''ex'#130'cute dans le serveur.',
+      'N''installez que des modules de confiance.');
   { --- surveillance --- }
   If NoLog <> '' Then
     SecAdd(5, 2, SecRisk, 'Journal W3C d'#130'sactiv'#130' : ' + Copy(NoLog, 1, 30),
@@ -28472,7 +30014,7 @@ Const
   VK_F5 = $24;
   WC_BUTTON = $FFFF0003; WC_STATIC = $FFFF0005; WC_ENTRYFIELD = $FFFF0006; WC_LISTBOX = $FFFF0007;
   WS_VISIBLE = $80000000; WS_TABSTOP = $00020000;
-  BS_PUSHBUTTON = 0; BS_AUTOCHECKBOX = 2; BS_DEFAULT = $0400;
+  BS_PUSHBUTTON = 0; BS_AUTOCHECKBOX = 2; BS_AUTORADIOBUTTON = 4; BS_DEFAULT = $0400;
   ES_AUTOSCROLL = 4; ES_MARGIN = 8; ES_UNREADABLE = $80;
   EM_SETTEXTLIMIT = $0143;
   BM_QUERYCHECK = $0124; BM_SETCHECK = $0125;
@@ -28591,6 +30133,15 @@ Var
   DChk : Boolean;
   DChkH, DW, DH : LongInt;
   DPass : LongInt;           { champ masque (mot de passe) : numero + 1 }
+  { demande 326 : deux boutons radio (DRadA, DRadB ; DRad 0 ou 1), une
+    seconde case (DChk2S), bouton Parcourir... pour le champ DBrowse }
+  DRadA, DRadB : String[47];
+  DRad : LongInt;
+  DRadH : Array[0..1] Of LongInt;
+  DChk2S : String[63];
+  DChk2 : Boolean;
+  DChk2H : LongInt;
+  DBrowse : LongInt;
 
 Function Lo16(V : LongInt) : LongInt;
 Begin
@@ -28955,7 +30506,7 @@ Begin
     nkHdr : KindHelp := 'En-t'#136'tes ajout'#130's '#133' toutes les r'#130'ponses du site.';
     nkVDir : KindHelp := 'Alias d''adresse menant '#133' un autre dossier du disque.';
     nkAuth : KindHelp := 'Acc'#138's anonyme ou authentification de base (utilisateur et mot de passe).';
-    nkHand : KindHelp := 'Pages ex'#130'cut'#130'es par le serveur : PSP (Pascal Server Pages) et ASP (VBScript).';
+    nkHand : KindHelp := 'Gestionnaires : moteurs internes (PSP, ASP, PHP) et externes (CGI, ISAPI) par extension.';
     nkCert : KindHelp := 'Certificat des liaisons https (TLS 1.3, ECDSA P-256).';
     nkLog : KindHelp := 'Journal W3C des requ'#136'tes du site (un fichier par jour).';
   Else
@@ -29437,6 +30988,39 @@ End;
 
 { --- remplissage des listes --- }
 
+{ demande 326 : ligne d'un mappage dans la liste des gestionnaires }
+Function MapLine(Var M : TMap; Scope : String) : String;
+Var S, Md : String;
+Begin
+  Md := M.Module;
+  If M.Kind = mkNone Then Md := '(retir'#130' pour ce site)'
+  Else If (Pos('%', Md) = 0) And (Md <> '') And (Md[1] <> '"') And Not PExists(Md) Then Md := Md + ' absent';
+  S := PadR(M.Ext, 7) + PadR(KindName_(M.Kind), 8) + PadR(Scope, 8) + PadR(Copy(M.Verbs, 1, 8), 9) + Md;
+  MapLine := S;
+End;
+
+{ lignes : les trois moteurs internes, les mappages du site, ceux du
+  serveur (masque : le site a son propre mappage de l'extension) }
+Procedure HandFill(I : LongInt);
+Var J, K : LongInt; Sc : String; Ov : Boolean;
+  Function OnOff(B : Boolean) : String;
+  Begin
+    If B Then OnOff := ' (actif)' Else OnOff := ' (d'#130'sactiv'#130')';
+  End;
+Begin
+  LAdd(PadR('.psp', 7) + PadR('interne', 8) + PadR('site', 8) + PadR('GET,POST', 9) + 'moteur PSP' + OnOff(Sites[I].Psp));
+  LAdd(PadR('.asp', 7) + PadR('interne', 8) + PadR('site', 8) + PadR('GET,POST', 9) + 'moteur ASP' + OnOff(Sites[I].Asp));
+  LAdd(PadR('.php', 7) + PadR('interne', 8) + PadR('site', 8) + PadR('GET,POST', 9) + 'moteur PHP' + OnOff(Sites[I].Php));
+  For J := 0 To Sites[I].NMap - 1 Do LAdd(MapLine(Sites[I].Map[J], 'site'));
+  For J := 0 To GMapN - 1 Do
+  Begin
+    Ov := False;
+    For K := 0 To Sites[I].NMap - 1 Do If UpStr(Sites[I].Map[K].Ext) = UpStr(GMap[J].Ext) Then Ov := True;
+    If Ov Then Sc := 'masqu'#130 Else If InternalExt(I, UpStr(GMap[J].Ext)) Then Sc := 'interne' Else Sc := 'serveur';
+    LAdd(MapLine(GMap[J], Sc));
+  End;
+End;
+
 Procedure FillList;
 Var I, J : LongInt; S : String;
 Begin
@@ -29464,6 +31048,7 @@ Begin
     nkHdr : For J := 0 To Sites[I].NH - 1 Do LAdd(Sites[I].Hdr[J]);
     nkVDir : For J := 0 To Sites[I].NV - 1 Do LAdd(PadR(Sites[I].VUrl[J], 24) + Sites[I].VPath[J]);
     nkMime : For J := 0 To NMime - 1 Do LAdd(PadR(MimeExt[J], 12) + MimeTyp[J]);
+    nkHand : HandFill(I);
   End;
 End;
 
@@ -29628,14 +31213,20 @@ Begin
       End;
     nkHand :
       Begin
-        Dummy := Check('*.psp : Pascal Server Pages (moteur PSP int'#130'gr'#130')', Sites[I].Psp, 12, 12, idCtl + 1);
-        Dummy := Check('*.asp : Active Server Pages (VBScript, moteur ASP int'#130'gr'#130')', Sites[I].Asp, 12, 40,
-                       idCtl + 2);
-        Dummy := Check('*.php : PHP (moteur PHP int'#130'gr'#130', mysqli, pg, PDO)', Sites[I].Php, 12, 68, idCtl + 3);
-        AddLbl(12, 102, 'Les pages sont compil'#130'es une fois en code interm'#130'diaire et', cBlack);
-        AddLbl(12, 120, 'ex'#130'cut'#130'es dans le serveur, par tranches, sans ralentir OS/2.', cBlack);
-        AddLbl(12, 138, 'Objets : Request, Response, Server, Session, Application,', cGray);
-        AddLbl(12, 156, 'Scripting.Dictionary, Scripting.FileSystemObject.', cGray);
+        { demande 326 : moteurs internes (cases), puis la liste de tous les
+          gestionnaires ; les mappages externes (CGI, ISAPI) se changent
+          tout de suite, les cases avec Appliquer }
+        Dummy := Check('*.psp : Pascal Server Pages (moteur interne)', Sites[I].Psp, 12, 4, idCtl + 1);
+        Dummy := Check('*.asp : Active Server Pages (VBScript, interne)', Sites[I].Asp, 12, 26, idCtl + 2);
+        Dummy := Check('*.php : PHP (moteur interne, mysqli, pg, PDO)', Sites[I].Php, 12, 48, idCtl + 3);
+        Dummy := AddCtl(WC_BUTTON, BS_PUSHBUTTON, 'Ajouter...', 12, 74, 104, 24, 0, cmAdd);
+        Dummy := AddCtl(WC_BUTTON, BS_PUSHBUTTON, 'Modifier...', 122, 74, 112, 24, 0, cmEdit);
+        Dummy := AddCtl(WC_BUTTON, BS_PUSHBUTTON, 'Supprimer', 240, 74, 100, 24, 0, cmDel);
+        MakeList(PadR('Ext.', 7) + PadR('Type', 8) + PadR('Port'#130'e', 8) + PadR('Verbes', 9) + 'Module ou moteur', 102);
+        FillList;
+        AddAct(cmAdd, 'Ajouter un mappage...');
+        AddAct(cmEdit, 'Modifier le mappage...');
+        AddAct(cmDel, 'Supprimer le mappage');
       End;
     nkCert :
       Begin
@@ -30072,6 +31663,173 @@ End;
 { Boite de saisie (jusqu'a 5 champs et une case a cocher)               }
 { ==================================================================== }
 
+{ ==================================================================== }
+{ Demande 326 : choisir un fichier .EXE ou .DLL (bouton Parcourir... de   }
+{ la boite des mappages ; OS/2-0 n'a pas de boite de fichiers commune)   }
+{ ==================================================================== }
+
+Const
+  MaxPk = 256;
+
+Var
+  PkFrame, PkClient, PkList, PkN : LongInt;
+  PkDone, PkOk : Boolean;
+  PkDir, PkPick : String;
+  PkName : Array[0..MaxPk - 1] Of String[63];
+  PkIsDir : Array[0..MaxPk - 1] Of Boolean;
+
+Procedure PkAdd(S : String; D : Boolean);
+Begin
+  If PkN >= MaxPk Then Exit;
+  PkName[PkN] := S; PkIsDir[PkN] := D;
+  If D Then Dummy := WinSendMsg(PkList, LM_INSERTITEM, -1, Z('[' + S + ']'))
+  Else Dummy := WinSendMsg(PkList, LM_INSERTITEM, -1, Z(S));
+  Inc(PkN);
+End;
+
+{ dossiers, puis les .EXE et .DLL, puis les unites }
+Procedure PkFill;
+Var Nm, E : String; Sz, Mt, Pass : LongInt; Dr, Ok : Boolean;
+Begin
+  Dummy := WinSendMsg(PkList, LM_DELETEALL, 0, 0);
+  PkN := 0;
+  If Length(PkDir) > 3 Then PkAdd('..', True);
+  For Pass := 0 To 1 Do
+  Begin
+    Ok := PFindFirst(Copy(PkDir, 1, Length(PkDir) - Ord(PkDir[Length(PkDir)] = '\')), Nm, Sz, Mt, Dr);
+    While Ok Do
+    Begin
+      E := UpStr(Copy(Nm, Length(Nm) - 3, 4));
+      If (Nm <> '.') And (Nm <> '..') Then
+        If ((Pass = 0) And Dr) Or ((Pass = 1) And (Not Dr) And ((E = '.EXE') Or (E = '.DLL'))) Then PkAdd(Nm, Dr);
+      Ok := PFindNext(Nm, Sz, Mt, Dr);
+    End;
+    PFindClose;
+  End;
+  PkAdd('C:', True);
+  PkAdd('D:', True);
+  If PkFrame <> 0 Then Dummy := WinInvalidateRect(PkClient, 0, 0);
+End;
+
+Procedure PkGo;
+Var K : LongInt; N : String;
+Begin
+  K := WinSendMsg(PkList, LM_QUERYSELECTION, -1, 0);
+  If (K < 0) Or (K >= PkN) Then Exit;
+  N := PkName[K];
+  If PkIsDir[K] Then
+  Begin
+    If N = '..' Then
+    Begin
+      K := Length(PkDir);
+      If PkDir[K] = '\' Then Dec(K);
+      While (K > 0) And (PkDir[K] <> '\') Do Dec(K);
+      PkDir := Copy(PkDir, 1, K);
+      If Length(PkDir) > 3 Then Delete(PkDir, Length(PkDir), 1);
+    End
+    Else If (Length(N) = 2) And (N[2] = ':') Then PkDir := N + '\'
+    Else If PkDir[Length(PkDir)] = '\' Then PkDir := PkDir + N
+    Else PkDir := PkDir + '\' + N;
+    PkFill;
+  End
+  Else
+  Begin
+    If PkDir[Length(PkDir)] = '\' Then PkPick := PkDir + N Else PkPick := PkDir + '\' + N;
+    PkOk := True;
+    PkDone := True;
+  End;
+End;
+
+Function PkProc(H, Msg_, Mp1, Mp2 : LongInt) : LongInt;
+Var P : LongInt; Rc, Tr : Array[0..3] Of LongInt;
+Begin
+  PkProc := 0;
+  Case Msg_ Of
+    WM_PAINT :
+      Begin
+        P := WinBeginPaint(H, 0, 0);
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        Dummy := WinFillRect(P, LongInt(@Rc), cSilver);
+        PutZ('Dossier : ' + PkDir);
+        Tr[0] := 10; Tr[1] := Rc[3] - 26; Tr[2] := Rc[2] - 10; Tr[3] := Rc[3] - 6;
+        Dummy := WinDrawText(P, -1, LongInt(@TxtBuf), LongInt(@Tr), cBlack, cSilver, 0);
+        Dummy := WinEndPaint(P);
+      End;
+    WM_COMMAND :
+      If Lo16(Mp1) = 1 Then PkGo Else PkDone := True;
+    WM_CONTROL :
+      If (Lo16(Mp1) = 50) And (Hi16(Mp1) = LN_ENTER) Then PkGo;
+    WM_CHAR :
+      Begin
+        If ((Lo16(Mp1) And KC_KEYUP) = 0) And ((Lo16(Mp1) And KC_VIRTUALKEY) <> 0) And (Hi16(Mp2) = VK_ESC) Then
+          PkDone := True
+        Else PkProc := WinDefWindowProc(H, Msg_, Mp1, Mp2);
+      End;
+    WM_CLOSE : PkDone := True;
+  Else
+    PkProc := WinDefWindowProc(H, Msg_, Mp1, Mp2);
+  End;
+End;
+
+{ boite modale ; Start : fichier ou dossier de depart ; PkPick : le choix }
+Function PickFile(Start : String) : Boolean;
+Var Fl, Fw, Fh, Sw, Sh, K, W, Hh, Own : LongInt; Rc : Array[0..3] Of LongInt; Q : Array[0..7] Of LongInt;
+Begin
+  PickFile := False;
+  PkDir := Start;
+  If (PkDir <> '') And Not PFolderOk(PkDir) Then
+  Begin
+    K := Length(PkDir);
+    While (K > 0) And (PkDir[K] <> '\') Do Dec(K);
+    PkDir := Copy(PkDir, 1, K - 1);
+  End;
+  If (Length(PkDir) < 2) Or (PkDir[2] <> ':') Or Not PFolderOk(PkDir) Then PkDir := 'C:\';
+  If Length(PkDir) = 2 Then PkDir := PkDir + '\';
+  W := 420; Hh := 330;
+  Dummy := WinRegisterClass(Hab, Z('WEBSRVPICK'), LongInt(@PkProc), 0, 0);
+  Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_DLGBORDER;
+  PkClient := 0;
+  PkFrame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('WEBSRVPICK'), Z2('Choisir le module (EXE ou DLL)'),
+                                0, 0, 0, LongInt(@PkClient));
+  If PkFrame = 0 Then Exit;
+  PkList := WinCreateWindow(PkClient, WC_LISTBOX, Z(''), WS_VISIBLE Or WS_TABSTOP, 10, 46, W - 20, Hh - 80, PkClient,
+                            HWND_TOP, 50, 0, 0);
+  Dummy := WinCreateWindow(PkClient, WC_BUTTON, Z('Ouvrir'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
+                           W - 200, 10, 90, 26, PkClient, HWND_TOP, 1, 0, 0);
+  Dummy := WinCreateWindow(PkClient, WC_BUTTON, Z('Annuler'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+                           W - 102, 10, 90, 26, PkClient, HWND_TOP, 2, 0, 0);
+  PkFill;
+  Rc[0] := 0; Rc[1] := 0; Rc[2] := W; Rc[3] := Hh;
+  Dummy := WinCalcFrameRect(PkFrame, LongInt(@Rc), 0);
+  Fw := Rc[2] - Rc[0]; Fh := Rc[3] - Rc[1];
+  Sw := WinQuerySysValue(HWND_DESKTOP, 20); Sh := WinQuerySysValue(HWND_DESKTOP, 21);
+  Dummy := WinSetWindowPos(PkFrame, HWND_TOP, MaxI(0, (Sw - Fw) Div 2), MaxI(0, (Sh - Fh) Div 2), Fw, Fh,
+                           SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or SWP_ACTIVATE);
+  Dummy := WinSetActiveWindow(HWND_DESKTOP, PkFrame);
+  Dummy := WinSetFocus(HWND_DESKTOP, PkList);
+  Own := DFrame;
+  If Own <> 0 Then Dummy := WinEnableWindow(Own, 0);
+  PkDone := False; PkOk := False;
+  While Not PkDone Do
+  Begin
+    If WinGetMsg(Hab, LongInt(@Q), 0, 0, 0) = 0 Then
+    Begin
+      PkDone := True;
+      DDone := True;
+    End
+    Else Dummy := WinDispatchMsg(Hab, LongInt(@Q));
+  End;
+  If Own <> 0 Then Dummy := WinEnableWindow(Own, 1);
+  Dummy := WinDestroyWindow(PkFrame);
+  PkFrame := 0;
+  If Own <> 0 Then
+  Begin
+    Dummy := WinSetActiveWindow(HWND_DESKTOP, Own);
+    Dummy := WinSetFocus(HWND_DESKTOP, DClient);
+  End;
+  PickFile := PkOk;
+End;
+
 Function DlgProc(H, Msg_, Mp1, Mp2 : LongInt) : LongInt;
 Var P, Fl, Vk, K, X, Y : LongInt; Rc, Tr : Array[0..3] Of LongInt;
 Begin
@@ -30096,9 +31854,37 @@ Begin
         Begin
           For K := 0 To DN - 1 Do DlgV[K] := Trim(WinText(DEf[K]));
           If DChkH <> 0 Then DChk := WinSendMsg(DChkH, BM_QUERYCHECK, 0, 0) = 1;
+          If DChk2H <> 0 Then DChk2 := WinSendMsg(DChk2H, BM_QUERYCHECK, 0, 0) = 1;
+          If DRadH[1] <> 0 Then
+            If WinSendMsg(DRadH[1], BM_QUERYCHECK, 0, 0) = 1 Then DRad := 1 Else DRad := 0;
           DOk := True;
+        End
+        Else If (Lo16(Mp1) = 3) And (DBrowse >= 0) Then
+        Begin
+          { Parcourir... : le fichier choisi va dans le champ }
+          If PickFile(Trim(WinText(DEf[DBrowse]))) Then
+          Begin
+            Dummy := WinSetWindowText(DEf[DBrowse], Z(PkPick));
+            If DRadH[1] <> 0 Then
+            Begin
+              K := Ord(UpStr(Copy(PkPick, Length(PkPick) - 3, 4)) = '.DLL');
+              Dummy := WinSendMsg(DRadH[K], BM_SETCHECK, 1, 0);
+              Dummy := WinSendMsg(DRadH[1 - K], BM_SETCHECK, 0, 0);
+            End;
+          End;
+          Exit;
         End;
         DDone := True;
+      End;
+    WM_CONTROL :
+      Begin
+        { boutons radio : un seul coche }
+        If ((Lo16(Mp1) = 7) Or (Lo16(Mp1) = 8)) And (Hi16(Mp1) = 1) And (DRadH[1] <> 0) Then
+        Begin
+          K := Lo16(Mp1) - 7;
+          Dummy := WinSendMsg(DRadH[K], BM_SETCHECK, 1, 0);
+          Dummy := WinSendMsg(DRadH[1 - K], BM_SETCHECK, 0, 0);
+        End;
       End;
     WM_BUTTON1DOWN :
       Begin
@@ -30145,6 +31931,8 @@ Begin
   DW := 510;
   DH := 60 + DN * 30;
   If DChkS <> '' Then Inc(DH, 28);
+  If DRadA <> '' Then Inc(DH, 28);
+  If DChk2S <> '' Then Inc(DH, 28);
   Dummy := WinRegisterClass(Hab, Z('WEBSRVDLG'), LongInt(@DlgProc), 0, 0);
   Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_DLGBORDER;
   DClient := 0;
@@ -30158,14 +31946,37 @@ Begin
                               HWND_TOP, 10 + K, 0, 0);
     Dummy := WinSendMsg(DEf[K], EM_SETTEXTLIMIT, 250, 0);
   End;
-  DChkH := 0;
+  DChkH := 0; DChk2H := 0; DRadH[0] := 0; DRadH[1] := 0;
+  St := DH - 36 - DN * 30;
+  If DRadA <> '' Then
+  Begin
+    { demande 326 : deux boutons radio sur une ligne }
+    DRadH[0] := WinCreateWindow(DClient, WC_BUTTON, Z(DRadA), WS_VISIBLE Or WS_TABSTOP Or BS_AUTORADIOBUTTON, 12, St,
+                                236, 20, DClient, HWND_TOP, 7, 0, 0);
+    DRadH[1] := WinCreateWindow(DClient, WC_BUTTON, Z(DRadB), WS_VISIBLE Or WS_TABSTOP Or BS_AUTORADIOBUTTON, 254, St,
+                                DW - 266, 20, DClient, HWND_TOP, 8, 0, 0);
+    GrayBg(DRadH[0]); GrayBg(DRadH[1]);
+    Dummy := WinSendMsg(DRadH[DRad And 1], BM_SETCHECK, 1, 0);
+    St := St - 28;
+  End;
   If DChkS <> '' Then
   Begin
     DChkH := WinCreateWindow(DClient, WC_BUTTON, Z(DChkS), WS_VISIBLE Or WS_TABSTOP Or BS_AUTOCHECKBOX, 12,
-                             DH - 36 - DN * 30, DW - 30, 20, DClient, HWND_TOP, 9, 0, 0);
+                             St, DW - 30, 20, DClient, HWND_TOP, 9, 0, 0);
     GrayBg(DChkH);
     If DChk Then Dummy := WinSendMsg(DChkH, BM_SETCHECK, 1, 0);
+    St := St - 28;
   End;
+  If DChk2S <> '' Then
+  Begin
+    DChk2H := WinCreateWindow(DClient, WC_BUTTON, Z(DChk2S), WS_VISIBLE Or WS_TABSTOP Or BS_AUTOCHECKBOX, 12,
+                              St, DW - 30, 20, DClient, HWND_TOP, 6, 0, 0);
+    GrayBg(DChk2H);
+    If DChk2 Then Dummy := WinSendMsg(DChk2H, BM_SETCHECK, 1, 0);
+  End;
+  If DBrowse >= 0 Then
+    Dummy := WinCreateWindow(DClient, WC_BUTTON, Z('Parcourir...'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+                             12, 10, 120, 26, DClient, HWND_TOP, 3, 0, 0);
   Dummy := WinCreateWindow(DClient, WC_BUTTON, Z('OK'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
                            DW - 200, 10, 90, 26, DClient, HWND_TOP, 1, 0, 0);
   Dummy := WinCreateWindow(DClient, WC_BUTTON, Z('Annuler'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
@@ -30201,6 +32012,7 @@ Procedure DlgReset;
 Var K : LongInt;
 Begin
   DN := 0; DChkS := ''; DChk := False; DPass := 0;
+  DRadA := ''; DRadB := ''; DRad := 0; DChk2S := ''; DChk2 := False; DBrowse := -1;
   For K := 0 To 4 Do
   Begin
     DLab[K] := ''; DlgV[K] := '';
@@ -30417,6 +32229,148 @@ Begin
   BuildPanel;
 End;
 
+{ demande 326 : ajouter ou modifier un mappage de gestionnaire (ligne K de
+  la liste ; 0 a 2 : moteurs internes) }
+Procedure EditMap(Add : Boolean; K : LongInt);
+Var I, J, Idx : LongInt; Glob, WasGlob : Boolean; M : TMap; E : String;
+Begin
+  I := SelSite;
+  Idx := -1; WasGlob := False;
+  If Not Add Then
+  Begin
+    If K < 3 Then
+    Begin
+      Msg('Les moteurs PSP, ASP et PHP font partie du serveur :' + #10 +
+          'cochez ou d'#130'cochez leur case ci-dessus, puis Appliquer.');
+      Exit;
+    End;
+    If K - 3 < Sites[I].NMap Then
+    Begin
+      Idx := K - 3; M := Sites[I].Map[Idx];
+    End
+    Else
+    Begin
+      Idx := K - 3 - Sites[I].NMap;
+      If Idx >= GMapN Then Exit;
+      M := GMap[Idx]; WasGlob := True;
+    End;
+  End
+  Else
+  Begin
+    MapSet(M, '.aspx', mkCgi, 'C:\ASPNET.EXE', '*', True);
+    M.Ext := '.';
+    WasGlob := False;
+  End;
+  DlgReset;
+  DlgField('Extension (.aspx) :', M.Ext);
+  DlgField('Verbes (* : tous) :', M.Verbs);
+  DlgField('Module (EXE ou DLL) :', M.Module);
+  DRadA := 'Programme CGI (EXE)'; DRadB := 'Extension ISAPI (DLL)';
+  If M.Kind = mkIsapi Then DRad := 1 Else DRad := 0;
+  DChkS := 'Le fichier demand'#130' doit exister (sinon erreur 404)'; DChk := M.Check;
+  DChk2S := 'Pour tous les sites (mappage du serveur)'; DChk2 := WasGlob;
+  DBrowse := 2;
+  If Add Then E := 'Ajouter un mappage de gestionnaire' Else E := 'Modifier le mappage de gestionnaire';
+  If Not InputBox(E) Then Exit;
+  E := LoStr(Trim(DlgV[0]));
+  If (E <> '') And (E[1] <> '.') Then E := '.' + E;
+  If (Length(E) < 2) Or (Length(E) > 15) Or (Pos(' ', E) > 0) Or (Pos('.', Copy(E, 2, 15)) > 0) Then
+  Begin
+    MsgErr('Extension incorrecte : ' + DlgV[0] + ' (exemple : .aspx).');
+    Exit;
+  End;
+  If DlgV[2] = '' Then
+  Begin
+    MsgErr('Indiquez le module : un programme CGI (.EXE) ou une extension ISAPI (.DLL).');
+    Exit;
+  End;
+  If DRad = 1 Then J := mkIsapi Else J := mkCgi;
+  MapSet(M, E, J, DlgV[2], DlgV[1], DChk);
+  Glob := DChk2;
+  { une meme extension une seule fois par liste }
+  If Glob Then
+  Begin
+    For J := 0 To GMapN - 1 Do
+      If (UpStr(GMap[J].Ext) = UpStr(E)) And Not (WasGlob And (J = Idx) And Not Add) Then
+      Begin
+        MsgErr('Le serveur a d'#130'j'#133' un mappage pour ' + E + '.');
+        Exit;
+      End;
+  End
+  Else
+    For J := 0 To Sites[I].NMap - 1 Do
+      If (UpStr(Sites[I].Map[J].Ext) = UpStr(E)) And Not ((Not WasGlob) And (J = Idx) And Not Add) Then
+      Begin
+        MsgErr('Ce site a d'#130'j'#133' un mappage pour ' + E + '.');
+        Exit;
+      End;
+  If (Glob And (GMapN >= MaxMapG) And (Add Or Not WasGlob)) Or
+     ((Not Glob) And (Sites[I].NMap >= MaxMapS) And (Add Or WasGlob)) Then
+  Begin
+    MsgErr('Trop de mappages.');
+    Exit;
+  End;
+  { retirer l'ancien (il peut changer de liste) }
+  If Not Add Then
+  Begin
+    If WasGlob Then
+    Begin
+      For J := Idx To GMapN - 2 Do GMap[J] := GMap[J + 1];
+      Dec(GMapN);
+    End
+    Else
+    Begin
+      For J := Idx To Sites[I].NMap - 2 Do Sites[I].Map[J] := Sites[I].Map[J + 1];
+      Dec(Sites[I].NMap);
+    End;
+  End;
+  If Glob Then
+  Begin
+    GMap[GMapN] := M; Inc(GMapN);
+  End
+  Else
+  Begin
+    Sites[I].Map[Sites[I].NMap] := M; Inc(Sites[I].NMap);
+  End;
+  SaveCfg;
+  FillList;
+  If InternalExt(I, UpStr(E)) Then
+    StatusMsg := E + ' : le moteur interne du serveur reste prioritaire tant que sa case est coch'#130'e.'
+  Else If (M.Kind = mkCgi) And (Pos('%', M.Module) = 0) And Not PExists(M.Module) Then
+    StatusMsg := 'Attention : ' + M.Module + ' est introuvable (erreur 500 tant qu''il manque).'
+  Else StatusMsg := 'Mappage ' + E + ' -> ' + M.Module + ' (charg'#130' seulement a la premi'#138're requ'#136'te).';
+  PaintStatus;
+  Redraw;
+End;
+
+Procedure DelMap(K : LongInt);
+Var I, J, Idx : LongInt;
+Begin
+  I := SelSite;
+  If K < 3 Then
+  Begin
+    Msg('Les moteurs PSP, ASP et PHP font partie du serveur :' + #10 + 'd'#130'cochez leur case pour les d'#130'sactiver.');
+    Exit;
+  End;
+  If K - 3 < Sites[I].NMap Then
+  Begin
+    Idx := K - 3;
+    For J := Idx To Sites[I].NMap - 2 Do Sites[I].Map[J] := Sites[I].Map[J + 1];
+    Dec(Sites[I].NMap);
+  End
+  Else
+  Begin
+    Idx := K - 3 - Sites[I].NMap;
+    If Idx >= GMapN Then Exit;
+    If Not Ask('Retirer le mappage ' + GMap[Idx].Ext + ' du serveur (pour tous les sites) ?') Then Exit;
+    For J := Idx To GMapN - 2 Do GMap[J] := GMap[J + 1];
+    Dec(GMapN);
+  End;
+  SaveCfg;
+  FillList;
+  Redraw;
+End;
+
 { ajouter ou modifier un element d'une liste }
 Procedure EditItem(Add : Boolean);
 Var I, K, P, N : LongInt; Bd : TBind; Ok : Boolean; S : String;
@@ -30427,6 +32381,11 @@ Begin
   Begin
     StatusMsg := 'Choisissez d''abord un '#130'l'#130'ment de la liste.';
     PaintStatus;
+    Exit;
+  End;
+  If SelKind = nkHand Then
+  Begin
+    EditMap(Add, K);
     Exit;
   End;
   DlgReset;
@@ -30585,6 +32544,11 @@ Var I, K, J : LongInt;
 Begin
   I := SelSite; K := LSel;
   If K < 0 Then Exit;
+  If SelKind = nkHand Then
+  Begin
+    DelMap(K);
+    Exit;
+  End;
   Case SelKind Of
     nkBind :
       Begin
@@ -31190,7 +33154,7 @@ Begin
     #130'faut, exploration ou 403');
   ArCmd('N|172|226|8');
   ArCmd('B|194|222|428|53|M|Gestionnaire selon l''extension (Mappages)|.psp .asp .php : page compil'#130 +
-    'e, machine du serveur|autres : fichier statique, type MIME, 304, Range 206');
+    'e, machine du serveur|CGI, ISAPI (page 4) ; sinon fichier, MIME, 304, 206');
   ArCmd('N|172|287|9');
   ArCmd('B|194|283|428|38|O|R'#130'ponse|statut, en-t'#136'tes du site, Server, cookies, longueur');
   ArCmd('N|172|333|10');
@@ -31262,12 +33226,48 @@ Begin
   ArCmd('D|P|310|198|322|198');
 End;
 
+{ demande 326 : gestionnaires externes }
+Procedure ArPage4;
+Begin
+  ArCmd('H|Gestionnaires externes : CGI (EXE) et ISAPI (DLL), charg'#130's '#133' la demande');
+  ArCmd('B|6|24|196|68|B|Requ'#136'te|GET /Default.aspx|/page.aspx/suite| PATH_INFO = /suite');
+  ArCmd('B|218|24|196|68|N|Extension du fichier|.psp .asp .php : moteur|interne (prioritaire)|sinon : mappage ?');
+  ArCmd('B|430|24|196|68|K|Mappages|du site, sinon serveur|.aspx .ashx .asmx .axd|-> C:\ASPNET.EXE (CGI)');
+  { boites de plus de 255 caracteres : les dernieres lignes en L }
+  ArCmd('B|6|108|300|158|G|Programme CGI (EXE) : CGI/1.1|corps -> WWW\TEMP\Wnnnnni.TMP|variables : pEnv de CreateProcessA|' +
+    'sorties -> Wnnnnno.TMP, Wnnnnne.TMP|attente (csCgi) : les autres');
+  ArCmd('L|10|186||connexions avancent (select 20 ms)');
+  ArCmd('L|10|201||DelaiCgi (300 s) : arr'#136't, 504');
+  ArCmd('L|10|216||module absent : 500');
+  ArCmd('L|10|231||sortie vide ou incorrecte : 502');
+  ArCmd('B|322|108|304|158|P|Extension ISAPI (DLL)|1re requ'#136'te : DosLoadModule,|  GetExtensionVersion|' +
+    'HttpExtensionProc(ECB) en processus|rappels : GetServerVariable,');
+  ArCmd('L|326|186||  WriteClient, ReadClient,');
+  ArCmd('L|326|201||  ServerSupportFunction');
+  ArCmd('L|326|216||DechargementIsapi (300 s) sans');
+  ArCmd('L|326|231||requ'#136'te : TerminateExtension, lib'#138'r'#130'e');
+  ArCmd('B|6|278|300|83|T|Noyau (demande 326)|environnement propre du processus|poign'#130'es standard h'#130'rit'#130'es|' +
+    'DosFreeModule : la DLL est retir'#130'e|(sa m'#130'moire est rendue)');
+  ArCmd('B|322|278|304|83|O|R'#130'ponse|Status, Location, Set-Cookie,|Content-Type, ligne vide, page|' +
+    '-> en-t'#136'tes du site, Content-Length');
+  ArCmd('A|B|202|57|218|57');
+  ArCmd('A|N|414|57|430|57');
+  ArCmd('A|G|528|92|528|100|156|100|156|108');
+  ArCmd('A|P|560|92|560|108');
+  ArCmd('D|T|156|266|156|278');
+  ArCmd('A|P|474|266|474|278');
+  ArCmd('A|G|306|230|314|230|314|318|322|318');
+  ArCmd('L|6|370|K|WEBSRV /EXPRESS:dossier /PORT:8080 : site Express (comme IIS Express), pr'#136't');
+  ArCmd('L|6|386|K|quand il r'#130'pond sur 127.0.0.1 ; /STATUS : CGI lanc'#130's, DLL ISAPI charg'#130'es');
+End;
+
 Procedure ArPage(N : LongInt);
 Begin
   Case N Of
     1 : ArPage1;
     2 : ArPage2;
     3 : ArPage3;
+    4 : ArPage4;
   End;
 End;
 
@@ -31278,11 +33278,13 @@ Begin
     1 : ArTabName := '1. Requ'#136'te';
     2 : ArTabName := '2. Pages';
     3 : ArTabName := '3. S'#130'curit'#130;
+    4 : ArTabName := '4. CGI, ISAPI';
   End;
 End;
 
 Const
-  ArPages = 3;
+  ArPages = 4;
+  ArTabW = 124;              { pas des onglets (quatre pages et Fermer) }
 
 
 Procedure ArPaint;
@@ -31293,8 +33295,8 @@ Begin
   { onglet courant : trait sous le bouton }
   For K := 1 To ArPages Do
   Begin
-    X := 6 + (K - 1) * 146;
-    If K = ArCur Then ArFill(X, ArBtnY - 4, X + 140, ArBtnY - 1, $000080);
+    X := 6 + (K - 1) * ArTabW;
+    If K = ArCur Then ArFill(X, ArBtnY - 4, X + ArTabW - 6, ArBtnY - 1, $000080);
   End;
 End;
 
@@ -31358,7 +33360,7 @@ Begin
   If ArFrame = 0 Then Exit;
   For K := 1 To ArPages Do
     Dummy := WinCreateWindow(ArClient, WC_BUTTON, Z(ArTabName(K)), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
-                             6 + (K - 1) * 146, ArClientH - ArBtnY - 26, 140, 26, ArClient, HWND_TOP, K, 0, 0);
+                             6 + (K - 1) * ArTabW, ArClientH - ArBtnY - 26, ArTabW - 6, 26, ArClient, HWND_TOP, K, 0, 0);
   Dummy := WinCreateWindow(ArClient, WC_BUTTON, Z('Fermer'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
                            ArW - 104, ArClientH - ArBtnY - 26, 98, 26, ArClient, HWND_TOP, 99, 0, 0);
   Rc[0] := 0; Rc[1] := 0; Rc[2] := ArW; Rc[3] := ArClientH;
@@ -32095,22 +34097,326 @@ Begin
   If (VmErr <> '') Or (Conns[0].State <> csVm) Then Halt(1);
 End;
 
+{ ==================================================================== }
+{ Demande 326 : WEBSRV /EXPRESS (comme IIS Express) et /MAP:            }
+{ ==================================================================== }
+
+{ /MAP:.ext=module[,CGI|ISAPI] (sans type : ISAPI pour une .DLL, sinon
+  CGI) }
+Function MapArg(S : String; Var M : TMap) : Boolean;
+Var P, K : LongInt; E, Md : String;
+Begin
+  MapArg := False;
+  P := Pos('=', S);
+  If P < 2 Then Exit;
+  E := Copy(S, 1, P - 1); Md := Trim(Copy(S, P + 1, 255));
+  K := mkCgi;
+  If UpStr(Copy(Md, Length(Md) - 5, 6)) = ',ISAPI' Then
+  Begin
+    K := mkIsapi;
+    Md := Copy(Md, 1, Length(Md) - 6);
+  End
+  Else If UpStr(Copy(Md, Length(Md) - 3, 4)) = ',CGI' Then Md := Copy(Md, 1, Length(Md) - 4)
+  Else If UpStr(Copy(Md, Length(Md) - 3, 4)) = '.DLL' Then K := mkIsapi;
+  If Md = '' Then Exit;
+  MapSet(M, E, K, Md, '*', True);
+  MapArg := Length(M.Ext) >= 2;
+End;
+
+{ mappage du site I : remplace celui de la meme extension, sinon ajoute }
+Procedure SiteMapPut(I : LongInt; Var M : TMap);
+Var K, F : LongInt;
+Begin
+  F := -1;
+  For K := 0 To Sites[I].NMap - 1 Do If UpStr(Sites[I].Map[K].Ext) = UpStr(M.Ext) Then F := K;
+  If F < 0 Then
+  Begin
+    If Sites[I].NMap >= MaxMapS Then Exit;
+    F := Sites[I].NMap;
+    Inc(Sites[I].NMap);
+  End;
+  Sites[I].Map[F] := M;
+End;
+
+{ dossier complet (un chemin relatif part du dossier courant) }
+Function FullDir(D : String) : String;
+Var Cur : String;
+{$IFDEF OS2PC}
+    B : Array[0..259] Of Byte; K, N : LongInt;
+{$ENDIF}
+Begin
+  {$IFDEF OS2PC}
+  For K := 1 To Length(D) Do If D[K] = '/' Then D[K] := '\';
+  If (Length(D) >= 2) And (D[2] = ':') Then
+  Begin
+    If Length(D) = 2 Then D := D + '\';
+  End
+  Else
+  Begin
+    N := KGetCurDir(250, LongInt(@B));
+    Cur := '';
+    For K := 0 To N - 1 Do If B[K] <> 0 Then Cur := Cur + Chr(B[K]);
+    If (D = '.') Or (D = '') Then D := Cur
+    Else If (D[1] = '\') Then D := Copy(Cur, 1, 2) + D
+    Else If (Cur <> '') And (Cur[Length(Cur)] = '\') Then D := Cur + D
+    Else D := Cur + '\' + D;
+  End;
+  While (Length(D) > 3) And (D[Length(D)] = '\') Do Delete(D, Length(D), 1);
+  {$ELSE}
+  If (D = '') Or (D = '.') Then
+  Begin
+    GetDir(0, Cur);
+    D := Cur;
+  End
+  Else If D[1] <> '/' Then
+  Begin
+    GetDir(0, Cur);
+    D := Cur + '/' + D;
+  End;
+  While (Length(D) > 1) And (D[Length(D)] = '/') Do Delete(D, Length(D), 1);
+  {$ENDIF}
+  FullDir := D;
+End;
+
+{ le site repond-il sur 127.0.0.1:Port ? (OPTIONS : aucune page n'est
+  executee) ; '' : non, sinon la ligne d'etat }
+Function HttpProbe(Port : LongInt) : String;
+Var S, N, K, T0 : LongInt; Q : String; B : Array[0..511] Of Byte;
+Begin
+  HttpProbe := '';
+  S := PConnect($7F000001, Port);
+  If S < 0 Then Exit;
+  Q := 'OPTIONS / HTTP/1.1' + Crlf + 'Host: 127.0.0.1:' + IStr(Port) + Crlf + 'Connection: close' + Crlf + Crlf;
+  Dummy := PSend(S, @Q[1], Length(Q));
+  T0 := PTicks; N := 0;
+  Repeat
+    K := PRecv(S, @B[N], 500 - N);
+    If K > 0 Then N := N + K
+    Else If K = -1 Then PSleep(20)
+    Else Break;
+  Until (N >= 16) Or (PTicks - T0 > 5000);
+  PSockClose(S);
+  If (N >= 12) And (B[0] = Ord('H')) And (B[1] = Ord('T')) And (B[2] = Ord('T')) And (B[3] = Ord('P')) Then
+  Begin
+    Q := '';
+    K := 0;
+    While (K < N) And (B[K] <> 13) And (B[K] <> 10) Do
+    Begin
+      Q := Q + Chr(B[K]);
+      Inc(K);
+    End;
+    HttpProbe := Q;
+  End;
+End;
+
+{ WEBSRV /EXPRESS:dossier [/PORT:n] [/MAP:.ext=module[,CGI|ISAPI]] ;
+  WEBSRV /EXPRESS /STOP }
+Procedure ExpressCli;
+Var K, I, J, NewId, Port, T0, Seq, NMp : LongInt; Dir, A, U, R : String; Stop, Bad : Boolean;
+    Mp : Array[0..7] Of TMap;
+Begin
+  PickDirs;
+  CfgLoad;
+  Dir := ''; Port := 8080; Stop := False; NMp := 0;
+  For K := 1 To ParamCount Do
+  Begin
+    A := ParamStr(K); U := UpStr(A);
+    If Copy(U, 1, 9) = '/EXPRESS:' Then Dir := Copy(A, 10, 255)
+    Else If U = '/EXPRESS' Then Dir := Dir
+    Else If (Copy(U, 1, 6) = '/PORT:') Or (Copy(U, 1, 6) = '/PORT=') Then Port := SVal(Copy(A, 7, 10))
+    Else If U = '/STOP' Then Stop := True
+    Else If Copy(U, 1, 10) = '/DELAICGI:' Then
+    Begin
+      { delai d'un programme CGI (secondes, reglage du serveur) }
+      J := SVal(Copy(A, 11, 10));
+      If J < 5 Then J := 5;
+      CgiTimeoutS := J;
+    End
+    Else If Copy(U, 1, 7) = '/ISAPI:' Then
+    Begin
+      { dechargement d'une DLL ISAPI inutilisee (secondes) }
+      J := SVal(Copy(A, 8, 10));
+      If J < 5 Then J := 5;
+      IsapiIdleS := J;
+    End
+    Else If Copy(U, 1, 5) = '/MAP:' Then
+    Begin
+      If (NMp >= 8) Or Not MapArg(Copy(A, 6, 255), Mp[NMp]) Then
+      Begin
+        WriteLn('Mappage incorrect : ', A, ' (exemple : /MAP:.aspx=C:\ASPNET.EXE,CGI)');
+        Halt(1);
+      End;
+      Inc(NMp);
+    End
+    Else
+    Begin
+      WriteLn('Parametre inconnu : ', A, ' (WEBSRV /? pour l''aide)');
+      Halt(1);
+    End;
+  End;
+  I := -1;
+  For K := 0 To MaxSites - 1 Do If Sites[K].Used And Sites[K].Express Then I := K;
+  Dummy := Ord(StatOpen(False));
+  If Stop Then
+  Begin
+    If I < 0 Then WriteLn('Aucun site Express dans ', CfgPath, '.')
+    Else
+    Begin
+      Sites[I].Used := False;
+      If Not CfgSave Then
+      Begin
+        WriteLn('Impossible d''enregistrer ', CfgPath);
+        Halt(2);
+      End;
+      WriteLn('Site Express retire (', CfgPath, ').');
+      If ServiceAlive Then
+      Begin
+        Shm^.Cmd := cmdReload;
+        Inc(Shm^.CmdSeq);
+        WriteLn('Le serveur en marche relit sa configuration.');
+      End;
+    End;
+    Exit;
+  End;
+  If Dir = '' Then
+  Begin
+    WriteLn('Syntaxe : WEBSRV /EXPRESS:dossier [/PORT:n] [/MAP:.ext=module[,CGI|ISAPI]]');
+    Halt(1);
+  End;
+  Dir := FullDir(Dir);
+  If Not PFolderOk(Dir) Then
+  Begin
+    WriteLn('Dossier introuvable : ', Dir);
+    Halt(1);
+  End;
+  If (Port <= 0) Or (Port > 65535) Then
+  Begin
+    WriteLn('Port incorrect : ', Port);
+    Halt(1);
+  End;
+  { un autre site demarre sur ce port (sans nom d'hote, ou en https) }
+  For K := 0 To MaxSites - 1 Do
+    If Sites[K].Used And (K <> I) And Sites[K].Started Then
+      For J := 0 To Sites[K].NB - 1 Do
+        If (Sites[K].B[J].Port = Port) And ((Sites[K].B[J].Host = '') Or Sites[K].B[J].Tls) Then
+        Begin
+          WriteLn('Le port ', Port, ' est deja pris par le site "', Sites[K].Name, '" : choisissez /PORT:n.');
+          Halt(3);
+        End;
+  If I < 0 Then
+  Begin
+    NewId := 1;
+    For K := 0 To MaxSites - 1 Do If Sites[K].Used And (Sites[K].Id >= NewId) Then NewId := Sites[K].Id + 1;
+    For K := MaxSites - 1 DownTo 0 Do If Not Sites[K].Used Then I := K;
+    If I < 0 Then
+    Begin
+      WriteLn('Trop de sites (', MaxSites, ').');
+      Halt(2);
+    End;
+  End
+  Else NewId := Sites[I].Id;
+  { le site Express est refait a chaque fois (un nouvel /EXPRESS remplace
+    l'ancien) }
+  SiteInit(Sites[I], NewId);
+  Sites[I].Name := 'Express';
+  Sites[I].Root := Copy(Dir, 1, 127);
+  Sites[I].Express := True;
+  Sites[I].NB := 1;
+  Sites[I].B[0].Tls := False; Sites[I].B[0].Ip := 0; Sites[I].B[0].Port := Port; Sites[I].B[0].Host := '';
+  { ASP.NET d'abord, comme un site d'IIS Express }
+  Sites[I].Docs[0] := 'Default.aspx'; Sites[I].Docs[1] := 'default.aspx'; Sites[I].Docs[2] := 'index.html';
+  Sites[I].Docs[3] := 'index.htm'; Sites[I].Docs[4] := 'default.htm'; Sites[I].Docs[5] := 'index.psp';
+  Sites[I].Docs[6] := 'default.asp'; Sites[I].Docs[7] := 'index.php';
+  For K := 0 To NMp - 1 Do SiteMapPut(I, Mp[K]);
+  If Not CfgSave Then
+  Begin
+    WriteLn('Impossible d''enregistrer ', CfgPath);
+    Halt(2);
+  End;
+  WriteLn('Site Express : ', Dir, ' -> http://127.0.0.1:', Port, '/ (', CfgPath, ')');
+  For K := 0 To Sites[I].NMap - 1 Do WriteLn('  mappage du site : ', MapStr(Sites[I].Map[K]));
+  For K := 0 To GMapN - 1 Do WriteLn('  mappage du serveur : ', MapStr(GMap[K]));
+  {$IFNDEF OS2PC}
+  { Linux (essais) : le serveur tourne dans ce processus }
+  WriteLn('Serveur au premier plan (Ctrl+C pour arreter).');
+  VmInit;
+  ServiceMain;
+  Exit;
+  {$ENDIF}
+  If ServiceAlive Then
+  Begin
+    Shm^.Cmd := cmdReload;
+    Inc(Shm^.CmdSeq);
+    Seq := Shm^.CmdSeq;
+    T0 := PTicks;
+    While (Shm^.CmdAck <> Seq) And (PTicks - T0 < 15000) And ServiceAlive Do PSleep(100);
+    WriteLn('Le serveur en marche a relu sa configuration.');
+  End
+  Else
+  Begin
+    WriteLn(StartService);
+    T0 := PTicks;
+    Repeat
+      PSleep(200);
+      If Shm = @StatLocal Then Dummy := Ord(StatOpen(False));
+    Until ServiceAlive Or (PTicks - T0 > 30000);
+    If Not ServiceAlive Then
+    Begin
+      WriteLn('Le serveur Web n''a pas demarre (voir ', WwwData, '\WEBSRV.LOG).');
+      Halt(4);
+    End;
+  End;
+  { attendre que le site reponde (certificat du site par defaut, reseau) }
+  Dummy := Ord(PNetInit);
+  T0 := PTicks; R := ''; Bad := False;
+  Repeat
+    R := HttpProbe(Port);
+    If R = '' Then
+    Begin
+      If (Shm^.SiteState[I] = 2) And (Shm^.SiteMsg[I] <> '') And (PTicks - T0 > 3000) Then Bad := True
+      Else PSleep(500);
+    End;
+  Until (R <> '') Or Bad Or (PTicks - T0 > 90000);
+  If R <> '' Then
+  Begin
+    WriteLn('Site Express pret : http://127.0.0.1:', Port, '/ (', R, ')');
+    Halt(0);
+  End;
+  If Bad Then
+  Begin
+    WriteLn('Le site Express ne peut pas ecouter : ', Shm^.SiteMsg[I]);
+    Halt(3);
+  End;
+  WriteLn('Le site Express ne repond pas sur 127.0.0.1:', Port, ' (voir ', WwwData, '\WEBSRV.LOG).');
+  Halt(5);
+End;
+
 { WEBSRV /SITE nom racine port [unites [url_virtuelle chemin]] : ajoute ou
   met a jour le site "nom" (PSP, document INDEX.PSP, liaison http sur le
   port) dans WEBSRV.CFG ; WEBSRV /DELSITE nom le retire. Le serveur en
   marche relit sa configuration. Sert a UniPascal Administration et a CMS
   Administration (avec /404:/INDEX.PSP : adresses lisibles du CMS). }
 Procedure SiteCli(Del : Boolean);
-Var K, I, Id, Port, NA : LongInt; Nm, E404 : String; A : Array[1..9] Of String;
+Var K, I, Id, Port, NA, NMp : LongInt; Nm, E404 : String; A : Array[1..9] Of String; Mp : Array[0..7] Of TMap;
 Begin
   PickDirs;
   CfgLoad;
   { /404:page (n'importe ou apres le nom) : page d'erreur 404 du site,
     une page PSP servant de controleur frontal (CMS : adresses lisibles) ;
     les autres parametres gardent leur ordre }
-  NA := 0; E404 := '';
+  NA := 0; E404 := ''; NMp := 0;
   For K := 1 To ParamCount Do
     If UpStr(Copy(ParamStr(K), 1, 5)) = '/404:' Then E404 := Copy(ParamStr(K), 6, 79)
+    Else If UpStr(Copy(ParamStr(K), 1, 5)) = '/MAP:' Then
+    Begin
+      { demande 326 : /MAP:.ext=module[,CGI|ISAPI] }
+      If (NMp < 8) And MapArg(Copy(ParamStr(K), 6, 255), Mp[NMp]) Then Inc(NMp)
+      Else
+      Begin
+        WriteLn('Mappage incorrect : ', ParamStr(K));
+        Halt(1);
+      End;
+    End
     Else If NA < 9 Then
     Begin
       Inc(NA);
@@ -32186,6 +34492,7 @@ Begin
         End;
       End;
     End;
+    For K := 0 To NMp - 1 Do SiteMapPut(I, Mp[K]);
   End;
   If Not CfgSave Then
   Begin
@@ -32225,7 +34532,15 @@ Begin
   WriteLn('                 idem, la reponse va dans un fichier');
   WriteLn('  /SITE nom racine port [unites [url_virtuelle chemin]] [/404:page]');
   WriteLn('                 ajoute ou modifie un site (page 404 : controleur frontal)');
+  WriteLn('                 /MAP:.ext=module[,CGI|ISAPI] : gestionnaire externe du site');
   WriteLn('  /DELSITE nom   retire un site de WEBSRV.CFG');
+  WriteLn('  /EXPRESS:dossier [/PORT:n] [/MAP:.ext=module[,CGI|ISAPI]]');
+  WriteLn('                 publie le dossier (site Express, http, port 8080 par defaut),');
+  WriteLn('                 demarre ou recharge le serveur, attend la reponse du site ;');
+  WriteLn('                 code 0 : pret, 1 parametres, 2 WEBSRV.CFG, 3 port pris,');
+  WriteLn('                 4 serveur non demarre, 5 pas de reponse');
+  WriteLn('                 /DELAICGI:s (delai d''un CGI), /ISAPI:s (dechargement d''une DLL)');
+  WriteLn('  /EXPRESS /STOP retire le site Express');
   WriteLn('  /AUDIT         analyse de la securite de la configuration');
   WriteLn('  /DBTEST        essais du moteur de base de donnees');
   WriteLn('  /?             cette aide (aussi /H, /AIDE)');
@@ -32234,6 +34549,7 @@ Begin
   WriteLn('  WEBSRV /START');
   WriteLn('  WEBSRV /PSP index.php nom=Zero');
   WriteLn('  WEBSRV /SITE intranet C:\WWW\INTRA 8080');
+  WriteLn('  WEBSRV /EXPRESS:D:\SOURCE\boso /PORT:8080');
   WriteLn;
   WriteLn('Configuration : C:\WWW\WEBSRV.CFG ; journal : C:\WWW\WEBSRV.LOG.');
 End;
@@ -32268,6 +34584,7 @@ BEGIN
     CfgLoad;
     SecPrint;
   End
+  Else If Copy(Arg1, 1, 8) = '/EXPRESS' Then ExpressCli
   Else If (Arg1 = '/SITE') And (ParamCount >= 2) Then SiteCli(False)
   Else If (Arg1 = '/DELSITE') And (ParamCount >= 2) Then SiteCli(True)
   Else If (Arg1 = '/SERVICE') Or (Arg1 = '-SERVICE') Then
@@ -32304,6 +34621,13 @@ BEGIN
       WriteLn('  requetes : ', Shm^.Requests, ', connexions : ', Shm^.CurConn, ' (max. ', Shm^.MaxConn, ')');
       WriteLn('  octets envoyes : ', Shm^.BytesOut, ', recus : ', Shm^.BytesIn, ', erreurs : ', Shm^.Errors);
       WriteLn('  pages PSP/ASP executees : ', Shm^.PspRuns, ' (erreurs : ', Shm^.PspErr, ')');
+      { demande 326 : gestionnaires externes }
+      WriteLn('  programmes CGI lances : ', Shm^.CgiRuns, ' (en cours : ', Shm^.CgiNow, ', erreurs : ', Shm^.CgiErrs,
+              ') ; appels ISAPI : ', Shm^.IsaCalls);
+      If Shm^.IsaN = 0 Then WriteLn('  extensions ISAPI chargees : aucune')
+      Else
+        For T0 := 0 To Shm^.IsaN - 1 Do
+          WriteLn('  extension ISAPI chargee : ', Shm^.IsaName[T0], ' (', Shm^.IsaUse[T0], ' appel(s))');
     End
     Else If Arg1 = '/RELOAD' Then
     Begin
