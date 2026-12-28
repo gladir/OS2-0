@@ -11593,3 +11593,25 @@ PHP Developer : barre avant Telecharger un projet (corrige, demande 358)
 Dans le menu Fichier de PHP Developer, une barre separe maintenant
 "Fermer le dossier" de "Telecharger un projet...". Le mnemonique de
 "Fermer le dossier" devient L (R etait deja celui d'Enregistrer).
+
+ARJ : optimisations registres d'OS2PC (demande 345)
+---------------------------------------------------
+
+ARJ.EXE est compile avec l'optimiseur d'OS2PC (variables en registres,
+routines Register) et compresse plus vite, au meme resultat octet pour
+octet : bits ecrits par paquets, arbre de Huffman construit avec un
+tas, listes de hachage refaites en une boucle apres chaque decalage de
+la fenetre. Banc dans QEMU (ajout par les methodes 0 a 4, test et
+extraction) : 28,1 s avant, 12,8 s apres. Archives et fichiers extraits
+identiques.
+
+ASM430, ASM6502, ASM8080 : optimisations registres d'OS2PC
+----------------------------------------------------------
+
+Demandes 347, 348 et 350. Les trois assembleurs sont compiles avec
+l'optimiseur d'OS2PC et vont plus vite, aux memes fichiers produits
+(binaire, objet, listing) : index de hachage des symboles et des
+mnemoniques, decoupage des mots sans copie caractere par caractere,
+tri par fusion de la table des symboles, binaire d'ASM430 ecrit par
+blocs de 4 Ko. Gros source assemble cinq fois dans QEMU : ASM430
+10,9 s -> 5,9 s, ASM6502 8,9 s -> 4,3 s, ASM8080 12,2 s -> 7,1 s.
