@@ -676,7 +676,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>CSC.PAS</b></td>
-			<td>Zero C# (commande CSC, dossier Developer Kit) : compilateur compatible C# écrit en un seul fichier Pascal, compilé par OS2PC ; il produit lui-même, sans outil externe, des exécutables LX 32 bits pour OS/2 (cible par défaut, OS/2 Warp et OS2-Zero), PE 32 bits pour Windows et MZ 8086 pour MS-DOS ; bibliothèque intégrée (Console, Math, String, StringBuilder, List, Dictionary, LINQ, fichiers, DateTime...) ; fonctions et variables hors des classes (extension de Zero C#) ; ligne de commande complète (<code>CSC /?</code>) ; exemples dans C:\CSHARP.</td>
+			<td>Zero C# (commande CSC, dossier Developer Kit) : compilateur compatible C# écrit en un seul fichier Pascal, compilé par OS2PC ; il produit lui-même, sans outil externe, des exécutables LX 32 bits pour OS/2 (cible par défaut, OS/2 Warp et OS2-Zero), PE 32 bits pour Windows et MZ 8086 pour MS-DOS ; bibliothèque intégrée (Console, Math, String, StringBuilder, List, Dictionary, LINQ, fichiers, DateTime...) ; fonctions et variables hors des classes (extension de Zero C#) ; ligne de commande complète (<code>CSC /?</code>) ; exemples dans C:\CSHARP. Depuis la demande 325 : <code>/target:library</code> (DLL), modules de bibliothèque chargés à la demande (System.Xml, Regex, Cryptography ; System.Data, Configuration ; System.Web, WebControls, HtmlControls, Security, Net.Mail, Drawing), lecture des pages ASP.NET <code>.aspx</code>, <code>.ascx</code>, <code>.master</code> (champs des contrôles, arbre des contrôles, Page_Load) : le site ASP.NET Web Forms boso se compile (0 erreur) ; SQL Server et SMTP lèvent NotSupportedException.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/CSDEV.PAS</b></td>

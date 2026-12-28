@@ -10982,3 +10982,31 @@ pas etre demarree directement et propose de generer la solution. Pour
 boso (site ASP.NET Web Forms), la generation echoue et les erreurs de
 Zero C# s'affichent dans la Liste d'erreurs : Zero C# n'a pas les
 classes d'ASP.NET (System.Web). DEVENV /TEST : 326 essais.
+
+Zero C# : ASP.NET Web Forms et compilation de boso (demande 325)
+----------------------------------------------------------------
+
+Zero C# (CSC) compile maintenant un site ASP.NET Web Forms. Sa
+bibliotheque integree recoit trois modules ecrits en C#, lus seulement
+si un source nomme leurs espaces de noms (un programme qui ne s'en sert
+pas se compile comme avant) : X (System.Xml, Regex, MD5/SHA1/SHA256),
+D (System.Data : DataSet, DataTable, DataView ; Configuration qui lit
+Web.config ; SqlClient) et W (System.Web : HttpContext, Request,
+Response, Session, Page, UserControl, MasterPage, WebControls dont
+DataGrid, GridView, Repeater, validateurs ; HtmlControls ; Security ;
+Net.Mail ; Drawing.Color ; Uri). /target:library produit une DLL.
+Les pages .aspx, .ascx et .master se passent a CSC avec les .cs : Zero
+C# en tire les champs des controles, l'arbre des controles (attributs,
+evenements OnClick, <Columns>, <ItemTemplate>, <%= %>, <%# Eval() %>)
+et relie Page_Load. Les attributs [assembly: ...] sont acceptes ; un
+membre declare deux fois donne CS0102 ou CS0111. Pour boso, dans le
+dossier Sources :
+  CSC /nologo /target:library /out:BOSO.DLL App_Code\*.cs
+      App_Code\Properties\*.cs *.cs *.aspx
+donne 0 erreur dans OS2-Zero (BOSO.DLL, 896 523 octets). Le dossier
+TesteDLL de boso est un projet a part (autre classe _Default). Une page
+peut etre rendue en HTML sans serveur (HttpContext et ProcessRequest).
+Ne s'executent pas (NotSupportedException) : la connexion a SQL Server,
+l'envoi par SMTP et Eval sans reflexion sur un objet quelconque ; la
+page d'accueil de boso s'arrete donc a l'ouverture de sa base de
+donnees. Les blocs <% code %> sont ignores (avertissement).
