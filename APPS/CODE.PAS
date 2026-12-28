@@ -1601,9 +1601,9 @@ Const
   LangId : Array[0..NLANG - 1] Of String[12] = ('plaintext', 'pascal', 'c', 'cpp', 'csharp', 'javascript',
     'typescript', 'json', 'jsonc', 'python', 'markdown', 'html', 'xml', 'css', 'ada', 'modula2', 'oberon',
     'fortran', 'cobol', 'basic', 'rexx', 'bat', 'asm', 'ini', 'diff', 'java', 'ruby', 'perl', 'php', 'rust', 'pli');
-  LangExt : Array[0..NLANG - 1] Of String[60] = (' .TXT .LOG .TEXT ', ' .PAS .PP .DPR .LPR .INC ', ' .C .H ',
+  LangExt : Array[0..NLANG - 1] Of String[72] = (' .TXT .LOG .TEXT ', ' .PAS .PP .DPR .LPR .INC ', ' .C .H ',
     ' .CPP .CC .CXX .HPP .HXX .HH .C++ ', ' .CS ', ' .JS .MJS .CJS .JSX ', ' .TS .TSX .MTS ', ' .JSON .MAP ',
-    ' .JSONC .JSN .CODE-WORKSPACE .CWS ', ' .PY .PYW ', ' .MD .MARKDOWN .MKD ', ' .HTM .HTML .XHTML ',
+    ' .JSONC .JSN .CODE-WORKSPACE .CWS ', ' .PY .PYW ', ' .MD .MARKDOWN .MKD ', ' .HTM .HTML .XHTML .ASPX .ASCX .MASTER .ASP .ASMX .CSHTML .RAZOR ',
     ' .XML .XSL .XSD .SVG .CSPROJ .PLIST ', ' .CSS ', ' .ADB .ADS .ADA ', ' .MOD .DEF .MI ',
     ' .OBN .OB2 .OBERON ', ' .F .FOR .F77 .F90 .F95 .FTN ', ' .CBL .COB .CPY ', ' .BAS .BI ',
     ' .REX .REXX .ERX ', ' .CMD .BAT .SYS ', ' .ASM .S .A86 ', ' .INI .CFG .RC .GITCONFIG .EDITORCONFIG ',
@@ -21778,6 +21778,7 @@ Begin
   TNum('langage de BONJOUR.CS', LangOfName('C:\X\BONJOUR.CS'), LG_CS);
   TNum('langage de TASKS.JSN', LangOfName('TASKS.JSN'), LG_JSONC);
   TNum('langage de LISEZMOI.MD', LangOfName('LISEZMOI.MD'), LG_MD);
+  TNum('langage de ADMIN.ASPX (page ASP.NET)', LangOfName('ADMIN.ASPX'), LG_HTML);
   TNum('langage par identifiant', LangOfId('cpp'), LG_CPP);
   { extensions de la demande 298 : TypeScript, Ruby, Perl, PHP, Rust, Oberon, PL/I }
   S := LexLine('def f(x) # c', 0, LG_RUBY, True);

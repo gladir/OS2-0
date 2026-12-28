@@ -10928,3 +10928,57 @@ image) ; un fichier texte imprime sur une imprimante PostScript (PRINT)
 est mis en page en PostScript (Courier 10 points). Apres
 l'installation : LaunchPad, Imprimante, bouton Pilote... (modele et
 port, par SplSetDevice de PMSPL.DLL).
+Vitrine Studio : coloration HTML, ASP.NET, CSS et JavaScript (demande 322)
+--------------------------------------------------------------------------
+
+L'editeur de Vitrine Studio colore maintenant les pages Web avec les
+couleurs de Visual Studio : HTML (.htm, .html, .xhtml), ASP.NET Web
+Forms (.aspx, .ascx, .master, .asmx, .ashx, .asax), ASP classique
+(.asp, code en VBScript), Razor (.cshtml, .razor), CSS (.css),
+JavaScript (.js) et VBScript (.vbs). Balises : < > en bleu, nom de
+l'element en rouge fonce, attributs en rouge, valeurs en bleu,
+entites en rouge, commentaires <!-- --> en vert. Le contenu de
+<script> est colore en JavaScript, celui de <style> et l'attribut
+style="..." en CSS, les attributs onclick="..." en JavaScript. Pages
+ASP.NET : <% %>, <%= %>, <%# %>, <%: %> en noir sur fond jaune et le
+code entre eux en C#, meme dans une valeur d'attribut ; directives
+<%@ Page ... %> ; commentaires <%-- --%> ; <script runat="server"> en
+C#. Razor : @expression, @( ), @{ } et @code { } en C#, @* *@. Les
+constructions sur plusieurs lignes (commentaires, blocs <script>,
+<style> et <% %>, balises et valeurs d'attribut) gardent leur couleur.
+Le langage du document est affiche dans la barre d'etat. Sur le CD
+(noms 8.3), une page ADMIN.ASP qui contient <%@ Page ou runat="server"
+est coloree en ASP.NET. Vitrine Studio Code colore aussi ces pages
+(.aspx, .cshtml...) en HTML. DEVENV /TEST : 262 essais.
+
+Vitrine Studio : coloration PHP (demande 324)
+---------------------------------------------
+
+L'editeur de Vitrine Studio colore le PHP (.php, .phtml, .php3, .php4,
+.php5, et un .inc qui commence par <?php) ; la barre d'etat affiche
+PHP. Hors de <?php ... ?> et <?= ... ?>, le texte est colore en HTML
+(balises, <script>, <style>...). Les delimiteurs <?php, <?= et ?> sont
+en noir sur fond jaune ; dans le code : mots-clefs (sans distinction de
+casse), $variables en brun, chaines '...' et "..." (avec $var et
+{$expression} colores dedans), nombres, commentaires //, # et /* */.
+Un heredoc (<<<EOT) ou un nowdoc (<<<'EOT') garde sa couleur jusqu'a
+la ligne de l'etiquette de fin.
+
+Vitrine Studio : creer la solution d'un dossier sans solution (demande 323)
+--------------------------------------------------------------------------
+
+Dans un dossier ouvert sans solution (Fichier, Ouvrir un dossier, ou un
+projet telecharge comme boso), Demarrer, Generer, Regenerer ou Nettoyer
+proposent de creer une solution (Oui/Non) au lieu d'un simple message.
+Vitrine Studio releve les sources du dossier et de ses sous-dossiers
+(sauf .git, bin, obj) et cree NOM.sln avec : un projet C# de style SDK
+(NOM.csproj ; Exe si un .cs contient static Main, sinon Library ; un
+site ASP.NET Web Forms vise net48 et ses pages .aspx, .ascx, .master
+sont des elements Content), ou un projet C/C++ (NOM.vcxproj avec les
+.c, .cpp et .h ; Application si main() est trouve). Un projet deja a la
+racine est repris. Oui ouvre la solution et continue la generation ;
+Non ne cree rien. Demarrer une bibliotheque explique qu'elle ne peut
+pas etre demarree directement et propose de generer la solution. Pour
+boso (site ASP.NET Web Forms), la generation echoue et les erreurs de
+Zero C# s'affichent dans la Liste d'erreurs : Zero C# n'a pas les
+classes d'ASP.NET (System.Web). DEVENV /TEST : 326 essais.
