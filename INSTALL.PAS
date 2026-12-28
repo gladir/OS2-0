@@ -9259,6 +9259,10 @@ Begin
           { dossier Developer Kit : compilateur Zero C# (CSC), son EDI Zero C#
             Developer (CSDEV) et les exemples .CS (C:\CSHARP) }
           (U = 'CSC.EXE') Or (U = 'CSDEV.EXE') Or (Copy(U, Length(U) - 2, 3) = '.CS') Or
+          { dossier Developer Kit : Zero ASP.NET (ASPNET.EXE, demande 326),
+            gestionnaire CGI des pages .aspx du serveur Web : il compile le
+            site avec CSC.EXE, d'ou le meme composant que Zero C# }
+          (U = 'ASPNET.EXE') Or
           { dossier Developer Kit : Zero Node.js (NODE, NPM, NPX) et son EDI
             Zero Node.js Developer (NODEDEV), exemples .JS dans C:\NODEJS }
           (U = 'NODE.EXE') Or (U = 'NPM.EXE') Or (U = 'NPX.EXE') Or (U = 'NODEDEV.EXE') Or
