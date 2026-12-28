@@ -8,6 +8,7 @@ Le dossier **Multimédia** regroupe les applications du son et de la vidéo. Les
 - [Convertisseur de format vidéo (APPS/ANYMP4.PAS)](#convertisseur-de-format-vidéo-appsanymp4pas)
 - [Visionneuse vidéo (APPS/VIDPLAY.PAS)](#visionneuse-vidéo-appsvidplaypas)
   - [Nouveau (demande 304) : optimisations d'OS2PC et mode /BENCH](#nouveau-demande-304--optimisations-dos2pc-et-mode-bench)
+  - [Corrigé (demande 319) : taches de couleur sur les vidéos H.264](#corrigé-demande-319--taches-de-couleur-sur-les-vidéos-h264)
 - [Compteur de décibels (DBMETER.PAS)](#compteur-de-décibels-dbmeterpas)
 - [Graveur CD/DVD (GRAVEUR.PAS)](#graveur-cddvd-graveurpas)
 - [Téléviseur (TV.PAS)](#téléviseur-tvpas)
@@ -297,6 +298,40 @@ Les <b>62 empreintes sont les mêmes</b> dans les six tours (empreinte de l'ense
 <b>Défaut relevé (demande 304) : OS2PC accepte deux variables locales de même nom.</b> Pascal ne distingue pas les majuscules ; une première version de <code>H4McLuma</code> déclarait dans la même routine un tableau <code>Sa</code> et un LongInt <code>SA</code>. OS2PC n'a donné aucune erreur et les a placés à la même adresse (le listage montre <code>LEA EAX,[EBP-5508]</code> pour les deux) : le programme s'arrêtait d'abord sur une exception 0E, puis, la routine un peu changée, donnait des images H.264 fausses (empreintes différentes). Les noms ont été changés ; OS2PC devrait refuser un identificateur déclaré deux fois.
 
 Limites : le temps restant est surtout dans le décodage H.264 (compensation de mouvement, CABAC, filtre de déblocage) et le son en virgule flottante (fenêtre et DCT de la synthèse MP3, AAC), laissé tel quel pour ne pas changer d'arrondi ; l'IDCT du WMV2 (<code>W2IdctBlk</code>) calcule encore en Int64. Non essayés : les 83 essais de <code>VIDPLAY /TEST</code> (leurs fichiers de référence ne sont pas sur le CD), VirtualBox et une vraie machine.
+
+### Corrigé (demande 319) : taches de couleur sur les vidéos H.264
+
+
+Des fichiers MP4 H.264 <b>Constrained Baseline</b> pourtant valides (extraits RTSP enregistrés par <a href="Programmes-Outils-réseau#outils-réseau--watchium-watchiumexe-nouveau">Watchium</a>, mires fabriquées par ffmpeg) montraient dans la Visionneuse vidéo des <b>blocs de mauvaise couleur</b>, des <b>traînées</b> qui suivaient le mouvement et des <b>morceaux de mire qui semblaient décalés</b>, visibles quelques secondes après le début ; ffmpeg décodait les mêmes fichiers sans erreur. Fichier d'essai : <code>ffmpeg -f lavfi -i testsrc2=size=320x240:rate=10 -t 14 -c:v libx264 -profile:v baseline -pix_fmt yuv420p -x264-params ref=3:keyint=20:min-keyint=20:scenecut=0 -movflags +faststart essai2.mp4</code> (et la variante <code>testsrc</code>, <code>ref=1</code>).
+
+<img width="640" height="480" alt="Visionneuse vidéo, avant la correction : image 51 de la mire testsrc2, taches dans les aplats bleu, magenta et gris" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_MIRE_AVANT.png" />
+
+<i>Avant : image 51 de la mire (lecture mise en pause). Taches bleu foncé et bleu clair dans la barre bleue, taches dans la barre magenta, rectangle gris en partie gris foncé, ce qui donne l'air d'un morceau décalé.</i>
+
+<img width="640" height="480" alt="Visionneuse vidéo, après la correction : la même image 51, aplats nets" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_MIRE_APRES.png" />
+
+<i>Après : la même image 51. À part les pels du pointeur de la souris, l'image à l'écran est celle de ffmpeg convertie en 24 bits, pel pour pel.</i>
+
+<b>Recherche.</b> Les pistes du décodeur H.264 (prédiction intra aux bords, vecteurs de mouvement et P_Skip, filtre de déblocage, CAVLC) ont été écartées par des essais, pas par la lecture du code :
+<ul>
+	<li>le décodeur H.264 de VIDPLAY.PAS, recopié tel quel dans un banc d'essai et compilé par <b>Free Pascal</b> sous Linux, rend les 140 images des deux mires <b>identiques octet pour octet</b> à celles de ffmpeg ;</li>
+	<li>le même banc compilé par <b>OS2PC</b> (mêmes directives <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code>) et lancé dans QEMU (flux Annex B, empreinte de chaque image sur COM1) : identiques aussi ;</li>
+	<li><code>VIDPLAY /BENCH:140</code> sur les deux MP4 : empreintes du décodage <code>D528B2F9</code> et <code>958B57D2</code>, celles des images de ffmpeg ; l'empreinte de la conversion en 24 bits est aussi celle que donne le même calcul refait sur les images de ffmpeg ;</li>
+	<li>pendant une <b>vraie lecture</b> (fenêtre de PM, fils de l'image et de l'affichage), une version d'essai qui écrit sur COM1 l'empreinte de chaque image décodée : les 140 images sont justes et aucune n'est sautée.</li>
+</ul>
+Le défaut était donc à l'<b>affichage</b>. Sur un écran VESA en couleurs vraies, <code>GpiDrawBits</code> de PMGPI.DLL (routine <code>FastDraw24</code>) remplace tout pel dont la couleur est <b>exactement</b> une des couleurs par défaut de PM par sa teinte du VGA, pour que les fonds et les cadres de PM aient partout le même gris : 0000FF (CLR_BLUE) devient 5555FF, FF0000 devient FF5555, FFFF00 devient FFFF55, 808080 (CLR_DARKGRAY) devient 555555, CCCCCC (CLR_PALEGRAY) devient AAAAAA, etc. Les barres d'une mire ont justement ces couleurs pures ; après la compression, un aplat 0000FF ressort en 0000FF par endroits et en 0000FE ailleurs, selon les blocs : PMGPI n'en remplaçait qu'une partie. Sur ces mires, 30 % des pels tombaient sur une de ces couleurs.
+
+<b>Correction (APPS/VIDPLAY.PAS seulement).</b> Après la conversion d'une rangée en 24 bits, <code>ConvSlot</code> la passe par la nouvelle routine <code>PmAvoid</code> : un pel qui tombe sur une des 14 couleurs que PMGPI remplace voit son octet bleu changer d'une unité (FF devient FE, sinon +1), un écart invisible, et PMGPI l'affiche tel quel. Le test coûte une lecture de table par pel (classe de l'octet bleu : 00, 80, CC, FF ou autre) et, pour les pels concernés, une seconde (table de 125 cases des triplets à éviter). Le noir et le blanc, que PMGPI garde tels quels, ne sont pas touchés. Les entrées du cube 6 × 6 × 6 de la palette des images de 8 bits (écran en 256 couleurs) qui tombaient sur ces couleurs (0000FF, CCCCCC...) sont décalées de la même façon. PMGPI.DLL n'est pas changé : d'autres programmes comptent sur cette conversion des couleurs de PM.
+
+<b>Essais (QEMU, demande 319).</b>
+<ul>
+	<li>Lecture de la mire testsrc2, pause à l'image 51 : avant, les taches ci-dessus ; après, la capture comparée pel pour pel à l'image de ffmpeg convertie en 24 bits (avec le décalage de PmAvoid) : seuls les 86 pels du pointeur de la souris diffèrent.</li>
+	<li><code>VIDPLAY /BENCH:140</code> sur les deux mires : décodage inchangé ; conversion en 24 bits <code>E93D3160</code> et <code>6058A099</code>, les valeurs calculées à part.</li>
+	<li><code>VIDPLAY /BENCH</code> (100 images) sur les cinq exemples de C:\VIDPLAY et la mire, en mode déterministe (<code>-icount shift=1</code>), ancienne puis nouvelle version : <b>mêmes empreintes</b> pour le décodage de l'image, le son et les conversions en 256 et 16 couleurs ; les empreintes de la conversion en 24 bits changent pour MANDEL.MP4, BARRES.MOV, MIRE.AVI, VIE.FLV et la mire (qui avaient de ces pels) et pas pour DEGRADE.WMV.</li>
+</ul>
+Coût, dans les mêmes mesures : la conversion en 24 bits prend de 25 à 55 % de temps de plus (352 × 288 : de 10,8 à 13,1 – 15,9 ms par image ; mire 320 × 240 : de 15,2 à 23,8 ms), le décodage et l'affichage n'ont pas changé. Sous QEMU sans accélération, c'est peu à côté du décodage (29 à 78 ms par image pour ces fichiers).
+
+Limites : le décalage d'une unité change la valeur de ces pels (de 1 sur 255 dans le bleu), pas leur aspect. Le Convertisseur de format vidéo (aperçu) et les autres programmes qui dessinent des images de 24 bits par <code>GpiDrawBits</code> gardent la conversion de PMGPI. Non essayé : l'écran en 256 couleurs (palette du cube) ; l'extrait de Watchium d'origine n'était plus disponible, l'essai s'est fait sur les mires de ffmpeg qui montrent le même défaut.
 
 ## Compteur de décibels (DBMETER.PAS)
 
