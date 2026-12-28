@@ -5,12 +5,37 @@
   @description: ARJ - archives ARJ : ajouter, extraire, lister, tester, supprimer.
   Porte du depot corail (https://www.gladir.com/corail) pour OS2-Zero :
   compile par OS2PC comme les autres commandes de CMD.EXE.
+
+  Optimisations d'OS2PC (demande 345) : directive OPTIMIZATION
+  REGVAR,PEEPHOLE (sous IFDEF OS2PC : Turbo Pascal et Free Pascal ne
+  la voient pas) et petites routines appelees sans cesse marquees
+  Register (parametres dans EAX, EDX et ECX ; aussi sous IFDEF OS2PC) :
+  CRC (D_UpdateCRC, D_CRCBuf), lecture des bits (D_FillBuf,
+  D_GetBits), ecriture des bits (E_PutBits, E_PutByte, E_EmitLen3),
+  hachage (E_Hash3, E_HashInsert, E_HashRebuild), jetons (E_AddLiteral,
+  E_AddMatch, E4_EmitLenCode, E4_EmitPtrCode), tas (E_HLess,
+  E_HeapPush). Algorithmes plus rapides, au meme resultat octet pour
+  octet :
+  E_PutBits pose les bits par paquets au lieu d'un a la fois ;
+  E_FindMatch compare d'abord l'octet qui ferait battre la meilleure
+  longueur trouvee (un candidat qui ne peut pas la battre est saute) ;
+  E_BuildHuffman prend les deux plus petits noeuds dans un tas (ordre
+  poids puis numero : les memes paires que la recherche lineaire) ;
+  E_HashRebuild refait les listes de hachage apres un decalage de la
+  fenetre en une boucle (avant : un appel par position) ;
+  CRC d'un tampon calcule en une boucle (D_CRCBuf) et, dans les
+  decompresseurs, sur des variables locales.
 }
 
 Program ARJ;
 
 {$A-}
 {$R-,S-}
+{$IFDEF OS2PC}
+{ demande 345 : variables en registres (ESI, EDI, EBX) et optimisations
+  a lucarne d'OS2PC }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 
 Uses DOS;
 
@@ -149,9 +174,28 @@ Begin
  D_CRCInited:=True;
 End;
 
-Function D_UpdateCRC(CRC: LongInt; B: Byte): LongInt;
+Function D_UpdateCRC(CRC: LongInt; B: Byte): LongInt;{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
  D_UpdateCRC := (CRC shr 8) xor D_CRCTab^[(CRC xor B) and $FF];
+End;
+
+{ CRC de Len octets de Buf (sans les inversions de debut et de fin) :
+  le meme calcul que D_UpdateCRC, fait sur place dans la boucle }
+Type
+ TCrcBytes = Array[0..32767] of Byte;
+ PCrcBytes = ^TCrcBytes;
+
+Function D_CRCBuf(CRC: LongInt; Var Buf; Len: LongInt): LongInt;{$IFDEF OS2PC}Register;{$ENDIF}
+Var
+ P: PCrcBytes;
+ T: PCRCTab;
+ I: LongInt;
+Begin
+ P := PCrcBytes(@Buf);
+ T := D_CRCTab;
+ For I := 0 To Len - 1 Do
+  CRC := (CRC shr 8) xor T^[(CRC xor P^[I]) and $FF];
+ D_CRCBuf := CRC;
 End;
 
 Procedure D_FillIn;
@@ -181,7 +225,7 @@ Begin
  Inc(D_InPos);
 End;
 
-Procedure D_FillBuf(N: Byte);
+Procedure D_FillBuf(N: Byte);{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
  If N >= 16 Then D_BitBuf := 0
             Else D_BitBuf := (LongInt(D_BitBuf) shl N) and $FFFF;
@@ -196,7 +240,7 @@ Begin
  D_BitBuf := D_BitBuf or (Word(D_SubBitBuf) shr D_BitCount);
 End;
 
-Function D_GetBits(N: Byte): Word;
+Function D_GetBits(N: Byte): Word;{$IFDEF OS2PC}Register;{$ENDIF}
 Var X: Word;
 Begin
  If N = 0 Then Begin D_GetBits := 0; Exit; End;
@@ -435,11 +479,16 @@ End;
 Function D_Decompress(CSize, OSize, ExpectedCRC: LongInt;
                       Var ResCRC: LongInt): Boolean;
 Var
- Count, J, I, P: LongInt;
+ Count, J, I, P, DP, CRC: LongInt;
  C: Word;
+ B: Byte;
+ Dc: PDictBuf;
+ T: PCRCTab;
 Begin
  D_InitCRC;
- ResCRC := LongInt($FFFFFFFF);
+ CRC := LongInt($FFFFFFFF);
+ T := D_CRCTab;
+ Dc := D_Dict;
  D_BlockSize := 0;
  D_DictPos := 0;
  D_Error := False;
@@ -452,11 +501,11 @@ Begin
   C := D_DecodeC;
   If D_Error Then Break;
   If C <= 255 Then Begin
-   D_Dict^[D_DictPos] := C;
-   ResCRC := D_UpdateCRC(ResCRC, C);
+   Dc^[D_DictPos] := C;
+   CRC := (CRC shr 8) xor T^[(CRC xor C) and $FF];
    Inc(D_DictPos);
    If D_DictPos >= D_DICSIZ Then Begin
-    BlockWrite(DestFile, D_Dict^, D_DICSIZ);
+    BlockWrite(DestFile, Dc^, D_DICSIZ);
     D_DictPos := 0;
    End;
    Inc(Count);
@@ -466,23 +515,26 @@ Begin
    I := LongInt(D_DictPos) - LongInt(D_DecodeP) - 1;
    If I < 0 Then Inc(I, D_DICSIZ);
    P := I;
+   DP := D_DictPos;
    While J > 0 Do Begin
-    D_Dict^[D_DictPos] := D_Dict^[P];
-    ResCRC := D_UpdateCRC(ResCRC, D_Dict^[P]);
+    B := Dc^[P];
+    Dc^[DP] := B;
+    CRC := (CRC shr 8) xor T^[(CRC xor B) and $FF];
     Inc(P);
     If P >= D_DICSIZ Then P := 0;
-    Inc(D_DictPos);
-    If D_DictPos >= D_DICSIZ Then Begin
-     BlockWrite(DestFile, D_Dict^, D_DICSIZ);
-     D_DictPos := 0;
+    Inc(DP);
+    If DP >= D_DICSIZ Then Begin
+     BlockWrite(DestFile, Dc^, D_DICSIZ);
+     DP := 0;
     End;
     Dec(J);
    End;
+   D_DictPos := DP;
   End;
  End;
  If(D_DictPos > 0) and (not D_Error) Then
-  BlockWrite(DestFile, D_Dict^, D_DictPos);
- ResCRC := ResCRC xor LongInt($FFFFFFFF);
+  BlockWrite(DestFile, Dc^, D_DictPos);
+ ResCRC := CRC xor LongInt($FFFFFFFF);
  D_Decompress := (not D_Error) and (Count >= OSize);
 End;
 
@@ -540,12 +592,16 @@ End;
 Function D_DecompressF(CSize, OSize, ExpectedCRC: LongInt;
                        Var ResCRC: LongInt): Boolean;
 Var
- Count, J, I, P: LongInt;
+ Count, J, I, P, DP, CRC: LongInt;
  C, Pos: Word;
- Lit: Byte;
+ Lit, B: Byte;
+ Dc: PDictBuf;
+ T: PCRCTab;
 Begin
  D_InitCRC;
- ResCRC := LongInt($FFFFFFFF);
+ CRC := LongInt($FFFFFFFF);
+ T := D_CRCTab;
+ Dc := D_Dict;
  D_DictPos := 0;
  D_Error := False;
  D_CompLeft := CSize;
@@ -556,11 +612,11 @@ Begin
   C := D4_DecodeLen;
   If C = 0 Then Begin
    Lit := Byte(D_GetBits(8));
-   D_Dict^[D_DictPos] := Lit;
-   ResCRC := D_UpdateCRC(ResCRC, Lit);
+   Dc^[D_DictPos] := Lit;
+   CRC := (CRC shr 8) xor T^[(CRC xor Lit) and $FF];
    Inc(D_DictPos);
    If D_DictPos >= D_DICSIZ Then Begin
-    BlockWrite(DestFile, D_Dict^, D_DICSIZ);
+    BlockWrite(DestFile, Dc^, D_DICSIZ);
     D_DictPos := 0;
    End;
    Inc(Count);
@@ -571,23 +627,26 @@ Begin
    I := LongInt(D_DictPos) - LongInt(Pos) - 1;
    If I < 0 Then Inc(I, D_DICSIZ);
    P := I;
+   DP := D_DictPos;
    While J > 0 Do Begin
-    D_Dict^[D_DictPos] := D_Dict^[P];
-    ResCRC := D_UpdateCRC(ResCRC, D_Dict^[P]);
+    B := Dc^[P];
+    Dc^[DP] := B;
+    CRC := (CRC shr 8) xor T^[(CRC xor B) and $FF];
     Inc(P);
     If P >= D_DICSIZ Then P := 0;
-    Inc(D_DictPos);
-    If D_DictPos >= D_DICSIZ Then Begin
-     BlockWrite(DestFile, D_Dict^, D_DICSIZ);
-     D_DictPos := 0;
+    Inc(DP);
+    If DP >= D_DICSIZ Then Begin
+     BlockWrite(DestFile, Dc^, D_DICSIZ);
+     DP := 0;
     End;
     Dec(J);
    End;
+   D_DictPos := DP;
   End;
  End;
  If(D_DictPos > 0) and (not D_Error) Then
-  BlockWrite(DestFile, D_Dict^, D_DictPos);
- ResCRC := ResCRC xor LongInt($FFFFFFFF);
+  BlockWrite(DestFile, Dc^, D_DictPos);
+ ResCRC := CRC xor LongInt($FFFFFFFF);
  D_DecompressF := (not D_Error) and (Count >= OSize);
 End;
 
@@ -598,7 +657,7 @@ Function CRC32OfFile(Var F: File; Size: LongInt): LongInt;
 Var
  Buf: Array[0..4095] of Byte;
  ToRead: LongInt;
- Got, I: Integer;
+ Got: Integer;
  CRC: LongInt;
 Begin
  D_InitCRC;
@@ -607,27 +666,16 @@ Begin
   If Size > 4096 Then ToRead := 4096 Else ToRead := Size;
   BlockRead(F, Buf, ToRead, Got);
   If Got <= 0 Then Break;
-  For I := 0 To Got - 1 Do
-   CRC := D_UpdateCRC(CRC, Buf[I]);
+  CRC := D_CRCBuf(CRC, Buf, Got);
   Dec(Size, Got);
  End;
  CRC32OfFile := CRC xor LongInt($FFFFFFFF);
 End;
 
 Function CRC32OfBuf(Var Buf; Len: Word): LongInt;
-Var
- P: ^Byte;
- I: Word;
- CRC: LongInt;
 Begin
  D_InitCRC;
- CRC := LongInt($FFFFFFFF);
- P := @Buf;
- For I := 1 To Len Do Begin
-  CRC := D_UpdateCRC(CRC, P^);
-  Inc(P);
- End;
- CRC32OfBuf := CRC xor LongInt($FFFFFFFF);
+ CRC32OfBuf := D_CRCBuf(LongInt($FFFFFFFF), Buf, Len) xor LongInt($FFFFFFFF);
 End;
 
 Function StripPath(S: String): String;
@@ -860,26 +908,38 @@ Begin
  End;
 End;
 
-Procedure E_PutByte(B: Byte);
+Procedure E_PutByte(B: Byte);{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
  E_OutBuf^[E_OutPos] := B;
  Inc(E_OutPos);
  If E_OutPos >= 4096 Then E_FlushOut;
 End;
 
-Procedure E_PutBits(N: Byte; V: Word);
+{ Les N bits de poids faible de V, du plus fort au plus faible, dans le
+  mot E_BitBuf rempli depuis son bit 15 ; un mot plein part en deux
+  octets (poids fort d'abord). Les bits sont poses par paquets (autant
+  que le mot en a de libres) : meme resultat que bit par bit. }
+Procedure E_PutBits(N: Byte; V: Word);{$IFDEF OS2PC}Register;{$ENDIF}
+Var
+ NN, VV, Room: LongInt;
 Begin
- While N > 0 Do Begin
-  Dec(N);
-  If((V shr N) and 1) = 1 Then
-   E_BitBuf := E_BitBuf or (Word(1) shl (15 - E_BitCount));
-  Inc(E_BitCount);
-  If E_BitCount = 16 Then Begin
-   E_PutByte(Hi(E_BitBuf));
-   E_PutByte(Lo(E_BitBuf));
-   E_BitBuf := 0;
-   E_BitCount := 0;
-  End;
+ NN := N;
+ If NN = 0 Then Exit;
+ VV := LongInt(V) and ((LongInt(1) shl NN) - 1);
+ Room := 16 - E_BitCount;
+ While NN >= Room Do Begin
+  NN := NN - Room;
+  E_BitBuf := E_BitBuf or Word(VV shr NN);
+  VV := VV and ((LongInt(1) shl NN) - 1);
+  E_PutByte(Hi(E_BitBuf));
+  E_PutByte(Lo(E_BitBuf));
+  E_BitBuf := 0;
+  E_BitCount := 0;
+  Room := 16;
+ End;
+ If NN > 0 Then Begin
+  E_BitBuf := E_BitBuf or Word(VV shl (Room - NN));
+  E_BitCount := E_BitCount + NN;
  End;
 End;
 
@@ -894,11 +954,60 @@ Begin
  E_FlushOut;
 End;
 
+{ Tas des noeuds de Huffman (demande 345) : ordre poids croissant puis
+  numero croissant. La recherche lineaire d'origine prenait A = le
+  premier noeud de plus petit poids et B = le premier de plus petit
+  poids parmi les autres : ce sont les deux premiers de cet ordre, que
+  le tas rend dans le meme ordre (memes arbres, memes longueurs). }
+Var
+ E_Heap: Array[0..1023] of LongInt;
+ E_HeapN: LongInt;
+
+Function E_HLess(X, Y: LongInt): Boolean;{$IFDEF OS2PC}Register;{$ENDIF}
+Begin
+ If E_HuffNF^[X] <> E_HuffNF^[Y] Then E_HLess := E_HuffNF^[X] < E_HuffNF^[Y]
+                                 Else E_HLess := X < Y;
+End;
+
+Procedure E_HeapPush(X: LongInt);{$IFDEF OS2PC}Register;{$ENDIF}
+Var
+ I, P: LongInt;
+Begin
+ I := E_HeapN;
+ Inc(E_HeapN);
+ While I > 0 Do Begin
+  P := (I - 1) shr 1;
+  If not E_HLess(X, E_Heap[P]) Then Break;
+  E_Heap[I] := E_Heap[P];
+  I := P;
+ End;
+ E_Heap[I] := X;
+End;
+
+Function E_HeapPop: LongInt;
+Var
+ I, C, X: LongInt;
+Begin
+ E_HeapPop := E_Heap[0];
+ Dec(E_HeapN);
+ X := E_Heap[E_HeapN];
+ I := 0;
+ While True Do Begin
+  C := I * 2 + 1;
+  If C >= E_HeapN Then Break;
+  If(C + 1 < E_HeapN) and E_HLess(E_Heap[C + 1], E_Heap[C]) Then Inc(C);
+  If not E_HLess(E_Heap[C], X) Then Break;
+  E_Heap[I] := E_Heap[C];
+  I := C;
+ End;
+ E_Heap[I] := X;
+End;
+
 { Build canonical Huffman lengths from frequencies. NSym <= 510. }
 Procedure E_BuildHuffman(Var Freq:Array of LongInt; NSym:Word;
                          Var Lens:Array of Byte);
 Var
- I, J, A, B, M, Active, D: Integer;
+ I, J, A, B, M, Active, D: LongInt;
 Begin
  For I := 0 To NSym-1 Do Begin
   E_HuffNF^[I] := Freq[I];
@@ -913,20 +1022,16 @@ Begin
   Exit;
  End;
  M := NSym;
- While True Do Begin
-  A := -1; B := -1;
-  For I := 0 To M-1 Do
-   If(E_HuffNF^[I] > 0)and(E_HuffParent^[I] = -1)Then Begin
-    If(A = -1)or(E_HuffNF^[I] < E_HuffNF^[A])Then Begin
-     B := A; A := I;
-    End Else If(B = -1)or(E_HuffNF^[I] < E_HuffNF^[B])Then
-     B := I;
-   End;
-  If B = -1 Then Break;
+ E_HeapN := 0;
+ For I := 0 To NSym-1 Do If Freq[I] > 0 Then E_HeapPush(I);
+ While E_HeapN >= 2 Do Begin
+  A := E_HeapPop;
+  B := E_HeapPop;
   E_HuffNF^[M] := E_HuffNF^[A] + E_HuffNF^[B];
   E_HuffParent^[M] := -1;
   E_HuffParent^[A] := M;
   E_HuffParent^[B] := M;
+  E_HeapPush(M);
   Inc(M);
  End;
  For I := 0 To NSym-1 Do Begin
@@ -971,7 +1076,7 @@ End;
 
 { Emit one length value (0..16) using the 3-bit + extension encoding
   used in ARJ for the NT and NP length tables. }
-Procedure E_EmitLen3(L: Byte);
+Procedure E_EmitLen3(L: Byte);{$IFDEF OS2PC}Register;{$ENDIF}
 Var K: Integer;
 Begin
  If L < 7 Then E_PutBits(3, L)
@@ -1176,19 +1281,18 @@ Begin
 End;
 
 Procedure E_HashReset;
-Var I: Integer;
 Begin
- For I := 0 To E_HASH_SIZE-1 Do E_HashH^[I] := E_HASH_EMPTY;
+ FillChar(E_HashH^, SizeOf(THashH), $FF);   { E_HASH_EMPTY partout }
 End;
 
-Function E_Hash3(P: Word): Word;
+Function E_Hash3(P: Word): Word;{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
  E_Hash3 := ((Word(E_InBuf^[P]) shl 7) xor
              (Word(E_InBuf^[P+1]) shl 3) xor
               Word(E_InBuf^[P+2])) and E_HASH_MASK;
 End;
 
-Procedure E_HashInsert(P: Word);
+Procedure E_HashInsert(P: Word);{$IFDEF OS2PC}Register;{$ENDIF}
 Var H: Word;
 Begin
  H := E_Hash3(P);
@@ -1196,39 +1300,68 @@ Begin
  E_HashH^[H] := P;
 End;
 
+{ (demande 345) E_HashInsert des positions 0 a Last, dans cet ordre, en
+  une seule boucle (le meme hachage que E_Hash3) : refait les chaines
+  apres le decalage de la fenetre, environ toutes les 4 Ko lus. }
+Procedure E_HashRebuild(Last: LongInt);{$IFDEF OS2PC}Register;{$ENDIF}
+Var
+ I, H: LongInt;
+ Buf: PInBufE;
+ HH: PHashH;
+Begin
+ Buf := E_InBuf;
+ HH := E_HashH;
+ For I := 0 To Last Do Begin
+  H := ((LongInt(Buf^[I]) shl 7) xor (LongInt(Buf^[I+1]) shl 3) xor
+         LongInt(Buf^[I+2])) and E_HASH_MASK;
+  E_HashP^[I] := HH^[H];
+  HH^[H] := I;
+ End;
+End;
+
 { Greedy longest-match search at position E_WPos. Returns BestLen
   (0 or >=MIN_MATCH) and BestDist (encoded value: actual_offset - 1). }
+{ (demande 345) Un candidat ne peut remplacer la meilleure longueur BL
+  que s'il est egal au moins sur BL + 1 octets : l'octet de rang BL est
+  compare d'abord, et le candidat est saute s'il differe (ou si BL a
+  deja atteint MaxLen). Variables en LongInt (registres d'OS2PC). }
 Procedure E_FindMatch(Var BestLen, BestDist: Word);
 Var
- H, Cand, Limit, K, MaxLen: Word;
- ChainAttempts: Word;
+ Cand, Limit, K, MaxLen, WPos, BL, BD, Chain, MaxChain: LongInt;
+ Buf: PInBufE;
 Begin
  BestLen := 0;
  BestDist := 0;
+ WPos := E_WPos;
  MaxLen := E_MAX_MATCH;
- If E_InLen - E_WPos < MaxLen Then MaxLen := E_InLen - E_WPos;
+ If LongInt(E_InLen) - WPos < MaxLen Then MaxLen := LongInt(E_InLen) - WPos;
  If MaxLen < E_MIN_MATCH Then Exit;
- If E_WPos > E_DistMax Then Limit := E_WPos - E_DistMax
-                       Else Limit := 0;
- H := E_Hash3(E_WPos);
- Cand := E_HashH^[H];
- ChainAttempts := 0;
- While(Cand <> E_HASH_EMPTY)and(Cand < E_WPos)and
-      (ChainAttempts < E_MaxChain) Do Begin
-  If Cand >= Limit Then Begin
-   K := 0;
-   While(K < MaxLen)and(E_InBuf^[Cand+K] = E_InBuf^[E_WPos+K]) Do
-    Inc(K);
-   If(K >= E_MIN_MATCH)and(K > BestLen) Then Begin
-    BestLen := K;
-    BestDist := E_WPos - Cand - 1;
-    If K >= E_GoodMatch Then Break;
-    If K >= E_MAX_MATCH Then Break;
+ If WPos > E_DistMax Then Limit := WPos - E_DistMax
+                     Else Limit := 0;
+ Buf := E_InBuf;
+ BL := 0;
+ BD := 0;
+ MaxChain := E_MaxChain;
+ Cand := E_HashH^[E_Hash3(WPos)];
+ Chain := 0;
+ While(Cand <> E_HASH_EMPTY)and(Cand < WPos)and(Chain < MaxChain) Do Begin
+  If(Cand >= Limit)and(BL < MaxLen) Then
+   If Buf^[Cand+BL] = Buf^[WPos+BL] Then Begin
+    K := 0;
+    While(K < MaxLen)and(Buf^[Cand+K] = Buf^[WPos+K]) Do
+     Inc(K);
+    If(K >= E_MIN_MATCH)and(K > BL) Then Begin
+     BL := K;
+     BD := WPos - Cand - 1;
+     If K >= E_GoodMatch Then Break;
+     If K >= E_MAX_MATCH Then Break;
+    End;
    End;
-  End;
   Cand := E_HashP^[Cand];
-  Inc(ChainAttempts);
+  Inc(Chain);
  End;
+ BestLen := BL;
+ BestDist := BD;
 End;
 
 Procedure E_BeginEncode;
@@ -1250,7 +1383,7 @@ End;
 Const
  E4_PlusByW: Array[0..7] of Word = (0, 1, 3, 7, 15, 31, 63, 127);
 
-Procedure E4_EmitLenCode(C: Word);
+Procedure E4_EmitLenCode(C: Word);{$IFDEF OS2PC}Register;{$ENDIF}
 Var W: Byte;
 Begin
  If C = 0 Then W := 0
@@ -1269,7 +1402,7 @@ Begin
  If W > 0 Then E_PutBits(W, C - E4_PlusByW[W]);
 End;
 
-Procedure E4_EmitPtrCode(D: Word);
+Procedure E4_EmitPtrCode(D: Word);{$IFDEF OS2PC}Register;{$ENDIF}
 Var W: Byte;
     Plus: Word;
 Begin
@@ -1287,7 +1420,7 @@ Begin
  E_PutBits(W, D - Plus);
 End;
 
-Procedure E_AddLiteral(B: Byte);
+Procedure E_AddLiteral(B: Byte);{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
  If E_M4 Then Begin
   E4_EmitLenCode(0);
@@ -1300,7 +1433,7 @@ Begin
  End;
 End;
 
-Procedure E_AddMatch(MLen, MDist: Word);
+Procedure E_AddMatch(MLen, MDist: Word);{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
  If E_M4 Then Begin
   E4_EmitLenCode(MLen - 2);    { c = matchLen - 2 }
@@ -1343,7 +1476,7 @@ Function E_CompressFile(Var Src: File; OSize: LongInt;
 Var
  CRC, Remaining: LongInt;
  ReadAmt: LongInt;
- Got, K: Integer;
+ Got: Integer;
  KeepFrom: Word;
  EOF_Reached: Boolean;
  MatchLen, MatchDist: Word;
@@ -1368,8 +1501,7 @@ Begin
      E_WPos := E_WPos - KeepFrom;
      E_InLen := E_InLen - KeepFrom;
      E_HashReset;
-     If E_WPos >= E_MIN_MATCH Then
-      For I := 0 To E_WPos - E_MIN_MATCH Do E_HashInsert(I);
+     If E_WPos >= E_MIN_MATCH Then E_HashRebuild(E_WPos - E_MIN_MATCH);
     End;
    End;
    { Read more from the source file. }
@@ -1379,8 +1511,7 @@ Begin
     BlockRead(Src, E_InBuf^[E_InLen], ReadAmt, Got);
     If Got <= 0 Then EOF_Reached := True
     Else Begin
-     For K := 0 To Got - 1 Do
-      CRC := D_UpdateCRC(CRC, E_InBuf^[E_InLen + K]);
+     CRC := D_CRCBuf(CRC, E_InBuf^[E_InLen], Got);
      E_InLen := E_InLen + Got;
      Remaining := Remaining - Got;
     End;
@@ -1725,7 +1856,7 @@ End;
 { ============================================================ }
 
 Function DecompressOne(Var H: ArjHeader; Var RCRC: LongInt): Boolean;
-Var GotL, B2: Integer;
+Var GotL: Integer;
 Begin
  ExpCRC := H.SEFP;
  If H.SVer = 0 Then Begin
@@ -1738,8 +1869,7 @@ Begin
    BlockRead(SourceARJ, ExtractBuf, ToRead, GotL);
    If GotL <= 0 Then Begin DecompressOne := False; Break; End;
    BlockWrite(DestFile, ExtractBuf, GotL);
-   For B2 := 0 To GotL - 1 Do
-    RCRC := D_UpdateCRC(RCRC, ExtractBuf[B2]);
+   RCRC := D_CRCBuf(RCRC, ExtractBuf, GotL);
    Dec(Remaining, GotL);
   End;
   RCRC := RCRC xor LongInt($FFFFFFFF);

@@ -78,6 +78,22 @@
       globales en tete du programme, binaire en File sans type ecrit
       par BlockWrite.
 
+  Optimisations d'OS2PC (demande 348) : directive OPTIMIZATION
+  REGVAR,PEEPHOLE (sous IFDEF OS2PC : Free Pascal ne la voit pas) et
+  petites routines marquees Register (CodeOut, AddLocPtr, CodeAbsOrg,
+  CodeRelOrg, CodeXfer, SymHash, OpcdHash ; aussi sous IFDEF OS2PC). Au
+  meme resultat octet pour octet (binaire, objet, listing, messages) :
+    - GetWord decoupe le mot par positions (avant : Trim, puis un
+      Delete et une concatenation par caractere) ;
+    - classes de caracteres lues dans des tables (IsAlpha, IsAlnum)
+      au lieu d'ensembles 'In [...]' reconstruits a chaque test ;
+    - index de hachage des mnemoniques (256 listes) et des symboles
+      (1024 listes) au lieu des recherches lineaires (noms uniques :
+      le meme element est trouve) ;
+    - table des symboles triee par fusion (SortSymTab) au lieu d'un
+      tri par selection qui echangeait les enregistrements (noms
+      uniques : le meme ordre).
+
   Convention d'execution dans Assembler Developer : le binaire est
   charge a son origine (ORG, en general $0200) ; un octet ecrit en
   $F001 est affiche, un octet lu en $F004 vient du clavier (0 si
@@ -88,6 +104,11 @@
 Program ASM6502;
 
 {$R-,S-,I-}
+{$IFDEF OS2PC}
+{ demande 348 : variables en registres (ESI, EDI, EBX) et optimisations
+  a lucarne d'OS2PC }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 
 Const
  Instr6502:Array[0..28]of Record
@@ -166,6 +187,9 @@ Const
  a_Ind        =  19;
  a_Zpy        =  21;
 
+ SymHashSize  = 1024;  { listes de l'index des symboles (puissance de 2) }
+ OpcdHashSize = 256;   { listes de l'index des mnemoniques }
+
 Type
  SymStr=String[maxSymLen];
 
@@ -179,6 +203,7 @@ Type
   isSet:Boolean;
   equ:Boolean;
   known:Boolean;
+  hnext:SymPtr;         { suivant dans la liste de l'index (SymHead) }
  End;
 
  MacroLinePtr=^MacroLine;
@@ -215,6 +240,7 @@ Type
   typ:Integer;
   parm:Integer;
   next:OpcdPtr;
+  hnext:OpcdPtr;        { suivant dans la liste de l'index (OpcdHead) }
  End;
 
 Var
@@ -257,13 +283,19 @@ Var
  BinImg:^TBinImg;       { image du binaire, ecrite par BinFlush }
  BinLo:LongInt;         { plus basse adresse produite }
  binA:LongInt;          { adresse passee a BinOut (voir CodeOut) }
+ SymHead:Array[0..SymHashSize-1]of SymPtr;    { index des symboles }
+ OpcdHead:Array[0..OpcdHashSize-1]of OpcdPtr; { index des mnemoniques }
+ IsAlpha:Array[Char]of Boolean;  { 'A'..'Z','a'..'z','@','_' }
+ IsAlnum:Array[Char]of Boolean;  { IsAlpha et '0'..'9' }
+ MainCh:Char;
+ MainI:Integer;
 
 Function LTrim(s:String):String;
 Var
  i:Integer;
 Begin
  i:=1;
- While(i<=Length(s)) and (s[i] in [#9,' ']) do Inc(i);
+ While(i<=Length(s)) and ((s[i]=#9)or(s[i]=' ')) do Inc(i);
  Delete(s,1,i-1);
  LTrim:=s;
 End;
@@ -273,7 +305,7 @@ Var
  i:Integer;
 Begin
  i:=Length(s);
- While (i>0)and(s[i]in[#9,' '])do Dec(i);
+ While (i>0)and((s[i]=#9)or(s[i]=' '))do Dec(i);
  s[0]:=Chr(i);
  RTrim:=S;
 End;
@@ -286,7 +318,7 @@ Function StrToUpper(s:String):String;
 Var
  i:Integer;
 Begin
- For i:=1 to Length(s) do If s[i] in ['a'..'z']Then s[i] := UpCase(s[i]);
+ For i:=1 to Length(s) do If(s[i]>='a')and(s[i]<='z')Then s[i] := UpCase(s[i]);
  StrToUpper:=s;
 End;
 
@@ -551,10 +583,10 @@ Var
 Begin
  i:=1;
  While(i<=Length(CurrLine)) do Begin
-  While (i<=Length(CurrLine)) and Not(CurrLine[i] IN ['A'..'Z','a'..'z','@','_'])do Inc(i);
+  While (i<=Length(CurrLine)) and Not IsAlpha[CurrLine[i]] do Inc(i);
   If i<=Length(CurrLine) Then Begin
    j := i;
-   While(j<=Length(CurrLine))and(CurrLine[j] in ['A'..'Z','a'..'z','@','_','0'..'9']) do Inc(j);
+   While(j<=Length(CurrLine))and IsAlnum[CurrLine[j]] do Inc(j);
    word:=StrToUpper(Copy(CurrLine,i,j-i));
    parm := macPtr^.parms;
    n := 1;
@@ -601,9 +633,22 @@ Begin
  End;
 End;
 
+{ numero de liste de l'index des mnemoniques }
+Function OpcdHash(Var S:OpcdStr):Integer;{$IFDEF OS2PC}Register;{$ENDIF}
+Var
+ i,h:LongInt;
+Begin
+ h:=Length(S);
+ For i:=1 to Length(S)do h:=(h*31+Ord(S[i]))and(OpcdHashSize-1);
+ OpcdHash:=h;
+End;
+
+{ Chaque liste de l'index est, comme opcdTab, dans l'ordre inverse des
+  ajouts : la recherche trouve le meme mnemonique que la liste. }
 Procedure AddOpcode(MyName:OpcdStr;mode:ModeStr;typ,parm:Integer);
 Var
  p:OpcdPtr;
+ h:Integer;
 Begin
  New(p);
  p^.OpcodeName:=MyName;
@@ -612,19 +657,27 @@ Begin
  p^.parm:=parm;
  p^.next:=opcdTab;
  opcdTab:=p;
+ h:=OpcdHash(p^.OpcodeName);
+ p^.hnext:=OpcdHead[h];
+ OpcdHead[h]:=p;
 End;
 
 Procedure FindOpcode(MyName:String;Var typ,parm:Integer;Var mode:ModeStr;Var macro:MacroPtr);
 Var
  p:OpcdPtr;
  found:Boolean;
+ N:OpcdStr;
 Begin
  macro:=NIL;
  found:=False;
- p:=opcdTab;
- While (p<>NIL) and Not found do Begin
-  found := (p^.OpcodeName = MyName);
-  If Not found Then p := p^.next;
+ p:=NIL;
+ If Length(MyName)<=maxOpcdLen Then Begin
+  N:=MyName;
+  p:=OpcdHead[OpcdHash(N)];
+  While (p<>NIL) and Not found do Begin
+   found := (p^.OpcodeName = MyName);
+   If Not found Then p := p^.hnext;
+  End;
  End;
  If Not found Then Begin
   typ:=oIllegal;
@@ -646,6 +699,7 @@ Var
  I:Byte;
 Begin
  opcdTab:=NIL;
+ For I:=0 to OpcdHashSize-1 do OpcdHead[I]:=NIL;
  For I:=0 to High(Instr6502)do AddOpcode(Instr6502[I].InstrName,'',oImplied,Instr6502[I].InstrOpcode);
 
  AddOpcode('BPL','',oBranch,$10);
@@ -707,16 +761,27 @@ Begin
  AddOpcode('ENDM' ,'',oENDM ,0);
 End;
 
+{ numero de liste de l'index des symboles ; les noms sont uniques
+  (AddSym seulement si FindSym n'a rien trouve) }
+Function SymHash(Var S:SymStr):Integer;{$IFDEF OS2PC}Register;{$ENDIF}
+Var
+ i,h:LongInt;
+Begin
+ h:=Length(S);
+ For i:=1 to Length(S)do h:=(h*31+Ord(S[i]))and(SymHashSize-1);
+ SymHash:=h;
+End;
+
 Function FindSym(symName:SymStr):SymPtr;
 Var
  p:SymPtr;
  found:Boolean;
 Begin
  found:=False;
- p:=SymTab;
+ p:=SymHead[SymHash(symName)];
  While(p<>NIL)and Not Found do Begin
   found:=(p^.SymbolName=symName);
-  If Not found Then p := p^.next;
+  If Not found Then p := p^.hnext;
  End;
  FindSym:=p;
 End;
@@ -724,6 +789,7 @@ End;
 Function AddSym(symName:SymStr):SymPtr;
 Var
  p:SymPtr;
+ h:Integer;
 Begin
  New(p);
  With p^ do Begin
@@ -737,6 +803,9 @@ Begin
   known:=False;
  End;
  symTab:=p;
+ h:=SymHash(symName);
+ p^.hnext:=SymHead[h];
+ SymHead[h]:=p;
  AddSym:=p;
 End;
 
@@ -776,37 +845,40 @@ Begin
  End;
 End;
 
+{ Mot suivant de CurrLine (en majuscules), retire de CurrLine. Les
+  bornes du mot sont cherchees dans la ligne, puis le mot et le reste
+  sont copies une seule fois : meme resultat que Trim suivi d'un
+  Delete et d'une concatenation par caractere. }
 Function GetWord:String;
 Var
  word:String;
- done:Boolean;
+ i,j,k:Integer;
+ c:Char;
 Begin
- CurrLine:=Trim(CurrLine);
- word:='';
- If Length(CurrLine)>0 Then
-  If(CurrLine[1]=#12)or(CurrLine[1]=';')Then CurrLine:='';
- If Length(CurrLine)>0 Then Begin
-  If Not(CurrLine[1] in ['A'..'Z','a'..'z','@','_','0'..'9'])Then Begin
-   word := Copy(CurrLine,1,1);
-   Delete(CurrLine,1,1);
-   If Length(CurrLine)>0 Then Begin
-    If((word[1]='<')and(CurrLine[1]='<'))or((word[1]='>')and(CurrLine[1]='>'))Then Begin
-     word:=word+Copy(CurrLine,1,1);
-     Delete(CurrLine,1,1);
-    End;
-   End;
-  End
-   Else
-  Begin
-   done:=False;
-   While(Length(CurrLine)>0) and Not done do Begin
-    word:=word+Upcase(CurrLine[1]);
-    Delete(CurrLine,1,1);
-    If Length(CurrLine)>0 Then done:=Not(CurrLine[1] in ['A'..'Z','a'..'z','@','_','0'..'9']);
-   End;
-  End;
+ j:=Length(CurrLine);
+ While(j>0)and((CurrLine[j]=#9)or(CurrLine[j]=' '))do Dec(j);
+ i:=1;
+ While(i<=j)and((CurrLine[i]=#9)or(CurrLine[i]=' '))do Inc(i);
+ If(i>j)or(CurrLine[i]=#12)or(CurrLine[i]=';')Then Begin
+  CurrLine:='';
+  GetWord:='';
+  Exit;
  End;
- GetWord := StrToUpper(word);
+ c:=CurrLine[i];
+ k:=i+1;
+ If Not IsAlnum[c]Then Begin
+  If(k<=j)and(((c='<')and(CurrLine[k]='<'))or((c='>')and(CurrLine[k]='>')))Then Inc(k);
+  word:=Copy(CurrLine,i,k-i);
+ End
+  Else
+ Begin
+  While(k<=j)and IsAlnum[CurrLine[k]]do Inc(k);
+  word:=Copy(CurrLine,i,k-i);
+  For i:=1 to Length(word)do
+   If(word[i]>='a')and(word[i]<='z')Then word[i]:=Chr(Ord(word[i])-32);
+ End;
+ CurrLine:=Copy(CurrLine,k,j-k+1);
+ GetWord:=word;
 END;
 
 Procedure Expect(expected:String);Begin
@@ -932,7 +1004,7 @@ Begin
  End
   Else
  If word[1]='@'Then val:=RefSym(lastLabel+word,evalKnown)Else
- If word[1] in ['0'..'9'] Then Begin
+ If(word[1]>='0')and(word[1]<='9')Then Begin
   Case word[Length(word)] of
    'O': val:=EvalOct(Copy(word,1,Length(word)-1));
    'D': val:=EvalDec(Copy(word,1,Length(word)-1));
@@ -1039,7 +1111,7 @@ Begin
  FindReg := reg;
 End;
 
-Procedure CodeOut(addr,_byte:Integer);Begin
+Procedure CodeOut(addr,_byte:Integer);{$IFDEF OS2PC}Register;{$ENDIF}Begin
  If (pass=2) and updLoc Then Begin
   WriteLn(objet,':',HexWord2Str(codPtr));
   outPtr := codPtr;
@@ -1053,19 +1125,19 @@ Procedure CodeOut(addr,_byte:Integer);Begin
  End;
 End;
 
-Procedure AddLocPtr(ofs:Word);Begin
+Procedure AddLocPtr(ofs:Word);{$IFDEF OS2PC}Register;{$ENDIF}Begin
  updLoc := updLoc or (codPtr+ofs<>outPtr);
  codPtr := codPtr + ofs;
  locPtr := locPtr + ofs;
 End;
 
-Procedure CodeAbsOrg(addr:Word);Begin
+Procedure CodeAbsOrg(addr:Word);{$IFDEF OS2PC}Register;{$ENDIF}Begin
  updLoc := updLoc or (addr<>outPtr);
  locPtr := addr;
  codPtr := addr;
 End;
 
-Procedure CodeRelOrg(addr: Word);Begin
+Procedure CodeRelOrg(addr: Word);{$IFDEF OS2PC}Register;{$ENDIF}Begin
  locPtr := addr;
 End;
 
@@ -1073,7 +1145,7 @@ Procedure CodeEnd;Begin
  If (pass=2) and xferFound Then WriteLn(objet,'$',HexWord2Str(xferAddr));
 End;
 
-Procedure CodeXfer(addr:Integer);Begin
+Procedure CodeXfer(addr:Integer);{$IFDEF OS2PC}Register;{$ENDIF}Begin
  xferAddr  := addr;
  xferFound := True;
 End;
@@ -1152,7 +1224,7 @@ Begin
      CurrLine:=Trim(CurrLine);
      If(Upcase(CurrLine[1])='A')and((Length(CurrLine)=1)or
        ((Length(CurrLine)>1)and((CurrLine[2]=';')or
-       ((CurrLine[2] in[#9,' '])))))Then Begin
+       ((CurrLine[2]=#9)or(CurrLine[2]=' ')))))Then Begin
       Expect('A');
       mode:=a_Acc;
      End
@@ -1415,7 +1487,7 @@ Begin
     If macro=NIL Then Begin
      AddMacro(labl,macro);
      word:=GetWord;
-     While(Length(word)<>0)and(word[1] in ['A'..'Z','a'..'z','@','_'])do Begin
+     While(Length(word)<>0)and IsAlpha[word[1]]do Begin
       AddMacroParam(macro,word);
       word:=GetWord;
       If word=','Then word:=GetWord;
@@ -1431,7 +1503,7 @@ Begin
     str:=CurrLine;
     labl:='';
     If Length(CurrLine)>0 Then
-     If Not(CurrLine[1] in[#9,' ']) Then Begin
+     If Not((CurrLine[1]=#9)or(CurrLine[1]=' ')) Then Begin
       labl:=GetWord;
       showAddr:=(Length(labl)<>0);
       If Length(labl)<>0 Then
@@ -1490,7 +1562,7 @@ Begin
   If Pass=2 Then listLine:=Copy(listLine,1,16)+CurrLine;
   labl:='';
   If Length(CurrLine)>0 Then
-   If Not(CurrLine[1] in[#9,' ']) Then Begin
+   If Not((CurrLine[1]=#9)or(CurrLine[1]=' ')) Then Begin
     If(Length(CurrLine)<>0)and(CurrLine[1]='*')Then CurrLine:='';
     labl:=GetWord;
     showAddr:=(Length(labl)<>0);
@@ -1553,7 +1625,7 @@ Begin
   listThisLine := listFlag;
   listLine := '                ' + CurrLine;
   If Length(CurrLine)>0 Then
-   If (CurrLine[1] in[#9,' ']) Then Begin
+   If (CurrLine[1]=#9)or(CurrLine[1]=' ') Then Begin
     word := GetWord;
     If Length(word)<>0 Then Begin
      FindOpcode(word,typ,parm,mode,macro);
@@ -1582,29 +1654,63 @@ Begin
  Close(source);
 End;
 
-Procedure SortSymTab;
+{ Tri de la liste symTab par nom croissant : tri par fusion (n log n)
+  qui refait les liens next. Les noms etant uniques, l'ordre obtenu est
+  celui du tri par selection d'origine. }
+Function MergeSym(a,b:SymPtr):SymPtr;
 Var
- i,j,t:SymPtr;
- sorted:Boolean;
- temp:SymRec;
+ head,tail:SymPtr;
 Begin
- If symTab<>NIL Then Begin
-  i := symTab;
-  j := i^.next;
-  While(j<>NIL)do Begin
-   sorted:=True;
-   While(j<>NIL)do Begin
-    If j^.SymbolName<i^.SymbolName Then Begin
-     temp:=i^;i^:=j^;j^:=temp;
-     t:=i^.next;i^.next:=j^.next;j^.next:=t;
-     sorted:=False;
-    End;
-    j:=j^.next;
-   End;
-   i:=i^.next;
-   j:=i^.next;
+ head:=NIL;
+ tail:=NIL;
+ While(a<>NIL)and(b<>NIL)do Begin
+  If b^.SymbolName<a^.SymbolName Then Begin
+   If tail=NIL Then head:=b Else tail^.next:=b;
+   tail:=b;
+   b:=b^.next;
+  End
+   Else
+  Begin
+   If tail=NIL Then head:=a Else tail^.next:=a;
+   tail:=a;
+   a:=a^.next;
   End;
  End;
+ If a=NIL Then a:=b;
+ If tail=NIL Then head:=a Else tail^.next:=a;
+ MergeSym:=head;
+End;
+
+Function SortSymList(p:SymPtr;n:LongInt):SymPtr;
+Var
+ q,r:SymPtr;
+ i,h:LongInt;
+Begin
+ If n<=1 Then Begin
+  If p<>NIL Then p^.next:=NIL;
+  SortSymList:=p;
+  Exit;
+ End;
+ h:=n div 2;
+ q:=p;
+ For i:=2 to h do q:=q^.next;
+ r:=q^.next;
+ q^.next:=NIL;
+ SortSymList:=MergeSym(SortSymList(p,h),SortSymList(r,n-h));
+End;
+
+Procedure SortSymTab;
+Var
+ p:SymPtr;
+ n:LongInt;
+Begin
+ n:=0;
+ p:=symTab;
+ While p<>NIL do Begin
+  Inc(n);
+  p:=p^.next;
+ End;
+ symTab:=SortSymList(symTab,n);
 End;
 
 Procedure DumpSym(p:SymPtr;Var s:String);Begin
@@ -1742,6 +1848,11 @@ End;
 
 BEGIN
  BinImg:=NIL;
+ For MainCh:=#0 to #255 do Begin
+  IsAlpha[MainCh]:=MainCh in ['A'..'Z','a'..'z','@','_'];
+  IsAlnum[MainCh]:=MainCh in ['A'..'Z','a'..'z','@','_','0'..'9'];
+ End;
+ For MainI:=0 to SymHashSize-1 do SymHead[MainI]:=NIL;
  {$IFNDEF OS2PC}{$IFDEF FPC}
  DefaultTextLineBreakStyle:=tlbsCRLF; { fichiers texte en CR LF, comme sous OS/2 }
  {$ENDIF}{$ENDIF}
