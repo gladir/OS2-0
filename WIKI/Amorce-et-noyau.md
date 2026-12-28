@@ -27,6 +27,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [Redirection : sortie d'erreur et tuyaux de DosCreatePipe vers un enfant, KrnTaskCtl 143 et 144 (corrigé, demande 302)](#redirection--sortie-derreur-et-tuyaux-de-doscreatepipe-vers-un-enfant-krntaskctl-143-et-144-corrigé-demande-302)
 - [Tas du noyau rapide (corrigé, demande 303)](#tas-du-noyau-rapide-corrigé-demande-303)
 - [DLL et environnement : déchargement par DosFreeModule et environnement propre de chaque processus (nouveau, demande 326)](#dll-et-environnement--déchargement-par-dosfreemodule-et-environnement-propre-de-chaque-processus-nouveau-demande-326)
+- [Recherche de fichiers : noms de plus de 12 caractères (corrigé)](#recherche-de-fichiers--noms-de-plus-de-12-caractères-corrigé)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
 
@@ -382,3 +383,16 @@ Limites : le runtime d'OS2PC appelle toujours le noyau pour chaque bloc (pas de 
 <b>Corrigé (demande 326).</b> Un programme CGI recevait aussi les variables du système qui ressemblent à des variables CGI : un <code>SET HTTP_COOKIE=...</code> tapé dans la session du Serveur Web arrivait dans toutes les pages. Quand le bloc donné à <code>CreateProcessA</code> contient <code>GATEWAY_INTERFACE=</code> (c'est un bloc CGI), <code>EnvGive</code> n'y ajoute plus, depuis l'environnement du système, les <code>HTTP_*</code> ni les variables CGI et IIS (<code>QUERY_STRING</code>, <code>CONTENT_LENGTH</code>, <code>REQUEST_METHOD</code>, <code>SCRIPT_NAME</code>... : <code>EnvIsCgiName</code>) ; PATH, COMSPEC et les autres y sont toujours ajoutées.
 
 <b>Essais</b> (QEMU, CD en direct, 256 Mo ; voir la page du Serveur Web) : le Serveur Web lance TESTCGI.EXE avec un bloc d'environnement par requête (<code>SCRIPT_NAME</code>, <code>PATH_INFO</code>, <code>QUERY_STRING</code>, <code>HTTP_*</code>... lus par le programme, différents à chaque requête) ; TESTISAP.DLL chargée à la première requête (<code>MEM</code> : 20 images de DLL, 8 144 Ko), déchargée après 20 s sans requête (<code>MEM</code> : 19 images, 7 948 Ko), puis rechargée (son compteur d'appels repart de 1, à la même adresse 016E4000h rendue). Le bureau, CMD.EXE, le Navigateur Web, CURL, la console du Serveur Web et le démarrage du réseau marchent comme avant.
+
+## Recherche de fichiers : noms de plus de 12 caractères (corrigé)
+
+<b>Le défaut.</b> Sur le CD en direct, un dossier à nom long créé sur <code>C:</code> (dans le disque virtuel superposé au CD-ROM) existait bien, mais la recherche par son nom exact échouait : <code>DIR C:\SOURCE\Corail-DarkSlateBlue</code> ne listait rien (alors que <code>DIR C:\SOURCE\Corail-DarkSlateBlue\*</code> le listait), et <code>DosQueryPathInfo</code>, qui passe par <code>FindFirstFileA</code>, le disait introuvable. Git en concluait que son <code>mkdir</code> avait échoué : <code>GIT clone ... C:\SOURCE\Corail-DarkSlateBlue</code> (et donc Fichier → Télécharger un projet de <a href="Programmes-Developer-Kit">PHP Developer</a>) s'arrêtait sur « fatal: cannot mkdir C:\SOURCE\Corail-DarkSlateBlue: No such file or directory ».
+
+<b>La cause.</b> Le masque d'une recherche (<code>TFind.Mask</code>, partie 10 de <code>KERNEL/OS2KRNL.PAS</code>) était un <code>String[12]</code>, taille d'un nom 8.3 : le dernier élément du chemin y était tronqué à 12 caractères (<code>CORAIL-DARKSLATEBLUE</code> devenait <code>CORAIL-DARKS</code>) et ne correspondait plus à aucune entrée. Un nom d'au plus 12 caractères n'était pas touché, d'où un défaut qui semblait dépendre du dossier. Le masque est maintenant un <code>String[127]</code>, comme le répertoire de la recherche et les chemins du disque virtuel. Les volumes IFS (HPFS, NTFS, FAT32...) n'étaient pas touchés : leur recherche passe le chemin entier au FSD.
+
+<b>Essais (QEMU, CD en direct, carte E1000).</b>
+<ul>
+	<li><code>MD C:\SOURCE\Abcdefghijkl-Long\sub</code> puis <code>DIR C:\SOURCE\Abcdefghijkl-Long</code> : <code>SUB</code> est listé (avant : rien).</li>
+	<li><code>GIT init C:\SOURCE\Corail-DarkSlateBlue</code> : « Initialized empty Git repository » (avant : « cannot mkdir »).</li>
+	<li><code>SET HTTPS_PROXY=...</code> puis <code>GIT clone https://github.com/gladir/Corail-DarkSlateBlue C:\SOURCE\Corail-DarkSlateBlue</code> : code de sortie 0, les six fichiers du dépôt avec les mêmes tailles que sur GitHub, environ 480 Ko encore libres sur <code>C:</code>.</li>
+</ul>

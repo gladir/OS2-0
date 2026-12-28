@@ -237,7 +237,11 @@ Type
   TFind = Record
     Used     : Boolean;
     Dir      : String[127];  { repertoire (chemin complet) }
-    Mask     : String[12];
+    { masque (dernier element du chemin) ; etait String[12] : un nom de
+      plus de 12 caracteres etait tronque (CORAIL-DARKSLATEBLUE ->
+      CORAIL-DARKS) et un repertoire a nom long du disque virtuel du CD
+      devenait introuvable par FindFirst (GIT clone : cannot mkdir) }
+    Mask     : String[127];
     IsoIdx   : LongInt;      { position dans le repertoire ISO }
     RamIdx   : LongInt;      { position dans le disque virtuel }
     Owner    : LongInt;

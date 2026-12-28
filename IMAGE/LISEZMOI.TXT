@@ -11412,8 +11412,8 @@ GitNUrl, GitNDir). Mandataire : SET HTTPS_PROXY=http://hote:port ou
 git config --global http.proxy.
 
 Sur le CD en direct, C: est le CD-ROM et son disque virtuel superpose
-ne peut pas recevoir ce depot : choisir par Modifier... un dossier de
-D:, par exemple D:\SOURCE\Corail-DarkSlateBlue.
+(environ 700 Ko libres) recoit ce depot ; pour un gros depot, choisir
+par Modifier... un dossier de D:, par exemple D:\SOURCE\nom.
 
 OS2PC : tableau constant de la mauvaise taille refuse (corrige)
 ---------------------------------------------------------------
@@ -11427,3 +11427,12 @@ L'Apocalypse des Smilings (la musique faisait un silence de 8 a 15
 croches a chaque reprise), C++ Developer (fin de l'exemple de l'aide),
 Zero QBasic (fiches VAL et WHILE de l'aide), Zero CodeView (rubrique
 Index vide), Assembler Developer et Perl Developer (entrees vides).
+
+Noyau : noms de plus de 12 caracteres dans une recherche (corrige)
+------------------------------------------------------------------
+Sur le CD en direct, un dossier a nom long cree sur C: (disque virtuel
+superpose au CD-ROM) etait introuvable par son nom exact : DIR de ce
+dossier ne listait rien et GIT clone dans C:\SOURCE\Corail-DarkSlateBlue
+s'arretait sur "fatal: cannot mkdir". Le noyau tronquait a 12
+caracteres le nom cherche par FindFirst (taille d'un nom 8.3). Il le
+garde maintenant en entier : le clone reussit sur C: (essai dans QEMU).
