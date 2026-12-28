@@ -11743,3 +11743,30 @@ ARRAYP /BENCH (sur COM1). Dans QEMU (-icount shift=1) : un tour de
 mesure 117,8 -> 6,8 s, demonstration de 6000 pas avec image 109,9 ->
 5,6 s ; memes empreintes et memes resultats de /TEST (5 essais sur 5) ;
 ARRAYP.EXE 84 480 -> 78 848 octets.
+
+Serveur Web : classes PHP (nouveau, demande 355)
+------------------------------------------------
+
+Le PHP du Serveur Web accepte les classes definies par le programme :
+class, extends et parent::, abstract, final, interface et implements,
+proprietes avec valeur par defaut et visibilite (public, protected,
+private), static (proprietes et methodes, self::, static::), const de
+classe, __construct et proprietes declarees dans ses parametres
+(PHP 8), $this, new, ->, ?->, instanceof, clone, __toString, match,
+...$reste, get_class, method_exists, property_exists, class_exists.
+Un objet est une poignee, comme en PHP : apres $b = $a, c'est le meme
+objet. Une exception peut etre une classe du programme
+(class GwError extends Exception {}, attrapee par catch (GwError $e),
+getMessage, getCode). print_r, var_dump et json_encode ecrivent les
+objets ; le ramasse-miettes les libere.
+
+Ainsi l'interpreteur GW-BASIC de Corail-DarkSlateBlue tourne dans
+OS2-Zero : WEBSRV /PSP GWBASIC.PHP PROG.BAS < ENTREE.TXT. ls.php
+(stat, fnmatch) et comp.php fonctionnent aussi ; les neuf programmes
+de Corail-DarkSlateBlue donnent la meme sortie que PHP 8. Nouvel
+exemple de PHP Developer : C:\PHP\CLASSES.PHP.
+
+Limites : pas de trait, d'enum, de classe anonyme, de __get, __set ni
+__call, d'ArrayAccess ni d'Iterator ; la visibilite n'est pas
+verifiee ; ...$tableau dans un appel seulement vers un parametre
+...$reste.
