@@ -11774,3 +11774,22 @@ verifiee ; ...$tableau dans un appel seulement vers un parametre
 Taille : WEBSRV.EXE (non compresse) passe de 1 337 856 a 1 437 696
 octets (+99 840 octets, +7,5 %) ; WEBSRV.PAS passe de 40 034 a
 43 255 lignes.
+
+Zero TypeScript : optimisations registres d'OS2PC (demande 359)
+---------------------------------------------------------------
+
+TSC.PAS est compile avec la directive OPTIMIZATION REGVAR,PEEPHOLE
+d'OS2PC (variables dans ESI, EDI et EBX), sauf les essais et le banc
+d'essai, et 87 petites routines declarees Register (parametres dans
+EAX, EDX et ECX) : tampons, lexeurs Modula-2 et TypeScript, curseur de
+l'analyseur, table des objets, emission du code 80386 et 8086. Comme
+pour COBOLC, dont TSC partage l'arriere, la recherche des noms dans
+une portee passe par un index de hachage. La colonne d'un jeton
+TypeScript n'est plus recomptee depuis le debut de la ligne. Nouveau
+mode TSC /BENCH[:dossier] : compile en boucle les exemples de C:\TS
+vers JavaScript et en natif (LX, PE, MZ), duree et empreinte de chaque
+etape sur la console et COM1. Dans QEMU (-icount shift=1) : banc
+d'essai 16,2 -> 9,3 s, compilation native 3,8 -> 2,1 s pour les sept
+exemples ; memes empreintes (fichiers produits identiques octet pour
+octet), TSC /TEST : 30 essais reussis.
+TSC.EXE passe de 1 554 432 a 1 404 928 octets.
