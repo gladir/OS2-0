@@ -82,6 +82,20 @@
       operandes) ; une etiquette sans deux-points commence donc en
       colonne 1.
 
+  Optimisations d'OS2PC (demande 347) : directive OPTIMIZATION
+  REGVAR,PEEPHOLE (sous IFDEF OS2PC : Free Pascal ne la voit pas) et
+  petites routines marquees Register (EmitByte, EmitWord, BinPut,
+  PosOut ; aussi sous IFDEF OS2PC). Au meme resultat octet pour octet :
+    - le binaire passe par un tampon de 4 Ko ecrit par BlockWrite
+      (avant : un Write, donc un appel au systeme, par octet) ;
+    - la table des symboles a un index de hachage (1024 listes, dans
+      l'ordre des numeros : le meme symbole est trouve) au lieu d'une
+      recherche lineaire avec Upper a chaque essai ;
+    - DoubleOpcode, JumpOpcode et SingleOpcode recoivent un mnemonique
+      deja en majuscules (plus de Upper a chaque appel) ;
+    - plus d'ensembles ecrits dans le code ('In [...]', reconstruits a
+      chaque evaluation par OS2PC) dans les boucles des chaines.
+
   Convention d'execution dans Assembler Developer (simulateur MSP430) :
   le binaire est charge a l'adresse de son premier octet (65536 moins
   la taille du fichier quand le programme se termine par son vecteur
@@ -97,10 +111,17 @@ Program ASM430;
 {$A-}
 {$R-,S-,I-}
 {$Q-}
+{$IFDEF OS2PC}
+{ demande 347 : variables en registres (ESI, EDI, EBX) et optimisations
+  a lucarne d'OS2PC }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 
 Const
  MaxSymbols=1000;
  MaxLineBytes=64;
+ SymHashSize=1024;     { listes de l'index des symboles (puissance de 2) }
+ BinBufSize=4096;      { tampon du fichier binaire }
 
 Type
  TSymbol=Record
@@ -119,7 +140,7 @@ Var
  Symbols:Array[1..MaxSymbols]Of TSymbol;
  SymbolCount:Integer;
  Source,Listing:Text;
- Binary:File Of Byte;
+ Binary:File;          { sans type : ecrit par BlockWrite (BinPut, BinFlushBuf) }
  SourceName,ListName,BinName:String;
  Pass,LineNumber,ErrorCount:Integer;
  PC:LongInt;
@@ -128,6 +149,10 @@ Var
  BinStarted:Boolean;
  BinAddress,BinSize:LongInt;
  ShowErrors,StopAssembly:Boolean;
+ SymHead,SymTail:Array[0..SymHashSize-1]Of Integer; { index des symboles }
+ SymNext:Array[1..MaxSymbols]Of Integer;
+ BinBuf:Array[0..BinBufSize-1]Of Byte;
+ BinBufN:Integer;
 
 Function Upper(Const S:String):String;
 Var
@@ -143,7 +168,7 @@ Var
  I:Integer;
 Begin
  I:=1;
- While(I<=Length(S))And(S[I]In[' ',#9])Do Inc(I);LTrim:=Copy(S,I,255)
+ While(I<=Length(S))And((S[I]=' ')Or(S[I]=#9))Do Inc(I);LTrim:=Copy(S,I,255)
 End;
 
 Function RTrim(Const S:String):String;
@@ -151,7 +176,7 @@ Var
  I:Integer;
 Begin
  I:=Length(S);
- While(I>0)And(S[I]In[' ',#9,#13,#10])Do Dec(I);RTrim:=Copy(S,1,I)
+ While(I>0)And((S[I]=' ')Or(S[I]=#9)Or(S[I]=#13)Or(S[I]=#10))Do Dec(I);RTrim:=Copy(S,1,I)
 End;
 
 Function Trim(Const S:String):String;Begin
@@ -179,7 +204,7 @@ Var
  I,D:Integer;
 Begin
  D:=0;
- For I:=1To Length(S)Do If S[I]In['\','/',':']Then D:=0
+ For I:=1To Length(S)Do If(S[I]='\')Or(S[I]='/')Or(S[I]=':')Then D:=0
   Else If S[I]='.'Then D:=I;
  If D=0Then D:=Length(S)+1;BaseName:=Copy(S,1,D-1)
 End;
@@ -190,7 +215,7 @@ Var
  I,P:Integer;
 Begin
  P:=0;
- For I:=1To Length(S)Do If S[I]In['\','/',':']Then P:=I;
+ For I:=1To Length(S)Do If(S[I]='\')Or(S[I]='/')Or(S[I]=':')Then P:=I;
  NameOnly:=Copy(S,P+1,255)
 End;
 
@@ -200,7 +225,7 @@ Function HasSuffix(Const Op,Suf:String):Boolean;Begin
 End;
 
 { position du premier caractere C hors d'une chaine entre apostrophes }
-Function PosOut(C:Char;Const S:String):Integer;
+Function PosOut(C:Char;Var S:String):Integer;{$IFDEF OS2PC}Register;{$ENDIF}
 Var
  I:Integer;
  Q:Boolean;
@@ -226,15 +251,41 @@ Procedure Error(Const S:String);Begin
  End
 End;
 
+{ numero de liste de l'index des symboles (nom deja en majuscules) }
+Function SymHash(Const U:String):Integer;
+Var
+ I,H:LongInt;
+Begin
+ H:=Length(U);
+ For I:=1To Length(U)Do H:=(H*31+Ord(U[I]))And(SymHashSize-1);
+ SymHash:=H
+End;
+
+{ Chaque liste de l'index garde ses symboles dans l'ordre des numeros :
+  le premier trouve est celui de plus petit numero, comme la recherche
+  lineaire d'origine. Un nom de plus de 31 caracteres n'est egal a aucun
+  nom range (String[31]). }
 Function FindSymbol(Const Name:String):Integer;
 Var
  I:Integer;
  U:String;
 Begin
- U:=Upper(Name);
- For I:=1To SymbolCount Do If Symbols[I].Name=U Then Begin
-  FindSymbol:=I;Exit
- End;FindSymbol:=0
+ U:=Upper(Name);FindSymbol:=0;If Length(U)>31Then Exit;
+ I:=SymHead[SymHash(U)];
+ While I<>0Do Begin
+  If Symbols[I].Name=U Then Begin
+   FindSymbol:=I;Exit
+  End;I:=SymNext[I]
+ End
+End;
+
+{ ajoute le symbole I (nom deja range) au bout de sa liste }
+Procedure SymLink(I:Integer);
+Var
+ H:Integer;
+Begin
+ H:=SymHash(Symbols[I].Name);SymNext[I]:=0;
+ If SymHead[H]=0Then SymHead[H]:=I Else SymNext[SymTail[H]]:=I;SymTail[H]:=I
 End;
 
 Procedure DefineSymbol(Const Name:String;Value:LongInt);
@@ -247,7 +298,7 @@ Begin
   If SymbolCount=MaxSymbols Then Begin
    Error('table des symboles pleine');Exit
   End;Inc(SymbolCount);I:=SymbolCount;Symbols[I].Name:=U;Symbols[I].Defined:=False;
-  Symbols[I].DefLine:=0
+  Symbols[I].DefLine:=0;SymLink(I)
  End;
  If Symbols[I].Defined And(Symbols[I].DefLine<>LineNumber)Then Begin
   { redefinition : signalee au second passage, la premiere valeur reste }
@@ -262,6 +313,7 @@ End;
 Function ParseNumber(Const S:String;Var V:LongInt):Boolean;
 Var
  T:String;
+ C:Char;
  I,D,Code:Integer;
  N:LongInt;
  Neg:Boolean;
@@ -281,8 +333,9 @@ Begin
   If Length(T)<2Then Exit;
   N:=0;
   For I:=2To Length(T)Do Begin
-   If T[I]In['0'..'9']Then D:=Ord(T[I])-48 Else If UpCase(T[I])In['A'..'F']Then D:=Ord(
-   UpCase(T[I]))-55 Else Exit;N:=N*16+D
+   C:=UpCase(T[I]);
+   If(C>='0')And(C<='9')Then D:=Ord(C)-48 Else If(C>='A')And(C<='F')Then D:=Ord(C)-55
+   Else Exit;N:=N*16+D
   End;V:=N
  End Else
  Begin
@@ -299,7 +352,7 @@ Var
 Begin
  S:=Trim(Expr);I:=1;Total:=0;Sign:=1;Known:=True;
  While I<=Length(S)Do Begin
-  While(I<=Length(S))And(S[I]In[' ',#9])Do Inc(I);
+  While(I<=Length(S))And((S[I]=' ')Or(S[I]=#9))Do Inc(I);
   If I>Length(S)Then Break;
   If S[I]='+'Then Begin
    Sign:=1;Inc(I);Continue
@@ -312,7 +365,7 @@ Begin
    While(I<=Length(S))And(S[I]<>'''')Do Inc(I);If I<=Length(S)Then Inc(I)
   End
    Else
-  While(I<=Length(S))And Not(S[I]In['+','-',' ',#9])Do Inc(I);
+  While(I<=Length(S))And(S[I]<>'+')And(S[I]<>'-')And(S[I]<>' ')And(S[I]<>#9)Do Inc(I);
   Tok:=Copy(S,Start,I-Start);
   If Upper(Tok)='$'Then V:=PC Else If ParseNumber(Tok,V)Then Begin
   End Else
@@ -324,9 +377,16 @@ Begin
  End;EvalExpr:=Total
 End;
 
-Procedure EmitByte(B:Byte);
-Var
- Z:Byte;
+{ octet du binaire, par le tampon BinBuf }
+Procedure BinFlushBuf;Begin
+ If BinBufN>0Then BlockWrite(Binary,BinBuf,BinBufN);BinBufN:=0
+End;
+
+Procedure BinPut(B:Byte);{$IFDEF OS2PC}Register;{$ENDIF}Begin
+ If BinBufN>=BinBufSize Then BinFlushBuf;BinBuf[BinBufN]:=B;Inc(BinBufN)
+End;
+
+Procedure EmitByte(B:Byte);{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
  If LineByteCount<MaxLineBytes Then Begin
   LineBytes[LineByteCount]:=B;Inc(LineByteCount)
@@ -338,15 +398,14 @@ Begin
   If PC<BinAddress Then Error('ORG arriere impossible dans le fichier binaire')
    Else
   Begin
-   Z:=0;
    While BinAddress<PC Do Begin
-    Write(Binary,Z);Inc(BinAddress);Inc(BinSize)
-   End;Write(Binary,B);Inc(BinAddress);Inc(BinSize)
+    BinPut(0);Inc(BinAddress);Inc(BinSize)
+   End;BinPut(B);Inc(BinAddress);Inc(BinSize)
   End
  End;Inc(PC)
 End;
 
-Procedure EmitWord(W:Word);Begin
+Procedure EmitWord(W:Word);{$IFDEF OS2PC}Register;{$ENDIF}Begin
  EmitByte(Lo(W));EmitByte(Hi(W))
 End;
 
@@ -432,39 +491,30 @@ Begin
  End
 End;
 
-Function DoubleOpcode(Const Op:String):Integer;
-Var
- U:String;
-Begin
- U:=Upper(Op);
- If U='MOV'Then DoubleOpcode:=4 Else If U='ADD'Then DoubleOpcode:=5 Else If U=
- 'ADDC'Then DoubleOpcode:=6 Else If U='SUBC'Then DoubleOpcode:=7 Else If U=
- 'SUB'Then DoubleOpcode:=8 Else If U='CMP'Then DoubleOpcode:=9 Else If U=
- 'DADD'Then DoubleOpcode:=10 Else If U='BIT'Then DoubleOpcode:=11 Else If U=
- 'BIC'Then DoubleOpcode:=12 Else If U='BIS'Then DoubleOpcode:=13 Else If U=
- 'XOR'Then DoubleOpcode:=14 Else If U='AND'Then DoubleOpcode:=15 Else DoubleOpcode:=-1
+Function DoubleOpcode(Const Op:String):Integer;Begin
+ { Op est deja en majuscules (AssembleInstruction, IsOperation) }
+ If Op='MOV'Then DoubleOpcode:=4 Else If Op='ADD'Then DoubleOpcode:=5 Else If Op=
+ 'ADDC'Then DoubleOpcode:=6 Else If Op='SUBC'Then DoubleOpcode:=7 Else If Op=
+ 'SUB'Then DoubleOpcode:=8 Else If Op='CMP'Then DoubleOpcode:=9 Else If Op=
+ 'DADD'Then DoubleOpcode:=10 Else If Op='BIT'Then DoubleOpcode:=11 Else If Op=
+ 'BIC'Then DoubleOpcode:=12 Else If Op='BIS'Then DoubleOpcode:=13 Else If Op=
+ 'XOR'Then DoubleOpcode:=14 Else If Op='AND'Then DoubleOpcode:=15 Else DoubleOpcode:=-1
 End;
 
-Function JumpOpcode(Const Op:String):Integer;
-Var
- U:String;
-Begin
- U:=Upper(Op);
- If(U='JNE')Or(U='JNZ')Then JumpOpcode:=$2000 Else If(U='JEQ')Or(U='JZ')Then JumpOpcode:=
- $2400 Else If(U='JNC')Or(U='JLO')Then JumpOpcode:=$2800 Else If(U='JC')Or(U='JHS')
- Then JumpOpcode:=$2C00 Else If U='JN'Then JumpOpcode:=$3000 Else If U=
- 'JGE'Then JumpOpcode:=$3400 Else If U='JL'Then JumpOpcode:=$3800 Else If U=
+Function JumpOpcode(Const Op:String):Integer;Begin
+ { Op est deja en majuscules (AssembleInstruction, IsOperation) }
+ If(Op='JNE')Or(Op='JNZ')Then JumpOpcode:=$2000 Else If(Op='JEQ')Or(Op='JZ')Then JumpOpcode:=
+ $2400 Else If(Op='JNC')Or(Op='JLO')Then JumpOpcode:=$2800 Else If(Op='JC')Or(Op='JHS')
+ Then JumpOpcode:=$2C00 Else If Op='JN'Then JumpOpcode:=$3000 Else If Op=
+ 'JGE'Then JumpOpcode:=$3400 Else If Op='JL'Then JumpOpcode:=$3800 Else If Op=
  'JMP'Then JumpOpcode:=$3C00 Else JumpOpcode:=-1
 End;
 
-Function SingleOpcode(Const Op:String):Integer;
-Var
- U:String;
-Begin
- U:=Upper(Op);
- If U='RRC'Then SingleOpcode:=$1000 Else If U='SWPB'Then SingleOpcode:=$1080 Else If U=
- 'RRA'Then SingleOpcode:=$1100 Else If U='SXT'Then SingleOpcode:=$1180 Else If U=
- 'PUSH'Then SingleOpcode:=$1200 Else If U='CALL'Then SingleOpcode:=
+Function SingleOpcode(Const Op:String):Integer;Begin
+ { Op est deja en majuscules (AssembleInstruction, IsOperation) }
+ If Op='RRC'Then SingleOpcode:=$1000 Else If Op='SWPB'Then SingleOpcode:=$1080 Else If Op=
+ 'RRA'Then SingleOpcode:=$1100 Else If Op='SXT'Then SingleOpcode:=$1180 Else If Op=
+ 'PUSH'Then SingleOpcode:=$1200 Else If Op='CALL'Then SingleOpcode:=
  $1280 Else SingleOpcode:=-1
 End;
 
@@ -593,7 +643,7 @@ Var
  I:Integer;
 Begin
  S:=LTrim(S);I:=1;
- While(I<=Length(S))And Not(S[I]In[' ',#9,':'])Do Inc(I);FirstToken:=Copy(S,1,I-1);
+ While(I<=Length(S))And(S[I]<>' ')And(S[I]<>#9)And(S[I]<>':')Do Inc(I);FirstToken:=Copy(S,1,I-1);
  Delete(S,1,I-1);S:=LTrim(S)
 End;
 
@@ -642,7 +692,7 @@ Var
  T:String;
 Begin
  T:=Rest;
- UnknownOp:=(Original<>'')And(Original[1]In[' ',#9])And(Upper(FirstToken(T))<>'EQU')
+ UnknownOp:=(Original<>'')And((Original[1]=' ')Or(Original[1]=#9))And(Upper(FirstToken(T))<>'EQU')
 End;
 
 Procedure ProcessLine(Const Original:String);
@@ -785,7 +835,7 @@ Begin
    Else N:='C:\'+NameOnly(Name)
   End;
   If(I=0)Or(N<>Name)Then Begin
-   Assign(Binary,N);Rewrite(Binary);
+   Assign(Binary,N);Rewrite(Binary,1);
    If IOResult=0Then Begin
     If I>0Then WriteLn('R'#130'pertoire en lecture seule : binaire ',N);
     Name:=N;Exit
@@ -806,7 +856,8 @@ BEGIN
  If Not OpenBinary(BinName)Then Begin
   WriteLn('Impossible de creer ',BinName);Close(Listing);Halt(2)
  End;
- Pass:=2;DoPass;WriteLn(Listing);WriteLn(Listing,ErrorCount,' erreur(s)');Close(Binary);
+ Pass:=2;BinBufN:=0;DoPass;WriteLn(Listing);WriteLn(Listing,ErrorCount,' erreur(s)');BinFlushBuf;
+ Close(Binary);
  Close(Listing);
  WriteLn(SourceName,' : ',ErrorCount,' erreur(s), ',BinSize,' octet(s) -> ',BinName);
  If ErrorCount<>0Then Halt(1)
