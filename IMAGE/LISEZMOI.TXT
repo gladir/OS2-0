@@ -10907,3 +10907,26 @@ dossier sans unite va sur l'unite systeme (C:) ; sur le CD en direct,
 sur D: (premiere partition d'un disque dur, sinon le disque virtuel de
 4 Mo, trop petit : un message le dit). Un echec est explique : pas de
 reseau, depot introuvable, espace insuffisant.
+
+Vitrine Studio : coloration HTML, ASP.NET, CSS et JavaScript (demande 322)
+--------------------------------------------------------------------------
+
+L'editeur de Vitrine Studio colore maintenant les pages Web avec les
+couleurs de Visual Studio : HTML (.htm, .html, .xhtml), ASP.NET Web
+Forms (.aspx, .ascx, .master, .asmx, .ashx, .asax), ASP classique
+(.asp, code en VBScript), Razor (.cshtml, .razor), CSS (.css),
+JavaScript (.js) et VBScript (.vbs). Balises : < > en bleu, nom de
+l'element en rouge fonce, attributs en rouge, valeurs en bleu,
+entites en rouge, commentaires <!-- --> en vert. Le contenu de
+<script> est colore en JavaScript, celui de <style> et l'attribut
+style="..." en CSS, les attributs onclick="..." en JavaScript. Pages
+ASP.NET : <% %>, <%= %>, <%# %>, <%: %> en noir sur fond jaune et le
+code entre eux en C#, meme dans une valeur d'attribut ; directives
+<%@ Page ... %> ; commentaires <%-- --%> ; <script runat="server"> en
+C#. Razor : @expression, @( ), @{ } et @code { } en C#, @* *@. Les
+constructions sur plusieurs lignes (commentaires, blocs <script>,
+<style> et <% %>, balises et valeurs d'attribut) gardent leur couleur.
+Le langage du document est affiche dans la barre d'etat. Sur le CD
+(noms 8.3), une page ADMIN.ASP qui contient <%@ Page ou runat="server"
+est coloree en ASP.NET. Vitrine Studio Code colore aussi ces pages
+(.aspx, .cshtml...) en HTML. DEVENV /TEST : 262 essais.

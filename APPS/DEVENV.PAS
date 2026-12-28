@@ -68,6 +68,16 @@
   l'espace libre : pas de reseau, depot ou branche introuvable, espace
   insuffisant.
 
+  Coloration des pages Web (demande 322) : HTML (.htm, .html), ASP.NET
+  Web Forms (.aspx, .ascx, .master, .asmx, .ashx, .asax), ASP classique
+  (.asp, VBScript), Razor (.cshtml, .razor), CSS, JavaScript et VBScript
+  (voir LexHtml) : balises, attributs, valeurs, entites, commentaires ;
+  <script> en JavaScript, <style> et style= en CSS, on...= en
+  JavaScript ; <% %> et directives <%@ %> (noir sur jaune) avec le code
+  en C# ; constructions sur plusieurs lignes suivies par l'etat d'un
+  octet de chaque ligne. Le langage du document est dans la barre
+  d'etat.
+
   Solutions (.sln, format 12.00 de Visual Studio 2010 a 2022) : lignes
   Project("(type)") = "Nom", "chemin", "(GUID)" ... EndProject, sections
   SolutionItems et ProjectDependencies, sections globales
@@ -5161,6 +5171,9 @@ Const
   { langages }
   LG_TEXT = 0; LG_CS = 1; LG_CPP = 2; LG_XML = 3; LG_JSON = 4; LG_MD = 5; LG_DIFF = 6; LG_LOG = 7;
   LG_SLN = 8;
+  { pages Web (demande 322) : HTML, CSS, JavaScript, ASP.NET (Web Forms),
+    ASP classique (VBScript), Razor ; VBScript seul }
+  LG_HTML = 9; LG_CSS = 10; LG_JS = 11; LG_ASPX = 12; LG_ASP = 13; LG_RAZOR = 14; LG_VBS = 15;
   { etats du lexeur au debut d'une ligne }
   ST_NORMAL = 0; ST_CMT = 1; ST_VERB = 2; ST_VERBI = 3; ST_RAW = 4;
   ST_XCMT = 5; ST_XTAG = 6; ST_FENCE = 7; ST_XCDATA = 8;
@@ -5170,6 +5183,13 @@ Const
   C_DIR = CLR_BROWN; C_HOLE = CLR_BLUE;
   C_TAG = CLR_DARKBLUE; C_ATTR = CLR_RED; C_ADD = CLR_DARKGREEN; C_DEL = CLR_RED; C_HUNK = CLR_DARKCYAN;
   C_HEAD = CLR_DARKBLUE;
+  { pages Web, couleurs de Visual Studio : < > en bleu, nom de l'element
+    en rouge fonce, attribut en rouge, valeur en bleu ; CSS : selecteur
+    en rouge fonce, propriete en rouge, valeur en bleu ; <% %> et @ de
+    Razor en noir sur fond jaune (C_ASPD n'est pas une couleur de PM :
+    PaintLine le traduit) }
+  C_HTMD = CLR_BLUE; C_HTAG = CLR_DARKRED; C_HVAL = CLR_BLUE; C_ENT = CLR_RED; C_SEL = CLR_DARKRED;
+  C_ASPD = 100;
 
   { mots-clefs du C# (sensibles a la casse ; chaque chaine fait au plus
     255 caracteres) }
@@ -5199,8 +5219,24 @@ Const
   CT1 = ' bool char char16_t char32_t double float int long short signed unsigned void wchar_t size_t ' +
         'int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t FILE ';
   CT2 = ' std string vector map set list cout cin cerr endl iostream ostream istream pair ';
+  { JavaScript }
+  JK1 = ' break case catch class const continue debugger default delete do else export extends false ' +
+        'finally for function if import in instanceof let new null return super switch this throw true try ';
+  JK2 = ' typeof var void while with yield async await of static get set undefined NaN Infinity ';
+  JT1 = ' Array Boolean Date Error JSON Math Number Object Promise RegExp String Symbol Map Set console ' +
+        'document window navigator location alert parseInt parseFloat setTimeout setInterval clearTimeout ';
+  JT2 = ' isNaN encodeURIComponent decodeURIComponent eval jQuery Sys ';
+  { VBScript (ASP classique, .vbs) : en minuscules, VBScript ignore la casse }
+  VK1 = ' dim set let if then else elseif end sub function call for each next to step while wend do loop ' +
+        'until select case with and or not xor is nothing true false null empty new class private public ';
+  VK2 = ' const redim preserve exit option explicit on error resume goto byval byref mod imp eqv rem get ' +
+        'property default erase randomize stop ';
+  VT1 = ' response request server session application write redirect form querystring cookies createobject ' +
+        'cstr cint clng cdbl cbool len left right mid trim ucase lcase instr replace split join isnull ';
+  VT2 = ' isempty isnumeric now date time year month day msgbox wscript err array ubound lbound ';
 
 Var LexLang : LongInt;                 { langage de la ligne analysee }
+    LexBase : LongInt;                 { decalage des couleurs (code inclus dans une page Web) }
 
 { LexLine analyse la ligne S commencee dans l'etat St (ST_NORMAL,
   commentaire /* ouvert, chaine verbatim @" ou $@" ouverte, chaine brute
@@ -5217,6 +5253,8 @@ Procedure SetC(A, B, C : LongInt);
 Var K : LongInt;
 Begin
   If Not LexPaint Then Exit;
+  A := A + LexBase;
+  B := B + LexBase;
   If A < 1 Then A := 1;
   If B > 256 Then B := 256;
   For K := A To B Do Col[K] := C;
@@ -5226,6 +5264,13 @@ Function WordColor(Const Wd : String) : LongInt;
 Var T : String;
 Begin
   T := ' ' + Wd + ' ';
+  If LexLang = LG_JS Then
+  Begin
+    If (Pos(T, JK1) > 0) Or (Pos(T, JK2) > 0) Then WordColor := C_KW
+    Else If (Pos(T, JT1) > 0) Or (Pos(T, JT2) > 0) Then WordColor := C_TYPE
+    Else WordColor := C_TEXT;
+    Exit;
+  End;
   If LexLang = LG_CPP Then
   Begin
     If (Pos(T, CK1) > 0) Or (Pos(T, CK2) > 0) Or (Pos(T, CK3) > 0) Then WordColor := C_KW
@@ -5466,7 +5511,7 @@ Begin
     SetC(1, J + 2, C_STR);
     K := J + 3;
   End
-  Else
+  Else If LexLang <> LG_JS Then
   Begin
     { directive du preprocesseur : "#" premier caractere non blanc }
     J := 1;
@@ -5561,6 +5606,30 @@ Begin
         K := LexIdent(S, K);
         Continue;
       End;
+    End;
+    If (LexLang = LG_JS) And ((Ch = '''') Or (Ch = '`')) Then
+    Begin
+      { JavaScript : chaine '...' ou gabarit `...$(x)...` (sur la ligne) }
+      SetC(K, K, C_STR);
+      J := K + 1;
+      While (J <= N) And (S[J] <> Ch) Do
+      Begin
+        If S[J] = '\' Then
+        Begin
+          SetC(J, J + 1, C_ESC);
+          Inc(J);
+        End
+        Else If (Ch = '`') And (S[J] = '$') And (J < N) And (S[J + 1] = '{') Then
+        Begin
+          SetC(J, J, C_HOLE);
+          J := LexHole(S, J + 1) - 1;
+        End
+        Else SetC(J, J, C_STR);
+        Inc(J);
+      End;
+      SetC(J, J, C_STR);
+      K := J + 1;
+      Continue;
     End;
     If Ch = '''' Then
     Begin
@@ -5930,14 +5999,885 @@ Begin
   End;
 End;
 
+{ --- pages Web (demande 322) : CSS, VBScript, HTML, ASP.NET, ASP, Razor ---
+
+  L'etat d'une ligne de page Web tient dans un octet comme pour les
+  autres langages : mode (bits 0 a 2) + etat interieur * 8 (bits 3 a 5)
+  + retour * 64 (bits 6 et 7).
+  Modes : HM_TEXT texte ; HM_CMT commentaire <!-- --> ouvert ; HM_TAG
+  balise ouverte (attributs ; retour : contenu qui suivra ">", 1 script,
+  2 style, 3 <script runat="server">) ; HM_SCRIPT contenu de <script>
+  (interieur : etat du lexeur JavaScript, ou du C# si retour = 3) ;
+  HM_STYLE contenu de <style> (interieur : etat du CSS) ; HM_SRV bloc
+  serveur <% %> ouvert (interieur : etat du C#, 7 pour une directive
+  <%@ ; retour : ou revenir apres %>, 0 texte, 1 script, 2 style,
+  3 balise ; en Razor, profondeur des accolades du bloc de code) ;
+  HM_SRVCMT commentaire serveur <%-- --%> ou @* *@ ouvert ; HM_ATTV
+  valeur d'attribut entre guillemets qui continue (interieur : bit 0
+  apostrophe, bits 1-2 genre : 0 texte, 1 CSS de style=, 2 JavaScript
+  de on...=).
+  CSS : bit 0 commentaire /* */ ouvert, bits 1-2 profondeur des
+  accolades (0 : selecteurs ; l'attribut style= commence a 1).
+  Le code inclus (C#, JavaScript, CSS, VBScript) est colore par son
+  propre lexeur (SubLex) sur un morceau de la ligne : LexBase decale ses
+  couleurs dans Col. }
+
+Const
+  HM_TEXT = 0; HM_CMT = 1; HM_TAG = 2; HM_SCRIPT = 3; HM_STYLE = 4; HM_SRV = 5; HM_SRVCMT = 6; HM_ATTV = 7;
+  { mots de Razor apres @ suivis de code jusqu'a l'accolade ouvrante }
+  RZK = ' if else foreach for while switch using model inject page try catch finally do lock section ' +
+        'layout namespace inherits implements addTagHelper removeTagHelper attribute await ';
+
+Function HState(M, Inner, Ret : LongInt) : LongInt;
+Begin
+  HState := (M And 7) + (Inner And 7) * 8 + (Ret And 3) * 64;
+End;
+
+{ --- CSS : selecteurs, proprietes, valeurs, @regles, commentaires --- }
+Function LexCss(Const S : String; St : LongInt) : LongInt;
+Var K, N, J, T, P, D : LongInt; Q : Char; Sel : Boolean;
+Begin
+  N := Length(S);
+  D := (St Shr 1) And 3;
+  K := 1;
+  If (St And 1) = 1 Then
+  Begin
+    J := Pos('*/', S);
+    If J = 0 Then
+    Begin
+      SetC(1, N, C_CMT);
+      LexCss := St;
+      Exit;
+    End;
+    SetC(1, J + 1, C_CMT);
+    K := J + 2;
+  End;
+  While K <= N Do
+  Begin
+    If (S[K] = '/') And (K < N) And (S[K + 1] = '*') Then
+    Begin
+      J := PosFrom('*/', S, K + 2);
+      If J = 0 Then
+      Begin
+        SetC(K, N, C_CMT);
+        LexCss := 1 + D * 2;
+        Exit;
+      End;
+      SetC(K, J + 1, C_CMT);
+      K := J + 2;
+    End
+    Else If (S[K] = '"') Or (S[K] = '''') Then
+    Begin
+      Q := S[K];
+      J := K + 1;
+      While (J <= N) And (S[J] <> Q) Do
+      Begin
+        If S[J] = '\' Then Inc(J);
+        Inc(J);
+      End;
+      SetC(K, J, C_STR);
+      K := J + 1;
+    End
+    Else If S[K] = '{' Then
+    Begin
+      If D < 3 Then Inc(D);
+      Inc(K);
+    End
+    Else If S[K] = '}' Then
+    Begin
+      If D > 0 Then Dec(D);
+      Inc(K);
+    End
+    Else If S[K] = '@' Then
+    Begin
+      J := K + 1;
+      While (J <= N) And (IsIdCh(S[J]) Or (S[J] = '-')) Do Inc(J);
+      SetC(K, J - 1, C_KW);
+      K := J;
+    End
+    Else If S[K] In [' ', #9, ';', ',', '>', '+', '~', '(', ')'] Then Inc(K)
+    Else
+    Begin
+      { selecteur si une accolade ouvrante vient avant ";" ou la fermante }
+      P := K;
+      While (P <= N) And Not (S[P] In [';', '{', '}']) Do Inc(P);
+      Sel := (D = 0) Or ((P <= N) And (S[P] = '{'));
+      If Sel Then
+      Begin
+        J := K;
+        While (J <= N) And Not (S[J] In [' ', #9, ',', '{', '}', '>', '+', '~', '"', '''']) Do
+        Begin
+          If (S[J] = '/') And (J < N) And (S[J + 1] = '*') Then Break;
+          Inc(J);
+        End;
+        If J = K Then J := K + 1;
+        SetC(K, J - 1, C_SEL);
+        K := J;
+      End
+      Else
+      Begin
+        J := K;
+        While (J <= N) And (IsIdCh(S[J]) Or (S[J] = '-') Or (S[J] = '*')) Do Inc(J);
+        T := J;
+        While (T <= N) And (S[T] In [' ', #9]) Do Inc(T);
+        If (J > K) And (T <= N) And (S[T] = ':') Then
+        Begin
+          { propriete puis sa valeur jusqu'a ";" ou l'accolade fermante }
+          SetC(K, J - 1, C_ATTR);
+          K := T + 1;
+          While (K <= N) And Not (S[K] In [';', '}']) Do
+          Begin
+            If (S[K] = '/') And (K < N) And (S[K + 1] = '*') Then Break;
+            If (S[K] = '"') Or (S[K] = '''') Then
+            Begin
+              Q := S[K];
+              J := K + 1;
+              While (J <= N) And (S[J] <> Q) Do Inc(J);
+              SetC(K, J, C_STR);
+              K := J;
+            End
+            Else If S[K] = '!' Then
+            Begin
+              J := K + 1;
+              While (J <= N) And IsIdCh(S[J]) Do Inc(J);
+              SetC(K, J - 1, C_KW);
+              K := J - 1;
+            End
+            Else If Not (S[K] In [' ', #9]) Then SetC(K, K, C_HVAL);
+            Inc(K);
+          End;
+        End
+        Else
+        Begin
+          { suite d'une valeur commencee sur la ligne precedente }
+          If J = K Then J := K + 1;
+          SetC(K, J - 1, C_HVAL);
+          K := J;
+        End;
+      End;
+    End;
+  End;
+  LexCss := D * 2;
+End;
+
+{ --- VBScript (ASP classique, .vbs) : sans etat multi-lignes --- }
+Function LexVbs(Const S : String) : LongInt;
+Var K, N, J : LongInt; W : String;
+Begin
+  N := Length(S);
+  K := 1;
+  While K <= N Do
+  Begin
+    If S[K] = '''' Then
+    Begin
+      SetC(K, N, C_CMT);
+      K := N + 1;
+    End
+    Else If S[K] = '"' Then
+    Begin
+      J := K + 1;
+      While J <= N Do
+      Begin
+        If S[J] = '"' Then
+        Begin
+          If (J < N) And (S[J + 1] = '"') Then Inc(J) Else Break;
+        End;
+        Inc(J);
+      End;
+      SetC(K, J, C_STR);
+      K := J + 1;
+    End
+    Else If IsDigit(S[K]) And ((K = 1) Or Not IsIdCh(S[K - 1])) Then K := LexNumber(S, K)
+    Else If IsLetter(S[K]) Then
+    Begin
+      J := K;
+      While (J <= N) And IsIdCh(S[J]) Do Inc(J);
+      W := ' ' + LoStr(Copy(S, K, J - K)) + ' ';
+      If W = ' rem ' Then
+      Begin
+        SetC(K, N, C_CMT);
+        J := N + 1;
+      End
+      Else If (Pos(W, VK1) > 0) Or (Pos(W, VK2) > 0) Then SetC(K, J - 1, C_KW)
+      Else If (Pos(W, VT1) > 0) Or (Pos(W, VT2) > 0) Then SetC(K, J - 1, C_TYPE);
+      K := J;
+    End
+    Else Inc(K);
+  End;
+  LexVbs := ST_NORMAL;
+End;
+
+{ colorer S[A..B] dans le langage L commence dans l'etat St ; rend
+  l'etat de fin (code inclus dans une page Web) }
+Function SubLex(Const S : String; A, B, L, St : LongInt) : LongInt;
+Var Sv, SvB : LongInt; T : String;
+Begin
+  SubLex := St;
+  If B > Length(S) Then B := Length(S);
+  If A < 1 Then A := 1;
+  If B < A Then Exit;
+  T := Copy(S, A, B - A + 1);
+  Sv := LexLang;
+  SvB := LexBase;
+  LexLang := L;
+  LexBase := SvB + A - 1;
+  Case L Of
+    LG_CSS : SubLex := LexCss(T, St);
+    LG_VBS : SubLex := LexVbs(T);
+  Else SubLex := LexCs(T, St);
+  End;
+  LexLang := Sv;
+  LexBase := SvB;
+End;
+
+{ langage du code serveur de la page }
+Function SrvLang : LongInt;
+Begin
+  If LexLang = LG_ASP Then SrvLang := LG_VBS Else SrvLang := LG_CS;
+End;
+
+{ --- HTML et pages serveur --- }
+Function LexHtml(Const S : String; St : LongInt) : LongInt;
+Var N, K, J, M, Inner, Ret, Kind, E, P : LongInt; Q : Char; AttrU, NameU, U, Cl : String;
+    AfterEq : Boolean;
+
+  Procedure GoRet;
+  Begin
+    Case Ret Of
+      1 : M := HM_SCRIPT;
+      2 : M := HM_STYLE;
+      3 : M := HM_TAG;
+    Else M := HM_TEXT;
+    End;
+    Inner := 0;
+    Ret := 0;
+    AttrU := '';
+    AfterEq := False;
+  End;
+
+  { "<%" en K (pages ASP.NET et ASP) }
+  Function SrvAt(K : LongInt) : Boolean;
+  Begin
+    SrvAt := ((LexLang = LG_ASPX) Or (LexLang = LG_ASP)) And (K < N) And (S[K] = '<') And (S[K + 1] = '%');
+  End;
+
+  Function SrvFind(K : LongInt) : LongInt;
+  Begin
+    If (LexLang = LG_ASPX) Or (LexLang = LG_ASP) Then SrvFind := PosFrom('<%', S, K) Else SrvFind := 0;
+  End;
+
+  Function ValKind(A : String) : LongInt;
+  Begin
+    If A = 'STYLE' Then ValKind := 1
+    Else If (Length(A) > 2) And (Copy(A, 1, 2) = 'ON') Then ValKind := 2
+    Else ValKind := 0;
+  End;
+
+  { attributs d'une directive <%@ ... %> a partir de K ; rend l'indice
+    qui suit "%>", 0 si la directive continue sur la ligne suivante }
+  Function DirAttrs(K : LongInt; First : Boolean) : LongInt;
+  Var J, P : LongInt; Q : Char;
+  Begin
+    DirAttrs := 0;
+    While K <= N Do
+    Begin
+      If (S[K] = '%') And (K < N) And (S[K + 1] = '>') Then
+      Begin
+        SetC(K, K + 1, C_ASPD);
+        DirAttrs := K + 2;
+        Exit;
+      End;
+      If (S[K] = '"') Or (S[K] = '''') Then
+      Begin
+        Q := S[K];
+        J := PosFrom(Q, S, K + 1);
+        If J = 0 Then J := N;
+        SetC(K, J, C_HVAL);
+        K := J + 1;
+      End
+      Else If IsLetter(S[K]) Then
+      Begin
+        J := K;
+        While (J <= N) And (IsIdCh(S[J]) Or (S[J] In [':', '-', '.'])) Do Inc(J);
+        { premier mot : nom de la directive (Page, Control...), sauf s'il
+          est suivi de "=" (<%@ Language="VBScript" %> de l'ASP) }
+        P := J;
+        While (P <= N) And (S[P] = ' ') Do Inc(P);
+        If First And Not ((P <= N) And (S[P] = '=')) Then SetC(K, J - 1, C_HTAG) Else SetC(K, J - 1, C_ATTR);
+        First := False;
+        K := J;
+      End
+      Else
+      Begin
+        If S[K] = '=' Then SetC(K, K, C_HTMD);
+        Inc(K);
+      End;
+    End;
+  End;
+
+  { bloc serveur : K sur "<%" ; R : ou revenir apres "%>" }
+  Procedure OpenSrv(R : LongInt);
+  Var J, C0 : LongInt;
+  Begin
+    If Copy(S, K, 4) = '<%--' Then
+    Begin
+      J := PosFrom('--%>', S, K + 4);
+      If J = 0 Then
+      Begin
+        SetC(K, N, C_CMT);
+        M := HM_SRVCMT; Inner := 0; Ret := R;
+        K := N + 1;
+        Exit;
+      End;
+      SetC(K, J + 3, C_CMT);
+      K := J + 4;
+      Ret := R;
+      GoRet;
+      Exit;
+    End;
+    If (K + 2 <= N) And (S[K + 2] = '@') Then
+    Begin
+      SetC(K, K + 2, C_ASPD);
+      J := DirAttrs(K + 3, True);
+      If J = 0 Then
+      Begin
+        M := HM_SRV; Inner := 7; Ret := R;
+        K := N + 1;
+        Exit;
+      End;
+      K := J;
+      Ret := R;
+      GoRet;
+      Exit;
+    End;
+    C0 := K + 2;
+    If (C0 <= N) And (S[C0] In ['=', ':', '#', '$']) Then Inc(C0);
+    SetC(K, C0 - 1, C_ASPD);
+    J := PosFrom('%>', S, C0);
+    If J = 0 Then
+    Begin
+      Inner := SubLex(S, C0, N, SrvLang, ST_NORMAL);
+      M := HM_SRV; Ret := R;
+      K := N + 1;
+      Exit;
+    End;
+    Dummy := SubLex(S, C0, J - 1, SrvLang, ST_NORMAL);
+    SetC(J, J + 1, C_ASPD);
+    K := J + 2;
+    Ret := R;
+    GoRet;
+  End;
+
+  { fin d'une valeur d'attribut (guillemet Q) a partir de K, les blocs
+    <% %> sautes ; 0 : elle continue sur la ligne suivante }
+  Function ValEnd(K : LongInt; Q : Char) : LongInt;
+  Var J : LongInt;
+  Begin
+    ValEnd := 0;
+    While K <= N Do
+    Begin
+      If S[K] = Q Then
+      Begin
+        ValEnd := K;
+        Exit;
+      End;
+      If SrvAt(K) Then
+      Begin
+        J := PosFrom('%>', S, K + 2);
+        If J = 0 Then Exit;
+        K := J + 2;
+      End
+      Else Inc(K);
+    End;
+  End;
+
+  { valeur d'attribut A..B : Kind 0 texte (avec ses blocs <% %>),
+    1 CSS (style=), 2 JavaScript (onclick=...) }
+  Procedure ColorVal(A, B, Kind : LongInt);
+  Var J, C0 : LongInt;
+  Begin
+    If B < A Then Exit;
+    If Kind = 1 Then
+    Begin
+      Dummy := SubLex(S, A, B, LG_CSS, 2);
+      Exit;
+    End;
+    If Kind = 2 Then
+    Begin
+      Dummy := SubLex(S, A, B, LG_JS, ST_NORMAL);
+      Exit;
+    End;
+    SetC(A, B, C_HVAL);
+    While A <= B Do
+    Begin
+      If SrvAt(A) Then
+      Begin
+        C0 := A + 2;
+        If (C0 <= B) And (S[C0] In ['=', ':', '#', '$']) Then Inc(C0);
+        SetC(A, C0 - 1, C_ASPD);
+        J := PosFrom('%>', S, C0);
+        If (J = 0) Or (J > B) Then
+        Begin
+          Dummy := SubLex(S, C0, B, SrvLang, ST_NORMAL);
+          Exit;
+        End;
+        Dummy := SubLex(S, C0, J - 1, SrvLang, ST_NORMAL);
+        SetC(J, J + 1, C_ASPD);
+        A := J + 2;
+      End
+      Else Inc(A);
+    End;
+  End;
+
+  { accolades du C# a partir de K (profondeur D) ; rend la position de
+    l'accolade qui ramene D a 0, 0 si le bloc continue }
+  Function BraceEnd(K : LongInt; Var D : LongInt) : LongInt;
+  Var Q : Char;
+  Begin
+    BraceEnd := 0;
+    While K <= N Do
+    Begin
+      If (S[K] = '"') Or (S[K] = '''') Then
+      Begin
+        Q := S[K];
+        Inc(K);
+        While (K <= N) And (S[K] <> Q) Do
+        Begin
+          If S[K] = '\' Then Inc(K);
+          Inc(K);
+        End;
+      End
+      Else If (S[K] = '/') And (K < N) And (S[K + 1] = '/') Then Exit
+      Else If S[K] = '{' Then Inc(D)
+      Else If S[K] = '}' Then
+      Begin
+        Dec(D);
+        If D = 0 Then
+        Begin
+          BraceEnd := K;
+          Exit;
+        End;
+      End;
+      Inc(K);
+    End;
+  End;
+
+  { bloc de C# de Razor : accolade ouvrante deja passee, code en K }
+  Procedure RazorBlock(K0 : LongInt);
+  Var J, D : LongInt;
+  Begin
+    D := 1;
+    J := BraceEnd(K0, D);
+    If J = 0 Then
+    Begin
+      Inner := SubLex(S, K0, N, LG_CS, ST_NORMAL);
+      M := HM_SRV; Ret := MinI(D, 3);
+      K := N + 1;
+      Exit;
+    End;
+    Dummy := SubLex(S, K0, J - 1, LG_CS, ST_NORMAL);
+    SetC(J, J, C_ASPD);
+    K := J + 1;
+  End;
+
+  { Razor : "@" en K }
+  Procedure RazorAt;
+  Var J, D, E : LongInt; W : String;
+  Begin
+    If ((K > 1) And IsIdCh(S[K - 1])) Or (K = N) Then
+    Begin
+      { adresse de courriel, @ en fin de ligne }
+      Inc(K);
+      Exit;
+    End;
+    If S[K + 1] = '@' Then
+    Begin
+      K := K + 2;
+      Exit;
+    End;
+    If S[K + 1] = '*' Then
+    Begin
+      J := PosFrom('*@', S, K + 2);
+      If J = 0 Then
+      Begin
+        SetC(K, N, C_CMT);
+        M := HM_SRVCMT; Inner := 0; Ret := 0;
+        K := N + 1;
+        Exit;
+      End;
+      SetC(K, J + 1, C_CMT);
+      K := J + 2;
+      Exit;
+    End;
+    If S[K + 1] = '{' Then
+    Begin
+      SetC(K, K + 1, C_ASPD);
+      RazorBlock(K + 2);
+      Exit;
+    End;
+    If S[K + 1] = '(' Then
+    Begin
+      SetC(K, K, C_ASPD);
+      D := 0;
+      J := K + 1;
+      While J <= N Do
+      Begin
+        If S[J] = '(' Then Inc(D)
+        Else If S[J] = ')' Then
+        Begin
+          Dec(D);
+          If D = 0 Then Break;
+        End;
+        Inc(J);
+      End;
+      If J > N Then J := N;
+      Dummy := SubLex(S, K + 1, J, LG_CS, ST_NORMAL);
+      K := J + 1;
+      Exit;
+    End;
+    If Not IsLetter(S[K + 1]) Then
+    Begin
+      Inc(K);
+      Exit;
+    End;
+    J := K + 1;
+    While (J <= N) And IsIdCh(S[J]) Do Inc(J);
+    W := ' ' + Copy(S, K + 1, J - K - 1) + ' ';
+    SetC(K, K, C_ASPD);
+    If (W = ' code ') Or (W = ' functions ') Then
+    Begin
+      SetC(K + 1, J - 1, C_KW);
+      E := PosFrom('{', S, J);
+      If E = 0 Then
+      Begin
+        K := J;
+        Exit;
+      End;
+      RazorBlock(E + 1);
+      Exit;
+    End;
+    If Pos(W, RZK) > 0 Then
+    Begin
+      { @if (...), @foreach, @using, @model... : C# jusqu'a l'accolade ouvrante }
+      E := PosFrom('{', S, J);
+      If E = 0 Then E := N;
+      Dummy := SubLex(S, K + 1, E, LG_CS, ST_NORMAL);
+      SetC(K + 1, J - 1, C_KW);
+      K := E + 1;
+      Exit;
+    End;
+    { expression implicite : a.b(c)[d] }
+    While J <= N Do
+    Begin
+      If (S[J] = '.') And (J < N) And IsLetter(S[J + 1]) Then
+      Begin
+        Inc(J);
+        While (J <= N) And IsIdCh(S[J]) Do Inc(J);
+      End
+      Else If (S[J] = '(') Or (S[J] = '[') Then
+      Begin
+        D := 0;
+        While J <= N Do
+        Begin
+          If S[J] In ['(', '['] Then Inc(D)
+          Else If S[J] In [')', ']'] Then
+          Begin
+            Dec(D);
+            If D = 0 Then Break;
+          End;
+          Inc(J);
+        End;
+        Inc(J);
+      End
+      Else Break;
+    End;
+    If J > N + 1 Then J := N + 1;
+    Dummy := SubLex(S, K + 1, J - 1, LG_CS, ST_NORMAL);
+    K := J;
+  End;
+
+Begin
+  N := Length(S);
+  M := St And 7;
+  Inner := (St Shr 3) And 7;
+  Ret := (St Shr 6) And 3;
+  AttrU := '';
+  AfterEq := False;
+  U := UpStr(S);
+  K := 1;
+  While K <= N Do
+    Case M Of
+      HM_CMT :
+        Begin
+          J := PosFrom('-->', S, K);
+          If J = 0 Then
+          Begin
+            SetC(K, N, C_CMT);
+            K := N + 1;
+          End
+          Else
+          Begin
+            SetC(K, J + 2, C_CMT);
+            K := J + 3;
+            M := HM_TEXT; Inner := 0; Ret := 0;
+          End;
+        End;
+      HM_SRVCMT :
+        Begin
+          If LexLang = LG_RAZOR Then Cl := '*@' Else Cl := '--%>';
+          J := PosFrom(Cl, S, K);
+          If J = 0 Then
+          Begin
+            SetC(K, N, C_CMT);
+            K := N + 1;
+          End
+          Else
+          Begin
+            SetC(K, J + Length(Cl) - 1, C_CMT);
+            K := J + Length(Cl);
+            GoRet;
+          End;
+        End;
+      HM_SRV :
+        Begin
+          If LexLang = LG_RAZOR Then
+          Begin
+            P := Ret;
+            If P < 1 Then P := 1;
+            J := BraceEnd(K, P);
+            If J = 0 Then
+            Begin
+              Inner := SubLex(S, K, N, LG_CS, Inner);
+              Ret := MinI(P, 3);
+              K := N + 1;
+            End
+            Else
+            Begin
+              Dummy := SubLex(S, K, J - 1, LG_CS, Inner);
+              SetC(J, J, C_ASPD);
+              K := J + 1;
+              M := HM_TEXT; Inner := 0; Ret := 0;
+            End;
+          End
+          Else If Inner = 7 Then
+          Begin
+            J := DirAttrs(K, False);
+            If J = 0 Then K := N + 1
+            Else
+            Begin
+              K := J;
+              GoRet;
+            End;
+          End
+          Else
+          Begin
+            J := PosFrom('%>', S, K);
+            If J = 0 Then
+            Begin
+              Inner := SubLex(S, K, N, SrvLang, Inner);
+              K := N + 1;
+            End
+            Else
+            Begin
+              Dummy := SubLex(S, K, J - 1, SrvLang, Inner);
+              SetC(J, J + 1, C_ASPD);
+              K := J + 2;
+              GoRet;
+            End;
+          End;
+        End;
+      HM_SCRIPT, HM_STYLE :
+        Begin
+          If M = HM_SCRIPT Then
+          Begin
+            E := PosFrom('</SCRIPT', U, K);
+            If Ret = 3 Then Kind := LG_CS Else Kind := LG_JS;
+          End
+          Else
+          Begin
+            E := PosFrom('</STYLE', U, K);
+            Kind := LG_CSS;
+          End;
+          If Ret = 3 Then P := 0 Else P := SrvFind(K);
+          If (P > 0) And ((E = 0) Or (P < E)) Then
+          Begin
+            Dummy := SubLex(S, K, P - 1, Kind, Inner);
+            K := P;
+            If M = HM_SCRIPT Then OpenSrv(1) Else OpenSrv(2);
+          End
+          Else If E = 0 Then
+          Begin
+            Inner := SubLex(S, K, N, Kind, Inner);
+            K := N + 1;
+          End
+          Else
+          Begin
+            Dummy := SubLex(S, K, E - 1, Kind, Inner);
+            K := E;
+            M := HM_TEXT; Inner := 0; Ret := 0;
+          End;
+        End;
+      HM_ATTV :
+        Begin
+          If (Inner And 1) = 1 Then Q := '''' Else Q := '"';
+          Kind := (Inner Shr 1) And 3;
+          J := ValEnd(K, Q);
+          If J = 0 Then
+          Begin
+            ColorVal(K, N, Kind);
+            K := N + 1;
+          End
+          Else
+          Begin
+            ColorVal(K, J - 1, Kind);
+            SetC(J, J, C_HVAL);
+            K := J + 1;
+            M := HM_TAG; Inner := 0;
+            AttrU := ''; AfterEq := False;
+          End;
+        End;
+      HM_TAG :
+        Begin
+          Q := S[K];
+          If SrvAt(K) Then OpenSrv(3)
+          Else If Q = '>' Then
+          Begin
+            SetC(K, K, C_HTMD);
+            Inc(K);
+            Inner := 0;
+            Case Ret Of
+              1 : Begin M := HM_SCRIPT; Ret := 0; End;
+              2 : Begin M := HM_STYLE; Ret := 0; End;
+              3 : M := HM_SCRIPT;
+            Else M := HM_TEXT;
+            End;
+          End
+          Else If ((Q = '/') Or (Q = '?')) And (K < N) And (S[K + 1] = '>') Then
+          Begin
+            SetC(K, K + 1, C_HTMD);
+            K := K + 2;
+            M := HM_TEXT; Inner := 0; Ret := 0;
+          End
+          Else If (Q = '"') Or (Q = '''') Then
+          Begin
+            Kind := ValKind(AttrU);
+            SetC(K, K, C_HVAL);
+            J := ValEnd(K + 1, Q);
+            If J = 0 Then
+            Begin
+              ColorVal(K + 1, N, Kind);
+              M := HM_ATTV;
+              Inner := Kind * 2;
+              If Q = '''' Then Inc(Inner);
+              K := N + 1;
+            End
+            Else
+            Begin
+              ColorVal(K + 1, J - 1, Kind);
+              SetC(J, J, C_HVAL);
+              If (AttrU = 'RUNAT') And (Ret = 1) And (LexLang = LG_ASPX) And
+                 (UpStr(Copy(S, K + 1, J - K - 1)) = 'SERVER') Then Ret := 3;
+              K := J + 1;
+              AfterEq := False;
+            End;
+          End
+          Else If (Q = '/') Or (Q = '=') Or (Q = '?') Then
+          Begin
+            SetC(K, K, C_HTMD);
+            AfterEq := Q = '=';
+            Inc(K);
+          End
+          Else If (Q = ' ') Or (Q = #9) Then Inc(K)
+          Else If AfterEq Then
+          Begin
+            { valeur sans guillemets : MaxLength=5 }
+            J := K;
+            While (J <= N) And Not (S[J] In [' ', #9, '>']) Do Inc(J);
+            SetC(K, J - 1, C_HVAL);
+            K := J;
+            AfterEq := False;
+          End
+          Else
+          Begin
+            J := K;
+            While (J <= N) And Not (S[J] In [' ', #9, '>', '=', '/', '"', '''', '<']) Do Inc(J);
+            If J = K Then J := K + 1;
+            SetC(K, J - 1, C_ATTR);
+            AttrU := UpStr(Copy(S, K, J - K));
+            K := J;
+          End;
+        End;
+    Else
+      { HM_TEXT }
+      Begin
+        If (S[K] = '<') And (Copy(S, K, 4) = '<!--') Then
+        Begin
+          J := PosFrom('-->', S, K + 4);
+          If J = 0 Then
+          Begin
+            SetC(K, N, C_CMT);
+            M := HM_CMT;
+            K := N + 1;
+          End
+          Else
+          Begin
+            SetC(K, J + 2, C_CMT);
+            K := J + 3;
+          End;
+        End
+        Else If SrvAt(K) Then OpenSrv(0)
+        Else If (S[K] = '@') And (LexLang = LG_RAZOR) Then RazorAt
+        Else If (S[K] = '<') And (K < N) And (IsLetter(S[K + 1]) Or (S[K + 1] In ['/', '!', '?'])) Then
+        Begin
+          SetC(K, K, C_HTMD);
+          J := K + 1;
+          If S[J] In ['/', '!', '?'] Then
+          Begin
+            SetC(J, J, C_HTMD);
+            Inc(J);
+          End;
+          E := J;
+          While (J <= N) And (IsIdCh(S[J]) Or (S[J] In [':', '-', '.'])) Do Inc(J);
+          SetC(E, J - 1, C_HTAG);
+          NameU := Copy(U, E, J - E);
+          Ret := 0;
+          If S[K + 1] <> '/' Then
+          Begin
+            If NameU = 'SCRIPT' Then Ret := 1
+            Else If NameU = 'STYLE' Then Ret := 2;
+          End;
+          M := HM_TAG; Inner := 0;
+          AttrU := ''; AfterEq := False;
+          K := J;
+        End
+        Else If S[K] = '&' Then
+        Begin
+          J := PosFrom(';', S, K);
+          If (J > K + 1) And (J - K < 10) Then
+          Begin
+            SetC(K, J, C_ENT);
+            K := J + 1;
+          End
+          Else Inc(K);
+        End
+        Else Inc(K);
+      End;
+    End;
+  LexHtml := HState(M, Inner, Ret);
+End;
+
 Function LexLine(Const S : String; St : LongInt; Paint : Boolean) : LongInt;
 Var K, N : LongInt;
 Begin
   LexPaint := Paint;
+  LexBase := 0;
   N := Length(S);
   If Paint Then For K := 1 To N Do Col[K] := C_TEXT;
   Case LexLang Of
-    LG_CS, LG_CPP : LexLine := LexCs(S, St);
+    LG_CS, LG_CPP, LG_JS : LexLine := LexCs(S, St);
+    LG_HTML, LG_ASPX, LG_ASP, LG_RAZOR : LexLine := LexHtml(S, St);
+    LG_CSS : LexLine := LexCss(S, St);
+    LG_VBS : LexLine := LexVbs(S);
     LG_XML : LexLine := LexXml(S, St);
     LG_JSON : LexLine := LexJson(S);
     LG_MD : LexLine := LexMd(S, St);
@@ -5975,6 +6915,14 @@ Begin
   Else If (E = '.MD') Or (E = '.MARKDOWN') Then LangOf := LG_MD
   Else If E = '.SLN' Then LangOf := LG_SLN
   Else If (E = '.DIFF') Or (E = '.PATCH') Then LangOf := LG_DIFF
+  Else If (E = '.HTM') Or (E = '.HTML') Or (E = '.XHTML') Or (E = '.XHT') Or (E = '.SHTML') Then LangOf := LG_HTML
+  Else If (E = '.ASPX') Or (E = '.ASCX') Or (E = '.MASTER') Or (E = '.MAS') Or (E = '.ASMX') Or (E = '.ASHX') Or
+          (E = '.ASAX') Or (E = '.ASC') Then LangOf := LG_ASPX
+  Else If E = '.ASP' Then LangOf := LG_ASP
+  Else If (E = '.CSHTML') Or (E = '.CSH') Or (E = '.RAZOR') Or (E = '.RAZ') Then LangOf := LG_RAZOR
+  Else If E = '.CSS' Then LangOf := LG_CSS
+  Else If (E = '.JS') Or (E = '.MJS') Or (E = '.CJS') Or (E = '.JSX') Then LangOf := LG_JS
+  Else If E = '.VBS' Then LangOf := LG_VBS
   Else LangOf := LG_TEXT;
 End;
 
@@ -5989,6 +6937,13 @@ Begin
     LG_DIFF : LangName := 'Diff';
     LG_LOG : LangName := 'Historique';
     LG_SLN : LangName := 'Solution';
+    LG_HTML : LangName := 'HTML';
+    LG_CSS : LangName := 'CSS';
+    LG_JS : LangName := 'JavaScript';
+    LG_ASPX : LangName := 'ASP.NET';
+    LG_ASP : LangName := 'ASP';
+    LG_RAZOR : LangName := 'Razor';
+    LG_VBS : LangName := 'VBScript';
   Else LangName := 'Texte';
   End;
 End;
@@ -6040,6 +6995,21 @@ Begin
   LexLang := L;
   If LexLine(S, ST_NORMAL, True) = 0 Then ;
   TCol := Col[K];
+End;
+
+{ couleur du caractere K de S commence dans l'etat St }
+Function TColS(L : LongInt; S : String; St, K : LongInt) : LongInt;
+Begin
+  LexLang := L;
+  If LexLine(S, St, True) = 0 Then ;
+  TColS := Col[K];
+End;
+
+{ etat de fin de la ligne S commencee dans l'etat St }
+Function TSt(L : LongInt; S : String; St : LongInt) : LongInt;
+Begin
+  LexLang := L;
+  TSt := LexLine(S, St, False);
 End;
 
 { indice du projet de ce nom }
@@ -6548,6 +7518,80 @@ Begin
   TEqI(TCol(LG_DIFF, '-ligne', 2), C_DEL, 'diff : retrait');
   TEqI(TCol(LG_SLN, 'Project("{X}") = "A"', 1), C_KW, 'solution : Project');
   TEqI(LangOf('BONJOUR.CSP'), LG_XML, 'langage d''un .CSP (nom 8.3)');
+  { pages Web (demande 322) }
+  TEqI(LangOf('admin.aspx'), LG_ASPX, 'langage d''un .aspx');
+  TEqI(LangOf('INDEX.HTM'), LG_HTML, 'langage d''un .HTM');
+  TEqI(LangOf('admin.css'), LG_CSS, 'langage d''un .css');
+  TEqI(LangOf('site.js'), LG_JS, 'langage d''un .js');
+  TEqI(LangOf('default.asp'), LG_ASP, 'langage d''un .asp');
+  TEqI(LangOf('Index.cshtml'), LG_RAZOR, 'langage d''un .cshtml');
+  TEq(LangName(LG_ASPX), 'ASP.NET', 'nom du langage ASP.NET (barre d''etat)');
+  TEqI(TCol(LG_HTML, '<div class="a">x &amp; y</div>', 1), C_HTMD, 'HTML : <');
+  TEqI(TCol(LG_HTML, '<div class="a">x &amp; y</div>', 2), C_HTAG, 'HTML : element');
+  TEqI(TCol(LG_HTML, '<div class="a">x &amp; y</div>', 6), C_ATTR, 'HTML : attribut');
+  TEqI(TCol(LG_HTML, '<div class="a">x &amp; y</div>', 13), C_HVAL, 'HTML : valeur');
+  TEqI(TCol(LG_HTML, '<div class="a">x &amp; y</div>', 16), C_TEXT, 'HTML : texte');
+  TEqI(TCol(LG_HTML, '<div class="a">x &amp; y</div>', 18), C_ENT, 'HTML : entite');
+  TEqI(TCol(LG_HTML, '<!DOCTYPE html>', 3), C_HTAG, 'HTML : DOCTYPE');
+  TEqI(TSt(LG_HTML, '<!-- debut', 0), HM_CMT, 'HTML : commentaire sur plusieurs lignes');
+  TEqI(TColS(LG_HTML, 'fin --> <b>', HM_CMT, 1), C_CMT, 'HTML : fin du commentaire');
+  TEqI(TColS(LG_HTML, 'fin --> <b>', HM_CMT, 9), C_HTMD, 'HTML : balise apres le commentaire');
+  TEqI(TCol(LG_HTML, '<div style="float: left">', 13), C_ATTR, 'HTML : style=, propriete CSS');
+  TEqI(TCol(LG_HTML, '<div style="float: left">', 20), C_HVAL, 'HTML : style=, valeur CSS');
+  TEqI(TCol(LG_HTML, '<a onclick="return false;">', 13), C_KW, 'HTML : onclick=, JavaScript');
+  TEqI(TSt(LG_HTML, '<script type="text/javascript">', 0), HM_SCRIPT, 'HTML : bloc <script>');
+  TEqI(TColS(LG_HTML, 'var x = "a"; // c', HM_SCRIPT, 1), C_KW, 'HTML : <script>, mot-clef');
+  TEqI(TColS(LG_HTML, 'var x = "a"; // c', HM_SCRIPT, 9), C_STR, 'HTML : <script>, chaine');
+  TEqI(TColS(LG_HTML, 'var x = "a"; // c', HM_SCRIPT, 14), C_CMT, 'HTML : <script>, commentaire');
+  TEqI(TSt(LG_HTML, '/* debut', HM_SCRIPT), HState(HM_SCRIPT, ST_CMT, 0), 'HTML : /* */ dans <script>');
+  TEqI(TSt(LG_HTML, 'x(); </script>', HM_SCRIPT), HM_TEXT, 'HTML : fin de <script>');
+  TEqI(TColS(LG_HTML, '</script>', HM_SCRIPT, 3), C_HTAG, 'HTML : </script>');
+  TEqI(TSt(LG_HTML, '<style>', 0), HM_STYLE, 'HTML : bloc <style>');
+  TEqI(TColS(LG_HTML, 'body { color: red; }', HM_STYLE, 1), C_SEL, 'HTML : <style>, selecteur');
+  TEqI(TColS(LG_HTML, 'body { color: red; }', HM_STYLE, 8), C_ATTR, 'HTML : <style>, propriete');
+  TEqI(TColS(LG_HTML, 'body { color: red; }', HM_STYLE, 15), C_HVAL, 'HTML : <style>, valeur');
+  TEqI(TSt(LG_HTML, '<input type="text"', 0), HM_TAG, 'HTML : balise sur plusieurs lignes');
+  TEqI(TColS(LG_HTML, '  value="a" />', HM_TAG, 3), C_ATTR, 'HTML : attribut sur la ligne suivante');
+  TEqI(TCol(LG_ASPX, '<%@ Page Language="C#" %>', 1), C_ASPD, 'ASP.NET : <%@');
+  TEqI(TCol(LG_ASPX, '<%@ Page Language="C#" %>', 5), C_HTAG, 'ASP.NET : directive');
+  TEqI(TCol(LG_ASPX, '<%@ Page Language="C#" %>', 10), C_ATTR, 'ASP.NET : attribut de la directive');
+  TEqI(TCol(LG_ASPX, '<%@ Page Language="C#" %>', 19), C_HVAL, 'ASP.NET : valeur de la directive');
+  TEqI(TCol(LG_ASPX, '<%@ Page Language="C#" %>', 24), C_ASPD, 'ASP.NET : %>');
+  TEqI(TCol(LG_ASPX, '<%= DateTime.Now %>', 3), C_ASPD, 'ASP.NET : <%=');
+  TEqI(TCol(LG_ASPX, '<%= DateTime.Now %>', 5), C_TYPE, 'ASP.NET : C# dans <%= %>');
+  TEqI(TCol(LG_ASPX, '<asp:Label Text=''<%# Eval("Nom") %>'' />', 2), C_HTAG, 'ASP.NET : <asp:Label>');
+  TEqI(TCol(LG_ASPX, '<asp:Label Text=''<%# Eval("Nom") %>'' />', 18), C_ASPD, 'ASP.NET : <%# dans un attribut');
+  TEqI(TCol(LG_ASPX, '<asp:Label Text=''<%# Eval("Nom") %>'' />', 27), C_STR, 'ASP.NET : chaine C# dans un attribut');
+  TEqI(TCol(LG_ASPX, '<%-- note --%>', 6), C_CMT, 'ASP.NET : commentaire serveur');
+  TEqI(TSt(LG_ASPX, '<% if (x) {', 0), HM_SRV, 'ASP.NET : bloc <% %> sur plusieurs lignes');
+  TEqI(TColS(LG_ASPX, '} %> <p>', HM_SRV, 3), C_ASPD, 'ASP.NET : fin du bloc');
+  TEqI(TColS(LG_ASPX, '} %> <p>', HM_SRV, 6), C_HTMD, 'ASP.NET : HTML apres le bloc');
+  TEqI(TSt(LG_ASPX, '<script runat="server">', 0), HState(HM_SCRIPT, 0, 3), 'ASP.NET : <script runat="server">');
+  TEqI(TColS(LG_ASPX, 'string s;', HState(HM_SCRIPT, 0, 3), 1), C_TYPE, 'ASP.NET : C# du script serveur');
+  TEqI(TColS(LG_ASPX, 'var id = ''<%= x.ClientID %>'';', HM_SCRIPT, 11), C_ASPD, 'ASP.NET : <%= dans du JavaScript');
+  TEqI(TCol(LG_ASP, '<% Response.Write "x" %>', 4), C_TYPE, 'ASP : VBScript');
+  TEqI(TCol(LG_ASP, '<% Response.Write "x" %>', 19), C_STR, 'ASP : chaine VBScript');
+  TEqI(TCol(LG_VBS, 'Dim a '' note', 1), C_KW, 'VBScript : mot-clef');
+  TEqI(TCol(LG_VBS, 'Dim a '' note', 7), C_CMT, 'VBScript : commentaire');
+  TEqI(TCol(LG_CSS, '#menu a:hover { color: #fff !important; }', 8), C_SEL, 'CSS : selecteur');
+  TEqI(TCol(LG_CSS, '#menu a:hover { color: #fff !important; }', 18), C_ATTR, 'CSS : propriete');
+  TEqI(TCol(LG_CSS, '#menu a:hover { color: #fff !important; }', 25), C_HVAL, 'CSS : valeur');
+  TEqI(TCol(LG_CSS, '#menu a:hover { color: #fff !important; }', 30), C_KW, 'CSS : !important');
+  TEqI(TCol(LG_CSS, '@media screen {', 1), C_KW, 'CSS : @media');
+  TEqI(TSt(LG_CSS, '@media screen {', 0), 2, 'CSS : profondeur des accolades');
+  TEqI(TColS(LG_CSS, '  p { margin: 0 }', 2, 3), C_SEL, 'CSS : selecteur dans @media');
+  TEqI(TSt(LG_CSS, '/* debut', 0), 1, 'CSS : commentaire sur plusieurs lignes');
+  TEqI(TCol(LG_JS, 'let s = ''a'' + `b${x}`;', 1), C_KW, 'JavaScript : mot-clef');
+  TEqI(TCol(LG_JS, 'let s = ''a'' + `b${x}`;', 10), C_STR, 'JavaScript : chaine ''...''');
+  TEqI(TCol(LG_JS, 'let s = ''a'' + `b${x}`;', 17), C_HOLE, 'JavaScript : ${ } d''un gabarit');
+  TEqI(TCol(LG_JS, 'let s = ''a'' + `b${x}`;', 21), C_STR, 'JavaScript : fin du gabarit');
+  TEqI(TCol(LG_JS, 'document.getElementById("x");', 1), C_TYPE, 'JavaScript : document');
+  TEqI(TCol(LG_RAZOR, '<p>@Model.Name</p>', 4), C_ASPD, 'Razor : @');
+  TEqI(TCol(LG_RAZOR, '<p>@Model.Name</p>', 15), C_HTMD, 'Razor : HTML apres l''expression');
+  TEqI(TCol(LG_RAZOR, 'a@b.com', 2), C_TEXT, 'Razor : adresse de courriel');
+  TEqI(TCol(LG_RAZOR, '@* note *@', 4), C_CMT, 'Razor : commentaire');
+  TEqI(TSt(LG_RAZOR, '@{', 0), HState(HM_SRV, 0, 1), 'Razor : bloc @{ sur plusieurs lignes');
+  TEqI(TColS(LG_RAZOR, '  var x = 1; }', HState(HM_SRV, 0, 1), 14), C_ASPD, 'Razor : fin du bloc');
 
   Log('');
   Log('DEVENV /TEST : ' + IStr(TestOk + TestBad) + ' essais, ' + IStr(TestBad) + ' echec(s)');
@@ -7630,6 +8674,7 @@ Begin
   Else If (E = '.VCXPROJ') Or (E = '.VCX') Then FileIcon := IC_CPPPROJ
   Else If LangOf(N) = LG_XML Then FileIcon := IC_XML
   Else If E = '.JSON' Then FileIcon := IC_XML
+  Else If LangOf(N) In [LG_HTML, LG_ASPX, LG_ASP, LG_RAZOR, LG_CSS, LG_JS] Then FileIcon := IC_XML
   Else FileIcon := IC_TXT;
 End;
 
@@ -8976,7 +10021,7 @@ Var S, Op, Cl : String; L, C, D, Dir, N, K, Lim : LongInt; Ch, A, B : Char;
 Begin
   MatchW := -1;
   If (W < 0) Or HasSel(W) Then Exit;
-  If (Wins[W].Lang <> LG_CS) And (Wins[W].Lang <> LG_CPP) And (Wins[W].Lang <> LG_JSON) Then Exit;
+  If Not (Wins[W].Lang In [LG_CS, LG_CPP, LG_JSON, LG_JS, LG_CSS]) Then Exit;
   Op := '([{'; Cl := ')]}';
   L := Wins[W].CY;
   S := GetLine(W, L);
@@ -9101,6 +10146,7 @@ Begin
       Else
       Begin
         Fg := Col[K]; Bg := CLR_WHITE;
+        If Fg = C_ASPD Then Begin Fg := CLR_BLACK; Bg := CLR_YELLOW; End;
         If (MatchW = W) And (((I = MatchL1) And (K - 1 = MatchC1)) Or ((I = MatchL2) And (K - 1 = MatchC2))) Then
           Bg := CLR_PALEGRAY;
       End;
@@ -10232,6 +11278,15 @@ Begin
   Bevel(Hps, X, Y + 3, R, CH - 2, False);
   TextAt(Hps, X + 4, Y + 4, R, S, CLR_BLACK, CLR_PALEGRAY);
   R := X - 3;
+  { langage du document (demande 322) }
+  If W >= 0 Then
+  Begin
+    S := LangName(Wins[W].Lang);
+    X := R - 10 * CHW - 8;
+    Bevel(Hps, X, Y + 3, R, CH - 2, False);
+    TextAt(Hps, X + 4, Y + 4, R, S, CLR_BLACK, CLR_PALEGRAY);
+    R := X - 3;
+  End;
   { progression de la generation }
   S := ProgText;
   If S <> '' Then
@@ -10423,7 +11478,8 @@ End;
 
 Function BraceLang(W : LongInt) : Boolean;
 Begin
-  BraceLang := (Wins[W].Lang = LG_CS) Or (Wins[W].Lang = LG_CPP) Or (Wins[W].Lang = LG_JSON);
+  BraceLang := (Wins[W].Lang = LG_CS) Or (Wins[W].Lang = LG_CPP) Or (Wins[W].Lang = LG_JSON) Or
+               (Wins[W].Lang = LG_JS) Or (Wins[W].Lang = LG_CSS);
 End;
 
 Procedure TypeChar(W : LongInt; C : Char);
@@ -10615,7 +11671,11 @@ Procedure CmtMarks(W : LongInt; Var A, B : String);
 Begin
   B := '';
   Case Wins[W].Lang Of
-    LG_XML, LG_MD : Begin A := '<!--'; B := '-->'; End;
+    LG_XML, LG_MD, LG_HTML : Begin A := '<!--'; B := '-->'; End;
+    LG_ASPX, LG_ASP : Begin A := '<%--'; B := '--%>'; End;
+    LG_RAZOR : Begin A := '@*'; B := '*@'; End;
+    LG_CSS : Begin A := '/*'; B := '*/'; End;
+    LG_VBS : A := '''';
     LG_SLN : A := '#';
   Else A := '//';
   End;
@@ -11202,6 +12262,27 @@ Procedure GitRefresh; Forward;
 Procedure ReloadSolution; Forward;
 Procedure SaveAsDlg(W : LongInt); Forward;
 
+{ langage d'apres le contenu quand l'extension est ambigue : sur le CD
+  (noms 8.3), ADMIN.ASPX devient ADMIN.ASP ; une page ASP.NET (directive
+  <%@ Page/Control/Master, Language="C#", runat="server") est alors
+  coloree en ASP.NET et non en ASP classique }
+Procedure SniffLang(W : LongInt);
+Var K : LongInt; T : String;
+Begin
+  If Wins[W].Lang = LG_ASP Then
+    For K := 0 To MinI(Wins[W].NLines, 40) - 1 Do
+    Begin
+      T := UpStr(GetLine(W, K));
+      If (Pos('LANGUAGE="C#"', T) > 0) Or (Pos('RUNAT="SERVER"', T) > 0) Or (Pos('<%@ PAGE', T) > 0) Or
+         (Pos('<%@ CONTROL', T) > 0) Or (Pos('<%@ MASTER', T) > 0) Then
+      Begin
+        Wins[W].Lang := LG_ASPX;
+        Wins[W].StValid := 0;
+        Exit;
+      End;
+    End;
+End;
+
 Function OpenDoc(N : String; Quiet : Boolean) : LongInt;
 Var W, C, Sz : LongInt;
 Begin
@@ -11235,6 +12316,7 @@ Begin
     Exit;
   End;
   Wins[W].FileName := N;
+  SniffLang(W);
   Activate(W);
   StatusMsg := NameOf(N) + ' : ' + NStr(Wins[W].NLines) + ' lignes';
   If Wins[W].ReadOnly Then
