@@ -37,6 +37,44 @@
    - Non pris en charge : PDF chiffrés, maillages de dégradé (types 4 à 7)
    - Annuler / Rétablir
 
+  ACROBAT /BENCH [fichier.pdf ...] : mesures sans fenetre (ouverture,
+  rendu de toutes les pages, recherche, exportation du texte,
+  enregistrements incremental et complet, relecture) ; temps et empreinte
+  de chaque etape sur COM1.
+
+  Optimisations d'OS2PC (demande 331)
+  -----------------------------------
+  La directive $OPTIMIZATION REGVAR,PEEPHOLE : OS2PC garde dans ESI, EDI
+  et EBX les variables locales les plus utilisees ; Register sur 56
+  petites routines appelees souvent (WrB, WrW, WrL, Plot, FillSpan,
+  PutPixel, GetPixel, IMin, IMax, IAbs, ObjP, PgP, ImgP, RGBOf, ScrCol,
+  CharW, MXp, MYp, SB, IsWs, IsDelim, HexVal, GetBits, JDClamp, JDMin,
+  JDMax, JxClamp8...) : leurs parametres passent par EAX, EDX et ECX.
+  Algorithmes, a resultat identique (memes calculs dans le meme ordre) :
+   - VGlyph (contours des lettres) ne calcule plus la distance de chaque
+     point de la boite d'un segment : seuls les points du rectangle
+     oriente autour du segment (elargi de 0.001 point) sont essayes, et
+     les termes qui ne dependent que de la colonne ou de la ligne sont
+     calcules une fois (tables CXa et KXa) ;
+   - JPEG : un bit lu par JDBit, coefficients et lignes nuls sautes dans
+     la DCT inverse (listes des termes non nuls), conversion YCbCr ->
+     RGB par tables (JDTabR, JDTabG, JDTabB), JDCompose calcule les
+     colonnes et les lignes d'interpolation une fois et echantillonne une
+     ligne entiere a la fois ; Downsample lit directement le point d'une
+     image qui n'est pas moyennee ; DrawImageData calcule la colonne de
+     l'image une fois par colonne de l'ecran (page sans rotation) ;
+   - HSpan remplit une ligne d'un FillChar.
+  Corrige : DeflateBuf (enregistrement complet compresse) gardait ses
+  tables Head et Prev (256 Ko) dans la pile, plus grande que la pile de
+  256 Ko d'un programme : la fin des variables globales etait ecrasee et
+  l'enregistrement complet s'arretait (exception 06). Les tables sont
+  maintenant prises dans le tas.
+  Dans QEMU (-icount shift=1, temps de l'invite), ACROBAT /BENCH :
+  LETTRE.PDF 1460 -> 800 ms ; un manuel de 28 pages (2751 objets)
+  32990 -> 18570 ms ; un document de 9 pages 16550 -> 9520 ms ; 4 photos
+  JPEG de 1024 x 768 80620 -> 29520 ms (ouverture 23710 -> 8440 ms) ;
+  toutes les empreintes sont identiques avant et apres. ACROBAT.EXE
+  passe de 904192 a 763904 octets.
   Tout le code est contenu dans ce seul fichier (aucun $I, aucune unité
   externe autre que DOS, Crt et le module graphique).
 }
@@ -52,6 +90,10 @@ Program ACROBAT;
 {$ELSE}
  {$R-,Q-,S-}
  {$M 32768,0,655360}
+{$ENDIF}
+{$IFDEF OS2PC}
+{ demande 331 : variables en registres (ESI, EDI, EBX) et lucarne d'OS2PC }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 {$ENDIF}
 
 
@@ -366,7 +408,7 @@ Var
  ReturnNilIfGrowHeapFails : Boolean;
 
 { decalage arithmetique a droite (intrinseques de Free Pascal) }
-Function SarLongInt(V: LongInt; N: Byte): LongInt;
+Function SarLongInt(V: LongInt; N: Byte): LongInt; Register;
 Begin
  If V >= 0 Then SarLongInt := V Shr N
  Else SarLongInt := Not ((Not V) Shr N);
@@ -667,10 +709,11 @@ Var
  CmdH, CmdT : LongInt;
  MBtn, MLatch : LongInt;
  MenuUp, MenuStale, WasActive : LongInt;
+ BenchMode : Boolean;                        { ACROBAT /BENCH : sans fenetre }
 
 { --- utilitaires --- }
 
-Procedure WrB(A, V : LongInt);
+Procedure WrB(A, V : LongInt); Register;
 Type PByte1 = ^Byte;
 Var Q : PByte1;
 Begin
@@ -678,13 +721,13 @@ Begin
  Q^ := V;
 End;
 
-Procedure WrW(A, V : LongInt);
+Procedure WrW(A, V : LongInt); Register;
 Begin
  WrB(A, V And 255);
  WrB(A + 1, (V Shr 8) And 255);
 End;
 
-Procedure WrL(A, V : LongInt);
+Procedure WrL(A, V : LongInt); Register;
 Begin
  WrW(A, V And $FFFF);
  WrW(A + 2, (V Shr 16) And $FFFF);
@@ -709,29 +752,29 @@ Begin
  OsZ2 := LongInt(@NameZ2);
 End;
 
-Function Lo16(V : LongInt) : LongInt;
+Function Lo16(V : LongInt) : LongInt; Register;
 Begin
  Lo16 := V And $FFFF;
 End;
 
-Function Hi16(V : LongInt) : LongInt;
+Function Hi16(V : LongInt) : LongInt; Register;
 Begin
  Hi16 := (V Shr 16) And $FFFF;
 End;
 
-Function S16(V : LongInt) : LongInt;
+Function S16(V : LongInt) : LongInt; Register;
 Begin
  V := V And $FFFF;
  If V >= $8000 Then V := V - $10000;
  S16 := V;
 End;
 
-Function Min2(A, B : LongInt) : LongInt;
+Function Min2(A, B : LongInt) : LongInt; Register;
 Begin
  If A < B Then Min2 := A Else Min2 := B;
 End;
 
-Function Max2(A, B : LongInt) : LongInt;
+Function Max2(A, B : LongInt) : LongInt; Register;
 Begin
  If A > B Then Max2 := A Else Max2 := B;
 End;
@@ -758,7 +801,7 @@ Begin
  End;
 End;
 
-Procedure Plot(X, Y, C : LongInt);
+Procedure Plot(X, Y, C : LongInt); Register;
 Var A : LongInt;
 Begin
  If (X < ClipX1) Or (Y < ClipY1) Or (X > ClipX2) Or (Y > ClipY2) Then Exit;
@@ -777,11 +820,11 @@ Begin
  If GWrite = XORPut Then
   For X := X1 To X2 Do Fb[A + X] := (Fb[A + X] Xor C) And 255
  Else
-  For X := X1 To X2 Do Fb[A + X] := C And 255;
+  FillChar(Fb[A + X1], X2 - X1 + 1, C And 255);   { demande 331 }
 End;
 
 { motif de remplissage : bit du point (X, Y) }
-Function FillBit(X, Y : LongInt) : Boolean;
+Function FillBit(X, Y : LongInt) : Boolean; Register;
 Var B : LongInt;
 Begin
  Case GFillStyle Of
@@ -803,7 +846,7 @@ Begin
 End;
 
 { ligne horizontale remplie selon le motif (bits a 0 : couleur de fond) }
-Procedure FillSpan(X1, X2, Y : LongInt);
+Procedure FillSpan(X1, X2, Y : LongInt); Register;
 Var X : LongInt;
 Begin
  If GFillStyle = SolidFill Then
@@ -820,7 +863,7 @@ End;
 { sur une page a fond blanc (PaperMode), les traits et le texte prennent
   la version foncee de leur couleur (blanc -> noir) ; les remplissages
   gardent leurs couleurs }
-Procedure SetColor(C : Integer);
+Procedure SetColor(C : Integer); Register;
 Begin
  C := C And 255;
  If PaperMode And (C > 0) And (C < 16) Then C := 16 + C;
@@ -846,7 +889,7 @@ Begin
  If Thick >= 3 Then GThick := 3 Else GThick := 1;
 End;
 
-Procedure SetFillStyle(Pattern : Integer; Color : Integer);
+Procedure SetFillStyle(Pattern : Integer; Color : Integer); Register;
 Begin
  GFillStyle := Pattern;
  GFillColor := Color And 255;
@@ -859,7 +902,7 @@ Begin
  GTextSz := Size;
 End;
 
-Procedure SetTextJustify(H, V : Integer);
+Procedure SetTextJustify(H, V : Integer); Register;
 Begin
  GJustH := H;
  GJustV := V;
@@ -929,13 +972,13 @@ Begin
  For Y := Y1 To Y2 Do FillSpan(X1, X2, Y);
 End;
 
-Procedure PutPixelA(X, Y : Integer; C : Word);
+Procedure PutPixelA(X, Y : Integer; C : Word); Register;
 Begin
  GTouch(X, Y, X, Y);
  Plot(X, Y, C);
 End;
 
-Function GetPixelA(X, Y : Integer) : Word;
+Function GetPixelA(X, Y : Integer) : Word; Register;
 Begin
  If (X < 0) Or (Y < 0) Or (X >= FbW) Or (Y >= FbH) Then GetPixelA := 0
  Else GetPixelA := Fb[(FbH - 1 - Y) * FbW + X];
@@ -1191,7 +1234,7 @@ Begin
  GraphResult := 0;
 End;
 
-Procedure SetBkColor(C : Integer);
+Procedure SetBkColor(C : Integer); Register;
 Begin
  GBk := C And 255;
 End;
@@ -1234,12 +1277,12 @@ Begin
  BarA(X1 + VOX, Y1 + VOY, X2 + VOX, Y2 + VOY);
 End;
 
-Procedure PutPixel(X, Y : Integer; C : Word);
+Procedure PutPixel(X, Y : Integer; C : Word); Register;
 Begin
  PutPixelA(X + VOX, Y + VOY, C);
 End;
 
-Function GetPixel(X, Y : Integer) : Word;
+Function GetPixel(X, Y : Integer) : Word; Register;
 Begin
  GetPixel := GetPixelA(X + VOX, Y + VOY);
 End;
@@ -1422,7 +1465,7 @@ Begin
 End;
 
 { couleur foncee (lisible sur fond blanc) d'une couleur du BGI }
-Function DocCol(C : Integer) : Integer;
+Function DocCol(C : Integer) : Integer; Register;
 Begin
  DocCol := 16 + (C And 15);
 End;
@@ -1724,6 +1767,7 @@ End;
 
 Function KeyPressed : Boolean;
 Begin
+ If BenchMode Then Begin KeyPressed := False; Exit; End;
  FlushScreen;
  PumpMessages;
  If (KeyH = KeyT) And (PendScan < 0) Then Dummy := DosSleep(1);
@@ -1999,22 +2043,22 @@ Begin
   If Layers^[I].Num = Num Then Begin LayerFind := I; Exit; End;
 End;
 
-Function IMin(A, B: LongInt): LongInt;
+Function IMin(A, B: LongInt): LongInt; Register;
 Begin
  If A < B Then IMin := A Else IMin := B;
 End;
 
-Function IMax(A, B: LongInt): LongInt;
+Function IMax(A, B: LongInt): LongInt; Register;
 Begin
  If A > B Then IMax := A Else IMax := B;
 End;
 
-Function IAbs(A: LongInt): LongInt;
+Function IAbs(A: LongInt): LongInt; Register;
 Begin
  If A < 0 Then IAbs := -A Else IAbs := A;
 End;
 
-Function C16(V: LongInt): Integer;
+Function C16(V: LongInt): Integer; Register;
 Begin
  If V < -30000 Then V := -30000;
  If V > 30000 Then V := 30000;
@@ -2137,7 +2181,7 @@ Begin
 End;
 
 { Conversion WinAnsi -> glyphe CP437 de la police 8x8 }
-Function Win2Glyph(C: Integer): Integer;
+Function Win2Glyph(C: Integer): Integer; Register;
 Begin
  Win2Glyph := C;
  If C < 128 Then Exit;
@@ -2178,7 +2222,7 @@ Begin
 End;
 
 { CP437 (clavier) -> WinAnsi (document) }
-Function Dos2Win(C: Integer): Integer;
+Function Dos2Win(C: Integer): Integer; Register;
 Var
  I: Integer;
 Begin
@@ -2309,7 +2353,7 @@ Begin
  End;
 End;
 
-Function ObjP(I: LongInt): PObjRec;
+Function ObjP(I: LongInt): PObjRec; Register;
 Var
  BNo, K: LongInt;
  B: PObjBlock;
@@ -2352,7 +2396,7 @@ Begin
 End;
 
 { Pages numérotées à partir de 1 }
-Function PgP(I: LongInt): PPageRec;
+Function PgP(I: LongInt): PPageRec; Register;
 Var
  BNo, K: LongInt;
  B: PPageBlock;
@@ -2394,7 +2438,7 @@ Begin
  End;
 End;
 
-Function PoolBlk(I: LongInt): PPoolBlock;
+Function PoolBlk(I: LongInt): PPoolBlock; Register;
 Var
  BNo, K: LongInt;
  B: PPoolBlock;
@@ -2408,12 +2452,12 @@ Begin
  PoolBlk := B;
 End;
 
-Function PoolXP(I: LongInt): PSmallInt;
+Function PoolXP(I: LongInt): PSmallInt; Register;
 Begin
  PoolXP := @PoolBlk(I)^.X[I Mod PLBLK];
 End;
 
-Function PoolYP(I: LongInt): PSmallInt;
+Function PoolYP(I: LongInt): PSmallInt; Register;
 Begin
  PoolYP := @PoolBlk(I)^.Y[I Mod PLBLK];
 End;
@@ -2447,7 +2491,7 @@ Begin
 End;
 
 { Images numérotées à partir de 1 }
-Function ImgP(I: LongInt): PImgRec;
+Function ImgP(I: LongInt): PImgRec; Register;
 Var
  BNo, K: LongInt;
  B: PImgBlock;
@@ -2487,7 +2531,7 @@ Const
   $000000,$0000C0,$00A000,$00A0A0,$C00000,$A000A0,$A05000,$B0B0B0,
   $606060,$4040FF,$40E040,$40E0E0,$FF4040,$FF40FF,$FFFF00,$FFFFFF);
 
-Function RGBOf(R, G, B: LongInt): LongInt;
+Function RGBOf(R, G, B: LongInt): LongInt; Register;
 Begin
  If R < 0 Then R := 0; If R > 255 Then R := 255;
  If G < 0 Then G := 0; If G > 255 Then G := 255;
@@ -2495,7 +2539,7 @@ Begin
  RGBOf := (R Shl 16) Or (G Shl 8) Or B;
 End;
 
-Function Nearest16(Rgb: LongInt): Integer;
+Function Nearest16(Rgb: LongInt): Integer; Register;
 Var
  I, Best: Integer;
  D, BD, DR, DG, DB: LongInt;
@@ -2513,7 +2557,7 @@ Begin
 End;
 
 { RVB d'un indice de la palette écran }
-Function IdxRgb(I: LongInt): LongInt;
+Function IdxRgb(I: LongInt): LongInt; Register;
 Begin
  If TrueMode Then Begin IdxRgb := I And $FFFFFF; Exit; End;
  If I < 16 Then IdxRgb := (LongInt(ScrVga[I, 0]) Shl 16) Or (LongInt(ScrVga[I, 1]) Shl 8) Or ScrVga[I, 2]
@@ -2523,7 +2567,7 @@ Begin
 End;
 
 { Indice écran le plus proche d'une couleur RVB (palette 256 si disponible) }
-Function ScrCol(Rgb: LongInt): LongInt;
+Function ScrCol(Rgb: LongInt): LongInt; Register;
 Var
  R, G, B, K: Integer;
 Begin
@@ -2803,7 +2847,7 @@ Const
   '> -<^J< -X^F0 -DdDf -PdPf');
 
 { Largeur d'un caractère en 1/1000 d'em }
-Function CharW(Fam, Style, C: Integer): Integer;
+Function CharW(Fam, Style, C: Integer): Integer; Register;
 Var
  W: Integer;
 Begin
@@ -2841,12 +2885,12 @@ Begin
  GPH := PgP(Pg)^.H;
 End;
 
-Function PU(U: LongInt): LongInt;
+Function PU(U: LongInt): LongInt; Register;
 Begin
  PU := (U * GSc) Div 1024;
 End;
 
-Function MXp(X, Y: LongInt): LongInt;
+Function MXp(X, Y: LongInt): LongInt; Register;
 Var
  U: LongInt;
 Begin
@@ -2859,7 +2903,7 @@ Begin
  MXp := GOX + PU(U);
 End;
 
-Function MYp(X, Y: LongInt): LongInt;
+Function MYp(X, Y: LongInt): LongInt; Register;
 Var
  V: LongInt;
 Begin
@@ -3092,7 +3136,7 @@ Begin
  SY := GOY + V * GSc / 1024;
 End;
 
-Function WinCode(C: Integer): Integer;
+Function WinCode(C: Integer): Integer; Register;
 Begin
  WinCode := C;
  If (C < 32) Or (C > 255) Then WinCode := 63;
@@ -3118,9 +3162,17 @@ Var
  Ci: Integer;
  A, B: TRPt;
  DesignW: Real;
+ { demande 331 : voir le trace des segments plus bas }
+ CXa: Array[0..159] Of Real;
+ KXa: Array[0..159] Of Extended;
+ Ky, HWp: Extended;
+ Deg, AvecS, AvecU: Boolean;
+ Len, RR, SlopeS, SlopeU, RLs, Ua, Ub, XC, XL, XR, XS, XU, Z0, Z1: Real;
+ PL, PH: LongInt;
 Begin
  If (Code < 0) Or (Code > 255) Then Exit;
  If VLen[Code] = 0 Then Exit;
+ Z0 := 0; Z1 := 1;
  DesignW := VW[Code];
  If DesignW < 1 Then DesignW := 1;
  N := 0;
@@ -3175,24 +3227,87 @@ Begin
   If SY1 > BY1 - BY0 Then SY1 := BY1 - BY0;
   DX := B.X - A.X; DY := B.Y - A.Y;
   L2 := DX * DX + DY * DY;
-  For PY := SY0 To SY1 Do
-   For PX := SX0 To SX1 Do Begin
-    CX := BX0 + PX + 0.5; CY := BY0 + PY + 0.5;
-    If L2 < 0.0001 Then T := 0
-    Else Begin
-     T := ((CX - A.X) * DX + (CY - A.Y) * DY) / L2;
-     If T < 0 Then T := 0 Else If T > 1 Then T := 1;
+  { demande 331 : memes calculs qu'avant, point par point et dans le meme
+    ordre (memes arrondis : les termes mis de cote le sont en Extended,
+    80 bits, comme dans la pile du x87), mais
+    - CX, (CX - A.X) * DX, (CY - A.Y) * DY, HW + 0.5 et le test de L2
+      sont calcules une fois par colonne, par ligne ou par segment ;
+    - sur chaque ligne, seuls les points du rectangle oriente qui entoure
+      le trait sont calcules : un point trace est a moins de R = HW + 0.5
+      du segment, donc a moins de R de sa droite (distance S) et sa
+      projection U sur le segment est entre -R et longueur + R. S et U
+      varient lineairement le long d'une ligne : deux intervalles en X,
+      dont on garde l'intersection, elargie de 0.001 point de chaque cote
+      (les erreurs d'arrondi sont bien plus petites) ; d'une ligne a la
+      suivante, les bornes avancent de DX / DY et de DY / DX. Une
+      contrainte dont le coefficient est presque nul (|DY| ou |DX| <
+      0.001) n'est pas appliquee ; un segment reduit a un point garde tout
+      son rectangle. }
+  Deg := L2 < 0.0001;
+  HWp := HW + 0.5;
+  AvecS := (Not Deg) And ((DY >= 0.001) Or (DY <= -0.001));
+  AvecU := (Not Deg) And ((DX >= 0.001) Or (DX <= -0.001));
+  If Not Deg Then Begin
+   Len := Sqrt(L2);
+   RR := HW + 0.5;
+   If AvecS Then Begin
+    SlopeS := DX / DY;
+    If DY > 0 Then RLs := RR * Len / DY Else RLs := -RR * Len / DY;
+    XS := A.X + (BY0 + SY0 + 0.5 - A.Y) * SlopeS - BX0;
+   End;
+   If AvecU Then Begin
+    SlopeU := DY / DX;
+    Ua := -RR * Len / DX; Ub := (Len + RR) * Len / DX;
+    If Ua > Ub Then Begin XC := Ua; Ua := Ub; Ub := XC; End;
+    XU := A.X - (BY0 + SY0 + 0.5 - A.Y) * SlopeU - BX0;
+   End;
+  End;
+  For PX := SX0 To SX1 Do Begin
+   CXa[PX] := BX0 + PX + 0.5;
+   If Not Deg Then KXa[PX] := (CXa[PX] - A.X) * DX;
+  End;
+  For PY := SY0 To SY1 Do Begin
+   CY := BY0 + PY + 0.5;
+   If Not Deg Then Ky := (CY - A.Y) * DY;
+   PL := SX0; PH := SX1;
+   If AvecS Or AvecU Then Begin
+    { colonnes PX possibles : XL - 0.5 < PX < XR - 0.5 (centre du point
+      dans l'intervalle) }
+    XL := -1.0E9; XR := 1.0E9;
+    If AvecS Then Begin
+     XL := XS - RLs; XR := XS + RLs;
+     XS := XS + SlopeS;
     End;
-    X := CX - (A.X + T * DX);
+    If AvecU Then Begin
+     If XU + Ua > XL Then XL := XU + Ua;
+     If XU + Ub < XR Then XR := XU + Ub;
+     XU := XU - SlopeU;
+    End;
+    XL := XL - 0.501; XR := XR - 0.499;
+    If XL >= PL Then Begin
+     If XL >= PH Then PL := PH + 1 Else PL := Trunc(XL) + 1;
+    End;
+    If XR < PH Then Begin
+     If XR < PL Then PH := PL - 1 Else PH := Trunc(XR);
+    End;
+   End;
+   For PX := PL To PH Do Begin
+    If Deg Then T := Z0
+    Else Begin
+     T := (KXa[PX] + Ky) / L2;
+     If T < Z0 Then T := Z0 Else If T > Z1 Then T := Z1;
+    End;
+    X := CXa[PX] - (A.X + T * DX);
     Y := CY - (A.Y + T * DY);
     D := Sqrt(X * X + Y * Y);
-    Cv := HW + 0.5 - D;
-    If Cv > 0 Then Begin
-     If Cv > 1 Then Cv := 1;
+    Cv := HWp - D;
+    If Cv > Z0 Then Begin
+     If Cv > Z1 Then Cv := Z1;
      Ci := Round(Cv * 255);
      If Ci > VCov[PY, PX] Then VCov[PY, PX] := Ci;
     End;
    End;
+  End;
  End;
  For PY := 0 To BY1 - BY0 Do
   For PX := 0 To BX1 - BX0 Do Begin
@@ -3770,6 +3885,7 @@ Var
  HF, VF: Boolean;
  MaskCol: Integer;
  Vv: Word;
+ SXt: Array[0..4095] Of LongInt;
 Begin
  If Not DLutReady Then InitDLut;
  I := O.P0;
@@ -3784,6 +3900,38 @@ Begin
  MaskCol := ScrCol(O.Rgb);
  XA := IMax(X1, 0); XB := IMin(X2, CullW);
  YA := IMax(Y1, 0); YB := IMin(Y2, CullH);
+ { demande 331 : page sans rotation, image droite : la colonne SX ne
+   depend que de X et la ligne SY que de Y ; SX est calcule une fois par
+   colonne (SXt), SY une fois par ligne, avec les memes formules }
+ If (GRot = 0) And ((O.Style And 4) = 0) And (XB - XA < 4096) Then Begin
+  For X := XA To XB Do Begin
+   SX := ((X - X1) * IW_) Div DW;
+   If HF Then SX := IW_ - 1 - SX;
+   If SX < 0 Then SX := 0;
+   If SX >= IW_ Then SX := IW_ - 1;
+   SXt[X - XA] := SX;
+  End;
+  For Y := YA To YB Do Begin
+   SY := ((Y - Y1) * IH_) Div DH;
+   If VF Then SY := IH_ - 1 - SY;
+   If SY < 0 Then SY := 0;
+   If SY >= IH_ Then SY := IH_ - 1;
+   Off := SY * IW_;
+   For X := XA To XB Do Begin
+    SX := SXt[X - XA];
+    If Al <> Nil Then If Al^[Off + SX] < 128 Then Continue;
+    If Pw = Nil Then PutPixel(X, Y, MaskCol)
+    Else Begin
+     Vv := Pw^[Off + SX];
+     R := ((Vv Shr 11) And 31) * 255 Div 31;
+     G := ((Vv Shr 5) And 63) * 255 Div 63;
+     B := (Vv And 31) * 255 Div 31;
+     If (O.Alpha > 0) And (O.Alpha < 255) Then PlotRgbA(X, Y, R, G, B, O.Alpha) Else PlotRgb(X, Y, R, G, B);
+    End;
+   End;
+  End;
+  Exit;
+ End;
  For Y := YA To YB Do
   For X := XA To XB Do Begin
    U := X - X1; V := Y - Y1;
@@ -4214,7 +4362,7 @@ Begin
 End;
 
 { Somme de contrôle d'un objet (détection des modifications depuis l'import) }
-Function ObjSum(Idx: LongInt): LongInt;
+Function ObjSum(Idx: LongInt): LongInt; Register;
 Var
  T: TObjRec;
  P: PByteBuf;
@@ -4677,10 +4825,18 @@ Begin
 End;
 
 { Compresse Src (SLen octets) ; Dst est alloué ici (à libérer avec FreeMem). }
+{ OS2-Zero (demande 331) : les tables Head et Prev (2 x 128 Ko) sont prises
+  dans le tas ; dans la pile, elles depassaient les 256 Ko de pile d'un
+  programme et ecrasaient la fin de ses variables globales (exception 06
+  a l'enregistrement complet d'un document). }
+Type
+ TDfTab = Array[0..32767] Of LongInt;
+ PDfTab = ^TDfTab;
+
 Function DeflateBuf(Src: PByteBuf; SLen: LongInt; Var Dst: PByteBuf; Var DLen: LongInt): Boolean;
 Var
- Head: Array[0..32767] Of LongInt;
- Prev: Array[0..32767] Of LongInt;
+ Head: PDfTab;
+ Prev: PDfTab;
  Pos, I, K, Best, BestD, Cand, Tries, L, MaxL, Lim: LongInt;
  A, B: LongWord;
  H: LongInt;
@@ -4695,8 +4851,8 @@ Var
  Begin
   If P + 2 < SLen Then Begin
    HH := Hash3(P);
-   Prev[P And 32767] := Head[HH];
-   Head[HH] := P;
+   Prev^[P And 32767] := Head^[HH];
+   Head^[HH] := P;
   End;
  End;
 Begin
@@ -4708,8 +4864,15 @@ Begin
  If Dst = Nil Then Exit;
  DfOut := Dst; DfPos := 0; DfBitBuf := 0; DfBitCnt := 0;
  DfOut^[0] := $78; DfOut^[1] := $9C; DfPos := 2;
- FillChar(Head, SizeOf(Head), $FF);
- FillChar(Prev, SizeOf(Prev), $FF);
+ GetMem(Head, SizeOf(TDfTab));
+ GetMem(Prev, SizeOf(TDfTab));
+ If (Head = Nil) Or (Prev = Nil) Then Begin
+  If Head <> Nil Then FreeMem(Head, SizeOf(TDfTab));
+  If Prev <> Nil Then FreeMem(Prev, SizeOf(TDfTab));
+  FreeMem(Dst, Cap); Dst := Nil; Exit;
+ End;
+ FillChar(Head^, SizeOf(TDfTab), $FF);
+ FillChar(Prev^, SizeOf(TDfTab), $FF);
  DfPutBits(1, 1);      { BFINAL }
  DfPutBits(1, 2);      { BTYPE = 01 : Huffman fixe }
  Pos := 0;
@@ -4717,7 +4880,7 @@ Begin
   Best := 0; BestD := 0;
   If Pos + 2 < SLen Then Begin
    H := Hash3(Pos);
-   Cand := Head[H];
+   Cand := Head^[H];
    Tries := 0;
    MaxL := SLen - Pos;
    If MaxL > 258 Then MaxL := 258;
@@ -4727,7 +4890,7 @@ Begin
      While (L < MaxL) And (Src^[Cand + L] = Src^[Pos + L]) Do Inc(L);
      If L > Best Then Begin Best := L; BestD := Pos - Cand; If L >= MaxL Then Break; End;
     End;
-    I := Prev[Cand And 32767];
+    I := Prev^[Cand And 32767];
     If (I >= Cand) Then Break;
     Cand := I;
     Inc(Tries);
@@ -4750,8 +4913,12 @@ Begin
    Insert(Pos);
    Inc(Pos);
   End;
-  If DfPos > Cap - 64 Then Begin FreeMem(Dst, Cap); Dst := Nil; Exit; End;
+  If DfPos > Cap - 64 Then Begin
+   FreeMem(Head, SizeOf(TDfTab)); FreeMem(Prev, SizeOf(TDfTab));
+   FreeMem(Dst, Cap); Dst := Nil; Exit;
+  End;
  End;
+ FreeMem(Head, SizeOf(TDfTab)); FreeMem(Prev, SizeOf(TDfTab));
  DfLit(256);
  If DfBitCnt > 0 Then DfPutBits(0, 8 - DfBitCnt);
  A := 1; B := 0;
@@ -5413,7 +5580,7 @@ Var
  PdfBuffersReady: Boolean;
  ImgByObj: PWArr;
 
-Function SB(Pos: LongInt): Integer;
+Function SB(Pos: LongInt): Integer; Register;
 Var
  RW: Word;
 Begin
@@ -5437,18 +5604,18 @@ Begin
  End;
 End;
 
-Function IsWs(C: Integer): Boolean;
+Function IsWs(C: Integer): Boolean; Register;
 Begin
  IsWs := (C = 32) Or (C = 10) Or (C = 13) Or (C = 9) Or (C = 0) Or (C = 12);
 End;
 
-Function IsDelim(C: Integer): Boolean;
+Function IsDelim(C: Integer): Boolean; Register;
 Begin
  IsDelim := (C = 40) Or (C = 41) Or (C = 60) Or (C = 62) Or (C = 91) Or (C = 93) Or
             (C = 123) Or (C = 125) Or (C = 47) Or (C = 37);
 End;
 
-Function HexVal(C: Integer): Integer;
+Function HexVal(C: Integer): Integer; Register;
 Begin
  If (C >= 48) And (C <= 57) Then HexVal := C - 48
  Else If (C >= 65) And (C <= 70) Then HexVal := C - 55
@@ -5831,7 +5998,7 @@ Begin
  Dec(IBits);
 End;
 
-Function GetBits(N: Integer): LongInt;
+Function GetBits(N: Integer): LongInt; Register;
 Var
  I: Integer;
  V: LongInt;
@@ -6263,7 +6430,7 @@ Var
  StmList: Array[0..255] Of Word;
  StmListN: Integer;
 
-Function IsDigitC(C: Integer): Boolean;
+Function IsDigitC(C: Integer): Boolean; Register;
 Begin
  IsDigitC := (C >= 48) And (C <= 57);
 End;
@@ -7087,6 +7254,18 @@ Begin
  JDExtend:=V;
 End;
 
+{ demande 331 : JDBits(D, 1) sans la boucle ni le controle de Count }
+Function JDBit(Var D: TJDState): LongInt;
+Var B: Integer;
+Begin
+ If D.BitsLeft=0 Then Begin
+  B:=JDByte(D);
+  If B=255 Then If JDByte(D)<>0 Then D.Bad:=True;
+  D.BitByte:=B; D.BitsLeft:=8;
+ End;
+ Dec(D.BitsLeft); JDBit:=(D.BitByte Shr D.BitsLeft) And 1;
+End;
+
 Function JDHuff(Var D: TJDState; Kind,Table: Integer): Integer;
 Var N: Integer; Code,Index: LongInt;
 Begin
@@ -7094,7 +7273,7 @@ Begin
  If Not D.Huffman[Kind,Table].Ready Then Begin D.Bad:=True; Exit; End;
  Code:=0;
  For N:=1 To 16 Do Begin
-  Code:=Code*2+JDBits(D,1);
+  Code:=Code*2+JDBit(D);
   With D.Huffman[Kind,Table] Do
    If (MaxCode[N]>=0) And (Code>=MinCode[N]) And (Code<=MaxCode[N]) Then Begin
     Index:=Code+ValueOffset[N];
@@ -7333,7 +7512,7 @@ Begin
  D.BitsLeft:=0; D.ScanFound:=True;
 End;
 
-Function JDClamp(V: LongInt): Byte;
+Function JDClamp(V: LongInt): Byte; Register;
 Begin
  If V<0 Then JDClamp:=0 Else If V>255 Then JDClamp:=255 Else JDClamp:=V;
 End;
@@ -7341,7 +7520,11 @@ End;
 Procedure JDInverseDCT(Var D: TJDState; C: Integer);
 Var X,Y,IU,IV,I: Integer; BX,BY,Base,Dest,Stride: LongInt;
     Temp: Array[0..7,0..7] Of Double; Sum: Double; OnlyDC: Boolean;
+    LB: Array[0..7,0..7] Of Double;
+    KQ: Array[0..7] Of Double; KU, RowL: Array[0..7] Of LongInt;
+    NK, NR, K: LongInt; Cf: LongInt;
 Begin
+ Move(D.Basis,LB,SizeOf(LB));
  With D.Component[C] Do Begin
   Stride:=BlockWidth*8; PlaneSize:=Stride*BlockHeight*8;
   Plane:=PJDBytes(JDAllocate(PlaneSize));
@@ -7358,24 +7541,44 @@ Begin
     End;
    End Else Begin
     { DCT inverse separable : 2 passes de 8x8x8, base calculee une fois. }
-    For IV:=0 To 7 Do For X:=0 To 7 Do Begin
-     Sum:=0;
-     For IU:=0 To 7 Do Sum:=Sum+(1.0*Coefficients^[Base+IV*8+IU])*Quant[IV*8+IU]*D.Basis[X,IU];
-     Temp[IV,X]:=Sum;
+    { demande 331 : un coefficient nul ajoute un zero a la somme, qui ne
+      change donc pas (Sum part de +0 et n'est jamais -0) : il est saute ;
+      une ligne de coefficients toute nulle donne une ligne Temp nulle,
+      sautee aussi dans la seconde passe (listes KU et RowL, dans l'ordre
+      d'origine). (1.0 x coefficient) x Quant est un entier exact, garde
+      en Double (KQ) ; la base est copiee (LB). Resultat identique, au bit
+      pres. }
+    NR:=0;
+    For IV:=0 To 7 Do Begin
+     NK:=0;
+     For IU:=0 To 7 Do Begin
+      Cf:=Coefficients^[Base+IV*8+IU];
+      If Cf<>0 Then Begin KU[NK]:=IU; KQ[NK]:=(1.0*Cf)*Quant[IV*8+IU]; Inc(NK); End;
+     End;
+     If NK>0 Then Begin
+      RowL[NR]:=IV; Inc(NR);
+      For X:=0 To 7 Do Begin
+       Sum:=0;
+       For K:=0 To NK-1 Do Sum:=Sum+KQ[K]*LB[X,KU[K]];
+       Temp[IV,X]:=Sum;
+      End;
+     End;
     End;
-    For Y:=0 To 7 Do For X:=0 To 7 Do Begin
-     Sum:=0; For IV:=0 To 7 Do Sum:=Sum+Temp[IV,X]*D.Basis[Y,IV];
-     Dest:=(BY*8+Y)*Stride+BX*8+X;
-     Plane^[Dest]:=JDClamp(Round(Sum/4)+128);
+    For Y:=0 To 7 Do Begin
+     Dest:=(BY*8+Y)*Stride+BX*8;
+     For X:=0 To 7 Do Begin
+      Sum:=0; For K:=0 To NR-1 Do Sum:=Sum+Temp[RowL[K],X]*LB[Y,RowL[K]];
+      Plane^[Dest+X]:=JDClamp(Round(Sum/4)+128);
+     End;
     End;
    End;
   End;
  End;
 End;
 
-Function JDMin(A,B: LongInt): LongInt;
+Function JDMin(A,B: LongInt): LongInt; Register;
 Begin If A<B Then JDMin:=A Else JDMin:=B; End;
-Function JDMax(A,B: LongInt): LongInt;
+Function JDMax(A,B: LongInt): LongInt; Register;
 Begin If A>B Then JDMax:=A Else JDMax:=B; End;
 
 Function JDSample(Var D: TJDState; C,X,Y: Integer): Integer;
@@ -7396,8 +7599,35 @@ Begin
  End;
 End;
 
+{ demande 331 : tables de la conversion YCbCr -> RVB (memes expressions
+  que dans JDCompose, calculees une fois pour chaque valeur de U et V) }
+Var
+ JDTabOk: Boolean;
+ JDTabR, JDTabB: Array[-128..127] Of LongInt;
+ JDTabG: Array[-128..127, -128..127] Of SmallInt;
+
+Procedure JDMakeTabs;
+Var U, V: Integer;
+Begin
+ For V:=-128 To 127 Do JDTabR[V]:=Round(1.402*V);
+ For U:=-128 To 127 Do JDTabB[U]:=Round(1.772*U);
+ For U:=-128 To 127 Do For V:=-128 To 127 Do JDTabG[U,V]:=Round(0.344136*U+0.714136*V);
+ JDTabOk:=True;
+End;
+
 Procedure JDCompose(Var D: TJDState; Var Img: TJDImage);
 Var X,Y,I,U,V,A,B,C,K,R,G,Blue: Integer; P: PByte; DirectRGB: Boolean;
+    { demande 331 : JDSample calcule pour chaque point les memes colonnes
+      (X0, X1, AX) et lignes (Y0, Y1, AY) ; elles sont calculees ici une
+      fois par colonne (tables PX0, PX1, PAX) et une fois par ligne, avec
+      les memes formules entieres, et les echantillons d'une ligne sont
+      ranges dans RowS avant la conversion des couleurs : meme resultat.
+      Quand AX = AY = 0 (composante pleine resolution), la valeur est
+      l'octet du plan. Sans memoire pour les tables : boucle d'origine. }
+    Fast, CMYK: Boolean;
+    PX0, PX1, PAX, RowS: Array[0..3] Of PJDInts;
+    FX, FY, T0, AX, AY, R0, R1, W, NC: LongInt;
+    Pl: PJDBytes; Tx0, Tx1, Tax, Rw, Ra, Rb, Rc, Rk: PJDInts;
 Begin
  For X:=0 To 7 Do For U:=0 To 7 Do Begin
   D.Basis[X,U]:=Cos((2*X+1)*U*Pi/16);
@@ -7414,6 +7644,83 @@ Begin
   ((D.Adobe And (D.AdobeTransform=0)) Or
    ((D.Component[0].ID=Ord('R')) And (D.Component[1].ID=Ord('G')) And (D.Component[2].ID=Ord('B'))));
  P:=Img.Pixels;
+ If Not JDTabOk Then JDMakeTabs;
+ W:=D.Width; NC:=D.Components; If NC>4 Then NC:=4;
+ Fast:=(W>0) And (NC>=1);
+ For I:=0 To 3 Do Begin
+  PX0[I]:=Nil; PX1[I]:=Nil; PAX[I]:=Nil; RowS[I]:=Nil;
+  If I<NC Then Begin
+   PX0[I]:=PJDInts(JDAllocate(W*SizeOf(LongInt)));
+   PX1[I]:=PJDInts(JDAllocate(W*SizeOf(LongInt)));
+   PAX[I]:=PJDInts(JDAllocate(W*SizeOf(LongInt)));
+   RowS[I]:=PJDInts(JDAllocate(W*SizeOf(LongInt)));
+   If (PX0[I]=Nil) Or (PX1[I]=Nil) Or (PAX[I]=Nil) Or (RowS[I]=Nil) Or
+      (D.Component[I].Plane=Nil) Then Fast:=False;
+  End;
+ End;
+ If Fast Then Begin
+  For I:=0 To NC-1 Do With D.Component[I] Do Begin
+   Tx0:=PX0[I]; Tx1:=PX1[I]; Tax:=PAX[I];
+   For X:=0 To W-1 Do Begin
+    { colonnes de JDSample }
+    FX:=((LongInt(X)*2+1)*H*128) Div D.MaxH-128;
+    FX:=JDMax(0,JDMin(FX,(RealWidth-1)*256));
+    T0:=FX Div 256;
+    Tx0^[X]:=T0; Tax^[X]:=FX And 255;
+    Tx1^[X]:=JDMin(T0+1,RealWidth-1);
+   End;
+  End;
+  CMYK:=(D.Components=4) And (Not D.Adobe Or (D.AdobeTransform=0));
+  Ra:=RowS[0]; Rb:=RowS[1]; Rc:=RowS[2]; Rk:=RowS[3];
+  For Y:=0 To D.Height-1 Do Begin
+   { echantillons de la ligne Y, composante par composante (lignes de
+     JDSample) }
+   For I:=0 To NC-1 Do With D.Component[I] Do Begin
+    FY:=((LongInt(Y)*2+1)*V*128) Div D.MaxV-128;
+    FY:=JDMax(0,JDMin(FY,(RealHeight-1)*256));
+    T0:=FY Div 256;
+    AY:=FY And 255;
+    R0:=T0*(BlockWidth*8);
+    R1:=JDMin(T0+1,RealHeight-1)*(BlockWidth*8);
+    Pl:=Plane; Tx0:=PX0[I]; Tx1:=PX1[I]; Tax:=PAX[I]; Rw:=RowS[I];
+    For X:=0 To W-1 Do Begin
+     AX:=Tax^[X];
+     If (AX=0) And (AY=0) Then Rw^[X]:=Pl^[R0+Tx0^[X]]
+     Else
+      Rw^[X]:=(LongInt(Pl^[R0+Tx0^[X]])*(256-AX)*(256-AY)+
+               LongInt(Pl^[R0+Tx1^[X]])*AX*(256-AY)+
+               LongInt(Pl^[R1+Tx0^[X]])*(256-AX)*AY+
+               LongInt(Pl^[R1+Tx1^[X]])*AX*AY+32768) Div 65536;
+    End;
+   End;
+   For X:=0 To W-1 Do Begin
+    A:=Ra^[X]; R:=A; G:=A; Blue:=A;
+    If D.Components>=3 Then Begin
+     B:=Rb^[X]; C:=Rc^[X];
+     If DirectRGB Or CMYK Then Begin
+      R:=A; G:=B; Blue:=C;
+     End Else Begin
+      U:=B-128; V:=C-128;
+      R:=JDClamp(A+JDTabR[V]); G:=JDClamp(A-JDTabG[U,V]);
+      Blue:=JDClamp(A+JDTabB[U]);
+     End;
+     If D.Components=4 Then Begin
+      K:=Rk^[X];
+      If D.Adobe Then Begin
+       If D.AdobeTransform=2 Then Begin R:=255-R; G:=255-G; Blue:=255-Blue; End;
+       R:=(LongInt(R)*K+127) Div 255; G:=(LongInt(G)*K+127) Div 255;
+       Blue:=(LongInt(Blue)*K+127) Div 255;
+      End Else Begin
+       R:=(LongInt(255-R)*(255-K)+127) Div 255; G:=(LongInt(255-G)*(255-K)+127) Div 255;
+       Blue:=(LongInt(255-Blue)*(255-K)+127) Div 255;
+      End;
+     End;
+    End;
+    P^:=JDClamp(R); Inc(P); P^:=JDClamp(G); Inc(P); P^:=JDClamp(Blue); Inc(P);
+   End;
+  End;
+ End
+ Else
  For Y:=0 To D.Height-1 Do For X:=0 To D.Width-1 Do Begin
   A:=JDSample(D,0,X,Y); R:=A; G:=A; Blue:=A;
   If D.Components>=3 Then Begin
@@ -7422,8 +7729,8 @@ Begin
     R:=A; G:=B; Blue:=C;
    End Else Begin
     U:=B-128; V:=C-128;
-    R:=JDClamp(A+Round(1.402*V)); G:=JDClamp(A-Round(0.344136*U+0.714136*V));
-    Blue:=JDClamp(A+Round(1.772*U));
+    R:=JDClamp(A+JDTabR[V]); G:=JDClamp(A-JDTabG[U,V]);
+    Blue:=JDClamp(A+JDTabB[U]);
    End;
    If D.Components=4 Then Begin
     K:=JDSample(D,3,X,Y);
@@ -7438,6 +7745,12 @@ Begin
    End;
   End;
   P^:=JDClamp(R); Inc(P); P^:=JDClamp(G); Inc(P); P^:=JDClamp(Blue); Inc(P);
+ End;
+ For I:=0 To 3 Do Begin
+  If PX0[I]<>Nil Then FreeMem(PX0[I],W*SizeOf(LongInt));
+  If PX1[I]<>Nil Then FreeMem(PX1[I],W*SizeOf(LongInt));
+  If PAX[I]<>Nil Then FreeMem(PAX[I],W*SizeOf(LongInt));
+  If RowS[I]<>Nil Then FreeMem(RowS[I],W*SizeOf(LongInt));
  End;
 End;
 
@@ -8919,12 +9232,12 @@ Var
 { Utilitaires                                                              }
 { ---------------------------------------------------------------------- }
 
-Function JxMin(A, B: LongInt): LongInt;
+Function JxMin(A, B: LongInt): LongInt; Register;
 Begin
  If A < B Then JxMin := A Else JxMin := B;
 End;
 
-Function JxMax(A, B: LongInt): LongInt;
+Function JxMax(A, B: LongInt): LongInt; Register;
 Begin
  If A > B Then JxMax := A Else JxMax := B;
 End;
@@ -11051,12 +11364,12 @@ Begin
  Else JxPlaneVal := JxPlane[C]^[Idx];
 End;
 
-Function JxClamp8(V: LongInt): LongInt;
+Function JxClamp8(V: LongInt): LongInt; Register;
 Begin
  If V < 0 Then JxClamp8 := 0 Else If V > 255 Then JxClamp8 := 255 Else JxClamp8 := V;
 End;
 
-Function JxScale8(V, Depth: LongInt): LongInt;
+Function JxScale8(V, Depth: LongInt): LongInt; Register;
 Begin
  If Depth = 8 Then JxScale8 := JxClamp8(V)
  Else If Depth > 8 Then JxScale8 := JxClamp8(V Shr (Depth - 8))
@@ -13811,6 +14124,20 @@ Begin
   GetMem(Alpha, TW_ * TH_);
  End
  Else GetMem(Pix, TW_ * TH_ * 2);
+ { demande 331 : image JPEG sans moyenne (un seul echantillon par point,
+   NX = NY = 1) : le point (X0, Y0) est lu directement, sans SampleJpeg ni
+   les sommes divisees par 1 ; meme resultat }
+ If IJpeg And (Not IMaskImg) And (NX = 1) And (NY = 1) Then Begin
+  For Y := 0 To TH_ - 1 Do Begin
+   Y0 := ((Y * IH) Div TH_) * IW;
+   For X := 0 To TW_ - 1 Do Begin
+    SX := (Y0 + (X * IW) Div TW_) * 3;
+    R := IRGB^[SX]; G := IRGB^[SX + 1]; B := IRGB^[SX + 2];
+    Pix^[Y * TW_ + X] := ((R And $F8) Shl 8) Or ((G And $FC) Shl 3) Or (B Shr 3);
+   End;
+  End;
+  Exit;
+ End;
  For Y := 0 To TH_ - 1 Do Begin
   Y0 := (Y * IH) Div TH_;
   Y1 := IMax(Y0, ((Y + 1) * IH) Div TH_ - 1);
@@ -22390,6 +22717,308 @@ Begin
  FillChar(RedoStack, SizeOf(RedoStack), 0);
 End;
 
+{ ================================================================== }
+{ MESURES (/BENCH, sortie sur COM1, sans fenetre)                    }
+{ ================================================================== }
+{ ACROBAT /BENCH [fichier.pdf ...] : pour chaque document (sans nom :  }
+{ C:\LETTRE.PDF), ouverture (analyse, flux, polices, images, contenu  }
+{ des pages), rendu de toutes les pages en pleine largeur (defilement  }
+{ de vue en vue), rendu a 200 % et en page entiere, recherche de texte,}
+{ exportation du texte, enregistrement incremental, relecture,         }
+{ enregistrement complet et relecture. Chaque etape donne son temps  }
+{ (minuterie du noyau) et une empreinte de son resultat (objets du     }
+{ document, images, image affichee ou fichier) : deux versions du      }
+{ programme doivent donner les memes empreintes.                       }
+{ Le code du banc lui-meme (empreintes...) est compile sans optimiseur, }
+{ pour couter le meme temps qu'avant la demande 331.                    }
+
+{$IFDEF OS2PC}
+{$OPTIMIZATION OFF}
+{$ENDIF}
+
+Function KTicks: LongInt; External 'DOSCALLS' Name 'GetTickCount';
+
+Var
+ BT0, BTot: LongInt;
+
+Procedure BLogRaw(S: String);
+Var I, C: LongInt;
+Begin
+ For I := 1 To Length(S) Do Begin
+  C := Ord(S[I]);
+  asm
+   mov dx,3FDh
+   mov ecx,20000000
+  @w:
+   in al,dx
+   test al,20h
+   jnz @ok
+   dec ecx
+   jnz @w
+  @ok:
+   mov dx,3F8h
+   mov eax,C
+   out dx,al
+  end;
+ End;
+End;
+
+Procedure BLog(S: String);
+Begin
+ BLogRaw(S + #13#10);
+End;
+
+Function BMix(H, V: LongInt): LongInt;
+Begin
+ BMix := (H Xor V) * 16777619;
+End;
+
+Function BHex(V: LongInt): String;
+Const Hx: String[16] = '0123456789ABCDEF';
+Var S: String; I: Integer;
+Begin
+ S := '';
+ For I := 7 DownTo 0 Do S := S + Hx[((V Shr (I * 4)) And 15) + 1];
+ BHex := S;
+End;
+
+Function BHashS(H: LongInt; Const S: String): LongInt;
+Var I: Integer;
+Begin
+ For I := 1 To Length(S) Do H := BMix(H, Ord(S[I]));
+ BHashS := BMix(H, 255);
+End;
+
+{ empreinte du document : pages, objets, points des traces, images }
+Function BHashDoc: LongInt;
+Type PWd = ^Word; PBy = ^Byte;
+Var H, I, K, N: LongInt; O: PObjRec; G: PPageRec; M: PImgRec;
+Begin
+ H := BMix(BMix(BMix(PageCount, ObjCount), ImgCount), PoolCount);
+ For I := 1 To PageCount Do Begin
+  G := PgP(I);
+  H := BMix(BMix(BMix(H, G^.W), G^.H), G^.Rot);
+ End;
+ For I := 0 To ObjCount - 1 Do Begin
+  O := ObjP(I);
+  H := BMix(BMix(BMix(H, O^.Kind), O^.Page), O^.X1);
+  H := BMix(BMix(BMix(H, O^.Y1), O^.X2), O^.Y2);
+  H := BMix(BMix(BMix(H, O^.Rgb), O^.Rgb2), O^.Wd);
+  H := BMix(BMix(BMix(H, O^.Size), O^.Style), O^.Fill);
+  H := BMix(BMix(BMix(H, O^.Alpha), O^.Layer), O^.P0);
+  H := BMix(H, O^.PN);
+  H := BHashS(H, O^.Txt);
+ End;
+ For I := 0 To PoolCount - 1 Do
+  H := BMix(BMix(H, PoolXP(I)^), PoolYP(I)^);
+ For I := 1 To ImgCount Do Begin
+  M := ImgP(I);
+  H := BMix(BMix(H, M^.W), M^.H);
+  N := LongInt(M^.W) * M^.H;
+  If M^.Pix <> Nil Then
+   For K := 0 To N - 1 Do H := BMix(H, PWd(PtrUInt(M^.Pix) + K * 2)^);
+  If M^.Alpha <> Nil Then
+   For K := 0 To N - 1 Do H := BMix(H, PBy(PtrUInt(M^.Alpha) + K)^);
+ End;
+ BHashDoc := H;
+End;
+
+Function BHashFb: LongInt;
+Var H, K: LongInt;
+Begin
+ H := 0;
+ For K := 0 To FbW * FbH - 1 Do H := BMix(H, Fb[K]);
+ BHashFb := H;
+End;
+
+Function BHashFile(Const Name: String): LongInt;
+Var F: File; Buf: Array[0..4095] Of Byte; N, K, H: LongInt;
+Begin
+ H := 0;
+ {$I-}
+ Assign(F, Name); Reset(F, 1);
+ {$I+}
+ If IOResult <> 0 Then Begin BHashFile := -1; Exit; End;
+ Repeat
+  BlockRead(F, Buf, SizeOf(Buf), N);
+  For K := 0 To N - 1 Do H := BMix(H, Buf[K]);
+ Until N < SizeOf(Buf);
+ Close(F);
+ BHashFile := H;
+End;
+
+Function BFileSize(Const Name: String): LongInt;
+Var F: File;
+Begin
+ {$I-}
+ Assign(F, Name); Reset(F, 1);
+ {$I+}
+ If IOResult <> 0 Then Begin BFileSize := -1; Exit; End;
+ BFileSize := FileSize(F);
+ Close(F);
+End;
+
+Procedure BErase(Const Name: String);
+Var F: File;
+Begin
+ {$I-}
+ Assign(F, Name); Erase(F);
+ {$I+}
+ If IOResult <> 0 Then ;
+End;
+
+Procedure BStart;
+Begin
+ BT0 := KTicks;
+End;
+
+Procedure BEnd(Const Nm: String; H: LongInt);
+Var Dt: LongInt; S: String;
+Begin
+ Dt := KTicks - BT0;
+ BTot := BTot + Dt;
+ S := Nm;
+ While Length(S) < 46 Do S := S + ' ';
+ BLog('  ' + S + IStr(Dt) + ' ms  empreinte ' + BHex(H));
+End;
+
+{ ouvre un document comme Fichier -> Ouvrir (sans redessiner) }
+Function BOpen(Const Name: String; Var Err: String): Boolean;
+Begin
+ BOpen := ImportPDF(Name, False, Err);
+ If PageCount = 0 Then NewDocument;
+ DocName := Name; Modified := False; Imported := True;
+ CurPage := 1; SelObj := -1; FindObj := -1;
+ ClearUndo;
+ ScrollX := 0; ScrollY := 0; FitMode := 1; NavScroll := 0;
+ CalcLayout;
+ If (FitMode <> 0) And (PageCount > 0) Then ApplyFit;
+ Relayout;
+End;
+
+{ parcourt tout le document de vue en vue ; retourne le nombre de vues }
+Function BScroll(Var H: LongInt; MaxViews: Integer): Integer;
+Var N: Integer;
+Begin
+ N := 0;
+ ScrollX := 0; ScrollY := 0;
+ Repeat
+  DrawView;
+  H := BMix(H, BHashFb);
+  Inc(N);
+  If ScrollY >= DocH - ViewH Then Break;
+  ScrollY := ScrollY + ViewH;
+  ClampScroll;
+ Until N >= MaxViews;
+ BScroll := N;
+End;
+
+Procedure BOneFile(Const Name: String);
+Var
+ Err, Nm: String; Ok: Boolean; H, HDoc: LongInt; I, N: Integer;
+ Words: Array[1..4] Of String[12];
+Begin
+ Nm := BaseName(Name);
+ BLog(Nm);
+ BStart;
+ Ok := BOpen(Name, Err);
+ HDoc := BHashDoc;
+ BEnd('ouvrir (' + IStr(PageCount) + ' p., ' + IStr(ObjCount) + ' obj., ' + IStr(ImgCount) + ' img.)', HDoc);
+ If Not Ok Then Begin BLog('  ECHEC : ' + Err); Exit; End;
+
+ { pleine largeur (comme a l'ouverture) : tout le document }
+ H := 0;
+ BStart;
+ N := BScroll(H, 400);
+ BEnd('pleine largeur, ' + IStr(N) + ' vues', H);
+
+ { 200 % : les 12 premieres vues }
+ FitMode := 0; Zoom := 200; Relayout;
+ H := 0;
+ BStart;
+ N := BScroll(H, 12);
+ BEnd('200 %, ' + IStr(N) + ' vues', H);
+
+ { page entiere : chaque page (au plus 60) }
+ FitMode := 2; Continuous := 0;
+ H := 0;
+ N := 0;
+ BStart;
+ For I := 1 To PageCount Do Begin
+  If I > 60 Then Break;
+  Inc(N);
+  CurPage := I;
+  ApplyFit; Relayout;
+  ScrollX := 0; ScrollY := 0;
+  DrawView;
+  H := BMix(H, BHashFb);
+ End;
+ BEnd('page entiere, ' + IStr(N) + ' pages', H);
+ Continuous := 1; FitMode := 1; CurPage := 1; ApplyFit; Relayout;
+
+ { recherche (comme Edition -> Rechercher, sans tenir compte des majuscules) }
+ Words[1] := 'the'; Words[2] := 'de'; Words[3] := 'zzqx'; Words[4] := 'a';
+ H := 0;
+ BStart;
+ For N := 1 To 4 Do
+  For I := 0 To ObjCount - 1 Do
+   If ObjP(I)^.Kind = K_TEXT Then
+    If ContainsText(ObjP(I)^.Txt, Words[N], False) Then H := BMix(H, I);
+ BEnd('rechercher 4 mots', H);
+
+ BStart;
+ ExportText('ACRB.TXT');
+ BEnd('exporter le texte', BHashFile('ACRB.TXT'));
+ BErase('ACRB.TXT');
+
+ BStart;
+ Ok := SaveIncremental('ACRI.PDF', Err);
+ BEnd('enregistrement incremental (' + IStr(BFileSize('ACRI.PDF')) + ' o.)', BMix(Ord(Ok), BFileSize('ACRI.PDF')));
+ BStart;
+ Ok := BOpen('ACRI.PDF', Err);
+ BEnd('relire l''enregistrement incremental', BMix(BHashDoc, Ord(Ok)));
+ BStart;
+ Ok := SaveAsPDF('ACRB.PDF');
+ BEnd('enregistrement complet (' + IStr(BFileSize('ACRB.PDF')) + ' o.)', BMix(Ord(Ok), BFileSize('ACRB.PDF')));
+ BStart;
+ Ok := BOpen('ACRB.PDF', Err);
+ BEnd('relire l''enregistrement complet', BMix(BHashDoc, Ord(Ok)));
+ H := 0;
+ BStart;
+ N := BScroll(H, 400);
+ BEnd('pleine largeur, ' + IStr(N) + ' vues', H);
+ BErase('ACRI.PDF');
+ BErase('ACRB.PDF');
+End;
+
+Procedure RunBench;
+Var I, N: Integer; S: String;
+Begin
+ BLog('ACROBAT /BENCH - mesures');
+ BTot := 0;
+ InitVars;
+ InitMenus;
+ InitBmi;
+ InitializeScreenPalette;
+ If Pal256 Then ImgMaxDim := 1024;
+ SetTextStyle(DefaultFont, HorizDir, 1);
+ AllocDoc;
+ BuildVFont;
+ InitToolbar;
+ NewDocument;
+ CalcLayout;
+ N := 0;
+ For I := 2 To ParamCount Do Begin
+  S := ParamStr(I);
+  If (S <> '') And (S[1] <> '/') Then Begin BOneFile(S); Inc(N); End;
+ End;
+ If N = 0 Then BOneFile('C:\LETTRE.PDF');
+ BLog('Total : ' + IStr(BTot) + ' ms');
+End;
+{$IFDEF OS2PC}
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
+
 Var
  StartFile, Arg, UpArg: String;
  ArgI: Integer;
@@ -22402,6 +23031,12 @@ BEGIN
  MaxColors := False;
  TrueMode := False;
  WantHelp := False;
+ BenchMode := False;
+ If (ParamCount >= 1) And (UpStr(ParamStr(1)) = '/BENCH') Then Begin
+  BenchMode := True;
+  RunBench;
+  Halt(0);
+ End;
  For ArgI := 1 To ParamCount Do Begin
   Arg := ParamStr(ArgI);
   UpArg := UpStr(Arg);
@@ -22418,12 +23053,15 @@ BEGIN
                       'diteur de documents PDF.');
   WriteLn(HelpOutput);
   WriteLn(HelpOutput, 'Syntaxe : ACROBAT [fichier.pdf] [-maxscreen] [-maxcolors] [/? | -h | --help]');
+  WriteLn(HelpOutput, '          ACROBAT /BENCH [fichier.pdf ...]');
   WriteLn(HelpOutput);
   WriteLn(HelpOutput, '  Sans option          Lance l''application graphique en 640x480.');
   WriteLn(HelpOutput, '  -h, --help           Affichent '+#130+'galement cette aide.');
   WriteLn(HelpOutput, '  -maxscreen           Utilise la resolution maximale disponible.');
   WriteLn(HelpOutput, '  -maxcolors           Utilise le nombre maximal de couleurs (couleurs vraies).');
   WriteLn(HelpOutput, '  /?                   Affiche cette aide et quitte.');
+  WriteLn(HelpOutput, '  /BENCH               Mesures (ouverture, rendu, recherche, enregistrement) sur COM1,');
+  WriteLn(HelpOutput, '                       sans fenetre ; sans fichier : C:\LETTRE.PDF.');
   WriteLn(HelpOutput);
   WriteLn(HelpOutput, 'Avec -maxcolors (Free Pascal seulement), l''affichage utilise les couleurs vraies :');
   WriteLn(HelpOutput, 'degrades, transparence et images sans tramage. Sous Turbo Pascal, les options sont ignorees.');

@@ -80,6 +80,9 @@
    - ACCES /TEST : essais du moteur (SQL, tri, filtres, recherche,
      formats .MDB, .SQL et .CSV, exemples de C:\ACCES), sortie sur COM1,
      sans fenetre ;
+   - ACCES /BENCH : mesures (2000 INSERT, SELECT, UPDATE, tris, recherche,
+     fichiers .MDB, .SQL et .CSV, dessin des vues), temps et empreinte de
+     chaque etape sur COM1, sans fenetre ;
    - lance sans fichier, le programme se place dans C:\ACCES (bases
      d'exemple COMMERCE.MDB, BIBLIO.MDB, INVENT.SQL, ECOLE.SQL) si ce
      repertoire existe et ouvre COMMERCE.MDB ; lance avec un fichier, il
@@ -135,11 +138,48 @@
      Creer, Supprimer de la fenetre Base de donnees sans effet ; liste
      des objets inaccessible au clavier ; champs au-dela de 640 points
      invisibles dans la feuille de donnees (defilement horizontal ajoute).
+
+  Optimisations d'OS2PC (demande 331)
+  -----------------------------------
+  La directive $OPTIMIZATION REGVAR,PEEPHOLE : OS2PC garde dans ESI, EDI
+  et EBX les variables locales les plus utilisees ; Register sur 29
+  petites routines appelees souvent (WrB, WrW, WrL, Lo16, Hi16, S16,
+  Min2, Max2, Plot, FillBit, FillSpan, PeekB, SqlIsAlpha, SqlIsDigit,
+  SqlIsAlnum, DocCol, CatSrc, GetPixelA, PutPixelA, SetColor,
+  SetFillStyle, SetTextJustify, SetBkColor, RowAtY, DesignColumnX,
+  DesignColumnW, FormFieldRowY, RelFieldRowY, SkCmp) : leurs parametres
+  passent par EAX, EDX et ECX. Algorithmes, a resultat identique :
+   - les tris (ORDER BY, Tri croissant / decroissant, tri d'un resultat
+     de requete) passent par un tri par fusion stable sur des cles
+     preparees une fois (nombre ou texte en majuscules) au lieu du tri a
+     bulles et de l'insertion, qui convertissaient les deux valeurs a
+     chaque comparaison ; une colonne melee (nombres et textes) garde
+     l'algorithme d'origine ;
+   - le moteur SQL garde les jetons d'une condition WHERE ou d'un SET
+     (NextToken) pendant la boucle des enregistrements au lieu de relire
+     le texte a chaque ligne ; les noms de tables et de champs et les
+     textes se comparent sans copie en majuscules (SqlCmpUp) ; SqlSub et
+     SqlIsNumeric travaillent sur place ;
+   - HSpan remplit une ligne d'un FillChar ; OutTextXYA ecrit les lettres
+     de taille 1 directement dans l'image.
+  ACCES /BENCH (sans fenetre, resultats sur COM1) : CREATE et 2012
+  INSERT, 10 SELECT trois fois, UPDATE et DELETE, 7 tris de 2000
+  enregistrements, Rechercher et Remplacer, .MDB, .SQL et .CSV, puis le
+  dessin des vues, avec le temps et l'empreinte de chaque etape. Dans
+  QEMU (-icount shift=1, temps de l'invite) : total 66010 -> 7500 ms ;
+  SELECT 5640 -> 890 ms, tris 47200 -> 160 ms, feuille de donnees 5260
+  -> 2270 ms, etat 1800 -> 720 ms, formulaire 1350 -> 640 ms ; les 17
+  empreintes et les 90 essais de /TEST sont identiques avant et apres.
+  ACCES.EXE passe de 445440 a 378880 octets.
 }
 
 Program ACCES;
 
 {$R-,S-,I-}
+{$IFDEF OS2PC}
+{ demande 331 : variables en registres (ESI, EDI, EBX) et lucarne d'OS2PC }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 
 Const
  CanvasTop = 16;
@@ -394,7 +434,7 @@ Var
 
 { --- utilitaires --- }
 
-Procedure WrB(A, V : LongInt);
+Procedure WrB(A, V : LongInt); Register;
 Type PByte1 = ^Byte;
 Var Q : PByte1;
 Begin
@@ -402,13 +442,13 @@ Begin
  Q^ := V;
 End;
 
-Procedure WrW(A, V : LongInt);
+Procedure WrW(A, V : LongInt); Register;
 Begin
  WrB(A, V And 255);
  WrB(A + 1, (V Shr 8) And 255);
 End;
 
-Procedure WrL(A, V : LongInt);
+Procedure WrL(A, V : LongInt); Register;
 Begin
  WrW(A, V And $FFFF);
  WrW(A + 2, (V Shr 16) And $FFFF);
@@ -433,29 +473,29 @@ Begin
  OsZ2 := LongInt(@NameZ2);
 End;
 
-Function Lo16(V : LongInt) : LongInt;
+Function Lo16(V : LongInt) : LongInt; Register;
 Begin
  Lo16 := V And $FFFF;
 End;
 
-Function Hi16(V : LongInt) : LongInt;
+Function Hi16(V : LongInt) : LongInt; Register;
 Begin
  Hi16 := (V Shr 16) And $FFFF;
 End;
 
-Function S16(V : LongInt) : LongInt;
+Function S16(V : LongInt) : LongInt; Register;
 Begin
  V := V And $FFFF;
  If V >= $8000 Then V := V - $10000;
  S16 := V;
 End;
 
-Function Min2(A, B : LongInt) : LongInt;
+Function Min2(A, B : LongInt) : LongInt; Register;
 Begin
  If A < B Then Min2 := A Else Min2 := B;
 End;
 
-Function Max2(A, B : LongInt) : LongInt;
+Function Max2(A, B : LongInt) : LongInt; Register;
 Begin
  If A > B Then Max2 := A Else Max2 := B;
 End;
@@ -482,7 +522,7 @@ Begin
  End;
 End;
 
-Procedure Plot(X, Y, C : LongInt);
+Procedure Plot(X, Y, C : LongInt); Register;
 Var A : LongInt;
 Begin
  If (X < ClipX1) Or (Y < ClipY1) Or (X > ClipX2) Or (Y > ClipY2) Then Exit;
@@ -501,11 +541,11 @@ Begin
  If GWrite = XORPut Then
   For X := X1 To X2 Do Fb[A + X] := (Fb[A + X] Xor C) And 255
  Else
-  For X := X1 To X2 Do Fb[A + X] := C And 255;
+  FillChar(Fb[A + X1], X2 - X1 + 1, C And 255);   { demande 331 }
 End;
 
 { motif de remplissage : bit du point (X, Y) }
-Function FillBit(X, Y : LongInt) : Boolean;
+Function FillBit(X, Y : LongInt) : Boolean; Register;
 Var B : LongInt;
 Begin
  Case GFillStyle Of
@@ -527,7 +567,7 @@ Begin
 End;
 
 { ligne horizontale remplie selon le motif (bits a 0 : couleur de fond) }
-Procedure FillSpan(X1, X2, Y : LongInt);
+Procedure FillSpan(X1, X2, Y : LongInt); Register;
 Var X : LongInt;
 Begin
  If GFillStyle = SolidFill Then
@@ -544,7 +584,7 @@ End;
 { sur une page a fond blanc (PaperMode), les traits et le texte prennent
   la version foncee de leur couleur (blanc -> noir) ; les remplissages
   gardent leurs couleurs }
-Procedure SetColor(C : Integer);
+Procedure SetColor(C : Integer); Register;
 Begin
  C := C And 255;
  If PaperMode And (C > 0) And (C < 16) Then C := 16 + C;
@@ -570,7 +610,7 @@ Begin
  If Thick >= 3 Then GThick := 3 Else GThick := 1;
 End;
 
-Procedure SetFillStyle(Pattern : Integer; Color : Integer);
+Procedure SetFillStyle(Pattern : Integer; Color : Integer); Register;
 Begin
  GFillStyle := Pattern;
  GFillColor := Color And 255;
@@ -583,7 +623,7 @@ Begin
  GTextSz := Size;
 End;
 
-Procedure SetTextJustify(H, V : Integer);
+Procedure SetTextJustify(H, V : Integer); Register;
 Begin
  GJustH := H;
  GJustV := V;
@@ -653,13 +693,13 @@ Begin
  For Y := Y1 To Y2 Do FillSpan(X1, X2, Y);
 End;
 
-Procedure PutPixelA(X, Y : Integer; C : Word);
+Procedure PutPixelA(X, Y : Integer; C : Word); Register;
 Begin
  GTouch(X, Y, X, Y);
  Plot(X, Y, C);
 End;
 
-Function GetPixelA(X, Y : Integer) : Word;
+Function GetPixelA(X, Y : Integer) : Word; Register;
 Begin
  If (X < 0) Or (Y < 0) Or (X >= FbW) Or (Y >= FbH) Then GetPixelA := 0
  Else GetPixelA := Fb[(FbH - 1 - Y) * FbW + X];
@@ -821,7 +861,7 @@ End;
 { --- Graph : texte (police 8 x 8 agrandie GTextSz fois, fond transparent) --- }
 
 Procedure OutTextXYA(X, Y : Integer; S : String);
-Var I, R, K, B, C, Sz, W, Cx, R0 : LongInt; Hat : Boolean;
+Var I, R, K, B, C, Sz, W, Cx, R0, Pa : LongInt; Hat : Boolean;
 Begin
  If S = '' Then Exit;
  Sz := GTextSz;
@@ -847,6 +887,24 @@ Begin
   End;
   If Hat Then R0 := 2 Else R0 := 0;
   Cx := X + (I - 1) * 8 * Sz;
+  { demande 331 : taille 1, lettre entiere dans le rectangle de decoupe,
+    ecriture normale : points ecrits directement dans l'image (meme
+    resultat que Plot, sans ses tests) }
+  If (Sz = 1) And (GWrite <> XORPut) And (Cx >= ClipX1) And (Cx + 7 <= ClipX2) And
+     (Y + R0 >= ClipY1) And (Y + 7 <= ClipY2) Then
+  Begin
+   For R := R0 To 7 Do
+   Begin
+    B := Font8[C * 8 + R];
+    If B <> 0 Then
+    Begin
+     Pa := (FbH - 1 - (Y + R)) * FbW + Cx;
+     For K := 0 To 7 Do
+      If (B And ($80 Shr K)) <> 0 Then Fb[Pa + K] := GColor And 255;
+    End;
+   End;
+  End
+  Else
   For R := R0 To 7 Do
   Begin
    B := Font8[C * 8 + R];
@@ -915,7 +973,7 @@ Begin
  GraphResult := 0;
 End;
 
-Procedure SetBkColor(C : Integer);
+Procedure SetBkColor(C : Integer); Register;
 Begin
  GBk := C And 255;
 End;
@@ -1146,7 +1204,7 @@ Begin
 End;
 
 { couleur foncee (lisible sur fond blanc) d'une couleur du BGI }
-Function DocCol(C : Integer) : Integer;
+Function DocCol(C : Integer) : Integer; Register;
 Begin
  DocCol := 16 + (C And 15);
 End;
@@ -1189,7 +1247,7 @@ Var
  TestMode : Boolean;
 
 { octet a l'adresse A (presse-papiers de PM) }
-Function PeekB(A : LongInt) : LongInt;
+Function PeekB(A : LongInt) : LongInt; Register;
 Type PB = ^Byte;
 Var Q : PB;
 Begin
@@ -1198,7 +1256,7 @@ Begin
 End;
 
 { source de l'image montree au niveau L (0 : fenetre principale) }
-Function CatSrc(L : LongInt) : LongInt;
+Function CatSrc(L : LongInt) : LongInt; Register;
 Begin
  If (L < CatN) And (CatSvA[L + 1] <> Nil) Then CatSrc := LongInt(CatSvA[L + 1])
  Else CatSrc := LongInt(@Fb);
@@ -4472,7 +4530,7 @@ Begin
  If DsGrid Then GridLineClr := CLR_GRID_LINE Else GridLineClr := CLR_GRID_BG;
 End;
 
-Function RowAtY(Y: LongInt): Integer;
+Function RowAtY(Y: LongInt): Integer; Register;
 Begin
  RowAtY := 0;
  If Y < DSheetBodyY Then Exit;
@@ -4744,7 +4802,7 @@ Begin
  End;
 End;
 
-Function DesignColumnX(C: Integer): Integer;
+Function DesignColumnX(C: Integer): Integer; Register;
 Begin
  Case C Of
   1: DesignColumnX := 0;
@@ -4756,7 +4814,7 @@ Begin
  End;
 End;
 
-Function DesignColumnW(C: Integer): Integer;
+Function DesignColumnW(C: Integer): Integer; Register;
 Begin
  Case C Of
   1: DesignColumnW := 28;
@@ -5210,17 +5268,17 @@ Var
  SqlErr    : Boolean;
  SqlErrMsg : String;
 
-Function SqlIsAlpha(C: Char): Boolean;
+Function SqlIsAlpha(C: Char): Boolean; Register;
 Begin
  SqlIsAlpha := ((C >= 'A') And (C <= 'Z')) Or ((C >= 'a') And (C <= 'z')) Or (C = '_');
 End;
 
-Function SqlIsDigit(C: Char): Boolean;
+Function SqlIsDigit(C: Char): Boolean; Register;
 Begin
  SqlIsDigit := (C >= '0') And (C <= '9');
 End;
 
-Function SqlIsAlnum(C: Char): Boolean;
+Function SqlIsAlnum(C: Char): Boolean; Register;
 Begin
  SqlIsAlnum := SqlIsAlpha(C) Or SqlIsDigit(C);
 End;
@@ -5228,8 +5286,11 @@ End;
 Function SqlKwId(Const S: String): Integer;
 Var U: String;
 Begin
- U := UpperStr(S);
  SqlKwId := 0;
+ { demande 331 : les mots-cles ont de 2 a 8 lettres (les identificateurs
+   plus courts ou plus longs ne sont pas mis en majuscules) }
+ If (Length(S) < 2) Or (Length(S) > 8) Then Exit;
+ U := UpperStr(S);
  If U = 'SELECT'   Then SqlKwId := KW_SELECT
  Else If U = 'FROM'     Then SqlKwId := KW_FROM
  Else If U = 'WHERE'    Then SqlKwId := KW_WHERE
@@ -5267,16 +5328,23 @@ End;
 
 { partie du texte SQL (255 caracteres au plus) }
 Function SqlSub(Start, N: Integer): String;
-Var R: String; I: Integer;
+Var R: String; I, A, B, K: LongInt;
 Begin
- R := '';
+ { demande 331 : copie directe (l'original ajoutait les caracteres un a
+   un a la chaine) }
  If N > 255 Then N := 255;
- For I := Start To Start + N - 1 Do
-  If (I >= 1) And (I <= SqlLen) Then R := R + SqlTxt[I];
+ A := Start; B := A + N - 1;
+ If A < 1 Then A := 1;
+ If B > SqlLen Then B := SqlLen;
+ K := 0;
+ For I := A To B Do Begin
+  Inc(K); R[K] := SqlTxt[I];
+ End;
+ R[0] := Chr(K);
  SqlSub := R;
 End;
 
-Procedure NextToken;
+Procedure NextTokenRaw;
 Var C: Char; Start: Integer; S: String; KwId, Code: Integer; N: LongInt;
 Begin
  TokKind := TK_EOF;
@@ -5381,42 +5449,117 @@ Begin
  End;
 End;
 
-Function FindTableByName(Const N: String): Integer;
-Var I: Integer; U: String;
+{ demande 331 : memoire des jetons d'une clause WHERE ou d'une expression
+  de SET. ExecSelect, ExecUpdate et ExecDelete relisent la clause pour
+  chaque enregistrement (SqlPos := WherePos ; NextToken) : un jeton ne
+  depend que de sa position dans SqlTxt, il est lu une fois puis rendu
+  tel quel (TokKind, TokKw, TokOp, TokNum, TokStr, TokStart et SqlPos
+  apres le jeton). Un jeton dont la lecture signale une erreur n'est pas
+  garde. TkCacheOn n'est vrai que pendant la boucle des enregistrements. }
+Const
+ TK_CMAX = 96;
+Var
+ TkCacheOn : Boolean;
+ TkN       : LongInt;
+ TkAt      : Array[1..SQL_MAX + 1] Of Byte;     { position -> entree (0 : aucune) }
+ TkPosIn, TkPosOut, TkStartA, TkNumA : Array[1..TK_CMAX] Of LongInt;
+ TkKindA, TkKwA, TkOpA : Array[1..TK_CMAX] Of Integer;
+ TkStrA    : Array[1..TK_CMAX] Of String;
+
+Procedure TkCacheBegin;
 Begin
- U := UpperStr(N);
+ TkN := 0;
+ TkCacheOn := True;
+End;
+
+Procedure TkCacheEnd;
+Var K: LongInt;
+Begin
+ For K := 1 To TkN Do TkAt[TkPosIn[K]] := 0;
+ TkN := 0;
+ TkCacheOn := False;
+End;
+
+Procedure NextToken;
+Var P, E: LongInt; WasErr: Boolean;
+Begin
+ P := SqlPos;
+ If (Not TkCacheOn) Or (P < 1) Or (P > SqlLen + 1) Then Begin NextTokenRaw; Exit; End;
+ E := TkAt[P];
+ If E > 0 Then Begin
+  TokKind := TkKindA[E]; TokKw := TkKwA[E]; TokOp := TkOpA[E];
+  TokNum := TkNumA[E]; TokStr := TkStrA[E]; TokStart := TkStartA[E];
+  SqlPos := TkPosOut[E];
+  Exit;
+ End;
+ WasErr := SqlErr;
+ NextTokenRaw;
+ If WasErr Or SqlErr Or (TkN >= TK_CMAX) Then Exit;
+ Inc(TkN); E := TkN;
+ TkPosIn[E] := P; TkAt[P] := E;
+ TkKindA[E] := TokKind; TkKwA[E] := TokKw; TkOpA[E] := TokOp;
+ TkNumA[E] := TokNum; TkStrA[E] := TokStr; TkStartA[E] := TokStart;
+ TkPosOut[E] := SqlPos;
+End;
+
+{ demande 331 : comparaison de UpperStr(A) et UpperStr(B) sans copier
+  les chaines : -1, 0 ou 1, comme les operateurs de chaines d'OS2PC
+  (octets compares jusqu'au premier #0, majuscules de a..z seulement,
+  comme UpCase) }
+Function SqlCmpUp(Const A, B: String): Integer;
+Var I, LA, LB, CA, CB: LongInt;
+Begin
+ LA := Length(A); LB := Length(B); I := 1;
+ Repeat
+  If I <= LA Then CA := Ord(A[I]) Else CA := 0;
+  If I <= LB Then CB := Ord(B[I]) Else CB := 0;
+  If (CA >= 97) And (CA <= 122) Then CA := CA - 32;
+  If (CB >= 97) And (CB <= 122) Then CB := CB - 32;
+  If CA <> CB Then Begin
+   If CA < CB Then SqlCmpUp := -1 Else SqlCmpUp := 1;
+   Exit;
+  End;
+  If CB = 0 Then Begin SqlCmpUp := 0; Exit; End;
+  Inc(I);
+ Until False;
+End;
+
+Function FindTableByName(Const N: String): Integer;
+Var I: Integer;
+Begin
  FindTableByName := 0;
  For I := 1 To DB.TblCount Do
-  If (DB.Tables[I] <> Nil) And (UpperStr(DB.Tables[I]^.Name) = U) Then Begin
+  If (DB.Tables[I] <> Nil) And (SqlCmpUp(DB.Tables[I]^.Name, N) = 0) Then Begin
    FindTableByName := I; Exit;
   End;
 End;
 
 Function FindField(TblIdx: Integer; Const N: String): Integer;
-Var I: Integer; T: PTable; U: String;
+Var I: LongInt; T: PTable;
 Begin
  FindField := 0;
  If (TblIdx < 1) Or (TblIdx > DB.TblCount) Then Exit;
  T := DB.Tables[TblIdx]; If T = Nil Then Exit;
- U := UpperStr(N);
  For I := 1 To T^.FldCount Do
-  If UpperStr(T^.Fields[I].Name) = U Then Begin
+  If SqlCmpUp(T^.Fields[I].Name, N) = 0 Then Begin
    FindField := I; Exit;
   End;
 End;
 
 Function SqlIsNumeric(Const S: String): Boolean;
-Var I: Integer; HasDigit: Boolean;
+Var I, L: LongInt; C: Char; HasDigit: Boolean;
 Begin
+ { demande 331 : chiffres testes sur place (sans appel de SqlIsDigit) }
  SqlIsNumeric := False;
- If S = '' Then Exit;
+ L := Length(S);
+ If L = 0 Then Exit;
  I := 1;
- If (S[1] = '+') Or (S[1] = '-') Then Inc(I);
+ If (S[1] = '+') Or (S[1] = '-') Then I := 2;
  HasDigit := False;
- While I <= Length(S) Do Begin
-  If SqlIsDigit(S[I]) Then HasDigit := True
-  Else If S[I] = '.' Then { ok }
-  Else Exit;
+ While I <= L Do Begin
+  C := S[I];
+  If (C >= '0') And (C <= '9') Then HasDigit := True
+  Else If C <> '.' Then Exit;
   Inc(I);
  End;
  SqlIsNumeric := HasDigit;
@@ -5440,23 +5583,185 @@ Begin
  Else SqlBoolNorm := S;
 End;
 
-Function SqlCompare(Const A0, B0: String): Integer;
-Var X, Y: Real; UA, UB, A, B: String;
+Function SqlCmpNum(Const A, B: String): Integer;
+Var X, Y: Real;
 Begin
- A := A0; B := B0;
- If SqlIsNumeric(A) And (Not SqlIsNumeric(B)) Then B := SqlBoolNorm(B)
- Else If SqlIsNumeric(B) And (Not SqlIsNumeric(A)) Then A := SqlBoolNorm(A);
- If SqlIsNumeric(A) And SqlIsNumeric(B) Then Begin
-  X := SqlNum(A); Y := SqlNum(B);
-  If X < Y Then SqlCompare := -1
-  Else If X > Y Then SqlCompare := 1
-  Else SqlCompare := 0;
-  Exit;
+ X := SqlNum(A); Y := SqlNum(B);
+ If X < Y Then SqlCmpNum := -1
+ Else If X > Y Then SqlCmpNum := 1
+ Else SqlCmpNum := 0;
+End;
+
+{ demande 331 : meme resultat que l'original (copies de A et B, jusqu'a
+  six SqlIsNumeric et deux UpperStr), sans copie : SqlIsNumeric une fois
+  par valeur, SqlBoolNorm seulement pour un nombre compare a un texte }
+Function SqlCompare(Const A0, B0: String): Integer;
+Var NA, NB: Boolean; T: String;
+Begin
+ NA := SqlIsNumeric(A0); NB := SqlIsNumeric(B0);
+ If NA = NB Then Begin
+  If NA Then SqlCompare := SqlCmpNum(A0, B0)
+  Else SqlCompare := SqlCmpUp(A0, B0);
+ End
+ Else If NA Then Begin
+  T := SqlBoolNorm(B0);
+  If SqlIsNumeric(T) Then SqlCompare := SqlCmpNum(A0, T)
+  Else SqlCompare := SqlCmpUp(A0, T);
+ End
+ Else Begin
+  T := SqlBoolNorm(A0);
+  If SqlIsNumeric(T) Then SqlCompare := SqlCmpNum(T, B0)
+  Else SqlCompare := SqlCmpUp(T, B0);
  End;
- UA := UpperStr(A); UB := UpperStr(B);
- If UA < UB Then SqlCompare := -1
- Else If UA > UB Then SqlCompare := 1
- Else SqlCompare := 0;
+End;
+
+{ --- demande 331 : tri par fusion stable sur des cles calculees une fois ---
+  SortTable (insertion), le tri de ORDER BY et SortQueryResult (bulles)
+  sont des tris stables qui comparent par SqlCompare. Quand toutes les
+  valeurs triees sont des nombres (SqlIsNumeric), SqlCompare les compare
+  par SqlNum ; quand aucune n'en est un, par UpperStr : dans les deux cas
+  c'est un ordre total, et tout tri stable donne exactement le meme
+  resultat. La cle de chaque valeur (nombre, ou texte en majuscules) est
+  alors calculee une seule fois et les numeros sont tries par fusion
+  (n log n comparaisons au lieu de n x n / 4 appels de SqlCompare). Une
+  colonne melee (nombres et textes : SqlBoolNorm entre en jeu et l'ordre
+  n'est plus forcement total) garde l'algorithme d'origine. }
+Type
+ TSkNum = Array[1..MAX_RECORDS] Of Real;
+ TSkUp  = Array[1..MAX_RECORDS] Of TCellStr;
+ TSkIdx = Array[1..MAX_RECORDS] Of LongInt;
+ PSkIdx = ^TSkIdx;
+Var
+ SkNum  : ^TSkNum;
+ SkUp   : ^TSkUp;
+ SkA, SkB : PSkIdx;
+ SkNNum : LongInt;
+ SkMode : LongInt;     { 1 : nombres ; 2 : textes ; 0 : colonne melee }
+ SkDesc : Boolean;
+
+Function SkAlloc: Boolean;
+Begin
+ If SkNum = Nil Then GetMem(SkNum, SizeOf(TSkNum));
+ If SkUp = Nil Then GetMem(SkUp, SizeOf(TSkUp));
+ If SkA = Nil Then GetMem(SkA, SizeOf(TSkIdx));
+ If SkB = Nil Then GetMem(SkB, SizeOf(TSkIdx));
+ SkAlloc := (SkNum <> Nil) And (SkUp <> Nil) And (SkA <> Nil) And (SkB <> Nil);
+ SkNNum := 0;
+End;
+
+{ cle de la valeur numero I }
+Procedure SkPut(I: LongInt; Const V: String);
+Begin
+ SkA^[I] := I;
+ If SqlIsNumeric(V) Then Begin
+  SkNum^[I] := SqlNum(V); Inc(SkNNum);
+ End
+ Else SkUp^[I] := UpperStr(V);
+End;
+
+{ apres les N SkPut : vrai si la colonne est homogene (tri par fusion) }
+Function SkReady(N: LongInt; Desc: Boolean): Boolean;
+Begin
+ If SkNNum = N Then SkMode := 1
+ Else If SkNNum = 0 Then SkMode := 2
+ Else SkMode := 0;
+ SkDesc := Desc;
+ SkReady := SkMode <> 0;
+End;
+
+{ SqlCompare(valeur I, valeur J), inverse pour un tri decroissant }
+Function SkCmp(I, J: LongInt): LongInt; Register;
+Var R, K, LA, LB, CA, CB: LongInt;
+Begin
+ If SkMode = 1 Then Begin
+  If SkNum^[I] < SkNum^[J] Then R := -1
+  Else If SkNum^[I] > SkNum^[J] Then R := 1
+  Else R := 0;
+ End
+ Else Begin
+  { textes deja en majuscules : octets compares jusqu'au premier #0 }
+  LA := Length(SkUp^[I]); LB := Length(SkUp^[J]); K := 1;
+  Repeat
+   If K <= LA Then CA := Ord(SkUp^[I][K]) Else CA := 0;
+   If K <= LB Then CB := Ord(SkUp^[J][K]) Else CB := 0;
+   If CA <> CB Then Begin
+    If CA < CB Then R := -1 Else R := 1;
+    Break;
+   End;
+   If CB = 0 Then Begin R := 0; Break; End;
+   Inc(K);
+  Until False;
+ End;
+ If SkDesc Then R := -R;
+ SkCmp := R;
+End;
+
+{ tri par fusion stable (de bas en haut) des numeros SkA^[1..N] ; a
+  egalite, l'ordre de depart est garde }
+Procedure SkSort(N: LongInt);
+Var W, Lo, Mid, Hi, I, J, K: LongInt; P: PSkIdx;
+Begin
+ W := 1;
+ While W < N Do Begin
+  Lo := 1;
+  While Lo <= N Do Begin
+   Mid := Lo + W - 1; If Mid > N Then Mid := N;
+   Hi := Lo + 2 * W - 1; If Hi > N Then Hi := N;
+   I := Lo; J := Mid + 1; K := Lo;
+   While (I <= Mid) And (J <= Hi) Do Begin
+    If SkCmp(SkA^[I], SkA^[J]) <= 0 Then Begin SkB^[K] := SkA^[I]; Inc(I); End
+    Else Begin SkB^[K] := SkA^[J]; Inc(J); End;
+    Inc(K);
+   End;
+   While I <= Mid Do Begin SkB^[K] := SkA^[I]; Inc(I); Inc(K); End;
+   While J <= Hi Do Begin SkB^[K] := SkA^[J]; Inc(J); Inc(K); End;
+   Lo := Lo + 2 * W;
+  End;
+  P := SkA; SkA := SkB; SkB := P;
+  W := W * 2;
+ End;
+End;
+
+{ lignes 1..N du resultat de requete (colonnes 1..NCol, et QKey si
+  WithKey) remises dans l'ordre SkA (nouvelle ligne K = ancienne ligne
+  SkA^[K]), par cycles, avec une seule ligne de cote }
+Procedure SkApplyQRes(N, NCol: LongInt; WithKey: Boolean);
+Var S, K, Src, C: LongInt; TmpR: Array[1..MAX_QRES_COLS] Of TCellStr; TmpK: TCellStr;
+Begin
+ For K := 1 To N Do SkB^[K] := 0;
+ For S := 1 To N Do
+  If (SkB^[S] = 0) And (SkA^[S] <> S) Then Begin
+   For C := 1 To NCol Do TmpR[C] := QResRows[S, C];
+   If WithKey Then TmpK := QKey[S];
+   K := S;
+   Repeat
+    SkB^[K] := 1;
+    Src := SkA^[K];
+    If Src = S Then Begin
+     For C := 1 To NCol Do QResRows[K, C] := TmpR[C];
+     If WithKey Then QKey[K] := TmpK;
+     Break;
+    End;
+    For C := 1 To NCol Do QResRows[K, C] := QResRows[Src, C];
+    If WithKey Then QKey[K] := QKey[Src];
+    K := Src;
+   Until False;
+  End;
+End;
+
+{ tri des lignes 1..N du resultat sur QKey (WithKey) ou sur la colonne
+  Col ; faux si la colonne est melee (l'appelant garde son tri) }
+Function SkSortQRes(N, NCol, Col: LongInt; WithKey, Desc: Boolean): Boolean;
+Var K: LongInt;
+Begin
+ SkSortQRes := False;
+ If (N < 2) Or (N > MAX_RECORDS) Or (Not SkAlloc) Then Exit;
+ For K := 1 To N Do
+  If WithKey Then SkPut(K, QKey[K]) Else SkPut(K, QResRows[K, Col]);
+ If Not SkReady(N, Desc) Then Exit;
+ SkSort(N);
+ SkApplyQRes(N, NCol, WithKey);
+ SkSortQRes := True;
 End;
 
 Function SqlLikeMatch(Const S, Pat: String): Boolean;
@@ -5857,6 +6162,7 @@ Begin
   If ColHdr[I] <> '' Then QResColName[I] := ColHdr[I] Else QResColName[I] := ColName[I];
  OutCount := 0;
  { Iteration }
+ TkCacheBegin;
  For I := 1 To T^.RecCount Do Begin
   Rec := T^.Records[I];
   If (Rec = Nil) Or Rec^.Deleted Then Continue;
@@ -5865,7 +6171,7 @@ Begin
    SqlPos := WherePos;
    NextToken;
    Keep := EvalWhere(TblIdx, I);
-   If SqlErr Then Exit;
+   If SqlErr Then Begin TkCacheEnd; Exit; End;
   End;
   If Keep Then Begin
    If OutCount >= MAX_QRES_ROWS Then Continue;
@@ -5877,6 +6183,7 @@ Begin
    If OrderField > 0 Then QKey[OutCount] := Rec^.Values[OrderField];
   End;
  End;
+ TkCacheEnd;
  QResRowCount := OutCount;
  { DISTINCT (ignore par l'original) : lignes en double retirees }
  If Distinct And (OutCount > 1) Then Begin
@@ -5900,7 +6207,10 @@ Begin
  { Tri }
  { OS/2 : la cle de tri est gardee a part (QKey) : ORDER BY sur une
    colonne absente du SELECT triait rien dans l'original }
- If (OrderField > 0) And (OutCount > 1) Then
+ { demande 331 : tri par fusion quand la cle est homogene (voir SkSort) ;
+   sinon le tri a bulles d'origine }
+ If (OrderField > 0) And (OutCount > 1) And
+    (Not SkSortQRes(OutCount, ColCount, 0, True, OrderDesc)) Then
   For A := 2 To OutCount Do
    For B := OutCount DownTo A Do Begin
     Cmp := SqlCompare(QKey[B-1], QKey[B]);
@@ -6034,23 +6344,25 @@ Begin
   SqlSkipExpr;
  End;
  RowsAffected := 0;
+ TkCacheBegin;
  For I := 1 To T^.RecCount Do Begin
   Rec := T^.Records[I];
   If (Rec = Nil) Or Rec^.Deleted Then Continue;
   If WherePos > 0 Then Begin
    SqlPos := WherePos; NextToken;
    Keep := EvalWhere(TblIdx, I);
-   If SqlErr Then Exit;
+   If SqlErr Then Begin TkCacheEnd; Exit; End;
    If Not Keep Then Continue;
   End;
   For FIdx := 1 To NSet Do Begin
    SqlPos := SetExprPos[FIdx]; NextToken;
    V := EvalExpr(TblIdx, I);
-   If SqlErr Then Exit;
+   If SqlErr Then Begin TkCacheEnd; Exit; End;
    Rec^.Values[SetField[FIdx]] := V;
   End;
   Inc(RowsAffected);
  End;
+ TkCacheEnd;
  T^.Dirty := True; DB.Dirty := True;
 End;
 
@@ -6073,18 +6385,20 @@ Begin
   SqlSkipExpr;
  End;
  RowsAffected := 0;
+ TkCacheBegin;
  For I := 1 To T^.RecCount Do Begin
   Rec := T^.Records[I];
   If (Rec = Nil) Or Rec^.Deleted Then Continue;
   If WherePos > 0 Then Begin
    SqlPos := WherePos; NextToken;
    Keep := EvalWhere(TblIdx, I);
-   If SqlErr Then Exit;
+   If SqlErr Then Begin TkCacheEnd; Exit; End;
    If Not Keep Then Continue;
   End;
   Rec^.Deleted := True;
   Inc(RowsAffected);
  End;
+ TkCacheEnd;
  T^.Dirty := True; DB.Dirty := True;
 End;
 
@@ -6430,7 +6744,7 @@ Begin
  If FormVisFlds < 1 Then FormVisFlds := 1;
 End;
 
-Function FormFieldRowY(Idx: Integer): Integer;
+Function FormFieldRowY(Idx: Integer): Integer; Register;
 Begin
  FormFieldRowY := FormFldY0 + (Idx - FormScroll) * FormFldH;
 End;
@@ -6815,7 +7129,7 @@ Begin
  OutTextXY(X1 + ((X2 - X1) - Tw) Div 2, Y1 + ((Y2 - Y1) - 8) Div 2, Cap);
 End;
 
-Function RelFieldRowY(TblIdx, FldOrdinal: Integer): Integer;
+Function RelFieldRowY(TblIdx, FldOrdinal: Integer): Integer; Register;
 Begin
  RelFieldRowY := RelBoxY[TblIdx] + 18 + (FldOrdinal - 1) * 12 + 6;
 End;
@@ -9957,11 +10271,25 @@ End;
 { trie les enregistrements de la table sur le champ F (tri stable par
   insertion, comparaison numerique ou texte comme ORDER BY) }
 Procedure SortTable(TIdx, F: Integer; Desc: Boolean);
-Var T: PTable; I, J, C: Integer; R: PRecord;
+Var T: PTable; I, J, C: Integer; R: PRecord; K, N: LongInt; Fast: Boolean;
 Begin
  If (TIdx < 1) Or (TIdx > DB.TblCount) Then Exit;
  T := DB.Tables[TIdx];
  If (T = Nil) Or (F < 1) Or (F > T^.FldCount) Then Exit;
+ { demande 331 : tri par fusion sur des cles calculees une fois quand le
+   champ est homogene (voir SkSort), meme resultat que l'insertion }
+ N := T^.RecCount;
+ Fast := False;
+ If (N >= 2) And SkAlloc Then Begin
+  For K := 1 To N Do SkPut(K, T^.Records[K]^.Values[F]);
+  Fast := SkReady(N, Desc);
+ End;
+ If Fast Then Begin
+  SkSort(N);
+  For K := 1 To N Do SkB^[K] := LongInt(T^.Records[K]);
+  For K := 1 To N Do T^.Records[K] := PRecord(SkB^[SkA^[K]]);
+ End
+ Else
  For I := 2 To T^.RecCount Do Begin
   R := T^.Records[I];
   J := I - 1;
@@ -9982,6 +10310,8 @@ Procedure SortQueryResult(Col: Integer; Desc: Boolean);
 Var A, B, K, C: Integer; Tmp: TCellStr;
 Begin
  If (Col < 1) Or (Col > QResColCount) Then Exit;
+ { demande 331 : tri par fusion quand la colonne est homogene }
+ If SkSortQRes(QResRowCount, QResColCount, Col, False, Desc) Then Exit;
  For A := 2 To QResRowCount Do
   For B := QResRowCount DownTo A Do Begin
    C := SqlCompare(QResRows[B - 1, Col], QResRows[B, Col]);
@@ -11312,6 +11642,7 @@ Begin
  WriteLn(HelpOutput,'ACCES - Acc'+#138+'s, gestionnaire de bases de donn'#130'es pour OS2-Zero (Office-0).');
  WriteLn(HelpOutput,'Utilisation : ACCES [/CLASSICMENU | /RUBANMENU] [base] [/?]');
  WriteLn(HelpOutput,'              ACCES /TEST');
+ WriteLn(HelpOutput,'              ACCES /BENCH');
  WriteLn(HelpOutput);
  WriteLn(HelpOutput,'  base         Fichier .MDB ou .SQL '#133' ouvrir (chemin entre guillemets');
  WriteLn(HelpOutput,'               s''il contient des espaces) ; sans fichier :');
@@ -11321,6 +11652,7 @@ Begin
  WriteLn(HelpOutput,'               ruban, la barre de menus et la barre d''outils d''OS/2 sont');
  WriteLn(HelpOutput,'               utilis'#130'es.');
  WriteLn(HelpOutput,'  /TEST        Essais internes (moteur SQL, formats, tri...) sur COM1.');
+ WriteLn(HelpOutput,'  /BENCH       Mesures (SQL, tris, fichiers, dessin des vues) sur COM1.');
  WriteLn(HelpOutput,'  /?           Affiche cette aide (aussi -h et --help).');
  WriteLn(HelpOutput);
  WriteLn(HelpOutput,'Exemple : ACCES "C:\ACCES\BIBLIO.MDB"');
@@ -11800,6 +12132,338 @@ Begin
  LogCom(IntToStr(TTot) + ' essais, ' + IntToStr(TPass) + ' reussis, ' +
    IntToStr(TTot - TPass) + ' echec(s)');
 End;
+
+{ ====================================================================== }
+{                MESURES (/BENCH, sortie sur COM1, sans fenetre)          }
+{ ====================================================================== }
+{ Base de 2000 enregistrements creee par 2000 INSERT, requetes SELECT,    }
+{ UPDATE et DELETE, tris, recherche et remplacement, fichiers .MDB, .SQL  }
+{ et .CSV, puis dessin des vues (feuille de donnees, creation, formulaire,}
+{ etat, requete, relations, fenetre Base de donnees). Chaque etape donne  }
+{ son temps (minuterie du noyau) et une empreinte de son resultat (table, }
+{ resultat de requete ou image) : deux versions du programme doivent     }
+{ donner les memes empreintes.                                            }
+{ Le code du banc lui-meme (empreintes...) est compile sans optimiseur,   }
+{ pour couter le meme temps qu'avant la demande 331.                      }
+
+{$IFDEF OS2PC}
+{$OPTIMIZATION OFF}
+{$ENDIF}
+
+Function KTicks : LongInt; External 'DOSCALLS' Name 'GetTickCount';
+
+Var
+ BSeed, BT0, BTot : LongInt;
+
+Function BRnd(N: LongInt): LongInt;
+Begin
+ BSeed := BSeed Xor (BSeed Shl 13);
+ BSeed := BSeed Xor ((BSeed Shr 17) And $7FFF);
+ BSeed := BSeed Xor (BSeed Shl 5);
+ BRnd := (BSeed And $7FFFFFFF) Mod N;
+End;
+
+Function BMix(H, V: LongInt): LongInt;
+Begin
+ BMix := (H Xor V) * 16777619;
+End;
+
+Function BHex(V: LongInt): String;
+Const Hx: String[16] = '0123456789ABCDEF';
+Var S: String; I: Integer;
+Begin
+ S := '';
+ For I := 7 DownTo 0 Do S := S + Hx[((V Shr (I * 4)) And 15) + 1];
+ BHex := S;
+End;
+
+Function BHashS(H: LongInt; Const S: String): LongInt;
+Var I: Integer;
+Begin
+ For I := 1 To Length(S) Do H := BMix(H, Ord(S[I]));
+ BHashS := BMix(H, 255);
+End;
+
+{ empreinte de toutes les tables (champs, enregistrements, valeurs) }
+Function BHashDb: LongInt;
+Var H: LongInt; I, J, K: Integer; T: PTable;
+Begin
+ H := DB.TblCount;
+ For I := 1 To DB.TblCount Do Begin
+  T := DB.Tables[I];
+  H := BHashS(H, T^.Name);
+  H := BMix(H, T^.FldCount); H := BMix(H, T^.RecCount); H := BMix(H, T^.NextAutoNum);
+  For K := 1 To T^.FldCount Do Begin
+   H := BHashS(H, T^.Fields[K].Name);
+   H := BMix(H, T^.Fields[K].FType);
+  End;
+  For J := 1 To T^.RecCount Do Begin
+   If T^.Records[J]^.Deleted Then H := BMix(H, 1);
+   For K := 1 To T^.FldCount Do H := BHashS(H, T^.Records[J]^.Values[K]);
+  End;
+ End;
+ H := BMix(H, DB.RelCount); H := BMix(H, DB.QryCount);
+ H := BMix(H, DB.FrmCount); H := BMix(H, DB.RptCount);
+ BHashDb := H;
+End;
+
+{ empreinte du resultat de la derniere requete }
+Function BHashQ(H: LongInt): LongInt;
+Var I, K: Integer;
+Begin
+ H := BMix(H, QResRowCount); H := BMix(H, QResColCount);
+ For K := 1 To QResColCount Do H := BHashS(H, QResColName[K]);
+ For I := 1 To QResRowCount Do
+  For K := 1 To QResColCount Do H := BHashS(H, QResRows[I, K]);
+ BHashQ := H;
+End;
+
+{ empreinte de l'image }
+Function BHashFb(H: LongInt): LongInt;
+Var K: LongInt;
+Begin
+ For K := 0 To FbW * FbH - 1 Do H := BMix(H, Fb[K]);
+ BHashFb := H;
+End;
+
+Procedure BStart;
+Begin
+ BT0 := KTicks;
+End;
+
+Procedure BEnd(Const Nm: String; H: LongInt);
+Var Dt: LongInt; S: String;
+Begin
+ Dt := KTicks - BT0;
+ BTot := BTot + Dt;
+ S := Nm;
+ While Length(S) < 46 Do S := S + ' ';
+ LogCom('  ' + S + IntToStr(Dt) + ' ms  empreinte ' + BHex(H));
+End;
+
+Function BName: String;
+Const Syl: Array[0..15] Of String[4] = ('Tre', 'bla', 'Mon', 'gar', 'Vil', 'leb', 'Roy', 'ouel',
+  'Pic', 'dub', 'Mar', 'gau', 'Ber', 'lan', 'Cot', 'ier');
+Var S: String; I, N: Integer;
+Begin
+ N := 2 + BRnd(2);
+ S := '';
+ For I := 1 To N Do S := S + Syl[BRnd(16)];
+ BName := S;
+End;
+
+{ dessine la vue courante et ajoute l'image a l'empreinte }
+Function BView(H: LongInt): LongInt;
+Begin
+ RedrawAll;
+ BView := BHashFb(H);
+End;
+
+Procedure RunBench;
+Const
+ Villes: Array[0..11] Of String[14] = ('Montreal', 'Quebec', 'Laval', 'Gatineau', 'Longueuil',
+  'Sherbrooke', 'Saguenay', 'Levis', 'Trois-Rivieres', 'Terrebonne', 'Rimouski', 'Granby');
+ NQ = 10;
+ Qs: Array[1..NQ] Of String[120] = (
+  'SELECT * FROM Clients WHERE Qte > 500',
+  'SELECT Nom, Ville, Prix FROM Clients WHERE Ville = ''Laval'' ORDER BY Prix DESC',
+  'SELECT Nom FROM Clients WHERE Nom LIKE ''%ar%'' ORDER BY Nom',
+  'SELECT Code, Qte FROM Clients WHERE Qte >= 100 AND Qte < 200 OR Prix < 20 ORDER BY Qte',
+  'SELECT DISTINCT Ville FROM Clients ORDER BY Ville',
+  'SELECT * FROM Clients WHERE NOT (Actif = 1) AND Poids > 2.5 ORDER BY Poids',
+  'SELECT No, Nom FROM Clients WHERE Code LIKE ''B_1%''',
+  'SELECT * FROM Clients ORDER BY Nom',
+  'SELECT Ville, Nom FROM Clients WHERE Ville <> ''Montreal'' AND Ville <> ''Quebec'' ORDER BY Ville',
+  'SELECT Nom, Prix, Qte FROM Clients WHERE Prix * 2 > Qte + 400 ORDER BY Qte DESC');
+Var I, J, N: Integer; S: String; H: LongInt; Ok: Boolean;
+ Q: PQuery; Fr: PForm; Rp: PReport;
+Begin
+ LogCom('ACCES /BENCH - mesures');
+ BTot := 0;
+ InitializeGraphics;
+ SetTextStyle(DefaultFont, HorizDir, 1);
+ SetLineStyle(0, 0, 1);
+ InitMenus;
+ InitTools;
+ InitDatabase;
+ InitState;
+ TReset;
+ BSeed := 20261228;
+
+ LogCom('Moteur SQL');
+ BStart;
+ ExecSql('CREATE TABLE Clients (No AUTONUMBER PRIMARY KEY, Nom TEXT(40), Ville TEXT(30), Qte INTEGER, ' +
+         'Prix CURRENCY, Poids DOUBLE, Actif BOOLEAN, Code TEXT(12))');
+ ExecSql('CREATE TABLE Villes (NoVille AUTONUMBER PRIMARY KEY, Ville TEXT(30), Region TEXT(30))');
+ For I := 0 To 11 Do
+  ExecSql('INSERT INTO Villes (Ville, Region) VALUES (''' + Villes[I] + ''', ''Region ' + IntToStr(I Mod 5) + ''')');
+ For I := 1 To MAX_RECORDS Do Begin
+  S := 'INSERT INTO Clients (Nom, Ville, Qte, Prix, Poids, Actif, Code) VALUES (''' + BName + ''', ''' +
+       Villes[BRnd(12)] + ''', ' + IntToStr(BRnd(1000)) + ', ' + IntToStr(BRnd(500)) + '.' +
+       IntToStr(10 + BRnd(90)) + ', ' + IntToStr(BRnd(10)) + '.' + IntToStr(100 + BRnd(900)) + ', ' +
+       IntToStr(BRnd(2)) + ', ''' + Chr(65 + BRnd(4)) + IntToStr(1000 + BRnd(9000)) + ''')';
+  ExecSql(S);
+  If SqlErr Then Begin LogCom('  ECHEC ' + SqlErrMsg); Exit; End;
+ End;
+ BEnd('CREATE TABLE et 2012 INSERT', BHashDb);
+
+ BStart;
+ H := 0;
+ For J := 1 To 3 Do
+  For I := 1 To NQ Do Begin
+   ExecSql(Qs[I]);
+   If SqlErr Then LogCom('  ECHEC ' + SqlErrMsg);
+   If J = 1 Then H := BHashQ(H);
+  End;
+ BEnd('10 SELECT x 3 (WHERE, LIKE, ORDER BY...)', H);
+
+ BStart;
+ ExecSql('UPDATE Clients SET Prix = Prix * 2 WHERE Qte < 100');
+ ExecSql('UPDATE Clients SET Nom = Nom + ''x'', Actif = 0 WHERE Ville = ''Laval''');
+ ExecSql('UPDATE Clients SET Qte = Qte + 1 WHERE Code LIKE ''%7%''');
+ ExecSql('DELETE FROM Clients WHERE Qte > 990');
+ If SqlErr Then LogCom('  ECHEC ' + SqlErrMsg);
+ BEnd('3 UPDATE et 1 DELETE', BHashDb);
+
+ LogCom('Feuille de donnees');
+ NavSelObj := 1; CurObjType := OBJ_TABLE; ActionOpenSelectedObj;
+ BStart;
+ H := 0;
+ SortTable(1, 2, False); H := BMix(H, BHashDb);
+ SortTable(1, 5, True);  H := BMix(H, BHashDb);
+ SortTable(1, 4, False); H := BMix(H, BHashDb);
+ SortTable(1, 3, True);  H := BMix(H, BHashDb);
+ SortTable(1, 8, False); H := BMix(H, BHashDb);
+ SortTable(1, 6, True);  H := BMix(H, BHashDb);
+ SortTable(1, 1, False); H := BMix(H, BHashDb);
+ BEnd('7 tris de 2000 enregistrements', H);
+
+ BStart;
+ H := 0;
+ FindText := 'zzz';
+ For I := 1 To 5 Do Begin
+  CurRecIdx := 1; CurFldIdx := 1;
+  If DoFindNext Then H := BMix(H, 1);
+ End;
+ FindText := 'rimou';
+ CurRecIdx := 1; CurFldIdx := 1;
+ For I := 1 To 150 Do
+  If DoFindNext Then H := BMix(BMix(H, CurRecIdx), CurFldIdx);
+ N := ReplaceAllIn(1, 'mon', 'MoN');
+ H := BMix(H, N);
+ N := ReplaceAllIn(1, 'x', '');
+ H := BMix(BMix(H, N), BHashDb);
+ BEnd('Rechercher (5 + 150) et 2 Remplacer tout', H);
+
+ LogCom('Fichiers');
+ DB.Name := 'Banc';
+ UndoClear;
+ H := BHashDb;
+ BStart;
+ Ok := SaveMdb('ACCB.MDB');
+ BEnd('enregistrer ACCB.MDB', BMix(H, Ord(Ok)));
+ TReset;
+ BStart;
+ Ok := LoadMdb('ACCB.MDB');
+ BEnd('relire ACCB.MDB', BMix(BHashDb, Ord(Ok)));
+ BStart;
+ Ok := SaveSql('ACCB.SQL');
+ BEnd('enregistrer ACCB.SQL', BMix(H, Ord(Ok)));
+ TReset;
+ BStart;
+ Ok := LoadSql('ACCB.SQL');
+ BEnd('relire ACCB.SQL (2012 INSERT)', BMix(BHashDb, Ord(Ok)));
+ CurTblIdx := 1; CurView := VIEW_DSHEET;
+ TestFile := 'ACCB.CSV';
+ BStart;
+ ActionExportCsv;
+ ActionImportCsv;
+ BEnd('exporter et importer ACCB.CSV', BHashDb);
+ TestFile := '';
+ TErase('ACCB.MDB'); TErase('ACCB.SQL'); TErase('ACCB.CSV');
+
+ LogCom('Affichage');
+ { une requete, un formulaire, un etat et une relation pour les vues }
+ GetMem(Q, SizeOf(TQuery)); FillChar(Q^, SizeOf(TQuery), 0);
+ Q^.Name := 'ClientsLaval';
+ Q^.SQL := 'SELECT Nom, Ville, Prix, Qte FROM Clients WHERE Ville = ''Laval'' ORDER BY Nom';
+ Inc(DB.QryCount); DB.Queries[DB.QryCount] := Q;
+ GetMem(Fr, SizeOf(TForm)); FillChar(Fr^, SizeOf(TForm), 0);
+ Fr^.Name := 'FicheClient'; Fr^.SrcTable := 1;
+ Inc(DB.FrmCount); DB.Forms[DB.FrmCount] := Fr;
+ GetMem(Rp, SizeOf(TReport)); FillChar(Rp^, SizeOf(TReport), 0);
+ Rp^.Name := 'ListeClients'; Rp^.SrcTable := 1;
+ Inc(DB.RptCount); DB.Reports[DB.RptCount] := Rp;
+ TAddRel('VilleClients', 2, 2, 1, 3);
+ DB.Dirty := False;
+
+ BStart;
+ H := 0;
+ CurView := VIEW_NAV;
+ For I := 1 To 4 Do Begin
+  CurObjType := I; NavSelObj := 1;
+  H := BView(H);
+ End;
+ BEnd('fenetre Base de donnees (4 onglets)', H);
+
+ BStart;
+ H := 0;
+ CurObjType := OBJ_TABLE; NavSelObj := 1; ActionOpenSelectedObj;
+ For I := 0 To 59 Do Begin
+  CurRecIdx := 1 + I * 33; CurFldIdx := 1 + I Mod 8;
+  H := BView(H);
+ End;
+ BEnd('feuille de donnees, 60 positions', H);
+
+ BStart;
+ H := 0;
+ CurView := VIEW_DESIGN;
+ For I := 1 To 8 Do Begin
+  DesignSelRow := I;
+  H := BView(H);
+ End;
+ BEnd('mode Creation, 8 champs', H);
+
+ BStart;
+ H := 0;
+ CurObjType := OBJ_FORM; NavSelObj := 1; ActionOpenSelectedObj;
+ For I := 0 To 19 Do Begin
+  CurRecIdx := 1 + I * 97;
+  H := BView(H);
+ End;
+ BEnd('formulaire, 20 enregistrements', H);
+
+ BStart;
+ H := 0;
+ CurObjType := OBJ_REPORT; NavSelObj := 1; ActionOpenSelectedObj;
+ For I := 1 To 20 Do Begin
+  RptPage := I;
+  H := BView(H);
+ End;
+ BEnd('etat, 20 pages', H);
+
+ BStart;
+ H := 0;
+ CurObjType := OBJ_QUERY; NavSelObj := 1; ActionOpenSelectedObj;
+ ExecSql(QSqlBuf);
+ For I := 0 To 9 Do Begin
+  QResScroll := I * 10;
+  H := BView(H);
+ End;
+ BEnd('requete et resultat, 10 positions', H);
+
+ BStart;
+ H := 0;
+ CurView := VIEW_RELATIONS; RelLayoutDone := False;
+ For I := 1 To 10 Do H := BView(H);
+ BEnd('relations, 10 fois', H);
+
+ TReset;
+ LogCom('Total : ' + IntToStr(BTot) + ' ms');
+End;
+{$IFDEF OS2PC}
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 {$I-}
 
 { OS/2 : sans fichier, le programme se place dans le dossier des exemples }
@@ -11814,6 +12478,11 @@ BEGIN
  If (ParamCount >= 1) And ((ParamStr(1) = '/TEST') Or (ParamStr(1) = '/test')) Then Begin
   TestMode := True;
   RunTests;
+  Halt(0);
+ End;
+ If (ParamCount >= 1) And ((ParamStr(1) = '/BENCH') Or (ParamStr(1) = '/bench')) Then Begin
+  TestMode := True;
+  RunBench;
   Halt(0);
  End;
  If CommandLineHelpRequested Then Begin ShowCommandLineHelp; Halt(0); End;
