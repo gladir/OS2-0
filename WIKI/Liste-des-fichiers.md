@@ -776,11 +776,11 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/DEVENV.PAS</b></td>
-			<td>Vitrine Studio (dossier Developer Kit du bureau) : environnement de développement dans l'esprit de Visual Studio 2022, aux menus d'OS/2 : vraies solutions .SLN et projets .CSPROJ / .VCXPROJ, Explorateur de solutions, éditeur à onglets, Liste d'erreurs, génération par Zero C# (CSC.EXE) et CPPC.EXE sans bloquer le bureau, Git par GIT.EXE. Solution d'exemple IMAGE/VITRINE (C:\VITRINE). Télécharger un projet (demande 319) : bouton de la fenêtre de démarrage et Fichier → Télécharger un projet..., liste de dépôts Git à cloner (boso et CRM-DarkSlateBlue prédéfinis, dans \SOURCE ; Ajouter, Modifier, Supprimer), enregistrée dans DEVENV.INI.</td>
+			<td>Vitrine Studio (dossier Developer Kit du bureau) : environnement de développement dans l'esprit de Visual Studio 2022, aux menus d'OS/2 : vraies solutions .SLN et projets .CSPROJ / .VCXPROJ, Explorateur de solutions, éditeur à onglets, Liste d'erreurs, génération par Zero C# (CSC.EXE) et CPPC.EXE sans bloquer le bureau, Git par GIT.EXE. Solution d'exemple IMAGE/VITRINE (C:\VITRINE). Télécharger un projet (demande 319) : bouton de la fenêtre de démarrage et Fichier → Télécharger un projet..., liste de dépôts Git à cloner (boso et CRM-DarkSlateBlue prédéfinis, dans \SOURCE ; Ajouter, Modifier, Supprimer), enregistrée dans DEVENV.INI. Coloration des pages Web (demande 322) : HTML, ASP.NET (<code>&lt;% %&gt;</code> et directives, code en C#), ASP classique (VBScript), Razor, CSS et JavaScript, avec <code>&lt;script&gt;</code>, <code>&lt;style&gt;</code>, <code>style=</code> et <code>on...=</code> ; langage du document dans la barre d'état. Coloration PHP (demande 324) : <code>.php</code>, <code>.phtml</code>, <code>.inc</code> qui commence par <code>&lt;?php</code> ; HTML hors de <code>&lt;?php ?&gt;</code>, variables, chaînes avec <code>$var</code>, heredoc et nowdoc. Dossier sans solution (demande 323) : Démarrer ou Générer propose de créer <code>NOM.sln</code> et un projet (<code>.csproj</code> SDK, Library ou Exe, pages ASP.NET en Content ; ou <code>.vcxproj</code>) d'après les sources du dossier, puis génère.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/CODE.PAS</b></td>
-			<td>Vitrine Studio Code (dossier Developer Kit du bureau) : éditeur de code dans l'esprit de Visual Studio Code, aux menus d'OS/2 : Explorateur, Rechercher, Contrôle de code source (GIT.EXE), Exécuter (tasks.json, launch.json, compilateurs d'OS2-Zero), terminal intégré, palette des commandes ; même ligne de commande que <code>code</code> (<code>CODE .</code>) ; menu Chat : panneau de clavardage à trois onglets (ZeroCode, OpenAI, Anthropic) qui lance ZEROCODE.EXE en arrière-plan. Projet d'exemple IMAGE/VSCODE (C:\VSCODE).</td>
+			<td>Vitrine Studio Code (dossier Developer Kit du bureau) : éditeur de code dans l'esprit de Visual Studio Code, aux menus d'OS/2 : Explorateur, Rechercher, Contrôle de code source (GIT.EXE), Exécuter (tasks.json, launch.json, compilateurs d'OS2-Zero), terminal intégré, palette des commandes ; même ligne de commande que <code>code</code> (<code>CODE .</code>) ; menu Chat : panneau de clavardage à trois onglets (ZeroCode, OpenAI, Anthropic) qui lance ZEROCODE.EXE en arrière-plan. Projet d'exemple IMAGE/VSCODE (C:\VSCODE). Pages .aspx, .ascx, .master, .asp, .cshtml et .razor colorées en HTML (demande 322).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/LOGO.PAS</b></td>
@@ -1172,6 +1172,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>TOOLS/MKISCII.PY</b></td>
 			<td>Outil hôte (nouveau) : écrit DLL/ISCII.PAS (glyphes de GNU Unifont et classes des caractères des neuf écritures ISCII) ; la construction n'en a pas besoin.</td>
+		</tr>
+		<tr>
+			<td><b>DLL/PMPIC.PAS</b></td>
+			<td>PMPIC.DLL : images de Presentation Manager (PicPrint, PicIchg, pif2met : impression des métafichiers et des fichiers PIF de GDDM, conversion PIF -> métafichier). Nouveau (demande 321) : PicPrint a sept pilotes d'imprimante (option <code>/DRV:</code>, sinon le pilote de l'imprimante par défaut d'OS2SYS.INI) : IBMNULL (graphique ESC/P d'origine), EPSON (ESC/P 9 aiguilles, ESC L), EPSONLQ (ESC/P 24 aiguilles, ESC * 39, 180 ppp), IBM42XX (IBM Proprinter), LASERJET (PCL 5), DESKJET (PCL 3) et PSCRIPT (PostScript niveau 1). Voir <a href="Presentation-Manager#pilotes-dimprimante-nouveau-demande-321">Pilotes d'imprimante</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DLL/PMSPL.PAS</b></td>
+			<td>PMSPL.DLL : tampon d'impression (spouleur) de Presentation Manager (files, travaux, imprimantes, PM_Q_STD et PM_Q_RAW, Prt*). Nouveau (demande 321) : pilote « PILOTE.Modele » de chaque imprimante transmis à PicPrint (relu dans OS2SYS.INI avant chaque travail), texte mis en page en PostScript pour une imprimante PSCRIPT, SplQueryDevice et SplSetDevice (391, 392) ; l'imprimante est choisie à l'installation (INSTALL.PAS, page Configuration du système) et changée par le LaunchPad (Imprimante, Pilote..., LAUNCHPAD.PAS).</td>
 		</tr>
 		<tr>
 			<td><b>TOOLS/LANGUES.PY</b></td>

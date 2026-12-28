@@ -10907,3 +10907,78 @@ dossier sans unite va sur l'unite systeme (C:) ; sur le CD en direct,
 sur D: (premiere partition d'un disque dur, sinon le disque virtuel de
 4 Mo, trop petit : un message le dit). Un echec est explique : pas de
 reseau, depot introuvable, espace insuffisant.
+
+Imprimantes et pilotes d'imprimante (nouveau, demande 321)
+----------------------------------------------------------
+
+L'installation (page Configuration du systeme, choix Imprimante)
+propose douze imprimantes au lieu de "IBM Null (LPT1)" : IBM Null
+(texte brut), Epson FX-80 et Star NL-10 (ESC/P 9 aiguilles), Epson
+LQ-570 et LQ-850 (ESC/P 24 aiguilles), IBM Proprinter II et Okidata
+ML-320 (IBM 9 aiguilles), HP LaserJet III et 4 (PCL 5), HP DeskJet 500
+(PCL 3), IBM 4019 PostScript et Apple LaserWriter II NT (PostScript),
+et le port : LPT1, LPT2, LPT3, COM1, COM2 ou le fichier C:\IMPRIM.PRN.
+Le choix est ecrit dans OS2SYS.INI (imprimante PRINTER1, pilote
+"PILOTE.Modele", file LPT1Q...), que PMSPL.DLL lit. PicPrint de
+PMPIC.DLL produit le langage du pilote : IBMNULL (graphique ESC/P
+d'origine), EPSON (ESC L, 120 x 72 ppp), EPSONLQ (ESC * 39, 180 ppp),
+IBM42XX (ESC A 8, ESC 2, ESC L, CR LF), LASERJET et DESKJET (trame PCL
+de 300 ppp, ESC * b n W, compression 2), PSCRIPT (%!PS, operateur
+image) ; un fichier texte imprime sur une imprimante PostScript (PRINT)
+est mis en page en PostScript (Courier 10 points). Apres
+l'installation : LaunchPad, Imprimante, bouton Pilote... (modele et
+port, par SplSetDevice de PMSPL.DLL).
+Vitrine Studio : coloration HTML, ASP.NET, CSS et JavaScript (demande 322)
+--------------------------------------------------------------------------
+
+L'editeur de Vitrine Studio colore maintenant les pages Web avec les
+couleurs de Visual Studio : HTML (.htm, .html, .xhtml), ASP.NET Web
+Forms (.aspx, .ascx, .master, .asmx, .ashx, .asax), ASP classique
+(.asp, code en VBScript), Razor (.cshtml, .razor), CSS (.css),
+JavaScript (.js) et VBScript (.vbs). Balises : < > en bleu, nom de
+l'element en rouge fonce, attributs en rouge, valeurs en bleu,
+entites en rouge, commentaires <!-- --> en vert. Le contenu de
+<script> est colore en JavaScript, celui de <style> et l'attribut
+style="..." en CSS, les attributs onclick="..." en JavaScript. Pages
+ASP.NET : <% %>, <%= %>, <%# %>, <%: %> en noir sur fond jaune et le
+code entre eux en C#, meme dans une valeur d'attribut ; directives
+<%@ Page ... %> ; commentaires <%-- --%> ; <script runat="server"> en
+C#. Razor : @expression, @( ), @{ } et @code { } en C#, @* *@. Les
+constructions sur plusieurs lignes (commentaires, blocs <script>,
+<style> et <% %>, balises et valeurs d'attribut) gardent leur couleur.
+Le langage du document est affiche dans la barre d'etat. Sur le CD
+(noms 8.3), une page ADMIN.ASP qui contient <%@ Page ou runat="server"
+est coloree en ASP.NET. Vitrine Studio Code colore aussi ces pages
+(.aspx, .cshtml...) en HTML. DEVENV /TEST : 262 essais.
+
+Vitrine Studio : coloration PHP (demande 324)
+---------------------------------------------
+
+L'editeur de Vitrine Studio colore le PHP (.php, .phtml, .php3, .php4,
+.php5, et un .inc qui commence par <?php) ; la barre d'etat affiche
+PHP. Hors de <?php ... ?> et <?= ... ?>, le texte est colore en HTML
+(balises, <script>, <style>...). Les delimiteurs <?php, <?= et ?> sont
+en noir sur fond jaune ; dans le code : mots-clefs (sans distinction de
+casse), $variables en brun, chaines '...' et "..." (avec $var et
+{$expression} colores dedans), nombres, commentaires //, # et /* */.
+Un heredoc (<<<EOT) ou un nowdoc (<<<'EOT') garde sa couleur jusqu'a
+la ligne de l'etiquette de fin.
+
+Vitrine Studio : creer la solution d'un dossier sans solution (demande 323)
+--------------------------------------------------------------------------
+
+Dans un dossier ouvert sans solution (Fichier, Ouvrir un dossier, ou un
+projet telecharge comme boso), Demarrer, Generer, Regenerer ou Nettoyer
+proposent de creer une solution (Oui/Non) au lieu d'un simple message.
+Vitrine Studio releve les sources du dossier et de ses sous-dossiers
+(sauf .git, bin, obj) et cree NOM.sln avec : un projet C# de style SDK
+(NOM.csproj ; Exe si un .cs contient static Main, sinon Library ; un
+site ASP.NET Web Forms vise net48 et ses pages .aspx, .ascx, .master
+sont des elements Content), ou un projet C/C++ (NOM.vcxproj avec les
+.c, .cpp et .h ; Application si main() est trouve). Un projet deja a la
+racine est repris. Oui ouvre la solution et continue la generation ;
+Non ne cree rien. Demarrer une bibliotheque explique qu'elle ne peut
+pas etre demarree directement et propose de generer la solution. Pour
+boso (site ASP.NET Web Forms), la generation echoue et les erreurs de
+Zero C# s'affichent dans la Liste d'erreurs : Zero C# n'a pas les
+classes d'ASP.NET (System.Web). DEVENV /TEST : 326 essais.
