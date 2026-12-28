@@ -11436,3 +11436,25 @@ dossier ne listait rien et GIT clone dans C:\SOURCE\Corail-DarkSlateBlue
 s'arretait sur "fatal: cannot mkdir". Le noyau tronquait a 12
 caracteres le nom cherche par FindFirst (taille d'un nom 8.3). Il le
 garde maintenant en entier : le clone reussit sur C: (essai dans QEMU).
+
+ADAC et Zero 1-2-3 : optimisations des registres d'OS2PC (demande 335)
+----------------------------------------------------------------------
+ADAC.PAS et 123.PAS activent l'optimiseur d'OS2PC (directive
+OPTIMIZATION REGVAR,PEEPHOLE : variables locales dans ESI, EDI et EBX)
+et marquent Register leurs petites routines les plus appelees (106 dans
+ADAC, 42 dans Zero 1-2-3). Ce qui empechait l'optimiseur a ete retire
+sans changer les resultats : ensembles constants, concatenations de
+chaines dans les boucles, procedures imbriquees, et surtout les six
+tableaux dynamiques de 1-2-3 (un seul type gere dans un programme fait
+effacer par OS2PC les variables locales de toutes ses routines). ADAC
+ne lit plus qu'une fois la chaine de hachage d'un nom.
+
+Mesures dans QEMU (temps de l'invite), avant -> apres : ADAC compile
+les 38 exemples de C:\ADA en 24,2 -> 14,5 s (-40 %, pour chacune des
+cibles OS/2, Windows et DOS) et un source de 7 809 lignes en 2,88 ->
+1,89 s ; les 116 executables produits sont identiques octet pour octet.
+Zero 1-2-3 a un nouveau mode 123 /BENCH [rep [exemples]] (temps et
+empreinte de chaque etape sur COM1) : total 13,57 -> 6,86 s (-49 %),
+recalcul d'une feuille de 1 000 lignes de formules 3,62 -> 1,52 s, avec
+les memes empreintes ; 123 /TEST reussit 202 essais sur 202 et les
+conversions .WK1, .WK3, .WK4, .WKS et .CSV donnent les memes fichiers.
