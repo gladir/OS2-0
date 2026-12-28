@@ -169,6 +169,29 @@
      NVBegin (derniere image) liberent maintenant ce qu'ils remplacent ;
    - mp4v en MP4/3G2 et mp4a en MOV (description du son en version 1) : la
      boite esds est lue ici quand l'analyse d'origine ne la trouve pas.
+  Corrige (demande 319) : taches de couleur sur les videos H.264
+  ---------------------------------------------------------------
+  Des MP4 H.264 Constrained Baseline valides (extraits de Watchium, mires
+  de ffmpeg testsrc/testsrc2) montraient des blocs de mauvaise couleur,
+  des trainees et des morceaux de mire decales. Le decodeur n'etait pas en
+  cause : compile tel quel par Free Pascal (Linux) puis par OS2PC (banc
+  d'essai dans QEMU, flux Annex B), et dans VIDPLAY lui-meme (/BENCH, puis
+  empreinte de chaque image pendant une vraie lecture), les 140 images
+  des deux mires sont identiques octet pour octet a celles de ffmpeg ; la
+  conversion en 24 bits aussi. Le defaut etait a l'affichage :
+  GpiDrawBits de PMGPI.DLL (FastDraw24, ecran VESA en couleurs vraies)
+  remplace tout pel dont la couleur est exactement une couleur par defaut
+  de PM (0000FF, FF0000, 808080, CCCCCC...) par la teinte du VGA (5555FF,
+  FF5555, 555555, AAAAAA...). Les aplats d'une mire ont ces couleurs pures,
+  et le bruit de compression les fait passer de 0000FF a 0000FE d'un bloc
+  a l'autre : seule une partie de l'aplat changeait de teinte. ConvSlot
+  passe maintenant chaque rangee de 24 bits par PmAvoid : un pel tombe sur
+  une de ces 14 couleurs voit son octet bleu change d'une unite (ecart
+  invisible) ; le noir et le blanc, que PMGPI garde, ne sont pas touches.
+  Meme chose pour les entrees du cube 6x6x6 de la palette des images
+  8 bits (InitBmi). Les empreintes /BENCH du decodage, du son et des
+  conversions 256 et 16 couleurs ne changent pas ; celles de la
+  conversion 24 bits changent pour les images qui avaient de ces pels.
 }
 Program VIDPLAY;
 {$R-,S-,I-}
@@ -123922,6 +123945,10 @@ Var
  CubR,CubG,CubB: Array[0..16*2048-1] Of Byte;  { 16+Q6*36, Q6*6, Q6 }
  VgaR: Array[0..16*2048-1] Of Word;            { (Clp Shr 4) Shl 8 }
  VgaG,VgaB: Array[0..16*2048-1] Of Byte;       { (Clp Shr 4) Shl 4, Clp Shr 4 }
+ { couleurs par defaut de PM que PMGPI remplace (voir PmAvoid) : classe
+   d'un octet (00, 80, CC, FF ou autre) et triplets a eviter }
+ PmCls: Array[0..255] Of Byte;
+ PmBad: Array[0..124] Of Boolean;
 
 { ---------------------------------------------------------------------- }
 { Horloge de la lecture                                                   }
@@ -123995,6 +124022,64 @@ Begin
    V:=Clp[C+BayV[K]] Shr 4;
    VgaR[K*2048+I]:=V Shl 8; VgaG[K*2048+I]:=V Shl 4; VgaB[K*2048+I]:=V;
   End;
+ InitPmAvoid;
+End;
+
+{ Couleurs par defaut de PM dans une image de 24 bits.
+  GpiDrawBits (PMGPI.DLL, FastDraw24 sur un ecran VESA en couleurs vraies)
+  remplace tout pel dont la couleur est EXACTEMENT une des couleurs par
+  defaut de PM (CLR_BLUE 0000FF, CLR_RED FF0000, CLR_DARKGRAY 808080,
+  CLR_PALEGRAY CCCCCC...) par la teinte du VGA (5555FF, FF5555, 555555,
+  AAAAAA...), pour que les fonds et cadres de PM aient partout le meme gris.
+  Dans une video, ces couleurs pures viennent des aplats (mires, dessins
+  animes, incrustations) : le bruit de compression fait passer un aplat de
+  0000FF a 0000FE d'un bloc a l'autre et PMGPI n'en remplace qu'une partie,
+  d'ou des blocs de mauvaise couleur, des trainees qui suivent le mouvement
+  et des morceaux de mire qui semblent decales (un rectangle 808080 en
+  partie affiche en 555555). L'image decodee etait pourtant exacte. Un pel
+  qui tombe sur une de ces couleurs voit donc son octet bleu change d'une
+  unite (FF -> FE, sinon +1), ecart invisible, et PMGPI l'affiche tel quel.
+  Le noir et le blanc, que PMGPI garde, ne sont pas touches. }
+Const
+ PmDefRGB: Array[0..13] Of LongInt = (
+  $0000FF,$FF0000,$FF00FF,$00FF00,$00FFFF,$FFFF00,$808080,
+  $000080,$800000,$800080,$008000,$008080,$808000,$CCCCCC);
+
+Function PmClsOf(V: LongInt): LongInt;
+Begin
+ Case V Of
+  $00: PmClsOf:=1;
+  $80: PmClsOf:=2;
+  $CC: PmClsOf:=3;
+  $FF: PmClsOf:=4;
+ Else PmClsOf:=0;
+ End;
+End;
+
+Procedure InitPmAvoid;
+Var I,R,G,B: LongInt;
+Begin
+ For I:=0 To 255 Do PmCls[I]:=PmClsOf(I);
+ FillChar(PmBad,SizeOf(PmBad),0);
+ For I:=0 To 13 Do Begin
+  R:=(PmDefRGB[I] Shr 16) And 255; G:=(PmDefRGB[I] Shr 8) And 255; B:=PmDefRGB[I] And 255;
+  PmBad[(PmCls[B]*5+PmCls[G])*5+PmCls[R]]:=True;
+ End;
+End;
+
+{ ligne de 24 bits (B, V, R) de N points : couleurs de PM evitees }
+Procedure PmAvoid(D: PPmBytes; N: LongInt);
+Var X,K,Cb: LongInt;
+Begin
+ K:=0;
+ For X:=0 To N-1 Do Begin
+  Cb:=PmCls[D^[K]];
+  If Cb<>0 Then
+   If PmBad[(Cb*5+PmCls[D^[K+1]])*5+PmCls[D^[K+2]]] Then Begin
+    If D^[K]=255 Then D^[K]:=254 Else D^[K]:=D^[K]+1;
+   End;
+  Inc(K,3);
+ End;
 End;
 
 { Conversion d'une ligne (demande 304). Ys, Us, Vs : lignes de luminance et
@@ -124106,8 +124191,11 @@ Begin
   O:=(DH-1-Y)*Stride;
   If Fm=dfRGB Then Begin
    If SY=LastSY Then Move(Bits^[O+Stride],Bits^[O],DW*3)
-   Else If DW=SW Then CvRgb1(@P^[SY*SW],@P^[UBase+SYC*CW],@P^[VBase+SYC*CW],@Bits^[O],DW)
-   Else CvRgbN(@P^[SY*SW],@P^[UBase+SYC*CW],@P^[VBase+SYC*CW],@Bits^[O],DW,XM,XC);
+   Else Begin
+    If DW=SW Then CvRgb1(@P^[SY*SW],@P^[UBase+SYC*CW],@P^[VBase+SYC*CW],@Bits^[O],DW)
+    Else CvRgbN(@P^[SY*SW],@P^[UBase+SYC*CW],@P^[VBase+SYC*CW],@Bits^[O],DW,XM,XC);
+    PmAvoid(@Bits^[O],DW);   { couleurs par defaut de PM (voir PmAvoid) }
+   End;
   End Else If Fm=dfCube Then
    CvCube(@P^[SY*SW],@P^[UBase+SYC*CW],@P^[VBase+SYC*CW],@Bits^[O],DW,XM,XC,(Y And 3) Shl 2)
   Else
@@ -125726,6 +125814,9 @@ Begin
  For R:=0 To 5 Do For G:=0 To 5 Do For B:=0 To 5 Do Begin
   I:=16+R*36+G*6+B;
   UBmi[16+I*4]:=B*51; UBmi[16+I*4+1]:=G*51; UBmi[16+I*4+2]:=R*51;
+  { couleurs par defaut de PM (0000FF, CCCCCC...) : PMGPI les remplacerait
+    par celles du VGA (voir PmAvoid) }
+  PmAvoid(@UBmi[16+I*4],1);
  End;
  For I:=232 To 255 Do Begin
   UBmi[16+I*4]:=(I-232)*11; UBmi[16+I*4+1]:=(I-232)*11; UBmi[16+I*4+2]:=(I-232)*11;
