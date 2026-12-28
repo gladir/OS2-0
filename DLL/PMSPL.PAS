@@ -51,12 +51,31 @@ Library PMSPL;
   appel du spouleur). Le processeur de file PMPRINT envoie le fichier
   separateur de la file (s'il y en a un) puis les donnees : PM_Q_RAW
   telles quelles, PM_Q_STD (metafichier de PMGPI.DLL) dessinees par
-  PicPrint de PMPIC.DLL (graphique ESC/P) ; COP=n (parametres du
+  PicPrint de PMPIC.DLL dans le langage du pilote de l'imprimante
+  (/DRV:famille ; graphique ESC/P pour IBMNULL) ; COP=n (parametres du
   processeur, de la file ou du travail) imprime n copies ; /W:n et /H:n
   (memes parametres) donnent la taille de la page de PicPrint en points
   (640 x 480 par defaut). Un port qui ne
   s'ouvre pas laisse le travail retenu avec PRJ_ERROR et
   PRJ_DESTOFFLINE.
+
+  Pilotes d'imprimante (demande 321) : le pilote d'une imprimante est
+  "PILOTE.Modele" (ex. "EPSON.Epson FX-80") ; la famille (avant le point)
+  choisit le langage de PicPrint : IBMNULL (texte brut ; graphique ESC/P
+  d'origine), EPSON (ESC/P 9 aiguilles : Epson FX-80, Star NL-10),
+  EPSONLQ (ESC/P 24 aiguilles : Epson LQ-570, LQ-850), IBM42XX (IBM
+  Proprinter II, Okidata ML-320), LASERJET (PCL 5 : HP LaserJet III, 4),
+  DESKJET (PCL 3 : HP DeskJet 500), PSCRIPT (PostScript : IBM 4019, Apple
+  LaserWriter II NT). Le port et le pilote sont relus dans le profil
+  avant chaque travail (un autre processus a pu les changer). Un travail
+  PM_Q_RAW pour une imprimante PSCRIPT qui est du texte (ni %! au debut,
+  ni ESC ni octet nul dans ses 4096 premiers octets : commande PRINT) est
+  mis en page en PostScript (Courier 10 points, ISO 8859-1 converti de la
+  page 850, 60 lignes de 88 colonnes, tabulations de 8, FF : page
+  suivante) ; les autres donnees PM_Q_RAW sont envoyees telles quelles.
+  L'installation (INSTALL.EXE, page Configuration du systeme) ecrit
+  l'imprimante choisie dans OS2SYS.INI ; LaunchPad (Imprimante,
+  Pilote...) la change par SplSetDevice.
 
   Points d'entree (convention _System ; BOOL et handles : erreur par
   WinGetLastError de PMWIN, PMERR_SPL_* ; les autres rendent un code :
@@ -139,6 +158,15 @@ Library PMSPL;
   75 PrtAbort(hf) : le travail est abandonne
   90 SplRing3(pfn, ulParam) : appelle pfn(ulParam) et rend sa valeur
        (les programmes d'OS/2-0 s'executent tous en anneau 0)
+  391 SplQueryDevice(pszComputerName, pszPrintDeviceName, ulLevel, pBuf,
+       cbBuf, pcbNeeded) : comme SplQmQueryPInfo (niveaux 0 et 3)
+  392 SplSetDevice(pszComputerName, pszPrintDeviceName, ulLevel, pBuf,
+       cbBuf, ulParmNum) : niveau 3 ; ulParmNum 0 : PRDINFO3 (pszLogAddr,
+       pszComment, pszDrivers ; pointeur nul : valeur gardee), 3
+       (PRD_LOGADDR_PARMNUM), 7 (PRD_COMMENT_PARMNUM) ou 8
+       (PRD_DRIVERS_PARMNUM) : pBuf est la chaine ; les files de
+       l'imprimante prennent son pilote ; nom vide : imprimante par defaut
+       (ordinaux 391 et 392 choisis par OS2-Zero)
   1001 SPLMSGBOXTIMERPROC : procedure interne de la fenetre du delai de
        SplMessageBox.
 
@@ -157,8 +185,9 @@ Library PMSPL;
   Limites : 16 files, 16 imprimantes, 64 travaux, 16 handles HSPL et 16
   handles Prt ; l'impression se fait dans le processus qui termine le
   travail, sans processus d'arriere-plan ; un travail PM_Q_STD est
-  imprime sur une page ; les pilotes d'imprimante ne sont pas charges
-  (le nom est garde). }
+  imprime sur une page ; les pilotes d'imprimante ne sont pas des
+  fichiers .DRV charges : les sept familles sont dans PMPIC.DLL
+  (graphique) et ici (texte vers PostScript). }
 
 Const
   NO_ERROR = 0; ERROR_INVALID_FUNCTION = 1; ERROR_INVALID_HANDLE = 6; ERROR_INVALID_PARAMETER = 87;
@@ -173,6 +202,18 @@ Const
   PRJ_ERROR = $0010; PRJ_DESTOFFLINE = $0020;
   MaxQu = 16; MaxPr = 16; MaxJb = 64; MaxHs = 16; MaxPt = 16; MaxSd = 16;
   WM_TIMER = $0024; MBID_RETRY = 4; HWND_DESKTOP = 1; HWND_OBJECT = 2; HWND_TOP = 3;
+  PRD_LOGADDR_PARMNUM = 3; PRD_COMMENT_PARMNUM = 7; PRD_DRIVERS_PARMNUM = 8;
+  { page de codes 850 -> ISO 8859-1 (texte converti en PostScript ; traits
+    de cadre -> | - +, trames -> #) }
+  Cp850Lat : Array[0..127] Of Byte = (
+    199, 252, 233, 226, 228, 224, 229, 231, 234, 235, 232, 239, 238, 236, 196, 197,
+    201, 230, 198, 244, 246, 242, 251, 249, 255, 214, 220, 248, 163, 216, 215, 63,
+    225, 237, 243, 250, 241, 209, 170, 186, 191, 174, 172, 189, 188, 161, 171, 187,
+    35, 35, 35, 124, 43, 193, 194, 192, 169, 43, 124, 43, 43, 162, 165, 43,
+    43, 43, 43, 43, 45, 43, 227, 195, 43, 43, 43, 43, 43, 45, 43, 164,
+    240, 208, 202, 203, 200, 63, 205, 206, 207, 43, 43, 35, 35, 166, 204, 35,
+    211, 223, 212, 210, 245, 213, 181, 254, 222, 218, 219, 217, 253, 221, 175, 180,
+    173, 177, 63, 190, 182, 167, 247, 184, 176, 168, 183, 185, 179, 178, 63, 160);
 
 { --- DOSCALLS.DLL --- }
 Function DosOpen(PName, PHf, PAct, Cb, Attr, Fl, Mode, PEa : LongInt) : LongInt; External 'DOSCALLS';
@@ -242,6 +283,9 @@ Var
   OrdN : LongInt;
   CopyBuf : Array[0..4095] Of Byte;
   KeyBuf : Array[0..4095] Of Byte;
+  PsBuf : Array[0..4095] Of Byte;
+  PsN, PsH : LongInt;
+  PsOk : Boolean;
   PkBuf, PkCb, PkFix, PkStr, PkNeed, PkWrite : LongInt;
 
 { ==================================================================== }
@@ -958,16 +1002,169 @@ Begin
   PageOpts := R;
 End;
 
+{ ---- texte brut vers PostScript (pilote PSCRIPT) ---- }
+
+Procedure PsFlush;
+Begin
+  If (PsN > 0) And PsOk Then
+    If Not WriteAll(PsH, LongInt(@PsBuf), PsN) Then PsOk := False;
+  PsN := 0;
+End;
+
+Procedure PsStr(S : String);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do
+  Begin
+    If PsN >= 4096 Then PsFlush;
+    PsBuf[PsN] := Ord(S[K]);
+    Inc(PsN);
+  End;
+End;
+
+{ un travail PM_Q_RAW est du texte s'il ne commence pas par %! et si ses
+  4096 premiers octets n'ont ni ESC ni octet nul (sinon : donnees de
+  l'imprimante, envoyees telles quelles) }
+Function IsPlainText(Name : String) : Boolean;
+Var B : Array[0..259] Of Byte; H, A, N, K : LongInt; R : Boolean;
+Begin
+  IsPlainText := False;
+  PutZ(LongInt(@B), Name);
+  H := 0; A := 0;
+  If DosOpen(LongInt(@B), LongInt(@H), LongInt(@A), 0, 0, $01, $40, 0) <> 0 Then Exit;
+  N := 0;
+  If DosRead(H, LongInt(@CopyBuf), 4096, LongInt(@N)) <> 0 Then N := 0;
+  Dummy := DosClose(H);
+  R := N > 0;
+  If (N >= 2) And (CopyBuf[0] = Ord('%')) And (CopyBuf[1] = Ord('!')) Then R := False;
+  For K := 0 To N - 1 Do
+    If (CopyBuf[K] = 27) Or (CopyBuf[K] = 0) Then R := False;
+  IsPlainText := R;
+End;
+
+{ texte (page de codes 850) -> PostScript : Courier 10 points en ISO
+  8859-1, 60 lignes de 88 colonnes par page Letter, tabulations de 8,
+  saut de page (FF) ; rend le nombre d'octets lus (-1 : erreur) }
+Function TextToPs(Name : String; HOut : LongInt) : LongInt;
+Var B : Array[0..259] Of Byte; H, A, N, K, T, Ch, Col, Ln, Pg : LongInt; Line : String;
+
+  Procedure PutLine;
+  Begin
+    If Ln = 0 Then
+    Begin
+      Inc(Pg);
+      PsStr('%%Page: ' + IStr(Pg) + ' ' + IStr(Pg) + #10'F setfont'#10);
+    End;
+    If Line <> '' Then
+    Begin
+      PsStr('66 ' + IStr(744 - Ln * 12) + ' moveto (');
+      PsStr(Line);
+      PsStr(') show'#10);
+    End;
+    Line := ''; Col := 0;
+    Inc(Ln);
+    If Ln >= 60 Then
+    Begin
+      PsStr('showpage'#10);
+      Ln := 0;
+    End;
+  End;
+
+  Procedure PutCh(C : LongInt);
+  Begin
+    If (Col >= 88) Or (Length(Line) > 240) Then PutLine;
+    If (C = Ord('(')) Or (C = Ord(')')) Or (C = Ord('\')) Then Line := Line + '\' + Chr(C)
+    Else If C >= 128 Then Line := Line + '\' + Chr(48 + (C Shr 6)) + Chr(48 + ((C Shr 3) And 7)) + Chr(48 + (C And 7))
+    Else Line := Line + Chr(C);
+    Inc(Col);
+  End;
+
+Begin
+  TextToPs := -1;
+  PutZ(LongInt(@B), Name);
+  H := 0; A := 0;
+  If DosOpen(LongInt(@B), LongInt(@H), LongInt(@A), 0, 0, $01, $40, 0) <> 0 Then Exit;
+  PsH := HOut; PsN := 0; PsOk := True;
+  PsStr('%!PS-Adobe-3.0'#10'%%Creator: OS2-Zero PMSPL.DLL (PSCRIPT, texte)'#10'%%Pages: (atend)'#10);
+  PsStr('%%EndComments'#10'/Courier findfont dup length dict begin'#10);
+  PsStr('{1 index /FID ne {def} {pop pop} ifelse} forall'#10'/Encoding ISOLatin1Encoding def currentdict end'#10);
+  PsStr('/Courier-L1 exch definefont pop'#10'/F /Courier-L1 findfont 10 scalefont def'#10);
+  T := 0; Col := 0; Ln := 0; Pg := 0; Line := '';
+  Repeat
+    N := 0;
+    If DosRead(H, LongInt(@CopyBuf), 4096, LongInt(@N)) <> 0 Then N := 0;
+    For K := 0 To N - 1 Do
+    Begin
+      Ch := CopyBuf[K];
+      If Ch = 10 Then PutLine
+      Else If Ch = 12 Then
+      Begin
+        If (Line <> '') Or (Ln > 0) Then
+        Begin
+          If Line <> '' Then PutLine;
+          If Ln > 0 Then
+          Begin
+            PsStr('showpage'#10);
+            Ln := 0;
+          End;
+        End;
+      End
+      Else If Ch = 9 Then
+        Repeat
+          PutCh(32);
+        Until (Col Mod 8) = 0
+      Else If Ch >= 128 Then PutCh(Cp850Lat[Ch - 128])
+      Else If Ch >= 32 Then PutCh(Ch);
+    End;
+    T := T + N;
+  Until N <= 0;
+  Dummy := DosClose(H);
+  If Line <> '' Then PutLine;
+  If Ln > 0 Then PsStr('showpage'#10);
+  PsStr('%%Trailer'#10'%%Pages: ' + IStr(Pg) + #10'%%EOF'#10);
+  PsFlush;
+  If PsOk Then TextToPs := T;
+End;
+
+{ famille du pilote : "PSCRIPT.Apple LaserWriter II NT" -> "PSCRIPT" }
+Function DrvFam(S : String) : String;
+Var I : LongInt;
+Begin
+  I := Pos('.', S);
+  If I > 0 Then S := Copy(S, 1, I - 1);
+  DrvFam := UpStr(S);
+End;
+
+{ port et pilote de l'imprimante relus dans le profil du systeme (un
+  autre processus a pu les changer : SplSetDevice, LaunchPad) }
+Procedure RefreshPrinter(P : LongInt);
+Var V : String;
+Begin
+  V := PrfQ('PM_SPOOLER_PRINTER', PName[P]);
+  If V = '' Then Exit;
+  If Fld(V, 0) <> '' Then PPort[P] := Fld(V, 0);
+  If Fld(V, 1) <> '' Then PDrv[P] := Fld(V, 1);
+End;
+
 Procedure PrintJob(J : LongInt);
-Var Q, P, H, C, Cop, R : LongInt; Tmp, Prm : String; B, B2 : Array[0..259] Of Byte; Ok : Boolean;
+Var Q, P, H, C, Cop, R : LongInt; Tmp, Prm, Drv : String; B, B2 : Array[0..259] Of Byte; Ok : Boolean;
 Begin
   Q := JQ[J]; P := QPrn[Q];
   JStat[J] := 3;
-  If P >= 0 Then PJob[P] := JId[J];
+  If P >= 0 Then
+  Begin
+    PJob[P] := JId[J];
+    RefreshPrinter(P);
+  End;
   Prm := JQPP[J];
   If Prm = '' Then Prm := QParms[Q];
   Cop := ParmNum(Prm, 'COP=', 1);
   If (Cop < 1) Or (Cop > 99) Then Cop := 1;
+  { pilote de l'imprimante (celui de la file s'il n'y en a pas) }
+  Drv := '';
+  If P >= 0 Then Drv := PDrv[P];
+  If Drv = '' Then Drv := QDrv[Q];
+  If Drv = '' Then Drv := 'IBMNULL';
   Ok := False;
   If (P >= 0) And (OpenOut(PPort[P], H) = 0) Then
   Begin
@@ -976,16 +1173,24 @@ Begin
     For C := 1 To Cop Do
       If JType[J] = 0 Then
       Begin
-        If CopyTo(JobFile(J), H) < 0 Then Ok := False;
+        { PM_Q_RAW : tel quel ; du texte pour une imprimante PostScript
+          est d'abord mis en page en PostScript }
+        If (DrvFam(Drv) = 'PSCRIPT') And IsPlainText(JobFile(J)) Then
+        Begin
+          If TextToPs(JobFile(J), H) < 0 Then Ok := False;
+        End
+        Else If CopyTo(JobFile(J), H) < 0 Then Ok := False;
       End
       Else
       Begin
         { PM_Q_STD : metafichier dessine par PicPrint dans un fichier ; la
           taille de la page (/W:n /H:n des parametres du processeur de
-          file) est transmise a PicPrint }
+          file) et le pilote de l'imprimante (/DRV:) sont transmis a
+          PicPrint }
         Tmp := Copy(JobFile(J), 1, Length(JobFile(J)) - 4) + '.PRN';
-        PutZ(LongInt(@B), JobFile(J)); PutZ(LongInt(@B2), Tmp + PageOpts(Prm));
+        PutZ(LongInt(@B), JobFile(J)); PutZ(LongInt(@B2), Tmp + PageOpts(Prm) + ' /DRV:' + DrvFam(Drv));
         R := PicPrint(0, LongInt(@B), 1, LongInt(@B2));
+        PutZ(LongInt(@B2), Tmp);
         If (R = 0) Or (CopyTo(Tmp, H) < 0) Then Ok := False;
         Dummy := DosDelete(LongInt(@B2));
       End;
@@ -2350,10 +2555,72 @@ Begin
   SplEnumQueue := SplQmListQueues(Lvl, PBuf, Cb, PRet, PTot, PNeed);
 End;
 
+{ SplQueryDevice(pszComputerName, pszPrintDeviceName, ulLevel, pBuf,
+  cbBuf, pcbNeeded) : imprimante (niveaux 0 et 3, comme SplQmQueryPInfo) ;
+  nom vide : imprimante par defaut }
+Function SplQueryDevice(PComp, PPrn, Lvl, PBuf, Cb, PNeed : LongInt) : LongInt;
+Begin
+  SplQueryDevice := SplQmQueryPInfo(PPrn, Lvl, PBuf, Cb, PNeed);
+End;
+
+{ SplSetDevice(pszComputerName, pszPrintDeviceName, ulLevel, pBuf, cbBuf,
+  ulParmNum) : change le port, le commentaire ou le pilote d'une
+  imprimante (niveau 3). ulParmNum 0 : pBuf est un PRDINFO3 (pszLogAddr,
+  pszComment, pszDrivers ; un pointeur nul garde la valeur) ;
+  PRD_LOGADDR_PARMNUM 3, PRD_COMMENT_PARMNUM 7, PRD_DRIVERS_PARMNUM 8 :
+  pBuf est la chaine. Les files de l'imprimante prennent son pilote ; le
+  profil du systeme est ecrit. Nom vide : imprimante par defaut. }
+Function SplSetDevice(PComp, PPrn, Lvl, PBuf, Cb, Parm : LongInt) : LongInt;
+Var P, Q : LongInt; S, PortS, Cmt, Drv : String;
+Begin
+  EnsureInit;
+  SplSetDevice := ERROR_INVALID_PARAMETER;
+  If Lvl <> 3 Then
+  Begin
+    SplSetDevice := ERROR_INVALID_LEVEL;
+    Exit;
+  End;
+  If PBuf = 0 Then Exit;
+  S := GetZ(PPrn);
+  If S = '' Then S := DefPrinter;
+  P := FindPrinter(S);
+  If P < 0 Then
+  Begin
+    SplSetDevice := NERR_DestNotFound;
+    Exit;
+  End;
+  PortS := PPort[P]; Cmt := PCmt[P]; Drv := PDrv[P];
+  Case Parm Of
+    0 :
+      Begin
+        If RdL(PBuf + 8) <> 0 Then PortS := GetZ(RdL(PBuf + 8));
+        If RdL(PBuf + 20) <> 0 Then Cmt := GetZ(RdL(PBuf + 20));
+        If RdL(PBuf + 24) <> 0 Then Drv := GetZ(RdL(PBuf + 24));
+      End;
+    PRD_LOGADDR_PARMNUM : PortS := GetZ(PBuf);
+    PRD_COMMENT_PARMNUM : Cmt := GetZ(PBuf);
+    PRD_DRIVERS_PARMNUM : Drv := GetZ(PBuf);
+  Else
+    Exit;
+  End;
+  If (PortS = '') Or (Drv = '') Or (Pos(';', PortS + Cmt + Drv) > 0) Then Exit;
+  PPort[P] := PortS; PCmt[P] := Cmt; PDrv[P] := Drv;
+  SavePrinter(P);
+  For Q := 0 To MaxQu - 1 Do
+    If (QUse[Q] <> 0) And (QPrn[Q] = P) Then
+    Begin
+      QDrv[Q] := Drv;
+      SaveQueue(Q);
+    End;
+  SplSetDevice := NO_ERROR;
+End;
+
 Exports
   SplQmOpen Index 1 Name 'SPLQMOPEN',
   SplQueryQueue Index 397 Name 'SplQueryQueue',
   SplEnumQueue Index 399 Name 'SplEnumQueue',
+  SplQueryDevice Index 391 Name 'SplQueryDevice',
+  SplSetDevice Index 392 Name 'SplSetDevice',
   SplQmStartDoc Index 2 Name 'SPLQMSTARTDOC',
   SplQmEndDoc Index 3 Name 'SPLQMENDDOC',
   SplQmWrite Index 4 Name 'SPLQMWRITE',

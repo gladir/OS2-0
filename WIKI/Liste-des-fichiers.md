@@ -1174,6 +1174,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Outil hôte (nouveau) : écrit DLL/ISCII.PAS (glyphes de GNU Unifont et classes des caractères des neuf écritures ISCII) ; la construction n'en a pas besoin.</td>
 		</tr>
 		<tr>
+			<td><b>DLL/PMPIC.PAS</b></td>
+			<td>PMPIC.DLL : images de Presentation Manager (PicPrint, PicIchg, pif2met : impression des métafichiers et des fichiers PIF de GDDM, conversion PIF -> métafichier). Nouveau (demande 321) : PicPrint a sept pilotes d'imprimante (option <code>/DRV:</code>, sinon le pilote de l'imprimante par défaut d'OS2SYS.INI) : IBMNULL (graphique ESC/P d'origine), EPSON (ESC/P 9 aiguilles, ESC L), EPSONLQ (ESC/P 24 aiguilles, ESC * 39, 180 ppp), IBM42XX (IBM Proprinter), LASERJET (PCL 5), DESKJET (PCL 3) et PSCRIPT (PostScript niveau 1). Voir <a href="Presentation-Manager#pilotes-dimprimante-nouveau-demande-321">Pilotes d'imprimante</a>.</td>
+		</tr>
+		<tr>
+			<td><b>DLL/PMSPL.PAS</b></td>
+			<td>PMSPL.DLL : tampon d'impression (spouleur) de Presentation Manager (files, travaux, imprimantes, PM_Q_STD et PM_Q_RAW, Prt*). Nouveau (demande 321) : pilote « PILOTE.Modele » de chaque imprimante transmis à PicPrint (relu dans OS2SYS.INI avant chaque travail), texte mis en page en PostScript pour une imprimante PSCRIPT, SplQueryDevice et SplSetDevice (391, 392) ; l'imprimante est choisie à l'installation (INSTALL.PAS, page Configuration du système) et changée par le LaunchPad (Imprimante, Pilote..., LAUNCHPAD.PAS).</td>
+		</tr>
+		<tr>
 			<td><b>TOOLS/LANGUES.PY</b></td>
 			<td>Module hôte (nouveau) : description des trente-deux nouvelles langues (code, codes aussi reconnus, page de codes, pays, clavier, nom dans son écriture), conversion d'un texte dans la page de la langue (857, 869, 862 et 1006 en ordre visuel, 874, 921, 1048, 1125, 1258 décomposée, ISCII), formes de l'ourdou, clefs des textes ; utilisé par MKLANGS.PY et MKISCII.PY. Nouveau (demande 162) : aussi l'irlandais (GA, page 850, pays 353) et le maltais (MT, page 853, pays 356), langues 47 et 48.</td>
 		</tr>
