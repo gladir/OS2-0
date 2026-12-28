@@ -662,7 +662,7 @@ Begin
   ArCmd('N|6|334|12');
   ArCmd('L|32|334|X|LX : EXEPACK, _DLL_InitTerm');
   ArCmd('N|6|362|13');
-  ArCmd('L|32|362|X|DLL partag'#130'e : une seule copie');
+  ArCmd('L|32|362|X|DLL partag'#130'e ; DosLoadModule : d'#130'chargeable');
   ArCmd('B|408|22|218|97|B|Appel (talon OS2PC)|_TPF_nom : r'#130'empile|les arguments 32 bits|CALL [IAT]' +
     '|_System : ADD ESP,4N|stdcall : appel'#130' d'#130'pile');
   ArCmd('B|408|126|218|82|G|Export Pascal|_TPE_nom : _System|-> convention Pascal|export par nom ou' +
@@ -965,7 +965,7 @@ Begin
   ArCmd('B|6|97|150|301|B|Web (WEBSRV)');
   ArCmd('+|console PM (IIS)|/SERVICE : sans|  fen'#136'tre,d'#130'tach'#130'|\SHAREMEM\WEBSRV|  '#130'tat, compteurs|' +
     '1 t'#131'che, select|48 cnx, 16 sites|ports 80 et 443|C:\WWW : CFG,|  ROOT, LOGS|temps libre|TLS, PSP int'#130'gr'#130's|' +
-    'DLL : DOSCALLS,|  PMWIN, PMGPI,|  TCPIP32');
+    'DLL : DOSCALLS,|  PMWIN, PMGPI,|  TCPIP32|CGI EXE, ISAPI|  DLL '#133' la demande');
   ArCmd('B|162|97|150|301|O|SSH (SSHSRV)');
   ArCmd('+|fen'#136'tre PM + fil|  DosCreateThread|/START /MIN|/PORT:n ; port 22|1 session|attend le bureau|' +
     '  (KrnSesCtl 10)|pseudo-terminal|  noyau : 25 '#133' 28|  (4 de 16 Ko)|CMD.EXE ; VIO :|  KrnSesCtl 31-36|taille, souris|' +
