@@ -9,6 +9,7 @@
 Program Game421;
 
 {$R-,S-,I-}
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 
 { Compilation : OS2PC 421.PAS   (produit 421.EXE)
 
@@ -40,7 +41,10 @@ Program Game421;
   Demonstration ; avant la demande 200 : l'ordinateur jouait votre main,
   ce que fait toujours Options -> L'ordinateur joue pour moi) ; /OPP:n
   (1 a 3 adversaires) ; /NOSOUND (sans les sons) ; /TEST (essais sans
-  fenetre, resultat sur le port serie COM1).
+  fenetre, resultat sur le port serie COM1) ; /BENCH (demande 341 :
+  mesure, sans fenetre, des sons, de la table du meneur, de 1400 manches
+  et de 4 parties de demonstration, trois tours ; temps et empreintes sur
+  COM1).
 
   Ordinateur (demande 200) : il compte en jetons. Au demarrage, une
   table des 56 mains (trois des tries) est calculee, quatre mains par
@@ -209,6 +213,7 @@ Function DosOpen(PName, PHf, PAction, Cb, Attr, Flags, Mode, PEa : LongInt) : Lo
 Function DosRead(H, Buf, Cb, PActual : LongInt) : LongInt; External 'DOSCALLS';
 Function DosWrite(H, Buf, Cb, PActual : LongInt) : LongInt; External 'DOSCALLS';
 Function DosClose(H : LongInt) : LongInt; External 'DOSCALLS';
+Function KTicks : LongInt; External 'DOSCALLS' Name 'GetTickCount';
 
 { ==================================================================== }
 { Utilitaires                                                           }
@@ -216,30 +221,34 @@ Function DosClose(H : LongInt) : LongInt; External 'DOSCALLS';
 
 Type
   PByte = ^Byte;
+  PLong = ^LongInt;
 
-Procedure WrB(A, V : LongInt);
+Procedure WrB(A, V : LongInt); Register;
 Var Q : PByte;
 Begin
   Q := Pointer(A);
   Q^ := V;
 End;
 
-Function RdB(A : LongInt) : LongInt;
+Function RdB(A : LongInt) : LongInt; Register;
 Var Q : PByte;
 Begin
   Q := Pointer(A);
   RdB := Q^;
 End;
 
-Procedure WrW(A, V : LongInt);
+Procedure WrW(A, V : LongInt); Register;
 Begin
   WrB(A, V And 255);
   WrB(A + 1, (V Shr 8) And 255);
 End;
 
-Function RdL(A : LongInt) : LongInt;
+{ mot de 4 octets lu d'un coup (meme valeur que les quatre octets un par un) }
+Function RdL(A : LongInt) : LongInt; Register;
+Var Q : PLong;
 Begin
-  RdL := RdB(A) Or (RdB(A + 1) Shl 8) Or (RdB(A + 2) Shl 16) Or (RdB(A + 3) Shl 24);
+  Q := Pointer(A);
+  RdL := Q^;
 End;
 
 Procedure PutZ(A : LongInt; S : String);
@@ -268,35 +277,35 @@ Begin
   IStr := S;
 End;
 
-Function Lo16(V : LongInt) : LongInt;
+Function Lo16(V : LongInt) : LongInt; Register;
 Begin
   Lo16 := V And $FFFF;
 End;
 
-Function Hi16(V : LongInt) : LongInt;
+Function Hi16(V : LongInt) : LongInt; Register;
 Begin
   Hi16 := (V Shr 16) And $FFFF;
 End;
 
-Function S16(V : LongInt) : LongInt;
+Function S16(V : LongInt) : LongInt; Register;
 Begin
   V := V And $FFFF;
   If V >= $8000 Then V := V - $10000;
   S16 := V;
 End;
 
-Function Rnd(N : LongInt) : LongInt;
+Function Rnd(N : LongInt) : LongInt; Register;
 Begin
   Seed := (Seed * 1103515245 + 12345) And $7FFFFFFF;
   Rnd := (Seed Shr 8) Mod N;
 End;
 
-Function MinL(A, B : LongInt) : LongInt;
+Function MinL(A, B : LongInt) : LongInt; Register;
 Begin
   If A < B Then MinL := A Else MinL := B;
 End;
 
-Function MaxL(A, B : LongInt) : LongInt;
+Function MaxL(A, B : LongInt) : LongInt; Register;
 Begin
   If A > B Then MaxL := A Else MaxL := B;
 End;
@@ -348,14 +357,14 @@ Var
   SeqAt : Array[0..2] Of LongInt;        { debut des morceaux de la derniere fin de manche }
 
 { onde triangulaire : phase sur 16 bits, amplitude Vol }
-Function Tri(Ph, Vol : LongInt) : LongInt;
+Function Tri(Ph, Vol : LongInt) : LongInt; Register;
 Begin
   Ph := Ph And $FFFF;
   If Ph < 32768 Then Tri := Ph * Vol Div 16384 - Vol
   Else Tri := Vol - (Ph - 32768) * Vol Div 16384;
 End;
 
-Procedure AccClear(Ms : LongInt);
+Procedure AccClear(Ms : LongInt); Register;
 Var K : LongInt;
 Begin
   AccLen := MinL(SndRate * Ms Div 1000, AccMax);
@@ -401,7 +410,7 @@ Begin
 End;
 
 { l'accumulateur devient le son N (8 bits non signes) }
-Procedure AccBake(N : LongInt);
+Procedure AccBake(N : LongInt); Register;
 Var K, V : LongInt;
 Begin
   SndOfs[N] := NSndBuf; SndLen[N] := 0;
@@ -418,7 +427,7 @@ Begin
 End;
 
 { un choc de de : petit bruit et note breve (Hz F, force Vol) }
-Procedure Knock(AtMs, F, Vol : LongInt);
+Procedure Knock(AtMs, F, Vol : LongInt); Register;
 Begin
   AccTone(AtMs, 6, 0, 0, Vol * 3 Div 5, 2);
   AccTone(AtMs, 20, F, F - 350, Vol, 0);
@@ -581,7 +590,7 @@ End;
 
 { place le son N dans le melange, DelayMs apres maintenant, au volume
   Vol (256 : plein) ; SndFlush le fait entendre }
-Procedure SndAt(N, DelayMs, Vol : LongInt);
+Procedure SndAt(N, DelayMs, Vol : LongInt); Register;
 Var K, At, I : LongInt;
 Begin
   If (N < 0) Or (N >= NSnd) Then Exit;
@@ -643,7 +652,7 @@ Begin
 End;
 
 { un son tout de suite }
-Procedure PlaySnd(N : LongInt);
+Procedure PlaySnd(N : LongInt); Register;
 Begin
   SndAt(N, 0, 256);
   SndFlush;
@@ -755,7 +764,7 @@ End;
 { Combinaisons (celles du prototype)                                    }
 { ==================================================================== }
 
-Procedure SortV(Var D1, D2, D3 : LongInt);
+Procedure SortV(Var D1, D2, D3 : LongInt); Register;
 Var T : LongInt;
 Begin
   If D1 > D2 Then Begin T := D1; D1 := D2; D2 := T; End;
@@ -770,7 +779,7 @@ Begin
 End;
 
 { points de trois des tries }
-Function ScoreS(D1, D2, D3 : LongInt) : LongInt;
+Function ScoreS(D1, D2, D3 : LongInt) : LongInt; Register;
 Var S : LongInt;
 Begin
   If (D1 = 1) And (D2 = 2) And (D3 = 4) Then S := S421
@@ -786,7 +795,7 @@ Begin
   ScoreS := S;
 End;
 
-Function CalcScore(P : LongInt) : LongInt;
+Function CalcScore(P : LongInt) : LongInt; Register;
 Var D1, D2, D3 : LongInt;
 Begin
   Sort3(P, D1, D2, D3);
@@ -795,7 +804,7 @@ End;
 
 { force pour departager : combinaison puis valeur (111 avant 666, etc.) ;
   trois des dans n'importe quel ordre }
-Function StrengthV(D1, D2, D3 : LongInt) : LongInt;
+Function StrengthV(D1, D2, D3 : LongInt) : LongInt; Register;
 Var S : LongInt;
 Begin
   SortV(D1, D2, D3);
@@ -807,7 +816,7 @@ Begin
   StrengthV := S;
 End;
 
-Function Strength(P : LongInt) : LongInt;
+Function Strength(P : LongInt) : LongInt; Register;
 Begin
   Strength := StrengthV(Dice[P, 1], Dice[P, 2], Dice[P, 3]);
 End;
@@ -868,8 +877,16 @@ Var
   CT : LongInt;                          { meilleure force deja jouee dans la manche (-1 : aucune) }
   TabN : LongInt;                        { mains de la table du meneur deja faites (56 : finie) }
   NEval : LongInt;                       { mains examinees (essais) }
+  { MaskAvg (demande 341) : pour chaque (D1, D2, D3, Mask), les mains
+    obtenues en relancant les des hors de Mask, chacune avec son nombre de
+    tirages (au plus 56 au lieu de 216 tirages a parcourir) ; fait au
+    premier usage, defait par HandsInit. MaOfs : debut dans MaH / MaC
+    plus 1 (0 : pas encore fait), MaN : nombre de mains distinctes }
+  MaOfs, MaN : Array[0..1727] Of LongInt;
+  MaH, MaC : Array[0..29807] Of Byte;
+  MaTop : LongInt;
 
-Function HKey(A, B, C : LongInt) : LongInt;
+Function HKey(A, B, C : LongInt) : LongInt; Register;
 Begin
   HKey := HandOf[(A - 1) * 36 + (B - 1) * 6 + C - 1];
 End;
@@ -903,33 +920,66 @@ Begin
           End;
       End;
   TabN := 0;
+  For K := 0 To 1727 Do MaOfs[K] := 0;     { (FillChar prendrait EDI : plus de variables en registre ici) }
+  MaTop := 0;
 End;
 
 { moyenne (x 216 pour Lvl 0) des valeurs apres avoir relance les des
   hors de Mask (bit K-1 : de K garde) ; Lvl 0 : UT (main finale) ;
   Lvl 1 : V1v (il restera un lancer) ; Lvl 2 : Pb1 ; Lvl 3 : la main
   bat CT (pour mille) }
+{ mains distinctes (et leur nombre de tirages) apres la relance des des
+  hors de Mask : entree K = ((D1 - 1) * 36 + (D2 - 1) * 6 + D3 - 1) * 8 + Mask }
+Procedure MaBuild(K, A1, B1, A2, B2, A3, B3 : LongInt);
+Var X1, X2, X3, H, N : LongInt; Cnt : Array[0..55] Of LongInt;
+Begin
+  For H := 0 To 55 Do Cnt[H] := 0;
+  For X1 := A1 To B1 Do
+    For X2 := A2 To B2 Do
+      For X3 := A3 To B3 Do Inc(Cnt[HandOf[(X1 - 1) * 36 + (X2 - 1) * 6 + X3 - 1]]);
+  N := 0;
+  MaOfs[K] := MaTop + 1;
+  For H := 0 To 55 Do
+    If (Cnt[H] > 0) And (MaTop < 29808) Then
+    Begin
+      MaH[MaTop] := H; MaC[MaTop] := Cnt[H];
+      Inc(MaTop); Inc(N);
+    End;
+  MaN[K] := N;
+End;
+
+{ le choix de la table (Case Lvl) se fait une fois, hors des boucles :
+  Src est l'adresse de UT, V1v ou Pb1. Chaque main distincte compte pour
+  son nombre de tirages : la somme est la meme que sur les tirages un par
+  un (meme en arithmetique 32 bits) ; pour Lvl 0, elle est multipliee par
+  216 a la fin }
 Function MaskAvg(D1, D2, D3, Mask, Lvl : LongInt) : LongInt;
-Var A1, B1, A2, B2, A3, B3, X1, X2, X3, Sum, N, H : LongInt;
+Var A1, B1, A2, B2, A3, B3, Sum, N, J, J0, J1, K, Src, Thr : LongInt; Q : PLong;
 Begin
   If (Mask And 1) <> 0 Then Begin A1 := D1; B1 := D1; End Else Begin A1 := 1; B1 := 6; End;
   If (Mask And 2) <> 0 Then Begin A2 := D2; B2 := D2; End Else Begin A2 := 1; B2 := 6; End;
   If (Mask And 4) <> 0 Then Begin A3 := D3; B3 := D3; End Else Begin A3 := 1; B3 := 6; End;
-  Sum := 0; N := 0;
-  For X1 := A1 To B1 Do
-    For X2 := A2 To B2 Do
-      For X3 := A3 To B3 Do
-      Begin
-        H := HandOf[(X1 - 1) * 36 + (X2 - 1) * 6 + X3 - 1];
-        Case Lvl Of
-          0 : Sum := Sum + UT[H] * 216;
-          1 : Sum := Sum + V1v[H];
-          2 : Sum := Sum + Pb1[H];
-        Else
-          If HStr[H] > CT Then Sum := Sum + 1000;
-        End;
-        Inc(N);
-      End;
+  Sum := 0;
+  N := (B1 - A1 + 1) * (B2 - A2 + 1) * (B3 - A3 + 1);
+  K := ((D1 - 1) * 36 + (D2 - 1) * 6 + D3 - 1) * 8 + (Mask And 7);
+  If MaOfs[K] = 0 Then MaBuild(K, A1, B1, A2, B2, A3, B3);
+  J0 := MaOfs[K] - 1; J1 := J0 + MaN[K] - 1;
+  If (Lvl >= 0) And (Lvl <= 2) Then
+  Begin
+    If Lvl = 0 Then Src := LongInt(@UT) Else If Lvl = 1 Then Src := LongInt(@V1v) Else Src := LongInt(@Pb1);
+    For J := J0 To J1 Do
+    Begin
+      Q := Pointer(Src + MaH[J] * 4);
+      Sum := Sum + Q^ * MaC[J];
+    End;
+    If Lvl = 0 Then Sum := Sum * 216;
+  End
+  Else
+  Begin
+    Thr := CT;
+    For J := J0 To J1 Do
+      If HStr[MaH[J]] > Thr Then Sum := Sum + 1000 * MaC[J];
+  End;
   NEval := NEval + N;
   MaskAvg := Sum Div N;
 End;
@@ -955,7 +1005,7 @@ Begin
 End;
 
 { une main T de la table du meneur }
-Procedure TableHand(T : LongInt);
+Procedure TableHand(T : LongInt); Register;
 Var H, M, V, B, Bm, Pt, Sv, Sp, Pb : LongInt;
 Begin
   CT := HStr[T]; Pt := HPay[T];
@@ -998,7 +1048,7 @@ End;
 
 { N mains de plus de la table du meneur (appele a chaque tic jusqu'a la
   fin, et par CpuPlan pour finir la table si besoin) }
-Procedure TableStep(N : LongInt);
+Procedure TableStep(N : LongInt); Register;
 Begin
   While (N > 0) And (TabN < 56) Do
   Begin
@@ -1009,7 +1059,7 @@ End;
 
 { choix de l'ordinateur pour le joueur P : des a garder (bits 0 a 2) ;
   7 : garder la main }
-Function CpuPlan(P : LongInt) : LongInt;
+Function CpuPlan(P : LongInt) : LongInt; Register;
 Var Q, M, V, B, Best, Lvl, Th, R, PayT, Sp : LongInt;
 Begin
   CpuPlan := 7;
@@ -1058,7 +1108,7 @@ End;
 
 { ancienne strategie (avant la demande 200), gardee pour l'essai de
   comparaison : s'arreter sur une combinaison, sinon garder 1, 2 et 4 }
-Function OldPlan(P : LongInt) : LongInt;
+Function OldPlan(P : LongInt) : LongInt; Register;
 Var K, V, Ones, M : LongInt; Seen2, Seen4 : Boolean;
 Begin
   OldPlan := 7;
@@ -1506,7 +1556,7 @@ Begin
 End;
 
 { le joueur P est joue par l'ordinateur }
-Function IsCpu(P : LongInt) : Boolean;
+Function IsCpu(P : LongInt) : Boolean; Register;
 Begin
   IsCpu := (P <> 0) Or (AutoMe <> 0) Or (Demo <> 0);
 End;
@@ -2457,7 +2507,7 @@ Begin
 End;
 
 { amplitude la plus forte du son N (ecart a 128) }
-Function SndPeak(N : LongInt) : LongInt;
+Function SndPeak(N : LongInt) : LongInt; Register;
 Var K, Pk, X : LongInt;
 Begin
   Pk := 0;
@@ -2470,7 +2520,7 @@ Begin
 End;
 
 { nombre de chocs d'un son (montees au-dessus de 20 apres 8 ms calmes) }
-Function SndHits(N : LongInt) : LongInt;
+Function SndHits(N : LongInt) : LongInt; Register;
 Var K, H, Calm : LongInt;
 Begin
   H := 0; Calm := 1000;
@@ -2485,7 +2535,7 @@ Begin
 End;
 
 { energie moyenne du dernier melange joue entre A et B (echantillons) }
-Function MixEnergy(A, B : LongInt) : LongInt;
+Function MixEnergy(A, B : LongInt) : LongInt; Register;
 Var K, S, Base : LongInt;
 Begin
   If B > LiveLen Then B := LiveLen;
@@ -2527,7 +2577,7 @@ Begin
   PScore[P] := CalcScore(P); Played[P] := 1;
 End;
 
-Function HeldMask(P : LongInt) : LongInt;
+Function HeldMask(P : LongInt) : LongInt; Register;
 Begin
   HeldMask := Hold[P, 1] Or (Hold[P, 2] Shl 1) Or (Hold[P, 3] Shl 2);
 End;
@@ -2909,6 +2959,114 @@ Begin
   ComLog('421 /TEST : ' + IStr(TOk) + '/' + IStr(TN) + ' essais reussis');
 End;
 
+{ ==================================================================== }
+{ Mesure (/BENCH) : sans fenetre, resultats sur COM1                    }
+{ ==================================================================== }
+
+{ Trois tours ; dans chaque tour : fabrication des sons (MakeSounds,
+  5 fois) ; table du meneur (HandsInit et les 56 mains, 10 fois) ;
+  1 400 manches simulees (CpuPlan contre l'ancienne strategie, 1 000 a
+  deux et 400 a quatre, comme l'essai 4) ; quatre parties de
+  demonstration (minuterie simulee, sons melanges dans la ligne de
+  temps comme avec une carte son). Le dessin passe par WinFillRect et
+  WinDrawText (PMWIN) et n'est pas mesure ici. Les empreintes doivent
+  etre les memes d'une version du programme a l'autre. }
+
+Var
+  BenchH : LongInt;
+
+Procedure BenchBuf(A, N : LongInt);
+Var I, H : LongInt; P : PByte;
+Begin
+  H := BenchH;
+  For I := 0 To N - 1 Do
+  Begin
+    P := Pointer(A + I);
+    H := H * 31 + P^;
+  End;
+  BenchH := H;
+End;
+
+Procedure BenchLog(Tour : LongInt; S : String; T : LongInt);
+Begin
+  ComLog('421 /BENCH : tour ' + IStr(Tour) + ' : ' + S + ' ' + IStr(T) + ' ms, empreinte ' + IStr(BenchH));
+End;
+
+Procedure RunBench;
+Var Tour, K, T, Tot, W, Wins, Net, Rl, Gap, Tk, Rd : LongInt;
+Begin
+  ComLog('421 /BENCH : debut');
+  Frame := 0; Client := 0; Modal := 0; Demo := 0; SoundOn := 1; AutoMe := 0;
+  PadOk := 0; PadUse := 0; PadConn := 0;
+  For Tour := 1 To 3 Do
+  Begin
+    Tot := 0;
+    { sons }
+    T := KTicks;
+    For K := 1 To 5 Do MakeSounds;
+    T := KTicks - T;
+    BenchH := 0;
+    BenchBuf(LongInt(@SndBuf), NSndBuf);
+    BenchLog(Tour, 'sons (x5)', T); Tot := Tot + T;
+    { table du meneur }
+    NEval := 0;
+    T := KTicks;
+    For K := 1 To 10 Do
+    Begin
+      HandsInit;
+      TableStep(56);
+    End;
+    T := KTicks - T;
+    BenchH := NEval;
+    BenchBuf(LongInt(@LeadV), SizeOf(LeadV));
+    BenchBuf(LongInt(@LeadP), SizeOf(LeadP));
+    BenchBuf(LongInt(@HandOf), SizeOf(HandOf));
+    BenchLog(Tour, 'table du meneur (x10, ' + IStr(NEval) + ' mains)', T); Tot := Tot + T;
+    { manches simulees }
+    Seed := 777; Wins := 0; Net := 0; NEval := 0;
+    T := KTicks;
+    For K := 1 To 1000 Do
+    Begin
+      Net := Net + SimRound(K And 1, 2, W);
+      Wins := Wins + W;
+    End;
+    For K := 1 To 400 Do
+    Begin
+      Net := Net + SimRound(K And 3, 4, W);
+      Wins := Wins + W;
+    End;
+    T := KTicks - T;
+    BenchH := (Net * 31 + Wins) * 31 + NEval;
+    BenchLog(Tour, '1400 manches (' + IStr(Wins) + ' gagnees, ' + IStr(Net) + ' jetons, ' + IStr(NEval) + ' mains)', T);
+    Tot := Tot + T;
+    { parties de demonstration }
+    LiveReset;
+    { le melange joue (deux tampons) repart du meme etat a chaque tour }
+    FillChar(LiveOut, SizeOf(LiveOut), 0);
+    LiveCur := 0; LiveMin := 0; LivePlays := 0;
+    For K := 0 To NSnd - 1 Do SndCnt[K] := 0;
+    Tk := 0; Rd := NRoundsP; BenchH := 0;
+    T := KTicks;
+    For K := 1 To 4 Do
+    Begin
+      Seed := 300 + K * 17;
+      If K <= 2 Then NOpp := 1 Else NOpp := 3;
+      Demo := 0; StartDemo;
+      Tk := Tk + PlayDemoGame(Rl, Gap);
+      BenchH := (BenchH * 31 + Rl) * 31 + Gap;
+      BenchBuf(LongInt(@Tokens), SizeOf(Tokens));
+    End;
+    T := KTicks - T;
+    BenchBuf(LongInt(@SndCnt), SizeOf(SndCnt));
+    BenchBuf(LongInt(@LiveOut), SizeOf(LiveOut));
+    BenchLog(Tour, '4 parties de demonstration (' + IStr(Tk) + ' tics, ' + IStr(NRoundsP - Rd) + ' manches)', T);
+    Tot := Tot + T;
+    Demo := 0;
+    ComLog('421 /BENCH : tour ' + IStr(Tour) + ' : total ' + IStr(Tot) + ' ms');
+  End;
+  ComLog('421 /BENCH : fin');
+End;
+
 Var
   Fl, H0, H1, H2, H3, H4, Sw, Sh, Fw, Fh, M, K, E, X, Y, Dis : LongInt;
   Dt : Array[0..15] Of Byte;
@@ -2935,6 +3093,7 @@ BEGIN
     S := ParamStr(K);
     For E := 1 To Length(S) Do S[E] := UpCase(S[E]);
     If S = '/TEST' Then TestMode := 1;
+    If S = '/BENCH' Then TestMode := 2;
   End;
   If TestMode = 0 Then LoadIni;
   For K := 1 To ParamCount Do
@@ -2945,6 +3104,11 @@ BEGIN
     If S = '/AUTO' Then Demo := 1;
     If S = '/NOSOUND' Then SoundOn := 0;
     If (Length(S) = 6) And (Copy(S, 1, 5) = '/OPP:') And (S[6] >= '1') And (S[6] <= '3') Then NOpp := Ord(S[6]) - 48;
+  End;
+  If TestMode = 2 Then
+  Begin
+    RunBench;
+    Halt(0);
   End;
   If TestMode <> 0 Then
   Begin
