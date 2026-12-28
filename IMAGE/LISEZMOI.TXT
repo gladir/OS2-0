@@ -11414,3 +11414,16 @@ git config --global http.proxy.
 Sur le CD en direct, C: est le CD-ROM et son disque virtuel superpose
 ne peut pas recevoir ce depot : choisir par Modifier... un dossier de
 D:, par exemple D:\SOURCE\Corail-DarkSlateBlue.
+
+OS2PC : tableau constant de la mauvaise taille refuse (corrige)
+---------------------------------------------------------------
+OS2PC acceptait sans message une constante typee tableau qui n'avait
+pas le nombre d'elements declare : un element en trop etait perdu, un
+element manquant restait a zero. Il la refuse maintenant, comme Turbo
+Pascal et Free Pascal : "erreur 89 : ")" attendu" s'il y a trop
+d'elements, "erreur 86 : "," attendu" s'il en manque, avec la ligne.
+Six programmes du systeme avaient une telle table et sont corriges :
+L'Apocalypse des Smilings (la musique faisait un silence de 8 a 15
+croches a chaque reprise), C++ Developer (fin de l'exemple de l'aide),
+Zero QBasic (fiches VAL et WHILE de l'aide), Zero CodeView (rubrique
+Index vide), Assembler Developer et Perl Developer (entrees vides).

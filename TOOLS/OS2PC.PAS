@@ -14561,6 +14561,32 @@ Begin
       Exit;
     End;
     If Not TokIsPunct(I, '(') Then Begin SkipBalancedAt(I); Exit; End;
+    { nombre d elements (virgules du premier niveau) : il doit etre egal au
+      nombre declare, comme en Turbo Pascal et en Free Pascal (erreur 89
+      ')' attendu s il y en a trop, erreur 86 ',' attendu s il en manque).
+      Avant, un element en trop etait saute sans message. }
+    If N >= 1 Then
+    Begin
+      FOfs := I + 1; FJ := 0; V := 0;
+      If Not TokIsPunct(FOfs, ')') Then V := 1;
+      While FOfs < TokenCount Do
+      Begin
+        If TokIsPunct(FOfs, '(') Or TokIsPunct(FOfs, '[') Then Inc(FJ)
+        Else If TokIsPunct(FOfs, ')') Or TokIsPunct(FOfs, ']') Then
+        Begin
+          If FJ = 0 Then Break;
+          Dec(FJ);
+        End
+        Else If (FJ = 0) And TokIsPunct(FOfs, ',') Then Inc(V);
+        Inc(FOfs);
+      End;
+      If V > N Then
+        FatalError('ligne ' + IntToStr_(TokenPool^[I]^.Line) + ' : erreur 89 : ")" attendu : ' +
+          'constante tableau de ' + IntToStr_(V) + ' elements, ' + IntToStr_(N) + ' declares');
+      If V < N Then
+        FatalError('ligne ' + IntToStr_(TokenPool^[I]^.Line) + ' : erreur 86 : "," attendu : ' +
+          'constante tableau de ' + IntToStr_(V) + ' elements, ' + IntToStr_(N) + ' declares');
+    End;
     Inc(I);
     K := 0;
     While (I < TokenCount) And Not TokIsPunct(I, ')') Do

@@ -1060,6 +1060,7 @@ Les chaînes d'OS2PC font au plus 255 caractères : les règles des jeux et plus
 
 <b>Corrigé (OS2PC).</b> La signature des parties enregistrées était décalée d'un caractère (<code>POCAL01</code> suivi d'un #0 au lieu de <code>APOCAL01</code>), par un défaut d'OS2PC sur les constantes chaînes indexées. Les nouvelles parties portent la bonne signature, et les parties enregistrées avant restent lisibles. Voir [Construction](Construction#os2pc--constante-chaîne-indexée-nomi-corrigé).
 
+<b>Corrigé (musique).</b> Les quatre airs (Vive le vent et les trois autres) étaient rangés dans des tableaux plus grands que leurs notes (128, 160, 144 et 144 cases pour 104, 144, 114 et 126 valeurs). OS2PC remplissait le reste de zéros sans rien dire : à chaque reprise, l'air était suivi d'un silence de 12, 8, 15 ou 9 croches qui décalait la mesure de la batterie et des accords. Les tableaux ont maintenant la taille exacte des airs, qui font tous un nombre entier de mesures : la musique boucle sans trou. Le défaut a été trouvé quand OS2PC s'est mis à refuser un tableau constant mal dimensionné (voir [Construction](Construction#os2pc--tableau-constant-de-la-mauvaise-taille-refusé-corrigé)).
 
 ## Hockey - La ligne nationale de l'Arctique (HOCKEY.EXE) (nouveau)
 

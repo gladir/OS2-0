@@ -11407,7 +11407,7 @@ End;
 
  { --- aide --- }
 Const
- NHelp=96;
+ NHelp=98;
  HelpTx:Array[1..NHelp]of String[255]=(
  'ABS|ABS(x)|Valeur absolue de x.',
  'ASC|ASC(cha'#140'ne$)|Code ASCII du premier caract'#138're de la cha'#140'ne.',

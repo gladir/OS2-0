@@ -800,6 +800,8 @@ Le livre compte maintenant 598 sujets et 772 entrées d'index. La page d'accueil
 
 <img width="640" height="480" alt="OS2-Zero : Référence des commandes, recherche de Get-Content" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMDREF_RECHERCHE.png" />
 
+<b>Corrigé (Zero QBasic, aide).</b> La table de l'aide des instructions et des fonctions avait 98 fiches pour 96 déclarées : les deux dernières, <b>VAL</b> et <b>WHILE</b>, manquaient (F1 sur ces mots ne donnait rien). La taille déclarée est corrigée (voir [Construction](Construction#os2pc--tableau-constant-de-la-mauvaise-taille-refusé-corrigé)).
+
 ## Commandes du dépôt corail : ARJ, LHICE, UNZIP, DISKPC, UNDISKPC et WC
 
 

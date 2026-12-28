@@ -621,6 +621,8 @@ La variable <code>LANGUAGE=EN</code> met les menus et les messages en anglais.
 
 <b>Corrigé (demande 258) : Zero CodeView (CV) occupe toute la fenêtre du client SSH, et la souris passe.</b> L'écran de la session a maintenant la taille du terminal du client (de 80 × 25 à 160 × 64, <code>VioGetMode</code>) ; le programme lit ses colonnes et ses lignes au démarrage au lieu de supposer 80 colonnes. La souris du client (suivi xterm, séquences SGR) arrive par MOUCALLS : clics dans les menus, les fenêtres et les ascenseurs. Le « ≡ » du menu système (BP, TC) est envoyé comme U+2261 et l'invite revient à la bonne ligne à la sortie. CV lisait déjà la taille de l'écran : il profite de la taille du client sans changement. Détails : [Serveur SSH](Serveurs#outils-réseau--serveur-ssh-appssshsrvpas).
 
+<b>Corrigé (aide).</b> La table de l'aide avait 290 lignes pour 289 déclarées : OS2PC laissait tomber la dernière sans message, et la rubrique <b>Index</b> s'affichait vide. La taille déclarée est corrigée (voir [Construction](Construction#os2pc--tableau-constant-de-la-mauvaise-taille-refusé-corrigé)).
+
 ## Web Developer (APPS/WEBDEV.PAS)
 
 
@@ -2160,6 +2162,8 @@ Essais dans QEMU avec CPPC : FORMES.CPP compilé (F9) et exécuté (Ctrl+F9) en 
 		<td></td>
 	</tr>
 </table>
+
+<b>Corrigé (aide).</b> La table de l'aide avait 321 lignes pour 318 déclarées : les trois dernières lignes du programme d'exemple de l'aide (<code>printf("Inverse : %s\n", texte);</code>, <code>return 0;</code> et l'accolade fermante) n'apparaissaient pas. La taille déclarée est corrigée (voir [Construction](Construction#os2pc--tableau-constant-de-la-mauvaise-taille-refusé-corrigé)).
 
 ## RUSTC, compilateur Rust (RUSTC.PAS)
 

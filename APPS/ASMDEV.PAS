@@ -1314,7 +1314,7 @@ End;
   directive), puis les mots en majuscules separes par des blancs. }
 
 Const
-  NASMW = 74;
+  NASMW = 60;
   AsmWords : Array[1..NASMW] Of String[250] = (
     { Z80 }
     '0M ADC ADD AND BIT CALL CCF CP CPD CPDR CPI CPIR CPL DAA DEC DI DJNZ EI EX EXX HALT IM IN INC IND ' +

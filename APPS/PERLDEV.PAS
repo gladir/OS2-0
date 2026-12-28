@@ -6294,7 +6294,7 @@ End;
 
 Const
   HLP_IDE = 0; HLP_LANG = 1; HLP_FUNCS = 2; HLP_KEYS = 3;
-  HELP_LINES = 66;
+  HELP_LINES = 65;
   HelpText : Array[1..HELP_LINES] Of String[100] = (
     '# Perl Developer',
     '',
@@ -6457,7 +6457,7 @@ Const
     '',
     '=cut');
 
-  FUNCS_LINES = 186;
+  FUNCS_LINES = 181;
   FuncText : Array[1..FUNCS_LINES] Of String[100] = (
     '# Fonctions Perl courantes',
     '',
