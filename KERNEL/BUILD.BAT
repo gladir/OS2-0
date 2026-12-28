@@ -409,6 +409,12 @@ REM plus de serveur quand la fenetre est fermee ; RUN=C:\GOPHSRV.EXE /START dans
 ECHO == Serveur Gopher (OS2PC : APPS\GOPHSRV.PAS, RFC 1436, gophermap, recherche ; GOPHSRV /? pour les parametres)
 ..\BUILD\OS2PC -Q ..\APPS\GOPHSRV.PAS ..\BUILD\CD\GOPHSRV.EXE
 IF NOT EXIST ..\BUILD\CD\GOPHSRV.EXE GOTO ERREUR
+REM Serveur DNS (Outils reseau) : DNS RFC 1035 sur UDP et TCP 53, zones du fichier
+REM DNSZONE.TXT (repertoire ETC), zone inverse, HOSTS, relais et cache vers IP_DNS ;
+REM plus de serveur quand la fenetre est fermee ; RUN=C:\DNSSRV.EXE /START /MIN dans CONFIG.SYS
+ECHO == Serveur DNS (OS2PC : APPS\DNSSRV.PAS, RFC 1035, zones, relais et cache ; DNSSRV /? pour les parametres)
+..\BUILD\OS2PC -Q ..\APPS\DNSSRV.PAS ..\BUILD\CD\DNSSRV.EXE
+IF NOT EXIST ..\BUILD\CD\DNSSRV.EXE GOTO ERREUR
 ECHO == Outil de migration (OS2PC : APPS\MIGTOOLS.PAS, images de disque, AWS, OCI ; MIGTOOLS /? pour les parametres)
 ..\BUILD\OS2PC -Q ..\APPS\MIGTOOLS.PAS ..\BUILD\CD\MIGTOOLS.EXE
 IF NOT EXIST ..\BUILD\CD\MIGTOOLS.EXE GOTO ERREUR

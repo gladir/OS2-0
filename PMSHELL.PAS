@@ -620,6 +620,12 @@ Const
     tour grise de serveur reliee par un trait vert a un menu Gopher blanc
     (dossiers jaunes, liens bleus) }
   IC_GOPHSRV = 307;
+  { Outils reseau : Serveur DNS (APPS/DNSSRV.PAS), serveur DNS (RFC 1035,
+    port 53) qui n'existe que tant que le programme tourne : tour grise de
+    serveur reliee par un trait vert a un globe bleu (meridiens et
+    parallele) et une etiquette de nom blanche ; numero pris a l'ecart de
+    la suite pour ne pas croiser un objet ajoute en meme temps }
+  IC_DNSSRV = 3300;
   { Configuration du systeme : Temperature et voltage (APPS/CAPTEURS.PAS),
     temperatures du processeur et de la carte mere, tensions et
     ventilateurs : thermometre (tube blanc, colonne et bulbe rouges,
@@ -23535,7 +23541,7 @@ Begin
            FileExists('C:\NNTPCLI.EXE') Or FileExists('C:\GOPHERCL.EXE') Or
            FileExists('C:\TELEGRAM.EXE') Or FileExists('C:\TCPCFG.EXE') Or FileExists('C:\WATCHIUM.EXE') Or
            FileExists('C:\GAMESRV.EXE') Or FileExists('C:\GOPHSRV.EXE') Or FileExists('C:\GITSRV.EXE') Or
-           FileExists('C:\FTPSRV.EXE') Or FileExists('C:\VCSMIG.EXE') Then
+           FileExists('C:\FTPSRV.EXE') Or FileExists('C:\VCSMIG.EXE') Or FileExists('C:\DNSSRV.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_NETTOOLS, 'Outils r'#130'seau', '');
         { Outils IA : Python 3, Sumy et l'Agent conversationnel }
         If FileExists('C:\PYTHON3.EXE') Or FileExists('C:\SUMY.EXE') Or FileExists('C:\AGENTIA.EXE') Then
@@ -24198,6 +24204,12 @@ Begin
           pour le demarrage avec OS/2 (APPS/GOPHSRV.PAS) }
         If FileExists('C:\GOPHSRV.EXE') Then
           Dummy := NewItem(V, IC_GOPHSRV, OB_GAME, 'Serveur Gopher', 'C:\GOPHSRV.EXE');
+        { Serveur DNS (RFC 1035, port 53 UDP et TCP) : zones du fichier
+          DNSZONE.TXT, zone inverse, noms du fichier HOSTS, relais et cache
+          vers les serveurs amont, tant que le programme tourne ; ligne RUN=
+          de CONFIG.SYS pour le demarrage avec OS/2 (APPS/DNSSRV.PAS) }
+        If FileExists('C:\DNSSRV.EXE') Then
+          Dummy := NewItem(V, IC_DNSSRV, OB_GAME, 'Serveur DNS', 'C:\DNSSRV.EXE');
       End;
     VK_AITOOLS :
       Begin
@@ -29948,6 +29960,29 @@ Begin
         GLn(Hps, X + 22, Y + 7, X + 26, Y + 7, CLR_DARKBLUE);
         GLn(Hps, X + 11, Y + 15, X + 14, Y + 15, CLR_DARKGREEN);
         GLn(Hps, X + 11, Y + 14, X + 14, Y + 14, CLR_DARKGREEN);
+      End;
+    IC_DNSSRV :
+      Begin
+        { serveur (tour grise) relie par un trait vert a un globe bleu
+          (parallele et meridiens cyan) ; etiquette de nom blanche }
+        FBox(Hps, X + 1, Y + 1, X + 11, Y + 26, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 3, Y + 22, X + 9, Y + 22, CLR_DARKGRAY);
+        GLn(Hps, X + 3, Y + 19, X + 9, Y + 19, CLR_DARKGRAY);
+        GDisc(Hps, X + 6, Y + 6, 1, CLR_GREEN);
+        GDisc(Hps, X + 22, Y + 19, 9, CLR_DARKBLUE);
+        GDisc(Hps, X + 22, Y + 19, 8, CLR_BLUE);
+        GLn(Hps, X + 14, Y + 19, X + 30, Y + 19, CLR_CYAN);
+        GLn(Hps, X + 16, Y + 24, X + 28, Y + 24, CLR_CYAN);
+        GLn(Hps, X + 16, Y + 14, X + 28, Y + 14, CLR_CYAN);
+        GLn(Hps, X + 22, Y + 11, X + 22, Y + 27, CLR_CYAN);
+        GLn(Hps, X + 18, Y + 12, X + 18, Y + 26, CLR_CYAN);
+        GLn(Hps, X + 26, Y + 12, X + 26, Y + 26, CLR_CYAN);
+        GLn(Hps, X + 11, Y + 15, X + 13, Y + 15, CLR_DARKGREEN);
+        GLn(Hps, X + 11, Y + 14, X + 13, Y + 14, CLR_DARKGREEN);
+        FBox(Hps, X + 14, Y + 1, X + 31, Y + 8, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 16, Y + 5, X + 22, Y + 5, CLR_BLACK);
+        GLn(Hps, X + 24, Y + 5, X + 29, Y + 5, CLR_DARKBLUE);
+        GLn(Hps, X + 16, Y + 3, X + 27, Y + 3, CLR_DARKGRAY);
       End;
     IC_FTPSRV :
       Begin
