@@ -1558,14 +1558,17 @@ Règles du remplacement (relevées dans <code>AliasExpand</code> et <code>RunSeg
 	<li>Le nom d'un alias ne contient ni espace ni <code>= &lt; &gt; | " / &amp; % ^ `</code>, ne commence pas par <code>*</code> et a 40 caractères au plus ; 128 alias au plus.</li>
 </ul>
 
-<b>Alias prédéfinis.</b> Au démarrage, CMD.EXE définit quatre alias ; aucun ne cache une commande existante, et on peut les redéfinir ou les supprimer :
+<b>Alias prédéfinis.</b> Au démarrage, CMD.EXE définit cinq alias ; aucun ne cache une commande existante, et on peut les redéfinir ou les supprimer :
 <table>
 	<tr><th>Alias</th><th>Valeur</th></tr>
 	<tr><td><code>EXCEL</code></td><td><code>EXCELSIO</code> : lance le tableur Excelsior (demandé)</td></tr>
 	<tr><td><code>WORD</code></td><td><code>WORDIUM</code> : lance le traitement de texte WorDium</td></tr>
+	<tr><td><code>PHP</code></td><td><code>WEBSRV /PSP</code> : exécute un programme PHP en ligne de commande (demande 354)</td></tr>
 	<tr><td><code>..</code></td><td><code>CD ..</code> : remonte d'un répertoire</td></tr>
 	<tr><td><code>...</code></td><td><code>CD ..\..</code> : remonte de deux répertoires</td></tr>
 </table>
+
+<b>Nouveau (demande 354) : alias PHP.</b> <code>PHP fichier.php paramètres</code> remplace <code>WEBSRV /PSP fichier.php paramètres</code> : le programme PHP est exécuté par le PHP du Serveur Web, en ligne de commande, comme avec l'interpréteur <code>php</code> d'autres systèmes (<code>$argv</code>, <code>STDIN</code>, code de sortie de <code>exit(n)</code> dans ERRORLEVEL : voir le [PHP du Serveur Web](Serveurs)). Les paramètres et les redirections suivent : <code>PHP C:\PHP\BONJOUR.PHP</code>, <code>PHP CAT.PHP -n &lt; A.TXT</code>. Comme les autres alias prédéfinis, il ne cache aucune commande (il n'y a pas de PHP.EXE) et se redéfinit ou se supprime (<code>UNALIAS PHP</code>) ; <code>ALIAS /?</code> le cite.
 
 <b>Fichier d'alias.</b> Ensuite, CMD.EXE lit le fichier nommé par la variable <code>ALIASFILE</code>, sinon <code>C:\ALIAS.LST</code> s'il existe (même format que <code>ALIAS /R</code>). <code>ALIAS &gt; C:\ALIAS.LST</code> garde donc les alias de la session pour les suivantes. Les alias valent pour l'interpréteur courant : un CMD.EXE lancé depuis celui-ci (<code>CMD /C</code>, une autre fenêtre) repart des alias prédéfinis et du fichier ; les alias tapés dans une session ne passent pas aux autres sans ce fichier.
 

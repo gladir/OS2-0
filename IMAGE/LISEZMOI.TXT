@@ -11542,3 +11542,25 @@ Zero PowerSheller 9 % et Zero Rust 7 % plus rapides, memes resultats
 dans QEMU. ADAC, Zero 1-2-3 et les autres programmes sans type gere ne
 changent pas. Une variable locale non geree n'est plus mise a zero a
 l'entree de sa routine (comme en Turbo Pascal).
+
+ZPSHELL /? : description et options (demande 338)
+-------------------------------------------------
+L'aide de ZPSHELL /? (aussi -? et -Help) decrit maintenant Zero PowerSheller
+(interpreteur de commandes a objets facon PowerShell, scripts .PS1, plein
+ecran, fenetre OS/2, COM1), ses syntaxes et chacune de ses options :
+-NoLogo, -NoProfile (-NoP), -NoExit, -Command (-C), -File (-F),
+-NonInteractive et -ExecutionPolicy (acceptees, sans effet), /TEST.
+
+Calendrier agricole : icones des cultures (demande 339)
+-------------------------------------------------------
+Dans la liste Culture (20), chaque nom est precede d'une petite icone
+dessinee (14 x 14 points, 16 couleurs) : betterave, carotte, celeri, chou,
+chou-fleur, ..., tomate, tomates cerises. La liste est dessinee par le
+programme (LS_OWNERDRAW, message WM_DRAWITEM) et se manie comme avant.
+
+CMD : alias PHP (demande 354)
+-----------------------------
+CMD.EXE definit un cinquieme alias au demarrage : PHP=WEBSRV /PSP.
+PHP fichier.php parametres execute donc le programme PHP en ligne de
+commande ($argv, STDIN, exit(n) dans ERRORLEVEL), avec les redirections.
+L'alias se redefinit ou se supprime (UNALIAS PHP) ; ALIAS /? le cite.
