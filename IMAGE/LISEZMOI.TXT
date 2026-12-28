@@ -10930,3 +10930,16 @@ Le langage du document est affiche dans la barre d'etat. Sur le CD
 (noms 8.3), une page ADMIN.ASP qui contient <%@ Page ou runat="server"
 est coloree en ASP.NET. Vitrine Studio Code colore aussi ces pages
 (.aspx, .cshtml...) en HTML. DEVENV /TEST : 262 essais.
+
+Vitrine Studio : coloration PHP (demande 324)
+---------------------------------------------
+
+L'editeur de Vitrine Studio colore le PHP (.php, .phtml, .php3, .php4,
+.php5, et un .inc qui commence par <?php) ; la barre d'etat affiche
+PHP. Hors de <?php ... ?> et <?= ... ?>, le texte est colore en HTML
+(balises, <script>, <style>...). Les delimiteurs <?php, <?= et ?> sont
+en noir sur fond jaune ; dans le code : mots-clefs (sans distinction de
+casse), $variables en brun, chaines '...' et "..." (avec $var et
+{$expression} colores dedans), nombres, commentaires //, # et /* */.
+Un heredoc (<<<EOT) ou un nowdoc (<<<'EOT') garde sa couleur jusqu'a
+la ligne de l'etiquette de fin.

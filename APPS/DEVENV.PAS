@@ -78,6 +78,11 @@
   octet de chaque ligne. Le langage du document est dans la barre
   d'etat.
 
+  Coloration PHP (demande 324) : .php, .phtml, .php3/4/5, et un .inc qui
+  commence par <?php ; HTML hors de <?php ... ?> et <?= ... ?>, code PHP
+  dedans (mots-clefs sans casse, $variables, chaines '...' et "..." avec
+  $var, expressions entre accolades, heredoc, nowdoc, commentaires //, # et /* */).
+
   Solutions (.sln, format 12.00 de Visual Studio 2010 a 2022) : lignes
   Project("(type)") = "Nom", "chemin", "(GUID)" ... EndProject, sections
   SolutionItems et ProjectDependencies, sections globales
@@ -5174,9 +5179,14 @@ Const
   { pages Web (demande 322) : HTML, CSS, JavaScript, ASP.NET (Web Forms),
     ASP classique (VBScript), Razor ; VBScript seul }
   LG_HTML = 9; LG_CSS = 10; LG_JS = 11; LG_ASPX = 12; LG_ASP = 13; LG_RAZOR = 14; LG_VBS = 15;
+  { PHP (demande 324) : HTML hors de <?php ... ?>, code PHP dedans }
+  LG_PHP = 16;
   { etats du lexeur au debut d'une ligne }
   ST_NORMAL = 0; ST_CMT = 1; ST_VERB = 2; ST_VERBI = 3; ST_RAW = 4;
   ST_XCMT = 5; ST_XTAG = 6; ST_FENCE = 7; ST_XCDATA = 8;
+  { PHP : heredoc <<<EOT et nowdoc <<<'EOT' ouverts (memes valeurs que
+    ST_XCMT et ST_XTAG : l'etat ne sert qu'au lexeur de son langage) }
+  ST_HEREDOC = 5; ST_NOWDOC = 6;
   { couleurs (lisibles sur fond blanc en 16 couleurs) }
   C_TEXT = CLR_BLACK; C_KW = CLR_DARKBLUE; C_TYPE = CLR_DARKCYAN; C_STR = CLR_DARKRED;
   C_ESC = CLR_DARKPINK; C_NUM = CLR_DARKPINK; C_CMT = CLR_DARKGREEN; C_DOC = CLR_DARKGRAY;
@@ -5190,6 +5200,7 @@ Const
     PaintLine le traduit) }
   C_HTMD = CLR_BLUE; C_HTAG = CLR_DARKRED; C_HVAL = CLR_BLUE; C_ENT = CLR_RED; C_SEL = CLR_DARKRED;
   C_ASPD = 100;
+  C_VAR = CLR_BROWN;                   { $variable du PHP }
 
   { mots-clefs du C# (sensibles a la casse ; chaque chaine fait au plus
     255 caracteres) }
@@ -5226,6 +5237,17 @@ Const
   JT1 = ' Array Boolean Date Error JSON Math Number Object Promise RegExp String Symbol Map Set console ' +
         'document window navigator location alert parseInt parseFloat setTimeout setInterval clearTimeout ';
   JT2 = ' isNaN encodeURIComponent decodeURIComponent eval jQuery Sys ';
+  { PHP : en minuscules, PHP ignore la casse des mots-clefs }
+  PK1 = ' abstract and as break callable case catch class clone const continue declare default do echo ' +
+        'else elseif empty enddeclare endfor endforeach endif endswitch endwhile enum extends final ';
+  PK2 = ' finally fn for foreach function global goto if implements include include_once instanceof ' +
+        'insteadof interface isset list match namespace new or print private protected public readonly ';
+  PK3 = ' require require_once return static switch throw trait try unset use var while xor yield die ' +
+        'exit array null true false self parent __class__ __dir__ __file__ __function__ __line__ ';
+  PT1 = ' int float string bool object mixed void iterable never strlen count printf sprintf str_repeat ' +
+        'implode explode htmlspecialchars round date in_array array_merge array_keys json_encode ';
+  PT2 = ' json_decode file_get_contents str_replace substr strpos trim intval define header session_start ' +
+        'mysqli pdo exception datetime ';
   { VBScript (ASP classique, .vbs) : en minuscules, VBScript ignore la casse }
   VK1 = ' dim set let if then else elseif end sub function call for each next to step while wend do loop ' +
         'until select case with and or not xor is nothing true false null empty new class private public ';
@@ -5264,6 +5286,14 @@ Function WordColor(Const Wd : String) : LongInt;
 Var T : String;
 Begin
   T := ' ' + Wd + ' ';
+  If LexLang = LG_PHP Then
+  Begin
+    T := LoStr(T);
+    If (Pos(T, PK1) > 0) Or (Pos(T, PK2) > 0) Or (Pos(T, PK3) > 0) Then WordColor := C_KW
+    Else If (Pos(T, PT1) > 0) Or (Pos(T, PT2) > 0) Then WordColor := C_TYPE
+    Else WordColor := C_TEXT;
+    Exit;
+  End;
   If LexLang = LG_JS Then
   Begin
     If (Pos(T, JK1) > 0) Or (Pos(T, JK2) > 0) Then WordColor := C_KW
@@ -5472,11 +5502,97 @@ Begin
   End;
 End;
 
+{ --- PHP (demande 324) --- }
+
+{ texte d'une chaine PHP de A a B : $variable et $(expression) en
+  couleur si Interp (chaine "..." et heredoc) }
+Procedure PhpStrBody(Const S : String; A, B : LongInt; Interp : Boolean);
+Var J, E : LongInt;
+Begin
+  SetC(A, B, C_STR);
+  If Not Interp Then Exit;
+  J := A;
+  While J <= B Do
+  Begin
+    If (S[J] = '\') And (J < B) Then
+    Begin
+      SetC(J, J + 1, C_ESC);
+      J := J + 2;
+    End
+    Else If (S[J] = '$') And (J < B) And IsLetter(S[J + 1]) Then
+    Begin
+      E := J + 1;
+      While (E <= B) And IsIdCh(S[E]) Do Inc(E);
+      SetC(J, E - 1, C_VAR);
+      J := E;
+    End
+    Else If (S[J] = '{') And (J < B) And (S[J + 1] = '$') Then
+    Begin
+      E := PosFrom('}', S, J);
+      If (E = 0) Or (E > B) Then E := B;
+      SetC(J, J, C_HOLE);
+      SetC(J + 1, E - 1, C_VAR);
+      SetC(E, E, C_HOLE);
+      J := E + 1;
+    End
+    Else Inc(J);
+  End;
+End;
+
+{ chaine "..." du PHP en K ; rend l'indice qui suit le guillemet fermant }
+Function LexPhpStr(Const S : String; K : LongInt) : LongInt;
+Var J, N : LongInt;
+Begin
+  N := Length(S);
+  J := K + 1;
+  While (J <= N) And (S[J] <> '"') Do
+  Begin
+    If S[J] = '\' Then Inc(J);
+    Inc(J);
+  End;
+  If J > N Then J := N;
+  SetC(K, J, C_STR);
+  PhpStrBody(S, K + 1, J - 1, True);
+  LexPhpStr := J + 1;
+End;
+
+{ fin d'un heredoc ou d'un nowdoc : ligne faite (apres des blancs) d'un
+  identificateur en majuscules suivi de rien, de ";", "," ou ")" ;
+  rend l'indice qui suit l'identificateur, 0 sinon (l'etiquette elle-meme
+  n'est pas gardee : l'etat tient dans un octet) }
+Function PhpHereEnd(Const S : String) : LongInt;
+Var K, J, T, N : LongInt;
+Begin
+  PhpHereEnd := 0;
+  N := Length(S);
+  K := 1;
+  While (K <= N) And (S[K] In [' ', #9]) Do Inc(K);
+  If (K > N) Or Not (S[K] In ['A'..'Z', '_']) Then Exit;
+  J := K;
+  While (J <= N) And (S[J] In ['A'..'Z', '0'..'9', '_']) Do Inc(J);
+  T := J;
+  While (T <= N) And (S[T] In [' ', #9]) Do Inc(T);
+  If (T > N) Or (S[T] In [';', ',', ')', ']']) Then PhpHereEnd := J;
+End;
+
 Function LexCs(Const S : String; St : LongInt) : LongInt;
 Var K, N, J, D : LongInt; Ch : Char;
 Begin
   N := Length(S);
   K := 1;
+  If (LexLang = LG_PHP) And ((St = ST_HEREDOC) Or (St = ST_NOWDOC)) Then
+  Begin
+    J := PhpHereEnd(S);
+    If J = 0 Then
+    Begin
+      PhpStrBody(S, 1, N, St = ST_HEREDOC);
+      LexCs := St;
+      Exit;
+    End;
+    SetC(1, J - 1, C_STR);
+    K := J;
+    St := ST_NORMAL;
+  End;
   { suite d'une construction commencee sur une ligne precedente }
   If St = ST_CMT Then
   Begin
@@ -5511,7 +5627,7 @@ Begin
     SetC(1, J + 2, C_STR);
     K := J + 3;
   End
-  Else If LexLang <> LG_JS Then
+  Else If (LexLang <> LG_JS) And (LexLang <> LG_PHP) Then
   Begin
     { directive du preprocesseur : "#" premier caractere non blanc }
     J := 1;
@@ -5548,6 +5664,38 @@ Begin
       SetC(K, J + 1, C_CMT);
       K := J + 2;
       Continue;
+    End;
+    If LexLang = LG_PHP Then
+    Begin
+      If (Ch = '#') And Not ((K < N) And (S[K + 1] = '[')) Then
+      Begin
+        { commentaire # (pas l'attribut #[...]) }
+        SetC(K, N, C_CMT);
+        LexCs := ST_NORMAL;
+        Exit;
+      End;
+      If (Ch = '$') And (K < N) And (IsLetter(S[K + 1]) Or (S[K + 1] = '$')) Then
+      Begin
+        J := K + 1;
+        While (J <= N) And (IsIdCh(S[J]) Or (S[J] = '$')) Do Inc(J);
+        SetC(K, J - 1, C_VAR);
+        K := J;
+        Continue;
+      End;
+      If Ch = '"' Then
+      Begin
+        K := LexPhpStr(S, K);
+        Continue;
+      End;
+      If (Ch = '<') And (Copy(S, K, 3) = '<<<') Then
+      Begin
+        { heredoc <<<EOT, nowdoc <<<'EOT' : jusqu'a la ligne de l'etiquette }
+        J := K + 3;
+        While (J <= N) And (S[J] = ' ') Do Inc(J);
+        SetC(K, N, C_STR);
+        If (J <= N) And (S[J] = '''') Then LexCs := ST_NOWDOC Else LexCs := ST_HEREDOC;
+        Exit;
+      End;
     End;
     If Ch = '"' Then
     Begin
@@ -5607,14 +5755,14 @@ Begin
         Continue;
       End;
     End;
-    If (LexLang = LG_JS) And ((Ch = '''') Or (Ch = '`')) Then
+    If ((LexLang = LG_JS) And ((Ch = '''') Or (Ch = '`'))) Or ((LexLang = LG_PHP) And (Ch = '''')) Then
     Begin
       { JavaScript : chaine '...' ou gabarit `...$(x)...` (sur la ligne) }
       SetC(K, K, C_STR);
       J := K + 1;
       While (J <= N) And (S[J] <> Ch) Do
       Begin
-        If S[J] = '\' Then
+        If (S[J] = '\') And ((LexLang <> LG_PHP) Or ((J < N) And (S[J + 1] In ['''', '\']))) Then
         Begin
           SetC(J, J + 1, C_ESC);
           Inc(J);
@@ -6233,12 +6381,14 @@ End;
 { langage du code serveur de la page }
 Function SrvLang : LongInt;
 Begin
-  If LexLang = LG_ASP Then SrvLang := LG_VBS Else SrvLang := LG_CS;
+  If LexLang = LG_ASP Then SrvLang := LG_VBS
+  Else If LexLang = LG_PHP Then SrvLang := LG_PHP
+  Else SrvLang := LG_CS;
 End;
 
 { --- HTML et pages serveur --- }
 Function LexHtml(Const S : String; St : LongInt) : LongInt;
-Var N, K, J, M, Inner, Ret, Kind, E, P : LongInt; Q : Char; AttrU, NameU, U, Cl : String;
+Var N, K, J, M, Inner, Ret, Kind, E, P : LongInt; Q : Char; AttrU, NameU, U, Cl, SC : String;
     AfterEq : Boolean;
 
   Procedure GoRet;
@@ -6255,15 +6405,52 @@ Var N, K, J, M, Inner, Ret, Kind, E, P : LongInt; Q : Char; AttrU, NameU, U, Cl 
     AfterEq := False;
   End;
 
-  { "<%" en K (pages ASP.NET et ASP) }
+  { longueur de l'ouverture d'un bloc serveur en K : "<%" (ASP.NET,
+    ASP), "<?php", "<?=" ou "<?" suivi d'un blanc (PHP, pas <?xml) ; 0 :
+    pas de bloc }
+  Function SrvLen(K : LongInt) : LongInt;
+  Begin
+    SrvLen := 0;
+    If (K >= N) Or (S[K] <> '<') Then Exit;
+    If (LexLang = LG_ASPX) Or (LexLang = LG_ASP) Then
+    Begin
+      If S[K + 1] = '%' Then SrvLen := 2;
+    End
+    Else If (LexLang = LG_PHP) And (S[K + 1] = '?') Then
+    Begin
+      If Copy(U, K, 5) = '<?PHP' Then SrvLen := 5
+      Else If (K + 2 <= N) And (S[K + 2] = '=') Then SrvLen := 3
+      Else If (K + 2 > N) Or (S[K + 2] In [' ', #9]) Then SrvLen := 2;
+    End;
+  End;
+
   Function SrvAt(K : LongInt) : Boolean;
   Begin
-    SrvAt := ((LexLang = LG_ASPX) Or (LexLang = LG_ASP)) And (K < N) And (S[K] = '<') And (S[K + 1] = '%');
+    SrvAt := SrvLen(K) > 0;
   End;
 
   Function SrvFind(K : LongInt) : LongInt;
   Begin
-    If (LexLang = LG_ASPX) Or (LexLang = LG_ASP) Then SrvFind := PosFrom('<%', S, K) Else SrvFind := 0;
+    SrvFind := 0;
+    If (LexLang <> LG_ASPX) And (LexLang <> LG_ASP) And (LexLang <> LG_PHP) Then Exit;
+    While K < N Do
+    Begin
+      If SrvAt(K) Then
+      Begin
+        SrvFind := K;
+        Exit;
+      End;
+      Inc(K);
+    End;
+  End;
+
+  { debut du code d'un bloc serveur ouvert en K (apres <%=, <?php...) }
+  Function CodeStart(K : LongInt) : LongInt;
+  Var C0 : LongInt;
+  Begin
+    C0 := K + SrvLen(K);
+    If (LexLang <> LG_PHP) And (C0 <= N) And (S[C0] In ['=', ':', '#', '$']) Then Inc(C0);
+    CodeStart := C0;
   End;
 
   Function ValKind(A : String) : LongInt;
@@ -6319,7 +6506,7 @@ Var N, K, J, M, Inner, Ret, Kind, E, P : LongInt; Q : Char; AttrU, NameU, U, Cl 
   Procedure OpenSrv(R : LongInt);
   Var J, C0 : LongInt;
   Begin
-    If Copy(S, K, 4) = '<%--' Then
+    If (LexLang <> LG_PHP) And (Copy(S, K, 4) = '<%--') Then
     Begin
       J := PosFrom('--%>', S, K + 4);
       If J = 0 Then
@@ -6335,7 +6522,7 @@ Var N, K, J, M, Inner, Ret, Kind, E, P : LongInt; Q : Char; AttrU, NameU, U, Cl 
       GoRet;
       Exit;
     End;
-    If (K + 2 <= N) And (S[K + 2] = '@') Then
+    If (LexLang <> LG_PHP) And (K + 2 <= N) And (S[K + 2] = '@') Then
     Begin
       SetC(K, K + 2, C_ASPD);
       J := DirAttrs(K + 3, True);
@@ -6350,10 +6537,9 @@ Var N, K, J, M, Inner, Ret, Kind, E, P : LongInt; Q : Char; AttrU, NameU, U, Cl 
       GoRet;
       Exit;
     End;
-    C0 := K + 2;
-    If (C0 <= N) And (S[C0] In ['=', ':', '#', '$']) Then Inc(C0);
+    C0 := CodeStart(K);
     SetC(K, C0 - 1, C_ASPD);
-    J := PosFrom('%>', S, C0);
+    J := PosFrom(SC, S, C0);
     If J = 0 Then
     Begin
       Inner := SubLex(S, C0, N, SrvLang, ST_NORMAL);
@@ -6383,7 +6569,7 @@ Var N, K, J, M, Inner, Ret, Kind, E, P : LongInt; Q : Char; AttrU, NameU, U, Cl 
       End;
       If SrvAt(K) Then
       Begin
-        J := PosFrom('%>', S, K + 2);
+        J := PosFrom(SC, S, K + 2);
         If J = 0 Then Exit;
         K := J + 2;
       End
@@ -6412,10 +6598,9 @@ Var N, K, J, M, Inner, Ret, Kind, E, P : LongInt; Q : Char; AttrU, NameU, U, Cl 
     Begin
       If SrvAt(A) Then
       Begin
-        C0 := A + 2;
-        If (C0 <= B) And (S[C0] In ['=', ':', '#', '$']) Then Inc(C0);
+        C0 := CodeStart(A);
         SetC(A, C0 - 1, C_ASPD);
-        J := PosFrom('%>', S, C0);
+        J := PosFrom(SC, S, C0);
         If (J = 0) Or (J > B) Then
         Begin
           Dummy := SubLex(S, C0, B, SrvLang, ST_NORMAL);
@@ -6604,6 +6789,7 @@ Begin
   AttrU := '';
   AfterEq := False;
   U := UpStr(S);
+  If LexLang = LG_PHP Then SC := '?>' Else SC := '%>';
   K := 1;
   While K <= N Do
     Case M Of
@@ -6659,7 +6845,7 @@ Begin
               M := HM_TEXT; Inner := 0; Ret := 0;
             End;
           End
-          Else If Inner = 7 Then
+          Else If (Inner = 7) And (LexLang <> LG_PHP) Then
           Begin
             J := DirAttrs(K, False);
             If J = 0 Then K := N + 1
@@ -6671,7 +6857,7 @@ Begin
           End
           Else
           Begin
-            J := PosFrom('%>', S, K);
+            J := PosFrom(SC, S, K);
             If J = 0 Then
             Begin
               Inner := SubLex(S, K, N, SrvLang, Inner);
@@ -6875,7 +7061,7 @@ Begin
   If Paint Then For K := 1 To N Do Col[K] := C_TEXT;
   Case LexLang Of
     LG_CS, LG_CPP, LG_JS : LexLine := LexCs(S, St);
-    LG_HTML, LG_ASPX, LG_ASP, LG_RAZOR : LexLine := LexHtml(S, St);
+    LG_HTML, LG_ASPX, LG_ASP, LG_RAZOR, LG_PHP : LexLine := LexHtml(S, St);
     LG_CSS : LexLine := LexCss(S, St);
     LG_VBS : LexLine := LexVbs(S);
     LG_XML : LexLine := LexXml(S, St);
@@ -6923,6 +7109,8 @@ Begin
   Else If E = '.CSS' Then LangOf := LG_CSS
   Else If (E = '.JS') Or (E = '.MJS') Or (E = '.CJS') Or (E = '.JSX') Then LangOf := LG_JS
   Else If E = '.VBS' Then LangOf := LG_VBS
+  Else If (E = '.PHP') Or (E = '.PHTML') Or (E = '.PHT') Or (E = '.PHP3') Or (E = '.PHP4') Or (E = '.PHP5') Then
+    LangOf := LG_PHP
   Else LangOf := LG_TEXT;
 End;
 
@@ -6944,6 +7132,7 @@ Begin
     LG_ASP : LangName := 'ASP';
     LG_RAZOR : LangName := 'Razor';
     LG_VBS : LangName := 'VBScript';
+    LG_PHP : LangName := 'PHP';
   Else LangName := 'Texte';
   End;
 End;
@@ -7592,6 +7781,39 @@ Begin
   TEqI(TCol(LG_RAZOR, '@* note *@', 4), C_CMT, 'Razor : commentaire');
   TEqI(TSt(LG_RAZOR, '@{', 0), HState(HM_SRV, 0, 1), 'Razor : bloc @{ sur plusieurs lignes');
   TEqI(TColS(LG_RAZOR, '  var x = 1; }', HState(HM_SRV, 0, 1), 14), C_ASPD, 'Razor : fin du bloc');
+  { PHP (demande 324) }
+  TEqI(LangOf('index.php'), LG_PHP, 'langage d''un .php');
+  TEq(LangName(LG_PHP), 'PHP', 'nom du langage PHP');
+  TEqI(TCol(LG_PHP, '<?php echo $nom; ?>', 1), C_ASPD, 'PHP : <?php');
+  TEqI(TCol(LG_PHP, '<?php echo $nom; ?>', 7), C_KW, 'PHP : echo');
+  TEqI(TCol(LG_PHP, '<?php echo $nom; ?>', 12), C_VAR, 'PHP : $variable');
+  TEqI(TCol(LG_PHP, '<?php echo $nom; ?>', 18), C_ASPD, 'PHP : ?>');
+  TEqI(TCol(LG_PHP, '<p><?= $x ?></p>', 4), C_ASPD, 'PHP : <?=');
+  TEqI(TCol(LG_PHP, '<p><?= $x ?></p>', 8), C_VAR, 'PHP : variable dans <?= ?>');
+  TEqI(TCol(LG_PHP, '<p><?= $x ?></p>', 13), C_HTMD, 'PHP : HTML apres ?>');
+  TEqI(TCol(LG_PHP, '<b>texte</b>', 2), C_HTAG, 'PHP : HTML hors du code');
+  TEqI(TCol(LG_PHP, '<?xml version="1.0"?>', 3), C_HTAG, 'PHP : <?xml n''est pas du PHP');
+  TEqI(TCol(LG_PHP, '<a href="<?= $url ?>">', 10), C_ASPD, 'PHP : <?= ?> dans un attribut');
+  TEqI(TColS(LG_PHP, 'function f($a) { return "x $a {$b->c}"; } // fin', HM_SRV, 1), C_KW, 'PHP : function');
+  TEqI(TColS(LG_PHP, 'function f($a) { return "x $a {$b->c}"; } // fin', HM_SRV, 12), C_VAR, 'PHP : parametre');
+  TEqI(TColS(LG_PHP, 'function f($a) { return "x $a {$b->c}"; } // fin', HM_SRV, 25), C_STR, 'PHP : chaine "..."');
+  TEqI(TColS(LG_PHP, 'function f($a) { return "x $a {$b->c}"; } // fin', HM_SRV, 28), C_VAR, 'PHP : $var dans "..."');
+  TEqI(TColS(LG_PHP, 'function f($a) { return "x $a {$b->c}"; } // fin', HM_SRV, 31), C_HOLE, 'PHP : {$...} dans "..."');
+  TEqI(TColS(LG_PHP, 'function f($a) { return "x $a {$b->c}"; } // fin', HM_SRV, 43), C_CMT, 'PHP : commentaire //');
+  TEqI(TColS(LG_PHP, '# commentaire', HM_SRV, 3), C_CMT, 'PHP : commentaire #');
+  TEqI(TColS(LG_PHP, '$s = ''a\''b'';', HM_SRV, 6), C_STR, 'PHP : chaine ''...''');
+  TEqI(TColS(LG_PHP, '$s = ''a\''b'';', HM_SRV, 8), C_ESC, 'PHP : \'' dans ''...''');
+  TEqI(TColS(LG_PHP, '$s = ''a\''b'';', HM_SRV, 11), C_STR, 'PHP : fin de ''...''');
+  TEqI(TColS(LG_PHP, 'if (FOREACH) { }', HM_SRV, 5), C_KW, 'PHP : mot-clef sans casse');
+  TEqI(TColS(LG_PHP, '$n = 42;', HM_SRV, 6), C_NUM, 'PHP : nombre');
+  TEqI(TSt(LG_PHP, '/* debut', HM_SRV), HState(HM_SRV, ST_CMT, 0), 'PHP : /* */ sur plusieurs lignes');
+  TEqI(TSt(LG_PHP, '$t = <<<EOT', HM_SRV), HState(HM_SRV, ST_HEREDOC, 0), 'PHP : heredoc');
+  TEqI(TColS(LG_PHP, 'Bonjour $nom', HState(HM_SRV, ST_HEREDOC, 0), 9), C_VAR, 'PHP : $var dans un heredoc');
+  TEqI(TSt(LG_PHP, 'EOT;', HState(HM_SRV, ST_HEREDOC, 0)), HM_SRV, 'PHP : fin du heredoc');
+  TEqI(TSt(LG_PHP, '$t = <<<''EOT''', HM_SRV), HState(HM_SRV, ST_NOWDOC, 0), 'PHP : nowdoc');
+  TEqI(TColS(LG_PHP, 'x $nom', HState(HM_SRV, ST_NOWDOC, 0), 3), C_STR, 'PHP : pas de $var dans un nowdoc');
+  TEqI(TSt(LG_PHP, 'echo 1; ?>', HM_SRV), HM_TEXT, 'PHP : ?> termine le code');
+  TEqI(TSt(LG_PHP, '<?php', 0), HM_SRV, 'PHP : <?php seul sur sa ligne');
 
   Log('');
   Log('DEVENV /TEST : ' + IStr(TestOk + TestBad) + ' essais, ' + IStr(TestBad) + ' echec(s)');
@@ -8674,7 +8896,7 @@ Begin
   Else If (E = '.VCXPROJ') Or (E = '.VCX') Then FileIcon := IC_CPPPROJ
   Else If LangOf(N) = LG_XML Then FileIcon := IC_XML
   Else If E = '.JSON' Then FileIcon := IC_XML
-  Else If LangOf(N) In [LG_HTML, LG_ASPX, LG_ASP, LG_RAZOR, LG_CSS, LG_JS] Then FileIcon := IC_XML
+  Else If LangOf(N) In [LG_HTML, LG_ASPX, LG_ASP, LG_RAZOR, LG_CSS, LG_JS, LG_PHP] Then FileIcon := IC_XML
   Else FileIcon := IC_TXT;
 End;
 
@@ -11676,6 +11898,7 @@ Begin
     LG_RAZOR : Begin A := '@*'; B := '*@'; End;
     LG_CSS : Begin A := '/*'; B := '*/'; End;
     LG_VBS : A := '''';
+    LG_PHP : A := '//';
     LG_SLN : A := '#';
   Else A := '//';
   End;
@@ -12262,13 +12485,26 @@ Procedure GitRefresh; Forward;
 Procedure ReloadSolution; Forward;
 Procedure SaveAsDlg(W : LongInt); Forward;
 
-{ langage d'apres le contenu quand l'extension est ambigue : sur le CD
+{ langage d'apres le contenu quand l'extension est ambigue : .INC qui
+  commence par <?php (PHP) ; sur le CD
   (noms 8.3), ADMIN.ASPX devient ADMIN.ASP ; une page ASP.NET (directive
   <%@ Page/Control/Master, Language="C#", runat="server") est alors
   coloree en ASP.NET et non en ASP classique }
 Procedure SniffLang(W : LongInt);
 Var K : LongInt; T : String;
 Begin
+  { .INC : PHP s'il commence par <?php (sinon texte : include Pascal, C...) }
+  If (ExtOf(Wins[W].FileName) = '.INC') And (Wins[W].NLines > 0) Then
+  Begin
+    T := GetLine(W, 0);
+    If Copy(T, 1, 3) = #239#187#191 Then Delete(T, 1, 3);
+    If StartsWithI(Trim(T), '<?php') Then
+    Begin
+      Wins[W].Lang := LG_PHP;
+      Wins[W].StValid := 0;
+    End;
+    Exit;
+  End;
   If Wins[W].Lang = LG_ASP Then
     For K := 0 To MinI(Wins[W].NLines, 40) - 1 Do
     Begin

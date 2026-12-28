@@ -52,6 +52,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Vitrine Studio (APPS/DEVENV.PAS)](#vitrine-studio-appsdevenvpas)
   - [Télécharger un projet (nouveau, demande 319)](#télécharger-un-projet-nouveau-demande-319)
   - [Nouveau (demande 322) : coloration HTML, ASP.NET, CSS et JavaScript](#nouveau-demande-322--coloration-html-aspnet-css-et-javascript)
+  - [Nouveau (demande 324) : coloration PHP](#nouveau-demande-324--coloration-php)
 - [Vitrine Studio Code (APPS/CODE.PAS)](#vitrine-studio-code-appscodepas)
 - [Vitrine Studio Code : menu Chat et clavardage avec ZeroCode (nouveau)](#vitrine-studio-code--menu-chat-et-clavardage-avec-zerocode-nouveau)
 - [Logo (APPS/LOGO.PAS)](#logo-appslogopas)
@@ -2249,6 +2250,23 @@ Essais dans QEMU (CD en direct avec un disque dur HPFS de 300 Mo en D:) : <code>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_RAZOR.png" width="400" alt="Vue Razor : @model, bloc @{ }, @foreach, @* *@"><br><i>Vue Razor : @model, bloc @{ }, @foreach, @* *@</i></td>
 	</tr>
 </table>
+
+### Nouveau (demande 324) : coloration PHP
+
+<b>Nouveau.</b> L'éditeur de Vitrine Studio colore aussi le PHP ; la barre d'état affiche « PHP ».
+
+<ul>
+<li><b>Extensions</b> : <code>.php .phtml .php3 .php4 .php5</code> ; un <code>.inc</code> est coloré en PHP s'il commence par <code>&lt;?php</code> (sinon il reste en texte : include Pascal, C...).</li>
+<li><b>Hors du code</b> : le HTML de la <a href="#nouveau-demande-322--coloration-html-aspnet-css-et-javascript">demande 322</a> (balises, attributs, <code>&lt;script&gt;</code> en JavaScript, <code>&lt;style&gt;</code> et <code>style=</code> en CSS, commentaires, entités).</li>
+<li><b>Délimiteurs</b> : <code>&lt;?php</code>, <code>&lt;?=</code>, <code>&lt;?</code> (suivi d'un blanc) et <code>?&gt;</code> en noir sur fond jaune, comme les délimiteurs d'ASP.NET, y compris dans une valeur d'attribut (<code>href="&lt;?= $url ?&gt;"</code>) ; <code>&lt;?xml ... ?&gt;</code> n'est pas du PHP.</li>
+<li><b>Dans le code</b> : mots-clefs sans distinction de casse (<code>function</code>, <code>echo</code>, <code>foreach</code>, <code>FOREACH</code>, <code>endforeach</code>, <code>namespace</code>, <code>match</code>, <code>fn</code>, <code>true</code>, <code>null</code>...), types et fonctions courantes (<code>string</code>, <code>int</code>, <code>array_merge</code>, <code>htmlspecialchars</code>...), <code>$variables</code> en brun, chaînes <code>'...'</code> (seuls <code>\'</code> et <code>\\</code> y sont des échappements) et <code>"..."</code> avec <code>$var</code> et <code>{$expression}</code> colorés dedans, nombres, commentaires <code>//</code>, <code>#</code> (mais pas l'attribut <code>#[...]</code>) et <code>/* */</code>.</li>
+<li><b>Plusieurs lignes</b> : un bloc <code>&lt;?php</code> ouvert sur plusieurs lignes, un commentaire <code>/* */</code>, un <b>heredoc</b> <code>&lt;&lt;&lt;EOT</code> (avec <code>$var</code> colorées) et un <b>nowdoc</b> <code>&lt;&lt;&lt;'EOT'</code> (sans) gardent leur couleur jusqu'à la ligne de l'étiquette de fin. L'état de chaque ligne tient dans un octet : l'étiquette elle-même n'est pas mémorisée, la fin est la première ligne faite d'un identificateur en majuscules suivi de rien, de <code>;</code>, <code>,</code>, <code>)</code> ou <code>]</code>.</li>
+<li>Ctrl+K, Ctrl+C commente avec <code>//</code>.</li>
+</ul>
+
+<b>Essais</b> (QEMU, disque dur HPFS en D:) : <code>DEVENV /TEST</code> réussit ses 32 nouveaux essais PHP (extensions, délimiteurs, <code>&lt;?=</code> dans un attribut, <code>&lt;?xml</code>, mots-clefs sans casse, variables, chaînes et leurs échappements, <code>$var</code> et <code>{$...}</code> dans une chaîne, commentaires, nombres, heredoc, nowdoc et états de fin de ligne). La page <code>index.php</code> ci-dessous a été clonée dans OS2-Zero par Zero Git puis ouverte dans Vitrine Studio.
+
+<img width="640" height="480" alt="Vitrine Studio : coloration PHP (index.php)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_PHP.png" />
 
 ## Vitrine Studio Code (APPS/CODE.PAS)
 
