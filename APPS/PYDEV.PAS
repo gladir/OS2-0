@@ -190,6 +190,7 @@ Const
   CM_RECNONE = 129;
   CM_PRECMENU = 130; CM_PREC0 = 131;   { 131..134 : dossiers recents ; 135 : (aucun) }
   CM_PRECNONE = 135; CM_DIRCLOSE = 136;
+  CM_GITDL = 404;                      { Fichier, Telecharger un projet (git clone, demande 356) }
   CM_UNDO = 201; CM_REDO = 202; CM_CUT = 203; CM_COPY = 204; CM_PASTE = 205; CM_CLEAR = 206;
   CM_SELALL = 207; CM_COMMENT = 212; CM_UNCOMMENT = 213; CM_INDENT = 214; CM_UNINDENT = 215;
   CM_EOLLF = 220; CM_EOLCRLF = 221; CM_ENCUTF8 = 222; CM_ENCBOM = 223; CM_ENC850 = 224;
@@ -259,6 +260,7 @@ Const
 
   { travaux lances (genre de la derniere execution) }
   RK_NONE = 0; RK_RUN = 1; RK_CHECK = 2; RK_INFO = 3; RK_CONDA = 4;
+  RK_GIT = 5;                          { GIT.EXE clone / pull (Telecharger un projet) }
 
   { sortie : lignes gardees, octets par ligne (texte, puis attributs) }
   OUTMAX = 3000; OUTSLOT = 512; OUTLEN = 250;
@@ -5533,6 +5535,10 @@ Begin
                (W = 'KeyboardInterrupt') Or (W = 'StopIteration') Or (Copy(W, Length(W) - 6, 7) = 'Warning');
 End;
 
+Var
+  GitRun : Boolean;                    { le programme en cours est GIT.EXE (Telecharger un projet) }
+  GitMsg : String;                     { premier message "fatal:" ou "error:" de GIT.EXE }
+
 { ligne terminee (canal Sortie) : tracebacks et erreurs de Python. La
   derniere ligne File "..." d'un fichier existant donne la position (le
   cadre le plus interieur), en preferant les fichiers du dossier du
@@ -5545,6 +5551,15 @@ Begin
   S := OutText(I);
   If S = '' Then Exit;
   T := Trim(S);
+  { GIT.EXE (Telecharger un projet) : le premier message d'erreur est garde
+    pour la boite d'echec, et la fin est un echec }
+  If GitRun And ((Copy(T, 1, 6) = 'fatal:') Or (Copy(T, 1, 6) = 'error:')) Then
+  Begin
+    If GitMsg = '' Then GitMsg := Copy(T, 1, 160);
+    RunSawErr := True;
+    If RunErrText = '' Then RunErrText := Copy(T, 1, 120);
+    Exit;
+  End;
   Inc(RunAfterFile);
   If T = 'Traceback (most recent call last):' Then
   Begin
@@ -6062,6 +6077,7 @@ Begin
   PtyH[0] := H;
   RunBusy := True;
   RunKind := Kind;
+  GitRun := Kind = RK_GIT; GitMsg := '';
   RunCmd := Disp;
   RunDir := Dir;
   RunLabel := Copy(Disp, 1, 40);
@@ -6149,6 +6165,8 @@ Begin
   RedrawToolbar;
 End;
 
+Procedure GitDone(Err : Boolean); Forward;
+
 { fin du programme : etat, duree, erreurs reconnues }
 Procedure RunFinish;
 Var K : LongInt; S : String;
@@ -6187,6 +6205,8 @@ Begin
   If RunSawErr And (RunLocFile <> '') And ((K = RK_RUN) Or (K = RK_CHECK)) Then
     MarkError(RunLocFile, RunLocLine, RunLocCol, K = RK_CHECK);
   RedrawWin(OutWin);
+  { Telecharger un projet : le dossier est ouvert, ou l'echec explique }
+  If K = RK_GIT Then GitDone(RunSawErr);
   { commande enchainee ; elle peut elle-meme en preparer une autre }
   K := RunAfter;
   RunAfter := 0;
@@ -7216,7 +7236,7 @@ Const
 
 Const
   HLP_IDE = 0; HLP_LANG = 1; HLP_MODS = 2; HLP_KEYS = 3;
-  HELP_LINES = 77;
+  HELP_LINES = 94;
   HelpText : Array[1..HELP_LINES] Of String[100] = (
     '# Python Developer',
     '',
@@ -7281,6 +7301,23 @@ Const
     'absents de la page 850, s''ouvre en lecture seule. Menu ^Edition, Fins',
     'de ligne et Encodage pour les changer. Fichier, Exemples ouvre les',
     'exemples de C:\PYTHON.',
+    '',
+    '## T^el^echarger un projet',
+    '',
+    'Fichier, T^el^echarger un projet ouvre la bo^ite T^el^echarger des projets :',
+    'les d^ep^ots Git ^a t^el^echarger, avec leur adresse et leur dossier de',
+    'destination. corail-yellow (des utilitaires en ligne de commande',
+    '^ecrits en Python) y est d^ej^a : C:\SOURCE\corail-yellow.',
+    '',
+    '- **T^el^echarger** : GIT.EXE clone adresse dossier, dans la Sortie, sans',
+    '  bloquer le bureau ; un d^ep^ot d^ej^a t^el^echarg^e est mis ^a jour (git',
+    '  pull). Puis le dossier s''ouvre dans l''explorateur.',
+    '- **Ajouter...**, **Modifier...** : nom, adresse du d^ep^ot Git et dossier',
+    '  de destination (par d^efaut C:\SOURCE\nom).',
+    '- **Supprimer** : retire le projet de la liste, sans effacer de fichier.',
+    '',
+    'La liste est gard^ee dans OS2.INI (PYDEV). Proxy : SET',
+    'HTTPS_PROXY=http://h^ote:port ou git config --global http.proxy.',
     '',
     '## R^eglages',
     '',
@@ -8766,6 +8803,774 @@ Begin
 End;
 
 { ==================================================================== }
+{ Fichier, Telecharger un projet : depots Git (GIT.EXE clone / pull)    }
+{ ==================================================================== }
+{ La boite "Telecharger des projets" (non modale, comme les autres) liste
+  des depots Git : nom, adresse du depot, dossier de destination. Le
+  projet predefini corail-yellow (utilitaires en ligne de commande
+  ecrits en Python, depot de l'auteur) va dans C:\SOURCE\corail-yellow.
+  (Demande 356 ; meme boite que PHP Developer, demande 333.)
+  Telecharger lance GIT.EXE (le client git d'OS2-Zero, GIT.PAS) dans le
+  pseudo-terminal de l'EDI, comme Executer : la sortie arrive dans la
+  fenetre Sortie, sans attente dans la procedure de fenetre (le bureau
+  n'est pas gele). La ligne est
+      GIT.EXE clone adresse dossier
+  lancee dans le repertoire parent (C:\SOURCE, cree s'il manque) ; un
+  dossier qui contient deja un depot (.git) est mis a jour par
+      GIT.EXE -C dossier pull
+  A la fin (RunFinish -> GitDone), sans message "fatal:" ni "error:" de
+  git et avec le sous-dossier .git cree (l'EDI lance les programmes sans
+  CMD.EXE et ne recoit pas de code de sortie) : le dossier est
+  ouvert dans l'explorateur (comme Ouvrir un dossier) et va dans les
+  Dossiers recents ; sinon une boite explique l'echec (premier message
+  "fatal:" de git, adresse, reseau, proxy). La liste est gardee dans
+  OS2.INI, application PYDEV : GitProjects (nombre), GitNName, GitNUrl,
+  GitNDir ; sans GitProjects (liste jamais enregistree), le projet
+  predefini. Supprimer retire un projet de la liste sans effacer de
+  fichier. Ajouter... et Modifier... ouvrent une petite boite (nom,
+  adresse, dossier) : le nom est deduit de l'adresse, le dossier de
+  C:\SOURCE\nom, tant qu'on ne les a pas tapes. }
+
+Procedure MenuStates; Forward;
+
+Const
+  MAXGP = 16;                          { projets de la liste }
+  GP_ROOT = 'C:\SOURCE\';              { dossier des projets telecharges }
+  GP_DEFNAME = 'corail-yellow';
+  GP_DEFURL = 'https://github.com/gladir/corail-yellow';
+  ID_GLIST = 70; ID_GDL = 71; ID_GADD = 72; ID_GMOD = 73; ID_GDEL = 74; ID_GCLOSE = 75; ID_GHELP = 76;
+  ID_GENAME = 80; ID_GEURL = 81; ID_GEDIR = 82;
+  EN_CHANGE = 4;
+
+Var
+  GpN : LongInt;
+  GpName : Array[1..MAXGP] Of String[60];
+  GpUrl, GpDir : Array[1..MAXGP] Of String;
+  GpFr, GpCl, GpLb, GpSel : LongInt;   { boite Telecharger des projets ; GpSel : 1..GpN (0 : aucun) }
+  GpState : String;                    { etat du projet choisi (dossier, depot) }
+  GeFr, GeCl, GeIdx : LongInt;         { boite Ajouter / Modifier ; GeIdx : 0 = ajouter }
+  GeNameAuto, GeDirAuto, GeSetting : Boolean;
+  GitDest, GitName : String;           { telechargement en cours }
+  GitPull : Boolean;
+  { mode /TEST : OS2.INI simule en memoire }
+  TIniK : Array[0..63] Of String[40];
+  TIniV : Array[0..63] Of String;
+  TIniN : LongInt;
+
+Function GpGet(K, Def : String) : String;
+Var J : LongInt;
+Begin
+  If Not TestMode Then
+  Begin
+    GpGet := IniGet(K, Def);
+    Exit;
+  End;
+  GpGet := Def;
+  For J := 0 To TIniN - 1 Do
+    If (TIniK[J] = K) And (TIniV[J] <> '') Then GpGet := TIniV[J];
+End;
+
+Procedure GpPut(K, V : String);
+Var J : LongInt;
+Begin
+  If Not TestMode Then
+  Begin
+    IniPut(K, V);
+    Exit;
+  End;
+  For J := 0 To TIniN - 1 Do
+    If TIniK[J] = K Then
+    Begin
+      TIniV[J] := V;
+      Exit;
+    End;
+  If TIniN < 64 Then
+  Begin
+    TIniK[TIniN] := K;
+    TIniV[TIniN] := V;
+    Inc(TIniN);
+  End;
+End;
+
+{ chemin sans \ final (sauf la racine C:\) }
+Function NoSlash(D : String) : String;
+Begin
+  While (Length(D) > 3) And ((D[Length(D)] = '\') Or (D[Length(D)] = '/')) Do D := Copy(D, 1, Length(D) - 1);
+  NoSlash := D;
+End;
+
+{ nom d'un depot d'apres son adresse : dernier element, sans .git }
+Function GpRepoName(U : String) : String;
+Var K : LongInt;
+Begin
+  U := Trim(U);
+  While (Length(U) > 0) And ((U[Length(U)] = '/') Or (U[Length(U)] = '\')) Do U := Copy(U, 1, Length(U) - 1);
+  K := Length(U);
+  While (K > 0) And (U[K] <> '/') And (U[K] <> '\') And (U[K] <> ':') Do Dec(K);
+  U := Copy(U, K + 1, 255);
+  If (Length(U) > 4) And (UpStr(Copy(U, Length(U) - 3, 4)) = '.GIT') Then U := Copy(U, 1, Length(U) - 4);
+  GpRepoName := Copy(U, 1, 60);
+End;
+
+Function GpDefDir(N : String) : String;
+Begin
+  GpDefDir := GP_ROOT + N;
+End;
+
+{ nom de projet : non vide, sans signe interdit dans un nom de fichier }
+Function GpValidName(N : String) : Boolean;
+Var K : LongInt;
+Begin
+  GpValidName := False;
+  If (N = '') Or (N = '.') Or (N = '..') Then Exit;
+  For K := 1 To Length(N) Do
+    If Pos(N[K], '\/:*?"<>|') > 0 Then Exit;
+  GpValidName := True;
+End;
+
+{ arguments de GIT.EXE : clone adresse dossier, ou -C dossier pull }
+Function GitArgs(U, D : String; Pull : Boolean) : String;
+Begin
+  If Pull Then GitArgs := '-C ' + QuoteArg(D) + ' pull'
+  Else GitArgs := 'clone ' + QuoteArg(U) + ' ' + QuoteArg(D);
+End;
+
+Procedure GpDefaults;
+Begin
+  GpN := 1;
+  GpName[1] := GP_DEFNAME;
+  GpUrl[1] := GP_DEFURL;
+  GpDir[1] := GpDefDir(GP_DEFNAME);
+End;
+
+{ liste de OS2.INI ; jamais enregistree : le projet predefini }
+Procedure GpLoad;
+Var S, Nm, U, D : String; N, K, E : LongInt;
+Begin
+  S := GpGet('GitProjects', '');
+  If S = '' Then
+  Begin
+    GpDefaults;
+    Exit;
+  End;
+  Val(S, N, E);
+  If (E <> 0) Or (N < 0) Then N := 0;
+  If N > MAXGP Then N := MAXGP;
+  GpN := 0;
+  For K := 1 To N Do
+  Begin
+    Nm := GpGet('Git' + IStr(K) + 'Name', '');
+    U := GpGet('Git' + IStr(K) + 'Url', '');
+    D := GpGet('Git' + IStr(K) + 'Dir', '');
+    If (Nm <> '') And (U <> '') Then
+    Begin
+      Inc(GpN);
+      GpName[GpN] := Copy(Nm, 1, 60);
+      GpUrl[GpN] := U;
+      If D = '' Then D := GpDefDir(Nm);
+      GpDir[GpN] := D;
+    End;
+  End;
+End;
+
+Procedure GpSave;
+Var K : LongInt;
+Begin
+  GpPut('GitProjects', IStr(GpN));
+  For K := 1 To MAXGP Do
+    If K <= GpN Then
+    Begin
+      GpPut('Git' + IStr(K) + 'Name', GpName[K]);
+      GpPut('Git' + IStr(K) + 'Url', GpUrl[K]);
+      GpPut('Git' + IStr(K) + 'Dir', GpDir[K]);
+    End
+    Else
+    Begin
+      GpPut('Git' + IStr(K) + 'Name', '');
+      GpPut('Git' + IStr(K) + 'Url', '');
+      GpPut('Git' + IStr(K) + 'Dir', '');
+    End;
+End;
+
+{ retirer le projet K de la liste (aucun fichier n'est efface) }
+Procedure GpRemove(K : LongInt);
+Var J : LongInt;
+Begin
+  If (K < 1) Or (K > GpN) Then Exit;
+  For J := K To GpN - 1 Do
+  Begin
+    GpName[J] := GpName[J + 1];
+    GpUrl[J] := GpUrl[J + 1];
+    GpDir[J] := GpDir[J + 1];
+  End;
+  Dec(GpN);
+End;
+
+{ projet de ce nom (sans la casse) ; 0 : aucun }
+Function GpFind(N : String) : LongInt;
+Var K : LongInt;
+Begin
+  GpFind := 0;
+  For K := 1 To GpN Do
+    If UpStr(GpName[K]) = UpStr(N) Then GpFind := K;
+End;
+
+{ creer le repertoire D et ses parents }
+Function MakeDirs(D : String) : Boolean;
+Var P : String;
+Begin
+  D := NoSlash(D);
+  MakeDirs := True;
+  If IsDir(D) Then Exit;
+  P := NoSlash(DirOf(D));
+  If (Length(P) > 3) And (P <> D) And Not IsDir(P) Then
+    If Not MakeDirs(P) Then
+    Begin
+      MakeDirs := False;
+      Exit;
+    End;
+  Dummy := DosCreateDir(Z(D), 0);
+  MakeDirs := IsDir(D);
+End;
+
+{ le dossier D contient-il quelque chose ? }
+Function DirHasFiles(D : String) : Boolean;
+Var SR : SearchRec;
+Begin
+  DirHasFiles := False;
+  FindFirst(NoSlash(D) + '\*.*', AnyFile, SR);
+  While DosError = 0 Do
+  Begin
+    If (SR.Name <> '.') And (SR.Name <> '..') Then
+    Begin
+      DirHasFiles := True;
+      Exit;
+    End;
+    FindNext(SR);
+  End;
+End;
+
+{ boite de message au-dessus de la boite Fr (qui reste active ensuite) }
+Function GBox(Fr : LongInt; Text, Cap : String; Fl : LongInt) : LongInt;
+Begin
+  If TestMode Then
+  Begin
+    Log('[' + Cap + '] ' + Text);
+    GBox := MBID_NO;
+    Exit;
+  End;
+  If Fr = 0 Then Fr := Frame;
+  Inc(InModal);
+  GBox := WinMessageBox(HWND_DESKTOP, Fr, Z(Text), Z2(Cap), 0, Fl Or MB_MOVEABLE);
+  Dec(InModal);
+End;
+
+{ ligne de la liste : nom, puis dossier de destination }
+Function GpItem(K : LongInt) : String;
+Var S : String;
+Begin
+  S := Copy(GpName[K], 1, 24);
+  GpItem := S + Spaces(26 - Length(S)) + Copy(GpDir[K], 1, 60);
+End;
+
+{ etat du projet K : dossier deja telecharge (depot git) ou non }
+Function GpStateOf(K : LongInt) : String;
+Var D : String;
+Begin
+  If (K < 1) Or (K > GpN) Then
+  Begin
+    GpStateOf := '';
+    Exit;
+  End;
+  D := NoSlash(FullPath(GpDir[K]));
+  If IsDir(D + '\.git') Then GpStateOf := Acc('d^ej^a t^el^echarg^e (d^ep^ot git) : T^el^echarger le met ^a jour')
+  Else If IsDir(D) And DirHasFiles(D) Then GpStateOf := Acc('le dossier existe et n''est pas un d^ep^ot git')
+  Else GpStateOf := Acc('pas encore t^el^echarg^e');
+End;
+
+Procedure GpShowSel;
+Begin
+  GpState := GpStateOf(GpSel);
+  If GpCl <> 0 Then Dummy := WinInvalidateRect(GpCl, 0, 0);
+End;
+
+Procedure GpFill;
+Var K : LongInt;
+Begin
+  If GpLb = 0 Then Exit;
+  Dummy := WinSendMsg(GpLb, LM_DELETEALL, 0, 0);
+  For K := 1 To GpN Do Dummy := WinSendMsg(GpLb, LM_INSERTITEM, -1, Z(GpItem(K)));
+  If GpSel > GpN Then GpSel := GpN;
+  If (GpSel < 1) And (GpN > 0) Then GpSel := 1;
+  If GpSel > 0 Then Dummy := WinSendMsg(GpLb, LM_SELECTITEM, GpSel - 1, 1);
+  GpShowSel;
+End;
+
+{ projet choisi dans la liste (1..GpN, 0 : aucun) }
+Function GpCur : LongInt;
+Var I : LongInt;
+Begin
+  GpCur := 0;
+  If GpLb = 0 Then Exit;
+  I := WinSendMsg(GpLb, LM_QUERYSELECTION, -1, 0);
+  If (I >= 0) And (I < GpN) Then GpCur := I + 1;
+End;
+
+Procedure GpClose;
+Begin
+  If GeFr <> 0 Then
+  Begin
+    Dummy := WinDestroyWindow(GeFr);
+    GeFr := 0; GeCl := 0;
+  End;
+  If GpFr <> 0 Then KillBox(GpFr);
+  GpFr := 0; GpCl := 0; GpLb := 0;
+  Dummy := WinSetFocus(HWND_DESKTOP, Client);
+End;
+
+{ Ajouter / Modifier : fermer la petite boite, la liste reprend la main }
+Procedure GeClose;
+Begin
+  If GeFr = 0 Then Exit;
+  If GpFr <> 0 Then
+  Begin
+    Dummy := WinSetActiveWindow(HWND_DESKTOP, GpFr);
+    Dummy := WinDestroyWindow(GeFr);
+    If GpLb <> 0 Then Dummy := WinSetFocus(HWND_DESKTOP, GpLb);
+  End
+  Else KillBox(GeFr);
+  GeFr := 0; GeCl := 0;
+End;
+
+{ OK de la boite Ajouter / Modifier : verifier, ranger, enregistrer }
+Procedure GeDone;
+Var Nm, U, D : String; K, J : LongInt;
+Begin
+  If GeCl = 0 Then Exit;
+  Nm := CtlText(GeCl, ID_GENAME);
+  U := CtlText(GeCl, ID_GEURL);
+  D := CtlText(GeCl, ID_GEDIR);
+  If (U = '') Or (Pos(' ', U) > 0) Or (Pos('"', U) > 0) Then
+  Begin
+    Dummy := GBox(GeFr, Acc('Indiquez l''adresse du d^ep^ot Git, sans espace (ex. : ') + GP_DEFURL + ').',
+                  Acc('T^el^echarger des projets'), MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  If Nm = '' Then Nm := GpRepoName(U);
+  If Not GpValidName(Nm) Then
+  Begin
+    Dummy := GBox(GeFr, Acc('Nom de projet incorrect : il ne peut ^xtre vide ni contenir \ / : * ? " < > |'),
+                  Acc('T^el^echarger des projets'), MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  If (D = '') Or SamePath(NoSlash(D), NoSlash(GP_ROOT)) Then D := GpDefDir(Nm);
+  If Pos('"', D) > 0 Then D := '';
+  If D <> '' Then D := NoSlash(FullPath(D));
+  If (Length(D) <= 3) Or (D[2] <> ':') Then
+  Begin
+    Dummy := GBox(GeFr, Acc('Dossier de destination incorrect : un sous-dossier complet, ex. : ') + GpDefDir(Nm),
+                  Acc('T^el^echarger des projets'), MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  J := GpFind(Nm);
+  If (J > 0) And (J <> GeIdx) Then
+  Begin
+    Dummy := GBox(GeFr, Acc('Un projet porte d^ej^a ce nom : ') + Nm, Acc('T^el^echarger des projets'),
+                  MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  If GeIdx = 0 Then
+  Begin
+    If GpN >= MAXGP Then
+    Begin
+      Dummy := GBox(GeFr, Acc('La liste est pleine (') + IStr(MAXGP) + ' projets).', Acc('T^el^echarger des projets'),
+                    MB_OK Or MB_WARNING);
+      Exit;
+    End;
+    Inc(GpN);
+    K := GpN;
+  End
+  Else K := GeIdx;
+  GpName[K] := Copy(Nm, 1, 60);
+  GpUrl[K] := U;
+  GpDir[K] := D;
+  GpSave;
+  GpSel := K;
+  GeClose;
+  GpFill;
+  StatusMsg := Acc('Projet enregistr^e : ') + GpName[K];
+  RedrawStatus;
+End;
+
+{ un champ de la boite Ajouter / Modifier a change : le nom suit
+  l'adresse et le dossier suit le nom, tant qu'on ne les a pas tapes }
+Procedure GeChanged(Id : LongInt);
+Var Nm : String;
+Begin
+  If GeSetting Or (GeCl = 0) Then Exit;
+  GeSetting := True;
+  Case Id Of
+    ID_GEURL :
+      If GeNameAuto Then
+        Dummy := WinSetWindowText(WinWindowFromID(GeCl, ID_GENAME), Z(GpRepoName(CtlText(GeCl, ID_GEURL))));
+    ID_GENAME : GeNameAuto := False;
+    ID_GEDIR : GeDirAuto := False;
+  End;
+  If GeDirAuto And (Id <> ID_GEDIR) Then
+  Begin
+    Nm := CtlText(GeCl, ID_GENAME);
+    If Nm = '' Then Dummy := WinSetWindowText(WinWindowFromID(GeCl, ID_GEDIR), Z(GP_ROOT))
+    Else Dummy := WinSetWindowText(WinWindowFromID(GeCl, ID_GEDIR), Z(GpDefDir(Nm)));
+  End;
+  GeSetting := False;
+End;
+
+Function GeProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
+Var Hps, Hh : LongInt; Rc : Array[0..3] Of LongInt;
+Begin
+  GeProc := 0;
+  Case Msg Of
+    WM_CREATE :
+      Begin
+        GeCl := H;
+        If GeIdx > 0 Then
+        Begin
+          Dummy := MkEntry(H, ID_GENAME, 206, 112, 300, GpName[GeIdx]);
+          Dummy := MkEntry(H, ID_GEURL, 206, 84, 300, GpUrl[GeIdx]);
+          Dummy := MkEntry(H, ID_GEDIR, 206, 56, 300, GpDir[GeIdx]);
+        End
+        Else
+        Begin
+          Dummy := MkEntry(H, ID_GENAME, 206, 112, 300, '');
+          Dummy := MkEntry(H, ID_GEURL, 206, 84, 300, '');
+          Dummy := MkEntry(H, ID_GEDIR, 206, 56, 300, GP_ROOT);
+        End;
+        Dummy := MkButton(H, ID_DOK, 330, 10, 84, 'OK', True);
+        Dummy := MkButton(H, ID_DCANCEL, 422, 10, 84, 'Annuler', False);
+      End;
+    WM_PAINT :
+      Begin
+        Hps := WinBeginPaint(H, 0, 0);
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_PALEGRAY);
+        Hh := Rc[3];
+        DlgText(Hps, Hh, 10, Hh - 156, Acc('Ex. : ') + GP_DEFURL, CLR_DARKBLUE);
+        DlgText(Hps, Hh, 10, Hh - 130, 'Nom du projet :', CLR_BLACK);
+        DlgText(Hps, Hh, 10, Hh - 102, Acc('Adresse du d^ep^ot Git :'), CLR_BLACK);
+        DlgText(Hps, Hh, 10, Hh - 74, 'Dossier de destination :', CLR_BLACK);
+        DlgText(Hps, Hh, 10, Hh - 32, Acc('Par d^efaut : ') + GP_ROOT + 'nom', CLR_DARKGRAY);
+        Dummy := WinEndPaint(Hps);
+      End;
+    WM_CONTROL :
+      If Hi16(Mp1) = EN_CHANGE Then GeChanged(Lo16(Mp1));
+    WM_COMMAND :
+      If Lo16(Mp1) = ID_DOK Then GeDone Else GeClose;
+    WM_CHAR :
+      If KeyDown(Mp1) And (Hi16(Mp2) = VK_ESC) Then GeClose
+      Else If KeyDown(Mp1) And ((Hi16(Mp2) = VK_ENTER) Or (Hi16(Mp2) = VK_NEWLINE)) Then GeDone
+      Else GeProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+    WM_CLOSE : GeClose;
+  Else
+    GeProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+  End;
+End;
+
+{ Ajouter... (K = 0) ou Modifier... le projet K }
+Procedure GpEdit(K : LongInt);
+Var Cl : LongInt;
+Begin
+  If GeFr <> 0 Then
+  Begin
+    Dummy := WinSetActiveWindow(HWND_DESKTOP, GeFr);
+    Exit;
+  End;
+  If (K > GpN) Then Exit;
+  If (K = 0) And (GpN >= MAXGP) Then
+  Begin
+    Dummy := GBox(GpFr, Acc('La liste est pleine (') + IStr(MAXGP) + ' projets).', Acc('T^el^echarger des projets'),
+                  MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  GeIdx := K;
+  GeNameAuto := K = 0;
+  If K = 0 Then GeDirAuto := True
+  Else GeDirAuto := SamePath(NoSlash(GpDir[K]), GpDefDir(GpName[K]));
+  GeSetting := True;
+  If K = 0 Then GeFr := OpenBox('PYGITED', 'Ajouter un projet', 524, 206, Cl)
+  Else GeFr := OpenBox('PYGITED', 'Modifier le projet', 524, 206, Cl);
+  GeSetting := False;
+  If GeCl <> 0 Then
+  Begin
+    If K = 0 Then Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(GeCl, ID_GEURL))
+    Else Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(GeCl, ID_GENAME));
+  End;
+End;
+
+Procedure GpDelete(K : LongInt);
+Begin
+  If (K < 1) Or (K > GpN) Then Exit;
+  If GBox(GpFr, Acc('Retirer le projet ') + GpName[K] + Acc(' de la liste ? Les fichiers d^ej^a t^el^echarg^es (') +
+          GpDir[K] + Acc(') ne sont pas effac^es.'), Acc('T^el^echarger des projets'),
+          MB_YESNO Or MB_QUERY) <> MBID_YES Then Exit;
+  GpRemove(K);
+  GpSave;
+  GpFill;
+  StatusMsg := Acc('Projet retir^e de la liste.');
+  RedrawStatus;
+End;
+
+{ Aide : la rubrique "Telecharger un projet" de l'aide de l'EDI, dans une
+  boite de message }
+Procedure GpHelp;
+Var K, J : LongInt; S : String; InSec, Para : Boolean;
+Begin
+  LClr;
+  InSec := False; Para := False;
+  For K := 1 To HELP_LINES Do
+  Begin
+    If Copy(HelpText[K], 1, 3) = '## ' Then
+    Begin
+      If InSec Then Break;
+      InSec := HelpText[K] = '## T^el^echarger un projet';
+      Continue;
+    End;
+    If Not InSec Then Continue;
+    S := HelpLine(HLP_IDE, K);
+    If Trim(S) = '' Then
+    Begin
+      If Para Then LAdd(#10#10);
+      Para := False;
+    End
+    Else
+    Begin
+      If Copy(S, 1, 2) = '- ' Then
+      Begin
+        If Para Then LAdd(#10);
+      End
+      Else If Para Then LAdd(' ');
+      LAdd(Trim(S));
+      Para := True;
+    End;
+  End;
+  If TestMode Then Exit;
+  J := GpFr;
+  If J = 0 Then J := Frame;
+  Inc(InModal);
+  Dummy := WinMessageBox(HWND_DESKTOP, J, LongInt(@LBuf), Z2(Acc('Aide - T^el^echarger des projets')), 0,
+                         MB_OK Or MB_INFORMATION Or MB_MOVEABLE);
+  Dec(InModal);
+End;
+
+{ Telecharger le projet K : GIT.EXE clone (ou pull) dans la Sortie }
+Procedure GpDownload(K : LongInt);
+Var P, D, A : String; R : LongInt; Pull : Boolean;
+Begin
+  If (K < 1) Or (K > GpN) Then Exit;
+  P := FindTool('GIT');
+  If P = '' Then
+  Begin
+    Dummy := GBox(GpFr, Acc('GIT.EXE (le client git d''OS2-Zero) est introuvable : ni dans le PATH, ni dans ') + ExeDir +
+                  Acc(', ni dans C:\. Le t^el^echargement est impossible.'), Acc('T^el^echarger des projets'),
+                  MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  D := NoSlash(FullPath(GpDir[K]));
+  If (Length(D) <= 3) Or (D[2] <> ':') Then
+  Begin
+    Dummy := GBox(GpFr, Acc('Dossier de destination incorrect : ') + GpDir[K] + Acc(' (Modifier...).'),
+                  Acc('T^el^echarger des projets'), MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  Pull := False;
+  If IsDir(D + '\.git') Then
+  Begin
+    R := GBox(GpFr, Acc('Le dossier ') + D + Acc(' contient d^ej^a le d^ep^ot. Le mettre ^a jour (git pull) ?') +
+              #10#10 + Acc('Non : ouvrir le dossier sans le mettre ^a jour.'), Acc('T^el^echarger des projets'),
+              MB_YESNOCANCEL Or MB_QUERY);
+    If R = MBID_NO Then
+    Begin
+      GpClose;
+      ProjOpen(D);
+      Exit;
+    End;
+    If R <> MBID_YES Then Exit;
+    Pull := True;
+  End
+  Else If IsDir(D) And DirHasFiles(D) Then
+  Begin
+    Dummy := GBox(GpFr, Acc('Le dossier ') + D + Acc(' existe d^ej^a et n''est pas vide : git ne peut pas y ') +
+                  Acc('t^el^echarger le d^ep^ot. Choisissez un autre dossier (Modifier...).'),
+                  Acc('T^el^echarger des projets'), MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  { le repertoire parent (C:\SOURCE) est cree s'il manque }
+  If Not MakeDirs(DirOf(D)) Then
+  Begin
+    Dummy := GBox(GpFr, Acc('Impossible de cr^eer le dossier ') + NoSlash(DirOf(D)) + '.',
+                  Acc('T^el^echarger des projets'), MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  A := GitArgs(GpUrl[K], D, Pull);
+  GitDest := D; GitName := GpName[K]; GitPull := Pull;
+  GpSel := K;
+  GpClose;
+  If Pull Then
+  Begin
+    If Not RunStart(P, A, D + '\', 'git ' + A, RK_GIT) Then Exit;
+  End
+  Else If Not RunStart(P, A, DirOf(D), 'git ' + A, RK_GIT) Then Exit;
+  If Pull Then StatusMsg := Acc('Mise ^a jour de ') + GitName + ' (git pull)...'
+  Else StatusMsg := Acc('T^el^echargement de ') + GitName + ' (git clone)...';
+  RedrawStatus;
+End;
+
+{ fin de GIT.EXE (RunFinish) : ouvrir le dossier, ou expliquer l'echec }
+Procedure GitDone(Err : Boolean);
+Var Ok : Boolean; S : String;
+Begin
+  Ok := Not Err;
+  { sans code de sortie (ligne entre guillemets) : le depot doit exister }
+  If Ok And Not IsDir(GitDest + '\.git') Then Ok := False;
+  If Ok Then
+  Begin
+    If GitPull Then OutLine(Acc('[Projet ') + GitName + Acc(' mis ^a jour : ') + GitDest + ']', OA_GREEN)
+    Else OutLine(Acc('[Projet ') + GitName + Acc(' t^el^echarg^e dans ') + GitDest + ']', OA_GREEN);
+    RedrawWin(OutWin);
+    ProjOpen(GitDest);
+    If GitPull Then StatusMsg := Acc('Projet mis ^a jour et ouvert : ') + GitDest
+    Else StatusMsg := Acc('Projet t^el^echarg^e et ouvert : ') + GitDest;
+    MenuStates;
+    Redraw;
+  End
+  Else
+  Begin
+    OutLine(Acc('[Le t^el^echargement de ') + GitName + Acc(' a ^echou^e]'), OA_RED);
+    RedrawWin(OutWin);
+    S := '';
+    LClr;
+    If GitPull Then LAdd(Acc('La mise ^a jour de ') + GitName + Acc(' a ^echou^e') + S + '.')
+    Else LAdd(Acc('Le t^el^echargement de ') + GitName + Acc(' a ^echou^e') + S + '.');
+    If GitMsg <> '' Then
+    Begin
+      LAdd(#10#10);
+      LAdd(GitMsg);
+    End;
+    LAdd(#10#10);
+    LAdd(Acc('V^erifiez l''adresse du d^ep^ot et l''acc^gs au r^eseau (Outils r^eseau ; derri^gre un proxy : ') +
+         'SET HTTPS_PROXY=http://' + Acc('h^ote:port') + ').');
+    LAdd(Acc(' Les messages de git sont dans la fen^xtre Sortie.'));
+    StatusMsg := Acc('T^el^echargement de ') + GitName + Acc(' : ^echec');
+    If TestMode Then Exit;
+    Dummy := LMsgBox(Acc('T^el^echarger des projets'), MB_OK Or MB_ERROR);
+  End;
+End;
+
+Function GpProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
+Var Hps, Hh, K : LongInt; Rc : Array[0..3] Of LongInt; S : String;
+Begin
+  GpProc := 0;
+  Case Msg Of
+    WM_CREATE :
+      Begin
+        GpCl := H;
+        GpLb := WinCreateWindow(H, WC_LISTBOX, 0, WS_VISIBLE Or WS_TABSTOP, 8, 122, 566, 190, H, HWND_TOP, ID_GLIST, 0, 0);
+        Dummy := MkButton(H, ID_GDL, 8, 8, 104, Acc('~T^el^echarger'), True);
+        Dummy := MkButton(H, ID_GADD, 118, 8, 92, '~Ajouter...', False);
+        Dummy := MkButton(H, ID_GMOD, 216, 8, 100, '~Modifier...', False);
+        Dummy := MkButton(H, ID_GDEL, 322, 8, 90, '~Supprimer', False);
+        Dummy := MkButton(H, ID_GCLOSE, 418, 8, 76, 'Fermer', False);
+        Dummy := MkButton(H, ID_GHELP, 500, 8, 74, 'Aide', False);
+      End;
+    WM_PAINT :
+      Begin
+        Hps := WinBeginPaint(H, 0, 0);
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_PALEGRAY);
+        Hh := Rc[3];
+        { titres des colonnes, au-dessus du texte de la liste (marge de 8 points) }
+        DlgText(Hps, Hh, 18, Hh - 334, 'Projet', CLR_BLACK);
+        DlgText(Hps, Hh, 18 + 26 * CHW, Hh - 334, 'Dossier de destination', CLR_BLACK);
+        K := GpSel;
+        If (K >= 1) And (K <= GpN) Then
+        Begin
+          DlgText(Hps, Hh, 10, Hh - 112, 'Adresse : ' + Copy(GpUrl[K], 1, 60), CLR_DARKBLUE);
+          DlgText(Hps, Hh, 10, Hh - 94, 'Dossier : ' + Copy(GpDir[K], 1, 60), CLR_DARKBLUE);
+          DlgText(Hps, Hh, 10, Hh - 76, Acc('^Etat   : ') + GpState, CLR_BLACK);
+        End
+        Else DlgText(Hps, Hh, 10, Hh - 112, Acc('Aucun projet : Ajouter... pour en d^efinir un.'), CLR_DARKGRAY);
+        S := Acc('T^el^echarger : GIT.EXE clone (ou pull), sortie dans la fen^xtre Sortie');
+        DlgText(Hps, Hh, 10, Hh - 54, S, CLR_DARKGRAY);
+        Dummy := WinEndPaint(Hps);
+      End;
+    WM_CONTROL :
+      If Lo16(Mp1) = ID_GLIST Then
+      Begin
+        If Hi16(Mp1) = LN_SELECT Then
+        Begin
+          GpSel := GpCur;
+          GpShowSel;
+        End
+        Else If Hi16(Mp1) = LN_ENTER Then
+        Begin
+          If GeFr = 0 Then GpDownload(GpCur);
+        End;
+      End;
+    WM_COMMAND :
+      Begin
+        K := Lo16(Mp1);
+        If (GeFr <> 0) And (K <> ID_GHELP) And (K <> ID_GCLOSE) And (K <> ID_DCANCEL) Then
+        Begin
+          { la boite Ajouter / Modifier est ouverte : elle d'abord }
+          Dummy := WinSetActiveWindow(HWND_DESKTOP, GeFr);
+          Exit;
+        End;
+        Case K Of
+          ID_GDL : If GpCur > 0 Then GpDownload(GpCur)
+                   Else Dummy := GBox(GpFr, Acc('Choisissez un projet dans la liste.'), Acc('T^el^echarger des projets'),
+                                      MB_OK Or MB_INFORMATION);
+          ID_GADD : GpEdit(0);
+          ID_GMOD : If GpCur > 0 Then GpEdit(GpCur);
+          ID_GDEL : If GpCur > 0 Then GpDelete(GpCur);
+          ID_GHELP : GpHelp;
+        Else
+          GpClose;
+        End;
+      End;
+    WM_CHAR :
+      If KeyDown(Mp1) And (Hi16(Mp2) = VK_ESC) Then GpClose
+      Else If KeyDown(Mp1) And (Hi16(Mp2) = VK_F1) Then GpHelp
+      Else If KeyDown(Mp1) And ((Hi16(Mp2) = VK_ENTER) Or (Hi16(Mp2) = VK_NEWLINE)) Then
+      Begin
+        If GpCur > 0 Then GpDownload(GpCur);
+      End
+      Else GpProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+    WM_CLOSE : GpClose;
+  Else
+    GpProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+  End;
+End;
+
+{ Fichier, Telecharger un projet... }
+Procedure ShowGitDlg;
+Var Cl : LongInt;
+Begin
+  If GpFr <> 0 Then
+  Begin
+    If GeFr <> 0 Then Dummy := WinSetActiveWindow(HWND_DESKTOP, GeFr)
+    Else Dummy := WinSetActiveWindow(HWND_DESKTOP, GpFr);
+    Exit;
+  End;
+  GpLoad;
+  If (GpSel < 1) Or (GpSel > GpN) Then GpSel := 1;
+  If GpN = 0 Then GpSel := 0;
+  GpFr := OpenBox('PYGIT', Acc('T^el^echarger des projets'), 592, 376, Cl);
+  If GpFr = 0 Then Exit;
+  GpFill;
+  If GpLb <> 0 Then Dummy := WinSetFocus(HWND_DESKTOP, GpLb);
+End;
+
+
+{ ==================================================================== }
 { Menus (gabarit construit en memoire, puis WinCreateMenu)              }
 { ==================================================================== }
 
@@ -8966,14 +9771,17 @@ Begin
   For K := 0 To NTPL - 1 Do MItem(MIS_TEXT, 0, CM_TPL0 + K, FTplName(K));
   MenuEnd(H2);
   MItem(MIS_TEXT, 0, CM_OPEN, '~Ouvrir...' + Chr(9) + 'Ctrl+O');
-  MItem(MIS_TEXT, 0, CM_OPENDIR, 'Ouvrir un ~dossier...');
   MItem(MIS_TEXT, 0, CM_SAMPLES, '~Exemples (C:\PYTHON)...');
+  MItem(MIS_TEXT, 0, CM_OPENDIR, 'Ouvrir un ~dossier...');
+  MItem(MIS_TEXT, 0, CM_DIRCLOSE, 'Fermer le dossier (e~xplorateur)');
+  MSep;
+  { demande 356 : depots Git a telecharger (boite Telecharger des projets) }
+  MItem(MIS_TEXT, 0, CM_GITDL, Acc('T^el^echarger un ~projet...'));
   MSep;
   MItem(MIS_TEXT, 0, CM_SAVE, 'En~registrer' + Chr(9) + 'Ctrl+S');
   MItem(MIS_TEXT, 0, CM_SAVEAS, 'Enregistrer ~sous...');
   MItem(MIS_TEXT, 0, CM_SAVEALL, 'Enregistrer ~tout');
   MItem(MIS_TEXT, 0, CM_CLOSE, '~Fermer' + Chr(9) + 'Ctrl+F4');
-  MItem(MIS_TEXT, 0, CM_DIRCLOSE, 'Fermer le dossier (e~xplorateur)');
   MSep;
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, CM_RECMENU, Acc('Fichiers r^e~cents'));
   H2 := MenuOpen;
@@ -9770,6 +10578,7 @@ Begin
     CM_OPEN : OpenFileDlg(DM_OPEN);
     CM_OPENDIR : OpenFileDlg(DM_DIR);
     CM_DIRCLOSE : ProjClose;
+    CM_GITDL : ShowGitDlg;
     CM_SAMPLES :
       Begin
         If IsDir('C:\PYTHON') Then
@@ -11143,7 +11952,8 @@ Begin
       End;
     WM_REACTIVATE :
       Begin
-        If (DlgFr = 0) And (OptFr = 0) And (FindFr = 0) And (AboutFr = 0) And (InModal = 0) Then
+        If (DlgFr = 0) And (OptFr = 0) And (FindFr = 0) And (AboutFr = 0) And (GpFr = 0) And (GeFr = 0) And
+           (InModal = 0) Then
         Begin
           If WinQueryActiveWindow(HWND_DESKTOP) <> Frame Then Dummy := WinSetActiveWindow(HWND_DESKTOP, Frame);
           Dummy := WinInvalidateRect(Frame, 0, 0);
@@ -11449,6 +12259,44 @@ Begin
          DbgPath('PAS.PY'));
   RunDir := '';
   DvN := 0; DfN := 0; VrN := 0; WaN := 0; DOpenN := 0;
+  { 8. Telecharger un projet : liste (OS2.INI simule), ligne de GIT.EXE }
+  TIniN := 0;
+  GpN := 0;
+  GpLoad;
+  TCheck('projets : liste par defaut', (GpN = 1) And (GpName[1] = 'corail-yellow') And
+         (GpUrl[1] = 'https://github.com/gladir/corail-yellow') And
+         (GpDir[1] = 'C:\SOURCE\corail-yellow'), IStr(GpN) + ' ' + GpName[1] + ' ' + GpDir[1]);
+  Inc(GpN);
+  GpName[GpN] := 'Essai'; GpUrl[GpN] := 'http://10.0.2.2:8000/essai.git'; GpDir[GpN] := 'D:\DEPOTS\Essai';
+  GpSave;
+  GpN := 0;
+  GpLoad;
+  TCheck('projets : ecrits puis relus', (GpN = 2) And (GpName[2] = 'Essai') And
+         (GpUrl[2] = 'http://10.0.2.2:8000/essai.git') And (GpDir[2] = 'D:\DEPOTS\Essai') And
+         (GpName[1] = 'corail-yellow'), IStr(GpN));
+  GpRemove(1);
+  GpSave;
+  GpN := 0;
+  GpLoad;
+  TCheck('projets : supprimer', (GpN = 1) And (GpName[1] = 'Essai'), IStr(GpN) + ' ' + GpName[1]);
+  GpRemove(1);
+  GpSave;
+  GpN := 5;
+  GpLoad;
+  TCheck('projets : liste videe (pas de projet predefini)', GpN = 0, IStr(GpN));
+  TCheck('projets : nom d''apres l''adresse', (GpRepoName('https://github.com/gladir/corail-yellow') =
+         'corail-yellow') And (GpRepoName('http://h/x/depot.git/') = 'depot'), GpRepoName('http://h/x/depot.git/'));
+  TCheck('projets : dossier par defaut', GpDefDir('Abc') = 'C:\SOURCE\Abc', GpDefDir('Abc'));
+  TCheck('projets : noms permis', GpValidName('corail-yellow') And Not GpValidName('a/b') And
+         Not GpValidName('') And Not GpValidName('x:y'), '');
+  S := GitArgs(GP_DEFURL, 'C:\SOURCE\corail-yellow', False);
+  TCheck('git clone : ligne de commande', S = 'clone https://github.com/gladir/corail-yellow ' +
+         'C:\SOURCE\corail-yellow', S);
+  S := GitArgs(GP_DEFURL, 'C:\MES PROJETS\Corail', True);
+  TCheck('git pull : ligne de commande', S = '-C "C:\MES PROJETS\Corail" pull', S);
+  TCheck('projets : chemin sans \ final', (NoSlash('C:\SOURCE\') = 'C:\SOURCE') And (NoSlash('C:\') = 'C:\'), '');
+  GpLoad;
+  TIniN := 0;
   Log('');
   Log('PYDEV /TEST : ' + IStr(TNb) + ' essais, ' + IStr(TBad) + ' echec(s)');
   If TBad = 0 Then Log('PYDEV /TEST : TOUT VA BIEN') Else Log('PYDEV /TEST : ECHECS');
@@ -11488,6 +12336,7 @@ BEGIN
   UntitledSeq := 0; WinSeq := 0; StatusMsg := ''; LastSec := 0;
   FindText := ''; ReplText := ''; FindCase := False; FindWord := False;
   DlgFr := 0; OptFr := 0; FindFr := 0; AboutFr := 0; InModal := 0;
+  GpFr := 0; GpCl := 0; GpLb := 0; GeFr := 0; GeCl := 0; GitRun := False; GitMsg := ''; TIniN := 0;
   For K := 0 To MAXWIN - 1 Do
   Begin
     Wins[K].Used := False;
@@ -11532,6 +12381,8 @@ BEGIN
   Dummy := WinRegisterClass(Hab, Z('PYFIND'), LongInt(@FindProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('PYOPTS'), LongInt(@OptProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('PYABOUT'), LongInt(@AboutProc), 0, 0);
+  Dummy := WinRegisterClass(Hab, Z('PYGIT'), LongInt(@GpProc), 0, 0);
+  Dummy := WinRegisterClass(Hab, Z('PYGITED'), LongInt(@GeProc), 0, 0);
   Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_SIZEBORDER Or FCF_MINBUTTON Or FCF_MAXBUTTON Or FCF_TASKLIST;
   Frame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('PYDEV'), Z2(PRODUCT), 0, 0, 0, LongInt(@Client));
   BuildMenu;
