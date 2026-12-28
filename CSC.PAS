@@ -227,6 +227,57 @@
   int 10h pour les couleurs et le curseur ; int 1Ah pour l'horloge ;
   l'intrinseque __Rt.Intr appelle une interruption avec un bloc de
   registres. Les iterateurs ont une pile de 16 Ko (64 Ko ailleurs).
+
+  ------------------------------------------------------------
+  9. Bibliotheques facultatives, /target:library et pages ASP.NET
+     (demande 325 : compiler le site boso)
+  ------------------------------------------------------------
+  Modules de la bibliotheque (Partie 50 bis, tableaux ZLIBX_LINES,
+  ZLIBD_LINES et ZLIBW_LINES, en C# comme ZLIB_LINES) : ajoutes au
+  fichier 0 par AddLibModules seulement si un source les nomme
+  (recherche du texte) ; un programme qui ne les emploie pas se
+  compile comme avant (meme taille, meme vitesse) :
+    - X : System.Xml (XmlDocument, XmlNode, XPath simple),
+      System.Text.RegularExpressions (moteur a retour arriere),
+      System.Security.Cryptography (MD5, SHA1, SHA256, RNG) ;
+    - D : DBNull, System.Collections.Specialized, System.Configuration
+      (ConfigurationManager lit Web.config ou App.config),
+      System.Data (DataSet, DataTable, DataRow, DataView avec filtre
+      et tri), System.Data.SqlClient (les objets existent, Open
+      leve NotSupportedException : pas de protocole TDS) ;
+    - W : System.Uri, System.Net, System.Net.Mail (SmtpClient.Send
+      leve NotSupportedException sauf SpecifiedPickupDirectory),
+      System.Drawing.Color, System.Web (HttpContext, Request,
+      Response, Server, Session, Application, Cache, Cookies,
+      HttpUtility), System.Web.Security (FormsAuthentication,
+      Membership et Roles en memoire), System.Web.UI (Control, Page,
+      UserControl, MasterPage, cycle de vie Init/Load/PreRender/
+      Render, ClientScript, HtmlTextWriter, ViewState), WebControls
+      (Label, TextBox, Button, HyperLink, DropDownList, CheckBox,
+      validateurs, Table, DataGrid, GridView, Repeater, DataList,
+      Login...), HtmlControls, ScriptManager/UpdatePanel (rendus sans
+      AJAX). W entraine D, D entraine X.
+  /target:library : DLL sans Main (PE : base 10000000h, LX : module
+  de bibliotheque) ; /checklib compile toute la bibliotheque, modules
+  compris (entretien).
+  Pages (.aspx, .ascx, .master, .asax) : PageToCs (Partie 99) les
+  traduit en C# avant l'analyse, apres le chargement de tous les
+  sources (le CodeFile doit etre passe a CSC avec la page) :
+    - classe partielle (Inherits, ClassName ou nom du fichier) ;
+    - un champ "protected TYPE Id;" par controle serveur (asp:,
+      controles enregistres par <%@ Register %>, balises runat=server),
+      ecrit a la ligne et a la colonne de la balise (erreurs bien
+      placees) ;
+    - __BuildControlTree : l'arbre des controles (texte litteral,
+      attributs par le protocole __SetAttr, evenements On... relies
+      aux methodes, proprietes <HeaderStyle>, collections <Columns>,
+      modeles <ItemTemplate> en methodes __TplN, <%= %>, <%: %>,
+      <%# %>, <%$ AppSettings: %>) ; un bloc <% code %> donne un
+      avertissement et est ignore ;
+    - __AutoWire : Page_Load, Page_Init... (AutoEventWireup).
+  /pagecs ecrit le C# produit (page.aspx.g). Membres declares deux
+  fois : CS0102 et CS0111 (ex. deux pages _Default dans le meme
+  assemblage).
   ============================================================ *)
 
 Program CSC;
@@ -677,6 +728,9 @@ Type
     SyntaxOnly, Prg, ListLib, Version, Help, Test : Boolean;
     HelpTopic : String;
     NoImplicitUsings, NoStdLib : Boolean;
+    LibTarget : Boolean; { /target:library : pas de Main, fichier .DLL }
+    CheckLib : Boolean;  { /checklib : compile toute la bibliotheque (entretien) }
+    PageCs : Boolean;    { /pagecs : ecrit le C# produit pour chaque page (.g) }
     NoWarn : String;     { ;CS0168;CS0219; }
     Defines : String;    { ;A;B; }
   End;
@@ -5167,13 +5221,25 @@ Begin
 End;
 
 Function ParseNamespaceBody(R : PNode; FileScoped : Boolean) : PNode;
-Var Tl, M : PNode;
+Var Tl, M : PNode; D : LongInt;
 Begin
   Tl := Nil;
   While (Toks^[TP].K <> TK_EOF) And Not (Not FileScoped And IsOp(OP_RBRACE)) Do
   Begin
     If IsKw(KW_USING) And Not IsOpAt(1, OP_LPAR) Then M := ParseUsing
     Else If IsKw(KW_NAMESPACE) Then M := ParseNamespace
+    Else If IsOp(OP_LBRACK) And IsIdAt(1) And ((TVal(1) = NameId('assembly')) Or (TVal(1) = NameId('module'))) And IsOpAt(2, OP_COLON) Then
+    Begin
+      { attribut d'assembly ou de module : [assembly: AssemblyVersion("1.0")],
+        accepte au niveau du fichier ou de l'espace de noms et ignore }
+      Adv; D := 1;
+      While (Toks^[TP].K <> TK_EOF) And (D > 0) Do
+      Begin
+        If IsOp(OP_LBRACK) Then Inc(D) Else If IsOp(OP_RBRACK) Then Dec(D);
+        Adv;
+      End;
+      M := Nil;
+    End
     Else
     Begin
       M := ParseMember(0, 0, True);
@@ -5775,7 +5841,7 @@ Begin
 End;
 
 Procedure DeclareMembers(L : PNode; Ctx : PCtx; Outer : LongInt);
-Var M, U : PNode; C : PCtx;
+Var M, U : PNode; C : PCtx; S : String; K : LongInt;
 Begin
   M := L;
   While M <> Nil Do
@@ -5788,7 +5854,21 @@ Begin
         End;
       NK_NS :
         Begin
-          C := NewCtx(NsCombine(Ctx^.Ns, M^.N), Ctx, Ctx^.FileNo);
+          { namespace A.B.C = namespace A ( namespace B ( namespace C ) ) :
+            un contexte par niveau, pour que les types de A.B et de A
+            soient visibles dans A.B.C (regle de C#) ; les using vont au
+            dernier niveau }
+          C := Ctx;
+          S := NameOf(M^.N);
+          K := Pos('.', S);
+          While K > 0 Do
+          Begin
+            C := NewCtx(NsCombine(C^.Ns, NameId(Copy(S, 1, K - 1))), C, Ctx^.FileNo);
+            NsAdd(C^.Ns);
+            Delete(S, 1, K);
+            K := Pos('.', S);
+          End;
+          C := NewCtx(NsCombine(C^.Ns, NameId(S)), C, Ctx^.FileNo);
           NsAdd(C^.Ns);
           DeclareMembers(M^.L, C, 0);
         End;
@@ -5994,6 +6074,7 @@ Begin
 End;
 
 Procedure EnsureType(T, Level : LongInt); Forward;
+Function SameSig(A, B : PMember) : Boolean; Forward;
 Function ResolveType(N : PNode; Ctx : PCtx; Env : PTEnv) : LongInt; Forward;
 
 { type imbrique Name dans T (ou ses bases) }
@@ -6741,6 +6822,52 @@ End;
 
 { ---------------- membres d'un type ---------------- }
 
+{ membres declares deux fois (classe partielle repartie sur deux fichiers,
+  copie d'un fichier...) : CS0102 (champ, propriete...) et CS0111 (methode
+  ou constructeur de meme signature) }
+Procedure CheckDupMembers(T : LongInt);
+Var A, B : PMember; S : String;
+Begin
+  A := Ty^[T]^.Mem;
+  While A <> Nil Do
+  Begin
+    If (A^.Decl <> Nil) And (A^.Iface = 0) And (A^.Kind In [MK_FIELD, MK_CONST, MK_PROP, MK_EVENT, MK_METHOD, MK_CTOR]) Then
+    Begin
+      S := NameOf(A^.Name);
+      B := A^.Next;
+      { op_ : conversions ; __ : membres produits pour une page (signales
+        par ceux de la page elle-meme) }
+      If (Copy(S, 1, 3) <> 'op_') And (Copy(S, 1, 2) <> '__') Then
+        While B <> Nil Do
+        Begin
+          If (B^.Name = A^.Name) And (B^.Decl <> Nil) And (B^.Decl <> A^.Decl) And (B^.Iface = 0) Then
+          Begin
+            If (A^.Kind In [MK_METHOD, MK_CTOR]) And (B^.Kind = A^.Kind) Then
+            Begin
+              If ((A^.Flags And MF_STATIC) = (B^.Flags And MF_STATIC)) And SameSig(A, B) Then
+              Begin
+                ErrorAt(B^.Decl^.Ln, B^.Decl^.Cl, 111, 'Le type ''' + TypeName(T) + ''' d' + #130 + 'finit d' + #130 +
+                  'j' + #133 + ' un membre appel' + #130 + ' ''' + S + ''' avec les m' + #136 + 'mes types de param' + #138 + 'tres');
+                Break;
+              End;
+            End
+            Else If Not ((A^.Kind = MK_METHOD) And (B^.Kind = MK_METHOD)) And
+                    (A^.Kind <> MK_CTOR) And (B^.Kind <> MK_CTOR) And
+                    Not ((A^.Kind = MK_PROP) And (A^.NP > 0)) And Not ((B^.Kind = MK_PROP) And (B^.NP > 0)) And
+                    Not ((A^.Kind = MK_EVENT) And (A^.Field = B)) And Not ((B^.Kind = MK_EVENT) And (B^.Field = A)) Then
+            Begin
+              ErrorAt(B^.Decl^.Ln, B^.Decl^.Cl, 102, 'Le type ''' + TypeName(T) + ''' contient d' + #130 + 'j' + #133 +
+                ' une d' + #130 + 'finition pour ''' + S + '''');
+              Break;
+            End;
+          End;
+          B := B^.Next;
+        End;
+    End;
+    A := A^.Next;
+  End;
+End;
+
 Procedure BuildMembers(T : LongInt);
 Var P : PType; D : PNode; Env : PTEnv; M : PMember; Save : LongInt; A : PNode; I : LongInt;
 Begin
@@ -6796,6 +6923,7 @@ Begin
         M^.Intr := -1;   { constructeur principal : affecte les proprietes }
         AddMember(T, M);
       End;
+      If (P^.Flags And TF_LIB = 0) Or Opt.CheckLib Then CheckDupMembers(T);
     End;
   End;
   CurTypeCtx := Save;
@@ -8178,7 +8306,8 @@ Begin
           OP_TILDE :
             If A.K = CK_INT Then
             Begin
-              C.K := CK_INT; T := NumPromote(TA, TInt);
+              { promotion unaire : ~uint reste uint (TByte ne promeut rien) }
+              C.K := CK_INT; T := NumPromote(TA, TByte);
               If Ty^[TA]^.Kind = TY_ENUM Then T := TA;
               C.I := FitInt(Not A.I, T); EvalConst := True;
             End;
@@ -8222,7 +8351,7 @@ Begin
         If N^.Op In [OP_SHL, OP_SHR, OP_SHRU] Then
         Begin
           If (A.K <> CK_INT) Or (B.K <> CK_INT) Then Exit;
-          T := NumPromote(TA, TInt);
+          T := NumPromote(TA, TByte);
           If Not Is64(T) Then T := UnderT(T);
           C.K := CK_INT;
           If Is64(T) Then K := B.I And 63 Else K := B.I And 31;
@@ -11913,10 +12042,11 @@ Begin
     GenBinOp := TError;
     Exit;
   End;
-  { decalages : type de l'operande gauche promu }
+  { decalages : type de l'operande gauche promu (promotion unaire : uint
+    reste uint, comme en C#) }
   If Op In [OP_SHL, OP_SHR, OP_SHRU] Then
   Begin
-    T := NumPromote(LT, TInt);
+    T := NumPromote(LT, TByte);
     If IsFloatT(T) Then ErrorAt(N^.Ln, N^.Cl, 19, 'D' + #130 + 'calage impossible sur un r' + #130 + 'el');
     If Not LeftDone Then GenConv(A, T) Else EmConvK(LT, T, ImplConv(LT, T), False);
     GenConv(B, TInt);
@@ -12161,7 +12291,7 @@ Begin
         If Ty^[T]^.Kind = TY_ENUM Then R := T
         Else
         Begin
-          R := NumPromote(T, TInt);
+          R := NumPromote(T, TByte);
           If (N^.Op = OP_MINUS) And (R = TUInt) Then R := TLong;
         End;
         GenConv(N^.A, R);
@@ -14136,11 +14266,24 @@ End;
 
 { ---------------- analyse de fin atteignable ---------------- }
 
+Function EndsAlways(N : PNode) : Boolean; Forward;
+
+{ break atteignable : dans une suite d'instructions, ce qui suit une
+  instruction dont la fin n'est jamais atteinte (return; break; dans un
+  case) n'est pas atteignable, sauf une etiquette (goto) }
 Function HasBreak(N : PNode; Depth : LongInt) : Boolean;
 Begin
   HasBreak := False;
   While N <> Nil Do
   Begin
+    If (N^.Nx <> Nil) And (N^.Nx^.K <> NK_LABELED) And Not (N^.K In [NK_BREAK, NK_WHILE, NK_DO, NK_FOR, NK_FOREACH, NK_SWITCH]) And EndsAlways(N) Then
+    Begin
+      { N ne contient pas de break de ce niveau si sa fin n'est jamais atteinte ;
+        on regarde quand meme N (try/finally...) puis on s'arrete }
+      If HasBreak(N^.A, Depth) Or HasBreak(N^.B, Depth) Or HasBreak(N^.C, Depth) Or HasBreak(N^.D, Depth) Or
+         ((N^.K In [NK_BLOCK, NK_SECTION, NK_TRY]) And HasBreak(N^.L, Depth)) Then HasBreak := True;
+      Exit;
+    End;
     Case N^.K Of
       NK_BREAK : If Depth = 0 Then Begin HasBreak := True; Exit; End;
       NK_WHILE, NK_DO, NK_FOR, NK_FOREACH, NK_SWITCH :
@@ -14888,8 +15031,8 @@ Begin
             End
             Else
             Begin
-              EmAddrLocal(FindLocal(KW_THIS));
-              If IsValueType(CurOwner) Then Begin End;
+              { this : adresse de la structure, ou reference de l'objet }
+              If IsValueType(CurOwner) Then EmAddrLocal(FindLocal(KW_THIS)) Else EmLoadLocal(FindLocal(KW_THIS));
               EmLd(FindLocal(N_VALUE)^.Ofs, M^.Field^.Ty);
               EmStInd(M^.Field^.Ofs, M^.Field^.Ty);
             End;
@@ -14900,7 +15043,7 @@ Begin
               Emit(IR_LDBSS, M^.Field^.Ofs, MemKind(M^.Field^.Ty), TypeSize(M^.Field^.Ty))
             Else
             Begin
-              EmAddrLocal(FindLocal(KW_THIS));
+              If IsValueType(CurOwner) Then EmAddrLocal(FindLocal(KW_THIS)) Else EmLoadLocal(FindLocal(KW_THIS));
               EmLdInd(M^.Field^.Ofs, M^.Field^.Ty);
             End;
             EmSt(CurRetOfs, CurRet);
@@ -15270,7 +15413,8 @@ Begin
   { toutes les methodes des types du programme (pour signaler toutes les erreurs) }
   For T := 1 To TyCnt Do
   Begin
-    If (Ty^[T]^.Flags And (TF_LIB Or TF_HASTP Or TF_GENDEF) <> 0) Or (Ty^[T]^.Decl = Nil) Then Continue;
+    If (Ty^[T]^.Flags And (TF_HASTP Or TF_GENDEF) <> 0) Or (Ty^[T]^.Decl = Nil) Then Continue;
+    If (Ty^[T]^.Flags And TF_LIB <> 0) And Not Opt.CheckLib Then Continue;
     If Not (Ty^[T]^.Kind In [TY_CLASS, TY_STRUCT, TY_IFACE, TY_ENUM, TY_DELEGATE]) Then Continue;
     If Ty^[T]^.Flags And TF_DISPLAY <> 0 Then Continue;
     EnsureType(T, 6);
@@ -19258,7 +19402,8 @@ Procedure OPad(N : LongInt); Begin While OutB.Len < N Do BufB(OutB, 0); End;
 Procedure OStr(Const S : String); Begin BufStr(OutB, S); End;
 
 Procedure WritePE;
-Var CodeRVA, DataRVA, IdRVA, ImgSize, I, J, K, V, P, NDll, HdrSize : LongInt;
+Var ImgBase : LongInt;
+    CodeRVA, DataRVA, IdRVA, ImgSize, I, J, K, V, P, NDll, HdrSize : LongInt;
     CodeRaw, DataRaw, IdRaw, CodeFile, DataFile, IdFile : LongInt;
     IdB : TBuf; DllNames : Array[0..15] Of LongInt; DllOf : PLongArr;
     DescOfs, IltOfs, IatOfs, NameOfs : LongInt; HintOfs : PLongArr; IatPos : PLongArr;
@@ -19319,8 +19464,10 @@ Begin
     Inc(P);   { zero de fin }
   End;
   ImgSize := IdRVA + AlignUp(IdB.Len + 1, $1000);
-  CodeVA := $400000 + CodeRVA;
-  DataVA := $400000 + DataRVA;
+  { /target:library : DLL a une autre base que les executables }
+  If Opt.LibTarget Then ImgBase := $10000000 Else ImgBase := $400000;
+  CodeVA := ImgBase + CodeRVA;
+  DataVA := ImgBase + DataRVA;
   BssVA := DataVA + AlignUp(DataB.Len, 16);
   ImpVA := 0;
   { corrections absolues }
@@ -19330,7 +19477,7 @@ Begin
     If Fix^[I].Kind = FX_REL32 Then Continue;
     If Fix^[I].Kind = FX_IMP Then
     Begin
-      V := $400000 + IdRVA + IatPos^[Fix^[I].Target];
+      V := ImgBase + IdRVA + IatPos^[Fix^[I].Target];
       If Fix^[I].InData Then BufPutD(DataB, Fix^[I].Ofs, V) Else BufPutD(CodeB, Fix^[I].Ofs, V);
       Continue;
     End;
@@ -19358,12 +19505,13 @@ Begin
   OPad($80);
   { PE }
   OD($00004550);
-  OW($14C); OW(3); OD(0); OD(0); OD(0); OW($E0); OW($0103);
+  OW($14C); OW(3); OD(0); OD(0); OD(0); OW($E0);
+  If Opt.LibTarget Then OW($2103) Else OW($0103);
   { en-tete optionnel }
   OW($10B); OB(1); OB(0);
   OD(CodeRaw); OD(DataRaw + IdRaw); OD(0);
   OD(CodeRVA + EntryCode); OD(CodeRVA); OD(DataRVA);
-  OD($400000); OD($1000); OD($200);
+  OD(ImgBase); OD($1000); OD($200);
   OW(4); OW(0); OW(0); OW(0); OW(4); OW(0); OD(0);
   OD(ImgSize); OD(HdrSize); OD(0);
   OW(3); OW(0);
@@ -19553,10 +19701,10 @@ Begin
   { LX }
   OB(Ord('L')); OB(Ord('X')); OB(0); OB(0);
   OD(0); OW(2); OW(1); OD(0);
-  OD($00000200);
+  If Opt.LibTarget Then OD($00008000) Else OD($00000200);
   OD(NPages);
   OD(1); OD(EntryCode);
-  OD(3); OD(StackSz);
+  If Opt.LibTarget Then Begin OD(0); OD(0); End Else Begin OD(3); OD(StackSz); End;
   OD(4096); OD(0);
   OD(FixEnd - FixPgOfs); OD(0);
   OD(LoaderEnd - ObjTabOfs); OD(0);
@@ -19818,7 +19966,7 @@ End;
 { en morceaux de 240 caracteres au plus (lignes separees par #10).     }
 
 Const
-  ZLIB_COUNT = 1342;
+  ZLIB_COUNT = 1356;
   ZLIB_LINES : Array[1..ZLIB_COUNT] Of String[240] = (
     #10#10#10#10#10#10'namespace System'#10'{'#10'public class Object'#10'{'#10'public Object() { }'#10'public virtual string ToString() { return GetType().FullName; }'#10'public virtual bool Equals(object obj) { return __Rt.AddrOf(this) == __Rt.AddrOf(obj); }'#10,
     'public virtual int GetHashCode() { return __Rt.AddrOf(this) >> 3; }'#10'public Type GetType() { return __Rt.TypeFromTI(__Rt.TIOf(this)); }'#10'public static bool ReferenceEquals(object a, object b) { return __Rt.AddrOf(a) == __Rt.AddrOf(b); }'#10,
@@ -20488,7 +20636,11 @@ Const
     'internal sealed class __ConsoleReader : TextReader'#10'{'#10'public override int Read() { return Console.Read(); }'#10'public override string ReadLine() { return Console.ReadLine(); }'#10'public override int Peek() { return -1; }'#10'}'#10'}'#10#10,
     'namespace System.Text'#10'{'#10'public class Encoding'#10'{'#10'int _cp;'#10'internal Encoding(int cp) { _cp = cp; }'#10'public static Encoding Default { get { return new Encoding(850); } }'#10'public static Encoding ASCII { get { return new Encoding(20127); } }'#10,
     'public static Encoding UTF8 { get { return new Encoding(65001); } }'#10'public static Encoding Unicode { get { return new Encoding(1200); } }'#10'public static Encoding Latin1 { get { return new Encoding(28591); } }'#10,
-    'public static Encoding GetEncoding(int codepage) { return new Encoding(codepage); }'#10'public int CodePage { get { return _cp; } }'#10,
+    'public static Encoding GetEncoding(int codepage) { return new Encoding(codepage); }'#10,
+    'public static Encoding GetEncoding(string name)'#10'{'#10'string n = name == null ? "" : name.ToLower().Replace("_", "-");'#10'if (n == "utf-8" || n == "utf8") return new Encoding(65001);'#10,
+    'if (n == "iso-8859-1" || n == "latin1" || n == "windows-1252" || n == "cp1252") return new Encoding(28591);'#10'if (n == "us-ascii" || n == "ascii") return new Encoding(20127);'#10'if (n == "utf-16" || n == "unicode") return new Encoding(1200);'#10,
+    'if (n == "ibm850" || n == "cp850") return new Encoding(850);'#10'throw new ArgumentException("Encodage non pris en charge : ''" + name + "''.");'#10'}'#10,
+    'public int CodePage { get { return _cp; } }'#10,
     'public string WebName { get { return _cp == 65001 ? "utf-8" : (_cp == 850 ? "ibm850" : (_cp == 1200 ? "utf-16" : "us-ascii")); } }'#10'public byte[] GetBytes(string s)'#10'{'#10,
     'System.Collections.Generic.List<byte> r = new System.Collections.Generic.List<byte>();'#10'for (int i = 0; i < s.Length; i++)'#10'{'#10'int c = s[i];'#10'if (_cp == 65001)'#10'{'#10'if (c < 0x80) r.Add((byte)c);'#10,
     'else if (c < 0x800) { r.Add((byte)(0xC0 | (c >> 6))); r.Add((byte)(0x80 | (c & 63))); }'#10'else { r.Add((byte)(0xE0 | (c >> 12))); r.Add((byte)(0x80 | ((c >> 6) & 63))); r.Add((byte)(0x80 | (c & 63))); }'#10'}'#10,
@@ -20499,7 +20651,14 @@ Const
     'if (_cp == 850) sb.Append(Console.FromCp850(c));'#10'else sb.Append((char)c);'#10'i++;'#10'}'#10'return sb.ToString();'#10'}'#10'public int GetByteCount(string s) { return GetBytes(s).Length; }'#10'}'#10'}'#10#10#10#10#10'namespace System.Collections'#10'{'#10'public interface IEnumerator'#10'{'#10,
     'bool MoveNext();'#10'object Current { get; }'#10'void Reset();'#10'}'#10'public interface IEnumerable { IEnumerator GetEnumerator(); }'#10'public interface ICollection : IEnumerable { int Count { get; } }'#10'public interface IList : ICollection { }'#10,
     'public interface IComparer { int Compare(object x, object y); }'#10'public interface IEqualityComparer { bool Equals(object x, object y); int GetHashCode(object obj); }'#10,
-    'public class ArrayList : System.Collections.Generic.List<object> { public ArrayList() { } }'#10'public class Hashtable : System.Collections.Generic.Dictionary<object, object> { public Hashtable() { } }'#10'}'#10#10'namespace System.Collections.Generic'#10'{'#10,
+    'public class ArrayList : System.Collections.Generic.List<object>, IList { public ArrayList() { } public ArrayList(int capacity) { } }'#10,
+    #10,
+    'public class Hashtable : System.Collections.Generic.Dictionary<object, object>'#10'{'#10'public Hashtable() { }'#10'public Hashtable(int capacity) { }'#10,
+    'public new object this[object key] { get { object v; return TryGetValue(key, out v) ? v : null; } set { if (ContainsKey(key)) Remove(key); Add(key, value); } }'#10'public bool Contains(object key) { return ContainsKey(key); }'#10,
+    'public new System.Collections.Generic.IEnumerator<DictionaryEntry> GetEnumerator()'#10'{'#10'System.Collections.Generic.List<DictionaryEntry> l = new System.Collections.Generic.List<DictionaryEntry>();'#10,
+    'foreach (System.Collections.Generic.KeyValuePair<object, object> p in (System.Collections.Generic.Dictionary<object, object>)this) l.Add(new DictionaryEntry(p.Key, p.Value));'#10'return l.GetEnumerator();'#10'}'#10'}'#10'public struct DictionaryEntry'#10'{'#10,
+    'object _k, _v;'#10'public DictionaryEntry(object key, object value) { _k = key; _v = value; }'#10'public object Key { get { return _k; } set { _k = value; } }'#10'public object Value { get { return _v; } set { _v = value; } }'#10'}'#10,
+    #10'}'#10#10'namespace System.Collections.Generic'#10'{'#10,
     'using System.Collections;'#10#10'public interface IEnumerator<T> : IDisposable, IEnumerator { new T Current { get; } }'#10'public interface IEnumerable<T> : IEnumerable { new IEnumerator<T> GetEnumerator(); }'#10,
     'public interface IReadOnlyCollection<T> : IEnumerable<T> { int Count { get; } }'#10'public interface IReadOnlyList<T> : IReadOnlyCollection<T> { T this[int index] { get; } }'#10'public interface ICollection<T> : IEnumerable<T>'#10'{'#10'int Count { get; }'#10,
     'bool IsReadOnly { get; }'#10'void Add(T item);'#10'void Clear();'#10'bool Contains(T item);'#10'void CopyTo(T[] array, int arrayIndex);'#10'bool Remove(T item);'#10'}'#10'public interface IList<T> : ICollection<T>'#10'{'#10'T this[int index] { get; set; }'#10,
@@ -21161,7 +21320,2022 @@ Const
     'public static int Add(ref int location, int value) { location += value; return location; }'#10'public static int Exchange(ref int location, int value) { int o = location; location = value; return o; }'#10,
     'public static int CompareExchange(ref int location, int value, int comparand) { int o = location; if (o == comparand) location = value; return o; }'#10'}'#10'public static class Monitor'#10'{'#10'public static void Enter(object obj) { }'#10,
     'public static void Exit(object obj) { }'#10'}'#10'}'#10#10'namespace System.Threading.Tasks'#10'{'#10'public class Task'#10'{'#10'public static Task CompletedTask { get { return new Task(); } }'#10'public void Wait() { }'#10,
-    'public static Task Delay(int millisecondsDelay) { System.Threading.Thread.Sleep(millisecondsDelay); return new Task(); }'#10'public static Task Run(Action action) { action(); return new Task(); }'#10'}'#10'}'#10);
+    'public static Task Delay(int millisecondsDelay) { System.Threading.Thread.Sleep(millisecondsDelay); return new Task(); }'#10'public static Task Run(Action action) { action(); return new Task(); }'#10'}'#10'}'#10,
+    'namespace System.Text'#10'{'#10'public class ASCIIEncoding : Encoding { public ASCIIEncoding() : base(20127) { } }'#10,
+    'public class UTF8Encoding : Encoding { public UTF8Encoding() : base(65001) { } public UTF8Encoding(bool encoderShouldEmitUTF8Identifier) : base(65001) { } }'#10,
+    'public class UnicodeEncoding : Encoding { public UnicodeEncoding() : base(1200) { } }'#10'}'#10);
+
+{ ---------------- modules de la bibliotheque ---------------- }
+{ Ajoutes a la bibliotheque seulement si un source les nomme : voir   }
+{ AddLibModules (Partie 99).                                           }
+
+{ module X : System.Xml, System.Text.RegularExpressions, System.Security.Cryptography }
+Const
+  ZLIBX_COUNT = 259;
+  ZLIBX_LINES : Array[1..ZLIBX_COUNT] Of String[240] = (
+    'namespace System.Xml'#10'{'#10,
+    'class __Hex { internal static int Val(char c) { if (c >= ''0'' && c <= ''9'') return c - ''0''; if (c >= ''a'' && c <= ''f'') return c - ''a'' + 10; if (c >= ''A'' && c <= ''F'') return c - ''A'' + 10; throw new FormatException("Chiffre hexad\u00e9cimal atte',
+    'ndu."); } }'#10,
+    'public enum XmlNodeType { None = 0, Element = 1, Attribute = 2, Text = 3, CDATA = 4, EntityReference = 5, Entity = 6, ProcessingInstruction = 7, Comment = 8, Document = 9, DocumentType = 10, DocumentFragment = 11, Notation = 12, Whitespace ',
+    '= 13, SignificantWhitespace = 14, EndElement = 15, EndEntity = 16, XmlDeclaration = 17 }'#10'public class XmlException : SystemException'#10'{'#10'int _line, _pos;'#10'public XmlException() : base("Erreur XML.") { }'#10,
+    'public XmlException(string message) : base(message) { }'#10'public XmlException(string message, Exception inner) : base(message, inner) { }'#10,
+    'public XmlException(string message, Exception inner, int line, int pos) : base(message + " Ligne " + line + ", position " + pos + ".", inner) { _line = line; _pos = pos; }'#10'public int LineNumber { get { return _line; } }'#10,
+    'public int LinePosition { get { return _pos; } }'#10'}'#10'public class XmlNodeList : System.Collections.Generic.IEnumerable<XmlNode>'#10'{'#10'internal System.Collections.Generic.List<XmlNode> _l = new System.Collections.Generic.List<XmlNode>();'#10,
+    'public int Count { get { return _l.Count; } }'#10'public virtual XmlNode this[int i] { get { return i >= 0 && i < _l.Count ? _l[i] : null; } }'#10'public virtual XmlNode Item(int i) { return this[i]; }'#10,
+    'public System.Collections.Generic.IEnumerator<XmlNode> GetEnumerator() { return _l.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10,
+    'public class XmlAttributeCollection : System.Collections.Generic.IEnumerable<XmlAttribute>'#10'{'#10'internal System.Collections.Generic.List<XmlAttribute> _l = new System.Collections.Generic.List<XmlAttribute>();'#10'internal XmlElement _owner;'#10,
+    'public int Count { get { return _l.Count; } }'#10'public XmlAttribute this[int i] { get { return i >= 0 && i < _l.Count ? _l[i] : null; } }'#10,
+    'public XmlAttribute this[string name] { get { for (int i = 0; i < _l.Count; i++) if (_l[i].Name == name) return _l[i]; return null; } }'#10,
+    'public XmlAttribute Append(XmlAttribute a) { XmlAttribute o = this[a.Name]; if (o != null) _l.Remove(o); a._parent = _owner; _l.Add(a); return a; }'#10'public XmlAttribute Remove(XmlAttribute a) { if (_l.Remove(a)) return a; return null; }'#10,
+    'public void RemoveAll() { _l.Clear(); }'#10'public XmlNode GetNamedItem(string name) { return this[name]; }'#10'public System.Collections.Generic.IEnumerator<XmlAttribute> GetEnumerator() { return _l.GetEnumerator(); }'#10,
+    'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10'public abstract class XmlNode : System.Collections.Generic.IEnumerable<XmlNode>'#10'{'#10'internal string _name;'#10'internal string _value;'#10,
+    'internal XmlNode _parent;'#10'internal XmlDocument _doc;'#10'internal XmlNodeList _kids = new XmlNodeList();'#10'public virtual string Name { get { return _name; } }'#10,
+    'public virtual string LocalName { get { int k = _name.IndexOf('':''); return k < 0 ? _name : _name.Substring(k + 1); } }'#10'public virtual string Prefix { get { int k = _name.IndexOf('':''); return k < 0 ? "" : _name.Substring(0, k); } }'#10,
+    'public virtual string NamespaceURI { get { return ""; } }'#10'public virtual string Value { get { return _value; } set { _value = value; } }'#10'public abstract XmlNodeType NodeType { get; }'#10'public XmlNodeList ChildNodes { get { return _kids; } }'#10,
+    'public virtual XmlAttributeCollection Attributes { get { return null; } }'#10'public XmlNode ParentNode { get { return _parent; } }'#10'public XmlDocument OwnerDocument { get { return _doc; } }'#10,
+    'public bool HasChildNodes { get { return _kids.Count > 0; } }'#10'public XmlNode FirstChild { get { return _kids.Count > 0 ? _kids[0] : null; } }'#10'public XmlNode LastChild { get { return _kids.Count > 0 ? _kids[_kids.Count - 1] : null; } }'#10,
+    'public XmlNode NextSibling { get { if (_parent == null) return null; int k = _parent._kids._l.IndexOf(this); return _parent._kids[k + 1]; } }'#10,
+    'public XmlNode PreviousSibling { get { if (_parent == null) return null; int k = _parent._kids._l.IndexOf(this); return k > 0 ? _parent._kids[k - 1] : null; } }'#10,
+    'public XmlElement this[string name] { get { for (int i = 0; i < _kids.Count; i++) if (_kids[i].NodeType == XmlNodeType.Element && _kids[i].Name == name) return (XmlElement)_kids[i]; return null; } }'#10,
+    'public virtual XmlNode AppendChild(XmlNode n) { if (n._parent != null) n._parent.RemoveChild(n); n._parent = this; if (n._doc == null) n._doc = _doc; _kids._l.Add(n); return n; }'#10,
+    'public virtual XmlNode PrependChild(XmlNode n) { return InsertBefore(n, FirstChild); }'#10'public virtual XmlNode InsertBefore(XmlNode n, XmlNode refChild)'#10'{'#10'if (refChild == null) return AppendChild(n);'#10,
+    'if (n._parent != null) n._parent.RemoveChild(n);'#10'int k = _kids._l.IndexOf(refChild);'#10'if (k < 0) throw new ArgumentException("Le noeud de r\u00e9f\u00e9rence n''est pas un enfant de ce noeud.");'#10,
+    'n._parent = this; _kids._l.Insert(k, n); return n;'#10'}'#10'public virtual XmlNode InsertAfter(XmlNode n, XmlNode refChild) { if (refChild == null) return PrependChild(n); return InsertBefore(n, refChild.NextSibling); }'#10,
+    'public virtual XmlNode RemoveChild(XmlNode n) { if (_kids._l.Remove(n)) { n._parent = null; return n; } throw new ArgumentException("Le noeud n''est pas un enfant de ce noeud."); }'#10,
+    'public virtual XmlNode ReplaceChild(XmlNode n, XmlNode old) { InsertBefore(n, old); RemoveChild(old); return old; }'#10'public virtual void RemoveAll() { _kids._l.Clear(); }'#10'public virtual string InnerText'#10'{'#10,
+    'get { System.Text.StringBuilder sb = new System.Text.StringBuilder(); __Text(sb); return sb.ToString(); }'#10'set { RemoveAll(); if (!string.IsNullOrEmpty(value)) AppendChild(new XmlText(value, _doc)); }'#10'}'#10,
+    'internal virtual void __Text(System.Text.StringBuilder sb) { for (int i = 0; i < _kids.Count; i++) _kids[i].__Text(sb); }'#10'public virtual string InnerXml'#10'{'#10,
+    'get { System.Text.StringBuilder sb = new System.Text.StringBuilder(); for (int i = 0; i < _kids.Count; i++) _kids[i].__Xml(sb); return sb.ToString(); }'#10,
+    'set { RemoveAll(); XmlDocument d = new XmlDocument(); d.LoadXml("<__r>" + value + "</__r>"); XmlNode r = d.DocumentElement; while (r.FirstChild != null) { XmlNode c = r.FirstChild; r.RemoveChild(c); __Adopt(c, _doc); AppendChild(c); } }'#10'}'#10,
+    'static void __Adopt(XmlNode n, XmlDocument d) { n._doc = d; for (int i = 0; i < n._kids.Count; i++) __Adopt(n._kids[i], d); }'#10,
+    'public virtual string OuterXml { get { System.Text.StringBuilder sb = new System.Text.StringBuilder(); __Xml(sb); return sb.ToString(); } }'#10'internal abstract void __Xml(System.Text.StringBuilder sb);'#10,
+    'public XmlNodeList SelectNodes(string xpath) { XmlNodeList r = new XmlNodeList(); __XPath.Select(this, xpath, r._l); return r; }'#10,
+    'public XmlNode SelectSingleNode(string xpath) { XmlNodeList r = SelectNodes(xpath); return r.Count > 0 ? r[0] : null; }'#10'public virtual XmlNode CloneNode(bool deep) { return __Clone(deep); }'#10,
+    'public XmlNode Clone() { return CloneNode(true); }'#10'internal abstract XmlNode __Clone(bool deep);'#10'internal void __CloneKids(XmlNode to) { for (int i = 0; i < _kids.Count; i++) to.AppendChild(_kids[i].__Clone(true)); }'#10,
+    'public System.Collections.Generic.IEnumerator<XmlNode> GetEnumerator() { return _kids.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _kids.GetEnumerator(); }'#10,
+    'internal static string Esc(string s, bool attr)'#10'{'#10'if (s == null) return "";'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'for (int i = 0; i < s.Length; i++)'#10'{'#10'char c = s[i];'#10'if (c == ''<'') sb.Append("&lt;");'#10,
+    'else if (c == ''>'') sb.Append("&gt;");'#10'else if (c == ''&'') sb.Append("&amp;");'#10'else if (c == ''"'' && attr) sb.Append("&quot;");'#10'else sb.Append(c);'#10'}'#10'return sb.ToString();'#10'}'#10'}'#10'public class XmlAttribute : XmlNode'#10'{'#10,
+    'internal XmlAttribute(string name, XmlDocument doc) { _name = name; _doc = doc; _value = ""; }'#10'public override XmlNodeType NodeType { get { return XmlNodeType.Attribute; } }'#10,
+    'public override string InnerText { get { return _value; } set { _value = value; } }'#10'public XmlElement OwnerElement { get { return (XmlElement)_parent; } }'#10'public bool Specified { get { return true; } }'#10,
+    'internal override void __Text(System.Text.StringBuilder sb) { sb.Append(_value); }'#10,
+    'internal override void __Xml(System.Text.StringBuilder sb) { sb.Append('' ''); sb.Append(_name); sb.Append("=\""); sb.Append(Esc(_value, true)); sb.Append(''"''); }'#10,
+    'internal override XmlNode __Clone(bool deep) { XmlAttribute a = new XmlAttribute(_name, _doc); a._value = _value; return a; }'#10'}'#10'public class XmlElement : XmlNode'#10'{'#10'XmlAttributeCollection _attrs = new XmlAttributeCollection();'#10,
+    'internal bool _short = true;'#10'internal XmlElement(string name, XmlDocument doc) { _name = name; _doc = doc; _attrs._owner = this; }'#10'public override XmlNodeType NodeType { get { return XmlNodeType.Element; } }'#10,
+    'public override XmlAttributeCollection Attributes { get { return _attrs; } }'#10'public string TagName { get { return _name; } }'#10'public override string Value { get { return null; } set { } }'#10,
+    'public bool HasAttributes { get { return _attrs.Count > 0; } }'#10'public bool IsEmpty { get { return _kids.Count == 0 && _short; } set { if (value) RemoveAll(); _short = value; } }'#10,
+    'public string GetAttribute(string name) { XmlAttribute a = _attrs[name]; return a == null ? "" : a.Value; }'#10,
+    'public void SetAttribute(string name, string value) { XmlAttribute a = _attrs[name]; if (a == null) { a = new XmlAttribute(name, _doc); _attrs.Append(a); } a.Value = value; }'#10,
+    'public bool HasAttribute(string name) { return _attrs[name] != null; }'#10'public void RemoveAttribute(string name) { XmlAttribute a = _attrs[name]; if (a != null) _attrs.Remove(a); }'#10,
+    'public XmlAttribute GetAttributeNode(string name) { return _attrs[name]; }'#10'public XmlAttribute SetAttributeNode(XmlAttribute a) { return _attrs.Append(a); }'#10'public override void RemoveAll() { base.RemoveAll(); }'#10,
+    'public XmlNodeList GetElementsByTagName(string name) { XmlNodeList r = new XmlNodeList(); __ByTag(this, name, r._l); return r; }'#10'internal static void __ByTag(XmlNode n, string name, System.Collections.Generic.List<XmlNode> r)'#10'{'#10,
+    'for (int i = 0; i < n._kids.Count; i++)'#10'{'#10'XmlNode c = n._kids[i];'#10'if (c.NodeType == XmlNodeType.Element)'#10'{'#10'if (name == "*" || c.Name == name) r.Add(c);'#10'__ByTag(c, name, r);'#10'}'#10'}'#10'}'#10'internal override void __Xml(System.Text.StringBuilder sb)'#10'{'#10,
+    'sb.Append(''<''); sb.Append(_name);'#10'for (int i = 0; i < _attrs.Count; i++) _attrs[i].__Xml(sb);'#10'if (_kids.Count == 0 && _short) { sb.Append(" />"); return; }'#10'sb.Append(''>'');'#10'for (int i = 0; i < _kids.Count; i++) _kids[i].__Xml(sb);'#10,
+    'sb.Append("</"); sb.Append(_name); sb.Append(''>'');'#10'}'#10'internal override XmlNode __Clone(bool deep)'#10'{'#10'XmlElement e = new XmlElement(_name, _doc);'#10'for (int i = 0; i < _attrs.Count; i++) e._attrs.Append((XmlAttribute)_attrs[i].__Clone(true));'#10,
+    'if (deep) __CloneKids(e);'#10'return e;'#10'}'#10'}'#10'public class XmlCharacterData : XmlNode'#10'{'#10'public override XmlNodeType NodeType { get { return XmlNodeType.Text; } }'#10'public string Data { get { return _value; } set { _value = value; } }'#10,
+    'public int Length { get { return _value == null ? 0 : _value.Length; } }'#10'public override string InnerText { get { return _value; } set { _value = value; } }'#10'internal override void __Text(System.Text.StringBuilder sb) { sb.Append(_value); }'#10,
+    'internal override void __Xml(System.Text.StringBuilder sb) { sb.Append(Esc(_value, false)); }'#10'internal override XmlNode __Clone(bool deep) { XmlText t = new XmlText(_value, _doc); return t; }'#10'}'#10'public class XmlText : XmlCharacterData'#10'{'#10,
+    'internal XmlText(string text, XmlDocument doc) { _name = "#text"; _value = text; _doc = doc; }'#10'}'#10'public class XmlWhitespace : XmlCharacterData'#10'{'#10,
+    'internal XmlWhitespace(string text, XmlDocument doc) { _name = "#whitespace"; _value = text; _doc = doc; }'#10'public override XmlNodeType NodeType { get { return XmlNodeType.Whitespace; } }'#10'}'#10'public class XmlCDataSection : XmlCharacterData'#10'{'#10,
+    'internal XmlCDataSection(string text, XmlDocument doc) { _name = "#cdata-section"; _value = text; _doc = doc; }'#10'public override XmlNodeType NodeType { get { return XmlNodeType.CDATA; } }'#10,
+    'internal override void __Xml(System.Text.StringBuilder sb) { sb.Append("<![CDATA["); sb.Append(_value); sb.Append("]]>"); }'#10'internal override XmlNode __Clone(bool deep) { return new XmlCDataSection(_value, _doc); }'#10'}'#10,
+    'public class XmlComment : XmlCharacterData'#10'{'#10'internal XmlComment(string text, XmlDocument doc) { _name = "#comment"; _value = text; _doc = doc; }'#10'public override XmlNodeType NodeType { get { return XmlNodeType.Comment; } }'#10,
+    'internal override void __Text(System.Text.StringBuilder sb) { }'#10'internal override void __Xml(System.Text.StringBuilder sb) { sb.Append("<!--"); sb.Append(_value); sb.Append("-->"); }'#10,
+    'internal override XmlNode __Clone(bool deep) { return new XmlComment(_value, _doc); }'#10'}'#10'public class XmlProcessingInstruction : XmlCharacterData'#10'{'#10,
+    'internal XmlProcessingInstruction(string target, string data, XmlDocument doc) { _name = target; _value = data; _doc = doc; }'#10'public string Target { get { return _name; } }'#10,
+    'public override XmlNodeType NodeType { get { return _name == "xml" ? XmlNodeType.XmlDeclaration : XmlNodeType.ProcessingInstruction; } }'#10'internal override void __Text(System.Text.StringBuilder sb) { }'#10,
+    'internal override void __Xml(System.Text.StringBuilder sb) { sb.Append("<?"); sb.Append(_name); if (_value != "") { sb.Append('' ''); sb.Append(_value); } sb.Append("?>"); }'#10,
+    'internal override XmlNode __Clone(bool deep) { return new XmlProcessingInstruction(_name, _value, _doc); }'#10'}'#10'public class XmlDeclaration : XmlProcessingInstruction'#10'{'#10,
+    'internal XmlDeclaration(string data, XmlDocument doc) : base("xml", data, doc) { }'#10'}'#10'public class XmlDocument : XmlNode'#10'{'#10'bool _ws;'#10'public XmlDocument() { _name = "#document"; _doc = null; }'#10,
+    'public override XmlNodeType NodeType { get { return XmlNodeType.Document; } }'#10'public bool PreserveWhitespace { get { return _ws; } set { _ws = value; } }'#10,
+    'public XmlElement DocumentElement { get { for (int i = 0; i < _kids.Count; i++) if (_kids[i].NodeType == XmlNodeType.Element) return (XmlElement)_kids[i]; return null; } }'#10,
+    'public XmlElement CreateElement(string name) { return new XmlElement(name, this); }'#10,
+    'public XmlElement CreateElement(string prefix, string localName, string ns) { return new XmlElement(prefix == null || prefix == "" ? localName : prefix + ":" + localName, this); }'#10,
+    'public XmlAttribute CreateAttribute(string name) { return new XmlAttribute(name, this); }'#10'public XmlText CreateTextNode(string text) { return new XmlText(text, this); }'#10,
+    'public XmlComment CreateComment(string text) { return new XmlComment(text, this); }'#10'public XmlCDataSection CreateCDataSection(string text) { return new XmlCDataSection(text, this); }'#10,
+    'public XmlWhitespace CreateWhitespace(string text) { return new XmlWhitespace(text, this); }'#10'public XmlDeclaration CreateXmlDeclaration(string version, string encoding, string standalone)'#10'{'#10'string d = "version=\"" + version + "\"";'#10,
+    'if (!string.IsNullOrEmpty(encoding)) d += " encoding=\"" + encoding + "\"";'#10'if (!string.IsNullOrEmpty(standalone)) d += " standalone=\"" + standalone + "\"";'#10'return new XmlDeclaration(d, this);'#10'}'#10,
+    'public XmlProcessingInstruction CreateProcessingInstruction(string target, string data) { return new XmlProcessingInstruction(target, data, this); }'#10,
+    'public XmlNodeList GetElementsByTagName(string name) { XmlNodeList r = new XmlNodeList(); XmlElement.__ByTag(this, name, r._l); return r; }'#10'public virtual void Load(string filename)'#10'{'#10,
+    'if (!System.IO.File.Exists(filename)) throw new System.IO.FileNotFoundException("Fichier XML introuvable : " + filename);'#10'LoadXml(System.IO.File.ReadAllText(filename));'#10'}'#10,
+    'public virtual void Load(System.IO.TextReader reader) { LoadXml(reader.ReadToEnd()); }'#10'public virtual void LoadXml(string xml) { RemoveAll(); new __XmlParser(this, xml).Parse(); }'#10,
+    'public virtual void Save(string filename) { System.IO.File.WriteAllText(filename, OuterXml); }'#10'public virtual void Save(System.IO.TextWriter w) { w.Write(OuterXml); }'#10,
+    'public override string InnerText { get { return base.InnerText; } set { throw new InvalidOperationException("Le texte d''un document XML ne peut pas \u00eatre modifi\u00e9."); } }'#10,
+    'public XmlNode ImportNode(XmlNode node, bool deep) { XmlNode n = node.CloneNode(deep); __Own(n); return n; }'#10'void __Own(XmlNode n) { n._doc = this; for (int i = 0; i < n._kids.Count; i++) __Own(n._kids[i]); }'#10,
+    'internal override void __Xml(System.Text.StringBuilder sb)'#10'{'#10'for (int i = 0; i < _kids.Count; i++)'#10'{'#10'_kids[i].__Xml(sb);'#10'if (_kids[i].NodeType == XmlNodeType.XmlDeclaration) sb.Append("\r\n");'#10'}'#10'}'#10,
+    'internal override XmlNode __Clone(bool deep) { XmlDocument d = new XmlDocument(); if (deep) __CloneKids(d); return d; }'#10'}'#10'class __XmlParser'#10'{'#10'XmlDocument _d; string _s; int _p, _line = 1, _lp;'#10,
+    'public __XmlParser(XmlDocument d, string s) { _d = d; _s = s == null ? "" : s; if (_s.Length > 0 && _s[0] == ''\uFEFF'') _p = 1; }'#10'void Err(string m) { throw new XmlException(m, null, _line, _p - _lp + 1); }'#10,
+    'bool At(string t) { if (_p + t.Length > _s.Length) return false; for (int i = 0; i < t.Length; i++) if (_s[_p + i] != t[i]) return false; return true; }'#10,
+    'void Adv(int n) { for (int i = 0; i < n && _p < _s.Length; i++) { if (_s[_p] == ''\n'') { _line++; _lp = _p + 1; } _p++; } }'#10'void Blanks() { while (_p < _s.Length && char.IsWhiteSpace(_s[_p])) Adv(1); }'#10'string Upto(string end)'#10'{'#10,
+    'int k = _s.IndexOf(end, _p);'#10'if (k < 0) Err("''" + end + "'' attendu.");'#10'string r = _s.Substring(_p, k - _p);'#10'Adv(k - _p + end.Length);'#10'return r;'#10'}'#10'string Name()'#10'{'#10'int b = _p;'#10,
+    'while (_p < _s.Length) { char c = _s[_p]; if (char.IsLetterOrDigit(c) || c == ''_'' || c == '':'' || c == ''-'' || c == ''.'') _p++; else break; }'#10'if (b == _p) Err("Nom attendu.");'#10'return _s.Substring(b, _p - b);'#10'}'#10,
+    'internal static string Decode(string t)'#10'{'#10'if (t.IndexOf(''&'') < 0) return t;'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'int i = 0;'#10'while (i < t.Length)'#10'{'#10'char c = t[i];'#10'if (c == ''&'')'#10'{'#10'int k = t.IndexOf('';'', i);'#10,
+    'if (k > i)'#10'{'#10'string e = t.Substring(i + 1, k - i - 1);'#10'string r = null;'#10'if (e == "lt") r = "<"; else if (e == "gt") r = ">"; else if (e == "amp") r = "&"; else if (e == "quot") r = "\""; else if (e == "apos") r = "''";'#10,
+    'else if (e.Length > 1 && e[0] == ''#'')'#10'{'#10'int v = 0;'#10'if (e[1] == ''x'' || e[1] == ''X'') { for (int j = 2; j < e.Length; j++) v = v * 16 + __Hex.Val(e[j]); }'#10'else v = int.Parse(e.Substring(1));'#10'r = ((char)v).ToString();'#10'}'#10,
+    'if (r != null) { sb.Append(r); i = k + 1; continue; }'#10'}'#10'}'#10'sb.Append(c); i++;'#10'}'#10'return sb.ToString();'#10'}'#10'public void Parse()'#10'{'#10'XmlNode cur = _d;'#10'while (_p < _s.Length)'#10'{'#10'if (_s[_p] != ''<'')'#10'{'#10'int b = _p;'#10,
+    'while (_p < _s.Length && _s[_p] != ''<'') Adv(1);'#10'string t = _s.Substring(b, _p - b);'#10'if (t.Trim().Length == 0) { if (_d.PreserveWhitespace && cur != _d) cur.AppendChild(new XmlWhitespace(t, _d)); }'#10,
+    'else { if (cur == _d) Err("Texte hors de l''\u00e9l\u00e9ment racine."); cur.AppendChild(new XmlText(Decode(t), _d)); }'#10'continue;'#10'}'#10'if (At("<!--")) { Adv(4); cur.AppendChild(new XmlComment(Upto("-->"), _d)); continue; }'#10,
+    'if (At("<![CDATA[")) { Adv(9); cur.AppendChild(new XmlCDataSection(Upto("]]>"), _d)); continue; }'#10,
+    'if (At("<!")) { Adv(2); int depth = 0; while (_p < _s.Length && !(_s[_p] == ''>'' && depth == 0)) { if (_s[_p] == ''['') depth++; else if (_s[_p] == '']'') depth--; Adv(1); } Adv(1); continue; }'#10'if (At("<?"))'#10'{'#10,
+    'Adv(2); string tg = Name(); Blanks(); string data = Upto("?>").Trim();'#10'if (tg == "xml") cur.AppendChild(new XmlDeclaration(data, _d)); else cur.AppendChild(new XmlProcessingInstruction(tg, data, _d));'#10'continue;'#10'}'#10'if (At("</"))'#10'{'#10,
+    'Adv(2); string n = Name(); Blanks();'#10'if (_p >= _s.Length || _s[_p] != ''>'') Err("''>'' attendu.");'#10'Adv(1);'#10'if (cur == _d || cur.Name != n) Err("Balise de fin ''" + n + "'' inattendue.");'#10'((XmlElement)cur)._short = false;'#10'cur = cur.ParentNode;'#10,
+    'continue;'#10'}'#10'Adv(1);'#10'XmlElement e = new XmlElement(Name(), _d);'#10'if (cur == _d && _d.DocumentElement != null) Err("Un document XML n''a qu''un \u00e9l\u00e9ment racine.");'#10'cur.AppendChild(e);'#10'while (true)'#10'{'#10'Blanks();'#10,
+    'if (_p >= _s.Length) Err("Fin de fichier dans une balise.");'#10'if (At("/>")) { Adv(2); break; }'#10'if (_s[_p] == ''>'') { Adv(1); cur = e; break; }'#10'string an = Name(); Blanks();'#10,
+    'if (_p >= _s.Length || _s[_p] != ''='') Err("''='' attendu apr\u00e8s l''attribut ''" + an + "''.");'#10'Adv(1); Blanks();'#10'char q = _p < _s.Length ? _s[_p] : '' '';'#10'if (q != ''"'' && q != ''\'''') Err("Guillemet attendu.");'#10'Adv(1);'#10,
+    'string av = Upto(q.ToString());'#10'XmlAttribute a = new XmlAttribute(an, _d); a.Value = Decode(av);'#10'e.Attributes.Append(a);'#10'}'#10'}'#10'if (cur != _d) Err("Balise ''" + cur.Name + "'' non ferm\u00e9e.");'#10,
+    'if (_d.DocumentElement == null) Err("\u00c9l\u00e9ment racine absent.");'#10'}'#10'}'#10'class __XPath'#10'{'#10'public static void Select(XmlNode ctx, string path, System.Collections.Generic.List<XmlNode> r)'#10'{'#10,
+    'System.Collections.Generic.List<XmlNode> cur = new System.Collections.Generic.List<XmlNode>();'#10'int p = 0;'#10'if (path.StartsWith("//")) { XmlNode d = ctx.OwnerDocument != null ? ctx.OwnerDocument : ctx; cur.Add(d); }'#10,
+    'else if (path.StartsWith("/")) { cur.Add(ctx.OwnerDocument != null ? ctx.OwnerDocument : ctx); p = 1; }'#10'else cur.Add(ctx);'#10'while (p < path.Length)'#10'{'#10'bool desc = false;'#10,
+    'if (path[p] == ''/'') { if (p + 1 < path.Length && path[p + 1] == ''/'') { desc = true; p += 2; } else p++; }'#10'int b = p, depth = 0;'#10,
+    'while (p < path.Length && (path[p] != ''/'' || depth > 0)) { if (path[p] == ''['') depth++; else if (path[p] == '']'') depth--; else if (path[p] == ''\'''' || path[p] == ''"'') { char q = path[p]; p++; while (p < path.Length && path[p] != q) p++; } p+',
+    '+; }'#10'string step = path.Substring(b, p - b);'#10'string pred = null;'#10'int k = step.IndexOf(''['');'#10'if (k >= 0) { pred = step.Substring(k + 1, step.Length - k - 2); step = step.Substring(0, k); }'#10,
+    'System.Collections.Generic.List<XmlNode> nxt = new System.Collections.Generic.List<XmlNode>();'#10'for (int i = 0; i < cur.Count; i++)'#10'{'#10'System.Collections.Generic.List<XmlNode> found = new System.Collections.Generic.List<XmlNode>();'#10,
+    'Step(cur[i], step, desc, found);'#10'if (pred != null) found = Filter(found, pred);'#10'for (int j = 0; j < found.Count; j++) if (!nxt.Contains(found[j])) nxt.Add(found[j]);'#10'}'#10'cur = nxt;'#10'}'#10'r.AddRange(cur);'#10'}'#10,
+    'static void Step(XmlNode n, string step, bool desc, System.Collections.Generic.List<XmlNode> r)'#10'{'#10'if (step == ".") { r.Add(n); return; }'#10'if (step == "..") { if (n.ParentNode != null) r.Add(n.ParentNode); return; }'#10'if (step.StartsWith("@"))'#10,
+    '{'#10'string an = step.Substring(1);'#10'if (n.Attributes != null) for (int i = 0; i < n.Attributes.Count; i++) if (an == "*" || n.Attributes[i].Name == an) r.Add(n.Attributes[i]);'#10'return;'#10'}'#10'for (int i = 0; i < n.ChildNodes.Count; i++)'#10'{'#10,
+    'XmlNode c = n.ChildNodes[i];'#10'if (step == "text()") { if (c.NodeType == XmlNodeType.Text || c.NodeType == XmlNodeType.CDATA) r.Add(c); }'#10'else if (step == "node()") r.Add(c);'#10,
+    'else if (c.NodeType == XmlNodeType.Element && (step == "*" || c.Name == step)) r.Add(c);'#10'if (desc && c.NodeType == XmlNodeType.Element) Step(c, step, true, r);'#10'}'#10'}'#10,
+    'static System.Collections.Generic.List<XmlNode> Filter(System.Collections.Generic.List<XmlNode> l, string pred)'#10'{'#10'System.Collections.Generic.List<XmlNode> r = new System.Collections.Generic.List<XmlNode>();'#10'pred = pred.Trim();'#10'int num;'#10,
+    'if (int.TryParse(pred, out num)) { if (num >= 1 && num <= l.Count) r.Add(l[num - 1]); return r; }'#10'if (pred == "last()") { if (l.Count > 0) r.Add(l[l.Count - 1]); return r; }'#10'string left = pred, val = null;'#10'int k = pred.IndexOf(''='');'#10,
+    'if (k > 0) { left = pred.Substring(0, k).Trim(); val = pred.Substring(k + 1).Trim(); if (val.Length >= 2) val = val.Substring(1, val.Length - 2); }'#10'for (int i = 0; i < l.Count; i++)'#10'{'#10'XmlNode n = l[i];'#10'string v = null;'#10,
+    'if (left.StartsWith("@")) { if (n.Attributes != null && n.Attributes[left.Substring(1)] != null) v = n.Attributes[left.Substring(1)].Value; }'#10'else { XmlNode c = n[left]; if (c != null) v = c.InnerText; }'#10,
+    'if (v != null && (val == null || v == val)) r.Add(n);'#10'}'#10'return r;'#10'}'#10'}'#10'}'#10'namespace System.Text.RegularExpressions'#10'{'#10,
+    'class __Hex { internal static int Val(char c) { if (c >= ''0'' && c <= ''9'') return c - ''0''; if (c >= ''a'' && c <= ''f'') return c - ''a'' + 10; if (c >= ''A'' && c <= ''F'') return c - ''A'' + 10; throw new ArgumentException("Chiffre hexad\u00e9cimal at',
+    'tendu."); } }'#10'[Flags]'#10'public enum RegexOptions { None = 0, IgnoreCase = 1, Multiline = 2, ExplicitCapture = 4, Compiled = 8, Singleline = 16, IgnorePatternWhitespace = 32, RightToLeft = 64, ECMAScript = 256, CultureInvariant = 512 }'#10,
+    'public delegate string MatchEvaluator(Match match);'#10'public class Capture'#10'{'#10'internal string _text; internal int _index, _length;'#10'public int Index { get { return _index; } }'#10'public int Length { get { return _length; } }'#10,
+    'public string Value { get { return _index < 0 ? "" : _text.Substring(_index, _length); } }'#10'public override string ToString() { return Value; }'#10'}'#10'public class Group : Capture'#10'{'#10'internal bool _ok;'#10'public bool Success { get { return _ok; } }'#10,
+    '}'#10'public class GroupCollection'#10'{'#10'internal Group[] _g; internal Regex _re;'#10'public int Count { get { return _g.Length; } }'#10,
+    'public Group this[int i] { get { if (i < 0 || i >= _g.Length) { Group e = new Group(); e._index = -1; return e; } return _g[i]; } }'#10'public Group this[string name] { get { return this[_re.GroupNumberFromName(name)]; } }'#10'}'#10,
+    'public class Match : Group'#10'{'#10'internal GroupCollection _groups; internal Regex _re; internal int _next;'#10,
+    'internal static Match __Empty(string s) { Match m = new Match(); m._text = s; m._index = 0; m._length = 0; m._ok = false; m._groups = new GroupCollection(); m._groups._g = new Group[] { m }; return m; }'#10,
+    'public static Match Empty { get { return __Empty(""); } }'#10'public GroupCollection Groups { get { return _groups; } }'#10'public Match NextMatch() { if (!_ok) return this; return _re.__Run(_text, _next, _length == 0 ? _next + 1 : _next); }'#10,
+    'public string Result(string replacement) { return _re.__Expand(this, replacement); }'#10'}'#10'public class MatchCollection : System.Collections.Generic.IEnumerable<Match>'#10'{'#10,
+    'internal System.Collections.Generic.List<Match> _l = new System.Collections.Generic.List<Match>();'#10'public int Count { get { return _l.Count; } }'#10'public Match this[int i] { get { return _l[i]; } }'#10,
+    'public System.Collections.Generic.IEnumerator<Match> GetEnumerator() { return _l.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10'class __RxNode'#10'{'#10,
+    'public int K; public char C; public __RxNode Next; public __RxNode Child;'#10'public System.Collections.Generic.List<__RxNode> Alts;'#10'public string Set; public bool Neg; public int Min, Max, Grp; public bool Lazy;'#10,
+    'public int Count, Last; public __RxNode Rep;'#10'}'#10'public class Regex'#10'{'#10'string _pat; RegexOptions _opt; __RxNode _root; int _ngroups = 1; int _pp;'#10'System.Collections.Generic.List<string> _names = new System.Collections.Generic.List<string>();'#10,
+    'string _s; int[] _gs, _ge; int _end;'#10'public static readonly TimeSpan InfiniteMatchTimeout = TimeSpan.FromMilliseconds(-1);'#10'public Regex(string pattern) : this(pattern, RegexOptions.None) { }'#10,
+    'public Regex(string pattern, RegexOptions options)'#10'{'#10'if (pattern == null) throw new ArgumentNullException("pattern");'#10'_pat = pattern; _opt = options; _names.Add("0");'#10'_pp = 0;'#10'__RxNode tail;'#10'_root = ParseAlt(out tail);'#10,
+    'if (_pp < _pat.Length) Err("parenth\u00e8se fermante en trop");'#10'}'#10'public RegexOptions Options { get { return _opt; } }'#10'public override string ToString() { return _pat; }'#10,
+    'public int GroupNumberFromName(string name) { for (int i = 0; i < _names.Count; i++) if (_names[i] == name) return i; int n; if (int.TryParse(name, out n)) return n; return -1; }'#10'public string[] GetGroupNames() { return _names.ToArray(); }'#10,
+    'void Err(string m) { throw new ArgumentException("Expression r\u00e9guli\u00e8re incorrecte ''" + _pat + "'' : " + m + "."); }'#10'bool Ic { get { return (_opt & RegexOptions.IgnoreCase) != 0; } }'#10'__RxNode ParseAlt(out __RxNode tail)'#10'{'#10,
+    '__RxNode t1;'#10'__RxNode first = ParseSeq(out t1);'#10'if (_pp >= _pat.Length || _pat[_pp] != ''|'') { tail = t1; return first; }'#10'__RxNode alt = new __RxNode(); alt.K = 9; alt.Alts = new System.Collections.Generic.List<__RxNode>();'#10,
+    '__RxNode join = new __RxNode(); join.K = 10;'#10'__RxNode h = first; __RxNode t = t1;'#10'while (true)'#10'{'#10'__RxNode j = new __RxNode(); j.K = 10; j.Rep = join;'#10'if (h == null) h = j; else t.Next = j;'#10'alt.Alts.Add(h);'#10,
+    'if (_pp >= _pat.Length || _pat[_pp] != ''|'') break;'#10'_pp++;'#10'h = ParseSeq(out t);'#10'}'#10'alt.Next = join;'#10'tail = join;'#10'return alt;'#10'}'#10'__RxNode ParseSeq(out __RxNode tail)'#10'{'#10'__RxNode head = null; tail = null;'#10,
+    'while (_pp < _pat.Length && _pat[_pp] != ''|'' && _pat[_pp] != '')'')'#10'{'#10'__RxNode at, att;'#10'at = ParseAtom(out att);'#10'if (at == null) continue;'#10'if (_pp < _pat.Length)'#10'{'#10'char q = _pat[_pp]; int mn = -1, mx = -1;'#10,
+    'if (q == ''*'') { mn = 0; mx = int.MaxValue; _pp++; }'#10'else if (q == ''+'') { mn = 1; mx = int.MaxValue; _pp++; }'#10'else if (q == ''?'') { mn = 0; mx = 1; _pp++; }'#10'else if (q == ''{'' && _pp + 1 < _pat.Length && char.IsDigit(_pat[_pp + 1]))'#10'{'#10,
+    'int k = _pat.IndexOf(''}'', _pp);'#10'if (k < 0) Err("''}'' attendu");'#10'string body = _pat.Substring(_pp + 1, k - _pp - 1);'#10'int c = body.IndexOf('','');'#10'if (c < 0) { mn = int.Parse(body); mx = mn; }'#10,
+    'else { mn = int.Parse(body.Substring(0, c)); string b2 = body.Substring(c + 1); mx = b2 == "" ? int.MaxValue : int.Parse(b2); }'#10'_pp = k + 1;'#10'}'#10'if (mn >= 0)'#10'{'#10,
+    '__RxNode rep = new __RxNode(); rep.K = 11; rep.Min = mn; rep.Max = mx; rep.Child = at;'#10'if (_pp < _pat.Length && _pat[_pp] == ''?'') { rep.Lazy = true; _pp++; }'#10'__RxNode re = new __RxNode(); re.K = 12; re.Rep = rep;'#10'att.Next = re;'#10,
+    'at = rep; att = rep;'#10'}'#10'}'#10'if (head == null) head = at; else tail.Next = at;'#10'tail = att;'#10'}'#10'return head;'#10'}'#10'__RxNode N(int k) { __RxNode n = new __RxNode(); n.K = k; return n; }'#10'__RxNode ParseAtom(out __RxNode tail)'#10'{'#10'char c = _pat[_pp++];'#10,
+    '__RxNode n;'#10'if ((_opt & RegexOptions.IgnorePatternWhitespace) != 0)'#10'{'#10'if (char.IsWhiteSpace(c)) { tail = null; return null; }'#10'if (c == ''#'') { while (_pp < _pat.Length && _pat[_pp] != ''\n'') _pp++; tail = null; return null; }'#10'}'#10'switch (c)'#10'{'#10,
+    'case ''.'': n = N(1); tail = n; return n;'#10'case ''^'': n = N(3); tail = n; return n;'#10'case ''$'': n = N(4); tail = n; return n;'#10'case ''['': n = N(2); ParseClass(n); tail = n; return n;'#10'case ''('':'#10'{'#10'int g = -1; int look = 0;'#10,
+    'if (_pp < _pat.Length && _pat[_pp] == ''?'')'#10'{'#10'_pp++;'#10'char d = _pat[_pp++];'#10'if (d == '':'') g = -1;'#10'else if (d == ''='') look = 17;'#10'else if (d == ''!'') look = 18;'#10'else if (d == ''<'' || d == ''\'''' || d == ''P'')'#10'{'#10'if (d == ''P'') _pp++;'#10,
+    'char e = d == ''\'''' ? ''\'''' : ''>'';'#10'int k = _pat.IndexOf(e, _pp);'#10'if (k < 0) Err("nom de groupe non termin\u00e9");'#10'_names.Add(_pat.Substring(_pp, k - _pp)); _pp = k + 1; g = _ngroups++;'#10'}'#10'else'#10'{'#10'_pp--;'#10'bool ic = false;'#10,
+    'while (_pp < _pat.Length && _pat[_pp] != '')'' && _pat[_pp] != '':'') { if (_pat[_pp] == ''i'') ic = true; _pp++; }'#10'if (ic) _opt = _opt | RegexOptions.IgnoreCase;'#10'if (_pp < _pat.Length && _pat[_pp] == '')'') { _pp++; tail = null; return null; }'#10,
+    '_pp++; g = -1;'#10'}'#10'}'#10'else if ((_opt & RegexOptions.ExplicitCapture) == 0) { g = _ngroups++; _names.Add(g.ToString()); }'#10'__RxNode it;'#10'__RxNode inner = ParseAlt(out it);'#10'if (_pp >= _pat.Length || _pat[_pp] != '')'') Err("'')'' attendu");'#10'_pp++;'#10,
+    'if (look != 0)'#10'{'#10'n = N(look); n.Child = inner;'#10'__RxNode stop = N(10); stop.Rep = null;'#10'if (inner == null) n.Child = stop; else it.Next = stop;'#10'stop.K = 19;'#10'tail = n; return n;'#10'}'#10'if (g < 0)'#10'{'#10,
+    'if (inner == null) { n = N(10); tail = n; return n; }'#10'__RxNode j = N(10); it.Next = j; tail = j; return inner;'#10'}'#10'__RxNode gs = N(7); gs.Grp = g; __RxNode ge = N(8); ge.Grp = g;'#10,
+    'if (inner == null) gs.Next = ge; else { gs.Next = inner; it.Next = ge; }'#10'tail = ge; return gs;'#10'}'#10'case ''\\'':'#10'return ParseEscape(out tail);'#10'default:'#10'n = N(0); n.C = c; tail = n; return n;'#10'}'#10'}'#10'__RxNode ParseEscape(out __RxNode tail)'#10'{'#10,
+    'if (_pp >= _pat.Length) Err("''\\'' en fin de motif");'#10'char c = _pat[_pp++];'#10'__RxNode n;'#10'if (c == ''b'') { n = N(5); tail = n; return n; }'#10'if (c == ''B'') { n = N(6); tail = n; return n; }'#10'if (c == ''A'') { n = N(14); tail = n; return n; }'#10,
+    'if (c == ''z'') { n = N(15); tail = n; return n; }'#10'if (c == ''Z'') { n = N(16); tail = n; return n; }'#10'if (c == ''d'' || c == ''D'' || c == ''w'' || c == ''W'' || c == ''s'' || c == ''S'') { n = N(2); n.Set = "\\" + c; tail = n; return n; }'#10,
+    'if (c >= ''1'' && c <= ''9'') { n = N(13); n.Grp = c - ''0''; tail = n; return n; }'#10,
+    'if (c == ''k'' && _pp < _pat.Length && _pat[_pp] == ''<'') { int k = _pat.IndexOf(''>'', _pp); string nm = _pat.Substring(_pp + 1, k - _pp - 1); _pp = k + 1; n = N(13); n.Grp = GroupNumberFromName(nm); tail = n; return n; }'#10,
+    'n = N(0); n.C = EscChar(c); tail = n; return n;'#10'}'#10'char EscChar(char c)'#10'{'#10'switch (c)'#10'{'#10'case ''t'': return ''\t'';'#10'case ''n'': return ''\n'';'#10'case ''r'': return ''\r'';'#10'case ''f'': return ''\f'';'#10'case ''v'': return ''\v'';'#10'case ''e'': return (char)27;'#10,
+    'case ''0'': return (char)0;'#10'case ''x'': { int v = __Hex.Val(_pat[_pp]) * 16 + __Hex.Val(_pat[_pp + 1]); _pp += 2; return (char)v; }'#10,
+    'case ''u'': { int v = 0; for (int i = 0; i < 4; i++) v = v * 16 + __Hex.Val(_pat[_pp + i]); _pp += 4; return (char)v; }'#10'}'#10'return c;'#10'}'#10'void ParseClass(__RxNode n)'#10'{'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10,
+    'if (_pp < _pat.Length && _pat[_pp] == ''^'') { n.Neg = true; _pp++; }'#10'bool first = true;'#10'while (_pp < _pat.Length && (_pat[_pp] != '']'' || first))'#10'{'#10'first = false;'#10'char c = _pat[_pp++];'#10'if (c == ''\\'')'#10'{'#10'char d = _pat[_pp++];'#10,
+    'if (d == ''d'' || d == ''D'' || d == ''w'' || d == ''W'' || d == ''s'' || d == ''S'') { sb.Append(''\\''); sb.Append(d); continue; }'#10'c = EscChar(d);'#10'}'#10'if (_pp + 1 < _pat.Length && _pat[_pp] == ''-'' && _pat[_pp + 1] != '']'')'#10'{'#10'_pp++;'#10'char e = _pat[_pp++];'#10,
+    'if (e == ''\\'') e = EscChar(_pat[_pp++]);'#10'sb.Append(''-''); sb.Append(c); sb.Append(e);'#10'}'#10'else { sb.Append(''=''); sb.Append(c); }'#10'}'#10'if (_pp >= _pat.Length) Err("'']'' attendu");'#10'_pp++;'#10'n.Set = sb.ToString();'#10'}'#10,
+    'static bool IsWord(char c) { return char.IsLetterOrDigit(c) || c == ''_''; }'#10'static bool InEsc(char e, char c)'#10'{'#10'switch (e)'#10'{'#10'case ''d'': return c >= ''0'' && c <= ''9'';'#10'case ''D'': return !(c >= ''0'' && c <= ''9'');'#10'case ''w'': return IsWord(c);'#10,
+    'case ''W'': return !IsWord(c);'#10'case ''s'': return char.IsWhiteSpace(c);'#10'case ''S'': return !char.IsWhiteSpace(c);'#10'}'#10'return false;'#10'}'#10'bool InSet(__RxNode n, char c)'#10'{'#10'string s = n.Set;'#10'bool r = false;'#10,
+    'char lc = char.ToLower(c), uc = char.ToUpper(c);'#10'int i = 0;'#10'while (i < s.Length && !r)'#10'{'#10'char k = s[i];'#10'if (k == ''\\'') { r = InEsc(s[i + 1], c); i += 2; }'#10,
+    'else if (k == ''='') { char x = s[i + 1]; r = x == c || (Ic && (x == lc || x == uc)); i += 2; }'#10'else { char a = s[i + 1], b = s[i + 2]; r = (c >= a && c <= b) || (Ic && ((lc >= a && lc <= b) || (uc >= a && uc <= b))); i += 3; }'#10'}'#10,
+    'return n.Neg ? !r : r;'#10'}'#10'bool Eq(char a, char b) { return a == b || (Ic && char.ToLower(a) == char.ToLower(b)); }'#10'bool M(__RxNode n, int i)'#10'{'#10'while (true)'#10'{'#10'if (n == null) { _end = i; return true; }'#10'switch (n.K)'#10'{'#10,
+    'case 0: if (i < _s.Length && Eq(_s[i], n.C)) { i++; n = n.Next; continue; } return false;'#10'case 1: if (i < _s.Length && (_s[i] != ''\n'' || (_opt & RegexOptions.Singleline) != 0)) { i++; n = n.Next; continue; } return false;'#10,
+    'case 2: if (i < _s.Length && InSet(n, _s[i])) { i++; n = n.Next; continue; } return false;'#10'case 3: if (i == 0 || ((_opt & RegexOptions.Multiline) != 0 && _s[i - 1] == ''\n'')) { n = n.Next; continue; } return false;'#10,
+    'case 4: if (i == _s.Length || (i == _s.Length - 1 && _s[i] == ''\n'') || ((_opt & RegexOptions.Multiline) != 0 && _s[i] == ''\n'')) { n = n.Next; continue; } return false;'#10'case 5:'#10'case 6:'#10'{'#10,
+    'bool a = i > 0 && IsWord(_s[i - 1]), b = i < _s.Length && IsWord(_s[i]);'#10'if ((a != b) == (n.K == 5)) { n = n.Next; continue; }'#10'return false;'#10'}'#10'case 14: if (i == 0) { n = n.Next; continue; } return false;'#10,
+    'case 15: if (i == _s.Length) { n = n.Next; continue; } return false;'#10'case 16: if (i == _s.Length || (i == _s.Length - 1 && _s[i] == ''\n'')) { n = n.Next; continue; } return false;'#10'case 7:'#10'{'#10,
+    'int o = _gs[n.Grp], oe = _ge[n.Grp]; _gs[n.Grp] = i;'#10'if (M(n.Next, i)) return true;'#10'_gs[n.Grp] = o; _ge[n.Grp] = oe; return false;'#10'}'#10'case 8:'#10'{'#10'int o = _ge[n.Grp], os = _gs[n.Grp]; _ge[n.Grp] = i;'#10'if (M(n.Next, i)) return true;'#10,
+    '_ge[n.Grp] = o; _gs[n.Grp] = os; return false;'#10'}'#10'case 9:'#10'for (int a = 0; a < n.Alts.Count; a++) if (M(n.Alts[a], i)) return true;'#10'return false;'#10'case 10: n = n.Rep != null ? n.Rep.Next : n.Next; continue;'#10'case 11:'#10'{'#10,
+    'int oc = n.Count, ol = n.Last;'#10'n.Count = 0; n.Last = -1;'#10'bool r = Rep(n, i);'#10'n.Count = oc; n.Last = ol;'#10'return r;'#10'}'#10'case 12: return Rep(n.Rep, i);'#10'case 13:'#10'{'#10'int g = n.Grp;'#10,
+    'if (g < 0 || g >= _gs.Length || _gs[g] < 0 || _ge[g] < 0) return false;'#10'int len = _ge[g] - _gs[g];'#10'if (i + len > _s.Length) return false;'#10'for (int k = 0; k < len; k++) if (!Eq(_s[i + k], _s[_gs[g] + k])) return false;'#10,
+    'i += len; n = n.Next; continue;'#10'}'#10'case 17:'#10'case 18:'#10'{'#10'int save = _end;'#10'bool ok = M(n.Child, i);'#10'_end = save;'#10'if (ok == (n.K == 17)) { n = n.Next; continue; }'#10'return false;'#10'}'#10'case 19: _end = i; return true;'#10'}'#10'return false;'#10'}'#10'}'#10,
+    'bool Rep(__RxNode r, int i)'#10'{'#10'if (r.Lazy)'#10'{'#10'if (r.Count >= r.Min && M(r.Next, i)) return true;'#10'if (r.Count < r.Max && i != r.Last)'#10'{'#10'int ol = r.Last; r.Last = i; r.Count++;'#10'if (M(r.Child, i)) return true;'#10'r.Count--; r.Last = ol;'#10'}'#10,
+    'return false;'#10'}'#10'if (r.Count < r.Max && i != r.Last)'#10'{'#10'int ol = r.Last; r.Last = i; r.Count++;'#10'if (M(r.Child, i)) return true;'#10'r.Count--; r.Last = ol;'#10'}'#10'if (r.Count >= r.Min) return M(r.Next, i);'#10'return false;'#10'}'#10,
+    'internal Match __Run(string s, int from, int start)'#10'{'#10'if (s == null) throw new ArgumentNullException("input");'#10'_s = s;'#10'_gs = new int[_ngroups]; _ge = new int[_ngroups];'#10'for (int st = start; st <= s.Length; st++)'#10'{'#10,
+    'for (int k = 0; k < _ngroups; k++) { _gs[k] = -1; _ge[k] = -1; }'#10'if (M(_root, st))'#10'{'#10'System.Text.RegularExpressions.Match m = new System.Text.RegularExpressions.Match();'#10,
+    'm._text = s; m._index = st; m._length = _end - st; m._ok = true; m._re = this; m._next = _end;'#10'GroupCollection gc = new GroupCollection(); gc._re = this; gc._g = new Group[_ngroups];'#10'gc._g[0] = m;'#10'for (int k = 1; k < _ngroups; k++)'#10'{'#10,
+    'Group g = new Group(); g._text = s;'#10'if (_gs[k] >= 0 && _ge[k] >= _gs[k]) { g._ok = true; g._index = _gs[k]; g._length = _ge[k] - _gs[k]; } else { g._index = -1; }'#10'gc._g[k] = g;'#10'}'#10'm._groups = gc;'#10'return m;'#10'}'#10'}'#10,
+    'System.Text.RegularExpressions.Match e = System.Text.RegularExpressions.Match.__Empty(s); e._re = this; return e;'#10'}'#10'public bool IsMatch(string input) { return __Run(input, 0, 0).Success; }'#10,
+    'public bool IsMatch(string input, int startat) { return __Run(input, startat, startat).Success; }'#10'public Match Match(string input) { return __Run(input, 0, 0); }'#10,
+    'public Match Match(string input, int startat) { return __Run(input, startat, startat); }'#10'public MatchCollection Matches(string input)'#10'{'#10'MatchCollection r = new MatchCollection();'#10'Match m = Match(input);'#10,
+    'while (m.Success) { r._l.Add(m); m = m.NextMatch(); }'#10'return r;'#10'}'#10'internal string __Expand(Match m, string rep)'#10'{'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'for (int i = 0; i < rep.Length; i++)'#10'{'#10'char c = rep[i];'#10,
+    'if (c == ''$'' && i + 1 < rep.Length)'#10'{'#10'char d = rep[i + 1];'#10'if (d == ''$'') { sb.Append(''$''); i++; continue; }'#10'if (d == ''&'') { sb.Append(m.Value); i++; continue; }'#10'if (char.IsDigit(d))'#10'{'#10'int j = i + 1, g = 0;'#10,
+    'while (j < rep.Length && char.IsDigit(rep[j]) && g * 10 + (rep[j] - ''0'') < _ngroups) { g = g * 10 + (rep[j] - ''0''); j++; }'#10'if (j > i + 1) { sb.Append(m.Groups[g].Value); i = j - 1; continue; }'#10'}'#10'if (d == ''{'')'#10'{'#10'int k = rep.IndexOf(''}'', i);'#10,
+    'if (k > 0) { sb.Append(m.Groups[rep.Substring(i + 2, k - i - 2)].Value); i = k; continue; }'#10'}'#10'}'#10'sb.Append(c);'#10'}'#10'return sb.ToString();'#10'}'#10'public string Replace(string input, string replacement) { return Replace(input, replacement, -1); }'#10,
+    'public string Replace(string input, string replacement, int count)'#10'{'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'int last = 0, n = 0;'#10'Match m = Match(input);'#10'while (m.Success && (count < 0 || n < count))'#10'{'#10,
+    'sb.Append(input, last, m.Index - last);'#10'sb.Append(__Expand(m, replacement));'#10'last = m.Index + m.Length; n++;'#10'm = m.NextMatch();'#10'}'#10'sb.Append(input, last, input.Length - last);'#10'return sb.ToString();'#10'}'#10,
+    'public string Replace(string input, MatchEvaluator evaluator)'#10'{'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'int last = 0;'#10'Match m = Match(input);'#10'while (m.Success)'#10'{'#10'sb.Append(input, last, m.Index - last);'#10,
+    'sb.Append(evaluator(m));'#10'last = m.Index + m.Length;'#10'm = m.NextMatch();'#10'}'#10'sb.Append(input, last, input.Length - last);'#10'return sb.ToString();'#10'}'#10'public string[] Split(string input)'#10'{'#10,
+    'System.Collections.Generic.List<string> r = new System.Collections.Generic.List<string>();'#10'int last = 0;'#10'Match m = Match(input);'#10'while (m.Success)'#10'{'#10,
+    'if (m.Length > 0 || m.Index > last) { r.Add(input.Substring(last, m.Index - last)); last = m.Index + m.Length; }'#10'for (int g = 1; g < m.Groups.Count; g++) if (m.Groups[g].Success) r.Add(m.Groups[g].Value);'#10'm = m.NextMatch();'#10'}'#10,
+    'r.Add(input.Substring(last));'#10'return r.ToArray();'#10'}'#10'public static bool IsMatch(string input, string pattern) { return new Regex(pattern).IsMatch(input); }'#10,
+    'public static bool IsMatch(string input, string pattern, RegexOptions options) { return new Regex(pattern, options).IsMatch(input); }'#10'public static Match Match(string input, string pattern) { return new Regex(pattern).Match(input); }'#10,
+    'public static Match Match(string input, string pattern, RegexOptions options) { return new Regex(pattern, options).Match(input); }'#10,
+    'public static MatchCollection Matches(string input, string pattern) { return new Regex(pattern).Matches(input); }'#10,
+    'public static MatchCollection Matches(string input, string pattern, RegexOptions options) { return new Regex(pattern, options).Matches(input); }'#10,
+    'public static string Replace(string input, string pattern, string replacement) { return new Regex(pattern).Replace(input, replacement); }'#10,
+    'public static string Replace(string input, string pattern, string replacement, RegexOptions options) { return new Regex(pattern, options).Replace(input, replacement); }'#10,
+    'public static string Replace(string input, string pattern, MatchEvaluator evaluator) { return new Regex(pattern).Replace(input, evaluator); }'#10,
+    'public static string[] Split(string input, string pattern) { return new Regex(pattern).Split(input); }'#10'public static string[] Split(string input, string pattern, RegexOptions options) { return new Regex(pattern, options).Split(input); }'#10,
+    'public static string Escape(string str)'#10'{'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'for (int i = 0; i < str.Length; i++)'#10'{'#10'char c = str[i];'#10'if ("\\*+?|{[()^$.#".IndexOf(c) >= 0) sb.Append(''\\'');'#10,
+    'if (c == '' '') { sb.Append("\\ "); continue; }'#10'if (c == ''\t'') { sb.Append("\\t"); continue; }'#10'if (c == ''\n'') { sb.Append("\\n"); continue; }'#10'sb.Append(c);'#10'}'#10'return sb.ToString();'#10'}'#10'public static string Unescape(string str)'#10'{'#10,
+    'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'for (int i = 0; i < str.Length; i++)'#10'{'#10'char c = str[i];'#10'if (c == ''\\'' && i + 1 < str.Length)'#10'{'#10'i++; c = str[i];'#10,
+    'if (c == ''t'') c = ''\t''; else if (c == ''n'') c = ''\n''; else if (c == ''r'') c = ''\r'';'#10'}'#10'sb.Append(c);'#10'}'#10'return sb.ToString();'#10'}'#10'}'#10'}'#10'namespace System.Security.Cryptography'#10'{'#10'public class CryptographicException : SystemException'#10'{'#10,
+    'public CryptographicException() : base("Erreur cryptographique.") { }'#10'public CryptographicException(string message) : base(message) { }'#10'}'#10'public abstract class HashAlgorithm : IDisposable'#10'{'#10'protected byte[] HashValue;'#10,
+    'protected int HashSizeValue;'#10'public virtual int HashSize { get { return HashSizeValue; } }'#10'public virtual byte[] Hash { get { return HashValue; } }'#10,
+    'public byte[] ComputeHash(byte[] buffer) { if (buffer == null) throw new ArgumentNullException("buffer"); return ComputeHash(buffer, 0, buffer.Length); }'#10,
+    'public byte[] ComputeHash(byte[] buffer, int offset, int count) { HashValue = __Hash(buffer, offset, count); return HashValue; }'#10,
+    'public byte[] ComputeHash(System.IO.Stream s) { System.IO.MemoryStream m = new System.IO.MemoryStream(); byte[] b = new byte[4096]; int n; while ((n = s.Read(b, 0, b.Length)) > 0) m.Write(b, 0, n); return ComputeHash(m.ToArray()); }'#10,
+    'internal abstract byte[] __Hash(byte[] b, int ofs, int cnt);'#10'public virtual void Initialize() { }'#10'public void Clear() { }'#10'public void Dispose() { }'#10'internal static byte[] __Pad(byte[] b, int ofs, int cnt, bool bigEndian)'#10'{'#10,
+    'int n = ((cnt + 8) / 64 + 1) * 64;'#10'byte[] r = new byte[n];'#10'Array.Copy(b, ofs, r, 0, cnt);'#10'r[cnt] = 0x80;'#10'long bits = (long)cnt * 8;'#10'for (int i = 0; i < 8; i++) r[bigEndian ? n - 1 - i : n - 8 + i] = (byte)(bits >> (8 * i));'#10'return r;'#10'}'#10,
+    'internal static uint __Rol(uint x, int n) { return (x << n) | (x >> (32 - n)); }'#10'internal static uint __Ror(uint x, int n) { return (x >> n) | (x << (32 - n)); }'#10'}'#10'public abstract class MD5 : HashAlgorithm'#10'{'#10,
+    'protected MD5() { HashSizeValue = 128; }'#10'public static MD5 Create() { return new MD5CryptoServiceProvider(); }'#10,
+    'static readonly int[] S = { 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10,',
+    ' 15, 21, 6, 10, 15, 21 };'#10'static uint[] _k;'#10'internal override byte[] __Hash(byte[] b, int ofs, int cnt)'#10'{'#10,
+    'if (_k == null) { _k = new uint[64]; for (int i = 0; i < 64; i++) _k[i] = (uint)(long)Math.Floor(Math.Abs(Math.Sin(i + 1)) * 4294967296.0); }'#10'byte[] m = __Pad(b, ofs, cnt, false);'#10,
+    'uint a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;'#10'uint[] w = new uint[16];'#10'for (int blk = 0; blk < m.Length; blk += 64)'#10'{'#10,
+    'for (int i = 0; i < 16; i++) w[i] = (uint)(m[blk + i * 4] | (m[blk + i * 4 + 1] << 8) | (m[blk + i * 4 + 2] << 16) | (m[blk + i * 4 + 3] << 24));'#10'uint A = a0, B = b0, C = c0, D = d0;'#10'for (int i = 0; i < 64; i++)'#10'{'#10'uint F; int g;'#10,
+    'if (i < 16) { F = (B & C) | (~B & D); g = i; }'#10'else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }'#10'else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; }'#10'else { F = C ^ (B | ~D); g = (7 * i) % 16; }'#10,
+    'F = F + A + _k[i] + w[g];'#10'A = D; D = C; C = B;'#10'B = B + __Rol(F, S[i]);'#10'}'#10'a0 += A; b0 += B; c0 += C; d0 += D;'#10'}'#10'byte[] r = new byte[16];'#10'uint[] h = { a0, b0, c0, d0 };'#10,
+    'for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) r[i * 4 + j] = (byte)(h[i] >> (8 * j));'#10'return r;'#10'}'#10'}'#10'public sealed class MD5CryptoServiceProvider : MD5 { public MD5CryptoServiceProvider() { } }'#10,
+    'public abstract class SHA1 : HashAlgorithm'#10'{'#10'protected SHA1() { HashSizeValue = 160; }'#10'public static SHA1 Create() { return new SHA1Managed(); }'#10'internal override byte[] __Hash(byte[] b, int ofs, int cnt)'#10'{'#10,
+    'byte[] m = __Pad(b, ofs, cnt, true);'#10'uint h0 = 0x67452301, h1 = 0xEFCDAB89, h2 = 0x98BADCFE, h3 = 0x10325476, h4 = 0xC3D2E1F0;'#10'uint[] w = new uint[80];'#10'for (int blk = 0; blk < m.Length; blk += 64)'#10'{'#10,
+    'for (int i = 0; i < 16; i++) w[i] = (uint)((m[blk + i * 4] << 24) | (m[blk + i * 4 + 1] << 16) | (m[blk + i * 4 + 2] << 8) | m[blk + i * 4 + 3]);'#10'for (int i = 16; i < 80; i++) w[i] = __Rol(w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16], 1);'#10,
+    'uint a = h0, bb = h1, c = h2, d = h3, e = h4;'#10'for (int i = 0; i < 80; i++)'#10'{'#10'uint f, k;'#10'if (i < 20) { f = (bb & c) | (~bb & d); k = 0x5A827999; }'#10'else if (i < 40) { f = bb ^ c ^ d; k = 0x6ED9EBA1; }'#10,
+    'else if (i < 60) { f = (bb & c) | (bb & d) | (c & d); k = 0x8F1BBCDC; }'#10'else { f = bb ^ c ^ d; k = 0xCA62C1D6; }'#10'uint t = __Rol(a, 5) + f + e + k + w[i];'#10'e = d; d = c; c = __Rol(bb, 30); bb = a; a = t;'#10'}'#10,
+    'h0 += a; h1 += bb; h2 += c; h3 += d; h4 += e;'#10'}'#10'uint[] h = { h0, h1, h2, h3, h4 };'#10'byte[] r = new byte[20];'#10'for (int i = 0; i < 5; i++) for (int j = 0; j < 4; j++) r[i * 4 + j] = (byte)(h[i] >> (24 - 8 * j));'#10'return r;'#10'}'#10'}'#10,
+    'public sealed class SHA1Managed : SHA1 { public SHA1Managed() { } }'#10'public sealed class SHA1CryptoServiceProvider : SHA1 { public SHA1CryptoServiceProvider() { } }'#10'public abstract class SHA256 : HashAlgorithm'#10'{'#10,
+    'protected SHA256() { HashSizeValue = 256; }'#10'public static SHA256 Create() { return new SHA256Managed(); }'#10'static readonly uint[] K = {'#10,
+    '0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,'#10,
+    '0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,'#10,
+    '0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,'#10,
+    '0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2 };'#10,
+    'internal override byte[] __Hash(byte[] b, int ofs, int cnt)'#10'{'#10'byte[] m = __Pad(b, ofs, cnt, true);'#10'uint[] h = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 };'#10'uint[] w = new uint[64];'#10,
+    'for (int blk = 0; blk < m.Length; blk += 64)'#10'{'#10'for (int i = 0; i < 16; i++) w[i] = (uint)((m[blk + i * 4] << 24) | (m[blk + i * 4 + 1] << 16) | (m[blk + i * 4 + 2] << 8) | m[blk + i * 4 + 3]);'#10'for (int i = 16; i < 64; i++)'#10'{'#10,
+    'uint s0 = __Ror(w[i - 15], 7) ^ __Ror(w[i - 15], 18) ^ (w[i - 15] >> 3);'#10'uint s1 = __Ror(w[i - 2], 17) ^ __Ror(w[i - 2], 19) ^ (w[i - 2] >> 10);'#10'w[i] = w[i - 16] + s0 + w[i - 7] + s1;'#10'}'#10,
+    'uint a = h[0], bb = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];'#10'for (int i = 0; i < 64; i++)'#10'{'#10'uint S1 = __Ror(e, 6) ^ __Ror(e, 11) ^ __Ror(e, 25);'#10'uint ch = (e & f) ^ (~e & g);'#10'uint t1 = hh + S1 + ch + K[i] + w[i];'#10,
+    'uint S0 = __Ror(a, 2) ^ __Ror(a, 13) ^ __Ror(a, 22);'#10'uint mj = (a & bb) ^ (a & c) ^ (bb & c);'#10'uint t2 = S0 + mj;'#10'hh = g; g = f; f = e; e = d + t1; d = c; c = bb; bb = a; a = t1 + t2;'#10'}'#10,
+    'h[0] += a; h[1] += bb; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;'#10'}'#10'byte[] r = new byte[32];'#10'for (int i = 0; i < 8; i++) for (int j = 0; j < 4; j++) r[i * 4 + j] = (byte)(h[i] >> (24 - 8 * j));'#10'return r;'#10'}'#10'}'#10,
+    'public sealed class SHA256Managed : SHA256 { public SHA256Managed() { } }'#10'public sealed class SHA256CryptoServiceProvider : SHA256 { public SHA256CryptoServiceProvider() { } }'#10'public abstract class RandomNumberGenerator : IDisposable'#10'{'#10,
+    'public static RandomNumberGenerator Create() { return new RNGCryptoServiceProvider(); }'#10'public abstract void GetBytes(byte[] data);'#10,
+    'public virtual void GetNonZeroBytes(byte[] data) { GetBytes(data); for (int i = 0; i < data.Length; i++) if (data[i] == 0) data[i] = 1; }'#10'public void Dispose() { }'#10'}'#10'public sealed class RNGCryptoServiceProvider : RandomNumberGenerator'#10'{'#10,
+    'static Random _r;'#10'public RNGCryptoServiceProvider() { if (_r == null) _r = new Random(); }'#10'public override void GetBytes(byte[] data) { for (int i = 0; i < data.Length; i++) data[i] = (byte)_r.Next(256); }'#10'}'#10'}'#10);
+
+{ module D : System.Data, System.Data.SqlClient, System.Configuration, System.Collections.Specialized }
+Const
+  ZLIBD_COUNT = 242;
+  ZLIBD_LINES : Array[1..ZLIBD_COUNT] Of String[240] = (
+    'namespace System'#10'{'#10'public sealed class DBNull'#10'{'#10'DBNull() { }'#10'public static readonly DBNull Value = new DBNull();'#10'public override string ToString() { return ""; }'#10'public static bool __Is(object o) { return o == null || o is DBNull; }'#10'}'#10'}'#10,
+    'namespace System.Collections.Specialized'#10'{'#10'public class NameValueCollection'#10'{'#10'System.Collections.Generic.List<string> _k = new System.Collections.Generic.List<string>();'#10,
+    'System.Collections.Generic.List<string> _v = new System.Collections.Generic.List<string>();'#10'public NameValueCollection() { }'#10'public NameValueCollection(NameValueCollection c) { Add(c); }'#10'int Find(string name)'#10'{'#10,
+    'for (int i = 0; i < _k.Count; i++) if (string.Compare(_k[i], name, StringComparison.OrdinalIgnoreCase) == 0) return i;'#10'return -1;'#10'}'#10'public int Count { get { return _k.Count; } }'#10'public string[] AllKeys { get { return _k.ToArray(); } }'#10,
+    'public System.Collections.Generic.List<string> Keys { get { return _k; } }'#10'public string this[string name] { get { return Get(name); } set { Set(name, value); } }'#10'public string this[int index] { get { return _v[index]; } }'#10,
+    'public virtual void Add(string name, string value) { int k = Find(name); if (k < 0) { _k.Add(name); _v.Add(value); } else if (value != null) _v[k] = _v[k] == null ? value : _v[k] + "," + value; }'#10,
+    'public void Add(NameValueCollection c) { for (int i = 0; i < c.Count; i++) Add(c.GetKey(i), c.Get(i)); }'#10,
+    'public virtual void Set(string name, string value) { int k = Find(name); if (k < 0) { _k.Add(name); _v.Add(value); } else _v[k] = value; }'#10'public virtual string Get(string name) { int k = Find(name); return k < 0 ? null : _v[k]; }'#10,
+    'public virtual string Get(int index) { return _v[index]; }'#10'public virtual string GetKey(int index) { return _k[index]; }'#10'public virtual string[] GetValues(string name) { string v = Get(name); return v == null ? null : v.Split('',''); }'#10,
+    'public virtual void Remove(string name) { int k = Find(name); if (k >= 0) { _k.RemoveAt(k); _v.RemoveAt(k); } }'#10'public virtual void Clear() { _k.Clear(); _v.Clear(); }'#10'public bool HasKeys() { return _k.Count > 0; }'#10,
+    'public System.Collections.Generic.IEnumerator<string> GetEnumerator() { return _k.GetEnumerator(); }'#10'public override string ToString()'#10'{'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10,
+    'for (int i = 0; i < _k.Count; i++) { if (i > 0) sb.Append(''&''); sb.Append(_k[i]); sb.Append(''=''); sb.Append(_v[i]); }'#10'return sb.ToString();'#10'}'#10'}'#10,
+    'public class StringCollection : System.Collections.Generic.List<string> { public StringCollection() { } }'#10'public class StringDictionary : System.Collections.Generic.Dictionary<string, string> { public StringDictionary() { } }'#10,
+    'public class HybridDictionary : System.Collections.Hashtable { public HybridDictionary() { } }'#10'public class ListDictionary : System.Collections.Hashtable { public ListDictionary() { } }'#10'}'#10'namespace System.Configuration'#10'{'#10,
+    'public class ConfigurationErrorsException : SystemException'#10'{'#10'public ConfigurationErrorsException() : base("Erreur de configuration.") { }'#10'public ConfigurationErrorsException(string message) : base(message) { }'#10,
+    'public ConfigurationErrorsException(string message, Exception inner) : base(message, inner) { }'#10'}'#10'public class ConnectionStringSettings'#10'{'#10'public ConnectionStringSettings() { }'#10,
+    'public ConnectionStringSettings(string name, string connectionString) { Name = name; ConnectionString = connectionString; }'#10,
+    'public ConnectionStringSettings(string name, string connectionString, string providerName) { Name = name; ConnectionString = connectionString; ProviderName = providerName; }'#10'public string Name { get; set; }'#10,
+    'public string ConnectionString { get; set; }'#10'public string ProviderName { get; set; }'#10'public override string ToString() { return ConnectionString; }'#10'}'#10'public class ConnectionStringSettingsCollection'#10'{'#10,
+    'System.Collections.Generic.List<ConnectionStringSettings> _l = new System.Collections.Generic.List<ConnectionStringSettings>();'#10'public int Count { get { return _l.Count; } }'#10,
+    'public ConnectionStringSettings this[int i] { get { return _l[i]; } }'#10,
+    'public ConnectionStringSettings this[string name] { get { for (int i = 0; i < _l.Count; i++) if (string.Compare(_l[i].Name, name, StringComparison.OrdinalIgnoreCase) == 0) return _l[i]; return null; } }'#10,
+    'public void Add(ConnectionStringSettings s) { _l.Add(s); }'#10'public void Remove(string name) { ConnectionStringSettings s = this[name]; if (s != null) _l.Remove(s); }'#10'public void Clear() { _l.Clear(); }'#10,
+    'public System.Collections.Generic.IEnumerator<ConnectionStringSettings> GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10'public static class ConfigurationManager'#10'{'#10'static System.Collections.Specialized.NameValueCollection _app;'#10,
+    'static ConnectionStringSettingsCollection _cs;'#10'static string _dir = "";'#10'public static string __Dir { get { return _dir; } set { _dir = value == null ? "" : value; _app = null; _cs = null; } }'#10,
+    'static string Path(string n) { if (_dir == "" || _dir.EndsWith("\\") || _dir.EndsWith("/")) return _dir + n; return _dir + "\\" + n; }'#10'static void Load()'#10'{'#10'if (_app != null) return;'#10,
+    '_app = new System.Collections.Specialized.NameValueCollection();'#10'_cs = new ConnectionStringSettingsCollection();'#10'string f = Path("Web.config");'#10'if (!System.IO.File.Exists(f)) f = Path("App.config");'#10'if (!System.IO.File.Exists(f)) return;'#10,
+    'System.Xml.XmlDocument d = new System.Xml.XmlDocument();'#10'try { d.Load(f); }'#10'catch (Exception e) { throw new ConfigurationErrorsException("Fichier de configuration incorrect (" + f + ") : " + e.Message, e); }'#10,
+    'System.Xml.XmlNodeList l = d.SelectNodes("/configuration/appSettings/add");'#10'for (int i = 0; i < l.Count; i++) { System.Xml.XmlElement e = (System.Xml.XmlElement)l[i]; _app.Set(e.GetAttribute("key"), e.GetAttribute("value")); }'#10,
+    'l = d.SelectNodes("/configuration/connectionStrings/add");'#10,
+    'for (int i = 0; i < l.Count; i++) { System.Xml.XmlElement e = (System.Xml.XmlElement)l[i]; _cs.Add(new ConnectionStringSettings(e.GetAttribute("name"), e.GetAttribute("connectionString"), e.GetAttribute("providerName"))); }'#10'}'#10,
+    'public static System.Collections.Specialized.NameValueCollection AppSettings { get { Load(); return _app; } }'#10'public static ConnectionStringSettingsCollection ConnectionStrings { get { Load(); return _cs; } }'#10,
+    'public static object GetSection(string sectionName) { return null; }'#10'public static void RefreshSection(string sectionName) { _app = null; _cs = null; }'#10'}'#10'public static class ConfigurationSettings'#10'{'#10,
+    'public static System.Collections.Specialized.NameValueCollection AppSettings { get { return ConfigurationManager.AppSettings; } }'#10'}'#10'}'#10'namespace System.ComponentModel'#10'{'#10,
+    'public class DescriptionAttribute : Attribute { public DescriptionAttribute() { } public DescriptionAttribute(string description) { } }'#10,
+    'public class CategoryAttribute : Attribute { public CategoryAttribute() { } public CategoryAttribute(string category) { } }'#10'public class DefaultValueAttribute : Attribute { public DefaultValueAttribute(object value) { } }'#10,
+    'public class BrowsableAttribute : Attribute { public BrowsableAttribute(bool browsable) { } }'#10'public class ToolboxItemAttribute : Attribute { public ToolboxItemAttribute(bool defaultType) { } }'#10,
+    'public class Component : IDisposable { public virtual void Dispose() { } }'#10'public interface IListSource { System.Collections.IList GetList(); bool ContainsListCollection { get; } }'#10'}'#10'namespace System.Data'#10'{'#10,
+    'public enum CommandType { Text = 1, StoredProcedure = 4, TableDirect = 512 }'#10'[Flags]'#10'public enum CommandBehavior { Default = 0, SingleResult = 1, SchemaOnly = 2, KeyInfo = 4, SingleRow = 8, SequentialAccess = 16, CloseConnection = 32 }'#10,
+    '[Flags]'#10'public enum ConnectionState { Closed = 0, Open = 1, Connecting = 2, Executing = 4, Fetching = 8, Broken = 16 }'#10'public enum ParameterDirection { Input = 1, Output = 2, InputOutput = 3, ReturnValue = 6 }'#10,
+    'public enum DbType { AnsiString = 0, Binary = 1, Byte = 2, Boolean = 3, Currency = 4, Date = 5, DateTime = 6, Decimal = 7, Double = 8, Guid = 9, Int16 = 10, Int32 = 11, Int64 = 12, Object = 13, SByte = 14, Single = 15, String = 16, Time = 1',
+    '7, UInt16 = 18, UInt32 = 19, UInt64 = 20, VarNumeric = 21, AnsiStringFixedLength = 22, StringFixedLength = 23, Xml = 25 }'#10,
+    'public enum SqlDbType { BigInt = 0, Binary = 1, Bit = 2, Char = 3, DateTime = 4, Decimal = 5, Float = 6, Image = 7, Int = 8, Money = 9, NChar = 10, NText = 11, NVarChar = 12, Real = 13, UniqueIdentifier = 14, SmallDateTime = 15, SmallInt = ',
+    '16, SmallMoney = 17, Text = 18, Timestamp = 19, TinyInt = 20, VarBinary = 21, VarChar = 22, Variant = 23, Xml = 25, Date = 31, Time = 32, DateTime2 = 33 }'#10'[Flags]'#10,
+    'public enum DataRowState { Detached = 1, Unchanged = 2, Added = 4, Deleted = 8, Modified = 16 }'#10'public enum DataRowVersion { Original = 256, Current = 512, Proposed = 1024, Default = 1536 }'#10,
+    'public enum MissingSchemaAction { Add = 1, Ignore = 2, Error = 3, AddWithKey = 4 }'#10,
+    'public enum IsolationLevel { Unspecified = -1, Chaos = 16, ReadUncommitted = 256, ReadCommitted = 4096, RepeatableRead = 65536, Serializable = 1048576, Snapshot = 16777216 }'#10'public class DataException : SystemException'#10'{'#10,
+    'public DataException() : base("Erreur de donn\u00e9es.") { }'#10'public DataException(string message) : base(message) { }'#10'public DataException(string message, Exception inner) : base(message, inner) { }'#10'}'#10,
+    'public class ConstraintException : DataException { public ConstraintException(string message) : base(message) { } }'#10'public class DuplicateNameException : DataException { public DuplicateNameException(string message) : base(message) { } }'#10,
+    'public class NoNullAllowedException : DataException { public NoNullAllowedException(string message) : base(message) { } }'#10,
+    'public class RowNotInTableException : DataException { public RowNotInTableException(string message) : base(message) { } }'#10'public interface IDataRecord'#10'{'#10'int FieldCount { get; }'#10'object this[int i] { get; }'#10'object this[string name] { get; }'#10,
+    'string GetName(int i);'#10'int GetOrdinal(string name);'#10'object GetValue(int i);'#10'bool IsDBNull(int i);'#10'string GetString(int i);'#10'int GetInt32(int i);'#10'long GetInt64(int i);'#10'bool GetBoolean(int i);'#10'double GetDouble(int i);'#10,
+    'DateTime GetDateTime(int i);'#10'}'#10'public interface IDataReader : IDataRecord, IDisposable'#10'{'#10'bool Read();'#10'void Close();'#10'bool IsClosed { get; }'#10'bool NextResult();'#10'int RecordsAffected { get; }'#10'}'#10'public interface IDbConnection : IDisposable'#10'{'#10,
+    'string ConnectionString { get; set; }'#10'ConnectionState State { get; }'#10'void Open();'#10'void Close();'#10'}'#10'public interface IDbCommand : IDisposable'#10'{'#10'string CommandText { get; set; }'#10'CommandType CommandType { get; set; }'#10'int ExecuteNonQuery();'#10,
+    'object ExecuteScalar();'#10'}'#10'public interface IDataParameter'#10'{'#10'string ParameterName { get; set; }'#10'object Value { get; set; }'#10'ParameterDirection Direction { get; set; }'#10'DbType DbType { get; set; }'#10'}'#10,
+    'public interface IDbDataParameter : IDataParameter { int Size { get; set; } }'#10'public class DataColumn'#10'{'#10'string _name; Type _type; internal DataTable _table;'#10'public DataColumn() : this("", null) { }'#10,
+    'public DataColumn(string columnName) : this(columnName, null) { }'#10'public DataColumn(string columnName, Type dataType) { _name = columnName == null ? "" : columnName; _type = dataType; AllowDBNull = true; DefaultValue = DBNull.Value; }'#10,
+    'public string ColumnName { get { return _name; } set { _name = value; } }'#10'public string Caption { get { return _caption == null ? _name : _caption; } set { _caption = value; } }'#10'string _caption;'#10,
+    'public Type DataType { get { return _type == null ? typeof(string) : _type; } set { _type = value; } }'#10'public object DefaultValue { get; set; }'#10'public bool AllowDBNull { get; set; }'#10'public bool ReadOnly { get; set; }'#10,
+    'public bool Unique { get; set; }'#10'public bool AutoIncrement { get; set; }'#10'public long AutoIncrementSeed { get; set; }'#10'public long AutoIncrementStep { get; set; }'#10'public int MaxLength { get; set; }'#10'public string Expression { get; set; }'#10,
+    'public DataTable Table { get { return _table; } }'#10'public int Ordinal { get { return _table == null ? -1 : _table.Columns.IndexOf(this); } }'#10'public override string ToString() { return _name; }'#10'}'#10,
+    'public class DataColumnCollection : System.Collections.Generic.IEnumerable<DataColumn>'#10'{'#10'internal System.Collections.Generic.List<DataColumn> _l = new System.Collections.Generic.List<DataColumn>();'#10'internal DataTable _t;'#10,
+    'public int Count { get { return _l.Count; } }'#10'public DataColumn this[int i] { get { return _l[i]; } }'#10'public DataColumn this[string name] { get { int k = IndexOf(name); return k < 0 ? null : _l[k]; } }'#10'public DataColumn Add(DataColumn c)'#10'{'#10,
+    'if (c.ColumnName == "") c.ColumnName = "Column" + (_l.Count + 1);'#10'if (IndexOf(c.ColumnName) >= 0) throw new DuplicateNameException("La colonne ''" + c.ColumnName + "'' existe d\u00e9j\u00e0 dans la table.");'#10'c._table = _t; _l.Add(c);'#10,
+    'for (int i = 0; i < _t.Rows.Count; i++) _t.Rows[i].__Grow();'#10'return c;'#10'}'#10'public DataColumn Add(string columnName) { return Add(new DataColumn(columnName)); }'#10,
+    'public DataColumn Add(string columnName, Type type) { return Add(new DataColumn(columnName, type)); }'#10'public DataColumn Add() { return Add(new DataColumn()); }'#10,
+    'public void AddRange(DataColumn[] columns) { for (int i = 0; i < columns.Length; i++) Add(columns[i]); }'#10'public bool Contains(string name) { return IndexOf(name) >= 0; }'#10'public int IndexOf(DataColumn c) { return _l.IndexOf(c); }'#10,
+    'public int IndexOf(string name) { for (int i = 0; i < _l.Count; i++) if (string.Compare(_l[i].ColumnName, name, StringComparison.OrdinalIgnoreCase) == 0) return i; return -1; }'#10,
+    'public void Remove(string name) { int k = IndexOf(name); if (k >= 0) RemoveAt(k); }'#10'public void Remove(DataColumn c) { int k = IndexOf(c); if (k >= 0) RemoveAt(k); }'#10,
+    'public void RemoveAt(int k) { _l.RemoveAt(k); for (int i = 0; i < _t.Rows.Count; i++) _t.Rows[i].__Drop(k); }'#10'public void Clear() { _l.Clear(); for (int i = 0; i < _t.Rows.Count; i++) _t.Rows[i].__Drop(-1); }'#10,
+    'public System.Collections.Generic.IEnumerator<DataColumn> GetEnumerator() { return _l.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10'public class DataRow'#10'{'#10,
+    'internal object[] _v; internal DataTable _t; DataRowState _st = DataRowState.Detached;'#10'internal DataRow(DataTable t)'#10'{'#10'_t = t; _v = new object[t.Columns.Count];'#10'for (int i = 0; i < _v.Length; i++) _v[i] = t.Columns[i].DefaultValue;'#10'}'#10,
+    'internal void __Grow() { object[] n = new object[_t.Columns.Count]; for (int i = 0; i < n.Length; i++) n[i] = i < _v.Length ? _v[i] : _t.Columns[i].DefaultValue; _v = n; }'#10'internal void __Drop(int k)'#10'{'#10,
+    'if (k < 0) { _v = new object[0]; return; }'#10'object[] n = new object[_v.Length - 1]; int j = 0;'#10'for (int i = 0; i < _v.Length; i++) if (i != k) n[j++] = _v[i];'#10'_v = n;'#10'}'#10'internal void __State(DataRowState s) { _st = s; }'#10'int Col(string name)'#10,
+    '{'#10'int k = _t.Columns.IndexOf(name);'#10'if (k < 0) throw new ArgumentException("La colonne ''" + name + "'' n''appartient pas \u00e0 la table " + _t.TableName + ".");'#10'return k;'#10'}'#10'public object this[int columnIndex]'#10'{'#10,
+    'get { if (columnIndex < 0 || columnIndex >= _v.Length) throw new IndexOutOfRangeException("Pas de colonne " + columnIndex + "."); return _v[columnIndex]; }'#10,
+    'set { if (columnIndex < 0 || columnIndex >= _v.Length) throw new IndexOutOfRangeException("Pas de colonne " + columnIndex + "."); _v[columnIndex] = value == null ? DBNull.Value : value; if (_st == DataRowState.Unchanged) _st = DataRowState.',
+    'Modified; }'#10'}'#10'public object this[string columnName] { get { return this[Col(columnName)]; } set { this[Col(columnName)] = value; } }'#10,
+    'public object this[DataColumn column] { get { return this[_t.Columns.IndexOf(column)]; } set { this[_t.Columns.IndexOf(column)] = value; } }'#10'public object[] ItemArray'#10'{'#10,
+    'get { object[] r = new object[_v.Length]; Array.Copy(_v, r, _v.Length); return r; }'#10'set { for (int i = 0; i < value.Length && i < _v.Length; i++) this[i] = value[i]; }'#10'}'#10'public DataTable Table { get { return _t; } }'#10,
+    'public DataRowState RowState { get { return _st; } }'#10'public bool IsNull(int columnIndex) { return DBNull.__Is(_v[columnIndex]); }'#10'public bool IsNull(string columnName) { return IsNull(Col(columnName)); }'#10,
+    'public bool IsNull(DataColumn column) { return IsNull(_t.Columns.IndexOf(column)); }'#10'public void Delete() { if (_st == DataRowState.Added) _t.Rows.Remove(this); else _st = DataRowState.Deleted; }'#10,
+    'public void AcceptChanges() { if (_st == DataRowState.Deleted) _t.Rows.Remove(this); else _st = DataRowState.Unchanged; }'#10'public void SetAdded() { _st = DataRowState.Added; }'#10'public void SetModified() { _st = DataRowState.Modified; }'#10,
+    'public void BeginEdit() { }'#10'public void EndEdit() { }'#10'public void CancelEdit() { }'#10'public T Field<T>(string columnName) { object o = this[columnName]; if (DBNull.__Is(o)) return default(T); return (T)o; }'#10,
+    'public T Field<T>(int columnIndex) { object o = this[columnIndex]; if (DBNull.__Is(o)) return default(T); return (T)o; }'#10'}'#10'public class DataRowCollection : System.Collections.Generic.IEnumerable<DataRow>'#10'{'#10,
+    'internal System.Collections.Generic.List<DataRow> _l = new System.Collections.Generic.List<DataRow>();'#10'internal DataTable _t;'#10'public int Count { get { return _l.Count; } }'#10'public DataRow this[int index] { get { return _l[index]; } }'#10,
+    'public void Add(DataRow row)'#10'{'#10'if (row._t != _t) throw new ArgumentException("Cette ligne appartient d\u00e9j\u00e0 \u00e0 une autre table.");'#10,
+    'if (_l.Contains(row)) throw new ArgumentException("Cette ligne appartient d\u00e9j\u00e0 \u00e0 cette table.");'#10'row.__State(DataRowState.Added); _l.Add(row);'#10'}'#10,
+    'public DataRow Add(params object[] values) { DataRow r = _t.NewRow(); r.ItemArray = values; Add(r); return r; }'#10,
+    'public void InsertAt(DataRow row, int pos) { row.__State(DataRowState.Added); if (pos >= _l.Count) _l.Add(row); else _l.Insert(pos, row); }'#10'public void Remove(DataRow row) { if (_l.Remove(row)) row.__State(DataRowState.Detached); }'#10,
+    'public void RemoveAt(int index) { Remove(_l[index]); }'#10'public void Clear() { _l.Clear(); }'#10'public bool Contains(object key) { return Find(key) != null; }'#10'public int IndexOf(DataRow row) { return _l.IndexOf(row); }'#10,
+    'public DataRow Find(object key)'#10'{'#10'int c = _t.__KeyCol();'#10'if (c < 0) throw new MissingPrimaryKeyException("La table n''a pas de cl\u00e9 primaire.");'#10,
+    'for (int i = 0; i < _l.Count; i++) if (object.Equals(_l[i][c], key) || (_l[i][c] != null && key != null && _l[i][c].ToString() == key.ToString())) return _l[i];'#10'return null;'#10'}'#10,
+    'public System.Collections.Generic.IEnumerator<DataRow> GetEnumerator() { return _l.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10,
+    'public class MissingPrimaryKeyException : DataException { public MissingPrimaryKeyException(string message) : base(message) { } }'#10'public class DataTable : System.ComponentModel.IListSource'#10'{'#10,
+    'string _name; DataColumnCollection _cols; DataRowCollection _rows; DataColumn[] _pk = new DataColumn[0]; internal DataSet _ds;'#10'public DataTable() : this("") { }'#10'public DataTable(string tableName)'#10'{'#10,
+    '_name = tableName == null ? "" : tableName;'#10'_cols = new DataColumnCollection(); _cols._t = this;'#10'_rows = new DataRowCollection(); _rows._t = this;'#10'}'#10'public string TableName { get { return _name; } set { _name = value; } }'#10,
+    'public DataColumnCollection Columns { get { return _cols; } }'#10'public DataRowCollection Rows { get { return _rows; } }'#10'public DataSet DataSet { get { return _ds; } }'#10,
+    'public DataColumn[] PrimaryKey { get { return _pk; } set { _pk = value == null ? new DataColumn[0] : value; } }'#10'internal int __KeyCol() { return _pk.Length > 0 ? _cols.IndexOf(_pk[0]) : -1; }'#10'public bool CaseSensitive { get; set; }'#10,
+    'public string Namespace { get; set; }'#10'public DataRow NewRow() { return new DataRow(this); }'#10'public DataView DefaultView { get { if (_view == null) _view = new DataView(this); return _view; } }'#10'DataView _view;'#10,
+    'public void Clear() { _rows.Clear(); }'#10'public void AcceptChanges() { for (int i = _rows.Count - 1; i >= 0; i--) _rows[i].AcceptChanges(); }'#10'public void RejectChanges() { }'#10'public void BeginLoadData() { }'#10'public void EndLoadData() { }'#10,
+    'public DataTable Clone() { DataTable t = new DataTable(_name); for (int i = 0; i < _cols.Count; i++) t.Columns.Add(new DataColumn(_cols[i].ColumnName, _cols[i].DataType)); return t; }'#10,
+    'public DataTable Copy() { DataTable t = Clone(); for (int i = 0; i < _rows.Count; i++) t.ImportRow(_rows[i]); return t; }'#10,
+    'public void ImportRow(DataRow row) { DataRow r = NewRow(); for (int i = 0; i < _cols.Count; i++) { int k = row.Table.Columns.IndexOf(_cols[i].ColumnName); if (k >= 0) r[i] = row[k]; } _rows.Add(r); r.__State(row.RowState); }'#10,
+    'public DataRow LoadDataRow(object[] values, bool fAcceptChanges) { DataRow r = _rows.Add(values); if (fAcceptChanges) r.AcceptChanges(); return r; }'#10'public DataRow[] Select() { return Select(null, null); }'#10,
+    'public DataRow[] Select(string filterExpression) { return Select(filterExpression, null); }'#10'public DataRow[] Select(string filterExpression, string sort)'#10'{'#10,
+    'DataView v = new DataView(this, filterExpression, sort, DataViewRowState.CurrentRows);'#10'DataRow[] r = new DataRow[v.Count];'#10'for (int i = 0; i < r.Length; i++) r[i] = v[i].Row;'#10'return r;'#10'}'#10,
+    'public object Compute(string expression, string filter)'#10'{'#10'string e = expression.Trim(); int p = e.IndexOf(''(''); if (p < 0 || !e.EndsWith(")")) throw new NotSupportedException("Expression non prise en charge par Zero C# : " + expression);'#10,
+    'string f = e.Substring(0, p).Trim().ToLower(), c = e.Substring(p + 1, e.Length - p - 2).Trim();'#10'DataRow[] rows = Select(filter);'#10'if (f == "count") return rows.Length;'#10'double s = 0, mn = double.MaxValue, mx = double.MinValue; int n = 0;'#10,
+    'for (int i = 0; i < rows.Length; i++) { if (rows[i].IsNull(c)) continue; double v = Convert.ToDouble(rows[i][c]); s += v; n++; if (v < mn) mn = v; if (v > mx) mx = v; }'#10,
+    'if (f == "sum") return s; if (f == "min") return n == 0 ? (object)DBNull.Value : mn; if (f == "max") return n == 0 ? (object)DBNull.Value : mx; if (f == "avg") return n == 0 ? (object)DBNull.Value : s / n;'#10,
+    'throw new NotSupportedException("Agr\u00e9gat non pris en charge par Zero C# : " + f);'#10'}'#10'public System.Collections.IList GetList() { return DefaultView.__List(); }'#10'public bool ContainsListCollection { get { return false; } }'#10,
+    'public override string ToString() { return _name; }'#10'}'#10'public class DataTableCollection : System.Collections.Generic.IEnumerable<DataTable>'#10'{'#10,
+    'internal System.Collections.Generic.List<DataTable> _l = new System.Collections.Generic.List<DataTable>();'#10'internal DataSet _ds;'#10'public int Count { get { return _l.Count; } }'#10'public DataTable this[int index] { get { return _l[index]; } }'#10,
+    'public DataTable this[string name] { get { for (int i = 0; i < _l.Count; i++) if (string.Compare(_l[i].TableName, name, StringComparison.OrdinalIgnoreCase) == 0) return _l[i]; return null; } }'#10,
+    'public DataTable Add() { return Add("Table" + (_l.Count == 0 ? "" : _l.Count.ToString())); }'#10'public DataTable Add(string name) { DataTable t = new DataTable(name); Add(t); return t; }'#10,
+    'public void Add(DataTable t) { if (this[t.TableName] != null && t.TableName != "") throw new DuplicateNameException("La table ''" + t.TableName + "'' existe d\u00e9j\u00e0."); t._ds = _ds; _l.Add(t); }'#10,
+    'public bool Contains(string name) { return this[name] != null; }'#10,
+    'public int IndexOf(string name) { for (int i = 0; i < _l.Count; i++) if (string.Compare(_l[i].TableName, name, StringComparison.OrdinalIgnoreCase) == 0) return i; return -1; }'#10,
+    'public void Remove(string name) { DataTable t = this[name]; if (t != null) _l.Remove(t); }'#10'public void Remove(DataTable t) { _l.Remove(t); }'#10'public void Clear() { _l.Clear(); }'#10,
+    'public System.Collections.Generic.IEnumerator<DataTable> GetEnumerator() { return _l.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10,
+    'public class DataSet : System.ComponentModel.IListSource'#10'{'#10'DataTableCollection _t = new DataTableCollection();'#10'public DataSet() : this("NewDataSet") { }'#10'public DataSet(string dataSetName) { DataSetName = dataSetName; _t._ds = this; }'#10,
+    'public string DataSetName { get; set; }'#10'public DataTableCollection Tables { get { return _t; } }'#10'public void Clear() { for (int i = 0; i < _t.Count; i++) _t[i].Clear(); }'#10,
+    'public void AcceptChanges() { for (int i = 0; i < _t.Count; i++) _t[i].AcceptChanges(); }'#10'public DataSet Copy() { DataSet d = new DataSet(DataSetName); for (int i = 0; i < _t.Count; i++) d.Tables.Add(_t[i].Copy()); return d; }'#10,
+    'public System.Collections.IList GetList() { return _t.Count > 0 ? _t[0].GetList() : new System.Collections.ArrayList(); }'#10'public bool ContainsListCollection { get { return true; } }'#10,
+    'public void WriteXml(string fileName) { System.IO.File.WriteAllText(fileName, GetXml()); }'#10'public string GetXml()'#10'{'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'sb.Append("<" + DataSetName + ">\r\n");'#10,
+    'for (int i = 0; i < _t.Count; i++)'#10'for (int r = 0; r < _t[i].Rows.Count; r++)'#10'{'#10'sb.Append("  <" + _t[i].TableName + ">\r\n");'#10'for (int c = 0; c < _t[i].Columns.Count; c++)'#10,
+    'if (!_t[i].Rows[r].IsNull(c)) sb.Append("    <" + _t[i].Columns[c].ColumnName + ">" + System.Xml.XmlNode.Esc(_t[i].Rows[r][c].ToString(), false) + "</" + _t[i].Columns[c].ColumnName + ">\r\n");'#10,
+    'sb.Append("  </" + _t[i].TableName + ">\r\n");'#10'}'#10'sb.Append("</" + DataSetName + ">");'#10'return sb.ToString();'#10'}'#10'public void ReadXml(string fileName)'#10'{'#10'System.Xml.XmlDocument d = new System.Xml.XmlDocument();'#10'd.Load(fileName);'#10,
+    'System.Xml.XmlElement root = d.DocumentElement;'#10'DataSetName = root.Name;'#10'for (int i = 0; i < root.ChildNodes.Count; i++)'#10'{'#10'System.Xml.XmlNode rn = root.ChildNodes[i];'#10'if (rn.NodeType != System.Xml.XmlNodeType.Element) continue;'#10,
+    'DataTable t = _t[rn.Name];'#10'if (t == null) t = _t.Add(rn.Name);'#10'DataRow row = t.NewRow();'#10'for (int j = 0; j < rn.ChildNodes.Count; j++)'#10'{'#10'System.Xml.XmlNode cn = rn.ChildNodes[j];'#10'if (cn.NodeType != System.Xml.XmlNodeType.Element) continue;'#10,
+    'if (!t.Columns.Contains(cn.Name)) { t.Columns.Add(cn.Name); row.__Grow(); }'#10'row[cn.Name] = cn.InnerText;'#10'}'#10't.Rows.Add(row);'#10'}'#10'AcceptChanges();'#10'}'#10'}'#10'[Flags]'#10,
+    'public enum DataViewRowState { None = 0, Unchanged = 2, Added = 4, Deleted = 8, ModifiedCurrent = 16, ModifiedOriginal = 32, OriginalRows = 42, CurrentRows = 22 }'#10'public class DataRowView'#10'{'#10'DataView _v; DataRow _r;'#10,
+    'internal DataRowView(DataView v, DataRow r) { _v = v; _r = r; }'#10'public DataRow Row { get { return _r; } }'#10'public DataView DataView { get { return _v; } }'#10'public object this[int i] { get { return _r[i]; } set { _r[i] = value; } }'#10,
+    'public object this[string name] { get { return _r[name]; } set { _r[name] = value; } }'#10'public void Delete() { _r.Delete(); }'#10'public void BeginEdit() { }'#10'public void EndEdit() { }'#10'}'#10,
+    'public class DataView : System.ComponentModel.IListSource, System.Collections.Generic.IEnumerable<DataRowView>'#10'{'#10'DataTable _t; string _sort = "", _filter = ""; DataViewRowState _state = DataViewRowState.CurrentRows;'#10'public DataView() { }'#10,
+    'public DataView(DataTable table) { _t = table; }'#10,
+    'public DataView(DataTable table, string rowFilter, string sort, DataViewRowState rowState) { _t = table; _filter = rowFilter == null ? "" : rowFilter; _sort = sort == null ? "" : sort; _state = rowState; }'#10,
+    'public DataTable Table { get { return _t; } set { _t = value; } }'#10'public string Sort { get { return _sort; } set { _sort = value == null ? "" : value; } }'#10,
+    'public string RowFilter { get { return _filter; } set { _filter = value == null ? "" : value; } }'#10'public DataViewRowState RowStateFilter { get { return _state; } set { _state = value; } }'#10'public bool AllowNew { get; set; }'#10,
+    'public bool AllowEdit { get; set; }'#10'public bool AllowDelete { get; set; }'#10'System.Collections.Generic.List<DataRow> Rows()'#10'{'#10'System.Collections.Generic.List<DataRow> r = new System.Collections.Generic.List<DataRow>();'#10,
+    'if (_t == null) return r;'#10'for (int i = 0; i < _t.Rows.Count; i++)'#10'{'#10'DataRow x = _t.Rows[i];'#10'if (x.RowState == DataRowState.Deleted && (_state & DataViewRowState.Deleted) == 0) continue;'#10,
+    'if (_filter != "" && !__Filter.Test(x, _filter)) continue;'#10'r.Add(x);'#10'}'#10'if (_sort.Trim() != "") __SortRows(r);'#10'return r;'#10'}'#10'void __SortRows(System.Collections.Generic.List<DataRow> r)'#10'{'#10'string[] keys = _sort.Split('','');'#10,
+    'int[] col = new int[keys.Length]; bool[] desc = new bool[keys.Length];'#10'for (int k = 0; k < keys.Length; k++)'#10'{'#10'string s = keys[k].Trim(); string u = s.ToUpper();'#10,
+    'if (u.EndsWith(" DESC")) { desc[k] = true; s = s.Substring(0, s.Length - 5).Trim(); }'#10'else if (u.EndsWith(" ASC")) s = s.Substring(0, s.Length - 4).Trim();'#10'if (s.StartsWith("[") && s.EndsWith("]")) s = s.Substring(1, s.Length - 2);'#10,
+    'col[k] = _t.Columns.IndexOf(s);'#10'if (col[k] < 0) throw new IndexOutOfRangeException("Impossible de trier : la colonne ''" + s + "'' n''existe pas.");'#10'}'#10'for (int i = 1; i < r.Count; i++)'#10'{'#10'DataRow x = r[i]; int j = i - 1;'#10,
+    'while (j >= 0 && __Cmp(r[j], x, col, desc) > 0) { r[j + 1] = r[j]; j--; }'#10'r[j + 1] = x;'#10'}'#10'}'#10'static int __Cmp(DataRow a, DataRow b, int[] col, bool[] desc)'#10'{'#10'for (int k = 0; k < col.Length; k++)'#10'{'#10,
+    'int c = __Filter.CmpVal(a[col[k]], b[col[k]]);'#10'if (c != 0) return desc[k] ? -c : c;'#10'}'#10'return 0;'#10'}'#10'public int Count { get { return Rows().Count; } }'#10'public DataRowView this[int index] { get { return new DataRowView(this, Rows()[index]); } }'#10,
+    'public DataRowView AddNew() { DataRow r = _t.NewRow(); _t.Rows.Add(r); return new DataRowView(this, r); }'#10'public void Delete(int index) { Rows()[index].Delete(); }'#10'public int Find(object key)'#10'{'#10,
+    'System.Collections.Generic.List<DataRow> l = Rows();'#10'string[] keys = _sort.Split('','');'#10'string s = keys[0].Trim(); int sp = s.IndexOf('' ''); if (sp > 0) s = s.Substring(0, sp);'#10'int c = _t.Columns.IndexOf(s);'#10,
+    'for (int i = 0; i < l.Count; i++) if (c >= 0 && __Filter.CmpVal(l[i][c], key) == 0) return i;'#10'return -1;'#10'}'#10,
+    'public DataTable ToTable() { DataTable t = _t.Clone(); System.Collections.Generic.List<DataRow> l = Rows(); for (int i = 0; i < l.Count; i++) t.ImportRow(l[i]); return t; }'#10,
+    'internal System.Collections.IList __List() { System.Collections.ArrayList a = new System.Collections.ArrayList(); System.Collections.Generic.List<DataRow> l = Rows(); for (int i = 0; i < l.Count; i++) a.Add(new DataRowView(this, l[i])); ret',
+    'urn a; }'#10'public System.Collections.IList GetList() { return __List(); }'#10'public bool ContainsListCollection { get { return false; } }'#10'public System.Collections.Generic.IEnumerator<DataRowView> GetEnumerator()'#10'{'#10,
+    'System.Collections.Generic.List<DataRowView> v = new System.Collections.Generic.List<DataRowView>();'#10'System.Collections.Generic.List<DataRow> l = Rows();'#10'for (int i = 0; i < l.Count; i++) v.Add(new DataRowView(this, l[i]));'#10,
+    'return v.GetEnumerator();'#10'}'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return GetEnumerator(); }'#10'}'#10'class __Filter'#10'{'#10'internal static int CmpVal(object a, object b)'#10'{'#10,
+    'bool na = DBNull.__Is(a), nb = DBNull.__Is(b);'#10'if (na || nb) return na == nb ? 0 : (na ? -1 : 1);'#10,
+    'if ((a is int || a is long || a is double || a is short || a is byte || a is float) && (b is int || b is long || b is double || b is short || b is byte || b is float || b is string))'#10'{'#10'double x = Convert.ToDouble(a), y;'#10,
+    'if (b is string) { if (!double.TryParse((string)b, out y)) return string.Compare(a.ToString(), (string)b); } else y = Convert.ToDouble(b);'#10'return x < y ? -1 : (x > y ? 1 : 0);'#10'}'#10,
+    'if (a is DateTime && b is DateTime) return ((DateTime)a).CompareTo((DateTime)b);'#10'if (a is bool && b is bool) return ((bool)a == (bool)b) ? 0 : ((bool)a ? 1 : -1);'#10,
+    'return string.Compare(a.ToString(), b.ToString(), StringComparison.OrdinalIgnoreCase);'#10'}'#10'string _s; int _p; DataRow _r;'#10,
+    'public static bool Test(DataRow r, string f) { __Filter x = new __Filter(); x._s = f; x._r = r; x._p = 0; bool v = x.Or(); x.Bl(); if (x._p < f.Length) throw new EvaluateException("Filtre non pris en charge par Zero C# : " + f); return v; }',
+    #10'void Bl() { while (_p < _s.Length && _s[_p] == '' '') _p++; }'#10,
+    'bool Kw(string k) { Bl(); if (_p + k.Length <= _s.Length && string.Compare(_s.Substring(_p, k.Length), k, StringComparison.OrdinalIgnoreCase) == 0 && (_p + k.Length == _s.Length || !char.IsLetterOrDigit(_s[_p + k.Length]))) { _p += k.Length',
+    '; return true; } return false; }'#10'bool Or() { bool v = And(); while (Kw("OR")) { bool w = And(); v = v || w; } return v; }'#10'bool And() { bool v = Not(); while (Kw("AND")) { bool w = Not(); v = v && w; } return v; }'#10,
+    'bool Not() { if (Kw("NOT")) return !Not(); return Cmp(); }'#10'object Operand()'#10'{'#10'Bl();'#10'if (_p >= _s.Length) throw new EvaluateException("Filtre incomplet : " + _s);'#10'char c = _s[_p];'#10'if (c == ''\'''')'#10'{'#10,
+    'System.Text.StringBuilder sb = new System.Text.StringBuilder(); _p++;'#10,
+    'while (_p < _s.Length) { if (_s[_p] == ''\'''') { if (_p + 1 < _s.Length && _s[_p + 1] == ''\'''') { sb.Append(''\''''); _p += 2; continue; } _p++; break; } sb.Append(_s[_p++]); }'#10'return sb.ToString();'#10'}'#10,
+    'if (c == ''#'') { int k = _s.IndexOf(''#'', _p + 1); string d = _s.Substring(_p + 1, k - _p - 1); _p = k + 1; return DateTime.Parse(d); }'#10,
+    'if (char.IsDigit(c) || c == ''-'' || c == ''.'') { int b = _p; _p++; while (_p < _s.Length && (char.IsDigit(_s[_p]) || _s[_p] == ''.'')) _p++; return double.Parse(_s.Substring(b, _p - b)); }'#10'string name;'#10,
+    'if (c == ''['') { int k = _s.IndexOf('']'', _p); name = _s.Substring(_p + 1, k - _p - 1); _p = k + 1; }'#10'else { int b = _p; while (_p < _s.Length && (char.IsLetterOrDigit(_s[_p]) || _s[_p] == ''_'')) _p++; name = _s.Substring(b, _p - b); }'#10,
+    'if (string.Compare(name, "true", StringComparison.OrdinalIgnoreCase) == 0) return true;'#10'if (string.Compare(name, "false", StringComparison.OrdinalIgnoreCase) == 0) return false;'#10,
+    'if (string.Compare(name, "null", StringComparison.OrdinalIgnoreCase) == 0) return DBNull.Value;'#10'return _r[name];'#10'}'#10'bool Cmp()'#10'{'#10'Bl();'#10,
+    'if (_p < _s.Length && _s[_p] == ''('') { _p++; bool v = Or(); Bl(); if (_p < _s.Length && _s[_p] == '')'') _p++; return v; }'#10'object a = Operand();'#10,
+    'if (Kw("IS")) { bool neg = Kw("NOT"); Kw("NULL"); bool isn = DBNull.__Is(a); return neg ? !isn : isn; }'#10'if (Kw("LIKE"))'#10'{'#10'string pat = Operand().ToString(); string v = DBNull.__Is(a) ? "" : a.ToString();'#10,
+    'bool st = pat.EndsWith("%") || pat.EndsWith("*"), en = pat.StartsWith("%") || pat.StartsWith("*");'#10'string core = pat.Trim(''%'', ''*'');'#10'if (st && en) return v.IndexOf(core, StringComparison.OrdinalIgnoreCase) >= 0;'#10,
+    'if (st) return v.StartsWith(core, StringComparison.OrdinalIgnoreCase);'#10'if (en) return v.EndsWith(core, StringComparison.OrdinalIgnoreCase);'#10'return string.Compare(v, core, StringComparison.OrdinalIgnoreCase) == 0;'#10'}'#10'Bl();'#10'string op = "";'#10,
+    'while (_p < _s.Length && "=<>!".IndexOf(_s[_p]) >= 0) op += _s[_p++];'#10'if (op == "") return a is bool && (bool)a;'#10'object b = Operand();'#10'int c = CmpVal(a, b);'#10'switch (op)'#10'{'#10'case "=": return c == 0;'#10'case "<>": case "!=": return c != 0;'#10,
+    'case "<": return c < 0;'#10'case ">": return c > 0;'#10'case "<=": return c <= 0;'#10'case ">=": return c >= 0;'#10'}'#10'throw new EvaluateException("Op\u00e9rateur inconnu dans le filtre : " + op);'#10'}'#10'}'#10,
+    'public class EvaluateException : DataException { public EvaluateException(string message) : base(message) { } }'#10'}'#10'namespace System.Data.Common'#10'{'#10'public abstract class DbConnection : System.Data.IDbConnection'#10'{'#10,
+    'public abstract string ConnectionString { get; set; }'#10'public abstract System.Data.ConnectionState State { get; }'#10'public abstract void Open();'#10'public abstract void Close();'#10'public virtual string Database { get { return ""; } }'#10,
+    'public virtual string DataSource { get { return ""; } }'#10'public virtual int ConnectionTimeout { get { return 15; } }'#10'public void Dispose() { Close(); }'#10'}'#10'public abstract class DbParameter : System.Data.IDbDataParameter'#10'{'#10,
+    'public abstract string ParameterName { get; set; }'#10'public abstract object Value { get; set; }'#10'public abstract System.Data.ParameterDirection Direction { get; set; }'#10'public abstract System.Data.DbType DbType { get; set; }'#10,
+    'public abstract int Size { get; set; }'#10'public bool IsNullable { get; set; }'#10'public string SourceColumn { get; set; }'#10'}'#10'public abstract class DbDataReader : System.Data.IDataReader'#10'{'#10'public abstract int FieldCount { get; }'#10,
+    'public abstract object this[int i] { get; }'#10'public abstract object this[string name] { get; }'#10'public abstract string GetName(int i);'#10'public abstract int GetOrdinal(string name);'#10'public abstract object GetValue(int i);'#10,
+    'public abstract bool IsDBNull(int i);'#10'public virtual string GetString(int i) { return (string)GetValue(i); }'#10'public virtual int GetInt32(int i) { return Convert.ToInt32(GetValue(i)); }'#10,
+    'public virtual long GetInt64(int i) { object o = GetValue(i); if (o is long) return (long)o; return Convert.ToInt32(o); }'#10'public virtual short GetInt16(int i) { return (short)Convert.ToInt32(GetValue(i)); }'#10,
+    'public virtual byte GetByte(int i) { return (byte)Convert.ToInt32(GetValue(i)); }'#10'public virtual bool GetBoolean(int i) { object o = GetValue(i); if (o is bool) return (bool)o; return Convert.ToInt32(o) != 0; }'#10,
+    'public virtual double GetDouble(int i) { return Convert.ToDouble(GetValue(i)); }'#10'public virtual float GetFloat(int i) { return (float)Convert.ToDouble(GetValue(i)); }'#10,
+    'public virtual double GetDecimal(int i) { return Convert.ToDouble(GetValue(i)); }'#10'public virtual DateTime GetDateTime(int i) { return (DateTime)GetValue(i); }'#10'public virtual Guid GetGuid(int i) { return (Guid)GetValue(i); }'#10,
+    'public virtual char GetChar(int i) { return GetString(i)[0]; }'#10'public virtual int GetValues(object[] values) { int n = Math.Min(values.Length, FieldCount); for (int i = 0; i < n; i++) values[i] = GetValue(i); return n; }'#10,
+    'public virtual Type GetFieldType(int i) { object o = GetValue(i); return o == null ? typeof(object) : o.GetType(); }'#10'public virtual string GetDataTypeName(int i) { return GetFieldType(i).Name; }'#10'public abstract bool Read();'#10,
+    'public abstract void Close();'#10'public abstract bool IsClosed { get; }'#10'public virtual bool NextResult() { return false; }'#10'public virtual int RecordsAffected { get { return -1; } }'#10'public abstract bool HasRows { get; }'#10,
+    'public virtual int Depth { get { return 0; } }'#10'public void Dispose() { Close(); }'#10'}'#10'}'#10'namespace System.Data.SqlClient'#10'{'#10'public sealed class SqlException : System.Data.DataException'#10'{'#10'public SqlException(string message) : base(message) { }'#10,
+    'public int Number { get { return 0; } }'#10'public byte Class { get { return 0; } }'#10'public int LineNumber { get { return 0; } }'#10'public string Server { get { return ""; } }'#10'public string Procedure { get { return ""; } }'#10'}'#10,
+    'public sealed class SqlConnection : System.Data.Common.DbConnection'#10'{'#10'string _cs = ""; System.Data.ConnectionState _st = System.Data.ConnectionState.Closed;'#10'public SqlConnection() { }'#10,
+    'public SqlConnection(string connectionString) { _cs = connectionString == null ? "" : connectionString; }'#10'public override string ConnectionString { get { return _cs; } set { _cs = value == null ? "" : value; } }'#10,
+    'public override System.Data.ConnectionState State { get { return _st; } }'#10'public override string Database { get { return __Part("Initial Catalog", "Database"); } }'#10,
+    'public override string DataSource { get { return __Part("Data Source", "Server"); } }'#10'public string ServerVersion { get { throw new InvalidOperationException("La connexion n''est pas ouverte."); } }'#10,
+    'public string WorkstationId { get { return "OS2-ZERO"; } }'#10'string __Part(string a, string b)'#10'{'#10'string[] p = _cs.Split('';'');'#10'for (int i = 0; i < p.Length; i++)'#10'{'#10'int k = p[i].IndexOf(''='');'#10'if (k < 0) continue;'#10,
+    'string n = p[i].Substring(0, k).Trim();'#10'if (string.Compare(n, a, StringComparison.OrdinalIgnoreCase) == 0 || string.Compare(n, b, StringComparison.OrdinalIgnoreCase) == 0) return p[i].Substring(k + 1).Trim();'#10'}'#10'return "";'#10'}'#10,
+    'public override void Open()'#10'{'#10'throw new NotSupportedException("SqlConnection.Open : Zero C# n''a pas de client SQL Server (protocole TDS) ; OS2-Zero ne peut pas joindre le serveur ''" + DataSource + "''.");'#10'}'#10,
+    'public override void Close() { _st = System.Data.ConnectionState.Closed; }'#10'public SqlCommand CreateCommand() { return new SqlCommand("", this); }'#10'public SqlTransaction BeginTransaction() { Open(); return null; }'#10,
+    'public void ChangeDatabase(string database) { }'#10'}'#10'public sealed class SqlTransaction : IDisposable'#10'{'#10'public void Commit() { }'#10'public void Rollback() { }'#10'public void Dispose() { }'#10'}'#10,
+    'public sealed class SqlParameter : System.Data.Common.DbParameter'#10'{'#10,
+    'string _name = ""; object _value; System.Data.ParameterDirection _dir = System.Data.ParameterDirection.Input; System.Data.DbType _dbt = System.Data.DbType.String; int _size;'#10'public SqlParameter() { }'#10,
+    'public SqlParameter(string parameterName, object value) { _name = parameterName; _value = value; }'#10'public SqlParameter(string parameterName, System.Data.SqlDbType dbType) { _name = parameterName; SqlDbType = dbType; }'#10,
+    'public SqlParameter(string parameterName, System.Data.SqlDbType dbType, int size) { _name = parameterName; SqlDbType = dbType; _size = size; }'#10,
+    'public SqlParameter(string parameterName, System.Data.SqlDbType dbType, int size, string sourceColumn) { _name = parameterName; SqlDbType = dbType; _size = size; SourceColumn = sourceColumn; }'#10,
+    'public override string ParameterName { get { return _name; } set { _name = value; } }'#10'public override object Value { get { return _value; } set { _value = value; } }'#10,
+    'public override System.Data.ParameterDirection Direction { get { return _dir; } set { _dir = value; } }'#10'public override System.Data.DbType DbType { get { return _dbt; } set { _dbt = value; } }'#10,
+    'public override int Size { get { return _size; } set { _size = value; } }'#10'public System.Data.SqlDbType SqlDbType { get; set; }'#10'public byte Precision { get; set; }'#10'public byte Scale { get; set; }'#10,
+    'public override string ToString() { return _name; }'#10'}'#10'public sealed class SqlParameterCollection : System.Collections.Generic.IEnumerable<SqlParameter>'#10'{'#10,
+    'System.Collections.Generic.List<SqlParameter> _l = new System.Collections.Generic.List<SqlParameter>();'#10'public int Count { get { return _l.Count; } }'#10,
+    'public SqlParameter this[int index] { get { return _l[index]; } set { _l[index] = value; } }'#10,
+    'public SqlParameter this[string parameterName] { get { int k = IndexOf(parameterName); if (k < 0) throw new IndexOutOfRangeException("Param\u00e8tre ''" + parameterName + "'' absent."); return _l[k]; } }'#10,
+    'public SqlParameter Add(SqlParameter value) { _l.Add(value); return value; }'#10'public SqlParameter Add(string parameterName, System.Data.SqlDbType sqlDbType) { return Add(new SqlParameter(parameterName, sqlDbType)); }'#10,
+    'public SqlParameter Add(string parameterName, System.Data.SqlDbType sqlDbType, int size) { return Add(new SqlParameter(parameterName, sqlDbType, size)); }'#10,
+    'public SqlParameter AddWithValue(string parameterName, object value) { return Add(new SqlParameter(parameterName, value)); }'#10'public bool Contains(string parameterName) { return IndexOf(parameterName) >= 0; }'#10,
+    'public int IndexOf(string parameterName) { for (int i = 0; i < _l.Count; i++) if (string.Compare(_l[i].ParameterName, parameterName, StringComparison.OrdinalIgnoreCase) == 0) return i; return -1; }'#10,
+    'public void Remove(SqlParameter value) { _l.Remove(value); }'#10'public void RemoveAt(int index) { _l.RemoveAt(index); }'#10'public void Clear() { _l.Clear(); }'#10,
+    'public System.Collections.Generic.IEnumerator<SqlParameter> GetEnumerator() { return _l.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10,
+    'public sealed class SqlCommand : System.Data.IDbCommand'#10'{'#10'SqlParameterCollection _p = new SqlParameterCollection();'#10'public SqlCommand() { CommandText = ""; CommandType = System.Data.CommandType.Text; CommandTimeout = 30; }'#10,
+    'public SqlCommand(string cmdText) : this() { CommandText = cmdText; }'#10'public SqlCommand(string cmdText, SqlConnection connection) : this() { CommandText = cmdText; Connection = connection; }'#10,
+    'public SqlCommand(string cmdText, SqlConnection connection, SqlTransaction transaction) : this(cmdText, connection) { Transaction = transaction; }'#10'public string CommandText { get; set; }'#10,
+    'public System.Data.CommandType CommandType { get; set; }'#10'public int CommandTimeout { get; set; }'#10'public SqlConnection Connection { get; set; }'#10'public SqlTransaction Transaction { get; set; }'#10,
+    'public SqlParameterCollection Parameters { get { return _p; } }'#10'void Check()'#10'{'#10'if (Connection == null) throw new InvalidOperationException("SqlCommand : la propri\u00e9t\u00e9 Connection n''est pas initialis\u00e9e.");'#10,
+    'if (Connection.State != System.Data.ConnectionState.Open) throw new InvalidOperationException("SqlCommand : la connexion n''est pas ouverte (Zero C# n''a pas de client SQL Server).");'#10'}'#10'public int ExecuteNonQuery() { Check(); return 0; }'#10,
+    'public object ExecuteScalar() { Check(); return null; }'#10'public SqlDataReader ExecuteReader() { Check(); return null; }'#10'public SqlDataReader ExecuteReader(System.Data.CommandBehavior behavior) { Check(); return null; }'#10,
+    'public SqlParameter CreateParameter() { return new SqlParameter(); }'#10'public void Cancel() { }'#10'public void Prepare() { }'#10'public void Dispose() { }'#10'}'#10'public sealed class SqlDataReader : System.Data.Common.DbDataReader'#10'{'#10'SqlDataReader() { }'#10,
+    'public override int FieldCount { get { return 0; } }'#10'public override object this[int i] { get { return GetValue(i); } }'#10'public override object this[string name] { get { return GetValue(GetOrdinal(name)); } }'#10,
+    'public override string GetName(int i) { throw new IndexOutOfRangeException(); }'#10'public override int GetOrdinal(string name) { throw new IndexOutOfRangeException("Colonne ''" + name + "'' absente."); }'#10,
+    'public override object GetValue(int i) { throw new InvalidOperationException("Aucune donn\u00e9e."); }'#10'public override bool IsDBNull(int i) { return true; }'#10'public override bool Read() { return false; }'#10'public override void Close() { }'#10,
+    'public override bool IsClosed { get { return true; } }'#10'public override bool HasRows { get { return false; } }'#10'}'#10'public sealed class SqlCommandBuilder'#10'{'#10'public SqlCommandBuilder() { }'#10'public SqlCommandBuilder(SqlDataAdapter adapter) { }'#10'}'#10,
+    'public sealed class SqlDataAdapter : IDisposable'#10'{'#10'public SqlDataAdapter() { }'#10'public SqlDataAdapter(SqlCommand selectCommand) { SelectCommand = selectCommand; }'#10,
+    'public SqlDataAdapter(string selectCommandText, SqlConnection selectConnection) { SelectCommand = new SqlCommand(selectCommandText, selectConnection); }'#10,
+    'public SqlDataAdapter(string selectCommandText, string selectConnectionString) { SelectCommand = new SqlCommand(selectCommandText, new SqlConnection(selectConnectionString)); }'#10'public SqlCommand SelectCommand { get; set; }'#10,
+    'public SqlCommand InsertCommand { get; set; }'#10'public SqlCommand UpdateCommand { get; set; }'#10'public SqlCommand DeleteCommand { get; set; }'#10'public System.Data.MissingSchemaAction MissingSchemaAction { get; set; }'#10'int Run()'#10'{'#10,
+    'if (SelectCommand == null || SelectCommand.Connection == null) throw new InvalidOperationException("SqlDataAdapter : SelectCommand ou sa connexion n''est pas initialis\u00e9.");'#10,
+    'if (SelectCommand.Connection.State != System.Data.ConnectionState.Open) SelectCommand.Connection.Open();'#10'SelectCommand.ExecuteReader();'#10'return 0;'#10'}'#10'public int Fill(System.Data.DataSet dataSet) { return Fill(dataSet, "Table"); }'#10,
+    'public int Fill(System.Data.DataSet dataSet, string srcTable) { int n = Run(); if (dataSet.Tables[srcTable] == null) dataSet.Tables.Add(srcTable); return n; }'#10'public int Fill(System.Data.DataTable dataTable) { return Run(); }'#10,
+    'public int Update(System.Data.DataSet dataSet) { return Run(); }'#10'public int Update(System.Data.DataTable dataTable) { return Run(); }'#10'public void Dispose() { }'#10'}'#10'}'#10);
+
+{ module W : System.Web (UI, WebControls, HtmlControls, Security, SessionState), System.Net.Mail }
+Const
+  ZLIBW_COUNT = 1492;
+  ZLIBW_LINES : Array[1..ZLIBW_COUNT] Of String[240] = (
+    'namespace System'#10'{'#10'public enum UriKind { RelativeOrAbsolute = 0, Absolute = 1, Relative = 2 }'#10,
+    'public class UriFormatException : FormatException { public UriFormatException() : base("URI incorrect.") { } public UriFormatException(string message) : base(message) { } }'#10'public class Uri'#10'{'#10,
+    'string _orig, _scheme = "", _host = "", _path = "", _query = "", _frag = "", _user = ""; int _port = -1; bool _abs;'#10'public Uri(string uriString) : this(uriString, UriKind.Absolute) { }'#10'public Uri(string uriString, UriKind uriKind)'#10'{'#10,
+    'if (uriString == null) throw new ArgumentNullException("uriString");'#10'_orig = uriString;'#10,
+    'if (!__Parse(uriString)) { if (uriKind == UriKind.Absolute) throw new UriFormatException("URI incorrect : ''" + uriString + "'' (le sch\u00e9ma est absent)."); __Rel(uriString); }'#10,
+    'else if (uriKind == UriKind.Relative) throw new UriFormatException("Un URI relatif \u00e9tait attendu : ''" + uriString + "''.");'#10'}'#10'public Uri(Uri baseUri, string relativeUri)'#10'{'#10'_orig = relativeUri;'#10'if (__Parse(relativeUri)) return;'#10,
+    '_abs = true; _scheme = baseUri._scheme; _host = baseUri._host; _port = baseUri._port; _user = baseUri._user;'#10'string r = relativeUri; int f = r.IndexOf(''#''); if (f >= 0) { _frag = r.Substring(f); r = r.Substring(0, f); }'#10,
+    'int q = r.IndexOf(''?''); if (q >= 0) { _query = r.Substring(q); r = r.Substring(0, q); }'#10'if (r.StartsWith("/")) _path = r;'#10'else if (r == "") { _path = baseUri._path; if (q < 0) _query = baseUri._query; }'#10,
+    'else { string b = baseUri._path; int k = b.LastIndexOf(''/''); _path = (k >= 0 ? b.Substring(0, k + 1) : "/") + r; }'#10'_path = __Dots(_path);'#10'}'#10'static string __Dots(string p)'#10'{'#10,
+    'System.Collections.Generic.List<string> o = new System.Collections.Generic.List<string>();'#10'string[] a = p.Split(''/'');'#10,
+    'for (int i = 0; i < a.Length; i++) { if (a[i] == ".") continue; if (a[i] == "..") { if (o.Count > 1) o.RemoveAt(o.Count - 1); continue; } o.Add(a[i]); }'#10'string r = string.Join("/", o.ToArray());'#10,
+    'if (p.EndsWith("/..") || p.EndsWith("/.")) r += "/";'#10'return r.StartsWith("/") ? r : "/" + r;'#10'}'#10,
+    'void __Rel(string s) { _abs = false; int f = s.IndexOf(''#''); if (f >= 0) { _frag = s.Substring(f); s = s.Substring(0, f); } int q = s.IndexOf(''?''); if (q >= 0) { _query = s.Substring(q); s = s.Substring(0, q); } _path = s; }'#10,
+    'bool __Parse(string s)'#10'{'#10'int c = s.IndexOf('':'');'#10'if (c <= 0) return false;'#10'for (int i = 0; i < c; i++) if (!char.IsLetterOrDigit(s[i]) && s[i] != ''+'' && s[i] != ''-'' && s[i] != ''.'') return false;'#10,
+    'if (c == 1 && s.Length > 2 && (s[2] == ''\\'' || s[2] == ''/'')) { _abs = true; _scheme = "file"; _path = "/" + s.Replace(''\\'', ''/''); return true; }'#10'_scheme = s.Substring(0, c).ToLower(); _abs = true;'#10'string r = s.Substring(c + 1);'#10,
+    'int f = r.IndexOf(''#''); if (f >= 0) { _frag = r.Substring(f); r = r.Substring(0, f); }'#10'int q = r.IndexOf(''?''); if (q >= 0) { _query = r.Substring(q); r = r.Substring(0, q); }'#10'if (r.StartsWith("//"))'#10'{'#10'r = r.Substring(2);'#10,
+    'int sl = r.IndexOf(''/'');'#10'string auth = sl >= 0 ? r.Substring(0, sl) : r;'#10'_path = sl >= 0 ? r.Substring(sl) : "/";'#10'int at = auth.LastIndexOf(''@''); if (at >= 0) { _user = auth.Substring(0, at); auth = auth.Substring(at + 1); }'#10,
+    'int pc = auth.LastIndexOf('':'');'#10'if (pc >= 0 && auth.IndexOf('']'') < pc) { int pv; if (!int.TryParse(auth.Substring(pc + 1), out pv)) throw new UriFormatException("Port incorrect : ''" + s + "''."); _port = pv; auth = auth.Substring(0, pc); }'#10,
+    '_host = auth.ToLower();'#10'}'#10'else _path = r;'#10'if (_port < 0) _port = __DefPort(_scheme);'#10'return true;'#10'}'#10,
+    'static int __DefPort(string s) { if (s == "http") return 80; if (s == "https") return 443; if (s == "ftp") return 21; if (s == "ssh") return 22; if (s == "telnet") return 23; if (s == "smtp") return 25; return -1; }'#10,
+    'void __Abs() { if (!_abs) throw new InvalidOperationException("Cette op\u00e9ration n''est pas prise en charge pour un URI relatif."); }'#10'public string OriginalString { get { return _orig; } }'#10,
+    'public bool IsAbsoluteUri { get { return _abs; } }'#10'public string Scheme { get { __Abs(); return _scheme; } }'#10'public string Host { get { __Abs(); return _host; } }'#10'public string DnsSafeHost { get { return Host; } }'#10,
+    'public string Authority { get { __Abs(); return IsDefaultPort ? _host : _host + ":" + _port; } }'#10'public int Port { get { __Abs(); return _port; } }'#10'public bool IsDefaultPort { get { __Abs(); return _port == __DefPort(_scheme); } }'#10,
+    'public string UserInfo { get { __Abs(); return _user; } }'#10'public string AbsolutePath { get { __Abs(); return _path; } }'#10,
+    'public string LocalPath { get { __Abs(); if (_scheme == "file") { string p = _path.TrimStart(''/''); return p.Replace(''/'', ''\\''); } return UnescapeDataString(_path); } }'#10'public string Query { get { __Abs(); return _query; } }'#10,
+    'public string Fragment { get { __Abs(); return _frag; } }'#10'public string PathAndQuery { get { __Abs(); return _path + _query; } }'#10'public bool IsFile { get { return _abs && _scheme == "file"; } }'#10,
+    'public bool IsLoopback { get { return _abs && (_host == "localhost" || _host == "127.0.0.1"); } }'#10,
+    'public string[] Segments { get { __Abs(); System.Collections.Generic.List<string> l = new System.Collections.Generic.List<string>(); int i = 0; while (i < _path.Length) { int k = _path.IndexOf(''/'', i); if (k < 0) { l.Add(_path.Substring(i))',
+    '; break; } l.Add(_path.Substring(i, k - i + 1)); i = k + 1; } return l.ToArray(); } }'#10,
+    'public string AbsoluteUri { get { __Abs(); return _scheme + ":" + (_host != "" || _scheme == "file" ? "//" + (_user != "" ? _user + "@" : "") + Authority : "") + _path + _query + _frag; } }'#10,
+    'public override string ToString() { return _abs ? AbsoluteUri : _orig; }'#10'public override bool Equals(object o) { Uri u = o as Uri; return u != null && u.ToString() == ToString(); }'#10,
+    'public override int GetHashCode() { return ToString().GetHashCode(); }'#10,
+    'public string GetLeftPart(UriPartial part) { __Abs(); string a = _scheme + "://" + Authority; if (part == UriPartial.Scheme) return _scheme + "://"; if (part == UriPartial.Authority) return a; if (part == UriPartial.Path) return a + _path; ',
+    'return a + _path + _query; }'#10,
+    'public Uri MakeRelativeUri(Uri uri) { return new Uri(uri._path.StartsWith(_path.Substring(0, _path.LastIndexOf(''/'') + 1)) ? uri._path.Substring(_path.LastIndexOf(''/'') + 1) + uri._query : uri.PathAndQuery, UriKind.Relative); }'#10,
+    'public static bool TryCreate(string uriString, UriKind uriKind, out Uri result) { try { result = new Uri(uriString, uriKind); return true; } catch (UriFormatException) { result = null; return false; } }'#10,
+    'public static bool IsWellFormedUriString(string uriString, UriKind uriKind) { Uri u; return uriString != null && uriString.IndexOf('' '') < 0 && TryCreate(uriString, uriKind, out u); }'#10,
+    'public static bool CheckSchemeName(string schemeName) { if (string.IsNullOrEmpty(schemeName) || !char.IsLetter(schemeName[0])) return false; for (int i = 1; i < schemeName.Length; i++) if (!char.IsLetterOrDigit(schemeName[i]) && "+-.".Index',
+    'Of(schemeName[i]) < 0) return false; return true; }'#10'public static string EscapeDataString(string s)'#10'{'#10'byte[] b = System.Text.Encoding.UTF8.GetBytes(s);'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10,
+    'for (int i = 0; i < b.Length; i++) { char c = (char)b[i]; if ((c >= ''a'' && c <= ''z'') || (c >= ''A'' && c <= ''Z'') || (c >= ''0'' && c <= ''9'') || c == ''-'' || c == ''_'' || c == ''.'' || c == ''~'') sb.Append(c); else { sb.Append(''%''); sb.Append("012345',
+    '6789ABCDEF"[b[i] >> 4]); sb.Append("0123456789ABCDEF"[b[i] & 15]); } }'#10'return sb.ToString();'#10'}'#10,
+    'public static string EscapeUriString(string s) { return s.Replace("%", "%25").Replace(" ", "%20").Replace("\"", "%22").Replace("<", "%3C").Replace(">", "%3E"); }'#10,
+    'public static string UnescapeDataString(string s) { if (s.IndexOf(''%'') < 0) return s; return System.Web.HttpUtility.UrlDecode(s.Replace("+", "%2B")); }'#10,
+    'public static readonly string UriSchemeHttp = "http", UriSchemeHttps = "https", UriSchemeFile = "file", UriSchemeFtp = "ftp", UriSchemeMailto = "mailto";'#10'public static readonly string SchemeDelimiter = "://";'#10,
+    'public static bool operator ==(Uri a, Uri b) { if ((object)a == null) return (object)b == null; return a.Equals(b); }'#10'public static bool operator !=(Uri a, Uri b) { return !(a == b); }'#10'}'#10,
+    'public enum UriPartial { Scheme = 0, Authority = 1, Path = 2, Query = 3 }'#10'}'#10'namespace System.Security.Principal'#10'{'#10'public interface IIdentity { string Name { get; } string AuthenticationType { get; } bool IsAuthenticated { get; } }'#10,
+    'public interface IPrincipal { IIdentity Identity { get; } bool IsInRole(string role); }'#10'public class GenericIdentity : IIdentity'#10'{'#10'string _n, _t;'#10'public GenericIdentity(string name) : this(name, "") { }'#10,
+    'public GenericIdentity(string name, string type) { _n = name == null ? "" : name; _t = type == null ? "" : type; }'#10'public string Name { get { return _n; } }'#10'public string AuthenticationType { get { return _t; } }'#10,
+    'public bool IsAuthenticated { get { return _n != ""; } }'#10'}'#10'public class GenericPrincipal : IPrincipal'#10'{'#10'IIdentity _id; string[] _roles;'#10,
+    'public GenericPrincipal(IIdentity identity, string[] roles) { _id = identity; _roles = roles == null ? new string[0] : roles; }'#10'public IIdentity Identity { get { return _id; } }'#10,
+    'public bool IsInRole(string role) { for (int i = 0; i < _roles.Length; i++) if (string.Compare(_roles[i], role, StringComparison.OrdinalIgnoreCase) == 0) return true; return false; }'#10'}'#10'}'#10'namespace System.Net'#10'{'#10,
+    'public interface ICredentialsByHost { }'#10'public interface ICredentials { }'#10'public class NetworkCredential : ICredentialsByHost, ICredentials'#10'{'#10'public NetworkCredential() { }'#10,
+    'public NetworkCredential(string userName, string password) { UserName = userName; Password = password; }'#10,
+    'public NetworkCredential(string userName, string password, string domain) { UserName = userName; Password = password; Domain = domain; }'#10'public string UserName { get; set; }'#10'public string Password { get; set; }'#10,
+    'public string Domain { get; set; }'#10'}'#10,
+    'public static class CredentialCache { public static ICredentials DefaultCredentials { get { return new NetworkCredential(); } } public static NetworkCredential DefaultNetworkCredentials { get { return new NetworkCredential(); } } }'#10'}'#10,
+    'namespace System.Net.Mail'#10'{'#10'public enum MailPriority { Normal = 0, Low = 1, High = 2 }'#10'public enum SmtpDeliveryMethod { Network = 0, SpecifiedPickupDirectory = 1, PickupDirectoryFromIis = 2 }'#10'[Flags]'#10,
+    'public enum DeliveryNotificationOptions { None = 0, OnSuccess = 1, OnFailure = 2, Delay = 4, Never = 134217728 }'#10'public class SmtpException : Exception'#10'{'#10'public SmtpException() : base("Erreur SMTP.") { }'#10,
+    'public SmtpException(string message) : base(message) { }'#10'public SmtpException(string message, Exception inner) : base(message, inner) { }'#10'}'#10'public class MailAddress'#10'{'#10'string _a, _d;'#10,
+    'public MailAddress(string address) : this(address, null) { }'#10'public MailAddress(string address, string displayName)'#10'{'#10'if (address == null) throw new ArgumentNullException("address");'#10'string s = address.Trim(); string d = displayName;'#10,
+    'int lt = s.IndexOf(''<''), gt = s.LastIndexOf(''>'');'#10'if (lt >= 0 && gt > lt) { if (d == null) d = s.Substring(0, lt).Trim().Trim(''"''); s = s.Substring(lt + 1, gt - lt - 1).Trim(); }'#10,
+    'if (s.IndexOf(''@'') <= 0 || s.IndexOf(''@'') == s.Length - 1) throw new FormatException("Adresse de courriel incorrecte : ''" + address + "''.");'#10'_a = s; _d = d == null ? "" : d;'#10'}'#10'public string Address { get { return _a; } }'#10,
+    'public string DisplayName { get { return _d; } }'#10'public string User { get { return _a.Substring(0, _a.IndexOf(''@'')); } }'#10'public string Host { get { return _a.Substring(_a.IndexOf(''@'') + 1); } }'#10,
+    'public override string ToString() { return _d == "" ? _a : "\"" + _d + "\" <" + _a + ">"; }'#10'}'#10'public class MailAddressCollection : System.Collections.Generic.List<MailAddress>'#10'{'#10'public MailAddressCollection() { }'#10,
+    'public void Add(string addresses)'#10'{'#10'if (addresses == null) throw new ArgumentNullException("addresses");'#10'string[] p = addresses.Split('','');'#10'for (int i = 0; i < p.Length; i++) if (p[i].Trim() != "") Add(new MailAddress(p[i]));'#10'}'#10,
+    'public override string ToString() { System.Text.StringBuilder sb = new System.Text.StringBuilder(); for (int i = 0; i < Count; i++) { if (i > 0) sb.Append(", "); sb.Append(this[i].ToString()); } return sb.ToString(); }'#10'}'#10,
+    'public class Attachment : IDisposable'#10'{'#10'public Attachment(string fileName) { Name = System.IO.Path.GetFileName(fileName); FileName = fileName; }'#10'public string Name { get; set; }'#10'public string FileName { get; set; }'#10,
+    'public void Dispose() { }'#10'}'#10'public class MailMessage : IDisposable'#10'{'#10'MailAddressCollection _to = new MailAddressCollection(), _cc = new MailAddressCollection(), _bcc = new MailAddressCollection(), _reply = new MailAddressCollection();'#10,
+    'System.Collections.Generic.List<Attachment> _att = new System.Collections.Generic.List<Attachment>();'#10'System.Collections.Specialized.NameValueCollection _h = new System.Collections.Specialized.NameValueCollection();'#10,
+    'public MailMessage() { Subject = ""; Body = ""; }'#10'public MailMessage(string from, string to) : this() { From = new MailAddress(from); _to.Add(to); }'#10,
+    'public MailMessage(string from, string to, string subject, string body) : this(from, to) { Subject = subject; Body = body; }'#10'public MailMessage(MailAddress from, MailAddress to) : this() { From = from; _to.Add(to); }'#10,
+    'public MailAddress From { get; set; }'#10'public MailAddress Sender { get; set; }'#10'public MailAddress ReplyTo { get; set; }'#10'public MailAddressCollection To { get { return _to; } }'#10'public MailAddressCollection CC { get { return _cc; } }'#10,
+    'public MailAddressCollection Bcc { get { return _bcc; } }'#10'public MailAddressCollection ReplyToList { get { return _reply; } }'#10'public string Subject { get; set; }'#10'public string Body { get; set; }'#10'public bool IsBodyHtml { get; set; }'#10,
+    'public MailPriority Priority { get; set; }'#10'public System.Text.Encoding BodyEncoding { get; set; }'#10'public System.Text.Encoding SubjectEncoding { get; set; }'#10'public System.Text.Encoding HeadersEncoding { get; set; }'#10,
+    'public DeliveryNotificationOptions DeliveryNotificationOptions { get; set; }'#10'public System.Collections.Generic.List<Attachment> Attachments { get { return _att; } }'#10,
+    'public System.Collections.Specialized.NameValueCollection Headers { get { return _h; } }'#10'public void Dispose() { }'#10'}'#10'public class SmtpClient : IDisposable'#10'{'#10'public SmtpClient() { Port = 25; Timeout = 100000; }'#10,
+    'public SmtpClient(string host) : this() { Host = host; }'#10'public SmtpClient(string host, int port) : this() { Host = host; Port = port; }'#10'public string Host { get; set; }'#10'public int Port { get; set; }'#10'public bool EnableSsl { get; set; }'#10,
+    'public int Timeout { get; set; }'#10'public bool UseDefaultCredentials { get; set; }'#10'public System.Net.ICredentialsByHost Credentials { get; set; }'#10'public SmtpDeliveryMethod DeliveryMethod { get; set; }'#10,
+    'public string PickupDirectoryLocation { get; set; }'#10'public void Send(string from, string recipients, string subject, string body) { Send(new MailMessage(from, recipients, subject, body)); }'#10'public void Send(MailMessage message)'#10'{'#10,
+    'if (message == null) throw new ArgumentNullException("message");'#10'if (message.From == null) throw new InvalidOperationException("MailMessage.From n''est pas renseign\u00e9.");'#10,
+    'if (message.To.Count + message.CC.Count + message.Bcc.Count == 0) throw new InvalidOperationException("Le message n''a aucun destinataire.");'#10,
+    'if (DeliveryMethod == SmtpDeliveryMethod.SpecifiedPickupDirectory && !string.IsNullOrEmpty(PickupDirectoryLocation))'#10'{'#10'string f = System.IO.Path.Combine(PickupDirectoryLocation, DateTime.Now.Ticks.ToString().Substring(10) + ".EML");'#10,
+    'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'sb.Append("From: " + message.From + "\r\nTo: " + message.To + "\r\n");'#10'if (message.CC.Count > 0) sb.Append("Cc: " + message.CC + "\r\n");'#10,
+    'sb.Append("Subject: " + message.Subject + "\r\nContent-Type: " + (message.IsBodyHtml ? "text/html" : "text/plain") + "\r\n\r\n" + message.Body + "\r\n");'#10'System.IO.File.WriteAllText(f, sb.ToString());'#10'return;'#10'}'#10,
+    'throw new NotSupportedException("SmtpClient.Send : Zero C# n''a pas de client SMTP ; OS2-Zero ne peut pas envoyer le courriel au serveur ''" + Host + "'' (DeliveryMethod = SpecifiedPickupDirectory \u00e9crit le message dans un fichier).");'#10'}'#10,
+    'public void Dispose() { }'#10'}'#10'}'#10'namespace System.Drawing'#10'{'#10'public struct Color'#10'{'#10'int _argb; string _name; bool _set;'#10,
+    'static Color __K(string n, int rgb) { Color c = new Color(); c._argb = unchecked((int)0xFF000000) | rgb; c._name = n; c._set = true; return c; }'#10'public static readonly Color Empty = new Color();'#10,
+    'static readonly string[] __N = { "AliceBlue", "AntiqueWhite", "Aqua", "Aquamarine", "Azure", "Beige", "Bisque", "Black", "BlanchedAlmond", "Blue", "BlueViolet", "Brown", "BurlyWood", "CadetBlue", "Chartreuse", "Chocolate", "Coral", "Cornflo',
+    'werBlue", "Cornsilk", "Crimson", "Cyan", "DarkBlue", "DarkCyan", "DarkGoldenrod", "DarkGray", "DarkGreen", "DarkKhaki", "DarkMagenta", "DarkOliveGreen", "DarkOrange", "DarkOrchid", "DarkRed", "DarkSalmon", "DarkSeaGreen", "DarkSlateBlue", "',
+    'DarkSlateGray", "DarkTurquoise", "DarkViolet", "DeepPink", "DeepSkyBlue", "DimGray", "DodgerBlue", "Firebrick", "FloralWhite", "ForestGreen", "Fuchsia", "Gainsboro", "GhostWhite", "Gold", "Goldenrod", "Gray", "Green", "GreenYellow", "Honeyd',
+    'ew", "HotPink", "IndianRed", "Indigo", "Ivory", "Khaki", "Lavender", "LavenderBlush", "LawnGreen", "LemonChiffon", "LightBlue", "LightCoral", "LightCyan", "LightGoldenrodYellow", "LightGray", "LightGreen", "LightPink", "LightSalmon", "Light',
+    'SeaGreen", "LightSkyBlue", "LightSlateGray", "LightSteelBlue", "LightYellow", "Lime", "LimeGreen", "Linen", "Magenta", "Maroon", "MediumAquamarine", "MediumBlue", "MediumOrchid", "MediumPurple", "MediumSeaGreen", "MediumSlateBlue", "MediumS',
+    'pringGreen", "MediumTurquoise", "MediumVioletRed", "MidnightBlue", "MintCream", "MistyRose", "Moccasin", "NavajoWhite", "Navy", "OldLace", "Olive", "OliveDrab", "Orange", "OrangeRed", "Orchid", "PaleGoldenrod", "PaleGreen", "PaleTurquoise",',
+    ' "PaleVioletRed", "PapayaWhip", "PeachPuff", "Peru", "Pink", "Plum", "PowderBlue", "Purple", "Red", "RosyBrown", "RoyalBlue", "SaddleBrown", "Salmon", "SandyBrown", "SeaGreen", "SeaShell", "Sienna", "Silver", "SkyBlue", "SlateBlue", "SlateG',
+    'ray", "Snow", "SpringGreen", "SteelBlue", "Tan", "Teal", "Thistle", "Tomato", "Turquoise", "Violet", "Wheat", "White", "WhiteSmoke", "Yellow", "YellowGreen" };'#10,
+    'static readonly int[] __V = { 0xF0F8FF, 0xFAEBD7, 0x00FFFF, 0x7FFFD4, 0xF0FFFF, 0xF5F5DC, 0xFFE4C4, 0x000000, 0xFFEBCD, 0x0000FF, 0x8A2BE2, 0xA52A2A, 0xDEB887, 0x5F9EA0, 0x7FFF00, 0xD2691E, 0xFF7F50, 0x6495ED, 0xFFF8DC, 0xDC143C, 0x00FFFF, ',
+    '0x00008B, 0x008B8B, 0xB8860B, 0xA9A9A9, 0x006400, 0xBDB76B, 0x8B008B, 0x556B2F, 0xFF8C00, 0x9932CC, 0x8B0000, 0xE9967A, 0x8FBC8B, 0x483D8B, 0x2F4F4F, 0x00CED1, 0x9400D3, 0xFF1493, 0x00BFFF, 0x696969, 0x1E90FF, 0xB22222, 0xFFFAF0, 0x228B22, ',
+    '0xFF00FF, 0xDCDCDC, 0xF8F8FF, 0xFFD700, 0xDAA520, 0x808080, 0x008000, 0xADFF2F, 0xF0FFF0, 0xFF69B4, 0xCD5C5C, 0x4B0082, 0xFFFFF0, 0xF0E68C, 0xE6E6FA, 0xFFF0F5, 0x7CFC00, 0xFFFACD, 0xADD8E6, 0xF08080, 0xE0FFFF, 0xFAFAD2, 0xD3D3D3, 0x90EE90, ',
+    '0xFFB6C1, 0xFFA07A, 0x20B2AA, 0x87CEFA, 0x778899, 0xB0C4DE, 0xFFFFE0, 0x00FF00, 0x32CD32, 0xFAF0E6, 0xFF00FF, 0x800000, 0x66CDAA, 0x0000CD, 0xBA55D3, 0x9370DB, 0x3CB371, 0x7B68EE, 0x00FA9A, 0x48D1CC, 0xC71585, 0x191970, 0xF5FFFA, 0xFFE4E1, ',
+    '0xFFE4B5, 0xFFDEAD, 0x000080, 0xFDF5E6, 0x808000, 0x6B8E23, 0xFFA500, 0xFF4500, 0xDA70D6, 0xEEE8AA, 0x98FB98, 0xAFEEEE, 0xDB7093, 0xFFEFD5, 0xFFDAB9, 0xCD853F, 0xFFC0CB, 0xDDA0DD, 0xB0E0E6, 0x800080, 0xFF0000, 0xBC8F8F, 0x4169E1, 0x8B4513, ',
+    '0xFA8072, 0xF4A460, 0x2E8B57, 0xFFF5EE, 0xA0522D, 0xC0C0C0, 0x87CEEB, 0x6A5ACD, 0x708090, 0xFFFAFA, 0x00FF7F, 0x4682B4, 0xD2B48C, 0x008080, 0xD8BFD8, 0xFF6347, 0x40E0D0, 0xEE82EE, 0xF5DEB3, 0xFFFFFF, 0xF5F5F5, 0xFFFF00, 0x9ACD32 };'#10,
+    'public static Color Transparent { get { Color c = new Color(); c._name = "Transparent"; c._set = true; return c; } }'#10'public static Color AliceBlue { get { return __K("AliceBlue", 0xF0F8FF); } }'#10,
+    'public static Color AntiqueWhite { get { return __K("AntiqueWhite", 0xFAEBD7); } }'#10'public static Color Aqua { get { return __K("Aqua", 0x00FFFF); } }'#10'public static Color Aquamarine { get { return __K("Aquamarine", 0x7FFFD4); } }'#10,
+    'public static Color Azure { get { return __K("Azure", 0xF0FFFF); } }'#10'public static Color Beige { get { return __K("Beige", 0xF5F5DC); } }'#10'public static Color Bisque { get { return __K("Bisque", 0xFFE4C4); } }'#10,
+    'public static Color Black { get { return __K("Black", 0x000000); } }'#10'public static Color BlanchedAlmond { get { return __K("BlanchedAlmond", 0xFFEBCD); } }'#10'public static Color Blue { get { return __K("Blue", 0x0000FF); } }'#10,
+    'public static Color BlueViolet { get { return __K("BlueViolet", 0x8A2BE2); } }'#10'public static Color Brown { get { return __K("Brown", 0xA52A2A); } }'#10'public static Color BurlyWood { get { return __K("BurlyWood", 0xDEB887); } }'#10,
+    'public static Color CadetBlue { get { return __K("CadetBlue", 0x5F9EA0); } }'#10'public static Color Chartreuse { get { return __K("Chartreuse", 0x7FFF00); } }'#10'public static Color Chocolate { get { return __K("Chocolate", 0xD2691E); } }'#10,
+    'public static Color Coral { get { return __K("Coral", 0xFF7F50); } }'#10'public static Color CornflowerBlue { get { return __K("CornflowerBlue", 0x6495ED); } }'#10'public static Color Cornsilk { get { return __K("Cornsilk", 0xFFF8DC); } }'#10,
+    'public static Color Crimson { get { return __K("Crimson", 0xDC143C); } }'#10'public static Color Cyan { get { return __K("Cyan", 0x00FFFF); } }'#10'public static Color DarkBlue { get { return __K("DarkBlue", 0x00008B); } }'#10,
+    'public static Color DarkCyan { get { return __K("DarkCyan", 0x008B8B); } }'#10'public static Color DarkGoldenrod { get { return __K("DarkGoldenrod", 0xB8860B); } }'#10'public static Color DarkGray { get { return __K("DarkGray", 0xA9A9A9); } }'#10,
+    'public static Color DarkGreen { get { return __K("DarkGreen", 0x006400); } }'#10'public static Color DarkKhaki { get { return __K("DarkKhaki", 0xBDB76B); } }'#10'public static Color DarkMagenta { get { return __K("DarkMagenta", 0x8B008B); } }'#10,
+    'public static Color DarkOliveGreen { get { return __K("DarkOliveGreen", 0x556B2F); } }'#10'public static Color DarkOrange { get { return __K("DarkOrange", 0xFF8C00); } }'#10,
+    'public static Color DarkOrchid { get { return __K("DarkOrchid", 0x9932CC); } }'#10'public static Color DarkRed { get { return __K("DarkRed", 0x8B0000); } }'#10'public static Color DarkSalmon { get { return __K("DarkSalmon", 0xE9967A); } }'#10,
+    'public static Color DarkSeaGreen { get { return __K("DarkSeaGreen", 0x8FBC8B); } }'#10'public static Color DarkSlateBlue { get { return __K("DarkSlateBlue", 0x483D8B); } }'#10,
+    'public static Color DarkSlateGray { get { return __K("DarkSlateGray", 0x2F4F4F); } }'#10'public static Color DarkTurquoise { get { return __K("DarkTurquoise", 0x00CED1); } }'#10,
+    'public static Color DarkViolet { get { return __K("DarkViolet", 0x9400D3); } }'#10'public static Color DeepPink { get { return __K("DeepPink", 0xFF1493); } }'#10'public static Color DeepSkyBlue { get { return __K("DeepSkyBlue", 0x00BFFF); } }'#10,
+    'public static Color DimGray { get { return __K("DimGray", 0x696969); } }'#10'public static Color DodgerBlue { get { return __K("DodgerBlue", 0x1E90FF); } }'#10'public static Color Firebrick { get { return __K("Firebrick", 0xB22222); } }'#10,
+    'public static Color FloralWhite { get { return __K("FloralWhite", 0xFFFAF0); } }'#10'public static Color ForestGreen { get { return __K("ForestGreen", 0x228B22); } }'#10'public static Color Fuchsia { get { return __K("Fuchsia", 0xFF00FF); } }'#10,
+    'public static Color Gainsboro { get { return __K("Gainsboro", 0xDCDCDC); } }'#10'public static Color GhostWhite { get { return __K("GhostWhite", 0xF8F8FF); } }'#10'public static Color Gold { get { return __K("Gold", 0xFFD700); } }'#10,
+    'public static Color Goldenrod { get { return __K("Goldenrod", 0xDAA520); } }'#10'public static Color Gray { get { return __K("Gray", 0x808080); } }'#10'public static Color Green { get { return __K("Green", 0x008000); } }'#10,
+    'public static Color GreenYellow { get { return __K("GreenYellow", 0xADFF2F); } }'#10'public static Color Honeydew { get { return __K("Honeydew", 0xF0FFF0); } }'#10'public static Color HotPink { get { return __K("HotPink", 0xFF69B4); } }'#10,
+    'public static Color IndianRed { get { return __K("IndianRed", 0xCD5C5C); } }'#10'public static Color Indigo { get { return __K("Indigo", 0x4B0082); } }'#10'public static Color Ivory { get { return __K("Ivory", 0xFFFFF0); } }'#10,
+    'public static Color Khaki { get { return __K("Khaki", 0xF0E68C); } }'#10'public static Color Lavender { get { return __K("Lavender", 0xE6E6FA); } }'#10'public static Color LavenderBlush { get { return __K("LavenderBlush", 0xFFF0F5); } }'#10,
+    'public static Color LawnGreen { get { return __K("LawnGreen", 0x7CFC00); } }'#10'public static Color LemonChiffon { get { return __K("LemonChiffon", 0xFFFACD); } }'#10'public static Color LightBlue { get { return __K("LightBlue", 0xADD8E6); } }'#10,
+    'public static Color LightCoral { get { return __K("LightCoral", 0xF08080); } }'#10'public static Color LightCyan { get { return __K("LightCyan", 0xE0FFFF); } }'#10,
+    'public static Color LightGoldenrodYellow { get { return __K("LightGoldenrodYellow", 0xFAFAD2); } }'#10'public static Color LightGray { get { return __K("LightGray", 0xD3D3D3); } }'#10,
+    'public static Color LightGreen { get { return __K("LightGreen", 0x90EE90); } }'#10'public static Color LightPink { get { return __K("LightPink", 0xFFB6C1); } }'#10'public static Color LightSalmon { get { return __K("LightSalmon", 0xFFA07A); } }'#10,
+    'public static Color LightSeaGreen { get { return __K("LightSeaGreen", 0x20B2AA); } }'#10'public static Color LightSkyBlue { get { return __K("LightSkyBlue", 0x87CEFA); } }'#10,
+    'public static Color LightSlateGray { get { return __K("LightSlateGray", 0x778899); } }'#10'public static Color LightSteelBlue { get { return __K("LightSteelBlue", 0xB0C4DE); } }'#10,
+    'public static Color LightYellow { get { return __K("LightYellow", 0xFFFFE0); } }'#10'public static Color Lime { get { return __K("Lime", 0x00FF00); } }'#10'public static Color LimeGreen { get { return __K("LimeGreen", 0x32CD32); } }'#10,
+    'public static Color Linen { get { return __K("Linen", 0xFAF0E6); } }'#10'public static Color Magenta { get { return __K("Magenta", 0xFF00FF); } }'#10'public static Color Maroon { get { return __K("Maroon", 0x800000); } }'#10,
+    'public static Color MediumAquamarine { get { return __K("MediumAquamarine", 0x66CDAA); } }'#10'public static Color MediumBlue { get { return __K("MediumBlue", 0x0000CD); } }'#10,
+    'public static Color MediumOrchid { get { return __K("MediumOrchid", 0xBA55D3); } }'#10'public static Color MediumPurple { get { return __K("MediumPurple", 0x9370DB); } }'#10,
+    'public static Color MediumSeaGreen { get { return __K("MediumSeaGreen", 0x3CB371); } }'#10'public static Color MediumSlateBlue { get { return __K("MediumSlateBlue", 0x7B68EE); } }'#10,
+    'public static Color MediumSpringGreen { get { return __K("MediumSpringGreen", 0x00FA9A); } }'#10'public static Color MediumTurquoise { get { return __K("MediumTurquoise", 0x48D1CC); } }'#10,
+    'public static Color MediumVioletRed { get { return __K("MediumVioletRed", 0xC71585); } }'#10'public static Color MidnightBlue { get { return __K("MidnightBlue", 0x191970); } }'#10,
+    'public static Color MintCream { get { return __K("MintCream", 0xF5FFFA); } }'#10'public static Color MistyRose { get { return __K("MistyRose", 0xFFE4E1); } }'#10'public static Color Moccasin { get { return __K("Moccasin", 0xFFE4B5); } }'#10,
+    'public static Color NavajoWhite { get { return __K("NavajoWhite", 0xFFDEAD); } }'#10'public static Color Navy { get { return __K("Navy", 0x000080); } }'#10'public static Color OldLace { get { return __K("OldLace", 0xFDF5E6); } }'#10,
+    'public static Color Olive { get { return __K("Olive", 0x808000); } }'#10'public static Color OliveDrab { get { return __K("OliveDrab", 0x6B8E23); } }'#10'public static Color Orange { get { return __K("Orange", 0xFFA500); } }'#10,
+    'public static Color OrangeRed { get { return __K("OrangeRed", 0xFF4500); } }'#10'public static Color Orchid { get { return __K("Orchid", 0xDA70D6); } }'#10'public static Color PaleGoldenrod { get { return __K("PaleGoldenrod", 0xEEE8AA); } }'#10,
+    'public static Color PaleGreen { get { return __K("PaleGreen", 0x98FB98); } }'#10'public static Color PaleTurquoise { get { return __K("PaleTurquoise", 0xAFEEEE); } }'#10,
+    'public static Color PaleVioletRed { get { return __K("PaleVioletRed", 0xDB7093); } }'#10'public static Color PapayaWhip { get { return __K("PapayaWhip", 0xFFEFD5); } }'#10,
+    'public static Color PeachPuff { get { return __K("PeachPuff", 0xFFDAB9); } }'#10'public static Color Peru { get { return __K("Peru", 0xCD853F); } }'#10'public static Color Pink { get { return __K("Pink", 0xFFC0CB); } }'#10,
+    'public static Color Plum { get { return __K("Plum", 0xDDA0DD); } }'#10'public static Color PowderBlue { get { return __K("PowderBlue", 0xB0E0E6); } }'#10'public static Color Purple { get { return __K("Purple", 0x800080); } }'#10,
+    'public static Color Red { get { return __K("Red", 0xFF0000); } }'#10'public static Color RosyBrown { get { return __K("RosyBrown", 0xBC8F8F); } }'#10'public static Color RoyalBlue { get { return __K("RoyalBlue", 0x4169E1); } }'#10,
+    'public static Color SaddleBrown { get { return __K("SaddleBrown", 0x8B4513); } }'#10'public static Color Salmon { get { return __K("Salmon", 0xFA8072); } }'#10'public static Color SandyBrown { get { return __K("SandyBrown", 0xF4A460); } }'#10,
+    'public static Color SeaGreen { get { return __K("SeaGreen", 0x2E8B57); } }'#10'public static Color SeaShell { get { return __K("SeaShell", 0xFFF5EE); } }'#10'public static Color Sienna { get { return __K("Sienna", 0xA0522D); } }'#10,
+    'public static Color Silver { get { return __K("Silver", 0xC0C0C0); } }'#10'public static Color SkyBlue { get { return __K("SkyBlue", 0x87CEEB); } }'#10'public static Color SlateBlue { get { return __K("SlateBlue", 0x6A5ACD); } }'#10,
+    'public static Color SlateGray { get { return __K("SlateGray", 0x708090); } }'#10'public static Color Snow { get { return __K("Snow", 0xFFFAFA); } }'#10'public static Color SpringGreen { get { return __K("SpringGreen", 0x00FF7F); } }'#10,
+    'public static Color SteelBlue { get { return __K("SteelBlue", 0x4682B4); } }'#10'public static Color Tan { get { return __K("Tan", 0xD2B48C); } }'#10'public static Color Teal { get { return __K("Teal", 0x008080); } }'#10,
+    'public static Color Thistle { get { return __K("Thistle", 0xD8BFD8); } }'#10'public static Color Tomato { get { return __K("Tomato", 0xFF6347); } }'#10'public static Color Turquoise { get { return __K("Turquoise", 0x40E0D0); } }'#10,
+    'public static Color Violet { get { return __K("Violet", 0xEE82EE); } }'#10'public static Color Wheat { get { return __K("Wheat", 0xF5DEB3); } }'#10'public static Color White { get { return __K("White", 0xFFFFFF); } }'#10,
+    'public static Color WhiteSmoke { get { return __K("WhiteSmoke", 0xF5F5F5); } }'#10'public static Color Yellow { get { return __K("Yellow", 0xFFFF00); } }'#10'public static Color YellowGreen { get { return __K("YellowGreen", 0x9ACD32); } }'#10,
+    'public static Color FromArgb(int argb) { Color c = new Color(); c._argb = argb; c._set = true; return c; }'#10'public static Color FromArgb(int r, int g, int b) { return FromArgb(255, r, g, b); }'#10,
+    'public static Color FromArgb(int a, int r, int g, int b) { if (((a | r | g | b) & ~255) != 0) throw new ArgumentException("Composante de couleur hors de 0..255."); return FromArgb((a << 24) | (r << 16) | (g << 8) | b); }'#10,
+    'public static Color FromArgb(int alpha, Color baseColor) { return FromArgb((alpha << 24) | (baseColor._argb & 0xFFFFFF)); }'#10'public static Color FromName(string name)'#10'{'#10,
+    'for (int i = 0; i < __N.Length; i++) if (string.Compare(__N[i], name, StringComparison.OrdinalIgnoreCase) == 0) return __K(__N[i], __V[i]);'#10,
+    'if (string.Compare(name, "Transparent", StringComparison.OrdinalIgnoreCase) == 0) return Transparent;'#10'Color c = new Color(); c._name = name; c._set = true; return c;'#10'}'#10'public byte A { get { return (byte)((_argb >> 24) & 255); } }'#10,
+    'public byte R { get { return (byte)((_argb >> 16) & 255); } }'#10'public byte G { get { return (byte)((_argb >> 8) & 255); } }'#10'public byte B { get { return (byte)(_argb & 255); } }'#10'public bool IsEmpty { get { return !_set; } }'#10,
+    'public bool IsNamedColor { get { return _name != null; } }'#10'public bool IsKnownColor { get { return _name != null; } }'#10'public string Name { get { if (!_set) return "0"; if (_name != null) return _name; return _argb.ToString("x8"); } }'#10,
+    'public int ToArgb() { return _argb; }'#10'public override string ToString() { if (!_set) return "Color [Empty]"; if (_name != null) return "Color [" + _name + "]"; return "Color [A=" + A + ", R=" + R + ", G=" + G + ", B=" + B + "]"; }'#10,
+    'public override bool Equals(object o) { if (!(o is Color)) return false; Color c = (Color)o; return c._set == _set && c._argb == _argb && c._name == _name; }'#10'public override int GetHashCode() { return _argb; }'#10,
+    'public static bool operator ==(Color a, Color b) { return a.Equals(b); }'#10'public static bool operator !=(Color a, Color b) { return !a.Equals(b); }'#10'}'#10'public static class ColorTranslator'#10'{'#10'public static string ToHtml(Color c)'#10'{'#10,
+    'if (c.IsEmpty) return "";'#10'if (c.IsNamedColor) return c.Name;'#10'return "#" + c.R.ToString("X2") + c.G.ToString("X2") + c.B.ToString("X2");'#10'}'#10'public static Color FromHtml(string html)'#10'{'#10,
+    'if (html == null || html.Trim() == "") return Color.Empty;'#10'string h = html.Trim();'#10'if (h[0] == ''#'')'#10'{'#10'if (h.Length == 4) h = "#" + h[1] + h[1] + h[2] + h[2] + h[3] + h[3];'#10,
+    'if (h.Length != 7) throw new ArgumentException("Couleur HTML incorrecte : " + html);'#10'return Color.FromArgb(Convert.ToInt32(h.Substring(1, 2), 16), Convert.ToInt32(h.Substring(3, 2), 16), Convert.ToInt32(h.Substring(5, 2), 16));'#10'}'#10,
+    'return Color.FromName(h);'#10'}'#10'public static int ToWin32(Color c) { return c.R | (c.G << 8) | (c.B << 16); }'#10'}'#10'}'#10'namespace System.Web'#10'{'#10'public interface IHttpHandler { void ProcessRequest(HttpContext context); bool IsReusable { get; } }'#10,
+    'public interface IHttpModule { void Init(HttpApplication context); void Dispose(); }'#10'public class HttpException : Exception'#10'{'#10'int _code;'#10'public HttpException() : base("Erreur HTTP.") { _code = 500; }'#10,
+    'public HttpException(string message) : base(message) { _code = 500; }'#10'public HttpException(string message, Exception inner) : base(message, inner) { _code = 500; }'#10,
+    'public HttpException(int httpCode, string message) : base(message) { _code = httpCode; }'#10'public HttpException(int httpCode, string message, Exception inner) : base(message, inner) { _code = httpCode; }'#10,
+    'public int GetHttpCode() { return _code; }'#10'}'#10'public class __EndRequest : Exception { public __EndRequest() : base("Fin de la requ\u00eate.") { } }'#10,
+    'public enum HttpCacheability { NoCache = 1, Private = 2, Server = 3, ServerAndNoCache = 3, Public = 4, ServerAndPrivate = 5 }'#10'public class HttpCachePolicy'#10'{'#10'public void SetCacheability(HttpCacheability cacheability) { }'#10,
+    'public void SetExpires(DateTime date) { }'#10'public void SetNoStore() { }'#10'public void SetNoServerCaching() { }'#10'public void SetMaxAge(TimeSpan delta) { }'#10'public void SetLastModified(DateTime date) { }'#10,
+    'public void SetAllowResponseInBrowserHistory(bool allow) { }'#10'}'#10'public static class HttpRuntime'#10'{'#10'static string _path = "";'#10,
+    'public static string AppDomainAppPath { get { return _path; } set { _path = value == null ? "" : value; System.Configuration.ConfigurationManager.__Dir = _path; } }'#10'public static string AppDomainAppVirtualPath { get { return "/"; } }'#10,
+    'public static System.Web.Caching.Cache Cache { get { return System.Web.Caching.Cache.__Instance; } }'#10'}'#10'public class HttpCookie'#10'{'#10'System.Collections.Specialized.NameValueCollection _values;'#10,
+    'public HttpCookie(string name) : this(name, "") { }'#10'public HttpCookie(string name, string value) { Name = name; Value = value; Path = "/"; Domain = ""; }'#10'public string Name { get; set; }'#10'public string Value { get; set; }'#10,
+    'public string Path { get; set; }'#10'public string Domain { get; set; }'#10'public DateTime Expires { get; set; }'#10'public bool Secure { get; set; }'#10'public bool HttpOnly { get; set; }'#10,
+    'public bool HasKeys { get { return _values != null && _values.Count > 0; } }'#10,
+    'public System.Collections.Specialized.NameValueCollection Values { get { if (_values == null) _values = new System.Collections.Specialized.NameValueCollection(); return _values; } }'#10,
+    'public string this[string key] { get { return Values[key]; } set { Values[key] = value; } }'#10'}'#10'public sealed class HttpCookieCollection'#10'{'#10'System.Collections.Generic.List<HttpCookie> _l = new System.Collections.Generic.List<HttpCookie>();'#10,
+    'public int Count { get { return _l.Count; } }'#10'public HttpCookie this[int index] { get { return _l[index]; } }'#10'public HttpCookie this[string name] { get { return Get(name); } }'#10,
+    'public string[] AllKeys { get { string[] r = new string[_l.Count]; for (int i = 0; i < r.Length; i++) r[i] = _l[i].Name; return r; } }'#10'public void Add(HttpCookie cookie) { _l.Add(cookie); }'#10,
+    'public void Set(HttpCookie cookie) { for (int i = 0; i < _l.Count; i++) if (_l[i].Name == cookie.Name) { _l[i] = cookie; return; } _l.Add(cookie); }'#10,
+    'public HttpCookie Get(string name) { for (int i = 0; i < _l.Count; i++) if (_l[i].Name == name) return _l[i]; return null; }'#10'public HttpCookie Get(int index) { return _l[index]; }'#10'public string GetKey(int index) { return _l[index].Name; }'#10,
+    'public void Remove(string name) { for (int i = 0; i < _l.Count; i++) if (_l[i].Name == name) { _l.RemoveAt(i); return; } }'#10'public void Clear() { _l.Clear(); }'#10,
+    'public System.Collections.Generic.IEnumerator<HttpCookie> GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10'public sealed class HttpPostedFile'#10'{'#10'byte[] _data; string _name, _type;'#10,
+    'public HttpPostedFile(string fileName, string contentType, byte[] data) { _name = fileName; _type = contentType; _data = data == null ? new byte[0] : data; }'#10'public string FileName { get { return _name; } }'#10,
+    'public string ContentType { get { return _type; } }'#10'public int ContentLength { get { return _data.Length; } }'#10'public System.IO.Stream InputStream { get { return new System.IO.MemoryStream(_data); } }'#10,
+    'public void SaveAs(string filename) { System.IO.File.WriteAllBytes(filename, _data); }'#10'}'#10'public sealed class HttpFileCollection'#10'{'#10'System.Collections.Generic.List<string> _k = new System.Collections.Generic.List<string>();'#10,
+    'System.Collections.Generic.List<HttpPostedFile> _v = new System.Collections.Generic.List<HttpPostedFile>();'#10'public int Count { get { return _k.Count; } }'#10'public HttpPostedFile this[int index] { get { return _v[index]; } }'#10,
+    'public HttpPostedFile this[string name] { get { int k = _k.IndexOf(name); return k < 0 ? null : _v[k]; } }'#10'public string[] AllKeys { get { return _k.ToArray(); } }'#10,
+    'public void __Add(string name, HttpPostedFile f) { _k.Add(name); _v.Add(f); }'#10'}'#10'public class HttpBrowserCapabilities'#10'{'#10'string _ua;'#10'public HttpBrowserCapabilities(string userAgent) { _ua = userAgent == null ? "" : userAgent; }'#10,
+    'public string Browser { get { return _ua.IndexOf("Firefox") >= 0 ? "Firefox" : (_ua.IndexOf("MSIE") >= 0 ? "IE" : (_ua.IndexOf("Chrome") >= 0 ? "Chrome" : "Unknown")); } }'#10'public string Type { get { return Browser; } }'#10,
+    'public string Version { get { return "0.0"; } }'#10'public int MajorVersion { get { return 0; } }'#10'public string Platform { get { return _ua.IndexOf("OS/2") >= 0 ? "OS/2" : "Unknown"; } }'#10'public bool Cookies { get { return true; } }'#10,
+    'public bool JavaScript { get { return true; } }'#10'public bool IsMobileDevice { get { return false; } }'#10'public bool Crawler { get { return false; } }'#10'}'#10'public sealed class HttpRequest'#10'{'#10'string _file, _path, _query;'#10,
+    'System.Collections.Specialized.NameValueCollection _qs, _form = new System.Collections.Specialized.NameValueCollection(), _sv = new System.Collections.Specialized.NameValueCollection(), _hd = new System.Collections.Specialized.NameValueColl',
+    'ection(), _params;'#10'HttpCookieCollection _cookies = new HttpCookieCollection();'#10'HttpFileCollection _files = new HttpFileCollection();'#10'public HttpRequest(string filename, string url, string queryString)'#10'{'#10,
+    '_file = filename == null ? "" : filename;'#10'_query = queryString == null ? "" : queryString;'#10'string u = url == null ? "/" : url;'#10'int q = u.IndexOf(''?'');'#10'if (q >= 0) { if (_query == "") _query = u.Substring(q + 1); u = u.Substring(0, q); }'#10,
+    '_path = u;'#10'_qs = HttpUtility.ParseQueryString(_query);'#10'HttpMethod = "GET"; UserHostAddress = "127.0.0.1"; UserHostName = "localhost"; UserAgent = "Zero C# (OS2-Zero)"; ContentType = "";'#10'}'#10,
+    'public System.Collections.Specialized.NameValueCollection QueryString { get { return _qs; } }'#10'public System.Collections.Specialized.NameValueCollection Form { get { return _form; } }'#10,
+    'public System.Collections.Specialized.NameValueCollection ServerVariables { get { return _sv; } }'#10'public System.Collections.Specialized.NameValueCollection Headers { get { return _hd; } }'#10,
+    'public System.Collections.Specialized.NameValueCollection Params'#10'{'#10'get'#10'{'#10'System.Collections.Specialized.NameValueCollection r = new System.Collections.Specialized.NameValueCollection();'#10'r.Add(_qs); r.Add(_form);'#10,
+    'for (int i = 0; i < _cookies.Count; i++) r.Add(_cookies[i].Name, _cookies[i].Value);'#10'r.Add(_sv);'#10'return r;'#10'}'#10'}'#10'public string this[string key]'#10'{'#10'get'#10'{'#10'string v = _qs[key]; if (v != null) return v;'#10'v = _form[key]; if (v != null) return v;'#10,
+    'HttpCookie c = _cookies[key]; if (c != null) return c.Value;'#10'return _sv[key];'#10'}'#10'}'#10'public HttpCookieCollection Cookies { get { return _cookies; } }'#10'public HttpFileCollection Files { get { return _files; } }'#10,
+    'public string HttpMethod { get; set; }'#10'public string RequestType { get { return HttpMethod; } set { HttpMethod = value; } }'#10'public string UserHostAddress { get; set; }'#10'public string UserHostName { get; set; }'#10,
+    'public string UserAgent { get; set; }'#10'public string ContentType { get; set; }'#10'public string[] UserLanguages { get { return new string[] { "fr" }; } }'#10,
+    'public System.Text.Encoding ContentEncoding { get { return System.Text.Encoding.UTF8; } set { } }'#10'public int ContentLength { get { return 0; } }'#10'public string Path { get { return _path; } }'#10'public string FilePath { get { return _path; } }'#10,
+    'public string CurrentExecutionFilePath { get { return _path; } }'#10'public string AppRelativeCurrentExecutionFilePath { get { return "~" + _path; } }'#10'public string PathInfo { get { return ""; } }'#10,
+    'public string RawUrl { get { return _query == "" ? _path : _path + "?" + _query; } }'#10'public string ApplicationPath { get { return "/"; } }'#10'public string PhysicalPath { get { return _file; } }'#10,
+    'public string PhysicalApplicationPath { get { return HttpRuntime.AppDomainAppPath; } }'#10'public Uri Url { get { return new Uri("http://localhost" + RawUrl); } }'#10'public Uri UrlReferrer { get { return null; } }'#10,
+    'public bool IsLocal { get { return true; } }'#10'public bool IsSecureConnection { get { return false; } }'#10,
+    'public bool IsAuthenticated { get { return HttpContext.Current != null && HttpContext.Current.User != null && HttpContext.Current.User.Identity.IsAuthenticated; } }'#10,
+    'public HttpBrowserCapabilities Browser { get { return new HttpBrowserCapabilities(UserAgent); } }'#10'public string MapPath(string virtualPath) { return HttpServerUtility.__Map(virtualPath); }'#10'}'#10'public sealed class HttpResponse'#10'{'#10,
+    'System.IO.TextWriter _w; HttpCookieCollection _cookies = new HttpCookieCollection();'#10'System.Collections.Specialized.NameValueCollection _hd = new System.Collections.Specialized.NameValueCollection();'#10,
+    'HttpCachePolicy _cache = new HttpCachePolicy();'#10'public HttpResponse(System.IO.TextWriter writer)'#10'{'#10'_w = writer == null ? new System.IO.StringWriter() : writer;'#10,
+    'StatusCode = 200; StatusDescription = "OK"; ContentType = "text/html"; Charset = "utf-8"; Buffer = true;'#10'}'#10'public System.IO.TextWriter Output { get { return _w; } }'#10'public HttpCookieCollection Cookies { get { return _cookies; } }'#10,
+    'public System.Collections.Specialized.NameValueCollection Headers { get { return _hd; } }'#10'public HttpCachePolicy Cache { get { return _cache; } }'#10'public int StatusCode { get; set; }'#10'public string StatusDescription { get; set; }'#10,
+    'public string ContentType { get; set; }'#10'public string Charset { get; set; }'#10'public System.Text.Encoding ContentEncoding { get { return System.Text.Encoding.UTF8; } set { } }'#10'public bool Buffer { get; set; }'#10,
+    'public bool BufferOutput { get { return Buffer; } set { Buffer = value; } }'#10'public int Expires { get; set; }'#10'public DateTime ExpiresAbsolute { get; set; }'#10'public string RedirectLocation { get; set; }'#10,
+    'public bool IsClientConnected { get { return true; } }'#10'public bool IsRequestBeingRedirected { get { return RedirectLocation != null; } }'#10'public void Write(string s) { if (s != null) _w.Write(s); }'#10,
+    'public void Write(object obj) { if (obj != null) _w.Write(obj.ToString()); }'#10'public void Write(char ch) { _w.Write(ch); }'#10'public void Write(char[] buffer, int index, int count) { _w.Write(new string(buffer, index, count)); }'#10,
+    'public void WriteFile(string filename) { _w.Write(System.IO.File.ReadAllText(filename)); }'#10'public void BinaryWrite(byte[] buffer) { for (int i = 0; i < buffer.Length; i++) _w.Write((char)buffer[i]); }'#10,
+    'public void AddHeader(string name, string value) { _hd.Add(name, value); }'#10'public void AppendHeader(string name, string value) { _hd.Add(name, value); }'#10'public void AppendCookie(HttpCookie cookie) { _cookies.Add(cookie); }'#10,
+    'public void SetCookie(HttpCookie cookie) { _cookies.Set(cookie); }'#10'public void Clear() { ClearContent(); _hd.Clear(); }'#10,
+    'public void ClearContent() { System.IO.StringWriter sw = _w as System.IO.StringWriter; if (sw != null) sw.GetStringBuilder().Length = 0; }'#10'public void ClearHeaders() { _hd.Clear(); }'#10'public void Flush() { _w.Flush(); }'#10,
+    'public void Close() { }'#10'public void End() { throw new __EndRequest(); }'#10'public void Redirect(string url) { Redirect(url, true); }'#10'public void Redirect(string url, bool endResponse)'#10'{'#10,
+    'RedirectLocation = url; StatusCode = 302; StatusDescription = "Found";'#10'if (endResponse) End();'#10'}'#10'public void RedirectPermanent(string url) { RedirectLocation = url; StatusCode = 301; End(); }'#10,
+    'public string ApplyAppPathModifier(string virtualPath) { return virtualPath; }'#10'}'#10'public sealed class HttpServerUtility'#10'{'#10'internal HttpContext _ctx;'#10'internal HttpServerUtility(HttpContext ctx) { _ctx = ctx; }'#10,
+    'internal static string __Map(string path)'#10'{'#10'string root = HttpRuntime.AppDomainAppPath;'#10'string p = path == null ? "" : path.Replace(''/'', ''\\'');'#10'if (p.StartsWith("~")) p = p.Substring(1);'#10'if (p.StartsWith("\\")) p = p.Substring(1);'#10,
+    'if (p.Length > 1 && p[1] == '':'') return p;'#10'if (root == "") return p;'#10'if (root.EndsWith("\\") || root.EndsWith("/")) return root + p;'#10'return root + "\\" + p;'#10'}'#10'public string MapPath(string path) { return __Map(path); }'#10,
+    'public string HtmlEncode(string s) { return HttpUtility.HtmlEncode(s); }'#10'public string HtmlDecode(string s) { return HttpUtility.HtmlDecode(s); }'#10'public string UrlEncode(string s) { return HttpUtility.UrlEncode(s); }'#10,
+    'public string UrlDecode(string s) { return HttpUtility.UrlDecode(s); }'#10'public string UrlPathEncode(string s) { return HttpUtility.UrlPathEncode(s); }'#10'public string MachineName { get { return "OS2-ZERO"; } }'#10,
+    'public int ScriptTimeout { get; set; }'#10'Exception _last;'#10'public Exception GetLastError() { return _last; }'#10'public void ClearError() { _last = null; }'#10'internal void __SetError(Exception e) { _last = e; }'#10,
+    'public void Transfer(string path) { Transfer(path, true); }'#10'public void Transfer(string path, bool preserveForm) { if (_ctx != null) _ctx.TransferPath = path; throw new __EndRequest(); }'#10,
+    'public void Execute(string path) { if (_ctx != null) _ctx.TransferPath = path; }'#10'}'#10'public sealed class HttpApplicationState'#10'{'#10,
+    'System.Collections.Generic.Dictionary<string, object> _d = new System.Collections.Generic.Dictionary<string, object>();'#10,
+    'public object this[string name] { get { object o; return _d.TryGetValue(name, out o) ? o : null; } set { _d[name] = value; } }'#10'public int Count { get { return _d.Count; } }'#10'public void Add(string name, object value) { _d[name] = value; }'#10,
+    'public void Remove(string name) { _d.Remove(name); }'#10'public void Clear() { _d.Clear(); }'#10'public void RemoveAll() { _d.Clear(); }'#10'public void Lock() { }'#10'public void UnLock() { }'#10,
+    'public string[] AllKeys { get { string[] r = new string[_d.Count]; int i = 0; foreach (string k in _d.Keys) r[i++] = k; return r; } }'#10'}'#10'public sealed class HttpContext'#10'{'#10'static HttpContext _cur;'#10,
+    'HttpRequest _req; HttpResponse _resp; HttpServerUtility _srv; System.Web.SessionState.HttpSessionState _ses;'#10'System.Collections.Hashtable _items = new System.Collections.Hashtable();'#10,
+    'static HttpApplicationState _app = new HttpApplicationState();'#10'public HttpContext(HttpRequest request, HttpResponse response) { _req = request; _resp = response; _srv = new HttpServerUtility(this); Timestamp = DateTime.Now; }'#10,
+    'public static HttpContext Current { get { return _cur; } set { _cur = value; } }'#10'public HttpRequest Request { get { return _req; } }'#10'public HttpResponse Response { get { return _resp; } }'#10,
+    'public HttpServerUtility Server { get { return _srv; } }'#10'public System.Web.SessionState.HttpSessionState Session { get { if (_ses == null) _ses = new System.Web.SessionState.HttpSessionState(); return _ses; } set { _ses = value; } }'#10,
+    'public HttpApplicationState Application { get { return _app; } }'#10'public System.Collections.Hashtable Items { get { return _items; } }'#10'public System.Security.Principal.IPrincipal User { get; set; }'#10'public DateTime Timestamp { get; set; }'#10,
+    'public Exception Error { get { return _srv.GetLastError(); } }'#10'public IHttpHandler Handler { get; set; }'#10'public System.Web.Caching.Cache Cache { get { return System.Web.Caching.Cache.__Instance; } }'#10,
+    'public bool IsDebuggingEnabled { get { return false; } }'#10'public string TransferPath { get; set; }'#10'public void AddError(Exception e) { _srv.__SetError(e); }'#10'public void ClearError() { _srv.ClearError(); }'#10,
+    'public void RewritePath(string path) { }'#10'}'#10'public class HttpApplication : IHttpHandler'#10'{'#10'public HttpContext Context { get { return HttpContext.Current; } }'#10'public HttpRequest Request { get { return Context.Request; } }'#10,
+    'public HttpResponse Response { get { return Context.Response; } }'#10'public HttpServerUtility Server { get { return Context.Server; } }'#10'public System.Web.SessionState.HttpSessionState Session { get { return Context.Session; } }'#10,
+    'public HttpApplicationState Application { get { return Context.Application; } }'#10'public System.Security.Principal.IPrincipal User { get { return Context.User; } }'#10'public void ProcessRequest(HttpContext context) { }'#10,
+    'public bool IsReusable { get { return true; } }'#10'public void CompleteRequest() { }'#10'public virtual void Init() { }'#10'public virtual void Dispose() { }'#10'}'#10'public static class HttpUtility'#10'{'#10'public static string HtmlEncode(string s)'#10'{'#10,
+    'if (s == null) return null;'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'for (int i = 0; i < s.Length; i++)'#10'{'#10'char c = s[i];'#10'if (c == ''<'') sb.Append("&lt;");'#10'else if (c == ''>'') sb.Append("&gt;");'#10,
+    'else if (c == ''&'') sb.Append("&amp;");'#10'else if (c == ''"'') sb.Append("&quot;");'#10'else if (c == ''\'''') sb.Append("&#39;");'#10'else if (c >= 160 && c < 256) { sb.Append("&#"); sb.Append(((int)c).ToString()); sb.Append('';''); }'#10'else sb.Append(c);'#10'}'#10,
+    'return sb.ToString();'#10'}'#10'public static string HtmlEncode(object value) { return value == null ? "" : HtmlEncode(value.ToString()); }'#10'public static string HtmlAttributeEncode(string s) { return HtmlEncode(s); }'#10,
+    'public static string HtmlDecode(string s)'#10'{'#10'if (s == null) return null;'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'int i = 0;'#10'while (i < s.Length)'#10'{'#10'if (s[i] == ''&'')'#10'{'#10'int k = s.IndexOf('';'', i);'#10,
+    'if (k > i && k - i < 10)'#10'{'#10'string e = s.Substring(i + 1, k - i - 1); string r = null;'#10,
+    'if (e == "lt") r = "<"; else if (e == "gt") r = ">"; else if (e == "amp") r = "&"; else if (e == "quot") r = "\""; else if (e == "apos") r = "''"; else if (e == "nbsp") r = "\u00a0";'#10'else if (e.Length > 1 && e[0] == ''#'')'#10'{'#10'int v;'#10,
+    'if (e[1] == ''x'' || e[1] == ''X'') { v = 0; for (int j = 2; j < e.Length; j++) { char c = char.ToLower(e[j]); v = v * 16 + (c >= ''a'' ? c - ''a'' + 10 : c - ''0''); } r = ((char)v).ToString(); }'#10,
+    'else if (int.TryParse(e.Substring(1), out v)) r = ((char)v).ToString();'#10'}'#10'if (r != null) { sb.Append(r); i = k + 1; continue; }'#10'}'#10'}'#10'sb.Append(s[i]); i++;'#10'}'#10'return sb.ToString();'#10'}'#10'public static string UrlEncode(string s)'#10'{'#10,
+    'if (s == null) return null;'#10'byte[] b = System.Text.Encoding.UTF8.GetBytes(s);'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'for (int i = 0; i < b.Length; i++)'#10'{'#10'char c = (char)b[i];'#10,
+    'if ((c >= ''a'' && c <= ''z'') || (c >= ''A'' && c <= ''Z'') || (c >= ''0'' && c <= ''9'') || c == ''-'' || c == ''_'' || c == ''.'' || c == ''!'' || c == ''*'' || c == ''('' || c == '')'') sb.Append(c);'#10'else if (c == '' '') sb.Append(''+'');'#10,
+    'else { sb.Append(''%''); sb.Append("0123456789abcdef"[b[i] >> 4]); sb.Append("0123456789abcdef"[b[i] & 15]); }'#10'}'#10'return sb.ToString();'#10'}'#10'public static string UrlPathEncode(string s) { return s == null ? null : s.Replace(" ", "%20"); }'#10,
+    'public static string UrlDecode(string s)'#10'{'#10'if (s == null) return null;'#10'System.Collections.Generic.List<byte> b = new System.Collections.Generic.List<byte>();'#10'for (int i = 0; i < s.Length; i++)'#10'{'#10'char c = s[i];'#10'if (c == ''+'') b.Add(32);'#10,
+    'else if (c == ''%'' && i + 2 < s.Length) { b.Add((byte)(Hx(s[i + 1]) * 16 + Hx(s[i + 2]))); i += 2; }'#10'else if (c < 128) b.Add((byte)c);'#10,
+    'else { byte[] u = System.Text.Encoding.UTF8.GetBytes(c.ToString()); for (int j = 0; j < u.Length; j++) b.Add(u[j]); }'#10'}'#10'return System.Text.Encoding.UTF8.GetString(b.ToArray());'#10'}'#10,
+    'static int Hx(char c) { c = char.ToLower(c); if (c >= ''a'' && c <= ''f'') return c - ''a'' + 10; if (c >= ''0'' && c <= ''9'') return c - ''0''; return 0; }'#10,
+    'public static System.Collections.Specialized.NameValueCollection ParseQueryString(string query)'#10'{'#10'System.Collections.Specialized.NameValueCollection r = new System.Collections.Specialized.NameValueCollection();'#10'if (query == null) return r;'#10,
+    'if (query.StartsWith("?")) query = query.Substring(1);'#10'string[] p = query.Split(''&'');'#10'for (int i = 0; i < p.Length; i++)'#10'{'#10'if (p[i] == "") continue;'#10'int k = p[i].IndexOf(''='');'#10'if (k < 0) r.Add(null, UrlDecode(p[i]));'#10,
+    'else r.Add(UrlDecode(p[i].Substring(0, k)), UrlDecode(p[i].Substring(k + 1)));'#10'}'#10'return r;'#10'}'#10'public static string JavaScriptStringEncode(string s)'#10'{'#10'if (s == null) return "";'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10,
+    'for (int i = 0; i < s.Length; i++)'#10'{'#10'char c = s[i];'#10'if (c == ''\\'' || c == ''"'' || c == ''\'''') { sb.Append(''\\''); sb.Append(c); }'#10'else if (c == ''\n'') sb.Append("\\n");'#10'else if (c == ''\r'') sb.Append("\\r");'#10,
+    'else if (c == ''\t'') sb.Append("\\t");'#10'else if (c == ''<'' || c == ''>'' || c < '' '') { sb.Append("\\u"); sb.Append(((int)c).ToString("x4")); }'#10'else sb.Append(c);'#10'}'#10'return sb.ToString();'#10'}'#10'}'#10'}'#10'namespace System.Web.Caching'#10'{'#10,
+    'public enum CacheItemPriority { Low = 1, BelowNormal = 2, Normal = 3, AboveNormal = 4, High = 5, NotRemovable = 6, Default = 3 }'#10'public class CacheDependency { public CacheDependency(string filename) { } }'#10'public sealed class Cache'#10'{'#10,
+    'internal static Cache __Instance = new Cache();'#10'System.Collections.Generic.Dictionary<string, object> _d = new System.Collections.Generic.Dictionary<string, object>();'#10,
+    'public static readonly DateTime NoAbsoluteExpiration = DateTime.MaxValue;'#10'public static readonly TimeSpan NoSlidingExpiration = TimeSpan.Zero;'#10'public object this[string key] { get { return Get(key); } set { Insert(key, value); } }'#10,
+    'public int Count { get { return _d.Count; } }'#10'public object Get(string key) { object o; return _d.TryGetValue(key, out o) ? o : null; }'#10'public void Insert(string key, object value) { _d[key] = value; }'#10,
+    'public void Insert(string key, object value, CacheDependency dependencies) { _d[key] = value; }'#10,
+    'public void Insert(string key, object value, CacheDependency dependencies, DateTime absoluteExpiration, TimeSpan slidingExpiration) { _d[key] = value; }'#10,
+    'public object Add(string key, object value, CacheDependency dependencies, DateTime absoluteExpiration, TimeSpan slidingExpiration, CacheItemPriority priority, object onRemoveCallback) { object o = Get(key); if (o == null) _d[key] = value; r',
+    'eturn o; }'#10'public object Remove(string key) { object o = Get(key); _d.Remove(key); return o; }'#10'}'#10'}'#10'namespace System.Web.SessionState'#10'{'#10'public enum SessionStateMode { Off = 0, InProc = 1, StateServer = 2, SQLServer = 3, Custom = 4 }'#10,
+    'public sealed class HttpSessionState'#10'{'#10'System.Collections.Generic.List<string> _k = new System.Collections.Generic.List<string>();'#10'System.Collections.Generic.List<object> _v = new System.Collections.Generic.List<object>();'#10,
+    'static int _next = 1;'#10'string _id;'#10'public HttpSessionState() { _id = "zcs" + (_next++).ToString("x8") + DateTime.Now.Ticks.ToString("x"); Timeout = 20; IsNewSession = true; }'#10,
+    'int Find(string name) { for (int i = 0; i < _k.Count; i++) if (string.Compare(_k[i], name, StringComparison.OrdinalIgnoreCase) == 0) return i; return -1; }'#10,
+    'public object this[string name] { get { int k = Find(name); return k < 0 ? null : _v[k]; } set { int k = Find(name); if (k < 0) { _k.Add(name); _v.Add(value); } else _v[k] = value; } }'#10,
+    'public object this[int index] { get { return _v[index]; } set { _v[index] = value; } }'#10'public int Count { get { return _k.Count; } }'#10'public string SessionID { get { return _id; } }'#10'public int Timeout { get; set; }'#10,
+    'public bool IsNewSession { get; set; }'#10'public bool IsCookieless { get { return false; } }'#10'public bool IsReadOnly { get { return false; } }'#10'public SessionStateMode Mode { get { return SessionStateMode.InProc; } }'#10,
+    'public HttpSessionState Contents { get { return this; } }'#10'public System.Collections.Generic.List<string> Keys { get { return _k; } }'#10'public void Add(string name, object value) { this[name] = value; }'#10,
+    'public void Remove(string name) { int k = Find(name); if (k >= 0) { _k.RemoveAt(k); _v.RemoveAt(k); } }'#10'public void RemoveAt(int index) { _k.RemoveAt(index); _v.RemoveAt(index); }'#10'public void RemoveAll() { _k.Clear(); _v.Clear(); }'#10,
+    'public void Clear() { RemoveAll(); }'#10'public void Abandon() { RemoveAll(); }'#10'public System.Collections.Generic.IEnumerator<string> GetEnumerator() { return _k.GetEnumerator(); }'#10'}'#10'}'#10'namespace System.Web.Security'#10'{'#10,
+    'public enum FormsProtectionEnum { All = 0, None = 1, Encryption = 2, Validation = 3 }'#10'public sealed class FormsAuthenticationTicket'#10'{'#10,
+    'public FormsAuthenticationTicket(string name, bool isPersistent, int timeout) : this(1, name, DateTime.Now, DateTime.Now.AddMinutes(timeout), isPersistent, "") { }'#10,
+    'public FormsAuthenticationTicket(int version, string name, DateTime issueDate, DateTime expiration, bool isPersistent, string userData) { Version = version; Name = name; IssueDate = issueDate; Expiration = expiration; IsPersistent = isPersi',
+    'stent; UserData = userData; }'#10'public int Version { get; private set; }'#10'public string Name { get; private set; }'#10'public DateTime IssueDate { get; private set; }'#10'public DateTime Expiration { get; private set; }'#10,
+    'public bool IsPersistent { get; private set; }'#10'public string UserData { get; private set; }'#10'public bool Expired { get { return DateTime.Now > Expiration; } }'#10'}'#10'public sealed class FormsIdentity : System.Security.Principal.IIdentity'#10'{'#10,
+    'FormsAuthenticationTicket _t;'#10'public FormsIdentity(FormsAuthenticationTicket ticket) { _t = ticket; }'#10'public string Name { get { return _t.Name; } }'#10'public string AuthenticationType { get { return "Forms"; } }'#10,
+    'public bool IsAuthenticated { get { return true; } }'#10'public FormsAuthenticationTicket Ticket { get { return _t; } }'#10'}'#10'public static class FormsAuthentication'#10'{'#10'public static string FormsCookieName { get { return ".ASPXAUTH"; } }'#10,
+    'public static string FormsCookiePath { get { return "/"; } }'#10'public static string LoginUrl { get { return "/login.aspx"; } }'#10'public static string DefaultUrl { get { return "/default.aspx"; } }'#10,
+    'public static bool RequireSSL { get { return false; } }'#10'public static bool SlidingExpiration { get { return true; } }'#10'public static TimeSpan Timeout { get { return TimeSpan.FromMinutes(30); } }'#10,
+    'public static string HashPasswordForStoringInConfigFile(string password, string passwordFormat)'#10'{'#10'byte[] b = System.Text.Encoding.UTF8.GetBytes(password);'#10'byte[] h;'#10'string f = passwordFormat == null ? "" : passwordFormat.ToUpper();'#10,
+    'if (f == "MD5") h = System.Security.Cryptography.MD5.Create().ComputeHash(b);'#10'else if (f == "SHA1") h = System.Security.Cryptography.SHA1.Create().ComputeHash(b);'#10,
+    'else throw new ArgumentException("Format de mot de passe inconnu : " + passwordFormat + " (MD5 ou SHA1).");'#10'return BitConverter.ToString(h).Replace("-", "");'#10'}'#10,
+    'public static string Encrypt(FormsAuthenticationTicket ticket) { return Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(ticket.Version + "|" + ticket.Name + "|" + ticket.Expiration.Ticks + "|" + (ticket.IsPersistent ? "1" : "0") +',
+    ' "|" + ticket.UserData)); }'#10'public static FormsAuthenticationTicket Decrypt(string encryptedTicket)'#10'{'#10'string[] p = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(encryptedTicket)).Split(''|'');'#10,
+    'if (p.Length < 5) throw new ArgumentException("Jeton d''authentification incorrect.");'#10'return new FormsAuthenticationTicket(int.Parse(p[0]), p[1], DateTime.Now, new DateTime(long.Parse(p[2])), p[3] == "1", p[4]);'#10'}'#10,
+    'public static HttpCookie GetAuthCookie(string userName, bool createPersistentCookie) { return new HttpCookie(FormsCookieName, Encrypt(new FormsAuthenticationTicket(userName, createPersistentCookie, 30))); }'#10,
+    'public static void SetAuthCookie(string userName, bool createPersistentCookie)'#10'{'#10'HttpContext c = HttpContext.Current;'#10,
+    'if (c == null) throw new HttpException("FormsAuthentication.SetAuthCookie : aucune requ\u00eate en cours (HttpContext.Current).");'#10'c.Response.Cookies.Set(GetAuthCookie(userName, createPersistentCookie));'#10,
+    'c.User = new System.Security.Principal.GenericPrincipal(new System.Security.Principal.GenericIdentity(userName, "Forms"), new string[0]);'#10'}'#10'public static void SignOut()'#10'{'#10'HttpContext c = HttpContext.Current;'#10'if (c == null) return;'#10,
+    'HttpCookie k = new HttpCookie(FormsCookieName, ""); k.Expires = new DateTime(1999, 10, 12);'#10'c.Response.Cookies.Set(k);'#10'c.User = null;'#10'}'#10'public static string GetRedirectUrl(string userName, bool createPersistentCookie)'#10'{'#10,
+    'HttpContext c = HttpContext.Current;'#10'string r = c == null ? null : c.Request.QueryString["ReturnUrl"];'#10'return r == null ? DefaultUrl : r;'#10'}'#10,
+    'public static void RedirectFromLoginPage(string userName, bool createPersistentCookie) { SetAuthCookie(userName, createPersistentCookie); HttpContext.Current.Response.Redirect(GetRedirectUrl(userName, createPersistentCookie), false); }'#10,
+    'public static void RedirectToLoginPage() { HttpContext.Current.Response.Redirect(LoginUrl, false); }'#10'public static void Initialize() { }'#10'}'#10,
+    'public enum MembershipCreateStatus { Success = 0, InvalidUserName = 1, InvalidPassword = 2, InvalidQuestion = 3, InvalidAnswer = 4, InvalidEmail = 5, DuplicateUserName = 6, DuplicateEmail = 7, UserRejected = 8, InvalidProviderUserKey = 9, D',
+    'uplicateProviderUserKey = 10, ProviderError = 11 }'#10'public class MembershipCreateUserException : Exception'#10'{'#10'MembershipCreateStatus _s;'#10,
+    'public MembershipCreateUserException(MembershipCreateStatus statusCode) : base("Cr\u00e9ation de l''utilisateur impossible : " + statusCode) { _s = statusCode; }'#10,
+    'public MembershipCreateUserException(string message) : base(message) { _s = MembershipCreateStatus.ProviderError; }'#10'public MembershipCreateStatus StatusCode { get { return _s; } }'#10'}'#10'public class MembershipUser'#10'{'#10'internal string _pwd;'#10,
+    'public MembershipUser(string userName, string email) { UserName = userName; Email = email; IsApproved = true; CreationDate = DateTime.Now; ProviderName = "ZeroCs"; }'#10'public string UserName { get; private set; }'#10,
+    'public string Email { get; set; }'#10'public string Comment { get; set; }'#10'public bool IsApproved { get; set; }'#10'public bool IsLockedOut { get { return false; } }'#10'public bool IsOnline { get { return false; } }'#10,
+    'public DateTime CreationDate { get; private set; }'#10'public DateTime LastLoginDate { get; set; }'#10'public DateTime LastActivityDate { get; set; }'#10'public string PasswordQuestion { get; set; }'#10,
+    'public object ProviderUserKey { get { return UserName; } }'#10'public string ProviderName { get; private set; }'#10,
+    'public bool ChangePassword(string oldPassword, string newPassword) { if (_pwd != Membership.__Hash(oldPassword)) return false; _pwd = Membership.__Hash(newPassword); return true; }'#10,
+    'public string GetPassword() { throw new NotSupportedException("Les mots de passe sont conserv\u00e9s sous forme de condens\u00e9 (SHA-1)."); }'#10,
+    'public string ResetPassword() { string p = "z" + DateTime.Now.Ticks.ToString("x").Substring(4); _pwd = Membership.__Hash(p); return p; }'#10'public bool UnlockUser() { return true; }'#10'public override string ToString() { return UserName; }'#10'}'#10,
+    'public class MembershipUserCollection : System.Collections.Generic.IEnumerable<MembershipUser>'#10'{'#10'internal System.Collections.Generic.List<MembershipUser> _l = new System.Collections.Generic.List<MembershipUser>();'#10,
+    'public int Count { get { return _l.Count; } }'#10,
+    'public MembershipUser this[string name] { get { for (int i = 0; i < _l.Count; i++) if (string.Compare(_l[i].UserName, name, StringComparison.OrdinalIgnoreCase) == 0) return _l[i]; return null; } }'#10,
+    'public void Add(MembershipUser u) { _l.Add(u); }'#10'public void Remove(string name) { MembershipUser u = this[name]; if (u != null) _l.Remove(u); }'#10,
+    'public System.Collections.Generic.IEnumerator<MembershipUser> GetEnumerator() { return _l.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10,
+    'public static class Membership'#10'{'#10'static MembershipUserCollection _u = new MembershipUserCollection();'#10'internal static string __Hash(string p) { return FormsAuthentication.HashPasswordForStoringInConfigFile(p == null ? "" : p, "SHA1"); }'#10,
+    'public static string ApplicationName { get; set; }'#10'public static int MinRequiredPasswordLength { get { return 1; } }'#10'public static int MinRequiredNonAlphanumericCharacters { get { return 0; } }'#10,
+    'public static bool RequiresQuestionAndAnswer { get { return false; } }'#10'public static bool EnablePasswordReset { get { return true; } }'#10'public static bool EnablePasswordRetrieval { get { return false; } }'#10,
+    'public static MembershipUser CreateUser(string username, string password) { return CreateUser(username, password, ""); }'#10'public static MembershipUser CreateUser(string username, string password, string email)'#10'{'#10'MembershipCreateStatus s;'#10,
+    'MembershipUser u = CreateUser(username, password, email, null, null, true, out s);'#10'if (s != MembershipCreateStatus.Success) throw new MembershipCreateUserException(s);'#10'return u;'#10'}'#10,
+    'public static MembershipUser CreateUser(string username, string password, string email, string passwordQuestion, string passwordAnswer, bool isApproved, out MembershipCreateStatus status)'#10'{'#10,
+    'if (string.IsNullOrEmpty(username)) { status = MembershipCreateStatus.InvalidUserName; return null; }'#10'if (string.IsNullOrEmpty(password)) { status = MembershipCreateStatus.InvalidPassword; return null; }'#10,
+    'if (_u[username] != null) { status = MembershipCreateStatus.DuplicateUserName; return null; }'#10,
+    'MembershipUser u = new MembershipUser(username, email); u._pwd = __Hash(password); u.IsApproved = isApproved; u.PasswordQuestion = passwordQuestion;'#10'_u.Add(u); status = MembershipCreateStatus.Success; return u;'#10'}'#10,
+    'public static bool ValidateUser(string username, string password) { MembershipUser u = _u[username]; if (u == null || !u.IsApproved || u._pwd != __Hash(password)) return false; u.LastLoginDate = DateTime.Now; return true; }'#10,
+    'public static MembershipUser GetUser(string username) { return _u[username]; }'#10'public static MembershipUser GetUser() { HttpContext c = HttpContext.Current; if (c == null || c.User == null) return null; return _u[c.User.Identity.Name]; }'#10,
+    'public static string GetUserNameByEmail(string email) { foreach (MembershipUser u in _u) if (string.Compare(u.Email, email, StringComparison.OrdinalIgnoreCase) == 0) return u.UserName; return null; }'#10,
+    'public static bool DeleteUser(string username) { if (_u[username] == null) return false; _u.Remove(username); return true; }'#10'public static MembershipUserCollection GetAllUsers() { return _u; }'#10,
+    'public static MembershipUserCollection FindUsersByName(string usernameToMatch) { MembershipUserCollection r = new MembershipUserCollection(); foreach (MembershipUser u in _u) if (u.UserName.IndexOf(usernameToMatch.Replace("%", ""), StringCo',
+    'mparison.OrdinalIgnoreCase) >= 0) r.Add(u); return r; }'#10'public static void UpdateUser(MembershipUser user) { }'#10'public static int GetNumberOfUsersOnline() { return 0; }'#10'}'#10'public static class Roles'#10'{'#10,
+    'static System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<string>> _r = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<string>>();'#10,
+    'public static bool Enabled { get { return true; } }'#10'public static void CreateRole(string roleName) { if (!_r.ContainsKey(roleName)) _r[roleName] = new System.Collections.Generic.List<string>(); }'#10,
+    'public static bool DeleteRole(string roleName) { return _r.Remove(roleName); }'#10'public static bool RoleExists(string roleName) { return _r.ContainsKey(roleName); }'#10,
+    'public static string[] GetAllRoles() { string[] a = new string[_r.Count]; int i = 0; foreach (string k in _r.Keys) a[i++] = k; return a; }'#10,
+    'public static void AddUserToRole(string username, string roleName) { CreateRole(roleName); if (!_r[roleName].Contains(username)) _r[roleName].Add(username); }'#10,
+    'public static void RemoveUserFromRole(string username, string roleName) { if (_r.ContainsKey(roleName)) _r[roleName].Remove(username); }'#10,
+    'public static bool IsUserInRole(string username, string roleName) { return _r.ContainsKey(roleName) && _r[roleName].Contains(username); }'#10,
+    'public static bool IsUserInRole(string roleName) { HttpContext c = HttpContext.Current; return c != null && c.User != null && IsUserInRole(c.User.Identity.Name, roleName); }'#10,
+    'public static string[] GetRolesForUser(string username) { System.Collections.Generic.List<string> l = new System.Collections.Generic.List<string>(); foreach (string k in _r.Keys) if (_r[k].Contains(username)) l.Add(k); return l.ToArray(); }',
+    #10'public static string[] GetUsersInRole(string roleName) { return _r.ContainsKey(roleName) ? _r[roleName].ToArray() : new string[0]; }'#10'}'#10'}'#10'namespace System.Web.UI'#10'{'#10'public interface INamingContainer { }'#10,
+    'public interface ITemplate { void InstantiateIn(Control container); }'#10'public interface IPostBackEventHandler { void RaisePostBackEvent(string eventArgument); }'#10,
+    'public interface IPostBackDataHandler { bool LoadPostData(string postDataKey, System.Collections.Specialized.NameValueCollection postCollection); void RaisePostDataChangedEvent(); }'#10,
+    'public interface IValidator { bool IsValid { get; set; } string ErrorMessage { get; set; } void Validate(); }'#10,
+    'public interface IDataItemContainer : INamingContainer { object DataItem { get; } int DataItemIndex { get; } int DisplayIndex { get; } }'#10,
+    'public interface IAttributeAccessor { string GetAttribute(string key); void SetAttribute(string key, string value); }'#10'public delegate void BuildTemplateMethod(Control container);'#10'public sealed class CompiledTemplateBuilder : ITemplate'#10'{'#10,
+    'BuildTemplateMethod _m;'#10'public CompiledTemplateBuilder(BuildTemplateMethod buildTemplateMethod) { _m = buildTemplateMethod; }'#10'public void InstantiateIn(Control container) { _m(container); }'#10'}'#10,
+    'public class ValidatorCollection : System.Collections.Generic.List<IValidator> { public ValidatorCollection() { } }'#10,
+    'public sealed class ImageClickEventArgs : EventArgs { public int X, Y; public ImageClickEventArgs(int x, int y) { X = x; Y = y; } }'#10'public delegate void ImageClickEventHandler(object sender, ImageClickEventArgs e);'#10,
+    'public enum HtmlTextWriterTag { Unknown = 0, A = 1, B = 6, Br = 14, Div = 27, Form = 32, Img = 44, Input = 46, Label = 51, Li = 54, Option = 63, P = 64, Select = 69, Span = 72, Table = 80, Td = 82, Textarea = 84, Th = 86, Tr = 90, Ul = 92 }',
+    #10,
+    'public enum HtmlTextWriterAttribute { Accesskey = 0, Align = 1, Alt = 2, Border = 6, Cellpadding = 7, Cellspacing = 8, Checked = 9, Class = 10, Cols = 11, Colspan = 12, Disabled = 13, For = 14, Height = 15, Href = 16, Id = 17, Maxlength = 1',
+    '8, Multiple = 19, Name = 20, Nowrap = 21, Onchange = 22, Onclick = 23, ReadOnly = 24, Rows = 25, Rowspan = 26, Rules = 27, Selected = 28, Size = 29, Src = 30, Style = 31, Tabindex = 32, Target = 33, Title = 34, Type = 35, Valign = 36, Value',
+    ' = 37, Width = 38, Wrap = 39 }'#10,
+    'public enum HtmlTextWriterStyle { BackgroundColor = 0, BackgroundImage = 1, BorderCollapse = 2, BorderColor = 3, BorderStyle = 4, BorderWidth = 5, Color = 6, FontFamily = 7, FontSize = 8, FontStyle = 9, FontWeight = 10, Height = 11, TextDec',
+    'oration = 12, Width = 13, ListStyleImage = 14, ListStyleType = 15, Cursor = 16, Direction = 17, Display = 18, Filter = 19, FontVariant = 20, Left = 21, Margin = 22, MarginBottom = 23, MarginLeft = 24, MarginRight = 25, MarginTop = 26, Overf',
+    'low = 27, OverflowX = 28, OverflowY = 29, Padding = 30, PaddingBottom = 31, PaddingLeft = 32, PaddingRight = 33, PaddingTop = 34, Position = 35, TextAlign = 36, VerticalAlign = 37, TextOverflow = 38, Top = 39, Visibility = 40, WhiteSpace = ',
+    '41, ZIndex = 42 }'#10'public class HtmlTextWriter : System.IO.TextWriter'#10'{'#10'System.IO.TextWriter _w;'#10,
+    'System.Collections.Generic.List<string> _an = new System.Collections.Generic.List<string>(), _av = new System.Collections.Generic.List<string>(), _sn = new System.Collections.Generic.List<string>(), _sv = new System.Collections.Generic.List',
+    '<string>();'#10'System.Collections.Generic.Stack<string> _tags = new System.Collections.Generic.Stack<string>();'#10'public const string DefaultTabString = "\t";'#10,
+    'public const char TagLeftChar = ''<'', TagRightChar = ''>'', EqualsChar = ''='', DoubleQuoteChar = ''"'', SpaceChar = '' '', SlashChar = ''/'';'#10'public const string SelfClosingTagEnd = " />", EndTagLeftChars = "</", SelfClosingChars = " /";'#10,
+    'public HtmlTextWriter(System.IO.TextWriter writer) { _w = writer; }'#10'public HtmlTextWriter(System.IO.TextWriter writer, string tabString) { _w = writer; }'#10'public System.IO.TextWriter InnerWriter { get { return _w; } set { _w = value; } }'#10,
+    'public int Indent { get; set; }'#10'public override void Write(char value) { _w.Write(value); }'#10'public override void Write(string s) { if (s != null) _w.Write(s); }'#10'public override void WriteLine(string s) { _w.Write(s); _w.Write("\r\n"); }'#10,
+    'public override void WriteLine() { _w.Write("\r\n"); }'#10'public override void Flush() { _w.Flush(); }'#10'public virtual void WriteBeginTag(string tagName) { _w.Write("<" + tagName); }'#10,
+    'public virtual void WriteFullBeginTag(string tagName) { _w.Write("<" + tagName + ">"); }'#10'public virtual void WriteEndTag(string tagName) { _w.Write("</" + tagName + ">"); }'#10,
+    'public virtual void WriteAttribute(string name, string value) { WriteAttribute(name, value, false); }'#10,
+    'public virtual void WriteAttribute(string name, string value, bool fEncode) { _w.Write(" " + name); if (value != null) _w.Write("=\"" + (fEncode ? HttpUtility.HtmlAttributeEncode(value) : value) + "\""); }'#10,
+    'public virtual void WriteStyleAttribute(string name, string value) { _w.Write(name + ":" + value + ";"); }'#10'public void WriteBreak() { _w.Write("<br />"); }'#10,
+    'public virtual void WriteEncodedText(string text) { _w.Write(HttpUtility.HtmlEncode(text)); }'#10'public virtual void WriteEncodedUrl(string url) { _w.Write(HttpUtility.UrlPathEncode(url)); }'#10,
+    'public virtual void AddAttribute(string name, string value) { _an.Add(name); _av.Add(value); }'#10,
+    'public virtual void AddAttribute(string name, string value, bool fEndode) { AddAttribute(name, fEndode ? HttpUtility.HtmlAttributeEncode(value) : value); }'#10,
+    'public virtual void AddAttribute(HtmlTextWriterAttribute key, string value) { AddAttribute(key.ToString().ToLower(), value); }'#10'public virtual void AddStyleAttribute(string name, string value) { _sn.Add(name); _sv.Add(value); }'#10,
+    'public virtual void AddStyleAttribute(HtmlTextWriterStyle key, string value) { string n = key.ToString(); System.Text.StringBuilder sb = new System.Text.StringBuilder(); for (int i = 0; i < n.Length; i++) { if (i > 0 && char.IsUpper(n[i])) ',
+    'sb.Append(''-''); sb.Append(char.ToLower(n[i])); } AddStyleAttribute(sb.ToString(), value); }'#10'public virtual void RenderBeginTag(string tagName)'#10'{'#10'_w.Write("<" + tagName);'#10'for (int i = 0; i < _an.Count; i++) WriteAttribute(_an[i], _av[i]);'#10,
+    'if (_sn.Count > 0) { _w.Write(" style=\""); for (int i = 0; i < _sn.Count; i++) WriteStyleAttribute(_sn[i], _sv[i]); _w.Write("\""); }'#10'_w.Write(">");'#10'_an.Clear(); _av.Clear(); _sn.Clear(); _sv.Clear();'#10'_tags.Push(tagName);'#10'}'#10,
+    'public virtual void RenderBeginTag(HtmlTextWriterTag tagKey) { RenderBeginTag(tagKey.ToString().ToLower()); }'#10,
+    'public virtual void RenderEndTag() { if (_tags.Count == 0) throw new InvalidOperationException("RenderEndTag sans RenderBeginTag."); string t = _tags.Pop(); if (t != "br" && t != "img" && t != "input") _w.Write("</" + t + ">"); }'#10'}'#10,
+    'public sealed class CssStyleCollection'#10'{'#10'System.Collections.Specialized.NameValueCollection _s = new System.Collections.Specialized.NameValueCollection();'#10'public string this[string key] { get { return _s[key]; } set { _s[key] = value; } }'#10,
+    'public string this[HtmlTextWriterStyle key] { get { return _s[key.ToString()]; } set { _s[key.ToString()] = value; } }'#10'public int Count { get { return _s.Count; } }'#10'public string[] Keys { get { return _s.AllKeys; } }'#10'public string Value'#10'{'#10,
+    'get { System.Text.StringBuilder sb = new System.Text.StringBuilder(); for (int i = 0; i < _s.Count; i++) { sb.Append(_s.GetKey(i)); sb.Append('':''); sb.Append(_s.Get(i)); sb.Append('';''); } return sb.ToString(); }'#10'set'#10'{'#10,
+    '_s.Clear(); if (value == null) return;'#10'string[] p = value.Split('';'');'#10'for (int i = 0; i < p.Length; i++) { int k = p[i].IndexOf('':''); if (k > 0) _s.Set(p[i].Substring(0, k).Trim(), p[i].Substring(k + 1).Trim()); }'#10'}'#10'}'#10,
+    'public void Add(string key, string value) { _s.Set(key, value); }'#10'public void Add(HtmlTextWriterStyle key, string value) { _s.Set(key.ToString(), value); }'#10'public void Remove(string key) { _s.Remove(key); }'#10,
+    'public void Clear() { _s.Clear(); }'#10'}'#10'public sealed class AttributeCollection'#10'{'#10'System.Collections.Specialized.NameValueCollection _a = new System.Collections.Specialized.NameValueCollection();'#10,
+    'CssStyleCollection _css = new CssStyleCollection();'#10'public AttributeCollection() { }'#10'public AttributeCollection(StateBag bag) { }'#10,
+    'public string this[string key] { get { if (string.Compare(key, "style", StringComparison.OrdinalIgnoreCase) == 0) return _css.Value; return _a[key]; } set { if (string.Compare(key, "style", StringComparison.OrdinalIgnoreCase) == 0) _css.Val',
+    'ue = value; else _a[key] = value; } }'#10'public int Count { get { return _a.Count; } }'#10'public string[] Keys { get { return _a.AllKeys; } }'#10'public CssStyleCollection CssStyle { get { return _css; } }'#10,
+    'public void Add(string key, string value) { this[key] = value; }'#10'public void Remove(string key) { _a.Remove(key); }'#10'public void Clear() { _a.Clear(); _css.Clear(); }'#10,
+    'public void AddAttributes(HtmlTextWriter writer) { for (int i = 0; i < _a.Count; i++) writer.AddAttribute(_a.GetKey(i), _a.Get(i)); if (_css.Count > 0) writer.AddAttribute("style", _css.Value); }'#10,
+    'public void Render(HtmlTextWriter writer) { for (int i = 0; i < _a.Count; i++) writer.WriteAttribute(_a.GetKey(i), _a.Get(i), true); if (_css.Count > 0) writer.WriteAttribute("style", _css.Value); }'#10'}'#10'public sealed class StateBag'#10'{'#10,
+    'System.Collections.Generic.Dictionary<string, object> _d = new System.Collections.Generic.Dictionary<string, object>();'#10,
+    'public object this[string key] { get { object o; return _d.TryGetValue(key, out o) ? o : null; } set { _d[key] = value; } }'#10'public int Count { get { return _d.Count; } }'#10'public void Add(string key, object value) { _d[key] = value; }'#10,
+    'public void Remove(string key) { _d.Remove(key); }'#10'public void Clear() { _d.Clear(); }'#10'public bool IsItemDirty(string key) { return _d.ContainsKey(key); }'#10'public void SetItemDirty(string key, bool dirty) { }'#10,
+    'public System.Collections.Generic.ICollection<string> Keys { get { return _d.Keys; } }'#10'}'#10'public class ControlCollection : System.Collections.Generic.IEnumerable<Control>'#10'{'#10,
+    'System.Collections.Generic.List<Control> _l = new System.Collections.Generic.List<Control>();'#10'Control _owner;'#10'public ControlCollection(Control owner) { _owner = owner; }'#10'public int Count { get { return _l.Count; } }'#10,
+    'public virtual Control this[int index] { get { return _l[index]; } }'#10'public Control Owner { get { return _owner; } }'#10'public bool IsReadOnly { get { return false; } }'#10,
+    'public virtual void Add(Control child) { if (child == null) throw new ArgumentNullException("child"); if (child._parent != null) child._parent.Controls.Remove(child); child._parent = _owner; _l.Add(child); }'#10,
+    'public virtual void AddAt(int index, Control child) { if (child._parent != null) child._parent.Controls.Remove(child); child._parent = _owner; if (index < 0 || index >= _l.Count) _l.Add(child); else _l.Insert(index, child); }'#10,
+    'public virtual void Remove(Control value) { if (_l.Remove(value)) value._parent = null; }'#10'public virtual void RemoveAt(int index) { Remove(_l[index]); }'#10,
+    'public virtual void Clear() { for (int i = 0; i < _l.Count; i++) _l[i]._parent = null; _l.Clear(); }'#10'public bool Contains(Control c) { return _l.Contains(c); }'#10'public int IndexOf(Control value) { return _l.IndexOf(value); }'#10,
+    'public System.Collections.Generic.IEnumerator<Control> GetEnumerator() { return _l.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10,
+    'public class Control : IDisposable, __IParsed'#10'{'#10'public virtual void __SetAttr(string name, string value)'#10'{'#10'string n = name.ToLower();'#10'int k = n.IndexOf(''-'');'#10,
+    'if (k > 0) { object o = __Prop(n.Substring(0, k)); if (o != null) { __P.A(o, name.Substring(k + 1), value); return; } }'#10'switch (n)'#10'{'#10'case "id": ID = value; return;'#10'case "visible": Visible = __P.Bool(value); return;'#10,
+    'case "enableviewstate": EnableViewState = __P.Bool(value); return;'#10'case "skinid": SkinID = value; return;'#10'case "enabletheming": EnableTheming = __P.Bool(value); return;'#10,
+    'case "clientidmode": ClientIDMode = Enum.Parse<ClientIDMode>(value, true); return;'#10'}'#10'IAttributeAccessor a = this as IAttributeAccessor;'#10'if (a != null) { a.SetAttribute(name, value); return; }'#10,
+    'throw new HttpException("Le type ''" + GetType().Name + "'' n''a pas de propri\u00e9t\u00e9 publique nomm\u00e9e ''" + name + "''.");'#10'}'#10'public virtual object __Prop(string name) { return null; }'#10,
+    'public virtual void __AddItem(string name, object item) { throw new HttpException("''" + GetType().Name + "'' n''accepte pas d''\u00e9l\u00e9ment " + (name == "" ? item.GetType().Name : "dans " + name) + "."); }'#10,
+    'public virtual void __SetTemplate(string name, ITemplate template) { throw new HttpException("''" + GetType().Name + "'' n''a pas de mod\u00e8le ''" + name + "''."); }'#10,
+    'public virtual void __AddText(string text) { Controls.Add(new LiteralControl(text)); }'#10'internal Control _parent; ControlCollection _controls; string _id; bool _visible = true; StateBag _vs; internal Page _page; internal HttpContext _ctx;'#10,
+    'public Control() { EnableViewState = true; }'#10'public virtual string ID { get { return _id; } set { _id = value; } }'#10,
+    'public virtual string ClientID { get { Control n = NamingContainer; if (n != null && n._parent != null && !(n is Page) && n.ID != null) return n.ClientID + "_" + _id; return _id; } }'#10,
+    'public virtual string UniqueID { get { Control n = NamingContainer; if (n != null && n._parent != null && !(n is Page) && n.ID != null) return n.UniqueID + "$" + _id; return _id; } }'#10'public ClientIDMode ClientIDMode { get; set; }'#10,
+    'public virtual ControlCollection Controls { get { if (_controls == null) _controls = CreateControlCollection(); return _controls; } }'#10'protected virtual ControlCollection CreateControlCollection() { return new ControlCollection(this); }'#10,
+    'public virtual Control Parent { get { return _parent; } }'#10,
+    'public virtual Page Page { get { if (_page != null) return _page; Control c = this; while (c != null) { if (c is Page) return (Page)c; c = c._parent; } return null; } set { _page = value; } }'#10,
+    'public virtual Control NamingContainer { get { Control c = _parent; while (c != null && !(c is INamingContainer)) c = c._parent; return c; } }'#10,
+    'public virtual bool Visible { get { return _visible && (_parent == null || _parent.Visible); } set { _visible = value; } }'#10'public virtual bool EnableViewState { get; set; }'#10'public virtual string SkinID { get; set; }'#10,
+    'public bool EnableTheming { get; set; }'#10'protected virtual StateBag ViewState { get { if (_vs == null) _vs = new StateBag(); return _vs; } }'#10,
+    'protected virtual HttpContext Context { get { if (_ctx != null) return _ctx; Page p = Page; if (p != null && p != this && p._ctx != null) return p._ctx; return HttpContext.Current; } }'#10,
+    'public TemplateControl TemplateControl { get { Control c = this; while (c != null && !(c is TemplateControl)) c = c._parent; return (TemplateControl)c; } }'#10'public virtual string TemplateSourceDirectory { get { return "~/"; } }'#10,
+    'public string AppRelativeTemplateSourceDirectory { get { return "~/"; } set { } }'#10'public bool HasControls() { return _controls != null && _controls.Count > 0; }'#10'public virtual Control FindControl(string id)'#10'{'#10'if (id == null) return null;'#10,
+    'int k = id.IndexOf(''$''); if (k < 0) k = id.IndexOf('':'');'#10'if (k > 0) { Control c = FindControl(id.Substring(0, k)); return c == null ? null : c.FindControl(id.Substring(k + 1)); }'#10'return __Find(this, id);'#10'}'#10,
+    'static Control __Find(Control c, string id)'#10'{'#10'if (c._controls == null) return null;'#10'for (int i = 0; i < c._controls.Count; i++)'#10'{'#10'Control x = c._controls[i];'#10'if (x._id == id) return x;'#10,
+    'if (!(x is INamingContainer)) { Control r = __Find(x, id); if (r != null) return r; }'#10'}'#10'return null;'#10'}'#10'public event EventHandler Init;'#10'public event EventHandler Load;'#10'public event EventHandler PreRender;'#10'public event EventHandler Unload;'#10,
+    'public event EventHandler DataBinding;'#10'public event EventHandler Disposed;'#10'protected virtual void OnInit(EventArgs e) { if (Init != null) Init(this, e); }'#10'protected virtual void OnLoad(EventArgs e) { if (Load != null) Load(this, e); }'#10,
+    'protected virtual void OnPreRender(EventArgs e) { if (PreRender != null) PreRender(this, e); }'#10'protected virtual void OnUnload(EventArgs e) { if (Unload != null) Unload(this, e); }'#10,
+    'protected virtual void OnDataBinding(EventArgs e) { if (DataBinding != null) DataBinding(this, e); }'#10,
+    'internal void __Init() { OnInit(EventArgs.Empty); if (_controls != null) for (int i = 0; i < _controls.Count; i++) _controls[i].__Init(); }'#10,
+    'internal void __Load() { OnLoad(EventArgs.Empty); if (_controls != null) for (int i = 0; i < _controls.Count; i++) _controls[i].__Load(); }'#10,
+    'internal void __PreRender() { OnPreRender(EventArgs.Empty); if (_controls != null) for (int i = 0; i < _controls.Count; i++) _controls[i].__PreRender(); }'#10,
+    'internal void __Unload() { if (_controls != null) for (int i = 0; i < _controls.Count; i++) _controls[i].__Unload(); OnUnload(EventArgs.Empty); }'#10'public virtual void DataBind() { OnDataBinding(EventArgs.Empty); DataBindChildren(); }'#10,
+    'protected virtual void DataBindChildren() { if (_controls != null) for (int i = 0; i < _controls.Count; i++) _controls[i].DataBind(); }'#10'public virtual void RenderControl(HtmlTextWriter writer) { if (_visible) Render(writer); }'#10,
+    'protected internal virtual void Render(HtmlTextWriter writer) { RenderChildren(writer); }'#10,
+    'protected internal virtual void RenderChildren(HtmlTextWriter writer) { if (_controls != null) for (int i = 0; i < _controls.Count; i++) _controls[i].RenderControl(writer); }'#10'protected virtual void CreateChildControls() { }'#10,
+    'protected virtual void EnsureChildControls() { }'#10'protected bool ChildControlsCreated { get; set; }'#10,
+    'public string ResolveUrl(string relativeUrl) { if (relativeUrl != null && relativeUrl.StartsWith("~/")) return relativeUrl.Substring(1); return relativeUrl; }'#10,
+    'public string ResolveClientUrl(string relativeUrl) { if (relativeUrl != null && relativeUrl.StartsWith("~/")) return relativeUrl.Substring(2); return relativeUrl; }'#10'public virtual void Focus() { }'#10,
+    'public virtual void Dispose() { if (Disposed != null) Disposed(this, EventArgs.Empty); }'#10'protected virtual bool OnBubbleEvent(object source, EventArgs args) { return false; }'#10,
+    'protected void RaiseBubbleEvent(object source, EventArgs args) { Control c = _parent; while (c != null) { if (c.OnBubbleEvent(source, args)) return; c = c._parent; } }'#10,
+    'public override string ToString() { return GetType().Name + (_id == null ? "" : " (" + _id + ")"); }'#10'internal virtual string __Value() { return null; }'#10'}'#10'public enum ClientIDMode { Inherit = 0, AutoID = 1, Predictable = 2, Static = 3 }'#10,
+    'public class LiteralControl : Control'#10'{'#10'public LiteralControl() { Text = ""; }'#10'public LiteralControl(string text) { Text = text; }'#10'public virtual string Text { get; set; }'#10,
+    'protected internal override void Render(HtmlTextWriter writer) { writer.Write(Text); }'#10'}'#10'public class DataBoundLiteralControl : LiteralControl { }'#10'public delegate void RenderMethod(HtmlTextWriter output, Control container);'#10,
+    'public class TemplateControl : Control, INamingContainer'#10'{'#10'public string AppRelativeVirtualPath { get; set; }'#10'public event EventHandler Error;'#10'public event EventHandler CommitTransaction;'#10'public event EventHandler AbortTransaction;'#10,
+    'protected virtual void OnError(EventArgs e) { if (Error != null) Error(this, e); }'#10'protected virtual void FrameworkInitialize() { }'#10'protected virtual void __BuildControlTree() { }'#10'protected virtual void __AutoWire() { }'#10,
+    'internal void __Build() { __BuildControlTree(); __AutoWire(); }'#10,
+    'public Control LoadControl(string virtualPath) { throw new NotSupportedException("LoadControl(''" + virtualPath + "'') : Zero C# compile les controles utilisateur avec la page ; cr\u00e9ez-les par new."); }'#10,
+    'public Control ParseControl(string content) { return new LiteralControl(content); }'#10,
+    'public ITemplate LoadTemplate(string virtualPath) { throw new NotSupportedException("LoadTemplate(''" + virtualPath + "'') n''est pas pris en charge par Zero C#."); }'#10,
+    'protected internal object Eval(string expression) { return DataBinder.Eval(Page.GetDataItem(), expression); }'#10,
+    'protected internal string Eval(string expression, string format) { return DataBinder.Eval(Page.GetDataItem(), expression, format); }'#10,
+    'protected internal object XPath(string xPathExpression) { System.Xml.XmlNode n = Page.GetDataItem() as System.Xml.XmlNode; if (n == null) return null; System.Xml.XmlNode r = n.SelectSingleNode(xPathExpression); return r == null ? null : r.I',
+    'nnerText; }'#10'protected object GetLocalResourceObject(string resourceKey) { return null; }'#10'protected object GetGlobalResourceObject(string classKey, string resourceKey) { return null; }'#10'}'#10,
+    'public class UserControl : TemplateControl, IAttributeAccessor'#10'{'#10'bool __built;'#10'protected override void OnInit(EventArgs e) { if (!__built) { __built = true; __Build(); } base.OnInit(e); }'#10,
+    'AttributeCollection _attrs = new AttributeCollection();'#10'public AttributeCollection Attributes { get { return _attrs; } }'#10'public HttpRequest Request { get { return Page != null ? Page.Request : Context.Request; } }'#10,
+    'public HttpResponse Response { get { return Page != null ? Page.Response : Context.Response; } }'#10'public HttpServerUtility Server { get { return Page != null ? Page.Server : Context.Server; } }'#10,
+    'public System.Web.SessionState.HttpSessionState Session { get { return Page != null ? Page.Session : Context.Session; } }'#10'public HttpApplicationState Application { get { return Context.Application; } }'#10,
+    'public bool IsPostBack { get { return Page != null && Page.IsPostBack; } }'#10'public string GetAttribute(string key) { return _attrs[key]; }'#10'public void SetAttribute(string key, string value) { _attrs[key] = value; }'#10,
+    'public System.Web.Caching.Cache Cache { get { return System.Web.Caching.Cache.__Instance; } }'#10'}'#10'public class MasterPage : UserControl'#10'{'#10'public MasterPage Master { get { return null; } }'#10'public string MasterPageFile { get; set; }'#10,
+    'public System.Collections.Generic.List<string> ContentPlaceHolders { get { return new System.Collections.Generic.List<string>(); } }'#10'}'#10'public sealed class ClientScriptManager'#10'{'#10,
+    'System.Collections.Generic.Dictionary<string, string> _start = new System.Collections.Generic.Dictionary<string, string>(), _block = new System.Collections.Generic.Dictionary<string, string>(), _inc = new System.Collections.Generic.Dictiona',
+    'ry<string, string>(), _submit = new System.Collections.Generic.Dictionary<string, string>();'#10'System.Collections.Specialized.NameValueCollection _hidden = new System.Collections.Specialized.NameValueCollection();'#10,
+    'static string K(Type t, string key) { return (t == null ? "" : t.FullName) + "|" + key; }'#10'static string Tag(string s, bool add) { return add ? "<script type=\"text/javascript\">\r\n" + s + "\r\n</script>\r\n" : s; }'#10,
+    'public void RegisterStartupScript(Type type, string key, string script) { RegisterStartupScript(type, key, script, false); }'#10,
+    'public void RegisterStartupScript(Type type, string key, string script, bool addScriptTags) { string k = K(type, key); if (!_start.ContainsKey(k)) _start[k] = Tag(script, addScriptTags); }'#10,
+    'public void RegisterClientScriptBlock(Type type, string key, string script) { RegisterClientScriptBlock(type, key, script, false); }'#10,
+    'public void RegisterClientScriptBlock(Type type, string key, string script, bool addScriptTags) { string k = K(type, key); if (!_block.ContainsKey(k)) _block[k] = Tag(script, addScriptTags); }'#10,
+    'public void RegisterClientScriptInclude(string key, string url) { RegisterClientScriptInclude(null, key, url); }'#10,
+    'public void RegisterClientScriptInclude(Type type, string key, string url) { string k = K(type, key); if (!_inc.ContainsKey(k)) _inc[k] = "<script src=\"" + url + "\" type=\"text/javascript\"></script>\r\n"; }'#10,
+    'public void RegisterOnSubmitStatement(Type type, string key, string script) { _submit[K(type, key)] = script; }'#10,
+    'public void RegisterHiddenField(string hiddenFieldName, string hiddenFieldInitialValue) { _hidden.Set(hiddenFieldName, hiddenFieldInitialValue); }'#10,
+    'public void RegisterArrayDeclaration(string arrayName, string arrayValue) { RegisterClientScriptBlock(null, "array:" + arrayName, "var " + arrayName + " = new Array(" + arrayValue + ");", true); }'#10,
+    'public bool IsStartupScriptRegistered(string key) { return IsStartupScriptRegistered(null, key); }'#10'public bool IsStartupScriptRegistered(Type type, string key) { return _start.ContainsKey(K(type, key)); }'#10,
+    'public bool IsClientScriptBlockRegistered(string key) { return IsClientScriptBlockRegistered(null, key); }'#10'public bool IsClientScriptBlockRegistered(Type type, string key) { return _block.ContainsKey(K(type, key)); }'#10,
+    'public bool IsClientScriptIncludeRegistered(string key) { return _inc.ContainsKey(K(null, key)); }'#10'public bool IsClientScriptIncludeRegistered(Type type, string key) { return _inc.ContainsKey(K(type, key)); }'#10,
+    'public string GetPostBackEventReference(Control control, string argument) { return "__doPostBack(''" + control.UniqueID + "'',''" + argument + "'')"; }'#10,
+    'public string GetPostBackClientHyperlink(Control control, string argument) { return "javascript:" + GetPostBackEventReference(control, argument); }'#10,
+    'public string GetWebResourceUrl(Type type, string resourceName) { return "WebResource.axd?d=" + resourceName; }'#10,
+    'internal void __RenderBlocks(HtmlTextWriter w) { foreach (string s in _inc.Values) w.Write(s); foreach (string s in _block.Values) w.Write(s); for (int i = 0; i < _hidden.Count; i++) w.Write("<input type=\"hidden\" name=\"" + _hidden.GetKey',
+    '(i) + "\" id=\"" + _hidden.GetKey(i) + "\" value=\"" + HttpUtility.HtmlAttributeEncode(_hidden.Get(i)) + "\" />\r\n"); }'#10'internal void __RenderStartup(HtmlTextWriter w) { foreach (string s in _start.Values) w.Write(s); }'#10'}'#10,
+    'public class Page : TemplateControl, IHttpHandler'#10'{'#10'ClientScriptManager _cs = new ClientScriptManager();'#10'ValidatorCollection _validators = new ValidatorCollection();'#10,
+    'System.Collections.Generic.Stack<object> _items = new System.Collections.Generic.Stack<object>();'#10'string _title;'#10'public Page() { _ctx = null; EnableEventValidation = true; }'#10,
+    'public HttpRequest Request { get { HttpContext c = Context; if (c == null) throw new HttpException("La requ\u00eate n''est pas disponible dans ce contexte (aucune requ\u00eate en cours : HttpContext.Current)."); return c.Request; } }'#10,
+    'public HttpResponse Response { get { HttpContext c = Context; if (c == null) throw new HttpException("La r\u00e9ponse n''est pas disponible dans ce contexte (aucune requ\u00eate en cours : HttpContext.Current)."); return c.Response; } }'#10,
+    'public HttpServerUtility Server { get { HttpContext c = Context; if (c == null) throw new HttpException("Server n''est pas disponible dans ce contexte (aucune requ\u00eate en cours : HttpContext.Current)."); return c.Server; } }'#10,
+    'public virtual System.Web.SessionState.HttpSessionState Session { get { HttpContext c = Context; if (c == null) throw new HttpException("L''\u00e9tat de session n''est pas disponible dans ce contexte (aucune requ\u00eate en cours : HttpContex',
+    't.Current)."); return c.Session; } }'#10'public HttpApplicationState Application { get { HttpContext c = Context; return c == null ? null : c.Application; } }'#10,
+    'public System.Web.Caching.Cache Cache { get { return System.Web.Caching.Cache.__Instance; } }'#10'public System.Security.Principal.IPrincipal User { get { HttpContext c = Context; return c == null ? null : c.User; } }'#10,
+    'public new HttpContext Context { get { return base.Context; } }'#10'public bool IsPostBack { get { HttpContext c = Context; return c != null && c.Request.HttpMethod == "POST"; } }'#10'public bool IsCallback { get { return false; } }'#10,
+    'public bool IsCrossPagePostBack { get { return false; } }'#10'public bool IsAsync { get { return false; } }'#10'public Page PreviousPage { get { return null; } }'#10,
+    'public virtual bool IsValid { get { for (int i = 0; i < _validators.Count; i++) if (!_validators[i].IsValid) return false; return true; } }'#10'public ValidatorCollection Validators { get { return _validators; } }'#10,
+    'public string Title { get { if (Header != null && Header.Title != null) return Header.Title; return _title; } set { _title = value; if (Header != null) Header.Title = value; } }'#10,
+    'public System.Web.UI.HtmlControls.HtmlHead Header { get { return __FindType<System.Web.UI.HtmlControls.HtmlHead>(this); } }'#10,
+    'public System.Web.UI.HtmlControls.HtmlForm Form { get { return __FindType<System.Web.UI.HtmlControls.HtmlForm>(this); } }'#10,
+    'static T __FindType<T>(Control c) where T : Control { if (!c.HasControls()) return null; foreach (Control x in c.Controls) { T t = x as T; if (t != null) return t; t = __FindType<T>(x); if (t != null) return t; } return null; }'#10,
+    'public ClientScriptManager ClientScript { get { return _cs; } }'#10'public MasterPage Master { get { return null; } }'#10'public virtual string MasterPageFile { get; set; }'#10'public virtual string Theme { get; set; }'#10,
+    'public virtual string StyleSheetTheme { get; set; }'#10'public string Culture { get; set; }'#10'public string UICulture { get; set; }'#10'public string ErrorPage { get; set; }'#10'public string ResponseEncoding { get; set; }'#10,
+    'public string ContentType { get; set; }'#10'public bool Buffer { get; set; }'#10'public bool EnableEventValidation { get; set; }'#10'public bool MaintainScrollPositionOnPostBack { get; set; }'#10'public bool SmartNavigation { get; set; }'#10,
+    'public bool TraceEnabled { get; set; }'#10'public string MetaDescription { get; set; }'#10'public string MetaKeywords { get; set; }'#10'public int CodePage { get; set; }'#10'public string ClientTarget { get; set; }'#10,
+    'public bool IsReusable { get { return false; } }'#10'public System.Web.UI.WebControls.WebControl __DefaultButton;'#10'public event EventHandler PreInit;'#10'public event EventHandler InitComplete;'#10'public event EventHandler PreLoad;'#10,
+    'public event EventHandler LoadComplete;'#10'public event EventHandler PreRenderComplete;'#10'public event EventHandler SaveStateComplete;'#10'protected virtual void OnPreInit(EventArgs e) { if (PreInit != null) PreInit(this, e); }'#10,
+    'protected virtual void OnInitComplete(EventArgs e) { if (InitComplete != null) InitComplete(this, e); }'#10'protected virtual void OnPreLoad(EventArgs e) { if (PreLoad != null) PreLoad(this, e); }'#10,
+    'protected virtual void OnLoadComplete(EventArgs e) { if (LoadComplete != null) LoadComplete(this, e); }'#10'protected virtual void OnPreRenderComplete(EventArgs e) { if (PreRenderComplete != null) PreRenderComplete(this, e); }'#10,
+    'public virtual void Validate() { for (int i = 0; i < _validators.Count; i++) _validators[i].Validate(); }'#10'public virtual void Validate(string validationGroup) { Validate(); }'#10,
+    'public object GetDataItem() { if (_items.Count == 0) throw new InvalidOperationException("Eval() et Bind() ne s''emploient que dans un contr\u00f4le li\u00e9 \u00e0 des donn\u00e9es."); return _items.Peek(); }'#10,
+    'internal void __PushItem(object o) { _items.Push(o); }'#10'internal void __PopItem() { _items.Pop(); }'#10'public void RegisterStartupScript(string key, string script) { _cs.RegisterStartupScript(typeof(Page), key, script); }'#10,
+    'public void RegisterClientScriptBlock(string key, string script) { _cs.RegisterClientScriptBlock(typeof(Page), key, script); }'#10'public bool IsStartupScriptRegistered(string key) { return _cs.IsStartupScriptRegistered(typeof(Page), key); }'#10,
+    'public bool IsClientScriptBlockRegistered(string key) { return _cs.IsClientScriptBlockRegistered(typeof(Page), key); }'#10'public void RegisterHiddenField(string name, string value) { _cs.RegisterHiddenField(name, value); }'#10,
+    'public string GetPostBackEventReference(Control control) { return _cs.GetPostBackEventReference(control, ""); }'#10'public void SetFocus(Control control) { }'#10'public void SetFocus(string clientID) { }'#10,
+    'public void RegisterRequiresPostBack(Control control) { }'#10'public void RegisterAsyncTask(object task) { }'#10'public string MapPath(string virtualPath) { return Server.MapPath(virtualPath); }'#10,
+    'public virtual void ProcessRequest(HttpContext context)'#10'{'#10'HttpContext old = HttpContext.Current;'#10'_ctx = context;'#10'if (HttpContext.Current == null) HttpContext.Current = context;'#10'context.Handler = this;'#10'try'#10'{'#10'FrameworkInitialize();'#10,
+    '__Build();'#10'OnPreInit(EventArgs.Empty);'#10'__Init();'#10'OnInitComplete(EventArgs.Empty);'#10'OnPreLoad(EventArgs.Empty);'#10'__Load();'#10'OnLoadComplete(EventArgs.Empty);'#10'__PreRender();'#10'OnPreRenderComplete(EventArgs.Empty);'#10,
+    'HtmlTextWriter w = new HtmlTextWriter(context.Response.Output);'#10'RenderControl(w);'#10'w.Flush();'#10'__Unload();'#10'}'#10'catch (__EndRequest) { }'#10'finally { HttpContext.Current = old; }'#10'}'#10'}'#10'public class ScriptReference : __IParsed'#10'{'#10,
+    'public void __SetAttr(string name, string v) { switch (name.ToLower()) { case "path": Path = v; return; case "name": Name = v; return; } }'#10'public object __Prop(string name) { return null; }'#10,
+    'public void __AddItem(string name, object item) { }'#10'public void __SetTemplate(string name, ITemplate template) { }'#10'public void __AddText(string text) { }'#10,
+    'public ScriptReference() { } public ScriptReference(string path) { Path = path; } public string Path { get; set; } public string Name { get; set; } }'#10'public class ServiceReference : __IParsed'#10'{'#10,
+    'public void __SetAttr(string name, string v) { if (name.ToLower() == "path") Path = v; }'#10'public object __Prop(string name) { return null; }'#10'public void __AddItem(string name, object item) { }'#10,
+    'public void __SetTemplate(string name, ITemplate template) { }'#10'public void __AddText(string text) { }'#10'public ServiceReference() { } public ServiceReference(string path) { Path = path; } public string Path { get; set; } }'#10,
+    'public enum ScriptMode { Auto = 0, Inherit = 1, Debug = 2, Release = 3 }'#10'public enum UpdatePanelUpdateMode { Always = 0, Conditional = 1 }'#10'public class ScriptManager : Control'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10,
+    'switch (name.ToLower())'#10'{'#10'case "enablepartialrendering": EnablePartialRendering = __P.Bool(v); return;'#10'case "enablepagemethods": EnablePageMethods = __P.Bool(v); return;'#10,
+    'case "enablescriptglobalization": EnableScriptGlobalization = __P.Bool(v); return;'#10'case "enablescriptlocalization": EnableScriptLocalization = __P.Bool(v); return;'#10'case "enablecdn": EnableCdn = __P.Bool(v); return;'#10,
+    'case "loadscriptsbeforeui": LoadScriptsBeforeUI = __P.Bool(v); return;'#10'case "asyncpostbacktimeout": AsyncPostBackTimeout = int.Parse(v); return;'#10'case "asyncpostbackerrormessage": AsyncPostBackErrorMessage = v; return;'#10,
+    'case "scriptmode": ScriptMode = Enum.Parse<ScriptMode>(v, true); return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10'public override void __AddItem(string name, object item)'#10'{'#10,
+    'ScriptReference s = item as ScriptReference; if (s != null) { _scripts.Add(s); return; }'#10'ServiceReference r = item as ServiceReference; if (r != null) { _services.Add(r); return; }'#10'base.__AddItem(name, item);'#10'}'#10,
+    'public override void __AddText(string text) { }'#10'System.Collections.Generic.List<ScriptReference> _scripts = new System.Collections.Generic.List<ScriptReference>();'#10,
+    'System.Collections.Generic.List<ServiceReference> _services = new System.Collections.Generic.List<ServiceReference>();'#10'public ScriptManager() { EnablePartialRendering = true; AsyncPostBackTimeout = 90; }'#10,
+    'public bool EnablePartialRendering { get; set; }'#10'public bool EnablePageMethods { get; set; }'#10'public bool EnableScriptGlobalization { get; set; }'#10'public bool EnableScriptLocalization { get; set; }'#10'public bool EnableCdn { get; set; }'#10,
+    'public bool LoadScriptsBeforeUI { get; set; }'#10'public int AsyncPostBackTimeout { get; set; }'#10'public string AsyncPostBackErrorMessage { get; set; }'#10'public ScriptMode ScriptMode { get; set; }'#10,
+    'public bool IsInAsyncPostBack { get { return false; } }'#10'public bool SupportsPartialRendering { get { return false; } }'#10'public System.Collections.Generic.List<ScriptReference> Scripts { get { return _scripts; } }'#10,
+    'public System.Collections.Generic.List<ServiceReference> Services { get { return _services; } }'#10'public event EventHandler AsyncPostBackError;'#10,
+    'public static ScriptManager GetCurrent(Page page) { if (page == null) return null; return __Find(page); }'#10,
+    'static ScriptManager __Find(Control c) { if (!c.HasControls()) return null; foreach (Control x in c.Controls) { ScriptManager s = x as ScriptManager; if (s != null) return s; s = __Find(x); if (s != null) return s; } return null; }'#10,
+    'static ClientScriptManager CS(Control c) { Page p = c is Page ? (Page)c : c.Page; if (p == null) throw new InvalidOperationException("Le contr\u00f4le n''est pas dans une page."); return p.ClientScript; }'#10,
+    'public static void RegisterStartupScript(Page page, Type type, string key, string script, bool addScriptTags) { CS(page).RegisterStartupScript(type, key, script, addScriptTags); }'#10,
+    'public static void RegisterStartupScript(Control control, Type type, string key, string script, bool addScriptTags) { CS(control).RegisterStartupScript(type, key, script, addScriptTags); }'#10,
+    'public static void RegisterClientScriptBlock(Page page, Type type, string key, string script, bool addScriptTags) { CS(page).RegisterClientScriptBlock(type, key, script, addScriptTags); }'#10,
+    'public static void RegisterClientScriptBlock(Control control, Type type, string key, string script, bool addScriptTags) { CS(control).RegisterClientScriptBlock(type, key, script, addScriptTags); }'#10,
+    'public static void RegisterClientScriptInclude(Page page, Type type, string key, string url) { CS(page).RegisterClientScriptInclude(type, key, url); }'#10,
+    'public static void RegisterHiddenField(Page page, string hiddenFieldName, string hiddenFieldInitialValue) { CS(page).RegisterHiddenField(hiddenFieldName, hiddenFieldInitialValue); }'#10,
+    'public void RegisterAsyncPostBackControl(Control control) { }'#10'public void RegisterPostBackControl(Control control) { }'#10'public void SetFocus(Control control) { }'#10'public void SetFocus(string clientID) { }'#10'}'#10,
+    'public class ScriptManagerProxy : Control'#10'{'#10'public override void __AddItem(string name, object item) { ScriptReference s = item as ScriptReference; if (s != null) { _scripts.Add(s); return; } }'#10,
+    'public override void __AddText(string text) { }'#10'System.Collections.Generic.List<ScriptReference> _scripts = new System.Collections.Generic.List<ScriptReference>();'#10,
+    'public System.Collections.Generic.List<ScriptReference> Scripts { get { return _scripts; } }'#10'}'#10'public class UpdatePanelTrigger : __IParsed'#10'{'#10,
+    'public void __SetAttr(string name, string v) { switch (name.ToLower()) { case "controlid": ControlID = v; return; case "eventname": EventName = v; return; } throw new HttpException("Le d\u00e9clencheur n''a pas de propri\u00e9t\u00e9 nomm\u0',
+    '0e9e ''" + name + "''."); }'#10'public object __Prop(string name) { return null; }'#10'public void __AddItem(string name, object item) { }'#10'public void __SetTemplate(string name, ITemplate template) { }'#10'public void __AddText(string text) { }'#10,
+    'public string ControlID { get; set; } public string EventName { get; set; } }'#10'public class AsyncPostBackTrigger : UpdatePanelTrigger { }'#10'public class PostBackTrigger : UpdatePanelTrigger { }'#10'public class UpdatePanel : Control'#10'{'#10,
+    'public override void __SetAttr(string name, string v) { switch (name.ToLower()) { case "updatemode": UpdateMode = Enum.Parse<UpdatePanelUpdateMode>(v, true); return; case "childrenastriggers": ChildrenAsTriggers = __P.Bool(v); return; } bas',
+    'e.__SetAttr(name, v); }'#10'public override void __SetTemplate(string name, ITemplate t) { if (name.ToLower() == "contenttemplate") { ContentTemplate = t; return; } base.__SetTemplate(name, t); }'#10,
+    'public override void __AddItem(string name, object item) { UpdatePanelTrigger t = item as UpdatePanelTrigger; if (t != null) { _trig.Add(t); return; } base.__AddItem(name, item); }'#10'public override void __AddText(string text) { }'#10,
+    'Control _content; System.Collections.Generic.List<UpdatePanelTrigger> _trig = new System.Collections.Generic.List<UpdatePanelTrigger>();'#10'public UpdatePanel() { ChildrenAsTriggers = true; }'#10,
+    'public UpdatePanelUpdateMode UpdateMode { get; set; }'#10'public bool ChildrenAsTriggers { get; set; }'#10'public bool IsInPartialRendering { get { return false; } }'#10'public ITemplate ContentTemplate { get; set; }'#10,
+    'public Control ContentTemplateContainer { get { if (_content == null) { _content = new Control(); Controls.Add(_content); } return _content; } }'#10'public System.Collections.Generic.List<UpdatePanelTrigger> Triggers { get { return _trig; } }'#10,
+    'public void Update() { }'#10'protected override void OnInit(EventArgs e) { if (ContentTemplate != null) ContentTemplate.InstantiateIn(ContentTemplateContainer); base.OnInit(e); }'#10,
+    'protected internal override void Render(HtmlTextWriter writer) { writer.Write("<div id=\"" + ClientID + "\">"); RenderChildren(writer); writer.Write("</div>"); }'#10'}'#10'public class UpdateProgress : Control'#10'{'#10,
+    'public override void __SetAttr(string name, string v) { switch (name.ToLower()) { case "associatedupdatepanelid": AssociatedUpdatePanelID = v; return; case "displayafter": DisplayAfter = int.Parse(v); return; case "dynamiclayout": DynamicLa',
+    'yout = __P.Bool(v); return; } base.__SetAttr(name, v); }'#10'public override void __SetTemplate(string name, ITemplate t) { if (name.ToLower() == "progresstemplate") { ProgressTemplate = t; return; } base.__SetTemplate(name, t); }'#10,
+    'public override void __AddText(string text) { }'#10'public string AssociatedUpdatePanelID { get; set; }'#10'public int DisplayAfter { get; set; }'#10'public bool DynamicLayout { get; set; }'#10'public ITemplate ProgressTemplate { get; set; }'#10,
+    'protected internal override void Render(HtmlTextWriter writer) { }'#10'}'#10'public class Timer : Control'#10'{'#10,
+    'public override void __SetAttr(string name, string v) { switch (name.ToLower()) { case "interval": Interval = int.Parse(v); return; case "enabled": Enabled = __P.Bool(v); return; } base.__SetAttr(name, v); }'#10,
+    'public Timer() { Interval = 60000; Enabled = true; }'#10'public int Interval { get; set; }'#10'public bool Enabled { get; set; }'#10'public event EventHandler<EventArgs> Tick;'#10,
+    'protected virtual void OnTick(EventArgs e) { if (Tick != null) Tick(this, e); }'#10'protected internal override void Render(HtmlTextWriter writer) { }'#10'}'#10'public static class DataBinder'#10'{'#10,
+    'public static object Eval(object container, string expression)'#10'{'#10'if (expression == null) throw new ArgumentNullException("expression");'#10'object o = container;'#10'string[] p = expression.Split(''.'');'#10'for (int i = 0; i < p.Length; i++)'#10'{'#10,
+    'string n = p[i].Trim();'#10'if (n == "Container" || n == "DataItem") { IDataItemContainer c = o as IDataItemContainer; if (c != null) o = c.DataItem; continue; }'#10'o = GetPropertyValue(o, n);'#10'}'#10'return o;'#10'}'#10,
+    'public static string Eval(object container, string expression, string format)'#10'{'#10'object o = Eval(container, expression);'#10'if (o == null || o is DBNull) return "";'#10'return string.IsNullOrEmpty(format) ? o.ToString() : string.Format(format, o);'#10,
+    '}'#10'public static object GetPropertyValue(object container, string propName)'#10'{'#10'if (container == null) return null;'#10'string idx = null;'#10'int b = propName.IndexOf(''['');'#10,
+    'if (b >= 0) { idx = propName.Substring(b + 1, propName.Length - b - 2).Trim(''"'', ''\''''); propName = propName.Substring(0, b); if (propName != "") container = GetPropertyValue(container, propName); propName = idx; }'#10,
+    'System.Data.DataRowView v = container as System.Data.DataRowView; if (v != null) return v[propName];'#10'System.Data.DataRow r = container as System.Data.DataRow; if (r != null) return r[propName];'#10,
+    'System.Collections.Hashtable h = container as System.Collections.Hashtable; if (h != null) return h[propName];'#10,
+    'System.Collections.Generic.Dictionary<string, object> d = container as System.Collections.Generic.Dictionary<string, object>; if (d != null) { object x; return d.TryGetValue(propName, out x) ? x : null; }'#10,
+    'System.Collections.Generic.Dictionary<string, string> ds = container as System.Collections.Generic.Dictionary<string, string>; if (ds != null) { string x; return ds.TryGetValue(propName, out x) ? x : null; }'#10,
+    'System.Xml.XmlNode xn = container as System.Xml.XmlNode; if (xn != null) { if (xn.Attributes != null && xn.Attributes[propName] != null) return xn.Attributes[propName].Value; System.Xml.XmlNode c = xn[propName]; return c == null ? null : c.',
+    'InnerText; }'#10'System.Collections.Specialized.NameValueCollection nv = container as System.Collections.Specialized.NameValueCollection; if (nv != null) return nv[propName];'#10,
+    'IDataBindable db = container as IDataBindable; if (db != null) return db.__GetProperty(propName);'#10,
+    'throw new NotSupportedException("DataBinder.Eval : Zero C# n''a pas de r\u00e9flexion ; la propri\u00e9t\u00e9 ''" + propName + "'' de " + container.GetType().Name + " n''est pas accessible (utilisez DataRowView, DataRow, Hashtable, Dictionary ',
+    'ou IDataBindable).");'#10'}'#10,
+    'public static string GetPropertyValue(object container, string propName, string format) { object o = GetPropertyValue(container, propName); return o == null ? "" : (string.IsNullOrEmpty(format) ? o.ToString() : string.Format(format, o)); }'#10,
+    'public static object GetDataItem(object container) { IDataItemContainer c = container as IDataItemContainer; return c == null ? null : c.DataItem; }'#10'}'#10'public interface IDataBindable { object __GetProperty(string name); }'#10'}'#10,
+    'namespace System.Web.UI.WebControls'#10'{'#10'public enum UnitType { Pixel = 1, Point = 2, Pica = 3, Inch = 4, Mm = 5, Cm = 6, Percentage = 7, Em = 8, Ex = 9 }'#10'public struct Unit'#10'{'#10'double _v; UnitType _t; bool _set;'#10,
+    'public Unit(int value) { _v = value; _t = UnitType.Pixel; _set = true; }'#10'public Unit(double value) { _v = value; _t = UnitType.Pixel; _set = true; }'#10'public Unit(double value, UnitType type) { _v = value; _t = type; _set = true; }'#10,
+    'public Unit(string value) { this = Parse(value); }'#10'public static readonly Unit Empty = new Unit();'#10'public double Value { get { return _v; } }'#10'public UnitType Type { get { return _t; } }'#10'public bool IsEmpty { get { return !_set; } }'#10,
+    'public static Unit Pixel(int n) { return new Unit(n, UnitType.Pixel); }'#10'public static Unit Point(int n) { return new Unit(n, UnitType.Point); }'#10'public static Unit Percentage(double n) { return new Unit(n, UnitType.Percentage); }'#10,
+    'public static Unit Parse(string s)'#10'{'#10'if (s == null || s.Trim() == "") return Empty;'#10's = s.Trim().ToLower();'#10'string[] suf = { "px", "pt", "pc", "in", "mm", "cm", "%", "em", "ex" };'#10,
+    'UnitType[] ty = { UnitType.Pixel, UnitType.Point, UnitType.Pica, UnitType.Inch, UnitType.Mm, UnitType.Cm, UnitType.Percentage, UnitType.Em, UnitType.Ex };'#10,
+    'for (int i = 0; i < suf.Length; i++) if (s.EndsWith(suf[i])) return new Unit(double.Parse(s.Substring(0, s.Length - suf[i].Length).Trim()), ty[i]);'#10'return new Unit(double.Parse(s), UnitType.Pixel);'#10'}'#10,
+    'public static implicit operator Unit(int n) { return new Unit(n); }'#10'public override string ToString()'#10'{'#10'if (!_set) return "";'#10'string[] suf = { "", "px", "pt", "pc", "in", "mm", "cm", "%", "em", "ex" };'#10'return _v.ToString() + suf[(int)_t];'#10,
+    '}'#10'}'#10'public enum FontSize { NotSet = 0, AsUnit = 1, Smaller = 2, Larger = 3, XXSmall = 4, XSmall = 5, Small = 6, Medium = 7, Large = 8, XLarge = 9, XXLarge = 10 }'#10'public struct FontUnit'#10'{'#10'string _s;'#10,
+    'public FontUnit(string value) { _s = value; }'#10'public FontUnit(int value) { _s = value + "pt"; }'#10'public static readonly FontUnit Empty = new FontUnit();'#10'public static FontUnit Point(int n) { return new FontUnit(n); }'#10,
+    'public bool IsEmpty { get { return _s == null; } }'#10'public override string ToString() { return _s == null ? "" : _s; }'#10'public static implicit operator FontUnit(int n) { return new FontUnit(n); }'#10'}'#10,
+    'public sealed class FontInfo : System.Web.UI.__IParsed'#10'{'#10'public void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "bold": Bold = __P.Bool(v); return;'#10'case "italic": Italic = __P.Bool(v); return;'#10,
+    'case "underline": Underline = __P.Bool(v); return;'#10'case "strikeout": Strikeout = __P.Bool(v); return;'#10'case "overline": Overline = __P.Bool(v); return;'#10'case "name": Name = v; return;'#10'case "names": Names = v.Split('',''); Name = v; return;'#10,
+    'case "size": Size = new FontUnit(v); return;'#10'}'#10'throw new HttpException("FontInfo n''a pas de propri\u00e9t\u00e9 nomm\u00e9e ''" + name + "''.");'#10'}'#10'public object __Prop(string name) { return null; }'#10,
+    'public void __AddItem(string name, object item) { throw new HttpException("FontInfo n''accepte pas d''\u00e9l\u00e9ment."); }'#10,
+    'public void __SetTemplate(string name, ITemplate template) { throw new HttpException("FontInfo n''a pas de mod\u00e8le."); }'#10'public void __AddText(string text) { }'#10'public bool Bold { get; set; }'#10'public bool Italic { get; set; }'#10,
+    'public bool Underline { get; set; }'#10'public bool Strikeout { get; set; }'#10'public bool Overline { get; set; }'#10'public string Name { get; set; }'#10'public string[] Names { get; set; }'#10'public FontUnit Size { get; set; }'#10,
+    'internal void __Css(CssStyleCollection c)'#10'{'#10'if (Bold) c["font-weight"] = "bold";'#10'if (Italic) c["font-style"] = "italic";'#10'if (Underline) c["text-decoration"] = "underline";'#10'if (!string.IsNullOrEmpty(Name)) c["font-family"] = Name;'#10,
+    'if (!Size.IsEmpty) c["font-size"] = Size.ToString();'#10'}'#10'}'#10'public enum BorderStyle { NotSet = 0, None = 1, Dotted = 2, Dashed = 3, Solid = 4, Double = 5, Groove = 6, Ridge = 7, Inset = 8, Outset = 9 }'#10,
+    'public enum HorizontalAlign { NotSet = 0, Left = 1, Center = 2, Right = 3, Justify = 4 }'#10'public enum VerticalAlign { NotSet = 0, Top = 1, Middle = 2, Bottom = 3 }'#10,
+    'public enum TextBoxMode { SingleLine = 0, MultiLine = 1, Password = 2, Color = 3, Date = 4, DateTime = 5, DateTimeLocal = 6, Email = 7, Month = 8, Number = 9, Range = 10, Search = 11, Phone = 12, Time = 13, Url = 14, Week = 15 }'#10,
+    'public enum ButtonColumnType { LinkButton = 0, PushButton = 1 }'#10'public enum ButtonType { Button = 0, Image = 1, Link = 2 }'#10'public enum GridLines { None = 0, Horizontal = 1, Vertical = 2, Both = 3 }'#10,
+    'public enum ListSelectionMode { Single = 0, Multiple = 1 }'#10'public enum RepeatDirection { Horizontal = 0, Vertical = 1 }'#10'public enum RepeatLayout { Table = 0, Flow = 1, UnorderedList = 2, OrderedList = 3 }'#10,
+    'public enum ListItemType { Header = 0, Footer = 1, Item = 2, AlternatingItem = 3, SelectedItem = 4, EditItem = 5, Separator = 6, Pager = 7 }'#10'public enum ValidatorDisplay { None = 0, Static = 1, Dynamic = 2 }'#10,
+    'public enum ValidationCompareOperator { Equal = 0, NotEqual = 1, GreaterThan = 2, GreaterThanEqual = 3, LessThan = 4, LessThanEqual = 5, DataTypeCheck = 6 }'#10,
+    'public enum ValidationDataType { String = 0, Integer = 1, Double = 2, Date = 3, Currency = 4 }'#10'public enum ValidationSummaryDisplayMode { List = 0, BulletList = 1, SingleParagraph = 2 }'#10,
+    'public enum LiteralMode { Transform = 0, PassThrough = 1, Encode = 2 }'#10'public enum ImageAlign { NotSet = 0, Left = 1, Right = 2, Baseline = 3, Top = 4, Middle = 5, Bottom = 6, AbsBottom = 7, AbsMiddle = 8, TextTop = 9 }'#10,
+    'public enum DataControlRowType { Header = 0, Footer = 1, DataRow = 2, Separator = 3, Pager = 4, EmptyDataRow = 5 }'#10'[Flags]'#10'public enum DataControlRowState { Normal = 0, Alternate = 1, Selected = 2, Edit = 4, Insert = 8 }'#10,
+    'public enum SortDirection { Ascending = 0, Descending = 1 }'#10'public enum PagerMode { NextPrev = 0, NumericPages = 1 }'#10'public enum PagerPosition { Bottom = 0, Top = 1, TopAndBottom = 2 }'#10,
+    'public enum PagerButtons { NextPrevious = 0, Numeric = 1, NextPreviousFirstLast = 2, NumericFirstLast = 3 }'#10,
+    'public enum BulletStyle { NotSet = 0, Numbered = 1, LowerAlpha = 2, UpperAlpha = 3, LowerRoman = 4, UpperRoman = 5, Disc = 6, Circle = 7, Square = 8, CustomImage = 9 }'#10,
+    'public enum BulletedListDisplayMode { Text = 0, HyperLink = 1, LinkButton = 2 }'#10'public enum ScrollBars { None = 0, Horizontal = 1, Vertical = 2, Both = 3, Auto = 4 }'#10,
+    'public enum ContentDirection { NotSet = 0, LeftToRight = 1, RightToLeft = 2 }'#10'public enum TableCaptionAlign { NotSet = 0, Top = 1, Bottom = 2, Left = 3, Right = 4 }'#10,
+    'public enum FirstDayOfWeek { Sunday = 0, Monday = 1, Tuesday = 2, Wednesday = 3, Thursday = 4, Friday = 5, Saturday = 6, Default = 7 }'#10'public enum CalendarSelectionMode { None = 0, Day = 1, DayWeek = 2, DayWeekMonth = 3 }'#10,
+    'public enum LoginFailureAction { Refresh = 0, RedirectToLoginPage = 1 }'#10'public enum LogoutAction { Refresh = 0, Redirect = 1, RedirectToLoginPage = 2 }'#10'public class Style : System.Web.UI.__IParsed'#10'{'#10,
+    'public virtual void __SetAttr(string name, string v)'#10'{'#10'string n = name.ToLower();'#10'if (n.StartsWith("font-")) { _font.__SetAttr(n.Substring(5), v); return; }'#10'switch (n)'#10'{'#10'case "cssclass": CssClass = v; return;'#10,
+    'case "width": Width = Unit.Parse(v); return;'#10'case "height": Height = Unit.Parse(v); return;'#10'case "borderwidth": BorderWidth = Unit.Parse(v); return;'#10'case "borderstyle": BorderStyle = Enum.Parse<BorderStyle>(v, true); return;'#10,
+    'case "backcolor": BackColor = System.Drawing.ColorTranslator.FromHtml(v); return;'#10'case "forecolor": ForeColor = System.Drawing.ColorTranslator.FromHtml(v); return;'#10,
+    'case "bordercolor": BorderColor = System.Drawing.ColorTranslator.FromHtml(v); return;'#10'}'#10'throw new HttpException("Le style ''" + GetType().Name + "'' n''a pas de propri\u00e9t\u00e9 nomm\u00e9e ''" + name + "''.");'#10'}'#10,
+    'public object __Prop(string name) { if (name.ToLower() == "font") return _font; return null; }'#10'public void __AddItem(string name, object item) { throw new HttpException("Un style n''accepte pas d''\u00e9l\u00e9ment."); }'#10,
+    'public void __SetTemplate(string name, ITemplate template) { throw new HttpException("Un style n''a pas de mod\u00e8le."); }'#10'public void __AddText(string text) { }'#10,
+    'CssStyleCollection _extra = new CssStyleCollection(); FontInfo _font = new FontInfo();'#10'public string CssClass { get; set; }'#10'public Unit Width { get; set; }'#10'public Unit Height { get; set; }'#10'public Unit BorderWidth { get; set; }'#10,
+    'public BorderStyle BorderStyle { get; set; }'#10'public System.Drawing.Color BackColor { get; set; }'#10'public System.Drawing.Color ForeColor { get; set; }'#10'public System.Drawing.Color BorderColor { get; set; }'#10,
+    'public FontInfo Font { get { return _font; } }'#10'public bool IsEmpty { get { return CssClass == null && Width.IsEmpty && Height.IsEmpty && BackColor.IsEmpty && ForeColor.IsEmpty; } }'#10,
+    'public virtual void CopyFrom(Style s) { if (s == null) return; if (s.CssClass != null) CssClass = s.CssClass; if (!s.Width.IsEmpty) Width = s.Width; if (!s.Height.IsEmpty) Height = s.Height; if (!s.BackColor.IsEmpty) BackColor = s.BackColor',
+    '; if (!s.ForeColor.IsEmpty) ForeColor = s.ForeColor; }'#10,
+    'public virtual void MergeWith(Style s) { if (s == null) return; if (CssClass == null) CssClass = s.CssClass; if (Width.IsEmpty) Width = s.Width; if (Height.IsEmpty) Height = s.Height; if (BackColor.IsEmpty) BackColor = s.BackColor; if (Fore',
+    'Color.IsEmpty) ForeColor = s.ForeColor; }'#10'public virtual void Reset() { CssClass = null; Width = Unit.Empty; Height = Unit.Empty; BackColor = System.Drawing.Color.Empty; ForeColor = System.Drawing.Color.Empty; }'#10,
+    'internal virtual void __Css(CssStyleCollection c)'#10'{'#10'if (!Width.IsEmpty) c["width"] = Width.ToString();'#10'if (!Height.IsEmpty) c["height"] = Height.ToString();'#10,
+    'if (!BackColor.IsEmpty) c["background-color"] = System.Drawing.ColorTranslator.ToHtml(BackColor);'#10'if (!ForeColor.IsEmpty) c["color"] = System.Drawing.ColorTranslator.ToHtml(ForeColor);'#10,
+    'if (!BorderColor.IsEmpty) c["border-color"] = System.Drawing.ColorTranslator.ToHtml(BorderColor);'#10'if (!BorderWidth.IsEmpty) c["border-width"] = BorderWidth.ToString();'#10,
+    'if (BorderStyle != BorderStyle.NotSet) c["border-style"] = BorderStyle.ToString().ToLower();'#10'_font.__Css(c);'#10'}'#10'public void AddAttributesToRender(HtmlTextWriter writer)'#10'{'#10,
+    'if (!string.IsNullOrEmpty(CssClass)) writer.AddAttribute("class", CssClass);'#10'CssStyleCollection c = new CssStyleCollection(); __Css(c);'#10'if (c.Count > 0) writer.AddAttribute("style", c.Value);'#10'}'#10'}'#10'public class TableItemStyle : Style'#10'{'#10,
+    'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "horizontalalign": HorizontalAlign = Enum.Parse<HorizontalAlign>(v, true); return;'#10,
+    'case "verticalalign": VerticalAlign = Enum.Parse<VerticalAlign>(v, true); return;'#10'case "wrap": Wrap = __P.Bool(v); return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10'public HorizontalAlign HorizontalAlign { get; set; }'#10,
+    'public VerticalAlign VerticalAlign { get; set; }'#10'public bool Wrap { get; set; }'#10'public TableItemStyle() { Wrap = true; }'#10'internal override void __Css(CssStyleCollection c)'#10'{'#10'base.__Css(c);'#10,
+    'if (HorizontalAlign != HorizontalAlign.NotSet) c["text-align"] = HorizontalAlign.ToString().ToLower();'#10'if (VerticalAlign != VerticalAlign.NotSet) c["vertical-align"] = VerticalAlign.ToString().ToLower();'#10,
+    'if (!Wrap) c["white-space"] = "nowrap";'#10'}'#10,
+    'public override void CopyFrom(Style s) { base.CopyFrom(s); TableItemStyle t = s as TableItemStyle; if (t != null) { if (t.HorizontalAlign != HorizontalAlign.NotSet) HorizontalAlign = t.HorizontalAlign; if (t.VerticalAlign != VerticalAlign.N',
+    'otSet) VerticalAlign = t.VerticalAlign; } }'#10'}'#10'public class TableStyle : Style'#10'{'#10'public HorizontalAlign HorizontalAlign { get; set; }'#10'public int CellPadding { get; set; }'#10'public int CellSpacing { get; set; }'#10,
+    'public GridLines GridLines { get; set; }'#10'public string BackImageUrl { get; set; }'#10'}'#10'public sealed class DataGridPagerStyle : TableItemStyle'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10,
+    'case "mode": Mode = Enum.Parse<PagerMode>(v, true); return;'#10'case "pagebuttoncount": PageButtonCount = int.Parse(v); return;'#10'case "nextpagetext": NextPageText = v; return;'#10'case "prevpagetext": PrevPageText = v; return;'#10,
+    'case "position": Position = Enum.Parse<PagerPosition>(v, true); return;'#10'case "visible": Visible = __P.Bool(v); return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10,
+    'public DataGridPagerStyle() { PageButtonCount = 10; NextPageText = "&gt;"; PrevPageText = "&lt;"; Visible = true; }'#10'public PagerMode Mode { get; set; }'#10'public int PageButtonCount { get; set; }'#10'public string NextPageText { get; set; }'#10,
+    'public string PrevPageText { get; set; }'#10'public PagerPosition Position { get; set; }'#10'public bool Visible { get; set; }'#10'}'#10'public class PagerSettings : System.Web.UI.__IParsed'#10'{'#10'public void __SetAttr(string name, string v)'#10'{'#10,
+    'switch (name.ToLower())'#10'{'#10'case "mode": Mode = Enum.Parse<PagerButtons>(v, true); return;'#10'case "pagebuttoncount": PageButtonCount = int.Parse(v); return;'#10'case "nextpagetext": NextPageText = v; return;'#10,
+    'case "previouspagetext": PreviousPageText = v; return;'#10'case "firstpagetext": FirstPageText = v; return;'#10'case "lastpagetext": LastPageText = v; return;'#10'case "position": Position = Enum.Parse<PagerPosition>(v, true); return;'#10,
+    'case "visible": Visible = __P.Bool(v); return;'#10'}'#10'throw new HttpException("PagerSettings n''a pas de propri\u00e9t\u00e9 nomm\u00e9e ''" + name + "''.");'#10'}'#10'public object __Prop(string name) { return null; }'#10,
+    'public void __AddItem(string name, object item) { throw new HttpException("PagerSettings n''accepte pas d''\u00e9l\u00e9ment."); }'#10,
+    'public void __SetTemplate(string name, ITemplate template) { throw new HttpException("PagerSettings n''a pas de mod\u00e8le."); }'#10'public void __AddText(string text) { }'#10,
+    'public PagerSettings() { PageButtonCount = 10; NextPageText = "&gt;"; PreviousPageText = "&lt;"; FirstPageText = "&lt;&lt;"; LastPageText = "&gt;&gt;"; Visible = true; Mode = PagerButtons.Numeric; }'#10'public PagerButtons Mode { get; set; }'#10,
+    'public int PageButtonCount { get; set; }'#10'public string NextPageText { get; set; }'#10'public string PreviousPageText { get; set; }'#10'public string FirstPageText { get; set; }'#10'public string LastPageText { get; set; }'#10,
+    'public PagerPosition Position { get; set; }'#10'public bool Visible { get; set; }'#10'}'#10'public class CommandEventArgs : EventArgs'#10'{'#10'string _n; object _a;'#10,
+    'public CommandEventArgs(string commandName, object argument) { _n = commandName; _a = argument; }'#10'public CommandEventArgs(CommandEventArgs e) : this(e.CommandName, e.CommandArgument) { }'#10'public string CommandName { get { return _n; } }'#10,
+    'public object CommandArgument { get { return _a; } }'#10'}'#10'public delegate void CommandEventHandler(object sender, CommandEventArgs e);'#10'public class WebControl : Control, IAttributeAccessor'#10'{'#10,
+    'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "cssclass": CssClass = v; return;'#10'case "width": Width = Unit.Parse(v); return;'#10'case "height": Height = Unit.Parse(v); return;'#10,
+    'case "borderwidth": BorderWidth = Unit.Parse(v); return;'#10'case "borderstyle": BorderStyle = Enum.Parse<BorderStyle>(v, true); return;'#10'case "backcolor": BackColor = System.Drawing.ColorTranslator.FromHtml(v); return;'#10,
+    'case "forecolor": ForeColor = System.Drawing.ColorTranslator.FromHtml(v); return;'#10'case "bordercolor": BorderColor = System.Drawing.ColorTranslator.FromHtml(v); return;'#10'case "tooltip": ToolTip = v; return;'#10,
+    'case "enabled": Enabled = __P.Bool(v); return;'#10'case "accesskey": AccessKey = v; return;'#10'case "tabindex": TabIndex = (short)int.Parse(v); return;'#10'case "style": Style.Value = v; return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10,
+    'public override object __Prop(string name) { if (name.ToLower() == "font") return Font; return base.__Prop(name); }'#10'AttributeCollection _attrs = new AttributeCollection(); Style _style;'#10'string _tag;'#10'public WebControl() : this("span") { }'#10,
+    'protected WebControl(string tag) { _tag = tag; Enabled = true; }'#10'protected WebControl(HtmlTextWriterTag tag) : this(tag.ToString().ToLower()) { }'#10'public AttributeCollection Attributes { get { return _attrs; } }'#10,
+    'public CssStyleCollection Style { get { return _attrs.CssStyle; } }'#10'public Style ControlStyle { get { if (_style == null) _style = CreateControlStyle(); return _style; } }'#10'public bool ControlStyleCreated { get { return _style != null; } }'#10,
+    'protected virtual Style CreateControlStyle() { return new Style(); }'#10'public virtual string CssClass { get { return ControlStyle.CssClass; } set { ControlStyle.CssClass = value; } }'#10,
+    'public virtual Unit Width { get { return ControlStyle.Width; } set { ControlStyle.Width = value; } }'#10'public virtual Unit Height { get { return ControlStyle.Height; } set { ControlStyle.Height = value; } }'#10,
+    'public virtual Unit BorderWidth { get { return ControlStyle.BorderWidth; } set { ControlStyle.BorderWidth = value; } }'#10,
+    'public virtual BorderStyle BorderStyle { get { return ControlStyle.BorderStyle; } set { ControlStyle.BorderStyle = value; } }'#10,
+    'public virtual System.Drawing.Color BackColor { get { return ControlStyle.BackColor; } set { ControlStyle.BackColor = value; } }'#10,
+    'public virtual System.Drawing.Color ForeColor { get { return ControlStyle.ForeColor; } set { ControlStyle.ForeColor = value; } }'#10,
+    'public virtual System.Drawing.Color BorderColor { get { return ControlStyle.BorderColor; } set { ControlStyle.BorderColor = value; } }'#10'public virtual FontInfo Font { get { return ControlStyle.Font; } }'#10,
+    'public virtual bool Enabled { get; set; }'#10'public virtual string ToolTip { get; set; }'#10'public virtual string AccessKey { get; set; }'#10'public virtual short TabIndex { get; set; }'#10'public bool IsEnabled { get { return Enabled; } }'#10,
+    'protected virtual string TagName { get { return _tag; } }'#10'protected virtual HtmlTextWriterTag TagKey { get { return HtmlTextWriterTag.Span; } }'#10'public string GetAttribute(string key) { return _attrs[key]; }'#10,
+    'public void SetAttribute(string key, string value) { _attrs[key] = value; }'#10'public void ApplyStyle(Style s) { ControlStyle.CopyFrom(s); }'#10'public void MergeStyle(Style s) { ControlStyle.MergeWith(s); }'#10,
+    'public void CopyBaseAttributes(WebControl controlSrc) { ToolTip = controlSrc.ToolTip; AccessKey = controlSrc.AccessKey; TabIndex = controlSrc.TabIndex; Enabled = controlSrc.Enabled; }'#10,
+    'protected virtual void AddAttributesToRender(HtmlTextWriter writer)'#10'{'#10'if (ID != null) writer.AddAttribute("id", ClientID);'#10'if (_style != null) _style.AddAttributesToRender(writer);'#10'if (!Enabled) writer.AddAttribute("disabled", "disabled");'#10,
+    'if (!string.IsNullOrEmpty(ToolTip)) writer.AddAttribute("title", ToolTip, true);'#10'if (!string.IsNullOrEmpty(AccessKey)) writer.AddAttribute("accesskey", AccessKey);'#10'if (TabIndex != 0) writer.AddAttribute("tabindex", TabIndex.ToString());'#10,
+    '_attrs.AddAttributes(writer);'#10'}'#10'public virtual void RenderBeginTag(HtmlTextWriter writer) { AddAttributesToRender(writer); writer.RenderBeginTag(TagName); }'#10'public virtual void RenderEndTag(HtmlTextWriter writer) { writer.RenderEndTag(); }'#10,
+    'protected internal virtual void RenderContents(HtmlTextWriter writer) { RenderChildren(writer); }'#10'protected internal override void Render(HtmlTextWriter writer) { RenderBeginTag(writer); RenderContents(writer); RenderEndTag(writer); }'#10'}'#10,
+    'public class Label : WebControl'#10'{'#10'public override void __SetAttr(string name, string v) { switch (name.ToLower()) { case "text": Text = v; return; case "associatedcontrolid": AssociatedControlID = v; return; } base.__SetAttr(name, v); }'#10,
+    'public Label() : base("span") { }'#10'public virtual string Text { get { object o = ViewState["Text"]; return o == null ? "" : (string)o; } set { ViewState["Text"] = value; } }'#10'public virtual string AssociatedControlID { get; set; }'#10,
+    'protected override string TagName { get { return string.IsNullOrEmpty(AssociatedControlID) ? "span" : "label"; } }'#10,
+    'protected override void AddAttributesToRender(HtmlTextWriter writer) { base.AddAttributesToRender(writer); if (!string.IsNullOrEmpty(AssociatedControlID)) writer.AddAttribute("for", AssociatedControlID); }'#10,
+    'protected internal override void RenderContents(HtmlTextWriter writer) { if (HasControls()) RenderChildren(writer); else writer.Write(Text); }'#10'internal override string __Value() { return Text; }'#10'}'#10'public class Literal : Control'#10'{'#10,
+    'public override void __SetAttr(string name, string v) { switch (name.ToLower()) { case "text": Text = v; return; case "mode": Mode = Enum.Parse<LiteralMode>(v, true); return; } base.__SetAttr(name, v); }'#10,
+    'public override void __AddText(string text) { Text = Text + text; }'#10'public Literal() { Text = ""; }'#10'public string Text { get; set; }'#10'public LiteralMode Mode { get; set; }'#10,
+    'protected internal override void Render(HtmlTextWriter writer) { writer.Write(Mode == LiteralMode.Encode ? HttpUtility.HtmlEncode(Text) : Text); }'#10'}'#10'public class Localize : Literal { }'#10'public class PlaceHolder : Control { }'#10,
+    'public class Panel : WebControl'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "groupingtext": GroupingText = v; return;'#10'case "defaultbutton": DefaultButton = v; return;'#10,
+    'case "backimageurl": BackImageUrl = v; return;'#10'case "horizontalalign": HorizontalAlign = Enum.Parse<HorizontalAlign>(v, true); return;'#10'case "scrollbars": ScrollBars = Enum.Parse<ScrollBars>(v, true); return;'#10,
+    'case "wrap": Wrap = __P.Bool(v); return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10'public Panel() : base("div") { }'#10'public string GroupingText { get; set; }'#10'public string DefaultButton { get; set; }'#10'public string BackImageUrl { get; set; }'#10,
+    'public HorizontalAlign HorizontalAlign { get; set; }'#10'public ScrollBars ScrollBars { get; set; }'#10'public bool Wrap { get; set; }'#10'public ContentDirection Direction { get; set; }'#10,
+    'protected internal override void RenderContents(HtmlTextWriter writer)'#10'{'#10'if (!string.IsNullOrEmpty(GroupingText)) { writer.Write("<fieldset><legend>" + GroupingText + "</legend>"); RenderChildren(writer); writer.Write("</fieldset>"); }'#10,
+    'else RenderChildren(writer);'#10'}'#10'}'#10'public class Image : WebControl'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "imageurl": ImageUrl = v; return;'#10'case "alternatetext": AlternateText = v; return;'#10,
+    'case "descriptionurl": DescriptionUrl = v; return;'#10'case "imagealign": ImageAlign = Enum.Parse<ImageAlign>(v, true); return;'#10'case "generateemptyalternatetext": GenerateEmptyAlternateText = __P.Bool(v); return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10,
+    'public Image() : base("img") { ImageUrl = ""; AlternateText = ""; }'#10'public virtual string ImageUrl { get; set; }'#10'public virtual string AlternateText { get; set; }'#10'public virtual string DescriptionUrl { get; set; }'#10,
+    'public virtual ImageAlign ImageAlign { get; set; }'#10'public virtual bool GenerateEmptyAlternateText { get; set; }'#10'protected override void AddAttributesToRender(HtmlTextWriter writer)'#10'{'#10'writer.AddAttribute("src", ResolveClientUrl(ImageUrl));'#10,
+    'writer.AddAttribute("alt", AlternateText, true);'#10'if (ImageAlign != ImageAlign.NotSet) writer.AddAttribute("align", ImageAlign.ToString().ToLower());'#10'base.AddAttributesToRender(writer);'#10'}'#10,
+    'protected internal override void RenderContents(HtmlTextWriter writer) { }'#10'}'#10'public class HyperLink : WebControl'#10'{'#10,
+    'public override void __SetAttr(string name, string v) { switch (name.ToLower()) { case "text": Text = v; return; case "navigateurl": NavigateUrl = v; return; case "target": Target = v; return; case "imageurl": ImageUrl = v; return; } base._',
+    '_SetAttr(name, v); }'#10'public HyperLink() : base("a") { Text = ""; NavigateUrl = ""; }'#10'public virtual string Text { get; set; }'#10'public virtual string NavigateUrl { get; set; }'#10'public virtual string Target { get; set; }'#10,
+    'public virtual string ImageUrl { get; set; }'#10'protected override void AddAttributesToRender(HtmlTextWriter writer)'#10'{'#10'if (Enabled && NavigateUrl != "") writer.AddAttribute("href", ResolveClientUrl(NavigateUrl));'#10,
+    'if (!string.IsNullOrEmpty(Target)) writer.AddAttribute("target", Target);'#10'base.AddAttributesToRender(writer);'#10'}'#10'protected internal override void RenderContents(HtmlTextWriter writer)'#10'{'#10,
+    'if (!string.IsNullOrEmpty(ImageUrl)) writer.Write("<img src=\"" + ResolveClientUrl(ImageUrl) + "\" alt=\"" + HttpUtility.HtmlAttributeEncode(Text) + "\" />");'#10'else if (HasControls()) RenderChildren(writer);'#10'else writer.Write(Text);'#10'}'#10'}'#10,
+    'public interface IButtonControl'#10'{'#10'string Text { get; set; }'#10'string CommandName { get; set; }'#10'string CommandArgument { get; set; }'#10'bool CausesValidation { get; set; }'#10'string ValidationGroup { get; set; }'#10'string PostBackUrl { get; set; }'#10,
+    'event EventHandler Click;'#10'event CommandEventHandler Command;'#10'}'#10'public class Button : WebControl, IButtonControl, IPostBackEventHandler'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10,
+    'case "text": Text = v; return;'#10'case "commandname": CommandName = v; return;'#10'case "commandargument": CommandArgument = v; return;'#10'case "causesvalidation": CausesValidation = __P.Bool(v); return;'#10,
+    'case "validationgroup": ValidationGroup = v; return;'#10'case "postbackurl": PostBackUrl = v; return;'#10'case "onclientclick": OnClientClick = v; return;'#10'case "usesubmitbehavior": UseSubmitBehavior = __P.Bool(v); return;'#10'}'#10,
+    'base.__SetAttr(name, v);'#10'}'#10'public Button() : base("input") { Text = ""; CommandName = ""; CommandArgument = ""; CausesValidation = true; UseSubmitBehavior = true; }'#10'public string Text { get; set; }'#10'public string CommandName { get; set; }'#10,
+    'public string CommandArgument { get; set; }'#10'public bool CausesValidation { get; set; }'#10'public string ValidationGroup { get; set; }'#10'public string PostBackUrl { get; set; }'#10'public string OnClientClick { get; set; }'#10,
+    'public bool UseSubmitBehavior { get; set; }'#10'public event EventHandler Click;'#10'public event CommandEventHandler Command;'#10'protected virtual void OnClick(EventArgs e) { if (Click != null) Click(this, e); }'#10,
+    'protected virtual void OnCommand(CommandEventArgs e) { if (Command != null) Command(this, e); RaiseBubbleEvent(this, e); }'#10'public void RaisePostBackEvent(string eventArgument)'#10'{'#10,
+    'if (CausesValidation && Page != null) Page.Validate(ValidationGroup);'#10'OnClick(EventArgs.Empty);'#10'OnCommand(new CommandEventArgs(CommandName, CommandArgument));'#10'}'#10'protected override void AddAttributesToRender(HtmlTextWriter writer)'#10'{'#10,
+    'writer.AddAttribute("type", UseSubmitBehavior ? "submit" : "button");'#10'if (UniqueID != null) writer.AddAttribute("name", UniqueID);'#10'writer.AddAttribute("value", Text, true);'#10,
+    'if (!string.IsNullOrEmpty(OnClientClick)) writer.AddAttribute("onclick", OnClientClick);'#10'base.AddAttributesToRender(writer);'#10'}'#10'protected internal override void RenderContents(HtmlTextWriter writer) { }'#10'}'#10,
+    'public class LinkButton : WebControl, IButtonControl, IPostBackEventHandler'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "text": Text = v; return;'#10'case "commandname": CommandName = v; return;'#10,
+    'case "commandargument": CommandArgument = v; return;'#10'case "causesvalidation": CausesValidation = __P.Bool(v); return;'#10'case "validationgroup": ValidationGroup = v; return;'#10'case "postbackurl": PostBackUrl = v; return;'#10,
+    'case "onclientclick": OnClientClick = v; return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10'public LinkButton() : base("a") { Text = ""; CommandName = ""; CommandArgument = ""; CausesValidation = true; }'#10'public virtual string Text { get; set; }'#10,
+    'public string CommandName { get; set; }'#10'public string CommandArgument { get; set; }'#10'public bool CausesValidation { get; set; }'#10'public string ValidationGroup { get; set; }'#10'public string PostBackUrl { get; set; }'#10,
+    'public string OnClientClick { get; set; }'#10'public event EventHandler Click;'#10'public event CommandEventHandler Command;'#10'protected virtual void OnClick(EventArgs e) { if (Click != null) Click(this, e); }'#10,
+    'protected virtual void OnCommand(CommandEventArgs e) { if (Command != null) Command(this, e); RaiseBubbleEvent(this, e); }'#10,
+    'public void RaisePostBackEvent(string eventArgument) { if (CausesValidation && Page != null) Page.Validate(ValidationGroup); OnClick(EventArgs.Empty); OnCommand(new CommandEventArgs(CommandName, CommandArgument)); }'#10,
+    'protected override void AddAttributesToRender(HtmlTextWriter writer)'#10'{'#10'if (Enabled) writer.AddAttribute("href", "javascript:__doPostBack(''" + UniqueID + "'','''')");'#10,
+    'if (!string.IsNullOrEmpty(OnClientClick)) writer.AddAttribute("onclick", OnClientClick);'#10'base.AddAttributesToRender(writer);'#10'}'#10,
+    'protected internal override void RenderContents(HtmlTextWriter writer) { if (HasControls()) RenderChildren(writer); else writer.Write(Text); }'#10'}'#10'public class ImageButton : Image, IPostBackEventHandler'#10'{'#10,
+    'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "commandname": CommandName = v; return;'#10'case "commandargument": CommandArgument = v; return;'#10,
+    'case "causesvalidation": CausesValidation = __P.Bool(v); return;'#10'case "validationgroup": ValidationGroup = v; return;'#10'case "postbackurl": PostBackUrl = v; return;'#10'case "onclientclick": OnClientClick = v; return;'#10'}'#10'base.__SetAttr(name, v);'#10,
+    '}'#10'public ImageButton() { Text = ""; CommandName = ""; CommandArgument = ""; CausesValidation = true; }'#10'public string Text { get { return AlternateText; } set { AlternateText = value; } }'#10'public string CommandName { get; set; }'#10,
+    'public string CommandArgument { get; set; }'#10'public bool CausesValidation { get; set; }'#10'public string ValidationGroup { get; set; }'#10'public string PostBackUrl { get; set; }'#10'public string OnClientClick { get; set; }'#10,
+    'public event ImageClickEventHandler Click;'#10'public event CommandEventHandler Command;'#10'protected virtual void OnClick(ImageClickEventArgs e) { if (Click != null) Click(this, e); }'#10,
+    'protected virtual void OnCommand(CommandEventArgs e) { if (Command != null) Command(this, e); RaiseBubbleEvent(this, e); }'#10,
+    'public void RaisePostBackEvent(string eventArgument) { if (CausesValidation && Page != null) Page.Validate(ValidationGroup); OnClick(new ImageClickEventArgs(0, 0)); OnCommand(new CommandEventArgs(CommandName, CommandArgument)); }'#10,
+    'protected override string TagName { get { return "input"; } }'#10'protected override void AddAttributesToRender(HtmlTextWriter writer)'#10'{'#10'writer.AddAttribute("type", "image");'#10'if (UniqueID != null) writer.AddAttribute("name", UniqueID);'#10,
+    'if (!string.IsNullOrEmpty(OnClientClick)) writer.AddAttribute("onclick", OnClientClick);'#10'base.AddAttributesToRender(writer);'#10'}'#10'}'#10'public class TextBox : WebControl, IPostBackDataHandler'#10'{'#10,
+    'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "text": Text = v; return;'#10'case "textmode": TextMode = Enum.Parse<TextBoxMode>(v, true); return;'#10'case "maxlength": MaxLength = int.Parse(v); return;'#10,
+    'case "rows": Rows = int.Parse(v); return;'#10'case "columns": Columns = int.Parse(v); return;'#10'case "readonly": ReadOnly = __P.Bool(v); return;'#10'case "wrap": Wrap = __P.Bool(v); return;'#10'case "autopostback": AutoPostBack = __P.Bool(v); return;'#10,
+    'case "causesvalidation": CausesValidation = __P.Bool(v); return;'#10'case "validationgroup": ValidationGroup = v; return;'#10'case "autocompletetype": AutoCompleteType = v; return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10,
+    'public override void __AddText(string text) { Text = Text + text; }'#10'public TextBox() : base("input") { Text = ""; Wrap = true; }'#10'public virtual string Text { get; set; }'#10'public virtual TextBoxMode TextMode { get; set; }'#10,
+    'public virtual int MaxLength { get; set; }'#10'public virtual int Rows { get; set; }'#10'public virtual int Columns { get; set; }'#10'public virtual bool ReadOnly { get; set; }'#10'public virtual bool Wrap { get; set; }'#10,
+    'public virtual bool AutoPostBack { get; set; }'#10'public virtual bool CausesValidation { get; set; }'#10'public virtual string ValidationGroup { get; set; }'#10'public virtual string AutoCompleteType { get; set; }'#10,
+    'public event EventHandler TextChanged;'#10'protected virtual void OnTextChanged(EventArgs e) { if (TextChanged != null) TextChanged(this, e); }'#10,
+    'public bool LoadPostData(string postDataKey, System.Collections.Specialized.NameValueCollection postCollection) { string v = postCollection[postDataKey]; if (v != null && v != Text) { Text = v; return true; } return false; }'#10,
+    'public void RaisePostDataChangedEvent() { OnTextChanged(EventArgs.Empty); }'#10'protected override string TagName { get { return TextMode == TextBoxMode.MultiLine ? "textarea" : "input"; } }'#10,
+    'protected override void AddAttributesToRender(HtmlTextWriter writer)'#10'{'#10'if (UniqueID != null) writer.AddAttribute("name", UniqueID);'#10,
+    'if (TextMode == TextBoxMode.MultiLine) { if (Rows > 0) writer.AddAttribute("rows", Rows.ToString()); if (Columns > 0) writer.AddAttribute("cols", Columns.ToString()); }'#10'else'#10'{'#10,
+    'writer.AddAttribute("type", TextMode == TextBoxMode.Password ? "password" : (TextMode == TextBoxMode.SingleLine ? "text" : TextMode.ToString().ToLower()));'#10'if (TextMode != TextBoxMode.Password) writer.AddAttribute("value", Text, true);'#10,
+    'if (MaxLength > 0) writer.AddAttribute("maxlength", MaxLength.ToString());'#10'if (Columns > 0) writer.AddAttribute("size", Columns.ToString());'#10'}'#10'if (ReadOnly) writer.AddAttribute("readonly", "readonly");'#10'base.AddAttributesToRender(writer);'#10'}'#10,
+    'protected internal override void RenderContents(HtmlTextWriter writer) { if (TextMode == TextBoxMode.MultiLine) writer.Write(HttpUtility.HtmlEncode(Text)); }'#10,
+    'public override void RenderEndTag(HtmlTextWriter writer) { writer.RenderEndTag(); }'#10'internal override string __Value() { return Text; }'#10'}'#10'public class HiddenField : Control, IPostBackDataHandler'#10'{'#10,
+    'public override void __SetAttr(string name, string v) { if (name.ToLower() == "value") { Value = v; return; } base.__SetAttr(name, v); }'#10'public HiddenField() { Value = ""; }'#10'public virtual string Value { get; set; }'#10,
+    'public event EventHandler ValueChanged;'#10'protected virtual void OnValueChanged(EventArgs e) { if (ValueChanged != null) ValueChanged(this, e); }'#10,
+    'public bool LoadPostData(string postDataKey, System.Collections.Specialized.NameValueCollection postCollection) { string v = postCollection[postDataKey]; if (v != null && v != Value) { Value = v; return true; } return false; }'#10,
+    'public void RaisePostDataChangedEvent() { OnValueChanged(EventArgs.Empty); }'#10,
+    'protected internal override void Render(HtmlTextWriter writer) { writer.Write("<input type=\"hidden\" name=\"" + UniqueID + "\" id=\"" + ClientID + "\" value=\"" + HttpUtility.HtmlAttributeEncode(Value) + "\" />"); }'#10,
+    'internal override string __Value() { return Value; }'#10'}'#10'public class CheckBox : WebControl, IPostBackDataHandler'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "text": Text = v; return;'#10,
+    'case "checked": Checked = __P.Bool(v); return;'#10'case "autopostback": AutoPostBack = __P.Bool(v); return;'#10'case "causesvalidation": CausesValidation = __P.Bool(v); return;'#10'case "validationgroup": ValidationGroup = v; return;'#10,
+    'case "textalign": TextAlign = Enum.Parse<TextAlign>(v, true); return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10'public CheckBox() : base("span") { Text = ""; }'#10'public virtual string Text { get; set; }'#10'public virtual bool Checked { get; set; }'#10,
+    'public virtual bool AutoPostBack { get; set; }'#10'public virtual bool CausesValidation { get; set; }'#10'public virtual string ValidationGroup { get; set; }'#10'public virtual TextAlign TextAlign { get; set; }'#10,
+    'public AttributeCollection InputAttributes { get { return Attributes; } }'#10'public event EventHandler CheckedChanged;'#10'protected virtual void OnCheckedChanged(EventArgs e) { if (CheckedChanged != null) CheckedChanged(this, e); }'#10,
+    'public bool LoadPostData(string postDataKey, System.Collections.Specialized.NameValueCollection postCollection) { bool v = postCollection[postDataKey] != null; if (v != Checked) { Checked = v; return true; } return false; }'#10,
+    'public void RaisePostDataChangedEvent() { OnCheckedChanged(EventArgs.Empty); }'#10'protected virtual string __InputType { get { return "checkbox"; } }'#10'protected virtual string __Name { get { return UniqueID; } }'#10,
+    'protected internal override void Render(HtmlTextWriter writer)'#10'{'#10,
+    'writer.Write("<input id=\"" + ClientID + "\" type=\"" + __InputType + "\" name=\"" + __Name + "\"" + (Checked ? " checked=\"checked\"" : "") + (Enabled ? "" : " disabled=\"disabled\"") + " />");'#10,
+    'if (Text != "") writer.Write("<label for=\"" + ClientID + "\">" + Text + "</label>");'#10'}'#10'internal override string __Value() { return Checked ? "on" : ""; }'#10'}'#10'public enum TextAlign { Left = 1, Right = 2 }'#10'public class RadioButton : CheckBox'#10,
+    '{'#10'public override void __SetAttr(string name, string v) { if (name.ToLower() == "groupname") { GroupName = v; return; } base.__SetAttr(name, v); }'#10'public virtual string GroupName { get; set; }'#10,
+    'protected override string __InputType { get { return "radio"; } }'#10'protected override string __Name { get { return string.IsNullOrEmpty(GroupName) ? UniqueID : GroupName; } }'#10'}'#10'public class FileUpload : WebControl'#10'{'#10,
+    'public FileUpload() : base("input") { }'#10'public HttpPostedFile PostedFile { get { HttpContext c = HttpContext.Current; return c == null || UniqueID == null ? null : c.Request.Files[UniqueID]; } }'#10,
+    'public bool HasFile { get { return PostedFile != null && PostedFile.ContentLength > 0; } }'#10'public string FileName { get { return PostedFile == null ? "" : System.IO.Path.GetFileName(PostedFile.FileName); } }'#10,
+    'public byte[] FileBytes { get { if (PostedFile == null) return new byte[0]; System.IO.MemoryStream m = new System.IO.MemoryStream(); byte[] b = new byte[4096]; System.IO.Stream s = PostedFile.InputStream; int n; while ((n = s.Read(b, 0, b.L',
+    'ength)) > 0) m.Write(b, 0, n); return m.ToArray(); } }'#10'public System.IO.Stream FileContent { get { return PostedFile == null ? null : PostedFile.InputStream; } }'#10,
+    'public void SaveAs(string filename) { if (PostedFile == null) throw new HttpException("Aucun fichier envoy\u00e9."); PostedFile.SaveAs(filename); }'#10,
+    'protected override void AddAttributesToRender(HtmlTextWriter writer) { writer.AddAttribute("type", "file"); if (UniqueID != null) writer.AddAttribute("name", UniqueID); base.AddAttributesToRender(writer); }'#10,
+    'protected internal override void RenderContents(HtmlTextWriter writer) { }'#10'}'#10'public class TableCell : WebControl'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "text": Text = v; return;'#10,
+    'case "columnspan": ColumnSpan = int.Parse(v); return;'#10'case "rowspan": RowSpan = int.Parse(v); return;'#10'case "horizontalalign": HorizontalAlign = Enum.Parse<HorizontalAlign>(v, true); return;'#10,
+    'case "verticalalign": VerticalAlign = Enum.Parse<VerticalAlign>(v, true); return;'#10'case "wrap": Wrap = __P.Bool(v); return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10'public TableCell() : base("td") { Text = ""; Wrap = true; }'#10,
+    'protected TableCell(string tag) : base(tag) { Text = ""; Wrap = true; }'#10'public virtual string Text { get; set; }'#10'public virtual int ColumnSpan { get; set; }'#10'public virtual int RowSpan { get; set; }'#10,
+    'public virtual HorizontalAlign HorizontalAlign { get; set; }'#10'public virtual VerticalAlign VerticalAlign { get; set; }'#10'public virtual bool Wrap { get; set; }'#10'public string[] AssociatedHeaderCellID { get; set; }'#10,
+    'protected override void AddAttributesToRender(HtmlTextWriter writer)'#10'{'#10'base.AddAttributesToRender(writer);'#10'if (ColumnSpan > 0) writer.AddAttribute("colspan", ColumnSpan.ToString());'#10,
+    'if (RowSpan > 0) writer.AddAttribute("rowspan", RowSpan.ToString());'#10'if (HorizontalAlign != HorizontalAlign.NotSet) writer.AddAttribute("align", HorizontalAlign.ToString().ToLower());'#10,
+    'if (VerticalAlign != VerticalAlign.NotSet) writer.AddAttribute("valign", VerticalAlign.ToString().ToLower());'#10'if (!Wrap) writer.AddAttribute("nowrap", "nowrap");'#10'}'#10,
+    'protected internal override void RenderContents(HtmlTextWriter writer) { if (HasControls()) RenderChildren(writer); else writer.Write(Text); }'#10'internal override string __Value() { return Text; }'#10'}'#10,
+    'public class TableHeaderCell : TableCell { public TableHeaderCell() : base("th") { } public string AbbreviatedText { get; set; } public string Scope { get; set; } }'#10,
+    'public class DataControlFieldCell : TableCell { DataControlField _f; public DataControlFieldCell(DataControlField containingField) { _f = containingField; } public DataControlField ContainingField { get { return _f; } } }'#10,
+    'public class TableCellCollection : System.Collections.Generic.IEnumerable<TableCell>'#10'{'#10'TableRow _row;'#10'internal TableCellCollection(TableRow row) { _row = row; }'#10'public int Count { get { return _row.Controls.Count; } }'#10,
+    'public TableCell this[int index] { get { return (TableCell)_row.Controls[index]; } }'#10'public int Add(TableCell cell) { _row.Controls.Add(cell); return _row.Controls.Count - 1; }'#10,
+    'public void AddAt(int index, TableCell cell) { _row.Controls.AddAt(index, cell); }'#10'public void AddRange(TableCell[] cells) { for (int i = 0; i < cells.Length; i++) Add(cells[i]); }'#10,
+    'public void Remove(TableCell cell) { _row.Controls.Remove(cell); }'#10'public void RemoveAt(int index) { _row.Controls.RemoveAt(index); }'#10'public void Clear() { _row.Controls.Clear(); }'#10,
+    'public int GetCellIndex(TableCell cell) { return _row.Controls.IndexOf(cell); }'#10,
+    'public System.Collections.Generic.IEnumerator<TableCell> GetEnumerator() { System.Collections.Generic.List<TableCell> l = new System.Collections.Generic.List<TableCell>(); for (int i = 0; i < Count; i++) l.Add(this[i]); return l.GetEnumerat',
+    'or(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return GetEnumerator(); }'#10'}'#10'public enum TableRowSection { TableHeader = 0, TableBody = 1, TableFooter = 2 }'#10'public class TableRow : WebControl'#10'{'#10,
+    'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "horizontalalign": HorizontalAlign = Enum.Parse<HorizontalAlign>(v, true); return;'#10,
+    'case "verticalalign": VerticalAlign = Enum.Parse<VerticalAlign>(v, true); return;'#10'case "tablesection": TableSection = Enum.Parse<TableRowSection>(v, true); return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10,
+    'public override void __AddText(string text) { }'#10'TableCellCollection _cells;'#10'public TableRow() : base("tr") { _cells = new TableCellCollection(this); }'#10'public virtual TableCellCollection Cells { get { return _cells; } }'#10,
+    'public virtual HorizontalAlign HorizontalAlign { get; set; }'#10'public virtual VerticalAlign VerticalAlign { get; set; }'#10'public virtual TableRowSection TableSection { get; set; }'#10'}'#10,
+    'public class TableRowCollection : System.Collections.Generic.IEnumerable<TableRow>'#10'{'#10'Table _t;'#10'internal TableRowCollection(Table t) { _t = t; }'#10'public int Count { get { return _t.Controls.Count; } }'#10,
+    'public TableRow this[int index] { get { return (TableRow)_t.Controls[index]; } }'#10'public int Add(TableRow row) { _t.Controls.Add(row); return _t.Controls.Count - 1; }'#10,
+    'public void AddAt(int index, TableRow row) { _t.Controls.AddAt(index, row); }'#10'public void AddRange(TableRow[] rows) { for (int i = 0; i < rows.Length; i++) Add(rows[i]); }'#10'public void Remove(TableRow row) { _t.Controls.Remove(row); }'#10,
+    'public void RemoveAt(int index) { _t.Controls.RemoveAt(index); }'#10'public void Clear() { _t.Controls.Clear(); }'#10'public int GetRowIndex(TableRow row) { return _t.Controls.IndexOf(row); }'#10,
+    'public System.Collections.Generic.IEnumerator<TableRow> GetEnumerator() { System.Collections.Generic.List<TableRow> l = new System.Collections.Generic.List<TableRow>(); for (int i = 0; i < Count; i++) l.Add(this[i]); return l.GetEnumerator(',
+    '); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return GetEnumerator(); }'#10'}'#10'public class Table : WebControl'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10,
+    'case "cellpadding": CellPadding = int.Parse(v); return;'#10'case "cellspacing": CellSpacing = int.Parse(v); return;'#10'case "gridlines": GridLines = Enum.Parse<GridLines>(v, true); return;'#10,
+    'case "horizontalalign": HorizontalAlign = Enum.Parse<HorizontalAlign>(v, true); return;'#10'case "backimageurl": BackImageUrl = v; return;'#10'case "caption": Caption = v; return;'#10,
+    'case "captionalign": CaptionAlign = Enum.Parse<TableCaptionAlign>(v, true); return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10'public override void __AddText(string text) { }'#10'TableRowCollection _rows;'#10,
+    'public Table() : base("table") { _rows = new TableRowCollection(this); CellPadding = -1; CellSpacing = -1; }'#10'public virtual TableRowCollection Rows { get { return _rows; } }'#10'public virtual int CellPadding { get; set; }'#10,
+    'public virtual int CellSpacing { get; set; }'#10'public virtual GridLines GridLines { get; set; }'#10'public virtual HorizontalAlign HorizontalAlign { get; set; }'#10'public virtual string BackImageUrl { get; set; }'#10,
+    'public virtual string Caption { get; set; }'#10'public virtual TableCaptionAlign CaptionAlign { get; set; }'#10'protected override void AddAttributesToRender(HtmlTextWriter writer)'#10'{'#10'base.AddAttributesToRender(writer);'#10,
+    'if (CellPadding >= 0) writer.AddAttribute("cellpadding", CellPadding.ToString());'#10'if (CellSpacing >= 0) writer.AddAttribute("cellspacing", CellSpacing.ToString());'#10,
+    'if (GridLines == GridLines.Both) writer.AddAttribute("rules", "all"); else if (GridLines == GridLines.Horizontal) writer.AddAttribute("rules", "rows"); else if (GridLines == GridLines.Vertical) writer.AddAttribute("rules", "cols");'#10,
+    'if (GridLines != GridLines.None) writer.AddAttribute("border", "1");'#10'if (HorizontalAlign != HorizontalAlign.NotSet) writer.AddAttribute("align", HorizontalAlign.ToString().ToLower());'#10'}'#10,
+    'protected internal override void RenderContents(HtmlTextWriter writer) { if (!string.IsNullOrEmpty(Caption)) writer.Write("<caption>" + Caption + "</caption>"); RenderChildren(writer); }'#10'}'#10,
+    'public sealed class ListItem : System.Web.UI.__IParsed'#10'{'#10'public void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "text": Text = v; return;'#10'case "value": Value = v; return;'#10,
+    'case "selected": Selected = __P.Bool(v); return;'#10'case "enabled": Enabled = __P.Bool(v); return;'#10'}'#10'Attributes[name] = v;'#10'}'#10'public object __Prop(string name) { return null; }'#10,
+    'public void __AddItem(string name, object item) { throw new HttpException("ListItem n''accepte pas d''\u00e9l\u00e9ment."); }'#10,
+    'public void __SetTemplate(string name, ITemplate template) { throw new HttpException("ListItem n''a pas de mod\u00e8le."); }'#10'public void __AddText(string text) { Text = (Text == null ? "" : Text) + text; }'#10,
+    'AttributeCollection _attrs = new AttributeCollection();'#10'public ListItem() : this("", null) { }'#10'public ListItem(string text) : this(text, null) { }'#10'public ListItem(string text, string value) { Text = text; _value = value; Enabled = true; }'#10,
+    'public ListItem(string text, string value, bool enabled) : this(text, value) { Enabled = enabled; }'#10'string _value;'#10'public string Text { get; set; }'#10,
+    'public string Value { get { return _value == null ? Text : _value; } set { _value = value; } }'#10'public bool Selected { get; set; }'#10'public bool Enabled { get; set; }'#10'public AttributeCollection Attributes { get { return _attrs; } }'#10,
+    'public static ListItem FromString(string s) { return new ListItem(s); }'#10'public override string ToString() { return Text; }'#10,
+    'public override bool Equals(object o) { ListItem l = o as ListItem; return l != null && l.Text == Text && l.Value == Value; }'#10'public override int GetHashCode() { return (Text + "|" + Value).GetHashCode(); }'#10'}'#10,
+    'public sealed class ListItemCollection : System.Collections.Generic.IEnumerable<ListItem>'#10'{'#10'System.Collections.Generic.List<ListItem> _l = new System.Collections.Generic.List<ListItem>();'#10'public int Count { get { return _l.Count; } }'#10,
+    'public ListItem this[int index] { get { return _l[index]; } }'#10'public void Add(ListItem item) { _l.Add(item); }'#10'public void Add(string item) { _l.Add(new ListItem(item)); }'#10,
+    'public void AddRange(ListItem[] items) { for (int i = 0; i < items.Length; i++) _l.Add(items[i]); }'#10'public void Insert(int index, ListItem item) { _l.Insert(index, item); }'#10,
+    'public void Insert(int index, string item) { _l.Insert(index, new ListItem(item)); }'#10'public void Remove(ListItem item) { _l.Remove(item); }'#10'public void Remove(string item) { ListItem i = FindByText(item); if (i != null) _l.Remove(i); }'#10,
+    'public void RemoveAt(int index) { _l.RemoveAt(index); }'#10'public void Clear() { _l.Clear(); }'#10'public bool Contains(ListItem item) { return _l.Contains(item); }'#10'public int IndexOf(ListItem item) { return _l.IndexOf(item); }'#10,
+    'public ListItem FindByText(string text) { for (int i = 0; i < _l.Count; i++) if (_l[i].Text == text) return _l[i]; return null; }'#10,
+    'public ListItem FindByValue(string value) { for (int i = 0; i < _l.Count; i++) if (_l[i].Value == value) return _l[i]; return null; }'#10'public System.Collections.Generic.IEnumerator<ListItem> GetEnumerator() { return _l.GetEnumerator(); }'#10,
+    'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10'public static class __Data'#10'{'#10'public static System.Collections.IEnumerable Items(object source, string member)'#10'{'#10,
+    'if (source == null) return new object[0];'#10'System.Data.DataSet ds = source as System.Data.DataSet;'#10'if (ds != null) { if (ds.Tables.Count == 0) return new object[0]; source = string.IsNullOrEmpty(member) ? ds.Tables[0] : ds.Tables[member]; }'#10,
+    'System.Data.DataTable t = source as System.Data.DataTable; if (t != null) return t.DefaultView;'#10'System.Array arr = source as System.Array;'#10,
+    'if (arr != null) { object[] r = new object[arr.Length]; for (int i = 0; i < r.Length; i++) r[i] = arr.GetValue(i); return r; }'#10'System.Collections.IEnumerable e = source as System.Collections.IEnumerable;'#10'if (e != null) return e;'#10,
+    'throw new HttpException("Source de donn\u00e9es incorrecte : " + source.GetType().Name + " (IEnumerable, DataTable, DataView ou DataSet attendu).");'#10'}'#10'public static string Field(object item, string field)'#10'{'#10,
+    'if (string.IsNullOrEmpty(field)) return item == null ? "" : item.ToString();'#10'object o = DataBinder.GetPropertyValue(item, field);'#10'return o == null || o is DBNull ? "" : o.ToString();'#10'}'#10,
+    'public static object Value(object item, string field) { if (string.IsNullOrEmpty(field)) return item; return DataBinder.GetPropertyValue(item, field); }'#10,
+    'public static string Format(object value, string format) { if (value == null || value is DBNull) return ""; return string.IsNullOrEmpty(format) ? value.ToString() : string.Format(format, value); }'#10'}'#10,
+    'public class BaseDataBoundControl : WebControl'#10'{'#10'protected BaseDataBoundControl(string tag) : base(tag) { }'#10'public virtual object DataSource { get; set; }'#10'public virtual string DataSourceID { get; set; }'#10,
+    'public virtual string DataMember { get; set; }'#10'public event EventHandler DataBound;'#10'protected virtual void OnDataBound(EventArgs e) { if (DataBound != null) DataBound(this, e); }'#10'}'#10,
+    'public abstract class ListControl : BaseDataBoundControl, IPostBackDataHandler'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "datatextfield": DataTextField = v; return;'#10,
+    'case "datavaluefield": DataValueField = v; return;'#10'case "datatextformatstring": DataTextFormatString = v; return;'#10'case "appenddatabounditems": AppendDataBoundItems = __P.Bool(v); return;'#10,
+    'case "autopostback": AutoPostBack = __P.Bool(v); return;'#10'case "causesvalidation": CausesValidation = __P.Bool(v); return;'#10'case "validationgroup": ValidationGroup = v; return;'#10'case "datasourceid": DataSourceID = v; return;'#10,
+    'case "datamember": DataMember = v; return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10,
+    'public override void __AddItem(string name, object item) { ListItem l = item as ListItem; if (l != null && (name == "" || name.ToLower() == "items")) { Items.Add(l); return; } base.__AddItem(name, item); }'#10,
+    'public override void __AddText(string text) { }'#10'ListItemCollection _items = new ListItemCollection();'#10'protected ListControl(string tag) : base(tag) { }'#10'public virtual ListItemCollection Items { get { return _items; } }'#10,
+    'public virtual string DataTextField { get; set; }'#10'public virtual string DataValueField { get; set; }'#10'public virtual string DataTextFormatString { get; set; }'#10'public virtual bool AppendDataBoundItems { get; set; }'#10,
+    'public virtual bool AutoPostBack { get; set; }'#10'public virtual bool CausesValidation { get; set; }'#10'public virtual string ValidationGroup { get; set; }'#10'public virtual int SelectedIndex'#10'{'#10,
+    'get { for (int i = 0; i < _items.Count; i++) if (_items[i].Selected) return i; return -1; }'#10,
+    'set { if (value < -1 || value >= _items.Count) throw new ArgumentOutOfRangeException("SelectedIndex", "Indice de s\u00e9lection hors de la liste."); ClearSelection(); if (value >= 0) _items[value].Selected = true; }'#10'}'#10,
+    'public virtual ListItem SelectedItem { get { int k = SelectedIndex; return k < 0 ? null : _items[k]; } }'#10'public virtual string SelectedValue'#10'{'#10'get { ListItem i = SelectedItem; return i == null ? "" : i.Value; }'#10,
+    'set { ListItem i = _items.FindByValue(value); if (i == null && value != null && value != "" && _items.Count > 0) throw new ArgumentOutOfRangeException("SelectedValue", "La valeur ''" + value + "'' n''est pas dans la liste."); ClearSelection();',
+    ' if (i != null) i.Selected = true; }'#10'}'#10'public virtual string Text { get { return SelectedValue; } set { SelectedValue = value; } }'#10'public event EventHandler SelectedIndexChanged;'#10'public event EventHandler TextChanged;'#10,
+    'protected virtual void OnSelectedIndexChanged(EventArgs e) { if (SelectedIndexChanged != null) SelectedIndexChanged(this, e); if (TextChanged != null) TextChanged(this, e); }'#10,
+    'public virtual void ClearSelection() { for (int i = 0; i < _items.Count; i++) _items[i].Selected = false; }'#10'public override void DataBind()'#10'{'#10'OnDataBinding(EventArgs.Empty);'#10'if (DataSource != null)'#10'{'#10,
+    'if (!AppendDataBoundItems) _items.Clear();'#10'foreach (object o in __Data.Items(DataSource, DataMember))'#10'{'#10'string tx = string.IsNullOrEmpty(DataTextField) ? __Data.Field(o, DataValueField) : __Data.Field(o, DataTextField);'#10,
+    'if (!string.IsNullOrEmpty(DataTextFormatString)) tx = string.Format(DataTextFormatString, string.IsNullOrEmpty(DataTextField) ? (object)tx : __Data.Value(o, DataTextField));'#10,
+    'string va = string.IsNullOrEmpty(DataValueField) ? tx : __Data.Field(o, DataValueField);'#10'_items.Add(new ListItem(tx, va));'#10'}'#10'}'#10'OnDataBound(EventArgs.Empty);'#10'}'#10,
+    'public bool LoadPostData(string postDataKey, System.Collections.Specialized.NameValueCollection postCollection) { string v = postCollection[postDataKey]; if (v == null || v == SelectedValue) return false; ListItem i = _items.FindByValue(v);',
+    ' if (i == null) return false; ClearSelection(); i.Selected = true; return true; }'#10'public void RaisePostDataChangedEvent() { OnSelectedIndexChanged(EventArgs.Empty); }'#10'internal override string __Value() { return SelectedValue; }'#10'}'#10,
+    'public class DropDownList : ListControl'#10'{'#10'public DropDownList() : base("select") { }'#10'public override int SelectedIndex { get { int k = base.SelectedIndex; return k < 0 && Items.Count > 0 ? 0 : k; } set { base.SelectedIndex = value; } }'#10,
+    'protected override void AddAttributesToRender(HtmlTextWriter writer) { if (UniqueID != null) writer.AddAttribute("name", UniqueID); base.AddAttributesToRender(writer); }'#10,
+    'protected internal override void RenderContents(HtmlTextWriter writer)'#10'{'#10'int s = SelectedIndex;'#10,
+    'for (int i = 0; i < Items.Count; i++) writer.Write("<option" + (i == s ? " selected=\"selected\"" : "") + " value=\"" + HttpUtility.HtmlAttributeEncode(Items[i].Value) + "\">" + HttpUtility.HtmlEncode(Items[i].Text) + "</option>\r\n");'#10'}'#10'}'#10,
+    'public class ListBox : ListControl'#10'{'#10,
+    'public override void __SetAttr(string name, string v) { switch (name.ToLower()) { case "rows": Rows = int.Parse(v); return; case "selectionmode": SelectionMode = Enum.Parse<ListSelectionMode>(v, true); return; } base.__SetAttr(name, v); }'#10,
+    'public ListBox() : base("select") { Rows = 4; }'#10'public virtual int Rows { get; set; }'#10'public virtual ListSelectionMode SelectionMode { get; set; }'#10,
+    'public virtual int[] GetSelectedIndices() { System.Collections.Generic.List<int> l = new System.Collections.Generic.List<int>(); for (int i = 0; i < Items.Count; i++) if (Items[i].Selected) l.Add(i); return l.ToArray(); }'#10,
+    'protected override void AddAttributesToRender(HtmlTextWriter writer) { if (UniqueID != null) writer.AddAttribute("name", UniqueID); writer.AddAttribute("size", Rows.ToString()); if (SelectionMode == ListSelectionMode.Multiple) writer.AddAtt',
+    'ribute("multiple", "multiple"); base.AddAttributesToRender(writer); }'#10,
+    'protected internal override void RenderContents(HtmlTextWriter writer) { for (int i = 0; i < Items.Count; i++) writer.Write("<option" + (Items[i].Selected ? " selected=\"selected\"" : "") + " value=\"" + HttpUtility.HtmlAttributeEncode(Item',
+    's[i].Value) + "\">" + HttpUtility.HtmlEncode(Items[i].Text) + "</option>\r\n"); }'#10'}'#10'public class CheckBoxList : ListControl, INamingContainer'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10,
+    'case "repeatdirection": RepeatDirection = Enum.Parse<RepeatDirection>(v, true); return;'#10'case "repeatlayout": RepeatLayout = Enum.Parse<RepeatLayout>(v, true); return;'#10'case "repeatcolumns": RepeatColumns = int.Parse(v); return;'#10,
+    'case "textalign": TextAlign = Enum.Parse<TextAlign>(v, true); return;'#10'case "cellpadding": CellPadding = int.Parse(v); return;'#10'case "cellspacing": CellSpacing = int.Parse(v); return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10,
+    'public CheckBoxList() : base("table") { RepeatDirection = RepeatDirection.Vertical; }'#10'public virtual RepeatDirection RepeatDirection { get; set; }'#10'public virtual RepeatLayout RepeatLayout { get; set; }'#10,
+    'public virtual int RepeatColumns { get; set; }'#10'public virtual TextAlign TextAlign { get; set; }'#10'public virtual int CellPadding { get; set; }'#10'public virtual int CellSpacing { get; set; }'#10,
+    'protected virtual string __Type { get { return "checkbox"; } }'#10'protected internal override void RenderContents(HtmlTextWriter writer)'#10'{'#10'for (int i = 0; i < Items.Count; i++)'#10'{'#10'string id = ClientID + "_" + i;'#10,
+    'writer.Write("<tr><td><input id=\"" + id + "\" type=\"" + __Type + "\" name=\"" + (__Type == "radio" ? UniqueID : UniqueID + "$" + i) + "\" value=\"" + HttpUtility.HtmlAttributeEncode(Items[i].Value) + "\"" + (Items[i].Selected ? " checked=',
+    '\"checked\"" : "") + " /><label for=\"" + id + "\">" + Items[i].Text + "</label></td></tr>\r\n");'#10'}'#10'}'#10'}'#10'public class RadioButtonList : CheckBoxList { protected override string __Type { get { return "radio"; } } }'#10,
+    'public class BulletedList : ListControl'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "bulletstyle": BulletStyle = Enum.Parse<BulletStyle>(v, true); return;'#10,
+    'case "displaymode": DisplayMode = Enum.Parse<BulletedListDisplayMode>(v, true); return;'#10'case "bulletimageurl": BulletImageUrl = v; return;'#10'case "firstbulletnumber": FirstBulletNumber = int.Parse(v); return;'#10,
+    'case "target": Target = v; return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10'public BulletedList() : base("ul") { }'#10'public virtual BulletStyle BulletStyle { get; set; }'#10'public virtual BulletedListDisplayMode DisplayMode { get; set; }'#10,
+    'public virtual string BulletImageUrl { get; set; }'#10'public virtual int FirstBulletNumber { get; set; }'#10'public virtual string Target { get; set; }'#10'public event EventHandler<BulletedListEventArgs> Click;'#10,
+    'protected override string TagName { get { return BulletStyle == BulletStyle.Numbered || BulletStyle == BulletStyle.LowerAlpha || BulletStyle == BulletStyle.UpperAlpha || BulletStyle == BulletStyle.LowerRoman || BulletStyle == BulletStyle.Up',
+    'perRoman ? "ol" : "ul"; } }'#10'protected internal override void RenderContents(HtmlTextWriter writer)'#10'{'#10'for (int i = 0; i < Items.Count; i++)'#10'{'#10,
+    'if (DisplayMode == BulletedListDisplayMode.HyperLink) writer.Write("<li><a href=\"" + Items[i].Value + "\">" + Items[i].Text + "</a></li>\r\n");'#10'else writer.Write("<li>" + HttpUtility.HtmlEncode(Items[i].Text) + "</li>\r\n");'#10'}'#10'}'#10'}'#10,
+    'public class BulletedListEventArgs : EventArgs { int _i; public BulletedListEventArgs(int index) { _i = index; } public int Index { get { return _i; } } }'#10'public abstract class BaseValidator : Label, IValidator'#10'{'#10,
+    'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "controltovalidate": ControlToValidate = v; return;'#10'case "errormessage": ErrorMessage = v; return;'#10,
+    'case "display": Display = Enum.Parse<ValidatorDisplay>(v, true); return;'#10'case "enableclientscript": EnableClientScript = __P.Bool(v); return;'#10'case "setfocusonerror": SetFocusOnError = __P.Bool(v); return;'#10,
+    'case "validationgroup": ValidationGroup = v; return;'#10'case "initialvalue": { RequiredFieldValidator r = this as RequiredFieldValidator; if (r != null) { r.InitialValue = v; return; } break; }'#10,
+    'case "validationexpression": { RegularExpressionValidator r = this as RegularExpressionValidator; if (r != null) { r.ValidationExpression = v; return; } break; }'#10,
+    'case "type": { BaseCompareValidator r = this as BaseCompareValidator; if (r != null) { r.Type = Enum.Parse<ValidationDataType>(v, true); return; } break; }'#10,
+    'case "operator": { CompareValidator r = this as CompareValidator; if (r != null) { r.Operator = Enum.Parse<ValidationCompareOperator>(v, true); return; } break; }'#10,
+    'case "controltocompare": { CompareValidator r = this as CompareValidator; if (r != null) { r.ControlToCompare = v; return; } break; }'#10,
+    'case "valuetocompare": { CompareValidator r = this as CompareValidator; if (r != null) { r.ValueToCompare = v; return; } break; }'#10,
+    'case "minimumvalue": { RangeValidator r = this as RangeValidator; if (r != null) { r.MinimumValue = v; return; } break; }'#10,
+    'case "maximumvalue": { RangeValidator r = this as RangeValidator; if (r != null) { r.MaximumValue = v; return; } break; }'#10,
+    'case "clientvalidationfunction": { CustomValidator r = this as CustomValidator; if (r != null) { r.ClientValidationFunction = v; return; } break; }'#10,
+    'case "validateemptytext": { CustomValidator r = this as CustomValidator; if (r != null) { r.ValidateEmptyText = __P.Bool(v); return; } break; }'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10'bool _valid = true;'#10,
+    'protected BaseValidator() { Display = ValidatorDisplay.Static; EnableClientScript = true; ErrorMessage = ""; ForeColor = System.Drawing.Color.Red; }'#10'public string ControlToValidate { get; set; }'#10'public string ErrorMessage { get; set; }'#10,
+    'public ValidatorDisplay Display { get; set; }'#10'public bool EnableClientScript { get; set; }'#10'public bool SetFocusOnError { get; set; }'#10'public string ValidationGroup { get; set; }'#10,
+    'public bool IsValid { get { return _valid; } set { _valid = value; } }'#10'public override bool Enabled { get { return base.Enabled; } set { base.Enabled = value; } }'#10,
+    'protected override void OnInit(EventArgs e) { base.OnInit(e); if (Page != null) Page.Validators.Add(this); }'#10'public void Validate() { _valid = !Enabled || !Visible || EvaluateIsValid(); }'#10'protected abstract bool EvaluateIsValid();'#10,
+    'protected string GetControlValidationValue(string name)'#10'{'#10'Control n = NamingContainer;'#10'Control c = n != null ? n.FindControl(name) : null;'#10'if (c == null && Page != null) c = Page.FindControl(name);'#10,
+    'if (c == null) throw new HttpException("Le contr\u00f4le ''" + name + "'' r\u00e9f\u00e9renc\u00e9 par la propri\u00e9t\u00e9 ControlToValidate de ''" + ID + "'' est introuvable.");'#10'string v = c.__Value();'#10'return v == null ? "" : v;'#10'}'#10,
+    'protected internal override void Render(HtmlTextWriter writer)'#10'{'#10'if (Display == ValidatorDisplay.None) return;'#10'if (_valid && Display == ValidatorDisplay.Dynamic) return;'#10,
+    'writer.Write("<span id=\"" + ClientID + "\"" + (_valid ? " style=\"visibility:hidden;\"" : " style=\"color:red;\"") + ">" + (Text != "" ? Text : ErrorMessage) + "</span>");'#10'}'#10'}'#10'public class RequiredFieldValidator : BaseValidator'#10'{'#10,
+    'public RequiredFieldValidator() { InitialValue = ""; }'#10'public string InitialValue { get; set; }'#10'protected override bool EvaluateIsValid() { return GetControlValidationValue(ControlToValidate).Trim() != InitialValue.Trim(); }'#10'}'#10,
+    'public abstract class BaseCompareValidator : BaseValidator'#10'{'#10'public ValidationDataType Type { get; set; }'#10'public bool CultureInvariantValues { get; set; }'#10'public static bool CanConvert(string text, ValidationDataType type)'#10'{'#10,
+    'int i; double d; DateTime t;'#10'switch (type)'#10'{'#10'case ValidationDataType.Integer: return int.TryParse(text, out i);'#10'case ValidationDataType.Double: case ValidationDataType.Currency: return double.TryParse(text, out d);'#10,
+    'case ValidationDataType.Date: return DateTime.TryParse(text, out t);'#10'}'#10'return true;'#10'}'#10'internal static int __Cmp(string a, string b, ValidationDataType type)'#10'{'#10'switch (type)'#10'{'#10,
+    'case ValidationDataType.Integer: return int.Parse(a).CompareTo(int.Parse(b));'#10'case ValidationDataType.Double: case ValidationDataType.Currency: return double.Parse(a).CompareTo(double.Parse(b));'#10,
+    'case ValidationDataType.Date: return DateTime.Parse(a).CompareTo(DateTime.Parse(b));'#10'}'#10'return string.CompareOrdinal(a, b);'#10'}'#10'}'#10'public class CompareValidator : BaseCompareValidator'#10'{'#10'public string ControlToCompare { get; set; }'#10,
+    'public string ValueToCompare { get; set; }'#10'public ValidationCompareOperator Operator { get; set; }'#10'protected override bool EvaluateIsValid()'#10'{'#10'string v = GetControlValidationValue(ControlToValidate);'#10'if (v.Trim() == "") return true;'#10,
+    'if (!CanConvert(v, Type)) return false;'#10'if (Operator == ValidationCompareOperator.DataTypeCheck) return true;'#10,
+    'string o = !string.IsNullOrEmpty(ControlToCompare) ? GetControlValidationValue(ControlToCompare) : (ValueToCompare == null ? "" : ValueToCompare);'#10'if (!CanConvert(o, Type)) return true;'#10'int c = __Cmp(v, o, Type);'#10'switch (Operator)'#10'{'#10,
+    'case ValidationCompareOperator.Equal: return c == 0;'#10'case ValidationCompareOperator.NotEqual: return c != 0;'#10'case ValidationCompareOperator.GreaterThan: return c > 0;'#10'case ValidationCompareOperator.GreaterThanEqual: return c >= 0;'#10,
+    'case ValidationCompareOperator.LessThan: return c < 0;'#10'case ValidationCompareOperator.LessThanEqual: return c <= 0;'#10'}'#10'return true;'#10'}'#10'}'#10'public class RangeValidator : BaseCompareValidator'#10'{'#10'public string MinimumValue { get; set; }'#10,
+    'public string MaximumValue { get; set; }'#10'protected override bool EvaluateIsValid()'#10'{'#10'string v = GetControlValidationValue(ControlToValidate);'#10'if (v.Trim() == "") return true;'#10'if (!CanConvert(v, Type)) return false;'#10,
+    'return __Cmp(v, MinimumValue, Type) >= 0 && __Cmp(v, MaximumValue, Type) <= 0;'#10'}'#10'}'#10'public class RegularExpressionValidator : BaseValidator'#10'{'#10'public string ValidationExpression { get; set; }'#10'protected override bool EvaluateIsValid()'#10'{'#10,
+    'string v = GetControlValidationValue(ControlToValidate);'#10'if (v.Trim() == "" || string.IsNullOrEmpty(ValidationExpression)) return true;'#10,
+    'System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(v, ValidationExpression);'#10'return m.Success && m.Index == 0 && m.Length == v.Length;'#10'}'#10'}'#10'public class ServerValidateEventArgs : EventArgs'#10'{'#10'string _v;'#10,
+    'public ServerValidateEventArgs(string value, bool isValid) { _v = value; IsValid = isValid; }'#10'public string Value { get { return _v; } }'#10'public bool IsValid { get; set; }'#10'}'#10,
+    'public delegate void ServerValidateEventHandler(object source, ServerValidateEventArgs args);'#10'public class CustomValidator : BaseValidator'#10'{'#10'public string ClientValidationFunction { get; set; }'#10'public bool ValidateEmptyText { get; set; }'#10,
+    'public event ServerValidateEventHandler ServerValidate;'#10,
+    'protected virtual bool OnServerValidate(string value) { ServerValidateEventArgs a = new ServerValidateEventArgs(value, true); if (ServerValidate != null) ServerValidate(this, a); return a.IsValid; }'#10,
+    'protected override bool EvaluateIsValid()'#10'{'#10'string v = string.IsNullOrEmpty(ControlToValidate) ? "" : GetControlValidationValue(ControlToValidate);'#10,
+    'if (v.Trim() == "" && !ValidateEmptyText && !string.IsNullOrEmpty(ControlToValidate)) return true;'#10'return OnServerValidate(v);'#10'}'#10'}'#10'public class ValidationSummary : WebControl'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10,
+    'switch (name.ToLower())'#10'{'#10'case "headertext": HeaderText = v; return;'#10'case "displaymode": DisplayMode = Enum.Parse<ValidationSummaryDisplayMode>(v, true); return;'#10'case "showsummary": ShowSummary = __P.Bool(v); return;'#10,
+    'case "showmessagebox": ShowMessageBox = __P.Bool(v); return;'#10'case "enableclientscript": EnableClientScript = __P.Bool(v); return;'#10'case "validationgroup": ValidationGroup = v; return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10,
+    'public ValidationSummary() : base("div") { ShowSummary = true; DisplayMode = ValidationSummaryDisplayMode.BulletList; HeaderText = ""; }'#10'public string HeaderText { get; set; }'#10'public ValidationSummaryDisplayMode DisplayMode { get; set; }'#10,
+    'public bool ShowSummary { get; set; }'#10'public bool ShowMessageBox { get; set; }'#10'public bool EnableClientScript { get; set; }'#10'public string ValidationGroup { get; set; }'#10'protected internal override void RenderContents(HtmlTextWriter writer)'#10,
+    '{'#10'if (!ShowSummary || Page == null || Page.IsValid) return;'#10'writer.Write(HeaderText);'#10'if (DisplayMode == ValidationSummaryDisplayMode.BulletList) writer.Write("<ul>");'#10'for (int i = 0; i < Page.Validators.Count; i++)'#10'{'#10,
+    'IValidator v = Page.Validators[i];'#10'if (v.IsValid || v.ErrorMessage == "") continue;'#10'if (DisplayMode == ValidationSummaryDisplayMode.BulletList) writer.Write("<li>" + v.ErrorMessage + "</li>");'#10,
+    'else if (DisplayMode == ValidationSummaryDisplayMode.List) writer.Write(v.ErrorMessage + "<br />");'#10'else writer.Write(v.ErrorMessage + " ");'#10'}'#10'if (DisplayMode == ValidationSummaryDisplayMode.BulletList) writer.Write("</ul>");'#10'}'#10'}'#10,
+    'public abstract class DataGridColumn : System.Web.UI.__IParsed'#10'{'#10'public virtual void __SetAttr(string name, string v)'#10'{'#10'string n = name.ToLower();'#10'int k = n.IndexOf(''-'');'#10,
+    'if (k > 0) { object o = __Prop(n.Substring(0, k)); if (o == null) throw new HttpException(GetType().Name + " : la propri\u00e9t\u00e9 ''" + name.Substring(0, k) + "'' n''existe pas."); __P.A(o, name.Substring(k + 1), v); return; }'#10'switch (n)'#10,
+    '{'#10'case "headertext": HeaderText = v; return;'#10'case "footertext": FooterText = v; return;'#10'case "headerimageurl": HeaderImageUrl = v; return;'#10'case "sortexpression": SortExpression = v; return;'#10'case "visible": Visible = __P.Bool(v); return;'#10'}'#10,
+    'throw new HttpException("Le type ''" + GetType().Name + "'' n''a pas de propri\u00e9t\u00e9 publique nomm\u00e9e ''" + name + "''.");'#10'}'#10,
+    'public virtual object __Prop(string name) { switch (name.ToLower()) { case "itemstyle": return ItemStyle; case "headerstyle": return HeaderStyle; case "footerstyle": return FooterStyle; } return null; }'#10,
+    'public virtual void __AddItem(string name, object item) { throw new HttpException("''" + GetType().Name + "'' n''accepte pas d''\u00e9l\u00e9ment."); }'#10,
+    'public virtual void __SetTemplate(string name, ITemplate template) { throw new HttpException("''" + GetType().Name + "'' n''a pas de mod\u00e8le ''" + name + "''."); }'#10'public void __AddText(string text) { }'#10,
+    'TableItemStyle _hs = new TableItemStyle(), _is = new TableItemStyle(), _fs = new TableItemStyle();'#10'internal DataGrid _owner;'#10'protected DataGridColumn() { Visible = true; HeaderText = ""; FooterText = ""; }'#10,
+    'public virtual string HeaderText { get; set; }'#10'public virtual string FooterText { get; set; }'#10'public virtual string HeaderImageUrl { get; set; }'#10'public virtual string SortExpression { get; set; }'#10'public bool Visible { get; set; }'#10,
+    'public virtual TableItemStyle HeaderStyle { get { return _hs; } }'#10'public virtual TableItemStyle ItemStyle { get { return _is; } }'#10'public virtual TableItemStyle FooterStyle { get { return _fs; } }'#10,
+    'protected DataGrid Owner { get { return _owner; } }'#10'public virtual void Initialize() { }'#10'public virtual void InitializeCell(TableCell cell, int columnIndex, ListItemType itemType)'#10'{'#10'if (itemType == ListItemType.Header)'#10'{'#10,
+    'if (_owner != null && _owner.AllowSorting && !string.IsNullOrEmpty(SortExpression))'#10'{'#10,
+    'LinkButton b = new LinkButton(); b.Text = HeaderText; b.CommandName = DataGrid.SortCommandName; b.CommandArgument = SortExpression; b.CausesValidation = false;'#10'cell.Controls.Add(b);'#10'}'#10,
+    'else cell.Text = HeaderText == "" ? "&nbsp;" : HeaderText;'#10'}'#10'else if (itemType == ListItemType.Footer) cell.Text = FooterText == "" ? "&nbsp;" : FooterText;'#10'}'#10'internal virtual void __Bind(TableCell cell, object dataItem) { }'#10'}'#10,
+    'public sealed class DataGridColumnCollection : System.Collections.Generic.IEnumerable<DataGridColumn>'#10'{'#10'System.Collections.Generic.List<DataGridColumn> _l = new System.Collections.Generic.List<DataGridColumn>();'#10'DataGrid _owner;'#10,
+    'public DataGridColumnCollection(DataGrid owner) { _owner = owner; }'#10'public int Count { get { return _l.Count; } }'#10'public DataGridColumn this[int index] { get { return _l[index]; } }'#10,
+    'public void Add(DataGridColumn column) { column._owner = _owner; _l.Add(column); }'#10'public void AddAt(int index, DataGridColumn column) { column._owner = _owner; _l.Insert(index, column); }'#10,
+    'public void Remove(DataGridColumn column) { _l.Remove(column); }'#10'public void RemoveAt(int index) { _l.RemoveAt(index); }'#10'public void Clear() { _l.Clear(); }'#10'public int IndexOf(DataGridColumn column) { return _l.IndexOf(column); }'#10,
+    'public System.Collections.Generic.IEnumerator<DataGridColumn> GetEnumerator() { return _l.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10,
+    'public class BoundColumn : DataGridColumn'#10'{'#10,
+    'public override void __SetAttr(string name, string v) { switch (name.ToLower()) { case "datafield": DataField = v; return; case "dataformatstring": DataFormatString = v; return; case "readonly": ReadOnly = __P.Bool(v); return; } base.__SetA',
+    'ttr(name, v); }'#10'public static readonly string thisExpr = "!";'#10'public virtual string DataField { get; set; }'#10'public virtual string DataFormatString { get; set; }'#10'public virtual bool ReadOnly { get; set; }'#10,
+    'internal override void __Bind(TableCell cell, object dataItem)'#10'{'#10'object v = DataField == thisExpr ? dataItem : __Data.Value(dataItem, DataField);'#10'string s = __Data.Format(v, DataFormatString);'#10,
+    'cell.Text = s == "" ? "&nbsp;" : HttpUtility.HtmlEncode(s);'#10'}'#10'}'#10'public class HyperLinkColumn : DataGridColumn'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10,
+    'case "datatextfield": DataTextField = v; return;'#10'case "datatextformatstring": DataTextFormatString = v; return;'#10'case "datanavigateurlfield": DataNavigateUrlField = v; return;'#10,
+    'case "datanavigateurlformatstring": DataNavigateUrlFormatString = v; return;'#10'case "navigateurl": NavigateUrl = v; return;'#10'case "text": Text = v; return;'#10'case "target": Target = v; return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10,
+    'public virtual string DataTextField { get; set; }'#10'public virtual string DataTextFormatString { get; set; }'#10'public virtual string DataNavigateUrlField { get; set; }'#10'public virtual string DataNavigateUrlFormatString { get; set; }'#10,
+    'public virtual string NavigateUrl { get; set; }'#10'public virtual string Text { get; set; }'#10'public virtual string Target { get; set; }'#10'internal override void __Bind(TableCell cell, object dataItem)'#10'{'#10'HyperLink h = new HyperLink();'#10,
+    'h.Text = string.IsNullOrEmpty(DataTextField) ? (Text == null ? "" : Text) : __Data.Format(__Data.Value(dataItem, DataTextField), DataTextFormatString);'#10,
+    'h.NavigateUrl = string.IsNullOrEmpty(DataNavigateUrlField) ? (NavigateUrl == null ? "" : NavigateUrl) : __Data.Format(__Data.Value(dataItem, DataNavigateUrlField), DataNavigateUrlFormatString);'#10'if (Target != null) h.Target = Target;'#10,
+    'cell.Controls.Add(h);'#10'}'#10'}'#10'public class ButtonColumn : DataGridColumn'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "buttontype": ButtonType = Enum.Parse<ButtonColumnType>(v, true); return;'#10,
+    'case "commandname": CommandName = v; return;'#10'case "text": Text = v; return;'#10'case "datatextfield": DataTextField = v; return;'#10'case "datatextformatstring": DataTextFormatString = v; return;'#10,
+    'case "causesvalidation": CausesValidation = __P.Bool(v); return;'#10'case "validationgroup": ValidationGroup = v; return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10'public virtual ButtonColumnType ButtonType { get; set; }'#10,
+    'public virtual string CommandName { get; set; }'#10'public virtual string Text { get; set; }'#10'public virtual string DataTextField { get; set; }'#10'public virtual string DataTextFormatString { get; set; }'#10,
+    'public virtual bool CausesValidation { get; set; }'#10'public virtual string ValidationGroup { get; set; }'#10'internal override void __Bind(TableCell cell, object dataItem)'#10'{'#10,
+    'string tx = string.IsNullOrEmpty(DataTextField) ? (Text == null ? "" : Text) : __Data.Format(__Data.Value(dataItem, DataTextField), DataTextFormatString);'#10,
+    'if (ButtonType == ButtonColumnType.PushButton) { Button b = new Button(); b.Text = tx; b.CommandName = CommandName; b.CausesValidation = CausesValidation; cell.Controls.Add(b); }'#10,
+    'else { LinkButton b = new LinkButton(); b.Text = tx; b.CommandName = CommandName; b.CausesValidation = CausesValidation; cell.Controls.Add(b); }'#10'}'#10'}'#10'public class EditCommandColumn : DataGridColumn'#10'{'#10,
+    'public override void __SetAttr(string name, string v) { switch (name.ToLower()) { case "buttontype": ButtonType = Enum.Parse<ButtonColumnType>(v, true); return; case "edittext": EditText = v; return; case "updatetext": UpdateText = v; retur',
+    'n; case "canceltext": CancelText = v; return; } base.__SetAttr(name, v); }'#10'public virtual ButtonColumnType ButtonType { get; set; }'#10'public virtual string EditText { get; set; }'#10'public virtual string UpdateText { get; set; }'#10,
+    'public virtual string CancelText { get; set; }'#10,
+    'internal override void __Bind(TableCell cell, object dataItem) { LinkButton b = new LinkButton(); b.Text = EditText == null ? "Modifier" : EditText; b.CommandName = DataGrid.EditCommandName; cell.Controls.Add(b); }'#10'}'#10,
+    'public class TemplateColumn : DataGridColumn'#10'{'#10,
+    'public override void __SetTemplate(string name, ITemplate t) { switch (name.ToLower()) { case "itemtemplate": ItemTemplate = t; return; case "headertemplate": HeaderTemplate = t; return; case "footertemplate": FooterTemplate = t; return; ca',
+    'se "edititemtemplate": EditItemTemplate = t; return; } base.__SetTemplate(name, t); }'#10'public virtual ITemplate ItemTemplate { get; set; }'#10'public virtual ITemplate HeaderTemplate { get; set; }'#10,
+    'public virtual ITemplate FooterTemplate { get; set; }'#10'public virtual ITemplate EditItemTemplate { get; set; }'#10'public override void InitializeCell(TableCell cell, int columnIndex, ListItemType itemType)'#10'{'#10,
+    'if (itemType == ListItemType.Header && HeaderTemplate != null) HeaderTemplate.InstantiateIn(cell);'#10'else if (itemType == ListItemType.Footer && FooterTemplate != null) FooterTemplate.InstantiateIn(cell);'#10,
+    'else base.InitializeCell(cell, columnIndex, itemType);'#10'}'#10'internal override void __Bind(TableCell cell, object dataItem) { if (ItemTemplate != null) ItemTemplate.InstantiateIn(cell); }'#10'}'#10,
+    'public class DataGridItem : TableRow, IDataItemContainer'#10'{'#10'int _index, _ds; ListItemType _type; object _data;'#10,
+    'public DataGridItem(int itemIndex, int dataSetIndex, ListItemType itemType) { _index = itemIndex; _ds = dataSetIndex; _type = itemType; }'#10'public virtual int ItemIndex { get { return _index; } }'#10,
+    'public virtual int DataSetIndex { get { return _ds; } }'#10'public virtual ListItemType ItemType { get { return _type; } }'#10'public virtual object DataItem { get { return _data; } set { _data = value; } }'#10,
+    'public int DataItemIndex { get { return _ds; } }'#10'public int DisplayIndex { get { return _index; } }'#10,
+    'protected override bool OnBubbleEvent(object source, EventArgs e) { CommandEventArgs c = e as CommandEventArgs; if (c == null) return false; RaiseBubbleEvent(this, new DataGridCommandEventArgs(this, source, c)); return true; }'#10'}'#10,
+    'public sealed class DataGridItemCollection : System.Collections.Generic.IEnumerable<DataGridItem>'#10'{'#10'internal System.Collections.Generic.List<DataGridItem> _l = new System.Collections.Generic.List<DataGridItem>();'#10,
+    'public int Count { get { return _l.Count; } }'#10'public DataGridItem this[int index] { get { return _l[index]; } }'#10'public System.Collections.Generic.IEnumerator<DataGridItem> GetEnumerator() { return _l.GetEnumerator(); }'#10,
+    'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10,
+    'public class DataGridItemEventArgs : EventArgs { DataGridItem _i; public DataGridItemEventArgs(DataGridItem item) { _i = item; } public DataGridItem Item { get { return _i; } } }'#10,
+    'public delegate void DataGridItemEventHandler(object sender, DataGridItemEventArgs e);'#10'public class DataGridCommandEventArgs : CommandEventArgs'#10'{'#10'DataGridItem _i; object _src;'#10,
+    'public DataGridCommandEventArgs(DataGridItem item, object commandSource, CommandEventArgs originalArgs) : base(originalArgs) { _i = item; _src = commandSource; }'#10'public DataGridItem Item { get { return _i; } }'#10,
+    'public object CommandSource { get { return _src; } }'#10'}'#10'public delegate void DataGridCommandEventHandler(object source, DataGridCommandEventArgs e);'#10'public class DataGridSortCommandEventArgs : EventArgs'#10'{'#10'string _s; object _src;'#10,
+    'public DataGridSortCommandEventArgs(object commandSource, DataGridCommandEventArgs dce) { _src = commandSource; _s = dce.CommandArgument == null ? "" : dce.CommandArgument.ToString(); }'#10'public string SortExpression { get { return _s; } }'#10,
+    'public object CommandSource { get { return _src; } }'#10'}'#10'public delegate void DataGridSortCommandEventHandler(object source, DataGridSortCommandEventArgs e);'#10'public class DataGridPageChangedEventArgs : EventArgs'#10'{'#10'int _n; object _src;'#10,
+    'public DataGridPageChangedEventArgs(object commandSource, int newPageIndex) { _src = commandSource; _n = newPageIndex; }'#10'public int NewPageIndex { get { return _n; } }'#10'public object CommandSource { get { return _src; } }'#10'}'#10,
+    'public delegate void DataGridPageChangedEventHandler(object source, DataGridPageChangedEventArgs e);'#10'public class DataKeyCollection : System.Collections.Generic.List<object> { public DataKeyCollection() { } }'#10,
+    'public class DataGrid : BaseDataBoundControl, INamingContainer'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "allowsorting": AllowSorting = __P.Bool(v); return;'#10,
+    'case "allowpaging": AllowPaging = __P.Bool(v); return;'#10'case "allowcustompaging": AllowCustomPaging = __P.Bool(v); return;'#10'case "pagesize": PageSize = int.Parse(v); return;'#10'case "currentpageindex": CurrentPageIndex = int.Parse(v); return;'#10,
+    'case "virtualitemcount": VirtualItemCount = int.Parse(v); return;'#10'case "autogeneratecolumns": AutoGenerateColumns = __P.Bool(v); return;'#10'case "showheader": ShowHeader = __P.Bool(v); return;'#10,
+    'case "showfooter": ShowFooter = __P.Bool(v); return;'#10'case "gridlines": GridLines = Enum.Parse<GridLines>(v, true); return;'#10'case "cellpadding": CellPadding = int.Parse(v); return;'#10'case "cellspacing": CellSpacing = int.Parse(v); return;'#10,
+    'case "horizontalalign": HorizontalAlign = Enum.Parse<HorizontalAlign>(v, true); return;'#10'case "caption": Caption = v; return;'#10'case "captionalign": CaptionAlign = Enum.Parse<TableCaptionAlign>(v, true); return;'#10,
+    'case "useaccessibleheader": UseAccessibleHeader = __P.Bool(v); return;'#10'case "datakeyfield": DataKeyField = v; return;'#10'case "edititemindex": EditItemIndex = int.Parse(v); return;'#10'case "selectedindex": SelectedIndex = int.Parse(v); return;'#10,
+    'case "backimageurl": BackImageUrl = v; return;'#10'case "datasourceid": DataSourceID = v; return;'#10'case "datamember": DataMember = v; return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10'public override object __Prop(string name)'#10'{'#10'switch (name.ToLower())'#10'{'#10,
+    'case "itemstyle": return ItemStyle;'#10'case "alternatingitemstyle": return AlternatingItemStyle;'#10'case "selecteditemstyle": return SelectedItemStyle;'#10'case "edititemstyle": return EditItemStyle;'#10'case "headerstyle": return HeaderStyle;'#10,
+    'case "footerstyle": return FooterStyle;'#10'case "pagerstyle": return PagerStyle;'#10'}'#10'return base.__Prop(name);'#10'}'#10,
+    'public override void __AddItem(string name, object item) { DataGridColumn c = item as DataGridColumn; if (c != null && name.ToLower() == "columns") { Columns.Add(c); return; } base.__AddItem(name, item); }'#10,
+    'public override void __AddText(string text) { }'#10,
+    'public const string SortCommandName = "Sort", SelectCommandName = "Select", EditCommandName = "Edit", UpdateCommandName = "Update", CancelCommandName = "Cancel", DeleteCommandName = "Delete", PageCommandName = "Page", NextPageCommandArgumen',
+    't = "Next", PrevPageCommandArgument = "Prev";'#10'DataGridColumnCollection _cols; DataGridItemCollection _items = new DataGridItemCollection(); DataKeyCollection _keys = new DataKeyCollection();'#10,
+    'TableItemStyle _item = new TableItemStyle(), _alt = new TableItemStyle(), _sel = new TableItemStyle(), _edit = new TableItemStyle(), _head = new TableItemStyle(), _foot = new TableItemStyle();'#10,
+    'DataGridPagerStyle _pager = new DataGridPagerStyle();'#10'int _sel_i = -1; int _rowCount;'#10,
+    'public DataGrid() : base("table") { _cols = new DataGridColumnCollection(this); AutoGenerateColumns = true; ShowHeader = true; PageSize = 10; EditItemIndex = -1; CellPadding = -1; CellSpacing = 0; GridLines = GridLines.Both; }'#10,
+    'public virtual DataGridColumnCollection Columns { get { return _cols; } }'#10'public virtual DataGridItemCollection Items { get { return _items; } }'#10'public DataKeyCollection DataKeys { get { return _keys; } }'#10,
+    'public virtual string DataKeyField { get; set; }'#10'public virtual bool AutoGenerateColumns { get; set; }'#10'public virtual bool AllowSorting { get; set; }'#10'public virtual bool AllowPaging { get; set; }'#10,
+    'public virtual bool AllowCustomPaging { get; set; }'#10'public virtual int PageSize { get; set; }'#10'public int CurrentPageIndex { get; set; }'#10,
+    'public int PageCount { get { return PageSize <= 0 ? 1 : Math.Max(1, (_rowCount + PageSize - 1) / PageSize); } }'#10'public virtual int VirtualItemCount { get; set; }'#10'public virtual bool ShowHeader { get; set; }'#10,
+    'public virtual bool ShowFooter { get; set; }'#10'public virtual int EditItemIndex { get; set; }'#10'public virtual int SelectedIndex { get { return _sel_i; } set { _sel_i = value; } }'#10,
+    'public virtual DataGridItem SelectedItem { get { return _sel_i >= 0 && _sel_i < _items.Count ? _items[_sel_i] : null; } }'#10'public virtual int CellPadding { get; set; }'#10'public virtual int CellSpacing { get; set; }'#10,
+    'public virtual GridLines GridLines { get; set; }'#10'public virtual HorizontalAlign HorizontalAlign { get; set; }'#10'public virtual string Caption { get; set; }'#10'public virtual TableCaptionAlign CaptionAlign { get; set; }'#10,
+    'public virtual bool UseAccessibleHeader { get; set; }'#10'public virtual string BackImageUrl { get; set; }'#10'public virtual TableItemStyle ItemStyle { get { return _item; } }'#10,
+    'public virtual TableItemStyle AlternatingItemStyle { get { return _alt; } }'#10'public virtual TableItemStyle SelectedItemStyle { get { return _sel; } }'#10'public virtual TableItemStyle EditItemStyle { get { return _edit; } }'#10,
+    'public virtual TableItemStyle HeaderStyle { get { return _head; } }'#10'public virtual TableItemStyle FooterStyle { get { return _foot; } }'#10'public virtual DataGridPagerStyle PagerStyle { get { return _pager; } }'#10,
+    'public event DataGridItemEventHandler ItemCreated;'#10'public event DataGridItemEventHandler ItemDataBound;'#10'public event DataGridCommandEventHandler ItemCommand;'#10'public event DataGridCommandEventHandler EditCommand;'#10,
+    'public event DataGridCommandEventHandler UpdateCommand;'#10'public event DataGridCommandEventHandler CancelCommand;'#10'public event DataGridCommandEventHandler DeleteCommand;'#10'public event DataGridSortCommandEventHandler SortCommand;'#10,
+    'public event DataGridPageChangedEventHandler PageIndexChanged;'#10'public event EventHandler SelectedIndexChanged;'#10'protected virtual void OnItemCreated(DataGridItemEventArgs e) { if (ItemCreated != null) ItemCreated(this, e); }'#10,
+    'protected virtual void OnItemDataBound(DataGridItemEventArgs e) { if (ItemDataBound != null) ItemDataBound(this, e); }'#10'protected virtual void OnItemCommand(DataGridCommandEventArgs e) { if (ItemCommand != null) ItemCommand(this, e); }'#10,
+    'protected virtual void OnSortCommand(DataGridSortCommandEventArgs e) { if (SortCommand != null) SortCommand(this, e); }'#10,
+    'protected virtual void OnPageIndexChanged(DataGridPageChangedEventArgs e) { if (PageIndexChanged != null) PageIndexChanged(this, e); }'#10'protected override bool OnBubbleEvent(object source, EventArgs e)'#10'{'#10,
+    'DataGridCommandEventArgs c = e as DataGridCommandEventArgs;'#10'if (c == null) return false;'#10'OnItemCommand(c);'#10'string n = c.CommandName;'#10'if (n == SortCommandName) OnSortCommand(new DataGridSortCommandEventArgs(c.CommandSource, c));'#10,
+    'else if (n == SelectCommandName) { SelectedIndex = c.Item.ItemIndex; if (SelectedIndexChanged != null) SelectedIndexChanged(this, EventArgs.Empty); }'#10'else if (n == EditCommandName) { if (EditCommand != null) EditCommand(this, c); }'#10,
+    'else if (n == UpdateCommandName) { if (UpdateCommand != null) UpdateCommand(this, c); }'#10'else if (n == CancelCommandName) { if (CancelCommand != null) CancelCommand(this, c); }'#10,
+    'else if (n == DeleteCommandName) { if (DeleteCommand != null) DeleteCommand(this, c); }'#10,
+    'else if (n == PageCommandName) { int p = CurrentPageIndex; string a = c.CommandArgument == null ? "" : c.CommandArgument.ToString(); if (a == NextPageCommandArgument) p++; else if (a == PrevPageCommandArgument) p--; else p = int.Parse(a) - ',
+    '1; OnPageIndexChanged(new DataGridPageChangedEventArgs(c.CommandSource, p)); }'#10'return true;'#10'}'#10'public override void DataBind()'#10'{'#10'OnDataBinding(EventArgs.Empty);'#10'Controls.Clear(); _items._l.Clear(); _keys.Clear();'#10,
+    'System.Collections.Generic.List<object> rows = new System.Collections.Generic.List<object>();'#10'foreach (object o in __Data.Items(DataSource, DataMember)) rows.Add(o);'#10'_rowCount = rows.Count;'#10,
+    'if (AutoGenerateColumns && _cols.Count == 0 && rows.Count > 0)'#10'{'#10'System.Data.DataRowView v = rows[0] as System.Data.DataRowView;'#10,
+    'if (v != null) for (int i = 0; i < v.Row.Table.Columns.Count; i++) { BoundColumn b = new BoundColumn(); b.DataField = v.Row.Table.Columns[i].ColumnName; b.HeaderText = b.DataField; b.SortExpression = b.DataField; _cols.Add(b); }'#10,
+    'else { BoundColumn b = new BoundColumn(); b.DataField = BoundColumn.thisExpr; b.HeaderText = "Item"; _cols.Add(b); }'#10'}'#10'if (ShowHeader) Controls.Add(Row(-1, -1, ListItemType.Header, null));'#10'int first = 0, last = rows.Count;'#10,
+    'if (AllowPaging && PageSize > 0) { if (CurrentPageIndex >= PageCount) CurrentPageIndex = PageCount - 1; first = CurrentPageIndex * PageSize; last = Math.Min(rows.Count, first + PageSize); }'#10'for (int r = first; r < last; r++)'#10'{'#10,
+    'int k = r - first;'#10'ListItemType t = k == EditItemIndex ? ListItemType.EditItem : (k == _sel_i ? ListItemType.SelectedItem : (k % 2 == 1 ? ListItemType.AlternatingItem : ListItemType.Item));'#10'DataGridItem it = Row(k, r, t, rows[r]);'#10,
+    '_items._l.Add(it);'#10'if (!string.IsNullOrEmpty(DataKeyField)) _keys.Add(__Data.Value(rows[r], DataKeyField));'#10'Controls.Add(it);'#10'it.DataBind();'#10'OnItemDataBound(new DataGridItemEventArgs(it));'#10'}'#10,
+    'if (ShowFooter) Controls.Add(Row(-1, -1, ListItemType.Footer, null));'#10'OnDataBound(EventArgs.Empty);'#10'}'#10'DataGridItem Row(int index, int dsIndex, ListItemType t, object data)'#10'{'#10'DataGridItem it = new DataGridItem(index, dsIndex, t);'#10,
+    'it.DataItem = data;'#10'for (int c = 0; c < _cols.Count; c++)'#10'{'#10'TableCell cell = t == ListItemType.Header && UseAccessibleHeader ? new TableHeaderCell() : new TableCell();'#10'DataGridColumn col = _cols[c];'#10'col.InitializeCell(cell, c, t);'#10,
+    'if (data != null) col.__Bind(cell, data);'#10'if (!col.Visible) cell.Visible = false;'#10'TableItemStyle s = t == ListItemType.Header ? col.HeaderStyle : (t == ListItemType.Footer ? col.FooterStyle : col.ItemStyle);'#10,
+    'cell.HorizontalAlign = s.HorizontalAlign;'#10'if (!string.IsNullOrEmpty(s.CssClass)) cell.CssClass = s.CssClass;'#10'it.Cells.Add(cell);'#10'}'#10'OnItemCreated(new DataGridItemEventArgs(it));'#10'return it;'#10'}'#10'TableItemStyle StyleOf(ListItemType t)'#10'{'#10,
+    'switch (t)'#10'{'#10'case ListItemType.Header: return _head;'#10'case ListItemType.Footer: return _foot;'#10'case ListItemType.AlternatingItem: return _alt.IsEmpty ? _item : _alt;'#10'case ListItemType.SelectedItem: return _sel.IsEmpty ? _item : _sel;'#10,
+    'case ListItemType.EditItem: return _edit.IsEmpty ? _item : _edit;'#10'}'#10'return _item;'#10'}'#10'protected override void AddAttributesToRender(HtmlTextWriter writer)'#10'{'#10'base.AddAttributesToRender(writer);'#10,
+    'if (CellPadding >= 0) writer.AddAttribute("cellpadding", CellPadding.ToString());'#10'writer.AddAttribute("cellspacing", CellSpacing.ToString());'#10,
+    'if (GridLines == GridLines.Both) writer.AddAttribute("rules", "all"); else if (GridLines == GridLines.Horizontal) writer.AddAttribute("rules", "rows"); else if (GridLines == GridLines.Vertical) writer.AddAttribute("rules", "cols");'#10,
+    'writer.AddAttribute("border", GridLines == GridLines.None ? "0" : "1");'#10'}'#10'protected internal override void RenderContents(HtmlTextWriter writer)'#10'{'#10'if (!string.IsNullOrEmpty(Caption)) writer.Write("<caption>" + Caption + "</caption>");'#10,
+    'for (int i = 0; i < Controls.Count; i++)'#10'{'#10'DataGridItem it = Controls[i] as DataGridItem;'#10,
+    'if (it != null) { TableItemStyle s = StyleOf(it.ItemType); if (!string.IsNullOrEmpty(s.CssClass) && string.IsNullOrEmpty(it.CssClass)) it.CssClass = s.CssClass; }'#10'Controls[i].RenderControl(writer);'#10'}'#10'}'#10'}'#10,
+    'public abstract class DataControlField : System.Web.UI.__IParsed'#10'{'#10'public virtual void __SetAttr(string name, string v)'#10'{'#10'string n = name.ToLower();'#10'int k = n.IndexOf(''-'');'#10,
+    'if (k > 0) { object o = __Prop(n.Substring(0, k)); if (o == null) throw new HttpException(GetType().Name + " : la propri\u00e9t\u00e9 ''" + name.Substring(0, k) + "'' n''existe pas."); __P.A(o, name.Substring(k + 1), v); return; }'#10'switch (n)'#10,
+    '{'#10'case "headertext": HeaderText = v; return;'#10'case "footertext": FooterText = v; return;'#10'case "headerimageurl": HeaderImageUrl = v; return;'#10'case "sortexpression": SortExpression = v; return;'#10'case "visible": Visible = __P.Bool(v); return;'#10,
+    'case "showheader": ShowHeader = __P.Bool(v); return;'#10'case "insertvisible": InsertVisible = __P.Bool(v); return;'#10'case "accessibleheadertext": AccessibleHeaderText = v; return;'#10'}'#10,
+    'throw new HttpException("Le type ''" + GetType().Name + "'' n''a pas de propri\u00e9t\u00e9 publique nomm\u00e9e ''" + name + "''.");'#10'}'#10,
+    'public virtual object __Prop(string name) { switch (name.ToLower()) { case "itemstyle": return ItemStyle; case "headerstyle": return HeaderStyle; case "footerstyle": return FooterStyle; case "controlstyle": return ControlStyle; } return nul',
+    'l; }'#10'public virtual void __AddItem(string name, object item) { throw new HttpException("''" + GetType().Name + "'' n''accepte pas d''\u00e9l\u00e9ment."); }'#10,
+    'public virtual void __SetTemplate(string name, ITemplate template) { throw new HttpException("''" + GetType().Name + "'' n''a pas de mod\u00e8le ''" + name + "''."); }'#10'public void __AddText(string text) { }'#10,
+    'TableItemStyle _hs = new TableItemStyle(), _is = new TableItemStyle(), _fs = new TableItemStyle();'#10'internal GridView _owner;'#10'protected DataControlField() { Visible = true; HeaderText = ""; FooterText = ""; ShowHeader = true; }'#10,
+    'public virtual string HeaderText { get; set; }'#10'public virtual string FooterText { get; set; }'#10'public virtual string HeaderImageUrl { get; set; }'#10'public virtual string SortExpression { get; set; }'#10'public bool Visible { get; set; }'#10,
+    'public virtual bool ShowHeader { get; set; }'#10'public virtual bool InsertVisible { get; set; }'#10'public string AccessibleHeaderText { get; set; }'#10'public TableItemStyle HeaderStyle { get { return _hs; } }'#10,
+    'public TableItemStyle ItemStyle { get { return _is; } }'#10'public TableItemStyle FooterStyle { get { return _fs; } }'#10'public TableItemStyle ControlStyle { get { return _is; } }'#10,
+    'public virtual void InitializeCell(DataControlFieldCell cell, DataControlCellType cellType, DataControlRowState rowState, int rowIndex)'#10'{'#10'if (cellType == DataControlCellType.Header)'#10'{'#10,
+    'if (_owner != null && _owner.AllowSorting && !string.IsNullOrEmpty(SortExpression)) { LinkButton b = new LinkButton(); b.Text = HeaderText; b.CommandName = "Sort"; b.CommandArgument = SortExpression; b.CausesValidation = false; cell.Control',
+    's.Add(b); }'#10'else cell.Text = HeaderText == "" ? "&nbsp;" : HeaderText;'#10'}'#10'else if (cellType == DataControlCellType.Footer) cell.Text = FooterText == "" ? "&nbsp;" : FooterText;'#10'}'#10,
+    'internal virtual void __Bind(DataControlFieldCell cell, object dataItem, DataControlRowState state) { }'#10'internal virtual void __Extract(DataControlFieldCell cell, System.Collections.Specialized.NameValueCollection values) { }'#10'}'#10,
+    'public enum DataControlCellType { Header = 0, Footer = 1, DataCell = 2 }'#10'public sealed class DataControlFieldCollection : System.Collections.Generic.IEnumerable<DataControlField>'#10'{'#10,
+    'System.Collections.Generic.List<DataControlField> _l = new System.Collections.Generic.List<DataControlField>();'#10'internal GridView _owner;'#10'public int Count { get { return _l.Count; } }'#10,
+    'public DataControlField this[int index] { get { return _l[index]; } }'#10'public void Add(DataControlField field) { field._owner = _owner; _l.Add(field); }'#10,
+    'public void Insert(int index, DataControlField field) { field._owner = _owner; _l.Insert(index, field); }'#10'public void Remove(DataControlField field) { _l.Remove(field); }'#10'public void RemoveAt(int index) { _l.RemoveAt(index); }'#10,
+    'public void Clear() { _l.Clear(); }'#10'public bool Contains(DataControlField field) { return _l.Contains(field); }'#10'public int IndexOf(DataControlField field) { return _l.IndexOf(field); }'#10,
+    'public System.Collections.Generic.IEnumerator<DataControlField> GetEnumerator() { return _l.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10,
+    'public class BoundField : DataControlField'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "datafield": DataField = v; return;'#10'case "dataformatstring": DataFormatString = v; return;'#10,
+    'case "readonly": ReadOnly = __P.Bool(v); return;'#10'case "htmlencode": HtmlEncode = __P.Bool(v); return;'#10'case "nulldisplaytext": NullDisplayText = v; return;'#10'case "convertemptystringtonull": ConvertEmptyStringToNull = __P.Bool(v); return;'#10,
+    'case "applyformatineditmode": ApplyFormatInEditMode = __P.Bool(v); return;'#10'case "text": { CheckBoxField c = this as CheckBoxField; if (c != null) { c.Text = v; return; } break; }'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10,
+    'public BoundField() { HtmlEncode = true; }'#10'public virtual string DataField { get; set; }'#10'public virtual string DataFormatString { get; set; }'#10'public virtual bool ReadOnly { get; set; }'#10'public virtual bool HtmlEncode { get; set; }'#10,
+    'public virtual string NullDisplayText { get; set; }'#10'public virtual bool ConvertEmptyStringToNull { get; set; }'#10'public virtual bool ApplyFormatInEditMode { get; set; }'#10,
+    'internal override void __Bind(DataControlFieldCell cell, object dataItem, DataControlRowState state)'#10'{'#10'object v = __Data.Value(dataItem, DataField);'#10'string s = __Data.Format(v, DataFormatString);'#10,
+    'if (s == "" && NullDisplayText != null) s = NullDisplayText;'#10'if ((state & DataControlRowState.Edit) != 0 && !ReadOnly) { TextBox t = new TextBox(); t.Text = s; cell.Controls.Add(t); return; }'#10,
+    'cell.Text = s == "" ? "&nbsp;" : (HtmlEncode ? HttpUtility.HtmlEncode(s) : s);'#10'}'#10'internal override void __Extract(DataControlFieldCell cell, System.Collections.Specialized.NameValueCollection values)'#10'{'#10,
+    'if (string.IsNullOrEmpty(DataField)) return;'#10'if (cell.HasControls() && cell.Controls[0] is TextBox) values[DataField] = ((TextBox)cell.Controls[0]).Text; else values[DataField] = HttpUtility.HtmlDecode(cell.Text);'#10'}'#10'}'#10,
+    'public class CheckBoxField : BoundField'#10'{'#10'public virtual string Text { get; set; }'#10'internal override void __Bind(DataControlFieldCell cell, object dataItem, DataControlRowState state)'#10'{'#10,
+    'CheckBox c = new CheckBox(); object v = __Data.Value(dataItem, DataField);'#10'c.Checked = v is bool ? (bool)v : (v != null && !(v is DBNull) && v.ToString() != "0" && v.ToString().ToLower() != "false");'#10,
+    'c.Enabled = (state & DataControlRowState.Edit) != 0;'#10'if (Text != null) c.Text = Text;'#10'cell.Controls.Add(c);'#10'}'#10'}'#10'public class HyperLinkField : DataControlField'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10,
+    'switch (name.ToLower())'#10'{'#10'case "datatextfield": DataTextField = v; return;'#10'case "datatextformatstring": DataTextFormatString = v; return;'#10,
+    'case "datanavigateurlfields": { string[] a = v.Split('',''); for (int i = 0; i < a.Length; i++) a[i] = a[i].Trim(); DataNavigateUrlFields = a; return; }'#10'case "datanavigateurlformatstring": DataNavigateUrlFormatString = v; return;'#10,
+    'case "navigateurl": NavigateUrl = v; return;'#10'case "text": Text = v; return;'#10'case "target": Target = v; return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10'public virtual string DataTextField { get; set; }'#10,
+    'public virtual string DataTextFormatString { get; set; }'#10'public virtual string[] DataNavigateUrlFields { get; set; }'#10'public virtual string DataNavigateUrlFormatString { get; set; }'#10'public virtual string NavigateUrl { get; set; }'#10,
+    'public virtual string Text { get; set; }'#10'public virtual string Target { get; set; }'#10'internal override void __Bind(DataControlFieldCell cell, object dataItem, DataControlRowState state)'#10'{'#10'HyperLink h = new HyperLink();'#10,
+    'h.Text = string.IsNullOrEmpty(DataTextField) ? (Text == null ? "" : Text) : __Data.Format(__Data.Value(dataItem, DataTextField), DataTextFormatString);'#10'if (DataNavigateUrlFields != null && DataNavigateUrlFields.Length > 0)'#10'{'#10,
+    'object[] a = new object[DataNavigateUrlFields.Length];'#10'for (int i = 0; i < a.Length; i++) a[i] = __Data.Value(dataItem, DataNavigateUrlFields[i].Trim());'#10,
+    'h.NavigateUrl = string.IsNullOrEmpty(DataNavigateUrlFormatString) ? __Data.Format(a[0], null) : string.Format(DataNavigateUrlFormatString, a);'#10'}'#10'else h.NavigateUrl = NavigateUrl == null ? "" : NavigateUrl;'#10,
+    'if (Target != null) h.Target = Target;'#10'cell.Controls.Add(h);'#10'}'#10'}'#10'public abstract class ButtonFieldBase : DataControlField'#10'{'#10,
+    'public override void __SetAttr(string name, string v) { switch (name.ToLower()) { case "buttontype": ButtonType = Enum.Parse<ButtonType>(v, true); return; case "causesvalidation": CausesValidation = __P.Bool(v); return; case "validationgrou',
+    'p": ValidationGroup = v; return; } base.__SetAttr(name, v); }'#10'public virtual ButtonType ButtonType { get; set; }'#10'public virtual bool CausesValidation { get; set; }'#10'public virtual string ValidationGroup { get; set; }'#10,
+    'internal Control __Btn(string text, string cmd, string arg)'#10'{'#10'if (ButtonType == ButtonType.Button) { Button b = new Button(); b.Text = text; b.CommandName = cmd; b.CommandArgument = arg; b.CausesValidation = CausesValidation; return b; }'#10,
+    'if (ButtonType == ButtonType.Image) { ImageButton b = new ImageButton(); b.Text = text; b.CommandName = cmd; b.CommandArgument = arg; return b; }'#10,
+    'LinkButton l = new LinkButton(); l.Text = text; l.CommandName = cmd; l.CommandArgument = arg; l.CausesValidation = CausesValidation; return l;'#10'}'#10'}'#10'public class ButtonField : ButtonFieldBase'#10'{'#10,
+    'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "commandname": CommandName = v; return;'#10'case "text": Text = v; return;'#10'case "datatextfield": DataTextField = v; return;'#10,
+    'case "datatextformatstring": DataTextFormatString = v; return;'#10'case "imageurl": ImageUrl = v; return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10'public virtual string CommandName { get; set; }'#10'public virtual string Text { get; set; }'#10,
+    'public virtual string DataTextField { get; set; }'#10'public virtual string DataTextFormatString { get; set; }'#10'public virtual string ImageUrl { get; set; }'#10,
+    'internal override void __Bind(DataControlFieldCell cell, object dataItem, DataControlRowState state)'#10'{'#10,
+    'string tx = string.IsNullOrEmpty(DataTextField) ? (Text == null ? "" : Text) : __Data.Format(__Data.Value(dataItem, DataTextField), DataTextFormatString);'#10'cell.Controls.Add(__Btn(tx, CommandName, "__row"));'#10'}'#10'}'#10,
+    'public class CommandField : ButtonFieldBase'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "showselectbutton": ShowSelectButton = __P.Bool(v); return;'#10,
+    'case "showeditbutton": ShowEditButton = __P.Bool(v); return;'#10'case "showdeletebutton": ShowDeleteButton = __P.Bool(v); return;'#10'case "showinsertbutton": ShowInsertButton = __P.Bool(v); return;'#10,
+    'case "showcancelbutton": ShowCancelButton = __P.Bool(v); return;'#10'case "selecttext": SelectText = v; return;'#10'case "edittext": EditText = v; return;'#10'case "deletetext": DeleteText = v; return;'#10'case "updatetext": UpdateText = v; return;'#10,
+    'case "canceltext": CancelText = v; return;'#10'case "inserttext": InsertText = v; return;'#10'case "newtext": NewText = v; return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10,
+    'public CommandField() { SelectText = "S\u00e9lectionner"; EditText = "Modifier"; DeleteText = "Supprimer"; UpdateText = "Mettre \u00e0 jour"; CancelText = "Annuler"; InsertText = "Ins\u00e9rer"; NewText = "Nouveau"; }'#10,
+    'public virtual bool ShowSelectButton { get; set; }'#10'public virtual bool ShowEditButton { get; set; }'#10'public virtual bool ShowDeleteButton { get; set; }'#10'public virtual bool ShowInsertButton { get; set; }'#10,
+    'public virtual bool ShowCancelButton { get; set; }'#10'public virtual string SelectText { get; set; }'#10'public virtual string EditText { get; set; }'#10'public virtual string DeleteText { get; set; }'#10'public virtual string UpdateText { get; set; }'#10,
+    'public virtual string CancelText { get; set; }'#10'public virtual string InsertText { get; set; }'#10'public virtual string NewText { get; set; }'#10'internal override void __Bind(DataControlFieldCell cell, object dataItem, DataControlRowState state)'#10,
+    '{'#10'if ((state & DataControlRowState.Edit) != 0) { cell.Controls.Add(__Btn(UpdateText, "Update", "__row")); cell.Controls.Add(new LiteralControl(" ")); cell.Controls.Add(__Btn(CancelText, "Cancel", "__row")); return; }'#10'bool sp = false;'#10,
+    'if (ShowSelectButton) { cell.Controls.Add(__Btn(SelectText, "Select", "__row")); sp = true; }'#10'if (ShowEditButton) { if (sp) cell.Controls.Add(new LiteralControl(" ")); cell.Controls.Add(__Btn(EditText, "Edit", "__row")); sp = true; }'#10,
+    'if (ShowDeleteButton) { if (sp) cell.Controls.Add(new LiteralControl(" ")); cell.Controls.Add(__Btn(DeleteText, "Delete", "__row")); }'#10'}'#10'}'#10'public class TemplateField : DataControlField'#10'{'#10,
+    'public override void __SetTemplate(string name, ITemplate t)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "itemtemplate": ItemTemplate = t; return;'#10'case "alternatingitemtemplate": AlternatingItemTemplate = t; return;'#10,
+    'case "edititemtemplate": EditItemTemplate = t; return;'#10'case "headertemplate": HeaderTemplate = t; return;'#10'case "footertemplate": FooterTemplate = t; return;'#10'case "insertitemtemplate": InsertItemTemplate = t; return;'#10'}'#10,
+    'base.__SetTemplate(name, t);'#10'}'#10'public virtual ITemplate ItemTemplate { get; set; }'#10'public virtual ITemplate AlternatingItemTemplate { get; set; }'#10'public virtual ITemplate EditItemTemplate { get; set; }'#10,
+    'public virtual ITemplate HeaderTemplate { get; set; }'#10'public virtual ITemplate FooterTemplate { get; set; }'#10'public virtual ITemplate InsertItemTemplate { get; set; }'#10,
+    'public override void InitializeCell(DataControlFieldCell cell, DataControlCellType cellType, DataControlRowState rowState, int rowIndex)'#10'{'#10,
+    'if (cellType == DataControlCellType.Header && HeaderTemplate != null) HeaderTemplate.InstantiateIn(cell);'#10'else if (cellType == DataControlCellType.Footer && FooterTemplate != null) FooterTemplate.InstantiateIn(cell);'#10,
+    'else base.InitializeCell(cell, cellType, rowState, rowIndex);'#10'}'#10'internal override void __Bind(DataControlFieldCell cell, object dataItem, DataControlRowState state)'#10'{'#10,
+    'ITemplate t = (state & DataControlRowState.Edit) != 0 && EditItemTemplate != null ? EditItemTemplate : ((state & DataControlRowState.Alternate) != 0 && AlternatingItemTemplate != null ? AlternatingItemTemplate : ItemTemplate);'#10,
+    'if (t != null) t.InstantiateIn(cell);'#10'}'#10'}'#10'public class GridViewRow : TableRow, IDataItemContainer'#10'{'#10'int _ri, _di; DataControlRowType _t; DataControlRowState _s; object _data;'#10,
+    'public GridViewRow(int rowIndex, int dataItemIndex, DataControlRowType rowType, DataControlRowState rowState) { _ri = rowIndex; _di = dataItemIndex; _t = rowType; _s = rowState; }'#10'public virtual int RowIndex { get { return _ri; } }'#10,
+    'public virtual int DataItemIndex { get { return _di; } }'#10'public int DisplayIndex { get { return _ri; } }'#10'public virtual DataControlRowType RowType { get { return _t; } }'#10'public virtual DataControlRowState RowState { get { return _s; } }'#10,
+    'public virtual object DataItem { get { return _data; } set { _data = value; } }'#10'protected override bool OnBubbleEvent(object source, EventArgs e)'#10'{'#10'CommandEventArgs c = e as CommandEventArgs; if (c == null) return false;'#10,
+    'object arg = c.CommandArgument;'#10'if (arg != null && arg.ToString() == "__row") arg = _ri.ToString();'#10'RaiseBubbleEvent(this, new GridViewCommandEventArgs(this, source, new CommandEventArgs(c.CommandName, arg)));'#10'return true;'#10'}'#10'}'#10,
+    'public sealed class GridViewRowCollection : System.Collections.Generic.IEnumerable<GridViewRow>'#10'{'#10'internal System.Collections.Generic.List<GridViewRow> _l = new System.Collections.Generic.List<GridViewRow>();'#10,
+    'public int Count { get { return _l.Count; } }'#10'public GridViewRow this[int index] { get { return _l[index]; } }'#10'public System.Collections.Generic.IEnumerator<GridViewRow> GetEnumerator() { return _l.GetEnumerator(); }'#10,
+    'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10'public class DataKey'#10'{'#10'System.Collections.Specialized.NameValueCollection _n; object _v;'#10,
+    'public DataKey(object value) { _v = value; }'#10'public object Value { get { return _v; } }'#10'public object this[int index] { get { return index == 0 ? _v : null; } }'#10'public override string ToString() { return _v == null ? "" : _v.ToString(); }'#10,
+    '}'#10'public class DataKeyArray : System.Collections.Generic.List<DataKey> { public DataKeyArray() { } }'#10,
+    'public class GridViewRowEventArgs : EventArgs { GridViewRow _r; public GridViewRowEventArgs(GridViewRow row) { _r = row; } public GridViewRow Row { get { return _r; } } }'#10,
+    'public delegate void GridViewRowEventHandler(object sender, GridViewRowEventArgs e);'#10'public class GridViewCommandEventArgs : CommandEventArgs'#10'{'#10'GridViewRow _r; object _src;'#10,
+    'public GridViewCommandEventArgs(GridViewRow row, object commandSource, CommandEventArgs originalArgs) : base(originalArgs) { _r = row; _src = commandSource; }'#10,
+    'public GridViewCommandEventArgs(object commandSource, CommandEventArgs originalArgs) : base(originalArgs) { _src = commandSource; }'#10'public object CommandSource { get { return _src; } }'#10'public bool Handled { get; set; }'#10'}'#10,
+    'public delegate void GridViewCommandEventHandler(object sender, GridViewCommandEventArgs e);'#10'public class CancelEventArgs : EventArgs { public bool Cancel { get; set; } }'#10'public class GridViewSortEventArgs : CancelEventArgs'#10'{'#10,
+    'string _s; SortDirection _d;'#10'public GridViewSortEventArgs(string sortExpression, SortDirection sortDirection) { _s = sortExpression; _d = sortDirection; }'#10'public string SortExpression { get { return _s; } set { _s = value; } }'#10,
+    'public SortDirection SortDirection { get { return _d; } set { _d = value; } }'#10'}'#10'public delegate void GridViewSortEventHandler(object sender, GridViewSortEventArgs e);'#10,
+    'public class GridViewPageEventArgs : CancelEventArgs { int _n; public GridViewPageEventArgs(int newPageIndex) { _n = newPageIndex; } public int NewPageIndex { get { return _n; } set { _n = value; } } }'#10,
+    'public delegate void GridViewPageEventHandler(object sender, GridViewPageEventArgs e);'#10,
+    'public class GridViewEditEventArgs : CancelEventArgs { int _n; public GridViewEditEventArgs(int newEditIndex) { _n = newEditIndex; } public int NewEditIndex { get { return _n; } set { _n = value; } } }'#10,
+    'public delegate void GridViewEditEventHandler(object sender, GridViewEditEventArgs e);'#10'public class GridViewDeleteEventArgs : CancelEventArgs'#10'{'#10,
+    'int _r; System.Collections.Specialized.NameValueCollection _k = new System.Collections.Specialized.NameValueCollection(), _v = new System.Collections.Specialized.NameValueCollection();'#10,
+    'public GridViewDeleteEventArgs(int rowIndex) { _r = rowIndex; }'#10'public int RowIndex { get { return _r; } }'#10'public System.Collections.Specialized.NameValueCollection Keys { get { return _k; } }'#10,
+    'public System.Collections.Specialized.NameValueCollection Values { get { return _v; } }'#10'}'#10'public delegate void GridViewDeleteEventHandler(object sender, GridViewDeleteEventArgs e);'#10'public class GridViewUpdateEventArgs : CancelEventArgs'#10'{'#10,
+    'int _r; System.Collections.Specialized.NameValueCollection _k = new System.Collections.Specialized.NameValueCollection(), _o = new System.Collections.Specialized.NameValueCollection(), _n = new System.Collections.Specialized.NameValueCollec',
+    'tion();'#10'public GridViewUpdateEventArgs(int rowIndex) { _r = rowIndex; }'#10'public int RowIndex { get { return _r; } }'#10'public System.Collections.Specialized.NameValueCollection Keys { get { return _k; } }'#10,
+    'public System.Collections.Specialized.NameValueCollection OldValues { get { return _o; } }'#10'public System.Collections.Specialized.NameValueCollection NewValues { get { return _n; } }'#10'}'#10,
+    'public delegate void GridViewUpdateEventHandler(object sender, GridViewUpdateEventArgs e);'#10,
+    'public class GridViewCancelEditEventArgs : CancelEventArgs { int _r; public GridViewCancelEditEventArgs(int rowIndex) { _r = rowIndex; } public int RowIndex { get { return _r; } } }'#10,
+    'public delegate void GridViewCancelEditEventHandler(object sender, GridViewCancelEditEventArgs e);'#10,
+    'public class GridViewSelectEventArgs : CancelEventArgs { int _n; public GridViewSelectEventArgs(int newSelectedIndex) { _n = newSelectedIndex; } public int NewSelectedIndex { get { return _n; } set { _n = value; } } }'#10,
+    'public delegate void GridViewSelectEventHandler(object sender, GridViewSelectEventArgs e);'#10'public class GridView : BaseDataBoundControl, INamingContainer'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10,
+    'case "allowsorting": AllowSorting = __P.Bool(v); return;'#10'case "allowpaging": AllowPaging = __P.Bool(v); return;'#10'case "allowcustompaging": AllowCustomPaging = __P.Bool(v); return;'#10'case "pagesize": PageSize = int.Parse(v); return;'#10,
+    'case "pageindex": PageIndex = int.Parse(v); return;'#10'case "editindex": EditIndex = int.Parse(v); return;'#10'case "selectedindex": SelectedIndex = int.Parse(v); return;'#10'case "autogeneratecolumns": AutoGenerateColumns = __P.Bool(v); return;'#10,
+    'case "autogenerateselectbutton": AutoGenerateSelectButton = __P.Bool(v); return;'#10'case "autogenerateeditbutton": AutoGenerateEditButton = __P.Bool(v); return;'#10'case "autogeneratedeletebutton": AutoGenerateDeleteButton = __P.Bool(v); return;'#10,
+    'case "showheader": ShowHeader = __P.Bool(v); return;'#10'case "showfooter": ShowFooter = __P.Bool(v); return;'#10'case "showheaderwhenempty": ShowHeaderWhenEmpty = __P.Bool(v); return;'#10'case "emptydatatext": EmptyDataText = v; return;'#10,
+    'case "gridlines": GridLines = Enum.Parse<GridLines>(v, true); return;'#10'case "cellpadding": CellPadding = int.Parse(v); return;'#10'case "cellspacing": CellSpacing = int.Parse(v); return;'#10,
+    'case "horizontalalign": HorizontalAlign = Enum.Parse<HorizontalAlign>(v, true); return;'#10'case "caption": Caption = v; return;'#10'case "captionalign": CaptionAlign = Enum.Parse<TableCaptionAlign>(v, true); return;'#10,
+    'case "useaccessibleheader": UseAccessibleHeader = __P.Bool(v); return;'#10'case "datakeynames": { string[] a = v.Split('',''); for (int i = 0; i < a.Length; i++) a[i] = a[i].Trim(); DataKeyNames = a; return; }'#10,
+    'case "rowheadercolumn": RowHeaderColumn = v; return;'#10'case "datasourceid": DataSourceID = v; return;'#10'case "datamember": DataMember = v; return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10'public override object __Prop(string name)'#10'{'#10,
+    'switch (name.ToLower())'#10'{'#10'case "rowstyle": return RowStyle;'#10'case "alternatingrowstyle": return AlternatingRowStyle;'#10'case "selectedrowstyle": return SelectedRowStyle;'#10'case "editrowstyle": return EditRowStyle;'#10,
+    'case "headerstyle": return HeaderStyle;'#10'case "footerstyle": return FooterStyle;'#10'case "pagerstyle": return PagerStyle;'#10'case "emptydatarowstyle": return EmptyDataRowStyle;'#10'case "pagersettings": return PagerSettings;'#10'}'#10,
+    'return base.__Prop(name);'#10'}'#10'public override void __AddItem(string name, object item) { DataControlField c = item as DataControlField; if (c != null && name.ToLower() == "columns") { Columns.Add(c); return; } base.__AddItem(name, item); }'#10,
+    'public override void __SetTemplate(string name, ITemplate t) { if (name.ToLower() == "emptydatatemplate") { EmptyDataTemplate = t; return; } base.__SetTemplate(name, t); }'#10'public override void __AddText(string text) { }'#10,
+    'DataControlFieldCollection _cols = new DataControlFieldCollection(); GridViewRowCollection _rows = new GridViewRowCollection(); DataKeyArray _keys = new DataKeyArray();'#10,
+    'TableItemStyle _row = new TableItemStyle(), _alt = new TableItemStyle(), _sel = new TableItemStyle(), _edit = new TableItemStyle(), _head = new TableItemStyle(), _foot = new TableItemStyle(), _pagerStyle = new TableItemStyle(), _empty = new',
+    ' TableItemStyle();'#10'PagerSettings _pager = new PagerSettings();'#10'GridViewRow _headRow, _footRow; int _count; int _sel_i = -1;'#10,
+    'public GridView() : base("table") { _cols._owner = this; AutoGenerateColumns = true; ShowHeader = true; PageSize = 10; EditIndex = -1; CellPadding = -1; GridLines = GridLines.Both; }'#10,
+    'public virtual DataControlFieldCollection Columns { get { return _cols; } }'#10'public virtual GridViewRowCollection Rows { get { return _rows; } }'#10'public virtual DataKeyArray DataKeys { get { return _keys; } }'#10,
+    'public virtual string[] DataKeyNames { get; set; }'#10'public virtual bool AutoGenerateColumns { get; set; }'#10'public virtual bool AutoGenerateSelectButton { get; set; }'#10'public virtual bool AutoGenerateEditButton { get; set; }'#10,
+    'public virtual bool AutoGenerateDeleteButton { get; set; }'#10'public virtual bool AllowSorting { get; set; }'#10'public virtual bool AllowPaging { get; set; }'#10'public virtual bool AllowCustomPaging { get; set; }'#10,
+    'public virtual int PageSize { get; set; }'#10'public virtual int PageIndex { get; set; }'#10'public virtual int PageCount { get { return PageSize <= 0 ? 1 : Math.Max(1, (_count + PageSize - 1) / PageSize); } }'#10,
+    'public virtual int EditIndex { get; set; }'#10'public virtual int SelectedIndex { get { return _sel_i; } set { _sel_i = value; } }'#10,
+    'public virtual GridViewRow SelectedRow { get { return _sel_i >= 0 && _sel_i < _rows.Count ? _rows[_sel_i] : null; } }'#10'public object SelectedValue { get { return _sel_i >= 0 && _sel_i < _keys.Count ? _keys[_sel_i].Value : null; } }'#10,
+    'public virtual DataKey SelectedDataKey { get { return _sel_i >= 0 && _sel_i < _keys.Count ? _keys[_sel_i] : null; } }'#10'public virtual bool ShowHeader { get; set; }'#10'public virtual bool ShowFooter { get; set; }'#10,
+    'public virtual bool ShowHeaderWhenEmpty { get; set; }'#10'public virtual string EmptyDataText { get; set; }'#10'public virtual ITemplate EmptyDataTemplate { get; set; }'#10'public virtual int CellPadding { get; set; }'#10,
+    'public virtual int CellSpacing { get; set; }'#10'public virtual GridLines GridLines { get; set; }'#10'public virtual HorizontalAlign HorizontalAlign { get; set; }'#10'public virtual string Caption { get; set; }'#10,
+    'public virtual TableCaptionAlign CaptionAlign { get; set; }'#10'public virtual bool UseAccessibleHeader { get; set; }'#10'public virtual string SortExpression { get; set; }'#10'public virtual SortDirection SortDirection { get; set; }'#10,
+    'public virtual bool EnableSortingAndPagingCallbacks { get; set; }'#10'public virtual string RowHeaderColumn { get; set; }'#10'public virtual GridViewRow HeaderRow { get { return _headRow; } }'#10,
+    'public virtual GridViewRow FooterRow { get { return _footRow; } }'#10'public virtual PagerSettings PagerSettings { get { return _pager; } }'#10'public virtual TableItemStyle RowStyle { get { return _row; } }'#10,
+    'public virtual TableItemStyle AlternatingRowStyle { get { return _alt; } }'#10'public virtual TableItemStyle SelectedRowStyle { get { return _sel; } }'#10'public virtual TableItemStyle EditRowStyle { get { return _edit; } }'#10,
+    'public virtual TableItemStyle HeaderStyle { get { return _head; } }'#10'public virtual TableItemStyle FooterStyle { get { return _foot; } }'#10'public virtual TableItemStyle PagerStyle { get { return _pagerStyle; } }'#10,
+    'public virtual TableItemStyle EmptyDataRowStyle { get { return _empty; } }'#10'public event GridViewRowEventHandler RowCreated;'#10'public event GridViewRowEventHandler RowDataBound;'#10'public event GridViewCommandEventHandler RowCommand;'#10,
+    'public event GridViewSortEventHandler Sorting;'#10'public event EventHandler Sorted;'#10'public event GridViewPageEventHandler PageIndexChanging;'#10'public event EventHandler PageIndexChanged;'#10'public event GridViewEditEventHandler RowEditing;'#10,
+    'public event GridViewDeleteEventHandler RowDeleting;'#10'public event GridViewUpdateEventHandler RowUpdating;'#10'public event GridViewCancelEditEventHandler RowCancelingEdit;'#10'public event GridViewSelectEventHandler SelectedIndexChanging;'#10,
+    'public event EventHandler SelectedIndexChanged;'#10'protected virtual void OnRowCreated(GridViewRowEventArgs e) { if (RowCreated != null) RowCreated(this, e); }'#10,
+    'protected virtual void OnRowDataBound(GridViewRowEventArgs e) { if (RowDataBound != null) RowDataBound(this, e); }'#10'protected virtual void OnRowCommand(GridViewCommandEventArgs e) { if (RowCommand != null) RowCommand(this, e); }'#10,
+    'protected override bool OnBubbleEvent(object source, EventArgs e)'#10'{'#10'GridViewCommandEventArgs c = e as GridViewCommandEventArgs;'#10'if (c == null) return false;'#10'OnRowCommand(c);'#10,
+    'string n = c.CommandName; int row = -1; int.TryParse(c.CommandArgument == null ? "" : c.CommandArgument.ToString(), out row);'#10'if (n == "Sort")'#10'{'#10'string s = c.CommandArgument.ToString();'#10,
+    'SortDirection d = s == SortExpression && SortDirection == SortDirection.Ascending ? SortDirection.Descending : SortDirection.Ascending;'#10'GridViewSortEventArgs a = new GridViewSortEventArgs(s, d); if (Sorting != null) Sorting(this, a);'#10,
+    'if (!a.Cancel) { SortExpression = a.SortExpression; SortDirection = a.SortDirection; if (Sorted != null) Sorted(this, EventArgs.Empty); }'#10'}'#10,
+    'else if (n == "Select") { GridViewSelectEventArgs a = new GridViewSelectEventArgs(row); if (SelectedIndexChanging != null) SelectedIndexChanging(this, a); if (!a.Cancel) { SelectedIndex = a.NewSelectedIndex; if (SelectedIndexChanged != null',
+    ') SelectedIndexChanged(this, EventArgs.Empty); } }'#10'else if (n == "Edit") { GridViewEditEventArgs a = new GridViewEditEventArgs(row); if (RowEditing != null) RowEditing(this, a); }'#10,
+    'else if (n == "Cancel") { GridViewCancelEditEventArgs a = new GridViewCancelEditEventArgs(row); if (RowCancelingEdit != null) RowCancelingEdit(this, a); }'#10,
+    'else if (n == "Delete") { GridViewDeleteEventArgs a = new GridViewDeleteEventArgs(row); if (row >= 0 && row < _keys.Count && DataKeyNames != null && DataKeyNames.Length > 0) a.Keys[DataKeyNames[0]] = _keys[row].ToString(); if (RowDeleting !',
+    '= null) RowDeleting(this, a); }'#10'else if (n == "Update")'#10'{'#10'GridViewUpdateEventArgs a = new GridViewUpdateEventArgs(row);'#10,
+    'if (row >= 0 && row < _rows.Count) for (int i = 0; i < _cols.Count && i < _rows[row].Cells.Count; i++) _cols[i].__Extract((DataControlFieldCell)_rows[row].Cells[i], a.NewValues);'#10,
+    'if (row >= 0 && row < _keys.Count && DataKeyNames != null && DataKeyNames.Length > 0) a.Keys[DataKeyNames[0]] = _keys[row].ToString();'#10'if (RowUpdating != null) RowUpdating(this, a);'#10'}'#10'else if (n == "Page")'#10'{'#10,
+    'string arg = c.CommandArgument.ToString(); int p = PageIndex;'#10'if (arg == "Next") p++; else if (arg == "Prev") p--; else if (arg == "First") p = 0; else if (arg == "Last") p = PageCount - 1; else p = int.Parse(arg) - 1;'#10,
+    'GridViewPageEventArgs a = new GridViewPageEventArgs(p); if (PageIndexChanging != null) PageIndexChanging(this, a);'#10'if (!a.Cancel) { PageIndex = a.NewPageIndex; if (PageIndexChanged != null) PageIndexChanged(this, EventArgs.Empty); }'#10'}'#10,
+    'return true;'#10'}'#10'public override void DataBind()'#10'{'#10'OnDataBinding(EventArgs.Empty);'#10'Controls.Clear(); _rows._l.Clear(); _keys.Clear(); _headRow = null; _footRow = null;'#10,
+    'System.Collections.Generic.List<object> data = new System.Collections.Generic.List<object>();'#10'foreach (object o in __Data.Items(DataSource, DataMember)) data.Add(o);'#10'_count = data.Count;'#10,
+    'if (AutoGenerateColumns && _cols.Count == 0 && data.Count > 0)'#10'{'#10'System.Data.DataRowView v = data[0] as System.Data.DataRowView;'#10,
+    'if (v != null) for (int i = 0; i < v.Row.Table.Columns.Count; i++) { BoundField b = new BoundField(); b.DataField = v.Row.Table.Columns[i].ColumnName; b.HeaderText = b.DataField; b.SortExpression = b.DataField; _cols.Add(b); }'#10'}'#10,
+    'if (AutoGenerateSelectButton || AutoGenerateEditButton || AutoGenerateDeleteButton)'#10'{'#10'bool has = false; for (int i = 0; i < _cols.Count; i++) if (_cols[i] is CommandField) has = true;'#10,
+    'if (!has) { CommandField f = new CommandField(); f.ShowSelectButton = AutoGenerateSelectButton; f.ShowEditButton = AutoGenerateEditButton; f.ShowDeleteButton = AutoGenerateDeleteButton; _cols.Insert(0, f); }'#10'}'#10,
+    'if (data.Count == 0 && !ShowHeaderWhenEmpty)'#10'{'#10'if (!string.IsNullOrEmpty(EmptyDataText) || EmptyDataTemplate != null)'#10'{'#10'GridViewRow e = new GridViewRow(-1, -1, DataControlRowType.EmptyDataRow, DataControlRowState.Normal);'#10,
+    'TableCell c = new TableCell(); c.ColumnSpan = Math.Max(1, _cols.Count);'#10'if (EmptyDataTemplate != null) EmptyDataTemplate.InstantiateIn(c); else c.Text = EmptyDataText;'#10'e.Cells.Add(c); Controls.Add(e);'#10'}'#10'OnDataBound(EventArgs.Empty);'#10,
+    'return;'#10'}'#10'if (ShowHeader) { _headRow = Row(-1, -1, DataControlRowType.Header, DataControlRowState.Normal, null); Controls.Add(_headRow); }'#10'int first = 0, last = data.Count;'#10,
+    'if (AllowPaging && PageSize > 0) { if (PageIndex >= PageCount) PageIndex = PageCount - 1; if (PageIndex < 0) PageIndex = 0; first = PageIndex * PageSize; last = Math.Min(data.Count, first + PageSize); }'#10'for (int r = first; r < last; r++)'#10'{'#10,
+    'int k = r - first;'#10'DataControlRowState st = k % 2 == 1 ? DataControlRowState.Alternate : DataControlRowState.Normal;'#10'if (k == _sel_i) st = st | DataControlRowState.Selected;'#10'if (k == EditIndex) st = st | DataControlRowState.Edit;'#10,
+    'GridViewRow gr = Row(k, r, DataControlRowType.DataRow, st, data[r]);'#10'_rows._l.Add(gr);'#10'if (DataKeyNames != null && DataKeyNames.Length > 0) _keys.Add(new DataKey(__Data.Value(data[r], DataKeyNames[0])));'#10'Controls.Add(gr);'#10'gr.DataBind();'#10,
+    'OnRowDataBound(new GridViewRowEventArgs(gr));'#10'}'#10'if (ShowFooter) { _footRow = Row(-1, -1, DataControlRowType.Footer, DataControlRowState.Normal, null); Controls.Add(_footRow); }'#10'OnDataBound(EventArgs.Empty);'#10'}'#10,
+    'GridViewRow Row(int index, int dataIndex, DataControlRowType t, DataControlRowState st, object data)'#10'{'#10'GridViewRow r = new GridViewRow(index, dataIndex, t, st);'#10'r.DataItem = data;'#10'for (int c = 0; c < _cols.Count; c++)'#10'{'#10,
+    'DataControlField f = _cols[c];'#10'DataControlFieldCell cell = new DataControlFieldCell(f);'#10,
+    'DataControlCellType ct = t == DataControlRowType.Header ? DataControlCellType.Header : (t == DataControlRowType.Footer ? DataControlCellType.Footer : DataControlCellType.DataCell);'#10'f.InitializeCell(cell, ct, st, index);'#10,
+    'if (data != null) f.__Bind(cell, data, st);'#10'if (!f.Visible) cell.Visible = false;'#10'TableItemStyle s = t == DataControlRowType.Header ? f.HeaderStyle : (t == DataControlRowType.Footer ? f.FooterStyle : f.ItemStyle);'#10,
+    'cell.HorizontalAlign = s.HorizontalAlign;'#10'if (!string.IsNullOrEmpty(s.CssClass)) cell.CssClass = s.CssClass;'#10'r.Cells.Add(cell);'#10'}'#10'OnRowCreated(new GridViewRowEventArgs(r));'#10'return r;'#10'}'#10,
+    'public void Sort(string sortExpression, SortDirection sortDirection) { GridViewSortEventArgs a = new GridViewSortEventArgs(sortExpression, sortDirection); if (Sorting != null) Sorting(this, a); if (!a.Cancel) { SortExpression = a.SortExpres',
+    'sion; SortDirection = a.SortDirection; } }'#10'public void SetPageIndex(int rowIndex) { PageIndex = rowIndex; }'#10'public void SelectRow(int rowIndex) { SelectedIndex = rowIndex; }'#10,
+    'public void DeleteRow(int rowIndex) { GridViewDeleteEventArgs a = new GridViewDeleteEventArgs(rowIndex); if (RowDeleting != null) RowDeleting(this, a); }'#10,
+    'public void UpdateRow(int rowIndex, bool causesValidation) { GridViewUpdateEventArgs a = new GridViewUpdateEventArgs(rowIndex); if (RowUpdating != null) RowUpdating(this, a); }'#10,
+    'protected override void AddAttributesToRender(HtmlTextWriter writer)'#10'{'#10'base.AddAttributesToRender(writer);'#10'if (CellPadding >= 0) writer.AddAttribute("cellpadding", CellPadding.ToString());'#10,
+    'writer.AddAttribute("cellspacing", CellSpacing.ToString());'#10,
+    'if (GridLines == GridLines.Both) writer.AddAttribute("rules", "all"); else if (GridLines == GridLines.Horizontal) writer.AddAttribute("rules", "rows"); else if (GridLines == GridLines.Vertical) writer.AddAttribute("rules", "cols");'#10,
+    'writer.AddAttribute("border", GridLines == GridLines.None ? "0" : "1");'#10'}'#10'protected internal override void RenderContents(HtmlTextWriter writer)'#10'{'#10'if (!string.IsNullOrEmpty(Caption)) writer.Write("<caption>" + Caption + "</caption>");'#10,
+    'for (int i = 0; i < Controls.Count; i++)'#10'{'#10'GridViewRow r = Controls[i] as GridViewRow;'#10'if (r != null && string.IsNullOrEmpty(r.CssClass))'#10'{'#10,
+    'TableItemStyle s = r.RowType == DataControlRowType.Header ? _head : (r.RowType == DataControlRowType.Footer ? _foot : ((r.RowState & DataControlRowState.Selected) != 0 && !_sel.IsEmpty ? _sel : ((r.RowState & DataControlRowState.Alternate) ',
+    '!= 0 && !_alt.IsEmpty ? _alt : _row)));'#10'if (!string.IsNullOrEmpty(s.CssClass)) r.CssClass = s.CssClass;'#10'}'#10'Controls[i].RenderControl(writer);'#10'}'#10'}'#10'}'#10'public class RepeaterItem : Control, IDataItemContainer'#10'{'#10,
+    'int _i; ListItemType _t; object _data;'#10'public RepeaterItem(int itemIndex, ListItemType itemType) { _i = itemIndex; _t = itemType; }'#10'public virtual int ItemIndex { get { return _i; } }'#10,
+    'public virtual ListItemType ItemType { get { return _t; } }'#10'public virtual object DataItem { get { return _data; } set { _data = value; } }'#10'public int DataItemIndex { get { return _i; } }'#10'public int DisplayIndex { get { return _i; } }'#10,
+    'public override void DataBind() { Page p = Page; if (p != null) p.__PushItem(_data); try { base.DataBind(); } finally { if (p != null) p.__PopItem(); } }'#10,
+    'protected override bool OnBubbleEvent(object source, EventArgs e) { CommandEventArgs c = e as CommandEventArgs; if (c == null) return false; RaiseBubbleEvent(this, new RepeaterCommandEventArgs(this, source, c)); return true; }'#10'}'#10,
+    'public sealed class RepeaterItemCollection : System.Collections.Generic.IEnumerable<RepeaterItem>'#10'{'#10'internal System.Collections.Generic.List<RepeaterItem> _l = new System.Collections.Generic.List<RepeaterItem>();'#10,
+    'public int Count { get { return _l.Count; } }'#10'public RepeaterItem this[int index] { get { return _l[index]; } }'#10'public System.Collections.Generic.IEnumerator<RepeaterItem> GetEnumerator() { return _l.GetEnumerator(); }'#10,
+    'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10,
+    'public class RepeaterItemEventArgs : EventArgs { RepeaterItem _i; public RepeaterItemEventArgs(RepeaterItem item) { _i = item; } public RepeaterItem Item { get { return _i; } } }'#10,
+    'public delegate void RepeaterItemEventHandler(object sender, RepeaterItemEventArgs e);'#10'public class RepeaterCommandEventArgs : CommandEventArgs'#10'{'#10'RepeaterItem _i; object _src;'#10,
+    'public RepeaterCommandEventArgs(RepeaterItem item, object commandSource, CommandEventArgs originalArgs) : base(originalArgs) { _i = item; _src = commandSource; }'#10'public RepeaterItem Item { get { return _i; } }'#10,
+    'public object CommandSource { get { return _src; } }'#10'}'#10'public delegate void RepeaterCommandEventHandler(object source, RepeaterCommandEventArgs e);'#10'public class Repeater : Control, INamingContainer'#10'{'#10,
+    'public override void __SetAttr(string name, string v) { switch (name.ToLower()) { case "datasourceid": DataSourceID = v; return; case "datamember": DataMember = v; return; } base.__SetAttr(name, v); }'#10,
+    'public override void __SetTemplate(string name, ITemplate t)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "itemtemplate": ItemTemplate = t; return;'#10'case "alternatingitemtemplate": AlternatingItemTemplate = t; return;'#10,
+    'case "headertemplate": HeaderTemplate = t; return;'#10'case "footertemplate": FooterTemplate = t; return;'#10'case "separatortemplate": SeparatorTemplate = t; return;'#10'}'#10'base.__SetTemplate(name, t);'#10'}'#10'public override void __AddText(string text) { }'#10,
+    'RepeaterItemCollection _items = new RepeaterItemCollection();'#10'public virtual object DataSource { get; set; }'#10'public virtual string DataSourceID { get; set; }'#10'public virtual string DataMember { get; set; }'#10,
+    'public virtual ITemplate ItemTemplate { get; set; }'#10'public virtual ITemplate AlternatingItemTemplate { get; set; }'#10'public virtual ITemplate HeaderTemplate { get; set; }'#10'public virtual ITemplate FooterTemplate { get; set; }'#10,
+    'public virtual ITemplate SeparatorTemplate { get; set; }'#10'public virtual RepeaterItemCollection Items { get { return _items; } }'#10'public event RepeaterItemEventHandler ItemCreated;'#10'public event RepeaterItemEventHandler ItemDataBound;'#10,
+    'public event RepeaterCommandEventHandler ItemCommand;'#10'protected virtual void OnItemCreated(RepeaterItemEventArgs e) { if (ItemCreated != null) ItemCreated(this, e); }'#10,
+    'protected virtual void OnItemDataBound(RepeaterItemEventArgs e) { if (ItemDataBound != null) ItemDataBound(this, e); }'#10'protected virtual void OnItemCommand(RepeaterCommandEventArgs e) { if (ItemCommand != null) ItemCommand(this, e); }'#10,
+    'protected override bool OnBubbleEvent(object source, EventArgs e) { RepeaterCommandEventArgs c = e as RepeaterCommandEventArgs; if (c == null) return false; OnItemCommand(c); return true; }'#10,
+    'RepeaterItem Make(int i, ListItemType t, ITemplate tpl, object data, bool bind)'#10'{'#10'RepeaterItem it = new RepeaterItem(i, t); it.DataItem = data;'#10'if (tpl != null) tpl.InstantiateIn(it);'#10'OnItemCreated(new RepeaterItemEventArgs(it));'#10,
+    'Controls.Add(it);'#10'if (bind) { it.DataBind(); OnItemDataBound(new RepeaterItemEventArgs(it)); }'#10'return it;'#10'}'#10'public override void DataBind()'#10'{'#10'OnDataBinding(EventArgs.Empty);'#10'Controls.Clear(); _items._l.Clear();'#10,
+    'if (HeaderTemplate != null) Make(-1, ListItemType.Header, HeaderTemplate, null, true);'#10'int i = 0;'#10'foreach (object o in __Data.Items(DataSource, DataMember))'#10'{'#10,
+    'if (i > 0 && SeparatorTemplate != null) Make(-1, ListItemType.Separator, SeparatorTemplate, null, true);'#10'bool alt = i % 2 == 1 && AlternatingItemTemplate != null;'#10,
+    '_items._l.Add(Make(i, i % 2 == 1 ? ListItemType.AlternatingItem : ListItemType.Item, alt ? AlternatingItemTemplate : ItemTemplate, o, true));'#10'i++;'#10'}'#10'if (FooterTemplate != null) Make(-1, ListItemType.Footer, FooterTemplate, null, true);'#10'}'#10'}'#10,
+    'public class DataListItem : WebControl, IDataItemContainer'#10'{'#10'int _i; ListItemType _t; object _data;'#10'public DataListItem(int itemIndex, ListItemType itemType) : base("span") { _i = itemIndex; _t = itemType; }'#10,
+    'public virtual int ItemIndex { get { return _i; } }'#10'public virtual ListItemType ItemType { get { return _t; } }'#10'public virtual object DataItem { get { return _data; } set { _data = value; } }'#10'public int DataItemIndex { get { return _i; } }'#10,
+    'public int DisplayIndex { get { return _i; } }'#10'public override void DataBind() { Page p = Page; if (p != null) p.__PushItem(_data); try { base.DataBind(); } finally { if (p != null) p.__PopItem(); } }'#10,
+    'protected internal override void Render(HtmlTextWriter writer) { RenderChildren(writer); }'#10,
+    'protected override bool OnBubbleEvent(object source, EventArgs e) { CommandEventArgs c = e as CommandEventArgs; if (c == null) return false; RaiseBubbleEvent(this, new DataListCommandEventArgs(this, source, c)); return true; }'#10'}'#10,
+    'public sealed class DataListItemCollection : System.Collections.Generic.IEnumerable<DataListItem>'#10'{'#10'internal System.Collections.Generic.List<DataListItem> _l = new System.Collections.Generic.List<DataListItem>();'#10,
+    'public int Count { get { return _l.Count; } }'#10'public DataListItem this[int index] { get { return _l[index]; } }'#10'public System.Collections.Generic.IEnumerator<DataListItem> GetEnumerator() { return _l.GetEnumerator(); }'#10,
+    'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10,
+    'public class DataListItemEventArgs : EventArgs { DataListItem _i; public DataListItemEventArgs(DataListItem item) { _i = item; } public DataListItem Item { get { return _i; } } }'#10,
+    'public delegate void DataListItemEventHandler(object sender, DataListItemEventArgs e);'#10'public class DataListCommandEventArgs : CommandEventArgs'#10'{'#10'DataListItem _i; object _src;'#10,
+    'public DataListCommandEventArgs(DataListItem item, object commandSource, CommandEventArgs originalArgs) : base(originalArgs) { _i = item; _src = commandSource; }'#10'public DataListItem Item { get { return _i; } }'#10,
+    'public object CommandSource { get { return _src; } }'#10'}'#10'public delegate void DataListCommandEventHandler(object source, DataListCommandEventArgs e);'#10'public class DataList : BaseDataBoundControl, INamingContainer'#10'{'#10,
+    'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "repeatcolumns": RepeatColumns = int.Parse(v); return;'#10'case "repeatdirection": RepeatDirection = Enum.Parse<RepeatDirection>(v, true); return;'#10,
+    'case "repeatlayout": RepeatLayout = Enum.Parse<RepeatLayout>(v, true); return;'#10'case "datakeyfield": DataKeyField = v; return;'#10'case "showheader": ShowHeader = __P.Bool(v); return;'#10'case "showfooter": ShowFooter = __P.Bool(v); return;'#10,
+    'case "cellpadding": CellPadding = int.Parse(v); return;'#10'case "cellspacing": CellSpacing = int.Parse(v); return;'#10'case "gridlines": GridLines = Enum.Parse<GridLines>(v, true); return;'#10'case "datasourceid": DataSourceID = v; return;'#10,
+    'case "datamember": DataMember = v; return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10,
+    'public override object __Prop(string name) { switch (name.ToLower()) { case "itemstyle": return ItemStyle; case "alternatingitemstyle": return AlternatingItemStyle; case "selecteditemstyle": return SelectedItemStyle; case "headerstyle": ret',
+    'urn HeaderStyle; case "footerstyle": return FooterStyle; } return base.__Prop(name); }'#10'public override void __SetTemplate(string name, ITemplate t)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "itemtemplate": ItemTemplate = t; return;'#10,
+    'case "alternatingitemtemplate": AlternatingItemTemplate = t; return;'#10'case "selecteditemtemplate": SelectedItemTemplate = t; return;'#10'case "edititemtemplate": EditItemTemplate = t; return;'#10'case "headertemplate": HeaderTemplate = t; return;'#10,
+    'case "footertemplate": FooterTemplate = t; return;'#10'case "separatortemplate": SeparatorTemplate = t; return;'#10'}'#10'base.__SetTemplate(name, t);'#10'}'#10'public override void __AddText(string text) { }'#10,
+    'DataListItemCollection _items = new DataListItemCollection(); DataKeyCollection _keys = new DataKeyCollection();'#10,
+    'TableItemStyle _item = new TableItemStyle(), _alt = new TableItemStyle(), _sel = new TableItemStyle(), _head = new TableItemStyle(), _foot = new TableItemStyle();'#10,
+    'public DataList() : base("table") { RepeatDirection = RepeatDirection.Vertical; SelectedIndex = -1; EditItemIndex = -1; ShowHeader = true; ShowFooter = true; }'#10'public virtual ITemplate ItemTemplate { get; set; }'#10,
+    'public virtual ITemplate AlternatingItemTemplate { get; set; }'#10'public virtual ITemplate SelectedItemTemplate { get; set; }'#10'public virtual ITemplate EditItemTemplate { get; set; }'#10'public virtual ITemplate HeaderTemplate { get; set; }'#10,
+    'public virtual ITemplate FooterTemplate { get; set; }'#10'public virtual ITemplate SeparatorTemplate { get; set; }'#10'public virtual DataListItemCollection Items { get { return _items; } }'#10,
+    'public DataKeyCollection DataKeys { get { return _keys; } }'#10'public virtual string DataKeyField { get; set; }'#10'public virtual int RepeatColumns { get; set; }'#10'public virtual RepeatDirection RepeatDirection { get; set; }'#10,
+    'public virtual RepeatLayout RepeatLayout { get; set; }'#10'public virtual int SelectedIndex { get; set; }'#10,
+    'public virtual DataListItem SelectedItem { get { return SelectedIndex >= 0 && SelectedIndex < _items.Count ? _items[SelectedIndex] : null; } }'#10'public virtual int EditItemIndex { get; set; }'#10'public virtual bool ShowHeader { get; set; }'#10,
+    'public virtual bool ShowFooter { get; set; }'#10'public virtual int CellPadding { get; set; }'#10'public virtual int CellSpacing { get; set; }'#10'public virtual GridLines GridLines { get; set; }'#10,
+    'public virtual TableItemStyle ItemStyle { get { return _item; } }'#10'public virtual TableItemStyle AlternatingItemStyle { get { return _alt; } }'#10'public virtual TableItemStyle SelectedItemStyle { get { return _sel; } }'#10,
+    'public virtual TableItemStyle HeaderStyle { get { return _head; } }'#10'public virtual TableItemStyle FooterStyle { get { return _foot; } }'#10'public event DataListItemEventHandler ItemCreated;'#10'public event DataListItemEventHandler ItemDataBound;'#10,
+    'public event DataListCommandEventHandler ItemCommand;'#10'public event DataListCommandEventHandler EditCommand;'#10'public event DataListCommandEventHandler UpdateCommand;'#10'public event DataListCommandEventHandler CancelCommand;'#10,
+    'public event DataListCommandEventHandler DeleteCommand;'#10'public event EventHandler SelectedIndexChanged;'#10'protected override bool OnBubbleEvent(object source, EventArgs e)'#10'{'#10,
+    'DataListCommandEventArgs c = e as DataListCommandEventArgs; if (c == null) return false;'#10'if (ItemCommand != null) ItemCommand(this, c);'#10,
+    'if (c.CommandName == "Select") { SelectedIndex = c.Item.ItemIndex; if (SelectedIndexChanged != null) SelectedIndexChanged(this, EventArgs.Empty); }'#10'else if (c.CommandName == "Edit" && EditCommand != null) EditCommand(this, c);'#10,
+    'else if (c.CommandName == "Update" && UpdateCommand != null) UpdateCommand(this, c);'#10'else if (c.CommandName == "Cancel" && CancelCommand != null) CancelCommand(this, c);'#10,
+    'else if (c.CommandName == "Delete" && DeleteCommand != null) DeleteCommand(this, c);'#10'return true;'#10'}'#10'DataListItem Make(int i, ListItemType t, ITemplate tpl, object data)'#10'{'#10'DataListItem it = new DataListItem(i, t); it.DataItem = data;'#10,
+    'if (tpl != null) tpl.InstantiateIn(it);'#10'if (ItemCreated != null) ItemCreated(this, new DataListItemEventArgs(it));'#10'Controls.Add(it);'#10'it.DataBind();'#10'if (ItemDataBound != null) ItemDataBound(this, new DataListItemEventArgs(it));'#10'return it;'#10'}'#10,
+    'public override void DataBind()'#10'{'#10'OnDataBinding(EventArgs.Empty);'#10'Controls.Clear(); _items._l.Clear(); _keys.Clear();'#10'if (ShowHeader && HeaderTemplate != null) Make(-1, ListItemType.Header, HeaderTemplate, null);'#10'int i = 0;'#10,
+    'foreach (object o in __Data.Items(DataSource, DataMember))'#10'{'#10'ITemplate tpl = ItemTemplate; ListItemType t = ListItemType.Item;'#10'if (i == EditItemIndex && EditItemTemplate != null) { tpl = EditItemTemplate; t = ListItemType.EditItem; }'#10,
+    'else if (i == SelectedIndex && SelectedItemTemplate != null) { tpl = SelectedItemTemplate; t = ListItemType.SelectedItem; }'#10,
+    'else if (i % 2 == 1) { t = ListItemType.AlternatingItem; if (AlternatingItemTemplate != null) tpl = AlternatingItemTemplate; }'#10'_items._l.Add(Make(i, t, tpl, o));'#10,
+    'if (!string.IsNullOrEmpty(DataKeyField)) _keys.Add(__Data.Value(o, DataKeyField));'#10'i++;'#10'}'#10'if (ShowFooter && FooterTemplate != null) Make(-1, ListItemType.Footer, FooterTemplate, null);'#10'OnDataBound(EventArgs.Empty);'#10'}'#10,
+    'protected internal override void RenderContents(HtmlTextWriter writer)'#10'{'#10'int cols = RepeatColumns <= 0 ? 1 : RepeatColumns, k = 0;'#10'writer.Write("<tr>");'#10'for (int i = 0; i < Controls.Count; i++)'#10'{'#10,
+    'DataListItem it = Controls[i] as DataListItem;'#10'bool full = it != null && (it.ItemType == ListItemType.Header || it.ItemType == ListItemType.Footer);'#10,
+    'if (full) { if (k > 0) { writer.Write("</tr><tr>"); k = 0; } writer.Write("<td colspan=\"" + cols + "\">"); Controls[i].RenderControl(writer); writer.Write("</td></tr><tr>"); continue; }'#10,
+    'if (RepeatDirection == RepeatDirection.Vertical && cols == 1 && k > 0) { writer.Write("</tr><tr>"); k = 0; }'#10'else if (k == cols) { writer.Write("</tr><tr>"); k = 0; }'#10,
+    'writer.Write("<td>"); Controls[i].RenderControl(writer); writer.Write("</td>"); k++;'#10'}'#10'writer.Write("</tr>");'#10'}'#10'}'#10'public class MultiView : Control'#10'{'#10,
+    'public override void __SetAttr(string name, string v) { if (name.ToLower() == "activeviewindex") { _active = int.Parse(v); return; } base.__SetAttr(name, v); }'#10'public override void __AddText(string text) { }'#10'int _active = -1;'#10,
+    'public virtual int ActiveViewIndex { get { return _active; } set { if (value < -1 || value >= Views.Count) throw new ArgumentOutOfRangeException("ActiveViewIndex"); _active = value; } }'#10,
+    'public System.Collections.Generic.List<View> Views { get { System.Collections.Generic.List<View> l = new System.Collections.Generic.List<View>(); foreach (Control c in Controls) if (c is View) l.Add((View)c); return l; } }'#10,
+    'public View GetActiveView() { return _active < 0 ? null : Views[_active]; }'#10,
+    'public void SetActiveView(View view) { int k = Views.IndexOf(view); if (k < 0) throw new HttpException("Cette vue n''appartient pas au MultiView."); ActiveViewIndex = k; }'#10'public event EventHandler ActiveViewChanged;'#10,
+    'protected internal override void Render(HtmlTextWriter writer) { View v = GetActiveView(); if (v != null) v.RenderControl(writer); }'#10'}'#10,
+    'public class View : Control { public event EventHandler Activate; public event EventHandler Deactivate; }'#10'public class ContentPlaceHolder : Control, INamingContainer { }'#10'public class Content : Control, INamingContainer'#10'{'#10,
+    'public override void __SetAttr(string name, string v) { if (name.ToLower() == "contentplaceholderid") { ContentPlaceHolderID = v; return; } base.__SetAttr(name, v); }'#10'public string ContentPlaceHolderID { get; set; } }'#10,
+    'public class Xml : Control { public string DocumentSource { get; set; } public string TransformSource { get; set; } public System.Xml.XmlDocument Document { get; set; } protected internal override void Render(HtmlTextWriter writer) { if (Do',
+    'cument != null) writer.Write(Document.OuterXml); } }'#10'public class SqlDataSource : Control'#10'{'#10'public string ConnectionString { get; set; }'#10'public string ProviderName { get; set; }'#10'public string SelectCommand { get; set; }'#10,
+    'public string InsertCommand { get; set; }'#10'public string UpdateCommand { get; set; }'#10'public string DeleteCommand { get; set; }'#10,
+    'public System.Data.DataView __Select() { throw new NotSupportedException("SqlDataSource : Zero C# n''a pas de client SQL Server."); }'#10'protected internal override void Render(HtmlTextWriter writer) { }'#10'}'#10,
+    'public class ObjectDataSource : Control { public string TypeName { get; set; } public string SelectMethod { get; set; } protected internal override void Render(HtmlTextWriter writer) { } }'#10,
+    'public class XmlDataSource : Control { public string DataFile { get; set; } public string XPath { get; set; } protected internal override void Render(HtmlTextWriter writer) { } }'#10,
+    'public class SiteMapPath : WebControl { public SiteMapPath() : base("span") { } public string PathSeparator { get; set; } }'#10'public class Substitution : Control { public string MethodName { get; set; } }'#10,
+    'public class AdRotator : WebControl { public AdRotator() : base("a") { } public string AdvertisementFile { get; set; } public string Target { get; set; } }'#10'public class ImageMap : Image { }'#10,
+    'public class DayRenderEventArgs : EventArgs { TableCell _c; CalendarDay _d; public DayRenderEventArgs(TableCell cell, CalendarDay day) { _c = cell; _d = day; } public TableCell Cell { get { return _c; } } public CalendarDay Day { get { retu',
+    'rn _d; } } }'#10'public delegate void DayRenderEventHandler(object sender, DayRenderEventArgs e);'#10'public class CalendarDay'#10'{'#10'DateTime _d; bool _other;'#10,
+    'public CalendarDay(DateTime date, bool isWeekend, bool isToday, bool isSelected, bool isOtherMonth, string dayNumberText) { _d = date; _other = isOtherMonth; IsWeekend = isWeekend; IsToday = isToday; IsSelected = isSelected; DayNumberText =',
+    ' dayNumberText; IsSelectable = true; }'#10'public DateTime Date { get { return _d; } }'#10'public bool IsOtherMonth { get { return _other; } }'#10'public bool IsWeekend { get; private set; }'#10'public bool IsToday { get; private set; }'#10,
+    'public bool IsSelected { get; private set; }'#10'public bool IsSelectable { get; set; }'#10'public string DayNumberText { get; private set; }'#10'}'#10,
+    'public class MonthChangedEventArgs : EventArgs { DateTime _n, _p; public MonthChangedEventArgs(DateTime newDate, DateTime previousDate) { _n = newDate; _p = previousDate; } public DateTime NewDate { get { return _n; } } public DateTime Prev',
+    'iousDate { get { return _p; } } }'#10'public delegate void MonthChangedEventHandler(object sender, MonthChangedEventArgs e);'#10'public class Calendar : WebControl, IPostBackEventHandler'#10'{'#10,
+    'static readonly string[] Mois = { "janvier", "f\u00e9vrier", "mars", "avril", "mai", "juin", "juillet", "ao\u00fbt", "septembre", "octobre", "novembre", "d\u00e9cembre" };'#10,
+    'public Calendar() : base("table") { SelectionMode = CalendarSelectionMode.Day; ShowTitle = true; ShowDayHeader = true; ShowNextPrevMonth = true; NextMonthText = "&gt;"; PrevMonthText = "&lt;"; }'#10,
+    'public virtual DateTime SelectedDate { get; set; }'#10'public virtual DateTime VisibleDate { get; set; }'#10'public DateTime TodaysDate { get { return DateTime.Today; } set { } }'#10'public virtual CalendarSelectionMode SelectionMode { get; set; }'#10,
+    'public virtual FirstDayOfWeek FirstDayOfWeek { get; set; }'#10'public virtual bool ShowTitle { get; set; }'#10'public virtual bool ShowDayHeader { get; set; }'#10'public virtual bool ShowNextPrevMonth { get; set; }'#10,
+    'public virtual bool ShowGridLines { get; set; }'#10'public virtual string NextMonthText { get; set; }'#10'public virtual string PrevMonthText { get; set; }'#10'public virtual string Caption { get; set; }'#10'public virtual int CellPadding { get; set; }'#10,
+    'public virtual int CellSpacing { get; set; }'#10'public event EventHandler SelectionChanged;'#10'public event DayRenderEventHandler DayRender;'#10'public event MonthChangedEventHandler VisibleMonthChanged;'#10,
+    'protected virtual void OnSelectionChanged() { if (SelectionChanged != null) SelectionChanged(this, EventArgs.Empty); }'#10'public void RaisePostBackEvent(string eventArgument)'#10'{'#10,
+    'if (eventArgument.StartsWith("V")) { DateTime old = VisibleDate; VisibleDate = new DateTime(2000, 1, 1).AddDays(int.Parse(eventArgument.Substring(1))); if (VisibleMonthChanged != null) VisibleMonthChanged(this, new MonthChangedEventArgs(Vis',
+    'ibleDate, old)); }'#10'else { SelectedDate = new DateTime(2000, 1, 1).AddDays(int.Parse(eventArgument)); OnSelectionChanged(); }'#10'}'#10'protected internal override void RenderContents(HtmlTextWriter writer)'#10'{'#10,
+    'DateTime v = VisibleDate == DateTime.MinValue ? (SelectedDate == DateTime.MinValue ? DateTime.Today : SelectedDate) : VisibleDate;'#10'DateTime first = new DateTime(v.Year, v.Month, 1);'#10,
+    'if (ShowTitle) writer.Write("<tr><td colspan=\"7\">" + Mois[v.Month - 1] + " " + v.Year + "</td></tr>");'#10'if (ShowDayHeader) writer.Write("<tr><th>lun</th><th>mar</th><th>mer</th><th>jeu</th><th>ven</th><th>sam</th><th>dim</th></tr>");'#10,
+    'int dow = ((int)first.DayOfWeek + 6) % 7;'#10'DateTime d = first.AddDays(-dow);'#10'for (int w = 0; w < 6; w++)'#10'{'#10'writer.Write("<tr>");'#10'for (int i = 0; i < 7; i++)'#10'{'#10'TableCell c = new TableCell(); c.Text = d.Day.ToString();'#10,
+    'CalendarDay cd = new CalendarDay(d, i >= 5, d == DateTime.Today, d == SelectedDate, d.Month != v.Month, d.Day.ToString());'#10'if (DayRender != null) DayRender(this, new DayRenderEventArgs(c, cd));'#10'c.RenderControl(writer);'#10'd = d.AddDays(1);'#10'}'#10,
+    'writer.Write("</tr>");'#10'}'#10'}'#10'}'#10'public class Menu : WebControl { public Menu() : base("div") { } public string Orientation { get; set; } }'#10,
+    'public class TreeView : WebControl { public TreeView() : base("div") { } public bool ShowLines { get; set; } }'#10'public class Wizard : WebControl { public Wizard() : base("table") { } public int ActiveStepIndex { get; set; } }'#10,
+    'public class AuthenticateEventArgs : EventArgs { public AuthenticateEventArgs() { } public AuthenticateEventArgs(bool authenticated) { Authenticated = authenticated; } public bool Authenticated { get; set; } }'#10,
+    'public delegate void AuthenticateEventHandler(object sender, AuthenticateEventArgs e);'#10'public class LoginCancelEventArgs : EventArgs { public bool Cancel { get; set; } }'#10,
+    'public delegate void LoginCancelEventHandler(object sender, LoginCancelEventArgs e);'#10'public class Login : WebControl, INamingContainer'#10'{'#10,
+    'public Login() : base("table") { UserName = ""; DestinationPageUrl = ""; FailureText = "Votre tentative de connexion a \u00e9chou\u00e9. Veuillez r\u00e9essayer."; }'#10'public virtual string UserName { get; set; }'#10,
+    'public virtual string Password { get; set; }'#10'public virtual bool RememberMeSet { get; set; }'#10'public virtual string DestinationPageUrl { get; set; }'#10'public virtual string FailureText { get; set; }'#10,
+    'public virtual string TitleText { get; set; }'#10'public virtual string LoginButtonText { get; set; }'#10'public virtual LoginFailureAction FailureAction { get; set; }'#10'public virtual bool DisplayRememberMe { get; set; }'#10,
+    'public virtual string MembershipProvider { get; set; }'#10'public event LoginCancelEventHandler LoggingIn;'#10'public event AuthenticateEventHandler Authenticate;'#10'public event EventHandler LoggedIn;'#10'public event EventHandler LoginError;'#10,
+    'public bool __TryLogin()'#10'{'#10'LoginCancelEventArgs c = new LoginCancelEventArgs(); if (LoggingIn != null) LoggingIn(this, c); if (c.Cancel) return false;'#10'AuthenticateEventArgs a = new AuthenticateEventArgs();'#10,
+    'if (Authenticate != null) Authenticate(this, a); else a.Authenticated = System.Web.Security.Membership.ValidateUser(UserName, Password);'#10'if (!a.Authenticated) { if (LoginError != null) LoginError(this, EventArgs.Empty); return false; }'#10,
+    'System.Web.Security.FormsAuthentication.SetAuthCookie(UserName, RememberMeSet);'#10'if (LoggedIn != null) LoggedIn(this, EventArgs.Empty);'#10'return true;'#10'}'#10'}'#10,
+    'public class LoginName : WebControl { public LoginName() : base("span") { FormatString = "{0}"; } public string FormatString { get; set; } protected internal override void RenderContents(HtmlTextWriter writer) { HttpContext c = HttpContext.',
+    'Current; if (c != null && c.User != null) writer.Write(string.Format(FormatString, HttpUtility.HtmlEncode(c.User.Identity.Name))); } }'#10,
+    'public class LoginStatus : WebControl { public LoginStatus() : base("a") { LoginText = "Connexion"; LogoutText = "D\u00e9connexion"; } public string LoginText { get; set; } public string LogoutText { get; set; } public LogoutAction LogoutAc',
+    'tion { get; set; } public string LogoutPageUrl { get; set; } public event EventHandler LoggedOut; }'#10,
+    'public class LoginView : Control, INamingContainer { public ITemplate AnonymousTemplate { get; set; } public ITemplate LoggedInTemplate { get; set; } }'#10,
+    'public class ChangePassword : WebControl, INamingContainer { public ChangePassword() : base("table") { } public string UserName { get; set; } public event EventHandler ChangedPassword; }'#10,
+    'public class CreateUserWizard : Wizard { public string UserName { get; set; } public string Email { get; set; } public event EventHandler CreatedUser; }'#10,
+    'public class PasswordRecovery : WebControl { public PasswordRecovery() : base("table") { } public string UserName { get; set; } }'#10'}'#10'namespace System.Web.UI.WebControls.WebParts'#10'{'#10,
+    'public enum WebPartChromeType { Default = 0, TitleAndBorder = 1, None = 2, TitleOnly = 3, BorderOnly = 4 }'#10,
+    'public class WebPart : System.Web.UI.WebControls.Panel { public string Title { get; set; } public string Description { get; set; } public WebPartChromeType ChromeType { get; set; } }'#10'public class GenericWebPart : WebPart { }'#10,
+    'public class WebPartManager : System.Web.UI.Control { public static WebPartManager GetCurrentWebPartManager(System.Web.UI.Page page) { return null; } }'#10,
+    'public class WebPartZone : System.Web.UI.WebControls.WebControl { public WebPartZone() : base("div") { } public string HeaderText { get; set; } }'#10,
+    'public class CatalogZone : System.Web.UI.WebControls.WebControl { public CatalogZone() : base("div") { } }'#10'public class EditorZone : System.Web.UI.WebControls.WebControl { public EditorZone() : base("div") { } }'#10'}'#10,
+    'namespace System.Web.UI.HtmlControls'#10'{'#10'public abstract class HtmlControl : Control, IAttributeAccessor'#10'{'#10'AttributeCollection _attrs = new AttributeCollection(); string _tag;'#10'protected HtmlControl() : this("span") { }'#10,
+    'protected HtmlControl(string tag) { _tag = tag; }'#10'public AttributeCollection Attributes { get { return _attrs; } }'#10'public CssStyleCollection Style { get { return _attrs.CssStyle; } }'#10'public virtual string TagName { get { return _tag; } }'#10,
+    'public bool Disabled { get { return _attrs["disabled"] != null; } set { if (value) _attrs["disabled"] = "disabled"; else _attrs.Remove("disabled"); } }'#10'public string GetAttribute(string name) { return _attrs[name]; }'#10,
+    'public void SetAttribute(string name, string value) { _attrs[name] = value; }'#10'protected virtual void RenderAttributes(HtmlTextWriter writer) { if (ID != null) writer.WriteAttribute("id", ClientID); _attrs.Render(writer); }'#10,
+    'protected virtual void RenderBeginTag(HtmlTextWriter writer) { writer.WriteBeginTag(TagName); RenderAttributes(writer); writer.Write(''>''); }'#10'protected internal override void Render(HtmlTextWriter writer) { RenderBeginTag(writer); }'#10'}'#10,
+    'public abstract class HtmlContainerControl : HtmlControl'#10'{'#10'string _inner;'#10'protected HtmlContainerControl() : this("span") { }'#10'protected HtmlContainerControl(string tag) : base(tag) { }'#10,
+    'public virtual string InnerHtml { get { return _inner == null ? "" : _inner; } set { _inner = value; Controls.Clear(); } }'#10,
+    'public virtual string InnerText { get { return HttpUtility.HtmlDecode(InnerHtml); } set { InnerHtml = HttpUtility.HtmlEncode(value); } }'#10,
+    'protected internal override void Render(HtmlTextWriter writer) { RenderBeginTag(writer); RenderChildren(writer); RenderEndTag(writer); }'#10,
+    'protected internal override void RenderChildren(HtmlTextWriter writer) { if (_inner != null) writer.Write(_inner); else base.RenderChildren(writer); }'#10,
+    'protected virtual void RenderEndTag(HtmlTextWriter writer) { writer.WriteEndTag(TagName); }'#10'}'#10'public class HtmlGenericControl : HtmlContainerControl'#10'{'#10'string _t;'#10'public HtmlGenericControl() : this("span") { }'#10,
+    'public HtmlGenericControl(string tag) : base(tag) { _t = tag; }'#10'public new string TagName { get { return _t; } set { _t = value; } }'#10,
+    'protected override void RenderBeginTag(HtmlTextWriter writer) { writer.WriteBeginTag(_t); RenderAttributes(writer); writer.Write(''>''); }'#10'protected override void RenderEndTag(HtmlTextWriter writer) { writer.WriteEndTag(_t); }'#10'}'#10,
+    'public class HtmlForm : HtmlContainerControl'#10'{'#10'public override void __SetAttr(string name, string v)'#10'{'#10'switch (name.ToLower())'#10'{'#10'case "action": Action = v; return;'#10'case "method": Method = v; return;'#10'case "target": Target = v; return;'#10,
+    'case "enctype": Enctype = v; return;'#10'case "defaultbutton": DefaultButton = v; return;'#10'case "defaultfocus": DefaultFocus = v; return;'#10'case "submitdisabledcontrols": SubmitDisabledControls = __P.Bool(v); return;'#10'}'#10'base.__SetAttr(name, v);'#10'}'#10,
+    'public HtmlForm() : base("form") { Method = "post"; }'#10'public string Action { get; set; }'#10'public string Method { get; set; }'#10'public string Target { get; set; }'#10'public string Name { get { return UniqueID; } set { } }'#10,
+    'public string Enctype { get; set; }'#10'public string DefaultButton { get; set; }'#10'public string DefaultFocus { get; set; }'#10'public bool SubmitDisabledControls { get; set; }'#10'protected override void RenderAttributes(HtmlTextWriter writer)'#10'{'#10,
+    'if (ID != null) { writer.WriteAttribute("name", UniqueID); writer.WriteAttribute("id", ClientID); }'#10'writer.WriteAttribute("method", Method);'#10'HttpContext c = HttpContext.Current;'#10,
+    'writer.WriteAttribute("action", Action != null ? Action : (c != null ? c.Request.Path.Substring(c.Request.Path.LastIndexOf(''/'') + 1) + (c.Request.QueryString.Count > 0 ? "?" + c.Request.QueryString.ToString() : "") : ""), true);'#10,
+    'if (!string.IsNullOrEmpty(Enctype)) writer.WriteAttribute("enctype", Enctype);'#10'if (!string.IsNullOrEmpty(Target)) writer.WriteAttribute("target", Target);'#10'Attributes.Render(writer);'#10'}'#10,
+    'protected internal override void RenderChildren(HtmlTextWriter writer)'#10'{'#10'Page p = Page;'#10'if (p != null) p.ClientScript.__RenderBlocks(writer);'#10'base.RenderChildren(writer);'#10'if (p != null) p.ClientScript.__RenderStartup(writer);'#10'}'#10'}'#10,
+    'public class HtmlHead : HtmlGenericControl'#10'{'#10'string _title;'#10'public HtmlHead() : base("head") { }'#10'public HtmlHead(string tag) : base(tag) { }'#10,
+    'public string Title { get { HtmlTitle t = __TitleCtl(); if (t != null && t.Text != "") return t.Text; return _title; } set { _title = value; HtmlTitle t = __TitleCtl(); if (t != null) t.Text = value; } }'#10,
+    'public string Description { get; set; }'#10'public string Keywords { get; set; }'#10'HtmlTitle __TitleCtl() { foreach (Control c in Controls) if (c is HtmlTitle) return (HtmlTitle)c; return null; }'#10,
+    'protected internal override void RenderChildren(HtmlTextWriter writer) { base.RenderChildren(writer); if (__TitleCtl() == null && _title != null) writer.Write("<title>" + _title + "</title>"); }'#10'}'#10'public class HtmlTitle : HtmlControl'#10'{'#10,
+    'public override void __SetAttr(string name, string v) { if (name.ToLower() == "text") { Text = v; return; } base.__SetAttr(name, v); }'#10'public override void __AddText(string text) { Text = Text + text.Trim(); }'#10,
+    'public HtmlTitle() : base("title") { Text = ""; }'#10'public string Text { get; set; }'#10,
+    'protected internal override void Render(HtmlTextWriter writer) { writer.Write("<title>"); if (HasControls()) RenderChildren(writer); else writer.Write(Text); writer.Write("</title>"); }'#10'}'#10'public class HtmlMeta : HtmlControl'#10'{'#10,
+    'public HtmlMeta() : base("meta") { }'#10'public string Name { get { return Attributes["name"]; } set { Attributes["name"] = value; } }'#10'public string Content { get { return Attributes["content"]; } set { Attributes["content"] = value; } }'#10,
+    'public string HttpEquiv { get { return Attributes["http-equiv"]; } set { Attributes["http-equiv"] = value; } }'#10'public string Scheme { get { return Attributes["scheme"]; } set { Attributes["scheme"] = value; } }'#10,
+    'protected internal override void Render(HtmlTextWriter writer) { writer.WriteBeginTag("meta"); RenderAttributes(writer); writer.Write(" />"); }'#10'}'#10'public class HtmlLink : HtmlControl'#10'{'#10'public HtmlLink() : base("link") { }'#10,
+    'public string Href { get { return Attributes["href"]; } set { Attributes["href"] = value; } }'#10'protected internal override void Render(HtmlTextWriter writer) { writer.WriteBeginTag("link"); RenderAttributes(writer); writer.Write(" />"); }'#10'}'#10,
+    'public class HtmlAnchor : HtmlContainerControl'#10'{'#10'public HtmlAnchor() : base("a") { }'#10'public string HRef { get { return Attributes["href"]; } set { Attributes["href"] = value; } }'#10,
+    'public string Target { get { return Attributes["target"]; } set { Attributes["target"] = value; } }'#10'public string Title { get { return Attributes["title"]; } set { Attributes["title"] = value; } }'#10,
+    'public string Name { get { return Attributes["name"]; } set { Attributes["name"] = value; } }'#10'public event EventHandler ServerClick;'#10'public void __Click() { if (ServerClick != null) ServerClick(this, EventArgs.Empty); }'#10'}'#10,
+    'public class HtmlImage : HtmlControl'#10'{'#10'public HtmlImage() : base("img") { }'#10'public string Src { get { return Attributes["src"]; } set { Attributes["src"] = value; } }'#10,
+    'public string Alt { get { return Attributes["alt"]; } set { Attributes["alt"] = value; } }'#10'public string Align { get { return Attributes["align"]; } set { Attributes["align"] = value; } }'#10,
+    'public int Border { get { int v; return int.TryParse(Attributes["border"], out v) ? v : -1; } set { Attributes["border"] = value.ToString(); } }'#10,
+    'public int Width { get { int v; return int.TryParse(Attributes["width"], out v) ? v : -1; } set { Attributes["width"] = value.ToString(); } }'#10,
+    'public int Height { get { int v; return int.TryParse(Attributes["height"], out v) ? v : -1; } set { Attributes["height"] = value.ToString(); } }'#10,
+    'protected internal override void Render(HtmlTextWriter writer) { writer.WriteBeginTag("img"); RenderAttributes(writer); writer.Write(" />"); }'#10'}'#10'public abstract class HtmlInputControl : HtmlControl'#10'{'#10,
+    'protected HtmlInputControl(string type) : base("input") { Attributes["type"] = type; }'#10'public virtual string Name { get { return UniqueID; } set { } }'#10'public string Type { get { return Attributes["type"]; } }'#10,
+    'public virtual string Value { get { string v = Attributes["value"]; return v == null ? "" : v; } set { Attributes["value"] = value; } }'#10,
+    'protected override void RenderAttributes(HtmlTextWriter writer) { if (ID != null) writer.WriteAttribute("name", UniqueID); base.RenderAttributes(writer); }'#10,
+    'protected internal override void Render(HtmlTextWriter writer) { writer.WriteBeginTag("input"); RenderAttributes(writer); writer.Write(" />"); }'#10'internal override string __Value() { return Value; }'#10'}'#10,
+    'public class HtmlInputText : HtmlInputControl'#10'{'#10'public HtmlInputText() : base("text") { }'#10'public HtmlInputText(string type) : base(type) { }'#10,
+    'public int MaxLength { get { int v; return int.TryParse(Attributes["maxlength"], out v) ? v : -1; } set { Attributes["maxlength"] = value.ToString(); } }'#10,
+    'public int Size { get { int v; return int.TryParse(Attributes["size"], out v) ? v : -1; } set { Attributes["size"] = value.ToString(); } }'#10'public event EventHandler ServerChange;'#10'}'#10,
+    'public class HtmlInputPassword : HtmlInputText { public HtmlInputPassword() : base("password") { } }'#10'public class HtmlInputHidden : HtmlInputControl { public HtmlInputHidden() : base("hidden") { } public event EventHandler ServerChange; }'#10,
+    'public class HtmlInputCheckBox : HtmlInputControl'#10'{'#10'public HtmlInputCheckBox() : base("checkbox") { }'#10,
+    'public bool Checked { get { return Attributes["checked"] != null; } set { if (value) Attributes["checked"] = "checked"; else Attributes.Remove("checked"); } }'#10'public event EventHandler ServerChange;'#10,
+    'internal override string __Value() { return Checked ? "on" : ""; }'#10'}'#10'public class HtmlInputRadioButton : HtmlInputControl'#10'{'#10'public HtmlInputRadioButton() : base("radio") { }'#10,
+    'public bool Checked { get { return Attributes["checked"] != null; } set { if (value) Attributes["checked"] = "checked"; else Attributes.Remove("checked"); } }'#10,
+    'public override string Name { get { string n = Attributes["name"]; return n == null ? UniqueID : n; } set { Attributes["name"] = value; } }'#10'public event EventHandler ServerChange;'#10'}'#10'public class HtmlInputButton : HtmlInputControl'#10'{'#10,
+    'public HtmlInputButton() : base("button") { CausesValidation = true; }'#10'public HtmlInputButton(string type) : base(type) { CausesValidation = true; }'#10'public bool CausesValidation { get; set; }'#10'public string ValidationGroup { get; set; }'#10,
+    'public event EventHandler ServerClick;'#10'public void __Click() { if (ServerClick != null) ServerClick(this, EventArgs.Empty); }'#10'}'#10,
+    'public class HtmlInputSubmit : HtmlInputButton { public HtmlInputSubmit() : base("submit") { } public HtmlInputSubmit(string type) : base(type) { } }'#10,
+    'public class HtmlInputReset : HtmlInputButton { public HtmlInputReset() : base("reset") { } }'#10'public class HtmlInputImage : HtmlInputControl'#10'{'#10'public HtmlInputImage() : base("image") { }'#10,
+    'public string Src { get { return Attributes["src"]; } set { Attributes["src"] = value; } }'#10'public string Alt { get { return Attributes["alt"]; } set { Attributes["alt"] = value; } }'#10'public event ImageClickEventHandler ServerClick;'#10'}'#10,
+    'public class HtmlInputFile : HtmlInputControl'#10'{'#10'public HtmlInputFile() : base("file") { }'#10,
+    'public HttpPostedFile PostedFile { get { HttpContext c = HttpContext.Current; return c == null || UniqueID == null ? null : c.Request.Files[UniqueID]; } }'#10,
+    'public string Accept { get { return Attributes["accept"]; } set { Attributes["accept"] = value; } }'#10'}'#10'public class HtmlButton : HtmlContainerControl'#10'{'#10'public HtmlButton() : base("button") { CausesValidation = true; }'#10,
+    'public bool CausesValidation { get; set; }'#10'public string ValidationGroup { get; set; }'#10'public event EventHandler ServerClick;'#10'public void __Click() { if (ServerClick != null) ServerClick(this, EventArgs.Empty); }'#10'}'#10,
+    'public class HtmlTextArea : HtmlContainerControl'#10'{'#10'public HtmlTextArea() : base("textarea") { }'#10'public string Value { get { return InnerText; } set { InnerText = value; } }'#10'public string Name { get { return UniqueID; } set { } }'#10,
+    'public int Rows { get { int v; return int.TryParse(Attributes["rows"], out v) ? v : -1; } set { Attributes["rows"] = value.ToString(); } }'#10,
+    'public int Cols { get { int v; return int.TryParse(Attributes["cols"], out v) ? v : -1; } set { Attributes["cols"] = value.ToString(); } }'#10'public event EventHandler ServerChange;'#10'internal override string __Value() { return Value; }'#10'}'#10,
+    'public class HtmlSelect : HtmlContainerControl'#10'{'#10'System.Web.UI.WebControls.ListItemCollection _items = new System.Web.UI.WebControls.ListItemCollection();'#10'public HtmlSelect() : base("select") { }'#10,
+    'public System.Web.UI.WebControls.ListItemCollection Items { get { return _items; } }'#10'public object DataSource { get; set; }'#10'public string DataTextField { get; set; }'#10'public string DataValueField { get; set; }'#10,
+    'public string DataMember { get; set; }'#10'public bool Multiple { get { return Attributes["multiple"] != null; } set { if (value) Attributes["multiple"] = "multiple"; else Attributes.Remove("multiple"); } }'#10,
+    'public int Size { get { int v; return int.TryParse(Attributes["size"], out v) ? v : -1; } set { Attributes["size"] = value.ToString(); } }'#10,
+    'public int SelectedIndex { get { for (int i = 0; i < _items.Count; i++) if (_items[i].Selected) return i; return _items.Count > 0 && !Multiple ? 0 : -1; } set { for (int i = 0; i < _items.Count; i++) _items[i].Selected = i == value; } }'#10,
+    'public string Value { get { int k = SelectedIndex; return k < 0 ? "" : _items[k].Value; } set { for (int i = 0; i < _items.Count; i++) _items[i].Selected = _items[i].Value == value; } }'#10'public event EventHandler ServerChange;'#10,
+    'public override void DataBind()'#10'{'#10'OnDataBinding(EventArgs.Empty);'#10'if (DataSource == null) return;'#10'_items.Clear();'#10'foreach (object o in System.Web.UI.WebControls.__Data.Items(DataSource, DataMember))'#10'{'#10,
+    'string t = System.Web.UI.WebControls.__Data.Field(o, DataTextField), v = string.IsNullOrEmpty(DataValueField) ? t : System.Web.UI.WebControls.__Data.Field(o, DataValueField);'#10'_items.Add(new System.Web.UI.WebControls.ListItem(t, v));'#10'}'#10'}'#10,
+    'protected internal override void RenderChildren(HtmlTextWriter writer) { int s = SelectedIndex; for (int i = 0; i < _items.Count; i++) writer.Write("<option" + (_items[i].Selected || i == s ? " selected=\"selected\"" : "") + " value=\"" + H',
+    'ttpUtility.HtmlAttributeEncode(_items[i].Value) + "\">" + HttpUtility.HtmlEncode(_items[i].Text) + "</option>"); }'#10'internal override string __Value() { return Value; }'#10'}'#10'public class HtmlTableCell : HtmlContainerControl'#10'{'#10,
+    'public HtmlTableCell() : base("td") { }'#10'public HtmlTableCell(string tagName) : base(tagName) { }'#10'public string Align { get { return Attributes["align"]; } set { Attributes["align"] = value; } }'#10,
+    'public string VAlign { get { return Attributes["valign"]; } set { Attributes["valign"] = value; } }'#10,
+    'public int ColSpan { get { int v; return int.TryParse(Attributes["colspan"], out v) ? v : -1; } set { Attributes["colspan"] = value.ToString(); } }'#10,
+    'public int RowSpan { get { int v; return int.TryParse(Attributes["rowspan"], out v) ? v : -1; } set { Attributes["rowspan"] = value.ToString(); } }'#10,
+    'public string Width { get { return Attributes["width"]; } set { Attributes["width"] = value; } }'#10'public string Height { get { return Attributes["height"]; } set { Attributes["height"] = value; } }'#10,
+    'public string BgColor { get { return Attributes["bgcolor"]; } set { Attributes["bgcolor"] = value; } }'#10,
+    'public bool NoWrap { get { return Attributes["nowrap"] != null; } set { if (value) Attributes["nowrap"] = "nowrap"; else Attributes.Remove("nowrap"); } }'#10'}'#10,
+    'public class HtmlTableCellCollection : System.Collections.Generic.IEnumerable<HtmlTableCell>'#10'{'#10'HtmlTableRow _r;'#10'internal HtmlTableCellCollection(HtmlTableRow r) { _r = r; }'#10'public int Count { get { return _r.Controls.Count; } }'#10,
+    'public HtmlTableCell this[int index] { get { return (HtmlTableCell)_r.Controls[index]; } }'#10'public void Add(HtmlTableCell cell) { _r.Controls.Add(cell); }'#10'public void Insert(int index, HtmlTableCell cell) { _r.Controls.AddAt(index, cell); }'#10,
+    'public void Remove(HtmlTableCell cell) { _r.Controls.Remove(cell); }'#10'public void RemoveAt(int index) { _r.Controls.RemoveAt(index); }'#10'public void Clear() { _r.Controls.Clear(); }'#10,
+    'public System.Collections.Generic.IEnumerator<HtmlTableCell> GetEnumerator() { System.Collections.Generic.List<HtmlTableCell> l = new System.Collections.Generic.List<HtmlTableCell>(); for (int i = 0; i < Count; i++) l.Add(this[i]); return l',
+    '.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return GetEnumerator(); }'#10'}'#10'public class HtmlTableRow : HtmlContainerControl'#10'{'#10'HtmlTableCellCollection _cells;'#10,
+    'public HtmlTableRow() : base("tr") { _cells = new HtmlTableCellCollection(this); }'#10'public virtual HtmlTableCellCollection Cells { get { return _cells; } }'#10,
+    'public string Align { get { return Attributes["align"]; } set { Attributes["align"] = value; } }'#10'public string VAlign { get { return Attributes["valign"]; } set { Attributes["valign"] = value; } }'#10,
+    'public string BgColor { get { return Attributes["bgcolor"]; } set { Attributes["bgcolor"] = value; } }'#10'}'#10'public class HtmlTableRowCollection : System.Collections.Generic.IEnumerable<HtmlTableRow>'#10'{'#10'HtmlTable _t;'#10,
+    'internal HtmlTableRowCollection(HtmlTable t) { _t = t; }'#10'public int Count { get { return _t.Controls.Count; } }'#10'public HtmlTableRow this[int index] { get { return (HtmlTableRow)_t.Controls[index]; } }'#10,
+    'public void Add(HtmlTableRow row) { _t.Controls.Add(row); }'#10'public void Insert(int index, HtmlTableRow row) { _t.Controls.AddAt(index, row); }'#10'public void Remove(HtmlTableRow row) { _t.Controls.Remove(row); }'#10,
+    'public void RemoveAt(int index) { _t.Controls.RemoveAt(index); }'#10'public void Clear() { _t.Controls.Clear(); }'#10,
+    'public System.Collections.Generic.IEnumerator<HtmlTableRow> GetEnumerator() { System.Collections.Generic.List<HtmlTableRow> l = new System.Collections.Generic.List<HtmlTableRow>(); for (int i = 0; i < Count; i++) l.Add(this[i]); return l.Ge',
+    'tEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return GetEnumerator(); }'#10'}'#10'public class HtmlTable : HtmlContainerControl'#10'{'#10'HtmlTableRowCollection _rows;'#10,
+    'public HtmlTable() : base("table") { _rows = new HtmlTableRowCollection(this); }'#10'public virtual HtmlTableRowCollection Rows { get { return _rows; } }'#10,
+    'public int Border { get { int v; return int.TryParse(Attributes["border"], out v) ? v : -1; } set { Attributes["border"] = value.ToString(); } }'#10,
+    'public int CellPadding { get { int v; return int.TryParse(Attributes["cellpadding"], out v) ? v : -1; } set { Attributes["cellpadding"] = value.ToString(); } }'#10,
+    'public int CellSpacing { get { int v; return int.TryParse(Attributes["cellspacing"], out v) ? v : -1; } set { Attributes["cellspacing"] = value.ToString(); } }'#10,
+    'public string Width { get { return Attributes["width"]; } set { Attributes["width"] = value; } }'#10'public string Height { get { return Attributes["height"]; } set { Attributes["height"] = value; } }'#10,
+    'public string Align { get { return Attributes["align"]; } set { Attributes["align"] = value; } }'#10'public string BgColor { get { return Attributes["bgcolor"]; } set { Attributes["bgcolor"] = value; } }'#10'}'#10'}'#10'namespace System.Web.UI'#10'{'#10,
+    'public interface __IParsed'#10'{'#10'void __SetAttr(string name, string value);'#10'object __Prop(string name);'#10'void __AddItem(string name, object item);'#10'void __SetTemplate(string name, ITemplate template);'#10'void __AddText(string text);'#10'}'#10,
+    'public static class __P'#10'{'#10'static __IParsed I(object o)'#10'{'#10'__IParsed p = o as __IParsed;'#10'if (p != null) return p;'#10'Control c = o as Control; if (c != null) return new __CtlParsed(c);'#10,
+    'System.Web.UI.WebControls.ListItem l = o as System.Web.UI.WebControls.ListItem; if (l != null) return new __ItemParsed(l);'#10,
+    'throw new HttpException("L''objet " + (o == null ? "null" : o.GetType().Name) + " ne peut pas \u00eatre d\u00e9crit dans une page.");'#10'}'#10,
+    'public static bool Bool(string v) { string s = v == null ? "" : v.Trim().ToLower(); if (s == "true") return true; if (s == "false" || s == "") return false; throw new FormatException("Valeur bool\u00e9enne incorrecte : ''" + v + "'' (true ou ',
+    'false)."); }'#10'public static void A(object o, string name, string value) { I(o).__SetAttr(name, value); }'#10'public static object Prop(object o, string name)'#10'{'#10'object r = I(o).__Prop(name);'#10,
+    'if (r == null) throw new HttpException("''" + o.GetType().Name + "'' n''a pas de propri\u00e9t\u00e9 ''" + name + "''.");'#10'return r;'#10'}'#10'public static void Item(object o, string name, object item) { I(o).__AddItem(name, item); }'#10,
+    'public static void Tpl(object o, string name, ITemplate t) { I(o).__SetTemplate(name, t); }'#10'public static void Text(object o, string text) { I(o).__AddText(text); }'#10'public static void Add(object parent, object child)'#10'{'#10,
+    'Control p = parent as Control, c = child as Control;'#10'if (p != null && c != null) { p.Controls.Add(c); return; }'#10'I(parent).__AddItem("", child);'#10'}'#10,
+    'public static void Code(object parent, System.Func<object> f, bool encode) { Add(parent, new __CodeControl(f, encode)); }'#10,
+    'public static void BindText(object parent, System.Func<object> f) { DataBoundLiteralControl l = new DataBoundLiteralControl(); new __Binder(l, "Text", f); Add(parent, l); }'#10,
+    'public static void Bind(object o, string name, System.Func<object> f)'#10'{'#10'Control c = o as Control;'#10,
+    'if (c == null) throw new HttpException("<%# %> : seul un contr\u00f4le peut \u00eatre li\u00e9 \u00e0 des donn\u00e9es (" + o.GetType().Name + ").");'#10'new __Binder(c, name, f);'#10'}'#10'}'#10'sealed class __CtlParsed : __IParsed'#10'{'#10'Control _c;'#10,
+    'public __CtlParsed(Control c) { _c = c; }'#10'public void __SetAttr(string name, string value) { _c.__SetAttr(name, value); }'#10'public object __Prop(string name) { return _c.__Prop(name); }'#10,
+    'public void __AddItem(string name, object item) { _c.__AddItem(name, item); }'#10'public void __SetTemplate(string name, ITemplate template) { _c.__SetTemplate(name, template); }'#10'public void __AddText(string text) { _c.__AddText(text); }'#10'}'#10,
+    'sealed class __ItemParsed : __IParsed'#10'{'#10'System.Web.UI.WebControls.ListItem _l;'#10'public __ItemParsed(System.Web.UI.WebControls.ListItem l) { _l = l; }'#10'public void __SetAttr(string name, string value) { _l.__SetAttr(name, value); }'#10,
+    'public object __Prop(string name) { return null; }'#10'public void __AddItem(string name, object item) { }'#10'public void __SetTemplate(string name, ITemplate template) { }'#10'public void __AddText(string text) { _l.__AddText(text); }'#10'}'#10,
+    'sealed class __Binder'#10'{'#10'Control _c; string _n; System.Func<object> _f;'#10'public __Binder(Control c, string name, System.Func<object> f) { _c = c; _n = name; _f = f; c.DataBinding += OnBind; }'#10'void OnBind(object sender, EventArgs e)'#10'{'#10,
+    'object v = _f();'#10'string s = v == null || v is DBNull ? "" : v.ToString();'#10'LiteralControl l = _c as LiteralControl;'#10'if (l != null && _n == "Text") l.Text = s; else _c.__SetAttr(_n, s);'#10'}'#10'}'#10'public sealed class __CodeControl : Control'#10'{'#10,
+    'System.Func<object> _f; bool _enc;'#10'public __CodeControl(System.Func<object> f, bool encode) { _f = f; _enc = encode; }'#10'protected internal override void Render(HtmlTextWriter writer)'#10'{'#10'object v = _f();'#10,
+    'string s = v == null ? "" : v.ToString();'#10'writer.Write(_enc ? HttpUtility.HtmlEncode(s) : s);'#10'}'#10'}'#10'}'#10);
 
 { ==================================================================== }
 { Partie 98 - Ligne de commande, aide                                  }
@@ -21201,7 +23375,8 @@ Begin
   HelpLine(' /platform:os2         (/p:os2, /os2) LX 32 bits, OS/2 et OS2-Zero (d' + #130 + 'faut)');
   HelpLine(' /platform:win32       (/p:win32, /win32) PE 32 bits, Windows et OS2-Zero');
   HelpLine(' /platform:dos         (/p:dos, /dos) MZ 8086 pour MS-DOS (CSC /help:dos)');
-  HelpLine(' /target:exe           (/t:exe) programme console (seule cible possible)');
+  HelpLine(' /target:exe           (/t:exe) programme console (d' + #130 + 'faut)');
+  HelpLine(' /target:library       (/t:library) biblioth' + #138 + 'que .DLL, sans Main (site Web)');
   HelpLine(' /main:<type>          (/m:) classe qui contient le Main ' + #133 + ' utiliser');
   HelpLine(' /stack:<octets>       taille de la pile (d' + #130 + 'faut 1 Mo ; DOS : 64 Ko)');
   HelpLine(' /heap:<octets>        taille d''un bloc du tas (d' + #130 + 'faut 1 Mo ; sauf DOS)');
@@ -21234,6 +23409,8 @@ Begin
   HelpLine('                       - DIVERS -');
   HelpLine(' /prg                  progression dans \SHAREMEM\ZCSC.PRG (Zero C# Dev.)');
   HelpLine(' /listlib              liste des membres de la biblioth' + #138 + 'que int' + #130 + 'gr' + #130 + 'e');
+  HelpLine(' /checklib             compile toute la biblioth' + #138 + 'que (entretien de Zero C#)');
+  HelpLine(' /pagecs               C# produit pour chaque page .aspx/.ascx (page.aspx.g)');
   HelpLine(' /version              version');
   HelpLine(' /test                 essais internes du compilateur');
   HelpLine(' /help, /?, /h         cette aide ; /help:<sujet> pour les sujets options,');
@@ -21529,12 +23706,14 @@ Begin
   Else If (L = 'target') Or (L = 't') Then
   Begin
     V := LoStr(V);
-    If (V <> 'exe') And (V <> 'console') Then
+    If (V = 'library') Or (V = 'dll') Then Opt.LibTarget := True
+    Else If (V = 'exe') Or (V = 'console') Then Opt.LibTarget := False
+    Else
     Begin
-      If (V = 'library') Or (V = 'dll') Or (V = 'module') Or (V = 'winexe') Then
-        CmdError(9020, 'La cible ''' + V + ''' n''est pas prise en charge par Zero C# : seule /target:exe est possible')
+      If (V = 'module') Or (V = 'winexe') Then
+        CmdError(9020, 'La cible ''' + V + ''' n''est pas prise en charge par Zero C# : /target:exe ou /target:library')
       Else
-        CmdError(2019, 'Cible inconnue ''' + V + ''' : seule /target:exe est possible');
+        CmdError(2019, 'Cible inconnue ''' + V + ''' : /target:exe ou /target:library');
     End;
   End
   Else If (L = 'main') Or (L = 'm') Then Opt.MainClass := V
@@ -21575,6 +23754,8 @@ Begin
   Else If L = 'syntaxonly' Then Opt.SyntaxOnly := True
   Else If L = 'prg' Then Opt.Prg := True
   Else If L = 'listlib' Then Opt.ListLib := True
+  Else If L = 'checklib' Then Opt.CheckLib := True
+  Else If L = 'pagecs' Then Opt.PageCs := True
   Else If L = 'version' Then Opt.Version := True
   Else If (L = 'help') Or (L = '?') Or (L = 'h') Then Begin Opt.Help := True; Opt.HelpTopic := V; End
   Else If L = 'test' Then Opt.Test := True
@@ -22047,6 +24228,905 @@ Begin
   If TestBad > 0 Then Halt(EXIT_ERRORS) Else Halt(EXIT_OK);
 End;
 
+{ ---------------- pages ASP.NET (.aspx, .ascx, .master) ---------------- }
+{ Modele CodeFile d'ASP.NET 2.0 : la classe de la page est partielle ;    }
+{ le fichier .aspx.cs n'a pas les champs des controles, qu'ASP.NET        }
+{ ecrit lui-meme a partir des balises runat="server" qui ont un ID. CSC   }
+{ fait de meme : la page est remplacee, en memoire, par l'autre partie de }
+{ la classe, ecrite en C# :                                               }
+{   <%@ Page CodeFile="a.aspx.cs" Inherits="admin" %>                     }
+{   <asp:Label id="lblLogin" runat="server" />                            }
+{ devient                                                                 }
+{   public partial class admin (accolade)                                 }
+{     protected System.Web.UI.WebControls.Label lblLogin;                 }
+{   (accolade fermante)                                                   }
+{ Chaque champ est ecrit a la ligne et a la colonne de sa balise : une    }
+{ erreur (type de controle inconnu, ID en double) est signalee dans la    }
+{ page. Regles :                                                          }
+{  - Inherits et CodeFile : champs dans la classe partielle Inherits ;    }
+{  - Inherits sans CodeFile (CodeBehind, les champs sont dans le          }
+{    .designer.cs) : classe ASP.<fichier>_aspx derivee de Inherits, sans  }
+{    champ ;                                                              }
+{  - sans Inherits : classe ASP.<fichier>_aspx (ou ClassName) derivee de  }
+{    Page, UserControl ou MasterPage, avec les champs ;                   }
+{  - <script runat="server"> : son code va dans la classe ;               }
+{  - controles dans un modele (<ItemTemplate>...) : pas de champ, comme   }
+{    ASP.NET ;                                                            }
+{  - <%@ Register TagPrefix TagName Src %> : type du controle utilisateur }
+{    lu dans le .ascx (Inherits ou ClassName) ; Namespace : espace.Nom.   }
+
+{ 1 .aspx (Page), 2 .ascx (Control), 3 .master (Master), 4 .asax, 0 autre }
+Function PageKind(Const Nm : String) : LongInt;
+Var E : String; I : LongInt;
+Begin
+  E := '';
+  For I := Length(Nm) DownTo 1 Do
+  Begin
+    If (Nm[I] = '\') Or (Nm[I] = '/') Or (Nm[I] = ':') Then Break;
+    If Nm[I] = '.' Then Begin E := UpStr(Copy(Nm, I, 255)); Break; End;
+  End;
+  If E = '.ASPX' Then PageKind := 1
+  Else If E = '.ASCX' Then PageKind := 2
+  Else If E = '.MASTER' Then PageKind := 3
+  Else If E = '.ASAX' Then PageKind := 4
+  Else PageKind := 0;
+End;
+
+Const
+  { controles <asp:...> : nom exact ; 'U' devant : System.Web.UI, sinon
+    System.Web.UI.WebControls }
+  ASP_CTLS : Array[1..4] Of String[250] = (
+    ';AdRotator;BulletedList;Button;Calendar;ChangePassword;CheckBox;CheckBoxList;CompareValidator;Content;ContentPlaceHolder;CustomValidator;DataGrid;DataList;DetailsView;DropDownList;FileUpload;FormView;GridView;HiddenField;HyperLink;Image;ImageButton;',
+    ';ImageMap;Label;LinkButton;ListBox;Literal;Localize;Login;LoginName;LoginStatus;LoginView;Menu;MultiView;ObjectDataSource;Panel;PlaceHolder;RadioButton;RadioButtonList;RangeValidator;RegularExpressionValidator;Repeater;RequiredFieldValidator;',
+    ';SiteMapPath;SqlDataSource;Table;TableCell;TableHeaderCell;TableRow;TextBox;TreeView;ValidationSummary;View;Wizard;XmlDataSource;Xml;',
+    ';UScriptManager;UScriptManagerProxy;UUpdatePanel;UUpdateProgress;UTimer;');
+
+{ type .NET d'une balise <asp:Nom> (casse quelconque) }
+Function AspCtlType(Const Nm : String) : String;
+Var I, P, Q, Pass : LongInt; L, U : String;
+Begin
+  For Pass := 0 To 1 Do
+    For I := 1 To 4 Do
+    Begin
+      If Pass = 0 Then U := ';' + UpStr(Nm) + ';' Else U := ';U' + UpStr(Nm) + ';';
+      P := Pos(U, UpStr(ASP_CTLS[I]));
+      If P > 0 Then
+      Begin
+        Q := P + 1;
+        While ASP_CTLS[I][Q] <> ';' Do Inc(Q);
+        L := Copy(ASP_CTLS[I], P + 1, Q - P - 1);
+        If Pass = 1 Then AspCtlType := 'System.Web.UI.' + Copy(L, 2, 255)
+        Else AspCtlType := 'System.Web.UI.WebControls.' + L;
+        Exit;
+      End;
+    End;
+  { inconnu : le nom tel quel (le compilateur dira que le type manque) }
+  AspCtlType := 'System.Web.UI.WebControls.' + Nm;
+End;
+
+{ type .NET d'une balise HTML runat="server" }
+Function HtmlCtlType(Const Nm, TypeAttr : String) : String;
+Var N, T, R : String;
+Begin
+  N := LoStr(Nm); T := LoStr(TypeAttr);
+  If N = 'form' Then R := 'HtmlForm'
+  Else If N = 'head' Then R := 'HtmlHead'
+  Else If N = 'title' Then R := 'HtmlTitle'
+  Else If N = 'a' Then R := 'HtmlAnchor'
+  Else If N = 'img' Then R := 'HtmlImage'
+  Else If N = 'select' Then R := 'HtmlSelect'
+  Else If N = 'textarea' Then R := 'HtmlTextArea'
+  Else If N = 'table' Then R := 'HtmlTable'
+  Else If N = 'tr' Then R := 'HtmlTableRow'
+  Else If (N = 'td') Or (N = 'th') Then R := 'HtmlTableCell'
+  Else If N = 'button' Then R := 'HtmlButton'
+  Else If N = 'link' Then R := 'HtmlLink'
+  Else If N = 'meta' Then R := 'HtmlMeta'
+  Else If N = 'input' Then
+  Begin
+    If (T = '') Or (T = 'text') Then R := 'HtmlInputText'
+    Else If T = 'password' Then R := 'HtmlInputPassword'
+    Else If T = 'hidden' Then R := 'HtmlInputHidden'
+    Else If T = 'checkbox' Then R := 'HtmlInputCheckBox'
+    Else If T = 'radio' Then R := 'HtmlInputRadioButton'
+    Else If T = 'submit' Then R := 'HtmlInputSubmit'
+    Else If T = 'reset' Then R := 'HtmlInputReset'
+    Else If T = 'image' Then R := 'HtmlInputImage'
+    Else If T = 'file' Then R := 'HtmlInputFile'
+    Else R := 'HtmlInputButton';
+  End
+  Else R := 'HtmlGenericControl';
+  HtmlCtlType := 'System.Web.UI.HtmlControls.' + R;
+End;
+
+Const
+  PG_MAXA = 24; PG_MAXST = 64; MAXNB = 16;
+  EK_CTL = 1; EK_PROP = 2; EK_TPL = 3; EK_ITEM = 4;
+Var
+  { etat de PageToCs (hors de la pile) : elements ouverts, methodes produites }
+  SKind : Array[1..PG_MAXST] Of Byte;
+  SName, SVar, SProp : Array[1..PG_MAXST] Of String[63];
+  SDepth : Array[1..PG_MAXST] Of LongInt;
+  SAsp : Array[1..PG_MAXST] Of Boolean;
+  PgB : Array[0..MAXNB] Of TBuf;
+  TM, XB : TBuf;
+  AKey, AVal : Array[1..PG_MAXA] Of String;
+  AKeyO : Array[1..PG_MAXA] Of String[63];
+
+Procedure PageToCs(FNo : LongInt);
+Const MAXA = PG_MAXA; MAXREG = 32;
+Var B, O : TBuf; P, Ln, LS, OLn, OCol, Kind, TplDepth, DirLn, I, K, NA, NReg : LongInt;
+    SP, NB, VarCnt, TxtStart, TagStart, CF : LongInt; V, Owner : String; AutoWire, NoArg : Boolean;
+    RegPfx, RegName, RegType : Array[1..MAXREG] Of String[127];
+    Inherits, CodeFile, ClsName, Base, Ns, Cls, TagNm, Id, RunAt, Ty, S, Dir : String;
+    SelfClose, Closing : Boolean; TagLn, TagCol : LongInt;
+
+  Function Ch(Ofs : LongInt) : LongInt;
+  Begin
+    If P + Ofs < B.Len Then Ch := B.P^[P + Ofs] Else Ch := 0;
+  End;
+
+  Procedure Adv;
+  Begin
+    If P < B.Len Then
+    Begin
+      If B.P^[P] = 10 Then Begin Inc(Ln); LS := P + 1; End;
+      Inc(P);
+    End;
+  End;
+
+  Function At(Const S : String) : Boolean;
+  Var J : LongInt;
+  Begin
+    At := False;
+    For J := 1 To Length(S) Do
+      If UpCase(Chr(Ch(J - 1))) <> UpCase(S[J]) Then Exit;
+    At := True;
+  End;
+
+  Procedure SkipTo(Const S : String);
+  Var J : LongInt;
+  Begin
+    While (P < B.Len) And Not At(S) Do Adv;
+    For J := 1 To Length(S) Do Adv;
+  End;
+
+  Procedure SkipBlanks;
+  Begin
+    While (P < B.Len) And (Ch(0) In [9, 10, 13, 32]) Do Adv;
+  End;
+
+  Function ReadName : String;
+  Var R : String;
+  Begin
+    R := '';
+    While (P < B.Len) And (Chr(Ch(0)) In ['A'..'Z', 'a'..'z', '0'..'9', ':', '-', '_', '.']) Do
+    Begin
+      If Length(R) < 250 Then R := R + Chr(Ch(0));
+      Adv;
+    End;
+    ReadName := R;
+  End;
+
+  { attributs jusqu'a > (balise) ou %> (directive) }
+  Procedure ReadAttrs(Directive : Boolean);
+  Var Key, V : String; Q : LongInt;
+  Begin
+    NA := 0; SelfClose := False;
+    While P < B.Len Do
+    Begin
+      SkipBlanks;
+      If Directive And At('%>') Then Begin Adv; Adv; Exit; End;
+      If Not Directive And At('/>') Then Begin Adv; Adv; SelfClose := True; Exit; End;
+      If Not Directive And (Ch(0) = Ord('>')) Then Begin Adv; Exit; End;
+      If At('<%') Then Begin SkipTo('%>'); Continue; End;
+      Key := ReadName;
+      If Key = '' Then Begin Adv; Continue; End;
+      SkipBlanks;
+      V := '';
+      If Ch(0) = Ord('=') Then
+      Begin
+        Adv; SkipBlanks;
+        If (Ch(0) = Ord('"')) Or (Ch(0) = 39) Then
+        Begin
+          Q := Ch(0); Adv;
+          While (P < B.Len) And (Ch(0) <> Q) Do
+          Begin
+            If At('<%') Then
+            Begin
+              { expression <%# ... %>, <%$ ... %> : gardee telle quelle }
+              While (P < B.Len) And Not At('%>') Do
+              Begin
+                If Length(V) < 250 Then V := V + Chr(Ch(0));
+                Adv;
+              End;
+              Adv; Adv;
+              V := V + '%>';
+              Continue;
+            End;
+            If Length(V) < 250 Then V := V + Chr(Ch(0));
+            Adv;
+          End;
+          Adv;
+        End
+        Else
+          While (P < B.Len) And Not (Ch(0) In [9, 10, 13, 32, Ord('>')]) And Not At('/>') Do
+          Begin
+            If Length(V) < 250 Then V := V + Chr(Ch(0));
+            Adv;
+          End;
+      End;
+      If NA < MAXA Then Begin Inc(NA); AKey[NA] := LoStr(Key); AKeyO[NA] := Copy(Key, 1, 63); AVal[NA] := V; End;
+    End;
+  End;
+
+  Function AttrV(Const K0 : String) : String;
+  Var J : LongInt;
+  Begin
+    AttrV := '';
+    For J := 1 To NA Do If AKey[J] = K0 Then Begin AttrV := AVal[J]; Exit; End;
+  End;
+
+  Procedure Emit(Const S : String);
+  Begin
+    BufStr(O, S);
+    Inc(OCol, Length(S));
+  End;
+
+  { place la sortie a la ligne L, colonne C (une ligne de la page) }
+  Procedure EmitAt(L, C : LongInt);
+  Begin
+    While OLn < L Do Begin BufB(O, 10); Inc(OLn); OCol := 1; End;
+    While OCol < C Do Begin BufB(O, 32); Inc(OCol); End;
+  End;
+
+  { nom d'une classe d'apres un fichier : default.aspx -> default_aspx }
+  Function FileCls(Const F : String) : String;
+  Var R : String; J : LongInt;
+  Begin
+    R := FileBase(F);
+    For J := 1 To Length(R) Do
+      If Not (R[J] In ['A'..'Z', 'a'..'z', '0'..'9', '_']) Then R[J] := '_';
+    If (R <> '') And (R[1] In ['0'..'9']) Then R := '_' + R;
+    FileCls := LoStr(R);
+  End;
+
+  { type d'un controle utilisateur : Inherits ou ClassName de son .ascx }
+  Function AscxType(Const Src : String) : String;
+  Var F : String; SB : TBuf; SP, SLn, SLS, J : LongInt; R : String;
+  Begin
+    F := Src;
+    If Copy(F, 1, 2) = '~/' Then F := Copy(F, 3, 255);
+    If Pos('/', Dir) = 0 Then
+      For J := 1 To Length(F) Do If F[J] = '/' Then F[J] := '\';
+    R := 'ASP.' + FileCls(F);
+    { lecture du .ascx avec l'analyseur de la page (etat sauve) }
+    SB := B; SP := P; SLn := Ln; SLS := LS;
+    If LoadFile(Dir + F, B) Then
+    Begin
+      NormalizeSource(B);
+      P := 0;
+      While P < B.Len Do
+      Begin
+        If At('<%@') Then
+        Begin
+          Adv; Adv; Adv; SkipBlanks;
+          S := LoStr(ReadName);
+          ReadAttrs(True);
+          If S = 'control' Then
+          Begin
+            If AttrV('classname') <> '' Then R := AttrV('classname');
+            If AttrV('inherits') <> '' Then R := AttrV('inherits');
+            Break;
+          End;
+        End
+        Else Adv;
+      End;
+      If B.P <> Nil Then FreeMem(B.P, B.Cap);
+    End;
+    B := SB; P := SP; Ln := SLn; LS := SLS;
+    AscxType := R;
+  End;
+
+  Function TrimS(Const S0 : String) : String;
+  Var A0, Z0 : LongInt;
+  Begin
+    A0 := 1; Z0 := Length(S0);
+    While (A0 <= Z0) And (S0[A0] In [#9, #10, #13, ' ']) Do Inc(A0);
+    While (Z0 >= A0) And (S0[Z0] In [#9, #10, #13, ' ']) Do Dec(Z0);
+    TrimS := Copy(S0, A0, Z0 - A0 + 1);
+  End;
+
+  Procedure BufCat(Var D, S0 : TBuf);
+  Var J : LongInt;
+  Begin
+    BufNeed(D, S0.Len);
+    For J := 0 To S0.Len - 1 Do D.P^[D.Len + J] := S0.P^[J];
+    Inc(D.Len, S0.Len);
+  End;
+
+  { chaine C# : "..." avec les echappements }
+  Procedure WStr(Var D : TBuf; Const S0 : String);
+  Var J, C : LongInt;
+  Begin
+    BufB(D, Ord('"'));
+    For J := 1 To Length(S0) Do
+    Begin
+      C := Ord(S0[J]);
+      If (C = Ord('"')) Or (C = Ord('\')) Then Begin BufB(D, Ord('\')); BufB(D, C); End
+      Else If C = 10 Then BufStr(D, '\n')
+      Else If C = 9 Then BufStr(D, '\t')
+      Else If C >= 32 Then BufB(D, C);
+    End;
+    BufB(D, Ord('"'));
+  End;
+
+  Procedure WStmt(Const A, X, C : String);
+  Begin
+    BufStr(PgB[NB], A); BufStr(PgB[NB], X); BufStr(PgB[NB], C); BufB(PgB[NB], 10);
+  End;
+
+  { A + code lu par ReadCode + C }
+  Procedure WCode(Const A, C : String);
+  Begin
+    BufStr(PgB[NB], A); BufCat(PgB[NB], XB); BufStr(PgB[NB], C); BufB(PgB[NB], 10);
+  End;
+
+  { code d'un bloc <%x ... %> (apres le x) }
+  Procedure ReadCode;
+  Begin
+    XB.Len := 0;
+    While (P < B.Len) And Not At('%>') Do Begin BufB(XB, Ch(0)); Adv; End;
+    Adv; Adv;
+  End;
+
+  { mot W dans un source (pas dans un identificateur plus long) }
+  Function FindWord(Var Bf : TBuf; Const W : String) : LongInt;
+  Var J, I0, L0 : LongInt; Ok : Boolean;
+  Begin
+    FindWord := -1;
+    L0 := Length(W);
+    For J := 0 To Bf.Len - L0 Do
+    Begin
+      Ok := True;
+      For I0 := 1 To L0 Do If Bf.P^[J + I0 - 1] <> Ord(W[I0]) Then Begin Ok := False; Break; End;
+      If Not Ok Then Continue;
+      If (J > 0) And (Chr(Bf.P^[J - 1]) In ['A'..'Z', 'a'..'z', '0'..'9', '_']) Then Continue;
+      If (J + L0 < Bf.Len) And (Chr(Bf.P^[J + L0]) In ['A'..'Z', 'a'..'z', '0'..'9', '_']) Then Continue;
+      FindWord := J;
+      Exit;
+    End;
+  End;
+
+  Procedure PushElem(K0 : LongInt; Const N, Vr, Pr : String);
+  Begin
+    If SP >= PG_MAXST Then Exit;
+    Inc(SP);
+    SKind[SP] := K0; SName[SP] := Copy(N, 1, 63); SVar[SP] := Copy(Vr, 1, 63);
+    SProp[SP] := Copy(Pr, 1, 63); SDepth[SP] := 0; SAsp[SP] := False;
+  End;
+
+  Procedure PopElem;
+  Var R0 : String;
+  Begin
+    If SP <= 0 Then Exit;
+    If SKind[SP] = EK_TPL Then
+    Begin
+      { methode du modele ; Container = l'element (RepeaterItem...) }
+      R0 := SProp[SP];
+      BufStr(TM, 'void __Tpl' + Copy(R0, 1, Pos(' ', R0) - 1) + '(System.Web.UI.Control ' + SVar[SP] + ')'#10'{'#10);
+      Delete(R0, 1, Pos(' ', R0));
+      If FindWord(PgB[NB], 'Container') >= 0 Then
+        BufStr(TM, R0 + ' Container = ' + SVar[SP] + ' as ' + R0 + ';'#10);
+      BufCat(TM, PgB[NB]);
+      BufStr(TM, '}'#10);
+      If PgB[NB].P <> Nil Then FreeMem(PgB[NB].P, PgB[NB].Cap);
+      BufInit(PgB[NB]);
+      Dec(NB); Dec(TplDepth);
+    End;
+    Dec(SP);
+  End;
+
+  { conteneur courant du texte et des controles }
+  Function CurCont(Var R : String) : Boolean;
+  Begin
+    CurCont := True;
+    If SP = 0 Then Begin R := 'this'; Exit; End;
+    R := SVar[SP];
+    If SKind[SP] = EK_PROP Then CurCont := False;
+  End;
+
+  { texte de la page de TxtStart a E (exclu) : LiteralControl }
+  Procedure FlushText(E : LongInt);
+  Var R : String; J, N, C : LongInt;
+  Begin
+    If (TxtStart < E) And CurCont(R) Then
+    Begin
+      J := TxtStart;
+      While J < E Do
+      Begin
+        BufStr(PgB[NB], 'System.Web.UI.__P.Text(' + R + ', "');
+        N := 0;
+        While (J < E) And ((N < 200) Or ((B.P^[J] >= 128) And (B.P^[J] < 192))) Do
+        Begin
+          C := B.P^[J];
+          If (C = Ord('"')) Or (C = Ord('\')) Then Begin BufB(PgB[NB], Ord('\')); BufB(PgB[NB], C); End
+          Else If C = 10 Then BufStr(PgB[NB], '\n')
+          Else If C = 13 Then BufStr(PgB[NB], '\r')
+          Else If C = 9 Then BufStr(PgB[NB], '\t')
+          Else If C >= 32 Then BufB(PgB[NB], C);
+          Inc(J); Inc(N);
+        End;
+        BufStr(PgB[NB], '");'#10);
+      End;
+    End;
+    If E > TxtStart Then TxtStart := E;
+  End;
+
+  { type .NET d'une balise a prefixe (asp: ou controle enregistre) }
+  Function TagType(Const Nm : String) : String;
+  Var J, K0 : LongInt; R : String;
+  Begin
+    K0 := Pos(':', Nm);
+    R := '';
+    If K0 > 0 Then
+      For J := 1 To NReg Do
+        If (RegPfx[J] = LoStr(Copy(Nm, 1, K0 - 1))) And ((RegName[J] = '') Or (RegName[J] = LoStr(Copy(Nm, K0 + 1, 255)))) Then
+        Begin
+          If RegName[J] <> '' Then R := RegType[J]
+          Else R := RegType[J] + '.' + Copy(Nm, K0 + 1, 255);
+          Break;
+        End;
+    If R = '' Then R := AspCtlType(Copy(Nm, K0 + 1, 255));
+    TagType := R;
+  End;
+
+  { balise HTML connue (texte, et non propriete, dans un controle asp:) }
+  Function HtmlTag(Const S0 : String) : Boolean;
+  Const T1 = ';a;abbr;address;area;b;base;big;blockquote;body;br;button;caption;center;cite;code;col;colgroup;dd;del;dfn;div;dl;dt;em;embed;fieldset;font;form;';
+        T2 = ';h1;h2;h3;h4;h5;h6;head;hr;html;i;iframe;img;input;ins;kbd;label;legend;li;link;map;meta;nobr;object;ol;optgroup;option;p;param;pre;q;s;samp;';
+        T3 = ';script;select;small;span;strike;strong;style;sub;sup;table;tbody;td;textarea;tfoot;th;thead;title;tr;tt;u;ul;var;';
+  Var U : String;
+  Begin
+    U := ';' + S0 + ';';
+    HtmlTag := (Pos(U, T1) > 0) Or (Pos(U, T2) > 0) Or (Pos(U, T3) > 0);
+  End;
+
+  { attributs d'une balise : proprietes (texte), evenements, liaisons }
+  Procedure WAttrs(Const Vr : String; IsAsp : Boolean);
+  Var J, Q : LongInt; Ky, Ev, Va, In0 : String;
+  Begin
+    For J := 1 To NA Do
+    Begin
+      Ky := AKey[J]; Va := AVal[J];
+      If (Ky = 'runat') Or (Ky = 'id') Then Continue;
+      Ev := '';
+      If IsAsp And (Copy(Ky, 1, 2) = 'on') And (Length(Ky) > 2) And (Copy(Ky, 1, 8) <> 'onclient') Then
+      Begin
+        Ev := Copy(AKeyO[J], 3, 255);
+        Ev[1] := UpCase(Ev[1]);
+      End
+      Else If Not IsAsp And (Ky = 'onserverclick') Then Ev := 'ServerClick'
+      Else If Not IsAsp And (Ky = 'onserverchange') Then Ev := 'ServerChange';
+      If Ev <> '' Then
+      Begin
+        If Pos('<%', Va) = 0 Then WStmt(Vr + '.' + Ev + ' += ', TrimS(Va), ';');
+        Continue;
+      End;
+      If (Copy(Va, 1, 3) = '<%#') And (Copy(Va, Length(Va) - 1, 2) = '%>') Then
+      Begin
+        BufStr(PgB[NB], 'System.Web.UI.__P.Bind(' + Vr + ', ');
+        WStr(PgB[NB], AKeyO[J]);
+        WStmt(', () => (object)(', Copy(Va, 4, Length(Va) - 5), '));');
+        Continue;
+      End;
+      BufStr(PgB[NB], 'System.Web.UI.__P.A(' + Vr + ', ');
+      WStr(PgB[NB], AKeyO[J]);
+      BufStr(PgB[NB], ', ');
+      If (Copy(Va, 1, 3) = '<%$') And (Copy(Va, Length(Va) - 1, 2) = '%>') Then
+      Begin
+        In0 := TrimS(Copy(Va, 4, Length(Va) - 5));
+        Q := Pos(':', In0);
+        If (Q > 0) And (LoStr(TrimS(Copy(In0, 1, Q - 1))) = 'appsettings') Then
+        Begin
+          BufStr(PgB[NB], 'System.Configuration.ConfigurationManager.AppSettings[');
+          WStr(PgB[NB], TrimS(Copy(In0, Q + 1, 255)));
+          BufStr(PgB[NB], ']');
+        End
+        Else If (Q > 0) And (LoStr(TrimS(Copy(In0, 1, Q - 1))) = 'connectionstrings') Then
+        Begin
+          BufStr(PgB[NB], 'System.Configuration.ConfigurationManager.ConnectionStrings[');
+          WStr(PgB[NB], TrimS(Copy(In0, Q + 1, 255)));
+          BufStr(PgB[NB], '].ConnectionString');
+        End
+        Else BufStr(PgB[NB], '""');
+      End
+      Else WStr(PgB[NB], Va);
+      BufStr(PgB[NB], ');'#10);
+    End;
+  End;
+
+  { "Page_Load ( )" : methode sans parametre }
+  Function EmptyArgs(Var Bf : TBuf; J : LongInt) : Boolean;
+  Begin
+    EmptyArgs := False;
+    While (J < Bf.Len) And (Bf.P^[J] In [9, 10, 13, 32]) Do Inc(J);
+    If (J >= Bf.Len) Or (Bf.P^[J] <> Ord('(')) Then Exit;
+    Inc(J);
+    While (J < Bf.Len) And (Bf.P^[J] In [9, 10, 13, 32]) Do Inc(J);
+    EmptyArgs := (J < Bf.Len) And (Bf.P^[J] = Ord(')'));
+  End;
+
+Begin
+  B := SrcBuf[FNo];
+  Kind := PageKind(SrcName[FNo]);
+  Dir := FileDir(SrcName[FNo]);
+  BufInit(O);
+  { 1re passe : directives }
+  Inherits := ''; CodeFile := ''; ClsName := ''; DirLn := 1; NReg := 0; AutoWire := True;
+  P := 0; Ln := 1; LS := 0;
+  While P < B.Len Do
+  Begin
+    If At('<%--') Then Begin SkipTo('--%>'); Continue; End;
+    If At('<%@') Then
+    Begin
+      Adv; Adv; Adv; SkipBlanks;
+      TagLn := Ln;
+      S := LoStr(ReadName);
+      If (S = '') Or (Pos('=', S) > 0) Then S := 'page';
+      ReadAttrs(True);
+      If (S = 'page') Or (S = 'control') Or (S = 'master') Or (S = 'application') Then
+      Begin
+        DirLn := TagLn;
+        If AttrV('inherits') <> '' Then Inherits := AttrV('inherits');
+        If AttrV('codefile') <> '' Then CodeFile := AttrV('codefile');
+        If AttrV('classname') <> '' Then ClsName := AttrV('classname');
+        If LoStr(AttrV('autoeventwireup')) = 'false' Then AutoWire := False;
+      End
+      Else If (S = 'register') And (NReg < MAXREG) And (AttrV('tagprefix') <> '') Then
+      Begin
+        Inc(NReg);
+        RegPfx[NReg] := LoStr(AttrV('tagprefix'));
+        RegName[NReg] := LoStr(AttrV('tagname'));
+        If AttrV('src') <> '' Then RegType[NReg] := AscxType(AttrV('src'))
+        Else RegType[NReg] := AttrV('namespace');
+      End;
+      Continue;
+    End;
+    Adv;
+  End;
+  { classe produite }
+  Case Kind Of
+    2 : Base := 'System.Web.UI.UserControl';
+    3 : Base := 'System.Web.UI.MasterPage';
+    4 : Base := 'System.Web.HttpApplication';
+  Else Base := 'System.Web.UI.Page';
+  End;
+  If (Inherits <> '') And (CodeFile <> '') Then Begin Cls := Inherits; Base := ''; End
+  Else If Inherits <> '' Then Begin Cls := 'ASP.' + FileCls(SrcName[FNo]); Base := Inherits; End
+  Else If ClsName <> '' Then Cls := ClsName
+  Else Cls := 'ASP.' + FileCls(SrcName[FNo]);
+  Ns := '';
+  For I := Length(Cls) DownTo 1 Do
+    If Cls[I] = '.' Then Begin Ns := Copy(Cls, 1, I - 1); Cls := Copy(Cls, I + 1, 255); Break; End;
+  OLn := 1; OCol := 1;
+  EmitAt(DirLn, 1);
+  If Ns <> '' Then Emit('namespace ' + Ns + ' { ');
+  Emit('public partial class ' + Cls);
+  If Base <> '' Then Emit(' : ' + Base);
+  Emit(' { ');
+  { 2e passe : balises ; champs des controles, a leur place, et arbre des
+    controles (methode __BuildControlTree, ecrite a la fin de la classe) }
+  P := 0; Ln := 1; LS := 0; TplDepth := 0; SP := 0; NB := 0; VarCnt := 0;
+  BufInit(PgB[0]); BufInit(TM);
+  TxtStart := 0;
+  While P < B.Len Do
+  Begin
+    If Ch(0) <> Ord('<') Then Begin Adv; Continue; End;
+    If At('<%--') Then
+    Begin
+      FlushText(P);
+      SkipTo('--%>');
+      TxtStart := P;
+      Continue;
+    End;
+    If At('<%') Then
+    Begin
+      FlushText(P);
+      TagLn := Ln;
+      Adv; Adv;
+      K := Ch(0);
+      If (K = Ord('@')) Then SkipTo('%>')
+      Else If (K = Ord('#')) Or (K = Ord('=')) Or (K = Ord(':')) Then
+      Begin
+        Adv;
+        ReadCode;
+        If K = Ord('#') Then
+        Begin
+          If CurCont(S) Then WCode('System.Web.UI.__P.BindText(' + S + ', () => (object)(', '));');
+        End
+        Else If CurCont(S) Then
+        Begin
+          If K = Ord(':') Then WCode('System.Web.UI.__P.Code(' + S + ', () => (object)(', '), true);')
+          Else WCode('System.Web.UI.__P.Code(' + S + ', () => (object)(', '), false);');
+        End;
+      End
+      Else
+      Begin
+        { bloc de code <% ... %> : non pris en charge (avertissement a sa ligne) }
+        ReadCode;
+        If OLn <= TagLn Then
+        Begin
+          EmitAt(TagLn, 1);
+          Emit('#warning Bloc de code <% %> non pris en charge par Zero C# (ignor' + #130 + ')');
+          BufB(O, 10); Inc(OLn); OCol := 1;
+        End;
+      End;
+      TxtStart := P;
+      Continue;
+    End;
+    If At('<!') Or At('<?') Then Begin Adv; Adv; Continue; End;
+    TagStart := P;
+    TagLn := Ln; TagCol := P - LS + 1;
+    Adv;
+    Closing := Ch(0) = Ord('/');
+    If Closing Then Adv;
+    TagNm := ReadName;
+    If TagNm = '' Then Continue;
+    S := LoStr(TagNm);
+    If Closing Then
+    Begin
+      While (P < B.Len) And (Ch(0) <> Ord('>')) Do Adv;
+      Adv;
+      If (SP > 0) And (SName[SP] = Copy(S, 1, 63)) Then
+      Begin
+        If SDepth[SP] > 0 Then Dec(SDepth[SP])
+        Else
+        Begin
+          FlushText(TagStart);
+          PopElem;
+          TxtStart := P;
+        End;
+      End;
+      Continue;
+    End;
+    ReadAttrs(False);
+    RunAt := LoStr(AttrV('runat'));
+    If (S = 'script') Or (S = 'style') Then
+    Begin
+      If (S = 'script') And (RunAt = 'server') And Not SelfClose Then
+      Begin
+        FlushText(TagStart);
+        { code de la page : recopie dans la classe, a sa ligne }
+        EmitAt(Ln, P - LS + 1);
+        While (P < B.Len) And Not At('</script') Do
+        Begin
+          If Ch(0) = 10 Then Begin Inc(OLn); OCol := 0; End;
+          BufB(O, Ch(0)); Inc(OCol);
+          Adv;
+        End;
+        BufB(O, 32); Inc(OCol);
+        SkipTo('>');
+        TxtStart := P;
+      End
+      Else If Not SelfClose Then
+        While (P < B.Len) And Not At('</' + S) Do Adv;
+      Continue;
+    End;
+    Id := AttrV('id');
+    K := Pos(':', TagNm);
+    If (SP > 0) And (SKind[SP] = EK_PROP) Then
+    Begin
+      { element d'une collection : <Columns><asp:BoundColumn .../> }
+      FlushText(TagStart);
+      Ty := TagType(TagNm);
+      Inc(VarCnt); V := '__v' + IStr(VarCnt);
+      WStmt(Ty + ' ' + V + ' = new ' + Ty + '();', '', '');
+      WAttrs(V, False);
+      WStmt('System.Web.UI.__P.Item(' + SVar[SP] + ', "' + SProp[SP] + '", ' + V + ');', '', '');
+      If Not SelfClose Then PushElem(EK_ITEM, S, V, '');
+      TxtStart := P;
+      Continue;
+    End;
+    If (SP > 0) And (K = 0) And ((SKind[SP] = EK_ITEM) Or ((SKind[SP] = EK_CTL) And SAsp[SP] And Not HtmlTag(S))) Then
+    Begin
+      { propriete ou modele du controle : <HeaderStyle .../>, <ItemTemplate> }
+      FlushText(TagStart);
+      Owner := SVar[SP];
+      If (Length(S) > 8) And (Copy(S, Length(S) - 7, 8) = 'template') Then
+      Begin
+        If Not SelfClose And (NB < MAXNB) Then
+        Begin
+          Inc(VarCnt); V := '__c' + IStr(VarCnt);
+          WStmt('System.Web.UI.__P.Tpl(' + Owner + ', "' + TagNm + '", new System.Web.UI.CompiledTemplateBuilder(__Tpl' + IStr(VarCnt) + '));', '', '');
+          Inc(NB); BufInit(PgB[NB]);
+          { type de Container dans le modele, d'apres le controle }
+          Id := SName[SP];
+          If Pos(':', Id) > 0 Then Delete(Id, 1, Pos(':', Id));
+          If Id = 'repeater' Then Id := 'System.Web.UI.WebControls.RepeaterItem'
+          Else If Id = 'datalist' Then Id := 'System.Web.UI.WebControls.DataListItem'
+          Else If Id = 'datagrid' Then Id := 'System.Web.UI.WebControls.DataGridItem'
+          Else If Id = 'gridview' Then Id := 'System.Web.UI.WebControls.GridViewRow'
+          Else Id := 'System.Web.UI.IDataItemContainer';
+          If (SKind[SP] = EK_ITEM) And (SP > 1) And (SName[SP - 1] = 'columns') Then
+          Begin
+            { <asp:TemplateColumn> / <asp:TemplateField> : element de la grille }
+            Id := 'System.Web.UI.IDataItemContainer';
+            If (SP > 2) And (SName[SP - 2] = 'asp:datagrid') Then Id := 'System.Web.UI.WebControls.DataGridItem';
+            If (SP > 2) And (SName[SP - 2] = 'asp:gridview') Then Id := 'System.Web.UI.WebControls.GridViewRow';
+          End;
+          PushElem(EK_TPL, S, V, IStr(VarCnt) + ' ' + Id);
+          Inc(TplDepth);
+        End;
+      End
+      Else
+      Begin
+        If NA > 0 Then
+        Begin
+          Inc(VarCnt); V := '__p' + IStr(VarCnt);
+          WStmt('object ' + V + ' = System.Web.UI.__P.Prop(' + Owner + ', "' + TagNm + '");', '', '');
+          WAttrs(V, False);
+        End;
+        If Not SelfClose Then PushElem(EK_PROP, S, Owner, TagNm);
+      End;
+      TxtStart := P;
+      Continue;
+    End;
+    { <asp:ListItem> dans un controle asp: : objet enfant, meme sans runat }
+    If (RunAt <> 'server') And (K > 0) And (SP > 0) And (((SKind[SP] = EK_CTL) And SAsp[SP]) Or (SKind[SP] = EK_ITEM)) Then
+    Begin
+      FlushText(TagStart);
+      Ty := TagType(TagNm);
+      Inc(VarCnt); V := '__v' + IStr(VarCnt);
+      WStmt(Ty + ' ' + V + ' = new ' + Ty + '();', '', '');
+      WAttrs(V, True);
+      If CurCont(S) Then WStmt('System.Web.UI.__P.Add(' + S + ', ' + V + ');', '', '');
+      If Not SelfClose Then
+      Begin
+        PushElem(EK_CTL, LoStr(TagNm), V, '');
+        SAsp[SP] := True;
+      End;
+      TxtStart := P;
+      Continue;
+    End;
+    If (RunAt <> 'server') And Not ((S = 'title') And (SP > 0) And (SKind[SP] = EK_CTL) And (SName[SP] = 'head')) Then
+    Begin
+      { balise HTML ordinaire : reste dans le texte }
+      If Not SelfClose And (SP > 0) And (SName[SP] = Copy(S, 1, 63)) Then Inc(SDepth[SP]);
+      Continue;
+    End;
+    { controle serveur }
+    FlushText(TagStart);
+    If K > 0 Then Ty := TagType(TagNm) Else Ty := HtmlCtlType(TagNm, AttrV('type'));
+    If (Id <> '') And (TplDepth = 0) And (Kind <> 4) Then
+    Begin
+      If Not ((Inherits <> '') And (CodeFile = '')) Then
+      Begin
+        EmitAt(TagLn, TagCol);
+        Emit('protected ' + Ty + ' ' + Id + '; ');
+      End;
+      V := Id;
+      WStmt(V + ' = new ' + Ty + '();', '', '');
+    End
+    Else
+    Begin
+      Inc(VarCnt); V := '__v' + IStr(VarCnt);
+      WStmt(Ty + ' ' + V + ' = new ' + Ty + '();', '', '');
+    End;
+    If Id <> '' Then Begin BufStr(PgB[NB], V + '.ID = '); WStr(PgB[NB], Id); BufStr(PgB[NB], ';'#10); End;
+    WAttrs(V, K > 0);
+    If CurCont(S) Then WStmt('System.Web.UI.__P.Add(' + S + ', ' + V + ');', '', '');
+    S := LoStr(TagNm);
+    If Not SelfClose And Not ((K = 0) And ((S = 'input') Or (S = 'img') Or (S = 'br') Or (S = 'hr') Or (S = 'meta') Or
+       (S = 'link') Or (S = 'area') Or (S = 'base') Or (S = 'col') Or (S = 'param'))) Then
+    Begin
+      PushElem(EK_CTL, S, V, '');
+      SAsp[SP] := K > 0;
+    End;
+    TxtStart := P;
+  End;
+  FlushText(B.Len);
+  While SP > 0 Do PopElem;
+  If Kind <> 4 Then
+  Begin
+    { methodes produites, apres la derniere ligne de la page }
+    BufB(O, 10);
+    BufStr(O, 'protected override void __BuildControlTree()'#10'{'#10);
+    BufCat(O, PgB[0]);
+    BufStr(O, '}'#10);
+    BufCat(O, TM);
+    { AutoEventWireup : Page_Load... du code de la page }
+    If AutoWire Then
+    Begin
+      CF := 0;
+      If CodeFile <> '' Then
+        For I := 1 To SrcCnt Do
+          If (I <> FNo) And (UpStr(FileBase(SrcName[I])) = UpStr(FileBase(CodeFile))) Then Begin CF := I; Break; End;
+      BufStr(O, 'protected override void __AutoWire()'#10'{'#10);
+      For I := 1 To 11 Do
+      Begin
+        Case I Of
+          1 : S := 'Init'; 2 : S := 'Load'; 3 : S := 'PreRender'; 4 : S := 'Unload'; 5 : S := 'Error';
+          6 : S := 'PreInit'; 7 : S := 'InitComplete'; 8 : S := 'PreLoad'; 9 : S := 'LoadComplete';
+          10 : S := 'PreRenderComplete'; 11 : S := 'SaveStateComplete';
+        End;
+        If (I > 5) And (Kind <> 1) Then Continue;
+        K := -1;
+        If CF > 0 Then K := FindWord(SrcBuf[CF], 'Page_' + S);
+        If K >= 0 Then NoArg := EmptyArgs(SrcBuf[CF], K + 5 + Length(S))
+        Else
+        Begin
+          K := FindWord(B, 'Page_' + S);
+          If K >= 0 Then NoArg := EmptyArgs(B, K + 5 + Length(S));
+        End;
+        If K >= 0 Then
+          If NoArg Then BufStr(O, S + ' += (__s, __e) => Page_' + S + '();'#10)
+          Else BufStr(O, S + ' += Page_' + S + ';'#10);
+      End;
+      BufStr(O, '}'#10);
+    End;
+  End;
+  BufStr(O, '}');
+  If Ns <> '' Then BufStr(O, ' }');
+  BufB(O, 10);
+  For I := 0 To NB Do If PgB[I].P <> Nil Then FreeMem(PgB[I].P, PgB[I].Cap);
+  If TM.P <> Nil Then FreeMem(TM.P, TM.Cap);
+  FreeMem(B.P, B.Cap);
+  SrcBuf[FNo] := O;
+End;
+
+{ ---------------- modules de la bibliotheque ---------------- }
+{ La bibliotheque integree (Partie 50) a un tronc commun, analyse a      }
+{ chaque compilation, et des modules ajoutes au meme fichier 0 seulement }
+{ si un source nomme un de leurs espaces de noms (simple recherche de    }
+{ texte) : un petit programme ne paie pas l'analyse de System.Web.       }
+{   X : System.Xml, System.Text.RegularExpressions,                      }
+{       System.Security.Cryptography                                     }
+{   D : System.Data, System.Data.SqlClient, System.Configuration (+ X)   }
+{   W : System.Web (et sous-espaces), System.Net.Mail ; toute page       }
+{       .aspx/.ascx/.master (+ D et X)                                   }
+
+Function BufHas(Var B : TBuf; Const S : String) : Boolean;
+Var I, J, N : LongInt; C : Byte;
+Begin
+  BufHas := False;
+  N := Length(S);
+  If (N = 0) Or (B.P = Nil) Then Exit;
+  C := Ord(S[1]);
+  For I := 0 To B.Len - N Do
+    If B.P^[I] = C Then
+    Begin
+      J := 2;
+      While (J <= N) And (B.P^[I + J - 1] = Ord(S[J])) Do Inc(J);
+      If J > N Then Begin BufHas := True; Exit; End;
+    End;
+End;
+
+Var
+  LibModX, LibModD, LibModW : Boolean;
+
+Procedure AddLibModules;
+Var I : LongInt;
+Begin
+  LibModX := Opt.ListLib Or Opt.CheckLib; LibModD := LibModX; LibModW := LibModX;
+  For I := 1 To SrcCnt Do
+  Begin
+    If PageKind(SrcName[I]) <> 0 Then LibModW := True;
+    If BufHas(SrcBuf[I], 'System.Web') Or BufHas(SrcBuf[I], 'System.Net.Mail') Or BufHas(SrcBuf[I], 'System.Drawing') Or
+       BufHas(SrcBuf[I], 'System.Security.Principal') Or BufHas(SrcBuf[I], 'new Uri(') Or BufHas(SrcBuf[I], ' Uri ') Or
+       BufHas(SrcBuf[I], 'System.Uri') Then LibModW := True;
+    If BufHas(SrcBuf[I], 'System.Data') Or BufHas(SrcBuf[I], 'System.Configuration') Or
+       BufHas(SrcBuf[I], 'System.Collections.Specialized') Then LibModD := True;
+    If BufHas(SrcBuf[I], 'System.Xml') Or BufHas(SrcBuf[I], 'System.Text.RegularExpressions') Or
+       BufHas(SrcBuf[I], 'System.Security.Cryptography') Then LibModX := True;
+  End;
+  If LibModW Then LibModD := True;
+  If LibModD Then LibModX := True;
+  If LibModX Then For I := 1 To ZLIBX_COUNT Do BufStr(SrcBuf[0], ZLIBX_LINES[I]);
+  If LibModD Then For I := 1 To ZLIBD_COUNT Do BufStr(SrcBuf[0], ZLIBD_LINES[I]);
+  If LibModW Then For I := 1 To ZLIBW_COUNT Do BufStr(SrcBuf[0], ZLIBW_LINES[I]);
+End;
+
 { ---------------- compilation ---------------- }
 
 Procedure Bilan(Ok : Boolean);
@@ -22093,10 +25173,43 @@ Begin
     PL_DOS : Opt.Defines := Opt.Defines + 'ZCS_DOS;';
   End;
   If Opt.Debug Then Opt.Defines := Opt.Defines + 'DEBUG;TRACE;';
-  If Opt.OutFile = '' Then Opt.OutFile := ChangeExt(FileBase(SrcName[1]), '.EXE');
-  { lecture et analyse }
+  If Opt.LibTarget And (Opt.Platform = PL_DOS) Then
+  Begin
+    ErrorNoPos(9020, '/target:library n''est pas possible avec /platform:dos (MS-DOS n''a pas de DLL)');
+    Finish(False);
+  End;
+  If Opt.OutFile = '' Then
+  Begin
+    If Opt.LibTarget Then Opt.OutFile := ChangeExt(FileBase(SrcName[1]), '.DLL')
+    Else Opt.OutFile := ChangeExt(FileBase(SrcName[1]), '.EXE');
+  End;
+  { lecture des sources ; les pages .aspx/.ascx/.master deviennent la
+    partie partielle de leur classe (champs des controles) }
   PrgSet(1, 0);
+  For I := 1 To SrcCnt Do
+  Begin
+    If Not LoadFile(SrcName[I], SrcBuf[I]) Then
+    Begin
+      ErrorNoPos(2001, 'Fichier source introuvable : ' + SrcName[I]);
+      SrcBuf[I].Len := 0;
+      Continue;
+    End;
+    NormalizeSource(SrcBuf[I]);
+  End;
+  { les pages apres tous les sources : le code de la page (CodeFile) sert a
+    AutoEventWireup }
+  BufInit(XB);
+  For I := 1 To SrcCnt Do
+    If (SrcBuf[I].Len > 0) And (PageKind(SrcName[I]) <> 0) Then
+    Begin
+      PageToCs(I);
+      If Opt.PageCs And Not SaveFile(SrcName[I] + '.g', SrcBuf[I]) Then
+        ErrorNoPos(2012, 'Impossible d''' + #130 + 'crire ' + SrcName[I] + '.g');
+    End;
+  { bibliotheque integree, plus les modules (System.Web, System.Data,
+    System.Xml...) dont les sources parlent }
   LoadLibrarySource;
+  AddLibModules;
   If Not Opt.NoStdLib Then
   Begin
     { etape 5 : bibliotheques integrees (0 a 20 %) }
@@ -22109,12 +25222,7 @@ Begin
   For I := 1 To SrcCnt Do
   Begin
     PrgSet(1, 20 + (I - 1) * 15 Div SrcCnt);
-    If Not LoadFile(SrcName[I], SrcBuf[I]) Then
-    Begin
-      ErrorNoPos(2001, 'Fichier source introuvable : ' + SrcName[I]);
-      Continue;
-    End;
-    NormalizeSource(SrcBuf[I]);
+    If SrcBuf[I].P = Nil Then Continue;
     PrgFile(I, SrcCnt, BufLines(SrcBuf[I]), FileBase(SrcName[I]));
     PrgSet(2, 20 + (I - 1) * 15 Div SrcCnt);
     Verbose('Analyse de ' + SrcName[I]);
@@ -22128,12 +25236,18 @@ Begin
   { declarations }
   PrgSet(3, 35);
   If Units[0] <> Nil Then DeclareUnit(Units[0]);
-  For I := 1 To SrcCnt Do If Units[I] <> Nil Then DeclareUnit(Units[I]);
+  { les pages (.aspx...) apres les sources C# : la partie partielle tiree
+    d'une page n'a pas de directives using ; la classe doit d'abord etre
+    declaree par son code (CodeFile), dont les using servent aux types des
+    methodes, quel que soit l'ordre des fichiers sur la ligne de commande
+    (Vitrine Studio passe chaque page juste avant son .aspx.cs) }
+  For I := 1 To SrcCnt Do If (Units[I] <> Nil) And (PageKind(SrcName[I]) = 0) Then DeclareUnit(Units[I]);
+  For I := 1 To SrcCnt Do If (Units[I] <> Nil) And (PageKind(SrcName[I]) <> 0) Then DeclareUnit(Units[I]);
   BindLibrary;
   StrictCheck;
   BuildGlobalType;
   InferGlobals;
-  SelectEntry;
+  If Not Opt.LibTarget Then SelectEntry;
   StepDone('d' + #130 + 'clarations');
   If ErrCnt > 0 Then Begin DelFile(Opt.OutFile); Finish(False); End;
   { compilation des fonctions }
@@ -22145,7 +25259,18 @@ Begin
   If Opt.SyntaxOnly Then Finish(True);
   { tables et fichier }
   PrgSet(5, 80);
-  EntryCode := Fn^[EntryFn]^.Code;
+  If Opt.LibTarget Then
+  Begin
+    { DLL : routine d'initialisation qui rend 1 (LX : _System, l'appelant
+      depile ; PE : DllMain, stdcall a trois arguments) ; aucune
+      exportation : Zero C# n'a ni metadonnees ni reflexion }
+    BufAlign(CodeB, 16);
+    EntryCode := CodeB.Len;
+    BufB(CodeB, $B8); BufD(CodeB, 1);
+    If Opt.Platform = PL_WIN32 Then Begin BufB(CodeB, $C2); BufW(CodeB, 12); End
+    Else BufB(CodeB, $C3);
+  End
+  Else EntryCode := Fn^[EntryFn]^.Code;
   EmitTypeTables;
   PrgSet(6, 90);
   Base := UpStr(FileBase(Opt.OutFile));
@@ -22198,6 +25323,7 @@ Begin
   Begin
     LoadLibrarySource;
     SrcCnt := 0;
+    AddLibModules;
     LexParse(0);
     DeclareUnit(Units[0]);
     BindLibrary;

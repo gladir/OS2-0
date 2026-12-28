@@ -23,6 +23,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [SolderRun-BPM (APPS/SOLDERUN.PAS)](#solderrun-bpm-appssolderunpas)
 - [SolderRun-BPM : boîte de fichiers, licence MIT](#solderrun-bpm--boîte-de-fichiers-licence-mit)
 - [Zero C# (CSC.PAS) et Zero C# Developer (APPS/CSDEV.PAS)](#zero-c-cscpas-et-zero-c-developer-appscsdevpas)
+  - [Nouveau (demande 325) : ASP.NET Web Forms (System.Web) et compilation de boso](#nouveau-demande-325--aspnet-web-forms-systemweb-et-compilation-de-boso)
 - [Éditeur de liens LINK (LINK.PAS)](#éditeur-de-liens-link-linkpas)
 - [Python 3 dans le Developer Kit (nouveau)](#python-3-dans-le-developer-kit-nouveau)
 - [Zero Node.js : NPM, NPX et Zero Node.js Developer (nouveau)](#zero-nodejs--npm-npx-et-zero-nodejs-developer-nouveau)
@@ -51,6 +52,10 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Ruby Developer (APPS/RUBYDEV.PAS) (nouveau, demande 267)](#ruby-developer-appsrubydevpas-nouveau-demande-267)
 - [Vitrine Studio (APPS/DEVENV.PAS)](#vitrine-studio-appsdevenvpas)
   - [Télécharger un projet (nouveau, demande 319)](#télécharger-un-projet-nouveau-demande-319)
+  - [Nouveau (demande 322) : coloration HTML, ASP.NET, CSS et JavaScript](#nouveau-demande-322--coloration-html-aspnet-css-et-javascript)
+  - [Nouveau (demande 324) : coloration PHP](#nouveau-demande-324--coloration-php)
+  - [Nouveau (demande 323) : créer la solution d'un dossier sans solution](#nouveau-demande-323--créer-la-solution-dun-dossier-sans-solution)
+  - [Nouveau (demande 325) : générer un site ASP.NET comme boso](#nouveau-demande-325--générer-un-site-aspnet-comme-boso)
 - [Vitrine Studio Code (APPS/CODE.PAS)](#vitrine-studio-code-appscodepas)
 - [Vitrine Studio Code : menu Chat et clavardage avec ZeroCode (nouveau)](#vitrine-studio-code--menu-chat-et-clavardage-avec-zerocode-nouveau)
 - [Logo (APPS/LOGO.PAS)](#logo-appslogopas)
@@ -1082,7 +1087,7 @@ Essais dans OS2-Zero sous QEMU : Ouvrir (navigation dans les répertoires, liste
 ## Zero C# (CSC.PAS) et Zero C# Developer (APPS/CSDEV.PAS)
 
 
-<b>Zero C#</b> est un compilateur <b>compatible C#</b> pour OS2-Zero. Tout le compilateur et toutes les bibliothèques qu'il connaît sont dans le seul fichier <code>CSC.PAS</code> (environ 22 000 lignes), compilé par OS2PC (et aussi par Free Pascal pour des essais sous Linux). Il s'appuie sur des parties de CSCW32.PAS et de CSC86.PAS du dépôt DEV-COOLS. La commande est <b>CSC</b> ; elle s'emploie dans une fenêtre OS/2 ou en plein écran, et l'environnement <b>Zero C# Developer</b> du dossier Developer Kit l'appelle pour chaque compilation.
+<b>Zero C#</b> est un compilateur <b>compatible C#</b> pour OS2-Zero. Tout le compilateur et toutes les bibliothèques qu'il connaît sont dans le seul fichier <code>CSC.PAS</code> (environ 25 000 lignes depuis la demande 325), compilé par OS2PC (et aussi par Free Pascal pour des essais sous Linux). Il s'appuie sur des parties de CSCW32.PAS et de CSC86.PAS du dépôt DEV-COOLS. La commande est <b>CSC</b> ; elle s'emploie dans une fenêtre OS/2 ou en plein écran, et l'environnement <b>Zero C# Developer</b> du dossier Developer Kit l'appelle pour chaque compilation.
 
 Zero C# produit <b>lui-même</b> l'exécutable final, sans assembleur ni éditeur de liens, et n'appelle aucun autre programme :
 <ul>
@@ -1168,6 +1173,69 @@ Essais :
 	<li>Zero C# Developer : <code>CSDEV /TEST</code> (40 essais : coloration, lecture des messages, ligne de commande de CSC, annulation, indentation, recherche) ; compilation avec la souris qui bouge et Annuler ; erreur au double-clic ; exécution d'un programme OS/2 et d'un programme DOS (une fois corrigé : quand Ctrl+F9 devait d'abord compiler, la fenêtre du programme passait derrière l'environnement).</li>
 	<li>Non essayé : un exécutable MZ sous un vrai MS-DOS, et un exécutable LX sous un vrai OS/2 Warp. La fin de l'entrée au clavier (Ctrl+Z) ne peut pas encore être donnée à un programme dans OS2-Zero : la console du noyau retire ce caractère et CMD.EXE n'a pas de redirection <code>&lt;</code>.</li>
 </ul>
+
+### Nouveau (demande 325) : ASP.NET Web Forms (System.Web) et compilation de boso
+
+<b>Nouveau.</b> Zero C# compile maintenant un site <b>ASP.NET Web Forms</b> : les classes de <code>System.Web</code>, <code>System.Data</code> et des espaces de noms voisins sont ajoutées à sa bibliothèque intégrée, l'option <code>/target:library</code> produit une DLL, et les pages <code>.aspx</code>, <code>.ascx</code> et <code>.master</code> sont lues par le compilateur lui-même. Le but était <b>boso</b> (Back-Office Service Object, cloné par [Télécharger un projet](#télécharger-un-projet-nouveau-demande-319)) : avant ces changements, Zero C# s'arrêtait sur 75 erreurs (CS0234, CS0246 : types introuvables, plus des erreurs de syntaxe sur les attributs <code>[assembly: ...]</code>) ; maintenant la compilation réussit, dans OS2-Zero comme sous Linux.
+
+<img width="640" height="480" alt="OS2-Zero : boso compilé par Zero C# dans une fenêtre OS/2 (0 erreur, BOSO.DLL)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSC_BOSO.png" />
+
+<b>Bibliothèques ajoutées.</b> Elles sont écrites en C#, comme le reste de la bibliothèque de Zero C# (tableaux <code>ZLIBX_LINES</code>, <code>ZLIBD_LINES</code> et <code>ZLIBW_LINES</code> de <code>CSC.PAS</code>, environ 6 700 lignes de C#), et sont des <b>modules</b> : un module n'est lu que si un source nomme un de ses espaces de noms (ou si une page est compilée). Un programme qui ne s'en sert pas se compile exactement comme avant : même taille d'exécutable, même vitesse.
+<table>
+	<tr><th>Module</th><th>Espaces de noms</th><th>Contenu</th></tr>
+	<tr><td><b>X</b></td><td>System.Xml, System.Text.RegularExpressions, System.Security.Cryptography</td><td>XmlDocument, XmlNode, XmlElement, XmlAttribute, SelectNodes/SelectSingleNode (XPath simple), lecture et écriture ; Regex (moteur à retour arrière : classes, groupes, quantificateurs, ancres, Replace, Split, Matches) ; MD5, SHA1, SHA256, RandomNumberGenerator</td></tr>
+	<tr><td><b>D</b></td><td>System.Data, System.Data.SqlClient, System.Configuration, System.Collections.Specialized</td><td>DataSet, DataTable, DataColumn, DataRow, DataView (filtre <code>RowFilter</code> et tri), DBNull ; ConfigurationManager (<code>AppSettings</code>, <code>ConnectionStrings</code> lus dans <code>Web.config</code> ou <code>App.config</code>) ; NameValueCollection, StringCollection ; SqlConnection, SqlCommand, SqlDataAdapter, SqlParameter existent mais <code>Open()</code> lève <b>NotSupportedException</b> (Zero C# n'a pas le protocole TDS de SQL Server)</td></tr>
+	<tr><td><b>W</b></td><td>System.Web et ses sous-espaces, System.Net, System.Net.Mail, System.Drawing, System.Security.Principal, System.Uri</td><td>HttpContext, HttpRequest (QueryString, Form, Cookies), HttpResponse (Write, Redirect, End), HttpServerUtility (MapPath, Transfer, HtmlEncode), Session, Application, Cache, HttpUtility ; FormsAuthentication, Membership et Roles (en mémoire) ; Control, Page, UserControl, MasterPage avec le cycle de vie (PreInit, Init, Load, événements, PreRender, Render), ViewState, ClientScript, HtmlTextWriter ; WebControls (Label, Literal, TextBox, Button, LinkButton, ImageButton, HyperLink, Image, Panel, CheckBox, RadioButton, DropDownList, ListBox, CheckBoxList, RadioButtonList, Table, validateurs, ValidationSummary, DataGrid et ses colonnes, GridView et ses champs, Repeater, DataList, MultiView, Calendar, Login...) ; HtmlControls ; ScriptManager, UpdatePanel, Timer (rendus sans AJAX) ; MailMessage, SmtpClient (<code>Send</code> lève <b>NotSupportedException</b>, sauf <code>SpecifiedPickupDirectory</code> qui écrit le message dans un fichier .EML) ; Color et ColorTranslator</td></tr>
+</table>
+W entraîne D, et D entraîne X. Dans la bibliothèque de base : <code>Hashtable</code> rend <code>null</code> pour une clef absente et s'énumère en <code>DictionaryEntry</code>, <code>ArrayList</code> implémente <code>IList</code>, <code>Encoding.GetEncoding("iso-8859-1")</code> (et utf-8, windows-1252, us-ascii, utf-16, ibm850), <code>ASCIIEncoding</code>, <code>UTF8Encoding</code>, <code>UnicodeEncoding</code>.
+
+<b>Pages ASP.NET.</b> CSC accepte les fichiers <code>.aspx</code>, <code>.ascx</code>, <code>.master</code> (et <code>.asax</code>) à côté des <code>.cs</code>. Après la lecture de tous les sources, chaque page est traduite en C# (procédure <code>PageToCs</code>) :
+<ul>
+	<li>une classe partielle, du nom de <code>Inherits</code> (ou <code>ClassName</code>, ou du nom du fichier) : elle se joint à la classe du fichier <code>CodeFile</code> ;</li>
+	<li>un champ <code>protected</code> par contrôle serveur qui a un <code>ID</code> (<code>asp:</code>, contrôles déclarés par <code>&lt;%@ Register %&gt;</code>, balises HTML <code>runat="server"</code>), écrit à la ligne et à la colonne de sa balise : une erreur dans la page est signalée au bon endroit ;</li>
+	<li>la méthode <code>__BuildControlTree</code>, qui construit l'arbre des contrôles : texte de la page, attributs (<code>Text="..."</code>, <code>Font-Bold="true"</code>, <code>BackColor="Blue"</code>, énumérations, unités), événements (<code>OnClick="Ok_Click"</code> relié à la méthode), propriétés écrites en éléments (<code>&lt;HeaderStyle .../&gt;</code>), collections (<code>&lt;Columns&gt;</code>, <code>&lt;asp:ListItem&gt;</code>), modèles (<code>&lt;ItemTemplate&gt;</code>, avec <code>Container</code>), expressions <code>&lt;%= %&gt;</code>, <code>&lt;%: %&gt;</code> (encodée), <code>&lt;%# Eval("Titre") %&gt;</code> et <code>&lt;%$ AppSettings:Nom %&gt;</code> ;</li>
+	<li>la méthode <code>__AutoWire</code>, qui relie <code>Page_Load</code>, <code>Page_Init</code>, <code>Page_PreRender</code>... (sauf <code>AutoEventWireup="false"</code>).</li>
+</ul>
+Un bloc <code>&lt;% code %&gt;</code> n'est pas pris en charge : il donne un avertissement à sa ligne et il est ignoré. L'option <code>/pagecs</code> écrit le C# produit pour chaque page (<code>page.aspx.g</code>).
+
+<b>Langage.</b> Ajouts et corrections de Zero C# faits pour boso :
+<ul>
+	<li><code>[assembly: ...]</code> et <code>[module: ...]</code> sont acceptés au niveau du fichier et des espaces de noms (et ignorés) : <code>AssemblyInfo.cs</code> se compile ;</li>
+	<li>un espace de noms à points (<code>namespace System.Web.UI</code>) voit les types de ses parents (<code>System.Web</code>, <code>System</code>), comme en C# ;</li>
+	<li>une instruction après <code>return</code> dans un <code>case</code> (<code>return; break;</code>) ne fait plus croire à un chemin sans valeur de retour (fausse erreur CS0161) ;</li>
+	<li><b>Corrigé</b> : une propriété automatique <code>virtual</code> ou <code>override</code> d'une classe lisait et écrivait à une adresse fausse (valeur incohérente ou NullReferenceException) ;</li>
+	<li><code>~</code> et les décalages sur un <code>uint</code> suivent les règles de promotion de C# ;</li>
+	<li>un membre déclaré deux fois (par exemple deux pages de même classe dans le même assemblage) donne <b>CS0102</b> ou <b>CS0111</b> au lieu de passer sans rien dire ;</li>
+	<li><code>/target:library</code> (ou <code>/t:library</code>) : DLL sans <code>Main</code> (PE à la base 10000000h, ou module LX de bibliothèque ; refusée avec <code>/platform:dos</code>, CS9020) ; <code>/checklib</code> compile toute la bibliothèque, modules compris (entretien de Zero C#).</li>
+</ul>
+
+<b>Ligne de commande pour un site.</b> Les pages doivent être passées à CSC avec leur code (sinon les contrôles des pages sont inconnus : CS0103) ; l'ordre des fichiers n'a pas d'importance ; <code>Web.config</code> n'est pas passé (il est lu à l'exécution). Pour boso, dans <code>Sources</code> :
+<pre>
+CSC /nologo /target:library /out:BOSO.DLL App_Code\*.cs App_Code\Properties\*.cs *.cs *.aspx
+</pre>
+Le dossier <code>TesteDLL</code> de boso est un projet d'essai séparé : sa page <code>Default.aspx</code> définit, elle aussi, la classe <code>_Default</code>. ASP.NET compile chaque page à part ; Zero C# compile un seul assemblage, et avec les deux dossiers il signale honnêtement <code>CS0111</code> (<code>Page_Load</code> défini deux fois) et <code>CS0102</code> (<code>form1</code>, <code>ScriptManager1</code>). Il faut le compiler à part. Vitrine Studio l'écarte lui-même de la solution qu'il crée pour le dossier boso (voir [Vitrine Studio, demande 325](#nouveau-demande-325--générer-un-site-aspnet-comme-boso)).
+
+<b>Exécution d'une page.</b> Une page se rend sans serveur Web : un programme crée un <code>HttpContext</code> avec une requête et une réponse écrite dans un <code>StringWriter</code>, puis appelle <code>ProcessRequest</code> de la page :
+<pre>
+StringWriter sw = new StringWriter();
+HttpContext ctx = new HttpContext(new HttpRequest("", "/essai.aspx", ""), new HttpResponse(sw));
+new Essai().ProcessRequest(ctx);
+Console.WriteLine(sw.ToString());
+</pre>
+<img width="640" height="480" alt="OS2-Zero : une page .aspx (Label, Button, DropDownList, DataGrid, Repeater) compilée par Zero C# et rendue en HTML" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSC_PAGE_ASPX.png" />
+
+<b>Ce qui ne s'exécute pas</b> (exception <code>NotSupportedException</code> avec un message en français) : la connexion à SQL Server (pas de protocole TDS), l'envoi d'un courriel par SMTP, <code>DataBinder.Eval</code> sur un objet quelconque (pas de réflexion : DataRowView, DataRow, Hashtable, Dictionary, XmlNode, NameValueCollection ou l'interface <code>IDataBindable</code> de Zero C#). Il n'y a pas de serveur ASP.NET : pas d'aller-retour (postback), pas de ViewState conservé entre deux requêtes, pas d'AJAX ; les blocs <code>&lt;% code %&gt;</code> sont ignorés ; le modèle <code>CodeBehind</code> (projet d'application Web) attend les champs des contrôles dans le fichier <code>.designer.cs</code>.
+
+<b>Essais réels</b> :
+<ul>
+	<li><b>boso</b>, dans OS2-Zero (QEMU, CD en direct, boso sur un disque FAT32 en D:) : <code>CSC /nologo /target:library /out:BOSO.DLL App_Code\*.cs App_Code\Properties\*.cs *.cs *.aspx</code> → « Compilation réussie : 0 erreur(s), 0 avertissement(s), BOSO.DLL (896 523 octets), 3,17 s » (37 fichiers .cs, 23 pages). Le même résultat sous Linux (Zero C# compilé par Free Pascal : 0,14 s). Avec <code>TesteDLL</code> en plus : 3 erreurs (CS0111, CS0102), comme expliqué plus haut.</li>
+	<li><b>Rendu de la page d'accueil de boso</b> (<code>_Default</code>, avec un petit programme d'essai) : la page se construit, mais <code>Page_Load</code> appelle <code>bosolanguage</code>, qui ouvre la base de données de <code>Web.config</code> : <code>NotSupportedException : SqlConnection.Open : Zero C# n'a pas de client SQL Server (protocole TDS)</code>. boso se compile, il ne s'exécute pas sans SQL Server.</li>
+	<li>Une page d'essai (Label avec <code>ForeColor</code> et <code>Font-Bold</code>, Button avec <code>OnClick</code>, DropDownList et ses ListItem, DataGrid avec <code>&lt;HeaderStyle&gt;</code> et <code>&lt;Columns&gt;</code> liée à un DataTable, Repeater avec <code>&lt;%# Eval("Titre") %&gt;</code>, <code>&lt;%= 6 * 7 %&gt;</code>, titre changé dans <code>Page_Load</code>) compilée pour OS/2 et exécutée dans OS2-Zero : le HTML attendu (capture ci-dessus). D'autres pages (Repeater avec <code>Container.DataItem</code> et <code>Container.ItemIndex</code>, <code>&lt;%: %&gt;</code>, <code>&lt;head runat="server"&gt;</code>) ont été vérifiées en programmes DOS.</li>
+	<li>Rien n'a changé pour les programmes existants : <code>CSC /TEST</code> (27 réussis) ; les 12 exemples de <code>C:\CSHARP</code> compilés pour les trois cibles donnent la même sortie qu'avant (DOS : seules l'heure de BONJOUR et une durée en millisecondes de PREMIERS diffèrent) ; dans OS2-Zero, REQUETES.CS et BONJOUR.CS donnent des exécutables de même taille avec l'ancien et le nouveau CSC.EXE (147 835 et 60 929 octets) en un temps semblable (0,6 à 1,3 s pour les deux) ; l'exemple de Vitrine Studio (BONJOUR + OUTILS) donne la même sortie. <code>/checklib</code> : 0 erreur sur toute la bibliothèque.</li>
+	<li>Taille : CSC.EXE passe de 1,4 Mo à 2,36 Mo (498 Ko une fois compressé par MKZEXE, au lieu de 315 Ko). Une page tire beaucoup de code de la bibliothèque (méthodes virtuelles des contrôles) : un programme de pages dépasse souvent les 576 Ko d'un programme MS-DOS (CS9024) ; viser OS/2 ou Windows.</li>
+</ul>
+
+<b>Corrigé (ordre des pages et de leur code).</b> Quand une page <code>.aspx</code> était passée <b>avant</b> son <code>.aspx.cs</code> (ce que fait Vitrine Studio), Zero C# déclarait la classe partielle avec le contexte de la partie tirée de la page, qui n'a pas de directives <code>using</code> : les types non qualifiés des méthodes du code (<code>DataGridSortCommandEventArgs</code>...) étaient introuvables (CS0246 ; 101 erreurs pour boso). Zero C# déclare maintenant les sources C# avant les pages ; boso se compile sans erreur quel que soit l'ordre des fichiers (cinq ordres essayés), et depuis Vitrine Studio (voir [Vitrine Studio, demande 325](#nouveau-demande-325--générer-un-site-aspnet-comme-boso)).
 
 ## Éditeur de liens LINK (LINK.PAS)
 
@@ -2144,7 +2212,7 @@ Le dossier <b>Developer Kit</b> contient <b>Vitrine Studio</b> (DEVENV.EXE, sour
 <li><b>Git</b> (par <code>C:\GIT.EXE</code>) : créer un dépôt, cloner, état, indexer, valider, récupérer, tirer, envoyer, synchroniser, branches (créer, basculer, fusionner, supprimer), historique et comparaison colorée avec la version non modifiée.</li>
 </ul>
 
-Ligne de commande : <code>DEVENV [fichier.sln | .slnx | .csproj | .vcxproj | fichier | dossier]</code>, <code>DEVENV /?</code> (aide), <code>DEVENV /TEST</code> (189 essais internes depuis la demande 319, sortie sur COM1). Réglages dans <code>DEVENV.INI</code>. La solution d'exemple <code>C:\VITRINE\DEMO.SLN</code> contient trois projets : Bonjour (console C#), Outils (bibliothèque de classes C#) et CppDemo (console C++), et un dossier de solution Documentation. Une solution ou un projet (<code>.SLN</code>, <code>.CSPROJ</code>, <code>.VCXPROJ</code>) s'ouvre aussi par un double clic dans un dossier du bureau, dans l'Explorateur OS2-Zero ou dans North Commander.
+Ligne de commande : <code>DEVENV [fichier.sln | .slnx | .csproj | .vcxproj | fichier | dossier]</code>, <code>DEVENV /?</code> (aide), <code>DEVENV /TEST</code> (326 essais internes depuis la demande 323, sortie sur COM1). Réglages dans <code>DEVENV.INI</code>. La solution d'exemple <code>C:\VITRINE\DEMO.SLN</code> contient trois projets : Bonjour (console C#), Outils (bibliothèque de classes C#) et CppDemo (console C++), et un dossier de solution Documentation. Une solution ou un projet (<code>.SLN</code>, <code>.CSPROJ</code>, <code>.VCXPROJ</code>) s'ouvre aussi par un double clic dans un dossier du bureau, dans l'Explorateur OS2-Zero ou dans North Commander.
 
 Essais dans QEMU : <code>DEVENV /TEST</code> réussit ses 174 essais ; DEMO.SLN ouverte (arbre complet), générée (« Génération : 3 a réussi, 0 a échoué ») et exécutée (Bonjour, puis CppDemo comme projet de démarrage) ; erreurs volontaires dans Program.cs (CS0103) et Main.cpp, double clic jusqu'à la ligne ; dépôt Git créé sur <code>C:\VITRINE</code>, validations, comparaison, historique, nouvelle branche ; nouveaux projets C++ et C# sur D:, rechargés. Limites : pas de débogueur (F5 = Ctrl+F5) ; Zero C# ne produit pas de DLL : une bibliothèque de classes est compilée avec chaque programme qui la référence ; les packages NuGet ne sont pas résolus ; le noyau coupe la ligne de commande d'un programme enfant à 255 caractères : Vitrine Studio écrit des chemins relatifs et passe un fichier de réponse à CSC, mais un projet C++ dont la ligne de CPPC dépasse 240 caractères s'arrête sur « Ligne de commande de CPPC trop longue ».
 
@@ -2212,6 +2280,114 @@ Essais dans QEMU (CD en direct avec un disque dur HPFS de 300 Mo en D:) : <code>
 	</tr>
 </table>
 
+### Nouveau (demande 322) : coloration HTML, ASP.NET, CSS et JavaScript
+
+<b>Nouveau.</b> Les pages Web ne restent plus en noir : l'éditeur de Vitrine Studio colore le HTML, les pages ASP.NET (Web Forms), l'ASP classique, Razor, le CSS et le JavaScript, avec les couleurs de Visual Studio, lisibles en 16 couleurs. Le langage du document s'affiche maintenant dans la barre d'état, à gauche de « Ln … Col … » (HTML, ASP.NET, ASP, Razor, CSS, JavaScript, VBScript, et aussi C#, C++, XML, JSON...).
+
+<ul>
+<li><b>Extensions</b> : <code>.htm .html .xhtml .shtml</code> (HTML) ; <code>.aspx .ascx .master .asmx .ashx .asax</code> (ASP.NET) ; <code>.asp</code> (ASP classique, VBScript) ; <code>.cshtml .razor</code> (Razor) ; <code>.css</code> ; <code>.js .mjs .cjs .jsx</code> ; <code>.vbs</code>. Sur le CD (noms 8.3), <code>ADMIN.ASPX</code> devient <code>ADMIN.ASP</code> : une page .asp qui contient <code>&lt;%@ Page</code>, <code>Language="C#"</code> ou <code>runat="server"</code> dans ses 40 premières lignes est colorée en ASP.NET.</li>
+<li><b>HTML</b> : <code>&lt;</code> <code>&gt;</code> <code>/&gt;</code> et <code>=</code> en bleu, nom de l'élément en rouge foncé (<code>asp:Label</code> compris), attribut en rouge, valeur en bleu (avec ou sans guillemets : <code>MaxLength=5</code>), entités (<code>&amp;amp;</code>, <code>&amp;copy;</code>) en rouge, commentaires <code>&lt;!-- --&gt;</code> en vert, <code>&lt;!DOCTYPE&gt;</code> et <code>&lt;?xml ?&gt;</code>.</li>
+<li><b>Code inclus</b>, coloré par son propre lexeur : le contenu de <code>&lt;script&gt;</code> en JavaScript, celui de <code>&lt;style&gt;</code> et l'attribut <code>style="..."</code> en CSS, les attributs <code>onclick="..."</code>, <code>onload="..."</code>... en JavaScript.</li>
+<li><b>ASP.NET</b> : délimiteurs <code>&lt;%</code> <code>%&gt;</code> <code>&lt;%=</code> <code>&lt;%:</code> <code>&lt;%#</code> <code>&lt;%$</code> en noir sur fond jaune comme dans Visual Studio, et le code entre eux en C# (mots-clefs, types, chaînes, commentaires), y compris dans une valeur d'attribut (<code>Text='&lt;%# Eval("Nom") %&gt;'</code>) et dans un bloc <code>&lt;script&gt;</code> de JavaScript ; directives <code>&lt;%@ Page ... %&gt;</code> (nom de la directive en rouge foncé, attributs en rouge, valeurs en bleu) ; commentaires serveur <code>&lt;%-- --%&gt;</code> en vert ; <code>&lt;script runat="server"&gt;</code> : contenu en C#.</li>
+<li><b>ASP classique</b> : même chose avec le VBScript (mots-clefs sans distinction de casse, objets Response, Request, Server..., chaînes, commentaires <code>'</code> et <code>Rem</code>).</li>
+<li><b>Razor</b> : <code>@</code> en noir sur jaune, expressions <code>@Model.Nom</code>, <code>@(a * b)</code>, blocs <code>@{ ... }</code> et <code>@code { ... }</code> en C#, <code>@if</code>, <code>@foreach</code>, <code>@model</code>, <code>@using</code>... jusqu'à l'accolade, commentaires <code>@* *@</code> ; une adresse de courriel (<code>info@exemple.com</code>) et <code>@@</code> restent du texte.</li>
+<li><b>CSS</b> : sélecteurs en rouge foncé, propriétés en rouge, valeurs en bleu, <code>!important</code> et <code>@media</code>, <code>@import</code>... en bleu foncé, chaînes, commentaires <code>/* */</code> ; dans les accolades d'un <code>@media</code>, un sélecteur suivi d'une accolade (<code>a:hover {</code>) reste un sélecteur.</li>
+<li><b>JavaScript</b> : mots-clefs (<code>function</code>, <code>let</code>, <code>const</code>, <code>class</code>, <code>typeof</code>, <code>async</code>...), objets courants (<code>document</code>, <code>window</code>, <code>console</code>, <code>Math</code>, <code>JSON</code>...), chaînes <code>"..."</code> et <code>'...'</code>, gabarits <code>`... ${x} ...`</code> (le trou en bleu), nombres, commentaires <code>//</code> et <code>/* */</code>.</li>
+<li><b>Plusieurs lignes</b> : la coloration reste par ligne, avec l'état du début de chaque ligne gardé dans un octet comme pour les commentaires du C# : commentaire <code>&lt;!-- --&gt;</code>, balise dont les attributs continuent, valeur d'attribut entre guillemets, bloc <code>&lt;script&gt;</code> ou <code>&lt;style&gt;</code> (avec son commentaire <code>/* */</code> ouvert), bloc <code>&lt;% %&gt;</code>, directive et commentaire serveur, bloc <code>@{ }</code> de Razor (profondeur des accolades) et commentaire <code>@* *@</code>.</li>
+<li>Ctrl+K, Ctrl+C commente avec <code>&lt;!-- --&gt;</code> (HTML), <code>&lt;%-- --%&gt;</code> (ASP.NET, ASP), <code>@* *@</code> (Razor), <code>/* */</code> (CSS), <code>//</code> (JavaScript) ; les accolades assorties et l'indentation de <code>}</code> marchent aussi en CSS et en JavaScript.</li>
+<li>Limites : le lexeur cherche la fin d'un bloc serveur (<code>%&gt;</code>) et de <code>&lt;/script&gt;</code> sans tenir compte des chaînes ; une chaîne JavaScript ou un gabarit <code>`...`</code> qui continue sur la ligne suivante n'est pas suivi.</li>
+</ul>
+
+<b>Essais</b> (QEMU, CD en direct et disque dur HPFS en D:) : <code>DEVENV /TEST</code> réussit ses <b>262 essais</b> (73 nouveaux : langages des extensions, nom affiché, couleurs des balises, attributs, valeurs, entités, DOCTYPE, <code>style=</code>, <code>onclick=</code>, <code>&lt;script&gt;</code>, <code>&lt;style&gt;</code>, directives, <code>&lt;%= %&gt;</code>, <code>&lt;%# %&gt;</code> dans un attribut, <code>&lt;script runat="server"&gt;</code>, <code>&lt;%= %&gt;</code> dans du JavaScript, VBScript, CSS, JavaScript, Razor, et les états de fin de ligne de chaque construction sur plusieurs lignes). Le dossier boso, cloné dans OS2-Zero par Zero Git, a été ouvert : <code>admin.aspx</code> est coloré (directive, DOCTYPE, <code>&lt;asp:ScriptManager&gt;</code>, <code>style="float: left; ..."</code>) ; une page .aspx d'essai avec code serveur, une page HTML, une feuille CSS, un fichier JavaScript, une page ASP et une vue Razor aussi (captures ci-dessous).
+
+<img width="640" height="480" alt="Vitrine Studio : admin.aspx de boso coloré (ASP.NET)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_ASPX.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_ASPX_CODE.png" width="400" alt="Page ASP.NET : directive, script serveur en C#, style"><br><i>Page ASP.NET : directive, script serveur en C#, style</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_HTML.png" width="400" alt="Page HTML : style, script, commentaires, entités"><br><i>Page HTML : style, script, commentaires, entités</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_CSS.png" width="400" alt="Feuille de style : sélecteurs, propriétés, valeurs, @media"><br><i>Feuille de style : sélecteurs, propriétés, valeurs, @media</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_JS.png" width="400" alt="JavaScript : mots-clefs, chaînes, gabarit, commentaires"><br><i>JavaScript : mots-clefs, chaînes, gabarit, commentaires</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_ASP.png" width="400" alt="ASP classique : VBScript entre &lt;% %&gt;"><br><i>ASP classique : VBScript entre &lt;% %&gt;</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_RAZOR.png" width="400" alt="Vue Razor : @model, bloc @{ }, @foreach, @* *@"><br><i>Vue Razor : @model, bloc @{ }, @foreach, @* *@</i></td>
+	</tr>
+</table>
+
+### Nouveau (demande 324) : coloration PHP
+
+<b>Nouveau.</b> L'éditeur de Vitrine Studio colore aussi le PHP ; la barre d'état affiche « PHP ».
+
+<ul>
+<li><b>Extensions</b> : <code>.php .phtml .php3 .php4 .php5</code> ; un <code>.inc</code> est coloré en PHP s'il commence par <code>&lt;?php</code> (sinon il reste en texte : include Pascal, C...).</li>
+<li><b>Hors du code</b> : le HTML de la <a href="#nouveau-demande-322--coloration-html-aspnet-css-et-javascript">demande 322</a> (balises, attributs, <code>&lt;script&gt;</code> en JavaScript, <code>&lt;style&gt;</code> et <code>style=</code> en CSS, commentaires, entités).</li>
+<li><b>Délimiteurs</b> : <code>&lt;?php</code>, <code>&lt;?=</code>, <code>&lt;?</code> (suivi d'un blanc) et <code>?&gt;</code> en noir sur fond jaune, comme les délimiteurs d'ASP.NET, y compris dans une valeur d'attribut (<code>href="&lt;?= $url ?&gt;"</code>) ; <code>&lt;?xml ... ?&gt;</code> n'est pas du PHP.</li>
+<li><b>Dans le code</b> : mots-clefs sans distinction de casse (<code>function</code>, <code>echo</code>, <code>foreach</code>, <code>FOREACH</code>, <code>endforeach</code>, <code>namespace</code>, <code>match</code>, <code>fn</code>, <code>true</code>, <code>null</code>...), types et fonctions courantes (<code>string</code>, <code>int</code>, <code>array_merge</code>, <code>htmlspecialchars</code>...), <code>$variables</code> en brun, chaînes <code>'...'</code> (seuls <code>\'</code> et <code>\\</code> y sont des échappements) et <code>"..."</code> avec <code>$var</code> et <code>{$expression}</code> colorés dedans, nombres, commentaires <code>//</code>, <code>#</code> (mais pas l'attribut <code>#[...]</code>) et <code>/* */</code>.</li>
+<li><b>Plusieurs lignes</b> : un bloc <code>&lt;?php</code> ouvert sur plusieurs lignes, un commentaire <code>/* */</code>, un <b>heredoc</b> <code>&lt;&lt;&lt;EOT</code> (avec <code>$var</code> colorées) et un <b>nowdoc</b> <code>&lt;&lt;&lt;'EOT'</code> (sans) gardent leur couleur jusqu'à la ligne de l'étiquette de fin. L'état de chaque ligne tient dans un octet : l'étiquette elle-même n'est pas mémorisée, la fin est la première ligne faite d'un identificateur en majuscules suivi de rien, de <code>;</code>, <code>,</code>, <code>)</code> ou <code>]</code>.</li>
+<li>Ctrl+K, Ctrl+C commente avec <code>//</code>.</li>
+</ul>
+
+<b>Essais</b> (QEMU, disque dur HPFS en D:) : <code>DEVENV /TEST</code> réussit ses 32 nouveaux essais PHP (extensions, délimiteurs, <code>&lt;?=</code> dans un attribut, <code>&lt;?xml</code>, mots-clefs sans casse, variables, chaînes et leurs échappements, <code>$var</code> et <code>{$...}</code> dans une chaîne, commentaires, nombres, heredoc, nowdoc et états de fin de ligne). La page <code>index.php</code> ci-dessous a été clonée dans OS2-Zero par Zero Git puis ouverte dans Vitrine Studio.
+
+<img width="640" height="480" alt="Vitrine Studio : coloration PHP (index.php)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_PHP.png" />
+
+### Nouveau (demande 323) : créer la solution d'un dossier sans solution
+
+<b>Nouveau.</b> Un dossier ouvert sans solution (Fichier → Ouvrir un dossier, ou un projet téléchargé comme boso) ne se heurte plus à la boîte « Ouvrez d'abord une solution ou un projet » : <b>Démarrer</b> (F5, Ctrl+F5), <b>Générer</b>, <b>Régénérer</b> ou <b>Nettoyer la solution</b> proposent de <b>créer une solution</b> (Oui / Non). La question indique la solution (<code>NOM.sln</code> à la racine du dossier), le projet et son type, le nombre de fichiers, et signale une solution déjà présente dans un sous-dossier (elle n'est pas modifiée). L'ancienne boîte ne reste que quand rien n'est ouvert.
+
+<ul>
+<li><b>Relevé du dossier</b> : tous les sous-dossiers (8 niveaux), sauf ceux qui commencent par un point (<code>.git</code>...), <code>bin</code>, <code>obj</code> et <code>node_modules</code>, comme les fichiers implicites d'un projet SDK.</li>
+<li><b>C#</b> (des <code>.cs</code> ou des pages ASP.NET <code>.aspx .ascx .master .asmx .ashx .asax</code>) : <code>NOM.csproj</code> de style SDK. <code>OutputType</code> <b>Exe</b> si un <code>.cs</code> contient une méthode <code>static ... Main(</code>, sinon <b>Library</b>. Un site ASP.NET Web Forms (des pages ou un dossier <code>App_Code</code>) vise <code>net48</code> et ses pages sont des éléments <code>&lt;Content Include="..."&gt;</code> ; sinon <code>net8.0</code> avec <code>ImplicitUsings</code>. Les <code>.cs</code> sont compilés par les fichiers implicites du style SDK.</li>
+<li><b>C/C++</b> (des <code>.c .cpp .cc .cxx</code>, sans C#) : <code>NOM.vcxproj</code> (et <code>.vcxproj.filters</code>) avec un <code>ClCompile</code> par source et un <code>ClInclude</code> par en-tête ; <code>Application</code> si un <code>main</code> (ou <code>WinMain</code>) est trouvé, sinon <code>StaticLibrary</code>.</li>
+<li>Un <code>.csproj</code> ou <code>.vcxproj</code> déjà à la racine est repris tel quel ; une solution déjà à la racine est simplement ouverte. Un dossier sans source C# ni C/C++ : message « il n'y a rien à générer ».</li>
+<li><b>Oui</b> : les fichiers sont écrits, la solution est ouverte (les documents ouverts sont fermés, comme à l'ouverture d'une solution), « Solution créée pour le dossier » s'écrit dans la Sortie et la génération demandée continue. <b>Non</b> : rien n'est créé, le dossier reste ouvert.</li>
+<li><b>Démarrer une bibliothèque</b> : comme Visual Studio, « Un projet dont le type de sortie est Bibliothèque de classes ne peut pas être démarré directement » ; la boîte explique qu'il faut un projet exécutable qui référence la bibliothèque et propose de <b>générer la solution</b> (les erreurs vont dans la Liste d'erreurs).</li>
+</ul>
+
+<b>Le cas de boso</b> (<code>D:\SOURCE\boso</code>, cloné par Télécharger un projet) : Démarrer propose <code>boso.sln</code> + <code>boso.csproj</code> (« C#, bibliothèque de classes, site ASP.NET Web Forms : 38 fichier(s) .cs, 24 page(s) ASP.NET » ; la solution de 2008 de <code>Sources\App_Code\boso.sln</code> est signalée et laissée telle quelle). Après Oui, la solution est ouverte, Démarrer explique qu'une bibliothèque ne démarre pas, et la génération (Oui) lance Zero C#. <b>Résultat à la livraison de la demande 323 : la génération échouait</b>, et les erreurs s'affichaient dans la Liste d'erreurs : Zero C# s'arrêtait sur trois erreurs de syntaxe dans <code>Sources\App_Code\Properties\AssemblyInfo.cs</code> (lignes 35 et 36 : des attributs <code>[assembly: ...]</code> en fin de fichier). Au-delà, boso est un site ASP.NET Web Forms : son code utilise <code>System.Web</code>, <code>System.Data</code> et <code>System.Data.SqlClient</code>, et les contrôles déclarés dans les pages <code>.aspx</code> (modèle <code>CodeFile</code>) ; Zero C# n'avait pas ces bibliothèques (74 erreurs CS0234 et CS0246 sans <code>AssemblyInfo.cs</code>). <b>Depuis la demande 325</b>, Zero C# a ces bibliothèques et lit les pages, et Vitrine Studio génère boso : voir [Nouveau (demande 325)](#nouveau-demande-325--générer-un-site-aspnet-comme-boso) ci-dessous.
+
+<b>Dossier console</b> : <code>D:\SOURCE\essai\console\Bonjour</code> (Program.cs avec <code>Main</code>, Outils.cs) : Générer → question → <b>Non</b> (barre d'état « Aucune solution créée », aucun fichier écrit) ; puis Ctrl+F5 → <b>Oui</b> : <code>Bonjour.sln</code> et <code>Bonjour.csproj</code> (Exe) créés, compilés (« Compilation réussie : 0 erreur(s) ») et le programme exécuté (« Bonjour de Vitrine Studio ! », « 2 + 3 = 5 »).
+
+<b>Essais</b> : <code>DEVENV /TEST</code> réussit ses <b>326 essais</b> dans QEMU (32 nouveaux : site ASP.NET avec <code>App_Code</code>, <code>bin</code> et <code>.git</code> ignorés, solution d'un sous-dossier signalée, solution relue avec son projet Library, <code>net48</code>, ses <code>.cs</code> et ses pages en Content, pas de projet de démarrage ; solution déjà à la racine ; console avec <code>Main</code> (Exe, projet de démarrage) ; programme C (<code>vcxproj</code>, ClCompile, ClInclude, Application) ; dossier sans source ; réponse Non : rien n'est créé).
+
+<img width="640" height="480" alt="Vitrine Studio : créer une solution pour le dossier boso" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_SOLUTION_AUTO.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_SOLUTION_AUTO_ERREURS.png" width="400" alt="boso : solution créée, génération échouée, erreurs de Zero C# dans la Liste d'erreurs"><br><i>boso : solution créée, génération échouée, erreurs de Zero C# dans la Liste d'erreurs</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_SOLUTION_CONSOLE.png" width="400" alt="Dossier console : solution créée, compilée et exécutée"><br><i>Dossier console : solution créée, compilée et exécutée</i></td>
+	</tr>
+</table>
+
+### Nouveau (demande 325) : générer un site ASP.NET comme boso
+
+<b>Nouveau.</b> Avec la [bibliothèque ASP.NET de Zero C#](#nouveau-demande-325--aspnet-web-forms-systemweb-et-compilation-de-boso), Vitrine Studio <b>génère</b> maintenant un site ASP.NET Web Forms comme boso, jusqu'à la DLL :
+
+<ul>
+<li><b>Bibliothèque de classes → vraie DLL</b> : un projet <code>Library</code> n'est plus seulement vérifié (<code>/syntaxonly</code> avec un <code>Main</code> de vérification) ; Vitrine Studio passe <code>/target:library</code> et <code>/out:bin\Debug\NOM.dll</code> à Zero C# (la Sortie affiche <code>boso -&gt; D:\SOURCE\boso\bin\Debug\boso.dll</code>, et « à jour » se juge sur cette DLL). Pour la cible DOS, où Zero C# refuse <code>/target:library</code> (CS9020), l'ancienne vérification reste.</li>
+<li><b>Pages passées à Zero C#</b> : les pages <code>.aspx</code>, <code>.ascx</code> et <code>.master</code> du projet (éléments Content ou fichiers implicites) sont ajoutées à la ligne de commande, chacune une fois ; Zero C# en tire les champs des contrôles des classes partielles (modèle <code>CodeFile</code>). Sans elles, les contrôles des pages seraient inconnus (CS0103).</li>
+<li><b>Plusieurs sites dans le dossier</b> : quand un dossier contient plusieurs <code>Web.config</code> dans ses sous-dossiers (boso : <code>Sources\</code> et <code>TesteDLL\</code>), la solution créée vise le site qui a le plus de pages ; les autres sont écartés du projet par <code>&lt;Compile Remove="TesteDLL\**" /&gt;</code> et <code>&lt;None Remove="TesteDLL\**" /&gt;</code>, et la question le dit (« Site séparé écarté du projet : TesteDLL (son propre Web.config ; ASP.NET compile chaque site à part) »). ASP.NET compile chaque site à part ; dans une seule bibliothèque, les deux classes <code>_Default</code> entreraient en conflit (CS0111, CS0102).</li>
+</ul>
+
+<b>Corrigé dans Zero C#</b> : la génération de boso par Vitrine Studio échouait d'abord sur 101 erreurs CS0246 (<code>DataGridSortCommandEventArgs</code>, <code>DataGridItemEventArgs</code>... introuvables), alors que la même compilation réussissait en ligne de commande. Vitrine Studio passe chaque page juste <b>avant</b> son <code>.aspx.cs</code> ; la partie partielle tirée d'une page n'a pas de directives <code>using</code>, et Zero C# déclarait la classe avec le contexte de sa première partie. Zero C# déclare maintenant les sources C# avant les pages : l'ordre des fichiers n'a plus d'importance.
+
+<b>Essais</b> (QEMU, CD en direct et disque dur HPFS en D: avec le clone de boso) :
+<ul>
+<li><code>DEVENV /TEST</code> réussit ses <b>334 essais</b> (8 nouveaux : bibliothèque → <code>/target:library</code> et <code>Biblio1.dll</code> ; site : <code>SITEWEB.dll</code>, pages <code>.aspx</code> et <code>.master</code> passées une fois chacune ; dossier à deux sites : TesteDLL écarté, seulement les fichiers de Sources, solution relue, <code>TesteDLL\*.cs</code> retirés, rien de TesteDLL pour Zero C#).</li>
+<li><code>D:\SOURCE\boso</code> ouvert comme dossier, Ctrl+Maj+B : la question propose <code>boso.sln</code> + <code>boso.csproj</code> (37 fichiers .cs, 23 pages, TesteDLL écarté) ; Oui : <code>boso.csproj</code> écrit (relu par TYPE : Library, net48, Compile Remove et None Remove de TesteDLL, 23 Content), solution ouverte, Zero C# lancé.</li>
+<li>Avec le Zero C# corrigé : « Compilation réussie : 0 erreur(s), 0 avertissement(s) », <code>boso -&gt; D:\SOURCE\boso\bin\Debug\boso.dll</code>, « Génération : 1 a réussi, 0 a échoué » ; <code>DIR D:\SOURCE\boso\bin\Debug</code> : <code>boso.dll</code>, 896 515 octets.</li>
+<li>Zero C# (compilé pour Linux) sur la même liste de fichiers dans cinq ordres différents (pages avant leur code, après, mélangées) : 0 erreur à chaque fois ; <code>CSC /TEST</code> : 27 réussis ; les 12 exemples de <code>C:\CSHARP</code> compilent.</li>
+</ul>
+
+Limite : boso se compile, mais ne s'exécute pas dans OS2-Zero : il lui faut SQL Server, que Zero C# ne sait pas joindre (<code>NotSupportedException</code>, voir la section de Zero C#) ; une bibliothèque ne se démarre pas directement (Démarrer l'explique).
+
+<img width="640" height="480" alt="Vitrine Studio : créer la solution de boso (37 fichiers .cs, 23 pages, TesteDLL écarté)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_BOSO_SOLUTION.png" />
+
+<img width="640" height="480" alt="Vitrine Studio : boso généré, 0 erreur, boso.dll" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_BOSO_GENERE.png" />
+
 ## Vitrine Studio Code (APPS/CODE.PAS)
 
 Le dossier <b>Developer Kit</b> contient aussi <b>Vitrine Studio Code</b> (CODE.EXE, source [APPS/CODE.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/CODE.PAS), un seul fichier ; icône d'une feuille de code et d'une plaque bleue portant des accolades), un éditeur de code dans l'esprit de Visual Studio Code, avec les menus et l'apparence d'OS/2 Warp, et la même ligne de commande que <code>code</code> : <code>CODE .</code> ouvre le dossier courant.
@@ -2228,6 +2404,8 @@ Le dossier <b>Developer Kit</b> contient aussi <b>Vitrine Studio Code</b> (CODE.
 Ligne de commande (comme <code>code</code>) : <code>CODE .</code>, <code>CODE dossier</code>, <code>CODE fichier</code>, <code>-g fichier:ligne:col</code>, <code>-d a b</code>, <code>-m a b base résultat</code>, <code>-a</code>, <code>-n</code>, <code>-r</code>, <code>-w</code>, <code>--locale fr|en</code>, <code>-h</code>, <code>-v</code>, <code>-s</code>, <code>--list-extensions</code>, <code>-</code> (lit l'entrée standard : <code>DIR | CODE -</code>), et les options OS/2 <code>/? /H /V /W /N /R /D /M /G /A /S</code> ; <code>CODE /TEST</code> fait 248 essais internes (sortie sur COM1). Lancé depuis une fenêtre de commandes, CODE se détache et rend l'invite tout de suite (sauf <code>-w</code>) ; une fenêtre déjà ouverte reçoit les fichiers donnés avec <code>-r</code> ou <code>-a</code>. Le projet d'exemple <code>C:\VSCODE</code> contient BONJOUR en Pascal, C#, C++, JavaScript et Python, LISEZMOI.MD et les fichiers TASKS.JSN, LAUNCH.JSN et SETTINGS.JSN (noms 8.3 sur le CD).
 
 Essais dans QEMU : <code>CODE /TEST</code> réussit ses 199 essais ; <code>cd \VSCODE</code> puis <code>code .</code> ; Ctrl+F5 sur BONJOUR.PAS, .CS et .CPP (compilés et exécutés), .PY et .JS (dans le terminal) ; tâche de compilation et F5 avec preLaunchTask ; erreur volontaire dans PROBLÈMES ; dépôt Git initialisé, validé, comparé et branché depuis la vue Contrôle de code source ; recherche dans les fichiers, palette, Paramètres. Limites : pas de débogueur (F5 compile et lance) ; les extensions sont une liste fixe ; le terminal intégré émule 80 colonnes ; les messages d'erreur de Git (stderr) ne sont pas captés ; Ctrl+`, Ctrl+, et Ctrl+/ n'arrivent pas jusqu'au programme (on passe par le menu Terminal, par Fichier → Préférences → Paramètres, et Ctrl+K Ctrl+C commente).
+
+<b>Nouveau (demande 322).</b> Les pages ASP.NET et Razor (<code>.aspx .ascx .master .asp .asmx .cshtml .razor</code>) s'ouvrent maintenant avec la coloration HTML de Vitrine Studio Code (balises, attributs, valeurs, commentaires, entités) au lieu du texte brut ; la coloration complète de ces pages (code serveur en C#, <code>&lt;script&gt;</code>, <code>&lt;style&gt;</code>) est celle de [Vitrine Studio](#nouveau-demande-322--coloration-html-aspnet-css-et-javascript). <code>CODE /TEST</code> : un essai de plus (langage de <code>ADMIN.ASPX</code>) ; dans QEMU, <code>CODE /TEST</code> réussit ses 249 essais.
 
 <img width="640" height="480" alt="Vitrine Studio Code : C:\VSCODE ouvert, terminal et Git" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE.png" />
 <img width="640" height="480" alt="Vitrine Studio Code : page de bienvenue" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CODE_BIENVENUE.png" />
