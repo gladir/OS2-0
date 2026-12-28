@@ -9422,7 +9422,10 @@ Begin
   MItem(MIS_TEXT, 0, CM_OPEN, '~Ouvrir...' + Chr(9) + 'Ctrl+O');
   MItem(MIS_TEXT, 0, CM_SAMPLES, '~Exemples (C:\PHP)...');
   MItem(MIS_TEXT, 0, CM_POPEN, 'Ouvrir un ~dossier...');
-  MItem(MIS_TEXT, 0, CM_PCLOSE, 'Fermer le dossie~r');
+  MItem(MIS_TEXT, 0, CM_PCLOSE, 'Fermer ~le dossier');
+  { demande 358 : une barre entre Fermer le dossier et Telecharger un
+    projet ; "~r" (deja celui de Enregistrer) devient "~l" }
+  MSep;
   MItem(MIS_TEXT, 0, CM_GITDL, Acc('T^el^echarger un ~projet...'));
   MSep;
   MItem(MIS_TEXT, 0, CM_SAVE, 'En~registrer' + Chr(9) + 'Ctrl+S');
