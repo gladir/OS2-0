@@ -47,6 +47,9 @@ Program WebSrv;
                       $argc, STDIN (fgets(STDIN), stream_get_contents,
                       entree redirigee), STDOUT et STDERR, chemins relatifs
                       au dossier courant, exit(n) donne le code de sortie ;
+                      classes (demande 355) : WEBSRV /PSP gwbasic.php
+                      prog.bas < entree.txt fait tourner l'interpreteur
+                      GW-BASIC de Corail-DarkSlateBlue ;
     WEBSRV /PSPOUT fichier page [requete]
                       la meme chose, le resultat dans un fichier (Executer la
                       page de Web Developer) ;
@@ -128,6 +131,36 @@ Program WebSrv;
       les entiers au-dela de 32 bits (gardes en reels) ; ramasse-miettes
       des tableaux, des objets et de la zone des chaines (un script peut
       traiter de gros fichiers ligne a ligne) ;
+      demande 355 (gwbasic.php, ls.php, comp.php de Corail-DarkSlateBlue) :
+      classes definies par le programme. class, extends (parent::),
+      abstract et final, interface (extends, implements, constantes),
+      proprietes avec valeur par defaut et visibilite public / protected /
+      private, readonly accepte, static (proprietes et methodes, self::,
+      static:: tardif : la methode statique recoit la classe appelee en
+      parametre cache), const de classe (valeur connue a la compilation
+      ou calculee au demarrage), __construct et proprietes declarees dans
+      ses parametres (PHP 8), $this, new (avec ou sans parentheses, new
+      static, new $nom), ->, ?->, ->$nom, $objet::X, methodes et
+      ...$reste, instanceof, clone et __clone, __toString (Stringable),
+      count() d'un objet Countable, match, get_class, get_parent_class,
+      get_called_class, get_object_vars, get_class_methods, method_exists,
+      property_exists, class_exists, interface_exists, is_a,
+      is_subclass_of, spl_object_id, spl_object_hash ; un objet est une
+      poignee (copie = meme objet) ; exceptions du programme (class E
+      extends Exception, parent::__construct, catch (E $e)) ; les erreurs
+      d'objets (methode inconnue, classe abstraite) lancent Error ;
+      print_r, var_dump, var_export et json_encode des objets ; $s[$i] =
+      'c' sur une chaine ; list() vers des proprietes ; isset(CONST[...]) ;
+      stat, lstat, fstat, fnmatch, is_link, readlink, getcwd, chdir,
+      rename, getdate, escapeshellarg, register_shutdown_function ; une
+      fonction ou une constante inconnue n'est une erreur qu'a l'execution
+      si le script appelle function_exists, defined ou is_callable ;
+      appel d'une methode connue a la compilation (privee, finale ou non
+      redefinie) : opCall direct ; sinon opObj, qui garde dans ses
+      operandes la derniere methode trouvee ou la place de la propriete ;
+      limites : pas de trait, d'enum, de classe anonyme, de __get / __set
+      / __call, d'ArrayAccess ni d'Iterator ; ...$tableau seulement vers
+      un parametre ...$reste ;
     - page d'erreur 404 ecrite en PSP (Erreur=404,/INDEX.PSP ; WEBSRV /SITE
       ... /404:/INDEX.PSP) : executee pour toute adresse qui n'existe pas,
       l'adresse d'origine restant dans Request.ServerVariables('URL') ;
@@ -5789,6 +5822,13 @@ Const
   psTry = 35; psTryEnd = 36; psCatchIs = 37; psRethrow = 38; psTryPop = 39; psClosure = 40; psCallDyn = 41;
   psCapLoad = 42; psIsAbsent = 43; psIterInc = 44;
   okPExc = 23; okPClo = 24;          { PHP : exception, fonction anonyme (Closure) }
+  { demande 355 : classes de PHP }
+  okPObj = 25;                       { PHP : objet d'une classe du programme }
+  opObj = 75;                        { PHP : operation sur un objet (6 operandes) }
+  obGet = 1; obSet = 2; obGetW = 3; obCall = 4; obNew = 5; obNewDyn = 6; obClone = 7; obInvoke = 8;
+  obExcInit = 9; obIsset = 10; obUnset = 11; obGetDyn = 12; obSetDyn = 13; obClsOf = 14; obCallCls = 15;
+  obCallDyn = 16; obClsName = 17; obVars = 18;
+  psAbsent = 45;                     { argument absent (valeur par defaut calculee par l'appelee) }
   { collections de Request }
   rcQuery = 1; rcForm = 2; rcCookies = 3; rcServerVars = 4; rcAll = 5;
   { membres }
@@ -5907,8 +5947,15 @@ Const
   pfCtypeLower = 614; pfCtypeXdigit = 615; pfCtypePunct = 616; pfFprintf = 617; pfIsResource = 618;
   pfNewExc = 619; pfFuncGetArgs = 620; pfArrayFind = 621; pfMbStrSplit = 622; pfSubstrCompare = 623;
   pfUcwordsX = 624; pfLtrimX = 625; pfStrWrapX = 626; pfArrayAny = 627; pfArrayAll = 628;
-  NPhpFn = 329;
-  PhpFnNames : Array[0..NPhpFn - 1] Of String[25] = (
+  { demande 355 : classes, fonctions du systeme }
+  pfIsLink = 629; pfReadlink = 630; pfVt100 = 631; pfStreamIsatty = 632; pfRegShutdown = 633; pfGetcwd = 634;
+  pfChdir = 635; pfRename = 636; pfEscShellArg = 637; pfGetdate = 638; pfDiskFree = 639; pfSplObjId = 640;
+  pfSplObjHash = 641; pfMethodExists = 642; pfPropExists = 643; pfClassExists = 644; pfGetParentClass = 645;
+  pfGetObjectVars = 646; pfIsA = 647; pfIsSubclassOf = 648; pfStreamSelect = 649; pfUndefConst = 650;
+  pfInterfaceExists = 651; pfGetClassMethods = 652; pfStat = 653; pfLstat = 654; pfFstat = 655;
+  pfFnmatch = 656; pfPosixIsatty = 657;
+  NPhpFn = 358;
+  PhpFnNames : Array[0..NPhpFn - 1] Of String[27] = (
     'STRLEN', 'STRTOUPPER', 'STRTOLOWER', 'UCFIRST', 'LCFIRST', 'UCWORDS', 'TRIM', 'LTRIM', 'RTRIM', 'CHOP',
     'SUBSTR', 'STRPOS', 'STRIPOS', 'STRRPOS', 'STRRIPOS', 'STR_REPLACE', 'STR_IREPLACE', 'STR_REPEAT', 'STR_PAD',
     'STR_SPLIT', 'STRREV', 'STRCMP', 'STRCASECMP', 'STRNCMP', 'STRNCASECMP', 'STRNATCMP', 'STRSTR', 'STRISTR',
@@ -5951,7 +5998,11 @@ Const
     'ARRAY_REDUCE', 'STRSPN', 'STRCSPN', 'CTYPE_DIGIT', 'CTYPE_ALPHA', 'CTYPE_ALNUM', 'CTYPE_SPACE',
     'CTYPE_UPPER', 'CTYPE_LOWER', 'CTYPE_XDIGIT', 'CTYPE_PUNCT', 'FPRINTF', 'IS_RESOURCE', '#NEWEXC',
     'FUNC_GET_ARGS', 'ARRAY_FIND', 'MB_STR_SPLIT', 'SUBSTR_COMPARE', '#R624', '#R625', '#R626', 'ARRAY_ANY',
-    'ARRAY_ALL');
+    'ARRAY_ALL', 'IS_LINK', 'READLINK', 'SAPI_WINDOWS_VT100_SUPPORT', 'STREAM_ISATTY',
+    'REGISTER_SHUTDOWN_FUNCTION', 'GETCWD', 'CHDIR', 'RENAME', 'ESCAPESHELLARG', 'GETDATE', 'DISK_FREE_SPACE',
+    'SPL_OBJECT_ID', 'SPL_OBJECT_HASH', 'METHOD_EXISTS', 'PROPERTY_EXISTS', 'CLASS_EXISTS', 'GET_PARENT_CLASS',
+    'GET_OBJECT_VARS', 'IS_A', 'IS_SUBCLASS_OF', 'STREAM_SELECT', '#UNDEFCONST', 'INTERFACE_EXISTS',
+    'GET_CLASS_METHODS', 'STAT', 'LSTAT', 'FSTAT', 'FNMATCH', 'POSIX_ISATTY');
 
 Type
   TCell = Record
@@ -5982,6 +6033,7 @@ Type
     Hits, LastUse : LongInt;
     FnTab, NFn : LongInt;      { PHP : table des fonctions (appels par leur nom) dans Code }
     ArgvSlot : LongInt;        { PHP : cellules globales de $argv et $argc (-1 : aucune) }
+    ClsTab, NCls : LongInt;    { PHP : table des classes dans Code (demande 355) }
   End;
 
   { variable persistante (Session, Application) }
@@ -6457,6 +6509,7 @@ Var
   PhpStyle : Boolean;         { conversions de PHP (page PHP) }
 
 Function PExcText(Id : LongInt) : String; Forward;
+Procedure PObjStr(Id : LongInt; Var R : TCell); Forward;
 
 { texte d'une valeur (Write, concatenation) }
 Procedure CellToStr(Var C : TCell; Var R : TCell);
@@ -6471,6 +6524,7 @@ Begin
       If PhpStyle And (R.I >= 0) And (R.I < MaxObj) And (ObjK[R.I] = okPArr) Then MkStr('Array', R)
       Else If PhpStyle And (R.I >= 0) And (R.I < MaxObj) And (ObjK[R.I] = okPExc) Then MkStr(PExcText(R.I), R)
       Else If PhpStyle And (R.I >= 0) And (R.I < MaxObj) And (ObjK[R.I] = okPClo) Then MkStr('Closure', R)
+      Else If PhpStyle And (R.I >= 0) And (R.I < MaxObj) And (ObjK[R.I] = okPObj) Then PObjStr(R.I, R)
       Else MkStr('', R);
       Exit;
     End;
@@ -16057,7 +16111,7 @@ Begin
     Code := Nil; Reals := Nil; Lines := Nil;
     NCode := 0; CodeCap := 0; NReal := 0; RealCap := 0; NLine := 0; LineCap := 0;
     Used := False;
-    FnTab := 0; NFn := 0; ArgvSlot := -1;
+    FnTab := 0; NFn := 0; ArgvSlot := -1; ClsTab := 0; NCls := 0;
   End;
 End;
 
@@ -16917,7 +16971,7 @@ Begin
     Exit;
   End;
   { PHP : tableaux, mysqli, pg_*, PDO }
-  If PhpStyle And (ObjK[Id] In [okPArr, okDbConn, okDbRs, okDbStmt, okPExc]) Then
+  If PhpStyle And (ObjK[Id] In [okPArr, okDbConn, okDbRs, okDbStmt, okPExc, okPObj]) Then
     If PhpMember(Ob, M, Argc, ABase, R, IsSet, V) Then Exit;
   Case ObjK[Id] Of
     okRequest :
@@ -19423,9 +19477,396 @@ Begin
       If Lines^[K * 2] <= Pc_ Then PcLine := Lines^[K * 2 + 1] Else Exit;
 End;
 
+{ ==================================================================== }
+{ Demande 355 : classes de PHP. Un objet est un okPObj : ObjA = numero  }
+{ de sa classe ; ses proprietes sont ses entrees du dictionnaire (cle : }
+{ le nom, sensible a la casse). La table des classes est dans le code   }
+{ (ClsTab, ctW mots par classe : nom, longueur, mere, drapeaux,         }
+{ interfaces, table des methodes et leur nombre, cellule du tableau des }
+{ valeurs par defaut, mere predefinie, nom en majuscules, visibilite   }
+{ des proprietes '|p:nom|r:nom|') ; une methode                         }
+{ y tient cmW mots (nom en majuscules, longueur, adresse, parametres,   }
+{ drapeaux). Le compilateur met les noms en commun : une comparaison    }
+{ d'adresses suffit le plus souvent. Les operations sur les objets      }
+{ (opObj) gardent dans leurs operandes la derniere methode trouvee ou   }
+{ la place de la propriete dans l'objet (verifiees a chaque emploi).    }
+{ ==================================================================== }
+
+Const
+  ctW = 14; cmW = 5;
+  cfAbstract = 1; cfIface = 2; cfThrow = 4; cfFinal = 8;
+  mfStatic = 1; mfPrivate = 2; mfNoBody = 4; mfFinal = 8;
+
+Var
+  PoK, PoV : Array[0..255] Of TCell;     { PObjMake : proprietes de l'objet cree }
+  PShutFn : TCell;                       { register_shutdown_function }
+  PShutOn : Boolean;
+
+Function PObjCls(Var C : TCell) : LongInt;
+Begin
+  PObjCls := -1;
+  If (C.T = vtObj) And (C.I >= 0) And (C.I < NObj) Then
+    If ObjK[C.I] = okPObj Then PObjCls := ObjA[C.I];
+End;
+
+Function PClsW(K, F : LongInt) : LongInt;
+Begin
+  If (K < 0) Or (K >= Pages[Prog].NCls) Then PClsW := -1
+  Else PClsW := Pages[Prog].Code^[Pages[Prog].ClsTab + K * ctW + F];
+End;
+
+{ texte des chaines de la page }
+Function PStrAt(Off, Len : LongInt) : String;
+Var S : String; J : LongInt;
+Begin
+  S := '';
+  If Len > 255 Then Len := 255;
+  For J := 0 To Len - 1 Do S := S + Chr(Pages[Prog].Strs.P^[Off + J]);
+  PStrAt := S;
+End;
+
+Function PClsName(K : LongInt) : String;
+Begin
+  If (K < 0) Or (K >= Pages[Prog].NCls) Then PClsName := ''
+  Else PClsName := PStrAt(PClsW(K, 0), PClsW(K, 1));
+End;
+
+Function PClsUp(K : LongInt) : String;
+Begin
+  If (K < 0) Or (K >= Pages[Prog].NCls) Then PClsUp := ''
+  Else PClsUp := PStrAt(PClsW(K, 11), PClsW(K, 1));
+End;
+
+{ visibilite d'une propriete (print_r, var_dump, json_encode, foreach) :
+  0 publique, 1 protegee, 2 privee (Owner : la classe qui la declare) }
+Function PPropVis(Cls : LongInt; Var Key : TCell; Var Owner : LongInt) : LongInt;
+Var N, Off, Len, J, I : LongInt; S, Nm : String; P : PBytes; Ok : Boolean;
+Begin
+  PPropVis := 0;
+  Owner := -1;
+  If Not IsStrCell(Key) Then Exit;
+  Nm := CellPStr(Key);
+  N := 0;
+  While (Cls >= 0) And (N < 64) Do
+  Begin
+    Off := PClsW(Cls, 12); Len := PClsW(Cls, 13);
+    If Len > 0 Then
+    Begin
+      P := @Pages[Prog].Strs.P^[Off];
+      For I := 0 To 1 Do
+      Begin
+        If I = 0 Then S := '|p:' + Nm + '|' Else S := '|r:' + Nm + '|';
+        For J := 0 To Len - Length(S) Do
+          If P^[J] = 124 Then
+          Begin
+            Ok := True;
+            For Off := 1 To Length(S) Do
+              If P^[J + Off - 1] <> Ord(S[Off]) Then
+              Begin
+                Ok := False;
+                Break;
+              End;
+            If Ok Then
+            Begin
+              PPropVis := I + 1;
+              Owner := Cls;
+              Exit;
+            End;
+          End;
+      End;
+    End;
+    Cls := PClsW(Cls, 2);
+    Inc(N);
+  End;
+End;
+
+{ get_object_vars, foreach hors de la classe : tableau des proprietes
+  (All : aussi les protegees et privees) }
+Function PObjVars(Id : LongInt; All : Boolean) : LongInt;
+Var Ar, Lo, Hi, K, Ow, Cls : LongInt; V : TCell;
+Begin
+  Ar := PArrNew;
+  Cls := ObjA[Id];
+  DRange(Id, Lo, Hi);
+  For K := Lo To Hi Do
+    If DObj^[K] = Id Then
+      If All Or (PPropVis(Cls, DKey^[K], Ow) = 0) Then
+      Begin
+        V := DVal^[K];
+        If PIsArr(V) Then MkObj(PArrCopy(V.I), V);
+        PArrSet(Ar, DKey^[K], V);
+      End;
+  PObjVars := Ar;
+End;
+
+{ deux noms des chaines de la page (de meme longueur Len) }
+Function PSameAt(A, B, Len : LongInt) : Boolean;
+Var J : LongInt; P : PBytes;
+Begin
+  PSameAt := True;
+  If A = B Then Exit;
+  P := Pages[Prog].Strs.P;
+  For J := 0 To Len - 1 Do
+    If P^[A + J] <> P^[B + J] Then
+    Begin
+      PSameAt := False;
+      Exit;
+    End;
+End;
+
+{ le nom (Off, Len des chaines de la page) est-il S ? }
+Function PSameStr(Off, Len : LongInt; Const S : String) : Boolean;
+Var J : LongInt; P : PBytes;
+Begin
+  PSameStr := False;
+  If Len <> Length(S) Then Exit;
+  P := Pages[Prog].Strs.P;
+  For J := 0 To Len - 1 Do
+    If P^[Off + J] <> Ord(S[J + 1]) Then Exit;
+  PSameStr := True;
+End;
+
+{ classe d'apres son nom (-1 : aucune) }
+Function PFindClsS(S : String) : LongInt;
+Var K : LongInt;
+Begin
+  PFindClsS := -1;
+  S := UpStr(S);
+  While (S <> '') And (S[1] = '\') Do Delete(S, 1, 1);
+  While Pos('\', S) > 0 Do Delete(S, 1, Pos('\', S));
+  For K := 0 To Pages[Prog].NCls - 1 Do
+    If PSameStr(PClsW(K, 11), PClsW(K, 1), S) Then
+    Begin
+      PFindClsS := K;
+      Exit;
+    End;
+End;
+
+{ methode (nom en majuscules Off, Len) de la classe K ou de ses meres :
+  adresse de son entree dans le code (-1 : aucune) }
+Function PFindMeth(K, Off, Len : LongInt) : LongInt;
+Var N, J, E, Depth : LongInt; Cd : PLongs;
+Begin
+  PFindMeth := -1;
+  Cd := Pages[Prog].Code;
+  Depth := 0;
+  While (K >= 0) And (K < Pages[Prog].NCls) And (Depth < 64) Do
+  Begin
+    E := PClsW(K, 6); N := PClsW(K, 7);
+    For J := 0 To N - 1 Do
+      If Cd^[E + J * cmW + 1] = Len Then
+        If PSameAt(Cd^[E + J * cmW], Off, Len) Then
+        Begin
+          PFindMeth := E + J * cmW;
+          Exit;
+        End;
+    K := PClsW(K, 2);
+    Inc(Depth);
+  End;
+End;
+
+Function PFindMethS(K : LongInt; S : String) : LongInt;
+Var N, J, E, Depth : LongInt; Cd : PLongs;
+Begin
+  PFindMethS := -1;
+  S := UpStr(S);
+  Cd := Pages[Prog].Code;
+  Depth := 0;
+  While (K >= 0) And (K < Pages[Prog].NCls) And (Depth < 64) Do
+  Begin
+    E := PClsW(K, 6); N := PClsW(K, 7);
+    For J := 0 To N - 1 Do
+      If PSameStr(Cd^[E + J * cmW], Cd^[E + J * cmW + 1], S) Then
+      Begin
+        PFindMethS := E + J * cmW;
+        Exit;
+      End;
+    K := PClsW(K, 2);
+    Inc(Depth);
+  End;
+End;
+
+{ la cle de l'entree K du dictionnaire est-elle le nom Off, Len ? }
+Function PKeyIs(K, Off, Len : LongInt) : Boolean;
+Var P, Q : PBytes; J : LongInt;
+Begin
+  PKeyIs := False;
+  If DKey^[K].T = vtKStr Then
+  Begin
+    If DKey^[K].L <> Len Then Exit;
+    If DKey^[K].I = Off Then
+    Begin
+      PKeyIs := True;
+      Exit;
+    End;
+  End
+  Else If (DKey^[K].T <> vtStr) Or (DKey^[K].L <> Len) Then Exit;
+  P := PoolPtr(DKey^[K]);
+  Q := @Pages[Prog].Strs.P^[Off];
+  For J := 0 To Len - 1 Do
+    If P^[J] <> Q^[J] Then Exit;
+  PKeyIs := True;
+End;
+
+{ place de la propriete Off, Len de l'objet Id (-1 : absente) ; CA :
+  operande du code qui garde la derniere place trouvee (0 : aucun) }
+Function PPropPos(Id, Off, Len, CA : LongInt) : LongInt;
+Var K, Lo, Hi, G : LongInt;
+Begin
+  PPropPos := -1;
+  DRange(Id, Lo, Hi);
+  If CA > 0 Then
+  Begin
+    G := Lo + Pages[Prog].Code^[CA];
+    If G <= Hi Then
+      If DObj^[G] = Id Then
+        If PKeyIs(G, Off, Len) Then
+        Begin
+          PPropPos := G;
+          Exit;
+        End;
+  End;
+  For K := Lo To Hi Do
+    If DObj^[K] = Id Then
+      If PKeyIs(K, Off, Len) Then
+      Begin
+        If CA > 0 Then Pages[Prog].Code^[CA] := K - Lo;
+        PPropPos := K;
+        Exit;
+      End;
+End;
+
+{ place d'une propriete d'apres son nom }
+Function PPropPosS(Id : LongInt; Const Nm : String) : LongInt;
+Var K, Lo, Hi : LongInt;
+Begin
+  PPropPosS := -1;
+  DRange(Id, Lo, Hi);
+  For K := Lo To Hi Do
+    If DObj^[K] = Id Then
+      If ((DKey^[K].T = vtStr) Or (DKey^[K].T = vtKStr)) And (DKey^[K].L = Length(Nm)) Then
+        If CellPStr(DKey^[K]) = Nm Then
+        Begin
+          PPropPosS := K;
+          Exit;
+        End;
+End;
+
+Procedure PPropSetS(Id : LongInt; Const Nm : String; Var V : TCell);
+Var K : LongInt; Kc : TCell;
+Begin
+  K := PPropPosS(Id, Nm);
+  If K >= 0 Then DVal^[K] := V
+  Else
+  Begin
+    MkStr(Nm, Kc);
+    DictAdd(Id, Kc, V);
+  End;
+End;
+
+Procedure PKStr(Off, Len : LongInt; Var C : TCell);
+Begin
+  C.T := vtKStr; C.I := Off; C.L := Len;
+End;
+
+{ nouvel objet de la classe Cls : les proprietes et leurs valeurs par
+  defaut, de la premiere mere a la classe (une classe fille remplace la
+  valeur de sa mere) ; une exception a aussi message, code, previous,
+  file et line }
+Function PObjMake(Cls : LongInt) : LongInt;
+Var Ch : Array[0..63] Of LongInt; N, K, J, Q, E, Ar, NV, NV0, Slot : LongInt; V, Kc : TCell;
+Begin
+  N := 0; K := Cls;
+  While (K >= 0) And (N < 64) Do
+  Begin
+    Ch[N] := K;
+    Inc(N);
+    K := PClsW(K, 2);
+  End;
+  NV := 0;
+  If (PClsW(Cls, 3) And cfThrow) <> 0 Then
+  Begin
+    MkStr('message', PoK[0]); MkStr('', PoV[0]);
+    MkStr('code', PoK[1]); MkInt(0, PoV[1]);
+    MkStr('previous', PoK[2]); MkNil(PoV[2]);
+    MkStr('file', PoK[3]);
+    If VmConn >= 0 Then MkStr(ScriptPath[VmConn], PoV[3]) Else MkStr('', PoV[3]);
+    MkStr('line', PoK[4]); MkInt(PcLine(PC), PoV[4]);
+    NV := 5;
+  End;
+  For J := N - 1 DownTo 0 Do
+  Begin
+    Slot := PClsW(Ch[J], 8);
+    NV0 := NV;
+    If Slot >= 0 Then
+      If PIsArr(Mem^[Slot]) Then
+      Begin
+        Ar := Mem^[Slot].I;
+        E := PArrNext(Ar, 0);
+        While E >= 0 Do
+        Begin
+          V := DVal^[E]; Kc := DKey^[E];
+          If PIsArr(V) Then MkObj(PArrCopy(V.I), V);
+          Q := -1;
+          For K := 0 To NV0 - 1 Do
+            If StrCmpCells(PoK[K], Kc, False) = 0 Then Q := K;
+          If Q >= 0 Then PoV[Q] := V
+          Else If NV <= High(PoK) Then
+          Begin
+            PoK[NV] := Kc; PoV[NV] := V;
+            Inc(NV);
+          End;
+          E := PArrNext(Ar, E + 1);
+        End;
+      End;
+  End;
+  K := ObjNew(okPObj, Cls, -1);
+  For J := 0 To NV - 1 Do DictAdd(K, PoK[J], PoV[J]);
+  PObjMake := K;
+End;
+
+{ copie d'un objet (clone) : les tableaux sont copies, les objets gardes }
+Function PObjClone(Id : LongInt) : LongInt;
+Var K, Lo, Hi, NV, N : LongInt; V : TCell;
+Begin
+  NV := 0;
+  DRange(Id, Lo, Hi);
+  For K := Lo To Hi Do
+    If (DObj^[K] = Id) And (NV <= High(PoK)) Then
+    Begin
+      V := DVal^[K];
+      If PIsArr(V) Then MkObj(PArrCopy(V.I), V);
+      PoK[NV] := DKey^[K]; PoV[NV] := V;
+      Inc(NV);
+    End;
+  N := ObjNew(okPObj, ObjA[Id], -1);
+  For K := 0 To NV - 1 Do DictAdd(N, PoK[K], PoV[K]);
+  PObjClone := N;
+End;
+
+{ constructeur des exceptions de PHP : message, code, previous }
+Procedure PExcInit(Id, N, Base : LongInt);
+Var V : TCell;
+Begin
+  If N > 0 Then
+  Begin
+    PStrCell(Stk[Base], V);
+    PPropSetS(Id, 'message', V);
+  End;
+  If N > 1 Then
+  Begin
+    If Stk[Base + 1].T = vtNil Then MkInt(0, V) Else PNumCell(Stk[Base + 1], V);
+    PPropSetS(Id, 'code', V);
+  End;
+  If N > 2 Then PPropSetS(Id, 'previous', Stk[Base + 2]);
+End;
+
 Function PIsExc(Var C : TCell) : Boolean;
 Begin
-  PIsExc := (C.T = vtObj) And (C.I >= 0) And (C.I < NObj) And (ObjK[C.I] = okPExc);
+  PIsExc := False;
+  If (C.T = vtObj) And (C.I >= 0) And (C.I < NObj) Then
+    If ObjK[C.I] = okPExc Then PIsExc := True
+    Else If ObjK[C.I] = okPObj Then PIsExc := (PClsW(ObjA[C.I], 3) And cfThrow) <> 0;
 End;
 
 Function PIsClo(Var C : TCell) : Boolean;
@@ -19453,10 +19894,18 @@ Begin
 End;
 
 Procedure PExcField(Id : LongInt; Const Nm : String; Var R : TCell);
-Var K : TCell;
+Var K : TCell; J : LongInt;
 Begin
   MkNil(R);
-  If (Id < 0) Or (Id >= NObj) Or (ObjK[Id] <> okPExc) Then Exit;
+  If (Id < 0) Or (Id >= NObj) Then Exit;
+  If ObjK[Id] = okPObj Then
+  Begin
+    { exception d'une classe du programme : ses proprietes }
+    J := PPropPosS(Id, Nm);
+    If J >= 0 Then R := DVal^[J];
+    Exit;
+  End;
+  If ObjK[Id] <> okPExc Then Exit;
   MkStr(Nm, K);
   PArrGet(ObjA[Id], K, R);
 End;
@@ -19464,6 +19913,7 @@ End;
 Function PExcClass(Id : LongInt) : String;
 Begin
   If (Id >= 0) And (Id < NObj) And (ObjK[Id] = okPExc) Then PExcClass := CellPStr(ObjS[Id])
+  Else If (Id >= 0) And (Id < NObj) And (ObjK[Id] = okPObj) Then PExcClass := PClsName(ObjA[Id])
   Else PExcClass := 'Exception';
 End;
 
@@ -19487,9 +19937,59 @@ End;
 
 { la valeur est-elle de l'une des classes Types ("A|B", majuscules) ? }
 Function PInstanceOf(Var C : TCell; Types : String) : Boolean;
-Var Cls, T, U : String; K, N : LongInt;
+Var Cls, T, U, If_ : String; K, N, Uc : LongInt;
 Begin
   PInstanceOf := False;
+  Uc := PObjCls(C);
+  If Uc >= 0 Then
+  Begin
+    { classe du programme (demande 355) : ses meres et leurs interfaces,
+      puis la mere predefinie (exception) }
+    Types := Types + '|';
+    While Types <> '' Do
+    Begin
+      K := Pos('|', Types);
+      T := UpStr(Copy(Types, 1, K - 1));
+      Delete(Types, 1, K);
+      While Pos('\', T) > 0 Do Delete(T, 1, Pos('\', T));
+      If (T = 'THROWABLE') And PIsExc(C) Then
+      Begin
+        PInstanceOf := True;
+        Exit;
+      End;
+      If (T = 'STRINGABLE') And (PFindMethS(Uc, '__TOSTRING') >= 0) Then
+      Begin
+        PInstanceOf := True;
+        Exit;
+      End;
+      K := Uc; N := 0;
+      U := '';
+      While (K >= 0) And (N < 64) Do
+      Begin
+        If_ := PStrAt(PClsW(K, 4), PClsW(K, 5));
+        If (PClsUp(K) = T) Or (Pos('|' + T + '|', If_) > 0) Then
+        Begin
+          PInstanceOf := True;
+          Exit;
+        End;
+        If PClsW(K, 10) > 0 Then U := UpStr(PStrAt(PClsW(K, 9), PClsW(K, 10)));
+        K := PClsW(K, 2);
+        Inc(N);
+      End;
+      N := 0;
+      While (U <> '') And (N < 8) Do
+      Begin
+        If U = T Then
+        Begin
+          PInstanceOf := True;
+          Exit;
+        End;
+        U := PExcParent(U);
+        Inc(N);
+      End;
+    End;
+    Exit;
+  End;
   If PIsExc(C) Then Cls := UpStr(PExcClass(C.I))
   Else If PIsClo(C) Then Cls := 'CLOSURE'
   Else If PIsArr(C) Then Cls := 'STDCLASS'
@@ -19556,8 +20056,11 @@ End;
   ses N arguments au-dessus (les arguments manquants : marque "absent",
   pour les valeurs par defaut) ; Clo : la fonction anonyme (captures) }
 Procedure PEnterFn(Adr, NPar, N, RetPc : LongInt; Var Clo : TCell);
-Var F, K, B0 : LongInt;
+Var F, K, B0, J, Ar : LongInt; Va : Boolean;
 Begin
+  { NPar + $100000 : le dernier parametre est ...$reste (demande 355) }
+  Va := (NPar And $100000) <> 0;
+  NPar := NPar And $FFFFF;
   F := FsTop;
   If F + 4 + NPar + 16 >= HeapTop Then
   Begin
@@ -19568,7 +20071,13 @@ Begin
   MkInt(RetPc, Mem^[F]); MkInt(FP, Mem^[F + 1]); MkInt(FsBase, Mem^[F + 2]);
   Mem^[F + 3] := Clo;
   For K := 0 To NPar - 1 Do
-    If K < N Then Mem^[F + 4 + K] := Stk[B0 + K]
+    If Va And (K = NPar - 1) Then
+    Begin
+      Ar := PArrNew;
+      For J := K To N - 1 Do PArrPush(Ar, Stk[B0 + J]);
+      MkObj(Ar, Mem^[F + 4 + K]);
+    End
+    Else If K < N Then Mem^[F + 4 + K] := Stk[B0 + K]
     Else
     Begin
       MkNil(Mem^[F + 4 + K]);
@@ -19580,16 +20089,54 @@ Begin
   PC := Adr;
 End;
 
+Procedure PThrowErr(Cn, Msg : String); Forward;
+
 { appel dynamique : l'appelee (fonction anonyme, nom d'une fonction de la
   page ou d'une fonction predefinie) en Stk[SP - N] ; RetPc : retour }
 Procedure PCallDyn(N, RetPc : LongInt);
-Var Fn, X : TCell; Adr, NP, Id, K : LongInt; Nm : String;
+Var Fn, X, O : TCell; Adr, NP, Id, K, E, Cls : LongInt; Nm : String; Cd : PLongs;
 Begin
   Fn := Stk[SP - N];
   If (Fn.T = vtObj) And (Fn.I < NObj) And (ObjK[Fn.I] = okItem) Then ObjValue(Fn);
   If PIsClo(Fn) Then
   Begin
     PEnterFn(ObjA[Fn.I], ObjS[Fn.I].I, N, RetPc, Fn);
+    Exit;
+  End;
+  { demande 355 : [$objet, 'methode'], ['Classe', 'methode'], 'Classe::methode' }
+  E := -1;
+  MkNil(O);
+  If PIsArr(Fn) Then
+    If DictCount(Fn.I) = 2 Then
+    Begin
+      O := DVal^[PArrNth(Fn.I, 0)];
+      X := DVal^[PArrNth(Fn.I, 1)];
+      If PObjCls(O) >= 0 Then Cls := ObjA[O.I] Else Cls := PFindClsS(CellPStr(O));
+      E := PFindMethS(Cls, CellPStr(X));
+      If E < 0 Then
+      Begin
+        PThrowErr('Error', 'Call to undefined method ' + PClsName(Cls) + '::' + CellPStr(X) + '()');
+        Exit;
+      End;
+    End;
+  If IsStrCell(Fn) Then
+    If Pos('::', CellPStr(Fn)) > 0 Then
+    Begin
+      Nm := CellPStr(Fn);
+      Cls := PFindClsS(Copy(Nm, 1, Pos('::', Nm) - 1));
+      E := PFindMethS(Cls, Copy(Nm, Pos('::', Nm) + 2, 255));
+    End;
+  If E >= 0 Then
+  Begin
+    Cd := Pages[Prog].Code;
+    MkNil(X);
+    { l'objet (methode statique : le numero de la classe) devient le
+      premier argument }
+    If (Cd^[E + 4] And mfStatic) <> 0 Then MkInt(Cls, O);
+    For K := SP DownTo SP - N + 1 Do Stk[K + 1] := Stk[K];
+    Stk[SP - N + 1] := O;
+    Inc(SP);
+    PEnterFn(Cd^[E + 2], Cd^[E + 3], N + 1, RetPc, X);
     Exit;
   End;
   If IsStrCell(Fn) Then
@@ -19613,7 +20160,7 @@ Begin
       PC := RetPc;
       Exit;
     End;
-    VmFail('Call to undefined function ' + LoStr(Nm) + '()');
+    PThrowErr('Error', 'Call to undefined function ' + LoStr(Nm) + '()');
     Exit;
   End;
   VmFail('Value not callable');
@@ -19676,6 +20223,457 @@ Begin
   VmFail('exception non attrap'#130'e : ' + PExcClass(X.I) + ' : ' + CellPStr(M));
 End;
 
+{ lancer une exception predefinie (Error...) depuis le moteur (demande 355) }
+Procedure PThrowErr(Cn, Msg : String);
+Var M, C, Pv, X : TCell;
+Begin
+  MkStr(Msg, M); MkInt(0, C); MkNil(Pv);
+  MkObj(PExcNew(Cn, M, C, Pv), X);
+  PThrow(X);
+End;
+
+{ --- demande 355 : operations sur les objets (opObj) --- }
+
+Function PTypeName(Var C : TCell) : String;
+Begin
+  If PObjCls(C) >= 0 Then PTypeName := PClsName(ObjA[C.I])
+  Else If PIsArr(C) Then PTypeName := 'array'
+  Else
+    Case C.T Of
+      vtNil : PTypeName := 'null';
+      vtInt : PTypeName := 'int';
+      vtReal : PTypeName := 'float';
+      vtBool : PTypeName := 'bool';
+      vtStr, vtKStr, vtChar : PTypeName := 'string';
+    Else
+      PTypeName := 'object';
+    End;
+End;
+
+{ entrer dans la methode E (son entree dans le code) : l'objet en
+  Stk[SP - C], ses C arguments au-dessus, l'appelee dessous ; une methode
+  statique ne recoit pas l'objet }
+{ entree dans la methode E : [objet][C arguments] ; une methode statique
+  recoit a la place de l'objet le numero de la classe appelee Cls
+  (static:: de PHP) }
+Procedure PEnterMeth(E, C, Cls : LongInt);
+Var Cd : PLongs; X : TCell;
+Begin
+  Cd := Pages[Prog].Code;
+  MkNil(X);
+  If (Cd^[E + 4] And mfStatic) <> 0 Then MkInt(Cls, Stk[SP - C]);
+  PEnterFn(Cd^[E + 2], Cd^[E + 3], C + 1, PC, X);
+End;
+
+{ appel d'une methode depuis le moteur (__toString, rappels) : la
+  machine tourne jusqu'au retour ; False : erreur ou exception }
+Function PCallMeth(Var Ob : TCell; E, N : LongInt; Var Args : Array Of TCell; Var R : TCell) : Boolean;
+Var SPc, SSP, K, SFloor : LongInt; X : TCell;
+Begin
+  PCallMeth := False;
+  MkNil(R);
+  If (VmErr <> '') Or Not VmOn Then Exit;
+  SPc := PC; SSP := SP;
+  MkNil(X);
+  Push(X);
+  Push(Ob);
+  For K := 0 To N - 1 Do Push(Args[K]);
+  SFloor := PTryFloor;
+  PTryFloor := NPTry;
+  Inc(GcBlock);
+  PC := -1;
+  PEnterMeth(E, N, PObjCls(Ob));
+  While (PC >= 0) And VmOn And (VmErr = '') Do VmRun(1000000);
+  Dec(GcBlock);
+  PTryFloor := SFloor;
+  If (VmErr = '') And (SP > SSP) And Not PendOn Then R := Stk[SP];
+  SP := SSP;
+  PC := SPc;
+  PCallMeth := (VmErr = '') And VmOn And Not PendOn;
+End;
+
+{ texte d'un objet : __toString, sinon le texte d'une exception }
+Procedure PObjStr(Id : LongInt; Var R : TCell);
+Var E : LongInt; X : TCell; A : Array[0..0] Of TCell;
+Begin
+  MkStr('', R);
+  E := PFindMethS(ObjA[Id], '__TOSTRING');
+  If E >= 0 Then
+  Begin
+    MkObj(Id, X);
+    If PCallMeth(X, E, 0, A, R) Then
+    Begin
+      If R.T = vtObj Then MkStr('', R) Else PStrCell(R, R);
+    End;
+    Exit;
+  End;
+  If (PClsW(ObjA[Id], 3) And cfThrow) <> 0 Then
+  Begin
+    MkStr(PExcText(Id), R);
+    Exit;
+  End;
+  VmFail('Object of class ' + PClsName(ObjA[Id]) + ' could not be converted to string');
+End;
+
+Procedure PPropGet(Var Ob0 : TCell; Off, Len, CA : LongInt; Var R : TCell);
+Var Ob, Kc, V : TCell; K, M : LongInt;
+Begin
+  MkNil(R);
+  Ob := Ob0;
+  If (Ob.T = vtObj) And (Ob.I >= 0) And (Ob.I < NObj) Then
+    If ObjK[Ob.I] = okItem Then ObjValue(Ob);
+  If PObjCls(Ob) >= 0 Then
+  Begin
+    K := PPropPos(Ob.I, Off, Len, CA);
+    If K >= 0 Then R := DVal^[K];
+    Exit;
+  End;
+  If PIsArr(Ob) Then
+  Begin
+    PKStr(Off, Len, Kc);
+    PArrGet(Ob.I, Kc, R);
+    Exit;
+  End;
+  If PIsExc(Ob) Then
+  Begin
+    PExcField(Ob.I, PStrAt(Off, Len), R);
+    Exit;
+  End;
+  If (Ob.T = vtObj) And (Ob.I >= 0) And (Ob.I < NObj) Then
+  Begin
+    M := MemberCode(UpStr(PStrAt(Off, Len)));
+    If M >= 0 Then
+    Begin
+      MkNil(V);
+      MemberCall(Ob, M, 0, SP + 1, R, False, V);
+      Exit;
+    End;
+  End;
+  If Ob.T = vtNil Then Exit;              { PHP : un avertissement, null }
+  VmFail('Attempt to read property "' + PStrAt(Off, Len) + '" on ' + PTypeName(Ob));
+End;
+
+Procedure PPropSet(Var Ob0 : TCell; Off, Len, CA : LongInt; Var V : TCell);
+Var Ob, Kc, R : TCell; K, M : LongInt;
+Begin
+  Ob := Ob0;
+  If PObjCls(Ob) >= 0 Then
+  Begin
+    K := PPropPos(Ob.I, Off, Len, CA);
+    If K >= 0 Then DVal^[K] := V
+    Else
+    Begin
+      PKStr(Off, Len, Kc);
+      DictAdd(Ob.I, Kc, V);
+    End;
+    Exit;
+  End;
+  If PIsArr(Ob) Then
+  Begin
+    PKStr(Off, Len, Kc);
+    PArrSet(Ob.I, Kc, V);
+    Exit;
+  End;
+  If (Ob.T = vtObj) And (Ob.I >= 0) And (Ob.I < NObj) Then
+  Begin
+    If ObjK[Ob.I] = okPExc Then
+    Begin
+      MkStr(PStrAt(Off, Len), Kc);
+      PArrSet(ObjA[Ob.I], Kc, V);
+      Exit;
+    End;
+    M := MemberCode(UpStr(PStrAt(Off, Len)));
+    If M >= 0 Then
+    Begin
+      MemberCall(Ob, M, 0, SP + 1, R, True, V);
+      Exit;
+    End;
+  End;
+  VmFail('Attempt to assign property "' + PStrAt(Off, Len) + '" on ' + PTypeName(Ob));
+End;
+
+{ $objet->$nom : nom calcule }
+Procedure PPropGetDyn(Var Ob : TCell; Var Nm : TCell; Var R : TCell);
+Var K : LongInt; S : String; Kc : TCell;
+Begin
+  MkNil(R);
+  S := CellPStr(Nm);
+  If PObjCls(Ob) >= 0 Then
+  Begin
+    K := PPropPosS(Ob.I, S);
+    If K >= 0 Then R := DVal^[K];
+  End
+  Else If PIsArr(Ob) Then
+  Begin
+    PStrCell(Nm, Kc);
+    PArrGet(Ob.I, Kc, R);
+  End
+  Else If PIsExc(Ob) Then PExcField(Ob.I, S, R)
+  Else If Ob.T <> vtNil Then VmFail('Attempt to read property "' + S + '" on ' + PTypeName(Ob));
+End;
+
+Procedure PPropSetDyn(Var Ob : TCell; Var Nm : TCell; Var V : TCell);
+Var Kc : TCell;
+Begin
+  If PObjCls(Ob) >= 0 Then PPropSetS(Ob.I, CellPStr(Nm), V)
+  Else If PIsArr(Ob) Then
+  Begin
+    PStrCell(Nm, Kc);
+    PArrSet(Ob.I, Kc, V);
+  End
+  Else VmFail('Attempt to assign property "' + CellPStr(Nm) + '" on ' + PTypeName(Ob));
+End;
+
+{ opObj Sub A B C D E (au code Pc0) ; True : instruction a reprendre plus
+  tard (base de donnees en attente) }
+Function PhpObjOp(Pc0 : LongInt) : Boolean;
+Var Cd : PLongs; Sub, A, B, C, K, Cls, E : LongInt; X, Y, R : TCell; Nm : String;
+Begin
+  PhpObjOp := False;
+  Cd := Pages[Prog].Code;
+  Sub := Cd^[Pc0 + 1]; A := Cd^[Pc0 + 2]; B := Cd^[Pc0 + 3]; C := Cd^[Pc0 + 4];
+  Case Sub Of
+    obGet :
+      Begin
+        X := Stk[SP];
+        PPropGet(X, A, B, Pc0 + 6, Stk[SP]);
+      End;
+    obSet :
+      Begin
+        Y := Stk[SP]; X := Stk[SP - 1];
+        Dec(SP);
+        PPropSet(X, A, B, Pc0 + 6, Y);
+        Stk[SP] := Y;
+      End;
+    obGetW :
+      Begin
+        X := Stk[SP];
+        PPropGet(X, A, B, Pc0 + 6, R);
+        If (R.T = vtNil) Or ((R.T = vtBool) And (R.I = 0)) Or (IsStrCell(R) And (CellLen(R) = 0)) Then
+        Begin
+          MkObj(PArrNew, R);
+          PPropSet(X, A, B, Pc0 + 6, R);
+        End
+        Else If R.T <> vtObj Then
+        Begin
+          If IsStrCell(R) Then VmFail('cha'#140'ne modifi'#130'e par [] : non pris en charge')
+          Else VmFail('Cannot use a scalar value as an array');
+          Exit;
+        End;
+        Stk[SP] := R;
+      End;
+    obIsset :
+      Begin
+        X := Stk[SP];
+        MkNil(R);
+        If (X.T = vtObj) And (X.I >= 0) And (X.I < NObj) Then PPropGet(X, A, B, Pc0 + 6, R);
+        MkBool(R.T <> vtNil, Stk[SP]);
+      End;
+    obUnset :
+      Begin
+        X := Stk[SP];
+        Dec(SP);
+        If PObjCls(X) >= 0 Then
+        Begin
+          K := PPropPos(X.I, A, B, 0);
+          If K >= 0 Then DObj^[K] := -1;
+        End
+        Else If PIsArr(X) Then
+        Begin
+          PKStr(A, B, Y);
+          K := PArrFind(X.I, Y);
+          If K >= 0 Then DObj^[K] := -1;
+        End;
+      End;
+    obGetDyn :
+      Begin
+        Y := Stk[SP]; X := Stk[SP - 1];
+        Dec(SP);
+        PPropGetDyn(X, Y, Stk[SP]);
+      End;
+    obSetDyn :
+      Begin
+        R := Stk[SP]; Y := Stk[SP - 1]; X := Stk[SP - 2];
+        SP := SP - 2;
+        PPropSetDyn(X, Y, R);
+        Stk[SP] := R;
+      End;
+    obCall, obCallCls, obCallDyn :
+      Begin
+        X := Stk[SP - C];
+        If Sub = obCallCls Then Cls := CellInt(Stk[SP - C - 1]) Else Cls := PObjCls(X);
+        E := -1;
+        If Cls >= 0 Then
+        Begin
+          If Sub = obCallDyn Then E := PFindMethS(Cls, CellPStr(Stk[SP - C - 1]))
+          Else If Cd^[Pc0 + 5] = Cls + 1 Then E := Cd^[Pc0 + 6]
+          Else
+          Begin
+            E := PFindMeth(Cls, A, B);
+            If E >= 0 Then
+            Begin
+              Cd^[Pc0 + 5] := Cls + 1;
+              Cd^[Pc0 + 6] := E;
+            End;
+          End;
+          If E >= 0 Then
+          Begin
+            PEnterMeth(E, C, Cls);
+            Exit;
+          End;
+        End;
+        If Sub = obCallDyn Then Nm := UpStr(CellPStr(Stk[SP - C - 1])) Else Nm := PStrAt(A, B);
+        { closure ou objet predefini (exception, base de donnees...) }
+        If (X.T = vtObj) And (X.I >= 0) And (X.I < NObj) And (Sub <> obCallCls) Then
+        Begin
+          { [x][x][arguments] -> [x][arguments] }
+          For K := SP - C To SP - 1 Do Stk[K] := Stk[K + 1];
+          Dec(SP);
+          If PIsClo(X) And ((Nm = '__INVOKE') Or (Nm = 'CALL')) Then
+          Begin
+            PCallDyn(C, PC);
+            Exit;
+          End;
+          K := MemberCode(Nm);
+          If K >= 0 Then
+          Begin
+            MkNil(Y);
+            MemberCall(X, K, C, SP - C + 1, Stk[SP - C], False, Y);
+            If VmWait Then
+            Begin
+              Stk[SP - C] := X;
+              For K := SP DownTo SP - C Do Stk[K + 1] := Stk[K];
+              Inc(SP);
+              PhpObjOp := True;
+              Exit;
+            End;
+            SP := SP - C;
+            Exit;
+          End;
+        End;
+        If Cls >= 0 Then PThrowErr('Error', 'Call to undefined method ' + PClsName(Cls) + '::' + LoStr(Nm) + '()')
+        Else PThrowErr('Error', 'Call to a member function ' + LoStr(Nm) + '() on ' + PTypeName(X));
+      End;
+    obNew, obNewDyn :
+      Begin
+        If Sub = obNew Then Cls := A
+        Else
+        Begin
+          X := Stk[SP];
+          Dec(SP);
+          If X.T = vtInt Then Cls := X.I
+          Else If PObjCls(X) >= 0 Then Cls := ObjA[X.I]
+          Else Cls := PFindClsS(CellPStr(X));
+          If Cls < 0 Then
+          Begin
+            PThrowErr('Error', 'Class "' + CellPStr(X) + '" not found');
+            Exit;
+          End;
+        End;
+        If (PClsW(Cls, 3) And (cfAbstract Or cfIface)) <> 0 Then
+        Begin
+          If (PClsW(Cls, 3) And cfIface) <> 0 Then PThrowErr('Error', 'Cannot instantiate interface ' + PClsName(Cls))
+          Else PThrowErr('Error', 'Cannot instantiate abstract class ' + PClsName(Cls));
+          Exit;
+        End;
+        MkObj(PObjMake(Cls), X);
+        MkNil(Y);
+        Push(X); Push(Y); Push(X);
+      End;
+    obClone :
+      Begin
+        X := Stk[SP];
+        Dec(SP);
+        If PObjCls(X) >= 0 Then MkObj(PObjClone(X.I), X)
+        Else If PIsArr(X) Then MkObj(PArrCopy(X.I), X)
+        Else
+        Begin
+          VmFail('__clone method called on non-object');
+          Exit;
+        End;
+        MkNil(Y);
+        Push(X); Push(Y); Push(X);
+      End;
+    obInvoke :
+      Begin
+        { [objet][nil][objet][arguments] : __construct, __clone }
+        X := Stk[SP - C];
+        Cls := PObjCls(X);
+        E := -1;
+        If Cls >= 0 Then
+        Begin
+          If Cd^[Pc0 + 5] = Cls + 1 Then E := Cd^[Pc0 + 6]
+          Else
+          Begin
+            E := PFindMeth(Cls, A, B);
+            Cd^[Pc0 + 5] := Cls + 1;
+            Cd^[Pc0 + 6] := E;
+          End;
+        End;
+        If E >= 0 Then
+        Begin
+          PEnterMeth(E, C, Cls);
+          Exit;
+        End;
+        If (Cls >= 0) And ((PClsW(Cls, 3) And cfThrow) <> 0) And PSameStr(A, B, '__CONSTRUCT') Then
+          PExcInit(X.I, C, SP - C + 1);
+        SP := SP - C - 1;
+      End;
+    obExcInit :
+      Begin
+        X := Stk[SP - C];
+        If PObjCls(X) >= 0 Then PExcInit(X.I, C, SP - C + 1);
+        SP := SP - C;
+        MkNil(Stk[SP]);
+      End;
+    obClsOf :
+      If IsStrCell(Stk[SP]) Then MkInt(PFindClsS(CellPStr(Stk[SP])), Stk[SP])
+      Else If Stk[SP].T <> vtInt Then MkInt(PObjCls(Stk[SP]), Stk[SP]);
+    obVars :
+      { objet -> tableau de ses proprietes (A = 1 : toutes) ; autre valeur
+        inchangee (foreach) ou null (get_object_vars, B = 1) }
+      If PObjCls(Stk[SP]) >= 0 Then MkObj(PObjVars(Stk[SP].I, A = 1), Stk[SP])
+      Else If B = 1 Then MkNil(Stk[SP]);
+    obClsName :
+      Begin
+        { numero de classe ou objet -> nom }
+        If Stk[SP].T = vtInt Then K := Stk[SP].I Else K := PObjCls(Stk[SP]);
+        If K >= 0 Then MkStr(PClsName(K), Stk[SP]) Else MkBool(False, Stk[SP]);
+      End;
+  Else
+    VmFail('PHP : op'#130'ration d''objet ' + IStr(Sub) + ' inconnue');
+  End;
+End;
+
+{ $s[$i] = 'c' : la cellule de la variable (Mem^[K]) recoit une nouvelle
+  chaine ; au-dela de la fin, des espaces (demande 355) }
+Procedure PStrSetAt(K : LongInt; Var Key, Y : TCell);
+Var T, T2, C : TCell; N, I, NL : LongInt; P : PBytes; Ch : Byte;
+Begin
+  T := Mem^[K];
+  PStrCell(T, T2);
+  T := T2;
+  N := T.L;
+  I := CellInt(Key);
+  If I < 0 Then I := N + I;
+  If I < 0 Then
+  Begin
+    VmFail('Illegal string offset');
+    Exit;
+  End;
+  PStrCell(Y, T2);
+  Ch := 32;
+  If T2.L > 0 Then Ch := PoolPtr(T2)^[0];
+  NL := N;
+  If I >= NL Then NL := I + 1;
+  If Not PoolNew(NL, C) Then Exit;
+  P := PoolPtr(T);
+  If N > 0 Then Move(P^[0], VmPool.P^[C.I], N);
+  If NL > N Then FillChar(VmPool.P^[C.I + N], NL - N, 32);
+  VmPool.P^[C.I + I] := Ch;
+  Mem^[K] := C;
+End;
+
 Procedure PhpOp(Sub, A : LongInt);
 Var X, Y, Z, R : TCell; K, Id, Rs, I : LongInt;
 Begin
@@ -19694,6 +20692,7 @@ Begin
     psGet :
       Begin
         X := Stk[SP - 1];
+        If (X.T = vtAddr) And (X.L = $57C1) Then X := Mem^[X.I];
         PGetElem(X, Stk[SP], SP, R);
         Dec(SP);
         Stk[SP] := R;
@@ -19702,7 +20701,8 @@ Begin
       Begin
         Y := Stk[SP];
         X := Stk[SP - 2];
-        PSetElem(X, Stk[SP - 1], Y, SP - 1);
+        If (X.T = vtAddr) And (X.L = $57C1) Then PStrSetAt(X.I, Stk[SP - 1], Y)
+        Else PSetElem(X, Stk[SP - 1], Y, SP - 1);
         SP := SP - 2;
         Stk[SP] := Y;
       End;
@@ -19728,7 +20728,8 @@ Begin
         End
         Else If IsStrCell(X) Then
         Begin
-          VmFail('cha'#140'ne modifi'#130'e par [] : non pris en charge');
+          { $s[$i] = 'c' : l'adresse reste, marquee (psSet) }
+          Stk[SP].L := $57C1;
         End
         Else VmFail('Cannot use a scalar value as an array');
       End;
@@ -19860,6 +20861,22 @@ Begin
     psIsset :
       Begin
         X := Stk[SP - 1];
+        If IsStrCell(X) Then
+        Begin
+          { isset($chaine[i]) : i dans la chaine (demande 355) }
+          Y := Stk[SP];
+          If (Y.T = vtInt) Or (Y.T = vtReal) Or (IsStrCell(Y) And PIsNumStr(Y)) Then
+          Begin
+            I := CellInt(Y);
+            K := CellLen(X);
+            If I < 0 Then I := I + K;
+            MkBool((I >= 0) And (I < K), R);
+          End
+          Else MkBool(False, R);
+          Dec(SP);
+          Stk[SP] := R;
+          Exit;
+        End;
         PGetElem(X, Stk[SP], SP, R);
         Dec(SP);
         MkBool(R.T <> vtNil, Stk[SP]);
@@ -19892,7 +20909,7 @@ Begin
         Dec(SP);
         K := -1;
         If (X.T = vtObj) And (X.I < NObj) And (ObjK[X.I] = okItem) Then ObjValue(X);
-        If PIsArr(X) Or ((X.T = vtObj) And (X.I < NObj) And (ObjK[X.I] In [okDict, okArr])) Then K := PArrNext(X.I, I)
+        If PIsArr(X) Or ((X.T = vtObj) And (X.I < NObj) And (ObjK[X.I] In [okDict, okArr, okPObj])) Then K := PArrNext(X.I, I)
         Else
         Begin
           Rs := PEachRs(X);
@@ -19900,7 +20917,7 @@ Begin
         End;
         MkInt(K, Stk[SP]);
         { position d'un tableau de PHP : renumerotee par le ramasse-miettes }
-        If PhpStyle And (K >= 0) And PIsArr(X) Then Stk[SP].L := $5EAC;
+        If PhpStyle And (K >= 0) And (PIsArr(X) Or (PObjCls(X) >= 0)) Then Stk[SP].L := $5EAC;
       End;
     psEachKey, psEachVal :
       Begin
@@ -19909,7 +20926,7 @@ Begin
         Dec(SP);
         MkNil(R);
         If (X.T = vtObj) And (X.I < NObj) And (ObjK[X.I] = okItem) Then ObjValue(X);
-        If PIsArr(X) Or ((X.T = vtObj) And (X.I < NObj) And (ObjK[X.I] In [okDict, okArr])) Then
+        If PIsArr(X) Or ((X.T = vtObj) And (X.I < NObj) And (ObjK[X.I] In [okDict, okArr, okPObj])) Then
         Begin
           If (I >= 0) And (I < NDict) Then
           Begin
@@ -20041,6 +21058,12 @@ Begin
         End;
       End;
     psIsAbsent : MkBool((Stk[SP].T = vtNil) And (Stk[SP].L = 1), Stk[SP]);
+    psAbsent :
+      Begin
+        MkNil(X);
+        X.L := 1;
+        Push(X);
+      End;
     psIterInc :
       Begin
         { position suivante d'un foreach (la marque du ramasse-miettes gardee) }
@@ -20222,7 +21245,7 @@ Begin
       Else
         VmFail('tableau : ->' + MemberNames[M] + ' impossible (classes non prises en charge)');
       End;
-    okPExc :
+    okPExc, okPObj :
       Case M Of
         mGetMessage : PExcField(Id, 'message', R);
         mGetCode : PExcField(Id, 'code', R);
@@ -20233,7 +21256,9 @@ Begin
         mGetTraceStr : MkStr('#0 {main}', R);
         mToString : MkStr(PExcText(Id), R);
       Else
-        VmFail(PExcClass(Id) + ' : ->' + MemberNames[M] + ' inconnu');
+        If ObjK[Id] = okPObj Then
+          VmFail('Call to undefined method ' + PClsName(ObjA[Id]) + '::' + LoStr(MemberNames[M]) + '()')
+        Else VmFail(PExcClass(Id) + ' : ->' + MemberNames[M] + ' inconnu');
       End;
     okDbConn :
       Begin
@@ -20644,7 +21669,7 @@ Begin
 End;
 
 Procedure PPrintR(Var V : TCell; Ind : LongInt; Var B : TBuf);
-Var K : LongInt; X : TCell;
+Var K, Cls, Lo, Hi, Ow, Vi : LongInt; X : TCell;
 Begin
   If PIsArr(V) Then
   Begin
@@ -20662,14 +21687,57 @@ Begin
     End;
     BufAdd(B, PSp(Ind) + ')' + #10);
   End
+  Else If PObjCls(V) >= 0 Then
+  Begin
+    { objet d'une classe du programme (demande 355) }
+    Cls := ObjA[V.I];
+    BufAdd(B, PClsName(Cls) + ' Object' + #10 + PSp(Ind) + '(' + #10);
+    DRange(V.I, Lo, Hi);
+    For K := Lo To Hi Do
+      If DObj^[K] = V.I Then
+      Begin
+        BufAdd(B, PSp(Ind + 4) + '[');
+        PAddCell(B, DKey^[K]);
+        Vi := PPropVis(Cls, DKey^[K], Ow);
+        If Vi = 1 Then BufAdd(B, ':protected')
+        Else If Vi = 2 Then BufAdd(B, ':' + PClsName(Ow) + ':private');
+        BufAdd(B, '] => ');
+        X := DVal^[K];
+        PPrintR(X, Ind + 8, B);
+        BufAdd(B, #10);
+      End;
+    BufAdd(B, PSp(Ind) + ')' + #10);
+  End
   Else PAddCell(B, V);
 End;
 
 Procedure PVarDump(Var V : TCell; Ind : LongInt; Var B : TBuf);
-Var K : LongInt; X, T : TCell;
+Var K, Cls, Lo, Hi, Ow, Vi : LongInt; X, T : TCell;
 Begin
   BufAdd(B, PSp(Ind));
   X := V;
+  If PObjCls(X) >= 0 Then
+  Begin
+    { objet d'une classe du programme (demande 355) }
+    Cls := ObjA[X.I];
+    BufAdd(B, 'object(' + PClsName(Cls) + ')#' + IStr(X.I + 1) + ' (' + IStr(DictCount(X.I)) + ') {' + #10);
+    DRange(X.I, Lo, Hi);
+    For K := Lo To Hi Do
+      If DObj^[K] = X.I Then
+      Begin
+        BufAdd(B, PSp(Ind + 2) + '["');
+        PAddCell(B, DKey^[K]);
+        BufAdd(B, '"');
+        Vi := PPropVis(Cls, DKey^[K], Ow);
+        If Vi = 1 Then BufAdd(B, ':protected')
+        Else If Vi = 2 Then BufAdd(B, ':"' + PClsName(Ow) + '":private');
+        BufAdd(B, ']=>' + #10);
+        T := DVal^[K];
+        PVarDump(T, Ind + 2, B);
+      End;
+    BufAdd(B, PSp(Ind) + '}' + #10);
+    Exit;
+  End;
   If (X.T = vtObj) And Not PIsArr(X) Then ObjValue(X);
   If PIsArr(X) Then
   Begin
@@ -20711,9 +21779,29 @@ Begin
 End;
 
 Procedure PVarExport(Var V : TCell; Ind : LongInt; Var B : TBuf);
-Var K, J : LongInt; X, T : TCell; P : PBytes;
+Var K, J, Lo, Hi : LongInt; X, T : TCell; P : PBytes;
 Begin
   X := V;
+  If PObjCls(X) >= 0 Then
+  Begin
+    { objet : \Classe::__set_state(array( ... )) }
+    BufAdd(B, '\' + PClsName(ObjA[X.I]) + '::__set_state(array(' + #10);
+    DRange(X.I, Lo, Hi);
+    For K := Lo To Hi Do
+      If DObj^[K] = X.I Then
+      Begin
+        BufAdd(B, PSp(Ind + 3));
+        T := DKey^[K];
+        PVarExport(T, Ind + 2, B);
+        BufAdd(B, ' => ');
+        T := DVal^[K];
+        If PIsArr(T) Or (PObjCls(T) >= 0) Then BufAdd(B, #10 + PSp(Ind + 2));
+        PVarExport(T, Ind + 2, B);
+        BufAdd(B, ',' + #10);
+      End;
+    BufAdd(B, PSp(Ind) + '))');
+    Exit;
+  End;
   If PIsArr(X) Then
   Begin
     BufAdd(B, 'array (' + #10);
@@ -20836,14 +21924,21 @@ Begin
 End;
 
 Procedure PJsonEnc(Var V : TCell; Flags, Ind : LongInt; Var B : TBuf);
-Var K, N : LongInt; X, T : TCell; List, Pretty : Boolean;
+Var K, N : LongInt; X, T : TCell; List, Pretty, IsOb : Boolean;
 Begin
   X := V;
+  IsOb := False;
+  If PObjCls(X) >= 0 Then
+  Begin
+    { objet : ses proprietes publiques, toujours entre accolades }
+    MkObj(PObjVars(X.I, False), X);
+    IsOb := True;
+  End;
   If (X.T = vtObj) And Not PIsArr(X) Then ObjValue(X);
   Pretty := (Flags And 128) <> 0;
   If PIsArr(X) Then
   Begin
-    List := PIsList(X.I);
+    List := PIsList(X.I) And Not IsOb;
     If List Then BufAddC(B, 91) Else BufAddC(B, 123);
     N := 0;
     K := PArrNext(X.I, 0);
@@ -24953,6 +26048,247 @@ Begin
 End;
 
 { fonctions de PHP ajoutees par la demande 334 (PhpBuiltin, sinon) }
+{ demande 355 : classes (method_exists, get_object_vars...) et fonctions
+  du systeme employees par les programmes en ligne de commande }
+Procedure PhpBuiltin3(Id, Argc : LongInt; Var Arg : Array Of TCell; Var R : TCell);
+Var K, J, N, M, Cls, Ar, Lo, Hi, Y_, Mo_, D_, H_, Mi_, Sc_, Wd_ : LongInt; S, S2 : String; V, Kc : TCell;
+    F : File; Ok, Dir : Boolean; Sv : Array[0..12] Of LongInt;
+Const
+  StatN : Array[0..12] Of String[7] = ('dev', 'ino', 'mode', 'nlink', 'uid', 'gid', 'rdev', 'size', 'atime',
+    'mtime', 'ctime', 'blksize', 'blocks');
+  JourN : Array[0..6] Of String[9] = ('Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday');
+  MoisN : Array[1..12] Of String[9] = ('January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
+    'September', 'October', 'November', 'December');
+
+  { classe d'un objet ou d'un nom de classe }
+  Function ArgCls(Var C : TCell) : LongInt;
+  Begin
+    If PObjCls(C) >= 0 Then ArgCls := ObjA[C.I]
+    Else If IsStrCell(C) Then ArgCls := PFindClsS(CellPStr(C))
+    Else ArgCls := -1;
+  End;
+
+Begin
+  MkNil(R);
+  Case Id Of
+    pfIsLink, pfReadlink, pfVt100, pfStreamIsatty, pfPosixIsatty : MkBool(False, R);
+    pfStreamSelect : MkInt(0, R);
+    pfRegShutdown :
+      Begin
+        { appelee a la fin du script en ligne de commande }
+        PShutFn := Arg[0];
+        PShutOn := True;
+      End;
+    pfGetcwd :
+      Begin
+        GetDir(0, S);
+        MkStr(S, R);
+      End;
+    pfChdir :
+      Begin
+        S := PPath(ArgPStr(Arg[0]));
+        {$I-}
+        ChDir(S);
+        {$I+}
+        MkBool(IOResult = 0, R);
+      End;
+    pfRename :
+      Begin
+        S := PPath(ArgPStr(Arg[0]));
+        S2 := PPath(ArgPStr(Arg[1]));
+        Assign(F, S);
+        {$I-}
+        Rename(F, S2);
+        {$I+}
+        MkBool(IOResult = 0, R);
+      End;
+    pfEscShellArg :
+      Begin
+        S := ArgPStr(Arg[0]);
+        S2 := '';
+        For K := 1 To Length(S) Do
+          If S[K] = '"' Then S2 := S2 + ' ' Else S2 := S2 + S[K];
+        MkStr('"' + S2 + '"', R);
+      End;
+    pfGetdate :
+      Begin
+        If Argc > 0 Then K := PInt(Arg[0]) Else K := NowUnix;
+        UnixSplit(K, Y_, Mo_, D_, H_, Mi_, Sc_, Wd_);
+        Ar := PArrNew;
+        MkInt(Sc_, V); PSetStrKey(Ar, 'seconds', V);
+        MkInt(Mi_, V); PSetStrKey(Ar, 'minutes', V);
+        MkInt(H_, V); PSetStrKey(Ar, 'hours', V);
+        MkInt(D_, V); PSetStrKey(Ar, 'mday', V);
+        MkInt(Wd_, V); PSetStrKey(Ar, 'wday', V);
+        MkInt(Mo_, V); PSetStrKey(Ar, 'mon', V);
+        MkInt(Y_, V); PSetStrKey(Ar, 'year', V);
+        N := D_ - 1;
+        For J := 1 To Mo_ - 1 Do N := N + PDaysIn(J, Y_);
+        MkInt(N, V); PSetStrKey(Ar, 'yday', V);
+        If (Wd_ >= 0) And (Wd_ <= 6) Then MkStr(JourN[Wd_], V) Else MkStr('', V);
+        PSetStrKey(Ar, 'weekday', V);
+        If (Mo_ >= 1) And (Mo_ <= 12) Then MkStr(MoisN[Mo_], V) Else MkStr('', V);
+        PSetStrKey(Ar, 'month', V);
+        MkInt(0, Kc); MkInt(K, V);
+        PArrSet(Ar, Kc, V);
+        MkObj(Ar, R);
+      End;
+    pfDiskFree : MkReal(0, R);
+    pfStat, pfLstat, pfFstat :
+      Begin
+        { stat() : taille, date, mode (repertoire 040755, fichier 0100644) }
+        Ok := False; Dir := False; N := 0; M := 0;
+        If Id = pfFstat Then
+        Begin
+          J := PFhIdx(Arg[0]);
+          If (J >= 0) And (J <= 15) And PFhUsed[J] Then
+          Begin
+            Ok := True;
+            If PFhMode[J] = 0 Then N := PFhBuf[J].Len Else N := PFhPos[J];
+            M := NowUnix;
+          End
+          Else If (J >= 16) And (J <= 18) Then
+          Begin
+            Ok := True;
+            M := NowUnix;
+          End;
+        End
+        Else
+        Begin
+          S := PPath(ArgPStr(Arg[0]));
+          Ok := PStat(S, N, M, Dir);
+          {$IFDEF OS2PC}
+          If (Pos('*', S) > 0) Or (Pos('?', S) > 0) Then Ok := False;
+          {$ENDIF}
+        End;
+        If Not Ok Then MkBool(False, R)
+        Else
+        Begin
+          For J := 0 To 12 Do Sv[J] := 0;
+          If Dir Then Sv[2] := 16877 Else Sv[2] := 33188;
+          Sv[3] := 1; Sv[7] := N; Sv[8] := M; Sv[9] := M; Sv[10] := M; Sv[11] := 4096; Sv[12] := (N + 511) Div 512;
+          Ar := PArrNew;
+          For J := 0 To 12 Do
+          Begin
+            MkInt(Sv[J], V);
+            MkInt(J, Kc);
+            PArrSet(Ar, Kc, V);
+          End;
+          For J := 0 To 12 Do
+          Begin
+            MkInt(Sv[J], V);
+            PSetStrKey(Ar, StatN[J], V);
+          End;
+          MkObj(Ar, R);
+        End;
+      End;
+    pfFnmatch : MkBool(PWild(ArgPStr(Arg[0]), ArgPStr(Arg[1])), R);
+    pfSplObjId :
+      If Arg[0].T = vtObj Then MkInt(Arg[0].I + 1, R) Else MkInt(0, R);
+    pfSplObjHash :
+      Begin
+        S := Hex(Arg[0].I + 1, 8);
+        While Length(S) < 32 Do S := '0' + S;
+        MkStr(LoStr(S), R);
+      End;
+    pfMethodExists :
+      Begin
+        Cls := ArgCls(Arg[0]);
+        Ok := (Cls >= 0) And (PFindMethS(Cls, ArgPStr(Arg[1])) >= 0);
+        If Not Ok And (PIsExc(Arg[0]) Or ((Cls >= 0) And ((PClsW(Cls, 3) And cfThrow) <> 0))) Then
+        Begin
+          S := UpStr(ArgPStr(Arg[1]));
+          Ok := (S = 'GETMESSAGE') Or (S = 'GETCODE') Or (S = 'GETLINE') Or (S = 'GETFILE') Or (S = 'GETPREVIOUS') Or
+                (S = 'GETTRACE') Or (S = 'GETTRACEASSTRING') Or (S = '__TOSTRING');
+        End;
+        MkBool(Ok, R);
+      End;
+    pfPropExists :
+      Begin
+        S := ArgPStr(Arg[1]);
+        Ok := False;
+        If PObjCls(Arg[0]) >= 0 Then Ok := PPropPosS(Arg[0].I, S) >= 0
+        Else If PIsArr(Arg[0]) Then
+        Begin
+          MkStr(S, Kc);
+          Ok := PArrFind(Arg[0].I, Kc) >= 0;
+        End;
+        Cls := ArgCls(Arg[0]);
+        While Not Ok And (Cls >= 0) Do
+        Begin
+          J := PClsW(Cls, 8);
+          If J >= 0 Then
+            If PIsArr(Mem^[J]) Then
+            Begin
+              MkStr(S, Kc);
+              Ok := DictFind(Mem^[J].I, Kc) >= 0;
+            End;
+          Cls := PClsW(Cls, 2);
+        End;
+        MkBool(Ok, R);
+      End;
+    pfClassExists, pfInterfaceExists :
+      Begin
+        Cls := ArgCls(Arg[0]);
+        If Cls >= 0 Then MkBool(((PClsW(Cls, 3) And cfIface) <> 0) = (Id = pfInterfaceExists), R)
+        Else
+        Begin
+          S := UpStr(ArgPStr(Arg[0]));
+          MkBool((Id = pfClassExists) And ((S = 'STDCLASS') Or (S = 'EXCEPTION') Or (S = 'ERROR') Or
+                 (PExcParent(S) <> '')), R);
+        End;
+      End;
+    pfGetParentClass :
+      Begin
+        Cls := ArgCls(Arg[0]);
+        MkBool(False, R);
+        If Cls >= 0 Then
+        Begin
+          J := PClsW(Cls, 2);
+          If J >= 0 Then MkStr(PClsName(J), R)
+          Else If PClsW(Cls, 10) > 0 Then MkStr(PStrAt(PClsW(Cls, 9), PClsW(Cls, 10)), R);
+        End;
+      End;
+    pfGetObjectVars :
+      Begin
+        If PObjCls(Arg[0]) >= 0 Then Ar := PObjVars(Arg[0].I, False)
+        Else If PIsArr(Arg[0]) Then Ar := PArrCopy(Arg[0].I)
+        Else Ar := PArrNew;
+        MkObj(Ar, R);
+      End;
+    pfIsA, pfIsSubclassOf :
+      Begin
+        S := ArgPStr(Arg[1]);
+        If IsStrCell(Arg[0]) And ((Id = pfIsSubclassOf) Or ((Argc > 2) And PBool(Arg[2]))) Then
+        Begin
+          { nom de classe : un objet sans ses proprietes suffit pour la comparaison }
+          Cls := PFindClsS(CellPStr(Arg[0]));
+          If Cls >= 0 Then MkObj(ObjNew(okPObj, Cls, -1), Arg[0]);
+        End;
+        Ok := PInstanceOf(Arg[0], S);
+        If Ok And (Id = pfIsSubclassOf) Then Ok := UpStr(PTypeName(Arg[0])) <> UpStr(S);
+        MkBool(Ok, R);
+      End;
+    pfGetClassMethods :
+      Begin
+        Ar := PArrNew;
+        Cls := ArgCls(Arg[0]);
+        While Cls >= 0 Do
+        Begin
+          J := PClsW(Cls, 6);
+          For K := 0 To PClsW(Cls, 7) - 1 Do
+          Begin
+            MkStr(LoStr(PStrAt(Pages[Prog].Code^[J + K * cmW], Pages[Prog].Code^[J + K * cmW + 1])), V);
+            PArrPush(Ar, V);
+          End;
+          Cls := PClsW(Cls, 2);
+        End;
+        MkObj(Ar, R);
+      End;
+    pfUndefConst : VmFail('Undefined constant "' + ArgPStr(Arg[0]) + '"');
+  End;
+End;
+
 Procedure PhpBuiltin2(Id, Argc : LongInt; Var Arg : Array Of TCell; Var R : TCell);
 Var T, T2, X, Y, Kc : TCell; P, Q : PBytes; B : TBuf; K, J, N, M, I, St, Fl, Lim, Cnt, Ob, Ob2, Pk : LongInt;
     S, S2 : String; Ok : Boolean; Loc : Array[0..15] Of TCell; Sv : TCell; SvOn : Boolean;
@@ -25328,7 +26664,8 @@ Begin
         MkInt(B.Len, R);
       End;
     pfGetClass :
-      If PIsExc(Arg[0]) Then MkStr(PExcClass(Arg[0].I), R)
+      If PObjCls(Arg[0]) >= 0 Then MkStr(PClsName(ObjA[Arg[0].I]), R)
+      Else If PIsExc(Arg[0]) Then MkStr(PExcClass(Arg[0].I), R)
       Else If PIsClo(Arg[0]) Then MkStr('Closure', R)
       Else If PIsArr(Arg[0]) Then MkStr('stdClass', R)
       Else MkBool(False, R);
@@ -25364,6 +26701,13 @@ Begin
     pfIsCallable :
       Begin
         Ok := PIsClo(Arg[0]);
+        If Not Ok And PIsArr(Arg[0]) Then
+          If DictCount(Arg[0].I) = 2 Then
+          Begin
+            T := DVal^[PArrNth(Arg[0].I, 0)];
+            If PObjCls(T) >= 0 Then K := ObjA[T.I] Else K := PFindClsS(CellPStr(T));
+            Ok := PFindMethS(K, CellPStr(DVal^[PArrNth(Arg[0].I, 1)])) >= 0;
+          End;
         If Not Ok And IsStrCell(Arg[0]) Then
         Begin
           S := UpStr(CellPStr(Arg[0]));
@@ -25562,7 +26906,8 @@ Begin
         MkInt(I, R);
       End;
   Else
-    If (Id >= 300) And (Id - 300 < NPhpFn) Then VmFail('fonction PHP non disponible : ' + LoStr(PhpFnNames[Id - 300]) + '()')
+    If (Id >= pfIsLink) And (Id <= pfPosixIsatty) Then PhpBuiltin3(Id, Argc, Arg, R)
+    Else If (Id >= 300) And (Id - 300 < NPhpFn) Then VmFail('fonction PHP non disponible : ' + LoStr(PhpFnNames[Id - 300]) + '()')
     Else VmFail('fonction PHP non disponible (' + IStr(Id) + ')');
   End;
   If B.P <> Nil Then BufFree(B);
@@ -25574,6 +26919,7 @@ Var K, Ar, N : LongInt; V : TCell; S, A : String; Q : Boolean;
 Begin
   NPTry := 0; PTryFloor := 0; VmExitCode := 0; RxLastErr := 0; PendOn := False;
   SortCbOn := False;
+  PShutOn := False; MkNil(PShutFn);
   PStdinDone := False;
   For K := 16 To 18 Do
   Begin
@@ -26539,7 +27885,12 @@ Begin
       End;
     { --- tableaux --- }
     pfCount, pfSizeof :
-      If PIsArr(Arg[0]) Then
+      If (PObjCls(Arg[0]) >= 0) And (PFindMethS(ObjA[Arg[0].I], 'COUNT') >= 0) Then
+      Begin
+        { objet Countable : sa methode count() (demande 355) }
+        Dummy := Ord(PCallMeth(Arg[0], PFindMethS(ObjA[Arg[0].I], 'COUNT'), 0, FArgs, R));
+      End
+      Else If PIsArr(Arg[0]) Then
       Begin
         If (Argc > 1) And (PInt(Arg[1]) = 1) Then
         Begin
@@ -27816,13 +29167,15 @@ Begin
   GcWkN := 0;
   For I := 0 To NObj - 1 Do GcMk[I] := False;
   For I := 0 To NObj - 1 Do
-    If (I < 8) Or ((ObjK[I] <> 0) And (ObjK[I] <> okPArr) And (ObjK[I] <> okPExc) And (ObjK[I] <> okPClo)) Then
+    If (I < 8) Or ((ObjK[I] <> 0) And (ObjK[I] <> okPArr) And (ObjK[I] <> okPExc) And (ObjK[I] <> okPClo) And
+       (ObjK[I] <> okPObj)) Then
       GcMarkId(I);
   For K := 0 To SP Do GcMark(Stk[K]);
   For K := 0 To FsTop - 1 Do GcMark(Mem^[K]);
   For K := HeapTop To MemCells - 1 Do GcMark(Mem^[K]);
   For K := 1 To 9 Do If PSupObj[K] > 0 Then GcMarkId(PSupObj[K]);
   GcMark(SortCb);
+  GcMark(PShutFn);
   While GcWkN > 0 Do
   Begin
     Dec(GcWkN);
@@ -27839,7 +29192,7 @@ Begin
   End;
   { balayage des objets : ils vont dans la liste libre }
   For I := 8 To NObj - 1 Do
-    If Not GcMk[I] And ((ObjK[I] = okPArr) Or (ObjK[I] = okPExc) Or (ObjK[I] = okPClo)) Then
+    If Not GcMk[I] And ((ObjK[I] = okPArr) Or (ObjK[I] = okPExc) Or (ObjK[I] = okPClo) Or (ObjK[I] = okPObj)) Then
     Begin
       ObjK[I] := 0; ObjA[I] := 0; ObjB[I] := 0; ObjH[I] := -1;
       MkNil(ObjS[I]);
@@ -28350,6 +29703,16 @@ Begin
           End
           Else B := 0;
           PhpOp(A, B);
+        End;
+      opObj :
+        Begin
+          { demande 355 : objets (6 operandes) }
+          PC := PC + 6;
+          If PhpObjOp(Pc0) Then
+          Begin
+            PC := Pc0;
+            Budget := 0;
+          End;
         End;
       opInSet :
         Begin
@@ -31160,6 +32523,463 @@ Begin
 End;
 
 { ==================================================================== }
+{ Demande 355 : classes. Le premier passage releve chaque classe (mere, }
+{ interfaces, constantes, proprietes et leur valeur par defaut, methodes}
+{ et leurs parametres) ; une methode est une fonction de niveau 1 dont  }
+{ le parametre cache 0 est $this (sauf static). Les valeurs par defaut  }
+{ et les constantes calculees sont compilees a la fin, dans un bloc     }
+{ execute avant le programme (saut a l'adresse 0).                       }
+{ ==================================================================== }
+
+Const
+  MaxPCls = 128; MaxPMeth = 1024; MaxPProp = 1024; MaxPCon = 512; MaxPInt = 1536;
+
+Var
+  NPCls, NPMeth, NPProp, NPCon, NPInt : LongInt;
+  PClName, PClUp, PClParN, PClBi : Array[0..MaxPCls - 1] Of String[47];
+  PClIfc : Array[0..MaxPCls - 1] Of String;
+  PClPar, PClFl, PClDef, PClM0, PClMN, PClP0, PClPN, PClK0, PClKN : Array[0..MaxPCls - 1] Of LongInt;
+  PMName, PMUp : Array[0..MaxPMeth - 1] Of String[47];
+  PMSym, PMFl, PMCls : Array[0..MaxPMeth - 1] Of LongInt;
+  PPName : Array[0..MaxPProp - 1] Of String[47];
+  PPFl, PPPos, PPLine, PPSlot, PPPar : Array[0..MaxPProp - 1] Of LongInt;
+  PCnName : Array[0..MaxPCon - 1] Of String[47];
+  PKCls, PKPos, PKLine, PKSt, PKSlot : Array[0..MaxPCon - 1] Of LongInt;
+  PKVal : Array[0..MaxPCon - 1] Of TCell;
+  PIntS : Array[0..MaxPInt - 1] Of String[47];
+  PIntO : Array[0..MaxPInt - 1] Of LongInt;
+  PCurCls : LongInt;               { classe dont on compile une methode (-1) }
+  PCurStatic : Boolean;            { methode statique }
+  PInMeth : Boolean;               { methode d'instance (et ses fonctions anonymes) : $this }
+  PSelThis : Boolean;              { PSelectors : la valeur est $this }
+  PNoSel : Boolean;                { PSelectors : ne rien lire (isset) }
+  PFnExOn : Boolean;               { le script appelle function_exists ou defined :
+                                     fonction ou constante inconnue = erreur a l'execution }
+  PDefP, PDefL : Array[0..MaxPar - 1] Of LongInt;    { PDefK = 3 : place de la valeur par defaut }
+  PCoX : Array[0..31] Of TLexSave; { arguments par reference recopies apres l'appel }
+  PCoRaw : Array[0..31] Of String[47];
+  PCoTmp : Array[0..31] Of LongInt;
+  NPCo : LongInt;
+  PHoistAt : LongInt;
+
+{ nom mis en commun dans les chaines de la page }
+Function PIntern(S : String) : LongInt;
+Var K : LongInt;
+Begin
+  For K := 0 To NPInt - 1 Do
+    If PIntS[K] = S Then
+    Begin
+      PIntern := PIntO[K];
+      Exit;
+    End;
+  K := AddStr(S);
+  If NPInt < MaxPInt Then
+  Begin
+    PIntS[NPInt] := S; PIntO[NPInt] := K;
+    Inc(NPInt);
+  End;
+  PIntern := K;
+End;
+
+Procedure EmitObj(Sub, A, B, C : LongInt);
+Begin
+  Emit(opObj); Emit(Sub); Emit(A); Emit(B); Emit(C); Emit(0); Emit(0);
+End;
+
+{ revenir a une place du source (apres un '=') }
+Procedure PSrcSeek(P, L : LongInt);
+Begin
+  SPos := P; SLine := L; InHtml := False; InEcho := False;
+  PNext;
+End;
+
+Function PFindCls(U : String) : LongInt;
+Var K : LongInt;
+Begin
+  PFindCls := -1;
+  For K := 0 To NPCls - 1 Do
+    If PClUp[K] = U Then
+    Begin
+      PFindCls := K;
+      Exit;
+    End;
+End;
+
+{ SELF, STATIC, PARENT ou nom d'une classe du programme (-1 : aucune) }
+Function PClsOf(U : String) : LongInt;
+Begin
+  If (U = 'SELF') Or (U = 'STATIC') Then PClsOf := PCurCls
+  Else If U = 'PARENT' Then
+  Begin
+    If PCurCls >= 0 Then PClsOf := PClPar[PCurCls] Else PClsOf := -1;
+  End
+  Else PClsOf := PFindCls(U);
+End;
+
+Function PIsSubC(C, P : LongInt) : Boolean;
+Var N : LongInt;
+Begin
+  PIsSubC := False;
+  N := 0;
+  While (C >= 0) And (N < 64) Do
+  Begin
+    If C = P Then
+    Begin
+      PIsSubC := True;
+      Exit;
+    End;
+    C := PClPar[C];
+    Inc(N);
+  End;
+End;
+
+Function PThrowC(K : LongInt) : Boolean;
+Var N : LongInt;
+Begin
+  PThrowC := False;
+  N := 0;
+  While (K >= 0) And (N < 64) Do
+  Begin
+    If PClBi[K] <> '' Then
+    Begin
+      PThrowC := True;
+      Exit;
+    End;
+    K := PClPar[K];
+    Inc(N);
+  End;
+End;
+
+{ methode U (majuscules) de la classe K seule }
+Function POwnMeth(K : LongInt; U : String) : LongInt;
+Var J : LongInt;
+Begin
+  POwnMeth := -1;
+  If K < 0 Then Exit;
+  For J := PClM0[K] To PClM0[K] + PClMN[K] - 1 Do
+    If PMUp[J] = U Then
+    Begin
+      POwnMeth := J;
+      Exit;
+    End;
+End;
+
+{ methode U de la classe K ou de ses meres }
+Function PFindMethC(K : LongInt; U : String) : LongInt;
+Var J, N : LongInt;
+Begin
+  PFindMethC := -1;
+  N := 0;
+  While (K >= 0) And (N < 64) Do
+  Begin
+    J := POwnMeth(K, U);
+    If J >= 0 Then
+    Begin
+      PFindMethC := J;
+      Exit;
+    End;
+    K := PClPar[K];
+    Inc(N);
+  End;
+End;
+
+{ une methode de ce nom dans une classe quelconque (ses parametres
+  par reference servent a l'appel $objet->nom(...)) }
+Function PAnyMeth(U : String) : LongInt;
+Var J : LongInt;
+Begin
+  PAnyMeth := -1;
+  For J := 0 To NPMeth - 1 Do
+    If PMUp[J] = U Then
+    Begin
+      PAnyMeth := J;
+      Exit;
+    End;
+End;
+
+Function PIsPropName(Raw : String) : Boolean;
+Var J : LongInt;
+Begin
+  PIsPropName := False;
+  For J := 0 To NPProp - 1 Do
+    If PPName[J] = Raw Then
+    Begin
+      PIsPropName := True;
+      Exit;
+    End;
+End;
+
+{ propriete Raw (statique ou non) de K ou de ses meres }
+Function PFindPropC(K : LongInt; Raw : String; Stat : Boolean) : LongInt;
+Var J, N : LongInt;
+Begin
+  PFindPropC := -1;
+  N := 0;
+  While (K >= 0) And (N < 64) Do
+  Begin
+    For J := PClP0[K] To PClP0[K] + PClPN[K] - 1 Do
+      If (PPName[J] = Raw) And (((PPFl[J] And 1) <> 0) = Stat) Then
+      Begin
+        PFindPropC := J;
+        Exit;
+      End;
+    K := PClPar[K];
+    Inc(N);
+  End;
+End;
+
+Function PAddProp(K : LongInt; Raw : String; Fl, Par : LongInt) : LongInt;
+Begin
+  PAddProp := 0;
+  If NPProp >= MaxPProp Then
+  Begin
+    CError('trop de propri'#130't'#130's');
+    Exit;
+  End;
+  PPName[NPProp] := Raw; PPFl[NPProp] := Fl; PPPar[NPProp] := Par; PPPos[NPProp] := 0; PPLine[NPProp] := 0;
+  PPSlot[NPProp] := -1;
+  If (Fl And 1) <> 0 Then PPSlot[NPProp] := PGlobSlot('#P:' + IStr(K) + ':' + Raw);
+  PAddProp := NPProp;
+  Inc(NPProp);
+  Inc(PClPN[K]);
+End;
+
+{ constante U de K, de ses meres ou de leurs interfaces }
+Function PFindConC(K : LongInt; U : String) : LongInt;
+Var J, N, I : LongInt; If_, Nm : String;
+Begin
+  PFindConC := -1;
+  N := 0;
+  While (K >= 0) And (N < 64) Do
+  Begin
+    For J := PClK0[K] To PClK0[K] + PClKN[K] - 1 Do
+      If PCnName[J] = U Then
+      Begin
+        PFindConC := J;
+        Exit;
+      End;
+    If_ := PClIfc[K];
+    While Length(If_) > 1 Do
+    Begin
+      Delete(If_, 1, 1);
+      I := Pos('|', If_);
+      If I = 0 Then Break;
+      Nm := Copy(If_, 1, I - 1);
+      Delete(If_, 1, I - 1);
+      I := PFindCls(Nm);
+      If (I >= 0) And (I <> K) Then
+        For J := PClK0[I] To PClK0[I] + PClKN[I] - 1 Do
+          If PCnName[J] = U Then
+          Begin
+            PFindConC := J;
+            Exit;
+          End;
+    End;
+    K := PClPar[K];
+    Inc(N);
+  End;
+End;
+
+{ la methode Mi est-elle redefinie par une classe fille ? }
+Function POverridden(Mi : LongInt) : Boolean;
+Var C : LongInt;
+Begin
+  POverridden := False;
+  For C := 0 To NPCls - 1 Do
+    If (C <> PMCls[Mi]) And PIsSubC(C, PMCls[Mi]) Then
+      If POwnMeth(C, PMUp[Mi]) >= 0 Then
+      Begin
+        POverridden := True;
+        Exit;
+      End;
+End;
+
+{ appel lie a la compilation (sans recherche a l'execution) : methode
+  privee, finale, ou que nulle classe fille ne redefinit }
+Function PCanBind(Mi : LongInt) : Boolean;
+Begin
+  If (PMFl[Mi] And mfNoBody) <> 0 Then PCanBind := False
+  Else If (PMFl[Mi] And (mfPrivate Or mfFinal)) <> 0 Then PCanBind := True
+  Else PCanBind := Not POverridden(Mi);
+End;
+
+{ sauter une expression : jusqu'a , ; ) hors des parentheses }
+Procedure PSkipExpr;
+Var Depth : LongInt;
+Begin
+  Depth := 0;
+  While (CErr = '') And (Tok <> tkEof) Do
+  Begin
+    If (Depth = 0) And (IsSym(',') Or IsSym(';') Or IsSym(')') Or IsSym(']')) Then Exit;
+    If IsSym('(') Or IsSym('[') Or IsSym('{') Then Inc(Depth)
+    Else If IsSym(')') Or IsSym(']') Or IsSym('}') Then Dec(Depth);
+    PNext;
+  End;
+End;
+
+{ une valeur litterale suivie de , ; ou ) ? }
+Function PLitAhead : Boolean;
+Var X : TLexSave; Ok : Boolean; Rw : String;
+Begin
+  LexSave(X); Rw := PTokRaw;
+  Ok := False;
+  If IsSym('-') Then PNext;
+  If (Tok = tkInt) Or (Tok = tkReal) Or (Tok = tkStr) Then Ok := True
+  Else If (Tok = tkId) And ((TokS = 'TRUE') Or (TokS = 'FALSE') Or (TokS = 'NULL')) Then Ok := True;
+  If Ok Then
+  Begin
+    PNext;
+    Ok := IsSym(',') Or IsSym(';') Or IsSym(')');
+  End;
+  LexRestore(X); PTokRaw := Rw;
+  PLitAhead := Ok;
+End;
+
+{ constante de classe J : valeur connue (PKSt 1) ou cellule calculee au
+  debut du programme (PKSt 2) }
+Procedure PConResolve(J : LongInt);
+Var X : TLexSave; Rw : String; C : TCell;
+Begin
+  If PKSt[J] <> 0 Then Exit;
+  LexSave(X); Rw := PTokRaw;
+  PSrcSeek(PKPos[J], PKLine[J]);
+  PKSt[J] := 2;
+  If PLitAhead Then
+    If ConstExprP(C) Then
+    Begin
+      PKVal[J] := C;
+      PKSt[J] := 1;
+    End;
+  If PKSt[J] = 2 Then PKSlot[J] := PGlobSlot('#K:' + IStr(PKCls[J]) + ':' + PCnName[J]);
+  LexRestore(X); PTokRaw := Rw;
+End;
+
+{ Classe::$nom ? (Tok sur le nom de la classe) }
+Function PIsStaticPropAhead : Boolean;
+Var X : TLexSave; Ok : Boolean; Rw : String;
+Begin
+  PIsStaticPropAhead := False;
+  If Tok <> tkId Then Exit;
+  If (TokS <> 'SELF') And (TokS <> 'STATIC') And (TokS <> 'PARENT') And (PFindCls(TokS) < 0) Then Exit;
+  LexSave(X); Rw := PTokRaw;
+  PNext;
+  Ok := IsSym('::');
+  If Ok Then
+  Begin
+    PNext;
+    Ok := Tok = tkVar;
+  End;
+  LexRestore(X); PTokRaw := Rw;
+  PIsStaticPropAhead := Ok;
+End;
+
+{ dans une methode : un contexte ou static:: designe la classe appelee }
+Function PLsb : Boolean;
+Begin
+  PLsb := (PCurCls >= 0) And (PInMeth Or PCurStatic);
+End;
+
+{ numero de la classe appelee (static::) : celle de $this, ou le
+  parametre cache d'une methode statique }
+Procedure PLoadCalled;
+Var D : TDes;
+Begin
+  If PInMeth Then
+  Begin
+    PVarDes('this', D);
+    PLoad(D);
+    EmitObj(obClsOf, 0, 0, 0);
+  End
+  Else If PCurStatic Then
+  Begin
+    PVarDes('#cls', D);
+    PLoad(D);
+  End
+  Else Emit1(opPushI, PCurCls);
+End;
+
+{ valeur d'une constante de classe (deja trouvee) }
+Procedure PEmitCon(J : LongInt);
+Begin
+  PConResolve(J);
+  If PKSt[J] = 1 Then EmitConst(PKVal[J])
+  Else
+  Begin
+    Emit1(opLdG, PKSlot[J]);
+    PVarLoad := True;
+  End;
+End;
+
+{ constante U de la classe dont le numero est sur la pile (calcule a
+  l'execution : static::X, $objet::X, $nom::X) ; K >= 0 : la classe vue a
+  la compilation (valeur par defaut), sinon erreur a l'execution }
+Procedure PConDispatch(K : LongInt; U, Raw : String);
+Var C, J, J0, Jn, EndCh : LongInt;
+Begin
+  J0 := -1;
+  If K >= 0 Then J0 := PFindConC(K, U);
+  EndCh := -1;
+  For C := 0 To NPCls - 1 Do
+    If (C <> K) And ((K < 0) Or PIsSubC(C, K)) Then
+    Begin
+      J := PFindConC(C, U);
+      If (J >= 0) And (J <> J0) Then
+      Begin
+        Emit(opDup);
+        Emit1(opPushI, C);
+        Emit1(opPhp, psIdent);
+        Emit1(opJz, 0);
+        Jn := Here - 1;
+        Emit(opPop);
+        PEmitCon(J);
+        Emit1(opJmp, EndCh);
+        EndCh := Here - 1;
+        PatchAt(Jn, Here);
+      End;
+    End;
+  Emit(opPop);
+  If J0 >= 0 Then PEmitCon(J0)
+  Else
+  Begin
+    EmitStr(Raw);
+    Emit2(opCallB, pfUndefConst, 1);
+  End;
+  PatchChain(EndCh, Here);
+End;
+
+{ static::CONSTANTE dans une methode : la classe appelee }
+Procedure PLateConst(K : LongInt; U : String);
+Begin
+  PLoadCalled;
+  PConDispatch(K, U, U);
+End;
+
+{ Classe::$nom : sa cellule globale }
+Procedure PStaticPropDes(Var D : TDes);
+Var K, Q : LongInt; Cn : String;
+Begin
+  D.Kind := dkVar; D.Ty := TyVar; D.Ref := False; D.Up := 0; D.Mode := 0; D.Adr := 0;
+  Cn := PTokRaw;
+  K := PClsOf(TokS);
+  PNext;
+  PNext;
+  If K < 0 Then
+  Begin
+    CError('classe inconnue : ' + Cn);
+    Exit;
+  End;
+  Q := PFindPropC(K, TokS, True);
+  If Q < 0 Then
+  Begin
+    CError('propri'#130't'#130' statique inconnue : ' + PClName[K] + '::$' + TokS);
+    Exit;
+  End;
+  PNext;
+  D.Adr := PPSlot[Q];
+End;
+
+
+{ ==================================================================== }
 { Expressions                                                           }
 { ==================================================================== }
 
@@ -31180,12 +33000,12 @@ Begin
 End;
 
 { l'assignation qui suit un designateur : '=' '+=' ... '++' '--' ('' : aucune) }
-Function PAssignAhead : String;
-Var X : TLexSave; Depth : LongInt; Op : String;
+Function PAssignAheadN(Skip : LongInt) : String;
+Var X : TLexSave; Depth, K : LongInt; Op, Rw : String;
 Begin
-  PAssignAhead := '';
-  LexSave(X);
-  PNext;
+  PAssignAheadN := '';
+  LexSave(X); Rw := PTokRaw;
+  For K := 1 To Skip Do PNext;
   Repeat
     If IsSym('[') Or IsSym('{') Then
     Begin
@@ -31200,7 +33020,17 @@ Begin
     Begin
       PNext;
       PNext;
-      If IsSym('(') Then Break;
+      If IsSym('(') Then
+      Begin
+        { $a->b()->c = ... : l'appel est saute }
+        Depth := 0;
+        Repeat
+          If IsSym('(') Or IsSym('[') Or IsSym('{') Then Inc(Depth)
+          Else If IsSym(')') Or IsSym(']') Or IsSym('}') Then Dec(Depth);
+          PNext;
+        Until (Depth = 0) Or (Tok = tkEof);
+        If Not IsSym('->') And Not IsSym('?->') Then Break;
+      End;
     End
     Else Break;
   Until CErr <> '';
@@ -31209,92 +33039,163 @@ Begin
     Op := TokS;
     If (Op = '=') Or (Op = '+=') Or (Op = '-=') Or (Op = '*=') Or (Op = '/=') Or (Op = '.=') Or (Op = '%=') Or
        (Op = '**=') Or (Op = '??=') Or (Op = '&=') Or (Op = '|=') Or (Op = '^=') Or (Op = '<<=') Or (Op = '>>=') Or
-       (Op = '++') Or (Op = '--') Then PAssignAhead := Op;
+       (Op = '++') Or (Op = '--') Then PAssignAheadN := Op;
   End;
-  LexRestore(X);
+  LexRestore(X); PTokRaw := Rw;
 End;
+
+Function PAssignAhead : String;
+Begin
+  PAssignAhead := PAssignAheadN(1);
+End;
+
+Function PArgsFor(S, P0 : LongInt; Fill : Boolean) : LongInt; Forward;
 
 { cible d'une assignation : variable (Kind 1), element (2 : conteneur et
   cle sur la pile ; 3 : conteneur, ajout []), propriete (4 : objet sur la
-  pile, membre Mem) }
+  pile, membre Mem ; 5 : objet d'une classe ou tableau, nom Off/Len ;
+  6 : objet et nom calcule sur la pile) ; Classe::$statique (demande 355) }
 Type
   TPTarget = Record
     Kind : LongInt;
     D : TDes;
     Mem : LongInt;
+    Off, Len : LongInt;
   End;
 
-Procedure PTarget(Var T : TPTarget);
-Var Nm : String; Sn, M : LongInt;
+{ suite d'une cible : la valeur (objet ou tableau) est sur la pile, Tok
+  sur -> ou [ }
+Procedure PChainTarget(Var T : TPTarget);
+Var Nm, Raw : String; M, N, Mi : LongInt; Old : Boolean; D : TDes;
 Begin
-  T.Kind := 1;
-  If Tok <> tkVar Then
+  While CErr = '' Do
   Begin
-    CError('variable attendue');
-    Exit;
-  End;
-  Nm := TokS;
-  PNext;
-  Sn := PSuperNo(Nm);
-  If (Sn > 0) And Not (IsSym('[')) Then
-  Begin
-    CError('$' + Nm + ' : un '#130'l'#130'ment est attendu ($' + Nm + '[...])');
-    Exit;
-  End;
-  If Sn = 0 Then PVarDes(Nm, T.D);
-  If Not IsSym('[') And Not IsSym('->') And Not IsSym('{') Then Exit;
-  If IsSym('->') Then
-  Begin
-    PLoad(T.D);
-    While IsSym('->') Do
+    If IsSym('->') Or IsSym('?->') Then
     Begin
       PNext;
-      M := MemberCode(TokS);
-      If (Tok <> tkId) Or (M < 0) Then
+      If Tok = tkVar Then
       Begin
-        CError('propri'#130't'#130' inconnue : ' + TokS);
+        { $objet->$nom }
+        PVarDes(TokS, D);
+        PNext;
+        PLoad(D);
+        If IsSym('->') Or IsSym('[') Or IsSym('{') Then EmitObj(obGetDyn, 0, 0, 0)
+        Else
+        Begin
+          T.Kind := 6;
+          Exit;
+        End;
+        Continue;
+      End;
+      If Tok <> tkId Then
+      Begin
+        CError('propri'#130't'#130' attendue apr'#138's ->');
         Exit;
       End;
+      Nm := TokS; Raw := PTokRaw;
       PNext;
-      If IsSym('->') Then Emit2(opMember, M, 0)
-      Else
+      M := MemberCode(Nm);
+      If IsSym('(') Then
+      Begin
+        { $a->b()->c = ... : appel au milieu de la cible }
+        Emit(opDup);
+        Mi := PAnyMeth(Nm);
+        If Mi < 0 Then N := PArgsFor(-1, 0, False) Else N := PArgsFor(PMSym[Mi], 1, False);
+        EmitObj(obCall, PIntern(Nm), Length(Nm), N);
+        Continue;
+      End;
+      Old := (M >= 0) And Not PIsPropName(Raw);
+      If IsSym('->') Or IsSym('?->') Then
+      Begin
+        If Old Then Emit2(opMember, M, 0) Else EmitObj(obGet, PIntern(Raw), Length(Raw), 0);
+        Continue;
+      End;
+      If IsSym('[') Or IsSym('{') Then
+      Begin
+        If Old Then Emit2(opMember, M, 0) Else EmitObj(obGetW, PIntern(Raw), Length(Raw), 0);
+        Continue;
+      End;
+      If Old Then
       Begin
         T.Kind := 4; T.Mem := M;
+      End
+      Else
+      Begin
+        T.Kind := 5; T.Off := PIntern(Raw); T.Len := Length(Raw);
+      End;
+      Exit;
+    End;
+    If IsSym('[') Or IsSym('{') Then
+    Begin
+      PNext;
+      If IsSym(']') Then
+      Begin
+        PNext;
+        If IsSym('[') Then
+        Begin
+          Emit1(opPhp, psSubPushW);
+          Continue;
+        End;
+        T.Kind := 3;
         Exit;
       End;
+      Dummy := PExpr;
+      PVarLoad := False;
+      If IsSym('}') Then PNext Else PExpect(']');
+      If IsSym('[') Or IsSym('{') Then
+      Begin
+        Emit1(opPhp, psSubW);
+        Continue;
+      End;
+      If IsSym('->') Or IsSym('?->') Then
+      Begin
+        Emit1(opPhp, psGet);
+        Continue;
+      End;
+      T.Kind := 2;
+      Exit;
     End;
+    CError('cible d''assignation incorrecte');
     Exit;
   End;
-  If Sn > 0 Then PEmitSuper(Sn)
+End;
+
+Procedure PTarget(Var T : TPTarget);
+Var Nm : String; Sn : LongInt;
+Begin
+  T.Kind := 1;
+  Sn := 0;
+  If Tok = tkId Then
+  Begin
+    { Classe::$statique }
+    PStaticPropDes(T.D);
+  End
+  Else
+  Begin
+    If Tok <> tkVar Then
+    Begin
+      CError('variable attendue');
+      Exit;
+    End;
+    Nm := TokS;
+    PNext;
+    Sn := PSuperNo(Nm);
+    If (Sn > 0) And Not (IsSym('[')) Then
+    Begin
+      CError('$' + Nm + ' : un '#130'l'#130'ment est attendu ($' + Nm + '[...])');
+      Exit;
+    End;
+    If Sn = 0 Then PVarDes(Nm, T.D);
+  End;
+  If Not IsSym('[') And Not IsSym('->') And Not IsSym('{') And Not IsSym('?->') Then Exit;
+  If IsSym('->') Or IsSym('?->') Then PLoad(T.D)
+  Else If Sn > 0 Then PEmitSuper(Sn)
   Else
   Begin
     PAddrOf(T.D);
     Emit1(opPhp, psArrW);
   End;
-  While CErr = '' Do
-  Begin
-    If IsSym('[') Or IsSym('{') Then PNext Else Break;
-    If IsSym(']') Then
-    Begin
-      PNext;
-      If IsSym('[') Then
-      Begin
-        Emit1(opPhp, psSubPushW);
-        Continue;
-      End;
-      T.Kind := 3;
-      Exit;
-    End;
-    Dummy := PExpr;
-    If IsSym('}') Then PNext Else PExpect(']');
-    If IsSym('[') Then
-    Begin
-      Emit1(opPhp, psSubW);
-      Continue;
-    End;
-    T.Kind := 2;
-    Exit;
-  End;
+  PChainTarget(T);
 End;
 
 { valeur de la cible (la cible reste utilisable : Kind 2 dupliquee) }
@@ -31311,6 +33212,16 @@ Begin
       Begin
         Emit(opDup);
         Emit2(opMember, T.Mem, 0);
+      End;
+    5 :
+      Begin
+        Emit(opDup);
+        EmitObj(obGet, T.Off, T.Len, 0);
+      End;
+    6 :
+      Begin
+        Emit1(opPhp, psDup2);
+        EmitObj(obGetDyn, 0, 0, 0);
       End;
   End;
 End;
@@ -31335,6 +33246,8 @@ Begin
         Emit2(opSetMember, T.Mem, 0);
         PushTmp(Tmp);
       End;
+    5 : EmitObj(obSet, T.Off, T.Len, 0);
+    6 : EmitObj(obSetDyn, 0, 0, 0);
   End;
 End;
 
@@ -31357,7 +33270,7 @@ End;
 
 { assignation : la cible est en Tok (variable) ; la valeur reste sur la pile }
 Procedure PAssign;
-Var T : TPTarget; Op : String; J, J2 : LongInt;
+Var T : TPTarget; Op : String; J, J2 : LongInt; Rf : Boolean;
 Begin
   PTarget(T);
   If CErr <> '' Then Exit;
@@ -31365,19 +33278,13 @@ Begin
   PNext;
   If Op = '=' Then
   Begin
-    If IsSym('&') Then PNext;           { =& : copie (references non gerees) }
-    If T.Kind = 2 Then
-    Begin
-      Dummy := PAssignE;
-      PCopyIfVar;
-      Emit1(opPhp, psSet);
-    End
-    Else
-    Begin
-      Dummy := PAssignE;
-      PCopyIfVar;
-      PTargetStore(T);
-    End;
+    { =& : un tableau est partage (pas copie), une valeur simple copiee }
+    Rf := IsSym('&');
+    If Rf Then PNext;
+    Dummy := PAssignE;
+    If Rf Then PVarLoad := False;
+    PCopyIfVar;
+    If T.Kind = 2 Then Emit1(opPhp, psSet) Else PTargetStore(T);
     Exit;
   End;
   If T.Kind = 3 Then
@@ -31426,8 +33333,8 @@ Begin
     J2 := Here - 1;
     PatchAt(J, Here);
     { valeur deja presente : la cible (cle et conteneur) est retiree }
-    If T.Kind = 2 Then Emit2(opPhp, psDrop2, 0)
-    Else If T.Kind = 4 Then
+    If (T.Kind = 2) Or (T.Kind = 6) Then Emit2(opPhp, psDrop2, 0)
+    Else If (T.Kind = 4) Or (T.Kind = 5) Then
     Begin
       Emit(opSwap);
       Emit(opPop);
@@ -31497,78 +33404,207 @@ Begin
   PArgsRef := N;
 End;
 
-{ appel d'une fonction de l'utilisateur }
-Procedure PCallUser(S : LongInt);
-Var N, K, P, Tmp : LongInt; T : TPTarget; X : TLexSave; Simple : Boolean;
+{ argument a recopier apres l'appel ($a->b, $a[k], Classe::$x passes a
+  un parametre &$p) : une cible simple jusqu'a , ou ) ? }
+Function PLvalAhead : Boolean;
+Var X : TLexSave; Rw : String; Ok : Boolean; Depth : LongInt;
+Begin
+  LexSave(X); Rw := PTokRaw;
+  Ok := False;
+  If Tok = tkVar Then
+  Begin
+    Ok := True;
+    PNext;
+  End
+  Else If PIsStaticPropAhead Then
+  Begin
+    PNext; PNext; PNext;
+    Ok := True;
+  End;
+  While Ok And (CErr = '') Do
+  Begin
+    If IsSym('->') Then
+    Begin
+      PNext;
+      If Tok <> tkId Then Ok := False Else PNext;
+    End
+    Else If IsSym('[') Then
+    Begin
+      Depth := 0;
+      Repeat
+        If IsSym('[') Or IsSym('(') Or IsSym('{') Then Inc(Depth)
+        Else If IsSym(']') Or IsSym(')') Or IsSym('}') Then Dec(Depth);
+        PNext;
+      Until (Depth = 0) Or (Tok = tkEof);
+    End
+    Else Break;
+  End;
+  If Ok Then Ok := IsSym(',') Or IsSym(')');
+  LexRestore(X); PTokRaw := Rw;
+  PLvalAhead := Ok;
+End;
+
+{ arguments d'un appel (Tok sur '(') : S, la fonction ou la methode
+  (-1 : inconnue, arguments par valeur) ; P0, son premier parametre ecrit
+  (1 : apres $this) ; Fill : les parametres absents recoivent leur valeur
+  par defaut (appel direct). Rend le nombre d'arguments empiles. }
+Function PArgsFor(S, P0 : LongInt; Fill : Boolean) : LongInt;
+Var N, K, P, Tmp, NP : LongInt; T : TPTarget; X : TLexSave; Simple, Lv, Vr : Boolean; Rw : String;
 Begin
   N := 0;
+  If S >= 0 Then NP := Syms^[S].NPar Else NP := 1000000;
+  { ...$reste et appel par la table (le moteur fait le tableau) : tout passe }
+  If (S >= 0) And Not Fill And (NP > 0) Then
+    If PDefK[Syms^[S].PBase + NP - 1] = 4 Then NP := 1000000;
   PExpect('(');
   If Not IsSym(')') Then
     Repeat
-      If N >= Syms^[S].NPar Then
+      Vr := Fill And (S >= 0) And (P0 + N = NP - 1);
+      If Vr Then Vr := PDefK[Syms^[S].PBase + NP - 1] = 4;
+      If IsSym('...') And Not Vr Then
       Begin
-        { arguments en trop : evalues puis oublies }
-        Dummy := PExpr;
-        Emit(opPop);
-      End
-      Else
+        { ...$tableau vers des parametres ordinaires : non pris en charge
+          (sinon le tableau serait passe tel quel) }
+        CError('...$tableau : seulement vers un param'#138'tre ...$reste (ou par call_user_func_array)');
+        Exit;
+      End;
+      { argument nomme nom: valeur (le nom est ignore) }
+      If (Tok = tkId) And (PPeekSym = ':') Then
       Begin
-        P := Syms^[S].PBase + N;
-        If PRef[P] Then
-        Begin
-          { &$x : adresse de la variable }
-          Simple := False;
-          If Tok = tkVar Then
+        PNext;
+        PNext;
+      End;
+      If Vr Then
+      Begin
+        { ...$reste : les arguments qui restent dans un tableau }
+        Emit1(opPhp, psNewArr);
+        Repeat
+          If IsSym('...') Then
           Begin
-            LexSave(X);
             PNext;
-            Simple := IsSym(',') Or IsSym(')');
-            LexRestore(X);
-          End;
-          If Simple And (PSuperNo(TokS) = 0) Then
-          Begin
-            PVarDes(TokS, T.D);
-            PNext;
-            PAddrOf(T.D);
+            Dummy := PExpr;
+            PVarLoad := False;
+            Emit1(opPhp, psSpread);
           End
           Else
           Begin
             Dummy := PExpr;
-            Tmp := AllocVar(1);
-            PopTmp(Tmp);
-            If CurLvl = 0 Then Emit1(opLdGA, Tmp) Else Emit1(opLdLA, Tmp);
+            PCopyIfVar;
+            Emit1(opPhp, psAddV);
           End;
+          PVarLoad := False;
+          If IsSym(',') Then PNext Else Break;
+        Until (CErr <> '') Or IsSym(')');
+        Inc(N);
+        Break;
+      End
+      Else If P0 + N >= NP Then
+      Begin
+        { arguments en trop : evalues puis oublies }
+        Dummy := PExpr;
+        Emit(opPop);
+        Dec(N);
+      End
+      Else If (S >= 0) And PRef[Syms^[S].PBase + P0 + N] Then
+      Begin
+        { &$x : adresse de la variable }
+        Simple := False;
+        If Tok = tkVar Then
+        Begin
+          LexSave(X); Rw := PTokRaw;
+          PNext;
+          Simple := IsSym(',') Or IsSym(')');
+          LexRestore(X); PTokRaw := Rw;
+        End;
+        If Simple And (PSuperNo(TokS) = 0) Then
+        Begin
+          PVarDes(TokS, T.D);
+          PNext;
+          PAddrOf(T.D);
         End
         Else
         Begin
+          { autre cible : une cellule temporaire, recopiee apres l'appel }
+          Lv := PLvalAhead And (NPCo <= High(PCoX));
+          If Lv Then
+          Begin
+            LexSave(PCoX[NPCo]);
+            PCoRaw[NPCo] := PTokRaw;
+          End;
           Dummy := PExpr;
-          PCopyIfVar;
+          PVarLoad := False;
+          Tmp := AllocVar(1);
+          PopTmp(Tmp);
+          If CurLvl = 0 Then Emit1(opLdGA, Tmp) Else Emit1(opLdLA, Tmp);
+          If Lv Then
+          Begin
+            PCoTmp[NPCo] := Tmp;
+            Inc(NPCo);
+          End;
         End;
+      End
+      Else
+      Begin
+        Dummy := PExpr;
+        PCopyIfVar;
       End;
       PVarLoad := False;
       Inc(N);
       If IsSym(',') Then PNext Else Break;
     Until (CErr <> '') Or IsSym(')');
   PExpect(')');
-  If N > Syms^[S].NPar Then N := Syms^[S].NPar;
-  { valeurs par defaut }
-  While N < Syms^[S].NPar Do
-  Begin
-    K := Syms^[S].PBase + N;
-    If PRef[K] Then
+  If Fill And (S >= 0) Then
+    { valeurs par defaut }
+    While P0 + N < NP Do
     Begin
-      Tmp := AllocVar(1);
-      If CurLvl = 0 Then Emit1(opLdGA, Tmp) Else Emit1(opLdLA, Tmp);
-    End
-    Else If PDefK[K] = 1 Then EmitConst(PDefC[K])
-    Else If PDefK[K] = 2 Then Emit1(opPhp, psNewArr)
-    Else If CErr = '' Then
-    Begin
-      CError('argument manquant pour ' + Syms^[S].Name + '()');
-      Exit;
+      K := Syms^[S].PBase + P0 + N;
+      If PRef[K] Then
+      Begin
+        Tmp := AllocVar(1);
+        If CurLvl = 0 Then Emit1(opLdGA, Tmp) Else Emit1(opLdLA, Tmp);
+      End
+      Else If PDefK[K] = 1 Then EmitConst(PDefC[K])
+      Else If PDefK[K] = 2 Then Emit1(opPhp, psNewArr)
+      Else If PDefK[K] = 3 Then Emit1(opPhp, psAbsent)
+      Else If PDefK[K] = 4 Then Emit1(opPhp, psNewArr)
+      Else If CErr = '' Then
+      Begin
+        CError('argument manquant pour ' + PTokRaw + '()');
+        Exit;
+      End;
+      Inc(N);
     End;
-    Inc(N);
+  PArgsFor := N;
+End;
+
+{ arguments par reference qui n'etaient pas des variables simples : la
+  cellule temporaire est rangee dans la cible (apres l'appel) }
+Procedure PCopyOut(Co : LongInt);
+Var X : TLexSave; Rw : String; T : TPTarget; K, N : LongInt;
+Begin
+  If NPCo <= Co Then Exit;
+  LexSave(X); Rw := PTokRaw;
+  N := NPCo;
+  For K := Co To N - 1 Do
+  Begin
+    LexRestore(PCoX[K]); PTokRaw := PCoRaw[K];
+    PTarget(T);
+    If CurLvl = 0 Then Emit1(opLdG, PCoTmp[K]) Else Emit1(opLdL, PCoTmp[K]);
+    PTargetStore(T);
+    Emit(opPop);
   End;
+  NPCo := Co;
+  LexRestore(X); PTokRaw := Rw;
+End;
+
+{ appel direct d'une fonction ou d'une methode de l'utilisateur ; Pre :
+  arguments deja empiles ($this) }
+Procedure PCallUserFrom(S, Pre : LongInt);
+Var N, Co : LongInt;
+Begin
+  Co := NPCo;
+  N := PArgsFor(S, Pre, True);
+  If CErr <> '' Then Exit;
   Emit(opCall);
   If Syms^[S].Adr < 0 Then
   Begin
@@ -31576,7 +33612,14 @@ Begin
     Syms^[S].Patch := Here - 1;
   End
   Else Emit(Syms^[S].Adr);
-  Emit(N); Emit(CurLvl);
+  Emit(Pre + N); Emit(CurLvl);
+  PCopyOut(Co);
+End;
+
+{ appel d'une fonction de l'utilisateur }
+Procedure PCallUser(S : LongInt);
+Begin
+  PCallUserFrom(S, 0);
 End;
 
 Function PFindFn(Nm : String) : LongInt;
@@ -31750,6 +33793,8 @@ Begin
 End;
 
 { appel d'une fonction (nom en Nm, Tok sur '(') }
+Function PArgsCopy : LongInt; Forward;
+
 Function PCall(Nm : String) : LongInt;
 Var S, Id, N, M, J, Tmp : LongInt; T : TPTarget; C : TCell;
 Begin
@@ -31767,7 +33812,7 @@ Begin
     J := -1;
     N := 0;
     Repeat
-      If Tok <> tkVar Then
+      If (Tok <> tkVar) And (Tok <> tkId) Then
       Begin
         CError('isset : variable attendue');
         Exit;
@@ -31952,10 +33997,44 @@ Begin
     Emit(opPushNil);
     Exit;
   End;
+  { get_object_vars($o) dans une classe : toutes les proprietes }
+  If (Nm = 'GET_OBJECT_VARS') And (PCurCls >= 0) Then
+  Begin
+    PNext;
+    PExpect('(');
+    Dummy := PExpr;
+    PVarLoad := False;
+    PExpect(')');
+    EmitObj(obVars, 1, 1, 0);
+    Exit;
+  End;
+  { get_class() sans argument, get_called_class() : la classe en cours }
+  If ((Nm = 'GET_CLASS') Or (Nm = 'GET_CALLED_CLASS')) And (PPeekSym = ')') Then
+  Begin
+    PNext;
+    PNext;
+    If (Nm = 'GET_CALLED_CLASS') And PLsb Then
+    Begin
+      PLoadCalled;
+      EmitObj(obClsName, 0, 0, 0);
+    End
+    Else If PCurCls >= 0 Then EmitStr(PClName[PCurCls])
+    Else Emit1(opPushB, 0);
+    Exit;
+  End;
   Id := PBuiltinId(Nm);
   If (Id = 0) Or (Nm[1] = '#') Then
   Begin
-    CError('fonction inconnue : ' + PTokRaw + '()');
+    { fonction inconnue : appel par le nom, erreur a l'execution seulement
+      (if (function_exists('x')) x(); ) ; sinon erreur de compilation }
+    If Not PFnExOn Then
+    Begin
+      CError('fonction inconnue : ' + PTokRaw + '()');
+      Exit;
+    End;
+    EmitStr(PTokRaw);
+    N := PArgsCopy;
+    Emit2(opPhp, psCallDyn, N);
     Exit;
   End;
   If (Id = pfPregMatch) Or (Id = pfPregMatchAll) Then N := PArgsRef(2)
@@ -32030,20 +34109,38 @@ Begin
   End;
 End;
 
+Function PPrimary : LongInt; Forward;
+
 { isset(x) : sans creer les elements absents }
 Procedure PIssetOne;
-Var Nm : String; Sn, M : LongInt; D : TDes;
+Var Nm, Raw : String; Sn, M : LongInt; D : TDes; Old : Boolean;
 Begin
-  Nm := TokS;
-  PNext;
-  Sn := PSuperNo(Nm);
-  If Sn > 0 Then PEmitSuper(Sn)
+  If PIsStaticPropAhead Then
+  Begin
+    PStaticPropDes(D);
+    PLoad(D);
+  End
+  Else If Tok = tkId Then
+  Begin
+    { isset(CONSTANTE[...]), isset(self::T[...]) }
+    PNoSel := True;
+    Dummy := PPrimary;
+    PNoSel := False;
+    PVarLoad := False;
+  End
   Else
   Begin
-    PVarDes(Nm, D);
-    PLoad(D);
+    Nm := TokS;
+    PNext;
+    Sn := PSuperNo(Nm);
+    If Sn > 0 Then PEmitSuper(Sn)
+    Else
+    Begin
+      PVarDes(Nm, D);
+      PLoad(D);
+    End;
   End;
-  If Not IsSym('[') And Not IsSym('->') Then
+  If Not IsSym('[') And Not IsSym('->') And Not IsSym('?->') Then
   Begin
     Emit1(opPhp, psNotNull);
     Exit;
@@ -32054,28 +34151,39 @@ Begin
     Begin
       PNext;
       Dummy := PExpr;
+      PVarLoad := False;
       PExpect(']');
-      If IsSym('[') Or IsSym('->') Then Emit1(opPhp, psGet)
+      If IsSym('[') Or IsSym('->') Or IsSym('?->') Then Emit1(opPhp, psGet)
       Else
       Begin
         Emit1(opPhp, psIsset);
         Exit;
       End;
     End
-    Else If IsSym('->') Then
+    Else If IsSym('->') Or IsSym('?->') Then
     Begin
       PNext;
-      M := MemberCode(TokS);
-      If M < 0 Then
+      If Tok <> tkId Then
       Begin
-        CError('propri'#130't'#130' inconnue : ' + TokS);
+        CError('isset : propri'#130't'#130' attendue');
         Exit;
       End;
+      Nm := TokS; Raw := PTokRaw;
       PNext;
-      Emit2(opMember, M, 0);
-      If Not IsSym('[') And Not IsSym('->') Then
+      M := MemberCode(Nm);
+      Old := (M >= 0) And Not PIsPropName(Raw);
+      If IsSym('[') Or IsSym('->') Or IsSym('?->') Then
       Begin
-        Emit1(opPhp, psNotNull);
+        If Old Then Emit2(opMember, M, 0) Else EmitObj(obGet, PIntern(Raw), Length(Raw), 0);
+      End
+      Else
+      Begin
+        If Old Then
+        Begin
+          Emit2(opMember, M, 0);
+          Emit1(opPhp, psNotNull);
+        End
+        Else EmitObj(obIsset, PIntern(Raw), Length(Raw), 0);
         Exit;
       End;
     End
@@ -32279,9 +34387,176 @@ Begin
   PArgsCopy := N;
 End;
 
-Procedure PSelectors;
-Var M, N : LongInt;
+{ $objet->nom(...) : l'objet est sur la pile, Tok sur '(' ; IsThis :
+  l'objet est $this (appel lie a la compilation si possible) }
+Procedure PMethCall(U : String; IsThis : Boolean);
+Var Mi, S, N, Co, P0 : LongInt;
 Begin
+  If IsThis And (PCurCls >= 0) And PInMeth Then
+  Begin
+    Mi := PFindMethC(PCurCls, U);
+    If Mi >= 0 Then
+      If PCanBind(Mi) Then
+      Begin
+        { methode statique : le numero de la classe de l'objet }
+        If (PMFl[Mi] And mfStatic) <> 0 Then EmitObj(obClsOf, 0, 0, 0);
+        PCallUserFrom(PMSym[Mi], 1);
+        PVarLoad := False;
+        Exit;
+      End;
+  End;
+  { recherche a l'execution (methode de la classe de l'objet) }
+  Mi := -1;
+  If IsThis And (PCurCls >= 0) Then Mi := PFindMethC(PCurCls, U);
+  If Mi < 0 Then Mi := PAnyMeth(U);
+  S := -1; P0 := 0;
+  If Mi >= 0 Then
+  Begin
+    S := PMSym[Mi];
+    P0 := 1;
+  End;
+  Emit(opDup);
+  Co := NPCo;
+  N := PArgsFor(S, P0, False);
+  EmitObj(obCall, PIntern(U), Length(U), N);
+  PCopyOut(Co);
+  PVarLoad := False;
+End;
+
+{ Classe::methode(...), self::, parent::, static:: (Tok sur '(') }
+Procedure PScopedCall(Cn : String; K : LongInt; U : String);
+Var Mi, S, N, Co, K2 : LongInt; D : TDes; Dyn : Boolean;
+Begin
+  Mi := PFindMethC(K, U);
+  If Mi < 0 Then
+  Begin
+    If U = '__CONSTRUCT' Then
+    Begin
+      { mere sans constructeur ; exception predefinie : message, code }
+      If PInMeth And PThrowC(K) Then
+      Begin
+        PVarDes('this', D);
+        PLoad(D);
+        N := PArgsFor(-1, 0, False);
+        EmitObj(obExcInit, 0, 0, N);
+      End
+      Else
+      Begin
+        N := PArgsFor(-1, 0, False);
+        For K2 := 1 To N Do Emit(opPop);
+        Emit(opPushNil);
+      End;
+      Exit;
+    End;
+    CError('m'#130'thode inconnue : ' + PClName[K] + '::' + LoStr(U) + '()');
+    Exit;
+  End;
+  S := PMSym[Mi];
+  { static:: dans une methode : la classe appelee (celle de $this ou
+    celle qu'a recue la methode statique) }
+  Dyn := ((Cn = 'STATIC') And PLsb And Not PCanBind(Mi)) Or (((PMFl[Mi] And mfNoBody) <> 0) And PLsb);
+  If Dyn Then
+  Begin
+    PLoadCalled;
+    If PInMeth And ((PMFl[Mi] And mfStatic) = 0) Then
+    Begin
+      PVarDes('this', D);
+      PLoad(D);
+    End
+    Else Emit(opPushNil);
+    Co := NPCo;
+    N := PArgsFor(S, 1, False);
+    EmitObj(obCallCls, PIntern(U), Length(U), N);
+    PCopyOut(Co);
+    Exit;
+  End;
+  If (PMFl[Mi] And mfNoBody) <> 0 Then
+  Begin
+    CError('m'#130'thode abstraite : ' + PClName[PMCls[Mi]] + '::' + PMName[Mi] + '()');
+    Exit;
+  End;
+  If (PMFl[Mi] And mfStatic) <> 0 Then
+  Begin
+    { methode statique : la classe appelee ; self::, parent:: et static::
+      la transmettent (comme PHP), Classe:: la fixe }
+    If ((Cn = 'SELF') Or (Cn = 'PARENT') Or (Cn = 'STATIC')) And PLsb Then PLoadCalled
+    Else Emit1(opPushI, K);
+    PCallUserFrom(S, 1);
+  End
+  Else
+  Begin
+    { methode d'instance : $this (dans une methode), sinon null }
+    If PInMeth Then
+    Begin
+      PVarDes('this', D);
+      PLoad(D);
+    End
+    Else Emit(opPushNil);
+    PCallUserFrom(S, 1);
+  End;
+End;
+
+{ new Classe(...), new $nom(...), new static / self / parent (Tok apres new) }
+Procedure PNewObj;
+Var K, Mi, S, N, Co : LongInt; D : TDes; U : String;
+Begin
+  K := -1;
+  If Tok = tkVar Then
+  Begin
+    PVarDes(TokS, D);
+    PNext;
+    PLoad(D);
+    EmitObj(obNewDyn, 0, 0, 0);
+  End
+  Else
+  Begin
+    U := TokS;
+    If (U = 'STATIC') And PLsb Then
+    Begin
+      PLoadCalled;
+      EmitObj(obNewDyn, 0, 0, 0);
+      K := PCurCls;
+    End
+    Else
+    Begin
+      K := PClsOf(U);
+      If K < 0 Then
+      Begin
+        CError('classe inconnue : ' + PTokRaw);
+        Exit;
+      End;
+      EmitObj(obNew, K, 0, 0);
+    End;
+    PNext;
+  End;
+  S := -1;
+  If K >= 0 Then
+  Begin
+    Mi := PFindMethC(K, '__CONSTRUCT');
+    If Mi >= 0 Then S := PMSym[Mi];
+  End;
+  N := 0;
+  Co := NPCo;
+  If IsSym('(') Then
+  Begin
+    If S >= 0 Then N := PArgsFor(S, 1, False) Else N := PArgsFor(-1, 0, False);
+  End;
+  EmitObj(obInvoke, PIntern('__CONSTRUCT'), 11, N);
+  PCopyOut(Co);
+  Emit(opPop);
+  PVarLoad := False;
+End;
+
+Procedure PSelectors;
+Var M, N, J1, J2 : LongInt; Nm, Raw : String; This, Ns : Boolean; D : TDes;
+Begin
+  This := PSelThis;
+  PSelThis := False;
+  If PNoSel Then
+  Begin
+    PNoSel := False;
+    Exit;
+  End;
   While CErr = '' Do
   Begin
     If IsSym('[') Or IsSym('{') Then
@@ -32295,21 +34570,99 @@ Begin
       Dummy := PExpr;
       If IsSym('}') Then PNext Else PExpect(']');
       Emit1(opPhp, psGet);
+      This := False;
       Continue;
     End;
     If IsSym('->') Or IsSym('?->') Then
     Begin
+      Ns := IsSym('?->');
       PNext;
-      M := MemberCode(TokS);
-      If (Tok <> tkId) Or (M < 0) Then
+      J2 := -1;
+      If Ns Then
       Begin
-        CError('m'#130'thode ou propri'#130't'#130' inconnue : ' + PTokRaw);
+        { ?-> : null reste null }
+        Emit(opDup);
+        Emit1(opPhp, psNotNull);
+        Emit1(opJnz, 0);
+        J1 := Here - 1;
+        Emit1(opJmp, 0);
+        J2 := Here - 1;
+        PatchAt(J1, Here);
+      End;
+      If Tok = tkVar Then
+      Begin
+        { $objet->$nom, $objet->$nom(...) }
+        PVarDes(TokS, D);
+        PNext;
+        PLoad(D);
+        If IsSym('(') Then
+        Begin
+          Emit(opSwap);
+          N := PArgsFor(-1, 0, False);
+          EmitObj(obCallDyn, 0, 0, N);
+          PVarLoad := False;
+        End
+        Else
+        Begin
+          EmitObj(obGetDyn, 0, 0, 0);
+          PVarLoad := True;
+        End;
+      End
+      Else If Tok = tkId Then
+      Begin
+        Nm := TokS; Raw := PTokRaw;
+        PNext;
+        M := MemberCode(Nm);
+        If IsSym('(') Then
+        Begin
+          If (M < 0) Or (PAnyMeth(Nm) >= 0) Then PMethCall(Nm, This)
+          Else
+          Begin
+            N := PArgs;
+            Emit2(opMember, M, N);
+          End;
+          PVarLoad := False;
+        End
+        Else If (M < 0) Or PIsPropName(Raw) Then
+        Begin
+          EmitObj(obGet, PIntern(Raw), Length(Raw), 0);
+          PVarLoad := True;
+        End
+        Else
+        Begin
+          Emit2(opMember, M, 0);
+          PVarLoad := False;
+        End;
+      End
+      Else
+      Begin
+        CError('m'#130'thode ou propri'#130't'#130' attendue apr'#138's ->');
         Exit;
       End;
+      If J2 >= 0 Then PatchAt(J2, Here);
+      This := False;
+      Continue;
+    End;
+    If IsSym('::') Then
+    Begin
+      { $objet::X, $nom::methode(), $objet::class (demande 355) }
       PNext;
-      If IsSym('(') Then N := PArgs Else N := 0;
-      Emit2(opMember, M, N);
+      Nm := TokS; Raw := PTokRaw;
+      PNext;
+      If Nm = 'CLASS' Then Emit2(opCallB, pfGetClass, 1)
+      Else
+      Begin
+        EmitObj(obClsOf, 0, 0, 0);
+        If IsSym('(') Then
+        Begin
+          Emit(opPushNil);
+          N := PArgsFor(-1, 0, False);
+          EmitObj(obCallCls, PIntern(Nm), Length(Nm), N);
+        End
+        Else PConDispatch(-1, Nm, Raw);
+      End;
       PVarLoad := False;
+      This := False;
       Continue;
     End;
     If IsSym('(') Then
@@ -32318,6 +34671,7 @@ Begin
       N := PArgsCopy;
       Emit2(opPhp, psCallDyn, N);
       PVarLoad := False;
+      This := False;
       Continue;
     End;
     Break;
@@ -32402,6 +34756,19 @@ Begin
       If IsSym(',') Then PNext Else Break;
     End;
     PExpect(')');
+  End;
+  { methode : $this (ou la classe appelee d'une methode statique) capture
+    (demande 355) }
+  If Not Arrow And (PInMeth Or (PCurStatic And (PCurCls >= 0))) And (NCap < 32) Then
+  Begin
+    Ref := False;
+    For K := 0 To NCap - 1 Do If (CN[K] = 'this') Or (CN[K] = '#cls') Then Ref := True;
+    If Not Ref Then
+    Begin
+      If PInMeth Then CN[NCap] := 'this' Else CN[NCap] := '#cls';
+      CRf[NCap] := False;
+      Inc(NCap);
+    End;
   End;
   { type de retour }
   If IsSym(':') Then
@@ -32502,8 +34869,77 @@ Begin
   PVarLoad := False;
 End;
 
+{ match (x) (a, b => valeur, default => valeur) (demande 355) : les
+  conditions comparees par === ; sans branche qui convienne :
+  UnhandledMatchError }
+Procedure PMatch;
+Var Tmp, EndCh, J, NJ, K : LongInt; Js : Array[0..31] Of LongInt; Dflt : Boolean;
+Begin
+  PNext;
+  PExpect('(');
+  Dummy := PExpr;
+  PVarLoad := False;
+  Tmp := AllocVar(1);
+  PopTmp(Tmp);
+  PExpect(')');
+  PExpect('{');
+  EndCh := -1;
+  Dflt := False;
+  While (CErr = '') And Not IsSym('}') And (Tok <> tkEof) Do
+  Begin
+    If IsKw('DEFAULT') Then
+    Begin
+      PNext;
+      PExpect('=>');
+      Dummy := PExpr;
+      PCopyIfVar;
+      Emit1(opJmp, EndCh);
+      EndCh := Here - 1;
+      Dflt := True;
+    End
+    Else
+    Begin
+      NJ := 0;
+      Repeat
+        PushTmp(Tmp);
+        Dummy := PExpr;
+        PVarLoad := False;
+        Emit1(opPhp, psIdent);
+        Emit1(opJnz, 0);
+        If NJ <= High(Js) Then
+        Begin
+          Js[NJ] := Here - 1;
+          Inc(NJ);
+        End;
+        If IsSym(',') Then PNext Else Break;
+      Until (CErr <> '') Or IsSym('=>');
+      Emit1(opJmp, 0);
+      J := Here - 1;
+      For K := 0 To NJ - 1 Do PatchAt(Js[K], Here);
+      PExpect('=>');
+      Dummy := PExpr;
+      PCopyIfVar;
+      Emit1(opJmp, EndCh);
+      EndCh := Here - 1;
+      PatchAt(J, Here);
+    End;
+    If IsSym(',') Then PNext Else Break;
+  End;
+  PExpect('}');
+  If Not Dflt Then
+  Begin
+    EmitStr('UnhandledMatchError');
+    EmitStr('Unhandled match case');
+    Emit2(opCallB, pfNewExc, 2);
+    Emit1(opPhp, psThrow);
+    Emit(opPushNil);
+  End;
+  PatchChain(EndCh, Here);
+  PVarLoad := False;
+End;
+
 Function PPrimary : LongInt;
-Var Nm, Raw : String; S, Sn, N : LongInt; D : TDes; C : TCell; Ty : LongInt;
+Var Nm, Raw, U : String; S, Sn, N, K, J : LongInt; D : TDes; C : TCell; Ty : LongInt;
 Begin
   PPrimary := TyVar;
   PVarLoad := False;
@@ -32555,6 +34991,7 @@ Begin
           PLoad(D);
         End;
         PVarLoad := True;
+        PSelThis := Nm = 'this';
         PSelectors;
         Exit;
       End;
@@ -32596,9 +35033,45 @@ Begin
     PNext;
     Exit;
   End;
+  { demande 355 : Classe::$statique }
+  If PIsStaticPropAhead Then
+  Begin
+    If PAssignAheadN(3) <> '' Then
+    Begin
+      PAssign;
+      PVarLoad := False;
+      Exit;
+    End;
+    PStaticPropDes(D);
+    PLoad(D);
+    PVarLoad := True;
+    PSelectors;
+    Exit;
+  End;
+  If Nm = 'CLONE' Then
+  Begin
+    PNext;
+    Dummy := PUnary;
+    PVarLoad := False;
+    EmitObj(obClone, 0, 0, 0);
+    EmitObj(obInvoke, PIntern('__CLONE'), 7, 0);
+    Emit(opPop);
+    Exit;
+  End;
   If Nm = 'NEW' Then
   Begin
     PNext;
+    If IsKw('CLASS') Then
+    Begin
+      CError('new class : classe anonyme non prise en charge');
+      Exit;
+    End;
+    If (Tok = tkVar) Or IsKw('STATIC') Or IsKw('SELF') Or IsKw('PARENT') Or ((Tok = tkId) And (PFindCls(TokS) >= 0)) Then
+    Begin
+      PNewObj;
+      PSelectors;
+      Exit;
+    End;
     Nm := TokS;
     Raw := PTokRaw;
     PNext;
@@ -32679,19 +35152,17 @@ Begin
     PSelectors;
     Exit;
   End;
-  If (Nm = 'STATIC') And (PPeekSym = '') Then
+  If (Nm = 'STATIC') And ((PPeekSym = 'FUNCTION') Or (PPeekSym = 'FN')) Then
   Begin
     { static function () ... }
     PNext;
-    If IsKw('FUNCTION') Or IsKw('FN') Then
-    Begin
-      PClosure(IsKw('FN'));
-      Exit;
-    End;
+    PClosure(IsKw('FN'));
+    PSelectors;
+    Exit;
   End;
-  If Nm = 'MATCH' Then
+  If (Nm = 'MATCH') And (PPeekSym = '(') Then
   Begin
-    CError(PTokRaw + ' : match non pris en charge');
+    PMatch;
     Exit;
   End;
   If (Nm = 'INCLUDE') Or (Nm = 'REQUIRE') Or (Nm = 'INCLUDE_ONCE') Or (Nm = 'REQUIRE_ONCE') Then
@@ -32699,6 +35170,7 @@ Begin
     CError(PTokRaw + ' : nom de fichier constant attendu (include ''fichier.php'';)');
     Exit;
   End;
+  Raw := PTokRaw;
   PNext;
   If IsSym('(') Then
   Begin
@@ -32708,7 +35180,84 @@ Begin
   End;
   If IsSym('::') Then
   Begin
+    { demande 355 : Classe::CONSTANTE, Classe::methode(), Classe::class }
+    K := PClsOf(Nm);
+    If (K < 0) And (Nm = 'PARENT') And (PCurCls >= 0) And PInMeth Then
+    Begin
+      { mere predefinie (exception) : parent::__construct(...) seulement }
+      PNext;
+      U := TokS;
+      PNext;
+      If (U = '__CONSTRUCT') And IsSym('(') Then
+      Begin
+        If PThrowC(PCurCls) Then
+        Begin
+          PVarDes('this', D);
+          PLoad(D);
+          N := PArgsFor(-1, 0, False);
+          EmitObj(obExcInit, 0, 0, N);
+        End
+        Else
+        Begin
+          N := PArgsFor(-1, 0, False);
+          For J := 1 To N Do Emit(opPop);
+          Emit(opPushNil);
+        End;
+        Exit;
+      End;
+      CError('parent::' + LoStr(U) + ' : non pris en charge');
+      Exit;
+    End;
+    If K >= 0 Then
+    Begin
+      PNext;
+      If IsKw('CLASS') Then
+      Begin
+        PNext;
+        If (Nm = 'STATIC') And PLsb Then
+        Begin
+          PLoadCalled;
+          EmitObj(obClsName, 0, 0, 0);
+        End
+        Else EmitStr(PClName[K]);
+        Exit;
+      End;
+      U := TokS; Raw := PTokRaw;
+      PNext;
+      If IsSym('(') Then
+      Begin
+        PScopedCall(Nm, K, U);
+        PVarLoad := False;
+        PSelectors;
+        Exit;
+      End;
+      J := PFindConC(K, U);
+      If J < 0 Then
+      Begin
+        CError('constante de classe inconnue : ' + PClName[K] + '::' + Raw);
+        Exit;
+      End;
+      If (Nm = 'STATIC') And PLsb Then PLateConst(K, U)
+      Else
+      Begin
+        PConResolve(J);
+        If PKSt[J] = 1 Then EmitConst(PKVal[J])
+        Else
+        Begin
+          Emit1(opLdG, PKSlot[J]);
+          PVarLoad := True;
+        End;
+      End;
+      PSelectors;
+      Exit;
+    End;
     PNext;
+    If IsKw('CLASS') Then
+    Begin
+      PNext;
+      EmitStr(Raw);
+      Exit;
+    End;
     Nm := Nm + '::' + TokS;
     PNext;
   End;
@@ -32720,7 +35269,35 @@ Begin
   S := FindSym(Nm);
   If (S >= 0) And (Syms^[S].Kind = skConst) Then
   Begin
-    EmitConst(Syms^[S].CV);
+    If Syms^[S].Ref Then
+    Begin
+      { constante calculee (const T = array(...)) : sa cellule }
+      Emit1(opLdG, Syms^[S].Adr);
+      PVarLoad := True;
+      PSelectors;
+    End
+    Else EmitConst(Syms^[S].CV);
+    Exit;
+  End;
+  If Nm = '__CLASS__' Then
+  Begin
+    If PCurCls >= 0 Then EmitStr(PClName[PCurCls]) Else EmitStr('');
+    Exit;
+  End;
+  If (Nm = '__METHOD__') Or ((Nm = '__FUNCTION__') And (PCurCls >= 0)) Then
+  Begin
+    U := '';
+    If PInFn >= 0 Then
+    Begin
+      U := Syms^[PInFn].Name;
+      For J := 0 To NPMeth - 1 Do
+        If PMSym[J] = PInFn Then
+        Begin
+          U := PMName[J];
+          If Nm = '__METHOD__' Then U := PClName[PMCls[J]] + '::' + U;
+        End;
+    End;
+    EmitStr(U);
     Exit;
   End;
   If (Nm = '__FILE__') Or (Nm = '__DIR__') Then
@@ -32733,14 +35310,23 @@ Begin
     If PInFn >= 0 Then EmitStr(Syms^[PInFn].Name) Else EmitStr('');
     Exit;
   End;
-  CError('constante inconnue : ' + Nm);
+  { constante inconnue : erreur a l'execution seulement (comme PHP) si le
+    script verifie ce qui existe (defined, function_exists), sinon des la
+    compilation (avec le numero de ligne) }
+  If Not PFnExOn Then
+  Begin
+    CError('constante inconnue : ' + Nm);
+    Exit;
+  End;
+  EmitStr(Nm);
+  Emit2(opCallB, pfUndefConst, 1);
 End;
 
 { ++$x, --$x }
 Procedure PPreInc(Op : String);
 Var T : TPTarget;
 Begin
-  If Tok <> tkVar Then
+  If (Tok <> tkVar) And Not PIsStaticPropAhead Then
   Begin
     CError('variable attendue apr'#138's ' + Op);
     Exit;
@@ -32756,7 +35342,7 @@ Begin
         PStore(T.D);
       End;
     2 : If Op = '++' Then Emit2(opPhp, psIncE, 3) Else Emit2(opPhp, psIncE, 4);
-    4 :
+    4, 5, 6 :
       Begin
         PTargetLoad(T);
         Emit1(opPushI, 1);
@@ -32773,9 +35359,14 @@ Begin
   PPow := PPrimary;
   If (CErr = '') And IsKw('INSTANCEOF') Then
   Begin
-    { $e instanceof Exception (demande 334) }
+    { $e instanceof Exception (demande 334) ; self, static (demande 355) }
     PNext;
-    EmitStr(UpStr(PTokRaw));
+    If ((TokS = 'SELF') Or (TokS = 'STATIC')) And (PCurCls >= 0) Then EmitStr(PClUp[PCurCls])
+    Else If (TokS = 'PARENT') And (PCurCls >= 0) Then
+    Begin
+      If PClPar[PCurCls] >= 0 Then EmitStr(PClUp[PClPar[PCurCls]]) Else EmitStr(UpStr(PClBi[PCurCls]));
+    End
+    Else EmitStr(UpStr(PTokRaw));
     PNext;
     Emit1(opPhp, psCatchIs);
     PPow := TyBool;
@@ -33348,6 +35939,8 @@ Begin
   PExpect('(');
   Dummy := PExpr;
   PVarLoad := False;
+  { hors d'une classe : les proprietes publiques d'un objet (demande 355) }
+  If (NPCls > 0) And (PCurCls < 0) Then EmitObj(obVars, 0, 0, 0);
   Coll := AllocVar(1); Posn := AllocVar(1);
   PopTmp(Coll);
   Emit1(opPushI, 0);
@@ -33570,9 +36163,112 @@ Begin
   End;
 End;
 
+{ corps d'une fonction ou de la methode Mi (-1 : fonction), deja connue
+  du premier passage ; Tok sur '(' }
+Procedure PFuncBody(S, Mi : LongInt);
+Var K, J, J2, Save, SLoc, SMax, SExit, SIn, EnterAt, T, P, Depth, SLoop, STry, SFloor, SFin, Q, SCls : LongInt;
+    X : TLexSave; SStat, SInM : Boolean;
+Begin
+  { parametres : deja connus ; sauter la liste }
+  Depth := 0;
+  Repeat
+    If IsSym('(') Then Inc(Depth) Else If IsSym(')') Then Dec(Depth);
+    PNext;
+  Until (Depth = 0) Or (Tok = tkEof) Or (CErr <> '');
+  { type de retour }
+  If IsSym(':') Then
+  Begin
+    PNext;
+    While (CErr = '') And Not IsSym('{') And Not IsSym(';') And (Tok <> tkEof) Do PNext;
+  End;
+  If IsSym(';') Then
+  Begin
+    { methode abstraite ou d'une interface : sans corps }
+    PNext;
+    Exit;
+  End;
+  Emit1(opJmp, 0);
+  J := Here - 1;
+  Syms^[S].Adr := Here;
+  PatchChain(Syms^[S].Patch, Here);
+  Syms^[S].Patch := -1;
+  Save := NSym; SLoc := LocTop; SMax := LocMax; SExit := PFnExit; SIn := PInFn; SLoop := LoopDepth;
+  STry := PTryDepth; SFloor := PSymFloor; SFin := PFinN;
+  SCls := PCurCls; SStat := PCurStatic; SInM := PInMeth;
+  If Mi >= 0 Then
+  Begin
+    PCurCls := PMCls[Mi];
+    PCurStatic := (PMFl[Mi] And mfStatic) <> 0;
+    PInMeth := Not PCurStatic;
+  End
+  Else
+  Begin
+    PCurCls := -1; PCurStatic := False; PInMeth := False;
+  End;
+  Inc(CurLvl);
+  PFnExit := -1; PInFn := S; LoopDepth := 0; PTryDepth := 0; PSymFloor := NSym; PFinN := 0;
+  LocTop := 4 + Syms^[S].NPar; LocMax := LocTop;
+  Emit2(opEnter, 0, Syms^[S].NPar);
+  EnterAt := Here - 2;
+  For K := 0 To Syms^[S].NPar - 1 Do
+  Begin
+    P := Syms^[S].PBase + K;
+    T := AddSym('$' + Copy(PName[P], 1, 30), skVar);
+    Syms^[T].Ty := TyVar; Syms^[T].Lvl := CurLvl; Syms^[T].Adr := 4 + K; Syms^[T].Ref := PRef[P];
+  End;
+  For K := 0 To Syms^[S].NPar - 1 Do
+  Begin
+    P := Syms^[S].PBase + K;
+    { appel dynamique (call_user_func, $f(), methode) : valeur par defaut
+      d'un parametre absent }
+    If (PDefK[P] > 0) And (PDefK[P] < 4) And Not PRef[P] Then
+    Begin
+      Emit1(opLdL, 4 + K);
+      Emit1(opPhp, psIsAbsent);
+      Emit1(opJz, 0);
+      J2 := Here - 1;
+      If PDefK[P] = 1 Then EmitConst(PDefC[P])
+      Else If PDefK[P] = 2 Then Emit1(opPhp, psNewArr)
+      Else
+      Begin
+        { valeur calculee (self::X, array(...), constante...) }
+        LexSave(X);
+        PSrcSeek(PDefP[P], PDefL[P]);
+        Dummy := PExpr;
+        PCopyIfVar;
+        LexRestore(X);
+      End;
+      Emit1(opStL, 4 + K);
+      PatchAt(J2, Here);
+    End;
+  End;
+  { constructeur : proprietes declarees dans ses parametres (PHP 8) }
+  If (Mi >= 0) And (PMUp[Mi] = '__CONSTRUCT') Then
+    For Q := PClP0[PCurCls] To PClP0[PCurCls] + PClPN[PCurCls] - 1 Do
+      If (PPFl[Q] And 4) <> 0 Then
+      Begin
+        Emit1(opLdL, 4);
+        Emit1(opLdL, 5 + PPPar[Q]);
+        EmitObj(obSet, PIntern(PPName[Q]), Length(PPName[Q]), 0);
+        Emit(opPop);
+      End;
+  PExpect('{');
+  While (CErr = '') And (Tok <> tkEof) And Not IsSym('}') Do PStatement;
+  PExpect('}');
+  PatchChain(PFnExit, Here);
+  Emit1(opRet, 1);
+  PatchAt(EnterAt, LocMax);
+  NSym := Save;
+  Dec(CurLvl);
+  LocTop := SLoc; LocMax := SMax; PFnExit := SExit; PInFn := SIn; LoopDepth := SLoop;
+  PTryDepth := STry; PSymFloor := SFloor; PFinN := SFin;
+  PCurCls := SCls; PCurStatic := SStat; PInMeth := SInM;
+  PatchAt(J, Here);
+End;
+
 { definition d'une fonction (deja connue du premier passage) }
 Procedure PFunction;
-Var S, K, J, J2, Save, SLoc, SMax, SExit, SIn, EnterAt, T, P, Depth, SLoop, STry, SFloor, SFin : LongInt; Nm : String;
+Var S : LongInt; Nm : String;
 Begin
   PNext;
   If IsSym('&') Then PNext;
@@ -33584,59 +36280,62 @@ Begin
     CError('fonction : d'#130'finition impossible ici : ' + Nm);
     Exit;
   End;
-  { parametres : deja connus ; sauter la liste }
-  Depth := 0;
-  Repeat
-    If IsSym('(') Then Inc(Depth) Else If IsSym(')') Then Dec(Depth);
-    PNext;
-  Until (Depth = 0) Or (Tok = tkEof) Or (CErr <> '');
-  { type de retour }
-  If IsSym(':') Then
+  PFuncBody(S, -1);
+End;
+
+Function PIsMod(Const U : String) : Boolean;
+Begin
+  PIsMod := (U = 'PUBLIC') Or (U = 'PROTECTED') Or (U = 'PRIVATE') Or (U = 'STATIC') Or (U = 'ABSTRACT') Or
+            (U = 'FINAL') Or (U = 'READONLY') Or (U = 'VAR');
+End;
+
+{ declaration d'une classe (demande 355) : ses methodes sont compilees,
+  ses proprietes et constantes viennent du premier passage }
+Procedure PClassStmt;
+Var K, Mi, Depth : LongInt; U : String;
+Begin
+  While IsKw('ABSTRACT') Or IsKw('FINAL') Or IsKw('READONLY') Do PNext;
+  PNext;
+  K := PFindCls(TokS);
+  If (K < 0) Or (CurLvl > 0) Then
   Begin
-    PNext;
-    While (CErr = '') And Not IsSym('{') And (Tok <> tkEof) Do PNext;
+    CError('classe : d'#130'finition impossible ici : ' + PTokRaw);
+    Exit;
   End;
-  Emit1(opJmp, 0);
-  J := Here - 1;
-  Syms^[S].Adr := Here;
-  PatchChain(Syms^[S].Patch, Here);
-  Syms^[S].Patch := -1;
-  Save := NSym; SLoc := LocTop; SMax := LocMax; SExit := PFnExit; SIn := PInFn; SLoop := LoopDepth;
-  STry := PTryDepth; SFloor := PSymFloor; SFin := PFinN;
-  Inc(CurLvl);
-  PFnExit := -1; PInFn := S; LoopDepth := 0; PTryDepth := 0; PSymFloor := NSym; PFinN := 0;
-  LocTop := 4 + Syms^[S].NPar; LocMax := LocTop;
-  Emit2(opEnter, 0, Syms^[S].NPar);
-  EnterAt := Here - 2;
-  For K := 0 To Syms^[S].NPar - 1 Do
+  While (CErr = '') And Not IsSym('{') And (Tok <> tkEof) Do PNext;
+  PNext;
+  While (CErr = '') And Not IsSym('}') And (Tok <> tkEof) Do
   Begin
-    P := Syms^[S].PBase + K;
-    T := AddSym('$' + Copy(PName[P], 1, 30), skVar);
-    Syms^[T].Ty := TyVar; Syms^[T].Lvl := CurLvl; Syms^[T].Adr := 4 + K; Syms^[T].Ref := PRef[P];
-    { appel dynamique (call_user_func, $f()) : valeur par defaut d'un
-      parametre absent }
-    If (PDefK[P] > 0) And Not PRef[P] Then
+    While (Tok = tkId) And PIsMod(TokS) Do PNext;
+    If IsKw('FUNCTION') Then
     Begin
-      Emit1(opLdL, 4 + K);
-      Emit1(opPhp, psIsAbsent);
-      Emit1(opJz, 0);
-      J2 := Here - 1;
-      If PDefK[P] = 1 Then EmitConst(PDefC[P]) Else Emit1(opPhp, psNewArr);
-      Emit1(opStL, 4 + K);
-      PatchAt(J2, Here);
+      PNext;
+      If IsSym('&') Then PNext;
+      U := TokS;
+      Mi := POwnMeth(K, U);
+      PNext;
+      If Mi < 0 Then
+      Begin
+        CError('m'#130'thode inconnue : ' + U);
+        Exit;
+      End;
+      EmitLine;
+      PFuncBody(PMSym[Mi], Mi);
+    End
+    Else
+    Begin
+      { constante ou propriete : jusqu'au ; }
+      Depth := 0;
+      While (CErr = '') And (Tok <> tkEof) And Not ((Depth = 0) And IsSym(';')) Do
+      Begin
+        If IsSym('(') Or IsSym('[') Or IsSym('{') Then Inc(Depth)
+        Else If IsSym(')') Or IsSym(']') Or IsSym('}') Then Dec(Depth);
+        PNext;
+      End;
+      PNext;
     End;
   End;
-  PExpect('{');
-  While (CErr = '') And (Tok <> tkEof) And Not IsSym('}') Do PStatement;
-  PExpect('}');
-  PatchChain(PFnExit, Here);
-  Emit1(opRet, 1);
-  PatchAt(EnterAt, LocMax);
-  NSym := Save;
-  Dec(CurLvl);
-  LocTop := SLoc; LocMax := SMax; PFnExit := SExit; PInFn := SIn; LoopDepth := SLoop;
-  PTryDepth := STry; PSymFloor := SFloor; PFinN := SFin;
-  PatchAt(J, Here);
+  PNext;
 End;
 
 Procedure PGlobalStmt;
@@ -33704,7 +36403,7 @@ Begin
   PNext;
   PExpect('(');
   Repeat
-    If Tok <> tkVar Then
+    If (Tok <> tkVar) And Not PIsStaticPropAhead Then
     Begin
       CError('unset : variable attendue');
       Exit;
@@ -33717,6 +36416,7 @@ Begin
           PStore(T.D);
         End;
       2 : Emit1(opPhp, psUnset);
+      5 : EmitObj(obUnset, T.Off, T.Len, 0);
     Else
       CError('unset : cible impossible');
     End;
@@ -33726,9 +36426,12 @@ Begin
   PSemi;
 End;
 
-{ [$a, $b] = ... ; list($a, , $c) = ... }
+{ [$a, $b] = ... ; list($a, , $c) = ... ; les cibles peuvent etre des
+  elements ou des proprietes (list($this->a, $t[1]) = ..., demande 355) :
+  leur place est notee, puis relue apres la valeur }
 Procedure PListAssign;
-Var Names : Array[0..15] Of String[40]; N, I, Tmp : LongInt; Close : String; D : TDes;
+Var Xs : Array[0..15] Of TLexSave; Raws : Array[0..15] Of String[47]; Has : Array[0..15] Of Boolean;
+    N, I, Tmp : LongInt; Close, Rw : String; T : TPTarget; XE : TLexSave;
 Begin
   If IsKw('LIST') Then
   Begin
@@ -33740,11 +36443,12 @@ Begin
   N := 0;
   While (CErr = '') And Not IsSym(Close) And (N < 16) Do
   Begin
-    Names[N] := '';
-    If Tok = tkVar Then
+    Has[N] := False;
+    If (Tok = tkVar) Or (Tok = tkId) Then
     Begin
-      Names[N] := TokS;
-      PNext;
+      Has[N] := True;
+      LexSave(Xs[N]); Raws[N] := PTokRaw;
+      PSkipExpr;
     End;
     Inc(N);
     If IsSym(',') Then PNext Else Break;
@@ -33755,15 +36459,19 @@ Begin
   PVarLoad := False;
   Tmp := AllocVar(1);
   PopTmp(Tmp);
+  LexSave(XE); Rw := PTokRaw;
   For I := 0 To N - 1 Do
-    If Names[I] <> '' Then
+    If Has[I] And (CErr = '') Then
     Begin
+      LexRestore(Xs[I]); PTokRaw := Raws[I];
+      PTarget(T);
       PushTmp(Tmp);
       Emit1(opPushI, I);
       Emit1(opPhp, psGet);
-      PVarDes(Names[I], D);
-      PStore(D);
+      PTargetStore(T);
+      Emit(opPop);
     End;
+  LexRestore(XE); PTokRaw := Rw;
   PSemi;
 End;
 
@@ -34067,13 +36775,24 @@ Begin
     End;
     If Nm = 'CONST' Then
     Begin
+      { connue du premier passage ; valeur calculee : rangee ici }
       PNext;
       Repeat
-        S := AddSym(TokS, skConst);
-        Syms^[S].Lvl := 0;
+        S := FindSym(TokS);
+        If (S < 0) Or (Syms^[S].Kind <> skConst) Then
+        Begin
+          S := AddSym(TokS, skConst);
+          Syms^[S].Lvl := 0;
+        End;
         PNext;
         PExpect('=');
-        If ConstExprP(C) Then
+        If Syms^[S].Ref Then
+        Begin
+          Dummy := PExpr;
+          PCopyIfVar;
+          Emit1(opStG, Syms^[S].Adr);
+        End
+        Else If ConstExprP(C) Then
         Begin
           Syms^[S].CV := C;
           Syms^[S].Ty := TyVar;
@@ -34102,8 +36821,13 @@ Begin
       If IsSym(';') Then PNext;
       Exit;
     End;
-    If (Nm = 'CLASS') Or (Nm = 'INTERFACE') Or (Nm = 'TRAIT') Or (Nm = 'ENUM') Or (Nm = 'ABSTRACT') Or
-       (Nm = 'FINAL') Or (Nm = 'GOTO') Then
+    If (Nm = 'CLASS') Or (Nm = 'INTERFACE') Or (Nm = 'ABSTRACT') Or (Nm = 'FINAL') Or
+       ((Nm = 'READONLY') And (PPeekSym = 'CLASS')) Then
+    Begin
+      PClassStmt;
+      Exit;
+    End;
+    If (Nm = 'TRAIT') Or (Nm = 'ENUM') Or (Nm = 'GOTO') Then
     Begin
       CError(PTokRaw + ' : non pris en charge par le moteur PHP du Serveur Web');
       Exit;
@@ -34117,13 +36841,344 @@ Begin
 End;
 
 { ==================================================================== }
-{ Premier passage : les fonctions et leurs parametres                   }
+{ Premier passage : les fonctions et leurs parametres, les classes      }
+{ (demande 355) et les constantes                                       }
 { ==================================================================== }
 
-Procedure PPrescan;
-Var S, N : LongInt; Nm : String; Ref : Boolean; C : TCell; Prev : String; Depth : LongInt;
+{ parametres (Tok sur '(') : PName, PRef, PDef* ; Cls >= 0 : proprietes
+  declarees dans les parametres du constructeur (PHP 8) ; rend leur nombre }
+Function PPreParams(Cls : LongInt) : LongInt;
+Var N, Vis : LongInt; Ref, Prom, Va : Boolean; C : TCell;
 Begin
-  Prev := '';
+  N := 0;
+  PNext;
+  While (CErr = '') And Not IsSym(')') And (Tok <> tkEof) Do
+  Begin
+    Ref := False; Prom := False; Vis := 0; Va := False;
+    { types (?int, int|string, array...), attributs, visibilite... }
+    While (CErr = '') And (Tok <> tkVar) And Not IsSym(')') And (Tok <> tkEof) Do
+    Begin
+      If IsSym('&') Then Ref := True;
+      If IsSym('...') Then Va := True;
+      If (Tok = tkId) And ((TokS = 'PUBLIC') Or (TokS = 'PRIVATE') Or (TokS = 'PROTECTED') Or (TokS = 'READONLY')) Then
+        Prom := True;
+      If (Tok = tkId) And (TokS = 'PRIVATE') Then Vis := 16;
+      If (Tok = tkId) And (TokS = 'PROTECTED') Then Vis := 8;
+      PNext;
+    End;
+    If Tok = tkVar Then
+    Begin
+      If NParT >= MaxPar Then
+      Begin
+        CError('trop de param'#138'tres');
+        Exit;
+      End;
+      PName[NParT] := Copy(TokS, 1, 31); PTy[NParT] := TyVar; PRef[NParT] := Ref; PDefK[NParT] := 0;
+      If Va Then
+      Begin
+        { ...$reste : un tableau des arguments suivants }
+        PDefK[NParT] := 4;
+        PRef[NParT] := False;
+      End;
+      If Prom And (Cls >= 0) Then Dummy := PAddProp(Cls, TokS, 4 Or Vis, N);
+      PNext;
+      If IsSym('=') Then
+      Begin
+        PDefP[NParT] := SPos; PDefL[NParT] := SLine;
+        PNext;
+        If IsSym('[') And (PPeekSym = ']') Then
+        Begin
+          PNext;
+          PNext;
+          PDefK[NParT] := 2;
+        End
+        Else If PLitAhead Then
+        Begin
+          If ConstExprP(C) Then
+          Begin
+            PDefC[NParT] := C;
+            PDefK[NParT] := 1;
+          End;
+        End
+        Else
+        Begin
+          { valeur calculee a l'entree de la fonction }
+          PDefK[NParT] := 3;
+          PSkipExpr;
+        End;
+      End;
+      Inc(NParT);
+      Inc(N);
+    End;
+    If IsSym(',') Then PNext;
+  End;
+  PPreParams := N;
+End;
+
+{ class Nom [extends Mere] [implements A, B] (corps) ; Tok sur CLASS ou
+  INTERFACE. Les corps des methodes sont sautes. }
+Procedure PPreClass(Fl : LongInt);
+Var K, S, Mf, N, Depth, Q, Vis : LongInt; Nm, U : String;
+Begin
+  PNext;
+  If Tok <> tkId Then
+  Begin
+    CError('nom de classe attendu');
+    Exit;
+  End;
+  If PFindCls(TokS) >= 0 Then
+  Begin
+    CError('classe d'#130'j'#133' d'#130'finie : ' + PTokRaw);
+    Exit;
+  End;
+  If NPCls >= MaxPCls Then
+  Begin
+    CError('trop de classes');
+    Exit;
+  End;
+  K := NPCls;
+  Inc(NPCls);
+  PClName[K] := PTokRaw; PClUp[K] := TokS; PClParN[K] := ''; PClBi[K] := ''; PClIfc[K] := '|'; PClPar[K] := -1;
+  PClFl[K] := Fl; PClDef[K] := -1;
+  PClM0[K] := NPMeth; PClMN[K] := 0; PClP0[K] := NPProp; PClPN[K] := 0; PClK0[K] := NPCon; PClKN[K] := 0;
+  PNext;
+  If IsKw('EXTENDS') Then
+  Begin
+    PNext;
+    If (Fl And cfIface) <> 0 Then
+      Repeat
+        { interface A extends B, C }
+        PClIfc[K] := PClIfc[K] + TokS + '|';
+        PNext;
+        If IsSym(',') Then PNext Else Break;
+      Until CErr <> ''
+    Else
+    Begin
+      PClParN[K] := TokS; PClBi[K] := PTokRaw;
+      PNext;
+    End;
+  End;
+  If IsKw('IMPLEMENTS') Then
+  Begin
+    PNext;
+    Repeat
+      PClIfc[K] := PClIfc[K] + TokS + '|';
+      PNext;
+      If IsSym(',') Then PNext Else Break;
+    Until CErr <> '';
+  End;
+  PExpect('{');
+  While (CErr = '') And Not IsSym('}') And (Tok <> tkEof) Do
+  Begin
+    Mf := 0; Vis := 0;
+    While (Tok = tkId) And PIsMod(TokS) Do
+    Begin
+      If TokS = 'STATIC' Then Mf := Mf Or mfStatic
+      Else If TokS = 'PRIVATE' Then
+      Begin
+        Mf := Mf Or mfPrivate;
+        Vis := 16;
+      End
+      Else If TokS = 'PROTECTED' Then Vis := 8
+      Else If TokS = 'FINAL' Then Mf := Mf Or mfFinal;
+      PNext;
+    End;
+    If IsKw('CONST') Then
+    Begin
+      PNext;
+      { const type NOM = ... (PHP 8.3) }
+      If (Tok = tkId) And (PPeekSym <> '=') Then PNext;
+      Repeat
+        If NPCon >= MaxPCon Then
+        Begin
+          CError('trop de constantes de classe');
+          Exit;
+        End;
+        PCnName[NPCon] := TokS; PKCls[NPCon] := K; PKSt[NPCon] := 0; PKSlot[NPCon] := -1;
+        PNext;
+        If Not IsSym('=') Then
+        Begin
+          CError('''='' attendu');
+          Exit;
+        End;
+        PKPos[NPCon] := SPos; PKLine[NPCon] := SLine;
+        PNext;
+        PSkipExpr;
+        Inc(NPCon);
+        Inc(PClKN[K]);
+        If IsSym(',') Then PNext Else Break;
+      Until CErr <> '';
+      PExpect(';');
+    End
+    Else If IsKw('FUNCTION') Then
+    Begin
+      PNext;
+      If IsSym('&') Then PNext;
+      U := TokS; Nm := PTokRaw;
+      If Tok <> tkId Then
+      Begin
+        CError('nom de m'#130'thode attendu');
+        Exit;
+      End;
+      If POwnMeth(K, U) >= 0 Then
+      Begin
+        CError('m'#130'thode d'#130'j'#133' d'#130'finie : ' + PClName[K] + '::' + Nm + '()');
+        Exit;
+      End;
+      If NPMeth >= MaxPMeth Then
+      Begin
+        CError('trop de m'#130'thodes');
+        Exit;
+      End;
+      S := AddSym('#' + IStr(K) + ':' + Copy(U, 1, 26), skFunc);
+      Syms^[S].Adr := -1; Syms^[S].PBase := NParT; Syms^[S].Lvl := 0; Syms^[S].RetTy := TyVar; Syms^[S].Ty := TyVar;
+      { parametre cache : $this, ou pour une methode statique le numero de
+        la classe appelee (static::) }
+      If (Mf And mfStatic) = 0 Then PName[NParT] := 'this' Else PName[NParT] := '#cls';
+      PTy[NParT] := TyVar; PRef[NParT] := False; PDefK[NParT] := 0;
+      Inc(NParT);
+      N := 1;
+      PMName[NPMeth] := Nm; PMUp[NPMeth] := U; PMSym[NPMeth] := S; PMCls[NPMeth] := K; PMFl[NPMeth] := Mf;
+      Inc(NPMeth);
+      Inc(PClMN[K]);
+      PNext;
+      If Not IsSym('(') Then
+      Begin
+        CError('''('' attendu');
+        Exit;
+      End;
+      If U = '__CONSTRUCT' Then N := N + PPreParams(K) Else N := N + PPreParams(-1);
+      Syms^[S].NPar := N;
+      PExpect(')');
+      If IsSym(':') Then
+        While (CErr = '') And Not IsSym('{') And Not IsSym(';') And (Tok <> tkEof) Do PNext;
+      If IsSym(';') Then
+      Begin
+        PMFl[NPMeth - 1] := PMFl[NPMeth - 1] Or mfNoBody;
+        PNext;
+      End
+      Else
+      Begin
+        { corps saute }
+        Depth := 0;
+        Repeat
+          If IsSym('{') Then Inc(Depth) Else If IsSym('}') Then Dec(Depth);
+          PNext;
+        Until (Depth = 0) Or (Tok = tkEof) Or (CErr <> '');
+      End;
+    End
+    Else If IsKw('USE') Then
+    Begin
+      CError('use (trait) : non pris en charge par le moteur PHP du Serveur Web');
+      Exit;
+    End
+    Else If IsKw('CASE') Then
+    Begin
+      CError('enum : non pris en charge par le moteur PHP du Serveur Web');
+      Exit;
+    End
+    Else
+    Begin
+      { proprietes : [type] $a [= valeur], $b ... ; }
+      While (CErr = '') And (Tok <> tkVar) And Not IsSym(';') And Not IsSym('}') And (Tok <> tkEof) Do PNext;
+      Repeat
+        If Tok <> tkVar Then
+        Begin
+          CError('propri'#130't'#130' attendue dans la classe ' + PClName[K]);
+          Exit;
+        End;
+        If (Mf And mfStatic) <> 0 Then Q := PAddProp(K, TokS, 1 Or Vis, 0) Else Q := PAddProp(K, TokS, Vis, 0);
+        PNext;
+        If IsSym('=') Then
+        Begin
+          PPPos[Q] := SPos; PPLine[Q] := SLine; PPFl[Q] := PPFl[Q] Or 2;
+          PNext;
+          PSkipExpr;
+        End;
+        If IsSym(',') Then PNext Else Break;
+      Until CErr <> '';
+      PExpect(';');
+    End;
+  End;
+  { Tok sur l'accolade fermante : le premier passage continue apres }
+End;
+
+{ fin du premier passage : meres, exceptions, interfaces heritees }
+Procedure PPreClassEnd;
+Var K, J, N, I : LongInt; Chg : Boolean; If_, Nm, Add : String;
+Begin
+  For K := 0 To NPCls - 1 Do
+    If PClParN[K] <> '' Then
+    Begin
+      J := PFindCls(PClParN[K]);
+      If J >= 0 Then
+      Begin
+        PClPar[K] := J;
+        PClBi[K] := '';
+      End
+      Else If (PClParN[K] = 'EXCEPTION') Or (PClParN[K] = 'ERROR') Or (PExcParent(PClParN[K]) <> '') Then
+        { mere predefinie : PClBi garde son nom }
+      Else
+      Begin
+        CError('classe m'#138're inconnue : ' + PClBi[K] + ' (classe ' + PClName[K] + ')');
+        Exit;
+      End;
+    End;
+  For K := 0 To NPCls - 1 Do
+  Begin
+    { boucle d'heritage ? }
+    J := K; N := 0;
+    While (J >= 0) And (N <= NPCls) Do
+    Begin
+      J := PClPar[J];
+      Inc(N);
+    End;
+    If J >= 0 Then
+    Begin
+      CError('h'#130'ritage circulaire : ' + PClName[K]);
+      Exit;
+    End;
+    If PThrowC(K) Then PClFl[K] := PClFl[K] Or cfThrow;
+  End;
+  { interfaces : celles des meres et des interfaces meres }
+  Repeat
+    Chg := False;
+    For K := 0 To NPCls - 1 Do
+    Begin
+      Add := '';
+      If PClPar[K] >= 0 Then Add := PClIfc[PClPar[K]];
+      If_ := PClIfc[K];
+      While Length(If_) > 1 Do
+      Begin
+        Delete(If_, 1, 1);
+        I := Pos('|', If_);
+        If I = 0 Then Break;
+        Nm := Copy(If_, 1, I - 1);
+        Delete(If_, 1, I - 1);
+        J := PFindCls(Nm);
+        If J >= 0 Then Add := Add + Copy(PClIfc[J], 2, 255);
+      End;
+      While Length(Add) > 1 Do
+      Begin
+        If Add[1] = '|' Then Delete(Add, 1, 1);
+        I := Pos('|', Add);
+        If I = 0 Then Break;
+        Nm := Copy(Add, 1, I - 1);
+        Delete(Add, 1, I - 1);
+        If (Nm <> '') And (Pos('|' + Nm + '|', PClIfc[K]) = 0) And (Length(PClIfc[K]) + Length(Nm) < 250) Then
+        Begin
+          PClIfc[K] := PClIfc[K] + Nm + '|';
+          Chg := True;
+        End;
+      End;
+    End;
+  Until Not Chg;
+End;
+
+Procedure PPrescan;
+Var S, N : LongInt; Nm : String; C : TCell; Prev, PrevId : String; Fl : LongInt;
+Begin
+  Prev := ''; PrevId := '';
   While (CErr = '') And (Tok <> tkEof) Do
   Begin
     If IsKw('FUNCTION') And (Prev <> '->') Then
@@ -34141,64 +37196,205 @@ Begin
         S := AddSym(Nm, skFunc);
         Syms^[S].Adr := -1; Syms^[S].PBase := NParT; Syms^[S].Lvl := 0; Syms^[S].RetTy := TyVar; Syms^[S].Ty := TyVar;
         PNext;
-        PNext;
-        N := 0;
-        While (CErr = '') And Not IsSym(')') And (Tok <> tkEof) Do
-        Begin
-          Ref := False;
-          { types (?int, int|string, array...), attributs, ... }
-          While (CErr = '') And (Tok <> tkVar) And Not IsSym(')') And (Tok <> tkEof) Do
-          Begin
-            If IsSym('&') Then Ref := True;
-            PNext;
-          End;
-          If Tok = tkVar Then
-          Begin
-            If NParT >= MaxPar Then
-            Begin
-              CError('trop de param'#138'tres');
-              Exit;
-            End;
-            PName[NParT] := Copy(TokS, 1, 31); PTy[NParT] := TyVar; PRef[NParT] := Ref; PDefK[NParT] := 0;
-            PNext;
-            If IsSym('=') Then
-            Begin
-              PNext;
-              If IsSym('[') Then
-              Begin
-                PNext;
-                PExpect(']');
-                PDefK[NParT] := 2;
-              End
-              Else If IsKw('ARRAY') Then
-              Begin
-                PNext;
-                PExpect('(');
-                PExpect(')');
-                PDefK[NParT] := 2;
-              End
-              Else If ConstExprP(C) Then
-              Begin
-                PDefC[NParT] := C;
-                PDefK[NParT] := 1;
-              End;
-            End;
-            Inc(NParT);
-            Inc(N);
-          End;
-          If IsSym(',') Then PNext;
-        End;
+        N := PPreParams(-1);
         Syms^[S].NPar := N;
       End;
+      Prev := ''; PrevId := '';
       Continue;
     End;
-    If IsKw('CLASS') Then
+    If (Tok = tkId) And (Prev <> '->') And (Prev <> '?->') And (Prev <> '::') And (PrevId <> 'NEW') And
+       ((TokS = 'CLASS') Or (TokS = 'INTERFACE') Or (TokS = 'ABSTRACT') Or (TokS = 'FINAL') Or
+        ((TokS = 'READONLY') And (PPeekSym = 'CLASS'))) Then
     Begin
-      CError('class : non pris en charge par le moteur PHP du Serveur Web');
-      Exit;
+      { demande 355 : classes }
+      Fl := 0;
+      While IsKw('ABSTRACT') Or IsKw('FINAL') Or IsKw('READONLY') Do
+      Begin
+        If TokS = 'ABSTRACT' Then Fl := Fl Or cfAbstract;
+        If TokS = 'FINAL' Then Fl := Fl Or cfFinal;
+        PNext;
+      End;
+      If IsKw('INTERFACE') Then PPreClass(Fl Or cfIface Or cfAbstract)
+      Else If IsKw('CLASS') Then PPreClass(Fl);
+      Prev := ''; PrevId := '';
+      If IsSym('}') Then PNext;
+      Continue;
     End;
+    If IsKw('TRAIT') Or IsKw('ENUM') Then
+      If (Prev <> '->') And (Prev <> '::') And (PPeekSym <> '(') And (PPeekSym <> '') Then
+      Begin
+        CError(PTokRaw + ' : non pris en charge par le moteur PHP du Serveur Web');
+        Exit;
+      End;
+    If IsKw('CONST') And (Prev <> '->') And (Prev <> '::') Then
+    Begin
+      { const NOM = valeur ; au premier passage : connue avant les
+        fonctions qui la nomment ; une valeur calculee (tableau...) va
+        dans une cellule remplie quand l'instruction s'execute }
+      PNext;
+      Repeat
+        If Tok <> tkId Then Break;
+        Nm := TokS;
+        S := AddSym(Nm, skConst);
+        Syms^[S].Lvl := 0; Syms^[S].Ty := TyVar;
+        PNext;
+        If Not IsSym('=') Then Break;
+        PNext;
+        If PLitAhead Then
+        Begin
+          If ConstExprP(C) Then Syms^[S].CV := C;
+        End
+        Else
+        Begin
+          Syms^[S].Ref := True;
+          Syms^[S].Adr := PGlobSlot('#C:' + Nm);
+          PSkipExpr;
+        End;
+        If IsSym(',') Then PNext Else Break;
+      Until CErr <> '';
+      Prev := ''; PrevId := '';
+      Continue;
+    End;
+    If (Tok = tkId) And ((TokS = 'FUNCTION_EXISTS') Or (TokS = 'DEFINED') Or (TokS = 'IS_CALLABLE')) Then
+      PFnExOn := True;
     If (Tok = tkSym) Then Prev := TokS Else Prev := '';
+    If Tok = tkId Then PrevId := TokS Else PrevId := '';
     PNext;
+  End;
+  If CErr = '' Then PPreClassEnd;
+End;
+
+{ fin de la compilation : bloc execute avant le programme (constantes de
+  classe calculees, proprietes statiques, valeurs par defaut des
+  proprietes), puis la table des classes }
+Procedure PClassInit;
+Var K, Q, J, N : LongInt;
+Begin
+  CurLvl := 0;
+  For J := 0 To NPCon - 1 Do
+  Begin
+    PConResolve(J);
+    If (PKSt[J] = 2) And (CErr = '') Then
+    Begin
+      PCurCls := PKCls[J];
+      PSrcSeek(PKPos[J], PKLine[J]);
+      Dummy := PExpr;
+      PCopyIfVar;
+      Emit1(opStG, PKSlot[J]);
+    End;
+  End;
+  For K := 0 To NPCls - 1 Do
+  Begin
+    PCurCls := K; PCurStatic := False; PInMeth := False;
+    N := 0;
+    For Q := PClP0[K] To PClP0[K] + PClPN[K] - 1 Do
+      If (PPFl[Q] And 1) <> 0 Then
+      Begin
+        If ((PPFl[Q] And 2) <> 0) And (CErr = '') Then
+        Begin
+          PSrcSeek(PPPos[Q], PPLine[Q]);
+          Dummy := PExpr;
+          PCopyIfVar;
+          Emit1(opStG, PPSlot[Q]);
+        End;
+      End
+      Else Inc(N);
+    If N > 0 Then
+    Begin
+      Emit1(opPhp, psNewArr);
+      For Q := PClP0[K] To PClP0[K] + PClPN[K] - 1 Do
+        If ((PPFl[Q] And 1) = 0) And (CErr = '') Then
+        Begin
+          Emit2(opPushS, PIntern(PPName[Q]), Length(PPName[Q]));
+          If (PPFl[Q] And 2) <> 0 Then
+          Begin
+            PSrcSeek(PPPos[Q], PPLine[Q]);
+            Dummy := PExpr;
+            PCopyIfVar;
+          End
+          Else Emit(opPushNil);
+          Emit1(opPhp, psAddK);
+        End;
+      PClDef[K] := PGlobSlot('#D:' + IStr(K));
+      Emit1(opStG, PClDef[K]);
+    End;
+  End;
+  PCurCls := -1; PCurStatic := False; PInMeth := False;
+End;
+
+{ nombre de parametres pour la table (appel dynamique) : + $100000 si le
+  dernier est ...$reste }
+Function PNParV(S : LongInt) : LongInt;
+Var N : LongInt;
+Begin
+  N := Syms^[S].NPar;
+  If (N > 0) And (PDefK[Syms^[S].PBase + N - 1] = 4) Then N := N + $100000;
+  PNParV := N;
+End;
+
+Procedure PClassTable(Pg : LongInt);
+Var K, J, N, At, VsOff, VsLen : LongInt; Ats : Array[0..MaxPCls - 1] Of LongInt; Vs : String;
+Begin
+  VsOff := -1; VsLen := 0;
+  Pages[Pg].ClsTab := Here;
+  Pages[Pg].NCls := NPCls;
+  For K := 0 To NPCls - 1 Do
+  Begin
+    Emit(PIntern(PClName[K])); Emit(Length(PClName[K]));
+    Emit(PClPar[K]); Emit(PClFl[K]);
+    Emit(AddStr(PClIfc[K])); Emit(Length(PClIfc[K]));
+    Ats[K] := Here;
+    Emit(0);
+    N := 0;
+    For J := PClM0[K] To PClM0[K] + PClMN[K] - 1 Do
+      If Syms^[PMSym[J]].Adr >= 0 Then Inc(N);
+    Emit(N);
+    Emit(PClDef[K]);
+    If (PClPar[K] < 0) And (PClBi[K] <> '') Then
+    Begin
+      Emit(AddStr(PClBi[K])); Emit(Length(PClBi[K]));
+    End
+    Else
+    Begin
+      Emit(0); Emit(0);
+    End;
+    Emit(PIntern(PClUp[K]));
+    { visibilite des proprietes : '|p:nom|r:nom|' }
+    Vs := '|';
+    For J := PClP0[K] To PClP0[K] + PClPN[K] - 1 Do
+      If (PPFl[J] And 24) <> 0 Then
+        If Length(Vs) + Length(PPName[J]) < 250 Then
+        Begin
+          If (PPFl[J] And 8) <> 0 Then Vs := Vs + 'p:' Else Vs := Vs + 'r:';
+          Vs := Vs + PPName[J] + '|';
+        End
+        Else
+        Begin
+          { plus de 250 caracteres : une autre chaine, a la suite }
+          At := AddStr(Vs);
+          If VsOff < 0 Then VsOff := At;
+          VsLen := VsLen + Length(Vs);
+          Vs := '|';
+          If (PPFl[J] And 8) <> 0 Then Vs := Vs + 'p:' Else Vs := Vs + 'r:';
+          Vs := Vs + PPName[J] + '|';
+        End;
+    At := AddStr(Vs);
+    If VsOff < 0 Then VsOff := At;
+    VsLen := VsLen + Length(Vs);
+    Emit(VsOff); Emit(VsLen);
+    VsOff := -1; VsLen := 0;
+  End;
+  For K := 0 To NPCls - 1 Do
+  Begin
+    At := Here;
+    PatchAt(Ats[K], At);
+    For J := PClM0[K] To PClM0[K] + PClMN[K] - 1 Do
+      If Syms^[PMSym[J]].Adr >= 0 Then
+      Begin
+        Emit(PIntern(PMUp[J])); Emit(Length(PMUp[J]));
+        Emit(Syms^[PMSym[J]].Adr); Emit(PNParV(PMSym[J]));
+        Emit(PMFl[J]);
+      End;
   End;
 End;
 
@@ -34222,6 +37418,9 @@ Begin
   CurLvl := 0; LocTop := 0; LocMax := 0; GlobTop := 0; CurFunc := -1; NExit := 0; LoopDepth := 0; NWith := 0;
   NPG := 0; PFnExit := -1; PInFn := -1; PVarLoad := False;
   PSymFloor := 0; PTryDepth := 0; PArOn := False; PArN := 0; PFinN := 0;
+  NPCls := 0; NPMeth := 0; NPProp := 0; NPCon := 0; NPInt := 0; NPCo := 0;
+  PCurCls := -1; PCurStatic := False; PInMeth := False; PSelThis := False; PHoistAt := -1; PNoSel := False;
+  PFnExOn := False;
   PredefSyms;
   { $argv et $argc (ligne de commande) : deux cellules globales qui se suivent }
   Pages[K].ArgvSlot := PGlobSlot('argv');
@@ -34234,10 +37433,22 @@ Begin
   If CErr = '' Then
   Begin
     SPos := 0; SLine := 1; InHtml := True; InEcho := False;
+    { classes : leur bloc d'initialisation d'abord (demande 355) }
+    If NPCls > 0 Then
+    Begin
+      Emit1(opJmp, 0);
+      PHoistAt := Here - 1;
+    End;
     PNext;
     While (CErr = '') And (Tok <> tkEof) Do PStatement;
   End;
   Emit(opHalt);
+  If (PHoistAt >= 0) And (CErr = '') Then
+  Begin
+    PatchAt(PHoistAt, Here);
+    PClassInit;
+    Emit1(opJmp, PHoistAt + 1);
+  End;
   { table des fonctions (appels dynamiques par le nom) : nom, adresse, parametres }
   Pages[K].FnTab := Here;
   Pages[K].NFn := 0;
@@ -34245,9 +37456,10 @@ Begin
     If (Syms^[J].Kind = skFunc) And (Syms^[J].Adr >= 0) Then
     Begin
       Emit(AddStr(Syms^[J].Name)); Emit(Length(Syms^[J].Name));
-      Emit(Syms^[J].Adr); Emit(Syms^[J].NPar);
+      Emit(Syms^[J].Adr); Emit(PNParV(J));
       Inc(Pages[K].NFn);
     End;
+  If NPCls > 0 Then PClassTable(K);
   Pages[K].NGlob := GlobTop;
   BufFree(Src);
   BufFree(PIRaw);
@@ -38552,7 +41764,7 @@ Begin
   ArCmd('H|Pages actives .psp, .asp, .php : compil'#130'es une fois, ex'#130'cut'#130'es par tranches');
   ArCmd('B|6|24|196|53|B|.psp (Pascal)|PSP86/PSPCW32 : Uses|unit'#130's de UNIT\');
   ArCmd('B|218|24|196|53|B|.asp (VBScript)|Request, Response,|Server, Session');
-  ArCmd('B|430|24|196|53|B|.php (lexique PHPCW32)|<?php ?>, $_GET, $_POST|280 fonctions, PDO');
+  ArCmd('B|430|24|196|53|B|.php (lexique PHPCW32)|<?php ?>, $_GET, PDO|350 fonctions, classes');
   ArCmd('B|6|93|620|53|N|Compilateur par langage -> code interm'#130'diaire commun (codes d''op'#130'ration)|g' +
     'ard'#130' en m'#130'moire tant que le fichier et ses unit'#130's ne changent pas (date) ;|une erreur de c' +
     'ompilation donne une page d''erreur avec la ligne');
@@ -39411,7 +42623,7 @@ End;
 { WEBSRV /PSP page [requete] : executer une page PSP ou ASP sans le reseau
   (essais) ; le resultat va sur la sortie standard }
 Procedure RunPageCli(Path, Q, OutF : String);
-Var K, N : LongInt; L : String; Asp : Boolean; Ob : TBuf;
+Var K, N : LongInt; L : String; Asp : Boolean; Ob : TBuf; ShArg : Array[0..0] Of TCell; ShRes : TCell;
 Begin
   ServiceMode := False; Quiet := True;
   {$IFDEF OS2PC}
@@ -39450,6 +42662,14 @@ Begin
   Begin
     VmRun(100000);
     If VmWait Then PSleep(1);
+  End;
+  If PShutOn And (VmErr = '') And (Conns[0].State = csVm) Then
+  Begin
+    { register_shutdown_function (demande 355) : appelee a la fin }
+    PShutOn := False;
+    VmOn := True; VmEnded := False;
+    Dummy := Ord(PhpCallValue(PShutFn, 0, ShArg, ShRes));
+    VmOn := False;
   End;
   If OutF <> '' Then
   Begin
@@ -39905,7 +43125,8 @@ Begin
   WriteLn('                 execute une page PSP, ASP ou PHP du site par defaut et');
   WriteLn('                 ecrit la reponse sur la sortie standard');
   WriteLn('  /PSP script.php [arguments]');
-  WriteLn('                 PHP en ligne de commande : $argv, STDIN, exit(n) = code de sortie');
+  WriteLn('                 PHP en ligne de commande : $argv, STDIN, exit(n) = code de');
+  WriteLn('                 sortie ; classes (ex. : gwbasic.php prog.bas < entree.txt)');
   WriteLn('  /PSPOUT fichier page [requete]');
   WriteLn('                 idem, la reponse va dans un fichier');
   WriteLn('  /SITE nom racine port [unites [url_virtuelle chemin]] [/404:page]');
