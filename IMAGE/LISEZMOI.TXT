@@ -11654,3 +11654,28 @@ d'un seul deplacement. Nouveau mode BP /BENCH[:fichier] (source de
 Dans QEMU (-icount shift=1) : banc d'essai 28,7 -> 6,9 s, affichage
 page par page 3,6 -> 0,7 s, curseur 9,2 -> 1,8 s ; memes empreintes,
 BP /TEST : 125 essais reussis ; BP.EXE 943 104 -> 839 680 octets.
+
+Apocalypse des Smilings : optimisations registres d'OS2PC (demande 344)
+-----------------------------------------------------------------------
+
+APOCAL.EXE est compile avec l'optimiseur d'OS2PC (variables en
+registres, routines Register) et dessine la vue environ deux fois plus
+vite, aux memes images : mur, sol et arme traces dans des routines a
+part dont les boucles ont les registres, colonne de texture d'un mur
+proche ombree une fois, divisions remplacees par des tables. Nouveau
+parametre /BENCH : banc d'essai sur COM1 (temps et empreintes). Dans
+QEMU : 35,5 s avant, 19,8 s apres, empreintes et essais (/TEST)
+identiques.
+APOCAL.EXE passe de 479 744 a 407 040 octets.
+
+Cleorium : optimisations registres d'OS2PC (demande 352)
+--------------------------------------------------------
+
+CLEORIUM.EXE est compile avec l'optimiseur d'OS2PC et chiffre, hache
+et derive les cles plus vite, aux memes resultats : rotations en ligne
+(SHA-256, AES, Twofish, ChaCha20, Salsa20), etat de ChaCha20 et Salsa20
+en variables locales, fonction G d'Argon2 en ligne. Une base a
+l'Argon2d s'ouvre environ 3,8 fois plus vite. Nouveau parametre
+/BENCH : banc d'essai sur COM1 (temps et empreintes). Dans QEMU :
+141,8 s avant, 41,5 s apres, empreintes et essais (/TEST) identiques.
+CLEORIUM.EXE passe de 751 104 a 708 608 octets.
