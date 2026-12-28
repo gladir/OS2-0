@@ -58,6 +58,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
   - [Nouveau (demande 324) : coloration PHP](#nouveau-demande-324--coloration-php)
   - [Nouveau (demande 323) : créer la solution d'un dossier sans solution](#nouveau-demande-323--créer-la-solution-dun-dossier-sans-solution)
   - [Nouveau (demande 325) : générer un site ASP.NET comme boso](#nouveau-demande-325--générer-un-site-aspnet-comme-boso)
+  - [Nouveau (demande 326) : Démarrer un site ASP.NET (Serveur Web puis Navigateur Web)](#nouveau-demande-326--démarrer-un-site-aspnet-serveur-web-puis-navigateur-web)
 - [Vitrine Studio Code (APPS/CODE.PAS)](#vitrine-studio-code-appscodepas)
 - [Vitrine Studio Code : menu Chat et clavardage avec ZeroCode (nouveau)](#vitrine-studio-code--menu-chat-et-clavardage-avec-zerocode-nouveau)
 - [Logo (APPS/LOGO.PAS)](#logo-appslogopas)
@@ -2348,7 +2349,7 @@ Le dossier <b>Developer Kit</b> contient <b>Vitrine Studio</b> (DEVENV.EXE, sour
 <li><b>Git</b> (par <code>C:\GIT.EXE</code>) : créer un dépôt, cloner, état, indexer, valider, récupérer, tirer, envoyer, synchroniser, branches (créer, basculer, fusionner, supprimer), historique et comparaison colorée avec la version non modifiée.</li>
 </ul>
 
-Ligne de commande : <code>DEVENV [fichier.sln | .slnx | .csproj | .vcxproj | fichier | dossier]</code>, <code>DEVENV /?</code> (aide), <code>DEVENV /TEST</code> (326 essais internes depuis la demande 323, sortie sur COM1). Réglages dans <code>DEVENV.INI</code>. La solution d'exemple <code>C:\VITRINE\DEMO.SLN</code> contient trois projets : Bonjour (console C#), Outils (bibliothèque de classes C#) et CppDemo (console C++), et un dossier de solution Documentation. Une solution ou un projet (<code>.SLN</code>, <code>.CSPROJ</code>, <code>.VCXPROJ</code>) s'ouvre aussi par un double clic dans un dossier du bureau, dans l'Explorateur OS2-Zero ou dans North Commander.
+Ligne de commande : <code>DEVENV [fichier.sln | .slnx | .csproj | .vcxproj | fichier | dossier]</code>, <code>DEVENV /?</code> (aide), <code>DEVENV /TEST</code> (339 essais internes depuis la demande 326, sortie sur COM1). Réglages dans <code>DEVENV.INI</code>. La solution d'exemple <code>C:\VITRINE\DEMO.SLN</code> contient trois projets : Bonjour (console C#), Outils (bibliothèque de classes C#) et CppDemo (console C++), et un dossier de solution Documentation. Une solution ou un projet (<code>.SLN</code>, <code>.CSPROJ</code>, <code>.VCXPROJ</code>) s'ouvre aussi par un double clic dans un dossier du bureau, dans l'Explorateur OS2-Zero ou dans North Commander.
 
 Essais dans QEMU : <code>DEVENV /TEST</code> réussit ses 174 essais ; DEMO.SLN ouverte (arbre complet), générée (« Génération : 3 a réussi, 0 a échoué ») et exécutée (Bonjour, puis CppDemo comme projet de démarrage) ; erreurs volontaires dans Program.cs (CS0103) et Main.cpp, double clic jusqu'à la ligne ; dépôt Git créé sur <code>C:\VITRINE</code>, validations, comparaison, historique, nouvelle branche ; nouveaux projets C++ et C# sur D:, rechargés. Limites : pas de débogueur (F5 = Ctrl+F5) ; Zero C# ne produit pas de DLL : une bibliothèque de classes est compilée avec chaque programme qui la référence ; les packages NuGet ne sont pas résolus ; le noyau coupe la ligne de commande d'un programme enfant à 255 caractères : Vitrine Studio écrit des chemins relatifs et passe un fichier de réponse à CSC, mais un projet C++ dont la ligne de CPPC dépasse 240 caractères s'arrête sur « Ligne de commande de CPPC trop longue ».
 
@@ -2518,11 +2519,43 @@ Essais dans QEMU (CD en direct avec un disque dur HPFS de 300 Mo en D:) : <code>
 <li>Zero C# (compilé pour Linux) sur la même liste de fichiers dans cinq ordres différents (pages avant leur code, après, mélangées) : 0 erreur à chaque fois ; <code>CSC /TEST</code> : 27 réussis ; les 12 exemples de <code>C:\CSHARP</code> compilent.</li>
 </ul>
 
-Limite : boso se compile, mais ne s'exécute pas dans OS2-Zero : il lui faut SQL Server, que Zero C# ne sait pas joindre (<code>NotSupportedException</code>, voir la section de Zero C#) ; une bibliothèque ne se démarre pas directement (Démarrer l'explique).
+Limite (demande 325) : boso se compilait, mais ne s'exécutait pas dans OS2-Zero : il lui fallait SQL Server, que Zero C# ne savait pas joindre. <i>Depuis la demande 326, boso s'exécute</i> (SqlClient sur un fichier .MDF par SQLCMD, Zero ASP.NET derrière le Serveur Web) et Démarrer l'ouvre dans le Navigateur Web : voir la section suivante.
 
 <img width="640" height="480" alt="Vitrine Studio : créer la solution de boso (37 fichiers .cs, 23 pages, TesteDLL écarté)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_BOSO_SOLUTION.png" />
 
 <img width="640" height="480" alt="Vitrine Studio : boso généré, 0 erreur, boso.dll" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_BOSO_GENERE.png" />
+
+### Nouveau (demande 326) : Démarrer un site ASP.NET (Serveur Web puis Navigateur Web)
+
+<b>Nouveau.</b> Le bouton <b>Démarrer</b> (F5 / Ctrl+F5) d'une solution dont le projet est un site ASP.NET Web Forms (une bibliothèque C# avec des pages <code>.aspx</code> et un <code>Web.config</code>, comme boso) fait toute la boucle, comme Visual Studio avec IIS Express :
+
+<ol>
+<li><b>Générer</b> la solution (Zero C#, voir la section précédente) ; rien n'est lancé si la génération échoue.</li>
+<li><b>Lancer le Serveur Web</b> : <code>WEBSRV /EXPRESS:racine /PORT:port</code>, où la racine est le dossier du <code>Web.config</code> qui a le plus de pages (<code>D:\SOURCE\boso\Sources</code> pour boso) et le port celui de <code>&lt;DevelopmentServerPort&gt;</code> ou de <code>&lt;IISUrl&gt;</code> du projet, sinon 8080. Le Serveur Web s'y met en marche s'il ne l'était pas, ou relit sa configuration ; il associe <code>.aspx</code>, <code>.ashx</code> et <code>.asmx</code> à <code>ASPNET.EXE</code>, chargé seulement quand une telle page est demandée (voir la page des <a href="Serveurs">Serveurs</a>). La fenêtre Sortie montre la commande et les lignes du Serveur Web (« Site Express prêt : http://127.0.0.1:8080/ (HTTP/1.1 200 OK) ») ; un code de sortie non nul (1 paramètres, 2 configuration, 3 port pris, 4 serveur non démarré, 5 pas de réponse) s'affiche dans une boîte.</li>
+<li><b>Ouvrir le Navigateur Web</b> sur la page de démarrage : <code>Default.aspx</code> si elle existe, sinon la première page <code>.aspx</code> du projet (« Site démarré : http://127.0.0.1:8080/Default.aspx » dans la barre d'état). La première requête compile le site (<code>obj\ZeroAspNet\SITE.EXE</code>, voir <a href="#nouveau-demande-326--zero-aspnet-exécution-des-pages-aspnetexe">Zero ASP.NET</a>).</li>
+</ol>
+
+<b>Corrigé.</b> Pendant la mise au point, Démarrer restait sur « Démarrage du Serveur Web... » alors que le site était prêt : la fin de la génération ajoute le travail du Serveur Web et le lance par un <code>JobsRun</code> imbriqué ; au retour, le <code>JobsRun</code> de la génération vidait la liste des travaux (<code>NJob := 0</code>) pendant que le Serveur Web tournait, et sa fin (<code>JobDone</code> → <code>WebAfter</code>) ne retrouvait plus son travail : le Navigateur Web n'était jamais lancé. La liste n'est plus vidée tant qu'un travail tourne.
+
+<b>Essais</b> (QEMU, CD en direct, disque dur HPFS en D: avec le clone de boso et la base créée par <code>C:\SQLDATA\BOSODB.CMD</code>, Serveur Web arrêté au départ) :
+<ul>
+<li><code>DEVENV D:\SOURCE\boso\boso.sln</code>, Démarrer : génération à jour, Serveur Web lancé, Navigateur Web ouvert sur <code>http://127.0.0.1:8080/Default.aspx</code> en moins de 12 s, avec la page d'accueil de boso (texte lu dans la base, lien « English » blanc sur bleu à droite).</li>
+<li>Dans le Navigateur Web : lien vers l'administration, connexion de l'utilisateur de démonstration (CIN 001, bouton image de boso), menu de l'administration, puis « Gestion des utilisateurs » : DataGrid lu dans <code>boso.mdf</code> (compteur de visites à 1). Trois défauts du Navigateur Web trouvés en chemin sont corrigés (voir <a href="Applications-principales#corrigé-demande-326--sites-aspnet-boso">Navigateur Web</a>).</li>
+<li><code>DEVENV /TEST</code> : <b>339 essais, 0 échec</b>.</li>
+</ul>
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_BOSO_NAVIGATEUR.png" width="400" alt="Démarrer dans Vitrine Studio : boso ouvert dans le Navigateur Web"><br><i>Démarrer dans Vitrine Studio : boso ouvert dans le Navigateur Web</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BROWSER_BOSO_CONNEXION.png" width="400" alt="admin.aspx : formulaire de connexion avec le bouton image"><br><i>admin.aspx : formulaire de connexion avec le bouton image</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BROWSER_BOSO_ADMIN.png" width="400" alt="Connexion réussie : menu de l'administration de boso"><br><i>Connexion réussie : menu de l'administration de boso</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BROWSER_BOSO_USERS.png" width="400" alt="Gestion des utilisateurs : DataGrid lu dans boso.mdf"><br><i>Gestion des utilisateurs : DataGrid lu dans boso.mdf</i></td>
+	</tr>
+</table>
+
+Limites : chaque requête d'une page lance un processus (CGI) et chaque commande SQL un SQLCMD (environ un tiers de seconde chacune) ; pas de verrous ni de transactions sur le .MDF ; les colonnes d'un DataGrid sans <code>CellPadding</code> sont serrées dans le Navigateur Web ; les autres pages de boso n'ont pas toutes été essayées.
 
 ## Vitrine Studio Code (APPS/CODE.PAS)
 

@@ -578,3 +578,16 @@ Vérifié dans QEMU avec un petit serveur d'écho : un formulaire GET (<code>/se
 
 Les temps sont en millisecondes ; avec QEMU en mode <code>-icount</code>, ils se répètent à 10 ms près d'un tour à l'autre, ce qui permet de comparer deux versions du navigateur. Les empreintes servent à vérifier qu'une optimisation ne change pas l'affichage.
 
+### Corrigé (demande 326) : sites ASP.NET (boso)
+
+<b>Corrigé.</b> En ouvrant boso (site ASP.NET Web Forms servi par le [Serveur Web](Serveurs) et Zero ASP.NET, lancé par Démarrer dans [Vitrine Studio](Programmes-Developer-Kit#nouveau-demande-326--démarrer-un-site-aspnet-serveur-web-puis-navigateur-web)), trois défauts du Navigateur Web sont apparus :
+
+<ul>
+<li><b>Fond d'un élément en ligne.</b> <code>&lt;a style="background-color:Blue;color:White"&gt;English&lt;/a&gt;</code> s'écrivait en blanc sur blanc : seul le fond d'un bloc (rectangle de fond) était dessiné. Le fond d'un élément en ligne (<code>&lt;a&gt;</code>, <code>&lt;span&gt;</code>, <code>&lt;mark&gt;</code>, <code>bgcolor</code>, <code>background-color</code>) est maintenant peint derrière chacun de ses mots (champ <code>IBack</code> du style, <code>Back</code> de l'opération de texte) ; un bloc ou une cellule garde son rectangle et ne le répète pas sous son texte.</li>
+<li><b>Bouton image.</b> <code>&lt;input type="image" src="..."&gt;</code> (l'<code>ImageButton</code> d'ASP.NET, le bouton de connexion de boso) n'était pas dessiné du tout une fois son image chargée ; l'image est maintenant dessinée à la place du bouton (cadre bleu quand il a le focus). Le clic envoie toujours <code>NOM.x</code> et <code>NOM.y</code>.</li>
+<li><b>Champ caché long.</b> Un champ <code>&lt;input type="hidden"&gt;</code> de plus de 254 caractères était tronqué à l'envoi du formulaire (valeur dans une chaîne Pascal). Le <code>__VIEWSTATE</code> d'ASP.NET dépasse vite cette taille (environ 490 caractères pour la page de connexion de boso) : le serveur levait <code>ArgumentOutOfRangeException</code> (« L'index et la longueur doivent faire référence à un emplacement situé dans la chaîne ») en le décodant. La valeur est maintenant lue directement dans le document, par morceaux, pour un envoi <code>application/x-www-form-urlencoded</code> ou <code>multipart/form-data</code> (<code>PostLongAttr</code>), sauf si un script l'a changée.</li>
+</ul>
+
+<b>Essais</b> (QEMU) : une page d'essai (flottants à gauche et à droite avec <code>overflow:hidden</code>, lien blanc sur bleu, bouton image PNG) s'affiche comme prévu ; dans boso, la connexion de l'utilisateur de démonstration aboutit au menu de l'administration (au lieu de l'erreur 500), puis la gestion des utilisateurs affiche le DataGrid.
+
+<img width="640" height="480" alt="boso dans le Navigateur Web : lien English blanc sur bleu, menu de l'administration après la connexion" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BROWSER_BOSO_ADMIN.png" />

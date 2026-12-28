@@ -11172,3 +11172,43 @@ de session non cryptographiques (reseau de confiance seulement) ;
 GridView, DataList et Repeater non reconstruits a l'aller-retour ; pas
 d'AJAX (ScriptManager, ScriptResource.axd), pas de Global.asax ; blocs
 <% code %> ignores ; un processus par requete.
+
+Vitrine Studio : Demarrer un site ASP.NET (demande 326)
+-------------------------------------------------------
+
+Le bouton Demarrer (F5 / Ctrl+F5) d'une solution dont le projet est un
+site ASP.NET Web Forms (bibliotheque C# avec des pages .aspx et un
+Web.config, comme boso) fait toute la boucle : generer la solution,
+lancer WEBSRV /EXPRESS:racine /PORT:port (racine : le dossier du
+Web.config qui a le plus de pages ; port : DevelopmentServerPort ou
+IISUrl du projet, sinon 8080), puis ouvrir le Navigateur Web sur
+Default.aspx (sinon la premiere page .aspx). La fenetre Sortie montre
+les lignes du Serveur Web ; un echec du serveur s'affiche dans une
+boite avec son code.
+
+Corrige : Demarrer restait sur "Demarrage du Serveur Web..." alors que
+le site etait pret ; la liste des travaux etait videe pendant que le
+Serveur Web tournait (JobsRun imbrique) et le Navigateur Web n'etait
+jamais lance.
+
+Essai dans QEMU : DEVENV D:\SOURCE\boso\boso.sln, Demarrer : boso
+s'ouvre dans le Navigateur Web en moins de 12 s ; connexion de
+l'utilisateur de demonstration, menu de l'administration, gestion des
+utilisateurs (DataGrid lu dans boso.mdf). DEVENV /TEST : 339 essais,
+0 echec.
+
+Navigateur Web : sites ASP.NET (demande 326)
+--------------------------------------------
+
+Corrige : le fond d'un element en ligne (<a style="background-color:
+Blue;color:White">, <span>, <mark>) est dessine derriere ses mots (le
+lien English de boso etait blanc sur blanc) ; un bouton image
+(<input type="image">, ImageButton d'ASP.NET) est dessine ; un champ
+cache de plus de 254 caracteres (__VIEWSTATE d'ASP.NET) n'est plus
+tronque a l'envoi du formulaire (avant, la connexion a boso finissait
+par une erreur 500 du serveur).
+
+Noyau : un programme CGI (bloc d'environnement avec
+GATEWAY_INTERFACE=) ne recoit plus les variables HTTP_* ni les
+variables CGI de l'environnement du systeme (un SET HTTP_COOKIE tape
+dans la session du Serveur Web arrivait dans toutes les pages).
