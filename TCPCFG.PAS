@@ -44,7 +44,8 @@ Program TCPCFG;
   - Demarrage : les serveurs lances avec OS2-Zero par une ligne RUN= de
     CONFIG.SYS, aux formats des serveurs eux-memes (Serveur Web :
     RUN=C:\WEBSRV.EXE /SERVICE ; Serveur SSH : RUN=C:\SSHSRV.EXE /START
-    /MIN ; Serveur Bureau a distance : RUN=C:\RDPSRV.EXE /START /MIN) ;
+    /MIN ; Serveur Bureau a distance : RUN=C:\RDPSRV.EXE /START /MIN ;
+    Serveur DNS : RUN=C:\DNSSRV.EXE /START /MIN) ;
   - Etat : ce que la pile utilise en ce moment (TCPIPINFO et TCPIPSTATS) :
     carte, lien, mode, adresse, masque, diffusion, passerelle, DNS,
     serveur DHCP et bail, trames et octets ; mis a jour chaque seconde ;
@@ -130,7 +131,7 @@ Const
   ID_HOST = 120; ID_DOMAIN = 121; ID_DNS1 = 122; ID_DNS2 = 123; ID_HLIST = 124; ID_HIP = 125;
   ID_HNAME = 126; ID_HADD = 127; ID_HDEL = 128;
   ID_DRV0 = 130;                                { 130..135 }
-  ID_WEB = 140; ID_SSH = 141; ID_RDP = 142;
+  ID_WEB = 140; ID_SSH = 141; ID_RDP = 142; ID_DNS = 143;
   ID_RENEW = 150;
   ID_APPLY = 160; ID_UNDO = 161; ID_DEFAULT = 162; ID_HELPB = 163;
   { commandes des menus }
@@ -142,7 +143,7 @@ Const
   NDrv = 6;
   MaxHosts = 64;
   CfgCap = 65536;
-  NKeys = 12;
+  NKeys = 13;
 
 Type
   PBytes = ^TBytes;
@@ -207,14 +208,14 @@ Var
   HIfList, HEnable, HDhcp, HManual, HIp, HMask, HGw, HHost, HDomain, HDns1, HDns2 : LongInt;
   HHList, HHIp, HHName, HHAdd, HHDel, HRenewB, HApply, HUndo, HDefault, HHelpB : LongInt;
   HDrv : Array[0..NDrv - 1] Of LongInt;
-  HWeb, HSsh, HRdp : LongInt;
+  HWeb, HSsh, HRdp, HDnsS : LongInt;
   PgCtl : Array[0..NPages - 1, 0..15] Of LongInt;
   PgN : Array[0..NPages - 1] Of LongInt;
   { reglages (valeurs de la fenetre) }
   IfEnabled, UseDhcp : Boolean;
   EIp, EMask, EGw, EHost, EDomain, EDns1, EDns2 : String;
   Drv : LongInt;
-  AWeb, ASsh, ARdp : Boolean;
+  AWeb, ASsh, ARdp, ADnsS : Boolean;
   NH : LongInt;
   HsIp : Array[0..MaxHosts - 1] Of String[15];
   HsName : Array[0..MaxHosts - 1] Of String[63];
@@ -223,7 +224,7 @@ Var
   OEnabled, ODhcp : Boolean;
   OIp, OMask, OGw, OHost, ODomain, ODns1, ODns2 : String;
   ODrv : LongInt;
-  OWeb, OSsh, ORdp : Boolean;
+  OWeb, OSsh, ORdp, ODnsS : Boolean;
   ONH : LongInt;
   OHsIp : Array[0..MaxHosts - 1] Of String[15];
   OHsName : Array[0..MaxHosts - 1] Of String[63];
@@ -587,7 +588,7 @@ End;
 
 Const
   DrvCode : Array[0..NDrv - 1] Of String[8] = ('', 'E1000', 'PCNET', 'ENA', 'XENNET', 'NONE');
-  KeyRunN : Array[9..11] Of String[8] = ('WEBSRV', 'SSHSRV', 'RDPSRV');
+  KeyRunN : Array[9..12] Of String[8] = ('WEBSRV', 'SSHSRV', 'RDPSRV', 'DNSSRV');
 
 { lignes voulues d'apres les reglages (vide : ligne retiree) }
 Procedure BuildKeys;
@@ -595,7 +596,7 @@ Var K : LongInt;
 Begin
   KeyName[0] := 'IP_ADDRESS'; KeyName[1] := 'IP_NETMASK'; KeyName[2] := 'IP_GATEWAY'; KeyName[3] := 'IP_DNS';
   KeyName[4] := 'IP_DNS2'; KeyName[5] := 'IP_DOMAIN'; KeyName[6] := 'HOSTNAME'; KeyName[7] := 'IP_INTERFACE';
-  KeyName[8] := 'NETDRIVER'; KeyName[9] := ''; KeyName[10] := ''; KeyName[11] := '';
+  KeyName[8] := 'NETDRIVER'; KeyName[9] := ''; KeyName[10] := ''; KeyName[11] := ''; KeyName[12] := '';
   For K := 0 To NKeys - 1 Do KeyLine[K] := '';
   If Not UseDhcp Then
   Begin
@@ -612,11 +613,12 @@ Begin
   If AWeb Then KeyLine[9] := 'RUN=C:\WEBSRV.EXE /SERVICE';
   If ASsh Then KeyLine[10] := 'RUN=C:\SSHSRV.EXE /START /MIN';
   If ARdp Then KeyLine[11] := 'RUN=C:\RDPSRV.EXE /START /MIN';
+  If ADnsS Then KeyLine[12] := 'RUN=C:\DNSSRV.EXE /START /MIN';
   For K := 0 To 8 Do
     If KeyLine[K] <> '' Then KeyLine[K] := 'SET ' + KeyName[K] + '=' + KeyLine[K];
 End;
 
-{ cle geree par la ligne L : 0..11, -1 : aucune }
+{ cle geree par la ligne L : 0..12, -1 : aucune }
 Function LineKey(L : String) : LongInt;
 Var U, N : String; K, P : LongInt;
 Begin
@@ -624,7 +626,7 @@ Begin
   U := UpStr(Trim(L));
   If Copy(U, 1, 4) = 'RUN=' Then
   Begin
-    For K := 9 To 11 Do
+    For K := 9 To 12 Do
       If Pos(KeyRunN[K], U) > 0 Then LineKey := K;
     Exit;
   End;
@@ -717,7 +719,7 @@ End;
 Procedure ReadAutoStart(Path : String);
 Var N, K, Key : LongInt; L : String;
 Begin
-  OWeb := False; OSsh := False; ORdp := False;
+  OWeb := False; OSsh := False; ORdp := False; ODnsS := False;
   N := ReadAll(Path);
   If N <= 0 Then Exit;
   L := '';
@@ -728,6 +730,7 @@ Begin
       If Key = 9 Then OWeb := True;
       If Key = 10 Then OSsh := True;
       If Key = 11 Then ORdp := True;
+      If Key = 12 Then ODnsS := True;
       L := '';
     End
     Else If Length(L) < 250 Then L := L + Chr(CfgIn[K]);
@@ -857,7 +860,7 @@ Var K : LongInt;
 Begin
   IfEnabled := OEnabled; UseDhcp := ODhcp;
   EIp := OIp; EMask := OMask; EGw := OGw; EHost := OHost; EDomain := ODomain; EDns1 := ODns1; EDns2 := ODns2;
-  Drv := ODrv; AWeb := OWeb; ASsh := OSsh; ARdp := ORdp;
+  Drv := ODrv; AWeb := OWeb; ASsh := OSsh; ARdp := ORdp; ADnsS := ODnsS;
   NH := ONH;
   For K := 0 To NH - 1 Do
   Begin
@@ -870,7 +873,7 @@ Var K : LongInt;
 Begin
   OEnabled := IfEnabled; ODhcp := UseDhcp;
   OIp := EIp; OMask := EMask; OGw := EGw; OHost := EHost; ODomain := EDomain; ODns1 := EDns1; ODns2 := EDns2;
-  ODrv := Drv; OWeb := AWeb; OSsh := ASsh; ORdp := ARdp;
+  ODrv := Drv; OWeb := AWeb; OSsh := ASsh; ORdp := ARdp; ODnsS := ADnsS;
   ONH := NH;
   For K := 0 To NH - 1 Do
   Begin
@@ -898,7 +901,7 @@ End;
 Function AnyChanged : Boolean;
 Begin
   AnyChanged := NetChanged Or (Trim(EHost) <> OHost) Or (Drv <> ODrv) Or (AWeb <> OWeb) Or (ASsh <> OSsh) Or
-                (ARdp <> ORdp) Or HostsChanged;
+                (ARdp <> ORdp) Or (ADnsS <> ODnsS) Or HostsChanged;
 End;
 
 { verifie les reglages ; Pg : page de l'erreur ; '' : bons }
@@ -1318,13 +1321,15 @@ End;
 
 Procedure DrawPageAuto;
 Begin
-  GroupBox(44, 40, 416, 196, 'Lignes RUN= de CONFIG.SYS');
-  If FileExists('C:\WEBSRV.EXE') Then OutCut(74, 84, 'HTTP et HTTPS, PSP, ASP et PHP', 46, CLR_DARKGRAY)
-  Else OutCut(74, 84, '(non install'#130')', 46, CLR_DARKRED);
-  If FileExists('C:\SSHSRV.EXE') Then OutCut(74, 136, 'Port 22, interpr'#130'teur de commandes et SFTP', 46, CLR_DARKGRAY)
-  Else OutCut(74, 136, '(non install'#130')', 46, CLR_DARKRED);
-  If FileExists('C:\RDPSRV.EXE') Then OutCut(74, 188, 'Port 3389, TLS et NLA', 46, CLR_DARKGRAY)
-  Else OutCut(74, 188, '(non install'#130')', 46, CLR_DARKRED);
+  GroupBox(44, 40, 416, 200, 'Lignes RUN= de CONFIG.SYS');
+  If FileExists('C:\WEBSRV.EXE') Then OutCut(74, 80, 'HTTP et HTTPS, PSP, ASP et PHP', 46, CLR_DARKGRAY)
+  Else OutCut(74, 80, '(non install'#130')', 46, CLR_DARKRED);
+  If FileExists('C:\SSHSRV.EXE') Then OutCut(74, 124, 'Port 22, interpr'#130'teur de commandes et SFTP', 46, CLR_DARKGRAY)
+  Else OutCut(74, 124, '(non install'#130')', 46, CLR_DARKRED);
+  If FileExists('C:\RDPSRV.EXE') Then OutCut(74, 168, 'Port 3389, TLS et NLA', 46, CLR_DARKGRAY)
+  Else OutCut(74, 168, '(non install'#130')', 46, CLR_DARKRED);
+  If FileExists('C:\DNSSRV.EXE') Then OutCut(74, 212, 'Port 53, zones locales, relais et cache', 46, CLR_DARKGRAY)
+  Else OutCut(74, 212, '(non install'#130')', 46, CLR_DARKRED);
   OutCut(48, 252, 'Les serveurs coch'#130's d'#130'marrent avec OS2-Zero,', 52, CLR_BLACK);
   OutCut(48, 268, 'm'#136'me sans personne devant l'''#130'cran.', 52, CLR_BLACK);
   OutCut(48, 292, 'Effet au prochain d'#130'marrage.', 52, CLR_DARKGRAY);
@@ -1580,9 +1585,10 @@ Begin
   HDrv[4] := Check(3, 60, 158, 380, 'Xen netfront (~XENNET)', ID_DRV0 + 4, BS_AUTORADIOBUTTON);
   HDrv[5] := Check(3, 60, 182, 380, 'Aucune carte r'#130'seau (~NONE)', ID_DRV0 + 5, BS_AUTORADIOBUTTON);
   { Demarrage }
-  HWeb := Check(4, 56, 64, 390, 'Serveur ~Web (WEBSRV.EXE /SERVICE)', ID_WEB, BS_AUTOCHECKBOX);
-  HSsh := Check(4, 56, 116, 390, 'Serveur ~SSH (SSHSRV.EXE /START /MIN)', ID_SSH, BS_AUTOCHECKBOX);
-  HRdp := Check(4, 56, 168, 390, '~Bureau '#133' distance (RDPSRV.EXE /START)', ID_RDP, BS_AUTOCHECKBOX);
+  HWeb := Check(4, 56, 60, 390, 'Serveur ~Web (WEBSRV.EXE /SERVICE)', ID_WEB, BS_AUTOCHECKBOX);
+  HSsh := Check(4, 56, 104, 390, 'Serveur ~SSH (SSHSRV.EXE /START /MIN)', ID_SSH, BS_AUTOCHECKBOX);
+  HRdp := Check(4, 56, 148, 390, '~Bureau '#133' distance (RDPSRV.EXE /START)', ID_RDP, BS_AUTOCHECKBOX);
+  HDnsS := Check(4, 56, 192, 390, 'Serveur ~DNS (DNSSRV.EXE /START /MIN)', ID_DNS, BS_AUTOCHECKBOX);
   { Etat }
   HRenewB := Ctl(WC_BUTTON, Z('~Renouveler le bail'), WS_TABSTOP Or BS_PUSHBUTTON, 48, 312, 160, 26, ID_RENEW);
   AddPg(5, HRenewB);
@@ -1676,10 +1682,11 @@ Begin
   SetText(HHost, EHost); SetText(HDomain, EDomain); SetText(HDns1, EDns1); SetText(HDns2, EDns2);
   FillHostList;
   For K := 0 To NDrv - 1 Do SetCheck(HDrv[K], K = Drv);
-  SetCheck(HWeb, AWeb); SetCheck(HSsh, ASsh); SetCheck(HRdp, ARdp);
+  SetCheck(HWeb, AWeb); SetCheck(HSsh, ASsh); SetCheck(HRdp, ARdp); SetCheck(HDnsS, ADnsS);
   Dummy := WinEnableWindow(HWeb, Ord(FileExists('C:\WEBSRV.EXE') Or AWeb));
   Dummy := WinEnableWindow(HSsh, Ord(FileExists('C:\SSHSRV.EXE') Or ASsh));
   Dummy := WinEnableWindow(HRdp, Ord(FileExists('C:\RDPSRV.EXE') Or ARdp));
+  Dummy := WinEnableWindow(HDnsS, Ord(FileExists('C:\DNSSRV.EXE') Or ADnsS));
 End;
 
 { controles -> reglages }
@@ -1699,7 +1706,7 @@ Begin
   EHost := GetText(HHost); EDomain := GetText(HDomain); EDns1 := GetText(HDns1); EDns2 := GetText(HDns2);
   For K := 0 To NDrv - 1 Do
     If IsChecked(HDrv[K]) Then Drv := K;
-  AWeb := IsChecked(HWeb); ASsh := IsChecked(HSsh); ARdp := IsChecked(HRdp);
+  AWeb := IsChecked(HWeb); ASsh := IsChecked(HSsh); ARdp := IsChecked(HRdp); ADnsS := IsChecked(HDnsS);
 End;
 
 Procedure SyncMenu;
@@ -1788,7 +1795,7 @@ Begin
       Begin
         MAddS('D'#130'marrage : serveurs lanc'#130's avec OS2-Zero par une ligne RUN= de CONFIG.SYS, comme le fait ');
         MAddS('l''option D'#130'marrer avec OS/2 de chaque serveur (Serveur Web, Serveur SSH, Serveur Bureau ');
-        MAddS(#133' distance). Effet au prochain d'#130'marrage.');
+        MAddS(#133' distance, Serveur DNS). Effet au prochain d'#130'marrage.');
       End;
   Else
     Begin
@@ -1824,7 +1831,7 @@ Begin
         End;
     3 : Drv := 0;
     4 : Begin
-          AWeb := False; ASsh := False; ARdp := False;
+          AWeb := False; ASsh := False; ARdp := False; ADnsS := False;
         End;
   End;
   SyncAll;
@@ -1868,7 +1875,7 @@ Begin
   Normalize;
   Net := NetChanged Or (EHost <> OHost);
   DrvCh := Drv <> ODrv;
-  AutoCh := (AWeb <> OWeb) Or (ASsh <> OSsh) Or (ARdp <> ORdp);
+  AutoCh := (AWeb <> OWeb) Or (ASsh <> OSsh) Or (ARdp <> ORdp) Or (ADnsS <> ODnsS);
   { 1. CONFIG.SYS }
   BuildKeys;
   Cfg := CfgSysPath;
@@ -1913,7 +1920,7 @@ Begin
   Else If DrvCh Then MAddS(#10'Le pilote ' + DrvCode[Drv] + ' sera charg'#130' au prochain d'#130'marrage.'#10);
   If AutoCh And CfgOk Then
   Begin
-    If AWeb Or ASsh Or ARdp Then MAddS(#10'Les serveurs coch'#130's d'#130'marreront avec OS2-Zero (prochain d'#130'marrage).'#10)
+    If AWeb Or ASsh Or ARdp Or ADnsS Then MAddS(#10'Les serveurs coch'#130's d'#130'marreront avec OS2-Zero (prochain d'#130'marrage).'#10)
     Else MAddS(#10'Aucun serveur ne d'#130'marrera plus avec OS2-Zero.'#10);
   End;
   Dummy := MShow('Configuration TCP/IP', MB_OK Or MB_INFORMATION);
@@ -2117,7 +2124,7 @@ Begin
       StatusMsg := '';
       RedrawStatus;
     End
-    Else If ((Id = ID_WEB) Or (Id = ID_SSH) Or (Id = ID_RDP)) And (Code = BN_CLICKED) Then
+    Else If ((Id = ID_WEB) Or (Id = ID_SSH) Or (Id = ID_RDP) Or (Id = ID_DNS)) And (Code = BN_CLICKED) Then
     Begin
       StatusMsg := '';
       RedrawStatus;

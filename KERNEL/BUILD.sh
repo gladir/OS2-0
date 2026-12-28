@@ -639,6 +639,19 @@ echo "== Serveur de jeux (OS2PC : APPS/GAMESRV.PAS, GNP/1, salons, relais, stati
 #   fpc -Mtp -O1 -ogophsrv APPS/GOPHSRV.PAS
 echo "== Serveur Gopher (OS2PC : APPS/GOPHSRV.PAS, RFC 1436, gophermap, recherche, Gopher+)"
 "$W/os2pc" -Q "$ROOT/APPS/GOPHSRV.PAS" "$W/cd/GOPHSRV.EXE"
+# Serveur DNS (dossier Outils reseau) : un seul source, APPS/DNSSRV.PAS (DNS
+# RFC 1034/1035 sur UDP et TCP 53, compression des noms, EDNS0 ; reponses qui font
+# autorite pour les zones du fichier DNSZONE.TXT du repertoire ETC (A, NS, CNAME,
+# SOA fabrique, PTR, MX, TXT, nom generique), zone inverse in-addr.arpa fabriquee
+# d'apres les adresses, noms du fichier HOSTS ; relais avec cache vers les serveurs
+# DNS amont (IP_DNS) ; fenetre de PM : enregistrements, requetes, journal,
+# statistiques ; le serveur n'existe que tant que DNSSRV tourne, ligne
+# RUN=...DNSSRV.EXE /START /MIN de CONFIG.SYS pour l'avoir au demarrage ;
+# DNSSRV /? pour les parametres, DNSSRV /TEST pour les essais sur COM1) ; il se
+# compile aussi avec Free Pascal (essais sous Linux, sans fenetre) :
+#   fpc -Mtp -O1 -odnssrv APPS/DNSSRV.PAS
+echo "== Serveur DNS (OS2PC : APPS/DNSSRV.PAS, RFC 1035, zones, zone inverse, relais et cache)"
+"$W/os2pc" -Q "$ROOT/APPS/DNSSRV.PAS" "$W/cd/DNSSRV.EXE"
 # Outil de migration (dossier Systeme OS2-Zero) : un seul source, APPS/MIGTOOLS.PAS
 # (images de disque RAW, VHD, VDI, VMDK, QCOW2 ; AWS : EBS direct et AMI ; Oracle
 # OCI : Object Storage et image personnalisee ; HTTPS ecrit en Pascal avec

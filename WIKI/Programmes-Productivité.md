@@ -61,6 +61,20 @@ Les cinq programmes partagent la couche d'OS/2 du dossier Science (unité Graph,
 
 Ce travail a corrigé deux défauts d'<b>OS2PC</b>, valables pour tous les programmes : <code>FillChar(X, N, ' ')</code> remplissait avec l'octet de poids faible de l'adresse de la chaîne <code>' '</code> au lieu du code du caractère (les champs vides des fiches de Maximilien CRM contenaient des <code>ÿ</code>) ; <code>With F(I)^ Do</code>, où <code>F</code> est une fonction qui rend un pointeur, n'était pas reconnu et les champs étaient pris pour des variables globales (Acrodoc l'emploie 29 fois). Le <code>FindNext</code> d'Acrodoc (recherche du texte suivant), du même nom que <code>FindNext(SR)</code> de l'unité DOS, est renommé.
 
+<b>Optimisé (demande 331) : registres d'OS2PC (Acrodoc).</b> La directive <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> est active dans tout ACROBAT.PAS (variables locales dans ESI, EDI et EBX) et <code>Register</code> est posé sur 56 petites routines appelées très souvent (<code>WrB</code>, <code>Plot</code>, <code>PutPixel</code>, <code>GetPixel</code>, <code>IMin</code>, <code>IMax</code>, <code>ObjP</code>, <code>PgP</code>, <code>ScrCol</code>, <code>CharW</code>, <code>MXp</code>, <code>MYp</code>, <code>IsWs</code>, <code>HexVal</code>, <code>GetBits</code>, <code>JDClamp</code>...), toutes vérifiées dans le listage <code>-asm</code> (entrée <code>NOM_R</code>). Algorithmes améliorés sans changer un seul point de l'image : le contour des lettres (<code>VGlyph</code>) n'essaie plus que les points du rectangle orienté autour de chaque segment, avec les termes de colonne et de ligne calculés une fois ; le décodeur JPEG lit un bit d'un appel, saute les coefficients et les lignes nuls de la DCT inverse, convertit YCbCr en RGB par tables et échantillonne une ligne entière à la fois ; la réduction et l'affichage d'une image lisent directement leurs points. Nouveau mode <code>ACROBAT /BENCH [fichier.pdf ...]</code> (sans fenêtre, résultats sur COM1) : ouverture, rendu de toutes les pages en pleine largeur, à 200 % et en page entière, recherche, exportation du texte, enregistrements incrémental et complet et relecture, avec le temps et l'empreinte de chaque étape. Mesures dans QEMU (<code>-icount shift=1</code>, temps de l'invité), avant → après :
+
+<table>
+	<tr><th>Document</th><th>Avant</th><th>Après</th><th>Exemples</th></tr>
+	<tr><td>LETTRE.PDF (1 page, 13 objets)</td><td>1 460 ms</td><td>800 ms</td><td>pleine largeur 300 → 160 ms, 200 % 650 → 340 ms</td></tr>
+	<tr><td>Manuel de 28 pages (2 751 objets)</td><td>32 990 ms</td><td>18 570 ms</td><td>56 vues en pleine largeur 13 570 → 7 420 ms</td></tr>
+	<tr><td>Document de 9 pages (517 objets)</td><td>16 550 ms</td><td>9 520 ms</td><td>18 vues en pleine largeur 6 530 → 3 640 ms</td></tr>
+	<tr><td>4 photos JPEG de 1024 × 768</td><td>80 620 ms</td><td>29 520 ms</td><td>ouverture 23 710 → 8 440 ms, 200 % 4 450 → 1 970 ms</td></tr>
+</table>
+
+Toutes les empreintes (images rendues, texte exporté, fichiers enregistrés et relus) sont identiques avant et après. ACROBAT.EXE passe de 904 192 à 763 904 octets.
+
+<b>Corrigé (demande 331).</b> Fichier → Enregistrer sous (réécriture complète compressée) arrêtait Acrodoc (exception 06) : <code>DeflateBuf</code> gardait ses tables <code>Head</code> et <code>Prev</code> (256 Ko) dans la pile, aussi grande que toute la pile d'un programme (256 Ko), et écrasait la fin des variables globales. Les tables sont maintenant prises dans le tas ; l'enregistrement complet et sa relecture ont été essayés sur quatre PDF. C'était un défaut d'Acrodoc, pas d'OS2PC.
+
 ## Bloc-notes (APPS/NOTEPAD.PAS)
 
 
@@ -453,6 +467,23 @@ Les requêtes, formulaires et états sont maintenant enregistrés : dans un <cod
 <b>Corrigé (défauts de l'original trouvés par les essais).</b> Le <code>.MDB</code> perdait les requêtes, formulaires et états ; le <code>.SQL</code> perdait aussi les relations et coupait toute instruction de plus de 250 caractères ; les calculs SQL étaient tronqués à l'entier (10 / 4 donnait 2) ; <code>UPDATE ... SET ... WHERE</code> modifiait toutes les lignes ; <code>WHERE Prix 20</code> (condition incomplète) gardait tout, et <code>DELETE</code> supprimait tout : c'est maintenant une erreur ; DISTINCT et AS étaient ignorés ; DROP TABLE laissait des relations, formulaires et états pointer sur une autre table ; l'export CSV et les états comptaient les enregistrements supprimés ; Ctrl+H était pris pour Retour arrière ; ouvrir un fichier introuvable vidait la base en cours ; une erreur d'E/S arrêtait le programme (« Runtime error 2 »).
 
 Essais dans QEMU : <code>ACCES /TEST</code> réussit ses 90 essais ; ouverture des exemples (au lancement, par Ctrl+O et par un double clic sur BIBLIO.MDB dans le dossier <code>C:\ACCES</code> du bureau) ; chaque type d'objet ; création d'une table (types Monétaire et Oui/Non, valeurs refusées), enregistrement en <code>.MDB</code> puis en <code>.SQL</code>, relecture identique ; menus, Rechercher, Filtre / Tri, À propos, Aide ; Alt+F4 avec la question d'enregistrement. Limites : la vue est dessinée avec la police 8 × 8 (Format → Police le signale) ; une colonne de plus de 26 caractères est coupée à l'écran (Format → Largeur de colonne ou la souris l'élargissent).
+
+<b>Optimisé (demande 331) : registres d'OS2PC.</b> La directive <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> est active dans tout ACCES.PAS (variables locales dans ESI, EDI et EBX) et <code>Register</code> est posé sur 29 petites routines appelées très souvent (<code>WrB</code>, <code>WrW</code>, <code>WrL</code>, <code>Plot</code>, <code>FillSpan</code>, <code>PeekB</code>, <code>SqlIsAlpha</code>, <code>SqlIsDigit</code>, <code>SqlIsAlnum</code>, <code>RowAtY</code>, <code>DesignColumnX</code>, <code>SkCmp</code>...), toutes vérifiées dans le listage <code>-asm</code> (entrée <code>NOM_R</code>). Algorithmes améliorés sans changer les résultats : les tris (ORDER BY, Tri croissant et décroissant, tri d'un résultat de requête) passent par un tri par fusion stable sur des clés préparées une seule fois, au lieu d'un tri à bulles qui convertissait les deux valeurs à chaque comparaison (une colonne qui mêle nombres et textes garde l'algorithme d'origine) ; le moteur SQL garde les jetons d'une condition WHERE ou d'un SET pendant la boucle des enregistrements au lieu de relire le texte à chaque ligne, et compare les noms et les textes en majuscules sans copie ; les lignes horizontales et les lettres sont écrites directement dans l'image. Nouveau mode <code>ACCES /BENCH</code> (sans fenêtre, résultats sur COM1) : CREATE et 2 012 INSERT, 10 SELECT trois fois, UPDATE et DELETE, 7 tris de 2 000 enregistrements, Rechercher et Remplacer, fichiers .MDB, .SQL et .CSV, puis le dessin de chaque vue, avec le temps et l'empreinte de chaque étape. Mesures dans QEMU (<code>-icount shift=1</code>, temps de l'invité), avant → après :
+
+<table>
+	<tr><th>Étape</th><th>Avant</th><th>Après</th></tr>
+	<tr><td>CREATE TABLE et 2 012 INSERT</td><td>580 ms</td><td>470 ms</td></tr>
+	<tr><td>10 SELECT × 3 (WHERE, LIKE, ORDER BY...)</td><td>5 640 ms</td><td>890 ms</td></tr>
+	<tr><td>3 UPDATE et 1 DELETE</td><td>250 ms</td><td>100 ms</td></tr>
+	<tr><td>7 tris de 2 000 enregistrements</td><td>47 200 ms</td><td>160 ms</td></tr>
+	<tr><td>Rechercher (5 + 150) et 2 Remplacer tout</td><td>240 ms</td><td>230 ms</td></tr>
+	<tr><td>Fichiers .MDB, .SQL, .CSV (enregistrer et relire)</td><td>1 070 ms</td><td>960 ms</td></tr>
+	<tr><td>Feuille de données, 60 positions</td><td>5 260 ms</td><td>2 270 ms</td></tr>
+	<tr><td>Formulaire, état, requête, relations, Création, fenêtre Base de données</td><td>5 770 ms</td><td>2 420 ms</td></tr>
+	<tr><td><b>Total</b></td><td><b>66 010 ms</b></td><td><b>7 500 ms</b></td></tr>
+</table>
+
+Les 17 empreintes sont identiques avant et après, et <code>ACCES /TEST</code> donne la même sortie (90 essais, 90 réussis). ACCES.EXE passe de 445 440 à 378 880 octets. Aucun défaut d'OS2PC n'a été trouvé.
 
 <img width="640" height="480" alt="L'objet Accès dans le dossier Productivité" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ACCES_DOSSIER.png" />
 <img width="640" height="480" alt="Accès : fenêtre Base de données de COMMERCE.MDB" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ACCES.png" />

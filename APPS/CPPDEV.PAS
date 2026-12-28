@@ -6418,7 +6418,7 @@ Const
     '    return 0;',
     '}');
 
-  HLP_LINES = 318;
+  HLP_LINES = 321;
   HlpText : Array[1..HLP_LINES] Of String[90] = (
     '@AIDE',
     'C++ Developer - aide',

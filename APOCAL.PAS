@@ -1470,7 +1470,7 @@ Const
   NTune = 4;
   { notes (MIDI ; 0 silence) et durees en croches }
   { Vive le vent (Jingle Bells), en sol : couplet puis refrain }
-  Tune0 : Array[0..127] Of LongInt = (
+  Tune0 : Array[0..103] Of LongInt = (
     62, 2, 71, 2, 69, 2, 67, 2,  62, 6, 62, 1, 62, 1,  62, 2, 71, 2, 69, 2, 67, 2,  64, 8,
     64, 2, 72, 2, 71, 2, 69, 2,  66, 8,  74, 2, 74, 2, 72, 2, 69, 2,  71, 8,
     71, 2, 71, 2, 71, 4,  71, 2, 71, 2, 71, 4,  71, 2, 74, 2, 67, 3, 69, 1,  71, 8,
@@ -1478,7 +1478,7 @@ Const
     -1, 0, 0, 0, 0, 0, 0, 0);
   Tune0B : Array[0..23] Of LongInt = (43, 43, 43, 48, 48, 50, 50, 43, 43, 43, 43, 43, 48, 43, 45, 50, -1, 0, 0, 0, 0, 0, 0, 0);
   { Deck the Halls, en sol }
-  Tune1 : Array[0..159] Of LongInt = (
+  Tune1 : Array[0..143] Of LongInt = (
     74, 3, 72, 1, 71, 2, 69, 2,  67, 2, 69, 2, 71, 2, 67, 2,  69, 1, 71, 1, 72, 1, 69, 1, 71, 3, 69, 1,  67, 2, 66, 2, 67, 4,
     74, 3, 72, 1, 71, 2, 69, 2,  67, 2, 69, 2, 71, 2, 67, 2,  69, 1, 71, 1, 72, 1, 69, 1, 71, 3, 69, 1,  67, 2, 66, 2, 67, 4,
     69, 3, 71, 1, 72, 2, 69, 2,  71, 3, 72, 1, 74, 2, 69, 2,  71, 1, 73, 1, 74, 2, 76, 1, 78, 1, 79, 2,  78, 2, 76, 2, 74, 4,
@@ -1486,7 +1486,7 @@ Const
     -1, 0, 0, 0, 0, 0, 0, 0);
   Tune1B : Array[0..23] Of LongInt = (43, 43, 50, 43, 43, 43, 50, 43, 50, 50, 45, 50, 43, 43, 48, 43, -1, 0, 0, 0, 0, 0, 0, 0);
   { We Wish You a Merry Christmas, en sol (3/4) }
-  Tune2 : Array[0..143] Of LongInt = (
+  Tune2 : Array[0..113] Of LongInt = (
     0, 4, 62, 2,
     67, 2, 67, 1, 69, 1, 67, 1, 66, 1,  64, 2, 64, 2, 64, 2,  69, 2, 69, 1, 71, 1, 69, 1, 67, 1,  66, 2, 62, 2, 62, 2,
     71, 2, 71, 1, 72, 1, 71, 1, 69, 1,  67, 2, 64, 2, 62, 1, 62, 1,  64, 2, 69, 2, 66, 2,  67, 4, 62, 2,
@@ -1495,7 +1495,7 @@ Const
     -1, 0, 0, 0);
   Tune2B : Array[0..23] Of LongInt = (43, 43, 48, 45, 50, 52, 48, 50, 43, 43, 50, 43, 50, 43, 48, 50, 43, -1, 0, 0, 0, 0, 0, 0);
   { Mon beau sapin (O Tannenbaum), en sol (3/4) }
-  Tune3 : Array[0..143] Of LongInt = (
+  Tune3 : Array[0..125] Of LongInt = (
     0, 4, 62, 2,
     67, 1, 67, 1, 67, 3, 69, 1,  71, 1, 71, 1, 71, 3, 71, 1,  69, 1, 71, 1, 72, 2, 66, 2,  69, 2, 67, 2, 62, 2,
     67, 1, 67, 1, 67, 3, 69, 1,  71, 1, 71, 1, 71, 3, 71, 1,  69, 1, 71, 1, 72, 2, 66, 2,  69, 2, 67, 2, 74, 2,
@@ -1513,14 +1513,17 @@ Var
   KkT, SnT, HhT, NzSeed, NzPrev, DrumBar : LongInt;
   MusicWant : LongInt;                         { air voulu (-1 : aucun) }
 
+{ chaque air fait un nombre entier de mesures : les tableaux ont exactement
+  la taille des notes (avant, le reste rempli de zeros ajoutait un silence
+  de 8 a 15 croches a chaque reprise et decalait la mesure) }
 Function TuneVal(T, I : LongInt) : LongInt;
 Begin
   TuneVal := -1;
   Case T Of
-    0 : If I <= 127 Then TuneVal := Tune0[I];
-    1 : If I <= 159 Then TuneVal := Tune1[I];
-    2 : If I <= 143 Then TuneVal := Tune2[I];
-    3 : If I <= 143 Then TuneVal := Tune3[I];
+    0 : If I <= 103 Then TuneVal := Tune0[I];
+    1 : If I <= 143 Then TuneVal := Tune1[I];
+    2 : If I <= 113 Then TuneVal := Tune2[I];
+    3 : If I <= 125 Then TuneVal := Tune3[I];
   End;
 End;
 

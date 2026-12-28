@@ -150,8 +150,10 @@
   7. Limites connues
   ------------------------------------------------------------
   Pas de ramasse-miettes ; pas de reflexion (seulement GetType(),
-  typeof, Name, FullName) ; pas de async/await ni de fils ; dynamic,
-  unsafe/pointeurs, stackalloc et types anonymes ne sont pas pris en
+  typeof, Name, FullName) ; pas de fils ; async/await et les types
+  anonymes sont pris en charge depuis la demande 332 (voir 12) ;
+  dynamic (sauf membres d'un DynamicObject, voir 12),
+  unsafe/pointeurs et stackalloc ne sont pas pris en
   charge ; la culture est l'invariante (point decimal) ; decimal est
   calcule en double.
   Les iterateurs (yield return) sont des coroutines : chacun a sa
@@ -345,6 +347,75 @@
   meme processus, Response.Redirect, pages d'erreur d'ASP.NET
   (customErrors). Voir ASPNET.PAS, le gestionnaire CGI qui compile le
   site au besoin et lance ce programme.
+  ------------------------------------------------------------
+  12. async/await, types anonymes et ASP.NET Core
+      (demande 332 : compiler CRM-DarkSlateBlue sous Vitrine Studio)
+  ------------------------------------------------------------
+  Langage :
+    - await e : e.GetAwaiter().GetResult() ; une methode, une lambda
+      ou une fonction locale async s'execute d'un trait (sans fil) et
+      rend une tache terminee (Task, Task<T>, ValueTask, ValueTask<T>,
+      exception rangee dans la tache) ; await using, await foreach ;
+      Main peut rendre Task ou Task<int> (__AsyncMain) ;
+    - types anonymes : new { a = 1, b } donne une classe generique
+      __AnonK<T..> (proprietes en lecture seule, Equals, GetHashCode,
+      ToString comme C#) creee a la fin de l'analyse (AnonSynth) ;
+      avec le module A, elles realisent __IAnonymous (__Names,
+      __Values) que RouteValueDictionary lit ;
+    - membres dynamiques : x.Nom sur une sous-classe de
+      System.Dynamic.DynamicObject (ViewBag) appelle __DynGet /
+      __DynSet (RK_DYN) ;
+    - DbSet<T> automatique : une propriete auto DbSet<T> d'une classe
+      derivee de DbContext recoit Set<T>() (EF Core le fait par
+      reflexion) ;
+    - classe partielle sur deux fichiers : chaque membre garde les
+      using de son fichier (BuildTargetModel d'un .Designer.cs) ;
+    - base[cle] : indexeur de la classe de base, appel non virtuel ;
+    - methode generique virtuelle : appel direct (pas de table) ;
+    - argument d'un type en erreur : l'erreur reelle (CS0103) plutot
+      qu'un CS1503 trompeur.
+  Modules de plus (meme principe que la partie 9, ajoutes dans
+  l'ordre X, D, W, T, K, E, A) :
+    - T : System.Threading.Tasks complet (Task<T>, ValueTask,
+      TaskCompletionSource, CancellationToken) ; declencheurs : Task,
+      async, await, CancellationToken, IAsyncDisposable ;
+    - K : System.ComponentModel.DataAnnotations (Required,
+      StringLength, Range, EmailAddress, Compare, Display, Key...,
+      Validator, IValidatableObject) et .Schema (Table, Column,
+      ForeignKey, NotMapped...) ;
+    - E : Microsoft.Extensions (DependencyInjection : instances et
+      fabriques ; Logging sur la console ; Configuration avec lecture
+      d'appsettings.json et appsettings.<env>.json ; Options ;
+      Hosting), Entity Framework Core EN MEMOIRE (DbContext, DbSet,
+      SaveChanges, Find avec HasKey, Include, requetes async,
+      ModelBuilder, migrations et ModelSnapshot qui se compilent),
+      System.Reflection minimal (Assembly.GetExecutingAssembly),
+      DateTimeOffset, IQueryable, IAsyncEnumerable ;
+    - A : ASP.NET Core (WebApplication, Http, Routing, Mvc :
+      Controller, resultats d'action, ViewBag, TempData, ModelState,
+      UrlHelper ; Razor Pages : PageModel ; Identity : UserManager,
+      SignInManager, PasswordHasher SHA-256 sale, jetons ;
+      Authentication, Authorization, WebUtilities),
+      System.Text.Encodings.Web, System.Security.Claims,
+      System.Dynamic. A entraine E, E entraine T, A entraine X.
+  Declencheurs (texte d'un source) : K 'System.ComponentModel.
+  DataAnnotations' ; E 'Microsoft.Extensions', 'Microsoft.
+  EntityFrameworkCore', 'Assembly.Get', 'DateTimeOffset',
+  'IServiceProvider', 'IQueryable', 'IAsyncEnumerable' ; A
+  'Microsoft.AspNetCore', 'WebApplication', 'System.Text.Encodings.
+  Web', 'System.Security.Claims'. Avec A, les using implicites du SDK
+  Web (Microsoft.AspNetCore.Builder, .Http, .Hosting, .Routing,
+  Microsoft.Extensions.*, System.Net.Http.Json) s'ajoutent a ceux de
+  ImplicitUsings.
+  Limites : WebApplication.Run decrit la configuration (services,
+  pipeline, routes) puis indique que le serveur Kestrel n'est pas
+  disponible sous OS2-Zero (employer WEBSRV.EXE) ; les vues .cshtml
+  ne sont pas compilees ; EF Core garde les donnees en memoire (rien
+  n'est ecrit dans app.db) ; l'injection de dependances ne construit
+  pas un type par reflexion (instances et fabriques seulement) ;
+  async est synchrone ; les methodes generiques virtuelles ne sont
+  pas redefinissables dynamiquement ; dynamic ne vaut que pour
+  DynamicObject.
   ============================================================ *)
 
 Program CSC;
@@ -2769,7 +2840,8 @@ Var L, P, H, Tl : PNode;
 Begin
   L := MkNode(NK_LAMBDA);
   If IsKw(KW_STATIC) Then Begin L^.Op := 1; Adv; End;
-  If IsIdN(N_ASYNC) And (IsIdAt(1) Or IsOpAt(1, OP_LPAR)) Then Adv;
+  If IsIdN(N_ASYNC) And (IsIdAt(1) Or IsOpAt(1, OP_LPAR)) Then Begin L^.F := L^.F Or MF_ASYNC; Adv; End;
+  If IsKw(KW_STATIC) Then Begin L^.Op := 1; Adv; End;
   If IsId Then
   Begin
     P := MkNode(NK_PARAM);
@@ -2882,6 +2954,81 @@ Begin
   ParseArrayInit := R;
 End;
 
+{ ---------------- types anonymes (demande 332) ----------------
+  new (: a = e1, b, x.c :) : comme le compilateur de Microsoft, Zero C#
+  en fait une classe generique par forme (suite des noms des membres) :
+    __AnonN<T0, T1, T2> : proprietes a, b, c en lecture seule,
+    constructeur, ToString "(: a = ..., b = ... :)", Equals, GetHashCode ;
+    __AnonFN.New<T0, T1, T2>(e1, b, x.c) : fabrique dont l'inference des
+    types generiques donne les types des membres.
+  Un membre sans nom prend celui de l'identificateur ou du dernier membre
+  accede (initialiseur par projection). Les classes sont ecrites en C# et
+  analysees a la fin du fichier qui emploie la forme pour la premiere fois
+  (AnonSynth, appelee par ParseUnit). }
+Const
+  MAXANON = 512;
+Var
+  AnonShape : Array[1..MAXANON] Of PStr;   { noms separes par des virgules }
+  AnonIface : Boolean;   { module A charge : __IAnonymous (noms et valeurs) }
+  AnonCnt, AnonDone : LongInt;
+
+Function AnonFind(Const S : String) : LongInt;
+Var I : LongInt;
+Begin
+  For I := 1 To AnonCnt Do
+    If AnonShape[I]^ = S Then Begin AnonFind := I; Exit; End;
+  If AnonCnt >= MAXANON Then Begin AnonFind := AnonCnt; Exit; End;
+  Inc(AnonCnt);
+  New(AnonShape[AnonCnt]);
+  AnonShape[AnonCnt]^ := S;
+  AnonFind := AnonCnt;
+End;
+
+Function ParseAnonNew(Ln, Cl : LongInt) : PNode;
+Var R, M, H, Tl, A, E : PNode; S : String; Nm, K : LongInt;
+Begin
+  Expect(OP_LBRACE);
+  H := Nil; Tl := Nil; S := '';
+  While Not IsOp(OP_RBRACE) And (Toks^[TP].K <> TK_EOF) Do
+  Begin
+    If IsId And IsOpAt(1, OP_ASSIGN) Then
+    Begin
+      Nm := Toks^[TP].V;
+      Adv; Adv;
+      E := ParseExpr;
+    End
+    Else
+    Begin
+      E := ParseExpr;
+      Nm := 0;
+      If (E <> Nil) And ((E^.K = NK_NAME) Or (E^.K = NK_MEMBER)) Then Nm := E^.N
+      Else If PQuiet > 0 Then PFailed := True
+      Else If E <> Nil Then
+        ErrorAt(E^.Ln, E^.Cl, 746, 'D' + #130 + 'clarateur de membre de type anonyme non valide : un membre doit ' +
+          #136 + 'tre une affectation, un nom simple ou un acc' + #138 + 's ' + #133 + ' un membre');
+    End;
+    If Nm <> 0 Then
+    Begin
+      If Length(S) + Length(NameOf(Nm)) < 250 Then
+      Begin
+        If S <> '' Then S := S + ',';
+        S := S + NameOf(Nm);
+      End;
+      A := NewNode(NK_ARG, E^.Ln, E^.Cl);
+      A^.A := E;
+      ListAdd(H, Tl, A);
+    End;
+    If IsOp(OP_COMMA) Then Adv Else Break;
+  End;
+  Expect(OP_RBRACE);
+  K := AnonFind(S);
+  { __AnonFK.New(args) }
+  R := NewNode(NK_NAME, Ln, Cl); R^.N := NameId('__AnonF' + IStr(K));
+  M := NewNode(NK_MEMBER, Ln, Cl); M^.A := R; M^.N := NameId('New');
+  R := NewNode(NK_CALL, Ln, Cl); R^.A := M; R^.L := H;
+  ParseAnonNew := R;
+End;
+
 Function ParseNew : PNode;
 Var R, T, H, Tl, E : PNode; Ln, Cl, Rank : LongInt;
 Begin
@@ -2912,10 +3059,8 @@ Begin
   End;
   If IsOp(OP_LBRACE) Then
   Begin
-    R := NewNode(NK_NEW, Ln, Cl);
-    R^.Op := 1;  { type anonyme }
-    R^.B := ParseInitializer;
-    ParseNew := R;
+    { type anonyme (demande 332) : voir ParseAnonNew }
+    ParseNew := ParseAnonNew(Ln, Cl);
     Exit;
   End;
   T := ParseTypeBase(False);
@@ -3090,6 +3235,28 @@ Begin
   If Ok Then TryGenericArgs := True Else TP := Save;
 End;
 
+{ await e (demande 332) : l'operande commence-t-il ici + 1 ? }
+Function AwaitAhead : Boolean;
+Var K, V : LongInt;
+Begin
+  K := TKind(1); V := TVal(1);
+  AwaitAhead := (K = TK_ID) Or (K In [TK_STR, TK_IBEG, TK_INT, TK_REAL, TK_CHR]) Or
+    ((K = TK_OP) And ((V = OP_LPAR) Or (V = OP_NOT) Or (V = OP_LBRACK))) Or
+    ((K = TK_KW) And ((V = KW_THIS) Or (V = KW_BASE) Or (V = KW_NEW) Or (V = KW_DEFAULT) Or
+     (V = KW_TYPEOF) Or (V = KW_NULL) Or (V = KW_CHECKED) Or IsPredefKw(V)));
+End;
+
+{ await e -> e.GetAwaiter().GetResult() : modele "awaitable" de C# }
+Function AwaitNode(E : PNode; Ln, Cl : LongInt) : PNode;
+Var M, C : PNode;
+Begin
+  M := NewNode(NK_MEMBER, Ln, Cl); M^.A := E; M^.N := NameId('GetAwaiter');
+  C := NewNode(NK_CALL, Ln, Cl); C^.A := M;
+  M := NewNode(NK_MEMBER, Ln, Cl); M^.A := C; M^.N := NameId('GetResult');
+  C := NewNode(NK_CALL, Ln, Cl); C^.A := M;
+  AwaitNode := C;
+End;
+
 Function ParsePrimary : PNode;
 Var R, E, T, Args, Tn, Tl2 : PNode; K, V, Ln, Cl, Save, Nm : LongInt; Ok : Boolean;
 Begin
@@ -3117,9 +3284,15 @@ Begin
     TK_ID :
       Begin
         If LambdaAhead Then Begin ParsePrimary := ParseLambda; Exit; End;
-        If (V = N_ASYNC) And (IsIdAt(1) Or IsOpAt(1, OP_LPAR)) And LambdaAhead Then
+        If (V = N_ASYNC) And (IsIdAt(1) Or IsOpAt(1, OP_LPAR) Or IsKwAt(1, KW_STATIC)) Then
         Begin
-          ParsePrimary := ParseLambda; Exit;
+          { async x => ..., async (a, b) => ... }
+          Save := TP;
+          Adv;
+          If IsKw(KW_STATIC) Then Adv;
+          Ok := LambdaAhead;
+          TP := Save;
+          If Ok Then Begin ParsePrimary := ParseLambda; Exit; End;
         End;
         If (V = N_NAMEOF) And IsOpAt(1, OP_LPAR) Then
         Begin
@@ -3128,11 +3301,13 @@ Begin
           R^.A := ParseExpr;
           Expect(OP_RPAR);
         End
-        Else If (V = N_AWAIT) And (IsIdAt(1) Or IsKwAt(1, KW_THIS) Or IsOpAt(1, OP_LPAR)) Then
+        Else If (V = N_AWAIT) And AwaitAhead Then
         Begin
-          PErr(9003, 'await n''est pas pris en charge par Zero C#');
+          { await e : e.GetAwaiter().GetResult() (demande 332 ; les taches
+            de Zero C# sont terminees quand elles sont rendues : voir
+            async plus bas, Partie 8) }
           Adv;
-          R := ParseUnary;
+          R := AwaitNode(ParseUnary, Ln, Cl);
         End
         Else If (V = N_GLOBAL) And IsOpAt(1, OP_DCOLON) Then
         Begin
@@ -4218,7 +4393,7 @@ Begin
 End;
 
 Function ParseStatement : PNode;
-Var R, T, E, Tl, C : PNode; Ln, Cl, V, Save : LongInt;
+Var R, T, E, Tl, C : PNode; Ln, Cl, V, Save, AsyncF : LongInt;
 Begin
   Ln := CurLn; Cl := CurCl;
   If Toks^[TP].K = TK_EOF Then
@@ -4464,13 +4639,18 @@ Begin
         Begin
           { fonction locale static }
           Save := TP;
-          While IsKw(KW_STATIC) Or IsKw(KW_EXTERN) Or IsKw(KW_UNSAFE) Or IsIdN(N_ASYNC) Do Adv;
+          AsyncF := 0;
+          While IsKw(KW_STATIC) Or IsKw(KW_EXTERN) Or IsKw(KW_UNSAFE) Or IsIdN(N_ASYNC) Do
+          Begin
+            If IsIdN(N_ASYNC) Then AsyncF := MF_ASYNC;
+            Adv;
+          End;
           T := TryLocalDeclType;
           If (T <> Nil) And IsOpAt(1, OP_LPAR) Or ((T <> Nil) And IsOpAt(1, OP_LT)) Then
           Begin
             V := ExpectId;
             R := MkNode(NK_LOCALFUNC);
-            R^.A := ParseMethodRest(T, V, MF_STATIC, Ln, Cl);
+            R^.A := ParseMethodRest(T, V, MF_STATIC Or AsyncF, Ln, Cl);
             ParseStatement := R; Exit;
           End;
           TP := Save;
@@ -4489,8 +4669,25 @@ Begin
     Expect(OP_SEMI);
     ParseStatement := R; Exit;
   End;
+  { await using / await foreach : sans fils, comme using et foreach ;
+    await e; : instruction expression (pas une declaration "await x") }
+  If IsIdN(N_AWAIT) And (IsKwAt(1, KW_USING) Or IsKwAt(1, KW_FOREACH)) Then
+  Begin
+    Adv;
+    ParseStatement := ParseStatement;
+    Exit;
+  End;
+  If IsIdN(N_AWAIT) And AwaitAhead And Not IsOpAt(2, OP_ASSIGN) Then
+  Begin
+    R := MkNode(NK_EXPRST);
+    R^.A := ParseExpr;
+    Expect(OP_SEMI);
+    ParseStatement := R;
+    Exit;
+  End;
   { async T f() / ref locaux }
-  If IsIdN(N_ASYNC) And (IsIdAt(1) Or (TKind(1) = TK_KW)) Then Adv;
+  AsyncF := 0;
+  If IsIdN(N_ASYNC) And (IsIdAt(1) Or (TKind(1) = TK_KW)) Then Begin AsyncF := MF_ASYNC; Adv; End;
   If IsKw(KW_REF) And Not IsOpAt(1, OP_LPAR) Then Adv;
   { declaration locale, fonction locale ou deconstruction var (a, b) = ... }
   If IsIdN(N_VAR) And IsOpAt(1, OP_LPAR) Then
@@ -4524,7 +4721,7 @@ Begin
     Begin
       V := ExpectId;
       R := MkNode(NK_LOCALFUNC);
-      R^.A := ParseMethodRest(T, V, 0, Ln, Cl);
+      R^.A := ParseMethodRest(T, V, AsyncF, Ln, Cl);
       ParseStatement := R; Exit;
     End;
     R := ParseDeclarators(T, 0);
@@ -5352,6 +5549,120 @@ Begin
   ParseNamespaceBody := R;
 End;
 
+{ classes des types anonymes apparus dans ce fichier (voir ParseAnonNew) :
+  texte C# decoupe en jetons a la suite du tableau, analyse comme des
+  declarations du niveau du fichier, ajoutees a l'unite R }
+Procedure AnonSynth(R : PNode);
+Var B, SaveBuf : TBuf; K, I, N, SaveTP, Start : LongInt; Nm : Array[0..63] Of String;
+    S, TP_, Cls, Ar : String; M, Tl : PNode;
+
+  Procedure W(Const X : String);
+  Begin
+    BufStr(B, X); BufB(B, 10);
+  End;
+
+Begin
+  If AnonDone >= AnonCnt Then Exit;
+  BufInit(B);
+  For K := AnonDone + 1 To AnonCnt Do
+  Begin
+    S := AnonShape[K]^;
+    N := 0;
+    While (S <> '') And (N < 64) Do
+    Begin
+      I := Pos(',', S);
+      If I = 0 Then I := Length(S) + 1;
+      Nm[N] := Copy(S, 1, I - 1);
+      Inc(N);
+      Delete(S, 1, I);
+    End;
+    Cls := '__Anon' + IStr(K);
+    TP_ := '';
+    For I := 0 To N - 1 Do
+    Begin
+      If I > 0 Then TP_ := TP_ + ', ';
+      TP_ := TP_ + 'T' + IStr(I);
+    End;
+    If N > 0 Then Ar := '<' + TP_ + '>' Else Ar := '';
+    { chaque morceau est ecrit a part : une chaine courte fait 255
+      caracteres au plus (formes de 16 membres) }
+    W('public sealed class ' + Cls); W(Ar);
+    { ASP.NET (module A) : RouteValueDictionary lit les membres sans reflexion }
+    If AnonIface Then W(' : System.Runtime.CompilerServices.__IAnonymous');
+    W('{');
+    For I := 0 To N - 1 Do W('public T' + IStr(I) + ' ' + Nm[I] + ' { get; }');
+    If AnonIface Then
+    Begin
+      W('public string[] __Names() { return new string[] {');
+      For I := 0 To N - 1 Do Begin If I > 0 Then W(','); W('"' + Nm[I] + '"'); End;
+      W('}; }');
+      W('public object[] __Values() { return new object[] {');
+      For I := 0 To N - 1 Do Begin If I > 0 Then W(','); W('(object)this.' + Nm[I]); End;
+      W('}; }');
+    End;
+    W('public ' + Cls + '(');
+    For I := 0 To N - 1 Do
+    Begin
+      If I > 0 Then W(',');
+      W('T' + IStr(I) + ' __p' + IStr(I));
+    End;
+    W(') {');
+    For I := 0 To N - 1 Do W('this.' + Nm[I] + ' = __p' + IStr(I) + ';');
+    W('}');
+    W('public override string ToString() { System.Text.StringBuilder sb = new System.Text.StringBuilder(); sb.Append("{");');
+    For I := 0 To N - 1 Do
+    Begin
+      If I > 0 Then W('sb.Append(",");');
+      W('sb.Append(" ' + Nm[I] + ' = "); sb.Append((object)this.' + Nm[I] + ');');
+    End;
+    W('sb.Append(" }"); return sb.ToString(); }');
+    W('public override bool Equals(object obj) { ' + Cls); W(Ar); W(' o = obj as ' + Cls); W(Ar); W('; return (object)o != null');
+    For I := 0 To N - 1 Do W(' && __Rt.Eq(this.' + Nm[I] + ', o.' + Nm[I] + ')');
+    W('; }');
+    W('public override int GetHashCode() { int h = ' + IStr(K) + ';');
+    For I := 0 To N - 1 Do W('h = h * 31 + __Rt.Hash(this.' + Nm[I] + ');');
+    W('return h; } }');
+    W('public static class __AnonF' + IStr(K) + ' { public static ' + Cls); W(Ar); W(' New'); W(Ar); W('(');
+    For I := 0 To N - 1 Do
+    Begin
+      If I > 0 Then W(',');
+      W('T' + IStr(I) + ' __p' + IStr(I));
+    End;
+    W(') { return new ' + Cls); W(Ar); W('(');
+    For I := 0 To N - 1 Do
+    Begin
+      If I > 0 Then W(', ');
+      W('__p' + IStr(I));
+    End;
+    W('); } }');
+  End;
+  AnonDone := AnonCnt;
+  SaveBuf := LxBuf;
+  LxBuf := B;
+  Start := TokCnt;
+  LxPos := 0; LxLn := 1; LxLS := 0; LxLineStart := False; LxSpace := True;
+  While LxPos < LxBuf.Len Do
+  Begin
+    I := LxCh(0);
+    If (I = 10) Or (I = 32) Then Begin Inc(LxPos); LxSpace := True; Continue; End;
+    LexToken;
+  End;
+  TokAdd(TK_EOF, 0, R^.Ln, R^.Cl);
+  For I := Start To TokCnt - 1 Do Begin Toks^[I].Ln := R^.Ln; Toks^[I].Cl := R^.Cl; End;
+  LxBuf := SaveBuf;
+  SaveTP := TP;
+  TP := Start;
+  Tl := R^.L;
+  If Tl <> Nil Then While Tl^.Nx <> Nil Do Tl := Tl^.Nx;
+  While Toks^[TP].K <> TK_EOF Do
+  Begin
+    M := ParseMember(0, 0, True);
+    If M <> Nil Then ListAdd(R^.L, Tl, M);
+  End;
+  TP := SaveTP;
+  FreeMem(B.P, B.Cap);
+End;
+
 { fichier entier (a partir du jeton TP) }
 Function ParseUnit(FileNo : LongInt) : PNode;
 Var R : PNode;
@@ -5362,6 +5673,7 @@ Begin
   ParseNamespaceBody(R, True);
   If PFileHasStmts Then R^.Op := 1;
   Adv;  { EOF du fichier }
+  AnonSynth(R);
   ParseUnit := R;
 End;
 
@@ -5481,6 +5793,9 @@ Var
   TValueType, TEnumBase, TArrayBase, TDelegate, TException, TGlobal, TRt,
   TType_, TNullableDef, TIEnumDef, TIEnumtorDef, TListDef, TIDisposable,
   TFuncDefs, TActionDefs, TSZArrEnum, TValueTupleDefs, TMath : LongInt;
+  TTask, TTaskDef, TVTask, TVTaskDef : LongInt;   { async (demande 332) }
+  TDynObj : LongInt;   { System.Dynamic.DynamicObject (module A), 0 sinon }
+  TDbSetDef, TDbContext : LongInt;   { Entity Framework (module E) : 0 a chercher, -1 absent }
   NsList : PLongArr;
   NsCnt, NsCap : LongInt;
   GlobalDecl : PNode;
@@ -5490,6 +5805,7 @@ Var
   TopStmtFile : LongInt;
   CtxRoot : Array[0..MAX_FILES] Of PCtx;
   ImplicitUsings : PNode;
+  LibWeb : Boolean;        { module A charge : usings implicites du SDK Web (demande 332) }
 
 Function TypeNew(Kind : LongInt) : LongInt;
 Var P : PType;
@@ -6039,6 +6355,18 @@ Begin
      (Ty^[Old]^.Decl^.F And MF_PARTIAL <> 0) Then
   Begin
     L := Ty^[Old]^.Decl;
+    { chaque membre garde le contexte (using) de son propre fichier : les
+      types de BuildTargetModel(ModelBuilder) du .Designer.cs ne sont pas
+      cherches avec les using de l'autre partie (demande 332) }
+    If Ctx <> Ty^[Old]^.Ctx Then
+    Begin
+      A := D^.L;
+      While A <> Nil Do
+      Begin
+        If (A^.K <> NK_TYPEDECL) And (A^.X = Nil) Then A^.X := Ctx;
+        A := A^.Nx;
+      End;
+    End;
     If L^.L = Nil Then L^.L := D^.L
     Else
     Begin
@@ -6179,6 +6507,7 @@ End;
 Procedure EnsureType(T, Level : LongInt); Forward;
 Function SameSig(A, B : PMember) : Boolean; Forward;
 Function ResolveType(N : PNode; Ctx : PCtx; Env : PTEnv) : LongInt; Forward;
+Function IsSubclass(T, B : LongInt) : Boolean; Forward;
 
 { type imbrique Name dans T (ou ses bases) }
 Function FindNested(T, Name, Arity : LongInt) : LongInt;
@@ -6724,6 +7053,25 @@ Begin
     F^.Ty := P^.Ty; F^.Flags := P^.Flags And MF_STATIC; F^.Init := D^.C; F^.Ctx := Ctx;
     F^.Decl := D;
     If D^.B = Nil Then F^.Flags := F^.Flags Or MF_READONLY;
+    { propriete automatique DbSet<X> d'un DbContext : Entity Framework la
+      remplit par reflexion ; Zero C# lui donne l'initialiseur Set<X>()
+      (demande 332) }
+    If (D^.C = Nil) And (P^.Flags And MF_STATIC = 0) And (D^.T <> Nil) And (D^.T^.L <> Nil) Then
+    Begin
+      If TDbSetDef = 0 Then
+      Begin
+        TDbSetDef := LibType('Microsoft.EntityFrameworkCore', 'DbSet', 1);
+        TDbContext := LibType('Microsoft.EntityFrameworkCore', 'DbContext', 0);
+        If (TDbSetDef <= 0) Or (TDbContext <= 0) Then TDbSetDef := -1;
+      End;
+      If (TDbSetDef > 0) And IsGenInst(P^.Ty, TDbSetDef) And (T <> TDbContext) And IsSubclass(T, TDbContext) Then
+      Begin
+        F^.Init := NewNode(NK_CALL, D^.Ln, D^.Cl);
+        F^.Init^.A := NewNode(NK_NAME, D^.Ln, D^.Cl);
+        F^.Init^.A^.N := NameId('Set');
+        F^.Init^.A^.L := D^.T^.L;
+      End;
+    End;
     AddMember(T, F);
     P^.Field := F;
     P^.AutoProp := True;
@@ -6800,7 +7148,7 @@ Begin
   While D <> Nil Do
   Begin
     C := Ctx;
-    If (T = TGlobal) And (D^.X <> Nil) Then C := PCtx(D^.X);
+    If ((T = TGlobal) Or (D^.K <> NK_TYPEDECL)) And (D^.X <> Nil) Then C := PCtx(D^.X);
     Case D^.K Of
       NK_FIELD :
         Begin
@@ -7776,6 +8124,9 @@ Var
   CurIterTy : LongInt;
   InferRet : Boolean;        { essai : deduire le type de retour d'une lambda }
   InferRetTy : LongInt;
+  CurAsync : LongInt;        { methode async : 0 non, 1 void, 2 Task<T>, 3 Task,
+                               4 ValueTask<T>, 5 ValueTask (demande 332) }
+  CurAsyncT : LongInt;       { async 2 et 4 : le T de Task<T> }
   TryLvl : LongInt;          { profondeur des try englobants }
   TryOfs : Array[0..63] Of LongInt;
   TryFin : Array[0..63] Of LongInt;   { etiquette du finally (0 : aucun) }
@@ -9122,6 +9473,7 @@ Const
   RK_NONE = 0; RK_VALUE = 1; RK_LOCAL = 2; RK_FIELD = 3; RK_PROP = 4;
   RK_MGROUP = 5; RK_TYPE = 6; RK_NS = 7; RK_ELEM = 8; RK_CONST = 9;
   RK_EVENT = 10; RK_ADDR = 11; RK_ELEMM = 12;
+  RK_DYN = 13;   { membre dynamique d'un DynamicObject (ViewBag.X) }
   MAXARGS = 64;
 
 Type
@@ -9164,6 +9516,7 @@ Procedure LoadRes(Var R : TRes); Forward;
 Procedure GenLambdaTo(N : PNode; DT : LongInt); Forward;
 Function LambdaCompatible(N : PNode; DT : LongInt) : Boolean; Forward;
 Function LambdaRetType(N : PNode; DT : LongInt) : LongInt; Forward;
+Function AsyncLambdaType(T : LongInt) : LongInt; Forward;
 Function DelegateInvoke(DT : LongInt) : PMember; Forward;
 Procedure GenMGroupTo(Var R : TRes; DT : LongInt; N : PNode); Forward;
 Function MGroupCompatible(Var R : TRes; DT : LongInt) : PMember; Forward;
@@ -9271,6 +9624,26 @@ Begin
   If TRt > 0 Then M := FindMethod(TRt, NameId(Nm), -1);
   If M = Nil Then Fatal('Bibliotheque : __Rt.' + Nm + ' introuvable');
   FindRtMethod := M;
+End;
+
+{ aides des methodes async (demande 332) : membres internes de Task }
+Function FindTaskMethod(Const Nm : String) : PMember;
+Var M : PMember;
+Begin
+  M := Nil;
+  If TTask > 0 Then M := FindMethod(TTask, NameId(Nm), -1);
+  If M = Nil Then Fatal('Bibliotheque : Task.' + Nm + ' introuvable');
+  FindTaskMethod := M;
+End;
+
+{ DynamicObject.__DynGet / __DynSet (module A) }
+Function FindDynMethod(Const Nm : String) : PMember;
+Var M : PMember;
+Begin
+  M := Nil;
+  If TDynObj > 0 Then M := FindMethod(TDynObj, NameId(Nm), -1);
+  If M = Nil Then Fatal('Bibliotheque : DynamicObject.' + Nm + ' introuvable');
+  FindDynMethod := M;
 End;
 
 Function TypeOfName(Const Ns, Nm : String) : LongInt;
@@ -9576,6 +9949,32 @@ Begin
   R.K := RK_VALUE; R.Ty := TError;
 End;
 
+{ regle "Color Color" de C# : dans Nom.Membre, Nom est a la fois un
+  membre (champ, propriete) et le type de ce membre ; si Membre est
+  statique (DateTime.Now dans une classe qui a une propriete DateTime
+  DateTime), Nom designe le type. Rend le type, sinon 0 (demande 332) }
+Function ColorColorType(N : PNode) : LongInt;
+Var D : LongInt; S2 : TRes; M : PMember;
+Begin
+  ColorColorType := 0;
+  Inc(Suppress);
+  D := NameAsType(N^.A);
+  Dec(Suppress);
+  If D <= 0 Then Exit;
+  If FindNested(D, N^.N, ListLen(N^.L)) <= 0 Then
+  Begin
+    M := FindMember(D, N^.N);
+    If (M = Nil) Or (M^.Kind In [MK_METHOD, MK_CTOR]) Then M := FindMethod(D, N^.N, -1);
+    If M = Nil Then Exit;
+    If (M^.Kind <> MK_CONST) And (M^.Flags And MF_STATIC = 0) Then Exit;
+  End;
+  FillChar(S2, SizeOf(S2), 0);
+  Inc(Suppress); Inc(NoEmit);
+  ResolveExpr(N^.A, S2, 0);
+  Dec(NoEmit); Dec(Suppress);
+  If (S2.K <> RK_TYPE) And (S2.Ty = D) Then ColorColorType := D;
+End;
+
 Procedure ResolveMember(N : PNode; Var R : TRes);
 Var S : TRes; M : PMember; T, NsN, K : LongInt; Tn : PNode; Lb : LongInt;
 Begin
@@ -9590,7 +9989,13 @@ Begin
     Else
     Begin
       NsN := DottedName(N^.A);
-      ResolveExpr(N^.A, S, 0);
+      K := 0;
+      If (N^.A^.K = NK_NAME) And (N^.A^.L = Nil) Then K := ColorColorType(N);
+      If K > 0 Then
+      Begin
+        S.K := RK_TYPE; S.Ty := K;
+      End
+      Else ResolveExpr(N^.A, S, 0);
       If S.K = RK_NS Then
       Begin
         NsN := NsCombine(S.Ns, N^.N);
@@ -9729,6 +10134,13 @@ Begin
       R.RKind := 0;
       Exit;
     End;
+    If (M = Nil) And (TDynObj > 0) And IsSubclass(T, TDynObj) Then
+    Begin
+      { membre dynamique (demande 332) : ViewBag.Clients, lu par
+        DynamicObject.TryGetMember et ecrit par TrySetMember }
+      R.K := RK_DYN; R.Name := N^.N; R.Ty := TObject;
+      Exit;
+    End;
     If M = Nil Then
     Begin
       { methode d'extension ? }
@@ -9854,6 +10266,12 @@ Begin
         EmLdInd(0, R.Ty);
       End;
     RK_EVENT : EmCallGetter(R);
+    RK_DYN :
+      Begin
+        EmRecv(R);
+        EmPushStr(NameOf(R.Name));
+        EmCallM(FindDynMethod('__DynGet'), 0, Nil, False);
+      End;
     RK_TYPE :
       Begin
         ErrorAt(0, 0, 119, '''' + TypeName(R.Ty) + ''' est un type, ce qui n''est pas valide dans ce contexte');
@@ -9953,7 +10371,10 @@ Begin
   End;
   If (M^.Flags And MF_STATIC = 0) And Virt And (Ty^[O]^.Kind = TY_IFACE) And (M^.ISlot >= 0) Then
     Emit4(IR_CALLI, O, M^.ISlot, VK, ThisOfs)
-  Else If Virt And IsVirtualM(M) And (M^.VSlot >= 0) And Not IsValueType(O) And (Ty^[O]^.Kind <> TY_IFACE) Then
+  { methode generique virtuelle : son emplacement de la table virtuelle
+    n'a pas de code (une instance par jeu d'arguments de type) ; appel
+    direct de la methode du type statique (demande 332 : DbContext.Set<T>) }
+  Else If Virt And IsVirtualM(M) And (M^.VSlot >= 0) And (M^.NTP = 0) And Not IsValueType(O) And (Ty^[O]^.Kind <> TY_IFACE) Then
     Emit4(IR_CALLV, M^.VSlot, VK, 0, ThisOfs)
   Else
   Begin
@@ -10608,6 +11029,16 @@ Begin
     ErrorAt(N^.Ln, N^.Cl, 1061, 'Aucune d' + #130 + 'finition pour ''' + NameOf(Name) + ''' n''a ' + #130 + 't' + #130 + ' trouv' + #130 + 'e');
     Exit;
   End;
+  { argument errone (nom inconnu...) : son erreur plutot qu'un CS1503 sur
+    l'inference des types generiques (demande 332 : type anonyme) }
+  For I := 0 To CC^.NArgs - 1 Do
+    If (CC^.Args[I].Ty = TError) And (CC^.Args[I].N <> Nil) And (CC^.Args[I].N^.K <> NK_DECLX) Then
+    Begin
+      Inc(NoEmit);
+      GenVoid(CC^.Args[I].N);
+      Dec(NoEmit);
+      If ErrCnt > 0 Then Exit;
+    End;
   S := '';
   For I := 0 To CC^.NArgs - 1 Do
   Begin
@@ -10684,6 +11115,12 @@ Procedure ResolveIndex(N : PNode; Var R : TRes);
 Var T, I, K : LongInt; P : PMember; A : PNode; S : PCallCtx; C : TCand; Best : LongInt; B : LongInt;
 Begin
   MakeRecv(N^.A, R);
+  { base[cle] : indexeur de la classe de base, appel non virtuel (demande 332) }
+  If (N^.A^.K = NK_BASE) And (R.RKind = 1) And (TypeBase(CurOwner) > 0) Then
+  Begin
+    R.RTy := TypeBase(CurOwner);
+    R.IsBase := True;
+  End;
   T := R.RTy;
   If N^.Op = 1 Then R.NullCond := True;
   If (T <= 0) Or (T = TError) Then Begin R.K := RK_VALUE; R.Ty := TError; Exit; End;
@@ -10901,6 +11338,13 @@ Begin
           If Not R.IsStatic Then EmRecvNC(R) Else EmGuard(M^.Owner);
           EmCallM(M^.Setter, 0, Nil, Not R.IsBase);
         End;
+      End;
+    RK_DYN :
+      Begin
+        EmRecv(R);
+        EmPushStr(NameOf(R.Name));
+        Val;
+        EmCallM(FindDynMethod('__DynSet'), 0, Nil, False);
       End;
     RK_VALUE, RK_CONST, RK_MGROUP, RK_TYPE, RK_NS, RK_EVENT :
       Begin
@@ -13137,6 +13581,8 @@ Begin
     T := InferRetTy;
     If T = 0 Then T := TVoid;
   End;
+  { lambda async : Task ou Task<T> }
+  If N^.F And MF_ASYNC <> 0 Then T := AsyncLambdaType(T);
   CurScope := SScope; CurFrame := SFrame; CurRet := SRet; InferRet := SInf; InferRetTy := SInfer; LabelCnt := SLab;
   Dec(NoEmit); Dec(Suppress);
   Inc(TyEpoch);
@@ -13563,7 +14009,7 @@ Begin
       Ty^[T]^.Flags := TF_DISPLAY Or TF_SEALED;
       Ty^[T]^.State := 6; Ty^[T]^.Size := 4;
       M := NewMember(MK_METHOD, D^.N, T);
-      M^.Decl := D; M^.Ctx := CurCtx; M^.Flags := MF_PRIVATE;
+      M^.Decl := D; M^.Ctx := CurCtx; M^.Flags := MF_PRIVATE Or (D^.F And MF_ASYNC);
       If D^.C <> Nil Then
         ErrorAt(D^.Ln, D^.Cl, 9011, 'Fonction locale g' + #130 + 'n' + #130 + 'rique non prise en charge par Zero C# (phase 1)');
       M^.Ty := ResolveTypeHere(D^.T);
@@ -14178,6 +14624,83 @@ Begin
   End;
 End;
 
+{ ---------------- async / await (demande 332) ----------------
+  Zero C# n'a pas de fils : une methode async s'execute jusqu'au bout, et
+  await e devient e.GetAwaiter().GetResult() (Partie 4) ; les taches de
+  la bibliotheque sont rendues terminees (Task.FromResult, Delay attend,
+  Run execute tout de suite). La methode async rend donc une tache
+  terminee :
+    - Task<T> : return x -> __Rt.AsyncRet<T>(x) (Task.FromResult) ;
+    - Task : la variable de retour recoit Task.CompletedTask au debut ;
+    - ValueTask<T>, ValueTask : de meme (AsyncRetV, AsyncDoneV) ;
+    - async void : rien de particulier.
+  Une exception levee dans la methode remonte tout de suite a l'appelant
+  (au lieu d'etre rangee dans la tache) : c'est la difference avec .NET
+  quand l'appelant n'attend pas la tache aussitot. }
+
+{ genre d'une methode async d'apres son type de retour R ; T : le T de
+  Task<T> }
+Function AsyncKind(R : LongInt; Var T : LongInt) : LongInt;
+Begin
+  T := 0;
+  AsyncKind := 0;
+  If (R = TVoid) Then Begin AsyncKind := 1; Exit; End;
+  If (R <= 0) Or (R = TError) Then Exit;
+  If (TTask > 0) And (R = TTask) Then AsyncKind := 3
+  Else If (TVTask > 0) And (R = TVTask) Then AsyncKind := 5
+  Else If (TTaskDef > 0) And (Ty^[R]^.GenDef = TTaskDef) And (Ty^[R]^.NTA = 1) Then
+  Begin
+    AsyncKind := 2; T := Ty^[R]^.TA^[0];
+  End
+  Else If (TVTaskDef > 0) And (Ty^[R]^.GenDef = TVTaskDef) And (Ty^[R]^.NTA = 1) Then
+  Begin
+    AsyncKind := 4; T := Ty^[R]^.TA^[0];
+  End;
+End;
+
+{ valeur de type CurAsyncT sur la pile -> tache terminee, rangee comme
+  valeur de retour }
+Procedure AsyncWrap;
+Var A : Array[0..0] Of LongInt;
+Begin
+  A[0] := CurAsyncT;
+  If CurAsync = 4 Then EmCallM(FindTaskMethod('__AsyncRetV'), 1, @A, False)
+  Else EmCallM(FindTaskMethod('__AsyncRet'), 1, @A, False);
+  EmSt(CurRetOfs, CurRet);
+End;
+
+{ debut d'une methode (ou lambda) async : genre, verification du type de
+  retour, tache terminee rangee d'avance pour Task et ValueTask }
+Procedure AsyncBegin(Ln, Cl : LongInt);
+Begin
+  CurAsync := AsyncKind(CurRet, CurAsyncT);
+  If CurAsync = 0 Then
+  Begin
+    If CurRet <> TError Then
+      ErrorAt(Ln, Cl, 1983, 'Le type de retour d''une m' + #130 + 'thode async doit ' + #136 + 'tre void, Task, Task<T>, ValueTask ou ValueTask<T>');
+    Exit;
+  End;
+  If CurAsync = 3 Then
+  Begin
+    EmCallM(FindTaskMethod('__AsyncDone'), 0, Nil, False);
+    EmSt(CurRetOfs, CurRet);
+  End
+  Else If CurAsync = 5 Then
+  Begin
+    EmCallM(FindTaskMethod('__AsyncDoneV'), 0, Nil, False);
+    EmSt(CurRetOfs, CurRet);
+  End;
+End;
+
+{ type d'une lambda async dont le corps rend T (TVoid : rien) }
+Function AsyncLambdaType(T : LongInt) : LongInt;
+Begin
+  AsyncLambdaType := T;
+  If (T = TError) Or (TTask = 0) Then Exit;
+  If (T = TVoid) Or (T = 0) Then AsyncLambdaType := TTask
+  Else If (T <> TNull) And (T <> TLambda) And (T <> TMGroup) Then AsyncLambdaType := Instantiate1(TTaskDef, T);
+End;
+
 Procedure GenStmt(N : PNode);
 Var L1, L2, L3, J, T : LongInt; S : PScope; C : TConst; Save : Boolean; R : TRes; Ul : PLocal;
     Nm : LongInt; E : PNode; SaveCtx : PCtx; Args1 : Array[0..0] Of LongInt;
@@ -14298,6 +14821,30 @@ Begin
         If CurIterET <> 0 Then
         Begin
           If N^.A <> Nil Then ErrorAt(N^.Ln, N^.Cl, 1622, 'Impossible de retourner une valeur dans un it' + #130 + 'rateur : utilisez yield return');
+          UnwindTo(0);
+          Emit(IR_JMP, CurExitL, 0, 0);
+          Exit;
+        End;
+        If CurAsync >= 2 Then
+        Begin
+          { methode async : return x -> Task.FromResult(x) ; return seul :
+            la tache terminee deja rangee au debut (AsyncBegin) }
+          If CurAsync In [2, 4] Then
+          Begin
+            If N^.A = Nil Then
+              ErrorAt(N^.Ln, N^.Cl, 126, 'Un objet d''un type convertible en ''' + TypeName(CurAsyncT) + ''' est requis')
+            Else
+            Begin
+              GenConv(N^.A, CurAsyncT);
+              AsyncWrap;
+            End;
+          End
+          Else If N^.A <> Nil Then
+          Begin
+            ErrorAt(N^.Ln, N^.Cl, 1997, 'Comme il s''agit d''une m' + #130 + 'thode async qui retourne ''' + TypeName(CurRet) +
+              ''', un mot cl' + #130 + ' return ne doit pas ' + #136 + 'tre suivi d''une expression');
+            GenVoid(N^.A);
+          End;
           UnwindTo(0);
           Emit(IR_JMP, CurExitL, 0, 0);
           Exit;
@@ -14861,6 +15408,7 @@ Procedure ResetFnCtx;
 Begin
   CurFrame := 0; TryLvl := 0; JumpCnt := 0; LabelCnt2 := 0; CatchCnt := 0;
   LastLine := 0; CurIterList := 0; CurIterTy := 0; CurIterET := 0; InferRet := False;
+  CurAsync := 0; CurAsyncT := 0;
   CurChecked := Opt.Checked; CurScope := Nil; CurThisDepth := 0; CurIsLambda := False;
   NeedThisDisp := False; CurRetOfs := 0; CurM := Nil;
   IRCnt := 0;
@@ -14905,6 +15453,17 @@ Procedure GenBody(Body : PNode; IsExpr : Boolean; Ln, Cl : LongInt; IsLambda : B
 Var T, ET : LongInt; Args : Array[0..0] Of LongInt; M : PMember;
 Begin
   If Body = Nil Then Exit;
+  If IsExpr And (CurAsync >= 2) Then
+  Begin
+    { async F() => expression }
+    If CurAsync In [2, 4] Then
+    Begin
+      GenConv(Body, CurAsyncT);
+      AsyncWrap;
+    End
+    Else GenVoid(Body);
+    Exit;
+  End;
   If IsExpr Then
   Begin
     If (CurRet = TVoid) Then GenVoid(Body)
@@ -14922,7 +15481,7 @@ Begin
     Exit;
   End;
   GenStmt(Body);
-  If (CurRet <> TVoid) And (CurRet <> TError) And Not EndsAlways(Body) Then
+  If (CurRet <> TVoid) And (CurRet <> TError) And Not (CurAsync In [3, 5]) And Not EndsAlways(Body) Then
   Begin
     If IsLambda Then
       ErrorAt(Ln, Cl, 1643, 'Les chemins du code ne retournent pas tous une valeur dans l''expression lambda')
@@ -15157,6 +15716,7 @@ Begin
         CurThisDepth := 0;
         SetupFrame(HasThis, CurOwner, M^.NP, M^.P, Env, Nil, RB, False);
         If CurRet <> TVoid Then CurRetOfs := TempOf(CurRet);
+        If (M^.Flags And MF_ASYNC <> 0) And Not IsCtor And (M^.Body <> Nil) Then AsyncBegin(Ln, Cl);
         If (Ty^[CurOwner]^.Kind = TY_DELEGATE) And (M^.Name = N_INVOKE) Then GenInvokeBody(M)
         Else If IsCtor Then GenCtorBody(M)
         Else If M^.AutoProp And (M^.Field <> Nil) Then
@@ -15234,6 +15794,8 @@ Begin
           SetupFrame(True, TObject, M^.NP, M^.P, Nil, Nil, RB, True);
         End;
         If CurRet <> TVoid Then CurRetOfs := TempOf(CurRet);
+        If ((P^.Kind = FK_LAMBDA) And (N^.F And MF_ASYNC <> 0)) Or
+           ((P^.Kind = FK_LOCALFN) And (M^.Flags And MF_ASYNC <> 0)) Then AsyncBegin(Ln, Cl);
         GenBody(Body, IsExpr, Ln, Cl, True);
         EmitEpilogue;
       End;
@@ -15262,7 +15824,9 @@ Begin
         If NeedCctor(T) Then Emit(IR_GUARD, T, 0, 0);
         If P^.M^.NP = 1 Then EmCallRt('GetArgs');
         Emit(IR_CALL, FuncFor(P^.M, 0, Nil), VKOf(P^.M^.Ty), 4);
-        If P^.M^.Ty = TVoid Then Emit(IR_PUSHI, 0, 0, 0);
+        If P^.M^.Ty = TVoid Then Emit(IR_PUSHI, 0, 0, 0)
+        Else If (TTask > 0) And (P^.M^.Ty = TTask) Then EmCallM(FindTaskMethod('__AsyncMain'), 0, Nil, False)
+        Else If P^.M^.Ty <> TInt Then EmCallM(FindTaskMethod('__AsyncMainI'), 0, Nil, False);
         EmCallRt('Exit');
         EmitEpilogue;
       End;
@@ -15376,7 +15940,8 @@ Function IsMainSig(M : PMember) : Boolean;
 Begin
   IsMainSig := False;
   If (M^.Kind <> MK_METHOD) Or (M^.Flags And MF_STATIC = 0) Or (M^.NTP > 0) Then Exit;
-  If (M^.Ty <> TVoid) And (M^.Ty <> TInt) Then Exit;
+  If (M^.Ty <> TVoid) And (M^.Ty <> TInt) And Not ((TTask > 0) And (M^.Ty = TTask)) And
+     Not ((TTaskDef > 0) And (Ty^[M^.Ty]^.GenDef = TTaskDef) And (Ty^[M^.Ty]^.TA^[0] = TInt)) Then Exit;
   If M^.NP = 0 Then Begin IsMainSig := True; Exit; End;
   If (M^.NP = 1) And (M^.P^[0].Ty = ArrayOf(TString, 1)) And (M^.P^[0].Mode In [PM_VAL, PM_PARAMS]) Then IsMainSig := True;
 End;
@@ -20106,7 +20671,7 @@ End;
 { en morceaux de 240 caracteres au plus (lignes separees par #10).     }
 
 Const
-  ZLIB_COUNT = 1352;
+  ZLIB_COUNT = 1353;
   ZLIB_LINES : Array[1..ZLIB_COUNT] Of String[240] = (
     #10#10#10#10#10#10'namespace System'#10'{'#10'public class Object'#10'{'#10'public Object() { }'#10'public virtual string ToString() { return GetType().FullName; }'#10'public virtual bool Equals(object obj) { return __Rt.AddrOf(this) == __Rt.AddrOf(obj); }'#10,
     'public virtual int GetHashCode() { return __Rt.AddrOf(this) >> 3; }'#10'public Type GetType() { return __Rt.TypeFromTI(__Rt.TIOf(this)); }'#10'public static bool ReferenceEquals(object a, object b) { return __Rt.AddrOf(a) == __Rt.AddrOf(b); }'#10,
@@ -21456,9 +22021,10 @@ Const
     'public static int Decrement(ref int location) { location--; return location; }'#10'public static long Increment(ref long location) { location++; return location; }'#10,
     'public static int Add(ref int location, int value) { location += value; return location; }'#10'public static int Exchange(ref int location, int value) { int o = location; location = value; return o; }'#10,
     'public static int CompareExchange(ref int location, int value, int comparand) { int o = location; if (o == comparand) location = value; return o; }'#10'}'#10'public static class Monitor'#10'{'#10'public static void Enter(object obj) { }'#10,
-    'public static void Exit(object obj) { }'#10'}'#10'}'#10#10'namespace System.Threading.Tasks'#10'{'#10'public class Task'#10'{'#10'public static Task CompletedTask { get { return new Task(); } }'#10'public void Wait() { }'#10,
-    'public static Task Delay(int millisecondsDelay) { System.Threading.Thread.Sleep(millisecondsDelay); return new Task(); }'#10'public static Task Run(Action action) { action(); return new Task(); }'#10'}'#10'}'#10'namespace System.Text'#10'{'#10,
-    'public class ASCIIEncoding : Encoding { public ASCIIEncoding() : base(20127) { } }'#10'public class UTF8Encoding : Encoding { public UTF8Encoding() : base(65001) { } public UTF8Encoding(bool encoderShouldEmitUTF8Identifier) : base(65001) { } }'#10,
+    'public static void Exit(object obj) { }'#10'}'#10'}'#10#10'namespace System.Threading.Tasks'#10'{'#10'public partial class Task'#10'{'#10'public static Task CompletedTask { get { return new Task(); } }'#10'public void Wait() { }'#10,
+    'public static Task Delay(int millisecondsDelay) { System.Threading.Thread.Sleep(millisecondsDelay); return new Task(); }'#10'public static Task Run(Action action) { action(); return new Task(); }'#10'}'#10'}'#10,
+    'namespace System.Text'#10'{'#10'public class ASCIIEncoding : Encoding { public ASCIIEncoding() : base(20127) { } }'#10,
+    'public class UTF8Encoding : Encoding { public UTF8Encoding() : base(65001) { } public UTF8Encoding(bool encoderShouldEmitUTF8Identifier) : base(65001) { } }'#10,
     'public class UnicodeEncoding : Encoding { public UnicodeEncoding() : base(1200) { } }'#10'}'#10);
 
 { ---------------- modules de la bibliotheque ---------------- }
@@ -24074,6 +24640,1464 @@ Const
     'System.Func<object> _f; bool _enc;'#10'public __CodeControl(System.Func<object> f, bool encode) { _f = f; _enc = encode; }'#10'protected internal override void Render(HtmlTextWriter writer)'#10'{'#10'object v = _f();'#10,
     'string s = v == null ? "" : v.ToString();'#10'writer.Write(_enc ? HttpUtility.HtmlEncode(s) : s);'#10'}'#10'}'#10'}'#10);
 
+{ module T (demande 332) : System.Threading.Tasks complet (Task<T>, ValueTask, TaskCompletionSource, async), CancellationToken }
+Const
+  ZLIBT_COUNT = 59;
+  ZLIBT_LINES : Array[1..ZLIBT_COUNT] Of String[240] = (
+    'namespace System.Threading'#10'{'#10'public struct CancellationToken'#10'{'#10'internal CancellationTokenSource _src;'#10'internal CancellationToken(CancellationTokenSource s) { _src = s; }'#10,
+    'public CancellationToken(bool canceled) { _src = null; if (canceled) { _src = new CancellationTokenSource(); _src.Cancel(); } }'#10'public static CancellationToken None { get { return new CancellationToken(false); } }'#10,
+    'public bool IsCancellationRequested { get { return _src != null && _src.IsCancellationRequested; } }'#10'public bool CanBeCanceled { get { return _src != null; } }'#10,
+    'public void ThrowIfCancellationRequested() { if (IsCancellationRequested) throw new OperationCanceledException(); }'#10'}'#10'public class CancellationTokenSource : IDisposable'#10'{'#10'bool _c;'#10'public CancellationTokenSource() { }'#10,
+    'public CancellationTokenSource(int millisecondsDelay) { }'#10'public bool IsCancellationRequested { get { return _c; } }'#10'public CancellationToken Token { get { return new CancellationToken(this); } }'#10'public void Cancel() { _c = true; }'#10,
+    'public void CancelAfter(int millisecondsDelay) { }'#10'public void Dispose() { }'#10'}'#10'}'#10#10'namespace System'#10'{'#10'public class OperationCanceledException : SystemException'#10'{'#10,
+    'public OperationCanceledException() : base("L''op\u00e9ration a \u00e9t\u00e9 annul\u00e9e.") { }'#10'public OperationCanceledException(string message) : base(message) { }'#10,
+    'public OperationCanceledException(string message, Exception inner) : base(message, inner) { }'#10'}'#10'public class AggregateException : Exception'#10'{'#10'public AggregateException() : base("Une ou plusieurs erreurs se sont produites.") { }'#10,
+    'public AggregateException(string message) : base(message) { }'#10'public AggregateException(Exception inner) : base("Une ou plusieurs erreurs se sont produites.", inner) { }'#10'}'#10,
+    'public interface IAsyncDisposable { System.Threading.Tasks.ValueTask DisposeAsync(); }'#10'}'#10#10'namespace System.Runtime.CompilerServices'#10'{'#10'public interface INotifyCompletion { void OnCompleted(Action continuation); }'#10'}'#10#10,
+    'namespace System.Threading.Tasks'#10'{'#10'public class TaskCanceledException : OperationCanceledException'#10'{'#10'public TaskCanceledException() : base("Une t\u00e2che a \u00e9t\u00e9 annul\u00e9e.") { }'#10,
+    'public TaskCanceledException(string message) : base(message) { }'#10'}'#10,
+    'public enum TaskStatus { Created = 0, WaitingForActivation = 1, WaitingToRun = 2, Running = 3, WaitingForChildrenToComplete = 4, RanToCompletion = 5, Canceled = 6, Faulted = 7 }'#10,
+    '// Zero C# n''a pas de fils : une tache est terminee quand elle est rendue'#10'// (methodes async executees jusqu''au bout, Run immediat, Delay attend) ;'#10'// seule TaskCompletionSource donne une tache en attente.'#10,
+    'public partial class Task : IDisposable'#10'{'#10'internal Exception _exc;'#10'internal bool _pending;'#10'internal bool _canceled;'#10'public Task() { }'#10'public Task(Action action) { try { action(); } catch (Exception e) { _exc = e; } }'#10'static int _id;'#10,
+    'int _myId;'#10'public int Id { get { if (_myId == 0) _myId = ++_id; return _myId; } }'#10'public bool IsCompleted { get { return !_pending; } }'#10'public bool IsCompletedSuccessfully { get { return !_pending && _exc == null && !_canceled; } }'#10,
+    'public bool IsFaulted { get { return _exc != null; } }'#10'public bool IsCanceled { get { return _canceled; } }'#10'public AggregateException Exception { get { return _exc == null ? null : new AggregateException(_exc); } }'#10,
+    'public TaskStatus Status { get { return _pending ? TaskStatus.WaitingForActivation : (_canceled ? TaskStatus.Canceled : (_exc != null ? TaskStatus.Faulted : TaskStatus.RanToCompletion)); } }'#10'internal void Check()'#10'{'#10,
+    'if (_pending) throw new InvalidOperationException("Zero C# : la t\u00e2che n''est pas termin\u00e9e (pas de fils d''ex\u00e9cution).");'#10'if (_canceled) throw new TaskCanceledException();'#10'if (_exc != null) throw _exc;'#10'}'#10'public void Start() { }'#10,
+    'public bool Wait(int millisecondsTimeout) { Check(); return true; }'#10'public bool Wait(TimeSpan timeout) { Check(); return true; }'#10'public void Wait(System.Threading.CancellationToken cancellationToken) { Check(); }'#10'public void Dispose() { }'#10,
+    'public TaskAwaiter GetAwaiter() { return new TaskAwaiter(this); }'#10'public Task ConfigureAwait(bool continueOnCapturedContext) { return this; }'#10,
+    'public Task ContinueWith(Action<Task> continuationAction) { continuationAction(this); return new Task(); }'#10,
+    'public static Task Delay(int millisecondsDelay, System.Threading.CancellationToken cancellationToken) { System.Threading.Thread.Sleep(millisecondsDelay); return new Task(); }'#10,
+    'public static Task Delay(TimeSpan delay) { System.Threading.Thread.Sleep(delay); return new Task(); }'#10,
+    'public static Task Delay(TimeSpan delay, System.Threading.CancellationToken cancellationToken) { System.Threading.Thread.Sleep(delay); return new Task(); }'#10'public static Task Yield() { return new Task(); }'#10,
+    'public static Task Run(Action action, System.Threading.CancellationToken cancellationToken) { return Run(action); }'#10'public static Task Run(Func<Task> function) { return function(); }'#10,
+    'public static Task<TResult> Run<TResult>(Func<TResult> function) { try { return new Task<TResult>(function()); } catch (Exception e) { return Task<TResult>.__Faulted(e); } }'#10,
+    'public static Task<TResult> Run<TResult>(Func<Task<TResult>> function) { return function(); }'#10'public static Task<TResult> FromResult<TResult>(TResult result) { return new Task<TResult>(result); }'#10,
+    'public static Task FromException(Exception exception) { Task t = new Task(); t._exc = exception; return t; }'#10'public static Task<TResult> FromException<TResult>(Exception exception) { return Task<TResult>.__Faulted(exception); }'#10,
+    'public static Task FromCanceled(System.Threading.CancellationToken cancellationToken) { Task t = new Task(); t._canceled = true; return t; }'#10,
+    'public static Task WhenAll(params Task[] tasks) { foreach (Task t in tasks) t.Check(); return new Task(); }'#10'public static Task WhenAll(IEnumerable<Task> tasks) { foreach (Task t in tasks) t.Check(); return new Task(); }'#10,
+    'public static Task<TResult[]> WhenAll<TResult>(params Task<TResult>[] tasks) { TResult[] r = new TResult[tasks.Length]; for (int i = 0; i < tasks.Length; i++) r[i] = tasks[i].Result; return new Task<TResult[]>(r); }'#10,
+    'public static Task<TResult[]> WhenAll<TResult>(IEnumerable<Task<TResult>> tasks) { List<Task<TResult>> l = new List<Task<TResult>>(tasks); return WhenAll<TResult>(l.ToArray()); }'#10,
+    'public static Task<Task> WhenAny(params Task[] tasks) { return new Task<Task>(tasks[0]); }'#10'public static Task<Task<TResult>> WhenAny<TResult>(params Task<TResult>[] tasks) { return new Task<Task<TResult>>(tasks[0]); }'#10,
+    'public static void WaitAll(params Task[] tasks) { foreach (Task t in tasks) t.Check(); }'#10'public static int WaitAny(params Task[] tasks) { return 0; }'#10'public static TaskFactory Factory { get { return new TaskFactory(); } }'#10,
+    '// methodes async (Partie 8, AsyncBegin, AsyncWrap) et Main async'#10'internal static Task<T> __AsyncRet<T>(T value) { return new Task<T>(value); }'#10'internal static ValueTask<T> __AsyncRetV<T>(T value) { return new ValueTask<T>(value); }'#10,
+    'internal static Task __AsyncDone() { return new Task(); }'#10'internal static ValueTask __AsyncDoneV() { return new ValueTask(); }'#10'internal static int __AsyncMain(Task t) { if (t != null) t.Wait(); return 0; }'#10,
+    'internal static int __AsyncMainI(Task<int> t) { return t == null ? 0 : t.Result; }'#10'}'#10'public class Task<TResult> : Task'#10'{'#10'internal TResult _result;'#10'internal Task(TResult result) { _result = result; }'#10,
+    'public Task(Func<TResult> function) { try { _result = function(); } catch (Exception e) { _exc = e; } }'#10'internal static Task<TResult> __Faulted(Exception e) { Task<TResult> t = new Task<TResult>(default(TResult)); t._exc = e; return t; }'#10,
+    'public TResult Result { get { Check(); return _result; } }'#10'public new TaskAwaiter<TResult> GetAwaiter() { return new TaskAwaiter<TResult>(this); }'#10'public new Task<TResult> ConfigureAwait(bool continueOnCapturedContext) { return this; }'#10,
+    'public Task ContinueWith(Action<Task<TResult>> continuationAction) { continuationAction(this); return new Task(); }'#10,
+    'public Task<TNewResult> ContinueWith<TNewResult>(Func<Task<TResult>, TNewResult> continuationFunction) { return new Task<TNewResult>(continuationFunction(this)); }'#10'}'#10,
+    'public struct TaskAwaiter : System.Runtime.CompilerServices.INotifyCompletion'#10'{'#10'Task _t;'#10'internal TaskAwaiter(Task t) { _t = t; }'#10'public bool IsCompleted { get { return _t.IsCompleted; } }'#10'public void GetResult() { _t.Check(); }'#10,
+    'public void OnCompleted(Action continuation) { continuation(); }'#10'}'#10'public struct TaskAwaiter<TResult> : System.Runtime.CompilerServices.INotifyCompletion'#10'{'#10'Task<TResult> _t;'#10'internal TaskAwaiter(Task<TResult> t) { _t = t; }'#10,
+    'public bool IsCompleted { get { return _t.IsCompleted; } }'#10'public TResult GetResult() { return _t.Result; }'#10'public void OnCompleted(Action continuation) { continuation(); }'#10'}'#10'public struct ValueTask'#10'{'#10'Task _t;'#10,
+    'public ValueTask(Task task) { _t = task; }'#10'public static ValueTask CompletedTask { get { return new ValueTask(); } }'#10'public bool IsCompleted { get { return _t == null || _t.IsCompleted; } }'#10,
+    'public bool IsCompletedSuccessfully { get { return _t == null || _t.IsCompletedSuccessfully; } }'#10'public Task AsTask() { return _t == null ? new Task() : _t; }'#10'public TaskAwaiter GetAwaiter() { return AsTask().GetAwaiter(); }'#10,
+    'public ValueTask ConfigureAwait(bool continueOnCapturedContext) { return this; }'#10'public static ValueTask<TResult> FromResult<TResult>(TResult result) { return new ValueTask<TResult>(result); }'#10'}'#10'public struct ValueTask<TResult>'#10'{'#10,
+    'TResult _r;'#10'Task<TResult> _t;'#10'public ValueTask(TResult result) { _r = result; _t = null; }'#10'public ValueTask(Task<TResult> task) { _r = default(TResult); _t = task; }'#10'public bool IsCompleted { get { return _t == null || _t.IsCompleted; } }'#10,
+    'public bool IsCompletedSuccessfully { get { return _t == null || _t.IsCompletedSuccessfully; } }'#10'public TResult Result { get { return _t == null ? _r : _t.Result; } }'#10,
+    'public Task<TResult> AsTask() { return _t == null ? new Task<TResult>(_r) : _t; }'#10'public TaskAwaiter<TResult> GetAwaiter() { return AsTask().GetAwaiter(); }'#10,
+    'public ValueTask<TResult> ConfigureAwait(bool continueOnCapturedContext) { return this; }'#10'}'#10'public class TaskCompletionSource<TResult>'#10'{'#10'Task<TResult> _t;'#10,
+    'public TaskCompletionSource() { _t = new Task<TResult>(default(TResult)); _t._pending = true; }'#10'public Task<TResult> Task { get { return _t; } }'#10,
+    'public void SetResult(TResult result) { if (!TrySetResult(result)) throw new InvalidOperationException("La t\u00e2che est d\u00e9j\u00e0 termin\u00e9e."); }'#10,
+    'public bool TrySetResult(TResult result) { if (!_t._pending) return false; _t._result = result; _t._pending = false; return true; }'#10,
+    'public void SetException(Exception exception) { if (!TrySetException(exception)) throw new InvalidOperationException("La t\u00e2che est d\u00e9j\u00e0 termin\u00e9e."); }'#10,
+    'public bool TrySetException(Exception exception) { if (!_t._pending) return false; _t._exc = exception; _t._pending = false; return true; }'#10'public void SetCanceled() { TrySetCanceled(); }'#10,
+    'public bool TrySetCanceled() { if (!_t._pending) return false; _t._canceled = true; _t._pending = false; return true; }'#10'}'#10'public class TaskFactory'#10'{'#10'public Task StartNew(Action action) { return Task.Run(action); }'#10,
+    'public Task<TResult> StartNew<TResult>(Func<TResult> function) { return Task.Run<TResult>(function); }'#10'}'#10'}'#10);
+
+{ module K (demande 332) : System.ComponentModel.DataAnnotations (+ Schema) }
+Const
+  ZLIBK_COUNT = 70;
+  ZLIBK_LINES : Array[1..ZLIBK_COUNT] Of String[240] = (
+    'namespace System.ComponentModel.DataAnnotations'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10,
+    'public enum DataType { Custom = 0, DateTime = 1, Date = 2, Time = 3, Duration = 4, PhoneNumber = 5, Currency = 6, Text = 7, Html = 8, MultilineText = 9, EmailAddress = 10, Password = 11, Url = 12, ImageUrl = 13, CreditCard = 14, PostalCode ',
+    '= 15, Upload = 16 }'#10'public class ValidationResult'#10'{'#10'public static readonly ValidationResult Success = null;'#10'public ValidationResult(string errorMessage) { ErrorMessage = errorMessage; MemberNames = new List<string>(); }'#10,
+    'public ValidationResult(string errorMessage, IEnumerable<string> memberNames) { ErrorMessage = errorMessage; MemberNames = memberNames == null ? new List<string>() : memberNames; }'#10'public string ErrorMessage { get; set; }'#10,
+    'public IEnumerable<string> MemberNames { get; }'#10'public override string ToString() { return ErrorMessage == null ? base.ToString() : ErrorMessage; }'#10'}'#10'public sealed class ValidationContext'#10'{'#10,
+    'public ValidationContext(object instance) { ObjectInstance = instance; Items = new Dictionary<object, object>(); }'#10,
+    'public ValidationContext(object instance, IDictionary<object, object> items) { ObjectInstance = instance; Items = items == null ? new Dictionary<object, object>() : items; }'#10'public object ObjectInstance { get; }'#10,
+    'public string DisplayName { get; set; }'#10'public string MemberName { get; set; }'#10'public IDictionary<object, object> Items { get; }'#10'public object GetService(Type serviceType) { return null; }'#10'}'#10'public class ValidationException : Exception'#10'{'#10,
+    'public ValidationException() : base("La validation a \u00e9chou\u00e9.") { }'#10'public ValidationException(string message) : base(message) { }'#10'public ValidationResult ValidationResult { get { return new ValidationResult(Message); } }'#10'}'#10,
+    '// Zero C# n''a pas de reflexion : les attributs sont acceptes et ignores a la'#10'// compilation ; ces classes servent quand le programme les emploie lui-meme'#10'// (new RequiredAttribute().IsValid(x), validation ecrite a la main).'#10,
+    'public abstract class ValidationAttribute : Attribute'#10'{'#10'string _msg;'#10'protected ValidationAttribute() { }'#10'protected ValidationAttribute(string errorMessage) { _msg = errorMessage; }'#10,
+    'public string ErrorMessage { get { return _msg; } set { _msg = value; } }'#10'public string ErrorMessageResourceName { get; set; }'#10'public Type ErrorMessageResourceType { get; set; }'#10,
+    'protected string ErrorMessageString { get { return _msg == null ? "Le champ {0} n''est pas valide." : _msg; } }'#10'public virtual bool RequiresValidationContext { get { return false; } }'#10,
+    'public virtual string FormatErrorMessage(string name) { return string.Format(ErrorMessageString, name); }'#10'public virtual bool IsValid(object value) { return true; }'#10,
+    'protected virtual ValidationResult IsValid(object value, ValidationContext validationContext)'#10'{'#10'if (IsValid(value)) return ValidationResult.Success;'#10,
+    'string n = validationContext == null ? "" : (validationContext.DisplayName == null ? validationContext.MemberName : validationContext.DisplayName);'#10'return new ValidationResult(FormatErrorMessage(n));'#10'}'#10,
+    'public ValidationResult GetValidationResult(object value, ValidationContext validationContext) { return IsValid(value, validationContext); }'#10,
+    'public void Validate(object value, string name) { if (!IsValid(value)) throw new ValidationException(FormatErrorMessage(name)); }'#10'}'#10'public sealed class RequiredAttribute : ValidationAttribute'#10'{'#10,
+    'public RequiredAttribute() : base("Le champ {0} est requis.") { }'#10'public bool AllowEmptyStrings { get; set; }'#10,
+    'public override bool IsValid(object value) { if (value == null) return false; string s = value as string; return s == null || AllowEmptyStrings || s.Trim().Length > 0; }'#10'}'#10'public class StringLengthAttribute : ValidationAttribute'#10'{'#10,
+    'public StringLengthAttribute(int maximumLength) : base("Le champ {0} doit \u00eatre une cha\u00eene de {1} caract\u00e8res au plus.") { MaximumLength = maximumLength; }'#10'public int MaximumLength { get; }'#10,
+    'public int MinimumLength { get; set; }'#10'public override bool IsValid(object value) { string s = value as string; if (s == null) return true; return s.Length <= MaximumLength && s.Length >= MinimumLength; }'#10,
+    'public override string FormatErrorMessage(string name) { return string.Format(ErrorMessageString, name, MaximumLength, MinimumLength); }'#10'}'#10'public class MaxLengthAttribute : ValidationAttribute'#10'{'#10,
+    'public MaxLengthAttribute() : base("Le champ {0} est trop long.") { Length = -1; }'#10'public MaxLengthAttribute(int length) : base("Le champ {0} doit avoir {1} \u00e9l\u00e9ments au plus.") { Length = length; }'#10'public int Length { get; }'#10,
+    'public override bool IsValid(object value) { string s = value as string; return Length < 0 || s == null || s.Length <= Length; }'#10,
+    'public override string FormatErrorMessage(string name) { return string.Format(ErrorMessageString, name, Length); }'#10'}'#10'public class MinLengthAttribute : ValidationAttribute'#10'{'#10,
+    'public MinLengthAttribute(int length) : base("Le champ {0} doit avoir {1} \u00e9l\u00e9ments au moins.") { Length = length; }'#10'public int Length { get; }'#10,
+    'public override bool IsValid(object value) { string s = value as string; return s == null || s.Length >= Length; }'#10'public override string FormatErrorMessage(string name) { return string.Format(ErrorMessageString, name, Length); }'#10'}'#10,
+    'public class RangeAttribute : ValidationAttribute'#10'{'#10'double _min, _max;'#10,
+    'public RangeAttribute(int minimum, int maximum) : base("Le champ {0} doit \u00eatre entre {1} et {2}.") { _min = minimum; _max = maximum; Minimum = minimum; Maximum = maximum; }'#10,
+    'public RangeAttribute(double minimum, double maximum) : base("Le champ {0} doit \u00eatre entre {1} et {2}.") { _min = minimum; _max = maximum; Minimum = minimum; Maximum = maximum; }'#10,
+    'public RangeAttribute(Type type, string minimum, string maximum) : base("Le champ {0} doit \u00eatre entre {1} et {2}.") { _min = double.Parse(minimum); _max = double.Parse(maximum); Minimum = minimum; Maximum = maximum; }'#10,
+    'public object Minimum { get; }'#10'public object Maximum { get; }'#10'public override bool IsValid(object value) { if (value == null) return true; double d = Convert.ToDouble(value); return d >= _min && d <= _max; }'#10,
+    'public override string FormatErrorMessage(string name) { return string.Format(ErrorMessageString, name, Minimum, Maximum); }'#10'}'#10'public class RegularExpressionAttribute : ValidationAttribute'#10'{'#10,
+    'public RegularExpressionAttribute(string pattern) : base("Le champ {0} doit correspondre \u00e0 l''expression r\u00e9guli\u00e8re ''{1}''.") { Pattern = pattern; }'#10'public string Pattern { get; }'#10,
+    'public override string FormatErrorMessage(string name) { return string.Format(ErrorMessageString, name, Pattern); }'#10'}'#10'public class CompareAttribute : ValidationAttribute'#10'{'#10,
+    'public CompareAttribute(string otherProperty) : base("''{0}'' et ''{1}'' ne correspondent pas.") { OtherProperty = otherProperty; }'#10'public string OtherProperty { get; }'#10'public string OtherPropertyDisplayName { get; set; }'#10,
+    'public override string FormatErrorMessage(string name) { return string.Format(ErrorMessageString, name, OtherProperty); }'#10'}'#10'public sealed class EmailAddressAttribute : DataTypeAttribute'#10'{'#10,
+    'public EmailAddressAttribute() : base(DataType.EmailAddress) { ErrorMessage = "Le champ {0} n''est pas une adresse de courriel valide."; }'#10,
+    'public override bool IsValid(object value) { string s = value as string; if (s == null) return true; int a = s.IndexOf(''@''); return a > 0 && a == s.LastIndexOf(''@'') && a < s.Length - 1; }'#10'}'#10,
+    'public sealed class PhoneAttribute : DataTypeAttribute'#10'{'#10'public PhoneAttribute() : base(DataType.PhoneNumber) { ErrorMessage = "Le champ {0} n''est pas un num\u00e9ro de t\u00e9l\u00e9phone valide."; }'#10,
+    'public override bool IsValid(object value)'#10'{'#10'string s = value as string; if (s == null) return true;'#10,
+    'int d = 0; for (int i = 0; i < s.Length; i++) { char c = s[i]; if (c >= ''0'' && c <= ''9'') d++; else if ("+-.() xX".IndexOf(c) < 0) return false; }'#10'return d > 0;'#10'}'#10'}'#10'public sealed class UrlAttribute : DataTypeAttribute'#10'{'#10,
+    'public UrlAttribute() : base(DataType.Url) { ErrorMessage = "Le champ {0} n''est pas une URL valide."; }'#10,
+    'public override bool IsValid(object value) { string s = value as string; return s == null || s.StartsWith("http://") || s.StartsWith("https://") || s.StartsWith("ftp://"); }'#10'}'#10,
+    'public sealed class CreditCardAttribute : DataTypeAttribute { public CreditCardAttribute() : base(DataType.CreditCard) { } }'#10'public class DataTypeAttribute : ValidationAttribute'#10'{'#10,
+    'public DataTypeAttribute(DataType dataType) { DataType = dataType; }'#10'public DataTypeAttribute(string customDataType) { DataType = DataType.Custom; CustomDataType = customDataType; }'#10'public DataType DataType { get; }'#10,
+    'public string CustomDataType { get; }'#10'public DisplayFormatAttribute DisplayFormat { get; set; }'#10'public virtual string GetDataTypeName() { return DataType == DataType.Custom ? CustomDataType : DataType.ToString(); }'#10'}'#10,
+    'public class DisplayAttribute : Attribute'#10'{'#10'public string Name { get; set; }'#10'public string ShortName { get; set; }'#10'public string Description { get; set; }'#10'public string Prompt { get; set; }'#10'public string GroupName { get; set; }'#10,
+    'public int Order { get; set; }'#10'public bool AutoGenerateField { get; set; }'#10'public Type ResourceType { get; set; }'#10'public string GetName() { return Name; }'#10'}'#10'public class DisplayFormatAttribute : Attribute'#10'{'#10,
+    'public string DataFormatString { get; set; }'#10'public bool ApplyFormatInEditMode { get; set; }'#10'public bool ConvertEmptyStringToNull { get; set; }'#10'public string NullDisplayText { get; set; }'#10'public bool HtmlEncode { get; set; }'#10'}'#10,
+    'public sealed class KeyAttribute : Attribute { }'#10'public sealed class ConcurrencyCheckAttribute : Attribute { }'#10'public sealed class TimestampAttribute : Attribute { }'#10,
+    'public sealed class EditableAttribute : Attribute { public EditableAttribute(bool allowEdit) { AllowEdit = allowEdit; } public bool AllowEdit { get; } public bool AllowInitialValue { get; set; } }'#10,
+    'public sealed class ScaffoldColumnAttribute : Attribute { public ScaffoldColumnAttribute(bool scaffold) { Scaffold = scaffold; } public bool Scaffold { get; } }'#10,
+    'public class UIHintAttribute : Attribute { public UIHintAttribute(string uiHint) { UIHint = uiHint; } public UIHintAttribute(string uiHint, string presentationLayer) { UIHint = uiHint; } public string UIHint { get; } }'#10,
+    'public sealed class EnumDataTypeAttribute : DataTypeAttribute { public EnumDataTypeAttribute(Type enumType) : base("Enumeration") { EnumType = enumType; } public Type EnumType { get; } }'#10,
+    'public class FileExtensionsAttribute : DataTypeAttribute { public FileExtensionsAttribute() : base(DataType.Upload) { } public string Extensions { get; set; } }'#10,
+    'public interface IValidatableObject { IEnumerable<ValidationResult> Validate(ValidationContext validationContext); }'#10'public static class Validator'#10'{'#10'// sans reflexion, seule l''interface IValidatableObject est appelee'#10,
+    'public static bool TryValidateObject(object instance, ValidationContext validationContext, ICollection<ValidationResult> validationResults) { return TryValidateObject(instance, validationContext, validationResults, false); }'#10,
+    'public static bool TryValidateObject(object instance, ValidationContext validationContext, ICollection<ValidationResult> validationResults, bool validateAllProperties)'#10'{'#10'IValidatableObject v = instance as IValidatableObject;'#10,
+    'if (v == null) return true;'#10'bool ok = true;'#10'foreach (ValidationResult r in v.Validate(validationContext)) { if (r == null) continue; ok = false; if (validationResults != null) validationResults.Add(r); }'#10'return ok;'#10'}'#10,
+    'public static void ValidateObject(object instance, ValidationContext validationContext) { List<ValidationResult> l = new List<ValidationResult>(); if (!TryValidateObject(instance, validationContext, l)) throw new ValidationException(l[0].Er',
+    'rorMessage); }'#10'}'#10'}'#10'namespace System.ComponentModel.DataAnnotations.Schema'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'public enum DatabaseGeneratedOption { None = 0, Identity = 1, Computed = 2 }'#10,
+    'public class TableAttribute : Attribute { public TableAttribute(string name) { Name = name; } public string Name { get; } public string Schema { get; set; } }'#10,
+    'public class ColumnAttribute : Attribute { public ColumnAttribute() { } public ColumnAttribute(string name) { Name = name; } public string Name { get; } public string TypeName { get; set; } public int Order { get; set; } }'#10,
+    'public class ForeignKeyAttribute : Attribute { public ForeignKeyAttribute(string name) { Name = name; } public string Name { get; } }'#10,
+    'public class InversePropertyAttribute : Attribute { public InversePropertyAttribute(string property) { Property = property; } public string Property { get; } }'#10'public class NotMappedAttribute : Attribute { }'#10,
+    'public class ComplexTypeAttribute : Attribute { }'#10,
+    'public class DatabaseGeneratedAttribute : Attribute { public DatabaseGeneratedAttribute(DatabaseGeneratedOption databaseGeneratedOption) { DatabaseGeneratedOption = databaseGeneratedOption; } public DatabaseGeneratedOption DatabaseGenerated',
+    'Option { get; } }'#10'}'#10);
+
+{ module E (demande 332) : Microsoft.Extensions.* (DI, Logging, Configuration, Hosting, Options), Entity Framework Core en memoire, System.Reflection minimal, DateTimeOffset, IQueryable }
+Const
+  ZLIBE_COUNT = 599;
+  ZLIBE_LINES : Array[1..ZLIBE_COUNT] Of String[240] = (
+    'namespace System'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
+    'public interface IServiceProvider { object GetService(Type serviceType); }'#10'public struct DateTimeOffset : IComparable, IComparable<DateTimeOffset>, IEquatable<DateTimeOffset>'#10'{'#10'DateTime _dt;'#10'TimeSpan _off;'#10,
+    'public DateTimeOffset(DateTime dateTime) { _dt = dateTime; _off = TimeSpan.Zero; }'#10'public DateTimeOffset(DateTime dateTime, TimeSpan offset) { _dt = dateTime; _off = offset; }'#10,
+    'public DateTimeOffset(long ticks, TimeSpan offset) { _dt = new DateTime(ticks); _off = offset; }'#10,
+    'public DateTimeOffset(int year, int month, int day, int hour, int minute, int second, TimeSpan offset) { _dt = new DateTime(year, month, day, hour, minute, second); _off = offset; }'#10,
+    'public static DateTimeOffset Now { get { return new DateTimeOffset(System.DateTime.Now); } }'#10'public static DateTimeOffset UtcNow { get { return new DateTimeOffset(System.DateTime.UtcNow); } }'#10,
+    'public static DateTimeOffset MinValue { get { return new DateTimeOffset(System.DateTime.MinValue); } }'#10'public static DateTimeOffset MaxValue { get { return new DateTimeOffset(System.DateTime.MaxValue); } }'#10,
+    'public static DateTimeOffset FromUnixTimeSeconds(long seconds) { return new DateTimeOffset(new DateTime(1970, 1, 1).AddSeconds((double)seconds)); }'#10,
+    'public static DateTimeOffset FromUnixTimeMilliseconds(long milliseconds) { return new DateTimeOffset(new DateTime(1970, 1, 1).AddMilliseconds((double)milliseconds)); }'#10'public DateTime DateTime { get { return _dt; } }'#10,
+    'public DateTime UtcDateTime { get { return _dt.Subtract(_off); } }'#10'public DateTime LocalDateTime { get { return UtcDateTime; } }'#10'public TimeSpan Offset { get { return _off; } }'#10'public DateTime Date { get { return _dt.Date; } }'#10,
+    'public long Ticks { get { return _dt.Ticks; } }'#10'public long UtcTicks { get { return UtcDateTime.Ticks; } }'#10'public int Year { get { return _dt.Year; } }'#10'public int Month { get { return _dt.Month; } }'#10,
+    'public int Day { get { return _dt.Day; } }'#10'public int Hour { get { return _dt.Hour; } }'#10'public int Minute { get { return _dt.Minute; } }'#10'public int Second { get { return _dt.Second; } }'#10,
+    'public int Millisecond { get { return _dt.Millisecond; } }'#10'public DayOfWeek DayOfWeek { get { return _dt.DayOfWeek; } }'#10'public DateTimeOffset Add(TimeSpan t) { return new DateTimeOffset(_dt.Add(t), _off); }'#10,
+    'public DateTimeOffset AddDays(double v) { return new DateTimeOffset(_dt.AddDays(v), _off); }'#10'public DateTimeOffset AddHours(double v) { return new DateTimeOffset(_dt.AddHours(v), _off); }'#10,
+    'public DateTimeOffset AddMinutes(double v) { return new DateTimeOffset(_dt.AddMinutes(v), _off); }'#10'public DateTimeOffset AddSeconds(double v) { return new DateTimeOffset(_dt.AddSeconds(v), _off); }'#10,
+    'public DateTimeOffset AddMonths(int v) { return new DateTimeOffset(_dt.AddMonths(v), _off); }'#10'public DateTimeOffset AddYears(int v) { return new DateTimeOffset(_dt.AddYears(v), _off); }'#10,
+    'public DateTimeOffset ToUniversalTime() { return new DateTimeOffset(UtcDateTime); }'#10'public DateTimeOffset ToLocalTime() { return new DateTimeOffset(UtcDateTime); }'#10,
+    'public DateTimeOffset ToOffset(TimeSpan offset) { return new DateTimeOffset(UtcDateTime.Add(offset), offset); }'#10'public long ToUnixTimeSeconds() { return (UtcTicks - new DateTime(1970, 1, 1).Ticks) / TimeSpan.TicksPerSecond; }'#10,
+    'public long ToUnixTimeMilliseconds() { return (UtcTicks - new DateTime(1970, 1, 1).Ticks) / TimeSpan.TicksPerMillisecond; }'#10,
+    'public int CompareTo(DateTimeOffset other) { long a = UtcTicks, b = other.UtcTicks; return a < b ? -1 : (a > b ? 1 : 0); }'#10'public int CompareTo(object obj) { if (!(obj is DateTimeOffset)) return 1; return CompareTo((DateTimeOffset)obj); }'#10,
+    'public bool Equals(DateTimeOffset other) { return UtcTicks == other.UtcTicks; }'#10'public override bool Equals(object obj) { return obj is DateTimeOffset && Equals((DateTimeOffset)obj); }'#10,
+    'public override int GetHashCode() { return UtcDateTime.GetHashCode(); }'#10'public string ToString(string format) { return _dt.ToString(format); }'#10'public override string ToString()'#10'{'#10,
+    'long m = (long)_off.TotalMinutes; string sg = m < 0 ? "-" : "+"; if (m < 0) m = -m;'#10'return _dt.ToString() + " " + sg + (m / 60).ToString("00") + ":" + (m % 60).ToString("00");'#10'}'#10,
+    'public static bool operator ==(DateTimeOffset a, DateTimeOffset b) { return a.UtcTicks == b.UtcTicks; }'#10'public static bool operator !=(DateTimeOffset a, DateTimeOffset b) { return a.UtcTicks != b.UtcTicks; }'#10,
+    'public static bool operator <(DateTimeOffset a, DateTimeOffset b) { return a.UtcTicks < b.UtcTicks; }'#10'public static bool operator >(DateTimeOffset a, DateTimeOffset b) { return a.UtcTicks > b.UtcTicks; }'#10,
+    'public static bool operator <=(DateTimeOffset a, DateTimeOffset b) { return a.UtcTicks <= b.UtcTicks; }'#10'public static bool operator >=(DateTimeOffset a, DateTimeOffset b) { return a.UtcTicks >= b.UtcTicks; }'#10,
+    'public static TimeSpan operator -(DateTimeOffset a, DateTimeOffset b) { return new TimeSpan(a.UtcTicks - b.UtcTicks); }'#10'public static implicit operator DateTimeOffset(DateTime dateTime) { return new DateTimeOffset(dateTime); }'#10'}'#10'}'#10,
+    'namespace System.Linq'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
+    'public interface IQueryable : System.Collections.IEnumerable { Type ElementType { get; } }'#10'public interface IQueryable<T> : IEnumerable<T>, IQueryable { }'#10'public interface IOrderedQueryable<T> : IQueryable<T> { }'#10,
+    'internal sealed class __Queryable<T> : IOrderedQueryable<T>'#10'{'#10'IEnumerable<T> _src;'#10'internal __Queryable(IEnumerable<T> src) { _src = src; }'#10'public Type ElementType { get { return typeof(T); } }'#10,
+    'public IEnumerator<T> GetEnumerator() { return _src.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _src.GetEnumerator(); }'#10'}'#10'public static class Queryable'#10'{'#10,
+    '// Zero C# n''a pas d''arbres d''expressions : une requete IQueryable est'#10'// executee en memoire par les operateurs de System.Linq.Enumerable'#10,
+    'public static IQueryable<T> AsQueryable<T>(this IEnumerable<T> source) { IQueryable<T> q = source as IQueryable<T>; return q != null ? q : new __Queryable<T>(source); }'#10'}'#10'}'#10#10'namespace Microsoft.Extensions.Primitives'#10'{'#10'using System;'#10,
+    'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10'public struct StringValues : IEnumerable<string>'#10'{'#10'string[] _v;'#10,
+    'public StringValues(string value) { _v = value == null ? null : new string[] { value }; }'#10'public StringValues(string[] values) { _v = values; }'#10'public static readonly StringValues Empty = new StringValues((string[])null);'#10,
+    'public int Count { get { return _v == null ? 0 : _v.Length; } }'#10'public string this[int index] { get { return _v[index]; } }'#10'public string[] ToArray() { return _v == null ? new string[0] : _v; }'#10,
+    'public static bool IsNullOrEmpty(StringValues value) { return value.Count == 0 || (value.Count == 1 && string.IsNullOrEmpty(value._v[0])); }'#10'public override string ToString() { return _v == null ? "" : string.Join(",", _v); }'#10,
+    'public IEnumerator<string> GetEnumerator() { List<string> l = new List<string>(ToArray()); return l.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return GetEnumerator(); }'#10,
+    'public static implicit operator StringValues(string value) { return new StringValues(value); }'#10'public static implicit operator StringValues(string[] values) { return new StringValues(values); }'#10,
+    'public static implicit operator string(StringValues values) { return values.Count == 0 ? null : values.ToString(); }'#10'}'#10'}'#10#10'namespace Microsoft.Extensions.Configuration'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10,
+    'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10'public interface IConfiguration'#10'{'#10'string this[string key] { get; set; }'#10'IConfigurationSection GetSection(string key);'#10,
+    'IEnumerable<IConfigurationSection> GetChildren();'#10'}'#10'public interface IConfigurationSection : IConfiguration { string Key { get; } string Path { get; } string Value { get; set; } }'#10,
+    'public interface IConfigurationRoot : IConfiguration { void Reload(); }'#10'public interface IConfigurationSource { }'#10'public interface IConfigurationBuilder'#10'{'#10'IDictionary<string, object> Properties { get; }'#10,
+    'IList<IConfigurationSource> Sources { get; }'#10'IConfigurationBuilder Add(IConfigurationSource source);'#10'IConfigurationRoot Build();'#10'}'#10'public static class ConfigurationPath'#10'{'#10'public static readonly string KeyDelimiter = ":";'#10,
+    'public static string Combine(string a, string b) { return string.IsNullOrEmpty(a) ? b : a + ":" + b; }'#10,
+    'public static string GetSectionKey(string path) { int i = path == null ? -1 : path.LastIndexOf('':''); return i < 0 ? path : path.Substring(i + 1); }'#10,
+    'public static string GetParentPath(string path) { int i = path == null ? -1 : path.LastIndexOf('':''); return i < 0 ? null : path.Substring(0, i); }'#10'}'#10'// cles "A:B:C" sans distinction de casse ; un fichier JSON est aplati'#10,
+    'public sealed class __ConfigData'#10'{'#10'internal Dictionary<string, string> D = new Dictionary<string, string>();'#10'internal List<string> Keys = new List<string>();'#10,
+    'internal string Get(string k) { string v; return k != null && D.TryGetValue(k.ToLowerInvariant(), out v) ? v : null; }'#10,
+    'internal void Set(string k, string v) { string lk = k.ToLowerInvariant(); if (!D.ContainsKey(lk)) Keys.Add(k); D[lk] = v; }'#10'internal List<string> Children(string path)'#10'{'#10,
+    'List<string> r = new List<string>(); string p = string.IsNullOrEmpty(path) ? "" : path.ToLowerInvariant() + ":";'#10'foreach (string k in Keys)'#10'{'#10'string lk = k.ToLowerInvariant();'#10'if (!lk.StartsWith(p)) continue;'#10,
+    'string rest = k.Substring(p.Length); int i = rest.IndexOf('':''); if (i >= 0) rest = rest.Substring(0, i);'#10'string full = p.Length == 0 ? rest : path + ":" + rest;'#10,
+    'bool seen = false; foreach (string x in r) if (string.Compare(x, full, StringComparison.OrdinalIgnoreCase) == 0) seen = true;'#10'if (!seen && rest.Length > 0) r.Add(full);'#10'}'#10'return r;'#10'}'#10'internal void LoadJson(string text)'#10'{'#10,
+    'int i = 0; SkipWs(text, ref i);'#10'if (i < text.Length) Value(text, ref i, "");'#10'}'#10'static void SkipWs(string s, ref int i)'#10'{'#10'while (i < s.Length)'#10'{'#10'char c = s[i];'#10,
+    'if (c == '' '' || c == ''\t'' || c == ''\r'' || c == ''\n'' || c == ''\uFEFF'' || c == '','') { i++; continue; }'#10'if (c == ''/'' && i + 1 < s.Length && s[i + 1] == ''/'') { while (i < s.Length && s[i] != ''\n'') i++; continue; }'#10,
+    'if (c == ''/'' && i + 1 < s.Length && s[i + 1] == ''*'') { i += 2; while (i + 1 < s.Length && !(s[i] == ''*'' && s[i + 1] == ''/'')) i++; i += 2; continue; }'#10'break;'#10'}'#10'}'#10'static string Str(string s, ref int i)'#10'{'#10,
+    'System.Text.StringBuilder sb = new System.Text.StringBuilder(); i++;'#10'while (i < s.Length && s[i] != ''"'')'#10'{'#10'char c = s[i++];'#10'if (c == ''\\'' && i < s.Length)'#10'{'#10'char e = s[i++];'#10,
+    'if (e == ''n'') sb.Append(''\n''); else if (e == ''t'') sb.Append(''\t''); else if (e == ''r'') sb.Append(''\r'');'#10'else if (e == ''u'' && i + 4 <= s.Length) { sb.Append((char)Convert.ToInt32(s.Substring(i, 4), 16)); i += 4; }'#10'else sb.Append(e);'#10'}'#10,
+    'else sb.Append(c);'#10'}'#10'i++;'#10'return sb.ToString();'#10'}'#10'void Value(string s, ref int i, string path)'#10'{'#10'SkipWs(s, ref i);'#10'if (i >= s.Length) return;'#10'char c = s[i];'#10'if (c == ''{'')'#10'{'#10'i++;'#10'while (true)'#10'{'#10'SkipWs(s, ref i);'#10'if (i >= s.Length) return;'#10,
+    'if (s[i] == ''}'') { i++; return; }'#10'if (s[i] != ''"'') { i++; continue; }'#10'string k = Str(s, ref i);'#10'SkipWs(s, ref i);'#10'if (i < s.Length && s[i] == '':'') i++;'#10'Value(s, ref i, ConfigurationPath.Combine(path, k));'#10'}'#10'}'#10'if (c == ''['')'#10'{'#10,
+    'i++; int n = 0;'#10'while (true)'#10'{'#10'SkipWs(s, ref i);'#10'if (i >= s.Length) return;'#10'if (s[i] == '']'') { i++; return; }'#10'Value(s, ref i, ConfigurationPath.Combine(path, n.ToString())); n++;'#10'}'#10'}'#10'if (c == ''"'') { Set(path, Str(s, ref i)); return; }'#10,
+    'int b = i;'#10'while (i < s.Length && s[i] != '','' && s[i] != ''}'' && s[i] != '']'' && s[i] != ''\n'' && s[i] != ''\r'') i++;'#10'string v = s.Substring(b, i - b).Trim();'#10'Set(path, v == "null" ? null : v);'#10'}'#10'}'#10,
+    'public class ConfigurationSection : IConfigurationSection'#10'{'#10'__ConfigData _d; string _path;'#10'internal ConfigurationSection(__ConfigData d, string path) { _d = d; _path = path; }'#10,
+    'public string Key { get { return ConfigurationPath.GetSectionKey(_path); } }'#10'public string Path { get { return _path; } }'#10'public string Value { get { return _d.Get(_path); } set { _d.Set(_path, value); } }'#10,
+    'public string this[string key] { get { return _d.Get(ConfigurationPath.Combine(_path, key)); } set { _d.Set(ConfigurationPath.Combine(_path, key), value); } }'#10,
+    'public IConfigurationSection GetSection(string key) { return new ConfigurationSection(_d, ConfigurationPath.Combine(_path, key)); }'#10,
+    'public IEnumerable<IConfigurationSection> GetChildren() { List<IConfigurationSection> r = new List<IConfigurationSection>(); foreach (string k in _d.Children(_path)) r.Add(new ConfigurationSection(_d, k)); return r; }'#10'}'#10,
+    'public class ConfigurationRoot : IConfigurationRoot'#10'{'#10'internal __ConfigData _d;'#10'public ConfigurationRoot() { _d = new __ConfigData(); }'#10'internal ConfigurationRoot(__ConfigData d) { _d = d; }'#10,
+    'public string this[string key] { get { return _d.Get(key); } set { _d.Set(key, value); } }'#10'public IConfigurationSection GetSection(string key) { return new ConfigurationSection(_d, key); }'#10,
+    'public IEnumerable<IConfigurationSection> GetChildren() { List<IConfigurationSection> r = new List<IConfigurationSection>(); foreach (string k in _d.Children("")) r.Add(new ConfigurationSection(_d, k)); return r; }'#10'public void Reload() { }'#10,
+    '}'#10'internal sealed class __JsonSource : IConfigurationSource { internal string Path; internal bool Optional; }'#10'public class ConfigurationBuilder : IConfigurationBuilder'#10'{'#10'internal __ConfigData _d = new __ConfigData();'#10,
+    'List<IConfigurationSource> _src = new List<IConfigurationSource>();'#10'Dictionary<string, object> _props = new Dictionary<string, object>();'#10'public IDictionary<string, object> Properties { get { return _props; } }'#10,
+    'public IList<IConfigurationSource> Sources { get { return _src; } }'#10'public IConfigurationBuilder Add(IConfigurationSource source) { _src.Add(source); return this; }'#10'public IConfigurationRoot Build() { return new ConfigurationRoot(_d); }'#10'}'#10,
+    '// WebApplicationBuilder.Configuration : a la fois source et configuration'#10'public sealed class ConfigurationManager : ConfigurationRoot, IConfigurationBuilder'#10'{'#10'List<IConfigurationSource> _src = new List<IConfigurationSource>();'#10,
+    'Dictionary<string, object> _props = new Dictionary<string, object>();'#10'public ConfigurationManager() { }'#10'public IDictionary<string, object> Properties { get { return _props; } }'#10,
+    'public IList<IConfigurationSource> Sources { get { return _src; } }'#10'public IConfigurationBuilder Add(IConfigurationSource source) { _src.Add(source); return this; }'#10'public IConfigurationRoot Build() { return this; }'#10'}'#10,
+    'public static class ConfigurationExtensions'#10'{'#10'public static string GetConnectionString(this IConfiguration configuration, string name) { return configuration["ConnectionStrings:" + name]; }'#10,
+    'public static bool Exists(this IConfigurationSection section) { return section != null && (section.Value != null || new List<IConfigurationSection>(section.GetChildren()).Count > 0); }'#10,
+    'public static IConfigurationSection GetRequiredSection(this IConfiguration configuration, string key) { IConfigurationSection s = configuration.GetSection(key); if (!s.Exists()) throw new InvalidOperationException("Section ''" + key + "'' int',
+    'rouvable."); return s; }'#10'public static IEnumerable<KeyValuePair<string, string>> AsEnumerable(this IConfiguration configuration)'#10'{'#10'List<KeyValuePair<string, string>> r = new List<KeyValuePair<string, string>>();'#10,
+    'ConfigurationRoot root = configuration as ConfigurationRoot;'#10'if (root != null) foreach (string k in root._d.Keys) r.Add(new KeyValuePair<string, string>(k, root._d.Get(k)));'#10'return r;'#10'}'#10,
+    'internal static __ConfigData Data(IConfigurationBuilder b)'#10'{'#10'ConfigurationRoot r = b as ConfigurationRoot; if (r != null) return r._d;'#10'ConfigurationBuilder cb = b as ConfigurationBuilder; if (cb != null) return cb._d;'#10,
+    'return new __ConfigData();'#10'}'#10'}'#10'public static class ConfigurationBinder'#10'{'#10'public static T GetValue<T>(this IConfiguration configuration, string key) { return GetValue<T>(configuration, key, default(T)); }'#10,
+    'public static T GetValue<T>(this IConfiguration configuration, string key, T defaultValue)'#10'{'#10'string s = configuration[key];'#10'if (s == null) return defaultValue;'#10'Type t = typeof(T);'#10'if (t == typeof(string)) return (T)(object)s;'#10,
+    'if (t == typeof(int)) return (T)(object)int.Parse(s);'#10'if (t == typeof(long)) return (T)(object)long.Parse(s);'#10'if (t == typeof(bool)) return (T)(object)(string.Compare(s, "true", StringComparison.OrdinalIgnoreCase) == 0);'#10,
+    'if (t == typeof(double)) return (T)(object)double.Parse(s);'#10'return defaultValue;'#10'}'#10'}'#10'public static class JsonConfigurationExtensions'#10'{'#10,
+    'public static IConfigurationBuilder AddJsonFile(this IConfigurationBuilder builder, string path) { return AddJsonFile(builder, path, false, false); }'#10,
+    'public static IConfigurationBuilder AddJsonFile(this IConfigurationBuilder builder, string path, bool optional) { return AddJsonFile(builder, path, optional, false); }'#10,
+    'public static IConfigurationBuilder AddJsonFile(this IConfigurationBuilder builder, string path, bool optional, bool reloadOnChange)'#10'{'#10'string p = path;'#10,
+    'if (!System.IO.File.Exists(p)) { p = System.IO.Path.Combine(AppContextZ.BaseDir(), path); }'#10'if (!System.IO.File.Exists(p))'#10'{'#10,
+    'if (!optional) throw new System.IO.FileNotFoundException("Le fichier de configuration ''" + path + "'' est introuvable.");'#10'return builder;'#10'}'#10'ConfigurationExtensions.Data(builder).LoadJson(System.IO.File.ReadAllText(p));'#10'return builder;'#10'}'#10'}'#10,
+    'internal static class AppContextZ'#10'{'#10,
+    'internal static string BaseDir() { string a = Environment.GetCommandLineArgs().Length > 0 ? Environment.GetCommandLineArgs()[0] : ""; string d = System.IO.Path.GetDirectoryName(a); return d == null ? "" : d; }'#10'}'#10,
+    'public static class EnvironmentVariablesExtensions'#10'{'#10'public static IConfigurationBuilder AddEnvironmentVariables(this IConfigurationBuilder builder) { return builder; }'#10,
+    'public static IConfigurationBuilder AddEnvironmentVariables(this IConfigurationBuilder builder, string prefix) { return builder; }'#10'}'#10'public static class CommandLineConfigurationExtensions'#10'{'#10,
+    'public static IConfigurationBuilder AddCommandLine(this IConfigurationBuilder builder, string[] args)'#10'{'#10'__ConfigData d = ConfigurationExtensions.Data(builder);'#10'if (args == null) return builder;'#10'for (int i = 0; i < args.Length; i++)'#10'{'#10,
+    'string a = args[i];'#10'if (a.StartsWith("--")) a = a.Substring(2); else if (a.StartsWith("/")) a = a.Substring(1); else continue;'#10'int e = a.IndexOf(''='');'#10'if (e > 0) d.Set(a.Substring(0, e), a.Substring(e + 1));'#10,
+    'else if (i + 1 < args.Length) { d.Set(a, args[i + 1]); i++; }'#10'}'#10'return builder;'#10'}'#10'}'#10'public static class MemoryConfigurationBuilderExtensions'#10'{'#10,
+    'public static IConfigurationBuilder AddInMemoryCollection(this IConfigurationBuilder builder, IEnumerable<KeyValuePair<string, string>> initialData)'#10'{'#10'__ConfigData d = ConfigurationExtensions.Data(builder);'#10,
+    'if (initialData != null) foreach (KeyValuePair<string, string> kv in initialData) d.Set(kv.Key, kv.Value);'#10'return builder;'#10'}'#10'}'#10'}'#10'namespace Microsoft.Extensions.Configuration.UserSecrets'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10,
+    'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
+    'public class UserSecretsIdAttribute : Attribute { public UserSecretsIdAttribute(string userSecretId) { UserSecretsId = userSecretId; } public string UserSecretsId { get; } }'#10'}'#10'namespace Microsoft.Extensions.DependencyInjection'#10'{'#10,
+    'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
+    'public enum ServiceLifetime { Singleton = 0, Scoped = 1, Transient = 2 }'#10'public class ServiceDescriptor'#10'{'#10,
+    'public ServiceDescriptor(Type serviceType, Type implementationType, ServiceLifetime lifetime) { ServiceType = serviceType; ImplementationType = implementationType; Lifetime = lifetime; }'#10,
+    'public ServiceDescriptor(Type serviceType, object instance) { ServiceType = serviceType; ImplementationInstance = instance; Lifetime = ServiceLifetime.Singleton; }'#10,
+    'public ServiceDescriptor(Type serviceType, Func<IServiceProvider, object> factory, ServiceLifetime lifetime) { ServiceType = serviceType; ImplementationFactory = factory; Lifetime = lifetime; }'#10'public Type ServiceType { get; }'#10,
+    'public Type ImplementationType { get; }'#10'public object ImplementationInstance { get; }'#10'public Func<IServiceProvider, object> ImplementationFactory { get; }'#10'public ServiceLifetime Lifetime { get; }'#10,
+    'public static ServiceDescriptor Singleton(Type serviceType, Type implementationType) { return new ServiceDescriptor(serviceType, implementationType, ServiceLifetime.Singleton); }'#10,
+    'public static ServiceDescriptor Scoped(Type serviceType, Type implementationType) { return new ServiceDescriptor(serviceType, implementationType, ServiceLifetime.Scoped); }'#10,
+    'public static ServiceDescriptor Transient(Type serviceType, Type implementationType) { return new ServiceDescriptor(serviceType, implementationType, ServiceLifetime.Transient); }'#10'public override string ToString()'#10'{'#10,
+    'string i = ImplementationType != null ? ImplementationType.Name : (ImplementationInstance != null ? "instance" : "fabrique");'#10'return ServiceType.Name + " -> " + i + " (" + Lifetime.ToString() + ")";'#10'}'#10'}'#10,
+    'public interface IServiceCollection : IList<ServiceDescriptor> { }'#10'public class ServiceCollection : List<ServiceDescriptor>, IServiceCollection { }'#10'public interface IServiceScope : IDisposable { IServiceProvider ServiceProvider { get; } }'#10,
+    'public interface IServiceScopeFactory { IServiceScope CreateScope(); }'#10'public interface IServiceProviderIsService { bool IsService(Type serviceType); }'#10'// Fournisseur de services : instances et fabriques seulement ; Zero C# n''a'#10,
+    '// pas de reflexion pour appeler un constructeur d''apres son type'#10'// (ImplementationType) : GetService rend alors null.'#10'public sealed class ServiceProvider : IServiceProvider, IServiceScopeFactory, IServiceScope, IDisposable'#10'{'#10,
+    'IServiceCollection _c;'#10'Dictionary<int, object> _single = new Dictionary<int, object>();'#10'internal ServiceProvider(IServiceCollection c) { _c = c; }'#10'public IServiceProvider ServiceProvider { get { return this; } }'#10,
+    'public IServiceScope CreateScope() { return new ServiceProvider(_c); }'#10'public void Dispose() { }'#10'public object GetService(Type serviceType)'#10'{'#10,
+    'if (serviceType == typeof(IServiceProvider) || serviceType == typeof(IServiceScopeFactory)) return this;'#10'for (int i = _c.Count - 1; i >= 0; i--)'#10'{'#10'ServiceDescriptor d = _c[i];'#10'if (d.ServiceType != serviceType) continue;'#10,
+    'if (d.ImplementationInstance != null) return d.ImplementationInstance;'#10'if (d.ImplementationFactory != null)'#10'{'#10'if (d.Lifetime == ServiceLifetime.Transient) return d.ImplementationFactory(this);'#10,
+    'object o; if (_single.TryGetValue(i, out o)) return o;'#10'o = d.ImplementationFactory(this); _single[i] = o; return o;'#10'}'#10'return null;'#10'}'#10'return null;'#10'}'#10'}'#10,
+    'public class ServiceProviderOptions { public bool ValidateScopes { get; set; } public bool ValidateOnBuild { get; set; } }'#10'public static class ServiceCollectionContainerBuilderExtensions'#10'{'#10,
+    'public static ServiceProvider BuildServiceProvider(this IServiceCollection services) { return new ServiceProvider(services); }'#10,
+    'public static ServiceProvider BuildServiceProvider(this IServiceCollection services, bool validateScopes) { return new ServiceProvider(services); }'#10,
+    'public static ServiceProvider BuildServiceProvider(this IServiceCollection services, ServiceProviderOptions options) { return new ServiceProvider(services); }'#10'}'#10'public static class ServiceCollectionServiceExtensions'#10'{'#10,
+    'static IServiceCollection A(IServiceCollection s, ServiceDescriptor d) { s.Add(d); return s; }'#10,
+    'public static IServiceCollection AddSingleton<TService>(this IServiceCollection services) { return A(services, new ServiceDescriptor(typeof(TService), typeof(TService), ServiceLifetime.Singleton)); }'#10,
+    'public static IServiceCollection AddSingleton<TService, TImplementation>(this IServiceCollection services) { return A(services, new ServiceDescriptor(typeof(TService), typeof(TImplementation), ServiceLifetime.Singleton)); }'#10,
+    'public static IServiceCollection AddSingleton<TService>(this IServiceCollection services, TService implementationInstance) { return A(services, new ServiceDescriptor(typeof(TService), (object)implementationInstance)); }'#10,
+    'public static IServiceCollection AddSingleton<TService>(this IServiceCollection services, Func<IServiceProvider, TService> implementationFactory) { return A(services, new ServiceDescriptor(typeof(TService), sp => (object)implementationFacto',
+    'ry(sp), ServiceLifetime.Singleton)); }'#10,
+    'public static IServiceCollection AddSingleton(this IServiceCollection services, Type serviceType, Type implementationType) { return A(services, new ServiceDescriptor(serviceType, implementationType, ServiceLifetime.Singleton)); }'#10,
+    'public static IServiceCollection AddSingleton(this IServiceCollection services, Type serviceType, object implementationInstance) { return A(services, new ServiceDescriptor(serviceType, implementationInstance)); }'#10,
+    'public static IServiceCollection AddSingleton(this IServiceCollection services, Type serviceType) { return A(services, new ServiceDescriptor(serviceType, serviceType, ServiceLifetime.Singleton)); }'#10,
+    'public static IServiceCollection AddScoped<TService>(this IServiceCollection services) { return A(services, new ServiceDescriptor(typeof(TService), typeof(TService), ServiceLifetime.Scoped)); }'#10,
+    'public static IServiceCollection AddScoped<TService, TImplementation>(this IServiceCollection services) { return A(services, new ServiceDescriptor(typeof(TService), typeof(TImplementation), ServiceLifetime.Scoped)); }'#10,
+    'public static IServiceCollection AddScoped<TService>(this IServiceCollection services, Func<IServiceProvider, TService> implementationFactory) { return A(services, new ServiceDescriptor(typeof(TService), sp => (object)implementationFactory(',
+    'sp), ServiceLifetime.Scoped)); }'#10,
+    'public static IServiceCollection AddScoped(this IServiceCollection services, Type serviceType, Type implementationType) { return A(services, new ServiceDescriptor(serviceType, implementationType, ServiceLifetime.Scoped)); }'#10,
+    'public static IServiceCollection AddScoped(this IServiceCollection services, Type serviceType) { return A(services, new ServiceDescriptor(serviceType, serviceType, ServiceLifetime.Scoped)); }'#10,
+    'public static IServiceCollection AddTransient<TService>(this IServiceCollection services) { return A(services, new ServiceDescriptor(typeof(TService), typeof(TService), ServiceLifetime.Transient)); }'#10,
+    'public static IServiceCollection AddTransient<TService, TImplementation>(this IServiceCollection services) { return A(services, new ServiceDescriptor(typeof(TService), typeof(TImplementation), ServiceLifetime.Transient)); }'#10,
+    'public static IServiceCollection AddTransient<TService>(this IServiceCollection services, Func<IServiceProvider, TService> implementationFactory) { return A(services, new ServiceDescriptor(typeof(TService), sp => (object)implementationFacto',
+    'ry(sp), ServiceLifetime.Transient)); }'#10,
+    'public static IServiceCollection AddTransient(this IServiceCollection services, Type serviceType, Type implementationType) { return A(services, new ServiceDescriptor(serviceType, implementationType, ServiceLifetime.Transient)); }'#10,
+    'public static IServiceCollection AddTransient(this IServiceCollection services, Type serviceType) { return A(services, new ServiceDescriptor(serviceType, serviceType, ServiceLifetime.Transient)); }'#10'}'#10,
+    'public static class ServiceProviderServiceExtensions'#10'{'#10'public static T GetService<T>(this IServiceProvider provider) { object o = provider.GetService(typeof(T)); return o == null ? default(T) : (T)o; }'#10,
+    'public static T GetRequiredService<T>(this IServiceProvider provider) { return (T)GetRequiredService(provider, typeof(T)); }'#10'public static object GetRequiredService(this IServiceProvider provider, Type serviceType)'#10'{'#10,
+    'object o = provider.GetService(serviceType);'#10,
+    'if (o == null) throw new InvalidOperationException("Aucun service de type ''" + serviceType.FullName + "'' n''est inscrit (Zero C# : seules les instances et les fabriques sont construites, sans r\u00e9flexion).");'#10'return o;'#10'}'#10,
+    'public static IEnumerable<T> GetServices<T>(this IServiceProvider provider) { List<T> l = new List<T>(); T x = GetService<T>(provider); if (x != null) l.Add(x); return l; }'#10,
+    'public static IServiceScope CreateScope(this IServiceProvider provider) { IServiceScopeFactory f = provider.GetService(typeof(IServiceScopeFactory)) as IServiceScopeFactory; return f == null ? null : f.CreateScope(); }'#10'}'#10'}'#10,
+    'namespace Microsoft.Extensions.DependencyInjection.Extensions'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10,
+    'using Microsoft.Extensions.DependencyInjection;'#10'public static class ServiceCollectionDescriptorExtensions'#10'{'#10,
+    'static bool Has(IServiceCollection s, Type t) { foreach (ServiceDescriptor d in s) if (d.ServiceType == t) return true; return false; }'#10,
+    'public static void TryAdd(this IServiceCollection collection, ServiceDescriptor descriptor) { if (!Has(collection, descriptor.ServiceType)) collection.Add(descriptor); }'#10,
+    'public static void TryAddSingleton<TService>(this IServiceCollection collection) { if (!Has(collection, typeof(TService))) collection.AddSingleton<TService>(); }'#10,
+    'public static void TryAddSingleton<TService, TImplementation>(this IServiceCollection collection) { if (!Has(collection, typeof(TService))) collection.AddSingleton<TService, TImplementation>(); }'#10,
+    'public static void TryAddScoped<TService, TImplementation>(this IServiceCollection collection) { if (!Has(collection, typeof(TService))) collection.AddScoped<TService, TImplementation>(); }'#10,
+    'public static void TryAddTransient<TService, TImplementation>(this IServiceCollection collection) { if (!Has(collection, typeof(TService))) collection.AddTransient<TService, TImplementation>(); }'#10'}'#10'}'#10,
+    'namespace Microsoft.Extensions.DependencyInjection'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
+    'public static class OptionsServiceCollectionExtensions'#10'{'#10'public static IServiceCollection AddOptions(this IServiceCollection services) { return services; }'#10,
+    'public static IServiceCollection Configure<TOptions>(this IServiceCollection services, Action<TOptions> configureOptions) { services.Add(new ServiceDescriptor(typeof(Microsoft.Extensions.Options.IConfigureOptions<TOptions>), (object)new Mic',
+    'rosoft.Extensions.Options.ConfigureOptions<TOptions>(configureOptions))); return services; }'#10,
+    'public static IServiceCollection Configure<TOptions>(this IServiceCollection services, Microsoft.Extensions.Configuration.IConfiguration config) { return services; }'#10'}'#10'public static class HttpClientFactoryServiceCollectionExtensions'#10'{'#10,
+    'public static IServiceCollection AddHttpClient(this IServiceCollection services) { return services; }'#10'}'#10'public static class MemoryCacheServiceCollectionExtensions'#10'{'#10,
+    'public static IServiceCollection AddMemoryCache(this IServiceCollection services) { return services; }'#10'public static IServiceCollection AddDistributedMemoryCache(this IServiceCollection services) { return services; }'#10'}'#10'}'#10,
+    'namespace Microsoft.Extensions.Options'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
+    'public interface IOptions<TOptions> { TOptions Value { get; } }'#10'public interface IOptionsSnapshot<TOptions> : IOptions<TOptions> { TOptions Get(string name); }'#10,
+    'public interface IOptionsMonitor<TOptions> { TOptions CurrentValue { get; } TOptions Get(string name); }'#10'public interface IConfigureOptions<TOptions> { void Configure(TOptions options); }'#10,
+    'public class ConfigureOptions<TOptions> : IConfigureOptions<TOptions>'#10'{'#10'Action<TOptions> _a;'#10'public ConfigureOptions(Action<TOptions> action) { _a = action; }'#10'public Action<TOptions> Action { get { return _a; } }'#10,
+    'public virtual void Configure(TOptions options) { if (_a != null) _a(options); }'#10'}'#10,
+    'public class OptionsWrapper<TOptions> : IOptions<TOptions> { TOptions _v; public OptionsWrapper(TOptions options) { _v = options; } public TOptions Value { get { return _v; } } }'#10'public static class Options'#10'{'#10,
+    'public static readonly string DefaultName = "";'#10'public static IOptions<TOptions> Create<TOptions>(TOptions options) { return new OptionsWrapper<TOptions>(options); }'#10'}'#10'}'#10#10'namespace Microsoft.Extensions.Logging'#10'{'#10'using System;'#10,
+    'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
+    'public enum LogLevel { Trace = 0, Debug = 1, Information = 2, Warning = 3, Error = 4, Critical = 5, None = 6 }'#10'public struct EventId'#10'{'#10'int _id; string _name;'#10'public EventId(int id) { _id = id; _name = null; }'#10,
+    'public EventId(int id, string name) { _id = id; _name = name; }'#10'public int Id { get { return _id; } }'#10'public string Name { get { return _name; } }'#10'public override string ToString() { return _name != null ? _name : _id.ToString(); }'#10,
+    'public static implicit operator EventId(int i) { return new EventId(i); }'#10'}'#10'// Zero C# n''a pas de methodes generiques dans les interfaces : l''etat est un object'#10'public interface ILogger'#10'{'#10,
+    'void Log(LogLevel logLevel, EventId eventId, object state, Exception exception, Func<object, Exception, string> formatter);'#10'bool IsEnabled(LogLevel logLevel);'#10'IDisposable BeginScope(object state);'#10'}'#10,
+    'public interface ILogger<out TCategoryName> : ILogger { }'#10'public interface ILoggerProvider : IDisposable { ILogger CreateLogger(string categoryName); }'#10,
+    'public interface ILoggerFactory : IDisposable { ILogger CreateLogger(string categoryName); void AddProvider(ILoggerProvider provider); }'#10,
+    'public interface ILoggingBuilder { Microsoft.Extensions.DependencyInjection.IServiceCollection Services { get; } }'#10'internal sealed class __NoScope : IDisposable { public void Dispose() { } }'#10,
+    '// journal sur la console, presente comme celui de .NET :'#10'//   info: Categorie[0]'#10'//         message'#10'public class __ConsoleLogger : ILogger'#10'{'#10'string _cat;'#10'internal static LogLevel MinLevel = LogLevel.Information;'#10,
+    'internal static bool Enabled = true;'#10'public __ConsoleLogger(string category) { _cat = category; }'#10'public bool IsEnabled(LogLevel logLevel) { return Enabled && logLevel >= MinLevel && logLevel != LogLevel.None; }'#10,
+    'public IDisposable BeginScope(object state) { return new __NoScope(); }'#10'public void Log(LogLevel logLevel, EventId eventId, object state, Exception exception, Func<object, Exception, string> formatter)'#10'{'#10'if (!IsEnabled(logLevel)) return;'#10,
+    'string m = formatter != null ? formatter(state, exception) : (state == null ? "" : state.ToString());'#10'string t = "info";'#10,
+    'if (logLevel == LogLevel.Trace) t = "trce"; else if (logLevel == LogLevel.Debug) t = "dbug"; else if (logLevel == LogLevel.Warning) t = "warn";'#10,
+    'else if (logLevel == LogLevel.Error) t = "fail"; else if (logLevel == LogLevel.Critical) t = "crit";'#10'Console.WriteLine(t + ": " + _cat + "[" + eventId.Id.ToString() + "]");'#10'Console.WriteLine("      " + m);'#10,
+    'if (exception != null) Console.WriteLine("      " + exception.ToString());'#10'}'#10'}'#10'public class Logger<T> : ILogger<T>'#10'{'#10'ILogger _l;'#10,
+    'public Logger(ILoggerFactory factory) { _l = factory == null ? new __ConsoleLogger(typeof(T).FullName) : factory.CreateLogger(typeof(T).FullName); }'#10,
+    'public void Log(LogLevel logLevel, EventId eventId, object state, Exception exception, Func<object, Exception, string> formatter) { _l.Log(logLevel, eventId, state, exception, formatter); }'#10,
+    'public bool IsEnabled(LogLevel logLevel) { return _l.IsEnabled(logLevel); }'#10'public IDisposable BeginScope(object state) { return _l.BeginScope(state); }'#10'}'#10'public class LoggerFactory : ILoggerFactory'#10'{'#10,
+    'List<ILoggerProvider> _p = new List<ILoggerProvider>();'#10'public LoggerFactory() { }'#10,
+    'public static ILoggerFactory Create(Action<ILoggingBuilder> configure) { LoggerFactory f = new LoggerFactory(); if (configure != null) configure(new __LoggingBuilder(new Microsoft.Extensions.DependencyInjection.ServiceCollection())); return',
+    ' f; }'#10'public ILogger CreateLogger(string categoryName) { return _p.Count > 0 ? _p[0].CreateLogger(categoryName) : new __ConsoleLogger(categoryName); }'#10'public void AddProvider(ILoggerProvider provider) { _p.Add(provider); }'#10,
+    'public void Dispose() { }'#10'}'#10'internal sealed class __LoggingBuilder : ILoggingBuilder'#10'{'#10'Microsoft.Extensions.DependencyInjection.IServiceCollection _s;'#10,
+    'internal __LoggingBuilder(Microsoft.Extensions.DependencyInjection.IServiceCollection s) { _s = s; }'#10'public Microsoft.Extensions.DependencyInjection.IServiceCollection Services { get { return _s; } }'#10'}'#10,
+    'public static class LoggingBuilderExtensions'#10'{'#10'public static ILoggingBuilder ClearProviders(this ILoggingBuilder builder) { __ConsoleLogger.Enabled = false; return builder; }'#10,
+    'public static ILoggingBuilder AddConsole(this ILoggingBuilder builder) { __ConsoleLogger.Enabled = true; return builder; }'#10'public static ILoggingBuilder AddDebug(this ILoggingBuilder builder) { return builder; }'#10,
+    'public static ILoggingBuilder AddSimpleConsole(this ILoggingBuilder builder) { __ConsoleLogger.Enabled = true; return builder; }'#10,
+    'public static ILoggingBuilder SetMinimumLevel(this ILoggingBuilder builder, LogLevel level) { __ConsoleLogger.MinLevel = level; return builder; }'#10,
+    'public static ILoggingBuilder AddFilter(this ILoggingBuilder builder, string category, LogLevel level) { return builder; }'#10,
+    'public static ILoggingBuilder AddProvider(this ILoggingBuilder builder, ILoggerProvider provider) { return builder; }'#10'}'#10'public static class LoggerFactoryExtensions'#10'{'#10,
+    'public static ILogger<T> CreateLogger<T>(this ILoggerFactory factory) { return new Logger<T>(factory); }'#10'}'#10'public static class LoggerExtensions'#10'{'#10'// gabarit de message : {Nom} remplace, dans l''ordre, par les arguments'#10,
+    'internal static string Fmt(string message, object[] args)'#10'{'#10'if (message == null) return "";'#10'if (args == null || args.Length == 0) return message;'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder(); int k = 0;'#10,
+    'for (int i = 0; i < message.Length; i++)'#10'{'#10'char c = message[i];'#10'if (c == ''{'' && i + 1 < message.Length && message[i + 1] == ''{'') { sb.Append(''{''); i++; continue; }'#10,
+    'if (c == ''}'' && i + 1 < message.Length && message[i + 1] == ''}'') { sb.Append(''}''); i++; continue; }'#10,
+    'if (c == ''{'') { int j = message.IndexOf(''}'', i); if (j > i) { object a = k < args.Length ? args[k] : null; k++; sb.Append(a == null ? "(null)" : a.ToString()); i = j; continue; } }'#10'sb.Append(c);'#10'}'#10'return sb.ToString();'#10'}'#10,
+    'public static void Log(this ILogger logger, LogLevel logLevel, string message, params object[] args) { logger.Log(logLevel, new EventId(0), (object)Fmt(message, args), null, (s, e) => (string)s); }'#10,
+    'public static void Log(this ILogger logger, LogLevel logLevel, Exception exception, string message, params object[] args) { logger.Log(logLevel, new EventId(0), (object)Fmt(message, args), exception, (s, e) => (string)s); }'#10,
+    'public static void Log(this ILogger logger, LogLevel logLevel, EventId eventId, string message, params object[] args) { logger.Log(logLevel, eventId, (object)Fmt(message, args), null, (s, e) => (string)s); }'#10,
+    'public static void LogTrace(this ILogger logger, string message, params object[] args) { Log(logger, LogLevel.Trace, message, args); }'#10,
+    'public static void LogTrace(this ILogger logger, Exception exception, string message, params object[] args) { Log(logger, LogLevel.Trace, exception, message, args); }'#10,
+    'public static void LogDebug(this ILogger logger, string message, params object[] args) { Log(logger, LogLevel.Debug, message, args); }'#10,
+    'public static void LogDebug(this ILogger logger, Exception exception, string message, params object[] args) { Log(logger, LogLevel.Debug, exception, message, args); }'#10,
+    'public static void LogInformation(this ILogger logger, string message, params object[] args) { Log(logger, LogLevel.Information, message, args); }'#10,
+    'public static void LogInformation(this ILogger logger, Exception exception, string message, params object[] args) { Log(logger, LogLevel.Information, exception, message, args); }'#10,
+    'public static void LogInformation(this ILogger logger, EventId eventId, string message, params object[] args) { Log(logger, LogLevel.Information, eventId, message, args); }'#10,
+    'public static void LogWarning(this ILogger logger, string message, params object[] args) { Log(logger, LogLevel.Warning, message, args); }'#10,
+    'public static void LogWarning(this ILogger logger, Exception exception, string message, params object[] args) { Log(logger, LogLevel.Warning, exception, message, args); }'#10,
+    'public static void LogWarning(this ILogger logger, EventId eventId, string message, params object[] args) { Log(logger, LogLevel.Warning, eventId, message, args); }'#10,
+    'public static void LogError(this ILogger logger, string message, params object[] args) { Log(logger, LogLevel.Error, message, args); }'#10,
+    'public static void LogError(this ILogger logger, Exception exception, string message, params object[] args) { Log(logger, LogLevel.Error, exception, message, args); }'#10,
+    'public static void LogError(this ILogger logger, EventId eventId, string message, params object[] args) { Log(logger, LogLevel.Error, eventId, message, args); }'#10,
+    'public static void LogCritical(this ILogger logger, string message, params object[] args) { Log(logger, LogLevel.Critical, message, args); }'#10,
+    'public static void LogCritical(this ILogger logger, Exception exception, string message, params object[] args) { Log(logger, LogLevel.Critical, exception, message, args); }'#10'}'#10'}'#10'namespace Microsoft.Extensions.Logging.Abstractions'#10'{'#10,
+    'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
+    'public class NullLogger : Microsoft.Extensions.Logging.ILogger'#10'{'#10'public static readonly NullLogger Instance = new NullLogger();'#10,
+    'public void Log(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, object state, Exception exception, Func<object, Exception, string> formatter) { }'#10,
+    'public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) { return false; }'#10'public IDisposable BeginScope(object state) { return new Microsoft.Extensions.Logging.__NoScope(); }'#10'}'#10,
+    'public class NullLogger<T> : NullLogger, Microsoft.Extensions.Logging.ILogger<T> { public static new readonly NullLogger<T> Instance = new NullLogger<T>(); }'#10'}'#10#10'namespace Microsoft.Extensions.Hosting'#10'{'#10'using System;'#10,
+    'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
+    'public static class Environments { public static readonly string Development = "Development"; public static readonly string Staging = "Staging"; public static readonly string Production = "Production"; }'#10,
+    'public interface IHostEnvironment { string EnvironmentName { get; set; } string ApplicationName { get; set; } string ContentRootPath { get; set; } }'#10'public static class HostEnvironmentEnvExtensions'#10'{'#10,
+    'public static bool IsDevelopment(this IHostEnvironment hostEnvironment) { return IsEnvironment(hostEnvironment, Environments.Development); }'#10,
+    'public static bool IsStaging(this IHostEnvironment hostEnvironment) { return IsEnvironment(hostEnvironment, Environments.Staging); }'#10,
+    'public static bool IsProduction(this IHostEnvironment hostEnvironment) { return IsEnvironment(hostEnvironment, Environments.Production); }'#10,
+    'public static bool IsEnvironment(this IHostEnvironment hostEnvironment, string environmentName) { return string.Compare(hostEnvironment.EnvironmentName, environmentName, StringComparison.OrdinalIgnoreCase) == 0; }'#10'}'#10,
+    'public interface IHostApplicationLifetime { System.Threading.CancellationToken ApplicationStarted { get; } System.Threading.CancellationToken ApplicationStopping { get; } System.Threading.CancellationToken ApplicationStopped { get; } void S',
+    'topApplication(); }'#10'public interface IHostedService'#10'{'#10'System.Threading.Tasks.Task StartAsync(System.Threading.CancellationToken cancellationToken);'#10,
+    'System.Threading.Tasks.Task StopAsync(System.Threading.CancellationToken cancellationToken);'#10'}'#10'public abstract class BackgroundService : IHostedService, IDisposable'#10'{'#10,
+    'protected abstract System.Threading.Tasks.Task ExecuteAsync(System.Threading.CancellationToken stoppingToken);'#10,
+    'public virtual System.Threading.Tasks.Task StartAsync(System.Threading.CancellationToken cancellationToken) { return ExecuteAsync(cancellationToken); }'#10,
+    'public virtual System.Threading.Tasks.Task StopAsync(System.Threading.CancellationToken cancellationToken) { return System.Threading.Tasks.Task.CompletedTask; }'#10'public virtual void Dispose() { }'#10'}'#10'public interface IHost : IDisposable'#10'{'#10,
+    'IServiceProvider Services { get; }'#10'System.Threading.Tasks.Task StartAsync(System.Threading.CancellationToken cancellationToken);'#10'System.Threading.Tasks.Task StopAsync(System.Threading.CancellationToken cancellationToken);'#10'}'#10,
+    'public static class HostingAbstractionsHostExtensions'#10'{'#10'public static void Run(this IHost host) { host.StartAsync(System.Threading.CancellationToken.None).Wait(); host.StopAsync(System.Threading.CancellationToken.None).Wait(); }'#10,
+    'public static System.Threading.Tasks.Task RunAsync(this IHost host) { Run(host); return System.Threading.Tasks.Task.CompletedTask; }'#10,
+    'public static System.Threading.Tasks.Task RunAsync(this IHost host, System.Threading.CancellationToken token) { Run(host); return System.Threading.Tasks.Task.CompletedTask; }'#10,
+    'public static void Start(this IHost host) { host.StartAsync(System.Threading.CancellationToken.None).Wait(); }'#10'}'#10'public class HostBuilderContext'#10'{'#10,
+    'public HostBuilderContext(IDictionary<object, object> properties) { Properties = properties; }'#10'public IDictionary<object, object> Properties { get; }'#10'public Microsoft.Extensions.Configuration.IConfiguration Configuration { get; set; }'#10,
+    'public IHostEnvironment HostingEnvironment { get; set; }'#10'}'#10'internal sealed class __HostEnv : IHostEnvironment'#10'{'#10'public string EnvironmentName { get; set; }'#10'public string ApplicationName { get; set; }'#10,
+    'public string ContentRootPath { get; set; }'#10'internal static string DefaultName()'#10'{'#10'string e = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");'#10,
+    'if (string.IsNullOrEmpty(e)) e = Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");'#10'return string.IsNullOrEmpty(e) ? Environments.Production : e;'#10'}'#10'}'#10'// hote generique : demarre les IHostedService inscrits par une instance ou'#10,
+    '// une fabrique, puis s''arrete (pas de fils : ExecuteAsync va jusqu''au bout)'#10'public sealed class __Host : IHost'#10'{'#10'IServiceProvider _sp; Microsoft.Extensions.DependencyInjection.IServiceCollection _c;'#10,
+    'internal __Host(Microsoft.Extensions.DependencyInjection.IServiceCollection c) { _c = c; _sp = Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(c); }'#10,
+    'public IServiceProvider Services { get { return _sp; } }'#10'public System.Threading.Tasks.Task StartAsync(System.Threading.CancellationToken cancellationToken)'#10'{'#10'foreach (Microsoft.Extensions.DependencyInjection.ServiceDescriptor d in _c)'#10'{'#10,
+    'if (d.ServiceType != typeof(IHostedService)) continue;'#10'IHostedService h = d.ImplementationInstance as IHostedService;'#10'if (h == null && d.ImplementationFactory != null) h = d.ImplementationFactory(_sp) as IHostedService;'#10,
+    'if (h != null) h.StartAsync(cancellationToken).Wait();'#10'}'#10'return System.Threading.Tasks.Task.CompletedTask;'#10'}'#10,
+    'public System.Threading.Tasks.Task StopAsync(System.Threading.CancellationToken cancellationToken) { return System.Threading.Tasks.Task.CompletedTask; }'#10'public void Dispose() { }'#10'}'#10'public interface IHostBuilder'#10'{'#10,
+    'IHostBuilder ConfigureServices(Action<HostBuilderContext, Microsoft.Extensions.DependencyInjection.IServiceCollection> configureDelegate);'#10,
+    'IHostBuilder ConfigureAppConfiguration(Action<HostBuilderContext, Microsoft.Extensions.Configuration.IConfigurationBuilder> configureDelegate);'#10'IHost Build();'#10'}'#10'public class HostBuilder : IHostBuilder'#10'{'#10,
+    'Microsoft.Extensions.DependencyInjection.ServiceCollection _s = new Microsoft.Extensions.DependencyInjection.ServiceCollection();'#10'HostBuilderContext _ctx;'#10,
+    'Microsoft.Extensions.Configuration.ConfigurationManager _cfg = new Microsoft.Extensions.Configuration.ConfigurationManager();'#10'public HostBuilder()'#10'{'#10'_ctx = new HostBuilderContext(new Dictionary<object, object>());'#10,
+    '__HostEnv e = new __HostEnv(); e.EnvironmentName = __HostEnv.DefaultName(); e.ContentRootPath = Environment.CurrentDirectory; e.ApplicationName = "";'#10'_ctx.HostingEnvironment = e; _ctx.Configuration = _cfg;'#10'}'#10,
+    'public IHostBuilder ConfigureServices(Action<HostBuilderContext, Microsoft.Extensions.DependencyInjection.IServiceCollection> configureDelegate) { configureDelegate(_ctx, _s); return this; }'#10,
+    'public IHostBuilder ConfigureAppConfiguration(Action<HostBuilderContext, Microsoft.Extensions.Configuration.IConfigurationBuilder> configureDelegate) { configureDelegate(_ctx, _cfg); return this; }'#10,
+    'public IHost Build() { return new __Host(_s); }'#10'}'#10'public sealed class HostApplicationBuilder'#10'{'#10'public HostApplicationBuilder() : this(null) { }'#10'public HostApplicationBuilder(string[] args)'#10'{'#10,
+    'Services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();'#10'Configuration = new Microsoft.Extensions.Configuration.ConfigurationManager();'#10,
+    '__HostEnv e = new __HostEnv(); e.EnvironmentName = __HostEnv.DefaultName(); e.ContentRootPath = System.Environment.CurrentDirectory; e.ApplicationName = "";'#10'Environment = e;'#10,
+    'Microsoft.Extensions.Configuration.JsonConfigurationExtensions.AddJsonFile(Configuration, "appsettings.json", true);'#10,
+    'Microsoft.Extensions.Configuration.JsonConfigurationExtensions.AddJsonFile(Configuration, "appsettings." + e.EnvironmentName + ".json", true);'#10,
+    'Microsoft.Extensions.Configuration.CommandLineConfigurationExtensions.AddCommandLine(Configuration, args);'#10'}'#10'public Microsoft.Extensions.DependencyInjection.IServiceCollection Services { get; }'#10,
+    'public Microsoft.Extensions.Configuration.ConfigurationManager Configuration { get; }'#10'public IHostEnvironment Environment { get; }'#10'public IHost Build() { return new __Host(Services); }'#10'}'#10'public static class Host'#10'{'#10,
+    'public static IHostBuilder CreateDefaultBuilder() { return new HostBuilder(); }'#10'public static IHostBuilder CreateDefaultBuilder(string[] args) { return new HostBuilder(); }'#10,
+    'public static HostApplicationBuilder CreateApplicationBuilder() { return new HostApplicationBuilder(); }'#10'public static HostApplicationBuilder CreateApplicationBuilder(string[] args) { return new HostApplicationBuilder(args); }'#10'}'#10'}'#10,
+    'namespace Microsoft.Extensions.DependencyInjection'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
+    'public static class ServiceCollectionHostedServiceExtensions'#10'{'#10,
+    'public static IServiceCollection AddHostedService<THostedService>(this IServiceCollection services) { services.Add(new ServiceDescriptor(typeof(Microsoft.Extensions.Hosting.IHostedService), typeof(THostedService), ServiceLifetime.Singleton)',
+    '); return services; }'#10'}'#10'public static class LoggingServiceCollectionExtensions'#10'{'#10'public static IServiceCollection AddLogging(this IServiceCollection services) { return services; }'#10,
+    'public static IServiceCollection AddLogging(this IServiceCollection services, Action<Microsoft.Extensions.Logging.ILoggingBuilder> configure) { if (configure != null) configure(new Microsoft.Extensions.Logging.__LoggingBuilder(services)); r',
+    'eturn services; }'#10'}'#10'}'#10'namespace System.Reflection'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
+    '[Flags]'#10'public enum BindingFlags { Default = 0, IgnoreCase = 1, DeclaredOnly = 2, Instance = 4, Static = 8, Public = 16, NonPublic = 32, FlattenHierarchy = 64 }'#10'public sealed class AssemblyName'#10'{'#10,
+    'public AssemblyName(string name) { Name = name; Version = new Version(1, 0, 0); }'#10'public string Name { get; set; }'#10'public Version Version { get; set; }'#10'public string FullName { get { return Name + ", Version=" + Version.ToString(); } }'#10,
+    'public override string ToString() { return FullName; }'#10'}'#10'// pas de metadonnees a l''execution : l''assemblage est le programme lui-meme'#10'public class Assembly'#10'{'#10'static Assembly _me;'#10,
+    'public static Assembly GetExecutingAssembly() { if (_me == null) _me = new Assembly(); return _me; }'#10'public static Assembly GetEntryAssembly() { return GetExecutingAssembly(); }'#10,
+    'public static Assembly GetCallingAssembly() { return GetExecutingAssembly(); }'#10'public virtual string Location { get { string[] a = Environment.GetCommandLineArgs(); return a.Length > 0 ? a[0] : ""; } }'#10,
+    'public virtual string FullName { get { return GetName().FullName; } }'#10'public AssemblyName GetName() { string n = System.IO.Path.GetFileNameWithoutExtension(Location); return new AssemblyName(n); }'#10,
+    'public override string ToString() { return FullName; }'#10'}'#10'public sealed class AssemblyTitleAttribute : Attribute { public AssemblyTitleAttribute(string title) { Title = title; } public string Title { get; } }'#10,
+    'public sealed class AssemblyVersionAttribute : Attribute { public AssemblyVersionAttribute(string version) { Version = version; } public string Version { get; } }'#10,
+    'public sealed class AssemblyCompanyAttribute : Attribute { public AssemblyCompanyAttribute(string company) { Company = company; } public string Company { get; } }'#10,
+    'public sealed class AssemblyProductAttribute : Attribute { public AssemblyProductAttribute(string product) { Product = product; } public string Product { get; } }'#10'}'#10#10'namespace System.Collections.Generic'#10'{'#10'using System;'#10,
+    'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
+    'public interface IAsyncEnumerable<T> { IAsyncEnumerator<T> GetAsyncEnumerator(System.Threading.CancellationToken cancellationToken); }'#10,
+    'public interface IAsyncEnumerator<T> : IAsyncDisposable { T Current { get; } System.Threading.Tasks.ValueTask<bool> MoveNextAsync(); }'#10'internal sealed class __AsyncEnum<T> : IAsyncEnumerable<T>, IAsyncEnumerator<T>'#10'{'#10,
+    'IEnumerable<T> _s; IEnumerator<T> _e;'#10'internal __AsyncEnum(IEnumerable<T> s) { _s = s; }'#10,
+    'public IAsyncEnumerator<T> GetAsyncEnumerator(System.Threading.CancellationToken cancellationToken) { __AsyncEnum<T> r = new __AsyncEnum<T>(_s); r._e = _s.GetEnumerator(); return r; }'#10'public T Current { get { return _e.Current; } }'#10,
+    'public System.Threading.Tasks.ValueTask<bool> MoveNextAsync() { return new System.Threading.Tasks.ValueTask<bool>(_e.MoveNext()); }'#10'public System.Threading.Tasks.ValueTask DisposeAsync() { return new System.Threading.Tasks.ValueTask(); }'#10'}'#10,
+    '}'#10'namespace Microsoft.EntityFrameworkCore'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
+    'public enum DeleteBehavior { ClientSetNull = 0, Restrict = 1, SetNull = 2, Cascade = 3, ClientCascade = 4, NoAction = 5, ClientNoAction = 6 }'#10'public enum EntityState { Detached = 0, Unchanged = 1, Deleted = 2, Modified = 3, Added = 4 }'#10,
+    'public enum QueryTrackingBehavior { TrackAll = 0, NoTracking = 1, NoTrackingWithIdentityResolution = 2 }'#10'public class DbUpdateException : Exception'#10'{'#10'public DbUpdateException() : base("Erreur lors de la mise \u00e0 jour de la base.") { }'#10,
+    'public DbUpdateException(string message) : base(message) { }'#10'public DbUpdateException(string message, Exception innerException) : base(message, innerException) { }'#10'}'#10'public class DbUpdateConcurrencyException : DbUpdateException'#10'{'#10,
+    'public DbUpdateConcurrencyException() : base("Conflit d''acc\u00e8s concurrent.") { }'#10'public DbUpdateConcurrencyException(string message) : base(message) { }'#10,
+    'public DbUpdateConcurrencyException(string message, Exception innerException) : base(message, innerException) { }'#10'}'#10'public class DbContextOptions'#10'{'#10'internal string _provider; internal string _conn;'#10'public DbContextOptions() { }'#10,
+    'public string ProviderName { get { return _provider; } }'#10'public string ConnectionString { get { return _conn; } }'#10'public virtual Type ContextType { get { return typeof(DbContext); } }'#10'public bool IsFrozen { get { return true; } }'#10'}'#10,
+    'public class DbContextOptions<TContext> : DbContextOptions where TContext : DbContext'#10'{'#10'public DbContextOptions() { }'#10'public override Type ContextType { get { return typeof(TContext); } }'#10'}'#10'public class DbContextOptionsBuilder'#10'{'#10,
+    'internal DbContextOptions _o;'#10'public DbContextOptionsBuilder() { _o = new DbContextOptions(); }'#10'public DbContextOptionsBuilder(DbContextOptions options) { _o = options; }'#10'public virtual DbContextOptions Options { get { return _o; } }'#10,
+    'public bool IsConfigured { get { return _o._provider != null; } }'#10'public virtual DbContextOptionsBuilder UseQueryTrackingBehavior(QueryTrackingBehavior queryTrackingBehavior) { return this; }'#10,
+    'public virtual DbContextOptionsBuilder EnableSensitiveDataLogging() { return this; }'#10'public virtual DbContextOptionsBuilder EnableSensitiveDataLogging(bool sensitiveDataLoggingEnabled) { return this; }'#10,
+    'public virtual DbContextOptionsBuilder EnableDetailedErrors() { return this; }'#10'public virtual DbContextOptionsBuilder LogTo(Action<string> action) { return this; }'#10,
+    'internal void __Use(string provider, string conn) { _o._provider = provider; _o._conn = conn; }'#10'}'#10'public class DbContextOptionsBuilder<TContext> : DbContextOptionsBuilder where TContext : DbContext'#10'{'#10,
+    'public DbContextOptionsBuilder() : base(new DbContextOptions<TContext>()) { }'#10'public DbContextOptionsBuilder(DbContextOptions<TContext> options) : base(options) { }'#10,
+    'public new DbContextOptions<TContext> Options { get { return (DbContextOptions<TContext>)_o; } }'#10'}'#10'// Fournisseurs : Zero C# garde les donnees en memoire ; le nom du'#10'// fournisseur et la chaine de connexion sont seulement retenus.'#10,
+    'public static class SqliteDbContextOptionsBuilderExtensions'#10'{'#10,
+    'public static DbContextOptionsBuilder UseSqlite(this DbContextOptionsBuilder optionsBuilder, string connectionString) { optionsBuilder.__Use("Microsoft.EntityFrameworkCore.Sqlite", connectionString); return optionsBuilder; }'#10,
+    'public static DbContextOptionsBuilder UseSqlite(this DbContextOptionsBuilder optionsBuilder, string connectionString, Action<object> sqliteOptionsAction) { optionsBuilder.__Use("Microsoft.EntityFrameworkCore.Sqlite", connectionString); retu',
+    'rn optionsBuilder; }'#10'}'#10'public static class SqlServerDbContextOptionsExtensions'#10'{'#10,
+    'public static DbContextOptionsBuilder UseSqlServer(this DbContextOptionsBuilder optionsBuilder, string connectionString) { optionsBuilder.__Use("Microsoft.EntityFrameworkCore.SqlServer", connectionString); return optionsBuilder; }'#10,
+    'public static DbContextOptionsBuilder UseSqlServer(this DbContextOptionsBuilder optionsBuilder, string connectionString, Action<object> sqlServerOptionsAction) { optionsBuilder.__Use("Microsoft.EntityFrameworkCore.SqlServer", connectionStri',
+    'ng); return optionsBuilder; }'#10'}'#10'public static class InMemoryDbContextOptionsExtensions'#10'{'#10,
+    'public static DbContextOptionsBuilder UseInMemoryDatabase(this DbContextOptionsBuilder optionsBuilder, string databaseName) { optionsBuilder.__Use("Microsoft.EntityFrameworkCore.InMemory", databaseName); return optionsBuilder; }'#10'}'#10,
+    'public abstract class __DbSetBase'#10'{'#10'internal abstract Type __ElemType { get; }'#10'internal abstract bool __Contains(object entity);'#10'internal abstract void __Attach(object entity, EntityState state);'#10'internal abstract int __Commit();'#10'}'#10,
+    '// Ensemble d''entites en memoire. Les requetes LINQ sont executees par'#10'// System.Linq.Enumerable (pas d''arbres d''expressions ni de SQL).'#10'public class DbSet<TEntity> : __DbSetBase, IQueryable<TEntity> where TEntity : class'#10'{'#10,
+    'internal List<TEntity> _rows = new List<TEntity>();'#10'internal List<TEntity> _added = new List<TEntity>();'#10'internal List<TEntity> _removed = new List<TEntity>();'#10'internal Func<TEntity, object> _key;'#10'internal DbContext _ctx;'#10,
+    'public DbSet() { }'#10'internal override Type __ElemType { get { return typeof(TEntity); } }'#10'public Type ElementType { get { return typeof(TEntity); } }'#10'public virtual DbSet<TEntity> Local { get { return this; } }'#10,
+    'public IEnumerator<TEntity> GetEnumerator() { return _rows.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _rows.GetEnumerator(); }'#10,
+    'internal override bool __Contains(object entity) { TEntity e = entity as TEntity; return e != null && (_rows.Contains(e) || _added.Contains(e)); }'#10'internal override void __Attach(object entity, EntityState state)'#10'{'#10,
+    'TEntity e = (TEntity)entity;'#10'if (state == EntityState.Added) { if (!_added.Contains(e) && !_rows.Contains(e)) _added.Add(e); _removed.Remove(e); }'#10,
+    'else if (state == EntityState.Deleted) { if (_added.Contains(e)) _added.Remove(e); else if (!_removed.Contains(e)) _removed.Add(e); }'#10'else if (!_rows.Contains(e) && !_added.Contains(e)) _rows.Add(e);'#10'}'#10'internal override int __Commit()'#10'{'#10,
+    'int n = _added.Count + _removed.Count;'#10'foreach (TEntity e in _added) _rows.Add(e);'#10'foreach (TEntity e in _removed) _rows.Remove(e);'#10'_added.Clear(); _removed.Clear();'#10'return n;'#10'}'#10,
+    'public virtual EntityEntry<TEntity> Add(TEntity entity) { __Attach(entity, EntityState.Added); return new EntityEntry<TEntity>(entity, EntityState.Added); }'#10,
+    'public virtual ValueTask<EntityEntry<TEntity>> AddAsync(TEntity entity) { return new ValueTask<EntityEntry<TEntity>>(Add(entity)); }'#10,
+    'public virtual ValueTask<EntityEntry<TEntity>> AddAsync(TEntity entity, System.Threading.CancellationToken cancellationToken) { return AddAsync(entity); }'#10,
+    'public virtual void AddRange(IEnumerable<TEntity> entities) { foreach (TEntity e in entities) Add(e); }'#10'public virtual void AddRange(params TEntity[] entities) { foreach (TEntity e in entities) Add(e); }'#10,
+    'public virtual Task AddRangeAsync(IEnumerable<TEntity> entities) { AddRange(entities); return Task.CompletedTask; }'#10'public virtual Task AddRangeAsync(params TEntity[] entities) { AddRange(entities); return Task.CompletedTask; }'#10,
+    'public virtual EntityEntry<TEntity> Attach(TEntity entity) { __Attach(entity, EntityState.Unchanged); return new EntityEntry<TEntity>(entity, EntityState.Unchanged); }'#10,
+    'public virtual EntityEntry<TEntity> Update(TEntity entity) { __Attach(entity, EntityState.Modified); return new EntityEntry<TEntity>(entity, EntityState.Modified); }'#10,
+    'public virtual void UpdateRange(IEnumerable<TEntity> entities) { foreach (TEntity e in entities) Update(e); }'#10,
+    'public virtual EntityEntry<TEntity> Remove(TEntity entity) { __Attach(entity, EntityState.Deleted); return new EntityEntry<TEntity>(entity, EntityState.Deleted); }'#10,
+    'public virtual void RemoveRange(IEnumerable<TEntity> entities) { foreach (TEntity e in new List<TEntity>(entities)) Remove(e); }'#10'public virtual void RemoveRange(params TEntity[] entities) { foreach (TEntity e in entities) Remove(e); }'#10,
+    '// la cle vient de HasKey(x => x.Cle) dans OnModelCreating (pas de reflexion)'#10'public virtual TEntity Find(params object[] keyValues)'#10'{'#10'if (keyValues == null || keyValues.Length == 0 || keyValues[0] == null) return null;'#10,
+    'Func<TEntity, object> k = _key;'#10'if (k == null && _ctx != null) k = _ctx.__KeyOf<TEntity>();'#10'if (k == null) return null;'#10'foreach (TEntity e in _rows) { object v = k(e); if (v != null && v.Equals(keyValues[0])) return e; }'#10,
+    'foreach (TEntity e in _added) { object v = k(e); if (v != null && v.Equals(keyValues[0])) return e; }'#10'return null;'#10'}'#10'public virtual ValueTask<TEntity> FindAsync(params object[] keyValues) { return new ValueTask<TEntity>(Find(keyValues)); }'#10,
+    'public virtual ValueTask<TEntity> FindAsync(object[] keyValues, System.Threading.CancellationToken cancellationToken) { return new ValueTask<TEntity>(Find(keyValues)); }'#10'public virtual IQueryable<TEntity> AsQueryable() { return this; }'#10,
+    'public virtual IEnumerable<TEntity> AsEnumerable() { return this; }'#10'public virtual IAsyncEnumerable<TEntity> AsAsyncEnumerable() { return new __AsyncEnum<TEntity>(this); }'#10'}'#10'public class EntityEntry<TEntity> where TEntity : class'#10'{'#10,
+    'TEntity _e; EntityState _s;'#10'internal EntityEntry(TEntity e, EntityState s) { _e = e; _s = s; }'#10'public TEntity Entity { get { return _e; } }'#10'public EntityState State { get { return _s; } set { _s = value; } }'#10'public void Reload() { }'#10,
+    'public Task ReloadAsync() { return Task.CompletedTask; }'#10'}'#10'public class ChangeTracker'#10'{'#10'public QueryTrackingBehavior QueryTrackingBehavior { get; set; }'#10'public bool AutoDetectChangesEnabled { get; set; }'#10'public void Clear() { }'#10,
+    'public bool HasChanges() { return false; }'#10'public void DetectChanges() { }'#10'}'#10'public class DatabaseFacade'#10'{'#10'DbContext _c;'#10'internal DatabaseFacade(DbContext c) { _c = c; }'#10'public bool EnsureCreated() { return true; }'#10,
+    'public Task<bool> EnsureCreatedAsync() { return Task.FromResult(true); }'#10'public bool EnsureDeleted() { return true; }'#10'public Task<bool> EnsureDeletedAsync() { return Task.FromResult(true); }'#10'public void Migrate() { }'#10,
+    'public Task MigrateAsync() { return Task.CompletedTask; }'#10'public bool CanConnect() { return true; }'#10'public Task<bool> CanConnectAsync() { return Task.FromResult(true); }'#10,
+    'public string ProviderName { get { return _c.__Options == null ? null : _c.__Options.ProviderName; } }'#10'public bool IsSqlite() { return ProviderName == "Microsoft.EntityFrameworkCore.Sqlite"; }'#10,
+    'public bool IsSqlServer() { return ProviderName == "Microsoft.EntityFrameworkCore.SqlServer"; }'#10'public bool IsInMemory() { return ProviderName == "Microsoft.EntityFrameworkCore.InMemory"; }'#10'}'#10,
+    '// Contexte : les DbSet<T> sont crees a la demande par Set<T>() et rattaches'#10'// au contexte ; une propriete DbSet<T> { get; set; } d''une classe derivee'#10'// recoit du compilateur l''initialiseur Set<T>() (pas de reflexion).'#10,
+    'public class DbContext : IDisposable, IAsyncDisposable'#10'{'#10'internal DbContextOptions __Options;'#10'List<__DbSetBase> _sets;   // cree a la demande : les initialiseurs Set<T>() des DbSet de la classe derivee passent avant ce constructeur'#10,
+    'ModelBuilder _model;'#10'ChangeTracker _ct = new ChangeTracker();'#10'DatabaseFacade _db;'#10'protected DbContext() { __Options = new DbContextOptions(); }'#10,
+    'public DbContext(DbContextOptions options) { __Options = options == null ? new DbContextOptions() : options; }'#10'public virtual DatabaseFacade Database { get { if (_db == null) _db = new DatabaseFacade(this); return _db; } }'#10,
+    'public virtual ChangeTracker ChangeTracker { get { return _ct; } }'#10'public virtual Microsoft.EntityFrameworkCore.Metadata.IModel Model { get { __EnsureModel(); return _model; } }'#10,
+    'protected internal virtual void OnConfiguring(DbContextOptionsBuilder optionsBuilder) { }'#10'protected internal virtual void OnModelCreating(ModelBuilder modelBuilder) { }'#10'internal void __EnsureModel()'#10'{'#10'if (_model != null) return;'#10,
+    '_model = new ModelBuilder();'#10'DbContextOptionsBuilder ob = new DbContextOptionsBuilder(__Options);'#10'OnConfiguring(ob);'#10'OnModelCreating(_model);'#10'}'#10,
+    'internal Func<T, object> __KeyOf<T>() where T : class { __EnsureModel(); return _model.__KeyOf<T>(); }'#10'public virtual DbSet<TEntity> Set<TEntity>() where TEntity : class'#10'{'#10'if (_sets == null) _sets = new List<__DbSetBase>();'#10,
+    'foreach (__DbSetBase s in _sets) if (s.__ElemType == typeof(TEntity)) return (DbSet<TEntity>)s;'#10'DbSet<TEntity> n = new DbSet<TEntity>(); n._ctx = this; _sets.Add(n); return n;'#10'}'#10'__DbSetBase SetFor(object entity)'#10'{'#10,
+    'if (_sets == null) return null;'#10'foreach (__DbSetBase s in _sets) if (s.__ElemType == entity.GetType()) return s;'#10'foreach (__DbSetBase s in _sets) if (s.__ElemType.IsAssignableFrom(entity.GetType())) return s;'#10'return null;'#10'}'#10,
+    'void Track(object entity, EntityState st)'#10'{'#10'if (entity == null) throw new ArgumentNullException("entity");'#10'__DbSetBase s = SetFor(entity);'#10,
+    'if (s == null) throw new InvalidOperationException("Le type d''entit\u00e9 ''" + entity.GetType().Name + "'' n''a pas de DbSet dans ce contexte.");'#10's.__Attach(entity, st);'#10'}'#10,
+    'public virtual EntityEntry<TEntity> Add<TEntity>(TEntity entity) where TEntity : class { Track(entity, EntityState.Added); return new EntityEntry<TEntity>(entity, EntityState.Added); }'#10,
+    'public virtual EntityEntry<TEntity> Update<TEntity>(TEntity entity) where TEntity : class { Track(entity, EntityState.Modified); return new EntityEntry<TEntity>(entity, EntityState.Modified); }'#10,
+    'public virtual EntityEntry<TEntity> Remove<TEntity>(TEntity entity) where TEntity : class { Track(entity, EntityState.Deleted); return new EntityEntry<TEntity>(entity, EntityState.Deleted); }'#10,
+    'public virtual EntityEntry<TEntity> Attach<TEntity>(TEntity entity) where TEntity : class { Track(entity, EntityState.Unchanged); return new EntityEntry<TEntity>(entity, EntityState.Unchanged); }'#10,
+    'public virtual EntityEntry<TEntity> Entry<TEntity>(TEntity entity) where TEntity : class { __DbSetBase s = SetFor(entity); return new EntityEntry<TEntity>(entity, s != null && s.__Contains(entity) ? EntityState.Unchanged : EntityState.Detac',
+    'hed); }'#10'public virtual ValueTask<EntityEntry<TEntity>> AddAsync<TEntity>(TEntity entity) where TEntity : class { return new ValueTask<EntityEntry<TEntity>>(Add(entity)); }'#10,
+    'public virtual void AddRange(params object[] entities) { foreach (object e in entities) Track(e, EntityState.Added); }'#10,
+    'public virtual void RemoveRange(params object[] entities) { foreach (object e in entities) Track(e, EntityState.Deleted); }'#10,
+    'public virtual void UpdateRange(params object[] entities) { foreach (object e in entities) Track(e, EntityState.Modified); }'#10,
+    'public virtual int SaveChanges() { int n = 0; if (_sets == null) return 0; foreach (__DbSetBase s in _sets) n += s.__Commit(); return n; }'#10'public virtual int SaveChanges(bool acceptAllChangesOnSuccess) { return SaveChanges(); }'#10,
+    'public virtual Task<int> SaveChangesAsync() { return Task.FromResult(SaveChanges()); }'#10'public virtual Task<int> SaveChangesAsync(System.Threading.CancellationToken cancellationToken) { return Task.FromResult(SaveChanges()); }'#10,
+    'public virtual Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, System.Threading.CancellationToken cancellationToken) { return Task.FromResult(SaveChanges()); }'#10'public virtual void Dispose() { }'#10,
+    'public virtual ValueTask DisposeAsync() { return new ValueTask(); }'#10'}'#10'public interface IIncludableQueryable<out TEntity, out TProperty> : IQueryable<TEntity> { }'#10,
+    'internal sealed class __Includable<TEntity, TProperty> : IIncludableQueryable<TEntity, TProperty>'#10'{'#10'IEnumerable<TEntity> _s;'#10'internal __Includable(IEnumerable<TEntity> s) { _s = s; }'#10,
+    'public Type ElementType { get { return typeof(TEntity); } }'#10'public IEnumerator<TEntity> GetEnumerator() { return _s.GetEnumerator(); }'#10,
+    'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _s.GetEnumerator(); }'#10'}'#10'// Extensions asynchrones de LINQ : executees tout de suite, en memoire'#10'public static class EntityFrameworkQueryableExtensions'#10'{'#10,
+    'public static IIncludableQueryable<TEntity, TProperty> Include<TEntity, TProperty>(this IEnumerable<TEntity> source, Func<TEntity, TProperty> navigationPropertyPath) where TEntity : class { return new __Includable<TEntity, TProperty>(source',
+    '); }'#10'public static IQueryable<TEntity> Include<TEntity>(this IEnumerable<TEntity> source, string navigationPropertyPath) where TEntity : class { return new __Includable<TEntity, object>(source); }'#10,
+    'public static IIncludableQueryable<TEntity, TProperty> ThenInclude<TEntity, TPreviousProperty, TProperty>(this IIncludableQueryable<TEntity, TPreviousProperty> source, Func<TPreviousProperty, TProperty> navigationPropertyPath) where TEntity',
+    ' : class { return new __Includable<TEntity, TProperty>(source); }'#10,
+    'public static IIncludableQueryable<TEntity, TProperty> ThenInclude<TEntity, TPreviousProperty, TProperty>(this IIncludableQueryable<TEntity, IEnumerable<TPreviousProperty>> source, Func<TPreviousProperty, TProperty> navigationPropertyPath) ',
+    'where TEntity : class { return new __Includable<TEntity, TProperty>(source); }'#10'public static IQueryable<TEntity> AsNoTracking<TEntity>(this IEnumerable<TEntity> source) where TEntity : class { return source.AsQueryable(); }'#10,
+    'public static IQueryable<TEntity> AsTracking<TEntity>(this IEnumerable<TEntity> source) where TEntity : class { return source.AsQueryable(); }'#10,
+    'public static IQueryable<TEntity> AsSplitQuery<TEntity>(this IEnumerable<TEntity> source) where TEntity : class { return source.AsQueryable(); }'#10,
+    'public static IQueryable<TEntity> IgnoreQueryFilters<TEntity>(this IEnumerable<TEntity> source) where TEntity : class { return source.AsQueryable(); }'#10,
+    'public static Task<List<TSource>> ToListAsync<TSource>(this IEnumerable<TSource> source) { return Task.FromResult(new List<TSource>(source)); }'#10,
+    'public static Task<List<TSource>> ToListAsync<TSource>(this IEnumerable<TSource> source, System.Threading.CancellationToken cancellationToken) { return Task.FromResult(new List<TSource>(source)); }'#10,
+    'public static Task<TSource[]> ToArrayAsync<TSource>(this IEnumerable<TSource> source) { return Task.FromResult(new List<TSource>(source).ToArray()); }'#10,
+    'public static Task<Dictionary<TKey, TSource>> ToDictionaryAsync<TSource, TKey>(this IEnumerable<TSource> source, Func<TSource, TKey> keySelector) { Dictionary<TKey, TSource> d = new Dictionary<TKey, TSource>(); foreach (TSource x in source)',
+    ' d.Add(keySelector(x), x); return Task.FromResult(d); }'#10,
+    'public static Task<TSource> FirstOrDefaultAsync<TSource>(this IEnumerable<TSource> source) { foreach (TSource x in source) return Task.FromResult(x); return Task.FromResult(default(TSource)); }'#10,
+    'public static Task<TSource> FirstOrDefaultAsync<TSource>(this IEnumerable<TSource> source, Func<TSource, bool> predicate) { foreach (TSource x in source) if (predicate(x)) return Task.FromResult(x); return Task.FromResult(default(TSource));',
+    ' }'#10'public static Task<TSource> FirstOrDefaultAsync<TSource>(this IEnumerable<TSource> source, Func<TSource, bool> predicate, System.Threading.CancellationToken cancellationToken) { return FirstOrDefaultAsync(source, predicate); }'#10,
+    'public static Task<TSource> FirstAsync<TSource>(this IEnumerable<TSource> source) { foreach (TSource x in source) return Task.FromResult(x); throw new InvalidOperationException("La s\u00e9quence ne contient aucun \u00e9l\u00e9ment."); }'#10,
+    'public static Task<TSource> FirstAsync<TSource>(this IEnumerable<TSource> source, Func<TSource, bool> predicate) { foreach (TSource x in source) if (predicate(x)) return Task.FromResult(x); throw new InvalidOperationException("Aucun \u00e9l',
+    '\u00e9ment ne correspond."); }'#10'public static Task<TSource> SingleOrDefaultAsync<TSource>(this IEnumerable<TSource> source, Func<TSource, bool> predicate)'#10'{'#10'TSource r = default(TSource); int n = 0;'#10,
+    'foreach (TSource x in source) if (predicate(x)) { r = x; n++; }'#10'if (n > 1) throw new InvalidOperationException("La s\u00e9quence contient plus d''un \u00e9l\u00e9ment.");'#10'return Task.FromResult(r);'#10'}'#10,
+    'public static Task<TSource> SingleAsync<TSource>(this IEnumerable<TSource> source, Func<TSource, bool> predicate) { Task<TSource> t = SingleOrDefaultAsync(source, predicate); if (t.Result == null) throw new InvalidOperationException("Aucun ',
+    '\u00e9l\u00e9ment ne correspond."); return t; }'#10'public static Task<TSource> LastOrDefaultAsync<TSource>(this IEnumerable<TSource> source) { TSource r = default(TSource); foreach (TSource x in source) r = x; return Task.FromResult(r); }'#10,
+    'public static Task<bool> AnyAsync<TSource>(this IEnumerable<TSource> source) { foreach (TSource x in source) return Task.FromResult(true); return Task.FromResult(false); }'#10,
+    'public static Task<bool> AnyAsync<TSource>(this IEnumerable<TSource> source, Func<TSource, bool> predicate) { foreach (TSource x in source) if (predicate(x)) return Task.FromResult(true); return Task.FromResult(false); }'#10,
+    'public static Task<bool> AllAsync<TSource>(this IEnumerable<TSource> source, Func<TSource, bool> predicate) { foreach (TSource x in source) if (!predicate(x)) return Task.FromResult(false); return Task.FromResult(true); }'#10,
+    'public static Task<int> CountAsync<TSource>(this IEnumerable<TSource> source) { int n = 0; foreach (TSource x in source) n++; return Task.FromResult(n); }'#10,
+    'public static Task<int> CountAsync<TSource>(this IEnumerable<TSource> source, Func<TSource, bool> predicate) { int n = 0; foreach (TSource x in source) if (predicate(x)) n++; return Task.FromResult(n); }'#10,
+    'public static Task<long> LongCountAsync<TSource>(this IEnumerable<TSource> source) { long n = 0; foreach (TSource x in source) n++; return Task.FromResult(n); }'#10,
+    'public static Task<int> SumAsync<TSource>(this IEnumerable<TSource> source, Func<TSource, int> selector) { int n = 0; foreach (TSource x in source) n += selector(x); return Task.FromResult(n); }'#10,
+    'public static Task<decimal> SumAsync<TSource>(this IEnumerable<TSource> source, Func<TSource, decimal> selector) { decimal n = 0; foreach (TSource x in source) n += selector(x); return Task.FromResult(n); }'#10,
+    'public static Task<double> SumAsync<TSource>(this IEnumerable<TSource> source, Func<TSource, double> selector) { double n = 0; foreach (TSource x in source) n += selector(x); return Task.FromResult(n); }'#10,
+    'public static Task<TResult> MaxAsync<TSource, TResult>(this IEnumerable<TSource> source, Func<TSource, TResult> selector) { return Task.FromResult(Enumerable.Max(source, selector)); }'#10,
+    'public static Task<TResult> MinAsync<TSource, TResult>(this IEnumerable<TSource> source, Func<TSource, TResult> selector) { return Task.FromResult(Enumerable.Min(source, selector)); }'#10,
+    'public static Task<bool> ContainsAsync<TSource>(this IEnumerable<TSource> source, TSource item) { foreach (TSource x in source) if (object.Equals(x, item)) return Task.FromResult(true); return Task.FromResult(false); }'#10,
+    'public static Task ForEachAsync<T>(this IEnumerable<T> source, Action<T> action) { foreach (T x in source) action(x); return Task.CompletedTask; }'#10,
+    'public static Task LoadAsync<TSource>(this IEnumerable<TSource> source) { return Task.CompletedTask; }'#10'public static void Load<TSource>(this IEnumerable<TSource> source) { }'#10'}'#10'public static class RelationalDatabaseFacadeExtensions'#10'{'#10,
+    'public static int ExecuteSqlRaw(this DatabaseFacade databaseFacade, string sql, params object[] parameters) { return 0; }'#10,
+    'public static Task<int> ExecuteSqlRawAsync(this DatabaseFacade databaseFacade, string sql, params object[] parameters) { return Task.FromResult(0); }'#10,
+    'public static IEnumerable<string> GetPendingMigrations(this DatabaseFacade databaseFacade) { return new List<string>(); }'#10,
+    'public static IEnumerable<string> GetAppliedMigrations(this DatabaseFacade databaseFacade) { return new List<string>(); }'#10'}'#10'// constructeur de modele : la configuration est notee (cle, index, relations)'#10,
+    '// et sert au contexte en memoire pour Find (cle) ; le reste est accepte'#10'public class ModelBuilder : Microsoft.EntityFrameworkCore.Metadata.IModel'#10'{'#10'internal Dictionary<string, object> _ann = new Dictionary<string, object>();'#10,
+    'internal List<object> _ents = new List<object>();'#10'internal List<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder> _named = new List<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder>();'#10,
+    'public ModelBuilder() { }'#10'public virtual Microsoft.EntityFrameworkCore.Metadata.IModel Model { get { return this; } }'#10'public virtual ModelBuilder HasAnnotation(string annotation, object value) { _ann[annotation] = value; return this; }'#10,
+    'public virtual ModelBuilder HasDefaultSchema(string schema) { return this; }'#10'public object FindAnnotation(string name) { object o; return _ann.TryGetValue(name, out o) ? o : null; }'#10,
+    'public virtual Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> Entity<TEntity>() where TEntity : class'#10'{'#10,
+    'foreach (object o in _ents) { Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> b = o as Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity>; if (b != null) return b; }'#10,
+    'Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> n = new Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity>(typeof(TEntity).FullName); _ents.Add(n); return n;'#10'}'#10,
+    'public virtual ModelBuilder Entity<TEntity>(Action<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity>> buildAction) where TEntity : class { buildAction(Entity<TEntity>()); return this; }'#10,
+    'public virtual Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder Entity(string name)'#10'{'#10'foreach (Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder b in _named) if (b.Name == name) return b;'#10,
+    'Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder n = new Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder(name); _named.Add(n); return n;'#10'}'#10,
+    'public virtual ModelBuilder Entity(string name, Action<Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder> buildAction) { buildAction(Entity(name)); return this; }'#10,
+    'public virtual ModelBuilder Ignore<TEntity>() where TEntity : class { return this; }'#10,
+    'public virtual ModelBuilder ApplyConfiguration<TEntity>(IEntityTypeConfiguration<TEntity> configuration) where TEntity : class { configuration.Configure(Entity<TEntity>()); return this; }'#10,
+    'public virtual ModelBuilder ApplyConfigurationsFromAssembly(System.Reflection.Assembly assembly) { return this; }'#10'internal Func<T, object> __KeyOf<T>() where T : class'#10'{'#10,
+    'foreach (object o in _ents) { Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<T> b = o as Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<T>; if (b != null) return b._key; }'#10'return null;'#10'}'#10,
+    'public int EntityCount { get { return _ents.Count + _named.Count; } }'#10'}'#10,
+    'public interface IEntityTypeConfiguration<TEntity> where TEntity : class { void Configure(Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> builder); }'#10'}'#10'namespace Microsoft.EntityFrameworkCore.Metadata'#10'{'#10,
+    'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
+    'public interface IModel { object FindAnnotation(string name); }'#10'public enum ValueGenerated { Never = 0, OnAdd = 1, OnUpdate = 2, OnAddOrUpdate = 3 }'#10'}'#10'namespace Microsoft.EntityFrameworkCore.Storage.ValueConversion'#10'{'#10'using System;'#10,
+    'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10'public class ValueConverter'#10'{'#10'public ValueConverter() { }'#10'}'#10,
+    'public class ValueConverter<TModel, TProvider> : ValueConverter'#10'{'#10'Func<TModel, TProvider> _to; Func<TProvider, TModel> _from;'#10,
+    'public ValueConverter(Func<TModel, TProvider> convertToProviderExpression, Func<TProvider, TModel> convertFromProviderExpression) { _to = convertToProviderExpression; _from = convertFromProviderExpression; }'#10,
+    'public TProvider ConvertToProvider(TModel v) { return _to(v); }'#10'public TModel ConvertFromProvider(TProvider v) { return _from(v); }'#10'}'#10'}'#10'namespace Microsoft.EntityFrameworkCore.Metadata.Builders'#10'{'#10'using System;'#10,
+    'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10'public class PropertyBuilder'#10'{'#10,
+    'public PropertyBuilder(string name) { Name = name; }'#10'public string Name { get; }'#10'public string ColumnType { get; set; }'#10'public int MaxLength { get; set; }'#10'public bool Required { get; set; }'#10,
+    'public virtual PropertyBuilder HasColumnType(string typeName) { ColumnType = typeName; return this; }'#10'public virtual PropertyBuilder HasColumnName(string name) { return this; }'#10,
+    'public virtual PropertyBuilder HasMaxLength(int maxLength) { MaxLength = maxLength; return this; }'#10'public virtual PropertyBuilder IsRequired() { Required = true; return this; }'#10,
+    'public virtual PropertyBuilder IsRequired(bool required) { Required = required; return this; }'#10'public virtual PropertyBuilder IsConcurrencyToken() { return this; }'#10,
+    'public virtual PropertyBuilder IsConcurrencyToken(bool concurrencyToken) { return this; }'#10'public virtual PropertyBuilder IsUnicode() { return this; }'#10'public virtual PropertyBuilder IsUnicode(bool unicode) { return this; }'#10,
+    'public virtual PropertyBuilder IsFixedLength() { return this; }'#10'public virtual PropertyBuilder ValueGeneratedOnAdd() { return this; }'#10'public virtual PropertyBuilder ValueGeneratedOnAddOrUpdate() { return this; }'#10,
+    'public virtual PropertyBuilder ValueGeneratedNever() { return this; }'#10'public virtual PropertyBuilder HasDefaultValue(object value) { return this; }'#10'public virtual PropertyBuilder HasDefaultValueSql(string sql) { return this; }'#10,
+    'public virtual PropertyBuilder HasComputedColumnSql(string sql) { return this; }'#10'public virtual PropertyBuilder HasPrecision(int precision, int scale) { return this; }'#10,
+    'public virtual PropertyBuilder HasPrecision(int precision) { return this; }'#10'public virtual PropertyBuilder HasAnnotation(string annotation, object value) { return this; }'#10,
+    'public virtual PropertyBuilder HasConversion<TProvider>() { return this; }'#10'public virtual PropertyBuilder HasConversion(Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter converter) { return this; }'#10'}'#10,
+    'public class PropertyBuilder<TProperty> : PropertyBuilder'#10'{'#10'public PropertyBuilder(string name) : base(name) { }'#10'public new PropertyBuilder<TProperty> HasColumnType(string typeName) { base.HasColumnType(typeName); return this; }'#10,
+    'public new PropertyBuilder<TProperty> HasColumnName(string name) { return this; }'#10'public new PropertyBuilder<TProperty> HasMaxLength(int maxLength) { base.HasMaxLength(maxLength); return this; }'#10,
+    'public new PropertyBuilder<TProperty> IsRequired() { base.IsRequired(); return this; }'#10'public new PropertyBuilder<TProperty> IsRequired(bool required) { base.IsRequired(required); return this; }'#10,
+    'public new PropertyBuilder<TProperty> IsConcurrencyToken() { return this; }'#10'public new PropertyBuilder<TProperty> IsConcurrencyToken(bool concurrencyToken) { return this; }'#10'public new PropertyBuilder<TProperty> IsUnicode() { return this; }'#10,
+    'public new PropertyBuilder<TProperty> IsUnicode(bool unicode) { return this; }'#10'public new PropertyBuilder<TProperty> IsFixedLength() { return this; }'#10'public new PropertyBuilder<TProperty> ValueGeneratedOnAdd() { return this; }'#10,
+    'public new PropertyBuilder<TProperty> ValueGeneratedOnAddOrUpdate() { return this; }'#10'public new PropertyBuilder<TProperty> ValueGeneratedNever() { return this; }'#10,
+    'public new PropertyBuilder<TProperty> HasDefaultValue(object value) { return this; }'#10'public new PropertyBuilder<TProperty> HasDefaultValueSql(string sql) { return this; }'#10,
+    'public new PropertyBuilder<TProperty> HasComputedColumnSql(string sql) { return this; }'#10'public new PropertyBuilder<TProperty> HasPrecision(int precision, int scale) { return this; }'#10,
+    'public new PropertyBuilder<TProperty> HasPrecision(int precision) { return this; }'#10'public new PropertyBuilder<TProperty> HasAnnotation(string annotation, object value) { return this; }'#10,
+    'public PropertyBuilder<TProperty> HasConversion<TProvider>(Func<TProperty, TProvider> convertToProviderExpression, Func<TProvider, TProperty> convertFromProviderExpression) { return this; }'#10,
+    'public new PropertyBuilder<TProperty> HasConversion(Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter converter) { return this; }'#10'}'#10'public class KeyBuilder'#10'{'#10,
+    'public KeyBuilder(string[] properties) { Properties = properties; }'#10'public string[] Properties { get; }'#10'public virtual KeyBuilder HasName(string name) { return this; }'#10,
+    'public virtual KeyBuilder HasAnnotation(string annotation, object value) { return this; }'#10'}'#10'public class IndexBuilder'#10'{'#10'public IndexBuilder(string[] properties) { Properties = properties; }'#10'public string[] Properties { get; }'#10,
+    'public bool Unique { get; set; }'#10'public string DatabaseName { get; set; }'#10'public virtual IndexBuilder IsUnique() { Unique = true; return this; }'#10'public virtual IndexBuilder IsUnique(bool unique) { Unique = unique; return this; }'#10,
+    'public virtual IndexBuilder HasDatabaseName(string name) { DatabaseName = name; return this; }'#10'public virtual IndexBuilder HasName(string name) { DatabaseName = name; return this; }'#10,
+    'public virtual IndexBuilder HasFilter(string sql) { return this; }'#10'public virtual IndexBuilder IsDescending(params bool[] descending) { return this; }'#10,
+    'public virtual IndexBuilder HasAnnotation(string annotation, object value) { return this; }'#10'}'#10'public class IndexBuilder<T> : IndexBuilder'#10'{'#10'public IndexBuilder(string[] properties) : base(properties) { }'#10,
+    'public new IndexBuilder<T> IsUnique() { Unique = true; return this; }'#10'public new IndexBuilder<T> IsUnique(bool unique) { Unique = unique; return this; }'#10,
+    'public new IndexBuilder<T> HasDatabaseName(string name) { DatabaseName = name; return this; }'#10'public new IndexBuilder<T> HasName(string name) { DatabaseName = name; return this; }'#10,
+    'public new IndexBuilder<T> HasFilter(string sql) { return this; }'#10'}'#10'public class NavigationBuilder'#10'{'#10'public NavigationBuilder(string name) { Name = name; }'#10'public string Name { get; }'#10,
+    'public virtual NavigationBuilder AutoInclude() { return this; }'#10'public virtual NavigationBuilder AutoInclude(bool autoInclude) { return this; }'#10'public virtual NavigationBuilder IsRequired() { return this; }'#10,
+    'public virtual NavigationBuilder HasField(string fieldName) { return this; }'#10'}'#10'public class ReferenceCollectionBuilder'#10'{'#10'public ReferenceCollectionBuilder() { }'#10'public DeleteBehavior DeleteBehavior { get; set; }'#10,
+    'public virtual ReferenceCollectionBuilder HasForeignKey(params string[] foreignKeyPropertyNames) { return this; }'#10'public virtual ReferenceCollectionBuilder HasPrincipalKey(params string[] keyPropertyNames) { return this; }'#10,
+    'public virtual ReferenceCollectionBuilder OnDelete(DeleteBehavior deleteBehavior) { DeleteBehavior = deleteBehavior; return this; }'#10'public virtual ReferenceCollectionBuilder IsRequired() { return this; }'#10,
+    'public virtual ReferenceCollectionBuilder IsRequired(bool required) { return this; }'#10'public virtual ReferenceCollectionBuilder HasConstraintName(string name) { return this; }'#10'}'#10,
+    'public class ReferenceCollectionBuilder<TPrincipalEntity, TDependentEntity> : ReferenceCollectionBuilder where TPrincipalEntity : class where TDependentEntity : class'#10'{'#10'public ReferenceCollectionBuilder() { }'#10,
+    'public virtual ReferenceCollectionBuilder<TPrincipalEntity, TDependentEntity> HasForeignKey(Func<TDependentEntity, object> foreignKeyExpression) { return this; }'#10,
+    'public new ReferenceCollectionBuilder<TPrincipalEntity, TDependentEntity> HasForeignKey(params string[] foreignKeyPropertyNames) { return this; }'#10,
+    'public virtual ReferenceCollectionBuilder<TPrincipalEntity, TDependentEntity> HasPrincipalKey(Func<TPrincipalEntity, object> keyExpression) { return this; }'#10,
+    'public new ReferenceCollectionBuilder<TPrincipalEntity, TDependentEntity> OnDelete(DeleteBehavior deleteBehavior) { DeleteBehavior = deleteBehavior; return this; }'#10,
+    'public new ReferenceCollectionBuilder<TPrincipalEntity, TDependentEntity> IsRequired() { return this; }'#10'public new ReferenceCollectionBuilder<TPrincipalEntity, TDependentEntity> IsRequired(bool required) { return this; }'#10,
+    'public new ReferenceCollectionBuilder<TPrincipalEntity, TDependentEntity> HasConstraintName(string name) { return this; }'#10'}'#10'public class ReferenceReferenceBuilder'#10'{'#10'public ReferenceReferenceBuilder() { }'#10,
+    'public virtual ReferenceReferenceBuilder HasForeignKey(string dependentEntityTypeName, params string[] foreignKeyPropertyNames) { return this; }'#10,
+    'public virtual ReferenceReferenceBuilder HasPrincipalKey(string principalEntityTypeName, params string[] keyPropertyNames) { return this; }'#10'public virtual ReferenceReferenceBuilder OnDelete(DeleteBehavior deleteBehavior) { return this; }'#10,
+    'public virtual ReferenceReferenceBuilder IsRequired() { return this; }'#10'public virtual ReferenceReferenceBuilder IsRequired(bool required) { return this; }'#10'}'#10,
+    'public class ReferenceReferenceBuilder<TEntity, TRelatedEntity> : ReferenceReferenceBuilder where TEntity : class where TRelatedEntity : class'#10'{'#10'public ReferenceReferenceBuilder() { }'#10,
+    'public virtual ReferenceReferenceBuilder<TEntity, TRelatedEntity> HasForeignKey<TDependentEntity>(Func<TDependentEntity, object> foreignKeyExpression) where TDependentEntity : class { return this; }'#10,
+    'public new ReferenceReferenceBuilder<TEntity, TRelatedEntity> OnDelete(DeleteBehavior deleteBehavior) { return this; }'#10'public new ReferenceReferenceBuilder<TEntity, TRelatedEntity> IsRequired() { return this; }'#10'}'#10,
+    'public class ReferenceNavigationBuilder'#10'{'#10'public ReferenceNavigationBuilder(string relatedTypeName, string navigationName) { RelatedTypeName = relatedTypeName; NavigationName = navigationName; }'#10'public string RelatedTypeName { get; }'#10,
+    'public string NavigationName { get; }'#10'public virtual ReferenceCollectionBuilder WithMany() { return new ReferenceCollectionBuilder(); }'#10,
+    'public virtual ReferenceCollectionBuilder WithMany(string collection) { return new ReferenceCollectionBuilder(); }'#10'public virtual ReferenceReferenceBuilder WithOne() { return new ReferenceReferenceBuilder(); }'#10,
+    'public virtual ReferenceReferenceBuilder WithOne(string reference) { return new ReferenceReferenceBuilder(); }'#10'}'#10,
+    'public class ReferenceNavigationBuilder<TEntity, TRelatedEntity> : ReferenceNavigationBuilder where TEntity : class where TRelatedEntity : class'#10'{'#10,
+    'public ReferenceNavigationBuilder(string navigationName) : base(typeof(TRelatedEntity).FullName, navigationName) { }'#10,
+    'public new ReferenceCollectionBuilder<TRelatedEntity, TEntity> WithMany() { return new ReferenceCollectionBuilder<TRelatedEntity, TEntity>(); }'#10,
+    'public new ReferenceCollectionBuilder<TRelatedEntity, TEntity> WithMany(string collection) { return new ReferenceCollectionBuilder<TRelatedEntity, TEntity>(); }'#10,
+    'public virtual ReferenceCollectionBuilder<TRelatedEntity, TEntity> WithMany(Func<TRelatedEntity, IEnumerable<TEntity>> navigationExpression) { return new ReferenceCollectionBuilder<TRelatedEntity, TEntity>(); }'#10,
+    'public new ReferenceReferenceBuilder<TEntity, TRelatedEntity> WithOne() { return new ReferenceReferenceBuilder<TEntity, TRelatedEntity>(); }'#10,
+    'public new ReferenceReferenceBuilder<TEntity, TRelatedEntity> WithOne(string reference) { return new ReferenceReferenceBuilder<TEntity, TRelatedEntity>(); }'#10,
+    'public virtual ReferenceReferenceBuilder<TEntity, TRelatedEntity> WithOne(Func<TRelatedEntity, TEntity> navigationExpression) { return new ReferenceReferenceBuilder<TEntity, TRelatedEntity>(); }'#10'}'#10'public class CollectionNavigationBuilder'#10'{'#10,
+    'public CollectionNavigationBuilder() { }'#10'public virtual ReferenceCollectionBuilder WithOne() { return new ReferenceCollectionBuilder(); }'#10,
+    'public virtual ReferenceCollectionBuilder WithOne(string navigationName) { return new ReferenceCollectionBuilder(); }'#10'}'#10,
+    'public class CollectionNavigationBuilder<TEntity, TRelatedEntity> : CollectionNavigationBuilder where TEntity : class where TRelatedEntity : class'#10'{'#10'public CollectionNavigationBuilder() { }'#10,
+    'public new ReferenceCollectionBuilder<TEntity, TRelatedEntity> WithOne() { return new ReferenceCollectionBuilder<TEntity, TRelatedEntity>(); }'#10,
+    'public new ReferenceCollectionBuilder<TEntity, TRelatedEntity> WithOne(string navigationName) { return new ReferenceCollectionBuilder<TEntity, TRelatedEntity>(); }'#10,
+    'public virtual ReferenceCollectionBuilder<TEntity, TRelatedEntity> WithOne(Func<TRelatedEntity, TEntity> navigationExpression) { return new ReferenceCollectionBuilder<TEntity, TRelatedEntity>(); }'#10'}'#10,
+    'public class OwnedNavigationBuilder { public OwnedNavigationBuilder() { } }'#10'public class EntityTypeBuilder'#10'{'#10'internal List<PropertyBuilder> _props = new List<PropertyBuilder>();'#10'public EntityTypeBuilder(string name) { Name = name; }'#10,
+    'public string Name { get; }'#10'public string TableName { get; set; }'#10,
+    'public virtual PropertyBuilder<TProperty> Property<TProperty>(string propertyName) { PropertyBuilder<TProperty> p = new PropertyBuilder<TProperty>(propertyName); _props.Add(p); return p; }'#10,
+    'public virtual PropertyBuilder Property(string propertyName) { PropertyBuilder p = new PropertyBuilder(propertyName); _props.Add(p); return p; }'#10,
+    'public virtual PropertyBuilder Property(Type propertyType, string propertyName) { return Property(propertyName); }'#10'public virtual KeyBuilder HasKey(params string[] propertyNames) { return new KeyBuilder(propertyNames); }'#10,
+    'public virtual EntityTypeBuilder HasNoKey() { return this; }'#10'public virtual KeyBuilder HasAlternateKey(params string[] propertyNames) { return new KeyBuilder(propertyNames); }'#10,
+    'public virtual IndexBuilder HasIndex(params string[] propertyNames) { return new IndexBuilder(propertyNames); }'#10'public virtual EntityTypeBuilder ToTable(string name) { TableName = name; return this; }'#10,
+    'public virtual EntityTypeBuilder ToTable(string name, string schema) { TableName = name; return this; }'#10'public virtual EntityTypeBuilder ToTable(string name, Action<object> buildAction) { TableName = name; return this; }'#10,
+    'public virtual EntityTypeBuilder ToView(string name) { return this; }'#10'public virtual EntityTypeBuilder HasBaseType(string name) { return this; }'#10'public virtual EntityTypeBuilder HasDiscriminator() { return this; }'#10,
+    'public virtual EntityTypeBuilder HasAnnotation(string annotation, object value) { return this; }'#10'public virtual EntityTypeBuilder Ignore(string propertyName) { return this; }'#10,
+    'public virtual ReferenceNavigationBuilder HasOne(string relatedTypeName) { return new ReferenceNavigationBuilder(relatedTypeName, null); }'#10,
+    'public virtual ReferenceNavigationBuilder HasOne(string relatedTypeName, string navigationName) { return new ReferenceNavigationBuilder(relatedTypeName, navigationName); }'#10,
+    'public virtual CollectionNavigationBuilder HasMany(string relatedTypeName) { return new CollectionNavigationBuilder(); }'#10,
+    'public virtual CollectionNavigationBuilder HasMany(string relatedTypeName, string navigationName) { return new CollectionNavigationBuilder(); }'#10,
+    'public virtual NavigationBuilder Navigation(string navigationName) { return new NavigationBuilder(navigationName); }'#10'public virtual EntityTypeBuilder HasData(params object[] data) { return this; }'#10,
+    'public virtual EntityTypeBuilder OwnsOne(string ownedTypeName, string navigationName, Action<OwnedNavigationBuilder> buildAction) { return this; }'#10'}'#10'public class EntityTypeBuilder<TEntity> : EntityTypeBuilder where TEntity : class'#10'{'#10,
+    'internal Func<TEntity, object> _key;'#10'public EntityTypeBuilder(string name) : base(name) { }'#10,
+    'public virtual PropertyBuilder<TProperty> Property<TProperty>(Func<TEntity, TProperty> propertyExpression) { PropertyBuilder<TProperty> p = new PropertyBuilder<TProperty>(""); _props.Add(p); return p; }'#10,
+    'public virtual KeyBuilder HasKey(Func<TEntity, object> keyExpression) { _key = keyExpression; return new KeyBuilder(new string[0]); }'#10'public new KeyBuilder HasKey(params string[] propertyNames) { return new KeyBuilder(propertyNames); }'#10,
+    'public virtual IndexBuilder<TEntity> HasIndex(Func<TEntity, object> indexExpression) { return new IndexBuilder<TEntity>(new string[0]); }'#10,
+    'public new IndexBuilder<TEntity> HasIndex(params string[] propertyNames) { return new IndexBuilder<TEntity>(propertyNames); }'#10'public new EntityTypeBuilder<TEntity> ToTable(string name) { TableName = name; return this; }'#10,
+    'public new EntityTypeBuilder<TEntity> ToTable(string name, string schema) { TableName = name; return this; }'#10'public new EntityTypeBuilder<TEntity> HasNoKey() { return this; }'#10,
+    'public new EntityTypeBuilder<TEntity> HasAnnotation(string annotation, object value) { return this; }'#10'public virtual EntityTypeBuilder<TEntity> Ignore(Func<TEntity, object> propertyExpression) { return this; }'#10,
+    'public new EntityTypeBuilder<TEntity> Ignore(string propertyName) { return this; }'#10'public virtual EntityTypeBuilder<TEntity> HasQueryFilter(Func<TEntity, bool> filter) { return this; }'#10,
+    'public virtual EntityTypeBuilder<TEntity> HasData(params TEntity[] data) { return this; }'#10,
+    'public virtual ReferenceNavigationBuilder<TEntity, TRelatedEntity> HasOne<TRelatedEntity>(Func<TEntity, TRelatedEntity> navigationExpression) where TRelatedEntity : class { return new ReferenceNavigationBuilder<TEntity, TRelatedEntity>(null',
+    '); }'#10'public virtual ReferenceNavigationBuilder<TEntity, TRelatedEntity> HasOne<TRelatedEntity>() where TRelatedEntity : class { return new ReferenceNavigationBuilder<TEntity, TRelatedEntity>(null); }'#10,
+    'public virtual CollectionNavigationBuilder<TEntity, TRelatedEntity> HasMany<TRelatedEntity>(Func<TEntity, IEnumerable<TRelatedEntity>> navigationExpression) where TRelatedEntity : class { return new CollectionNavigationBuilder<TEntity, TRel',
+    'atedEntity>(); }'#10'public virtual NavigationBuilder Navigation<TNavigation>(Func<TEntity, TNavigation> navigationExpression) { return new NavigationBuilder(""); }'#10'}'#10'}'#10'namespace Microsoft.EntityFrameworkCore.Infrastructure'#10'{'#10'using System;'#10,
+    'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
+    'public sealed class DbContextAttribute : Attribute { public DbContextAttribute(Type contextType) { ContextType = contextType; } public Type ContextType { get; } }'#10'public abstract class ModelSnapshot'#10'{'#10'ModelBuilder _m;'#10,
+    'protected ModelSnapshot() { }'#10'public virtual Microsoft.EntityFrameworkCore.Metadata.IModel Model { get { if (_m == null) { _m = new ModelBuilder(); BuildModel(_m); } return _m; } }'#10,
+    'protected abstract void BuildModel(ModelBuilder modelBuilder);'#10'}'#10'}'#10'namespace Microsoft.EntityFrameworkCore.Migrations'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10,
+    'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10'public enum ReferentialAction { NoAction = 0, Restrict = 1, Cascade = 2, SetNull = 3, SetDefault = 4 }'#10,
+    'public sealed class MigrationAttribute : Attribute { public MigrationAttribute(string id) { Id = id; } public string Id { get; } }'#10'public abstract class MigrationOperation'#10'{'#10,
+    'internal Dictionary<string, object> _ann = new Dictionary<string, object>();'#10'public bool IsDestructiveChange { get; set; }'#10'public object FindAnnotation(string name) { object o; return _ann.TryGetValue(name, out o) ? o : null; }'#10,
+    'public void AddAnnotation(string name, object value) { _ann[name] = value; }'#10'}'#10'public class AddColumnOperation : MigrationOperation'#10'{'#10'public string Name { get; set; }'#10'public string Table { get; set; }'#10'public string ColumnType { get; set; }'#10,
+    'public Type ClrType { get; set; }'#10'public bool IsNullable { get; set; }'#10'public int? MaxLength { get; set; }'#10'public object DefaultValue { get; set; }'#10,
+    'public override string ToString() { return Name + " " + (ColumnType == null ? "" : ColumnType) + (IsNullable ? " NULL" : " NOT NULL"); }'#10'}'#10'public class SqlOperation : MigrationOperation { public string Sql { get; set; } }'#10,
+    'public class CreateTableOperation : MigrationOperation'#10'{'#10'public string Name { get; set; }'#10'public string PrimaryKeyName { get; set; }'#10'public List<AddColumnOperation> Columns { get; } = new List<AddColumnOperation>();'#10,
+    'public List<string> ForeignKeys { get; } = new List<string>();'#10'}'#10'public class DropTableOperation : MigrationOperation { public string Name { get; set; } }'#10,
+    'public class CreateIndexOperation : MigrationOperation { public string Name { get; set; } public string Table { get; set; } public string[] Columns { get; set; } public bool IsUnique { get; set; } }'#10,
+    'public class DropIndexOperation : MigrationOperation { public string Name { get; set; } public string Table { get; set; } }'#10'public class OperationBuilder<TOperation> where TOperation : MigrationOperation'#10'{'#10,
+    'public OperationBuilder(TOperation operation) { Operation = operation; }'#10'protected TOperation Operation { get; }'#10,
+    'public virtual OperationBuilder<TOperation> Annotation(string name, object value) { Operation.AddAnnotation(name, value); return this; }'#10'}'#10'public class ColumnsBuilder'#10'{'#10'CreateTableOperation _t;'#10,
+    'public ColumnsBuilder(CreateTableOperation createTableOperation) { _t = createTableOperation; }'#10,
+    'public virtual OperationBuilder<AddColumnOperation> Column<T>(string type = null, bool? unicode = null, int? maxLength = null, bool rowVersion = false, string name = null, bool nullable = false, object defaultValue = null, string defaultVal',
+    'ueSql = null, string computedColumnSql = null, bool? fixedLength = null, string comment = null, string collation = null, int? precision = null, int? scale = null, bool? stored = null)'#10'{'#10'AddColumnOperation c = new AddColumnOperation();'#10,
+    'c.Name = name; c.Table = _t.Name; c.ColumnType = type; c.ClrType = typeof(T); c.IsNullable = nullable; c.MaxLength = maxLength; c.DefaultValue = defaultValue;'#10'_t.Columns.Add(c);'#10'return new OperationBuilder<AddColumnOperation>(c);'#10'}'#10'}'#10,
+    'public class CreateTableBuilder<TColumns> : OperationBuilder<CreateTableOperation>'#10'{'#10'TColumns _cols;'#10'public CreateTableBuilder(CreateTableOperation operation, TColumns columns) : base(operation) { _cols = columns; }'#10,
+    'public virtual OperationBuilder<MigrationOperation> PrimaryKey(string name, Func<TColumns, object> columns) { Operation.PrimaryKeyName = name; columns(_cols); return new OperationBuilder<MigrationOperation>(Operation); }'#10,
+    'public virtual OperationBuilder<MigrationOperation> UniqueConstraint(string name, Func<TColumns, object> columns) { columns(_cols); return new OperationBuilder<MigrationOperation>(Operation); }'#10,
+    'public virtual OperationBuilder<MigrationOperation> ForeignKey(string name, Func<TColumns, object> column, string principalTable, string principalColumn = null, string principalSchema = null, ReferentialAction onUpdate = ReferentialAction.N',
+    'oAction, ReferentialAction onDelete = ReferentialAction.NoAction)'#10'{'#10'column(_cols); Operation.ForeignKeys.Add(name + " -> " + principalTable); return new OperationBuilder<MigrationOperation>(Operation);'#10'}'#10,
+    'public new CreateTableBuilder<TColumns> Annotation(string name, object value) { Operation.AddAnnotation(name, value); return this; }'#10'}'#10'// les operations sont notees dans l''ordre ; Zero C# ne les execute pas sur'#10,
+    '// une base (les donnees de DbContext restent en memoire)'#10'public class MigrationBuilder'#10'{'#10'string _prov; List<MigrationOperation> _ops = new List<MigrationOperation>();'#10,
+    'public MigrationBuilder(string activeProvider) { _prov = activeProvider; }'#10'public virtual string ActiveProvider { get { return _prov; } }'#10'public virtual List<MigrationOperation> Operations { get { return _ops; } }'#10,
+    'public virtual CreateTableBuilder<TColumns> CreateTable<TColumns>(string name, Func<ColumnsBuilder, TColumns> columns, string schema = null, Action<CreateTableBuilder<TColumns>> constraints = null, string comment = null)'#10'{'#10,
+    'CreateTableOperation t = new CreateTableOperation(); t.Name = name;'#10'TColumns c = columns(new ColumnsBuilder(t));'#10'CreateTableBuilder<TColumns> b = new CreateTableBuilder<TColumns>(t, c);'#10'if (constraints != null) constraints(b);'#10,
+    'Operations.Add(t);'#10'return b;'#10'}'#10,
+    'public virtual OperationBuilder<DropTableOperation> DropTable(string name, string schema = null) { DropTableOperation o = new DropTableOperation(); o.Name = name; Operations.Add(o); return new OperationBuilder<DropTableOperation>(o); }'#10,
+    'public virtual OperationBuilder<CreateIndexOperation> CreateIndex(string name, string table, string column, string schema = null, bool unique = false, string filter = null)'#10'{'#10,
+    'CreateIndexOperation o = new CreateIndexOperation(); o.Name = name; o.Table = table; o.Columns = new string[] { column }; o.IsUnique = unique; Operations.Add(o); return new OperationBuilder<CreateIndexOperation>(o);'#10'}'#10,
+    'public virtual OperationBuilder<CreateIndexOperation> CreateIndex(string name, string table, string[] columns, string schema = null, bool unique = false, string filter = null)'#10'{'#10,
+    'CreateIndexOperation o = new CreateIndexOperation(); o.Name = name; o.Table = table; o.Columns = columns; o.IsUnique = unique; Operations.Add(o); return new OperationBuilder<CreateIndexOperation>(o);'#10'}'#10,
+    'public virtual OperationBuilder<DropIndexOperation> DropIndex(string name, string table = null, string schema = null) { DropIndexOperation o = new DropIndexOperation(); o.Name = name; o.Table = table; Operations.Add(o); return new Operation',
+    'Builder<DropIndexOperation>(o); }'#10,
+    'public virtual OperationBuilder<AddColumnOperation> AddColumn<T>(string name, string table, string type = null, bool? unicode = null, int? maxLength = null, bool rowVersion = false, string schema = null, bool nullable = false, object defaul',
+    'tValue = null)'#10'{'#10,
+    'AddColumnOperation c = new AddColumnOperation(); c.Name = name; c.Table = table; c.ColumnType = type; c.ClrType = typeof(T); c.IsNullable = nullable; c.MaxLength = maxLength; c.DefaultValue = defaultValue; Operations.Add(c); return new Oper',
+    'ationBuilder<AddColumnOperation>(c);'#10'}'#10,
+    'public virtual OperationBuilder<SqlOperation> DropColumn(string name, string table, string schema = null) { SqlOperation o = new SqlOperation(); o.Sql = "ALTER TABLE " + table + " DROP COLUMN " + name; Operations.Add(o); return new Operatio',
+    'nBuilder<SqlOperation>(o); }'#10,
+    'public virtual OperationBuilder<SqlOperation> Sql(string sql, bool suppressTransaction = false) { SqlOperation o = new SqlOperation(); o.Sql = sql; Operations.Add(o); return new OperationBuilder<SqlOperation>(o); }'#10'}'#10,
+    'public abstract class Migration'#10'{'#10'List<MigrationOperation> _up, _down;'#10'protected Migration() { }'#10'public virtual string ActiveProvider { get; set; }'#10,
+    'public virtual Microsoft.EntityFrameworkCore.Metadata.IModel TargetModel { get { ModelBuilder m = new ModelBuilder(); BuildTargetModel(m); return m; } }'#10,
+    'public virtual List<MigrationOperation> UpOperations { get { if (_up == null) { MigrationBuilder b = new MigrationBuilder(ActiveProvider); Up(b); _up = b.Operations; } return _up; } }'#10,
+    'public virtual List<MigrationOperation> DownOperations { get { if (_down == null) { MigrationBuilder b = new MigrationBuilder(ActiveProvider); Down(b); _down = b.Operations; } return _down; } }'#10,
+    'protected abstract void Up(MigrationBuilder migrationBuilder);'#10'protected virtual void Down(MigrationBuilder migrationBuilder) { }'#10'protected virtual void BuildTargetModel(ModelBuilder modelBuilder) { }'#10'}'#10'}'#10,
+    'namespace Microsoft.Extensions.DependencyInjection'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
+    'public static class EntityFrameworkServiceCollectionExtensions'#10'{'#10,
+    'public static IServiceCollection AddDbContext<TContext>(this IServiceCollection serviceCollection) where TContext : Microsoft.EntityFrameworkCore.DbContext { return AddDbContext<TContext>(serviceCollection, null); }'#10,
+    'public static IServiceCollection AddDbContext<TContext>(this IServiceCollection serviceCollection, Action<Microsoft.EntityFrameworkCore.DbContextOptionsBuilder> optionsAction, ServiceLifetime contextLifetime = ServiceLifetime.Scoped, Servic',
+    'eLifetime optionsLifetime = ServiceLifetime.Scoped) where TContext : Microsoft.EntityFrameworkCore.DbContext'#10'{'#10,
+    'Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<TContext> b = new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<TContext>();'#10'if (optionsAction != null) optionsAction(b);'#10,
+    'serviceCollection.Add(new ServiceDescriptor(typeof(Microsoft.EntityFrameworkCore.DbContextOptions<TContext>), (object)b.Options));'#10,
+    'serviceCollection.Add(new ServiceDescriptor(typeof(Microsoft.EntityFrameworkCore.DbContextOptions), (object)b.Options));'#10'serviceCollection.Add(new ServiceDescriptor(typeof(TContext), typeof(TContext), contextLifetime));'#10,
+    'return serviceCollection;'#10'}'#10,
+    'public static IServiceCollection AddDbContextFactory<TContext>(this IServiceCollection serviceCollection, Action<Microsoft.EntityFrameworkCore.DbContextOptionsBuilder> optionsAction) where TContext : Microsoft.EntityFrameworkCore.DbContext ',
+    '{ return AddDbContext<TContext>(serviceCollection, optionsAction); }'#10'}'#10'}'#10);
+
+{ module A (demande 332) : ASP.NET Core (Builder, Http, Routing, Mvc, Razor Pages, Identity, Authentication, Authorization, WebUtilities), System.Text.Encodings.Web, System.Security.Claims, System.Dynamic }
+Const
+  ZLIBA_COUNT = 710;
+  ZLIBA_LINES : Array[1..ZLIBA_COUNT] Of String[240] = (
+    'namespace System'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10'public static class Activator'#10'{'#10,
+    'public static T CreateInstance<T>() where T : new() { return new T(); }'#10,
+    'public static object CreateInstance(Type type) { throw new NotSupportedException("Activator.CreateInstance(Type) : Zero C# n''a pas de r\u00e9flexion (employer CreateInstance<T>())."); }'#10'}'#10'}'#10'namespace System.Runtime.CompilerServices'#10'{'#10,
+    'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10,
+    '// les types anonymes (new { a = 1 }) le realisent quand le module A est'#10'// charge : RouteValueDictionary lit ainsi les noms et les valeurs'#10'public interface __IAnonymous { string[] __Names(); object[] __Values(); }'#10'}'#10,
+    'namespace System.Diagnostics'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10'public class Activity'#10'{'#10,
+    'static Activity _cur;'#10'string _id;'#10'public Activity(string operationName) { OperationName = operationName; }'#10'public static Activity Current { get { return _cur; } set { _cur = value; } }'#10'public string OperationName { get; }'#10,
+    'public string Id { get { return _id; } }'#10'public Activity Start() { _id = "00-" + Guid.NewGuid().ToString().Replace("-", "") + "-01"; _cur = this; return this; }'#10'public void Stop() { if (_cur == this) _cur = null; }'#10,
+    'public string TraceId { get { return _id; } }'#10'}'#10'}'#10'namespace System.Security.Claims'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
+    'using Microsoft.AspNetCore.Http;'#10'public static class ClaimTypes'#10'{'#10'public const string Name = "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name";'#10,
+    'public const string NameIdentifier = "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier";'#10'public const string Email = "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress";'#10,
+    'public const string Role = "http://schemas.microsoft.com/ws/2008/06/identity/claims/role";'#10'public const string GivenName = "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname";'#10,
+    'public const string Surname = "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname";'#10'public const string AuthenticationMethod = "http://schemas.microsoft.com/ws/2008/06/identity/claims/authenticationmethod";'#10'}'#10'public class Claim'#10,
+    '{'#10'public Claim(string type, string value) { Type = type; Value = value; ValueType = "http://www.w3.org/2001/XMLSchema#string"; }'#10,
+    'public Claim(string type, string value, string valueType) { Type = type; Value = value; ValueType = valueType; }'#10'public string Type { get; }'#10'public string Value { get; }'#10'public string ValueType { get; }'#10,
+    'public string Issuer { get { return "LOCAL AUTHORITY"; } }'#10'public ClaimsIdentity Subject { get; internal set; }'#10'public override string ToString() { return Type + ": " + Value; }'#10'}'#10'public class ClaimsIdentity'#10'{'#10,
+    'List<Claim> _c = new List<Claim>();'#10'public ClaimsIdentity() { }'#10'public ClaimsIdentity(string authenticationType) { AuthenticationType = authenticationType; }'#10,
+    'public ClaimsIdentity(IEnumerable<Claim> claims) { if (claims != null) foreach (Claim c in claims) AddClaim(c); }'#10,
+    'public ClaimsIdentity(IEnumerable<Claim> claims, string authenticationType) : this(claims) { AuthenticationType = authenticationType; }'#10'public string AuthenticationType { get; }'#10,
+    'public bool IsAuthenticated { get { return !string.IsNullOrEmpty(AuthenticationType); } }'#10'public virtual string Name { get { Claim c = FindFirst(ClaimTypes.Name); return c == null ? null : c.Value; } }'#10,
+    'public IEnumerable<Claim> Claims { get { return _c; } }'#10'public void AddClaim(Claim claim) { claim.Subject = this; _c.Add(claim); }'#10'public void AddClaims(IEnumerable<Claim> claims) { foreach (Claim c in claims) AddClaim(c); }'#10,
+    'public Claim FindFirst(string type) { foreach (Claim c in _c) if (c.Type == type) return c; return null; }'#10,
+    'public IEnumerable<Claim> FindAll(string type) { List<Claim> r = new List<Claim>(); foreach (Claim c in _c) if (c.Type == type) r.Add(c); return r; }'#10,
+    'public bool HasClaim(string type, string value) { foreach (Claim c in _c) if (c.Type == type && c.Value == value) return true; return false; }'#10'}'#10'public class ClaimsPrincipal'#10'{'#10'List<ClaimsIdentity> _ids = new List<ClaimsIdentity>();'#10,
+    'public ClaimsPrincipal() { }'#10'public ClaimsPrincipal(ClaimsIdentity identity) { _ids.Add(identity); }'#10'public ClaimsPrincipal(IEnumerable<ClaimsIdentity> identities) { _ids.AddRange(identities); }'#10,
+    'public ClaimsIdentity Identity { get { return _ids.Count > 0 ? _ids[0] : null; } }'#10'public IEnumerable<ClaimsIdentity> Identities { get { return _ids; } }'#10'public void AddIdentity(ClaimsIdentity identity) { _ids.Add(identity); }'#10,
+    'public IEnumerable<Claim> Claims { get { List<Claim> r = new List<Claim>(); foreach (ClaimsIdentity i in _ids) r.AddRange(i.Claims); return r; } }'#10,
+    'public Claim FindFirst(string type) { foreach (ClaimsIdentity i in _ids) { Claim c = i.FindFirst(type); if (c != null) return c; } return null; }'#10,
+    'public IEnumerable<Claim> FindAll(string type) { List<Claim> r = new List<Claim>(); foreach (ClaimsIdentity i in _ids) r.AddRange(i.FindAll(type)); return r; }'#10,
+    'public bool HasClaim(string type, string value) { foreach (ClaimsIdentity i in _ids) if (i.HasClaim(type, value)) return true; return false; }'#10'public virtual bool IsInRole(string role) { return HasClaim(ClaimTypes.Role, role); }'#10'}'#10,
+    'public static class PrincipalExtensions'#10'{'#10'public static string FindFirstValue(this ClaimsPrincipal principal, string claimType) { Claim c = principal.FindFirst(claimType); return c == null ? null : c.Value; }'#10'}'#10'}'#10,
+    'namespace System.Text.Encodings.Web'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10,
+    'public abstract class TextEncoder'#10'{'#10'public abstract string Encode(string value);'#10'public virtual void Encode(System.IO.TextWriter output, string value) { output.Write(Encode(value)); }'#10'}'#10'public abstract class HtmlEncoder : TextEncoder'#10'{'#10,
+    'static HtmlEncoder _d;'#10'public static HtmlEncoder Default { get { if (_d == null) _d = new __HtmlEncoder(); return _d; } }'#10'public static HtmlEncoder Create() { return Default; }'#10'}'#10'internal sealed class __HtmlEncoder : HtmlEncoder'#10'{'#10,
+    'public override string Encode(string value)'#10'{'#10'if (value == null) return null;'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'for (int i = 0; i < value.Length; i++)'#10'{'#10'char c = value[i];'#10,
+    'if (c == ''<'') sb.Append("&lt;"); else if (c == ''>'') sb.Append("&gt;"); else if (c == ''&'') sb.Append("&amp;");'#10'else if (c == ''"'') sb.Append("&quot;"); else if (c == ''\'''') sb.Append("&#x27;"); else if (c == ''+'') sb.Append("&#x2B;");'#10,
+    'else if (c > 126) { sb.Append("&#x"); sb.Append(((int)c).ToString("X")); sb.Append('';''); }'#10'else sb.Append(c);'#10'}'#10'return sb.ToString();'#10'}'#10'}'#10'public abstract class UrlEncoder : TextEncoder'#10'{'#10'static UrlEncoder _d;'#10,
+    'public static UrlEncoder Default { get { if (_d == null) _d = new __UrlEncoder(); return _d; } }'#10'public static UrlEncoder Create() { return Default; }'#10'}'#10'internal sealed class __UrlEncoder : UrlEncoder'#10'{'#10,
+    'public override string Encode(string value)'#10'{'#10'if (value == null) return null;'#10'byte[] b = System.Text.Encoding.UTF8.GetBytes(value);'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'for (int i = 0; i < b.Length; i++)'#10'{'#10,
+    'char c = (char)b[i];'#10'if ((c >= ''a'' && c <= ''z'') || (c >= ''A'' && c <= ''Z'') || (c >= ''0'' && c <= ''9'') || c == ''-'' || c == ''_'' || c == ''.'' || c == ''~'') sb.Append(c);'#10,
+    'else { sb.Append(''%''); sb.Append("0123456789ABCDEF"[b[i] >> 4]); sb.Append("0123456789ABCDEF"[b[i] & 15]); }'#10'}'#10'return sb.ToString();'#10'}'#10'}'#10'public abstract class JavaScriptEncoder : TextEncoder'#10'{'#10'static JavaScriptEncoder _d;'#10,
+    'public static JavaScriptEncoder Default { get { if (_d == null) _d = new __JsEncoder(); return _d; } }'#10'public static JavaScriptEncoder UnsafeRelaxedJsonEscaping { get { return Default; } }'#10,
+    'public static JavaScriptEncoder Create() { return Default; }'#10'}'#10'internal sealed class __JsEncoder : JavaScriptEncoder'#10'{'#10'public override string Encode(string value)'#10'{'#10'if (value == null) return null;'#10,
+    'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'for (int i = 0; i < value.Length; i++)'#10'{'#10'char c = value[i];'#10,
+    'if (c == ''\\'') sb.Append("\\\\"); else if (c == ''"'') sb.Append("\\u0022"); else if (c == ''\'''') sb.Append("\\u0027");'#10,
+    'else if (c == ''\n'') sb.Append("\\n"); else if (c == ''\r'') sb.Append("\\r"); else if (c == ''<'') sb.Append("\\u003C"); else if (c == ''>'') sb.Append("\\u003E");'#10,
+    'else if (c == ''&'') sb.Append("\\u0026"); else if (c < 32 || c > 126) { sb.Append("\\u"); sb.Append(((int)c).ToString("X4")); }'#10'else sb.Append(c);'#10'}'#10'return sb.ToString();'#10'}'#10'}'#10'}'#10'namespace Microsoft.AspNetCore.Http'#10'{'#10'using System;'#10,
+    'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10'public delegate Task RequestDelegate(HttpContext context);'#10,
+    'public static class StatusCodes'#10'{'#10'public const int Status200OK = 200; public const int Status201Created = 201; public const int Status204NoContent = 204;'#10,
+    'public const int Status301MovedPermanently = 301; public const int Status302Found = 302; public const int Status304NotModified = 304;'#10,
+    'public const int Status400BadRequest = 400; public const int Status401Unauthorized = 401; public const int Status403Forbidden = 403;'#10,
+    'public const int Status404NotFound = 404; public const int Status405MethodNotAllowed = 405; public const int Status409Conflict = 409;'#10'public const int Status500InternalServerError = 500; public const int Status503ServiceUnavailable = 503;'#10,
+    '}'#10'public struct PathString'#10'{'#10'string _v;'#10'public PathString(string value) { _v = value; }'#10'public string Value { get { return _v; } }'#10'public bool HasValue { get { return !string.IsNullOrEmpty(_v); } }'#10,
+    'public bool StartsWithSegments(PathString other) { return _v != null && other._v != null && _v.StartsWith(other._v, StringComparison.OrdinalIgnoreCase); }'#10'public override string ToString() { return _v == null ? "" : _v; }'#10,
+    'public static implicit operator PathString(string s) { return new PathString(s); }'#10'public static implicit operator string(PathString p) { return p.ToString(); }'#10'}'#10'public struct QueryString'#10'{'#10'string _v;'#10,
+    'public QueryString(string value) { _v = value; }'#10'public string Value { get { return _v; } }'#10'public bool HasValue { get { return !string.IsNullOrEmpty(_v); } }'#10'public override string ToString() { return _v == null ? "" : _v; }'#10'}'#10,
+    'public struct HostString'#10'{'#10'string _v;'#10'public HostString(string value) { _v = value; }'#10'public string Value { get { return _v; } }'#10'public bool HasValue { get { return !string.IsNullOrEmpty(_v); } }'#10,
+    'public string Host { get { int i = _v == null ? -1 : _v.IndexOf('':''); return i < 0 ? _v : _v.Substring(0, i); } }'#10'public override string ToString() { return _v == null ? "" : _v; }'#10'}'#10,
+    'public interface IHeaderDictionary : IDictionary<string, Microsoft.Extensions.Primitives.StringValues> { }'#10'public class HeaderDictionary : Dictionary<string, Microsoft.Extensions.Primitives.StringValues>, IHeaderDictionary { }'#10,
+    'public interface IQueryCollection : IEnumerable<KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues>>'#10'{'#10'int Count { get; }'#10'bool ContainsKey(string key);'#10'Microsoft.Extensions.Primitives.StringValues this[string key] { get; }'#10'}'#10,
+    'public interface IFormCollection : IQueryCollection { }'#10'public class QueryCollection : IFormCollection'#10'{'#10,
+    'Dictionary<string, Microsoft.Extensions.Primitives.StringValues> _d = new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>();'#10'public QueryCollection() { }'#10'public int Count { get { return _d.Count; } }'#10,
+    'public bool ContainsKey(string key) { return _d.ContainsKey(key); }'#10,
+    'public Microsoft.Extensions.Primitives.StringValues this[string key] { get { Microsoft.Extensions.Primitives.StringValues v; return _d.TryGetValue(key, out v) ? v : Microsoft.Extensions.Primitives.StringValues.Empty; } }'#10,
+    'public void Set(string key, string value) { _d[key] = new Microsoft.Extensions.Primitives.StringValues(value); }'#10,
+    'public IEnumerator<KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues>> GetEnumerator() { return _d.GetEnumerator(); }'#10,
+    'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _d.GetEnumerator(); }'#10'}'#10'public interface IRequestCookieCollection { int Count { get; } string this[string key] { get; } bool ContainsKey(string key); }'#10,
+    'public interface IResponseCookies { void Append(string key, string value); void Delete(string key); }'#10'internal sealed class __Cookies : IRequestCookieCollection, IResponseCookies'#10'{'#10,
+    'Dictionary<string, string> _d = new Dictionary<string, string>();'#10'public int Count { get { return _d.Count; } }'#10'public string this[string key] { get { string v; return _d.TryGetValue(key, out v) ? v : null; } }'#10,
+    'public bool ContainsKey(string key) { return _d.ContainsKey(key); }'#10'public void Append(string key, string value) { _d[key] = value; }'#10'public void Delete(string key) { _d.Remove(key); }'#10'}'#10'public interface ISession'#10'{'#10,
+    'bool IsAvailable { get; }'#10'string Id { get; }'#10'IEnumerable<string> Keys { get; }'#10'void Clear();'#10'void Remove(string key);'#10'void Set(string key, byte[] value);'#10'bool TryGetValue(string key, out byte[] value);'#10'}'#10,
+    'public static class SessionExtensions'#10'{'#10'public static void SetString(this ISession session, string key, string value) { session.Set(key, System.Text.Encoding.UTF8.GetBytes(value)); }'#10,
+    'public static string GetString(this ISession session, string key) { byte[] b; return session.TryGetValue(key, out b) ? System.Text.Encoding.UTF8.GetString(b) : null; }'#10,
+    'public static void SetInt32(this ISession session, string key, int value) { SetString(session, key, value.ToString()); }'#10,
+    'public static int? GetInt32(this ISession session, string key) { string s = GetString(session, key); if (s == null) return null; return int.Parse(s); }'#10'}'#10'public class HttpRequest'#10'{'#10'internal HttpContext _ctx;'#10,
+    'public HttpRequest() { Method = "GET"; Scheme = "http"; Host = new HostString("localhost"); Path = new PathString("/"); Headers = new HeaderDictionary(); Query = new QueryCollection(); Form = new QueryCollection(); Cookies = new __Cookies()',
+    '; }'#10'public HttpContext HttpContext { get { return _ctx; } }'#10'public string Method { get; set; }'#10'public string Scheme { get; set; }'#10'public bool IsHttps { get { return Scheme == "https"; } set { Scheme = value ? "https" : "http"; } }'#10,
+    'public HostString Host { get; set; }'#10'public PathString PathBase { get; set; }'#10'public PathString Path { get; set; }'#10'public QueryString QueryString { get; set; }'#10'public IQueryCollection Query { get; set; }'#10,
+    'public IFormCollection Form { get; set; }'#10'public bool HasFormContentType { get { return Method == "POST"; } }'#10'public IHeaderDictionary Headers { get; }'#10'public IRequestCookieCollection Cookies { get; set; }'#10,
+    'public string ContentType { get; set; }'#10'public long? ContentLength { get; set; }'#10'public System.IO.Stream Body { get; set; }'#10'public string Protocol { get { return "HTTP/1.1"; } }'#10'}'#10'public class HttpResponse'#10'{'#10'internal HttpContext _ctx;'#10,
+    'internal System.Text.StringBuilder _body = new System.Text.StringBuilder();'#10'public HttpResponse() { StatusCode = 200; Headers = new HeaderDictionary(); Cookies = new __Cookies(); }'#10'public HttpContext HttpContext { get { return _ctx; } }'#10,
+    'public int StatusCode { get; set; }'#10'public string ContentType { get; set; }'#10'public long? ContentLength { get; set; }'#10'public IHeaderDictionary Headers { get; }'#10'public IResponseCookies Cookies { get; }'#10,
+    'public bool HasStarted { get { return _body.Length > 0; } }'#10'public void Redirect(string location) { StatusCode = 302; Headers["Location"] = location; }'#10,
+    'public void Redirect(string location, bool permanent) { StatusCode = permanent ? 301 : 302; Headers["Location"] = location; }'#10'public string __Body { get { return _body.ToString(); } }'#10'}'#10'public static class HttpResponseWritingExtensions'#10'{'#10,
+    'public static Task WriteAsync(this HttpResponse response, string text) { response._body.Append(text); return Task.CompletedTask; }'#10,
+    'public static Task WriteAsync(this HttpResponse response, string text, System.Threading.CancellationToken cancellationToken) { response._body.Append(text); return Task.CompletedTask; }'#10'}'#10,
+    'public class ConnectionInfo { public string Id { get; set; } public string RemoteIpAddress { get; set; } public int RemotePort { get; set; } }'#10'public class HttpContext'#10'{'#10'static int _n;'#10'public HttpContext()'#10'{'#10'_n++;'#10,
+    'TraceIdentifier = "0HZEROCS:" + _n.ToString("X8");'#10'Request = new HttpRequest(); Request._ctx = this;'#10'Response = new HttpResponse(); Response._ctx = this;'#10'Items = new Dictionary<object, object>();'#10,
+    'User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity());'#10'Connection = new ConnectionInfo();'#10'}'#10'public HttpRequest Request { get; }'#10'public HttpResponse Response { get; }'#10,
+    'public IDictionary<object, object> Items { get; set; }'#10'public System.Security.Claims.ClaimsPrincipal User { get; set; }'#10'public string TraceIdentifier { get; set; }'#10'public IServiceProvider RequestServices { get; set; }'#10,
+    'public ISession Session { get; set; }'#10'public ConnectionInfo Connection { get; }'#10'public System.Threading.CancellationToken RequestAborted { get { return System.Threading.CancellationToken.None; } }'#10'public void Abort() { }'#10'}'#10,
+    'public class DefaultHttpContext : HttpContext { public DefaultHttpContext() { } }'#10'public interface IHttpContextAccessor { HttpContext HttpContext { get; set; } }'#10,
+    'public class HttpContextAccessor : IHttpContextAccessor { public HttpContext HttpContext { get; set; } }'#10,
+    'public class CookieOptions { public bool HttpOnly { get; set; } public bool Secure { get; set; } public DateTimeOffset? Expires { get; set; } public string Path { get; set; } public bool IsEssential { get; set; } }'#10,
+    'public interface IResult { Task ExecuteAsync(HttpContext httpContext); }'#10'}'#10'namespace Microsoft.AspNetCore.Routing'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10,
+    'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10'// valeurs de route : d''un dictionnaire ou d''un objet anonyme (new { id = 3 })'#10'public class RouteValueDictionary : Dictionary<string, object>'#10'{'#10,
+    'public RouteValueDictionary() { }'#10'public RouteValueDictionary(object values)'#10'{'#10'if (values == null) return;'#10'System.Runtime.CompilerServices.__IAnonymous a = values as System.Runtime.CompilerServices.__IAnonymous;'#10,
+    'if (a != null) { string[] n = a.__Names(); object[] v = a.__Values(); for (int i = 0; i < n.Length; i++) this[n[i]] = v[i]; return; }'#10'IEnumerable<KeyValuePair<string, object>> d = values as IEnumerable<KeyValuePair<string, object>>;'#10,
+    'if (d != null) { foreach (KeyValuePair<string, object> kv in d) this[kv.Key] = kv.Value; return; }'#10'IEnumerable<KeyValuePair<string, string>> ds = values as IEnumerable<KeyValuePair<string, string>>;'#10,
+    'if (ds != null) foreach (KeyValuePair<string, string> kv in ds) this[kv.Key] = kv.Value;'#10'}'#10'// "?a=1&b=2" (les valeurs nulles sont omises)'#10'public string ToQueryString(ICollection<string> skip)'#10'{'#10,
+    'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'foreach (KeyValuePair<string, object> kv in this)'#10'{'#10'if (kv.Value == null || (skip != null && skip.Contains(kv.Key.ToLowerInvariant()))) continue;'#10,
+    'sb.Append(sb.Length == 0 ? ''?'' : ''&'');'#10'sb.Append(System.Text.Encodings.Web.UrlEncoder.Default.Encode(kv.Key)); sb.Append(''='');'#10'sb.Append(System.Text.Encodings.Web.UrlEncoder.Default.Encode(kv.Value.ToString()));'#10'}'#10'return sb.ToString();'#10'}'#10'}'#10,
+    'public class RouteData'#10'{'#10'public RouteData() { Values = new RouteValueDictionary(); DataTokens = new RouteValueDictionary(); }'#10'public RouteValueDictionary Values { get; }'#10'public RouteValueDictionary DataTokens { get; }'#10'}'#10,
+    'public interface IEndpointRouteBuilder'#10'{'#10'IServiceProvider ServiceProvider { get; }'#10'ICollection<Microsoft.AspNetCore.Builder.__Endpoint> DataSources { get; }'#10'}'#10'public class LinkGenerator { }'#10'}'#10'namespace Microsoft.AspNetCore.Hosting'#10'{'#10,
+    'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10,
+    'public interface IWebHostEnvironment : Microsoft.Extensions.Hosting.IHostEnvironment { string WebRootPath { get; set; } }'#10'public interface IWebHostBuilder'#10'{'#10'IWebHostBuilder UseUrls(params string[] urls);'#10,
+    'IWebHostBuilder UseContentRoot(string contentRoot);'#10'IWebHostBuilder UseEnvironment(string environment);'#10'IWebHostBuilder UseSetting(string key, string value);'#10'IWebHostBuilder ConfigureServices(Action<IServiceCollection> configureServices);'#10,
+    '}'#10'}'#10'namespace Microsoft.AspNetCore.Builder'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10,
+    'public interface IApplicationBuilder'#10'{'#10'IServiceProvider ApplicationServices { get; set; }'#10'IDictionary<string, object> Properties { get; }'#10'IApplicationBuilder Use(Func<RequestDelegate, RequestDelegate> middleware);'#10'RequestDelegate Build();'#10,
+    '}'#10'public interface IEndpointConventionBuilder { void Add(Action<object> convention); }'#10'// point d''entree d''une route (MapGet, MapControllerRoute, MapRazorPages...)'#10'public class __Endpoint'#10'{'#10,
+    'public string Kind; public string Name; public string Pattern; public Delegate Handler;'#10'public override string ToString() { return Kind + (Name == null ? "" : " ''" + Name + "''") + (Pattern == null ? "" : " " + Pattern); }'#10'}'#10,
+    'public class EndpointConventionBuilder : IEndpointConventionBuilder'#10'{'#10'internal __Endpoint _e;'#10'internal EndpointConventionBuilder(__Endpoint e) { _e = e; }'#10'public void Add(Action<object> convention) { }'#10'}'#10,
+    'public sealed class ControllerActionEndpointConventionBuilder : EndpointConventionBuilder { internal ControllerActionEndpointConventionBuilder(__Endpoint e) : base(e) { } }'#10,
+    'public sealed class PageActionEndpointConventionBuilder : EndpointConventionBuilder { internal PageActionEndpointConventionBuilder(__Endpoint e) : base(e) { } }'#10,
+    'public sealed class StaticAssetsEndpointConventionBuilder : EndpointConventionBuilder { internal StaticAssetsEndpointConventionBuilder(__Endpoint e) : base(e) { } }'#10,
+    'public sealed class RouteHandlerBuilder : EndpointConventionBuilder { internal RouteHandlerBuilder(__Endpoint e) : base(e) { } }'#10'public static class RoutingEndpointConventionBuilderExtensions'#10'{'#10,
+    'public static ControllerActionEndpointConventionBuilder WithStaticAssets(this ControllerActionEndpointConventionBuilder builder) { return builder; }'#10,
+    'public static ControllerActionEndpointConventionBuilder WithStaticAssets(this ControllerActionEndpointConventionBuilder builder, string manifestPath) { return builder; }'#10,
+    'public static PageActionEndpointConventionBuilder WithStaticAssets(this PageActionEndpointConventionBuilder builder) { return builder; }'#10,
+    'public static PageActionEndpointConventionBuilder WithStaticAssets(this PageActionEndpointConventionBuilder builder, string manifestPath) { return builder; }'#10,
+    'public static EndpointConventionBuilder RequireAuthorization(this EndpointConventionBuilder builder) { return builder; }'#10,
+    'public static EndpointConventionBuilder RequireAuthorization(this EndpointConventionBuilder builder, params string[] policyNames) { return builder; }'#10,
+    'public static EndpointConventionBuilder AllowAnonymous(this EndpointConventionBuilder builder) { return builder; }'#10,
+    'public static EndpointConventionBuilder WithName(this EndpointConventionBuilder builder, string endpointName) { builder._e.Name = endpointName; return builder; }'#10,
+    'public static EndpointConventionBuilder RequireCors(this EndpointConventionBuilder builder, string policyName) { return builder; }'#10'}'#10'internal sealed class __WebEnv : Microsoft.AspNetCore.Hosting.IWebHostEnvironment'#10'{'#10,
+    'public string EnvironmentName { get; set; }'#10'public string ApplicationName { get; set; }'#10'public string ContentRootPath { get; set; }'#10'public string WebRootPath { get; set; }'#10'}'#10,
+    'public sealed class ConfigureHostBuilder : Microsoft.Extensions.Hosting.IHostBuilder'#10'{'#10'WebApplicationBuilder _b;'#10'internal ConfigureHostBuilder(WebApplicationBuilder b) { _b = b; }'#10,
+    'public Microsoft.Extensions.Hosting.IHostBuilder ConfigureServices(Action<Microsoft.Extensions.Hosting.HostBuilderContext, IServiceCollection> configureDelegate) { configureDelegate(_b.__Ctx(), _b.Services); return this; }'#10,
+    'public Microsoft.Extensions.Hosting.IHostBuilder ConfigureAppConfiguration(Action<Microsoft.Extensions.Hosting.HostBuilderContext, Microsoft.Extensions.Configuration.IConfigurationBuilder> configureDelegate) { configureDelegate(_b.__Ctx(), ',
+    '_b.Configuration); return this; }'#10'public Microsoft.Extensions.Hosting.IHost Build() { throw new NotSupportedException("Employer WebApplicationBuilder.Build()."); }'#10'}'#10,
+    'public sealed class ConfigureWebHostBuilder : Microsoft.AspNetCore.Hosting.IWebHostBuilder'#10'{'#10'WebApplicationBuilder _b;'#10'internal ConfigureWebHostBuilder(WebApplicationBuilder b) { _b = b; }'#10,
+    'public Microsoft.AspNetCore.Hosting.IWebHostBuilder UseUrls(params string[] urls) { foreach (string u in urls) _b.__Urls.Add(u); return this; }'#10,
+    'public Microsoft.AspNetCore.Hosting.IWebHostBuilder UseContentRoot(string contentRoot) { _b.Environment.ContentRootPath = contentRoot; return this; }'#10,
+    'public Microsoft.AspNetCore.Hosting.IWebHostBuilder UseEnvironment(string environment) { _b.Environment.EnvironmentName = environment; return this; }'#10,
+    'public Microsoft.AspNetCore.Hosting.IWebHostBuilder UseSetting(string key, string value) { _b.Configuration[key] = value; return this; }'#10,
+    'public Microsoft.AspNetCore.Hosting.IWebHostBuilder ConfigureServices(Action<IServiceCollection> configureServices) { configureServices(_b.Services); return this; }'#10,
+    'public Microsoft.AspNetCore.Hosting.IWebHostBuilder UseKestrel() { return this; }'#10'}'#10'public class WebApplicationOptions'#10'{'#10'public string[] Args { get; set; }'#10'public string EnvironmentName { get; set; }'#10,
+    'public string ApplicationName { get; set; }'#10'public string ContentRootPath { get; set; }'#10'public string WebRootPath { get; set; }'#10'}'#10'public sealed class WebApplicationBuilder'#10'{'#10'internal List<string> __Urls = new List<string>();'#10'__WebEnv _env;'#10,
+    'internal WebApplicationBuilder(WebApplicationOptions o)'#10'{'#10'string[] args = o.Args == null ? new string[0] : o.Args;'#10'Services = new ServiceCollection();'#10'Configuration = new Microsoft.Extensions.Configuration.ConfigurationManager();'#10,
+    'Microsoft.Extensions.Configuration.CommandLineConfigurationExtensions.AddCommandLine(Configuration, args);'#10'_env = new __WebEnv();'#10'string en = o.EnvironmentName;'#10'if (string.IsNullOrEmpty(en)) en = Configuration["environment"];'#10,
+    'if (string.IsNullOrEmpty(en)) en = System.Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");'#10'if (string.IsNullOrEmpty(en)) en = System.Environment.GetEnvironmentVariable("DOTNET_ENVIRONMENT");'#10,
+    'if (string.IsNullOrEmpty(en)) en = Microsoft.Extensions.Hosting.Environments.Production;'#10'_env.EnvironmentName = en;'#10'_env.ContentRootPath = string.IsNullOrEmpty(o.ContentRootPath) ? __ContentRoot() : o.ContentRootPath;'#10,
+    '_env.WebRootPath = System.IO.Path.Combine(_env.ContentRootPath, string.IsNullOrEmpty(o.WebRootPath) ? "wwwroot" : o.WebRootPath);'#10,
+    '_env.ApplicationName = string.IsNullOrEmpty(o.ApplicationName) ? System.Reflection.Assembly.GetEntryAssembly().GetName().Name : o.ApplicationName;'#10'string a = System.IO.Path.Combine(_env.ContentRootPath, "appsettings.json");'#10,
+    'Microsoft.Extensions.Configuration.JsonConfigurationExtensions.AddJsonFile(Configuration, a, true);'#10,
+    'Microsoft.Extensions.Configuration.JsonConfigurationExtensions.AddJsonFile(Configuration, System.IO.Path.Combine(_env.ContentRootPath, "appsettings." + en + ".json"), true);'#10,
+    'Microsoft.Extensions.Configuration.CommandLineConfigurationExtensions.AddCommandLine(Configuration, args);'#10'Services.AddSingleton<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>(_env);'#10,
+    'Services.AddSingleton<Microsoft.Extensions.Hosting.IHostEnvironment>(_env);'#10'Services.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(Configuration);'#10,
+    'Services.AddSingleton<Microsoft.Extensions.Logging.ILoggerFactory>(new Microsoft.Extensions.Logging.LoggerFactory());'#10'Logging = new Microsoft.Extensions.Logging.__LoggingBuilder(Services);'#10'Host = new ConfigureHostBuilder(this);'#10,
+    'WebHost = new ConfigureWebHostBuilder(this);'#10'}'#10'// racine du contenu : le dossier courant s''il a appsettings.json, sinon'#10'// celui du programme ou l''un de ses parents (bin\Debug\net10.0 -> projet)'#10'static string __ContentRoot()'#10'{'#10,
+    'string cur = System.Environment.CurrentDirectory;'#10'if (System.IO.File.Exists(System.IO.Path.Combine(cur, "appsettings.json"))) return cur;'#10'string d = Microsoft.Extensions.Configuration.AppContextZ.BaseDir();'#10,
+    'for (int i = 0; i < 5 && !string.IsNullOrEmpty(d); i++)'#10'{'#10'if (System.IO.File.Exists(System.IO.Path.Combine(d, "appsettings.json"))) return d;'#10'string p = System.IO.Path.GetDirectoryName(d);'#10'if (p == null || p == d) break;'#10'd = p;'#10'}'#10,
+    'return cur;'#10'}'#10,
+    'internal Microsoft.Extensions.Hosting.HostBuilderContext __Ctx() { Microsoft.Extensions.Hosting.HostBuilderContext c = new Microsoft.Extensions.Hosting.HostBuilderContext(new Dictionary<object, object>()); c.Configuration = Configuration; c',
+    '.HostingEnvironment = _env; return c; }'#10'public IServiceCollection Services { get; }'#10'public Microsoft.Extensions.Configuration.ConfigurationManager Configuration { get; }'#10,
+    'public Microsoft.AspNetCore.Hosting.IWebHostEnvironment Environment { get { return _env; } }'#10'public Microsoft.Extensions.Logging.ILoggingBuilder Logging { get; }'#10'public ConfigureHostBuilder Host { get; }'#10,
+    'public ConfigureWebHostBuilder WebHost { get; }'#10'public WebApplication Build() { return new WebApplication(this, _env); }'#10'}'#10'// L''application Web : le pipeline (Use...) et les routes (Map...) sont notes.'#10,
+    '// OS2-Zero n''a pas de serveur Kestrel : Run() affiche la configuration et'#10'// explique que l''hebergement Web n''est pas disponible, puis rend la main.'#10,
+    'public sealed class WebApplication : IApplicationBuilder, Microsoft.AspNetCore.Routing.IEndpointRouteBuilder, Microsoft.Extensions.Hosting.IHost, IDisposable, IAsyncDisposable'#10'{'#10'WebApplicationBuilder _b;'#10'__WebEnv _env;'#10'ServiceProvider _sp;'#10,
+    'List<string> _mw = new List<string>();'#10'List<__Endpoint> _ep = new List<__Endpoint>();'#10'List<string> _urls = new List<string>();'#10'Dictionary<string, object> _props = new Dictionary<string, object>();'#10,
+    'internal WebApplication(WebApplicationBuilder b, __WebEnv env)'#10'{'#10'_b = b; _env = env; _sp = ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(b.Services);'#10'foreach (string u in b.__Urls) _urls.Add(u);'#10'}'#10,
+    'public static WebApplicationBuilder CreateBuilder() { return new WebApplicationBuilder(new WebApplicationOptions()); }'#10,
+    'public static WebApplicationBuilder CreateBuilder(string[] args) { WebApplicationOptions o = new WebApplicationOptions(); o.Args = args; return new WebApplicationBuilder(o); }'#10,
+    'public static WebApplicationBuilder CreateBuilder(WebApplicationOptions options) { return new WebApplicationBuilder(options); }'#10'public static WebApplicationBuilder CreateSlimBuilder(string[] args) { return CreateBuilder(args); }'#10,
+    'public static WebApplication Create(string[] args) { return CreateBuilder(args).Build(); }'#10'public IServiceProvider Services { get { return _sp; } }'#10'public IServiceProvider ApplicationServices { get { return _sp; } set { } }'#10,
+    'public IServiceProvider ServiceProvider { get { return _sp; } }'#10'public Microsoft.Extensions.Configuration.IConfiguration Configuration { get { return _b.Configuration; } }'#10,
+    'public Microsoft.AspNetCore.Hosting.IWebHostEnvironment Environment { get { return _env; } }'#10'public Microsoft.Extensions.Logging.ILogger Logger { get { return new Microsoft.Extensions.Logging.__ConsoleLogger(_env.ApplicationName); } }'#10,
+    'public ICollection<string> Urls { get { return _urls; } }'#10'public IDictionary<string, object> Properties { get { return _props; } }'#10'public ICollection<__Endpoint> DataSources { get { return _ep; } }'#10,
+    'public IApplicationBuilder Use(Func<RequestDelegate, RequestDelegate> middleware) { _mw.Add("Use(middleware)"); return this; }'#10'public RequestDelegate Build() { return ctx => Task.CompletedTask; }'#10,
+    'internal void __Mw(string name) { _mw.Add(name); }'#10,
+    'internal __Endpoint __Map(string kind, string name, string pattern, Delegate handler) { __Endpoint e = new __Endpoint(); e.Kind = kind; e.Name = name; e.Pattern = pattern; e.Handler = handler; _ep.Add(e); return e; }'#10,
+    'public Task StartAsync(System.Threading.CancellationToken cancellationToken) { Run(); return Task.CompletedTask; }'#10'public Task StopAsync(System.Threading.CancellationToken cancellationToken) { return Task.CompletedTask; }'#10,
+    'public Task StartAsync() { return StartAsync(System.Threading.CancellationToken.None); }'#10'public Task StopAsync() { return Task.CompletedTask; }'#10'public void Dispose() { }'#10'public ValueTask DisposeAsync() { return new ValueTask(); }'#10,
+    'public Task RunAsync() { Run(); return Task.CompletedTask; }'#10'public Task RunAsync(string url) { Run(url); return Task.CompletedTask; }'#10'public void Run(string url) { if (url != null) _urls.Add(url); Run(); }'#10'public void Run()'#10'{'#10,
+    'string nom = _env.ApplicationName;'#10'Console.WriteLine("info: Microsoft.Hosting.Lifetime[0]");'#10'Console.WriteLine("      Application : " + nom + " (Zero C#, ASP.NET Core int\u00e9gr\u00e9)");'#10,
+    'Console.WriteLine("info: Microsoft.Hosting.Lifetime[0]");'#10'Console.WriteLine("      Environnement : " + _env.EnvironmentName);'#10'Console.WriteLine("info: Microsoft.Hosting.Lifetime[0]");'#10,
+    'Console.WriteLine("      Racine du contenu : " + _env.ContentRootPath);'#10'Console.WriteLine("      Services inscrits : " + _b.Services.Count.ToString());'#10,
+    'if (_mw.Count > 0) Console.WriteLine("      Pipeline : " + string.Join(" -> ", _mw.ToArray()));'#10'foreach (__Endpoint e in _ep) Console.WriteLine("      Route : " + e.ToString());'#10,
+    'Console.WriteLine("warn: Microsoft.AspNetCore.Server.Kestrel[0]");'#10'Console.WriteLine("      L''h\u00e9bergement Web (serveur Kestrel) n''est pas disponible sous OS2-Zero :");'#10,
+    'Console.WriteLine("      l''application est compil\u00e9e et configur\u00e9e, mais aucune requ\u00eate HTTP");'#10'Console.WriteLine("      ne peut \u00eatre servie. Pour publier des pages, employer le serveur Web");'#10,
+    'Console.WriteLine("      d''OS2-Zero (WEBSRV.EXE) ; les vues .cshtml ne sont pas compil\u00e9es.");'#10'Console.WriteLine("info: Microsoft.Hosting.Lifetime[0]");'#10'Console.WriteLine("      Arr\u00eat de l''application.");'#10'}'#10'}'#10,
+    'public enum ForwardedHeaders { None = 0, XForwardedFor = 1, XForwardedHost = 2, XForwardedProto = 4, All = 7 }'#10'public class ExceptionHandlerOptions { public string ExceptionHandlingPath { get; set; } }'#10,
+    'public class StaticFileOptions { public string RequestPath { get; set; } }'#10'public class SessionOptions { public TimeSpan IdleTimeout { get; set; } }'#10'public static class __AppBuilderExt'#10'{'#10,
+    'internal static IApplicationBuilder M(IApplicationBuilder app, string name) { WebApplication w = app as WebApplication; if (w != null) w.__Mw(name); return app; }'#10,
+    'internal static __Endpoint E(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder b, string kind, string name, string pattern, Delegate handler)'#10'{'#10,
+    'WebApplication w = b as WebApplication; if (w != null) return w.__Map(kind, name, pattern, handler);'#10'__Endpoint e = new __Endpoint(); e.Kind = kind; e.Name = name; e.Pattern = pattern; e.Handler = handler; return e;'#10'}'#10'}'#10,
+    'public static class ApplicationBuilderExtensions'#10'{'#10'public static IApplicationBuilder UseDeveloperExceptionPage(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "DeveloperExceptionPage"); }'#10,
+    'public static IApplicationBuilder UseExceptionHandler(this IApplicationBuilder app, string errorHandlingPath) { return __AppBuilderExt.M(app, "ExceptionHandler(" + errorHandlingPath + ")"); }'#10,
+    'public static IApplicationBuilder UseExceptionHandler(this IApplicationBuilder app, ExceptionHandlerOptions options) { return __AppBuilderExt.M(app, "ExceptionHandler"); }'#10,
+    'public static IApplicationBuilder UseExceptionHandler(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "ExceptionHandler"); }'#10,
+    'public static IApplicationBuilder UseStatusCodePages(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "StatusCodePages"); }'#10,
+    'public static IApplicationBuilder UseStatusCodePagesWithReExecute(this IApplicationBuilder app, string pathFormat) { return __AppBuilderExt.M(app, "StatusCodePages(" + pathFormat + ")"); }'#10,
+    'public static IApplicationBuilder UseHsts(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "Hsts"); }'#10,
+    'public static IApplicationBuilder UseHttpsRedirection(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "HttpsRedirection"); }'#10,
+    'public static IApplicationBuilder UseStaticFiles(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "StaticFiles"); }'#10,
+    'public static IApplicationBuilder UseStaticFiles(this IApplicationBuilder app, StaticFileOptions options) { return __AppBuilderExt.M(app, "StaticFiles"); }'#10,
+    'public static IApplicationBuilder UseDefaultFiles(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "DefaultFiles"); }'#10,
+    'public static IApplicationBuilder UseRouting(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "Routing"); }'#10,
+    'public static IApplicationBuilder UseEndpoints(this IApplicationBuilder app, Action<Microsoft.AspNetCore.Routing.IEndpointRouteBuilder> configure) { configure(app as Microsoft.AspNetCore.Routing.IEndpointRouteBuilder); return __AppBuilderEx',
+    't.M(app, "Endpoints"); }'#10'public static IApplicationBuilder UseAuthentication(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "Authentication"); }'#10,
+    'public static IApplicationBuilder UseAuthorization(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "Authorization"); }'#10,
+    'public static IApplicationBuilder UseSession(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "Session"); }'#10'public static IApplicationBuilder UseCors(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "Cors"); }'#10,
+    'public static IApplicationBuilder UseCors(this IApplicationBuilder app, string policyName) { return __AppBuilderExt.M(app, "Cors(" + policyName + ")"); }'#10,
+    'public static IApplicationBuilder UseAntiforgery(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "Antiforgery"); }'#10,
+    'public static IApplicationBuilder UseResponseCaching(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "ResponseCaching"); }'#10,
+    'public static IApplicationBuilder UseResponseCompression(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "ResponseCompression"); }'#10,
+    'public static IApplicationBuilder UseCookiePolicy(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "CookiePolicy"); }'#10,
+    'public static IApplicationBuilder UseMigrationsEndPoint(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "MigrationsEndPoint"); }'#10,
+    'public static IApplicationBuilder UseRequestLocalization(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "RequestLocalization"); }'#10,
+    'public static IApplicationBuilder UseWebSockets(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "WebSockets"); }'#10,
+    'public static IApplicationBuilder UseMiddleware<TMiddleware>(this IApplicationBuilder app) { return __AppBuilderExt.M(app, typeof(TMiddleware).Name); }'#10,
+    'public static IApplicationBuilder Use(this IApplicationBuilder app, Func<Microsoft.AspNetCore.Http.HttpContext, Func<Task>, Task> middleware) { return __AppBuilderExt.M(app, "Use(lambda)"); }'#10,
+    'public static void Run(this IApplicationBuilder app, RequestDelegate handler) { __AppBuilderExt.M(app, "Run(lambda)"); }'#10'}'#10'public static class EndpointRouteBuilderExtensions'#10'{'#10,
+    'public static ControllerActionEndpointConventionBuilder MapControllerRoute(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints, string name, string pattern, object defaults = null, object constraints = null, object dataTokens ',
+    '= null) { return new ControllerActionEndpointConventionBuilder(__AppBuilderExt.E(endpoints, "Contr\u00f4leurs", name, pattern, null)); }'#10,
+    'public static ControllerActionEndpointConventionBuilder MapAreaControllerRoute(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints, string name, string areaName, string pattern, object defaults = null, object constraints = nul',
+    'l, object dataTokens = null) { return new ControllerActionEndpointConventionBuilder(__AppBuilderExt.E(endpoints, "Contr\u00f4leurs (" + areaName + ")", name, pattern, null)); }'#10,
+    'public static ControllerActionEndpointConventionBuilder MapDefaultControllerRoute(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints) { return MapControllerRoute(endpoints, "default", "{controller=Home}/{action=Index}/{id?}")',
+    '; }'#10,
+    'public static ControllerActionEndpointConventionBuilder MapControllers(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints) { return new ControllerActionEndpointConventionBuilder(__AppBuilderExt.E(endpoints, "Contr\u00f4leurs ',
+    '(attributs)", null, null, null)); }'#10,
+    'public static PageActionEndpointConventionBuilder MapRazorPages(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints) { return new PageActionEndpointConventionBuilder(__AppBuilderExt.E(endpoints, "Pages Razor", null, null, null',
+    ')); }'#10,
+    'public static StaticAssetsEndpointConventionBuilder MapStaticAssets(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints) { return new StaticAssetsEndpointConventionBuilder(__AppBuilderExt.E(endpoints, "Fichiers statiques", nul',
+    'l, null, null)); }'#10'public static StaticAssetsEndpointConventionBuilder MapStaticAssets(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints, string staticAssetsManifestPath) { return MapStaticAssets(endpoints); }'#10,
+    'public static PageActionEndpointConventionBuilder MapFallbackToPage(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints, string page) { return new PageActionEndpointConventionBuilder(__AppBuilderExt.E(endpoints, "Repli", page,',
+    ' null, null)); }'#10,
+    'public static RouteHandlerBuilder MapGet(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints, string pattern, Delegate handler) { return new RouteHandlerBuilder(__AppBuilderExt.E(endpoints, "GET", null, pattern, handler)); }'#10,
+    'public static RouteHandlerBuilder MapPost(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints, string pattern, Delegate handler) { return new RouteHandlerBuilder(__AppBuilderExt.E(endpoints, "POST", null, pattern, handler)); }',
+    #10'public static RouteHandlerBuilder MapPut(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints, string pattern, Delegate handler) { return new RouteHandlerBuilder(__AppBuilderExt.E(endpoints, "PUT", null, pattern, handler)); }'#10,
+    'public static RouteHandlerBuilder MapDelete(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints, string pattern, Delegate handler) { return new RouteHandlerBuilder(__AppBuilderExt.E(endpoints, "DELETE", null, pattern, handler)',
+    '); }'#10,
+    'public static RouteHandlerBuilder MapGet(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints, string pattern, Func<string> handler) { return new RouteHandlerBuilder(__AppBuilderExt.E(endpoints, "GET", null, pattern, handler));',
+    ' }'#10'public static RouteHandlerBuilder MapFallback(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints, Delegate handler) { return new RouteHandlerBuilder(__AppBuilderExt.E(endpoints, "Repli", null, null, handler)); }'#10,
+    'public static RouteHandlerBuilder MapHealthChecks(this Microsoft.AspNetCore.Routing.IEndpointRouteBuilder endpoints, string pattern) { return new RouteHandlerBuilder(__AppBuilderExt.E(endpoints, "Sant\u00e9", null, pattern, null)); }'#10'}'#10'}'#10,
+    'namespace Microsoft.AspNetCore.Mvc.ModelBinding'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10,
+    'public enum ModelValidationState { Unvalidated = 0, Invalid = 1, Valid = 2, Skipped = 3 }'#10'public class ModelError'#10'{'#10'public ModelError(string errorMessage) { ErrorMessage = errorMessage == null ? "" : errorMessage; }'#10,
+    'public ModelError(Exception exception) { Exception = exception; ErrorMessage = ""; }'#10'public string ErrorMessage { get; }'#10'public Exception Exception { get; }'#10'}'#10'public class ModelStateEntry'#10'{'#10,
+    'public ModelStateEntry() { Errors = new List<ModelError>(); }'#10'public object RawValue { get; set; }'#10'public string AttemptedValue { get; set; }'#10'public List<ModelError> Errors { get; }'#10,
+    'public ModelValidationState ValidationState { get { return Errors.Count > 0 ? ModelValidationState.Invalid : ModelValidationState.Valid; } }'#10'}'#10'public class ModelStateDictionary : IEnumerable<KeyValuePair<string, ModelStateEntry>>'#10'{'#10,
+    'Dictionary<string, ModelStateEntry> _d = new Dictionary<string, ModelStateEntry>();'#10'public ModelStateDictionary() { }'#10'public bool IsValid { get { return ErrorCount == 0; } }'#10,
+    'public ModelValidationState ValidationState { get { return IsValid ? ModelValidationState.Valid : ModelValidationState.Invalid; } }'#10,
+    'public int ErrorCount { get { int n = 0; foreach (KeyValuePair<string, ModelStateEntry> kv in _d) n += kv.Value.Errors.Count; return n; } }'#10'public int Count { get { return _d.Count; } }'#10,
+    'public IEnumerable<string> Keys { get { return _d.Keys; } }'#10'public IEnumerable<ModelStateEntry> Values { get { return _d.Values; } }'#10,
+    'public ModelStateEntry this[string key] { get { ModelStateEntry e; return _d.TryGetValue(key, out e) ? e : null; } }'#10,
+    'ModelStateEntry Get(string key) { ModelStateEntry e; if (!_d.TryGetValue(key, out e)) { e = new ModelStateEntry(); _d[key] = e; } return e; }'#10,
+    'public void AddModelError(string key, string errorMessage) { Get(key).Errors.Add(new ModelError(errorMessage)); }'#10'public void AddModelError(string key, Exception exception) { Get(key).Errors.Add(new ModelError(exception)); }'#10,
+    'public bool TryAddModelError(string key, string errorMessage) { AddModelError(key, errorMessage); return true; }'#10,
+    'public void SetModelValue(string key, object rawValue, string attemptedValue) { ModelStateEntry e = Get(key); e.RawValue = rawValue; e.AttemptedValue = attemptedValue; }'#10'public bool ContainsKey(string key) { return _d.ContainsKey(key); }'#10,
+    'public bool Remove(string key) { return _d.Remove(key); }'#10'public void Clear() { _d.Clear(); }'#10'public void ClearValidationState(string key) { ModelStateEntry e; if (_d.TryGetValue(key, out e)) e.Errors.Clear(); }'#10,
+    'public bool TryGetValue(string key, out ModelStateEntry value) { return _d.TryGetValue(key, out value); }'#10'public IEnumerator<KeyValuePair<string, ModelStateEntry>> GetEnumerator() { return _d.GetEnumerator(); }'#10,
+    'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _d.GetEnumerator(); }'#10'}'#10'public class BindNeverAttribute : Attribute { }'#10'public class BindRequiredAttribute : Attribute { }'#10'}'#10,
+    'namespace Microsoft.AspNetCore.Mvc.ViewFeatures'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10,
+    '// ViewBag : membres dynamiques (ViewBag.Titre = "...") ranges dans ViewData'#10'public sealed class DynamicViewData : System.Dynamic.DynamicObject'#10'{'#10'ViewDataDictionary _vd;'#10,
+    'public DynamicViewData(ViewDataDictionary viewData) { _vd = viewData; }'#10'public override bool TryGetMember(string name, out object result) { _vd.TryGetValue(name, out result); return true; }'#10,
+    'public override bool TrySetMember(string name, object value) { _vd[name] = value; return true; }'#10'public override IEnumerable<string> GetDynamicMemberNames() { return _vd.Keys; }'#10'}'#10,
+    'public class ViewDataDictionary : Dictionary<string, object>'#10'{'#10'public ViewDataDictionary() { ModelState = new Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary(); }'#10,
+    'public ViewDataDictionary(Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary modelState) { ModelState = modelState; }'#10,
+    'public ViewDataDictionary(ViewDataDictionary source) { ModelState = source.ModelState; Model = source.Model; foreach (KeyValuePair<string, object> kv in source) this[kv.Key] = kv.Value; }'#10'public object Model { get; set; }'#10,
+    'public Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary ModelState { get; }'#10'public new object this[string key] { get { object o; return TryGetValue(key, out o) ? o : null; } set { base[key] = value; } }'#10,
+    'public string Eval(string expression) { object o = this[expression]; return o == null ? "" : o.ToString(); }'#10'}'#10'public class ViewDataDictionary<TModel> : ViewDataDictionary'#10'{'#10,
+    'public ViewDataDictionary(ViewDataDictionary source) : base(source) { }'#10'public new TModel Model { get { return base.Model == null ? default(TModel) : (TModel)base.Model; } set { base.Model = value; } }'#10'}'#10,
+    'public interface ITempDataDictionary : IDictionary<string, object>'#10'{'#10'void Keep();'#10'void Keep(string key);'#10'object Peek(string key);'#10'void Save();'#10'void Load();'#10'}'#10'public class TempDataDictionary : Dictionary<string, object>, ITempDataDictionary'#10,
+    '{'#10'public TempDataDictionary() { }'#10'public new object this[string key] { get { object o; return TryGetValue(key, out o) ? o : null; } set { base[key] = value; } }'#10'public void Keep() { }'#10'public void Keep(string key) { }'#10,
+    'public object Peek(string key) { return this[key]; }'#10'public void Save() { }'#10'public void Load() { }'#10'}'#10'}'#10'namespace System.Dynamic'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10,
+    'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10'// Zero C# : un membre inconnu d''un objet derive de DynamicObject est lu par'#10'// TryGetMember et ecrit par TrySetMember (ViewBag.Clients = ...)'#10,
+    'public class DynamicObject'#10'{'#10'protected DynamicObject() { }'#10'public virtual bool TryGetMember(string name, out object result) { result = null; return false; }'#10'public virtual bool TrySetMember(string name, object value) { return false; }'#10,
+    'public virtual IEnumerable<string> GetDynamicMemberNames() { return new List<string>(); }'#10'public static object __DynGet(DynamicObject o, string name)'#10'{'#10'if (o == null) throw new NullReferenceException();'#10'object r;'#10,
+    'if (!o.TryGetMember(name, out r)) throw new InvalidOperationException("''" + o.GetType().Name + "'' ne contient pas de membre ''" + name + "''.");'#10'return r;'#10'}'#10'public static void __DynSet(DynamicObject o, string name, object value)'#10'{'#10,
+    'if (o == null) throw new NullReferenceException();'#10'if (!o.TrySetMember(name, value)) throw new InvalidOperationException("''" + o.GetType().Name + "'' ne peut pas recevoir le membre ''" + name + "''.");'#10'}'#10'}'#10,
+    'public sealed class ExpandoObject : DynamicObject, IDictionary<string, object>'#10'{'#10'Dictionary<string, object> _d = new Dictionary<string, object>();'#10'public ExpandoObject() { }'#10,
+    'public override bool TryGetMember(string name, out object result) { return _d.TryGetValue(name, out result); }'#10'public override bool TrySetMember(string name, object value) { _d[name] = value; return true; }'#10,
+    'public override IEnumerable<string> GetDynamicMemberNames() { return _d.Keys; }'#10'public object this[string key] { get { return _d[key]; } set { _d[key] = value; } }'#10'public ICollection<string> Keys { get { return _d.Keys; } }'#10,
+    'public ICollection<object> Values { get { return _d.Values; } }'#10'public int Count { get { return _d.Count; } }'#10'public bool IsReadOnly { get { return false; } }'#10'public void Add(string key, object value) { _d.Add(key, value); }'#10,
+    'public bool ContainsKey(string key) { return _d.ContainsKey(key); }'#10'public bool Remove(string key) { return _d.Remove(key); }'#10'public bool TryGetValue(string key, out object value) { return _d.TryGetValue(key, out value); }'#10,
+    'public void Add(KeyValuePair<string, object> item) { _d.Add(item.Key, item.Value); }'#10'public void Clear() { _d.Clear(); }'#10'public bool Contains(KeyValuePair<string, object> item) { return _d.ContainsKey(item.Key); }'#10,
+    'public void CopyTo(KeyValuePair<string, object>[] array, int arrayIndex) { foreach (KeyValuePair<string, object> kv in _d) array[arrayIndex++] = kv; }'#10'public bool Remove(KeyValuePair<string, object> item) { return _d.Remove(item.Key); }'#10,
+    'public IEnumerator<KeyValuePair<string, object>> GetEnumerator() { return _d.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _d.GetEnumerator(); }'#10'}'#10'}'#10,
+    'namespace Microsoft.AspNetCore.Mvc'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10,
+    'public enum ResponseCacheLocation { Any = 0, Client = 1, None = 2 }'#10'public class ActionContext'#10'{'#10,
+    'public ActionContext() { HttpContext = new Microsoft.AspNetCore.Http.HttpContext(); RouteData = new Microsoft.AspNetCore.Routing.RouteData(); ModelState = new Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary(); }'#10,
+    'public Microsoft.AspNetCore.Http.HttpContext HttpContext { get; set; }'#10'public Microsoft.AspNetCore.Routing.RouteData RouteData { get; set; }'#10'public Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary ModelState { get; }'#10'}'#10,
+    'public interface IActionResult { Task ExecuteResultAsync(ActionContext context); }'#10'public abstract class ActionResult : IActionResult'#10'{'#10,
+    'public virtual Task ExecuteResultAsync(ActionContext context) { ExecuteResult(context); return Task.CompletedTask; }'#10'public virtual void ExecuteResult(ActionContext context) { }'#10'}'#10'public class ActionResult<TValue>'#10'{'#10,
+    'public ActionResult(TValue value) { Value = value; }'#10'public ActionResult(ActionResult result) { Result = result; }'#10'public TValue Value { get; }'#10'public ActionResult Result { get; }'#10,
+    'public static implicit operator ActionResult<TValue>(TValue value) { return new ActionResult<TValue>(value); }'#10'public static implicit operator ActionResult<TValue>(ActionResult result) { return new ActionResult<TValue>(result); }'#10'}'#10,
+    'public class StatusCodeResult : ActionResult'#10'{'#10'public StatusCodeResult(int statusCode) { StatusCode = statusCode; }'#10'public int StatusCode { get; }'#10,
+    'public override void ExecuteResult(ActionContext context) { context.HttpContext.Response.StatusCode = StatusCode; }'#10'}'#10'public class ObjectResult : ActionResult'#10'{'#10'public ObjectResult(object value) { Value = value; }'#10,
+    'public object Value { get; set; }'#10'public int? StatusCode { get; set; }'#10'}'#10'public class OkResult : StatusCodeResult { public OkResult() : base(200) { } }'#10,
+    'public class OkObjectResult : ObjectResult { public OkObjectResult(object value) : base(value) { StatusCode = 200; } }'#10'public class NoContentResult : StatusCodeResult { public NoContentResult() : base(204) { } }'#10,
+    'public class NotFoundResult : StatusCodeResult { public NotFoundResult() : base(404) { } }'#10'public class NotFoundObjectResult : ObjectResult { public NotFoundObjectResult(object value) : base(value) { StatusCode = 404; } }'#10,
+    'public class BadRequestResult : StatusCodeResult { public BadRequestResult() : base(400) { } }'#10'public class BadRequestObjectResult : ObjectResult { public BadRequestObjectResult(object error) : base(error) { StatusCode = 400; } }'#10,
+    'public class UnauthorizedResult : StatusCodeResult { public UnauthorizedResult() : base(401) { } }'#10'public class ConflictResult : StatusCodeResult { public ConflictResult() : base(409) { } }'#10,
+    'public class ChallengeResult : ActionResult { public ChallengeResult() { } public ChallengeResult(params string[] authenticationSchemes) { } }'#10,
+    'public class ForbidResult : ActionResult { public ForbidResult() { } public ForbidResult(params string[] authenticationSchemes) { } }'#10'public class EmptyResult : ActionResult { }'#10'public class ContentResult : ActionResult'#10'{'#10,
+    'public string Content { get; set; }'#10'public string ContentType { get; set; }'#10'public int? StatusCode { get; set; }'#10,
+    'public override void ExecuteResult(ActionContext context) { Microsoft.AspNetCore.Http.HttpResponseWritingExtensions.WriteAsync(context.HttpContext.Response, Content); }'#10'}'#10,
+    'public class JsonResult : ActionResult { public JsonResult(object value) { Value = value; } public object Value { get; set; } public int? StatusCode { get; set; } }'#10'public class RedirectResult : ActionResult'#10'{'#10,
+    'public RedirectResult(string url) { Url = url; }'#10'public RedirectResult(string url, bool permanent) { Url = url; Permanent = permanent; }'#10'public string Url { get; set; }'#10'public bool Permanent { get; set; }'#10,
+    'public override void ExecuteResult(ActionContext context) { context.HttpContext.Response.Redirect(Url, Permanent); }'#10'}'#10'public class LocalRedirectResult : RedirectResult { public LocalRedirectResult(string localUrl) : base(localUrl) { } }'#10,
+    'public class RedirectToActionResult : ActionResult'#10'{'#10,
+    'public RedirectToActionResult(string actionName, string controllerName, object routeValues) { ActionName = actionName; ControllerName = controllerName; RouteValues = new Microsoft.AspNetCore.Routing.RouteValueDictionary(routeValues); }'#10,
+    'public string ActionName { get; set; }'#10'public string ControllerName { get; set; }'#10'public Microsoft.AspNetCore.Routing.RouteValueDictionary RouteValues { get; set; }'#10'public override void ExecuteResult(ActionContext context)'#10'{'#10,
+    'string c = ControllerName; if (c == null) { object o; c = context.RouteData.Values.TryGetValue("controller", out o) && o != null ? o.ToString() : "Home"; }'#10,
+    'context.HttpContext.Response.Redirect("/" + c + "/" + ActionName + RouteValues.ToQueryString(null));'#10'}'#10'}'#10'public class RedirectToPageResult : ActionResult'#10'{'#10,
+    'public RedirectToPageResult(string pageName) { PageName = pageName; RouteValues = new Microsoft.AspNetCore.Routing.RouteValueDictionary(); }'#10,
+    'public RedirectToPageResult(string pageName, object routeValues) { PageName = pageName; RouteValues = new Microsoft.AspNetCore.Routing.RouteValueDictionary(routeValues); }'#10,
+    'public RedirectToPageResult(string pageName, string pageHandler, object routeValues) : this(pageName, routeValues) { PageHandler = pageHandler; }'#10'public string PageName { get; set; }'#10'public string PageHandler { get; set; }'#10,
+    'public Microsoft.AspNetCore.Routing.RouteValueDictionary RouteValues { get; set; }'#10'public override void ExecuteResult(ActionContext context) { context.HttpContext.Response.Redirect(UrlHelper.__PagePath(PageName, RouteValues)); }'#10'}'#10,
+    'public class RedirectToRouteResult : ActionResult'#10'{'#10'public RedirectToRouteResult(string routeName, object routeValues) { RouteName = routeName; RouteValues = new Microsoft.AspNetCore.Routing.RouteValueDictionary(routeValues); }'#10,
+    'public string RouteName { get; set; }'#10'public Microsoft.AspNetCore.Routing.RouteValueDictionary RouteValues { get; set; }'#10'}'#10'public class ViewResult : ActionResult'#10'{'#10'public ViewResult() { }'#10'public string ViewName { get; set; }'#10,
+    'public object Model { get { return ViewData == null ? null : ViewData.Model; } }'#10'public Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary ViewData { get; set; }'#10,
+    'public Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionary TempData { get; set; }'#10'public int? StatusCode { get; set; }'#10'// sans moteur Razor : la vue .cshtml n''est pas compilee, on decrit le modele'#10,
+    'public override void ExecuteResult(ActionContext context)'#10'{'#10,
+    'Microsoft.AspNetCore.Http.HttpResponseWritingExtensions.WriteAsync(context.HttpContext.Response, "<p>Vue ''" + (ViewName == null ? "(par d\u00e9faut)" : ViewName) + "'' : " + (Model == null ? "" : System.Text.Encodings.Web.HtmlEncoder.Default',
+    '.Encode(Model.ToString())) + "</p>");'#10'}'#10'}'#10'public class PartialViewResult : ViewResult { }'#10'public class ViewComponentResult : ActionResult { public string ViewComponentName { get; set; } public object Arguments { get; set; } }'#10,
+    'public class FileContentResult : ActionResult { public FileContentResult(byte[] fileContents, string contentType) { FileContents = fileContents; ContentType = contentType; } public byte[] FileContents { get; } public string ContentType { ge',
+    't; } public string FileDownloadName { get; set; } }'#10'public class SignOutResult : ActionResult { public SignOutResult() { } public SignOutResult(params string[] authenticationSchemes) { } }'#10'public interface IUrlHelper'#10'{'#10,
+    'ActionContext ActionContext { get; }'#10'string Action(UrlActionContext actionContext);'#10'string Content(string contentPath);'#10'bool IsLocalUrl(string url);'#10'string RouteUrl(UrlRouteContext routeContext);'#10,
+    'string Link(string routeName, object values);'#10'}'#10,
+    'public class UrlActionContext { public string Action { get; set; } public string Controller { get; set; } public object Values { get; set; } public string Protocol { get; set; } public string Host { get; set; } public string Fragment { get;',
+    ' set; } }'#10'public class UrlRouteContext { public string RouteName { get; set; } public object Values { get; set; } public string Protocol { get; set; } public string Host { get; set; } public string Fragment { get; set; } }'#10,
+    'public class UrlHelper : IUrlHelper'#10'{'#10'ActionContext _ctx;'#10'public UrlHelper(ActionContext actionContext) { _ctx = actionContext; }'#10'public ActionContext ActionContext { get { return _ctx; } }'#10'string Prefix(string protocol)'#10'{'#10,
+    'if (string.IsNullOrEmpty(protocol)) return "";'#10'return protocol + "://" + _ctx.HttpContext.Request.Host.ToString();'#10'}'#10'public string Action(UrlActionContext actionContext)'#10'{'#10,
+    'Microsoft.AspNetCore.Routing.RouteValueDictionary v = new Microsoft.AspNetCore.Routing.RouteValueDictionary(actionContext.Values);'#10,
+    'string c = actionContext.Controller; if (c == null) { object o; c = _ctx.RouteData.Values.TryGetValue("controller", out o) && o != null ? o.ToString() : "Home"; }'#10'string a = actionContext.Action == null ? "Index" : actionContext.Action;'#10,
+    'string path = "/" + c + "/" + a;'#10'object id; if (v.TryGetValue("id", out id) && id != null) { path = path + "/" + id.ToString(); v.Remove("id"); }'#10,
+    'return Prefix(actionContext.Protocol) + path + v.ToQueryString(null) + (string.IsNullOrEmpty(actionContext.Fragment) ? "" : "#" + actionContext.Fragment);'#10'}'#10'public string Content(string contentPath)'#10'{'#10,
+    'if (string.IsNullOrEmpty(contentPath)) return contentPath;'#10'if (contentPath[0] == ''~'') return _ctx.HttpContext.Request.PathBase.ToString() + contentPath.Substring(1);'#10'return contentPath;'#10'}'#10'public bool IsLocalUrl(string url)'#10'{'#10,
+    'if (string.IsNullOrEmpty(url)) return false;'#10'if (url[0] == ''/'') return url.Length == 1 || (url[1] != ''/'' && url[1] != ''\\'');'#10'return url.Length > 1 && url[0] == ''~'' && url[1] == ''/'';'#10'}'#10,
+    'public string RouteUrl(UrlRouteContext routeContext) { return Prefix(routeContext.Protocol) + "/" + new Microsoft.AspNetCore.Routing.RouteValueDictionary(routeContext.Values).ToQueryString(null); }'#10,
+    'public string Link(string routeName, object values) { UrlRouteContext r = new UrlRouteContext(); r.RouteName = routeName; r.Values = values; r.Protocol = _ctx.HttpContext.Request.Scheme; return RouteUrl(r); }'#10,
+    'internal static string __PagePath(string pageName, Microsoft.AspNetCore.Routing.RouteValueDictionary v)'#10'{'#10'string p = pageName == null ? "/" : pageName;'#10'object area; string pre = "";'#10,
+    'if (v.TryGetValue("area", out area) && area != null) pre = "/" + area.ToString();'#10'List<string> skip = new List<string>(); skip.Add("area");'#10'return pre + (p.StartsWith("/") ? p : "/" + p) + v.ToQueryString(skip);'#10'}'#10,
+    'public string __Page(string pageName, string pageHandler, object values, string protocol)'#10'{'#10'Microsoft.AspNetCore.Routing.RouteValueDictionary v = new Microsoft.AspNetCore.Routing.RouteValueDictionary(values);'#10,
+    'if (!string.IsNullOrEmpty(pageHandler)) v["handler"] = pageHandler;'#10'return Prefix(protocol) + __PagePath(pageName, v);'#10'}'#10'}'#10'public static class UrlHelperExtensions'#10'{'#10,
+    'public static string Action(this IUrlHelper helper) { return Action(helper, null, null, null, null); }'#10'public static string Action(this IUrlHelper helper, string action) { return Action(helper, action, null, null, null); }'#10,
+    'public static string Action(this IUrlHelper helper, string action, object values) { return Action(helper, action, null, values, null); }'#10,
+    'public static string Action(this IUrlHelper helper, string action, string controller) { return Action(helper, action, controller, null, null); }'#10,
+    'public static string Action(this IUrlHelper helper, string action, string controller, object values) { return Action(helper, action, controller, values, null); }'#10,
+    'public static string Action(this IUrlHelper helper, string action, string controller, object values, string protocol)'#10'{'#10,
+    'UrlActionContext c = new UrlActionContext(); c.Action = action; c.Controller = controller; c.Values = values; c.Protocol = protocol; return helper.Action(c);'#10'}'#10,
+    'public static string Page(this IUrlHelper urlHelper, string pageName) { return Page(urlHelper, pageName, null, null, null); }'#10,
+    'public static string Page(this IUrlHelper urlHelper, string pageName, object values) { return Page(urlHelper, pageName, null, values, null); }'#10,
+    'public static string Page(this IUrlHelper urlHelper, string pageName, string pageHandler) { return Page(urlHelper, pageName, pageHandler, null, null); }'#10,
+    'public static string Page(this IUrlHelper urlHelper, string pageName, string pageHandler, object values) { return Page(urlHelper, pageName, pageHandler, values, null); }'#10,
+    'public static string Page(this IUrlHelper urlHelper, string pageName, string pageHandler, object values, string protocol)'#10'{'#10'UrlHelper h = urlHelper as UrlHelper;'#10'if (h != null) return h.__Page(pageName, pageHandler, values, protocol);'#10,
+    'return pageName;'#10'}'#10'public static string RouteUrl(this IUrlHelper helper, string routeName) { UrlRouteContext r = new UrlRouteContext(); r.RouteName = routeName; return helper.RouteUrl(r); }'#10,
+    'public static string RouteUrl(this IUrlHelper helper, string routeName, object values) { UrlRouteContext r = new UrlRouteContext(); r.RouteName = routeName; r.Values = values; return helper.RouteUrl(r); }'#10'}'#10,
+    'public abstract class ControllerBase'#10'{'#10'ActionContext _ac;'#10'IUrlHelper _url;'#10'public ControllerContext ControllerContext { get { if (_ac == null) _ac = new ControllerContext(); return (ControllerContext)_ac; } set { _ac = value; } }'#10,
+    'public Microsoft.AspNetCore.Http.HttpContext HttpContext { get { return ControllerContext.HttpContext; } }'#10'public Microsoft.AspNetCore.Http.HttpRequest Request { get { return HttpContext.Request; } }'#10,
+    'public Microsoft.AspNetCore.Http.HttpResponse Response { get { return HttpContext.Response; } }'#10'public Microsoft.AspNetCore.Routing.RouteData RouteData { get { return ControllerContext.RouteData; } }'#10,
+    'public Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary ModelState { get { return ControllerContext.ModelState; } }'#10'public System.Security.Claims.ClaimsPrincipal User { get { return HttpContext.User; } }'#10,
+    'public IUrlHelper Url { get { if (_url == null) _url = new UrlHelper(ControllerContext); return _url; } set { _url = value; } }'#10'public virtual OkResult Ok() { return new OkResult(); }'#10,
+    'public virtual OkObjectResult Ok(object value) { return new OkObjectResult(value); }'#10'public virtual NoContentResult NoContent() { return new NoContentResult(); }'#10'public virtual NotFoundResult NotFound() { return new NotFoundResult(); }'#10,
+    'public virtual NotFoundObjectResult NotFound(object value) { return new NotFoundObjectResult(value); }'#10'public virtual BadRequestResult BadRequest() { return new BadRequestResult(); }'#10,
+    'public virtual BadRequestObjectResult BadRequest(object error) { return new BadRequestObjectResult(error); }'#10,
+    'public virtual BadRequestObjectResult BadRequest(Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary modelState) { return new BadRequestObjectResult(modelState); }'#10,
+    'public virtual UnauthorizedResult Unauthorized() { return new UnauthorizedResult(); }'#10'public virtual ConflictResult Conflict() { return new ConflictResult(); }'#10,
+    'public virtual StatusCodeResult StatusCode(int statusCode) { return new StatusCodeResult(statusCode); }'#10,
+    'public virtual ObjectResult StatusCode(int statusCode, object value) { ObjectResult r = new ObjectResult(value); r.StatusCode = statusCode; return r; }'#10,
+    'public virtual ContentResult Content(string content) { ContentResult r = new ContentResult(); r.Content = content; r.ContentType = "text/plain"; return r; }'#10,
+    'public virtual ContentResult Content(string content, string contentType) { ContentResult r = new ContentResult(); r.Content = content; r.ContentType = contentType; return r; }'#10,
+    'public virtual RedirectResult Redirect(string url) { return new RedirectResult(url); }'#10'public virtual RedirectResult RedirectPermanent(string url) { return new RedirectResult(url, true); }'#10,
+    'public virtual LocalRedirectResult LocalRedirect(string localUrl) { return new LocalRedirectResult(localUrl); }'#10'public virtual RedirectToActionResult RedirectToAction() { return new RedirectToActionResult(null, null, null); }'#10,
+    'public virtual RedirectToActionResult RedirectToAction(string actionName) { return new RedirectToActionResult(actionName, null, null); }'#10,
+    'public virtual RedirectToActionResult RedirectToAction(string actionName, object routeValues) { return new RedirectToActionResult(actionName, null, routeValues); }'#10,
+    'public virtual RedirectToActionResult RedirectToAction(string actionName, string controllerName) { return new RedirectToActionResult(actionName, controllerName, null); }'#10,
+    'public virtual RedirectToActionResult RedirectToAction(string actionName, string controllerName, object routeValues) { return new RedirectToActionResult(actionName, controllerName, routeValues); }'#10,
+    'public virtual RedirectToPageResult RedirectToPage(string pageName) { return new RedirectToPageResult(pageName); }'#10,
+    'public virtual RedirectToPageResult RedirectToPage(string pageName, object routeValues) { return new RedirectToPageResult(pageName, routeValues); }'#10,
+    'public virtual RedirectToRouteResult RedirectToRoute(string routeName, object routeValues) { return new RedirectToRouteResult(routeName, routeValues); }'#10'public virtual ChallengeResult Challenge() { return new ChallengeResult(); }'#10,
+    'public virtual ChallengeResult Challenge(params string[] authenticationSchemes) { return new ChallengeResult(authenticationSchemes); }'#10'public virtual ForbidResult Forbid() { return new ForbidResult(); }'#10,
+    'public virtual SignOutResult SignOut(params string[] authenticationSchemes) { return new SignOutResult(authenticationSchemes); }'#10,
+    'public virtual FileContentResult File(byte[] fileContents, string contentType) { return new FileContentResult(fileContents, contentType); }'#10,
+    'public virtual FileContentResult File(byte[] fileContents, string contentType, string fileDownloadName) { FileContentResult r = new FileContentResult(fileContents, contentType); r.FileDownloadName = fileDownloadName; return r; }'#10,
+    'public virtual Task<bool> TryUpdateModelAsync<TModel>(TModel model) where TModel : class { return Task.FromResult(ModelState.IsValid); }'#10'public virtual bool TryValidateModel(object model) { return ModelState.IsValid; }'#10'}'#10,
+    'public class ControllerContext : ActionContext { public ControllerContext() { } }'#10'public abstract class Controller : ControllerBase, IDisposable'#10'{'#10'Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary _vd;'#10,
+    'Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionary _td;'#10'Microsoft.AspNetCore.Mvc.ViewFeatures.DynamicViewData _vb;'#10,
+    'public Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary ViewData { get { if (_vd == null) _vd = new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ModelState); return _vd; } set { _vd = value; } }'#10,
+    'public Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionary TempData { get { if (_td == null) _td = new Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary(); return _td; } set { _td = value; } }'#10,
+    'public Microsoft.AspNetCore.Mvc.ViewFeatures.DynamicViewData ViewBag { get { if (_vb == null) _vb = new Microsoft.AspNetCore.Mvc.ViewFeatures.DynamicViewData(ViewData); return _vb; } }'#10,
+    'public virtual ViewResult View() { return View(null, null); }'#10'public virtual ViewResult View(string viewName) { return View(viewName, null); }'#10'public virtual ViewResult View(object model) { return View(null, model); }'#10,
+    'public virtual ViewResult View(string viewName, object model) { ViewData.Model = model; ViewResult r = new ViewResult(); r.ViewName = viewName; r.ViewData = ViewData; r.TempData = TempData; return r; }'#10,
+    'public virtual PartialViewResult PartialView() { return PartialView(null, null); }'#10'public virtual PartialViewResult PartialView(string viewName) { return PartialView(viewName, null); }'#10,
+    'public virtual PartialViewResult PartialView(object model) { return PartialView(null, model); }'#10,
+    'public virtual PartialViewResult PartialView(string viewName, object model) { ViewData.Model = model; PartialViewResult r = new PartialViewResult(); r.ViewName = viewName; r.ViewData = ViewData; return r; }'#10,
+    'public virtual ViewComponentResult ViewComponent(string componentName) { ViewComponentResult r = new ViewComponentResult(); r.ViewComponentName = componentName; return r; }'#10,
+    'public virtual JsonResult Json(object data) { return new JsonResult(data); }'#10'public virtual void OnActionExecuting(object context) { }'#10'public virtual void OnActionExecuted(object context) { }'#10'public void Dispose() { Dispose(true); }'#10,
+    'protected virtual void Dispose(bool disposing) { }'#10'}'#10,
+    'public class HttpGetAttribute : Attribute { public HttpGetAttribute() { } public HttpGetAttribute(string template) { Template = template; } public string Template { get; } public string Name { get; set; } }'#10,
+    'public class HttpPostAttribute : Attribute { public HttpPostAttribute() { } public HttpPostAttribute(string template) { Template = template; } public string Template { get; } public string Name { get; set; } }'#10,
+    'public class HttpPutAttribute : Attribute { public HttpPutAttribute() { } public HttpPutAttribute(string template) { Template = template; } public string Template { get; } }'#10,
+    'public class HttpDeleteAttribute : Attribute { public HttpDeleteAttribute() { } public HttpDeleteAttribute(string template) { Template = template; } public string Template { get; } }'#10,
+    'public class HttpPatchAttribute : Attribute { public HttpPatchAttribute() { } public HttpPatchAttribute(string template) { Template = template; } public string Template { get; } }'#10,
+    'public class RouteAttribute : Attribute { public RouteAttribute(string template) { Template = template; } public string Template { get; } public string Name { get; set; } public int Order { get; set; } }'#10,
+    'public class AreaAttribute : Attribute { public AreaAttribute(string areaName) { RouteValue = areaName; } public string RouteValue { get; } }'#10,
+    'public sealed class ActionNameAttribute : Attribute { public ActionNameAttribute(string name) { Name = name; } public string Name { get; } }'#10'public sealed class NonActionAttribute : Attribute { }'#10,
+    'public sealed class NonControllerAttribute : Attribute { }'#10'public class ApiControllerAttribute : Attribute { }'#10'public class ValidateAntiForgeryTokenAttribute : Attribute { public int Order { get; set; } }'#10,
+    'public class AutoValidateAntiforgeryTokenAttribute : Attribute { }'#10'public class IgnoreAntiforgeryTokenAttribute : Attribute { }'#10,
+    'public class BindAttribute : Attribute { public BindAttribute(params string[] include) { Include = include; } public string[] Include { get; } public string Prefix { get; set; } }'#10,
+    'public class BindPropertyAttribute : Attribute { public bool SupportsGet { get; set; } public string Name { get; set; } }'#10'public class BindPropertiesAttribute : Attribute { public bool SupportsGet { get; set; } }'#10,
+    'public class FromBodyAttribute : Attribute { }'#10'public class FromFormAttribute : Attribute { public string Name { get; set; } }'#10'public class FromQueryAttribute : Attribute { public string Name { get; set; } }'#10,
+    'public class FromRouteAttribute : Attribute { public string Name { get; set; } }'#10'public class FromServicesAttribute : Attribute { }'#10'public class FromHeaderAttribute : Attribute { public string Name { get; set; } }'#10,
+    'public class ProducesAttribute : Attribute { public ProducesAttribute(string contentType) { } }'#10'public class ConsumesAttribute : Attribute { public ConsumesAttribute(string contentType) { } }'#10,
+    'public class ResponseCacheAttribute : Attribute { public int Duration { get; set; } public ResponseCacheLocation Location { get; set; } public bool NoStore { get; set; } public string VaryByHeader { get; set; } public string CacheProfileNam',
+    'e { get; set; } }'#10'public class RequireHttpsAttribute : Attribute { }'#10'public class TempDataAttribute : Attribute { public string Key { get; set; } }'#10'public class ViewDataAttribute : Attribute { public string Key { get; set; } }'#10,
+    'public class RequestSizeLimitAttribute : Attribute { public RequestSizeLimitAttribute(long bytes) { } }'#10,
+    'public class ProducesResponseTypeAttribute : Attribute { public ProducesResponseTypeAttribute(int statusCode) { } public ProducesResponseTypeAttribute(Type type, int statusCode) { } }'#10'public abstract class ViewComponent'#10'{'#10,
+    'public Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary ViewData { get; set; }'#10'public Microsoft.AspNetCore.Http.HttpContext HttpContext { get; set; }'#10,
+    'public System.Security.Claims.ClaimsPrincipal User { get { return HttpContext == null ? null : HttpContext.User; } }'#10'public ViewViewComponentResult View() { return new ViewViewComponentResult(); }'#10,
+    'public ViewViewComponentResult View(object model) { ViewViewComponentResult r = new ViewViewComponentResult(); r.Model = model; return r; }'#10,
+    'public ViewViewComponentResult View(string viewName, object model) { ViewViewComponentResult r = new ViewViewComponentResult(); r.ViewName = viewName; r.Model = model; return r; }'#10'}'#10'public interface IViewComponentResult { }'#10,
+    'public class ViewViewComponentResult : IViewComponentResult { public string ViewName { get; set; } public object Model { get; set; } }'#10,
+    'public class MvcOptions { public bool EnableEndpointRouting { get; set; } public IList<object> Filters { get; } = new List<object>(); }'#10'}'#10'namespace Microsoft.AspNetCore.Mvc.Rendering'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10,
+    'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10'public class SelectListItem'#10'{'#10'public SelectListItem() { }'#10,
+    'public SelectListItem(string text, string value) { Text = text; Value = value; }'#10'public SelectListItem(string text, string value, bool selected) { Text = text; Value = value; Selected = selected; }'#10'public string Text { get; set; }'#10,
+    'public string Value { get; set; }'#10'public bool Selected { get; set; }'#10'public bool Disabled { get; set; }'#10'}'#10'public class SelectList : List<SelectListItem>'#10'{'#10'public SelectList(IEnumerable<SelectListItem> items) { AddRange(items); }'#10,
+    'public SelectList(IEnumerable<string> items) { foreach (string s in items) Add(new SelectListItem(s, s)); }'#10,
+    'public SelectList(IEnumerable<string> items, string selectedValue) { foreach (string s in items) Add(new SelectListItem(s, s, s == selectedValue)); }'#10'public object SelectedValue { get; set; }'#10'}'#10'public interface IHtmlHelper { }'#10,
+    'public enum FormMethod { Get = 0, Post = 1 }'#10'}'#10'namespace Microsoft.AspNetCore.Mvc.Filters'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
+    'using Microsoft.AspNetCore.Http;'#10'public interface IActionFilter { void OnActionExecuting(object context); void OnActionExecuted(object context); }'#10,
+    'public abstract class ActionFilterAttribute : Attribute, IActionFilter { public virtual void OnActionExecuting(object context) { } public virtual void OnActionExecuted(object context) { } public int Order { get; set; } }'#10'}'#10,
+    'namespace Microsoft.AspNetCore.Mvc.RazorPages'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10,
+    'public abstract class PageModel'#10'{'#10'Microsoft.AspNetCore.Mvc.ActionContext _ac;'#10'Microsoft.AspNetCore.Mvc.IUrlHelper _url;'#10'Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary _vd;'#10,
+    'Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionary _td;'#10'public PageContext PageContext { get { if (_ac == null) _ac = new PageContext(); return (PageContext)_ac; } set { _ac = value; } }'#10,
+    'public Microsoft.AspNetCore.Http.HttpContext HttpContext { get { return PageContext.HttpContext; } }'#10'public Microsoft.AspNetCore.Http.HttpRequest Request { get { return HttpContext.Request; } }'#10,
+    'public Microsoft.AspNetCore.Http.HttpResponse Response { get { return HttpContext.Response; } }'#10'public Microsoft.AspNetCore.Routing.RouteData RouteData { get { return PageContext.RouteData; } }'#10,
+    'public Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary ModelState { get { return PageContext.ModelState; } }'#10'public System.Security.Claims.ClaimsPrincipal User { get { return HttpContext.User; } }'#10,
+    'public Microsoft.AspNetCore.Mvc.IUrlHelper Url { get { if (_url == null) _url = new Microsoft.AspNetCore.Mvc.UrlHelper(PageContext); return _url; } set { _url = value; } }'#10,
+    'public Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary ViewData { get { if (_vd == null) _vd = new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ModelState); return _vd; } }'#10,
+    'public Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionary TempData { get { if (_td == null) _td = new Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary(); return _td; } set { _td = value; } }'#10,
+    'public virtual PageResult Page() { PageResult r = new PageResult(); r.Model = this; return r; }'#10'public virtual Microsoft.AspNetCore.Mvc.NotFoundResult NotFound() { return new Microsoft.AspNetCore.Mvc.NotFoundResult(); }'#10,
+    'public virtual Microsoft.AspNetCore.Mvc.NotFoundObjectResult NotFound(object value) { return new Microsoft.AspNetCore.Mvc.NotFoundObjectResult(value); }'#10,
+    'public virtual Microsoft.AspNetCore.Mvc.BadRequestResult BadRequest() { return new Microsoft.AspNetCore.Mvc.BadRequestResult(); }'#10,
+    'public virtual Microsoft.AspNetCore.Mvc.UnauthorizedResult Unauthorized() { return new Microsoft.AspNetCore.Mvc.UnauthorizedResult(); }'#10,
+    'public virtual Microsoft.AspNetCore.Mvc.ForbidResult Forbid() { return new Microsoft.AspNetCore.Mvc.ForbidResult(); }'#10,
+    'public virtual Microsoft.AspNetCore.Mvc.ChallengeResult Challenge() { return new Microsoft.AspNetCore.Mvc.ChallengeResult(); }'#10,
+    'public virtual Microsoft.AspNetCore.Mvc.ContentResult Content(string content) { Microsoft.AspNetCore.Mvc.ContentResult r = new Microsoft.AspNetCore.Mvc.ContentResult(); r.Content = content; return r; }'#10,
+    'public virtual Microsoft.AspNetCore.Mvc.ContentResult Content(string content, string contentType) { Microsoft.AspNetCore.Mvc.ContentResult r = new Microsoft.AspNetCore.Mvc.ContentResult(); r.Content = content; r.ContentType = contentType; r',
+    'eturn r; }'#10'public virtual Microsoft.AspNetCore.Mvc.RedirectResult Redirect(string url) { return new Microsoft.AspNetCore.Mvc.RedirectResult(url); }'#10,
+    'public virtual Microsoft.AspNetCore.Mvc.LocalRedirectResult LocalRedirect(string localUrl) { return new Microsoft.AspNetCore.Mvc.LocalRedirectResult(localUrl); }'#10,
+    'public virtual Microsoft.AspNetCore.Mvc.RedirectToPageResult RedirectToPage() { return new Microsoft.AspNetCore.Mvc.RedirectToPageResult(null); }'#10,
+    'public virtual Microsoft.AspNetCore.Mvc.RedirectToPageResult RedirectToPage(string pageName) { return new Microsoft.AspNetCore.Mvc.RedirectToPageResult(pageName); }'#10,
+    'public virtual Microsoft.AspNetCore.Mvc.RedirectToPageResult RedirectToPage(object routeValues) { return new Microsoft.AspNetCore.Mvc.RedirectToPageResult(null, routeValues); }'#10,
+    'public virtual Microsoft.AspNetCore.Mvc.RedirectToPageResult RedirectToPage(string pageName, object routeValues) { return new Microsoft.AspNetCore.Mvc.RedirectToPageResult(pageName, routeValues); }'#10,
+    'public virtual Microsoft.AspNetCore.Mvc.RedirectToPageResult RedirectToPage(string pageName, string pageHandler, object routeValues) { return new Microsoft.AspNetCore.Mvc.RedirectToPageResult(pageName, pageHandler, routeValues); }'#10,
+    'public virtual Microsoft.AspNetCore.Mvc.RedirectToActionResult RedirectToAction(string actionName) { return new Microsoft.AspNetCore.Mvc.RedirectToActionResult(actionName, null, null); }'#10,
+    'public virtual Microsoft.AspNetCore.Mvc.RedirectToActionResult RedirectToAction(string actionName, string controllerName) { return new Microsoft.AspNetCore.Mvc.RedirectToActionResult(actionName, controllerName, null); }'#10,
+    'public virtual Microsoft.AspNetCore.Mvc.SignOutResult SignOut(params string[] authenticationSchemes) { return new Microsoft.AspNetCore.Mvc.SignOutResult(authenticationSchemes); }'#10,
+    'public virtual Microsoft.AspNetCore.Mvc.StatusCodeResult StatusCode(int statusCode) { return new Microsoft.AspNetCore.Mvc.StatusCodeResult(statusCode); }'#10,
+    'public virtual Task<bool> TryUpdateModelAsync<TModel>(TModel model) where TModel : class { return Task.FromResult(ModelState.IsValid); }'#10'public virtual bool TryValidateModel(object model) { return ModelState.IsValid; }'#10'}'#10,
+    'public class PageContext : Microsoft.AspNetCore.Mvc.ActionContext { public PageContext() { } }'#10,
+    'public class PageResult : Microsoft.AspNetCore.Mvc.ActionResult { public object Model { get; set; } public string ContentType { get; set; } public int? StatusCode { get; set; } }'#10,
+    'public class RazorPagesOptions { public PageConventionCollection Conventions { get; } = new PageConventionCollection(); public string RootDirectory { get; set; } }'#10'public class PageConventionCollection : List<object> { }'#10,
+    'public static class PageConventionCollectionExtensions'#10'{'#10'public static PageConventionCollection AuthorizeFolder(this PageConventionCollection conventions, string folderPath) { return conventions; }'#10,
+    'public static PageConventionCollection AuthorizePage(this PageConventionCollection conventions, string pageName) { return conventions; }'#10,
+    'public static PageConventionCollection AllowAnonymousToPage(this PageConventionCollection conventions, string pageName) { return conventions; }'#10,
+    'public static PageConventionCollection AllowAnonymousToFolder(this PageConventionCollection conventions, string folderPath) { return conventions; }'#10'}'#10'}'#10'namespace Microsoft.AspNetCore.Authorization'#10'{'#10'using System;'#10,
+    'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10'public class AuthorizeAttribute : Attribute'#10'{'#10,
+    'public AuthorizeAttribute() { }'#10'public AuthorizeAttribute(string policy) { Policy = policy; }'#10'public string Policy { get; set; }'#10'public string Roles { get; set; }'#10'public string AuthenticationSchemes { get; set; }'#10'}'#10,
+    'public class AllowAnonymousAttribute : Attribute { }'#10'public class AuthorizationOptions'#10'{'#10'Dictionary<string, AuthorizationPolicy> _p = new Dictionary<string, AuthorizationPolicy>();'#10'public AuthorizationPolicy DefaultPolicy { get; set; }'#10,
+    'public AuthorizationPolicy FallbackPolicy { get; set; }'#10'public void AddPolicy(string name, AuthorizationPolicy policy) { _p[name] = policy; }'#10,
+    'public void AddPolicy(string name, Action<AuthorizationPolicyBuilder> configurePolicy) { AuthorizationPolicyBuilder b = new AuthorizationPolicyBuilder(); configurePolicy(b); _p[name] = b.Build(); }'#10,
+    'public AuthorizationPolicy GetPolicy(string name) { AuthorizationPolicy p; return _p.TryGetValue(name, out p) ? p : null; }'#10'}'#10'public class AuthorizationPolicy { internal List<string> Roles = new List<string>(); internal bool Auth; }'#10,
+    'public class AuthorizationPolicyBuilder'#10'{'#10'AuthorizationPolicy _p = new AuthorizationPolicy();'#10'public AuthorizationPolicyBuilder() { }'#10'public AuthorizationPolicyBuilder(params string[] authenticationSchemes) { }'#10,
+    'public AuthorizationPolicyBuilder RequireAuthenticatedUser() { _p.Auth = true; return this; }'#10'public AuthorizationPolicyBuilder RequireRole(params string[] roles) { _p.Roles.AddRange(roles); return this; }'#10,
+    'public AuthorizationPolicyBuilder RequireClaim(string claimType) { return this; }'#10'public AuthorizationPolicyBuilder RequireClaim(string claimType, params string[] allowedValues) { return this; }'#10,
+    'public AuthorizationPolicyBuilder RequireUserName(string userName) { return this; }'#10'public AuthorizationPolicyBuilder RequireAssertion(Func<object, bool> handler) { return this; }'#10'public AuthorizationPolicy Build() { return _p; }'#10'}'#10'}'#10,
+    'namespace Microsoft.AspNetCore.Authentication'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10,
+    'public class AuthenticationScheme'#10'{'#10'public AuthenticationScheme(string name, string displayName, Type handlerType) { Name = name; DisplayName = displayName; HandlerType = handlerType; }'#10'public string Name { get; }'#10,
+    'public string DisplayName { get; }'#10'public Type HandlerType { get; }'#10'}'#10'public class AuthenticationProperties'#10'{'#10'public AuthenticationProperties() { Items = new Dictionary<string, string>(); }'#10'public IDictionary<string, string> Items { get; }'#10,
+    'public bool IsPersistent { get; set; }'#10'public string RedirectUri { get; set; }'#10'public DateTimeOffset? ExpiresUtc { get; set; }'#10'public DateTimeOffset? IssuedUtc { get; set; }'#10'public bool? AllowRefresh { get; set; }'#10'}'#10,
+    'public class AuthenticateResult'#10'{'#10'public bool Succeeded { get; internal set; }'#10'public System.Security.Claims.ClaimsPrincipal Principal { get; internal set; }'#10'public Exception Failure { get; internal set; }'#10,
+    'public static AuthenticateResult NoResult() { return new AuthenticateResult(); }'#10,
+    'public static AuthenticateResult Fail(string failureMessage) { AuthenticateResult r = new AuthenticateResult(); r.Failure = new Exception(failureMessage); return r; }'#10'}'#10'public class AuthenticationBuilder'#10'{'#10,
+    'private IServiceCollection _services;'#10'public AuthenticationBuilder(IServiceCollection services) { _services = services; } public virtual IServiceCollection Services { get { return _services; } }'#10,
+    'public virtual AuthenticationBuilder AddCookie() { return this; }'#10'public virtual AuthenticationBuilder AddCookie(string authenticationScheme) { return this; }'#10,
+    'public virtual AuthenticationBuilder AddCookie(Action<object> configureOptions) { return this; }'#10'}'#10,
+    'public class AuthenticationOptions { public string DefaultScheme { get; set; } public string DefaultChallengeScheme { get; set; } public string DefaultSignInScheme { get; set; } public string DefaultAuthenticateScheme { get; set; } }'#10,
+    '// connexion : le principal est pose sur HttpContext.User (pas de temoin)'#10'public static class AuthenticationHttpContextExtensions'#10'{'#10,
+    'public static Task SignInAsync(this Microsoft.AspNetCore.Http.HttpContext context, System.Security.Claims.ClaimsPrincipal principal) { context.User = principal; return Task.CompletedTask; }'#10,
+    'public static Task SignInAsync(this Microsoft.AspNetCore.Http.HttpContext context, string scheme, System.Security.Claims.ClaimsPrincipal principal) { context.User = principal; return Task.CompletedTask; }'#10,
+    'public static Task SignInAsync(this Microsoft.AspNetCore.Http.HttpContext context, string scheme, System.Security.Claims.ClaimsPrincipal principal, AuthenticationProperties properties) { context.User = principal; return Task.CompletedTask; ',
+    '}'#10'public static Task SignOutAsync(this Microsoft.AspNetCore.Http.HttpContext context) { context.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity()); return Task.CompletedTask; }'#10,
+    'public static Task SignOutAsync(this Microsoft.AspNetCore.Http.HttpContext context, string scheme) { return SignOutAsync(context); }'#10,
+    'public static Task SignOutAsync(this Microsoft.AspNetCore.Http.HttpContext context, string scheme, AuthenticationProperties properties) { return SignOutAsync(context); }'#10,
+    'public static Task ChallengeAsync(this Microsoft.AspNetCore.Http.HttpContext context) { context.Response.StatusCode = 401; return Task.CompletedTask; }'#10,
+    'public static Task ChallengeAsync(this Microsoft.AspNetCore.Http.HttpContext context, string scheme) { context.Response.StatusCode = 401; return Task.CompletedTask; }'#10,
+    'public static Task ForbidAsync(this Microsoft.AspNetCore.Http.HttpContext context) { context.Response.StatusCode = 403; return Task.CompletedTask; }'#10,
+    'public static Task<AuthenticateResult> AuthenticateAsync(this Microsoft.AspNetCore.Http.HttpContext context, string scheme) { AuthenticateResult r = new AuthenticateResult(); r.Principal = context.User; r.Succeeded = context.User != null &&',
+    ' context.User.Identity != null && context.User.Identity.IsAuthenticated; return Task.FromResult(r); }'#10'}'#10'}'#10'namespace Microsoft.AspNetCore.Authentication.Cookies'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10,
+    'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10'public static class CookieAuthenticationDefaults { public const string AuthenticationScheme = "Cookies"; }'#10'}'#10,
+    'namespace Microsoft.AspNetCore.WebUtilities'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10,
+    'public static class WebEncoders'#10'{'#10'public static string Base64UrlEncode(byte[] input)'#10'{'#10'if (input == null) throw new ArgumentNullException("input");'#10'string s = Convert.ToBase64String(input);'#10,
+    'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'for (int i = 0; i < s.Length; i++) { char c = s[i]; if (c == ''+'') sb.Append(''-''); else if (c == ''/'') sb.Append(''_''); else if (c != ''='') sb.Append(c); }'#10'return sb.ToString();'#10'}'#10,
+    'public static byte[] Base64UrlDecode(string input)'#10'{'#10'if (input == null) throw new ArgumentNullException("input");'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10,
+    'for (int i = 0; i < input.Length; i++) { char c = input[i]; if (c == ''-'') sb.Append(''+''); else if (c == ''_'') sb.Append(''/''); else sb.Append(c); }'#10'while (sb.Length % 4 != 0) sb.Append(''='');'#10'return Convert.FromBase64String(sb.ToString());'#10'}'#10,
+    '}'#10'public static class QueryHelpers'#10'{'#10'public static string AddQueryString(string uri, string name, string value)'#10'{'#10'string sep = uri.IndexOf(''?'') >= 0 ? "&" : "?";'#10,
+    'return uri + sep + System.Text.Encodings.Web.UrlEncoder.Default.Encode(name) + "=" + System.Text.Encodings.Web.UrlEncoder.Default.Encode(value);'#10'}'#10,
+    'public static string AddQueryString(string uri, IDictionary<string, string> queryString) { string r = uri; foreach (KeyValuePair<string, string> kv in queryString) r = AddQueryString(r, kv.Key, kv.Value); return r; }'#10,
+    'static string Unescape(string s)'#10'{'#10'List<byte> b = new List<byte>();'#10'for (int i = 0; i < s.Length; i++)'#10'{'#10'char c = s[i];'#10'if (c == ''+'') b.Add(32);'#10,
+    'else if (c == ''%'' && i + 2 < s.Length) { b.Add((byte)Convert.ToInt32(s.Substring(i + 1, 2), 16)); i += 2; }'#10'else if (c < 128) b.Add((byte)c);'#10,
+    'else { byte[] u = System.Text.Encoding.UTF8.GetBytes(c.ToString()); foreach (byte x in u) b.Add(x); }'#10'}'#10'return System.Text.Encoding.UTF8.GetString(b.ToArray());'#10'}'#10,
+    'public static Dictionary<string, Microsoft.Extensions.Primitives.StringValues> ParseQuery(string queryString)'#10'{'#10,
+    'Dictionary<string, Microsoft.Extensions.Primitives.StringValues> d = new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>();'#10'if (string.IsNullOrEmpty(queryString)) return d;'#10,
+    'string q = queryString[0] == ''?'' ? queryString.Substring(1) : queryString;'#10'foreach (string p in q.Split(''&''))'#10'{'#10'if (p.Length == 0) continue;'#10'int e = p.IndexOf(''='');'#10,
+    'string k = e < 0 ? p : p.Substring(0, e); string v = e < 0 ? "" : p.Substring(e + 1);'#10'd[Unescape(k)] = new Microsoft.Extensions.Primitives.StringValues(Unescape(v));'#10'}'#10'return d;'#10'}'#10'}'#10'}'#10'namespace Microsoft.AspNetCore.Identity'#10'{'#10'using System;'#10,
+    'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10'public class IdentityUser<TKey> where TKey : IEquatable<TKey>'#10'{'#10,
+    'public IdentityUser() { }'#10'public IdentityUser(string userName) { UserName = userName; }'#10'public virtual TKey Id { get; set; }'#10'public virtual string UserName { get; set; }'#10'public virtual string NormalizedUserName { get; set; }'#10,
+    'public virtual string Email { get; set; }'#10'public virtual string NormalizedEmail { get; set; }'#10'public virtual bool EmailConfirmed { get; set; }'#10'public virtual string PasswordHash { get; set; }'#10,
+    'public virtual string SecurityStamp { get; set; }'#10'public virtual string ConcurrencyStamp { get; set; } = Guid.NewGuid().ToString();'#10'public virtual string PhoneNumber { get; set; }'#10'public virtual bool PhoneNumberConfirmed { get; set; }'#10,
+    'public virtual bool TwoFactorEnabled { get; set; }'#10'public virtual DateTimeOffset? LockoutEnd { get; set; }'#10'public virtual bool LockoutEnabled { get; set; }'#10'public virtual int AccessFailedCount { get; set; }'#10,
+    'public override string ToString() { return UserName == null ? "" : UserName; }'#10'}'#10'public class IdentityUser : IdentityUser<string>'#10'{'#10'public IdentityUser() { Id = Guid.NewGuid().ToString(); SecurityStamp = Guid.NewGuid().ToString(); }'#10,
+    'public IdentityUser(string userName) : this() { UserName = userName; }'#10'}'#10'public class IdentityRole<TKey> where TKey : IEquatable<TKey>'#10'{'#10'public IdentityRole() { }'#10'public IdentityRole(string roleName) { Name = roleName; }'#10,
+    'public virtual TKey Id { get; set; }'#10'public virtual string Name { get; set; }'#10'public virtual string NormalizedName { get; set; }'#10'public virtual string ConcurrencyStamp { get; set; }'#10,
+    'public override string ToString() { return Name == null ? "" : Name; }'#10'}'#10'public class IdentityRole : IdentityRole<string>'#10'{'#10'public IdentityRole() { Id = Guid.NewGuid().ToString(); }'#10,
+    'public IdentityRole(string roleName) : this() { Name = roleName; }'#10'}'#10,
+    'public class IdentityUserClaim<TKey> where TKey : IEquatable<TKey> { public virtual int Id { get; set; } public virtual TKey UserId { get; set; } public virtual string ClaimType { get; set; } public virtual string ClaimValue { get; set; } }',
+    #10'public class IdentityUserRole<TKey> where TKey : IEquatable<TKey> { public virtual TKey UserId { get; set; } public virtual TKey RoleId { get; set; } }'#10,
+    'public class IdentityUserLogin<TKey> where TKey : IEquatable<TKey> { public virtual string LoginProvider { get; set; } public virtual string ProviderKey { get; set; } public virtual string ProviderDisplayName { get; set; } public virtual TK',
+    'ey UserId { get; set; } }'#10,
+    'public class IdentityUserToken<TKey> where TKey : IEquatable<TKey> { public virtual TKey UserId { get; set; } public virtual string LoginProvider { get; set; } public virtual string Name { get; set; } public virtual string Value { get; set;',
+    ' } }'#10,
+    'public class IdentityRoleClaim<TKey> where TKey : IEquatable<TKey> { public virtual int Id { get; set; } public virtual TKey RoleId { get; set; } public virtual string ClaimType { get; set; } public virtual string ClaimValue { get; set; } }',
+    #10'public class IdentityError { public string Code { get; set; } public string Description { get; set; } }'#10'public class IdentityResult'#10'{'#10'List<IdentityError> _e = new List<IdentityError>();'#10'public bool Succeeded { get; protected set; }'#10,
+    'public IEnumerable<IdentityError> Errors { get { return _e; } }'#10'public static IdentityResult Success { get { IdentityResult r = new IdentityResult(); r.Succeeded = true; return r; } }'#10,
+    'public static IdentityResult Failed(params IdentityError[] errors) { IdentityResult r = new IdentityResult(); if (errors != null) r._e.AddRange(errors); return r; }'#10'public override string ToString()'#10'{'#10'if (Succeeded) return "Succeeded";'#10,
+    'System.Text.StringBuilder sb = new System.Text.StringBuilder("Failed : ");'#10'for (int i = 0; i < _e.Count; i++) { if (i > 0) sb.Append(","); sb.Append(_e[i].Code); }'#10'return sb.ToString();'#10'}'#10'}'#10'public class SignInResult'#10'{'#10,
+    'public bool Succeeded { get; protected set; }'#10'public bool IsLockedOut { get; protected set; }'#10'public bool IsNotAllowed { get; protected set; }'#10'public bool RequiresTwoFactor { get; protected set; }'#10,
+    'public static SignInResult Success { get { SignInResult r = new SignInResult(); r.Succeeded = true; return r; } }'#10'public static SignInResult Failed { get { return new SignInResult(); } }'#10,
+    'public static SignInResult LockedOut { get { SignInResult r = new SignInResult(); r.IsLockedOut = true; return r; } }'#10'public static SignInResult NotAllowed { get { SignInResult r = new SignInResult(); r.IsNotAllowed = true; return r; } }'#10,
+    'public static SignInResult TwoFactorRequired { get { SignInResult r = new SignInResult(); r.RequiresTwoFactor = true; return r; } }'#10,
+    'public override string ToString() { return IsLockedOut ? "Lockedout" : (IsNotAllowed ? "NotAllowed" : (RequiresTwoFactor ? "RequiresTwoFactor" : (Succeeded ? "Succeeded" : "Failed"))); }'#10'}'#10'public static class IdentityConstants'#10'{'#10,
+    'public static readonly string ApplicationScheme = "Identity.Application";'#10'public static readonly string BearerScheme = "Identity.Bearer";'#10'public static readonly string ExternalScheme = "Identity.External";'#10,
+    'public static readonly string TwoFactorRememberMeScheme = "Identity.TwoFactorRememberMe";'#10'public static readonly string TwoFactorUserIdScheme = "Identity.TwoFactorUserId";'#10'}'#10,
+    'public class SignInOptions { public bool RequireConfirmedEmail { get; set; } public bool RequireConfirmedPhoneNumber { get; set; } public bool RequireConfirmedAccount { get; set; } }'#10'public class PasswordOptions'#10'{'#10,
+    'public int RequiredLength { get; set; } = 6;'#10'public int RequiredUniqueChars { get; set; } = 1;'#10'public bool RequireNonAlphanumeric { get; set; } = true;'#10'public bool RequireLowercase { get; set; } = true;'#10,
+    'public bool RequireUppercase { get; set; } = true;'#10'public bool RequireDigit { get; set; } = true;'#10'}'#10,
+    'public class LockoutOptions { public bool AllowedForNewUsers { get; set; } = true; public int MaxFailedAccessAttempts { get; set; } = 5; public TimeSpan DefaultLockoutTimeSpan { get; set; } = TimeSpan.FromMinutes(5); }'#10,
+    'public class UserOptions { public string AllowedUserNameCharacters { get; set; } = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._@+"; public bool RequireUniqueEmail { get; set; } }'#10'public class IdentityOptions'#10'{'#10,
+    'public SignInOptions SignIn { get; set; } = new SignInOptions();'#10'public PasswordOptions Password { get; set; } = new PasswordOptions();'#10'public LockoutOptions Lockout { get; set; } = new LockoutOptions();'#10,
+    'public UserOptions User { get; set; } = new UserOptions();'#10'}'#10'public interface IUserStore<TUser> : IDisposable where TUser : class'#10'{'#10'Task<string> GetUserIdAsync(TUser user, System.Threading.CancellationToken cancellationToken);'#10,
+    'Task<string> GetUserNameAsync(TUser user, System.Threading.CancellationToken cancellationToken);'#10'Task SetUserNameAsync(TUser user, string userName, System.Threading.CancellationToken cancellationToken);'#10,
+    'Task<string> GetNormalizedUserNameAsync(TUser user, System.Threading.CancellationToken cancellationToken);'#10'Task SetNormalizedUserNameAsync(TUser user, string normalizedName, System.Threading.CancellationToken cancellationToken);'#10,
+    'Task<IdentityResult> CreateAsync(TUser user, System.Threading.CancellationToken cancellationToken);'#10'Task<IdentityResult> UpdateAsync(TUser user, System.Threading.CancellationToken cancellationToken);'#10,
+    'Task<IdentityResult> DeleteAsync(TUser user, System.Threading.CancellationToken cancellationToken);'#10'Task<TUser> FindByIdAsync(string userId, System.Threading.CancellationToken cancellationToken);'#10,
+    'Task<TUser> FindByNameAsync(string normalizedUserName, System.Threading.CancellationToken cancellationToken);'#10'}'#10'public interface IUserEmailStore<TUser> : IUserStore<TUser> where TUser : class'#10'{'#10,
+    'Task SetEmailAsync(TUser user, string email, System.Threading.CancellationToken cancellationToken);'#10'Task<string> GetEmailAsync(TUser user, System.Threading.CancellationToken cancellationToken);'#10,
+    'Task<bool> GetEmailConfirmedAsync(TUser user, System.Threading.CancellationToken cancellationToken);'#10'Task SetEmailConfirmedAsync(TUser user, bool confirmed, System.Threading.CancellationToken cancellationToken);'#10,
+    'Task<TUser> FindByEmailAsync(string normalizedEmail, System.Threading.CancellationToken cancellationToken);'#10'Task<string> GetNormalizedEmailAsync(TUser user, System.Threading.CancellationToken cancellationToken);'#10,
+    'Task SetNormalizedEmailAsync(TUser user, string normalizedEmail, System.Threading.CancellationToken cancellationToken);'#10'}'#10'public interface IUserPasswordStore<TUser> : IUserStore<TUser> where TUser : class'#10'{'#10,
+    'Task SetPasswordHashAsync(TUser user, string passwordHash, System.Threading.CancellationToken cancellationToken);'#10'Task<string> GetPasswordHashAsync(TUser user, System.Threading.CancellationToken cancellationToken);'#10,
+    'Task<bool> HasPasswordAsync(TUser user, System.Threading.CancellationToken cancellationToken);'#10'}'#10'public interface IRoleStore<TRole> : IDisposable where TRole : class { }'#10'public interface IPasswordHasher<TUser> where TUser : class'#10'{'#10,
+    'string HashPassword(TUser user, string password);'#10'PasswordVerificationResult VerifyHashedPassword(TUser user, string hashedPassword, string providedPassword);'#10'}'#10,
+    'public enum PasswordVerificationResult { Failed = 0, Success = 1, SuccessRehashNeeded = 2 }'#10'// empreinte : sel aleatoire + SHA-256 itere 64 fois (format propre a Zero C# ;'#10,
+    '// les utilisateurs restent en memoire, rien n''est ecrit sur le disque)'#10'public class PasswordHasher<TUser> : IPasswordHasher<TUser> where TUser : class'#10'{'#10'static string Hash(string salt, string password)'#10'{'#10,
+    'System.Security.Cryptography.SHA256 h = System.Security.Cryptography.SHA256.Create();'#10'byte[] b = System.Text.Encoding.UTF8.GetBytes(salt + ":" + password);'#10'for (int i = 0; i < 64; i++) b = h.ComputeHash(b);'#10,
+    'return Convert.ToBase64String(b);'#10'}'#10'public virtual string HashPassword(TUser user, string password)'#10'{'#10'string salt = Guid.NewGuid().ToString().Replace("-", "");'#10'return "ZCS1$" + salt + "$" + Hash(salt, password);'#10'}'#10,
+    'public virtual PasswordVerificationResult VerifyHashedPassword(TUser user, string hashedPassword, string providedPassword)'#10'{'#10'if (hashedPassword == null || providedPassword == null) return PasswordVerificationResult.Failed;'#10,
+    'string[] p = hashedPassword.Split(''$'');'#10'if (p.Length != 3 || p[0] != "ZCS1") return PasswordVerificationResult.Failed;'#10'return Hash(p[1], providedPassword) == p[2] ? PasswordVerificationResult.Success : PasswordVerificationResult.Failed;'#10'}'#10,
+    '}'#10'// magasin des utilisateurs en memoire (IdentityUser et ses derives)'#10'public class __MemoryUserStore<TUser> : IUserEmailStore<TUser>, IUserPasswordStore<TUser> where TUser : class'#10'{'#10'internal List<TUser> _u = new List<TUser>();'#10,
+    'static IdentityUser<string> U(TUser user) { IdentityUser<string> u = user as IdentityUser<string>; if (u == null) throw new NotSupportedException("Zero C# : l''utilisateur doit d\u00e9river de IdentityUser."); return u; }'#10,
+    'public void Dispose() { }'#10'public Task<string> GetUserIdAsync(TUser user, System.Threading.CancellationToken cancellationToken) { return Task.FromResult(U(user).Id); }'#10,
+    'public Task<string> GetUserNameAsync(TUser user, System.Threading.CancellationToken cancellationToken) { return Task.FromResult(U(user).UserName); }'#10,
+    'public Task SetUserNameAsync(TUser user, string userName, System.Threading.CancellationToken cancellationToken) { U(user).UserName = userName; return Task.CompletedTask; }'#10,
+    'public Task<string> GetNormalizedUserNameAsync(TUser user, System.Threading.CancellationToken cancellationToken) { return Task.FromResult(U(user).NormalizedUserName); }'#10,
+    'public Task SetNormalizedUserNameAsync(TUser user, string normalizedName, System.Threading.CancellationToken cancellationToken) { U(user).NormalizedUserName = normalizedName; return Task.CompletedTask; }'#10,
+    'public Task<IdentityResult> CreateAsync(TUser user, System.Threading.CancellationToken cancellationToken) { _u.Add(user); return Task.FromResult(IdentityResult.Success); }'#10,
+    'public Task<IdentityResult> UpdateAsync(TUser user, System.Threading.CancellationToken cancellationToken) { return Task.FromResult(IdentityResult.Success); }'#10,
+    'public Task<IdentityResult> DeleteAsync(TUser user, System.Threading.CancellationToken cancellationToken) { _u.Remove(user); return Task.FromResult(IdentityResult.Success); }'#10,
+    'public Task<TUser> FindByIdAsync(string userId, System.Threading.CancellationToken cancellationToken) { foreach (TUser x in _u) if (U(x).Id == userId) return Task.FromResult(x); return Task.FromResult((TUser)null); }'#10,
+    'public Task<TUser> FindByNameAsync(string normalizedUserName, System.Threading.CancellationToken cancellationToken) { foreach (TUser x in _u) if (U(x).NormalizedUserName == normalizedUserName) return Task.FromResult(x); return Task.FromResu',
+    'lt((TUser)null); }'#10'public Task SetEmailAsync(TUser user, string email, System.Threading.CancellationToken cancellationToken) { U(user).Email = email; return Task.CompletedTask; }'#10,
+    'public Task<string> GetEmailAsync(TUser user, System.Threading.CancellationToken cancellationToken) { return Task.FromResult(U(user).Email); }'#10,
+    'public Task<bool> GetEmailConfirmedAsync(TUser user, System.Threading.CancellationToken cancellationToken) { return Task.FromResult(U(user).EmailConfirmed); }'#10,
+    'public Task SetEmailConfirmedAsync(TUser user, bool confirmed, System.Threading.CancellationToken cancellationToken) { U(user).EmailConfirmed = confirmed; return Task.CompletedTask; }'#10,
+    'public Task<TUser> FindByEmailAsync(string normalizedEmail, System.Threading.CancellationToken cancellationToken) { foreach (TUser x in _u) if (U(x).NormalizedEmail == normalizedEmail) return Task.FromResult(x); return Task.FromResult((TUse',
+    'r)null); }'#10'public Task<string> GetNormalizedEmailAsync(TUser user, System.Threading.CancellationToken cancellationToken) { return Task.FromResult(U(user).NormalizedEmail); }'#10,
+    'public Task SetNormalizedEmailAsync(TUser user, string normalizedEmail, System.Threading.CancellationToken cancellationToken) { U(user).NormalizedEmail = normalizedEmail; return Task.CompletedTask; }'#10,
+    'public Task SetPasswordHashAsync(TUser user, string passwordHash, System.Threading.CancellationToken cancellationToken) { U(user).PasswordHash = passwordHash; return Task.CompletedTask; }'#10,
+    'public Task<string> GetPasswordHashAsync(TUser user, System.Threading.CancellationToken cancellationToken) { return Task.FromResult(U(user).PasswordHash); }'#10,
+    'public Task<bool> HasPasswordAsync(TUser user, System.Threading.CancellationToken cancellationToken) { return Task.FromResult(U(user).PasswordHash != null); }'#10'}'#10'public class UserManager<TUser> : IDisposable where TUser : class'#10'{'#10,
+    'IUserStore<TUser> _store;'#10'Dictionary<string, string> _tokens = new Dictionary<string, string>();'#10,
+    'public UserManager(IUserStore<TUser> store) { _store = store == null ? new __MemoryUserStore<TUser>() : store; Options = new IdentityOptions(); PasswordHasher = new PasswordHasher<TUser>(); }'#10,
+    'public UserManager(IUserStore<TUser> store, Microsoft.Extensions.Options.IOptions<IdentityOptions> optionsAccessor) : this(store) { if (optionsAccessor != null) Options = optionsAccessor.Value; }'#10,
+    'protected internal IUserStore<TUser> Store { get { return _store; } }'#10'public IdentityOptions Options { get; set; }'#10'public IPasswordHasher<TUser> PasswordHasher { get; set; }'#10,
+    'public virtual bool SupportsUserEmail { get { return _store is IUserEmailStore<TUser>; } }'#10'public virtual bool SupportsUserPassword { get { return _store is IUserPasswordStore<TUser>; } }'#10,
+    'public virtual bool SupportsUserLockout { get { return false; } }'#10'public virtual bool SupportsUserTwoFactor { get { return false; } }'#10,
+    'public virtual IQueryable<TUser> Users { get { __MemoryUserStore<TUser> m = _store as __MemoryUserStore<TUser>; return (m == null ? new List<TUser>() : m._u).AsQueryable(); } }'#10,
+    'static System.Threading.CancellationToken N { get { return System.Threading.CancellationToken.None; } }'#10,
+    'IUserEmailStore<TUser> ES { get { IUserEmailStore<TUser> e = _store as IUserEmailStore<TUser>; if (e == null) throw new NotSupportedException("Le magasin ne g\u00e8re pas les courriels."); return e; } }'#10,
+    'public virtual string NormalizeName(string name) { return name == null ? null : name.ToUpperInvariant(); }'#10'public virtual string NormalizeEmail(string email) { return email == null ? null : email.ToUpperInvariant(); }'#10,
+    'IdentityResult Check(string password)'#10'{'#10'List<IdentityError> e = new List<IdentityError>();'#10'PasswordOptions o = Options.Password;'#10'bool dig = false, low = false, up = false, other = false;'#10'if (password == null) password = "";'#10,
+    'foreach (char c in password) { if (c >= ''0'' && c <= ''9'') dig = true; else if (c >= ''a'' && c <= ''z'') low = true; else if (c >= ''A'' && c <= ''Z'') up = true; else other = true; }'#10,
+    'if (password.Length < o.RequiredLength) { IdentityError x = new IdentityError(); x.Code = "PasswordTooShort"; x.Description = "Passwords must be at least " + o.RequiredLength.ToString() + " characters."; e.Add(x); }'#10,
+    'if (o.RequireNonAlphanumeric && !other) { IdentityError x = new IdentityError(); x.Code = "PasswordRequiresNonAlphanumeric"; x.Description = "Passwords must have at least one non alphanumeric character."; e.Add(x); }'#10,
+    'if (o.RequireDigit && !dig) { IdentityError x = new IdentityError(); x.Code = "PasswordRequiresDigit"; x.Description = "Passwords must have at least one digit (''0''-''9'')."; e.Add(x); }'#10,
+    'if (o.RequireLowercase && !low) { IdentityError x = new IdentityError(); x.Code = "PasswordRequiresLower"; x.Description = "Passwords must have at least one lowercase (''a''-''z'')."; e.Add(x); }'#10,
+    'if (o.RequireUppercase && !up) { IdentityError x = new IdentityError(); x.Code = "PasswordRequiresUpper"; x.Description = "Passwords must have at least one uppercase (''A''-''Z'')."; e.Add(x); }'#10,
+    'return e.Count == 0 ? IdentityResult.Success : IdentityResult.Failed(e.ToArray());'#10'}'#10'public virtual async Task<IdentityResult> CreateAsync(TUser user)'#10'{'#10'string name = await _store.GetUserNameAsync(user, N);'#10,
+    'await _store.SetNormalizedUserNameAsync(user, NormalizeName(name), N);'#10,
+    'if (await _store.FindByNameAsync(NormalizeName(name), N) != null) { IdentityError x = new IdentityError(); x.Code = "DuplicateUserName"; x.Description = "User name ''" + name + "'' is already taken."; return IdentityResult.Failed(x); }'#10,
+    'IUserEmailStore<TUser> es = _store as IUserEmailStore<TUser>;'#10'if (es != null) await es.SetNormalizedEmailAsync(user, NormalizeEmail(await es.GetEmailAsync(user, N)), N);'#10'return await _store.CreateAsync(user, N);'#10'}'#10,
+    'public virtual async Task<IdentityResult> CreateAsync(TUser user, string password)'#10'{'#10'IdentityResult r = Check(password);'#10'if (!r.Succeeded) return r;'#10'IUserPasswordStore<TUser> ps = _store as IUserPasswordStore<TUser>;'#10,
+    'if (ps != null) await ps.SetPasswordHashAsync(user, PasswordHasher.HashPassword(user, password), N);'#10'return await CreateAsync(user);'#10'}'#10'public virtual Task<IdentityResult> UpdateAsync(TUser user) { return _store.UpdateAsync(user, N); }'#10,
+    'public virtual Task<IdentityResult> DeleteAsync(TUser user) { return _store.DeleteAsync(user, N); }'#10'public virtual Task<TUser> FindByIdAsync(string userId) { return _store.FindByIdAsync(userId, N); }'#10,
+    'public virtual Task<TUser> FindByNameAsync(string userName) { return _store.FindByNameAsync(NormalizeName(userName), N); }'#10'public virtual Task<TUser> FindByEmailAsync(string email) { return ES.FindByEmailAsync(NormalizeEmail(email), N); }'#10,
+    'public virtual Task<string> GetUserIdAsync(TUser user) { return _store.GetUserIdAsync(user, N); }'#10'public virtual Task<string> GetUserNameAsync(TUser user) { return _store.GetUserNameAsync(user, N); }'#10,
+    'public virtual Task<string> GetEmailAsync(TUser user) { return ES.GetEmailAsync(user, N); }'#10,
+    'public virtual Task<IdentityResult> SetEmailAsync(TUser user, string email) { ES.SetEmailAsync(user, email, N); ES.SetNormalizedEmailAsync(user, NormalizeEmail(email), N); return Task.FromResult(IdentityResult.Success); }'#10,
+    'public virtual Task<bool> IsEmailConfirmedAsync(TUser user) { return ES.GetEmailConfirmedAsync(user, N); }'#10'public virtual async Task<bool> CheckPasswordAsync(TUser user, string password)'#10'{'#10,
+    'IUserPasswordStore<TUser> ps = _store as IUserPasswordStore<TUser>;'#10'if (ps == null || user == null) return false;'#10,
+    'return PasswordHasher.VerifyHashedPassword(user, await ps.GetPasswordHashAsync(user, N), password) != PasswordVerificationResult.Failed;'#10'}'#10,
+    'public virtual Task<bool> HasPasswordAsync(TUser user) { IUserPasswordStore<TUser> ps = _store as IUserPasswordStore<TUser>; return ps == null ? Task.FromResult(false) : ps.HasPasswordAsync(user, N); }'#10,
+    'string Token(TUser user, string purpose)'#10'{'#10'string t = Guid.NewGuid().ToString().Replace("-", "") + Guid.NewGuid().ToString().Replace("-", "");'#10'_tokens[purpose + ":" + _store.GetUserIdAsync(user, N).Result] = t;'#10'return t;'#10'}'#10,
+    'bool Verify(TUser user, string purpose, string token) { string t; return token != null && _tokens.TryGetValue(purpose + ":" + _store.GetUserIdAsync(user, N).Result, out t) && t == token; }'#10,
+    'public virtual Task<string> GenerateEmailConfirmationTokenAsync(TUser user) { return Task.FromResult(Token(user, "EmailConfirmation")); }'#10,
+    'public virtual Task<string> GeneratePasswordResetTokenAsync(TUser user) { return Task.FromResult(Token(user, "ResetPassword")); }'#10,
+    'public virtual Task<string> GenerateChangeEmailTokenAsync(TUser user, string newEmail) { return Task.FromResult(Token(user, "ChangeEmail:" + newEmail)); }'#10,
+    'public virtual async Task<IdentityResult> ConfirmEmailAsync(TUser user, string token)'#10'{'#10,
+    'if (!Verify(user, "EmailConfirmation", token)) { IdentityError x = new IdentityError(); x.Code = "InvalidToken"; x.Description = "Invalid token."; return IdentityResult.Failed(x); }'#10'await ES.SetEmailConfirmedAsync(user, true, N);'#10,
+    'return IdentityResult.Success;'#10'}'#10'public virtual async Task<IdentityResult> ResetPasswordAsync(TUser user, string token, string newPassword)'#10'{'#10,
+    'if (!Verify(user, "ResetPassword", token)) { IdentityError x = new IdentityError(); x.Code = "InvalidToken"; x.Description = "Invalid token."; return IdentityResult.Failed(x); }'#10,
+    'IdentityResult r = Check(newPassword); if (!r.Succeeded) return r;'#10'IUserPasswordStore<TUser> ps = _store as IUserPasswordStore<TUser>;'#10'if (ps != null) await ps.SetPasswordHashAsync(user, PasswordHasher.HashPassword(user, newPassword), N);'#10,
+    'return IdentityResult.Success;'#10'}'#10'public virtual async Task<IdentityResult> ChangePasswordAsync(TUser user, string currentPassword, string newPassword)'#10'{'#10,
+    'if (!await CheckPasswordAsync(user, currentPassword)) { IdentityError x = new IdentityError(); x.Code = "PasswordMismatch"; x.Description = "Incorrect password."; return IdentityResult.Failed(x); }'#10,
+    'IdentityResult r = Check(newPassword); if (!r.Succeeded) return r;'#10'IUserPasswordStore<TUser> ps = _store as IUserPasswordStore<TUser>;'#10'if (ps != null) await ps.SetPasswordHashAsync(user, PasswordHasher.HashPassword(user, newPassword), N);'#10,
+    'return IdentityResult.Success;'#10'}'#10,
+    'public virtual string GetUserId(System.Security.Claims.ClaimsPrincipal principal) { System.Security.Claims.Claim c = principal == null ? null : principal.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier); return c == null ? null :',
+    ' c.Value; }'#10,
+    'public virtual string GetUserName(System.Security.Claims.ClaimsPrincipal principal) { System.Security.Claims.Claim c = principal == null ? null : principal.FindFirst(System.Security.Claims.ClaimTypes.Name); return c == null ? null : c.Value',
+    '; }'#10'public virtual Task<TUser> GetUserAsync(System.Security.Claims.ClaimsPrincipal principal) { string id = GetUserId(principal); return id == null ? Task.FromResult((TUser)null) : FindByIdAsync(id); }'#10,
+    'public virtual Task<IdentityResult> AddToRoleAsync(TUser user, string role) { return Task.FromResult(IdentityResult.Success); }'#10'public virtual Task<bool> IsInRoleAsync(TUser user, string role) { return Task.FromResult(false); }'#10,
+    'public virtual Task<IList<string>> GetRolesAsync(TUser user) { IList<string> l = new List<string>(); return Task.FromResult(l); }'#10'public void Dispose() { }'#10'}'#10'public class RoleManager<TRole> : IDisposable where TRole : class'#10'{'#10,
+    'List<TRole> _r = new List<TRole>();'#10'public RoleManager(IRoleStore<TRole> store) { }'#10'public virtual IQueryable<TRole> Roles { get { return _r.AsQueryable(); } }'#10,
+    'public virtual Task<IdentityResult> CreateAsync(TRole role) { _r.Add(role); return Task.FromResult(IdentityResult.Success); }'#10,
+    'public virtual Task<bool> RoleExistsAsync(string roleName) { foreach (TRole r in _r) { IdentityRole<string> x = r as IdentityRole<string>; if (x != null && x.Name == roleName) return Task.FromResult(true); } return Task.FromResult(false); }',
+    #10'public void Dispose() { }'#10'}'#10'public class SignInManager<TUser> where TUser : class'#10'{'#10'public SignInManager(UserManager<TUser> userManager) { UserManager = userManager; }'#10,
+    'public SignInManager(UserManager<TUser> userManager, Microsoft.AspNetCore.Http.IHttpContextAccessor contextAccessor) { UserManager = userManager; if (contextAccessor != null) Context = contextAccessor.HttpContext; }'#10,
+    'public UserManager<TUser> UserManager { get; set; }'#10'public Microsoft.AspNetCore.Http.HttpContext Context { get; set; }'#10'public IdentityOptions Options { get { return UserManager.Options; } }'#10,
+    'public virtual Task<IEnumerable<Microsoft.AspNetCore.Authentication.AuthenticationScheme>> GetExternalAuthenticationSchemesAsync() { IEnumerable<Microsoft.AspNetCore.Authentication.AuthenticationScheme> l = new List<Microsoft.AspNetCore.Aut',
+    'hentication.AuthenticationScheme>(); return Task.FromResult(l); }'#10'public virtual async Task<System.Security.Claims.ClaimsPrincipal> CreateUserPrincipalAsync(TUser user)'#10'{'#10,
+    'System.Security.Claims.ClaimsIdentity id = new System.Security.Claims.ClaimsIdentity(IdentityConstants.ApplicationScheme);'#10,
+    'id.AddClaim(new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier, await UserManager.GetUserIdAsync(user)));'#10,
+    'id.AddClaim(new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Name, await UserManager.GetUserNameAsync(user)));'#10'return new System.Security.Claims.ClaimsPrincipal(id);'#10'}'#10,
+    'public virtual async Task SignInAsync(TUser user, bool isPersistent, string authenticationMethod = null)'#10'{'#10'System.Security.Claims.ClaimsPrincipal p = await CreateUserPrincipalAsync(user);'#10'if (Context != null) Context.User = p;'#10'}'#10,
+    'public virtual Task SignOutAsync() { if (Context != null) Context.User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity()); return Task.CompletedTask; }'#10,
+    'public virtual bool IsSignedIn(System.Security.Claims.ClaimsPrincipal principal) { return principal != null && principal.Identity != null && principal.Identity.IsAuthenticated; }'#10,
+    'public virtual async Task<SignInResult> CheckPasswordSignInAsync(TUser user, string password, bool lockoutOnFailure)'#10'{'#10'if (user == null) return SignInResult.Failed;'#10,
+    'if (Options.SignIn.RequireConfirmedAccount || Options.SignIn.RequireConfirmedEmail) { if (UserManager.SupportsUserEmail && !await UserManager.IsEmailConfirmedAsync(user)) return SignInResult.NotAllowed; }'#10,
+    'return await UserManager.CheckPasswordAsync(user, password) ? SignInResult.Success : SignInResult.Failed;'#10'}'#10'public virtual async Task<SignInResult> PasswordSignInAsync(TUser user, string password, bool isPersistent, bool lockoutOnFailure)'#10,
+    '{'#10'SignInResult r = await CheckPasswordSignInAsync(user, password, lockoutOnFailure);'#10'if (r.Succeeded) await SignInAsync(user, isPersistent);'#10'return r;'#10'}'#10,
+    'public virtual async Task<SignInResult> PasswordSignInAsync(string userName, string password, bool isPersistent, bool lockoutOnFailure)'#10'{'#10'TUser u = await UserManager.FindByNameAsync(userName);'#10,
+    'if (u == null && UserManager.SupportsUserEmail) u = await UserManager.FindByEmailAsync(userName);'#10'if (u == null) return SignInResult.Failed;'#10'return await PasswordSignInAsync(u, password, isPersistent, lockoutOnFailure);'#10'}'#10,
+    'public virtual Task RefreshSignInAsync(TUser user) { return SignInAsync(user, false); }'#10'}'#10'public class IdentityBuilder'#10'{'#10'public IdentityBuilder(Type user, IServiceCollection services) { UserType = user; Services = services; }'#10,
+    'public IdentityBuilder(Type user, Type role, IServiceCollection services) { UserType = user; RoleType = role; Services = services; }'#10'public Type UserType { get; }'#10'public Type RoleType { get; private set; }'#10,
+    'public IServiceCollection Services { get; }'#10'public virtual IdentityBuilder AddRoles<TRole>() where TRole : class { RoleType = typeof(TRole); return this; }'#10'public virtual IdentityBuilder AddDefaultTokenProviders() { return this; }'#10,
+    'public virtual IdentityBuilder AddDefaultUI() { return this; }'#10'public virtual IdentityBuilder AddErrorDescriber<TDescriber>() { return this; }'#10'public virtual IdentityBuilder AddSignInManager() { return this; }'#10,
+    'public virtual IdentityBuilder AddApiEndpoints() { return this; }'#10'}'#10'}'#10'namespace Microsoft.AspNetCore.Identity.UI.Services'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10,
+    'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10'public interface IEmailSender { Task SendEmailAsync(string email, string subject, string htmlMessage); }'#10,
+    '// envoi de courriel par defaut : rien n''est envoye, le message est journalise'#10'public sealed class NoOpEmailSender : IEmailSender'#10'{'#10,
+    'public Task SendEmailAsync(string email, string subject, string htmlMessage) { Console.WriteLine("info: Courriel (non envoy\u00e9) \u00e0 " + email + " : " + subject); return Task.CompletedTask; }'#10'}'#10'}'#10,
+    'namespace Microsoft.AspNetCore.Identity.EntityFrameworkCore'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10,
+    'public class IdentityDbContext<TUser, TRole, TKey> : Microsoft.EntityFrameworkCore.DbContext where TUser : IdentityUser<TKey> where TRole : IdentityRole<TKey> where TKey : IEquatable<TKey>'#10'{'#10,
+    'protected IdentityDbContext() { Users = Set<TUser>(); Roles = Set<TRole>(); }'#10'public IdentityDbContext(Microsoft.EntityFrameworkCore.DbContextOptions options) : base(options) { Users = Set<TUser>(); Roles = Set<TRole>(); }'#10,
+    'public virtual Microsoft.EntityFrameworkCore.DbSet<TUser> Users { get; set; }'#10'public virtual Microsoft.EntityFrameworkCore.DbSet<TRole> Roles { get; set; }'#10,
+    'protected internal override void OnModelCreating(Microsoft.EntityFrameworkCore.ModelBuilder builder)'#10'{'#10'builder.Entity<TUser>().HasKey(u => (object)u.Id);'#10'builder.Entity<TRole>().HasKey(r => (object)r.Id);'#10'}'#10'}'#10,
+    'public class IdentityDbContext<TUser> : IdentityDbContext<TUser, IdentityRole, string> where TUser : IdentityUser'#10'{'#10'protected IdentityDbContext() { }'#10,
+    'public IdentityDbContext(Microsoft.EntityFrameworkCore.DbContextOptions options) : base(options) { }'#10'}'#10'public class IdentityDbContext : IdentityDbContext<IdentityUser>'#10'{'#10'protected IdentityDbContext() { }'#10,
+    'public IdentityDbContext(Microsoft.EntityFrameworkCore.DbContextOptions options) : base(options) { }'#10'}'#10'// magasin rattache au contexte : les utilisateurs vont dans DbSet Users'#10,
+    'public class UserStore<TUser> : __MemoryUserStore<TUser> where TUser : IdentityUser'#10'{'#10'public UserStore(Microsoft.EntityFrameworkCore.DbContext context) { Context = context; }'#10,
+    'public virtual Microsoft.EntityFrameworkCore.DbContext Context { get; }'#10'}'#10'}'#10'namespace Microsoft.Extensions.DependencyInjection'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10,
+    'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10'public static class IdentityServiceCollectionExtensions'#10'{'#10,
+    'public static Microsoft.AspNetCore.Identity.IdentityBuilder AddDefaultIdentity<TUser>(this IServiceCollection services) where TUser : class { return AddDefaultIdentity<TUser>(services, null); }'#10,
+    'public static Microsoft.AspNetCore.Identity.IdentityBuilder AddDefaultIdentity<TUser>(this IServiceCollection services, Action<Microsoft.AspNetCore.Identity.IdentityOptions> configureOptions) where TUser : class'#10'{'#10,
+    'Microsoft.AspNetCore.Identity.IdentityOptions o = new Microsoft.AspNetCore.Identity.IdentityOptions();'#10'if (configureOptions != null) configureOptions(o);'#10,
+    'Microsoft.AspNetCore.Identity.__MemoryUserStore<TUser> store = new Microsoft.AspNetCore.Identity.__MemoryUserStore<TUser>();'#10,
+    'Microsoft.AspNetCore.Identity.UserManager<TUser> um = new Microsoft.AspNetCore.Identity.UserManager<TUser>(store, Microsoft.Extensions.Options.Options.Create(o));'#10,
+    'services.AddSingleton<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Identity.IdentityOptions>>(Microsoft.Extensions.Options.Options.Create(o));'#10'services.AddSingleton<Microsoft.AspNetCore.Identity.IUserStore<TUser>>(store);'#10,
+    'services.AddSingleton<Microsoft.AspNetCore.Identity.UserManager<TUser>>(um);'#10'services.AddSingleton<Microsoft.AspNetCore.Identity.SignInManager<TUser>>(new Microsoft.AspNetCore.Identity.SignInManager<TUser>(um));'#10,
+    'services.AddSingleton<Microsoft.AspNetCore.Identity.UI.Services.IEmailSender>(new Microsoft.AspNetCore.Identity.UI.Services.NoOpEmailSender());'#10'return new Microsoft.AspNetCore.Identity.IdentityBuilder(typeof(TUser), services);'#10'}'#10,
+    'public static Microsoft.AspNetCore.Identity.IdentityBuilder AddIdentity<TUser, TRole>(this IServiceCollection services) where TUser : class where TRole : class { return AddDefaultIdentity<TUser>(services, null).AddRoles<TRole>(); }'#10,
+    'public static Microsoft.AspNetCore.Identity.IdentityBuilder AddIdentity<TUser, TRole>(this IServiceCollection services, Action<Microsoft.AspNetCore.Identity.IdentityOptions> setupAction) where TUser : class where TRole : class { return AddD',
+    'efaultIdentity<TUser>(services, setupAction).AddRoles<TRole>(); }'#10,
+    'public static Microsoft.AspNetCore.Identity.IdentityBuilder AddIdentityCore<TUser>(this IServiceCollection services) where TUser : class { return AddDefaultIdentity<TUser>(services, null); }'#10,
+    'public static Microsoft.AspNetCore.Identity.IdentityBuilder AddIdentityCore<TUser>(this IServiceCollection services, Action<Microsoft.AspNetCore.Identity.IdentityOptions> setupAction) where TUser : class { return AddDefaultIdentity<TUser>(s',
+    'ervices, setupAction); }'#10'}'#10'public static class IdentityEntityFrameworkBuilderExtensions'#10'{'#10,
+    'public static Microsoft.AspNetCore.Identity.IdentityBuilder AddEntityFrameworkStores<TContext>(this Microsoft.AspNetCore.Identity.IdentityBuilder builder) where TContext : Microsoft.EntityFrameworkCore.DbContext { return builder; }'#10'}'#10,
+    'public static class MvcServiceCollectionExtensions'#10'{'#10'public static IServiceCollection AddControllersWithViews(this IServiceCollection services) { return services; }'#10,
+    'public static IServiceCollection AddControllersWithViews(this IServiceCollection services, Action<Microsoft.AspNetCore.Mvc.MvcOptions> configure) { if (configure != null) configure(new Microsoft.AspNetCore.Mvc.MvcOptions()); return services',
+    '; }'#10'public static IServiceCollection AddControllers(this IServiceCollection services) { return services; }'#10,
+    'public static IServiceCollection AddControllers(this IServiceCollection services, Action<Microsoft.AspNetCore.Mvc.MvcOptions> configure) { if (configure != null) configure(new Microsoft.AspNetCore.Mvc.MvcOptions()); return services; }'#10,
+    'public static IServiceCollection AddMvc(this IServiceCollection services) { return services; }'#10'public static IServiceCollection AddRazorPages(this IServiceCollection services) { return services; }'#10,
+    'public static IServiceCollection AddRazorPages(this IServiceCollection services, Action<Microsoft.AspNetCore.Mvc.RazorPages.RazorPagesOptions> configure) { if (configure != null) configure(new Microsoft.AspNetCore.Mvc.RazorPages.RazorPagesO',
+    'ptions()); return services; }'#10'public static IServiceCollection AddServerSideBlazor(this IServiceCollection services) { return services; }'#10,
+    'public static IServiceCollection AddDatabaseDeveloperPageExceptionFilter(this IServiceCollection services) { return services; }'#10,
+    'public static IServiceCollection AddHttpContextAccessor(this IServiceCollection services) { services.AddSingleton<Microsoft.AspNetCore.Http.IHttpContextAccessor>(new Microsoft.AspNetCore.Http.HttpContextAccessor()); return services; }'#10,
+    'public static IServiceCollection AddSession(this IServiceCollection services) { return services; }'#10,
+    'public static IServiceCollection AddSession(this IServiceCollection services, Action<Microsoft.AspNetCore.Builder.SessionOptions> configure) { return services; }'#10,
+    'public static IServiceCollection AddAntiforgery(this IServiceCollection services) { return services; }'#10'public static IServiceCollection AddCors(this IServiceCollection services) { return services; }'#10,
+    'public static IServiceCollection AddResponseCaching(this IServiceCollection services) { return services; }'#10'public static IServiceCollection AddResponseCompression(this IServiceCollection services) { return services; }'#10,
+    'public static IServiceCollection AddEndpointsApiExplorer(this IServiceCollection services) { return services; }'#10'public static IServiceCollection AddHealthChecks(this IServiceCollection services) { return services; }'#10,
+    'public static IServiceCollection AddAuthorization(this IServiceCollection services) { return services; }'#10,
+    'public static IServiceCollection AddAuthorization(this IServiceCollection services, Action<Microsoft.AspNetCore.Authorization.AuthorizationOptions> configure) { if (configure != null) configure(new Microsoft.AspNetCore.Authorization.Authori',
+    'zationOptions()); return services; }'#10,
+    'public static Microsoft.AspNetCore.Authentication.AuthenticationBuilder AddAuthentication(this IServiceCollection services) { return new Microsoft.AspNetCore.Authentication.AuthenticationBuilder(services); }'#10,
+    'public static Microsoft.AspNetCore.Authentication.AuthenticationBuilder AddAuthentication(this IServiceCollection services, string defaultScheme) { return new Microsoft.AspNetCore.Authentication.AuthenticationBuilder(services); }'#10,
+    'public static Microsoft.AspNetCore.Authentication.AuthenticationBuilder AddAuthentication(this IServiceCollection services, Action<Microsoft.AspNetCore.Authentication.AuthenticationOptions> configure) { return new Microsoft.AspNetCore.Authe',
+    'ntication.AuthenticationBuilder(services); }'#10'public static IServiceCollection ConfigureApplicationCookie(this IServiceCollection services, Action<object> configure) { return services; }'#10'}'#10'}'#10);
+
 { ==================================================================== }
 { Partie 98 - Ligne de commande, aide                                  }
 { ==================================================================== }
@@ -24180,7 +26204,8 @@ Begin
   HelpLine(' - g' + #130 + 'n' + #130 + 'riques (par expansion), d' + #130 + 'l' + #130 + 'gu' + #130 + 's, lambdas et fermetures,');
   HelpLine('   m' + #130 + 'thodes anonymes, ' + #130 + 'v' + #130 + 'nements, it' + #130 + 'rateurs (yield, pas ' + #133 + ' pas) ;');
   HelpLine(' - exceptions du syst' + #138 + 'me (NullReference, IndexOutOfRange, DivideByZero...).');
-  HelpLine('Non pris en charge : async/await, fils, dynamic, pointeurs, types anonymes,');
+  HelpLine(' - async/await (ex' + #130 + 'cution synchrone), types anonymes (demande 332) ;');
+  HelpLine('Non pris en charge : fils, dynamic (sauf DynamicObject), pointeurs,');
   HelpLine('r' + #130 + 'flexion. La m' + #130 + 'moire est allou' + #130 + 'e sans ramasse-miettes (lib' + #130 + 'r' + #130 + 'e ' + #133 + ' la fin).');
 End;
 
@@ -24842,11 +26867,30 @@ Begin
   TFuncDefs := LibType('System', 'Func', 1);
   TActionDefs := LibType('System', 'Action', 0);
   TValueTupleDefs := LibType('System', 'ValueTuple', 2);
+  TTask := LibType('System.Threading.Tasks', 'Task', 0);
+  TTaskDef := LibType('System.Threading.Tasks', 'Task', 1);
+  TVTask := LibType('System.Threading.Tasks', 'ValueTask', 0);
+  TVTaskDef := LibType('System.Threading.Tasks', 'ValueTask', 1);
+  TDynObj := LibType('System.Dynamic', 'DynamicObject', 0);
   If Opt.NoStdLib Then Exit;
   If (TValueType = 0) Or (TArrayBase = 0) Or (TDelegate = 0) Or (TException = 0) Or (TRt = 0) Then
     Fatal('biblioth' + #138 + 'que int' + #130 + 'gr' + #130 + 'e incompl' + #138 + 'te');
   If Not Opt.NoImplicitUsings Then
   Begin
+    { SDK Microsoft.NET.Sdk.Web (obj\*.GlobalUsings.g.cs, que Vitrine
+      Studio ne compile pas) : seulement si le module A est charge }
+    If LibWeb Then
+    Begin
+      ImplicitUsing('System.Net.Http.Json');
+      ImplicitUsing('Microsoft.Extensions.Logging');
+      ImplicitUsing('Microsoft.Extensions.Hosting');
+      ImplicitUsing('Microsoft.Extensions.DependencyInjection');
+      ImplicitUsing('Microsoft.Extensions.Configuration');
+      ImplicitUsing('Microsoft.AspNetCore.Routing');
+      ImplicitUsing('Microsoft.AspNetCore.Http');
+      ImplicitUsing('Microsoft.AspNetCore.Hosting');
+      ImplicitUsing('Microsoft.AspNetCore.Builder');
+    End;
     ImplicitUsing('System.Threading.Tasks');
     ImplicitUsing('System.Threading');
     ImplicitUsing('System.Net.Http');
@@ -25978,13 +28022,24 @@ End;
 
 Var
   LibModX, LibModD, LibModW : Boolean;
+  LibModT, LibModK, LibModE, LibModA : Boolean;   { demande 332 }
 
 Procedure AddLibModules;
 Var I : LongInt;
 Begin
   LibModX := Opt.ListLib Or Opt.CheckLib; LibModD := LibModX; LibModW := LibModX;
+  LibModT := LibModX; LibModK := LibModX; LibModE := LibModX; LibModA := LibModX;
   For I := 1 To SrcCnt Do
   Begin
+    If BufHas(SrcBuf[I], 'Task') Or BufHas(SrcBuf[I], 'async') Or BufHas(SrcBuf[I], 'await') Or
+       BufHas(SrcBuf[I], 'CancellationToken') Or BufHas(SrcBuf[I], 'IAsyncDisposable') Then LibModT := True;
+    If BufHas(SrcBuf[I], 'System.ComponentModel.DataAnnotations') Then LibModK := True;
+    If BufHas(SrcBuf[I], 'Microsoft.Extensions') Or BufHas(SrcBuf[I], 'Microsoft.EntityFrameworkCore') Or
+       BufHas(SrcBuf[I], 'Assembly.Get') Or BufHas(SrcBuf[I], 'DateTimeOffset') Or
+       BufHas(SrcBuf[I], 'IServiceProvider') Or BufHas(SrcBuf[I], 'IQueryable') Or
+       BufHas(SrcBuf[I], 'IAsyncEnumerable') Then LibModE := True;
+    If BufHas(SrcBuf[I], 'Microsoft.AspNetCore') Or BufHas(SrcBuf[I], 'WebApplication') Or
+       BufHas(SrcBuf[I], 'System.Text.Encodings.Web') Or BufHas(SrcBuf[I], 'System.Security.Claims') Then LibModA := True;
     If (PageKind(SrcName[I]) <> 0) Or Opt.AspNet Then LibModW := True;
     If BufHas(SrcBuf[I], 'System.Web') Or BufHas(SrcBuf[I], 'System.Net.Mail') Or BufHas(SrcBuf[I], 'System.Drawing') Or
        BufHas(SrcBuf[I], 'System.Security.Principal') Or BufHas(SrcBuf[I], 'new Uri(') Or BufHas(SrcBuf[I], ' Uri ') Or
@@ -25994,11 +28049,20 @@ Begin
     If BufHas(SrcBuf[I], 'System.Xml') Or BufHas(SrcBuf[I], 'System.Text.RegularExpressions') Or
        BufHas(SrcBuf[I], 'System.Security.Cryptography') Then LibModX := True;
   End;
+  If LibModA Then LibModE := True;
+  If LibModE Then LibModT := True;
+  If LibModA Then LibModX := True;   { SHA-256 de PasswordHasher }
   If LibModW Then LibModD := True;
   If LibModD Then LibModX := True;
+  LibWeb := LibModA And Not (Opt.ListLib Or Opt.CheckLib);
+  AnonIface := LibModA;
   If LibModX Then For I := 1 To ZLIBX_COUNT Do BufStr(SrcBuf[0], ZLIBX_LINES[I]);
   If LibModD Then For I := 1 To ZLIBD_COUNT Do BufStr(SrcBuf[0], ZLIBD_LINES[I]);
   If LibModW Then For I := 1 To ZLIBW_COUNT Do BufStr(SrcBuf[0], ZLIBW_LINES[I]);
+  If LibModT Then For I := 1 To ZLIBT_COUNT Do BufStr(SrcBuf[0], ZLIBT_LINES[I]);
+  If LibModK Then For I := 1 To ZLIBK_COUNT Do BufStr(SrcBuf[0], ZLIBK_LINES[I]);
+  If LibModE Then For I := 1 To ZLIBE_COUNT Do BufStr(SrcBuf[0], ZLIBE_LINES[I]);
+  If LibModA Then For I := 1 To ZLIBA_COUNT Do BufStr(SrcBuf[0], ZLIBA_LINES[I]);
 End;
 
 { ---------------- compilation ---------------- }

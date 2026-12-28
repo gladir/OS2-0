@@ -573,6 +573,8 @@ Les empreintes sont les mêmes avant et après pour les cinq étapes faites par 
 
 <b>Nouveau (demande 307, Bash)</b> : la directive est active dans tout BASH.PAS, avec <code>Register</code> sur sept petites routines (<code>PeekB</code>, <code>PokeB</code>, <code>PeekL</code>, <code>PokeL</code>, <code>MoveMem</code>, <code>EcSetAttr</code>, <code>EcGoReal</code> ; toutes vérifiées dans le listage <code>-asm</code> : entrée <code>NOM_R</code>). 127 routines gardent des variables dans les registres. BASH.EXE passe de 3 243 520 à 2 838 528 octets avec la directive (−12,5 %) ; dans QEMU en mode déterministe, dix essais de scripts passent de 8,22 à 7,55 s (−8 %) et les éditeurs de −10 à −25 %, à sortie identique. Les routines les plus appelées de l'interpréteur (<code>FindVar</code>, <code>ArrClear</code>, lecture des lignes) ne reçoivent pas de registre : leurs comparaisons et copies de chaînes (<code>_TPRT_STRCOMPARE</code>, <code>REP MOVSB</code>) prennent déjà ESI et EDI. <code>Register</code> posé sur une fonction qui reçoit une <code>Const</code> chaîne est ignoré sans message (même exécutable, octet pour octet) : c'est la règle de <code>RegProcOk</code> (pas d'agrégat qui ne soit pas <code>Var</code>), pas un défaut. Le gros du gain de la demande vient d'ailleurs : l'écran fantôme des éditeurs et quatre corrections de l'interpréteur (total des scripts : 41,61 → 7,55 s) ; voir <a href="Commandes#bash-bashpas">Bash</a>. Aucun défaut d'OS2PC n'a été trouvé.
 
+<b>Nouveau (demande 331, Accès et Acrodoc)</b> : la directive est active dans tout ACCES.PAS et tout ACROBAT.PAS, avec <code>Register</code> sur 29 petites routines d'Accès et 56 d'Acrodoc (écriture d'octets, points de l'image, bornes, caractères SQL, lecture du PDF, décodeur JPEG ; toutes vérifiées dans le listage <code>-asm</code> : entrée <code>NOM_R</code>). Les deux programmes ont un nouveau mode <code>/BENCH</code> (sans fenêtre, temps et empreinte de chaque étape sur COM1) ; le code du banc est compilé sans l'optimiseur (<code>{$OPTIMIZATION OFF}</code> puis <code>REGVAR,PEEPHOLE</code> après lui : la directive vaut routine par routine) pour coûter le même temps avant et après. Améliorations d'algorithme à résultat identique : tri par fusion stable sur clés préparées et jetons SQL gardés pendant la boucle des enregistrements (Accès) ; contour des lettres limité au rectangle orienté de chaque segment, DCT inverse qui saute les termes nuls, conversion des couleurs par tables et échantillonnage ligne par ligne (Acrodoc). Mesures (QEMU <code>-icount shift=1</code>, temps de l'invité) : Accès 66 010 → 7 500 ms (tris 47 200 → 160 ms) ; Acrodoc LETTRE.PDF 1 460 → 800 ms, manuel de 28 pages 32 990 → 18 570 ms, 4 photos JPEG 80 620 → 29 520 ms ; mêmes empreintes, et <code>ACCES /TEST</code> identique (90 essais). ACCES.EXE 445 440 → 378 880 octets, ACROBAT.EXE 904 192 → 763 904 octets. Aucun défaut d'OS2PC rencontré ; le plantage d'Acrodoc à l'enregistrement complet venait du programme (256 Ko de tables locales dans <code>DeflateBuf</code>, autant que la pile d'un programme), corrigé en prenant ces tables dans le tas. À retenir : une routine dont les variables locales approchent 256 Ko dépasse la pile ; deux autres routines d'Acrodoc en réservent beaucoup (<code>LoadType3</code> 64 Ko, <code>FloodFill</code> 32 Ko). Détails : <a href="Programmes-Productivité#accès-appsaccespas--bases-de-données-doffice-0">Accès</a> et <a href="Programmes-Productivité#productivité--maximilien-crm-sample-accounting-acrodoc-news-master-et-presentpoint-apps">Acrodoc</a>.
+
 La directive est décrite dans la référence du langage (PASCAL.INF, menu Aide de Pascal Developer) : sections <b>$OPTIMIZATION</b> et <b>Register</b>.
 
 ## OS2PC : champ d'un With qui porte le nom d'une routine prédéfinie, Line (corrigé)
@@ -1285,7 +1287,7 @@ Avant de rendre l'erreur obligatoire, les 426 programmes de la racine, de `APPS/
 
 <b>Vérifié.</b> Les 426 programmes compilés avec l'ancien et le nouvel OS2PC : mêmes codes de retour (tous 0, sauf les ROM du C64 et de l'Apple II qui se compilent avec leur propre cible) ; seuls changent les exécutables des programmes qui utilisent une des constructions du tableau ci-dessus (AgentIA, ZeroCode, Maximize, PMREXX, PMETER, ASM68, CMD, Convertisseur de format vidéo, Visionneuse vidéo, Python 3). Noyau, chargeur et amorce : identiques avec les deux compilateurs (le noyau change seulement parce que la fin de son commentaire n'est plus prise pour une chaîne). Exemples Pascal, QuickPascal, C64, CodeView et RC : mêmes codes de retour, exécutables identiques. OS2PC se compile toujours lui-même (OS2PC.EXE du CD).
 
-Écart non corrigé, déjà noté plus haut : `SizeOf` d'une <b>variable</b> déclarée `String[10]` vaut toujours 256 dans la cible 32 bits (seule la forme `SizeOf(String[n])` est corrigée). OS2PC n'avertit pas non plus quand une constante typée tableau a moins d'éléments que déclaré (cas de WorDium).
+Écart non corrigé, déjà noté plus haut : `SizeOf` d'une <b>variable</b> déclarée `String[10]` vaut toujours 256 dans la cible 32 bits (seule la forme `SizeOf(String[n])` est corrigée). Une constante typée tableau qui n'a pas le nombre d'éléments déclaré est maintenant refusée (voir [plus bas](#os2pc--tableau-constant-de-la-mauvaise-taille-refusé-corrigé)).
 
 ## OS2PC : S[0] := n décidé d'après le membre de droite (corrigé, demande 305)
 
@@ -1326,6 +1328,29 @@ Restent permis, comme dans Turbo Pascal : une locale ou un paramètre du nom d'u
 	<li>Les 426 programmes de la racine, de <code>APPS/</code> et de <code>DLL/</code> compilés avec l'ancien et le nouvel OS2PC : mêmes codes de retour et binaires identiques, sauf <b>IMPERIUM</b>, désormais refusé ; APPLEROM et C64ROM ont le même code avec les deux compilateurs. Le noyau, OS2LDR, OS2BOOT, les ROM Apple II et C64 (avec leurs options) : identiques. PYTHON3 (<code>-COS2LX</code>) ne diffère que de 2 octets d'horodatage, comme deux compilations du même compilateur. Les 91 exemples de <code>IMAGE/</code> : mêmes codes de retour. OS2PC se compile lui-même.</li>
 	<li><b>Défaut révélé dans IMPERIUM</b> : dans <code>CityYields</code>, <code>Sc</code> (science d'une case, rempli par <code>TileYield</code>) et <code>SC</code> (somme de la culture de la ville) n'avaient qu'un emplacement ; la culture d'une ville ne comptait que la dernière case exploitée. La somme s'appelle maintenant <code>SCu</code>. <code>IMPERIUM /TEST</code> dans QEMU : 118 réussis, 0 échec (voir [Imperium](Programmes-Jeux#imperium-imperiumexe)).</li>
 </ul>
+
+## OS2PC : tableau constant de la mauvaise taille refusé (corrigé)
+
+Défaut relevé à la fusion de la demande 332 : dans <code>CSC.PAS</code>, la table <code>ZLIB_LINES</code> (la bibliothèque de Zero C#) avait reçu une ligne de plus que <code>ZLIB_COUNT</code>. OS2PC compilait sans message : dans <code>EncodeConstInitAt</code> (<code>TOOLS/OS2PC.PAS</code>), un élément en trop était sauté (« element en trop : sauter ») et un élément manquant restait à zéro. Seul Free Pascal, qui compile CSC pour les essais sous Linux, l'a refusé.
+
+<b>Corrigé.</b> Avant d'encoder une constante typée tableau (ou une variable initialisée), OS2PC compte ses éléments (les virgules du premier niveau entre les parenthèses) et refuse un nombre différent du nombre déclaré, avec les erreurs de Turbo Pascal :
+<ul>
+	<li><code>OS2PC: FATAL: ligne 2 : erreur 89 : ")" attendu : constante tableau de 3 elements, 2 declares</code></li>
+	<li><code>OS2PC: FATAL: ligne 3 : erreur 86 : "," attendu : constante tableau de 2 elements, 3 declares</code></li>
+</ul>
+Les tableaux à plusieurs dimensions (<code>((1, 2, 3), (4, 5, 6))</code>), les tableaux de records, les éléments qui sont des expressions (<code>1 + 2</code>, <code>Ord('A')</code>, <code>'a' + 'b'</code>) et le tableau de <code>Char</code> donné par une chaîne restent acceptés. La cible MS-DOS 16 bits (<code>-CD</code>) vérifiait déjà le nombre exact d'éléments.
+
+Les 468 sources de la racine, de <code>APPS/</code>, <code>DLL/</code>, <code>KERNEL/</code>, <code>CMS/</code>, <code>JURON/</code> et <code>UNIPASCAL/</code>, et les 91 exemples Pascal de <code>IMAGE/</code>, ont été compilés avec le nouvel OS2PC. Six programmes avaient une table mal dimensionnée :
+<table>
+	<tr><th>Programme</th><th>Table</th><th>Effet avant la correction</th></tr>
+	<tr><td>L'Apocalypse des Smilings</td><td>les quatre airs (104, 144, 114 et 126 valeurs pour 128, 160, 144 et 144 cases)</td><td>un silence de 8 à 15 croches à chaque reprise de la musique, qui décalait la mesure</td></tr>
+	<tr><td>C++ Developer</td><td>aide (321 lignes pour 318)</td><td>les trois dernières lignes de l'exemple de l'aide manquaient</td></tr>
+	<tr><td>Zero QBasic</td><td>aide (98 fiches pour 96)</td><td>les fiches VAL et WHILE manquaient</td></tr>
+	<tr><td>Zero CodeView</td><td>aide (290 lignes pour 289)</td><td>la rubrique Index était vide</td></tr>
+	<tr><td>Assembler Developer</td><td>listes de mots (60 pour 74)</td><td>aucun (14 entrées vides)</td></tr>
+	<tr><td>Perl Developer</td><td>aide et fonctions (65 pour 66, 181 pour 186)</td><td>des lignes vides en fin d'aide</td></tr>
+</table>
+Les tailles déclarées suivent maintenant le contenu. Les autres échecs de compilation de cet essai sont ceux des sources qui demandent leur propre cible (ROM du C64 et de l'Apple II, amorce, chargeur, programmes Atari ST) : aucun ne vient de ce contrôle.
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

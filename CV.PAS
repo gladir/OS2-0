@@ -5466,7 +5466,7 @@ End;
   arriere : rubrique precedente). }
 
 Const
-  NHelp = 289;
+  NHelp = 290;
   HelpL : Array[1..NHelp] Of String[78] = (
   '@Sommaire',
   'Zero CodeView - sommaire de l''aide',
