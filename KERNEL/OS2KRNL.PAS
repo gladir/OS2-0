@@ -8176,8 +8176,34 @@ Begin
   End;
 End;
 
+{ Demande 326 : vrai si l'entree E (NOM=VALEUR) est une variable propre a
+  une requete CGI (HTTP_*, ou une des variables de CGI/1.1 et d'IIS) : quand
+  le bloc donne est celui d'un CGI (il contient GATEWAY_INTERFACE), ces
+  variables ne sont jamais reprises de l'environnement du systeme, sinon un
+  SET HTTP_COOKIE=... fait dans la session du Serveur Web passerait aux pages
+  (fuite de cookie ou de session). }
+Function EnvIsCgiName(E : LongInt) : Boolean;
+Const CgiNames = ' GATEWAY_INTERFACE SERVER_SOFTWARE SERVER_NAME SERVER_PORT SERVER_PROTOCOL' +
+  ' SERVER_PORT_SECURE HTTPS REQUEST_METHOD QUERY_STRING REQUEST_URI SCRIPT_NAME URL PATH_INFO' +
+  ' PATH_TRANSLATED SCRIPT_FILENAME DOCUMENT_ROOT APPL_PHYSICAL_PATH APPL_MD_PATH INSTANCE_ID' +
+  ' CONTENT_TYPE CONTENT_LENGTH REMOTE_ADDR REMOTE_HOST REMOTE_PORT LOCAL_ADDR REDIRECT_STATUS' +
+  ' AUTH_TYPE AUTH_USER REMOTE_USER LOGON_USER ';
+Var S : String; L, C : LongInt;
+Begin
+  S := ''; L := 0;
+  While (Mem[0:E + L] <> 0) And (Mem[0:E + L] <> Ord('=')) And (L < 60) Do
+  Begin
+    C := Mem[0:E + L];
+    If (C >= 97) And (C <= 122) Then C := C - 32;
+    S := S + Chr(C);
+    Inc(L);
+  End;
+  EnvIsCgiName := (Copy(S, 1, 5) = 'HTTP_') Or ((S <> '') And (Pos(' ' + S + ' ', CgiNames) > 0));
+End;
+
 Procedure EnvGive(Pid, Src : LongInt; Merge : Boolean);
-Var N, L, A, G, P, D : LongInt;
+Const GwName : String[20] = 'GATEWAY_INTERFACE=';
+Var N, L, A, G, P, D : LongInt; Cgi : Boolean;
 Begin
   If (Pid < 0) Or (Pid >= MaxProcs) Or (Src = 0) Then Exit;
   N := 0;
@@ -8195,6 +8221,7 @@ Begin
   If A = 0 Then Exit;
   If N > 0 Then MoveMem(Src, A, N);
   D := N;
+  Cgi := EnvHasName(Src, N, LongInt(@GwName[1]));
   If Merge Then
   Begin
     P := 0;
@@ -8202,7 +8229,8 @@ Begin
     Begin
       L := 0;
       While (P + L < 2047) And (EnvBlock[P + L] <> 0) Do Inc(L);
-      If (D + L + 1 <= N + G) And Not EnvHasName(Src, N, LongInt(@EnvBlock[P])) Then
+      If (D + L + 1 <= N + G) And Not EnvHasName(Src, N, LongInt(@EnvBlock[P]))
+         And Not (Cgi And EnvIsCgiName(LongInt(@EnvBlock[P]))) Then
       Begin
         MoveMem(LongInt(@EnvBlock[P]), A + D, L + 1);
         D := D + L + 1;
