@@ -4105,6 +4105,40 @@ fichiers servis en clair ne changent pas (temps passe dans TCPIP32 et le
 pilote reseau). Reponses, fichiers Btrieve, /DBTEST et /AUDIT identiques
 octet pour octet a ceux de l'ancien programme.
 
+Nouveau (demande 326) : gestionnaires externes, comme IIS. Une extension
+de fichier peut etre associee a un programme CGI (EXE, CGI/1.1) ou a une
+extension ISAPI (DLL) ; le module n'est charge que si le serveur ne
+traite pas lui-meme l'extension, et seulement a la premiere requete.
+Par defaut : .aspx .ashx .asmx .axd -> C:\ASPNET.EXE (CGI) ; Default.aspx
+est un document par defaut ; module absent : erreur 500. WEBSRV.CFG :
+  [Gestionnaires]
+  Mappage=.ext,CGI|ISAPI|AUCUN,module[,verbes][,Oui|Non]
+(aussi Mappage= dans une section [Site:n] ; Oui : le fichier doit
+exister) ; [Serveur] DelaiCgi=300 (secondes, puis 504) et
+DechargementIsapi=300 (DLL dechargee apres ce temps sans requete).
+CGI : corps de la requete en entree standard (WWW\TEMP\W*.TMP),
+variables REQUEST_METHOD, QUERY_STRING, SCRIPT_NAME, PATH_INFO,
+PATH_TRANSLATED, CONTENT_LENGTH, REMOTE_ADDR, HTTP_*... ; sortie :
+Status, Location, Content-Type, Set-Cookie, ligne vide, page (502 si
+incorrecte) ; un CGI lent ne bloque pas les autres connexions. ISAPI :
+GetExtensionVersion, HttpExtensionProc, GetServerVariable, WriteClient,
+ReadClient, ServerSupportFunction, TerminateExtension. Console :
+Mappages de gestionnaires -> Ajouter, Modifier, Supprimer (Parcourir...).
+Comme IIS Express :
+  WEBSRV /EXPRESS:dossier [/PORT:n] [/MAP:.ext=module[,CGI|ISAPI]]
+publie le dossier (http, port 8080 par defaut), demarre ou recharge le
+serveur et attend qu'il reponde sur 127.0.0.1 ; code de sortie 0 pret,
+1 parametres, 2 WEBSRV.CFG, 3 port pris, 4 serveur non demarre, 5 pas de
+reponse. WEBSRV /EXPRESS /STOP retire le site. Exemple :
+  WEBSRV /EXPRESS:D:\SOURCE\boso /PORT:8080
+  BROWSER http://127.0.0.1:8080/Default.aspx
+WEBSRV /STATUS montre les CGI lances et les DLL ISAPI chargees. Essais :
+TESTCGI.EXE et TESTISAP.DLL. Noyau : environnement propre de chaque
+processus (CreateProcessA) et DosFreeModule qui decharge une DLL chargee
+par DosLoadModule.
+  OS2PC DLL\TESTCGI.PAS                     -> TESTCGI.EXE
+  OS2PC DLL\TESTISAP.PAS                    -> TESTISAP.DLL
+
 Serveur Bureau a distance (RDPSRV.EXE, dossier Outils reseau)
 -------------------------------------------------------------
 Serveur RDP (port 3389) : le bureau d'OS/2-0 dans la Connexion Bureau a

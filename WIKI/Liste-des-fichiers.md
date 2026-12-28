@@ -1075,7 +1075,15 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/WEBSRV.PAS</b></td>
-			<td>Serveur Web (dossier Outils réseau du bureau) : un seul fichier source pour le serveur (<code>WEBSRV /SERVICE</code> : HTTP/1.1, HTTPS en TLS 1.3, hôtes virtuels, pages <b>.psp</b> (Pascal Server Pages), <b>.asp</b> (VBScript) et <b>.php</b> (PHP) compilées et exécutées dans le serveur) et sa console de Presentation Manager dans le style d'IIS (arbre des sites et des fonctionnalités, panneau qui suit l'arbre, volet Actions, menus déroulants) ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS, désactivé par défaut.</td>
+			<td>Serveur Web (dossier Outils réseau du bureau) : un seul fichier source pour le serveur (<code>WEBSRV /SERVICE</code> : HTTP/1.1, HTTPS en TLS 1.3, hôtes virtuels, pages <b>.psp</b> (Pascal Server Pages), <b>.asp</b> (VBScript) et <b>.php</b> (PHP) compilées et exécutées dans le serveur) et sa console de Presentation Manager dans le style d'IIS (arbre des sites et des fonctionnalités, panneau qui suit l'arbre, volet Actions, menus déroulants) ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS, désactivé par défaut. Gestionnaires externes (demande 326) : programmes CGI (EXE) et extensions ISAPI (DLL) associés à une extension (<code>.aspx</code> → <code>C:\ASPNET.EXE</code> par défaut), chargés seulement à la première requête ; <code>WEBSRV /EXPRESS:dossier /PORT:n</code> comme IIS Express.</td>
+		</tr>
+		<tr>
+			<td><b>DLL/TESTCGI.PAS</b></td>
+			<td>Programme d'essai des gestionnaires externes du Serveur Web (TESTCGI.EXE, demande 326) : programme CGI/1.1 qui rend les variables reçues, le corps du POST lu sur l'entrée standard, des cookies et un en-tête ; paramètres <code>texte=1</code>, <code>redirige=1</code>, <code>taille=N</code>, <code>attente=N</code> (délai du serveur), <code>erreur=1</code>. Se compile aussi avec Free Pascal.</td>
+		</tr>
+		<tr>
+			<td><b>DLL/TESTISAP.PAS</b></td>
+			<td>Extension ISAPI d'essai du Serveur Web (TESTISAP.DLL, demande 326) : <code>GetExtensionVersion</code>, <code>HttpExtensionProc</code>, <code>TerminateExtension</code> ; montre les champs de l'EXTENSION_CONTROL_BLOCK et des variables du serveur, lit le corps par <code>lpbData</code> et <code>ReadClient</code>, envoie ses en-têtes par <code>ServerSupportFunction</code> (aussi <code>_EX</code>), redirige, compte ses appels (le compteur repart de 1 quand le serveur l'a déchargée).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/MIGTOOLS.PAS</b></td>
