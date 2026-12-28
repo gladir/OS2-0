@@ -3572,6 +3572,15 @@ WinFillRect et WinDrawText sur un espace de WinGetPS ne dessinent plus
 par-dessus les fenetres placees au-dessus ; le bouton Agrandir d'une
 fenetre deja agrandie la restaure.
 
+Corrige (demande 319) : des videos H.264 valides (mires, extraits de
+Watchium) montraient des blocs de mauvaise couleur, des trainees et des
+morceaux de mire decales. Le decodeur etait juste (images identiques a
+celles de ffmpeg) : GpiDrawBits remplace tout point dont la couleur est
+exactement une couleur par defaut de PM (bleu 0000FF, gris 808080...)
+par la teinte du VGA, et le bruit de compression faisait qu'une partie
+seulement d'un aplat avait cette couleur. La Visionneuse change maintenant
+d'une unite l'octet bleu de ces points (ecart invisible) avant l'affichage.
+
 Programmes compresses (MKZEXE, decompression par le noyau)
 ----------------------------------------------------------
 Les programmes .EXE de plus de 300000 octets du CD-ROM sont compresses
