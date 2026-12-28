@@ -13442,7 +13442,13 @@ Begin
       JK_WEB :
         If StartWebJob(J) Then Exit;
     End;
+    { demande 326 : la fin de la generation (BuildFooter -> RunWeb) peut
+      ajouter un travail et le lancer par un JobsRun imbrique ; la liste
+      ne doit pas etre videe pendant qu'il tourne (sa fin, JobDone, ne le
+      retrouverait plus et le Navigateur Web ne serait jamais lance) }
+    If JobBusy Then Exit;
   End;
+  If JobBusy Then Exit;
   NJob := 0; JobCur := 0;
   SetWait(False);
   RedrawToolbar;
