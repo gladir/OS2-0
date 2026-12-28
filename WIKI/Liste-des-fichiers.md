@@ -840,7 +840,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>IMAGE/PHP/*</b></td>
-			<td>Exemples de PHP Developer installés dans C:\PHP : scripts PHP (BONJOUR, PAGE, FORMUL, TABLEAUX, CHAINES, FONCTION, ERREUR), un gabarit Smarty (ARTICLES.TPL) et un gabarit Twig (ARTICLES.TWI, forme 8.3 de .twig sur le CD-ROM).</td>
+			<td>Exemples de PHP Developer installés dans C:\PHP : scripts PHP (BONJOUR, PAGE, FORMUL, TABLEAUX, CHAINES, FONCTION, ERREUR, CLASSES : classes, demande 355), un gabarit Smarty (ARTICLES.TPL) et un gabarit Twig (ARTICLES.TWI, forme 8.3 de .twig sur le CD-ROM).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/PYDEV.PAS</b></td>
@@ -1083,7 +1083,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/WEBSRV.PAS</b></td>
-			<td>Serveur Web (dossier Outils réseau du bureau) : un seul fichier source pour le serveur (<code>WEBSRV /SERVICE</code> : HTTP/1.1, HTTPS en TLS 1.3, hôtes virtuels, pages <b>.psp</b> (Pascal Server Pages), <b>.asp</b> (VBScript) et <b>.php</b> (PHP) compilées et exécutées dans le serveur) et sa console de Presentation Manager dans le style d'IIS (arbre des sites et des fonctionnalités, panneau qui suit l'arbre, volet Actions, menus déroulants) ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS, désactivé par défaut. Gestionnaires externes (demande 326) : programmes CGI (EXE) et extensions ISAPI (DLL) associés à une extension (<code>.aspx</code> → <code>C:\ASPNET.EXE</code> par défaut), chargés seulement à la première requête ; <code>WEBSRV /EXPRESS:dossier /PORT:n</code> comme IIS Express.</td>
+			<td>Serveur Web (dossier Outils réseau du bureau) : un seul fichier source pour le serveur (<code>WEBSRV /SERVICE</code> : HTTP/1.1, HTTPS en TLS 1.3, hôtes virtuels, pages <b>.psp</b> (Pascal Server Pages), <b>.asp</b> (VBScript) et <b>.php</b> (PHP) compilées et exécutées dans le serveur) et sa console de Presentation Manager dans le style d'IIS (arbre des sites et des fonctionnalités, panneau qui suit l'arbre, volet Actions, menus déroulants) ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS, désactivé par défaut. Gestionnaires externes (demande 326) : programmes CGI (EXE) et extensions ISAPI (DLL) associés à une extension (<code>.aspx</code> → <code>C:\ASPNET.EXE</code> par défaut), chargés seulement à la première requête ; <code>WEBSRV /EXPRESS:dossier /PORT:n</code> comme IIS Express. PHP en ligne de commande (<code>WEBSRV /PSP script.php</code>, demande 334) ; classes PHP définies par le script et <code>match</code> (demande 355 : l'interpréteur GW-BASIC <code>gwbasic.php</code> de Corail-DarkSlateBlue y tourne).</td>
 		</tr>
 		<tr>
 			<td><b>DLL/TESTCGI.PAS</b></td>
