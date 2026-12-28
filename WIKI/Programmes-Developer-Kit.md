@@ -59,6 +59,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
   - [Nouveau (demande 323) : créer la solution d'un dossier sans solution](#nouveau-demande-323--créer-la-solution-dun-dossier-sans-solution)
   - [Nouveau (demande 325) : générer un site ASP.NET comme boso](#nouveau-demande-325--générer-un-site-aspnet-comme-boso)
   - [Nouveau (demande 326) : Démarrer un site ASP.NET (Serveur Web puis Navigateur Web)](#nouveau-demande-326--démarrer-un-site-aspnet-serveur-web-puis-navigateur-web)
+  - [Corrigé (demande 326) : boso avec server=localhost](#corrigé-demande-326--boso-avec-serverlocalhost)
 - [Vitrine Studio Code (APPS/CODE.PAS)](#vitrine-studio-code-appscodepas)
 - [Vitrine Studio Code : menu Chat et clavardage avec ZeroCode (nouveau)](#vitrine-studio-code--menu-chat-et-clavardage-avec-zerocode-nouveau)
 - [Logo (APPS/LOGO.PAS)](#logo-appslogopas)
@@ -1274,7 +1275,7 @@ mssql.gladir.com/boso=D:\SOURCE\boso\Sources\App_Data\boso.mdf
 
 Pour que la base de boso se crée et que toutes ses requêtes passent, SQLCMD a été complété (voir [Commandes](Commandes#commande-sqlcmd--clone-de-sql-server-pour-les-fichiers-mdf-sqlcmdpas)) : IDENTITY, DEFAULT, colonnes TEXT, variables typées, littéraux <code>0x...</code>, <code>-f i:1252</code> pour le script Windows-1252 de boso, chaînes vides, jointure int = varchar.
 
-<b>Base de démonstration de boso</b> (<code>IMAGE/SQLDATA</code>, copié dans <code>C:\SQLDATA</code>) : le dépôt boso étant cloné en <code>D:\SOURCE\boso</code>, taper à l'invite
+<b>Base de démonstration de boso</b> (<code>IMAGE/SQLDATA</code>, copié dans <code>C:\SQLDATA</code>) : le dépôt boso étant cloné en <code>D:\SOURCE\boso</code> (ou en <code>C:\SOURCE\boso</code>, essayé ensuite ; corrigé, demande 326), taper à l'invite
 <pre>
 C:\SQLDATA\BOSODB.CMD                (ou BOSODB autre\racine\de\boso, /NOUVEAU pour recréer la base)
 </pre>
@@ -2556,6 +2557,22 @@ Limite (demande 325) : boso se compilait, mais ne s'exécutait pas dans OS2-Zero
 </table>
 
 Limites : chaque requête d'une page lance un processus (CGI) et chaque commande SQL un SQLCMD (environ un tiers de seconde chacune) ; pas de verrous ni de transactions sur le .MDF ; les colonnes d'un DataGrid sans <code>CellPadding</code> sont serrées dans le Navigateur Web ; les autres pages de boso n'ont pas toutes été essayées.
+
+### Corrigé (demande 326) : boso avec <code>server=localhost</code>
+
+La chaîne de connexion de boso a été changée dans son dépôt pour <code>server=localhost;uid=boso;pwd=password;database=boso</code>. Elle marche telle quelle : le SqlClient de Zero C# traite <code>localhost</code> (comme <code>.</code>, <code>(local)</code>, <code>127.0.0.1</code>, <code>(LocalDB)\...</code> et <code>os2-zero</code>) comme le serveur local et ouvre <code>boso.mdf</code> dans <code>App_Data</code> par SQLCMD, sans alias dans SQLALIAS.INI ; l'utilisateur et le mot de passe sont ignorés.
+
+Le site ne s'ouvrait pourtant plus (« Fichier de configuration incorrect : '=' attendu après l'attribut... ») : le <code>Web.config</code> avait été modifié dans l'éditeur interne de North Commander, qui coupait les lignes à 255 caractères (voir [North Commander](Programmes-Système#north-commander--éditeur-interne-lignes-de-plus-de-255-caractères-corrigé-demande-326)). Pour réparer un <code>Web.config</code> déjà coupé : <code>git checkout -- Sources/Web.config</code> dans le dossier de boso (ou le reprendre du dépôt).
+
+<b>Corrigé aussi :</b>
+<ul>
+	<li><b>Vitrine Studio</b> : « Enregistrer tout » (et l'enregistrement avant une génération) ne réécrit plus un document ouvert en <b>lecture seule</b> (ligne de plus de 250 caractères, ou caractère hors de la page 850) : ses lignes ont été coupées à la lecture, l'enregistrer aurait abîmé le fichier de la même façon.</li>
+	<li><b>BOSODB.CMD</b> : sans paramètre (ou avec <code>/NOUVEAU</code> seul), la racine de boso est <code>D:\SOURCE\boso</code> si <code>D:\SOURCE\boso\Script\boso.sql</code> existe, sinon <code>C:\SOURCE\boso</code> (disque dur installé) ; une autre racine se donne toujours en paramètre.</li>
+</ul>
+
+<img width="640" height="480" alt="Navigateur Web : page d'accueil de boso avec server=localhost dans le Web.config" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BROWSER_BOSO_LOCALHOST.png" />
+
+Essai (QEMU, CD en direct, disque HPFS en D: avec le clone de boso et sa base) : le <code>Web.config</code> du dépôt avec <code>server=localhost</code>, modifié puis enregistré dans North Commander corrigé ; <code>DEVENV D:\SOURCE\boso\boso.sln</code>, Démarrer : Serveur Web lancé et page d'accueil de boso dans le Navigateur Web (<code>http://127.0.0.1:8080/Default.aspx</code>), avec le lien « English » lu dans la table bosolanguage. Non essayés dans QEMU : la racine <code>C:\SOURCE\boso</code> de BOSODB.CMD et le refus d'enregistrer un document en lecture seule.
 
 ## Vitrine Studio Code (APPS/CODE.PAS)
 

@@ -6,6 +6,7 @@ Le réseau d'OS2-Zero repose sur **TCPIP32.DLL** : pile TCP/IP (IP, ARP, ICMP, U
 - [Outils réseau : Configuration TCP/IP (TCPCFG.PAS)](#outils-réseau--configuration-tcpip-tcpcfgpas)
 - [TCPIP32 : refus (RST) d'un port fermé, la carte lue pendant les attentes (corrigé)](#tcpip32--refus-rst-dun-port-fermé-la-carte-lue-pendant-les-attentes-corrigé)
 - [TCPIP32 : bannière d'un serveur envoyée dès la connexion (corrigé, demande 217)](#tcpip32--bannière-dun-serveur-envoyée-dès-la-connexion-corrigé-demande-217)
+- [Fichier HOSTS : C:\MPTN\ETC\HOSTS (nouveau, demande 327)](#fichier-hosts--cmptnetchosts-nouveau-demande-327)
 
 ## Pilotes réseau d'AWS EC2 : ENA (Nitro) et Xen (netfront)
 
@@ -33,7 +34,7 @@ Dans le dossier <b>Outils réseau</b>, l'icône <b>TCP/IP</b> ouvre le carnet <b
 <ul>
 	<li><b>Réseau</b> : interface lan0 (ou lo, la boucle locale), activer ou désactiver l'interface, adresse par DHCP ou fixe (adresse IP et masque, aussi écrit /24) ;</li>
 	<li><b>Routage</b> : passerelle par défaut et table des routes en vigueur ;</li>
-	<li><b>Noms d'hôtes</b> : nom de l'ordinateur, domaine local, serveurs DNS principal et secondaire, fichier HOSTS (noms locaux lus avant le DNS : <code>%ETC%\HOSTS</code>, puis <code>C:\HOSTS</code>, puis <code>D:\HOSTS</code>) ;</li>
+	<li><b>Noms d'hôtes</b> : nom de l'ordinateur, domaine local, serveurs DNS principal et secondaire, fichier HOSTS (noms locaux lus avant le DNS : <code>%ETC%\HOSTS</code>, puis <code>C:\MPTN\ETC\HOSTS</code>, <code>D:\MPTN\ETC\HOSTS</code>, et les anciens <code>C:\HOSTS</code> et <code>D:\HOSTS</code> ; voir [Fichier HOSTS](#fichier-hosts--cmptnetchosts-nouveau-demande-327), demande 327) ;</li>
 	<li><b>Général</b> : pilote de la carte (détection automatique, E1000, PCNET, ENA, XENNET ou aucun) ;</li>
 	<li><b>Démarrage</b> : Serveur Web, Serveur SSH et Bureau à distance lancés avec OS2-Zero (lignes RUN=) ;</li>
 	<li><b>État</b> : carte, lien, adresse, passerelle, DNS, bail DHCP (bouton Renouveler le bail), trames et octets, mis à jour chaque seconde.</li>
@@ -70,3 +71,28 @@ Essais dans QEMU (e1000, ports 445 et 139 redirigés vers l'hôte) : avant, conn
 </ul>
 Essais après correction (QEMU, e1000) : bannière immédiate reçue entière 4 fois sur 4 ; 200 000 octets écrits dès l'acceptation reçus entiers (somme vérifiée) ; 19 connexions au BBS d'essai avec négociation Telnet, et Zero TeleMate (composition de <code>TELNET:10.0.2.2:2323</code>) affiche son menu ; serveur côté OS2-Zero : la bannière <code>220</code> de FTPSRV reçue 5 fois sur 5 depuis l'hôte (port redirigé) et 3 fois sur 3 par la boucle locale (127.0.0.1).
 
+## Fichier HOSTS : C:\MPTN\ETC\HOSTS (nouveau, demande 327)
+
+<b>Nouveau (demande 327).</b> OS2-Zero n'avait pas de fichier HOSTS à sa place d'OS/2 Warp, <code>C:\MPTN\ETC\HOSTS</code>. Il en a un maintenant, avec au moins la ligne de <code>localhost</code>, et TCPIP32.DLL le lit avant tout le reste :
+<pre>
+# HOSTS d'OS2-Zero (C:\MPTN\ETC\HOSTS) : noms locaux, lus par TCPIP32.DLL
+# avant le DNS. Format : adresse nom [alias...] ; # commentaire.
+127.0.0.1       localhost
+</pre>
+<ul>
+	<li><b>Système installé</b> : l'installation (INSTALL.EXE) et l'Outil de migration (MIGTOOLS) créent <code>C:\MPTN\ETC\HOSTS</code> et écrivent <code>SET ETC=C:\MPTN\ETC</code> dans CONFIG.SYS, comme OS/2 Warp. Un HOSTS déjà présent (réinstallation, ou dossier <code>MPTN</code> du système d'origine pour l'Outil de migration) est gardé.</li>
+	<li><b>CD-ROM en direct</b> : les répertoires du CD sont en lecture seule et l'ISO n'a qu'un niveau de répertoires ; le CONFIG.SYS du CD a donc <code>SET ETC=D:\MPTN\ETC</code>, sur le disque virtuel D:. Le fichier y est créé au premier usage du réseau.</li>
+	<li><b>TCPIP32.DLL</b> cherche le fichier dans cet ordre : <code>%ETC%\HOSTS</code>, <code>C:\MPTN\ETC\HOSTS</code>, <code>D:\MPTN\ETC\HOSTS</code>, puis les anciens <code>C:\HOSTS</code> et <code>D:\HOSTS</code> (systèmes installés avant). S'il n'en trouve aucun, il crée le fichier par défaut à la première mise en service du réseau (dans <code>%ETC%</code>, sinon <code>C:\MPTN\ETC</code>, sinon <code>D:\MPTN\ETC</code>, répertoires créés au besoin) ; il ne remplace jamais un fichier présent.</li>
+	<li><b>Le fichier passe en premier</b> : <code>gethostbyname</code> (PING, CURL, WGET, le Navigateur Web, les clients...) le consulte avant les noms connus d'avance. <code>localhost</code> (127.0.0.1) et le nom de l'ordinateur (<code>HOSTNAME</code>, son adresse) ne servent plus que de repli quand le fichier ne les donne pas, puis vient le DNS. Le fichier est relu à chaque recherche : une ligne ajoutée compte tout de suite, sans redémarrer.</li>
+	<li><b>Configuration TCP/IP</b> (page Noms d'hôtes) lit et enregistre ce même fichier : <code>%ETC%\HOSTS</code>, sinon <code>C:\MPTN\ETC\HOSTS</code>, ou <code>D:\MPTN\ETC\HOSTS</code> si C: est en lecture seule ; le chemin s'affiche sous la liste.</li>
+	<li>Bash suit aussi la variable ETC : <code>getent hosts</code> affiche ce fichier.</li>
+</ul>
+
+<img width="640" height="480" alt="Configuration TCP/IP, page Noms d'hôtes : fichier D:\MPTN\ETC\HOSTS du CD-ROM en direct, avec localhost et deux lignes ajoutées" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TCPCFG_HOSTS_MPTN.png" />
+
+<b>Essais</b> (QEMU) :
+<ul>
+	<li>CD-ROM en direct : <code>SET ETC</code> donne <code>D:\MPTN\ETC</code> ; après le premier <code>PING localhost</code> (127.0.0.1, 4 réponses), <code>TYPE D:\MPTN\ETC\HOSTS</code> montre le fichier ci-dessus. <code>ECHO 10.0.2.2 passerelle gw &gt;&gt; D:\MPTN\ETC\HOSTS</code>, puis <code>PING passerelle</code> et <code>PING gw</code> : 10.0.2.2, 4 réponses chacun. Une ligne <code>10.0.2.2 os2-0</code> ajoutée : <code>PING os2-0</code> donne 10.0.2.2 (le fichier passe avant le nom intégré, qui donnait 10.0.2.15). <code>BASH -c "getent hosts"</code> liste les trois lignes. Configuration TCP/IP, page 3 : les quatre noms et le chemin <code>D:\MPTN\ETC\HOSTS</code> (capture).</li>
+	<li>Disque dur fait par l'Outil de migration (compilé pour Linux, <code>/CONTENT:SYSTEM</code>), démarré dans QEMU : <code>SET ETC=C:\MPTN\ETC</code>, <code>TYPE C:\MPTN\ETC\HOSTS</code> montre le fichier, <code>PING localhost</code> répond.</li>
+	<li>Non refait dans QEMU : une installation complète par INSTALL.EXE (même fichier et même ligne <code>SET ETC</code> que l'Outil de migration, code compilé).</li>
+</ul>

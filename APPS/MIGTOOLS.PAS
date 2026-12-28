@@ -4702,6 +4702,7 @@ Begin
   W('SET COMSPEC=C:\CMD.EXE');
   W('SET PATH=C:\;');
   W('SET HELP=C:\AIDE;');
+  W('SET ETC=C:\MPTN\ETC');              { demande 327 : HOSTS de TCP/IP }
   W('SET OS2_SHELL=C:\CMD.EXE');
   If Content <> CtWeb Then W('SET RUNWORKPLACE=C:\PMSHELL.EXE');
   { reglages repris }
@@ -4749,7 +4750,7 @@ End;
 
 { arbre des fichiers selon le contenu choisi }
 Function CollectFiles(Content : LongInt) : Boolean;
-Var F : TFindRec; Ok, Want : Boolean; K, R : LongInt; B : TBuf;
+Var F : TFindRec; Ok, Want : Boolean; K, R : LongInt; B, Hb : TBuf;
 Begin
   CollectFiles := False;
   NKeep := 0;
@@ -4762,6 +4763,7 @@ Begin
     KeepDir('AIDE');
     KeepDir('DESKTOP');
   End;
+  KeepDir('MPTN');                       { HOSTS de TCP/IP (demande 327) }
   Ok := PFindFirst(SrcRoot + '*', F);
   While Ok Do
   Begin
@@ -4811,6 +4813,24 @@ Begin
     For K := 1 To NCount - 1 Do
       If (NParent^[K] = 0) And (UpStr(NName^[K]) = 'AIDE') Then Want := True;
     If Not Want Then Dummy := NodeAdd(0, 'AIDE', True, 0, HNow, $10);
+  End;
+  { demande 327 : C:\MPTN\ETC\HOSTS (SET ETC=C:\MPTN\ETC), avec la ligne de
+    localhost, s'il n'est pas deja dans la source (repertoire MPTN garde) }
+  Want := False;
+  For K := 1 To NCount - 1 Do
+    If (NParent^[K] = 0) And (UpStr(NName^[K]) = 'MPTN') Then Want := True;
+  If Not Want Then
+  Begin
+    R := NodeAdd(0, 'MPTN', True, 0, HNow, $10);
+    If R > 0 Then R := NodeAdd(R, 'ETC', True, 0, HNow, $10);
+    If R > 0 Then
+    Begin
+      BufInit(Hb);
+      BufAdd(Hb, '# HOSTS d''OS2-Zero (C:\MPTN\ETC\HOSTS) : noms locaux, lus par TCPIP32.DLL' + Crlf);
+      BufAdd(Hb, '# avant le DNS. Format : adresse nom [alias...] ; # commentaire.' + Crlf);
+      BufAdd(Hb, '127.0.0.1       localhost' + Crlf);
+      If NodeAddMem(R, 'HOSTS', Hb) < 0 Then BufFree(Hb);
+    End;
   End;
   { Serveur SSH : active par defaut pour AWS (choix de l'etape 5 garde) }
   If Not SshTouched Then SshOn := MkAws;

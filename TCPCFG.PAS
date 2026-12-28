@@ -69,7 +69,10 @@ Program TCPCFG;
      sans redemarrer (DHCP ou adresse fixe), dans un fil a part ; la
      nouvelle adresse est annoncee a la fin ;
   4. le fichier HOSTS (%ETC%\HOSTS, sinon C:\HOSTS, ou D:\HOSTS si C: est
-     en lecture seule).
+     en lecture seule). Demande 327 : %ETC%\HOSTS, sinon C:\MPTN\ETC\HOSTS
+     (sa place sous OS/2 Warp), ou D:\MPTN\ETC\HOSTS si C: est en lecture
+     seule (CD-ROM en direct) ; le repertoire est cree au besoin ; un
+     ancien C:\HOSTS ou D:\HOSTS est encore lu s'il n'y a rien d'autre.
 
   TCPIP32.DLL n'est jamais appelee par le fil de la fenetre : TCPIPINFO
   peut attendre une configuration DHCP en cours (jusqu'a 45 s) ; un fil de
@@ -178,6 +181,7 @@ Function WinSetPresParam(H, Id, Cb, P : LongInt) : LongInt; External 'PMWIN';
 Function DosOpen(PName, PH, PAct, Size, Attr, OFlag, OMode, Ea : LongInt) : LongInt; External 'DOSCALLS';
 Function DosRead(H, P, N, PGot : LongInt) : LongInt; External 'DOSCALLS';
 Function DosWrite(H, P, N, PDone : LongInt) : LongInt; External 'DOSCALLS';
+Function DosCreateDir(PName, PEa : LongInt) : LongInt; External 'DOSCALLS';
 Function DosClose(H : LongInt) : LongInt; External 'DOSCALLS';
 Function DosDelete(PName : LongInt) : LongInt; External 'DOSCALLS';
 Function DosScanEnv(PName, PPValue : LongInt) : LongInt; External 'DOSCALLS';
@@ -742,7 +746,7 @@ Begin
     If S[Length(S)] <> '\' Then S := S + '\';
     HostsCandidate := S + 'HOSTS';
   End
-  Else HostsCandidate := 'C:\HOSTS';
+  Else HostsCandidate := 'C:\MPTN\ETC\HOSTS';
 End;
 
 { lit les entrees d'un fichier HOSTS dans OHsIp/OHsName }
@@ -790,15 +794,26 @@ Procedure LoadHosts;
 Begin
   HostsPath := HostsCandidate;
   If LoadHostsFrom(HostsPath) Then Exit;
+  If LoadHostsFrom('C:\MPTN\ETC\HOSTS') Then Begin HostsPath := 'C:\MPTN\ETC\HOSTS'; Exit; End;
+  If LoadHostsFrom('D:\MPTN\ETC\HOSTS') Then Begin HostsPath := 'D:\MPTN\ETC\HOSTS'; Exit; End;
   If LoadHostsFrom('C:\HOSTS') Then Begin HostsPath := 'C:\HOSTS'; Exit; End;
   If LoadHostsFrom('D:\HOSTS') Then Begin HostsPath := 'D:\HOSTS'; Exit; End;
   ONH := 0;
+End;
+
+{ cree les repertoires de Path (C:\MPTN\ETC pour C:\MPTN\ETC\HOSTS) }
+Procedure MkDirsOf(Path : String);
+Var K : LongInt;
+Begin
+  For K := 4 To Length(Path) Do
+    If Path[K] = '\' Then Dummy := DosCreateDir(Z(Copy(Path, 1, K - 1)), 0);
 End;
 
 { ecrit les entrees NH dans Path ; faux : impossible }
 Function SaveHostsTo(Path : String) : Boolean;
 Var K : LongInt;
 Begin
+  MkDirsOf(Path);
   CfgOutN := 0;
   OutLine('# HOSTS d''OS2-Zero : noms locaux, lus par TCPIP32.DLL avant le DNS');
   OutLine('# (ecrit par Configuration TCP/IP, TCPCFG.EXE) ; format : adresse nom');
@@ -1875,9 +1890,9 @@ Begin
   If HostsCh Then
   Begin
     HostsOk := SaveHostsTo(HostsPath);
-    If (Not HostsOk) And (HostsPath <> 'D:\HOSTS') Then
+    If (Not HostsOk) And (HostsPath <> 'D:\MPTN\ETC\HOSTS') Then
     Begin
-      HostsPath := 'D:\HOSTS';
+      HostsPath := 'D:\MPTN\ETC\HOSTS';
       HostsOk := SaveHostsTo(HostsPath);
     End;
   End;

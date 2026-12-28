@@ -11212,3 +11212,43 @@ Noyau : un programme CGI (bloc d'environnement avec
 GATEWAY_INTERFACE=) ne recoit plus les variables HTTP_* ni les
 variables CGI de l'environnement du systeme (un SET HTTP_COOKIE tape
 dans la session du Serveur Web arrivait dans toutes les pages).
+
+North Commander : lignes de plus de 255 caracteres (corrige, demande 326)
+-------------------------------------------------------------------------
+
+Corrige : l'editeur interne de North Commander (F4) coupait chaque
+ligne a 255 caracteres ; un fichier enregistre (F2) perdait la fin de
+ses lignes longues (le Web.config de boso perdait le guillemet fermant
+de sa ligne DBConnection, et le site ne s'ouvrait plus). Une ligne de
+plus de 200 caracteres est maintenant gardee en segments qui se
+suivent, marques par le signe >> en fin de segment, et reecrite entiere
+a l'enregistrement. La fin de ligne du fichier (CR LF ou LF) et
+l'absence de retour a la ligne final sont gardees. Les tabulations
+sont toujours remplacees par des espaces.
+
+Vitrine Studio : Enregistrer tout ne reecrit plus un document ouvert en
+lecture seule (ligne de plus de 250 caracteres). BOSODB.CMD sans
+parametre : D:\SOURCE\boso, sinon C:\SOURCE\boso. La chaine de boso
+server=localhost;database=boso ouvre boso.mdf dans App_Data sans alias.
+
+Fichier HOSTS : C:\MPTN\ETC\HOSTS (nouveau, demande 327)
+--------------------------------------------------------
+
+OS2-Zero a maintenant un fichier HOSTS a sa place d'OS/2 Warp,
+C:\MPTN\ETC\HOSTS, avec au moins la ligne
+
+127.0.0.1       localhost
+
+L'installation et l'Outil de migration creent C:\MPTN\ETC\HOSTS et
+ecrivent SET ETC=C:\MPTN\ETC dans CONFIG.SYS (un HOSTS deja present est
+garde). Sur le CD-ROM en direct, dont les repertoires sont en lecture
+seule, CONFIG.SYS a SET ETC=D:\MPTN\ETC (disque virtuel) et le fichier y
+est cree au premier usage du reseau.
+
+TCPIP32.DLL cherche %ETC%\HOSTS, puis C:\MPTN\ETC\HOSTS,
+D:\MPTN\ETC\HOSTS, et les anciens C:\HOSTS et D:\HOSTS ; s'il n'y en a
+aucun, il cree le fichier par defaut. Le fichier passe avant les noms
+connus d'avance (localhost et le nom de l'ordinateur ne sont plus que
+des valeurs de repli) et avant le DNS ; il est relu a chaque recherche.
+Configuration TCP/IP (page Noms d'hotes) lit et enregistre ce meme
+fichier ; Bash (getent hosts) suit la variable ETC.

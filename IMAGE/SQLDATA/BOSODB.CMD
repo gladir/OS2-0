@@ -3,7 +3,8 @@ REM BOSODB.CMD - base de demonstration du site ASP.NET boso (demande 326)
 REM
 REM   BOSODB [racine du depot boso] [/NOUVEAU]
 REM
-REM Racine par defaut : D:\SOURCE\boso (le site est dans Sources\).
+REM Racine par defaut : D:\SOURCE\boso, sinon C:\SOURCE\boso (le site est
+REM dans Sources\).
 REM 1. cree Sources\App_Data\boso.mdf par SQLCMD --createmdf, sauf s'il
 REM    existe deja (/NOUVEAU le recree) ;
 REM 2. y execute Script\boso.sql du depot boso (Windows-1252 : -f i:1252),
@@ -12,8 +13,14 @@ REM 3. ecrit l'alias mssql.gladir.com/boso dans SQLALIAS.INI (a la racine
 REM    du lecteur de la base) : la chaine de connexion de Web.config,
 REM    server=mssql.gladir.com;database=boso, ouvre alors ce fichier.
 SET BOSO=%1
-IF "%1"=="" SET BOSO=D:\SOURCE\boso
-IF "%1"=="/NOUVEAU" SET BOSO=D:\SOURCE\boso
+IF "%1"=="" GOTO DEFAUT
+IF "%1"=="/NOUVEAU" GOTO DEFAUT
+GOTO VERIFIER
+:DEFAUT
+SET BOSO=D:\SOURCE\boso
+IF EXIST D:\SOURCE\boso\Script\boso.sql GOTO VERIFIER
+IF EXIST C:\SOURCE\boso\Script\boso.sql SET BOSO=C:\SOURCE\boso
+:VERIFIER
 IF NOT EXIST %BOSO%\Script\boso.sql GOTO SANSSCRIPT
 IF NOT EXIST %BOSO%\Sources\App_Data MD %BOSO%\Sources\App_Data
 IF "%1"=="/NOUVEAU" GOTO NOUVEAU

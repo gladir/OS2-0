@@ -16,6 +16,7 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [North Commander (APPS/NC.PAS) : gestionnaire de fichiers à deux panneaux](#north-commander-appsncpas--gestionnaire-de-fichiers-à-deux-panneaux)
 - [North Commander : associations des extensions (nouveau)](#north-commander--associations-des-extensions-nouveau)
 - [North Commander : mode texte (plein écran, SSH) (nouveau, demande 156)](#north-commander--mode-texte-plein-écran-ssh-nouveau-demande-156)
+- [North Commander : éditeur interne, lignes de plus de 255 caractères (corrigé, demande 326)](#north-commander--éditeur-interne-lignes-de-plus-de-255-caractères-corrigé-demande-326)
 - [Grep pour OS2Zero (APPS/ZGREP.PAS)](#grep-pour-os2zero-appszgreppas)
 - [Éditeur Hex (APPS/HEXEDIT.PAS)](#éditeur-hex-appshexeditpas)
 - [Archive compressé (APPS/ARCHIVE.PAS)](#archive-compressé-appsarchivepas)
@@ -270,6 +271,8 @@ La cinquième destination de l'étape 1, <b>Clé USB (OS/2-0 amorçable)</b>, é
 	<li>Ces essais ont fait adapter le source à OS2PC : une chaîne construite par <code>S[0] := Chr(N)</code> et <code>Move</code> doit aussi se terminer par un octet nul ; une constante faite de deux chaînes jointes par <code>+</code> ne garde que la première ; la vérification de la chaîne de certificats est écrite avec une boucle <code>While</code>.</li>
 </ul>
 
+<b>Nouveau (demande 327) : fichier HOSTS.</b> Le disque construit (système ou Serveur Web) reçoit <code>C:\MPTN\ETC\HOSTS</code> (ligne <code>127.0.0.1 localhost</code>) et son CONFIG.SYS la ligne <code>SET ETC=C:\MPTN\ETC</code>, comme OS/2 Warp ; un dossier <code>MPTN</code> du système d'origine est copié tel quel à la place. Essai : image construite par MIGTOOLS compilé pour Linux (<code>/CONTENT:SYSTEM /FORMAT:RAW</code>), démarrée dans QEMU : le fichier est là et <code>PING localhost</code> répond. Voir [Réseau](Réseau#fichier-hosts--cmptnetchosts-nouveau-demande-327).
+
 ## North Commander (APPS/NC.PAS) : gestionnaire de fichiers à deux panneaux
 
 
@@ -471,6 +474,21 @@ Essai (QEMU) : dossier <code>C:\LINUX</code> (commandes BINLINUX de DEV-COOLS), 
 Essai (QEMU) : dossier <code>C:\MACTEST</code>, Entrée sur BONJOURX (x86-64) puis sur BONJOURA (arm64).
 
 <b>Corrigé (demande 257) : un fichier .ASM s'ouvre dans Assembler Developer.</b> Dans les associations intégrées, .ASM figurait sur la ligne de Pascal Developer, avant celle d'Assembler Developer : Entrée ou un double-clic sur un source 8086 / 80386 (MASM, ML) ouvrait Pascal Developer. Assembler Developer passe maintenant en premier pour .ASM ; Pascal Developer reste le second choix s'il est absent. Un NC.EXT déjà écrit qui associe <code>asm:</code> à PASDEV garde la priorité : il suffit d'y retirer la ligne (Commandes → Éditer le fichier des extensions). Essayé dans OS2-Zero (QEMU) : <code>NC /GUI</code> dans C:\ASMT, Entrée sur ESSAI.ASM ouvre Assembler Developer (Intel 8086 (MS-DOS)).
+
+## North Commander : éditeur interne, lignes de plus de 255 caractères (corrigé, demande 326)
+
+<b>Corrigé (demande 326).</b> L'éditeur interne de North Commander (F4, fenêtre bleue « Insertion ») coupait chaque ligne à 255 caractères, la taille d'une chaîne Pascal. Un fichier qui avait une ligne plus longue perdait sa fin à l'enregistrement (F2), sans avertissement. C'est ce qui a abîmé le <code>Web.config</code> de boso : sa ligne 6 (<code>&lt;add key="DBConnection" value="..."/&gt;</code>) fait 273 caractères ; après une modification dans North Commander, le guillemet fermant avait disparu et le site répondait « Fichier de configuration incorrect : '=' attendu après l'attribut... ».
+<ul>
+	<li>Une ligne de plus de 200 caractères est maintenant gardée en <b>segments</b> qui se suivent dans l'éditeur ; un segment qui continue sur le suivant se termine par le signe <b>»</b>. À l'enregistrement, les segments d'une même ligne sont réécrits bout à bout, sans retour à la ligne entre eux : la ligne d'origine revient entière.</li>
+	<li>La frappe, Retour arrière, Suppr, Entrée, Ctrl+Y et F8 suivent les segments : un caractère tapé dans un segment plein en crée un nouveau ; Retour arrière au début d'un segment efface le dernier caractère du segment précédent ; Ctrl+Y et F8 suppriment la ligne entière, tous ses segments.</li>
+	<li>La fin de ligne du fichier est gardée (CR LF ou LF seul, d'après la première ligne), et un fichier sans retour à la ligne final reste sans.</li>
+	<li>Limite connue : les tabulations sont toujours remplacées par des espaces (colonnes de 8) à la lecture.</li>
+	<li>Le message de troncature ne s'affiche plus que si le fichier dépasse le nombre de lignes de l'éditeur (16 000).</li>
+</ul>
+
+<img width="640" height="480" alt="North Commander : éditeur interne sur le Web.config de boso, ligne longue gardée en segments marqués par »" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_EDITEUR_LIGNES_LONGUES.png" />
+
+Essai (QEMU, CD en direct, disque HPFS en D:) : le <code>Web.config</code> de boso (94 lignes, la plus longue de 308 caractères avec les tabulations développées) ouvert par F4 : 107 segments, aucun message de troncature ; ligne 4 : Fin, Z tapé à la colonne 202, Retour arrière ; ligne suivante : Retour arrière au début du segment, puis le caractère retapé ; F2. Le fichier enregistré, relu par <code>TYPE</code> sur le port série, est identique à l'original ligne pour ligne (94 sur 94, tabulations développées). Avec ce <code>Web.config</code> (<code>server=localhost</code>), Démarrer de Vitrine Studio ouvre la page d'accueil de boso dans le Navigateur Web.
 
 ## Grep pour OS2Zero (APPS/ZGREP.PAS)
 

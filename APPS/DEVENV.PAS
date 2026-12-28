@@ -12688,8 +12688,11 @@ Var K : LongInt; Model : Boolean;
 Begin
   SaveAll := True;
   Model := False;
+  { un document en lecture seule (ligne de plus de 250 caracteres, comme
+    celles d'un Web.config, ou caractere hors page 850) n'est jamais
+    reecrit : ses lignes ont ete coupees a la lecture (demande 326) }
   For K := 0 To MAXDOC - 1 Do
-    If Wins[K].Used And (Wins[K].Kind = WK_EDIT) And Wins[K].Modified Then
+    If Wins[K].Used And (Wins[K].Kind = WK_EDIT) And Wins[K].Modified And Not Wins[K].ReadOnly Then
     Begin
       If Wins[K].FileName = '' Then Continue;
       If Not SaveFile(K, Wins[K].FileName) Then
