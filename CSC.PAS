@@ -7135,7 +7135,14 @@ Begin
             S := TypeSize(M^.Ty);
             A := TypeAlign(M^.Ty);
             If M^.Flags And MF_STATIC <> 0 Then
-              M^.Ofs := BssAlloc(S, A)
+            Begin
+              { champ statique du type lui-meme (Unit.Empty dans la
+                structure Unit) : sa taille n'est connue qu'a la
+                fin de la boucle ; alloue apres (demande 326 : 8 octets
+                reserves pour une Unit de 16 ecrasaient les statiques
+                voisins, HttpRuntime.AppDomainAppPath de Zero ASP.NET) }
+              If M^.Ty <> T Then M^.Ofs := BssAlloc(S, A);
+            End
             Else
             Begin
               If A > MaxA Then MaxA := A;
@@ -7152,6 +7159,13 @@ Begin
           Ofs := (Ofs + MaxA - 1) And Not (MaxA - 1);
           P^.Size := Ofs;
           P^.Align := MaxA;
+          M := P^.Mem;
+          While M <> Nil Do
+          Begin
+            If (M^.Kind = MK_FIELD) And (M^.Ty = T) And (M^.Flags And MF_STATIC <> 0) Then
+              M^.Ofs := BssAlloc(P^.Size, P^.Align);
+            M := M^.Next;
+          End;
         End
         Else
         Begin
@@ -20069,7 +20083,7 @@ End;
 { en morceaux de 240 caracteres au plus (lignes separees par #10).     }
 
 Const
-  ZLIB_COUNT = 1356;
+  ZLIB_COUNT = 1352;
   ZLIB_LINES : Array[1..ZLIB_COUNT] Of String[240] = (
     #10#10#10#10#10#10'namespace System'#10'{'#10'public class Object'#10'{'#10'public Object() { }'#10'public virtual string ToString() { return GetType().FullName; }'#10'public virtual bool Equals(object obj) { return __Rt.AddrOf(this) == __Rt.AddrOf(obj); }'#10,
     'public virtual int GetHashCode() { return __Rt.AddrOf(this) >> 3; }'#10'public Type GetType() { return __Rt.TypeFromTI(__Rt.TIOf(this)); }'#10'public static bool ReferenceEquals(object a, object b) { return __Rt.AddrOf(a) == __Rt.AddrOf(b); }'#10,
@@ -20172,8 +20186,9 @@ Const
     'ulong r = UDivMod8(a < 0 ? (ulong)(-a) : (ulong)a, b < 0 ? (ulong)(-b) : (ulong)b, true);'#10'return a < 0 ? -(long)r : (long)r;'#10'}'#10'internal static string[] GetArgs()'#10'{'#10'if (_args == null) _args = __Os.ParseArgs(false);'#10'return _args;'#10'}'#10#10#10,
     'internal static void Unhandled(Exception e)'#10'{'#10'Console.Flush();'#10'string m = e == null ? "" : e.Message;'#10'__Os.WriteErr("Exception non g\u00e9r\u00e9e : " + (e == null ? "System.Exception" : e.GetType().FullName) + " : " + m);'#10'__Os.Exit(1);'#10'}'#10,
     'internal static void Throw(Exception e)'#10'{'#10'if (AddrOf(e) == 0) e = new NullReferenceException();'#10'if (e._addr == 0) e._addr = RetAddr();'#10'ThrowRaw(e);'#10'}'#10'internal static void Rethrow(object e) { ThrowRaw(e); }'#10,
-    'internal static void ThrowNull() { Throw(new NullReferenceException()); }'#10'internal static void ThrowIndex() { Throw(new IndexOutOfRangeException()); }'#10'internal static void ThrowDivZero() { Throw(new DivideByZeroException()); }'#10,
-    'internal static void ThrowOverflow() { Throw(new OverflowException()); }'#10'internal static void ThrowCast() { Throw(new InvalidCastException()); }'#10,
+    'internal static void ThrowNull() { Exception e = new NullReferenceException(); e._addr = RetAddr(); Throw(e); }'#10'internal static void ThrowIndex() { Exception e = new IndexOutOfRangeException(); e._addr = RetAddr(); Throw(e); }'#10,
+    'internal static void ThrowDivZero() { Exception e = new DivideByZeroException(); e._addr = RetAddr(); Throw(e); }'#10'internal static void ThrowOverflow() { Exception e = new OverflowException(); e._addr = RetAddr(); Throw(e); }'#10,
+    'internal static void ThrowCast() { Exception e = new InvalidCastException(); e._addr = RetAddr(); Throw(e); }'#10,
     'internal static void ThrowSwitch() { Throw(new InvalidOperationException("Aucune branche de l''expression switch ne correspond \u00e0 la valeur.")); }'#10#10#10'internal static bool IsInst(object o, int ti)'#10'{'#10'if (AddrOf(o) == 0) return false;'#10,
     'int t = TIOf(o);'#10'if (t == ti) return true;'#10'if ((Peek(ti + 12) & 4) != 0)'#10'{'#10'for (; t != 0; t = Peek(t))'#10'{'#10'int m = Peek(t + 16);'#10'if (m != 0)'#10'for (; Peek(m) != 0; m += 8) if (Peek(m) == ti) return true;'#10'}'#10'return false;'#10'}'#10,
     'for (t = Peek(t); t != 0; t = Peek(t)) if (t == ti) return true;'#10#10'int f = Peek(TIOf(o) + 12);'#10'if ((f & 2) != 0 && (Peek(ti + 12) & 2) != 0 && Peek(ti + 40) == Peek(TIOf(o) + 40))'#10'{'#10'int e1 = Peek(TIOf(o) + 20), e2 = Peek(ti + 20);'#10,
@@ -20646,27 +20661,27 @@ Const
     'return (int)r;'#10'}'#10'public static int ToInt32(float value) { return ToInt32((double)value); }'#10'public static int ToInt32(long value) { if (value > int.MaxValue || value < int.MinValue) throw new OverflowException(); return (int)value; }'#10,
     'public static int ToInt32(int value) { return value; }'#10'public static int ToInt32(bool value) { return value ? 1 : 0; }'#10'public static int ToInt32(char value) { return value; }'#10'public static int ToInt32(object value)'#10'{'#10,
     'if (value == null) return 0;'#10'if (value is int) return (int)value;'#10'if (value is string) return int.Parse((string)value);'#10'if (value is double) return ToInt32((double)value);'#10'if (value is long) return ToInt32((long)value);'#10,
-    'if (value is bool) return (bool)value ? 1 : 0;'#10'if (value is char) return (char)value;'#10'throw new InvalidCastException();'#10'}'#10'public static long ToInt64(string value) { return value == null ? 0 : long.Parse(value); }'#10,
-    'public static long ToInt64(double value) { return (long)Math.Round(value); }'#10'public static long ToInt64(int value) { return value; }'#10'public static short ToInt16(string value) { return value == null ? (short)0 : short.Parse(value); }'#10,
-    'public static byte ToByte(string value) { return value == null ? (byte)0 : byte.Parse(value); }'#10'public static byte ToByte(int value) { if (value < 0 || value > 255) throw new OverflowException(); return (byte)value; }'#10,
-    'public static uint ToUInt32(string value) { return value == null ? 0 : uint.Parse(value); }'#10'public static double ToDouble(string value) { return value == null ? 0 : double.Parse(value); }'#10,
-    'public static double ToDouble(int value) { return value; }'#10'public static double ToDouble(long value) { return value; }'#10'public static double ToDouble(float value) { return value; }'#10'public static double ToDouble(object value)'#10'{'#10,
-    'if (value == null) return 0;'#10'if (value is double) return (double)value;'#10'if (value is int) return (int)value;'#10'if (value is string) return double.Parse((string)value);'#10'if (value is long) return (long)value;'#10,
-    'if (value is float) return (float)value;'#10'throw new InvalidCastException();'#10'}'#10'public static float ToSingle(string value) { return value == null ? 0 : float.Parse(value); }'#10,
-    'public static double ToDecimal(string value) { return value == null ? 0 : double.Parse(value); }'#10'public static double ToDecimal(double value) { return value; }'#10'public static double ToDecimal(int value) { return value; }'#10,
-    'public static bool ToBoolean(string value) { return value != null && bool.Parse(value); }'#10'public static bool ToBoolean(int value) { return value != 0; }'#10'public static bool ToBoolean(double value) { return value != 0; }'#10,
-    'public static char ToChar(int value) { return (char)value; }'#10'public static char ToChar(string value) { return char.Parse(value); }'#10'public static string ToString(int value) { return value.ToString(); }'#10,
-    'public static string ToString(long value) { return value.ToString(); }'#10'public static string ToString(double value) { return value.ToString(); }'#10'public static string ToString(bool value) { return value.ToString(); }'#10,
-    'public static string ToString(char value) { return value.ToString(); }'#10'public static string ToString(object value) { return __Rt.ToStr(value); }'#10,
-    'public static string ToString(int value, int toBase) { return ToString((long)value & 0xFFFFFFFFL, toBase, value < 0 && toBase == 10); }'#10'public static string ToString(long value, int toBase) { return ToString(value, toBase, false); }'#10,
-    'static string ToString(long value, int toBase, bool neg10)'#10'{'#10'if (toBase == 10) return neg10 ? ((int)value).ToString() : value.ToString();'#10'if (value == 0) return "0";'#10'ulong v = (ulong)value;'#10'string d = "0123456789abcdef";'#10,
-    'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'while (v != 0) { sb.Insert(0, d[(int)(v % (ulong)toBase)]); v = v / (ulong)toBase; }'#10'return sb.ToString();'#10'}'#10'public static string ToBase64String(byte[] inArray)'#10'{'#10,
-    'string t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'int i = 0, n = inArray.Length;'#10'while (i + 2 < n)'#10'{'#10,
-    'int v = (inArray[i] << 16) | (inArray[i + 1] << 8) | inArray[i + 2];'#10'sb.Append(t[(v >> 18) & 63]); sb.Append(t[(v >> 12) & 63]); sb.Append(t[(v >> 6) & 63]); sb.Append(t[v & 63]);'#10'i += 3;'#10'}'#10'if (i < n)'#10'{'#10'int v = inArray[i] << 16;'#10,
-    'if (i + 1 < n) v |= inArray[i + 1] << 8;'#10'sb.Append(t[(v >> 18) & 63]); sb.Append(t[(v >> 12) & 63]);'#10'sb.Append(i + 1 < n ? t[(v >> 6) & 63] : ''='');'#10'sb.Append(''='');'#10'}'#10'return sb.ToString();'#10'}'#10'public static byte[] FromBase64String(string s)'#10'{'#10,
-    'string t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";'#10'System.Collections.Generic.List<byte> r = new System.Collections.Generic.List<byte>();'#10'int acc = 0, bits = 0;'#10'for (int i = 0; i < s.Length; i++)'#10'{'#10,
-    'int v = t.IndexOf(s[i]);'#10'if (v < 0) continue;'#10'acc = (acc << 6) | v;'#10'bits += 6;'#10'if (bits >= 8) { bits -= 8; r.Add((byte)((acc >> bits) & 255)); }'#10'}'#10'return r.ToArray();'#10'}'#10'}'#10#10'public static class BitConverter'#10'{'#10,
-    'public const bool IsLittleEndian = true;'#10'public static byte[] GetBytes(int value) { byte[] b = new byte[4]; for (int i = 0; i < 4; i++) b[i] = (byte)(value >> (8 * i)); return b; }'#10,
+    'if (value is bool) return (bool)value ? 1 : 0;'#10'if (value is char) return (char)value;'#10'Enum en = value as Enum; if (en != null) return (int)en.Raw();'#10'throw new InvalidCastException();'#10'}'#10,
+    'public static long ToInt64(string value) { return value == null ? 0 : long.Parse(value); }'#10'public static long ToInt64(double value) { return (long)Math.Round(value); }'#10'public static long ToInt64(int value) { return value; }'#10,
+    'public static short ToInt16(string value) { return value == null ? (short)0 : short.Parse(value); }'#10'public static byte ToByte(string value) { return value == null ? (byte)0 : byte.Parse(value); }'#10,
+    'public static byte ToByte(int value) { if (value < 0 || value > 255) throw new OverflowException(); return (byte)value; }'#10'public static uint ToUInt32(string value) { return value == null ? 0 : uint.Parse(value); }'#10,
+    'public static double ToDouble(string value) { return value == null ? 0 : double.Parse(value); }'#10'public static double ToDouble(int value) { return value; }'#10'public static double ToDouble(long value) { return value; }'#10,
+    'public static double ToDouble(float value) { return value; }'#10'public static double ToDouble(object value)'#10'{'#10'if (value == null) return 0;'#10'if (value is double) return (double)value;'#10'if (value is int) return (int)value;'#10,
+    'if (value is string) return double.Parse((string)value);'#10'if (value is long) return (long)value;'#10'if (value is float) return (float)value;'#10'throw new InvalidCastException();'#10'}'#10,
+    'public static float ToSingle(string value) { return value == null ? 0 : float.Parse(value); }'#10'public static double ToDecimal(string value) { return value == null ? 0 : double.Parse(value); }'#10,
+    'public static double ToDecimal(double value) { return value; }'#10'public static double ToDecimal(int value) { return value; }'#10'public static bool ToBoolean(string value) { return value != null && bool.Parse(value); }'#10,
+    'public static bool ToBoolean(int value) { return value != 0; }'#10'public static bool ToBoolean(double value) { return value != 0; }'#10'public static char ToChar(int value) { return (char)value; }'#10,
+    'public static char ToChar(string value) { return char.Parse(value); }'#10'public static string ToString(int value) { return value.ToString(); }'#10'public static string ToString(long value) { return value.ToString(); }'#10,
+    'public static string ToString(double value) { return value.ToString(); }'#10'public static string ToString(bool value) { return value.ToString(); }'#10'public static string ToString(char value) { return value.ToString(); }'#10,
+    'public static string ToString(object value) { return __Rt.ToStr(value); }'#10'public static string ToString(int value, int toBase) { return ToString((long)value & 0xFFFFFFFFL, toBase, value < 0 && toBase == 10); }'#10,
+    'public static string ToString(long value, int toBase) { return ToString(value, toBase, false); }'#10'static string ToString(long value, int toBase, bool neg10)'#10'{'#10'if (toBase == 10) return neg10 ? ((int)value).ToString() : value.ToString();'#10,
+    'if (value == 0) return "0";'#10'ulong v = (ulong)value;'#10'string d = "0123456789abcdef";'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'while (v != 0) { sb.Insert(0, d[(int)(v % (ulong)toBase)]); v = v / (ulong)toBase; }'#10,
+    'return sb.ToString();'#10'}'#10'public static string ToBase64String(byte[] inArray)'#10'{'#10'string t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10,
+    'int i = 0, n = inArray.Length;'#10'while (i + 2 < n)'#10'{'#10'int v = (inArray[i] << 16) | (inArray[i + 1] << 8) | inArray[i + 2];'#10'sb.Append(t[(v >> 18) & 63]); sb.Append(t[(v >> 12) & 63]); sb.Append(t[(v >> 6) & 63]); sb.Append(t[v & 63]);'#10'i += 3;'#10,
+    '}'#10'if (i < n)'#10'{'#10'int v = inArray[i] << 16;'#10'if (i + 1 < n) v |= inArray[i + 1] << 8;'#10'sb.Append(t[(v >> 18) & 63]); sb.Append(t[(v >> 12) & 63]);'#10'sb.Append(i + 1 < n ? t[(v >> 6) & 63] : ''='');'#10'sb.Append(''='');'#10'}'#10'return sb.ToString();'#10'}'#10,
+    'public static byte[] FromBase64String(string s)'#10'{'#10'string t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";'#10'System.Collections.Generic.List<byte> r = new System.Collections.Generic.List<byte>();'#10'int acc = 0, bits = 0;'#10,
+    'for (int i = 0; i < s.Length; i++)'#10'{'#10'int v = t.IndexOf(s[i]);'#10'if (v < 0) continue;'#10'acc = (acc << 6) | v;'#10'bits += 6;'#10'if (bits >= 8) { bits -= 8; r.Add((byte)((acc >> bits) & 255)); }'#10'}'#10'return r.ToArray();'#10'}'#10'}'#10#10,
+    'public static class BitConverter'#10'{'#10'public const bool IsLittleEndian = true;'#10'public static byte[] GetBytes(int value) { byte[] b = new byte[4]; for (int i = 0; i < 4; i++) b[i] = (byte)(value >> (8 * i)); return b; }'#10,
     'public static byte[] GetBytes(short value) { byte[] b = new byte[2]; b[0] = (byte)value; b[1] = (byte)(value >> 8); return b; }'#10,
     'public static byte[] GetBytes(long value) { byte[] b = new byte[8]; for (int i = 0; i < 8; i++) b[i] = (byte)(value >> (8 * i)); return b; }'#10'public static byte[] GetBytes(double value) { return GetBytes(__Rt.DoubleBits(value)); }'#10,
     'public static byte[] GetBytes(bool value) { byte[] b = new byte[1]; b[0] = value ? (byte)1 : (byte)0; return b; }'#10,
@@ -20739,12 +20754,10 @@ Const
     'internal sealed class __ConsoleReader : TextReader'#10'{'#10'public override int Read() { return Console.Read(); }'#10'public override string ReadLine() { return Console.ReadLine(); }'#10'public override int Peek() { return -1; }'#10'}'#10'}'#10#10,
     'namespace System.Text'#10'{'#10'public class Encoding'#10'{'#10'int _cp;'#10'internal Encoding(int cp) { _cp = cp; }'#10'public static Encoding Default { get { return new Encoding(850); } }'#10'public static Encoding ASCII { get { return new Encoding(20127); } }'#10,
     'public static Encoding UTF8 { get { return new Encoding(65001); } }'#10'public static Encoding Unicode { get { return new Encoding(1200); } }'#10'public static Encoding Latin1 { get { return new Encoding(28591); } }'#10,
-    'public static Encoding GetEncoding(int codepage) { return new Encoding(codepage); }'#10,
-    'public static Encoding GetEncoding(string name)'#10'{'#10'string n = name == null ? "" : name.ToLower().Replace("_", "-");'#10'if (n == "utf-8" || n == "utf8") return new Encoding(65001);'#10,
-    'if (n == "iso-8859-1" || n == "latin1" || n == "windows-1252" || n == "cp1252") return new Encoding(28591);'#10'if (n == "us-ascii" || n == "ascii") return new Encoding(20127);'#10'if (n == "utf-16" || n == "unicode") return new Encoding(1200);'#10,
-    'if (n == "ibm850" || n == "cp850") return new Encoding(850);'#10'throw new ArgumentException("Encodage non pris en charge : ''" + name + "''.");'#10'}'#10,
-    'public int CodePage { get { return _cp; } }'#10,
-    'public string WebName { get { return _cp == 65001 ? "utf-8" : (_cp == 850 ? "ibm850" : (_cp == 1200 ? "utf-16" : "us-ascii")); } }'#10'public byte[] GetBytes(string s)'#10'{'#10,
+    'public static Encoding GetEncoding(int codepage) { return new Encoding(codepage); }'#10'public static Encoding GetEncoding(string name)'#10'{'#10'string n = name == null ? "" : name.ToLower().Replace("_", "-");'#10,
+    'if (n == "utf-8" || n == "utf8") return new Encoding(65001);'#10'if (n == "iso-8859-1" || n == "latin1" || n == "windows-1252" || n == "cp1252") return new Encoding(28591);'#10'if (n == "us-ascii" || n == "ascii") return new Encoding(20127);'#10,
+    'if (n == "utf-16" || n == "unicode") return new Encoding(1200);'#10'if (n == "ibm850" || n == "cp850") return new Encoding(850);'#10'throw new ArgumentException("Encodage non pris en charge : ''" + name + "''.");'#10'}'#10,
+    'public int CodePage { get { return _cp; } }'#10'public string WebName { get { return _cp == 65001 ? "utf-8" : (_cp == 850 ? "ibm850" : (_cp == 1200 ? "utf-16" : "us-ascii")); } }'#10'public byte[] GetBytes(string s)'#10'{'#10,
     'System.Collections.Generic.List<byte> r = new System.Collections.Generic.List<byte>();'#10'for (int i = 0; i < s.Length; i++)'#10'{'#10'int c = s[i];'#10'if (_cp == 65001)'#10'{'#10'if (c < 0x80) r.Add((byte)c);'#10,
     'else if (c < 0x800) { r.Add((byte)(0xC0 | (c >> 6))); r.Add((byte)(0x80 | (c & 63))); }'#10'else { r.Add((byte)(0xE0 | (c >> 12))); r.Add((byte)(0x80 | ((c >> 6) & 63))); r.Add((byte)(0x80 | (c & 63))); }'#10'}'#10,
     'else if (_cp == 1200) { r.Add((byte)c); r.Add((byte)(c >> 8)); }'#10'else if (_cp == 28591) r.Add(c < 256 ? (byte)c : (byte)''?'');'#10'else if (_cp == 20127) r.Add(c < 128 ? (byte)c : (byte)''?'');'#10'else r.Add((byte)Console.ToCp850((char)c));'#10'}'#10,
@@ -20754,15 +20767,13 @@ Const
     'if (_cp == 850) sb.Append(Console.FromCp850(c));'#10'else sb.Append((char)c);'#10'i++;'#10'}'#10'return sb.ToString();'#10'}'#10'public int GetByteCount(string s) { return GetBytes(s).Length; }'#10'}'#10'}'#10#10#10#10#10'namespace System.Collections'#10'{'#10'public interface IEnumerator'#10'{'#10,
     'bool MoveNext();'#10'object Current { get; }'#10'void Reset();'#10'}'#10'public interface IEnumerable { IEnumerator GetEnumerator(); }'#10'public interface ICollection : IEnumerable { int Count { get; } }'#10'public interface IList : ICollection { }'#10,
     'public interface IComparer { int Compare(object x, object y); }'#10'public interface IEqualityComparer { bool Equals(object x, object y); int GetHashCode(object obj); }'#10,
-    'public class ArrayList : System.Collections.Generic.List<object>, IList { public ArrayList() { } public ArrayList(int capacity) { } }'#10,
-    #10,
-    'public class Hashtable : System.Collections.Generic.Dictionary<object, object>'#10'{'#10'public Hashtable() { }'#10'public Hashtable(int capacity) { }'#10,
-    'public new object this[object key] { get { object v; return TryGetValue(key, out v) ? v : null; } set { if (ContainsKey(key)) Remove(key); Add(key, value); } }'#10'public bool Contains(object key) { return ContainsKey(key); }'#10,
-    'public new System.Collections.Generic.IEnumerator<DictionaryEntry> GetEnumerator()'#10'{'#10'System.Collections.Generic.List<DictionaryEntry> l = new System.Collections.Generic.List<DictionaryEntry>();'#10,
+    'public class ArrayList : System.Collections.Generic.List<object>, IList { public ArrayList() { } public ArrayList(int capacity) { } }'#10#10'public class Hashtable : System.Collections.Generic.Dictionary<object, object>'#10'{'#10'public Hashtable() { }'#10,
+    'public Hashtable(int capacity) { }'#10'public new object this[object key] { get { object v; return TryGetValue(key, out v) ? v : null; } set { if (ContainsKey(key)) Remove(key); Add(key, value); } }'#10,
+    'public bool Contains(object key) { return ContainsKey(key); }'#10'public new System.Collections.Generic.IEnumerator<DictionaryEntry> GetEnumerator()'#10'{'#10,
+    'System.Collections.Generic.List<DictionaryEntry> l = new System.Collections.Generic.List<DictionaryEntry>();'#10,
     'foreach (System.Collections.Generic.KeyValuePair<object, object> p in (System.Collections.Generic.Dictionary<object, object>)this) l.Add(new DictionaryEntry(p.Key, p.Value));'#10'return l.GetEnumerator();'#10'}'#10'}'#10'public struct DictionaryEntry'#10'{'#10,
-    'object _k, _v;'#10'public DictionaryEntry(object key, object value) { _k = key; _v = value; }'#10'public object Key { get { return _k; } set { _k = value; } }'#10'public object Value { get { return _v; } set { _v = value; } }'#10'}'#10,
-    #10'}'#10#10'namespace System.Collections.Generic'#10'{'#10,
-    'using System.Collections;'#10#10'public interface IEnumerator<T> : IDisposable, IEnumerator { new T Current { get; } }'#10'public interface IEnumerable<T> : IEnumerable { new IEnumerator<T> GetEnumerator(); }'#10,
+    'object _k, _v;'#10'public DictionaryEntry(object key, object value) { _k = key; _v = value; }'#10'public object Key { get { return _k; } set { _k = value; } }'#10'public object Value { get { return _v; } set { _v = value; } }'#10'}'#10#10'}'#10#10,
+    'namespace System.Collections.Generic'#10'{'#10'using System.Collections;'#10#10'public interface IEnumerator<T> : IDisposable, IEnumerator { new T Current { get; } }'#10'public interface IEnumerable<T> : IEnumerable { new IEnumerator<T> GetEnumerator(); }'#10,
     'public interface IReadOnlyCollection<T> : IEnumerable<T> { int Count { get; } }'#10'public interface IReadOnlyList<T> : IReadOnlyCollection<T> { T this[int index] { get; } }'#10'public interface ICollection<T> : IEnumerable<T>'#10'{'#10'int Count { get; }'#10,
     'bool IsReadOnly { get; }'#10'void Add(T item);'#10'void Clear();'#10'bool Contains(T item);'#10'void CopyTo(T[] array, int arrayIndex);'#10'bool Remove(T item);'#10'}'#10'public interface IList<T> : ICollection<T>'#10'{'#10'T this[int index] { get; set; }'#10,
     'int IndexOf(T item);'#10'void Insert(int index, T item);'#10'void RemoveAt(int index);'#10'}'#10'public interface ISet<T> : ICollection<T> { }'#10'public interface IReadOnlyDictionary<TKey, TValue> : IReadOnlyCollection<KeyValuePair<TKey, TValue>>'#10'{'#10,
@@ -21423,9 +21434,8 @@ Const
     'public static int Add(ref int location, int value) { location += value; return location; }'#10'public static int Exchange(ref int location, int value) { int o = location; location = value; return o; }'#10,
     'public static int CompareExchange(ref int location, int value, int comparand) { int o = location; if (o == comparand) location = value; return o; }'#10'}'#10'public static class Monitor'#10'{'#10'public static void Enter(object obj) { }'#10,
     'public static void Exit(object obj) { }'#10'}'#10'}'#10#10'namespace System.Threading.Tasks'#10'{'#10'public class Task'#10'{'#10'public static Task CompletedTask { get { return new Task(); } }'#10'public void Wait() { }'#10,
-    'public static Task Delay(int millisecondsDelay) { System.Threading.Thread.Sleep(millisecondsDelay); return new Task(); }'#10'public static Task Run(Action action) { action(); return new Task(); }'#10'}'#10'}'#10,
-    'namespace System.Text'#10'{'#10'public class ASCIIEncoding : Encoding { public ASCIIEncoding() : base(20127) { } }'#10,
-    'public class UTF8Encoding : Encoding { public UTF8Encoding() : base(65001) { } public UTF8Encoding(bool encoderShouldEmitUTF8Identifier) : base(65001) { } }'#10,
+    'public static Task Delay(int millisecondsDelay) { System.Threading.Thread.Sleep(millisecondsDelay); return new Task(); }'#10'public static Task Run(Action action) { action(); return new Task(); }'#10'}'#10'}'#10'namespace System.Text'#10'{'#10,
+    'public class ASCIIEncoding : Encoding { public ASCIIEncoding() : base(20127) { } }'#10'public class UTF8Encoding : Encoding { public UTF8Encoding() : base(65001) { } public UTF8Encoding(bool encoderShouldEmitUTF8Identifier) : base(65001) { } }'#10,
     'public class UnicodeEncoding : Encoding { public UnicodeEncoding() : base(1200) { } }'#10'}'#10);
 
 { ---------------- modules de la bibliotheque ---------------- }
