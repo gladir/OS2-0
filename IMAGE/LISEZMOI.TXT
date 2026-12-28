@@ -11252,3 +11252,38 @@ connus d'avance (localhost et le nom de l'ordinateur ne sont plus que
 des valeurs de repli) et avant le DNS ; il est relu a chaque recherche.
 Configuration TCP/IP (page Noms d'hotes) lit et enregistre ce meme
 fichier ; Bash (getent hosts) suit la variable ETC.
+
+Serveur DNS : DNSSRV.EXE (nouveau, demande 330)
+-----------------------------------------------
+
+Le dossier Outils reseau a un Serveur DNS (DNSSRV.EXE, APPS/DNSSRV.PAS,
+un seul fichier compile par OS2PC). Il repond aux ordinateurs du reseau
+(RFC 1034 et 1035, port 53 en UDP et en TCP, noms compresses, EDNS0) :
+
+- noms de ses zones, avec autorite (AA) : A, NS, CNAME, SOA fabrique,
+  PTR, MX, TXT, ANY, nom generique *.zone ; NXDOMAIN avec le SOA pour
+  un nom inconnu d'une zone ;
+- zone inverse in-addr.arpa fabriquee d'apres les adresses A ;
+- noms du fichier HOSTS ;
+- autres noms relayes vers les serveurs DNS amont (Parametres, sinon
+  IP_DNS, IP_DNS2 ou DHCP) avec un cache de 64 reponses ; le relais est
+  reserve au reseau local (pas de resolveur ouvert).
+
+Les zones sont dans DNSZONE.TXT du repertoire ETC (%ETC%, sinon
+C:\MPTN\ETC, sinon D:\MPTN\ETC) : lignes SERIAL, ZONE domaine et
+"nom [ttl] TYPE donnees". La fenetre (menus Fichier, Serveur, Zones,
+Affichage, Options, Aide) ajoute, modifie et supprime les
+enregistrements et les zones ; elle montre aussi les requetes recentes,
+le journal et les statistiques. Au premier lancement, une zone
+os2zero.lan d'exemple est creee a l'adresse de l'ordinateur.
+
+Le serveur n'existe que tant que le programme tourne. Pour l'avoir au
+demarrage, Options -> Demarrer avec OS/2 (ou la page Demarrage de la
+Configuration TCP/IP) ecrit dans CONFIG.SYS :
+
+RUN=C:\DNSSRV.EXE /START /MIN
+
+Sur OS2-Zero lui-meme, IP_DNS=127.0.0.1 fait passer les recherches de
+noms par le Serveur DNS. Reglages et journal : C:\DNSSRV\DNSSRV.CFG et
+DNSSRV.LOG. DNSSRV /? donne les parametres ; DNSSRV /TEST fait les
+essais (resultats sur COM1).

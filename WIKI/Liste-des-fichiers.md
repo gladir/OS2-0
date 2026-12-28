@@ -528,7 +528,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TCPCFG.PAS</b></td>
-			<td>Cette application, TCP/IP (dossier Outils réseau), est le carnet Configuration TCP/IP : adresse fixe ou DHCP, masque, passerelle et routes, nom d'hôte, domaine, DNS principal et secondaire, fichier HOSTS, pilote de la carte, serveurs lancés au démarrage (RUN=), état de l'interface ; Appliquer écrit CONFIG.SYS et met la configuration en service sans redémarrer.</td>
+			<td>Cette application, TCP/IP (dossier Outils réseau), est le carnet Configuration TCP/IP : adresse fixe ou DHCP, masque, passerelle et routes, nom d'hôte, domaine, DNS principal et secondaire, fichier HOSTS, pilote de la carte, serveurs lancés au démarrage (RUN= : Web, SSH, Bureau à distance, DNS), état de l'interface ; Appliquer écrit CONFIG.SYS et met la configuration en service sans redémarrer.</td>
 		</tr>
 		<tr>
 			<td><b>MASM.PAS</b></td>
@@ -1120,6 +1120,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/GOPHSRV.PAS</b></td>
 			<td>Serveur Gopher (dossier Outils réseau du bureau) : Gopher (RFC 1436) sur TCP 70, menus par fichier gophermap à la manière de Gophernicus et de Bucktooth ou listes automatiques, textes (page 850 envoyée en UTF-8), binaires, liens Web (URL:), recherche plein texte de type 7, Gopher+ minimal ; sélecteurs confinés au dossier publié C:\GOPHER, créé avec un site d'exemple ; fenêtre de Presentation Manager à l'arbre (aperçu du menu comme dans le Client Gopher, dossiers publiés, éditeur de gophermap, connexions, statistiques, journal, paramètres) ; démarrage avec OS2-Zero par une ligne <code>RUN=</code> de CONFIG.SYS ; le serveur s'arrête quand on ferme l'application. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/DNSSRV.PAS</b></td>
+			<td>Serveur DNS (dossier Outils réseau du bureau, demande 330) : DNS (RFC 1034, 1035) sur UDP et TCP 53, compression des noms, EDNS0 ; réponses qui font autorité pour les zones du fichier <code>DNSZONE.TXT</code> du répertoire ETC (A, NS, CNAME, SOA fabriqué, PTR, MX, TXT, nom générique), zone inverse <code>in-addr.arpa</code> fabriquée d'après les adresses, noms du fichier HOSTS ; NXDOMAIN avec SOA, NOTIMP, FORMERR, REFUSED ; relais avec cache vers les serveurs DNS amont (IP_DNS), réservé au réseau local ; fenêtre de PM (enregistrements à ajouter, modifier, supprimer ; zones ; requêtes récentes, journal, statistiques) ; le serveur n'existe que tant que le programme tourne, <code>RUN=C:\DNSSRV.EXE /START /MIN</code> dans CONFIG.SYS pour l'avoir au démarrage ; <code>/TEST</code> sur COM1. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/GITSRV.PAS</b></td>

@@ -36,7 +36,7 @@ Dans le dossier <b>Outils réseau</b>, l'icône <b>TCP/IP</b> ouvre le carnet <b
 	<li><b>Routage</b> : passerelle par défaut et table des routes en vigueur ;</li>
 	<li><b>Noms d'hôtes</b> : nom de l'ordinateur, domaine local, serveurs DNS principal et secondaire, fichier HOSTS (noms locaux lus avant le DNS : <code>%ETC%\HOSTS</code>, puis <code>C:\MPTN\ETC\HOSTS</code>, <code>D:\MPTN\ETC\HOSTS</code>, et les anciens <code>C:\HOSTS</code> et <code>D:\HOSTS</code> ; voir [Fichier HOSTS](#fichier-hosts--cmptnetchosts-nouveau-demande-327), demande 327) ;</li>
 	<li><b>Général</b> : pilote de la carte (détection automatique, E1000, PCNET, ENA, XENNET ou aucun) ;</li>
-	<li><b>Démarrage</b> : Serveur Web, Serveur SSH et Bureau à distance lancés avec OS2-Zero (lignes RUN=) ;</li>
+	<li><b>Démarrage</b> : Serveur Web, Serveur SSH, Bureau à distance et Serveur DNS lancés avec OS2-Zero (lignes RUN=) ;</li>
 	<li><b>État</b> : carte, lien, adresse, passerelle, DNS, bail DHCP (bouton Renouveler le bail), trames et octets, mis à jour chaque seconde.</li>
 </ul>
 
@@ -48,6 +48,10 @@ Essais dans QEMU : DHCP 10.0.2.15, puis adresse fixe 10.0.2.20 et un nom dans HO
 <img width="640" height="480" alt="OS2-Zero : Configuration TCP/IP, page État" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TCPCFG2.png" />
 <img width="640" height="480" alt="OS2-Zero : IPCONFIG /ALL et PING d'un nom du fichier HOSTS après le passage en adresse fixe" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TCPCFG3.png" />
 <img width="640" height="480" alt="OS2-Zero : Configuration TCP/IP, page Routage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TCPCFG6.png" />
+
+<b>Nouveau (demande 330)</b> : la page <b>Démarrage</b> a une quatrième case, <b>Serveur DNS (DNSSRV.EXE /START /MIN)</b>, grisée si <code>C:\DNSSRV.EXE</code> n'est pas installé ; Appliquer écrit ou retire la ligne <code>RUN=C:\DNSSRV.EXE /START /MIN</code> de CONFIG.SYS (la même que l'option Démarrer avec OS/2 du [Serveur DNS](Serveurs#outils-réseau--serveur-dns-appsdnssrvpas-nouveau-demande-330)). Avec le Serveur DNS en marche, <code>IP_DNS=127.0.0.1</code> (page Noms d'hôtes) fait passer les noms cherchés par OS2-Zero (HOST, PING, navigateur...) par ses zones ; il relaie les autres vers le dernier serveur DNS amont connu.
+
+<img width="640" height="480" alt="OS2-Zero : Configuration TCP/IP, page Démarrage avec la case Serveur DNS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TCPCFG_DNSSRV.png" />
 
 ## TCPIP32 : refus (RST) d'un port fermé, la carte lue pendant les attentes (corrigé)
 
