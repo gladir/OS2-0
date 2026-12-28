@@ -9200,6 +9200,9 @@ Begin
           (U = 'CHAIRGUN.EXE') Or (Pos('.CHG', U) > 0) Or (U = 'COMSOL.EXE') Or (Pos('.CSM', U) > 0) Or
           (U = 'PARAMS.TXT') Or (U = 'OPENVSP.EXE') Or (Pos('.VSP', U) > 0) Or
           (U = 'CEMGEMS.EXE') Or (Pos('.CGM', U) > 0) Or
+          { dossier Technologie : Calendrier agricole (CALAGRIC.PAS, portage
+            d'AlimBase ; ses cultures sont dans l'executable) }
+          (U = 'CALAGRIC.EXE') Or
           { dossier Developer Kit : GW-BASIC (depot GWBASIC-0) et ses
             programmes d'exemple .BAS (C:\GWBASIC) }
           (U = 'GWBASIC.EXE') Or (Copy(U, Length(U) - 3, 4) = '.BAS') Or

@@ -55,6 +55,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Calendrier (dossier Productivité du bureau) : vues Mois, Semaine et Année, numéros de semaine ISO, jours fériés du Québec, du Canada ou de France, phases de la lune ; Rechercher une date (jour de la semaine, semaine, jour de l'année, écart avec aujourd'hui), années bissextiles (avec la règle et la liste d'un intervalle), écart entre deux dates, ajout de jours (ouvrables ou non), recherche d'un jour de semaine (vendredis 13), événements répétés gardés dans C:\CALENDAR.DAT ; menus et apparence d'OS/2.</td>
 		</tr>
 		<tr>
+			<td><b>CALAGRIC.PAS</b></td>
+			<td>Calendrier agricole (dossier Technologie du bureau, demande 337) : portage de CALAGRIC.PAS du dépôt AlimBase ; 20 cultures potagères (semis, germination, maturité, hauteur, espacements, profondeur, sol, ensoleillement), fenêtre de PM à l'allure d'OS/2 (liste des cultures, fiche, vues Mois et Saison, frise du cycle, Date de semis, Exporter en texte) et ligne de commande de l'original conservée : <code>CALAGRIC legume [jour] [mois] [annee]</code>, <code>/LISTE</code>, <code>/PM</code>, <code>/?</code>.</td>
+		</tr>
+		<tr>
 			<td><b>CHKDSK.PAS</b></td>
 			<td>Cette commande permet de vérifier le disque : analyse des unités FAT12, FAT16, FAT32, HPFS et NTFS (moteur de ScanDisk de Pasdows 95) et correction des erreurs par le pilote du volume avec /F.</td>
 		</tr>		

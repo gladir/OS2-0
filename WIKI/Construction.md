@@ -88,6 +88,8 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : jetons en trop sautés sans message, indice réel accepté dans un tableau (corrigé)](#os2pc--jetons-en-trop-sautés-sans-message-indice-réel-accepté-dans-un-tableau-corrigé)
 - [OS2PC : S[0] := n décidé d'après le membre de droite (corrigé, demande 305)](#os2pc--s0--n-décidé-daprès-le-membre-de-droite-corrigé-demande-305)
 - [OS2PC : deux identificateurs de même nom dans une routine (corrigé)](#os2pc--deux-identificateurs-de-même-nom-dans-une-routine-corrigé)
+- [OS2PC : tableau constant de la mauvaise taille refusé (corrigé)](#os2pc--tableau-constant-de-la-mauvaise-taille-refusé-corrigé)
+- [OS2PC : n'effacer que les variables gérées (nouveau)](#os2pc--neffacer-que-les-variables-gérées-nouveau)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -574,6 +576,33 @@ Les empreintes sont les mêmes avant et après pour les cinq étapes faites par 
 <b>Nouveau (demande 307, Bash)</b> : la directive est active dans tout BASH.PAS, avec <code>Register</code> sur sept petites routines (<code>PeekB</code>, <code>PokeB</code>, <code>PeekL</code>, <code>PokeL</code>, <code>MoveMem</code>, <code>EcSetAttr</code>, <code>EcGoReal</code> ; toutes vérifiées dans le listage <code>-asm</code> : entrée <code>NOM_R</code>). 127 routines gardent des variables dans les registres. BASH.EXE passe de 3 243 520 à 2 838 528 octets avec la directive (−12,5 %) ; dans QEMU en mode déterministe, dix essais de scripts passent de 8,22 à 7,55 s (−8 %) et les éditeurs de −10 à −25 %, à sortie identique. Les routines les plus appelées de l'interpréteur (<code>FindVar</code>, <code>ArrClear</code>, lecture des lignes) ne reçoivent pas de registre : leurs comparaisons et copies de chaînes (<code>_TPRT_STRCOMPARE</code>, <code>REP MOVSB</code>) prennent déjà ESI et EDI. <code>Register</code> posé sur une fonction qui reçoit une <code>Const</code> chaîne est ignoré sans message (même exécutable, octet pour octet) : c'est la règle de <code>RegProcOk</code> (pas d'agrégat qui ne soit pas <code>Var</code>), pas un défaut. Le gros du gain de la demande vient d'ailleurs : l'écran fantôme des éditeurs et quatre corrections de l'interpréteur (total des scripts : 41,61 → 7,55 s) ; voir <a href="Commandes#bash-bashpas">Bash</a>. Aucun défaut d'OS2PC n'a été trouvé.
 
 <b>Nouveau (demande 331, Accès et Acrodoc)</b> : la directive est active dans tout ACCES.PAS et tout ACROBAT.PAS, avec <code>Register</code> sur 29 petites routines d'Accès et 56 d'Acrodoc (écriture d'octets, points de l'image, bornes, caractères SQL, lecture du PDF, décodeur JPEG ; toutes vérifiées dans le listage <code>-asm</code> : entrée <code>NOM_R</code>). Les deux programmes ont un nouveau mode <code>/BENCH</code> (sans fenêtre, temps et empreinte de chaque étape sur COM1) ; le code du banc est compilé sans l'optimiseur (<code>{$OPTIMIZATION OFF}</code> puis <code>REGVAR,PEEPHOLE</code> après lui : la directive vaut routine par routine) pour coûter le même temps avant et après. Améliorations d'algorithme à résultat identique : tri par fusion stable sur clés préparées et jetons SQL gardés pendant la boucle des enregistrements (Accès) ; contour des lettres limité au rectangle orienté de chaque segment, DCT inverse qui saute les termes nuls, conversion des couleurs par tables et échantillonnage ligne par ligne (Acrodoc). Mesures (QEMU <code>-icount shift=1</code>, temps de l'invité) : Accès 66 010 → 7 500 ms (tris 47 200 → 160 ms) ; Acrodoc LETTRE.PDF 1 460 → 800 ms, manuel de 28 pages 32 990 → 18 570 ms, 4 photos JPEG 80 620 → 29 520 ms ; mêmes empreintes, et <code>ACCES /TEST</code> identique (90 essais). ACCES.EXE 445 440 → 378 880 octets, ACROBAT.EXE 904 192 → 763 904 octets. Aucun défaut d'OS2PC rencontré ; le plantage d'Acrodoc à l'enregistrement complet venait du programme (256 Ko de tables locales dans <code>DeflateBuf</code>, autant que la pile d'un programme), corrigé en prenant ces tables dans le tas. À retenir : une routine dont les variables locales approchent 256 Ko dépasse la pile ; deux autres routines d'Acrodoc en réservent beaucoup (<code>LoadType3</code> 64 Ko, <code>FloodFill</code> 32 Ko). Détails : <a href="Programmes-Productivité#accès-appsaccespas--bases-de-données-doffice-0">Accès</a> et <a href="Programmes-Productivité#productivité--maximilien-crm-sample-accounting-acrodoc-news-master-et-presentpoint-apps">Acrodoc</a>.
+
+<b>Nouveau (demande 335, ADAC et Zero 1-2-3)</b> : la directive est active dans tout ADAC.PAS et tout 123.PAS (dans <code>{$IFDEF OS2PC}</code> : les deux sources se compilent toujours avec Free Pascal), avec <code>Register</code> sur 106 petites routines d'ADAC (lexeur, arbre, table des symboles, sortes de types, tampons, émission du code 80386 et 8086) et 42 de Zero 1-2-3 (cellules, formules, calcul, lecture et écriture des .WK1) ; toutes vérifiées dans le listage <code>-asm</code> (entrée <code>NOM_R</code>). Routines qui gardent des variables dans les registres : ADAC 130, Zero 1-2-3 50. Ce qui empêchait l'optimiseur a été retiré, à résultat identique : appartenance à un ensemble constant (<code>In [...]</code> appelle <code>_TPRT_SETINCL</code> et prend EDI), concaténation de chaînes dans les boucles (identificateurs du lexeur d'ADAC formés sur place, messages d'erreur dans des routines à part, <code>DigitsOf</code> de 1-2-3), <code>Const</code> chaîne recopiée à chaque appel (<code>NameHashOf</code>, <code>NameIdV</code> d'ADAC la lisent par adresse), procédures imbriquées (<code>Stats</code> de 1-2-3), copies dans la boucle d'<code>EvalCode</code> (routines <code>EvConst</code>, <code>EvRange</code>, <code>EvString</code>). Algorithmes : <code>LookupName</code> d'ADAC ne lit plus qu'une fois la chaîne de hachage d'un nom (au lieu de trois), <code>Grow</code> ne remet à zéro que la partie nouvelle, <code>FnIndex</code> de 1-2-3 lit une table de 256 codes. <b>À retenir (types gérés)</b> : il suffit d'un tableau dynamique (<code>Array Of</code>) ou d'une AnsiString quelque part dans un programme pour qu'OS2PC efface au début de <b>chaque</b> routine toutes ses variables locales (<code>LEA EDI,...</code> puis <code>REP STOSB</code>, voir <code>W32ProgUsesManaged</code>) et réserve une marque de chaînes temporaires : EDI est alors pris partout et presque aucune variable ne va dans un registre. Zero 1-2-3 n'avait que six tableaux dynamiques, dans les commandes Données (tri, requêtes, fréquence, matrices, régression) : avec eux, 5 routines seulement recevaient des registres ; devenus des tableaux pris dans le tas (<code>ZAlloc</code>, <code>ZFree</code>), 48 ; ce seul changement a divisé par deux le temps du recalcul.
+
+<b>Corrigé (OS2PC : n'effacer que les variables gérées)</b> : ce qui est dit ci-dessus des types gérés n'est plus vrai. OS2PC n'efface plus que les variables locales des routines qui ont une variable gérée, et par une routine du runtime qui ne prend aucun registre : un tableau dynamique ou une AnsiString dans un programme ne prive plus les autres routines des registres. Voir [OS2PC : n'effacer que les variables gérées](#os2pc--neffacer-que-les-variables-gérées-nouveau).
+
+Mesures dans QEMU (<code>-icount shift=1</code>, temps de l'invité, deux tours de chaque version, ADAC copié sur le disque en mémoire D: pour ne pas mesurer la lecture du CD), avant → après :
+<table>
+	<tr><th>ADAC</th><th>Avant</th><th>Après</th><th>Gain</th></tr>
+	<tr><td>38 exemples de C:\ADA, cible OS/2 (<code>/T:OS2</code>)</td><td>24,20 s</td><td>14,45 s</td><td>−40 %</td></tr>
+	<tr><td>38 exemples de C:\ADA, cible Windows (<code>/T:WIN</code>)</td><td>24,06 s</td><td>14,34 s</td><td>−40 %</td></tr>
+	<tr><td>38 exemples de C:\ADA, cible MS-DOS (<code>/T:DOS</code>)</td><td>24,70 s</td><td>14,87 s</td><td>−40 %</td></tr>
+	<tr><td>Gros source BANC.ADB (7 809 lignes, 150 paquetages), cible OS/2</td><td>2,88 s</td><td>1,89 s</td><td>−34 %</td></tr>
+</table>
+Les deux tours donnent les mêmes temps à 20 ms près. Les 116 exécutables produits (les 38 exemples et BANC.ADB pour les trois cibles ; BANC est trop gros pour MS-DOS, avant comme après) sont identiques octet pour octet (MD5), et les messages d'ADAC aussi ; sous Linux, la version Free Pascal produit les mêmes 331 fichiers qu'avant pour les quatre cibles (avec la cible cachée <code>/T:LINUX</code>). BANC.ADB est un source produit pour l'essai (paquetages avec types énumérés, articles, tableaux, sous-programmes et Unbounded_String) ; compilé par ADAC pour Linux, il donne la même sortie que par GNAT. Profil d'une boucle de compilations de BANC.ADB lancée depuis le CD (échantillons du pointeur d'instruction pris par le moniteur de QEMU) : près de la moitié du temps est maintenant dans le noyau (lecture d'ADAC.EXE sur le CD, <code>ATAREADRUN</code>, et <code>FILLMEM</code>) ; <code>LookupName</code> reste la routine la plus lourde d'ADAC.
+
+<table>
+	<tr><th>Zero 1-2-3 (<code>123 /BENCH D:\</code>)</th><th>Avant</th><th>Après</th><th>Gain</th></tr>
+	<tr><td>saisie de 8 000 cellules (1 000 lignes de formules)</td><td>1 930 ms</td><td>1 220 ms</td><td>−37 %</td></tr>
+	<tr><td>recalcul naturel ×10</td><td>3 620 ms</td><td>1 520 ms</td><td>−58 %</td></tr>
+	<tr><td>recalcul par colonne et par ligne ×2</td><td>1 630 ms</td><td>750 ms</td><td>−54 %</td></tr>
+	<tr><td>rédaction des 7 000 formules</td><td>440 ms</td><td>230 ms</td><td>−48 %</td></tr>
+	<tr><td>affichage de 150 écrans</td><td>900 ms</td><td>460 ms</td><td>−49 %</td></tr>
+	<tr><td>écriture et lecture .WK1 / .WK3 / .WK4</td><td>1 470 / 1 610 / 1 580 ms</td><td>770 / 840 / 810 ms</td><td>−48 %</td></tr>
+	<tr><td>4 exemples de C:\123 (lecture, recalcul ×20)</td><td>390 ms</td><td>260 ms</td><td>−33 %</td></tr>
+	<tr><td>total</td><td>13 570 ms</td><td>6 860 ms</td><td>−49 %</td></tr>
+</table>
+Les 12 empreintes sont les mêmes avant et après, sur les deux tours. <code>123 /TEST</code> réussit ses 195 essais d'avant et 7 nouveaux (produit de matrices et fréquence, dont les tableaux ont changé) ; les conversions des quatre exemples et des feuilles de <code>123 /EXEMPLES</code> vers .WK1, .WK3, .WK4, .WKS et .CSV, et les allers-retours .WK3 et .WK4 → .WK1 et .CSV, donnent dans QEMU 58 fichiers identiques octet pour octet (MD5). ADAC.EXE passe de 1 229 312 à 1 140 224 octets (−7 %), 123.EXE de 708 608 à 628 736 octets (−11 %, banc compris). Aucun défaut d'OS2PC rencontré ; OS2PC n'a pas été modifié. Détails : <a href="Programmes-Developer-Kit#adac-compilateur-ada-adacpas">ADAC</a> et <a href="Programmes-Productivité#zero-1-2-3-123pas--tableur-en-mode-texte-façon-lotus-1-2-3">Zero 1-2-3</a>.
 
 La directive est décrite dans la référence du langage (PASCAL.INF, menu Aide de Pascal Developer) : sections <b>$OPTIMIZATION</b> et <b>Register</b>.
 
@@ -1351,6 +1380,40 @@ Les 468 sources de la racine, de <code>APPS/</code>, <code>DLL/</code>, <code>KE
 	<tr><td>Perl Developer</td><td>aide et fonctions (65 pour 66, 181 pour 186)</td><td>des lignes vides en fin d'aide</td></tr>
 </table>
 Les tailles déclarées suivent maintenant le contenu. Les autres échecs de compilation de cet essai sont ceux des sources qui demandent leur propre cible (ROM du C64 et de l'Apple II, amorce, chargeur, programmes Atari ST) : aucun ne vient de ce contrôle.
+
+## OS2PC : n'effacer que les variables gérées (nouveau)
+
+Défaut relevé à la demande 335 (ADAC et Zero 1-2-3) : dès qu'un programme contenait une AnsiString ou un tableau dynamique quelque part, même dans une seule routine jamais appelée, OS2PC (<code>W32ProgUsesManaged</code>) effaçait au début de <b>chaque</b> routine du programme toutes ses variables locales, par <code>LEA EDI,[EBP-n]</code>, <code>MOV ECX,n</code>, <code>XOR EAX,EAX</code>, <code>REP STOSB</code>. L'optimiseur des registres (<code>{$OPTIMIZATION REGVAR}</code>) compte <code>REP STOSB</code> comme une instruction qui se sert d'ESI et d'EDI : dans un tel programme, presque aucune variable n'allait plus dans un registre. Zero 1-2-3 avait dû remplacer ses six tableaux dynamiques par des blocs pris dans le tas pour retrouver ses registres.
+
+<b>Nouveau.</b> Dans <code>TOOLS/OS2PC.PAS</code> :
+<ul>
+	<li>seules les routines qui ont une variable locale gérée (AnsiString, tableau dynamique, ou enregistrement et tableau qui en contiennent) ou un résultat de fonction géré effacent leurs variables locales au prologue (fonction <code>W32ProcHasMgdLocal</code>) ; les autres les laissent comme dans un programme sans type géré, comme Turbo Pascal et Free Pascal ;</li>
+	<li>l'effacement se fait par une nouvelle routine du runtime, <code>_TPRT_MGZFRAME</code> (taille dans EAX, <code>REP STOSD</code> puis <code>REP STOSB</code>), qui conserve EBX, ESI et EDI ;</li>
+	<li>l'optimiseur sait que <code>MGZFRAME</code>, <code>ASTRGC</code>, <code>MGRELEASE</code>, <code>MGADDREF</code> et <code>MGFREE</code> conservent EBX, ESI et EDI (<code>RvKeepOf</code>) : un appel à ces routines ne force plus les variables d'une routine hors des registres.</li>
+</ul>
+Le reste ne change pas : la marque des chaînes temporaires (<code>ASTRTOP</code>) posée au prologue et libérée (<code>ASTRGC</code>) à la sortie, et la libération des variables gérées (<code>MGRELEASE</code>).
+
+<b>Mesures.</b> Zero 1-2-3 auquel on ajoute un seul tableau dynamique global inutilisé (<code>ZzMgd : Array Of LongInt</code>), banc <code>123 /BENCH D:\</code> dans QEMU, les 12 empreintes identiques dans tous les cas :
+<table>
+	<tr><th>Compilateur</th><th>Variables en registre</th><th>Taille de 123.EXE</th><th>Banc</th></tr>
+	<tr><td>Zero 1-2-3 sans type géré</td><td>90</td><td>628 736 octets</td><td>6,86 s</td></tr>
+	<tr><td>Avec le tableau dynamique, ancien OS2PC</td><td>5</td><td>645 632 octets</td><td>10,69 s</td></tr>
+	<tr><td>Avec le tableau dynamique, nouvel OS2PC</td><td>90</td><td>641 024 octets</td><td>7,48 s</td></tr>
+</table>
+Ce qui reste d'écart (0,6 s) vient de la marque des chaînes temporaires que toute routine pose dans un programme à types gérés.
+
+Sur 103 programmes compilés avec l'ancien et le nouvel OS2PC, les 77 sans type géré (dont ADAC, Zero 1-2-3, COBOLC, CPPC, CSC, F77C) donnent des exécutables identiques à l'octet ; les 26 autres changent : ACROBAT, AGENTIA, ANYMP4, AUTRACAD, CADBLOC, CARTPROC, CONDA, CPAN, CVS, GIT, GITCLI, HG, NODE, NPM, NPX, PAINT, PERL, PIP, PSP, PYTHON3, RUSTC, SFCLIENT, SVN, VIDPLAY, ZEROCODE et ZPSHELL. Le code rapetisse (NODE 2 855 424 → 2 842 112 octets, PYTHON3 9 051 136 → 9 038 336, PAINT 1 818 624 → 1 804 800, RUSTC 3 138 048 → 3 130 368, PERL 1 030 144 → 1 024 512, AGENTIA 565 248 → 560 640, ZEROCODE 819 712 → 814 592, CARTPROC 2 613 760 → 2 606 080), sauf CADBLOC (+512 octets). Essais dans QEMU, ancienne et nouvelle version de chaque programme côte à côte :
+<table>
+	<tr><th>Essai</th><th>Ancien OS2PC</th><th>Nouvel OS2PC</th></tr>
+	<tr><td>Zero PowerSheller (exemples du CD)</td><td>10,40 s</td><td>9,47 s</td></tr>
+	<tr><td>Zero Rust : 36 exemples compilés</td><td>335,2 s</td><td>310,2 s</td></tr>
+	<tr><td>Python 3 (exemples du CD)</td><td>31,0 s</td><td>30,6 s</td></tr>
+	<tr><td>Zero Node.js</td><td>5,92 s</td><td>5,80 s</td></tr>
+	<tr><td>PIP, PSP et Zero 1-2-3 (essais)</td><td>40,8 s</td><td>40,4 s</td></tr>
+</table>
+Les sorties sont les mêmes (textes comparés en masquant les heures et les durées ; les 36 exécutables produits par Zero Rust ont la même empreinte MD5), de même que les essais automatiques : <code>ACROBAT /BENCH</code>, <code>AUTRACAD /TEST</code> (27 sur 27), <code>CADBLOC /TEST</code> (20 sur 20), <code>ANYMP4 /TEST</code> (49 sur 49), <code>GITCLI /TEST</code> et <code>VIDPLAY /TEST</code> donnent le même résultat avec les deux versions.
+
+<b>À savoir.</b> Dans un programme à types gérés, une variable locale qui n'est pas gérée n'est plus remise à zéro à l'entrée de sa routine : comme en Turbo Pascal, elle doit être affectée avant d'être lue. Les variables globales restent à zéro.
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

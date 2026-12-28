@@ -24,6 +24,7 @@ Le **Workplace Shell** est le bureau d'OS/2 : des dossiers d'objets, des icônes
 - [PMSHELL /? : aide en texte (corrigé, demande 211)](#pmshell---aide-en-texte-corrigé-demande-211)
 - [Dossiers : programmes Linux (ELF) (nouveau, demande 230)](#dossiers--programmes-linux-elf-nouveau-demande-230)
 - [Dossiers : programmes macOS (Mach-O) (nouveau, demande 240)](#dossiers--programmes-macos-mach-o-nouveau-demande-240)
+- [Configuration du système : objet Imprimante (nouveau, demande 336)](#configuration-du-système--objet-imprimante-nouveau-demande-336)
 
 ## Bureau PMSHELL.EXE (Workplace Shell)
 
@@ -205,6 +206,8 @@ Pour que deux programmes de PM partagent l'écran, PMWIN.DLL remet maintenant la
 <b>Nouveau (demande 321) : pilote et port de l'imprimante.</b> La fenêtre Imprimante - file d'attente a un bouton <b>Pilote...</b> : il ouvre « Imprimante - pilote et port », avec la liste des douze modèles (IBM Null, Epson FX-80, Star NL-10, Epson LQ-570, Epson LQ-850, IBM Proprinter II, Okidata ML-320, HP LaserJet III, HP LaserJet 4, HP DeskJet 500, IBM 4019 PostScript, Apple LaserWriter II NT, chacun avec la famille de son pilote) et celle des ports (LPT1, LPT2, LPT3, COM1, COM2, <code>C:\IMPRIM.PRN</code>) ; le modèle et le port actuels sont choisis à l'ouverture. OK change l'imprimante par défaut par SplSetDevice de PMSPL.DLL (OS2SYS.INI est écrit) ; la ligne d'état de la file d'attente montre ensuite le modèle et le port (« Epson FX-80 (LPT1) - Aucun travail en attente. »). Les nouveaux textes sont en français, et en anglais pour les autres langues. Voir <a href="Presentation-Manager#pilotes-dimprimante-nouveau-demande-321">Pilotes d'imprimante</a>.
 
 <img width="640" height="480" alt="OS2-Zero : LaunchPad, Imprimante - pilote et port" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LAUNCHPAD_PILOTE.png" />
+
+<b>Nouveau (demande 336).</b> La même fenêtre s'ouvre aussi par l'objet <b>Imprimante</b> du dossier Configuration du système (voir <a href="#configuration-du-système--objet-imprimante-nouveau-demande-336">Configuration du système : objet Imprimante</a>) et par la commande <code>LAUNCHPD /IMPRIMANTE</code>.
 
 ## Bureau en quatorze langues (nouveau)
 
@@ -491,3 +494,17 @@ Dans un dossier du bureau qui montre un répertoire, un fichier sans extension q
 <img width="640" height="480" alt="BONJOURA, programme macOS arm64 lancé du dossier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MACHO_ARM64_DOSSIER.png" />
 
 Essai (QEMU) : Lecteurs → Lecteur C → MACTEST (touche M), Entrée sur BONJOURA (programme arm64) : fenêtre « BONJOURA », « Processeur : MACHORUN arm64 (interprete) », « Presse une touche pour continuer... ».
+
+## Configuration du système : objet Imprimante (nouveau, demande 336)
+
+Le dossier <b>Configuration du système</b> (Système OS2-Zero → Configuration du système) n'avait pas d'objet pour l'imprimante : la file d'attente n'était accessible que par le grand bouton Imprimante du LaunchPad. Il a maintenant un objet <b>Imprimante</b>, placé avant Pays (qui reste le dernier objet), avec son icône dessinée en GPI : une imprimante grise vue de face, une feuille blanche lignée qui entre par le haut, une fente noire, un voyant vert et une feuille imprimée (lignes bleues) qui sort devant. Il n'est affiché que si <code>C:\LAUNCHPD.EXE</code> existe. Son nom est traduit comme les autres objets (table de <code>TOOLS/MKSHELTX.PY</code> : Printer, Drucker, Impresora...).
+
+<img width="640" height="480" alt="OS2-Zero : dossier Configuration du système avec l'objet Imprimante" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SETUP_IMPRIMANTE.png" />
+
+Un double clic ouvre la fenêtre <b>Imprimante - file d'attente</b> du LaunchPad (travaux du spouleur PMSPL.DLL, boutons Imprimer..., Annuler le travail, Actualiser et Pilote... pour le modèle et le port, voir <a href="#launchpad-launchpadpas">LaunchPad</a>) :
+
+<img width="640" height="480" alt="OS2-Zero : fenêtre Imprimante - file d'attente ouverte par l'objet Imprimante de Configuration du système" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SETUP_IMPRIMANTE_FILE.png" />
+
+Fonctionnement : l'objet (<code>OB_PRINTER</code>, icône <code>IC_PRINTER</code> de <code>PMSHELL.PAS</code>) lance <code>LAUNCHPD.EXE /IMPRIMANTE</code>. Ce mode du LaunchPad ne crée pas de deuxième barre : s'il trouve la barre déjà ouverte (fenêtre de classe <code>LPBar</code> dont le numéro est gardé dans OS2.INI, application LAUNCHPAD, clef HWND), il lui envoie le message <code>WM_USER + 4</code> (la barre ouvre sa fenêtre Imprimante, ou la ramène au premier plan si elle est déjà ouverte) et se termine aussitôt ; sinon, il ouvre seul la fenêtre Imprimante et se termine quand elle est fermée.
+
+Essai (QEMU, CD en direct, bureau en français) : Système OS2-Zero → Configuration du système : l'objet Imprimante et son icône sont entre Gestion de l'alimentation et Pays ; double clic sur Imprimante : la fenêtre « Imprimante - file d'attente » s'ouvre (« IBM Null (LPT1) - Aucun travail en attente. »), avec la barre du LaunchPad ouverte (message envoyé à la barre). Le cas sans barre du LaunchPad (fenêtre ouverte par <code>LAUNCHPD /IMPRIMANTE</code> lui-même) n'a pas été essayé dans QEMU.

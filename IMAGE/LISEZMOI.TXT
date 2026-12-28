@@ -10358,8 +10358,8 @@ Quand une instruction etait lue avant sa fin, OS2PC sautait les jetons
 restants sans rien dire : avec un tableau SqrT (meme nom que Sqrt),
 X := SqrT(X * X) lisait le tableau et oubliait (X * X) ; I := 1 2;
 passait aussi. C'est maintenant une erreur avec le numero de ligne
-(« "(" inattendu apres SqrT : ce nom designe ici une variable » ou
-« jeton inattendu 2 »). Les 426 programmes, le noyau et les exemples
+('"(" inattendu apres SqrT : ce nom designe ici une variable' ou
+'jeton inattendu 2'). Les 426 programmes, le noyau et les exemples
 ont ete verifies : 26 sources avaient de tels jetons. OS2PC lit
 maintenant SizeOf(String[n]), GetDir et ReadLn dans un champ ou un
 element de tableau (P^.Dir, T[I]), High(F(X)^.Champ), une etiquette du
@@ -11412,8 +11412,8 @@ GitNUrl, GitNDir). Mandataire : SET HTTPS_PROXY=http://hote:port ou
 git config --global http.proxy.
 
 Sur le CD en direct, C: est le CD-ROM et son disque virtuel superpose
-ne peut pas recevoir ce depot : choisir par Modifier... un dossier de
-D:, par exemple D:\SOURCE\Corail-DarkSlateBlue.
+(environ 700 Ko libres) recoit ce depot ; pour un gros depot, choisir
+par Modifier... un dossier de D:, par exemple D:\SOURCE\nom.
 
 OS2PC : tableau constant de la mauvaise taille refuse (corrige)
 ---------------------------------------------------------------
@@ -11427,3 +11427,118 @@ L'Apocalypse des Smilings (la musique faisait un silence de 8 a 15
 croches a chaque reprise), C++ Developer (fin de l'exemple de l'aide),
 Zero QBasic (fiches VAL et WHILE de l'aide), Zero CodeView (rubrique
 Index vide), Assembler Developer et Perl Developer (entrees vides).
+
+Noyau : noms de plus de 12 caracteres dans une recherche (corrige)
+------------------------------------------------------------------
+Sur le CD en direct, un dossier a nom long cree sur C: (disque virtuel
+superpose au CD-ROM) etait introuvable par son nom exact : DIR de ce
+dossier ne listait rien et GIT clone dans C:\SOURCE\Corail-DarkSlateBlue
+s'arretait sur "fatal: cannot mkdir". Le noyau tronquait a 12
+caracteres le nom cherche par FindFirst (taille d'un nom 8.3). Il le
+garde maintenant en entier : le clone reussit sur C: (essai dans QEMU).
+
+Configuration du systeme : objet Imprimante (nouveau, demande 336)
+------------------------------------------------------------------
+Le dossier Configuration du systeme a un objet Imprimante (avant Pays,
+affiche si C:\LAUNCHPD.EXE existe), avec une icone d'imprimante dessinee.
+Un double clic ouvre la fenetre "Imprimante - file d'attente" du LaunchPad
+(travaux du spouleur, Imprimer..., Annuler le travail, Actualiser,
+Pilote... pour le modele et le port). La commande LAUNCHPD /IMPRIMANTE fait
+de meme : si la barre du LaunchPad est ouverte, elle ouvre sa fenetre
+Imprimante ; sinon la fenetre s'ouvre seule.
+
+Technologie : Calendrier agricole (nouveau, demande 337)
+--------------------------------------------------------
+Le dossier Technologie a un objet Calendrier agricole (CALAGRIC.EXE),
+portage de CALAGRIC.PAS du depot AlimBase de l'auteur. Pour vingt
+cultures potageres (betteraves, carottes, celeri, chou... tomate
+cerise), il donne les jours de semis, de germination et de maturite
+(recolte) et la fiche de la culture : hauteur, espacement des graines et
+des rangs, profondeur du semis, sol, ensoleillement. La fenetre (menus
+Fichier, Culture, Affichage, Aide) montre la liste des cultures, la
+fiche, un mois ou six mois (vue Saison) en couleurs (semis vert fonce,
+germination jaune, croissance soulignee de vert, recolte rouge), la
+frise du cycle et la ligne d'etat ; un clic sur un jour y place le
+semis ; Culture -> Date de semis, Fichier -> Exporter en texte
+(C:\CALAGRIC.TXT par defaut).
+La ligne de commande de l'original est conservee :
+  CALAGRIC legume [jour] [mois] [annee]  (CALAGRIC Carottes 5 4 2027)
+  CALAGRIC /LISTE    CALAGRIC /PM [legume ...]    CALAGRIC /?
+Corrige par rapport a AlimBase : le mois de depart n'etait pas montre
+(le mois suivant l'etait deux fois), la maturite n'apparaissait que si
+elle tombait dans ces deux mois, un legume inconnu faisait lire hors du
+tableau, la hauteur du mais etait en metres (200 a 250 cm), la derniere
+semaine du mois n'avait pas ses marques.
+
+ADAC et Zero 1-2-3 : optimisations des registres d'OS2PC (demande 335)
+----------------------------------------------------------------------
+ADAC.PAS et 123.PAS activent l'optimiseur d'OS2PC (directive
+OPTIMIZATION REGVAR,PEEPHOLE : variables locales dans ESI, EDI et EBX)
+et marquent Register leurs petites routines les plus appelees (106 dans
+ADAC, 42 dans Zero 1-2-3). Ce qui empechait l'optimiseur a ete retire
+sans changer les resultats : ensembles constants, concatenations de
+chaines dans les boucles, procedures imbriquees, et surtout les six
+tableaux dynamiques de 1-2-3 (un seul type gere dans un programme fait
+effacer par OS2PC les variables locales de toutes ses routines). ADAC
+ne lit plus qu'une fois la chaine de hachage d'un nom.
+
+Mesures dans QEMU (temps de l'invite), avant -> apres : ADAC compile
+les 38 exemples de C:\ADA en 24,2 -> 14,5 s (-40 %, pour chacune des
+cibles OS/2, Windows et DOS) et un source de 7 809 lignes en 2,88 ->
+1,89 s ; les 116 executables produits sont identiques octet pour octet.
+Zero 1-2-3 a un nouveau mode 123 /BENCH [rep [exemples]] (temps et
+empreinte de chaque etape sur COM1) : total 13,57 -> 6,86 s (-49 %),
+recalcul d'une feuille de 1 000 lignes de formules 3,62 -> 1,52 s, avec
+les memes empreintes ; 123 /TEST reussit 202 essais sur 202 et les
+conversions .WK1, .WK3, .WK4, .WKS et .CSV donnent les memes fichiers.
+Taille des executables (non compresses) : ADAC.EXE 1 229 312 ->
+1 140 224 octets (-7 %), 123.EXE 708 608 -> 628 736 octets (-11 %,
+banc /BENCH compris).
+
+Serveur Web : PHP en ligne de commande (nouveau, demande 334)
+-------------------------------------------------------------
+
+WEBSRV /PSP script.php [arguments] execute un programme PHP en ligne
+de commande : $argv et $argc, STDIN, STDOUT et STDERR (entree
+redirigee : WEBSRV /PSP CAT.PHP -n < A.TXT), chemins relatifs au
+dossier courant, exit(n) donne le code de sortie (IF ERRORLEVEL).
+Ainsi tournent les programmes de Corail-DarkSlateBlue : acalc.php
+(calculatrice), cat.php (la commande cat et ses options), csv2sql.php
+et csv2xml.php, avec la meme sortie que PHP 8.
+
+Le PHP du Serveur Web a recu pour cela : les expressions regulieres de
+PCRE ecrites en Pascal (preg_match, preg_match_all, preg_replace,
+preg_replace_callback, preg_split, preg_quote, preg_grep,
+preg_last_error ; groupes nommes, references arriere, assertions,
+groupes atomiques, conditions, recursion (?R)), try / catch / finally
+et les exceptions de PHP (Exception, RuntimeException,
+InvalidArgumentException...), les fonctions anonymes et flechees
+(function () use (...), fn ($x) => ...), les appels dynamiques,
+array_map, array_filter, array_reduce, usort, uasort, uksort, strtr,
+pack, unpack, ctype_*, fprintf, printf %g comme PHP, les operations
+de 64 bits sur les entiers au-dela de 32 bits et un ramasse-miettes
+(tableaux, exceptions, fonctions anonymes, zone des chaines) pour
+traiter de gros fichiers. PHP Developer lance ces scripts par F5, la
+requete (Ctrl+R) etant passee en arguments.
+
+Limites : pas de classes ni de match ; les entiers au-dela de 2^31 sont
+des reels ; break et continue n'executent pas le finally qu'ils
+quittent ; les avertissements de PHP ne sont pas ecrits.
+
+OS2PC : n'effacer que les variables gerees
+------------------------------------------
+
+Des qu'un programme contenait une AnsiString ou un tableau dynamique,
+OS2PC effacait au debut de chaque routine toutes ses variables locales
+par REP STOSB, que l'optimiseur des registres compte comme prenant ESI
+et EDI : presque aucune variable n'allait plus dans un registre.
+Maintenant seules les routines qui ont une variable geree (ou un
+resultat de fonction gere) effacent leurs variables, par la routine
+MGZFRAME du runtime qui conserve EBX, ESI et EDI. Zero 1-2-3 avec un
+tableau dynamique : 5 -> 90 variables en registre, banc 10,69 s ->
+7,48 s (6,86 s sans type gere). 26 programmes a types geres changent
+(NODE, PYTHON3, PERL, RUSTC, ZPSHELL, PAINT...) : code plus petit,
+Zero PowerSheller 9 % et Zero Rust 7 % plus rapides, memes resultats
+dans QEMU. ADAC, Zero 1-2-3 et les autres programmes sans type gere ne
+changent pas. Une variable locale non geree n'est plus mise a zero a
+l'entree de sa routine (comme en Turbo Pascal).

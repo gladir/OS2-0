@@ -140,6 +140,23 @@
   meme source se compile avec Free Pascal (fpc -Mtp ADAC.PAS) pour des
   essais sous Linux, ou ADAC accepte en plus la cible cachee /T:LINUX
   (ELF i386, appels systeme int 80h) qui sert aux comparaisons avec GNAT.
+
+  Optimisations d'OS2PC (demande 335) : directive OPTIMIZATION REGVAR,PEEPHOLE
+  (sous IFDEF OS2PC) et 106 routines courtes marquees Register
+  (parametres dans EAX, EDX et ECX) : lexeur (LxCh, IsIdCh, UpCh,
+  AddTok...), arbre (NewNode, ListAdd...), table des symboles (LookupName,
+  LookupIn, FindIn, CandAdd, NewEnt...), types (KindOf, BaseOf, IsScalar,
+  SizeOfT...), tampons (BufB, BufW, BufD...) et emission du code 80386 et
+  8086 (CB, CW, CD, ModRM, PushR, LabRef, JccL, Psh, Pp, MovI16...). Ce
+  qui empechait l'optimiseur a ete retire : appartenance a un ensemble
+  constant (IsDiscrete, IsScalar..., IsOverloadable : comparaisons),
+  chaines dans les boucles (LexFile forme l'identificateur sur place,
+  messages d'erreur dans LxErrStr, LxErrChar, LxErrPp ; NameHashOf et
+  NameIdV lisent la chaine par adresse ; BufStr copie d'un seul Move) ;
+  Grow ne remet a zero que la partie nouvelle ; LookupName ne lit plus
+  qu'une fois la chaine de hachage (LkBuf, LookupNameSlow au-dela de
+  LK_MAX entites d'un meme nom). Les executables produits sont identiques
+  octet pour octet (WIKI, page Construction).
 }
 
 Program ADAC;
@@ -152,6 +169,13 @@ Program ADAC;
 {$M 16777216}
 
 Uses Dos;
+
+{$IFDEF OS2PC}
+{ demande 335 : variables locales en registres (ESI, EDI, EBX) et
+  optimisations a lucarne d'OS2PC ; parametres des routines Register
+  dans EAX, EDX et ECX }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 
 { ==================================================================== }
 { Partie 1 - Constantes, types de base et utilitaires                  }
@@ -197,12 +221,14 @@ Begin
   If NC < 64 Then NC := 64;
   While NC < Need Do NC := NC * 2;
   GetMem(Q, NC * Sz);
-  FillChar(Q^, NC * Sz, 0);
   If (P <> Nil) And (Cap > 0) Then
   Begin
+    { demande 335 : l'ancien contenu est recopie, seule la suite est mise a zero }
     Move(P^, Q^, Cap * Sz);
+    FillChar(PByteArr(Q)^[Cap * Sz], (NC - Cap) * Sz, 0);
     FreeMem(P, Cap * Sz);
-  End;
+  End
+  Else FillChar(Q^, NC * Sz, 0);
   P := Q;
   Cap := NC;
 End;
@@ -212,26 +238,26 @@ Begin
   B.P := Nil; B.Len := 0; B.Cap := 0;
 End;
 
-Procedure BufNeed(Var B : TBuf; N : LongInt);
+Procedure BufNeed(Var B : TBuf; N : LongInt); Register;
 Begin
   If B.Len + N > B.Cap Then Grow(Pointer(B.P), B.Cap, B.Len + N, 1);
 End;
 
-Procedure BufB(Var B : TBuf; V : LongInt);
+Procedure BufB(Var B : TBuf; V : LongInt); Register;
 Begin
   If B.Len + 1 > B.Cap Then Grow(Pointer(B.P), B.Cap, B.Len + 1, 1);
   B.P^[B.Len] := Byte(V);
   Inc(B.Len);
 End;
 
-Procedure BufW(Var B : TBuf; V : LongInt);
+Procedure BufW(Var B : TBuf; V : LongInt); Register;
 Begin
   If B.Len + 2 > B.Cap Then Grow(Pointer(B.P), B.Cap, B.Len + 2, 1);
   B.P^[B.Len] := Byte(V); B.P^[B.Len + 1] := Byte(V Shr 8);
   Inc(B.Len, 2);
 End;
 
-Procedure BufD(Var B : TBuf; V : LongInt);
+Procedure BufD(Var B : TBuf; V : LongInt); Register;
 Begin
   If B.Len + 4 > B.Cap Then Grow(Pointer(B.P), B.Cap, B.Len + 4, 1);
   B.P^[B.Len] := Byte(V); B.P^[B.Len + 1] := Byte(V Shr 8);
@@ -240,12 +266,16 @@ Begin
 End;
 
 Procedure BufStr(Var B : TBuf; Const S : String);
-Var I : LongInt;
 Begin
-  For I := 1 To Length(S) Do BufB(B, Ord(S[I]));
+  { demande 335 : une reservation et une copie (meme contenu, meme
+    capacite finale que BufB octet par octet) }
+  If Length(S) = 0 Then Exit;
+  BufNeed(B, Length(S));
+  Move(S[1], B.P^[B.Len], Length(S));
+  Inc(B.Len, Length(S));
 End;
 
-Procedure BufZero(Var B : TBuf; N : LongInt);
+Procedure BufZero(Var B : TBuf; N : LongInt); Register;
 Var I : LongInt;
 Begin
   BufNeed(B, N);
@@ -253,18 +283,18 @@ Begin
   Inc(B.Len, N);
 End;
 
-Procedure BufAlign(Var B : TBuf; A : LongInt);
+Procedure BufAlign(Var B : TBuf; A : LongInt); Register;
 Begin
   While (B.Len Mod A) <> 0 Do BufB(B, 0);
 End;
 
-Procedure BufPutD(Var B : TBuf; Ofs, V : LongInt);
+Procedure BufPutD(Var B : TBuf; Ofs, V : LongInt); Register;
 Begin
   B.P^[Ofs] := Byte(V); B.P^[Ofs + 1] := Byte(V Shr 8);
   B.P^[Ofs + 2] := Byte(V Shr 16); B.P^[Ofs + 3] := Byte(V Shr 24);
 End;
 
-Function BufGetD(Var B : TBuf; Ofs : LongInt) : LongInt;
+Function BufGetD(Var B : TBuf; Ofs : LongInt) : LongInt; Register;
 Begin
   BufGetD := LongInt(B.P^[Ofs]) Or (LongInt(B.P^[Ofs + 1]) Shl 8) Or
     (LongInt(B.P^[Ofs + 2]) Shl 16) Or (LongInt(B.P^[Ofs + 3]) Shl 24);
@@ -456,7 +486,7 @@ Var
   NameCnt, NameCap, NameNCap : LongInt;
   NameHead : Array[0..NAME_HASH - 1] Of LongInt;
 
-Function NameHashOf(Const S : String) : LongInt;
+Function NameHashOf(Var S : String) : LongInt;
 Var H, I : LongInt;
 Begin
   H := 5381;
@@ -464,14 +494,16 @@ Begin
   NameHashOf := H And (NAME_HASH - 1);
 End;
 
-Function NameId(Const S : String) : LongInt;
+{ demande 335 : NameIdV recoit le nom par adresse (le lexeur lui passe sa
+  variable sans copie) ; NameId garde son entete pour les autres appels }
+Function NameIdV(Var S : String) : LongInt;
 Var H, K : LongInt; P : PStr; B : PByteArr;
 Begin
   H := NameHashOf(S);
   K := NameHead[H];
   While K > 0 Do
   Begin
-    If NameStr^[K]^ = S Then Begin NameId := K; Exit; End;
+    If NameStr^[K]^ = S Then Begin NameIdV := K; Exit; End;
     K := NameNext^[K];
   End;
   Inc(NameCnt);
@@ -485,7 +517,14 @@ Begin
   NameStr^[NameCnt] := P;
   NameNext^[NameCnt] := NameHead[H];
   NameHead[H] := NameCnt;
-  NameId := NameCnt;
+  NameIdV := NameCnt;
+End;
+
+Function NameId(Const S : String) : LongInt;
+Var T : String;
+Begin
+  T := S;
+  NameId := NameIdV(T);
 End;
 
 Function NameOf(K : LongInt) : String;
@@ -782,7 +821,7 @@ Begin
 End;
 
 { D := S * 2^Bits }
-Procedure BigShl(Var D, S : TBig; Bits : LongInt);
+Procedure BigShl(Var D, S : TBig; Bits : LongInt); Register;
 Var W, B, I, V, C : LongInt;
 Begin
   W := Bits Div 16; B := Bits Mod 16;
@@ -801,7 +840,7 @@ Begin
   If (C > 0) And (D.N < BGL) Then Begin D.L[D.N] := C; Inc(D.N); End;
 End;
 
-Function BigCmp(Var A, B : TBig) : LongInt;
+Function BigCmp(Var A, B : TBig) : LongInt; Register;
 Var I : LongInt;
 Begin
   While (A.N > 0) And (A.L[A.N - 1] = 0) Do Dec(A.N);
@@ -1043,7 +1082,7 @@ Begin
   NameDisp^[K] := Pointer(B);
 End;
 
-Function LxCh(Ofs : LongInt) : LongInt;
+Function LxCh(Ofs : LongInt) : LongInt; Register;
 Begin
   If LxPos + Ofs < LxBuf.Len Then LxCh := LxBuf.P^[LxPos + Ofs] Else LxCh := 0;
 End;
@@ -1053,25 +1092,25 @@ Begin
   ErrorAt(LxLine, (LxFile Shl 16) Or (LxPos - LxLineStart + 1), Msg);
 End;
 
-Function IsIdCh(C : LongInt) : Boolean;
+Function IsIdCh(C : LongInt) : Boolean; Register;
 Begin
   IsIdCh := ((C >= 65) And (C <= 90)) Or ((C >= 97) And (C <= 122)) Or
     ((C >= 48) And (C <= 57)) Or (C = 95) Or (C >= 192);
 End;
 
-Function IsLetter(C : LongInt) : Boolean;
+Function IsLetter(C : LongInt) : Boolean; Register;
 Begin
   IsLetter := ((C >= 65) And (C <= 90)) Or ((C >= 97) And (C <= 122)) Or (C >= 192);
 End;
 
-Function UpCh(C : LongInt) : LongInt;
+Function UpCh(C : LongInt) : LongInt; Register;
 Begin
   If (C >= 97) And (C <= 122) Then UpCh := C - 32
   Else If (C >= 224) And (C <= 254) And (C <> 247) Then UpCh := C - 32
   Else UpCh := C;
 End;
 
-Function DigVal(C : LongInt) : LongInt;
+Function DigVal(C : LongInt) : LongInt; Register;
 Begin
   If (C >= 48) And (C <= 57) Then DigVal := C - 48
   Else If (C >= 65) And (C <= 70) Then DigVal := C - 55
@@ -1079,7 +1118,7 @@ Begin
   Else DigVal := 99;
 End;
 
-Procedure AddTok(K, Col : LongInt);
+Procedure AddTok(K, Col : LongInt); Register;
 Begin
   TokGrow;
   TokK^[TokCnt] := K;
@@ -1306,6 +1345,12 @@ End;
 { ---------------- fichier ---------------- }
 
 { source UTF-8 (BOM ou suites valides) -> Latin-1 }
+Procedure BufDrop3(Var B : TBuf);
+Begin
+  Move(B.P^[3], B.P^[0], B.Len - 3);
+  Dec(B.Len, 3);
+End;
+
 Procedure NormalizeSource(Var B : TBuf);
 Var I, J, C, C2, U : LongInt; Utf : Boolean;
 Begin
@@ -1314,8 +1359,7 @@ Begin
   If (B.Len >= 3) And (B.P^[0] = $EF) And (B.P^[1] = $BB) And (B.P^[2] = $BF) Then
   Begin
     Utf := True;
-    Move(B.P^[3], B.P^[0], B.Len - 3);
-    Dec(B.Len, 3);
+    BufDrop3(B);
   End
   Else
   Begin
@@ -1357,6 +1401,21 @@ Begin
   B.Len := J;
 End;
 
+Procedure LxErrStr;
+Begin
+  LxErr('cha' + #140 + 'ne non termin' + #130 + 'e');
+End;
+
+Procedure LxErrChar(C : LongInt);
+Begin
+  LxErr('caract' + #138 + 're inattendu : ''' + Chr(C) + ''' (' + IStr(C) + ')');
+End;
+
+Procedure LxErrPp;
+Begin
+  LxErr('#if sans #end if');
+End;
+
 Procedure LexFile(FileNo : LongInt);
 Var C, Col, K, I, Q : LongInt; S, D : String; AtLineStart : Boolean;
 Begin
@@ -1395,17 +1454,19 @@ Begin
     End;
     If IsLetter(C) Then
     Begin
-      S := ''; D := '';
+      I := 0;
       While (LxPos < LxBuf.Len) And IsIdCh(LxBuf.P^[LxPos]) Do
       Begin
-        If Length(S) < 250 Then
+        If I < 250 Then
         Begin
-          S := S + Chr(UpCh(LxBuf.P^[LxPos]));
-          D := D + Chr(LxBuf.P^[LxPos]);
+          Inc(I);
+          S[I] := Chr(UpCh(LxBuf.P^[LxPos]));
+          D[I] := Chr(LxBuf.P^[LxPos]);
         End;
         Inc(LxPos);
       End;
-      K := NameId(S);
+      S[0] := Chr(I); D[0] := Chr(I);
+      K := NameIdV(S);
       If K <= KW_COUNT Then
       Begin
         AddTok(KW_FIRST + K, Col);
@@ -1430,7 +1491,7 @@ Begin
           Repeat
             If (LxPos >= LxBuf.Len) Or (LxBuf.P^[LxPos] = 10) Then
             Begin
-              LxErr('cha' + #140 + 'ne non termin' + #130 + 'e');
+              LxErrStr;
               Break;
             End;
             C := LxBuf.P^[LxPos];
@@ -1489,11 +1550,11 @@ Begin
       93 : Begin AddTok(T_RBRACK, Col); Inc(LxPos); End;
       64 : Begin AddTok(T_AT, Col); Inc(LxPos); End;
     Else
-      LxErr('caract' + #138 + 're inattendu : ''' + Chr(C) + ''' (' + IStr(C) + ')');
+      LxErrChar(C);
       Inc(LxPos);
     End;
   End;
-  If PpTop > 0 Then LxErr('#if sans #end if');
+  If PpTop > 0 Then LxErrPp;
   AddTok(T_EOF, 1);
   SrcLines[FileNo] := LxLine;
   I := 0; If I = 0 Then ;
@@ -1571,7 +1632,7 @@ Var
   NodeBlkUsed : LongInt;
   NodeCount : LongInt;
 
-Function NewNode(K, Ln, Cl : LongInt) : PNode;
+Function NewNode(K, Ln, Cl : LongInt) : PNode; Register;
 Var P : PNode;
 Begin
   If (NodeBlk = Nil) Or (NodeBlkUsed + SizeOf(TNode) > 262144) Then
@@ -1587,7 +1648,7 @@ Begin
   NewNode := P;
 End;
 
-Procedure ListAdd(Var Head, Tail : PNode; N : PNode);
+Procedure ListAdd(Var Head, Tail : PNode; N : PNode); Register;
 Begin
   If N = Nil Then Exit;
   If Head = Nil Then Head := N Else Tail^.Nx := N;
@@ -1595,7 +1656,7 @@ Begin
   While Tail^.Nx <> Nil Do Tail := Tail^.Nx;
 End;
 
-Function ListLen(P : PNode) : LongInt;
+Function ListLen(P : PNode) : LongInt; Register;
 Var N : LongInt;
 Begin
   N := 0;
@@ -1603,7 +1664,7 @@ Begin
   ListLen := N;
 End;
 
-Function ListAt(P : PNode; I : LongInt) : PNode;
+Function ListAt(P : PNode; I : LongInt) : PNode; Register;
 Begin
   While (P <> Nil) And (I > 0) Do Begin P := P^.Nx; Dec(I); End;
   ListAt := P;
@@ -1644,7 +1705,7 @@ Begin
   Tk := TokK^[TP];
 End;
 
-Function TkAt(I : LongInt) : LongInt;
+Function TkAt(I : LongInt) : LongInt; Register;
 Begin
   If TP + I < TokCnt Then TkAt := TokK^[TP + I] Else TkAt := T_EOF;
 End;
@@ -1694,7 +1755,7 @@ Begin
   ErrorAt(TokLn^[TP], TokCl^[TP], Msg);
 End;
 
-Procedure Expect(K : LongInt);
+Procedure Expect(K : LongInt); Register;
 Begin
   If Tk = K Then Next
   Else
@@ -1707,12 +1768,12 @@ Begin
   End;
 End;
 
-Function Accept(K : LongInt) : Boolean;
+Function Accept(K : LongInt) : Boolean; Register;
 Begin
   If Tk = K Then Begin Next; Accept := True; End Else Accept := False;
 End;
 
-Function NodeHere(K : LongInt) : PNode;
+Function NodeHere(K : LongInt) : PNode; Register;
 Begin
   NodeHere := NewNode(K, TokLn^[TP], TokCl^[TP]);
 End;
@@ -3764,7 +3825,7 @@ Begin
   NewLabel := LabelCnt;
 End;
 
-Procedure EmitLabel(L : LongInt);
+Procedure EmitLabel(L : LongInt); Register;
 Begin
   Emit(IR_LABEL, L, 0, 0);
 End;
@@ -4186,7 +4247,7 @@ Begin
 End;
 
 { vue complete d'un type prive }
-Function FullOf(T : LongInt) : LongInt;
+Function FullOf(T : LongInt) : LongInt; Register;
 Var K : LongInt;
 Begin
   K := 0;
@@ -4198,7 +4259,7 @@ Begin
 End;
 
 { type de base (identite) }
-Function BaseOf(T : LongInt) : LongInt;
+Function BaseOf(T : LongInt) : LongInt; Register;
 Var K : LongInt;
 Begin
   K := 0;
@@ -4210,68 +4271,84 @@ Begin
   BaseOf := T;
 End;
 
-Function KindOf(T : LongInt) : LongInt;
+Function KindOf(T : LongInt) : LongInt; Register;
 Begin
   If T <= 0 Then KindOf := 0 Else KindOf := Ty^[FullOf(T)]^.Kind;
 End;
 
-Function IsDiscrete(T : LongInt) : Boolean;
+Function IsDiscrete(T : LongInt) : Boolean; Register;
+Var K : LongInt;
 Begin
-  IsDiscrete := KindOf(T) In [TK_INT, TK_MOD, TK_ENUM, TK_UINT];
+  K := KindOf(T);
+  IsDiscrete := (K = TK_INT) Or (K = TK_MOD) Or (K = TK_ENUM) Or (K = TK_UINT);
 End;
 
-Function IsInteger(T : LongInt) : Boolean;
+Function IsInteger(T : LongInt) : Boolean; Register;
+Var K : LongInt;
 Begin
-  IsInteger := KindOf(T) In [TK_INT, TK_MOD, TK_UINT];
+  K := KindOf(T);
+  IsInteger := (K = TK_INT) Or (K = TK_MOD) Or (K = TK_UINT);
 End;
 
-Function IsReal(T : LongInt) : Boolean;
+Function IsReal(T : LongInt) : Boolean; Register;
+Var K : LongInt;
 Begin
-  IsReal := KindOf(T) In [TK_FLOAT, TK_FIXED, TK_UREAL];
+  K := KindOf(T);
+  IsReal := (K = TK_FLOAT) Or (K = TK_FIXED) Or (K = TK_UREAL);
 End;
 
-Function IsNumeric(T : LongInt) : Boolean;
+Function IsNumeric(T : LongInt) : Boolean; Register;
+Var K : LongInt;
 Begin
-  IsNumeric := KindOf(T) In [TK_INT, TK_MOD, TK_UINT, TK_FLOAT, TK_FIXED, TK_UREAL];
+  K := KindOf(T);
+  IsNumeric := (K = TK_INT) Or (K = TK_MOD) Or (K = TK_UINT) Or (K = TK_FLOAT) Or (K = TK_FIXED) Or (K = TK_UREAL);
 End;
 
-Function IsScalar(T : LongInt) : Boolean;
+Function IsScalar(T : LongInt) : Boolean; Register;
+Var K : LongInt;
 Begin
-  IsScalar := KindOf(T) In [TK_INT, TK_MOD, TK_ENUM, TK_UINT, TK_FLOAT, TK_FIXED, TK_UREAL];
+  K := KindOf(T);
+  IsScalar := (K = TK_INT) Or (K = TK_MOD) Or (K = TK_ENUM) Or (K = TK_UINT) Or (K = TK_FLOAT) Or (K = TK_FIXED) Or (K = TK_UREAL);
 End;
 
-Function IsArray(T : LongInt) : Boolean;
+Function IsArray(T : LongInt) : Boolean; Register;
 Begin
   IsArray := KindOf(T) = TK_ARRAY;
 End;
 
-Function IsRecord(T : LongInt) : Boolean;
+Function IsRecord(T : LongInt) : Boolean; Register;
+Var K : LongInt;
 Begin
-  IsRecord := KindOf(T) In [TK_RECORD, TK_TASK, TK_PROT];
+  K := KindOf(T);
+  IsRecord := (K = TK_RECORD) Or (K = TK_TASK) Or (K = TK_PROT);
 End;
 
-Function IsAccess(T : LongInt) : Boolean;
+Function IsAccess(T : LongInt) : Boolean; Register;
+Var K : LongInt;
 Begin
-  IsAccess := KindOf(T) In [TK_ACCESS, TK_ACCSUB];
+  K := KindOf(T);
+  IsAccess := (K = TK_ACCESS) Or (K = TK_ACCSUB);
 End;
 
-Function IsClass(T : LongInt) : Boolean;
+Function IsClass(T : LongInt) : Boolean; Register;
 Begin
   IsClass := KindOf(T) = TK_CLASS;
 End;
 
-Function IsTagged(T : LongInt) : Boolean;
+Function IsTagged(T : LongInt) : Boolean; Register;
 Begin
   T := FullOf(T);
   IsTagged := (T > 0) And ((Ty^[T]^.Kind = TK_CLASS) Or (Ty^[T]^.Kind = TK_RECORD) And Ty^[T]^.Tagged);
 End;
 
-Function IsComposite(T : LongInt) : Boolean;
+Function IsComposite(T : LongInt) : Boolean; Register;
+Var K : LongInt;
 Begin
-  IsComposite := KindOf(T) In [TK_ARRAY, TK_RECORD, TK_CLASS, TK_TASK, TK_PROT];
+  K := KindOf(T);
+  IsComposite := (K = TK_ARRAY) Or (K = TK_RECORD) Or (K = TK_CLASS) Or (K = TK_TASK) Or (K = TK_PROT);
 End;
 
-Function Is64(T : LongInt) : Boolean;
+Function Is64(T : LongInt) : Boolean; Register;
 Begin
   T := FullOf(T);
   Is64 := (T > 0) And (Ty^[T]^.Kind In [TK_INT, TK_MOD, TK_UINT]) And (Ty^[T]^.Size = 8);
@@ -4289,7 +4366,7 @@ Begin
 End;
 
 { racine d'un type etiquete (type specifique d'un type classe) }
-Function SpecOfClass(T : LongInt) : LongInt;
+Function SpecOfClass(T : LongInt) : LongInt; Register;
 Begin
   T := FullOf(T);
   If (T > 0) And (Ty^[T]^.Kind = TK_CLASS) Then SpecOfClass := FullOf(Ty^[T]^.Parent) Else SpecOfClass := T;
@@ -4363,7 +4440,7 @@ End;
 { ---------------- valeurs sur la pile de l'IR ---------------- }
 
 { sorte de valeur (VK_I4, VK_I8, VK_R8) d'un type }
-Function VKOf(T : LongInt) : LongInt;
+Function VKOf(T : LongInt) : LongInt; Register;
 Begin
   T := FullOf(T);
   If T <= 0 Then Begin VKOf := VK_I4; Exit; End;
@@ -4377,7 +4454,7 @@ Begin
 End;
 
 { taille d'une valeur sur la pile }
-Function VSizeOf(T : LongInt) : LongInt;
+Function VSizeOf(T : LongInt) : LongInt; Register;
 Begin
   Case VKOf(T) Of
     VK_I8, VK_R8 : VSizeOf := 8;
@@ -4387,7 +4464,7 @@ Begin
 End;
 
 { sorte d'operation (OK_*) }
-Function OKOf(T : LongInt) : LongInt;
+Function OKOf(T : LongInt) : LongInt; Register;
 Begin
   T := FullOf(T);
   Case Ty^[T]^.Kind Of
@@ -4417,7 +4494,7 @@ Begin
   NewRegion := R;
 End;
 
-Function NewEnt(K, Name : LongInt; R : PRegion) : PEnt;
+Function NewEnt(K, Name : LongInt; R : PRegion) : PEnt; Register;
 Var E : PEnt; H : LongInt;
 Begin
   New(E);
@@ -4540,13 +4617,21 @@ Var
   Cand : Array[0..MAX_CAND - 1] Of PEnt;
   CandCnt : LongInt;
 
-Function IsOverloadable(E : PEnt) : Boolean;
+Function IsOverloadable(E : PEnt) : Boolean; Register;
+Var K : LongInt;
 Begin
-  IsOverloadable := E^.Kind In [EK_SUB, EK_ENUMLIT, EK_ENTRY, EK_ATTRSUB];
+  K := E^.Kind;
+  IsOverloadable := (K = EK_SUB) Or (K = EK_ENUMLIT) Or (K = EK_ENTRY) Or (K = EK_ATTRSUB);
+End;
+
+{ nom d'operateur ("+", "and"...) ? }
+Function IsOpName(Name : LongInt) : Boolean;
+Begin
+  IsOpName := Copy(NameOf(Name), 1, 1) = '"';
 End;
 
 { region R utilisee (use) dans la chaine courante ? }
-Function IsUsed(R : PRegion) : Boolean;
+Function IsUsed(R : PRegion) : Boolean; Register;
 Var I : LongInt; U : PUseRec;
 Begin
   IsUsed := False;
@@ -4584,16 +4669,17 @@ Begin
   End;
 End;
 
-Procedure CandAdd(E : PEnt);
+Procedure CandAdd(E : PEnt); Register;
 Var I : LongInt;
 Begin
   For I := 0 To CandCnt - 1 Do If Cand[I] = E Then Exit;
   If CandCnt < MAX_CAND Then Begin Cand[CandCnt] := E; Inc(CandCnt); End;
 End;
 
-{ visibilite directe : region active et entite deja declaree }
-Procedure LookupName(Name : LongInt);
-Var E : PEnt; Best, D : LongInt; HasNonOv : Boolean; U : PEnt;
+{ recherche complete par trois lectures de la chaine (noms de plus de
+  LK_MAX entites) }
+Procedure LookupNameSlow(Name : LongInt);
+Var E : PEnt; Best, D, RK : LongInt; HasNonOv : Boolean; U : PEnt;
 Begin
   CandCnt := 0;
   Best := 0; HasNonOv := False;
@@ -4643,11 +4729,12 @@ Begin
   Begin
     If (E^.Name = Name) And (E^.Region <> Nil) And (E^.Region^.Active = 0) And Not E^.Priv Then
     Begin
-      If (E^.Region^.Kind In [RK_PKG, RK_INST]) And IsUsed(E^.Region) Then
+      RK := E^.Region^.Kind;
+      If ((RK = RK_PKG) Or (RK = RK_INST)) And IsUsed(E^.Region) Then
       Begin
         If IsOverloadable(E) Or (CandCnt = 0) Or Not IsOverloadable(Cand[0]) Then CandAdd(E);
       End
-      Else If (E^.Kind = EK_SUB) And (E^.Region^.Kind In [RK_PKG, RK_INST]) And (Copy(NameOf(Name), 1, 1) = '"') And UseTypeVisible(E) Then
+      Else If (E^.Kind = EK_SUB) And ((RK = RK_PKG) Or (RK = RK_INST)) And IsOpName(Name) And UseTypeVisible(E) Then
         CandAdd(E);
     End;
     E := E^.HNext;
@@ -4655,8 +4742,89 @@ Begin
   U := Nil; If U = Nil Then ;
 End;
 
+{ demande 335 : les entites du nom sont relevees une seule fois (passe 1)
+  dans LkBuf, dans l'ordre de la chaine ; les passes 2 et 3 les relisent
+  dans le meme ordre : memes candidates, dans le meme ordre, qu'avec
+  trois lectures de la chaine de hachage }
+Const
+  LK_MAX = 1024;
+
+Var
+  LkBuf : Array[0..LK_MAX - 1] Of PEnt;
+
+{ visibilite directe : region active et entite deja declaree }
+Procedure LookupName(Name : LongInt); Register;
+Var E : PEnt; Best, D, RK, I, N : LongInt; HasNonOv : Boolean;
+Begin
+  CandCnt := 0;
+  Best := 0; HasNonOv := False;
+  N := 0;
+  { 1. visibilite directe : la region active la plus profonde gagne }
+  E := EntHash[Name And 8191];
+  While E <> Nil Do
+  Begin
+    If (E^.Name = Name) And (E^.Region <> Nil) Then
+    Begin
+      If N >= LK_MAX Then
+      Begin
+        LookupNameSlow(Name);
+        Exit;
+      End;
+      LkBuf[N] := E;
+      Inc(N);
+      D := E^.Region^.Active;
+      If D > 0 Then
+        If Not IsOverloadable(E) Then
+        Begin
+          If (Not HasNonOv) Or (D > Best) Then
+          Begin
+            If D >= Best Then
+            Begin
+              HasNonOv := True; Best := D;
+            End;
+          End;
+        End;
+    End;
+    E := E^.HNext;
+  End;
+  For I := 0 To N - 1 Do
+  Begin
+    E := LkBuf[I];
+    D := E^.Region^.Active;
+    If D > 0 Then
+    Begin
+      If HasNonOv Then
+      Begin
+        If (Not IsOverloadable(E)) And (D = Best) Then CandAdd(E)
+        Else If IsOverloadable(E) And (D > Best) Then CandAdd(E);
+      End
+      Else CandAdd(E);
+    End;
+  End;
+  If HasNonOv Then
+  Begin
+    { une entite non surchargeable cache les surcharges exterieures }
+    Exit;
+  End;
+  { 2. visibilite par use (partie visible des paquetages utilises) }
+  For I := 0 To N - 1 Do
+  Begin
+    E := LkBuf[I];
+    If (E^.Region^.Active = 0) And Not E^.Priv Then
+    Begin
+      RK := E^.Region^.Kind;
+      If ((RK = RK_PKG) Or (RK = RK_INST)) And IsUsed(E^.Region) Then
+      Begin
+        If IsOverloadable(E) Or (CandCnt = 0) Or Not IsOverloadable(Cand[0]) Then CandAdd(E);
+      End
+      Else If (E^.Kind = EK_SUB) And ((RK = RK_PKG) Or (RK = RK_INST)) And IsOpName(Name) And UseTypeVisible(E) Then
+        CandAdd(E);
+    End;
+  End;
+End;
+
 { recherche dans une region donnee (selection P.X) }
-Procedure LookupIn(R : PRegion; Name : LongInt; Inside : Boolean);
+Procedure LookupIn(R : PRegion; Name : LongInt; Inside : Boolean); Register;
 Var E : PEnt;
 Begin
   CandCnt := 0;
@@ -4669,7 +4837,7 @@ Begin
 End;
 
 { premiere entite non surchargeable d'un nom (ou Nil) }
-Function FindIn(R : PRegion; Name : LongInt) : PEnt;
+Function FindIn(R : PRegion; Name : LongInt) : PEnt; Register;
 Var E : PEnt;
 Begin
   FindIn := Nil;
@@ -5432,7 +5600,7 @@ Begin
 End;
 
 { case locale de la fonction en cours (deplacement negatif) }
-Function LocalAlloc(Size, Align : LongInt) : LongInt;
+Function LocalAlloc(Size, Align : LongInt) : LongInt; Register;
 Var F : LongInt;
 Begin
   If G.Fn_ <= 0 Then Begin LocalAlloc := 0; Exit; End;
@@ -5500,7 +5668,7 @@ Begin
   End;
 End;
 
-Function MemSize(Mem, Size : LongInt) : LongInt;
+Function MemSize(Mem, Size : LongInt) : LongInt; Register;
 Begin
   Case Mem Of
     M_I1, M_U1 : MemSize := 1;
@@ -5544,7 +5712,7 @@ End;
 
 { ---------------- representation des types ---------------- }
 
-Function MemOf(T : LongInt) : LongInt;
+Function MemOf(T : LongInt) : LongInt; Register;
 Begin
   T := FullOf(T);
   If T <= 0 Then Begin MemOf := M_I4; Exit; End;
@@ -5558,14 +5726,14 @@ Begin
   End;
 End;
 
-Function SizeOfT(T : LongInt) : LongInt;
+Function SizeOfT(T : LongInt) : LongInt; Register;
 Begin
   T := FullOf(T);
   If T <= 0 Then SizeOfT := 4 Else SizeOfT := Ty^[T]^.Size;
 End;
 
 { tableau contraint a bornes statiques ? }
-Function StaticArr(T : LongInt) : Boolean;
+Function StaticArr(T : LongInt) : Boolean; Register;
 Var I : LongInt;
 Begin
   StaticArr := False;
@@ -5922,7 +6090,7 @@ Begin
 End;
 
 { ligne courante (pour les messages d'execution) }
-Procedure EmitLine(Ln, Cl : LongInt);
+Procedure EmitLine(Ln, Cl : LongInt); Register;
 Var V : LongInt;
 Begin
   If (NoEmit > 0) Or (Ln <= 0) Then Exit;
@@ -5976,23 +6144,23 @@ Var
   LnCnt, LnCap : LongInt;
   CurFnStart : LongInt;
 
-Procedure CB(V : LongInt);
+Procedure CB(V : LongInt); Register;
 Begin
   BufB(CodeB, V);
 End;
 
-Procedure CD(V : LongInt);
+Procedure CD(V : LongInt); Register;
 Begin
   BufD(CodeB, V);
 End;
 
-Procedure CW(V : LongInt);
+Procedure CW(V : LongInt); Register;
 Begin
   BufW(CodeB, V);
 End;
 
 { octet ModRM (+SIB, +deplacement) pour [Base + Disp] }
-Procedure ModRM(Reg, Base, Disp : LongInt);
+Procedure ModRM(Reg, Base, Disp : LongInt); Register;
 Var Md : LongInt;
 Begin
   If (Disp = 0) And (Base <> R_EBP) Then Md := 0
@@ -6018,16 +6186,16 @@ Begin
   ModRM(Reg, Base, Disp);
 End;
 
-Procedure OpRR(Opc, Dst, Src : LongInt);
+Procedure OpRR(Opc, Dst, Src : LongInt); Register;
 Begin
   CB(Opc);
   CB($C0 Or (Src Shl 3) Or Dst);
 End;
 
-Procedure PushR(R : LongInt); Begin CB($50 + R); End;
-Procedure PopR(R : LongInt); Begin CB($58 + R); End;
+Procedure PushR(R : LongInt); Register; Begin CB($50 + R); End;
+Procedure PopR(R : LongInt); Register; Begin CB($58 + R); End;
 
-Procedure PushImm(V : LongInt);
+Procedure PushImm(V : LongInt); Register;
 Begin
   If (V >= -128) And (V <= 127) Then Begin CB($6A); CB(V And $FF); End
   Else Begin CB($68); CD(V); End;
@@ -6047,8 +6215,8 @@ Begin
   CD(Value);
 End;
 
-Procedure PushM(Base, Disp : LongInt); Begin OpM($FF, 6, Base, Disp); End;
-Procedure PopM(Base, Disp : LongInt); Begin OpM($8F, 0, Base, Disp); End;
+Procedure PushM(Base, Disp : LongInt); Register; Begin OpM($FF, 6, Base, Disp); End;
+Procedure PopM(Base, Disp : LongInt); Register; Begin OpM($8F, 0, Base, Disp); End;
 Procedure MovRM(R, Base, Disp : LongInt); Begin OpM($8B, R, Base, Disp); End;
 Procedure MovMR(Base, Disp, R : LongInt); Begin OpM($89, R, Base, Disp); End;
 Procedure MovRR(Dst, Src : LongInt); Begin If Dst <> Src Then OpRR($89, Dst, Src); End;
@@ -6061,7 +6229,7 @@ Begin
 End;
 
 { ALU : 0 ADD 1 OR 2 ADC 3 SBB 4 AND 5 SUB 6 XOR 7 CMP }
-Procedure AluRR(N, Dst, Src : LongInt); Begin OpRR(N * 8 + 1, Dst, Src); End;
+Procedure AluRR(N, Dst, Src : LongInt); Register; Begin OpRR(N * 8 + 1, Dst, Src); End;
 Procedure AluMR(N, Base, Disp, Src : LongInt); Begin OpM(N * 8 + 1, Src, Base, Disp); End;
 Procedure AluRM(N, Dst, Base, Disp : LongInt); Begin OpM(N * 8 + 3, Dst, Base, Disp); End;
 
@@ -6110,7 +6278,7 @@ Procedure Fstp4(Base, Disp : LongInt); Begin OpM($D9, 3, Base, Disp); End;
 
 { ---------------- etiquettes ---------------- }
 
-Procedure LabNeed(L : LongInt);
+Procedure LabNeed(L : LongInt); Register;
 Var I : LongInt;
 Begin
   If L >= LabCap Then
@@ -6121,14 +6289,14 @@ Begin
   End;
 End;
 
-Procedure LabDef(L : LongInt);
+Procedure LabDef(L : LongInt); Register;
 Begin
   LabNeed(L);
   LabPos^[L] := CodeB.Len;
 End;
 
 { deplacement de 32 bits vers une etiquette (resolu en fin de fonction) }
-Procedure LabRef(L : LongInt);
+Procedure LabRef(L : LongInt); Register;
 Begin
   If JPatCnt + 2 > JPatCap Then Grow(Pointer(JPat), JPatCap, JPatCnt + 2, 4);
   JPat^[JPatCnt] := CodeB.Len;
@@ -6138,7 +6306,7 @@ Begin
 End;
 
 Procedure JmpL(L : LongInt); Begin CB($E9); LabRef(L); End;
-Procedure JccL(CC, L : LongInt); Begin CB($0F); CB($80 + CC); LabRef(L); End;
+Procedure JccL(CC, L : LongInt); Register; Begin CB($0F); CB($80 + CC); LabRef(L); End;
 
 { adresse absolue d'une etiquette (gestionnaire d'exception) }
 Procedure LabAbs(L : LongInt);
@@ -6171,7 +6339,7 @@ End;
 
 { ---------------- appels ---------------- }
 
-Procedure CallFn(F : LongInt);
+Procedure CallFn(F : LongInt); Register;
 Begin
   CB($E8);
   AddFix(False, CodeB.Len, FX_REL32, F);
@@ -6213,7 +6381,7 @@ Begin
 End;
 
 { resultat d'un appel empile }
-Procedure PushResult(VK : LongInt);
+Procedure PushResult(VK : LongInt); Register;
 Begin
   Case VK Of
     VK_I4 : PushR(R_EAX);
@@ -6324,7 +6492,7 @@ End;
 
 { ---------------- comparaisons ---------------- }
 
-Function XccOf(CC : LongInt; Signed : Boolean) : LongInt;
+Function XccOf(CC : LongInt; Signed : Boolean) : LongInt; Register;
 Begin
   Case CC Of
     CC_EQ : XccOf := X_E;
@@ -7022,7 +7190,7 @@ End;
 
 { ---------------- traduction d'une fonction ---------------- }
 
-Procedure LineAdd(Ln, FileNo : LongInt);
+Procedure LineAdd(Ln, FileNo : LongInt); Register;
 Begin
   If LnCnt + 3 > LnCap Then Grow(Pointer(LnTab), LnCap, LnCnt + 3, 4);
   LnTab^[LnCnt] := CodeB.Len;
@@ -7483,7 +7651,7 @@ Var
   FpSWB, FpCW1B, FpCW2B, FpTmpB, CallScrB : LongInt;
   Fpu86 : Boolean;
 
-Procedure BufPutW(Var B : TBuf; Ofs, V : LongInt);
+Procedure BufPutW(Var B : TBuf; Ofs, V : LongInt); Register;
 Begin
   B.P^[Ofs] := V And $FF;
   B.P^[Ofs + 1] := (V Shr 8) And $FF;
@@ -7496,14 +7664,14 @@ End;
 
 { ---------------- adressage 16 bits ---------------- }
 
-Procedure SegPfx(Sg, Ba : LongInt);
+Procedure SegPfx(Sg, Ba : LongInt); Register;
 Var Df : LongInt;
 Begin
   If Ba = BA_BP Then Df := SG_SS Else Df := SG_DS;
   If Sg <> Df Then CB($26 + 8 * Sg);
 End;
 
-Procedure MRM(Reg, Ba, D : LongInt);
+Procedure MRM(Reg, Ba, D : LongInt); Register;
 Begin
   If Ba = BA_ABS Then Begin CB((Reg Shl 3) Or 6); CW(D And $FFFF); End
   Else If (D = 0) And (Ba <> BA_BP) Then CB((Reg Shl 3) Or Ba)
@@ -7523,7 +7691,7 @@ Procedure OpS(Opc, Reg, D : LongInt); Begin OpX(Opc, Reg, SG_SS, BA_SI, D); End;
 { operande dans la zone a zero (DS:[deplacement]) }
 Procedure OpZ(Opc, Reg, D : LongInt); Begin OpX(Opc, Reg, SG_DS, BA_ABS, D); End;
 
-Procedure RR(Opc, Dst, Src : LongInt);
+Procedure RR(Opc, Dst, Src : LongInt); Register;
 Begin
   CB(Opc);
   CB($C0 Or (Src Shl 3) Or Dst);
@@ -7531,7 +7699,7 @@ End;
 
 Procedure Mov16(D, S : LongInt); Begin If D <> S Then RR($89, D, S); End;
 { ALU : 0 ADD 1 OR 2 ADC 3 SBB 4 AND 5 SUB 6 XOR 7 CMP }
-Procedure Alu16(N, D, S : LongInt); Begin RR(N * 8 + 1, D, S); End;
+Procedure Alu16(N, D, S : LongInt); Register; Begin RR(N * 8 + 1, D, S); End;
 Procedure Xor0(R : LongInt); Begin RR($31, R, R); End;
 Procedure Test16(A, B : LongInt); Begin RR($85, A, B); End;
 
@@ -7551,10 +7719,10 @@ Begin
   Else Begin OpX($81, N, Sg, Ba, D); CW(V And $FFFF); End;
 End;
 
-Procedure MovI16(R, V : LongInt); Begin CB($B8 + R); CW(V And $FFFF); End;
-Procedure Psh(R : LongInt); Begin CB($50 + R); End;
-Procedure Pp(R : LongInt); Begin CB($58 + R); End;
-Procedure PshM(Sg, Ba, D : LongInt); Begin OpX($FF, 6, Sg, Ba, D); End;
+Procedure MovI16(R, V : LongInt); Register; Begin CB($B8 + R); CW(V And $FFFF); End;
+Procedure Psh(R : LongInt); Register; Begin CB($50 + R); End;
+Procedure Pp(R : LongInt); Register; Begin CB($58 + R); End;
+Procedure PshM(Sg, Ba, D : LongInt); Register; Begin OpX($FF, 6, Sg, Ba, D); End;
 Procedure PpM(Sg, Ba, D : LongInt); Begin OpX($8F, 0, Sg, Ba, D); End;
 Procedure SpSi; Begin CB($89); CB($E6); End;
 Procedure SpDi; Begin CB($89); CB($E7); End;
@@ -7571,7 +7739,7 @@ End;
 Procedure MovRSeg(R, S : LongInt); Begin CB($8C); CB($C0 Or (S Shl 3) Or R); End;
 Procedure MovSegR(S, R : LongInt); Begin CB($8E); CB($C0 Or (S Shl 3) Or R); End;
 Procedure Push32(Lo, Hi : LongInt); Begin Psh(Hi); Psh(Lo); End;
-Procedure Pop32(Lo, Hi : LongInt); Begin Pp(Lo); Pp(Hi); End;
+Procedure Pop32(Lo, Hi : LongInt); Register; Begin Pp(Lo); Pp(Hi); End;
 Procedure Shl1(R : LongInt); Begin CB($D1); CB($E0 + R); End;
 { rol r,1 ; sbb r,r : extension du signe de r dans r }
 Procedure SignW(R : LongInt); Begin CB($D1); CB($C0 + R); RR($19, R, R); End;
@@ -7583,7 +7751,7 @@ Begin
   AluI16(3, Hi, 0);
 End;
 
-Procedure PushI32(V : LongInt);
+Procedure PushI32(V : LongInt); Register;
 Var Lo, Hi : LongInt;
 Begin
   Lo := V And $FFFF;
@@ -7640,7 +7808,7 @@ Begin
 End;
 
 { es:[bx] = table virtuelle du type T }
-Procedure CallFar(F : LongInt);
+Procedure CallFar(F : LongInt); Register;
 Begin
   CB($9A);
   AddFix(False, CodeB.Len, FX_FUNC, F);
@@ -7679,7 +7847,7 @@ End;
 
 { ---------------- etiquettes (deplacements de 16 bits) ---------------- }
 
-Procedure JPatAdd(P, L : LongInt);
+Procedure JPatAdd(P, L : LongInt); Register;
 Begin
   If JPatCnt + 2 > JPatCap Then Grow(Pointer(JPat), JPatCap, JPatCnt + 2, 4);
   JPat^[JPatCnt] := P;
@@ -7687,10 +7855,10 @@ Begin
   Inc(JPatCnt, 2);
 End;
 
-Procedure LabRef16(L : LongInt); Begin JPatAdd(CodeB.Len Or $20000000, L); CW(0); End;
+Procedure LabRef16(L : LongInt); Register; Begin JPatAdd(CodeB.Len Or $20000000, L); CW(0); End;
 { deplacement de l'etiquette depuis le debut de la fonction (IP) }
 Procedure LabOfs16(L : LongInt); Begin JPatAdd(CodeB.Len Or $40000000, L); CW(0); End;
-Procedure Jmp86(L : LongInt); Begin CB($E9); LabRef16(L); End;
+Procedure Jmp86(L : LongInt); Register; Begin CB($E9); LabRef16(L); End;
 Procedure Jcc86(CC, L : LongInt); Begin CB($70 + (CC Xor 1)); CB(3); Jmp86(L); End;
 
 Procedure ResolveLabels86;
@@ -9287,9 +9455,9 @@ End;
 
 { ---------------- fichier PE (Win32) ---------------- }
 
-Procedure OB(V : LongInt); Begin BufB(OutB, V); End;
-Procedure OW(V : LongInt); Begin BufW(OutB, V); End;
-Procedure OD(V : LongInt); Begin BufD(OutB, V); End;
+Procedure OB(V : LongInt); Register; Begin BufB(OutB, V); End;
+Procedure OW(V : LongInt); Register; Begin BufW(OutB, V); End;
+Procedure OD(V : LongInt); Register; Begin BufD(OutB, V); End;
 Procedure OPad(N : LongInt); Begin While OutB.Len < N Do BufB(OutB, 0); End;
 Procedure OStr(Const S : String); Begin BufStr(OutB, S); End;
 
@@ -9456,7 +9624,7 @@ Begin
   If (Obj = 2) And (SrcOfs + 4 > LxMaxData) Then LxMaxData := SrcOfs + 4;
 End;
 
-Function LxRecLen(Var F : TLxFix) : LongInt;
+Function LxRecLen(Var F : TLxFix) : LongInt; Register;
 Begin
   Case F.Kind Of
     0 : LxRecLen := 9;
@@ -9677,7 +9845,7 @@ Var
   MzRelCnt, MzRelCap : LongInt;
   MzCodeOfs, MzDataOfs, MzBssSeg : LongInt;
 
-Procedure MzRelAdd(P : LongInt);
+Procedure MzRelAdd(P : LongInt); Register;
 Begin
   If MzRelCnt >= MzRelCap Then Grow(Pointer(MzRel), MzRelCap, MzRelCnt + 1, 4);
   MzRel^[MzRelCnt] := P;
@@ -9685,7 +9853,7 @@ Begin
 End;
 
 { pointeur long (segment:deplacement, segment relatif a l'image) }
-Function FarTarget(Kind, T, Stored : LongInt) : LongInt;
+Function FarTarget(Kind, T, Stored : LongInt) : LongInt; Register;
 Var Lin, Sg, Of_ : LongInt;
 Begin
   Sg := 0; Of_ := 0;
@@ -9882,7 +10050,7 @@ Function GenAlloc(N : PNode; Exp : LongInt) : LongInt; Forward;
 Function ArrConv(S, T : LongInt; Ln, Cl : LongInt) : Boolean; Forward;
 Procedure GenRaise(EN, MsgN : PNode; Ln, Cl : LongInt); Forward;
 
-Function PtrHash(P : Pointer) : LongInt;
+Function PtrHash(P : Pointer) : LongInt; Register;
 Begin
 {$IFDEF FPC}
   PtrHash := LongInt(PtrUInt(P) Shr 3);
@@ -10321,7 +10489,7 @@ Begin
 End;
 
 { valeur renvoyee par un appel de fonction de type T }
-Function RetVKOf(T : LongInt) : LongInt;
+Function RetVKOf(T : LongInt) : LongInt; Register;
 Begin
   If T = 0 Then RetVKOf := VK_NONE
   Else If IsArray(T) Then RetVKOf := VK_I8
@@ -10445,7 +10613,7 @@ Type
   End;
 
 { composant d'un article par son nom }
-Function FindComp(T, Nm : LongInt) : PComp;
+Function FindComp(T, Nm : LongInt) : PComp; Register;
 Var C : PComp;
 Begin
   FindComp := Nil;
@@ -11210,7 +11378,7 @@ End;
 { ---------------- litteraux ---------------- }
 
 { position d'un litteral caractere dans un type enumere }
-Function CharLitPos(T : LongInt; C : LongInt) : LongInt;
+Function CharLitPos(T : LongInt; C : LongInt) : LongInt; Register;
 Var I, K : LongInt;
 Begin
   CharLitPos := -1;
@@ -11295,7 +11463,7 @@ Begin
   IsBoolType := (T > 0) And (BaseOf(T) = TBool);
 End;
 
-Function IsBoolArr(T : LongInt) : Boolean;
+Function IsBoolArr(T : LongInt) : Boolean; Register;
 Begin
   IsBoolArr := IsArray(T) And (Ty^[FullOf(T)]^.NDim = 1) And IsBoolType(Ty^[FullOf(T)]^.Elem);
 End;
@@ -11306,7 +11474,7 @@ Begin
 End;
 
 { l'operateur predefini Op existe-t-il pour le type T ? }
-Function PredefOk(Op, T : LongInt) : Boolean;
+Function PredefOk(Op, T : LongInt) : Boolean; Register;
 Var K : LongInt;
 Begin
   PredefOk := False;
@@ -11324,7 +11492,7 @@ Begin
   End;
 End;
 
-Function IsCompare(Op : LongInt) : Boolean;
+Function IsCompare(Op : LongInt) : Boolean; Register;
 Begin
   IsCompare := Op In [OP_EQ, OP_NE, OP_LT, OP_LE, OP_GT, OP_GE];
 End;
@@ -11597,7 +11765,7 @@ End;
 
 { type du resultat d'une operation arithmetique predefinie : T'Base
   (l'affectation a un sous-type contraint est alors controlee) }
-Function ArithRes(T : LongInt) : LongInt;
+Function ArithRes(T : LongInt) : LongInt; Register;
 Begin
   If KindOf(T) In [TK_INT, TK_FLOAT] Then ArithRes := BaseOf(T) Else ArithRes := T;
 End;
@@ -13880,7 +14048,7 @@ End;
 
 { ---------------- affectation ---------------- }
 
-Function HasTarget(N : PNode) : Boolean;
+Function HasTarget(N : PNode) : Boolean; Register;
 Begin
   HasTarget := False;
   If N = Nil Then Exit;

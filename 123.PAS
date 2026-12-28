@@ -209,12 +209,38 @@
     123 /CONV source cible   conversion (.WK1, .WKS, .WK3, .WK4, .CSV)
     123 /EXEMPLES [rep]   ecrit les feuilles d'exemple (budget, pret,
                           base de donnees, graphique)
-  Lance sans fichier, le tableur se place dans C:\123 (exemples). *)
+    123 /BENCH [rep [ex]] mesures (demande 335) : temps de chaque etape
+                          et empreinte de son resultat sur COM1 (sous
+                          Linux, sur la sortie standard) ; rep recoit les
+                          fichiers BENCH.WK1/WK3/WK4, ex contient les
+                          exemples (par defaut C:\123)
+  Lance sans fichier, le tableur se place dans C:\123 (exemples).
+
+  Optimisations d'OS2PC (demande 335) : directive OPTIMIZATION REGVAR,PEEPHOLE
+  (sous IFDEF OS2PC) et routines courtes appelees sans cesse marquees
+  Register (parametres dans EAX, EDX et ECX) : cellules (GetCell,
+  PutCell, ColWidth...), formules (FnIndex, OpLen, CEmit, EncodeCol...),
+  calcul (EnsureCalc, CellValue, ToNum, BinOp, DoFunc...), lecture et
+  ecriture des .WK1 (RdB, WB, C3B...). Ce qui empechait l'optimiseur a ete
+  retire : les tableaux dynamiques (Array Of) des commandes Donnees (tri,
+  requetes, frequence, matrices, regression) sont devenus des tableaux
+  sur le tas (ZAlloc, ZFree) : un seul type gere dans le programme et
+  OS2PC efface toutes les variables locales de chaque routine (REP STOSB
+  par EDI) ; Stats n'a plus de procedures imbriquees ; EvalCode laisse les
+  constantes, plages et chaines a EvConst, EvRange et EvString ; DigitsOf
+  pose ses chiffres dans un tableau ; FnIndex lit une table de 256 codes.
+  Le banc /BENCH mesure le gain (WIKI, page Construction). *)
 
 Program _123;
 
 {$R-,S-,I-}
 {$M 2097152}
+{$IFDEF OS2PC}
+{ demande 335 : variables locales en registres (ESI, EDI, EBX) et
+  optimisations a lucarne d'OS2PC ; parametres des routines Register
+  dans EAX, EDX et ECX }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 
 {$IFDEF OS2PC}
 Uses DOS;
@@ -687,17 +713,17 @@ Begin
   IStr := S;
 End;
 
-Function MinI(A, B : LongInt) : LongInt;
+Function MinI(A, B : LongInt) : LongInt; Register;
 Begin
   If A < B Then MinI := A Else MinI := B;
 End;
 
-Function MaxI(A, B : LongInt) : LongInt;
+Function MaxI(A, B : LongInt) : LongInt; Register;
 Begin
   If A > B Then MaxI := A Else MaxI := B;
 End;
 
-Function UpCh(C : Char) : Char;
+Function UpCh(C : Char) : Char; Register;
 Begin
   Case C Of
     'a'..'z' : UpCh := Chr(Ord(C) - 32);
@@ -719,7 +745,7 @@ Begin
   UpStr := S;
 End;
 
-Function LoCh(C : Char) : Char;
+Function LoCh(C : Char) : Char; Register;
 Begin
   If (C >= 'A') And (C <= 'Z') Then LoCh := Chr(Ord(C) + 32) Else LoCh := C;
 End;
@@ -828,10 +854,11 @@ Begin
 End;
 
 { chiffres d'un entier positif (valeur entiere d'un Double) }
+{ demande 335 : les chiffres (des unites vers la gauche) sont poses dans
+  T, la chaine est formee a la fin (plus de concatenation par chiffre) }
 Function DigitsOf(X : Double) : String;
-Var S : String; Q, D : Double; K : LongInt;
+Var S : String; Q, D : Double; K, I : LongInt; T : Array[1..40] Of Char;
 Begin
-  S := '';
   If X < 1.0 Then
   Begin
     DigitsOf := '0';
@@ -844,10 +871,12 @@ Begin
     D := X - Q * 10.0;
     If D < 0 Then D := 0;
     If D > 9 Then D := 9;
-    S := Chr(48 + Trunc(D + 0.5)) + S;
-    X := Q;
     Inc(K);
+    T[K] := Chr(48 + Trunc(D + 0.5));
+    X := Q;
   End;
+  S[0] := Chr(K);
+  For I := 1 To K Do S[I] := T[K + 1 - I];
   DigitsOf := S;
 End;
 
@@ -1265,12 +1294,12 @@ Begin
   RngName := CellName(C1, R1) + '..' + CellName(C2, R2);
 End;
 
-Function IsLetter(C : Char) : Boolean;
+Function IsLetter(C : Char) : Boolean; Register;
 Begin
   IsLetter := ((C >= 'A') And (C <= 'Z')) Or ((C >= 'a') And (C <= 'z'));
 End;
 
-Function IsDigit(C : Char) : Boolean;
+Function IsDigit(C : Char) : Boolean; Register;
 Begin
   IsDigit := (C >= '0') And (C <= '9');
 End;
@@ -1434,7 +1463,7 @@ End;
   valeur, son texte (libelle avec prefixe, ou resultat texte d'une
   formule) et sa formule compilee (forme des .WK1). }
 
-Function GetCell(C, R : LongInt) : PCell;
+Function GetCell(C, R : LongInt) : PCell; Register;
 Begin
   GetCell := Nil;
   If (C < 0) Or (C >= MaxC) Or (R < 0) Or (R >= MaxR) Then Exit;
@@ -1442,7 +1471,7 @@ Begin
   GetCell := Rows[R]^[C];
 End;
 
-Function PutCell(C, R : LongInt) : PCell;
+Function PutCell(C, R : LongInt) : PCell; Register;
 Var P : PCell; K : LongInt;
 Begin
   PutCell := Nil;
@@ -1464,21 +1493,21 @@ Begin
   PutCell := P;
 End;
 
-Procedure FreeTxt(P : PCell);
+Procedure FreeTxt(P : PCell); Register;
 Begin
   If P^.Txt <> Nil Then FreeMem(P^.Txt, P^.TxtCap);
   P^.Txt := Nil;
   P^.TxtCap := 0;
 End;
 
-Procedure FreeCode(P : PCell);
+Procedure FreeCode(P : PCell); Register;
 Begin
   If P^.Code <> Nil Then FreeMem(P^.Code, P^.CodeLen);
   P^.Code := Nil;
   P^.CodeLen := 0;
 End;
 
-Procedure ClearCellData(P : PCell);
+Procedure ClearCellData(P : PCell); Register;
 Begin
   FreeTxt(P);
   FreeCode(P);
@@ -1640,7 +1669,7 @@ Begin
   TakeCell := P;
 End;
 
-Function ColWidth(C : LongInt) : LongInt;
+Function ColWidth(C : LongInt) : LongInt; Register;
 Begin
   If (C < 0) Or (C >= MaxC) Then ColWidth := DefColW
   Else If ColW[C] = 0 Then ColWidth := DefColW
@@ -1696,7 +1725,7 @@ Begin
   X.C1 := -1; X.R1 := 0; X.C2 := -1; X.R2 := 0;
 End;
 
-Function RngOk(Var X : TRng) : Boolean;
+Function RngOk(Var X : TRng) : Boolean; Register;
 Begin
   RngOk := (X.C1 >= 0) And (X.C1 < MaxC) And (X.C2 >= X.C1) And (X.C2 < MaxC) And
            (X.R1 >= 0) And (X.R2 >= X.R1) And (X.R2 < MaxR);
@@ -1707,7 +1736,7 @@ Begin
   If RngOk(X) Then RngText := RngName(X.C1, X.R1, X.C2, X.R2) Else RngText := '';
 End;
 
-Function InRng(Var X : TRng; C, R : LongInt) : Boolean;
+Function InRng(Var X : TRng; C, R : LongInt) : Boolean; Register;
 Begin
   InRng := (C >= X.C1) And (C <= X.C2) And (R >= X.R1) And (R <= X.R2);
 End;
@@ -1853,20 +1882,31 @@ Const
     1,1,2,1,3,3,3,3,4,4,
     0,1);
 
-{ indice de la fonction d'un code (redaction) ; -1 si inconnu }
-Function FnIndex(Op : LongInt) : LongInt;
+{ indice de la fonction d'un code (redaction) ; -1 si inconnu ; demande
+  335 : table des 256 codes remplie au premier appel (la recherche dans
+  FnOp etait refaite pour chaque instruction de chaque formule) }
+Var
+  FnIdxTab : Array[0..255] Of LongInt;
+  FnIdxOk : Boolean;
+
+Procedure FnIdxInit;
 Var K : LongInt;
 Begin
-  FnIndex := -1;
-  For K := 0 To NFunc - 3 Do
-    If FnOp[K] = Op Then
-    Begin
-      FnIndex := K;
-      Exit;
-    End;
+  For K := 0 To 255 Do FnIdxTab[K] := -1;
+  { la premiere fonction d'un code l'emporte, comme dans l'ancienne
+    recherche (DATE et TODAY, LENGTH et LEN ont le meme code) }
+  For K := NFunc - 3 DownTo 0 Do FnIdxTab[FnOp[K]] := K;
+  FnIdxOk := True;
 End;
 
-Function FnVariable(Op : LongInt) : Boolean;
+Function FnIndex(Op : LongInt) : LongInt; Register;
+Begin
+  If Not FnIdxOk Then FnIdxInit;
+  If (Op < 0) Or (Op > 255) Then FnIndex := -1
+  Else FnIndex := FnIdxTab[Op];
+End;
+
+Function FnVariable(Op : LongInt) : Boolean; Register;
 Begin
   FnVariable := (Op = $30) Or ((Op >= $50) And (Op <= $54)) Or (Op = $57) Or (Op = $58);
 End;
@@ -1955,7 +1995,7 @@ Begin
   End;
 End;
 
-Function EncodeCol(C, OrgC : LongInt; AC : Boolean) : LongInt;
+Function EncodeCol(C, OrgC : LongInt; AC : Boolean) : LongInt; Register;
 Var Off : LongInt;
 Begin
   If AC Then EncodeCol := C
@@ -1966,7 +2006,7 @@ Begin
   End;
 End;
 
-Function EncodeRow(R, OrgR : LongInt; AR : Boolean) : LongInt;
+Function EncodeRow(R, OrgR : LongInt; AR : Boolean) : LongInt; Register;
 Var Off : LongInt;
 Begin
   If AR Then EncodeRow := R
@@ -1989,7 +2029,7 @@ End;
 
 { ---- compilation ---- }
 
-Procedure CEmit(B : LongInt);
+Procedure CEmit(B : LongInt); Register;
 Begin
   If CLen < MaxCode Then
   Begin
@@ -1999,7 +2039,7 @@ Begin
   Else If CErr = 0 Then CErr := CPos;
 End;
 
-Procedure CEmitW(W : LongInt);
+Procedure CEmitW(W : LongInt); Register;
 Begin
   CEmit(W And 255);
   CEmit((W Shr 8) And 255);
@@ -2578,7 +2618,7 @@ Var
   TfWks : Boolean;            { tfNorm : regles des .WKS (lignes sur 11 bits) }
 
 { transforme une adresse ; faux si la cellule disparait }
-Function TfPoint(Var C, R : LongInt) : Boolean;
+Function TfPoint(Var C, R : LongInt) : Boolean; Register;
 Begin
   TfPoint := True;
   Case TfKind Of
@@ -2723,10 +2763,10 @@ End;
   passage termine le travail). Une cellule rencontree pendant son propre
   calcul est une reference circulaire (CIRC). }
 
-Procedure CalcCell(C, R : LongInt); Forward;
+Procedure CalcCell(C, R : LongInt); Register; Forward;
 Procedure EvalCode(Var B : Array Of Byte; N, OC, ORo : LongInt); Forward;
 
-Procedure EnsureCalc(P : PCell; C, R : LongInt);
+Procedure EnsureCalc(P : PCell; C, R : LongInt); Register;
 Begin
   If (P = Nil) Or (P^.Kind <> ckFormula) Or Not InRecalc Or (RecalcOrder <> 0) Then Exit;
   If P^.State = 0 Then
@@ -2744,12 +2784,12 @@ Begin
   End;
 End;
 
-Procedure SetErrV(Var V : TVal);
+Procedure SetErrV(Var V : TVal); Register;
 Begin
   V.K := vErr; V.Lbl := False; V.IsRef := False; V.N := 0; V.S := '';
 End;
 
-Procedure SetNAV(Var V : TVal);
+Procedure SetNAV(Var V : TVal); Register;
 Begin
   V.K := vNA; V.Lbl := False; V.IsRef := False; V.N := 0; V.S := '';
 End;
@@ -2775,7 +2815,7 @@ Begin
 End;
 
 { valeur d'une cellule }
-Procedure CellValue(C, R : LongInt; Var V : TVal);
+Procedure CellValue(C, R : LongInt; Var V : TVal); Register;
 Var P : PCell; S : String;
 Begin
   P := GetCell(C, R);
@@ -2804,7 +2844,7 @@ Begin
 End;
 
 { valeur -> nombre ; rend 0 (bon), vErr ou vNA }
-Function ToNum(Var V : TVal; Var D : Double) : LongInt;
+Function ToNum(Var V : TVal; Var D : Double) : LongInt; Register;
 Var W : TVal;
 Begin
   ToNum := 0; D := 0;
@@ -2826,7 +2866,7 @@ Begin
   End;
 End;
 
-Function ToStr(Var V : TVal; Var S : String) : LongInt;
+Function ToStr(Var V : TVal; Var S : String) : LongInt; Register;
 Var W : TVal;
 Begin
   ToStr := 0; S := '';
@@ -2865,7 +2905,7 @@ Begin
 End;
 
 { valeur finale d'une formule (une plage d'une cellule donne sa valeur) }
-Procedure Finalize(Var V : TVal);
+Procedure Finalize(Var V : TVal); Register;
 Begin
   If V.K = vRange Then
   Begin
@@ -2915,7 +2955,7 @@ Begin
   LowerKeep := S;
 End;
 
-Function IsWordCh(C : Char) : Boolean;
+Function IsWordCh(C : Char) : Boolean; Register;
 Begin
   IsWordCh := IsLetter(C) Or IsDigit(C) Or (Ord(C) >= 128);
 End;
@@ -3288,60 +3328,78 @@ Begin
 End;
 
 { statistiques d'arguments (SUM, AVG, COUNT, MIN, MAX, STD, VAR) }
+{ demande 335 : les anciennes procedures imbriquees Add et Bad de Stats
+  (un appel imbrique interdit les variables en registres) sont devenues
+  StatsBad et une seule addition dans la boucle ; memes calculs, dans le
+  meme ordre }
+Procedure StatsBad(K : LongInt; Var St : LongInt); Register;
+Begin
+  If K = vErr Then St := vErr
+  Else If St = 0 Then St := vNA;
+End;
+
 Procedure Stats(Base, Na : LongInt; Var Cnt : LongInt; Var Sum, SumSq, Mn, Mx : Double; Var St : LongInt);
-Var I, R, C : LongInt; P : PCell; X : Double; Has : Boolean;
-
-  Procedure Add(Y : Double);
-  Begin
-    Inc(Cnt);
-    Sum := Sum + Y;
-    SumSq := SumSq + Y * Y;
-    If (Cnt = 1) Or (Y < Mn) Then Mn := Y;
-    If (Cnt = 1) Or (Y > Mx) Then Mx := Y;
-  End;
-
-  Procedure Bad(K : LongInt);
-  Begin
-    If K = vErr Then St := vErr
-    Else If St = 0 Then St := vNA;
-  End;
-
+Var I, R, C, R1x, R2x, C1x, C2x, Kx : LongInt; P : PCell; X : Double; Has : Boolean; Row : PRowArr;
 Begin
   Cnt := 0; Sum := 0; SumSq := 0; Mn := 0; Mx := 0; St := 0;
   For I := 0 To Na - 1 Do
-    With ES^[Base + I] Do
-      If K = vRange Then
+  Begin
+    Kx := ES^[Base + I].K;
+    Has := False; X := 0;
+    If Kx = vRange Then
+    Begin
+      R1x := ES^[Base + I].R1; R2x := ES^[Base + I].R2;
+      C1x := ES^[Base + I].C1; C2x := ES^[Base + I].C2;
+      For R := R1x To R2x Do
       Begin
-        For R := R1 To R2 Do
-          If Rows[R] <> Nil Then
-            For C := C1 To C2 Do
+        Row := Rows[R];
+        If Row <> Nil Then
+          For C := C1x To C2x Do
+          Begin
+            P := Row^[C];
+            If (P = Nil) Or (P^.Kind = ckBlank) Then Continue;
+            EnsureCalc(P, C, R);
+            Has := True; X := 0;
+            If P^.Kind = ckNumber Then X := P^.Num
+            Else If P^.Kind = ckFormula Then
+              Case P^.RK Of
+                vNum : X := P^.Num;
+                vErr : Begin StatsBad(vErr, St); Has := False; Inc(Cnt); End;
+                vNA : Begin StatsBad(vNA, St); Has := False; Inc(Cnt); End;
+              End;
+            If Has Then
             Begin
-              P := Rows[R]^[C];
-              If (P = Nil) Or (P^.Kind = ckBlank) Then Continue;
-              EnsureCalc(P, C, R);
-              Has := True; X := 0;
-              If P^.Kind = ckNumber Then X := P^.Num
-              Else If P^.Kind = ckFormula Then
-                Case P^.RK Of
-                  vNum : X := P^.Num;
-                  vErr : Begin Bad(vErr); Has := False; Inc(Cnt); End;
-                  vNA : Begin Bad(vNA); Has := False; Inc(Cnt); End;
-                End;
-              If Has Then Add(X);
+              Inc(Cnt);
+              Sum := Sum + X;
+              SumSq := SumSq + X * X;
+              If (Cnt = 1) Or (X < Mn) Then Mn := X;
+              If (Cnt = 1) Or (X > Mx) Then Mx := X;
             End;
-      End
-      Else
-        Case K Of
-          vNum : Add(N);
-          vBlank : Add(0);
-          vStr : If Lbl Then Add(0) Else Bad(vErr);
-          vErr : Bad(vErr);
-          vNA : Bad(vNA);
-        End;
+          End;
+      End;
+      Has := False;
+    End
+    Else
+      Case Kx Of
+        vNum : Begin X := ES^[Base + I].N; Has := True; End;
+        vBlank : Has := True;
+        vStr : If ES^[Base + I].Lbl Then Has := True Else StatsBad(vErr, St);
+        vErr : StatsBad(vErr, St);
+        vNA : StatsBad(vNA, St);
+      End;
+    If Has Then
+    Begin
+      Inc(Cnt);
+      Sum := Sum + X;
+      SumSq := SumSq + X * X;
+      If (Cnt = 1) Or (X < Mn) Then Mn := X;
+      If (Cnt = 1) Or (X > Mx) Then Mx := X;
+    End;
+  End;
 End;
 
 { fonctions des bases de donnees : DSUM DAVG DCOUNT DMIN DMAX DVAR DSTD }
-Procedure DbFunc(Op, Base : LongInt);
+Procedure DbFunc(Op, Base : LongInt); Register;
 Var IR, CR : TRng; Off, R, Fc, Cnt, St : LongInt; Sum, SumSq, Mn, Mx, D : Double; V : TVal;
 Begin
   If Not RangeOf(ES^[Base], IR.C1, IR.R1, IR.C2, IR.R2) Or
@@ -3395,7 +3453,7 @@ Begin
   End;
 End;
 
-Procedure Lookup(Op, Base : LongInt);
+Procedure Lookup(Op, Base : LongInt); Register;
 Var C1, R1, C2, R2, Off, R, C, Hit : LongInt; X, D : Double; S : String; IsS : Boolean; V : TVal;
 Begin
   If Not RangeOf(ES^[Base + 1], C1, R1, C2, R2) Or (ToNum(ES^[Base + 2], D) <> 0) Then
@@ -3488,7 +3546,7 @@ Begin
   StrOf := K = 0;
 End;
 
-Procedure DoFunc(Op, Na : LongInt);
+Procedure DoFunc(Op, Na : LongInt); Register;
 Var Base, St, Cnt, K, N1, N2, Y, M, D, C1, R1, C2, R2, I, R : LongInt;
     A, B, C, X, T, Sum, SumSq, Mn, Mx, Dv : Double; S1, S2 : String; Ok : Boolean; V : TVal;
 Begin
@@ -3999,7 +4057,7 @@ End;
 
 { ---- operateurs ---- }
 
-Procedure BinOp(Op : LongInt);
+Procedure BinOp(Op : LongInt); Register;
 Var A, B : Double; KA, KB, Cmp, K : LongInt; SA, SB : String; Ok, StrCmp : Boolean;
 Begin
   If ESP < 1 Then Exit;
@@ -4090,8 +4148,41 @@ Begin
   If Ok Then SetNumV(ES^[ESP], A) Else SetErrV(ES^[ESP]);
 End;
 
+{ demande 335 : instructions 00h (constante), 02h (plage) et 06h (chaine)
+  de EvalCode, sorties de la boucle : leurs copies (Move, chaines)
+  emploient ESI et EDI, que la boucle garde ainsi pour ses variables }
+Procedure EvConst(Var B : Array Of Byte; P : LongInt);
+Var K : LongInt; D : Double; Bt : TByte8;
+Begin
+  For K := 0 To 7 Do Bt[K] := B[P + 1 + K];
+  Move(Bt, D, 8);
+  SetNumV(ES^[ESP], D);
+End;
+
+Procedure EvRange(Var B : Array Of Byte; P, OC, ORo : LongInt);
+Var C1, R1, C2, R2 : LongInt; AC, AR : Boolean;
+Begin
+  DecodeRef(RdW(B, P + 1), RdW(B, P + 3), OC, ORo, C1, R1, AC, AR);
+  DecodeRef(RdW(B, P + 5), RdW(B, P + 7), OC, ORo, C2, R2, AC, AR);
+  With ES^[ESP] Do
+  Begin
+    K := vRange; Lbl := False; IsRef := False; N := 0; S := '';
+  End;
+  ES^[ESP].C1 := MinI(C1, C2); ES^[ESP].C2 := MaxI(C1, C2);
+  ES^[ESP].R1 := MinI(R1, R2); ES^[ESP].R2 := MaxI(R1, R2);
+End;
+
+Procedure EvString(Var B : Array Of Byte; P, L : LongInt);
+Var K : LongInt; S : String;
+Begin
+  S := '';
+  For K := P + 1 To P + L - 2 Do
+    If Length(S) < 240 Then S := S + Chr(B[K]);
+  SetStrV(ES^[ESP], S);
+End;
+
 Procedure EvalCode(Var B : Array Of Byte; N, OC, ORo : LongInt);
-Var P, L, Op, Base, K, C1, R1, C2, R2 : LongInt; AC, AR : Boolean; D : Double; Bt : TByte8; S : String;
+Var P, L, Op, Base, K, C1, R1 : LongInt; AC, AR : Boolean; D : Double;
     Bad : Boolean; SaveC, SaveR : LongInt;
 Begin
   Base := ESP;
@@ -4109,12 +4200,7 @@ Begin
     Op := B[P];
     Case Op Of
       $00 :
-        If PushOk Then
-        Begin
-          For K := 0 To 7 Do Bt[K] := B[P + 1 + K];
-          Move(Bt, D, 8);
-          SetNumV(ES^[ESP], D);
-        End
+        If PushOk Then EvConst(B, P)
         Else Bad := True;
       $01 :
         If PushOk Then
@@ -4124,30 +4210,14 @@ Begin
         End
         Else Bad := True;
       $02 :
-        If PushOk Then
-        Begin
-          DecodeRef(RdW(B, P + 1), RdW(B, P + 3), OC, ORo, C1, R1, AC, AR);
-          DecodeRef(RdW(B, P + 5), RdW(B, P + 7), OC, ORo, C2, R2, AC, AR);
-          With ES^[ESP] Do
-          Begin
-            K := vRange; Lbl := False; IsRef := False; N := 0; S := '';
-          End;
-          ES^[ESP].C1 := MinI(C1, C2); ES^[ESP].C2 := MaxI(C1, C2);
-          ES^[ESP].R1 := MinI(R1, R2); ES^[ESP].R2 := MaxI(R1, R2);
-        End
+        If PushOk Then EvRange(B, P, OC, ORo)
         Else Bad := True;
       $03 : Break;
       $04 : ;
       $05 :
         If PushOk Then SetNumV(ES^[ESP], RdSW(B, P + 1)) Else Bad := True;
       $06 :
-        If PushOk Then
-        Begin
-          S := '';
-          For K := P + 1 To P + L - 2 Do
-            If Length(S) < 240 Then S := S + Chr(B[K]);
-          SetStrV(ES^[ESP], S);
-        End
+        If PushOk Then EvString(B, P, L)
         Else Bad := True;
       $08 :
         If ESP > Base Then
@@ -4200,7 +4270,7 @@ Begin
   EvalOrgC := SaveC; EvalOrgR := SaveR;
 End;
 
-Procedure StoreResult(P : PCell; Var V : TVal);
+Procedure StoreResult(P : PCell; Var V : TVal); Register;
 Begin
   Case V.K Of
     vNum :
@@ -6588,6 +6658,30 @@ End;
 Type
   TPCellArr = Array[0..1048575] Of PCell;
   PPCellArr = ^TPCellArr;
+  { demande 335 : tableaux de travail sur le tas (GetMem) plutot que des
+    tableaux dynamiques ; sans type gere dans le programme, OS2PC n'efface
+    plus les variables locales de chaque routine (REP STOSB par EDI) et
+    peut garder des variables en registres (ESI, EDI, EBX) }
+  TLongArr = Array[0..1048575] Of LongInt;
+  PLongArr = ^TLongArr;
+  TDblArr = Array[0..1048575] Of Double;
+  PDblArr = ^TDblArr;
+
+{ N octets mis a zero (comme SetLength) ; liberes par ZFree(P, N) }
+Function ZAlloc(N : LongInt) : Pointer;
+Var P : Pointer;
+Begin
+  If N < 8 Then N := 8;
+  GetMem(P, N);
+  FillChar(P^, N, 0);
+  ZAlloc := P;
+End;
+
+Procedure ZFree(P : Pointer; N : LongInt);
+Begin
+  If N < 8 Then N := 8;
+  FreeMem(P, N);
+End;
 
 Procedure ResetPrint;
 Begin
@@ -7736,7 +7830,7 @@ Begin
   OutLen := 0;
 End;
 
-Procedure WB(B : LongInt);
+Procedure WB(B : LongInt); Register;
 Var N : PBytes; NC : LongInt;
 Begin
   If OutLen >= OutCap Then
@@ -7751,7 +7845,7 @@ Begin
   Inc(OutLen);
 End;
 
-Procedure WW(W : LongInt);
+Procedure WW(W : LongInt); Register;
 Begin
   WB(W And 255);
   WB((W Shr 8) And 255);
@@ -8235,7 +8329,7 @@ Begin
   WB(0);
 End;
 
-Procedure C3B(B : LongInt);
+Procedure C3B(B : LongInt); Register;
 Begin
   If C3Len <= High(C3) Then
   Begin
@@ -8245,7 +8339,7 @@ Begin
   Else C3Ok := False;
 End;
 
-Procedure C3W(W : LongInt);
+Procedure C3W(W : LongInt); Register;
 Begin
   C3B(W And 255);
   C3B((W Shr 8) And 255);
@@ -8720,12 +8814,12 @@ End;
 
 { ---- lecture des fichiers de Lotus ---- }
 
-Function RdB(P : LongInt) : LongInt;
+Function RdB(P : LongInt) : LongInt; Register;
 Begin
   If (P >= 0) And (P < InLen) Then RdB := InB^[P] Else RdB := 0;
 End;
 
-Function RdInW(P : LongInt) : LongInt;
+Function RdInW(P : LongInt) : LongInt; Register;
 Begin
   RdInW := RdB(P) Or (RdB(P + 1) Shl 8);
 End;
@@ -10958,7 +11052,7 @@ Begin
 End;
 
 Procedure DataSort;
-Var X : TRng; N, I, J, C, K : LongInt; Ord0 : PPCellArr; Idx : Array Of LongInt; T : LongInt;
+Var X : TRng; N, I, J, C, K : LongInt; Ord0 : PPCellArr; Idx : PLongArr; T : LongInt;
     Perm : PPCellArr;
 Begin
   X := SR[srSort];
@@ -10999,11 +11093,11 @@ Begin
       SortRowsArr^[I * SortW + C] := TakeCell(X.C1 + C, X.R1 + I);
   { tri par insertion binaire stable sur un tableau d'indices }
   GetMem(Perm, N * SizeOf(PCell));
-  SetLength(Idx, N);
-  For I := 0 To N - 1 Do Idx[I] := I;
+  Idx := ZAlloc(N * 4);
+  For I := 0 To N - 1 Do Idx^[I] := I;
   For I := 1 To N - 1 Do
   Begin
-    T := Idx[I];
+    T := Idx^[I];
     J := I - 1;
     { recherche binaire de la place }
     K := 0;
@@ -11011,16 +11105,17 @@ Begin
     While K < C Do
     Begin
       J := (K + C) Div 2;
-      If CmpRows(Idx[J], T) <= 0 Then K := J + 1 Else C := J;
+      If CmpRows(Idx^[J], T) <= 0 Then K := J + 1 Else C := J;
     End;
-    For J := I - 1 DownTo K Do Idx[J + 1] := Idx[J];
-    Idx[K] := T;
+    For J := I - 1 DownTo K Do Idx^[J + 1] := Idx^[J];
+    Idx^[K] := T;
   End;
   For I := 0 To N - 1 Do
     For C := 0 To SortW - 1 Do
-      PlaceCell(X.C1 + C, X.R1 + I, SortRowsArr^[Idx[I] * SortW + C]);
+      PlaceCell(X.C1 + C, X.R1 + I, SortRowsArr^[Idx^[I] * SortW + C]);
   FreeMem(SortRowsArr, N * SortW * SizeOf(PCell));
   FreeMem(Perm, N * SizeOf(PCell));
+  ZFree(Idx, N * 4);
   Ord0 := Nil;
   If Ord0 <> Nil Then Exit;
   Changed;
@@ -11047,33 +11142,36 @@ Begin
 End;
 
 Procedure QueryFind;
-Var IR, CR : TRng; R, K, SaveC, SaveR, N : LongInt; Rows0 : Array Of LongInt; I : LongInt;
+Var IR, CR : TRng; R, K, SaveC, SaveR, N : LongInt; Rows0 : PLongArr; I, NR0 : LongInt;
 Begin
   If Not QueryReady(IR, CR) Then Exit;
   N := 0;
-  SetLength(Rows0, IR.R2 - IR.R1 + 1);
+  NR0 := IR.R2 - IR.R1 + 1;
+  Rows0 := ZAlloc(NR0 * 4);
   For R := IR.R1 + 1 To IR.R2 Do
     If MatchRecord(IR, CR, R) Then
     Begin
-      Rows0[N] := R;
+      Rows0^[N] := R;
       Inc(N);
     End;
   LastQuery := 1;
   If N = 0 Then
   Begin
     ErrorMsg('Aucun enregistrement ne r' + #130 + 'pond aux crit' + #138 + 'res');
+    ZFree(Rows0, NR0 * 4);
     Exit;
   End;
   If TestMode Or ConsoleOut Then
   Begin
     Log('  [cherche] ' + IStr(N) + ' enregistrement(s)');
+    ZFree(Rows0, NR0 * 4);
     Exit;
   End;
   SaveC := CurC; SaveR := CurR;
   I := 0;
   CurC := IR.C1;
   Repeat
-    CurR := Rows0[I];
+    CurR := Rows0^[I];
     HiOn := True;
     HiC1 := IR.C1; HiC2 := IR.C2; HiR1 := CurR; HiR2 := CurR;
     Mode := mdFind;
@@ -11092,6 +11190,7 @@ Begin
   HiOn := False;
   CurC := SaveC; CurR := SaveR;
   Mode := mdMenu;
+  ZFree(Rows0, NR0 * 4);
 End;
 
 { Extrait / Unique : copie les champs demandes (en-tetes de la sortie) }
@@ -11191,14 +11290,14 @@ End;
 { ---- Frequence ---- }
 
 Procedure DataDistribution;
-Var V, B : TRng; R, C, K, NB : LongInt; D, Bin : Double; Cnt : Array Of LongInt; Vv : TVal;
+Var V, B : TRng; R, C, K, NB : LongInt; D, Bin : Double; Cnt : PLongArr; Vv : TVal;
 Begin
   V := SR[srDistV]; B := SR[srDistB];
   If Not RngOk(V) Or Not RngOk(B) Then Exit;
   If NeedCalc Then Recalc;
   NB := B.R2 - B.R1 + 1;
-  SetLength(Cnt, NB + 1);
-  For K := 0 To NB Do Cnt[K] := 0;
+  Cnt := ZAlloc((NB + 1) * 4);
+  For K := 0 To NB Do Cnt^[K] := 0;
   For R := V.R1 To V.R2 Do
     For C := V.C1 To V.C2 Do
     Begin
@@ -11212,16 +11311,17 @@ Begin
           If D <= Bin Then Break;
         Inc(K);
       End;
-      Inc(Cnt[K]);
+      Inc(Cnt^[K]);
     End;
   For K := 0 To NB Do
-    If B.C1 + 1 < MaxC Then SetNumber(B.C1 + 1, B.R1 + K, Cnt[K]);
+    If B.C1 + 1 < MaxC Then SetNumber(B.C1 + 1, B.R1 + K, Cnt^[K]);
+  ZFree(Cnt, (NB + 1) * 4);
   Changed;
 End;
 
 { ---- Matrice ---- }
 
-Function ReadMatrix(Var X : TRng; Var M : Array Of Double; Var Ok : Boolean) : LongInt;
+Function ReadMatrix(Var X : TRng; M : PDblArr; Var Ok : Boolean) : LongInt;
 Var R, C, W : LongInt; V : TVal;
 Begin
   W := X.C2 - X.C1 + 1;
@@ -11230,15 +11330,15 @@ Begin
     For C := X.C1 To X.C2 Do
     Begin
       CellValue(C, R, V);
-      If V.K = vNum Then M[(R - X.R1) * W + (C - X.C1)] := V.N
-      Else If V.K = vBlank Then M[(R - X.R1) * W + (C - X.C1)] := 0
+      If V.K = vNum Then M^[(R - X.R1) * W + (C - X.C1)] := V.N
+      Else If V.K = vBlank Then M^[(R - X.R1) * W + (C - X.C1)] := 0
       Else Ok := False;
     End;
   ReadMatrix := W;
 End;
 
 Procedure MatrixInvert;
-Var X : TRng; N, I, J, K, P : LongInt; A, Inv : Array Of Double; T, F : Double; Ok : Boolean;
+Var X : TRng; N, I, J, K, P : LongInt; A, Inv : PDblArr; T, F : Double; Ok : Boolean;
 Begin
   X := SR[srMatA];
   If Not RngOk(X) Then Exit;
@@ -11254,59 +11354,62 @@ Begin
     Exit;
   End;
   If NeedCalc Then Recalc;
-  SetLength(A, N * N);
-  SetLength(Inv, N * N);
+  A := ZAlloc(N * N * 8);
+  Inv := ZAlloc(N * N * 8);
   ReadMatrix(X, A, Ok);
   If Not Ok Then
   Begin
     ErrorMsg('La matrice contient des valeurs non num' + #130 + 'riques');
+    ZFree(A, N * N * 8); ZFree(Inv, N * N * 8);
     Exit;
   End;
   For I := 0 To N - 1 Do
     For J := 0 To N - 1 Do
-      If I = J Then Inv[I * N + J] := 1 Else Inv[I * N + J] := 0;
+      If I = J Then Inv^[I * N + J] := 1 Else Inv^[I * N + J] := 0;
   For I := 0 To N - 1 Do
   Begin
     P := I;
     For K := I + 1 To N - 1 Do
-      If Abs(A[K * N + I]) > Abs(A[P * N + I]) Then P := K;
-    If Abs(A[P * N + I]) < 1.0E-12 Then
+      If Abs(A^[K * N + I]) > Abs(A^[P * N + I]) Then P := K;
+    If Abs(A^[P * N + I]) < 1.0E-12 Then
     Begin
       ErrorMsg('Matrice singuli' + #138 + 're (non inversible)');
+      ZFree(A, N * N * 8); ZFree(Inv, N * N * 8);
       Exit;
     End;
     If P <> I Then
       For J := 0 To N - 1 Do
       Begin
-        T := A[I * N + J]; A[I * N + J] := A[P * N + J]; A[P * N + J] := T;
-        T := Inv[I * N + J]; Inv[I * N + J] := Inv[P * N + J]; Inv[P * N + J] := T;
+        T := A^[I * N + J]; A^[I * N + J] := A^[P * N + J]; A^[P * N + J] := T;
+        T := Inv^[I * N + J]; Inv^[I * N + J] := Inv^[P * N + J]; Inv^[P * N + J] := T;
       End;
-    F := A[I * N + I];
+    F := A^[I * N + I];
     For J := 0 To N - 1 Do
     Begin
-      A[I * N + J] := A[I * N + J] / F;
-      Inv[I * N + J] := Inv[I * N + J] / F;
+      A^[I * N + J] := A^[I * N + J] / F;
+      Inv^[I * N + J] := Inv^[I * N + J] / F;
     End;
     For K := 0 To N - 1 Do
       If K <> I Then
       Begin
-        F := A[K * N + I];
+        F := A^[K * N + I];
         If F <> 0 Then
           For J := 0 To N - 1 Do
           Begin
-            A[K * N + J] := A[K * N + J] - F * A[I * N + J];
-            Inv[K * N + J] := Inv[K * N + J] - F * Inv[I * N + J];
+            A^[K * N + J] := A^[K * N + J] - F * A^[I * N + J];
+            Inv^[K * N + J] := Inv^[K * N + J] - F * Inv^[I * N + J];
           End;
       End;
   End;
   For I := 0 To N - 1 Do
     For J := 0 To N - 1 Do
-      SetNumber(SR[srMatOut].C1 + J, SR[srMatOut].R1 + I, Inv[I * N + J]);
+      SetNumber(SR[srMatOut].C1 + J, SR[srMatOut].R1 + I, Inv^[I * N + J]);
+  ZFree(A, N * N * 8); ZFree(Inv, N * N * 8);
   Changed;
 End;
 
 Procedure MatrixMultiply;
-Var XA, XB : TRng; RA, CA, RB, CB, I, J, K : LongInt; A, B : Array Of Double; S : Double; Ok, Ok2 : Boolean;
+Var XA, XB : TRng; RA, CA, RB, CB, I, J, K : LongInt; A, B : PDblArr; S : Double; Ok, Ok2 : Boolean;
 Begin
   XA := SR[srMatA]; XB := SR[srMatB];
   If Not RngOk(XA) Or Not RngOk(XB) Then Exit;
@@ -11318,29 +11421,31 @@ Begin
     Exit;
   End;
   If NeedCalc Then Recalc;
-  SetLength(A, RA * CA);
-  SetLength(B, RB * CB);
+  A := ZAlloc(RA * CA * 8);
+  B := ZAlloc(RB * CB * 8);
   ReadMatrix(XA, A, Ok);
   ReadMatrix(XB, B, Ok2);
   If Not (Ok And Ok2) Then
   Begin
     ErrorMsg('Les matrices contiennent des valeurs non num' + #130 + 'riques');
+    ZFree(A, RA * CA * 8); ZFree(B, RB * CB * 8);
     Exit;
   End;
   For I := 0 To RA - 1 Do
     For J := 0 To CB - 1 Do
     Begin
       S := 0;
-      For K := 0 To CA - 1 Do S := S + A[I * CA + K] * B[K * CB + J];
+      For K := 0 To CA - 1 Do S := S + A^[I * CA + K] * B^[K * CB + J];
       SetNumber(SR[srMatOut].C1 + J, SR[srMatOut].R1 + I, S);
     End;
+  ZFree(A, RA * CA * 8); ZFree(B, RB * CB * 8);
   Changed;
 End;
 
 { ---- Regression ---- }
 
 Procedure DataRegression;
-Var XR, YR : TRng; N, K, I, J, L, M, OC, ORr, P : LongInt; X, Y, A, A0, Bv, Coef, SE, Rs, MX : Array Of Double;
+Var XR, YR : TRng; N, K, I, J, L, M, OC, ORr, P : LongInt; X, Y, A, A0, Bv, Coef, SE, Rs, MX : PDblArr;
     V : TVal; Yhat, SSE, SST, Mean, F, T, S2, MY : Double; Ok : Boolean;
 Begin
   XR := SR[srRegX]; YR := SR[srRegY];
@@ -11358,76 +11463,76 @@ Begin
   End;
   If NeedCalc Then Recalc;
   M := K + 1;
-  SetLength(X, N * M);
-  SetLength(Y, N);
+  X := ZAlloc(N * M * 8);
+  Y := ZAlloc(N * 8);
   For I := 0 To N - 1 Do
   Begin
-    If RegZero Then X[I * M] := 0 Else X[I * M] := 1;
+    If RegZero Then X^[I * M] := 0 Else X^[I * M] := 1;
     For J := 0 To K - 1 Do
     Begin
       CellValue(XR.C1 + J, XR.R1 + I, V);
-      If V.K = vNum Then X[I * M + J + 1] := V.N Else X[I * M + J + 1] := 0;
+      If V.K = vNum Then X^[I * M + J + 1] := V.N Else X^[I * M + J + 1] := 0;
     End;
     CellValue(YR.C1, YR.R1 + I, V);
-    If V.K = vNum Then Y[I] := V.N Else Y[I] := 0;
+    If V.K = vNum Then Y^[I] := V.N Else Y^[I] := 0;
   End;
   { avec la constante : donnees centrees (moyennes retirees), plus exact ;
     la constante est retrouvee a la fin }
-  SetLength(MX, M);
-  For J := 0 To M - 1 Do MX[J] := 0;
+  MX := ZAlloc(M * 8);
+  For J := 0 To M - 1 Do MX^[J] := 0;
   MY := 0;
   If Not RegZero Then
   Begin
     For I := 0 To N - 1 Do
     Begin
-      For J := 1 To K Do MX[J] := MX[J] + X[I * M + J];
-      MY := MY + Y[I];
+      For J := 1 To K Do MX^[J] := MX^[J] + X^[I * M + J];
+      MY := MY + Y^[I];
     End;
-    For J := 1 To K Do MX[J] := MX[J] / N;
+    For J := 1 To K Do MX^[J] := MX^[J] / N;
     MY := MY / N;
     For I := 0 To N - 1 Do
     Begin
-      For J := 1 To K Do X[I * M + J] := X[I * M + J] - MX[J];
-      Y[I] := Y[I] - MY;
+      For J := 1 To K Do X^[I * M + J] := X^[I * M + J] - MX^[J];
+      Y^[I] := Y^[I] - MY;
     End;
   End;
   { equations normales (X'X) b = X'y ; avec la constante nulle, la
     premiere inconnue est forcee a 0 }
-  SetLength(A, M * (M + 1));
-  SetLength(Coef, M);
-  SetLength(SE, M);
+  A := ZAlloc(M * (M + 1) * 8);
+  Coef := ZAlloc(M * 8);
+  SE := ZAlloc(M * 8);
   For I := 0 To M - 1 Do
     For J := 0 To M - 1 Do
     Begin
       F := 0;
-      For L := 0 To N - 1 Do F := F + X[L * M + I] * X[L * M + J];
-      A[I * (M + 1) + J] := F;
+      For L := 0 To N - 1 Do F := F + X^[L * M + I] * X^[L * M + J];
+      A^[I * (M + 1) + J] := F;
     End;
   For I := 0 To M - 1 Do
   Begin
     F := 0;
-    For L := 0 To N - 1 Do F := F + X[L * M + I] * Y[L];
-    A[I * (M + 1) + M] := F;
+    For L := 0 To N - 1 Do F := F + X^[L * M + I] * Y^[L];
+    A^[I * (M + 1) + M] := F;
   End;
   If RegZero Then
   Begin
-    For J := 0 To M Do A[J] := 0;
-    A[0] := 1;
+    For J := 0 To M Do A^[J] := 0;
+    A^[0] := 1;
   End;
-  SetLength(A0, M * (M + 1));
-  For I := 0 To M * (M + 1) - 1 Do A0[I] := A[I];
+  A0 := ZAlloc(M * (M + 1) * 8);
+  For I := 0 To M * (M + 1) - 1 Do A0^[I] := A^[I];
   { Gauss-Jordan avec inverse pour les erreurs types }
-  SetLength(Bv, M * M);
+  Bv := ZAlloc(M * M * 8);
   For I := 0 To M - 1 Do
     For J := 0 To M - 1 Do
-      If I = J Then Bv[I * M + J] := 1 Else Bv[I * M + J] := 0;
+      If I = J Then Bv^[I * M + J] := 1 Else Bv^[I * M + J] := 0;
   Ok := True;
   For I := 0 To M - 1 Do
   Begin
     P := I;
     For L := I + 1 To M - 1 Do
-      If Abs(A[L * (M + 1) + I]) > Abs(A[P * (M + 1) + I]) Then P := L;
-    If Abs(A[P * (M + 1) + I]) < 1.0E-12 Then
+      If Abs(A^[L * (M + 1) + I]) > Abs(A^[P * (M + 1) + I]) Then P := L;
+    If Abs(A^[P * (M + 1) + I]) < 1.0E-12 Then
     Begin
       Ok := False;
       Break;
@@ -11436,74 +11541,77 @@ Begin
     Begin
       For J := 0 To M Do
       Begin
-        T := A[I * (M + 1) + J]; A[I * (M + 1) + J] := A[P * (M + 1) + J]; A[P * (M + 1) + J] := T;
+        T := A^[I * (M + 1) + J]; A^[I * (M + 1) + J] := A^[P * (M + 1) + J]; A^[P * (M + 1) + J] := T;
       End;
       For J := 0 To M - 1 Do
       Begin
-        T := Bv[I * M + J]; Bv[I * M + J] := Bv[P * M + J]; Bv[P * M + J] := T;
+        T := Bv^[I * M + J]; Bv^[I * M + J] := Bv^[P * M + J]; Bv^[P * M + J] := T;
       End;
     End;
-    F := A[I * (M + 1) + I];
-    For J := 0 To M Do A[I * (M + 1) + J] := A[I * (M + 1) + J] / F;
-    For J := 0 To M - 1 Do Bv[I * M + J] := Bv[I * M + J] / F;
+    F := A^[I * (M + 1) + I];
+    For J := 0 To M Do A^[I * (M + 1) + J] := A^[I * (M + 1) + J] / F;
+    For J := 0 To M - 1 Do Bv^[I * M + J] := Bv^[I * M + J] / F;
     For L := 0 To M - 1 Do
       If L <> I Then
       Begin
-        F := A[L * (M + 1) + I];
+        F := A^[L * (M + 1) + I];
         If F <> 0 Then
         Begin
-          For J := 0 To M Do A[L * (M + 1) + J] := A[L * (M + 1) + J] - F * A[I * (M + 1) + J];
-          For J := 0 To M - 1 Do Bv[L * M + J] := Bv[L * M + J] - F * Bv[I * M + J];
+          For J := 0 To M Do A^[L * (M + 1) + J] := A^[L * (M + 1) + J] - F * A^[I * (M + 1) + J];
+          For J := 0 To M - 1 Do Bv^[L * M + J] := Bv^[L * M + J] - F * Bv^[I * M + J];
         End;
       End;
   End;
   If Not Ok Then
   Begin
     ErrorMsg('Impossible de calculer la r' + #130 + 'gression (colonnes d' + #130 + 'pendantes)');
+    ZFree(X, N * M * 8); ZFree(Y, N * 8); ZFree(MX, M * 8);
+    ZFree(A, M * (M + 1) * 8); ZFree(Coef, M * 8); ZFree(SE, M * 8);
+    ZFree(A0, M * (M + 1) * 8); ZFree(Bv, M * M * 8);
     Exit;
   End;
-  For I := 0 To M - 1 Do Coef[I] := A[I * (M + 1) + M];
+  For I := 0 To M - 1 Do Coef^[I] := A^[I * (M + 1) + M];
   { deux passes de raffinement : b := b + inv(A) (c - A b) }
-  SetLength(Rs, M);
+  Rs := ZAlloc(M * 8);
   For P := 1 To 2 Do
   Begin
     For I := 0 To M - 1 Do
     Begin
-      F := A0[I * (M + 1) + M];
-      For J := 0 To M - 1 Do F := F - A0[I * (M + 1) + J] * Coef[J];
-      Rs[I] := F;
+      F := A0^[I * (M + 1) + M];
+      For J := 0 To M - 1 Do F := F - A0^[I * (M + 1) + J] * Coef^[J];
+      Rs^[I] := F;
     End;
     For I := 0 To M - 1 Do
     Begin
       F := 0;
-      For J := 0 To M - 1 Do F := F + Bv[I * M + J] * Rs[J];
-      Coef[I] := Coef[I] + F;
+      For J := 0 To M - 1 Do F := F + Bv^[I * M + J] * Rs^[J];
+      Coef^[I] := Coef^[I] + F;
     End;
   End;
   SSE := 0; Mean := 0;
-  For L := 0 To N - 1 Do Mean := Mean + Y[L];
+  For L := 0 To N - 1 Do Mean := Mean + Y^[L];
   Mean := Mean / N;
   SST := 0;
   For L := 0 To N - 1 Do
   Begin
     Yhat := 0;
-    For I := 0 To M - 1 Do Yhat := Yhat + Coef[I] * X[L * M + I];
-    SSE := SSE + Sqr(Y[L] - Yhat);
-    If RegZero Then SST := SST + Sqr(Y[L]) Else SST := SST + Sqr(Y[L] - Mean);
+    For I := 0 To M - 1 Do Yhat := Yhat + Coef^[I] * X^[L * M + I];
+    SSE := SSE + Sqr(Y^[L] - Yhat);
+    If RegZero Then SST := SST + Sqr(Y^[L]) Else SST := SST + Sqr(Y^[L] - Mean);
   End;
   If RegZero Then L := N - K Else L := N - K - 1;
   If L < 1 Then L := 1;
   S2 := SSE / L;
   If Not RegZero Then
   Begin
-    F := MY + Coef[0];
-    For J := 1 To K Do F := F - Coef[J] * MX[J];
-    Coef[0] := F;
+    F := MY + Coef^[0];
+    For J := 1 To K Do F := F - Coef^[J] * MX^[J];
+    Coef^[0] := F;
   End;
   OC := SR[srRegOut].C1; ORr := SR[srRegOut].R1;
   SetLabel(OC + 1, ORr, '''R' + #130 + 'sultats de la r' + #130 + 'gression :');
   SetLabel(OC, ORr + 1, '''Constante');
-  SetNumber(OC + 3, ORr + 1, Coef[0]);
+  SetNumber(OC + 3, ORr + 1, Coef^[0]);
   SetLabel(OC, ORr + 2, '''Err. type de Y estim' + #130 + 'e');
   SetNumber(OC + 3, ORr + 2, Sqrt(S2));
   SetLabel(OC, ORr + 3, '''R au carr' + #130);
@@ -11516,11 +11624,14 @@ Begin
   SetLabel(OC, ORr + 8, '''Err. type des coef.');
   For J := 1 To K Do
   Begin
-    SetNumber(OC + 1 + J, ORr + 7, Coef[J]);
-    T := S2 * Bv[J * M + J];
+    SetNumber(OC + 1 + J, ORr + 7, Coef^[J]);
+    T := S2 * Bv^[J * M + J];
     If T < 0 Then T := 0;
     SetNumber(OC + 1 + J, ORr + 8, Sqrt(T));
   End;
+  ZFree(X, N * M * 8); ZFree(Y, N * 8); ZFree(MX, M * 8);
+  ZFree(A, M * (M + 1) * 8); ZFree(Coef, M * 8); ZFree(SE, M * 8);
+  ZFree(A0, M * (M + 1) * 8); ZFree(Bv, M * M * 8); ZFree(Rs, M * 8);
   Changed;
 End;
 
@@ -14466,6 +14577,21 @@ Begin
   MatrixInvert;
   TExpect('D10', '0.6');
   TExpect('E10', '-0.7');
+  { demande 335 : produit de matrices et frequence (tableaux de travail
+    sur le tas) }
+  TPut('D13', '1'); TPut('E13', '0'); TPut('D14', '2'); TPut('E14', '1');
+  SetRng(SR[srMatA], 0, 9, 1, 10); SetRng(SR[srMatB], 3, 12, 4, 13); SetRng(SR[srMatOut], 6, 12, 6, 12);
+  MatrixMultiply;
+  TExpect('G13', '18');
+  TExpect('H13', '7');
+  TExpect('G14', '14');
+  TExpect('H14', '6');
+  TPut('F1', '2'); TPut('F2', '4');
+  SetRng(SR[srDistV], 1, 0, 1, 4); SetRng(SR[srDistB], 5, 0, 5, 1);
+  DataDistribution;
+  TExpect('G1', '2');
+  TExpect('G2', '2');
+  TExpect('G3', '1');
   { clavier : menus et saisie comme un utilisateur }
   ResetSheet;
   TKeys('123~{RIGHT}+A1*2~{RIGHT}''Libell'#130'~');
@@ -14747,6 +14873,222 @@ Begin
   ResetSheet;
 End;
 
+{ ---- mesures (/BENCH, demande 335) ---- }
+{ Le code du banc est compile sans l'optimiseur d'OS2PC : il coute le
+  meme temps avant et apres les optimisations, et seules changent les
+  routines du tableur qu'il appelle. Chaque etape ecrit sur COM1 son
+  temps (GetTickCount) et une empreinte de son resultat (FNV-1a des
+  valeurs, du texte des formules ou de l'ecran) : les empreintes doivent
+  rester les memes d'une version du programme a l'autre. }
+{$IFDEF OS2PC}
+{$OPTIMIZATION OFF}
+{$ENDIF}
+
+Const
+  BnRows = 1000;              { lignes de la grosse feuille }
+  BnCols = 8;                 { colonnes A a H }
+
+Var
+  BnHash : LongInt;
+  BnT0, BnT, BnTot : LongInt;
+
+Procedure BnMix(S : String);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do BnHash := (BnHash Xor Ord(S[K])) * 16777619;
+  BnHash := (BnHash Xor 10) * 16777619;
+End;
+
+Function BnHex(V : LongInt) : String;
+Const Hx : String[16] = '0123456789ABCDEF';
+Var S : String; K : LongInt;
+Begin
+  S := '';
+  For K := 7 DownTo 0 Do S := S + Hx[((V Shr (K * 4)) And 15) + 1];
+  BnHex := S;
+End;
+
+{ empreinte des valeurs de toutes les cellules }
+Function BnValues : LongInt;
+Var R, C : LongInt;
+Begin
+  BnHash := LongInt($811C9DC5);
+  For R := 0 To MaxR - 1 Do
+    If Rows[R] <> Nil Then
+      For C := 0 To MaxC - 1 Do
+        If Rows[R]^[C] <> Nil Then BnMix(CellName(C, R) + '=' + CellStr(C, R));
+  BnValues := BnHash;
+End;
+
+Procedure BnStart;
+Begin
+  BnT0 := KTicks;
+End;
+
+{ fin de la mesure (l'empreinte est calculee ensuite, hors du temps) }
+Procedure BnStop;
+Begin
+  BnT := KTicks - BnT0;
+  BnTot := BnTot + BnT;
+End;
+
+Procedure BnLog(Name : String; H : LongInt);
+Begin
+  Log('BENCH ' + PadR(Name, 30) + PadL(IStr(BnT), 7) + ' ms  empreinte ' + BnHex(H));
+End;
+
+{ grosse feuille : nombres, sommes cumulees, @IF, fonctions, chaines,
+  recherches, statistiques d'une ligne }
+Procedure BnFill;
+Var R : LongInt; S : String;
+Begin
+  ResetSheet;
+  RecalcAuto := False;
+  For R := 1 To BnRows Do
+  Begin
+    S := IStr(R);
+    TPut('A' + S, IStr((R * 37) Mod 101 + 1));
+    If R = 1 Then TPut('B1', '+A1*1.5')
+    Else TPut('B' + S, '+A' + S + '*1.5+B' + IStr(R - 1) + '/2');
+    If R <= 10 Then TPut('C' + S, '@SUM($A$1..A' + S + ')')
+    Else TPut('C' + S, '@SUM(A' + IStr(R - 9) + '..A' + S + ')');
+    TPut('D' + S, '@IF(B' + S + '>C' + S + '/' + S + ';B' + S + '-C' + S + '/' + S + ';@ROUND(C' + S + '/3;2))');
+    TPut('E' + S, '@SQRT(@ABS(D' + S + '))+@MOD(A' + S + ';7)*@INT(B' + S + '/10)');
+    TPut('F' + S, '+"L"&@STRING(A' + S + ';0)&@IF(@MOD(A' + S + ';2)=0;"p";"i")');
+    TPut('G' + S, '@VLOOKUP(@MOD(A' + S + ';50)+1;$A$1..$C$60;2)');
+    TPut('H' + S, '@AVG(A' + S + '..E' + S + ')+@MAX(A' + S + '..E' + S + ')-@MIN(A' + S + '..E' + S + ')+@COUNT($A$1..$B$20)');
+  End;
+End;
+
+{ empreinte du texte des formules (redaction depuis le code compile) }
+Function BnFormulas : LongInt;
+Var R, C : LongInt; P : PCell;
+Begin
+  BnHash := LongInt($811C9DC5);
+  For R := 0 To MaxR - 1 Do
+    If Rows[R] <> Nil Then
+      For C := 0 To MaxC - 1 Do
+      Begin
+        P := Rows[R]^[C];
+        If (P <> Nil) And (P^.Kind = ckFormula) Then BnMix(FormulaText(P, C, R));
+      End;
+  BnFormulas := BnHash;
+End;
+
+{ empreinte de l'ecran (panneau sans la ligne d'etat, qui montre l'heure) }
+Function BnScreen : LongInt;
+Var Y : LongInt;
+Begin
+  For Y := 0 To ScrH - 2 Do BnMix(ScrText(Y));
+  BnScreen := BnHash;
+End;
+
+Procedure BnErase(N : String);
+Var F : File;
+Begin
+  Assign(F, N);
+  Erase(F);
+  If IOResult <> 0 Then ;
+End;
+
+Procedure BnFile(Dir, Ext : String; Want : LongInt);
+Var H : LongInt; M : String;
+Begin
+  BnStart;
+  If Not SaveSheet(Dir + 'BENCH' + Ext) Then Log('BENCH ecriture impossible : ' + Dir + 'BENCH' + Ext);
+  M := LoadSheet(Dir + 'BENCH' + Ext);
+  BnStop;
+  If M <> '' Then Log('BENCH lecture impossible : ' + M);
+  H := BnValues;
+  BnLog('ecriture et lecture ' + Ext, H);
+  If H <> Want Then Log('BENCH ' + Ext + ' : valeurs relues differentes de la feuille');
+  BnErase(Dir + 'BENCH' + Ext);
+End;
+
+Procedure RunBench(Dir, ExDir : String);
+Var K, I, H, HV : LongInt; Ex : Array[0..3] Of String[12]; M : String;
+Begin
+  If Dir <> '' Then Dir := AddSlash(Dir);
+  If ExDir = '' Then ExDir := AddSlash(ExeDir) + '123';
+  ExDir := AddSlash(ExDir);
+  BnTot := 0;
+  Log('');
+  Log('=== ' + ProgName + ' ' + Version + ' : mesures (/BENCH) ===');
+  { saisie : analyse et compilation de 4800 formules }
+  BnStart;
+  BnFill;
+  BnStop;
+  BnLog('saisie (' + IStr(BnRows * BnCols) + ' cellules)', BnValues);
+  { recalcul en ordre naturel }
+  BnStart;
+  For K := 1 To 10 Do Recalc;
+  BnStop;
+  HV := BnValues;
+  BnLog('recalcul naturel x10', HV);
+  { recalcul par colonne, puis par ligne }
+  BnStart;
+  For K := 1 To 2 Do
+  Begin
+    RecalcOrder := 1; Recalc;
+    RecalcOrder := 2; Recalc;
+  End;
+  RecalcOrder := 0;
+  BnStop;
+  BnLog('recalcul colonne et ligne x2', BnValues);
+  Recalc;
+  { redaction des formules }
+  BnStart;
+  H := BnFormulas;
+  BnStop;
+  BnLog('redaction des formules', H);
+  { affichage : 150 ecrans en descendant dans la feuille }
+  BnStart;
+  For K := 0 To 149 Do
+  Begin
+    CurR := (K * 6) Mod BnRows;
+    CurC := K Mod BnCols;
+    DrawAll;
+  End;
+  BnStop;
+  BnHash := LongInt($811C9DC5);
+  BnLog('affichage (150 ecrans)', BnScreen);
+  CurR := 0; CurC := 0;
+  { fichiers }
+  BnFile(Dir, '.WK1', HV);
+  BnFile(Dir, '.WK3', HV);
+  BnFile(Dir, '.WK4', HV);
+  { feuilles d'exemple : chargees, recalculees }
+  Ex[0] := 'BUDGET.WK1'; Ex[1] := 'PRET.WK1'; Ex[2] := 'CLIENTS.WK1'; Ex[3] := 'VENTES.WK1';
+  For K := 0 To 3 Do
+  Begin
+    M := ExDir + Ex[K];
+    If Not FileExists(M) Then Continue;
+    BnStart;
+    M := LoadSheet(M);
+    BnStop;
+    If M <> '' Then Log('BENCH ' + Ex[K] + ' : ' + M);
+    H := BnValues;
+    BnT0 := KTicks - BnT;
+    For I := 1 To 20 Do
+    Begin
+      MarkAll;
+      Recalc;
+    End;
+    BnTot := BnTot - BnT;
+    BnStop;
+    HV := BnValues;
+    BnLog(Ex[K] + ' lect.+recalc. x20', HV);
+    If H <> HV Then Log('BENCH ' + Ex[K] + ' : valeurs recalculees differentes de celles du fichier');
+    If H <> HV Then Log('BENCH ' + Ex[K] + ' : valeurs recalculees differentes de celles du fichier');
+  End;
+  ResetSheet;
+  Log('BENCH total' + PadL(IStr(BnTot), 33) + ' ms');
+End;
+
+{$IFDEF OS2PC}
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
+
 { ---- feuilles d'exemple (/EXEMPLES) ---- }
 
 Procedure Ex(A, S : String);
@@ -14917,6 +15259,7 @@ Begin
   WriteLn('  /DUMP f      liste des cellules du fichier f');
   WriteLn('  /CONV s c    convertit le fichier s en c (.WK1, .WKS, .CSV)');
   WriteLn('  /EXEMPLES [r]  ' + #130 + 'crit les feuilles d''exemple dans r');
+  WriteLn('  /BENCH [r [e]] mesures (r' + #130 + 'sultats sur COM1) ; fichiers dans r, exemples de e');
   WriteLn;
   WriteLn('La barre oblique / ouvre le menu, F1 l''aide, /Quitte Oui termine.');
 End;
@@ -14987,6 +15330,17 @@ Begin
     WriteLn(ProgName, ' : ', TestOk, ' essai(s) r', #130, 'ussi(s), ', TestBad, ' ', #130, 'chec(s)');
 {$ENDIF}
     If TestBad > 0 Then Halt(1) Else Halt(0);
+  End;
+  If P1 = '/BENCH' Then
+  Begin
+    { demande 335 : mesures, resultats sur COM1 (sous Linux, sur la sortie standard) }
+    TestMode := True;
+{$IFNDEF OS2PC}
+    ConsoleOut := True;
+{$ENDIF}
+    InitScreen;
+    RunBench(P2, P3);
+    Halt(0);
   End;
   If (P1 = '/DUMP') Or (P1 = '/CONV') Or (P1 = '/EXEMPLES') Then
   Begin
