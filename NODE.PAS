@@ -36940,6 +36940,20 @@ Begin
   Else C.Res := MkObj(NewU8FromBytes(Nil, 0));
 End;
 
+{ fs.readSync(0) a la console (demande 361) : une seule lecture, donc une
+  ligne tapee, rendue des qu'on appuie sur Entree (avant : readStdin lisait
+  tout jusqu'a Ctrl+Z, et gwbasic.js de corail-DarkGreen attendait sans
+  fin) ; Ctrl+Z en debut de ligne = fin de l'entree (tableau vide) }
+Procedure NatBReadStdinChunk(Var C : TCallCtx);
+Var Buf : Array[0..4095] Of Byte; N : LongInt;
+Begin
+  FlushOut;
+  N := PlatRead(0, @Buf, SizeOf(Buf));
+  If (N > 0) And (Buf[0] = 26) Then N := 0;
+  If N > 0 Then C.Res := MkObj(NewU8FromBytes(@Buf[0], N))
+  Else C.Res := MkObj(NewU8FromBytes(Nil, 0));
+End;
+
 { lit une ligne de l'entree standard (sans la fin de ligne) ; null a la fin }
 Procedure NatBReadLine(Var C : TCallCtx);
 Var S : AnsiString; Ch : Char; N : LongInt; Any : Boolean;
@@ -37478,6 +37492,7 @@ Begin
   DefMethod(B, 'latin1Encode', @NatBLatin1Encode, 1);
   DefMethod(B, 'writeFd', @NatBWriteFd, 2);
   DefMethod(B, 'readStdin', @NatBReadStdin, 0);
+  DefMethod(B, 'readStdinChunk', @NatBReadStdinChunk, 0);
   DefMethodM(B, 'readLine', @NatBReadLine, 0, 0);
   DefMethodM(B, 'readLineNL', @NatBReadLine, 0, 1);
   DefMethod(B, 'isatty', @NatBIsatty, 1);
@@ -38070,9 +38085,9 @@ Begin
   S := S + '  chk(binding.writeFile(path, '''', false), ''open'', path);' + #10 + '  }' + #10 + '  const fd = nextFd++;' + #10 + '  fds.set(fd, { path: pathMod.resolve(path), fl, pos: 0, data: null, dir: ex === 2 });' + #10 + '  return fd;' + #10 + '}' + #10 + 'function closeSync(fd) {' + #10 + '  getFd(fd, ''close'');' + #10;
   S := S + '  fds.delete(fd);' + #10 + '}' + #10 + 'function fdData(f) {' + #10 + '  if (f.data === null) {' + #10 + '  const r = binding.readFile(f.path);' + #10 + '  f.data = typeof r === ''string'' ? new Uint8Array(0) : r;' + #10 + '  }' + #10 + '  return f.data;' + #10;
   S := S + '}' + #10 + 'function readSync(fd, buffer, offsetOrOptions, length, position) {' + #10 + '  const f = getFd(fd, ''read'');' + #10 + '  if (!ArrayBuffer.isView(buffer)) throw codes.ERR_INVALID_ARG_TYPE(''buffer'', [''Buffer'', ''TypedArray'', ''DataView''], buffer);' + #10 + '  let offset = offsetOrOptions;' + #10 + '  if (offset !== null && typeof offset === ''object'') ({ offset = 0, length = buffer.byteLength - offset, position = null } = offset);' + #10 + '  if (offset === undefined) offset = 0;' + #10 + '  if (length === undefined) length = buffer.byteLength - offset;' + #10;
-  S := S + '  const u = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);' + #10 + '  if (fd === 0) {' + #10 + '  if (stdinBuf === null) stdinBuf = binding.readStdin();' + #10 + '  const n = Math.min(length, stdinBuf.length - stdinPos);' + #10 + '  u.set(stdinBuf.subarray(stdinPos, stdinPos + n), offset);' + #10 + '  stdinPos += n;' + #10 + '  return n;' + #10 + '  }' + #10;
+  S := S + '  const u = new Uint8Array(buffer.buffer, buffer.byteOffset, buffer.byteLength);' + #10 + '  if (fd === 0) {' + #10 + '  if (stdinTty === null) stdinTty = binding.isatty(0);' + #10 + '  if (stdinTty) { if (stdinBuf === null || stdinPos >= stdinBuf.length) { stdinBuf = binding.readStdinChunk(); stdinPos = 0; } }' + #10 + '  else if (stdinBuf === null) stdinBuf = binding.readStdin();' + #10 + '  const n = Math.min(length, stdinBuf.length - stdinPos);' + #10 + '  u.set(stdinBuf.subarray(stdinPos, stdinPos + n), offset);' + #10 + '  stdinPos += n;' + #10 + '  return n;' + #10 + '  }' + #10;
   S := S + '  if (f.dir) throw sysError(''EISDIR'', ''read'');' + #10 + '  if (!f.fl.read) throw sysError(''EBADF'', ''read'');' + #10 + '  const data = fdData(f);' + #10 + '  const pos = position == null || position < 0 ? f.pos : Number(position);' + #10 + '  const n = Math.max(0, Math.min(length, data.length - pos));' + #10 + '  u.set(data.subarray(pos, pos + n), offset);' + #10 + '  if (position == null || position < 0) f.pos += n;' + #10 + '  return n;' + #10;
-  S := S + '}' + #10 + 'let stdinBuf = null, stdinPos = 0;' + #10 + 'function writeSync(fd, buffer, offsetOrOptions, length, position) {' + #10 + '  const f = getFd(fd, ''write'');' + #10 + '  let bytes;' + #10 + '  if (typeof buffer === ''string'') {' + #10 + '  bytes = Buffer.from(buffer, typeof length === ''string'' ? length : ''utf8'');' + #10 + '  position = offsetOrOptions;' + #10;
+  S := S + '}' + #10 + 'let stdinBuf = null, stdinPos = 0, stdinTty = null;' + #10 + 'function writeSync(fd, buffer, offsetOrOptions, length, position) {' + #10 + '  const f = getFd(fd, ''write'');' + #10 + '  let bytes;' + #10 + '  if (typeof buffer === ''string'') {' + #10 + '  bytes = Buffer.from(buffer, typeof length === ''string'' ? length : ''utf8'');' + #10 + '  position = offsetOrOptions;' + #10;
   S := S + '  } else if (ArrayBuffer.isView(buffer)) {' + #10 + '  let offset = offsetOrOptions;' + #10 + '  if (offset !== null && typeof offset === ''object'') ({ offset = 0, length = buffer.byteLength - offset, position = null } = offset);' + #10 + '  if (offset === undefined || offset === null) offset = 0;' + #10 + '  if (length === undefined || length === null) length = buffer.byteLength - offset;' + #10 + '  bytes = new Uint8Array(buffer.buffer, buffer.byteOffset + offset, length);' + #10 + '  } else throw codes.ERR_INVALID_ARG_TYPE(''buffer'', [''string'', ''Buffer'', ''TypedArray'', ''DataView''], buffer);' + #10 + '  if (fd <= 2) return binding.writeFd(fd, bytes);' + #10;
   S := S + '  if (!f.fl.write) throw sysError(''EBADF'', ''write'');' + #10 + '  const pos = typeof position === ''number'' && position >= 0 ? position : f.pos;' + #10 + '  if (f.fl.append || (f.data === null && pos === sizeOf(f))) {' + #10 + '  chk(binding.writeFile(f.path, bytes, true), ''write'');' + #10 + '  f.data = null;' + #10 + '  if (!(typeof position === ''number'' && position >= 0)) f.pos = sizeOf(f);' + #10 + '  } else {' + #10 + '  const data = fdData(f);' + #10;
   S := S + '  const end = Math.max(data.length, pos + bytes.length);' + #10 + '  const nd = new Uint8Array(end);' + #10 + '  nd.set(data);' + #10 + '  nd.set(bytes, pos);' + #10 + '  chk(binding.writeFile(f.path, nd, false), ''write'');' + #10 + '  f.data = nd;' + #10 + '  if (!(typeof position === ''number'' && position >= 0)) f.pos = pos + bytes.length;' + #10 + '  }' + #10;

@@ -107,6 +107,13 @@
   projet de SDK Microsoft.NET.Sdk.Web, .Worker ou .BlazorWebAssembly est
   un executable, comme avec dotnet build (demande 332 : CRM-DarkSlateBlue,
   ASP.NET Core, se genere et demarre ; voir l'en-tete de CSC.PAS, 10).
+  Serveur Kestrel (phase 1) : Demarrer (F5, Ctrl+F5) sur un projet du SDK
+  Microsoft.NET.Sdk.Web genere pour OS/2 lance le programme dans le
+  repertoire du projet (racine du contenu, comme dotnet run) ; son
+  serveur Kestrel ecoute, et le Navigateur Web s'ouvre 4 secondes plus
+  tard sur l'applicationUrl du profil de Properties\launchSettings.json
+  qui a "launchBrowser": true (voir "Kestrel" plus bas et l'en-tete de
+  CSC.PAS, 12).
   Enregistrement sans perte : chaque fichier est garde octet pour octet
   dans un magasin de lignes (voir "Magasin des fichiers texte") ; l'EDI ne
   reecrit que les lignes qu'il change (ajout ou exclusion d'un fichier,
@@ -14221,6 +14228,12 @@ Begin
   RedrawStatus;
 End;
 
+{ repertoire de travail du programme lance ('' : celui de l'executable) ;
+  projet ASP.NET Core : le repertoire du projet, comme dotnet run et
+  Visual Studio (racine du contenu, wwwroot, appsettings.json,
+  Properties\launchSettings.json) }
+Var RunDir : String;
+
 Procedure RunExe(Exe : String);
 Var Rc, S, Hc : LongInt; Res : Array[0..1] Of LongInt; Cmd, Bat, D, Line : String; BatF : Text;
 Begin
@@ -14258,7 +14271,8 @@ Begin
     ShowMsg('Trop de sessions : fermez un programme.', Acc('D^emarrer'), MB_OK Or MB_WARNING);
     Exit;
   End;
-  GoDir(DirOf(Exe));
+  If RunDir <> '' Then GoDir(RunDir) Else GoDir(DirOf(Exe));
+  RunDir := '';
   Dummy := KSes(12, S, 0);
   Rc := DosExecPgm(LongInt(@FailBuf), 64, 4, LongInt(@ArgBuf), 0, LongInt(@Res), Z(Cmd));
   GoDir(WorkDir);
@@ -14285,6 +14299,8 @@ Begin
 End;
 
 Procedure RunWeb(P : LongInt); Forward;
+Procedure KestrelStart(P : LongInt); Forward;
+Function FirstFile(D, N : String) : String; Forward;
 
 Procedure RunStartup;
 Var P : LongInt; E : String;
@@ -14309,7 +14325,112 @@ Begin
     ShowMsg(Acc('Le programme n''a pas ^et^e g^en^er^e : ') + E, Acc('D^emarrer'), MB_OK Or MB_ERROR);
     Exit;
   End;
+  RunDir := '';
+  If (UpStr(Prj^[P].Sdk) = 'MICROSOFT.NET.SDK.WEB') And (TargetOf(CurPlat) = TG_OS2) Then RunDir := Prj^[P].Dir;
   RunExe(E);
+  KestrelStart(P);
+End;
+
+{ ==================================================================== }
+{ Kestrel : projet ASP.NET Core (Zero C#, cible OS/2)                   }
+{ ==================================================================== }
+{ Comme dotnet run et Visual Studio : Demarrer sur un projet du SDK
+  Microsoft.NET.Sdk.Web genere pour OS/2 lance le programme (son serveur
+  Kestrel, ecrit dans la bibliotheque de Zero C#, ecoute lui-meme : voir
+  l'en-tete de CSC.PAS, 12), puis ouvre le Navigateur Web sur l'adresse
+  applicationUrl du premier profil de Properties\launchSettings.json qui
+  a "launchBrowser": true (sans ce fichier : http://localhost:5000).
+  L'ouverture attend 4 secondes (minuterie 9), le temps que le serveur
+  ecoute ; elle n'a pas lieu si le programme est deja termine. localhost,
+  *, + et 0.0.0.0 deviennent 127.0.0.1 pour le navigateur. }
+Var
+  KestrelUrl : String;
+
+Function KestrelLaunchUrl(P : LongInt) : String;
+Var F : Text; S, L, U, V : String; K : LongInt; Br, Fin : Boolean;
+Begin
+  KestrelLaunchUrl := '';
+  U := ''; Br := False; Fin := False;
+  Assign(F, HostPath(Prj^[P].Dir + 'Properties\launchSettings.json'));
+  {$I-} Reset(F); {$I+}
+  If IOResult <> 0 Then
+  Begin
+    Br := True;
+    U := 'http://localhost:5000';
+  End
+  Else
+  Begin
+    While Not Eof(F) And Not Fin Do
+    Begin
+      ReadLn(F, S);
+      L := LoStr(S);
+      If Pos('"launchbrowser"', L) > 0 Then Br := Pos('true', L) > 0;
+      If Pos('"applicationurl"', L) > 0 Then
+      Begin
+        K := Pos('"applicationurl"', L);
+        S := Copy(S, K + 16, 255);
+        K := Pos('"', S); S := Copy(S, K + 1, 255);
+        K := Pos('"', S); If K > 0 Then S := Copy(S, 1, K - 1);
+        V := '';
+        While S <> '' Do
+        Begin
+          K := Pos(';', S);
+          If K = 0 Then Begin L := S; S := ''; End
+          Else Begin L := Copy(S, 1, K - 1); S := Copy(S, K + 1, 255); End;
+          If (V = '') And (LoStr(Copy(L, 1, 7)) = 'http://') Then V := L;
+        End;
+        If V <> '' Then U := V;
+      End;
+      { fin du premier profil qui ouvre le navigateur }
+      If Br And (U <> '') Then Fin := True;
+    End;
+    Close(F);
+  End;
+  If Not Br Or (U = '') Then Exit;
+  { hote : localhost, *, +, 0.0.0.0 -> 127.0.0.1 }
+  K := Pos('://', U);
+  S := Copy(U, K + 3, 255);
+  K := Pos(':', S); If K = 0 Then K := Pos('/', S);
+  If K = 0 Then K := Length(S) + 1;
+  L := LoStr(Copy(S, 1, K - 1));
+  If (L = 'localhost') Or (L = '*') Or (L = '+') Or (L = '0.0.0.0') Or (L = '[::]') Then
+    U := 'http://127.0.0.1' + Copy(S, K, 255);
+  If U[Length(U)] <> '/' Then U := U + '/';
+  KestrelLaunchUrl := U;
+End;
+
+Procedure KestrelStart(P : LongInt);
+Begin
+  KestrelUrl := '';
+  If (P < 0) Or (UpStr(Prj^[P].Sdk) <> 'MICROSOFT.NET.SDK.WEB') Or (TargetOf(CurPlat) <> TG_OS2) Or (RunSes < 0) Then Exit;
+  KestrelUrl := KestrelLaunchUrl(P);
+  If KestrelUrl = '' Then Exit;
+  OutAdd(OS_BUILD, Acc('Serveur Kestrel : ouverture du Navigateur Web sur ') + KestrelUrl);
+  Dummy := WinStartTimer(Hab, Client, 9, 4000);
+End;
+
+Procedure KestrelBrowser;
+Var B : String; R : LongInt; Res : Array[0..1] Of LongInt;
+Begin
+  Dummy := WinStopTimer(Hab, Client, 9);
+  If (KestrelUrl = '') Or (RunSes < 0) Then Exit;
+  B := FirstFile(ExeDir, 'BROWSER.EXE');
+  If Not FileExists(B) Then
+  Begin
+    StatusMsg := Acc('Navigateur Web introuvable : ') + B;
+    RedrawStatus;
+    Exit;
+  End;
+  {$IFDEF OS2PC}
+  ArgBegin(B);
+  ArgAdd(KestrelUrl);
+  Res[0] := 0; Res[1] := 0;
+  R := DosExecPgm(LongInt(@FailBuf), 64, 2, LongInt(@ArgBuf), 0, LongInt(@Res), Z(B));
+  If R <> 0 Then ShowMsg(Acc('Impossible de lancer ') + B + ' (erreur ' + IStr(R) + ').', Acc('D^emarrer'), MB_OK Or MB_ERROR);
+  {$ELSE}
+  Res[0] := 0; R := 0;
+  {$ENDIF}
+  KestrelUrl := '';
 End;
 
 
@@ -14338,7 +14459,6 @@ Const
   WEB_PORT = 8080;
 
 Function WebFirstOf(D, Mask : String) : Boolean; Forward;
-Function FirstFile(D, N : String) : String; Forward;
 
 { racine (dossier du Web.config, avec \) de la page F du projet P, ou '' }
 Function WebRootOfFile(P : LongInt; F : String) : String;
@@ -19699,6 +19819,7 @@ Begin
         If Busy <> (JobBusy Or BuildActive) Then MenuStates;
       End
       Else If (Mp1 And $FFFF) = 8 Then RunPoll
+      Else If (Mp1 And $FFFF) = 9 Then KestrelBrowser
       Else MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
     WM_BUTTON1DOWN :
       Begin
@@ -20088,7 +20209,7 @@ BEGIN
   FiltErr := True; FiltWarn := True; FiltMsg := True;
   ActDoc := -1; NTab := 0; TabFirst := 0;
   RowSel := -1; RowTop := 0; NRows := 0; GSel := 0; GTop := 0;
-  Drag := DG_NONE; TbHot := -1; RunSes := -1; NJob := 0; JobCur := 0;
+  Drag := DG_NONE; TbHot := -1; RunSes := -1; RunDir := ''; NJob := 0; JobCur := 0;
   WinPosX := -1; WinPosY := -1; WinPosW := -1; WinPosH := -1;
   DefTarget := TG_OS2; CurCfg := 'Debug'; CurPlat := 'Any CPU'; StartProj := -1;
   For MK := 1 To MAXREC Do Recent[MK] := '';

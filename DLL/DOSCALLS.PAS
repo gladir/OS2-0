@@ -1541,6 +1541,13 @@ Begin
     Exit;
   End;
   K := HKind(H);
+  { CLS de gwbasic.py : un handle standard (0, 1, 2) redirige par le noyau
+    (CMD : > fichier, < fichier, | tube ; SetStdHandle) n'est plus un
+    peripherique : avant, DosQueryHType repondait toujours 1, donc
+    isatty() de PYTHON3 et des programmes des compilateurs d'OS2-Zero
+    etait vrai meme dans un fichier }
+  If (K = HK_DEV) And HStdFree(H) Then
+    If KTaskCtl(144, -10 - H, 0, 0) <> 0 Then K := HK_FILE;
   If K = HK_FILE Then
   Begin
     PokeL(PType, 0); PokeL(PAttr, 0);

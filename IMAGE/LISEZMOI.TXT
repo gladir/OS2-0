@@ -11774,3 +11774,83 @@ verifiee ; ...$tableau dans un appel seulement vers un parametre
 Taille : WEBSRV.EXE (non compresse) passe de 1 337 856 a 1 437 696
 octets (+99 840 octets, +7,5 %) ; WEBSRV.PAS passe de 40 034 a
 43 255 lignes.
+
+Zero TypeScript : optimisations registres d'OS2PC (demande 359)
+---------------------------------------------------------------
+
+TSC.PAS est compile avec la directive OPTIMIZATION REGVAR,PEEPHOLE
+d'OS2PC (variables dans ESI, EDI et EBX), sauf les essais et le banc
+d'essai, et 87 petites routines declarees Register (parametres dans
+EAX, EDX et ECX) : tampons, lexeurs Modula-2 et TypeScript, curseur de
+l'analyseur, table des objets, emission du code 80386 et 8086. Comme
+pour COBOLC, dont TSC partage l'arriere, la recherche des noms dans
+une portee passe par un index de hachage. La colonne d'un jeton
+TypeScript n'est plus recomptee depuis le debut de la ligne. Nouveau
+mode TSC /BENCH[:dossier] : compile en boucle les exemples de C:\TS
+vers JavaScript et en natif (LX, PE, MZ), duree et empreinte de chaque
+etape sur la console et COM1. Dans QEMU (-icount shift=1) : banc
+d'essai 16,2 -> 9,3 s, compilation native 3,8 -> 2,1 s pour les sept
+exemples ; memes empreintes (fichiers produits identiques octet pour
+octet), TSC /TEST : 30 essais reussis.
+TSC.EXE passe de 1 554 432 a 1 404 928 octets.
+
+Console : CLS de gwbasic.py, ESC 7 / ESC 8 et zone de defilement
+-----------------------------------------------------------------
+
+Corrige : gwbasic.py (corail-yellow) n'effacait pas l'ecran a CLS dans
+une Fenetre OS/2. Trois corrections dans OS2-Zero (gwbasic.py n'avait
+pas de defaut). PYTHON3 : sys.stdout.isatty() rendait toujours False ;
+il donne maintenant la meme reponse que os.isatty(1). DOSCALLS :
+DosQueryHType d'un handle 0, 1 ou 2 redirige par CMD (> fichier,
+< fichier, tube) rend maintenant "fichier" (isatty() etait vrai dans
+un fichier). Noyau : la console connait ESC 7 et ESC 8 (memoriser et
+retablir la position) et la zone de defilement ESC [ haut ; bas r du
+VT100 (ESC [ r l'annule), propre a chaque session ; dans une zone, le
+retour a la ligne apres la derniere colonne est differe, et la ligne
+des touches de gwbasic (ligne 25) ne fait plus defiler l'ecran.
+
+PHP en ligne de commande au clavier (demande 360)
+-------------------------------------------------
+
+Corrige : PHP gwbasic.php (WEBSRV /PSP) demandait deux Ctrl+Z avant
+d'afficher quoi que ce soit, puis quittait sans lire les commandes.
+STDIN est maintenant lu ligne par ligne (fgets) au lieu d'etre lu en
+entier a la premiere lecture ; a la console, Ctrl+Z en debut de ligne
+marque la fin de l'entree. La sortie est ecrite au fur et a mesure
+(avant chaque lecture, a fflush, sauf dans un ob_start) et LF devient
+CR LF a la console. stream_isatty et posix_isatty disent si le flux
+est la console.
+
+NODE : saisie au clavier dans gwbasic.js (demande 361)
+------------------------------------------------------
+
+Corrige : NODE gwbasic.js (corail-DarkGreen) ne reconnaissait pas les
+commandes tapees. fs.readSync(0, ...) lisait toute l'entree jusqu'a
+Ctrl+Z ; a la console, il rend maintenant la ligne tapee des qu'on
+appuie sur Entree (Ctrl+Z en debut de ligne : fin de l'entree). Une
+entree redirigee (< fichier, tube) est toujours lue d'un coup.
+
+Zero C# : serveur Kestrel (phase 1)
+-----------------------------------
+
+Un programme ASP.NET Core compile par Zero C# pour OS/2 sert vraiment
+HTTP : app.Run() demarre un serveur Kestrel ecrit en C# dans la
+bibliotheque integree de Zero C# (sockets de TCPIP32.DLL, un seul fil).
+Il lit Properties\launchSettings.json et appsettings.json comme
+dotnet run, ecoute par defaut sur http://localhost:5000 et ecrit le
+journal de Kestrel ; Ctrl+C dans la fenetre l'arrete. Pris en charge :
+API minimales (MapGet, MapPost..., parametres et contraintes de route,
+JSON), controleurs ([ApiController], routes conventionnelles et
+d'attributs, IActionResult, validation [Required] et [StringLength]),
+fichiers statiques de wwwroot, page d'erreur du developpeur, services
+scoped par requete, EF Core en memoire. Les vues Razor (.cshtml) ne
+sont pas encore compilees : une page montre le modele (phase 2). Pas
+d'HTTPS (phase 4) ; Kestrel n'existe que pour la cible OS/2.
+
+Sans ramasse-miettes, chaque requete garde environ 2,8 Ko du tas
+(4,9 Ko avec une connexion par requete) : redemarrer de temps en temps
+un serveur qui tourne longtemps. Dans Vitrine Studio, Demarrer (F5 ou
+Ctrl+F5) sur un projet du SDK Web lance le programme dans le
+repertoire du projet et ouvre le Navigateur Web sur son adresse
+(launchBrowser de launchSettings.json). Exemple : CRM-DarkSlateBlue
+ecoute sur http://localhost:5269.

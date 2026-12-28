@@ -28,6 +28,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [Tas du noyau rapide (corrigé, demande 303)](#tas-du-noyau-rapide-corrigé-demande-303)
 - [DLL et environnement : déchargement par DosFreeModule et environnement propre de chaque processus (nouveau, demande 326)](#dll-et-environnement--déchargement-par-dosfreemodule-et-environnement-propre-de-chaque-processus-nouveau-demande-326)
 - [Recherche de fichiers : noms de plus de 12 caractères (corrigé)](#recherche-de-fichiers--noms-de-plus-de-12-caractères-corrigé)
+- [Console VT100 : position mémorisée, zone de défilement et handles redirigés (corrigé)](#console-vt100--position-mémorisée-zone-de-défilement-et-handles-redirigés-corrigé)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
 
@@ -396,3 +397,16 @@ Limites : le runtime d'OS2PC appelle toujours le noyau pour chaque bloc (pas de 
 	<li><code>GIT init C:\SOURCE\Corail-DarkSlateBlue</code> : « Initialized empty Git repository » (avant : « cannot mkdir »).</li>
 	<li><code>SET HTTPS_PROXY=...</code> puis <code>GIT clone https://github.com/gladir/Corail-DarkSlateBlue C:\SOURCE\Corail-DarkSlateBlue</code> : code de sortie 0, les six fichiers du dépôt avec les mêmes tailles que sur GitHub, environ 480 Ko encore libres sur <code>C:</code>.</li>
 </ul>
+
+## Console VT100 : position mémorisée, zone de défilement et handles redirigés (corrigé)
+
+<b>Corrigé.</b> L'interpréteur <b>gwbasic.py</b> du dépôt corail-yellow (lancé par <code>PYTHON3 gwbasic.py</code> dans une Fenêtre OS/2) n'effaçait pas l'écran à la commande <code>CLS</code>. Le défaut n'était pas dans gwbasic.py, mais dans OS2-Zero, à trois endroits :
+<ul>
+	<li><b>PYTHON3</b> : <code>sys.stdout.isatty()</code> (et <code>sys.stdin</code>, <code>sys.stderr</code>) rendait toujours <code>False</code> hors d'Unix, alors que <code>os.isatty(1)</code> rendait <code>True</code>. gwbasic.py, qui demande <code>sys.stdout.isatty()</code>, n'écrivait donc aucune séquence ANSI (CLS, LOCATE, COLOR). La méthode <code>isatty()</code> des trois flux standard donne maintenant la même réponse que <code>os.isatty(0/1/2)</code>.</li>
+	<li><b>DOSCALLS.DLL</b> : <code>DosQueryHType</code> répondait « périphérique » pour les handles 0, 1 et 2 même redirigés par CMD (<code>&gt; fichier</code>, <code>&lt; fichier</code>, <code>|</code>) ; <code>isatty()</code> était donc vrai dans un fichier, qui recevait alors des séquences ANSI. Un handle standard redirigé par le noyau (<code>KrnTaskCtl 144</code>) est maintenant un fichier.</li>
+	<li><b>Noyau (console)</b> : l'analyseur ANSI de la console (<code>AnsiDo</code>, <code>ConWrite0</code>) connaît maintenant <code>ESC 7</code> / <code>ESC 8</code> (mémoriser et rétablir la position du curseur, comme <code>ESC[s</code> / <code>ESC[u</code>) et la <b>zone de défilement</b> <code>ESC[haut;basr</code> du VT100 (<code>ESC[r</code> l'annule ; <code>CLS</code> aussi). La zone est propre à chaque session (<code>SRgnOn</code>, <code>SRgnT</code>, <code>SRgnB</code>). Tant qu'elle existe, la sortie passe par <code>ConPutRgn</code> : un saut de ligne en bas de la zone fait défiler la zone seule (<code>ScrollRgn</code>), et le retour à la ligne après la dernière colonne est différé jusqu'au caractère suivant, comme sur un terminal. gwbasic.py, gwbasic.php et gwbasic.js écrivent leur ligne des touches (<code>1LIST 2RUN ...</code>, 80 colonnes) sur la ligne 25 hors de la zone <code>ESC[1;24r</code> : avant, cette ligne faisait défiler tout l'écran et « Ok » apparaissait en bas après <code>CLS</code>. Sans zone de défilement, la console se comporte exactement comme avant.</li>
+</ul>
+
+<b>Essai</b> (QEMU, Fenêtre OS/2) : <code>PYTHON3 C:\GWBASIC.PY</code>, <code>print "hello"</code>, <code>cls</code>, <code>print 12</code> : l'écran s'efface, « Ok » revient en haut et la ligne des touches reste en bas ; <code>system</code> rend l'invite de CMD. <code>PYTHON3 -c "import sys,os; print(sys.stdout.isatty(), os.isatty(1))"</code> donne <code>True True</code> à l'écran et <code>False False</code> dans <code>&gt; D:\X.TXT</code> ou dans un tube vers <code>MORE</code>.
+
+<img width="640" height="480" alt="OS2-Zero : gwbasic.py dans une Fenêtre OS/2 après CLS, Ok en haut et ligne des touches en bas" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PYTHON3_GWCLS.png" />
