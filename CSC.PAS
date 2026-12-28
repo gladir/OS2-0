@@ -7094,8 +7094,12 @@ Begin
   StackSize := (TypeSize(T) + 3) And Not 3;
 End;
 
+Const MAXPEND = 256;
+Var PendMem : Array[1..MAXPEND] Of PMember;   { statiques en attente (BuildLayout) }
+    PendCnt : LongInt;
+
 Procedure BuildLayout(T : LongInt);
-Var P : PType; M : PMember; Ofs, A, S, MaxA : LongInt;
+Var P : PType; M : PMember; Ofs, A, S, MaxA, I : LongInt;
 Begin
   P := Ty^[T];
   If P^.Kind In [TY_BOOL..TY_DOUBLE] Then
@@ -7127,29 +7131,21 @@ Begin
         End
         Else Begin Ofs := 4; MaxA := 4; End;
         If T = TString Then Ofs := 8;
+        { structure en cours de disposition : taille inconnue (-1) tant
+          que ses champs d'instance ne sont pas places }
+        If P^.Kind = TY_STRUCT Then P^.Size := -1;
+        { 1. champs d'instance }
         M := P^.Mem;
         While M <> Nil Do
         Begin
-          If (M^.Kind = MK_FIELD) And (M^.Ty > 0) Then
+          If (M^.Kind = MK_FIELD) And (M^.Ty > 0) And (M^.Flags And MF_STATIC = 0) Then
           Begin
             S := TypeSize(M^.Ty);
             A := TypeAlign(M^.Ty);
-            If M^.Flags And MF_STATIC <> 0 Then
-            Begin
-              { champ statique du type lui-meme (Unit.Empty dans la
-                structure Unit) : sa taille n'est connue qu'a la
-                fin de la boucle ; alloue apres (demande 326 : 8 octets
-                reserves pour une Unit de 16 ecrasaient les statiques
-                voisins, HttpRuntime.AppDomainAppPath de Zero ASP.NET) }
-              If M^.Ty <> T Then M^.Ofs := BssAlloc(S, A);
-            End
-            Else
-            Begin
-              If A > MaxA Then MaxA := A;
-              Ofs := (Ofs + A - 1) And Not (A - 1);
-              M^.Ofs := Ofs;
-              Ofs := Ofs + S;
-            End;
+            If A > MaxA Then MaxA := A;
+            Ofs := (Ofs + A - 1) And Not (A - 1);
+            M^.Ofs := Ofs;
+            Ofs := Ofs + S;
           End;
           M := M^.Next;
         End;
@@ -7159,18 +7155,45 @@ Begin
           Ofs := (Ofs + MaxA - 1) And Not (MaxA - 1);
           P^.Size := Ofs;
           P^.Align := MaxA;
-          M := P^.Mem;
-          While M <> Nil Do
-          Begin
-            If (M^.Kind = MK_FIELD) And (M^.Ty = T) And (M^.Flags And MF_STATIC <> 0) Then
-              M^.Ofs := BssAlloc(P^.Size, P^.Align);
-            M := M^.Next;
-          End;
         End
         Else
         Begin
           If T = TString Then P^.Size := 8
           Else P^.Size := (Ofs + 3) And Not 3;
+        End;
+        { 2. champs statiques, une fois la taille du type connue (demande
+          326 : Unit.Empty, statique de la structure Unit elle-meme, etait
+          place avec une taille de 8 au lieu de 16 et ecrasait les
+          statiques voisins, HttpRuntime.AppDomainAppPath de Zero
+          ASP.NET). Un statique d'une structure encore en cours de
+          disposition (cycle A -> B -> A) attend la fin de celle-ci. }
+        M := P^.Mem;
+        While M <> Nil Do
+        Begin
+          If (M^.Kind = MK_FIELD) And (M^.Ty > 0) And (M^.Flags And MF_STATIC <> 0) Then
+          Begin
+            S := TypeSize(M^.Ty);
+            If (S < 0) And (PendCnt < MAXPEND) Then
+            Begin
+              Inc(PendCnt);
+              PendMem[PendCnt] := M;
+            End
+            Else M^.Ofs := BssAlloc(S, TypeAlign(M^.Ty));
+          End;
+          M := M^.Next;
+        End;
+        { statiques d'autres types qui attendaient celui-ci }
+        If (P^.Kind = TY_STRUCT) And (PendCnt > 0) Then
+        Begin
+          I := 1;
+          While I <= PendCnt Do
+            If PendMem[I]^.Ty = T Then
+            Begin
+              PendMem[I]^.Ofs := BssAlloc(P^.Size, P^.Align);
+              PendMem[I] := PendMem[PendCnt];
+              Dec(PendCnt);
+            End
+            Else Inc(I);
         End;
       End;
   End;
