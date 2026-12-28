@@ -11252,3 +11252,20 @@ connus d'avance (localhost et le nom de l'ordinateur ne sont plus que
 des valeurs de repli) et avant le DNS ; il est relu a chaque recherche.
 Configuration TCP/IP (page Noms d'hotes) lit et enregistre ce meme
 fichier ; Bash (getent hosts) suit la variable ETC.
+
+North Commander : coloration syntaxique (F6) et repertoire parent
+-----------------------------------------------------------------
+
+Dans l'editeur interne de North Commander (F4), la touche F6 (Couleur)
+active la coloration syntaxique selon l'extension du fichier : Pascal
+(PAS, PP, INC, DPR), famille C (C, H, CPP, CS, JAVA, JS...), INI (INI,
+CFG, CONFIG.SYS...), XML/HTML (XML, HTM, CONFIG, CSPROJ, ASPX...) et
+CMD/BAT. Un second F6 la retire ; sans couleur est le mode par defaut.
+Le titre de l'editeur indique le langage reconnu, par exemple [Pascal].
+La coloration marche dans la fenetre de PM et en mode texte.
+
+Dans un panneau, Ctrl+PgUp remonte au repertoire parent (comme CD ..) et
+Ctrl+PgDn entre dans le repertoire sous le curseur. Sous VirtualBox, le
+Ctrl de droite est la touche hote : utiliser le Ctrl de gauche.
+Nouveau : Retour arriere, quand la ligne de commande est vide, remonte
+aussi au repertoire parent.

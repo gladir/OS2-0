@@ -17,6 +17,8 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [North Commander : associations des extensions (nouveau)](#north-commander--associations-des-extensions-nouveau)
 - [North Commander : mode texte (plein écran, SSH) (nouveau, demande 156)](#north-commander--mode-texte-plein-écran-ssh-nouveau-demande-156)
 - [North Commander : éditeur interne, lignes de plus de 255 caractères (corrigé, demande 326)](#north-commander--éditeur-interne-lignes-de-plus-de-255-caractères-corrigé-demande-326)
+- [North Commander : coloration syntaxique dans l'éditeur, F6 (nouveau, demande 328)](#north-commander--coloration-syntaxique-dans-léditeur-f6-nouveau-demande-328)
+- [North Commander : répertoire parent par Ctrl+PgUp ou Retour arrière (demande 329)](#north-commander--répertoire-parent-par-ctrlpgup-ou-retour-arrière-demande-329)
 - [Grep pour OS2Zero (APPS/ZGREP.PAS)](#grep-pour-os2zero-appszgreppas)
 - [Éditeur Hex (APPS/HEXEDIT.PAS)](#éditeur-hex-appshexeditpas)
 - [Archive compressé (APPS/ARCHIVE.PAS)](#archive-compressé-appsarchivepas)
@@ -284,7 +286,7 @@ Le dossier <b>Système OS2-Zero</b> contient <b>North Commander</b> (NC.EXE, ic�
 	<li><b>Barre des touches de fonction</b> en bas de la fenêtre, comme Norton Commander : <b>F1</b> Aide, <b>F2</b> Menu utilisateur, <b>F3</b> Voir, <b>F4</b> Éditer, <b>F5</b> Copier, <b>F6</b> Renommer ou déplacer, <b>F7</b> Créer un répertoire, <b>F8</b> Supprimer, <b>F9</b> Menu déroulant, <b>F10</b> Quitter. Les libellés changent quand on tient <b>Maj</b> (nouveau fichier, copier ou renommer ici, enregistrer la configuration), <b>Ctrl</b> (panneaux gauche et droit, tris) ou <b>Alt</b> (lecteurs, recherche, historique, agrandir, arbre NCD), et selon le mode (visualiseur, éditeur). Un clic sur un bouton de la barre appuie la touche.</li>
 	<li><b>Panneaux</b> : bref (trois colonnes), complet (nom, taille, date, heure ; un clic sur l'en-tête trie), <b>Info</b> (mémoire, disque et volume avec la barre d'occupation, statistiques du répertoire, fichier DIRINFO), <b>Arbre</b> (l'autre panneau suit le curseur), <b>Vue rapide</b> du fichier sous le curseur, désactivé ; tri par nom, extension, heure, taille ou non trié, répertoires d'abord ; filtre (tous, programmes, masques) ; mini-statut ; choix du lecteur (Alt+F1, Alt+F2).</li>
 	<li><b>Fichiers</b> : copie et déplacement de fichiers et de répertoires entiers (boîte de confirmation de l'écrasement : Écraser, Tous, Sauter, Annuler), suppression (répertoires non vides et fichiers en lecture seule confirmés), création de répertoires imbriqués, attributs, taille des répertoires ; sélection par Ins, bouton 2 de la souris, <b>Gris +</b>, <b>Gris -</b>, <b>Gris *</b> et restauration de la sélection ; comparaison des répertoires ; recherche rapide (Ctrl+S, Alt+lettre).</li>
-	<li><b>Visualiseur (F3)</b> en <b>ASCII</b> ou en <b>hexadécimal (F4)</b> : coupure des lignes (F2), atteindre une ligne, une position $hexa ou un pourcentage (F5), recherche de texte ou d'octets en hexadécimal (F7, Maj+F7), fichiers jusqu'à 16 Mo. <b>Éditeur interne (F4)</b> : insertion ou remplacement, retrait automatique, recherche, suppression de ligne (Ctrl+Y), enregistrement (F2) ; éditeur et visualiseur externes au choix.</li>
+	<li><b>Visualiseur (F3)</b> en <b>ASCII</b> ou en <b>hexadécimal (F4)</b> : coupure des lignes (F2), atteindre une ligne, une position $hexa ou un pourcentage (F5), recherche de texte ou d'octets en hexadécimal (F7, Maj+F7), fichiers jusqu'à 16 Mo. <b>Éditeur interne (F4)</b> : insertion ou remplacement, retrait automatique, recherche, suppression de ligne (Ctrl+Y), enregistrement (F2), coloration syntaxique (F6, nouveau, demande 328 : voir <a href="#north-commander--coloration-syntaxique-dans-léditeur-f6-nouveau-demande-328">plus bas</a>) ; éditeur et visualiseur externes au choix.</li>
 	<li><b>Ligne de commande</b> sous les panneaux (horloge à droite) : commandes internes CD, lecteur:, CLS et EXIT ; les commandes de CMD.EXE (DIR, TYPE, COPY…) affichent leur sortie dans l'<b>écran de sortie</b> (Ctrl+O, comme l'écran sous les panneaux de NC) ; les programmes de PM sont lancés directement, les programmes en mode texte dans une <b>fenêtre OS/2</b> (Maj+Entrée pour toute commande) ; historique (Ctrl+E, Ctrl+X, Alt+F8), Ctrl+Entrée et Ctrl+[ ] copient le nom ou le chemin. Entrée sur un fichier lance le programme ou l'application associée à son extension (<b>NC.EXT</b>, sinon les <a href="#north-commander--associations-des-extensions-nouveau">associations intégrées</a>).</li>
 	<li><b>Commandes</b> : menu utilisateur <b>NC.MNU</b> (touche, titre et commandes avec les substitutions !.!, !, !: et !\ de Norton Commander ; un menu d'exemple est proposé), recherche de fichiers (Alt+F7 : masques, texte contenu, casse, disque, répertoire ou tous les disques ; la liste mène au fichier ou au visualiseur), <b>arbre NCD</b> (Alt+F10, recherche rapide, F7 crée un répertoire), permutation des panneaux (Ctrl+U), disquettes (DISKCOPY, FORMAT dans une fenêtre OS/2), nom du volume.</li>
 	<li><b>Options</b> : configuration (fichiers cachés, confirmations, Ins qui descend, barre des touches, mini-statut, horloge, exécution dans une fenêtre OS/2, menu au démarrage), trois jeux de couleurs (Norton bleu, OS/2 à listes blanches, noir et blanc) ; tout est enregistré dans <b>NC.INI</b> avec les répertoires, modes, tris, filtres et l'historique. Paramètres : <code>NC [répertoire_gauche] [répertoire_droit]</code>.</li>
@@ -489,6 +491,44 @@ Essai (QEMU) : dossier <code>C:\MACTEST</code>, Entrée sur BONJOURX (x86-64) pu
 <img width="640" height="480" alt="North Commander : éditeur interne sur le Web.config de boso, ligne longue gardée en segments marqués par »" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_EDITEUR_LIGNES_LONGUES.png" />
 
 Essai (QEMU, CD en direct, disque HPFS en D:) : le <code>Web.config</code> de boso (94 lignes, la plus longue de 308 caractères avec les tabulations développées) ouvert par F4 : 107 segments, aucun message de troncature ; ligne 4 : Fin, Z tapé à la colonne 202, Retour arrière ; ligne suivante : Retour arrière au début du segment, puis le caractère retapé ; F2. Le fichier enregistré, relu par <code>TYPE</code> sur le port série, est identique à l'original ligne pour ligne (94 sur 94, tabulations développées). Avec ce <code>Web.config</code> (<code>server=localhost</code>), Démarrer de Vitrine Studio ouvre la page d'accueil de boso dans le Navigateur Web.
+
+## North Commander : coloration syntaxique dans l'éditeur, F6 (nouveau, demande 328)
+
+<b>Nouveau (demande 328).</b> Dans l'éditeur interne de North Commander (F4), la touche <b>F6 (Couleur)</b> active la <b>coloration syntaxique</b> ; un second F6 la retire. Le mode par défaut, à chaque ouverture d'un fichier, reste sans couleur. Quand la coloration est active, le titre de l'éditeur indique le langage reconnu entre crochets (<code>[Pascal]</code>, <code>[XML/HTML]</code>...). La barre des touches de l'éditeur montre maintenant « 6 Couleur », et l'aide (F1) le dit.
+
+Le langage vient de l'extension du fichier :
+
+<table>
+<tr><th>Langage</th><th>Extensions</th><th>Ce qui est coloré</th></tr>
+<tr><td>Pascal</td><td>PAS, PP, INC, DPR, LPR, DPK</td><td>mots réservés (sans tenir compte de la casse), commentaires <code>{ }</code>, <code>(* *)</code> et <code>//</code>, directives <code>{$...}</code>, chaînes <code>'...'</code> et caractères <code>#13</code>, nombres (aussi <code>$FF</code>)</td></tr>
+<tr><td>C, C++, C#, Java, JavaScript</td><td>C, H, CPP, HPP, CC, CXX, HXX, CS, JAVA, JS, TS, JSON, M, RS, GO, KT, SWIFT</td><td>mots réservés de ces langages (casse respectée), commentaires <code>/* */</code> et <code>//</code>, lignes <code>#include</code>, <code>#define</code>..., chaînes <code>"..."</code> et <code>'...'</code> (avec <code>\</code>), nombres</td></tr>
+<tr><td>INI</td><td>INI, CFG, CNF, CONF, REG, TOML, PRO, EXT, MNU, et CONFIG.SYS</td><td>commentaires <code>;</code>, <code>#</code> et <code>REM</code>, sections <code>[...]</code>, clés et valeurs de <code>clé=valeur</code></td></tr>
+<tr><td>XML, HTML</td><td>XML, HTM, HTML, XHTML, XSL, XSLT, XSD, SVG, CONFIG (Web.config), CSPROJ, VBPROJ, VCXPROJ, PROPS, TARGETS, RESX, XAML, ASPX, ASCX, ASP, MASTER, PSP, PHP, NUSPEC, PLIST, MANIFEST, WSDL, RSS</td><td>balises, attributs, valeurs entre guillemets ou apostrophes, commentaires <code>&lt;!-- --&gt;</code>, entités <code>&amp;amp;</code>...</td></tr>
+<tr><td>CMD, BAT</td><td>CMD, BAT, BTM</td><td>commandes (ECHO, SET, IF, GOTO, CALL, FOR...), <code>REM</code> et <code>::</code>, étiquettes <code>:NOM</code>, variables <code>%NOM%</code></td></tr>
+</table>
+
+Sur un autre type de fichier, F6 affiche « Coloration syntaxique : type de fichier non reconnu » et la liste des extensions reconnues. Les commentaires de plusieurs lignes (<code>{ }</code>, <code>(* *)</code>, <code>/* */</code>, <code>&lt;!-- --&gt;</code>) et les balises XML écrites sur plusieurs lignes sont suivis d'une ligne à l'autre. Les segments d'une ligne de plus de 200 caractères (demande 326) gardent la couleur d'une chaîne ou d'un commentaire commencé dans le segment précédent. Les couleurs suivent le style choisi dans Options (Norton bleu, OS/2 blanc, noir) : en style Norton, mots réservés en blanc, commentaires en gris clair, chaînes en jaune, nombres en rose, directives et noms d'attributs ou de clés en vert. La coloration marche dans les deux affichages de North Commander : la fenêtre de Presentation Manager et le mode texte (plein écran, Fenêtre OS/2, SSH).
+
+<img width="640" height="480" alt="North Commander : éditeur interne, DEMO.PAS avec la coloration syntaxique Pascal (F6)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_EDITEUR_COULEUR.png" />
+
+<img width="640" height="480" alt="North Commander : éditeur interne, DEMO.XML avec la coloration syntaxique XML/HTML (F6)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NC_EDITEUR_COULEUR_XML.png" />
+
+Essai (QEMU, CD en direct) : des fichiers DEMO.PAS, DEMO.C, DEMO.CS, DEMO.INI, DEMO.XML et DEMO.CMD ouverts par F4 dans <code>NC /GUI</code> s'affichent sans couleur. F6 colore chacun selon son langage, avec le titre <code>[Pascal]</code>, <code>[C/C++/C#]</code>, <code>[INI]</code>, <code>[XML/HTML]</code> ou <code>[CMD/BAT]</code> ; un second F6 rend l'affichage d'origine. En mode texte (<code>NC /TEXT</code> par la console série), F6 sur DEMO.PAS produit les attributs attendus : blanc vif pour les mots réservés, vert pour <code>{$R-,S-}</code>, jaune pour les chaînes, magenta pour les nombres, gris pour les commentaires.
+
+## North Commander : répertoire parent par Ctrl+PgUp ou Retour arrière (demande 329)
+
+<b>Demande 329.</b> Dans un panneau de fichiers, <b>Ctrl+PgUp</b> (Ctrl+Pg. préc.) remonte au répertoire parent, comme <code>CD ..</code>, et le curseur se place sur le répertoire d'où l'on vient ; Ctrl+PgDn entre dans le répertoire sous le curseur. North Commander le faisait déjà ; essai dans QEMU, avec la touche grise et avec celle du pavé numérique : de C:\PASCAL, Ctrl+PgUp mène à C:\ avec PASCAL sous le curseur.
+
+Sous <b>VirtualBox</b>, la touche <b>Ctrl de droite</b> est par défaut la <b>touche hôte</b> : VirtualBox la garde pour lui et ne l'envoie pas à OS2-Zero, si bien que Ctrl droit + PgUp n'arrive que comme PgUp (page précédente). Il faut utiliser le <b>Ctrl de gauche</b>, ou changer la touche hôte dans VirtualBox (Fichier → Paramètres → Entrée → Machine virtuelle → Combinaison hôte).
+
+<b>Nouveau (demande 329)</b> :
+<ul>
+	<li><b>Retour arrière</b>, quand la ligne de commande est vide (et hors de la recherche rapide), remonte aussi au répertoire parent, sans Ctrl. Avec du texte dans la ligne de commande, Retour arrière efface comme avant.</li>
+	<li>Pour Ctrl+PgUp et Ctrl+PgDn, si le message de la touche arrive sans l'indicateur Ctrl, North Commander lit l'état réel des touches dans le noyau (<code>KrnKbdCtl</code>) : la touche Ctrl tenue suffit.</li>
+	<li>L'aide (F1) le dit : « Retour arrière (ligne de commande vide) : répertoire parent, comme Ctrl+Pg préc ».</li>
+</ul>
+
+Essai (QEMU, CD en direct, <code>NC /GUI C:\SYN C:\</code>) : curseur sur DEMO.PAS dans C:\SYN, Retour arrière : le panneau passe à C:\ avec SYN sous le curseur. Le mode texte traduit déjà Ctrl+PgUp (code de balayage 84h) et Ctrl+PgDn (76h) de la même façon.
 
 ## Grep pour OS2Zero (APPS/ZGREP.PAS)
 

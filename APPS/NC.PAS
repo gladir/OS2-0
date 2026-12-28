@@ -1569,6 +1569,10 @@ Var
   EdName : String;
   EdMod, EdIns : Boolean;
   EdSearch : String;
+  { F6 : coloration syntaxique (demande 328) ; EdSyn = langage reconnu }
+  EdColor : Boolean;
+  EdSyn : LongInt;
+  SynRole : Array[0..255] Of Byte;
   { liste modale (historique, menu utilisateur, fichiers trouves, NCD) }
   LsKind, LsCur, LsTop, LsN : LongInt;
   LsTitle : String;
@@ -3054,6 +3058,7 @@ Begin
         1 : R := 'Aide';
         2 : R := 'Enreg';
         5 : R := 'Atteind';
+        6 : R := 'Couleur';
         7 : R := 'Cherche';
         8 : R := 'SupLign';
         10 : R := 'Quitter';
@@ -3308,25 +3313,447 @@ Begin
   If TxMode Then EdCols := TxW - 1 Else EdCols := (CW - 16) Div ChW;
 End;
 
+{ --- coloration syntaxique de l'editeur (F6, demande 328) ---
+  EdSyn vient de l'extension : 1 Pascal, 2 famille C (C, C++, C#, Java,
+  JavaScript), 3 INI, 4 XML/HTML, 5 CMD/BAT. SynScan analyse une ligne et
+  remplit SynRole (un role par caractere) ; St garde ce qui deborde sur la
+  ligne suivante (commentaire de plusieurs lignes, balise ouverte...). }
+
+Const
+  srNorm = 0; srKw = 1; srCmt = 2; srStr = 3; srNum = 4; srDir = 5; srTag = 6; srAttr = 7;
+  SynPas1 = ' ABSOLUTE AND ARRAY ASM BEGIN CASE CLASS CONST CONSTRUCTOR DESTRUCTOR DIV DO DOWNTO ELSE END EXCEPT EXPORTS EXTERNAL FILE FINALLY FOR FORWARD FUNCTION GOTO IF IMPLEMENTATION IN INHERITED INLINE INTERFACE IS LABEL LIBRARY MOD NIL NOT OBJECT OF ';
+  SynPas2 = ' ON OR OUT PACKED PRIVATE PROCEDURE PROGRAM PROPERTY PROTECTED PUBLIC RAISE RECORD REGISTER REPEAT SET SHL SHR STRING THEN TO TRY TYPE UNIT UNTIL USES VAR VIRTUAL WHILE WITH XOR TRUE FALSE SELF RESULT OVERRIDE ';
+  SynC1 = ' auto break case char const continue default do double else enum extern float for goto if int long register return short signed sizeof static struct switch typedef union unsigned void volatile while bool true false ';
+  SynC2 = ' class namespace new delete this public private protected virtual override template typename using try catch throw finally null nullptr operator friend inline explicit static_cast const_cast ';
+  SynC3 = ' abstract as base byte checked decimal delegate event fixed foreach get set implicit in interface internal is lock object out params readonly ref sbyte sealed stackalloc string uint ulong ushort var async await ';
+  SynC4 = ' function let instanceof typeof undefined export import extends super yield package implements boolean final native synchronized throws transient ';
+  SynBat = ' ECHO SET IF ELSE GOTO CALL FOR IN DO NOT EXIST ERRORLEVEL SHIFT PAUSE CLS EXIT SETLOCAL ENDLOCAL START COPY DEL CD MD RD DIR TYPE REN MOVE OFF ON DEFINED EQU NEQ LSS LEQ GTR GEQ ';
+
+Function SynKind(N : String) : LongInt;
+Var E : String; R : LongInt;
+Begin
+  E := ' ' + ExtOf(N) + ' ';
+  R := 0;
+  If Pos(E, ' PAS PP INC DPR LPR DPK ') > 0 Then R := 1
+  Else If Pos(E, ' C H CPP HPP CC CXX HXX CS JAVA JS TS JSON M RS GO KT SWIFT ') > 0 Then R := 2
+  Else If Pos(E, ' INI CFG CNF CONF REG TOML PRO EXT MNU ') > 0 Then R := 3
+  Else If Pos(E, ' XML HTM HTML XHTML XSL XSLT XSD SVG CONFIG CSPROJ VBPROJ VCXPROJ PROPS TARGETS RESX XAML ASPX ASCX ASP MASTER PSP PHP NUSPEC PLIST MANIFEST WSDL RSS ') > 0 Then R := 4
+  Else If Pos(E, ' CMD BAT BTM ') > 0 Then R := 5;
+  If (R = 0) And (UpStr(NameOf(N)) = 'CONFIG.SYS') Then R := 3;
+  SynKind := R;
+End;
+
+Function SynIsKw(W : String) : Boolean;
+Var U : String;
+Begin
+  SynIsKw := False;
+  If W = '' Then Exit;
+  Case EdSyn Of
+    1 :
+      Begin
+        U := ' ' + UpStr(W) + ' ';
+        SynIsKw := (Pos(U, SynPas1) > 0) Or (Pos(U, SynPas2) > 0);
+      End;
+    2 :
+      Begin
+        U := ' ' + W + ' ';
+        SynIsKw := (Pos(U, SynC1) > 0) Or (Pos(U, SynC2) > 0) Or (Pos(U, SynC3) > 0) Or (Pos(U, SynC4) > 0);
+      End;
+    5 : SynIsKw := Pos(' ' + UpStr(W) + ' ', SynBat) > 0;
+  End;
+End;
+
+Function SynIdCh(C : Char) : Boolean;
+Begin
+  SynIdCh := ((C >= 'A') And (C <= 'Z')) Or ((C >= 'a') And (C <= 'z')) Or ((C >= '0') And (C <= '9')) Or (C = '_');
+End;
+
+Procedure SynFill(A, B, R : LongInt);
+Var K : LongInt;
+Begin
+  If A < 0 Then A := 0;
+  If B > 255 Then B := 255;
+  For K := A To B Do SynRole[K] := R;
+End;
+
+{ St : 0 rien ; 1 commentaire (accolades, barre-etoile ou balise <!-- -->) ;
+  2 commentaire (* *) ; 3 directive {$ ; 4 balise ouverte ; 5 valeur entre
+  guillemets dans une balise ; 6 valeur entre apostrophes dans une balise ;
+  8 chaine, 9 commentaire de fin de ligne (ces deux-la ne continuent que sur
+  le segment suivant d'une ligne longue, Cont = la ligne continue) }
+Procedure SynScan(S : String; Var St : LongInt; Cont : Boolean);
+Var I, J, L : LongInt; C, Q : Char; W : String;
+Begin
+  L := Length(S);
+  For I := 0 To 255 Do SynRole[I] := srNorm;
+  I := 1;
+  If EdSyn = 3 Then
+  Begin
+    If St <> 0 Then
+    Begin
+      { suite d'une valeur (ou d'un commentaire) sur le segment suivant }
+      If St = 9 Then SynFill(1, L, srCmt) Else SynFill(1, L, srStr);
+      If Not Cont Then St := 0;
+      Exit;
+    End;
+    { INI : ; ou # commentaire, [section], cle=valeur }
+    J := 1;
+    While (J <= L) And (S[J] = ' ') Do Inc(J);
+    If J <= L Then
+    Begin
+      If (S[J] = ';') Or (S[J] = '#') Or (UpStr(Copy(S, J, 4)) = 'REM ') Then
+      Begin
+        SynFill(J, L, srCmt);
+        If Cont Then St := 9;
+      End
+      Else If S[J] = '[' Then SynFill(J, L, srKw)
+      Else
+      Begin
+        I := Pos('=', S);
+        If I > 0 Then
+        Begin
+          SynFill(J, I - 1, srAttr);
+          SynFill(I + 1, L, srStr);
+          If Cont Then St := 8;
+        End;
+      End;
+    End;
+    Exit;
+  End;
+  If (EdSyn = 5) And (St = 0) Then
+  Begin
+    J := 1;
+    While (J <= L) And ((S[J] = ' ') Or (S[J] = '@')) Do Inc(J);
+    W := UpStr(Copy(S, J, 4));
+    If (W = 'REM ') Or (W = 'REM') Or (Copy(S, J, 2) = '::') Then
+    Begin
+      SynFill(1, L, srCmt);
+      If Cont Then St := 9;
+      Exit;
+    End;
+    If (J <= L) And (S[J] = ':') Then
+    Begin
+      SynFill(J, L, srDir);
+      Exit;
+    End;
+  End;
+  If (EdSyn = 2) And (St = 0) Then
+  Begin
+    J := 1;
+    While (J <= L) And (S[J] = ' ') Do Inc(J);
+    If (J <= L) And (S[J] = '#') Then
+    Begin
+      SynFill(J, L, srDir);
+      I := Pos('//', S);
+      If I > 0 Then SynFill(I, L, srCmt);
+      Exit;
+    End;
+  End;
+  While I <= L Do
+  Begin
+    C := S[I];
+    Case St Of
+      9 :
+        Begin
+          SynFill(I, L, srCmt);
+          I := L + 1;
+        End;
+      8 :
+        Begin
+          { suite d'une chaine du segment precedent }
+          J := I;
+          While (J <= L) And (S[J] <> '''') And (S[J] <> '"') Do Inc(J);
+          SynFill(I, J, srStr);
+          If J <= L Then St := 0;
+          I := J + 1;
+        End;
+      1 :
+        Begin
+          SynRole[I] := srCmt;
+          If (EdSyn = 1) And (C = '}') Then St := 0
+          Else If (EdSyn = 2) And (C = '*') And (I < L) And (S[I + 1] = '/') Then
+          Begin
+            SynRole[I + 1] := srCmt; Inc(I); St := 0;
+          End
+          Else If (EdSyn = 4) And (C = '-') And (Copy(S, I, 3) = '-->') Then
+          Begin
+            SynFill(I, I + 2, srCmt); Inc(I, 2); St := 0;
+          End;
+          Inc(I);
+        End;
+      2 :
+        Begin
+          SynRole[I] := srCmt;
+          If (C = '*') And (I < L) And (S[I + 1] = ')') Then
+          Begin
+            SynRole[I + 1] := srCmt; Inc(I); St := 0;
+          End;
+          Inc(I);
+        End;
+      3 :
+        Begin
+          SynRole[I] := srDir;
+          If C = '}' Then St := 0;
+          Inc(I);
+        End;
+      5, 6 :
+        Begin
+          SynRole[I] := srStr;
+          If ((St = 5) And (C = '"')) Or ((St = 6) And (C = '''')) Then St := 4;
+          Inc(I);
+        End;
+      4 :
+        Begin
+          { dans une balise XML : attributs, valeurs, fin > }
+          If C = '>' Then
+          Begin
+            SynRole[I] := srTag; St := 0; Inc(I);
+          End
+          Else If (C = '/') Or (C = '?') Or (C = '%') Then
+          Begin
+            SynRole[I] := srTag; Inc(I);
+          End
+          Else If C = '"' Then
+          Begin
+            SynRole[I] := srStr; St := 5; Inc(I);
+          End
+          Else If C = '''' Then
+          Begin
+            SynRole[I] := srStr; St := 6; Inc(I);
+          End
+          Else If SynIdCh(C) Or (C = ':') Or (C = '-') Then
+          Begin
+            J := I;
+            While (J <= L) And (SynIdCh(S[J]) Or (S[J] = ':') Or (S[J] = '-') Or (S[J] = '.')) Do Inc(J);
+            SynFill(I, J - 1, srAttr);
+            I := J;
+          End
+          Else Inc(I);
+        End;
+    Else
+      Begin
+        { St = 0 : texte ordinaire }
+        If EdSyn = 4 Then
+        Begin
+          If Copy(S, I, 4) = '<!--' Then
+          Begin
+            SynFill(I, I + 3, srCmt); Inc(I, 4); St := 1;
+          End
+          Else If C = '<' Then
+          Begin
+            J := I + 1;
+            While (J <= L) And ((S[J] = '/') Or (S[J] = '?') Or (S[J] = '!') Or (S[J] = '%')) Do Inc(J);
+            While (J <= L) And (SynIdCh(S[J]) Or (S[J] = ':') Or (S[J] = '-') Or (S[J] = '.')) Do Inc(J);
+            SynFill(I, J - 1, srTag);
+            I := J; St := 4;
+          End
+          Else If C = '&' Then
+          Begin
+            J := I;
+            While (J <= L) And (S[J] <> ';') And (S[J] <> ' ') And (J - I < 10) Do Inc(J);
+            SynFill(I, J, srNum);
+            I := J + 1;
+          End
+          Else Inc(I);
+        End
+        Else If (EdSyn = 1) And (C = '{') Then
+        Begin
+          If (I < L) And (S[I + 1] = '$') Then
+          Begin
+            SynRole[I] := srDir; St := 3;
+          End
+          Else
+          Begin
+            SynRole[I] := srCmt; St := 1;
+          End;
+          Inc(I);
+        End
+        Else If (EdSyn = 1) And (C = '(') And (I < L) And (S[I + 1] = '*') Then
+        Begin
+          SynFill(I, I + 1, srCmt); Inc(I, 2); St := 2;
+        End
+        Else If (EdSyn <= 2) And (C = '/') And (I < L) And (S[I + 1] = '/') Then
+        Begin
+          SynFill(I, L, srCmt); I := L + 1;
+          If Cont Then St := 9;
+        End
+        Else If (EdSyn = 2) And (C = '/') And (I < L) And (S[I + 1] = '*') Then
+        Begin
+          SynFill(I, I + 1, srCmt); Inc(I, 2); St := 1;
+        End
+        Else If (C = '''') Or ((C = '"') And (EdSyn <> 1)) Then
+        Begin
+          { chaine : apostrophe doublee en Pascal, barre oblique inverse en C }
+          Q := C; J := I + 1;
+          While J <= L Do
+          Begin
+            If (EdSyn = 2) And (S[J] = '\') Then Inc(J)
+            Else If S[J] = Q Then
+            Begin
+              If (EdSyn = 1) And (J < L) And (S[J + 1] = Q) Then Inc(J) Else Break;
+            End;
+            Inc(J);
+          End;
+          SynFill(I, J, srStr);
+          If (J > L) And Cont And (EdSyn <> 5) Then St := 8;
+          I := J + 1;
+        End
+        Else If (EdSyn = 1) And (C = '#') Then
+        Begin
+          J := I + 1;
+          While (J <= L) And (SynIdCh(S[J]) Or (S[J] = '$')) Do Inc(J);
+          SynFill(I, J - 1, srStr);
+          I := J;
+        End
+        Else If (EdSyn = 5) And (C = '%') Then
+        Begin
+          J := I + 1;
+          While (J <= L) And (S[J] <> '%') And (S[J] <> ' ') Do Inc(J);
+          If (J <= L) And (S[J] = '%') Then SynFill(I, J, srNum) Else SynFill(I, J - 1, srNum);
+          I := J + 1;
+        End
+        Else If ((C >= '0') And (C <= '9')) Or ((EdSyn = 1) And (C = '$') And (I < L) And SynIdCh(S[I + 1])) Then
+        Begin
+          J := I + 1;
+          While (J <= L) And (SynIdCh(S[J]) Or (S[J] = '.')) Do Inc(J);
+          SynFill(I, J - 1, srNum);
+          I := J;
+        End
+        Else If SynIdCh(C) Then
+        Begin
+          J := I;
+          While (J <= L) And SynIdCh(S[J]) Do Inc(J);
+          W := Copy(S, I, J - I);
+          If SynIsKw(W) Then SynFill(I, J - 1, srKw);
+          I := J;
+        End
+        Else Inc(I);
+      End;
+    End;
+  End;
+  { fin de ligne : ce qui ne deborde que sur un segment se referme }
+  If Not Cont And ((St = 8) Or (St = 9)) Then St := 0;
+End;
+
+{ etat de l'analyse au debut de la ligne Upto (commentaires de plusieurs
+  lignes : on relit le fichier depuis le debut) }
+Function SynStateAt(Upto : LongInt) : LongInt;
+Var I, St : LongInt;
+Begin
+  St := 0;
+  If (EdSyn = 1) Or (EdSyn = 2) Or (EdSyn = 4) Then
+  Begin
+    For I := 0 To Upto - 1 Do
+      SynScan(EdL^[I], St, EdC^[I]);
+  End
+  Else If Upto > 0 Then
+  Begin
+    { INI, CMD : seul un segment de ligne longue peut deborder }
+    I := Upto - 1;
+    While (I > 0) And EdC^[I - 1] Do Dec(I);
+    While I < Upto Do
+    Begin
+      SynScan(EdL^[I], St, EdC^[I]);
+      Inc(I);
+    End;
+  End;
+  SynStateAt := St;
+End;
+
+{ couleur d'un role selon le style de North Commander (Options) }
+Function SynCol(R : LongInt) : LongInt;
+Var C : LongInt;
+Begin
+  C := KPFg;
+  Case OptStyle Of
+    1 :
+      Case R Of
+        srKw : C := cNavy;
+        srCmt : C := cDGreen;
+        srStr : C := cMaroon;
+        srNum : C := cDPink;
+        srDir : C := cTeal;
+        srTag : C := cNavy;
+        srAttr : C := cBrown;
+      End;
+    2 :
+      Case R Of
+        srKw : C := cWhite;
+        srCmt : C := cGray;
+        srStr : C := cYellow;
+        srNum : C := cPink;
+        srDir : C := cGreen;
+        srTag : C := cCyan;
+        srAttr : C := cGreen;
+      End;
+  Else
+    Case R Of
+      srKw : C := cWhite;
+      srCmt : C := cSilver;
+      srStr : C := cYellow;
+      srNum : C := cPink;
+      srDir : C := cGreen;
+      srTag : C := cWhite;
+      srAttr : C := cGreen;
+    End;
+  End;
+  SynCol := C;
+End;
+
+Function SynName : String;
+Begin
+  Case EdSyn Of
+    1 : SynName := 'Pascal';
+    2 : SynName := 'C/C++/C#';
+    3 : SynName := 'INI';
+    4 : SynName := 'XML/HTML';
+    5 : SynName := 'CMD/BAT';
+  Else
+    SynName := '';
+  End;
+End;
+
+{ une ligne coloree : suites de caracteres de meme role, colonnes EdLeft + 1
+  a EdLeft + N }
+Procedure SynDrawLine(I, Y, N : LongInt; Var St : LongInt);
+Var K, K0, E, Rl : LongInt; S : String;
+Begin
+  S := EdL^[I];
+  SynScan(S, St, EdC^[I]);
+  E := MinI(Length(S), EdLeft + N);
+  K := EdLeft + 1;
+  While K <= E Do
+  Begin
+    K0 := K; Rl := SynRole[K];
+    While (K <= E) And (SynRole[K] = Rl) Do Inc(K);
+    If TxMode Then TxStr(K0 - 1 - EdLeft, Y, Copy(S, K0, K - K0), TA(SynCol(Rl), KPBg))
+    Else OutTxt(8 + (K0 - 1 - EdLeft) * ChW, Y, Copy(S, K0, K - K0), SynCol(Rl), KPBg);
+  End;
+End;
+
 Procedure PaintEditor;
-Var Rows, R, I, Y, X : LongInt; T : String;
+Var Rows, R, I, Y, X, St : LongInt; T : String;
 Begin
   FBar(0, 0, CW - 1, 21, cSilver);
   Edge(0, 0, CW - 1, 21, cWhite, cGray);
   T := #144'diter : ' + EdName;
   If EdMod Then T := T + ' *';
+  If EdColor And (EdSyn > 0) Then T := T + '  [' + SynName + ']';
   OutTxt(8, 3, Fit(T, CW Div 2), cBlack, cSilver);
   T := 'Ligne ' + IStr(EdY + 1) + '/' + IStr(EdN) + '   Colonne ' + IStr(EdX + 1) + '   ';
   If EdIns Then T := T + 'Insertion' Else T := T + 'Remplacement';
   OutTxt(CW - 12 - Length(T) * ChW, 3, T, cNavy, cSilver);
   FBar(0, 22, CW - 1, KbY - 1, KPBg);
   Rows := EdRows;
+  St := 0;
+  If EdColor And (EdSyn > 0) Then St := SynStateAt(EdTop);
   For R := 0 To Rows - 1 Do
   Begin
     I := EdTop + R;
     If I >= EdN Then Break;
     Y := 26 + R * ChH;
-    OutTxt(8, Y, Fit(Copy(EdL^[I], EdLeft + 1, 255), CW - 16), KPFg, KPBg);
+    If EdColor And (EdSyn > 0) Then SynDrawLine(I, Y, (CW - 16) Div ChW, St)
+    Else OutTxt(8, Y, Fit(Copy(EdL^[I], EdLeft + 1, 255), CW - 16), KPFg, KPBg);
     { segment relie au suivant (ligne longue) : repere apres le texte }
     If EdC^[I] And (Length(EdL^[I]) >= EdLeft) And (8 + (Length(EdL^[I]) - EdLeft + 1) * ChW <= CW - 8) Then
       OutTxt(8 + (Length(EdL^[I]) - EdLeft) * ChW, Y, #175, cGray, KPBg);
@@ -6384,6 +6811,7 @@ Begin
   HL(VBuf, '    Ins               s'#130'lectionner             Gris +    s'#130'lectionner un groupe');
   HL(VBuf, '    Gris -            d'#130's'#130'lectionner un groupe  Gris *    inverser la s'#130'lection');
   HL(VBuf, '    Ctrl+Pg pr'#130'c      r'#130'pertoire parent        Ctrl+\    r'#130'pertoire racine');
+  HL(VBuf, '    Retour arri'#138're (ligne de commande vide) : r'#130'pertoire parent, comme Ctrl+Pg pr'#130'c');
   HL(VBuf, '    Ctrl+L            panneau Info              Ctrl+Q    vue rapide');
   HL(VBuf, '    Ctrl+O            ecran de sortie           Ctrl+U    permuter les panneaux');
   HL(VBuf, '    Ctrl+R            relire                    Ctrl+B    barre des touches');
@@ -6404,6 +6832,7 @@ Begin
   HL(VBuf, '');
   HL(VBuf, '  '#144'DITEUR (F4)');
   HL(VBuf, '    F2 enregistrer   F5 atteindre la ligne   F7 chercher   Maj+F7 suivant   F8 ou Ctrl+Y supprimer la ligne');
+  HL(VBuf, '    F6 coloration syntaxique oui/non (PAS, C, CPP, CS, JAVA, JS, INI, XML, HTM, CONFIG, CMD...)');
   HL(VBuf, '    Ins insertion ou remplacement   Ctrl+Origine / Ctrl+Fin d'#130'but / fin   F10 ou Echap : quitter');
   HL(VBuf, '');
   HL(VBuf, '  MENU UTILISATEUR (NC.MNU) : une ligne "touche: titre", puis les commandes en retrait.');
@@ -6560,6 +6989,8 @@ Begin
   EdName := P;
   EdX := 0; EdY := 0; EdTop := 0; EdLeft := 0;
   EdMod := False; EdIns := True;
+  { sans coloration au depart ; F6 l'active (demande 328) }
+  EdColor := False; EdSyn := SynKind(P);
   Mode := mdEdit;
   Redraw;
 End;
@@ -6942,14 +7373,33 @@ Begin
   EdKey := False;
 End;
 
+{ F6 : coloration syntaxique (demande 328) ; un second F6 la retire }
+Procedure EdToggleColor;
+Begin
+  If EdColor Then EdColor := False
+  Else
+  Begin
+    EdSyn := SynKind(EdName);
+    If EdSyn = 0 Then
+    Begin
+      Msg('Coloration syntaxique : type de fichier non reconnu (' + ExtOf(EdName) + ').' + #13 +
+          'Reconnus : PAS, C, H, CPP, CS, JAVA, JS, INI, CFG, CONFIG.SYS, XML, HTM, CONFIG, CSPROJ, ASPX, CMD, BAT...');
+      Exit;
+    End;
+    EdColor := True;
+  End;
+  EdInval;
+End;
+
 Procedure EdFKey(K, M : LongInt);
 Begin
   Case K Of
-    1 : Msg('Editeur : F2 enregistrer, F5 atteindre la ligne, F7 chercher, Maj+F7 suivant,' + #13 +
+    1 : Msg('Editeur : F2 enregistrer, F5 atteindre la ligne, F6 coloration syntaxique, F7 chercher, Maj+F7 suivant,' + #13 +
             'F8 ou Ctrl+Y supprimer la ligne, Ins insertion/remplacement, Ctrl+fl'#138'ches mot par mot,' + #13 +
             'Ctrl+Origine / Ctrl+Fin d'#130'but et fin du fichier, F10 ou Echap quitter.');
     2 : Begin If EdSave Then ; EdInval; End;
     5 : EdGotoLine;
+    6 : EdToggleColor;
     7 : EdFind(M = kmShift);
     8 : EdKillLine;
     10 : If EdClose Then ;
@@ -8051,6 +8501,9 @@ Begin
   Shift := (Fl_ And KC_SHIFT) <> 0;
   Alt := (Fl_ And KC_ALT) <> 0;
   Virt := (Fl_ And KC_VIRTUALKEY) <> 0;
+  { Ctrl+PgUp / Ctrl+PgDn (demande 329) : si l'indicateur Ctrl manque au
+    message, l'etat reel des touches (noyau) fait foi }
+  If Virt And Not Ctrl And ((Vk = VK_PAGEUP) Or (Vk = VK_PAGEDOWN)) And ((KrnKbdCtl(0, 0) And 4) <> 0) Then Ctrl := True;
   S := Side;
   { pave numerique gris : selection, si la ligne de commande est vide }
   If (CmdLine = '') And Not Ctrl And Not Alt And ((Fl_ And KC_CHAR) <> 0) Then
@@ -8113,7 +8566,10 @@ Begin
             Delete(CmdLine, CmdPos, 1);
             Dec(CmdPos);
             InvalCmd;
-          End;
+          End
+          Else If (CmdLine = '') And (Mode <> mdOutput) And IsFilePanel(S) Then
+            { ligne de commande vide : repertoire parent, comme Ctrl+PgUp (demande 329) }
+            GoParent(S);
           Exit;
         End;
     End;
@@ -9101,23 +9557,27 @@ Begin
 End;
 
 Procedure TxPaintEditor;
-Var Rows, R, I, AN, AT : LongInt; T, L : String;
+Var Rows, R, I, AN, AT, St : LongInt; T, L : String;
 Begin
   AT := $30; AN := TA(KPFg, KPBg);
   TxFill(0, 0, TxW - 1, 0, ' ', AT);
   T := #144'diter : ' + EdName;
   If EdMod Then T := T + ' *';
+  If EdColor And (EdSyn > 0) Then T := T + '  [' + SynName + ']';
   L := 'Ligne ' + IStr(EdY + 1) + '/' + IStr(EdN) + '  Colonne ' + IStr(EdX + 1) + '  ';
   If EdIns Then L := L + 'Insertion' Else L := L + 'Remplacement';
   TxStr(1, 0, Copy(T, 1, MaxI(0, TxW - Length(L) - 4)), AT);
   TxStr(TxW - Length(L) - 1, 0, L, AT);
   Rows := EdRows;
   TxFill(0, 1, TxW - 1, Rows, ' ', AN);
+  St := 0;
+  If EdColor And (EdSyn > 0) Then St := SynStateAt(EdTop);
   For R := 0 To Rows - 1 Do
   Begin
     I := EdTop + R;
     If I >= EdN Then Break;
-    TxStr(0, 1 + R, Copy(EdL^[I], EdLeft + 1, TxW), AN);
+    If EdColor And (EdSyn > 0) Then SynDrawLine(I, 1 + R, TxW, St)
+    Else TxStr(0, 1 + R, Copy(EdL^[I], EdLeft + 1, TxW), AN);
     If EdC^[I] And (Length(EdL^[I]) >= EdLeft) And (Length(EdL^[I]) - EdLeft < TxW) Then
       TxStr(Length(EdL^[I]) - EdLeft, 1 + R, #175, AN);
   End;
