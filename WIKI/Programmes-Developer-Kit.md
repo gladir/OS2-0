@@ -50,6 +50,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [RUBYC, compilateur Ruby (RUBYC.PAS) (nouveau, demandes 266 et 266B)](#rubyc-compilateur-ruby-rubycpas-nouveau-demandes-266-et-266b)
 - [Ruby Developer (APPS/RUBYDEV.PAS) (nouveau, demande 267)](#ruby-developer-appsrubydevpas-nouveau-demande-267)
 - [Vitrine Studio (APPS/DEVENV.PAS)](#vitrine-studio-appsdevenvpas)
+  - [Télécharger un projet (nouveau, demande 319)](#télécharger-un-projet-nouveau-demande-319)
 - [Vitrine Studio Code (APPS/CODE.PAS)](#vitrine-studio-code-appscodepas)
 - [Vitrine Studio Code : menu Chat et clavardage avec ZeroCode (nouveau)](#vitrine-studio-code--menu-chat-et-clavardage-avec-zerocode-nouveau)
 - [Logo (APPS/LOGO.PAS)](#logo-appslogopas)
@@ -2143,7 +2144,7 @@ Le dossier <b>Developer Kit</b> contient <b>Vitrine Studio</b> (DEVENV.EXE, sour
 <li><b>Git</b> (par <code>C:\GIT.EXE</code>) : créer un dépôt, cloner, état, indexer, valider, récupérer, tirer, envoyer, synchroniser, branches (créer, basculer, fusionner, supprimer), historique et comparaison colorée avec la version non modifiée.</li>
 </ul>
 
-Ligne de commande : <code>DEVENV [fichier.sln | .slnx | .csproj | .vcxproj | fichier | dossier]</code>, <code>DEVENV /?</code> (aide), <code>DEVENV /TEST</code> (174 essais internes, sortie sur COM1). Réglages dans <code>DEVENV.INI</code>. La solution d'exemple <code>C:\VITRINE\DEMO.SLN</code> contient trois projets : Bonjour (console C#), Outils (bibliothèque de classes C#) et CppDemo (console C++), et un dossier de solution Documentation. Une solution ou un projet (<code>.SLN</code>, <code>.CSPROJ</code>, <code>.VCXPROJ</code>) s'ouvre aussi par un double clic dans un dossier du bureau, dans l'Explorateur OS2-Zero ou dans North Commander.
+Ligne de commande : <code>DEVENV [fichier.sln | .slnx | .csproj | .vcxproj | fichier | dossier]</code>, <code>DEVENV /?</code> (aide), <code>DEVENV /TEST</code> (189 essais internes depuis la demande 319, sortie sur COM1). Réglages dans <code>DEVENV.INI</code>. La solution d'exemple <code>C:\VITRINE\DEMO.SLN</code> contient trois projets : Bonjour (console C#), Outils (bibliothèque de classes C#) et CppDemo (console C++), et un dossier de solution Documentation. Une solution ou un projet (<code>.SLN</code>, <code>.CSPROJ</code>, <code>.VCXPROJ</code>) s'ouvre aussi par un double clic dans un dossier du bureau, dans l'Explorateur OS2-Zero ou dans North Commander.
 
 Essais dans QEMU : <code>DEVENV /TEST</code> réussit ses 174 essais ; DEMO.SLN ouverte (arbre complet), générée (« Génération : 3 a réussi, 0 a échoué ») et exécutée (Bonjour, puis CppDemo comme projet de démarrage) ; erreurs volontaires dans Program.cs (CS0103) et Main.cpp, double clic jusqu'à la ligne ; dépôt Git créé sur <code>C:\VITRINE</code>, validations, comparaison, historique, nouvelle branche ; nouveaux projets C++ et C# sur D:, rechargés. Limites : pas de débogueur (F5 = Ctrl+F5) ; Zero C# ne produit pas de DLL : une bibliothèque de classes est compilée avec chaque programme qui la référence ; les packages NuGet ne sont pas résolus ; le noyau coupe la ligne de commande d'un programme enfant à 255 caractères : Vitrine Studio écrit des chemins relatifs et passe un fichier de réponse à CSC, mais un projet C++ dont la ligne de CPPC dépasse 240 caractères s'arrête sur « Ligne de commande de CPPC trop longue ».
 
@@ -2170,6 +2171,44 @@ Essais dans QEMU : <code>DEVENV /TEST</code> réussit ses 174 essais ; DEMO.SLN 
 	</tr>
 	<tr>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVENV_APROPOS.png" width="400" alt="À propos de Vitrine Studio"><br><i>À propos de Vitrine Studio</i></td>
+	</tr>
+</table>
+
+### Télécharger un projet (nouveau, demande 319)
+
+La colonne <b>Commencer</b> de la fenêtre de démarrage a un cinquième bouton, <b>Télécharger un projet...</b> (« Obtenir boso, CRM-DarkSlateBlue... », sous « Créer un projet », avant « Continuer sans code ») ; la même boîte s'ouvre par <b>Fichier → Télécharger un projet...</b> (mnémonique <code>h</code> ; pas dans le menu Git, qui ne tiendrait plus dans l'écran en 640 × 480). Les cinq boutons et le lien tiennent dans la fenêtre en 640 × 480.
+
+<ul>
+<li><b>La liste</b> : colonnes Nom, Destination (dossier complet) et Téléchargé (Oui, Non, ou Dossier quand le dossier existe sans être un dépôt Git) ; sous la liste, l'adresse du dépôt, la branche, le dossier et la taille estimée avec l'espace libre de l'unité. Deux projets prédéfinis, dépôts publics de l'auteur, y sont au premier lancement : <b>boso</b> (<code>https://github.com/gladir/boso</code>, branche master, dossier <code>\SOURCE\boso</code>, environ 5,6 Mo une fois téléchargé) et <b>CRM-DarkSlateBlue</b> (<code>https://github.com/gladir/CRM-DarkSlateBlue</code>, branche main, dossier <code>\SOURCE\CRM-DarkSlateBlue</code>, environ 122 Mo : dépôt de 30 Mo et 540 fichiers).</li>
+<li><b>Télécharger</b> (ou double clic, ou Entrée) : <code>git clone [-b branche] "adresse" "dossier"</code> par Zero Git (<code>C:\GIT.EXE</code>), avec le mécanisme de « Cloner un dépôt » : file des travaux asynchrones, le bureau ne gèle pas ; la barre d'état montre les Ko écrits (espace libre consommé sur l'unité) et la part de la taille estimée, Échap annule ; la sortie de git va dans la Sortie (Git). <code>\SOURCE</code> est créé au besoin. Un projet déjà téléchargé peut être mis à jour (<code>git pull</code>) ou laissé ; un dossier non vide qui n'est pas un dépôt Git est refusé. À la fin, Vitrine Studio propose d'ouvrir le dossier (comme « Ouvrir un dossier local »).</li>
+<li><b>Ajouter...</b> et <b>Modifier...</b> : petite boîte Nom, Adresse du dépôt Git (<code>https://</code>, <code>http://</code>, <code>git://</code>, <code>file://</code> ou chemin d'un dépôt local), Branche (facultative) et Dossier de destination, vérifiés avant d'être gardés (nom unique, adresse reconnue, branche sans blanc, pas la racine d'une unité, ligne de commande de git de moins de 255 caractères). Sans nom, il est tiré de l'adresse ; sans dossier, c'est <code>\SOURCE\nom</code>.</li>
+<li><b>Supprimer</b> retire le projet de la liste après confirmation, <b>sans effacer</b> les fichiers déjà téléchargés (la confirmation le dit). <b>Prédéfinis</b> remet boso et CRM-DarkSlateBlue s'ils ont été retirés. <b>Aide</b> (ou F1) explique la boîte.</li>
+<li><b>Enregistrement</b> : la liste est dans <code>DEVENV.INI</code> (<code>DlInit=1</code>, puis <code>Dl1=nom|adresse|branche|dossier|taille</code>...) ; un projet prédéfini supprimé ne revient pas au lancement suivant.</li>
+<li><b>Unité</b> : un dossier sans unité (<code>\SOURCE\boso</code>) va sur l'unité système, C: sur un disque dur. Sur le CD en direct, C: est le CD (son disque virtuel superposé ne garde que 128 fichiers) : le dossier va sur D:, la première partition d'un disque dur, sinon le petit disque virtuel HPFS de 4 Mo (<code>/RAMDISK:4096</code>), trop petit pour ces projets : Vitrine Studio le dit avant de commencer (« Espace insuffisant sur D: ... Télécharger quand même ? »). HPFS et FAT32 (noms longs VFAT) acceptent les noms longs comme <code>CRM-DarkSlateBlue</code> ; le disque virtuel D: est en HPFS.</li>
+<li><b>Échecs</b> : la sortie d'erreur de git est gardée pour expliquer un échec : pas de réseau (connexion, TLS, proxy), dépôt ou branche introuvable, espace insuffisant ou unité en lecture seule, avec la ligne <code>fatal:</code> de git. Les messages de Zero Git en ISO 8859-1 s'affichent maintenant avec leurs accents dans la Sortie.</li>
+</ul>
+
+Essais dans QEMU (CD en direct avec un disque dur HPFS de 300 Mo en D:) : <code>DEVENV /TEST</code> réussit ses 189 essais (15 nouveaux sur la liste, les dossiers, la commande git et les vérifications) ; bouton de la fenêtre de démarrage et article du menu Fichier ; Ajouter (nom tiré de l'adresse, refus d'un nom déjà présent), Modifier (branche master) ; téléchargement réel d'un clone de boso servi par <code>git daemon</code> sur l'hôte (<code>git://10.0.2.2/boso</code>) : 5,6 Mo écrits en 5 à 10 secondes, barre d'état « Téléchargement : 1247 Ko, 4 s », dossier ouvert dans l'Explorateur de solutions (branche master) ; second téléchargement : <code>git pull</code> en avance rapide d'une validation ajoutée sur l'hôte ; Échap pendant un téléchargement (« Téléchargement annulé ») ; dépôt inexistant (« Dépôt ou branche introuvable, ou accès refusé », avec la ligne <code>fatal:</code> de git) ; Supprimer (Non, puis Oui), Prédéfinis, liste relue après avoir fermé et rouvert Vitrine Studio (<code>DEVENV.INI</code> vérifié). Sans disque dur, l'avertissement d'espace sur D: (3,9 Mo libres) s'affiche. Non essayé : le téléchargement depuis GitHub lui-même, que le réseau de l'environnement d'essai ne laisse pas passer : le mandataire TLS de l'hôte répond à TLS32 par une demande d'un autre groupe que X25519 (« Le serveur TLS demande un autre groupe que X25519 (HelloRetryRequest) », rapporté comme « Pas de réseau... ») ; CRM-DarkSlateBlue (122 Mo) n'a donc pas été téléchargé dans OS2-Zero, et la barre de progression en pour cent (taille estimée connue, projets prédéfinis seulement) n'a pas été vue.
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_TELECHARGER.png" width="400" alt="Fenêtre de démarrage : bouton Télécharger un projet..."><br><i>Fenêtre de démarrage : bouton Télécharger un projet...</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_TELECHARGER_BOITE.png" width="400" alt="Boîte Télécharger un projet : boso, CRM-DarkSlateBlue"><br><i>Boîte Télécharger un projet : boso, CRM-DarkSlateBlue</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_TELECHARGER_AJOUT.png" width="400" alt="Ajouter un projet à télécharger"><br><i>Ajouter un projet à télécharger</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_TELECHARGER_PROGRES.png" width="400" alt="Téléchargement en cours : Ko écrits dans la barre d'état"><br><i>Téléchargement en cours : Ko écrits dans la barre d'état</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_TELECHARGER_FIN.png" width="400" alt="Projet téléchargé : ouvrir le dossier ?"><br><i>Projet téléchargé : ouvrir le dossier ?</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_TELECHARGER_OUVERT.png" width="400" alt="Dossier téléchargé ouvert dans Vitrine Studio"><br><i>Dossier téléchargé ouvert dans Vitrine Studio</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_TELECHARGER_MAJ.png" width="400" alt="Projet déjà téléchargé : mise à jour par git pull"><br><i>Projet déjà téléchargé : mise à jour par git pull</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_TELECHARGER_ERREUR.png" width="400" alt="Dépôt introuvable : message d'erreur"><br><i>Dépôt introuvable : message d'erreur</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_TELECHARGER_ESPACE.png" width="400" alt="CD en direct sans disque dur : espace insuffisant sur D:"><br><i>CD en direct sans disque dur : espace insuffisant sur D:</i></td>
 	</tr>
 </table>
 
