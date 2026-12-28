@@ -1504,6 +1504,7 @@ Const
   ChW = 8; ChH = 16;                     { cellule de la police systeme }
   KbH = 24; CmdH = 20;                   { barre des touches, ligne de commande }
   MaxEdL = 16000;                        { lignes de l'editeur }
+  EdSeg = 200;                           { segment d'une ligne longue }
   MaxOut = 1500;                         { lignes de l'ecran de sortie }
   { modes de la fenetre }
   mdPanels = 0; mdView = 1; mdEdit = 2; mdHelp = 3; mdOutput = 4; mdList = 5; mdDrive = 6;
@@ -1530,6 +1531,8 @@ Const
 Type
   TEdLines = Array[0..MaxEdL - 1] Of String;
   PEdLines = ^TEdLines;
+  TEdCont = Array[0..MaxEdL - 1] Of Boolean;
+  PEdCont = ^TEdCont;
 
 Var
   Hab, Hmq, Frame, Client, MenuHw, Hps, CW, CH : LongInt;
@@ -1558,6 +1561,10 @@ Var
   VIsHelp : Boolean;
   { editeur }
   EdL : PEdLines;
+  { EdC^[K] : la ligne K continue sur la ligne K + 1 sans saut de ligne
+    (ligne du fichier de plus de EdSeg caracteres, gardee en segments) }
+  EdC : PEdCont;
+  EdCrLf, EdNoEol : Boolean;
   EdN, EdX, EdY, EdTop, EdLeft : LongInt;
   EdName : String;
   EdMod, EdIns : Boolean;
@@ -3320,6 +3327,9 @@ Begin
     If I >= EdN Then Break;
     Y := 26 + R * ChH;
     OutTxt(8, Y, Fit(Copy(EdL^[I], EdLeft + 1, 255), CW - 16), KPFg, KPBg);
+    { segment relie au suivant (ligne longue) : repere apres le texte }
+    If EdC^[I] And (Length(EdL^[I]) >= EdLeft) And (8 + (Length(EdL^[I]) - EdLeft + 1) * ChW <= CW - 8) Then
+      OutTxt(8 + (Length(EdL^[I]) - EdLeft) * ChW, Y, #175, cGray, KPBg);
   End;
   { curseur }
   X := 8 + (EdX - EdLeft) * ChW;
@@ -6434,15 +6444,41 @@ End;
 Procedure EdAlloc;
 Begin
   If EdL = Nil Then GetMem(EdL, MaxEdL * SizeOf(String));
+  If EdC = Nil Then GetMem(EdC, MaxEdL);
 End;
 
+{ lecture : une ligne du fichier plus longue que EdSeg caracteres (par
+  exemple les longues lignes <add key=... value=.../> d'un Web.config)
+  est gardee en plusieurs segments relies par EdC (demande 326 : elle
+  etait coupee a 255 caracteres, et l'enregistrement detruisait la fin
+  de la ligne) ; les fins de ligne (CR LF ou LF seul) et l'absence de
+  saut de ligne final sont relevees pour etre rendues a l'enregistrement }
 Function EdLoad(P : String) : Boolean;
-Var H, R, K : LongInt; Bf : Array[0..8191] Of Byte; L : String; Tr : Boolean;
+Var H, R, K : LongInt; Bf : Array[0..8191] Of Byte; L : String; Tr, Seen, Last : Boolean;
+
+  Procedure Push(Cont : Boolean);
+  Begin
+    If EdN < MaxEdL Then
+    Begin
+      EdL^[EdN] := L; EdC^[EdN] := Cont; Inc(EdN);
+    End
+    Else Tr := True;
+    L := '';
+  End;
+
+  Procedure Put(C : Char);
+  Begin
+    If Length(L) >= EdSeg Then Push(True);
+    L := L + C;
+  End;
+
 Begin
   EdLoad := False;
   EdAlloc;
   EdN := 0;
   Tr := False;
+  EdCrLf := True; EdNoEol := False;
+  Seen := False; Last := False;
   If FExists(P) Then
   Begin
     If Not FOpenRead(P, H) Then
@@ -6456,51 +6492,56 @@ Begin
       R := FRead(H, @Bf, SizeOf(Bf));
       For K := 0 To R - 1 Do
       Begin
+        Last := Bf[K] = 10;
         If Bf[K] = 10 Then
         Begin
-          If EdN < MaxEdL Then
+          If Not Seen Then
           Begin
-            EdL^[EdN] := L; Inc(EdN);
-          End
-          Else Tr := True;
-          L := '';
+            EdCrLf := (K > 0) And (Bf[K - 1] = 13);
+            Seen := True;
+          End;
+          Push(False);
         End
         Else If Bf[K] = 9 Then
         Begin
           Repeat
-            L := L + ' ';
-          Until (Length(L) Mod 8 = 0) Or (Length(L) >= 255);
+            Put(' ');
+          Until Length(L) Mod 8 = 0;
         End
-        Else If (Bf[K] <> 13) And (Bf[K] <> 26) Then
-        Begin
-          If Length(L) < 255 Then L := L + Chr(Bf[K]) Else Tr := True;
-        End;
+        Else If (Bf[K] <> 13) And (Bf[K] <> 26) Then Put(Chr(Bf[K]));
       End;
     Until R <= 0;
-    If (L <> '') And (EdN < MaxEdL) Then
+    If L <> '' Then
     Begin
-      EdL^[EdN] := L; Inc(EdN);
-    End;
+      Push(False);
+      EdNoEol := True;
+    End
+    Else If (EdN > 0) And Not Last Then EdNoEol := True;
     DosClose(H);
     SetWait(False);
   End;
   If EdN = 0 Then
   Begin
-    EdL^[0] := ''; EdN := 1;
+    EdL^[0] := ''; EdC^[0] := False; EdN := 1;
   End;
-  If Tr Then Msg('Le fichier est trop grand pour l'''#130'diteur interne : il est tronqu'#130'.');
+  EdC^[EdN - 1] := False;
+  If Tr Then Msg('Le fichier a plus de ' + IStr(MaxEdL) + ' lignes : l'''#130'diteur interne n''en garde que le d'#130'but.');
   EdLoad := True;
 End;
 
 Function EdSave : Boolean;
-Var B : TBuf; K : LongInt; Ok : Boolean;
+Var B : TBuf; K : LongInt; Ok : Boolean; Nl : String[2];
 Begin
   BufInit(B);
+  If EdCrLf Then Nl := #13#10 Else Nl := #10;
   For K := 0 To EdN - 1 Do
   Begin
     BufAdd(B, EdL^[K]);
-    If K < EdN - 1 Then BufAdd(B, #13#10)
-    Else If EdL^[K] <> '' Then BufAdd(B, #13#10);
+    If K < EdN - 1 Then
+    Begin
+      If Not EdC^[K] Then BufAdd(B, Nl);
+    End
+    Else If (EdL^[K] <> '') And Not EdNoEol Then BufAdd(B, Nl);
   End;
   Ok := WriteAll(EdName, B.P, B.Len);
   BufFree(B);
@@ -6546,20 +6587,46 @@ End;
 Procedure EdInsLine(At : LongInt; S : String);
 Begin
   If EdN >= MaxEdL Then Exit;
-  If At < EdN Then Move(EdL^[At], EdL^[At + 1], (EdN - At) * SizeOf(String));
+  If At < EdN Then
+  Begin
+    Move(EdL^[At], EdL^[At + 1], (EdN - At) * SizeOf(String));
+    Move(EdC^[At], EdC^[At + 1], EdN - At);
+  End;
   EdL^[At] := S;
+  EdC^[At] := False;
   Inc(EdN);
 End;
 
+{ retire le segment At ; le segment precedent prend son lien }
 Procedure EdDelLine(At : LongInt);
 Begin
   If EdN <= 1 Then
   Begin
-    EdL^[0] := '';
+    EdL^[0] := ''; EdC^[0] := False;
     Exit;
   End;
-  If At < EdN - 1 Then Move(EdL^[At + 1], EdL^[At], (EdN - At - 1) * SizeOf(String));
+  If (At > 0) And EdC^[At - 1] Then EdC^[At - 1] := EdC^[At];
+  If At < EdN - 1 Then
+  Begin
+    Move(EdL^[At + 1], EdL^[At], (EdN - At - 1) * SizeOf(String));
+    Move(EdC^[At + 1], EdC^[At], EdN - At - 1);
+  End;
   Dec(EdN);
+  EdC^[EdN - 1] := False;
+End;
+
+{ Ctrl+Y, F8 : supprime toute la ligne du fichier (tous ses segments) }
+Procedure EdKillLine;
+Var A, Z, K : LongInt;
+Begin
+  A := EdY;
+  While (A > 0) And EdC^[A - 1] Do Dec(A);
+  Z := EdY;
+  While (Z < EdN - 1) And EdC^[Z] Do Inc(Z);
+  For K := Z DownTo A Do EdDelLine(K);
+  EdY := A;
+  EdMod := True;
+  EdFix;
 End;
 
 Procedure EdPad;
@@ -6574,7 +6641,15 @@ Begin
   L := EdL^[EdY];
   If EdIns Or (EdX >= Length(L)) Then
   Begin
-    If Length(L) >= 255 Then Exit;
+    If Length(L) >= 255 Then
+    Begin
+      { segment plein : la suite passe dans un nouveau segment relie }
+      If EdN >= MaxEdL Then Exit;
+      EdInsLine(EdY + 1, Copy(L, EdX + 1, 255));
+      EdC^[EdY + 1] := EdC^[EdY];
+      EdC^[EdY] := True;
+      L := Copy(L, 1, EdX);
+    End;
     Insert(C, L, EdX + 1);
   End
   Else L[EdX + 1] := C;
@@ -6588,21 +6663,28 @@ Procedure EdEnter;
 Var L, Ind : String; K : LongInt;
 Begin
   If EdN >= MaxEdL Then Exit;
-  L := EdL^[EdY];
-  { retrait automatique }
+  { retrait automatique (celui du premier segment de la ligne) }
+  K := EdY;
+  While (K > 0) And EdC^[K - 1] Do Dec(K);
+  L := EdL^[K];
   Ind := '';
   K := 1;
   While (K <= Length(L)) And (L[K] = ' ') Do
   Begin
     Ind := Ind + ' '; Inc(K);
   End;
-  If Length(Ind) > EdX Then Ind := Copy(Ind, 1, EdX);
+  L := EdL^[EdY];
+  If (Length(Ind) > EdX) And ((EdY = 0) Or Not EdC^[EdY - 1]) Then Ind := Copy(Ind, 1, EdX);
+  If Length(Ind) + Length(L) - EdX > 255 Then Ind := '';
   If EdX < Length(L) Then
   Begin
     EdL^[EdY] := Copy(L, 1, EdX);
     EdInsLine(EdY + 1, Ind + Copy(L, EdX + 1, 255));
   End
   Else EdInsLine(EdY + 1, Ind);
+  { le nouveau saut de ligne coupe le lien : la suite garde celui du segment }
+  EdC^[EdY + 1] := EdC^[EdY];
+  EdC^[EdY] := False;
   Inc(EdY);
   EdX := Length(Ind);
   EdMod := True;
@@ -6610,7 +6692,7 @@ Begin
 End;
 
 Procedure EdBack;
-Var L : String; K : LongInt;
+Var L : String; K : LongInt; F : Boolean;
 Begin
   If EdX > 0 Then
   Begin
@@ -6619,14 +6701,38 @@ Begin
     EdL^[EdY] := L;
     Dec(EdX);
   End
+  Else If (EdY > 0) And EdC^[EdY - 1] Then
+  Begin
+    { debut d'un segment : efface le dernier caractere du segment precedent }
+    L := EdL^[EdY - 1];
+    If Length(L) > 0 Then Delete(L, Length(L), 1);
+    EdL^[EdY - 1] := L;
+    If L = '' Then
+    Begin
+      EdDelLine(EdY - 1);
+      Dec(EdY);
+    End;
+  End
   Else If EdY > 0 Then
   Begin
     K := Length(EdL^[EdY - 1]);
-    If K + Length(EdL^[EdY]) > 255 Then Exit;
-    EdL^[EdY - 1] := EdL^[EdY - 1] + EdL^[EdY];
-    EdDelLine(EdY);
-    Dec(EdY);
-    EdX := K;
+    If K + Length(EdL^[EdY]) > 255 Then
+    Begin
+      { trop long pour un segment : les deux deviennent une seule ligne
+        du fichier, en deux segments relies }
+      EdC^[EdY - 1] := True;
+      Dec(EdY);
+      EdX := K;
+    End
+    Else
+    Begin
+      F := EdC^[EdY];
+      EdL^[EdY - 1] := EdL^[EdY - 1] + EdL^[EdY];
+      EdDelLine(EdY);
+      EdC^[EdY - 1] := F;
+      Dec(EdY);
+      EdX := K;
+    End;
   End
   Else Exit;
   EdMod := True;
@@ -6634,7 +6740,7 @@ Begin
 End;
 
 Procedure EdDel;
-Var L : String;
+Var L : String; F : Boolean;
 Begin
   L := EdL^[EdY];
   If EdX < Length(L) Then
@@ -6642,12 +6748,26 @@ Begin
     Delete(L, EdX + 1, 1);
     EdL^[EdY] := L;
   End
+  Else If (EdY < EdN - 1) And EdC^[EdY] Then
+  Begin
+    { fin d'un segment relie : efface le premier caractere du suivant }
+    L := EdL^[EdY + 1];
+    If Length(L) > 0 Then Delete(L, 1, 1);
+    EdL^[EdY + 1] := L;
+    If L = '' Then EdDelLine(EdY + 1);
+  End
   Else If EdY < EdN - 1 Then
   Begin
     EdPad;
-    If Length(EdL^[EdY]) + Length(EdL^[EdY + 1]) > 255 Then Exit;
-    EdL^[EdY] := EdL^[EdY] + EdL^[EdY + 1];
-    EdDelLine(EdY + 1);
+    If Length(EdL^[EdY]) + Length(EdL^[EdY + 1]) > 255 Then
+      EdC^[EdY] := True
+    Else
+    Begin
+      F := EdC^[EdY + 1];
+      EdL^[EdY] := EdL^[EdY] + EdL^[EdY + 1];
+      EdDelLine(EdY + 1);
+      EdC^[EdY] := F;
+    End;
   End
   Else Exit;
   EdMod := True;
@@ -6804,9 +6924,7 @@ Begin
   End;
   If Ctrl And ((Ch_ = 25) Or (Ch_ = Ord('y')) Or (Ch_ = Ord('Y'))) Then
   Begin
-    EdDelLine(EdY);
-    EdMod := True;
-    EdFix;
+    EdKillLine;
     Exit;
   End;
   If Ctrl And ((Ch_ = 19) Or (Ch_ = Ord('s')) Or (Ch_ = Ord('S'))) Then
@@ -6833,12 +6951,7 @@ Begin
     2 : Begin If EdSave Then ; EdInval; End;
     5 : EdGotoLine;
     7 : EdFind(M = kmShift);
-    8 :
-      Begin
-        EdDelLine(EdY);
-        EdMod := True;
-        EdFix;
-      End;
+    8 : EdKillLine;
     10 : If EdClose Then ;
   End;
 End;
@@ -9005,6 +9118,8 @@ Begin
     I := EdTop + R;
     If I >= EdN Then Break;
     TxStr(0, 1 + R, Copy(EdL^[I], EdLeft + 1, TxW), AN);
+    If EdC^[I] And (Length(EdL^[I]) >= EdLeft) And (Length(EdL^[I]) - EdLeft < TxW) Then
+      TxStr(Length(EdL^[I]) - EdLeft, 1 + R, #175, AN);
   End;
   TxCurOn := True;
   If EdIns Then TxCurT := 1 Else TxCurT := 2;
@@ -9741,7 +9856,7 @@ Begin
   Else TxMode := Term Or (PmS < 0) Or ((KSes(9, 0, 0) = 1) And (Ses <> PmS));
   TxAnsi := TxMode And Term;
   InitFs;
-  OutL := Nil; EdL := Nil; NOut := 0;
+  OutL := Nil; EdL := Nil; EdC := Nil; NOut := 0;
   BufInit(VBuf); BufInit(QvBuf);
   Mode := mdPanels; Side := 0; KeyMod := kmNone; KbDown := 0;
   CmdLine := ''; CmdPos := 0; StatusMsg := ''; Quick := ''; QuickOn := False; LastClock := '';

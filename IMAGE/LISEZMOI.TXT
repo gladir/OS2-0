@@ -11212,3 +11212,21 @@ Noyau : un programme CGI (bloc d'environnement avec
 GATEWAY_INTERFACE=) ne recoit plus les variables HTTP_* ni les
 variables CGI de l'environnement du systeme (un SET HTTP_COOKIE tape
 dans la session du Serveur Web arrivait dans toutes les pages).
+
+North Commander : lignes de plus de 255 caracteres (corrige, demande 326)
+-------------------------------------------------------------------------
+
+Corrige : l'editeur interne de North Commander (F4) coupait chaque
+ligne a 255 caracteres ; un fichier enregistre (F2) perdait la fin de
+ses lignes longues (le Web.config de boso perdait le guillemet fermant
+de sa ligne DBConnection, et le site ne s'ouvrait plus). Une ligne de
+plus de 200 caracteres est maintenant gardee en segments qui se
+suivent, marques par le signe >> en fin de segment, et reecrite entiere
+a l'enregistrement. La fin de ligne du fichier (CR LF ou LF) et
+l'absence de retour a la ligne final sont gardees. Les tabulations
+sont toujours remplacees par des espaces.
+
+Vitrine Studio : Enregistrer tout ne reecrit plus un document ouvert en
+lecture seule (ligne de plus de 250 caracteres). BOSODB.CMD sans
+parametre : D:\SOURCE\boso, sinon C:\SOURCE\boso. La chaine de boso
+server=localhost;database=boso ouvre boso.mdf dans App_Data sans alias.
