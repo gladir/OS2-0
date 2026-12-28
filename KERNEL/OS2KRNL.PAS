@@ -576,6 +576,10 @@ Var
     18) et remis au CRTC quand la session revient au premier plan }
   SCurHid, SCurSet : Array[0..MaxSess - 1] Of Boolean;
   SCurPid, SCurShp : Array[0..MaxSess - 1] Of LongInt;
+  { zone de defilement ANSI ESC [ haut ; bas r de chaque session (VT100 :
+    gwbasic.py et gwbasic.php gardent la ligne des touches en bas) }
+  SRgnOn : Array[0..MaxSess - 1] Of Boolean;
+  SRgnT, SRgnB : Array[0..MaxSess - 1] Of LongInt;
   SLineBuf         : Array[0..MaxSess - 1] Of String;
   STitle           : Array[0..MaxSess - 1] Of String[47];
   SKbdBuf, SKbdXt, SKbdTm : Array[0..MaxSess * 64 - 1] Of LongInt;
@@ -1256,6 +1260,8 @@ End;
 Procedure ClearScreen;
 Var I : LongInt;
 Begin
+  { CLS : plus de zone de defilement (programme arrete sans ESC [ r) }
+  If (CurSess >= 0) And (CurSess < MaxSess) Then SRgnOn[CurSess] := False;
   For I := 0 To ScrCols * ConRows - 1 Do
     MemW[0:VideoBase + I * 2] := (TextAttr Shl 8) Or $20;
   CurRow := 0; CurCol := 0;
@@ -1267,9 +1273,72 @@ End;
 Procedure Beep(Freq, Dur : LongInt); Forward;
 
 { Afficher un caractere (sans mise a jour du curseur materiel) }
+{ zone de defilement (ESC [ haut ; bas r) : faire monter les lignes T a B }
+Procedure ScrollRgn(T, B : LongInt);
+Var I : LongInt;
+Begin
+  If (T = 0) And (CurSess >= 0) And (CurSess < MaxSess) And (SHist[CurSess] <> 0) And (SHistCap[CurSess] > 0) Then
+  Begin
+    MoveMem(VideoBase, SHist[CurSess] + SHistHead[CurSess] * ScrCols * 2, ScrCols * 2);
+    SHistHead[CurSess] := (SHistHead[CurSess] + 1) Mod SHistCap[CurSess];
+    If SHistCnt[CurSess] < SHistCap[CurSess] Then Inc(SHistCnt[CurSess]);
+    Inc(SHistTot[CurSess]);
+  End;
+  If B > T Then MoveMem(VideoBase + (T + 1) * ScrCols * 2, VideoBase + T * ScrCols * 2, (B - T) * ScrCols * 2);
+  For I := 0 To ScrCols - 1 Do
+    MemW[0:VideoBase + (B * ScrCols + I) * 2] := (TextAttr Shl 8) Or $20;
+End;
+
+{ saut de ligne quand une zone de defilement est definie : en bas de la
+  zone, la zone defile ; sous la zone, le curseur reste sur la ligne }
+Procedure ConRgnLF(T, B : LongInt);
+Begin
+  If CurRow = B Then ScrollRgn(T, B)
+  Else If CurRow < ConRows - 1 Then Inc(CurRow);
+End;
+
+{ sortie avec une zone de defilement : comme un terminal VT100, le
+  retour a la ligne apres la derniere colonne est differe jusqu'au
+  caractere suivant (la ligne des touches de 80 colonnes, en bas, ne
+  fait pas defiler l'ecran) }
+Procedure ConPutRgn(C : Char);
+Var T, B : LongInt;
+Begin
+  T := SRgnT[CurSess]; B := SRgnB[CurSess];
+  If B > ConRows - 1 Then B := ConRows - 1;
+  If T > B Then T := 0;
+  Case C Of
+    #13 : CurCol := 0;
+    #10 :
+      Begin
+        If CurCol >= ScrCols Then CurCol := ScrCols - 1;
+        ConRgnLF(T, B);
+      End;
+    #8  : If CurCol > 0 Then Begin If CurCol >= ScrCols Then CurCol := ScrCols - 1; Dec(CurCol); End;
+    #9  : Begin CurCol := (CurCol + 8) And Not 7; If CurCol > ScrCols - 1 Then CurCol := ScrCols - 1; End;
+    #7  : Beep(800, 100);
+  Else
+    Begin
+      If CurCol >= ScrCols Then
+      Begin
+        CurCol := 0;
+        ConRgnLF(T, B);
+      End;
+      MemW[0:VideoBase + (CurRow * ScrCols + CurCol) * 2] := (TextAttr Shl 8) Or Ord(C);
+      Inc(CurCol);
+    End;
+  End;
+  If CurRow > ConRows - 1 Then CurRow := ConRows - 1;
+End;
+
 Procedure ConPutRaw(C : Char);
 Begin
   SerialPut(C);
+  If (CurSess >= 0) And (CurSess < MaxSess) And SRgnOn[CurSess] Then
+  Begin
+    ConPutRgn(C);
+    Exit;
+  End;
   Case C Of
     #13 : CurCol := 0;
     #10 : Inc(CurRow);
@@ -7594,6 +7663,17 @@ Begin
       End;
     's' : Begin AnsiSR := CurRow; AnsiSC := CurCol; End;
     'u' : Begin CurRow := AnsiSR; CurCol := AnsiSC; End;
+    { ESC [ haut ; bas r : zone de defilement (VT100) ; ESC [ r l'annule }
+    'r' :
+      If (CurSess >= 0) And (CurSess < MaxSess) Then
+      Begin
+        V := Ps[0]; If V < 1 Then V := 1;
+        A := -1; If Np > 1 Then A := Ps[1];
+        If (A < 1) Or (A > ConRows) Then A := ConRows;
+        SRgnOn[CurSess] := (A > V) And ((V > 1) Or (A < ConRows));
+        SRgnT[CurSess] := V - 1; SRgnB[CurSess] := A - 1;
+        CurRow := 0; CurCol := 0;
+      End;
   End;
   If CurRow < 0 Then CurRow := 0;
   If CurRow > ConRows - 1 Then CurRow := ConRows - 1;
@@ -7625,7 +7705,22 @@ Begin
         AnsiSt := 2;
         AnsiPar := '';
       End
-      Else AnsiSt := 0;
+      Else
+      Begin
+        { ESC 7 / ESC 8 : memoriser / retablir la position (VT100) }
+        If C = '7' Then
+        Begin
+          AnsiSR := CurRow; AnsiSC := CurCol;
+          If AnsiSC > ScrCols - 1 Then AnsiSC := ScrCols - 1;
+        End
+        Else If C = '8' Then
+        Begin
+          CurRow := AnsiSR; CurCol := AnsiSC;
+          If CurRow > ConRows - 1 Then CurRow := ConRows - 1;
+          If CurCol > ScrCols - 1 Then CurCol := ScrCols - 1;
+        End;
+        AnsiSt := 0;
+      End;
     End
     Else
     Begin
@@ -13154,6 +13249,7 @@ Begin
   SCurRow[S] := 0; SCurCol[S] := 0; SAttr[S] := 7; SConRows[S] := ScrRows; SConOwn[S] := -2;
   SVRows[S] := ScrRows; SVCols[S] := ScrCols;
   SCurHid[S] := False; SCurSet[S] := False; SCurPid[S] := -1; SCurShp[S] := $0D0E;
+  SRgnOn[S] := False; SRgnT[S] := 0; SRgnB[S] := 0;
   SKbdMode[S] := 0; SKbdHead[S] := 0; SKbdTail[S] := 0; SLinePos[S] := 0;
   SLineReady[S] := False; SLineBuf[S] := '';
   SessMap(S, False);

@@ -35552,6 +35552,12 @@ Begin
  If f.std = 1 Then Result := VBool(IsATTY(0) = 1)
  Else If f.std = 2 Then Result := VBool(IsATTY(1) = 1)
  Else If f.std = 3 Then Result := VBool(IsATTY(2) = 1);
+ {$ELSE}
+ { sys.stdin/stdout/stderr.isatty() : meme reponse que os.isatty(0/1/2)
+   (avant : toujours False hors d'Unix, donc gwbasic.py de corail-yellow
+   n'ecrivait pas les sequences ANSI de CLS, LOCATE, COLOR) }
+ If (f.std >= 1) And (f.std <= 3) Then
+  Result := VBool(GetFileType(GetStdHandle(DWord(-9 - f.std))) = FILE_TYPE_CHAR);
  {$ENDIF}
 End;
 
