@@ -633,6 +633,12 @@ Const
     travaux du spouleur PMSPL, Imprimer..., Pilote... pour le modele et
     le port). OB_PRINTER : objet abstrait, sans fichier }
   IC_PRINTER = 3360; OB_PRINTER = 177;
+  { Technologie : Calendrier agricole (CALAGRIC.PAS, demande 337 : portage
+    de CALAGRIC.PAS du depot AlimBase) : page de calendrier blanche a
+    bandeau rouge et anneaux gris, quadrillee, et pousse verte (tige et
+    deux feuilles) qui sort d'une bande de terre brune. Numero pris a
+    l'ecart de la suite }
+  IC_CALAGRIC = 3370;
   { Configuration du systeme : Temperature et voltage (APPS/CAPTEURS.PAS),
     temperatures du processeur et de la carte mere, tensions et
     ventilateurs : thermometre (tube blanc, colonne et bulbe rouges,
@@ -1942,6 +1948,8 @@ Begin
       If S = '3 secondes' Then TrIdx := 4;
     368 :
       If S = 'Viv'#$82'o' Then TrIdx := 394;
+    369 :
+      If S = 'Calendrier agricole' Then TrIdx := 558;
     370 :
       If S = 'Une unit'#$82' ne peut '#$88'tre ni d'#$82'plac'#$82'e ni copi'#$82'e ; Ctrl+Maj cr'#$82
         + 'e un raccourci.' Then TrIdx := 381
@@ -12193,6 +12201,24 @@ Begin
         12 : R := #$87#$A2#$E3#$AA;
         13 : R := #$AA#$E8#$D5#$E4#$C7;
         14 : R := 'Sunet';
+      End;
+    558 :
+      Case Lg Of
+        1 : R := 'Agricultural Calendar';
+        2 : R := 'Landwirtschaftskalender';
+        3 : R := 'Calendario agr'#$A1'cola';
+        4 : R := 'Calendario agricolo';
+        5 : R := 'Kalendari bujq'#$89'sor';
+        6 : R := 'Calend'#$A0'rio agr'#$A1'cola';
+        7 : R := 'Odlingskalender';
+        8 : R := 'Dyrkningskalender';
+        9 : R := #$94'_'#$8E#$96#$97#$EF;
+        10 : R := #$C5#$A9#$CA#$C2#$C0#$FA;
+        11 : R := #$B3#$F3#$BB#$E7' '#$B4#$DE#$B7#$C2;
+        12 : R := #$91#$A5#$AB#$EC#$E1#$AA#$AE#$E5#$AE#$A7#$EF#$A9#$E1#$E2#$A2#$A5#$AD#$AD
+        + #$EB#$A9' '#$AA#$A0#$AB#$A5#$AD#$A4#$A0#$E0#$EC;
+        13 : R := #$F6#$D9#$C7#$D1#$D2#$E4#$C7' '#$EF#$EA#$E8#$E2#$CA#$E4#$C7;
+        14 : R := 'Calendar agricol';
       End;
   End;
   TrGet := R;
@@ -24252,6 +24278,12 @@ Begin
           Dummy := NewItem(V, IC_OPENVSP, OB_GAME, 'OpenVSP', 'C:\OPENVSP.EXE');
         If FileExists('C:\CEMGEMS.EXE') Then
           Dummy := NewItem(V, IC_CEMGEMS, OB_GAME, 'CEMGEMS', 'C:\CEMGEMS.EXE');
+        { Calendrier agricole : semis, germination et maturite de vingt
+          cultures potageres, fiche de chaque culture, commande CALAGRIC
+          legume [jour] [mois] [annee] (portage de CALAGRIC.PAS du depot
+          AlimBase) }
+        If FileExists('C:\CALAGRIC.EXE') Then
+          Dummy := NewItem(V, IC_CALAGRIC, OB_GAME, 'Calendrier agricole', 'C:\CALAGRIC.EXE');
       End;
     VK_SCIENCE :
       Begin
@@ -29972,6 +30004,27 @@ Begin
         GLn(Hps, X + 22, Y + 7, X + 26, Y + 7, CLR_DARKBLUE);
         GLn(Hps, X + 11, Y + 15, X + 14, Y + 15, CLR_DARKGREEN);
         GLn(Hps, X + 11, Y + 14, X + 14, Y + 14, CLR_DARKGREEN);
+      End;
+    IC_CALAGRIC :
+      Begin
+        { Calendrier agricole : page de calendrier (bandeau rouge, anneaux
+          gris, quadrillage gris clair) et pousse verte sortant de la
+          terre brune, devant la page }
+        FBox(Hps, X + 2, Y + 4, X + 25, Y + 27, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 3, Y + 22, X + 24, Y + 26, CLR_RED, DRO_FILL);
+        GLn(Hps, X + 8, Y + 24, X + 8, Y + 30, CLR_DARKGRAY);
+        GLn(Hps, X + 19, Y + 24, X + 19, Y + 30, CLR_DARKGRAY);
+        For K := 0 To 2 Do
+          GLn(Hps, X + 4, Y + 9 + K * 4, X + 23, Y + 9 + K * 4, CLR_PALEGRAY);
+        For K := 0 To 3 Do
+          GLn(Hps, X + 7 + K * 4, Y + 6, X + 7 + K * 4, Y + 20, CLR_PALEGRAY);
+        GBox(Hps, X + 12, Y + 1, X + 31, Y + 4, CLR_BROWN, DRO_FILL);
+        GLn(Hps, X + 22, Y + 5, X + 22, Y + 16, CLR_DARKGREEN);
+        GLn(Hps, X + 23, Y + 5, X + 23, Y + 16, CLR_DARKGREEN);
+        GBox(Hps, X + 16, Y + 12, X + 21, Y + 15, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 18, Y + 11, X + 20, Y + 16, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 24, Y + 16, X + 29, Y + 19, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 25, Y + 15, X + 27, Y + 20, CLR_GREEN, DRO_FILL);
       End;
     IC_PRINTER :
       Begin

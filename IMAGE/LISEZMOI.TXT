@@ -11446,3 +11446,26 @@ Un double clic ouvre la fenetre "Imprimante - file d'attente" du LaunchPad
 Pilote... pour le modele et le port). La commande LAUNCHPD /IMPRIMANTE fait
 de meme : si la barre du LaunchPad est ouverte, elle ouvre sa fenetre
 Imprimante ; sinon la fenetre s'ouvre seule.
+
+Technologie : Calendrier agricole (nouveau, demande 337)
+--------------------------------------------------------
+Le dossier Technologie a un objet Calendrier agricole (CALAGRIC.EXE),
+portage de CALAGRIC.PAS du depot AlimBase de l'auteur. Pour vingt
+cultures potageres (betteraves, carottes, celeri, chou... tomate
+cerise), il donne les jours de semis, de germination et de maturite
+(recolte) et la fiche de la culture : hauteur, espacement des graines et
+des rangs, profondeur du semis, sol, ensoleillement. La fenetre (menus
+Fichier, Culture, Affichage, Aide) montre la liste des cultures, la
+fiche, un mois ou six mois (vue Saison) en couleurs (semis vert fonce,
+germination jaune, croissance soulignee de vert, recolte rouge), la
+frise du cycle et la ligne d'etat ; un clic sur un jour y place le
+semis ; Culture -> Date de semis, Fichier -> Exporter en texte
+(C:\CALAGRIC.TXT par defaut).
+La ligne de commande de l'original est conservee :
+  CALAGRIC legume [jour] [mois] [annee]  (CALAGRIC Carottes 5 4 2027)
+  CALAGRIC /LISTE    CALAGRIC /PM [legume ...]    CALAGRIC /?
+Corrige par rapport a AlimBase : le mois de depart n'etait pas montre
+(le mois suivant l'etait deux fois), la maturite n'apparaissait que si
+elle tombait dans ces deux mois, un legume inconnu faisait lire hors du
+tableau, la hauteur du mais etait en metres (200 a 250 cm), la derniere
+semaine du mois n'avait pas ses marques.

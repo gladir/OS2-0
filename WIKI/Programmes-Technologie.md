@@ -1,9 +1,10 @@
-Le dossier **Technologie** du bureau regroupe des outils d'ingénierie portés des dépôts de l'auteur : soufflerie aérodynamique, hydratation du ciment, balistique, simulation multiphysique, conception d'aéronefs et matériaux.
+Le dossier **Technologie** du bureau regroupe des outils d'ingénierie portés des dépôts de l'auteur : soufflerie aérodynamique, hydratation du ciment, balistique, simulation multiphysique, conception d'aéronefs et matériaux, ainsi qu'un calendrier agricole.
 
 **Sur cette page :**
 
 - [Technologie : Soufflerie (AVIONIX) et VCCTL (CIMENT-0)](#technologie--soufflerie-avionix-et-vcctl-ciment-0)
 - [Technologie (suite) : CHAIRGUN, COMSOL, OpenVSP et CEMGEMS](#technologie-suite--chairgun-comsol-openvsp-et-cemgems)
+- [Calendrier agricole (CALAGRIC.PAS) (nouveau, demande 337)](#calendrier-agricole-calagricpas-nouveau-demande-337)
 
 ## Technologie : Soufflerie (AVIONIX) et VCCTL (CIMENT-0)
 
@@ -138,3 +139,77 @@ Quatre programmes de plus rejoignent le dossier <b>Technologie</b>, à la suite 
 </table>
 
 Limites connues : OS2PC calcule en précision étendue x87 (Free Pascal en double SSE), d'où quelques écarts à la 12ᵉ décimale dans le mode lot de COMSOL et un arrondi d'affichage différent dans OpenVSP (281,6 K au lieu de 281,7 K) ; les gros avions d'OpenVSP affichent « Maillage tronqué » à la résolution 0, comme l'original ; les libellés coupés de l'arbre de COMSOL et du panneau de CEMGEMS viennent des originaux.
+
+## Calendrier agricole (CALAGRIC.PAS) (nouveau, demande 337)
+
+Le dossier <b>Technologie</b> a un objet <b>Calendrier agricole</b> (CALAGRIC.EXE, affiché si <code>C:\CALAGRIC.EXE</code> existe), avec une icône dessinée : une page de calendrier à bandeau rouge et anneaux gris devant une pousse verte qui sort de la terre. C'est le portage de <b>CALAGRIC.PAS</b> du dépôt <b>AlimBase</b> de l'auteur (Turbo Pascal 7 et Free Pascal, mode texte) : pour un légume et une date de semis, il donne les jours de germination et le jour de la maturité (récolte). Le programme est un seul fichier source (<a href="https://github.com/gladir/OS2-0/blob/main/CALAGRIC.PAS">CALAGRIC.PAS</a>, à la racine, compilé par OS2PC) ; il garde la ligne de commande de l'original et ajoute une fenêtre de Presentation Manager à l'allure d'OS/2 Warp 3.
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier agricole dans le dossier Technologie" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALAGRIC_DOSSIER.png" />
+
+<b>La fenêtre</b> (zone client de 620 × 410 points, lisible en 16 couleurs, police 8 × 16) s'ouvre quand le programme est lancé sans paramètre (depuis le dossier Technologie ou par <code>CALAGRIC</code>) :
+
+<ul>
+	<li>une barre de boutons : <b>Mois</b> et <b>Saison</b> (la vue choisie paraît enfoncée), <b>Semis...</b> (date de semis), <b>&lt;</b> et <b>&gt;</b> (mois précédent ou suivant) de part et d'autre du titre de la période ;</li>
+	<li>à gauche, la <b>liste des 20 cultures</b> (liste de PM : clic ou flèches) et la <b>fiche</b> de la culture choisie : hauteur, espacement des graines et des rangs, profondeur du semis, sol, ensoleillement, jours de germination et de maturité ;</li>
+	<li>à droite, la vue <b>Mois</b> (grille de 7 × 6 cases, dimanche en rouge foncé) ou la vue <b>Saison</b> (six petits mois à partir du mois affiché) : le jour du semis en vert foncé (« Semis »), les jours de germination en jaune (« Germ. »), la croissance soulignée de vert, le jour de la maturité en rouge (« Récolte »), aujourd'hui encadré de bleu. <b>Un clic sur un jour y place le semis</b> ;</li>
+	<li>la légende des couleurs, la <b>frise du cycle</b> (du semis à la récolte, à l'échelle, la germination en jaune et aujourd'hui en trait bleu) et une ligne d'état (dates du semis, de la germination et de la récolte).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Calendrier agricole, carottes semées le 5 avril 2027 (vue Mois)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALAGRIC.png" />
+
+Menus d'OS/2 (mnémoniques soulignées) :
+
+<ul>
+	<li><b>Fichier</b> : <b>Exporter en texte...</b> (Ctrl+E ; boîte grise avec le nom du fichier, <code>C:\CALAGRIC.TXT</code> par défaut : la fiche et les mois du semis à la maturité, exactement comme la ligne de commande), <b>Quitter</b> (F3) ;</li>
+	<li><b>Culture</b> : culture précédente ou suivante (Ctrl+Haut, Ctrl+Bas), liste des cultures (Ctrl+L), <b>Date de semis...</b> (Ctrl+D : boîte Jour, Mois, Année qui montre en direct la germination et la récolte, bouton Aujourd'hui), semer aujourd'hui (T), semis un jour plus tôt ou plus tard (Gauche, Droite), une semaine plus tôt ou plus tard (Haut, Bas) ;</li>
+	<li><b>Affichage</b> : <b>Mois</b> (M) ou <b>Saison (six mois)</b> (S), cochés ; mois précédent ou suivant (Pg.Préc, Pg.Suiv) ; aller au semis (Origine) ou à la maturité (Fin) ;</li>
+	<li><b>Aide</b> : index de l'aide (F1), clavier et souris, ligne de commande, <b>À propos du Calendrier agricole</b> (boîte grise avec l'icône).</li>
+</ul>
+
+La culture et la vue sont retenues dans OS2.INI (application <code>OS2CALAGRIC</code>). Le dessin se fait par appels GPI directs (une centaine de cases au plus), sans boucle longue ; aucun calcul en virgule flottante (mesures en centièmes de centimètre, dates en jours juliens).
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALAGRIC_SAISON.png" width="400" alt="Calendrier agricole : vue Saison"><br><i>Vue Saison : six mois, du semis à la récolte</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALAGRIC_MENU.png" width="400" alt="Calendrier agricole : menu Culture"><br><i>Le menu Culture</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALAGRIC_SEMIS.png" width="400" alt="Calendrier agricole : boîte Date de semis"><br><i>La boîte Date de semis (germination et récolte en direct)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALAGRIC_RECOLTE.png" width="400" alt="Calendrier agricole : mois de la récolte"><br><i>Fin : le mois de la récolte (maturité)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALAGRIC_EXPORT.png" width="400" alt="Calendrier agricole : Exporter en texte"><br><i>Fichier → Exporter en texte</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALAGRIC_APROPOS.png" width="400" alt="Calendrier agricole : À propos"><br><i>La boîte À propos</i></td>
+	</tr>
+</table>
+
+<b>La ligne de commande de l'original est conservée</b> : avec un légume, le programme écrit sur la console (session plein écran, Fenêtre OS/2 ou invite sur COM1) et rend l'invite, sans fenêtre.
+
+<pre>
+CALAGRIC legume [jour] [mois] [annee]
+CALAGRIC /?            (aussi --help, -h, /h, /H, /AIDE)
+CALAGRIC /LISTE        tableau des 20 cultures et de leurs mesures
+CALAGRIC /PM [legume [jour] [mois] [annee]]   ouvre la fenêtre sur ce légume et cette date
+CALAGRIC               (sans paramètre) : la fenêtre
+</pre>
+
+La sortie garde le format de l'original (colonnes de 9 caractères, Dimanche à Samedi, une ligne de numéros puis une ligne de marques <code>Semer</code>, <code>Germin.</code>, <code>Maturité</code> par semaine), précédée d'une fiche : semis, germination, maturité (récolte), hauteur, espacement des graines et des rangs, profondeur, sol, ensoleillement. Le nom se compare sans majuscules ni accents (<code>CALAGRIC Mais</code>, <code>CALAGRIC celeri</code>) ; un nom de plusieurs mots s'écrit tel quel (<code>CALAGRIC Petits pois 5 4 2027</code>) ou entre guillemets ; un début de nom qui ne désigne qu'une culture suffit (<code>CALAGRIC carot</code>). Le jour, le mois et l'année absents sont ceux d'aujourd'hui. Un légume inconnu, une option inconnue ou une date impossible (<code>CALAGRIC Mais 31 4 2027</code> : « avril 2027 a 30 jours ») donnent un message, la liste des cultures connues s'il y a lieu, et le code de retour 1.
+
+<img width="640" height="480" alt="OS2-Zero : CALAGRIC Radis 1 5 2027 dans une Fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALAGRIC_COMMANDE.png" />
+
+Les 20 cultures (valeurs de l'original) : Betteraves, Carottes, Céleri, Chou, Chou-fleurs, Chou frisé, Citrouille, Concombres, Courges, Courgettes, Épinard, Haricots, Laitue, Laitue Simpson, Maïs, Petits pois, Piments, Radis, Tomate, Tomate cerise ; de 27 jours (radis) à 120 jours (citrouille) entre le semis et la maturité.
+
+<b>Corrigé par rapport à AlimBase</b> :
+
+<ul>
+	<li>le mois de départ n'était jamais montré : le premier titre était celui du mois choisi, mais la grille était celle du mois suivant, affichée deux fois (deux appels de <code>PutCalendar</code> après <code>Inc(CurrMonth)</code>) ; chaque mois est maintenant montré une seule fois, du mois du semis à celui de la maturité ;</li>
+	<li>la maturité n'était visible que si elle tombait dans ces deux mois : tous les mois nécessaires sont écrits (jusqu'à cinq pour la citrouille, 120 jours) ;</li>
+	<li>un légume inconnu laissait l'indice de la culture à -1 (lecture hors du tableau, plantage) : il est signalé ;</li>
+	<li>Maïs : hauteur de 2 à 2,5 « cm » (des mètres) : 200 à 250 cm ;</li>
+	<li>les marques de la dernière semaine du mois (incomplète) n'étaient pas écrites ;</li>
+	<li>sans jour, le semis tombait le 1<sup>er</sup> du mois suivant : c'est maintenant aujourd'hui ; un jour, un mois ou une année invalide est refusé ;</li>
+	<li>les jours se comptent depuis le semis (jour 0) : germination 8 à 10 jours après le semis, maturité 90 jours après (l'original comptait le jour du semis comme le premier) ;</li>
+	<li>sans paramètre, au lieu de « Paramètre requis », la fenêtre s'ouvre ; les textes sont accentués (page de codes 850).</li>
+</ul>
+
+Essais faits dans QEMU (CD en direct) : <code>CALAGRIC /?</code>, <code>CALAGRIC Carottes 5 4 2027</code>, <code>CALAGRIC carot</code> (date du jour), <code>CALAGRIC Petits pois 5 4 2027</code>, <code>CALAGRIC "Tomate cerise" 1 5</code>, <code>CALAGRIC Legume</code> (légume inconnu), <code>CALAGRIC Mais 31 4 2027</code> et <code>CALAGRIC Chou 1 13</code> (dates refusées), <code>CALAGRIC /X</code>, <code>CALAGRIC /LISTE</code> sur COM1 ; <code>CALAGRIC Radis 1 5 2027</code> dans une Fenêtre OS/2 ; la fenêtre ouverte depuis le dossier Technologie et par <code>CALAGRIC /PM Carottes 5 4 2027</code> : choix de la culture dans la liste et au clavier, vues Mois et Saison, clic sur un jour, boîte Date de semis, Fin (mois de la récolte), Exporter en texte (fichier relu par <code>TYPE C:\CALAGRIC.TXT</code>), aide et À propos.
