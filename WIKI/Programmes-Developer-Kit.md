@@ -30,6 +30,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Éditeur de liens LINK (LINK.PAS)](#éditeur-de-liens-link-linkpas)
 - [Python 3 dans le Developer Kit (nouveau)](#python-3-dans-le-developer-kit-nouveau)
 - [Zero Node.js : NPM, NPX et Zero Node.js Developer (nouveau)](#zero-nodejs--npm-npx-et-zero-nodejs-developer-nouveau)
+  - [Nouveau (demande 357) : Fichier, Télécharger un projet](#nouveau-demande-357--fichier-télécharger-un-projet)
 - [ADAC, compilateur Ada (ADAC.PAS)](#adac-compilateur-ada-adacpas)
 - [Ada Developer (APPS/ADADEV.PAS)](#ada-developer-appsadadevpas)
 - [MODULA2C, compilateur Modula-2 (MODULA2C.PAS)](#modula2c-compilateur-modula-2-modula2cpas)
@@ -77,10 +78,12 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Atelier de ressources (APPS/WORKSHOP.PAS)](#atelier-de-ressources-appsworkshoppas)
 - [Perl Developer (APPS/PERLDEV.PAS) (nouveau, demande 220)](#perl-developer-appsperldevpas-nouveau-demande-220)
 - [Python Developer (APPS/PYDEV.PAS) (nouveau, demande 226)](#python-developer-appspydevpas-nouveau-demande-226)
+  - [Nouveau (demande 356) : Fichier, Télécharger un projet](#nouveau-demande-356--fichier-télécharger-un-projet)
 - [Zero Perl (PERL.PAS) et Zero CPAN (CPAN.PAS) (nouveau, demande 219)](#zero-perl-perlpas-et-zero-cpan-cpanpas-nouveau-demande-219)
   - [Débogueur (nouveau, demande 227)](#débogueur-nouveau-demande-227)
 - [PHP Developer (APPS/PHPDEV.PAS) (nouveau, demande 251)](#php-developer-appsphpdevpas-nouveau-demande-251)
   - [Nouveau (demande 333) : Fichier, Télécharger un projet](#nouveau-demande-333--fichier-télécharger-un-projet)
+  - [Corrigé (demande 358) : barre avant Télécharger un projet](#corrigé-demande-358--barre-avant-télécharger-un-projet)
 - [Zero Lazygit (LAZYGIT.PAS) (nouveau, demande 274)](#zero-lazygit-lazygitpas-nouveau-demande-274)
   - [Touches de Zero Lazygit](#touches-de-zero-lazygit)
   - [Comment Zero Lazygit lance git](#comment-zero-lazygit-lance-git)
@@ -1542,6 +1545,30 @@ L'objet **Zero Node.js Developer** du dossier Developer Kit (icône : hexagone v
 <b>Corrigé (OS2PC, Delete sur une AnsiString).</b> En essayant NPM, on a trouvé un défaut du runtime d'OS2PC : <code>Delete</code> sur une AnsiString recopiait la fin de la chaîne octet par octet <i>jusqu'au premier #0</i> et laissait les anciens octets derrière. Une AnsiString qui contient des données binaires (une réponse gzip, une archive .tgz) était donc corrompue par <code>Delete(S, 1, K)</code>. La fin de la chaîne est maintenant déplacée selon sa longueur (<code>REP MOVSB</code>, avec le #0 final).
 
 Essais faits dans OS2-Zero (QEMU, réseau e1000 par un mandataire de l'hôte) : <code>npm -v</code>, <code>npm init -y</code>, <code>npm i is-number</code>, <code>npm i lodash</code>, <code>npm i express@4</code> (68 paquets), <code>npm ci</code>, <code>npm ls</code>, <code>npm outdated</code>, <code>npm audit</code>, <code>npm view</code>, <code>npm pkg set</code> puis <code>npm run</code>, <code>npm cache verify</code>, <code>npx -y -p is-number -c "echo npx ok"</code> ; dans l'EDI, ouvert depuis le dossier Developer Kit : <code>npm -v</code> par la ligne Entrée. Sous Linux, NPM.PAS compilé par Free Pascal donne les mêmes sorties, octet par octet, que le vrai npm 10.9 pour la plupart des commandes (sauf le numéro de version, les horodatages et les UUID).
+
+#### Nouveau (demande 357) : Fichier, Télécharger un projet
+
+<b>Nouveau (demande 357).</b> Le menu <b>Fichier</b> de Zero Node.js Developer reçoit, après Exemples (C:\NODEJS)..., les éléments <b>Ouvrir un dossier...</b> et <b>Fermer le dossier</b> (mnémonique L, grisé tant qu'aucun dossier n'est ouvert), puis, entre deux barres, <b>Télécharger un projet...</b> (mnémonique P), avant <b>Enregistrer</b>. Il ouvre la boîte <b>Télécharger des projets</b>, la même que celle de [PHP Developer](#nouveau-demande-333--fichier-télécharger-un-projet) et de [Python Developer](#nouveau-demande-356--fichier-télécharger-un-projet), avec les boutons <b>Télécharger</b>, <b>Ajouter...</b>, <b>Modifier...</b>, <b>Supprimer</b>, <b>Fermer</b> et <b>Aide</b>.
+
+<img width="640" height="480" alt="OS2-Zero : Zero Node.js Developer, menu Fichier avec Ouvrir un dossier, Fermer le dossier et Télécharger un projet..." src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODEDEV_GITMENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero Node.js Developer, boîte Télécharger des projets avec le projet prédéfini corail-DarkGreen" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODEDEV_GITDLG.png" />
+
+<ul>
+	<li><b>Projet prédéfini</b> : <b>corail-DarkGreen</b>, dépôt <code>https://github.com/gladir/corail-DarkGreen</code> (des utilitaires écrits en Node.js : <code>gwbasic.js</code>), téléchargé dans <b><code>C:\SOURCE\corail-DarkGreen</code></b>.</li>
+	<li><b>Télécharger</b> : <code>GIT.EXE clone</code> (ou <code>pull</code> après une question) dans le pseudo-terminal de l'EDI, sortie dans la fenêtre <b>Sortie</b>. Comme dans Python Developer, la réussite se juge sans code de sortie : aucune ligne <code>fatal:</code> ou <code>error:</code> de git, et un dépôt <code>.git</code> dans le dossier. Le dossier est alors ouvert comme <b>projet</b> (fenêtre Projet) et ajouté aux <b>Dossiers récents</b> du menu Projet.</li>
+	<li>La liste est gardée dans <b>OS2.INI</b>, application <code>NODEDEV</code> (mêmes clefs <code>GitProjects</code>, <code>Git<i>N</i>Name</code>, <code>Git<i>N</i>Url</code>, <code>Git<i>N</i>Dir</code>) ; la rubrique « Télécharger un projet » est dans l'aide de l'EDI.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Zero Node.js Developer après le téléchargement de corail-DarkGreen depuis github.com : dossier ouvert dans la fenêtre Projet" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODEDEV_GITFIN.png" />
+
+<i>Après Télécharger : « Cloning into 'C:\SOURCE\corail-DarkGreen'... » en 2,2 s, le dossier ouvert dans la fenêtre Projet (<code>gwbasic.js</code>, LICENSE, README.md).</i>
+
+<img width="640" height="480" alt="OS2-Zero : Zero Node.js Developer, boîte d'échec du téléchargement d'un dépôt inexistant" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODEDEV_GITERR.png" />
+
+<i>Un projet ajouté par Ajouter... avec une adresse qui n'existe pas (<code>https://github.com/gladir/depot-inexistant</code>) : GitHub demande une identification, git écrit « Username for ... » dans la Sortie (on répond par la ligne Entrée), puis « fatal: Authentication failed » ; la boîte d'échec cite ce message.</i>
+
+<b>Essais (dans QEMU).</b> <code>NODEDEV /TEST</code> : 56 essais réussis, dont 10 nouveaux (les mêmes que dans Python Developer). Sur le disque dur HPFS de MIGTOOLS, par le mandataire de la machine hôte : Télécharger corail-DarkGreen depuis github.com (clone en 2,2 s, dossier ouvert) ; Ajouter... un dépôt inexistant, Télécharger (boîte d'échec), puis Supprimer (question, projet retiré).
 
 ## ADAC, compilateur Ada (ADAC.PAS)
 
@@ -3760,6 +3787,27 @@ Le menu **Déboguer** (entre Exécuter et Outils) et cinq boutons de la barre d'
 
 **Essais (demande 227).** `PYDEV /TEST` : 53 essais réussis dans QEMU (les 41 précédents, plus 12 pour le débogueur : points d'arrêt posés puis déplacés par une ligne insérée et une ligne supprimée, lecture d'un état de PYTHON3 — pile, variables, éléments d'un dictionnaire, accents UTF-8, espion —, rangées de la fenêtre Variables développées et réduites, chemin d'un fichier de la pile). Vérifié dans QEMU avec le vrai PYTHON3.EXE, sur PAS.PY et QUESTION.PY : point d'arrêt par un clic dans la marge et par F9, F5, F7, F8, Maj+F8 (arrêt dans l'appelant), F4, Maj+F5 pendant un arrêt, point d'arrêt conditionnel (<code>x &gt;= 3</code> : arrêt à x = 3 ; une condition en erreur arrête le programme), espions (dont un appel de fonction et une NameError), développement d'un dictionnaire, double-clic dans la pile d'appels, liste des points d'arrêt, Enlever tous les points d'arrêt, menus contextuels, <code>input()</code> pendant le débogage, états du menu Déboguer. Le protocole de PYTHON3 a aussi été vérifié sous Linux (version Free Pascal) : la suite des arrêts du pas à pas détaillé sur PAS.PY est celle de CPython 3.8.
 
+### Nouveau (demande 356) : Fichier, Télécharger un projet
+
+<b>Nouveau (demande 356).</b> Le menu <b>Fichier</b> de Python Developer reçoit, après une barre, l'élément <b>Télécharger un projet...</b> (mnémonique P), entre <b>Fermer le dossier (explorateur)</b> et <b>Enregistrer</b> ; Fermer le dossier, qui était plus bas (après Fermer), est remonté à côté d'Ouvrir un dossier pour que l'élément soit bien entre les deux. Il ouvre la boîte <b>Télécharger des projets</b>, la même que celle de [PHP Developer](#nouveau-demande-333--fichier-télécharger-un-projet) : la liste des projets (<b>Projet</b>, <b>Dossier de destination</b>), l'adresse, le dossier et l'état du projet choisi, et les boutons <b>Télécharger</b>, <b>Ajouter...</b>, <b>Modifier...</b>, <b>Supprimer</b>, <b>Fermer</b> et <b>Aide</b>.
+
+<img width="640" height="480" alt="OS2-Zero : Python Developer, menu Fichier avec l'élément Télécharger un projet... entre Fermer le dossier et Enregistrer" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PYDEV_GITMENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Python Developer, boîte Télécharger des projets avec le projet prédéfini corail-yellow" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PYDEV_GITDLG.png" />
+
+<ul>
+	<li><b>Projet prédéfini</b> : <b>corail-yellow</b>, dépôt <code>https://github.com/gladir/corail-yellow</code> (une suite d'utilitaires écrits en Python : <code>acalc.py</code>, <code>gwbasic.py</code>), téléchargé dans <b><code>C:\SOURCE\corail-yellow</code></b>. Comme dans PHP Developer, il est dans la liste tant que celle-ci n'a jamais été enregistrée.</li>
+	<li><b>Télécharger</b> lance <code>GIT.EXE clone adresse dossier</code> (ou <code>GIT.EXE -C dossier pull</code>, après une question, si le dossier contient déjà le dépôt) dans le pseudo-terminal de l'EDI : la sortie de git arrive dans la fenêtre <b>Sortie</b>, le bureau n'est pas gelé. <code>C:\SOURCE</code> est créé s'il manque.</li>
+	<li><b>Réussite ou échec</b> : Python Developer lance les programmes directement, sans CMD.EXE, et n'a donc pas le code de sortie de git. Le téléchargement est réussi si git n'a écrit aucune ligne <code>fatal:</code> ni <code>error:</code> et que le dossier contient un dépôt (<code>.git</code>) ; le dossier est alors ouvert dans l'<b>Explorateur</b> et ajouté aux <b>Dossiers récents</b>. Sinon une boîte donne le premier message de git et quoi vérifier (adresse, réseau, mandataire).</li>
+	<li><b>Ajouter...</b>, <b>Modifier...</b>, <b>Supprimer</b>, <b>Aide</b> et la rubrique « Télécharger un projet » de l'aide de l'EDI (F1) se comportent comme dans PHP Developer. La liste est gardée dans <b>OS2.INI</b>, application <code>PYDEV</code>, clefs <code>GitProjects</code>, <code>Git<i>N</i>Name</code>, <code>Git<i>N</i>Url</code>, <code>Git<i>N</i>Dir</code>.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Python Developer après le téléchargement de corail-yellow depuis github.com : Sortie de git clone, dossier ouvert dans l'explorateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PYDEV_GITFIN.png" />
+
+<i>Après Télécharger : « Cloning into 'C:\SOURCE\corail-yellow'... » en 3,1 s, le dossier ouvert dans l'explorateur (<code>acalc.py</code>, <code>gwbasic.py</code>, LICENSE, README.md).</i>
+
+<b>Essais (dans QEMU).</b> <code>PYDEV /TEST</code> : 63 essais réussis, dont 10 nouveaux (liste par défaut, liste écrite puis relue, Supprimer, liste vidée sans retour du projet prédéfini, nom d'après l'adresse, dossier par défaut, noms permis, lignes de commande <code>clone</code> et <code>pull</code>, chemin sans <code>\</code> final). Sur un disque dur HPFS construit par MIGTOOLS, avec <code>SET HTTPS_PROXY</code> vers le mandataire de la machine hôte : <b>Télécharger corail-yellow depuis github.com</b> (clone en 3,1 s, dossier ouvert, <code>acalc.py</code> ouvert d'un double-clic dans l'explorateur) ; de nouveau Télécharger : la question, puis <code>git pull</code> (« Already up to date. », « Projet corail-yellow mis à jour »).
+
 ## Zero Perl (PERL.PAS) et Zero CPAN (CPAN.PAS) (nouveau, demande 219)
 
 **Zero Perl** (`PERL.EXE`, [PERL.PAS](https://github.com/gladir/OS2-0/blob/main/PERL.PAS)) est un interpréteur **Perl 5** écrit en Pascal, en un seul fichier (environ 25 000 lignes), et **Zero CPAN** (`CPAN.EXE`, [CPAN.PAS](https://github.com/gladir/OS2-0/blob/main/CPAN.PAS)) est le clone de la commande **cpan** qui installe les modules du CPAN pour lui. Ce sont des commandes en mode texte (fenêtre OS/2, plein écran ou console série) ; l'environnement graphique est [Perl Developer](#perl-developer-appsperldevpas-nouveau-demande-220). Les deux se compilent par OS2PC avec les autres commandes de la racine, et aussi avec Free Pascal pour des essais sous Linux, où leurs sorties se comparent à celles du vrai perl.
@@ -3902,6 +3950,12 @@ L'EDI ne contient pas d'interprète : il se sert du **PHP du Serveur Web** d'OS2
 **Nouveau (demande 334)** : le PHP du Serveur Web exécute maintenant les programmes PHP en ligne de commande de Corail-DarkSlateBlue (`acalc.php`, `cat.php`, `csv2sql.php`, `csv2xml.php`) : `$argv`, `STDIN`, `exit(n)`, expressions régulières `preg_*`, `try`/`catch`/`finally`, fonctions anonymes et fléchées, `usort`, `array_map`... (voir [Serveurs](Serveurs#nouveau-demande-334--php-en-ligne-de-commande-expressions-régulières-exceptions-et-fonctions-anonymes)). Dans PHP Developer, F5 lance le script ouvert et la requête (Ctrl+R) lui est passée en arguments : ci-dessous `ACALC.PHP` avec `(2+3)*4-XFF/B101`, résultat -31 comme PHP, dans la fenêtre Sortie (Fenêtre → Mosaïque). Essai fait dans QEMU.
 
 <img width="640" height="480" alt="OS2-Zero : PHP Developer exécute ACALC.PHP de Corail-DarkSlateBlue, résultat -31 dans la fenêtre Sortie" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WEBSRV_PHP_CORAIL.png" />
+
+### Corrigé (demande 358) : barre avant Télécharger un projet
+
+<b>Corrigé (demande 358).</b> Dans le menu <b>Fichier</b> de PHP Developer, une barre manquait entre <b>Fermer le dossier</b> et <b>Télécharger un projet...</b> : l'élément est maintenant entre deux barres, comme dans Python Developer et Zero Node.js Developer. Le mnémonique de Fermer le dossier devient <b>L</b> (« Fermer le dossier ») : le R était déjà celui d'Enregistrer. Vérifié dans QEMU.
+
+<img width="640" height="480" alt="OS2-Zero : PHP Developer, menu Fichier avec une barre avant et après Télécharger un projet..." src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PHPDEV_GITMENU2.png" />
 
 ## Zero Lazygit (LAZYGIT.PAS) (nouveau, demande 274)
 

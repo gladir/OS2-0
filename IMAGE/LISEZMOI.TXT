@@ -11564,3 +11564,32 @@ CMD.EXE definit un cinquieme alias au demarrage : PHP=WEBSRV /PSP.
 PHP fichier.php parametres execute donc le programme PHP en ligne de
 commande ($argv, STDIN, exit(n) dans ERRORLEVEL), avec les redirections.
 L'alias se redefinit ou se supprime (UNALIAS PHP) ; ALIAS /? le cite.
+
+Python Developer : Fichier, Telecharger un projet (nouveau, demande 356)
+------------------------------------------------------------------------
+Le menu Fichier de Python Developer a, apres une barre, l'element
+"Telecharger un projet..." entre "Fermer le dossier (explorateur)" et
+"Enregistrer". Il ouvre la boite "Telecharger des projets", comme dans
+PHP Developer : boutons Telecharger, Ajouter..., Modifier...,
+Supprimer, Fermer et Aide. Projet predefini : corail-yellow
+(https://github.com/gladir/corail-yellow, utilitaires ecrits en
+Python), telecharge dans C:\SOURCE\corail-yellow par GIT.EXE clone
+(ou pull si le depot y est deja). Sans code de sortie, la reussite se
+juge ainsi : aucune ligne "fatal:" ou "error:" de git et un dossier
+.git cree ; le dossier est alors ouvert dans l'explorateur.
+
+Zero Node.js Developer : Fichier, Telecharger un projet (demande 357)
+---------------------------------------------------------------------
+Le menu Fichier de Zero Node.js Developer a maintenant "Ouvrir un
+dossier...", "Fermer le dossier" et, entre deux barres, "Telecharger un
+projet...", avant "Enregistrer". La boite "Telecharger des projets" a
+le projet predefini corail-DarkGreen
+(https://github.com/gladir/corail-DarkGreen, utilitaires ecrits en
+Node.js), telecharge dans C:\SOURCE\corail-DarkGreen ; le dossier
+telecharge est ouvert comme projet.
+
+PHP Developer : barre avant Telecharger un projet (corrige, demande 358)
+------------------------------------------------------------------------
+Dans le menu Fichier de PHP Developer, une barre separe maintenant
+"Fermer le dossier" de "Telecharger un projet...". Le mnemonique de
+"Fermer le dossier" devient L (R etait deja celui d'Enregistrer).
