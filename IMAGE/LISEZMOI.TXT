@@ -11829,3 +11829,28 @@ commandes tapees. fs.readSync(0, ...) lisait toute l'entree jusqu'a
 Ctrl+Z ; a la console, il rend maintenant la ligne tapee des qu'on
 appuie sur Entree (Ctrl+Z en debut de ligne : fin de l'entree). Une
 entree redirigee (< fichier, tube) est toujours lue d'un coup.
+
+Zero C# : serveur Kestrel (phase 1)
+-----------------------------------
+
+Un programme ASP.NET Core compile par Zero C# pour OS/2 sert vraiment
+HTTP : app.Run() demarre un serveur Kestrel ecrit en C# dans la
+bibliotheque integree de Zero C# (sockets de TCPIP32.DLL, un seul fil).
+Il lit Properties\launchSettings.json et appsettings.json comme
+dotnet run, ecoute par defaut sur http://localhost:5000 et ecrit le
+journal de Kestrel ; Ctrl+C dans la fenetre l'arrete. Pris en charge :
+API minimales (MapGet, MapPost..., parametres et contraintes de route,
+JSON), controleurs ([ApiController], routes conventionnelles et
+d'attributs, IActionResult, validation [Required] et [StringLength]),
+fichiers statiques de wwwroot, page d'erreur du developpeur, services
+scoped par requete, EF Core en memoire. Les vues Razor (.cshtml) ne
+sont pas encore compilees : une page montre le modele (phase 2). Pas
+d'HTTPS (phase 4) ; Kestrel n'existe que pour la cible OS/2.
+
+Sans ramasse-miettes, chaque requete garde environ 2,8 Ko du tas
+(4,9 Ko avec une connexion par requete) : redemarrer de temps en temps
+un serveur qui tourne longtemps. Dans Vitrine Studio, Demarrer (F5 ou
+Ctrl+F5) sur un projet du SDK Web lance le programme dans le
+repertoire du projet et ouvre le Navigateur Web sur son adresse
+(launchBrowser de launchSettings.json). Exemple : CRM-DarkSlateBlue
+ecoute sur http://localhost:5269.
