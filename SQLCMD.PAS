@@ -27,7 +27,27 @@
   fonctions scalaires non NULL, TOP / PERCENT / WITH TIES, OFFSET / FETCH,
   depassement d un calcul INT (Msg 8115), script lu par blocs (lignes de
   plus de 255 caracteres). Les sous-requetes, WITH (CTE) et SELECT INTO ne
-  sont pas pris en charge (message explicite). }
+  sont pas pris en charge (message explicite).
+
+  Demande 326 : moteur du SqlClient de Zero C# (CSC.PAS, module D) et de
+  la base du site ASP.NET boso. --client ecrit une sortie a analyser,
+  une ligne par evenement, champs separes par une tabulation : R n (debut
+  d un jeu de resultats), C nom type (I int, L bigint, B bit, F float, M
+  decimal, D date, S chaine, G guid, X binaire), D valeurs (\N = NULL,
+  \\ \t \r \n echappes), E n (fin), A n (lignes touchees), X numero
+  niveau message (erreur), M texte, I derniere identite ; --lastid=n
+  reprend @@IDENTITY d une commande a l autre. IDENTITY(graine, pas),
+  SCOPE_IDENTITY(), @@IDENTITY, SET IDENTITY_INSERT, DEFAULT (constante
+  ou fonction sans argument, comme GETDATE()) et DEFAULT VALUES sont
+  ranges dans syscolpars ; TEXT / NTEXT / (MAX) deviennent VARCHAR(8000)
+  / NVARCHAR(4000) ; les variables (DECLARE @v type = valeur, plusieurs
+  par DECLARE) prennent leur type ; litteraux binaires 0x..., CAST de
+  0x... ou d une chaine en DATETIME (millisecondes), COLLATE ignore,
+  Msg 2812 / 102 pour une instruction isolee. -f i:1252 (ou 28591,
+  65001) lit un script Windows-1252 / UTF-8 en page 850. Corrige : une
+  chaine vide etait relue NULL ; une jointure int = varchar (hachage)
+  ne trouvait rien et NULL = NULL y etait vrai. --alias=serveur[/base]=
+  cible ecrit SQLALIAS.INI. }
 
 (* ============================================================
   SQLCMD.PAS - Clone SQL Server en ligne de commande
@@ -757,6 +777,10 @@ Const
   { Taille max du nom dans les tables systeme }
   MAX_CATNAME = 60;
 
+  { demande 326 : bits du status de syscolpars ecrits par SQLCMD }
+  COLST_IDENTITY = 4;            { IDENTITY (meme bit que SQL Server)  }
+  COLST_DEFAULT  = $40000000;    { DEFAULT code en 2e colonne variable }
+
   { Taille max des tableaux catalogue }
   MAX_SYS_OBJECTS = {$IFDEF FPC}200{$ELSE}30{$ENDIF};
   MAX_SYS_COLUMNS = {$IFDEF FPC}500{$ELSE}60{$ENDIF};
@@ -1398,6 +1422,13 @@ Type
     Status    : LongInt;       { status bits                          }
     Nullable  : Boolean;       { True si nullable                     }
     Valid     : Boolean;
+    { demande 326 : IDENTITY(seed, increment) (bit 4 du status, comme
+      SQL Server) et valeur DEFAULT (bit COLST_DEFAULT, texte code dans
+      la 2e colonne variable de la ligne syscolpars, voir DefCode) }
+    IsIdent   : Boolean;
+    IdSeed    : LongInt;
+    IdIncr    : LongInt;
+    DefText   : TCatName;      { '' : pas de DEFAULT                  }
   End;
 
   { ---- Index systeme (sys.sysidxstats) (TODO 05) -------------- }
@@ -1535,6 +1566,13 @@ Type
 Var
   Opts       : TOptions;
   ErrorCount : Integer;
+  { demande 326 }
+  LastIdentity   : LongInt;     { @@IDENTITY / SCOPE_IDENTITY()         }
+  HasLastIdent   : Boolean;
+  IdentInsertTbl : TCatName;    { SET IDENTITY_INSERT t ON              }
+  ClientMode     : Boolean;     { --client : sortie pour SqlClient       }
+  ScriptCp       : LongInt;     { -f : page de codes du script (0 : rien) }
+  AliasArg       : TString;     { --alias=serveur[/base]=cible            }
   WarnCount  : Integer;
   OutF       : Text;
   OutFOpen   : Boolean;
@@ -1595,6 +1633,11 @@ Var
   UserVarCount   : Integer;      { nombre de variables utilisateur    }
   UserVarNames   : Array[0..MAX_USER_VARS - 1] Of TTokenText;
   UserVarValues  : Array[0..MAX_USER_VARS - 1] Of TSqlValue;
+  { demande 326 : type declare (DECLARE @v type) ; 0 : sans type }
+  UserVarXT      : Array[0..MAX_USER_VARS - 1] Of Byte;
+  UserVarLen     : Array[0..MAX_USER_VARS - 1] Of Word;
+  UserVarPrec    : Array[0..MAX_USER_VARS - 1] Of Byte;
+  UserVarScale   : Array[0..MAX_USER_VARS - 1] Of Byte;
 
   { ---- Procedures stockees et fonctions (TODO 27) ---------------- }
   StoredProcCount  : Integer;
@@ -1704,6 +1747,14 @@ End;
 Procedure FatalError(Const Msg : TString);
 Begin
   WriteLn('SQLCMD: FATAL: ', Msg);
+  If OutFOpen And ClientMode Then
+  Begin
+    { demande 326 : l erreur va aussi au programme client }
+    If Pos('ouvrir le fichier MDF', Msg) > 0 Then
+      WriteLn(OutF, 'X'#9'5120'#9'16'#9, Msg)
+    Else
+      WriteLn(OutF, 'X'#9'5172'#9'16'#9, Msg);
+  End;
   If OutFOpen Then
   Begin
     Close(OutF);
@@ -1744,6 +1795,10 @@ Begin
   WriteLn('  --selftest     : lancer la suite de tests internes');
   WriteLn('  --createmdf    : creer un fichier master.mdf vide');
   WriteLn('  --createmdf=f  : creer un fichier MDF nomme f');
+  WriteLn('  -f i:1252      : script en Windows-1252 (ou 28591, 65001 = UTF-8)');
+  WriteLn('  --alias=s[/b]=f: alias de serveur pour Zero C# (SQLALIAS.INI)');
+  WriteLn('  --client       : sortie pour les programmes (SqlClient de Zero C#)');
+  WriteLn('  --lastid=n     : valeur initiale de @@IDENTITY (avec --client)');
   WriteLn('  -v             : mode verbeux');
   WriteLn('  -h             : afficher cette aide');
   WriteLn;
@@ -1807,6 +1862,7 @@ End;
 
 Procedure ParseArgs;
 Var
+  ErrCodeArg : Integer;
   I   : Integer;
   Arg : TString;
   Ext : TString;
@@ -1871,6 +1927,20 @@ Begin
       Else If (Length(ParamStr(I)) > 1) And (ParamStr(I)[1] = '#') Then
         Opts.Separator := Chr(DecVal_(Copy(ParamStr(I), 2, 3)));
     End
+    Else If (Arg = '-f') Then
+    Begin
+      { demande 326 : -f [i:]1252 | 28591 | 65001 [,o:...] }
+      Inc(I);
+      If I > ParamCount Then
+        FatalError('option -f requiert un argument (page de codes)');
+      Ext := ParamStr(I);
+      If (Length(Ext) > 2) And ((Copy(Ext, 1, 2) = 'i:') Or (Copy(Ext, 1, 2) = 'I:')) Then
+        Delete(Ext, 1, 2);
+      If Pos(',', Ext) > 0 Then Ext := Copy(Ext, 1, Pos(',', Ext) - 1);
+      Val(Ext, ScriptCp, ErrCodeArg);
+      If ErrCodeArg <> 0 Then ScriptCp := 0;
+      Ext := '';
+    End
     Else If (Arg = '-W') Then
       Opts.TrimTrailing := True
     Else If (Arg = '--vertical') Then
@@ -1881,6 +1951,21 @@ Begin
       Opts.CreateMdf := 'master.mdf'
     Else If (Copy(Arg, 1, 12) = '--createmdf=') Then
       Opts.CreateMdf := Copy(Arg, 13, Length(Arg) - 12)
+    { demande 326 : sortie pour le SqlClient de Zero C# }
+    Else If (Arg = '--client') Then
+      ClientMode := True
+    Else If (Arg = '--alias') Then
+      AliasArg := '?'
+    Else If (Copy(Arg, 1, 8) = '--alias=') Then
+    Begin
+      AliasArg := Copy(Arg, 9, 255);
+      If AliasArg = '' Then AliasArg := '?';
+    End
+    Else If (Copy(Arg, 1, 9) = '--lastid=') Then
+    Begin
+      Val(Copy(Arg, 10, Length(Arg) - 9), LastIdentity, ErrCodeArg);
+      HasLastIdent := ErrCodeArg = 0;
+    End
     Else If Arg[1] = '-' Then
     Begin
       WriteLn('SQLCMD: option inconnue: ', Arg);
@@ -1902,7 +1987,8 @@ Begin
   End;
 
   { Si pas de fichier MDF specifie, essayer master.mdf par defaut }
-  If (Opts.MdfFile = '') And (Not Opts.SelfTest) And (Opts.CreateMdf = '') Then
+  If (Opts.MdfFile = '') And (Not Opts.SelfTest) And (Opts.CreateMdf = '') And
+     (AliasArg = '') Then
   Begin
     { Essayer d utiliser master.mdf par defaut }
     Assign(MdfF, 'master.mdf');
@@ -1929,10 +2015,10 @@ Begin
   End;
 
   { Verifier l extension (sauf mode selftest ou createmdf) }
-  If Not Opts.SelfTest And (Opts.CreateMdf = '') Then
+  If Not Opts.SelfTest And (Opts.CreateMdf = '') And (AliasArg = '') Then
   Begin
     Ext := ExtractExt(Opts.MdfFile);
-    If (Ext <> '.mdf') Then
+    If (StrUpperCase(Ext) <> '.MDF') Then
       WarnMsg('extension attendue .mdf, obtenu ' + Ext);
   End;
 
@@ -1955,11 +2041,65 @@ End;
 { ---- Ecriture vers sortie (ecran ou fichier) ----------------- }
 
 Procedure OutputLine(Const S : String);
+Var
+  T      : String;
+  N, K   : Integer;
+  Num    : String[12];
+  Sev    : String[4];
 Begin
+  { demande 326 : en mode --client, chaque message devient une ligne
+    X (erreur : numero, gravite, texte) ou M (information) }
+  If ClientMode Then
+  Begin
+    If S = '' Then Exit;
+    If Copy(S, 1, 4) = 'Msg ' Then
+    Begin
+      Num := ''; K := 5;
+      While (K <= Length(S)) And (S[K] >= '0') And (S[K] <= '9') Do
+      Begin
+        Num := Num + S[K]; Inc(K);
+      End;
+      Sev := '16';
+      N := Pos('Niveau ', S);
+      If N > 0 Then
+      Begin
+        Sev := ''; K := N + 7;
+        While (K <= Length(S)) And (S[K] >= '0') And (S[K] <= '9') And (Length(Sev) < 3) Do
+        Begin
+          Sev := Sev + S[K]; Inc(K);
+        End;
+      End;
+      N := Pos(' : ', S);
+      If N > 0 Then T := Copy(S, N + 3, 255) Else T := S;
+      If Num = '' Then Num := '50000';
+      T := 'X'#9 + Num + #9 + Sev + #9 + T;
+    End
+    Else If Copy(S, 1, 9) = '-- Erreur' Then
+    Begin
+      T := S;
+      Delete(T, 1, 9);
+      While (Length(T) > 0) And ((T[1] = ' ') Or (T[1] = ':')) Do Delete(T, 1, 1);
+      If Pos('syntaxe', T) > 0 Then Num := '102'
+      Else If (Pos('introuvable', T) > 0) And (Pos('table', T) > 0) Then Num := '208'
+      Else If Pos('existe deja', T) > 0 Then Num := '2714'
+      Else Num := '50000';
+      T := 'X'#9 + Num + #9'16'#9 + T;
+    End
+    Else
+      T := 'M'#9 + S;
+    If OutFOpen Then WriteLn(OutF, T) Else WriteLn(T);
+    Exit;
+  End;
   If OutFOpen Then
     WriteLn(OutF, S)
   Else
     WriteLn(S);
+End;
+
+{ ligne du protocole --client, ecrite telle quelle }
+Procedure ClientLine(Const S : String);
+Begin
+  If OutFOpen Then WriteLn(OutF, S) Else WriteLn(S);
 End;
 
 { Morceau de ligne (sans fin de ligne) - demande 171 }
@@ -3714,6 +3854,21 @@ Begin
     { Bit 0 du status indique nullable }
     SysColumns[SysColCount].Nullable  := (Status And 1) <> 0;
     SysColumns[SysColCount].Valid     := True;
+    { demande 326 : identite (graine dans CollId, pas dans Scale) et
+      valeur par defaut (2e colonne variable) }
+    SysColumns[SysColCount].IsIdent   := (Status And COLST_IDENTITY) <> 0;
+    SysColumns[SysColCount].IdSeed    := 1;
+    SysColumns[SysColCount].IdIncr    := 1;
+    SysColumns[SysColCount].DefText   := '';
+    If SysColumns[SysColCount].IsIdent Then
+    Begin
+      If CollId <> 0 Then SysColumns[SysColCount].IdSeed := CollId;
+      If Scale <> 0 Then SysColumns[SysColCount].IdIncr := Scale;
+      SysColumns[SysColCount].CollId := 0;
+      SysColumns[SysColCount].Scale  := 0;
+    End;
+    If (Status And COLST_DEFAULT) <> 0 Then
+      SysColumns[SysColCount].DefText := ExtractRowVarUnicode(Buf, RowOfs, 1);
     Inc(SysColCount);
   End;
 End;
@@ -4382,7 +4537,7 @@ Begin
       V.Second := (TimeTicks Div 300) Mod 60;
       V.Minute := ((TimeTicks Div 300) Div 60) Mod 60;
       V.Hour   := (TimeTicks Div 300) Div 3600;
-      V.Frac   := (TimeTicks Mod 300) * 3333;  { ~millisecondes }
+      V.Frac   := (TimeTicks Mod 300) * 10000 Div 3;  { microsecondes (demande 326) }
 
       V.IsNull := False;
       V.Valid  := True;
@@ -4954,6 +5109,14 @@ Begin
       Days  := DaysSinceBaseYear(V.Year, V.Month, V.Day, 1900);
       Ticks := (LongInt(V.Hour) * 3600 + LongInt(V.Minute) * 60 +
                 LongInt(V.Second)) * 300;
+      { demande 326 : fractions de seconde (V.Frac en microsecondes) }
+      If (V.Frac > 0) And (V.Frac < 1000000) Then
+      Begin
+        If (V.Frac * 3 + 5000) Div 10000 < 300 Then
+          Ticks := Ticks + (V.Frac * 3 + 5000) Div 10000
+        Else
+          Ticks := Ticks + 299;
+      End;
       WriteLong(Buf, Ofs, Days);
       WriteLong(Buf, Ofs + 4, Ticks);
     End;
@@ -7082,7 +7245,7 @@ Begin
   End;
 
   { DEFAULT }
-  If (LexCurTok.Kind = TOK_IDENT) And
+  If ((LexCurTok.Kind = TOK_IDENT) Or (LexCurTok.Kind = TOK_KEYWORD)) And
      (StrUpperCase(LexCurTok.Text) = 'DEFAULT') Then
   Begin
     N := NewNode(ND_DEFAULT_LIT, 'DEFAULT', LexCurTok.Line, LexCurTok.Col);
@@ -9012,7 +9175,7 @@ Begin
         While ParseOk And (Not TokIs(TOK_RPAREN)) And
               (Not TokIs(TOK_EOF)) Do
         Begin
-          If (LexCurTok.Kind = TOK_IDENT) And
+          If ((LexCurTok.Kind = TOK_IDENT) Or (LexCurTok.Kind = TOK_KEYWORD)) And
              (StrUpperCase(LexCurTok.Text) = 'DEFAULT') Then
           Begin
             E := NewNode(ND_DEFAULT_LIT, 'DEFAULT', LexCurTok.Line,
@@ -9044,7 +9207,7 @@ Begin
 
     AddChild(Ins, Vals);
   End
-  Else If (LexCurTok.Kind = TOK_IDENT) And
+  Else If ((LexCurTok.Kind = TOK_IDENT) Or (LexCurTok.Kind = TOK_KEYWORD)) And
           (StrUpperCase(LexCurTok.Text) = 'DEFAULT') Then
   Begin
     { DEFAULT VALUES }
@@ -9757,7 +9920,7 @@ Begin
           While ParseOk And (Not TokIs(TOK_RPAREN)) And
                 (Not TokIs(TOK_EOF)) Do
           Begin
-            If (LexCurTok.Kind = TOK_IDENT) And
+            If ((LexCurTok.Kind = TOK_IDENT) Or (LexCurTok.Kind = TOK_KEYWORD)) And
                (StrUpperCase(LexCurTok.Text) = 'DEFAULT') Then
             Begin
               E := NewNode(ND_DEFAULT_LIT, 'DEFAULT', LexCurTok.Line,
@@ -9777,7 +9940,7 @@ Begin
           AddChild(Sub, Vals);
         End;
       End
-      Else If (LexCurTok.Kind = TOK_IDENT) And
+      Else If ((LexCurTok.Kind = TOK_IDENT) Or (LexCurTok.Kind = TOK_KEYWORD)) And
               (StrUpperCase(LexCurTok.Text) = 'DEFAULT') Then
       Begin
         Advance;
@@ -12262,6 +12425,24 @@ Begin
     End;
     { ---- Fin TODO 28 SET TRANSACTION ISOLATION LEVEL ---- }
 
+    { demande 326 : SET IDENTITY_INSERT table ON|OFF }
+    If VarName = 'IDENTITY_INSERT' Then
+    Begin
+      Advance; { skip IDENTITY_INSERT }
+      N := ParseObjectName;
+      VarName := '';
+      If N >= 0 Then VarName := ASTPool[N].Text;
+      If (LexCurTok.Kind = TOK_IDENT) Or (LexCurTok.Kind = TOK_KEYWORD) Then
+      Begin
+        If StrUpperCase(LexCurTok.Text) = 'ON' Then VarName := 'IDENTITY_INSERT ON ' + VarName
+        Else VarName := 'IDENTITY_INSERT OFF ' + VarName;
+        Advance;
+      End;
+      N := NewNode(ND_SET_OPTION, VarName, LexCurTok.Line, LexCurTok.Col);
+      ParseSetStmt := N;
+      Exit;
+    End;
+
   End;
   { ---- Fin TODO 25 SET options ---------------------------------- }
 
@@ -13287,7 +13468,10 @@ Begin
           DataLen := VarEnd - VarStart
         Else
           DataLen := 0;
-        If (RowOfs + VarStart < MDF_PAGE_SIZE) And (DataLen > 0) Then
+        { demande 326 : longueur 0 sans bit NULL = chaine vide ('')
+          et non NULL (le bitmap NULL a deja traite les NULL) }
+        If (RowOfs + VarStart < MDF_PAGE_SIZE) And
+           ((DataLen > 0) Or (SqlTypeCategory(ColXt) = SQLCAT_STRING)) Then
           DecodeSqlValue(Buf, RowOfs + VarStart, DataLen,
                          ColXt, Res.Cols[I].Prec, Res.Cols[I].Scale,
                          Row.Vals[I])
@@ -13831,6 +14015,72 @@ Begin
   V.Frac   := LongInt(Cs) * 10;
 End;
 
+{ ---- demande 326 : jours depuis le 1900-01-01 -> date ------------ }
+Procedure QEDaysToDate(Days : LongInt; Var Y : Word; Var M, D : Byte);
+Var
+  L, Dim : LongInt;
+  Leap   : Boolean;
+Begin
+  Y := 1900;
+  While True Do
+  Begin
+    Leap := ((Y Mod 4 = 0) And (Y Mod 100 <> 0)) Or (Y Mod 400 = 0);
+    If Leap Then L := 366 Else L := 365;
+    If Days < L Then Break;
+    Days := Days - L;
+    Inc(Y);
+  End;
+  M := 1;
+  While M < 12 Do
+  Begin
+    Case M Of
+      4, 6, 9, 11 : Dim := 30;
+      2 : If Leap Then Dim := 29 Else Dim := 28;
+    Else
+      Dim := 31;
+    End;
+    If Days < Dim Then Break;
+    Days := Days - Dim;
+    Inc(M);
+  End;
+  D := Days + 1;
+End;
+
+{ valeur binaire 0x... de 8 octets (representation d un DATETIME de
+  SQL Server, comme CAST(0x00009A4D00F82327 AS DateTime) dans les
+  scripts produits par SQL Server : jours puis 1/300 s, gros-boutiste) }
+Function QEBinToDateTime(Const H : TSqlValueStr; Var V : TSqlValue) : Boolean;
+Var
+  K, Dg   : Integer;
+  Days, T : LongInt;
+  S       : TSqlValueStr;
+Begin
+  QEBinToDateTime := False;
+  S := StrUpperCase(H);
+  If (Length(S) <> 18) Or (Copy(S, 1, 2) <> '0X') Then Exit;
+  Days := 0; T := 0;
+  For K := 3 To 18 Do
+  Begin
+    Dg := Pos(S[K], '0123456789ABCDEF') - 1;
+    If Dg < 0 Then Exit;
+    If K <= 10 Then Days := Days * 16 + Dg Else T := T * 16 + Dg;
+  End;
+  If (Days < 0) Or (T < 0) Then Exit;
+  InitSqlValue(V);
+  V.IsNull := False;
+  V.Valid := True;
+  V.Category := SQLCAT_DATETIME;
+  V.XType := XT_DATETIME;
+  QEDaysToDate(Days, V.Year, V.Month, V.Day);
+  V.Hour := (T Div 300) Div 3600;
+  V.Minute := ((T Div 300) Div 60) Mod 60;
+  V.Second := (T Div 300) Mod 60;
+  V.Frac := (T Mod 300) * 10000 Div 3;
+  QEBinToDateTime := True;
+End;
+
+Function QEStrToDateTime(Const S0 : TString; Var V : TSqlValue) : Boolean; Forward;
+
 Function QEEvalExpr(Node : Integer;
                      Const Row : TQERow;
                      Const Res : TQEResult) : TSqlValue; Forward;
@@ -13915,6 +14165,11 @@ Procedure QERowsAffected(N : LongInt);
 Begin
   QERowCount := N;
   If ShowNoCount Then Exit;
+  If ClientMode Then
+  Begin
+    ClientLine('A'#9 + IntToStr(N));
+    Exit;
+  End;
   {$IFDEF OS2PC}
   If N = 1 Then
     OutputLine('(1 ligne affect'#130'e)')
@@ -14196,6 +14451,20 @@ Begin
       V.IsNull := True;
       V.Valid  := True;
     End;
+    { demande 326 : litteral binaire 0x... (texte 0xHEX, comme les
+      valeurs binaires lues) et expr COLLATE nom (la collation est
+      ignoree : les comparaisons ne tiennent deja pas compte de la casse) }
+    ND_HEX_LIT :
+    Begin
+      V.IsNull   := False;
+      V.Category := SQLCAT_BINARY;
+      V.XType    := XT_VARBINARY;
+      V.StrVal   := ASTPool[Node].Text;
+      V.BinLen   := (Length(V.StrVal) - 2) Div 2;
+      V.Valid    := True;
+    End;
+    ND_COLLATE :
+      V := QEEvalExpr(Child0, Row, Res);
     ND_IDENT, ND_DELIM_IDENT :
     Begin
       CI := QEFindColByName(ASTPool[Node].Text, Res);
@@ -16582,10 +16851,12 @@ Begin
       End
       Else If Op = 'SCOPE_IDENTITY' Then
       Begin
-        V.IsNull := True;
+        { demande 326 : derniere valeur d identite inseree }
+        V.IsNull := Not HasLastIdent;
         V.Valid  := True;
-        V.Category := SQLCAT_DECIMAL;
-        V.XType    := XT_DECIMAL;
+        V.Category := SQLCAT_INTEGER;
+        V.XType    := XT_INT;
+        V.IntVal   := LastIdentity;
       End
       Else If (Op = 'IDENT_CURRENT') And (Child1 >= 0) Then
       Begin
@@ -17221,6 +17492,10 @@ Begin
             V.XType := XT_DATETIME;
           If VL.Category = SQLCAT_DATETIME Then
             V := VL
+          Else If (VL.Category = SQLCAT_BINARY) And QEBinToDateTime(VL.StrVal, V) Then
+            V.Valid := True
+          Else If (VL.Category = SQLCAT_STRING) And QEStrToDateTime(VL.StrVal, V) Then
+            V.Valid := True
           Else Begin
             STmp := SqlValueToStr(VL);
             V.Year := 0; V.Month := 0; V.Day := 0;
@@ -17432,6 +17707,10 @@ Begin
           V.XType    := XT_DATETIME;
           If VL.Category = SQLCAT_DATETIME Then
             V := VL
+          Else If (VL.Category = SQLCAT_BINARY) And QEBinToDateTime(VL.StrVal, V) Then
+            V.Valid := True
+          Else If (VL.Category = SQLCAT_STRING) And QEStrToDateTime(VL.StrVal, V) Then
+            V.Valid := True
           Else Begin
             STmp := SqlValueToStr(VL);
             V.Year := 0; V.Month := 0; V.Day := 0;
@@ -17491,9 +17770,11 @@ Begin
       End
       Else If Op = '@@IDENTITY' Then
       Begin
-        V.Category := SQLCAT_DECIMAL;
-        V.XType    := XT_DECIMAL;
-        V.IsNull   := True;
+        { demande 326 }
+        V.Category := SQLCAT_INTEGER;
+        V.XType    := XT_INT;
+        V.IsNull   := Not HasLastIdent;
+        V.IntVal   := LastIdentity;
       End
       Else If Op = '@@TRANCOUNT' Then
       Begin
@@ -18785,9 +19066,17 @@ End;
 { Affecte une valeur a une variable utilisateur @var.                }
 { Cree la variable si elle n existe pas.                             }
 
+Function QEPrepareForColumn(Const Src : TSqlValue; XT : Byte; MaxLen : Word;
+                             Prec, Scale : Byte; Nullable : Boolean;
+                             Const ColName : TString;
+                             Var Dst : TSqlValue) : Boolean; Forward;
+
 Procedure SetUserVar(Const Name : TTokenText; Const Val : TSqlValue);
 Var
   Idx : Integer;
+  V   : TSqlValue;
+  XT  : Byte;
+  L   : Integer;
 Begin
   Idx := FindUserVar(Name);
   If Idx < 0 Then
@@ -18800,8 +19089,91 @@ Begin
     Idx := UserVarCount;
     Inc(UserVarCount);
     UserVarNames[Idx] := Name;
+    UserVarXT[Idx] := 0;
+    UserVarLen[Idx] := 0;
+    UserVarPrec[Idx] := 0;
+    UserVarScale[Idx] := 0;
   End;
-  UserVarValues[Idx] := Val;
+  { demande 326 : la valeur prend le type declare de la variable,
+    comme dans SQL Server (SET @i = '12' donne l entier 12) }
+  XT := UserVarXT[Idx];
+  If (XT = 0) Or Val.IsNull Then
+  Begin
+    UserVarValues[Idx] := Val;
+    If (XT <> 0) And Val.IsNull Then UserVarValues[Idx].XType := XT;
+    Exit;
+  End;
+  Case XT Of
+    XT_CHAR, XT_VARCHAR, XT_NCHAR, XT_NVARCHAR, XT_TEXT, XT_NTEXT :
+    Begin
+      InitSqlValue(V);
+      V.IsNull := False;
+      V.Valid := True;
+      V.Category := SQLCAT_STRING;
+      V.XType := XT;
+      V.StrVal := SqlValueToStr(Val);
+      L := UserVarLen[Idx];
+      If (L > 0) And (Length(V.StrVal) > L) Then V.StrVal[0] := Chr(L);
+      UserVarValues[Idx] := V;
+    End;
+  Else
+    If QEPrepareForColumn(Val, XT, 8000, UserVarPrec[Idx], UserVarScale[Idx],
+                          True, Name, V) Then
+      UserVarValues[Idx] := V
+    Else
+    Begin
+      OutputLine('Msg 245, Niveau 16, Etat 1 : echec de la conversion de la valeur ''' +
+                 SqlValueToStr(Val) + ''' en type ' + XTypeToName(XT) + '.');
+      InitSqlValue(V);
+      V.IsNull := True;
+      V.Valid := True;
+      V.XType := XT;
+      UserVarValues[Idx] := V;
+    End;
+  End;
+End;
+
+Function XTypeFromName(Const Name : TTokenText) : Integer; Forward;
+Function QEEvalNoRow(Node : Integer) : TSqlValue; Forward;
+
+{ demande 326 : DECLARE @v type : memoriser le type }
+Procedure DeclareUserVar(Const Name : TTokenText; TypeNode : Integer);
+Var
+  Idx, E : Integer;
+  V      : TSqlValue;
+  L      : LongInt;
+  T      : TTokenText;
+Begin
+  FillChar(V, SizeOf(V), 0);
+  V.IsNull := True;
+  V.Valid  := True;
+  Idx := FindUserVar(Name);
+  If Idx >= 0 Then UserVarXT[Idx] := 0;
+  SetUserVar(Name, V);
+  Idx := FindUserVar(Name);
+  If (Idx < 0) Or (TypeNode < 0) Or (TypeNode >= ASTCount) Then Exit;
+  UserVarXT[Idx] := XTypeFromName(ASTPool[TypeNode].Text);
+  UserVarLen[Idx] := 0;
+  UserVarPrec[Idx] := 18;
+  UserVarScale[Idx] := 0;
+  If ASTPool[TypeNode].ChildCnt >= 1 Then
+  Begin
+    T := ASTPool[ASTPool[TypeNode].Children[0]].Text;
+    Val(T, L, E);
+    If (E = 0) And (L > 0) And (L < 65535) Then
+    Begin
+      UserVarLen[Idx] := L;
+      If L < 256 Then UserVarPrec[Idx] := L;
+    End;
+  End;
+  If ASTPool[TypeNode].ChildCnt >= 2 Then
+  Begin
+    T := ASTPool[ASTPool[TypeNode].Children[1]].Text;
+    Val(T, L, E);
+    If (E = 0) And (L >= 0) And (L < 256) Then UserVarScale[Idx] := L;
+  End;
+  If UserVarXT[Idx] = XT_TEXT Then UserVarXT[Idx] := XT_VARCHAR;
+  If UserVarXT[Idx] = XT_NTEXT Then UserVarXT[Idx] := XT_NVARCHAR;
 End;
 
 { ---- GetUserVar ------------------------------------------------ }
@@ -19104,12 +19476,36 @@ Procedure ExecDeclareVar(Node : Integer);
 Var
   VName : TTokenText;
   V     : TSqlValue;
+  I, C, TN, EN : Integer;
 Begin
+  { demande 326 : type de la variable, valeur initiale (DECLARE @v int
+    = 5) et declarations multiples (DECLARE @a int, @b varchar(10)) }
   VName := ASTPool[Node].Text;
-  FillChar(V, SizeOf(V), 0);
-  V.IsNull := True;
-  V.Valid  := True;
-  SetUserVar(VName, V);
+  TN := -1; EN := -1;
+  For I := 0 To ASTPool[Node].ChildCnt - 1 Do
+  Begin
+    C := ASTPool[Node].Children[I];
+    If C < 0 Then Continue;
+    If ASTPool[C].Kind = ND_TYPE_REF Then
+    Begin
+      If TN < 0 Then TN := C;
+    End
+    Else If ASTPool[C].Kind <> ND_DECLARE_VAR Then
+    Begin
+      If EN < 0 Then EN := C;
+    End;
+  End;
+  DeclareUserVar(VName, TN);
+  If EN >= 0 Then
+  Begin
+    V := QEEvalNoRow(EN);
+    SetUserVar(VName, V);
+  End;
+  For I := 0 To ASTPool[Node].ChildCnt - 1 Do
+  Begin
+    C := ASTPool[Node].Children[I];
+    If (C >= 0) And (ASTPool[C].Kind = ND_DECLARE_VAR) Then ExecDeclareVar(C);
+  End;
 End;
 
 { ---- ExecSetVar ------------------------------------------------ }
@@ -19664,6 +20060,8 @@ Begin
   Else If U = 'NCHAR'        Then XTypeFromName := XT_NCHAR
   Else If U = 'NVARCHAR'     Then XTypeFromName := XT_NVARCHAR
   Else If U = 'NTEXT'        Then XTypeFromName := XT_NTEXT
+  Else If U = 'TEXT'         Then XTypeFromName := XT_TEXT   { demande 326 }
+  Else If U = 'IMAGE'        Then XTypeFromName := XT_IMAGE
   Else If U = 'BINARY'       Then XTypeFromName := XT_BINARY
   Else If U = 'VARBINARY'    Then XTypeFromName := XT_VARBINARY
   Else If U = 'DATE'         Then XTypeFromName := XT_DATE
@@ -21585,6 +21983,114 @@ End;
 { ---- Formater et afficher un result set ---------------------- }
 { Affiche les colonnes avec separateurs et largeurs ajustees.     }
 
+{ ---- demande 326 : jeu de resultats en mode --client ------------
+  R<tab>n (colonnes), C<tab>nom<tab>type (I entier, L bigint, B bit,
+  F flottant, M decimal, D date, S chaine, G guid, X binaire),
+  D<tab>v1<tab>v2... (\N = NULL ; \\ \t \r \n echappes), E<tab>lignes }
+
+Function QEClientType(XT : Byte) : Char;
+Begin
+  Case XT Of
+    XT_BIT : QEClientType := 'B';
+    XT_TINYINT, XT_SMALLINT, XT_INT : QEClientType := 'I';
+    XT_BIGINT : QEClientType := 'L';
+    XT_FLOAT, XT_REAL : QEClientType := 'F';
+    XT_DECIMAL, XT_NUMERIC, XT_MONEY, XT_SMALLMONEY : QEClientType := 'M';
+    XT_DATE, XT_DATETIME, XT_SMALLDATETIME, XT_DATETIME2 : QEClientType := 'D';
+    XT_UNIQUEID : QEClientType := 'G';
+    XT_BINARY, XT_VARBINARY, XT_IMAGE : QEClientType := 'X';
+  Else
+    QEClientType := 'S';
+  End;
+End;
+
+Function Pad2(N : LongInt) : String;
+Begin
+  If N < 10 Then Pad2 := '0' + IntToStr(N) Else Pad2 := IntToStr(N);
+End;
+
+Function QEClientValue(Const V : TSqlValue) : String;
+Var
+  S, R : String;
+  K    : Integer;
+  Ms   : LongInt;
+Begin
+  If V.IsNull Then
+  Begin
+    QEClientValue := '\N';
+    Exit;
+  End;
+  If V.Category = SQLCAT_DATETIME Then
+  Begin
+    Ms := (V.Frac + 500) Div 1000;
+    If Ms > 999 Then Ms := 999;
+    If Ms < 0 Then Ms := 0;
+    S := IntToStr(V.Year);
+    While Length(S) < 4 Do S := '0' + S;
+    S := S + '-' + Pad2(V.Month) + '-' + Pad2(V.Day);
+    If V.XType = XT_TIME Then S := '';
+    If V.XType <> XT_DATE Then
+    Begin
+      If S <> '' Then S := S + ' ';
+      S := S + Pad2(V.Hour) + ':' + Pad2(V.Minute) + ':' + Pad2(V.Second) + '.';
+      If Ms < 100 Then S := S + '0';
+      If Ms < 10 Then S := S + '0';
+      S := S + IntToStr(Ms);
+    End;
+    QEClientValue := S;
+    Exit;
+  End;
+  S := SqlValueToStr(V);
+  R := '';
+  For K := 1 To Length(S) Do
+    Case S[K] Of
+      '\' : R := R + '\\';
+      #9   : R := R + '\t';
+      #13  : R := R + '\r';
+      #10  : R := R + '\n';
+    Else
+      R := R + S[K];
+    End;
+  QEClientValue := R;
+End;
+
+Procedure QEClientResult(Var Res : TQEResult);
+Var
+  I, J : Integer;
+  XT   : Byte;
+  Nm   : String;
+Begin
+  ClientLine('R'#9 + IntToStr(Res.ColCnt));
+  For J := 0 To Res.ColCnt - 1 Do
+  Begin
+    XT := 0;
+    If Res.Cols[J].ColIdx >= 0 Then XT := Res.Cols[J].XType;
+    If XT = 0 Then
+      For I := 0 To Res.RowCnt - 1 Do
+        If Not Res.Rows[I].Vals[J].IsNull Then
+        Begin
+          XT := Res.Rows[I].Vals[J].XType;
+          Break;
+        End;
+    If XT = 0 Then XT := Res.Cols[J].XType;
+    Nm := Res.Cols[J].Name;
+    If Nm = '(expr)' Then Nm := '';
+    ClientLine('C'#9 + Nm + #9 + QEClientType(XT));
+  End;
+  For I := 0 To Res.RowCnt - 1 Do
+  Begin
+    OutputPart('D');
+    For J := 0 To Res.ColCnt - 1 Do
+    Begin
+      OutputPart(#9);
+      OutputPart(QEClientValue(Res.Rows[I].Vals[J]));
+    End;
+    ClientLine('');
+  End;
+  ClientLine('E'#9 + IntToStr(Res.RowCnt));
+  QERowCount := Res.RowCnt;
+End;
+
 Procedure QEFormatResult(Var Res : TQEResult);
 { Demande 171 : ecrit chaque ligne par morceaux (OutputPart) : une ligne
   n est plus limitee a 255 caracteres, et une valeur n est plus coupee a
@@ -21597,6 +22103,11 @@ Var
   Len      : Integer;
   Pad      : Integer;
 Begin
+  If ClientMode Then
+  Begin
+    QEClientResult(Res);
+    Exit;
+  End;
   If Res.ColCnt = 0 Then
   Begin
     OutputLine('(0 colonnes)');
@@ -21933,12 +22444,24 @@ Begin
   Else If V.Category = SQLCAT_INTEGER Then
     H := V.IntVal
   Else If V.Category = SQLCAT_DECIMAL Then
-    H := Round(V.FloatVal * 1000)
+  Begin
+    { demande 326 : 5.0 et 5 dans le meme seau (QECompareValues les
+      trouve egaux) }
+    If (V.FloatVal > -1.0E9) And (V.FloatVal < 1.0E9) And
+       (Frac(V.FloatVal) = 0) Then
+      H := Trunc(V.FloatVal)
+    Else If (V.FloatVal > -1.0E6) And (V.FloatVal < 1.0E6) Then
+      H := Round(V.FloatVal * 1000)
+    Else
+      H := 7;
+  End
   Else
   Begin
-    S := V.StrVal;
+    { demande 326 : meme texte que la comparaison (casse et espaces
+      de fin ignores), sinon 'abc' et 'ABC' tombaient dans deux seaux }
+    S := QECmpText(V);
     For I := 1 To Length(S) Do
-      H := H * 31 + Ord(S[I]);
+      H := (H * 31 + Ord(S[I])) And $7FFFFF;
   End;
   If H < 0 Then H := -H;
   QEHashValue := H Mod MAX_QE_HASH;
@@ -21970,6 +22493,8 @@ Var
   RColName   : TTokenText;
   Child0     : Integer;
   Child1     : Integer;
+  LNum, LStr : Boolean;
+  RNum, RStr : Boolean;
 Begin
   { Determiner les colonnes de jointure depuis ON (colL = colR) }
   LeftCol  := -1;
@@ -22020,6 +22545,32 @@ Begin
     End;
   End;
 
+  { demande 326 : nombre d un cote, chaine de l autre (ex. int =
+    varchar de boso : bosolog.TypeAction=bosotypeaction.MID) : SQL
+    Server convertit la chaine en nombre ; le hachage ne le sait pas,
+    la boucle imbriquee (QECompareValues) oui }
+  If (LeftCol >= 0) And (RightCol >= 0) Then
+  Begin
+    LNum := False; LStr := False; RNum := False; RStr := False;
+    For I := 0 To Left.RowCnt - 1 Do
+      If Not Left.Rows[I].Vals[LeftCol].IsNull Then
+      Begin
+        If Left.Rows[I].Vals[LeftCol].Category = SQLCAT_STRING Then LStr := True
+        Else LNum := True;
+      End;
+    For J := 0 To Right.RowCnt - 1 Do
+      If Not Right.Rows[J].Vals[RightCol].IsNull Then
+      Begin
+        If Right.Rows[J].Vals[RightCol].Category = SQLCAT_STRING Then RStr := True
+        Else RNum := True;
+      End;
+    If (LNum And RStr) Or (LStr And RNum) Then
+    Begin
+      LeftCol := -1;
+      RightCol := -1;
+    End;
+  End;
+
   { Si on ne peut pas determiner les colonnes, fallback NL join }
   If (LeftCol < 0) Or (RightCol < 0) Then
   Begin
@@ -22061,6 +22612,8 @@ Begin
     Matched := False;
     H := QEHashValue(Left.Rows[I].Vals[LeftCol]);
     Idx := HashTab[H];
+    { demande 326 : NULL = NULL n est jamais vrai dans une jointure }
+    If Left.Rows[I].Vals[LeftCol].IsNull Then Idx := -1;
     While Idx >= 0 Do
     Begin
       If QECompareValues(Left.Rows[I].Vals[LeftCol],
@@ -23735,6 +24288,12 @@ Begin
 End;
 
 { Valeur entiere d une expression constante (TOP, OFFSET, FETCH) }
+{ demande 326 : expression evaluee hors de toute ligne }
+Function QEEvalNoRow(Node : Integer) : TSqlValue;
+Begin
+  QEEvalNoRow := QEEvalExpr(Node, QEEmptyRow, QEEmptyP^);
+End;
+
 Function QEConstInt(Node : Integer) : LongInt;
 Var
   V : TSqlValue;
@@ -24852,7 +25411,8 @@ End;
 Procedure WriteSysColParRow(ObjId : LongInt; ColPos : Integer;
                              Const Nm : TCatName; XT : Byte;
                              MaxLen : Word; Prec, Scale : Byte;
-                             Nullable : Boolean);
+                             Nullable : Boolean; IsIdent : Boolean;
+                             Seed, Incr : LongInt; Const DefText : TCatName);
 Var
   ColInfos  : TEncColArr;
   Vals      : TEncValArr;
@@ -24877,6 +25437,17 @@ Begin
   ColInfos[10].XType := XT_NVARCHAR;  { Name (variable) }
 
   If Nullable Then StatusVal := 1 Else StatusVal := 0;
+  { demande 326 : IDENTITY (graine dans CollId, pas dans Scale) et DEFAULT }
+  If IsIdent Then
+  Begin
+    StatusVal := StatusVal Or COLST_IDENTITY;
+    Scale := Incr;
+  End;
+  If DefText <> '' Then
+  Begin
+    StatusVal := StatusVal Or COLST_DEFAULT;
+    ColInfos[11].XType := XT_NVARCHAR;  { DEFAULT code (variable) }
+  End;
 
   { Voir la note dans WriteSysSchObjRow ci-dessus : InitSqlValue met
     IsNull a True par defaut, remis a False explicitement partout ici. }
@@ -24889,10 +25460,17 @@ Begin
   InitSqlValue(Vals[6]);  Vals[6].XType := XT_TINYINT; Vals[6].IsNull := False; Vals[6].IntVal := Prec;
   InitSqlValue(Vals[7]);  Vals[7].XType := XT_TINYINT; Vals[7].IsNull := False; Vals[7].IntVal := Scale;
   InitSqlValue(Vals[8]);  Vals[8].XType := XT_INT; Vals[8].IsNull := False; Vals[8].IntVal := 0;
+  If IsIdent Then Vals[8].IntVal := Seed;
   InitSqlValue(Vals[9]);  Vals[9].XType := XT_INT; Vals[9].IsNull := False; Vals[9].IntVal := StatusVal;
   InitSqlValue(Vals[10]); Vals[10].XType := XT_NVARCHAR; Vals[10].IsNull := False; Vals[10].StrVal := Nm;
 
-  BuildDataRow(ColInfos, Vals, 11, RowBuf, RowLen);
+  If DefText <> '' Then
+  Begin
+    InitSqlValue(Vals[11]); Vals[11].XType := XT_NVARCHAR; Vals[11].IsNull := False; Vals[11].StrVal := DefText;
+    BuildDataRow(ColInfos, Vals, 12, RowBuf, RowLen);
+  End
+  Else
+    BuildDataRow(ColInfos, Vals, 11, RowBuf, RowLen);
   PageNum := FindOrAllocateDataPage(MDF_SYSOBJ_SYSCOLPARS, RowLen);
   If PageNum >= 0 Then
     AppendRowToPage(PageNum, RowBuf, RowLen);
@@ -24911,6 +25489,52 @@ End;
   directs de ND_CREATE_TABLE ou de ND_COL_DEF) sont silencieusement
   ignorees ici - portee exclue disclosee dans le plan, jamais une
   fausse contrainte appliquee. ---- }
+
+{ ---- demande 326 : valeur DEFAULT d une colonne ------------------
+  La valeur est gardee sous forme codee dans la 2e colonne variable de
+  la ligne syscolpars : une lettre (le genre du noeud : 'b' entier,
+  'c' flottant, 'd' chaine, 'e' chaine N'', 'g' NULL, 'z' fonction
+  sans argument comme GETDATE()) suivie du texte du litteral. Elle est
+  recalculee a chaque INSERT (GETDATE() donne l heure de l INSERT). }
+
+Function DefEncode(N : Integer; Var Code : TCatName) : Boolean;
+Var
+  K, C : Integer;
+  T    : TString;
+Begin
+  DefEncode := False;
+  Code := '';
+  If (N < 0) Or (N >= ASTCount) Then Exit;
+  K := ASTPool[N].Kind;
+  T := ASTPool[N].Text;
+  Case K Of
+    ND_INT_LIT, ND_FLOAT_LIT, ND_STR_LIT, ND_NSTR_LIT : ;
+    ND_NULL_LIT : T := '';
+    ND_UNARY :
+    Begin
+      If (ASTPool[N].ChildCnt < 1) Or (T <> '-') Then Exit;
+      C := ASTPool[N].Children[0];
+      If (C < 0) Or ((ASTPool[C].Kind <> ND_INT_LIT) And
+                     (ASTPool[C].Kind <> ND_FLOAT_LIT)) Then Exit;
+      K := ASTPool[C].Kind;
+      T := '-' + ASTPool[C].Text;
+    End;
+    ND_FUNC_CALL :
+    Begin
+      If ASTPool[N].ChildCnt > 1 Then Exit;
+      K := 25;
+      T := StrUpperCase(T);
+    End;
+  Else
+    Exit;
+  End;
+  If Length(T) + 1 > MAX_CATNAME Then Exit;
+  Code := Chr(Ord('a') + K) + T;
+  DefEncode := True;
+End;
+
+{ Valeur d un DEFAULT code (voir DefEncode) ; NULL si Code = '' }
+Function DefEval(Const Code : TCatName) : TSqlValue; Forward;
 
 Procedure ExecCreateTable(Root : Integer);
 Const
@@ -24931,6 +25555,12 @@ Var
   CPrec    : Array[0..MAX_CT_COLS - 1] Of Byte;
   CScale   : Array[0..MAX_CT_COLS - 1] Of Byte;
   CNullable: Array[0..MAX_CT_COLS - 1] Of Boolean;
+  CIdent   : Array[0..MAX_CT_COLS - 1] Of Boolean;
+  CSeed    : Array[0..MAX_CT_COLS - 1] Of LongInt;
+  CIncr    : Array[0..MAX_CT_COLS - 1] Of LongInt;
+  CDef     : Array[0..MAX_CT_COLS - 1] Of TCatName;
+  CN, CK   : Integer;
+  LenTxt   : TString;
 Begin
   If ASTPool[Root].ChildCnt < 1 Then Exit;
   NameNode := ASTPool[Root].Children[0];
@@ -24977,6 +25607,26 @@ Begin
       If ErrCode <> 0 Then ScaleVal := 0;
     End;
 
+    { demande 326 : TEXT, NTEXT et VARCHAR(MAX) / NVARCHAR(MAX) sont
+      ranges comme VARCHAR(8000) / NVARCHAR(4000), dans la ligne (les
+      valeurs que SQLCMD sait traiter tiennent toujours dans une page) }
+    LenTxt := '';
+    If ASTPool[TypeNode].ChildCnt >= 1 Then
+      LenTxt := StrUpperCase(ASTPool[ASTPool[TypeNode].Children[0]].Text);
+    If XT = XT_TEXT Then
+    Begin
+      XT := XT_VARCHAR; LenVal := 8000;
+    End
+    Else If XT = XT_NTEXT Then
+    Begin
+      XT := XT_NVARCHAR; LenVal := 4000;
+    End
+    Else If LenTxt = 'MAX' Then
+    Begin
+      If (XT = XT_VARCHAR) Or (XT = XT_VARBINARY) Then LenVal := 8000
+      Else If XT = XT_NVARCHAR Then LenVal := 4000;
+    End;
+
     If (XT = 0) Or (Not XTypeSupportedForCreate(XT, LenVal)) Then
     Begin
       OutputLine('-- Erreur : type ''' + ASTPool[TypeNode].Text +
@@ -25016,6 +25666,51 @@ Begin
       XT_NCHAR, XT_NVARCHAR : CMaxLen[ColIdx] := LenVal * 2;
     End;
     CNullable[ColIdx] := Not HasNotNull;
+    { demande 326 : IDENTITY(graine, pas) et DEFAULT valeur }
+    CIdent[ColIdx] := False; CSeed[ColIdx] := 1; CIncr[ColIdx] := 1;
+    CDef[ColIdx] := '';
+    For J := 1 To ASTPool[ColNode].ChildCnt - 1 Do
+    Begin
+      CN := ASTPool[ColNode].Children[J];
+      If CN < 0 Then Continue;
+      If ASTPool[CN].Kind = ND_IDENTITY_SPEC Then
+      Begin
+        If (XT <> XT_INT) And (XT <> XT_BIGINT) And (XT <> XT_SMALLINT) And
+           (XT <> XT_TINYINT) And (XT <> XT_DECIMAL) And (XT <> XT_NUMERIC) Then
+        Begin
+          OutputLine('Msg 2749, Niveau 16, Etat 2 : la colonne d''identit'#130' ''' +
+                     ASTPool[ColNode].Text + ''' doit '#136'tre de type entier.');
+          Exit;
+        End;
+        CIdent[ColIdx] := True;
+        CNullable[ColIdx] := False;
+        For CK := 0 To ASTPool[CN].ChildCnt - 1 Do
+        Begin
+          LenTxt := ASTPool[ASTPool[CN].Children[CK]].Text;
+          If (ASTPool[ASTPool[CN].Children[CK]].Kind = ND_UNARY) And
+             (ASTPool[ASTPool[CN].Children[CK]].ChildCnt > 0) Then
+            LenTxt := '-' + ASTPool[ASTPool[ASTPool[CN].Children[CK]].Children[0]].Text;
+          Val(LenTxt, LenVal, ErrCode);
+          If ErrCode = 0 Then
+            If CK = 0 Then CSeed[ColIdx] := LenVal Else CIncr[ColIdx] := LenVal;
+        End;
+        If (CIncr[ColIdx] < 1) Or (CIncr[ColIdx] > 255) Then
+        Begin
+          OutputLine('-- Erreur : pas d''IDENTITY de 1 a 255 seulement (colonne ''' +
+                     ASTPool[ColNode].Text + ''')');
+          Exit;
+        End;
+      End
+      Else If (ASTPool[CN].Kind = ND_DEFAULT_CONSTR) And (ASTPool[CN].ChildCnt > 0) Then
+      Begin
+        If Not DefEncode(ASTPool[CN].Children[0], CDef[ColIdx]) Then
+        Begin
+          OutputLine('-- Erreur : DEFAULT non supporte par SQLCMD pour la colonne ''' +
+                     ASTPool[ColNode].Text + ''' (litteral ou fonction sans argument seulement)');
+          Exit;
+        End;
+      End;
+    End;
     Inc(ColIdx);
   End;
 
@@ -25030,7 +25725,8 @@ Begin
   WriteSysSchObjRow(ObjId, 1, 0, SimpleName);
   For I := 0 To ColIdx - 1 Do
     WriteSysColParRow(ObjId, I + 1, CName[I], CXType[I], CMaxLen[I],
-                       CPrec[I], CScale[I], CNullable[I]);
+                       CPrec[I], CScale[I], CNullable[I],
+                       CIdent[I], CSeed[I], CIncr[I], CDef[I]);
 
   If SysObjCount < MAX_SYS_OBJECTS Then
   Begin
@@ -25059,6 +25755,14 @@ Begin
       SysColumns[SysColCount].Status   := Ord(CNullable[I]);
       SysColumns[SysColCount].Nullable := CNullable[I];
       SysColumns[SysColCount].Valid    := True;
+      SysColumns[SysColCount].IsIdent  := CIdent[I];
+      SysColumns[SysColCount].IdSeed   := CSeed[I];
+      SysColumns[SysColCount].IdIncr   := CIncr[I];
+      SysColumns[SysColCount].DefText  := CDef[I];
+      If CIdent[I] Then
+        SysColumns[SysColCount].Status := SysColumns[SysColCount].Status Or COLST_IDENTITY;
+      If CDef[I] <> '' Then
+        SysColumns[SysColCount].Status := SysColumns[SysColCount].Status Or COLST_DEFAULT;
       Inc(SysColCount);
     End;
 
@@ -25125,8 +25829,10 @@ Function QEStrToDateTime(Const S0 : TString; Var V : TSqlValue) : Boolean;
 Var
   S : TString;
   Y, Mo, D, H, Mi, Se, P, Dim : Integer;
+  Fr, FrN : LongInt;
 Begin
   QEStrToDateTime := False;
+  Fr := 0; FrN := 0;
   S := S0;
   While (Length(S) > 0) And (S[1] = ' ') Do Delete(S, 1, 1);
   While (Length(S) > 0) And (S[Length(S)] = ' ') Do Dec(S[0]);
@@ -25154,7 +25860,21 @@ Begin
       If (P <= Length(S)) And (S[P] = '.') Then
       Begin
         Inc(P);
-        While (P <= Length(S)) And (S[P] >= '0') And (S[P] <= '9') Do Inc(P);
+        { demande 326 : fractions de seconde gardees (microsecondes) }
+        While (P <= Length(S)) And (S[P] >= '0') And (S[P] <= '9') Do
+        Begin
+          If FrN < 6 Then
+          Begin
+            Fr := Fr * 10 + Ord(S[P]) - 48;
+            Inc(FrN);
+          End;
+          Inc(P);
+        End;
+        While FrN < 6 Do
+        Begin
+          Fr := Fr * 10;
+          Inc(FrN);
+        End;
       End;
     End;
     If P <= Length(S) Then Exit;
@@ -25182,7 +25902,7 @@ Begin
   V.Hour     := H;
   V.Minute   := Mi;
   V.Second   := Se;
-  V.Frac     := 0;
+  V.Frac     := Fr;
   QEStrToDateTime := True;
 End;
 
@@ -26450,6 +27170,74 @@ End;
   double dans un index UNIQUE annule l instruction (Msg 2601) ; le
   message est "(n lignes affectees)" comme sqlcmd. ---- }
 
+{ ---- demande 326 : DEFAULT et IDENTITY a l INSERT ---------------- }
+
+Function DefEval(Const Code : TCatName) : TSqlValue;
+Var
+  V      : TSqlValue;
+  N, C   : Integer;
+  K      : Integer;
+  Save   : Integer;
+Begin
+  InitSqlValue(V);
+  V.IsNull := True;
+  V.Valid := True;
+  DefEval := V;
+  If Code = '' Then Exit;
+  K := Ord(Code[1]) - Ord('a');
+  If K = ND_NULL_LIT Then Exit;
+  Save := ASTCount;
+  N := NewNode(K, Copy(Code, 2, Length(Code) - 1), 0, 0);
+  If N < 0 Then Exit;
+  If K = ND_FUNC_CALL Then
+  Begin
+    C := NewNode(ND_IDENT, Copy(Code, 2, Length(Code) - 1), 0, 0);
+    AddChild(N, C);
+  End;
+  DefEval := QEEvalExpr(N, QEEmptyRow, QEEmptyP^);
+  ASTCount := Save;
+End;
+
+{ Plus grande valeur de la colonne K (identite) de la table ObjId ;
+  False si la table est vide }
+Function QEMaxIdent(ObjId : LongInt; K : Integer; Var MaxV : LongInt) : Boolean;
+Var
+  Hdr   : TMdfPageHeader;
+  Slots : TMdfSlotArray;
+  RH    : TMdfRowHeader;
+  P     : LongInt;
+  J, SC : Integer;
+  RowOfs: Word;
+  Found : Boolean;
+Begin
+  QEMaxIdent := False;
+  Found := False;
+  MaxV := 0;
+  For P := 0 To MdfPageCnt - 1 Do
+  Begin
+    If Not SeekPage(P, QEDmlPage) Then Continue;
+    ParsePageHeader(QEDmlPage, Hdr);
+    If (Hdr.PageType <> MDF_PT_DATA) Or (Hdr.ObjId <> ObjId) Then Continue;
+    SC := Hdr.SlotCnt;
+    If SC > MDF_MAX_SLOTS Then SC := MDF_MAX_SLOTS;
+    ReadSlotArray(QEDmlPage, SC, Slots);
+    For J := 0 To SC - 1 Do
+    Begin
+      RowOfs := Slots[J];
+      If (RowOfs < MDF_PAGE_HDR_SIZE) Or (RowOfs >= MDF_PAGE_SIZE) Then Continue;
+      ParseRowHeader(QEDmlPage, RowOfs, RH);
+      If (Not RH.Valid) Or (RH.RowSize < 4) Then Continue;
+      If (RH.StatusA And $01) <> 0 Then Continue;
+      QEDecodeRow(QEDmlPage, RowOfs, QEDmlHdrPtr^, QEDmlRow);
+      If QEDmlRow.Vals[K].IsNull Then Continue;
+      If (Not Found) Or (QEDmlRow.Vals[K].IntVal > MaxV) Then
+        MaxV := QEDmlRow.Vals[K].IntVal;
+      Found := True;
+    End;
+  End;
+  QEMaxIdent := Found;
+End;
+
 Procedure ExecInsertStmt(Root : Integer);
 Var
   I, J, K, K2   : Integer;
@@ -26470,8 +27258,13 @@ Var
   SC            : Integer;
   Src           : TQEResultPtr;
   TN, TA        : TTokenText;
+  DefVals       : Boolean;
+  IdCol         : Integer;
+  NextId, MaxId : LongInt;
+  FirstId       : Boolean;
 Begin
   QERowCount := 0;
+  DefVals := False;
   TblNode := -1; ColListNode := -1; ValsNode := -1; SelNode := -1;
   For I := 0 To ASTPool[Root].ChildCnt - 1 Do
   Begin
@@ -26482,11 +27275,7 @@ Begin
       ND_COL_LIST  : ColListNode := K;
       ND_VALUES_CLAUSE : ValsNode := K;
       ND_SELECT_STMT : SelNode := K;
-      ND_DEFAULT_VALUES :
-      Begin
-        QEUnsupported('INSERT ... DEFAULT VALUES');
-        Exit;
-      End;
+      ND_DEFAULT_VALUES : DefVals := True;
       ND_EXEC_INSERT :
       Begin
         QEUnsupported('INSERT ... EXEC');
@@ -26501,7 +27290,7 @@ Begin
   End;
 
   If TblNode < 0 Then Exit;
-  If (ValsNode < 0) And (SelNode < 0) Then
+  If (ValsNode < 0) And (SelNode < 0) And (Not DefVals) Then
   Begin
     OutputLine('-- Erreur : clause VALUES ou SELECT requise');
     Exit;
@@ -26539,12 +27328,48 @@ Begin
       End;
     End;
   End
-  Else
+  Else If Not DefVals Then
     For J := 0 To NumTblCols - 1 Do
     Begin
+      { demande 326 : sans liste de colonnes, la colonne d identite
+        n attend pas de valeur (comme SQL Server) }
+      If SysColumns[QEDmlHdr.Cols[J].ColIdx].IsIdent And
+         (StrUpperCase(IdentInsertTbl) <> StrUpperCase(SimpleName)) Then Continue;
       SuppliedPos[SuppliedCnt] := J;
       Inc(SuppliedCnt);
     End;
+
+  { demande 326 : colonne d identite (une seule par table) }
+  IdCol := -1;
+  For J := 0 To NumTblCols - 1 Do
+    If SysColumns[QEDmlHdr.Cols[J].ColIdx].IsIdent Then IdCol := J;
+  NextId := 0; FirstId := True;
+  If IdCol >= 0 Then
+  Begin
+    For K2 := 0 To SuppliedCnt - 1 Do
+      If (SuppliedPos[K2] = IdCol) And
+         (StrUpperCase(IdentInsertTbl) <> StrUpperCase(SimpleName)) Then
+      Begin
+        {$IFDEF OS2PC}
+        OutputLine('Msg 544, Niveau 16, Etat 1 : impossible d''ins'#130'rer une valeur explicite ' +
+                   'dans la colonne d''identit'#130' de la table ''' + SimpleName +
+                   ''' quand IDENTITY_INSERT est d'#130'fini '#133' OFF.');
+        {$ELSE}
+        OutputLine('Msg 544, Niveau 16, Etat 1 : impossible d''inserer une valeur explicite ' +
+                   'dans la colonne d''identite de la table ''' + SimpleName +
+                   ''' quand IDENTITY_INSERT est defini a OFF.');
+        {$ENDIF}
+        Exit;
+      End;
+    SC := QEDmlHdr.Cols[IdCol].ColIdx;
+    If QEMaxIdent(ObjId, IdCol, MaxId) Then
+    Begin
+      NextId := MaxId + SysColumns[SC].IdIncr;
+      If NextId < SysColumns[SC].IdSeed Then NextId := SysColumns[SC].IdSeed;
+    End
+    Else
+      NextId := SysColumns[SC].IdSeed;
+  End;
 
   { Source des lignes }
   Src := Nil;
@@ -26566,6 +27391,8 @@ Begin
     End;
     NRows := Src^.RowCnt;
   End
+  Else If DefVals Then
+    NRows := 1
   Else
     NRows := ASTPool[ValsNode].ChildCnt;
 
@@ -26573,7 +27400,7 @@ Begin
   QEOvfReset;
   For R := 0 To NRows - 1 Do
   Begin
-    If Src = Nil Then
+    If (Src = Nil) And (Not DefVals) Then
     Begin
       RowNode := ASTPool[ValsNode].Children[R];
       If ASTPool[RowNode].Kind <> ND_VALUES_ROW Then Continue;
@@ -26613,10 +27440,8 @@ Begin
         Begin
           K := ASTPool[RowNode].Children[ValIdx];
           If ASTPool[K].Kind = ND_DEFAULT_LIT Then
-          Begin
-            QEUnsupported('DEFAULT dans VALUES');
-            Exit;
-          End;
+            SrcVal := DefEval(SysColumns[SC].DefText)
+          Else
           SrcVal := QEEvalExpr(K, QEEmptyRow, QEEmptyP^);
           If QEDivZero Or QEIntOvf Then
           Begin
@@ -26625,7 +27450,24 @@ Begin
             Exit;
           End;
         End;
-      End;
+      End
+      Else If J = IdCol Then
+      Begin
+        { demande 326 : valeur d identite suivante }
+        SrcVal.IsNull := False;
+        SrcVal.Category := SQLCAT_INTEGER;
+        SrcVal.XType := XT_INT;
+        SrcVal.IntVal := NextId;
+        If FirstId Then
+        Begin
+          FirstId := False;
+          LastIdentity := NextId;
+        End;
+        LastIdentity := NextId;
+        NextId := NextId + SysColumns[SC].IdIncr;
+      End
+      Else If SysColumns[SC].DefText <> '' Then
+        SrcVal := DefEval(SysColumns[SC].DefText);
       If Not QEPrepareForColumn(SrcVal, SysColumns[SC].XType,
                SysColumns[SC].MaxLen, SysColumns[SC].Prec,
                SysColumns[SC].Scale, SysColumns[SC].Nullable,
@@ -26668,6 +27510,7 @@ Begin
     OutputLine('-- Erreur : echec d ecriture de la ligne sur disque');
     Exit;
   End;
+  If (IdCol >= 0) And (Not FirstId) Then HasLastIdent := True;
   QERowsAffected(R);
 End;
 
@@ -26675,6 +27518,17 @@ End;
 
 Procedure ExecSetOption(Root : Integer);
 Begin
+    { demande 326 }
+    If Copy(ASTPool[Root].Text, 1, 19) = 'IDENTITY_INSERT ON ' Then
+    Begin
+      IdentInsertTbl := SimpleObjectName(Copy(ASTPool[Root].Text, 20, 255));
+      Exit;
+    End;
+    If Copy(ASTPool[Root].Text, 1, 20) = 'IDENTITY_INSERT OFF ' Then
+    Begin
+      IdentInsertTbl := '';
+      Exit;
+    End;
     If ASTPool[Root].Text = 'SHOWPLAN_TEXT ON' Then
     Begin
       ShowPlanText := True;
@@ -26839,6 +27693,16 @@ Begin
     ND_ALTER_INDEX  : QEUnsupported('ALTER INDEX');
     ND_CREATE_VIEW  : QEUnsupported('CREATE VIEW');
     ND_CREATE_TRIGGER : QEUnsupported('CREATE TRIGGER');
+    { demande 326 : une expression seule n est pas une instruction
+      (SELEC 1 ne doit pas passer sans rien dire) }
+    ND_IDENT, ND_DELIM_IDENT, ND_DOT_REF :
+      OutputLine('Msg 2812, Niveau 16, Etat 62 : procedure stockee ''' +
+                 ASTPool[Node].Text + ''' introuvable.');
+    ND_INT_LIT, ND_FLOAT_LIT, ND_STR_LIT, ND_NSTR_LIT, ND_HEX_LIT,
+    ND_NULL_LIT, ND_VARIABLE, ND_BINOP, ND_UNARY, ND_COMPARE,
+    ND_FUNC_CALL :
+      OutputLine('Msg 102, Niveau 15, Etat 1 : syntaxe incorrecte vers ''' +
+                 ASTPool[Node].Text + '''.');
   Else
     { Pour les autres types, ne rien faire pour l instant }
   End;
@@ -27141,6 +28005,20 @@ Begin
   ScrInLine := False;
 End;
 
+{ demande 326 : -f i:1252 (ou 28591, 65001) : le script est en Windows-1252
+  / ISO-8859-1 (ou en UTF-8) ; ses caracteres accentues sont ranges en
+  page de codes 850, celle d OS2-Zero (comme -f de sqlcmd) }
+Const
+  Cp1252To850 : Array[128..255] Of Byte = (
+    63, 63, 63, 159, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63,
+    63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63,
+    255, 173, 189, 156, 207, 190, 221, 245, 249, 184, 166, 174, 170, 240, 169, 238,
+    248, 241, 253, 252, 239, 230, 244, 250, 247, 251, 167, 175, 172, 171, 243, 168,
+    183, 181, 182, 199, 142, 143, 146, 128, 212, 144, 210, 211, 222, 214, 215, 216,
+    209, 165, 227, 224, 226, 229, 153, 158, 157, 235, 233, 234, 154, 237, 232, 225,
+    133, 160, 131, 198, 132, 134, 145, 135, 138, 130, 136, 137, 141, 161, 140, 139,
+    208, 164, 149, 162, 147, 228, 148, 246, 155, 151, 163, 150, 129, 236, 231, 152);
+
 Procedure ExecuteScript(Const FileName : TString);
 Var
   F   : File;
@@ -27148,7 +28026,10 @@ Var
   N   : {$IFDEF FPC}LongInt{$ELSE}Word{$ENDIF};
   I   : Integer;
   C   : Char;
+  U8  : Integer;                 { UTF-8 : premier octet en attente }
+  U8Skip : Integer;
 Begin
+  U8 := 0; U8Skip := 0;
   Assign(F, FileName);
   Reset(F, 1);
   If IOResult <> 0 Then
@@ -27167,6 +28048,38 @@ Begin
     For I := 0 To Integer(N) - 1 Do
     Begin
       C := Buf[I];
+      If (ScriptCp = 65001) And (Ord(C) >= 128) Then
+      Begin
+        If U8Skip > 0 Then
+        Begin
+          Dec(U8Skip);
+          If U8Skip > 0 Then Continue;
+          If U8 = 0 Then Continue;
+          If (U8 >= $C2) And (U8 <= $C3) Then
+            C := Chr(Cp1252To850[((U8 And $1F) Shl 6) Or (Ord(C) And $3F)])
+          Else
+            C := '?';
+          U8 := 0;
+        End
+        Else If Ord(C) >= $C0 Then
+        Begin
+          U8 := Ord(C);
+          If U8 >= $F0 Then U8Skip := 3
+          Else If U8 >= $E0 Then U8Skip := 2
+          Else U8Skip := 1;
+          If U8 >= $E0 Then
+          Begin
+            { hors de Latin-1 : un seul ? pour tout le caractere ;
+              marque d ordre des octets (EF BB BF) ignoree }
+            If (U8 = $EF) And (BatchLen = 0) Then U8 := 0 Else U8 := 1;
+          End;
+          Continue;
+        End
+        Else
+          C := '?';
+      End
+      Else If ((ScriptCp = 1252) Or (ScriptCp = 28591)) And (Ord(C) >= 128) Then
+        C := Chr(Cp1252To850[Ord(C)]);
       If Not ScrInLine Then ScrBeginLine;
       If C = #10 Then
         ScrEndLine
@@ -27188,6 +28101,121 @@ Begin
 
   { Executer le dernier batch s il reste du contenu }
   BatchRun;
+End;
+
+{ ---- demande 326 : SQLCMD --alias=serveur[/base]=cible ---------
+  Ecrit (ou remplace) un alias de serveur dans SQLALIAS.INI, le
+  fichier que lit le SqlClient de Zero C# pour ouvrir une base .MDF
+  locale quand la chaine de connexion nomme un serveur distant (ex.
+  server=mssql.gladir.com;database=boso). La cible est un fichier
+  .mdf ou un dossier de .mdf (|DataDirectory| permis). Le fichier
+  ecrit : variable SQLALIAS, sinon la racine du lecteur de la cible
+  (D:\SQLALIAS.INI pour D:\...), sinon le dossier courant.
+  --alias seul affiche les fichiers d alias trouves. }
+
+Procedure ShowAliasFile(Const FName : TString);
+Var
+  F : Text;
+  L : TString;
+Begin
+  Assign(F, FName);
+  {$I-} Reset(F); {$I+}
+  If IOResult <> 0 Then Exit;
+  WriteLn('-- ', FName);
+  While Not Eof(F) Do
+  Begin
+    ReadLn(F, L);
+    WriteLn(L);
+  End;
+  Close(F);
+  If IOResult <> 0 Then ;
+End;
+
+Function AliasTrim(Const S : TString) : TString;
+Var
+  B, E : Integer;
+Begin
+  B := 1;
+  E := Length(S);
+  While (B <= E) And (S[B] <= ' ') Do Inc(B);
+  While (E >= B) And (S[E] <= ' ') Do Dec(E);
+  AliasTrim := Copy(S, B, E - B + 1);
+End;
+
+Procedure SetSqlAlias(Const A : TString);
+Const
+  MAX_ALIAS_LINES = 100;
+Var
+  K, V, FName, L, LK : TString;
+  P, I, N : Integer;
+  F : Text;
+  Lines : Array[1..MAX_ALIAS_LINES] Of TString;
+  Found : Boolean;
+Begin
+  If GetEnv('SQLALIAS') <> '' Then FName := GetEnv('SQLALIAS') Else FName := '';
+  P := Pos('=', A);
+  If (A = '') Or (A = '?') Or (P = 0) Then
+  Begin
+    If FName <> '' Then ShowAliasFile(FName);
+    ShowAliasFile('C:\SQLALIAS.INI');
+    ShowAliasFile('D:\SQLALIAS.INI');
+    ShowAliasFile('SQLALIAS.INI');
+    Exit;
+  End;
+  K := AliasTrim(Copy(A, 1, P - 1));
+  V := AliasTrim(Copy(A, P + 1, 255));
+  If (K = '') Or (V = '') Then
+    FatalError('--alias=serveur[/base]=fichier.mdf (ou dossier) attendu');
+  If FName = '' Then
+  Begin
+    If (Length(V) >= 2) And (V[2] = ':') Then FName := V[1] + ':\SQLALIAS.INI'
+    Else FName := 'SQLALIAS.INI';
+  End;
+  N := 0;
+  Found := False;
+  Assign(F, FName);
+  {$I-} Reset(F); {$I+}
+  If IOResult = 0 Then
+  Begin
+    While (Not Eof(F)) And (N < MAX_ALIAS_LINES) Do
+    Begin
+      ReadLn(F, L);
+      Inc(N);
+      Lines[N] := L;
+      I := Pos('=', L);
+      If (I > 1) And (L[1] <> ';') And (L[1] <> '#') And (L[1] <> '[') Then
+      Begin
+        LK := AliasTrim(Copy(L, 1, I - 1));
+        If StrUpperCase(LK) = StrUpperCase(K) Then
+        Begin
+          Lines[N] := K + '=' + V;
+          Found := True;
+        End;
+      End;
+    End;
+    Close(F);
+    If IOResult <> 0 Then ;
+  End
+  Else
+  Begin
+    Lines[1] := '; SQLALIAS.INI - alias de serveurs SQL Server pour le SqlClient de Zero C#';
+    Lines[2] := '; serveur[/base]=fichier.mdf ou dossier des .mdf (|DataDirectory| permis)';
+    Lines[3] := '[Alias]';
+    N := 3;
+  End;
+  If (Not Found) And (N < MAX_ALIAS_LINES) Then
+  Begin
+    Inc(N);
+    Lines[N] := K + '=' + V;
+  End;
+  Assign(F, FName);
+  {$I-} Rewrite(F); {$I+}
+  If IOResult <> 0 Then
+    FatalError('impossible d''ecrire ' + FName);
+  For I := 1 To N Do WriteLn(F, Lines[I]);
+  Close(F);
+  If IOResult <> 0 Then ;
+  WriteLn('Alias ', K, ' -> ', V, ' (', FName, ')');
 End;
 
 { ---- Boucle REPL interactive --------------------------------- }
@@ -27639,6 +28667,13 @@ Begin
   TestTotal          := 0;
   TestPass           := 0;
   TestFail           := 0;
+  { demande 326 }
+  ClientMode         := False;
+  ScriptCp           := 0;
+  AliasArg           := '';
+  LastIdentity       := 0;
+  HasLastIdent       := False;
+  IdentInsertTbl     := '';
 
   ParseArgs;
 
@@ -27649,6 +28684,14 @@ Begin
 
   If Opts.Verbose Then
     ShowBanner;
+
+  { demande 326 : --alias (SQLALIAS.INI du SqlClient de Zero C#) }
+  If AliasArg <> '' Then
+  Begin
+    SetSqlAlias(AliasArg);
+    If AliasArg = '?' Then Halt(EXIT_OK);
+    If Opts.CreateMdf = '' Then Halt(EXIT_OK);
+  End;
 
   { Mode creation de fichier MDF (--createmdf) }
   If Opts.CreateMdf <> '' Then
@@ -27709,6 +28752,11 @@ Begin
     { Mode REPL interactif }
     RunREPL;
   End;
+
+  { demande 326 : derniere identite, que le client garde pour la
+    commande suivante (--lastid) }
+  If ClientMode And HasLastIdent Then
+    ClientLine('I'#9 + IntToStr(LastIdentity));
 
   Cleanup;
 
