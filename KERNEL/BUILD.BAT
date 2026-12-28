@@ -368,6 +368,13 @@ REM Serveur Web : aussi les bases Btrieve locales (Database.Connect('FOLDER=doss
 ECHO == Serveur Web (OS2PC : APPS\WEBSRV.PAS, HTTP/HTTPS, PSP, ASP, PHP, console dans le style d'IIS)
 ..\BUILD\OS2PC -Q ..\APPS\WEBSRV.PAS ..\BUILD\CD\WEBSRV.EXE
 IF NOT EXIST ..\BUILD\CD\WEBSRV.EXE GOTO ERREUR
+REM Demande 326 : gestionnaires externes du Serveur Web (CGI, ISAPI) ; programmes d'essai
+REM TESTCGI.EXE (programme CGI/1.1) et TESTISAP.DLL (extension ISAPI)
+ECHO == Essais des gestionnaires externes du Serveur Web (OS2PC : DLL\TESTCGI.PAS, DLL\TESTISAP.PAS)
+..\BUILD\OS2PC -Q ..\DLL\TESTCGI.PAS ..\BUILD\CD\TESTCGI.EXE
+IF NOT EXIST ..\BUILD\CD\TESTCGI.EXE GOTO ERREUR
+..\BUILD\OS2PC -Q ..\DLL\TESTISAP.PAS ..\BUILD\CD\TESTISAP.DLL
+IF NOT EXIST ..\BUILD\CD\TESTISAP.DLL GOTO ERREUR
 ECHO == Serveur Bureau a distance (OS2PC : APPS\RDPSRV.PAS, RDP, TLS + NLA ; RDPSRV /? pour les parametres)
 ..\BUILD\OS2PC -Q ..\APPS\RDPSRV.PAS ..\BUILD\CD\RDPSRV.EXE
 IF NOT EXIST ..\BUILD\CD\RDPSRV.EXE GOTO ERREUR
