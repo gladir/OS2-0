@@ -11107,7 +11107,8 @@ D:\SOURCE\boso, C:\SQLDATA\BOSODB.CMD [racine] [/NOUVEAU] cree
 Sources\App_Data\boso.mdf, y execute Script\boso.sql de boso (-f i:1252)
 puis C:\SQLDATA\BOSODEMO.SQL (client 001, utilisateur demo / demo,
 compteur ObjectId a 100) et ecrit l'alias mssql.gladir.com/boso dans
-D:\SQLALIAS.INI. sysadmin / enterprise vient de Web.config.
+D:\SQLALIAS.INI. L'administrateur du systeme (SysAdminLogin,
+SysAdminPassword) est lu dans Web.config.
 
 Essais dans QEMU : BOSODB en 2,0 s ; un programme d'essai C# compile
 dans OS2-Zero par CSC : 18 essais reussis sur 18 (AttachDbFilename,

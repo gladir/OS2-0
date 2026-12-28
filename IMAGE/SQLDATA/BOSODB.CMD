@@ -32,7 +32,7 @@ GOTO ALIAS
 ECHO %BOSO%\Sources\App_Data\boso.mdf existe deja (BOSODB /NOUVEAU pour le recreer)
 :ALIAS
 SQLCMD --alias=mssql.gladir.com/boso=%BOSO%\Sources\App_Data\boso.mdf
-ECHO Base prete : sysadmin / enterprise (Web.config) ou CIN 001, demo / demo
+ECHO Base prete : administrateur de Web.config, ou CIN 001, demo / demo
 GOTO FIN
 :SANSSCRIPT
 ECHO %BOSO%\Script\boso.sql introuvable : donner la racine du depot boso
