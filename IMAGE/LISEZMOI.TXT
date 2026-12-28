@@ -11494,3 +11494,33 @@ conversions .WK1, .WK3, .WK4, .WKS et .CSV donnent les memes fichiers.
 Taille des executables (non compresses) : ADAC.EXE 1 229 312 ->
 1 140 224 octets (-7 %), 123.EXE 708 608 -> 628 736 octets (-11 %,
 banc /BENCH compris).
+
+Serveur Web : PHP en ligne de commande (nouveau, demande 334)
+-------------------------------------------------------------
+
+WEBSRV /PSP script.php [arguments] execute un programme PHP en ligne
+de commande : $argv et $argc, STDIN, STDOUT et STDERR (entree
+redirigee : WEBSRV /PSP CAT.PHP -n < A.TXT), chemins relatifs au
+dossier courant, exit(n) donne le code de sortie (IF ERRORLEVEL).
+Ainsi tournent les programmes de Corail-DarkSlateBlue : acalc.php
+(calculatrice), cat.php (la commande cat et ses options), csv2sql.php
+et csv2xml.php, avec la meme sortie que PHP 8.
+
+Le PHP du Serveur Web a recu pour cela : les expressions regulieres de
+PCRE ecrites en Pascal (preg_match, preg_match_all, preg_replace,
+preg_replace_callback, preg_split, preg_quote, preg_grep,
+preg_last_error ; groupes nommes, references arriere, assertions,
+groupes atomiques, conditions, recursion (?R)), try / catch / finally
+et les exceptions de PHP (Exception, RuntimeException,
+InvalidArgumentException...), les fonctions anonymes et flechees
+(function () use (...), fn ($x) => ...), les appels dynamiques,
+array_map, array_filter, array_reduce, usort, uasort, uksort, strtr,
+pack, unpack, ctype_*, fprintf, printf %g comme PHP, les operations
+de 64 bits sur les entiers au-dela de 32 bits et un ramasse-miettes
+(tableaux, exceptions, fonctions anonymes, zone des chaines) pour
+traiter de gros fichiers. PHP Developer lance ces scripts par F5, la
+requete (Ctrl+R) etant passee en arguments.
+
+Limites : pas de classes ni de match ; les entiers au-dela de 2^31 sont
+des reels ; break et continue n'executent pas le finally qu'ils
+quittent ; les avertissements de PHP ne sont pas ecrits.

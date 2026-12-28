@@ -42,6 +42,11 @@ Program WebSrv;
     WEBSRV /PSP page  execute une page PSP, ASP ou PHP et ecrit le resultat
                       (essais ; PHP Developer) ; code de sortie 1 si la
                       page a une erreur de compilation ou d'execution ;
+    WEBSRV /PSP script.php [arguments]
+                      PHP en ligne de commande (demande 334) : $argv et
+                      $argc, STDIN (fgets(STDIN), stream_get_contents,
+                      entree redirigee), STDOUT et STDERR, chemins relatifs
+                      au dossier courant, exit(n) donne le code de sortie ;
     WEBSRV /PSPOUT fichier page [requete]
                       la meme chose, le resultat dans un fichier (Executer la
                       page de Web Developer) ;
@@ -103,6 +108,26 @@ Program WebSrv;
       bases de donnees : mysqli (procedural et objet), pg_* et PDO (mysql:
       et pgsql:, requetes preparees ? et :nom) sur les memes pilotes ;
       sorties identiques a PHP 8 pour les essais ;
+      demande 334 (programmes de Corail-DarkSlateBlue : acalc, cat,
+      csv2sql, csv2xml) : expressions regulieres de PCRE ecrites en Pascal
+      (preg_match, preg_match_all, preg_replace, preg_replace_callback,
+      preg_split, preg_quote, preg_grep, preg_last_error ; classes, [:alpha:],
+      \d \w \s \h \v \R \p, quantificateurs gourmands, paresseux et
+      possessifs, groupes nommes, references arriere, (?|...), assertions
+      avant et arriere, groupes atomiques, conditions (?(1)...), recursion
+      (?R) (?1) (?&nom), \G, options i m s x u U D A n) ; try / catch
+      (plusieurs types, A|B) / finally, throw, new Exception(message, code,
+      precedente) et ses methodes, instanceof, hierarchie des exceptions de
+      PHP ; fonctions anonymes (function () use (&$x) ...) et flechees
+      (fn ($x) => ...), appels dynamiques ($f(), $t['f'](), 'nom'()),
+      call_user_func(_array), is_callable, array_map, array_filter (rappel),
+      array_reduce, array_walk, usort, uasort, uksort ; strtr, strpbrk,
+      strspn, strcspn, pack, unpack, ctype_*, fprintf, func_get_args,
+      substr_compare, mb_str_split, array_find/any/all ; printf %g et %G
+      comme PHP ; operations de 64 bits ((int), %, &, |, ^, ~, <<, >>) sur
+      les entiers au-dela de 32 bits (gardes en reels) ; ramasse-miettes
+      des tableaux, des objets et de la zone des chaines (un script peut
+      traiter de gros fichiers ligne a ligne) ;
     - page d'erreur 404 ecrite en PSP (Erreur=404,/INDEX.PSP ; WEBSRV /SITE
       ... /404:/INDEX.PSP) : executee pour toute adresse qui n'existe pas,
       l'adresse d'origine restant dans Request.ServerVariables('URL') ;
@@ -360,6 +385,7 @@ Function KCreateFile(PName, Access, Share, Sec, Disp, Flags, Templ : LongInt) : 
   External 'DOSCALLS' Name 'CreateFileA';
 Function KCloseHandle(H : LongInt) : LongInt; External 'DOSCALLS' Name 'CloseHandle';
 Function KGetStdHandle(N : LongInt) : LongInt; External 'DOSCALLS' Name 'GetStdHandle';
+Function KReadFile(H, Buf, N, PRd, Ovl : LongInt) : LongInt; External 'DOSCALLS' Name 'ReadFile';
 Function KSetStdHandle(N, H : LongInt) : LongInt; External 'DOSCALLS' Name 'SetStdHandle';
 Function KCreateProcess(App, Cmd, PAttr, TAttr, Inherit, Flags, Env, Dir, SInfo, PInfo : LongInt) : LongInt;
   External 'DOSCALLS' Name 'CreateProcessA';
@@ -5759,6 +5785,10 @@ Const
   psIsset = 18; psUnset = 19; psEachNext = 20; psEachKey = 21; psEachVal = 22; psIncE = 23; psCast = 24; psCmp = 25;
   psNotNull = 26; psThrow = 27; psExitMsg = 28; psDrop2 = 29; psSpread = 30; psAdd = 31; psBitAnd = 32;
   psBitOr = 33; psBitXor = 34;
+  { demande 334 : try/catch, fonctions anonymes, appels dynamiques }
+  psTry = 35; psTryEnd = 36; psCatchIs = 37; psRethrow = 38; psTryPop = 39; psClosure = 40; psCallDyn = 41;
+  psCapLoad = 42; psIsAbsent = 43; psIterInc = 44;
+  okPExc = 23; okPClo = 24;          { PHP : exception, fonction anonyme (Closure) }
   { collections de Request }
   rcQuery = 1; rcForm = 2; rcCookies = 3; rcServerVars = 4; rcAll = 5;
   { membres }
@@ -5784,7 +5814,10 @@ Const
   mSetAttribute = 106; mGetMessage = 107; mConnectError = 108; mError = 109; mErrno = 110; mFieldNameP = 111;
   mBeginTrans = 112; mCommit = 113; mRollBack = 114; mFetchObject = 115;
   mQueryParams = 116; mGetResult = 117; mBindParamM = 118;
-  NMembers = 118;
+  { exceptions de PHP (demande 334) }
+  mGetCode = 119; mGetLine = 120; mGetFile = 121; mGetPrevious = 122; mGetTrace = 123; mGetTraceStr = 124;
+  mToString = 125;
+  NMembers = 125;
   MemberNames : Array[0..NMembers] Of String[18] = ('', 'QUERYSTRING', 'FORM', 'COOKIES', 'SERVERVARIABLES',
     'TOTALBYTES', 'BINARYREAD', 'WRITE', 'REDIRECT', 'ADDHEADER', 'CONTENTTYPE', 'BUFFER', 'STATUS', 'END',
     'CLEAR', 'FLUSH', 'APPENDTOLOG', 'EXPIRES', 'CACHECONTROL', 'CHARSET', 'MAPPATH', 'URLENCODE', 'HTMLENCODE',
@@ -5799,7 +5832,8 @@ Const
     'NUM_ROWS', 'AFFECTED_ROWS', 'PREPARE', 'EXEC', 'REAL_ESCAPE_STRING', 'FREE', 'INSERT_ID', 'LASTINSERTID',
     'FIELD_COUNT', 'DATA_SEEK', 'FETCH_RESULT', 'CLOSECURSOR', 'BINDVALUE', 'BINDPARAM', 'SET_CHARSET',
     'SETATTRIBUTE', 'GETMESSAGE', 'CONNECT_ERROR', 'ERROR', 'ERRNO', 'FIELD_NAME', 'BEGINTRANSACTION', 'COMMIT',
-    'ROLLBACK', 'FETCH_OBJECT', 'QUERY_PARAMS', 'GET_RESULT', 'BIND_PARAM');
+    'ROLLBACK', 'FETCH_OBJECT', 'QUERY_PARAMS', 'GET_RESULT', 'BIND_PARAM',
+    'GETCODE', 'GETLINE', 'GETFILE', 'GETPREVIOUS', 'GETTRACE', 'GETTRACEASSTRING', '__TOSTRING');
 
   MemCells = 262144;          { cellules de la machine (4 Mo) }
   StkCells = 4096;            { pile d'evaluation }
@@ -5862,7 +5896,18 @@ Const
   pfMysqliError = 566; pfMysqliErrno = 567; pfMysqliConnectError = 568; pfMysqliConnectErrno = 569;
   pfMysqliSetCharset = 570; pfMysqliSelectDb = 571; pfPgLastError = 572; pfPgEscapeString = 573;
   pfPgEscapeLiteral = 574; pfPgConnectionStatus = 575; pfPdoConnstr = 576; pfMysqliConnstr = 577;
-  NPhpFn = 278;
+  { demande 334 : expressions regulieres, rappels, flux, exceptions }
+  pfPregMatch = 578; pfPregMatchAll = 579; pfPregReplace = 580; pfPregReplaceCb = 581; pfPregSplit = 582;
+  pfPregQuote = 583; pfPregGrep = 584; pfPregLastError = 585; pfPregLastErrorMsg = 586; pfStrtr = 587;
+  pfStrpbrk = 588; pfUnpack = 589; pfPack = 590; pfStreamGetContents = 591; pfFread = 592; pfFtell = 593;
+  pfFseek = 594; pfRewind = 595; pfFflush = 596; pfGetClass = 597; pfCallUserFunc = 598;
+  pfCallUserFuncArray = 599; pfIsCallable = 600; pfArrayMap = 601; pfUsort = 602; pfUasort = 603;
+  pfUksort = 604; pfArrayWalk = 605; pfArrayReduce = 606; pfStrspn = 607; pfStrcspn = 608;
+  pfCtypeDigit = 609; pfCtypeAlpha = 610; pfCtypeAlnum = 611; pfCtypeSpace = 612; pfCtypeUpper = 613;
+  pfCtypeLower = 614; pfCtypeXdigit = 615; pfCtypePunct = 616; pfFprintf = 617; pfIsResource = 618;
+  pfNewExc = 619; pfFuncGetArgs = 620; pfArrayFind = 621; pfMbStrSplit = 622; pfSubstrCompare = 623;
+  pfUcwordsX = 624; pfLtrimX = 625; pfStrWrapX = 626; pfArrayAny = 627; pfArrayAll = 628;
+  NPhpFn = 329;
   PhpFnNames : Array[0..NPhpFn - 1] Of String[25] = (
     'STRLEN', 'STRTOUPPER', 'STRTOLOWER', 'UCFIRST', 'LCFIRST', 'UCWORDS', 'TRIM', 'LTRIM', 'RTRIM', 'CHOP',
     'SUBSTR', 'STRPOS', 'STRIPOS', 'STRRPOS', 'STRRIPOS', 'STR_REPLACE', 'STR_IREPLACE', 'STR_REPEAT', 'STR_PAD',
@@ -5898,7 +5943,15 @@ Const
     'RMDIR', 'SCANDIR', 'GLOB', 'REALPATH', 'FOPEN', 'FGETS', 'FGETC', 'FWRITE', 'FPUTS', 'FCLOSE', 'FEOF',
     'FILE_EXT', 'MYSQLI_CONNECT', 'PG_CONNECT', 'MYSQLI_ERROR', 'MYSQLI_ERRNO', 'MYSQLI_CONNECT_ERROR',
     'MYSQLI_CONNECT_ERRNO', 'MYSQLI_SET_CHARSET', 'MYSQLI_SELECT_DB', 'PG_LAST_ERROR', 'PG_ESCAPE_STRING',
-    'PG_ESCAPE_LITERAL', 'PG_CONNECTION_STATUS', 'PDO_CONNSTR', 'MYSQLI_CONNSTR');
+    'PG_ESCAPE_LITERAL', 'PG_CONNECTION_STATUS', 'PDO_CONNSTR', 'MYSQLI_CONNSTR',
+    'PREG_MATCH', 'PREG_MATCH_ALL', 'PREG_REPLACE', 'PREG_REPLACE_CALLBACK', 'PREG_SPLIT', 'PREG_QUOTE',
+    'PREG_GREP', 'PREG_LAST_ERROR', 'PREG_LAST_ERROR_MSG', 'STRTR', 'STRPBRK', 'UNPACK', 'PACK',
+    'STREAM_GET_CONTENTS', 'FREAD', 'FTELL', 'FSEEK', 'REWIND', 'FFLUSH', 'GET_CLASS', 'CALL_USER_FUNC',
+    'CALL_USER_FUNC_ARRAY', 'IS_CALLABLE', 'ARRAY_MAP', 'USORT', 'UASORT', 'UKSORT', 'ARRAY_WALK',
+    'ARRAY_REDUCE', 'STRSPN', 'STRCSPN', 'CTYPE_DIGIT', 'CTYPE_ALPHA', 'CTYPE_ALNUM', 'CTYPE_SPACE',
+    'CTYPE_UPPER', 'CTYPE_LOWER', 'CTYPE_XDIGIT', 'CTYPE_PUNCT', 'FPRINTF', 'IS_RESOURCE', '#NEWEXC',
+    'FUNC_GET_ARGS', 'ARRAY_FIND', 'MB_STR_SPLIT', 'SUBSTR_COMPARE', '#R624', '#R625', '#R626', 'ARRAY_ANY',
+    'ARRAY_ALL');
 
 Type
   TCell = Record
@@ -5927,6 +5980,8 @@ Type
     NLine, LineCap : LongInt;
     NGlob : LongInt;           { cellules globales }
     Hits, LastUse : LongInt;
+    FnTab, NFn : LongInt;      { PHP : table des fonctions (appels par leur nom) dans Code }
+    ArgvSlot : LongInt;        { PHP : cellules globales de $argv et $argc (-1 : aucune) }
   End;
 
   { variable persistante (Session, Application) }
@@ -5982,6 +6037,9 @@ Var
   VmStmtSP, VmStmtFP : LongInt;
   { objets de la requete }
   ObjK, ObjA, ObjB, ObjH : Array[0..MaxObj - 1] Of LongInt;
+  { entrees de dictionnaire d'un objet : toutes entre ObjLo et ObjHi
+    (recherches limitees a cette plage, demande 334) }
+  ObjLo, ObjHi : Array[0..MaxObj - 1] Of LongInt;
   ObjS : Array[0..MaxObj - 1] Of TCell;
   NObj : LongInt;
   { dictionnaires : entrees chainees par objet }
@@ -6007,6 +6065,12 @@ Begin
 End;
 
 { nouvelle chaine de N octets ; rend sa cellule (octets a remplir) }
+Var
+  { PHP : ramasse-miettes demande (PhpGc, entre deux instructions) ; taille
+    de la zone des chaines qui le declenche (demande 334) }
+  GcWant : Boolean;
+  GcPoolLim : LongInt;
+
 Function PoolNew(N : LongInt; Var C : TCell) : Boolean;
 Begin
   PoolNew := True;
@@ -6031,6 +6095,7 @@ Begin
     Exit;
   End;
   VmPool.Len := VmPool.Len + N;
+  If VmPool.Len >= GcPoolLim Then GcWant := True;
 End;
 
 Procedure MkStr(Const S : String; Var C : TCell);
@@ -6039,7 +6104,17 @@ Begin
 End;
 
 Procedure MkStrB(P : PBytes; N : LongInt; Var C : TCell);
+Var T : PBytes;
 Begin
+  If (N > 0) And (VmPool.Len + N > VmPool.Cap) Then
+  Begin
+    { la zone va bouger et la source peut s'y trouver : copie d'abord }
+    GetMem(T, N);
+    Move(P^[0], T^[0], N);
+    If PoolNew(N, C) Then Move(T^[0], VmPool.P^[C.I], N);
+    FreeMem(T, N);
+    Exit;
+  End;
   If PoolNew(N, C) And (N > 0) Then Move(P^[0], VmPool.P^[C.I], N);
 End;
 
@@ -6210,6 +6285,59 @@ Begin
   PhpRealStr := S;
 End;
 
+{ %g et %G de printf (demande 334) : Nd chiffres significatifs, comme
+  zend_gcvt de PHP : notation exponentielle (1.0e+25, 1.234e-5) si
+  l'exposant est < -4 ou >= Nd, sinon notation ordinaire sans zeros
+  inutiles }
+Function PhpGStr(R : Double; Nd : LongInt; Ech : Char) : String;
+Var S, D : String; E, K : LongInt; Neg : Boolean; M : Double;
+Begin
+  If Nd < 1 Then Nd := 1;
+  If Nd > 17 Then Nd := 17;
+  If (R = 0) Or (R <> R) Or (Abs(R) > 1.7E308) Then
+  Begin
+    S := PhpRealStr(R);
+    If S = '-0' Then S := '-0';
+    PhpGStr := S;
+    Exit;
+  End;
+  Neg := R < 0;
+  If Neg Then R := -R;
+  E := Trunc(Ln(R) / Ln(10));
+  If R < 1 Then Dec(E);
+  While (E > -330) And (Pow10(E) > R) Do Dec(E);
+  While (E < 330) And (Pow10(E + 1) <= R) Do Inc(E);
+  If E >= 0 Then M := R / Pow10(E) Else M := R * Pow10(-E);
+  M := Int(M * Pow10(Nd - 1) + 0.5);
+  If M >= Pow10(Nd) Then
+  Begin
+    M := Int(M / 10 + 0.5);
+    Inc(E);
+  End;
+  Str(M:0:0, D);
+  While (Length(D) > 1) And (D[Length(D)] = '0') Do Delete(D, Length(D), 1);
+  If (E < -4) Or (E >= Nd) Then
+  Begin
+    S := D[1] + '.';
+    If Length(D) > 1 Then S := S + Copy(D, 2, 20) Else S := S + '0';
+    If E < 0 Then S := S + Ech + '-' + IStr(-E) Else S := S + Ech + '+' + IStr(E);
+  End
+  Else If E >= 0 Then
+  Begin
+    While Length(D) < E + 1 Do D := D + '0';
+    S := Copy(D, 1, E + 1);
+    If Length(D) > E + 1 Then S := S + '.' + Copy(D, E + 2, 20);
+  End
+  Else
+  Begin
+    S := '0.';
+    For K := 1 To -E - 1 Do S := S + '0';
+    S := S + D;
+  End;
+  If Neg Then S := '-' + S;
+  PhpGStr := S;
+End;
+
 { --- dates (jours depuis le 30/12/1899, comme les dates d'OLE) --- }
 
 { secondes Unix -> date d'OLE (calcul en double precision) }
@@ -6328,6 +6456,8 @@ Var
   VbStyle : Boolean;          { conversions de VBScript (page ASP) }
   PhpStyle : Boolean;         { conversions de PHP (page PHP) }
 
+Function PExcText(Id : LongInt) : String; Forward;
+
 { texte d'une valeur (Write, concatenation) }
 Procedure CellToStr(Var C : TCell; Var R : TCell);
 Var S : String;
@@ -6339,6 +6469,8 @@ Begin
     If R.T = vtObj Then
     Begin
       If PhpStyle And (R.I >= 0) And (R.I < MaxObj) And (ObjK[R.I] = okPArr) Then MkStr('Array', R)
+      Else If PhpStyle And (R.I >= 0) And (R.I < MaxObj) And (ObjK[R.I] = okPExc) Then MkStr(PExcText(R.I), R)
+      Else If PhpStyle And (R.I >= 0) And (R.I < MaxObj) And (ObjK[R.I] = okPClo) Then MkStr('Closure', R)
       Else MkStr('', R);
       Exit;
     End;
@@ -6456,18 +6588,35 @@ End;
 
 { --- objets --- }
 
+Var
+  { PHP : objets liberes par le ramasse-miettes (PhpGc, demande 334) }
+  GcFree : Array[0..MaxObj - 1] Of LongInt;
+  GcFreeN, GcObjLim, GcDictLim, GcBlock : LongInt;
+
 Function ObjNew(Kind, A, B : LongInt) : LongInt;
+Var Id : LongInt;
 Begin
-  If NObj >= MaxObj Then
+  If GcFreeN > 0 Then
   Begin
-    VmFail('trop d''objets');
-    ObjNew := 0;
-    Exit;
+    Dec(GcFreeN);
+    Id := GcFree[GcFreeN];
+  End
+  Else
+  Begin
+    If NObj >= MaxObj Then
+    Begin
+      VmFail('trop d''objets');
+      ObjNew := 0;
+      Exit;
+    End;
+    Id := NObj;
+    Inc(NObj);
   End;
-  ObjK[NObj] := Kind; ObjA[NObj] := A; ObjB[NObj] := B; ObjH[NObj] := -1;
-  MkNil(ObjS[NObj]);
-  ObjNew := NObj;
-  Inc(NObj);
+  ObjK[Id] := Kind; ObjA[Id] := A; ObjB[Id] := B; ObjH[Id] := -1;
+  ObjLo[Id] := NDict; ObjHi[Id] := NDict - 1;
+  MkNil(ObjS[Id]);
+  ObjNew := Id;
+  If PhpStyle And (NObj - GcFreeN >= GcObjLim) Then GcWant := True;
 End;
 
 Procedure MkObj(Id : LongInt; Var C : TCell);
@@ -12424,6 +12573,10 @@ Var
   ExitList, BreakList, ContList : Array[0..63] Of LongInt;
   NExit, LoopDepth : LongInt;
   BreakChain, ContChain : Array[0..31] Of LongInt;
+  PLoopTry : Array[0..31] Of LongInt;     { PHP : try ouverts a l'entree de chaque boucle }
+  PTryDepth : LongInt;                    { PHP : try ouverts (compilation) }
+  PFinN : LongInt;                        { PHP : try englobants (finally a executer au return) }
+  PFinTry, PFinRet : Array[0..15] Of LongInt;
   WithAdr, WithTy, WithMode : Array[0..7] Of LongInt;
   NWith : LongInt;
   TmpCount : LongInt;
@@ -14812,6 +14965,7 @@ Procedure BeginLoop;
 Begin
   Inc(LoopDepth);
   BreakChain[LoopDepth] := -1; ContChain[LoopDepth] := -1;
+  PLoopTry[LoopDepth] := PTryDepth;
 End;
 
 { resoudre les sauts d'une chaine (chaque operande pointe le suivant) }
@@ -15903,6 +16057,7 @@ Begin
     Code := Nil; Reals := Nil; Lines := Nil;
     NCode := 0; CodeCap := 0; NReal := 0; RealCap := 0; NLine := 0; LineCap := 0;
     Used := False;
+    FnTab := 0; NFn := 0; ArgvSlot := -1;
   End;
 End;
 
@@ -16565,11 +16720,23 @@ End;
 
 { --- objets de Scripting --- }
 
+{ plage des entrees d'un objet }
+Procedure DRange(Ob : LongInt; Var Lo, Hi : LongInt);
+Begin
+  Lo := 0; Hi := NDict - 1;
+  If (Ob >= 0) And (Ob < MaxObj) Then
+  Begin
+    If ObjLo[Ob] > Lo Then Lo := ObjLo[Ob];
+    If ObjHi[Ob] < Hi Then Hi := ObjHi[Ob];
+  End;
+End;
+
 Function DictFind(Ob : LongInt; Var Key : TCell) : LongInt;
-Var K : LongInt;
+Var K, Lo, Hi : LongInt;
 Begin
   DictFind := -1;
-  For K := 0 To NDict - 1 Do
+  DRange(Ob, Lo, Hi);
+  For K := Lo To Hi Do
     If DObj^[K] = Ob Then
     Begin
       If (IsStrCell(DKey^[K]) And IsStrCell(Key) And (StrCmpCells(DKey^[K], Key, False) = 0)) Or
@@ -16582,10 +16749,11 @@ Begin
 End;
 
 Function DictCount(Ob : LongInt) : LongInt;
-Var K, N : LongInt;
+Var K, N, Lo, Hi : LongInt;
 Begin
   N := 0;
-  For K := 0 To NDict - 1 Do If DObj^[K] = Ob Then Inc(N);
+  DRange(Ob, Lo, Hi);
+  For K := Lo To Hi Do If DObj^[K] = Ob Then Inc(N);
   DictCount := N;
 End;
 
@@ -16597,7 +16765,13 @@ Begin
     Exit;
   End;
   DObj^[NDict] := Ob; DKey^[NDict] := Key; DVal^[NDict] := V;
+  If (Ob >= 0) And (Ob < MaxObj) Then
+  Begin
+    If ObjLo[Ob] > NDict Then ObjLo[Ob] := NDict;
+    ObjHi[Ob] := NDict;
+  End;
   Inc(NDict);
+  If NDict >= GcDictLim Then GcWant := True;
 End;
 
 { tableau (Split, Array, dict.Keys) : objet okArr, elements dans les
@@ -16616,11 +16790,12 @@ Begin
 End;
 
 Function ArrSlot(Ob, Idx : LongInt) : LongInt; Register;
-Var K, N : LongInt;
+Var K, N, Lo, Hi : LongInt;
 Begin
   ArrSlot := -1;
   N := 0;
-  For K := 0 To NDict - 1 Do
+  DRange(Ob, Lo, Hi);
+  For K := Lo To Hi Do
     If DObj^[K] = Ob Then
     Begin
       If N = Idx Then
@@ -16742,7 +16917,7 @@ Begin
     Exit;
   End;
   { PHP : tableaux, mysqli, pg_*, PDO }
-  If PhpStyle And (ObjK[Id] In [okPArr, okDbConn, okDbRs, okDbStmt]) Then
+  If PhpStyle And (ObjK[Id] In [okPArr, okDbConn, okDbRs, okDbStmt, okPExc]) Then
     If PhpMember(Ob, M, Argc, ABase, R, IsSet, V) Then Exit;
   Case ObjK[Id] Of
     okRequest :
@@ -17447,11 +17622,12 @@ End;
 
 { entree suivante (indice brut >= Pos) ; -1 : fin }
 Function PArrNext(Id, Pos_ : LongInt) : LongInt;
-Var K : LongInt;
+Var K, Lo, Hi : LongInt;
 Begin
   PArrNext := -1;
-  If Pos_ < 0 Then Pos_ := 0;
-  For K := Pos_ To NDict - 1 Do
+  DRange(Id, Lo, Hi);
+  If Pos_ < Lo Then Pos_ := Lo;
+  For K := Pos_ To Hi Do
     If DObj^[K] = Id Then
     Begin
       PArrNext := K;
@@ -17461,11 +17637,12 @@ End;
 
 { entree numero N (0..) }
 Function PArrNth(Id, N : LongInt) : LongInt;
-Var K, C : LongInt;
+Var K, C, Lo, Hi : LongInt;
 Begin
   PArrNth := -1;
   C := 0;
-  For K := 0 To NDict - 1 Do
+  DRange(Id, Lo, Hi);
+  For K := Lo To Hi Do
     If DObj^[K] = Id Then
     Begin
       If C = N Then
@@ -17479,12 +17656,12 @@ End;
 
 { copie (les tableaux contenus sont copies aussi : valeurs de PHP) }
 Function PArrCopy(Id : LongInt) : LongInt;
-Var K, N, Cnt : LongInt; V : TCell;
+Var K, N, Cnt, Lo : LongInt; V : TCell;
 Begin
   N := PArrNew;
   ObjA[N] := ObjA[Id];
-  Cnt := NDict;
-  For K := 0 To Cnt - 1 Do
+  DRange(Id, Lo, Cnt);
+  For K := Lo To Cnt Do
     If DObj^[K] = Id Then
     Begin
       V := DVal^[K];
@@ -17496,10 +17673,11 @@ End;
 
 { renumeroter les cles entieres 0, 1, 2... (les cles chaines gardees) }
 Procedure PArrRenumber(Id : LongInt);
-Var K, N : LongInt;
+Var K, N, Lo, Hi : LongInt;
 Begin
   N := 0;
-  For K := 0 To NDict - 1 Do
+  DRange(Id, Lo, Hi);
+  For K := Lo To Hi Do
     If (DObj^[K] = Id) And (DKey^[K].T = vtInt) Then
     Begin
       DKey^[K].I := N;
@@ -17509,6 +17687,127 @@ Begin
 End;
 
 { --- arithmetique de PHP --- }
+
+{ --- entiers de 64 bits de PHP (demande 334) ---
+  Les entiers du moteur ont 32 bits ; au-dela, la valeur est un reel
+  (exact jusqu'a 2^53). Les operations qui, en PHP, travaillent sur
+  l'entier de 64 bits (conversion (int), %, &, |, ^, ~, <<, >>) passent
+  par un Int64 : le resultat redevient un entier s'il tient en 32 bits,
+  sinon un reel. Conversion d'un reel hors limites : modulo 2^64, comme
+  PHP 8. Trunc d'OS2PC ne rend que 32 bits : conversion par morceaux de
+  16 bits (comme CALC.PAS). }
+
+Function PDblToI64(X : Double) : Int64;
+Var Neg : Boolean; W0, W1, W2, W3 : LongInt; T, V : Int64; M, K16, K32, K48, D : Double;
+Begin
+  { constantes en double (une constante reelle peut etre prise en simple
+    precision dans un produit avec un entier) }
+  K16 := 65536.0; K32 := K16 * K16; K48 := K32 * K16;
+  V := 0;
+  If (X <> X) Or (Abs(X) > 1.7E308) Then
+  Begin
+    PDblToI64 := V;
+    Exit;
+  End;
+  X := Int(X);
+  M := 18446744073709551616.0;
+  If Abs(X) >= 9223372036854775808.0 Then
+  Begin
+    X := X - Int(X / M) * M;
+    If X >= 9223372036854775808.0 Then X := X - M;
+    If X < -9223372036854775808.0 Then X := X + M;
+  End;
+  Neg := X < 0;
+  X := Abs(X);
+  W3 := Trunc(Int(X / K48));
+  D := W3; X := X - D * K48;
+  W2 := Trunc(Int(X / K32));
+  D := W2; X := X - D * K32;
+  W1 := Trunc(Int(X / K16));
+  D := W1; W0 := Trunc(X - D * K16);
+  W3 := W3 And 65535;
+  T := W3; V := T Shl 48;
+  T := W2; V := V Or (T Shl 32);
+  T := W1; V := V Or (T Shl 16);
+  T := W0; V := V Or T;
+  T := 0;
+  If Neg Then V := T - V;
+  PDblToI64 := V;
+End;
+
+Function PI64ToDbl(V : Int64) : Double;
+Var W0, W1, W2, W3 : LongInt; D, K16 : Double; Z0 : Int64;
+Begin
+  K16 := 65536.0;
+  Z0 := 0;
+  { complement a deux : le mot fort est signe }
+  W0 := LongInt(V And 65535);
+  W1 := LongInt((V Shr 16) And 65535);
+  W2 := LongInt((V Shr 32) And 65535);
+  W3 := LongInt((V Shr 48) And 65535);
+  If V < Z0 Then W3 := W3 - 65536;
+  D := W3;
+  D := ((D * K16 + W2) * K16 + W1) * K16 + W0;
+  PI64ToDbl := D;
+End;
+
+{ valeur d'une cellule en entier de 64 bits (PHP) }
+Function PCellI64(Var C0 : TCell) : Int64;
+Var C : TCell; V : Int64;
+Begin
+  PNumCell(C0, C);
+  If C.T = vtReal Then V := PDblToI64(C.R)
+  Else V := C.I;
+  PCellI64 := V;
+End;
+
+{ entier de 64 bits -> cellule : entier s'il tient en 32 bits, sinon reel }
+Procedure PMkI64(V : Int64; Var R : TCell);
+Var Lo, Hi : Int64;
+Begin
+  Lo := -2147483647; Lo := Lo - 1; Hi := 2147483647;
+  If (V >= Lo) And (V <= Hi) Then MkInt(LongInt(V), R)
+  Else MkReal(PI64ToDbl(V), R);
+End;
+
+{ & | ^ << >> % ~ sur 64 bits }
+Procedure PI64Op(Op : LongInt; Var X, Y : TCell; Var R : TCell);
+Var A, B, Z0, M1 : Int64; N : LongInt;
+Begin
+  A := PCellI64(X); B := PCellI64(Y); Z0 := 0; M1 := -1;
+  Case Op Of
+    opAnd : PMkI64(A And B, R);
+    opOr : PMkI64(A Or B, R);
+    opXor : PMkI64(A Xor B, R);
+    opNot : PMkI64(A Xor M1, R);
+    opShl, opShr :
+      Begin
+        If B < Z0 Then
+        Begin
+          VmFail('Bit shift by negative number');
+          MkNil(R);
+          Exit;
+        End;
+        If B >= 64 Then
+        Begin
+          If (Op = opShr) And (A < Z0) Then MkInt(-1, R) Else MkInt(0, R);
+          Exit;
+        End;
+        N := LongInt(B);
+        If Op = opShl Then PMkI64(A Shl N, R)
+        Else If A >= Z0 Then PMkI64(A Shr N, R)
+        Else PMkI64(((A Xor M1) Shr N) Xor M1, R);
+      End;
+    opMod :
+      If B = Z0 Then
+      Begin
+        VmFail('Modulo by zero');
+        MkNil(R);
+      End
+      Else If B = M1 Then MkInt(0, R)
+      Else PMkI64(A Mod B, R);
+  End;
+End;
 
 Procedure PhpArith(Op : LongInt; Var A0, B0 : TCell; Var R : TCell);
 Var A, B : TCell; X, Y : Double; I, J : LongInt;
@@ -17563,10 +17862,7 @@ Begin
     opMul : MkReal(X * Y, R);
     opDivR : If Y = 0 Then VmFail('Division by zero') Else MkReal(X / Y, R);
     opIDiv : If Trunc(Y) = 0 Then VmFail('Division by zero') Else MkInt(Trunc(X) Div Trunc(Y), R);
-    opMod :
-      If Trunc(Y) = 0 Then VmFail('Modulo by zero')
-      Else If (Abs(X) > 2147483647.0) Or (Abs(Y) > 2147483647.0) Then MkReal(X - Int(X / Y) * Y, R)
-      Else MkInt(Trunc(X) Mod Trunc(Y), R);
+    opMod : PI64Op(opMod, A, B, R);      { PHP : modulo des entiers de 64 bits }
   End;
 End;
 
@@ -19090,6 +19386,296 @@ Begin
   PEachRs := K;
 End;
 
+{ ==================================================================== }
+{ Demande 334 : exceptions (try/catch/finally), fonctions anonymes      }
+{ (function () use (...) (...), fn () => ...) et appels dynamiques      }
+{ ($f(...), call_user_func, rappels des fonctions predefinies).         }
+{ Une exception est un objet okPExc : ObjS = nom de sa classe, ObjA =   }
+{ tableau (message, code, previous, line, file). Les gestionnaires de   }
+{ try sont dans PTry* (adresse du catch, pile, cadre) ; throw y revient }
+{ en rendant l'exception au code des clauses catch. Une fonction        }
+{ anonyme est un objet okPClo : ObjA = son code, ObjB = tableau de ses  }
+{ captures (cle = cellule du cadre), ObjS = nombre de parametres.       }
+{ ==================================================================== }
+
+Const
+  MaxPTry = 64;
+
+Var
+  PTryPC, PTrySP, PTryFP, PTryTop : Array[0..MaxPTry - 1] Of LongInt;
+  NPTry : LongInt;
+  PTryFloor : LongInt;            { rappels imbriques : gestionnaires visibles }
+  VmExitCode : LongInt;           { exit(n) }
+  PhpCli : Boolean;               { WEBSRV /PSP : script en ligne de commande }
+
+Procedure VmRun(Budget : LongInt); Forward;
+
+Var
+  PendExc : TCell;                { exception sortie d'un rappel }
+  PendOn : Boolean;
+
+Function PcLine(Pc_ : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  PcLine := 0;
+  With Pages[Prog] Do
+    For K := 0 To NLine - 1 Do
+      If Lines^[K * 2] <= Pc_ Then PcLine := Lines^[K * 2 + 1] Else Exit;
+End;
+
+Function PIsExc(Var C : TCell) : Boolean;
+Begin
+  PIsExc := (C.T = vtObj) And (C.I >= 0) And (C.I < NObj) And (ObjK[C.I] = okPExc);
+End;
+
+Function PIsClo(Var C : TCell) : Boolean;
+Begin
+  PIsClo := (C.T = vtObj) And (C.I >= 0) And (C.I < NObj) And (ObjK[C.I] = okPClo);
+End;
+
+{ nouvelle exception de la classe Cls }
+Function PExcNew(Cls : String; Var Msg, Code, Prev : TCell) : LongInt;
+Var Ar, Id : LongInt; V, T : TCell;
+Begin
+  Ar := PArrNew;
+  PStrCell(Msg, T);
+  PSetStrKey(Ar, 'message', T);
+  If Code.T = vtNil Then MkInt(0, V) Else PNumCell(Code, V);
+  PSetStrKey(Ar, 'code', V);
+  PSetStrKey(Ar, 'previous', Prev);
+  MkInt(PcLine(PC), V);
+  PSetStrKey(Ar, 'line', V);
+  If VmConn >= 0 Then MkStr(ScriptPath[VmConn], V) Else MkStr('', V);
+  PSetStrKey(Ar, 'file', V);
+  Id := ObjNew(okPExc, Ar, 0);
+  MkStr(Cls, ObjS[Id]);
+  PExcNew := Id;
+End;
+
+Procedure PExcField(Id : LongInt; Const Nm : String; Var R : TCell);
+Var K : TCell;
+Begin
+  MkNil(R);
+  If (Id < 0) Or (Id >= NObj) Or (ObjK[Id] <> okPExc) Then Exit;
+  MkStr(Nm, K);
+  PArrGet(ObjA[Id], K, R);
+End;
+
+Function PExcClass(Id : LongInt) : String;
+Begin
+  If (Id >= 0) And (Id < NObj) And (ObjK[Id] = okPExc) Then PExcClass := CellPStr(ObjS[Id])
+  Else PExcClass := 'Exception';
+End;
+
+{ classe mere des exceptions de PHP ('' : aucune) }
+Function PExcParent(Cls : String) : String;
+Var U : String;
+Begin
+  U := UpStr(Cls);
+  PExcParent := '';
+  If (U = 'EXCEPTION') Or (U = 'ERROR') Then PExcParent := 'THROWABLE'
+  Else If (U = 'BADFUNCTIONCALLEXCEPTION') Or (U = 'DOMAINEXCEPTION') Or (U = 'INVALIDARGUMENTEXCEPTION') Or
+          (U = 'LENGTHEXCEPTION') Or (U = 'OUTOFRANGEEXCEPTION') Then PExcParent := 'LOGICEXCEPTION'
+  Else If U = 'BADMETHODCALLEXCEPTION' Then PExcParent := 'BADFUNCTIONCALLEXCEPTION'
+  Else If (U = 'OUTOFBOUNDSEXCEPTION') Or (U = 'OVERFLOWEXCEPTION') Or (U = 'RANGEEXCEPTION') Or
+          (U = 'UNDERFLOWEXCEPTION') Or (U = 'UNEXPECTEDVALUEEXCEPTION') Then PExcParent := 'RUNTIMEEXCEPTION'
+  Else If U = 'DIVISIONBYZEROERROR' Then PExcParent := 'ARITHMETICERROR'
+  Else If U = 'ARGUMENTCOUNTERROR' Then PExcParent := 'TYPEERROR'
+  Else If (Length(U) > 9) And (Copy(U, Length(U) - 8, 9) = 'EXCEPTION') Then PExcParent := 'EXCEPTION'
+  Else If (Length(U) > 5) And (Copy(U, Length(U) - 4, 5) = 'ERROR') Then PExcParent := 'ERROR';
+End;
+
+{ la valeur est-elle de l'une des classes Types ("A|B", majuscules) ? }
+Function PInstanceOf(Var C : TCell; Types : String) : Boolean;
+Var Cls, T, U : String; K, N : LongInt;
+Begin
+  PInstanceOf := False;
+  If PIsExc(C) Then Cls := UpStr(PExcClass(C.I))
+  Else If PIsClo(C) Then Cls := 'CLOSURE'
+  Else If PIsArr(C) Then Cls := 'STDCLASS'
+  Else Exit;
+  Types := Types + '|';
+  While Types <> '' Do
+  Begin
+    K := Pos('|', Types);
+    T := UpStr(Copy(Types, 1, K - 1));
+    Delete(Types, 1, K);
+    While Pos('\', T) > 0 Do Delete(T, 1, Pos('\', T));
+    U := Cls;
+    N := 0;
+    While (U <> '') And (N < 8) Do
+    Begin
+      If (U = T) Or ((T = 'THROWABLE') And PIsExc(C)) Then
+      Begin
+        PInstanceOf := True;
+        Exit;
+      End;
+      U := PExcParent(U);
+      Inc(N);
+    End;
+  End;
+End;
+
+{ texte d'une exception (echo $e, __toString) }
+Function PExcText(Id : LongInt) : String;
+Var M, L, F : TCell;
+Begin
+  PExcField(Id, 'message', M);
+  PExcField(Id, 'line', L);
+  PExcField(Id, 'file', F);
+  PExcText := PExcClass(Id) + ': ' + CellPStr(M) + ' in ' + CellPStr(F) + ':' + IStr(CellInt(L)) + #10 +
+              'Stack trace:'#10'#0 {main}';
+End;
+
+{ table des fonctions de la page (appel par le nom) }
+Function PFnLookup(Nm : String; Var Adr, NPar : LongInt) : Boolean;
+Var K, B, J, L : LongInt; Ok : Boolean;
+Begin
+  PFnLookup := False;
+  With Pages[Prog] Do
+    For K := 0 To NFn - 1 Do
+    Begin
+      B := FnTab + K * 4;
+      L := Code^[B + 1];
+      If L = Length(Nm) Then
+      Begin
+        Ok := True;
+        For J := 0 To L - 1 Do
+          If Strs.P^[Code^[B] + J] <> Ord(Nm[J + 1]) Then Ok := False;
+        If Ok Then
+        Begin
+          Adr := Code^[B + 2]; NPar := Code^[B + 3];
+          PFnLookup := True;
+          Exit;
+        End;
+      End;
+    End;
+End;
+
+{ entrer dans une fonction de l'utilisateur : l'appelee en Stk[SP - N],
+  ses N arguments au-dessus (les arguments manquants : marque "absent",
+  pour les valeurs par defaut) ; Clo : la fonction anonyme (captures) }
+Procedure PEnterFn(Adr, NPar, N, RetPc : LongInt; Var Clo : TCell);
+Var F, K, B0 : LongInt;
+Begin
+  F := FsTop;
+  If F + 4 + NPar + 16 >= HeapTop Then
+  Begin
+    VmFail('pile des appels pleine (r'#130'cursion trop profonde ?)');
+    Exit;
+  End;
+  B0 := SP - N + 1;
+  MkInt(RetPc, Mem^[F]); MkInt(FP, Mem^[F + 1]); MkInt(FsBase, Mem^[F + 2]);
+  Mem^[F + 3] := Clo;
+  For K := 0 To NPar - 1 Do
+    If K < N Then Mem^[F + 4 + K] := Stk[B0 + K]
+    Else
+    Begin
+      MkNil(Mem^[F + 4 + K]);
+      Mem^[F + 4 + K].L := 1;
+    End;
+  SP := B0 - 2;
+  FP := F;
+  FsTop := F + 4 + NPar;
+  PC := Adr;
+End;
+
+{ appel dynamique : l'appelee (fonction anonyme, nom d'une fonction de la
+  page ou d'une fonction predefinie) en Stk[SP - N] ; RetPc : retour }
+Procedure PCallDyn(N, RetPc : LongInt);
+Var Fn, X : TCell; Adr, NP, Id, K : LongInt; Nm : String;
+Begin
+  Fn := Stk[SP - N];
+  If (Fn.T = vtObj) And (Fn.I < NObj) And (ObjK[Fn.I] = okItem) Then ObjValue(Fn);
+  If PIsClo(Fn) Then
+  Begin
+    PEnterFn(ObjA[Fn.I], ObjS[Fn.I].I, N, RetPc, Fn);
+    Exit;
+  End;
+  If IsStrCell(Fn) Then
+  Begin
+    Nm := UpStr(CellPStr(Fn));
+    While (Nm <> '') And (Nm[1] = '\') Do Delete(Nm, 1, 1);
+    If PFnLookup(Nm, Adr, NP) Then
+    Begin
+      MkNil(X);
+      PEnterFn(Adr, NP, N, RetPc, X);
+      Exit;
+    End;
+    Id := 0;
+    For K := 0 To NPhpFn - 1 Do
+      If PhpFnNames[K] = Nm Then Id := 300 + K;
+    If (Id > 0) And (Nm[1] <> '#') Then
+    Begin
+      For K := SP - N To SP - 1 Do Stk[K] := Stk[K + 1];
+      Dec(SP);
+      CallBuiltin(Id, N);
+      PC := RetPc;
+      Exit;
+    End;
+    VmFail('Call to undefined function ' + LoStr(Nm) + '()');
+    Exit;
+  End;
+  VmFail('Value not callable');
+End;
+
+{ appel d'une valeur appelable depuis une fonction predefinie (rappel de
+  usort, array_map, preg_replace_callback...) : la machine tourne jusqu'au
+  retour (PC = -1) ; False : erreur ou exit }
+Function PhpCallValue(Var Fn : TCell; N : LongInt; Var Args : Array Of TCell; Var R : TCell) : Boolean;
+Var SPc, SSP, K, SFloor : LongInt;
+Begin
+  PhpCallValue := False;
+  MkNil(R);
+  If (VmErr <> '') Or Not VmOn Then Exit;
+  SPc := PC; SSP := SP;
+  Push(Fn);
+  For K := 0 To N - 1 Do Push(Args[K]);
+  SFloor := PTryFloor;
+  PTryFloor := NPTry;
+  Inc(GcBlock);
+  PCallDyn(N, -1);
+  While (PC >= 0) And VmOn And (VmErr = '') Do VmRun(1000000);
+  Dec(GcBlock);
+  PTryFloor := SFloor;
+  If (VmErr = '') And (SP > SSP) And Not PendOn Then R := Stk[SP];
+  SP := SSP;
+  PC := SPc;
+  PhpCallValue := (VmErr = '') And VmOn And Not PendOn;
+End;
+
+{ lancer une exception (X) : retour au dernier try, ou erreur fatale }
+Procedure PThrow(Var X0 : TCell);
+Var X, M, C, Pv : TCell; Id : LongInt;
+Begin
+  X := X0;
+  If Not PIsExc(X) Then
+  Begin
+    { ancien usage : throw "message" }
+    PStrCell(X, M);
+    MkInt(0, C); MkNil(Pv);
+    Id := PExcNew('Exception', M, C, Pv);
+    MkObj(Id, X);
+  End;
+  If NPTry > PTryFloor Then
+  Begin
+    Dec(NPTry);
+    SP := PTrySP[NPTry]; FP := PTryFP[NPTry]; FsTop := PTryTop[NPTry]; PC := PTryPC[NPTry];
+    Push(X);
+    Exit;
+  End;
+  If (PTryFloor > 0) And (NPTry > 0) Then
+  Begin
+    { dans un rappel (usort, preg_replace_callback...) : l'exception sort
+      de la fonction predefinie, puis repart de l'appelant }
+    PendExc := X; PendOn := True;
+    PC := -1;
+    Exit;
+  End;
+  PExcField(X.I, 'message', M);
+  VmFail('exception non attrap'#130'e : ' + PExcClass(X.I) + ' : ' + CellPStr(M));
+End;
+
 Procedure PhpOp(Sub, A : LongInt);
 Var X, Y, Z, R : TCell; K, Id, Rs, I : LongInt;
 Begin
@@ -19251,7 +19837,14 @@ Begin
       Begin
         PNumCell(Stk[SP - 1], X); PNumCell(Stk[SP], Y);
         Dec(SP);
-        If Sub = psBitAnd Then MkInt(CellInt(X) And CellInt(Y), Stk[SP])
+        If (X.T <> vtInt) Or (Y.T <> vtInt) Then
+        Begin
+          { au-dela de 32 bits : 64 bits comme PHP }
+          If Sub = psBitAnd Then PI64Op(opAnd, X, Y, Stk[SP])
+          Else If Sub = psBitOr Then PI64Op(opOr, X, Y, Stk[SP])
+          Else PI64Op(opXor, X, Y, Stk[SP]);
+        End
+        Else If Sub = psBitAnd Then MkInt(CellInt(X) And CellInt(Y), Stk[SP])
         Else If Sub = psBitOr Then MkInt(CellInt(X) Or CellInt(Y), Stk[SP])
         Else MkInt(CellInt(X) Xor CellInt(Y), Stk[SP]);
       End;
@@ -19306,6 +19899,8 @@ Begin
           If (Rs >= 0) And (I < Rss[Rs].NRow) Then K := I;
         End;
         MkInt(K, Stk[SP]);
+        { position d'un tableau de PHP : renumerotee par le ramasse-miettes }
+        If PhpStyle And (K >= 0) And PIsArr(X) Then Stk[SP].L := $5EAC;
       End;
     psEachKey, psEachVal :
       Begin
@@ -19361,7 +19956,9 @@ Begin
               PNumCell(X, Y);
               If Y.T = vtReal Then
               Begin
-                If (Y.R > 2147483647.0) Or (Y.R < -2147483648.0) Then MkInt(0, Y) Else MkInt(Trunc(Y.R), Y);
+                { (int) : partie entiere sur 64 bits (au-dela de 32 bits : un reel) }
+                If (Y.R > 2147483647.0) Or (Y.R < -2147483648.0) Then PMkI64(PDblToI64(Y.R), Y)
+                Else MkInt(Trunc(Y.R), Y);
               End;
               Stk[SP] := Y;
             End;
@@ -19385,15 +19982,78 @@ Begin
       End;
     psThrow :
       Begin
-        PStrCell(Stk[SP], X);
+        X := Stk[SP];
         Dec(SP);
-        VmFail('exception non attrap'#130'e : ' + CellPStr(X));
+        PThrow(X);
+      End;
+    psTry :
+      If NPTry >= MaxPTry Then VmFail('trop de try imbriqu'#130's')
+      Else
+      Begin
+        PTryPC[NPTry] := A; PTrySP[NPTry] := SP; PTryFP[NPTry] := FP; PTryTop[NPTry] := FsTop;
+        Inc(NPTry);
+      End;
+    psTryEnd : If NPTry > PTryFloor Then Dec(NPTry);
+    psTryPop :
+      Begin
+        NPTry := NPTry - A;
+        If NPTry < PTryFloor Then NPTry := PTryFloor;
+      End;
+    psCatchIs :
+      Begin
+        Y := Stk[SP]; X := Stk[SP - 1];
+        Dec(SP);
+        MkBool(PInstanceOf(X, CellPStr(Y)), Stk[SP]);
+      End;
+    psRethrow :
+      Begin
+        X := Stk[SP];
+        Dec(SP);
+        If X.T <> vtNil Then PThrow(X);
+      End;
+    psClosure :
+      Begin
+        K := CellInt(Stk[SP]);
+        X := Stk[SP - 1];
+        Dec(SP);
+        If PIsArr(X) Then I := X.I Else I := -1;
+        Id := ObjNew(okPClo, A, I);
+        MkInt(K, ObjS[Id]);
+        MkObj(Id, Stk[SP]);
+      End;
+    psCallDyn : PCallDyn(A, PC);
+    psCapLoad :
+      Begin
+        X := Mem^[FP + 3];
+        MkNil(Mem^[FP + 3]);
+        If PIsClo(X) And (ObjB[X.I] >= 0) Then
+        Begin
+          Id := ObjB[X.I];
+          K := PArrNext(Id, 0);
+          While K >= 0 Do
+          Begin
+            Y := DVal^[K];
+            If PIsArr(Y) Then MkObj(PArrCopy(Y.I), Y);
+            I := CellInt(DKey^[K]);
+            Mem^[FP + I] := Y;
+            K := PArrNext(Id, K + 1);
+          End;
+        End;
+      End;
+    psIsAbsent : MkBool((Stk[SP].T = vtNil) And (Stk[SP].L = 1), Stk[SP]);
+    psIterInc :
+      Begin
+        { position suivante d'un foreach (la marque du ramasse-miettes gardee) }
+        A := Stk[SP].L;
+        MkInt(CellInt(Stk[SP]) + 1, Stk[SP]);
+        If A = $5EAC Then Stk[SP].L := A;
       End;
     psExitMsg :
       Begin
         X := Stk[SP];
         Dec(SP);
-        If IsStrCell(X) Then OutCell(X, -1, -1);
+        If IsStrCell(X) Then OutCell(X, -1, -1)
+        Else If X.T = vtInt Then VmExitCode := X.I;      { exit(n) : code de sortie (demande 334) }
       End;
   Else
     VmFail('PHP : op'#130'ration ' + IStr(Sub) + ' inconnue');
@@ -19561,6 +20221,19 @@ Begin
           If IsSet Then PArrSet(Id, A0, V) Else PArrGet(Id, A0, R);
       Else
         VmFail('tableau : ->' + MemberNames[M] + ' impossible (classes non prises en charge)');
+      End;
+    okPExc :
+      Case M Of
+        mGetMessage : PExcField(Id, 'message', R);
+        mGetCode : PExcField(Id, 'code', R);
+        mGetLine : PExcField(Id, 'line', R);
+        mGetFile : PExcField(Id, 'file', R);
+        mGetPrevious : PExcField(Id, 'previous', R);
+        mGetTrace : MkObj(PArrNew, R);
+        mGetTraceStr : MkStr('#0 {main}', R);
+        mToString : MkStr(PExcText(Id), R);
+      Else
+        VmFail(PExcClass(Id) + ' : ->' + MemberNames[M] + ' inconnu');
       End;
     okDbConn :
       Begin
@@ -19853,9 +20526,10 @@ End;
 { ==================================================================== }
 
 Var
-  PFhH, PFhMode, PFhPos : Array[0..15] Of LongInt;     { fopen }
-  PFhBuf : Array[0..15] Of TBuf;
-  PFhUsed : Array[0..15] Of Boolean;
+  PFhH, PFhMode, PFhPos : Array[0..18] Of LongInt;     { fopen (16..18 : STDIN, STDOUT, STDERR) }
+  PFhBuf : Array[0..18] Of TBuf;
+  PFhUsed : Array[0..18] Of Boolean;
+  PStdinDone : Boolean;
   PMd5Out : TBlk;
   PShaOut : TB20;
 
@@ -20358,9 +21032,11 @@ End;
 Var
   SortFlags : LongInt;
   SortByKey, SortRev : Boolean;
+  SortCb : TCell;               { usort, uasort, uksort : fonction de comparaison }
+  SortCbOn : Boolean;
 
 Function SortCmp(A, B : LongInt) : LongInt;
-Var X, Y, Sx, Sy : TCell; R : LongInt;
+Var X, Y, Sx, Sy : TCell; R : LongInt; Ar : Array[0..1] Of TCell; D : Double;
 Begin
   If SortByKey Then
   Begin
@@ -20369,6 +21045,18 @@ Begin
   Else
   Begin
     X := DVal^[A]; Y := DVal^[B];
+  End;
+  If SortCbOn Then
+  Begin
+    Ar[0] := X; Ar[1] := Y;
+    R := 0;
+    If PhpCallValue(SortCb, 2, Ar, Sx) Then
+    Begin
+      D := PReal(Sx);
+      If D < 0 Then R := -1 Else If D > 0 Then R := 1;
+    End;
+    SortCmp := R;
+    Exit;
   End;
   If (SortFlags And 2) <> 0 Then
   Begin
@@ -20586,7 +21274,8 @@ Begin
               S := Copy(S, 1, J - 1) + Cv + S[J + 1] + Ds;
             End;
           End
-          Else If (Cv = 'g') Or (Cv = 'G') Then S := PhpRealStr(D)
+          Else If Cv = 'g' Then S := PhpGStr(D, Pr, 'e')
+          Else If Cv = 'G' Then S := PhpGStr(D, Pr, 'E')
           Else Str(D:0:Pr, S);
           If Plus And (D >= 0) Then S := '+' + S;
         End;
@@ -20635,13 +21324,73 @@ Begin
   If Prec >= 0 Then PRound := Y / M Else PRound := Y * M;
 End;
 
+{ ecriture decimale exacte d'un reel entier positif >= 2^53 (demande 334 :
+  number_format(9.9999999998E+21) donne 9999999999800000905216 comme PHP) :
+  X = M * 2^E, M < 2^53, puis E doublements d'un nombre en chiffres }
+Function PExactInt(X : Double) : String;
+Var Dg : Array[0..330] Of Byte; N, K, E, C, V : LongInt; Q, Rm, Lim : Double; S : String;
+Begin
+  E := 0; Lim := 9007199254740992.0;
+  While X >= Lim Do
+  Begin
+    X := X / 2;
+    Inc(E);
+  End;
+  X := Int(X);
+  N := 0;
+  Repeat
+    Q := Int(X / 10);
+    Rm := X - Q * 10;
+    If Rm < 0 Then
+    Begin
+      Q := Q - 1; Rm := Rm + 10;
+    End;
+    If Rm >= 10 Then
+    Begin
+      Q := Q + 1; Rm := Rm - 10;
+    End;
+    Dg[N] := Trunc(Rm);
+    Inc(N);
+    X := Q;
+  Until (X < 1) Or (N > 320);
+  For K := 1 To E Do
+  Begin
+    C := 0;
+    For V := 0 To N - 1 Do
+    Begin
+      C := Dg[V] * 2 + C;
+      Dg[V] := C Mod 10;
+      C := C Div 10;
+    End;
+    If (C > 0) And (N < 330) Then
+    Begin
+      Dg[N] := C;
+      Inc(N);
+    End;
+  End;
+  S := '';
+  For K := N - 1 DownTo 0 Do
+    If Length(S) < 255 Then S := S + Chr(48 + Dg[K]);
+  PExactInt := S;
+End;
+
 Function PNumFmt(X : Double; Dec : LongInt; Dp, Ts : String) : String;
 Var S, I, F : String; K, N : LongInt; Neg : Boolean;
 Begin
   X := PRound(X, Dec);
   Neg := X < 0;
   If Neg Then X := -X;
-  Str(X:0:Dec, S);
+  If (X >= 9007199254740992.0) And (X < 1.0E200) And (Dec >= 0) And (Dec < 100) Then
+  Begin
+    { grand entier : tous ses chiffres exacts }
+    S := PExactInt(X);
+    If Dec > 0 Then
+    Begin
+      S := S + '.';
+      For K := 1 To Dec Do S := S + '0';
+    End;
+  End
+  Else Str(X:0:Dec, S);
   K := Pos('.', S);
   If K > 0 Then
   Begin
@@ -20860,6 +21609,13 @@ Var Dir : String; K : LongInt;
 Begin
   {$IFDEF OS2PC}
   For K := 1 To Length(S) Do If S[K] = '/' Then S[K] := '\';
+  { ligne de commande (WEBSRV /PSP) : chemin relatif au dossier courant,
+    comme PHP CLI (demande 334) }
+  If PhpCli Then
+  Begin
+    PPath := S;
+    Exit;
+  End;
   If (Length(S) >= 2) And (S[2] = ':') Then
   Begin
     PPath := S;
@@ -20874,7 +21630,7 @@ Begin
   While (Length(Dir) > 0) And (Dir[Length(Dir)] <> '\') Do Delete(Dir, Length(Dir), 1);
   PPath := Dir + S;
   {$ELSE}
-  If (S <> '') And (S[1] = '/') Then
+  If ((S <> '') And (S[1] = '/')) Or PhpCli Then
   Begin
     PPath := S;
     Exit;
@@ -21016,10 +21772,11 @@ End;
 
 { entree derniere (indice brut) }
 Function PArrLast(Id : LongInt) : LongInt;
-Var K : LongInt;
+Var K, Lo, Hi : LongInt;
 Begin
   PArrLast := -1;
-  For K := NDict - 1 DownTo 0 Do
+  DRange(Id, Lo, Hi);
+  For K := Hi DownTo Lo Do
     If DObj^[K] = Id Then
     Begin
       PArrLast := K;
@@ -21045,9 +21802,3826 @@ Begin
   End;
 End;
 
+{ ==================================================================== }
+{ Demande 334 : expressions regulieres de PHP (preg_*)                  }
+{ Moteur de type PCRE ecrit ici, sans bibliotheque : le motif (avec ses }
+{ delimiteurs / # ~ ( ( [ < et ses options i m s x u U D A n) est       }
+{ compile en un petit programme (tableau de LongInt) garde dans un      }
+{ cache de 16 motifs, puis execute par un automate a retour en arriere  }
+{ dont la pile est dans le tas (aucune recursion pour .* sur une longue }
+{ chaine). Pris en charge : litteraux, . [classes] [^...] [a-z]         }
+{ [[:alpha:]], \d \w \s \h \v \R \N et leurs contraires, \b \B \A \z \Z }
+{ \G ^ $, quantificateurs * + ? (n) (n,) (n,m), paresseux (?) et        }
+{ possessifs (+), groupes capturants, nommes (?<nom>) (?P<nom>) ('nom'),}
+{ non capturants (?:), atomiques (?>), options (?i) (?i-s:...),         }
+{ assertions (?=) (?!) (?<=) (?<!), references arriere \1 \g(1) \k<nom> }
+{ (?P=nom), \Q...\E, \x(...) \xhh \0 \ooo \cX \e, \p(L) \p(Lu) \p(N)... }
+{ (approchees), (*FAIL). Option u : . et les classes lisent un caractere}
+{ UTF-8 entier ; les positions rendues restent des octets, comme PHP.   }
+{ Limite : 1 000 000 retours en arriere par recherche                   }
+{ (preg_last_error() = PREG_BACKTRACK_LIMIT_ERROR).                     }
+{ ==================================================================== }
+
+Const
+  MaxRxGrp = 99;              { groupes capturants }
+  MaxRxReg = 64;              { registres de progression (boucles qui peuvent etre vides) }
+  MaxRxCache = 16;            { motifs compiles gardes }
+  MaxRxName = 32;             { groupes nommes d'un motif }
+  RxMaxCode = 1000000;        { taille d'un motif compile (mots) }
+  RxStepMax = 1000000;        { retours en arriere d'une recherche (pcre.backtrack_limit) }
+  rxChar = 1; rxCharI = 2; rxAny = 3; rxAnyNL = 4; rxClass = 5; rxBol = 6; rxBolM = 7; rxEolM = 8;
+  rxStrBeg = 9; rxStrEnd = 10; rxStrEndNL = 11; rxGAnch = 12; rxWordB = 13; rxNWordB = 14;
+  rxSplit = 15; rxJmp = 16; rxSave = 17; rxBackref = 18; rxLook = 19; rxMark = 20; rxProg = 21;
+  rxMatch = 22; rxFail = 23;
+  rxCall = 24;                     { (?1) (?R) (?&nom) : [op, groupe, adresse] }
+  rxCond = 25;                     { (?(1)oui|non) : [op, groupe, saut si non] }
+  MaxRxCall = 64;                  { appels imbriques de sous-motifs }
+  MaxRxSnap = 65536;               { captures sauvees aux appels }
+
+Type
+  TRxProg = Record
+    Used : Boolean;
+    Key : TBuf;               { motif complet (delimiteurs et options) }
+    Code : PLongs;
+    N, Cap : LongInt;
+    NGrp, NReg : LongInt;
+    Anch, Utf : Boolean;      { ancre au debut ; option u }
+    First : LongInt;          { premier octet obligatoire (-1 : aucun) }
+    NName : LongInt;
+    NmGrp : Array[0..MaxRxName - 1] Of LongInt;
+    NmStr : Array[0..MaxRxName - 1] Of String[32];
+    Stamp, Lock : LongInt;
+  End;
+  TRxCls = Record
+    Bm : Array[0..7] Of LongInt;            { octets 0..255 (0..127 en UTF-8) }
+    NR : LongInt;
+    Lo, Hi : Array[0..63] Of LongInt;       { intervalles de points de code (UTF-8) }
+  End;
+
+Var
+  RxCache : Array[0..MaxRxCache - 1] Of TRxProg;
+  RxClock : LongInt;
+  { compilation }
+  RcP : PBytes;
+  RcI, RcEnd : LongInt;
+  RcCode : PLongs;
+  RcN, RcCap : LongInt;
+  RcCi, RcMl, RcDot, RcExt, RcUng, RcUtf, RcDol, RcNoCap, RcInQ : Boolean;
+  RcGrp, RcReg : LongInt;
+  RcBReset : Boolean;              { (?| : remise a zero des numeros de groupes }
+  RcCallNm : Array[0..15] Of String[32];   { (?&nom) a resoudre a la fin }
+  RcNCallNm : LongInt;
+  RcErr : String;
+  RcNName : LongInt;
+  RcNmGrp : Array[0..MaxRxName - 1] Of LongInt;
+  RcNmStr : Array[0..MaxRxName - 1] Of String[32];
+  { execution }
+  RxS : PBytes;
+  RxLen : LongInt;
+  RxSlot : Array[0..2 * MaxRxGrp + 1] Of LongInt;
+  RxReg : Array[0..MaxRxReg - 1] Of LongInt;
+  RxStartAt, RxNoEmpty, RxSteps, RxLastErr : LongInt;
+  RxBk : PLongs;
+  RxBkN, RxBkCap : LongInt;
+  RxSubj : TBuf;
+  RxErrMsg : String;
+
+{ --- compilation --- }
+
+Procedure RcEmit(V : LongInt);
+Var Q : PLongs; N : LongInt;
+Begin
+  If RcN >= RcCap Then
+  Begin
+    N := RcCap * 2;
+    If N < 256 Then N := 256;
+    GetMem(Q, N * 4);
+    If RcN > 0 Then Move(RcCode^[0], Q^[0], RcN * 4);
+    If RcCode <> Nil Then FreeMem(RcCode, RcCap * 4);
+    RcCode := Q; RcCap := N;
+  End;
+  RcCode^[RcN] := V;
+  Inc(RcN);
+End;
+
+{ retirer le code emis depuis S (rendu dans Bk : RcFree apres usage) }
+Function RcCut(S : LongInt; Var Bk : PLongs) : LongInt;
+Var N : LongInt;
+Begin
+  N := RcN - S;
+  Bk := Nil;
+  If N > 0 Then
+  Begin
+    GetMem(Bk, N * 4);
+    Move(RcCode^[S], Bk^[0], N * 4);
+  End;
+  RcN := S;
+  RcCut := N;
+End;
+
+Procedure RcPut(Bk : PLongs; N : LongInt);
+Var K : LongInt;
+Begin
+  For K := 0 To N - 1 Do RcEmit(Bk^[K]);
+End;
+
+Procedure RcFree(Bk : PLongs; N : LongInt);
+Begin
+  If (Bk <> Nil) And (N > 0) Then FreeMem(Bk, N * 4);
+End;
+
+Function RcCh(I : LongInt) : LongInt;
+Begin
+  If (I >= 0) And (I < RcEnd) Then RcCh := RcP^[I] Else RcCh := -1;
+End;
+
+Function RcLenAdd(A, B : LongInt) : LongInt;
+Begin
+  If (A < 0) Or (B < 0) Or (A + B > 65535) Then RcLenAdd := -1 Else RcLenAdd := A + B;
+End;
+
+{ option x : espaces et commentaires # ignores }
+Procedure RcSkipX;
+Begin
+  If Not RcExt Or RcInQ Then Exit;
+  While RcI < RcEnd Do
+  Begin
+    If RcP^[RcI] In [9, 10, 11, 12, 13, 32] Then Inc(RcI)
+    Else If RcP^[RcI] = 35 Then
+    Begin
+      While (RcI < RcEnd) And (RcP^[RcI] <> 10) Do Inc(RcI);
+    End
+    Else Exit;
+  End;
+End;
+
+{ point de code UTF-8 en P^[I] (N octets en tout) ; L : sa longueur }
+Function RxU8(P : PBytes; I, N : LongInt; Var L : LongInt) : LongInt;
+Var C, V, K, Need : LongInt;
+Begin
+  C := P^[I];
+  L := 1;
+  RxU8 := C;
+  If C < $C0 Then Exit;
+  If C >= $F0 Then
+  Begin
+    V := C And 7; Need := 3;
+  End
+  Else If C >= $E0 Then
+  Begin
+    V := C And 15; Need := 2;
+  End
+  Else
+  Begin
+    V := C And 31; Need := 1;
+  End;
+  For K := 1 To Need Do
+  Begin
+    If (I + K >= N) Or ((P^[I + K] And $C0) <> $80) Then Exit;
+    V := (V Shl 6) Or (P^[I + K] And 63);
+  End;
+  L := Need + 1;
+  RxU8 := V;
+End;
+
+Function RcHexV(C : LongInt) : LongInt;
+Begin
+  If (C >= 48) And (C <= 57) Then RcHexV := C - 48
+  Else If (C >= 65) And (C <= 70) Then RcHexV := C - 55
+  Else If (C >= 97) And (C <= 102) Then RcHexV := C - 87
+  Else RcHexV := -1;
+End;
+
+{ caractere d'une sequence \n \t \xhh \x(...) \o(...) \0oo \cX... ; RcI
+  sur la lettre qui suit \ ; -1 : ce n'est pas un caractere (RcI inchange) }
+Function RcEscChar : LongInt;
+Var C, V, N : LongInt;
+Begin
+  RcEscChar := -1;
+  C := RcCh(RcI);
+  Case C Of
+    110 : V := 10;
+    114 : V := 13;
+    116 : V := 9;
+    102 : V := 12;
+    101 : V := 27;
+    97 : V := 7;
+    120 :
+      Begin
+        { \xhh, \x(h...) }
+        Inc(RcI);
+        V := 0;
+        If RcCh(RcI) = 123 Then
+        Begin
+          Inc(RcI);
+          While RcHexV(RcCh(RcI)) >= 0 Do
+          Begin
+            V := V * 16 + RcHexV(RcCh(RcI));
+            If V > $10FFFF Then V := $10FFFF;
+            Inc(RcI);
+          End;
+          If RcCh(RcI) = 125 Then Inc(RcI) Else RcErr := 'accolade } manquante apr'#138's \x{';
+        End
+        Else
+        Begin
+          N := 0;
+          While (N < 2) And (RcHexV(RcCh(RcI)) >= 0) Do
+          Begin
+            V := V * 16 + RcHexV(RcCh(RcI));
+            Inc(RcI); Inc(N);
+          End;
+        End;
+        RcEscChar := V;
+        Exit;
+      End;
+    111 :
+      Begin
+        { \o(...) }
+        Inc(RcI);
+        V := 0;
+        If RcCh(RcI) = 123 Then
+        Begin
+          Inc(RcI);
+          While (RcCh(RcI) >= 48) And (RcCh(RcI) <= 55) Do
+          Begin
+            V := V * 8 + RcCh(RcI) - 48;
+            Inc(RcI);
+          End;
+          If RcCh(RcI) = 125 Then Inc(RcI);
+        End;
+        RcEscChar := V;
+        Exit;
+      End;
+    99 :
+      Begin
+        { \cX }
+        Inc(RcI);
+        V := RcCh(RcI);
+        If V < 0 Then V := 0;
+        If (V >= 97) And (V <= 122) Then V := V - 32;
+        Inc(RcI);
+        RcEscChar := V Xor 64;
+        Exit;
+      End;
+    48 :
+      Begin
+        { \0, \0o, \0oo }
+        Inc(RcI);
+        V := 0; N := 0;
+        While (N < 2) And (RcCh(RcI) >= 48) And (RcCh(RcI) <= 55) Do
+        Begin
+          V := V * 8 + RcCh(RcI) - 48;
+          Inc(RcI); Inc(N);
+        End;
+        RcEscChar := V;
+        Exit;
+      End;
+  Else
+    Exit;
+  End;
+  Inc(RcI);
+  RcEscChar := V;
+End;
+
+{ --- classes --- }
+
+Procedure ClsInit(Var C : TRxCls);
+Begin
+  FillChar(C, SizeOf(C), 0);
+End;
+
+Procedure ClsBit(Var C : TRxCls; V : LongInt);
+Var M : LongInt;
+Begin
+  M := 1;
+  M := M Shl (V And 31);
+  C.Bm[V Shr 5] := C.Bm[V Shr 5] Or M;
+End;
+
+Function ClsHas(Var C : TRxCls; V : LongInt) : Boolean;
+Begin
+  ClsHas := ((C.Bm[V Shr 5] Shr (V And 31)) And 1) <> 0;
+End;
+
+Procedure ClsAdd(Var C : TRxCls; Lo, Hi : LongInt);
+Var K, Lim : LongInt;
+Begin
+  If Hi < Lo Then Exit;
+  If RcUtf Then Lim := 127 Else Lim := 255;
+  K := Lo;
+  While (K <= Hi) And (K <= Lim) Do
+  Begin
+    ClsBit(C, K);
+    Inc(K);
+  End;
+  If Hi > Lim Then
+  Begin
+    If Lo <= Lim Then Lo := Lim + 1;
+    If C.NR < 64 Then
+    Begin
+      C.Lo[C.NR] := Lo; C.Hi[C.NR] := Hi;
+      Inc(C.NR);
+    End;
+  End;
+End;
+
+{ ajouter T a C (Neg : son contraire) }
+Procedure ClsMerge(Var C, T : TRxCls; Neg : Boolean);
+Var K, Lim : LongInt;
+Begin
+  If Neg Then
+  Begin
+    If RcUtf Then Lim := 127 Else Lim := 255;
+    For K := 0 To Lim Do
+      If Not ClsHas(T, K) Then ClsBit(C, K);
+    If RcUtf And (T.NR = 0) Then ClsAdd(C, 128, $10FFFF);
+    If RcUtf And (T.NR > 0) Then
+    Begin
+      { contraire des intervalles (tries, disjoints) }
+      Lim := 128;
+      For K := 0 To T.NR - 1 Do
+      Begin
+        If T.Lo[K] > Lim Then ClsAdd(C, Lim, T.Lo[K] - 1);
+        If T.Hi[K] + 1 > Lim Then Lim := T.Hi[K] + 1;
+      End;
+      If Lim <= $10FFFF Then ClsAdd(C, Lim, $10FFFF);
+    End;
+  End
+  Else
+  Begin
+    For K := 0 To 7 Do C.Bm[K] := C.Bm[K] Or T.Bm[K];
+    For K := 0 To T.NR - 1 Do ClsAdd(C, T.Lo[K], T.Hi[K]);
+  End;
+End;
+
+{ \d \w \s \h \v \N (L en minuscule) ; Neg : \D \W \S \H \V }
+Procedure ClsShort(Var C : TRxCls; L : LongInt; Neg : Boolean);
+Var T : TRxCls;
+Begin
+  ClsInit(T);
+  Case L Of
+    100 : ClsAdd(T, 48, 57);
+    119 :
+      Begin
+        ClsAdd(T, 48, 57); ClsAdd(T, 65, 90); ClsAdd(T, 97, 122); ClsAdd(T, 95, 95);
+      End;
+    115 :
+      Begin
+        ClsAdd(T, 9, 13); ClsAdd(T, 32, 32);
+      End;
+    104 :
+      Begin
+        ClsAdd(T, 9, 9); ClsAdd(T, 32, 32);
+        ClsAdd(T, 160, 160);
+        If RcUtf Then
+        Begin
+          ClsAdd(T, $1680, $1680); ClsAdd(T, $180E, $180E); ClsAdd(T, $2000, $200A);
+          ClsAdd(T, $202F, $202F); ClsAdd(T, $205F, $205F); ClsAdd(T, $3000, $3000);
+        End;
+      End;
+    118 :
+      Begin
+        ClsAdd(T, 10, 13);
+        ClsAdd(T, 133, 133);
+        If RcUtf Then ClsAdd(T, $2028, $2029);
+      End;
+    110 :
+      Begin
+        { \N : tout sauf la fin de ligne }
+        ClsAdd(T, 10, 10);
+        Neg := Not Neg;
+      End;
+  End;
+  ClsMerge(C, T, Neg);
+End;
+
+{ [:nom:] ; False : nom inconnu }
+Function ClsPosix(Var C : TRxCls; Nm : String; Neg : Boolean) : Boolean;
+Var T : TRxCls;
+Begin
+  ClsPosix := True;
+  ClsInit(T);
+  If Nm = 'alnum' Then
+  Begin
+    ClsAdd(T, 48, 57); ClsAdd(T, 65, 90); ClsAdd(T, 97, 122);
+  End
+  Else If Nm = 'alpha' Then
+  Begin
+    ClsAdd(T, 65, 90); ClsAdd(T, 97, 122);
+  End
+  Else If Nm = 'ascii' Then ClsAdd(T, 0, 127)
+  Else If Nm = 'blank' Then
+  Begin
+    ClsAdd(T, 9, 9); ClsAdd(T, 32, 32);
+  End
+  Else If Nm = 'cntrl' Then
+  Begin
+    ClsAdd(T, 0, 31); ClsAdd(T, 127, 127);
+  End
+  Else If Nm = 'digit' Then ClsAdd(T, 48, 57)
+  Else If Nm = 'graph' Then ClsAdd(T, 33, 126)
+  Else If Nm = 'lower' Then ClsAdd(T, 97, 122)
+  Else If Nm = 'print' Then ClsAdd(T, 32, 126)
+  Else If Nm = 'punct' Then
+  Begin
+    ClsAdd(T, 33, 47); ClsAdd(T, 58, 64); ClsAdd(T, 91, 96); ClsAdd(T, 123, 126);
+  End
+  Else If Nm = 'space' Then
+  Begin
+    ClsAdd(T, 9, 13); ClsAdd(T, 32, 32);
+  End
+  Else If Nm = 'upper' Then ClsAdd(T, 65, 90)
+  Else If Nm = 'word' Then
+  Begin
+    ClsAdd(T, 48, 57); ClsAdd(T, 65, 90); ClsAdd(T, 97, 122); ClsAdd(T, 95, 95);
+  End
+  Else If Nm = 'xdigit' Then
+  Begin
+    ClsAdd(T, 48, 57); ClsAdd(T, 65, 70); ClsAdd(T, 97, 102);
+  End
+  Else
+  Begin
+    ClsPosix := False;
+    Exit;
+  End;
+  ClsMerge(C, T, Neg);
+End;
+
+{ \p(...) et \P(...) : proprietes Unicode (approchees : lettres et
+  chiffres ASCII, lettres latines, grecques, cyrilliques et CJC) ; RcI
+  apres la lettre p }
+Procedure ClsProp(Var C : TRxCls; Neg : Boolean);
+Var Nm : String; T : TRxCls; Ch : LongInt;
+Begin
+  Nm := '';
+  Ch := RcCh(RcI);
+  If Ch = 123 Then
+  Begin
+    Inc(RcI);
+    While (RcCh(RcI) >= 0) And (RcCh(RcI) <> 125) Do
+    Begin
+      If Length(Nm) < 40 Then Nm := Nm + Chr(RcCh(RcI));
+      Inc(RcI);
+    End;
+    If RcCh(RcI) = 125 Then Inc(RcI) Else RcErr := 'accolade } manquante apr'#138's \p{';
+  End
+  Else If Ch >= 0 Then
+  Begin
+    Nm := Chr(Ch);
+    Inc(RcI);
+  End;
+  If (Nm <> '') And (Nm[1] = '^') Then
+  Begin
+    Neg := Not Neg;
+    Delete(Nm, 1, 1);
+  End;
+  If (Nm <> '') And (Nm[Length(Nm)] = '&') Then Delete(Nm, Length(Nm), 1);
+  ClsInit(T);
+  If (Nm = 'L') Or (Nm = 'Lo') Or (Nm = 'Lm') Or (Nm = 'Latin') Or (Nm = 'Xan') Or (Nm = 'Xwd') Or (Nm = 'Alpha') Then
+  Begin
+    ClsAdd(T, 65, 90); ClsAdd(T, 97, 122);
+    If RcUtf Or Not RcUtf Then
+    Begin
+      ClsAdd(T, $AA, $AA); ClsAdd(T, $B5, $B5); ClsAdd(T, $BA, $BA); ClsAdd(T, $C0, $D6); ClsAdd(T, $D8, $F6);
+      ClsAdd(T, $F8, $FF);
+    End;
+    If RcUtf Then
+    Begin
+      ClsAdd(T, $100, $24F); ClsAdd(T, $370, $3FF); ClsAdd(T, $400, $52F); ClsAdd(T, $1E00, $1FFF);
+      ClsAdd(T, $3040, $30FF); ClsAdd(T, $4E00, $9FFF); ClsAdd(T, $AC00, $D7A3);
+    End;
+    If (Nm = 'Xan') Or (Nm = 'Xwd') Then ClsAdd(T, 48, 57);
+    If Nm = 'Xwd' Then ClsAdd(T, 95, 95);
+  End
+  Else If Nm = 'Lu' Then
+  Begin
+    ClsAdd(T, 65, 90); ClsAdd(T, $C0, $D6); ClsAdd(T, $D8, $DE);
+  End
+  Else If Nm = 'Ll' Then
+  Begin
+    ClsAdd(T, 97, 122); ClsAdd(T, $DF, $F6); ClsAdd(T, $F8, $FF);
+  End
+  Else If (Nm = 'N') Or (Nm = 'Nd') Then ClsAdd(T, 48, 57)
+  Else If (Nm = 'P') Or (Nm = 'Po') Or (Nm = 'Ps') Or (Nm = 'Pe') Or (Nm = 'Pd') Then
+  Begin
+    ClsAdd(T, 33, 35); ClsAdd(T, 37, 42); ClsAdd(T, 44, 47); ClsAdd(T, 58, 59); ClsAdd(T, 63, 64);
+    ClsAdd(T, 91, 93); ClsAdd(T, 95, 95); ClsAdd(T, 123, 123); ClsAdd(T, 125, 125);
+  End
+  Else If (Nm = 'S') Or (Nm = 'Sm') Or (Nm = 'Sc') Then
+  Begin
+    ClsAdd(T, 36, 36); ClsAdd(T, 43, 43); ClsAdd(T, 60, 62); ClsAdd(T, 94, 94); ClsAdd(T, 96, 96);
+    ClsAdd(T, 124, 124); ClsAdd(T, 126, 126);
+  End
+  Else If (Nm = 'Z') Or (Nm = 'Zs') Or (Nm = 'Xsp') Or (Nm = 'Xps') Then
+  Begin
+    ClsAdd(T, 32, 32);
+    If Nm <> 'Zs' Then ClsAdd(T, 9, 13);
+    If Nm = 'Zs' Then ClsAdd(T, 160, 160);
+  End
+  Else If (Nm = 'Any') Or (Nm = 'L&') Then ClsAdd(T, 0, $10FFFF)
+  Else If (Nm = 'Cc') Or (Nm = 'C') Then
+  Begin
+    ClsAdd(T, 0, 31); ClsAdd(T, 127, 127);
+  End
+  Else
+  Begin
+    RcErr := 'propri'#130't'#130' Unicode inconnue : ' + Nm;
+    Exit;
+  End;
+  ClsMerge(C, T, Neg);
+End;
+
+Procedure ClsFold(Var C : TRxCls);
+Var K : LongInt;
+Begin
+  For K := 65 To 90 Do
+    If ClsHas(C, K) Or ClsHas(C, K + 32) Then
+    Begin
+      ClsBit(C, K); ClsBit(C, K + 32);
+    End;
+End;
+
+Procedure ClsEmit(Var C : TRxCls; Neg : Boolean);
+Var K : LongInt;
+Begin
+  RcEmit(rxClass);
+  RcEmit(12 + 2 * C.NR);      { taille : code, taille, contraire, 8 mots, nombre d'intervalles, intervalles }
+  RcEmit(Ord(Neg));
+  For K := 0 To 7 Do RcEmit(C.Bm[K]);
+  RcEmit(C.NR);
+  For K := 0 To C.NR - 1 Do
+  Begin
+    RcEmit(C.Lo[K]); RcEmit(C.Hi[K]);
+  End;
+End;
+
+{ [...] ; RcI sur [ }
+Procedure RcClass;
+Var C : TRxCls; Neg, First : Boolean; Lo, Hi, Ch, K, Sh, J : LongInt; Nm : String;
+
+  { un element : 0 point de code (Cp), 1 classe abregee (Sh), 2 deja ajoute }
+  Function Item(Var Cp, Sh : LongInt) : LongInt;
+  Var Ch, L, V : LongInt;
+  Begin
+    Item := 0;
+    Cp := 0;
+    Ch := RcCh(RcI);
+    If Ch = 92 Then
+    Begin
+      Inc(RcI);
+      Ch := RcCh(RcI);
+      If Ch < 0 Then
+      Begin
+        RcErr := '\ '#133' la fin du motif';
+        Exit;
+      End;
+      If Chr(Ch) In ['d', 'D', 'w', 'W', 's', 'S', 'h', 'H', 'v', 'V'] Then
+      Begin
+        Sh := Ch;
+        Inc(RcI);
+        Item := 1;
+        Exit;
+      End;
+      If (Ch = 112) Or (Ch = 80) Then
+      Begin
+        Inc(RcI);
+        ClsProp(C, Ch = 80);
+        Item := 2;
+        Exit;
+      End;
+      If Ch = 98 Then
+      Begin
+        Cp := 8;
+        Inc(RcI);
+        Exit;
+      End;
+      If (Ch >= 49) And (Ch <= 55) Then
+      Begin
+        V := 0; L := 0;
+        While (L < 3) And (RcCh(RcI) >= 48) And (RcCh(RcI) <= 55) Do
+        Begin
+          V := V * 8 + RcCh(RcI) - 48;
+          Inc(RcI); Inc(L);
+        End;
+        Cp := V;
+        Exit;
+      End;
+      V := RcEscChar;
+      If V >= 0 Then
+      Begin
+        Cp := V;
+        Exit;
+      End;
+      If RcUtf And (Ch >= $C0) Then
+      Begin
+        Cp := RxU8(RcP, RcI, RcEnd, L);
+        RcI := RcI + L;
+        Exit;
+      End;
+      Cp := Ch;
+      Inc(RcI);
+      Exit;
+    End;
+    If RcUtf And (Ch >= $C0) Then
+    Begin
+      Cp := RxU8(RcP, RcI, RcEnd, L);
+      RcI := RcI + L;
+      Exit;
+    End;
+    Cp := Ch;
+    Inc(RcI);
+  End;
+
+Begin
+  ClsInit(C);
+  Inc(RcI);
+  Neg := False;
+  If RcCh(RcI) = 94 Then
+  Begin
+    Neg := True;
+    Inc(RcI);
+  End;
+  First := True;
+  While RcErr = '' Do
+  Begin
+    Ch := RcCh(RcI);
+    If Ch < 0 Then
+    Begin
+      RcErr := 'crochet ] manquant';
+      Exit;
+    End;
+    If (Ch = 93) And Not First Then
+    Begin
+      Inc(RcI);
+      Break;
+    End;
+    First := False;
+    If (Ch = 91) And (RcCh(RcI + 1) = 58) Then
+    Begin
+      { [:nom:] [:^nom:] }
+      J := RcI + 2;
+      Nm := '';
+      While (RcCh(J) >= 97) And (RcCh(J) <= 122) Or (RcCh(J) = 94) Do
+      Begin
+        Nm := Nm + Chr(RcCh(J));
+        Inc(J);
+      End;
+      If (RcCh(J) = 58) And (RcCh(J + 1) = 93) Then
+      Begin
+        If (Nm <> '') And (Nm[1] = '^') Then
+        Begin
+          Delete(Nm, 1, 1);
+          K := Ord(ClsPosix(C, Nm, True));
+        End
+        Else K := Ord(ClsPosix(C, Nm, False));
+        If K = 0 Then
+        Begin
+          RcErr := 'classe POSIX inconnue : ' + Nm;
+          Exit;
+        End;
+        RcI := J + 2;
+        Continue;
+      End;
+    End;
+    K := Item(Lo, Sh);
+    If RcErr <> '' Then Exit;
+    If K = 1 Then
+    Begin
+      ClsShort(C, Sh Or 32, (Sh >= 65) And (Sh <= 90));
+      Continue;
+    End;
+    If K = 2 Then Continue;
+    { intervalle a-b }
+    If (RcCh(RcI) = 45) And (RcCh(RcI + 1) <> 93) And (RcCh(RcI + 1) >= 0) Then
+    Begin
+      Inc(RcI);
+      K := Item(Hi, Sh);
+      If RcErr <> '' Then Exit;
+      If K <> 0 Then
+      Begin
+        ClsAdd(C, Lo, Lo); ClsAdd(C, 45, 45);
+        If K = 1 Then ClsShort(C, Sh Or 32, (Sh >= 65) And (Sh <= 90));
+        Continue;
+      End;
+      If Hi < Lo Then
+      Begin
+        RcErr := 'intervalle invers'#130' dans une classe';
+        Exit;
+      End;
+      ClsAdd(C, Lo, Hi);
+    End
+    Else ClsAdd(C, Lo, Lo);
+  End;
+  If RcCi Then ClsFold(C);
+  ClsEmit(C, Neg);
+End;
+
+{ --- atomes et quantificateurs --- }
+
+Procedure RcAlt(Var MaxL : LongInt); Forward;
+
+Procedure RcLit(C : LongInt);
+Begin
+  If RcCi And (((C >= 65) And (C <= 90)) Or ((C >= 97) And (C <= 122))) Then
+  Begin
+    RcEmit(rxCharI);
+    RcEmit(C Or 32);
+  End
+  Else
+  Begin
+    RcEmit(rxChar);
+    RcEmit(C);
+  End;
+End;
+
+{ caractere (point de code) : un octet, ou sa forme UTF-8 (option u) }
+Procedure RcCp(V : LongInt; Var MaxL : LongInt);
+Begin
+  If Not RcUtf Or (V < 128) Then
+  Begin
+    RcLit(V And 255);
+    MaxL := 1;
+  End
+  Else If V < $800 Then
+  Begin
+    RcLit($C0 Or (V Shr 6)); RcLit($80 Or (V And 63));
+    MaxL := 2;
+  End
+  Else If V < $10000 Then
+  Begin
+    RcLit($E0 Or (V Shr 12)); RcLit($80 Or ((V Shr 6) And 63)); RcLit($80 Or (V And 63));
+    MaxL := 3;
+  End
+  Else
+  Begin
+    RcLit($F0 Or (V Shr 18)); RcLit($80 Or ((V Shr 12) And 63)); RcLit($80 Or ((V Shr 6) And 63));
+    RcLit($80 Or (V And 63));
+    MaxL := 4;
+  End;
+End;
+
+{ nom de groupe en RcI jusqu'au caractere Close }
+Function RcName(Close : LongInt) : String;
+Var S : String;
+Begin
+  S := '';
+  While (RcCh(RcI) >= 0) And (RcCh(RcI) <> Close) Do
+  Begin
+    If Length(S) < 32 Then S := S + Chr(RcCh(RcI));
+    Inc(RcI);
+  End;
+  If RcCh(RcI) = Close Then Inc(RcI) Else RcErr := 'nom de groupe non termin'#130;
+  RcName := S;
+End;
+
+Function RcNameGrp(Nm : String) : LongInt;
+Var K : LongInt;
+Begin
+  RcNameGrp := -1;
+  For K := 0 To RcNName - 1 Do
+    If RcNmStr[K] = Nm Then
+    Begin
+      RcNameGrp := RcNmGrp[K];
+      Exit;
+    End;
+  RcErr := 'groupe inconnu : ' + Nm;
+End;
+
+Procedure RcBackref(G : LongInt);
+Begin
+  If (G < 1) Or (G > MaxRxGrp) Then
+  Begin
+    RcErr := 'r'#130'f'#130'rence '#133' un groupe inexistant';
+    Exit;
+  End;
+  RcEmit(rxBackref); RcEmit(G); RcEmit(Ord(RcCi));
+End;
+
+{ sous-motif ecrit dans S (\R) }
+Procedure RcSub(S : String; Var MaxL : LongInt);
+Var SP_ : PBytes; SI, SE : LongInt; B : Array[0..63] Of Byte; K : LongInt; SX : Boolean;
+Begin
+  SP_ := RcP; SI := RcI; SE := RcEnd; SX := RcExt;
+  For K := 1 To Length(S) Do B[K - 1] := Ord(S[K]);
+  RcP := @B; RcI := 0; RcEnd := Length(S); RcExt := False;
+  RcAlt(MaxL);
+  RcP := SP_; RcI := SI; RcEnd := SE; RcExt := SX;
+End;
+
+{ \... hors classe ; False : rien a repeter }
+Function RcEscape(Var MaxL : LongInt) : Boolean;
+Var C, V, N, L : LongInt; T : TRxCls; Nm : String;
+Begin
+  RcEscape := True;
+  MaxL := 0;
+  Inc(RcI);
+  C := RcCh(RcI);
+  If C < 0 Then
+  Begin
+    RcErr := '\ '#133' la fin du motif';
+    Exit;
+  End;
+  If (Chr(C) In ['L', 'l', 'U', 'u']) Or ((C = 78) And (RcCh(RcI + 1) = 123)) Then
+  Begin
+    { comme PCRE2 : \L \l \U \u \N(nom) refuses }
+    RcErr := 'PCRE2 does not support \F, \L, \l, \N{name}, \U, or \u';
+    Exit;
+  End;
+  If Chr(C) In ['d', 'D', 'w', 'W', 's', 'S', 'h', 'H', 'v', 'V', 'N'] Then
+  Begin
+    Inc(RcI);
+    ClsInit(T);
+    ClsShort(T, C Or 32, (C >= 65) And (C <= 90));
+    ClsEmit(T, False);
+    If RcUtf Then MaxL := 4 Else MaxL := 1;
+    Exit;
+  End;
+  If (C = 112) Or (C = 80) Then
+  Begin
+    Inc(RcI);
+    ClsInit(T);
+    ClsProp(T, C = 80);
+    If RcCi Then ClsFold(T);
+    ClsEmit(T, False);
+    If RcUtf Then MaxL := 4 Else MaxL := 1;
+    Exit;
+  End;
+  Case Chr(C) Of
+    'b' : RcEmit(rxWordB);
+    'B' : RcEmit(rxNWordB);
+    'A' : RcEmit(rxStrBeg);
+    'z' : RcEmit(rxStrEnd);
+    'Z' : RcEmit(rxStrEndNL);
+    'G' : RcEmit(rxGAnch);
+    'E' :
+      Begin
+        Inc(RcI);
+        RcEscape := False;
+        Exit;
+      End;
+    'R' :
+      Begin
+        Inc(RcI);
+        RcSub('(?>\r\n|[\n\x0b\x0c\r\x85])', MaxL);
+        Exit;
+      End;
+    'X' :
+      Begin
+        Inc(RcI);
+        RcEmit(rxAnyNL);
+        If RcUtf Then MaxL := 4 Else MaxL := 1;
+        Exit;
+      End;
+    'K' :
+      Begin
+        RcErr := '\K non pris en charge';
+        Exit;
+      End;
+    '1'..'9' :
+      Begin
+        V := 0; N := 0; L := RcI;
+        While (N < 2) And (RcCh(RcI) >= 48) And (RcCh(RcI) <= 57) Do
+        Begin
+          V := V * 10 + RcCh(RcI) - 48;
+          Inc(RcI); Inc(N);
+        End;
+        If (V < 10) Or (V <= RcGrp) Then
+        Begin
+          RcBackref(V);
+          MaxL := -1;
+          Exit;
+        End;
+        { \ooo octal }
+        RcI := L;
+        V := 0; N := 0;
+        While (N < 3) And (RcCh(RcI) >= 48) And (RcCh(RcI) <= 55) Do
+        Begin
+          V := V * 8 + RcCh(RcI) - 48;
+          Inc(RcI); Inc(N);
+        End;
+        RcCp(V And 255, MaxL);
+        Exit;
+      End;
+    'g' :
+      Begin
+        Inc(RcI);
+        If RcCh(RcI) = 123 Then
+        Begin
+          Inc(RcI);
+          Nm := RcName(125);
+        End
+        Else
+        Begin
+          Nm := '';
+          If RcCh(RcI) = 45 Then
+          Begin
+            Nm := '-';
+            Inc(RcI);
+          End;
+          While (RcCh(RcI) >= 48) And (RcCh(RcI) <= 57) Do
+          Begin
+            Nm := Nm + Chr(RcCh(RcI));
+            Inc(RcI);
+          End;
+        End;
+        If (Nm <> '') And ((Nm[1] In ['0'..'9']) Or (Nm[1] = '-')) Then
+        Begin
+          Val(Nm, V, N);
+          If V < 0 Then V := RcGrp + 1 + V;
+          RcBackref(V);
+        End
+        Else RcBackref(RcNameGrp(Nm));
+        MaxL := -1;
+        Exit;
+      End;
+    'k' :
+      Begin
+        Inc(RcI);
+        C := RcCh(RcI);
+        Inc(RcI);
+        If C = 60 Then Nm := RcName(62)
+        Else If C = 39 Then Nm := RcName(39)
+        Else If C = 123 Then Nm := RcName(125)
+        Else RcErr := '\k : nom attendu';
+        If RcErr = '' Then RcBackref(RcNameGrp(Nm));
+        MaxL := -1;
+        Exit;
+      End;
+    'Q' :
+      Begin
+        Inc(RcI);
+        RcInQ := True;
+        RcEscape := False;
+        Exit;
+      End;
+  Else
+    Begin
+      V := RcEscChar;
+      If V >= 0 Then
+      Begin
+        RcCp(V, MaxL);
+        Exit;
+      End;
+      If RcUtf And (C >= $C0) Then
+      Begin
+        V := RxU8(RcP, RcI, RcEnd, L);
+        RcI := RcI + L;
+        RcCp(V, MaxL);
+        Exit;
+      End;
+      { autre caractere echappe : lui-meme }
+      Inc(RcI);
+      RcLit(C);
+      MaxL := 1;
+      Exit;
+    End;
+  End;
+  Inc(RcI);
+End;
+
+{ (...) ; RcI sur ( ; False : rien a repeter (options, commentaire) }
+{ (?(condition)oui|non) ; RcI sur la parenthese de la condition.
+  Condition : numero ou nom de groupe (capture faite ?), R (dans une
+  recursion ?), DEFINE (jamais : definitions pour (?&nom)) ou assertion
+  (?=...) (?!...) (?<=...) (?<!...) }
+Function RcGroup(Var MaxL : LongInt) : Boolean; Forward;
+Procedure RcSeq(Var MaxL : LongInt); Forward;
+
+Procedure RcCond(Var MaxL : LongInt);
+Var G, H, J, AL, S, ML1, ML2, K : LongInt; Nm : String; Ab : PLongs;
+Begin
+  MaxL := -1;
+  Inc(RcI);
+  If RcCh(RcI) = 63 Then
+  Begin
+    { assertion : compilee une fois, puis recopiee avec le sens contraire }
+    Dec(RcI);
+    S := RcN;
+    If Not RcGroup(ML1) Or (RcErr <> '') Or (RcN = S) Or (RcCode^[S] <> rxLook) Then
+    Begin
+      If RcErr = '' Then RcErr := 'assertion attendue dans (?(...)';
+      Exit;
+    End;
+    AL := RcCut(S, Ab);
+    H := RcN;
+    RcEmit(rxSplit); RcEmit(3); RcEmit(0);
+    RcPut(Ab, AL);
+    RcSeq(ML1);
+    J := RcN;
+    RcEmit(rxJmp); RcEmit(0);
+    RcCode^[H + 2] := RcN - H;
+    K := RcN;
+    RcPut(Ab, AL);
+    RcCode^[K + 1] := RcCode^[K + 1] Xor 1;      { 0 <-> 1, 2 <-> 3 }
+    RcFree(Ab, AL);
+    If RcCh(RcI) = 124 Then
+    Begin
+      Inc(RcI);
+      RcSeq(ML2);
+    End;
+    RcCode^[J + 1] := RcN - J;
+  End
+  Else
+  Begin
+    G := 0;
+    If (RcCh(RcI) >= 48) And (RcCh(RcI) <= 57) Then
+    Begin
+      While (RcCh(RcI) >= 48) And (RcCh(RcI) <= 57) Do
+      Begin
+        G := G * 10 + RcCh(RcI) - 48;
+        Inc(RcI);
+      End;
+      If RcCh(RcI) <> 41 Then RcErr := 'parenth'#138'se ) manquante' Else Inc(RcI);
+    End
+    Else If RcCh(RcI) = 60 Then
+    Begin
+      Inc(RcI);
+      Nm := RcName(62);
+      If RcCh(RcI) <> 41 Then RcErr := 'parenth'#138'se ) manquante' Else Inc(RcI);
+      If RcErr = '' Then G := RcNameGrp(Nm);
+    End
+    Else If RcCh(RcI) = 39 Then
+    Begin
+      Inc(RcI);
+      Nm := RcName(39);
+      If RcCh(RcI) <> 41 Then RcErr := 'parenth'#138'se ) manquante' Else Inc(RcI);
+      If RcErr = '' Then G := RcNameGrp(Nm);
+    End
+    Else
+    Begin
+      Nm := RcName(41);
+      If (Nm = 'R') Or ((Length(Nm) > 1) And (Nm[1] = 'R') And ((Nm[2] = '&') Or (Nm[2] In ['0'..'9']))) Then
+        G := -1
+      Else If Nm = 'DEFINE' Then G := -2
+      Else If RcErr = '' Then G := RcNameGrp(Nm);
+    End;
+    If RcErr <> '' Then Exit;
+    H := RcN;
+    RcEmit(rxCond); RcEmit(G); RcEmit(0);
+    RcSeq(ML1);
+    J := RcN;
+    RcEmit(rxJmp); RcEmit(0);
+    RcCode^[H + 2] := RcN - H;
+    If RcCh(RcI) = 124 Then
+    Begin
+      Inc(RcI);
+      RcSeq(ML2);
+    End;
+    RcCode^[J + 1] := RcN - J;
+  End;
+  If RcErr <> '' Then Exit;
+  If RcCh(RcI) = 124 Then
+  Begin
+    RcErr := 'conditional subpattern contains more than two branches';
+    Exit;
+  End;
+  If RcCh(RcI) <> 41 Then
+  Begin
+    RcErr := 'parenth'#138'se ) manquante';
+    Exit;
+  End;
+  Inc(RcI);
+End;
+
+{ (?R) (?n) (?+n) (?-n) (?&nom) (?P>nom) : appel d'un sous-motif ; G < 0 :
+  nom a resoudre a la fin (RcCallNm) }
+Procedure RcCall(G : LongInt);
+Begin
+  RcEmit(rxCall); RcEmit(G); RcEmit(0);
+End;
+
+Function RcGroup(Var MaxL : LongInt) : Boolean;
+Var SCi, SMl, SDot, SExt, SUng, SNoCap, Ok, Neg, Keep : Boolean; C, Kind, G, Hdr, S, ML : LongInt; Nm : String;
+Begin
+  RcGroup := True;
+  MaxL := 0;
+  SCi := RcCi; SMl := RcMl; SDot := RcDot; SExt := RcExt; SUng := RcUng; SNoCap := RcNoCap;
+  Inc(RcI);
+  Kind := -1;               { -1 capturant, 0 non capturant, 1..5 regard / atomique }
+  Nm := '';
+  C := RcCh(RcI);
+  If C = 42 Then
+  Begin
+    { (*VERBE) }
+    Inc(RcI);
+    Nm := RcName(41);
+    If (Nm = 'FAIL') Or (Nm = 'F') Then RcEmit(rxFail)
+    Else If (Nm = 'UTF8') Or (Nm = 'UTF') Then
+    Begin
+      RcUtf := True;
+      RcGroup := False;
+    End
+    Else RcGroup := False;
+    Exit;
+  End;
+  If C = 63 Then
+  Begin
+    Inc(RcI);
+    C := RcCh(RcI);
+    Case C Of
+      40 :
+        Begin
+          { (?(condition)oui|non) }
+          RcCond(MaxL);
+          Exit;
+        End;
+      35 :
+        Begin
+          { (?# commentaire) }
+          While (RcCh(RcI) >= 0) And (RcCh(RcI) <> 41) Do Inc(RcI);
+          Inc(RcI);
+          RcGroup := False;
+          Exit;
+        End;
+      58, 124 :
+        Begin
+          Kind := 0;
+          { (?| ... ) : chaque alternative reprend la meme numerotation }
+          RcBReset := C = 124;
+          Inc(RcI);
+        End;
+      62 :
+        Begin
+          Kind := 5;
+          Inc(RcI);
+        End;
+      61 :
+        Begin
+          Kind := 1;
+          Inc(RcI);
+        End;
+      33 :
+        Begin
+          Kind := 2;
+          Inc(RcI);
+        End;
+      60 :
+        Begin
+          Inc(RcI);
+          If RcCh(RcI) = 61 Then
+          Begin
+            Kind := 3;
+            Inc(RcI);
+          End
+          Else If RcCh(RcI) = 33 Then
+          Begin
+            Kind := 4;
+            Inc(RcI);
+          End
+          Else Nm := RcName(62);
+        End;
+      39 :
+        Begin
+          Inc(RcI);
+          Nm := RcName(39);
+        End;
+      80 :
+        Begin
+          Inc(RcI);
+          C := RcCh(RcI);
+          Inc(RcI);
+          If C = 60 Then Nm := RcName(62)
+          Else If C = 61 Then
+          Begin
+            { (?P=nom) }
+            Nm := RcName(41);
+            If RcErr = '' Then RcBackref(RcNameGrp(Nm));
+            MaxL := -1;
+            Exit;
+          End
+          Else If (C = 62) And (RcNCallNm < 16) Then
+          Begin
+            { (?P>nom) }
+            Nm := RcName(41);
+            RcCallNm[RcNCallNm] := Nm;
+            Inc(RcNCallNm);
+            RcCall(-RcNCallNm);
+            MaxL := -1;
+            Exit;
+          End
+          Else
+          Begin
+            RcErr := 'syntaxe (?P inconnue';
+            Exit;
+          End;
+        End;
+    Else
+      Begin
+        If (C = 82) Or (C = 38) Or (C = 43) Or ((C >= 48) And (C <= 57)) Or
+           ((C = 45) And (RcCh(RcI + 1) >= 48) And (RcCh(RcI + 1) <= 57)) Then
+        Begin
+          { appel d'un sous-motif (recursion) }
+          MaxL := -1;
+          If C = 38 Then
+          Begin
+            Inc(RcI);
+            Nm := RcName(41);
+            If RcNCallNm >= 16 Then
+            Begin
+              RcErr := 'trop d''appels (?&nom)';
+              Exit;
+            End;
+            RcCallNm[RcNCallNm] := Nm;
+            Inc(RcNCallNm);
+            RcCall(-RcNCallNm);
+            Exit;
+          End;
+          If C = 82 Then
+          Begin
+            G := 0;
+            Inc(RcI);
+          End
+          Else
+          Begin
+            Neg := C = 45;
+            Ok := C = 43;
+            If Neg Or Ok Then Inc(RcI);
+            G := 0;
+            While (RcCh(RcI) >= 48) And (RcCh(RcI) <= 57) Do
+            Begin
+              G := G * 10 + RcCh(RcI) - 48;
+              Inc(RcI);
+            End;
+            If Neg Then G := RcGrp - G + 1
+            Else If Ok Then G := RcGrp + G;
+            If (G < 0) Or ((Neg Or Ok) And (G = 0)) Then
+            Begin
+              RcErr := 'reference to non-existent subpattern';
+              Exit;
+            End;
+          End;
+          If RcCh(RcI) <> 41 Then
+          Begin
+            RcErr := 'parenth'#138'se ) manquante';
+            Exit;
+          End;
+          Inc(RcI);
+          RcCall(G);
+          Exit;
+        End;
+        { options (?imsxUnJ-imsx) ou (?i:...) }
+        Neg := False;
+        Ok := False;
+        While (RcErr = '') And Not Ok Do
+        Begin
+          C := RcCh(RcI);
+          Inc(RcI);
+          Case C Of
+            45 : Neg := True;
+            105 : RcCi := Not Neg;
+            109 : RcMl := Not Neg;
+            115 : RcDot := Not Neg;
+            120 : RcExt := Not Neg;
+            85 : RcUng := Not Neg;
+            110 : RcNoCap := Not Neg;
+            74 : ;
+            41 :
+              Begin
+                { (?i) : jusqu'a la fin du groupe englobant }
+                RcGroup := False;
+                Exit;
+              End;
+            58 :
+              Begin
+                Kind := 0;
+                Ok := True;
+              End;
+          Else
+            RcErr := 'option inconnue dans (?...)';
+          End;
+        End;
+        If RcErr <> '' Then Exit;
+      End;
+    End;
+  End;
+  If RcErr <> '' Then Exit;
+  G := -1;
+  If (Kind = -1) And (RcNoCap And (Nm = '')) Then Kind := 0;
+  If Kind = -1 Then
+  Begin
+    Inc(RcGrp);
+    G := RcGrp;
+    If G > MaxRxGrp Then
+    Begin
+      RcErr := 'trop de groupes capturants';
+      Exit;
+    End;
+    If (Nm <> '') And (RcNName < MaxRxName) Then
+    Begin
+      RcNmGrp[RcNName] := G; RcNmStr[RcNName] := Nm;
+      Inc(RcNName);
+    End;
+    RcEmit(rxSave); RcEmit(2 * G);
+    RcAlt(ML);
+    RcEmit(rxSave); RcEmit(2 * G + 1);
+    MaxL := ML;
+  End
+  Else If Kind = 0 Then
+  Begin
+    RcAlt(ML);
+    MaxL := ML;
+  End
+  Else
+  Begin
+    { regard (1 devant, 2 pas devant, 3 derriere, 4 pas derriere) ou atomique (5) }
+    RcEmit(rxLook);
+    Case Kind Of
+      1 : RcEmit(0);
+      2 : RcEmit(1);
+      3 : RcEmit(2);
+      4 : RcEmit(3);
+    Else
+      RcEmit(4);
+    End;
+    Hdr := RcN;
+    RcEmit(0); RcEmit(0);
+    S := RcN;
+    RcAlt(ML);
+    RcEmit(rxMatch);
+    RcCode^[Hdr] := RcN - S;
+    RcCode^[Hdr + 1] := ML;
+    If Kind = 5 Then MaxL := ML Else MaxL := 0;
+  End;
+  If RcErr <> '' Then Exit;
+  If RcCh(RcI) <> 41 Then
+  Begin
+    RcErr := 'parenth'#138'se ) manquante';
+    Exit;
+  End;
+  Inc(RcI);
+  RcCi := SCi; RcMl := SMl; RcDot := SDot; RcExt := SExt; RcUng := SUng; RcNoCap := SNoCap;
+End;
+
+{ un atome ; False : rien a repeter }
+Function RcAtom(Var MaxL : LongInt) : Boolean;
+Var C, L, K : LongInt;
+Begin
+  RcAtom := True;
+  MaxL := 0;
+  C := RcCh(RcI);
+  If RcInQ Then
+  Begin
+    If (C = 92) And (RcCh(RcI + 1) = 69) Then
+    Begin
+      RcI := RcI + 2;
+      RcInQ := False;
+      RcAtom := False;
+      Exit;
+    End;
+    If RcUtf And (C >= $C0) Then
+    Begin
+      C := RxU8(RcP, RcI, RcEnd, L);
+      RcI := RcI + L;
+      RcCp(C, MaxL);
+      Exit;
+    End;
+    Inc(RcI);
+    RcLit(C);
+    MaxL := 1;
+    Exit;
+  End;
+  Case C Of
+    40 : RcAtom := RcGroup(MaxL);
+    91 :
+      Begin
+        RcClass;
+        If RcUtf Then MaxL := 4 Else MaxL := 1;
+      End;
+    46 :
+      Begin
+        Inc(RcI);
+        If RcDot Then RcEmit(rxAnyNL) Else RcEmit(rxAny);
+        If RcUtf Then MaxL := 4 Else MaxL := 1;
+      End;
+    94 :
+      Begin
+        Inc(RcI);
+        If RcMl Then RcEmit(rxBolM) Else RcEmit(rxBol);
+      End;
+    36 :
+      Begin
+        Inc(RcI);
+        If RcMl Then RcEmit(rxEolM) Else If RcDol Then RcEmit(rxStrEnd) Else RcEmit(rxStrEndNL);
+      End;
+    92 : RcAtom := RcEscape(MaxL);
+    42, 43, 63 : RcErr := 'quantificateur sans rien '#133' r'#130'p'#130'ter';
+  Else
+    Begin
+      If RcUtf And (C >= $C0) Then
+      Begin
+        K := RxU8(RcP, RcI, RcEnd, L);
+        For K := 0 To L - 1 Do
+        Begin
+          RcEmit(rxChar);
+          RcEmit(RcP^[RcI + K]);
+        End;
+        RcI := RcI + L;
+        MaxL := L;
+        Exit;
+      End;
+      Inc(RcI);
+      RcLit(C);
+      MaxL := 1;
+    End;
+  End;
+End;
+
+{ quantificateur en RcI ? (Mn, Mx : -1 illimite) }
+Function RcQuantAt(Var Mn, Mx : LongInt) : Boolean;
+Var C, J, V : LongInt; Ok : Boolean;
+Begin
+  RcQuantAt := True;
+  C := RcCh(RcI);
+  If C = 42 Then
+  Begin
+    Mn := 0; Mx := -1; Inc(RcI);
+  End
+  Else If C = 43 Then
+  Begin
+    Mn := 1; Mx := -1; Inc(RcI);
+  End
+  Else If C = 63 Then
+  Begin
+    Mn := 0; Mx := 1; Inc(RcI);
+  End
+  Else If C = 123 Then
+  Begin
+    { (n) (n,) (n,m) ; sinon : ( litteral }
+    J := RcI + 1;
+    V := 0; Ok := False;
+    While (RcCh(J) >= 48) And (RcCh(J) <= 57) Do
+    Begin
+      If V < 100000 Then V := V * 10 + RcCh(J) - 48;
+      Inc(J);
+      Ok := True;
+    End;
+    If Not Ok Then
+    Begin
+      RcQuantAt := False;
+      Exit;
+    End;
+    Mn := V; Mx := V;
+    If RcCh(J) = 44 Then
+    Begin
+      Inc(J);
+      Mx := -1;
+      If (RcCh(J) >= 48) And (RcCh(J) <= 57) Then
+      Begin
+        V := 0;
+        While (RcCh(J) >= 48) And (RcCh(J) <= 57) Do
+        Begin
+          If V < 100000 Then V := V * 10 + RcCh(J) - 48;
+          Inc(J);
+        End;
+        Mx := V;
+      End;
+    End;
+    If RcCh(J) <> 125 Then
+    Begin
+      RcQuantAt := False;
+      Exit;
+    End;
+    If (Mn > 65535) Or (Mx > 65535) Then
+    Begin
+      RcErr := 'nombre trop grand dans un quantificateur {}';
+      Exit;
+    End;
+    If (Mx >= 0) And (Mx < Mn) Then
+    Begin
+      RcErr := 'quantificateur {} dans le d'#130'sordre';
+      Exit;
+    End;
+    RcI := J + 1;
+  End
+  Else RcQuantAt := False;
+End;
+
+{ appliquer le quantificateur au code emis depuis S }
+Procedure RcQuant(S, Mn, Mx : LongInt; Lazy, Poss : Boolean; Var MaxL : LongInt);
+Var Body, Wr : PLongs; BL, K, J, Op, Lp, PartL, Total, R, WL, A, B : LongInt; Simple : Boolean;
+Begin
+  BL := RcCut(S, Body);
+  If BL = 0 Then Exit;
+  K := Mn;
+  If Mx > Mn Then K := K + (Mx - Mn) Else If Mx < 0 Then K := K + 1;
+  If (K + 1) * (BL + 8) + RcN > RxMaxCode Then
+  Begin
+    RcErr := 'motif trop grand';
+    RcFree(Body, BL);
+    Exit;
+  End;
+  Op := Body^[0];
+  Simple := ((Op = rxChar) Or (Op = rxCharI)) And (BL = 2) Or ((Op = rxAny) Or (Op = rxAnyNL)) And (BL = 1) Or
+            (Op = rxClass) And (BL = Body^[1]);
+  For K := 1 To Mn Do RcPut(Body, BL);
+  If Mx < 0 Then
+  Begin
+    Lp := RcN;
+    If Simple Then
+    Begin
+      A := 3; B := 3 + BL + 2;
+      If Lazy Then
+      Begin
+        R := A; A := B; B := R;
+      End;
+      RcEmit(rxSplit); RcEmit(A); RcEmit(B);
+      RcPut(Body, BL);
+      RcEmit(rxJmp); RcEmit(Lp - RcN + 1);
+    End
+    Else
+    Begin
+      If RcReg >= MaxRxReg Then
+      Begin
+        RcErr := 'trop de r'#130'p'#130'titions imbriqu'#130'es';
+        RcFree(Body, BL);
+        Exit;
+      End;
+      R := RcReg;
+      Inc(RcReg);
+      { tour sans progres : sortie de la boucle (captures gardees, comme PCRE) }
+      A := 3; B := 3 + 2 + BL + 3 + 2;
+      If Lazy Then
+      Begin
+        J := A; A := B; B := J;
+      End;
+      RcEmit(rxSplit); RcEmit(A); RcEmit(B);
+      RcEmit(rxMark); RcEmit(R);
+      RcPut(Body, BL);
+      RcEmit(rxProg); RcEmit(R); RcEmit(5);
+      RcEmit(rxJmp); RcEmit(Lp - RcN + 1);
+    End;
+  End
+  Else If Mx > Mn Then
+  Begin
+    PartL := 3 + BL;
+    Total := (Mx - Mn) * PartL;
+    For J := 0 To Mx - Mn - 1 Do
+    Begin
+      A := 3; B := Total - J * PartL;
+      If Lazy Then
+      Begin
+        R := A; A := B; B := R;
+      End;
+      RcEmit(rxSplit); RcEmit(A); RcEmit(B);
+      RcPut(Body, BL);
+    End;
+  End;
+  RcFree(Body, BL);
+  If Poss Then
+  Begin
+    { possessif : groupe atomique }
+    WL := RcCut(S, Wr);
+    RcEmit(rxLook); RcEmit(4); RcEmit(WL + 1); RcEmit(0);
+    RcPut(Wr, WL);
+    RcEmit(rxMatch);
+    RcFree(Wr, WL);
+  End;
+  If Mx < 0 Then
+  Begin
+    If MaxL <> 0 Then MaxL := -1;
+  End
+  Else If (MaxL >= 0) And (MaxL * Mx <= 65535) Then MaxL := MaxL * Mx
+  Else MaxL := -1;
+End;
+
+Procedure RcSeq(Var MaxL : LongInt);
+Var C, S, AL, Mn, Mx : LongInt; Rep, Lazy, Poss : Boolean;
+Begin
+  MaxL := 0;
+  While RcErr = '' Do
+  Begin
+    RcSkipX;
+    C := RcCh(RcI);
+    If C < 0 Then Exit;
+    If Not RcInQ And ((C = 124) Or (C = 41)) Then Exit;
+    S := RcN;
+    Rep := RcAtom(AL);
+    If RcErr <> '' Then Exit;
+    RcSkipX;
+    If Not RcInQ And RcQuantAt(Mn, Mx) Then
+    Begin
+      If RcErr <> '' Then Exit;
+      If Not Rep Then
+      Begin
+        RcErr := 'quantificateur sans rien '#133' r'#130'p'#130'ter';
+        Exit;
+      End;
+      Lazy := False; Poss := False;
+      If RcCh(RcI) = 63 Then
+      Begin
+        Lazy := True;
+        Inc(RcI);
+      End
+      Else If RcCh(RcI) = 43 Then
+      Begin
+        Poss := True;
+        Inc(RcI);
+      End;
+      If RcUng And Not Poss Then Lazy := Not Lazy;
+      RcQuant(S, Mn, Mx, Lazy, Poss, AL);
+    End;
+    MaxL := RcLenAdd(MaxL, AL);
+  End;
+End;
+
+Procedure RcAlt(Var MaxL : LongInt);
+Var Bk : Array[0..63] Of PLongs; BL : Array[0..63] Of LongInt; N, K, S0, ML, Total, Pos0, J, G0, GMax : LongInt;
+    BR : Boolean;
+Begin
+  BR := RcBReset; RcBReset := False;
+  G0 := RcGrp; GMax := RcGrp;
+  S0 := RcN;
+  RcSeq(MaxL);
+  If BR Then
+  Begin
+    If RcGrp > GMax Then GMax := RcGrp;
+    RcGrp := G0;
+  End;
+  If (RcErr <> '') Or (RcCh(RcI) <> 124) Or RcInQ Then
+  Begin
+    If BR Then RcGrp := GMax;
+    Exit;
+  End;
+  N := 0;
+  BL[0] := RcCut(S0, Bk[0]);
+  N := 1;
+  While (RcErr = '') And (RcCh(RcI) = 124) Do
+  Begin
+    Inc(RcI);
+    RcSeq(ML);
+    If BR Then
+    Begin
+      If RcGrp > GMax Then GMax := RcGrp;
+      RcGrp := G0;
+    End;
+    If (MaxL < 0) Or (ML < 0) Then MaxL := -1 Else If ML > MaxL Then MaxL := ML;
+    If N >= 64 Then
+    Begin
+      RcErr := 'trop d''alternatives (64 au plus par groupe)';
+      Break;
+    End;
+    BL[N] := RcCut(S0, Bk[N]);
+    Inc(N);
+  End;
+  If RcErr = '' Then
+  Begin
+    Total := 0;
+    For K := 0 To N - 2 Do Total := Total + 3 + BL[K] + 2;
+    Total := Total + BL[N - 1];
+    Pos0 := RcN;
+    For K := 0 To N - 2 Do
+    Begin
+      RcEmit(rxSplit); RcEmit(3); RcEmit(3 + BL[K] + 2);
+      RcPut(Bk[K], BL[K]);
+      J := RcN;
+      RcEmit(rxJmp); RcEmit(Pos0 + Total - J);
+    End;
+    RcPut(Bk[N - 1], BL[N - 1]);
+  End;
+  For K := 0 To N - 1 Do RcFree(Bk[K], BL[K]);
+  If BR Then RcGrp := GMax;
+End;
+
+{ fin de la compilation : adresse de chaque appel de sous-motif (le code
+  bouge pendant la compilation : les debuts de groupes, rxSave 2n, sont
+  cherches dans le code final) }
+Procedure RcLinkCalls;
+Var Pc, Op, G, K, L, J : LongInt; GSt : Array[0..MaxRxGrp] Of LongInt; Any : Boolean;
+Begin
+  For K := 0 To MaxRxGrp Do GSt[K] := -1;
+  GSt[0] := 0;
+  Any := False;
+  Pc := 0;
+  While Pc < RcN Do
+  Begin
+    Op := RcCode^[Pc];
+    Case Op Of
+      rxChar, rxCharI, rxJmp, rxMark : L := 2;
+      rxProg : L := 3;
+      rxSave :
+        Begin
+          K := RcCode^[Pc + 1];
+          If Not Odd(K) And (K Shr 1 <= MaxRxGrp) And (GSt[K Shr 1] < 0) Then GSt[K Shr 1] := Pc;
+          L := 2;
+        End;
+      rxClass : L := RcCode^[Pc + 1];
+      rxSplit, rxBackref, rxCond : L := 3;
+      rxLook : L := 4;
+      rxCall :
+        Begin
+          Any := True;
+          L := 3;
+        End;
+    Else
+      L := 1;
+    End;
+    If L < 1 Then L := 1;
+    Pc := Pc + L;
+  End;
+  If Not Any Then Exit;
+  Pc := 0;
+  While Pc < RcN Do
+  Begin
+    Op := RcCode^[Pc];
+    Case Op Of
+      rxChar, rxCharI, rxJmp, rxMark, rxSave : L := 2;
+      rxProg : L := 3;
+      rxClass : L := RcCode^[Pc + 1];
+      rxSplit, rxBackref, rxCond : L := 3;
+      rxLook : L := 4;
+      rxCall :
+        Begin
+          G := RcCode^[Pc + 1];
+          If G < 0 Then
+          Begin
+            { (?&nom) }
+            J := -G - 1;
+            G := -1;
+            For K := 0 To RcNName - 1 Do
+              If RcNmStr[K] = RcCallNm[J] Then G := RcNmGrp[K];
+            RcCode^[Pc + 1] := G;
+          End;
+          If (G < 0) Or (G > RcGrp) Or (G > MaxRxGrp) Or (GSt[G] < 0) Then
+          Begin
+            RcErr := 'reference to non-existent subpattern';
+            Exit;
+          End;
+          RcCode^[Pc + 2] := GSt[G];
+          L := 3;
+        End;
+    Else
+      L := 1;
+    End;
+    If L < 1 Then L := 1;
+    Pc := Pc + L;
+  End;
+End;
+
+{ compiler le motif complet P (delimiteurs et options) ; '' si tout va bien }
+Function RxCompile(P : PBytes; N : LongInt; Var Pr : TRxProg) : String;
+Var K, Dl, Dr, Depth, E, St, Ch, ML, J : LongInt; AnchA : Boolean;
+Begin
+  RxCompile := '';
+  RcBReset := False;
+  K := 0;
+  While (K < N) And (P^[K] In [9, 10, 11, 12, 13, 32]) Do Inc(K);
+  If K >= N Then
+  Begin
+    RxCompile := 'Empty regular expression';
+    Exit;
+  End;
+  Dl := P^[K];
+  If ((Dl >= 48) And (Dl <= 57)) Or (((Dl Or 32) >= 97) And ((Dl Or 32) <= 122)) Or (Dl = 92) Or (Dl >= 128) Then
+  Begin
+    RxCompile := 'Delimiter must not be alphanumeric, backslash, or NUL';
+    Exit;
+  End;
+  Dr := Dl;
+  If Dl = 40 Then Dr := 41 Else If Dl = 91 Then Dr := 93 Else If Dl = 123 Then Dr := 125 Else If Dl = 60 Then Dr := 62;
+  St := K + 1;
+  E := St; Depth := 1;
+  While E < N Do
+  Begin
+    Ch := P^[E];
+    If Ch = 92 Then
+    Begin
+      E := E + 2;
+      Continue;
+    End;
+    If Ch = Dr Then
+    Begin
+      Dec(Depth);
+      If (Depth = 0) Or (Dr = Dl) Then Break;
+    End
+    Else If (Ch = Dl) And (Dr <> Dl) Then Inc(Depth);
+    Inc(E);
+  End;
+  If E >= N Then
+  Begin
+    If Dr = Dl Then RxCompile := 'No ending delimiter ''' + Chr(Dl) + ''' found'
+    Else RxCompile := 'No ending matching delimiter ''' + Chr(Dr) + ''' found';
+    Exit;
+  End;
+  RcCi := False; RcMl := False; RcDot := False; RcExt := False; RcUng := False; RcUtf := False; RcDol := False;
+  RcNoCap := False; RcInQ := False; AnchA := False;
+  For J := E + 1 To N - 1 Do
+    Case Chr(P^[J]) Of
+      'i' : RcCi := True;
+      'm' : RcMl := True;
+      's' : RcDot := True;
+      'x' : RcExt := True;
+      'u' : RcUtf := True;
+      'U' : RcUng := True;
+      'D' : RcDol := True;
+      'A' : AnchA := True;
+      'n' : RcNoCap := True;
+      'S', 'X', 'J', ' ', #10, #13 : ;
+    Else
+      Begin
+        If P^[J] = 0 Then RxCompile := 'NUL is not a valid modifier'
+        Else RxCompile := 'Unknown modifier ''' + Chr(P^[J]) + '''';
+        Exit;
+      End;
+    End;
+  RcP := P; RcI := St; RcEnd := E;
+  RcCode := Nil; RcN := 0; RcCap := 0;
+  RcGrp := 0; RcReg := 0; RcErr := ''; RcNName := 0; RcNCallNm := 0;
+  RcAlt(ML);
+  If (RcErr = '') And (RcI < RcEnd) Then RcErr := 'parenth'#138'se fermante ) en trop';
+  RcEmit(rxMatch);
+  If RcErr = '' Then RcLinkCalls;
+  If RcErr <> '' Then
+  Begin
+    If RcCode <> Nil Then FreeMem(RcCode, RcCap * 4);
+    RcCode := Nil;
+    RxCompile := 'Compilation failed: ' + RcErr + ' at offset ' + IStr(RcI - St);
+    Exit;
+  End;
+  Pr.Code := RcCode; Pr.N := RcN; Pr.Cap := RcCap;
+  RcCode := Nil; RcCap := 0;
+  Pr.NGrp := RcGrp; Pr.NReg := RcReg; Pr.Utf := RcUtf;
+  Pr.NName := RcNName;
+  For J := 0 To RcNName - 1 Do
+  Begin
+    Pr.NmGrp[J] := RcNmGrp[J]; Pr.NmStr[J] := RcNmStr[J];
+  End;
+  { ancre et premier octet }
+  J := 0;
+  While (J < Pr.N) And (Pr.Code^[J] = rxSave) Do J := J + 2;
+  Ch := Pr.Code^[J];
+  Pr.Anch := AnchA Or (Ch = rxStrBeg) Or (Ch = rxBol) Or (Ch = rxGAnch);
+  If Ch = rxChar Then Pr.First := Pr.Code^[J + 1] Else Pr.First := -1;
+End;
+
+{ motif compile (cache) ; -1 : erreur (RxErrMsg) }
+Function RxFind(Var Pat : TCell) : LongInt;
+Var T : TCell; P : PBytes; K, J, Best : LongInt; Same : Boolean; S : String;
+Begin
+  RxFind := -1;
+  PStrCell(Pat, T);
+  P := PoolPtr(T);
+  Inc(RxClock);
+  For K := 0 To MaxRxCache - 1 Do
+    If RxCache[K].Used And (RxCache[K].Key.Len = T.L) Then
+    Begin
+      Same := True;
+      J := 0;
+      While Same And (J < T.L) Do
+      Begin
+        If RxCache[K].Key.P^[J] <> P^[J] Then Same := False;
+        Inc(J);
+      End;
+      If Same Then
+      Begin
+        RxCache[K].Stamp := RxClock;
+        RxFind := K;
+        Exit;
+      End;
+    End;
+  Best := -1;
+  For K := 0 To MaxRxCache - 1 Do
+    If RxCache[K].Lock = 0 Then
+    Begin
+      If Not RxCache[K].Used Then
+      Begin
+        If (Best < 0) Or RxCache[Best].Used Then Best := K;
+      End
+      Else If (Best < 0) Or (RxCache[Best].Used And (RxCache[K].Stamp < RxCache[Best].Stamp)) Then Best := K;
+    End;
+  If Best < 0 Then
+  Begin
+    RxErrMsg := 'trop de motifs en cours';
+    RxLastErr := 1;
+    Exit;
+  End;
+  With RxCache[Best] Do
+  Begin
+    If Used Then
+    Begin
+      If Code <> Nil Then FreeMem(Code, Cap * 4);
+      BufFree(Key);
+    End;
+    Code := Nil; Cap := 0; N := 0;
+    Used := False;
+    BufInit(Key);
+    BufAddB(Key, P, T.L);
+  End;
+  S := RxCompile(RxCache[Best].Key.P, RxCache[Best].Key.Len, RxCache[Best]);
+  If S <> '' Then
+  Begin
+    BufFree(RxCache[Best].Key);
+    RxErrMsg := S;
+    RxLastErr := 1;
+    Exit;
+  End;
+  RxCache[Best].Used := True;
+  RxCache[Best].Stamp := RxClock;
+  RxFind := Best;
+End;
+
+{ --- execution --- }
+
+Var
+  { pile des appels de sous-motifs (recursion (?R), (?1)...) }
+  RxCallRet, RxCallG, RxCallSn, RxCallD : Array[0..MaxRxCall - 1] Of LongInt;
+  RxCallN, RxSnapTop, RxLvl : LongInt;
+  RxSnap : PLongs;
+
+{ annuler une entree de la pile de retour arriere (sauf un choix) }
+Procedure RxUndoOne(K, A, B : LongInt);
+Begin
+  Case K Of
+    1 : RxSlot[A] := B;
+    2 : RxReg[A] := B;
+    3 :
+      If RxCallN < MaxRxCall Then
+      Begin
+        { retour d'un appel annule : l'appel reprend }
+        RxCallRet[RxCallN] := A; RxCallG[RxCallN] := B And 127; RxCallSn[RxCallN] := B Shr 7;
+        Inc(RxCallN);
+      End;
+    4 :
+      Begin
+        { appel annule }
+        RxCallN := A; RxSnapTop := B;
+      End;
+    5 : If RxCallN > 0 Then RxCallD[RxCallN - 1] := A;
+  End;
+End;
+
+Procedure RxPush(K, A, B : LongInt);
+Var Q : PLongs; N : LongInt;
+Begin
+  If RxBkN * 3 + 3 > RxBkCap Then
+  Begin
+    N := RxBkCap * 2;
+    If N < 3072 Then N := 3072;
+    GetMem(Q, N * 4);
+    If RxBkN > 0 Then Move(RxBk^[0], Q^[0], RxBkN * 12);
+    If RxBk <> Nil Then FreeMem(RxBk, RxBkCap * 4);
+    RxBk := Q; RxBkCap := N;
+  End;
+  RxBk^[RxBkN * 3] := K; RxBk^[RxBkN * 3 + 1] := A; RxBk^[RxBkN * 3 + 2] := B;
+  Inc(RxBkN);
+End;
+
+{ annuler jusqu'a Base (captures et registres remis) }
+Procedure RxUndo(Base : LongInt);
+Var K : LongInt;
+Begin
+  While RxBkN > Base Do
+  Begin
+    Dec(RxBkN);
+    K := RxBk^[RxBkN * 3];
+    If K <> 0 Then RxUndoOne(K, RxBk^[RxBkN * 3 + 1], RxBk^[RxBkN * 3 + 2]);
+  End;
+End;
+
+{ sous-motif reussi : ses choix sont oublies, ses captures gardees }
+Procedure RxKeep(Base : LongInt);
+Var K, J : LongInt;
+Begin
+  J := Base;
+  For K := Base To RxBkN - 1 Do
+    If RxBk^[K * 3] <> 0 Then
+    Begin
+      RxBk^[J * 3] := RxBk^[K * 3]; RxBk^[J * 3 + 1] := RxBk^[K * 3 + 1]; RxBk^[J * 3 + 2] := RxBk^[K * 3 + 2];
+      Inc(J);
+    End;
+  RxBkN := J;
+End;
+
+Function RxWordAt(I : LongInt) : Boolean;
+Var C : LongInt;
+Begin
+  RxWordAt := False;
+  If (I < 0) Or (I >= RxLen) Then Exit;
+  C := RxS^[I];
+  RxWordAt := ((C >= 48) And (C <= 57)) Or ((C >= 65) And (C <= 90)) Or ((C >= 97) And (C <= 122)) Or (C = 95);
+End;
+
+Function RxClassOk(Code : PLongs; Pc, Cp : LongInt; Utf : Boolean) : Boolean;
+Var Ok : Boolean; K, N : LongInt;
+Begin
+  If (Cp < 128) Or ((Cp < 256) And Not Utf) Then
+    Ok := ((Code^[Pc + 3 + (Cp Shr 5)] Shr (Cp And 31)) And 1) <> 0
+  Else
+  Begin
+    Ok := False;
+    N := Code^[Pc + 11];
+    For K := 0 To N - 1 Do
+      If (Cp >= Code^[Pc + 12 + 2 * K]) And (Cp <= Code^[Pc + 13 + 2 * K]) Then Ok := True;
+  End;
+  If Code^[Pc + 2] <> 0 Then Ok := Not Ok;
+  RxClassOk := Ok;
+End;
+
+{ executer le programme depuis Pc en Pos ; ReqEnd >= 0 : le succes doit
+  finir la (regard en arriere) ; Top : programme principal }
+Function RxRun(Var Pr : TRxProg; Pc, Pos, ReqEnd : LongInt; Top : Boolean; Var EndPos : LongInt) : Boolean; Forward;
+
+{ fin d'un sous-motif appele : captures remises comme avant l'appel, retour }
+Procedure RxReturn(Var Pr : TRxProg; Var Pc : LongInt);
+Var D, Sn, K : LongInt;
+Begin
+  D := RxCallN - 1;
+  Sn := RxCallSn[D];
+  For K := 0 To 2 * Pr.NGrp + 1 Do
+    If RxSlot[K] <> RxSnap^[Sn + K] Then
+    Begin
+      RxPush(1, K, RxSlot[K]);
+      RxSlot[K] := RxSnap^[Sn + K];
+    End;
+  RxPush(5, RxCallD[D], 0);
+  RxPush(3, RxCallRet[D], Sn * 128 + RxCallG[D]);
+  Dec(RxCallN);
+  Pc := RxCallRet[D];
+End;
+
+Function RxRun0(Var Pr : TRxProg; Pc, Pos, ReqEnd : LongInt; Top : Boolean; Var EndPos : LongInt) : Boolean;
+Var Code : PLongs; Base, Op, C, L, K, A, B, E, St, J : LongInt; Ok, Fail : Boolean;
+Begin
+  RxRun0 := False;
+  Code := Pr.Code;
+  Base := RxBkN;
+  St := Pos;
+  While True Do
+  Begin
+    Fail := False;
+    Op := Code^[Pc];
+    Case Op Of
+      rxChar :
+        If (Pos < RxLen) And (RxS^[Pos] = Code^[Pc + 1]) Then
+        Begin
+          Inc(Pos);
+          Pc := Pc + 2;
+        End
+        Else Fail := True;
+      rxCharI :
+        If (Pos < RxLen) And (PLow(RxS^[Pos]) = Code^[Pc + 1]) Then
+        Begin
+          Inc(Pos);
+          Pc := Pc + 2;
+        End
+        Else Fail := True;
+      rxAny, rxAnyNL :
+        If (Pos < RxLen) And ((Op = rxAnyNL) Or (RxS^[Pos] <> 10)) Then
+        Begin
+          If Pr.Utf And (RxS^[Pos] >= $C0) Then
+          Begin
+            C := RxU8(RxS, Pos, RxLen, L);
+            Pos := Pos + L;
+          End
+          Else Inc(Pos);
+          Inc(Pc);
+        End
+        Else Fail := True;
+      rxClass :
+        If Pos < RxLen Then
+        Begin
+          L := 1;
+          If Pr.Utf And (RxS^[Pos] >= $C0) Then C := RxU8(RxS, Pos, RxLen, L) Else C := RxS^[Pos];
+          If RxClassOk(Code, Pc, C, Pr.Utf) Then
+          Begin
+            Pos := Pos + L;
+            Pc := Pc + Code^[Pc + 1];
+          End
+          Else Fail := True;
+        End
+        Else Fail := True;
+      rxBol, rxStrBeg : If Pos = 0 Then Inc(Pc) Else Fail := True;
+      rxBolM : If (Pos = 0) Or ((Pos < RxLen) And (RxS^[Pos - 1] = 10)) Then Inc(Pc) Else Fail := True;
+      rxEolM : If (Pos >= RxLen) Or (RxS^[Pos] = 10) Then Inc(Pc) Else Fail := True;
+      rxStrEnd : If Pos >= RxLen Then Inc(Pc) Else Fail := True;
+      rxStrEndNL : If (Pos >= RxLen) Or ((Pos = RxLen - 1) And (RxS^[Pos] = 10)) Then Inc(Pc) Else Fail := True;
+      rxGAnch : If Pos = RxStartAt Then Inc(Pc) Else Fail := True;
+      rxWordB, rxNWordB :
+        Begin
+          Ok := RxWordAt(Pos - 1) <> RxWordAt(Pos);
+          If Ok = (Op = rxWordB) Then Inc(Pc) Else Fail := True;
+        End;
+      rxSplit :
+        Begin
+          RxPush(0, Pc + Code^[Pc + 2], Pos);
+          Pc := Pc + Code^[Pc + 1];
+        End;
+      rxJmp : Pc := Pc + Code^[Pc + 1];
+      rxSave :
+        Begin
+          K := Code^[Pc + 1];
+          RxPush(1, K, RxSlot[K]);
+          RxSlot[K] := Pos;
+          Pc := Pc + 2;
+          { fin du groupe appele par (?n) : retour }
+          If Odd(K) And (RxCallN > 0) Then
+            If (RxCallG[RxCallN - 1] = K Shr 1) And (RxCallD[RxCallN - 1] = RxLvl) Then RxReturn(Pr, Pc);
+        End;
+      rxCond :
+        Begin
+          K := Code^[Pc + 1];
+          If K = -1 Then Ok := RxCallN > 0
+          Else If K < 0 Then Ok := False
+          Else Ok := (K <= Pr.NGrp) And (RxSlot[2 * K + 1] >= 0);
+          If Ok Then Pc := Pc + 3 Else Pc := Pc + Code^[Pc + 2];
+        End;
+      rxCall :
+        Begin
+          { appel d'un sous-motif : captures sauvees, adresse de retour }
+          K := 2 * Pr.NGrp + 2;
+          If RxSnap = Nil Then GetMem(RxSnap, MaxRxSnap * 4);
+          If (RxCallN >= MaxRxCall) Or (RxSnapTop + K > MaxRxSnap) Then Fail := True
+          Else
+          Begin
+            RxPush(4, RxCallN, RxSnapTop);
+            For J := 0 To K - 1 Do RxSnap^[RxSnapTop + J] := RxSlot[J];
+            RxCallRet[RxCallN] := Pc + 3; RxCallG[RxCallN] := Code^[Pc + 1];
+            RxCallSn[RxCallN] := RxSnapTop; RxCallD[RxCallN] := RxLvl;
+            Inc(RxCallN);
+            RxSnapTop := RxSnapTop + K;
+            Pc := Code^[Pc + 2];
+          End;
+        End;
+      rxMark :
+        Begin
+          K := Code^[Pc + 1];
+          RxPush(2, K, RxReg[K]);
+          RxReg[K] := Pos;
+          Pc := Pc + 2;
+        End;
+      rxProg : If RxReg[Code^[Pc + 1]] = Pos Then Pc := Pc + Code^[Pc + 2] Else Pc := Pc + 3;
+      rxBackref :
+        Begin
+          K := Code^[Pc + 1];
+          A := RxSlot[2 * K]; B := RxSlot[2 * K + 1];
+          If (A < 0) Or (B < A) Or (Pos + (B - A) > RxLen) Then Fail := True
+          Else
+          Begin
+            J := 0;
+            While (J < B - A) And ((RxS^[A + J] = RxS^[Pos + J]) Or
+                  ((Code^[Pc + 2] <> 0) And (PLow(RxS^[A + J]) = PLow(RxS^[Pos + J])))) Do Inc(J);
+            If J < B - A Then Fail := True
+            Else
+            Begin
+              Pos := Pos + J;
+              Pc := Pc + 3;
+            End;
+          End;
+        End;
+      rxLook :
+        Begin
+          { 0 devant, 1 pas devant, 2 derriere, 3 pas derriere, 4 atomique }
+          K := Code^[Pc + 1];
+          A := Pc + 4;
+          B := Pc + 4 + Code^[Pc + 2];
+          J := RxBkN;
+          E := Pos;
+          If (K <= 1) Or (K = 4) Then Ok := RxRun(Pr, A, Pos, -1, False, E)
+          Else
+          Begin
+            Ok := False;
+            C := Code^[Pc + 3];
+            L := Pos;
+            While (L >= 0) And Not Ok And (RxLastErr = 0) Do
+            Begin
+              If (C >= 0) And (Pos - L > C) Then Break;
+              Ok := RxRun(Pr, A, L, Pos, False, E);
+              Dec(L);
+            End;
+          End;
+          If RxLastErr <> 0 Then
+          Begin
+            RxUndo(Base);
+            Exit;
+          End;
+          If Ok Then
+          Begin
+            If (K = 1) Or (K = 3) Then
+            Begin
+              RxUndo(J);
+              Fail := True;
+            End
+            Else
+            Begin
+              RxKeep(J);
+              If K = 4 Then Pos := E;
+              Pc := B;
+            End;
+          End
+          Else If (K = 1) Or (K = 3) Then Pc := B
+          Else Fail := True;
+        End;
+      rxMatch :
+        If (RxCallN > 0) And (RxCallG[RxCallN - 1] = 0) And (RxCallD[RxCallN - 1] = RxLvl) Then
+          RxReturn(Pr, Pc)        { fin de (?R) }
+        Else If ((ReqEnd >= 0) And (Pos <> ReqEnd)) Or (Top And (RxNoEmpty >= 0) And (Pos = St) And (St = RxNoEmpty)) Then
+          Fail := True
+        Else
+        Begin
+          EndPos := Pos;
+          RxRun0 := True;
+          Exit;
+        End;
+    Else
+      Fail := True;
+    End;
+    If Fail Then
+    Begin
+      Inc(RxSteps);
+      If RxSteps > RxStepMax Then
+      Begin
+        RxLastErr := 2;
+        RxUndo(Base);
+        Exit;
+      End;
+      Ok := False;
+      While RxBkN > Base Do
+      Begin
+        Dec(RxBkN);
+        K := RxBk^[RxBkN * 3];
+        A := RxBk^[RxBkN * 3 + 1]; B := RxBk^[RxBkN * 3 + 2];
+        If K = 0 Then
+        Begin
+          Pc := A; Pos := B;
+          Ok := True;
+          Break;
+        End
+        Else RxUndoOne(K, A, B);
+      End;
+      If Not Ok Then Exit;
+    End;
+  End;
+End;
+
+Function RxRun(Var Pr : TRxProg; Pc, Pos, ReqEnd : LongInt; Top : Boolean; Var EndPos : LongInt) : Boolean;
+Begin
+  Inc(RxLvl);
+  RxRun := RxRun0(Pr, Pc, Pos, ReqEnd, Top, EndPos);
+  Dec(RxLvl);
+End;
+
+{ chercher a partir de Start (Anchored : seulement en Start) ; RxSlot
+  rempli (groupe 0 : le succes) }
+Var
+  RxUtfDone, RxUtfBad : Boolean;   { sujet deja verifie (option u) ; UTF-8 invalide }
+
+{ le sujet est-il de l'UTF-8 valide ? (option u : sinon PREG_BAD_UTF8_ERROR) }
+Function RxUtfOk : Boolean;
+Var I, C, N, K : LongInt;
+Begin
+  RxUtfOk := False;
+  I := 0;
+  While I < RxLen Do
+  Begin
+    C := RxS^[I];
+    If C < $80 Then N := 0
+    Else If (C >= $C2) And (C <= $DF) Then N := 1
+    Else If (C >= $E0) And (C <= $EF) Then N := 2
+    Else If (C >= $F0) And (C <= $F4) Then N := 3
+    Else Exit;
+    For K := 1 To N Do
+      If (I + K >= RxLen) Or ((RxS^[I + K] And $C0) <> $80) Then Exit;
+    I := I + N + 1;
+  End;
+  RxUtfOk := True;
+End;
+
+Function RxExec(Var Pr : TRxProg; Start : LongInt; Anchored : Boolean) : Boolean;
+Var St, E, K, L : LongInt;
+Begin
+  RxExec := False;
+  RxSteps := 0;
+  If Pr.Utf Then
+  Begin
+    If Not RxUtfDone Then
+    Begin
+      RxUtfDone := True;
+      RxUtfBad := Not RxUtfOk;
+    End;
+    If RxUtfBad Then
+    Begin
+      RxLastErr := 4;
+      Exit;
+    End;
+  End;
+  St := Start;
+  While St <= RxLen Do
+  Begin
+    If (Pr.First >= 0) And Not Anchored And Not Pr.Anch Then
+    Begin
+      While (St < RxLen) And (RxS^[St] <> Pr.First) Do Inc(St);
+      If St >= RxLen Then Exit;
+    End;
+    For K := 0 To 2 * Pr.NGrp + 1 Do RxSlot[K] := -1;
+    For K := 0 To Pr.NReg - 1 Do RxReg[K] := -1;
+    RxBkN := 0; RxCallN := 0; RxSnapTop := 0; RxLvl := 0;
+    If RxRun(Pr, 0, St, -1, True, E) Then
+    Begin
+      RxSlot[0] := St; RxSlot[1] := E;
+      RxBkN := 0;
+      RxExec := True;
+      Exit;
+    End;
+    RxBkN := 0;
+    If (RxLastErr <> 0) Or Anchored Or Pr.Anch Or (St >= RxLen) Then Exit;
+    If Pr.Utf And (RxS^[St] >= $C0) Then
+    Begin
+      K := RxU8(RxS, St, RxLen, L);
+      St := St + L;
+    End
+    Else Inc(St);
+  End;
+End;
+
+{ succes suivant a partir de St (preg_match_all, preg_replace, preg_split) ;
+  Retry : le succes precedent etait vide en St (essai non vide, ancre,
+  puis un caractere plus loin, comme PHP) }
+Function RxNext(Var Pr : TRxProg; Var St : LongInt; Var Retry : Boolean) : Boolean;
+Var K, L : LongInt;
+Begin
+  RxNext := False;
+  RxStartAt := St;
+  If Retry Then
+  Begin
+    Retry := False;
+    RxNoEmpty := St;
+    If RxExec(Pr, St, True) Then
+    Begin
+      RxNoEmpty := -1;
+      RxNext := True;
+      Exit;
+    End;
+    RxNoEmpty := -1;
+    If (RxLastErr <> 0) Or (St >= RxLen) Then Exit;
+    If Pr.Utf And (RxS^[St] >= $C0) Then
+    Begin
+      K := RxU8(RxS, St, RxLen, L);
+      St := St + L;
+    End
+    Else Inc(St);
+    RxStartAt := St;
+  End;
+  RxNext := RxExec(Pr, St, False);
+End;
+
+{ sujet : copie de la chaine (la zone des chaines peut bouger) }
+Procedure RxSetSubj(Var C : TCell; Var B : TBuf);
+Var T : TCell;
+Begin
+  PStrCell(C, T);
+  B.Len := 0;
+  If T.L > 0 Then BufAddB(B, PoolPtr(T), T.L);
+  If B.P = Nil Then Dummy := Ord(BufGrow(B, 16));
+  RxS := B.P; RxLen := B.Len;
+  RxUtfDone := False;
+End;
+
+{ --- demande 334 : entree standard, references, fonctions de PHP --- }
+
+Var
+  PhpArg0 : LongInt;              { /PSP : indice de ParamStr du script }
+
+{ lire toute l'entree standard (STDIN, ligne de commande) dans PFhBuf[16] }
+Procedure PStdinLoad;
+Var H, Got : LongInt; Blk : Array[0..4095] Of Byte;
+Begin
+  If PStdinDone Then Exit;
+  PStdinDone := True;
+  BufInit(PFhBuf[16]);
+  PFhPos[16] := 0; PFhMode[16] := 0; PFhUsed[16] := True;
+  If Not PhpCli Then Exit;
+  H := 0;
+  {$IFDEF OS2PC}
+  H := KGetStdHandle(-10);
+  Repeat
+    Got := 0;
+    If KReadFile(H, LongInt(@Blk), 4096, LongInt(@Got), 0) = 0 Then Got := 0;
+    If Got > 0 Then BufAddB(PFhBuf[16], @Blk, Got);
+  Until (Got <= 0) Or (PFhBuf[16].Len > 33554432);
+  {$ELSE}
+  Repeat
+    Got := fpRead(H, Blk, 4096);
+    If Got > 0 Then BufAddB(PFhBuf[16], @Blk, Got);
+  Until (Got <= 0) Or (PFhBuf[16].Len > 33554432);
+  {$ENDIF}
+End;
+
+{ indice d'un fichier ouvert (STDIN : lu a la premiere demande) }
+Function PFhIdx(Var C : TCell) : LongInt;
+Var K : LongInt;
+Begin
+  K := PInt(C) - 1;
+  If K = 16 Then PStdinLoad;
+  PFhIdx := K;
+End;
+
+{ argument passe par reference (&$x) : ranger V dans la variable }
+Procedure PSetRef(Var A, V : TCell);
+Begin
+  If (A.T = vtAddr) And (A.I >= 0) And (A.I < MemCells) Then Mem^[A.I] := V;
+End;
+
+{ --- preg_* --- }
+
+Function PRxName(Var Pr : TRxProg; G : LongInt) : String;
+Var K : LongInt;
+Begin
+  PRxName := '';
+  For K := 0 To Pr.NName - 1 Do
+    If Pr.NmGrp[K] = G Then
+    Begin
+      PRxName := Pr.NmStr[K];
+      Exit;
+    End;
+End;
+
+{ plus haut groupe trouve par le dernier succes }
+Function PRxTop(Var Pr : TRxProg) : LongInt;
+Var N : LongInt;
+Begin
+  N := Pr.NGrp;
+  While (N > 0) And (RxSlot[2 * N] < 0) Do Dec(N);
+  PRxTop := N;
+End;
+
+{ valeur du groupe G du dernier succes (Flags : 256 avec la position,
+  512 null pour un groupe absent) }
+Procedure PRxGrp(G, Flags : LongInt; Var R : TCell);
+Var V, O : TCell; Ar : LongInt;
+Begin
+  If (G <= MaxRxGrp) And (RxSlot[2 * G] >= 0) And (RxSlot[2 * G + 1] >= RxSlot[2 * G]) Then
+  Begin
+    MkStrB(@RxS^[RxSlot[2 * G]], RxSlot[2 * G + 1] - RxSlot[2 * G], V);
+    MkInt(RxSlot[2 * G], O);
+  End
+  Else
+  Begin
+    If (Flags And 512) <> 0 Then MkNil(V) Else MkStr('', V);
+    MkInt(-1, O);
+  End;
+  If (Flags And 256) <> 0 Then
+  Begin
+    Ar := PArrNew;
+    PArrPush(Ar, V); PArrPush(Ar, O);
+    MkObj(Ar, R);
+  End
+  Else R := V;
+End;
+
+{ tableau des groupes du dernier succes (preg_match ; Trim : sans les
+  groupes absents de la fin) }
+Function PRxMatchArr(Var Pr : TRxProg; Flags : LongInt; Trim : Boolean) : LongInt;
+Var Ar, G, N : LongInt; V, Kc : TCell; Nm : String;
+Begin
+  Ar := PArrNew;
+  N := Pr.NGrp;
+  If Trim And ((Flags And 512) = 0) Then N := PRxTop(Pr);
+  For G := 0 To N Do
+  Begin
+    Nm := PRxName(Pr, G);
+    If Nm <> '' Then
+    Begin
+      PRxGrp(G, Flags, V);
+      PSetStrKey(Ar, Nm, V);
+    End;
+    PRxGrp(G, Flags, V);
+    MkInt(G, Kc);
+    PArrSet(Ar, Kc, V);
+  End;
+  PRxMatchArr := Ar;
+End;
+
+{ texte de remplacement : \n $n $(n) (Cnt : groupes du succes) }
+Procedure PRxExpand(Rep : PBytes; RN : LongInt; Var B : TBuf; Cnt : LongInt);
+Var K, G, J, C, Last : LongInt; InBr, Ok : Boolean;
+Begin
+  K := 0; Last := 0;
+  While K < RN Do
+  Begin
+    C := Rep^[K];
+    If (C = 92) Or (C = 36) Then
+    Begin
+      If (Last = 92) And (B.Len > 0) Then
+      Begin
+        B.P^[B.Len - 1] := C;
+        Inc(K);
+        Last := 0;
+        Continue;
+      End;
+      If K + 1 < RN Then
+      Begin
+        J := K;
+        InBr := False;
+        If (C = 36) And (Rep^[J + 1] = 123) Then
+        Begin
+          InBr := True;
+          Inc(J);
+        End;
+        Inc(J);
+        If (J < RN) And (Rep^[J] >= 48) And (Rep^[J] <= 57) Then
+        Begin
+          G := Rep^[J] - 48;
+          Inc(J);
+          If (J < RN) And (Rep^[J] >= 48) And (Rep^[J] <= 57) Then
+          Begin
+            G := G * 10 + Rep^[J] - 48;
+            Inc(J);
+          End;
+          Ok := True;
+          If InBr Then
+          Begin
+            If (J < RN) And (Rep^[J] = 125) Then Inc(J) Else Ok := False;
+          End;
+          If Ok Then
+          Begin
+            If (G < Cnt) And (G <= MaxRxGrp) And (RxSlot[2 * G] >= 0) And (RxSlot[2 * G + 1] > RxSlot[2 * G]) Then
+              BufAddB(B, @RxS^[RxSlot[2 * G]], RxSlot[2 * G + 1] - RxSlot[2 * G]);
+            K := J;
+            Continue;
+          End;
+        End;
+      End;
+    End;
+    BufAddC(B, C);
+    Inc(K);
+    Last := C;
+  End;
+End;
+
+{ preg_replace et preg_replace_callback sur une chaine ; R : null si erreur }
+Procedure PRxReplace(Pk : LongInt; Var Subj, Rep : TCell; Cb : Boolean; Limit : LongInt; Var Cnt : LongInt;
+                     Var R : TCell);
+Var Sb, B : TBuf; St, Last, S0, S1, Ar : LongInt; Retry : Boolean; T, X : TCell; Args : Array[0..0] Of TCell;
+Begin
+  BufInit(Sb); BufInit(B);
+  RxSetSubj(Subj, Sb);
+  St := 0; Last := 0; Retry := False;
+  MkNil(T);
+  If Not Cb Then PStrCell(Rep, T);
+  While (Limit <> 0) And (RxLastErr = 0) And (VmErr = '') Do
+  Begin
+    RxS := Sb.P; RxLen := Sb.Len;
+    If Not RxNext(RxCache[Pk], St, Retry) Then Break;
+    S0 := RxSlot[0]; S1 := RxSlot[1];
+    BufAddB(B, @Sb.P^[Last], S0 - Last);
+    If Cb Then
+    Begin
+      Ar := PRxMatchArr(RxCache[Pk], 0, True);
+      MkObj(Ar, Args[0]);
+      If Not PhpCallValue(Rep, 1, Args, X) Then Break;
+      PStrCell(X, T);
+      BufAddB(B, PoolPtr(T), T.L);
+    End
+    Else PRxExpand(PoolPtr(T), T.L, B, PRxTop(RxCache[Pk]) + 1);
+    Last := S1;
+    Inc(Cnt);
+    If Limit > 0 Then Dec(Limit);
+    If S1 = S0 Then Retry := True;
+    St := S1;
+  End;
+  If (VmErr <> '') Or (RxLastErr <> 0) Then MkNil(R)
+  Else
+  Begin
+    If Sb.Len > Last Then BufAddB(B, @Sb.P^[Last], Sb.Len - Last);
+    MkStrB(B.P, B.Len, R);
+  End;
+  BufFree(B); BufFree(Sb);
+End;
+
+{ preg_split }
+Procedure PRxSplit(Pk : LongInt; Var Subj : TCell; Limit, Flags : LongInt; Var R : TCell);
+Var Sb : TBuf; Ar, St, LastM, G, Top, L, C : LongInt; NoEmpty, Delim, OffCap, Have, Ok : Boolean;
+
+  Procedure Piece(A, B_ : LongInt);
+  Var V, O : TCell; X : LongInt;
+  Begin
+    If (A < 0) Or (B_ < A) Then
+    Begin
+      MkStr('', V);
+      A := -1;
+    End
+    Else MkStrB(@Sb.P^[A], B_ - A, V);
+    If OffCap Then
+    Begin
+      X := PArrNew;
+      PArrPush(X, V);
+      MkInt(A, O);
+      PArrPush(X, O);
+      MkObj(X, V);
+    End;
+    PArrPush(Ar, V);
+  End;
+
+Begin
+  NoEmpty := (Flags And 1) <> 0; Delim := (Flags And 2) <> 0; OffCap := (Flags And 4) <> 0;
+  If Limit = 0 Then Limit := -1;
+  BufInit(Sb);
+  RxSetSubj(Subj, Sb);
+  Ar := PArrNew;
+  St := 0; LastM := 0; Have := False;
+  RxNoEmpty := -1;
+  While ((Limit = -1) Or (Limit > 1)) And (RxLastErr = 0) Do
+  Begin
+    If Not Have Then
+    Begin
+      RxStartAt := St;
+      If Not RxExec(RxCache[Pk], St, False) Then Break;
+    End;
+    Have := False;
+    If Not NoEmpty Or (RxSlot[0] <> LastM) Then
+    Begin
+      Piece(LastM, RxSlot[0]);
+      If Limit <> -1 Then Dec(Limit);
+    End;
+    If Delim Then
+    Begin
+      Top := PRxTop(RxCache[Pk]);
+      For G := 1 To Top Do
+        If Not NoEmpty Or ((RxSlot[2 * G] >= 0) And (RxSlot[2 * G] <> RxSlot[2 * G + 1])) Then
+          Piece(RxSlot[2 * G], RxSlot[2 * G + 1]);
+    End;
+    St := RxSlot[1];
+    LastM := St;
+    If RxSlot[1] = RxSlot[0] Then
+    Begin
+      If (Limit <> -1) And (Limit <= 1) Then Break;
+      RxStartAt := St;
+      RxNoEmpty := St;
+      Ok := RxExec(RxCache[Pk], St, True);
+      RxNoEmpty := -1;
+      If Ok Then Have := True
+      Else If RxLastErr <> 0 Then Break
+      Else If St < Sb.Len Then
+      Begin
+        If RxCache[Pk].Utf And (Sb.P^[St] >= $C0) Then
+        Begin
+          C := RxU8(Sb.P, St, Sb.Len, L);
+          St := St + L;
+        End
+        Else Inc(St);
+      End
+      Else Break;
+    End;
+  End;
+  If RxLastErr <> 0 Then MkBool(False, R)
+  Else
+  Begin
+    If Not NoEmpty Or (LastM < Sb.Len) Then Piece(LastM, Sb.Len);
+    MkObj(Ar, R);
+  End;
+  BufFree(Sb);
+End;
+
+{ --- strtr, unpack, pack --- }
+
+{ strtr($s, [cle => valeur...]) : la cle la plus longue d'abord }
+Procedure PStrtrArr(Var S0 : TCell; Id : LongInt; Var R : TCell);
+Var KB, VB, OB : TBuf; KO, KL, VO, VL, Ord_, Nxt : PLongs; N, Cap, K, E, I, J, Pos_, Tmp : LongInt;
+    First : Array[0..255] Of LongInt; T, X : TCell; P : PBytes; Ok : Boolean;
+Begin
+  PStrCell(S0, T);
+  Cap := DictCount(Id);
+  If Cap = 0 Then
+  Begin
+    R := T;
+    Exit;
+  End;
+  BufInit(KB); BufInit(VB); BufInit(OB);
+  GetMem(KO, Cap * 4); GetMem(KL, Cap * 4); GetMem(VO, Cap * 4); GetMem(VL, Cap * 4);
+  GetMem(Ord_, Cap * 4); GetMem(Nxt, Cap * 4);
+  N := 0;
+  E := PArrNext(Id, 0);
+  While (E >= 0) And (N < Cap) Do
+  Begin
+    PStrCell(DKey^[E], X);
+    If X.L > 0 Then
+    Begin
+      KO^[N] := KB.Len; KL^[N] := X.L;
+      BufAddB(KB, PoolPtr(X), X.L);
+      PStrCell(DVal^[E], X);
+      VO^[N] := VB.Len; VL^[N] := X.L;
+      If X.L > 0 Then BufAddB(VB, PoolPtr(X), X.L);
+      Inc(N);
+    End;
+    E := PArrNext(Id, E + 1);
+  End;
+  { ordre : longueur decroissante (tri par insertion) }
+  For I := 0 To N - 1 Do
+  Begin
+    Ord_^[I] := I;
+    J := I;
+    While (J > 0) And (KL^[Ord_^[J - 1]] < KL^[Ord_^[J]]) Do
+    Begin
+      Tmp := Ord_^[J]; Ord_^[J] := Ord_^[J - 1]; Ord_^[J - 1] := Tmp;
+      Dec(J);
+    End;
+  End;
+  For I := 0 To 255 Do First[I] := -1;
+  For I := N - 1 DownTo 0 Do
+  Begin
+    K := Ord_^[I];
+    J := KB.P^[KO^[K]];
+    Nxt^[K] := First[J];
+    First[J] := K;
+  End;
+  PStrCell(S0, T);
+  P := PoolPtr(T);
+  Pos_ := 0;
+  While Pos_ < T.L Do
+  Begin
+    K := First[P^[Pos_]];
+    Ok := False;
+    While (K >= 0) And Not Ok Do
+    Begin
+      If KL^[K] <= T.L - Pos_ Then
+      Begin
+        Ok := True;
+        J := 1;
+        While Ok And (J < KL^[K]) Do
+        Begin
+          If KB.P^[KO^[K] + J] <> P^[Pos_ + J] Then Ok := False;
+          Inc(J);
+        End;
+      End;
+      If Not Ok Then K := Nxt^[K];
+    End;
+    If Ok Then
+    Begin
+      If VL^[K] > 0 Then BufAddB(OB, @VB.P^[VO^[K]], VL^[K]);
+      Pos_ := Pos_ + KL^[K];
+    End
+    Else
+    Begin
+      BufAddC(OB, P^[Pos_]);
+      Inc(Pos_);
+    End;
+  End;
+  MkStrB(OB.P, OB.Len, R);
+  FreeMem(KO, Cap * 4); FreeMem(KL, Cap * 4); FreeMem(VO, Cap * 4); FreeMem(VL, Cap * 4);
+  FreeMem(Ord_, Cap * 4); FreeMem(Nxt, Cap * 4);
+  BufFree(KB); BufFree(VB); BufFree(OB);
+End;
+
+{ unpack($format, $donnees, $decalage) }
+Procedure PUnpack(Var F0, D0 : TCell; Off : LongInt; Var R : TCell);
+Var F, D : TBuf; Ar, Fi, Cnt, I, K, Sz, V, J, C : LongInt; Star : Boolean; Code : Char; Nm, Key : String;
+    X : TCell; Lo, Hi, Dv : Double; Sg : Single; Db : Double; B4 : Array[0..3] Of Byte; B8 : Array[0..7] Of Byte;
+Begin
+  BufInit(F); BufInit(D);
+  RxSetSubj(F0, F);
+  RxSetSubj(D0, D);
+  Ar := PArrNew;
+  Fi := 0;
+  I := Off;
+  If I < 0 Then I := 0;
+  While Fi < F.Len Do
+  Begin
+    Code := Chr(F.P^[Fi]);
+    Inc(Fi);
+    Star := False;
+    Cnt := 1;
+    If (Fi < F.Len) And (F.P^[Fi] = 42) Then
+    Begin
+      Star := True;
+      Cnt := -1;
+      Inc(Fi);
+    End
+    Else If (Fi < F.Len) And (F.P^[Fi] >= 48) And (F.P^[Fi] <= 57) Then
+    Begin
+      Cnt := 0;
+      While (Fi < F.Len) And (F.P^[Fi] >= 48) And (F.P^[Fi] <= 57) Do
+      Begin
+        Cnt := Cnt * 10 + F.P^[Fi] - 48;
+        Inc(Fi);
+      End;
+    End;
+    Nm := '';
+    While (Fi < F.Len) And (F.P^[Fi] <> 47) Do
+    Begin
+      If Length(Nm) < 200 Then Nm := Nm + Chr(F.P^[Fi]);
+      Inc(Fi);
+    End;
+    If Fi < F.Len Then Inc(Fi);
+    Case Code Of
+      'a', 'A', 'Z', 'h', 'H' :
+        Begin
+          { chaine : une seule valeur }
+          If (Code = 'h') Or (Code = 'H') Then
+          Begin
+            If Star Then Sz := (D.Len - I) * 2 Else Sz := Cnt;
+            J := (Sz + 1) Div 2;
+          End
+          Else
+          Begin
+            If Star Then Sz := D.Len - I Else Sz := Cnt;
+            J := Sz;
+          End;
+          If I + J > D.Len Then
+          Begin
+            MkBool(False, R);
+            BufFree(F); BufFree(D);
+            Exit;
+          End;
+          If (Code = 'h') Or (Code = 'H') Then
+          Begin
+            Key := '';
+            For K := 0 To Sz - 1 Do
+            Begin
+              C := D.P^[I + K Div 2];
+              If (Code = 'H') = (K Mod 2 = 0) Then C := C Shr 4 Else C := C And 15;
+              Key := Key + Copy('0123456789abcdef', C + 1, 1);
+            End;
+            MkStr(Key, X);
+          End
+          Else
+          Begin
+            V := J;
+            If Code = 'A' Then
+              While (V > 0) And (D.P^[I + V - 1] In [0, 9, 10, 11, 12, 13, 32]) Do Dec(V);
+            If Code = 'Z' Then
+            Begin
+              K := 0;
+              While (K < V) And (D.P^[I + K] <> 0) Do Inc(K);
+              V := K;
+            End;
+            MkStrB(@D.P^[I], V, X);
+          End;
+          If Nm = '' Then Nm := '1';
+          PSetStrKey(Ar, Nm, X);
+          I := I + J;
+        End;
+      'x' : If Star Then I := D.Len Else I := I + Cnt;
+      'X' : If Star Then I := I Else I := I - Cnt;
+      '@' : I := Off + Cnt;
+    Else
+      Begin
+        Case Code Of
+          'c', 'C' : Sz := 1;
+          's', 'S', 'n', 'v' : Sz := 2;
+          'i', 'I', 'l', 'L', 'N', 'V', 'f', 'g', 'G' : Sz := 4;
+          'q', 'Q', 'J', 'P', 'd', 'e', 'E' : Sz := 8;
+        Else
+          Begin
+            VmFail('unpack() : code de format inconnu ' + Code);
+            BufFree(F); BufFree(D);
+            Exit;
+          End;
+        End;
+        If Star Then Cnt := (D.Len - I) Div Sz;
+        For K := 0 To Cnt - 1 Do
+        Begin
+          If I + Sz > D.Len Then
+          Begin
+            MkBool(False, R);
+            BufFree(F); BufFree(D);
+            Exit;
+          End;
+          Case Code Of
+            'c' : V := ShortInt(D.P^[I]);
+            'C' : V := D.P^[I];
+            's', 'v', 'S' : V := D.P^[I] Or (D.P^[I + 1] Shl 8);
+            'n' : V := (D.P^[I] Shl 8) Or D.P^[I + 1];
+          Else
+            V := 0;
+          End;
+          If Code = 's' Then If V >= 32768 Then V := V - 65536;
+          Case Code Of
+            'c', 'C', 's', 'S', 'n', 'v' : MkInt(V, X);
+            'i', 'l' :
+              MkInt(D.P^[I] Or (D.P^[I + 1] Shl 8) Or (D.P^[I + 2] Shl 16) Or (D.P^[I + 3] Shl 24), X);
+            'I', 'L', 'V', 'N' :
+              Begin
+                If Code = 'N' Then
+                Begin
+                  Hi := D.P^[I]; Lo := (D.P^[I + 1] Shl 16) Or (D.P^[I + 2] Shl 8) Or D.P^[I + 3];
+                End
+                Else
+                Begin
+                  Hi := D.P^[I + 3]; Lo := D.P^[I] Or (D.P^[I + 1] Shl 8) Or (D.P^[I + 2] Shl 16);
+                End;
+                Dv := Hi * 16777216.0 + Lo;
+                If Dv < 2147483648.0 Then MkInt(Trunc(Dv), X) Else MkReal(Dv, X);
+              End;
+            'q', 'Q', 'J', 'P' :
+              Begin
+                Lo := 0; Hi := 0;
+                For J := 0 To 3 Do
+                Begin
+                  If Code = 'J' Then
+                  Begin
+                    Hi := Hi * 256 + D.P^[I + J]; Lo := Lo * 256 + D.P^[I + 4 + J];
+                  End
+                  Else
+                  Begin
+                    Lo := Lo * 256 + D.P^[I + 3 - J]; Hi := Hi * 256 + D.P^[I + 7 - J];
+                  End;
+                End;
+                If (Code = 'q') And (Hi >= 2147483648.0) Then Hi := Hi - 4294967296.0;
+                Dv := Hi * 4294967296.0 + Lo;
+                If (Dv < 2147483648.0) And (Dv >= -2147483648.0) Then MkInt(Trunc(Dv), X) Else MkReal(Dv, X);
+              End;
+            'f', 'g', 'G' :
+              Begin
+                For J := 0 To 3 Do
+                  If Code = 'G' Then B4[J] := D.P^[I + 3 - J] Else B4[J] := D.P^[I + J];
+                Move(B4, Sg, 4);
+                Db := Sg;
+                MkReal(Db, X);
+              End;
+            'd', 'e', 'E' :
+              Begin
+                For J := 0 To 7 Do
+                  If Code = 'E' Then B8[J] := D.P^[I + 7 - J] Else B8[J] := D.P^[I + J];
+                Move(B8, Db, 8);
+                MkReal(Db, X);
+              End;
+          End;
+          If (Cnt <> 1) Or Star Or (Nm = '') Then Key := Nm + IStr(K + 1) Else Key := Nm;
+          PSetStrKey(Ar, Key, X);
+          I := I + Sz;
+        End;
+      End;
+    End;
+  End;
+  MkObj(Ar, R);
+  BufFree(F); BufFree(D);
+End;
+
+{ pack($format, ...) }
+Procedure PPack(Var Arg : Array Of TCell; Argc : LongInt; Var R : TCell);
+Var F, B : TBuf; Fi, Ai, Cnt, K, J, V, Sz : LongInt; Star : Boolean; Code : Char; T : TCell; P : PBytes;
+    D, Hi, Lo : Double; Sg : Single; B4 : Array[0..3] Of Byte; B8 : Array[0..7] Of Byte;
+Begin
+  BufInit(F); BufInit(B);
+  RxSetSubj(Arg[0], F);
+  Fi := 0; Ai := 1;
+  While Fi < F.Len Do
+  Begin
+    Code := Chr(F.P^[Fi]);
+    Inc(Fi);
+    Star := False;
+    Cnt := 1;
+    If (Fi < F.Len) And (F.P^[Fi] = 42) Then
+    Begin
+      Star := True;
+      Inc(Fi);
+    End
+    Else If (Fi < F.Len) And (F.P^[Fi] >= 48) And (F.P^[Fi] <= 57) Then
+    Begin
+      Cnt := 0;
+      While (Fi < F.Len) And (F.P^[Fi] >= 48) And (F.P^[Fi] <= 57) Do
+      Begin
+        Cnt := Cnt * 10 + F.P^[Fi] - 48;
+        Inc(Fi);
+      End;
+    End;
+    Case Code Of
+      'a', 'A', 'Z', 'h', 'H' :
+        Begin
+          If Ai < Argc Then PStrCell(Arg[Ai], T) Else MkStr('', T);
+          Inc(Ai);
+          P := PoolPtr(T);
+          If (Code = 'h') Or (Code = 'H') Then
+          Begin
+            If Star Then Cnt := T.L;
+            If Cnt > T.L Then Cnt := T.L;
+            K := 0;
+            While K < Cnt Do
+            Begin
+              V := 0;
+              For J := 0 To 1 Do
+              Begin
+                Sz := 0;
+                If K + J < Cnt Then
+                Begin
+                  Sz := P^[K + J];
+                  If (Sz >= 48) And (Sz <= 57) Then Sz := Sz - 48
+                  Else If (Sz Or 32 >= 97) And (Sz Or 32 <= 102) Then Sz := (Sz Or 32) - 87
+                  Else Sz := 0;
+                End;
+                If (Code = 'H') = (J = 0) Then V := V Or (Sz Shl 4) Else V := V Or Sz;
+              End;
+              BufAddC(B, V);
+              K := K + 2;
+            End;
+          End
+          Else
+          Begin
+            If Star Then
+            Begin
+              Cnt := T.L;
+              If Code = 'Z' Then Inc(Cnt);
+            End;
+            For K := 0 To Cnt - 1 Do
+              If (K < T.L) And Not ((Code = 'Z') And (K = Cnt - 1)) Then BufAddC(B, P^[K])
+              Else If Code = 'A' Then BufAddC(B, 32)
+              Else BufAddC(B, 0);
+          End;
+        End;
+      'x' : For K := 1 To Cnt Do BufAddC(B, 0);
+      'X' : If B.Len >= Cnt Then B.Len := B.Len - Cnt Else B.Len := 0;
+      '@' :
+        Begin
+          While B.Len < Cnt Do BufAddC(B, 0);
+          B.Len := Cnt;
+        End;
+    Else
+      Begin
+        If Star Then Cnt := Argc - Ai;
+        For K := 1 To Cnt Do
+        Begin
+          If Ai < Argc Then D := PReal(Arg[Ai]) Else D := 0;
+          Inc(Ai);
+          Case Code Of
+            'c', 'C' : BufAddC(B, PInt(Arg[Ai - 1]) And 255);
+            's', 'S', 'v' :
+              Begin
+                V := PInt(Arg[Ai - 1]);
+                BufAddC(B, V And 255); BufAddC(B, (V Shr 8) And 255);
+              End;
+            'n' :
+              Begin
+                V := PInt(Arg[Ai - 1]);
+                BufAddC(B, (V Shr 8) And 255); BufAddC(B, V And 255);
+              End;
+            'i', 'I', 'l', 'L', 'V', 'N', 'q', 'Q', 'J', 'P' :
+              Begin
+                { entier : double -> octets (64 bits au plus) }
+                D := Int(D);
+                If D < 0 Then D := D + 18446744073709551616.0;
+                Hi := Int(D / 4294967296.0);
+                Lo := D - Hi * 4294967296.0;
+                For J := 0 To 3 Do
+                Begin
+                  B8[J] := Trunc(Lo - Int(Lo / 256) * 256);
+                  Lo := Int(Lo / 256);
+                  B8[J + 4] := Trunc(Hi - Int(Hi / 256) * 256);
+                  Hi := Int(Hi / 256);
+                End;
+                If (Code = 'N') Or (Code = 'J') Then
+                Begin
+                  If Code = 'J' Then For J := 7 DownTo 4 Do BufAddC(B, B8[J]);
+                  For J := 3 DownTo 0 Do BufAddC(B, B8[J]);
+                End
+                Else If Code In ['q', 'Q', 'P'] Then For J := 0 To 7 Do BufAddC(B, B8[J])
+                Else For J := 0 To 3 Do BufAddC(B, B8[J]);
+              End;
+            'f', 'g', 'G' :
+              Begin
+                Sg := D;
+                Move(Sg, B4, 4);
+                If Code = 'G' Then For J := 3 DownTo 0 Do BufAddC(B, B4[J])
+                Else For J := 0 To 3 Do BufAddC(B, B4[J]);
+              End;
+            'd', 'e', 'E' :
+              Begin
+                Move(D, B8, 8);
+                If Code = 'E' Then For J := 7 DownTo 0 Do BufAddC(B, B8[J])
+                Else For J := 0 To 7 Do BufAddC(B, B8[J]);
+              End;
+          Else
+            VmFail('pack() : code de format inconnu ' + Code);
+          End;
+        End;
+      End;
+    End;
+  End;
+  MkStrB(B.P, B.Len, R);
+  BufFree(F); BufFree(B);
+End;
+
+{ caracteres d'une classe de ctype_* }
+Function PCtypeOk(Id, C : LongInt) : Boolean;
+Begin
+  Case Id Of
+    pfCtypeDigit : PCtypeOk := (C >= 48) And (C <= 57);
+    pfCtypeAlpha : PCtypeOk := ((C Or 32) >= 97) And ((C Or 32) <= 122);
+    pfCtypeAlnum : PCtypeOk := ((C >= 48) And (C <= 57)) Or (((C Or 32) >= 97) And ((C Or 32) <= 122));
+    pfCtypeSpace : PCtypeOk := (C = 32) Or ((C >= 9) And (C <= 13));
+    pfCtypeUpper : PCtypeOk := (C >= 65) And (C <= 90);
+    pfCtypeLower : PCtypeOk := (C >= 97) And (C <= 122);
+    pfCtypeXdigit : PCtypeOk := ((C >= 48) And (C <= 57)) Or (((C Or 32) >= 97) And ((C Or 32) <= 102));
+    pfCtypePunct : PCtypeOk := (C > 32) And (C < 127) And Not (((C >= 48) And (C <= 57)) Or
+                               (((C Or 32) >= 97) And ((C Or 32) <= 122)));
+  Else
+    PCtypeOk := False;
+  End;
+End;
+
+{ preg_replace d'un sujet (motif et remplacement : chaines ou tableaux) }
+Procedure PRegRepl(Var Arg : Array Of TCell; Id : LongInt; Var Subj : TCell; Lim : LongInt; Var Cnt : LongInt;
+                   Var R : TCell);
+Var T, Y, Pat, Rep : TCell; K, J, Pk : LongInt;
+Begin
+  PStrCell(Subj, T);
+  If PIsArr(Arg[0]) Then
+  Begin
+    K := PArrNext(Arg[0].I, 0);
+    J := -1;
+    If PIsArr(Arg[1]) Then J := PArrNext(Arg[1].I, 0);
+    While (K >= 0) And (T.T <> vtNil) Do
+    Begin
+      Pat := DVal^[K];
+      If PIsArr(Arg[1]) Then
+      Begin
+        If J >= 0 Then Rep := DVal^[J] Else MkStr('', Rep);
+        If J >= 0 Then J := PArrNext(Arg[1].I, J + 1);
+      End
+      Else Rep := Arg[1];
+      Pk := RxFind(Pat);
+      If Pk < 0 Then
+      Begin
+        MkNil(T);
+        Break;
+      End;
+      Inc(RxCache[Pk].Lock);
+      PRxReplace(Pk, T, Rep, Id = pfPregReplaceCb, Lim, Cnt, Y);
+      Dec(RxCache[Pk].Lock);
+      T := Y;
+      K := PArrNext(Arg[0].I, K + 1);
+    End;
+    R := T;
+  End
+  Else
+  Begin
+    MkNil(R);
+    Pk := RxFind(Arg[0]);
+    If Pk < 0 Then Exit;
+    Inc(RxCache[Pk].Lock);
+    PRxReplace(Pk, T, Arg[1], Id = pfPregReplaceCb, Lim, Cnt, R);
+    Dec(RxCache[Pk].Lock);
+  End;
+End;
+
+{ fonctions de PHP ajoutees par la demande 334 (PhpBuiltin, sinon) }
+Procedure PhpBuiltin2(Id, Argc : LongInt; Var Arg : Array Of TCell; Var R : TCell);
+Var T, T2, X, Y, Kc : TCell; P, Q : PBytes; B : TBuf; K, J, N, M, I, St, Fl, Lim, Cnt, Ob, Ob2, Pk : LongInt;
+    S, S2 : String; Ok : Boolean; Loc : Array[0..15] Of TCell; Sv : TCell; SvOn : Boolean;
+    Pat, Rep : TCell; Retry : Boolean; Grp : Array[0..MaxRxGrp] Of LongInt;
+Begin
+  MkNil(R);
+  BufInit(B);
+  Case Id Of
+    pfPregMatch, pfPregMatchAll :
+      Begin
+        MkBool(False, R);
+        RxLastErr := 0;
+        Pk := RxFind(Arg[0]);
+        If Pk < 0 Then Exit;
+        Inc(RxCache[Pk].Lock);
+        RxSetSubj(Arg[1], RxSubj);
+        Fl := 0;
+        If Argc > 3 Then Fl := PInt(Arg[3]);
+        St := 0;
+        If Argc > 4 Then St := PInt(Arg[4]);
+        If St < 0 Then
+        Begin
+          St := RxLen + St;
+          If St < 0 Then St := 0;
+        End;
+        If St > RxLen Then
+        Begin
+          RxLastErr := 1;
+          If Argc > 2 Then
+          Begin
+            MkObj(PArrNew, X);
+            PSetRef(Arg[2], X);
+          End;
+          Dec(RxCache[Pk].Lock);
+          Exit;
+        End;
+        RxNoEmpty := -1;
+        If Id = pfPregMatch Then
+        Begin
+          RxStartAt := St;
+          Ok := RxExec(RxCache[Pk], St, False);
+          If RxLastErr = 0 Then
+          Begin
+            If Argc > 2 Then
+            Begin
+              If Ok Then MkObj(PRxMatchArr(RxCache[Pk], Fl, True), X) Else MkObj(PArrNew, X);
+              PSetRef(Arg[2], X);
+            End;
+            MkInt(Ord(Ok), R);
+          End
+          Else If Argc > 2 Then
+          Begin
+            MkObj(PArrNew, X);
+            PSetRef(Arg[2], X);
+          End;
+        End
+        Else
+        Begin
+          { preg_match_all : PREG_PATTERN_ORDER (1, par defaut) ou PREG_SET_ORDER (2) }
+          If (Fl And 3) = 0 Then Fl := Fl Or 1;
+          N := RxCache[Pk].NGrp;
+          Ob := PArrNew;
+          If (Fl And 1) <> 0 Then
+            For J := 0 To N Do Grp[J] := PArrNew;
+          Cnt := 0;
+          Retry := False;
+          While (RxLastErr = 0) And RxNext(RxCache[Pk], St, Retry) Do
+          Begin
+            Inc(Cnt);
+            If (Fl And 1) <> 0 Then
+            Begin
+              For J := 0 To N Do
+              Begin
+                PRxGrp(J, Fl, X);
+                PArrPush(Grp[J], X);
+              End;
+            End
+            Else
+            Begin
+              MkObj(PRxMatchArr(RxCache[Pk], Fl, True), X);
+              PArrPush(Ob, X);
+            End;
+            If RxSlot[1] = RxSlot[0] Then Retry := True;
+            St := RxSlot[1];
+          End;
+          If (Fl And 1) <> 0 Then
+            For J := 0 To N Do
+            Begin
+              S := PRxName(RxCache[Pk], J);
+              If S <> '' Then
+              Begin
+                MkObj(PArrCopy(Grp[J]), X);
+                PSetStrKey(Ob, S, X);
+              End;
+              MkObj(Grp[J], X);
+              MkInt(J, Kc);
+              PArrSet(Ob, Kc, X);
+            End;
+          If RxLastErr = 0 Then MkInt(Cnt, R);
+          If Argc > 2 Then
+          Begin
+            MkObj(Ob, X);
+            PSetRef(Arg[2], X);
+          End;
+        End;
+        Dec(RxCache[Pk].Lock);
+      End;
+    pfPregReplace, pfPregReplaceCb :
+      Begin
+        { motif(s), remplacement(s) ou rappel, sujet(s), limite, &compte }
+        RxLastErr := 0;
+        Lim := -1;
+        If Argc > 3 Then Lim := PInt(Arg[3]);
+        If Lim < 0 Then Lim := -1;
+        Cnt := 0;
+        If PIsArr(Arg[2]) Then
+        Begin
+          Ob := PArrNew;
+          K := PArrNext(Arg[2].I, 0);
+          While (K >= 0) And (VmErr = '') Do
+          Begin
+            X := DVal^[K];
+            PRegRepl(Arg, Id, X, Lim, Cnt, Y);
+            If Y.T <> vtNil Then
+            Begin
+              Kc := DKey^[K];
+              PArrSet(Ob, Kc, Y);
+            End;
+            K := PArrNext(Arg[2].I, K + 1);
+          End;
+          MkObj(Ob, R);
+        End
+        Else PRegRepl(Arg, Id, Arg[2], Lim, Cnt, R);
+        If Argc > 4 Then
+        Begin
+          MkInt(Cnt, X);
+          PSetRef(Arg[4], X);
+        End;
+      End;
+    pfPregSplit :
+      Begin
+        MkBool(False, R);
+        RxLastErr := 0;
+        Pk := RxFind(Arg[0]);
+        If Pk < 0 Then Exit;
+        Lim := -1;
+        If Argc > 2 Then If Arg[2].T <> vtNil Then Lim := PInt(Arg[2]);
+        Fl := 0;
+        If Argc > 3 Then Fl := PInt(Arg[3]);
+        Inc(RxCache[Pk].Lock);
+        PRxSplit(Pk, Arg[1], Lim, Fl, R);
+        Dec(RxCache[Pk].Lock);
+      End;
+    pfPregQuote :
+      Begin
+        PStrCell(Arg[0], T);
+        J := -1;
+        If (Argc > 1) And (Arg[1].T <> vtNil) Then
+        Begin
+          PStrCell(Arg[1], T2);
+          If T2.L > 0 Then J := PoolPtr(T2)^[0];
+        End;
+        PStrCell(Arg[0], T);
+        P := PoolPtr(T);
+        For K := 0 To T.L - 1 Do
+        Begin
+          I := P^[K];
+          If I = 0 Then BufAdd(B, '\000')
+          Else
+          Begin
+            If (Chr(I) In ['.', '\', '+', '*', '?', '[', '^', ']', '$', '(', ')', '{', '}', '=', '!', '>', '<', '|',
+                           ':', '-', '#']) Or (I = J) Then BufAddC(B, 92);
+            BufAddC(B, I);
+          End;
+        End;
+        PRet(B, R);
+      End;
+    pfPregGrep :
+      Begin
+        MkBool(False, R);
+        RxLastErr := 0;
+        Pk := RxFind(Arg[0]);
+        If (Pk < 0) Or Not PIsArr(Arg[1]) Then Exit;
+        Fl := 0;
+        If Argc > 2 Then Fl := PInt(Arg[2]);
+        Inc(RxCache[Pk].Lock);
+        Ob := PArrNew;
+        K := PArrNext(Arg[1].I, 0);
+        While (K >= 0) And (RxLastErr = 0) Do
+        Begin
+          X := DVal^[K];
+          RxSetSubj(X, RxSubj);
+          RxStartAt := 0; RxNoEmpty := -1;
+          Ok := RxExec(RxCache[Pk], 0, False);
+          If Ok <> ((Fl And 1) <> 0) Then
+          Begin
+            X := DVal^[K]; Kc := DKey^[K];
+            PArrSet(Ob, Kc, X);
+          End;
+          K := PArrNext(Arg[1].I, K + 1);
+        End;
+        Dec(RxCache[Pk].Lock);
+        If RxLastErr = 0 Then MkObj(Ob, R);
+      End;
+    pfPregLastError : MkInt(RxLastErr, R);
+    pfPregLastErrorMsg :
+      Case RxLastErr Of
+        0 : MkStr('No error', R);
+        2 : MkStr('Backtrack limit exhausted', R);
+        3 : MkStr('Recursion limit exhausted', R);
+        4 : MkStr('Malformed UTF-8 characters, possibly incorrectly encoded', R);
+        5 : MkStr('The offset did not correspond to the beginning of a valid UTF-8 code point', R);
+        6 : MkStr('JIT stack limit exhausted', R);
+      Else
+        MkStr('Internal error', R);
+      End;
+    pfStrtr :
+      If Argc >= 3 Then
+      Begin
+        PStrCell(Arg[1], T); PStrCell(Arg[2], T2);
+        N := T.L;
+        If T2.L < N Then N := T2.L;
+        PStrCell(Arg[0], X);
+        If (N = 0) Then R := X
+        Else
+        Begin
+          { table de 256 octets dans B }
+          For K := 0 To 255 Do BufAddC(B, K);
+          P := PoolPtr(T); Q := PoolPtr(T2);
+          For K := 0 To N - 1 Do B.P^[P^[K]] := Q^[K];
+          If PoolNew(X.L, Y) Then
+          Begin
+            P := PoolPtr(X); Q := PoolPtr(Y);
+            For K := 0 To X.L - 1 Do Q^[K] := B.P^[P^[K]];
+          End;
+          R := Y;
+        End;
+      End
+      Else If PIsArr(Arg[1]) Then PStrtrArr(Arg[0], Arg[1].I, R)
+      Else PStrCell(Arg[0], R);
+    pfStrpbrk :
+      Begin
+        MkBool(False, R);
+        PStrCell(Arg[0], T); PStrCell(Arg[1], T2);
+        P := PoolPtr(T); Q := PoolPtr(T2);
+        For K := 0 To T.L - 1 Do
+          For J := 0 To T2.L - 1 Do
+            If P^[K] = Q^[J] Then
+            Begin
+              MkStrB(@P^[K], T.L - K, R);
+              Exit;
+            End;
+      End;
+    pfStrspn, pfStrcspn :
+      Begin
+        PStrCell(Arg[0], T); PStrCell(Arg[1], T2);
+        St := 0; N := T.L;
+        If Argc > 2 Then
+        Begin
+          St := PInt(Arg[2]);
+          If St < 0 Then St := T.L + St;
+          If St < 0 Then St := 0;
+          If St > T.L Then St := T.L;
+        End;
+        If (Argc > 3) And (Arg[3].T <> vtNil) Then
+        Begin
+          M := PInt(Arg[3]);
+          If M < 0 Then N := T.L + M Else N := St + M;
+          If N > T.L Then N := T.L;
+          If N < St Then N := St;
+        End;
+        P := PoolPtr(T); Q := PoolPtr(T2);
+        K := St;
+        While K < N Do
+        Begin
+          Ok := False;
+          For J := 0 To T2.L - 1 Do If P^[K] = Q^[J] Then Ok := True;
+          If Ok <> (Id = pfStrspn) Then Break;
+          Inc(K);
+        End;
+        MkInt(K - St, R);
+      End;
+    pfCtypeDigit, pfCtypeAlpha, pfCtypeAlnum, pfCtypeSpace, pfCtypeUpper, pfCtypeLower, pfCtypeXdigit,
+    pfCtypePunct :
+      Begin
+        Ok := IsStrCell(Arg[0]);
+        If Ok Then
+        Begin
+          PStrCell(Arg[0], T);
+          P := PoolPtr(T);
+          Ok := T.L > 0;
+          For K := 0 To T.L - 1 Do If Not PCtypeOk(Id, P^[K]) Then Ok := False;
+        End;
+        MkBool(Ok, R);
+      End;
+    pfUnpack :
+      Begin
+        K := 0;
+        If Argc > 2 Then K := PInt(Arg[2]);
+        PUnpack(Arg[0], Arg[1], K, R);
+      End;
+    pfPack : PPack(Arg, Argc, R);
+    pfStreamGetContents, pfFread :
+      Begin
+        MkBool(False, R);
+        K := PFhIdx(Arg[0]);
+        If (K < 0) Or (K > 18) Or Not PFhUsed[K] Or (PFhMode[K] <> 0) Then Exit;
+        St := PFhPos[K];
+        N := PFhBuf[K].Len - St;
+        If Id = pfFread Then
+        Begin
+          M := PInt(Arg[1]);
+          If M < N Then N := M;
+        End
+        Else
+        Begin
+          If (Argc > 2) And (PInt(Arg[2]) >= 0) Then
+          Begin
+            St := PInt(Arg[2]);
+            If St > PFhBuf[K].Len Then St := PFhBuf[K].Len;
+            N := PFhBuf[K].Len - St;
+          End;
+          If (Argc > 1) And (Arg[1].T <> vtNil) And (PInt(Arg[1]) >= 0) And (PInt(Arg[1]) < N) Then N := PInt(Arg[1]);
+        End;
+        If N < 0 Then N := 0;
+        If N > 0 Then MkStrB(@PFhBuf[K].P^[St], N, R) Else MkStr('', R);
+        PFhPos[K] := St + N;
+      End;
+    pfFtell, pfFseek, pfRewind :
+      Begin
+        K := PFhIdx(Arg[0]);
+        If (K < 0) Or (K > 18) Or Not PFhUsed[K] Or (PFhMode[K] <> 0) Then
+        Begin
+          If Id = pfFseek Then MkInt(-1, R) Else MkBool(False, R);
+          Exit;
+        End;
+        If Id = pfFtell Then MkInt(PFhPos[K], R)
+        Else If Id = pfRewind Then
+        Begin
+          PFhPos[K] := 0;
+          MkBool(True, R);
+        End
+        Else
+        Begin
+          M := PInt(Arg[1]);
+          J := 0;
+          If Argc > 2 Then J := PInt(Arg[2]);
+          If J = 1 Then M := M + PFhPos[K] Else If J = 2 Then M := M + PFhBuf[K].Len;
+          If M < 0 Then MkInt(-1, R)
+          Else
+          Begin
+            PFhPos[K] := M;
+            MkInt(0, R);
+          End;
+        End;
+      End;
+    pfFflush : MkBool(True, R);
+    pfIsResource :
+      Begin
+        K := PInt(Arg[0]) - 1;
+        If (Arg[0].T = vtInt) And (K >= 0) And (K <= 18) Then
+        Begin
+          If K = 16 Then MkBool(True, R) Else MkBool(PFhUsed[K], R);
+        End
+        Else MkBool(False, R);
+      End;
+    pfFprintf :
+      Begin
+        PSprintf(Arg, Argc, 1, B);
+        K := PFhIdx(Arg[0]);
+        If (K = 17) Or (K = 18) Then BufAddB(VmOut, B.P, B.Len)
+        Else If (K >= 0) And (K <= 15) And PFhUsed[K] And (PFhMode[K] = 1) Then Dummy := PWrite(PFhH[K], B.P, B.Len);
+        MkInt(B.Len, R);
+      End;
+    pfGetClass :
+      If PIsExc(Arg[0]) Then MkStr(PExcClass(Arg[0].I), R)
+      Else If PIsClo(Arg[0]) Then MkStr('Closure', R)
+      Else If PIsArr(Arg[0]) Then MkStr('stdClass', R)
+      Else MkBool(False, R);
+    pfNewExc :
+      Begin
+        { new Exception($message, $code, $previous) }
+        S := CellPStr(Arg[0]);
+        If Argc < 2 Then MkStr('', Arg[1]);
+        If Argc < 3 Then MkInt(0, Arg[2]);
+        If Argc < 4 Then MkNil(Arg[3]);
+        MkObj(PExcNew(S, Arg[1], Arg[2], Arg[3]), R);
+      End;
+    pfCallUserFunc :
+      Begin
+        For K := 1 To Argc - 1 Do Loc[K - 1] := Arg[K];
+        Dummy := Ord(PhpCallValue(Arg[0], Argc - 1, Loc, R));
+      End;
+    pfCallUserFuncArray :
+      Begin
+        N := 0;
+        If PIsArr(Arg[1]) Then
+        Begin
+          K := PArrNext(Arg[1].I, 0);
+          While (K >= 0) And (N < 16) Do
+          Begin
+            Loc[N] := DVal^[K];
+            Inc(N);
+            K := PArrNext(Arg[1].I, K + 1);
+          End;
+        End;
+        Dummy := Ord(PhpCallValue(Arg[0], N, Loc, R));
+      End;
+    pfIsCallable :
+      Begin
+        Ok := PIsClo(Arg[0]);
+        If Not Ok And IsStrCell(Arg[0]) Then
+        Begin
+          S := UpStr(CellPStr(Arg[0]));
+          While (S <> '') And (S[1] = '\') Do Delete(S, 1, 1);
+          Ok := PFnLookup(S, K, J);
+          If Not Ok And (S <> '') And (S[1] <> '#') Then
+            For K := 0 To NPhpFn - 1 Do If PhpFnNames[K] = S Then Ok := True;
+        End;
+        MkBool(Ok, R);
+      End;
+    pfArrayMap :
+      Begin
+        Ob := PArrNew;
+        If Argc = 2 Then
+        Begin
+          If Not PIsArr(Arg[1]) Then
+          Begin
+            VmFail('array_map() : tableau attendu');
+            Exit;
+          End;
+          K := PArrNext(Arg[1].I, 0);
+          While (K >= 0) And (VmErr = '') Do
+          Begin
+            Loc[0] := DVal^[K];
+            Kc := DKey^[K];
+            If Arg[0].T = vtNil Then X := Loc[0]
+            Else If Not PhpCallValue(Arg[0], 1, Loc, X) Then Break;
+            PArrSet(Ob, Kc, X);
+            K := PArrNext(Arg[1].I, K + 1);
+          End;
+        End
+        Else
+        Begin
+          M := 0;
+          For J := 1 To Argc - 1 Do
+            If PIsArr(Arg[J]) And (DictCount(Arg[J].I) > M) Then M := DictCount(Arg[J].I);
+          For I := 0 To M - 1 Do
+          Begin
+            For J := 1 To Argc - 1 Do
+            Begin
+              MkNil(Loc[J - 1]);
+              If PIsArr(Arg[J]) Then
+              Begin
+                K := PArrNth(Arg[J].I, I);
+                If K >= 0 Then Loc[J - 1] := DVal^[K];
+              End;
+            End;
+            If Arg[0].T = vtNil Then
+            Begin
+              Ob2 := PArrNew;
+              For J := 0 To Argc - 2 Do PArrPush(Ob2, Loc[J]);
+              MkObj(Ob2, X);
+            End
+            Else If Not PhpCallValue(Arg[0], Argc - 1, Loc, X) Then Break;
+            PArrPush(Ob, X);
+          End;
+        End;
+        MkObj(Ob, R);
+      End;
+    pfUsort, pfUasort, pfUksort :
+      Begin
+        If Not PIsArr(Arg[0]) Then
+        Begin
+          MkBool(False, R);
+          Exit;
+        End;
+        Sv := SortCb; SvOn := SortCbOn;
+        SortCb := Arg[1]; SortCbOn := True;
+        PSortArr(Arg[0].I, Id = pfUksort, False, Id = pfUsort, 0);
+        SortCb := Sv; SortCbOn := SvOn;
+        MkBool(True, R);
+      End;
+    pfArrayWalk :
+      Begin
+        If PIsArr(Arg[0]) Then
+        Begin
+          K := PArrNext(Arg[0].I, 0);
+          While (K >= 0) And (VmErr = '') And VmOn Do
+          Begin
+            Loc[0] := DVal^[K]; Loc[1] := DKey^[K];
+            N := 2;
+            If Argc > 2 Then
+            Begin
+              Loc[2] := Arg[2];
+              N := 3;
+            End;
+            If Not PhpCallValue(Arg[1], N, Loc, X) Then Break;
+            K := PArrNext(Arg[0].I, K + 1);
+          End;
+        End;
+        MkBool(True, R);
+      End;
+    pfArrayReduce :
+      Begin
+        If Argc > 2 Then R := Arg[2];
+        If PIsArr(Arg[0]) Then
+        Begin
+          K := PArrNext(Arg[0].I, 0);
+          While (K >= 0) And (VmErr = '') Do
+          Begin
+            Loc[0] := R; Loc[1] := DVal^[K];
+            If Not PhpCallValue(Arg[1], 2, Loc, X) Then Break;
+            R := X;
+            K := PArrNext(Arg[0].I, K + 1);
+          End;
+        End;
+      End;
+    pfArrayFind, pfArrayAny, pfArrayAll :
+      Begin
+        If Id = pfArrayAll Then MkBool(True, R) Else If Id = pfArrayAny Then MkBool(False, R);
+        If PIsArr(Arg[0]) Then
+        Begin
+          K := PArrNext(Arg[0].I, 0);
+          While (K >= 0) And (VmErr = '') Do
+          Begin
+            Loc[0] := DVal^[K]; Loc[1] := DKey^[K];
+            If Not PhpCallValue(Arg[1], 2, Loc, X) Then Break;
+            Ok := PBool(X);
+            If Ok And (Id = pfArrayFind) Then
+            Begin
+              R := DVal^[K];
+              Exit;
+            End;
+            If Ok And (Id = pfArrayAny) Then
+            Begin
+              MkBool(True, R);
+              Exit;
+            End;
+            If Not Ok And (Id = pfArrayAll) Then
+            Begin
+              MkBool(False, R);
+              Exit;
+            End;
+            K := PArrNext(Arg[0].I, K + 1);
+          End;
+        End;
+      End;
+    pfMbStrSplit :
+      Begin
+        PStrCell(Arg[0], T);
+        N := 1;
+        If Argc > 1 Then N := PInt(Arg[1]);
+        If N < 1 Then N := 1;
+        RxSetSubj(T, RxSubj);
+        Ob := PArrNew;
+        K := 0;
+        While K < RxLen Do
+        Begin
+          St := K;
+          For J := 1 To N Do
+            If K < RxLen Then
+            Begin
+              If RxS^[K] >= $C0 Then
+              Begin
+                I := RxU8(RxS, K, RxLen, M);
+                K := K + M;
+              End
+              Else Inc(K);
+            End;
+          MkStrB(@RxS^[St], K - St, X);
+          PArrPush(Ob, X);
+        End;
+        MkObj(Ob, R);
+      End;
+    pfSubstrCompare :
+      Begin
+        PStrCell(Arg[0], T); PStrCell(Arg[1], T2);
+        St := PInt(Arg[2]);
+        If St < 0 Then St := T.L + St;
+        If St < 0 Then St := 0;
+        If St > T.L Then
+        Begin
+          VmFail('substr_compare() : position hors de la cha'#140'ne');
+          Exit;
+        End;
+        N := T.L - St;
+        If T2.L > N Then M := T2.L Else M := N;
+        If (Argc > 3) And (Arg[3].T <> vtNil) Then
+        Begin
+          M := PInt(Arg[3]);
+        End;
+        Ok := (Argc > 4) And PBool(Arg[4]);
+        P := PoolPtr(T); Q := PoolPtr(T2);
+        I := 0;
+        K := 0;
+        While (I = 0) And (K < M) Do
+        Begin
+          If (K >= N) And (K >= T2.L) Then Break;
+          If K >= N Then I := -1
+          Else If K >= T2.L Then I := 1
+          Else If Ok Then I := PLow(P^[St + K]) - PLow(Q^[K])
+          Else I := P^[St + K] - Q^[K];
+          Inc(K);
+        End;
+        If I < 0 Then I := -1 Else If I > 0 Then I := 1;
+        MkInt(I, R);
+      End;
+  Else
+    If (Id >= 300) And (Id - 300 < NPhpFn) Then VmFail('fonction PHP non disponible : ' + LoStr(PhpFnNames[Id - 300]) + '()')
+    Else VmFail('fonction PHP non disponible (' + IStr(Id) + ')');
+  End;
+  If B.P <> Nil Then BufFree(B);
+End;
+
+{ debut d'un script PHP : gestionnaires, flux, $argv et $argc }
+Procedure PhpStart;
+Var K, Ar, N : LongInt; V : TCell; S, A : String; Q : Boolean;
+Begin
+  NPTry := 0; PTryFloor := 0; VmExitCode := 0; RxLastErr := 0; PendOn := False;
+  SortCbOn := False;
+  PStdinDone := False;
+  For K := 16 To 18 Do
+  Begin
+    If PFhUsed[K] Then BufFree(PFhBuf[K]);
+    BufInit(PFhBuf[K]);
+    PFhUsed[K] := K > 16; PFhMode[K] := 2; PFhPos[K] := 0;
+  End;
+  For K := 0 To MaxRxCache - 1 Do RxCache[K].Lock := 0;
+  If Not PhpCli Or (Pages[Prog].ArgvSlot < 0) Then Exit;
+  Ar := PArrNew;
+  MkStr(ParamStr(PhpArg0), V);
+  PArrPush(Ar, V);
+  If (ParamCount = PhpArg0 + 1) And (Pos(' ', ParamStr(PhpArg0 + 1)) > 0) Then
+  Begin
+    { PHP Developer : les arguments en une seule chaine (separes par des
+      espaces, "..." pour un argument qui en contient) }
+    S := ParamStr(PhpArg0 + 1);
+    K := 1;
+    While K <= Length(S) Do
+    Begin
+      While (K <= Length(S)) And (S[K] = ' ') Do Inc(K);
+      If K > Length(S) Then Break;
+      A := '';
+      Q := False;
+      While (K <= Length(S)) And (Q Or (S[K] <> ' ')) Do
+      Begin
+        If S[K] = '"' Then Q := Not Q Else A := A + S[K];
+        Inc(K);
+      End;
+      MkStr(A, V);
+      PArrPush(Ar, V);
+    End;
+  End
+  Else
+    For K := PhpArg0 + 1 To ParamCount Do
+    Begin
+      MkStr(ParamStr(K), V);
+      PArrPush(Ar, V);
+    End;
+  N := Pages[Prog].ArgvSlot;
+  MkObj(Ar, Mem^[N]);
+  MkInt(DictCount(Ar), Mem^[N + 1]);
+End;
+
 Procedure PhpBuiltin(Id, Argc : LongInt; Var Arg : Array Of TCell; Var R : TCell);
 Var T, T2, T3, X, Y, Kc : TCell; P, Q : PBytes; B : TBuf; K, J, N, M, I, A, St, Len, Ob, Ob2, Pos_ : LongInt;
     D, D2 : Double; S, S2, S3 : String; Ok, NoCase : Boolean; Y_, Mo_, D_, H_, Mi_, Sc_, Wd_ : LongInt;
+    FArgs : Array[0..1] Of TCell;
 Begin
   MkNil(R);
   BufInit(B);
@@ -21904,7 +26478,8 @@ Begin
           PNumCell(X, Y);
           If Y.T = vtReal Then
           Begin
-            If (Y.R > 2147483647.0) Or (Y.R < -2147483648.0) Then MkInt(0, R) Else MkInt(Trunc(Y.R), R);
+            If (Y.R > 2147483647.0) Or (Y.R < -2147483648.0) Then PMkI64(PDblToI64(Y.R), R)
+            Else MkInt(Trunc(Y.R), R);
           End
           Else R := Y;
           If PIsArr(X) Then MkInt(Ord(DictCount(X.I) > 0), R);
@@ -22423,17 +26998,34 @@ Begin
       Begin
         A := PArrArg(Arg[0], 'array_filter');
         If A < 0 Then Exit;
-        If Argc > 1 Then
-        Begin
-          VmFail('array_filter() : fonction de rappel non prise en charge');
-          Exit;
-        End;
+        { array_filter(t, rappel, mode) : mode 2 la cle, 1 la valeur et la cle }
+        If (Argc > 2) Then M := PInt(Arg[2]) Else M := 0;
         Ob := PArrNew;
         K := PArrNext(A, 0);
-        While K >= 0 Do
+        While (K >= 0) And (VmErr = '') Do
         Begin
           X := DVal^[K];
-          If PBool(X) Then PArrSet(Ob, DKey^[K], X);
+          If (Argc > 1) And (Arg[1].T <> vtNil) Then
+          Begin
+            If M = 2 Then
+            Begin
+              FArgs[0] := DKey^[K];
+              Ok := PhpCallValue(Arg[1], 1, FArgs, Y);
+            End
+            Else If M = 1 Then
+            Begin
+              FArgs[0] := X; FArgs[1] := DKey^[K];
+              Ok := PhpCallValue(Arg[1], 2, FArgs, Y);
+            End
+            Else
+            Begin
+              FArgs[0] := X;
+              Ok := PhpCallValue(Arg[1], 1, FArgs, Y);
+            End;
+            If Not Ok Then Exit;
+          End
+          Else Y := X;
+          If PBool(Y) Then PArrSet(Ob, DKey^[K], DVal^[K]);
           K := PArrNext(A, K + 1);
         End;
         MkObj(Ob, R);
@@ -22756,6 +27348,11 @@ Begin
       Begin
         S := PPath(ArgPStr(Arg[0]));
         Ok := PStat(S, N, M, NoCase);
+        {$IFDEF OS2PC}
+        { un nom avec * ou ? n'est pas un fichier (le systeme rendrait le
+          premier qui convient : file_exists('*.csv') puis glob(), demande 334) }
+        If (Pos('*', S) > 0) Or (Pos('?', S) > 0) Then Ok := False;
+        {$ENDIF}
         Case Id Of
           pfFileExists, pfIsReadable, pfIsWritable : MkBool(Ok, R);
           pfIsFile : MkBool(Ok And Not NoCase, R);
@@ -22920,6 +27517,20 @@ Begin
       Begin
         S := ArgPStr(Arg[0]);
         S2 := LoStr(ArgPStr(Arg[1]));
+        If LoStr(Copy(S, 1, 6)) = 'php://' Then
+        Begin
+          { flux de PHP : php://stdin, php://stdout (php://output), php://stderr }
+          S3 := LoStr(Copy(S, 7, 20));
+          If S3 = 'stdin' Then
+          Begin
+            PStdinLoad;
+            MkInt(17, R);
+          End
+          Else If (S3 = 'stdout') Or (S3 = 'output') Then MkInt(18, R)
+          Else If S3 = 'stderr' Then MkInt(19, R)
+          Else MkBool(False, R);
+          Exit;
+        End;
         K := -1;
         For J := 15 DownTo 0 Do If Not PFhUsed[J] Then K := J;
         If (K < 0) Or (Pos('://', S) > 0) Then
@@ -22954,8 +27565,8 @@ Begin
       End;
     pfFgets, pfFgetc, pfFeof :
       Begin
-        K := PInt(Arg[0]) - 1;
-        If (K < 0) Or (K > 15) Or Not PFhUsed[K] Or (PFhMode[K] <> 0) Then
+        K := PFhIdx(Arg[0]);
+        If (K < 0) Or (K > 18) Or Not PFhUsed[K] Or (PFhMode[K] <> 0) Then
         Begin
           MkBool(Id = pfFeof, R);
           Exit;
@@ -22968,8 +27579,10 @@ Begin
           J := St;
           If Id = pfFgets Then
           Begin
-            While (J < PFhBuf[K].Len) And (PFhBuf[K].P^[J] <> 10) Do Inc(J);
-            If J < PFhBuf[K].Len Then Inc(J);
+            N := PFhBuf[K].Len;
+            If (Argc > 1) And (PInt(Arg[1]) > 1) And (St + PInt(Arg[1]) - 1 < N) Then N := St + PInt(Arg[1]) - 1;
+            While (J < N) And (PFhBuf[K].P^[J] <> 10) Do Inc(J);
+            If J < N Then Inc(J);
           End
           Else Inc(J);
           MkStrB(@PFhBuf[K].P^[St], J - St, R);
@@ -22978,13 +27591,23 @@ Begin
       End;
     pfFwrite, pfFputs :
       Begin
-        K := PInt(Arg[0]) - 1;
+        K := PFhIdx(Arg[0]);
+        If (K = 17) Or (K = 18) Then
+        Begin
+          { STDOUT, STDERR : avec la sortie du script }
+          PStrCell(Arg[1], T);
+          If (Argc > 2) And (PInt(Arg[2]) < T.L) And (PInt(Arg[2]) >= 0) Then T.L := PInt(Arg[2]);
+          If T.L > 0 Then BufAddB(VmOut, PoolPtr(T), T.L);
+          MkInt(T.L, R);
+          Exit;
+        End;
         If (K < 0) Or (K > 15) Or Not PFhUsed[K] Or (PFhMode[K] <> 1) Then
         Begin
           MkBool(False, R);
           Exit;
         End;
         PStrCell(Arg[1], T);
+        If (Argc > 2) And (PInt(Arg[2]) < T.L) And (PInt(Arg[2]) >= 0) Then T.L := PInt(Arg[2]);
         If T.L > 0 Then Dummy := PWrite(PFhH[K], PoolPtr(T), T.L);
         MkInt(T.L, R);
       End;
@@ -23013,7 +27636,7 @@ Begin
         If Id = pfPgEscapeString Then PEscapeSql(T, dbPg, R) Else SqlQuote(T, R, dbPg);
       End;
   Else
-    VmFail('fonction PHP non disponible : ' + LoStr(PhpFnNames[Id - 300]) + '()');
+    PhpBuiltin2(Id, Argc, Arg, R);
   End;
   If B.P <> Nil Then BufFree(B);
 End;
@@ -23028,13 +27651,261 @@ Begin
       If Lines^[K * 2] <= Pc_ Then LineOf := Lines^[K * 2 + 1] Else Exit;
 End;
 
+{ --- demande 334 : ramasse-miettes des tableaux de PHP ---
+  Les tableaux (okPArr), exceptions (okPExc) et fonctions anonymes
+  (okPClo) qu'aucune cellule ne designe plus sont liberes : marquage a
+  partir de la pile d'evaluation, des variables globales, des cadres, du
+  tas, des superglobales et des objets d'autres sortes (connexions...),
+  puis balayage. Les entrees du dictionnaire des objets liberes sont
+  retirees et le dictionnaire est tasse : les positions qui le designent
+  (pointeur interne d'un tableau, ObjB ; position d'un foreach, entier
+  marque L = $5EAC) sont renumerotees. Seulement entre deux instructions
+  de la machine (aucun objet n'est alors tenu par une variable Pascal) et
+  jamais pendant un rappel (usort, array_map... : GcBlock). }
+Var
+  GcMk : Array[0..MaxObj - 1] Of Boolean;
+  GcWk : Array[0..MaxObj - 1] Of LongInt;
+  GcWkN : LongInt;
+  GcRuns : LongInt;
+
+Procedure GcMarkId(I : LongInt);
+Begin
+  If (I >= 0) And (I < NObj) Then
+    If Not GcMk[I] Then
+    Begin
+      GcMk[I] := True;
+      GcWk[GcWkN] := I;
+      Inc(GcWkN);
+    End;
+End;
+
+Procedure GcMark(Var C : TCell);
+Begin
+  If C.T = vtObj Then GcMarkId(C.I);
+End;
+
+Procedure GcRemap(Var C : TCell; Nx : PLongs; N0 : LongInt);
+Begin
+  If (C.T = vtInt) And (C.L = $5EAC) And (C.I >= 0) And (C.I <= N0) Then C.I := Nx^[C.I];
+End;
+
+{ zone des chaines tassee (demande 334) : les chaines qu'une cellule
+  designe encore (pile, variables, cadres, tas, dictionnaire, objets,
+  collections de la requete) sont rapprochees au debut de la zone ; les
+  cellules qui se chevauchent (une chaine allongee sur place garde son
+  debut) restent ensemble. }
+Type
+  PTCellP = ^TCell;
+  TCellPtrs = Array[0..$FFFFFF] Of PTCellP;
+  PCellPtrs = ^TCellPtrs;
+
+Var
+  GcCP : PCellPtrs;
+  GcCN, GcCCap : LongInt;
+
+Procedure GcSee(Var C : TCell);
+Begin
+  If (C.T = vtStr) And (C.L > 0) And (C.I >= 0) And (C.I + C.L <= VmPool.Len) Then
+    If GcCN < GcCCap Then
+    Begin
+      GcCP^[GcCN] := @C;
+      Inc(GcCN);
+    End
+    Else GcCN := GcCCap + 1;
+End;
+
+Procedure GcStrings;
+Var K, J, M, N, A, B, E, NewLen, Sz : LongInt; Tp : PTCellP; Live : LongInt;
+
+  { tas : ordre des debuts }
+  Procedure Sift(Root, Cnt : LongInt);
+  Var Ch : LongInt; T : PTCellP;
+  Begin
+    While Root * 2 + 1 < Cnt Do
+    Begin
+      Ch := Root * 2 + 1;
+      If (Ch + 1 < Cnt) And (GcCP^[Ch + 1]^.I > GcCP^[Ch]^.I) Then Inc(Ch);
+      If GcCP^[Root]^.I >= GcCP^[Ch]^.I Then Exit;
+      T := GcCP^[Root]; GcCP^[Root] := GcCP^[Ch]; GcCP^[Ch] := T;
+      Root := Ch;
+    End;
+  End;
+
+Begin
+  GcCCap := SP + 2 + FsTop + (MemCells - HeapTop) + 2 * NDict + NObj + 6 * MaxPair + 8;
+  Sz := GcCCap * SizeOf(PTCellP);
+  GetMem(GcCP, Sz);
+  GcCN := 0;
+  For K := 0 To SP Do GcSee(Stk[K]);
+  For K := 0 To FsTop - 1 Do GcSee(Mem^[K]);
+  For K := HeapTop To MemCells - 1 Do GcSee(Mem^[K]);
+  For K := 0 To NDict - 1 Do
+  Begin
+    GcSee(DKey^[K]); GcSee(DVal^[K]);
+  End;
+  For K := 0 To NObj - 1 Do GcSee(ObjS[K]);
+  For K := 0 To MaxPair - 1 Do
+  Begin
+    GcSee(QsK[K]); GcSee(QsV[K]); GcSee(FmK[K]); GcSee(FmV[K]); GcSee(CkK[K]); GcSee(CkV[K]);
+  End;
+  GcSee(SortCb); GcSee(PendExc);
+  If GcCN > GcCCap Then
+  Begin
+    { liste incomplete : on ne touche a rien }
+    FreeMem(GcCP, Sz);
+    GcPoolLim := VmPool.Len + (33554432 - VmPool.Len) Div 2;
+    Exit;
+  End;
+  N := GcCN;
+  { tri par debut (tas) }
+  For K := N Div 2 - 1 DownTo 0 Do Sift(K, N);
+  For K := N - 1 DownTo 1 Do
+  Begin
+    Tp := GcCP^[0]; GcCP^[0] := GcCP^[K]; GcCP^[K] := Tp;
+    Sift(0, K);
+  End;
+  { intervalles rapproches }
+  NewLen := 0; K := 0;
+  While K < N Do
+  Begin
+    A := GcCP^[K]^.I; B := A + GcCP^[K]^.L;
+    J := K + 1;
+    While (J < N) And (GcCP^[J]^.I <= B) Do
+    Begin
+      E := GcCP^[J]^.I + GcCP^[J]^.L;
+      If E > B Then B := E;
+      Inc(J);
+    End;
+    If A <> NewLen Then
+    Begin
+      If A - NewLen >= B - A Then Move(VmPool.P^[A], VmPool.P^[NewLen], B - A)
+      Else For M := 0 To B - A - 1 Do VmPool.P^[NewLen + M] := VmPool.P^[A + M];
+    End;
+    For M := K To J - 1 Do GcCP^[M]^.I := GcCP^[M]^.I - A + NewLen;
+    NewLen := NewLen + B - A;
+    K := J;
+  End;
+  VmPool.Len := NewLen;
+  FreeMem(GcCP, Sz);
+  Live := NewLen;
+  If Live < 1048576 Then Live := 1048576;
+  GcPoolLim := Live + (33554432 - Live) Div 2;
+  If GcPoolLim > 4 * Live Then GcPoolLim := 4 * Live;
+End;
+
+Procedure PhpGc;
+Var Hd, Nx : PLongs; K, I, J, N0, NewN, Live : LongInt;
+Begin
+  GcWant := False;
+  If NDict < 0 Then NDict := 0;
+  GetMem(Hd, MaxObj * 4);
+  GetMem(Nx, (NDict + 1) * 4);
+  { entrees de chaque objet (listes chainees) }
+  For I := 0 To MaxObj - 1 Do Hd^[I] := -1;
+  For K := NDict - 1 DownTo 0 Do
+  Begin
+    J := DObj^[K];
+    Nx^[K] := -1;
+    If (J >= 0) And (J < NObj) Then
+    Begin
+      Nx^[K] := Hd^[J];
+      Hd^[J] := K;
+    End;
+  End;
+  { marquage }
+  GcWkN := 0;
+  For I := 0 To NObj - 1 Do GcMk[I] := False;
+  For I := 0 To NObj - 1 Do
+    If (I < 8) Or ((ObjK[I] <> 0) And (ObjK[I] <> okPArr) And (ObjK[I] <> okPExc) And (ObjK[I] <> okPClo)) Then
+      GcMarkId(I);
+  For K := 0 To SP Do GcMark(Stk[K]);
+  For K := 0 To FsTop - 1 Do GcMark(Mem^[K]);
+  For K := HeapTop To MemCells - 1 Do GcMark(Mem^[K]);
+  For K := 1 To 9 Do If PSupObj[K] > 0 Then GcMarkId(PSupObj[K]);
+  GcMark(SortCb);
+  While GcWkN > 0 Do
+  Begin
+    Dec(GcWkN);
+    I := GcWk[GcWkN];
+    GcMark(ObjS[I]);
+    If ObjK[I] = okPExc Then GcMarkId(ObjA[I])
+    Else If ObjK[I] = okPClo Then GcMarkId(ObjB[I]);
+    K := Hd^[I];
+    While K >= 0 Do
+    Begin
+      GcMark(DKey^[K]); GcMark(DVal^[K]);
+      K := Nx^[K];
+    End;
+  End;
+  { balayage des objets : ils vont dans la liste libre }
+  For I := 8 To NObj - 1 Do
+    If Not GcMk[I] And ((ObjK[I] = okPArr) Or (ObjK[I] = okPExc) Or (ObjK[I] = okPClo)) Then
+    Begin
+      ObjK[I] := 0; ObjA[I] := 0; ObjB[I] := 0; ObjH[I] := -1;
+      MkNil(ObjS[I]);
+      If GcFreeN < MaxObj Then
+      Begin
+        GcFree[GcFreeN] := I;
+        Inc(GcFreeN);
+      End;
+    End;
+  { dictionnaire tasse ; Nx : nouvelle position de chaque ancienne }
+  N0 := NDict; NewN := 0;
+  For K := 0 To N0 - 1 Do
+  Begin
+    Nx^[K] := NewN;
+    J := DObj^[K];
+    If (J >= 0) And (J < NObj) And (ObjK[J] <> 0) Then
+    Begin
+      If NewN <> K Then
+      Begin
+        DObj^[NewN] := J; DKey^[NewN] := DKey^[K]; DVal^[NewN] := DVal^[K];
+      End;
+      Inc(NewN);
+    End;
+  End;
+  Nx^[N0] := NewN;
+  NDict := NewN;
+  For I := 8 To NObj - 1 Do
+    If (ObjK[I] = okPArr) And (ObjB[I] >= 0) Then
+    Begin
+      If ObjB[I] <= N0 Then ObjB[I] := Nx^[ObjB[I]] Else ObjB[I] := NewN;
+    End;
+  For I := 0 To NObj - 1 Do
+  Begin
+    If (ObjLo[I] >= 0) And (ObjLo[I] <= N0) Then ObjLo[I] := Nx^[ObjLo[I]] Else ObjLo[I] := 0;
+    If (ObjHi[I] + 1 >= 0) And (ObjHi[I] + 1 <= N0) Then ObjHi[I] := Nx^[ObjHi[I] + 1] - 1
+    Else ObjHi[I] := NewN - 1;
+  End;
+  For K := 0 To SP Do GcRemap(Stk[K], Nx, N0);
+  For K := 0 To FsTop - 1 Do GcRemap(Mem^[K], Nx, N0);
+  FreeMem(Nx, (N0 + 1) * 4);
+  FreeMem(Hd, MaxObj * 4);
+  { prochain passage : quand la moitie de la place restante est prise }
+  Live := NObj - GcFreeN;
+  GcObjLim := Live + (MaxObj - Live) Div 2;
+  GcDictLim := NDict + (MaxDictE - NDict) Div 2;
+  { la zone des chaines, si elle a beaucoup grandi }
+  If VmPool.Len >= GcPoolLim Then GcStrings;
+  Inc(GcRuns);
+End;
+
 Procedure VmRun(Budget : LongInt);
 Var Code : PLongs; Op, A, B, C, D, E, K, F, N_ : LongInt; X, Y : TCell; Pc0 : LongInt; Q : PBytes;
 Begin
   Code := Pages[Prog].Code;
-  While (Budget > 0) And VmOn And (VmErr = '') Do
+  While (Budget > 0) And VmOn And (VmErr = '') And (PC >= 0) Do
   Begin
     Dec(Budget);
+    If GcWant Then
+      If PhpStyle And (GcBlock = 0) Then PhpGc;
+    If PendOn Then
+    Begin
+      { exception levee dans un rappel : elle repart d'ici }
+      PendOn := False;
+      PThrow(PendExc);
+      If (PC < 0) Or (VmErr <> '') Then Break;
+    End;
     Pc0 := PC;
     Op := Code^[PC];
     Inc(PC);
@@ -23195,6 +28066,11 @@ Begin
       opNot :
         If (Stk[SP].T = vtBool) Then Stk[SP].I := 1 - Stk[SP].I
         Else If VbStyle And (Stk[SP].T = vtNil) Then MkInt(-1, Stk[SP])
+        Else If PhpStyle And (Stk[SP].T = vtReal) Then
+        Begin
+          X := Stk[SP];
+          PI64Op(opNot, X, X, Stk[SP]);
+        End
         Else MkInt(Not CellInt(Stk[SP]), Stk[SP]);
       opAnd, opOr, opXor :
         Begin
@@ -23228,6 +28104,14 @@ Begin
           End;
         End;
       opShl, opShr :
+        If PhpStyle Then
+        Begin
+          { PHP : decalage sur 64 bits }
+          X := Stk[SP - 1]; Y := Stk[SP];
+          Dec(SP);
+          PI64Op(Op, X, Y, Stk[SP]);
+        End
+        Else
         Begin
           A := CellInt(Stk[SP - 1]); B := CellInt(Stk[SP]);
           Dec(SP);
@@ -23293,6 +28177,7 @@ Begin
         End;
       opRet :
         Begin
+          While (NPTry > PTryFloor) And (PTryFP[NPTry - 1] >= FP) Do Dec(NPTry);
           X := Mem^[FP + 3];
           FsTop := FP;
           PC := Mem^[FP].I;
@@ -23457,7 +28342,8 @@ Begin
         Begin
           A := Code^[PC];
           Inc(PC);
-          If (A = psSuper) Or (A = psIncE) Or (A = psCast) Or (A = psDrop2) Then
+          If (A = psSuper) Or (A = psIncE) Or (A = psCast) Or (A = psDrop2) Or (A = psTry) Or (A = psTryPop) Or
+             (A = psClosure) Or (A = psCallDyn) Then
           Begin
             B := Code^[PC];
             Inc(PC);
@@ -23661,11 +28547,18 @@ Begin
   PhpReset;
   DbEndRequest;
   NObj := 8;
+  GcFreeN := 0; GcWant := False; GcBlock := 0;
+  GcObjLim := MaxObj * 3 Div 4; GcDictLim := MaxDictE * 3 Div 4; GcPoolLim := 4194304;
+  For K := 0 To 7 Do
+  Begin
+    ObjLo[K] := 0; ObjHi[K] := -1;
+  End;
   For K := 1 To 7 Do
   Begin
     ObjK[K] := K; ObjA[K] := 0; ObjB[K] := 0;
   End;
   NDict := 0;
+  If PhpStyle Then PhpStart;
   QsDone := False; FmDone := False; CkDone := False; UpN := 0;
   For K := 0 To MaxStream - 1 Do StrmUsed[K] := False;
   Conns[C].State := csVm;
@@ -25467,6 +30360,11 @@ Var
   PFnExit : LongInt;
   PInFn : LongInt;
   PVarLoad : Boolean;            { la derniere expression : une variable lue }
+  PSymFloor : LongInt;           { fonction anonyme : ses symboles commencent ici }
+  PArOn : Boolean;               { fn () => ... : variables exterieures capturees }
+  PArN : LongInt;
+  PArName : Array[0..31] Of String[40];
+  PArSlot : Array[0..31] Of LongInt;
   PSuperAt : Array[0..7] Of LongInt;
 
 Function PNext0 : Boolean; Forward;
@@ -26200,7 +31098,7 @@ Begin
     Exit;
   End;
   S := -1;
-  For K := NSym - 1 DownTo 0 Do
+  For K := NSym - 1 DownTo PSymFloor Do
     If (Syms^[K].Kind = skVar) And (Syms^[K].Name = '$' + Copy(Name, 1, 30)) Then
     Begin
       S := K;
@@ -26211,6 +31109,12 @@ Begin
     S := AddSym('$' + Copy(Name, 1, 30), skVar);
     Syms^[S].Ty := TyVar;
     Syms^[S].Adr := AllocVar(1);
+    If PArOn And (PArN < 32) Then
+    Begin
+      { fn () => ... : variable de la portee englobante, capturee }
+      PArName[PArN] := Name; PArSlot[PArN] := Syms^[S].Adr;
+      Inc(PArN);
+    End;
   End;
   DesFromSym(S, D);
 End;
@@ -26561,6 +31465,38 @@ Begin
   PArgs := N;
 End;
 
+{ arguments d'une fonction predefinie dont l'argument RefAt (0..) est
+  passe par reference (preg_match : &$matches) : l'adresse d'une variable }
+Function PArgsRef(RefAt : LongInt) : LongInt;
+Var N : LongInt; X : TLexSave; Simple : Boolean; T : TPTarget;
+Begin
+  N := 0;
+  PExpect('(');
+  If Not IsSym(')') Then
+    Repeat
+      Simple := False;
+      If (N = RefAt) And (Tok = tkVar) Then
+      Begin
+        LexSave(X);
+        PNext;
+        Simple := IsSym(',') Or IsSym(')');
+        LexRestore(X);
+      End;
+      If Simple And (PSuperNo(TokS) = 0) Then
+      Begin
+        PVarDes(TokS, T.D);
+        PNext;
+        PAddrOf(T.D);
+      End
+      Else Dummy := PExpr;
+      PVarLoad := False;
+      Inc(N);
+      If IsSym(',') Then PNext Else Break;
+    Until (CErr <> '') Or IsSym(')');
+  PExpect(')');
+  PArgsRef := N;
+End;
+
 { appel d'une fonction de l'utilisateur }
 Procedure PCallUser(S : LongInt);
 Var N, K, P, Tmp : LongInt; T : TPTarget; X : TLexSave; Simple : Boolean;
@@ -26690,6 +31626,11 @@ Begin
   Begin
     C.T := vtKStr; C.I := AddStr('OS2'); C.L := 3;
   End
+  Else If Nm = 'PHP_SAPI' Then
+  Begin
+    { comme php_sapi_name() (demande 334) }
+    C.T := vtKStr; C.I := AddStr('os2-0'); C.L := 5;
+  End
   Else If Nm = 'PHP_OS_FAMILY' Then
   Begin
     C.T := vtKStr; C.I := AddStr('OS/2'); C.L := 4;
@@ -26760,6 +31701,29 @@ Begin
     Else If Nm = 'LOCK_EX' Then MkInt(2, C) Else MkInt(6, C);
   End
   Else If Nm = 'FILE_SKIP_EMPTY_LINES' Then MkInt(4, C)
+  { demande 334 : expressions regulieres, flux standard }
+  Else If (Nm = 'PREG_PATTERN_ORDER') Or (Nm = 'PREG_SPLIT_NO_EMPTY') Or (Nm = 'PREG_GREP_INVERT') Or
+          (Nm = 'PREG_INTERNAL_ERROR') Then MkInt(1, C)
+  Else If (Nm = 'PREG_SET_ORDER') Or (Nm = 'PREG_SPLIT_DELIM_CAPTURE') Or (Nm = 'PREG_BACKTRACK_LIMIT_ERROR') Then
+    MkInt(2, C)
+  Else If (Nm = 'PREG_SPLIT_OFFSET_CAPTURE') Or (Nm = 'PREG_BAD_UTF8_ERROR') Then MkInt(4, C)
+  Else If Nm = 'PREG_RECURSION_LIMIT_ERROR' Then MkInt(3, C)
+  Else If Nm = 'PREG_BAD_UTF8_OFFSET_ERROR' Then MkInt(5, C)
+  Else If Nm = 'PREG_JIT_STACKLIMIT_ERROR' Then MkInt(6, C)
+  Else If Nm = 'PREG_NO_ERROR' Then MkInt(0, C)
+  Else If Nm = 'PREG_OFFSET_CAPTURE' Then MkInt(256, C)
+  Else If Nm = 'PREG_UNMATCHED_AS_NULL' Then MkInt(512, C)
+  Else If Nm = 'STDIN' Then MkInt(17, C)
+  Else If Nm = 'STDOUT' Then MkInt(18, C)
+  Else If Nm = 'STDERR' Then MkInt(19, C)
+  Else If Nm = 'SEEK_SET' Then MkInt(0, C)
+  Else If Nm = 'SEEK_CUR' Then MkInt(1, C)
+  Else If Nm = 'SEEK_END' Then MkInt(2, C)
+  Else If Nm = 'E_USER_DEPRECATED' Then MkInt(16384, C)
+  Else If Nm = 'PHP_FLOAT_DIG' Then MkInt(15, C)
+  Else If Nm = 'PHP_FLOAT_MIN' Then MkReal(2.2250738585072014E-308, C)
+  Else If (Nm = 'ARRAY_FILTER_USE_KEY') Then MkInt(2, C)
+  Else If (Nm = 'ARRAY_FILTER_USE_BOTH') Then MkInt(1, C)
   Else If (Nm = '__LINE__') Then MkInt(TokLine, C)
   Else PConst := False;
 End;
@@ -26911,6 +31875,25 @@ Begin
     PCall := TyBool;
     Exit;
   End;
+  If (Nm = 'FUNC_GET_ARGS') Or (Nm = 'FUNC_NUM_ARGS') Then
+  Begin
+    { arguments de la fonction courante (ses parametres declares) }
+    PNext;
+    PExpect(')');
+    N := 0;
+    If (CurLvl > 0) And (PInFn >= 0) Then N := Syms^[PInFn].NPar;
+    If Nm = 'FUNC_NUM_ARGS' Then Emit1(opPushI, N)
+    Else
+    Begin
+      Emit1(opPhp, psNewArr);
+      For M := 0 To N - 1 Do
+      Begin
+        Emit1(opLdL, 4 + M);
+        Emit1(opPhp, psAddV);
+      End;
+    End;
+    Exit;
+  End;
   If (Nm = 'COMPACT') Then
   Begin
     { compact('a', 'b') : tableau des variables nommees }
@@ -26970,12 +31953,14 @@ Begin
     Exit;
   End;
   Id := PBuiltinId(Nm);
-  If Id = 0 Then
+  If (Id = 0) Or (Nm[1] = '#') Then
   Begin
     CError('fonction inconnue : ' + PTokRaw + '()');
     Exit;
   End;
-  N := PArgs;
+  If (Id = pfPregMatch) Or (Id = pfPregMatchAll) Then N := PArgsRef(2)
+  Else If (Id = pfPregReplace) Or (Id = pfPregReplaceCb) Then N := PArgsRef(4)
+  Else N := PArgs;
   Emit2(opCallB, Id, N);
   If (Id = pfIsInt) Or (Id = pfIsString) Or (Id = pfIsArray) Or (Id = pfIsNumeric) Or (Id = pfInArray) Or
      (Id = pfIsNull) Or (Id = pfIsBool) Or (Id = pfIsFloat) Or (Id = pfFileExists) Or (Id = pfArrayKeyExists) Then
@@ -27276,6 +32261,24 @@ Begin
 End;
 
 { selecteurs apres une valeur : [cle], ->membre, ->methode(...) }
+{ arguments d'un appel dynamique (les tableaux passent par valeur) }
+Function PArgsCopy : LongInt;
+Var N : LongInt;
+Begin
+  N := 0;
+  PExpect('(');
+  If Not IsSym(')') Then
+    Repeat
+      If IsSym('...') Then PNext;
+      Dummy := PExpr;
+      PCopyIfVar;
+      Inc(N);
+      If IsSym(',') Then PNext Else Break;
+    Until (CErr <> '') Or IsSym(')');
+  PExpect(')');
+  PArgsCopy := N;
+End;
+
 Procedure PSelectors;
 Var M, N : LongInt;
 Begin
@@ -27309,12 +32312,198 @@ Begin
       PVarLoad := False;
       Continue;
     End;
+    If IsSym('(') Then
+    Begin
+      { $f(...), $t['f'](...) : appel dynamique (demande 334) }
+      N := PArgsCopy;
+      Emit2(opPhp, psCallDyn, N);
+      PVarLoad := False;
+      Continue;
+    End;
     Break;
   End;
 End;
 
+{ demande 334 : fonction anonyme function (...) use (...) (corps) ou
+  fonction flechee fn (...) => expression. Le corps est compile a part
+  (saute) comme une fonction de niveau 1 ; la valeur est un objet Closure
+  fait de l'adresse du corps et des captures (cle : cellule du cadre). }
+Procedure PClosure(Arrow : Boolean);
+Var Save, SLoc, SMax, SExit, SIn, SLoop, SLvl, SFloor, STry, SFin, SArN, J, J2, EnterAt, K, S, NPar, NCap, Adr : LongInt;
+    PN : Array[0..15] Of String[40]; PDK : Array[0..15] Of LongInt; PDC : Array[0..15] Of TCell;
+    CN : Array[0..31] Of String[40]; CRf : Array[0..31] Of Boolean; CSl : Array[0..31] Of LongInt;
+    SArName : Array[0..31] Of String[40]; SArSlot : Array[0..31] Of LongInt; SArOn : Boolean;
+    D : TDes; C : TCell; Ref : Boolean;
+Begin
+  PNext;
+  If IsSym('&') Then PNext;
+  PExpect('(');
+  NPar := 0;
+  While (CErr = '') And Not IsSym(')') And (Tok <> tkEof) Do
+  Begin
+    While (CErr = '') And (Tok <> tkVar) And Not IsSym(')') And Not IsSym(',') And (Tok <> tkEof) Do PNext;
+    If Tok = tkVar Then
+    Begin
+      If NPar >= 16 Then
+      Begin
+        CError('fonction anonyme : 16 param'#138'tres au plus');
+        Exit;
+      End;
+      PN[NPar] := TokS; PDK[NPar] := 0;
+      PNext;
+      If IsSym('=') Then
+      Begin
+        PNext;
+        If IsSym('[') Then
+        Begin
+          PNext;
+          PExpect(']');
+          PDK[NPar] := 2;
+        End
+        Else If IsKw('ARRAY') Then
+        Begin
+          PNext;
+          PExpect('(');
+          PExpect(')');
+          PDK[NPar] := 2;
+        End
+        Else If ConstExprP(C) Then
+        Begin
+          PDC[NPar] := C;
+          PDK[NPar] := 1;
+        End;
+      End;
+      Inc(NPar);
+    End;
+    If IsSym(',') Then PNext;
+  End;
+  PExpect(')');
+  NCap := 0;
+  If Not Arrow And IsKw('USE') Then
+  Begin
+    PNext;
+    PExpect('(');
+    While (CErr = '') And Not IsSym(')') And (Tok <> tkEof) Do
+    Begin
+      Ref := False;
+      If IsSym('&') Then
+      Begin
+        Ref := True;
+        PNext;
+      End;
+      If (Tok <> tkVar) Or (NCap >= 32) Then
+      Begin
+        CError('use : variable attendue');
+        Exit;
+      End;
+      CN[NCap] := TokS; CRf[NCap] := Ref;
+      Inc(NCap);
+      PNext;
+      If IsSym(',') Then PNext Else Break;
+    End;
+    PExpect(')');
+  End;
+  { type de retour }
+  If IsSym(':') Then
+    While (CErr = '') And Not IsSym('{') And Not IsSym('=>') And (Tok <> tkEof) Do PNext;
+  If CErr <> '' Then Exit;
+  Emit1(opJmp, 0);
+  J := Here - 1;
+  Adr := Here;
+  Save := NSym; SLoc := LocTop; SMax := LocMax; SExit := PFnExit; SIn := PInFn; SLoop := LoopDepth; SLvl := CurLvl;
+  SFloor := PSymFloor; STry := PTryDepth; SFin := PFinN;
+  SArOn := PArOn; SArN := PArN;
+  For K := 0 To PArN - 1 Do
+  Begin
+    SArName[K] := PArName[K]; SArSlot[K] := PArSlot[K];
+  End;
+  CurLvl := 1; PSymFloor := NSym; PFnExit := -1; PInFn := -1; LoopDepth := 0; PTryDepth := 0; PFinN := 0;
+  PArOn := False; PArN := 0;
+  LocTop := 4 + NPar; LocMax := LocTop;
+  Emit2(opEnter, 0, NPar);
+  EnterAt := Here - 2;
+  For K := 0 To NPar - 1 Do
+  Begin
+    S := AddSym('$' + Copy(PN[K], 1, 30), skVar);
+    Syms^[S].Ty := TyVar; Syms^[S].Lvl := CurLvl; Syms^[S].Adr := 4 + K; Syms^[S].Ref := False;
+  End;
+  Emit1(opPhp, psCapLoad);
+  For K := 0 To NCap - 1 Do
+  Begin
+    S := AddSym('$' + Copy(CN[K], 1, 30), skVar);
+    Syms^[S].Ty := TyVar; Syms^[S].Lvl := CurLvl; Syms^[S].Adr := AllocVar(1); Syms^[S].Ref := CRf[K];
+    CSl[K] := Syms^[S].Adr;
+  End;
+  { valeurs par defaut des parametres absents }
+  For K := 0 To NPar - 1 Do
+    If PDK[K] > 0 Then
+    Begin
+      Emit1(opLdL, 4 + K);
+      Emit1(opPhp, psIsAbsent);
+      Emit1(opJz, 0);
+      J2 := Here - 1;
+      If PDK[K] = 1 Then EmitConst(PDC[K]) Else Emit1(opPhp, psNewArr);
+      Emit1(opStL, 4 + K);
+      PatchAt(J2, Here);
+    End;
+  If Arrow Then
+  Begin
+    PExpect('=>');
+    PArOn := True; PArN := 0;
+    Dummy := PExpr;
+    PCopyIfVar;
+    PArOn := False;
+    Emit1(opStL, 3);
+    NCap := PArN;
+    For K := 0 To PArN - 1 Do
+    Begin
+      CN[K] := PArName[K]; CRf[K] := False; CSl[K] := PArSlot[K];
+    End;
+  End
+  Else
+  Begin
+    PExpect('{');
+    While (CErr = '') And (Tok <> tkEof) And Not IsSym('}') Do PStatement;
+    If CErr = '' Then
+    Begin
+      { l'accolade fermante : pas de PNext ici (fin d'expression) }
+      If Not IsSym('}') Then CError('''}'' attendu');
+    End;
+  End;
+  PatchChain(PFnExit, Here);
+  Emit1(opRet, 1);
+  PatchAt(EnterAt, LocMax);
+  NSym := Save;
+  CurLvl := SLvl; LocTop := SLoc; LocMax := SMax; PFnExit := SExit; PInFn := SIn; LoopDepth := SLoop;
+  PSymFloor := SFloor; PTryDepth := STry; PFinN := SFin;
+  PArOn := SArOn; PArN := SArN;
+  For K := 0 To PArN - 1 Do
+  Begin
+    PArName[K] := SArName[K]; PArSlot[K] := SArSlot[K];
+  End;
+  PatchAt(J, Here);
+  If Not Arrow Then PNext;
+  { la valeur : captures et adresse du corps }
+  Emit1(opPhp, psNewArr);
+  For K := 0 To NCap - 1 Do
+  Begin
+    Emit1(opPushI, CSl[K]);
+    PVarDes(CN[K], D);
+    If CRf[K] Then PAddrOf(D)
+    Else
+    Begin
+      PLoad(D);
+      Emit1(opPhp, psCopy);
+    End;
+    Emit1(opPhp, psAddK);
+  End;
+  Emit1(opPushI, NPar);
+  Emit2(opPhp, psClosure, Adr);
+  PVarLoad := False;
+End;
+
 Function PPrimary : LongInt;
-Var Nm : String; S, Sn, N : LongInt; D : TDes; C : TCell; Ty : LongInt;
+Var Nm, Raw : String; S, Sn, N : LongInt; D : TDes; C : TCell; Ty : LongInt;
 Begin
   PPrimary := TyVar;
   PVarLoad := False;
@@ -27411,6 +32600,7 @@ Begin
   Begin
     PNext;
     Nm := TokS;
+    Raw := PTokRaw;
     PNext;
     If Nm = 'PDO' Then
     Begin
@@ -27437,18 +32627,11 @@ Begin
     End
     Else If (Pos('EXCEPTION', Nm) > 0) Or (Pos('ERROR', Nm) > 0) Then
     Begin
-      { exception : son message }
-      If IsSym('(') Then
-      Begin
-        N := PArgs;
-        While N > 1 Do
-        Begin
-          Emit(opPop);
-          Dec(N);
-        End;
-        If N = 0 Then EmitStr(PTokRaw);
-      End
-      Else EmitStr(PTokRaw);
+      { exception (demande 334) : objet de la classe, message, code, precedente }
+      EmitStr(Raw);
+      N := 0;
+      If IsSym('(') Then N := PArgs;
+      Emit2(opCallB, pfNewExc, N + 1);
     End
     Else CError('classe non prise en charge : ' + Nm);
     PSelectors;
@@ -27481,9 +32664,34 @@ Begin
     Emit(opPushNil);
     Exit;
   End;
-  If (Nm = 'FUNCTION') Or (Nm = 'FN') Or (Nm = 'MATCH') Then
+  If Nm = 'THROW' Then
   Begin
-    CError(PTokRaw + ' : fonctions anonymes et match non pris en charge');
+    { throw dans une expression (PHP 8 : $x ?? throw new ...) }
+    PNext;
+    Dummy := PAssignE;
+    Emit1(opPhp, psThrow);
+    Emit(opPushNil);
+    Exit;
+  End;
+  If (Nm = 'FUNCTION') Or (Nm = 'FN') Then
+  Begin
+    PClosure(Nm = 'FN');
+    PSelectors;
+    Exit;
+  End;
+  If (Nm = 'STATIC') And (PPeekSym = '') Then
+  Begin
+    { static function () ... }
+    PNext;
+    If IsKw('FUNCTION') Or IsKw('FN') Then
+    Begin
+      PClosure(IsKw('FN'));
+      Exit;
+    End;
+  End;
+  If Nm = 'MATCH' Then
+  Begin
+    CError(PTokRaw + ' : match non pris en charge');
     Exit;
   End;
   If (Nm = 'INCLUDE') Or (Nm = 'REQUIRE') Or (Nm = 'INCLUDE_ONCE') Or (Nm = 'REQUIRE_ONCE') Then
@@ -27563,6 +32771,17 @@ End;
 Function PPow : LongInt;
 Begin
   PPow := PPrimary;
+  If (CErr = '') And IsKw('INSTANCEOF') Then
+  Begin
+    { $e instanceof Exception (demande 334) }
+    PNext;
+    EmitStr(UpStr(PTokRaw));
+    PNext;
+    Emit1(opPhp, psCatchIs);
+    PPow := TyBool;
+    PVarLoad := False;
+    Exit;
+  End;
   If (CErr = '') And IsSym('**') Then
   Begin
     PNext;
@@ -28234,8 +33453,7 @@ Begin
     Emit(opPop);
   End;
   PushTmp(Posn);
-  Emit1(opPushI, 1);
-  Emit(opAdd);
+  Emit1(opPhp, psIterInc);
   PopTmp(Posn);
   Emit1(opJmp, L0);
   PatchAt(J, Here);
@@ -28338,6 +33556,8 @@ Begin
     CError('break ou continue hors d''une boucle');
     Exit;
   End;
+  { quitter les try ouverts dans la boucle }
+  If PTryDepth > PLoopTry[L] Then Emit2(opPhp, psTryPop, PTryDepth - PLoopTry[L]);
   If IsBreak Then
   Begin
     Emit1(opJmp, BreakChain[L]);
@@ -28352,7 +33572,7 @@ End;
 
 { definition d'une fonction (deja connue du premier passage) }
 Procedure PFunction;
-Var S, K, J, Save, SLoc, SMax, SExit, SIn, EnterAt, T, P, Depth, SLoop : LongInt; Nm : String;
+Var S, K, J, J2, Save, SLoc, SMax, SExit, SIn, EnterAt, T, P, Depth, SLoop, STry, SFloor, SFin : LongInt; Nm : String;
 Begin
   PNext;
   If IsSym('&') Then PNext;
@@ -28382,8 +33602,9 @@ Begin
   PatchChain(Syms^[S].Patch, Here);
   Syms^[S].Patch := -1;
   Save := NSym; SLoc := LocTop; SMax := LocMax; SExit := PFnExit; SIn := PInFn; SLoop := LoopDepth;
+  STry := PTryDepth; SFloor := PSymFloor; SFin := PFinN;
   Inc(CurLvl);
-  PFnExit := -1; PInFn := S; LoopDepth := 0;
+  PFnExit := -1; PInFn := S; LoopDepth := 0; PTryDepth := 0; PSymFloor := NSym; PFinN := 0;
   LocTop := 4 + Syms^[S].NPar; LocMax := LocTop;
   Emit2(opEnter, 0, Syms^[S].NPar);
   EnterAt := Here - 2;
@@ -28392,6 +33613,18 @@ Begin
     P := Syms^[S].PBase + K;
     T := AddSym('$' + Copy(PName[P], 1, 30), skVar);
     Syms^[T].Ty := TyVar; Syms^[T].Lvl := CurLvl; Syms^[T].Adr := 4 + K; Syms^[T].Ref := PRef[P];
+    { appel dynamique (call_user_func, $f()) : valeur par defaut d'un
+      parametre absent }
+    If (PDefK[P] > 0) And Not PRef[P] Then
+    Begin
+      Emit1(opLdL, 4 + K);
+      Emit1(opPhp, psIsAbsent);
+      Emit1(opJz, 0);
+      J2 := Here - 1;
+      If PDefK[P] = 1 Then EmitConst(PDefC[P]) Else Emit1(opPhp, psNewArr);
+      Emit1(opStL, 4 + K);
+      PatchAt(J2, Here);
+    End;
   End;
   PExpect('{');
   While (CErr = '') And (Tok <> tkEof) And Not IsSym('}') Do PStatement;
@@ -28402,6 +33635,7 @@ Begin
   NSym := Save;
   Dec(CurLvl);
   LocTop := SLoc; LocMax := SMax; PFnExit := SExit; PInFn := SIn; LoopDepth := SLoop;
+  PTryDepth := STry; PSymFloor := SFloor; PFinN := SFin;
   PatchAt(J, Here);
 End;
 
@@ -28544,6 +33778,139 @@ Begin
   PatchAt(Depth, Here);
 End;
 
+{ try ... catch (A|B $e) ... finally ... (demande 334) : psTry pose le
+  gestionnaire ; throw y revient avec l'exception sur la pile. Les clauses
+  la comparent (psCatchIs) ; sans clause qui convienne, elle attend la fin
+  de finally dans une cellule (Pend) puis repart (psRethrow). Les clauses
+  sont protegees par un second gestionnaire (une exception levee dans un
+  catch passe aussi par finally). return dans try ou catch : la valeur est
+  rangee, les gestionnaires retires, finally execute, puis le retour
+  continue (PFinRet : sauts vers l'entree << retour >> de finally). }
+Procedure PRetToFin;
+Var K : LongInt;
+Begin
+  K := PFinN - 1;
+  If PTryDepth > PFinTry[K] Then Emit2(opPhp, psTryPop, PTryDepth - PFinTry[K]);
+  Emit1(opJmp, PFinRet[K]);
+  PFinRet[K] := Here - 1;
+End;
+
+Procedure PTryStmt;
+Var Pend, RetF, JT, JT2, JFin, JN, J1, Ctx, Base : LongInt; Types, Seg, VarNm : String; D : TDes;
+Begin
+  PNext;
+  Pend := AllocVar(1);
+  RetF := AllocVar(1);
+  Emit1(opPushI, 0);
+  PopTmp(RetF);
+  Base := PTryDepth;
+  Ctx := -1;
+  If PFinN < 16 Then
+  Begin
+    Ctx := PFinN;
+    PFinTry[Ctx] := Base; PFinRet[Ctx] := -1;
+    Inc(PFinN);
+  End;
+  Emit2(opPhp, psTry, 0);
+  JT := Here - 1;
+  Inc(PTryDepth);
+  PStatement;
+  Dec(PTryDepth);
+  Emit1(opPhp, psTryEnd);
+  Emit(opPushNil);
+  PopTmp(Pend);
+  Emit1(opJmp, -1);
+  JFin := Here - 1;
+  PatchAt(JT, Here);
+  { clauses catch, protegees }
+  Emit2(opPhp, psTry, 0);
+  JT2 := Here - 1;
+  Inc(PTryDepth);
+  While (CErr = '') And IsKw('CATCH') Do
+  Begin
+    PNext;
+    PExpect('(');
+    Types := ''; Seg := '';
+    While (CErr = '') And (Tok <> tkVar) And Not IsSym(')') And (Tok <> tkEof) Do
+    Begin
+      If Tok = tkId Then Seg := UpStr(PTokRaw)
+      Else If IsSym('|') Then
+      Begin
+        If Seg <> '' Then Types := Types + Seg + '|';
+        Seg := '';
+      End;
+      PNext;
+    End;
+    If Seg <> '' Then Types := Types + Seg;
+    VarNm := '';
+    If Tok = tkVar Then
+    Begin
+      VarNm := TokS;
+      PNext;
+    End;
+    PExpect(')');
+    Emit(opDup);
+    EmitStr(Types);
+    Emit1(opPhp, psCatchIs);
+    Emit1(opJz, 0);
+    JN := Here - 1;
+    If VarNm <> '' Then
+    Begin
+      PVarDes(VarNm, D);
+      PStore(D);
+    End
+    Else Emit(opPop);
+    PStatement;
+    Emit1(opPhp, psTryEnd);
+    Emit(opPushNil);
+    PopTmp(Pend);
+    Emit1(opJmp, JFin);
+    JFin := Here - 1;
+    PatchAt(JN, Here);
+  End;
+  Dec(PTryDepth);
+  { aucune clause : l'exception attend la fin de finally }
+  Emit1(opPhp, psTryEnd);
+  PopTmp(Pend);
+  Emit1(opJmp, JFin);
+  JFin := Here - 1;
+  { exception dans une clause : la nouvelle attend, l'ancienne est jetee }
+  PatchAt(JT2, Here);
+  PopTmp(Pend);
+  Emit(opPop);
+  PatchChain(JFin, Here);
+  If Ctx >= 0 Then Dec(PFinN);
+  Emit1(opJmp, 0);
+  J1 := Here - 1;
+  { entree << retour >> }
+  If Ctx >= 0 Then PatchChain(PFinRet[Ctx], Here);
+  Emit1(opPushI, 1);
+  PopTmp(RetF);
+  Emit(opPushNil);
+  PopTmp(Pend);
+  PatchAt(J1, Here);
+  If IsKw('FINALLY') Then
+  Begin
+    PNext;
+    PStatement;
+  End;
+  If CurLvl > 0 Then
+  Begin
+    PushTmp(RetF);
+    Emit1(opJz, 0);
+    J1 := Here - 1;
+    If PFinN > 0 Then PRetToFin
+    Else
+    Begin
+      Emit1(opJmp, PFnExit);
+      PFnExit := Here - 1;
+    End;
+    PatchAt(J1, Here);
+  End;
+  PushTmp(Pend);
+  Emit1(opPhp, psRethrow);
+End;
+
 Procedure PStatement;
 Var Nm : String; N, S, J : LongInt; C : TCell; T : LongInt;
 Begin
@@ -28654,8 +34021,12 @@ Begin
           PCopyIfVar;
         End;
         Emit1(opStL, 3);
-        Emit1(opJmp, PFnExit);
-        PFnExit := Here - 1;
+        If PFinN > 0 Then PRetToFin       { finally a executer avant le retour }
+        Else
+        Begin
+          Emit1(opJmp, PFnExit);
+          PFnExit := Here - 1;
+        End;
       End
       Else
       Begin
@@ -28714,21 +34085,7 @@ Begin
     End;
     If Nm = 'TRY' Then
     Begin
-      PNext;
-      PStatement;
-      While (CErr = '') And IsKw('CATCH') Do
-      Begin
-        PNext;
-        PExpect('(');
-        While (CErr = '') And Not IsSym(')') And (Tok <> tkEof) Do PNext;
-        PExpect(')');
-        PSkipBlock;
-      End;
-      If IsKw('FINALLY') Then
-      Begin
-        PNext;
-        PStatement;
-      End;
+      PTryStmt;
       Exit;
     End;
     If Nm = 'THROW' Then
@@ -28846,7 +34203,7 @@ Begin
 End;
 
 Function CompilePhp(K : LongInt; Path, Root : String) : String;
-Var Done_ : String;
+Var Done_ : String; J : LongInt;
 Begin
   CP := K;
   ResetPage(K);
@@ -28864,7 +34221,11 @@ Begin
   End;
   CurLvl := 0; LocTop := 0; LocMax := 0; GlobTop := 0; CurFunc := -1; NExit := 0; LoopDepth := 0; NWith := 0;
   NPG := 0; PFnExit := -1; PInFn := -1; PVarLoad := False;
+  PSymFloor := 0; PTryDepth := 0; PArOn := False; PArN := 0; PFinN := 0;
   PredefSyms;
+  { $argv et $argc (ligne de commande) : deux cellules globales qui se suivent }
+  Pages[K].ArgvSlot := PGlobSlot('argv');
+  Dummy := PGlobSlot('argc');
   { premier passage }
   SPos := 0; SLine := 1; InHtml := True; InEcho := False;
   PNext;
@@ -28877,6 +34238,16 @@ Begin
     While (CErr = '') And (Tok <> tkEof) Do PStatement;
   End;
   Emit(opHalt);
+  { table des fonctions (appels dynamiques par le nom) : nom, adresse, parametres }
+  Pages[K].FnTab := Here;
+  Pages[K].NFn := 0;
+  For J := 0 To NSym - 1 Do
+    If (Syms^[J].Kind = skFunc) And (Syms^[J].Adr >= 0) Then
+    Begin
+      Emit(AddStr(Syms^[J].Name)); Emit(Length(Syms^[J].Name));
+      Emit(Syms^[J].Adr); Emit(Syms^[J].NPar);
+      Inc(Pages[K].NFn);
+    End;
   Pages[K].NGlob := GlobTop;
   BufFree(Src);
   BufFree(PIRaw);
@@ -34071,6 +39442,9 @@ Begin
   Asp := UpStr(Copy(Path, Length(Path) - 3, 4)) = '.ASP';
   ScriptPath[0] := Path; ScriptAsp[0] := Asp;
   ScriptPhp[0] := UpStr(Copy(Path, Length(Path) - 3, 4)) = '.PHP';
+  { PHP en ligne de commande : $argv, STDIN, exit(n) (demande 334) }
+  PhpCli := True;
+  If OutF <> '' Then PhpArg0 := 3 Else PhpArg0 := 2;
   VmStart(0);
   While VmOn Do
   Begin
@@ -34091,10 +39465,12 @@ Begin
   If VmErr <> '' Then WriteLn('*** erreur ', ErrWhere(VmErrLine, Prog), ' : ', VmErr)
   Else If Conns[0].State <> csVm Then WriteLn('*** compilation : ', CErr, ' (', ErrWhere(CErrLine, -1), ')');
   For K := 0 To VmOut.Len - 1 Do Write(Chr(VmOut.P^[K]));
-  WriteLn;
+  { la sortie telle quelle ; une fin de ligne seulement si elle manque }
+  If (VmOut.Len > 0) And (VmOut.P^[VmOut.Len - 1] <> 10) Then WriteLn;
   { /PSP : code de sortie 1 si la page a echoue (PHP Developer, scripts
-    .CMD : IF ERRORLEVEL 1) }
+    .CMD : IF ERRORLEVEL 1), sinon celui d'exit(n) }
   If (VmErr <> '') Or (Conns[0].State <> csVm) Then Halt(1);
+  If VmExitCode <> 0 Then Halt(VmExitCode);
 End;
 
 { ==================================================================== }
@@ -34528,6 +39904,8 @@ Begin
   WriteLn('  /PSP page [requete]');
   WriteLn('                 execute une page PSP, ASP ou PHP du site par defaut et');
   WriteLn('                 ecrit la reponse sur la sortie standard');
+  WriteLn('  /PSP script.php [arguments]');
+  WriteLn('                 PHP en ligne de commande : $argv, STDIN, exit(n) = code de sortie');
   WriteLn('  /PSPOUT fichier page [requete]');
   WriteLn('                 idem, la reponse va dans un fichier');
   WriteLn('  /SITE nom racine port [unites [url_virtuelle chemin]] [/404:page]');
@@ -34548,6 +39926,7 @@ Begin
   WriteLn('Exemples :');
   WriteLn('  WEBSRV /START');
   WriteLn('  WEBSRV /PSP index.php nom=Zero');
+  WriteLn('  WEBSRV /PSP acalc.php (2+3)*4');
   WriteLn('  WEBSRV /SITE intranet C:\WWW\INTRA 8080');
   WriteLn('  WEBSRV /EXPRESS:D:\SOURCE\boso /PORT:8080');
   WriteLn;
