@@ -11,6 +11,12 @@
 Program Cleorium;
 
 {$R-,S-,I-}
+{$IFDEF OS2PC}
+{ optimiseur d'OS2PC (demande 352) : variables dans EBX, ESI, EDI et
+  optimisations a lucarne ; Free Pascal (essais sous Linux) n'est pas
+  concerne }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 
 { Compilation : OS2PC -Q CLEORIUM.PAS CLEORIUM.EXE
                 (essais sous Linux : fpc -Mtp -O1 CLEORIUM.PAS ; la partie
@@ -104,6 +110,12 @@ Program Cleorium;
     CLEORIUM /NEW base /PW:mot [/KEY:fichier] [/DEMO] [options]
     CLEORIUM /CONVERT base nouvelle /PW:mot [/KEY:fichier] [options]
     CLEORIUM /KEYFILE fichier.keyx
+    CLEORIUM /BENCH [/CON]          banc d'essai sur COM1 : temps (ms) et
+                                    empreinte de SHA-256, SHA-512, HMAC,
+                                    AES et Twofish (CBC), ChaCha20,
+                                    Salsa20, AES-KDF, Argon2d, Argon2id,
+                                    deflate/inflate, Base64, XML et d'une
+                                    base de 400 entrees fictives
     options : /FMT:3|4 /CIPHER:AES|CHACHA20|TWOFISH /KDF:AES|ARGON2D|
               ARGON2ID /ROUNDS:n /MEM:Mo /ITER:n /PAR:n /NOGZIP
 
@@ -114,6 +126,17 @@ Program Cleorium;
   de donnees fictives seulement (Banque exemple, alice@exemple.test...).
 
   Les options sont gardees dans CLEORIUM.INI (C:\ ou D:\).
+
+  Optimisations (demande 352) : OPTIMIZATION REGVAR,PEEPHOLE sous OS2PC
+  (sauf le banc) et Register sur les petites routines (Sr, Rol, Ror, G32,
+  S32, BufAddB, TfG, IxBits, DfPut...). SHA-256, AES, Twofish, ChaCha20,
+  Salsa20 et CRC-32 font leurs rotations et decalages en ligne ; ChaCha20
+  et Salsa20 gardent l'etat dans des variables locales et StreamXor
+  travaille par blocs de 64 octets ; Argon2 fait la fonction G et BlaMka
+  en ligne dans ArgFill (une seule routine, positions des mots dans
+  ArgIx) ; Base64 ecrit directement dans la place reservee. Memes
+  resultats (vecteurs officiels, empreintes du banc, et la version Free
+  Pascal donne les memes empreintes).
 }
 {$IFDEF FPC}
 {$IFNDEF OS2PC}
@@ -172,20 +195,20 @@ Function KTicks : LongInt; External 'DOSCALLS' Name 'GetTickCount';
 { decalage logique a droite (1 <= N <= 31) : le Shr d'un LongInt n'est
   pas logique partout ; le masque rend le resultat sur sous les deux
   compilateurs }
-Function Sr(X, N : LongInt) : LongInt;
+Function Sr(X, N : LongInt) : LongInt; Register;
 Begin
   If N <= 0 Then Sr := X
   Else Sr := (X Shr N) And ($7FFFFFFF Shr (N - 1));
 End;
 
-Function Rol(X, N : LongInt) : LongInt;
+Function Rol(X, N : LongInt) : LongInt; Register;
 Var A : LongInt;
 Begin
   A := X Shl N;
   Rol := A Or Sr(X, 32 - N);
 End;
 
-Function Ror(X, N : LongInt) : LongInt;
+Function Ror(X, N : LongInt) : LongInt; Register;
 Var A : LongInt;
 Begin
   A := X Shl (32 - N);
@@ -193,28 +216,28 @@ Begin
 End;
 
 { comparaison non signee : A < B }
-Function ULess(A, B : LongInt) : Boolean;
+Function ULess(A, B : LongInt) : Boolean; Register;
 Begin
   If (A < 0) = (B < 0) Then ULess := A < B
   Else ULess := B < 0;
 End;
 
-Function MinI(A, B : LongInt) : LongInt;
+Function MinI(A, B : LongInt) : LongInt; Register;
 Begin
   If A < B Then MinI := A Else MinI := B;
 End;
 
-Function MaxI(A, B : LongInt) : LongInt;
+Function MaxI(A, B : LongInt) : LongInt; Register;
 Begin
   If A > B Then MaxI := A Else MaxI := B;
 End;
 
-Function G16(P : PBytes; O : LongInt) : LongInt;
+Function G16(P : PBytes; O : LongInt) : LongInt; Register;
 Begin
   G16 := P^[O] Or (P^[O + 1] Shl 8);
 End;
 
-Function G32(P : PBytes; O : LongInt) : LongInt;
+Function G32(P : PBytes; O : LongInt) : LongInt; Register;
 Var V : LongInt;
 Begin
   V := P^[O + 3];
@@ -222,7 +245,7 @@ Begin
   G32 := V;
 End;
 
-Function G32B(P : PBytes; O : LongInt) : LongInt;
+Function G32B(P : PBytes; O : LongInt) : LongInt; Register;
 Var V : LongInt;
 Begin
   V := P^[O];
@@ -230,18 +253,18 @@ Begin
   G32B := V;
 End;
 
-Procedure S16(P : PBytes; O, V : LongInt);
+Procedure S16(P : PBytes; O, V : LongInt); Register;
 Begin
   P^[O] := V And 255; P^[O + 1] := Sr(V, 8) And 255;
 End;
 
-Procedure S32(P : PBytes; O, V : LongInt);
+Procedure S32(P : PBytes; O, V : LongInt); Register;
 Begin
   P^[O] := V And 255; P^[O + 1] := Sr(V, 8) And 255;
   P^[O + 2] := Sr(V, 16) And 255; P^[O + 3] := Sr(V, 24) And 255;
 End;
 
-Procedure S32B(P : PBytes; O, V : LongInt);
+Procedure S32B(P : PBytes; O, V : LongInt); Register;
 Begin
   P^[O] := Sr(V, 24) And 255; P^[O + 1] := Sr(V, 16) And 255;
   P^[O + 2] := Sr(V, 8) And 255; P^[O + 3] := V And 255;
@@ -383,19 +406,19 @@ Begin
   B.N := B.N + N;
 End;
 
-Procedure BufAddB(Var B : TBuf; V : LongInt);
+Procedure BufAddB(Var B : TBuf; V : LongInt); Register;
 Begin
   If Not BufNeed(B, 1) Then Exit;
   B.P^[B.N] := V And 255;
   Inc(B.N);
 End;
 
-Procedure BufAdd16(Var B : TBuf; V : LongInt);
+Procedure BufAdd16(Var B : TBuf; V : LongInt); Register;
 Begin
   BufAddB(B, V); BufAddB(B, Sr(V, 8));
 End;
 
-Procedure BufAdd32(Var B : TBuf; V : LongInt);
+Procedure BufAdd32(Var B : TBuf; V : LongInt); Register;
 Begin
   BufAddB(B, V); BufAddB(B, Sr(V, 8)); BufAddB(B, Sr(V, 16)); BufAddB(B, Sr(V, 24));
 End;
@@ -640,13 +663,18 @@ Procedure ShaBlock(Var C : TSha);
 Var W : Array[0..63] Of LongInt;
     A, B, Cc, D, E, F, G, H, T1, T2, I, X : LongInt;
 Begin
-  For I := 0 To 15 Do W[I] := G32B(@C.B, I * 4);
+  For I := 0 To 15 Do
+  Begin
+    X := C.B[I * 4];
+    W[I] := (X Shl 24) Or (C.B[I * 4 + 1] Shl 16) Or (C.B[I * 4 + 2] Shl 8) Or C.B[I * 4 + 3];
+  End;
+  { rotations ecrites en ligne (meme resultat que Ror et Sr) }
   For I := 16 To 63 Do
   Begin
     X := W[I - 15];
-    T1 := Ror(X, 7) Xor Ror(X, 18) Xor Sr(X, 3);
+    T1 := (((X Shr 7) And $1FFFFFF) Or (X Shl 25)) Xor (((X Shr 18) And $3FFF) Or (X Shl 14)) Xor ((X Shr 3) And $1FFFFFFF);
     X := W[I - 2];
-    T2 := Ror(X, 17) Xor Ror(X, 19) Xor Sr(X, 10);
+    T2 := (((X Shr 17) And $7FFF) Or (X Shl 15)) Xor (((X Shr 19) And $1FFF) Or (X Shl 13)) Xor ((X Shr 10) And $3FFFFF);
     X := W[I - 16] + T1;
     X := X + W[I - 7];
     W[I] := X + T2;
@@ -655,13 +683,13 @@ Begin
   E := C.H[4]; F := C.H[5]; G := C.H[6]; H := C.H[7];
   For I := 0 To 63 Do
   Begin
-    T1 := Ror(E, 6) Xor Ror(E, 11) Xor Ror(E, 25);
+    T1 := (((E Shr 6) And $3FFFFFF) Or (E Shl 26)) Xor (((E Shr 11) And $1FFFFF) Or (E Shl 21)) Xor (((E Shr 25) And $7F) Or (E Shl 7));
     X := (E And F) Xor ((Not E) And G);
     T1 := T1 + H;
     T1 := T1 + X;
     T1 := T1 + ShK[I];
     T1 := T1 + W[I];
-    T2 := Ror(A, 2) Xor Ror(A, 13) Xor Ror(A, 22);
+    T2 := (((A Shr 2) And $3FFFFFFF) Or (A Shl 30)) Xor (((A Shr 13) And $7FFFF) Or (A Shl 19)) Xor (((A Shr 22) And $3FF) Or (A Shl 10));
     X := (A And B) Xor (A And Cc) Xor (B And Cc);
     T2 := T2 + X;
     H := G; G := F; F := E; E := D + T1;
@@ -913,7 +941,7 @@ End;
 
 { --- AES-256 (tables de 32 bits ; chiffrement et dechiffrement) --- }
 
-Function GMul(A, B : LongInt) : LongInt;
+Function GMul(A, B : LongInt) : LongInt; Register;
 Var R : LongInt;
 Begin
   R := 0;
@@ -944,11 +972,11 @@ Begin
   AesReady := True;
 End;
 
-Function SubW(W : LongInt) : LongInt;
+Function SubW(W : LongInt) : LongInt; Register;
 Var V : LongInt;
 Begin
-  V := SBox[Sr(W, 24) And 255];
-  V := (V Shl 24) Or (SBox[Sr(W, 16) And 255] Shl 16) Or (SBox[Sr(W, 8) And 255] Shl 8) Or SBox[W And 255];
+  V := SBox[(W Shr 24) And 255];
+  V := (V Shl 24) Or (SBox[(W Shr 16) And 255] Shl 16) Or (SBox[(W Shr 8) And 255] Shl 8) Or SBox[W And 255];
   SubW := V;
 End;
 
@@ -990,17 +1018,17 @@ Begin
   K := 4;
   For R := 1 To 13 Do
   Begin
-    T0 := Te0[Sr(S0, 24) And 255] Xor Te1[Sr(S1, 16) And 255] Xor Te2[Sr(S2, 8) And 255] Xor Te3[S3 And 255] Xor A.Ek[K];
-    T1 := Te0[Sr(S1, 24) And 255] Xor Te1[Sr(S2, 16) And 255] Xor Te2[Sr(S3, 8) And 255] Xor Te3[S0 And 255] Xor A.Ek[K + 1];
-    T2 := Te0[Sr(S2, 24) And 255] Xor Te1[Sr(S3, 16) And 255] Xor Te2[Sr(S0, 8) And 255] Xor Te3[S1 And 255] Xor A.Ek[K + 2];
-    T3 := Te0[Sr(S3, 24) And 255] Xor Te1[Sr(S0, 16) And 255] Xor Te2[Sr(S1, 8) And 255] Xor Te3[S2 And 255] Xor A.Ek[K + 3];
+    T0 := Te0[(S0 Shr 24) And 255] Xor Te1[(S1 Shr 16) And 255] Xor Te2[(S2 Shr 8) And 255] Xor Te3[S3 And 255] Xor A.Ek[K];
+    T1 := Te0[(S1 Shr 24) And 255] Xor Te1[(S2 Shr 16) And 255] Xor Te2[(S3 Shr 8) And 255] Xor Te3[S0 And 255] Xor A.Ek[K + 1];
+    T2 := Te0[(S2 Shr 24) And 255] Xor Te1[(S3 Shr 16) And 255] Xor Te2[(S0 Shr 8) And 255] Xor Te3[S1 And 255] Xor A.Ek[K + 2];
+    T3 := Te0[(S3 Shr 24) And 255] Xor Te1[(S0 Shr 16) And 255] Xor Te2[(S1 Shr 8) And 255] Xor Te3[S2 And 255] Xor A.Ek[K + 3];
     S0 := T0; S1 := T1; S2 := T2; S3 := T3;
     K := K + 4;
   End;
-  T0 := (SBox[Sr(S0, 24) And 255] Shl 24) Or (SBox[Sr(S1, 16) And 255] Shl 16) Or (SBox[Sr(S2, 8) And 255] Shl 8) Or SBox[S3 And 255];
-  T1 := (SBox[Sr(S1, 24) And 255] Shl 24) Or (SBox[Sr(S2, 16) And 255] Shl 16) Or (SBox[Sr(S3, 8) And 255] Shl 8) Or SBox[S0 And 255];
-  T2 := (SBox[Sr(S2, 24) And 255] Shl 24) Or (SBox[Sr(S3, 16) And 255] Shl 16) Or (SBox[Sr(S0, 8) And 255] Shl 8) Or SBox[S1 And 255];
-  T3 := (SBox[Sr(S3, 24) And 255] Shl 24) Or (SBox[Sr(S0, 16) And 255] Shl 16) Or (SBox[Sr(S1, 8) And 255] Shl 8) Or SBox[S2 And 255];
+  T0 := (SBox[(S0 Shr 24) And 255] Shl 24) Or (SBox[(S1 Shr 16) And 255] Shl 16) Or (SBox[(S2 Shr 8) And 255] Shl 8) Or SBox[S3 And 255];
+  T1 := (SBox[(S1 Shr 24) And 255] Shl 24) Or (SBox[(S2 Shr 16) And 255] Shl 16) Or (SBox[(S3 Shr 8) And 255] Shl 8) Or SBox[S0 And 255];
+  T2 := (SBox[(S2 Shr 24) And 255] Shl 24) Or (SBox[(S3 Shr 16) And 255] Shl 16) Or (SBox[(S0 Shr 8) And 255] Shl 8) Or SBox[S1 And 255];
+  T3 := (SBox[(S3 Shr 24) And 255] Shl 24) Or (SBox[(S0 Shr 16) And 255] Shl 16) Or (SBox[(S1 Shr 8) And 255] Shl 8) Or SBox[S2 And 255];
   S32B(P, 0, T0 Xor A.Ek[56]); S32B(P, 4, T1 Xor A.Ek[57]);
   S32B(P, 8, T2 Xor A.Ek[58]); S32B(P, 12, T3 Xor A.Ek[59]);
 End;
@@ -1013,17 +1041,17 @@ Begin
   K := 4;
   For R := 1 To 13 Do
   Begin
-    T0 := Td0[Sr(S0, 24) And 255] Xor Td1[Sr(S3, 16) And 255] Xor Td2[Sr(S2, 8) And 255] Xor Td3[S1 And 255] Xor A.Dk[K];
-    T1 := Td0[Sr(S1, 24) And 255] Xor Td1[Sr(S0, 16) And 255] Xor Td2[Sr(S3, 8) And 255] Xor Td3[S2 And 255] Xor A.Dk[K + 1];
-    T2 := Td0[Sr(S2, 24) And 255] Xor Td1[Sr(S1, 16) And 255] Xor Td2[Sr(S0, 8) And 255] Xor Td3[S3 And 255] Xor A.Dk[K + 2];
-    T3 := Td0[Sr(S3, 24) And 255] Xor Td1[Sr(S2, 16) And 255] Xor Td2[Sr(S1, 8) And 255] Xor Td3[S0 And 255] Xor A.Dk[K + 3];
+    T0 := Td0[(S0 Shr 24) And 255] Xor Td1[(S3 Shr 16) And 255] Xor Td2[(S2 Shr 8) And 255] Xor Td3[S1 And 255] Xor A.Dk[K];
+    T1 := Td0[(S1 Shr 24) And 255] Xor Td1[(S0 Shr 16) And 255] Xor Td2[(S3 Shr 8) And 255] Xor Td3[S2 And 255] Xor A.Dk[K + 1];
+    T2 := Td0[(S2 Shr 24) And 255] Xor Td1[(S1 Shr 16) And 255] Xor Td2[(S0 Shr 8) And 255] Xor Td3[S3 And 255] Xor A.Dk[K + 2];
+    T3 := Td0[(S3 Shr 24) And 255] Xor Td1[(S2 Shr 16) And 255] Xor Td2[(S1 Shr 8) And 255] Xor Td3[S0 And 255] Xor A.Dk[K + 3];
     S0 := T0; S1 := T1; S2 := T2; S3 := T3;
     K := K + 4;
   End;
-  T0 := (InvSBox[Sr(S0, 24) And 255] Shl 24) Or (InvSBox[Sr(S3, 16) And 255] Shl 16) Or (InvSBox[Sr(S2, 8) And 255] Shl 8) Or InvSBox[S1 And 255];
-  T1 := (InvSBox[Sr(S1, 24) And 255] Shl 24) Or (InvSBox[Sr(S0, 16) And 255] Shl 16) Or (InvSBox[Sr(S3, 8) And 255] Shl 8) Or InvSBox[S2 And 255];
-  T2 := (InvSBox[Sr(S2, 24) And 255] Shl 24) Or (InvSBox[Sr(S1, 16) And 255] Shl 16) Or (InvSBox[Sr(S0, 8) And 255] Shl 8) Or InvSBox[S3 And 255];
-  T3 := (InvSBox[Sr(S3, 24) And 255] Shl 24) Or (InvSBox[Sr(S2, 16) And 255] Shl 16) Or (InvSBox[Sr(S1, 8) And 255] Shl 8) Or InvSBox[S0 And 255];
+  T0 := (InvSBox[(S0 Shr 24) And 255] Shl 24) Or (InvSBox[(S3 Shr 16) And 255] Shl 16) Or (InvSBox[(S2 Shr 8) And 255] Shl 8) Or InvSBox[S1 And 255];
+  T1 := (InvSBox[(S1 Shr 24) And 255] Shl 24) Or (InvSBox[(S0 Shr 16) And 255] Shl 16) Or (InvSBox[(S3 Shr 8) And 255] Shl 8) Or InvSBox[S2 And 255];
+  T2 := (InvSBox[(S2 Shr 24) And 255] Shl 24) Or (InvSBox[(S1 Shr 16) And 255] Shl 16) Or (InvSBox[(S0 Shr 8) And 255] Shl 8) Or InvSBox[S3 And 255];
+  T3 := (InvSBox[(S3 Shr 24) And 255] Shl 24) Or (InvSBox[(S2 Shr 16) And 255] Shl 16) Or (InvSBox[(S1 Shr 8) And 255] Shl 8) Or InvSBox[S0 And 255];
   S32B(P, 0, T0 Xor A.Dk[56]); S32B(P, 4, T1 Xor A.Dk[57]);
   S32B(P, 8, T2 Xor A.Dk[58]); S32B(P, 12, T3 Xor A.Dk[59]);
 End;
@@ -1039,15 +1067,52 @@ Begin
 End;
 
 Procedure ChaBlock(Var S : TStream);
-Var X : T16L;
-    I : LongInt;
+Var X0, X1, X2, X3, X4, X5, X6, X7, X8, X9, X10, X11, X12, X13, X14, X15, I : LongInt;
+    X : T16L;
 Begin
-  For I := 0 To 15 Do X[I] := S.St[I];
+  { les 16 mots dans des variables locales (au lieu d'un tableau passe a
+    ChaQr) ; les rotations sont ecrites en ligne : meme resultat }
+  X0 := S.St[0]; X1 := S.St[1]; X2 := S.St[2]; X3 := S.St[3];
+  X4 := S.St[4]; X5 := S.St[5]; X6 := S.St[6]; X7 := S.St[7];
+  X8 := S.St[8]; X9 := S.St[9]; X10 := S.St[10]; X11 := S.St[11];
+  X12 := S.St[12]; X13 := S.St[13]; X14 := S.St[14]; X15 := S.St[15];
   For I := 1 To 10 Do
   Begin
-    ChaQr(X, 0, 4, 8, 12); ChaQr(X, 1, 5, 9, 13); ChaQr(X, 2, 6, 10, 14); ChaQr(X, 3, 7, 11, 15);
-    ChaQr(X, 0, 5, 10, 15); ChaQr(X, 1, 6, 11, 12); ChaQr(X, 2, 7, 8, 13); ChaQr(X, 3, 4, 9, 14);
+    X0 := X0 + X4; X12 := X12 Xor X0; X12 := ((X12 Shl 16) Or ((X12 Shr 16) And $FFFF));
+    X8 := X8 + X12; X4 := X4 Xor X8; X4 := ((X4 Shl 12) Or ((X4 Shr 20) And $FFF));
+    X0 := X0 + X4; X12 := X12 Xor X0; X12 := ((X12 Shl 8) Or ((X12 Shr 24) And $FF));
+    X8 := X8 + X12; X4 := X4 Xor X8; X4 := ((X4 Shl 7) Or ((X4 Shr 25) And $7F));
+    X1 := X1 + X5; X13 := X13 Xor X1; X13 := ((X13 Shl 16) Or ((X13 Shr 16) And $FFFF));
+    X9 := X9 + X13; X5 := X5 Xor X9; X5 := ((X5 Shl 12) Or ((X5 Shr 20) And $FFF));
+    X1 := X1 + X5; X13 := X13 Xor X1; X13 := ((X13 Shl 8) Or ((X13 Shr 24) And $FF));
+    X9 := X9 + X13; X5 := X5 Xor X9; X5 := ((X5 Shl 7) Or ((X5 Shr 25) And $7F));
+    X2 := X2 + X6; X14 := X14 Xor X2; X14 := ((X14 Shl 16) Or ((X14 Shr 16) And $FFFF));
+    X10 := X10 + X14; X6 := X6 Xor X10; X6 := ((X6 Shl 12) Or ((X6 Shr 20) And $FFF));
+    X2 := X2 + X6; X14 := X14 Xor X2; X14 := ((X14 Shl 8) Or ((X14 Shr 24) And $FF));
+    X10 := X10 + X14; X6 := X6 Xor X10; X6 := ((X6 Shl 7) Or ((X6 Shr 25) And $7F));
+    X3 := X3 + X7; X15 := X15 Xor X3; X15 := ((X15 Shl 16) Or ((X15 Shr 16) And $FFFF));
+    X11 := X11 + X15; X7 := X7 Xor X11; X7 := ((X7 Shl 12) Or ((X7 Shr 20) And $FFF));
+    X3 := X3 + X7; X15 := X15 Xor X3; X15 := ((X15 Shl 8) Or ((X15 Shr 24) And $FF));
+    X11 := X11 + X15; X7 := X7 Xor X11; X7 := ((X7 Shl 7) Or ((X7 Shr 25) And $7F));
+    X0 := X0 + X5; X15 := X15 Xor X0; X15 := ((X15 Shl 16) Or ((X15 Shr 16) And $FFFF));
+    X10 := X10 + X15; X5 := X5 Xor X10; X5 := ((X5 Shl 12) Or ((X5 Shr 20) And $FFF));
+    X0 := X0 + X5; X15 := X15 Xor X0; X15 := ((X15 Shl 8) Or ((X15 Shr 24) And $FF));
+    X10 := X10 + X15; X5 := X5 Xor X10; X5 := ((X5 Shl 7) Or ((X5 Shr 25) And $7F));
+    X1 := X1 + X6; X12 := X12 Xor X1; X12 := ((X12 Shl 16) Or ((X12 Shr 16) And $FFFF));
+    X11 := X11 + X12; X6 := X6 Xor X11; X6 := ((X6 Shl 12) Or ((X6 Shr 20) And $FFF));
+    X1 := X1 + X6; X12 := X12 Xor X1; X12 := ((X12 Shl 8) Or ((X12 Shr 24) And $FF));
+    X11 := X11 + X12; X6 := X6 Xor X11; X6 := ((X6 Shl 7) Or ((X6 Shr 25) And $7F));
+    X2 := X2 + X7; X13 := X13 Xor X2; X13 := ((X13 Shl 16) Or ((X13 Shr 16) And $FFFF));
+    X8 := X8 + X13; X7 := X7 Xor X8; X7 := ((X7 Shl 12) Or ((X7 Shr 20) And $FFF));
+    X2 := X2 + X7; X13 := X13 Xor X2; X13 := ((X13 Shl 8) Or ((X13 Shr 24) And $FF));
+    X8 := X8 + X13; X7 := X7 Xor X8; X7 := ((X7 Shl 7) Or ((X7 Shr 25) And $7F));
+    X3 := X3 + X4; X14 := X14 Xor X3; X14 := ((X14 Shl 16) Or ((X14 Shr 16) And $FFFF));
+    X9 := X9 + X14; X4 := X4 Xor X9; X4 := ((X4 Shl 12) Or ((X4 Shr 20) And $FFF));
+    X3 := X3 + X4; X14 := X14 Xor X3; X14 := ((X14 Shl 8) Or ((X14 Shr 24) And $FF));
+    X9 := X9 + X14; X4 := X4 Xor X9; X4 := ((X4 Shl 7) Or ((X4 Shr 25) And $7F));
   End;
+  X[0] := X0; X[1] := X1; X[2] := X2; X[3] := X3; X[4] := X4; X[5] := X5; X[6] := X6; X[7] := X7;
+  X[8] := X8; X[9] := X9; X[10] := X10; X[11] := X11; X[12] := X12; X[13] := X13; X[14] := X14; X[15] := X15;
   For I := 0 To 15 Do S32(@S.Ks, I * 4, X[I] + S.St[I]);
   S.St[12] := S.St[12] + 1;
   If S.St[12] = 0 Then S.St[13] := S.St[13] + 1;
@@ -1055,29 +1120,51 @@ Begin
 End;
 
 Procedure SalsaBlock(Var S : TStream);
-Var X : Array[0..15] Of LongInt;
-    I : LongInt;
+Var X0, X1, X2, X3, X4, X5, X6, X7, X8, X9, X10, X11, X12, X13, X14, X15, I, T : LongInt;
+    X : Array[0..15] Of LongInt;
 Begin
-  For I := 0 To 15 Do X[I] := S.St[I];
+  { comme ChaBlock : variables locales et rotations en ligne }
+  X0 := S.St[0]; X1 := S.St[1]; X2 := S.St[2]; X3 := S.St[3];
+  X4 := S.St[4]; X5 := S.St[5]; X6 := S.St[6]; X7 := S.St[7];
+  X8 := S.St[8]; X9 := S.St[9]; X10 := S.St[10]; X11 := S.St[11];
+  X12 := S.St[12]; X13 := S.St[13]; X14 := S.St[14]; X15 := S.St[15];
   For I := 1 To 10 Do
   Begin
-    X[4] := X[4] Xor Rol(X[0] + X[12], 7); X[8] := X[8] Xor Rol(X[4] + X[0], 9);
-    X[12] := X[12] Xor Rol(X[8] + X[4], 13); X[0] := X[0] Xor Rol(X[12] + X[8], 18);
-    X[9] := X[9] Xor Rol(X[5] + X[1], 7); X[13] := X[13] Xor Rol(X[9] + X[5], 9);
-    X[1] := X[1] Xor Rol(X[13] + X[9], 13); X[5] := X[5] Xor Rol(X[1] + X[13], 18);
-    X[14] := X[14] Xor Rol(X[10] + X[6], 7); X[2] := X[2] Xor Rol(X[14] + X[10], 9);
-    X[6] := X[6] Xor Rol(X[2] + X[14], 13); X[10] := X[10] Xor Rol(X[6] + X[2], 18);
-    X[3] := X[3] Xor Rol(X[15] + X[11], 7); X[7] := X[7] Xor Rol(X[3] + X[15], 9);
-    X[11] := X[11] Xor Rol(X[7] + X[3], 13); X[15] := X[15] Xor Rol(X[11] + X[7], 18);
-    X[1] := X[1] Xor Rol(X[0] + X[3], 7); X[2] := X[2] Xor Rol(X[1] + X[0], 9);
-    X[3] := X[3] Xor Rol(X[2] + X[1], 13); X[0] := X[0] Xor Rol(X[3] + X[2], 18);
-    X[6] := X[6] Xor Rol(X[5] + X[4], 7); X[7] := X[7] Xor Rol(X[6] + X[5], 9);
-    X[4] := X[4] Xor Rol(X[7] + X[6], 13); X[5] := X[5] Xor Rol(X[4] + X[7], 18);
-    X[11] := X[11] Xor Rol(X[10] + X[9], 7); X[8] := X[8] Xor Rol(X[11] + X[10], 9);
-    X[9] := X[9] Xor Rol(X[8] + X[11], 13); X[10] := X[10] Xor Rol(X[9] + X[8], 18);
-    X[12] := X[12] Xor Rol(X[15] + X[14], 7); X[13] := X[13] Xor Rol(X[12] + X[15], 9);
-    X[14] := X[14] Xor Rol(X[13] + X[12], 13); X[15] := X[15] Xor Rol(X[14] + X[13], 18);
+    T := X0 + X12; X4 := X4 Xor ((T Shl 7) Or ((T Shr 25) And $7F));
+    T := X4 + X0; X8 := X8 Xor ((T Shl 9) Or ((T Shr 23) And $1FF));
+    T := X8 + X4; X12 := X12 Xor ((T Shl 13) Or ((T Shr 19) And $1FFF));
+    T := X12 + X8; X0 := X0 Xor ((T Shl 18) Or ((T Shr 14) And $3FFFF));
+    T := X5 + X1; X9 := X9 Xor ((T Shl 7) Or ((T Shr 25) And $7F));
+    T := X9 + X5; X13 := X13 Xor ((T Shl 9) Or ((T Shr 23) And $1FF));
+    T := X13 + X9; X1 := X1 Xor ((T Shl 13) Or ((T Shr 19) And $1FFF));
+    T := X1 + X13; X5 := X5 Xor ((T Shl 18) Or ((T Shr 14) And $3FFFF));
+    T := X10 + X6; X14 := X14 Xor ((T Shl 7) Or ((T Shr 25) And $7F));
+    T := X14 + X10; X2 := X2 Xor ((T Shl 9) Or ((T Shr 23) And $1FF));
+    T := X2 + X14; X6 := X6 Xor ((T Shl 13) Or ((T Shr 19) And $1FFF));
+    T := X6 + X2; X10 := X10 Xor ((T Shl 18) Or ((T Shr 14) And $3FFFF));
+    T := X15 + X11; X3 := X3 Xor ((T Shl 7) Or ((T Shr 25) And $7F));
+    T := X3 + X15; X7 := X7 Xor ((T Shl 9) Or ((T Shr 23) And $1FF));
+    T := X7 + X3; X11 := X11 Xor ((T Shl 13) Or ((T Shr 19) And $1FFF));
+    T := X11 + X7; X15 := X15 Xor ((T Shl 18) Or ((T Shr 14) And $3FFFF));
+    T := X0 + X3; X1 := X1 Xor ((T Shl 7) Or ((T Shr 25) And $7F));
+    T := X1 + X0; X2 := X2 Xor ((T Shl 9) Or ((T Shr 23) And $1FF));
+    T := X2 + X1; X3 := X3 Xor ((T Shl 13) Or ((T Shr 19) And $1FFF));
+    T := X3 + X2; X0 := X0 Xor ((T Shl 18) Or ((T Shr 14) And $3FFFF));
+    T := X5 + X4; X6 := X6 Xor ((T Shl 7) Or ((T Shr 25) And $7F));
+    T := X6 + X5; X7 := X7 Xor ((T Shl 9) Or ((T Shr 23) And $1FF));
+    T := X7 + X6; X4 := X4 Xor ((T Shl 13) Or ((T Shr 19) And $1FFF));
+    T := X4 + X7; X5 := X5 Xor ((T Shl 18) Or ((T Shr 14) And $3FFFF));
+    T := X10 + X9; X11 := X11 Xor ((T Shl 7) Or ((T Shr 25) And $7F));
+    T := X11 + X10; X8 := X8 Xor ((T Shl 9) Or ((T Shr 23) And $1FF));
+    T := X8 + X11; X9 := X9 Xor ((T Shl 13) Or ((T Shr 19) And $1FFF));
+    T := X9 + X8; X10 := X10 Xor ((T Shl 18) Or ((T Shr 14) And $3FFFF));
+    T := X15 + X14; X12 := X12 Xor ((T Shl 7) Or ((T Shr 25) And $7F));
+    T := X12 + X15; X13 := X13 Xor ((T Shl 9) Or ((T Shr 23) And $1FF));
+    T := X13 + X12; X14 := X14 Xor ((T Shl 13) Or ((T Shr 19) And $1FFF));
+    T := X14 + X13; X15 := X15 Xor ((T Shl 18) Or ((T Shr 14) And $3FFFF));
   End;
+  X[0] := X0; X[1] := X1; X[2] := X2; X[3] := X3; X[4] := X4; X[5] := X5; X[6] := X6; X[7] := X7;
+  X[8] := X8; X[9] := X9; X[10] := X10; X[11] := X11; X[12] := X12; X[13] := X13; X[14] := X14; X[15] := X15;
   For I := 0 To 15 Do S32(@S.Ks, I * 4, X[I] + S.St[I]);
   S.St[8] := S.St[8] + 1;
   If S.St[8] = 0 Then S.St[9] := S.St[9] + 1;
@@ -1110,17 +1197,31 @@ Begin
 End;
 
 Procedure StreamXor(Var S : TStream; P : PBytes; N : LongInt);
-Var K : LongInt;
+Var K, M, J, Q : LongInt;
+    Pl, Kl : PLongs;
 Begin
   If S.Kind = 0 Then Exit;
-  For K := 0 To N - 1 Do
+  { par morceaux : le reste du bloc courant d'un coup, un bloc entier de
+    64 octets par mots de 32 bits (le Xor ne depend pas du decoupage) }
+  K := 0;
+  While K < N Do
   Begin
     If S.Pos >= 64 Then
     Begin
       If S.Kind = 3 Then ChaBlock(S) Else SalsaBlock(S);
     End;
-    P^[K] := P^[K] Xor S.Ks[S.Pos];
-    Inc(S.Pos);
+    Q := S.Pos;
+    M := 64 - Q;
+    If M > N - K Then M := N - K;
+    If M = 64 Then
+    Begin
+      Pl := PLongs(@P^[K]); Kl := PLongs(@S.Ks);
+      For J := 0 To 15 Do Pl^[J] := Pl^[J] Xor Kl^[J];
+    End
+    Else
+      For J := 0 To M - 1 Do P^[K + J] := P^[K + J] Xor S.Ks[Q + J];
+    S.Pos := Q + M;
+    K := K + M;
   End;
 End;
 
@@ -1255,7 +1356,7 @@ Var
   TfQ : Array[0..511] Of Byte;        { q0 (0..255) et q1 (256..511) }
   TfReady : Boolean;
 
-Function TfGf(A, B, Poly : LongInt) : LongInt;
+Function TfGf(A, B, Poly : LongInt) : LongInt; Register;
 Var R : LongInt;
 Begin
   R := 0;
@@ -1269,7 +1370,7 @@ Begin
   TfGf := R And 255;
 End;
 
-Function TfQCalc(Q, X : LongInt) : LongInt;
+Function TfQCalc(Q, X : LongInt) : LongInt; Register;
 Var A, B, T : LongInt;
 Begin
   T := Q * 64;
@@ -1296,7 +1397,7 @@ Begin
 End;
 
 { mot de la colonne J de la matrice MDS multipliee par l'octet Y }
-Function TfMdsCol(J, Y : LongInt) : LongInt;
+Function TfMdsCol(J, Y : LongInt) : LongInt; Register;
 Var V : LongInt;
 Begin
   V := TfGf(TfMds[J], Y, $169) Or (TfGf(TfMds[4 + J], Y, $169) Shl 8) Or
@@ -1366,10 +1467,10 @@ Begin
   End;
 End;
 
-Function TfG(Var T : TTwofish; X : LongInt) : LongInt;
+Function TfG(Var T : TTwofish; X : LongInt) : LongInt; Register;
 Begin
-  TfG := T.SB[X And 255] Xor T.SB[256 + (Sr(X, 8) And 255)] Xor T.SB[512 + (Sr(X, 16) And 255)] Xor
-         T.SB[768 + (Sr(X, 24) And 255)];
+  TfG := T.SB[X And 255] Xor T.SB[256 + ((X Shr 8) And 255)] Xor T.SB[512 + ((X Shr 16) And 255)] Xor
+         T.SB[768 + ((X Shr 24) And 255)];
 End;
 
 Procedure TfEnc(Var T : TTwofish; P : PBytes);
@@ -1380,16 +1481,16 @@ Begin
   R := 0;
   While R < 16 Do
   Begin
-    T0 := TfG(T, R0); T1 := TfG(T, Rol(R1, 8));
+    T0 := TfG(T, R0); T1 := TfG(T, ((R1 Shl 8) Or ((R1 Shr 24) And $FF)));
     F := T0 + T1 + T.K[2 * R + 8];
-    R2 := Ror(R2 Xor F, 1);
+    R2 := (((R2 Xor F) Shr 1) And $7FFFFFFF) Or ((R2 Xor F) Shl 31);
     F := T0 + T1 + T1 + T.K[2 * R + 9];
-    R3 := Rol(R3, 1) Xor F;
-    T0 := TfG(T, R2); T1 := TfG(T, Rol(R3, 8));
+    R3 := ((R3 Shl 1) Or ((R3 Shr 31) And $1)) Xor F;
+    T0 := TfG(T, R2); T1 := TfG(T, ((R3 Shl 8) Or ((R3 Shr 24) And $FF)));
     F := T0 + T1 + T.K[2 * R + 10];
-    R0 := Ror(R0 Xor F, 1);
+    R0 := (((R0 Xor F) Shr 1) And $7FFFFFFF) Or ((R0 Xor F) Shl 31);
     F := T0 + T1 + T1 + T.K[2 * R + 11];
-    R1 := Rol(R1, 1) Xor F;
+    R1 := ((R1 Shl 1) Or ((R1 Shr 31) And $1)) Xor F;
     R := R + 2;
   End;
   S32(P, 0, R2 Xor T.K[4]); S32(P, 4, R3 Xor T.K[5]);
@@ -1404,16 +1505,16 @@ Begin
   R := 14;
   While R >= 0 Do
   Begin
-    T0 := TfG(T, R2); T1 := TfG(T, Rol(R3, 8));
+    T0 := TfG(T, R2); T1 := TfG(T, ((R3 Shl 8) Or ((R3 Shr 24) And $FF)));
     F := T0 + T1 + T1 + T.K[2 * R + 11];
-    R1 := Ror(R1 Xor F, 1);
+    R1 := (((R1 Xor F) Shr 1) And $7FFFFFFF) Or ((R1 Xor F) Shl 31);
     F := T0 + T1 + T.K[2 * R + 10];
-    R0 := Rol(R0, 1) Xor F;
-    T0 := TfG(T, R0); T1 := TfG(T, Rol(R1, 8));
+    R0 := ((R0 Shl 1) Or ((R0 Shr 31) And $1)) Xor F;
+    T0 := TfG(T, R0); T1 := TfG(T, ((R1 Shl 8) Or ((R1 Shr 24) And $FF)));
     F := T0 + T1 + T1 + T.K[2 * R + 9];
-    R3 := Ror(R3 Xor F, 1);
+    R3 := (((R3 Xor F) Shr 1) And $7FFFFFFF) Or ((R3 Xor F) Shl 31);
     F := T0 + T1 + T.K[2 * R + 8];
-    R2 := Rol(R2, 1) Xor F;
+    R2 := ((R2 Shl 1) Or ((R2 Shr 31) And $1)) Xor F;
     R := R - 2;
   End;
   S32(P, 0, R0 Xor T.K[0]); S32(P, 4, R1 Xor T.K[1]);
@@ -1677,68 +1778,109 @@ Var
   ArgR, ArgTmp, ArgZ, ArgAddr, ArgIn : TArgBlk;
   ArgMem : PLongs;          { memoire (blocs de 1 Ko) }
 
-{ x = x + y + 2 * lo(x) * lo(y) sur 64 bits }
-Procedure BlaMka(Var Xl, Xh : LongInt; Yl, Yh : LongInt);
-Var Pl, Ph, T : LongInt;
-Begin
-  Mul32(Xl, Yl, Pl, Ph);
-  T := Ph Shl 1;
-  Ph := T Or Sr(Pl, 31);
-  Pl := Pl Shl 1;
-  Ad64(Xl, Xh, Yl, Yh);
-  Ad64(Xl, Xh, Pl, Ph);
-End;
+{ Dst := G(X, Y) (Xor Dst si WithXor) ; Dst peut etre X ou Y.
+  Les huit permutations P des lignes puis des colonnes sont faites ici,
+  la fonction G et BlaMka (x + y + 2 * lo(x) * lo(y)) ecrites en ligne,
+  sans appel ni parametre Var dans la boucle (resultat inchange) }
+Const
+  ArgGI : Array[0..31] Of Byte = (0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15,
+                                  0, 5, 10, 15, 1, 6, 11, 12, 2, 7, 8, 13, 3, 4, 9, 14);
 
-Procedure ArgGB(Var V : TArgBlk; A, B, C, D : LongInt);
-Var Al, Ah, Bl, Bh, Cl, Ch, Dl, Dh, T : LongInt;
-Begin
-  Al := V[A * 2]; Ah := V[A * 2 + 1]; Bl := V[B * 2]; Bh := V[B * 2 + 1];
-  Cl := V[C * 2]; Ch := V[C * 2 + 1]; Dl := V[D * 2]; Dh := V[D * 2 + 1];
-  BlaMka(Al, Ah, Bl, Bh);
-  T := Dl Xor Al; Dl := Dh Xor Ah; Dh := T;
-  BlaMka(Cl, Ch, Dl, Dh);
-  Bl := Bl Xor Cl; Bh := Bh Xor Ch;
-  T := Sr(Bl, 24) Or (Bh Shl 8); Bh := Sr(Bh, 24) Or (Bl Shl 8); Bl := T;
-  BlaMka(Al, Ah, Bl, Bh);
-  Dl := Dl Xor Al; Dh := Dh Xor Ah;
-  T := Sr(Dl, 16) Or (Dh Shl 16); Dh := Sr(Dh, 16) Or (Dl Shl 16); Dl := T;
-  BlaMka(Cl, Ch, Dl, Dh);
-  Bl := Bl Xor Cl; Bh := Bh Xor Ch;
-  T := (Bl Shl 1) Or Sr(Bh, 31); Bh := (Bh Shl 1) Or Sr(Bl, 31); Bl := T;
-  V[A * 2] := Al; V[A * 2 + 1] := Ah; V[B * 2] := Bl; V[B * 2 + 1] := Bh;
-  V[C * 2] := Cl; V[C * 2 + 1] := Ch; V[D * 2] := Dl; V[D * 2 + 1] := Dh;
-End;
+Var
+  ArgIx : Array[0..511] Of LongInt;   { mots (x 2) des 128 appels de G }
+  ArgIxOk : Boolean;
 
-{ permutation P sur 16 mots : W0 premier mot, Sp ecart entre les paires }
-Procedure ArgP(Var V : TArgBlk; W0, Sp : LongInt);
-Var I : Array[0..15] Of LongInt;
-    K : LongInt;
-Begin
-  For K := 0 To 7 Do
-  Begin
-    I[K * 2] := W0 + K * Sp; I[K * 2 + 1] := W0 + K * Sp + 1;
-  End;
-  ArgGB(V, I[0], I[4], I[8], I[12]); ArgGB(V, I[1], I[5], I[9], I[13]);
-  ArgGB(V, I[2], I[6], I[10], I[14]); ArgGB(V, I[3], I[7], I[11], I[15]);
-  ArgGB(V, I[0], I[5], I[10], I[15]); ArgGB(V, I[1], I[6], I[11], I[12]);
-  ArgGB(V, I[2], I[7], I[8], I[13]); ArgGB(V, I[3], I[4], I[9], I[14]);
-End;
-
-{ Dst := G(X, Y) (Xor Dst si WithXor) ; Dst peut etre X ou Y }
 Procedure ArgFill(Var X, Y, Dst : TArgBlk; WithXor : Boolean);
-Var K : LongInt;
+Var K, G, W0, Sp, Ia, Pa, Pb, Pc, Pd, Al, Ah, Bl, Bh, Cl, Ch, Dl, Dh, T : LongInt;
+    A0, A1, B0, B1, P00, P01, P10, M, Pl, Ph, L, C : LongInt;
 Begin
   For K := 0 To 255 Do ArgR[K] := X[K] Xor Y[K];
+  { (une boucle plutot que ArgTmp := ArgR : la copie d'un bloc par
+    REP MOVSD prend ESI et EDI, et l'optimiseur n'aurait plus de registre) }
   If WithXor Then
     For K := 0 To 255 Do ArgTmp[K] := ArgR[K] Xor Dst[K]
-  Else ArgTmp := ArgR;
-  { lignes : 8 x 16 mots consecutifs ; colonnes : 8 x (2 mots tous les 16) }
-  For K := 0 To 7 Do ArgP(ArgR, K * 16, 2);
-  For K := 0 To 7 Do ArgP(ArgR, K * 2, 16);
+  Else
+    For K := 0 To 255 Do ArgTmp[K] := ArgR[K];
+  { lignes : 8 x 16 mots consecutifs ; colonnes : 8 x (2 mots tous les 16) ;
+    les 128 appels de G (16 permutations de 8) dans l'ordre, avec la
+    position des quatre mots tiree de ArgIx }
+  If Not ArgIxOk Then
+  Begin
+    For K := 0 To 15 Do
+    Begin
+      If K < 8 Then
+      Begin
+        W0 := K * 16; Sp := 2;
+      End
+      Else
+      Begin
+        W0 := (K - 8) * 2; Sp := 16;
+      End;
+      { mot I de la permutation : W0 + (I Div 2) * Sp + (I Mod 2) }
+      For G := 0 To 31 Do
+      Begin
+        Ia := ArgGI[G];
+        ArgIx[K * 32 + G] := (W0 + (Ia Shr 1) * Sp + (Ia And 1)) * 2;
+      End;
+    End;
+    ArgIxOk := True;
+  End;
+  For K := 0 To 127 Do
+  Begin
+    G := K * 4;
+    Pa := ArgIx[G]; Pb := ArgIx[G + 1]; Pc := ArgIx[G + 2]; Pd := ArgIx[G + 3];
+    Al := ArgR[Pa]; Ah := ArgR[Pa + 1]; Bl := ArgR[Pb]; Bh := ArgR[Pb + 1];
+    Cl := ArgR[Pc]; Ch := ArgR[Pc + 1]; Dl := ArgR[Pd]; Dh := ArgR[Pd + 1];
+    { A := A + B + 2 * lo(A) * lo(B) }
+    A0 := Al And $FFFF; A1 := (Al Shr 16) And $FFFF; B0 := Bl And $FFFF; B1 := (Bl Shr 16) And $FFFF;
+    P00 := A0 * B0; P01 := A0 * B1; P10 := A1 * B0;
+    M := ((P00 Shr 16) And $FFFF) + (P01 And $FFFF) + (P10 And $FFFF);
+    Pl := (P00 And $FFFF) Or (M Shl 16);
+    Ph := A1 * B1 + ((P01 Shr 16) And $FFFF) + ((P10 Shr 16) And $FFFF) + ((M Shr 16) And $FFFF);
+    Ph := (Ph Shl 1) Or ((Pl Shr 31) And 1); Pl := Pl Shl 1;
+    L := Al + Bl; C := (Al And Bl) Or ((Al Or Bl) And (Not L)); Ah := Ah + Bh + ((C Shr 31) And 1); Al := L;
+    L := Al + Pl; C := (Al And Pl) Or ((Al Or Pl) And (Not L)); Ah := Ah + Ph + ((C Shr 31) And 1); Al := L;
+    T := Dl Xor Al; Dl := Dh Xor Ah; Dh := T;
+    { C := C + D + 2 * lo(C) * lo(D) }
+    A0 := Cl And $FFFF; A1 := (Cl Shr 16) And $FFFF; B0 := Dl And $FFFF; B1 := (Dl Shr 16) And $FFFF;
+    P00 := A0 * B0; P01 := A0 * B1; P10 := A1 * B0;
+    M := ((P00 Shr 16) And $FFFF) + (P01 And $FFFF) + (P10 And $FFFF);
+    Pl := (P00 And $FFFF) Or (M Shl 16);
+    Ph := A1 * B1 + ((P01 Shr 16) And $FFFF) + ((P10 Shr 16) And $FFFF) + ((M Shr 16) And $FFFF);
+    Ph := (Ph Shl 1) Or ((Pl Shr 31) And 1); Pl := Pl Shl 1;
+    L := Cl + Dl; C := (Cl And Dl) Or ((Cl Or Dl) And (Not L)); Ch := Ch + Dh + ((C Shr 31) And 1); Cl := L;
+    L := Cl + Pl; C := (Cl And Pl) Or ((Cl Or Pl) And (Not L)); Ch := Ch + Ph + ((C Shr 31) And 1); Cl := L;
+    Bl := Bl Xor Cl; Bh := Bh Xor Ch;
+    T := ((Bl Shr 24) And $FF) Or (Bh Shl 8); Bh := ((Bh Shr 24) And $FF) Or (Bl Shl 8); Bl := T;
+    { A := A + B + 2 * lo(A) * lo(B) }
+    A0 := Al And $FFFF; A1 := (Al Shr 16) And $FFFF; B0 := Bl And $FFFF; B1 := (Bl Shr 16) And $FFFF;
+    P00 := A0 * B0; P01 := A0 * B1; P10 := A1 * B0;
+    M := ((P00 Shr 16) And $FFFF) + (P01 And $FFFF) + (P10 And $FFFF);
+    Pl := (P00 And $FFFF) Or (M Shl 16);
+    Ph := A1 * B1 + ((P01 Shr 16) And $FFFF) + ((P10 Shr 16) And $FFFF) + ((M Shr 16) And $FFFF);
+    Ph := (Ph Shl 1) Or ((Pl Shr 31) And 1); Pl := Pl Shl 1;
+    L := Al + Bl; C := (Al And Bl) Or ((Al Or Bl) And (Not L)); Ah := Ah + Bh + ((C Shr 31) And 1); Al := L;
+    L := Al + Pl; C := (Al And Pl) Or ((Al Or Pl) And (Not L)); Ah := Ah + Ph + ((C Shr 31) And 1); Al := L;
+    Dl := Dl Xor Al; Dh := Dh Xor Ah;
+    T := ((Dl Shr 16) And $FFFF) Or (Dh Shl 16); Dh := ((Dh Shr 16) And $FFFF) Or (Dl Shl 16); Dl := T;
+    { C := C + D + 2 * lo(C) * lo(D) }
+    A0 := Cl And $FFFF; A1 := (Cl Shr 16) And $FFFF; B0 := Dl And $FFFF; B1 := (Dl Shr 16) And $FFFF;
+    P00 := A0 * B0; P01 := A0 * B1; P10 := A1 * B0;
+    M := ((P00 Shr 16) And $FFFF) + (P01 And $FFFF) + (P10 And $FFFF);
+    Pl := (P00 And $FFFF) Or (M Shl 16);
+    Ph := A1 * B1 + ((P01 Shr 16) And $FFFF) + ((P10 Shr 16) And $FFFF) + ((M Shr 16) And $FFFF);
+    Ph := (Ph Shl 1) Or ((Pl Shr 31) And 1); Pl := Pl Shl 1;
+    L := Cl + Dl; C := (Cl And Dl) Or ((Cl Or Dl) And (Not L)); Ch := Ch + Dh + ((C Shr 31) And 1); Cl := L;
+    L := Cl + Pl; C := (Cl And Pl) Or ((Cl Or Pl) And (Not L)); Ch := Ch + Ph + ((C Shr 31) And 1); Cl := L;
+    Bl := Bl Xor Cl; Bh := Bh Xor Ch;
+    T := (Bl Shl 1) Or ((Bh Shr 31) And 1); Bh := (Bh Shl 1) Or ((Bl Shr 31) And 1); Bl := T;
+    ArgR[Pa] := Al; ArgR[Pa + 1] := Ah; ArgR[Pb] := Bl; ArgR[Pb + 1] := Bh;
+    ArgR[Pc] := Cl; ArgR[Pc + 1] := Ch; ArgR[Pd] := Dl; ArgR[Pd + 1] := Dh;
+  End;
   For K := 0 To 255 Do Dst[K] := ArgTmp[K] Xor ArgR[K];
 End;
 
-Function ArgBlk(I : LongInt) : PArgBlk;
+Function ArgBlk(I : LongInt) : PArgBlk; Register;
 Begin
   ArgBlk := PArgBlk(@ArgMem^[I * 256]);
 End;
@@ -1918,7 +2060,7 @@ Var C, K : LongInt;
 Begin
   If Not CrcReady Then CrcInit;
   C := -1;
-  For K := 0 To N - 1 Do C := CrcTab[(C Xor P^[K]) And 255] Xor Sr(C, 8);
+  For K := 0 To N - 1 Do C := CrcTab[(C Xor P^[K]) And 255] Xor ((C Shr 8) And $FFFFFF);
   Crc32 := Not C;
 End;
 
@@ -1958,14 +2100,14 @@ Begin
   End;
 End;
 
-Function IxBits(N : LongInt) : LongInt;
+Function IxBits(N : LongInt) : LongInt; Register;
 Begin
   If N = 0 Then
   Begin
     IxBits := 0;
     Exit;
   End;
-  IxFill;
+  If IxCnt <= 23 Then IxFill;
   IxBits := IxBuf And ((1 Shl N) - 1);
   IxBuf := Sr(IxBuf, N);
   IxCnt := IxCnt - N;
@@ -2019,10 +2161,10 @@ Begin
   IxBuild := True;
 End;
 
-Function IxDecode(T : LongInt) : LongInt;
+Function IxDecode(T : LongInt) : LongInt; Register;
 Var E, Code, First, Index, Count, L, B : LongInt;
 Begin
-  IxFill;
+  If IxCnt <= 23 Then IxFill;
   E := IxFast[T * 1024 + (IxBuf And 1023)];
   If E <> 0 Then
   Begin
@@ -2159,7 +2301,7 @@ Var
   DfHead : Array[0..32767] Of LongInt;
   DfPrev : Array[0..32767] Of LongInt;
 
-Procedure DfPut(Var O : TBuf; V, N : LongInt);
+Procedure DfPut(Var O : TBuf; V, N : LongInt); Register;
 Begin
   DfBit := DfBit Or (V Shl DfCnt);
   DfCnt := DfCnt + N;
@@ -2172,7 +2314,7 @@ Begin
 End;
 
 { code de Huffman (poids fort en premier) }
-Procedure DfPutRev(Var O : TBuf; Code, Len : LongInt);
+Procedure DfPutRev(Var O : TBuf; Code, Len : LongInt); Register;
 Var R, K : LongInt;
 Begin
   R := 0;
@@ -2184,7 +2326,7 @@ Begin
   DfPut(O, R, Len);
 End;
 
-Procedure DfLit(Var O : TBuf; L : LongInt);
+Procedure DfLit(Var O : TBuf; L : LongInt); Register;
 Begin
   If L <= 143 Then DfPutRev(O, $30 + L, 8)
   Else If L <= 255 Then DfPutRev(O, $190 + L - 144, 9)
@@ -2309,17 +2451,20 @@ Const
   B64C : String[64] = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
 Procedure B64Enc(P : PBytes; N : LongInt; Var O : TBuf);
-Var K, V : LongInt;
+Var K, V, J : LongInt;
 Begin
   K := 0;
   If Not BufNeed(O, ((N + 2) Div 3) * 4) Then Exit;
+  J := O.N;
   While K + 2 < N Do
   Begin
     V := (P^[K] Shl 16) Or (P^[K + 1] Shl 8) Or P^[K + 2];
-    BufAddB(O, Ord(B64C[Sr(V, 18) + 1])); BufAddB(O, Ord(B64C[(Sr(V, 12) And 63) + 1]));
-    BufAddB(O, Ord(B64C[(Sr(V, 6) And 63) + 1])); BufAddB(O, Ord(B64C[(V And 63) + 1]));
+    O.P^[J] := Ord(B64C[(V Shr 18) + 1]); O.P^[J + 1] := Ord(B64C[((V Shr 12) And 63) + 1]);
+    O.P^[J + 2] := Ord(B64C[((V Shr 6) And 63) + 1]); O.P^[J + 3] := Ord(B64C[(V And 63) + 1]);
+    J := J + 4;
     K := K + 3;
   End;
+  O.N := J;
   If N - K = 1 Then
   Begin
     V := P^[K] Shl 16;
@@ -2334,7 +2479,7 @@ Begin
   End;
 End;
 
-Function B64Val(C : LongInt) : LongInt;
+Function B64Val(C : LongInt) : LongInt; Register;
 Begin
   If (C >= 65) And (C <= 90) Then B64Val := C - 65
   Else If (C >= 97) And (C <= 122) Then B64Val := C - 71
@@ -2359,7 +2504,9 @@ Begin
       If Bits >= 8 Then
       Begin
         Bits := Bits - 8;
-        BufAddB(O, Sr(Acc, Bits) And 255);
+        { place reservee par BufNeed ci-dessus }
+        O.P^[O.N] := (Acc Shr Bits) And 255;
+        Inc(O.N);
       End;
     End;
   End;
@@ -6349,6 +6496,7 @@ Begin
   Out('          CLEORIUM /NEW base /PW:mot [/KEY:fichier] [/DEMO] [options]');
   Out('          CLEORIUM /CONVERT base nouvelle /PW:mot [/KEY:fichier] [options]');
   Out('          CLEORIUM /KEYFILE fichier.keyx       cr'#130'e un fichier cl'#130' (XML 2.0)');
+  Out('          CLEORIUM /BENCH [/CON]               banc d''essai (temps et empreintes) sur COM1');
   Out('');
   Out('Options : /FMT:3 ou /FMT:4, /CIPHER:AES|CHACHA20|TWOFISH, /KDF:AES|ARGON2D|ARGON2ID,');
   Out('          /ROUNDS:n, /MEM:Mo, /ITER:n, /PAR:n, /NOGZIP');
@@ -6439,6 +6587,191 @@ Begin
   If TestFail = 0 Then Out('RESULTAT : OK') Else Out('RESULTAT : ECHEC');
 End;
 
+{$IFDEF OS2PC}
+{$OPTIMIZATION OFF}
+{$ENDIF}
+{ --- banc d'essai (/BENCH) : temps de chaque etape et empreinte de son
+  resultat (SHA-256, 8 premiers octets) ; donnees fabriquees par un
+  generateur fixe, cles et mots de passe fictifs. Les empreintes ne
+  doivent pas changer d'une version du programme a l'autre. --- }
+
+Var
+  BnSeed : LongInt;
+
+Procedure BnFill(P : PBytes; N : LongInt);
+Var K : LongInt;
+Begin
+  For K := 0 To N - 1 Do
+  Begin
+    BnSeed := BnSeed * 1103515245 + 12345;
+    P^[K] := Sr(BnSeed, 16) And 255;
+  End;
+End;
+
+Function BnPrint(P : PBytes; N : LongInt) : String;
+Var O : TB32;
+Begin
+  Sha256(P, N, O);
+  BnPrint := HexStr(@O, 8);
+End;
+
+Procedure BnLine(Name : String; Ms : LongInt; Res : String);
+Begin
+  Out(Name + ' : ' + IStr(Ms) + ' ms, empreinte ' + Res);
+End;
+
+Procedure RunBench;
+Const Mo = 1048576;
+Var Buf, Buf2 : PBytes;
+    X, Y : TBuf;
+    O32, Key : TB32;
+    O64 : TB64;
+    Iv, Nn : TB16;
+    St : TStream;
+    T, T0, K, N1, N2 : LongInt;
+    S, Fn : String;
+    G : PNode;
+    Ok : Boolean;
+Begin
+  Out(AppName + ' ' + AppVer + ' /BENCH');
+  T0 := MsNow;
+  Buf := BigAlloc(4 * Mo); Buf2 := BigAlloc(4 * Mo);
+  If (Buf = Nil) Or (Buf2 = Nil) Then
+  Begin
+    Out('  m'#130'moire insuffisante');
+    Exit;
+  End;
+  BnSeed := 1; BnFill(Buf, 4 * Mo);
+  For K := 0 To 31 Do Key[K] := K * 7 + 1;
+  For K := 0 To 15 Do Iv[K] := K * 3 + 5;
+  { empreintes }
+  T := MsNow; Sha256(Buf, 4 * Mo, O32);
+  BnLine('SHA-256 4 Mo', MsNow - T, HexStr(@O32, 8));
+  T := MsNow; Sha512(Buf, Mo, O64);
+  BnLine('SHA-512 1 Mo', MsNow - T, HexStr(@O64, 8));
+  T := MsNow;
+  For K := 0 To 15 Do HmacSha256(@Key, 32, @Buf^[K * 65536], 65536, O32);
+  BnLine('HMAC-SHA-256 16 x 64 Ko', MsNow - T, HexStr(@O32, 8));
+  { chiffrement par blocs (CBC) }
+  BufInit(X);
+  For K := 1 To 2 Do
+  Begin
+    X.N := 0; BufAdd(X, Buf, Mo);
+    T := MsNow;
+    If K = 1 Then CbcEncrypt(ciAes, @Key, @Iv, X) Else CbcEncrypt(ciTwofish, @Key, @Iv, X);
+    T := MsNow - T;
+    S := BnPrint(X.P, X.N);
+    If K = 1 Then BnLine('AES-256 CBC chiffrement 1 Mo', T, S) Else BnLine('Twofish CBC chiffrement 1 Mo', T, S);
+    T := MsNow;
+    If K = 1 Then Ok := CbcDecrypt(ciAes, @Key, @Iv, X) Else Ok := CbcDecrypt(ciTwofish, @Key, @Iv, X);
+    T := MsNow - T;
+    Ok := Ok And (X.N = Mo) And SameBytes(X.P, Buf, Mo);
+    If Ok Then S := 'retour identique' Else S := 'ECHEC';
+    If K = 1 Then BnLine('AES-256 CBC d'#130'chiffrement 1 Mo', T, S) Else BnLine('Twofish CBC d'#130'chiffrement 1 Mo', T, S);
+  End;
+  BufFree(X);
+  { chiffrement par flot }
+  Move(Buf^[0], Buf2^[0], 4 * Mo);
+  FillChar(Nn, 16, 0); Nn[3] := 9;
+  T := MsNow; ChaInit(St, @Key, @Nn, 1); StreamXor(St, Buf2, 4 * Mo); T := MsNow - T;
+  BnLine('ChaCha20 4 Mo', T, BnPrint(Buf2, 4 * Mo));
+  T := MsNow; SalsaInit(St, @Key, @Iv); StreamXor(St, Buf2, 4 * Mo); T := MsNow - T;
+  BnLine('Salsa20 4 Mo', T, BnPrint(Buf2, 4 * Mo));
+  { derivation de la cle }
+  DbSaltN := 32;
+  For K := 0 To 31 Do DbSalt[K] := 255 - K;
+  KdfIn := Key;
+  DbKdf := kdAes; DbRounds := 60000;
+  T := MsNow;
+  If KdfPrepare Then KdfCompute;
+  KdfCleanup;
+  BnLine('AES-KDF 60 000 tours', MsNow - T, HexStr(@KdfOut, 8));
+  DbArgV := $13; DbArgK.N := 0; DbArgA.N := 0;
+  For K := 1 To 2 Do
+  Begin
+    If K = 1 Then
+    Begin
+      DbKdf := kdArgon2d; DbArgM := 16384; DbArgT := 2; DbArgP := 2;
+    End
+    Else
+    Begin
+      DbKdf := kdArgon2id; DbArgM := 8192; DbArgT := 3; DbArgP := 1;
+    End;
+    KdfIn := Key;
+    FillChar(KdfOut, 32, 0);
+    T := MsNow;
+    If KdfPrepare Then KdfCompute;
+    KdfCleanup;
+    If K = 1 Then BnLine('Argon2d 16 Mo, 2 passes, 2 voies', MsNow - T, HexStr(@KdfOut, 8))
+    Else BnLine('Argon2id 8 Mo, 3 passes, 1 voie', MsNow - T, HexStr(@KdfOut, 8));
+  End;
+  { compression : texte d'apparence XML (1 Mo) }
+  N1 := 0; K := 0;
+  While N1 < Mo - 200 Do
+  Begin
+    S := '<Entry><String><Key>Title</Key><Value>Entr'#130'e ' + IStr(K) + '</Value></String><Value>' +
+         IStr((K * 7919) Mod 100003) + '</Value></Entry>'#10;
+    Move(S[1], Buf^[N1], Length(S));
+    N1 := N1 + Length(S); Inc(K);
+  End;
+  BufInit(X); BufInit(Y);
+  T := MsNow; GzipBuf(Buf, N1, X); T := MsNow - T;
+  BnLine('deflate (gzip) ' + IStr(N1) + ' -> ' + IStr(X.N) + ' octets', T, BnPrint(X.P, X.N));
+  T := MsNow; Ok := GunzipBuf(X.P, X.N, Y); T := MsNow - T;
+  Ok := Ok And (Y.N = N1) And SameBytes(Y.P, Buf, N1);
+  If Ok Then S := 'retour identique' Else S := 'ECHEC';
+  BnLine('inflate', T, S);
+  X.N := 0; Y.N := 0;
+  T := MsNow; B64Enc(Buf2, Mo, X); T := MsNow - T;
+  BnLine('Base64 codage 1 Mo', T, BnPrint(X.P, X.N));
+  T := MsNow; B64Dec(X.P, X.N, Y); T := MsNow - T;
+  Ok := (Y.N = Mo) And SameBytes(Y.P, Buf2, Mo);
+  If Ok Then S := 'retour identique' Else S := 'ECHEC';
+  BnLine('Base64 d'#130'codage', T, S);
+  BufFree(X); BufFree(Y);
+  BigFree(Buf, 4 * Mo); BigFree(Buf2, 4 * Mo);
+  { base de 400 entrees fictives : XML, enregistrement et relecture }
+  KeyClear; KeySetPassword('banc-fictif');
+  DbNewDoc('Banc');
+  T := MsNow;
+  G := RootGroup;
+  For K := 1 To 400 Do
+    DemoEntry(G, 'Entr'#130'e fictive ' + IStr(K), 'utilisateur' + IStr(K), 'mot-fictif-' + IStr(K * 37),
+              'https://site' + IStr(K) + '.exemple.test', 'Note fictive num'#130'ro ' + IStr(K) + '.', K Mod 69);
+  N1 := CountEntries(RootGroup);
+  BnLine('base : 400 entr'#130'es cr'#130#130'es', MsNow - T, IStr(N1));
+  BufInit(X);
+  T := MsNow; XmlWrite(X, DbDoc);
+  BnLine('XML : '#130'criture', MsNow - T, IStr(X.N) + ' octets');
+  T := MsNow; G := XmlParse(X.P, X.N); T := MsNow - T;
+  Ok := G <> Nil;
+  If Ok Then NFree(G);
+  If Ok Then S := 'analyse OK' Else S := 'ECHEC';
+  BnLine('XML : analyse', T, S);
+  BufFree(X);
+  DbFmt := 4; DbCipher := ciChaCha; DbGzip := True; DbKdf := kdAes; DbRounds := 6000;
+  DbSaltN := 32; DbTransOk := False;
+  KeyComposite(DbComp);
+{$IFDEF OS2PC}
+  Fn := 'D:\CLBENCH.KDB';
+{$ELSE}
+  Fn := 'CLBENCH.KDB';
+{$ENDIF}
+  T := MsNow; Ok := DbSave(Fn);
+  If Ok Then S := 'OK' Else S := 'ECHEC ' + DbErr;
+  BnLine('base : enregistrement KDBX 4 (ChaCha20, AES-KDF 6 000 tours)', MsNow - T, S);
+  T := MsNow; Ok := DbLoad(Fn);
+  N2 := -1;
+  If Ok Then N2 := CountEntries(RootGroup);
+  If Ok And (N2 = N1) Then S := IStr(N2) + ' entr'#130'es' Else S := 'ECHEC ' + DbErr;
+  BnLine('base : relecture', MsNow - T, S);
+  DbReset;
+  Out(AppName + ' /BENCH : total ' + IStr(MsNow - T0) + ' ms');
+End;
+{$IFDEF OS2PC}
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
+
 { rend True si la ligne de commande a ete traitee (sans fenetre) }
 Function RunCli : Boolean;
 Var K, Mode : LongInt;
@@ -6452,6 +6785,7 @@ Begin
     S := ParamStr(K); U := UpStr(S);
     If (U = '/?') Or (U = '-?') Or (U = '/H') Then Mode := 9
     Else If U = '/TEST' Then Mode := 1
+    Else If U = '/BENCH' Then Mode := 6
     Else If U = '/DUMP' Then Mode := 2
     Else If U = '/NEW' Then Mode := 3
     Else If U = '/CONVERT' Then Mode := 4
@@ -6510,6 +6844,12 @@ Begin
           For K := 1 To ParamCount Do CliParams(ParamStr(K));
           If DbSave(F2) Then Out('Base enregistr'#130'e : ' + F2 + ' (' + FmtName + ', ' + CipherName + ', ' + KdfName + ')')
           Else Out('Erreur : ' + DbErr);
+        End;
+    6 : Begin
+          ToCom := True;
+          For K := 1 To ParamCount Do
+            If UpStr(ParamStr(K)) = '/CON' Then ToCom := False;
+          RunBench;
         End;
     5 : If KeyFileCreate(F1) Then Out('Fichier cl'#130' cr'#130#130' : ' + F1) Else Out('Erreur : ' + DbErr);
   End;
