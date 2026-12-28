@@ -20,11 +20,41 @@ Library PMPIC;
      1 PicPrint(hab, pszFilename, lType, pszParams) : BOOL
          imprime un metafichier (PIP_MF 1) ou un fichier PIF (PIP_PIF 2).
          L'image est dessinee par PMGPI.DLL dans une page de 640 x 480
-         pels puis envoyee a l'imprimante en graphique ESC/P (ESC @, puis
-         par bandes de 8 lignes : ESC * 1 (120 points par pouce) et ESC J
-         24, et un saut de page). pszParams : peripherique ou fichier de
+         pels, reduite en noir et blanc, puis envoyee a l'imprimante dans
+         le langage de son pilote (graphique ESC/P par defaut : ESC @,
+         puis par bandes de 8 lignes : ESC * 1 (120 points par pouce) et
+         ESC J 24, et un saut de page). pszParams : peripherique ou fichier de
          sortie (PRN, LPT1 a LPT3, ou un nom de fichier ; PRN si vide) ;
          /W:n et /H:n changent la largeur et la hauteur de la page (pels).
+         /DRV:pilote (propre a OS2-Zero) choisit le pilote d'imprimante ;
+         sans /DRV:, c'est celui de l'imprimante par defaut du profil du
+         systeme (PM_SPOOLER PRINTER -> PM_SPOOLER_PRINTER, deuxieme
+         champ "PILOTE.Modele"). Pilotes (famille avant le point) :
+           IBMNULL   graphique ESC/P d'origine (ESC @, ESC * 1, ESC J 24,
+                     saut de page) ; c'est aussi le pilote d'un nom
+                     inconnu
+           EPSON     9 aiguilles (Epson FX-80, Star NL-10) : ESC @, par
+                     bande de 8 lignes ESC L n1 n2 (120 x 72 ppp), CR,
+                     ESC J 24, saut de page, ESC @
+           EPSONLQ   24 aiguilles (Epson LQ-570, LQ-850) : 180 x 180 ppp,
+                     ESC * 39 (3 octets par colonne), CR, ESC J 24
+           IBM42XX   IBM Proprinter (IBM Proprinter II, Okidata ML-320 en
+                     mode IBM) : ESC A 8 ESC 2 (interligne 8/72), ESC L,
+                     CR LF, saut de page, ESC A 12 ESC 2
+           LASERJET  PCL 5 (HP LaserJet III, 4) : ESC E, ESC & l 0 O,
+                     ESC * t 300 R, ESC * r 1 A, ESC * b 2 M, une ligne de
+                     trame ESC * b n W par ligne (compression PackBits),
+                     ESC * r B, saut de page, ESC E
+           DESKJET   PCL 3 (HP DeskJet 500) : ESC E, ESC * t 300 R,
+                     ESC * r n S (largeur), ESC * b 2 M, ESC * r 1 A,
+                     lignes ESC * b n W, ESC * r B, ESC & l 0 H, ESC E
+           PSCRIPT   PostScript niveau 1 (IBM 4019, Apple LaserWriter
+                     II NT) : %!PS-Adobe-3.0, page Letter, operateur image
+                     (monochrome, hexadecimal), showpage
+         La page est mesuree en points de 1/120 de pouce en largeur et
+         de 1/72 de pouce en hauteur ; EPSONLQ, LASERJET et DESKJET
+         l'agrandissent au plus proche voisin, PSCRIPT la met a
+         l'echelle dans la page.
      2 PicIchg(hab, pszFilename1, pszFilename2, lType) : BOOL
          conversion : PIC_PIFTOMET (0) fichier PIF -> metafichier ;
          PIC_SSTOFONT (2, jeu de symboles de GDDM -> police) n'est pas
@@ -85,6 +115,11 @@ Const
   PMERR_INVALID_PARM = $1303;
   PMERR_INV_FILE = $1102;
   MaxPif = 262144;
+  HINI_SYSTEMPROFILE = -2;
+  { familles de pilotes d'imprimante (nom du pilote avant le point) }
+  DRV_IBMNULL = 0; DRV_EPSON = 1; DRV_EPSONLQ = 2; DRV_IBM42XX = 3; DRV_LASERJET = 4; DRV_DESKJET = 5;
+  DRV_PSCRIPT = 6;
+  MaxOutW = 10000;
 
   { EBCDIC (page de codes 037) -> ASCII ; 63 '?' pour les autres }
   Ebc : Array[0..255] Of Byte = (
@@ -153,6 +188,7 @@ Function GpiPlayMetaFile(H, M, N1, PO, PS, N2, PD : LongInt) : LongInt; External
 Function GpiLoadMetaFile(Hab, P : LongInt) : LongInt; External 'PMGPI' Name 'GpiLoadMetaFile';
 Function GpiSaveMetaFile(M, P : LongInt) : LongInt; External 'PMGPI' Name 'GpiSaveMetaFile';
 Function GpiDeleteMetaFile(M : LongInt) : LongInt; External 'PMGPI' Name 'GpiDeleteMetaFile';
+Function PrfQueryProfileString(H, A, K, Df, B, M : LongInt) : LongInt; External 'PMMERGE' Name 'PrfQueryProfileString';
 
 Var
   Pt : Array[0..63] Of LongInt;
@@ -163,6 +199,12 @@ Var
   OutN, OutH, OutErr : LongInt;
   PageW, PageH : LongInt;
   Dummy : LongInt;
+  { impression : image monochrome de la page et sortie agrandie }
+  Mono, MonoRb, OutW, OutHt, OutRb : LongInt;
+  RowB : Array[0..1299] Of Byte;
+  PkB : Array[0..1499] Of Byte;
+  SxTab : Array[0..MaxOutW - 1] Of LongInt;
+  LqBuf : Array[0..24 * 800 - 1] Of Byte;
 
 { ==================================================================== }
 { Utilitaires                                                          }
@@ -570,8 +612,18 @@ Begin
 End;
 
 { ==================================================================== }
-{ Impression (graphique ESC/P)                                         }
+{ Impression : pilotes d'imprimante                                    }
 { ==================================================================== }
+
+{ La page est dessinee par PMGPI dans un bitmap de 24 bits, puis reduite
+  a une image monochrome (Mono : une ligne de MonoRb octets par ligne de
+  la page, du haut vers le bas, bit 7 = point de gauche, 1 = noir ; un
+  point est noir si sa luminance est inferieure a la moitie). Le pilote
+  de l'imprimante (famille, avant le point du nom "PILOTE.Modele")
+  traduit cette image dans le langage de l'imprimante. La page est
+  mesuree en points de 1/120 de pouce en largeur et 1/72 de pouce en
+  hauteur (resolution d'une imprimante a 9 aiguilles) ; les pilotes a
+  plus haute resolution l'agrandissent au plus proche voisin. }
 
 Procedure OutFlush;
 Var W : LongInt;
@@ -589,6 +641,19 @@ Begin
   If OutN >= 2048 Then OutFlush;
   OutB[OutN] := V And 255;
   Inc(OutN);
+End;
+
+Procedure OutStr(S : String);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do OutByte(Ord(S[K]));
+End;
+
+Function NumStr(V : LongInt) : String;
+Var S : String;
+Begin
+  Str(V, S);
+  NumStr := S;
 End;
 
 { nombre apres /W: ou /H: dans les parametres (Def s'il n'y est pas) }
@@ -609,6 +674,24 @@ Begin
   If Got And (V >= 8) And (V <= 4000) Then ParamNum := V;
 End;
 
+{ mot apres /DRV: dans les parametres ('' s'il n'y est pas) }
+Function ParamDrv(S : String) : String;
+Var I : LongInt; R : String;
+Begin
+  R := '';
+  I := Pos('/DRV:', UpStr(S));
+  If I > 0 Then
+  Begin
+    I := I + 5;
+    While (I <= Length(S)) And (S[I] <> ' ') Do
+    Begin
+      R := R + S[I];
+      Inc(I);
+    End;
+  End;
+  ParamDrv := R;
+End;
+
 { sortie : premier mot des parametres qui n'est pas une option }
 Function ParamOut(S : String) : String;
 Var I : LongInt; W, R : String;
@@ -626,9 +709,333 @@ Begin
   ParamOut := R;
 End;
 
+{ pilote de l'imprimante par defaut du profil du systeme (PM_SPOOLER
+  PRINTER, puis PM_SPOOLER_PRINTER : "port;pilote;file;;") }
+Function DefaultDrv : String;
+Var A, K, B : Array[0..259] Of Byte; S : String; I : LongInt;
+Begin
+  PutZ(LongInt(@A), 'PM_SPOOLER'); PutZ(LongInt(@K), 'PRINTER'); B[0] := 0;
+  Dummy := PrfQueryProfileString(HINI_SYSTEMPROFILE, LongInt(@A), LongInt(@K), 0, LongInt(@B), 256);
+  B[255] := 0;
+  S := GetZ(LongInt(@B));
+  I := Pos(';', S);
+  If I > 0 Then S := Copy(S, 1, I - 1);
+  DefaultDrv := '';
+  If S = '' Then Exit;
+  PutZ(LongInt(@A), 'PM_SPOOLER_PRINTER'); PutZ(LongInt(@K), S); B[0] := 0;
+  Dummy := PrfQueryProfileString(HINI_SYSTEMPROFILE, LongInt(@A), LongInt(@K), 0, LongInt(@B), 256);
+  B[255] := 0;
+  S := GetZ(LongInt(@B));
+  I := Pos(';', S);
+  If I = 0 Then Exit;
+  S := Copy(S, I + 1, 255);
+  I := Pos(';', S);
+  If I > 0 Then S := Copy(S, 1, I - 1);
+  DefaultDrv := S;
+End;
+
+{ famille du pilote : "EPSON.Epson FX-80" -> DRV_EPSON ; inconnu -> IBMNULL }
+Function DrvFamily(S : String) : LongInt;
+Var I : LongInt;
+Begin
+  I := Pos('.', S);
+  If I > 0 Then S := Copy(S, 1, I - 1);
+  S := UpStr(S);
+  If S = 'EPSON' Then DrvFamily := DRV_EPSON
+  Else If S = 'EPSONLQ' Then DrvFamily := DRV_EPSONLQ
+  Else If S = 'IBM42XX' Then DrvFamily := DRV_IBM42XX
+  Else If S = 'LASERJET' Then DrvFamily := DRV_LASERJET
+  Else If S = 'DESKJET' Then DrvFamily := DRV_DESKJET
+  Else If S = 'PSCRIPT' Then DrvFamily := DRV_PSCRIPT
+  Else DrvFamily := DRV_IBMNULL;
+End;
+
+{ point (X, Y) de l'image monochrome (Y depuis le haut) : 1 = noir }
+Function MonoPx(X, Y : LongInt) : LongInt;
+Begin
+  MonoPx := (RdB(Mono + Y * MonoRb + (X Shr 3)) Shr (7 - (X And 7))) And 1;
+End;
+
+{ octet de 8 points verticaux (bit 7 = ligne Y0) de la colonne X }
+Function MonoCol8(X, Y0 : LongInt) : LongInt;
+Var R, V : LongInt;
+Begin
+  V := 0;
+  For R := 0 To 7 Do
+    If (Y0 + R < PageH) And (MonoPx(X, Y0 + R) <> 0) Then V := V Or ($80 Shr R);
+  MonoCol8 := V;
+End;
+
+{ ligne OY de la sortie agrandie (OutW x OutHt points) dans RowB }
+Procedure ScaledRow(OY : LongInt);
+Var SY, X, K, A, Sx : LongInt;
+Begin
+  For K := 0 To OutRb - 1 Do RowB[K] := 0;
+  SY := (OY * PageH) Div OutHt;
+  If SY >= PageH Then SY := PageH - 1;
+  A := Mono + SY * MonoRb;
+  For X := 0 To OutW - 1 Do
+  Begin
+    Sx := SxTab[X];
+    If ((RdB(A + (Sx Shr 3)) Shr (7 - (Sx And 7))) And 1) <> 0 Then
+      RowB[X Shr 3] := RowB[X Shr 3] Or ($80 Shr (X And 7));
+  End;
+End;
+
+{ agrandissement : PageW x PageH (120 x 72 ppp) -> resolution DpiX x DpiY }
+Procedure SetScale(DpiX, DpiY : LongInt);
+Var X : LongInt;
+Begin
+  OutW := (PageW * DpiX) Div 120;
+  If OutW > MaxOutW Then OutW := MaxOutW;
+  OutHt := (PageH * DpiY) Div 72;
+  OutRb := (OutW + 7) Div 8;
+  For X := 0 To OutW - 1 Do
+  Begin
+    SxTab[X] := (X * PageW) Div OutW;
+    If SxTab[X] >= PageW Then SxTab[X] := PageW - 1;
+  End;
+End;
+
+{ ---- IBMNULL : graphique ESC/P d'origine (ESC * 1, 120 ppp) ---- }
+Procedure PrintNull;
+Var Band, X : LongInt;
+Begin
+  OutByte(27); OutByte(Ord('@'));
+  Band := 0;
+  While Band < PageH Div 8 Do
+  Begin
+    OutByte(27); OutByte(Ord('*')); OutByte(1); OutByte(PageW And 255); OutByte(PageW Shr 8);
+    For X := 0 To PageW - 1 Do OutByte(MonoCol8(X, Band * 8));
+    OutByte(27); OutByte(Ord('J')); OutByte(24);
+    Inc(Band);
+  End;
+  OutByte(12);
+End;
+
+{ derniere colonne non blanche + 1 d'une bande de 8 lignes }
+Function BandLen(Y0 : LongInt) : LongInt;
+Var X, N : LongInt;
+Begin
+  N := 0;
+  X := PageW - 1;
+  While (X >= 0) And (N = 0) Do
+  Begin
+    If MonoCol8(X, Y0) <> 0 Then N := X + 1;
+    Dec(X);
+  End;
+  BandLen := N;
+End;
+
+{ ---- EPSON (9 aiguilles, Epson FX-80, Star NL-10) : ESC L 120 x 72 ppp,
+  ESC J 24 (24/216 de pouce) ; IBM42XX (IBM Proprinter) : ESC A 8 et
+  ESC 2 (interligne de 8/72 de pouce), ESC L, CR LF ---- }
+Procedure Print9(Ibm : Boolean);
+Var Band, X, N : LongInt;
+Begin
+  If Ibm Then
+  Begin
+    OutByte(13); OutByte(27); OutByte(Ord('A')); OutByte(8); OutByte(27); OutByte(Ord('2'));
+  End
+  Else
+  Begin
+    OutByte(27); OutByte(Ord('@'));
+  End;
+  For Band := 0 To PageH Div 8 - 1 Do
+  Begin
+    N := BandLen(Band * 8);
+    If N > 0 Then
+    Begin
+      OutByte(27); OutByte(Ord('L')); OutByte(N And 255); OutByte(N Shr 8);
+      For X := 0 To N - 1 Do OutByte(MonoCol8(X, Band * 8));
+    End;
+    OutByte(13);
+    If Ibm Then OutByte(10)
+    Else
+    Begin
+      OutByte(27); OutByte(Ord('J')); OutByte(24);
+    End;
+  End;
+  OutByte(12);
+  If Ibm Then
+  Begin
+    OutByte(27); OutByte(Ord('A')); OutByte(12); OutByte(27); OutByte(Ord('2'));
+  End
+  Else
+  Begin
+    OutByte(27); OutByte(Ord('@'));
+  End;
+End;
+
+{ ---- EPSONLQ (24 aiguilles, Epson LQ-570, LQ-850) : ESC * 39 (180 x 180
+  ppp, 3 octets par colonne), ESC J 24 (24/180 de pouce) ---- }
+Procedure Print24;
+Var Band, NB, R, X, N, K, V, Bt, A : LongInt;
+Begin
+  SetScale(180, 180);
+  OutByte(27); OutByte(Ord('@'));
+  NB := (OutHt + 23) Div 24;
+  For Band := 0 To NB - 1 Do
+  Begin
+    { 24 lignes de la bande dans LqBuf }
+    N := 0;
+    For R := 0 To 23 Do
+    Begin
+      If Band * 24 + R < OutHt Then ScaledRow(Band * 24 + R)
+      Else For K := 0 To OutRb - 1 Do RowB[K] := 0;
+      For K := 0 To OutRb - 1 Do
+      Begin
+        LqBuf[R * OutRb + K] := RowB[K];
+        If (RowB[K] <> 0) And (K * 8 + 8 > N) Then N := K * 8 + 8;
+      End;
+    End;
+    If N > OutW Then N := OutW;
+    If N > 0 Then
+    Begin
+      OutByte(27); OutByte(Ord('*')); OutByte(39); OutByte(N And 255); OutByte(N Shr 8);
+      For X := 0 To N - 1 Do
+        For K := 0 To 2 Do
+        Begin
+          V := 0;
+          Bt := $80 Shr (X And 7);
+          A := X Shr 3;
+          For R := 0 To 7 Do
+            If (LqBuf[(K * 8 + R) * OutRb + A] And Bt) <> 0 Then V := V Or ($80 Shr R);
+          OutByte(V);
+        End;
+    End;
+    OutByte(13);
+    OutByte(27); OutByte(Ord('J')); OutByte(24);
+  End;
+  OutByte(12);
+  OutByte(27); OutByte(Ord('@'));
+End;
+
+{ compression PackBits (methode 2 de PCL) de RowB[0..N-1] dans PkB }
+Function PackBits(N : LongInt) : LongInt;
+Var I, J, K, O, M : LongInt;
+Begin
+  I := 0; O := 0;
+  While I < N Do
+  Begin
+    J := I + 1;
+    While (J < N) And (J - I < 128) And (RowB[J] = RowB[I]) Do Inc(J);
+    If J - I >= 3 Then
+    Begin
+      PkB[O] := (257 - (J - I)) And 255; PkB[O + 1] := RowB[I];
+      O := O + 2;
+      I := J;
+    End
+    Else
+    Begin
+      K := I;
+      While (K < N) And (K - I < 128) And
+            Not ((K + 2 < N) And (RowB[K] = RowB[K + 1]) And (RowB[K] = RowB[K + 2])) Do Inc(K);
+      PkB[O] := K - I - 1;
+      Inc(O);
+      For M := I To K - 1 Do
+      Begin
+        PkB[O] := RowB[M];
+        Inc(O);
+      End;
+      I := K;
+    End;
+  End;
+  PackBits := O;
+End;
+
+{ ---- LASERJET (PCL 5 : HP LaserJet III, 4) et DESKJET (PCL 3 : HP
+  DeskJet 500) : trame de 300 ppp, ESC * b n W par ligne, methode 2 ---- }
+Procedure PrintPcl(Desk : Boolean);
+Var Y, N, K, L : LongInt;
+Begin
+  SetScale(300, 300);
+  OutByte(27); OutByte(Ord('E'));
+  If Desk Then
+  Begin
+    OutByte(27); OutStr('*t300R');
+    OutByte(27); OutStr('*r' + NumStr(OutW) + 'S');
+    OutByte(27); OutStr('*b2M');
+    OutByte(27); OutStr('*r1A');
+  End
+  Else
+  Begin
+    OutByte(27); OutStr('&l0O');
+    OutByte(27); OutStr('*p0x0Y');
+    OutByte(27); OutStr('*t300R');
+    OutByte(27); OutStr('*r0F');
+    OutByte(27); OutStr('*r1A');
+    OutByte(27); OutStr('*b2M');
+  End;
+  For Y := 0 To OutHt - 1 Do
+  Begin
+    ScaledRow(Y);
+    N := OutRb;
+    While (N > 0) And (RowB[N - 1] = 0) Do Dec(N);
+    If N = 0 Then L := 0 Else L := PackBits(N);
+    OutByte(27); OutStr('*b' + NumStr(L) + 'W');
+    For K := 0 To L - 1 Do OutByte(PkB[K]);
+  End;
+  OutByte(27); OutStr('*rB');
+  If Desk Then
+  Begin
+    OutByte(27); OutStr('&l0H');
+  End
+  Else OutByte(12);
+  OutByte(27); OutByte(Ord('E'));
+End;
+
+Function HexD(V : LongInt) : LongInt;
+Begin
+  If V < 10 Then HexD := 48 + V Else HexD := 55 + V;
+End;
+
+{ ---- PSCRIPT (PostScript niveau 1 : IBM 4019, Apple LaserWriter) : page
+  Letter (612 x 792 points), image monochrome (operateur image, donnees
+  en hexadecimal, 1 = blanc) ---- }
+Procedure PrintPs;
+Var Wp, Hp, X0, Y0, Y, K, V, C : LongInt;
+Begin
+  Wp := (PageW * 72) Div 120; Hp := PageH;
+  If Wp > 576 Then
+  Begin
+    Hp := (Hp * 576) Div Wp; Wp := 576;
+  End;
+  If Hp > 756 Then
+  Begin
+    Wp := (Wp * 756) Div Hp; Hp := 756;
+  End;
+  X0 := (612 - Wp) Div 2; Y0 := (792 - Hp) Div 2;
+  OutStr('%!PS-Adobe-3.0'#10);
+  OutStr('%%Creator: OS2-Zero PMPIC.DLL (PSCRIPT)'#10);
+  OutStr('%%BoundingBox: ' + NumStr(X0) + ' ' + NumStr(Y0) + ' ' + NumStr(X0 + Wp) + ' ' + NumStr(Y0 + Hp) + #10);
+  OutStr('%%Pages: 1'#10'%%EndComments'#10'%%Page: 1 1'#10);
+  OutStr('gsave'#10 + NumStr(X0) + ' ' + NumStr(Y0) + ' translate ' + NumStr(Wp) + ' ' + NumStr(Hp) + ' scale'#10);
+  OutStr('/picstr ' + NumStr(MonoRb) + ' string def'#10);
+  OutStr(NumStr(PageW) + ' ' + NumStr(PageH) + ' 1 [' + NumStr(PageW) + ' 0 0 -' + NumStr(PageH) + ' 0 ' +
+         NumStr(PageH) + ']'#10'{currentfile picstr readhexstring pop} image'#10);
+  For Y := 0 To PageH - 1 Do
+  Begin
+    C := 0;
+    For K := 0 To MonoRb - 1 Do
+    Begin
+      V := (Not RdB(Mono + Y * MonoRb + K)) And 255;
+      OutByte(HexD(V Shr 4)); OutByte(HexD(V And 15));
+      Inc(C);
+      If C >= 36 Then
+      Begin
+        OutByte(10);
+        C := 0;
+      End;
+    End;
+    If C > 0 Then OutByte(10);
+  End;
+  OutStr('grestore'#10'showpage'#10'%%Trailer'#10'%%EOF'#10);
+End;
+
 { PicPrint(hab, pszFilename, lType, pszParams) : BOOL }
 Function PicPrint(Hab, PName, Typ, PPrm : LongInt) : LongInt;
-Var M, Hdc, Hps, Hbm, Act, Stride, Bits, Band, Row, X, R, V, Lum, Bv, A, Y0 : LongInt; Prm : String;
+Var M, Hdc, Hps, Hbm, Act, Stride, Bits, Band, X, R, Lum, A, Y0, Drv, Y, K : LongInt; Prm, DrvS : String;
 Begin
   PicPrint := 0;
   If PName = 0 Then
@@ -658,6 +1065,10 @@ Begin
   Prm := GetZ(PPrm);
   PageW := ParamNum(Prm, '/W:', 640); PageH := ParamNum(Prm, '/H:', 480);
   PageH := (PageH + 7) And Not 7;
+  { pilote : /DRV: des parametres, sinon celui de l'imprimante par defaut }
+  DrvS := ParamDrv(Prm);
+  If DrvS = '' Then DrvS := DefaultDrv;
+  Drv := DrvFamily(DrvS);
   { page en 24 bits : PMGPI dessine le metafichier }
   PutZ(LongInt(@NameZ), '*');
   Hdc := DevOpenDC(Hab, OD_MEMORY, LongInt(@NameZ), 0, 0, 0);
@@ -682,39 +1093,45 @@ Begin
     OutErr := 1;
   End;
   Stride := ((PageW * 24 + 31) Div 32) * 4;
-  Bits := 0;
-  If (OutErr = 0) And (DcAllocMem(LongInt(@Bits), Stride * 8, $13) = 0) Then
+  MonoRb := (PageW + 7) Div 8;
+  Bits := 0; Mono := 0;
+  If (OutErr = 0) And (DcAllocMem(LongInt(@Bits), Stride * 8, $13) = 0) And
+     (DcAllocMem(LongInt(@Mono), MonoRb * PageH, $13) = 0) Then
   Begin
-    OutByte(27); OutByte(Ord('@'));
-    Band := 0;
-    While Band < PageH Div 8 Do
+    { image monochrome, par bandes de 8 lignes du haut vers le bas }
+    For Band := 0 To PageH Div 8 - 1 Do
     Begin
-      { 8 lignes du haut vers le bas : lignes du bitmap PageH-8-8*Band.. }
       Y0 := PageH - 8 - Band * 8;
       Dummy := GpiQueryBitmapBits(Hps, Y0, 8, Bits, LongInt(@Bmi));
-      OutByte(27); OutByte(Ord('*')); OutByte(1); OutByte(PageW And 255); OutByte(PageW Shr 8);
-      X := 0;
-      While X < PageW Do
+      For R := 0 To 7 Do
       Begin
-        V := 0;
-        For R := 0 To 7 Do
+        { R = 0 : ligne du haut de la bande }
+        Y := Band * 8 + R;
+        For K := 0 To MonoRb - 1 Do WrB(Mono + Y * MonoRb + K, 0);
+        For X := 0 To PageW - 1 Do
         Begin
-          { R = 0 : ligne du haut de la bande (bit 7) }
           A := Bits + (7 - R) * Stride + X * 3;
           Lum := RdB(A) * 11 + RdB(A + 1) * 59 + RdB(A + 2) * 30;
-          If Lum < 12800 Then V := V Or ($80 Shr R);
+          If Lum < 12800 Then
+            WrB(Mono + Y * MonoRb + (X Shr 3), RdB(Mono + Y * MonoRb + (X Shr 3)) Or ($80 Shr (X And 7)));
         End;
-        OutByte(V);
-        Inc(X);
       End;
-      OutByte(27); OutByte(Ord('J')); OutByte(24);
-      Inc(Band);
     End;
-    OutByte(12);
+    Case Drv Of
+      DRV_EPSON : Print9(False);
+      DRV_IBM42XX : Print9(True);
+      DRV_EPSONLQ : Print24;
+      DRV_LASERJET : PrintPcl(False);
+      DRV_DESKJET : PrintPcl(True);
+      DRV_PSCRIPT : PrintPs;
+    Else
+      PrintNull;
+    End;
     OutFlush;
-    Dummy := DcFreeMem(Bits);
   End
   Else OutErr := 1;
+  If Bits <> 0 Then Dummy := DcFreeMem(Bits);
+  If Mono <> 0 Then Dummy := DcFreeMem(Mono);
   If OutH <> 0 Then Dummy := DcClose(OutH);
   Dummy := GpiSetBitmap(Hps, 0);
   Dummy := GpiDeleteBitmap(Hbm);

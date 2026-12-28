@@ -93,7 +93,19 @@ Const
   { commandes des menus et des boutons }
   CM_ADD = 200; CM_REMOVE = 201; CM_PASSWORD = 202; CM_QUIT = 203;
   ID_OK = 1; ID_CANCEL = 2; ID_EF = 10; ID_GO = 11; ID_LIST = 12; ID_STAT = 13;
-  ID_PRINT = 20; ID_CANJOB = 21; ID_REFR = 22;
+  ID_PRINT = 20; ID_CANJOB = 21; ID_REFR = 22; ID_DRIVER = 23; ID_DRVLIST = 24; ID_DRVPORT = 25;
+  { modeles d'imprimante (demande 321) : nom et pilote "PILOTE.Modele" de
+    PMSPL.DLL et PMPIC.DLL (memes listes qu'INSTALL.PAS) }
+  NDrvModel = 12; NDrvPort = 6;
+  DrvModel : Array[0..NDrvModel - 1] Of String[40] = ('IBM Null - texte brut', 'Epson FX-80 - ESC/P 9',
+    'Star NL-10 - ESC/P 9', 'Epson LQ-570 - ESC/P 24', 'Epson LQ-850 - ESC/P 24', 'IBM Proprinter II - IBM 9',
+    'Okidata ML-320 - IBM 9', 'HP LaserJet III - PCL 5', 'HP LaserJet 4 - PCL 5', 'HP DeskJet 500 - PCL 3',
+    'IBM 4019 - PostScript', 'Apple LaserWriter II NT - PostScript');
+  DrvName : Array[0..NDrvModel - 1] Of String[40] = ('IBMNULL', 'EPSON.Epson FX-80', 'EPSON.Star NL-10',
+    'EPSONLQ.Epson LQ-570', 'EPSONLQ.Epson LQ-850', 'IBM42XX.IBM Proprinter II', 'IBM42XX.Okidata ML-320',
+    'LASERJET.HP LaserJet III', 'LASERJET.HP LaserJet 4', 'DESKJET.HP DeskJet 500', 'PSCRIPT.IBM 4019 PostScript',
+    'PSCRIPT.Apple LaserWriter II NT');
+  DrvPort : Array[0..NDrvPort - 1] Of String[16] = ('LPT1', 'LPT2', 'LPT3', 'COM1', 'COM2', 'C:\IMPRIM.PRN');
   IN_ADD = 1; IN_PASSWORD = 2; IN_PRINT = 3;
 
 Type
@@ -117,6 +129,8 @@ Var
   Mask : String;
   { imprimante }
   PrnFr, PrnCl, PrnLb, PrnStat : LongInt;
+  DrvFr, DrvCl, DrvLb, DrvPt : LongInt;
+  CurPort, CurDrv, CurName : String;
   JobIds : Array[0..255] Of LongInt;
   JobN : LongInt;
   { saisie }
@@ -198,6 +212,8 @@ Function SplQmListJobs(PQ, Lv, PBuf, Cb, PcRet, PcTot, PcbNeed : LongInt) : Long
 Function SplQmCancelJob(PQ, Id : LongInt) : LongInt; External 'PMSPL';
 Function SplQmWriteFile(PQ, PFile, PDoc, PJob : LongInt) : LongInt; External 'PMSPL';
 Function SplQmListAvailQueues(PBuf, Cb, PcRet : LongInt) : LongInt; External 'PMSPL';
+Function SplQmQueryPInfo(PPrn, Lv, PBuf, Cb, PcbNeed : LongInt) : LongInt; External 'PMSPL';
+Function SplSetDevice(PComp, PPrn, Lvl, PBuf, Cb, Parm : LongInt) : LongInt; External 'PMSPL';
 
 { ==================================================================== }
 { Utilitaires                                                           }
@@ -3461,6 +3477,27 @@ End;
 { Imprimante : file d'attente du spouleur (PMSPL.DLL)                   }
 { ==================================================================== }
 
+{ francais, sinon anglais (textes de la demande 321, sans traduction) }
+Function FrEn(F, E : String) : String;
+Begin
+  If LangTr <= 0 Then FrEn := F Else FrEn := E;
+End;
+
+{ imprimante par defaut (PMSPL : SplQmQueryPInfo niveau 3, PRDINFO3) :
+  CurName (commentaire, nom du modele), CurPort, CurDrv }
+Procedure QueryPrinter;
+Var Need : LongInt;
+Begin
+  CurName := ''; CurPort := ''; CurDrv := '';
+  Need := 0;
+  If SplQmQueryPInfo(0, 3, LongInt(@InfoBuf), SizeOf(InfoBuf), LongInt(@Need)) = 0 Then
+  Begin
+    CurPort := GetZ(RdL(LongInt(@InfoBuf) + 8));
+    CurName := GetZ(RdL(LongInt(@InfoBuf) + 20));
+    CurDrv := GetZ(RdL(LongInt(@InfoBuf) + 24));
+  End;
+End;
+
 Procedure RefreshJobs;
 Var Ret, Tot, Need, K, Rc, St, A : LongInt; B : Array[0..259] Of Byte; S, D : String;
 Begin
@@ -3485,8 +3522,16 @@ Begin
         Dummy := WinSendMsg(PrnLb, LM_INSERTITEM, -1, LongInt(@B));
         Inc(JobN);
       End;
-  If JobN = 0 Then Dummy := WinSetWindowText(PrnStat, Z('Aucun travail en attente.'))
-  Else Dummy := WinSetWindowText(PrnStat, Z(IStr(JobN) + ' travail(aux) dans la file d''attente.'));
+  QueryPrinter;
+  If JobN = 0 Then S := Tr('Aucun travail en attente.')
+  Else S := IStr(JobN) + ' travail(aux) dans la file d''attente.';
+  { modele de l'imprimante : nom du pilote apres le point ("EPSON.Epson
+    FX-80" -> Epson FX-80), IBM Null pour IBMNULL }
+  D := CurDrv;
+  If Pos('.', D) > 0 Then D := Copy(D, Pos('.', D) + 1, 79)
+  Else If UpStr(D) = 'IBMNULL' Then D := 'IBM Null';
+  If D <> '' Then S := D + ' (' + CurPort + ') - ' + S;
+  Dummy := WinSetWindowText(PrnStat, Z(S));
 End;
 
 Procedure OpenPrinter;
@@ -3503,11 +3548,112 @@ Begin
   PrnFr := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('LPPrinter'), Z2(Tr('Imprimante - file d''attente')), 0, 0, 0,
                               LongInt(@PrnCl));
   If PrnFr = 0 Then Exit;
-  Dummy := WinSetWindowPos(PrnFr, HWND_TOP, (ScrW - 440) Div 2, (ScrH - 260) Div 2 + 30, 440, 260,
+  Dummy := WinSetWindowPos(PrnFr, HWND_TOP, (ScrW - 520) Div 2, (ScrH - 260) Div 2 + 30, 520, 260,
                            SWP_SIZE Or SWP_MOVE Or SWP_SHOW Or SWP_ZORDER Or SWP_ACTIVATE);
   Dummy := WinSetActiveWindow(HWND_DESKTOP, PrnFr);
   RefreshJobs;
   Dummy := WinStartTimer(Hab, PrnCl, 4, 2000);
+End;
+
+{ ---- choix du modele (pilote) et du port de l'imprimante (demande 321) ---- }
+
+Procedure CloseDriver;
+Begin
+  If DrvFr <> 0 Then Dummy := WinDestroyWindow(DrvFr);
+  DrvFr := 0; DrvCl := 0; DrvLb := 0; DrvPt := 0;
+End;
+
+Procedure OpenDriver;
+Var Fl : LongInt;
+Begin
+  If DrvFr <> 0 Then
+  Begin
+    Dummy := WinSetWindowPos(DrvFr, HWND_TOP, 0, 0, 0, 0, SWP_ZORDER Or SWP_SHOW Or SWP_ACTIVATE);
+    Exit;
+  End;
+  Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_DLGBORDER;
+  DrvCl := 0;
+  DrvFr := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('LPPrnDrv'),
+                              Z2(FrEn('Imprimante - pilote et port', 'Printer - driver and port')), 0, 0, 0, LongInt(@DrvCl));
+  If DrvFr = 0 Then Exit;
+  Dummy := WinSetWindowPos(DrvFr, HWND_TOP, (ScrW - 480) Div 2, (ScrH - 270) Div 2, 480, 270,
+                           SWP_SIZE Or SWP_MOVE Or SWP_SHOW Or SWP_ZORDER Or SWP_ACTIVATE);
+  Dummy := WinSetActiveWindow(HWND_DESKTOP, DrvFr);
+End;
+
+Procedure DriverDone;
+Var M, P, Rc : LongInt; Inf : Array[0..7] Of LongInt; Bp, Bc, Bd : Array[0..63] Of Byte;
+Begin
+  M := WinSendMsg(DrvLb, LM_QUERYSELECTION, -1, 0);
+  P := WinSendMsg(DrvPt, LM_QUERYSELECTION, -1, 0);
+  If (M < 0) Or (M >= NDrvModel) Then
+  Begin
+    CloseDriver;
+    Exit;
+  End;
+  { PRDINFO3 : pszLogAddr (+8), pszComment (+20), pszDrivers (+24) ; un
+    pointeur nul garde la valeur }
+  FillChar(Inf, SizeOf(Inf), 0);
+  If (P >= 0) And (P < NDrvPort) Then
+  Begin
+    PutZ(LongInt(@Bp), DrvPort[P]);
+    Inf[2] := LongInt(@Bp);
+  End;
+  PutZ(LongInt(@Bc), Copy(DrvName[M], Pos('.', DrvName[M]) + 1, 40));
+  If M = 0 Then PutZ(LongInt(@Bc), 'IBM Null');
+  PutZ(LongInt(@Bd), DrvName[M]);
+  Inf[5] := LongInt(@Bc); Inf[6] := LongInt(@Bd);
+  Rc := SplSetDevice(0, 0, 3, LongInt(@Inf), 32, 0);
+  CloseDriver;
+  If Rc <> 0 Then ShowMsg(FrEn('Changement d''imprimante impossible (erreur ', 'Cannot change the printer (error ') +
+                          IStr(Rc) + ').', 'Imprimante', MB_OK Or MB_ERROR);
+  RefreshJobs;
+End;
+
+Function DriverProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
+Var K, Hps : LongInt; Rc : Array[0..3] Of LongInt;
+Begin
+  DriverProc := 0;
+  Case Msg Of
+    WM_CREATE :
+      Begin
+        DrvCl := H;
+        DrvLb := WinCreateWindow(H, WC_LISTBOX, 0, WS_VISIBLE Or WS_TABSTOP, 8, 40, 330, 170, H, HWND_TOP, ID_DRVLIST, 0, 0);
+        DrvPt := WinCreateWindow(H, WC_LISTBOX, 0, WS_VISIBLE Or WS_TABSTOP, 346, 40, 120, 170, H, HWND_TOP, ID_DRVPORT, 0, 0);
+        QueryPrinter;
+        For K := 0 To NDrvModel - 1 Do
+        Begin
+          Dummy := WinSendMsg(DrvLb, LM_INSERTITEM, -1, Z(DrvModel[K]));
+          If UpStr(DrvName[K]) = UpStr(CurDrv) Then Dummy := WinSendMsg(DrvLb, LM_SELECTITEM, K, 1);
+        End;
+        For K := 0 To NDrvPort - 1 Do
+        Begin
+          Dummy := WinSendMsg(DrvPt, LM_INSERTITEM, -1, Z(DrvPort[K]));
+          If UpStr(DrvPort[K]) = UpStr(CurPort) Then Dummy := WinSendMsg(DrvPt, LM_SELECTITEM, K, 1);
+        End;
+        Dummy := WinCreateWindow(H, WC_BUTTON, Z('OK'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
+                                 8, 6, 80, 22, H, HWND_TOP, ID_OK, 0, 0);
+        Dummy := WinCreateWindow(H, WC_BUTTON, Z(Tr('Annuler')), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+                                 96, 6, 80, 22, H, HWND_TOP, ID_CANCEL, 0, 0);
+      End;
+    WM_PAINT :
+      Begin
+        Hps := WinBeginPaint(H, 0, LongInt(@Rc));
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_PALEGRAY);
+        GText(Hps, 8, Rc[3] - 22, FrEn('Mod'#138'le (pilote)', 'Model (driver)'), CLR_BLACK, CLR_PALEGRAY);
+        GText(Hps, 346, Rc[3] - 22, 'Port', CLR_BLACK, CLR_PALEGRAY);
+        Dummy := WinEndPaint(Hps);
+      End;
+    WM_COMMAND :
+      If Lo16(Mp1) = ID_OK Then DriverDone
+      Else If Lo16(Mp1) = ID_CANCEL Then CloseDriver;
+    WM_CONTROL :
+      If (Lo16(Mp1) = ID_DRVLIST) And (Hi16(Mp1) = LN_ENTER) Then DriverDone;
+    WM_CLOSE : CloseDriver;
+  Else
+    DriverProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+  End;
 End;
 
 Procedure ClosePrinter;
@@ -3534,6 +3680,8 @@ Begin
                                  128, 6, 152, 22, H, HWND_TOP, ID_CANJOB, 0, 0);
         Dummy := WinCreateWindow(H, WC_BUTTON, Z(Tr('Actualiser')), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
                                  288, 6, 96, 22, H, HWND_TOP, ID_REFR, 0, 0);
+        Dummy := WinCreateWindow(H, WC_BUTTON, Z(FrEn('Pilote...', 'Driver...')), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+                                 392, 6, 104, 22, H, HWND_TOP, ID_DRIVER, 0, 0);
       End;
     WM_SIZE :
       Begin
@@ -3545,6 +3693,7 @@ Begin
       Case Lo16(Mp1) Of
         ID_PRINT : AskText(IN_PRINT, -1, 'Imprimer un fichier', 'Fichier '#133' imprimer :', 'C:\CONFIG.SYS');
         ID_REFR : RefreshJobs;
+        ID_DRIVER : OpenDriver;
         ID_CANJOB :
           Begin
             Sel := WinSendMsg(PrnLb, LM_QUERYSELECTION, -1, 0);
@@ -3919,7 +4068,7 @@ BEGIN
   ObjBuf := 0; ObjCap := 0; StkBuf := 0; StkCap := 0; ResBuf := 0; ResCap := 0;
   BarHw := 0; DrwHw := 0; DrwOf := -1; TipHw := 0; LockHw := 0; Focus := 100; Pressed := -1; Hover := -1;
   TipShown := 0; Dragging := 0; MenuH := 0; MenuAt := -1;
-  FindFr := 0; PrnFr := 0; InFr := 0; Searching := 0; FindLbl := 0;
+  FindFr := 0; PrnFr := 0; InFr := 0; DrvFr := 0; Searching := 0; FindLbl := 0;
   Hab := WinInitialize(0);
   Hmq := WinCreateMsgQueue(Hab, 64);
   If Hmq = 0 Then
@@ -3937,6 +4086,7 @@ BEGIN
   Dummy := WinRegisterClass(Hab, Z('LPLock'), LongInt(@LockProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('LPFind'), LongInt(@FindProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('LPPrinter'), LongInt(@PrinterProc), 0, 0);
+  Dummy := WinRegisterClass(Hab, Z('LPPrnDrv'), LongInt(@DriverProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('LPInput'), LongInt(@InputProc), 0, 0);
   LoadObjs;
   { position : OS2.INI, sinon en bas au centre }

@@ -10907,3 +10907,24 @@ dossier sans unite va sur l'unite systeme (C:) ; sur le CD en direct,
 sur D: (premiere partition d'un disque dur, sinon le disque virtuel de
 4 Mo, trop petit : un message le dit). Un echec est explique : pas de
 reseau, depot introuvable, espace insuffisant.
+
+Imprimantes et pilotes d'imprimante (nouveau, demande 321)
+----------------------------------------------------------
+
+L'installation (page Configuration du systeme, choix Imprimante)
+propose douze imprimantes au lieu de "IBM Null (LPT1)" : IBM Null
+(texte brut), Epson FX-80 et Star NL-10 (ESC/P 9 aiguilles), Epson
+LQ-570 et LQ-850 (ESC/P 24 aiguilles), IBM Proprinter II et Okidata
+ML-320 (IBM 9 aiguilles), HP LaserJet III et 4 (PCL 5), HP DeskJet 500
+(PCL 3), IBM 4019 PostScript et Apple LaserWriter II NT (PostScript),
+et le port : LPT1, LPT2, LPT3, COM1, COM2 ou le fichier C:\IMPRIM.PRN.
+Le choix est ecrit dans OS2SYS.INI (imprimante PRINTER1, pilote
+"PILOTE.Modele", file LPT1Q...), que PMSPL.DLL lit. PicPrint de
+PMPIC.DLL produit le langage du pilote : IBMNULL (graphique ESC/P
+d'origine), EPSON (ESC L, 120 x 72 ppp), EPSONLQ (ESC * 39, 180 ppp),
+IBM42XX (ESC A 8, ESC 2, ESC L, CR LF), LASERJET et DESKJET (trame PCL
+de 300 ppp, ESC * b n W, compression 2), PSCRIPT (%!PS, operateur
+image) ; un fichier texte imprime sur une imprimante PostScript (PRINT)
+est mis en page en PostScript (Courier 10 points). Apres
+l'installation : LaunchPad, Imprimante, bouton Pilote... (modele et
+port, par SplSetDevice de PMSPL.DLL).

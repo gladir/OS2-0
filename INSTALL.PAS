@@ -138,7 +138,21 @@ Const
   ID_FHPFS = 300; ID_FNTFS = 301; ID_FKEEP = 302; ID_FLABEL = 303; ID_FGO = 310; ID_FFAT = 304;
   ID_CBASE = 400; ID_CDESK = 401; ID_CUTIL = 402; ID_CTEST = 403; ID_CRAM = 404; ID_CGAMES = 405; ID_CMM = 406; ID_CNET = 407; ID_CGO = 410;
   ID_REBOOT = 600;
-  ID_CHLIST = 700; ID_CHOK = 701; ID_CHCANCEL = 702;
+  ID_CHLIST = 700; ID_CHOK = 701; ID_CHCANCEL = 702; ID_CHPORT = 703;
+  { imprimantes (demande 321) : modeles proposes (0 : aucune) et ports }
+  NPrn = 13; NPrnPort = 6;
+  PrnModel : Array[0..NPrn - 1] Of String[24] = ('', 'IBM Null', 'Epson FX-80', 'Star NL-10', 'Epson LQ-570',
+    'Epson LQ-850', 'IBM Proprinter II', 'Okidata ML-320', 'HP LaserJet III', 'HP LaserJet 4', 'HP DeskJet 500',
+    'IBM 4019 PostScript', 'LaserWriter II NT');
+  { pilote ecrit dans le profil (PILOTE.Modele, lu par PMSPL.DLL et PMPIC.DLL) }
+  PrnDriver : Array[0..NPrn - 1] Of String[40] = ('', 'IBMNULL', 'EPSON.Epson FX-80', 'EPSON.Star NL-10',
+    'EPSONLQ.Epson LQ-570', 'EPSONLQ.Epson LQ-850', 'IBM42XX.IBM Proprinter II', 'IBM42XX.Okidata ML-320',
+    'LASERJET.HP LaserJet III', 'LASERJET.HP LaserJet 4', 'DESKJET.HP DeskJet 500', 'PSCRIPT.IBM 4019 PostScript',
+    'PSCRIPT.Apple LaserWriter II NT');
+  { famille : 0 texte, 1 ESC/P 9 aiguilles, 2 ESC/P 24 aiguilles, 3 IBM Proprinter (9 aiguilles), 4 PCL 5, 5 PCL 3,
+    6 PostScript }
+  PrnFamily : Array[0..NPrn - 1] Of Byte = (0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6, 6);
+  PrnPortName : Array[0..NPrnPort - 1] Of String[16] = ('LPT1', 'LPT2', 'LPT3', 'COM1', 'COM2', 'C:\IMPRIM.PRN');
   { configuration du systeme : choix }
   CF_COUNTRY = 0; CF_KBD = 1; CF_LANG = 2; CF_MOUSE = 3; CF_SERIAL = 4; CF_DISP = 5; CF_DISP2 = 6;
   CF_APM = 7; CF_PCMCIA = 8; CF_CDROM = 9; CF_PRINTER = 10; CF_MMEDIA = 11; CF_SCSI = 12;
@@ -194,6 +208,7 @@ Var
   CfgX, CfgY : Array[0..NCfg - 1] Of LongInt;      { icone (haut gauche, depuis le haut) }
   CfgSpin : Array[0..NCfg - 1] Of Boolean;
   ChItem : LongInt;                                { choix en cours de modification (-1) }
+  ChPort, PrnPort : LongInt;                       { liste des ports ; port de l'imprimante (PrnPortName) }
   DispW, DispH, DispB : Array[0..31] Of LongInt;   { modes d'affichage proposes }
   NDisp : LongInt;
   { disques et partitions }
@@ -278,6 +293,10 @@ Function WinIsWindowEnabled(H : LongInt) : LongInt; External 'PMWIN';
 Function WinQueryFocus(HDesk : LongInt) : LongInt; External 'PMWIN';
 Function WinStartTimer(Hab, H, Id, Dt : LongInt) : LongInt; External 'PMWIN';
 Function WinStopTimer(Hab, H, Id : LongInt) : LongInt; External 'PMWIN';
+{ profil du systeme du disque installe (imprimante, demande 321) }
+Function PrfOpenProfile(Hab, PName : LongInt) : LongInt; External 'PMMERGE';
+Function PrfCloseProfile(Hini : LongInt) : LongInt; External 'PMMERGE';
+Function PrfWriteProfileString(Hini, PApp, PKey, PData : LongInt) : LongInt; External 'PMMERGE';
 Function VioQueryModes(I, P : LongInt) : LongInt; External 'VIOCALLS' Name 'VIOQUERYMODES';
 
 { --- PMGPI.DLL --- }
@@ -8067,7 +8086,9 @@ Begin
       End;
     CF_PRINTER : If V = 0 Then S := L('Aucune imprimante', 'No printers attached', 'Kein Drucker',
                                       'Sin impresora', 'Nessuna stampante', 'Asnj'#137' printer')
-                 Else S := 'IBM Null (LPT1)';
+                 Else If PrnPort = NPrnPort - 1 Then
+                   S := PrnModel[V] + ' (' + L('fichier', 'file', 'Datei', 'archivo', 'file', 'skedar') + ')'
+                 Else S := PrnModel[V] + ' (' + PrnPortName[PrnPort] + ')';
     CF_MMEDIA :
       Case V Of
         0 : S := L('D'#130'tection automatique', 'Automatic detection', 'Automatische Erkennung',
@@ -8654,9 +8675,26 @@ End;
 { Choix d'une valeur (liste, comme les dialogues de Warp)               }
 { ==================================================================== }
 
+{ famille de pilote d'une imprimante (liste du choix Imprimante) }
+Function PrnFamText(V : LongInt) : String;
+Begin
+  Case PrnFamily[V] Of
+    0 : PrnFamText := L('texte brut', 'plain text', 'Nur Text', 'texto sin formato', 'solo testo', 'tekst i thjesht');
+    1 : PrnFamText := 'ESC/P ' + L('9 aiguilles', '9-pin', '9 Nadeln', '9 agujas', '9 aghi', '9 gjilp'#137'ra');
+    2 : PrnFamText := 'ESC/P ' + L('24 aiguilles', '24-pin', '24 Nadeln', '24 agujas', '24 aghi', '24 gjilp'#137'ra');
+    3 : PrnFamText := 'IBM ' + L('9 aiguilles', '9-pin', '9 Nadeln', '9 agujas', '9 aghi', '9 gjilp'#137'ra');
+    4 : PrnFamText := 'PCL 5';
+    5 : PrnFamText := 'PCL 3';
+  Else
+    PrnFamText := 'PostScript';
+  End;
+End;
+
 Function CfgNames(I, V : LongInt) : String;
 Begin
-  CfgNames := CfgText(I, V);
+  If (I = CF_PRINTER) And (V > 0) Then CfgNames := PrnModel[V] + ' - ' + PrnFamText(V)
+  Else If I = CF_PRINTER Then CfgNames := CfgText(I, 0)
+  Else CfgNames := CfgText(I, V);
 End;
 
 { page de codes de l'assistant (PMWIN dessine les caracteres a double
@@ -8698,7 +8736,7 @@ Procedure BuildPage; Forward;
 Procedure CloseChoice;
 Begin
   If ChFrame <> 0 Then Dummy := WinDestroyWindow(ChFrame);
-  ChFrame := 0; ChClient := 0; ChList := 0; ChItem := -1;
+  ChFrame := 0; ChClient := 0; ChList := 0; ChItem := -1; ChPort := 0;
   Dummy := WinSetFocus(HWND_DESKTOP, Client);
 End;
 
@@ -8715,6 +8753,12 @@ Begin
         cyrillique, hebreu, arabe, Inde, thai, Asie de l'Est) }
       If ChItem = CF_LANG Then ApplyLang(LxOrder[V]) Else CfgVal[ChItem] := V;
       If ChItem = CF_COUNTRY Then CountryKbd;
+    End;
+    { imprimante : port choisi dans la seconde liste }
+    If (ChItem = CF_PRINTER) And (ChPort <> 0) Then
+    Begin
+      V := WinSendMsg(ChPort, LM_QUERYSELECTION, -1, 0);
+      If (V >= 0) And (V < NPrnPort) Then PrnPort := V;
     End;
   End;
   CloseChoice;
@@ -8798,6 +8842,15 @@ Begin
   Dummy := WinSetCp(Hmq, LangCp(Lang));
 End;
 
+{ texte dans la fenetre d'un choix (Y du bas, coordonnees de PM) }
+Procedure ChLabel(Hps, X, Y : LongInt; S : String);
+Var Rc : Array[0..3] Of LongInt;
+Begin
+  PutZ(LongInt(@TxtBuf), S);
+  Rc[0] := X; Rc[1] := Y; Rc[2] := X + TxtW(S); Rc[3] := Y + 16;
+  Dummy := WinDrawText(Hps, Length(S), LongInt(@TxtBuf), LongInt(@Rc), CLR_BLACK, CLR_PALEGRAY, 0);
+End;
+
 Function ChoiceProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
 Var Rc : Array[0..3] Of LongInt; Hps : LongInt;
 Begin
@@ -8808,6 +8861,13 @@ Begin
         Hps := WinBeginPaint(H, 0, 0);
         Dummy := WinQueryWindowRect(H, LongInt(@Rc));
         Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_PALEGRAY);
+        If ChItem = CF_PRINTER Then
+        Begin
+          { titres des deux listes de l'imprimante }
+          ChLabel(Hps, 12, Rc[3] - 22, L('Mod'#138'le (pilote)', 'Model (driver)', 'Modell (Treiber)', 'Modelo (controlador)',
+                  'Modello (driver)', 'Modeli (drejtuesi)'));
+          ChLabel(Hps, 336, Rc[3] - 22, 'Port');
+        End;
         Dummy := WinEndPaint(Hps);
       End;
     WM_COMMAND :
@@ -8843,14 +8903,26 @@ Begin
                                 LongInt(@ChClient));
   If (ChFrame = 0) Or (ChClient = 0) Then Exit;
   W := 360; Hh := 270;
+  { imprimante : liste des modeles et liste des ports, cote a cote }
+  If I = CF_PRINTER Then W := 480;
   Dummy := WinSetWindowPos(ChFrame, HWND_TOP, (ScrW - W) Div 2, (ScrH - Hh) Div 2, W, Hh,
                            SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or SWP_ACTIVATE);
   { pays : liste dessinee par son proprietaire (un drapeau devant chaque
     pays, WM_DRAWITEM de ChoiceProc) ; langues aussi (nom dans sa propre
     ecriture, LangItem) }
   If (I = CF_COUNTRY) Or (I = CF_LANG) Then K := LS_OWNERDRAW Else K := 0;
-  ChList := WinCreateWindow(ChClient, WC_LISTBOX, Z(''), WS_VISIBLE Or WS_TABSTOP Or K, 10, 44, W - 28, Hh - 84,
-                            ChClient, HWND_BOTTOM, ID_CHLIST, 0, 0);
+  If I = CF_PRINTER Then
+  Begin
+    ChList := WinCreateWindow(ChClient, WC_LISTBOX, Z(''), WS_VISIBLE Or WS_TABSTOP, 10, 44, 316, Hh - 104,
+                              ChClient, HWND_BOTTOM, ID_CHLIST, 0, 0);
+    ChPort := WinCreateWindow(ChClient, WC_LISTBOX, Z(''), WS_VISIBLE Or WS_TABSTOP, 334, 44, W - 352, Hh - 104,
+                              ChClient, HWND_BOTTOM, ID_CHPORT, 0, 0);
+    For K := 0 To NPrnPort - 1 Do Dummy := WinSendMsg(ChPort, LM_INSERTITEM, -1, Z(PrnPortName[K]));
+    Dummy := WinSendMsg(ChPort, LM_SELECTITEM, PrnPort, 1);
+  End
+  Else
+    ChList := WinCreateWindow(ChClient, WC_LISTBOX, Z(''), WS_VISIBLE Or WS_TABSTOP Or K, 10, 44, W - 28, Hh - 84,
+                              ChClient, HWND_BOTTOM, ID_CHLIST, 0, 0);
   If I = CF_LANG Then
   Begin
     { langues dans l'ordre LxOrder, chacune dans son ecriture (LangItem) }
@@ -9644,7 +9716,7 @@ Begin
       { champ a fleches (comme les champs de Warp) }
       B := CH - Y - 34;
       FBox(Hps, X + 36, B, X + 36 + 200, B + 18, CLR_WHITE, CLR_DARKGRAY);
-      TextAt(Hps, X + 40, Y + 16, Copy(CfgText(I, CfgVal[I]), 1, 22), CLR_BLACK, CLR_WHITE);
+      TextAt(Hps, X + 40, Y + 16, Copy(CfgText(I, CfgVal[I]), 1, 24), CLR_BLACK, CLR_WHITE);
       FBox(Hps, X + 238, B + 9, X + 250, B + 18, CLR_PALEGRAY, CLR_DARKGRAY);
       FBox(Hps, X + 238, B, X + 250, B + 8, CLR_PALEGRAY, CLR_DARKGRAY);
       GLn(Hps, X + 241, B + 11, X + 244, B + 16, CLR_BLACK); GLn(Hps, X + 244, B + 16, X + 247, B + 11, CLR_BLACK);
@@ -9848,9 +9920,10 @@ Begin
   End;
   CfgCnt[CF_COUNTRY] := NCountry; CfgCnt[CF_KBD] := NCountry; CfgCnt[CF_LANG] := NLang;
   CfgCnt[CF_MOUSE] := 2; CfgCnt[CF_SERIAL] := 2; CfgCnt[CF_APM] := 2; CfgCnt[CF_CDROM] := 3;
-  CfgCnt[CF_PRINTER] := 2; CfgCnt[CF_MMEDIA] := 5; CfgCnt[CF_SCSI] := 2;
+  CfgCnt[CF_PRINTER] := NPrn; CfgCnt[CF_MMEDIA] := 5; CfgCnt[CF_SCSI] := 2;
   CfgSpin[CF_CDROM] := True; CfgSpin[CF_PRINTER] := True; CfgSpin[CF_MMEDIA] := True; CfgSpin[CF_SCSI] := True;
   CfgVal[CF_LANG] := Lang; CfgVal[CF_COUNTRY] := DefCountry[Lang]; CfgVal[CF_KBD] := DefCountry[Lang];
+  PrnPort := 0;
   { affichage : VGA, puis les modes VESA de 800 x 600 au moins (256
     couleurs et plus) }
   NDisp := 1; DispW[0] := 640; DispH[0] := 480; DispB[0] := 4;
@@ -10207,6 +10280,45 @@ Begin
 End;
 
 { CONFIG.SYS du disque dur }
+{ file d'attente de l'imprimante : LPT1Q, LPT2Q, LPT3Q, COM1Q, COM2Q ou
+  FILEQ (fichier) }
+Function PrnQueue : String;
+Begin
+  If PrnPort = NPrnPort - 1 Then PrnQueue := 'FILEQ' Else PrnQueue := PrnPortName[PrnPort] + 'Q';
+End;
+
+{ imprimante choisie (demande 321) : ecrite dans le profil du systeme du
+  disque installe (OS2SYS.INI), la ou PMSPL.DLL lit ses imprimantes et
+  ses files d'attente au premier travail : imprimante PRINTER1 (port,
+  pilote "PILOTE.Modele", file), sa file d'attente (processeur PMPRINT,
+  priorite 5), file et imprimante par defaut, repertoire C:\SPOOL.
+  Aucune imprimante : rien n'est ecrit (PMSPL cree PRINTER1, IBMNULL sur
+  LPT1, comme avant). }
+Procedure PrnPut(Hini : LongInt; App, Key, Val : String);
+Var A, K, B : Array[0..259] Of Byte;
+Begin
+  PutZ(LongInt(@A), App); PutZ(LongInt(@K), Key); PutZ(LongInt(@B), Val);
+  Dummy := PrfWriteProfileString(Hini, LongInt(@A), LongInt(@K), LongInt(@B));
+End;
+
+Procedure WritePrinter;
+Var Hini, V : LongInt; Q, Pt, Drv : String;
+Begin
+  V := CfgVal[CF_PRINTER];
+  If (V <= 0) Or (V >= NPrn) Then Exit;
+  Hini := PrfOpenProfile(Hab, Z(Dst('OS2SYS.INI')));
+  If Hini = 0 Then Exit;
+  Q := PrnQueue; Pt := PrnPortName[PrnPort]; Drv := PrnDriver[V];
+  PrnPut(Hini, 'PM_SPOOLER', 'DIR', 'C:\SPOOL;');
+  PrnPut(Hini, 'PM_SPOOLER', 'QUEUE', Q + ';');
+  PrnPut(Hini, 'PM_SPOOLER', 'PRINTER', 'PRINTER1;');
+  PrnPut(Hini, 'PM_SPOOLER_PRINTER', 'PRINTER1', Pt + ';' + Drv + ';' + Q + ';;');
+  PrnPut(Hini, 'PM_SPOOLER_PRINTER_DESCR', 'PRINTER1', PrnModel[V] + ';');
+  PrnPut(Hini, 'PM_SPOOLER_QUEUE', Q, 'PRINTER1;5;0;0;0;;PMPRINT;;' + Drv + ';0;');
+  PrnPut(Hini, 'PM_SPOOLER_QUEUE_DESCR', Q, PrnModel[V] + ' (' + Pt + ');');
+  Dummy := PrfCloseProfile(Hini);
+End;
+
 Function WriteConfig : Boolean;
 Var H : LongInt; S : String;
 Begin
@@ -10290,8 +10402,12 @@ Begin
   If CfgVal[CF_SERIAL] = 1 Then WLine(H, 'DEVICE=C:\COM.SYS');
   If CfgVal[CF_APM] = 0 Then WLine(H, 'DEVICE=C:\APM.SYS');
   If CfgVal[CF_CDROM] = 0 Then WLine(H, 'BASEDEV=IBMIDECD.FLT');
-  If CfgVal[CF_PRINTER] = 1 Then WLine(H, 'REM Imprimante : IBM Null sur LPT1 (file LPT1Q de PMSPL.DLL)');
+  { imprimante (demande 321) : ecrite dans OS2SYS.INI par WritePrinter }
+  If CfgVal[CF_PRINTER] > 0 Then
+    WLine(H, 'REM Imprimante : ' + PrnModel[CfgVal[CF_PRINTER]] + ' sur ' + PrnPortName[PrnPort] + ' (pilote ' +
+          PrnDriver[CfgVal[CF_PRINTER]] + ', file ' + PrnQueue + ' de PMSPL.DLL, dans OS2SYS.INI)');
   Dummy := DosClose(H);
+  WritePrinter;
   WriteConfig := True;
 End;
 

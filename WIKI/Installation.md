@@ -15,6 +15,7 @@ OS2-Zero se livre en deux images de CD-ROM amorçables, construites par `KERNEL/
 - [Fichiers des exemples au-delà de 1 024 (corrigé)](#fichiers-des-exemples-au-delà-de-1-024-corrigé)
 - [Affichage plus rapide en 16 couleurs (nouveau)](#affichage-plus-rapide-en-16-couleurs-nouveau)
 - [Cartes de Cartographium dans CARTOGRA.PAK (nouveau)](#cartes-de-cartographium-dans-cartograpak-nouveau)
+- [Imprimantes (nouveau, demande 321)](#imprimantes-nouveau-demande-321)
 
 ## Essayer OS2-0
 
@@ -345,3 +346,17 @@ Le choix « VGA 640 x 480 (16 couleurs) » de la ligne <b>Affichage principal</b
 <img width="640" height="480" alt="OS2-Zero : installation, CARTOGRA.PAK déplié dans le répertoire CARTOGRA du disque dur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_CARTOPAK.png" />
 
 Essai dans QEMU : installation facile sur un disque vierge de 600 Mo (HPFS) à partir d'un CD-ROM d'installation sans répertoire CARTOGRA, avec CARTOGRA.PAK : « 1962 fichiers copiés (89834 Ko) ». Démarré du disque dur, <code>C:\CARTOGRA</code> contient les <b>255 fichiers</b>, identiques aux originaux (taille et somme Adler-32 de chacun, calculées dans OS2-Zero par un petit programme d'essai et comparées à celles de <code>IMAGE/CARTOGRA</code>) ; <code>C:\CARTOGRA.PAK</code> n'existe pas ; <code>CARTOGRA.EXE C:\CARTOGRA\CANADA.QGS</code> ouvre la carte du Canada (4 couches).
+
+## Imprimantes (nouveau, demande 321)
+
+<b>Nouveau (demande 321).</b> Le choix <b>Imprimante</b> de la page Configuration du système ne proposait que « Aucune imprimante » et « IBM Null (LPT1) ». Il propose maintenant douze imprimantes de l'époque de Warp 3, chacune avec son pilote (famille entre parenthèses) : IBM Null (texte brut, IBMNULL), Epson FX-80 et Star NL-10 (ESC/P 9 aiguilles, EPSON), Epson LQ-570 et Epson LQ-850 (ESC/P 24 aiguilles, EPSONLQ), IBM Proprinter II et Okidata ML-320 (IBM 9 aiguilles, IBM42XX), HP LaserJet III et HP LaserJet 4 (PCL 5, LASERJET), HP DeskJet 500 (PCL 3, DESKJET), IBM 4019 PostScript et Apple LaserWriter II NT (PostScript, PSCRIPT). « Aucune imprimante » reste le premier choix.
+
+<ul>
+	<li><b>Choix</b> : un clic sur l'icône ou le titre Imprimante ouvre une fenêtre à deux listes : à gauche le modèle et la famille de son pilote, à droite le <b>port</b> (LPT1, LPT2, LPT3, COM1, COM2, ou le fichier <code>C:\IMPRIM.PRN</code>, où les travaux sont ajoutés à la suite). Les flèches du champ font défiler les modèles ; le champ montre le modèle et le port (« Epson LQ-570 (LPT1) »). Les libellés suivent la langue de l'installation (français, anglais, allemand, espagnol, italien, albanais ; les autres langues reçoivent le texte anglais), les noms de modèles restent tels quels.</li>
+	<li><b>Système installé</b> : INSTALL écrit l'imprimante dans le profil du système du disque (<code>OS2SYS.INI</code>, par PrfOpenProfile de PMMERGE) : imprimante <code>PRINTER1</code> (« port;pilote;file;; », par exemple <code>LPT1;EPSONLQ.Epson LQ-570;LPT1Q;;</code>), sa description (le modèle), la file <code>LPT1Q</code> (<code>LPT2Q</code>, <code>COM1Q</code>... ou <code>FILEQ</code> pour le fichier ; processeur PMPRINT, priorité 5, même pilote), la file et l'imprimante par défaut et le répertoire <code>C:\SPOOL</code>. PMSPL.DLL les lit au premier travail. CONFIG.SYS reçoit une ligne REM qui rappelle le choix. Avec « Aucune imprimante », rien n'est écrit : PMSPL crée comme avant PRINTER1 (IBMNULL sur LPT1).</li>
+	<li><b>Changer d'imprimante ensuite</b> : LaunchPad, Imprimante, bouton <b>Pilote...</b> (voir <a href="Presentation-Manager#pilotes-dimprimante-nouveau-demande-321">Pilotes d'imprimante</a>, où sont aussi décrits les langages produits par chaque pilote).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : installation, Configuration du système, choix Imprimante (modèle et port)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_IMPRIMANTES.png" />
+
+Essai dans QEMU : installation facile sur un disque vierge de 1 Go avec « Epson LQ-570 (LPT1) » (2650 fichiers copiés) ; au démarrage du disque dur, OS2SYS.INI contient <code>LPT1;EPSONLQ.Epson LQ-570;LPT1Q;;</code>, CONFIG.SYS la ligne REM, le spouleur rend PRINTER1 sur LPT1 avec ce pilote (SplQmQueryPInfo), et <code>PICVIEW /P C:\PICVIEW\MAISON.PIF</code> envoie sur le port parallèle de l'ESC/P 24 aiguilles (ESC * 39, 80 704 octets), décodé sur l'hôte : la maison de l'exemple. La capture montre la version finale des libellés (« IBM 9 aiguilles » pour la famille IBM Proprinter) ; l'installation complète a été faite avec la version précédente, qui n'en diffère que par ce libellé.
