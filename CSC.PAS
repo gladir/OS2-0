@@ -25236,7 +25236,13 @@ Begin
   { declarations }
   PrgSet(3, 35);
   If Units[0] <> Nil Then DeclareUnit(Units[0]);
-  For I := 1 To SrcCnt Do If Units[I] <> Nil Then DeclareUnit(Units[I]);
+  { les pages (.aspx...) apres les sources C# : la partie partielle tiree
+    d'une page n'a pas de directives using ; la classe doit d'abord etre
+    declaree par son code (CodeFile), dont les using servent aux types des
+    methodes, quel que soit l'ordre des fichiers sur la ligne de commande
+    (Vitrine Studio passe chaque page juste avant son .aspx.cs) }
+  For I := 1 To SrcCnt Do If (Units[I] <> Nil) And (PageKind(SrcName[I]) = 0) Then DeclareUnit(Units[I]);
+  For I := 1 To SrcCnt Do If (Units[I] <> Nil) And (PageKind(SrcName[I]) <> 0) Then DeclareUnit(Units[I]);
   BindLibrary;
   StrictCheck;
   BuildGlobalType;
