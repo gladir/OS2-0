@@ -52,7 +52,15 @@ Program LAUNCHPAD;
 
   Les dossiers, les programmes et les fichiers sont ouverts par le
   bureau : le LaunchPad ecrit la demande dans OS2.INI (PMSHELL, REQn) et
-  envoie le message WM_USER + 1 a la fenetre du bureau (PMSHELL, HWND). }
+  envoie le message WM_USER + 1 a la fenetre du bureau (PMSHELL, HWND).
+
+  Objet Imprimante du dossier Configuration du systeme (demande 336) : le
+  bureau lance LAUNCHPD /IMPRIMANTE. Si la barre du LaunchPad tourne deja
+  (OS2.INI : LAUNCHPAD, HWND ; la fenetre doit encore exister et etre de
+  la classe LPBar, sinon la poignee est perimee), ce second LaunchPad lui
+  envoie WM_USER + 4 (WM_PRINTER : ouvrir la fenetre Imprimante - file
+  d'attente) et se termine ; sinon il ouvre lui-meme cette fenetre, sans
+  barre, et se termine quand elle est fermee. }
 
 Const
   WM_CREATE = $0001; WM_DESTROY = $0002; WM_SIZE = $0007; WM_TIMER = $0024; WM_SETFOCUS = $000F;
@@ -80,6 +88,7 @@ Const
   DRO_FILL = 1; DRO_OUTLINE = 2;
   WM_REQUEST = WM_USER + 1;      { demande au bureau / objet depose (PMSHELL) }
   WM_LANGUAGE = WM_USER + 3;     { le bureau change de langue (mp1 : langue) }
+  WM_PRINTER = WM_USER + 4;      { ouvrir la fenetre Imprimante (LAUNCHPD /IMPRIMANTE) }
 
   { genres d'objets }
   K_FOLDER = 1; K_DRIVES = 2; K_CMD = 3; K_HELP = 4; K_PRINTER = 5; K_PROG = 6; K_BATCH = 7;
@@ -183,6 +192,7 @@ Function WinCreateMenu(HPar, P : LongInt) : LongInt; External 'PMWIN';
 Function WinPopupMenu(HPar, HOwn, HMenu, X, Y, Id, Fs : LongInt) : LongInt; External 'PMWIN';
 Function WinSendMsg(H, Msg, Mp1, Mp2 : LongInt) : LongInt; External 'PMWIN';
 Function WinPostMsg(H, Msg, Mp1, Mp2 : LongInt) : LongInt; External 'PMWIN';
+Function WinQueryClassName(H, Cch, P : LongInt) : LongInt; External 'PMWIN';
 Function WinMapWindowPoints(HFrom, HTo, P, N : LongInt) : LongInt; External 'PMWIN';
 Function WinQuerySysValue(HD, Ix : LongInt) : LongInt; External 'PMWIN';
 Function WinStartTimer(Hab, H, Id, Dt : LongInt) : LongInt; External 'PMWIN';
@@ -4046,6 +4056,7 @@ Begin
       End;
     WM_REQUEST : Dropped(Mp1, Mp2);
     WM_USER + 2 : SizeBar;
+    WM_PRINTER : OpenPrinter;
     WM_LANGUAGE :
       Begin
         { nouvelle langue choisie dans le carnet du bureau }
@@ -4062,7 +4073,7 @@ End;
 { Programme principal                                                   }
 { ==================================================================== }
 
-Var S0 : String; P0 : LongInt;
+Var S0 : String; P0 : LongInt; PrnOnly : Boolean; Cn : Array[0..31] Of Byte;
 
 BEGIN
   ObjBuf := 0; ObjCap := 0; StkBuf := 0; StkCap := 0; ResBuf := 0; ResCap := 0;
@@ -4088,6 +4099,21 @@ BEGIN
   Dummy := WinRegisterClass(Hab, Z('LPPrinter'), LongInt(@PrinterProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('LPPrnDrv'), LongInt(@DriverProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('LPInput'), LongInt(@InputProc), 0, 0);
+  { LAUNCHPD /IMPRIMANTE (objet Imprimante de Configuration du systeme) :
+    la barre deja lancee ouvre sa fenetre Imprimante ; sinon cette
+    fenetre seule, sans barre, jusqu'a sa fermeture }
+  PrnOnly := UpStr(ParamStr(1)) = '/IMPRIMANTE';
+  If PrnOnly Then
+  Begin
+    P0 := ValI(PrfGet('LAUNCHPAD', 'HWND'), 0);
+    Cn[0] := 0;
+    If (P0 <> 0) And (WinIsWindow(Hab, P0) <> 0) Then Dummy := WinQueryClassName(P0, 32, LongInt(@Cn));
+    If (GetZ(LongInt(@Cn)) = 'LPBar') And (WinPostMsg(P0, WM_PRINTER, 0, 0) <> 0) Then Halt(0);
+    OpenPrinter;
+    While PrnFr <> 0 Do
+      If WinGetMsg(Hab, LongInt(@Qmsg), 0, 0, 0) <> 0 Then Dummy := WinDispatchMsg(Hab, LongInt(@Qmsg));
+    Halt(0);
+  End;
   LoadObjs;
   { position : OS2.INI, sinon en bas au centre }
   BarX := -1; BarY := -1;

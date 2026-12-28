@@ -10358,8 +10358,8 @@ Quand une instruction etait lue avant sa fin, OS2PC sautait les jetons
 restants sans rien dire : avec un tableau SqrT (meme nom que Sqrt),
 X := SqrT(X * X) lisait le tableau et oubliait (X * X) ; I := 1 2;
 passait aussi. C'est maintenant une erreur avec le numero de ligne
-(« "(" inattendu apres SqrT : ce nom designe ici une variable » ou
-« jeton inattendu 2 »). Les 426 programmes, le noyau et les exemples
+('"(" inattendu apres SqrT : ce nom designe ici une variable' ou
+'jeton inattendu 2'). Les 426 programmes, le noyau et les exemples
 ont ete verifies : 26 sources avaient de tels jetons. OS2PC lit
 maintenant SizeOf(String[n]), GetDir et ReadLn dans un champ ou un
 element de tableau (P^.Dir, T[I]), High(F(X)^.Champ), une etiquette du
@@ -11436,3 +11436,13 @@ dossier ne listait rien et GIT clone dans C:\SOURCE\Corail-DarkSlateBlue
 s'arretait sur "fatal: cannot mkdir". Le noyau tronquait a 12
 caracteres le nom cherche par FindFirst (taille d'un nom 8.3). Il le
 garde maintenant en entier : le clone reussit sur C: (essai dans QEMU).
+
+Configuration du systeme : objet Imprimante (nouveau, demande 336)
+------------------------------------------------------------------
+Le dossier Configuration du systeme a un objet Imprimante (avant Pays,
+affiche si C:\LAUNCHPD.EXE existe), avec une icone d'imprimante dessinee.
+Un double clic ouvre la fenetre "Imprimante - file d'attente" du LaunchPad
+(travaux du spouleur, Imprimer..., Annuler le travail, Actualiser,
+Pilote... pour le modele et le port). La commande LAUNCHPD /IMPRIMANTE fait
+de meme : si la barre du LaunchPad est ouverte, elle ouvre sa fenetre
+Imprimante ; sinon la fenetre s'ouvre seule.

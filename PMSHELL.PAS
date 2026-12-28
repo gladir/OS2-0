@@ -626,6 +626,13 @@ Const
     parallele) et une etiquette de nom blanche ; numero pris a l'ecart de
     la suite pour ne pas croiser un objet ajoute en meme temps }
   IC_DNSSRV = 3300;
+  { Configuration du systeme : Imprimante (demande 336) : imprimante grise
+    vue de face, feuille blanche lignee qui entre par le haut et feuille
+    imprimee qui sort devant, fente noire, voyant vert ; ouvre la fenetre
+    Imprimante - file d'attente du LaunchPad (LAUNCHPD /IMPRIMANTE :
+    travaux du spouleur PMSPL, Imprimer..., Pilote... pour le modele et
+    le port). OB_PRINTER : objet abstrait, sans fichier }
+  IC_PRINTER = 3360; OB_PRINTER = 177;
   { Configuration du systeme : Temperature et voltage (APPS/CAPTEURS.PAS),
     temperatures du processeur et de la carte mere, tensions et
     ventilateurs : thermometre (tube blanc, colonne et bulbe rouges,
@@ -23144,6 +23151,7 @@ Begin
     OB_MOUSE : Icon := IC_MOUSE;
     OB_KEYBOARD : Icon := IC_KEYBOARD;
     OB_CLOCKSET : Icon := IC_CLOCKSET;
+    OB_PRINTER : Icon := IC_PRINTER;
     OB_COUNTRY : Icon := IC_GLOBE;
     OB_COLORS : Icon := IC_PALETTE;
     OB_LANG : Icon := IC_LANG;
@@ -24505,6 +24513,10 @@ Begin
           et redemarrage (APPS/ALIMENT.PAS ; demande 225) }
         If FileExists('C:\ALIMENT.EXE') Then
           Dummy := NewItem(V, IC_ALIMENT, OB_GAME, 'Gestion de l''alimentation', 'C:\ALIMENT.EXE');
+        { Imprimante : file d'attente du spouleur, modele et port de
+          l'imprimante (fenetre du LaunchPad ; demande 336) }
+        If FileExists('C:\LAUNCHPD.EXE') Then
+          Dummy := NewItem(V, IC_PRINTER, OB_PRINTER, 'Imprimante', '');
         Dummy := NewItem(V, IC_GLOBE, OB_COUNTRY, CountryTitle, '');
       End;
     VK_DRIVES :
@@ -29961,6 +29973,27 @@ Begin
         GLn(Hps, X + 11, Y + 15, X + 14, Y + 15, CLR_DARKGREEN);
         GLn(Hps, X + 11, Y + 14, X + 14, Y + 14, CLR_DARKGREEN);
       End;
+    IC_PRINTER :
+      Begin
+        { feuille blanche lignee qui entre par le haut }
+        FBox(Hps, X + 9, Y + 19, X + 23, Y + 30, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 11, Y + 27, X + 21, Y + 27, CLR_DARKGRAY);
+        GLn(Hps, X + 11, Y + 24, X + 19, Y + 24, CLR_DARKGRAY);
+        { corps gris : arete claire en haut et a gauche, ombre a droite }
+        FBox(Hps, X + 2, Y + 7, X + 29, Y + 20, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 3, Y + 19, X + 28, Y + 19, CLR_WHITE);
+        GLn(Hps, X + 3, Y + 8, X + 3, Y + 19, CLR_WHITE);
+        GLn(Hps, X + 28, Y + 8, X + 28, Y + 18, CLR_DARKGRAY);
+        { fente de sortie noire, voyant vert, boutons }
+        GBox(Hps, X + 6, Y + 11, X + 25, Y + 12, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 23, Y + 15, X + 25, Y + 16, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 18, Y + 15, X + 20, Y + 16, CLR_DARKGRAY, DRO_FILL);
+        { feuille imprimee qui sort devant : lignes de texte bleues }
+        FBox(Hps, X + 7, Y + 1, X + 24, Y + 11, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 9, Y + 8, X + 21, Y + 8, CLR_BLUE);
+        GLn(Hps, X + 9, Y + 6, X + 19, Y + 6, CLR_BLUE);
+        GLn(Hps, X + 9, Y + 4, X + 22, Y + 4, CLR_BLUE);
+      End;
     IC_DNSSRV :
       Begin
         { serveur (tour grise) relie par un trait vert a un globe bleu
@@ -33306,6 +33339,9 @@ Begin
     OB_MOUSE : OpenNb(1, 0);
     OB_KEYBOARD : OpenNb(4, 0);
     OB_CLOCKSET : OpenNb(5, 0);
+    { Imprimante : la barre du LaunchPad ouvre sa fenetre Imprimante, ou
+      un LaunchPad sans barre l'ouvre seul (LAUNCHPD /IMPRIMANTE) }
+    OB_PRINTER : RunPm('C:\LAUNCHPD.EXE', '/IMPRIMANTE');
     OB_COLORS : OpenNotebook(6);
     OB_LANG : OpenNotebook(7);
     OB_COUNTRY : OpenNb(2, 0);
