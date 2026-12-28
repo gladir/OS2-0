@@ -134,10 +134,29 @@
 { TODO 24 - Programme principal et orchestration complete [IMPLEMENTE] }
 { TODO 25 - Programmes de test et validation (SAMPLES\ASM68\) [IMPLEMENTE] }
 
+{ Optimisations d'OS2PC (demande 349) : directive OPTIMIZATION
+  REGVAR,PEEPHOLE (sous IFDEF OS2PC ; la version Free Pascal ne change
+  pas) et Register sur 16 petites routines (Emit8, Emit16, Emit32,
+  Patch8..32, CondPush, EncodeSizeBits, EncodeMOVE, EncodeBranch...).
+  Algorithmes, a resultat identique : listing et S-Record ecrits par
+  blocs de 32 Ko (TOutBuf, OutStr, OutLn ; le runtime d'OS2PC faisait
+  deux appels WriteFile par ligne) ; symboles, mnemoniques et directives
+  cherches dans des index de hachage (SymHead/SymNext, OpcIndex,
+  DirIndex) au lieu de parcours lineaires et de 120 comparaisons de
+  chaines ; AssembleInstruction aiguille par Case ; table des symboles
+  triee par fusion (stable, comme le tri par insertion d'avant) ;
+  ensembles en constantes typees ; IsRegister, LexIdent, IntToHex et
+  ExpandMacro sans concatenation caractere par caractere. }
+
 Program ASM68;
 
 {$A-}
 {$R-,S-,I-}
+{ Demande 349 : optimiseur d'OS2PC (variables dans les registres et
+  lucarne) pour tout le programme ; Free Pascal n'est pas concerne. }
+{$IFDEF OS2PC}
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 
 { ============================================================================ }
 { TODO 01 - Infrastructure, options de ligne de commande et constantes         }
@@ -168,6 +187,34 @@ Const
   MAX_LIST_BYTES    = 6;      { Octets max affiches par ligne listing  }
   LIST_PAGE_SIZE    = 60;     { Lignes par page dans le listing        }
   MAX_SREC_DATA     = 32;     { Octets de donnees max par S-Record     }
+  SYM_HASH          = 1024;   { Entrees de l'index des symboles        }
+  OPC_HASH          = 512;    { Index des mnemoniques                  }
+  DIR_HASH          = 128;    { Index des directives                   }
+
+  { Mnemoniques du 68000, dans l'ordre de la liste d'AssembleInstruction
+    (demande 349 : IsOpcode et AssembleInstruction cherchent le nom dans
+    un index de hachage au lieu de 120 comparaisons de chaines ; les noms
+    sont lus au demarrage par InitNameIndex dans OpcName) }
+  OPC_COUNT = 120;
+  OPC_TXT_COUNT = 8;
+  OPC_TXT : Array[1..OPC_TXT_COUNT] of String[70] = (
+    'MOVE MOVEA MOVEQ MOVEM MOVEP LEA PEA EXG SWAP LINK UNLK ADD ADDA ADDQ ',
+    'ADDI ADDX SUB SUBA SUBQ SUBI SUBX MULS MULU DIVS DIVU NEG NEGX CLR ',
+    'EXT CMP CMPA CMPI CMPM TST TAS AND ANDI OR ORI EOR EORI NOT BTST BSET ',
+    'BCLR BCHG ASL ASR LSL LSR ROL ROR ROXL ROXR BRA BSR BEQ BNE BCC BCS ',
+    'BHS BLO BMI BPL BVS BVC BHI BLS BGE BLT BGT BLE DBRA DBF DBT DBCC ',
+    'DBCS DBEQ DBNE DBMI DBPL DBVS DBVC DBHI DBLS DBGE DBLT DBGT DBLE ST ',
+    'SF SEQ SNE SCC SCS SHI SLS SMI SPL SVS SVC SGE SLT SGT SLE JMP JSR ',
+    'RTS RTE RTR NOP ABCD SBCD NBCD CHK TRAP TRAPV STOP RESET ILLEGAL ');
+
+  { Directives reconnues par IsDirective (47 noms) }
+  DIR_COUNT = 47;
+  DIR_TXT_COUNT = 4;
+  DIR_TXT : Array[1..DIR_TXT_COUNT] of String[70] = (
+    'ORG DC DS EQU END SET SECTION INCLUDE MACRO ENDM MEXIT IF IFDEF ',
+    'IFNDEF IFEQ IFNE IFGT IFGE IFLT IFLE IFC IFNC ELSE ENDC ENDIF XDEF ',
+    'XREF PUBLIC EXTERN ENTRY EXTERNAL OPT LIST NOLIST PAGE TTL SPC CNOP ',
+    'EVEN ALIGN FAIL TITLE EJECT INFORM REPT ENDR DCB ');
 
   { ------------------------------------------------------------------ }
   { Tailles d'operande (suffixes .B, .W, .L)                           }
@@ -290,6 +337,27 @@ Const
   FIX_ABSOLUTE    = 0;       { Reference absolue                       }
   FIX_PC_RELATIVE = 1;       { Reference relative au PC                }
 
+{ demande 349 : ensembles en constantes typees. Un ensemble ecrit dans
+  le code (C in ['A'..'Z', ...]) est reconstruit par OS2PC a chaque
+  evaluation (_TPRT_SETRANGE puis _TPRT_SETINCL pour chaque element) ;
+  une constante typee ne coute qu'un test _TPRT_SETIN. }
+Const
+  CS_SIZESUF    : Set of Char = ['B', 'W', 'L', 'S'];
+  CS_HEXDIG     : Set of Char = ['0'..'9', 'A'..'F'];
+  CS_OCTDIG     : Set of Char = ['0'..'7'];
+  CS_BINDIG     : Set of Char = ['0', '1'];
+  CS_DIGIT      : Set of Char = ['0'..'9'];
+  CS_IDSTART    : Set of Char = ['A'..'Z', 'a'..'z', '_'];
+  CS_IDCHAR     : Set of Char = ['A'..'Z', 'a'..'z', '0'..'9', '_'];
+  CS_UPALNUM    : Set of Char = ['A'..'Z', '0'..'9'];
+  CS_SLASHCOMMA : Set of Char = ['/', ','];
+  CS_BLANKSEMI  : Set of Char = [' ', #9, ';'];
+  CS_BLANKCOLON : Set of Char = [' ', #9, ':'];
+  CS_BLANK      : Set of Char = [' ', #9];
+  TS_MULDIV     : Set of Byte = [TOK_STAR, TOK_SLASH, TOK_PERCENT];
+  TS_ADDSUB     : Set of Byte = [TOK_PLUS, TOK_MINUS];
+  TS_SHIFT      : Set of Byte = [TOK_LSHIFT, TOK_RSHIFT];
+
 { ============================================================================ }
 { Types internes                                                               }
 { ============================================================================ }
@@ -387,6 +455,15 @@ Type
     IsDirective: Boolean;        { True si c'est une directive            }
   End;
 
+  { --- Fichier de sortie ecrit par blocs (demande 349) : le runtime
+    d'OS2PC n'a pas de tampon pour les fichiers texte, chaque WriteLn
+    faisait deux appels WriteFile au noyau (le texte, puis CR LF) --- }
+  TOutBuf = Record
+    F   : File;                  { fichier (non type)                     }
+    Len : LongInt;               { octets en attente dans B               }
+    B   : Array[0..32767] of Char;
+  End;
+
   { --- Pile d'inclusion (TODO 21) --- }
   TSourceEntry = Record
     FileName   : String;         { Nom du fichier empile                  }
@@ -440,7 +517,7 @@ Var
   peek_tok_size: Integer;      { Token en attente (suffixe taille)      }
 
   { --- Etat du listing (TODO 03) --- }
-  list_file     : Text;         { Fichier listing                        }
+  list_file     : TOutBuf;      { Fichier listing (ecriture par blocs)   }
   list_opened   : Boolean;      { True si fichier listing ouvert         }
   list_page_num : Integer;      { Numero de page courante                }
   list_line_num : Integer;      { Ligne sur la page courante             }
@@ -450,6 +527,10 @@ Var
 
   { --- Table des symboles (TODO 04) --- }
   SymTable      : Array[1..MAX_SYM] of TSymEntry; { Table des symboles   }
+  { demande 349 : index de hachage des noms (chaines par SymNext, du plus
+    recent au plus ancien, comme la recherche en ordre inverse d'origine) }
+  SymHead       : Array[0..SYM_HASH - 1] of LongInt;
+  SymNext       : Array[1..MAX_SYM] of LongInt;
   SymCount      : Integer;      { Nombre de symboles dans la table       }
   last_global_sym : String[64]; { Derniere etiquette globale (pour loc.) }
 
@@ -493,7 +574,7 @@ Var
   InstrCount     : Integer;      { Nombre d'instructions assemblees       }
 
   { --- Generation fichier objet S-Record (TODO 20) --- }
-  obj_file       : Text;         { Fichier objet S-Record                 }
+  obj_file       : TOutBuf;      { Fichier objet S-Record (par blocs)     }
   obj_opened     : Boolean;      { True si fichier objet ouvert           }
   obj_record_count : Integer;    { Nombre d'enregistrements S1 emis       }
 
@@ -518,12 +599,112 @@ Var
 { ============================================================================ }
 
 Function UpCaseStr(Const S: String): String;
-Var I: Integer; R: String;
+Var I: LongInt; R: String;
 Begin
  R := S;
  For I := 1 to Length(R) do
   R[I] := UpCase(R[I]);
  UpCaseStr := R;
+End;
+
+{ demande 349 : hachage d'un nom (index des symboles, des mnemoniques et
+  des directives) }
+Function NameHash(Const S: String): LongInt;
+Var I, H: LongInt;
+Begin
+ H := 0;
+ For I := 1 to Length(S) do
+  H := ((H shl 5) + H + Ord(S[I])) and $FFFFFF;
+ NameHash := H;
+End;
+
+Var
+  OpcName : Array[1..OPC_COUNT] of String[7];
+  DirName_ : Array[1..DIR_COUNT] of String[8];
+  OpcHash : Array[0..OPC_HASH - 1] of Byte;
+  DirHash : Array[0..DIR_HASH - 1] of Byte;
+
+Procedure InitNameIndex;
+Var I, J, K, N, H: LongInt; W: String;
+Begin
+ FillChar(OpcHash, SizeOf(OpcHash), 0);
+ FillChar(DirHash, SizeOf(DirHash), 0);
+ { noms separes par des espaces dans OPC_TXT et DIR_TXT }
+ N := 0;
+ For I := 1 to OPC_TXT_COUNT do
+ Begin
+  K := 1;
+  For J := 1 to Length(OPC_TXT[I]) do
+   If OPC_TXT[I][J] = ' ' Then
+   Begin
+    Inc(N);
+    OpcName[N] := Copy(OPC_TXT[I], K, J - K);
+    K := J + 1;
+   End;
+ End;
+ N := 0;
+ For I := 1 to DIR_TXT_COUNT do
+ Begin
+  K := 1;
+  For J := 1 to Length(DIR_TXT[I]) do
+   If DIR_TXT[I][J] = ' ' Then
+   Begin
+    Inc(N);
+    DirName_[N] := Copy(DIR_TXT[I], K, J - K);
+    K := J + 1;
+   End;
+ End;
+ For I := 1 to OPC_COUNT do
+ Begin
+  W := OpcName[I];
+  H := NameHash(W) and (OPC_HASH - 1);
+  While OpcHash[H] <> 0 do H := (H + 1) and (OPC_HASH - 1);
+  OpcHash[H] := I;
+ End;
+ For I := 1 to DIR_COUNT do
+ Begin
+  W := DirName_[I];
+  H := NameHash(W) and (DIR_HASH - 1);
+  While DirHash[H] <> 0 do H := (H + 1) and (DIR_HASH - 1);
+  DirHash[H] := I;
+ End;
+End;
+
+{ numero (1..OPC_COUNT) du mnemonique U (en majuscules), 0 si inconnu }
+Function OpcIndex(Const U: String): LongInt;
+Var H, K: LongInt;
+Begin
+ OpcIndex := 0;
+ H := NameHash(U) and (OPC_HASH - 1);
+ K := OpcHash[H];
+ While K <> 0 do
+ Begin
+  If OpcName[K] = U Then
+  Begin
+   OpcIndex := K;
+   Exit;
+  End;
+  H := (H + 1) and (OPC_HASH - 1);
+  K := OpcHash[H];
+ End;
+End;
+
+Function DirIndex(Const U: String): LongInt;
+Var H, K: LongInt;
+Begin
+ DirIndex := 0;
+ H := NameHash(U) and (DIR_HASH - 1);
+ K := DirHash[H];
+ While K <> 0 do
+ Begin
+  If DirName_[K] = U Then
+  Begin
+   DirIndex := K;
+   Exit;
+  End;
+  H := (H + 1) and (DIR_HASH - 1);
+  K := DirHash[H];
+ End;
 End;
 
 Function IntToStr(N: LongInt): String;
@@ -538,20 +719,27 @@ Const
   HexChars: Array[0..15] of Char = '0123456789ABCDEF';
 Var
   S: String;
-  I: Integer;
+  I, Z, R: LongInt;
   V: LongInt;
 Begin
- S := '';
+ { demande 349 : les 8 chiffres sont ecrits en place, puis les zeros de
+   tete en trop retires d'un seul Copy (meme resultat que les
+   concatenations et les Delete d'origine) }
+ S := '00000000';
  V := N;
  If Digits <= 0 Then Digits := 1;
- For I := 1 to 8 do
+ For I := 8 DownTo 1 do
  Begin
-  S := HexChars[V and $F] + S;
+  S[I] := HexChars[V and $F];
   V := V shr 4;
  End;
  { Tronquer a la longueur demandee }
- While (Length(S) > Digits) and (S[1] = '0') do
-  Delete(S, 1, 1);
+ Z := 0;
+ While (Z < 8) and (S[Z + 1] = '0') do Inc(Z);
+ R := 8 - Digits;
+ If R < 0 Then R := 0;
+ If Z < R Then R := Z;
+ If R > 0 Then S := Copy(S, R + 1, 8 - R);
  While Length(S) < Digits do
   S := '0' + S;
  IntToHex := S;
@@ -617,6 +805,73 @@ Begin
   FileExists := False;
 End;
 
+{ ---------- Fichiers de sortie ecrits par blocs (demande 349) ---------- }
+
+{ Le listing et le S-Record passaient par des fichiers texte : le runtime
+  d'OS2PC n'a pas de tampon d'ecriture, et chaque WriteLn faisait deux
+  appels WriteFile au noyau (le texte, puis CR LF). Les lignes sont
+  maintenant rangees dans un tampon de 32 Ko ecrit par BlockWrite ; les
+  octets ecrits sont les memes (CR LF en fin de ligne, comme le runtime
+  d'OS2PC et le DefaultTextLineBreakStyle de la version Free Pascal). }
+
+Function OutOpen(Var O: TOutBuf; Const FileName: String): Boolean;
+Begin
+ O.Len := 0;
+ Assign(O.F, FileName);
+ {$I-} Rewrite(O.F, 1); {$I+}
+ OutOpen := IOResult = 0;
+End;
+
+Procedure OutFlush(Var O: TOutBuf);
+Var W: LongInt;
+Begin
+ If O.Len > 0 Then
+ Begin
+  W := 0;
+  BlockWrite(O.F, O.B[0], O.Len, W);
+  O.Len := 0;
+ End;
+End;
+
+Procedure OutClose(Var O: TOutBuf);
+Begin
+ OutFlush(O);
+ Close(O.F);
+End;
+
+{ ajoute S au tampon ; sous OS2PC, l'ecriture d'une chaine s'arretait au
+  premier #0 (chaines terminees par un zero) : meme chose ici }
+Procedure OutStr(Var O: TOutBuf; Const S: String);
+Var I, N, L: LongInt;
+Begin
+ N := Length(S);
+ {$IFDEF OS2PC}
+ For I := 1 to N do
+  If S[I] = #0 Then
+  Begin
+   N := I - 1;
+   Break;
+  End;
+ {$ENDIF}
+ If O.Len + N + 2 > SizeOf(O.B) Then OutFlush(O);
+ L := O.Len;
+ For I := 1 to N do
+ Begin
+  O.B[L] := S[I];
+  Inc(L);
+ End;
+ O.Len := L;
+End;
+
+{ ajoute S puis CR LF }
+Procedure OutLn(Var O: TOutBuf; Const S: String);
+Begin
+ OutStr(O, S);
+ O.B[O.Len] := #13;
+ O.B[O.Len + 1] := #10;
+ Inc(O.Len, 2);
+End;
+
 { ============================================================================ }
 { TODO 02 - Lexeur : lecture source et tokenisation                            }
 { ============================================================================ }
@@ -630,6 +885,7 @@ Begin
  If IOResult <> 0 Then
  Begin
   WriteLn('Erreur fatale: impossible d''ouvrir ', FileName);
+  If list_opened Then OutFlush(list_file);
   Halt(2);
  End;
  src_opened   := True;
@@ -693,7 +949,7 @@ End;
 Procedure SkipWhitespace;
 Begin
  While (src_col <= Length(src_line)) and
-       (src_line[src_col] in [' ', #9]) do
+       ((src_line[src_col] = ' ') or (src_line[src_col] = #9)) do
   Inc(src_col);
 End;
 
@@ -725,127 +981,71 @@ End;
 { ---------- Reconnaissance de registres, opcodes, directives ---------- }
 
 Function IsRegister(Const S: String; Var RegNum: Integer): Boolean;
-Var U: String;
+{ demande 349 : les caracteres sont lus en majuscules sur place (sans
+  copie de la chaine par UpCaseStr) ; seuls les noms de 2 ou 3
+  caracteres peuvent etre des registres }
+Var C1, C2, C3: Char; L: LongInt;
 Begin
- U := UpCaseStr(S);
  IsRegister := True;
- { Registres de donnees D0-D7 }
- If (Length(U) = 2) and (U[1] = 'D') and (U[2] >= '0') and (U[2] <= '7') Then
-  RegNum := Ord(U[2]) - Ord('0')
- { Registres d'adresses A0-A7 }
- Else If (Length(U) = 2) and (U[1] = 'A') and (U[2] >= '0') and (U[2] <= '7') Then
-  RegNum := REG_A0 + Ord(U[2]) - Ord('0')
- { Registres speciaux }
- Else If U = 'SP' Then RegNum := REG_A7
- Else If U = 'PC' Then RegNum := REG_PC
- Else If U = 'SR' Then RegNum := REG_SR
- Else If U = 'CCR' Then RegNum := REG_CCR
- Else If U = 'USP' Then RegNum := REG_USP
- Else If U = 'SSP' Then RegNum := REG_SSP
- Else
+ L := Length(S);
+ If L = 2 Then
  Begin
-  IsRegister := False;
-  RegNum := REG_NONE;
+  C1 := UpCase(S[1]); C2 := UpCase(S[2]);
+  { Registres de donnees D0-D7 }
+  If (C1 = 'D') and (C2 >= '0') and (C2 <= '7') Then
+  Begin RegNum := Ord(C2) - Ord('0'); Exit; End;
+  { Registres d'adresses A0-A7 }
+  If (C1 = 'A') and (C2 >= '0') and (C2 <= '7') Then
+  Begin RegNum := REG_A0 + Ord(C2) - Ord('0'); Exit; End;
+  { Registres speciaux }
+  If (C1 = 'S') and (C2 = 'P') Then Begin RegNum := REG_A7; Exit; End;
+  If (C1 = 'P') and (C2 = 'C') Then Begin RegNum := REG_PC; Exit; End;
+  If (C1 = 'S') and (C2 = 'R') Then Begin RegNum := REG_SR; Exit; End;
+ End
+ Else If L = 3 Then
+ Begin
+  C1 := UpCase(S[1]); C2 := UpCase(S[2]); C3 := UpCase(S[3]);
+  If (C1 = 'C') and (C2 = 'C') and (C3 = 'R') Then Begin RegNum := REG_CCR; Exit; End;
+  If (C1 = 'U') and (C2 = 'S') and (C3 = 'P') Then Begin RegNum := REG_USP; Exit; End;
+  If (C1 = 'S') and (C2 = 'S') and (C3 = 'P') Then Begin RegNum := REG_SSP; Exit; End;
  End;
+ IsRegister := False;
+ RegNum := REG_NONE;
+End;
+
+{ demande 349 : le nom (deja en majuscules) est cherche dans l'index des
+  mnemoniques (meme liste de 120 noms que les comparaisons d'origine) ;
+  un suffixe de taille restant est retire comme avant }
+Function OpcUpper(Const U: String): Boolean;
+Var L: LongInt;
+Begin
+ L := Length(U);
+ { Supprime suffixe de taille pour comparer }
+ If (L > 2) and (U[L - 1] = '.') and (U[L] in CS_SIZESUF) Then
+  OpcUpper := OpcIndex(Copy(U, 1, L - 2)) > 0
+ Else
+  OpcUpper := OpcIndex(U) > 0;
+End;
+
+{ index des directives (memes 47 noms) }
+Function DirUpper(Const U: String): Boolean;
+Var L: LongInt;
+Begin
+ L := Length(U);
+ If (L > 2) and (U[L - 1] = '.') and (U[L] in CS_SIZESUF) Then
+  DirUpper := DirIndex(Copy(U, 1, L - 2)) > 0
+ Else
+  DirUpper := DirIndex(U) > 0;
 End;
 
 Function IsOpcode(Const S: String): Boolean;
-Var U: String;
 Begin
- U := UpCaseStr(S);
- IsOpcode := False;
- { Supprime suffixe de taille pour comparer }
- If (Length(U) > 2) and (U[Length(U) - 1] = '.') and
-    (U[Length(U)] in ['B', 'W', 'L', 'S']) Then
-  U := Copy(U, 1, Length(U) - 2);
- { Instructions de transfert }
- If (U = 'MOVE') or (U = 'MOVEA') or (U = 'MOVEQ') or
-    (U = 'MOVEM') or (U = 'MOVEP') Then Begin IsOpcode := True; Exit; End;
- If (U = 'LEA') or (U = 'PEA') or (U = 'EXG') or
-    (U = 'SWAP') or (U = 'LINK') or (U = 'UNLK') Then Begin IsOpcode := True; Exit; End;
- { Instructions arithmetiques }
- If (U = 'ADD') or (U = 'ADDA') or (U = 'ADDI') or
-    (U = 'ADDQ') or (U = 'ADDX') Then Begin IsOpcode := True; Exit; End;
- If (U = 'SUB') or (U = 'SUBA') or (U = 'SUBI') or
-    (U = 'SUBQ') or (U = 'SUBX') Then Begin IsOpcode := True; Exit; End;
- If (U = 'MULS') or (U = 'MULU') or
-    (U = 'DIVS') or (U = 'DIVU') Then Begin IsOpcode := True; Exit; End;
- If (U = 'NEG') or (U = 'NEGX') or (U = 'CLR') or
-    (U = 'EXT') or (U = 'TAS') Then Begin IsOpcode := True; Exit; End;
- { Instructions de comparaison et test }
- If (U = 'CMP') or (U = 'CMPA') or (U = 'CMPI') or
-    (U = 'CMPM') or (U = 'TST') Then Begin IsOpcode := True; Exit; End;
- { Instructions logiques }
- If (U = 'AND') or (U = 'ANDI') or
-    (U = 'OR') or (U = 'ORI') or
-    (U = 'EOR') or (U = 'EORI') or
-    (U = 'NOT') Then Begin IsOpcode := True; Exit; End;
- { Instructions de decalage et rotation }
- If (U = 'ASL') or (U = 'ASR') or
-    (U = 'LSL') or (U = 'LSR') or
-    (U = 'ROL') or (U = 'ROR') or
-    (U = 'ROXL') or (U = 'ROXR') Then Begin IsOpcode := True; Exit; End;
- { Instructions de bits }
- If (U = 'BTST') or (U = 'BSET') or
-    (U = 'BCLR') or (U = 'BCHG') Then Begin IsOpcode := True; Exit; End;
- { Instructions de branchement }
- If (U = 'BRA') or (U = 'BSR') or
-    (U = 'BCC') or (U = 'BCS') or (U = 'BEQ') or (U = 'BNE') or
-    (U = 'BGE') or (U = 'BGT') or (U = 'BLE') or (U = 'BLT') or
-    (U = 'BHI') or (U = 'BLS') or (U = 'BMI') or (U = 'BPL') or
-    (U = 'BVC') or (U = 'BVS') or
-    (U = 'BHS') or (U = 'BLO') Then Begin IsOpcode := True; Exit; End;
- { Instructions DBcc }
- If (U = 'DBCC') or (U = 'DBCS') or (U = 'DBEQ') or (U = 'DBNE') or
-    (U = 'DBGE') or (U = 'DBGT') or (U = 'DBLE') or (U = 'DBLT') or
-    (U = 'DBHI') or (U = 'DBLS') or (U = 'DBMI') or (U = 'DBPL') or
-    (U = 'DBVC') or (U = 'DBVS') or
-    (U = 'DBF') or (U = 'DBT') or (U = 'DBRA') Then Begin IsOpcode := True; Exit; End;
- { Instructions Scc }
- If (U = 'SCC') or (U = 'SCS') or (U = 'SEQ') or (U = 'SNE') or
-    (U = 'SGE') or (U = 'SGT') or (U = 'SLE') or (U = 'SLT') or
-    (U = 'SHI') or (U = 'SLS') or (U = 'SMI') or (U = 'SPL') or
-    (U = 'SVC') or (U = 'SVS') or
-    (U = 'SF') or (U = 'ST') Then Begin IsOpcode := True; Exit; End;
- { Instructions de saut }
- If (U = 'JMP') or (U = 'JSR') Then Begin IsOpcode := True; Exit; End;
- { Instructions speciales }
- If (U = 'NOP') or (U = 'RESET') or (U = 'STOP') or
-    (U = 'RTE') or (U = 'RTS') or (U = 'RTR') or
-    (U = 'TRAP') or (U = 'TRAPV') or (U = 'CHK') or
-    (U = 'ILLEGAL') Then Begin IsOpcode := True; Exit; End;
- { Instructions BCD }
- If (U = 'ABCD') or (U = 'SBCD') or (U = 'NBCD') Then Begin IsOpcode := True; Exit; End;
+ IsOpcode := OpcUpper(UpCaseStr(S));
 End;
 
 Function IsDirective(Const S: String): Boolean;
-Var U: String;
 Begin
- U := UpCaseStr(S);
- IsDirective := False;
- { Supprime suffixe de taille pour comparer }
- If (Length(U) > 2) and (U[Length(U) - 1] = '.') and
-    (U[Length(U)] in ['B', 'W', 'L', 'S']) Then
-  U := Copy(U, 1, Length(U) - 2);
- If (U = 'ORG') or (U = 'DC') or (U = 'DS') or
-    (U = 'EQU') or (U = 'END') or (U = 'SET') Then Begin IsDirective := True; Exit; End;
- If (U = 'SECTION') or (U = 'INCLUDE') or
-    (U = 'MACRO') or (U = 'ENDM') or
-    (U = 'MEXIT') Then Begin IsDirective := True; Exit; End;
- If (U = 'IF') or (U = 'IFDEF') or (U = 'IFNDEF') or
-    (U = 'IFEQ') or (U = 'IFNE') or (U = 'IFGT') or
-    (U = 'IFGE') or (U = 'IFLT') or (U = 'IFLE') or
-    (U = 'IFC') or (U = 'IFNC') or
-    (U = 'ELSE') or (U = 'ENDC') or (U = 'ENDIF') Then Begin IsDirective := True; Exit; End;
- If (U = 'XDEF') or (U = 'XREF') or (U = 'PUBLIC') or
-    (U = 'EXTERN') or (U = 'ENTRY') or
-    (U = 'EXTERNAL') Then Begin IsDirective := True; Exit; End;
- If (U = 'OPT') or (U = 'LIST') or (U = 'NOLIST') or
-    (U = 'PAGE') or (U = 'TTL') or (U = 'SPC') Then Begin IsDirective := True; Exit; End;
- If (U = 'CNOP') or (U = 'EVEN') or (U = 'ALIGN') or
-    (U = 'FAIL') or (U = 'TITLE') or (U = 'EJECT') or
-    (U = 'INFORM') Then Begin IsDirective := True; Exit; End;
- If (U = 'REPT') or (U = 'ENDR') or (U = 'DCB') Then Begin IsDirective := True; Exit; End;
+ IsDirective := DirUpper(UpCaseStr(S));
 End;
 
 { ---------- Fonctions de lexage individuelles ---------- }
@@ -854,25 +1054,29 @@ Procedure LexIdent;
 { Lit un identifiant commencant par lettre ou '_' ou '.'
   Determine si c'est un registre, opcode, directive ou simple identifiant.
   Gere les suffixes de taille .B .W .L .S pour les opcodes/directives }
+Const
+  CS_IDENT : Set of Char = ['A'..'Z', 'a'..'z', '0'..'9', '_', '.'];
 Var
   RegNum: Integer;
   BaseIdent: String;
-  U: String;
+  St, I, L: LongInt;
 Begin
- cur_tok_str := '';
  { Un identifiant peut commencer par lettre, '_', ou '.' (etiquette locale) }
+ { demande 349 : le nom est copie d'un bloc (Copy) au lieu d'une
+   concatenation par caractere ; ensemble en constante typee }
+ St := src_col;
  While (src_col <= Length(src_line)) and
-       (src_line[src_col] in ['A'..'Z', 'a'..'z', '0'..'9', '_', '.']) do
- Begin
-  cur_tok_str := cur_tok_str + src_line[src_col];
+       (src_line[src_col] in CS_IDENT) do
   Inc(src_col);
- End;
- U := UpCaseStr(cur_tok_str);
- cur_tok_str := U;
+ cur_tok_str := Copy(src_line, St, src_col - St);
+ { en majuscules sur place (avant : copie par UpCaseStr) }
+ L := Length(cur_tok_str);
+ For I := 1 to L do
+  cur_tok_str[I] := UpCase(cur_tok_str[I]);
  cur_tok_size := 0;
 
  { Verifier d'abord si c'est un registre }
- If IsRegister(U, RegNum) Then
+ If IsRegister(cur_tok_str, RegNum) Then
  Begin
   cur_tok := TOK_REGISTER;
   cur_tok_val := RegNum;
@@ -880,21 +1084,21 @@ Begin
  End;
 
  { Extraire le suffixe de taille si present (.B .W .L .S) }
- BaseIdent := U;
- If (Length(U) > 2) and (U[Length(U) - 1] = '.') and
-    (U[Length(U)] in ['B', 'W', 'L', 'S']) Then
+ BaseIdent := cur_tok_str;
+ If (L > 2) and (cur_tok_str[L - 1] = '.') and
+    (cur_tok_str[L] in CS_SIZESUF) Then
  Begin
-  Case U[Length(U)] of
+  Case cur_tok_str[L] of
    'B': cur_tok_size := SIZE_BYTE;
    'W': cur_tok_size := SIZE_WORD;
    'L': cur_tok_size := SIZE_LONG;
    'S': cur_tok_size := SIZE_BYTE; { .S = short branch = .B }
   End;
-  BaseIdent := Copy(U, 1, Length(U) - 2);
+  BaseIdent := Copy(cur_tok_str, 1, L - 2);
  End;
 
- { Verifier si c'est un opcode }
- If IsOpcode(BaseIdent) Then
+ { Verifier si c'est un opcode (BaseIdent est deja en majuscules) }
+ If OpcUpper(BaseIdent) Then
  Begin
   cur_tok := TOK_OPCODE;
   cur_tok_str := BaseIdent;
@@ -902,7 +1106,7 @@ Begin
  End;
 
  { Verifier si c'est une directive }
- If IsDirective(BaseIdent) Then
+ If DirUpper(BaseIdent) Then
  Begin
   cur_tok := TOK_DIRECTIVE;
   cur_tok_str := BaseIdent;
@@ -938,7 +1142,7 @@ Begin
   Inc(src_col);
   S := '';
   While (src_col <= Length(src_line)) and
-        (UpCase(src_line[src_col]) in ['0'..'9', 'A'..'F']) do
+        (UpCase(src_line[src_col]) in CS_HEXDIG) do
   Begin
    S := S + src_line[src_col];
    Inc(src_col);
@@ -956,7 +1160,7 @@ Begin
   S := '';
   V := 0;
   While (src_col <= Length(src_line)) and
-        (src_line[src_col] in ['0'..'7']) do
+        (src_line[src_col] in CS_OCTDIG) do
   Begin
    S := S + src_line[src_col];
    V := V * 8 + Ord(src_line[src_col]) - Ord('0');
@@ -975,7 +1179,7 @@ Begin
   S := '';
   V := 0;
   While (src_col <= Length(src_line)) and
-        (src_line[src_col] in ['0', '1']) do
+        (src_line[src_col] in CS_BINDIG) do
   Begin
    S := S + src_line[src_col];
    V := V * 2 + Ord(src_line[src_col]) - Ord('0');
@@ -1000,7 +1204,7 @@ Begin
     Inc(src_col);
     S := '';
     While (src_col <= Length(src_line)) and
-          (UpCase(src_line[src_col]) in ['0'..'9', 'A'..'F']) do
+          (UpCase(src_line[src_col]) in CS_HEXDIG) do
     Begin
      S := S + src_line[src_col];
      Inc(src_col);
@@ -1017,7 +1221,7 @@ Begin
     S := '';
     V := 0;
     While (src_col <= Length(src_line)) and
-          (src_line[src_col] in ['0'..'7']) do
+          (src_line[src_col] in CS_OCTDIG) do
     Begin
      S := S + src_line[src_col];
      V := V * 8 + Ord(src_line[src_col]) - Ord('0');
@@ -1035,7 +1239,7 @@ Begin
     S := '';
     V := 0;
     While (src_col <= Length(src_line)) and
-          (src_line[src_col] in ['0', '1']) do
+          (src_line[src_col] in CS_BINDIG) do
     Begin
      S := S + src_line[src_col];
      V := V * 2 + Ord(src_line[src_col]) - Ord('0');
@@ -1049,7 +1253,7 @@ Begin
   { Suite de chiffres decimaux apres le 0 initial }
   V := 0;
   While (src_col <= Length(src_line)) and
-        (src_line[src_col] in ['0'..'9']) do
+        (src_line[src_col] in CS_DIGIT) do
   Begin
    cur_tok_str := cur_tok_str + src_line[src_col];
    V := V * 10 + Ord(src_line[src_col]) - Ord('0');
@@ -1062,7 +1266,7 @@ Begin
  { Nombre decimal pur }
  V := 0;
  While (src_col <= Length(src_line)) and
-       (src_line[src_col] in ['0'..'9']) do
+       (src_line[src_col] in CS_DIGIT) do
  Begin
   cur_tok_str := cur_tok_str + src_line[src_col];
   V := V * 10 + Ord(src_line[src_col]) - Ord('0');
@@ -1174,7 +1378,7 @@ Begin
  C := src_line[src_col];
 
  { Identifier ou mot-cle (lettre, '_', '.' pour etiquette locale) }
- If C in ['A'..'Z', 'a'..'z', '_'] Then
+ If C in CS_IDSTART Then
  Begin
   LexIdent;
   { Verifier si un ':' suit immediatement un identifiant => etiquette }
@@ -1189,7 +1393,7 @@ Begin
 
  { Etiquette locale commencant par '.' }
  If (C = '.') and (src_col + 1 <= Length(src_line)) and
-    (src_line[src_col + 1] in ['A'..'Z', 'a'..'z', '_']) Then
+    (src_line[src_col + 1] in CS_IDSTART) Then
  Begin
   LexIdent;
   If (cur_tok = TOK_IDENT) and (src_col <= Length(src_line)) and
@@ -1202,25 +1406,25 @@ Begin
  End;
 
  { Nombre : decimal, hex ($, 0x), octal (@, 0o), binaire (%, 0b) }
- If C in ['0'..'9'] Then
+ If C in CS_DIGIT Then
  Begin
   LexNumber;
   Exit;
  End;
  If (C = '$') and (src_col + 1 <= Length(src_line)) and
-    (UpCase(src_line[src_col + 1]) in ['0'..'9', 'A'..'F']) Then
+    (UpCase(src_line[src_col + 1]) in CS_HEXDIG) Then
  Begin
   LexNumber;
   Exit;
  End;
  If (C = '@') and (src_col + 1 <= Length(src_line)) and
-    (src_line[src_col + 1] in ['0'..'7']) Then
+    (src_line[src_col + 1] in CS_OCTDIG) Then
  Begin
   LexNumber;
   Exit;
  End;
  If (C = '%') and (src_col + 1 <= Length(src_line)) and
-    (src_line[src_col + 1] in ['0', '1']) Then
+    (src_line[src_col + 1] in CS_BINDIG) Then
  Begin
   LexNumber;
   Exit;
@@ -1413,6 +1617,8 @@ Begin
  If ErrorCount >= MAX_ERRORS Then
  Begin
   WriteLn('*** Trop d''erreurs (', MAX_ERRORS, '), assemblage interrompu.');
+  { lignes du listing en attente (demande 349 : ecriture par blocs) }
+  If list_opened Then OutFlush(list_file);
   Halt(1);
  End;
 End;
@@ -1431,6 +1637,7 @@ Procedure FatalError(Const Msg: String);
 { Erreur fatale : affiche et arrete immediatement (code retour 2) }
 Begin
  WriteLn('*** Erreur fatale: ', Msg);
+ If list_opened Then OutFlush(list_file);
  Halt(2);
 End;
 
@@ -1467,9 +1674,7 @@ Begin
   N := OutCandidate(FileName, I);
   If N <> '' Then
   Begin
-   Assign(list_file, N);
-   {$I-} Rewrite(list_file); {$I+}
-   If IOResult = 0 Then
+   If OutOpen(list_file, N) Then
    Begin
     If I > 0 Then
     Begin
@@ -1498,7 +1703,7 @@ Procedure ListClose;
 Begin
  If list_opened Then
  Begin
-  Close(list_file);
+  OutClose(list_file);
   list_opened := False;
  End;
 End;
@@ -1507,7 +1712,7 @@ Procedure ListFormFeed;
 { Saut de page dans le listing }
 Begin
  If Not list_opened Then Exit;
- WriteLn(list_file, #12); { form feed }
+ OutLn(list_file, #12); { form feed }
  Inc(list_page_num);
  list_line_num := 0;
 End;
@@ -1522,11 +1727,11 @@ Procedure ListPageHeader;
 { Affiche l'en-tete de page dans le listing }
 Begin
  If Not list_opened Then Exit;
- WriteLn(list_file, 'ASM68 - Assembleur Motorola 68000');
+ OutLn(list_file, 'ASM68 - Assembleur Motorola 68000');
  If list_title <> '' Then
-  WriteLn(list_file, list_title);
- WriteLn(list_file, PadRight('', 70), 'Page ', list_page_num);
- WriteLn(list_file);
+  OutLn(list_file, list_title);
+ OutLn(list_file, PadRight('', 70) + 'Page ' + IntToStr(list_page_num));
+ OutLn(list_file, '');
  list_line_num := 4;
 End;
 
@@ -1572,7 +1777,7 @@ Begin
  End;
 
  Line := Line + HexPart + ' ' + Source;
- WriteLn(list_file, Line);
+ OutLn(list_file, Line);
  Inc(list_line_num);
 
  { Si plus de MAX_LIST_BYTES octets, lignes de continuation }
@@ -1590,7 +1795,7 @@ Begin
    If (I - 1) mod MAX_LIST_BYTES = 0 Then Break;
   End;
   Line := Line + HexPart;
-  WriteLn(list_file, Line);
+  OutLn(list_file, Line);
   Inc(list_line_num);
  End;
 End;
@@ -1604,49 +1809,71 @@ Procedure ListSymbolTable;
 { Affiche la table des symboles triee dans le listing.
   Tri par insertion simple sur les noms. }
 Var
-  SortIdx : Array[1..MAX_SYM] of Integer;
-  I, J, Tmp : Integer;
+  SortIdx, Tmp : Array[1..MAX_SYM] of Integer;
+  I, J, K, W, Lo, Mi, Hi : LongInt;
 Begin
  If Not list_opened Then Exit;
  If Not Opts.IncludeSymTable Then Exit;
  If SymCount = 0 Then Exit;
  ListPage;
- WriteLn(list_file, '--- Table des symboles ---');
- WriteLn(list_file);
- WriteLn(list_file, PadRight('Symbole', 24), PadRight('Valeur', 12),
-         PadRight('Type', 10), 'Section');
- WriteLn(list_file, PadRight('-------', 24), PadRight('------', 12),
-         PadRight('----', 10), '-------');
+ OutLn(list_file, '--- Table des symboles ---');
+ OutLn(list_file, '');
+ OutLn(list_file, PadRight('Symbole', 24) + PadRight('Valeur', 12) +
+         PadRight('Type', 10) + 'Section');
+ OutLn(list_file, PadRight('-------', 24) + PadRight('------', 12) +
+         PadRight('----', 10) + '-------');
  { Initialiser les index de tri }
  For I := 1 to SymCount do
   SortIdx[I] := I;
- { Tri par insertion sur le nom }
- For I := 2 to SymCount do
+ { Tri sur le nom. Demande 349 : tri par fusion (de bas en haut) au
+   lieu du tri par insertion (n*n/4 comparaisons de chaines) ; tous deux
+   sont stables (a nom egal, l'ordre de la table est garde) : meme ordre }
+ W := 1;
+ While W < SymCount do
  Begin
-  Tmp := SortIdx[I];
-  J := I - 1;
-  While (J >= 1) and (SymTable[SortIdx[J]].Name > SymTable[Tmp].Name) do
+  Lo := 1;
+  While Lo + W <= SymCount do
   Begin
-   SortIdx[J + 1] := SortIdx[J];
-   Dec(J);
+   Mi := Lo + W;
+   Hi := Lo + 2 * W;
+   If Hi > SymCount + 1 Then Hi := SymCount + 1;
+   I := Lo; J := Mi; K := Lo;
+   While (I < Mi) and (J < Hi) do
+   Begin
+    If SymTable[SortIdx[I]].Name > SymTable[SortIdx[J]].Name Then
+    Begin
+     Tmp[K] := SortIdx[J];
+     Inc(J);
+    End
+    Else
+    Begin
+     Tmp[K] := SortIdx[I];
+     Inc(I);
+    End;
+    Inc(K);
+   End;
+   While I < Mi do Begin Tmp[K] := SortIdx[I]; Inc(I); Inc(K); End;
+   While J < Hi do Begin Tmp[K] := SortIdx[J]; Inc(J); Inc(K); End;
+   For K := Lo to Hi - 1 do SortIdx[K] := Tmp[K];
+   Lo := Hi;
   End;
-  SortIdx[J + 1] := Tmp;
+  W := W * 2;
  End;
  { Afficher les symboles tries }
  For I := 1 to SymCount do
  Begin
   If list_line_num >= LIST_PAGE_SIZE Then
    ListPage;
-  WriteLn(list_file,
-          PadRight(SymTable[SortIdx[I]].Name, 24),
-          PadRight(IntToHex(SymTable[SortIdx[I]].Value, 8), 12),
-          PadRight(SymTypeName(SymTable[SortIdx[I]].SymType), 10),
+  OutLn(list_file,
+          PadRight(SymTable[SortIdx[I]].Name, 24) +
+          PadRight(IntToHex(SymTable[SortIdx[I]].Value, 8), 12) +
+          PadRight(SymTypeName(SymTable[SortIdx[I]].SymType), 10) +
           SymSectionName(SymTable[SortIdx[I]].Section));
   Inc(list_line_num);
  End;
- WriteLn(list_file);
- WriteLn(list_file, SymCount, ' symbole(s).');
- WriteLn(list_file);
+ OutLn(list_file, '');
+ OutLn(list_file, IntToStr(SymCount) + ' symbole(s).');
+ OutLn(list_file, '');
 End;
 
 { ---------- Bilan de compilation ---------- }
@@ -1725,21 +1952,25 @@ Function FindSym(Const Name: String): Integer;
   par la derniere etiquette globale pour limiter la portee.
   Retourne l'index (1..SymCount) ou 0 si non trouve. }
 Var
-  I: Integer;
+  I: LongInt;
   UName: String;
 Begin
  UName := UpCaseStr(Name);
  { Prefixer les etiquettes locales (.xxx) avec la derniere etiquette globale }
  If (Length(UName) > 0) and ((UName[1] = '.') or (UName[1] = '@')) Then
   UName := last_global_sym + UName;
- { Recherche en ordre inverse pour trouver la def la plus recente (SET) }
- For I := SymCount DownTo 1 do
+ { Recherche en ordre inverse pour trouver la def la plus recente (SET) ;
+   demande 349 : par l'index de hachage, dont les chaines vont du plus
+   recent au plus ancien symbole (meme resultat) }
+ I := SymHead[NameHash(UName) and (SYM_HASH - 1)];
+ While I > 0 do
  Begin
   If SymTable[I].Name = UName Then
   Begin
    FindSym := I;
    Exit;
   End;
+  I := SymNext[I];
  End;
  FindSym := 0;
 End;
@@ -1754,6 +1985,7 @@ Function AddSym(Const Name: String; Value: LongInt; Section, SymType: Integer;
 Var
   Idx: Integer;
   UName: String;
+  H: LongInt;
 Begin
  UName := UpCaseStr(Name);
  { Prefixer les etiquettes locales (.xxx) avec la derniere etiquette globale }
@@ -1818,6 +2050,10 @@ Begin
  SymTable[SymCount].Referenced := False;
  SymTable[SymCount].Pass1Value := Value;
  SymTable[SymCount].LineNum    := LineNum;
+ { index de hachage (nom tel que range, tronque a 64 caracteres) }
+ H := NameHash(SymTable[SymCount].Name) and (SYM_HASH - 1);
+ SymNext[SymCount] := SymHead[H];
+ SymHead[H] := SymCount;
 
  { portage OS2-Zero : la derniere etiquette globale (portee des
    etiquettes locales) est memorisee par ProcessLabel, aux deux passes ;
@@ -1865,6 +2101,7 @@ Var
   I: Integer;
 Begin
  SymCount := 0;
+ FillChar(SymHead, SizeOf(SymHead), 0);
  last_global_sym := '';
  { Ajouter les symboles predefinis de la ligne de commande (-d) }
  For I := 1 to Opts.DefSymCount do
@@ -2034,7 +2271,7 @@ Var
   Left, Right: LongInt;
 Begin
  Left := EvalUnary;
- While cur_tok in [TOK_STAR, TOK_SLASH, TOK_PERCENT] do
+ While cur_tok in TS_MULDIV do
  Begin
   Case cur_tok of
    TOK_STAR:
@@ -2076,7 +2313,7 @@ Function EvalAddSub: LongInt;
 Var Left: LongInt;
 Begin
  Left := EvalMulDiv;
- While cur_tok in [TOK_PLUS, TOK_MINUS] do
+ While cur_tok in TS_ADDSUB do
  Begin
   If cur_tok = TOK_PLUS Then
   Begin
@@ -2099,7 +2336,7 @@ Var
   Shift: LongInt;
 Begin
  Left := EvalAddSub;
- While cur_tok in [TOK_LSHIFT, TOK_RSHIFT] do
+ While cur_tok in TS_SHIFT do
  Begin
   If cur_tok = TOK_LSHIFT Then
   Begin
@@ -2220,9 +2457,9 @@ End;
   ParseRegList analyse D0-D3/A0-A2 pour MOVEM. }
 
 { Forward declarations pour le generateur de code (TODO 07) }
-Procedure Emit8(B: Byte); Forward;
-Procedure Emit16(W: Word); Forward;
-Procedure Emit32(L: LongInt); Forward;
+Procedure Emit8(B: Byte); Register; Forward;
+Procedure Emit16(W: Word); Register; Forward;
+Procedure Emit32(L: LongInt); Register; Forward;
 
 { Forward declarations pour le parseur de ligne (TODO 19) }
 Function DecomposeLine(Const Line: String; Var Info: TLineInfo): Boolean; Forward;
@@ -2904,7 +3141,7 @@ Var
  Begin
   ParseOneReg := REG_NONE;
   Name := '';
-  While (Pos <= Len) and (U[Pos] in ['A'..'Z', '0'..'9']) do
+  While (Pos <= Len) and (U[Pos] in CS_UPALNUM) do
   Begin
    Name := Name + U[Pos];
    Inc(Pos);
@@ -2973,7 +3210,7 @@ Begin
   End;
 
   { Sauter '/' ou ',' separateur }
-  If (I <= Len) and (U[I] in ['/', ',']) Then
+  If (I <= Len) and (U[I] in CS_SLASHCOMMA) Then
    Inc(I);
  End;
 
@@ -3112,7 +3349,7 @@ End;
 
 { ---------- Emission de code (big-endian, Motorola byte order) ---------- }
 
-Procedure Emit8(B: Byte);
+Procedure Emit8(B: Byte); Register;
 { Emettre un octet dans la section courante.
   En passe 1 (emit_code=False), avance CurAddr sans ecrire le buffer. }
 Begin
@@ -3134,14 +3371,14 @@ Begin
   Sections[CurSection].Size := Sections[CurSection].CurAddr;
 End;
 
-Procedure Emit16(W: Word);
+Procedure Emit16(W: Word); Register;
 { Emettre un mot 16 bits en big-endian (octet de poids fort d'abord) }
 Begin
  Emit8(Byte(W shr 8));  { poids fort }
  Emit8(Byte(W and $FF)); { poids faible }
 End;
 
-Procedure Emit32(L: LongInt);
+Procedure Emit32(L: LongInt); Register;
 { Emettre un long mot 32 bits en big-endian }
 Begin
  Emit16(Word(L shr 16));   { mot de poids fort }
@@ -3188,7 +3425,7 @@ End;
 
 { ---------- Patch : ecrire dans le buffer a une position donnee ---------- }
 
-Procedure Patch8(SecIdx: Integer; Offset: LongInt; B: Byte);
+Procedure Patch8(SecIdx: Integer; Offset: LongInt; B: Byte); Register;
 { Ecrit un octet a une position donnee dans le buffer d'une section }
 Begin
  If (SecIdx >= 1) and (SecIdx <= SectionCount) and
@@ -3196,14 +3433,14 @@ Begin
   Sections[SecIdx].Buf^[Offset] := B;
 End;
 
-Procedure Patch16(SecIdx: Integer; Offset: LongInt; W: Word);
+Procedure Patch16(SecIdx: Integer; Offset: LongInt; W: Word); Register;
 { Ecrit un mot 16 bits big-endian a une position donnee }
 Begin
  Patch8(SecIdx, Offset,     Byte(W shr 8));
  Patch8(SecIdx, Offset + 1, Byte(W and $FF));
 End;
 
-Procedure Patch32(SecIdx: Integer; Offset: LongInt; L: LongInt);
+Procedure Patch32(SecIdx: Integer; Offset: LongInt; L: LongInt); Register;
 { Ecrit un long mot 32 bits big-endian a une position donnee }
 Begin
  Patch16(SecIdx, Offset,     Word(L shr 16));
@@ -3931,7 +4168,7 @@ Begin
   UDir := UpCaseStr(UDir);
   If (UDir = 'ENDM') or
      ((Length(UDir) > 4) and (Copy(UDir, 1, 4) = 'ENDM') and
-      (UDir[5] in [' ', #9, ';'])) Then
+      (UDir[5] in CS_BLANKSEMI)) Then
   Begin
    { ENDM trouve : charger la ligne suivante pour le lexeur }
    If SrcGetLine Then
@@ -3975,6 +4212,7 @@ Var
   UniqueStr: String;
   P: Integer;
   ParamRef: String;
+  UParam: String;
   ExpLines: Array[1..MAX_MACRO_LINES] of String;
   ExpCount: Integer;
   SaveLine: String;
@@ -4057,21 +4295,21 @@ Begin
      Inc(J);
     End
     { \nom = parametre nomme }
-    Else If (Line_[J] in ['A'..'Z', 'a'..'z', '_']) Then
+    Else If (Line_[J] in CS_IDSTART) Then
     Begin
-     ParamRef := '';
+     { demande 349 : nom copie d'un bloc, mis en majuscules une fois }
+     K := J;
      While (J <= Length(Line_)) and
-           (Line_[J] in ['A'..'Z', 'a'..'z', '0'..'9', '_']) do
-     Begin
-      ParamRef := ParamRef + Line_[J];
+           (Line_[J] in CS_IDCHAR) do
       Inc(J);
-     End;
+     ParamRef := Copy(Line_, K, J - K);
+     UParam := UpCaseStr(ParamRef);
      { Separateur point optionnel (\param.suffix) }
      If (J <= Length(Line_)) and (Line_[J] = '.') Then Inc(J);
      { Chercher le parametre nomme }
      P := 0;
      For K := 1 to M^.ParamCount do
-      If UpCaseStr(ParamRef) = M^.ParamNames[K] Then
+      If UParam = M^.ParamNames[K] Then
       Begin P := K; Break; End;
      If (P > 0) and (P <= MAX_MACRO_PARAMS) Then
       Result_ := Result_ + Args[P]
@@ -4086,8 +4324,11 @@ Begin
    End
    Else
    Begin
-    Result_ := Result_ + Line_[J];
-    Inc(J);
+    { texte ordinaire : copie jusqu'au prochain '\' d'un seul bloc }
+    K := J;
+    While (J <= Length(Line_)) and (Line_[J] <> '\') do Inc(J);
+    If J = K Then Inc(J); { '\' en fin de ligne }
+    Result_ := Result_ + Copy(Line_, K, J - K);
    End;
   End;
 
@@ -4179,7 +4420,7 @@ Begin
   UDir := UpCaseStr(UDir);
   If (UDir = 'ENDR') or
      ((Length(UDir) > 4) and (Copy(UDir, 1, 4) = 'ENDR') and
-      (UDir[5] in [' ', #9, ';'])) Then
+      (UDir[5] in CS_BLANKSEMI)) Then
    Break;
 
   If LineCount_ < MAX_MACRO_LINES Then
@@ -4235,7 +4476,7 @@ Begin
   CondAssembling := cond_stack[cond_depth].assembling;
 End;
 
-Procedure CondPush(Assembling_: Boolean);
+Procedure CondPush(Assembling_: Boolean); Register;
 { Empiler un nouveau niveau conditionnel }
 Begin
  If cond_depth >= MAX_COND_DEPTH Then
@@ -5158,7 +5399,7 @@ End;
 { MULS, MULU, DIVS, DIVU, NEG, NEGX, CLR, EXT,                              }
 { CMP, CMPA, CMPI, CMPM, TST, TAS                                            }
 
-Function EncodeSizeBits(S: Integer): Integer;
+Function EncodeSizeBits(S: Integer): Integer; Register;
 { Encode la taille en 2 bits pour les instructions ADD/SUB/CMP/etc. :
   00 = byte, 01 = word, 10 = long }
 Begin
@@ -7408,7 +7649,7 @@ End;
 { TODO 17 - Encodage binaire des instructions (passe 2)                        }
 { ============================================================================ }
 
-Function EncodeMoveSizeBits(S: Integer): Integer;
+Function EncodeMoveSizeBits(S: Integer): Integer; Register;
 { Encodage taille MOVE : 01=byte, 11=word, 10=long (different du standard!) }
 Begin
  Case S of
@@ -7420,7 +7661,7 @@ Begin
  End;
 End;
 
-Function EncodeMOVE(SzBits, SrcEA, DstEA: Integer): Word;
+Function EncodeMOVE(SzBits, SrcEA, DstEA: Integer): Word; Register;
 { MOVE : 00ss_ddd_mmm_MMM_rrr - destination mode/reg inverses }
 Var
  DstMd, DstRg: Integer;
@@ -7438,7 +7679,7 @@ Begin
                 or Word(EA and $3F);
 End;
 
-Function EncodeImmediate(BaseOp: Word; SzBits, EA: Integer): Word;
+Function EncodeImmediate(BaseOp: Word; SzBits, EA: Integer): Word; Register;
 { Immediate : BaseOp | ss_MMMRRR (ADDI $0600, SUBI $0400, CMPI $0C00, etc.) }
 Begin
  EncodeImmediate := BaseOp or Word(SzBits shl 6) or Word(EA and $3F);
@@ -7452,31 +7693,31 @@ Begin
                 or Word(TypeBits shl 3) or Word(Reg and 7);
 End;
 
-Function EncodeShiftMem(MemBase: Word; EA: Integer): Word;
+Function EncodeShiftMem(MemBase: Word; EA: Integer): Word; Register;
 { Shift memoire : MemBase | MMMRRR }
 Begin
  EncodeShiftMem := MemBase or Word(EA and $3F);
 End;
 
-Function EncodeBranch(CC, Disp8: Integer): Word;
+Function EncodeBranch(CC, Disp8: Integer): Word; Register;
 { Branch : $6000 | cccc_dddddddd }
 Begin
  EncodeBranch := Word($6000) or Word(CC shl 8) or Word(Disp8 and $FF);
 End;
 
-Function EncodeBitDyn(DynBase: Word; Dn, EA: Integer): Word;
+Function EncodeBitDyn(DynBase: Word; Dn, EA: Integer): Word; Register;
 { Bit dynamique : DynBase | rrr_MMMRRR }
 Begin
  EncodeBitDyn := DynBase or Word(Dn shl 9) or Word(EA and $3F);
 End;
 
-Function EncodeBitStat(StatBase: Word; EA: Integer): Word;
+Function EncodeBitStat(StatBase: Word; EA: Integer): Word; Register;
 { Bit statique : StatBase | MMMRRR }
 Begin
  EncodeBitStat := StatBase or Word(EA and $3F);
 End;
 
-Function EncodeOneEA(BaseOp: Word; SzBits, EA: Integer): Word;
+Function EncodeOneEA(BaseOp: Word; SzBits, EA: Integer): Word; Register;
 { Unaire : BaseOp | ss_MMMRRR (NEG, NEGX, CLR, NOT, TST) }
 Begin
  EncodeOneEA := BaseOp or Word(SzBits shl 6) or Word(EA and $3F);
@@ -7565,136 +7806,136 @@ Begin
  If pass_num = 2 Then
   Inc(InstrCount); { TODO 19 : compter les instructions (passe 2 seulement) }
  { --- Instructions de transfert (TODO 11) --- }
- If OpName = 'MOVE' Then InstrMOVE(OpSize)
- Else If OpName = 'MOVEA' Then InstrMOVEA(OpSize)
- Else If OpName = 'MOVEQ' Then InstrMOVEQ
- Else If OpName = 'MOVEM' Then InstrMOVEM(OpSize)
- Else If OpName = 'MOVEP' Then InstrMOVEP(OpSize)
- Else If OpName = 'LEA' Then InstrLEA
- Else If OpName = 'PEA' Then InstrPEA
- Else If OpName = 'EXG' Then InstrEXG
- Else If OpName = 'SWAP' Then InstrSWAP
- Else If OpName = 'LINK' Then InstrLINK
- Else If OpName = 'UNLK' Then InstrUNLK
- { --- Instructions arithmetiques (TODO 12) --- }
- Else If OpName = 'ADD' Then InstrADD(OpSize)
- Else If OpName = 'ADDA' Then InstrADDA(OpSize)
- Else If OpName = 'ADDQ' Then InstrADDQ(OpSize)
- Else If OpName = 'ADDI' Then InstrADDI(OpSize)
- Else If OpName = 'ADDX' Then InstrADDX(OpSize)
- Else If OpName = 'SUB' Then InstrSUB(OpSize)
- Else If OpName = 'SUBA' Then InstrSUBA(OpSize)
- Else If OpName = 'SUBQ' Then InstrSUBQ(OpSize)
- Else If OpName = 'SUBI' Then InstrSUBI(OpSize)
- Else If OpName = 'SUBX' Then InstrSUBX(OpSize)
- Else If OpName = 'MULS' Then InstrMULS(OpSize)
- Else If OpName = 'MULU' Then InstrMULU(OpSize)
- Else If OpName = 'DIVS' Then InstrDIVS(OpSize)
- Else If OpName = 'DIVU' Then InstrDIVU(OpSize)
- Else If OpName = 'NEG' Then InstrNEG(OpSize)
- Else If OpName = 'NEGX' Then InstrNEGX(OpSize)
- Else If OpName = 'CLR' Then InstrCLR(OpSize)
- Else If OpName = 'EXT' Then InstrEXT(OpSize)
- Else If OpName = 'CMP' Then InstrCMP(OpSize)
- Else If OpName = 'CMPA' Then InstrCMPA(OpSize)
- Else If OpName = 'CMPI' Then InstrCMPI(OpSize)
- Else If OpName = 'CMPM' Then InstrCMPM(OpSize)
- Else If OpName = 'TST' Then InstrTST(OpSize)
- Else If OpName = 'TAS' Then InstrTAS
- { --- Instructions logiques et bit (TODO 13) --- }
- Else If OpName = 'AND' Then InstrAND(OpSize)
- Else If OpName = 'ANDI' Then InstrANDI(OpSize)
- Else If OpName = 'OR' Then InstrOR(OpSize)
- Else If OpName = 'ORI' Then InstrORI(OpSize)
- Else If OpName = 'EOR' Then InstrEOR(OpSize)
- Else If OpName = 'EORI' Then InstrEORI(OpSize)
- Else If OpName = 'NOT' Then InstrNOT(OpSize)
- Else If OpName = 'BTST' Then InstrBTST
- Else If OpName = 'BSET' Then InstrBSET
- Else If OpName = 'BCLR' Then InstrBCLR
- Else If OpName = 'BCHG' Then InstrBCHG
- { --- Instructions de decalage et rotation (TODO 14) --- }
- Else If OpName = 'ASL' Then InstrASL(OpSize)
- Else If OpName = 'ASR' Then InstrASR(OpSize)
- Else If OpName = 'LSL' Then InstrLSL(OpSize)
- Else If OpName = 'LSR' Then InstrLSR(OpSize)
- Else If OpName = 'ROL' Then InstrROL(OpSize)
- Else If OpName = 'ROR' Then InstrROR(OpSize)
- Else If OpName = 'ROXL' Then InstrROXL(OpSize)
- Else If OpName = 'ROXR' Then InstrROXR(OpSize)
- { --- Instructions de branchement et controle de flux (TODO 15) --- }
- Else If OpName = 'BRA' Then InstrBcc('BRA', OpSize)
- Else If OpName = 'BSR' Then InstrBcc('BSR', OpSize)
- Else If OpName = 'BEQ' Then InstrBcc('BEQ', OpSize)
- Else If OpName = 'BNE' Then InstrBcc('BNE', OpSize)
- Else If OpName = 'BCC' Then InstrBcc('BCC', OpSize)
- Else If OpName = 'BCS' Then InstrBcc('BCS', OpSize)
- Else If OpName = 'BHS' Then InstrBcc('BHS', OpSize)
- Else If OpName = 'BLO' Then InstrBcc('BLO', OpSize)
- Else If OpName = 'BMI' Then InstrBcc('BMI', OpSize)
- Else If OpName = 'BPL' Then InstrBcc('BPL', OpSize)
- Else If OpName = 'BVS' Then InstrBcc('BVS', OpSize)
- Else If OpName = 'BVC' Then InstrBcc('BVC', OpSize)
- Else If OpName = 'BHI' Then InstrBcc('BHI', OpSize)
- Else If OpName = 'BLS' Then InstrBcc('BLS', OpSize)
- Else If OpName = 'BGE' Then InstrBcc('BGE', OpSize)
- Else If OpName = 'BLT' Then InstrBcc('BLT', OpSize)
- Else If OpName = 'BGT' Then InstrBcc('BGT', OpSize)
- Else If OpName = 'BLE' Then InstrBcc('BLE', OpSize)
- Else If OpName = 'DBRA' Then InstrDBcc('DBRA')
- Else If OpName = 'DBF'  Then InstrDBcc('DBF')
- Else If OpName = 'DBT'  Then InstrDBcc('DBT')
- Else If OpName = 'DBCC' Then InstrDBcc('DBCC')
- Else If OpName = 'DBCS' Then InstrDBcc('DBCS')
- Else If OpName = 'DBEQ' Then InstrDBcc('DBEQ')
- Else If OpName = 'DBNE' Then InstrDBcc('DBNE')
- Else If OpName = 'DBMI' Then InstrDBcc('DBMI')
- Else If OpName = 'DBPL' Then InstrDBcc('DBPL')
- Else If OpName = 'DBVS' Then InstrDBcc('DBVS')
- Else If OpName = 'DBVC' Then InstrDBcc('DBVC')
- Else If OpName = 'DBHI' Then InstrDBcc('DBHI')
- Else If OpName = 'DBLS' Then InstrDBcc('DBLS')
- Else If OpName = 'DBGE' Then InstrDBcc('DBGE')
- Else If OpName = 'DBLT' Then InstrDBcc('DBLT')
- Else If OpName = 'DBGT' Then InstrDBcc('DBGT')
- Else If OpName = 'DBLE' Then InstrDBcc('DBLE')
- Else If OpName = 'ST'  Then InstrScc('ST')
- Else If OpName = 'SF'  Then InstrScc('SF')
- Else If OpName = 'SEQ' Then InstrScc('SEQ')
- Else If OpName = 'SNE' Then InstrScc('SNE')
- Else If OpName = 'SCC' Then InstrScc('SCC')
- Else If OpName = 'SCS' Then InstrScc('SCS')
- Else If OpName = 'SHI' Then InstrScc('SHI')
- Else If OpName = 'SLS' Then InstrScc('SLS')
- Else If OpName = 'SMI' Then InstrScc('SMI')
- Else If OpName = 'SPL' Then InstrScc('SPL')
- Else If OpName = 'SVS' Then InstrScc('SVS')
- Else If OpName = 'SVC' Then InstrScc('SVC')
- Else If OpName = 'SGE' Then InstrScc('SGE')
- Else If OpName = 'SLT' Then InstrScc('SLT')
- Else If OpName = 'SGT' Then InstrScc('SGT')
- Else If OpName = 'SLE' Then InstrScc('SLE')
- Else If OpName = 'JMP' Then InstrJMP
- Else If OpName = 'JSR' Then InstrJSR
- Else If OpName = 'RTS' Then InstrRTS
- Else If OpName = 'RTE' Then InstrRTE
- Else If OpName = 'RTR' Then InstrRTR
- Else If OpName = 'NOP' Then InstrNOP
- { --- Instructions BCD et operations speciales (TODO 16) --- }
- Else If OpName = 'ABCD' Then InstrABCD
- Else If OpName = 'SBCD' Then InstrSBCD
- Else If OpName = 'NBCD' Then InstrNBCD
- Else If OpName = 'CHK' Then InstrCHK(OpSize)
- Else If OpName = 'TRAP' Then InstrTRAP
- Else If OpName = 'TRAPV' Then InstrTRAPV
- Else If OpName = 'STOP' Then InstrSTOP
- Else If OpName = 'RESET' Then InstrRESET
- Else If OpName = 'ILLEGAL' Then InstrILLEGAL
+ { demande 349 : numero du mnemonique (index de hachage) puis Case, au
+   lieu de 120 comparaisons de chaines ; meme ordre que la liste
+   d'origine, conservee dans OPC_TXT }
+ Case OpcIndex(OpName) of
+  1: InstrMOVE(OpSize); { MOVE }
+  2: InstrMOVEA(OpSize); { MOVEA }
+  3: InstrMOVEQ; { MOVEQ }
+  4: InstrMOVEM(OpSize); { MOVEM }
+  5: InstrMOVEP(OpSize); { MOVEP }
+  6: InstrLEA; { LEA }
+  7: InstrPEA; { PEA }
+  8: InstrEXG; { EXG }
+  9: InstrSWAP; { SWAP }
+  10: InstrLINK; { LINK }
+  11: InstrUNLK; { UNLK }
+  12: InstrADD(OpSize); { ADD }
+  13: InstrADDA(OpSize); { ADDA }
+  14: InstrADDQ(OpSize); { ADDQ }
+  15: InstrADDI(OpSize); { ADDI }
+  16: InstrADDX(OpSize); { ADDX }
+  17: InstrSUB(OpSize); { SUB }
+  18: InstrSUBA(OpSize); { SUBA }
+  19: InstrSUBQ(OpSize); { SUBQ }
+  20: InstrSUBI(OpSize); { SUBI }
+  21: InstrSUBX(OpSize); { SUBX }
+  22: InstrMULS(OpSize); { MULS }
+  23: InstrMULU(OpSize); { MULU }
+  24: InstrDIVS(OpSize); { DIVS }
+  25: InstrDIVU(OpSize); { DIVU }
+  26: InstrNEG(OpSize); { NEG }
+  27: InstrNEGX(OpSize); { NEGX }
+  28: InstrCLR(OpSize); { CLR }
+  29: InstrEXT(OpSize); { EXT }
+  30: InstrCMP(OpSize); { CMP }
+  31: InstrCMPA(OpSize); { CMPA }
+  32: InstrCMPI(OpSize); { CMPI }
+  33: InstrCMPM(OpSize); { CMPM }
+  34: InstrTST(OpSize); { TST }
+  35: InstrTAS; { TAS }
+  36: InstrAND(OpSize); { AND }
+  37: InstrANDI(OpSize); { ANDI }
+  38: InstrOR(OpSize); { OR }
+  39: InstrORI(OpSize); { ORI }
+  40: InstrEOR(OpSize); { EOR }
+  41: InstrEORI(OpSize); { EORI }
+  42: InstrNOT(OpSize); { NOT }
+  43: InstrBTST; { BTST }
+  44: InstrBSET; { BSET }
+  45: InstrBCLR; { BCLR }
+  46: InstrBCHG; { BCHG }
+  47: InstrASL(OpSize); { ASL }
+  48: InstrASR(OpSize); { ASR }
+  49: InstrLSL(OpSize); { LSL }
+  50: InstrLSR(OpSize); { LSR }
+  51: InstrROL(OpSize); { ROL }
+  52: InstrROR(OpSize); { ROR }
+  53: InstrROXL(OpSize); { ROXL }
+  54: InstrROXR(OpSize); { ROXR }
+  55: InstrBcc('BRA', OpSize); { BRA }
+  56: InstrBcc('BSR', OpSize); { BSR }
+  57: InstrBcc('BEQ', OpSize); { BEQ }
+  58: InstrBcc('BNE', OpSize); { BNE }
+  59: InstrBcc('BCC', OpSize); { BCC }
+  60: InstrBcc('BCS', OpSize); { BCS }
+  61: InstrBcc('BHS', OpSize); { BHS }
+  62: InstrBcc('BLO', OpSize); { BLO }
+  63: InstrBcc('BMI', OpSize); { BMI }
+  64: InstrBcc('BPL', OpSize); { BPL }
+  65: InstrBcc('BVS', OpSize); { BVS }
+  66: InstrBcc('BVC', OpSize); { BVC }
+  67: InstrBcc('BHI', OpSize); { BHI }
+  68: InstrBcc('BLS', OpSize); { BLS }
+  69: InstrBcc('BGE', OpSize); { BGE }
+  70: InstrBcc('BLT', OpSize); { BLT }
+  71: InstrBcc('BGT', OpSize); { BGT }
+  72: InstrBcc('BLE', OpSize); { BLE }
+  73: InstrDBcc('DBRA'); { DBRA }
+  74: InstrDBcc('DBF'); { DBF }
+  75: InstrDBcc('DBT'); { DBT }
+  76: InstrDBcc('DBCC'); { DBCC }
+  77: InstrDBcc('DBCS'); { DBCS }
+  78: InstrDBcc('DBEQ'); { DBEQ }
+  79: InstrDBcc('DBNE'); { DBNE }
+  80: InstrDBcc('DBMI'); { DBMI }
+  81: InstrDBcc('DBPL'); { DBPL }
+  82: InstrDBcc('DBVS'); { DBVS }
+  83: InstrDBcc('DBVC'); { DBVC }
+  84: InstrDBcc('DBHI'); { DBHI }
+  85: InstrDBcc('DBLS'); { DBLS }
+  86: InstrDBcc('DBGE'); { DBGE }
+  87: InstrDBcc('DBLT'); { DBLT }
+  88: InstrDBcc('DBGT'); { DBGT }
+  89: InstrDBcc('DBLE'); { DBLE }
+  90: InstrScc('ST'); { ST }
+  91: InstrScc('SF'); { SF }
+  92: InstrScc('SEQ'); { SEQ }
+  93: InstrScc('SNE'); { SNE }
+  94: InstrScc('SCC'); { SCC }
+  95: InstrScc('SCS'); { SCS }
+  96: InstrScc('SHI'); { SHI }
+  97: InstrScc('SLS'); { SLS }
+  98: InstrScc('SMI'); { SMI }
+  99: InstrScc('SPL'); { SPL }
+  100: InstrScc('SVS'); { SVS }
+  101: InstrScc('SVC'); { SVC }
+  102: InstrScc('SGE'); { SGE }
+  103: InstrScc('SLT'); { SLT }
+  104: InstrScc('SGT'); { SGT }
+  105: InstrScc('SLE'); { SLE }
+  106: InstrJMP; { JMP }
+  107: InstrJSR; { JSR }
+  108: InstrRTS; { RTS }
+  109: InstrRTE; { RTE }
+  110: InstrRTR; { RTR }
+  111: InstrNOP; { NOP }
+  112: InstrABCD; { ABCD }
+  113: InstrSBCD; { SBCD }
+  114: InstrNBCD; { NBCD }
+  115: InstrCHK(OpSize); { CHK }
+  116: InstrTRAP; { TRAP }
+  117: InstrTRAPV; { TRAPV }
+  118: InstrSTOP; { STOP }
+  119: InstrRESET; { RESET }
+  120: InstrILLEGAL; { ILLEGAL }
  Else
  Begin
   Warning(cur_tok_line, cur_tok_col,
           'instruction non encore implementee: ' + OpName);
   SkipToEOL;
+ End;
  End;
 End;
 
@@ -7921,7 +8162,7 @@ Begin
    If (pass_num = 2) and list_opened and list_enabled Then
     For DirSize := DirSize downto 1 do
     Begin
-     WriteLn(list_file);
+     OutLn(list_file, '');
      Inc(list_line_num);
     End;
    If pass_num = 2 Then Inc(ListingDirCount);
@@ -7995,7 +8236,10 @@ Begin
      Else If DirSize = 1 Then
       Warning(cur_tok_line, cur_tok_col, 'INFORM: ' + cur_tok_str)
      Else If (pass_num = 2) and list_opened Then
-      WriteLn(list_file, '*** INFORM: ', cur_tok_str);
+      Begin
+       OutStr(list_file, '*** INFORM: ');
+       OutLn(list_file, cur_tok_str);
+      End;
      NextToken;
     End;
    End;
@@ -8460,17 +8704,17 @@ Begin
  End;
 
  { Supprimer les espaces de fin }
- While (Len > 0) and (Line[Len] in [' ', #9]) do Dec(Len);
+ While (Len > 0) and (Line[Len] in CS_BLANK) do Dec(Len);
  If Len = 0 Then Exit;
 
  I := 1;
 
  { --- Extraire l'etiquette --- }
  { Si la ligne commence en colonne 1 (pas espace/tab), c'est une etiquette }
- If Not (Line[1] in [' ', #9]) Then
+ If Not (Line[1] in CS_BLANK) Then
  Begin
   Tok := '';
-  While (I <= Len) and Not (Line[I] in [' ', #9, ':']) do
+  While (I <= Len) and Not (Line[I] in CS_BLANKCOLON) do
   Begin
    Tok := Tok + Line[I];
    Inc(I);
@@ -8483,7 +8727,7 @@ Begin
  End;
 
  { Sauter les espaces apres l'etiquette }
- While (I <= Len) and (Line[I] in [' ', #9]) do Inc(I);
+ While (I <= Len) and (Line[I] in CS_BLANK) do Inc(I);
  If I > Len Then
  Begin
   DecomposeLine := Info.HasLabel;
@@ -8492,7 +8736,7 @@ Begin
 
  { --- Extraire l'opcode et le suffixe de taille --- }
  Tok := '';
- While (I <= Len) and Not (Line[I] in [' ', #9]) do
+ While (I <= Len) and Not (Line[I] in CS_BLANK) do
  Begin
   Tok := Tok + UpCase(Line[I]);
   Inc(I);
@@ -8501,7 +8745,7 @@ Begin
  { Separer opcode et suffixe de taille (.B, .W, .L, .S) }
  DotPos := 0;
  If (Length(Tok) >= 3) and (Tok[Length(Tok) - 1] = '.') and
-    (Tok[Length(Tok)] in ['B', 'W', 'L', 'S']) Then
+    (Tok[Length(Tok)] in CS_SIZESUF) Then
   DotPos := Length(Tok) - 1;
 
  If DotPos > 0 Then
@@ -8549,7 +8793,7 @@ Begin
   Info.IsDirective := True;
 
  { Sauter les espaces avant les operandes }
- While (I <= Len) and (Line[I] in [' ', #9]) do Inc(I);
+ While (I <= Len) and (Line[I] in CS_BLANK) do Inc(I);
 
  If I > Len Then
  Begin
@@ -8592,18 +8836,18 @@ Begin
  End;
 
  { Supprimer espaces de fin de l'operande 1 }
- While (Length(Tok) > 0) and (Tok[Length(Tok)] in [' ', #9]) do
+ While (Length(Tok) > 0) and (Tok[Length(Tok)] in CS_BLANK) do
   Tok := Copy(Tok, 1, Length(Tok) - 1);
  Info.Operand1 := Tok;
  Info.NumOperands := 1;
 
  { Sauter espaces avant operande 2 }
- While (I <= Len) and (Line[I] in [' ', #9]) do Inc(I);
+ While (I <= Len) and (Line[I] in CS_BLANK) do Inc(I);
 
  If I <= Len Then
  Begin
   Tok := Copy(Line, I, Len - I + 1);
-  While (Length(Tok) > 0) and (Tok[Length(Tok)] in [' ', #9]) do
+  While (Length(Tok) > 0) and (Tok[Length(Tok)] in CS_BLANK) do
    Tok := Copy(Tok, 1, Length(Tok) - 1);
   Info.Operand2 := Tok;
   Info.NumOperands := 2;
@@ -8682,7 +8926,7 @@ Begin
   Checksum := (Not Checksum) and $FF;
   Line := Line + IntToHex(Checksum, 2);
 
-  WriteLn(obj_file, Line);
+  OutLn(obj_file, Line);
 End;
 
 Procedure WriteObjectFile;
@@ -8712,9 +8956,7 @@ Begin
     BaseName := OutCandidate(Opts.ObjFile, I);
     If BaseName <> '' Then
     Begin
-      Assign(obj_file, BaseName);
-      {$I-} Rewrite(obj_file); {$I+}
-      If IOResult = 0 Then
+      If OutOpen(obj_file, BaseName) Then
       Begin
         If I > 0 Then
         Begin
@@ -8790,7 +9032,7 @@ Begin
     GenSRecord(9, 0, StartBuf, 0);
 
   { Fermer le fichier objet }
-  Close(obj_file);
+  OutClose(obj_file);
   obj_opened := False;
 End;
 
@@ -9105,6 +9347,7 @@ BEGIN
  DefaultTextLineBreakStyle:=tlbsCRLF; { fichiers texte en CR LF, comme sous OS/2 }
  {$ENDIF}{$ENDIF}
  P1ErrCount := 0;
+ InitNameIndex;
  If (ParamStr(1) = '/?') or (ParamStr(1) = '--help') or
     (ParamStr(1) = '-h') or (ParamStr(1) = '/h') or
     (ParamStr(1) = '/H') Then

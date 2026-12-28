@@ -173,6 +173,21 @@
   le meme source se compile avec Free Pascal (fpc -Mtp COBOLC.PAS) pour
   des essais sous Linux, ou COBOLC accepte en plus la cible cachee
   /T:LINUX (ELF i386, appels systeme int 80h).
+
+  Optimisations d'OS2PC (demande 353) : directive OPTIMIZATION
+  REGVAR,PEEPHOLE (sous IFDEF OS2PC) et 62 routines courtes marquees
+  Register (parametres dans EAX, EDX et ECX) : lexeur (LxCh, IsIdCh,
+  IsLetter, AddTok...), tampons (BufB, BufW, BufD...), table des objets
+  (FindIn, ObjHashOf), sortes de types (BaseOf, IsInt, IsOrdinal,
+  IsStructT, MemOfT, SameType...) et emission du code 80386 et 8086 (CB,
+  CW, CD, ModRM, LabRef, CallFn...). Ce qui empechait l'optimiseur a ete
+  retire : appartenance a un ensemble constant dans les sortes de types
+  (comparaisons), identificateurs du lexeur formes sur place, NameHashOf
+  et NameIdV qui lisent le nom par adresse, BufStr d'un seul Move ; Grow
+  ne remet a zero que la partie nouvelle ; FindIn lit un index de
+  hachage (portee, nom) au lieu de parcourir la liste de la portee. Les
+  executables produits sont identiques octet pour octet (WIKI, page
+  Programmes Developer Kit).
 }
 
 Program COBOLC;
@@ -185,6 +200,13 @@ Program COBOLC;
 {$M 16777216}
 
 Uses Dos;
+
+{$IFDEF OS2PC}
+{ demande 353 : variables locales en registres (ESI, EDI, EBX) et
+  optimisations a lucarne d'OS2PC ; parametres des routines Register
+  dans EAX, EDX et ECX }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 { Partie 1 - Constantes, types de base et utilitaires                  }
 { ==================================================================== }
 
@@ -228,12 +250,14 @@ Begin
   If NC < 64 Then NC := 64;
   While NC < Need Do NC := NC * 2;
   GetMem(Q, NC * Sz);
-  FillChar(Q^, NC * Sz, 0);
   If (P <> Nil) And (Cap > 0) Then
   Begin
+    { demande 353 : l'ancien contenu est recopie, seule la suite est mise a zero }
     Move(P^, Q^, Cap * Sz);
+    FillChar(PByteArr(Q)^[Cap * Sz], (NC - Cap) * Sz, 0);
     FreeMem(P, Cap * Sz);
-  End;
+  End
+  Else FillChar(Q^, NC * Sz, 0);
   P := Q;
   Cap := NC;
 End;
@@ -243,26 +267,26 @@ Begin
   B.P := Nil; B.Len := 0; B.Cap := 0;
 End;
 
-Procedure BufNeed(Var B : TBuf; N : LongInt);
+Procedure BufNeed(Var B : TBuf; N : LongInt); Register;
 Begin
   If B.Len + N > B.Cap Then Grow(Pointer(B.P), B.Cap, B.Len + N, 1);
 End;
 
-Procedure BufB(Var B : TBuf; V : LongInt);
+Procedure BufB(Var B : TBuf; V : LongInt); Register;
 Begin
   If B.Len + 1 > B.Cap Then Grow(Pointer(B.P), B.Cap, B.Len + 1, 1);
   B.P^[B.Len] := Byte(V);
   Inc(B.Len);
 End;
 
-Procedure BufW(Var B : TBuf; V : LongInt);
+Procedure BufW(Var B : TBuf; V : LongInt); Register;
 Begin
   If B.Len + 2 > B.Cap Then Grow(Pointer(B.P), B.Cap, B.Len + 2, 1);
   B.P^[B.Len] := Byte(V); B.P^[B.Len + 1] := Byte(V Shr 8);
   Inc(B.Len, 2);
 End;
 
-Procedure BufD(Var B : TBuf; V : LongInt);
+Procedure BufD(Var B : TBuf; V : LongInt); Register;
 Begin
   If B.Len + 4 > B.Cap Then Grow(Pointer(B.P), B.Cap, B.Len + 4, 1);
   B.P^[B.Len] := Byte(V); B.P^[B.Len + 1] := Byte(V Shr 8);
@@ -271,12 +295,16 @@ Begin
 End;
 
 Procedure BufStr(Var B : TBuf; Const S : String);
-Var I : LongInt;
 Begin
-  For I := 1 To Length(S) Do BufB(B, Ord(S[I]));
+  { demande 353 : une reservation et une copie (meme contenu, meme
+    capacite finale que BufB octet par octet) }
+  If Length(S) = 0 Then Exit;
+  BufNeed(B, Length(S));
+  Move(S[1], B.P^[B.Len], Length(S));
+  Inc(B.Len, Length(S));
 End;
 
-Procedure BufZero(Var B : TBuf; N : LongInt);
+Procedure BufZero(Var B : TBuf; N : LongInt); Register;
 Var I : LongInt;
 Begin
   BufNeed(B, N);
@@ -284,18 +312,18 @@ Begin
   Inc(B.Len, N);
 End;
 
-Procedure BufAlign(Var B : TBuf; A : LongInt);
+Procedure BufAlign(Var B : TBuf; A : LongInt); Register;
 Begin
   While (B.Len Mod A) <> 0 Do BufB(B, 0);
 End;
 
-Procedure BufPutD(Var B : TBuf; Ofs, V : LongInt);
+Procedure BufPutD(Var B : TBuf; Ofs, V : LongInt); Register;
 Begin
   B.P^[Ofs] := Byte(V); B.P^[Ofs + 1] := Byte(V Shr 8);
   B.P^[Ofs + 2] := Byte(V Shr 16); B.P^[Ofs + 3] := Byte(V Shr 24);
 End;
 
-Function BufGetD(Var B : TBuf; Ofs : LongInt) : LongInt;
+Function BufGetD(Var B : TBuf; Ofs : LongInt) : LongInt; Register;
 Begin
   BufGetD := LongInt(B.P^[Ofs]) Or (LongInt(B.P^[Ofs + 1]) Shl 8) Or
     (LongInt(B.P^[Ofs + 2]) Shl 16) Or (LongInt(B.P^[Ofs + 3]) Shl 24);
@@ -487,7 +515,7 @@ Var
   NameCnt, NameCap, NameNCap : LongInt;
   NameHead : Array[0..NAME_HASH - 1] Of LongInt;
 
-Function NameHashOf(Const S : String) : LongInt;
+Function NameHashOf(Var S : String) : LongInt;
 Var H, I : LongInt;
 Begin
   H := 5381;
@@ -495,14 +523,16 @@ Begin
   NameHashOf := H And (NAME_HASH - 1);
 End;
 
-Function NameId(Const S : String) : LongInt;
+{ demande 353 : NameIdV recoit le nom par adresse (le lexeur lui passe sa
+  variable sans copie) ; NameId garde son entete pour les autres appels }
+Function NameIdV(Var S : String) : LongInt;
 Var H, K : LongInt; P : PStr; B : PByteArr;
 Begin
   H := NameHashOf(S);
   K := NameHead[H];
   While K > 0 Do
   Begin
-    If NameStr^[K]^ = S Then Begin NameId := K; Exit; End;
+    If NameStr^[K]^ = S Then Begin NameIdV := K; Exit; End;
     K := NameNext^[K];
   End;
   Inc(NameCnt);
@@ -516,7 +546,14 @@ Begin
   NameStr^[NameCnt] := P;
   NameNext^[NameCnt] := NameHead[H];
   NameHead[H] := NameCnt;
-  NameId := NameCnt;
+  NameIdV := NameCnt;
+End;
+
+Function NameId(Const S : String) : LongInt;
+Var T : String;
+Begin
+  T := S;
+  NameId := NameIdV(T);
 End;
 
 Function NameOf(K : LongInt) : String;
@@ -813,7 +850,7 @@ Begin
 End;
 
 { D := S * 2^Bits }
-Procedure BigShl(Var D, S : TBig; Bits : LongInt);
+Procedure BigShl(Var D, S : TBig; Bits : LongInt); Register;
 Var W, B, I, V, C : LongInt;
 Begin
   W := Bits Div 16; B := Bits Mod 16;
@@ -832,7 +869,7 @@ Begin
   If (C > 0) And (D.N < BGL) Then Begin D.L[D.N] := C; Inc(D.N); End;
 End;
 
-Function BigCmp(Var A, B : TBig) : LongInt;
+Function BigCmp(Var A, B : TBig) : LongInt; Register;
 Var I : LongInt;
 Begin
   While (A.N > 0) And (A.L[A.N - 1] = 0) Do Dec(A.N);
@@ -1039,7 +1076,7 @@ Begin
     If NameId(KW_NAMES[I]) <> I Then Fatal('mots r' + #130 + 'serv' + #130 + 's');
 End;
 
-Function LxCh(Ofs : LongInt) : LongInt;
+Function LxCh(Ofs : LongInt) : LongInt; Register;
 Begin
   If LxPos + Ofs < LxEnd Then LxCh := LxBuf.P^[LxPos + Ofs] Else LxCh := 0;
 End;
@@ -1049,25 +1086,25 @@ Begin
   ErrorAt(LxLine, (LxFile Shl 16) Or (LxPos - LxLineStart + 1), Msg);
 End;
 
-Function IsIdCh(C : LongInt) : Boolean;
+Function IsIdCh(C : LongInt) : Boolean; Register;
 Begin
   IsIdCh := ((C >= 65) And (C <= 90)) Or ((C >= 97) And (C <= 122)) Or
     ((C >= 48) And (C <= 57)) Or (C = 95);
 End;
 
-Function IsLetter(C : LongInt) : Boolean;
+Function IsLetter(C : LongInt) : Boolean; Register;
 Begin
   IsLetter := ((C >= 65) And (C <= 90)) Or ((C >= 97) And (C <= 122)) Or (C = 95);
 End;
 
-Function DigVal(C : LongInt) : LongInt;
+Function DigVal(C : LongInt) : LongInt; Register;
 Begin
   If (C >= 48) And (C <= 57) Then DigVal := C - 48
   Else If (C >= 65) And (C <= 70) Then DigVal := C - 55
   Else DigVal := 99;
 End;
 
-Procedure AddTok(K, Col : LongInt);
+Procedure AddTok(K, Col : LongInt); Register;
 Begin
   TokGrow;
   TokK^[TokCnt] := K;
@@ -1329,13 +1366,20 @@ Begin
     End;
     If IsLetter(C) Then
     Begin
-      S := '';
-      While IsIdCh(LxCh(0)) Do
+      { demande 353 : identificateur forme sur place (avant : une
+        concatenation par caractere), meme limite de 250 caracteres }
+      N := 0;
+      While (LxPos < LxEnd) And IsIdCh(LxBuf.P^[LxPos]) Do
       Begin
-        If Length(S) < 250 Then S := S + Chr(LxCh(0));
+        If N < 250 Then
+        Begin
+          Inc(N);
+          S[N] := Chr(LxBuf.P^[LxPos]);
+        End;
         Inc(LxPos);
       End;
-      K := NameId(S);
+      S[0] := Chr(N);
+      K := NameIdV(S);
       If K <= KW_COUNT Then AddTok(KW_FIRST + K, Col)
       Else Begin AddTok(T_ID, Col); TokN^[TokCnt - 1] := K; End;
       Continue;
@@ -1579,7 +1623,7 @@ Begin
   NewLabel := LabelCnt;
 End;
 
-Procedure EmitLabel(L : LongInt);
+Procedure EmitLabel(L : LongInt); Register;
 Begin
   Emit(IR_LABEL, L, 0, 0);
 End;
@@ -1798,6 +1842,8 @@ Type
     Kind, Name : LongInt;
     Typ : PType;
     Next : PObj;
+    HNext : PObj;          { demande 353 : chaine de l'index ObjHash }
+    HScope : PScope;       { portee ou l'objet a ete range (index) }
     Lev, Ofs, Ofs2 : LongInt;
     Indir : Boolean;       { la case contient l'adresse de la variable }
     IsPar, VarPar, R8Par : Boolean;
@@ -1829,6 +1875,7 @@ Type
     Parent : PScope;
     Kind, Lev : LongInt;
     ModObj : PObj;
+    Id : LongInt;          { demande 353 : numero de la portee (index) }
   End;
 
 Var
@@ -1861,6 +1908,20 @@ Begin
   NewObj := O;
 End;
 
+{ demande 353 : index de hachage (portee, nom) des objets. FindIn
+  parcourait toute la liste de la portee (en moyenne 80 objets par appel,
+  1,8 million par compilation, surtout dans la portee de COBLIB) ; il lit
+  maintenant une chaine courte de l'index. Seul le premier objet range
+  d'un meme nom dans une portee y figure : c'est celui que la recherche
+  dans la liste trouvait (les objets ne sont jamais retires ni renommes,
+  et AddToScope est le seul endroit qui remplit les listes). }
+Const
+  OBJ_HASH = 16384;
+
+Var
+  ObjHash : Array[0..OBJ_HASH - 1] Of PObj;
+  ScopeIdCnt : LongInt;
+
 Function NewScope(Kind, Lev : LongInt; Parent : PScope) : PScope;
 Var S : PScope;
 Begin
@@ -1869,19 +1930,26 @@ Begin
   S^.Kind := Kind;
   S^.Lev := Lev;
   S^.Parent := Parent;
+  Inc(ScopeIdCnt);
+  S^.Id := ScopeIdCnt;
   NewScope := S;
 End;
 
-Function FindIn(S : PScope; Name : LongInt) : PObj;
+Function ObjHashOf(S : PScope; Name : LongInt) : LongInt; Register;
+Begin
+  ObjHashOf := ((S^.Id * 4099) + Name) And (OBJ_HASH - 1);
+End;
+
+Function FindIn(S : PScope; Name : LongInt) : PObj; Register;
 Var O : PObj;
 Begin
   FindIn := Nil;
   If S = Nil Then Exit;
-  O := S^.First;
+  O := ObjHash[ObjHashOf(S, Name)];
   While O <> Nil Do
   Begin
-    If O^.Name = Name Then Begin FindIn := O; Exit; End;
-    O := O^.Next;
+    If (O^.Name = Name) And (O^.HScope = S) Then Begin FindIn := O; Exit; End;
+    O := O^.HNext;
   End;
 End;
 
@@ -1894,10 +1962,19 @@ Begin
 End;
 
 Procedure AddToScope(S : PScope; O : PObj);
+Var H : LongInt;
 Begin
   O^.Next := Nil;
   If S^.Last = Nil Then S^.First := O Else S^.Last^.Next := O;
   S^.Last := O;
+  { index : seulement le premier objet de ce nom dans cette portee }
+  If FindIn(S, O^.Name) = Nil Then
+  Begin
+    H := ObjHashOf(S, O^.Name);
+    O^.HScope := S;
+    O^.HNext := ObjHash[H];
+    ObjHash[H] := O;
+  End;
 End;
 
 { graphie d'un nom pour les messages }
@@ -1943,50 +2020,69 @@ End;
 { ---------------- categories de types ---------------- }
 
 { type de base d'un intervalle }
-Function BaseOf(T : PType) : PType;
+Function BaseOf(T : PType) : PType; Register;
 Begin
   While (T <> Nil) And (T^.Form = TF_SUBR) Do T := T^.Base;
   BaseOf := T;
 End;
 
-Function IsIntF(F : LongInt) : Boolean;
+{ demande 353 : les petits tests de sorte de type comparent la forme au
+  lieu de construire un ensemble (In [...] appelle _TPRT_SETINCL pour
+  chaque element et prend EDI) ; meme resultat }
+Function IsIntF(F : LongInt) : Boolean; Register;
 Begin
-  IsIntF := F In [TF_INT, TF_CARD, TF_ZINT, TF_LINT, TF_LCARD];
+  IsIntF := (F = TF_INT) Or (F = TF_CARD) Or (F = TF_ZINT) Or (F = TF_LINT) Or (F = TF_LCARD);
 End;
 
-Function IsInt(T : PType) : Boolean;
+Function IsInt(T : PType) : Boolean; Register;
 Begin
   T := BaseOf(T);
   IsInt := (T <> Nil) And IsIntF(T^.Form);
 End;
 
-Function IsSignedT(T : PType) : Boolean;
+Function IsSignedT(T : PType) : Boolean; Register;
+Var F : LongInt;
 Begin
   T := BaseOf(T);
-  IsSignedT := (T <> Nil) And (T^.Form In [TF_INT, TF_ZINT, TF_LINT]);
+  If T = Nil Then Begin IsSignedT := False; Exit; End;
+  F := T^.Form;
+  IsSignedT := (F = TF_INT) Or (F = TF_ZINT) Or (F = TF_LINT);
 End;
 
-Function IsRealT(T : PType) : Boolean;
+Function IsRealT(T : PType) : Boolean; Register;
+Var F : LongInt;
 Begin
-  IsRealT := (T <> Nil) And (T^.Form In [TF_REAL, TF_LREAL, TF_ZREAL]);
+  If T = Nil Then Begin IsRealT := False; Exit; End;
+  F := T^.Form;
+  IsRealT := (F = TF_REAL) Or (F = TF_LREAL) Or (F = TF_ZREAL);
 End;
 
 { type ordinal (enumere, entier, caractere, booleen, intervalle) }
-Function IsOrdinal(T : PType) : Boolean;
+Function IsOrdinal(T : PType) : Boolean; Register;
+Var F : LongInt;
 Begin
   T := BaseOf(T);
-  IsOrdinal := (T <> Nil) And (T^.Form In [TF_INT, TF_CARD, TF_BOOL, TF_CHAR, TF_ENUM, TF_ZINT, TF_LINT, TF_LCARD]);
+  If T = Nil Then Begin IsOrdinal := False; Exit; End;
+  F := T^.Form;
+  IsOrdinal := (F = TF_INT) Or (F = TF_CARD) Or (F = TF_BOOL) Or (F = TF_CHAR) Or
+    (F = TF_ENUM) Or (F = TF_ZINT) Or (F = TF_LINT) Or (F = TF_LCARD);
 End;
 
-Function IsStructT(T : PType) : Boolean;
+Function IsStructT(T : PType) : Boolean; Register;
+Var F : LongInt;
 Begin
-  IsStructT := (T <> Nil) And ((T^.Form In [TF_ARRAY, TF_RECORD, TF_OPEN, TF_STR]) Or
-    ((T^.Form = TF_SET) And (T^.Size > 4)));
+  If T = Nil Then Begin IsStructT := False; Exit; End;
+  F := T^.Form;
+  IsStructT := (F = TF_ARRAY) Or (F = TF_RECORD) Or (F = TF_OPEN) Or (F = TF_STR) Or
+    ((F = TF_SET) And (T^.Size > 4));
 End;
 
-Function IsPtrLike(T : PType) : Boolean;
+Function IsPtrLike(T : PType) : Boolean; Register;
+Var F : LongInt;
 Begin
-  IsPtrLike := (T <> Nil) And (T^.Form In [TF_POINTER, TF_ADDR, TF_NIL, TF_OPAQUE]);
+  If T = Nil Then Begin IsPtrLike := False; Exit; End;
+  F := T^.Form;
+  IsPtrLike := (F = TF_POINTER) Or (F = TF_ADDR) Or (F = TF_NIL) Or (F = TF_OPAQUE);
 End;
 
 { bornes d'un type ordinal }
@@ -2019,7 +2115,7 @@ End;
 
 { ---------------- representation en memoire ---------------- }
 
-Function MemOfT(T : PType) : LongInt;
+Function MemOfT(T : PType) : LongInt; Register;
 Begin
   MemOfT := M_I4;
   If T = Nil Then Exit;
@@ -2040,18 +2136,19 @@ Begin
   Begin
     If T^.Lo < 0 Then MemOfT := M_I2 Else MemOfT := M_U2;
   End;
-  If (T^.Form In [TF_INT, TF_CARD]) And (T^.Size = 2) Then
+  { demande 353 : comparaisons au lieu d'un ensemble (meme resultat) }
+  If ((T^.Form = TF_INT) Or (T^.Form = TF_CARD)) And (T^.Size = 2) Then
   Begin
     If T^.Form = TF_INT Then MemOfT := M_I2 Else MemOfT := M_U2;
   End
-  Else If (T^.Form In [TF_INT, TF_CARD]) And (T^.Size = 1) Then
+  Else If ((T^.Form = TF_INT) Or (T^.Form = TF_CARD)) And (T^.Size = 1) Then
   Begin
     If T^.Form = TF_INT Then MemOfT := M_I1 Else MemOfT := M_U1;
   End;
 End;
 
 { sorte de valeur de l'IR (I4, R8 ; structures : adresse) }
-Function VKOf(T : PType) : LongInt;
+Function VKOf(T : PType) : LongInt; Register;
 Begin
   If IsRealT(T) Then VKOf := VK_R8 Else VKOf := VK_I4;
 End;
@@ -2312,7 +2409,7 @@ Begin
 End;
 
 { case locale de la fonction en cours (deplacement negatif) }
-Function LocalAlloc(Size, Align : LongInt) : LongInt;
+Function LocalAlloc(Size, Align : LongInt) : LongInt; Register;
 Var F : LongInt;
 Begin
   If G.Fn_ <= 0 Then Begin LocalAlloc := 0; Exit; End;
@@ -2378,7 +2475,7 @@ Begin
   End;
 End;
 
-Function MemSize(Mem, Size : LongInt) : LongInt;
+Function MemSize(Mem, Size : LongInt) : LongInt; Register;
 Begin
   Case Mem Of
     M_I1, M_U1 : MemSize := 1;
@@ -2465,7 +2562,7 @@ Begin
   TK := TokK^[TP];
 End;
 
-Function TKAt(I : LongInt) : LongInt;
+Function TKAt(I : LongInt) : LongInt; Register;
 Begin
   If (TP + I >= 0) And (TP + I < TokCnt) Then TKAt := TokK^[TP + I] Else TKAt := T_EOF;
 End;
@@ -2497,7 +2594,7 @@ Begin
   ErrorAt(TokLn^[T], TokCl^[T], Msg);
 End;
 
-Function Accept(K : LongInt) : Boolean;
+Function Accept(K : LongInt) : Boolean; Register;
 Begin
   If TK = K Then Begin NextTok; Accept := True; End Else Accept := False;
 End;
@@ -2509,7 +2606,7 @@ Begin
   Else Found := '''' + TokName(TK) + '''';
 End;
 
-Procedure Expect(K : LongInt);
+Procedure Expect(K : LongInt); Register;
 Begin
   If TK = K Then Begin NextTok; Exit; End;
   Err('''' + TokName(K) + ''' attendu au lieu de ' + Found(TK));
@@ -2637,23 +2734,23 @@ Var
   LnCnt, LnCap : LongInt;
   CurFnStart : LongInt;
 
-Procedure CB(V : LongInt);
+Procedure CB(V : LongInt); Register;
 Begin
   BufB(CodeB, V);
 End;
 
-Procedure CD(V : LongInt);
+Procedure CD(V : LongInt); Register;
 Begin
   BufD(CodeB, V);
 End;
 
-Procedure CW(V : LongInt);
+Procedure CW(V : LongInt); Register;
 Begin
   BufW(CodeB, V);
 End;
 
 { octet ModRM (+SIB, +deplacement) pour [Base + Disp] }
-Procedure ModRM(Reg, Base, Disp : LongInt);
+Procedure ModRM(Reg, Base, Disp : LongInt); Register;
 Var Md : LongInt;
 Begin
   If (Disp = 0) And (Base <> R_EBP) Then Md := 0
@@ -2679,7 +2776,7 @@ Begin
   ModRM(Reg, Base, Disp);
 End;
 
-Procedure OpRR(Opc, Dst, Src : LongInt);
+Procedure OpRR(Opc, Dst, Src : LongInt); Register;
 Begin
   CB(Opc);
   CB($C0 Or (Src Shl 3) Or Dst);
@@ -2688,7 +2785,7 @@ End;
 Procedure PushR(R : LongInt); Begin CB($50 + R); End;
 Procedure PopR(R : LongInt); Begin CB($58 + R); End;
 
-Procedure PushImm(V : LongInt);
+Procedure PushImm(V : LongInt); Register;
 Begin
   If (V >= -128) And (V <= 127) Then Begin CB($6A); CB(V And $FF); End
   Else Begin CB($68); CD(V); End;
@@ -2771,7 +2868,7 @@ Procedure Fstp4(Base, Disp : LongInt); Begin OpM($D9, 3, Base, Disp); End;
 
 { ---------------- etiquettes ---------------- }
 
-Procedure LabNeed(L : LongInt);
+Procedure LabNeed(L : LongInt); Register;
 Var I : LongInt;
 Begin
   If L >= LabCap Then
@@ -2782,14 +2879,14 @@ Begin
   End;
 End;
 
-Procedure LabDef(L : LongInt);
+Procedure LabDef(L : LongInt); Register;
 Begin
   LabNeed(L);
   LabPos^[L] := CodeB.Len;
 End;
 
 { deplacement de 32 bits vers une etiquette (resolu en fin de fonction) }
-Procedure LabRef(L : LongInt);
+Procedure LabRef(L : LongInt); Register;
 Begin
   If JPatCnt + 2 > JPatCap Then Grow(Pointer(JPat), JPatCap, JPatCnt + 2, 4);
   JPat^[JPatCnt] := CodeB.Len;
@@ -2832,7 +2929,7 @@ End;
 
 { ---------------- appels ---------------- }
 
-Procedure CallFn(F : LongInt);
+Procedure CallFn(F : LongInt); Register;
 Begin
   CB($E8);
   AddFix(False, CodeB.Len, FX_REL32, F);
@@ -2874,7 +2971,7 @@ Begin
 End;
 
 { resultat d'un appel empile }
-Procedure PushResult(VK : LongInt);
+Procedure PushResult(VK : LongInt); Register;
 Begin
   Case VK Of
     VK_I4 : PushR(R_EAX);
@@ -2985,7 +3082,7 @@ End;
 
 { ---------------- comparaisons ---------------- }
 
-Function XccOf(CC : LongInt; Signed : Boolean) : LongInt;
+Function XccOf(CC : LongInt; Signed : Boolean) : LongInt; Register;
 Begin
   Case CC Of
     CC_EQ : XccOf := X_E;
@@ -3261,7 +3358,7 @@ End;
 
 Function CIs64(C : LongInt) : Boolean; Begin CIs64 := (C = C_I8) Or (C = C_U8); End;
 Function CIsR(C : LongInt) : Boolean; Begin CIsR := (C = C_R4) Or (C = C_R8); End;
-Function CIsSigned(C : LongInt) : Boolean; Begin CIsSigned := C In [C_I1, C_I2, C_I4, C_I8]; End;
+Function CIsSigned(C : LongInt) : Boolean; Register; Begin CIsSigned := (C = C_I1) Or (C = C_I2) Or (C = C_I4) Or (C = C_I8); End;
 
 { EAX (32 bits) ramene au type To ; controle si Checked (valeur source signee : SrcSigned) }
 Procedure Narrow32(Dst : LongInt; Checked : Boolean; SrcSigned : Boolean);
@@ -3683,7 +3780,7 @@ End;
 
 { ---------------- traduction d'une fonction ---------------- }
 
-Procedure LineAdd(Ln, FileNo : LongInt);
+Procedure LineAdd(Ln, FileNo : LongInt); Register;
 Begin
   If LnCnt + 3 > LnCap Then Grow(Pointer(LnTab), LnCap, LnCnt + 3, 4);
   LnTab^[LnCnt] := CodeB.Len;
@@ -4144,7 +4241,7 @@ Var
   FpSWB, FpCW1B, FpCW2B, FpTmpB, CallScrB : LongInt;
   Fpu86 : Boolean;
 
-Procedure BufPutW(Var B : TBuf; Ofs, V : LongInt);
+Procedure BufPutW(Var B : TBuf; Ofs, V : LongInt); Register;
 Begin
   B.P^[Ofs] := V And $FF;
   B.P^[Ofs + 1] := (V Shr 8) And $FF;
@@ -4157,14 +4254,14 @@ End;
 
 { ---------------- adressage 16 bits ---------------- }
 
-Procedure SegPfx(Sg, Ba : LongInt);
+Procedure SegPfx(Sg, Ba : LongInt); Register;
 Var Df : LongInt;
 Begin
   If Ba = BA_BP Then Df := SG_SS Else Df := SG_DS;
   If Sg <> Df Then CB($26 + 8 * Sg);
 End;
 
-Procedure MRM(Reg, Ba, D : LongInt);
+Procedure MRM(Reg, Ba, D : LongInt); Register;
 Begin
   If Ba = BA_ABS Then Begin CB((Reg Shl 3) Or 6); CW(D And $FFFF); End
   Else If (D = 0) And (Ba <> BA_BP) Then CB((Reg Shl 3) Or Ba)
@@ -4184,7 +4281,7 @@ Procedure OpS(Opc, Reg, D : LongInt); Begin OpX(Opc, Reg, SG_SS, BA_SI, D); End;
 { operande dans la zone a zero (DS:[deplacement]) }
 Procedure OpZ(Opc, Reg, D : LongInt); Begin OpX(Opc, Reg, SG_DS, BA_ABS, D); End;
 
-Procedure RR(Opc, Dst, Src : LongInt);
+Procedure RR(Opc, Dst, Src : LongInt); Register;
 Begin
   CB(Opc);
   CB($C0 Or (Src Shl 3) Or Dst);
@@ -4244,7 +4341,7 @@ Begin
   AluI16(3, Hi, 0);
 End;
 
-Procedure PushI32(V : LongInt);
+Procedure PushI32(V : LongInt); Register;
 Var Lo, Hi : LongInt;
 Begin
   Lo := V And $FFFF;
@@ -4301,7 +4398,7 @@ Begin
 End;
 
 { es:[bx] = table virtuelle du type T }
-Procedure CallFar(F : LongInt);
+Procedure CallFar(F : LongInt); Register;
 Begin
   CB($9A);
   AddFix(False, CodeB.Len, FX_FUNC, F);
@@ -4340,7 +4437,7 @@ End;
 
 { ---------------- etiquettes (deplacements de 16 bits) ---------------- }
 
-Procedure JPatAdd(P, L : LongInt);
+Procedure JPatAdd(P, L : LongInt); Register;
 Begin
   If JPatCnt + 2 > JPatCap Then Grow(Pointer(JPat), JPatCap, JPatCnt + 2, 4);
   JPat^[JPatCnt] := P;
@@ -6117,7 +6214,7 @@ Begin
   If (Obj = 2) And (SrcOfs + 4 > LxMaxData) Then LxMaxData := SrcOfs + 4;
 End;
 
-Function LxRecLen(Var F : TLxFix) : LongInt;
+Function LxRecLen(Var F : TLxFix) : LongInt; Register;
 Begin
   Case F.Kind Of
     0 : LxRecLen := 9;
@@ -6338,7 +6435,7 @@ Var
   MzRelCnt, MzRelCap : LongInt;
   MzCodeOfs, MzDataOfs, MzBssSeg : LongInt;
 
-Procedure MzRelAdd(P : LongInt);
+Procedure MzRelAdd(P : LongInt); Register;
 Begin
   If MzRelCnt >= MzRelCap Then Grow(Pointer(MzRel), MzRelCap, MzRelCnt + 1, 4);
   MzRel^[MzRelCnt] := P;
@@ -6346,7 +6443,7 @@ Begin
 End;
 
 { pointeur long (segment:deplacement, segment relatif a l'image) }
-Function FarTarget(Kind, T, Stored : LongInt) : LongInt;
+Function FarTarget(Kind, T, Stored : LongInt) : LongInt; Register;
 Var Lin, Sg, Of_ : LongInt;
 Begin
   Sg := 0; Of_ := 0;
@@ -6553,7 +6650,7 @@ Begin
   StrType := T;
 End;
 
-Procedure ItemInit(Var X : TItem);
+Procedure ItemInit(Var X : TItem); Register;
 Begin
   FillChar(X, SizeOf(X), 0);
   X.Typ := TyNone;
@@ -6604,10 +6701,14 @@ Begin
     (IsStrConst(X) And (X.Typ^.Lo <= 1)));
 End;
 
-Function IsCharArray(T : PType) : Boolean;
+Function IsCharArray(T : PType) : Boolean; Register;
+Var B : PType;
 Begin
-  IsCharArray := (T <> Nil) And (T^.Form In [TF_ARRAY, TF_OPEN]) And (BaseOf(T^.Base) <> Nil) And
-    (BaseOf(T^.Base)^.Form = TF_CHAR);
+  IsCharArray := False;
+  If T = Nil Then Exit;
+  If (T^.Form <> TF_ARRAY) And (T^.Form <> TF_OPEN) Then Exit;
+  B := BaseOf(T^.Base);
+  IsCharArray := (B <> Nil) And (B^.Form = TF_CHAR);
 End;
 
 { ---------------- compatibilite des types ---------------- }
@@ -6615,14 +6716,17 @@ End;
 Function SameProcSig(A, B : PType) : Boolean; Forward;
 
 { memes types (au sens de l'identite, ou equivalents) }
-Function SameType(A, B : PType) : Boolean;
+Function SameType(A, B : PType) : Boolean; Register;
+Var F : LongInt;
 Begin
   SameType := False;
   If (A = Nil) Or (B = Nil) Then Begin SameType := True; Exit; End;
   If A = B Then Begin SameType := True; Exit; End;
   If (A^.Form = TF_OPEN) And (B^.Form = TF_OPEN) Then Begin SameType := SameType(A^.Base, B^.Base); Exit; End;
   If (A^.Form = TF_PROC) And (B^.Form = TF_PROC) Then Begin SameType := SameProcSig(A, B); Exit; End;
-  If (A^.Form In [TF_INT, TF_CARD, TF_BOOL, TF_CHAR, TF_REAL, TF_LREAL, TF_ADDR, TF_WORD, TF_BYTE]) And
+  F := A^.Form;
+  If ((F = TF_INT) Or (F = TF_CARD) Or (F = TF_BOOL) Or (F = TF_CHAR) Or (F = TF_REAL) Or
+      (F = TF_LREAL) Or (F = TF_ADDR) Or (F = TF_WORD) Or (F = TF_BYTE)) And
      (A^.Form = B^.Form) And (A^.Size = B^.Size) And (A^.Name = B^.Name) Then SameType := True;
   If (A^.Form = TF_ADDR) And (B^.Form = TF_ADDR) Then SameType := True;
 End;
@@ -7360,11 +7464,11 @@ Begin
   Else ResultIntType := A;
 End;
 
-Function OpKindOf(T : PType) : LongInt;
+Function OpKindOf(T : PType) : LongInt; Register;
 Begin
   T := BaseOf(T);
   If IsRealT(T) Then OpKindOf := OK_R8
-  Else If (T^.Form In [TF_INT, TF_ZINT]) Or ((T^.Form = TF_ENUM) And False) Then OpKindOf := OK_I4
+  Else If (T^.Form = TF_INT) Or (T^.Form = TF_ZINT) Then OpKindOf := OK_I4
   Else OpKindOf := OK_U4;
 End;
 
@@ -10187,7 +10291,7 @@ Begin
 End;
 
 { saute un corps jusqu'a END Nom (inclus) }
-Procedure SkipBody(Name : LongInt);
+Procedure SkipBody(Name : LongInt); Register;
 Var Depth : LongInt;
 Begin
   Depth := 1;
