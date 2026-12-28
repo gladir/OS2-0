@@ -124,7 +124,7 @@ Const
   VK_F1 = $20; VK_F3 = $22;
   CLR_WHITE = -2; CLR_BLACK = -1; CLR_BLUE = 1; CLR_RED = 2; CLR_GREEN = 4; CLR_YELLOW = 6;
   CLR_DARKGRAY = 8; CLR_DARKBLUE = 9; CLR_DARKRED = 10; CLR_DARKGREEN = 12; CLR_DARKCYAN = 13;
-  CLR_BROWN = 14; CLR_PALEGRAY = 15;
+  CLR_BROWN = 14; CLR_PALEGRAY = 15; CLR_PINK = 3; CLR_DARKPINK = 11;
   DT_LEFT = 0; DT_CENTER = $100; DT_RIGHT = $200; DT_VCENTER = $400;
   WC_BUTTON = $FFFF0003; WC_STATIC = $FFFF0005; WC_ENTRYFIELD = $FFFF0006; WC_LISTBOX = $FFFF0007;
   WS_VISIBLE = $80000000; WS_TABSTOP = $00020000;
@@ -176,9 +176,299 @@ Const
   NCult = 20;
   IniApp = 'OS2CALAGRIC';
   DefExport = 'C:\CALAGRIC.TXT';
+  WM_DRAWITEM = $0037; LS_OWNERDRAW = 2;
+  { icones 14 x 14 des cultures dans la liste (demande 339), dans l'ordre
+    de la table Cult, rangees du haut vers le bas. Lettres : . vide,
+    g vert, G vert fonce, r rouge, R rouge fonce, o brun, O orange
+    (brun et rouge en damier : il n'y a pas d'orange dans les 16
+    couleurs du VGA), y jaune, w blanc, l gris, p rose, P magenta }
+  IcoN = 14;
+  CultIco : Array[0..NCult * IcoN - 1] Of String[IcoN] = (
+    '....g...G.....',  { Betteraves }
+    '...gg..GG.....',
+    '...gGg.Gg.....',
+    '....gGGg......',
+    '.....GG.......',
+    '....PPPPP.....',
+    '...PPpPPPP....',
+    '..PPpPPPPPP...',
+    '..PPPPPPPPP...',
+    '..PPPPPPPPP...',
+    '...PPPPPPP....',
+    '....PPPPP.....',
+    '......PP......',
+    '......P.......',
+    '.....g.G......',  { Carottes }
+    '....gG.Gg.....',
+    '....gGgGg.....',
+    '.....GGG......',
+    '....OOOOO.....',
+    '....OROOO.....',
+    '....OOOOO.....',
+    '.....OOOO.....',
+    '.....OOrO.....',
+    '.....OOO......',
+    '......OO......',
+    '......OO......',
+    '......O.......',
+    '......O.......',
+    '...g..g..g....',  { Celeri }
+    '..ggg.gg.gg...',
+    '...gg.gg.g....',
+    '....g..g.g....',
+    '....gg.g.g....',
+    '....gg.ggg....',
+    '....gGgggG....',
+    '....gGgggG....',
+    '....gGgGgG....',
+    '....gGgGgG....',
+    '....gGgGgG....',
+    '....gGgGgG....',
+    '....GGGGGG....',
+    '.....ollo.....',
+    '..............',  { Chou }
+    '.....GGGG.....',
+    '...GGggggGG...',
+    '..GgggGGgggG..',
+    '..GggGggGggG..',
+    '.GggGgggGggG..',
+    '.GgGgggggGgG..',
+    '.GgGgggggGgG..',
+    '.GggGgggGggG..',
+    '..GggGGGggG...',
+    '..GGggggggG...',
+    '...GGGggGG....',
+    '.....GGGG.....',
+    '..............',
+    '....llllll....',  { Chou-fleurs }
+    '...lwwwwwwl...',
+    '..lwwlwwlwwl..',
+    '.lwlwwwwwwlwl.',
+    '.lwwwwlwwwwwl.',
+    '.GwwlwwwwlwwG.',
+    '.GGwwwwwwwwGG.',
+    '..GGGwwwwGGG..',
+    '.GgGGGGGGGGgG.',
+    '..GgGgGGgGgG..',
+    '...GgGggGgG...',
+    '....GGggGG....',
+    '......gg......',
+    '..............',
+    '....G.G.G.....',  { Chou frise }
+    '...GgGgGgG....',
+    '..GgGgGgGgG...',
+    '.GgGgGgGgGgG..',
+    '..GgGgGgGgG...',
+    '.GgGgGgGgGgG..',
+    '..GgGgGgGgG...',
+    '...GgGgGgG....',
+    '....GgGgG.....',
+    '.....GgG......',
+    '......g.......',
+    '......g.......',
+    '.....ggg......',
+    '..............',
+    '......GG......',  { Citrouille }
+    '.......G......',
+    '....g..G......',
+    '...gOOOOOOO...',
+    '..OOOOOOOOOOO.',
+    '.OOoOOOOoOOOO.',
+    '.OOoOOOOoOOOO.',
+    '.OOoOOOOoOOOO.',
+    '.OOoOOOOoOOOO.',
+    '.OOoOOOOoOOOO.',
+    '..OoOOOOoOOO..',
+    '...OOOOOOOO...',
+    '..............',
+    '..............',
+    '..............',  { Concombres }
+    '..............',
+    '...........gG.',
+    '.........GGGG.',
+    '.......GGgGGG.',
+    '......GgGGGG..',
+    '.....GGGGgG...',
+    '....GGgGGG....',
+    '...GGGGgG.....',
+    '..GgGGGG......',
+    '.GGGgGG.......',
+    '.GGGGG........',
+    '..GG..........',
+    '..............',
+    '.......G......',  { Courges }
+    '......GG......',
+    '......yy......',
+    '.....yyyy.....',
+    '.....yyyy.....',
+    '.....yoyy.....',
+    '.....yyyy.....',
+    '....yyyyyy....',
+    '...yyyyyyyy...',
+    '...yyoyyyyy...',
+    '...yyyyyyyy...',
+    '...yyyyyyyy...',
+    '....yyyyyy....',
+    '.....yyyy.....',
+    '..............',  { Courgettes }
+    '..............',
+    '............y.',
+    '..........GGy.',
+    '........GGgGG.',
+    '......GGgGGG..',
+    '.....GgGGGg...',
+    '....GGGgGG....',
+    '...GgGGGG.....',
+    '..GGGGgG......',
+    '..GgGGG.......',
+    '..GGGG........',
+    '...GG.........',
+    '..............',
+    '..............',  { Epinard }
+    '......GG......',
+    '.....GggG.....',
+    '....GgggggG...',
+    '.GG.GggGggG...',
+    'GggGGgggGgG...',
+    'GgggGGggggG...',
+    'GggggGgGggG...',
+    '.GgggGgGgG....',
+    '..GgggGgG.....',
+    '...GGgGGG.....',
+    '......g.......',
+    '......g.......',
+    '..............',
+    '..............',  { Haricots }
+    '..g...........',
+    '...g..........',
+    '...gg.........',
+    '...ggg........',
+    '....ggg.......',
+    '....gGgg......',
+    '.....gggg.....',
+    '......gGgg....',
+    '.......gggg...',
+    '........gggg..',
+    '.........ggg..',
+    '...........g..',
+    '..............',
+    '..............',  { Laitue }
+    '......gg......',
+    '....gggggg....',
+    '...gggGgggg...',
+    '..ggGgggGggg..',
+    '..gggGggGggg..',
+    '.ggGgggggGggg.',
+    '.gGgggggggGgg.',
+    '.ggggggggggggg',
+    '..gGgggggggGg.',
+    '..ggggggggggg.',
+    '...ggggggggg..',
+    '....GGGGGG....',
+    '..............',
+    '..............',  { Laitue Simpson }
+    '...y.y..y.y...',
+    '..ygyyggyygy..',
+    '.yggygggggygy.',
+    '..gggygygggg..',
+    '.ygggggggggy..',
+    '..ggggygggggy.',
+    '.yggggggggggg.',
+    '..gggggygggg..',
+    '...ggggggggg..',
+    '....gggggg....',
+    '.....GGGG.....',
+    '......GG......',
+    '..............',
+    '......g.......',  { Mais }
+    '.....gG.......',
+    '....gGyy......',
+    '....gyyyy.....',
+    '...gGyoyy.....',
+    '...gGyyyyG....',
+    '...gGyyoyG....',
+    '...gGyyyyG....',
+    '...gGyoyyG....',
+    '....gGyyyG....',
+    '....gGyyGg....',
+    '.....gGGg.....',
+    '......Gg......',
+    '......G.......',
+    '..............',  { Petits pois }
+    '..............',
+    '.............G',
+    '...........gG.',
+    '.........gggG.',
+    '.......gggggg.',
+    '....gggGGgGGg.',
+    '..ggGGgGGgGGg.',
+    '.gGGgGGgGGgg..',
+    '.gGGgGGgGGg...',
+    '.gggggggggg...',
+    '..ggggggg.....',
+    '..............',
+    '..............',
+    '.....G........',  { Piments }
+    '.....GG.......',
+    '......Gg......',
+    '.....rrrr.....',
+    '....rrrrrr....',
+    '....rwrrrr....',
+    '....rrrrrR....',
+    '.....rrrrR....',
+    '.....rrrR.....',
+    '......rrR.....',
+    '......rR......',
+    '.......R......',
+    '.......R......',
+    '..............',
+    '....g...g.....',  { Radis }
+    '...ggg.gg.....',
+    '....gggg......',
+    '.....gg.......',
+    '.....GG.......',
+    '....rrrrr.....',
+    '...rrrrrrr....',
+    '...rwrrrrr....',
+    '...rrrrrrr....',
+    '...lrrrrrl....',
+    '....lwwwl.....',
+    '.....lwl......',
+    '......l.......',
+    '......l.......',
+    '..............',  { Tomate }
+    '......G.......',
+    '....GGgGG.....',
+    '...rrGgGrrr...',
+    '..rrrrGrrrrr..',
+    '.rrwwrrrrrrrr.',
+    '.rrwrrrrrrrrr.',
+    '.rrrrrrrrrrrr.',
+    '.rrrrrrrrrrrR.',
+    '.rrrrrrrrrrrR.',
+    '..rrrrrrrrRR..',
+    '...rrrrrrRR...',
+    '.....RRRR.....',
+    '..............',
+    '......G.......',  { Tomate cerise }
+    '......G.......',
+    '.....G.G......',
+    '....G...G.....',
+    '...G.....G....',
+    '..rrr...rrr...',
+    '.rwrrr.rwrrr..',
+    '.rrrrr.rrrrr..',
+    '.rrrrR.rrrrR..',
+    '..rrR...rrR...',
+    '.....G........',
+    '....rrr.......',
+    '...rwrrr......',
+    '...rrrrR......'
+  );
 
 Type
   PByte = ^Byte;
+  PLong = ^LongInt;
   { une culture : hauteur en centimetres ; espacements et profondeur en
     centiemes de centimetre ; jours apres le semis }
   TCulture = Record
@@ -987,6 +1277,57 @@ End;
 Procedure Redraw;
 Begin
   If Client <> 0 Then Dummy := WinInvalidateRect(Client, 0, 0);
+End;
+
+{ couleur d'une lettre de CultIco au point (X, Y) de l'icone }
+Function IcoClr(Ch : Char; X, Y : LongInt) : LongInt;
+Begin
+  Case Ch Of
+    'g' : IcoClr := CLR_GREEN;
+    'G' : IcoClr := CLR_DARKGREEN;
+    'r' : IcoClr := CLR_RED;
+    'R' : IcoClr := CLR_DARKRED;
+    'o' : IcoClr := CLR_BROWN;
+    'O' : If ((X + Y) And 1) = 0 Then IcoClr := CLR_BROWN Else IcoClr := CLR_RED;
+    'y' : IcoClr := CLR_YELLOW;
+    'w' : IcoClr := CLR_WHITE;
+    'l' : IcoClr := CLR_PALEGRAY;
+    'p' : IcoClr := CLR_PINK;
+    'P' : IcoClr := CLR_DARKPINK;
+  Else
+    IcoClr := -99;
+  End;
+End;
+
+{ icone de la culture C, coin inferieur gauche (X, Y) en coordonnees de
+  PM (Y vers le haut, comme le rclItem de WM_DRAWITEM) : une ligne GPI
+  par suite de points de meme couleur }
+Procedure DrawCultIco(Hps, X, Y, C : LongInt);
+Var R, Col, Run, Cur, Cl, Yy : LongInt; S : String[IcoN]; P : Array[0..1] Of LongInt;
+Begin
+  If (C < 0) Or (C >= NCult) Then Exit;
+  For R := 0 To IcoN - 1 Do
+  Begin
+    S := CultIco[C * IcoN + R];
+    Yy := Y + IcoN - 1 - R;
+    Cur := -99; Run := 0;
+    For Col := 0 To IcoN Do
+    Begin
+      If Col < IcoN Then Cl := IcoClr(S[Col + 1], Col, R) Else Cl := -99;
+      If Cl <> Cur Then
+      Begin
+        If Cur <> -99 Then
+        Begin
+          Dummy := GpiSetColor(Hps, Cur);
+          P[0] := X + Run; P[1] := Yy;
+          Dummy := GpiMove(Hps, LongInt(@P));
+          P[0] := X + Col - 1;
+          Dummy := GpiLine(Hps, LongInt(@P));
+        End;
+        Cur := Cl; Run := Col;
+      End;
+    End;
+  End;
 End;
 
 Procedure GLine(Hps, X1, Y1, X2, Y2, C : LongInt);
@@ -2282,6 +2623,16 @@ Begin
         If (I >= 0) And (I < NCult) And (I <> Cur) Then SetCulture(I);
         If Hi16(Mp1) = LN_ENTER Then Dummy := WinSetFocus(HWND_DESKTOP, H);
       End;
+    WM_DRAWITEM :
+      { article de la liste des cultures (OWNERITEM : hps en +4, rclItem
+        en +24, idItem en +40) : l'icone, puis rclItem.xLeft avance ;
+        FALSE : PMWIN ecrit le nom apres l'icone }
+      If Lo16(Mp1) = IdList Then
+      Begin
+        X := PLong(Mp2 + 24)^; Y := PLong(Mp2 + 28)^;
+        DrawCultIco(PLong(Mp2 + 4)^, X + 3, Y + 1, PLong(Mp2 + 40)^);
+        PLong(Mp2 + 24)^ := X + 20;
+      End;
     WM_COMMAND : Command(Lo16(Mp1));
     WM_CLOSE :
     Begin
@@ -2328,8 +2679,9 @@ Begin
   Sw := WinQuerySysValue(HWND_DESKTOP, SV_CXSCREEN); Sh := WinQuerySysValue(HWND_DESKTOP, SV_CYSCREEN);
   X := (Sw - Fw) Div 2; If X < 0 Then X := 0;
   Y := (Sh - Fh) Div 2; If Y < 0 Then Y := 0;
-  { liste des cultures (controle de PM, fils de la zone client) }
-  ListHw := WinCreateWindow(Client, WC_LISTBOX, 0, WS_VISIBLE Or WS_TABSTOP, LX1, CliH - LsY - LsH, LX2 - LX1 + 1,
+  { liste des cultures (controle de PM, fils de la zone client) ; dessinee
+    par le proprietaire : icone de la culture devant son nom (WM_DRAWITEM) }
+  ListHw := WinCreateWindow(Client, WC_LISTBOX, 0, WS_VISIBLE Or WS_TABSTOP Or LS_OWNERDRAW, LX1, CliH - LsY - LsH, LX2 - LX1 + 1,
                             LsH, Client, HWND_TOP, IdList, 0, 0);
   ListFill := True;
   For K := 0 To NCult - 1 Do Dummy := WinSendMsg(ListHw, LM_INSERTITEM, -1, Z(Cult[K].Nm));
