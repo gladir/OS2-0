@@ -965,6 +965,38 @@ Options : `ZPSHELL [-NoLogo] [-NoProfile] [-NoExit] [-Command texte] [-File scri
 
 <b>Corrigé.</b> <code>Get-CimInstance</code> répondait toujours « Classe non valide « » » : ses paramètres rangent la classe sous <code>ClassName</code> alors que l'applet lisait <code>Class</code> (le nom de Get-WmiObject). Elle lit maintenant les deux. Essai (QEMU, console COM1) : <code>Get-CimInstance Win32_OperatingSystem</code> et <code>Get-CimInstance -ClassName Win32_ComputerSystem</code> rendent leurs objets (Caption OS2-Zero, Name OS2-ZERO) ; une classe inconnue donne « Classe non valide « Win32_Nimporte » » avec la liste des classes connues.
 
+<b>Corrigé (demande 338) : aide de <code>ZPSHELL /?</code>.</b> L'aide ne donnait que la syntaxe, sans dire ce qu'est le programme ni ce que fait chaque option. Elle décrit maintenant Zero PowerSheller, ses syntaxes et chacune de ses options, en lignes de moins de 80 colonnes :
+
+<pre>
+Zero PowerSheller pour OS2-Zero - version 1.0
+Interpréteur de commandes à objets : langage et applets de commande
+(cmdlets) façon PowerShell, variables $x, tubes d'objets, scripts .PS1,
+en session plein écran, en fenêtre OS/2 et sur la console série COM1.
+
+Syntaxe :
+  ZPSHELL [-NoLogo] [-NoProfile] [-NoExit] [-Command texte]
+  ZPSHELL [-NoLogo] [-NoProfile] [-NoExit] [-File script.ps1 [arguments]]
+  ZPSHELL script.ps1 [arguments]
+  ZPSHELL /TEST [script.ps1]
+
+  -NoLogo             n'affiche pas la bannière de démarrage
+  -NoProfile, -NoP    ne lit pas le profil C:\ZPROFILE.PS1
+  -NoExit             reste dans l'interpréteur après -Command ou -File
+  -Command, -C texte  exécute le texte (le reste de la ligne) puis quitte
+  -File, -F script    exécute un script ; les arguments vont dans $args
+  -NonInteractive, -ExecutionPolicy x
+                      acceptés pour la compatibilité, sans effet
+  /TEST [script.ps1]  essais automatiques : exécute C:\ZPSHELL\TESTS.PS1
+                      (ou le script), sortie copiée sur COM1
+  /?, -?, -Help       affiche cette aide
+
+Sans paramètre, ZPSHELL ouvre une session interactive : Get-Help pour
+l'aide, Get-Command pour la liste des commandes, exit pour quitter.
+Historique : ZPSHIST.TXT (répertoire HOME, sinon C:\).
+</pre>
+
+<code>-?</code> et <code>-Help</code> donnent la même aide. Essai (QEMU, console COM1) : <code>ZPSHELL /?</code> affiche ce texte et rend l'invite ; la version Free Pascal pour Linux donne le même.
+
 ## Atari ST (APPS/ATARIST.PAS)
 
 <img width="640" height="480" alt="OS2-Zero : bureau GEM de l'Atari ST en basse résolution (disquettes A et B, disque C, corbeille)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_BUREAU.png" />
