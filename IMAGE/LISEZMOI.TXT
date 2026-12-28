@@ -10852,3 +10852,49 @@ direct de Blink (protocole immis non publie) et la recherche
 WS-Discovery. Essaye seulement dans QEMU contre des simulateurs de ces
 services, pas avec de vrais comptes ni de vraies cameras.
 WATCHIUM /TEST : 53 essais sur COM1.
+
+CMD.EXE : %* dans un fichier de commandes (demande 318)
+------------------------------------------------------
+Dans un fichier .CMD ou .BAT, %* donne maintenant tous les parametres,
+tels qu'ils ont ete tapes (guillemets compris), sans le nom du fichier ;
+SHIFT ne le change pas (comme dans CMD.EXE de Windows). Un parametre
+entre guillemets ("b c") compte pour un seul dans %1 a %9. Les scripts
+que PIP cree pour les paquets (D:\PYTHON38\Scripts\NOM.CMD) passent
+donc tous leurs arguments (ils etaient limites a 9).
+
+Watchium : choix des serveurs Blink (demande 320)
+--------------------------------------------------
+Dans la boite d'un compte Blink, le champ libre "Serveur d'essai" est
+remplace par la liste Serveurs : "Amazon Blink (officiels, automatique)"
+(par defaut ; Watchium trouve lui-meme les adresses de Blink et de la
+region du compte) ou "Serveur d'essai (simulateur)", avec le champ
+Simulateur (http://10.0.2.2:8081 ou SET WATCHIUM_BLINK). Une adresse
+officielle de Blink tapee la est comprise comme "serveurs officiels" ;
+une adresse sans http:// ni https:// est refusee. Premier essai avec un
+vrai compte Amazon Blink (fait par l'auteur) : connexion et vignettes
+des vraies cameras.
+
+Vitrine Studio : Telecharger un projet (demande 319)
+----------------------------------------------------
+La fenetre de demarrage de Vitrine Studio (DEVENV.EXE, dossier
+Developer Kit) a un cinquieme bouton sous Commencer, "Telecharger un
+projet..." ; la meme boite s'ouvre par Fichier, Telecharger un
+projet... Elle presente une liste de depots Git (nom, destination, deja
+telecharge ou non ; adresse, branche, taille estimee et espace libre en
+dessous) avec les boutons Telecharger (ou double clic), Ajouter...,
+Modifier..., Supprimer, Predefinis, Aide (F1) et Fermer. Deux projets
+predefinis, depots publics de l'auteur : boso
+(https://github.com/gladir/boso -> \SOURCE\boso, environ 5,6 Mo) et
+CRM-DarkSlateBlue (https://github.com/gladir/CRM-DarkSlateBlue ->
+\SOURCE\CRM-DarkSlateBlue, environ 122 Mo). Telecharger fait
+"git clone" par Zero Git (C:\GIT.EXE) comme "Cloner un depot", sans
+geler le bureau (Ko ecrits dans la barre d'etat, Echap annule) ; un
+projet deja telecharge se met a jour par "git pull" ; a la fin, le
+dossier peut s'ouvrir dans Vitrine Studio. Ajouter et Modifier : nom,
+adresse du depot, branche facultative, dossier, verifies. Supprimer
+retire le projet de la liste sans effacer ses fichiers ; Predefinis
+remet ceux qui manquent. La liste est gardee dans DEVENV.INI. Un
+dossier sans unite va sur l'unite systeme (C:) ; sur le CD en direct,
+sur D: (premiere partition d'un disque dur, sinon le disque virtuel de
+4 Mo, trop petit : un message le dit). Un echec est explique : pas de
+reseau, depot introuvable, espace insuffisant.

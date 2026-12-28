@@ -776,7 +776,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/DEVENV.PAS</b></td>
-			<td>Vitrine Studio (dossier Developer Kit du bureau) : environnement de développement dans l'esprit de Visual Studio 2022, aux menus d'OS/2 : vraies solutions .SLN et projets .CSPROJ / .VCXPROJ, Explorateur de solutions, éditeur à onglets, Liste d'erreurs, génération par Zero C# (CSC.EXE) et CPPC.EXE sans bloquer le bureau, Git par GIT.EXE. Solution d'exemple IMAGE/VITRINE (C:\VITRINE).</td>
+			<td>Vitrine Studio (dossier Developer Kit du bureau) : environnement de développement dans l'esprit de Visual Studio 2022, aux menus d'OS/2 : vraies solutions .SLN et projets .CSPROJ / .VCXPROJ, Explorateur de solutions, éditeur à onglets, Liste d'erreurs, génération par Zero C# (CSC.EXE) et CPPC.EXE sans bloquer le bureau, Git par GIT.EXE. Solution d'exemple IMAGE/VITRINE (C:\VITRINE). Télécharger un projet (demande 319) : bouton de la fenêtre de démarrage et Fichier → Télécharger un projet..., liste de dépôts Git à cloner (boso et CRM-DarkSlateBlue prédéfinis, dans \SOURCE ; Ajouter, Modifier, Supprimer), enregistrée dans DEVENV.INI.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/CODE.PAS</b></td>

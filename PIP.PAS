@@ -6705,10 +6705,10 @@ Begin
     Result := False;
     Exit;
   End;
-  { CMD.EXE d'OS2-Zero ne connait pas %* dans un fichier de commandes :
-    %1 a %9 (9 arguments au plus) }
+  { %* : tous les arguments (CMD.EXE d'OS2-Zero le connait depuis la
+    demande 318 ; avant, %1 a %9 limitaient a 9 arguments) }
   Body := '@ECHO OFF' + #13#10 + 'REM pip (OS2-Zero) : point d''entree ' + Nm + ' = ' + Target + #13#10 +
-    PythonExe + ' ' + Full + ' %1 %2 %3 %4 %5 %6 %7 %8 %9' + #13#10;
+    PythonExe + ' ' + Full + ' %*' + #13#10;
   If Not WriteRec(InstScripts + DIRSEP + Nm + '.CMD', Body) Then
   Begin
     Result := False;

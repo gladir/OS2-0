@@ -182,8 +182,12 @@
   RTSP) ; X = C:, ou D: quand C: est en lecture seule (CD en direct), comme
   les autres programmes du dossier Outils reseau.
   SET WATCHIUM_BLINK=http://hote:port vise un simulateur des serveurs de
-  Blink (essais) au lieu de ceux d'Amazon ; le champ " Serveur " d'un
-  compte fait de meme pour ce compte seul.
+  Blink (essais) au lieu de ceux d'Amazon ; dans la boite d'un compte,
+  la liste Serveurs (demande 320) choisit entre " Amazon Blink
+  (officiels, automatique) ", par defaut, et " Serveur d'essai
+  (simulateur) " avec son adresse (champ Simulateur) : une adresse
+  officielle de Blink tapee la vaut " officiels ", une adresse sans
+  http:// ni https:// est refusee.
 
   Essais
   ------
@@ -8966,15 +8970,29 @@ Begin
   SetStatus('Connexion du compte ' + AcctLabel(A) + '...');
 End;
 
+{ demande 320 : une adresse officielle de Blink tapee dans le champ du
+  serveur d'essai (api.oauth.blink.com, rest-xxx.immedia-semi.com...) veut
+  dire « serveurs officiels » : Watchium les choisit lui-meme (OAuth puis
+  la region donnee par tier_info), le champ doit donc rester vide }
+Function OfficialBlink(Const S : String) : Boolean;
+Var L : String;
+Begin
+  L := LoS(S);
+  OfficialBlink := (Pos('blink.com', L) > 0) Or (Pos('immedia-semi.com', L) > 0)
+    Or (Pos('amazon.', L) > 0);
+End;
+
 Procedure AcctDialog(A : LongInt);
-Var Y, H, K : LongInt; New_ : Boolean; Pw, Srv : String;
+Var Y, H, K, Sel : LongInt; New_ : Boolean; Pw, Srv, Tst : String;
 Begin
   New_ := A < 0;
   DTextN := 0;
   DAddText('Watchium se connecte comme l''application Blink : OAuth 2.0 avec PKCE (SHA-256), puis code de v'#130'rification ' +
     'envoy'#130' par courriel ou SMS si Amazon le demande.', 460);
   DAddText('Le mot de passe n''est jamais enregistr'#130' : seuls les jetons (chiffr'#130's) sont gard'#130's.', 460);
-  H := 10 + DTextN * 17 + 4 * 30 + 64;
+  DAddText('Serveurs : pour un vrai compte, choisir Amazon Blink (officiels) ; les adresses sont trouv'#130'es ' +
+    'automatiquement. Le serveur d''essai ne sert qu''au simulateur.', 460);
+  H := 10 + DTextN * 17 + 5 * 30 + 64;
   If New_ Then
   Begin
     If Not DlgCreate('Nouveau compte Amazon Blink', 480, H) Then Exit;
@@ -8990,15 +9008,35 @@ Begin
   DLabel('Mot de passe :', 12, Y, 120);
   DEdit(2, '', 136, Y, 330, True);
   Y := Y + 30;
-  DLabel('Serveur d''essai :', 12, Y, 120);
+  { demande 320 : choix des serveurs au lieu d'une adresse a deviner }
   If New_ Then Srv := EnvBlink Else Srv := Acc[A].Server;
-  DEdit(3, Srv, 136, Y, 330, False);
+  If OfficialBlink(Srv) Then Srv := '';
+  If Srv = '' Then Begin Sel := 0; Tst := 'http://10.0.2.2:8081'; End
+  Else Begin Sel := 1; Tst := Srv; End;
+  DLabel('Serveurs :', 12, Y, 120);
+  DCombo(3, 'Amazon Blink (officiels, automatique)|Serveur d''essai (simulateur)', 136, Y, 330, Sel);
+  Y := Y + 30;
+  DLabel('Simulateur :', 12, Y, 120);
+  DEdit(4, Tst, 136, Y, 330, False);
   If New_ Then DFocus := 1 Else DFocus := 2;
   DButtons('~Connecter', True);
   ModalLoop;
   DTextN := 0;
   If DlgRes <> 1 Then Begin DlgWipe; Exit; End;
   If TrimS(DVal[1]) = '' Then Begin DlgWipe; Err('Le courriel du compte est obligatoire.'); Exit; End;
+  If DSel[3] = 1 Then
+  Begin
+    Srv := TrimS(DVal[4]);
+    If OfficialBlink(Srv) Then Srv := ''
+    Else If (LoS(Copy(Srv, 1, 7)) <> 'http://') And (LoS(Copy(Srv, 1, 8)) <> 'https://') Then
+    Begin
+      DlgWipe;
+      Err('Adresse d''essai invalide : elle doit commencer par http:// ou https:// (ex. http://10.0.2.2:8081). ' +
+        'Pour un vrai compte, choisir Amazon Blink (officiels).');
+      Exit;
+    End;
+  End
+  Else Srv := '';
   If New_ Then
   Begin
     A := NewAcct;
@@ -9014,7 +9052,6 @@ Begin
   End;
   Acc[A].Name := TrimS(DVal[0]);
   Acc[A].Email := TrimS(DVal[1]);
-  Srv := TrimS(DVal[3]);
   If Srv <> Acc[A].Server Then
   Begin
     TokClear(Acc[A].TokA); TokClear(Acc[A].TokR); Acc[A].Region := ''; Acc[A].AcctId := '';

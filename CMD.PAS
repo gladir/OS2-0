@@ -1057,6 +1057,7 @@ Begin
   WriteLn;
   WriteLn('  fichier      Fichier de commandes (.CMD ou .BAT) ou programme.');
   WriteLn('  param'#138'tres  Re'#135'us par le fichier dans %1 '#133' %9 (SHIFT pour les suivants).');
+  WriteLn('               %* : tous les param'#138'tres, tels qu''ils ont '#130't'#130' pass'#130's.');
   Exit;
  End;
  Args:=TrimL(ParamList);
@@ -3329,6 +3330,7 @@ Function BatArg(N:Integer):String;
 Var
  S,W:String;
  K:Integer;
+ Q:Boolean;
 Begin
  BatArg:='';
  If InCmd=0Then Exit;
@@ -3339,7 +3341,12 @@ Begin
   S:=TrimL(S);
   If S=''Then Exit;
   W:='';
-  While(S<>'')and(S[1]<>' ')do Begin
+   { demande 318 : un parametre entre guillemets ("b c") compte pour un
+     seul, guillemets compris, comme dans CMD.EXE de Windows ; avant,
+     %2 de T "b c" valait '"b' }
+  Q:=False;
+  While(S<>'')and(Q or(S[1]<>' '))do Begin
+   If S[1]='"'Then Q:=Not Q;
    W:=W+S[1];
    Delete(S,1,1);
   End;
@@ -3351,7 +3358,21 @@ Begin
  End;
 End;
 
-{ %0 a %9, %% et %VARIABLE% d'une ligne de fichier de commandes }
+{ demande 318 : %* d'un fichier de commandes = tous les parametres
+  tels qu'ils ont ete passes (guillemets compris), sans le nom du
+  fichier ; comme dans CMD.EXE de Windows, SHIFT ne change pas %* }
+Function BatAllArgs:String;
+Var
+ S:String;
+Begin
+ BatAllArgs:='';
+ If InCmd=0Then Exit;
+ S:=TrimL(BatArgs[InCmd]);
+ While(S<>'')and(S[1]<>' ')do Delete(S,1,1);
+ BatAllArgs:=TrimL(S);
+End;
+
+{ %0 a %9, %*, %% et %VARIABLE% d'une ligne de fichier de commandes }
 Function BatSubst(L:String):String;
 Var
  R,V:String;
@@ -3376,6 +3397,11 @@ Begin
    End;
    If L[I+1]in CsDigit Then Begin
     R:=R+BatArg(Ord(L[I+1])-48);
+    Inc(I,2);
+    Continue;
+   End;
+   If L[I+1]='*'Then Begin
+    R:=R+BatAllArgs;
     Inc(I,2);
     Continue;
    End;
