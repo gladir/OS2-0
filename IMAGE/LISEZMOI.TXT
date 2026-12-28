@@ -11252,3 +11252,38 @@ connus d'avance (localhost et le nom de l'ordinateur ne sont plus que
 des valeurs de repli) et avant le DNS ; il est relu a chaque recherche.
 Configuration TCP/IP (page Noms d'hotes) lit et enregistre ce meme
 fichier ; Bash (getent hosts) suit la variable ETC.
+
+PHP Developer : Fichier, Telecharger un projet (nouveau, demande 333)
+---------------------------------------------------------------------
+
+Le menu Fichier de PHP Developer a un element de plus, "Telecharger un
+projet...", entre "Fermer le dossier" et "Enregistrer". Il ouvre la
+boite "Telecharger des projets" : la liste des depots Git a
+telecharger (nom, dossier de destination ; adresse, dossier et etat du
+projet choisi) et les boutons Telecharger, Ajouter..., Modifier...,
+Supprimer, Fermer et Aide.
+
+Projet predefini : Corail-DarkSlateBlue
+(https://github.com/gladir/Corail-DarkSlateBlue, des utilitaires en
+ligne de commande ecrits en PHP), telecharge dans
+C:\SOURCE\Corail-DarkSlateBlue.
+
+Telecharger lance GIT.EXE clone adresse dossier dans le pseudo-terminal
+de l'EDI, comme Executer : la sortie de git arrive dans la fenetre
+Sortie et le bureau n'est pas gele. C:\SOURCE est cree s'il manque. Un
+dossier qui contient deja le depot est mis a jour (GIT.EXE -C dossier
+pull) apres une question. Avec le code de sortie 0, le dossier est
+ouvert dans l'explorateur et ajoute aux Dossiers recents ; sinon une
+boite donne le premier message "fatal:" de git et quoi verifier.
+
+Ajouter... et Modifier... : nom, adresse du depot Git et dossier de
+destination (par defaut C:\SOURCE\nom ; le nom suit l'adresse et le
+dossier suit le nom tant qu'on ne les a pas tapes). Supprimer retire
+le projet de la liste sans effacer de fichier. La liste est gardee
+dans OS2.INI (application PHPDEV, clefs GitProjects, GitNName,
+GitNUrl, GitNDir). Mandataire : SET HTTPS_PROXY=http://hote:port ou
+git config --global http.proxy.
+
+Sur le CD en direct, C: est le CD-ROM et son disque virtuel superpose
+ne peut pas recevoir ce depot : choisir par Modifier... un dossier de
+D:, par exemple D:\SOURCE\Corail-DarkSlateBlue.
