@@ -11603,7 +11603,7 @@ octet : bits ecrits par paquets, arbre de Huffman construit avec un
 tas, listes de hachage refaites en une boucle apres chaque decalage de
 la fenetre. Banc dans QEMU (ajout par les methodes 0 a 4, test et
 extraction) : 28,1 s avant, 12,8 s apres. Archives et fichiers extraits
-identiques.
+identiques. ARJ.EXE passe de 81 920 a 73 216 octets.
 
 ASM430, ASM6502, ASM8080 : optimisations registres d'OS2PC
 ----------------------------------------------------------
@@ -11615,3 +11615,26 @@ mnemoniques, decoupage des mots sans copie caractere par caractere,
 tri par fusion de la table des symboles, binaire d'ASM430 ecrit par
 blocs de 4 Ko. Gros source assemble cinq fois dans QEMU : ASM430
 10,9 s -> 5,9 s, ASM6502 8,9 s -> 4,3 s, ASM8080 12,2 s -> 7,1 s.
+Taille : ASM430.EXE 57 344 -> 52 224 octets, ASM6502.EXE 78 848 ->
+73 216 octets, ASM8080.EXE 64 000 -> 61 440 octets.
+
+ASM68 : optimisations registres d'OS2PC (demande 349)
+-----------------------------------------------------
+
+ASM68 est compile avec l'optimiseur d'OS2PC (variables dans les
+registres, routines Register). Le listing et le S-Record sont ecrits
+par blocs, et les symboles, mnemoniques et directives sont cherches
+dans des index de hachage : un source de 8 321 lignes s'assemble 8 fois
+plus vite (28,3 s -> 3,4 s dans QEMU). Les fichiers produits sont
+identiques octet pour octet. ASM68.EXE passe de 216 064 a 169 984
+octets.
+
+COBOLC : optimisations registres d'OS2PC (demande 353)
+------------------------------------------------------
+
+COBOLC est compile avec l'optimiseur d'OS2PC (variables dans les
+registres, 62 routines Register) ; la recherche des noms dans une
+portee passe par un index de hachage. Les 16 exemples de C:\COBOL se
+compilent en 4,6 s au lieu de 8,5 s (QEMU, cible OS/2). Les
+executables produits sont identiques octet pour octet.
+COBOLC.EXE passe de 1 179 648 a 1 091 584 octets.
