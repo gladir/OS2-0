@@ -860,7 +860,11 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>SQLCMD.PAS</b></td>
-			<td>SQLCMD : clone de SQL Server en ligne de commande (copie de SQLCMD.PAS de DEV-COOLS) qui lit et écrit directement les fichiers .MDF ; programme séparé, lancé par SQL Developer pour les bases .MDF.</td>
+			<td>SQLCMD : clone de SQL Server en ligne de commande (copie de SQLCMD.PAS de DEV-COOLS) qui lit et écrit directement les fichiers .MDF ; programme séparé, lancé par SQL Developer pour les bases .MDF. Demande 326 : moteur du SqlClient de Zero C# (<code>--client</code>, <code>--lastid=n</code>), IDENTITY, SCOPE_IDENTITY, DEFAULT, variables typées, <code>-f i:1252</code>, <code>--alias=serveur/base=fichier.mdf</code> (SQLALIAS.INI). Voir <a href="Commandes#commande-sqlcmd--clone-de-sql-server-pour-les-fichiers-mdf-sqlcmdpas">Commandes</a>.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/SQLDATA/*.*</b></td>
+			<td>Exemples SQL (demande 326), copiés dans C:\SQLDATA : <code>BOSODB.CMD</code> crée la base de démonstration du site ASP.NET boso (<code>&lt;dépôt boso&gt;\Sources\App_Data\boso.mdf</code> par SQLCMD, <code>Script\boso.sql</code> de boso puis <code>BOSODEMO.SQL</code>) et écrit l'alias <code>mssql.gladir.com/boso</code> dans SQLALIAS.INI ; <code>BOSODEMO.SQL</code> : client 001, utilisateur demo, compteur ObjectId. Voir <a href="Programmes-Developer-Kit#nouveau-demande-326--sqlclient-sur-les-bases-mdf-sqlcmd">SqlClient</a>.</td>
 		</tr>
 		<tr>
 			<td><b>ST.PAS</b></td>
