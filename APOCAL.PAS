@@ -165,12 +165,28 @@
   /ARMES (toutes les armes), /VUE:n (taille de la vue 1 a 6),
   /POS:x,y,a (case de depart et direction en degres, avec /NIVEAU), /NOINI,
   /PERF (temps de rendu et de GpiDrawBits sur COM1), /TEST (essais sur
-  COM1, derniere ligne "APOCAL /TEST : n essais, n OK, 0 ECHEC").
+  COM1, derniere ligne "APOCAL /TEST : n essais, n OK, 0 ECHEC"), /BENCH
+  (banc d'essai sans fenetre, sur COM1 : textures, images, fabrication
+  des 28 niveaux, trois parties simulees avec une image tous les 4 pas,
+  vues de 6 tailles ; temps en ms et empreinte de chaque resultat).
+
+  Optimisations (demande 344) : OPTIMIZATION REGVAR,PEEPHOLE dans tout
+  le programme (sauf les essais et le banc) et Register sur les petites
+  routines (MinI, Clamp, Hash, CHue, TPut, CvP, CellOf...). Le rayon de
+  chaque colonne trace le mur et le sol dans deux routines a part
+  (WallCol, FloorCol) dont les boucles ont les registres ; un mur proche
+  ombre sa colonne de texture une fois (ColLit) ; la division par FogDiv
+  du sol est lue dans RowFog ; DrawSprite et l'arme lisent la rangee de
+  l'image dans une table au lieu d'une division par point. Les images
+  sont identiques (empreintes du banc).
 }
 
 Program APOCAL;
 
 {$R-,S-,I-}
+{ optimiseur d'OS2PC (demande 344) : variables dans EBX, ESI, EDI et
+  optimisations a lucarne, dans tout le programme sauf les essais }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 
 Const
   { ---- Presentation Manager ---- }
@@ -406,7 +422,7 @@ Var
   LLen : LongInt;
   FailBuf : Array[0..63] Of Byte;
   Seed, TestMode, SoundOn, MusicOn, Modal, MenuUp, MenuStale, WasActive, InDlg, LastMs, AccMs, Tick : LongInt;
-  NoIni, PerfOn, GodArg, ArmsArg : LongInt;
+  NoIni, PerfOn, GodArg, ArmsArg, BenchArg : LongInt;
 
 Function WinInitialize(Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinCreateMsgQueue(Hab, N : LongInt) : LongInt; External 'PMWIN';
@@ -461,38 +477,38 @@ Function KrnKbdCtl(Op, V : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnKbdC
 { Outils                                                                }
 { ==================================================================== }
 
-Procedure WrB(A, V : LongInt);
+Procedure WrB(A, V : LongInt); Register;
 Var Q : PByte;
 Begin
   Q := Pointer(A);
   Q^ := V;
 End;
 
-Function RdB(A : LongInt) : LongInt;
+Function RdB(A : LongInt) : LongInt; Register;
 Var Q : PByte;
 Begin
   Q := Pointer(A);
   RdB := Q^;
 End;
 
-Procedure WrW(A, V : LongInt);
+Procedure WrW(A, V : LongInt); Register;
 Begin
   WrB(A, V And 255);
   WrB(A + 1, (V Shr 8) And 255);
 End;
 
-Procedure WrL(A, V : LongInt);
+Procedure WrL(A, V : LongInt); Register;
 Begin
   WrW(A, V And $FFFF);
   WrW(A + 2, (V Shr 16) And $FFFF);
 End;
 
-Function RdW(A : LongInt) : LongInt;
+Function RdW(A : LongInt) : LongInt; Register;
 Begin
   RdW := RdB(A) Or (RdB(A + 1) Shl 8);
 End;
 
-Function RdL(A : LongInt) : LongInt;
+Function RdL(A : LongInt) : LongInt; Register;
 Begin
   RdL := RdB(A) Or (RdB(A + 1) Shl 8) Or (RdB(A + 2) Shl 16) Or (RdB(A + 3) Shl 24);
 End;
@@ -541,46 +557,46 @@ Begin
   If V < 10 Then IStr2 := '0' + IStr(V) Else IStr2 := IStr(V);
 End;
 
-Function Lo16(V : LongInt) : LongInt;
+Function Lo16(V : LongInt) : LongInt; Register;
 Begin
   Lo16 := V And $FFFF;
 End;
 
-Function Hi16(V : LongInt) : LongInt;
+Function Hi16(V : LongInt) : LongInt; Register;
 Begin
   Hi16 := (V Shr 16) And $FFFF;
 End;
 
-Function S16(V : LongInt) : LongInt;
+Function S16(V : LongInt) : LongInt; Register;
 Begin
   V := V And $FFFF;
   If V >= $8000 Then V := V - $10000;
   S16 := V;
 End;
 
-Function MinI(A, B : LongInt) : LongInt;
+Function MinI(A, B : LongInt) : LongInt; Register;
 Begin
   If A < B Then MinI := A Else MinI := B;
 End;
 
-Function MaxI(A, B : LongInt) : LongInt;
+Function MaxI(A, B : LongInt) : LongInt; Register;
 Begin
   If A > B Then MaxI := A Else MaxI := B;
 End;
 
-Function AbsI(A : LongInt) : LongInt;
+Function AbsI(A : LongInt) : LongInt; Register;
 Begin
   If A < 0 Then AbsI := -A Else AbsI := A;
 End;
 
-Function Clamp(V, A, B : LongInt) : LongInt;
+Function Clamp(V, A, B : LongInt) : LongInt; Register;
 Begin
   If V < A Then V := A;
   If V > B Then V := B;
   Clamp := V;
 End;
 
-Function Rnd(N : LongInt) : LongInt;
+Function Rnd(N : LongInt) : LongInt; Register;
 Begin
   Seed := (Seed * 1103515245 + 12345) And $7FFFFFFF;
   If N <= 0 Then Rnd := 0 Else Rnd := (Seed Shr 8) Mod N;
@@ -590,21 +606,21 @@ End;
 Var
   FxSeed, GenSeed : LongInt;
 
-Function FxRnd(N : LongInt) : LongInt;
+Function FxRnd(N : LongInt) : LongInt; Register;
 Begin
   FxSeed := (FxSeed * 1103515245 + 12345) And $7FFFFFFF;
   If N <= 0 Then FxRnd := 0 Else FxRnd := (FxSeed Shr 8) Mod N;
 End;
 
 { hasard de la fabrication des niveaux (graine fixe par niveau) }
-Function GRnd(N : LongInt) : LongInt;
+Function GRnd(N : LongInt) : LongInt; Register;
 Begin
   GenSeed := (GenSeed * 1103515245 + 12345) And $7FFFFFFF;
   If N <= 0 Then GRnd := 0 Else GRnd := (GenSeed Shr 8) Mod N;
 End;
 
 { bruit fixe d'un point (textures) }
-Function Hash(X, Y, S : LongInt) : LongInt;
+Function Hash(X, Y, S : LongInt) : LongInt; Register;
 Var H : LongInt;
 Begin
   H := X * 374761393 + Y * 668265263 + S * 1274126177;
@@ -613,7 +629,7 @@ Begin
   Hash := H And 255;
 End;
 
-Function ISqrt(N : LongInt) : LongInt;
+Function ISqrt(N : LongInt) : LongInt; Register;
 Var X, Y : LongInt;
 Begin
   If N <= 0 Then
@@ -639,18 +655,18 @@ Begin
   For A := 0 To 256 Do AtT[A] := Round(ArcTan(A / 256) * ANG / (2 * Pi));
 End;
 
-Function SinA(A : LongInt) : LongInt;
+Function SinA(A : LongInt) : LongInt; Register;
 Begin
   SinA := SinT[A And (ANG - 1)];
 End;
 
-Function CosA(A : LongInt) : LongInt;
+Function CosA(A : LongInt) : LongInt; Register;
 Begin
   CosA := SinT[(A + ANG Div 4) And (ANG - 1)];
 End;
 
 { angle (0 a 4095, 0 vers +x, sens des y croissants) du vecteur (Dx, Dy) }
-Function AngOf(Dx, Dy : LongInt) : LongInt;
+Function AngOf(Dx, Dy : LongInt) : LongInt; Register;
 Var Ax, Ay, A : LongInt;
 Begin
   Ax := AbsI(Dx); Ay := AbsI(Dy);
@@ -670,7 +686,7 @@ Begin
   AngOf := A And (ANG - 1);
 End;
 
-Function ADiff(A, B : LongInt) : LongInt;
+Function ADiff(A, B : LongInt) : LongInt; Register;
 Var D : LongInt;
 Begin
   D := (A - B) And (ANG - 1);
@@ -678,13 +694,13 @@ Begin
   ADiff := D;
 End;
 
-Function Dist2(Dx, Dy : LongInt) : LongInt;
+Function Dist2(Dx, Dy : LongInt) : LongInt; Register;
 Begin
   Dx := AbsI(Dx); Dy := AbsI(Dy);
   If (Dx > 40000) Or (Dy > 40000) Then Dist2 := 2000000000 Else Dist2 := Dx * Dx + Dy * Dy;
 End;
 
-Function DistI(Dx, Dy : LongInt) : LongInt;
+Function DistI(Dx, Dy : LongInt) : LongInt; Register;
 Begin
   DistI := ISqrt(Dist2(Dx, Dy));
 End;
@@ -1084,17 +1100,17 @@ Begin
   WrW(LongInt(@Bmi) + 12, 1); WrW(LongInt(@Bmi) + 14, 8);
 End;
 
-Function CHue(H, L : LongInt) : LongInt;
+Function CHue(H, L : LongInt) : LongInt; Register;
 Begin
   CHue := H * 16 + Clamp(L, 0, 15);
 End;
 
-Procedure Pix(X, Y, C : LongInt);
+Procedure Pix(X, Y, C : LongInt); Register;
 Begin
   If (X >= 0) And (X < BW) And (Y >= 0) And (Y < BH) Then Fb[(BH - 1 - Y) * BW + X] := C;
 End;
 
-Function GetPix(X, Y : LongInt) : LongInt;
+Function GetPix(X, Y : LongInt) : LongInt; Register;
 Begin
   If (X >= 0) And (X < BW) And (Y >= 0) And (Y < BH) Then GetPix := Fb[(BH - 1 - Y) * BW + X] Else GetPix := 0;
 End;
@@ -1516,7 +1532,7 @@ Var
 { chaque air fait un nombre entier de mesures : les tableaux ont exactement
   la taille des notes (avant, le reste rempli de zeros ajoutait un silence
   de 8 a 15 croches a chaque reprise et decalait la mesure) }
-Function TuneVal(T, I : LongInt) : LongInt;
+Function TuneVal(T, I : LongInt) : LongInt; Register;
 Begin
   TuneVal := -1;
   Case T Of
@@ -1527,7 +1543,7 @@ Begin
   End;
 End;
 
-Function TuneBass(T, B : LongInt) : LongInt;
+Function TuneBass(T, B : LongInt) : LongInt; Register;
 Var V : LongInt;
 Begin
   V := -1;
@@ -1852,12 +1868,12 @@ Var
   TexAll : Array[0..(NTex + NPool) * 4096 - 1] Of Byte;  { par colonnes : t * 4096 + x * 64 + y }
   TT : Array[0..4095] Of Byte;                           { texture en cours (par lignes) }
 
-Procedure TPut(X, Y, C : LongInt);
+Procedure TPut(X, Y, C : LongInt); Register;
 Begin
   If (X >= 0) And (X < 64) And (Y >= 0) And (Y < 64) Then TT[Y * 64 + X] := C;
 End;
 
-Function TGet(X, Y : LongInt) : LongInt;
+Function TGet(X, Y : LongInt) : LongInt; Register;
 Begin
   TGet := TT[(Y And 63) * 64 + (X And 63)];
 End;
@@ -2566,12 +2582,12 @@ Begin
   FillChar(CvB, SizeOf(CvB), 0);
 End;
 
-Procedure CvP(X, Y, C : LongInt);
+Procedure CvP(X, Y, C : LongInt); Register;
 Begin
   If (X >= 0) And (X < CvW) And (Y >= 0) And (Y < CvH) Then CvB[Y * CvW + X] := C;
 End;
 
-Function CvG(X, Y : LongInt) : LongInt;
+Function CvG(X, Y : LongInt) : LongInt; Register;
 Begin
   If (X >= 0) And (X < CvW) And (Y >= 0) And (Y < CvH) Then CvG := CvB[Y * CvW + X] Else CvG := 0;
 End;
@@ -3009,7 +3025,7 @@ Begin
 End;
 
 { expression de l'image F d'un Smiling de sorte T }
-Function FrameExpr(T, F : LongInt) : LongInt;
+Function FrameExpr(T, F : LongInt) : LongInt; Register;
 Var E : LongInt;
 Begin
   Case F Of
@@ -4080,18 +4096,18 @@ Var
   LevelBaseLight : LongInt;
   UsedDoorway : Array[0..MCells - 1] Of Byte;
 
-Function CellOf(X, Y : LongInt) : LongInt;
+Function CellOf(X, Y : LongInt) : LongInt; Register;
 Begin
   CellOf := (Y And 63) * 64 + (X And 63);
 End;
 
-Function InMap(X, Y : LongInt) : Boolean;
+Function InMap(X, Y : LongInt) : Boolean; Register;
 Begin
   InMap := (X >= 0) And (X < MS) And (Y >= 0) And (Y < MS);
 End;
 
 { case qui arrete le joueur et les Smilings }
-Function Solid(C : LongInt) : Boolean;
+Function Solid(C : LongInt) : Boolean; Register;
 Var K, D : LongInt;
 Begin
   If (C < 0) Or (C >= MCells) Then
@@ -4109,7 +4125,7 @@ Begin
   Else Solid := True;
 End;
 
-Function SolidXY(X, Y : LongInt) : Boolean;
+Function SolidXY(X, Y : LongInt) : Boolean; Register;
 Begin
   If (X < 0) Or (Y < 0) Or (X >= MS * FU) Or (Y >= MS * FU) Then SolidXY := True
   Else SolidXY := Solid((Y Shr 10) * 64 + (X Shr 10));
@@ -4117,7 +4133,7 @@ End;
 
 { ---- fabrication ---- }
 
-Procedure SetWall(C, T : LongInt);
+Procedure SetWall(C, T : LongInt); Register;
 Begin
   MKind[C] := MK_WALL;
   MTex[C] := T;
@@ -4160,12 +4176,12 @@ Begin
   End;
 End;
 
-Function SlotX(S : LongInt) : LongInt;
+Function SlotX(S : LongInt) : LongInt; Register;
 Begin
   SlotX := GOx + (S Mod GW) * 10;
 End;
 
-Function SlotY(S : LongInt) : LongInt;
+Function SlotY(S : LongInt) : LongInt; Register;
 Begin
   SlotY := GOy + (S Div GW) * 10;
 End;
@@ -4243,7 +4259,7 @@ Begin
   End;
 End;
 
-Function IsAnc(A, B : LongInt) : Boolean;     { A est-il un ancetre de B (ou B) ? }
+Function IsAnc(A, B : LongInt) : Boolean; Register;     { A est-il un ancetre de B (ou B) ? }
 Begin
   While (B >= 0) And (B <> A) Do B := RPar[B];
   IsAnc := B = A;
@@ -5196,7 +5212,7 @@ Var
   FeasKeys, FeasBoss : LongInt;
   FeasSwOn : Array[0..MaxDoor - 1] Of Byte;
 
-Function FeasPass(C : LongInt) : Boolean;
+Function FeasPass(C : LongInt) : Boolean; Register;
 Var K, D : LongInt;
 Begin
   K := MKind[C];
@@ -5249,7 +5265,7 @@ Begin
   FeasBfs := T;
 End;
 
-Function NearReach(C : LongInt) : Boolean;
+Function NearReach(C : LongInt) : Boolean; Register;
 Var X, Y : LongInt;
 Begin
   X := C And 63; Y := C Shr 6;
@@ -5384,7 +5400,7 @@ Begin
   Score := Score + N; LevScore := LevScore + N;
 End;
 
-Function AmmoMax(K : LongInt) : LongInt;
+Function AmmoMax(K : LongInt) : LongInt; Register;
 Begin
   AmmoMax := AmMax[K] * AmMul;
 End;
@@ -5526,7 +5542,7 @@ Begin
 End;
 
 { couleur d'une bille : selon la couleur choisie ou au hasard (multicolore) }
-Function ShotHue(Col : LongInt) : LongInt;
+Function ShotHue(Col : LongInt) : LongInt; Register;
 Begin
   If Col = PC_MULTI Then ShotHue := MultiHue[Rnd(7)] Else ShotHue := PCHue[Col];
 End;
@@ -5752,7 +5768,7 @@ End;
 
 { ---- mouvement et collisions ---- }
 
-Function Blocked(X, Y, R : LongInt) : Boolean;
+Function Blocked(X, Y, R : LongInt) : Boolean; Register;
 Begin
   Blocked := SolidXY(X - R, Y - R) Or SolidXY(X + R, Y - R) Or SolidXY(X - R, Y + R) Or SolidXY(X + R, Y + R);
 End;
@@ -5794,7 +5810,7 @@ End;
 
 { ---- portes, interrupteurs, murs secrets ---- }
 
-Function DoorFree(D : LongInt) : Boolean;
+Function DoorFree(D : LongInt) : Boolean; Register;
 Var C, K : LongInt;
 Begin
   C := DCell[D];
@@ -6026,7 +6042,7 @@ End;
 
 { ---- armes ---- }
 
-Function HasAmmoFor(W : LongInt) : Boolean;
+Function HasAmmoFor(W : LongInt) : Boolean; Register;
 Begin
   If W = 1 Then HasAmmoFor := True
   Else If WMag[W] > 0 Then HasAmmoFor := (WClip[W] > 0) Or (Am[WAmmo[W]] > 0)
@@ -7171,6 +7187,7 @@ Var
   VB : Array[0..MaxVW * MaxVH - 1] Of Byte;
   ZB, CamT, ColTop, ColBot : Array[0..MaxVW - 1] Of LongInt;
   RowDist : Array[0..MaxVH - 1] Of LongInt;
+  RowFog : Array[0..MaxVH - 1] Of LongInt;     { RowDist[Y] Div FogDiv }
   SkyRow : Array[0..MaxVH - 1] Of Byte;
   { sprites a dessiner }
   SlN : LongInt;
@@ -7200,20 +7217,107 @@ Begin
     D := 2 * Y + 1 - RH;
     If D <= 0 Then RowDist[Y] := 40000
     Else RowDist[Y] := MinI(40000, FxR * 1024 Div D);
+    RowFog[Y] := RowDist[Y] Div FogDiv;
     SkyRow[Y] := CHue(H_BLUE, Clamp(1 + Y * 5 Div MaxI(1, RH Div 2), 1, 6));
   End;
 End;
 
 { case connue (carte) }
-Procedure MarkKnown(C : LongInt);
+Procedure MarkKnown(C : LongInt); Register;
 Begin
   MFlag[C] := MFlag[C] Or MF_KNOWN;
 End;
 
+{ colonne du mur (lignes Y0 a Y1 de la colonne X) : texture WcBase,
+  coordonnee WcV (16.16) et pas WcVs, niveau de lumiere WcL (x 256) ;
+  routine a part pour que ses variables aient les registres }
+Var
+  WcV, WcVs, WcBase, WcL, FcRdx, FcRdy : LongInt;
+
+Var
+  ColLit : Array[0..63] Of Byte;    { les 64 points de la colonne de texture, deja ombres }
+
+Procedure WallCol(X, Y0, Y1 : LongInt); Register;
+Var Idx, V, Y, Vs, Base, L, K : LongInt;
+Begin
+  V := WcV; Vs := WcVs; Base := WcBase; L := WcL;
+  Idx := Y0 * RW + X;
+  If Y1 - Y0 >= 48 Then
+  Begin
+    { mur haut (proche) : la colonne de texture ombree une fois (64
+      points), puis une seule lecture par point }
+    For K := 0 To 63 Do ColLit[K] := LTab[L + TexAll[Base + K]];
+    For Y := Y0 To Y1 Do
+    Begin
+      VB[Idx] := ColLit[(V Shr 16) And 63];
+      V := V + Vs;
+      Idx := Idx + RW;
+    End;
+  End
+  Else
+    For Y := Y0 To Y1 Do
+    Begin
+      VB[Idx] := LTab[L + TexAll[Base + ((V Shr 16) And 63)]];
+      V := V + Vs;
+      Idx := Idx + RW;
+    End;
+End;
+
+{ sol et plafond de la colonne X sous la ligne Y1 (rayon FcRdx, FcRdy) ;
+  memes calculs qu'avant, avec les index de VB avances d'une ligne a
+  l'autre et la division par FogDiv lue dans RowFog }
+Procedure FloorCol(X, Y1 : LongInt); Register;
+Var Y, Tt, Wx, Wy, C, Bx, L, Cl, Pc, Ft, Ct, Ib, It, Rdx, Rdy, Night : LongInt;
+Begin
+  Rdx := FcRdx; Rdy := FcRdy; Night := PNightT;
+  Ib := (Y1 + 1) * RW + X;
+  It := (RH - 2 - Y1) * RW + X;
+  For Y := Y1 + 1 To RH - 1 Do
+  Begin
+    Tt := RowDist[Y];
+    Wx := PX + ((Tt * Rdx + $40000000) Shr 14) - 65536;
+    Wy := PY + ((Tt * Rdy + $40000000) Shr 14) - 65536;
+    { hors de la carte : Wx ou Wy < 0 ou >= 65536 (un seul test) }
+    If ((Wx Or Wy) And $FFFF0000) <> 0 Then
+    Begin
+      VB[Ib] := 0; VB[It] := 0;
+    End
+    Else
+    Begin
+      C := ((Wy Shr 10) Shl 6) Or (Wx Shr 10);
+      Bx := (((Wx Shr 4) And 63) Shl 6) Or ((Wy Shr 4) And 63);
+      If Night > 0 Then L := 15 Else L := MLight[C] - RowFog[Y];
+      If L < 0 Then L := 0;
+      Cl := L Shl 8;
+      Pc := MFPaint[C];
+      If Pc <> 0 Then Ft := NTex + Pc - 1
+      Else
+      Begin
+        Ft := MFloor[C];
+        If Ft = T_HAZ0 Then Ft := T_HAZ0 + HazFrame;
+      End;
+      VB[Ib] := LTab[Cl + TexAll[(Ft Shl 12) + Bx]];
+      If (MFlag[C] And MF_SKY) <> 0 Then
+      Begin
+        Ct := RH - 1 - Y;
+        If Hash((PA Shr 3) + X, Ct, 5) < 3 Then VB[It] := C_WHITE Else VB[It] := SkyRow[Ct];
+      End
+      Else
+      Begin
+        Ct := MCeil[C];
+        If (Ct = T_LAMPC) And (Night = 0) Then Cl := MinI(15, L + 3) * 256;
+        VB[It] := LTab[Cl + TexAll[(Ct Shl 12) + Bx]];
+      End;
+    End;
+    Ib := Ib + RW;
+    It := It - RW;
+  End;
+End;
+
 { un rayon (colonne X de la vue) : mur, porte, sol et plafond }
 Procedure CastColumn(X : LongInt);
-Var Rdx, Rdy, Mx, My, StX, StY, DdX, DdY, SdX, SdY, Side, C, K, T, Hit, Tex, U, Fr, Lh, Top, Bot, Y, Y0, Y1,
-    Vs, V, L, Lb, Prev, Cx, Cy, Td, Tn, D, Base, Wx, Wy, Fc, Tt, Ft, Ct, Cl, Pc, Idx, Bx : LongInt;
+Var Rdx, Rdy, Mx, My, StX, StY, DdX, DdY, SdX, SdY, Side, C, K, T, Hit, Tex, U, Fr, Lh, Top, Bot, Y0, Y1,
+    L, Lb, Prev, Cx, Cy, Td, Tn, D, Fc : LongInt;
 Begin
   Rdx := CosP - SinP * CamT[X] Div 16384;
   Rdy := SinP + CosP * CamT[X] Div 16384;
@@ -7380,61 +7484,20 @@ Begin
   ColTop[X] := Y0; ColBot[X] := Y1;
   If Hit <> 0 Then
   Begin
-    Vs := (64 Shl 16) Div MaxI(1, Lh);
-    V := (Y0 - Top) * Vs;
-    Base := Tex * 4096 + (U And 63) * 64;
-    Idx := Y0 * RW + X;
-    L := L * 256;
-    For Y := Y0 To Y1 Do
-    Begin
-      VB[Idx] := LTab[L + TexAll[Base + ((V Shr 16) And 63)]];
-      V := V + Vs;
-      Idx := Idx + RW;
-    End;
+    WcVs := (64 Shl 16) Div MaxI(1, Lh);
+    WcV := (Y0 - Top) * WcVs;
+    WcBase := Tex * 4096 + (U And 63) * 64;
+    WcL := L * 256;
+    WallCol(X, Y0, Y1);
   End;
   { sol et plafond }
-  Ft := 0;
-  For Y := Y1 + 1 To RH - 1 Do
-  Begin
-    Tt := RowDist[Y];
-    Wx := PX + ((Tt * Rdx + $40000000) Shr 14) - 65536;
-    Wy := PY + ((Tt * Rdy + $40000000) Shr 14) - 65536;
-    If (Wx < 0) Or (Wy < 0) Or (Wx >= 65536) Or (Wy >= 65536) Then
-    Begin
-      VB[Y * RW + X] := 0; VB[(RH - 1 - Y) * RW + X] := 0;
-      Continue;
-    End;
-    C := (Wy Shr 10) * 64 + (Wx Shr 10);
-    Bx := ((Wx Shr 4) And 63) * 64 + ((Wy Shr 4) And 63);
-    If PNightT > 0 Then L := 15 Else L := MLight[C] - Tt Div FogDiv;
-    If L < 0 Then L := 0;
-    Cl := L * 256;
-    Pc := MFPaint[C];
-    If Pc <> 0 Then Ft := NTex + Pc - 1
-    Else
-    Begin
-      Ft := MFloor[C];
-      If Ft = T_HAZ0 Then Ft := T_HAZ0 + HazFrame;
-    End;
-    VB[Y * RW + X] := LTab[Cl + TexAll[Ft * 4096 + Bx]];
-    If (MFlag[C] And MF_SKY) <> 0 Then
-    Begin
-      Ct := RH - 1 - Y;
-      If Hash((PA Shr 3) + X, Ct, 5) < 3 Then VB[Ct * RW + X] := C_WHITE Else VB[Ct * RW + X] := SkyRow[Ct];
-    End
-    Else
-    Begin
-      Ct := MCeil[C];
-      If (Ct = T_LAMPC) And (PNightT = 0) Then Cl := MinI(15, L + 3) * 256;
-      VB[(RH - 1 - Y) * RW + X] := LTab[Cl + TexAll[Ct * 4096 + Bx]];
-    End;
-  End;
-  If Ft = 0 Then;
+  FcRdx := Rdx; FcRdy := Rdy;
+  FloorCol(X, Y1);
 End;
 
 { ---- sprites ---- }
 
-Procedure AddSpr(D, K, I : LongInt);
+Procedure AddSpr(D, K, I : LongInt); Register;
 Begin
   If SlN >= MaxSprL Then Exit;
   SlD[SlN] := D; SlK[SlN] := K; SlI[SlN] := I;
@@ -7442,7 +7505,7 @@ Begin
 End;
 
 { image d'un Smiling selon son etat }
-Function ActorFrame(A : LongInt) : LongInt;
+Function ActorFrame(A : LongInt) : LongInt; Register;
 Var F, P, T : LongInt;
 Begin
   T := AcT[A];
@@ -7466,7 +7529,8 @@ End;
 
 { dessine l'image F (centre X du monde Lat/Depth deja calcule) }
 Procedure DrawSprite(F, Sx, Depth, Wh, Z, Light, Act : LongInt);
-Var H, W, X0, Y0, X1, Y1, X, Y, Us, Vs, U, V, Sw, Sh, B, C, L, Yf, Idx, Mb, Mv : LongInt;
+Var H, W, X0, Y0, X1, Y1, X, Y, Us, Vs, U, V, Sw, Sh, B, C, L, Yf, Idx, Mb, Mv, Ye, K : LongInt;
+    MRow : Array[0..255] Of LongInt;   { rangee du masque (x 32) de chaque rangee de l'image }
 Begin
   If (F < 0) Or (F >= SF_TOTAL) Then Exit;
   Sw := SprW[F]; Sh := SprH[F];
@@ -7482,6 +7546,9 @@ Begin
   Us := (Sw Shl 16) Div W; Vs := (Sh Shl 16) Div H;
   If PNightT > 0 Then L := 15 Else L := Light - Depth Div FogDiv;
   L := Clamp(L, 1, 15) * 256;
+  If (Act >= 0) And (Sh <= 256) Then
+    For K := 0 To Sh - 1 Do MRow[K] := (K * 32 Div Sh) * 32;
+  Ye := MinI(RH - 1, Y1);
   For X := MaxI(0, X0) To MinI(RW - 1, X1) Do
   Begin
     If Depth >= ZB[X] Then Continue;
@@ -7493,14 +7560,15 @@ Begin
     Y := MaxI(0, Y0);
     V := (Y - Y0) * Vs;
     Idx := Y * RW + X;
-    While Y <= MinI(RH - 1, Y1) Do
+    While Y <= Ye Do
     Begin
       C := Spr[B + (V Shr 16)];
       If C <> 0 Then
       Begin
         If (Mb >= 0) And (C <> C_OUT) Then
         Begin
-          Mv := AMask[Mb + ((V Shr 16) * 32 Div Sh) * 32];
+          If Sh <= 256 Then Mv := AMask[Mb + MRow[V Shr 16]]
+          Else Mv := AMask[Mb + ((V Shr 16) * 32 Div Sh) * 32];
           If Mv <> 0 Then C := Mv;
         End;
         VB[Idx] := LTab[L + C];
@@ -7651,8 +7719,26 @@ End;
 
 { ---- arme, viseur, teintes ---- }
 
+Var
+  WpSyT : Array[0..MaxVH - 1] Of LongInt;   { rangee de l'image de l'arme de chaque ligne de la vue }
+  WpYs, WpYe : LongInt;                     { lignes de la vue ou l'arme est dessinee }
+
+{ une colonne de l'arme : rangees WpSyT de la colonne B de l'image, a
+  partir du point Idx de la vue (routine a part : ses variables ont les
+  registres) }
+Procedure WeapCol(B, Idx : LongInt); Register;
+Var Y, C : LongInt;
+Begin
+  For Y := WpYs To WpYe Do
+  Begin
+    C := Spr[B + WpSyT[Y]];
+    If C <> 0 Then VB[Idx] := C;
+    Idx := Idx + RW;
+  End;
+End;
+
 Procedure DrawWeaponView;
-Var F, W, H, X0, Y0, X, Y, Sx, Sy, C, Bob, Dip, Num, Den, Sw, Sh, B : LongInt;
+Var F, W, H, X0, Y0, X, Y, Sx, Sy, Bob, Dip, Num, Den, Sw, Sh, B, Ye, Ys : LongInt;
 Begin
   If (PDead <> 0) Or (CurW < 1) Then Exit;
   F := SF_WEAP + (CurW - 1) * 2;
@@ -7669,18 +7755,24 @@ Begin
   If (WFireT > 0) And (CurW > 1) Then Dip := Dip - RH Div 60;
   X0 := RW Div 2 - W Div 2 + AbsI(Bob) + RW Div 16;
   Y0 := RH - H + AbsI(Bob) Div 2 + Dip + RH Div 40;
+  { lignes Ys..Ye : celles ou la rangee de l'image reste dans l'image
+    (la boucle d'avant s'arretait a la premiere rangee >= Sh) }
+  Ys := MaxI(0, Y0);
+  Ye := Ys - 1;
+  For Y := Ys To RH - 1 Do
+  Begin
+    Sy := (Y - Y0) * Den Div Num;
+    If Sy >= Sh Then Break;
+    WpSyT[Y] := Sy;
+    Ye := Y;
+  End;
+  WpYs := Ys; WpYe := Ye;
   For X := MaxI(0, X0) To MinI(RW - 1, X0 + W - 1) Do
   Begin
     Sx := (X - X0) * Den Div Num;
     If Sx >= Sw Then Sx := Sw - 1;
     B := SprOfs[F] + Sx * Sh;
-    For Y := MaxI(0, Y0) To RH - 1 Do
-    Begin
-      Sy := (Y - Y0) * Den Div Num;
-      If Sy >= Sh Then Break;
-      C := Spr[B + Sy];
-      If C <> 0 Then VB[Y * RW + X] := C;
-    End;
+    WeapCol(B, Ys * RW + X);
   End;
 End;
 
@@ -7787,7 +7879,7 @@ Var
   HudSig, HudDirty, TitleSel, InfoPage, ViewBorderDone, SnowPh : LongInt;
   TitleY0 : LongInt;
 
-Function Pct(A, B : LongInt) : LongInt;
+Function Pct(A, B : LongInt) : LongInt; Register;
 Begin
   If B <= 0 Then Pct := 100 Else Pct := A * 100 Div B;
 End;
@@ -10260,6 +10352,10 @@ End;
 { Essais (/TEST) : resultats sur COM1                                   }
 { ==================================================================== }
 
+{ les essais et le banc (/BENCH) sont compiles sans l'optimiseur : le
+  banc coute le meme temps avec et sans les optimisations mesurees }
+{$OPTIMIZATION OFF}
+
 Var
   TOk, TBad, TN : LongInt;
   SimDist : Array[0..MCells - 1] Of LongInt;
@@ -10962,6 +11058,39 @@ Begin
   End;
 End;
 
+{ ---- banc d'essai (/BENCH) : images rendues pendant une partie simulee ---- }
+
+Function KTicks : LongInt; External 'DOSCALLS' Name 'GetTickCount';
+
+Type
+  TBnLongs = Array[0..$3FFFFF] Of LongInt;
+  PBnLongs = ^TBnLongs;
+
+Var
+  BenchOn, BnRen, BnFrames, BnHash : LongInt;
+
+{ empreinte de N octets (multiple de 4) ajoutee a H }
+Function BnMix(H : LongInt; P : Pointer; N : LongInt) : LongInt;
+Var K : LongInt;
+    Q : PBnLongs;
+Begin
+  Q := PBnLongs(P);
+  For K := 0 To N Div 4 - 1 Do H := ((H Xor Q^[K]) * 16777619) Xor (H Shr 15);
+  BnMix := H;
+End;
+
+{ appele par SimLevel apres chaque pas : une image tous les 4 pas }
+Procedure BenchFrame(Steps : LongInt);
+Var T : LongInt;
+Begin
+  If (BenchOn = 0) Or ((Steps And 3) <> 0) Or (Screen <> SC_PLAY) Then Exit;
+  T := KTicks;
+  RenderView;
+  BnRen := BnRen + KTicks - T;
+  Inc(BnFrames);
+  BnHash := BnMix(BnHash, @VB, (RW * RH) And (Not 3));
+End;
+
 Function SimLevel(L, MaxSteps : LongInt; Var Steps : LongInt) : Boolean;
 Var Goal, C, K, N, Best, Bd, X, Y, Tx, Ty, Want, Stuck, Ox, Oy : LongInt;
 Begin
@@ -11031,6 +11160,7 @@ Begin
       End;
     End;
     GameStep;
+    If BenchOn <> 0 Then BenchFrame(Steps);
     If (AbsI(PX - Ox) + AbsI(PY - Oy) < 20) And (LiftT = 0) Then Inc(Stuck) Else Stuck := 0;
     Ox := PX; Oy := PY;
   End;
@@ -11088,6 +11218,101 @@ Begin
   Log('APOCAL /TEST : ' + IStr(TN) + ' essais, ' + IStr(TOk) + ' OK, ' + IStr(TBad) + ' ECHEC');
 End;
 
+
+{ ==================================================================== }
+{ Banc d'essai (/BENCH) : temps (ms, horloge du noyau) et empreintes    }
+{ des resultats sur COM1 ; les empreintes ne doivent pas changer d'une  }
+{ version du programme a l'autre                                        }
+{ ==================================================================== }
+
+Function BnHex(V : LongInt) : String;
+Const Hx : String[16] = '0123456789ABCDEF';
+Var S : String;
+    K : LongInt;
+Begin
+  S := '';
+  For K := 7 DownTo 0 Do S := S + Hx[((V Shr (K * 4)) And 15) + 1];
+  BnHex := S;
+End;
+
+Procedure RunBench;
+Var T0, T, Tall, E, L, H, F, K, V, Dl, St, Lv : LongInt;
+    Ok : Boolean;
+Begin
+  Log('APOCAL /BENCH : debut');
+  Seed := 12345; FxSeed := 99;
+  Tall := KTicks;
+  { textures des trois episodes }
+  InitPal;
+  T := KTicks; H := 0;
+  For E := 0 To 2 Do
+  Begin
+    MakeTextures(E);
+    H := BnMix(H, @TexAll, SizeOf(TexAll));
+  End;
+  Log('textures (3 episodes) : ' + IStr(KTicks - T) + ' ms, empreinte ' + BnHex(H));
+  T := KTicks;
+  MakeSprites;
+  H := BnMix(SprUsed, @Spr, SprUsed And (Not 3));
+  Log('images (sprites) : ' + IStr(KTicks - T) + ' ms, empreinte ' + BnHex(H));
+  { fabrication des 28 niveaux et parcours en largeur }
+  T := KTicks; H := 0;
+  For L := 0 To 27 Do
+  Begin
+    GMode := GM_CAMP; GDiff := 2;
+    GenLevel(L);
+    PopulateLevel(L, 2, GM_CAMP);
+    F := Feasible;
+    H := BnMix(H, @MKind, MCells); H := BnMix(H, @MTex, MCells); H := BnMix(H, @MFloor, MCells);
+    H := BnMix(H, @MCeil, MCells); H := BnMix(H, @MLight, MCells); H := BnMix(H, @MDoor, MCells);
+    H := H Xor (F * 7 + NAct * 131 + NItem * 9973 + NDec * 31);
+  End;
+  Log('niveaux (28 fabriques, parcours) : ' + IStr(KTicks - T) + ' ms, empreinte ' + BnHex(H));
+  { parties simulees avec une image tous les 4 pas (vue 400 x 238) }
+  ViewIdx := 2; DetLow := 0; SetupView;
+  For K := 0 To 2 Do
+  Begin
+    Case K Of
+      0 : Lv := 0;
+      1 : Lv := 10;
+    Else
+      Lv := 20;
+    End;
+    Seed := 12345 + K; FxSeed := 99;
+    BenchOn := 1; BnRen := 0; BnFrames := 0; BnHash := 0;
+    T := KTicks;
+    Ok := SimLevel(Lv, 9000, St);
+    T := KTicks - T;
+    BenchOn := 0;
+    H := Score * 31 + Kills * 7 + PX * 3 + PY + LevTicks * 131;
+    If Ok Then H := H + 1;
+    Log('partie ' + IStr(Lv Div 9 + 1) + '-' + IStr(Lv Mod 9 + 1) + ' : ' + IStr(St) + ' pas, ' + IStr(BnFrames) +
+        ' images ; rendu ' + IStr(BnRen) + ' ms, simulation ' + IStr(T - BnRen) + ' ms ; empreintes ' + BnHex(BnHash) +
+        ' ' + BnHex(H));
+  End;
+  GodMode := 0;
+  { les 6 tailles de vue, detail normal et bas, 16 directions }
+  Seed := 12345; FxSeed := 99;
+  NewGame(GM_CAMP, 0, 2);
+  T := KTicks; H := 0; F := 0;
+  For V := 0 To NViews - 1 Do
+    For Dl := 0 To 1 Do
+    Begin
+      ViewIdx := V; DetLow := Dl; SetupView;
+      For K := 0 To 15 Do
+      Begin
+        PA := K * (ANG Div 16); PA16 := PA * 16;
+        RenderView;
+        Inc(F);
+        H := BnMix(H, @VB, (RW * RH) And (Not 3));
+      End;
+    End;
+  H := BnMix(H, @Fb, SizeOf(Fb));
+  Log('vues (6 tailles x 2 details x 16 directions, ' + IStr(F) + ' images) : ' + IStr(KTicks - T) + ' ms, empreinte ' + BnHex(H));
+  Log('APOCAL /BENCH : total ' + IStr(KTicks - Tall) + ' ms');
+End;
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+
 { ==================================================================== }
 { Programme principal                                                   }
 { ==================================================================== }
@@ -11105,7 +11330,7 @@ BEGIN
   FxSeed := 99;
   Tick := 0; Client := 0; Frame := 0; Hps := 0; CW := CWant; CH := CHWant;
   SoundOn := 1; MusicOn := 1; TestMode := 0; Modal := 0; Paused := 0; InDlg := 0; MenuUp := 0; MenuStale := 0;
-  WasActive := 1; NoIni := 0; PerfOn := 0; GodArg := 0; ArmsArg := 0;
+  WasActive := 1; NoIni := 0; PerfOn := 0; GodArg := 0; ArmsArg := 0; BenchArg := 0; BenchOn := 0;
   MdmFn := 0; FnStream := 0; StreamOn := 0; StrRetry := 0; MusicWant := 1; MTune := -2; FontH := 0;
   GpMod := 0; PadOk := 0; PadErr := 0; PadUse := 1; PadVib := 1; PadIdx := 0; PadConn := 0; PadPrev := 0;
   RumbleT := 0; RumbleBig := 0; PadNote := ''; PadNoteT := 0;
@@ -11132,6 +11357,10 @@ BEGIN
     If S = '/NOINI' Then NoIni := 1;
     If S = '/PERF' Then PerfOn := 1;
     If S = '/TEST' Then TestMode := 1;
+    If S = '/BENCH' Then
+    Begin
+      TestMode := 1; BenchArg := 1;
+    End;
   End;
   If (TestMode = 0) And (NoIni = 0) Then LoadIni;
   For K := 1 To ParamCount Do
@@ -11175,6 +11404,11 @@ BEGIN
   NgDiff := DefDiff;
   If ModeArg >= 0 Then NgMode := ModeArg;
   InitTrig;
+  If BenchArg <> 0 Then
+  Begin
+    RunBench;
+    Halt(0);
+  End;
   If TestMode <> 0 Then
   Begin
     RunTests;
