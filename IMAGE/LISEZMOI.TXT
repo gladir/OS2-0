@@ -11304,3 +11304,15 @@ Sur OS2-Zero lui-meme, IP_DNS=127.0.0.1 fait passer les recherches de
 noms par le Serveur DNS. Reglages et journal : C:\DNSSRV\DNSSRV.CFG et
 DNSSRV.LOG. DNSSRV /? donne les parametres ; DNSSRV /TEST fait les
 essais (resultats sur COM1).
+
+Serveur DNS : zones sur le CD en direct (corrige)
+-------------------------------------------------
+
+Sur le CD-ROM en direct, CONFIG.SYS a SET ETC=D:\MPTN\ETC (disque
+virtuel). Ce repertoire n'existe pas encore quand DNSSRV est lance par
+RUN= : TCPIP32.DLL ne le cree qu'au premier usage du reseau. DNSSRV
+voyait bien la variable ETC, mais ecrivait alors DNSZONE.TXT dans
+C:\MPTN\ETC, la petite zone d'ecriture du CD. Il cree maintenant le
+repertoire de %ETC% avant de chercher ailleurs. L'environnement de
+CONFIG.SYS est bien transmis aux programmes PM (RUN=, CMD, DETACH,
+bureau).

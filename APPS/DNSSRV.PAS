@@ -1035,7 +1035,7 @@ Const
   qReload = 1; qFlush = 2; qStatReset = 3; qUpstream = 4;
 
 Procedure PickDirs;
-Var T : String;
+Var T : String; K : LongInt;
 Begin
   T := PEnv('DNSSRV_DIR');
   If T <> '' Then DataDir := T
@@ -1055,6 +1055,19 @@ Begin
   EtcDir := PEnv('ETC');
   While (Length(EtcDir) > 3) And (EtcDir[Length(EtcDir)] = '\') Do Delete(EtcDir, Length(EtcDir), 1);
   {$IFDEF OS2PC}
+  { %ETC% qui n'existe pas encore (CD en direct : ETC=D:\MPTN\ETC sur le
+    disque virtuel, que TCPIP32 ne cree qu'au premier usage du reseau,
+    souvent apres le demarrage de DNSSRV par RUN=) : le creer, niveau par
+    niveau, plutot que de retomber sur C:\MPTN\ETC (avant, les zones
+    allaient dans la petite zone d'ecriture du CD alors que ETC etait
+    bien vue) }
+  If (Length(EtcDir) > 3) And Not PIsDir(EtcDir) Then
+    For K := 4 To Length(EtcDir) Do
+      If (EtcDir[K] = '\') Or (K = Length(EtcDir)) Then
+      Begin
+        If EtcDir[K] = '\' Then Dummy := Ord(PMkDir(Copy(EtcDir, 1, K - 1)))
+        Else Dummy := Ord(PMkDir(EtcDir));
+      End;
   If (EtcDir = '') Or Not PIsDir(EtcDir) Then
   Begin
     If Not PIsDir('C:\MPTN\ETC') Then
