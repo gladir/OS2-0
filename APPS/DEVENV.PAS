@@ -41,6 +41,33 @@
   depot, creer un projet, solutions recentes) s'ouvre quand le programme
   est lance sans fichier.
 
+  Telecharger un projet (demande 319) : cinquieme bouton de la colonne
+  Commencer de la fenetre de demarrage, et Fichier, Telecharger un
+  projet... (pas dans le menu Git : il ne tiendrait plus en 640 x 480).
+  La boite presente une liste de depots Git (nom, destination,
+  deja telecharge ou non ; adresse, branche, taille estimee et espace
+  libre du projet choisi en dessous) avec les boutons Telecharger,
+  Ajouter..., Modifier..., Supprimer, Predefinis, Aide (F1) et Fermer.
+  Deux projets predefinis, depots publics de l'auteur : boso
+  (https://github.com/gladir/boso, branche master -> \SOURCE\boso) et
+  CRM-DarkSlateBlue (https://github.com/gladir/CRM-DarkSlateBlue, branche
+  main -> \SOURCE\CRM-DarkSlateBlue). Ajouter et Modifier : nom, adresse
+  du depot (https://, http://, git://, file://, chemin local), branche
+  facultative, dossier de destination, verifies avant d'etre gardes ;
+  Supprimer retire le projet de la liste (confirmation) sans effacer ses
+  fichiers ; Predefinis remet ceux qui manquent. La liste est dans
+  DEVENV.INI (DlInit, Dl1=...). Telecharger reprend "Cloner un depot" :
+  git clone [-b branche] par la file des travaux asynchrones (le bureau
+  ne gele pas), Ko ecrits et part de la taille estimee dans la barre
+  d'etat, Echap annule ; un projet deja telecharge se met a jour par git
+  pull si on le veut ; a la fin, le dossier peut s'ouvrir dans Vitrine
+  Studio. Un dossier sans unite va sur l'unite systeme : C: sur un disque
+  dur, D: sur le CD en direct (premiere partition d'un disque dur, sinon
+  le disque virtuel HPFS de 4 Mo : l'espace manque, un message le dit
+  avant de commencer). Un echec est explique d'apres la sortie de git et
+  l'espace libre : pas de reseau, depot ou branche introuvable, espace
+  insuffisant.
+
   Solutions (.sln, format 12.00 de Visual Studio 2010 a 2022) : lignes
   Project("(type)") = "Nom", "chemin", "(GUID)" ... EndProject, sections
   SolutionItems et ProjectDependencies, sections globales
@@ -220,6 +247,8 @@ Function DosWaitChild(Action, Option, PRes, PPid, Pid : LongInt) : LongInt; Exte
 Function DosKillProcess(Action, Pid : LongInt) : LongInt; External 'DOSCALLS';
 Function DosAllocSharedMem(PPb, PName, Cb, Flag : LongInt) : LongInt; External 'DOSCALLS';
 Function DosGetNamedSharedMem(PPb, PName, Flag : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryFSInfo(Disk, Level, PBuf, Cb : LongInt) : LongInt; External 'DOSCALLS';
+Function KDisk(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnDiskCtl';
 
 Type
   PStr = ^String;
@@ -6538,6 +6567,7 @@ Const
   CM_NEWPROJ = 101; CM_OPENSLN = 102; CM_OPENFOLDER = 103; CM_OPENFILE = 104; CM_CLONE = 105;
   CM_STARTWIN = 106; CM_ADDNEWPROJ = 107; CM_ADDEXISTPROJ = 108; CM_CLOSE = 109; CM_CLOSESLN = 110;
   CM_SAVE = 111; CM_SAVEAS = 112; CM_SAVEALL = 113; CM_NEWFILE = 114; CM_EXIT = 119;
+  CM_DLOAD = 115;                      { Telecharger un projet... (demande 319) }
   CM_RECMENU = 120; CM_REC0 = 121; CM_RECNONE = 129;
   { Edition }
   CM_UNDO = 201; CM_REDO = 202; CM_CUT = 203; CM_COPY = 204; CM_PASTE = 205; CM_CLEAR = 206;
@@ -6617,6 +6647,7 @@ Const
   { suite d'une commande git }
   GA_NONE = 0; GA_STATUS = 1; GA_BRANCHES = 2; GA_LOG = 3; GA_DIFF = 4; GA_CLONE = 5; GA_RELOAD = 6;
   GA_INIT = 7; GA_SHOWOUT = 8; GA_REVERT = 9;
+  GA_DLOAD = 10; GA_DPULL = 11;        { Telecharger un projet : clonage, mise a jour }
   MAXJOB = 64;
 
 Type
@@ -7361,12 +7392,12 @@ End;
 { ==================================================================== }
 
 Const
-  NICON = 31;
+  NICON = 32;
   IC_NEWPROJ = 0; IC_OPEN = 1; IC_SAVE = 2; IC_SAVEALL = 3; IC_UNDO = 4; IC_REDO = 5; IC_BUILD = 6;
   IC_STOP = 7; IC_FIND = 8; IC_RUN = 9; IC_SOL = 10; IC_CSPROJ = 11; IC_CPPPROJ = 12; IC_FOLDER = 13;
   IC_FOLDERO = 14; IC_CS = 15; IC_CPP = 16; IC_H = 17; IC_TXT = 18; IC_XML = 19; IC_DEPS = 20;
   IC_PKG = 21; IC_PREF = 22; IC_FW = 23; IC_BAD = 24; IC_ERR = 25; IC_WARN = 26; IC_INFO = 27;
-  IC_MD = 28; IC_GIT = 29; IC_ASM = 30;
+  IC_MD = 28; IC_GIT = 29; IC_ASM = 30; IC_DLOAD = 31;
   { couleurs : . fond, k noir, w blanc, g gris fonce, l gris clair, b bleu
     fonce, B bleu, r rouge fonce, R rouge, y jaune, Y jaune fonce, n vert
     fonce, G vert, c cyan fonce, p violet, P rose }
@@ -7528,7 +7559,12 @@ Const
     '................', '................', '................', '.gggggggggggggg.',
     '.glllllllllllg.', '.gggggggggggggg.', '................', '.gggggggggggggg.',
     '.glllllllllllg.', '.gggggggggggggg.', '................', '................',
-    '................', '................', '................', '................');
+    '................', '................', '................', '................',
+    { 31 Telecharger (fleche vers un plateau) }
+    '................', '......kkkk......', '......kGGk......', '......kGGk......',
+    '......kGGk......', '......kGGk......', '...kkkkGGkkkk...', '....kGGGGGGk....',
+    '.....kGGGGk.....', '......kGGk......', '.......kk.......', '.k............k.',
+    '.kbbbbbbbbbbbbk.', '.kbbbbbbbbbbbbk.', '.kkkkkkkkkkkkkk.', '................');
   TbBtnW = 24; TbBtnH = 22; TbSepW = 8;
 
 Var
@@ -9251,30 +9287,33 @@ End;
 { ==================================================================== }
 
 Const
-  ST_CLONE = 1; ST_OPENSLN = 2; ST_OPENDIR = 3; ST_NEWPROJ = 4; ST_NOCODE = 5; ST_REC0 = 10;
+  ST_CLONE = 1; ST_OPENSLN = 2; ST_OPENDIR = 3; ST_NEWPROJ = 4; ST_NOCODE = 5; ST_DLOAD = 6; ST_REC0 = 10;
+  NSTART = 5;                          { boutons de la colonne Commencer }
 
 Procedure StartBox(Var X1, Y1, X2, Y2 : LongInt; K : LongInt);
 Var Cx : LongInt;
 Begin
   Cx := MaxI(CW Div 2 - 20, CW - 340);
   X1 := Cx; X2 := CW - 16;
-  Y1 := 92 + (K - 1) * 64; Y2 := Y1 + 56;
+  { cinq boutons (le cinquieme : Telecharger un projet...) : ils tiennent
+    avec le lien "Continuer sans code" dans une fenetre de 640 x 480 }
+  Y1 := 92 + (K - 1) * 58; Y2 := Y1 + 52;
 End;
 
 Function StartHit(X, Y : LongInt) : LongInt;
 Var K, X1, Y1, X2, Y2, Cx : LongInt;
 Begin
   StartHit := 0;
-  For K := 1 To 4 Do
+  For K := 1 To NSTART Do
   Begin
     StartBox(X1, Y1, X2, Y2, K);
     If (X >= X1) And (X < X2) And (Y >= Y1) And (Y < Y2) Then
     Begin
-      StartHit := K;
+      If K = 5 Then StartHit := ST_DLOAD Else StartHit := K;
       Exit;
     End;
   End;
-  StartBox(X1, Y1, X2, Y2, 4);
+  StartBox(X1, Y1, X2, Y2, NSTART);
   If (X >= X1) And (Y >= Y2 + 12) And (Y < Y2 + 12 + CHH) Then StartHit := ST_NOCODE;
   Cx := MaxI(CW Div 2 - 20, CW - 340);
   If (X >= 16) And (X < Cx - 16) And (Y >= 92) Then
@@ -9317,8 +9356,8 @@ Begin
   End;
   If N = 0 Then
     TextAt(Hps, 24, 100, Cx - 20, Acc('(aucun ^el^ement r^ecent)'), CLR_DARKGRAY, CLR_WHITE);
-  { quatre actions }
-  For K := 1 To 4 Do
+  { cinq actions }
+  For K := 1 To NSTART Do
   Begin
     StartBox(X1, Y1, X2, Y2, K);
     FillR(Hps, X1, Y1, X2, Y2, CLR_PALEGRAY);
@@ -9328,6 +9367,7 @@ Begin
       1 : Begin Ic := IC_GIT; T := Acc('Cloner un d^ep^ot'); D := Acc('Obtenir du code d''un d^ep^ot Git'); End;
       2 : Begin Ic := IC_OPEN; T := 'Ouvrir un projet ou une solution'; D := Acc('Fichier .sln, .csproj ou .vcxproj'); End;
       3 : Begin Ic := IC_FOLDERO; T := 'Ouvrir un dossier local'; D := Acc('Parcourir et modifier un dossier'); End;
+      5 : Begin Ic := IC_DLOAD; T := Acc('T^el^echarger un projet...'); D := Acc('Obtenir boso, CRM-DarkSlateBlue...'); End;
     Else
       Begin Ic := IC_NEWPROJ; T := Acc('Cr^eer un projet'); D := Acc('Choisir un mod^gle de projet'); End;
     End;
@@ -9335,7 +9375,7 @@ Begin
     TextAt(Hps, X1 + 34, Y1 + 8, X2 - 4, T, CLR_BLACK, CLR_PALEGRAY);
     TextAt(Hps, X1 + 34, Y1 + 30, X2 - 4, D, CLR_DARKGRAY, CLR_PALEGRAY);
   End;
-  StartBox(X1, Y1, X2, Y2, 4);
+  StartBox(X1, Y1, X2, Y2, NSTART);
   TextAt(Hps, X1, Y2 + 12, CW, Acc('Continuer sans code ->'), CLR_BLUE, CLR_PALEGRAY);
   DrawLn(Hps, X1, Y2 + 12 + CHH - 1, X1 + 22 * CHW - 1, Y2 + 12 + CHH - 1, CLR_BLUE);
 End;
@@ -9931,11 +9971,222 @@ Begin
   End;
 End;
 
+{ ==================================================================== }
+{ Telecharger un projet : liste des projets (demande 319)               }
+{ ==================================================================== }
+{ La boite "Telecharger un projet" (menu Fichier, ou le cinquieme
+  bouton de la colonne Commencer de la fenetre de demarrage) presente une
+  liste de depots Git a telecharger, chacun avec son nom, l'adresse du
+  depot, une branche facultative, le dossier de destination et une taille
+  estimee (Ko, 0 si inconnue). Deux projets predefinis, des depots publics
+  de l'auteur, y sont au premier lancement :
+    boso               https://github.com/gladir/boso (master)
+                       -> \SOURCE\boso
+    CRM-DarkSlateBlue  https://github.com/gladir/CRM-DarkSlateBlue (main)
+                       -> \SOURCE\CRM-DarkSlateBlue
+  La liste est enregistree dans DEVENV.INI (DlInit=1 puis une ligne
+  DlN=nom|adresse|branche|dossier|taille par projet) : un projet supprime
+  ne revient pas au lancement suivant ; le bouton "Predefinis" remet ceux
+  qui manquent. Un dossier sans unite (\SOURCE\boso) va sur l'unite
+  systeme : C: sur un disque dur ; sur le CD en direct, C: est le CD (son
+  disque virtuel superpose ne garde que 128 fichiers) et le dossier va sur
+  D: (premiere partition d'un disque dur, sinon le petit disque virtuel
+  HPFS de /RAMDISK:4096). HPFS et FAT32 (noms longs VFAT) acceptent les
+  noms longs comme CRM-DarkSlateBlue. }
+
+Const
+  MAXDL = 32;
+  DLSEP = '|';
+
+Type
+  TDlProj = Record
+    Name : String[40];
+    Url : String[160];
+    Branch : String[40];
+    Dest : String[120];
+    SizeKb : LongInt;                  { taille estimee une fois telecharge (Ko), 0 : inconnue }
+  End;
+
+Var
+  DlList : Array[0..MAXDL - 1] Of TDlProj;
+  NDl : LongInt;
+  DlInit : Boolean;                    { DlInit=1 lu dans DEVENV.INI }
+  DlDrv : String[2];                   { unite des dossiers sans unite }
+
+{ projets predefinis : K = 0 boso, 1 CRM-DarkSlateBlue }
+Procedure DlPreset(K : LongInt; Var P : TDlProj);
+Begin
+  If K = 0 Then
+  Begin
+    P.Name := 'boso';
+    P.Url := 'https://github.com/gladir/boso';
+    P.Branch := 'master';
+    P.Dest := '\SOURCE\boso';
+    P.SizeKb := 5800;                  { depot 0,9 Mo, dossier de travail 4,8 Mo }
+  End
+  Else
+  Begin
+    P.Name := 'CRM-DarkSlateBlue';
+    P.Url := 'https://github.com/gladir/CRM-DarkSlateBlue';
+    P.Branch := 'main';
+    P.Dest := '\SOURCE\CRM-DarkSlateBlue';
+    P.SizeKb := 125000;                { depot 30 Mo, dossier de travail 92 Mo }
+  End;
+End;
+
+Function DlFind(N : String) : LongInt;
+Var K : LongInt;
+Begin
+  DlFind := -1;
+  For K := 0 To NDl - 1 Do
+    If UpStr(DlList[K].Name) = UpStr(N) Then
+    Begin
+      DlFind := K;
+      Exit;
+    End;
+End;
+
+{ remettre les projets predefinis absents ; rend leur nombre }
+Function DlRestore : LongInt;
+Var K, N : LongInt; P : TDlProj;
+Begin
+  N := 0;
+  For K := 0 To 1 Do
+  Begin
+    DlPreset(K, P);
+    If (DlFind(P.Name) < 0) And (NDl < MAXDL) Then
+    Begin
+      DlList[NDl] := P;
+      Inc(NDl);
+      Inc(N);
+    End;
+  End;
+  DlRestore := N;
+End;
+
+Function DlLine(K : LongInt) : String;
+Begin
+  DlLine := DlList[K].Name + DLSEP + DlList[K].Url + DLSEP + DlList[K].Branch + DLSEP +
+            DlList[K].Dest + DLSEP + IStr(DlList[K].SizeKb);
+End;
+
+{ ligne nom|adresse|branche|dossier|taille de DEVENV.INI }
+Function DlParse(S : String; Var P : TDlProj) : Boolean;
+Var F : Array[0..4] Of String; K, I : LongInt;
+Begin
+  DlParse := False;
+  For K := 0 To 4 Do F[K] := '';
+  K := 0;
+  For I := 1 To Length(S) Do
+    If S[I] = DLSEP Then
+    Begin
+      If K < 4 Then Inc(K);
+    End
+    Else F[K] := F[K] + S[I];
+  P.Name := Copy(Trim(F[0]), 1, 40);
+  P.Url := Copy(Trim(F[1]), 1, 160);
+  P.Branch := Copy(Trim(F[2]), 1, 40);
+  P.Dest := Copy(Trim(F[3]), 1, 120);
+  P.SizeKb := IVal(Trim(F[4]));
+  If P.SizeKb < 0 Then P.SizeKb := 0;
+  DlParse := (P.Name <> '') And (P.Url <> '') And (P.Dest <> '');
+End;
+
+{ espace libre de l'unite U (lettre) en Ko ; -1 si inconnu }
+Function DriveFreeKb(U : Char) : LongInt;
+Var Buf : Array[0..23] Of Byte; Spc, Fre, Bps, Un : LongInt;
+Begin
+  DriveFreeKb := -1;
+  U := UpCase(U);
+  If (U < 'A') Or (U > 'Z') Then Exit;
+  {$IFDEF OS2PC}
+  FillChar(Buf, SizeOf(Buf), 0);
+  If DosQueryFSInfo(Ord(U) - 64, 1, LongInt(@Buf), 18) <> 0 Then Exit;
+  Move(Buf[4], Spc, 4); Move(Buf[12], Fre, 4);
+  Bps := LongInt(Buf[16]) Or (LongInt(Buf[17]) Shl 8);
+  Un := Spc * Bps;
+  If (Un <= 0) Or (Fre < 0) Then Exit;
+  If Un >= 1024 Then DriveFreeKb := Fre * (Un Div 1024)
+  Else DriveFreeKb := Fre Div (1024 Div Un);
+  {$ELSE}
+  Spc := 0; Fre := 0; Bps := 0; Un := 0; Buf[0] := 0;
+  {$ENDIF}
+End;
+
+{ demarrage du CD en direct : C: est le CD (KrnDiskCtl 12 = 2) }
+Function LiveCd : Boolean;
+Begin
+  {$IFDEF OS2PC}
+  LiveCd := KDisk(12, 0, 0) = 2;
+  {$ELSE}
+  LiveCd := False;
+  {$ENDIF}
+End;
+
+Var
+  DlActive : Boolean;                  { un telechargement est en cours }
+  DlCurName : String[40];              { projet en cours de telechargement }
+  DlCurDest : String;                  { son dossier (complet) }
+  DlCurSize : LongInt;                 { sa taille estimee (Ko) }
+  DlFree0 : LongInt;                   { espace libre au debut (Ko) }
+  DlT0 : LongInt;                      { heure du debut (ms) }
+  DlAsked : LongInt;                   { index du projet a selectionner dans la boite }
+
+{ Ko ecrits depuis le debut du telechargement (espace libre consomme) }
+Function DlWritten : LongInt;
+Var F : LongInt;
+Begin
+  DlWritten := -1;
+  If (DlFree0 < 0) Or (Length(DlCurDest) < 2) Then Exit;
+  F := DriveFreeKb(DlCurDest[1]);
+  If F < 0 Then Exit;
+  If F > DlFree0 Then DlWritten := 0 Else DlWritten := DlFree0 - F;
+End;
+
+{ texte de la barre d'etat pendant un telechargement }
+Function DlStatusText : String;
+Var W, T : LongInt; S : String;
+Begin
+  W := DlWritten;
+  T := (KTicks - DlT0) Div 1000;
+  If T < 0 Then T := 0;
+  { court : la barre d'etat n'a qu'une quarantaine de colonnes en 640 x 480 }
+  S := Acc('T^el^echargement : ');
+  If W >= 0 Then S := S + IStr(W) + ' Ko, ';
+  S := S + IStr(T) + Acc(' s (^Echap : annuler)');
+  DlStatusText := S;
+End;
+
+{ messages de Zero Git en ISO 8859-1 (e aigu = 233...) -> page 850 }
+Function Lat1To850(S : String) : String;
+Const
+  L1 : String[14] = #224#226#231#232#233#234#235#238#239#244#249#251#201#200;
+  P8 : String[14] = #133#131#135#138#130#136#137#140#139#147#151#150#144#212;
+Var K, P : LongInt;
+Begin
+  For K := 1 To Length(S) Do
+    If Ord(S[K]) >= 128 Then
+    Begin
+      P := Pos(S[K], L1);
+      If P > 0 Then S[K] := P8[P] Else S[K] := '?';
+    End;
+  Lat1To850 := S;
+End;
+
 Function ProgText : String;
 Var M, P : LongInt; S : String;
 Begin
   ProgText := '';
   If Not JobBusy Then Exit;
+  { telechargement : part de la taille estimee deja ecrite }
+  If DlActive Then
+  Begin
+    P := DlWritten;
+    If (P < 0) Or (DlCurSize <= 0) Then Exit;
+    If P >= DlCurSize Then P := 99 Else P := (P * 100) Div DlCurSize;
+    ProgText := IStr(P) + ' %';
+    Exit;
+  End;
   M := 0;
   If (JobCur >= 0) And (JobCur < NJob) Then
     Case Jobs[JobCur].Kind Of
@@ -9991,7 +10242,8 @@ Begin
     FillR(Hps, X + 2, Y + 5, X + 2 + ((R - X - 4) * P) Div 100, CH - 4, CLR_DARKBLUE);
     R := X - 3;
   End;
-  If StatusMsg <> '' Then S := StatusMsg
+  If DlActive And JobBusy Then S := DlStatusText
+  Else If StatusMsg <> '' Then S := StatusMsg
   Else If BuildActive Then S := Acc('G^en^eration en cours... (^Echap : annuler)')
   Else If JobBusy Then S := Acc('Git en cours...')
   Else S := Acc('Pr^et');
@@ -10865,6 +11117,10 @@ Begin
   WriteLn(F, 'ShowStatus=', BoolStr(ShowStatus));
   WriteLn(F, 'ShowLines=', BoolStr(ShowLines));
   WriteLn(F, 'Win=', WinPosX, ',', WinPosY, ',', WinPosW, ',', WinPosH);
+  { Telecharger un projet : la liste (DlInit=1 : les predefinis supprimes
+    ne reviennent pas) }
+  WriteLn(F, 'DlInit=1');
+  For K := 0 To NDl - 1 Do WriteLn(F, 'Dl', K + 1, '=', DlLine(K));
   Close(F);
   If IOResult <> 0 Then ;
 End;
@@ -10904,6 +11160,12 @@ Begin
     Else If K = 'SHOWTOOL' Then ShowTool := V = '1'
     Else If K = 'SHOWSTATUS' Then ShowStatus := V = '1'
     Else If K = 'SHOWLINES' Then ShowLines := V = '1'
+    Else If K = 'DLINIT' Then DlInit := V = '1'
+    Else If (Copy(K, 1, 2) = 'DL') And (IVal(Copy(K, 3, 3)) > 0) Then
+    Begin
+      If NDl < MAXDL Then
+        If DlParse(V, DlList[NDl]) Then Inc(NDl);
+    End
     Else If K = 'WIN' Then
     Begin
       V := V + ',';
@@ -11356,6 +11618,7 @@ End;
 Var
   JobFailed : Array[0..MAXPRJ - 1] Of Boolean;   { projet dont la generation a echoue }
   JobSig : String;                     { signature du travail en cours }
+  JobErrToo : Boolean;                 { la sortie d'erreur va aussi dans DEVOUT.TXT (telechargement) }
   JobExe : String;
   JobStub : String;
 
@@ -11502,10 +11765,15 @@ Begin
   PL := @JobOutF;
   H := PL^;
   Dummy := SetStdHandle(-11, H);
+  { Telecharger un projet : les messages de git (fatal: ...) servent a
+    expliquer un echec (reseau, depot introuvable, espace) }
+  If JobErrToo Then Dummy := SetStdHandle(-12, H);
   Res[0] := 0; Res[1] := 0;
   JobT0 := KTicks;
   R := DosExecPgm(LongInt(@FailBuf), 64, 2, LongInt(@ArgBuf), 0, LongInt(@Res), Z(Prog));
   Dummy := SetStdHandle(-11, 0);
+  If JobErrToo Then Dummy := SetStdHandle(-12, 0);
+  JobErrToo := False;
   GoDir(WorkDir);
   If R <> 0 Then
   Begin
@@ -11658,8 +11926,22 @@ Begin
   GitBegin;
   ArgAdd(Jobs[J].Text);
   If Jobs[J].After <> GA_STATUS Then OutAdd(OS_GIT, '> git ' + Jobs[J].Text);
+  JobErrToo := (Jobs[J].After = GA_DLOAD) Or (Jobs[J].After = GA_DPULL);
+  If JobErrToo Then
+  Begin
+    DlActive := True;
+    DlT0 := KTicks;
+    If Length(DlCurDest) >= 2 Then DlFree0 := DriveFreeKb(DlCurDest[1]) Else DlFree0 := -1;
+    StatusMsg := '';
+  End;
   If Not JobLaunch(GitPath, Jobs[J].Dir) Then
   Begin
+    JobErrToo := False;
+    If DlActive Then
+    Begin
+      DlActive := False;
+      ShowMsg(Acc('Impossible de lancer ') + GitPath + '.', Acc('T^el^echarger un projet'), MB_OK Or MB_ERROR);
+    End;
     OutAdd(OS_GIT, 'Impossible de lancer ' + GitPath);
     Exit;
   End;
@@ -11794,6 +12076,7 @@ End;
 
 Procedure GitStatusDone; Forward;
 Procedure GitAfter(J, Code : LongInt); Forward;
+Procedure DlAfter(J, Code : LongInt); Forward;
 
 Procedure BuildJobDone(J, Code : LongInt);
 Var S, Pfx : String; D : TDiag; P, N : LongInt;
@@ -12372,7 +12655,7 @@ Begin
     While RLine(S) Do
     Begin
       S := StripAnsi(S);
-      If HasUtf8(S) Then S := U8To850(S);
+      If HasUtf8(S) Then S := U8To850(S) Else S := Lat1To850(S);
       OutAdd(OS_GIT, S);
     End;
     RClose;
@@ -12420,6 +12703,7 @@ Begin
         GitRefresh;
       End;
     GA_SHOWOUT : GitRefresh;
+    GA_DLOAD, GA_DPULL : DlAfter(J, Code);
   End;
   Redraw;
 End;
@@ -13165,7 +13449,7 @@ End;
 
 Const
   DM_INPUT = 1; DM_OPEN = 2; DM_NEWPROJ = 3; DM_NEWITEM = 4; DM_FIND = 5; DM_COMMIT = 6; DM_CLONE = 7;
-  DM_BRANCH = 8; DM_OPTIONS = 9; DM_LIST = 10; DM_ABOUT = 11;
+  DM_BRANCH = 8; DM_OPTIONS = 9; DM_LIST = 10; DM_ABOUT = 11; DM_DLOAD = 12; DM_DLEDIT = 13;
   { boites de saisie }
   INP_RENAME = 1; INP_FOLDER = 2; INP_SLNFOLDER = 3; INP_GOTO = 4; INP_ARGS = 5; INP_NEWBR = 6; INP_PKG = 7;
   { boites Ouvrir }
@@ -13565,6 +13849,569 @@ Begin
   FocusCtl(ID_E1);
 End;
 
+{ ==================================================================== }
+{ Telecharger un projet (demande 319)                                   }
+{ ==================================================================== }
+{ Boite "Telecharger un projet" (DM_DLOAD) : la liste DlList (colonnes
+  Nom, Destination, Telecharge), le detail du projet choisi en dessous,
+  et les boutons Telecharger (ou double-clic, Entree), Ajouter...,
+  Modifier..., Supprimer, Predefinis, Aide (F1), Fermer. Ajouter et
+  Modifier ouvrent la petite boite DM_DLEDIT (Nom, Adresse du depot Git,
+  Branche facultative, Dossier de destination) ; a sa fermeture, la liste
+  revient (une seule boite a la fois dans Vitrine Studio).
+  Telecharger reprend le mecanisme de "Cloner un depot" : GIT.EXE lance
+  en asynchrone par la file des travaux (GitJobIn), le bureau ne gele
+  pas ; la barre d'etat montre les Ko ecrits (espace libre consomme sur
+  l'unite) et la part de la taille estimee ; Echap annule. La sortie
+  d'erreur de git va aussi dans DEVOUT.TXT pour expliquer un echec. Un
+  dossier qui est deja un depot Git est mis a jour (git pull) si on le
+  veut ; a la fin, Vitrine Studio propose d'ouvrir le dossier (comme
+  "Ouvrir un dossier local"). }
+
+Var
+  DlInfo : Array[0..3] Of String[80];  { detail du projet choisi (dessine sous la liste) }
+
+{ unite des dossiers sans unite : C: (disque dur), D: sur le CD en direct }
+Function DlDrive : String;
+Var S : String;
+Begin
+  If DlDrv = '' Then
+  Begin
+    If LiveCd Then
+    Begin
+      If DirWritable('D:\') Then DlDrv := 'D:' Else DlDrv := Copy(WorkDir, 1, 2);
+    End
+    Else
+    Begin
+      S := GetEnv('OS2_BOOTDRIVE');
+      If (Length(S) >= 2) And (S[2] = ':') Then DlDrv := UpCase(S[1]) + ':' Else DlDrv := 'C:';
+    End;
+  End;
+  DlDrive := DlDrv;
+End;
+
+{ dossier complet : "X:\..." tel quel, "\..." sur l'unite systeme, un nom
+  seul dans \SOURCE de l'unite systeme }
+Function DlFull(Dest : String) : String;
+Var K : LongInt; D : String;
+Begin
+  D := Trim(Dest);
+  For K := 1 To Length(D) Do If D[K] = '/' Then D[K] := '\';
+  If (Length(D) >= 2) And (D[2] = ':') Then D := UpCase(D[1]) + Copy(D, 2, 255)
+  Else If (D <> '') And (D[1] = '\') Then D := DlDrive + D
+  Else D := DlDrive + '\SOURCE\' + D;
+  DlFull := NoTrail(D);
+End;
+
+Function DirEmpty(D : String) : Boolean;
+Var SR : SearchRec;
+Begin
+  DirEmpty := True;
+  {$IFDEF OS2PC}
+  FindFirst(AddSl(D) + '*.*', AnyFile, SR);
+  {$ELSE}
+  FindFirst(HostPath(AddSl(D)) + '*', AnyFile, SR);
+  {$ENDIF}
+  While DosError = 0 Do
+  Begin
+    If (SR.Name <> '.') And (SR.Name <> '..') Then
+    Begin
+      DirEmpty := False;
+      Break;
+    End;
+    FindNext(SR);
+  End;
+  {$IFNDEF OS2PC} FindClose(SR); {$ENDIF}
+End;
+
+{ 0 absent, 1 dossier present (pas un depot Git), 2 telecharge }
+Function DlState(Full : String) : LongInt;
+Begin
+  If FileExists(Full + '\.git\HEAD') Then DlState := 2
+  Else If DirExists(Full) Then DlState := 1
+  Else DlState := 0;
+End;
+
+Function DlStateStr(St : LongInt) : String;
+Begin
+  Case St Of
+    2 : DlStateStr := 'Oui';
+    1 : DlStateStr := 'Dossier';
+  Else DlStateStr := 'Non';
+  End;
+End;
+
+{ commande git du clonage }
+Function DlCloneArgs(Var P : TDlProj; Full : String) : String;
+Var S : String;
+Begin
+  S := 'clone ';
+  If P.Branch <> '' Then S := S + '-b "' + P.Branch + '" ';
+  DlCloneArgs := S + '"' + P.Url + '" "' + Full + '"';
+End;
+
+{ identite pour git pull (une fusion peut creer une validation) }
+Function DlIdent(Full : String) : String;
+Var U, M : String;
+Begin
+  DlIdent := '';
+  If RepoHasIdentity(AddSl(Full)) Then Exit;
+  U := GitUser; M := GitMail;
+  If U = '' Then U := 'Utilisateur OS2-Zero';
+  If M = '' Then M := 'utilisateur@os2-zero.local';
+  DlIdent := '-c "user.name=' + C850ToU8(U) + '" -c "user.email=' + M + '" ';
+End;
+
+Function HasBad(S, Bad : String) : Boolean;
+Var K : LongInt;
+Begin
+  HasBad := False;
+  For K := 1 To Length(S) Do
+    If Pos(S[K], Bad) > 0 Then
+    Begin
+      HasBad := True;
+      Exit;
+    End;
+End;
+
+{ verification d'un projet de la liste ; '' s'il est correct. Self :
+  son index (-1 : nouveau) pour l'unicite du nom }
+Function DlCheck(Var P : TDlProj; Self : LongInt) : String;
+Var U, F : String; K : LongInt;
+Begin
+  DlCheck := '';
+  K := DlFind(P.Name);
+  U := LoStr(P.Url);
+  If P.Name = '' Then DlCheck := Acc('Indiquez le nom du projet.')
+  Else If HasBad(P.Name, '|\/:*?"<>') Then DlCheck := Acc('Le nom ne peut pas contenir | \ / : * ? " < >.')
+  Else If (K >= 0) And (K <> Self) Then DlCheck := Acc('Un projet de ce nom est d^ej^a dans la liste.')
+  Else If P.Url = '' Then DlCheck := Acc('Indiquez l''adresse du d^ep^ot Git (https://...).')
+  Else If HasBad(P.Url, '| "<>') Then DlCheck := Acc('L''adresse du d^ep^ot ne peut pas contenir d''espace ni | " < >.')
+  Else If Not (StartsWith(U, 'https://') Or StartsWith(U, 'http://') Or StartsWith(U, 'git://') Or
+               StartsWith(U, 'file://') Or ((Length(U) >= 3) And (U[2] = ':') And (U[3] = '\')) Or
+               StartsWith(U, '\\')) Then
+    DlCheck := Acc('Adresse non reconnue : https://, http://, git://, file:// ou chemin d''un d^ep^ot local (C:\...).')
+  Else If (Length(U) < 12) And (Pos('://', U) > 0) Then DlCheck := Acc('Adresse incompl^gte : https://serveur/chemin du d^ep^ot.')
+  Else If HasBad(P.Branch, '| "<>*?:\~^') Then DlCheck := Acc('Nom de branche non valable (pas d''espace ni | " < > * ? : \ ~ ^).')
+  Else If P.Dest = '' Then DlCheck := Acc('Indiquez le dossier de destination (ex. \SOURCE\boso).')
+  Else If HasBad(P.Dest, '|"*?<>') Then DlCheck := Acc('Le dossier ne peut pas contenir | " * ? < >.')
+  Else If (Pos(':', P.Dest) > 0) And ((Pos(':', P.Dest) <> 2) Or (Copy(P.Dest, 3, 1) <> '\')) Then
+    DlCheck := Acc('Dossier non valable : X:\dossier, \dossier ou un nom (plac^e dans \SOURCE).')
+  Else
+  Begin
+    F := DlFull(P.Dest);
+    If Length(F) <= 3 Then DlCheck := Acc('Choisissez un dossier, pas la racine d''une unit^e.')
+    Else If Length(F) > 110 Then DlCheck := Acc('Chemin du dossier trop long (110 caract^gres au plus).')
+    Else If Length(DlCloneArgs(P, F)) > 220 Then
+      DlCheck := Acc('Adresse et dossier trop longs pour la ligne de commande de git (255 caract^gres).');
+  End;
+End;
+
+{ texte d'une taille en Ko : "820 Ko", "5,6 Mo", "122 Mo" }
+Function KbStr(K : LongInt) : String;
+Begin
+  If K < 1024 Then KbStr := IStr(K) + ' Ko'
+  Else If K < 10240 Then KbStr := IStr(K Div 1024) + ',' + IStr(((K Mod 1024) * 10) Div 1024) + ' Mo'
+  Else KbStr := IStr(K Div 1024) + ' Mo';
+End;
+
+{ S cadre a gauche sur N colonnes ; un chemin trop long garde sa fin }
+Function ColL(S : String; N : LongInt; KeepEnd : Boolean) : String;
+Begin
+  If Length(S) > N Then
+  Begin
+    If KeepEnd Then S := '...' + Copy(S, Length(S) - N + 4, 255) Else S := Copy(S, 1, N);
+  End;
+  While Length(S) < N Do S := S + ' ';
+  ColL := S;
+End;
+
+Procedure DlInfoSet(I : LongInt);
+Var F : String; St, Fr : LongInt;
+Begin
+  DlInfo[0] := ''; DlInfo[1] := ''; DlInfo[2] := ''; DlInfo[3] := '';
+  If (I < 0) Or (I >= NDl) Then
+  Begin
+    DlInfo[0] := Acc('Ajouter... : un d^ep^ot Git ^a t^el^echarger ;');
+    DlInfo[1] := Acc('Pr^ed^efinis : remettre boso et CRM-DarkSlateBlue.');
+    Exit;
+  End;
+  F := DlFull(DlList[I].Dest);
+  St := DlState(F);
+  DlInfo[0] := Copy('Adresse : ' + DlList[I].Url, 1, 60);
+  If DlList[I].Branch <> '' Then DlInfo[1] := 'Branche : ' + DlList[I].Branch
+  Else DlInfo[1] := Acc('Branche : (celle par d^efaut du d^ep^ot)');
+  Case St Of
+    2 : DlInfo[2] := Copy(Acc('D^ej^a t^el^echarg^e : ') + F, 1, 60);
+    1 : DlInfo[2] := Copy(Acc('Dossier existant (pas un d^ep^ot Git) : ') + F, 1, 60);
+  Else DlInfo[2] := Copy('Dossier : ' + F, 1, 60);
+  End;
+  Fr := DriveFreeKb(F[1]);
+  If DlList[I].SizeKb > 0 Then DlInfo[3] := Acc('Taille estim^ee : ') + KbStr(DlList[I].SizeKb)
+  Else DlInfo[3] := Acc('Taille estim^ee : inconnue');
+  If Fr >= 0 Then DlInfo[3] := DlInfo[3] + ' ; libre sur ' + Copy(F, 1, 2) + ' : ' + KbStr(Fr);
+End;
+
+Procedure DlInfoRedraw;
+Var Rc : Array[0..3] Of LongInt;
+Begin
+  If DlgCl = 0 Then Exit;
+  Rc[0] := 0; Rc[1] := 26; Rc[2] := 492; Rc[3] := 122;
+  Dummy := WinInvalidateRect(DlgCl, LongInt(@Rc), 0);
+End;
+
+{ remplir la liste ; Sel : ligne a choisir }
+Procedure DlFill(Sel : LongInt);
+Var K : LongInt; F : String;
+Begin
+  If DlgLb = 0 Then Exit;
+  Dummy := WinSendMsg(DlgLb, LM_DELETEALL, 0, 0);
+  DlgNItems := 0;
+  For K := 0 To NDl - 1 Do
+  Begin
+    F := DlFull(DlList[K].Dest);
+    ListAdd(ColL(DlList[K].Name, 18, False) + ' ' + ColL(F, 28, True) + ' ' + DlStateStr(DlState(F)), IStr(K));
+  End;
+  If NDl = 0 Then
+  Begin
+    ListAdd(Acc('(liste vide : Ajouter... ou Pr^ed^efinis)'), '');
+    DlInfoSet(-1);
+  End
+  Else
+  Begin
+    If (Sel < 0) Or (Sel >= NDl) Then Sel := 0;
+    Dummy := WinSendMsg(DlgLb, LM_SELECTITEM, Sel, 1);
+    DlInfoSet(Sel);
+  End;
+  DlInfoRedraw;
+End;
+
+{ index du projet choisi dans la liste (-1 : aucun) }
+Function DlSel : LongInt;
+Var I : LongInt;
+Begin
+  DlSel := -1;
+  I := ListSel;
+  If I < 0 Then Exit;
+  If DlgItems[I] = '' Then Exit;
+  I := IVal(DlgItems[I]);
+  If (I >= 0) And (I < NDl) Then DlSel := I;
+End;
+
+{ ouvrir la boite ; Sel : projet a choisir (-1 : le premier) }
+Procedure DlProjDlg(Sel : LongInt);
+Begin
+  DlDrv := '';                         { l'unite d'ecriture peut avoir change }
+  DlgArg := 0;
+  DlgStart(DM_DLOAD, 0, Acc('T^el^echarger un projet'), 630, 380);
+  If DlgFr = 0 Then Exit;
+  DlFill(Sel);
+  FocusCtl(ID_LB);
+End;
+
+{ Ajouter (I = -1) ou Modifier (I = index) }
+Procedure DlEditDlg(I : LongInt);
+Begin
+  If I >= NDl Then Exit;
+  DlAsked := I;
+  If I < 0 Then DlgStart(DM_DLEDIT, 0, Acc('Ajouter un projet ^a t^el^echarger'), 560, 260)
+  Else DlgStart(DM_DLEDIT, 0, Acc('Modifier un projet ^a t^el^echarger'), 560, 260);
+  If DlgFr = 0 Then Exit;
+  FocusCtl(ID_E1);
+End;
+
+Procedure DlHelp(Edit : Boolean);
+Begin
+  LClr;
+  If Edit Then
+  Begin
+    LAdd(Acc('Nom : le nom du projet dans la liste (unique).') + #10);
+    LAdd(Acc('Adresse du d^ep^ot Git : https://, http://, git://, file:// ou le chemin d''un d^ep^ot local ; ') +
+         Acc('ex. https://github.com/gladir/boso.') + #10);
+    LAdd(Acc('Branche : facultative (git clone -b) ; vide : la branche par d^efaut du d^ep^ot.') + #10);
+    LAdd(Acc('Dossier de destination : X:\dossier, ou \dossier sur l''unit^e syst^xme (C: ; D: sur le CD ') +
+         Acc('en direct), ou un simple nom, plac^e dans \SOURCE. Les noms longs demandent HPFS ou FAT32.'));
+  End
+  Else
+  Begin
+    LAdd(Acc('T^el^echarger (ou double-clic) : clone le d^ep^ot Git du projet dans son dossier avec Zero Git ') +
+         Acc('(C:\GIT.EXE), sans bloquer le bureau ; la barre d''^etat montre la progression, ^Echap annule. ') + #10);
+    LAdd(Acc('D^ej^a t^el^echarg^e : mise ^a jour par git pull. Le dossier peut ensuite s''ouvrir dans ') +
+         'Vitrine Studio.' + #10);
+    LAdd(Acc('Ajouter, Modifier : nom, adresse, branche, dossier. Supprimer retire le projet de la liste sans ') +
+         Acc('effacer ses fichiers. Pr^ed^efinis : remet boso et CRM-DarkSlateBlue.') + #10);
+    LAdd(Acc('Sur le CD en direct, \SOURCE va sur D: (premi^gre partition d''un disque dur, sinon un disque ') +
+         Acc('virtuel de 4 Mo). ') +
+         Acc('Il faut un r^eseau (TCP/IP) pour les adresses https://.'));
+  End;
+  Dummy := LMsgBox(Acc('Aide - T^el^echarger un projet'), MB_OK Or MB_INFORMATION);
+End;
+
+{ Telecharger le projet I }
+Procedure DlDownload(I : LongInt);
+Var Full, E, Args, Dir : String; Fr, Kind : LongInt;
+Begin
+  If (I < 0) Or (I >= NDl) Then Exit;
+  If Not GitReady(False) Then Exit;
+  If DlActive Or JobBusy Or BuildActive Then
+  Begin
+    ShowMsg(Acc('Une commande Git ou une g^en^eration est en cours : attendez la fin (ou ^Echap pour l''annuler).'),
+            Acc('T^el^echarger un projet'), MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  E := DlCheck(DlList[I], I);
+  If E <> '' Then
+  Begin
+    ShowMsg(E + Acc(' (Modifier...)'), Acc('T^el^echarger un projet'), MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  Full := DlFull(DlList[I].Dest);
+  Kind := GA_DLOAD;
+  If DlState(Full) = 2 Then
+  Begin
+    LClr;
+    LAdd(Acc('Le projet ') + DlList[I].Name + Acc(' est d^ej^a t^el^echarg^e dans ') + Full + '.' + #10#10);
+    LAdd(Acc('Oui : le mettre ^a jour (git pull).') + #10 + Acc('Non : annuler.'));
+    If LMsgBox(Acc('T^el^echarger un projet'), MB_YESNO Or MB_QUERY) <> MBID_YES Then Exit;
+    Kind := GA_DPULL;
+    Dir := Full;
+    Args := DlIdent(Full) + 'pull';
+  End
+  Else
+  Begin
+    If DirExists(Full) And Not DirEmpty(Full) Then
+    Begin
+      ShowMsg(Acc('Le dossier ') + Full + Acc(' existe d^ej^a et n''est pas un d^ep^ot Git : choisissez un autre ') +
+              Acc('dossier (Modifier...) ou videz-le.'), Acc('T^el^echarger un projet'), MB_OK Or MB_ERROR);
+      Exit;
+    End;
+    Fr := DriveFreeKb(Full[1]);
+    If (Fr >= 0) And (((DlList[I].SizeKb > 0) And (Fr < DlList[I].SizeKb)) Or (Fr < 512)) Then
+    Begin
+      LClr;
+      LAdd(Acc('Espace insuffisant sur ') + Copy(Full, 1, 2) + ' : ' + KbStr(Fr) + ' libres');
+      If DlList[I].SizeKb > 0 Then LAdd(Acc(', il faut environ ') + KbStr(DlList[I].SizeKb));
+      LAdd('.' + #10#10);
+      If LiveCd And (UpCase(Full[1]) = 'D') Then
+        LAdd(Acc('Sur le CD en direct, D: est la premi^gre partition d''un disque dur, sinon un petit disque ') +
+             Acc('virtuel en m^emoire (4 Mo, perdu ^a l''arr^xt). Installez OS2-Zero sur un disque dur, ou ') +
+             Acc('donnez un dossier sur une autre unit^e (Modifier...).') + #10#10);
+      LAdd(Acc('T^el^echarger quand m^xme ?'));
+      If LMsgBox(Acc('T^el^echarger un projet'), MB_YESNO Or MB_WARNING) <> MBID_YES Then Exit;
+    End;
+    If Not MakeDirs(DirOf(Full)) Then
+    Begin
+      ShowMsg(Acc('Impossible de cr^eer le dossier ') + NoTrail(DirOf(Full)) + Acc(' (unit^e absente ou en lecture seule).'),
+              Acc('T^el^echarger un projet'), MB_OK Or MB_ERROR);
+      Exit;
+    End;
+    Dir := DirOf(Full);
+    Args := DlCloneArgs(DlList[I], Full);
+  End;
+  DlCurName := DlList[I].Name;
+  DlCurDest := Full;
+  If Kind = GA_DLOAD Then DlCurSize := DlList[I].SizeKb Else DlCurSize := 0;
+  DlAsked := I;
+  CloseDlg;
+  StartMode := False;
+  If Kind = GA_DLOAD Then
+    OutAdd(OS_GIT, Acc('T^el^echargement de ') + DlCurName + ' (' + DlList[I].Url + ') dans ' + Full + '...')
+  Else OutAdd(OS_GIT, Acc('Mise ^a jour de ') + DlCurName + ' dans ' + Full + ' (git pull)...');
+  GitJobIn(Dir, Args, Kind);
+End;
+
+{ cause probable d'un echec, d'apres la sortie de git et l'espace libre }
+Function DlReason(Full : String) : String;
+Var S, L, Fat : String; Sp, Net, Nf : Boolean; Fr : LongInt;
+Begin
+  Sp := False; Net := False; Nf := False; Fat := '';
+  If ROpen(JobOutN) Then
+  Begin
+    While RLine(S) Do
+    Begin
+      S := StripAnsi(S);
+      If HasUtf8(S) Then S := U8To850(S) Else S := Lat1To850(S);
+      L := LoStr(S);
+      If (Pos('fatal:', L) > 0) Or (Pos('error:', L) > 0) Then Fat := Trim(S);
+      If (Pos('criture impossible', L) > 0) Or (Pos('unable to write', L) > 0) Or (Pos('could not write', L) > 0) Or
+         (Pos('no space', L) > 0) Or (Pos('disk full', L) > 0) Or (Pos('disque plein', L) > 0) Then Sp := True;
+      If (Pos('connexion', L) > 0) Or (Pos('ordinateur introuvable', L) > 0) Or (Pos('proxy', L) > 0) Or
+         (Pos('could not resolve', L) > 0) Or (Pos('unable to access', L) > 0) Or (Pos('timed out', L) > 0) Or
+         (Pos('ferm', L) > 0) Or (Pos('tls', L) > 0) Or (Pos('tcp', L) > 0) Then Net := True;
+      { depot absent : 404 (ou 401 de GitHub, qui ne dit pas si un depot
+        prive existe), git-daemon "access denied or repository not
+        exported", branche absente }
+      If (Pos('404', L) > 0) Or (Pos('401', L) > 0) Or (Pos('403', L) > 0) Or (Pos('not found', L) > 0) Or
+         (Pos('does not exist', L) > 0) Or (Pos('not exported', L) > 0) Or (Pos('access denied', L) > 0) Or
+         ((Pos('introuvable', L) > 0) And (Pos('ordinateur introuvable', L) = 0)) Or
+         (Pos('not a git repository', L) > 0) Or (Pos('remote branch', L) > 0) Then Nf := True;
+    End;
+    RClose;
+  End;
+  Fr := -1;
+  If Length(Full) >= 2 Then Fr := DriveFreeKb(Full[1]);
+  If (Fr >= 0) And (Fr < 256) Then Sp := True;
+  If Sp Then
+  Begin
+    S := Acc('Espace insuffisant sur ') + Copy(Full, 1, 2);
+    If Fr >= 0 Then S := S + ' (' + KbStr(Fr) + ' libres)';
+    S := S + Acc(', ou unit^e en lecture seule. Lib^erez de la place ou choisissez un autre dossier (Modifier...).');
+  End
+  Else If Nf Then
+    S := Acc('D^ep^ot ou branche introuvable, ou acc^gs refus^e : v^erifiez l''adresse et la branche (Modifier...).')
+  Else If Net Then
+    S := Acc('Pas de r^eseau, ou le serveur ne r^epond pas : v^erifiez la connexion (TCP/IP) et le proxy.')
+  Else S := Acc('Cause inconnue : voir la fen^xtre Sortie (Git).');
+  If Fat <> '' Then S := S + #10#10 + 'Git : ' + Copy(Fat, 1, 240);
+  DlReason := S;
+End;
+
+{ fin du telechargement (GA_DLOAD) ou de la mise a jour (GA_DPULL) }
+Procedure DlAfter(J, Code : LongInt);
+Var A : LongInt; T, Full : String;
+Begin
+  A := Jobs[J].After;
+  DlActive := False;
+  Full := DlCurDest;
+  If Code = 0 Then
+  Begin
+    If A = GA_DLOAD Then T := Acc('Le projet ') + DlCurName + Acc(' est t^el^echarg^e dans ') + Full + '.'
+    Else T := Acc('Le projet ') + DlCurName + Acc(' est ^a jour (git pull) : ') + Full + '.';
+    OutAdd(OS_GIT, T);
+    StatusMsg := T;
+    RedrawStatus;
+    If AskYesNo(T + #10#10 + Acc('Ouvrir ce dossier dans Vitrine Studio ?'), Acc('T^el^echarger un projet'),
+                MB_YESNO Or MB_QUERY) = MBID_YES Then
+      If OpenFolder(Full) Then ;
+  End
+  Else If Code = -2 Then
+  Begin
+    T := Acc('T^el^echargement annul^e.');
+    If A = GA_DLOAD Then
+      T := T + Acc(' Le dossier ') + Full + Acc(' peut contenir un clone incomplet : supprimez-le avant de recommencer.');
+    StatusMsg := Acc('T^el^echargement annul^e');
+    ShowMsg(T, Acc('T^el^echarger un projet'), MB_OK Or MB_WARNING);
+  End
+  Else
+  Begin
+    LClr;
+    If A = GA_DLOAD Then LAdd(Acc('Le t^el^echargement de ') + DlCurName + Acc(' a ^echou^e (code ') + IStr(Code) + ').')
+    Else LAdd(Acc('La mise ^a jour de ') + DlCurName + Acc(' a ^echou^e (code ') + IStr(Code) + ').');
+    LAdd(#10#10 + DlReason(Full));
+    StatusMsg := Acc('T^el^echargement de ') + DlCurName + Acc(' : ^echec');
+    Dummy := LMsgBox(Acc('T^el^echarger un projet'), MB_OK Or MB_ERROR);
+  End;
+End;
+
+{ apres une boite de message (proprietaire : la fenetre principale, qui
+  repasse au premier plan) : la boite revient devant }
+Procedure DlBack;
+Begin
+  If (DlgFr = 0) Or TestMode Then Exit;
+  Dummy := WinSetActiveWindow(HWND_DESKTOP, DlgFr);
+  If DlgMode = DM_DLOAD Then FocusCtl(ID_LB);
+End;
+
+{ boite Ajouter / Modifier : OK }
+Procedure DlEditOk;
+Var P : TDlProj; E : String; I, K : LongInt;
+Begin
+  P.Name := Copy(CtlText(ID_E1), 1, 40);
+  P.Url := Copy(CtlText(ID_E2), 1, 160);
+  P.Branch := Copy(CtlText(ID_E3), 1, 40);
+  P.Dest := Copy(CtlText(ID_E4), 1, 120);
+  P.SizeKb := 0;
+  I := DlAsked;
+  If (I >= 0) And (I < NDl) Then
+    If DlList[I].Url = P.Url Then P.SizeKb := DlList[I].SizeKb;
+  { nom tire de l'adresse, dossier tire du nom }
+  If (P.Name = '') And (P.Url <> '') Then
+  Begin
+    K := Length(P.Url);
+    While (K > 0) And (P.Url[K] = '/') Do Dec(K);
+    E := Copy(P.Url, 1, K);
+    K := Length(E);
+    While (K > 0) And (E[K] <> '/') And (E[K] <> '\') And (E[K] <> ':') Do Dec(K);
+    E := Copy(E, K + 1, 40);
+    If EndsWithI(E, '.git') Then E := Copy(E, 1, Length(E) - 4);
+    P.Name := E;
+    SetCtlText(ID_E1, E);
+  End;
+  If (P.Dest = '') And (P.Name <> '') Then
+  Begin
+    P.Dest := '\SOURCE\' + P.Name;
+    SetCtlText(ID_E4, P.Dest);
+  End;
+  E := DlCheck(P, I);
+  If E <> '' Then
+  Begin
+    ShowMsg(E, Acc('T^el^echarger un projet'), MB_OK Or MB_ERROR);
+    DlBack;
+    If (P.Name = '') Or (Pos('nom', LoStr(E)) > 0) Then FocusCtl(ID_E1)
+    Else If Pos('adresse', LoStr(E)) > 0 Then FocusCtl(ID_E2)
+    Else If Pos('branche', LoStr(E)) > 0 Then FocusCtl(ID_E3)
+    Else FocusCtl(ID_E4);
+    Exit;
+  End;
+  If (I >= 0) And (I < NDl) Then DlList[I] := P
+  Else
+  Begin
+    If NDl >= MAXDL Then
+    Begin
+      ShowMsg(Acc('La liste est pleine (') + IStr(MAXDL) + Acc(' projets).'), Acc('T^el^echarger un projet'), MB_OK Or MB_ERROR);
+      Exit;
+    End;
+    DlList[NDl] := P;
+    I := NDl;
+    Inc(NDl);
+  End;
+  IniSave;
+  CloseDlg;
+  DlProjDlg(I);
+End;
+
+{ boite "Telecharger un projet" : boutons }
+Procedure DlCmd(Id : LongInt);
+Var I, N : LongInt;
+Begin
+  I := DlSel;
+  Case Id Of
+    ID_OK : If I >= 0 Then DlDownload(I);
+    ID_B1 : DlEditDlg(-1);
+    ID_B2 : If I >= 0 Then DlEditDlg(I);
+    ID_B3 :
+      If I >= 0 Then
+      Begin
+        LClr;
+        LAdd(Acc('Retirer "') + DlList[I].Name + Acc('" de la liste ?') + #10#10);
+        LAdd(Acc('Les fichiers d^ej^a t^el^echarg^es (') + DlFull(DlList[I].Dest) + Acc(') ne sont pas supprim^es.'));
+        If LMsgBox(Acc('Supprimer un projet'), MB_YESNO Or MB_QUERY) = MBID_YES Then
+        Begin
+          For N := I To NDl - 2 Do DlList[N] := DlList[N + 1];
+          Dec(NDl);
+          IniSave;
+          If I >= NDl Then I := NDl - 1;
+          DlFill(I);
+        End;
+      End;
+    ID_B4 :
+      Begin
+        N := DlRestore;
+        If N = 0 Then
+          ShowMsg(Acc('boso et CRM-DarkSlateBlue sont d^ej^a dans la liste.'), Acc('T^el^echarger un projet'),
+                  MB_OK Or MB_INFORMATION)
+        Else
+        Begin
+          IniSave;
+          DlFill(NDl - 1);
+        End;
+      End;
+    ID_B5 : DlHelp(False);
+  Else CloseDlg;
+  End;
+  DlBack;
+End;
+
 Procedure BranchesDlg;
 Var K, Cur : LongInt; S, Nm : String;
 Begin
@@ -13826,6 +14673,48 @@ Begin
       End;
     DM_ABOUT :
       Dummy := MkButton(H, ID_OK, 172, 8, 88, 'OK', True);
+    DM_DLOAD :
+      Begin
+        Lab(8, 322, Acc('Projets ^a t^el^echarger (d^ep^ots Git) :'), CLR_BLACK);
+        Lab(18, 302, ColL('Nom', 18, False) + ' ' + ColL('Destination', 28, False) + ' ' + Acc('T^el^echarg^e'), CLR_DARKBLUE);
+        Dummy := MkList(H, 8, 128, 480, 172);
+        Dummy := MkButton(H, ID_OK, 496, 274, 118, Acc('T^el^echarger'), True);
+        Dummy := MkButton(H, ID_B1, 496, 240, 118, 'Ajouter...', False);
+        Dummy := MkButton(H, ID_B2, 496, 206, 118, 'Modifier...', False);
+        Dummy := MkButton(H, ID_B3, 496, 172, 118, 'Supprimer', False);
+        Dummy := MkButton(H, ID_B4, 496, 128, 118, Acc('Pr^ed^efinis'), False);
+        Dummy := MkButton(H, ID_B5, 496, 42, 118, 'Aide', False);
+        Dummy := MkButton(H, ID_CANCEL, 496, 8, 118, 'Fermer', False);
+        Lab(8, 8, Acc('Double-clic ou Entr^ee : t^el^echarger.'), CLR_DARKGRAY);
+      End;
+    DM_DLEDIT :
+      Begin
+        If (DlAsked >= 0) And (DlAsked < NDl) Then
+        Begin
+          S := DlList[DlAsked].Name;
+          DlgPrompt := DlList[DlAsked].Url;
+          DlgDef := DlList[DlAsked].Branch;
+          DlgDesc := DlList[DlAsked].Dest;
+        End
+        Else
+        Begin
+          S := ''; DlgPrompt := 'https://'; DlgDef := ''; DlgDesc := '';
+        End;
+        Lab(8, 196, 'Nom :', CLR_BLACK);
+        Dummy := MkEntry(H, ID_E1, 208, 194, 336, S);
+        Lab(8, 168, Acc('Adresse du d^ep^ot Git :'), CLR_BLACK);
+        Dummy := MkEntry(H, ID_E2, 208, 166, 336, DlgPrompt);
+        Lab(8, 140, 'Branche (facultatif) :', CLR_BLACK);
+        Dummy := MkEntry(H, ID_E3, 208, 138, 160, DlgDef);
+        Lab(8, 112, 'Dossier de destination :', CLR_BLACK);
+        Dummy := MkEntry(H, ID_E4, 208, 110, 336, DlgDesc);
+        DlgDesc := '';
+        Lab(8, 82, Acc('Ex. : https://github.com/gladir/boso   \SOURCE\boso'), CLR_DARKGRAY);
+        Lab(8, 62, Acc('Sans unit^e : unit^e syst^xme (') + DlDrive + Acc(') ; un nom seul va dans \SOURCE.'), CLR_DARKGRAY);
+        Dummy := MkButton(H, ID_OK, 264, 8, 88, 'OK', True);
+        Dummy := MkButton(H, ID_CANCEL, 360, 8, 88, 'Annuler', False);
+        Dummy := MkButton(H, ID_B5, 456, 8, 88, 'Aide', False);
+      End;
   End;
 End;
 
@@ -14054,6 +14943,21 @@ Begin
       Else CloseDlg;
     DM_LIST :
       If Id = ID_OK Then ListDone(ListSel) Else CloseDlg;
+    DM_DLOAD : DlCmd(Id);
+    DM_DLEDIT :
+      If Id = ID_OK Then DlEditOk
+      Else If Id = ID_B5 Then
+      Begin
+        DlHelp(True);
+        DlBack;
+        FocusCtl(ID_E1);
+      End
+      Else
+      Begin
+        I := DlAsked;
+        CloseDlg;
+        DlProjDlg(I);
+      End;
   Else CloseDlg;
   End;
 End;
@@ -14077,6 +14981,11 @@ Begin
       End;
     DM_OPEN :
       If DlgItems[I][1] <> '\' Then If DlgItems[I] <> '..' Then SetCtlText(ID_E1, DlgItems[I]);
+    DM_DLOAD :
+      Begin
+        DlInfoSet(DlSel);
+        DlInfoRedraw;
+      End;
   End;
 End;
 
@@ -14111,6 +15020,8 @@ Begin
         For K := 0 To NLab - 1 Do PText(Hps, LabX[K], LabY[K], LabS[K], LabC[K]);
         If DlgMode = DM_ABOUT Then PaintAbout(Hps, Rc[3]);
         If DlgMode = DM_NEWPROJ Then PaintDescr(Hps);
+        If DlgMode = DM_DLOAD Then
+          For K := 0 To 3 Do PText(Hps, 8, 104 - K * 20, DlInfo[K], CLR_DARKBLUE);
         Dummy := WinEndPaint(Hps);
       End;
     WM_CONTROL :
@@ -14132,12 +15043,19 @@ Begin
         End
         Else If ((Lo16(Mp1) And KC_KEYUP) = 0) And ((Lo16(Mp1) And KC_VIRTUALKEY) <> 0) And (Vk = VK_ESC) Then
         Begin
-          CloseDlg;
+          If DlgMode = DM_DLEDIT Then DlgCmd(ID_CANCEL) Else CloseDlg;
+          DlgProc := 1;
+        End
+        Else If ((Lo16(Mp1) And KC_KEYUP) = 0) And ((Lo16(Mp1) And KC_VIRTUALKEY) <> 0) And (Vk = VK_F1) And
+                ((DlgMode = DM_DLOAD) Or (DlgMode = DM_DLEDIT)) Then
+        Begin
+          DlHelp(DlgMode = DM_DLEDIT);
+          DlBack;
           DlgProc := 1;
         End
         Else DlgProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
       End;
-    WM_CLOSE : CloseDlg;
+    WM_CLOSE : If DlgMode = DM_DLEDIT Then DlgCmd(ID_CANCEL) Else CloseDlg;
   Else
     DlgProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
   End;
@@ -14612,6 +15530,7 @@ Begin
   MI(CM_OPENFOLDER, 'Ouvrir un ~dossier...', '');
   MI(CM_OPENFILE, 'Ouvrir un f~ichier...', 'Ctrl+O');
   MI(CM_CLONE, Acc('~Cloner un d^ep^ot...'), '');
+  MI(CM_DLOAD, Acc('T^el^ec~harger un projet...'), '');
   MI(CM_STARTWIN, Acc('Fen^xtre de d^e~marrage'), '');
   MSep;
   MSub(130, '~Ajouter');
@@ -15049,7 +15968,18 @@ Begin
   L('');
   L('## Fen^xtre de d^emarrage');
   L('Cloner un d^ep^ot, ouvrir un projet ou une solution, ouvrir un dossier local, cr^eer un');
-  L('projet, ou reprendre une solution r^ecente.');
+  L('projet, t^el^echarger un projet, ou reprendre une solution r^ecente.');
+  L('');
+  L('## T^el^echarger un projet');
+  L('Fen^xtre de d^emarrage (T^el^echarger un projet...) ou Fichier, T^el^echarger un projet...');
+  L('La liste contient deux projets pr^ed^efinis : boso (https://github.com/gladir/boso, dossier');
+  L('\SOURCE\boso) et CRM-DarkSlateBlue (https://github.com/gladir/CRM-DarkSlateBlue, dossier');
+  L('\SOURCE\CRM-DarkSlateBlue). T^el^echarger (ou double-clic) clone le d^ep^ot avec Zero Git sans');
+  L('bloquer le bureau (barre d''^etat : Ko ^ecrits, ^Echap : annuler) ; d^ej^a t^el^echarg^e : git pull.');
+  L('Ajouter, Modifier : nom, adresse du d^ep^ot, branche (facultative), dossier. Supprimer retire');
+  L('le projet de la liste sans effacer ses fichiers. Pr^ed^efinis remet boso et CRM-DarkSlateBlue.');
+  L('Un dossier sans unit^e va sur l''unit^e syst^xme : C: sur un disque dur, D: sur le CD en direct');
+  L('(sans disque dur, D: est un disque virtuel de 4 Mo : trop petit pour ces projets).');
   L('');
   L('## Explorateur de solutions');
   L('Solution, dossiers de solution, projets, D^ependances (r^ef^erences de projet, packages,');
@@ -15242,6 +16172,7 @@ Begin
     CM_OPENFILE : OpenDlg(OP_FILE, 'Ouvrir un fichier', '');
     CM_ADDEXISTPROJ : If CanModel Then OpenDlg(OP_ADDPROJ, 'Ajouter un projet existant', '');
     CM_CLONE, CM_GCLONE : CloneDlg;
+    CM_DLOAD : DlProjDlg(-1);
     CM_STARTWIN :
       Begin
         StartMode := True;
@@ -15553,6 +16484,7 @@ Begin
     ST_OPENSLN : Command(CM_OPENSLN);
     ST_OPENDIR : Command(CM_OPENFOLDER);
     ST_NEWPROJ : Command(CM_NEWPROJ);
+    ST_DLOAD : Command(CM_DLOAD);
     ST_NOCODE :
       Begin
         StartMode := False;
@@ -16659,7 +17591,7 @@ Begin
 End;
 
 Procedure RunUiTests;
-Var W, K, N : LongInt; S, F : String;
+Var W, K, N : LongInt; S, F : String; P0 : TDlProj;
 Begin
   Log('Editeur');
   W := NewFilledDoc(16);
@@ -16712,6 +17644,33 @@ Begin
   TEq(S, 'a   b', 'tabulations -> espaces');
   { lignes de l'Explorateur sur DEMO }
   If (SolKind <> SK_NONE) Then ;
+  { Telecharger un projet (demande 319) }
+  Log('Telecharger un projet');
+  NDl := 0;
+  TEqI(DlRestore, 2, 'projets predefinis');
+  TEq(DlLine(0), 'boso|https://github.com/gladir/boso|master|\SOURCE\boso|5800', 'ligne de DEVENV.INI (boso)');
+  TCheck(DlParse(DlLine(1), P0) And (P0.Name = 'CRM-DarkSlateBlue') And (P0.Branch = 'main') And
+         (P0.Dest = '\SOURCE\CRM-DarkSlateBlue') And (P0.SizeKb = 125000), 'relire une ligne (CRM-DarkSlateBlue)');
+  TEqI(DlRestore, 0, 'predefinis deja presents');
+  DlDrv := 'C:';
+  TEq(DlFull('\SOURCE\boso'), 'C:\SOURCE\boso', 'dossier sur l''unite systeme');
+  TEq(DlFull('Essai'), 'C:\SOURCE\Essai', 'nom seul dans \SOURCE');
+  TEq(DlFull('e:/projets/x/'), 'E:\projets\x', 'dossier avec unite');
+  TEq(DlCloneArgs(DlList[0], DlFull(DlList[0].Dest)),
+      'clone -b "master" "https://github.com/gladir/boso" "C:\SOURCE\boso"', 'commande git clone');
+  TEq(DlCheck(DlList[1], 1), '', 'projet predefini valable');
+  P0 := DlList[0];
+  TCheck(DlCheck(P0, -1) <> '', 'nom deja dans la liste refuse');
+  P0.Name := 'X'; P0.Url := 'ftp://a/b';
+  TCheck(DlCheck(P0, -1) <> '', 'adresse ftp:// refusee');
+  P0.Url := 'git://10.0.2.2/boso'; P0.Branch := 'mau vaise';
+  TCheck(DlCheck(P0, -1) <> '', 'branche avec un blanc refusee');
+  P0.Branch := ''; P0.Dest := 'C:';
+  TCheck(DlCheck(P0, -1) <> '', 'racine refusee');
+  P0.Dest := 'X';
+  TEq(DlCheck(P0, -1), '', 'projet ajoute valable');
+  TEq(KbStr(5800), '5,6 Mo', 'taille en Mo');
+  NDl := 0; DlDrv := '';
 End;
 
 { ==================================================================== }
@@ -16753,6 +17712,7 @@ BEGIN
   WinPosX := -1; WinPosY := -1; WinPosW := -1; WinPosH := -1;
   DefTarget := TG_OS2; CurCfg := 'Debug'; CurPlat := 'Any CPU'; StartProj := -1;
   For MK := 1 To MAXREC Do Recent[MK] := '';
+  NDl := 0; DlInit := False; DlDrv := '';
   ExeDir := UpStr(DirOf(FExpand(ParamStr(0))));
   GetDir(0, WorkDir);
   WorkDir := AddSl(UpStr(WorkDir));
@@ -16802,6 +17762,8 @@ BEGIN
     If TestBad = 0 Then Halt(0) Else Halt(1);
   End;
   IniLoad;
+  { Telecharger un projet : les deux projets predefinis au premier lancement }
+  If Not DlInit Then If DlRestore > 0 Then ;
   If GitUser = '' Then GitUser := '';
   Hab := WinInitialize(0);
   Hmq := WinCreateMsgQueue(Hab, 64);
