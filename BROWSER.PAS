@@ -1145,6 +1145,7 @@ Var
   FNet : Array[0..16383] Of Byte;
   { corps de la requete POST : FPost <> '' (marque) et PostBuf/PostLen, type PostCT }
   PostBuf, PostLen : LongInt;
+  Bnd2Cur : String[80];         { separateur multipart du formulaire en cours (PostLongAttr) }
   PostCT : String;
   { requete du JavaScript (XMLHttpRequest, fetch) : chemin et requete
     sans limite de longueur, methode, en-tetes et corps ; FLong : en
@@ -5141,6 +5142,7 @@ End;
 Type
   TSt = Record
     Color, Back, Link : LongInt;
+    IBack : LongInt;              { fond d'un element en ligne (-1 aucun) }
     Scale, Flags, Align, Pre, NoWrap : Byte;
   End;
 
@@ -5358,6 +5360,7 @@ Begin
     O^.X := X; O^.W := W; O^.H := CharHs[St.Scale];
     O^.Data := A; O^.Len := Fit;
     O^.Color := St.Color; O^.Style := St.Flags; O^.Size := St.Scale; O^.Link := St.Link;
+    O^.Back := St.IBack;
     PushLine(O);
     A := A + Fit; N := N - Fit;
   End;
@@ -5642,6 +5645,12 @@ Begin
     Else If Cs^.Under = 2 Then St.Flags := St.Flags And Not ST_UNDER;
     If Cs^.Size <> 0 Then St.Scale := FontScale(Cs^.Size);
   End;
+  { demande 326 : fond d'un element en ligne (<a style="background-color:
+    Blue; color: White">, <mark>, <span>) dessine derriere ses mots ;
+    un bloc garde son rectangle de fond (RectOp) et l'annule pour son
+    texte }
+  If (D = 1) Or (N^.Tag = TAG_TD) Or (N^.Tag = TAG_TH) Then St.IBack := -1
+  Else If St.Back >= 0 Then St.IBack := St.Back;
   ApplyStyle := D;
 End;
 
@@ -6372,7 +6381,7 @@ Begin
     O := NewOp(OP_TEXT);
     If O = Nil Then Exit;
     O^.X := LX0 - Length(S) * 8 - 6; O^.Y := CurY; O^.W := Length(S) * 8; O^.H := 16;
-    O^.Data := LaStr(S); O^.Len := Length(S); O^.Color := St.Color; O^.Size := 1;
+    O^.Data := LaStr(S); O^.Len := Length(S); O^.Color := St.Color; O^.Size := 1; O^.Back := -1;
   End
   Else
   Begin
@@ -6960,7 +6969,7 @@ Begin
   End;
   B := FindBody(C^.First);
   { couleurs et fond du corps du document du cadre }
-  St3.Color := 0; St3.Back := -1; St3.Link := 0; St3.Scale := 1; St3.Flags := 0; St3.Align := 1;
+  St3.Color := 0; St3.Back := -1; St3.IBack := -1; St3.Link := 0; St3.Scale := 1; St3.Flags := 0; St3.Align := 1;
   St3.Pre := 0; St3.NoWrap := 0;
   D := 1;
   If B^.Tag = TAG_BODY Then D := ApplyStyle(B, St3);
@@ -7125,7 +7134,7 @@ Procedure LayoutSource(Width : LongInt);
 Var St : TSt; I, J, L, E, P, C, Ch, Run, RunC, State, Nx : LongInt; Tn, Raw : String; Num : String;
     QOpen, Closing : Boolean;
 Begin
-  St.Back := -1; St.Link := 0; St.Scale := 1; St.Flags := ST_MONO; St.Align := 1;
+  St.Back := -1; St.IBack := -1; St.Link := 0; St.Scale := 1; St.Flags := ST_MONO; St.Align := 1;
   St.Pre := 1; St.NoWrap := 0;
   State := 0; Tn := ''; Closing := False; Raw := ''; QOpen := False;
   If PlainText Then SrcIndent := 0 Else SrcIndent := 6 * CharWs[1];
@@ -7288,7 +7297,7 @@ Begin
   If ViewSource Then LayoutSource(Width)
   Else If Root <> Nil Then
   Begin
-    St.Color := PageFg; St.Back := -1; St.Link := 0; St.Scale := 1; St.Flags := 0; St.Align := 1;
+    St.Color := PageFg; St.Back := -1; St.IBack := -1; St.Link := 0; St.Scale := 1; St.Flags := 0; St.Align := 1;
     St.Pre := 0; St.NoWrap := 0;
     FlowChildren(Root, St);
     FlushLine;
@@ -50307,7 +50316,7 @@ End;
 { --- controles de formulaire (dessin) --- }
 
 Procedure DrawCtl(K, X, Yt, W, H : LongInt);
-Var Yb, M, I : LongInt; S, T : String;
+Var Yb, M, I : LongInt; S, T : String; ImgP : Array[0..7] Of LongInt;
 Begin
   Yb := Yt - H + 1;
   Case CtType[K] Of
@@ -50369,7 +50378,21 @@ Begin
   Else
     Begin
       { bouton (envoyer, effacer, bouton, image sans image) }
-      If (CtType[K] = CT_IMAGE) And (CtImg[K] >= 0) And (ImState[CtImg[K]] = 1) Then Exit;
+      If (CtType[K] = CT_IMAGE) And (CtImg[K] >= 0) And (ImState[CtImg[K]] = 1) Then
+      Begin
+        { demande 326 : bouton image (<input type="image">, ImageButton
+          d'ASP.NET, comme le bouton de connexion de boso) : l'image est
+          dessinee a la place du bouton ; avant, rien n'etait dessine }
+        I := CtImg[K];
+        If (ImBits[I] <> 0) And (ImW[I] > 0) And (ImH[I] > 0) Then
+        Begin
+          ImgP[0] := X; ImgP[1] := Yb; ImgP[2] := X + W; ImgP[3] := Yb + H;
+          ImgP[4] := 0; ImgP[5] := 0; ImgP[6] := ImW[I]; ImgP[7] := ImH[I];
+          Dummy := GpiDrawBits(Ps, ImBits[I], ImBmi[I], 4, LongInt(@ImgP), $CC, 2);
+        End;
+        If K = FocusCtl Then GBoxO(X - 1, Yb - 1, X + W, Yt + 1, $000080);
+        Exit;
+      End;
       If CtType[K] = CT_FILE Then
       Begin
         { fichier joint : chemin choisi puis bouton Parcourir }
@@ -50586,7 +50609,11 @@ Begin
     Else If (Yb <= Rc[3]) And (Yt >= Rc[1] - 1) And (Yt >= -1) And (Yb <= VH) Then
     Begin
       Case O^.Kind Of
-        OP_TEXT : TextAt(X, Yt, MaxI(1, MinI(3, O^.Size)), O^.Style, MaxI(0, O^.Color), O^.Data, O^.Len);
+        OP_TEXT :
+          Begin
+            If O^.Back >= 0 Then GBoxF(X, Yb, X + O^.W - 1, Yt, O^.Back);
+            TextAt(X, Yt, MaxI(1, MinI(3, O^.Size)), O^.Style, MaxI(0, O^.Color), O^.Data, O^.Len);
+          End;
         OP_RECT : GBoxF(X, Yb, X + O^.W - 1, Yt, O^.Color);
         OP_FRAME : GBoxO(X, Yb, X + O^.W - 1, Yt, O^.Color);
         OP_LINE :
@@ -51634,6 +51661,51 @@ Begin
   Else FileCType := 'application/octet-stream';
 End;
 
+{ demande 326 : champ cache plus long qu'une chaine (le __VIEWSTATE
+  d'ASP.NET depasse vite 255 caracteres) : la valeur est lue
+  directement dans l'arene, par morceaux ; avant, elle etait tronquee
+  a 254 caracteres et le serveur levait une exception en la decodant.
+  Faux si la valeur tient dans une chaine (ou a ete changee par un
+  script) : le chemin habituel s'en charge }
+Function PostLongAttr(N : PNode; Nm, Cur : String; Mode : LongInt) : Boolean;
+Var A : PAttr; S : String; P, L, K : LongInt;
+Begin
+  PostLongAttr := False;
+  If Mode = 0 Then Exit;
+  A := FindAttr(N, 'value');
+  If (A = Nil) Or (A^.VLen <= 254) Then Exit;
+  S := ArGet(A^.Val, 254);
+  For K := 1 To Length(S) Do
+    If S[K] < ' ' Then S[K] := ' ';
+  If S <> Cur Then Exit;
+  If Mode = 1 Then
+  Begin
+    If PostLen > 0 Then PostByte(Ord('&'));
+    PostEnc(Nm); PostByte(Ord('='));
+  End
+  Else
+  Begin
+    PostAdd('--' + Bnd2Cur + #13#10 + 'Content-Disposition: form-data; name="');
+    PostUtf(Nm);
+    PostAdd('"' + #13#10 + #13#10);
+  End;
+  P := 0;
+  While P < A^.VLen Do
+  Begin
+    L := MinI(200, A^.VLen - P);
+    S[0] := Chr(L);
+    For K := 1 To L Do
+    Begin
+      S[K] := Chr(RdB(A^.Val + P + K - 1));
+      If S[K] < ' ' Then S[K] := ' ';
+    End;
+    If Mode = 1 Then PostEnc(S) Else PostUtf(S);
+    P := P + L;
+  End;
+  If Mode = 2 Then PostAdd(#13#10);
+  PostLongAttr := True;
+End;
+
 Procedure SubmitForm(K : LongInt);
 Var F, J, T, Mode, I : LongInt; Q, Nm, Act, Meth, U, Bnd, Fn : String; N : PNode;
 Begin
@@ -51698,7 +51770,12 @@ Begin
         Continue;
       End;
       Case T Of
-        CT_TEXT, CT_PASSWORD, CT_HIDDEN, CT_TEXTAREA : FormField(Mode, Q, Bnd, Nm, CtVal[J]);
+        CT_TEXT, CT_PASSWORD, CT_HIDDEN, CT_TEXTAREA :
+          Begin
+            Bnd2Cur := Bnd;
+            If (T <> CT_HIDDEN) Or Not PostLongAttr(CtNode[J], Nm, CtVal[J], Mode) Then
+              FormField(Mode, Q, Bnd, Nm, CtVal[J]);
+          End;
         CT_CHECK, CT_RADIO :
           If CtChk[J] Then
           Begin

@@ -8001,6 +8001,7 @@ Const
 
   { genres des travaux (processus lances l'un apres l'autre) }
   JK_CSC = 1; JK_CSCLIB = 2; JK_CPPC = 3; JK_GIT = 4; JK_CLEAN = 5; JK_HEADER = 6; JK_FOOTER = 7;
+  JK_WEB = 8;                          { WEBSRV /EXPRESS (demarrer un site ASP.NET) }
   { suite d'une commande git }
   GA_NONE = 0; GA_STATUS = 1; GA_BRANCHES = 2; GA_LOG = 3; GA_DIFF = 4; GA_CLONE = 5; GA_RELOAD = 6;
   GA_INIT = 7; GA_SHOWOUT = 8; GA_REVERT = 9;
@@ -8120,6 +8121,7 @@ Var
   JobOutF : File;
   BuildOk, BuildFail, BuildUpTo, BuildSkip, BuildErrs, BuildWarns : LongInt;
   BuildActive, BuildCancel, PendRun : Boolean;
+  WebRunProj : LongInt;                { site ASP.NET a demarrer apres la generation (-1) }
   BuildNum : LongInt;
   PrgCsc, PrgCpp : LongInt;            { memoires partagees de progression }
   RunSes : LongInt;
@@ -13150,6 +13152,8 @@ End;
 Procedure JobsRun; Forward;
 Procedure JobDone(Code : LongInt); Forward;
 Procedure RunStartup; Forward;
+Function StartWebJob(J : LongInt) : Boolean; Forward;
+Procedure WebAfter(J, Code : LongInt); Forward;
 
 { lancer le travail courant (arguments deja dans ArgBuf) }
 Function JobLaunch(Prog, Dir : String) : Boolean;
@@ -13412,6 +13416,7 @@ Begin
     RunStartup;
   End;
   PendRun := False;
+  WebRunProj := -1;
 End;
 
 { demarrer les travaux en attente }
@@ -13434,8 +13439,16 @@ Begin
         If StartBuildJob(J) Then Exit;
       JK_GIT :
         If StartGitJob(J) Then Exit;
+      JK_WEB :
+        If StartWebJob(J) Then Exit;
     End;
+    { demande 326 : la fin de la generation (BuildFooter -> RunWeb) peut
+      ajouter un travail et le lancer par un JobsRun imbrique ; la liste
+      ne doit pas etre videe pendant qu'il tourne (sa fin, JobDone, ne le
+      retrouverait plus et le Navigateur Web ne serait jamais lance) }
+    If JobBusy Then Exit;
   End;
+  If JobBusy Then Exit;
   NJob := 0; JobCur := 0;
   SetWait(False);
   RedrawToolbar;
@@ -13547,6 +13560,7 @@ Begin
   Case Jobs[J].Kind Of
     JK_CSC, JK_CSCLIB, JK_CPPC : BuildJobDone(J, Code);
     JK_GIT : GitAfter(J, Code);
+    JK_WEB : WebAfter(J, Code);
   End;
   Redraw;
 End;
@@ -14252,9 +14266,18 @@ Begin
   RedrawStatus;
 End;
 
+Procedure RunWeb(P : LongInt); Forward;
+
 Procedure RunStartup;
 Var P : LongInt; E : String;
 Begin
+  If WebRunProj >= 0 Then
+  Begin
+    P := WebRunProj;
+    WebRunProj := -1;
+    RunWeb(P);
+    Exit;
+  End;
   P := StartupProject;
   If P < 0 Then
   Begin
@@ -14271,6 +14294,267 @@ Begin
   RunExe(E);
 End;
 
+
+{ ==================================================================== }
+{ Demarrer un site ASP.NET (demande 326)                                }
+{ ==================================================================== }
+{ Comme Visual Studio avec IIS Express : Demarrer (F5) ou Demarrer sans
+  debogage (Ctrl+F5) sur un site ASP.NET Web Forms (projet C# dont les
+  pages .aspx ont un Web.config) genere d'abord la solution (Zero C#
+  verifie tout le site et produit bin\Debug\NOM.dll), puis :
+    1. lance le Serveur Web d'OS2-Zero en mode express sur le dossier du
+       site : WEBSRV /EXPRESS:<racine> /PORT:<port> (travail JK_WEB,
+       asynchrone : la fenetre reste vivante ; les messages de WEBSRV vont
+       dans la Sortie) ; le site sert les pages .aspx par le gestionnaire
+       externe C:\ASPNET.EXE (Zero ASP.NET), charge seulement quand une
+       page est demandee ;
+    2. si WEBSRV rend 0, ouvre le Navigateur Web d'OS2-Zero sur
+       http://127.0.0.1:<port>/<page de demarrage>.
+  Racine du site : le dossier du Web.config qui contient le plus de pages
+  du projet (boso : Sources\, TesteDLL etant ecarte). Page de demarrage :
+  Default.aspx s'il existe, sinon la premiere page. Port : <IISUrl> ou
+  <DevelopmentServerPort> du projet (proprietes Web de Visual Studio),
+  sinon 8080. }
+
+Const
+  WEB_PORT = 8080;
+
+Function WebFirstOf(D, Mask : String) : Boolean; Forward;
+Function FirstFile(D, N : String) : String; Forward;
+
+{ racine (dossier du Web.config, avec \) de la page F du projet P, ou '' }
+Function WebRootOfFile(P : LongInt; F : String) : String;
+Var D, Top : String;
+Begin
+  WebRootOfFile := '';
+  D := DirOf(F);
+  Top := UpStr(Prj^[P].Dir);
+  While (D <> '') And (Length(D) >= Length(Top)) Do
+  Begin
+    If FileExists(D + 'Web.config') Then
+    Begin
+      WebRootOfFile := D;
+      Exit;
+    End;
+    If UpStr(D) = Top Then Exit;
+    D := DirOf(Copy(D, 1, Length(D) - 1));
+  End;
+End;
+
+{ racine du site du projet P (le Web.config qui a le plus de pages) }
+Function WebRootOf(P : LongInt) : String;
+Var K, J, N, Best : LongInt; R : String;
+    Roots : Array[0..7] Of String[120];
+    Cnt : Array[0..7] Of LongInt;
+Begin
+  WebRootOf := '';
+  If (P < 0) Or (P >= NPrj) Or Not Prj^[P].Loaded Or Not IsCsKind(Prj^[P].Kind) Then Exit;
+  N := 0;
+  For K := 0 To NItm - 1 Do
+    If (Itm^[K].Proj = P) And (ExtOf(Itm^[K].Rel) = '.ASPX') Then
+    Begin
+      R := WebRootOfFile(P, JoinPath(Prj^[P].Dir, Itm^[K].Rel));
+      If R = '' Then Continue;
+      J := 0;
+      While (J < N) And (UpStr(Roots[J]) <> UpStr(R)) Do Inc(J);
+      If J = N Then
+      Begin
+        If N >= 8 Then Continue;
+        Roots[N] := Copy(R, 1, 120);
+        Cnt[N] := 0;
+        Inc(N);
+      End;
+      Inc(Cnt[J]);
+    End;
+  If N = 0 Then
+  Begin
+    { site sans page dans le projet : Web.config a la racine du projet }
+    If FileExists(Prj^[P].Dir + 'Web.config') And WebFirstOf(Prj^[P].Dir, '*.aspx') Then WebRootOf := Prj^[P].Dir;
+    Exit;
+  End;
+  Best := 0;
+  For J := 1 To N - 1 Do If Cnt[J] > Cnt[Best] Then Best := J;
+  WebRootOf := Roots[Best];
+End;
+
+{ un fichier Mask existe-t-il dans D ? }
+Function WebFirstOf(D, Mask : String) : Boolean;
+Var Sr : SearchRec;
+Begin
+  FindFirst(HostPath(D + Mask), AnyFile - Directory, Sr);
+  WebFirstOf := DosError = 0;
+  {$IFNDEF OS2PC}
+  FindClose(Sr);
+  {$ENDIF}
+End;
+
+{ premier projet qui est un site ASP.NET (le projet de demarrage s'il en
+  est un), ou -1 }
+Function WebProject : LongInt;
+Var K : LongInt;
+Begin
+  WebProject := -1;
+  K := StartupProject;
+  If (K >= 0) And (WebRootOf(K) <> '') Then
+  Begin
+    WebProject := K;
+    Exit;
+  End;
+  For K := 0 To NPrj - 1 Do
+    If Prj^[K].Loaded And IsCsKind(Prj^[K].Kind) And Not IsExeProj(K) And (WebRootOf(K) <> '') Then
+    Begin
+      WebProject := K;
+      Exit;
+    End;
+End;
+
+{ port du site : <IISUrl>http://localhost:NNNN/ ou <DevelopmentServerPort> }
+Function WebPortOf(P : LongInt) : LongInt;
+Var S, U : String; K, V, R : LongInt;
+Begin
+  WebPortOf := WEB_PORT;
+  If Not ROpen(Prj^[P].Full) Then Exit;
+  While RLine(S) Do
+  Begin
+    U := UpStr(S);
+    K := Pos('<DEVELOPMENTSERVERPORT>', U);
+    If K > 0 Then K := K + 23
+    Else
+    Begin
+      K := Pos('<IISURL>', U);
+      If K > 0 Then
+      Begin
+        K := Pos('://', U);
+        If K > 0 Then
+        Begin
+          While (K <= Length(U)) And (U[K] <> ':') Do Inc(K);
+          Inc(K, 3);
+          While (K <= Length(U)) And (U[K] <> ':') And (U[K] <> '/') And (U[K] <> '<') Do Inc(K);
+          If (K <= Length(U)) And (U[K] = ':') Then Inc(K) Else K := 0;
+        End;
+      End;
+    End;
+    If K > 0 Then
+    Begin
+      V := 0; R := 0;
+      While (K <= Length(U)) And (U[K] In ['0'..'9']) And (V < 65536) Do
+      Begin
+        V := V * 10 + Ord(U[K]) - 48;
+        Inc(K); Inc(R);
+      End;
+      If (R > 0) And (V > 0) And (V < 65536) Then WebPortOf := V;
+      Break;
+    End;
+  End;
+  RClose;
+End;
+
+{ page de demarrage relative a la racine (avec /) }
+Function WebStartPage(P : LongInt; Root : String) : String;
+Var K : LongInt; F, S : String;
+Begin
+  WebStartPage := '';
+  If FileExists(Root + 'Default.aspx') Then
+  Begin
+    WebStartPage := 'Default.aspx';
+    Exit;
+  End;
+  For K := 0 To NItm - 1 Do
+    If (Itm^[K].Proj = P) And (ExtOf(Itm^[K].Rel) = '.ASPX') Then
+    Begin
+      F := JoinPath(Prj^[P].Dir, Itm^[K].Rel);
+      If UpStr(Copy(F, 1, Length(Root))) = UpStr(Root) Then
+      Begin
+        S := Copy(F, Length(Root) + 1, 255);
+        For K := 1 To Length(S) Do If S[K] = '\' Then S[K] := '/';
+        WebStartPage := S;
+        Exit;
+      End;
+    End;
+End;
+
+Var
+  WebUrl : String;
+
+Function WebSrvPath : String;
+Begin
+  WebSrvPath := FirstFile(ExeDir, 'WEBSRV.EXE');
+End;
+
+{ lancer WEBSRV /EXPRESS pour le site du projet P (apres la generation) }
+Procedure RunWeb(P : LongInt);
+Var Root : String; Port : LongInt;
+Begin
+  Root := WebRootOf(P);
+  If Root = '' Then Exit;
+  If Not FileExists(WebSrvPath) Then
+  Begin
+    ShowMsg(Acc('Serveur Web introuvable : ') + WebSrvPath, Acc('D^emarrer'), MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  Port := WebPortOf(P);
+  WebUrl := 'http://127.0.0.1:' + IStr(Port) + '/' + WebStartPage(P, Root);
+  OutAdd(OS_BUILD, Acc('D^emarrage du site ') + Prj^[P].Name + ' : Serveur Web (' + Root + ', port ' + IStr(Port) + ')');
+  If Length(Root) > 3 Then Root := Copy(Root, 1, Length(Root) - 1);
+  JobAdd(JK_WEB, P, 0, Root, '/EXPRESS:' + Root + ' /PORT:' + IStr(Port));
+  JobsRun;
+End;
+
+Function StartWebJob(J : LongInt) : Boolean;
+Begin
+  StartWebJob := False;
+  ArgBegin(WebSrvPath);
+  ArgAdd(Jobs[J].Text);
+  OutAdd(OS_BUILD, '> WEBSRV ' + Jobs[J].Text);
+  StatusMsg := Acc('D^emarrage du Serveur Web...');
+  RedrawStatus;
+  If Not JobLaunch(WebSrvPath, Jobs[J].Dir) Then
+  Begin
+    OutAdd(OS_BUILD, 'Impossible de lancer ' + WebSrvPath);
+    Exit;
+  End;
+  StartWebJob := True;
+End;
+
+Procedure WebAfter(J, Code : LongInt);
+Var S, B : String; Res : Array[0..1] Of LongInt; R : LongInt;
+Begin
+  If ROpen(JobOutN) Then
+  Begin
+    While RLine(S) Do
+    Begin
+      S := StripAnsi(S);
+      If Trim(S) <> '' Then OutAdd(OS_BUILD, S);
+    End;
+    RClose;
+  End;
+  If Code <> 0 Then
+  Begin
+    StatusMsg := Acc('Le Serveur Web n''a pas d^emarr^e le site');
+    ShowMsg(Acc('Le Serveur Web n''a pas pu d^emarrer le site (code ') + IStr(Code) + Acc(') : voir la fen^xtre Sortie.'),
+            Acc('D^emarrer'), MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  B := FirstFile(ExeDir, 'BROWSER.EXE');
+  OutAdd(OS_BUILD, Acc('Site d^emarr^e : ') + WebUrl);
+  If Not FileExists(B) Then
+  Begin
+    ShowMsg(Acc('Navigateur Web introuvable : ') + B + #10 + WebUrl, Acc('D^emarrer'), MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  {$IFDEF OS2PC}
+  ArgBegin(B);
+  ArgAdd(WebUrl);
+  Res[0] := 0; Res[1] := 0;
+  R := DosExecPgm(LongInt(@FailBuf), 64, 2, LongInt(@ArgBuf), 0, LongInt(@Res), Z(B));
+  If R <> 0 Then ShowMsg(Acc('Impossible de lancer ') + B + ' (erreur ' + IStr(R) + ').', Acc('D^emarrer'), MB_OK Or MB_ERROR);
+  {$ELSE}
+  Res[0] := 0; R := 0;
+  {$ENDIF}
+  StatusMsg := Acc('Site d^emarr^e : ') + WebUrl;
+  RedrawStatus;
+End;
+
 { Ctrl+F5 / F5 : generer le projet de demarrage (et ses dependances) puis
   l'executer }
 Procedure StartRun(Debug : Boolean);
@@ -14284,6 +14568,14 @@ Begin
   End;
   If Not CanBuild Then Exit;
   P := StartupProject;
+  { site ASP.NET : generer puis Serveur Web + Navigateur (demande 326) }
+  If ((P < 0) Or Not IsExeProj(P)) And (WebProject >= 0) Then
+  Begin
+    WebRunProj := WebProject;
+    PendRun := True;
+    BuildStart(0, -1);
+    Exit;
+  End;
   If (P < 0) And HasLibProj Then
   Begin
     { comme Visual Studio : une bibliotheque ne demarre pas ; proposer
@@ -19602,6 +19894,11 @@ Begin
   TCheck((S <> '') And LoadSolution(S), 'deux sites : solution creee et relue ' + ModelErr);
   TEqI(TItems(0, IK_COMPILE), 2, 'deux sites : TesteDLL\*.cs retires (Compile Remove)');
   TCheck(CscArgs(0, '') And Not ArgHas('TesteDLL'), 'deux sites : rien de TesteDLL pour Zero C#');
+  { demande 326 : Demarrer un site -> WEBSRV /EXPRESS sur Sources\ }
+  TEqI(WebProject, 0, 'site : projet a demarrer par le Serveur Web');
+  TEq(UpStr(WebRootOf(0)), UpStr(F + 'Sources\'), 'site : racine = dossier du Web.config de Sources');
+  TEq(WebStartPage(0, WebRootOf(0)), 'Default.aspx', 'site : page de demarrage Default.aspx');
+  TEqI(WebPortOf(0), 8080, 'site : port par defaut 8080');
   ClearModel;
   { application console C# : Exe }
   F := TestDir + 'CONSOLE\';
@@ -19616,6 +19913,7 @@ Begin
   TCheck((S <> '') And LoadSolution(S), 'console : solution creee et relue');
   TEq(Prj^[0].OutputType, 'Exe', 'console : OutputType Exe');
   TEqI(StartupProject, 0, 'console : projet de demarrage');
+  TEqI(WebProject, -1, 'console : pas un site Web');
   ClearModel;
   { programme C : vcxproj avec ClCompile et ClInclude }
   F := TestDir + 'PROGC\';
@@ -19787,6 +20085,7 @@ BEGIN
   If DirWritable(ExeDir) Then IniPath := ExeDir + 'DEVENV.INI' Else IniPath := WorkDir + 'DEVENV.INI';
   SampleDir := 'C:\VITRINE\';
   If DirExists(ExeDir + 'VITRINE') Then SampleDir := ExeDir + 'VITRINE\';
+  WebRunProj := -1;
   CscPath := FirstFile(ExeDir, 'CSC.EXE');
   CppcPath := FirstFile(ExeDir, 'CPPC.EXE');
   GitPath := FirstFile(ExeDir, 'GIT.EXE');

@@ -4105,6 +4105,40 @@ fichiers servis en clair ne changent pas (temps passe dans TCPIP32 et le
 pilote reseau). Reponses, fichiers Btrieve, /DBTEST et /AUDIT identiques
 octet pour octet a ceux de l'ancien programme.
 
+Nouveau (demande 326) : gestionnaires externes, comme IIS. Une extension
+de fichier peut etre associee a un programme CGI (EXE, CGI/1.1) ou a une
+extension ISAPI (DLL) ; le module n'est charge que si le serveur ne
+traite pas lui-meme l'extension, et seulement a la premiere requete.
+Par defaut : .aspx .ashx .asmx .axd -> C:\ASPNET.EXE (CGI) ; Default.aspx
+est un document par defaut ; module absent : erreur 500. WEBSRV.CFG :
+  [Gestionnaires]
+  Mappage=.ext,CGI|ISAPI|AUCUN,module[,verbes][,Oui|Non]
+(aussi Mappage= dans une section [Site:n] ; Oui : le fichier doit
+exister) ; [Serveur] DelaiCgi=300 (secondes, puis 504) et
+DechargementIsapi=300 (DLL dechargee apres ce temps sans requete).
+CGI : corps de la requete en entree standard (WWW\TEMP\W*.TMP),
+variables REQUEST_METHOD, QUERY_STRING, SCRIPT_NAME, PATH_INFO,
+PATH_TRANSLATED, CONTENT_LENGTH, REMOTE_ADDR, HTTP_*... ; sortie :
+Status, Location, Content-Type, Set-Cookie, ligne vide, page (502 si
+incorrecte) ; un CGI lent ne bloque pas les autres connexions. ISAPI :
+GetExtensionVersion, HttpExtensionProc, GetServerVariable, WriteClient,
+ReadClient, ServerSupportFunction, TerminateExtension. Console :
+Mappages de gestionnaires -> Ajouter, Modifier, Supprimer (Parcourir...).
+Comme IIS Express :
+  WEBSRV /EXPRESS:dossier [/PORT:n] [/MAP:.ext=module[,CGI|ISAPI]]
+publie le dossier (http, port 8080 par defaut), demarre ou recharge le
+serveur et attend qu'il reponde sur 127.0.0.1 ; code de sortie 0 pret,
+1 parametres, 2 WEBSRV.CFG, 3 port pris, 4 serveur non demarre, 5 pas de
+reponse. WEBSRV /EXPRESS /STOP retire le site. Exemple :
+  WEBSRV /EXPRESS:D:\SOURCE\boso /PORT:8080
+  BROWSER http://127.0.0.1:8080/Default.aspx
+WEBSRV /STATUS montre les CGI lances et les DLL ISAPI chargees. Essais :
+TESTCGI.EXE et TESTISAP.DLL. Noyau : environnement propre de chaque
+processus (CreateProcessA) et DosFreeModule qui decharge une DLL chargee
+par DosLoadModule.
+  OS2PC DLL\TESTCGI.PAS                     -> TESTCGI.EXE
+  OS2PC DLL\TESTISAP.PAS                    -> TESTISAP.DLL
+
 Serveur Bureau a distance (RDPSRV.EXE, dossier Outils reseau)
 -------------------------------------------------------------
 Serveur RDP (port 3389) : le bureau d'OS/2-0 dans la Connexion Bureau a
@@ -11035,3 +11069,146 @@ Essai dans QEMU : D:\SOURCE\boso ouvert comme dossier, Ctrl+Maj+B, Oui
 (37 fichiers .cs, 23 pages, TesteDLL ecarte) : 0 erreur, boso.dll de
 896 515 octets dans bin\Debug. DEVENV /TEST : 334 essais, 0 echec.
 boso ne s'execute pas sans SQL Server (NotSupportedException).
+
+Zero C# : SqlClient sur les bases .MDF par SQLCMD (demande 326)
+---------------------------------------------------------------
+
+System.Data.SqlClient de Zero C# ouvre maintenant les bases SQL Server
+en fichiers .MDF (SQL Server Express, LocalDB), sans serveur : chaque
+commande est confiee a SQLCMD.EXE, lance par DosExecPgm (programmes
+/platform:os2), avec un script et une sortie temporaires (SQLCMD
+--client). Chaines de connexion : AttachDbFilename=|DataDirectory|\x.mdf ;
+Data Source=.\SQLEXPRESS ou (LocalDB)\... avec Initial Catalog=base
+(base.mdf cherche dans |DataDirectory|, le dossier du programme,
+C:\SQLDATA, D:\SQLDATA) ; tout autre serveur passe par SQLALIAS.INI
+(section [Alias], ligne serveur/base=fichier.mdf ou dossier ; variable
+SQLALIAS, racine du lecteur de |DataDirectory| ou du programme, C:\,
+D:\). La chaine de boso, server=mssql.gladir.com;database=boso, marche
+ainsi sans toucher a Web.config. |DataDirectory| :
+AppDomain.CurrentDomain.SetData("DataDirectory", ...), sinon
+<racine du site>\App_Data, sinon le dossier du programme. Base absente :
+SqlException 4060 (53 pour un serveur inconnu sans alias). Les
+parametres deviennent DECLARE @p type; SET @p = litteral; (apostrophes
+doublees) : aucune injection possible. SqlCommand (ExecuteReader,
+ExecuteNonQuery, ExecuteScalar), SqlDataReader, SqlDataAdapter.Fill
+(DataSet ou DataTable, connexion ouverte et refermee), SCOPE_IDENTITY
+et @@IDENTITY. SqlTransaction ne fait rien.
+
+SQLCMD (demande 326) : sortie --client et --lastid=n ; IDENTITY,
+SET IDENTITY_INSERT, DEFAULT, DEFAULT VALUES ; colonnes TEXT, NTEXT et
+(MAX) ; variables typees (DECLARE @a int = 5, @b varchar(3)) ;
+litteraux 0x..., CAST d'un 0x... en DATETIME, COLLATE ignore ;
+-f i:1252 pour un script Windows-1252 ; --alias=serveur/base=fichier
+ecrit SQLALIAS.INI. Corrige : une chaine vide etait relue NULL ; une
+jointure int = varchar ne trouvait rien.
+
+Base de demonstration de boso (C:\SQLDATA) : boso etant clone en
+D:\SOURCE\boso, C:\SQLDATA\BOSODB.CMD [racine] [/NOUVEAU] cree
+Sources\App_Data\boso.mdf, y execute Script\boso.sql de boso (-f i:1252)
+puis C:\SQLDATA\BOSODEMO.SQL (client 001, utilisateur demo / demo,
+compteur ObjectId a 100) et ecrit l'alias mssql.gladir.com/boso dans
+D:\SQLALIAS.INI. L'administrateur du systeme (SysAdminLogin,
+SysAdminPassword) est lu dans Web.config.
+
+Essais dans QEMU : BOSODB en 2,0 s ; un programme d'essai C# compile
+dans OS2-Zero par CSC : 18 essais reussis sur 18 (AttachDbFilename,
+IDENTITY, parametres avec apostrophe, DBNull, injection, lecteur,
+UPDATE, erreurs 208, 4060 et 53, alias de boso, SqlDataAdapter) ; les
+classes de boso (bosolanguage, bosomaindata.getCurrId, bosouser.Login,
+LoadList) lisent et ecrivent boso.mdf. Une commande coute environ
+335 ms sous QEMU sans acceleration (lancement de SQLCMD et ouverture
+de la base : 200 ms) ; un mode serveur de SQLCMD est la piste pour
+aller plus vite.
+
+Zero ASP.NET : execution des pages ASP.NET (ASPNET.EXE, demande 326)
+--------------------------------------------------------------------
+
+Les sites ASP.NET Web Forms compiles par Zero C# s'executent
+maintenant, page par page, derriere le Serveur Web ou a l'invite.
+CSC /target:aspnet fait du site un programme CGI (table chemin virtuel
+-> classe de la page ; /approot:dossier racine du site, /codepage:1252
+pour des sources Windows, /msgfile:fichier pour les messages).
+ASPNET.EXE (Zero ASP.NET, composant Developer Kit) est le gestionnaire
+CGI des .aspx et .ashx : il trouve la racine (dossier de Web.config),
+compile le site dans <racine>\obj\ZeroAspNet\SITE.EXE seulement quand
+un source a change (verrou BUILD.LCK ; les sous-dossiers qui ont leur
+propre Web.config sont exclus), montre une erreur de compilation en
+page "Erreur de compilation" (code 500), puis lance SITE.EXE.
+ASPNET page.aspx sert une page a l'invite (variables CGI par SET) ;
+ASPNET /BUILD dossier compile seulement.
+
+Le programme du site lit les variables CGI (QueryString, Form
+urlencoded et multipart, Cookies, ServerVariables, Headers), choisit
+la page, ecrit les en-tetes CGI (Status, Location, Content-Type,
+Set-Cookie) ; Response.Redirect, Server.Transfer et Server.Execute
+dans le meme processus, Server.MapPath ; session en fichiers
+(obj\ZeroAspNet\Sessions, cookie ASP.NET_SessionId, timeout de
+Web.config) ; aller-retour : IsPostBack, __VIEWSTATE, __doPostBack,
+etat des controles rendu, evenements Click, SelectedIndexChanged,
+ItemCommand et SortCommand du DataGrid, validateurs ; une exception
+donne la page d'erreur jaune d'ASP.NET (code 500).
+
+Avec le Serveur Web :
+  WEBSRV /EXPRESS:D:\SOURCE\boso\Sources /PORT:8080
+  BROWSER http://127.0.0.1:8080/Default.aspx
+
+Essais dans QEMU (sites compiles dans OS2-Zero) : page en GET, POST
+d'un bouton, LinkButton et tri d'un DataGrid, DropDownList en
+AutoPostBack, validateur, session gardee entre deux requetes,
+redirection 302, Server.Transfer, erreur de compilation voulue (CS0103,
+code 500). boso (base creee par C:\SQLDATA\BOSODB.CMD) : Default.aspx
+en 7 s la premiere fois, compilation comprise (CSC : 4,3 s pour 60
+sources) ; admin.aspx ; connexion de l'utilisateur demo puis
+homeservice.aspx et adminuserlist.aspx (DataGrid lu dans boso.mdf) ;
+tout cela aussi par WEBSRV /EXPRESS, CURL et le Navigateur Web.
+
+Corrige dans Zero C# : un champ statique d'une structure de son propre
+type (Unit.Empty) ecrasait les statiques voisins ; l'adresse d'une
+NullReferenceException designe la routine fautive ; Convert.ToInt32
+d'une enumeration rend sa valeur.
+
+Limites : ViewState sans MAC ni validation des evenements, identifiants
+de session non cryptographiques (reseau de confiance seulement) ;
+GridView, DataList et Repeater non reconstruits a l'aller-retour ; pas
+d'AJAX (ScriptManager, ScriptResource.axd), pas de Global.asax ; blocs
+<% code %> ignores ; un processus par requete.
+
+Vitrine Studio : Demarrer un site ASP.NET (demande 326)
+-------------------------------------------------------
+
+Le bouton Demarrer (F5 / Ctrl+F5) d'une solution dont le projet est un
+site ASP.NET Web Forms (bibliotheque C# avec des pages .aspx et un
+Web.config, comme boso) fait toute la boucle : generer la solution,
+lancer WEBSRV /EXPRESS:racine /PORT:port (racine : le dossier du
+Web.config qui a le plus de pages ; port : DevelopmentServerPort ou
+IISUrl du projet, sinon 8080), puis ouvrir le Navigateur Web sur
+Default.aspx (sinon la premiere page .aspx). La fenetre Sortie montre
+les lignes du Serveur Web ; un echec du serveur s'affiche dans une
+boite avec son code.
+
+Corrige : Demarrer restait sur "Demarrage du Serveur Web..." alors que
+le site etait pret ; la liste des travaux etait videe pendant que le
+Serveur Web tournait (JobsRun imbrique) et le Navigateur Web n'etait
+jamais lance.
+
+Essai dans QEMU : DEVENV D:\SOURCE\boso\boso.sln, Demarrer : boso
+s'ouvre dans le Navigateur Web en moins de 12 s ; connexion de
+l'utilisateur de demonstration, menu de l'administration, gestion des
+utilisateurs (DataGrid lu dans boso.mdf). DEVENV /TEST : 339 essais,
+0 echec.
+
+Navigateur Web : sites ASP.NET (demande 326)
+--------------------------------------------
+
+Corrige : le fond d'un element en ligne (<a style="background-color:
+Blue;color:White">, <span>, <mark>) est dessine derriere ses mots (le
+lien English de boso etait blanc sur blanc) ; un bouton image
+(<input type="image">, ImageButton d'ASP.NET) est dessine ; un champ
+cache de plus de 254 caracteres (__VIEWSTATE d'ASP.NET) n'est plus
+tronque a l'envoi du formulaire (avant, la connexion a boso finissait
+par une erreur 500 du serveur).
+
+Noyau : un programme CGI (bloc d'environnement avec
+GATEWAY_INTERFACE=) ne recoit plus les variables HTTP_* ni les
+variables CGI de l'environnement du systeme (un SET HTTP_COOKIE tape
+dans la session du Serveur Web arrivait dans toutes les pages).

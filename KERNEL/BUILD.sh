@@ -546,6 +546,14 @@ echo "== WiFi (OS2PC : APPS/WIFI.PAS, adaptateurs sans fil et connexion actuelle
 # ; console : Appliquer et Creer un certificat montrent leurs etapes et leurs erreurs
 echo "== Serveur Web (OS2PC : APPS/WEBSRV.PAS, HTTP/HTTPS, PSP, ASP, PHP, console dans le style d'IIS)"
 "$W/os2pc" -Q "$ROOT/APPS/WEBSRV.PAS" "$W/cd/WEBSRV.EXE"
+# Demande 326 : gestionnaires externes du Serveur Web (Mappage=.ext,CGI|ISAPI,...
+# dans WEBSRV.CFG, WEBSRV /EXPRESS:dossier /MAP:...) ; leurs programmes d'essai :
+# TESTCGI.EXE (programme CGI/1.1 : variables, POST sur l'entree standard, cookies,
+# redirection, attente pour le delai) et TESTISAP.DLL (extension ISAPI :
+# GetExtensionVersion, HttpExtensionProc, rappels de l'ECB, TerminateExtension)
+echo "== Essais des gestionnaires externes du Serveur Web (OS2PC : DLL/TESTCGI.PAS, DLL/TESTISAP.PAS)"
+"$W/os2pc" -Q "$ROOT/DLL/TESTCGI.PAS" "$W/cd/TESTCGI.EXE"
+"$W/os2pc" -Q "$ROOT/DLL/TESTISAP.PAS" "$W/cd/TESTISAP.DLL"
 # Serveur Bureau a distance (dossier Outils reseau) : un seul source, APPS/RDPSRV.PAS
 # (RDP sur TLS 1.3/1.2 et NLA : CredSSP, NTLMv2 ; fenetre de PM ; RDPSRV /? pour
 # les parametres ; ligne RUN=...RDPSRV.EXE /START de CONFIG.SYS pour le demarrer
@@ -1078,6 +1086,11 @@ echo "== Archive compresse (OS2PC : APPS/ARCHIVE.PAS)"
 # exemples de Zero C# IMAGE/CSHARP (.CS) dans C:\CSHARP (BONJOUR, fonctions
 # hors des classes, LINQ, iterateurs, fichiers, jeu de devinette, Mandelbrot...)
 Exemples CSHARP "$ROOT"/IMAGE/CSHARP/*.CS
+# demande 326 : C:\SQLDATA, base de demonstration du site ASP.NET boso pour le
+# SqlClient de Zero C# (moteur SQLCMD) : BOSODB.CMD cree <depot boso>\Sources\
+# App_Data\boso.mdf (Script\boso.sql de boso puis BOSODEMO.SQL) et ecrit l'alias
+# mssql.gladir.com/boso dans SQLALIAS.INI (SQLCMD --alias)
+Exemples SQLDATA "$ROOT"/IMAGE/SQLDATA/BOSODB.CMD "$ROOT"/IMAGE/SQLDATA/BOSODEMO.SQL
 # Dossier Developer Kit : ADAC (ADAC.PAS de la racine, compile par la boucle
 # des commandes), compilateur Ada ecrit en un seul fichier, d'apres ADA86 et
 # ADACW32 du depot DEV-COOLS : il produit lui-meme des executables LX pour

@@ -322,6 +322,13 @@ Type
       (KrnTaskCtl 74) au lieu de terminer le programme }
     DbgHwB    : Array[0..3] Of LongInt;
     DbgExcGo  : Boolean;
+    { demande 326 : environnement propre du processus (bloc NOM=VALEUR#0
+      ...#0#0 du tas du noyau, appartenant au processus et rendu a sa fin
+      par KFreeOwner), donne par CreateProcessA (pEnv de DosExecPgm) ou
+      herite du parent qui en a un ; 0 : environnement du systeme
+      (EnvBlock). EnvN : octets, NUL final compris. }
+    EnvP      : LongInt;
+    EnvN      : LongInt;
   End;
 
 Var
@@ -4561,7 +4568,14 @@ Var
 Procedure KFreeOwner(Pid : LongInt);
 Var P, BS, Q : LongInt;
 Begin
-  If (Pid >= 0) And (Pid < MaxProcs) Then KUse[Pid] := 0;
+  If (Pid >= 0) And (Pid < MaxProcs) Then
+  Begin
+    KUse[Pid] := 0;
+    { demande 326 : le bloc d'environnement propre est l'un des blocs du
+      processus, rendu ci-dessous }
+    Procs[Pid].EnvP := 0;
+    Procs[Pid].EnvN := 0;
+  End;
   P := HeapStart;
   While P < HeapEnd Do
   Begin
@@ -8118,7 +8132,145 @@ End;
 
 Function GetEnvironmentStringsA : LongInt;
 Begin
-  GetEnvironmentStringsA := LongInt(@EnvBlock);
+  { demande 326 : l'environnement propre du processus s'il en a un (CGI
+    lance par le Serveur Web avec ses variables), sinon celui du systeme }
+  If (CurProc >= 0) And (Procs[CurProc].EnvP <> 0) Then GetEnvironmentStringsA := Procs[CurProc].EnvP
+  Else GetEnvironmentStringsA := LongInt(@EnvBlock);
+End;
+
+{ Demande 326 : copier le bloc d'environnement Src (NOM=VALEUR#0...#0#0)
+  dans un bloc du tas du noyau appartenant au processus Pid (rendu a sa
+  fin) : c'est son environnement propre. Merge : les variables du systeme
+  (EnvBlock) que Src ne nomme pas sont ajoutees a la suite (un bloc qui ne
+  donne que quelques variables, comme les parametres DOS de PMSHELL ou de
+  WINOS2, n'efface donc pas PATH, COMSPEC...). 32 Ko au plus pour Src (au-
+  dela, le bloc est coupe a la derniere entree complete). }
+Function EnvHasName(B, N, E : LongInt) : Boolean;
+Var P, L, K, C1, C2 : LongInt; Ok : Boolean;
+Begin
+  EnvHasName := False;
+  { longueur du nom de l'entree E (jusqu'au =) }
+  L := 0;
+  While (Mem[0:E + L] <> 0) And (Mem[0:E + L] <> Ord('=')) Do Inc(L);
+  If L = 0 Then Exit;
+  P := 0;
+  While (P < N) And (Mem[0:B + P] <> 0) Do
+  Begin
+    Ok := Mem[0:B + P + L] = Ord('=');
+    K := 0;
+    While Ok And (K < L) Do
+    Begin
+      C1 := Mem[0:B + P + K]; C2 := Mem[0:E + K];
+      If (C1 >= 97) And (C1 <= 122) Then C1 := C1 - 32;
+      If (C2 >= 97) And (C2 <= 122) Then C2 := C2 - 32;
+      If C1 <> C2 Then Ok := False;
+      Inc(K);
+    End;
+    If Ok Then
+    Begin
+      EnvHasName := True;
+      Exit;
+    End;
+    While (P < N) And (Mem[0:B + P] <> 0) Do Inc(P);
+    Inc(P);
+  End;
+End;
+
+{ Demande 326 : vrai si l'entree E (NOM=VALEUR) est une variable propre a
+  une requete CGI (HTTP_*, ou une des variables de CGI/1.1 et d'IIS) : quand
+  le bloc donne est celui d'un CGI (il contient GATEWAY_INTERFACE), ces
+  variables ne sont jamais reprises de l'environnement du systeme, sinon un
+  SET HTTP_COOKIE=... fait dans la session du Serveur Web passerait aux pages
+  (fuite de cookie ou de session). }
+Function EnvIsCgiName(E : LongInt) : Boolean;
+Const CgiNames = ' GATEWAY_INTERFACE SERVER_SOFTWARE SERVER_NAME SERVER_PORT SERVER_PROTOCOL' +
+  ' SERVER_PORT_SECURE HTTPS REQUEST_METHOD QUERY_STRING REQUEST_URI SCRIPT_NAME URL PATH_INFO' +
+  ' PATH_TRANSLATED SCRIPT_FILENAME DOCUMENT_ROOT APPL_PHYSICAL_PATH APPL_MD_PATH INSTANCE_ID' +
+  ' CONTENT_TYPE CONTENT_LENGTH REMOTE_ADDR REMOTE_HOST REMOTE_PORT LOCAL_ADDR REDIRECT_STATUS' +
+  ' AUTH_TYPE AUTH_USER REMOTE_USER LOGON_USER ';
+Var S : String; L, C : LongInt;
+Begin
+  S := ''; L := 0;
+  While (Mem[0:E + L] <> 0) And (Mem[0:E + L] <> Ord('=')) And (L < 60) Do
+  Begin
+    C := Mem[0:E + L];
+    If (C >= 97) And (C <= 122) Then C := C - 32;
+    S := S + Chr(C);
+    Inc(L);
+  End;
+  EnvIsCgiName := (Copy(S, 1, 5) = 'HTTP_') Or ((S <> '') And (Pos(' ' + S + ' ', CgiNames) > 0));
+End;
+
+Procedure EnvGive(Pid, Src : LongInt; Merge : Boolean);
+Const GwName : String[20] = 'GATEWAY_INTERFACE=';
+Var N, L, A, G, P, D : LongInt; Cgi : Boolean;
+Begin
+  If (Pid < 0) Or (Pid >= MaxProcs) Or (Src = 0) Then Exit;
+  N := 0;
+  While (Mem[0:Src + N] <> 0) And (N < 32760) Do
+  Begin
+    L := 0;
+    While (Mem[0:Src + N + L] <> 0) And (N + L < 32760) Do Inc(L);
+    If N + L >= 32760 Then Break;
+    N := N + L + 1;
+  End;
+  If Merge Then G := EnvSize Else G := 0;
+  If G < 0 Then G := 0;
+  If G > 2048 Then G := 2048;
+  A := KAlloc(N + G + 2);
+  If A = 0 Then Exit;
+  If N > 0 Then MoveMem(Src, A, N);
+  D := N;
+  Cgi := EnvHasName(Src, N, LongInt(@GwName[1]));
+  If Merge Then
+  Begin
+    P := 0;
+    While (P < 2047) And (EnvBlock[P] <> 0) Do
+    Begin
+      L := 0;
+      While (P + L < 2047) And (EnvBlock[P + L] <> 0) Do Inc(L);
+      If (D + L + 1 <= N + G) And Not EnvHasName(Src, N, LongInt(@EnvBlock[P]))
+         And Not (Cgi And EnvIsCgiName(LongInt(@EnvBlock[P]))) Then
+      Begin
+        MoveMem(LongInt(@EnvBlock[P]), A + D, L + 1);
+        D := D + L + 1;
+      End;
+      P := P + L + 1;
+    End;
+  End;
+  Mem[0:A + D] := 0; Mem[0:A + D + 1] := 0;
+  MemL[0:A - 8] := Pid;            { proprietaire : le processus }
+  Procs[Pid].EnvP := A;
+  Procs[Pid].EnvN := D + 1;
+End;
+
+{ Demande 326 : NOM= dans l'environnement propre du processus courant ;
+  rend l'adresse de la valeur ou 0 }
+Function EnvFindPriv(Const U : String) : LongInt;
+Var B, N, P, I, C : LongInt; Ok : Boolean;
+Begin
+  EnvFindPriv := 0;
+  B := Procs[CurProc].EnvP; N := Procs[CurProc].EnvN;
+  P := 0;
+  While (P < N) And (Mem[0:B + P] <> 0) Do
+  Begin
+    Ok := P + Length(U) < N;
+    I := 1;
+    While Ok And (I <= Length(U)) Do
+    Begin
+      C := Mem[0:B + P + I - 1];
+      If (C >= 97) And (C <= 122) Then C := C - 32;
+      If C <> Ord(U[I]) Then Ok := False;
+      Inc(I);
+    End;
+    If Ok And (Mem[0:B + P + Length(U)] = Ord('=')) Then
+    Begin
+      EnvFindPriv := B + P + Length(U) + 1;
+      Exit;
+    End;
+    While (P < N) And (Mem[0:B + P] <> 0) Do Inc(P);
+    Inc(P);
+  End;
 End;
 
 { L'entree de l'environnement qui commence en P s'appelle-t-elle U (nom
@@ -8147,6 +8299,12 @@ Begin
   { un nom avec = ne designe aucune variable (le nom va jusqu'au premier =) }
   If Pos('=', Name) > 0 Then Exit;
   U := UpStr(Name);
+  { demande 326 : environnement propre du processus courant }
+  If (CurProc >= 0) And (Procs[CurProc].EnvP <> 0) Then
+  Begin
+    EnvFind := EnvFindPriv(U);
+    Exit;
+  End;
   P := 0;
   While (P < EnvSize) And (EnvBlock[P] <> 0) Do
   Begin
@@ -11846,6 +12004,12 @@ Type
     NExp, Funcs, Names, Ords : LongInt;
     OrdBase, NFunc : LongInt;   { base des ordinaux, entrees de l'EAT }
     Stamp    : LongInt;         { date et taille du fichier (DLL du repertoire d'un programme) }
+    { demande 326 : Pin = module importe par un programme ou un autre
+      module (jamais decharge) ; sinon charge seulement par LoadLibraryA
+      (DosLoadModule) et Dyn compte ces chargements : le dernier
+      FreeLibrary (DosFreeModule) le retire de la memoire }
+    Pin      : Boolean;
+    Dyn      : LongInt;
   End;
 
   TModArr = Array[0..4095] Of TModule;
@@ -12051,6 +12215,10 @@ End;
 
 Function LoadModule(Name : String) : LongInt; Forward;
 
+Var
+  LmDyn   : Boolean;              { LoadModule appele par LoadLibraryA }
+  LmDepth : LongInt;              { profondeur des LoadModule en cours }
+
 { Empreinte d'un fichier : date et heure DOS melangees a la taille ; 0 si
   le fichier ne s'ouvre pas }
 Function ModStamp(Path : String) : LongInt;
@@ -12163,7 +12331,7 @@ Begin
   FindLibrary := Res;
 End;
 
-Function LoadModule(Name : String) : LongInt;
+Function LoadModule0(Name : String) : LongInt;
 Var
   M, I, Buf, Size, Pe, Opt, NSect, OptSize, Base, ImgSize, HdrSize, Entry : LongInt;
   Sec, VSize, VAddr, RawSize, RawPtr, N, ImpRva, ExpRva, Desc, Thunks, Iat, J, V, Adr : LongInt;
@@ -12172,9 +12340,9 @@ Var
   SaveFilter, SaveProc : LongInt;
 Begin
   M := FindModule(Name);
-  LoadModule := M;
+  LoadModule0 := M;
   If M >= 0 Then Exit;
-  LoadModule := -1;
+  LoadModule0 := -1;
   SplTick;
   LastError := 126;                        { ERROR_MOD_NOT_FOUND }
   Buf := 0;
@@ -12209,7 +12377,7 @@ Begin
     If LxLoadDll(Path, Buf, Size, M) Then
     Begin
       LastError := 0;
-      LoadModule := M;
+      LoadModule0 := M;
     End
     Else
     Begin
@@ -12352,8 +12520,34 @@ Begin
     If SaveProc >= 0 Then Procs[SaveProc].Filter := SaveFilter Else ExcFilter := SaveFilter;
   End;
   LastError := 0;
-  LoadModule := M;
+  LoadModule0 := M;
   TraceEv(3, 1, 'charge ' + Path);
+End;
+
+{ Demande 326 : LoadModule note qui retient le module. Appele par
+  LoadLibraryA (LmDyn, et pas pour les dependances que le module importe),
+  le module garde Pin a Faux et Dyn compte les chargements ; appele
+  autrement (importation d'un programme, d'une DLL, IFS=...), le module est
+  epingle (Pin) et ne sera jamais decharge, comme avant. }
+Function LoadModule(Name : String) : LongInt;
+Var M : LongInt; IsDyn, Was : Boolean;
+Begin
+  IsDyn := LmDyn And (LmDepth = 0);
+  Was := FindModule(Name) >= 0;
+  Inc(LmDepth);
+  M := LoadModule0(Name);
+  Dec(LmDepth);
+  If M >= 0 Then
+  Begin
+    If Not IsDyn Then Mods^[M].Pin := True
+    Else If Not Was Then
+    Begin
+      Mods^[M].Pin := False;
+      Mods^[M].Dyn := 1;
+    End
+    Else If Not Mods^[M].Pin Then Inc(Mods^[M].Dyn);
+  End;
+  LoadModule := M;
 End;
 
 { Charger un programme PE ; rend le numero de processus ou -1 }
@@ -13946,6 +14140,16 @@ Begin
     KLog('Impossible de charger ' + Path + ' (erreur ' + IntStr(LastError) + ')');
     Exit;
   End;
+  { demande 326 : bloc d'environnement de l'enfant (pEnv de DosExecPgm,
+    lpEnvironment de CreateProcessA : le Serveur Web y met les variables
+    CGI) ; sans bloc, l'enfant herite de l'environnement propre de son
+    parent s'il en a un (hote CGI qui lance un autre programme), sinon il
+    voit celui du systeme. Les variables du systeme que le bloc ne nomme
+    pas y sont ajoutees. Avant, le bloc ne servait qu'aux parametres DOS
+    et tous les processus partageaient EnvBlock. }
+  Procs[Pid].EnvP := 0; Procs[Pid].EnvN := 0;
+  If Env <> 0 Then EnvGive(Pid, Env, True)
+  Else If (CurProc >= 0) And (Procs[CurProc].EnvP <> 0) Then EnvGive(Pid, Procs[CurProc].EnvP, False);
   If Dir <> 0 Then Procs[Pid].CurDir := FullPath(PStr(Dir));
   If PInfo <> 0 Then
   Begin
@@ -15788,7 +15992,10 @@ End;
 Function LoadLibraryA(PName : LongInt) : LongInt;
 Var M : LongInt;
 Begin
+  { demande 326 : chargement dynamique compte (voir LoadModule) }
+  LmDyn := True;
   M := LoadModule(PStr(PName));
+  LmDyn := False;
   If M >= 0 Then LoadLibraryA := Mods^[M].Base Else LoadLibraryA := 0;
 End;
 
@@ -15823,12 +16030,33 @@ Begin
 End;
 
 Function FreeLibrary(H : LongInt) : LongInt;
+Var M : LongInt;
 Begin
-  { les DLL restent residentes (memoire partagee) }
-  If ModuleOfHandle(H) >= 0 Then
+  { les DLL importees par un programme ou une autre DLL restent residentes
+    (memoire partagee). Demande 326 : une DLL PE chargee seulement par
+    LoadLibraryA / DosLoadModule (extension ISAPI du Serveur Web...) est
+    retiree de la memoire au dernier FreeLibrary : sa place dans la region
+    des DLL redevient libre (ou son bloc de memoire physique est rendu) et
+    un nouveau chargement relit le fichier. Pas d'appel DLL_PROCESS_DETACH
+    (le point d'entree des DLL d'OS2PC refait leur initialisation) : le
+    programme appelle d'abord la fonction de fin de la DLL (ISAPI :
+    TerminateExtension). }
+  M := ModuleOfHandle(H);
+  If M >= 0 Then
   Begin
     FreeLibrary := 1;
     TraceEv(3, 2, 'liberation ' + HexStr(H, 8));
+    If (Not Mods^[M].Pin) And (Mods^[M].Dyn > 0) Then
+    Begin
+      Dec(Mods^[M].Dyn);
+      If (Mods^[M].Dyn = 0) And (MemW[0:Mods^[M].Base] = $5A4D) Then
+      Begin
+        KLog(Mods^[M].Name + ' dechargee (' + HexStr(Mods^[M].Base, 8) + 'h, ' + IntStr(Mods^[M].Size Div 1024) +
+             ' Ko rendus).');
+        Mods^[M].Used := False;
+        If (Mods^[M].Base < DllBase) Or (Mods^[M].Base >= DllTop) Then PFree(Mods^[M].Base);
+      End;
+    End;
   End
   Else FreeLibrary := 0;
 End;
@@ -17302,12 +17530,64 @@ Begin
   End;
 End;
 
+{ Demande 326 : NOM=VALEUR dans l'environnement propre du processus
+  courant : nouveau bloc (l'ancienne entree retiree, la nouvelle a la
+  fin), l'ancien est rendu ; valeur vide : supprimer }
+Procedure EnvSetPriv(AName, AValue : String);
+Var B, N, P, Q, A, D, K : LongInt; U, Item : String; Ok : Boolean;
+Begin
+  U := UpStr(AName);
+  If (U = '') Or (Pos('=', U) > 0) Then Exit;
+  B := Procs[CurProc].EnvP; N := Procs[CurProc].EnvN;
+  If AValue = '' Then Item := '' Else Item := U + '=' + AValue;
+  A := KAlloc(N + Length(Item) + 4);
+  If A = 0 Then Exit;
+  D := 0; P := 0;
+  While (P < N) And (Mem[0:B + P] <> 0) Do
+  Begin
+    Q := P;
+    While (Q < N) And (Mem[0:B + Q] <> 0) Do Inc(Q);
+    { entree P..Q-1 : gardee sauf si elle s'appelle U }
+    Ok := (Q - P > Length(U)) And (Mem[0:B + P + Length(U)] = Ord('='));
+    K := 1;
+    While Ok And (K <= Length(U)) Do
+    Begin
+      If UpCase(Chr(Mem[0:B + P + K - 1])) <> U[K] Then Ok := False;
+      Inc(K);
+    End;
+    If Not Ok Then
+    Begin
+      MoveMem(B + P, A + D, Q - P + 1);
+      D := D + Q - P + 1;
+    End;
+    P := Q + 1;
+  End;
+  If Item <> '' Then
+  Begin
+    PutPStr(A + D, Item, 256);
+    D := D + Length(Item) + 1;
+  End;
+  Mem[0:A + D] := 0; Mem[0:A + D + 1] := 0;
+  MemL[0:A - 8] := CurProc;
+  KFree(B);
+  Procs[CurProc].EnvP := A;
+  Procs[CurProc].EnvN := D + 1;
+End;
+
 { SetEnvironmentVariableA(nom, valeur) : environnement du systeme (les
-  programmes lances ensuite le recoivent) ; valeur 0 ou vide : supprimer }
+  programmes lances ensuite le recoivent) ; valeur 0 ou vide : supprimer.
+  Demande 326 : un processus qui a un environnement propre (programme CGI)
+  modifie le sien, pas celui du systeme. }
 Function SetEnvironmentVariableA(PName, PValue : LongInt) : LongInt;
 Begin
   SetEnvironmentVariableA := 0;
   If PName = 0 Then Exit;
+  If (CurProc >= 0) And (Procs[CurProc].EnvP <> 0) Then
+  Begin
+    If PValue = 0 Then EnvSetPriv(PStr(PName), '') Else EnvSetPriv(PStr(PName), PStr(PValue));
+    SetEnvironmentVariableA := 1;
+    Exit;
+  End;
   If PValue = 0 Then EnvSet(PStr(PName), '') Else EnvSet(PStr(PName), PStr(PValue));
   SetEnvironmentVariableA := 1;
 End;
