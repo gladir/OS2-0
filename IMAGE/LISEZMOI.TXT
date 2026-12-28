@@ -11316,3 +11316,27 @@ C:\MPTN\ETC, la petite zone d'ecriture du CD. Il cree maintenant le
 repertoire de %ETC% avant de chercher ailleurs. L'environnement de
 CONFIG.SYS est bien transmis aux programmes PM (RUN=, CMD, DETACH,
 bureau).
+
+Acces et Acrodoc : optimisations des registres d'OS2PC (demande 331)
+--------------------------------------------------------------------
+
+ACCES.PAS et ACROBAT.PAS sont compiles avec la directive
+{$OPTIMIZATION REGVAR,PEEPHOLE} (variables locales dans ESI, EDI et
+EBX), et Register est pose sur 29 petites routines d'Acces et 56
+d'Acrodoc. Les algorithmes ont ete ameliores sans changer les
+resultats : tri par fusion sur des cles preparees une fois et jetons
+SQL gardes pendant la boucle des enregistrements (Acces) ; contour des
+lettres limite au rectangle autour de chaque segment, DCT inverse qui
+saute les termes nuls et conversion des couleurs JPEG par tables
+(Acrodoc).
+
+Nouveau mode /BENCH (sans fenetre, temps et empreinte de chaque etape
+sur COM1) : ACCES /BENCH et ACROBAT /BENCH [fichier.pdf ...]. Dans QEMU
+(-icount shift=1) : Acces 66010 -> 7500 ms (tris 47200 -> 160 ms) ;
+Acrodoc LETTRE.PDF 1460 -> 800 ms, 4 photos JPEG 80620 -> 29520 ms.
+Empreintes et ACCES /TEST (90 essais) identiques avant et apres.
+
+Corrige dans Acrodoc : Fichier -> Enregistrer sous (reecriture
+complete) s'arretait (exception 06) ; les tables de compression
+(256 Ko) etaient dans la pile du programme, elles sont maintenant
+prises dans le tas.
