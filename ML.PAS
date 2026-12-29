@@ -83,7 +83,18 @@
     - si un fichier de sortie (.OBJ, .EXE, .LST) ne peut pas etre cree
       (source sur le CD-ROM, en lecture seule), il est ecrit dans le
       repertoire courant, puis en D:\ ou C:\ ; le nom choisi est
-      affiche.
+      affiche ;
+    - demande 373 (optimisations pour OS2PC, fichiers produits et
+      messages identiques) : directive $OPTIMIZATION REGVAR,PEEPHOLE,
+      Register sur les petites routines du lexeur et des tables ; .OBJ,
+      .EXE et .LST ecrits par tampons de 16 Ko (et non plus champ par
+      champ ou ligne par ligne) ; tables de fixups, de symboles COFF et
+      de macros et tampons des sections alloues a la demande (le
+      chargeur ne met plus 16 Mo a zero a chaque lancement) ;
+      directives et mnemoniques cherches dans une table de hachage
+      (KwOf) au lieu de longues suites de comparaisons de chaines ;
+      lexeur sans copies d'enregistrements ni concatenations caractere
+      par caractere.
 
   ================================================================ }
 
@@ -98,6 +109,12 @@ Program ML;
         et d autres calculs (AlignUp, decalages de checksum...) reposent
         volontairement sur le comportement de retenue/troncature standard
         des types entiers, pas sur une detection de depassement. }
+{$IFDEF OS2PC}
+{ optimiseur d'OS2PC (demande 373) : variables dans les registres et
+  optimisations a lucarne, pour tout le programme (Free Pascal et Turbo
+  Pascal ne voient pas cette directive) }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 
 Uses Dos;
 
@@ -399,6 +416,13 @@ Var
   textequ_names : Array[1..MAX_TEXTEQU] Of TSymString;
   textequ_vals  : Array[1..MAX_TEXTEQU] Of TString;
   textequ_count : Integer;
+  { Demande 373 : te_seen[h] = un nom de TEXTEQU de hachage h (TeHash)
+    existe ; TextEquSubstLine ne cherche un identificateur dans la table
+    que dans ce cas. te_cls classe les caracteres pour la meme routine :
+    1 = ', 2 = ", 3 = debut d'identificateur (@ _ lettres), 4 = chiffre. }
+  te_seen : Array[0..255] Of Boolean;
+  te_cls  : Array[0..255] Of Byte;
+  te_init : Boolean;
 
   { Predefined string values (mises a jour en cours d assemblage) }
   predef_date : TString;  { date assemblage 'MM/DD/YY' }
@@ -414,6 +438,7 @@ Begin
   src_top     := -1;
   phys_lineno := 0;
   textequ_count := 0;
+  For i := 0 To 255 Do te_seen[i] := False;
   predef_date := '';
   predef_time := '';
   For i := 0 To INC_DEPTH-1 Do
@@ -564,64 +589,71 @@ End;
 { ============================================================
   SrcStripComment : supprimer le commentaire (;) d une ligne,
   en respectant les chaines entre guillemets simples ou doubles.
+  Demande 373 : travaille sur place (Var), sans concatenation
+  caractere par caractere ; meme resultat qu'avant.
   ============================================================ }
-Function SrcStripComment(Const line : TString) : TString;
+Procedure SrcStripComment(Var line : TString);
 Var
-  i      : Integer;
-  in_sq  : Boolean;
-  in_dq  : Boolean;
-  c      : Char;
-  result : TString;
+  i, n, len : LongInt;
+  c, q      : Char;
 Begin
-  in_sq  := False;
-  in_dq  := False;
-  result := '';
-  For i := 1 To Length(line) Do
+  { meme automate qu'avant (une chaine ' ou " se ferme par le meme
+    guillemet ; le ; hors chaine commence le commentaire), mais une
+    chaine est sautee d'un coup jusqu'a son guillemet fermant }
+  len := Ord(line[0]);
+  n := len;
+  i := 1;
+  While i <= len Do
   Begin
     c := line[i];
-    If (c = '''') And Not in_dq Then in_sq := Not in_sq
-    Else If (c = '"') And Not in_sq Then in_dq := Not in_dq
-    Else If (c = ';') And Not in_sq And Not in_dq Then
+    If c = ';' Then
+    Begin
+      n := i - 1;
       Break;
-    result := result + c;
+    End;
+    If (c = #39) Or (c = '"') Then
+    Begin
+      q := c;
+      Inc(i);
+      While (i <= len) And (line[i] <> q) Do Inc(i);
+    End;
+    Inc(i);
   End;
-  While (Length(result) > 0) And (result[Length(result)] = ' ') Do
-    Delete(result, Length(result), 1);
-  SrcStripComment := result;
+  While (n > 0) And (line[n] = ' ') Do Dec(n);
+  line[0] := Chr(n);
 End;
 
 { ============================================================
   SrcExpandTabs : remplacer les tabulations par des espaces
-  (tabstop = 8).
+  (tabstop = 8). Demande 373 : ecrit directement dans le
+  resultat (limite a 200 caracteres comme TString).
   ============================================================ }
-Function SrcExpandTabs(Const line : TString) : TString;
+Procedure SrcExpandTabs(Var line : TString; Var res : TString);
 Var
-  i      : Integer;
-  col    : Integer;
-  result : TString;
-  spaces : Integer;
-  j      : Integer;
+  i, n, k : LongInt;
+  c       : Char;
 Begin
-  result := '';
-  col    := 1;
-  For i := 1 To Length(line) Do
+  n := 0;
+  For i := 1 To Ord(line[0]) Do
   Begin
-    If line[i] = #9 Then
+    c := line[i];
+    If c = #9 Then
     Begin
-      spaces := 8 - ((col-1) Mod 8);
-      For j := 1 To spaces Do
+      k := 8 - (n Mod 8);
+      While (k > 0) And (n < 200) Do
       Begin
-        result := result + ' ';
-        Inc(col);
+        Inc(n);
+        res[n] := ' ';
+        Dec(k);
       End;
     End
-    Else
+    Else If n < 200 Then
     Begin
-      result := result + line[i];
-      Inc(col);
+      Inc(n);
+      res[n] := c;
     End;
   End;
-  SrcExpandTabs := result;
+  res[0] := Chr(n);
 End;
 
 { ============================================================
@@ -629,24 +661,20 @@ End;
   ============================================================ }
 Function SrcIsContinued(Var line : TString) : Boolean;
 Var
-  trimmed : TString;
-  len     : Integer;
+  len : LongInt;
 Begin
-  trimmed := line;
-  While (Length(trimmed) > 0) And (trimmed[Length(trimmed)] = ' ') Do
-    Delete(trimmed, Length(trimmed), 1);
-  len := Length(trimmed);
-  If (len > 0) And (trimmed[len] = '\') Then
+  len := Ord(line[0]);
+  While (len > 0) And (line[len] = ' ') Do Dec(len);
+  If (len > 0) And (line[len] = '\') Then
   Begin
-    Delete(trimmed, len, 1);
-    While (Length(trimmed) > 0) And (trimmed[Length(trimmed)] = ' ') Do
-      Delete(trimmed, Length(trimmed), 1);
-    line := trimmed;
+    Dec(len);
+    While (len > 0) And (line[len] = ' ') Do Dec(len);
+    line[0] := Chr(len);
     SrcIsContinued := True;
   End
   Else
   Begin
-    line := trimmed;
+    line[0] := Chr(len);
     SrcIsContinued := False;
   End;
 End;
@@ -658,6 +686,7 @@ End;
 Function SrcReadLine : Boolean;
 Var
   raw     : TString;
+  xline   : TString;
   logical : TString;
   cont    : Boolean;
 Begin
@@ -678,14 +707,14 @@ Begin
     Inc(src_stack[src_top].lineno);
     Inc(phys_lineno);
 
-    raw := SrcExpandTabs(raw);
-    raw := SrcStripComment(raw);
+    SrcExpandTabs(raw, xline);
+    SrcStripComment(xline);
 
-    cont := SrcIsContinued(raw);
+    cont := SrcIsContinued(xline);
     If logical <> '' Then
-      logical := logical + ' ' + raw
+      logical := logical + ' ' + xline
     Else
-      logical := raw;
+      logical := xline;
   Until Not cont;
 
   cur_lineno := src_stack[src_top].lineno;
@@ -767,12 +796,25 @@ End;
   TEXTEQU / SYMBOLES PREDEFINIS
   ============================================================ }
 
+Function TeHash(Const s : TString) : LongInt;
+Var i, h : LongInt; c : Char;
+Begin
+  h := 0;
+  For i := 1 To Ord(s[0]) Do
+  Begin
+    c := s[i];
+    h := ((h * 31) + Ord(c)) And 255;
+  End;
+  TeHash := h;
+End;
+
 Function TextEquFind(Const name : TSymString) : Integer;
-Var i : Integer;
+Var i, n : LongInt;
 Begin
   TextEquFind := 0;
+  n := Ord(name[0]);
   For i := 1 To textequ_count Do
-    If textequ_names[i] = name Then
+    If (Ord(textequ_names[i][0]) = n) And (textequ_names[i] = name) Then
     Begin
       TextEquFind := i;
       Exit;
@@ -791,76 +833,100 @@ Begin
   End;
   textequ_names[i] := name;
   textequ_vals[i]  := val;
+  te_seen[TeHash(textequ_names[i])] := True;
 End;
-
-Function TextEquGet(Const name : TSymString) : TString;
-Var i : Integer;
-Begin
-  i := TextEquFind(name);
-  If i > 0 Then TextEquGet := textequ_vals[i]
-  Else           TextEquGet := '';
-End;
-
 { ============================================================
   TextEquSubstLine : substituer les macros texte dans une ligne
   source (respecte les chaines entre ' et ").
+  Demande 373 : le resultat est ecrit directement dans res (au
+  plus 200 caracteres, comme l'ancienne concatenation) et les
+  noms sont compares d'abord par leur longueur.
   ============================================================ }
-Function TextEquSubstLine(Const s : TString) : TString;
+Procedure TextEquSubstLine(Var s : TString; Var res : TString);
 Var
-  i      : Integer;
+  i, len, n, m, k, h : LongInt;
   c      : Char;
   in_sq  : Boolean;
   in_dq  : Boolean;
-  id_st  : Integer;
+  id_st  : LongInt;
   id     : TSymString;
-  uname  : TSymString;
-  val    : TString;
-  res    : TString;
+  t, cl  : Integer;
 Begin
-  res   := '';
+  If Not te_init Then
+  Begin
+    For i := 0 To 255 Do
+    Begin
+      c := Chr(i);
+      If c = #39 Then te_cls[i] := 1
+      Else If c = '"' Then te_cls[i] := 2
+      Else If (c = '@') Or (c = '_') Or ((c >= 'A') And (c <= 'Z')) Or
+              ((c >= 'a') And (c <= 'z')) Then te_cls[i] := 3
+      Else If (c >= '0') And (c <= '9') Then te_cls[i] := 4
+      Else te_cls[i] := 0;
+    End;
+    te_init := True;
+  End;
+  n     := 0;
   in_sq := False;
   in_dq := False;
   i     := 1;
-  While i <= Length(s) Do
+  len   := Ord(s[0]);
+  While i <= len Do
   Begin
-    c := s[i];
-    If (c = '''') And Not in_dq Then Begin in_sq := Not in_sq; res := res + c; Inc(i); Continue; End;
-    If (c = '"')  And Not in_sq Then Begin in_dq := Not in_dq; res := res + c; Inc(i); Continue; End;
-    If in_sq Or in_dq Then Begin res := res + c; Inc(i); Continue; End;
-
-    If (c = '@') Or (c = '_') Or ((c >= 'A') And (c <= 'Z'))
-                               Or ((c >= 'a') And (c <= 'z')) Then
+    c  := s[i];
+    cl := te_cls[Ord(c)];
+    If (cl = 1) And Not in_dq Then
     Begin
-      id_st := i;
-      id := '';
-      While (i <= Length(s)) And
-            ((s[i] = '@') Or (s[i] = '_') Or
-             ((s[i] >= 'A') And (s[i] <= 'Z')) Or
-             ((s[i] >= 'a') And (s[i] <= 'z')) Or
-             ((s[i] >= '0') And (s[i] <= '9'))) Do
-      Begin
-        If Length(id) < 63 Then
-        Begin
-          c := s[i];
-          If (c >= 'a') And (c <= 'z') Then c := Chr(Ord(c) - 32);
-          id := id + c;
-        End;
-        Inc(i);
-      End;
-      uname := id;
-      val   := TextEquGet(uname);
-      If val <> '' Then
-        res := res + val
-      Else
-        res := res + Copy(s, id_st, i - id_st);
+      in_sq := Not in_sq;
+      If n < 200 Then Begin Inc(n); res[n] := c; End;
+      Inc(i);
+    End
+    Else If (cl = 2) And Not in_sq Then
+    Begin
+      in_dq := Not in_dq;
+      If n < 200 Then Begin Inc(n); res[n] := c; End;
+      Inc(i);
+    End
+    Else If in_sq Or in_dq Or (cl <> 3) Then
+    Begin
+      { dans une chaine, ou caractere hors identificateur (un chiffre
+        isole aussi : il ne commence pas d'identificateur) }
+      If n < 200 Then Begin Inc(n); res[n] := c; End;
+      Inc(i);
     End
     Else
     Begin
-      res := res + c;
-      Inc(i);
+      id_st := i;
+      k := 0;
+      h := 0;
+      While (i <= len) And (te_cls[Ord(s[i])] >= 3) Do
+      Begin
+        If k < 63 Then
+        Begin
+          c := s[i];
+          If (c >= 'a') And (c <= 'z') Then c := Chr(Ord(c) - 32);
+          Inc(k);
+          id[k] := c;
+          h := ((h * 31) + Ord(c)) And 255;
+        End;
+        Inc(i);
+      End;
+      id[0] := Chr(k);
+      t := 0;
+      If te_seen[h] Then t := TextEquFind(id);
+      If (t > 0) And (Ord(textequ_vals[t][0]) > 0) Then
+      Begin
+        For m := 1 To Ord(textequ_vals[t][0]) Do
+          If n < 200 Then Begin Inc(n); res[n] := textequ_vals[t][m]; End;
+      End
+      Else
+      Begin
+        For m := id_st To i - 1 Do
+          If n < 200 Then Begin Inc(n); res[n] := s[m]; End;
+      End;
     End;
   End;
-  TextEquSubstLine := res;
+  res[0] := Chr(n);
 End;
 
 Function Pad2(n : Word) : TString;
@@ -912,49 +978,54 @@ Var
   lex_has_peek : Boolean;
   lex_at_eol   : Boolean;
 
+{ Demande 373 : resultat compose directement (plus de concatenation
+  caractere par caractere) ; au plus 200 caracteres, comme TString }
 Function LexUpperCase(Const s : TString) : TString;
 Var
-  i   : Integer;
-  res : TString;
-  c   : Char;
+  i, n : LongInt;
+  res  : TString;
+  c    : Char;
 Begin
-  res := '';
-  For i := 1 To Length(s) Do
+  n := Ord(s[0]);
+  If n > 200 Then n := 200;
+  For i := 1 To n Do
   Begin
     c := s[i];
-    If (c >= 'a') And (c <= 'z') Then
-      res := res + Chr(Ord(c) - 32)
-    Else
-      res := res + c;
+    If (c >= 'a') And (c <= 'z') Then c := Chr(Ord(c) - 32);
+    res[i] := c;
   End;
+  res[0] := Chr(n);
   LexUpperCase := res;
 End;
 
-Function LexIsAlpha(c : Char) : Boolean;
+Function LexIsAlpha(c : Char) : Boolean;{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
   LexIsAlpha := ((c >= 'A') And (c <= 'Z')) Or
                 ((c >= 'a') And (c <= 'z'));
 End;
 
-Function LexIsDigit(c : Char) : Boolean;
+Function LexIsDigit(c : Char) : Boolean;{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
   LexIsDigit := (c >= '0') And (c <= '9');
 End;
 
-Function LexIsHexDigit(c : Char) : Boolean;
+Function LexIsHexDigit(c : Char) : Boolean;{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
   LexIsHexDigit := ((c >= '0') And (c <= '9')) Or
                    ((c >= 'A') And (c <= 'F')) Or
                    ((c >= 'a') And (c <= 'f'));
 End;
 
-Function LexIsAlNum(c : Char) : Boolean;
+{ demande 373 : une seule table de 256 booleens au lieu de quatre appels }
+Var
+  lex_alnum : Array[0..255] Of Boolean;
+
+Function LexIsAlNum(c : Char) : Boolean;{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
-  LexIsAlNum := LexIsAlpha(c) Or LexIsDigit(c) Or
-                (c = '_') Or (c = '$') Or (c = '@') Or (c = '?');
+  LexIsAlNum := lex_alnum[Ord(c)];
 End;
 
-Function LexHexVal(c : Char) : Integer;
+Function LexHexVal(c : Char) : Integer;{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
   If (c >= '0') And (c <= '9') Then LexHexVal := Ord(c) - Ord('0')
   Else If (c >= 'a') And (c <= 'f') Then LexHexVal := Ord(c) - Ord('a') + 10
@@ -962,7 +1033,15 @@ Begin
 End;
 
 Procedure LexInit;
+Var i : Integer; c : Char;
 Begin
+  For i := 0 To 255 Do
+  Begin
+    c := Chr(i);
+    lex_alnum[i] := ((c >= 'A') And (c <= 'Z')) Or ((c >= 'a') And (c <= 'z')) Or
+                    ((c >= '0') And (c <= '9')) Or
+                    (c = '_') Or (c = '$') Or (c = '@') Or (c = '?');
+  End;
   lex_line         := '';
   lex_pos          := 1;
   lex_has_peek     := False;
@@ -976,10 +1055,13 @@ Begin
 End;
 
 Procedure LexSkipSpaces;
+Var p, n : LongInt;
 Begin
-  While (lex_pos <= Length(lex_line)) And
-        (lex_line[lex_pos] = ' ') Do
-    Inc(lex_pos);
+  p := lex_pos;
+  n := Ord(lex_line[0]);
+  While (p <= n) And (lex_line[p] = ' ') Do
+    Inc(p);
+  lex_pos := p;
 End;
 
 { Supporte : 0FFh (hex), 0x1AF (hex), 1010b (binaire), 777q/777o (octal) }
@@ -988,24 +1070,23 @@ Var
   raw  : TString;
   suf  : Char;
   v    : TLong;
-  i    : Integer;
+  i, st, len : LongInt;
   c    : Char;
   ok   : Boolean;
 Begin
-  raw := '';
-  If (lex_pos + 1 <= Length(lex_line)) And
+  len := Ord(lex_line[0]);
+  If (lex_pos + 1 <= len) And
      (lex_line[lex_pos] = '0') And
      ((lex_line[lex_pos+1] = 'x') Or (lex_line[lex_pos+1] = 'X')) Then
   Begin
     Inc(lex_pos, 2);
-    While (lex_pos <= Length(lex_line)) And
+    st := lex_pos;
+    While (lex_pos <= len) And
           LexIsHexDigit(lex_line[lex_pos]) Do
-    Begin
-      raw := raw + lex_line[lex_pos];
       Inc(lex_pos);
-    End;
+    raw := Copy(lex_line, st, lex_pos - st);
     v := 0;
-    For i := 1 To Length(raw) Do
+    For i := 1 To Ord(raw[0]) Do
       v := v * 16 + LexHexVal(raw[i]);
     tok.kind    := TK_NUMBER;
     tok.val     := '0X' + LexUpperCase(raw);
@@ -1013,15 +1094,14 @@ Begin
     Exit;
   End;
 
-  While (lex_pos <= Length(lex_line)) And
+  st := lex_pos;
+  While (lex_pos <= len) And
         (LexIsHexDigit(lex_line[lex_pos]) Or
          (lex_line[lex_pos] = '_')) Do
-  Begin
-    raw := raw + lex_line[lex_pos];
     Inc(lex_pos);
-  End;
+  raw := Copy(lex_line, st, lex_pos - st);
   suf := ' ';
-  If lex_pos <= Length(lex_line) Then
+  If lex_pos <= len Then
   Begin
     c := lex_line[lex_pos];
     If (c = 'h') Or (c = 'H') Then Begin suf := 'H'; Inc(lex_pos); End
@@ -1029,26 +1109,25 @@ Begin
     Else If (c = 'o') Or (c = 'O') Then Begin suf := 'O'; Inc(lex_pos); End
     Else If (c = 'q') Or (c = 'Q') Then Begin suf := 'Q'; Inc(lex_pos); End
     Else If (c = 'd') Or (c = 'D') Then Begin suf := 'D'; Inc(lex_pos); End;
-    If (suf <> ' ') And (lex_pos <= Length(lex_line)) And
+    If (suf <> ' ') And (lex_pos <= len) And
        LexIsAlNum(lex_line[lex_pos]) Then
     Begin
       Dec(lex_pos);
       suf := ' ';
     End;
   End;
-
   v  := 0;
   ok := True;
   Case suf Of
     'H' : Begin
-            For i := 1 To Length(raw) Do
+            For i := 1 To Ord(raw[0]) Do
             Begin
               If Not LexIsHexDigit(raw[i]) Then Begin ok := False; Break; End;
               v := v * 16 + LexHexVal(raw[i]);
             End;
           End;
     'B' : Begin
-            For i := 1 To Length(raw) Do
+            For i := 1 To Ord(raw[0]) Do
             Begin
               If (raw[i] <> '0') And (raw[i] <> '1') Then
                 Begin ok := False; Break; End;
@@ -1056,7 +1135,7 @@ Begin
             End;
           End;
     'O','Q' : Begin
-            For i := 1 To Length(raw) Do
+            For i := 1 To Ord(raw[0]) Do
             Begin
               If (raw[i] < '0') Or (raw[i] > '7') Then
                 Begin ok := False; Break; End;
@@ -1065,7 +1144,7 @@ Begin
           End;
     Else
           Begin
-            For i := 1 To Length(raw) Do
+            For i := 1 To Ord(raw[0]) Do
             Begin
               If Not LexIsDigit(raw[i]) Then
               Begin
@@ -1088,40 +1167,44 @@ End;
 
 Procedure LexReadString(Var tok : TToken; q : Char);
 Var
-  s : TString;
+  st, p, n : LongInt;
 Begin
-  s := '';
   Inc(lex_pos);
-  While lex_pos <= Length(lex_line) Do
-  Begin
-    If lex_line[lex_pos] = q Then
-    Begin
-      Inc(lex_pos);
-      Break;
-    End;
-    s := s + lex_line[lex_pos];
-    Inc(lex_pos);
-  End;
+  p  := lex_pos;
+  st := p;
+  n  := Ord(lex_line[0]);
+  While (p <= n) And (lex_line[p] <> q) Do Inc(p);
   tok.kind    := TK_STRING;
-  tok.val     := s;
-  tok.raw     := s;
+  tok.val     := Copy(lex_line, st, p - st);
+  tok.raw     := tok.val;
   tok.num_val := 0;
+  If p <= n Then Inc(p); { guillemet fermant }
+  lex_pos := p;
 End;
 
+{ demande 373 : l'identificateur est copie d'un bloc (raw) puis mis en
+  majuscules sur place (val), sans chaine intermediaire }
 Procedure LexReadIdent(Var tok : TToken);
 Var
-  s : TString;
+  st, p, n, i : LongInt;
+  c           : Char;
 Begin
-  s := '';
-  While (lex_pos <= Length(lex_line)) And
-        LexIsAlNum(lex_line[lex_pos]) Do
-  Begin
-    s := s + lex_line[lex_pos];
-    Inc(lex_pos);
-  End;
+  p  := lex_pos;
+  st := p;
+  n  := Ord(lex_line[0]);
+  While (p <= n) And lex_alnum[Ord(lex_line[p])] Do Inc(p);
+  lex_pos := p;
+  n := p - st;
   tok.kind    := TK_IDENT;
-  tok.val     := LexUpperCase(s);
-  tok.raw     := s;
+  For i := 1 To n Do
+  Begin
+    c := lex_line[st + i - 1];
+    tok.raw[i] := c;
+    If (c >= 'a') And (c <= 'z') Then c := Chr(Ord(c) - 32);
+    tok.val[i] := c;
+  End;
+  tok.raw[0]  := Chr(n);
+  tok.val[0]  := Chr(n);
   tok.num_val := 0;
 End;
 
@@ -1135,7 +1218,7 @@ Begin
 
   LexSkipSpaces;
 
-  If lex_pos > Length(lex_line) Then
+  If lex_pos > Ord(lex_line[0]) Then
   Begin
     tok.kind := TK_NEWLINE;
     tok.val  := '';
@@ -1144,7 +1227,19 @@ Begin
 
   c := lex_line[lex_pos];
 
-  If LexIsDigit(c) Then
+  { demande 373 : identificateurs d'abord (les plus frequents) ; les
+    ensembles de caracteres des quatre cas sont disjoints }
+  If ((c >= 'A') And (c <= 'Z')) Or ((c >= 'a') And (c <= 'z')) Or
+     (c = '_') Or (c = '$') Or (c = '@') Or (c = '?') Then
+  Begin
+    LexReadIdent(tok);
+    { portage OS2-Zero : '$' seul est le compteur d'emplacement (l'original
+      le prenait pour un symbole indefini : msglen EQU $ - msg echouait) }
+    If (Ord(tok.val[0]) = 1) And (tok.val[1] = '$') Then tok.kind := TK_PUNCT;
+    Exit;
+  End;
+
+  If (c >= '0') And (c <= '9') Then
   Begin
     LexReadNumber(tok);
     Exit;
@@ -1156,19 +1251,10 @@ Begin
     Exit;
   End;
 
-  If LexIsAlpha(c) Or (c = '_') Or (c = '$') Or (c = '@') Or (c = '?') Then
-  Begin
-    LexReadIdent(tok);
-    { portage OS2-Zero : '$' seul est le compteur d'emplacement (l'original
-      le prenait pour un symbole indefini : msglen EQU $ - msg echouait) }
-    If tok.val = '$' Then tok.kind := TK_PUNCT;
-    Exit;
-  End;
-
   { Directive avec point initial (.CODE .DATA .MODEL .386 etc.) }
   If c = '.' Then
   Begin
-    If (lex_pos+1 <= Length(lex_line)) And
+    If (lex_pos+1 <= Ord(lex_line[0])) And
        (LexIsAlpha(lex_line[lex_pos+1]) Or LexIsDigit(lex_line[lex_pos+1])) Then
     Begin
       Inc(lex_pos);
@@ -1181,7 +1267,7 @@ Begin
   Inc(lex_pos);
   tok.kind := TK_PUNCT;
   tok.val  := c;
-  If lex_pos <= Length(lex_line) Then
+  If lex_pos <= Ord(lex_line[0]) Then
   Begin
     If (c = '<') And (lex_line[lex_pos] = '<') Then
       Begin tok.val := '<<'; Inc(lex_pos); End
@@ -1194,53 +1280,77 @@ Begin
   End;
 End;
 
-Procedure LexNext;
+{ demande 373 : LexScan lit le token suivant directement dans t (le
+  token courant ou le token d'avance), sans les trois copies de
+  l'enregistrement que faisait LexEnsurePeek }
+Procedure LexScan(Var t : TToken);
 Begin
-  If lex_has_peek Then
-  Begin
-    lex_tok      := lex_peek_tok;
-    lex_has_peek := False;
-    Exit;
-  End;
-
   If lex_at_eol Then
   Begin
     lex_at_eol := False;
     If Not NextLogicalLine Then
     Begin
-      lex_tok.kind     := TK_EOF;
-      lex_tok.val      := '';
-      lex_tok.num_val  := 0;
-      lex_tok.line_num := cur_lineno;
+      t.kind     := TK_EOF;
+      t.val      := '';
+      t.num_val  := 0;
+      t.line_num := cur_lineno;
       Exit;
     End;
-    lex_line := TextEquSubstLine(cur_line);
+    TextEquSubstLine(cur_line, lex_line);
     lex_pos  := 1;
-    lex_tok.kind     := TK_NEWLINE;
-    lex_tok.val      := '';
-    lex_tok.num_val  := 0;
-    lex_tok.line_num := cur_lineno;
+    t.kind     := TK_NEWLINE;
+    t.val      := '';
+    t.num_val  := 0;
+    t.line_num := cur_lineno;
     Exit;
   End;
 
-  LexNextRaw(lex_tok);
+  LexNextRaw(t);
 
-  If lex_tok.kind = TK_NEWLINE Then
+  If t.kind = TK_NEWLINE Then
     lex_at_eol := True;
 End;
 
+Procedure LexNext;
+Begin
+  If lex_has_peek Then
+  Begin
+    { copie champ par champ : seuls les caracteres utiles des chaines }
+    lex_tok.kind     := lex_peek_tok.kind;
+    lex_tok.val      := lex_peek_tok.val;
+    lex_tok.raw      := lex_peek_tok.raw;
+    lex_tok.num_val  := lex_peek_tok.num_val;
+    lex_tok.line_num := lex_peek_tok.line_num;
+    lex_has_peek := False;
+    Exit;
+  End;
+  LexScan(lex_tok);
+End;
+
 Procedure LexEnsurePeek;
-Var
-  saved_tok : TToken;
 Begin
   If lex_has_peek Then Exit;
-  saved_tok    := lex_tok;
-  LexNext;
-  lex_peek_tok := lex_tok;
-  lex_tok      := saved_tok;
+  { au debut d'une ligne (ou en fin de fichier), l'ancien LexEnsurePeek
+    laissait dans le token d'avance le champ raw du token courant }
+  If lex_at_eol Then lex_peek_tok.raw := lex_tok.raw;
+  LexScan(lex_peek_tok);
   lex_has_peek := True;
 End;
 
+{ demande 373 : tests du token d'avance sans copier sa valeur }
+Function LexPeekIsP(c : Char) : Boolean;{$IFDEF OS2PC}Register;{$ENDIF}
+Begin
+  LexEnsurePeek;
+  LexPeekIsP := (lex_peek_tok.kind = TK_PUNCT) And
+                (Ord(lex_peek_tok.val[0]) = 1) And (lex_peek_tok.val[1] = c);
+End;
+
+Function LexPeekIsI(Const v : TString) : Boolean;
+Begin
+  LexEnsurePeek;
+  LexPeekIsI := (lex_peek_tok.kind = TK_IDENT) And
+                (Ord(lex_peek_tok.val[0]) = Ord(v[0])) And (lex_peek_tok.val = v);
+End;
 Function LexPeekKind : TTokenKind;
 Begin
   LexEnsurePeek;
@@ -1329,7 +1439,7 @@ Var
   val : TString;
 Begin
   val := '';
-  If (LexPeekKind = TK_PUNCT) And (LexPeekVal = '<') Then
+  If LexPeekIsP('<') Then
   Begin
     LexNext;
     While (lex_pos <= Length(lex_line)) And (lex_line[lex_pos] <> '>') Do
@@ -1646,7 +1756,7 @@ Begin
     Begin
       LexNext;
       EvalExpr(e);
-      If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ')') Then
+      If LexPeekIsP(')') Then
         LexNext
       Else
         WarnMsg('Parenthese fermante ) manquante dans expression');
@@ -1656,7 +1766,7 @@ Begin
     Begin
       LexNext;
       EvalExpr(e);
-      If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ']') Then
+      If LexPeekIsP(']') Then
         LexNext
       Else
         WarnMsg('Crochet fermant ] manquant dans expression');
@@ -1673,7 +1783,7 @@ Begin
     If tok = 'FALSE' Then Begin ExprMakeNum(e,  0); Exit; End;
 
     { prefixe FLAT: devant un label (modele flat, toujours vrai ici) }
-    If (tok = 'FLAT') And (LexPeekKind = TK_PUNCT) And (LexPeekVal = ':') Then
+    If (tok = 'FLAT') And LexPeekIsP(':') Then
     Begin
       LexNext; { consommer ':' }
       EvalPrimary(e);
@@ -1793,7 +1903,7 @@ Begin
     If sz > 0 Then
     Begin
       LexNext;
-      If (LexPeekKind = TK_IDENT) And (LexPeekVal = 'PTR') Then
+      If LexPeekIsI('PTR') Then
       Begin
         LexNext;
         EvalUnary(e);
@@ -1805,7 +1915,7 @@ Begin
     End;
   End;
 
-  If (LexPeekKind = TK_PUNCT) And (LexPeekVal = '-') Then
+  If LexPeekIsP('-') Then
   Begin
     LexNext;
     EvalPrimary(e);
@@ -1814,7 +1924,7 @@ Begin
     Exit;
   End;
 
-  If (LexPeekKind = TK_PUNCT) And (LexPeekVal = '+') Then
+  If LexPeekIsP('+') Then
   Begin
     LexNext;
     EvalPrimary(e);
@@ -1936,7 +2046,7 @@ End;
 
 Procedure EvalNot(Var e : TExpr);
 Begin
-  If (LexPeekKind = TK_IDENT) And (LexPeekVal = 'NOT') Then
+  If LexPeekIsI('NOT') Then
   Begin
     LexNext;
     EvalNot(e);
@@ -2093,14 +2203,88 @@ Var
   bin_text   : PBinTextArr;
   bin_data   : PBinDataArr;
   bin_rdata  : PBinRDataArr;
-  bin_fixups : Array[1..MAX_FIXUP] Of TBinFixup;
   bin_fixup_count : Integer;
 
-Procedure BinInit;
+{ Demande 373 : les tables de fixups, de symboles COFF et de macros
+  (16 Mo en tout) ne sont plus des tableaux globaux, que le chargeur
+  d'OS2-Zero mettait a zero a chaque lancement de ML : elles sont
+  allouees par blocs, a la premiere utilisation. Une entree est
+  toujours remplie (BinAddFixupExpr, CoffAddSym, ParseMacroDef) avant
+  d'etre lue, et seulement jusqu'au compteur de la table. }
+Const
+  FIX_BLK = 256; { fixups par bloc }
+Type
+  PBinFixup = ^TBinFixup;
+  TFixBlk   = Array[0..FIX_BLK-1] Of TBinFixup;
+  PFixBlk   = ^TFixBlk;
+Var
+  bin_fix_blk : Array[0..(MAX_FIXUP Div FIX_BLK)] Of PFixBlk;
+
+{ adresse du fixup numero i (1..MAX_FIXUP) }
+Function FixP(i : LongInt) : PBinFixup;{$IFDEF OS2PC}Register;{$ENDIF}
+Var b : LongInt;
 Begin
-  GetMem(bin_text,  MAX_BIN_TEXT);
-  GetMem(bin_data,  MAX_BIN_DATA);
-  GetMem(bin_rdata, MAX_BIN_RDATA);
+  b := (i - 1) Div FIX_BLK;
+  If bin_fix_blk[b] = Nil Then
+  Begin
+    New(bin_fix_blk[b]);
+  End;
+  FixP := @bin_fix_blk[b]^[(i - 1) Mod FIX_BLK];
+End;
+
+{ Demande 373 : les tampons .text/.data/.rdata (4 Mo, que le tas
+  d'OS2-Zero mettait a zero a chaque lancement) grandissent a la
+  demande : BinNeed(sec, n) garantit que les n premiers octets existent ;
+  la partie ajoutee est mise a zero et l'ancien contenu recopie, si bien
+  que les octets lus sont ceux qu'aurait contenus le tampon complet. }
+Const
+  BIN_CAP0 = 16384; { capacite initiale d'un tampon }
+Var
+  bin_cap : Array[1..NUM_FIXED_SEC] Of LongInt; { octets alloues par section }
+
+Procedure BinNeed(sec : Integer; n : LongInt);
+Var mx, nc, oc : LongInt; np, op : Pointer;
+Begin
+  Case sec Of
+    SEC_TEXT  : mx := MAX_BIN_TEXT;
+    SEC_DATA  : mx := MAX_BIN_DATA;
+    SEC_RDATA : mx := MAX_BIN_RDATA;
+  Else
+    Exit;
+  End;
+  If n > mx Then n := mx;
+  oc := bin_cap[sec];
+  If n <= oc Then Exit;
+  nc := oc * 2;
+  If nc < BIN_CAP0 Then nc := BIN_CAP0;
+  While nc < n Do nc := nc * 2;
+  If nc > mx Then nc := mx;
+  GetMem(np, nc);
+  FillChar(np^, nc, 0);
+  Case sec Of
+    SEC_TEXT  : Begin op := bin_text;  bin_text  := np; End;
+    SEC_DATA  : Begin op := bin_data;  bin_data  := np; End;
+  Else
+    Begin op := bin_rdata; bin_rdata := np; End;
+  End;
+  If oc > 0 Then
+  Begin
+    Move(op^, np^, oc);
+    FreeMem(op, oc);
+  End;
+  bin_cap[sec] := nc;
+End;
+
+Procedure BinInit;
+Var i : Integer;
+Begin
+  bin_text  := Nil;
+  bin_data  := Nil;
+  bin_rdata := Nil;
+  For i := 1 To NUM_FIXED_SEC Do bin_cap[i] := 0;
+  BinNeed(SEC_TEXT, 1);
+  BinNeed(SEC_DATA, 1);
+  BinNeed(SEC_RDATA, 1);
   bin_fixup_count := 0;
 End;
 
@@ -2116,6 +2300,7 @@ Begin
   p := seg_table[cur_seg].cur_lc;
   If (pass_num = 2) And (Not seg_table[cur_seg].is_bss) Then
   Begin
+    If (cur_seg <= NUM_FIXED_SEC) And (p >= bin_cap[cur_seg]) Then BinNeed(cur_seg, p + 1);
     Case cur_seg Of
       SEC_TEXT  : If p < MAX_BIN_TEXT  Then bin_text^[p]  := b;
       SEC_DATA  : If p < MAX_BIN_DATA  Then bin_data^[p]  := b;
@@ -2169,6 +2354,7 @@ End;
   (generalement a 0) par BinEmitDWord avant l appel.
   ============================================================ }
 Procedure BinAddFixupExpr(fkind : TFixKind; Const e : TExpr);
+Var fp : PBinFixup;
 Begin
   If pass_num <> 2 Then Exit; { les fixups ne sont utiles qu en passe 2 }
   If Not (e.is_reloc Or e.is_extern) Then Exit;
@@ -2178,7 +2364,8 @@ Begin
     Exit;
   End;
   Inc(bin_fixup_count);
-  With bin_fixups[bin_fixup_count] Do
+  fp := FixP(bin_fixup_count);
+  With fp^ Do
   Begin
     sec := cur_seg;
     pos := seg_table[cur_seg].cur_lc - 4;
@@ -2394,64 +2581,72 @@ End;
   ============================================================ }
 Function RegByName(Const s : TString) : TReg;
 Var
-  r : TReg;
+  r    : TReg;
+  n, k : Integer;
+  a, b : Char;
 Begin
+  { demande 373 : decision sur la longueur et les caracteres, au lieu de
+    50 comparaisons de chaines ; memes registres et memes index }
   r.kind := RK_NONE;
   r.idx  := 0;
-
-  { 32 bits }
-  If s = 'EAX' Then Begin r.kind := RK_32; r.idx := 0; End
-  Else If s = 'ECX' Then Begin r.kind := RK_32; r.idx := 1; End
-  Else If s = 'EDX' Then Begin r.kind := RK_32; r.idx := 2; End
-  Else If s = 'EBX' Then Begin r.kind := RK_32; r.idx := 3; End
-  Else If s = 'ESP' Then Begin r.kind := RK_32; r.idx := 4; End
-  Else If s = 'EBP' Then Begin r.kind := RK_32; r.idx := 5; End
-  Else If s = 'ESI' Then Begin r.kind := RK_32; r.idx := 6; End
-  Else If s = 'EDI' Then Begin r.kind := RK_32; r.idx := 7; End
-  { 16 bits }
-  Else If s = 'AX' Then Begin r.kind := RK_16; r.idx := 0; End
-  Else If s = 'CX' Then Begin r.kind := RK_16; r.idx := 1; End
-  Else If s = 'DX' Then Begin r.kind := RK_16; r.idx := 2; End
-  Else If s = 'BX' Then Begin r.kind := RK_16; r.idx := 3; End
-  Else If s = 'SP' Then Begin r.kind := RK_16; r.idx := 4; End
-  Else If s = 'BP' Then Begin r.kind := RK_16; r.idx := 5; End
-  Else If s = 'SI' Then Begin r.kind := RK_16; r.idx := 6; End
-  Else If s = 'DI' Then Begin r.kind := RK_16; r.idx := 7; End
-  { 8 bits }
-  Else If s = 'AL' Then Begin r.kind := RK_8; r.idx := 0; End
-  Else If s = 'CL' Then Begin r.kind := RK_8; r.idx := 1; End
-  Else If s = 'DL' Then Begin r.kind := RK_8; r.idx := 2; End
-  Else If s = 'BL' Then Begin r.kind := RK_8; r.idx := 3; End
-  Else If s = 'AH' Then Begin r.kind := RK_8; r.idx := 4; End
-  Else If s = 'CH' Then Begin r.kind := RK_8; r.idx := 5; End
-  Else If s = 'DH' Then Begin r.kind := RK_8; r.idx := 6; End
-  Else If s = 'BH' Then Begin r.kind := RK_8; r.idx := 7; End
-  { segment }
-  Else If s = 'ES' Then Begin r.kind := RK_SEG; r.idx := 0; End
-  Else If s = 'CS' Then Begin r.kind := RK_SEG; r.idx := 1; End
-  Else If s = 'SS' Then Begin r.kind := RK_SEG; r.idx := 2; End
-  Else If s = 'DS' Then Begin r.kind := RK_SEG; r.idx := 3; End
-  Else If s = 'FS' Then Begin r.kind := RK_SEG; r.idx := 4; End
-  Else If s = 'GS' Then Begin r.kind := RK_SEG; r.idx := 5; End
-  { control / debug }
-  Else If s = 'CR0' Then Begin r.kind := RK_CR; r.idx := 0; End
-  Else If s = 'CR2' Then Begin r.kind := RK_CR; r.idx := 2; End
-  Else If s = 'CR3' Then Begin r.kind := RK_CR; r.idx := 3; End
-  Else If s = 'CR4' Then Begin r.kind := RK_CR; r.idx := 4; End
-  Else If s = 'DR0' Then Begin r.kind := RK_DR; r.idx := 0; End
-  Else If s = 'DR6' Then Begin r.kind := RK_DR; r.idx := 6; End
-  Else If s = 'DR7' Then Begin r.kind := RK_DR; r.idx := 7; End
-  { MMX }
-  Else If s = 'MM0' Then Begin r.kind := RK_MM; r.idx := 0; End
-  Else If s = 'MM1' Then Begin r.kind := RK_MM; r.idx := 1; End
-  Else If s = 'MM2' Then Begin r.kind := RK_MM; r.idx := 2; End
-  Else If s = 'MM3' Then Begin r.kind := RK_MM; r.idx := 3; End
-  Else If s = 'MM4' Then Begin r.kind := RK_MM; r.idx := 4; End
-  Else If s = 'MM5' Then Begin r.kind := RK_MM; r.idx := 5; End
-  Else If s = 'MM6' Then Begin r.kind := RK_MM; r.idx := 6; End
-  Else If s = 'MM7' Then Begin r.kind := RK_MM; r.idx := 7; End
+  n := Ord(s[0]);
+  If (n = 2) Or (n = 3) Then
+  Begin
+    a := s[n-1];
+    b := s[n];
+    k := -1;
+    { AX CX DX BX SP BP SI DI (et EAX..EDI) }
+    If b = 'X' Then
+    Begin
+      If a = 'A' Then k := 0 Else If a = 'C' Then k := 1
+      Else If a = 'D' Then k := 2 Else If a = 'B' Then k := 3;
+    End
+    Else If b = 'P' Then
+    Begin
+      If a = 'S' Then k := 4 Else If a = 'B' Then k := 5;
+    End
+    Else If b = 'I' Then
+    Begin
+      If a = 'S' Then k := 6 Else If a = 'D' Then k := 7;
+    End;
+    If n = 3 Then
+    Begin
+      If (s[1] = 'E') And (k >= 0) Then
+        Begin r.kind := RK_32; r.idx := k; End
+      Else If (s[1] = 'C') And (a = 'R') And
+              ((b = '0') Or (b = '2') Or (b = '3') Or (b = '4')) Then
+        Begin r.kind := RK_CR; r.idx := Ord(b) - Ord('0'); End
+      Else If (s[1] = 'D') And (a = 'R') And
+              ((b = '0') Or (b = '6') Or (b = '7')) Then
+        Begin r.kind := RK_DR; r.idx := Ord(b) - Ord('0'); End
+      Else If (s[1] = 'M') And (a = 'M') And (b >= '0') And (b <= '7') Then
+        Begin r.kind := RK_MM; r.idx := Ord(b) - Ord('0'); End;
+    End
+    Else If k >= 0 Then
+      Begin r.kind := RK_16; r.idx := k; End
+    Else If (b = 'L') Or (b = 'H') Then
+    Begin
+      { AL CL DL BL AH CH DH BH }
+      If a = 'A' Then k := 0 Else If a = 'C' Then k := 1
+      Else If a = 'D' Then k := 2 Else If a = 'B' Then k := 3;
+      If k >= 0 Then
+      Begin
+        r.kind := RK_8;
+        If b = 'L' Then r.idx := k Else r.idx := k + 4;
+      End;
+    End
+    Else If b = 'S' Then
+    Begin
+      { ES CS SS DS FS GS }
+      If a = 'E' Then k := 0 Else If a = 'C' Then k := 1
+      Else If a = 'S' Then k := 2 Else If a = 'D' Then k := 3
+      Else If a = 'F' Then k := 4 Else If a = 'G' Then k := 5;
+      If k >= 0 Then Begin r.kind := RK_SEG; r.idx := k; End;
+    End;
+  End
   { XMM }
-  Else If (Length(s) = 4) And (Copy(s,1,3) = 'XMM') And (s[4] >= '0') And (s[4] <= '7') Then
+  Else If (n = 4) And (s[1] = 'X') And (s[2] = 'M') And (s[3] = 'M') And
+          (s[4] >= '0') And (s[4] <= '7') Then
     Begin r.kind := RK_XMM; r.idx := Ord(s[4]) - Ord('0'); End;
 
   RegByName := r;
@@ -2463,20 +2658,19 @@ End;
   rien n est consomme. Gere la forme speciale ST ou ST(n).
   ============================================================ }
 Function ParseRegToken(Var r : TReg) : Boolean;
-Var
-  s : TString;
 Begin
   ParseRegToken := False;
   r.kind := RK_NONE;
   r.idx  := 0;
   If LexPeekKind <> TK_IDENT Then Exit;
-  s := LexPeekVal;
-  If s = 'ST' Then
+  { demande 373 : la valeur du token d'avance est lue sur place }
+  If (Length(lex_peek_tok.val) = 2) And (lex_peek_tok.val[1] = 'S') And
+     (lex_peek_tok.val[2] = 'T') Then
   Begin
     LexNext; { consommer ST }
     r.kind := RK_ST;
     r.idx  := 0;
-    If (LexPeekKind = TK_PUNCT) And (LexPeekVal = '(') Then
+    If LexPeekIsP('(') Then
     Begin
       LexNext; { ( }
       If LexPeekKind = TK_NUMBER Then
@@ -2484,12 +2678,12 @@ Begin
         LexNext;
         r.idx := lex_tok.num_val And 7;
       End;
-      If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ')') Then LexNext;
+      If LexPeekIsP(')') Then LexNext;
     End;
     ParseRegToken := True;
     Exit;
   End;
-  r := RegByName(s);
+  r := RegByName(lex_peek_tok.val);
   If r.kind <> RK_NONE Then
   Begin
     LexNext;
@@ -2532,14 +2726,18 @@ Const
   registre de segment, sinon 0.
   ============================================================ }
 Function SegOverrideIdx(Const s : TString) : Integer;
+Var c : Char;
 Begin
-  If s = 'ES' Then SegOverrideIdx := 1
-  Else If s = 'CS' Then SegOverrideIdx := 2
-  Else If s = 'SS' Then SegOverrideIdx := 3
-  Else If s = 'DS' Then SegOverrideIdx := 4
-  Else If s = 'FS' Then SegOverrideIdx := 5
-  Else If s = 'GS' Then SegOverrideIdx := 6
-  Else SegOverrideIdx := 0;
+  { demande 373 : sur les caracteres, sans comparaison de chaines }
+  SegOverrideIdx := 0;
+  If (Ord(s[0]) <> 2) Or (s[2] <> 'S') Then Exit;
+  c := s[1];
+  If c = 'E' Then SegOverrideIdx := 1
+  Else If c = 'C' Then SegOverrideIdx := 2
+  Else If c = 'S' Then SegOverrideIdx := 3
+  Else If c = 'D' Then SegOverrideIdx := 4
+  Else If c = 'F' Then SegOverrideIdx := 5
+  Else If c = 'G' Then SegOverrideIdx := 6;
 End;
 
 { ============================================================
@@ -2582,11 +2780,12 @@ Begin
 End;
 
 Function StackVarFind(Const nm : TSymString; Var off : TLong) : Boolean;
-Var i : Integer;
+Var i, n : LongInt;
 Begin
   StackVarFind := False;
+  n := Ord(nm[0]);
   For i := 1 To stackvar_count Do
-    If stackvar_tab[i].name = nm Then
+    If (Length(stackvar_tab[i].name) = n) And (stackvar_tab[i].name = nm) Then
     Begin
       off := stackvar_tab[i].offset;
       StackVarFind := True;
@@ -2614,14 +2813,14 @@ Begin
 
   While True Do
   Begin
-    If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ']') Then Break;
+    If LexPeekIsP(']') Then Break;
     If LexPeekKind = TK_EOF Then Break;
 
-    If (LexPeekKind = TK_PUNCT) And (LexPeekVal = '+') Then
+    If LexPeekIsP('+') Then
     Begin
       LexNext; sign := 1; Continue;
     End;
-    If (LexPeekKind = TK_PUNCT) And (LexPeekVal = '-') Then
+    If LexPeekIsP('-') Then
     Begin
       LexNext; sign := -1; Continue;
     End;
@@ -2651,7 +2850,7 @@ Begin
     Begin
       ParseRegToken(r);
       { suivi de * scale ? }
-      If (LexPeekKind = TK_PUNCT) And (LexPeekVal = '*') Then
+      If LexPeekIsP('*') Then
       Begin
         LexNext; { * }
         op.has_index  := True;
@@ -2705,7 +2904,7 @@ Begin
     sign := 1;
   End;
 
-  If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ']') Then LexNext
+  If LexPeekIsP(']') Then LexNext
   Else WarnMsg('] manquant dans un operande memoire');
 
   If disp_set Then
@@ -2723,8 +2922,7 @@ End;
   ============================================================ }
 Procedure ParseOperand(Var op : TOperand);
 Var
-  tok    : TString;
-  i      : Integer;
+  i, n   : Integer;
   po_idx : Integer;
   ovr    : Integer;
   r      : TReg;
@@ -2736,15 +2934,17 @@ Begin
   { prefixe de taille }
   If LexPeekKind = TK_IDENT Then
   Begin
-    tok := LexPeekVal;
+    { demande 373 : comparaisons sur place, longueur d'abord }
     po_idx := 0;
+    n := Length(lex_peek_tok.val);
     For i := 1 To PO_COUNT Do
-      If PO_NAMES[i] = tok Then Begin po_idx := i; Break; End;
+      If (Length(PO_NAMES[i]) = n) And (PO_NAMES[i] = lex_peek_tok.val) Then
+        Begin po_idx := i; Break; End;
     If po_idx > 0 Then
     Begin
       LexNext;
       op.size_hint := PO_SIZE[po_idx];
-      If (LexPeekKind = TK_IDENT) And (LexPeekVal = 'PTR') Then LexNext;
+      If LexPeekIsI('PTR') Then LexNext;
     End;
   End;
 
@@ -2752,15 +2952,14 @@ Begin
   ovr := 0;
   If LexPeekKind = TK_IDENT Then
   Begin
-    tok := LexPeekVal;
-    ovr := SegOverrideIdx(tok);
+    ovr := SegOverrideIdx(lex_peek_tok.val);
     If ovr > 0 Then
     Begin
       LexEnsurePeek;
       { il faut regarder le token APRES le registre de segment pour savoir
         si c est un vrai prefixe seg: ou l operande registre de segment seul }
       LexNext; { consommer le nom de segment }
-      If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ':') Then
+      If LexPeekIsP(':') Then
         LexNext { consommer ':' }
       Else
       Begin
@@ -2788,7 +2987,7 @@ Begin
   End;
 
   { adressage memoire [ ... ] }
-  If (LexPeekKind = TK_PUNCT) And (LexPeekVal = '[') Then
+  If LexPeekIsP('[') Then
   Begin
     LexNext; { consommer [ }
     op.kind    := OPK_MEM;
@@ -2798,7 +2997,7 @@ Begin
   End;
 
   { variable de pile (parametre PROC ou LOCAL) utilisee nue, sans [ ] }
-  If (LexPeekKind = TK_IDENT) And StackVarFind(LexPeekVal, e.val) Then
+  If (LexPeekKind = TK_IDENT) And StackVarFind(lex_peek_tok.val, e.val) Then
   Begin
     LexNext;
     op.kind          := OPK_MEM;
@@ -3340,6 +3539,453 @@ Begin
 End;
 
 { ============================================================
+  MOTS-CLES (demande 373)
+  ============================================================
+  Les directives et mnemoniques que ProcessLine, AssembleInstruction
+  et les Encode* comparaient une a une (chaque comparaison de chaine
+  d OS2PC recopie la chaine) sont cherches une seule fois dans une
+  table de hachage : KwOf rend le numero KW_xxx du mot (0 s il n en
+  est pas un) et les routines comparent ce numero. KwOf(s) = KW_X
+  si et seulement si s = X : le resultat est le meme qu avant.
+  ============================================================ }
+Const
+  KW_ENDIF = 1;
+  KW_ELSE = 2;
+  KW_MACRO = 3;
+  KW_EQU = 4;
+  KW_TEXTEQU = 5;
+  KW_PROC = 6;
+  KW_ENDP = 7;
+  KW_SEGMENT = 8;
+  KW_ENDS = 9;
+  KW_LABEL = 10;
+  KW_DB = 11;
+  KW_DW = 12;
+  KW_DD = 13;
+  KW_DQ = 14;
+  KW_DT = 15;
+  KW_ENDM = 16;
+  KW_PUBLIC = 17;
+  KW_EXTERN = 18;
+  KW_EXTRN = 19;
+  KW_ALIGN = 20;
+  KW_EVEN = 21;
+  KW_INVOKE = 22;
+  KW_LOCAL = 23;
+  KW_D_MODEL = 24;
+  KW_D_CODE = 25;
+  KW_D_DATA = 26;
+  KW_D_DATAQ = 27;
+  KW_D_CONST = 28;
+  KW_D_STACK = 29;
+  KW_D_386 = 30;
+  KW_D_386P = 31;
+  KW_D_486 = 32;
+  KW_D_486P = 33;
+  KW_D_586 = 34;
+  KW_D_586P = 35;
+  KW_D_686 = 36;
+  KW_D_686P = 37;
+  KW_D_MMX = 38;
+  KW_D_XMM = 39;
+  KW_D_K3D = 40;
+  KW_D_STARTUP = 41;
+  KW_D_EXIT = 42;
+  KW_D_LIST = 43;
+  KW_D_NOLIST = 44;
+  KW_D_XLIST = 45;
+  KW_D_LISTALL = 46;
+  KW_D_RADIX = 47;
+  KW_OPTION = 48;
+  KW_ASSUME = 49;
+  KW_PAGE = 50;
+  KW_TITLE = 51;
+  KW_SUBTTL = 52;
+  KW_NAME = 53;
+  KW_INCLUDELIB = 54;
+  KW_D_ERR = 55;
+  KW_D_ERRNZ = 56;
+  KW_D_ERRE = 57;
+  KW_COMMENT = 58;
+  KW_INCLUDE = 59;
+  KW_GROUP = 60;
+  KW_END = 61;
+  KW_IF = 62;
+  KW_IFE = 63;
+  KW_IFDEF = 64;
+  KW_IFNDEF = 65;
+  KW_IF1 = 66;
+  KW_IF2 = 67;
+  KW_IFB = 68;
+  KW_IFNB = 69;
+  KW_IFIDN = 70;
+  KW_IFIDNI = 71;
+  KW_IFDIF = 72;
+  KW_IFDIFI = 73;
+  KW_LOCK = 74;
+  KW_REP = 75;
+  KW_REPE = 76;
+  KW_REPZ = 77;
+  KW_REPNE = 78;
+  KW_REPNZ = 79;
+  KW_ADD = 80;
+  KW_OR = 81;
+  KW_ADC = 82;
+  KW_SBB = 83;
+  KW_AND = 84;
+  KW_SUB = 85;
+  KW_XOR = 86;
+  KW_CMP = 87;
+  KW_MOV = 88;
+  KW_TEST = 89;
+  KW_XCHG = 90;
+  KW_LEA = 91;
+  KW_MOVZX = 92;
+  KW_MOVSX = 93;
+  KW_BSF = 94;
+  KW_BSR = 95;
+  KW_BT = 96;
+  KW_BTS = 97;
+  KW_BTR = 98;
+  KW_BTC = 99;
+  KW_XADD = 100;
+  KW_CMPXCHG = 101;
+  KW_CMPXCHGL = 102;
+  KW_SHL = 103;
+  KW_SAL = 104;
+  KW_SHR = 105;
+  KW_SAR = 106;
+  KW_ROL = 107;
+  KW_ROR = 108;
+  KW_RCL = 109;
+  KW_RCR = 110;
+  KW_IMUL = 111;
+  KW_SHLD = 112;
+  KW_SHRD = 113;
+  KW_PUSH = 114;
+  KW_POP = 115;
+  KW_INC = 116;
+  KW_DEC = 117;
+  KW_NEG = 118;
+  KW_NOT = 119;
+  KW_MUL = 120;
+  KW_DIV = 121;
+  KW_IDIV = 122;
+  KW_JMP = 123;
+  KW_CALL = 124;
+  KW_BSWAP = 125;
+  KW_INT = 126;
+  KW_RET = 127;
+  KW_RETN = 128;
+  KW_LOOP = 129;
+  KW_LOOPE = 130;
+  KW_LOOPZ = 131;
+  KW_LOOPNE = 132;
+  KW_LOOPNZ = 133;
+  KW_JECXZ = 134;
+  KW_JCXZ = 135;
+  KW_NOP = 136;
+  KW_INT3 = 137;
+  KW_HLT = 138;
+  KW_CLC = 139;
+  KW_STC = 140;
+  KW_CMC = 141;
+  KW_CLD = 142;
+  KW_STD = 143;
+  KW_CLI = 144;
+  KW_STI = 145;
+  KW_LAHF = 146;
+  KW_SAHF = 147;
+  KW_PUSHFD = 148;
+  KW_POPFD = 149;
+  KW_PUSHAD = 150;
+  KW_POPAD = 151;
+  KW_CBW = 152;
+  KW_CWDE = 153;
+  KW_CWD = 154;
+  KW_CDQ = 155;
+  KW_LEAVE = 156;
+  KW_WAIT = 157;
+  KW_FWAIT = 158;
+  KW_RETF = 159;
+  KW_MOVSB = 160;
+  KW_MOVSW = 161;
+  KW_MOVSD = 162;
+  KW_CMPSB = 163;
+  KW_CMPSW = 164;
+  KW_CMPSD = 165;
+  KW_SCASB = 166;
+  KW_SCASW = 167;
+  KW_SCASD = 168;
+  KW_LODSB = 169;
+  KW_LODSW = 170;
+  KW_LODSD = 171;
+  KW_STOSB = 172;
+  KW_STOSW = 173;
+  KW_STOSD = 174;
+  KW_FCHS = 175;
+  KW_FABS = 176;
+  KW_FTST = 177;
+  KW_FXAM = 178;
+  KW_FLD1 = 179;
+  KW_FLDL2T = 180;
+  KW_FLDL2E = 181;
+  KW_FLDPI = 182;
+  KW_FLDLG2 = 183;
+  KW_FLDLN2 = 184;
+  KW_FLDZ = 185;
+  KW_F2XM1 = 186;
+  KW_FYL2X = 187;
+  KW_FPTAN = 188;
+  KW_FPATAN = 189;
+  KW_FXTRACT = 190;
+  KW_FPREM1 = 191;
+  KW_FDECSTP = 192;
+  KW_FINCSTP = 193;
+  KW_FPREM = 194;
+  KW_FYL2XP1 = 195;
+  KW_FSQRT = 196;
+  KW_FSINCOS = 197;
+  KW_FRNDINT = 198;
+  KW_FSCALE = 199;
+  KW_FSIN = 200;
+  KW_FCOS = 201;
+  KW_FNOP = 202;
+  KW_FCOMPP = 203;
+  KW_FUCOMPP = 204;
+  KW_FCLEX = 205;
+  KW_FNCLEX = 206;
+  KW_FINIT = 207;
+  KW_FNINIT = 208;
+  KW_EMMS = 209;
+  KW_FLD = 210;
+  KW_FST = 211;
+  KW_FSTP = 212;
+  KW_FILD = 213;
+  KW_FIST = 214;
+  KW_FISTP = 215;
+  KW_FXCH = 216;
+  KW_FFREE = 217;
+  KW_FLDCW = 218;
+  KW_FSTCW = 219;
+  KW_FNSTCW = 220;
+  KW_FSTSW = 221;
+  KW_FNSTSW = 222;
+  KW_FCOM = 223;
+  KW_FCOMP = 224;
+  KW_FUCOM = 225;
+  KW_FUCOMP = 226;
+  KW_FCOMI = 227;
+  KW_FCOMIP = 228;
+  KW_FUCOMI = 229;
+  KW_FUCOMIP = 230;
+  KW_FADD = 231;
+  KW_FMUL = 232;
+  KW_FSUB = 233;
+  KW_FSUBR = 234;
+  KW_FDIV = 235;
+  KW_FDIVR = 236;
+  KW_FADDP = 237;
+  KW_FMULP = 238;
+  KW_FSUBP = 239;
+  KW_FSUBRP = 240;
+  KW_FDIVP = 241;
+  KW_FDIVRP = 242;
+  KW_MOVQ = 243;
+  KW_MOVD = 244;
+  KW_PADDB = 245;
+  KW_PADDW = 246;
+  KW_PADDD = 247;
+  KW_PSUBB = 248;
+  KW_PSUBW = 249;
+  KW_PSUBD = 250;
+  KW_PAND = 251;
+  KW_PANDN = 252;
+  KW_POR = 253;
+  KW_PXOR = 254;
+  KW_PCMPEQB = 255;
+  KW_PCMPEQW = 256;
+  KW_PCMPEQD = 257;
+  KW_PCMPGTB = 258;
+  KW_PCMPGTW = 259;
+  KW_PCMPGTD = 260;
+  KW_PMULLW = 261;
+  KW_PMADDWD = 262;
+  KW_PSLLW = 263;
+  KW_PSLLD = 264;
+  KW_PSLLQ = 265;
+  KW_PSRLW = 266;
+  KW_PSRLD = 267;
+  KW_PSRLQ = 268;
+  KW_PSRAW = 269;
+  KW_PSRAD = 270;
+  KW_PACKSSWB = 271;
+  KW_PACKSSDW = 272;
+  KW_PUNPCKLBW = 273;
+  KW_PUNPCKLWD = 274;
+  KW_PUNPCKLDQ = 275;
+  KW_MOVSS = 276;
+  KW_MOVAPS = 277;
+  KW_MOVUPS = 278;
+  KW_MOVAPD = 279;
+  KW_MOVUPD = 280;
+  KW_ADDSS = 281;
+  KW_ADDSD = 282;
+  KW_ADDPS = 283;
+  KW_ADDPD = 284;
+  KW_SUBSS = 285;
+  KW_SUBSD = 286;
+  KW_SUBPS = 287;
+  KW_SUBPD = 288;
+  KW_MULSS = 289;
+  KW_MULSD = 290;
+  KW_MULPS = 291;
+  KW_MULPD = 292;
+  KW_DIVSS = 293;
+  KW_DIVSD = 294;
+  KW_DIVPS = 295;
+  KW_DIVPD = 296;
+  KW_SQRTSS = 297;
+  KW_SQRTSD = 298;
+  KW_MINSS = 299;
+  KW_MINSD = 300;
+  KW_MAXSS = 301;
+  KW_MAXSD = 302;
+  KW_ANDPS = 303;
+  KW_ANDPD = 304;
+  KW_ORPS = 305;
+  KW_ORPD = 306;
+  KW_XORPS = 307;
+  KW_XORPD = 308;
+  KW_COMISS = 309;
+  KW_COMISD = 310;
+  KW_UCOMISS = 311;
+  KW_UCOMISD = 312;
+  KW_CVTSI2SS = 313;
+  KW_CVTSI2SD = 314;
+  KW_CVTTSS2SI = 315;
+  KW_CVTTSD2SI = 316;
+  KW_CVTSS2SI = 317;
+  KW_CVTSD2SI = 318;
+  KW_CVTSS2SD = 319;
+  KW_CVTSD2SS = 320;
+  KW_PSHUFD = 321;
+  KW_COUNT = 321;
+  KW_HSIZE = 1024; { cases de la table de hachage (puissance de 2) }
+  { les mots, dans l ordre des numeros KW_xxx, separes par un espace }
+  KW_NLISTS = 28;
+  KW_LISTS : Array[1..28] Of String[72] = (
+    'ENDIF ELSE MACRO EQU TEXTEQU PROC ENDP SEGMENT ENDS LABEL DB DW DD DQ',
+    'DT ENDM PUBLIC EXTERN EXTRN ALIGN EVEN INVOKE LOCAL .MODEL .CODE .DATA',
+    '.DATA? .CONST .STACK .386 .386P .486 .486P .586 .586P .686 .686P .MMX',
+    '.XMM .K3D .STARTUP .EXIT .LIST .NOLIST .XLIST .LISTALL .RADIX OPTION',
+    'ASSUME PAGE TITLE SUBTTL NAME INCLUDELIB .ERR .ERRNZ .ERRE COMMENT',
+    'INCLUDE GROUP END IF IFE IFDEF IFNDEF IF1 IF2 IFB IFNB IFIDN IFIDNI',
+    'IFDIF IFDIFI LOCK REP REPE REPZ REPNE REPNZ ADD OR ADC SBB AND SUB XOR',
+    'CMP MOV TEST XCHG LEA MOVZX MOVSX BSF BSR BT BTS BTR BTC XADD CMPXCHG',
+    'CMPXCHGL SHL SAL SHR SAR ROL ROR RCL RCR IMUL SHLD SHRD PUSH POP INC',
+    'DEC NEG NOT MUL DIV IDIV JMP CALL BSWAP INT RET RETN LOOP LOOPE LOOPZ',
+    'LOOPNE LOOPNZ JECXZ JCXZ NOP INT3 HLT CLC STC CMC CLD STD CLI STI LAHF',
+    'SAHF PUSHFD POPFD PUSHAD POPAD CBW CWDE CWD CDQ LEAVE WAIT FWAIT RETF',
+    'MOVSB MOVSW MOVSD CMPSB CMPSW CMPSD SCASB SCASW SCASD LODSB LODSW',
+    'LODSD STOSB STOSW STOSD FCHS FABS FTST FXAM FLD1 FLDL2T FLDL2E FLDPI',
+    'FLDLG2 FLDLN2 FLDZ F2XM1 FYL2X FPTAN FPATAN FXTRACT FPREM1 FDECSTP',
+    'FINCSTP FPREM FYL2XP1 FSQRT FSINCOS FRNDINT FSCALE FSIN FCOS FNOP',
+    'FCOMPP FUCOMPP FCLEX FNCLEX FINIT FNINIT EMMS FLD FST FSTP FILD FIST',
+    'FISTP FXCH FFREE FLDCW FSTCW FNSTCW FSTSW FNSTSW FCOM FCOMP FUCOM',
+    'FUCOMP FCOMI FCOMIP FUCOMI FUCOMIP FADD FMUL FSUB FSUBR FDIV FDIVR',
+    'FADDP FMULP FSUBP FSUBRP FDIVP FDIVRP MOVQ MOVD PADDB PADDW PADDD',
+    'PSUBB PSUBW PSUBD PAND PANDN POR PXOR PCMPEQB PCMPEQW PCMPEQD PCMPGTB',
+    'PCMPGTW PCMPGTD PMULLW PMADDWD PSLLW PSLLD PSLLQ PSRLW PSRLD PSRLQ',
+    'PSRAW PSRAD PACKSSWB PACKSSDW PUNPCKLBW PUNPCKLWD PUNPCKLDQ MOVSS',
+    'MOVAPS MOVUPS MOVAPD MOVUPD ADDSS ADDSD ADDPS ADDPD SUBSS SUBSD SUBPS',
+    'SUBPD MULSS MULSD MULPS MULPD DIVSS DIVSD DIVPS DIVPD SQRTSS SQRTSD',
+    'MINSS MINSD MAXSS MAXSD ANDPS ANDPD ORPS ORPD XORPS XORPD COMISS',
+    'COMISD UCOMISS UCOMISD CVTSI2SS CVTSI2SD CVTTSS2SI CVTTSD2SI CVTSS2SI',
+    'CVTSD2SI CVTSS2SD CVTSD2SS PSHUFD'
+  );
+Var
+  kw_hash : Array[0..KW_HSIZE-1] Of Integer; { 0 = case vide }
+  kw_buf  : Array[0..4095] Of Char;          { les mots mis bout a bout }
+  kw_pos  : Array[1..KW_COUNT] Of Integer;   { debut du mot dans kw_buf }
+  kw_len  : Array[1..KW_COUNT] Of Integer;   { longueur du mot }
+
+{ hachage d un mot : la meme formule pour la table et pour la recherche }
+Function KwHashOf(Const s : TString) : LongInt;
+Var i, h : LongInt;
+Begin
+  h := Ord(s[0]);
+  For i := 1 To Ord(s[0]) Do
+    h := ((h * 33) + Ord(s[i])) And (KW_HSIZE - 1);
+  KwHashOf := h;
+End;
+
+Procedure KwInit;
+Var i, j, k, h, np : LongInt; w : TString;
+Begin
+  For i := 0 To KW_HSIZE - 1 Do kw_hash[i] := 0;
+  k  := 0;
+  np := 0;
+  For i := 1 To KW_NLISTS Do
+  Begin
+    j := 1;
+    While j <= Length(KW_LISTS[i]) Do
+    Begin
+      w := '';
+      While (j <= Length(KW_LISTS[i])) And (KW_LISTS[i][j] <> ' ') Do
+      Begin
+        w := w + KW_LISTS[i][j];
+        Inc(j);
+      End;
+      Inc(j); { espace }
+      Inc(k);
+      kw_pos[k] := np;
+      kw_len[k] := Length(w);
+      Move(w[1], kw_buf[np], Length(w));
+      np := np + Length(w);
+      h := KwHashOf(w);
+      While kw_hash[h] <> 0 Do h := (h + 1) And (KW_HSIZE - 1);
+      kw_hash[h] := k;
+    End;
+  End;
+End;
+
+{ numero KW_xxx du mot s (en majuscules), 0 s il n est pas dans la table }
+Function KwOf(Var s : TString) : Integer;
+Var h, k, n, i, p : LongInt; ok : Boolean;
+Begin
+  { s en Var (demande 373) : pas de copie de la chaine a l'entree ; le
+    hachage est celui de KwHashOf, calcule ici }
+  KwOf := 0;
+  n := Ord(s[0]);
+  If n = 0 Then Exit;
+  h := n;
+  For i := 1 To n Do
+    h := ((h * 33) + Ord(s[i])) And (KW_HSIZE - 1);
+  While kw_hash[h] <> 0 Do
+  Begin
+    k := kw_hash[h];
+    If kw_len[k] = n Then
+    Begin
+      p  := kw_pos[k] - 1;
+      ok := True;
+      i  := 1;
+      While ok And (i <= n) Do
+      Begin
+        If kw_buf[p + i] <> s[i] Then ok := False;
+        Inc(i);
+      End;
+      If ok Then
+      Begin
+        KwOf := k;
+        Exit;
+      End;
+    End;
+    h := (h + 1) And (KW_HSIZE - 1);
+  End;
+End;
+
+{ ============================================================
   Table des conditions Jcc/SETcc/CMOVcc (nibble 0-15)
   ============================================================ }
 Const
@@ -3465,49 +4111,49 @@ End;
 { ============================================================
   Instructions sans operande / prefixes simples
   ============================================================ }
-Procedure EncodeNoOperand(Const mnem : TString; Var handled : Boolean);
+Procedure EncodeNoOperand(Const mnem : TString; mk : Integer; Var handled : Boolean);
 Begin
   handled := True;
-  If mnem = 'NOP'    Then BinEmitByte($90)
-  Else If mnem = 'INT3'   Then BinEmitByte($CC)
-  Else If mnem = 'HLT'    Then BinEmitByte($F4)
-  Else If mnem = 'CLC'    Then BinEmitByte($F8)
-  Else If mnem = 'STC'    Then BinEmitByte($F9)
-  Else If mnem = 'CMC'    Then BinEmitByte($F5)
-  Else If mnem = 'CLD'    Then BinEmitByte($FC)
-  Else If mnem = 'STD'    Then BinEmitByte($FD)
-  Else If mnem = 'CLI'    Then BinEmitByte($FA)
-  Else If mnem = 'STI'    Then BinEmitByte($FB)
-  Else If mnem = 'LAHF'   Then BinEmitByte($9F)
-  Else If mnem = 'SAHF'   Then BinEmitByte($9E)
-  Else If mnem = 'PUSHFD' Then BinEmitByte($9C)
-  Else If mnem = 'POPFD'  Then BinEmitByte($9D)
-  Else If mnem = 'PUSHAD' Then BinEmitByte($60)
-  Else If mnem = 'POPAD'  Then BinEmitByte($61)
-  Else If mnem = 'CBW'    Then Begin BinEmitByte($66); BinEmitByte($98); End
-  Else If mnem = 'CWDE'   Then BinEmitByte($98)
-  Else If mnem = 'CWD'    Then Begin BinEmitByte($66); BinEmitByte($99); End
-  Else If mnem = 'CDQ'    Then BinEmitByte($99)
-  Else If mnem = 'LEAVE'  Then BinEmitByte($C9)
-  Else If (mnem = 'WAIT') Or (mnem = 'FWAIT') Then BinEmitByte($9B)
-  Else If mnem = 'RET'    Then BinEmitByte($C3)
-  Else If mnem = 'RETN'   Then BinEmitByte($C3)
-  Else If mnem = 'RETF'   Then BinEmitByte($CB)
-  Else If mnem = 'MOVSB'  Then BinEmitByte($A4)
-  Else If mnem = 'MOVSW'  Then Begin BinEmitByte($66); BinEmitByte($A5); End
-  Else If mnem = 'MOVSD'  Then BinEmitByte($A5)
-  Else If mnem = 'CMPSB'  Then BinEmitByte($A6)
-  Else If mnem = 'CMPSW'  Then Begin BinEmitByte($66); BinEmitByte($A7); End
-  Else If mnem = 'CMPSD'  Then BinEmitByte($A7)
-  Else If mnem = 'SCASB'  Then BinEmitByte($AE)
-  Else If mnem = 'SCASW'  Then Begin BinEmitByte($66); BinEmitByte($AF); End
-  Else If mnem = 'SCASD'  Then BinEmitByte($AF)
-  Else If mnem = 'LODSB'  Then BinEmitByte($AC)
-  Else If mnem = 'LODSW'  Then Begin BinEmitByte($66); BinEmitByte($AD); End
-  Else If mnem = 'LODSD'  Then BinEmitByte($AD)
-  Else If mnem = 'STOSB'  Then BinEmitByte($AA)
-  Else If mnem = 'STOSW'  Then Begin BinEmitByte($66); BinEmitByte($AB); End
-  Else If mnem = 'STOSD'  Then BinEmitByte($AB)
+  If mk = KW_NOP    Then BinEmitByte($90)
+  Else If mk = KW_INT3   Then BinEmitByte($CC)
+  Else If mk = KW_HLT    Then BinEmitByte($F4)
+  Else If mk = KW_CLC    Then BinEmitByte($F8)
+  Else If mk = KW_STC    Then BinEmitByte($F9)
+  Else If mk = KW_CMC    Then BinEmitByte($F5)
+  Else If mk = KW_CLD    Then BinEmitByte($FC)
+  Else If mk = KW_STD    Then BinEmitByte($FD)
+  Else If mk = KW_CLI    Then BinEmitByte($FA)
+  Else If mk = KW_STI    Then BinEmitByte($FB)
+  Else If mk = KW_LAHF   Then BinEmitByte($9F)
+  Else If mk = KW_SAHF   Then BinEmitByte($9E)
+  Else If mk = KW_PUSHFD Then BinEmitByte($9C)
+  Else If mk = KW_POPFD  Then BinEmitByte($9D)
+  Else If mk = KW_PUSHAD Then BinEmitByte($60)
+  Else If mk = KW_POPAD  Then BinEmitByte($61)
+  Else If mk = KW_CBW    Then Begin BinEmitByte($66); BinEmitByte($98); End
+  Else If mk = KW_CWDE   Then BinEmitByte($98)
+  Else If mk = KW_CWD    Then Begin BinEmitByte($66); BinEmitByte($99); End
+  Else If mk = KW_CDQ    Then BinEmitByte($99)
+  Else If mk = KW_LEAVE  Then BinEmitByte($C9)
+  Else If (mk = KW_WAIT) Or (mk = KW_FWAIT) Then BinEmitByte($9B)
+  Else If mk = KW_RET    Then BinEmitByte($C3)
+  Else If mk = KW_RETN   Then BinEmitByte($C3)
+  Else If mk = KW_RETF   Then BinEmitByte($CB)
+  Else If mk = KW_MOVSB  Then BinEmitByte($A4)
+  Else If mk = KW_MOVSW  Then Begin BinEmitByte($66); BinEmitByte($A5); End
+  Else If mk = KW_MOVSD  Then BinEmitByte($A5)
+  Else If mk = KW_CMPSB  Then BinEmitByte($A6)
+  Else If mk = KW_CMPSW  Then Begin BinEmitByte($66); BinEmitByte($A7); End
+  Else If mk = KW_CMPSD  Then BinEmitByte($A7)
+  Else If mk = KW_SCASB  Then BinEmitByte($AE)
+  Else If mk = KW_SCASW  Then Begin BinEmitByte($66); BinEmitByte($AF); End
+  Else If mk = KW_SCASD  Then BinEmitByte($AF)
+  Else If mk = KW_LODSB  Then BinEmitByte($AC)
+  Else If mk = KW_LODSW  Then Begin BinEmitByte($66); BinEmitByte($AD); End
+  Else If mk = KW_LODSD  Then BinEmitByte($AD)
+  Else If mk = KW_STOSB  Then BinEmitByte($AA)
+  Else If mk = KW_STOSW  Then Begin BinEmitByte($66); BinEmitByte($AB); End
+  Else If mk = KW_STOSD  Then BinEmitByte($AB)
   Else
     handled := False;
 End;
@@ -3651,42 +4297,42 @@ End;
 { ============================================================
   EncodeFPUNoOperand : opcodes FPU a deux octets fixes (D9/DB/...)
   ============================================================ }
-Function EncodeFPUNoOperand(Const mnem : TString) : Boolean;
+Function EncodeFPUNoOperand(Const mnem : TString; mk : Integer) : Boolean;
 Begin
   EncodeFPUNoOperand := True;
-  If      mnem = 'FCHS'    Then Begin BinEmitByte($D9); BinEmitByte($E0); End
-  Else If mnem = 'FABS'    Then Begin BinEmitByte($D9); BinEmitByte($E1); End
-  Else If mnem = 'FTST'    Then Begin BinEmitByte($D9); BinEmitByte($E4); End
-  Else If mnem = 'FXAM'    Then Begin BinEmitByte($D9); BinEmitByte($E5); End
-  Else If mnem = 'FLD1'    Then Begin BinEmitByte($D9); BinEmitByte($E8); End
-  Else If mnem = 'FLDL2T'  Then Begin BinEmitByte($D9); BinEmitByte($E9); End
-  Else If mnem = 'FLDL2E'  Then Begin BinEmitByte($D9); BinEmitByte($EA); End
-  Else If mnem = 'FLDPI'   Then Begin BinEmitByte($D9); BinEmitByte($EB); End
-  Else If mnem = 'FLDLG2'  Then Begin BinEmitByte($D9); BinEmitByte($EC); End
-  Else If mnem = 'FLDLN2'  Then Begin BinEmitByte($D9); BinEmitByte($ED); End
-  Else If mnem = 'FLDZ'    Then Begin BinEmitByte($D9); BinEmitByte($EE); End
-  Else If mnem = 'F2XM1'   Then Begin BinEmitByte($D9); BinEmitByte($F0); End
-  Else If mnem = 'FYL2X'   Then Begin BinEmitByte($D9); BinEmitByte($F1); End
-  Else If mnem = 'FPTAN'   Then Begin BinEmitByte($D9); BinEmitByte($F2); End
-  Else If mnem = 'FPATAN'  Then Begin BinEmitByte($D9); BinEmitByte($F3); End
-  Else If mnem = 'FXTRACT' Then Begin BinEmitByte($D9); BinEmitByte($F4); End
-  Else If mnem = 'FPREM1'  Then Begin BinEmitByte($D9); BinEmitByte($F5); End
-  Else If mnem = 'FDECSTP' Then Begin BinEmitByte($D9); BinEmitByte($F6); End
-  Else If mnem = 'FINCSTP' Then Begin BinEmitByte($D9); BinEmitByte($F7); End
-  Else If mnem = 'FPREM'   Then Begin BinEmitByte($D9); BinEmitByte($F8); End
-  Else If mnem = 'FYL2XP1' Then Begin BinEmitByte($D9); BinEmitByte($F9); End
-  Else If mnem = 'FSQRT'   Then Begin BinEmitByte($D9); BinEmitByte($FA); End
-  Else If mnem = 'FSINCOS' Then Begin BinEmitByte($D9); BinEmitByte($FB); End
-  Else If mnem = 'FRNDINT' Then Begin BinEmitByte($D9); BinEmitByte($FC); End
-  Else If mnem = 'FSCALE'  Then Begin BinEmitByte($D9); BinEmitByte($FD); End
-  Else If mnem = 'FSIN'    Then Begin BinEmitByte($D9); BinEmitByte($FE); End
-  Else If mnem = 'FCOS'    Then Begin BinEmitByte($D9); BinEmitByte($FF); End
-  Else If mnem = 'FNOP'    Then Begin BinEmitByte($D9); BinEmitByte($D0); End
-  Else If mnem = 'FCOMPP'  Then Begin BinEmitByte($DE); BinEmitByte($D9); End
-  Else If mnem = 'FUCOMPP' Then Begin BinEmitByte($DA); BinEmitByte($E9); End
-  Else If (mnem = 'FCLEX') Or (mnem = 'FNCLEX') Then Begin BinEmitByte($DB); BinEmitByte($E2); End
-  Else If (mnem = 'FINIT') Or (mnem = 'FNINIT') Then Begin BinEmitByte($DB); BinEmitByte($E3); End
-  Else If mnem = 'EMMS'    Then Begin BinEmitByte($0F); BinEmitByte($77); End
+  If      mk = KW_FCHS    Then Begin BinEmitByte($D9); BinEmitByte($E0); End
+  Else If mk = KW_FABS    Then Begin BinEmitByte($D9); BinEmitByte($E1); End
+  Else If mk = KW_FTST    Then Begin BinEmitByte($D9); BinEmitByte($E4); End
+  Else If mk = KW_FXAM    Then Begin BinEmitByte($D9); BinEmitByte($E5); End
+  Else If mk = KW_FLD1    Then Begin BinEmitByte($D9); BinEmitByte($E8); End
+  Else If mk = KW_FLDL2T  Then Begin BinEmitByte($D9); BinEmitByte($E9); End
+  Else If mk = KW_FLDL2E  Then Begin BinEmitByte($D9); BinEmitByte($EA); End
+  Else If mk = KW_FLDPI   Then Begin BinEmitByte($D9); BinEmitByte($EB); End
+  Else If mk = KW_FLDLG2  Then Begin BinEmitByte($D9); BinEmitByte($EC); End
+  Else If mk = KW_FLDLN2  Then Begin BinEmitByte($D9); BinEmitByte($ED); End
+  Else If mk = KW_FLDZ    Then Begin BinEmitByte($D9); BinEmitByte($EE); End
+  Else If mk = KW_F2XM1   Then Begin BinEmitByte($D9); BinEmitByte($F0); End
+  Else If mk = KW_FYL2X   Then Begin BinEmitByte($D9); BinEmitByte($F1); End
+  Else If mk = KW_FPTAN   Then Begin BinEmitByte($D9); BinEmitByte($F2); End
+  Else If mk = KW_FPATAN  Then Begin BinEmitByte($D9); BinEmitByte($F3); End
+  Else If mk = KW_FXTRACT Then Begin BinEmitByte($D9); BinEmitByte($F4); End
+  Else If mk = KW_FPREM1  Then Begin BinEmitByte($D9); BinEmitByte($F5); End
+  Else If mk = KW_FDECSTP Then Begin BinEmitByte($D9); BinEmitByte($F6); End
+  Else If mk = KW_FINCSTP Then Begin BinEmitByte($D9); BinEmitByte($F7); End
+  Else If mk = KW_FPREM   Then Begin BinEmitByte($D9); BinEmitByte($F8); End
+  Else If mk = KW_FYL2XP1 Then Begin BinEmitByte($D9); BinEmitByte($F9); End
+  Else If mk = KW_FSQRT   Then Begin BinEmitByte($D9); BinEmitByte($FA); End
+  Else If mk = KW_FSINCOS Then Begin BinEmitByte($D9); BinEmitByte($FB); End
+  Else If mk = KW_FRNDINT Then Begin BinEmitByte($D9); BinEmitByte($FC); End
+  Else If mk = KW_FSCALE  Then Begin BinEmitByte($D9); BinEmitByte($FD); End
+  Else If mk = KW_FSIN    Then Begin BinEmitByte($D9); BinEmitByte($FE); End
+  Else If mk = KW_FCOS    Then Begin BinEmitByte($D9); BinEmitByte($FF); End
+  Else If mk = KW_FNOP    Then Begin BinEmitByte($D9); BinEmitByte($D0); End
+  Else If mk = KW_FCOMPP  Then Begin BinEmitByte($DE); BinEmitByte($D9); End
+  Else If mk = KW_FUCOMPP Then Begin BinEmitByte($DA); BinEmitByte($E9); End
+  Else If (mk = KW_FCLEX) Or (mk = KW_FNCLEX) Then Begin BinEmitByte($DB); BinEmitByte($E2); End
+  Else If (mk = KW_FINIT) Or (mk = KW_FNINIT) Then Begin BinEmitByte($DB); BinEmitByte($E3); End
+  Else If mk = KW_EMMS    Then Begin BinEmitByte($0F); BinEmitByte($77); End
   Else
     EncodeFPUNoOperand := False;
 End;
@@ -3925,52 +4571,52 @@ End;
   Toutes les instructions MMX ici utilisent le prefixe 0F et
   travaillent sur MMX,MMX/m64 (reg_field=op1, rm=op2).
   ============================================================ }
-Function EncodeMMX(Const mnem : TString; opcount : Integer;
+Function EncodeMMX(Const mnem : TString; mk : Integer; opcount : Integer;
                    Const op1, op2 : TOperand) : Boolean;
 Var opc2 : Byte; ok : Boolean;
 Begin
   ok := True;
-  If      mnem = 'MOVQ'    Then
+  If      mk = KW_MOVQ    Then
   Begin
     If op1.kind = OPK_MEM Then Begin BinEmitByte($0F); BinEmitByte($7F); EmitModRM(op2.reg.idx, op1); Exit(True); End
     Else Begin BinEmitByte($0F); BinEmitByte($6F); EmitModRM(op1.reg.idx, op2); Exit(True); End;
   End
-  Else If mnem = 'MOVD'    Then
+  Else If mk = KW_MOVD    Then
   Begin
     If op1.kind = OPK_MEM Then Begin BinEmitByte($0F); BinEmitByte($7E); EmitModRM(op2.reg.idx, op1); Exit(True); End
     Else Begin BinEmitByte($0F); BinEmitByte($6E); EmitModRM(op1.reg.idx, op2); Exit(True); End;
   End
-  Else If mnem = 'PADDB'   Then opc2 := $FC
-  Else If mnem = 'PADDW'   Then opc2 := $FD
-  Else If mnem = 'PADDD'   Then opc2 := $FE
-  Else If mnem = 'PSUBB'   Then opc2 := $F8
-  Else If mnem = 'PSUBW'   Then opc2 := $F9
-  Else If mnem = 'PSUBD'   Then opc2 := $FA
-  Else If mnem = 'PAND'    Then opc2 := $DB
-  Else If mnem = 'PANDN'   Then opc2 := $DF
-  Else If mnem = 'POR'     Then opc2 := $EB
-  Else If mnem = 'PXOR'    Then opc2 := $EF
-  Else If mnem = 'PCMPEQB' Then opc2 := $74
-  Else If mnem = 'PCMPEQW' Then opc2 := $75
-  Else If mnem = 'PCMPEQD' Then opc2 := $76
-  Else If mnem = 'PCMPGTB' Then opc2 := $64
-  Else If mnem = 'PCMPGTW' Then opc2 := $65
-  Else If mnem = 'PCMPGTD' Then opc2 := $66
-  Else If mnem = 'PMULLW'  Then opc2 := $D5
-  Else If mnem = 'PMADDWD' Then opc2 := $F5
-  Else If mnem = 'PSLLW'   Then opc2 := $F1
-  Else If mnem = 'PSLLD'   Then opc2 := $F2
-  Else If mnem = 'PSLLQ'   Then opc2 := $F3
-  Else If mnem = 'PSRLW'   Then opc2 := $D1
-  Else If mnem = 'PSRLD'   Then opc2 := $D2
-  Else If mnem = 'PSRLQ'   Then opc2 := $D3
-  Else If mnem = 'PSRAW'   Then opc2 := $E1
-  Else If mnem = 'PSRAD'   Then opc2 := $E2
-  Else If mnem = 'PACKSSWB' Then opc2 := $63
-  Else If mnem = 'PACKSSDW' Then opc2 := $6B
-  Else If mnem = 'PUNPCKLBW' Then opc2 := $60
-  Else If mnem = 'PUNPCKLWD' Then opc2 := $61
-  Else If mnem = 'PUNPCKLDQ' Then opc2 := $62
+  Else If mk = KW_PADDB   Then opc2 := $FC
+  Else If mk = KW_PADDW   Then opc2 := $FD
+  Else If mk = KW_PADDD   Then opc2 := $FE
+  Else If mk = KW_PSUBB   Then opc2 := $F8
+  Else If mk = KW_PSUBW   Then opc2 := $F9
+  Else If mk = KW_PSUBD   Then opc2 := $FA
+  Else If mk = KW_PAND    Then opc2 := $DB
+  Else If mk = KW_PANDN   Then opc2 := $DF
+  Else If mk = KW_POR     Then opc2 := $EB
+  Else If mk = KW_PXOR    Then opc2 := $EF
+  Else If mk = KW_PCMPEQB Then opc2 := $74
+  Else If mk = KW_PCMPEQW Then opc2 := $75
+  Else If mk = KW_PCMPEQD Then opc2 := $76
+  Else If mk = KW_PCMPGTB Then opc2 := $64
+  Else If mk = KW_PCMPGTW Then opc2 := $65
+  Else If mk = KW_PCMPGTD Then opc2 := $66
+  Else If mk = KW_PMULLW  Then opc2 := $D5
+  Else If mk = KW_PMADDWD Then opc2 := $F5
+  Else If mk = KW_PSLLW   Then opc2 := $F1
+  Else If mk = KW_PSLLD   Then opc2 := $F2
+  Else If mk = KW_PSLLQ   Then opc2 := $F3
+  Else If mk = KW_PSRLW   Then opc2 := $D1
+  Else If mk = KW_PSRLD   Then opc2 := $D2
+  Else If mk = KW_PSRLQ   Then opc2 := $D3
+  Else If mk = KW_PSRAW   Then opc2 := $E1
+  Else If mk = KW_PSRAD   Then opc2 := $E2
+  Else If mk = KW_PACKSSWB Then opc2 := $63
+  Else If mk = KW_PACKSSDW Then opc2 := $6B
+  Else If mk = KW_PUNPCKLBW Then opc2 := $60
+  Else If mk = KW_PUNPCKLWD Then opc2 := $61
+  Else If mk = KW_PUNPCKLDQ Then opc2 := $62
   Else ok := False;
 
   If Not ok Then Begin EncodeMMX := False; Exit; End;
@@ -3985,7 +4631,7 @@ End;
   MOVSS/ADDSS.. = F3 0F ; MOVSD/ADDSD.. = F2 0F ; PS = 0F ;
   PD = 66 0F. Dispatch par mnemonique (suffixe SS/SD/PS/PD).
   ============================================================ }
-Function EncodeSSE(Const mnem : TString; opcount : Integer;
+Function EncodeSSE(Const mnem : TString; mk : Integer; opcount : Integer;
                    Const op1, op2 : TOperand) : Boolean;
 Var
   opc2 : Byte;
@@ -3996,61 +4642,61 @@ Begin
   pfx := 0;
   EncodeSSE := False;
 
-  If mnem = 'MOVSS' Then Begin pfx := 1; opc2 := $10; End
-  Else If mnem = 'MOVSD' Then Begin pfx := 2; opc2 := $10; End
-  Else If mnem = 'MOVAPS' Then Begin pfx := 0; opc2 := $28; End
-  Else If mnem = 'MOVUPS' Then Begin pfx := 0; opc2 := $10; End
-  Else If mnem = 'MOVAPD' Then Begin pfx := 3; opc2 := $28; End
-  Else If mnem = 'MOVUPD' Then Begin pfx := 3; opc2 := $10; End
-  Else If mnem = 'ADDSS' Then Begin pfx := 1; opc2 := $58; End
-  Else If mnem = 'ADDSD' Then Begin pfx := 2; opc2 := $58; End
-  Else If mnem = 'ADDPS' Then Begin pfx := 0; opc2 := $58; End
-  Else If mnem = 'ADDPD' Then Begin pfx := 3; opc2 := $58; End
-  Else If mnem = 'SUBSS' Then Begin pfx := 1; opc2 := $5C; End
-  Else If mnem = 'SUBSD' Then Begin pfx := 2; opc2 := $5C; End
-  Else If mnem = 'SUBPS' Then Begin pfx := 0; opc2 := $5C; End
-  Else If mnem = 'SUBPD' Then Begin pfx := 3; opc2 := $5C; End
-  Else If mnem = 'MULSS' Then Begin pfx := 1; opc2 := $59; End
-  Else If mnem = 'MULSD' Then Begin pfx := 2; opc2 := $59; End
-  Else If mnem = 'MULPS' Then Begin pfx := 0; opc2 := $59; End
-  Else If mnem = 'MULPD' Then Begin pfx := 3; opc2 := $59; End
-  Else If mnem = 'DIVSS' Then Begin pfx := 1; opc2 := $5E; End
-  Else If mnem = 'DIVSD' Then Begin pfx := 2; opc2 := $5E; End
-  Else If mnem = 'DIVPS' Then Begin pfx := 0; opc2 := $5E; End
-  Else If mnem = 'DIVPD' Then Begin pfx := 3; opc2 := $5E; End
-  Else If mnem = 'SQRTSS' Then Begin pfx := 1; opc2 := $51; End
-  Else If mnem = 'SQRTSD' Then Begin pfx := 2; opc2 := $51; End
-  Else If mnem = 'MINSS' Then Begin pfx := 1; opc2 := $5D; End
-  Else If mnem = 'MINSD' Then Begin pfx := 2; opc2 := $5D; End
-  Else If mnem = 'MAXSS' Then Begin pfx := 1; opc2 := $5F; End
-  Else If mnem = 'MAXSD' Then Begin pfx := 2; opc2 := $5F; End
-  Else If mnem = 'ANDPS' Then Begin pfx := 0; opc2 := $54; End
-  Else If mnem = 'ANDPD' Then Begin pfx := 3; opc2 := $54; End
-  Else If mnem = 'ORPS'  Then Begin pfx := 0; opc2 := $56; End
-  Else If mnem = 'ORPD'  Then Begin pfx := 3; opc2 := $56; End
-  Else If mnem = 'XORPS' Then Begin pfx := 0; opc2 := $57; End
-  Else If mnem = 'XORPD' Then Begin pfx := 3; opc2 := $57; End
-  Else If mnem = 'COMISS' Then Begin pfx := 0; opc2 := $2F; End
-  Else If mnem = 'COMISD' Then Begin pfx := 3; opc2 := $2F; End
-  Else If mnem = 'UCOMISS' Then Begin pfx := 0; opc2 := $2E; End
-  Else If mnem = 'UCOMISD' Then Begin pfx := 3; opc2 := $2E; End
-  Else If mnem = 'CVTSI2SS' Then Begin pfx := 1; opc2 := $2A; End
-  Else If mnem = 'CVTSI2SD' Then Begin pfx := 2; opc2 := $2A; End
-  Else If mnem = 'CVTTSS2SI' Then Begin pfx := 1; opc2 := $2C; End
-  Else If mnem = 'CVTTSD2SI' Then Begin pfx := 2; opc2 := $2C; End
-  Else If mnem = 'CVTSS2SI' Then Begin pfx := 1; opc2 := $2D; End
-  Else If mnem = 'CVTSD2SI' Then Begin pfx := 2; opc2 := $2D; End
-  Else If mnem = 'CVTSS2SD' Then Begin pfx := 1; opc2 := $5A; End
-  Else If mnem = 'CVTSD2SS' Then Begin pfx := 2; opc2 := $5A; End
-  Else If mnem = 'PSHUFD' Then Begin pfx := 3; opc2 := $70; End
+  If mk = KW_MOVSS Then Begin pfx := 1; opc2 := $10; End
+  Else If mk = KW_MOVSD Then Begin pfx := 2; opc2 := $10; End
+  Else If mk = KW_MOVAPS Then Begin pfx := 0; opc2 := $28; End
+  Else If mk = KW_MOVUPS Then Begin pfx := 0; opc2 := $10; End
+  Else If mk = KW_MOVAPD Then Begin pfx := 3; opc2 := $28; End
+  Else If mk = KW_MOVUPD Then Begin pfx := 3; opc2 := $10; End
+  Else If mk = KW_ADDSS Then Begin pfx := 1; opc2 := $58; End
+  Else If mk = KW_ADDSD Then Begin pfx := 2; opc2 := $58; End
+  Else If mk = KW_ADDPS Then Begin pfx := 0; opc2 := $58; End
+  Else If mk = KW_ADDPD Then Begin pfx := 3; opc2 := $58; End
+  Else If mk = KW_SUBSS Then Begin pfx := 1; opc2 := $5C; End
+  Else If mk = KW_SUBSD Then Begin pfx := 2; opc2 := $5C; End
+  Else If mk = KW_SUBPS Then Begin pfx := 0; opc2 := $5C; End
+  Else If mk = KW_SUBPD Then Begin pfx := 3; opc2 := $5C; End
+  Else If mk = KW_MULSS Then Begin pfx := 1; opc2 := $59; End
+  Else If mk = KW_MULSD Then Begin pfx := 2; opc2 := $59; End
+  Else If mk = KW_MULPS Then Begin pfx := 0; opc2 := $59; End
+  Else If mk = KW_MULPD Then Begin pfx := 3; opc2 := $59; End
+  Else If mk = KW_DIVSS Then Begin pfx := 1; opc2 := $5E; End
+  Else If mk = KW_DIVSD Then Begin pfx := 2; opc2 := $5E; End
+  Else If mk = KW_DIVPS Then Begin pfx := 0; opc2 := $5E; End
+  Else If mk = KW_DIVPD Then Begin pfx := 3; opc2 := $5E; End
+  Else If mk = KW_SQRTSS Then Begin pfx := 1; opc2 := $51; End
+  Else If mk = KW_SQRTSD Then Begin pfx := 2; opc2 := $51; End
+  Else If mk = KW_MINSS Then Begin pfx := 1; opc2 := $5D; End
+  Else If mk = KW_MINSD Then Begin pfx := 2; opc2 := $5D; End
+  Else If mk = KW_MAXSS Then Begin pfx := 1; opc2 := $5F; End
+  Else If mk = KW_MAXSD Then Begin pfx := 2; opc2 := $5F; End
+  Else If mk = KW_ANDPS Then Begin pfx := 0; opc2 := $54; End
+  Else If mk = KW_ANDPD Then Begin pfx := 3; opc2 := $54; End
+  Else If mk = KW_ORPS  Then Begin pfx := 0; opc2 := $56; End
+  Else If mk = KW_ORPD  Then Begin pfx := 3; opc2 := $56; End
+  Else If mk = KW_XORPS Then Begin pfx := 0; opc2 := $57; End
+  Else If mk = KW_XORPD Then Begin pfx := 3; opc2 := $57; End
+  Else If mk = KW_COMISS Then Begin pfx := 0; opc2 := $2F; End
+  Else If mk = KW_COMISD Then Begin pfx := 3; opc2 := $2F; End
+  Else If mk = KW_UCOMISS Then Begin pfx := 0; opc2 := $2E; End
+  Else If mk = KW_UCOMISD Then Begin pfx := 3; opc2 := $2E; End
+  Else If mk = KW_CVTSI2SS Then Begin pfx := 1; opc2 := $2A; End
+  Else If mk = KW_CVTSI2SD Then Begin pfx := 2; opc2 := $2A; End
+  Else If mk = KW_CVTTSS2SI Then Begin pfx := 1; opc2 := $2C; End
+  Else If mk = KW_CVTTSD2SI Then Begin pfx := 2; opc2 := $2C; End
+  Else If mk = KW_CVTSS2SI Then Begin pfx := 1; opc2 := $2D; End
+  Else If mk = KW_CVTSD2SI Then Begin pfx := 2; opc2 := $2D; End
+  Else If mk = KW_CVTSS2SD Then Begin pfx := 1; opc2 := $5A; End
+  Else If mk = KW_CVTSD2SS Then Begin pfx := 2; opc2 := $5A; End
+  Else If mk = KW_PSHUFD Then Begin pfx := 3; opc2 := $70; End
   Else ok := False;
 
   If Not ok Then Exit;
 
   { MOVSS/MOVSD/MOVUPS/MOVAPS/MOVUPD/MOVAPD : opcode+1 pour la forme store
     (op1=memoire, op2=xmm) - meme prefixe, ModRM inverse (reg=source) }
-  If ((mnem = 'MOVSS') Or (mnem = 'MOVSD') Or (mnem = 'MOVAPS') Or
-      (mnem = 'MOVUPS') Or (mnem = 'MOVAPD') Or (mnem = 'MOVUPD')) And
+  If ((mk = KW_MOVSS) Or (mk = KW_MOVSD) Or (mk = KW_MOVAPS) Or
+      (mk = KW_MOVUPS) Or (mk = KW_MOVAPD) Or (mk = KW_MOVUPD)) And
      (op1.kind = OPK_MEM) Then
     opc2 := opc2 + 1;
 
@@ -4062,14 +4708,14 @@ Begin
   BinEmitByte($0F);
   BinEmitByte(opc2);
 
-  If (mnem = 'CVTSI2SS') Or (mnem = 'CVTSI2SD') Then
+  If (mk = KW_CVTSI2SS) Or (mk = KW_CVTSI2SD) Then
     EmitModRM(op1.reg.idx, op2)
-  Else If (mnem = 'CVTTSS2SI') Or (mnem = 'CVTTSD2SI') Or
-          (mnem = 'CVTSS2SI') Or (mnem = 'CVTSD2SI') Then
+  Else If (mk = KW_CVTTSS2SI) Or (mk = KW_CVTTSD2SI) Or
+          (mk = KW_CVTSS2SI) Or (mk = KW_CVTSD2SI) Then
     EmitModRM(op1.reg.idx, op2)
   Else If (op1.kind = OPK_MEM) And
-          ((mnem = 'MOVSS') Or (mnem = 'MOVSD') Or (mnem = 'MOVAPS') Or
-           (mnem = 'MOVUPS') Or (mnem = 'MOVAPD') Or (mnem = 'MOVUPD')) Then
+          ((mk = KW_MOVSS) Or (mk = KW_MOVSD) Or (mk = KW_MOVAPS) Or
+           (mk = KW_MOVUPS) Or (mk = KW_MOVAPD) Or (mk = KW_MOVUPD)) Then
     EmitModRM(op2.reg.idx, op1)
   Else
     EmitModRM(op1.reg.idx, op2);
@@ -4082,48 +4728,48 @@ End;
   instructions x87/MMX/SSE, quel que soit le nombre d operandes.
   Appele en dernier recours par AssembleInstruction.
   ============================================================ }
-Function TryFPUMMXSSE(Const mnem : TString; opcount : Integer;
+Function TryFPUMMXSSE(Const mnem : TString; mk : Integer; opcount : Integer;
                       Const op1, op2, op3 : TOperand) : Boolean;
 Begin
   TryFPUMMXSSE := True;
 
-  If EncodeFPUNoOperand(mnem) Then Exit;
+  If EncodeFPUNoOperand(mnem, mk) Then Exit;
 
-  If      mnem = 'FLD'  Then Begin EncodeFLD(op1); Exit; End
-  Else If mnem = 'FST'  Then Begin EncodeFSTGeneric(False, op1); Exit; End
-  Else If mnem = 'FSTP' Then Begin EncodeFSTGeneric(True, op1); Exit; End
-  Else If mnem = 'FILD' Then Begin EncodeFILD(op1); Exit; End
-  Else If mnem = 'FIST' Then Begin EncodeFISTGeneric(False, op1); Exit; End
-  Else If mnem = 'FISTP' Then Begin EncodeFISTGeneric(True, op1); Exit; End
-  Else If mnem = 'FXCH' Then Begin EncodeFXCH(opcount, op1); Exit; End
-  Else If mnem = 'FFREE' Then Begin EncodeFFREE(op1); Exit; End
-  Else If mnem = 'FLDCW' Then Begin EncodeFLDCW(op1); Exit; End
-  Else If mnem = 'FSTCW' Then Begin EncodeFSTCW(op1); Exit; End
-  Else If mnem = 'FNSTCW' Then Begin EncodeFNSTCW(op1); Exit; End
-  Else If mnem = 'FSTSW' Then Begin EncodeFSTSW(opcount, op1); Exit; End
-  Else If mnem = 'FNSTSW' Then Begin EncodeFNSTSW(opcount, op1); Exit; End
-  Else If mnem = 'FCOM'  Then Begin EncodeFCOM(False, opcount, op1); Exit; End
-  Else If mnem = 'FCOMP' Then Begin EncodeFCOM(True, opcount, op1); Exit; End
-  Else If mnem = 'FUCOM'  Then Begin EncodeFUCOM(False, opcount, op1); Exit; End
-  Else If mnem = 'FUCOMP' Then Begin EncodeFUCOM(True, opcount, op1); Exit; End
-  Else If mnem = 'FCOMI'   Then Begin EncodeFCOMI($DB, $F0, opcount, op1); Exit; End
-  Else If mnem = 'FCOMIP'  Then Begin EncodeFCOMI($DF, $F0, opcount, op1); Exit; End
-  Else If mnem = 'FUCOMI'  Then Begin EncodeFCOMI($DB, $E8, opcount, op1); Exit; End
-  Else If mnem = 'FUCOMIP' Then Begin EncodeFCOMI($DF, $E8, opcount, op1); Exit; End
-  Else If mnem = 'FADD'   Then Begin EncodeFPUArith(0, 0, False, opcount, op1, op2); Exit; End
-  Else If mnem = 'FMUL'   Then Begin EncodeFPUArith(1, 1, False, opcount, op1, op2); Exit; End
-  Else If mnem = 'FSUB'   Then Begin EncodeFPUArith(4, 5, False, opcount, op1, op2); Exit; End
-  Else If mnem = 'FSUBR'  Then Begin EncodeFPUArith(5, 4, False, opcount, op1, op2); Exit; End
-  Else If mnem = 'FDIV'   Then Begin EncodeFPUArith(6, 7, False, opcount, op1, op2); Exit; End
-  Else If mnem = 'FDIVR'  Then Begin EncodeFPUArith(7, 6, False, opcount, op1, op2); Exit; End
-  Else If mnem = 'FADDP'  Then Begin EncodeFPUArith(0, 0, True, opcount, op1, op2); Exit; End
-  Else If mnem = 'FMULP'  Then Begin EncodeFPUArith(1, 1, True, opcount, op1, op2); Exit; End
-  Else If mnem = 'FSUBP'  Then Begin EncodeFPUArith(4, 5, True, opcount, op1, op2); Exit; End
-  Else If mnem = 'FSUBRP' Then Begin EncodeFPUArith(5, 4, True, opcount, op1, op2); Exit; End
-  Else If mnem = 'FDIVP'  Then Begin EncodeFPUArith(6, 7, True, opcount, op1, op2); Exit; End
-  Else If mnem = 'FDIVRP' Then Begin EncodeFPUArith(7, 6, True, opcount, op1, op2); Exit; End
-  Else If (opcount = 2) And EncodeMMX(mnem, opcount, op1, op2) Then Exit
-  Else If (opcount = 2) And EncodeSSE(mnem, opcount, op1, op2) Then Exit
+  If      mk = KW_FLD  Then Begin EncodeFLD(op1); Exit; End
+  Else If mk = KW_FST  Then Begin EncodeFSTGeneric(False, op1); Exit; End
+  Else If mk = KW_FSTP Then Begin EncodeFSTGeneric(True, op1); Exit; End
+  Else If mk = KW_FILD Then Begin EncodeFILD(op1); Exit; End
+  Else If mk = KW_FIST Then Begin EncodeFISTGeneric(False, op1); Exit; End
+  Else If mk = KW_FISTP Then Begin EncodeFISTGeneric(True, op1); Exit; End
+  Else If mk = KW_FXCH Then Begin EncodeFXCH(opcount, op1); Exit; End
+  Else If mk = KW_FFREE Then Begin EncodeFFREE(op1); Exit; End
+  Else If mk = KW_FLDCW Then Begin EncodeFLDCW(op1); Exit; End
+  Else If mk = KW_FSTCW Then Begin EncodeFSTCW(op1); Exit; End
+  Else If mk = KW_FNSTCW Then Begin EncodeFNSTCW(op1); Exit; End
+  Else If mk = KW_FSTSW Then Begin EncodeFSTSW(opcount, op1); Exit; End
+  Else If mk = KW_FNSTSW Then Begin EncodeFNSTSW(opcount, op1); Exit; End
+  Else If mk = KW_FCOM  Then Begin EncodeFCOM(False, opcount, op1); Exit; End
+  Else If mk = KW_FCOMP Then Begin EncodeFCOM(True, opcount, op1); Exit; End
+  Else If mk = KW_FUCOM  Then Begin EncodeFUCOM(False, opcount, op1); Exit; End
+  Else If mk = KW_FUCOMP Then Begin EncodeFUCOM(True, opcount, op1); Exit; End
+  Else If mk = KW_FCOMI   Then Begin EncodeFCOMI($DB, $F0, opcount, op1); Exit; End
+  Else If mk = KW_FCOMIP  Then Begin EncodeFCOMI($DF, $F0, opcount, op1); Exit; End
+  Else If mk = KW_FUCOMI  Then Begin EncodeFCOMI($DB, $E8, opcount, op1); Exit; End
+  Else If mk = KW_FUCOMIP Then Begin EncodeFCOMI($DF, $E8, opcount, op1); Exit; End
+  Else If mk = KW_FADD   Then Begin EncodeFPUArith(0, 0, False, opcount, op1, op2); Exit; End
+  Else If mk = KW_FMUL   Then Begin EncodeFPUArith(1, 1, False, opcount, op1, op2); Exit; End
+  Else If mk = KW_FSUB   Then Begin EncodeFPUArith(4, 5, False, opcount, op1, op2); Exit; End
+  Else If mk = KW_FSUBR  Then Begin EncodeFPUArith(5, 4, False, opcount, op1, op2); Exit; End
+  Else If mk = KW_FDIV   Then Begin EncodeFPUArith(6, 7, False, opcount, op1, op2); Exit; End
+  Else If mk = KW_FDIVR  Then Begin EncodeFPUArith(7, 6, False, opcount, op1, op2); Exit; End
+  Else If mk = KW_FADDP  Then Begin EncodeFPUArith(0, 0, True, opcount, op1, op2); Exit; End
+  Else If mk = KW_FMULP  Then Begin EncodeFPUArith(1, 1, True, opcount, op1, op2); Exit; End
+  Else If mk = KW_FSUBP  Then Begin EncodeFPUArith(4, 5, True, opcount, op1, op2); Exit; End
+  Else If mk = KW_FSUBRP Then Begin EncodeFPUArith(5, 4, True, opcount, op1, op2); Exit; End
+  Else If mk = KW_FDIVP  Then Begin EncodeFPUArith(6, 7, True, opcount, op1, op2); Exit; End
+  Else If mk = KW_FDIVRP Then Begin EncodeFPUArith(7, 6, True, opcount, op1, op2); Exit; End
+  Else If (opcount = 2) And EncodeMMX(mnem, mk, opcount, op1, op2) Then Exit
+  Else If (opcount = 2) And EncodeSSE(mnem, mk, opcount, op1, op2) Then Exit
   Else
     TryFPUMMXSSE := False;
 End;
@@ -4138,7 +4784,7 @@ Begin
   opcount := 0;
   If (LexPeekKind = TK_NEWLINE) Or (LexPeekKind = TK_EOF) Then Exit;
   ParseOperand(op1); opcount := 1;
-  While (LexPeekKind = TK_PUNCT) And (LexPeekVal = ',') Do
+  While LexPeekIsP(',') Do
   Begin
     LexNext; { consommer , }
     If opcount = 1 Then Begin ParseOperand(op2); opcount := 2; End
@@ -4167,23 +4813,26 @@ Var
   suffix    : TString;
   rep_kind  : Byte; { 0=aucun 1=F3(REP/REPE) 2=F2(REPNE) }
   jtarget   : TExpr;
+  mk        : Integer; { numero KwOf de mnem (demande 373) }
 Begin
   AssembleInstruction := True;
   mnem := mnem0;
+  mk := KwOf(mnem);
 
   { ---- prefixes LOCK / REP / REPE / REPNE ---- }
   rep_kind := 0;
-  If mnem = 'LOCK' Then
+  If mk = KW_LOCK Then
   Begin
     BinEmitByte($F0);
     If LexPeekKind = TK_IDENT Then
     Begin
       LexNext;
       mnem := lex_tok.val;
+      mk := KwOf(mnem);
     End;
   End;
-  If (mnem = 'REP') Or (mnem = 'REPE') Or (mnem = 'REPZ') Then rep_kind := 1;
-  If (mnem = 'REPNE') Or (mnem = 'REPNZ') Then rep_kind := 2;
+  If (mk = KW_REP) Or (mk = KW_REPE) Or (mk = KW_REPZ) Then rep_kind := 1;
+  If (mk = KW_REPNE) Or (mk = KW_REPNZ) Then rep_kind := 2;
   If rep_kind <> 0 Then
   Begin
     If LexPeekKind <> TK_IDENT Then
@@ -4194,6 +4843,7 @@ Begin
     End;
     LexNext;
     mnem := lex_tok.val;
+    mk := KwOf(mnem);
     If rep_kind = 1 Then BinEmitByte($F3) Else BinEmitByte($F2);
   End;
 
@@ -4202,7 +4852,7 @@ Begin
   { ---- instructions sans operande ---- }
   If opcount = 0 Then
   Begin
-    EncodeNoOperand(mnem, handled);
+    EncodeNoOperand(mnem, mk, handled);
     If handled Then Exit;
   End;
 
@@ -4210,36 +4860,36 @@ Begin
   If opcount = 2 Then
   Begin
     handled := True;
-    If      mnem = 'ADD' Then EncodeALU(0, op1, op2)
-    Else If mnem = 'OR'  Then EncodeALU(1, op1, op2)
-    Else If mnem = 'ADC' Then EncodeALU(2, op1, op2)
-    Else If mnem = 'SBB' Then EncodeALU(3, op1, op2)
-    Else If mnem = 'AND' Then EncodeALU(4, op1, op2)
-    Else If mnem = 'SUB' Then EncodeALU(5, op1, op2)
-    Else If mnem = 'XOR' Then EncodeALU(6, op1, op2)
-    Else If mnem = 'CMP' Then EncodeALU(7, op1, op2)
-    Else If mnem = 'MOV' Then EncodeMOV(op1, op2)
-    Else If mnem = 'TEST' Then EncodeTEST(op1, op2)
-    Else If mnem = 'XCHG' Then EncodeXCHG(op1, op2)
-    Else If mnem = 'LEA'  Then EncodeLEA(op1, op2)
-    Else If mnem = 'MOVZX' Then EncodeMOVSXZX(True, op1, op2)
-    Else If mnem = 'MOVSX' Then EncodeMOVSXZX(False, op1, op2)
-    Else If mnem = 'BSF' Then EncodeBSF_BSR(False, op1, op2)
-    Else If mnem = 'BSR' Then EncodeBSF_BSR(True, op1, op2)
-    Else If mnem = 'BT'  Then EncodeBTGroup(4, op1, op2)
-    Else If mnem = 'BTS' Then EncodeBTGroup(5, op1, op2)
-    Else If mnem = 'BTR' Then EncodeBTGroup(6, op1, op2)
-    Else If mnem = 'BTC' Then EncodeBTGroup(7, op1, op2)
-    Else If mnem = 'XADD' Then EncodeXADD(op1, op2)
-    Else If (mnem = 'CMPXCHG') Or (mnem = 'CMPXCHGL') Then EncodeCMPXCHG(op1, op2)
-    Else If (mnem = 'SHL') Or (mnem = 'SAL') Then EncodeShiftGroup(4, op1, op2)
-    Else If mnem = 'SHR' Then EncodeShiftGroup(5, op1, op2)
-    Else If mnem = 'SAR' Then EncodeShiftGroup(7, op1, op2)
-    Else If mnem = 'ROL' Then EncodeShiftGroup(0, op1, op2)
-    Else If mnem = 'ROR' Then EncodeShiftGroup(1, op1, op2)
-    Else If mnem = 'RCL' Then EncodeShiftGroup(2, op1, op2)
-    Else If mnem = 'RCR' Then EncodeShiftGroup(3, op1, op2)
-    Else If mnem = 'IMUL' Then EncodeIMUL(2, op1, op2, op2)
+    If      mk = KW_ADD Then EncodeALU(0, op1, op2)
+    Else If mk = KW_OR  Then EncodeALU(1, op1, op2)
+    Else If mk = KW_ADC Then EncodeALU(2, op1, op2)
+    Else If mk = KW_SBB Then EncodeALU(3, op1, op2)
+    Else If mk = KW_AND Then EncodeALU(4, op1, op2)
+    Else If mk = KW_SUB Then EncodeALU(5, op1, op2)
+    Else If mk = KW_XOR Then EncodeALU(6, op1, op2)
+    Else If mk = KW_CMP Then EncodeALU(7, op1, op2)
+    Else If mk = KW_MOV Then EncodeMOV(op1, op2)
+    Else If mk = KW_TEST Then EncodeTEST(op1, op2)
+    Else If mk = KW_XCHG Then EncodeXCHG(op1, op2)
+    Else If mk = KW_LEA  Then EncodeLEA(op1, op2)
+    Else If mk = KW_MOVZX Then EncodeMOVSXZX(True, op1, op2)
+    Else If mk = KW_MOVSX Then EncodeMOVSXZX(False, op1, op2)
+    Else If mk = KW_BSF Then EncodeBSF_BSR(False, op1, op2)
+    Else If mk = KW_BSR Then EncodeBSF_BSR(True, op1, op2)
+    Else If mk = KW_BT  Then EncodeBTGroup(4, op1, op2)
+    Else If mk = KW_BTS Then EncodeBTGroup(5, op1, op2)
+    Else If mk = KW_BTR Then EncodeBTGroup(6, op1, op2)
+    Else If mk = KW_BTC Then EncodeBTGroup(7, op1, op2)
+    Else If mk = KW_XADD Then EncodeXADD(op1, op2)
+    Else If (mk = KW_CMPXCHG) Or (mk = KW_CMPXCHGL) Then EncodeCMPXCHG(op1, op2)
+    Else If (mk = KW_SHL) Or (mk = KW_SAL) Then EncodeShiftGroup(4, op1, op2)
+    Else If mk = KW_SHR Then EncodeShiftGroup(5, op1, op2)
+    Else If mk = KW_SAR Then EncodeShiftGroup(7, op1, op2)
+    Else If mk = KW_ROL Then EncodeShiftGroup(0, op1, op2)
+    Else If mk = KW_ROR Then EncodeShiftGroup(1, op1, op2)
+    Else If mk = KW_RCL Then EncodeShiftGroup(2, op1, op2)
+    Else If mk = KW_RCR Then EncodeShiftGroup(3, op1, op2)
+    Else If mk = KW_IMUL Then EncodeIMUL(2, op1, op2, op2)
     Else
     Begin
       If (Length(mnem) >= 4) And (Copy(mnem,1,4) = 'CMOV') Then
@@ -4258,13 +4908,13 @@ Begin
   { ---- instructions a 3 operandes ---- }
   If opcount = 3 Then
   Begin
-    If mnem = 'IMUL' Then Begin EncodeIMUL(3, op1, op2, op3); Exit; End;
-    If mnem = 'SHLD' Then
+    If mk = KW_IMUL Then Begin EncodeIMUL(3, op1, op2, op3); Exit; End;
+    If mk = KW_SHLD Then
     Begin
       BinEmitByte($0F); BinEmitByte($A4); EmitModRM(op2.reg.idx, op1);
       BinEmitImmExpr(op3.imm, 1); Exit;
     End;
-    If mnem = 'SHRD' Then
+    If mk = KW_SHRD Then
     Begin
       BinEmitByte($0F); BinEmitByte($AC); EmitModRM(op2.reg.idx, op1);
       BinEmitImmExpr(op3.imm, 1); Exit;
@@ -4275,29 +4925,29 @@ Begin
   If opcount = 1 Then
   Begin
     handled := True;
-    If      mnem = 'PUSH' Then EncodePUSH(op1)
-    Else If mnem = 'POP'  Then EncodePOP(op1)
-    Else If mnem = 'INC'  Then EncodeIncDec(False, op1)
-    Else If mnem = 'DEC'  Then EncodeIncDec(True, op1)
-    Else If mnem = 'NEG'  Then EncodeNegNot(3, op1)
-    Else If mnem = 'NOT'  Then EncodeNegNot(2, op1)
-    Else If mnem = 'MUL'  Then EncodeMulDivGroup(4, op1)
-    Else If mnem = 'IMUL' Then EncodeMulDivGroup(5, op1)
-    Else If mnem = 'DIV'  Then EncodeMulDivGroup(6, op1)
-    Else If mnem = 'IDIV' Then EncodeMulDivGroup(7, op1)
-    Else If mnem = 'JMP'  Then EncodeJMP(op1)
-    Else If mnem = 'CALL' Then EncodeCALL(op1)
-    Else If mnem = 'BSWAP' Then EncodeBSWAP(op1)
-    Else If mnem = 'INT'  Then Begin BinEmitByte($CD); BinEmitImmExpr(op1.imm, 1); End
-    Else If mnem = 'RET'  Then Begin BinEmitByte($C2); BinEmitImmExpr(op1.imm, 2); End
-    Else If mnem = 'RETN' Then Begin BinEmitByte($C2); BinEmitImmExpr(op1.imm, 2); End
-    Else If mnem = 'LOOP'   Then Begin ExtractBranchTarget(op1, jtarget); EncodeShortJump($E2, jtarget); End
-    Else If mnem = 'LOOPE'  Then Begin ExtractBranchTarget(op1, jtarget); EncodeShortJump($E1, jtarget); End
-    Else If mnem = 'LOOPZ'  Then Begin ExtractBranchTarget(op1, jtarget); EncodeShortJump($E1, jtarget); End
-    Else If mnem = 'LOOPNE' Then Begin ExtractBranchTarget(op1, jtarget); EncodeShortJump($E0, jtarget); End
-    Else If mnem = 'LOOPNZ' Then Begin ExtractBranchTarget(op1, jtarget); EncodeShortJump($E0, jtarget); End
-    Else If mnem = 'JECXZ'  Then Begin ExtractBranchTarget(op1, jtarget); EncodeShortJump($E3, jtarget); End
-    Else If mnem = 'JCXZ'   Then Begin ExtractBranchTarget(op1, jtarget); EncodeShortJump($E3, jtarget); End
+    If      mk = KW_PUSH Then EncodePUSH(op1)
+    Else If mk = KW_POP  Then EncodePOP(op1)
+    Else If mk = KW_INC  Then EncodeIncDec(False, op1)
+    Else If mk = KW_DEC  Then EncodeIncDec(True, op1)
+    Else If mk = KW_NEG  Then EncodeNegNot(3, op1)
+    Else If mk = KW_NOT  Then EncodeNegNot(2, op1)
+    Else If mk = KW_MUL  Then EncodeMulDivGroup(4, op1)
+    Else If mk = KW_IMUL Then EncodeMulDivGroup(5, op1)
+    Else If mk = KW_DIV  Then EncodeMulDivGroup(6, op1)
+    Else If mk = KW_IDIV Then EncodeMulDivGroup(7, op1)
+    Else If mk = KW_JMP  Then EncodeJMP(op1)
+    Else If mk = KW_CALL Then EncodeCALL(op1)
+    Else If mk = KW_BSWAP Then EncodeBSWAP(op1)
+    Else If mk = KW_INT  Then Begin BinEmitByte($CD); BinEmitImmExpr(op1.imm, 1); End
+    Else If mk = KW_RET  Then Begin BinEmitByte($C2); BinEmitImmExpr(op1.imm, 2); End
+    Else If mk = KW_RETN Then Begin BinEmitByte($C2); BinEmitImmExpr(op1.imm, 2); End
+    Else If mk = KW_LOOP   Then Begin ExtractBranchTarget(op1, jtarget); EncodeShortJump($E2, jtarget); End
+    Else If mk = KW_LOOPE  Then Begin ExtractBranchTarget(op1, jtarget); EncodeShortJump($E1, jtarget); End
+    Else If mk = KW_LOOPZ  Then Begin ExtractBranchTarget(op1, jtarget); EncodeShortJump($E1, jtarget); End
+    Else If mk = KW_LOOPNE Then Begin ExtractBranchTarget(op1, jtarget); EncodeShortJump($E0, jtarget); End
+    Else If mk = KW_LOOPNZ Then Begin ExtractBranchTarget(op1, jtarget); EncodeShortJump($E0, jtarget); End
+    Else If mk = KW_JECXZ  Then Begin ExtractBranchTarget(op1, jtarget); EncodeShortJump($E3, jtarget); End
+    Else If mk = KW_JCXZ   Then Begin ExtractBranchTarget(op1, jtarget); EncodeShortJump($E3, jtarget); End
     Else
     Begin
       If (Length(mnem) >= 2) And (mnem[1] = 'J') Then
@@ -4320,7 +4970,7 @@ Begin
     If handled Then Exit;
   End;
 
-  If TryFPUMMXSSE(mnem, opcount, op1, op2, op3) Then Exit;
+  If TryFPUMMXSSE(mnem, mk, opcount, op1, op2, op3) Then Exit;
 
   AssembleInstruction := False;
 End;
@@ -4484,7 +5134,7 @@ Begin
       End;
     End
     { valeur non initialisee }
-    Else If (LexPeekKind = TK_IDENT) And (LexPeekVal = '?') Then
+    Else If LexPeekIsI('?') Then
     Begin
       LexNext;
       BinEmitByte(0); { BinEmitByte gere lui-meme le cas .bss (pas d ecriture physique) }
@@ -4499,11 +5149,11 @@ Begin
     Else
     Begin
       EvalExpr(e);
-      If (LexPeekKind = TK_IDENT) And (LexPeekVal = 'DUP') Then
+      If LexPeekIsI('DUP') Then
       Begin
         cnt := e.val;
         LexNext; { DUP }
-        If (LexPeekKind = TK_PUNCT) And (LexPeekVal = '(') Then LexNext
+        If LexPeekIsP('(') Then LexNext
         Else WarnMsg('( attendue apres DUP');
         dup_n := 0;
         Repeat
@@ -4525,7 +5175,7 @@ Begin
               End;
             End;
           End
-          Else If (LexPeekKind = TK_IDENT) And (LexPeekVal = '?') Then
+          Else If LexPeekIsI('?') Then
           Begin
             LexNext;
             ExprMakeNum(dup_vals[dup_n], 0);
@@ -4539,10 +5189,10 @@ Begin
             EvalExpr(dup_vals[dup_n]);
             dup_is_f[dup_n] := False;
           End;
-          If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ',') Then LexNext
+          If LexPeekIsP(',') Then LexNext
           Else Break;
         Until False;
-        If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ')') Then LexNext
+        If LexPeekIsP(')') Then LexNext
         Else WarnMsg(') attendue apres la liste DUP');
         For i := 1 To cnt Do
           For j := 1 To dup_n Do
@@ -4559,7 +5209,7 @@ Begin
         EmitOneDataValue(ds, e);
     End;
 
-    If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ',') Then LexNext
+    If LexPeekIsP(',') Then LexNext
     Else Break;
   Until (LexPeekKind = TK_NEWLINE) Or (LexPeekKind = TK_EOF);
 End;
@@ -4596,7 +5246,7 @@ Var
   sym : PSymbol;
   v   : TLong;
 Begin
-  If (LexPeekKind = TK_PUNCT) And (LexPeekVal = '<') Then
+  If LexPeekIsP('<') Then
   Begin
     ParseTextequ(name);
     Exit;
@@ -4633,7 +5283,7 @@ Begin
     sym := SymFind(nm);
     If sym = Nil Then sym := SymEnter(nm, SK_UNDEF, 0, 0, 0);
     SymSetPublic(sym);
-    If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ',') Then LexNext Else Break;
+    If LexPeekIsP(',') Then LexNext Else Break;
   Until False;
 End;
 
@@ -4663,12 +5313,12 @@ Begin
     LexNext;
     nm := lex_tok.val;
     ty := 'DWORD';
-    If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ':') Then
+    If LexPeekIsP(':') Then
     Begin
       LexNext;
       If LexPeekKind = TK_IDENT Then Begin LexNext; ty := lex_tok.val; End;
       { PROTO eventuel : sauter jusqu a la fin de la ligne / prochaine , }
-      While (LexPeekKind = TK_PUNCT) And (LexPeekVal = ':') Do
+      While LexPeekIsP(':') Do
       Begin
         LexNext;
         If LexPeekKind <> TK_PUNCT Then LexNext;
@@ -4678,7 +5328,7 @@ Begin
     If sym = Nil Then sym := SymEnter(nm, SK_EXTERN, 0, 0, TypeKeywordSize(ty))
     Else sym^.size := TypeKeywordSize(ty);
     SymSetExtern(sym);
-    If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ',') Then LexNext Else Break;
+    If LexPeekIsP(',') Then LexNext Else Break;
   Until False;
 End;
 
@@ -4803,13 +5453,13 @@ Begin
   If (LexPeekKind = TK_IDENT) And ((LexPeekVal = 'NEAR') Or (LexPeekVal = 'FAR')) Then LexNext;
 
   { convention d appel optionnelle }
-  If (LexPeekKind = TK_IDENT) And (LexPeekVal = 'STDCALL') Then
+  If LexPeekIsI('STDCALL') Then
   Begin LexNext; cur_proc_is_stdcall := True; End
-  Else If (LexPeekKind = TK_IDENT) And (LexPeekVal = 'C') Then
+  Else If LexPeekIsI('C') Then
   Begin LexNext; cur_proc_is_stdcall := False; End;
 
   { USES reg1 reg2 ... }
-  If (LexPeekKind = TK_IDENT) And (LexPeekVal = 'USES') Then
+  If LexPeekIsI('USES') Then
   Begin
     LexNext;
     While (LexPeekKind = TK_IDENT) And (RegByName(LexPeekVal).kind = RK_32) Do
@@ -4836,7 +5486,7 @@ Begin
   Begin
     LexNext;
     pname := lex_tok.val;
-    If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ':') Then
+    If LexPeekIsP(':') Then
     Begin
       LexNext; { : }
       If LexPeekKind = TK_IDENT Then LexNext; { type, ignore (PTR compose non gere en detail) }
@@ -4850,7 +5500,7 @@ Begin
       { pas de ':' : jeton inattendu, on arrete la liste }
       Break;
     End;
-    If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ',') Then LexNext Else Break;
+    If LexPeekIsP(',') Then LexNext Else Break;
   End;
 End;
 
@@ -4861,7 +5511,7 @@ Begin
     If LexPeekKind <> TK_IDENT Then Begin ErrorMsg('Nom de variable attendu apres LOCAL'); Exit; End;
     LexNext;
     nm := lex_tok.val;
-    If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ':') Then
+    If LexPeekIsP(':') Then
     Begin
       LexNext;
       If LexPeekKind = TK_IDENT Then
@@ -4878,7 +5528,7 @@ Begin
     Else
       cur_proc_local_size := cur_proc_local_size + 4;
     StackVarAdd(nm, -cur_proc_local_size);
-    If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ',') Then LexNext Else Break;
+    If LexPeekIsP(',') Then LexNext Else Break;
   Until False;
 End;
 
@@ -4921,12 +5571,12 @@ Begin
   LexNext;
   callee := lex_tok.val;
   n := 0;
-  While (LexPeekKind = TK_PUNCT) And (LexPeekVal = ',') Do
+  While LexPeekIsP(',') Do
   Begin
     LexNext;
     If n >= MAX_INVOKE_ARGS Then Begin ErrorMsg('Trop d arguments INVOKE'); Break; End;
     Inc(n);
-    If (LexPeekKind = TK_IDENT) And (LexPeekVal = 'ADDR') Then
+    If LexPeekIsI('ADDR') Then
     Begin
       LexNext;
       is_addr[n] := True;
@@ -4984,7 +5634,7 @@ Var
 
 Procedure DoModelDirective;
 Begin
-  If (LexPeekKind = TK_IDENT) And (LexPeekVal = 'FLAT') Then
+  If LexPeekIsI('FLAT') Then
   Begin
     LexNext;
     flat_model := True;
@@ -5081,9 +5731,24 @@ Type
     body        : Array[1..MAX_MACRO_BODY_LINES] Of TString;
     body_count  : Integer;
   End;
+  PMacroDef = ^TMacroDef;
 Var
-  macro_defs      : Array[1..MAX_MACRO] Of TMacroDef;
+  macro_ptr       : Array[1..MAX_MACRO] Of PMacroDef; { demande 373, voir FixP }
   macro_def_count : Integer;
+  { demande 373 : mac_seen[h] = une macro dont le nom a le hachage h
+    (KwHashOf) a ete definie ; MacroFind ne parcourt la liste que dans
+    ce cas (le plus souvent, le mot est une instruction) }
+  mac_seen        : Array[0..KW_HSIZE-1] Of Boolean;
+
+{ adresse de la macro numero i (1..MAX_MACRO) }
+Function MacP(i : LongInt) : PMacroDef;{$IFDEF OS2PC}Register;{$ENDIF}
+Begin
+  If macro_ptr[i] = Nil Then
+  Begin
+    New(macro_ptr[i]);
+  End;
+  MacP := macro_ptr[i];
+End;
 
 Function TrimStr(Const s : TString) : TString;
 Var r : TString;
@@ -5095,11 +5760,18 @@ Begin
 End;
 
 Function MacroFind(Const name : TSymString) : Integer;
-Var i : Integer;
+Var i, n : LongInt;
 Begin
   MacroFind := 0;
+  If Not mac_seen[KwHashOf(name)] Then Exit;
+  n := Ord(name[0]);
+  { les macros 1..macro_def_count sont toutes allouees (ParseMacroDef) }
   For i := 1 To macro_def_count Do
-    If macro_defs[i].name = name Then Begin MacroFind := i; Exit; End;
+    If (Length(macro_ptr[i]^.name) = n) And (macro_ptr[i]^.name = name) Then
+    Begin
+      MacroFind := i;
+      Exit;
+    End;
 End;
 
 { ============================================================
@@ -5115,29 +5787,32 @@ Var
   trimmed  : TString;
   firstword: TString;
   i        : Integer;
+  md       : PMacroDef;
 Begin
   If macro_def_count >= MAX_MACRO Then Begin ErrorMsg('Trop de macros definies'); Exit; End;
   Inc(macro_def_count);
   m := macro_def_count;
-  macro_defs[m].name        := name;
-  macro_defs[m].param_count := 0;
-  macro_defs[m].body_count  := 0;
+  md := MacP(m);
+  md^.name        := name;
+  mac_seen[KwHashOf(md^.name)] := True;
+  md^.param_count := 0;
+  md^.body_count  := 0;
 
   While LexPeekKind = TK_IDENT Do
   Begin
     LexNext;
     pname := lex_tok.val;
-    If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ':') Then
+    If LexPeekIsP(':') Then
     Begin
       LexNext;
       If LexPeekKind = TK_IDENT Then LexNext; { REQ ou valeur par defaut, ignores }
     End;
-    If macro_defs[m].param_count < 16 Then
+    If md^.param_count < 16 Then
     Begin
-      Inc(macro_defs[m].param_count);
-      macro_defs[m].params[macro_defs[m].param_count] := pname;
+      Inc(md^.param_count);
+      md^.params[md^.param_count] := pname;
     End;
-    If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ',') Then LexNext Else Break;
+    If LexPeekIsP(',') Then LexNext Else Break;
   End;
   lex_at_eol := True; { forcer la fin de ligne courante, tokens restants ignores }
   lex_has_peek := False;
@@ -5158,10 +5833,10 @@ Begin
     End;
     firstword := LexUpperCase(firstword);
     If firstword = 'ENDM' Then Break;
-    If macro_defs[m].body_count < MAX_MACRO_BODY_LINES Then
+    If md^.body_count < MAX_MACRO_BODY_LINES Then
     Begin
-      Inc(macro_defs[m].body_count);
-      macro_defs[m].body[macro_defs[m].body_count] := raw;
+      Inc(md^.body_count);
+      md^.body[md^.body_count] := raw;
     End;
   Until False;
 End;
@@ -5182,7 +5857,9 @@ Var
   id        : TSymString;
   found     : Integer;
   i         : Integer;
+  md        : PMacroDef;
 Begin
+  md := MacP(m);
   { Capturer les arguments reels via le tokenizer normal (LexPeekKind/LexNext),
     PAS par decoupage brut de lex_line/lex_pos : au moment ou ExpandMacro est
     appele, ProcessLine a deja fait plusieurs LexPeekKind (pour detecter un
@@ -5195,7 +5872,7 @@ Begin
     argc := 1;
     args[1] := '';
     Repeat
-      If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ',') Then
+      If LexPeekIsP(',') Then
       Begin
         LexNext; { consommer la , }
         If argc < 16 Then Inc(argc);
@@ -5214,9 +5891,9 @@ Begin
   End;
 
   BeginMacroExpansion;
-  For i := 1 To macro_defs[m].body_count Do
+  For i := 1 To md^.body_count Do
   Begin
-    body_line := macro_defs[m].body[i];
+    body_line := md^.body[i];
     outline := '';
     j := 1;
     While j <= Length(body_line) Do
@@ -5231,8 +5908,8 @@ Begin
           Inc(j);
         End;
         found := 0;
-        For k := 1 To macro_defs[m].param_count Do
-          If LexUpperCase(id) = macro_defs[m].params[k] Then Begin found := k; Break; End;
+        For k := 1 To md^.param_count Do
+          If LexUpperCase(id) = md^.params[k] Then Begin found := k; Break; End;
         If (found > 0) And (found <= argc) Then outline := outline + args[found]
         Else If found > 0 Then { parametre sans argument fourni : substitue par vide }
         Else outline := outline + id;
@@ -5281,7 +5958,7 @@ Function ReadAngleText : TString;
 Var s : TString;
 Begin
   s := '';
-  If (LexPeekKind = TK_PUNCT) And (LexPeekVal = '<') Then
+  If LexPeekIsP('<') Then
   Begin
     LexNext;
     While (lex_pos <= Length(lex_line)) And (lex_line[lex_pos] <> '>') Do
@@ -5345,7 +6022,7 @@ Begin
     IFK_IFIDN, IFK_IFIDNI, IFK_IFDIF, IFK_IFDIFI :
       Begin
         a := ReadAngleText;
-        If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ',') Then LexNext;
+        If LexPeekIsP(',') Then LexNext;
         b := ReadAngleText;
         If kind = IFK_IFIDN  Then EvaluateIfCondition := (a = b)
         Else If kind = IFK_IFIDNI Then EvaluateIfCondition := StrEqCI(a, b)
@@ -5412,20 +6089,21 @@ End;
   IfKeywordIndex : mappe un nom de directive IF* vers IFK_*,
   0 si ce n est pas un mot-cle conditionnel.
   ============================================================ }
-Function IfKeywordIndex(Const s : TString) : Integer;
+{ demande 373 : sk = numero KwOf du mot }
+Function IfKeywordIndex(sk : Integer) : Integer;
 Begin
-  If      s = 'IF'     Then IfKeywordIndex := IFK_IF
-  Else If s = 'IFE'    Then IfKeywordIndex := IFK_IFE
-  Else If s = 'IFDEF'  Then IfKeywordIndex := IFK_IFDEF
-  Else If s = 'IFNDEF' Then IfKeywordIndex := IFK_IFNDEF
-  Else If s = 'IF1'    Then IfKeywordIndex := IFK_IF1
-  Else If s = 'IF2'    Then IfKeywordIndex := IFK_IF2
-  Else If s = 'IFB'    Then IfKeywordIndex := IFK_IFB
-  Else If s = 'IFNB'   Then IfKeywordIndex := IFK_IFNB
-  Else If s = 'IFIDN'  Then IfKeywordIndex := IFK_IFIDN
-  Else If s = 'IFIDNI' Then IfKeywordIndex := IFK_IFIDNI
-  Else If s = 'IFDIF'  Then IfKeywordIndex := IFK_IFDIF
-  Else If s = 'IFDIFI' Then IfKeywordIndex := IFK_IFDIFI
+  If      sk = KW_IF     Then IfKeywordIndex := IFK_IF
+  Else If sk = KW_IFE    Then IfKeywordIndex := IFK_IFE
+  Else If sk = KW_IFDEF  Then IfKeywordIndex := IFK_IFDEF
+  Else If sk = KW_IFNDEF Then IfKeywordIndex := IFK_IFNDEF
+  Else If sk = KW_IF1    Then IfKeywordIndex := IFK_IF1
+  Else If sk = KW_IF2    Then IfKeywordIndex := IFK_IF2
+  Else If sk = KW_IFB    Then IfKeywordIndex := IFK_IFB
+  Else If sk = KW_IFNB   Then IfKeywordIndex := IFK_IFNB
+  Else If sk = KW_IFIDN  Then IfKeywordIndex := IFK_IFIDN
+  Else If sk = KW_IFIDNI Then IfKeywordIndex := IFK_IFIDNI
+  Else If sk = KW_IFDIF  Then IfKeywordIndex := IFK_IFDIF
+  Else If sk = KW_IFDIFI Then IfKeywordIndex := IFK_IFDIFI
   Else IfKeywordIndex := 0;
 End;
 
@@ -5462,9 +6140,9 @@ End;
 Procedure ProcessLine;
 Var
   nm    : TSymString;
-  tok   : TString;
   ifk   : Integer;
   midx  : Integer;
+  tk, nk : Integer; { numeros KwOf de tok et nm (demande 373) }
 Begin
   If LexPeekKind = TK_EOF Then Exit;
   If LexPeekKind = TK_NEWLINE Then Exit; { ligne vide, rien a faire }
@@ -5472,12 +6150,13 @@ Begin
   { --- assemblage conditionnel : actif meme si on saute un bloc --- }
   If LexPeekKind = TK_IDENT Then
   Begin
-    tok := LexPeekVal;
-    If tok = 'ENDIF' Then Begin LexNext; DoEndifDirective; SkipRestOfLine; Exit; End;
-    If tok = 'ELSE'  Then Begin LexNext; DoElseDirective; SkipRestOfLine; Exit; End;
-    If (Length(tok) >= 6) And (Copy(tok, 1, 6) = 'ELSEIF') Then
+    tk := KwOf(lex_peek_tok.val);
+    If tk = KW_ENDIF Then Begin LexNext; DoEndifDirective; SkipRestOfLine; Exit; End;
+    If tk = KW_ELSE  Then Begin LexNext; DoElseDirective; SkipRestOfLine; Exit; End;
+    If (Length(lex_peek_tok.val) >= 6) And (lex_peek_tok.val[1] = 'E') And
+       (Copy(lex_peek_tok.val, 1, 6) = 'ELSEIF') Then
     Begin LexNext; DoElseIfDirective(IFK_IF); SkipRestOfLine; Exit; End;
-    ifk := IfKeywordIndex(tok);
+    ifk := IfKeywordIndex(tk);
     If ifk > 0 Then Begin LexNext; DoIfDirective(ifk); SkipRestOfLine; Exit; End;
   End;
 
@@ -5493,11 +6172,14 @@ Begin
 
   LexNext;
   nm := lex_tok.val;
+  { meme token que celui du bloc conditionnel ci-dessus (identificateur) :
+    meme numero ; un nom tronque a 64 caracteres n'est pas un mot-cle }
+  nk := tk;
 
-  If nm = 'ENDM' Then Begin WarnMsg('ENDM sans MACRO correspondante'); SkipRestOfLine; Exit; End;
+  If nk = KW_ENDM Then Begin WarnMsg('ENDM sans MACRO correspondante'); SkipRestOfLine; Exit; End;
 
   { --- label "nom:" --- }
-  If (LexPeekKind = TK_PUNCT) And (LexPeekVal = ':') Then
+  If LexPeekIsP(':') Then
   Begin
     LexNext;
     EnsurePrologueEmitted;
@@ -5510,62 +6192,62 @@ Begin
   { --- forme "nom DIRECTIVE" (le nom lu est un symbole, pas une instruction) --- }
   If LexPeekKind = TK_IDENT Then
   Begin
-    tok := LexPeekVal;
-    If tok = 'MACRO' Then Begin LexNext; ParseMacroDef(nm); Exit; End;
-    If tok = 'EQU' Then Begin LexNext; DefineEquDirective(nm); Exit; End;
-    If tok = 'TEXTEQU' Then Begin LexNext; ParseTextequ(nm); Exit; End;
-    If tok = 'PROC' Then Begin LexNext; DoBeginProc(nm); Exit; End;
-    If tok = 'ENDP' Then Begin LexNext; DoEndProc(nm); Exit; End;
-    If tok = 'SEGMENT' Then Begin LexNext; DoSegmentDirective(nm); Exit; End;
-    If tok = 'ENDS' Then Begin LexNext; SkipRestOfLine; Exit; End;
-    If tok = 'LABEL' Then Begin LexNext; EnsurePrologueEmitted; DoLabelDirective(nm); Exit; End;
-    If tok = 'DB' Then
+    tk := KwOf(lex_peek_tok.val);
+    If tk = KW_MACRO Then Begin LexNext; ParseMacroDef(nm); Exit; End;
+    If tk = KW_EQU Then Begin LexNext; DefineEquDirective(nm); Exit; End;
+    If tk = KW_TEXTEQU Then Begin LexNext; ParseTextequ(nm); Exit; End;
+    If tk = KW_PROC Then Begin LexNext; DoBeginProc(nm); Exit; End;
+    If tk = KW_ENDP Then Begin LexNext; DoEndProc(nm); Exit; End;
+    If tk = KW_SEGMENT Then Begin LexNext; DoSegmentDirective(nm); Exit; End;
+    If tk = KW_ENDS Then Begin LexNext; SkipRestOfLine; Exit; End;
+    If tk = KW_LABEL Then Begin LexNext; EnsurePrologueEmitted; DoLabelDirective(nm); Exit; End;
+    If tk = KW_DB Then
     Begin LexNext; EnsurePrologueEmitted; SymDefineLabel(nm, cur_seg, seg_table[cur_seg].cur_lc, 0);
           ParseDataDeclList(DS_BYTE); Exit; End;
-    If tok = 'DW' Then
+    If tk = KW_DW Then
     Begin LexNext; EnsurePrologueEmitted; SymDefineLabel(nm, cur_seg, seg_table[cur_seg].cur_lc, 0);
           ParseDataDeclList(DS_WORD); Exit; End;
-    If tok = 'DD' Then
+    If tk = KW_DD Then
     Begin LexNext; EnsurePrologueEmitted; SymDefineLabel(nm, cur_seg, seg_table[cur_seg].cur_lc, 0);
           ParseDataDeclList(DS_DWORD); Exit; End;
-    If tok = 'DQ' Then
+    If tk = KW_DQ Then
     Begin LexNext; EnsurePrologueEmitted; SymDefineLabel(nm, cur_seg, seg_table[cur_seg].cur_lc, 0);
           ParseDataDeclList(DS_QWORD); Exit; End;
-    If tok = 'DT' Then
+    If tk = KW_DT Then
     Begin LexNext; EnsurePrologueEmitted; SymDefineLabel(nm, cur_seg, seg_table[cur_seg].cur_lc, 0);
           ParseDataDeclList(DS_TBYTE); Exit; End;
   End;
-  If (LexPeekKind = TK_PUNCT) And (LexPeekVal = '=') Then
+  If LexPeekIsP('=') Then
   Begin LexNext; DefineAssignDirective(nm); Exit; End;
 
   { --- directives globales (pas de symbole en tete de ligne) --- }
-  If nm = 'PUBLIC' Then Begin DoPublic; Exit; End;
-  If (nm = 'EXTERN') Or (nm = 'EXTRN') Then Begin DoExtern; Exit; End;
-  If nm = 'ALIGN' Then Begin EnsurePrologueEmitted; DoAlign(EvalConstExpr); Exit; End;
-  If nm = 'EVEN'  Then Begin EnsurePrologueEmitted; DoAlign(2); Exit; End;
-  If nm = 'INVOKE' Then Begin EnsurePrologueEmitted; DoInvoke; Exit; End;
-  If nm = 'LOCAL' Then Begin DoLocalDecl; Exit; End;
-  If nm = '.MODEL' Then Begin DoModelDirective; Exit; End;
-  If nm = '.CODE'  Then Begin SetActiveSection(SEC_TEXT); SkipRestOfLine; Exit; End;
-  If nm = '.DATA'  Then Begin SetActiveSection(SEC_DATA); SkipRestOfLine; Exit; End;
-  If nm = '.DATA?' Then Begin SetActiveSection(SEC_BSS); SkipRestOfLine; Exit; End;
-  If nm = '.CONST' Then Begin SetActiveSection(SEC_RDATA); SkipRestOfLine; Exit; End;
-  If nm = '.STACK' Then Begin DoStackDirective; Exit; End;
-  If (nm = '.386') Or (nm = '.386P') Or (nm = '.486') Or (nm = '.486P') Or
-     (nm = '.586') Or (nm = '.586P') Or (nm = '.686') Or (nm = '.686P') Then
+  If nk = KW_PUBLIC Then Begin DoPublic; Exit; End;
+  If (nk = KW_EXTERN) Or (nk = KW_EXTRN) Then Begin DoExtern; Exit; End;
+  If nk = KW_ALIGN Then Begin EnsurePrologueEmitted; DoAlign(EvalConstExpr); Exit; End;
+  If nk = KW_EVEN  Then Begin EnsurePrologueEmitted; DoAlign(2); Exit; End;
+  If nk = KW_INVOKE Then Begin EnsurePrologueEmitted; DoInvoke; Exit; End;
+  If nk = KW_LOCAL Then Begin DoLocalDecl; Exit; End;
+  If nk = KW_D_MODEL Then Begin DoModelDirective; Exit; End;
+  If nk = KW_D_CODE  Then Begin SetActiveSection(SEC_TEXT); SkipRestOfLine; Exit; End;
+  If nk = KW_D_DATA  Then Begin SetActiveSection(SEC_DATA); SkipRestOfLine; Exit; End;
+  If nk = KW_D_DATAQ Then Begin SetActiveSection(SEC_BSS); SkipRestOfLine; Exit; End;
+  If nk = KW_D_CONST Then Begin SetActiveSection(SEC_RDATA); SkipRestOfLine; Exit; End;
+  If nk = KW_D_STACK Then Begin DoStackDirective; Exit; End;
+  If (nk = KW_D_386) Or (nk = KW_D_386P) Or (nk = KW_D_486) Or (nk = KW_D_486P) Or
+     (nk = KW_D_586) Or (nk = KW_D_586P) Or (nk = KW_D_686) Or (nk = KW_D_686P) Then
   Begin use32_mode := True; SkipRestOfLine; Exit; End;
-  If (nm = '.MMX') Or (nm = '.XMM') Or (nm = '.K3D') Then Begin SkipRestOfLine; Exit; End;
-  If nm = '.STARTUP' Then Begin SkipRestOfLine; Exit; End;
-  If nm = '.EXIT' Then Begin EnsurePrologueEmitted; DoExitDirective; Exit; End;
-  If (nm = '.LIST') Or (nm = '.NOLIST') Or (nm = '.XLIST') Or (nm = '.LISTALL') Or
-     (nm = '.RADIX') Or (nm = 'OPTION') Or (nm = 'ASSUME') Or (nm = 'PAGE') Or
-     (nm = 'TITLE') Or (nm = 'SUBTTL') Or (nm = 'NAME') Or (nm = 'INCLUDELIB') Or
-     (nm = '.ERR') Or (nm = '.ERRNZ') Or (nm = '.ERRE') Then
+  If (nk = KW_D_MMX) Or (nk = KW_D_XMM) Or (nk = KW_D_K3D) Then Begin SkipRestOfLine; Exit; End;
+  If nk = KW_D_STARTUP Then Begin SkipRestOfLine; Exit; End;
+  If nk = KW_D_EXIT Then Begin EnsurePrologueEmitted; DoExitDirective; Exit; End;
+  If (nk = KW_D_LIST) Or (nk = KW_D_NOLIST) Or (nk = KW_D_XLIST) Or (nk = KW_D_LISTALL) Or
+     (nk = KW_D_RADIX) Or (nk = KW_OPTION) Or (nk = KW_ASSUME) Or (nk = KW_PAGE) Or
+     (nk = KW_TITLE) Or (nk = KW_SUBTTL) Or (nk = KW_NAME) Or (nk = KW_INCLUDELIB) Or
+     (nk = KW_D_ERR) Or (nk = KW_D_ERRNZ) Or (nk = KW_D_ERRE) Then
   Begin SkipRestOfLine; Exit; End;
-  If nm = 'COMMENT' Then Begin DoCommentDirective; Exit; End;
-  If nm = 'INCLUDE' Then Begin DoIncludeDirective; Exit; End;
-  If nm = 'GROUP' Then Begin SkipRestOfLine; Exit; End;
-  If nm = 'END' Then Begin DoEndDirective; Exit; End;
+  If nk = KW_COMMENT Then Begin DoCommentDirective; Exit; End;
+  If nk = KW_INCLUDE Then Begin DoIncludeDirective; Exit; End;
+  If nk = KW_GROUP Then Begin SkipRestOfLine; Exit; End;
+  If nk = KW_END Then Begin DoEndDirective; Exit; End;
 
   { --- appel de macro utilisateur --- }
   midx := MacroFind(nm);
@@ -5609,28 +6291,67 @@ Type
     is_extern  : Boolean; { storage class EXTERNAL si True, sinon STATIC }
     is_section_sym : Boolean; { symbole synthetique de section (pour $ anonyme) }
   End;
+Const
+  CS_BLK = 256; { symboles COFF par bloc (demande 373, voir FixP) }
+Type
+  PCoffSym = ^TCoffSym;
+  TCsBlk   = Array[0..CS_BLK-1] Of TCoffSym;
+  PCsBlk   = ^TCsBlk;
 Var
-  coff_syms      : Array[1..MAX_COFF_SYM] Of TCoffSym;
+  coff_sym_blk   : Array[0..(MAX_COFF_SYM Div CS_BLK)] Of PCsBlk;
   coff_sym_count : Integer;
+  { demande 373 : chaines de hachage (KwHashOf) des symboles COFF, dans
+    l'ordre croissant des numeros : CoffFindSym rend toujours le premier
+    symbole de ce nom, comme l'ancien parcours lineaire }
+  cs_head, cs_tail : Array[0..KW_HSIZE-1] Of Integer;
+  cs_next          : Array[1..MAX_COFF_SYM] Of Integer;
   coff_secsym_idx: Array[1..NUM_FIXED_SEC] Of Integer; { index 1-based dans coff_syms }
 
+{ adresse du symbole COFF numero i (1..MAX_COFF_SYM) }
+Function CsP(i : LongInt) : PCoffSym;{$IFDEF OS2PC}Register;{$ENDIF}
+Var b : LongInt;
+Begin
+  b := (i - 1) Div CS_BLK;
+  If coff_sym_blk[b] = Nil Then
+  Begin
+    New(coff_sym_blk[b]);
+  End;
+  CsP := @coff_sym_blk[b]^[(i - 1) Mod CS_BLK];
+End;
+
 Function CoffFindSym(Const nm : TSymString) : Integer;
-Var i : Integer;
+Var i, n : LongInt; p : PCoffSym;
 Begin
   CoffFindSym := 0;
-  For i := 1 To coff_sym_count Do
-    If coff_syms[i].name = nm Then Begin CoffFindSym := i; Exit; End;
+  n := Ord(nm[0]);
+  i := cs_head[KwHashOf(nm)];
+  While i <> 0 Do
+  Begin
+    p := @coff_sym_blk[(i - 1) Div CS_BLK]^[(i - 1) Mod CS_BLK];
+    If (Length(p^.name) = n) And (p^.name = nm) Then
+    Begin
+      CoffFindSym := i;
+      Exit;
+    End;
+    i := cs_next[i];
+  End;
 End;
 
 Procedure CoffAddSym(Const nm : TSymString; value : TLong; section : Integer; is_ext : Boolean);
+Var h : LongInt;
 Begin
   If coff_sym_count >= MAX_COFF_SYM Then Exit;
   Inc(coff_sym_count);
-  coff_syms[coff_sym_count].name      := nm;
-  coff_syms[coff_sym_count].value     := value;
-  coff_syms[coff_sym_count].section   := section;
-  coff_syms[coff_sym_count].is_extern := is_ext;
-  coff_syms[coff_sym_count].is_section_sym := False;
+  CsP(coff_sym_count)^.name      := nm;
+  CsP(coff_sym_count)^.value     := value;
+  CsP(coff_sym_count)^.section   := section;
+  CsP(coff_sym_count)^.is_extern := is_ext;
+  CsP(coff_sym_count)^.is_section_sym := False;
+  h := KwHashOf(CsP(coff_sym_count)^.name);
+  cs_next[coff_sym_count] := 0;
+  If cs_head[h] = 0 Then cs_head[h] := coff_sym_count
+  Else cs_next[cs_tail[h]] := coff_sym_count;
+  cs_tail[h] := coff_sym_count;
 End;
 
 { ============================================================
@@ -5645,6 +6366,7 @@ Var
   snm : TSymString;
 Begin
   coff_sym_count := 0;
+  For i := 0 To KW_HSIZE - 1 Do cs_head[i] := 0;
   For i := 1 To NUM_FIXED_SEC Do
   Begin
     Case i Of
@@ -5654,7 +6376,7 @@ Begin
       SEC_RDATA : snm := '.rdata';
     End;
     CoffAddSym(snm, 0, i, False);
-    coff_syms[coff_sym_count].is_section_sym := True;
+    CsP(coff_sym_count)^.is_section_sym := True;
     coff_secsym_idx[i] := coff_sym_count;
   End;
   For i := 0 To HASH_SIZE - 1 Do
@@ -5675,29 +6397,68 @@ Begin
   End;
 End;
 
-{ ---- petits helpers d ecriture bas niveau (fichier non type) ---- }
+{ ---- petits helpers d ecriture bas niveau (fichier non type) ----
+  Demande 373 : les octets passent par un tampon (obuf) vide par
+  CoffFlush (avant Close) au lieu d'un BlockWrite par champ : sous
+  OS2-Zero chaque BlockWrite est un appel WriteFile (le noyau y relit
+  l'horloge CMOS pour dater le fichier) ; le fichier produit est le
+  meme, octet pour octet. }
+Const
+  OBUF_SIZE = 16384;
+Var
+  obuf     : Array[0..OBUF_SIZE-1] Of Byte;
+  obuf_len : LongInt;
+
+Procedure CoffFlush(Var f : File);
+Begin
+  If obuf_len > 0 Then BlockWrite(f, obuf, obuf_len);
+  obuf_len := 0;
+End;
+
+Procedure CoffWrBlock(Var f : File; Var buf; n : LongInt);
+Begin
+  If n <= 0 Then Exit;
+  If obuf_len + n > OBUF_SIZE Then CoffFlush(f);
+  If n >= OBUF_SIZE Then
+    BlockWrite(f, buf, n)
+  Else
+  Begin
+    Move(buf, obuf[obuf_len], n);
+    obuf_len := obuf_len + n;
+  End;
+End;
+
 Procedure CoffWrByte(Var f : File; b : Byte);
 Begin
-  BlockWrite(f, b, 1);
+  If obuf_len >= OBUF_SIZE Then CoffFlush(f);
+  obuf[obuf_len] := b;
+  Inc(obuf_len);
 End;
 
 Procedure CoffWrWord(Var f : File; w : Word);
 Begin
-  BlockWrite(f, w, 2);
+  If obuf_len + 2 > OBUF_SIZE Then CoffFlush(f);
+  obuf[obuf_len]   := Lo(w);
+  obuf[obuf_len+1] := Hi(w);
+  obuf_len := obuf_len + 2;
 End;
 
 Procedure CoffWrDWord(Var f : File; d : LongWord);
 Begin
-  BlockWrite(f, d, 4);
+  If obuf_len + 4 > OBUF_SIZE Then CoffFlush(f);
+  Move(d, obuf[obuf_len], 4);
+  obuf_len := obuf_len + 4;
 End;
 
 Procedure CoffWrName8(Var f : File; Const nm : TString);
-Var i : Integer; b : Byte;
+Var i, n : LongInt;
 Begin
+  If obuf_len + 8 > OBUF_SIZE Then CoffFlush(f);
+  n := Length(nm);
   For i := 1 To 8 Do
   Begin
-    If i <= Length(nm) Then b := Byte(Ord(nm[i])) Else b := 0;
-    CoffWrByte(f, b);
+    If i <= n Then obuf[obuf_len] := Byte(Ord(nm[i])) Else obuf[obuf_len] := 0;
+    Inc(obuf_len);
   End;
 End;
 
@@ -5724,6 +6485,7 @@ Begin
       If IoResult = 0 Then
       Begin
         used := n;
+        obuf_len := 0;
         If i > 0 Then Writeln('Repertoire en lecture seule : ', n);
         Exit;
       End;
@@ -5767,8 +6529,8 @@ Begin
 
   For i := 1 To NUM_FIXED_SEC Do sec_reloc_cnt[i] := 0;
   For i := 1 To bin_fixup_count Do
-    If (bin_fixups[i].sec >= 1) And (bin_fixups[i].sec <= NUM_FIXED_SEC) Then
-      Inc(sec_reloc_cnt[bin_fixups[i].sec]);
+    If (FixP(i)^.sec >= 1) And (FixP(i)^.sec <= NUM_FIXED_SEC) Then
+      Inc(sec_reloc_cnt[FixP(i)^.sec]);
 
   { calcul des offsets de fichier }
   hdr_size := 20 + num_sections * 40;
@@ -5822,16 +6584,19 @@ Begin
   End;
 
   { --- donnees brutes des sections (sauf .bss) --- }
-  If sec_size[SEC_TEXT] > 0 Then BlockWrite(f, bin_text^, sec_size[SEC_TEXT]);
-  If sec_size[SEC_DATA] > 0 Then BlockWrite(f, bin_data^, sec_size[SEC_DATA]);
-  If sec_size[SEC_RDATA] > 0 Then BlockWrite(f, bin_rdata^, sec_size[SEC_RDATA]);
+  BinNeed(SEC_TEXT, sec_size[SEC_TEXT]);
+  BinNeed(SEC_DATA, sec_size[SEC_DATA]);
+  BinNeed(SEC_RDATA, sec_size[SEC_RDATA]);
+  If sec_size[SEC_TEXT] > 0 Then CoffWrBlock(f, bin_text^, sec_size[SEC_TEXT]);
+  If sec_size[SEC_DATA] > 0 Then CoffWrBlock(f, bin_data^, sec_size[SEC_DATA]);
+  If sec_size[SEC_RDATA] > 0 Then CoffWrBlock(f, bin_rdata^, sec_size[SEC_RDATA]);
 
   { --- relocations, section par section --- }
   For i := 1 To NUM_FIXED_SEC Do
   Begin
     For j := 1 To bin_fixup_count Do
     Begin
-      fx := bin_fixups[j];
+      fx := FixP(j)^;
       If fx.sec <> i Then Continue;
       If fx.is_extern Then
       Begin
@@ -5846,6 +6611,7 @@ Begin
           If ownsym <> Nil Then
           Begin
             patched_addend := fx.addend - ownsym^.offset;
+            BinNeed(fx.sec, fx.pos + 4);
             Case fx.sec Of
               SEC_TEXT  : Move(patched_addend, bin_text^[fx.pos], 4);
               SEC_DATA  : Move(patched_addend, bin_data^[fx.pos], 4);
@@ -5870,27 +6636,28 @@ Begin
   str_tab_len := 4; { les 4 premiers octets = taille totale de la table de chaines }
   For i := 1 To coff_sym_count Do
   Begin
-    If Length(coff_syms[i].name) <= 8 Then
-      CoffWrName8(f, coff_syms[i].name)
+    If Length(CsP(i)^.name) <= 8 Then
+      CoffWrName8(f, CsP(i)^.name)
     Else
     Begin
       CoffWrDWord(f, 0); { zero_indicator }
       CoffWrDWord(f, str_tab_len);
-      str_tab     := str_tab + coff_syms[i].name + #0;
-      str_tab_len := str_tab_len + Length(coff_syms[i].name) + 1;
+      str_tab     := str_tab + CsP(i)^.name + #0;
+      str_tab_len := str_tab_len + Length(CsP(i)^.name) + 1;
     End;
-    CoffWrDWord(f, coff_syms[i].value);
-    CoffWrWord(f, Word(coff_syms[i].section));
+    CoffWrDWord(f, CsP(i)^.value);
+    CoffWrWord(f, Word(CsP(i)^.section));
     CoffWrWord(f, 0); { type }
-    If coff_syms[i].is_extern Then CoffWrByte(f, COFF_SYMCLASS_EXTERNAL)
+    If CsP(i)^.is_extern Then CoffWrByte(f, COFF_SYMCLASS_EXTERNAL)
     Else                           CoffWrByte(f, COFF_SYMCLASS_STATIC);
     CoffWrByte(f, 0); { NumberOfAuxSymbols }
   End;
 
   { --- table de chaines --- }
   CoffWrDWord(f, str_tab_len);
-  If Length(str_tab) > 0 Then BlockWrite(f, str_tab[1], Length(str_tab));
+  If Length(str_tab) > 0 Then CoffWrBlock(f, str_tab[1], Length(str_tab));
 
+  CoffFlush(f);
   Close(f);
   If Not nologo_mode Then
     Writeln('   Cree : ', real_name);
@@ -6078,6 +6845,7 @@ Procedure RDataAppendByte(b : Byte);
 Var p : TLong;
 Begin
   p := seg_table[SEC_RDATA].cur_lc;
+  If p >= bin_cap[SEC_RDATA] Then BinNeed(SEC_RDATA, p + 1);
   If p < MAX_BIN_RDATA Then bin_rdata^[p] := b;
   Inc(seg_table[SEC_RDATA].cur_lc);
 End;
@@ -6107,6 +6875,7 @@ Procedure TextAppendByte(b : Byte);
 Var p : TLong;
 Begin
   p := seg_table[SEC_TEXT].cur_lc;
+  If p >= bin_cap[SEC_TEXT] Then BinNeed(SEC_TEXT, p + 1);
   If p < MAX_BIN_TEXT Then bin_text^[p] := b;
   Inc(seg_table[SEC_TEXT].cur_lc);
 End;
@@ -6147,6 +6916,7 @@ End;
 Procedure PatchSectionDWord(sec : Integer; pos : TLong; v : LongWord);
 Begin
   If (pos < 0) Then Exit;
+  BinNeed(sec, pos + 4);
   Case sec Of
     SEC_TEXT  : If pos + 3 < MAX_BIN_TEXT  Then Move(v, bin_text^[pos],  4);
     SEC_DATA  : If pos + 3 < MAX_BIN_DATA  Then Move(v, bin_data^[pos],  4);
@@ -6207,7 +6977,7 @@ Begin
   import_dll_count  := 0;
   import_func_count := 0;
   For i := 1 To bin_fixup_count Do
-    If bin_fixups[i].is_extern Then ImportFuncIndex(bin_fixups[i].name);
+    If FixP(i)^.is_extern Then ImportFuncIndex(FixP(i)^.name);
 
   If err_count > 0 Then
   Begin
@@ -6260,9 +7030,9 @@ Begin
   off2 := seg_table[SEC_TEXT].cur_lc;
   For i := 1 To bin_fixup_count Do
   Begin
-    If bin_fixups[i].is_extern And (bin_fixups[i].kind = FX_REL32) Then
+    If FixP(i)^.is_extern And (FixP(i)^.kind = FX_REL32) Then
     Begin
-      fidx := ImportFuncIndex(bin_fixups[i].name);
+      fidx := ImportFuncIndex(FixP(i)^.name);
       If (fidx > 0) And (import_funcs[fidx].thunk_offset < 0) Then
       Begin
         import_funcs[fidx].thunk_offset := off2;
@@ -6346,9 +7116,9 @@ Begin
   { --- 7. ecrire reellement les thunks dans bin_text (meme ordre que la mesure) --- }
   For i := 1 To bin_fixup_count Do
   Begin
-    If bin_fixups[i].is_extern And (bin_fixups[i].kind = FX_REL32) Then
+    If FixP(i)^.is_extern And (FixP(i)^.kind = FX_REL32) Then
     Begin
-      fidx := ImportFuncIndex(bin_fixups[i].name);
+      fidx := ImportFuncIndex(FixP(i)^.name);
       If (fidx > 0) And (Not thunk_done[fidx]) Then
       Begin
         thunk_done[fidx] := True;
@@ -6361,7 +7131,7 @@ Begin
   { --- 8. resoudre tous les fixups (patch direct dans les buffers) --- }
   For i := 1 To bin_fixup_count Do
   Begin
-    fx := bin_fixups[i];
+    fx := FixP(i)^;
     If fx.kind = FX_ABS32 Then
     Begin
       If fx.is_extern Then
@@ -6512,35 +7282,39 @@ Begin
   pad_needed := hdr_size_aligned - hdr_raw_size;
   While pad_needed > 0 Do
   Begin
-    If pad_needed > 512 Then Begin BlockWrite(f, zero_buf, 512); pad_needed := pad_needed - 512; End
-    Else Begin BlockWrite(f, zero_buf, pad_needed); pad_needed := 0; End;
+    If pad_needed > 512 Then Begin CoffWrBlock(f, zero_buf, 512); pad_needed := pad_needed - 512; End
+    Else Begin CoffWrBlock(f, zero_buf, pad_needed); pad_needed := 0; End;
   End;
 
   { --- donnees brutes de section, chacune completee a FileAlignment --- }
-  If text_size > 0 Then BlockWrite(f, bin_text^, text_size);
+  BinNeed(SEC_TEXT, text_size);
+  If text_size > 0 Then CoffWrBlock(f, bin_text^, text_size);
   pad_needed := AlignUp(text_size, $200) - text_size;
   While pad_needed > 0 Do
   Begin
-    If pad_needed > 512 Then Begin BlockWrite(f, zero_buf, 512); pad_needed := pad_needed - 512; End
-    Else Begin BlockWrite(f, zero_buf, pad_needed); pad_needed := 0; End;
+    If pad_needed > 512 Then Begin CoffWrBlock(f, zero_buf, 512); pad_needed := pad_needed - 512; End
+    Else Begin CoffWrBlock(f, zero_buf, pad_needed); pad_needed := 0; End;
   End;
 
-  If rdata_size > 0 Then BlockWrite(f, bin_rdata^, rdata_size);
+  BinNeed(SEC_RDATA, rdata_size);
+  If rdata_size > 0 Then CoffWrBlock(f, bin_rdata^, rdata_size);
   pad_needed := AlignUp(rdata_size, $200) - rdata_size;
   While pad_needed > 0 Do
   Begin
-    If pad_needed > 512 Then Begin BlockWrite(f, zero_buf, 512); pad_needed := pad_needed - 512; End
-    Else Begin BlockWrite(f, zero_buf, pad_needed); pad_needed := 0; End;
+    If pad_needed > 512 Then Begin CoffWrBlock(f, zero_buf, 512); pad_needed := pad_needed - 512; End
+    Else Begin CoffWrBlock(f, zero_buf, pad_needed); pad_needed := 0; End;
   End;
 
-  If data_size > 0 Then BlockWrite(f, bin_data^, data_size);
+  BinNeed(SEC_DATA, data_size);
+  If data_size > 0 Then CoffWrBlock(f, bin_data^, data_size);
   pad_needed := AlignUp(data_size, $200) - data_size;
   While pad_needed > 0 Do
   Begin
-    If pad_needed > 512 Then Begin BlockWrite(f, zero_buf, 512); pad_needed := pad_needed - 512; End
-    Else Begin BlockWrite(f, zero_buf, pad_needed); pad_needed := 0; End;
+    If pad_needed > 512 Then Begin CoffWrBlock(f, zero_buf, 512); pad_needed := pad_needed - 512; End
+    Else Begin CoffWrBlock(f, zero_buf, pad_needed); pad_needed := 0; End;
   End;
 
+  CoffFlush(f);
   Close(f);
   If Not nologo_mode Then
     Writeln('   Cree : ', real_name);
@@ -6554,14 +7328,47 @@ End;
   hexadecimal, puis le texte source. Pas de pagination/table des
   symboles en fin de fichier (limitation documentee v1).
   ============================================================ }
+{ Demande 373 : le listing est un fichier non type ecrit par blocs de
+  16 Ko (lst_buf) au lieu d'un Writeln (trois appels WriteFile sous
+  OS2-Zero) par ligne ; les fins de ligne restent CR LF, comme le
+  faisait le fichier texte : le .LST est identique. }
+Const
+  LST_BUF_SIZE = 16384;
 Var
-  lst_file : Text;
+  lst_file : File;
   lst_open : Boolean;
+  lst_buf  : Array[0..LST_BUF_SIZE-1] Of Char;
+  lst_len  : LongInt;
+
+Procedure LstFlush;
+Begin
+  If lst_len > 0 Then BlockWrite(lst_file, lst_buf, lst_len);
+  lst_len := 0;
+End;
+
+{ ajouter une chaine au tampon du listing }
+Procedure LstPut(Const s : TString);
+Var n : LongInt;
+Begin
+  n := Length(s);
+  If lst_len + n > LST_BUF_SIZE Then LstFlush;
+  If n > 0 Then Move(s[1], lst_buf[lst_len], n);
+  lst_len := lst_len + n;
+End;
+
+Procedure LstPutEol;
+Begin
+  If lst_len + 2 > LST_BUF_SIZE Then LstFlush;
+  lst_buf[lst_len]   := #13;
+  lst_buf[lst_len+1] := #10;
+  lst_len := lst_len + 2;
+End;
 
 Procedure LstOpen(Const fname : TString);
 Var i : Integer; n : TString;
 Begin
   lst_open := False;
+  lst_len  := 0;
   For i := 0 To 3 Do
     If Not lst_open Then
     Begin
@@ -6570,7 +7377,7 @@ Begin
       Begin
         Assign(lst_file, n);
         {$I-}
-        Rewrite(lst_file);
+        Rewrite(lst_file, 1);
         {$I+}
         lst_open := (IoResult = 0);
         If lst_open And (i > 0) Then
@@ -6578,46 +7385,68 @@ Begin
       End;
     End;
   If lst_open Then
-    Writeln(lst_file, 'ML.PAS - Listing d assemblage (version ', VERSION, ')');
+  Begin
+    LstPut('ML.PAS - Listing d assemblage (version ' + VERSION + ')');
+    LstPutEol;
+  End;
 End;
 
 Procedure LstClose;
 Begin
-  If lst_open Then Begin Close(lst_file); lst_open := False; End;
+  If lst_open Then Begin LstFlush; Close(lst_file); lst_open := False; End;
 End;
 
-Function HexByteStr(b : Byte) : TString;
-Const hx : String[16] = '0123456789ABCDEF';
-Begin
-  HexByteStr := hx[(b Shr 4) + 1] + hx[(b And $F) + 1];
-End;
-
+{ demande 373 : la ligne est composee directement dans lst_buf (plus de
+  concatenations de chaines) ; meme texte qu'avant : numero sur 5
+  colonnes, deux espaces, jusqu'a 6 octets "XX ", espaces jusqu'a la
+  colonne 30, puis la ligne source }
 Procedure LstEmitLine(lineno : Integer; start_seg : Integer; start_lc : TLong;
                      end_lc : TLong; Const srcline : TString);
+Const hx : String[16] = '0123456789ABCDEF';
 Var
-  s      : TString;
-  n, i   : Integer;
-  ln_str : TString;
+  n, i, st : LongInt;
+  b        : Byte;
+  ln_str   : TString;
 Begin
   If Not lst_open Then Exit;
+  If lst_len + 520 > LST_BUF_SIZE Then LstFlush;
+  st := lst_len;
   Str(lineno:5, ln_str);
-  s := ln_str + '  ';
+  LstPut(ln_str);
+  lst_buf[lst_len]   := ' ';
+  lst_buf[lst_len+1] := ' ';
+  lst_len := lst_len + 2;
   If (start_seg >= 1) And (start_seg <= NUM_FIXED_SEC) And (Not seg_table[start_seg].is_bss) Then
   Begin
     n := end_lc - start_lc;
     If n > 6 Then n := 6;
+    If n > 0 Then BinNeed(start_seg, start_lc + n);
     For i := 0 To n - 1 Do
     Begin
       Case start_seg Of
-        SEC_TEXT  : s := s + HexByteStr(bin_text^[start_lc + i]);
-        SEC_DATA  : s := s + HexByteStr(bin_data^[start_lc + i]);
-        SEC_RDATA : s := s + HexByteStr(bin_rdata^[start_lc + i]);
+        SEC_TEXT  : b := bin_text^[start_lc + i];
+        SEC_DATA  : b := bin_data^[start_lc + i];
+        SEC_RDATA : b := bin_rdata^[start_lc + i];
+      Else
+        b := 0;
       End;
-      s := s + ' ';
+      If start_seg <> SEC_BSS Then
+      Begin
+        lst_buf[lst_len]   := hx[(b Shr 4) + 1];
+        lst_buf[lst_len+1] := hx[(b And $F) + 1];
+        lst_len := lst_len + 2;
+      End;
+      lst_buf[lst_len] := ' ';
+      Inc(lst_len);
     End;
   End;
-  While Length(s) < 30 Do s := s + ' ';
-  Writeln(lst_file, s, srcline);
+  While lst_len - st < 30 Do
+  Begin
+    lst_buf[lst_len] := ' ';
+    Inc(lst_len);
+  End;
+  LstPut(srcline);
+  LstPutEol;
 End;
 
 { ============================================================
@@ -6657,6 +7486,7 @@ Begin
   err_count  := 0;
   warn_count := 0;
   macro_def_count := 0;
+  For i := 0 To KW_HSIZE - 1 Do mac_seen[i] := False;
   MacroExpInit;
   CondInit;
   in_proc := False;
@@ -6957,6 +7787,7 @@ BEGIN
   {$IFNDEF OS2PC}{$IFDEF FPC}
   DefaultTextLineBreakStyle := tlbsCRLF; { fichiers texte en CR LF, comme sous OS/2 }
   {$ENDIF}{$ENDIF}
+  KwInit;
   BinInit;
   ParseArgs;
 
