@@ -159,6 +159,44 @@ Program CPPDEV;
   noyau lie un PE Win32 a ses exportations et execute un MZ dans la
   machine virtuelle DOS, dans la meme fenetre de session.
 
+  Explorateur (demande 371, comme Ruby Developer, demande 370) : Fichier,
+  Ouvrir un dossier... montre l'arbre du dossier dans la fenetre
+  Explorateur, rangee a gauche de la zone de travail (sans .git ;
+  dossiers d'abord ; double-clic ou Entree : ouvrir le fichier, ou
+  deplier / replier le dossier ; fleches droite et gauche aussi) ; le
+  dossier devient le repertoire de travail (celui des boites Ouvrir) et
+  va dans Fichier, Dossiers recents. Fermer le dossier, ou la case de
+  fermeture de la fenetre Explorateur, le referme. Les sources, la
+  fenetre Messages et l'aide se placent a sa droite (Mosaique et Cascade
+  aussi). "CPPDEV dossier" ouvre le dossier dans l'explorateur (et son
+  premier .CPJ s'il en a un).
+
+  Telecharger un projet (demande 371) : Fichier, Telecharger un projet...
+  ouvre la boite (non modale) "Telecharger des projets" : des depots Git,
+  avec leur adresse et leur dossier de destination. Le projet predefini
+  corail-Purple (depot de l'auteur : gwbasic.c, un interprete GW-BASIC
+  ecrit en C) va dans C:\SOURCE\corail-Purple. Boutons : Telecharger,
+  Ajouter..., Modifier..., Supprimer, Fermer, Aide (meme boite que Ruby
+  Developer, demande 370, et Python Developer, demande 356). Telecharger
+  lance GIT.EXE (le client git d'OS2-Zero, GIT.PAS) comme CPPC :
+  DosExecPgm asynchrone, sortie standard dans CPPGIT.TXT (avec
+  --stderr-to-stdout : les messages d'erreur aussi, et aucune question
+  posee a la console), une minuterie de 250 ms (GitPoll) demande
+  DosWaitChild sans attente ; le bureau n'est pas gele. La ligne est
+      GIT.EXE --stderr-to-stdout -c color.ui=false clone adresse dossier
+  lancee dans le repertoire parent (C:\SOURCE, cree s'il manque) ; un
+  dossier qui contient deja un depot (.git) est mis a jour, apres une
+  question, par "GIT.EXE ... -C dossier pull". A la fin, la sortie de git
+  va dans la fenetre Messages ; code de sortie 0 et sous-dossier .git
+  present : le dossier est ouvert dans l'explorateur, sinon une boite
+  explique l'echec (premier message "fatal:" de git, adresse, reseau,
+  proxy). La liste est gardee dans CPPDEV.INI (GitProjets=n, puis
+  GitnNom=, GitnAdresse=, GitnDossier=) ; sans GitProjets= (liste jamais
+  enregistree), le projet predefini. Supprimer retire un projet de la
+  liste sans effacer de fichier. Ajouter... et Modifier... ouvrent une
+  petite boite (nom, adresse, dossier) : le nom est deduit de l'adresse
+  et le dossier de C:\SOURCE\nom tant qu'on ne les a pas tapes.
+
   Exemples : Fichier, Exemples... liste les programmes de C:\CPP (ou
   \CPP de l'unite de l'EDI, ou D:\CPP) avec la description tiree de leur
   premier commentaire ; lance sans fichier, C++ Developer se place dans ce
@@ -175,7 +213,11 @@ Program CPPDEV;
   Compiler, Executer, Outils, Fenetre, Aide. L'aide comprend un resume du
   langage C++, la bibliotheque integree a CPPC (iostream, string, vector,
   map, algorithm, stdio, cmath...), le preprocesseur et les options de
-  CPPC, en fenetres de lecture ou l'on cherche avec Ctrl+F.
+  CPPC, en fenetres de lecture ou l'on cherche avec Ctrl+F. Menu Fichier
+  (demande 371) : Nouveau, Nouveau a partir d'un modele, Ouvrir...,
+  Exemples..., Ouvrir un dossier..., Fermer le dossier, Telecharger un
+  projet..., Enregistrer, Enregistrer sous..., Enregistrer tout, Fermer,
+  Fichiers recents, Dossiers recents, Quitter.
 
   Touches : F1 aide, F2/Ctrl+S enregistrer, Ctrl+O ouvrir, Ctrl+N nouveau,
   Alt+F3 fermer, F6 fenetre suivante, F3 rechercher le suivant, Ctrl+F
@@ -185,14 +227,19 @@ Program CPPDEV;
   correspondante, Ctrl+L classes et fonctions, Ctrl+D aller a la
   declaration, Ctrl+E ouvrir l'en-tete, F12 .cpp / .h, F9 compiler, Maj+F9
   verifier la syntaxe, Ctrl+F9 executer, Echap arreter la compilation,
-  F8/Maj+F8 erreur suivante/precedente, Alt+X quitter.
+  F8/Maj+F8 erreur suivante/precedente, Alt+X quitter. Dans
+  l'explorateur : fleches, Debut, Fin, Page precedente/suivante, Entree
+  ouvrir (fichier) ou deplier/replier (dossier), fleche droite deplier,
+  fleche gauche replier ou remonter au dossier parent.
 
-  Parametres : CPPDEV [fichier.cpp | fichier.h | projet.cpj ...] ;
+  Parametres : CPPDEV [fichier.cpp | fichier.h | projet.cpj | dossier ...] ;
   CPPDEV /TEST : essais internes sans fenetre (coloration d'un texte de
   reference, retrait, accolades correspondantes, lignes de diagnostic de
   CPPC, ligne de commande de CPPC, annuler/retablir, liste des classes et
   fonctions, aller a la declaration, .cpp/.h, en-tete sous le curseur,
-  .CPP cree depuis l'en-tete, lecture d'un projet), resultats sur la
+  .CPP cree depuis l'en-tete, lecture d'un projet, arbre de
+  l'explorateur, liste des projets a telecharger lue et ecrite dans
+  CPPDEV.INI, lignes de commande de git clone et pull), resultats sur la
   sortie standard et sur COM1. }
 
 Uses Dos;
@@ -243,6 +290,10 @@ Const
   CM_TPLMENU = 110; CM_TPL0 = 111;     { 112..119 : modeles }
   CM_RECMENU = 120; CM_REC0 = 121;     { 121..128 : fichiers recents ; 129 : (aucun) }
   CM_RECNONE = 129;
+  { demande 371 : explorateur de dossier et Telecharger un projet }
+  CM_OPENDIR = 131; CM_DIRCLOSE = 132; CM_GITDL = 133;
+  CM_PRECMENU = 134; CM_PREC0 = 135;   { 135..138 : dossiers recents ; 139 : (aucun) }
+  CM_PRECNONE = 139; CM_TREEREF = 140; CM_TREEOPEN = 141;
   CM_UNDO = 201; CM_REDO = 202; CM_CUT = 203; CM_COPY = 204; CM_PASTE = 205; CM_CLEAR = 206;
   CM_SELALL = 207; CM_FIND = 208; CM_FINDNEXT = 209; CM_REPLACE = 210; CM_GOTO = 211;
   CM_COMMENT = 212; CM_UNCOMMENT = 213; CM_INDENT = 214; CM_UNINDENT = 215; CM_MATCH = 216;
@@ -267,6 +318,7 @@ Const
   { dialogues }
   DM_SAVEAS = 1; DM_GOTO = 3; DM_PARAMS = 4; DM_OPEN = 5; DM_POPEN = 6; DM_PNEW = 7;
   DM_WINLIST = 8; DM_PFILES = 9; DM_SYMS = 11; DM_EXAMPLES = 12; DM_DECLS = 13;
+  DM_DIR = 14;                         { Ouvrir un dossier (explorateur) }
   ID_DOK = 1; ID_DCANCEL = 2; ID_DEF = 20; ID_DLIST = 21;
 
   { --- limites et dimensions --- }
@@ -277,6 +329,10 @@ Const
   MAXMF = 32;                          { fichiers cites par les messages }
   MAXPF = 32;                          { fichiers d'un projet ou d'une compilation }
   MAXREC = 8;                          { fichiers recents }
+  MAXPREC = 4;                         { dossiers recents (explorateur) }
+  MAXTR = 400;                         { lignes de l'arbre de l'explorateur }
+  MAXOPEN = 32;                        { dossiers deplies de l'explorateur }
+  MAXGP = 16;                          { projets de la boite Telecharger des projets }
   UNDOSZ = 131072;                     { journal Annuler d'une fenetre }
   REDOSZ = 65536;                      { journal Retablir d'une fenetre }
   CHW = 8; CHH = 16;                   { cellule de la police du systeme }
@@ -287,7 +343,7 @@ Const
   TBH = 28;                            { barre d'outils }
   GUTC = 6;                            { colonnes des numeros de ligne }
   TABSZ = 4;                           { tabulation : espaces }
-  WK_EDIT = 1; WK_MSG = 2;
+  WK_EDIT = 1; WK_MSG = 2; WK_TREE = 3;
   DG_NONE = 0; DG_MOVE = 1; DG_SIZE = 2; DG_VTHUMB = 3; DG_HTHUMB = 4; DG_SEL = 5;
 
   { etat du lexeur au debut d'une ligne : hors de toute construction, dans
@@ -341,7 +397,7 @@ Type
   PByte = ^Byte;
   TWin = Record
     Used : Boolean;
-    Kind : LongInt;                    { WK_EDIT ou WK_MSG }
+    Kind : LongInt;                    { WK_EDIT, WK_MSG ou WK_TREE (explorateur) }
     X, Y, W, H : LongInt;              { position dans la zone de travail (haut gauche) }
     Max : Boolean;
     FileName : String;                 { '' : sans nom }
@@ -376,6 +432,27 @@ Var
   ZOrd : Array[0..MAXWIN - 1] Of LongInt;  { ordre d'empilement : ZOrd[NZ-1] = active }
   NZ : LongInt;
   MsgWin : LongInt;                    { fenetre Messages (-1) }
+  TreeWin : LongInt;                   { fenetre Explorateur (-1) }
+  { explorateur (demande 371) : dossier ouvert (avec \ final, '' : aucun)
+    et son arbre ; TrSel : ligne choisie }
+  ExpDir : String;
+  TrName : Array[0..MAXTR - 1] Of String[60];
+  TrPath : Array[0..MAXTR - 1] Of String;
+  TrLevel : Array[0..MAXTR - 1] Of LongInt;
+  TrDir, TrOpen : Array[0..MAXTR - 1] Of Boolean;
+  TrN, TrSel : LongInt;
+  OpenDirs : Array[0..MAXOPEN - 1] Of String;
+  OpenN : LongInt;
+  PRecent : Array[1..MAXPREC] Of String;   { dossiers recents }
+  { Telecharger un projet (demande 371) : depots Git, gardes dans
+    CPPDEV.INI ; GpSeen : GitProjets= lu (ou liste modifiee) : sinon le
+    projet predefini }
+  GpN : LongInt;
+  GpName : Array[1..MAXGP] Of String[60];
+  GpUrl, GpDir : Array[1..MAXGP] Of String;
+  GpSeen : Boolean;
+  IniTest : Boolean;                   { /TEST : IniSave ecrit le fichier d'essai }
+  IniDir0 : String;                    { repertoire de travail au lancement (CPPDEV.INI de repli) }
   MsgText : Array[0..MAXMSG - 1] Of String;
   MsgLine, MsgCol, MsgFile : Array[0..MAXMSG - 1] Of LongInt;
   MsgKind : Array[0..MAXMSG - 1] Of Byte;
@@ -1761,6 +1838,30 @@ Begin
   AreaH := WorkH - WorkTop;
 End;
 
+{ explorateur (demande 371) : la fenetre Explorateur, rangee contre le
+  bord gauche de la zone de travail, laisse les autres fenetres a sa
+  droite ; EdLeft : abscisse de la zone des sources (0 sans explorateur
+  range a gauche) }
+Function EdLeft : LongInt;
+Begin
+  EdLeft := 0;
+  If (TreeWin >= 0) And Wins[TreeWin].Used And Not Wins[TreeWin].Max And (Wins[TreeWin].X = 0) And
+     (Wins[TreeWin].W < CW - 160) Then EdLeft := Wins[TreeWin].W;
+End;
+
+{ largeur de la fenetre Explorateur rangee a gauche }
+Function TreeWidth : LongInt;
+Begin
+  TreeWidth := MaxI(150, MinI(216, CW Div 3));
+End;
+
+{ repertoire courant entre deux lancements : le dossier de l'explorateur,
+  sinon le repertoire de travail }
+Function HomeDir : String;
+Begin
+  If ExpDir <> '' Then HomeDir := ExpDir Else HomeDir := WorkDir;
+End;
+
 { rectangle plein (X1, Y1) - (X2, Y2) exclus }
 Procedure FillR(Hps, X1, Y1, X2, Y2, C : LongInt);
 Var Rc : Array[0..3] Of LongInt;
@@ -1907,7 +2008,9 @@ End;
 
 Function ContentLines(W : LongInt) : LongInt;
 Begin
-  If Wins[W].Kind = WK_MSG Then ContentLines := MsgCount Else ContentLines := Wins[W].NLines;
+  If Wins[W].Kind = WK_MSG Then ContentLines := MsgCount
+  Else If Wins[W].Kind = WK_TREE Then ContentLines := TrN
+  Else ContentLines := Wins[W].NLines;
 End;
 
 Function TargetName(T : LongInt) : String;
@@ -1959,6 +2062,11 @@ Begin
   Begin
     T := 'Messages';
     If MsgCounts(E, Wn) > 0 Then T := T + ' - ' + IStr(E) + ' erreur(s), ' + IStr(Wn) + ' avertissement(s)';
+  End
+  Else If Wins[W].Kind = WK_TREE Then
+  Begin
+    T := 'Explorateur';
+    If TrN > 0 Then T := T + ' - ' + TrName[0];
   End
   Else If Wins[W].Caption <> '' Then T := Wins[W].Caption
   Else If Wins[W].FileName = '' Then T := 'SANSNOM' + IStr(Wins[W].Untitled) + '.CPP'
@@ -2219,12 +2327,71 @@ Begin
   End;
 End;
 
+Procedure DrawIcon(Hps, I, X, Y : LongInt); Forward;
+
+{ icone d'une ligne de l'explorateur : dossier ferme / ouvert, source
+  C ou C++ (ou projet .CPJ), autre fichier }
+Function TreeIcon(I : LongInt) : LongInt;
+Var E, N : String;
+Begin
+  If TrDir[I] Then
+  Begin
+    If TrOpen[I] Then TreeIcon := 16 Else TreeIcon := 15;
+    Exit;
+  End;
+  N := UpStr(TrName[I]);
+  E := UpStr(ExtOf(N));
+  If (E = '.CPP') Or (E = '.CC') Or (E = '.CXX') Or (E = '.C') Or (E = '.H') Or (E = '.HPP') Or (E = '.HXX') Or
+     (E = '.HH') Or (E = '.INL') Or (E = '.CPJ') Then TreeIcon := 18
+  Else TreeIcon := 17;
+End;
+
+{ une ligne de l'explorateur : retrait, icone, + / - d'un dossier, nom }
+Procedure PaintTreeRow(Hps, I, X1, Y, X2, Fg, Bg : LongInt);
+Var X : LongInt; S : String;
+Begin
+  FillR(Hps, X1, Y, X2, Y + CHH, CLR_WHITE);
+  If I >= TrN Then Exit;
+  X := X1 + 2 + TrLevel[I] * 12 - Wins[TreeWin].LeftC * CHW;
+  If (X >= X1) And (X + 16 <= X2) Then DrawIcon(Hps, TreeIcon(I), X, Y);
+  X := X + 19;
+  S := TrName[I];
+  If TrDir[I] And (TrLevel[I] > 0) Then
+  Begin
+    If TrOpen[I] Then S := '- ' + S Else S := '+ ' + S;
+  End;
+  If Bg <> CLR_WHITE Then FillR(Hps, MaxI(X1, X - 2), Y, MinI(X2, X + Length(S) * CHW + 2), Y + CHH, Bg);
+  If X >= X1 Then TextAt(Hps, X, Y, X2, S, Fg, Bg)
+  Else If X + Length(S) * CHW > X1 Then
+    TextAt(Hps, X1, Y, X2, Copy(S, (X1 - X + CHW - 1) Div CHW + 1, 255), Fg, Bg);
+End;
+
 Procedure PaintText(Hps, W : LongInt; Active : Boolean);
 Var X1, Y1, X2, Y2, R, K, I, Fg, Bg : LongInt; S : String;
 Begin
   TextArea(W, X1, Y1, X2, Y2);
   If (X2 <= X1) Or (Y2 <= Y1) Then Exit;
   R := (Y2 - Y1 + CHH - 1) Div CHH;
+  If Wins[W].Kind = WK_TREE Then
+  Begin
+    For K := 0 To R - 1 Do
+    Begin
+      I := Wins[W].TopL + K;
+      Fg := CLR_BLACK; Bg := CLR_WHITE;
+      If (I < TrN) And (I = TrSel) Then
+      Begin
+        If Active Then Begin Fg := CLR_WHITE; Bg := CLR_DARKBLUE; End
+        Else Bg := CLR_PALEGRAY;
+      End;
+      If Y1 + (K + 1) * CHH > Y2 Then
+      Begin
+        FillR(Hps, X1, Y1 + K * CHH, X2, Y2, CLR_WHITE);
+        Break;
+      End;
+      PaintTreeRow(Hps, I, X1, Y1 + K * CHH, X2, Fg, Bg);
+    End;
+    Exit;
+  End;
   If Wins[W].Kind = WK_MSG Then
   Begin
     For K := 0 To R - 1 Do
@@ -2372,7 +2539,7 @@ End;
 { ==================================================================== }
 
 Const
-  NICON = 15;
+  NICON = 19;
   { boutons : commande (0 : separateur) et icone }
   NTB = 18;
   TbCmd : Array[0..NTB - 1] Of LongInt = (CM_NEW, CM_OPEN, CM_SAVE, 0, CM_CUT, CM_COPY, CM_PASTE, 0,
@@ -2459,7 +2626,25 @@ Const
     '................', '.kkkkk..........', '.kccck.kkkkkkk..', '.kkkkk..........',
     '...k............', '...k.kkk........', '...kkkbk.kkkkk..', '...k.kkk........',
     '...k............', '...k.kkk........', '...kkkRk.kkkkkkk', '...k.kkk........',
-    '...k............', '...k.kkk........', '...kkkRk.kkkk...', '.....kkk........');
+    '...k............', '...k.kkk........', '...kkkRk.kkkk...', '.....kkk........',
+    { 15 dossier ferme, 16 dossier ouvert, 17 fichier, 18 source C++ :
+      lignes de l'explorateur (demande 371), sur fond blanc }
+    'wwwwwwwwwwwwwwww', 'wwwwwwwwwwwwwwww', 'wwkkkkwwwwwwwwww', 'wkyyyykwwwwwwwww',
+    'kyyyyyykkkkkkkww', 'kyyyyyyyyyyyyykw', 'kyyyyyyyyyyyyykw', 'kyyyyyyyyyyyyykw',
+    'kyyyyyyyyyyyyykw', 'kyyyyyyyyyyyyykw', 'kyyyyyyyyyyyyykw', 'kYYYYYYYYYYYYYkw',
+    'kkkkkkkkkkkkkkkw', 'wwwwwwwwwwwwwwww', 'wwwwwwwwwwwwwwww', 'wwwwwwwwwwwwwwww',
+    'wwwwwwwwwwwwwwww', 'wwwwwwwwwwwwwwww', 'wwkkkkwwwwwwwwww', 'wkyyyykwwwwwwwww',
+    'kyyyyyykkkkkkwww', 'kyyyyyyyyyyyykww', 'kyykkkkkkkkkkkkk', 'kyykYYYYYYYYYYYk',
+    'kykYYYYYYYYYYYkw', 'kykYYYYYYYYYYYkw', 'kkYYYYYYYYYYYkww', 'kkYYYYYYYYYYYkww',
+    'kkkkkkkkkkkkkwww', 'wwwwwwwwwwwwwwww', 'wwwwwwwwwwwwwwww', 'wwwwwwwwwwwwwwww',
+    'wwwwwwwwwwwwwwww', 'wwwgggggggggwwww', 'wwwgwwwwwwwggwww', 'wwwgwwwwwwwgwgww',
+    'wwwgwwwwwwwggggw', 'wwwgwkkkkkwwwwgw', 'wwwgwwwwwwwwwwgw', 'wwwgwkkkkkkkwwgw',
+    'wwwgwwwwwwwwwwgw', 'wwwgwkkkkkkwwwgw', 'wwwgwwwwwwwwwwgw', 'wwwgwkkkkkkkwwgw',
+    'wwwgwwwwwwwwwwgw', 'wwwgwwwwwwwwwwgw', 'wwwggggggggggggw', 'wwwwwwwwwwwwwwww',
+    'wwwwwwwwwwwwwwww', 'wwwgggggggggwwww', 'wwwgwwwwwwwggwww', 'wwwgwwwwwwwgwgww',
+    'wwwgwwwwwwwggggw', 'wwwgwwwwwwwwwwgw', 'wwwgwwwwwwwwwwgw', 'wwwgwbbwwwwwwwgw',
+    'wwwgbwwwbwwwbwgw', 'wwwgbwwbbbwbbbgw', 'wwwgbwwwbwwwbwgw', 'wwwgwbbwwwwwwwgw',
+    'wwwgwwwwwwwwwwgw', 'wwwgwwwwwwwwwwgw', 'wwwggggggggggggw', 'wwwwwwwwwwwwwwww');
   TbBtnW = 24; TbBtnH = 22; TbSepW = 8;
 
 Var
@@ -2510,6 +2695,7 @@ Begin
 End;
 
 Var CompBusy : Boolean;                { compilation en cours (voir CompileStart) }
+    GitBusy : Boolean;                 { GIT.EXE en cours (Telecharger un projet, demande 371) }
 
 { position du bouton K de la barre d'outils (X), -1 pour un separateur }
 Function TbX(K : LongInt) : LongInt;
@@ -2621,8 +2807,9 @@ Begin
   { message ou rappel des touches }
   If StatusMsg <> '' Then S := StatusMsg
   Else If CompBusy Then S := Acc('Compilation en cours (^Echap : arr^xter)...')
+  Else If GitBusy Then S := Acc('T^el^echargement en cours (GIT.EXE)...')
   Else S := Acc('F9 Compiler  Ctrl+F9 Ex^ecuter  F8 Erreur suivante  F1 Aide');
-  If (StatusMsg = '') And Not CompBusy And ((X - 14) Div CHW < Length(S)) Then
+  If (StatusMsg = '') And Not CompBusy And Not GitBusy And ((X - 14) Div CHW < Length(S)) Then
     S := Acc('F9 Compiler  Ctrl+F9 Ex^ecuter  F1 Aide');
   Bevel(Hps, 4, Y + 3, X - 4, CH - 2, False);
   TextAt(Hps, 8, Y + 4, X - 6, S, CLR_BLACK, CLR_PALEGRAY);
@@ -2715,7 +2902,8 @@ Begin
     Else If Wins[W].FileName <> '' Then T := T + ' - ' + NameOf(Wins[W].FileName)
     Else T := T + ' - SANSNOM' + IStr(Wins[W].Untitled) + '.CPP';
   End;
-  If ProjName <> '' Then T := T + ' [' + NameOf(ProjName) + ']';
+  If ProjName <> '' Then T := T + ' [' + NameOf(ProjName) + ']'
+  Else If (ExpDir <> '') And (TrN > 0) Then T := T + ' [' + TrName[0] + ']';
   If T <> ShownTitle Then
   Begin
     ShownTitle := T;
@@ -2763,24 +2951,26 @@ End;
 
 { position par defaut d'une nouvelle fenetre (en cascade) }
 Procedure PlaceNew(W : LongInt);
-Var N, K, J : LongInt;
+Var N, K, J, L : LongInt;
 Begin
   { la place de la cascade qui suit celle de la fenetre de source la plus
-    haute (un document vide remplace ne decale pas la cascade) }
+    haute (un document vide remplace ne decale pas la cascade) ; a droite
+    de l'explorateur (EdLeft) }
+  L := EdLeft;
   N := NZ Mod 6;
   For K := NZ - 1 DownTo 0 Do
   Begin
     J := ZOrd[K];
     If (J <> W) And Wins[J].Used And (Wins[J].Kind = WK_EDIT) Then
     Begin
-      If (Wins[J].X >= 6) And ((Wins[J].X - 6) Mod 22 = 0) And ((Wins[J].X - 6) Div 22 < 6) Then
-        N := ((Wins[J].X - 6) Div 22 + 1) Mod 6;
+      If (Wins[J].X >= L + 6) And ((Wins[J].X - L - 6) Mod 22 = 0) And ((Wins[J].X - L - 6) Div 22 < 6) Then
+        N := ((Wins[J].X - L - 6) Div 22 + 1) Mod 6;
       Break;
     End;
   End;
-  Wins[W].X := 6 + N * 22;
+  Wins[W].X := L + 6 + N * 22;
   Wins[W].Y := 4 + N * 22;
-  Wins[W].W := MaxI(220, CW - 40 - N * 22);
+  Wins[W].W := MaxI(220, CW - L - 40 - N * 22);
   Wins[W].H := MaxI(140, AreaH - 30 - N * 22);
   { la fenetre Messages ouverte en bas : les sources au-dessus }
   If (MsgWin >= 0) And Wins[MsgWin].Used And Not Wins[MsgWin].Max Then
@@ -3087,8 +3277,27 @@ Begin
 End;
 
 Procedure CloseWinNow(W : LongInt);
+Var L, K : LongInt;
 Begin
   If W = MsgWin Then MsgWin := -1;
+  { la fenetre Explorateur fermee : le dossier aussi ; les fenetres
+    rangees contre elle reprennent la place }
+  If W = TreeWin Then
+  Begin
+    L := EdLeft;
+    TreeWin := -1;
+    ExpDir := '';
+    TrN := 0; TrSel := 0; OpenN := 0;
+    StatusMsg := Acc('Dossier ferm^e.');
+    If L > 0 Then
+      For K := 0 To MAXWIN - 1 Do
+        If Wins[K].Used And (K <> W) And Not Wins[K].Max And (Wins[K].X >= L) Then
+        Begin
+          { la place de l'explorateur est rendue }
+          Wins[K].X := Wins[K].X - L;
+          Wins[K].W := Wins[K].W + L;
+        End;
+  End;
   If Wins[W].Kind = WK_EDIT Then DocFree(W);
   Wins[W].Used := False;
   ZRemove(W);
@@ -3136,16 +3345,26 @@ Begin
 End;
 
 Procedure Tile;
-Var K, N, C, R, I, Wd, Ht, W, AH : LongInt;
+Var K, N, C, R, I, Wd, Ht, W, AH, L : LongInt;
 Begin
   If NZ = 0 Then Exit;
-  { Messages en bas sur toute la largeur, les sources en grille au-dessus }
+  { l'explorateur a gauche sur toute la hauteur ; Messages en bas sur le
+    reste de la largeur, les sources en grille au-dessus }
   AH := AreaH;
+  { l'explorateur reste range a gauche, sur toute la hauteur }
+  L := 0;
+  If (TreeWin >= 0) And Wins[TreeWin].Used Then
+  Begin
+    Wins[TreeWin].Max := False;
+    Wins[TreeWin].X := 0; Wins[TreeWin].Y := 0;
+    Wins[TreeWin].W := TreeWidth; Wins[TreeWin].H := AreaH;
+    L := EdLeft;
+  End;
   If (MsgWin >= 0) And Wins[MsgWin].Used Then
   Begin
     Wins[MsgWin].Max := False;
     Wins[MsgWin].H := MaxI(80, AreaH Div 4);
-    Wins[MsgWin].X := 0; Wins[MsgWin].W := CW;
+    Wins[MsgWin].X := L; Wins[MsgWin].W := CW - L;
     Wins[MsgWin].Y := AreaH - Wins[MsgWin].H;
     AH := Wins[MsgWin].Y;
   End;
@@ -3160,7 +3379,7 @@ Begin
   C := 1;
   While C * C < N Do Inc(C);
   R := (N + C - 1) Div C;
-  Wd := CW Div C; Ht := AH Div R;
+  Wd := (CW - L) Div C; Ht := AH Div R;
   I := 0;
   For K := 0 To NZ - 1 Do
   Begin
@@ -3168,13 +3387,13 @@ Begin
     If Wins[W].Kind = WK_EDIT Then
     Begin
       Wins[W].Max := False;
-      Wins[W].X := (I Mod C) * Wd; Wins[W].Y := (I Div C) * Ht;
+      Wins[W].X := L + (I Mod C) * Wd; Wins[W].Y := (I Div C) * Ht;
       Wins[W].W := Wd; Wins[W].H := Ht;
       { derniere rangee incomplete : les fenetres s'elargissent }
       If (I Div C = R - 1) And (N Mod C <> 0) Then
       Begin
-        Wins[W].W := CW Div (N Mod C);
-        Wins[W].X := (I Mod C) * Wins[W].W;
+        Wins[W].W := (CW - L) Div (N Mod C);
+        Wins[W].X := L + (I Mod C) * Wins[W].W;
       End;
       Inc(I);
     End;
@@ -3183,15 +3402,27 @@ Begin
 End;
 
 Procedure Cascade;
-Var K, W : LongInt;
+Var K, W, L, N, I : LongInt;
 Begin
+  { l'explorateur reste range a gauche ; les autres en cascade a sa droite }
+  L := 0; N := NZ; I := 0;
+  If (TreeWin >= 0) And Wins[TreeWin].Used Then
+  Begin
+    Wins[TreeWin].Max := False;
+    Wins[TreeWin].X := 0; Wins[TreeWin].Y := 0;
+    Wins[TreeWin].W := TreeWidth; Wins[TreeWin].H := AreaH;
+    L := EdLeft;
+    Dec(N);
+  End;
   For K := 0 To NZ - 1 Do
   Begin
     W := ZOrd[K];
+    If W = TreeWin Then Continue;
     Wins[W].Max := False;
-    Wins[W].X := K * 22; Wins[W].Y := K * 22;
-    Wins[W].W := MaxI(200, CW - (NZ - 1) * 22);
-    Wins[W].H := MaxI(120, AreaH - (NZ - 1) * 22);
+    Wins[W].X := L + I * 22; Wins[W].Y := I * 22;
+    Wins[W].W := MaxI(200, CW - L - (N - 1) * 22);
+    Wins[W].H := MaxI(120, AreaH - (N - 1) * 22);
+    Inc(I);
   End;
   Redraw;
 End;
@@ -4205,7 +4436,7 @@ Begin
     W := NewWin(WK_MSG);
     If W < 0 Then Exit;
     MsgWin := W;
-    Wins[W].X := 0; Wins[W].W := CW;
+    Wins[W].X := EdLeft; Wins[W].W := CW - EdLeft;
     Wins[W].H := MaxI(100, AreaH Div 3);
     Wins[W].Y := MaxI(0, AreaH - Wins[W].H);
     UpdateWinMenu;
@@ -4315,7 +4546,7 @@ End;
 Procedure IniSave;
 Var F : Text; K : LongInt; Swp : Array[0..8] Of LongInt;
 Begin
-  If TestMode Or (IniPath = '') Then Exit;
+  If (TestMode And Not IniTest) Or (IniPath = '') Then Exit;
   If (Frame <> 0) And (WinQueryWindowPos(Frame, LongInt(@Swp)) <> 0) Then
     If (Swp[0] And $400) = 0 Then
     Begin
@@ -4326,8 +4557,9 @@ Begin
   {$I-} Rewrite(F); {$I+}
   If IOResult <> 0 Then
   Begin
-    { repertoire du programme en lecture seule : repertoire de travail }
-    IniPath := WorkDir + 'CPPDEV.INI';
+    { repertoire du programme en lecture seule : repertoire de travail du
+      lancement (pas le dossier de l'explorateur) }
+    If IniDir0 <> '' Then IniPath := IniDir0 + 'CPPDEV.INI' Else IniPath := WorkDir + 'CPPDEV.INI';
     Assign(F, IniPath);
     {$I-} Rewrite(F); {$I+}
     If IOResult <> 0 Then Exit;
@@ -4352,14 +4584,52 @@ Begin
   WriteLn(F, 'Dossier=', DlgDir);
   For K := 1 To MAXREC Do
     If Recent[K] <> '' Then WriteLn(F, 'Recent', K, '=', Recent[K]);
+  { demande 371 : dossiers recents de l'explorateur, projets a telecharger }
+  For K := 1 To MAXPREC Do
+    If PRecent[K] <> '' Then WriteLn(F, 'DossierRecent', K, '=', PRecent[K]);
+  If GpSeen Then
+  Begin
+    WriteLn(F, 'GitProjets=', GpN);
+    For K := 1 To GpN Do
+    Begin
+      WriteLn(F, 'Git', K, 'Nom=', GpName[K]);
+      WriteLn(F, 'Git', K, 'Adresse=', GpUrl[K]);
+      WriteLn(F, 'Git', K, 'Dossier=', GpDir[K]);
+    End;
+  End;
   Close(F);
 End;
 
-Procedure IniLoad;
+{ GitnNom=, GitnAdresse=, GitnDossier= (n de 1 a MAXGP) ; Faux : autre clef }
+Function GpIniKey(Key, V : String) : Boolean;
+Var K, N : LongInt; T : String;
+Begin
+  GpIniKey := False;
+  If (Copy(Key, 1, 3) <> 'GIT') Or (Length(Key) < 5) Then Exit;
+  K := 4; N := 0;
+  While (K <= Length(Key)) And (Key[K] >= '0') And (Key[K] <= '9') And (N <= MAXGP) Do
+  Begin
+    N := N * 10 + Ord(Key[K]) - 48;
+    Inc(K);
+  End;
+  If (K = 4) Or (N < 1) Or (N > MAXGP) Then Exit;
+  T := Copy(Key, K, 255);
+  If T = 'NOM' Then GpName[N] := Copy(V, 1, 60)
+  Else If T = 'ADRESSE' Then GpUrl[N] := V
+  Else If T = 'DOSSIER' Then GpDir[N] := V
+  Else Exit;
+  GpIniKey := True;
+End;
+
+{ lire les reglages du fichier IniPath }
+Procedure IniRead;
 Var F : Text; S, Key, V : String; P, N, E, K : LongInt; A : Array[0..3] Of LongInt;
 Begin
-  IniPath := ExeDir + 'CPPDEV.INI';
-  If Not FileExists(IniPath) And FileExists(WorkDir + 'CPPDEV.INI') Then IniPath := WorkDir + 'CPPDEV.INI';
+  For K := 1 To MAXGP Do
+  Begin
+    GpName[K] := ''; GpUrl[K] := ''; GpDir[K] := '';
+  End;
+  GpN := 0; GpSeen := False;
   Assign(F, IniPath);
   {$I-} Reset(F); {$I+}
   If IOResult <> 0 Then Exit;
@@ -4420,9 +4690,27 @@ Begin
     Begin
       K := Ord(Key[7]) - 48;
       If (K >= 1) And (K <= MAXREC) Then Recent[K] := UpStr(V);
-    End;
+    End
+    Else If (Copy(Key, 1, 13) = 'DOSSIERRECENT') And (Length(Key) = 14) Then
+    Begin
+      K := Ord(Key[14]) - 48;
+      If (K >= 1) And (K <= MAXPREC) Then PRecent[K] := UpStr(V);
+    End
+    Else If Key = 'GITPROJETS' Then
+    Begin
+      GpSeen := True;
+      If (N >= 0) And (N <= MAXGP) Then GpN := N Else GpN := MAXGP;
+    End
+    Else If GpIniKey(Key, V) Then ;
   End;
   Close(F);
+End;
+
+Procedure IniLoad;
+Begin
+  IniPath := ExeDir + 'CPPDEV.INI';
+  If Not FileExists(IniPath) And FileExists(WorkDir + 'CPPDEV.INI') Then IniPath := WorkDir + 'CPPDEV.INI';
+  IniRead;
 End;
 
 { ==================================================================== }
@@ -4464,6 +4752,445 @@ End;
 Function IsCppFile(N : String) : Boolean;
 Begin
   IsCppFile := IsCppSrc(N) Or IsCppHdr(N);
+End;
+
+{ ==================================================================== }
+{ Page 850, UTF-8 et dossiers (demande 371 : sortie de GIT.EXE)          }
+{ ==================================================================== }
+{ point de code Unicode des octets 128..255 de la page 850 }
+Const
+  Cp850Uni : Array[0..127] Of Word = (
+    $00C7, $00FC, $00E9, $00E2, $00E4, $00E0, $00E5, $00E7, $00EA, $00EB, $00E8, $00EF,
+    $00EE, $00EC, $00C4, $00C5, $00C9, $00E6, $00C6, $00F4, $00F6, $00F2, $00FB, $00F9,
+    $00FF, $00D6, $00DC, $00F8, $00A3, $00D8, $00D7, $0192, $00E1, $00ED, $00F3, $00FA,
+    $00F1, $00D1, $00AA, $00BA, $00BF, $00AE, $00AC, $00BD, $00BC, $00A1, $00AB, $00BB,
+    $2591, $2592, $2593, $2502, $2524, $00C1, $00C2, $00C0, $00A9, $2563, $2551, $2557,
+    $255D, $00A2, $00A5, $2510, $2514, $2534, $252C, $251C, $2500, $253C, $00E3, $00C3,
+    $255A, $2554, $2569, $2566, $2560, $2550, $256C, $00A4, $00F0, $00D0, $00CA, $00CB,
+    $00C8, $0131, $00CD, $00CE, $00CF, $2518, $250C, $2588, $2584, $00A6, $00CC, $2580,
+    $00D3, $00DF, $00D4, $00D2, $00F5, $00D5, $00B5, $00FE, $00DE, $00DA, $00DB, $00D9,
+    $00FD, $00DD, $00AF, $00B4, $00AD, $00B1, $2017, $00BE, $00B6, $00A7, $00F7, $00B8,
+    $00B0, $00A8, $00B7, $00B9, $00B3, $00B2, $25A0, $00A0
+  );
+
+{ octet de la page 850 d'un point de code ('?' s'il n'y est pas ;
+  guillemets et tirets typographiques rapproches) }
+Function UniTo850(U : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  If U < 128 Then
+  Begin
+    UniTo850 := U;
+    Exit;
+  End;
+  For K := 0 To 127 Do
+    If Cp850Uni[K] = U Then
+    Begin
+      UniTo850 := K + 128;
+      Exit;
+    End;
+  Case U Of
+    $2018, $2019 : UniTo850 := 39;
+    $201C, $201D : UniTo850 := 34;
+    $2013, $2014 : UniTo850 := 45;
+    $2026 : UniTo850 := 46;
+    $20AC : UniTo850 := $D5;
+  Else UniTo850 := 63;
+  End;
+End;
+
+{ ligne UTF-8 -> page 850 (un octet qui n'est pas de l'UTF-8 valide est
+  garde tel quel) }
+Function Utf8To850(Const S : String) : String;
+Var K, N, C, U : LongInt; R : String;
+Begin
+  R := '';
+  N := Length(S);
+  K := 1;
+  While K <= N Do
+  Begin
+    C := Ord(S[K]);
+    If (C >= $C2) And (C <= $DF) And (K < N) And ((Ord(S[K + 1]) And $C0) = $80) Then
+    Begin
+      U := ((C And $1F) Shl 6) Or (Ord(S[K + 1]) And $3F);
+      R := R + Chr(UniTo850(U));
+      K := K + 2;
+    End
+    Else If (C >= $E0) And (C <= $EF) And (K + 1 < N) And ((Ord(S[K + 1]) And $C0) = $80) And
+            ((Ord(S[K + 2]) And $C0) = $80) Then
+    Begin
+      U := ((C And $0F) Shl 12) Or ((Ord(S[K + 1]) And $3F) Shl 6) Or (Ord(S[K + 2]) And $3F);
+      If U <> $FEFF Then R := R + Chr(UniTo850(U));
+      K := K + 3;
+    End
+    Else If (C >= $F0) And (C <= $F4) And (K + 2 < N) And ((Ord(S[K + 1]) And $C0) = $80) Then
+    Begin
+      R := R + '?';
+      K := K + 4;
+    End
+    Else
+    Begin
+      R := R + S[K];
+      Inc(K);
+    End;
+  End;
+  Utf8To850 := R;
+End;
+
+{ ligne de la sortie de GIT.EXE -> page 850 : de l'UTF-8 (contenu du
+  depot), mais les messages en francais de Zero Git ont leurs accents en
+  ISO 8859-1 (#233 e accent aigu, #224 a accent grave...) : un octet de
+  $C0 a $FF qui ne commence pas une suite UTF-8 valide est lu comme un
+  caractere ISO 8859-1 }
+Function GitTo850(Const S : String) : String;
+Var K, N, C : LongInt; R : String;
+Begin
+  R := '';
+  N := Length(S);
+  K := 1;
+  While K <= N Do
+  Begin
+    C := Ord(S[K]);
+    If (C >= $C2) And (C <= $DF) And (K < N) And ((Ord(S[K + 1]) And $C0) = $80) Then
+    Begin
+      R := R + Utf8To850(Copy(S, K, 2));
+      K := K + 2;
+    End
+    Else If (C >= $E0) And (C <= $EF) And (K + 1 < N) And ((Ord(S[K + 1]) And $C0) = $80) And
+            ((Ord(S[K + 2]) And $C0) = $80) Then
+    Begin
+      R := R + Utf8To850(Copy(S, K, 3));
+      K := K + 3;
+    End
+    Else
+    Begin
+      If C >= $C0 Then R := R + Chr(UniTo850(C)) Else R := R + S[K];
+      Inc(K);
+    End;
+  End;
+  GitTo850 := R;
+End;
+
+{ creer les dossiers du chemin D (X:\A\B\...) qui manquent }
+Procedure MakeDirs(D : String);
+Var K : LongInt;
+Begin
+  If (D <> '') And (D[Length(D)] <> '\') Then D := D + '\';
+  For K := 4 To Length(D) Do
+    If D[K] = '\' Then
+    Begin
+      {$I-} MkDir(Copy(D, 1, K - 1)); {$I+}
+      If IOResult <> 0 Then ;
+    End;
+End;
+
+{ ==================================================================== }
+{ Explorateur de dossier (demande 371, comme Ruby Developer)             }
+{ ==================================================================== }
+{ Fichier, Ouvrir un dossier : l'arbre du dossier (ExpDir) est dans la
+  fenetre Explorateur (WK_TREE), rangee a gauche de la zone de travail.
+  TrName / TrPath / TrLevel / TrDir / TrOpen : une ligne par element,
+  dans l'ordre affiche (ligne 0 : le dossier lui-meme) ; OpenDirs : les
+  dossiers deplies (gardes quand l'arbre est relu). }
+
+Procedure GoDir(D : String); Forward;
+Function NoSlash(T : String) : String; Forward;
+
+Function DirIsOpen(P : String) : Boolean;
+Var K : LongInt;
+Begin
+  DirIsOpen := False;
+  P := UpStr(P);
+  For K := 0 To OpenN - 1 Do
+    If UpStr(OpenDirs[K]) = P Then
+    Begin
+      DirIsOpen := True;
+      Exit;
+    End;
+End;
+
+Procedure SetDirOpen(P : String; On : Boolean);
+Var K : LongInt;
+Begin
+  For K := 0 To OpenN - 1 Do
+    If UpStr(OpenDirs[K]) = UpStr(P) Then
+    Begin
+      If Not On Then
+      Begin
+        OpenDirs[K] := OpenDirs[OpenN - 1];
+        Dec(OpenN);
+      End;
+      Exit;
+    End;
+  If On And (OpenN < MAXOPEN) Then
+  Begin
+    OpenDirs[OpenN] := P;
+    Inc(OpenN);
+  End;
+End;
+
+{ contenu du dossier D (avec \ final) au niveau Lv : dossiers d'abord,
+  puis fichiers, par ordre alphabetique (sans .git ; les noms de plus de
+  80 caracteres sont laisses de cote) }
+Procedure TreeScan(D : String; Lv : LongInt);
+Var SR : SearchRec; Nm : Array[0..149] Of String[80]; Dr : Array[0..149] Of Boolean;
+  N, K, J : LongInt; T : String[80]; B : Boolean;
+Begin
+  If Lv > 8 Then Exit;
+  N := 0;
+  FindFirst(D + '*.*', AnyFile, SR);
+  While (DosError = 0) And (N < 150) Do
+  Begin
+    If (SR.Name <> '.') And (SR.Name <> '..') And ((SR.Attr And VolumeID) = 0) And (Length(SR.Name) <= 80) Then
+      If Not (((SR.Attr And Directory) <> 0) And (UpStr(SR.Name) = '.GIT')) Then
+      Begin
+        Nm[N] := SR.Name;
+        Dr[N] := (SR.Attr And Directory) <> 0;
+        Inc(N);
+      End;
+    FindNext(SR);
+  End;
+  { tri : dossiers d'abord, puis nom sans tenir compte de la casse }
+  For K := 1 To N - 1 Do
+  Begin
+    T := Nm[K]; B := Dr[K];
+    J := K - 1;
+    While (J >= 0) And ((Ord(B) > Ord(Dr[J])) Or ((B = Dr[J]) And (UpStr(Nm[J]) > UpStr(T)))) Do
+    Begin
+      Nm[J + 1] := Nm[J]; Dr[J + 1] := Dr[J];
+      Dec(J);
+    End;
+    Nm[J + 1] := T; Dr[J + 1] := B;
+  End;
+  For K := 0 To N - 1 Do
+  Begin
+    If TrN >= MAXTR Then Exit;
+    TrName[TrN] := Copy(Nm[K], 1, 60);
+    TrPath[TrN] := D + Nm[K];
+    TrLevel[TrN] := Lv;
+    TrDir[TrN] := Dr[K];
+    TrOpen[TrN] := Dr[K] And DirIsOpen(D + Nm[K]);
+    Inc(TrN);
+    If TrOpen[TrN - 1] Then TreeScan(D + Nm[K] + '\', Lv + 1);
+  End;
+End;
+
+{ nom du dossier D tel qu'il est ecrit sur le disque (FullPath met les
+  chemins en majuscules ; HPFS garde la casse : corail-Purple) }
+Function RealName(D : String) : String;
+Var SR : SearchRec;
+Begin
+  D := NoSlash(D);
+  RealName := NameOf(D);
+  If Length(D) <= 3 Then
+  Begin
+    RealName := D;
+    Exit;
+  End;
+  FindFirst(D, Directory, SR);
+  If (DosError = 0) And (SR.Name <> '') Then RealName := SR.Name;
+End;
+
+{ relire l'arbre (la ligne choisie reste sur le meme element) }
+Procedure TreeBuild;
+Var Sel : String; K : LongInt;
+Begin
+  Sel := '';
+  If (TrSel >= 0) And (TrSel < TrN) Then Sel := UpStr(TrPath[TrSel]);
+  TrN := 0;
+  If ExpDir = '' Then Exit;
+  TrName[0] := Copy(RealName(ExpDir), 1, 60);
+  TrPath[0] := NoSlash(ExpDir);
+  TrLevel[0] := 0; TrDir[0] := True; TrOpen[0] := True;
+  TrN := 1;
+  TreeScan(ExpDir, 1);
+  TrSel := 0;
+  If Sel <> '' Then
+    For K := 0 To TrN - 1 Do
+      If UpStr(TrPath[K]) = Sel Then TrSel := K;
+End;
+
+{ faire voir la ligne choisie de l'explorateur }
+Procedure TreeScroll;
+Begin
+  If (TreeWin < 0) Or Not Wins[TreeWin].Used Then Exit;
+  If TrSel < Wins[TreeWin].TopL Then Wins[TreeWin].TopL := TrSel;
+  If TrSel >= Wins[TreeWin].TopL + Rows(TreeWin) Then Wins[TreeWin].TopL := TrSel - Rows(TreeWin) + 1;
+  If Wins[TreeWin].TopL < 0 Then Wins[TreeWin].TopL := 0;
+End;
+
+{ ranger l'explorateur a gauche ; les fenetres qui le chevauchent passent
+  a sa droite (Messages : toute la largeur qui reste) }
+Procedure DockTree;
+Var K, L : LongInt;
+Begin
+  If (TreeWin < 0) Or Not Wins[TreeWin].Used Then Exit;
+  Wins[TreeWin].Max := False;
+  Wins[TreeWin].X := 0; Wins[TreeWin].Y := 0;
+  Wins[TreeWin].W := TreeWidth; Wins[TreeWin].H := AreaH;
+  L := EdLeft;
+  If L = 0 Then Exit;
+  For K := 0 To MAXWIN - 1 Do
+    If Wins[K].Used And (K <> TreeWin) And Not Wins[K].Max And (Wins[K].X < L) Then
+    Begin
+      If K = MsgWin Then
+      Begin
+        Wins[K].X := L; Wins[K].W := CW - L;
+      End
+      Else
+      Begin
+        { decalee de la largeur de l'explorateur : la cascade (PlaceNew)
+          reste alignee }
+        Wins[K].X := Wins[K].X + L;
+        Wins[K].W := MaxI(160, Wins[K].W - L);
+        If Wins[K].X + Wins[K].W > CW Then Wins[K].W := MaxI(160, CW - Wins[K].X);
+      End;
+    End;
+End;
+
+Procedure BuildPRecentMenu; Forward;
+Procedure MenuStates; Forward;
+
+{ Fichier, Dossiers recents : le dossier D (avec \ final) en tete }
+Procedure AddPRecent(D : String);
+Var K, J : LongInt;
+Begin
+  If D = '' Then Exit;
+  J := MAXPREC;
+  For K := 1 To MAXPREC Do
+    If UpStr(PRecent[K]) = UpStr(D) Then J := K;
+  For K := J DownTo 2 Do PRecent[K] := PRecent[K - 1];
+  PRecent[1] := D;
+  BuildPRecentMenu;
+End;
+
+{ ouvrir le dossier D dans l'explorateur ; il devient le repertoire de
+  travail (repertoire courant et celui des boites Ouvrir) }
+Function ExpOpen(D : String) : Boolean;
+Var K, N : LongInt; Fresh : Boolean;
+Begin
+  ExpOpen := False;
+  D := Trim(D);
+  If D = '' Then Exit;
+  D := FullPath(D);
+  If D[Length(D)] <> '\' Then D := D + '\';
+  If (Length(D) > 3) And Not IsDir(Copy(D, 1, Length(D) - 1)) Then
+  Begin
+    ShowMsg(Acc('Dossier introuvable : ') + D, PRODUCT, MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  If UpStr(D) <> UpStr(ExpDir) Then OpenN := 0;
+  ExpDir := D;
+  DlgDir := D;
+  GoDir(D);
+  TrSel := 0;
+  TreeBuild;
+  ExpOpen := True;
+  If TestMode Then Exit;
+  Fresh := (TreeWin < 0) Or Not Wins[TreeWin].Used;
+  If Fresh Then
+  Begin
+    TreeWin := NewWin(WK_TREE);
+    If TreeWin < 0 Then Exit;
+  End;
+  Wins[TreeWin].TopL := 0; Wins[TreeWin].LeftC := 0;
+  DockTree;
+  Activate(TreeWin);
+  UpdateWinMenu;
+  AddPRecent(D);
+  N := 0;
+  For K := 0 To TrN - 1 Do
+    If Not TrDir[K] And IsCppFile(TrPath[K]) Then Inc(N);
+  StatusMsg := TrName[0] + ' : ' + IStr(N) + ' source(s) C/C++';
+  { Fichier, Fermer le dossier devient permis }
+  MenuStates;
+  Redraw;
+End;
+
+{ Fichier, Fermer le dossier (explorateur) }
+Procedure ExpClose;
+Begin
+  If (TreeWin >= 0) And Wins[TreeWin].Used Then CloseWinNow(TreeWin)
+  Else
+  Begin
+    ExpDir := '';
+    TrN := 0; TrSel := 0; OpenN := 0;
+  End;
+  GoDir(WorkDir);
+  StatusMsg := Acc('Dossier ferm^e.');
+  If Not TestMode Then MenuStates;
+  Redraw;
+End;
+
+Procedure OpenAny(N : String); Forward;
+
+{ ouvrir l'element I de l'explorateur : fichier -> editeur (un .CPJ :
+  le projet), dossier -> le deplier ou le replier }
+Procedure TreeOpenItem(I : LongInt);
+Begin
+  If (I < 0) Or (I >= TrN) Then Exit;
+  TrSel := I;
+  If TrDir[I] Then
+  Begin
+    If I = 0 Then Exit;
+    SetDirOpen(TrPath[I], Not TrOpen[I]);
+    TreeBuild;
+    TreeScroll;
+    Redraw;
+  End
+  Else OpenAny(TrPath[I]);
+End;
+
+{ touches de la fenetre Explorateur }
+Function KeyTreeWin(Fl, Vk : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  KeyTreeWin := True;
+  If (Fl And KC_VIRTUALKEY) = 0 Then
+  Begin
+    KeyTreeWin := False;
+    Exit;
+  End;
+  Case Vk Of
+    VK_UP : If TrSel > 0 Then Dec(TrSel);
+    VK_DOWN : If TrSel < TrN - 1 Then Inc(TrSel);
+    VK_HOME : TrSel := 0;
+    VK_END : TrSel := MaxI(0, TrN - 1);
+    VK_PAGEUP : TrSel := MaxI(0, TrSel - Rows(TreeWin) + 1);
+    VK_PAGEDOWN : TrSel := MaxI(0, MinI(TrN - 1, TrSel + Rows(TreeWin) - 1));
+    VK_ENTER, VK_NEWLINE :
+      Begin
+        TreeOpenItem(TrSel);
+        Exit;
+      End;
+    VK_RIGHT :
+      If (TrSel > 0) And (TrSel < TrN) And TrDir[TrSel] And Not TrOpen[TrSel] Then
+      Begin
+        TreeOpenItem(TrSel);
+        Exit;
+      End;
+    VK_LEFT :
+      If (TrSel > 0) And (TrSel < TrN) Then
+      Begin
+        If TrDir[TrSel] And TrOpen[TrSel] Then
+        Begin
+          TreeOpenItem(TrSel);
+          Exit;
+        End;
+        { sinon : le dossier parent }
+        K := TrSel - 1;
+        While (K > 0) And (TrLevel[K] >= TrLevel[TrSel]) Do Dec(K);
+        TrSel := K;
+      End;
+  Else
+    Begin
+      KeyTreeWin := False;
+      Exit;
+    End;
+  End;
+  If (TrSel >= 0) And (TrSel < TrN) Then StatusMsg := TrPath[TrSel];
+  TreeScroll;
+  Redraw;
 End;
 
 Function ProjHas(N : String) : Boolean;
@@ -4804,7 +5531,7 @@ Begin
   { EXEC_ASYNCRESULT : la fin est lue par DosWaitChild (minuterie 7) }
   R := DosExecPgm(LongInt(@FailBuf), 64, 2, LongInt(@ArgBuf), 0, LongInt(@Res), Z(Cppc));
   Dummy := SetStdHandle(-11, 0);
-  GoDir(WorkDir);
+  GoDir(HomeDir);
   If R <> 0 Then
   Begin
     Close(CompOutF);
@@ -5237,6 +5964,12 @@ Function CompileStart(Kind, Scope : LongInt) : Boolean;
 Var R : LongInt; N : String;
 Begin
   CompileStart := False;
+  If GitBusy Then
+  Begin
+    StatusMsg := Acc('T^el^echargement en cours (GIT.EXE) : attendez sa fin pour compiler.');
+    RedrawStatus;
+    Exit;
+  End;
   If CompBusy Then
   Begin
     StatusMsg := Acc('CPPC travaille d^ej^a (^Echap ou Annuler pour l''arr^xter)...');
@@ -5679,7 +6412,7 @@ Begin
   GoDir(DirOf(Exe));
   Dummy := KSes(12, S, 0);
   Rc := DosExecPgm(LongInt(@FailBuf), 64, 4, LongInt(@ArgBuf), 0, LongInt(@Res), Z(Cmd));
-  GoDir(WorkDir);
+  GoDir(HomeDir);
   If Rc <> 0 Then
   Begin
     Dummy := KSes(12, -1, 0);
@@ -6418,7 +7151,7 @@ Const
     '    return 0;',
     '}');
 
-  HLP_LINES = 321;
+  HLP_LINES = 342;
   HlpText : Array[1..HLP_LINES] Of String[90] = (
     '@AIDE',
     'C++ Developer - aide',
@@ -6504,6 +7237,27 @@ Const
     '  C:\CPP), Ctrl+O ouvrir, F2 enregistrer, Alt+F3 fermer, fichiers r^ecents',
     '  dans le menu Fichier, Alt+X quitter. Les r^eglages sont gard^es dans',
     '  CPPDEV.INI.',
+    '',
+    'Explorateur (Fichier, Ouvrir un dossier)',
+    '  L''arbre du dossier est dans la fen^xtre Explorateur, ^a gauche (sans .git ;',
+    '  dossiers d''abord). Double-clic ou Entr^ee : ouvrir le fichier, ou d^eplier',
+    '  ou replier le dossier (fl^gches droite et gauche aussi). Le dossier devient',
+    '  le r^epertoire de travail et va dans Fichier, Dossiers r^ecents. Fermer le',
+    '  dossier, ou la case de fermeture de la fen^xtre Explorateur, le referme.',
+    '',
+    'T^el^echarger un projet',
+    '  Fichier, T^el^echarger un projet ouvre la bo^ite T^el^echarger des projets :',
+    '  les d^ep^ots Git ^a t^el^echarger, avec leur adresse et leur dossier de',
+    '  destination. corail-Purple (gwbasic.c, un interpr^gte GW-BASIC ^ecrit en C)',
+    '  y est d^ej^a : C:\SOURCE\corail-Purple.',
+    '  - T^el^echarger : GIT.EXE clone adresse dossier, sans bloquer le bureau ;',
+    '  un d^ep^ot d^ej^a t^el^echarg^e est mis ^a jour (git pull). La sortie de git',
+    '  va dans la fen^xtre Messages, puis le dossier s''ouvre dans l''explorateur.',
+    '  - Ajouter..., Modifier... : nom, adresse du d^ep^ot Git et dossier de',
+    '  destination (par d^efaut C:\SOURCE\nom).',
+    '  - Supprimer : retire le projet de la liste, sans effacer de fichier.',
+    '  La liste est gard^ee dans CPPDEV.INI. Derri^gre un proxy : SET',
+    '  HTTPS_PROXY=http://h^ote:port dans CONFIG.SYS.',
     '',
     'Aide',
     '  Langage C++ : r^esum^e de la syntaxe. Biblioth^gque int^egr^ee : iostream,',
@@ -6959,8 +7713,8 @@ Begin
   { toute la largeur de la zone de travail : 76 colonnes a 640 points }
   If Not Wins[W].Max Then
   Begin
-    Wins[W].X := 0;
-    Wins[W].W := CW;
+    Wins[W].X := EdLeft;
+    Wins[W].W := CW - EdLeft;
   End;
   Lim := MaxI(40, Cols(W) - 1);
   L := 0; Ok := True; On := False;
@@ -7053,7 +7807,8 @@ End;
 
 Function OpenMask : String;
 Begin
-  If DlgMode = DM_POPEN Then OpenMask := '*.CPJ'
+  If DlgMode = DM_DIR Then OpenMask := ''
+  Else If DlgMode = DM_POPEN Then OpenMask := '*.CPJ'
   Else OpenMask := '*.CPP;*.H;*.HPP';
 End;
 
@@ -7069,6 +7824,12 @@ Begin
   Begin
     If ((SR.Attr And Directory) <> 0) And (SR.Name <> '.') And (SR.Name <> '..') Then ListAdd('[' + SR.Name + ']');
     FindNext(SR);
+  End;
+  { Ouvrir un dossier : les dossiers seulement }
+  If DlgMode = DM_DIR Then
+  Begin
+    Dummy := WinInvalidateRect(DlgCl, 0, 0);
+    Exit;
   End;
   FindFirst(DlgDir + '*.*', AnyFile, SR);
   While DosError = 0 Do
@@ -7115,12 +7876,17 @@ Begin
   DlgMode := Mode;
   { premiere ouverture : le repertoire des exemples (C:\CPP) s'il existe,
     sinon C:\ }
-  If FirstOpen Or (DlgDir = '') Or Not IsDir(DlgDir) Then
+  If (FirstOpen And (ExpDir = '')) Or (DlgDir = '') Or Not IsDir(DlgDir) Then
   Begin
-    If SmpDir <> '' Then DlgDir := SmpDir Else DlgDir := 'C:\';
+    If ExpDir <> '' Then DlgDir := ExpDir
+    Else If SmpDir <> '' Then DlgDir := SmpDir Else DlgDir := 'C:\';
     FirstOpen := False;
   End;
+  { Ouvrir un dossier : on part du parent du dossier deja ouvert }
+  If (Mode = DM_DIR) And (ExpDir <> '') And (Length(ExpDir) > 3) Then
+    DlgDir := DirOf(Copy(ExpDir, 1, Length(ExpDir) - 1));
   Case Mode Of
+    DM_DIR : DlgFr := OpenBox('CPOPEN', 'Ouvrir un dossier', 470, 360, Cl);
     DM_POPEN : DlgFr := OpenBox('CPOPEN', 'Ouvrir un projet', 470, 360, Cl);
     DM_PADD : DlgFr := OpenBox('CPOPEN', 'Ajouter un fichier au projet', 470, 360, Cl);
   Else
@@ -7128,7 +7894,8 @@ Begin
   End;
   If DlgFr = 0 Then Exit;
   FillOpenList;
-  Dummy := WinSetWindowText(DlgEf, Z(OpenMask));
+  If Mode = DM_DIR Then Dummy := WinSetWindowText(DlgEf, Z(DlgDir))
+  Else Dummy := WinSetWindowText(DlgEf, Z(OpenMask));
   Dummy := WinSetFocus(HWND_DESKTOP, DlgEf);
 End;
 
@@ -7186,7 +7953,7 @@ Begin
   If K > 2 Then S := Copy(S, K - 1, 255);
   { nom tape devant le masque laisse dans la zone (BONJOUR.CPP*.CPP;*.H) }
   M := OpenMask;
-  If (Length(S) > Length(M)) And (UpStr(Copy(S, Length(S) - Length(M) + 1, 255)) = M) Then
+  If (M <> '') And (Length(S) > Length(M)) And (UpStr(Copy(S, Length(S) - Length(M) + 1, 255)) = M) Then
   Begin
     K := Length(S) - Length(M);
     If (S[K] <> '\') And (S[K] <> ':') And (Pos('*', Copy(S, 1, K)) = 0) And
@@ -7198,12 +7965,14 @@ Begin
     P := Copy(DlgDir, 1, Length(DlgDir) - 1);
     DlgDir := DirOf(P);
     FillOpenList;
+    If DlgMode = DM_DIR Then Dummy := WinSetWindowText(DlgEf, Z(DlgDir));
     Exit;
   End;
   If (S[1] = '[') And (S[Length(S)] = ']') Then
   Begin
     DlgDir := DlgDir + Copy(S, 2, Length(S) - 2) + '\';
     FillOpenList;
+    If DlgMode = DM_DIR Then Dummy := WinSetWindowText(DlgEf, Z(DlgDir));
     Exit;
   End;
   If (Length(S) < 2) Or ((S[2] <> ':') And (S[1] <> '\')) Then P := DlgDir + S Else P := S;
@@ -7211,6 +7980,18 @@ Begin
   Begin
     DlgDir := DirOf(FullPath(P));
     FillOpenList;
+    Exit;
+  End;
+  If DlgMode = DM_DIR Then
+  Begin
+    { Ouvrir un dossier : le dossier tape ou choisi }
+    If Not IsDir(P) Then
+    Begin
+      ShowMsg(Acc('Dossier introuvable : ') + P, 'Ouvrir un dossier', MB_OK Or MB_WARNING);
+      Exit;
+    End;
+    CloseDlg;
+    If ExpOpen(P) Then ;
     Exit;
   End;
   If IsDir(P) Then
@@ -7343,6 +8124,15 @@ Begin
         CloseDlg;
         If S <> '' Then ProjNewNamed(S);
       End;
+    DM_DIR :
+      Begin
+        { le dossier choisi dans la liste, sinon celui de la zone }
+        I := WinSendMsg(DlgLb, LM_QUERYSELECTION, -1, 0);
+        If (I >= 0) And (I < DlgNItems) And (DlgItems[I] <> '[..]') And (UpStr(S) = UpStr(DlgDir)) Then
+          S := DlgDir + Copy(DlgItems[I], 2, Length(DlgItems[I]) - 2);
+        If S = '' Then S := DlgDir;
+        OpenChoice(S);
+      End;
     DM_OPEN, DM_POPEN, DM_PADD :
       Begin
         I := WinSendMsg(DlgLb, LM_QUERYSELECTION, -1, 0);
@@ -7452,7 +8242,8 @@ Begin
                                  8, 266, 444, 18, H, HWND_TOP, ID_DEF, 0, 0);
         Dummy := WinSendMsg(DlgEf, EM_SETTEXTLIMIT, 250, 0);
         DlgLb := WinCreateWindow(H, WC_LISTBOX, 0, WS_VISIBLE Or WS_TABSTOP, 8, 40, 444, 196, H, HWND_TOP, ID_DLIST, 0, 0);
-        Dummy := MkButton(H, ID_DOK, 276, 8, 84, 'Ouvrir', True);
+        If DlgMode = DM_DIR Then Dummy := MkButton(H, ID_DOK, 276, 8, 84, 'Choisir', True)
+        Else Dummy := MkButton(H, ID_DOK, 276, 8, 84, 'Ouvrir', True);
         Dummy := MkButton(H, ID_DCANCEL, 368, 8, 84, 'Annuler', False);
       End;
     WM_PAINT :
@@ -7460,8 +8251,11 @@ Begin
         Hps := WinBeginPaint(H, 0, 0);
         Dummy := WinQueryWindowRect(H, LongInt(@Rc));
         Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_PALEGRAY);
-        DlgText(Hps, Rc[3], 8, Rc[3] - 284 - 20, 'Nom du fichier :', CLR_BLACK);
+        If DlgMode = DM_DIR Then DlgText(Hps, Rc[3], 8, Rc[3] - 284 - 20, Acc('Dossier ^a ouvrir dans l''explorateur :'), CLR_BLACK)
+        Else DlgText(Hps, Rc[3], 8, Rc[3] - 284 - 20, 'Nom du fichier :', CLR_BLACK);
         DlgText(Hps, Rc[3], 8, Rc[3] - 236 - 20, Acc('R^epertoire : ') + DlgDir, CLR_DARKBLUE);
+        If DlgMode = DM_DIR Then
+          DlgText(Hps, Rc[3], 8, Rc[3] - 30, 'Double-clic : y entrer', CLR_DARKGRAY);
         Dummy := WinEndPaint(Hps);
       End;
     WM_CONTROL :
@@ -7472,11 +8266,15 @@ Begin
         Begin
           If Hi16(Mp1) = LN_ENTER Then
           Begin
-            Dummy := WinSetWindowText(DlgEf, Z(''));
+            If DlgMode <> DM_DIR Then Dummy := WinSetWindowText(DlgEf, Z(''));
             OpenChoice(DlgItems[I]);
           End
           Else If Hi16(Mp1) = LN_SELECT Then
-            If DlgItems[I][1] <> '[' Then Dummy := WinSetWindowText(DlgEf, Z(DlgItems[I]));
+          Begin
+            If DlgItems[I][1] <> '[' Then Dummy := WinSetWindowText(DlgEf, Z(DlgItems[I]))
+            Else If (DlgMode = DM_DIR) And (DlgItems[I] <> '[..]') Then
+              Dummy := WinSetWindowText(DlgEf, Z(DlgDir + Copy(DlgItems[I], 2, Length(DlgItems[I]) - 2)));
+          End;
         End;
       End;
     WM_COMMAND :
@@ -7875,6 +8673,835 @@ Begin
 End;
 
 { ==================================================================== }
+{ Fichier, Telecharger un projet : depots Git (GIT.EXE clone / pull)    }
+{ ==================================================================== }
+{ La boite "Telecharger des projets" (non modale, comme les autres) liste
+  des depots Git : nom, adresse du depot, dossier de destination. Le
+  projet predefini corail-Purple (depot de l'auteur : gwbasic.c, un
+  interprete GW-BASIC ecrit en C) va dans C:\SOURCE\corail-Purple.
+  (Demande 371 ; meme boite que Ruby Developer, demande 370, et Python
+  Developer, demande 356.)
+  Telecharger lance GIT.EXE en asynchrone (DosExecPgm, EXEC_ASYNCRESULT),
+  sa sortie standard dans CPPGIT.TXT ; --stderr-to-stdout (option de
+  Zero Git) y met aussi les messages d'erreur et interdit toute question
+  a la console. La minuterie 9 (GitPoll, 250 ms) demande DosWaitChild
+  sans attente : le bureau n'est pas gele. A la fin (GitDone) la sortie
+  de git va dans la fenetre Messages ; code 0 et sous-dossier .git cree :
+  le dossier est ouvert dans l'explorateur, sinon une boite explique
+  l'echec. La liste est gardee dans CPPDEV.INI (GitProjets=, GitnNom=,
+  GitnAdresse=, GitnDossier=). }
+
+Const
+  GP_ROOT = 'C:\SOURCE\';              { dossier des projets telecharges }
+  GP_DEFNAME = 'corail-Purple';
+  GP_DEFURL = 'https://github.com/gladir/corail-Purple';
+  GIT_OPTS = '--stderr-to-stdout -c color.ui=false';
+  ID_GLIST = 70; ID_GDL = 71; ID_GADD = 72; ID_GMOD = 73; ID_GDEL = 74; ID_GCLOSE = 75; ID_GHELP = 76;
+  ID_GENAME = 80; ID_GEURL = 81; ID_GEDIR = 82;
+  EN_CHANGE = 4;
+
+Var
+  GpFr, GpCl, GpLb, GpSel : LongInt;   { boite Telecharger des projets ; GpSel : 1..GpN (0 : aucun) }
+  GpState : String;                    { etat du projet choisi (dossier, depot) }
+  GeFr, GeCl, GeIdx : LongInt;         { boite Ajouter / Modifier ; GeIdx : 0 = ajouter }
+  GeNameAuto, GeDirAuto, GeSetting : Boolean;
+  GitDest, GitName, GitUrl, GitOutN, GitMsg : String;   { telechargement en cours }
+  GitPull : Boolean;
+  GitPid, GitT0, GitLastSec : LongInt;
+  GitOutF : File;
+
+Procedure GpDefaults;
+Begin
+  GpN := 1;
+  GpName[1] := GP_DEFNAME;
+  GpUrl[1] := GP_DEFURL;
+  GpDir[1] := GP_ROOT + GP_DEFNAME;
+End;
+
+{ apres la lecture de CPPDEV.INI : sans GitProjets= (liste jamais
+  enregistree), le projet predefini ; sinon les projets complets }
+Procedure GpFix;
+Var K, N : LongInt;
+Begin
+  If Not GpSeen Then
+  Begin
+    GpDefaults;
+    Exit;
+  End;
+  N := 0;
+  For K := 1 To GpN Do
+    If (GpName[K] <> '') And (GpUrl[K] <> '') Then
+    Begin
+      Inc(N);
+      GpName[N] := GpName[K];
+      GpUrl[N] := GpUrl[K];
+      If GpDir[K] = '' Then GpDir[N] := GP_ROOT + GpName[K] Else GpDir[N] := GpDir[K];
+    End;
+  GpN := N;
+End;
+
+{ la liste a change : elle est enregistree (meme vide : le projet
+  predefini ne revient pas) }
+Procedure GpSave;
+Begin
+  GpSeen := True;
+  IniSave;
+End;
+
+{ nom d'un depot d'apres son adresse : dernier element, sans .git }
+Function GpRepoName(U : String) : String;
+Var K : LongInt;
+Begin
+  U := Trim(U);
+  While (Length(U) > 0) And ((U[Length(U)] = '/') Or (U[Length(U)] = '\')) Do U := Copy(U, 1, Length(U) - 1);
+  K := Length(U);
+  While (K > 0) And (U[K] <> '/') And (U[K] <> '\') And (U[K] <> ':') Do Dec(K);
+  U := Copy(U, K + 1, 255);
+  If (Length(U) > 4) And (UpStr(Copy(U, Length(U) - 3, 4)) = '.GIT') Then U := Copy(U, 1, Length(U) - 4);
+  GpRepoName := Copy(U, 1, 60);
+End;
+
+Function GpDefDir(N : String) : String;
+Begin
+  GpDefDir := GP_ROOT + N;
+End;
+
+{ chemin sans \ final, sans tenir compte de la casse }
+Function GpSame(A, B : String) : Boolean;
+Begin
+  While (Length(A) > 3) And (A[Length(A)] = '\') Do Delete(A, Length(A), 1);
+  While (Length(B) > 3) And (B[Length(B)] = '\') Do Delete(B, Length(B), 1);
+  GpSame := UpStr(A) = UpStr(B);
+End;
+
+{ nom de projet : non vide, sans signe interdit dans un nom de fichier }
+Function GpValidName(N : String) : Boolean;
+Var K : LongInt;
+Begin
+  GpValidName := False;
+  If (N = '') Or (N = '.') Or (N = '..') Then Exit;
+  For K := 1 To Length(N) Do
+    If Pos(N[K], '\/:*?"<>|') > 0 Then Exit;
+  GpValidName := True;
+End;
+
+{ dossier de destination : chemin complet d'un sous-dossier (X:\...),
+  sans \ final ; la casse est gardee (git cree le dossier tel quel) }
+Function GpDest(D : String) : String;
+Begin
+  D := Trim(D);
+  While (Length(D) > 3) And ((D[Length(D)] = '\') Or (D[Length(D)] = '/')) Do Delete(D, Length(D), 1);
+  If (Length(D) <= 3) Or (D[2] <> ':') Or (D[3] <> '\') Or (Pos('"', D) > 0) Or (Pos('*', D) > 0) Or
+     (Pos('?', D) > 0) Then D := '';
+  GpDest := D;
+End;
+
+{ arguments de GIT.EXE : clone adresse dossier, ou -C dossier pull }
+Function GitArgs(U, D : String; Pull : Boolean) : String;
+Begin
+  If Pull Then GitArgs := GIT_OPTS + ' -C ' + QuoteArg(D) + ' pull'
+  Else GitArgs := GIT_OPTS + ' clone ' + QuoteArg(U) + ' ' + QuoteArg(D);
+End;
+
+{ retirer le projet K de la liste (aucun fichier n'est efface) }
+Procedure GpRemove(K : LongInt);
+Var J : LongInt;
+Begin
+  If (K < 1) Or (K > GpN) Then Exit;
+  For J := K To GpN - 1 Do
+  Begin
+    GpName[J] := GpName[J + 1];
+    GpUrl[J] := GpUrl[J + 1];
+    GpDir[J] := GpDir[J + 1];
+  End;
+  Dec(GpN);
+End;
+
+{ projet de ce nom (sans la casse) ; 0 : aucun }
+Function GpFind(N : String) : LongInt;
+Var K : LongInt;
+Begin
+  GpFind := 0;
+  For K := 1 To GpN Do
+    If UpStr(GpName[K]) = UpStr(N) Then GpFind := K;
+End;
+
+{ le dossier D contient-il quelque chose ? }
+Function DirHasFiles(D : String) : Boolean;
+Var SR : SearchRec;
+Begin
+  DirHasFiles := False;
+  FindFirst(NoSlash(D) + '\*.*', AnyFile, SR);
+  While DosError = 0 Do
+  Begin
+    If (SR.Name <> '.') And (SR.Name <> '..') Then
+    Begin
+      DirHasFiles := True;
+      Exit;
+    End;
+    FindNext(SR);
+  End;
+End;
+
+{ GIT.EXE : a cote de l'EDI, dans C:\, puis dans le PATH ; '' : absent }
+Function FindGit : String;
+Var P, D : String; K : LongInt;
+Begin
+  FindGit := '';
+  If FileExists(ExeDir + 'GIT.EXE') Then FindGit := ExeDir + 'GIT.EXE'
+  Else If FileExists('C:\GIT.EXE') Then FindGit := 'C:\GIT.EXE'
+  Else
+  Begin
+    P := GetEnv('PATH');
+    While P <> '' Do
+    Begin
+      K := Pos(';', P);
+      If K = 0 Then K := Length(P) + 1;
+      D := Trim(Copy(P, 1, K - 1));
+      Delete(P, 1, K);
+      If D = '' Then Continue;
+      If D[Length(D)] <> '\' Then D := D + '\';
+      If FileExists(D + 'GIT.EXE') Then
+      Begin
+        FindGit := UpStr(D) + 'GIT.EXE';
+        Exit;
+      End;
+    End;
+  End;
+End;
+
+{ boite de message au-dessus de la boite Fr (qui reste active ensuite) }
+Function GBox(Fr : LongInt; Text, Cap : String; Fl : LongInt) : LongInt;
+Begin
+  If TestMode Then
+  Begin
+    Log('[' + Cap + '] ' + Text);
+    GBox := MBID_NO;
+    Exit;
+  End;
+  If Fr = 0 Then Fr := Frame;
+  Inc(InModal);
+  GBox := WinMessageBox(HWND_DESKTOP, Fr, Z(Text), Z2(Cap), 0, Fl Or MB_MOVEABLE);
+  Dec(InModal);
+End;
+
+{ ligne de la liste : nom, puis dossier de destination }
+Function GpItem(K : LongInt) : String;
+Var S : String;
+Begin
+  S := Copy(GpName[K], 1, 24);
+  GpItem := S + Spaces(26 - Length(S)) + Copy(GpDir[K], 1, 60);
+End;
+
+{ etat du projet K : dossier deja telecharge (depot git) ou non }
+Function GpStateOf(K : LongInt) : String;
+Var D : String;
+Begin
+  If (K < 1) Or (K > GpN) Then
+  Begin
+    GpStateOf := '';
+    Exit;
+  End;
+  D := GpDest(GpDir[K]);
+  If D = '' Then GpStateOf := Acc('dossier de destination incorrect (Modifier...)')
+  Else If IsDir(D + '\.git') Then GpStateOf := Acc('d^ej^a t^el^echarg^e (d^ep^ot git) : T^el^echarger le met ^a jour')
+  Else If IsDir(D) And DirHasFiles(D) Then GpStateOf := Acc('le dossier existe et n''est pas un d^ep^ot git')
+  Else GpStateOf := Acc('pas encore t^el^echarg^e');
+End;
+
+Procedure GpShowSel;
+Begin
+  GpState := GpStateOf(GpSel);
+  If GpCl <> 0 Then Dummy := WinInvalidateRect(GpCl, 0, 0);
+End;
+
+Procedure GpFill;
+Var K : LongInt;
+Begin
+  If GpLb = 0 Then Exit;
+  Dummy := WinSendMsg(GpLb, LM_DELETEALL, 0, 0);
+  For K := 1 To GpN Do Dummy := WinSendMsg(GpLb, LM_INSERTITEM, -1, Z(GpItem(K)));
+  If GpSel > GpN Then GpSel := GpN;
+  If (GpSel < 1) And (GpN > 0) Then GpSel := 1;
+  If GpSel > 0 Then Dummy := WinSendMsg(GpLb, LM_SELECTITEM, GpSel - 1, 1);
+  GpShowSel;
+End;
+
+{ projet choisi dans la liste (1..GpN, 0 : aucun) }
+Function GpCur : LongInt;
+Var I : LongInt;
+Begin
+  GpCur := 0;
+  If GpLb = 0 Then Exit;
+  I := WinSendMsg(GpLb, LM_QUERYSELECTION, -1, 0);
+  If (I >= 0) And (I < GpN) Then GpCur := I + 1;
+End;
+
+Procedure GpClose;
+Begin
+  If GeFr <> 0 Then
+  Begin
+    Dummy := WinDestroyWindow(GeFr);
+    GeFr := 0; GeCl := 0;
+  End;
+  If GpFr <> 0 Then KillBox(GpFr);
+  GpFr := 0; GpCl := 0; GpLb := 0;
+  Dummy := WinSetFocus(HWND_DESKTOP, Client);
+End;
+
+{ Ajouter / Modifier : fermer la petite boite, la liste reprend la main }
+Procedure GeClose;
+Begin
+  If GeFr = 0 Then Exit;
+  If GpFr <> 0 Then
+  Begin
+    Dummy := WinSetActiveWindow(HWND_DESKTOP, GpFr);
+    Dummy := WinDestroyWindow(GeFr);
+    If GpLb <> 0 Then Dummy := WinSetFocus(HWND_DESKTOP, GpLb);
+  End
+  Else KillBox(GeFr);
+  GeFr := 0; GeCl := 0;
+End;
+
+{ OK de la boite Ajouter / Modifier : verifier, ranger, enregistrer }
+Procedure GeDone;
+Var Nm, U, D : String; K, J : LongInt;
+Begin
+  If GeCl = 0 Then Exit;
+  Nm := CtlText(GeCl, ID_GENAME);
+  U := CtlText(GeCl, ID_GEURL);
+  D := CtlText(GeCl, ID_GEDIR);
+  If (U = '') Or (Pos(' ', U) > 0) Or (Pos('"', U) > 0) Then
+  Begin
+    Dummy := GBox(GeFr, Acc('Indiquez l''adresse du d^ep^ot Git, sans espace (ex. : ') + GP_DEFURL + ').',
+                  Acc('T^el^echarger des projets'), MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  If Nm = '' Then Nm := GpRepoName(U);
+  If Not GpValidName(Nm) Then
+  Begin
+    Dummy := GBox(GeFr, Acc('Nom de projet incorrect : il ne peut ^xtre vide ni contenir \ / : * ? " < > |'),
+                  Acc('T^el^echarger des projets'), MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  If (D = '') Or GpSame(D, GP_ROOT) Then D := GpDefDir(Nm);
+  D := GpDest(D);
+  If D = '' Then
+  Begin
+    Dummy := GBox(GeFr, Acc('Dossier de destination incorrect : un sous-dossier complet, ex. : ') + GpDefDir(Nm),
+                  Acc('T^el^echarger des projets'), MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  J := GpFind(Nm);
+  If (J > 0) And (J <> GeIdx) Then
+  Begin
+    Dummy := GBox(GeFr, Acc('Un projet porte d^ej^a ce nom : ') + Nm, Acc('T^el^echarger des projets'),
+                  MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  If GeIdx = 0 Then
+  Begin
+    If GpN >= MAXGP Then
+    Begin
+      Dummy := GBox(GeFr, Acc('La liste est pleine (') + IStr(MAXGP) + ' projets).', Acc('T^el^echarger des projets'),
+                    MB_OK Or MB_WARNING);
+      Exit;
+    End;
+    Inc(GpN);
+    K := GpN;
+  End
+  Else K := GeIdx;
+  GpName[K] := Copy(Nm, 1, 60);
+  GpUrl[K] := U;
+  GpDir[K] := D;
+  GpSave;
+  GpSel := K;
+  GeClose;
+  GpFill;
+  StatusMsg := Acc('Projet enregistr^e : ') + GpName[K];
+  RedrawStatus;
+End;
+
+{ un champ de la boite Ajouter / Modifier a change : le nom suit
+  l'adresse et le dossier suit le nom, tant qu'on ne les a pas tapes }
+Procedure GeChanged(Id : LongInt);
+Var Nm : String;
+Begin
+  If GeSetting Or (GeCl = 0) Then Exit;
+  GeSetting := True;
+  Case Id Of
+    ID_GEURL :
+      If GeNameAuto Then
+        Dummy := WinSetWindowText(WinWindowFromID(GeCl, ID_GENAME), Z(GpRepoName(CtlText(GeCl, ID_GEURL))));
+    ID_GENAME : GeNameAuto := False;
+    ID_GEDIR : GeDirAuto := False;
+  End;
+  If GeDirAuto And (Id <> ID_GEDIR) Then
+  Begin
+    Nm := CtlText(GeCl, ID_GENAME);
+    If Nm = '' Then Dummy := WinSetWindowText(WinWindowFromID(GeCl, ID_GEDIR), Z(GP_ROOT))
+    Else Dummy := WinSetWindowText(WinWindowFromID(GeCl, ID_GEDIR), Z(GpDefDir(Nm)));
+  End;
+  GeSetting := False;
+End;
+
+Function GeProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
+Var Hps, Hh : LongInt; Rc : Array[0..3] Of LongInt;
+Begin
+  GeProc := 0;
+  Case Msg Of
+    WM_CREATE :
+      Begin
+        GeCl := H;
+        If GeIdx > 0 Then
+        Begin
+          Dummy := MkEntry(H, ID_GENAME, 206, 112, 300, GpName[GeIdx]);
+          Dummy := MkEntry(H, ID_GEURL, 206, 84, 300, GpUrl[GeIdx]);
+          Dummy := MkEntry(H, ID_GEDIR, 206, 56, 300, GpDir[GeIdx]);
+        End
+        Else
+        Begin
+          Dummy := MkEntry(H, ID_GENAME, 206, 112, 300, '');
+          Dummy := MkEntry(H, ID_GEURL, 206, 84, 300, '');
+          Dummy := MkEntry(H, ID_GEDIR, 206, 56, 300, GP_ROOT);
+        End;
+        Dummy := MkButton(H, ID_DOK, 330, 10, 84, 'OK', True);
+        Dummy := MkButton(H, ID_DCANCEL, 422, 10, 84, 'Annuler', False);
+      End;
+    WM_PAINT :
+      Begin
+        Hps := WinBeginPaint(H, 0, 0);
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_PALEGRAY);
+        Hh := Rc[3];
+        DlgText(Hps, Hh, 10, Hh - 156, Acc('Ex. : ') + GP_DEFURL, CLR_DARKBLUE);
+        DlgText(Hps, Hh, 10, Hh - 130, 'Nom du projet :', CLR_BLACK);
+        DlgText(Hps, Hh, 10, Hh - 102, Acc('Adresse du d^ep^ot Git :'), CLR_BLACK);
+        DlgText(Hps, Hh, 10, Hh - 74, 'Dossier de destination :', CLR_BLACK);
+        DlgText(Hps, Hh, 10, Hh - 32, Acc('Par d^efaut : ') + GP_ROOT + 'nom', CLR_DARKGRAY);
+        Dummy := WinEndPaint(Hps);
+      End;
+    WM_CONTROL :
+      If Hi16(Mp1) = EN_CHANGE Then GeChanged(Lo16(Mp1));
+    WM_COMMAND :
+      If Lo16(Mp1) = ID_DOK Then GeDone Else GeClose;
+    WM_CHAR :
+      If KeyDown(Mp1) And (Hi16(Mp2) = VK_ESC) Then GeClose
+      Else If KeyDown(Mp1) And ((Hi16(Mp2) = VK_ENTER) Or (Hi16(Mp2) = VK_NEWLINE)) Then GeDone
+      Else GeProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+    WM_CLOSE : GeClose;
+  Else
+    GeProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+  End;
+End;
+
+{ Ajouter... (K = 0) ou Modifier... le projet K }
+Procedure GpEdit(K : LongInt);
+Var Cl : LongInt;
+Begin
+  If GeFr <> 0 Then
+  Begin
+    Dummy := WinSetActiveWindow(HWND_DESKTOP, GeFr);
+    Exit;
+  End;
+  If (K > GpN) Then Exit;
+  If (K = 0) And (GpN >= MAXGP) Then
+  Begin
+    Dummy := GBox(GpFr, Acc('La liste est pleine (') + IStr(MAXGP) + ' projets).', Acc('T^el^echarger des projets'),
+                  MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  GeIdx := K;
+  GeNameAuto := K = 0;
+  If K = 0 Then GeDirAuto := True
+  Else GeDirAuto := GpSame(GpDir[K], GpDefDir(GpName[K]));
+  GeSetting := True;
+  If K = 0 Then GeFr := OpenBox('CPGITED', 'Ajouter un projet', 524, 206, Cl)
+  Else GeFr := OpenBox('CPGITED', 'Modifier le projet', 524, 206, Cl);
+  GeSetting := False;
+  If GeCl <> 0 Then
+  Begin
+    If K = 0 Then Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(GeCl, ID_GEURL))
+    Else Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(GeCl, ID_GENAME));
+  End;
+End;
+
+Procedure GpDelete(K : LongInt);
+Begin
+  If (K < 1) Or (K > GpN) Then Exit;
+  If GBox(GpFr, Acc('Retirer le projet ') + GpName[K] + Acc(' de la liste ? Les fichiers d^ej^a t^el^echarg^es (') +
+          GpDir[K] + Acc(') ne sont pas effac^es.'), Acc('T^el^echarger des projets'),
+          MB_YESNO Or MB_QUERY) <> MBID_YES Then Exit;
+  GpRemove(K);
+  GpSave;
+  GpFill;
+  StatusMsg := Acc('Projet retir^e de la liste.');
+  RedrawStatus;
+End;
+
+{ texte de la rubrique "Telecharger un projet" de l'aide de l'EDI (dans
+  @AIDE : son titre, puis les lignes en retrait) ; un tiret commence une
+  nouvelle ligne }
+Procedure GpHelpText;
+Var K : LongInt; S : String; InSec, Para, Dot : Boolean;
+Begin
+  LClr;
+  InSec := False; Para := False; Dot := False;
+  For K := 1 To HLP_LINES Do
+  Begin
+    S := HlpText[K];
+    If Not InSec Then
+    Begin
+      InSec := S = 'T^el^echarger un projet';
+      Continue;
+    End;
+    If (S = '') Or (S[1] <> ' ') Then Break;
+    S := Trim(Acc(S));
+    If Copy(S, 1, 2) = '- ' Then
+    Begin
+      If Para Then LAdd(#10);
+    End
+    { une phrase qui commence une ligne apres un point : nouveau paragraphe }
+    Else If Para And Dot And (S[1] >= 'A') And (S[1] <= 'Z') Then LAdd(#10#10)
+    Else If Para Then LAdd(' ');
+    LAdd(S);
+    Dot := S[Length(S)] = '.';
+    Para := True;
+  End;
+End;
+
+{ Aide : la rubrique dans une boite de message }
+Procedure GpHelp;
+Var J : LongInt;
+Begin
+  GpHelpText;
+  If TestMode Then Exit;
+  J := GpFr;
+  If J = 0 Then J := Frame;
+  Inc(InModal);
+  Dummy := WinMessageBox(HWND_DESKTOP, J, LongInt(@LBuf), Z2(Acc('Aide - T^el^echarger des projets')), 0,
+                         MB_OK Or MB_INFORMATION Or MB_MOVEABLE);
+  Dec(InModal);
+End;
+
+{ lancer GIT.EXE (arguments deja dans ArgBuf) dans le repertoire Dir,
+  sortie standard dans CPPGIT.TXT ; faux si impossible }
+Function GitLaunch(P, Dir : String) : Boolean;
+Var R, H : LongInt; Res : Array[0..1] Of LongInt; PL : PLong;
+Begin
+  GitLaunch := False;
+  GitOutN := WorkDir + 'CPPGIT.TXT';
+  Assign(GitOutF, GitOutN);
+  {$I-} Rewrite(GitOutF, 1); {$I+}
+  If IOResult <> 0 Then
+  Begin
+    Dummy := GBox(GpFr, Acc('Impossible de cr^eer ') + GitOutN + '.', Acc('T^el^echarger des projets'), MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  GoDir(Dir);
+  PL := @GitOutF;
+  H := PL^;
+  Dummy := SetStdHandle(-11, H);
+  Res[0] := 0; Res[1] := 0;
+  GitT0 := KTicks;
+  { EXEC_ASYNCRESULT : la fin est lue par DosWaitChild (minuterie 9) }
+  R := DosExecPgm(LongInt(@FailBuf), 64, 2, LongInt(@ArgBuf), 0, LongInt(@Res), Z(P));
+  Dummy := SetStdHandle(-11, 0);
+  GoDir(HomeDir);
+  If R <> 0 Then
+  Begin
+    Close(GitOutF);
+    If IOResult <> 0 Then ;
+    Dummy := GBox(GpFr, Acc('Impossible de lancer ') + P + ' (erreur ' + IStr(R) + ').', Acc('T^el^echarger des projets'),
+                  MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  GitPid := Res[0];
+  GitBusy := True;
+  GitLastSec := -1;
+  GitLaunch := True;
+  SetWait(True);
+  Dummy := WinStartTimer(Hab, Client, 9, 250);
+End;
+
+{ Telecharger le projet K : GIT.EXE clone (ou pull) }
+Procedure GpDownload(K : LongInt);
+Var P, D, A : String; R : LongInt; Pull : Boolean;
+Begin
+  If (K < 1) Or (K > GpN) Then Exit;
+  If GitBusy Then
+  Begin
+    Dummy := GBox(GpFr, Acc('Un t^el^echargement est d^ej^a en cours : attendez sa fin.'), Acc('T^el^echarger des projets'),
+                  MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  If CompBusy Then
+  Begin
+    Dummy := GBox(GpFr, Acc('CPPC compile : attendez la fin de la compilation.'), Acc('T^el^echarger des projets'),
+                  MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  P := FindGit;
+  If P = '' Then
+  Begin
+    Dummy := GBox(GpFr, Acc('GIT.EXE (le client git d''OS2-Zero) est introuvable : ni ^a c^ot^e de CPPDEV.EXE, ni dans ') +
+                  Acc('C:\, ni dans le PATH. Le t^el^echargement est impossible.'), Acc('T^el^echarger des projets'),
+                  MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  D := GpDest(GpDir[K]);
+  If D = '' Then
+  Begin
+    Dummy := GBox(GpFr, Acc('Dossier de destination incorrect : ') + GpDir[K] + ' (Modifier...).',
+                  Acc('T^el^echarger des projets'), MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  Pull := False;
+  If IsDir(D + '\.git') Then
+  Begin
+    R := GBox(GpFr, Acc('Le dossier ') + D + Acc(' contient d^ej^a le d^ep^ot. Le mettre ^a jour (git pull) ?') +
+              #10#10 + Acc('Non : ouvrir le dossier sans le mettre ^a jour.'), Acc('T^el^echarger des projets'),
+              MB_YESNOCANCEL Or MB_QUERY);
+    If R = MBID_NO Then
+    Begin
+      GpClose;
+      If ExpOpen(D) Then ;
+      Exit;
+    End;
+    If R <> MBID_YES Then Exit;
+    Pull := True;
+  End
+  Else If IsDir(D) And DirHasFiles(D) Then
+  Begin
+    Dummy := GBox(GpFr, Acc('Le dossier ') + D + Acc(' existe d^ej^a et n''est pas vide : git ne peut pas y ') +
+                  Acc('t^el^echarger le d^ep^ot. Choisissez un autre dossier (Modifier...).'),
+                  Acc('T^el^echarger des projets'), MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  { le repertoire parent (C:\SOURCE) est cree s'il manque }
+  MakeDirs(DirOf(D));
+  If Not IsDir(NoSlash(DirOf(D))) Then
+  Begin
+    Dummy := GBox(GpFr, Acc('Impossible de cr^eer le dossier ') + NoSlash(DirOf(D)) + Acc(' (unit^e absente ou en lecture seule).'),
+                  Acc('T^el^echarger des projets'), MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  A := GitArgs(GpUrl[K], D, Pull);
+  GitDest := D; GitName := GpName[K]; GitUrl := GpUrl[K]; GitPull := Pull; GitMsg := '';
+  GpSel := K;
+  ArgBegin(P);
+  ArgAdd(A);
+  If Pull Then R := Ord(GitLaunch(P, D + '\')) Else R := Ord(GitLaunch(P, DirOf(D)));
+  If R = 0 Then Exit;
+  GpClose;
+  { la fenetre Messages suit le telechargement }
+  MsgClear;
+  MsgAdd('git ' + Copy(A, Length(GIT_OPTS) + 2, 255), MK_INFO, -1, 0, 0);
+  If Pull Then MsgAdd(Acc('Mise ^a jour de ') + GitName + ' dans ' + D + '...', MK_INFO, -1, 0, 0)
+  Else MsgAdd(Acc('T^el^echargement de ') + GitName + ' (' + GitUrl + ') dans ' + D + '...', MK_INFO, -1, 0, 0);
+  ShowMessages;
+  If Pull Then StatusMsg := Acc('Mise ^a jour de ') + GitName + ' (git pull)...'
+  Else StatusMsg := Acc('T^el^echargement de ') + GitName + ' (git clone)...';
+  MenuStates;
+  Redraw;
+End;
+
+{ fin de GIT.EXE : sa sortie dans la fenetre Messages, puis le dossier
+  ouvert dans l'explorateur, ou l'echec explique }
+Procedure GitDone(Code : LongInt);
+Var Ok : Boolean; S, L : String; T, Kd : LongInt;
+Begin
+  T := KTicks - GitT0;
+  If ROpen(GitOutN) Then
+  Begin
+    While RLine(S) Do
+    Begin
+      S := TrimR(GitTo850(S));
+      If S = '' Then Continue;
+      L := LowStr(S);
+      Kd := MK_INFO;
+      If (Copy(L, 1, 6) = 'fatal:') Or (Copy(L, 1, 6) = 'error:') Then
+      Begin
+        Kd := MK_FAIL;
+        If GitMsg = '' Then GitMsg := Copy(S, 1, 200);
+      End;
+      MsgAdd('  ' + Copy(S, 1, 250), Kd, -1, 0, 0);
+    End;
+    RClose;
+  End;
+  Ok := (Code = 0) And IsDir(GitDest + '\.git');
+  S := IStr(T Div 1000) + ',' + IStr((T Mod 1000) Div 100) + ' s';
+  If Ok Then
+  Begin
+    If GitPull Then S := Acc('Projet ') + GitName + Acc(' mis ^a jour : ') + GitDest + ' (' + S + ')'
+    Else S := Acc('Projet ') + GitName + Acc(' t^el^echarg^e dans ') + GitDest + ' (' + S + ')';
+    MsgAdd(S, MK_OK, -1, 0, 0);
+    If MsgWin >= 0 Then Wins[MsgWin].TopL := MaxI(0, MsgCount - Rows(MsgWin));
+    If ExpOpen(GitDest) Then ;
+    StatusMsg := S;
+    MenuStates;
+    Redraw;
+  End
+  Else
+  Begin
+    If GitPull Then S := Acc('La mise ^a jour de ') + GitName + Acc(' a ^echou^e')
+    Else S := Acc('Le t^el^echargement de ') + GitName + Acc(' a ^echou^e');
+    If Code <> 0 Then S := S + ' (code ' + IStr(Code) + ')';
+    MsgAdd(S + '.', MK_FAIL, -1, 0, 0);
+    If MsgWin >= 0 Then Wins[MsgWin].TopL := MaxI(0, MsgCount - Rows(MsgWin));
+    Redraw;
+    LClr;
+    LAdd(S + '.');
+    If GitMsg <> '' Then
+    Begin
+      LAdd(#10#10);
+      LAdd(GitMsg);
+    End;
+    LAdd(#10#10);
+    LAdd(Acc('V^erifiez l''adresse du d^ep^ot (') + Copy(GitUrl, 1, 120) + Acc(') et l''acc^gs au r^eseau (Outils r^eseau ; ') +
+         Acc('derri^gre un proxy : SET HTTPS_PROXY=http://h^ote:port dans CONFIG.SYS).'));
+    LAdd(Acc(' Les messages de git sont dans la fen^xtre Messages.'));
+    StatusMsg := Acc('T^el^echargement de ') + GitName + Acc(' : ^echec');
+    MenuStates;
+    If TestMode Then Exit;
+    Dummy := LMsgBox(Acc('T^el^echarger des projets'), MB_OK Or MB_ERROR);
+  End;
+End;
+
+{ minuterie 9 : GIT.EXE a-t-il fini ? (DosWaitChild sans attente) }
+Procedure GitPoll;
+Var Res : Array[0..1] Of LongInt; Pid, R, Sec : LongInt;
+Begin
+  If Not GitBusy Then Exit;
+  If InModal > 0 Then Exit;
+  Res[0] := 0; Res[1] := 0; Pid := 0;
+  R := DosWaitChild(0, 1, LongInt(@Res), LongInt(@Pid), GitPid);
+  If R = 129 Then
+  Begin
+    { encore en cours : les secondes dans la barre d'etat }
+    Sec := (KTicks - GitT0) Div 1000;
+    If Sec <> GitLastSec Then
+    Begin
+      GitLastSec := Sec;
+      If GitPull Then StatusMsg := Acc('Mise ^a jour de ') + GitName + ' (git pull)... ' + IStr(Sec) + ' s'
+      Else StatusMsg := Acc('T^el^echargement de ') + GitName + ' (git clone)... ' + IStr(Sec) + ' s';
+      RedrawStatus;
+    End;
+    Exit;
+  End;
+  Dummy := WinStopTimer(Hab, Client, 9);
+  GitBusy := False;
+  SetWait(False);
+  Close(GitOutF);
+  If IOResult <> 0 Then ;
+  If R <> 0 Then Res[1] := -1;
+  GitDone(Res[1]);
+End;
+
+Function GpProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
+Var Hps, Hh, K : LongInt; Rc : Array[0..3] Of LongInt; S : String;
+Begin
+  GpProc := 0;
+  Case Msg Of
+    WM_CREATE :
+      Begin
+        GpCl := H;
+        GpLb := WinCreateWindow(H, WC_LISTBOX, 0, WS_VISIBLE Or WS_TABSTOP, 8, 122, 566, 190, H, HWND_TOP, ID_GLIST, 0, 0);
+        Dummy := MkButton(H, ID_GDL, 8, 8, 104, Acc('~T^el^echarger'), True);
+        Dummy := MkButton(H, ID_GADD, 118, 8, 92, '~Ajouter...', False);
+        Dummy := MkButton(H, ID_GMOD, 216, 8, 100, '~Modifier...', False);
+        Dummy := MkButton(H, ID_GDEL, 322, 8, 90, '~Supprimer', False);
+        Dummy := MkButton(H, ID_GCLOSE, 418, 8, 76, 'Fermer', False);
+        Dummy := MkButton(H, ID_GHELP, 500, 8, 74, 'Aide', False);
+      End;
+    WM_PAINT :
+      Begin
+        Hps := WinBeginPaint(H, 0, 0);
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_PALEGRAY);
+        Hh := Rc[3];
+        { titres des colonnes, au-dessus du texte de la liste (marge de 8 points) }
+        DlgText(Hps, Hh, 18, Hh - 334, 'Projet', CLR_BLACK);
+        DlgText(Hps, Hh, 18 + 26 * CHW, Hh - 334, 'Dossier de destination', CLR_BLACK);
+        K := GpSel;
+        If (K >= 1) And (K <= GpN) Then
+        Begin
+          DlgText(Hps, Hh, 10, Hh - 112, 'Adresse : ' + Copy(GpUrl[K], 1, 60), CLR_DARKBLUE);
+          DlgText(Hps, Hh, 10, Hh - 94, 'Dossier : ' + Copy(GpDir[K], 1, 60), CLR_DARKBLUE);
+          DlgText(Hps, Hh, 10, Hh - 76, Acc('^Etat   : ') + GpState, CLR_BLACK);
+        End
+        Else DlgText(Hps, Hh, 10, Hh - 112, Acc('Aucun projet : Ajouter... pour en d^efinir un.'), CLR_DARKGRAY);
+        S := Acc('T^el^echarger : GIT.EXE clone (ou pull), sortie dans la fen^xtre Messages');
+        DlgText(Hps, Hh, 10, Hh - 54, S, CLR_DARKGRAY);
+        Dummy := WinEndPaint(Hps);
+      End;
+    WM_CONTROL :
+      If Lo16(Mp1) = ID_GLIST Then
+      Begin
+        If Hi16(Mp1) = LN_SELECT Then
+        Begin
+          GpSel := GpCur;
+          GpShowSel;
+        End
+        Else If Hi16(Mp1) = LN_ENTER Then
+        Begin
+          If GeFr = 0 Then GpDownload(GpCur);
+        End;
+      End;
+    WM_COMMAND :
+      Begin
+        K := Lo16(Mp1);
+        If (GeFr <> 0) And (K <> ID_GHELP) And (K <> ID_GCLOSE) And (K <> ID_DCANCEL) Then
+        Begin
+          { la boite Ajouter / Modifier est ouverte : elle d'abord }
+          Dummy := WinSetActiveWindow(HWND_DESKTOP, GeFr);
+          Exit;
+        End;
+        Case K Of
+          ID_GDL : If GpCur > 0 Then GpDownload(GpCur)
+                   Else Dummy := GBox(GpFr, Acc('Choisissez un projet dans la liste.'), Acc('T^el^echarger des projets'),
+                                      MB_OK Or MB_INFORMATION);
+          ID_GADD : GpEdit(0);
+          ID_GMOD : If GpCur > 0 Then GpEdit(GpCur);
+          ID_GDEL : If GpCur > 0 Then GpDelete(GpCur);
+          ID_GHELP : GpHelp;
+        Else
+          GpClose;
+        End;
+      End;
+    WM_CHAR :
+      If KeyDown(Mp1) And (Hi16(Mp2) = VK_ESC) Then GpClose
+      Else If KeyDown(Mp1) And (Hi16(Mp2) = VK_F1) Then GpHelp
+      Else If KeyDown(Mp1) And ((Hi16(Mp2) = VK_ENTER) Or (Hi16(Mp2) = VK_NEWLINE)) Then
+      Begin
+        If GpCur > 0 Then GpDownload(GpCur);
+      End
+      Else GpProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+    WM_CLOSE : GpClose;
+  Else
+    GpProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+  End;
+End;
+
+{ Fichier, Telecharger un projet... }
+Procedure ShowGitDlg;
+Var Cl : LongInt;
+Begin
+  If GpFr <> 0 Then
+  Begin
+    If GeFr <> 0 Then Dummy := WinSetActiveWindow(HWND_DESKTOP, GeFr)
+    Else Dummy := WinSetActiveWindow(HWND_DESKTOP, GpFr);
+    Exit;
+  End;
+  If (GpSel < 1) Or (GpSel > GpN) Then GpSel := 1;
+  If GpN = 0 Then GpSel := 0;
+  GpFr := OpenBox('CPGIT', Acc('T^el^echarger des projets'), 592, 376, Cl);
+  If GpFr = 0 Then Exit;
+  GpFill;
+  If GpLb <> 0 Then Dummy := WinSetFocus(HWND_DESKTOP, GpLb);
+End;
+
+{ ==================================================================== }
 { Menus                                                                 }
 { ==================================================================== }
 
@@ -7988,9 +9615,27 @@ Begin
   If N = 0 Then MenuInsert(Sub, MIS_TEXT, MIA_DISABLED, CM_RECNONE, '(aucun)');
 End;
 
+{ Fichier, Dossiers recents (explorateur) }
+Procedure BuildPRecentMenu;
+Var Sub, K, N : LongInt;
+Begin
+  Sub := SubMenu(CM_PRECMENU);
+  If Sub = 0 Then Exit;
+  For K := CM_PREC0 To CM_PRECNONE Do Dummy := WinSendMsg(Sub, MM_DELETEITEM, K, 0);
+  N := 0;
+  For K := 1 To MAXPREC Do
+    If PRecent[K] <> '' Then
+    Begin
+      MenuInsert(Sub, MIS_TEXT, 0, CM_PREC0 + K - 1, '~' + IStr(K) + ' ' + Copy(PRecent[K], 1, 56));
+      Inc(N);
+    End;
+  If N = 0 Then MenuInsert(Sub, MIS_TEXT, MIA_DISABLED, CM_PRECNONE, '(aucun)');
+End;
+
 Procedure MenuStates;
 Begin
   MenuAttr(CM_STOP, MIA_DISABLED, Not CompBusy);
+  MenuAttr(CM_DIRCLOSE, MIA_DISABLED, ExpDir = '');
   MenuAttr(CM_VTOOL, MIA_CHECKED, ShowTool);
   MenuAttr(CM_VSTATUS, MIA_CHECKED, ShowStatus);
   MenuAttr(CM_VLINES, MIA_CHECKED, ShowLines);
@@ -8031,6 +9676,11 @@ Begin
   MenuClose(H2, N);
   MItem(MIS_TEXT, 0, CM_OPEN, '~Ouvrir...' + Chr(9) + 'Ctrl+O');
   MItem(MIS_TEXT, 0, CM_EXAMPLES, 'E~xemples...');
+  { demande 371 : explorateur de dossier, puis les depots Git a telecharger }
+  MItem(MIS_TEXT, 0, CM_OPENDIR, 'Ouvrir un ~dossier...');
+  MItem(MIS_TEXT, MIA_DISABLED, CM_DIRCLOSE, 'Fermer ~le dossier');
+  MSep;
+  MItem(MIS_TEXT, 0, CM_GITDL, Acc('T^el^echarger un ~projet...'));
   MSep;
   MItem(MIS_TEXT, 0, CM_SAVE, '~Enregistrer' + Chr(9) + 'F2');
   MItem(MIS_TEXT, 0, CM_SAVEAS, 'Enregistrer ~sous...');
@@ -8041,9 +9691,13 @@ Begin
   H2 := MenuOpen;
   MItem(MIS_TEXT, MIA_DISABLED, CM_RECNONE, '(aucun)');
   MenuClose(H2, 1);
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, CM_PRECMENU, Acc('Dossiers r^e~cents'));
+  H2 := MenuOpen;
+  MItem(MIS_TEXT, MIA_DISABLED, CM_PRECNONE, '(aucun)');
+  MenuClose(H2, 1);
   MSep;
   MItem(MIS_TEXT, 0, CM_EXIT, '~Quitter' + Chr(9) + 'Alt+X');
-  MenuClose(H1, 13);
+  MenuClose(H1, 18);
   { Edition }
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 200, '~Edition');
   H1 := MenuOpen;
@@ -8162,6 +9816,7 @@ Begin
   MenuClose(H0, 9);
   MenuHw := WinCreateMenu(Frame, LongInt(@MenuT));
   BuildRecentMenu;
+  BuildPRecentMenu;
   UpdateWinMenu;
 End;
 
@@ -8189,7 +9844,17 @@ Begin
   If W < 0 Then Exit;
   MenuLen := 0;
   H0 := MenuOpen;
-  If Wins[W].Kind = WK_MSG Then
+  If Wins[W].Kind = WK_TREE Then
+  Begin
+    If (TrSel >= 0) And (TrSel < TrN) Then A := 0 Else A := MIA_DISABLED;
+    MItem(MIS_TEXT, A, CM_TREEOPEN, '~Ouvrir' + Chr(9) + Acc('Entr^ee'));
+    MItem(MIS_TEXT, 0, CM_TREEREF, '~Actualiser');
+    MSep;
+    MItem(MIS_TEXT, 0, CM_OPENDIR, 'Ouvrir un ~dossier...');
+    MItem(MIS_TEXT, 0, CM_DIRCLOSE, '~Fermer le dossier');
+    N := 5;
+  End
+  Else If Wins[W].Kind = WK_MSG Then
   Begin
     If (MsgSel >= 0) And (MsgSel < MsgCount) Then A := 0 Else A := MIA_DISABLED;
     MItem(MIS_TEXT, A, CM_MSGGO, Acc('~Aller ^a ce message') + Chr(9) + Acc('Entr^ee'));
@@ -8238,7 +9903,12 @@ Begin
   W := TopWin;
   If W < 0 Then Exit;
   TextArea(W, X1, Y1, X2, Y2);
-  If Wins[W].Kind = WK_MSG Then
+  If Wins[W].Kind = WK_TREE Then
+  Begin
+    X := X1 + 40;
+    Y := MinI(Y2 - 1, MaxI(Y1, Y1 + (TrSel - Wins[W].TopL + 1) * CHH));
+  End
+  Else If Wins[W].Kind = WK_MSG Then
   Begin
     X := X1 + 40;
     Y := MinI(Y2 - 1, MaxI(Y1, Y1 + (MsgSel - Wins[W].TopL + 1) * CHH));
@@ -9342,10 +11012,21 @@ End;
 { ouvrir un source ou un projet (.CPJ) ; un document vide sans nom et non
   modifie laisse sa place }
 Procedure OpenAny(N : String);
-Var W, K : LongInt;
+Var W, K, R : LongInt; S : String; SR : SearchRec;
 Begin
   N := Trim(N);
   If N = '' Then Exit;
+  If IsDir(N) Then
+  Begin
+    { un dossier : l'explorateur (demande 371), et son premier .CPJ s'il
+      en a un }
+    S := FullPath(N);
+    If S[Length(S)] <> '\' Then S := S + '\';
+    If Not ExpOpen(S) Then Exit;
+    FindFirst(S + '*.CPJ', AnyFile, SR);
+    If DosError = 0 Then N := S + SR.Name
+    Else Exit;
+  End;
   If ExtOf(N) = '.CPJ' Then
   Begin
     If Not ProjLoad(N) Then Exit;
@@ -9362,11 +11043,32 @@ Begin
     Redraw;
     Exit;
   End;
-  W := TopWin;
-  If (NZ = 1) And (W >= 0) And (Wins[W].Kind = WK_EDIT) And (Wins[W].FileName = '') And (Wins[W].Caption = '') And
+  { la seule fenetre de source (l'explorateur et les Messages a cote ne
+    comptent pas) }
+  W := -1; R := 0;
+  For K := 0 To NZ - 1 Do
+    If Wins[ZOrd[K]].Used And (Wins[ZOrd[K]].Kind = WK_EDIT) Then
+    Begin
+      W := ZOrd[K];
+      Inc(R);
+    End;
+  If (R = 1) And (W >= 0) And (Wins[W].FileName = '') And (Wins[W].Caption = '') And
      Not Wins[W].Modified And (Wins[W].NLines <= 1) And (LineLen(W, 0) = 0) Then
   Begin
-    If OpenDoc(N, False) >= 0 Then CloseWinNow(W);
+    K := OpenDoc(N, False);
+    If K >= 0 Then
+    Begin
+      { le source prend la place du document vide }
+      If (K <> W) And Not Wins[K].Max And Not Wins[W].Max Then
+      Begin
+        Wins[K].X := Wins[W].X; Wins[K].Y := Wins[W].Y;
+        Wins[K].W := Wins[W].W; Wins[K].H := Wins[W].H;
+        { au-dessus de la fenetre Messages ouverte en bas }
+        If (MsgWin >= 0) And Wins[MsgWin].Used And Not Wins[MsgWin].Max And (Wins[MsgWin].Y > Wins[K].Y + 140) And
+           (Wins[K].Y + Wins[K].H > Wins[MsgWin].Y) Then Wins[K].H := Wins[MsgWin].Y - Wins[K].Y - 2;
+      End;
+      CloseWinNow(W);
+    End;
   End
   Else If OpenDoc(N, False) >= 0 Then ;
 End;
@@ -9442,6 +11144,9 @@ End;
 
 Procedure Quit;
 Begin
+  If GitBusy Then
+    If AskYesNo(Acc('GIT.EXE t^el^echarge encore un projet. Quitter quand m^xme (le t^el^echargement continue sans ') +
+                Acc('l''EDI) ?'), PRODUCT, MB_YESNO Or MB_QUERY) <> MBID_YES Then Exit;
   If CompBusy Then
   Begin
     If AskYesNo(Acc('CPPC compile encore. L''arr^xter et quitter ?'), PRODUCT, MB_YESNO Or MB_QUERY) <> MBID_YES Then Exit;
@@ -9517,6 +11222,18 @@ Begin
   Case Id Of
     CM_NEW : If NewDoc >= 0 Then ;
     CM_OPEN : OpenFileDlg(DM_OPEN);
+    CM_OPENDIR : OpenFileDlg(DM_DIR);
+    CM_DIRCLOSE : ExpClose;
+    CM_GITDL : ShowGitDlg;
+    CM_TREEOPEN : TreeOpenItem(TrSel);
+    CM_TREEREF :
+      If ExpDir <> '' Then
+      Begin
+        TreeBuild;
+        TreeScroll;
+        StatusMsg := 'Explorateur : ' + IStr(TrN) + Acc(' ^el^ements');
+        Redraw;
+      End;
     CM_SAVE : If SrcWin >= 0 Then If SaveDoc(SrcWin) Then ;
     CM_SAVEAS :
       If SrcWin >= 0 Then
@@ -9693,6 +11410,22 @@ Begin
         BuildRecentMenu;
       End;
     End
+    Else If (Id >= CM_PREC0) And (Id < CM_PREC0 + MAXPREC) Then
+    Begin
+      K := Id - CM_PREC0 + 1;
+      If (PRecent[K] <> '') And IsDir(NoSlash(PRecent[K])) Then
+      Begin
+        If ExpOpen(PRecent[K]) Then ;
+      End
+      Else If PRecent[K] <> '' Then
+      Begin
+        ShowMsg(Acc('Dossier introuvable : ') + PRecent[K], PRODUCT, MB_OK Or MB_WARNING);
+        For W := K To MAXPREC - 1 Do PRecent[W] := PRecent[W + 1];
+        PRecent[MAXPREC] := '';
+        BuildPRecentMenu;
+        IniSave;
+      End;
+    End
     Else If (Id >= CM_WIN0) And (Id < CM_WIN0 + MAXWIN) Then
     Begin
       If Wins[Id - CM_WIN0].Used Then Activate(Id - CM_WIN0);
@@ -9702,7 +11435,7 @@ Begin
   UpdateWinMenu;
   { apres un menu, le clavier revient a l'editeur (sauf boite ouverte) }
   If (DlgFr = 0) And (InfoFr = 0) And (AboutFr = 0) And (OptFr = 0) And (FindFr = 0) And (CompFr = 0) And
-     (WinQueryActiveWindow(HWND_DESKTOP) = Frame) Then
+     (GpFr = 0) And (GeFr = 0) And (WinQueryActiveWindow(HWND_DESKTOP) = Frame) Then
     Dummy := WinSetFocus(HWND_DESKTOP, Client);
 End;
 
@@ -9792,7 +11525,7 @@ Begin
   Begin
     If (X >= Wx + BRD + 2) And (X < Wx + BRD + 2 + B) Then
     Begin
-      If CloseWin(W) Then ;
+      If CloseWin(W) Then MenuStates;
       Exit;
     End;
     If ((X >= Wx + Wd - BRD - 2 - B) And (X < Wx + Wd - BRD - 2)) Or Dbl Then
@@ -9859,6 +11592,16 @@ Begin
   If (X >= X1) And (X < X2) And (Y >= Y1) And (Y < Y2) Then
   Begin
     TextPos(W, X, Y, C, Ln0);
+    If Wins[W].Kind = WK_TREE Then
+    Begin
+      If (Y - Y1) Div CHH + Wins[W].TopL < TrN Then
+      Begin
+        TrSel := Ln0;
+        StatusMsg := TrPath[TrSel];
+        If Dbl Then TreeOpenItem(TrSel) Else Redraw;
+      End;
+      Exit;
+    End;
     If Wins[W].Kind = WK_MSG Then
     Begin
       If (Y - Y1) Div CHH + Wins[W].TopL < MsgCount Then MsgSel := Ln0;
@@ -9911,7 +11654,7 @@ Begin
       If (X >= X1) And (X < X2) And (Y >= Y1) And (Y < Y2) And (Wins[W].Kind = WK_EDIT) Then P := SPTR_TEXT
       Else If (X >= X2) And (Y >= Y2) And Not Wins[W].Max Then P := SPTR_SIZENWSE;
     End;
-    If CompBusy And (P = SPTR_ARROW) Then P := SPTR_WAIT;
+    If (CompBusy Or GitBusy) And (P = SPTR_ARROW) Then P := SPTR_WAIT;
     Dummy := WinSetPointer(HWND_DESKTOP, WinQuerySysPointer(HWND_DESKTOP, P, 0));
     Exit;
   End;
@@ -9983,7 +11726,11 @@ Begin
   If (X >= X1) And (X < X2) And (Y >= Y1) And (Y < Y2) Then
   Begin
     TextPos(W, X, Y, C, L);
-    If Wins[W].Kind = WK_MSG Then
+    If Wins[W].Kind = WK_TREE Then
+    Begin
+      If L < TrN Then TrSel := L;
+    End
+    Else If Wins[W].Kind = WK_MSG Then
     Begin
       If L < MsgCount Then MsgSel := L;
     End
@@ -10284,6 +12031,8 @@ Begin
       Begin
         Dummy := WinQueryWindowRect(H, LongInt(@Rc));
         CW := Rc[2]; CH := Rc[3];
+        { l'explorateur range a gauche garde toute la hauteur }
+        If (TreeWin >= 0) And Wins[TreeWin].Used And (EdLeft > 0) Then Wins[TreeWin].H := AreaH;
       End;
     WM_PAINT : PaintAll(H);
     WM_TIMER :
@@ -10294,6 +12043,7 @@ Begin
         If Busy And Not CompBusy Then MenuStates;
       End
       Else If (Mp1 And $FFFF) = 8 Then RunPoll
+      Else If (Mp1 And $FFFF) = 9 Then GitPoll
       Else MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
     WM_BUTTON1DOWN :
       Begin
@@ -10312,7 +12062,7 @@ Begin
           fermee posterait ce message apres l'ouverture de la fenetre du
           programme, qui passerait derriere l'EDI) }
         If (DlgFr = 0) And (OptFr = 0) And (FindFr = 0) And (InfoFr = 0) And (AboutFr = 0) And
-           (CompFr = 0) And (InModal = 0) And (RunSes < 0) Then
+           (CompFr = 0) And (GpFr = 0) And (GeFr = 0) And (InModal = 0) And (RunSes < 0) Then
         Begin
           If WinQueryActiveWindow(HWND_DESKTOP) <> Frame Then Dummy := WinSetActiveWindow(HWND_DESKTOP, Frame);
           Dummy := WinInvalidateRect(Frame, 0, 0);
@@ -10355,7 +12105,15 @@ Begin
           Exit;
         End;
         W := TopWin;
-        If (W >= 0) And (Wins[W].Kind = WK_MSG) Then
+        If (W >= 0) And (Wins[W].Kind = WK_TREE) Then
+        Begin
+          If KeyTreeWin(Fl, Vk) Then
+          Begin
+            MainProc := 1;
+            Exit;
+          End;
+        End
+        Else If (W >= 0) And (Wins[W].Kind = WK_MSG) Then
         Begin
           If KeyMsgWin(Fl, Vk) Then
           Begin
@@ -10387,6 +12145,39 @@ End;
 { ==================================================================== }
 
 Var TNb, TBad : LongInt;
+
+{ fichier d'essai : lignes separees par | }
+Procedure TFile(N, S : String);
+Var F : Text; P : LongInt;
+Begin
+  MakeDirs(DirOf(N));
+  Assign(F, N);
+  {$I-} Rewrite(F); {$I+}
+  If IOResult <> 0 Then Exit;
+  Repeat
+    P := Pos('|', S);
+    If P = 0 Then
+    Begin
+      WriteLn(F, S);
+      S := '';
+    End
+    Else
+    Begin
+      WriteLn(F, Copy(S, 1, P - 1));
+      S := Copy(S, P + 1, 255);
+    End;
+  Until S = '';
+  Close(F);
+  If IOResult <> 0 Then ;
+End;
+
+Procedure TErase(N : String);
+Var F : File;
+Begin
+  Assign(F, N);
+  {$I-} Erase(F); {$I+}
+  If IOResult <> 0 Then ;
+End;
 
 Procedure TCheck(Name : String; Ok : Boolean; Detail : String);
 Begin
@@ -10527,7 +12318,7 @@ Begin
 End;
 
 Procedure RunTests;
-Var W, W2, K, Ok : LongInt; S, T : String; Fd, Sys : Boolean; F : Text;
+Var W, W2, K, Ok : LongInt; S, T, D : String; Fd, Sys : Boolean; F : Text;
 Begin
   TNb := 0; TBad := 0;
   Log('CPPDEV /TEST - ' + PRODUCT + ' ' + VERSION);
@@ -10830,6 +12621,90 @@ Begin
   FindCase := True; FindWord := True;
   TCheck('recherche mot entier', (FindIn('int', 'print(x); int', 1) = 11), IStr(FindIn('int', 'print(x); int', 1)));
   FindWord := False; FindCase := False;
+  { 12. explorateur (demande 371) : arbre d'un dossier d'essai }
+  D := WorkDir + 'CPTREE';
+  MakeDirs(D + '\LIB\');
+  MakeDirs(D + '\.GIT\');
+  TFile(D + '\b.cpp', '// essai'); TFile(D + '\A.TXT', 'essai'); TFile(D + '\LIB\x.h', '// essai'); TFile(D + '\.GIT\HEAD', 'ref');
+  TCheck('explorateur : dossier ouvert', ExpOpen(D) And (ExpDir = UpStr(D) + '\'), ExpDir);
+  S := '';
+  For K := 0 To TrN - 1 Do S := S + IStr(TrLevel[K]) + ':' + TrName[K] + ' ';
+  TCheck('explorateur : arbre (dossiers d''abord, sans .git)', (TrN = 4) And (UpStr(TrName[1]) = 'LIB') And
+         (UpStr(TrName[2]) = 'A.TXT') And (UpStr(TrName[3]) = 'B.CPP') And TrDir[1] And Not TrDir[3], S);
+  TCheck('explorateur : icones', (TreeIcon(1) = 15) And (TreeIcon(2) = 17) And (TreeIcon(3) = 18), '');
+  TreeOpenItem(1);
+  S := '';
+  For K := 0 To TrN - 1 Do S := S + IStr(TrLevel[K]) + ':' + TrName[K] + ' ';
+  TCheck('explorateur : deplier un dossier', (TrN = 5) And (UpStr(TrName[2]) = 'X.H') And (TrLevel[2] = 2) And
+         TrOpen[1] And (TreeIcon(1) = 16) And (TrSel = 1), S);
+  TreeOpenItem(1);
+  TCheck('explorateur : replier', (TrN = 4) And Not TrOpen[1], IStr(TrN));
+  TCheck('explorateur : dossier non vide', DirHasFiles(D) And Not DirHasFiles(D + '\LIB\RIEN'), '');
+  ExpClose;
+  TCheck('explorateur : dossier ferme', (ExpDir = '') And (TrN = 0), ExpDir);
+  TErase(D + '\b.cpp'); TErase(D + '\A.TXT'); TErase(D + '\LIB\x.h'); TErase(D + '\.GIT\HEAD');
+  {$I-} RmDir(D + '\LIB'); RmDir(D + '\.GIT'); RmDir(D); {$I+}
+  If IOResult <> 0 Then ;
+  { 13. Telecharger un projet : liste dans CPPDEV.INI, lignes de GIT.EXE }
+  T := IniPath;
+  IniPath := WorkDir + 'CPTEST.INI';
+  IniTest := True;
+  TErase(IniPath);
+  GpSeen := False; GpN := 0;
+  GpFix;
+  TCheck('projets : liste par defaut', (GpN = 1) And (GpName[1] = 'corail-Purple') And
+         (GpUrl[1] = 'https://github.com/gladir/corail-Purple') And (GpDir[1] = 'C:\SOURCE\corail-Purple'),
+         IStr(GpN) + ' ' + GpName[1] + ' ' + GpDir[1]);
+  Inc(GpN);
+  GpName[GpN] := 'Essai'; GpUrl[GpN] := 'http://10.0.2.2:8000/essai.git'; GpDir[GpN] := 'D:\DEPOTS\Essai';
+  PRecent[1] := 'C:\SOURCE\CORAIL-PURPLE\';
+  GpSave;
+  GpN := 0; PRecent[1] := '';
+  IniRead;
+  GpFix;
+  TCheck('projets : ecrits puis relus (CPPDEV.INI)', (GpN = 2) And (GpName[2] = 'Essai') And
+         (GpUrl[2] = 'http://10.0.2.2:8000/essai.git') And (GpDir[2] = 'D:\DEPOTS\Essai') And
+         (GpName[1] = 'corail-Purple') And (GpDir[1] = 'C:\SOURCE\corail-Purple'), IStr(GpN) + ' ' + GpName[1]);
+  TCheck('dossiers recents : ecrits puis relus', PRecent[1] = 'C:\SOURCE\CORAIL-PURPLE\', PRecent[1]);
+  GpRemove(1);
+  GpSave;
+  GpN := 0;
+  IniRead;
+  GpFix;
+  TCheck('projets : supprimer', (GpN = 1) And (GpName[1] = 'Essai'), IStr(GpN) + ' ' + GpName[1]);
+  GpRemove(1);
+  GpSave;
+  GpN := 5;
+  IniRead;
+  GpFix;
+  TCheck('projets : liste videe (pas de projet predefini)', GpN = 0, IStr(GpN));
+  TErase(IniPath);
+  IniRead;
+  GpFix;
+  TCheck('projets : sans CPPDEV.INI, le projet predefini', (GpN = 1) And (GpName[1] = 'corail-Purple'), IStr(GpN));
+  IniTest := False;
+  IniPath := T;
+  PRecent[1] := '';
+  TCheck('projets : nom d''apres l''adresse', (GpRepoName('https://github.com/gladir/corail-Purple') =
+         'corail-Purple') And (GpRepoName('http://h/x/depot.git/') = 'depot'), GpRepoName('http://h/x/depot.git/'));
+  TCheck('projets : dossier par defaut', GpDefDir('Abc') = 'C:\SOURCE\Abc', GpDefDir('Abc'));
+  TCheck('projets : noms permis', GpValidName('corail-Purple') And Not GpValidName('a/b') And
+         Not GpValidName('') And Not GpValidName('x:y'), '');
+  TCheck('projets : dossier de destination', (GpDest('C:\SOURCE\corail-Purple\') = 'C:\SOURCE\corail-Purple') And
+         (GpDest('SOURCE\x') = '') And (GpDest('C:\') = '') And GpSame('c:\source\', 'C:\SOURCE'),
+         GpDest('C:\SOURCE\corail-Purple\'));
+  S := GitArgs(GP_DEFURL, 'C:\SOURCE\corail-Purple', False);
+  TCheck('git clone : ligne de commande', S = '--stderr-to-stdout -c color.ui=false clone ' +
+         'https://github.com/gladir/corail-Purple C:\SOURCE\corail-Purple', S);
+  S := GitArgs(GP_DEFURL, 'C:\MES PROJETS\Corail', True);
+  TCheck('git pull : ligne de commande', S = '--stderr-to-stdout -c color.ui=false -C "C:\MES PROJETS\Corail" pull', S);
+  S := GitTo850('connexion s'#233'curis'#233'e impossible '#224' x, d'#195#169'p'#195#180't');
+  TCheck('sortie de git : accents ISO 8859-1 et UTF-8', S = 'connexion s'#130'curis'#130'e impossible '#133' x, d'#130'p'#147't', S);
+  GpHelpText;
+  S := '';
+  For K := 0 To MinI(LLen, 255) - 1 Do S := S + Chr(LBuf[K]);
+  TCheck('projets : rubrique d''aide', (LLen > 300) And (Pos('corail-Purple', S) > 0) And (Pos('Fichier, T', S) = 1),
+         Copy(S, 1, 60));
   Log('');
   Log('CPPDEV /TEST : ' + IStr(TNb) + ' essais, ' + IStr(TNb - TBad) + ' reussis, ' + IStr(TBad) + ' echec(s)');
   If TBad = 0 Then Log('CPPDEV /TEST : TOUT VA BIEN') Else Log('CPPDEV /TEST : ECHECS');
@@ -10849,6 +12724,10 @@ BEGIN
   InsMode := True;
   Target := TG_OS2;
   MsgWin := -1; MsgSel := -1; MsgCount := 0;
+  TreeWin := -1; ExpDir := ''; TrN := 0; TrSel := 0; OpenN := 0;
+  For K := 1 To MAXPREC Do PRecent[K] := '';
+  GpN := 0; GpSeen := False; IniTest := False; IniDir0 := '';
+  GpFr := 0; GpCl := 0; GpLb := 0; GpSel := 0; GeFr := 0; GeCl := 0; GitBusy := False;
   NZ := 0;
   Drag := DG_NONE; DragWin := -1;
   PendCmd := 0; CloseCmd := CM_CLOSE; PendRun := False; CompBusy := False; RunKind := RK_NONE; RunSes := -1;
@@ -10893,6 +12772,7 @@ BEGIN
   If Not DirWritable(WorkDir) Then
     If DirWritable('D:\') Then WorkDir := 'D:\'
     Else If DirWritable('C:\') Then WorkDir := 'C:\';
+  IniDir0 := WorkDir;
   If TestMode Then
   Begin
     RunTests;
@@ -10900,6 +12780,7 @@ BEGIN
   End;
   S := DlgDir;
   IniLoad;
+  GpFix;
   { les exemples l'emportent sur le dossier memorise au lancement sans fichier }
   If S <> '' Then DlgDir := S;
   If DlgDir <> '' Then FirstOpen := False;
@@ -10914,6 +12795,8 @@ BEGIN
   Dummy := WinRegisterClass(Hab, Z('CPCOMP'), LongInt(@CompProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('CPABOUT'), LongInt(@AboutProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('CPFIND'), LongInt(@FindProc), 0, 0);
+  Dummy := WinRegisterClass(Hab, Z('CPGIT'), LongInt(@GpProc), 0, 0);
+  Dummy := WinRegisterClass(Hab, Z('CPGITED'), LongInt(@GeProc), 0, 0);
   { memoire partagee de la progression de CPPC (/PRG) }
   PrgMem := 0;
   If DosAllocSharedMem(LongInt(@PrgMem), Z('\SHAREMEM\ZCPPC.PRG'), 4096, $13) <> 0 Then

@@ -740,7 +740,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/CPPDEV.PAS</b></td>
-			<td>C++ Developer (dossier Developer Kit du bureau) : EDI multifenêtre du C++ (coloration, retrait automatique, classes et fonctions, aller à la déclaration, en-têtes, .CPP créé depuis l'en-tête, préprocesseur, projets .CPJ, modèles, exemples) aux menus d'OS/2, qui appelle CPPC.EXE sans bloquer le bureau. Cibles : OS/2, Windows, DOS, DLL Windows, Linux 32 et 64 bits (demande 237) et, nouveau (demande 241), macOS 64 bits (Mach-O, lancé par MACHORUN). Demande 254 : et macOS 64 bits ARM (Mach-O arm64, <code>Cible=MACOSARM64</code>). Demande 262 : et Android ARM64 (ELF aarch64, <code>Cible=ANDROID64</code>).</td>
+			<td>C++ Developer (dossier Developer Kit du bureau) : EDI multifenêtre du C++ (coloration, retrait automatique, classes et fonctions, aller à la déclaration, en-têtes, .CPP créé depuis l'en-tête, préprocesseur, projets .CPJ, modèles, exemples) aux menus d'OS/2, qui appelle CPPC.EXE sans bloquer le bureau. Cibles : OS/2, Windows, DOS, DLL Windows, Linux 32 et 64 bits (demande 237) et, nouveau (demande 241), macOS 64 bits (Mach-O, lancé par MACHORUN). Demande 254 : et macOS 64 bits ARM (Mach-O arm64, <code>Cible=MACOSARM64</code>). Demande 262 : et Android ARM64 (ELF aarch64, <code>Cible=ANDROID64</code>). Demande 371 : explorateur de dossier et Fichier → Télécharger un projet... (dépôts Git par GIT.EXE, projet prédéfini corail-Purple dans C:\SOURCE\corail-Purple).</td>
 		</tr>
 		<tr>
 			<td><b>RUSTC.PAS</b></td>
