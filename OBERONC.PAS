@@ -147,6 +147,25 @@
   defaut) ; le meme source se compile avec Free Pascal (fpc -Mtp
   OBERONC.PAS) pour des essais sous Linux, ou OBERONC accepte en plus la
   cible cachee /T:LINUX (ELF i386, appels systeme int 80h).
+
+  Optimisations d'OS2PC (demande 367) : directive OPTIMIZATION
+  REGVAR,PEEPHOLE (sous IFDEF OS2PC) et des routines courtes marquees
+  Register (parametres dans EAX, EDX et ECX) : tampons (BufB, BufW, BufD,
+  BufZero, BufMem...), noms (NameHashOf, NameSame, NameIdP), lexeur
+  (LxCh, IsIdCh, AddTok, LexStrLit...), table des objets (FindIn,
+  AddToScope, ObjHashOf), sortes de types (BaseOf, TClass, IsInt,
+  IsStructT, MemOfT...), jetons (TKAt, Accept, TkMulOp...) et emission du
+  code (CB, CD, ModRM, LabRef, MovRM...). Ce qui empechait l'optimiseur a
+  ete retire : le lexeur (LexText) lit le texte par un pointeur local,
+  en codes ASCII, et forme les identificateurs sur place ; les messages
+  d'erreur et les chaines sont dans des routines a part ; appartenance a
+  un ensemble constant remplacee par des comparaisons. Grow ne remet a
+  zero que la partie nouvelle ; FindIn lit un index de hachage (portee,
+  nom) au lieu de parcourir la liste de la portee ; IndexLibrary ne
+  traite a part que les lignes %%MOD ; StrToDbl divise en base 65536
+  quand le denominateur tient sur 32 bits ; SearchModFile n'essaie pas
+  deux fois la meme forme du nom. Les fichiers produits et les messages
+  sont identiques octet pour octet (WIKI, page Programmes Developer Kit).
 }
 
 Program OBERONC;
@@ -159,6 +178,13 @@ Program OBERONC;
 {$M 16777216}
 
 Uses Dos;
+
+{$IFDEF OS2PC}
+{ demande 367 : variables locales en registres (ESI, EDI, EBX) et
+  optimisations a lucarne d'OS2PC ; parametres des routines Register
+  dans EAX, EDX et ECX }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 
 { Partie 1 - Constantes, types de base et utilitaires                  }
 { ==================================================================== }
@@ -203,12 +229,14 @@ Begin
   If NC < 64 Then NC := 64;
   While NC < Need Do NC := NC * 2;
   GetMem(Q, NC * Sz);
-  FillChar(Q^, NC * Sz, 0);
   If (P <> Nil) And (Cap > 0) Then
   Begin
+    { demande 367 : l'ancien contenu est recopie, seule la suite est mise a zero }
     Move(P^, Q^, Cap * Sz);
+    FillChar(PByteArr(Q)^[Cap * Sz], (NC - Cap) * Sz, 0);
     FreeMem(P, Cap * Sz);
-  End;
+  End
+  Else FillChar(Q^, NC * Sz, 0);
   P := Q;
   Cap := NC;
 End;
@@ -218,26 +246,26 @@ Begin
   B.P := Nil; B.Len := 0; B.Cap := 0;
 End;
 
-Procedure BufNeed(Var B : TBuf; N : LongInt);
+Procedure BufNeed(Var B : TBuf; N : LongInt); Register;
 Begin
   If B.Len + N > B.Cap Then Grow(Pointer(B.P), B.Cap, B.Len + N, 1);
 End;
 
-Procedure BufB(Var B : TBuf; V : LongInt);
+Procedure BufB(Var B : TBuf; V : LongInt); Register;
 Begin
   If B.Len + 1 > B.Cap Then Grow(Pointer(B.P), B.Cap, B.Len + 1, 1);
   B.P^[B.Len] := Byte(V);
   Inc(B.Len);
 End;
 
-Procedure BufW(Var B : TBuf; V : LongInt);
+Procedure BufW(Var B : TBuf; V : LongInt); Register;
 Begin
   If B.Len + 2 > B.Cap Then Grow(Pointer(B.P), B.Cap, B.Len + 2, 1);
   B.P^[B.Len] := Byte(V); B.P^[B.Len + 1] := Byte(V Shr 8);
   Inc(B.Len, 2);
 End;
 
-Procedure BufD(Var B : TBuf; V : LongInt);
+Procedure BufD(Var B : TBuf; V : LongInt); Register;
 Begin
   If B.Len + 4 > B.Cap Then Grow(Pointer(B.P), B.Cap, B.Len + 4, 1);
   B.P^[B.Len] := Byte(V); B.P^[B.Len + 1] := Byte(V Shr 8);
@@ -245,32 +273,44 @@ Begin
   Inc(B.Len, 4);
 End;
 
-Procedure BufStr(Var B : TBuf; Const S : String);
-Var I : LongInt;
+{ demande 367 : N octets en P ajoutes au tampon (sans copie de chaine) }
+Procedure BufMem(Var B : TBuf; P : PByteArr; N : LongInt); Register;
 Begin
-  For I := 1 To Length(S) Do BufB(B, Ord(S[I]));
-End;
-
-Procedure BufZero(Var B : TBuf; N : LongInt);
-Var I : LongInt;
-Begin
+  If N <= 0 Then Exit;
   BufNeed(B, N);
-  For I := 0 To N - 1 Do B.P^[B.Len + I] := 0;
+  Move(P^, B.P^[B.Len], N);
   Inc(B.Len, N);
 End;
 
-Procedure BufAlign(Var B : TBuf; A : LongInt);
+Procedure BufStr(Var B : TBuf; Const S : String);
+Begin
+  { demande 367 : une reservation et une copie (meme contenu, meme
+    capacite finale que BufB octet par octet) }
+  If Length(S) = 0 Then Exit;
+  BufNeed(B, Length(S));
+  Move(S[1], B.P^[B.Len], Length(S));
+  Inc(B.Len, Length(S));
+End;
+
+Procedure BufZero(Var B : TBuf; N : LongInt); Register;
+Begin
+  BufNeed(B, N);
+  If N > 0 Then FillChar(B.P^[B.Len], N, 0);
+  Inc(B.Len, N);
+End;
+
+Procedure BufAlign(Var B : TBuf; A : LongInt); Register;
 Begin
   While (B.Len Mod A) <> 0 Do BufB(B, 0);
 End;
 
-Procedure BufPutD(Var B : TBuf; Ofs, V : LongInt);
+Procedure BufPutD(Var B : TBuf; Ofs, V : LongInt); Register;
 Begin
   B.P^[Ofs] := Byte(V); B.P^[Ofs + 1] := Byte(V Shr 8);
   B.P^[Ofs + 2] := Byte(V Shr 16); B.P^[Ofs + 3] := Byte(V Shr 24);
 End;
 
-Function BufGetD(Var B : TBuf; Ofs : LongInt) : LongInt;
+Function BufGetD(Var B : TBuf; Ofs : LongInt) : LongInt; Register;
 Begin
   BufGetD := LongInt(B.P^[Ofs]) Or (LongInt(B.P^[Ofs + 1]) Shl 8) Or
     (LongInt(B.P^[Ofs + 2]) Shl 16) Or (LongInt(B.P^[Ofs + 3]) Shl 24);
@@ -462,36 +502,53 @@ Var
   NameCnt, NameCap, NameNCap : LongInt;
   NameHead : Array[0..NAME_HASH - 1] Of LongInt;
 
-Function NameHashOf(Const S : String) : LongInt;
+{ demande 367 : le nom est lu par son adresse (N octets en P), sans
+  copie de chaine : le lexeur le prend directement dans le texte }
+Function NameHashOf(P : PByteArr; N : LongInt) : LongInt; Register;
 Var H, I : LongInt;
 Begin
   H := 5381;
-  For I := 1 To Length(S) Do H := ((H Shl 5) + H + Ord(S[I])) And $FFFFFF;
+  For I := 0 To N - 1 Do H := ((H Shl 5) + H + P^[I]) And $FFFFFF;
   NameHashOf := H And (NAME_HASH - 1);
 End;
 
-Function NameId(Const S : String) : LongInt;
-Var H, K : LongInt; P : PStr; B : PByteArr;
+{ meme nom (N octets en P) que la chaine Q ? }
+Function NameSame(Q, P : PByteArr; N : LongInt) : Boolean; Register;
+Var I : LongInt;
 Begin
-  H := NameHashOf(S);
+  NameSame := False;
+  If Q^[0] <> N Then Exit;
+  For I := 0 To N - 1 Do If Q^[I + 1] <> P^[I] Then Exit;
+  NameSame := True;
+End;
+
+Function NameIdP(P : PByteArr; N : LongInt) : LongInt; Register;
+Var H, K : LongInt; B : PByteArr;
+Begin
+  H := NameHashOf(P, N);
   K := NameHead[H];
   While K > 0 Do
   Begin
-    If NameStr^[K]^ = S Then Begin NameId := K; Exit; End;
+    If NameSame(PByteArr(NameStr^[K]), P, N) Then Begin NameIdP := K; Exit; End;
     K := NameNext^[K];
   End;
   Inc(NameCnt);
   If NameCnt >= NameCap Then Grow(Pointer(NameStr), NameCap, NameCnt + 1, SizeOf(PStr));
   If NameCnt >= NameNCap Then Grow(Pointer(NameNext), NameNCap, NameCnt + 1, 4);
   { OS2PC lit aussi les chaines jusqu'au zero final : on le range }
-  GetMem(B, Length(S) + 2);
-  Move(S, B^, Length(S) + 1);
-  B^[Length(S) + 1] := 0;
-  P := Pointer(B);
-  NameStr^[NameCnt] := P;
+  GetMem(B, N + 2);
+  B^[0] := N;
+  If N > 0 Then Move(P^, B^[1], N);
+  B^[N + 1] := 0;
+  NameStr^[NameCnt] := Pointer(B);
   NameNext^[NameCnt] := NameHead[H];
   NameHead[H] := NameCnt;
-  NameId := NameCnt;
+  NameIdP := NameCnt;
+End;
+
+Function NameId(Const S : String) : LongInt;
+Begin
+  NameId := NameIdP(PByteArr(@S[1]), Length(S));
 End;
 
 Function NameOf(K : LongInt) : String;
@@ -841,7 +898,7 @@ Function StrToDbl(Const S : String; Var D : Double) : Boolean;
 Var
   I, Nd, E10, Ev, Sh, Lq, Ebin, B, Grp, GrpN : LongInt;
   Dot, Neg, Trunc1, Sticky, Up : Boolean;
-  Q, M, Dropped, Half, Bits : Int64;
+  Q, M, Dropped, Half, Bits, DenV, RemV : Int64;
   Dg : Array[0..767] Of Byte;
 Begin
   StrToDbl := True;
@@ -908,16 +965,36 @@ Begin
   Else If Sh < 0 Then Begin BigShl(BgTmp, BgDen, -Sh); BgDen := BgTmp; End;
   { quotient binaire (au plus 59 bits) }
   Q := 0;
-  For B := 59 DownTo 0 Do
+  If BigBits(BgDen) <= 32 Then
   Begin
-    BigShl(BgTmp, BgDen, B);
-    If BigCmp(BgNum, BgTmp) >= 0 Then
+    { demande 367 : denominateur de 32 bits au plus (cas courant : peu de
+      decimales) : division en base 65536, chiffre par chiffre ; le meme
+      quotient et le meme reste que la division binaire ci-dessous }
+    DenV := 0;
+    For I := BgDen.N - 1 DownTo 0 Do DenV := DenV * 65536 + BgDen.L[I];
+    RemV := 0;
+    While (BgNum.N > 0) And (BgNum.L[BgNum.N - 1] = 0) Do Dec(BgNum.N);
+    For I := BgNum.N - 1 DownTo 0 Do
     Begin
-      BigSub(BgNum, BgTmp);
-      Q := Q Or (Int64(1) Shl B);
+      RemV := RemV * 65536 + BgNum.L[I];
+      Q := Q * 65536 + RemV Div DenV;
+      RemV := RemV Mod DenV;
     End;
+    Sticky := RemV > 0;
+  End
+  Else
+  Begin
+    For B := 59 DownTo 0 Do
+    Begin
+      BigShl(BgTmp, BgDen, B);
+      If BigCmp(BgNum, BgTmp) >= 0 Then
+      Begin
+        BigSub(BgNum, BgTmp);
+        Q := Q Or (Int64(1) Shl B);
+      End;
+    End;
+    Sticky := BigBits(BgNum) > 0;
   End;
-  Sticky := BigBits(BgNum) > 0;
   Lq := 0; M := Q;
   While M > 0 Do Begin Inc(Lq); M := M Shr 1; End;
   Ebin := Lq - 1 - Sh;
@@ -1010,7 +1087,7 @@ Begin
     If NameId(KW_NAMES[I]) <> I Then Fatal('mots r' + #130 + 'serv' + #130 + 's');
 End;
 
-Function LxCh(Ofs : LongInt) : LongInt;
+Function LxCh(Ofs : LongInt) : LongInt; Register;
 Begin
   If LxPos + Ofs < LxEnd Then LxCh := LxBuf.P^[LxPos + Ofs] Else LxCh := 0;
 End;
@@ -1020,33 +1097,32 @@ Begin
   ErrorAt(LxLine, (LxFile Shl 16) Or (LxPos - LxLineStart + 1), Msg);
 End;
 
-Function IsIdCh(C : LongInt) : Boolean;
+Function IsIdCh(C : LongInt) : Boolean; Register;
 Begin
   IsIdCh := ((C >= 65) And (C <= 90)) Or ((C >= 97) And (C <= 122)) Or
     ((C >= 48) And (C <= 57)) Or (C = 95);
 End;
 
-Function IsLetter(C : LongInt) : Boolean;
+Function IsLetter(C : LongInt) : Boolean; Register;
 Begin
   IsLetter := ((C >= 65) And (C <= 90)) Or ((C >= 97) And (C <= 122)) Or (C = 95);
 End;
 
-Function DigVal(C : LongInt) : LongInt;
+Function DigVal(C : LongInt) : LongInt; Register;
 Begin
   If (C >= 48) And (C <= 57) Then DigVal := C - 48
   Else If (C >= 65) And (C <= 70) Then DigVal := C - 55
   Else DigVal := 99;
 End;
 
-Procedure AddTok(K, Col : LongInt);
+Procedure AddTok(K, Col : LongInt); Register;
 Begin
-  TokGrow;
+  If TokCnt + 1 >= TokCap Then TokGrow;
   TokK^[TokCnt] := K;
   TokLn^[TokCnt] := LxLine;
   TokCl^[TokCnt] := (LxFile Shl 16) Or Col;
-  TokN^[TokCnt] := 0;
-  TokV^[TokCnt] := 0;
-  TokR^[TokCnt] := 0;
+  { demande 367 : TokN, TokV et TokR de ce jeton sont deja a zero (Grow
+    met a zero la partie nouvelle des tableaux, TokCnt ne recule jamais) }
   Inc(TokCnt);
 End;
 
@@ -1224,122 +1300,190 @@ End;
 
 { ---------------- analyse d'un texte ---------------- }
 
+{ demande 367 : jeton avec son nom (identificateur) ou son litteral
+  (chaine) ; erreurs du lexeur dans des routines a part : les chaines des
+  messages prennent ESI et EDI, LexText garde ainsi ses variables dans
+  les registres }
+Procedure AddTokN(K, Col, N : LongInt); Register;
+Begin
+  AddTok(K, Col);
+  TokN^[TokCnt - 1] := N;
+End;
+
+Procedure AddTokStr(Col, SL, N : LongInt); Register;
+Begin
+  AddTok(T_STR, Col);
+  TokN^[TokCnt - 1] := SL;
+  TokV^[TokCnt - 1] := N;
+End;
+
+Procedure LxErrComment(St, FileNo, Col : LongInt); Register;
+Begin
+  ErrorAt(St, (FileNo Shl 16) Or Col, 'commentaire non termin' + #130 + ' (*');
+End;
+
+Procedure LxErrString(FileNo, Col : LongInt); Register;
+Begin
+  ErrorAt(LxLine, (FileNo Shl 16) Or Col, 'cha' + #140 + 'ne non termin' + #130 + 'e');
+End;
+
+Procedure LxErrChar(FileNo, Col, C : LongInt); Register;
+Begin
+  ErrorAt(LxLine, (FileNo Shl 16) Or Col, 'caract' + #138 + 're inattendu (code ' + IStr(C) + ')');
+End;
+
+Procedure LxErrIfEnd;
+Begin
+  LxErr('#IF sans #END');
+End;
+
+{ chaine "..." ou '...' (Q : guillemet) depuis Pos (apres le guillemet) ;
+  rend la position qui suit }
+Function LexStrLit(Pos, Q, Col : LongInt) : LongInt; Register;
+Var N, E : LongInt; P : PByteArr;
+Begin
+  P := LxBuf.P; E := LxEnd;
+  N := 0;
+  While (Pos < E) And (P^[Pos] <> Q) And (P^[Pos] <> 10) Do
+  Begin
+    If N < 8000 Then Begin SCur[N] := P^[Pos]; N := N + 1; End;
+    Pos := Pos + 1;
+  End;
+  If (Pos < E) And (P^[Pos] = Q) Then Pos := Pos + 1
+  Else LxErrString(LxFile, Col);
+  { retours de ligne avant la fin : ne pas compter le CR }
+  If (N > 0) And (SCur[N - 1] = 13) Then N := N - 1;
+  SCurLen := N;
+  AddTokStr(Col, SLitAdd, N);
+  LexStrLit := Pos;
+End;
+
+{ tampon du lexeur (champs d'un article global : EBX, hors de LexText) }
+Procedure LxSetBuf(Var B : TBuf); Register;
+Begin
+  LxBuf.P := B.P; LxBuf.Len := B.Len; LxBuf.Cap := B.Cap;
+End;
+
 { jetons du texte B[From..To-1] (fichier FileNo, premiere ligne Line0) }
 Procedure LexText(Var B : TBuf; From, To_, FileNo, Line0 : LongInt);
-Var C, Col, St, K, Depth, Q, N, SL : LongInt; S : String; AtLineStart : Boolean;
+Var C, Col, St, K, Depth, Q, N, E, Pos, AtLs, Nid : LongInt; P : PByteArr;
 Begin
-  LxBuf := B;
+  LxSetBuf(B);
   LxPos := From; LxEnd := To_;
   LxLine := Line0; LxLineStart := From;
   LxFile := FileNo;
   PpTop := 0;
-  AtLineStart := True;
-  While LxPos < LxEnd Do
+  { demande 367 : position, texte et fin dans des variables locales
+    (registres) ; LxPos n'est mis a jour qu'autour des routines qui le
+    lisent (preprocesseur, nombres). Caracteres en codes ASCII : une
+    constante caractere (Ord('x')) prendrait EBX, comme un indice calcule
+    (P^[Pos + 1] : on passe par Q). Le resultat d'une fonction va d'abord
+    dans une variable a part (V := F(...) prend l'adresse de V), et
+    Pos := Pos + 1 suit l'appel d'AddTok (avant un appel, OS2PC garde
+    l'affectation par adresse). }
+  P := B.P; E := To_; Pos := From;
+  AtLs := 1;
+  While Pos < E Do
   Begin
-    C := LxBuf.P^[LxPos];
+    C := P^[Pos];
     If C = 10 Then
     Begin
-      Inc(LxPos); Inc(LxLine); LxLineStart := LxPos;
-      AtLineStart := True;
+      Pos := Pos + 1; LxLine := LxLine + 1; LxLineStart := Pos;
+      AtLs := 1;
       Continue;
     End;
-    If (FileNo = 0) And AtLineStart And (C = Ord('#')) Then
+    If (AtLs <> 0) And (FileNo = 0) Then
     Begin
-      PpDirective;
-      Continue;
+      { # }
+      If C = 35 Then Begin LxPos := Pos; PpDirective; Pos := LxPos; Continue; End;
+      If Not PpActive Then Begin LxPos := Pos; PpSkipLine; Pos := LxPos; Continue; End;
     End;
-    If (FileNo = 0) And AtLineStart And Not PpActive Then
-    Begin
-      PpSkipLine;
-      Continue;
-    End;
-    AtLineStart := False;
-    If (C = 32) Or (C = 9) Or (C = 13) Or (C = 12) Or (C = 26) Then Begin Inc(LxPos); Continue; End;
-    Col := LxPos - LxLineStart + 1;
+    AtLs := 0;
+    If (C = 32) Or (C = 9) Or (C = 13) Or (C = 12) Or (C = 26) Then Begin Pos := Pos + 1; Continue; End;
+    Col := Pos - LxLineStart + 1;
     { commentaires (* *) emboites et pragmas <* *> }
-    If (C = Ord('(')) And (LxCh(1) = Ord('*')) Then
+    Q := Pos + 1;
+    If (C = 40) And (Q < E) And (P^[Q] = 42) Then
     Begin
       Depth := 1;
       St := LxLine;
-      Inc(LxPos, 2);
-      While (LxPos < LxEnd) And (Depth > 0) Do
+      Pos := Pos + 2;
+      While (Pos < E) And (Depth > 0) Do
       Begin
-        C := LxBuf.P^[LxPos];
-        If C = 10 Then Begin Inc(LxPos); Inc(LxLine); LxLineStart := LxPos; Continue; End;
-        If (C = Ord('(')) And (LxCh(1) = Ord('*')) Then Begin Inc(Depth); Inc(LxPos, 2); Continue; End;
-        If (C = Ord('*')) And (LxCh(1) = Ord(')')) Then Begin Dec(Depth); Inc(LxPos, 2); Continue; End;
-        Inc(LxPos);
+        C := P^[Pos];
+        If C = 10 Then Begin Pos := Pos + 1; LxLine := LxLine + 1; LxLineStart := Pos; Continue; End;
+        { ( * et * ) }
+        Q := Pos + 1;
+        If (C = 40) And (Q < E) And (P^[Q] = 42) Then Begin Depth := Depth + 1; Pos := Pos + 2; Continue; End;
+        If (C = 42) And (Q < E) And (P^[Q] = 41) Then Begin Depth := Depth - 1; Pos := Pos + 2; Continue; End;
+        Pos := Pos + 1;
       End;
-      If Depth > 0 Then ErrorAt(St, (FileNo Shl 16) Or Col, 'commentaire non termin' + #130 + ' (*');
+      If Depth > 0 Then LxErrComment(St, FileNo, Col);
       Continue;
     End;
-    If IsLetter(C) Then
+    { identificateur : A..Z, a..z, _ puis aussi 0..9 ; lu sur place, sans
+      concatenation (le nom garde 250 caracteres au plus, comme avant) }
+    If ((C >= 97) And (C <= 122)) Or ((C >= 65) And (C <= 90)) Or (C = 95) Then
     Begin
-      S := '';
-      While IsIdCh(LxCh(0)) Do
+      Q := Pos + 1;
+      While Q < E Do
       Begin
-        If Length(S) < 250 Then S := S + Chr(LxCh(0));
-        Inc(LxPos);
+        K := P^[Q];
+        If ((K >= 97) And (K <= 122)) Or ((K >= 65) And (K <= 90)) Or ((K >= 48) And (K <= 57)) Or (K = 95) Then
+          Q := Q + 1
+        Else Break;
       End;
-      K := NameId(S);
-      If K <= KW_COUNT Then AddTok(KW_FIRST + K, Col)
-      Else Begin AddTok(T_ID, Col); TokN^[TokCnt - 1] := K; End;
+      N := Q - Pos;
+      If N > 250 Then N := 250;
+      Nid := NameIdP(PByteArr(@P^[Pos]), N);
+      Pos := Q;
+      If Nid <= KW_COUNT Then AddTok(KW_FIRST + Nid, Col)
+      Else AddTokN(T_ID, Col, Nid);
       Continue;
     End;
-    If (C >= 48) And (C <= 57) Then Begin LexNumber; Continue; End;
+    If (C >= 48) And (C <= 57) Then Begin LxPos := Pos; LexNumber; Pos := LxPos; Continue; End;
+    { ' et " }
     If (C = 39) Or (C = 34) Then
     Begin
-      Q := C;
-      Inc(LxPos);
-      SCurLen := 0;
-      While (LxPos < LxEnd) And (LxBuf.P^[LxPos] <> Q) And (LxBuf.P^[LxPos] <> 10) Do
-      Begin
-        If SCurLen < 8000 Then Begin SCur[SCurLen] := LxBuf.P^[LxPos]; Inc(SCurLen); End;
-        Inc(LxPos);
-      End;
-      If (LxPos < LxEnd) And (LxBuf.P^[LxPos] = Q) Then Inc(LxPos)
-      Else ErrorAt(LxLine, (FileNo Shl 16) Or Col, 'cha' + #140 + 'ne non termin' + #130 + 'e');
-      { retours de ligne avant la fin : ne pas compter le CR }
-      If (SCurLen > 0) And (SCur[SCurLen - 1] = 13) Then Dec(SCurLen);
-      N := SCurLen;
-      SL := SLitAdd;
-      AddTok(T_STR, Col);
-      TokN^[TokCnt - 1] := SL;
-      TokV^[TokCnt - 1] := N;
+      N := LexStrLit(Pos + 1, C, Col);
+      Pos := N;
       Continue;
     End;
-    Inc(LxPos);
-    Case Chr(C) Of
-      '+' : AddTok(T_PLUS, Col);
-      '-' : AddTok(T_MINUS, Col);
-      '*' : AddTok(T_STAR, Col);
-      '/' : AddTok(T_SLASH, Col);
-      '&' : AddTok(T_AMP, Col);
-      ',' : AddTok(T_COMMA, Col);
-      ';' : AddTok(T_SEMI, Col);
-      '(' : AddTok(T_LPAR, Col);
-      ')' : AddTok(T_RPAR, Col);
-      '[' : AddTok(T_LBRACK, Col);
-      ']' : AddTok(T_RBRACK, Col);
-      '{' : AddTok(T_LBRACE, Col);
-      '}' : AddTok(T_RBRACE, Col);
-      '^' : AddTok(T_CARET, Col);
-      '=' : AddTok(T_EQ, Col);
-      '#' : AddTok(T_NE, Col);
-      '|' : AddTok(T_BAR, Col);
-      '~' : AddTok(T_TILDE, Col);
-      '.' : If LxCh(0) = Ord('.') Then Begin Inc(LxPos); AddTok(T_DOTDOT, Col); End Else AddTok(T_DOT, Col);
-      ':' : If LxCh(0) = Ord('=') Then Begin Inc(LxPos); AddTok(T_ASSIGN, Col); End Else AddTok(T_COLON, Col);
-      '<' : If LxCh(0) = Ord('=') Then Begin Inc(LxPos); AddTok(T_LE, Col); End
-            Else If LxCh(0) = Ord('>') Then Begin Inc(LxPos); AddTok(T_NE, Col); End
+    Pos := Pos + 1;
+    { suivant : caractere apres celui-ci (0 a la fin), comme LxCh(0) }
+    If Pos < E Then N := P^[Pos] Else N := 0;
+    Case C Of
+      43 { + } : AddTok(T_PLUS, Col);
+      45 { - } : AddTok(T_MINUS, Col);
+      42 { * } : AddTok(T_STAR, Col);
+      47 { / } : AddTok(T_SLASH, Col);
+      38 { & } : AddTok(T_AMP, Col);
+      44 { , } : AddTok(T_COMMA, Col);
+      59 { ; } : AddTok(T_SEMI, Col);
+      40 { ( } : AddTok(T_LPAR, Col);
+      41 { ) } : AddTok(T_RPAR, Col);
+      91 { [ } : AddTok(T_LBRACK, Col);
+      93 { ] } : AddTok(T_RBRACK, Col);
+      123 { accolade ouvrante } : AddTok(T_LBRACE, Col);
+      125 { accolade fermante } : AddTok(T_RBRACE, Col);
+      94 { ^ } : AddTok(T_CARET, Col);
+      61 { = } : AddTok(T_EQ, Col);
+      35 { # } : AddTok(T_NE, Col);
+      124 { | } : AddTok(T_BAR, Col);
+      126 { ~ } : AddTok(T_TILDE, Col);
+      46 { . } : If N = 46 Then Begin AddTok(T_DOTDOT, Col); Pos := Pos + 1; End Else AddTok(T_DOT, Col);
+      58 { : } : If N = 61 Then Begin AddTok(T_ASSIGN, Col); Pos := Pos + 1; End Else AddTok(T_COLON, Col);
+      60 { < } : If N = 61 Then Begin AddTok(T_LE, Col); Pos := Pos + 1; End
+            Else If N = 62 Then Begin AddTok(T_NE, Col); Pos := Pos + 1; End
             Else AddTok(T_LT, Col);
-      '>' : If LxCh(0) = Ord('=') Then Begin Inc(LxPos); AddTok(T_GE, Col); End Else AddTok(T_GT, Col);
+      62 { > } : If N = 61 Then Begin AddTok(T_GE, Col); Pos := Pos + 1; End Else AddTok(T_GT, Col);
     Else
-      ErrorAt(LxLine, (FileNo Shl 16) Or Col, 'caract' + #138 + 're inattendu (code ' + IStr(C) + ')');
+      LxErrChar(FileNo, Col, C);
     End;
   End;
-  If (FileNo = 0) And (PpTop <> 0) Then LxErr('#IF sans #END');
-  AddTok(T_EOF, LxPos - LxLineStart + 1);
+  LxPos := Pos;
+  If (FileNo = 0) And (PpTop <> 0) Then LxErrIfEnd;
+  AddTok(T_EOF, Pos - LxLineStart + 1);
 End;
 
 { nom affichable d'un jeton }
@@ -1794,6 +1938,8 @@ Type
     DefRV : Double;
     HasTag : Boolean;      { parametre VAR article : descripteur de type cache (Ofs2) }
     OwnUnit : LongInt;     { module de declaration }
+    HNext : PObj;          { demande 367 : chaine de l'index ObjHash }
+    HScope : PScope;       { demande 367 : portee de l'objet dans l'index }
   End;
 
   TScope = Record
@@ -1801,6 +1947,7 @@ Type
     Parent : PScope;
     Kind, Lev : LongInt;
     ModObj : PObj;
+    Id : LongInt;          { demande 367 : numero (index ObjHash) }
   End;
 
 Var
@@ -1812,6 +1959,13 @@ Var
   RecList : PType;       { tous les articles declares }
   SysScope : PScope;     { module SYSTEM }
   SysMod : PObj;
+
+Const
+  OBJ_HASH = 8192;         { demande 367 : index (portee, nom) des objets }
+
+Var
+  ObjHash : Array[0..OBJ_HASH - 1] Of PObj;
+  ScopeIdCnt : LongInt;
 
 Function NewType(Form, Size : LongInt) : PType;
 Var T : PType;
@@ -1845,23 +1999,33 @@ Begin
   S^.Kind := Kind;
   S^.Lev := Lev;
   S^.Parent := Parent;
+  Inc(ScopeIdCnt);
+  S^.Id := ScopeIdCnt;
   NewScope := S;
 End;
 
-Function FindIn(S : PScope; Name : LongInt) : PObj;
+Function ObjHashOf(S : PScope; Name : LongInt) : LongInt; Register;
+Begin
+  ObjHashOf := ((S^.Id * 4099) + Name) And (OBJ_HASH - 1);
+End;
+
+{ demande 367 : FindIn lit l'index de hachage (portee, nom) au lieu de
+  parcourir la liste de la portee ; l'index garde, pour chaque nom d'une
+  portee, le premier objet ajoute (celui que trouvait le parcours) }
+Function FindIn(S : PScope; Name : LongInt) : PObj; Register;
 Var O : PObj;
 Begin
   FindIn := Nil;
   If S = Nil Then Exit;
-  O := S^.First;
+  O := ObjHash[ObjHashOf(S, Name)];
   While O <> Nil Do
   Begin
-    If O^.Name = Name Then Begin FindIn := O; Exit; End;
-    O := O^.Next;
+    If (O^.Name = Name) And (O^.HScope = S) Then Begin FindIn := O; Exit; End;
+    O := O^.HNext;
   End;
 End;
 
-Function Resolve(O : PObj) : PObj;
+Function Resolve(O : PObj) : PObj; Register;
 Var K : LongInt;
 Begin
   K := 0;
@@ -1869,8 +2033,16 @@ Begin
   Resolve := O;
 End;
 
-Procedure AddToScope(S : PScope; O : PObj);
+Procedure AddToScope(S : PScope; O : PObj); Register;
+Var H : LongInt;
 Begin
+  If FindIn(S, O^.Name) = Nil Then
+  Begin
+    H := ObjHashOf(S, O^.Name);
+    O^.HScope := S;
+    O^.HNext := ObjHash[H];
+    ObjHash[H] := O;
+  End;
   O^.Next := Nil;
   If S^.Last = Nil Then S^.First := O Else S^.Last^.Next := O;
   S^.Last := O;
@@ -1919,50 +2091,73 @@ End;
 { ---------------- categories de types ---------------- }
 
 { type de base d'un intervalle }
-Function BaseOf(T : PType) : PType;
+Function BaseOf(T : PType) : PType; Register;
 Begin
   While (T <> Nil) And (T^.Form = TF_SUBR) Do T := T^.Base;
   BaseOf := T;
 End;
 
-Function IsIntF(F : LongInt) : Boolean;
+{ demande 367 : comparaisons au lieu de l'appartenance a un ensemble
+  constant (In [...] appelle _TPRT_SETINCL et prend EDI) }
+Function IsIntF(F : LongInt) : Boolean; Register;
 Begin
-  IsIntF := F In [TF_INT, TF_CARD, TF_ZINT, TF_LINT, TF_LCARD];
+  IsIntF := (F = TF_INT) Or (F = TF_CARD) Or (F = TF_ZINT) Or (F = TF_LINT) Or (F = TF_LCARD);
 End;
 
-Function IsInt(T : PType) : Boolean;
+Function IsInt(T : PType) : Boolean; Register;
 Begin
   T := BaseOf(T);
   IsInt := (T <> Nil) And IsIntF(T^.Form);
 End;
 
-Function IsSignedT(T : PType) : Boolean;
+Function IsSignedT(T : PType) : Boolean; Register;
+Var F : LongInt;
 Begin
   T := BaseOf(T);
-  IsSignedT := (T <> Nil) And (T^.Form In [TF_INT, TF_ZINT, TF_LINT]);
+  IsSignedT := False;
+  If T = Nil Then Exit;
+  F := T^.Form;
+  IsSignedT := (F = TF_INT) Or (F = TF_ZINT) Or (F = TF_LINT);
 End;
 
-Function IsRealT(T : PType) : Boolean;
+Function IsRealT(T : PType) : Boolean; Register;
+Var F : LongInt;
 Begin
-  IsRealT := (T <> Nil) And (T^.Form In [TF_REAL, TF_LREAL, TF_ZREAL]);
+  IsRealT := False;
+  If T = Nil Then Exit;
+  F := T^.Form;
+  IsRealT := (F = TF_REAL) Or (F = TF_LREAL) Or (F = TF_ZREAL);
 End;
 
 { type ordinal (enumere, entier, caractere, booleen, intervalle) }
-Function IsOrdinal(T : PType) : Boolean;
+Function IsOrdinal(T : PType) : Boolean; Register;
+Var F : LongInt;
 Begin
   T := BaseOf(T);
-  IsOrdinal := (T <> Nil) And (T^.Form In [TF_INT, TF_CARD, TF_BOOL, TF_CHAR, TF_ENUM, TF_ZINT, TF_LINT, TF_LCARD]);
+  IsOrdinal := False;
+  If T = Nil Then Exit;
+  F := T^.Form;
+  IsOrdinal := (F = TF_INT) Or (F = TF_CARD) Or (F = TF_BOOL) Or (F = TF_CHAR) Or (F = TF_ENUM) Or
+    (F = TF_ZINT) Or (F = TF_LINT) Or (F = TF_LCARD);
 End;
 
-Function IsStructT(T : PType) : Boolean;
+Function IsStructT(T : PType) : Boolean; Register;
+Var F : LongInt;
 Begin
-  IsStructT := (T <> Nil) And ((T^.Form In [TF_ARRAY, TF_RECORD, TF_OPEN, TF_STR]) Or
-    ((T^.Form = TF_SET) And (T^.Size > 4)));
+  IsStructT := False;
+  If T = Nil Then Exit;
+  F := T^.Form;
+  IsStructT := (F = TF_ARRAY) Or (F = TF_RECORD) Or (F = TF_OPEN) Or (F = TF_STR) Or
+    ((F = TF_SET) And (T^.Size > 4));
 End;
 
-Function IsPtrLike(T : PType) : Boolean;
+Function IsPtrLike(T : PType) : Boolean; Register;
+Var F : LongInt;
 Begin
-  IsPtrLike := (T <> Nil) And (T^.Form In [TF_POINTER, TF_ADDR, TF_NIL, TF_OPAQUE]);
+  IsPtrLike := False;
+  If T = Nil Then Exit;
+  F := T^.Form;
+  IsPtrLike := (F = TF_POINTER) Or (F = TF_ADDR) Or (F = TF_NIL) Or (F = TF_OPAQUE);
 End;
 
 { bornes d'un type ordinal }
@@ -2005,7 +2200,7 @@ End;
 
 { ---------------- representation en memoire ---------------- }
 
-Function MemOfT(T : PType) : LongInt;
+Function MemOfT(T : PType) : LongInt; Register;
 Begin
   MemOfT := M_I4;
   If T = Nil Then Exit;
@@ -2026,11 +2221,11 @@ Begin
   Begin
     If T^.Lo < 0 Then MemOfT := M_I2 Else MemOfT := M_U2;
   End;
-  If (T^.Form In [TF_INT, TF_CARD]) And (T^.Size = 2) Then
+  If ((T^.Form = TF_INT) Or (T^.Form = TF_CARD)) And (T^.Size = 2) Then
   Begin
     If T^.Form = TF_INT Then MemOfT := M_I2 Else MemOfT := M_U2;
   End
-  Else If (T^.Form In [TF_INT, TF_CARD]) And (T^.Size = 1) Then
+  Else If ((T^.Form = TF_INT) Or (T^.Form = TF_CARD)) And (T^.Size = 1) Then
   Begin
     If T^.Form = TF_INT Then MemOfT := M_I1 Else MemOfT := M_U1;
   End;
@@ -2117,7 +2312,7 @@ Begin
 End;
 
 { article designe par un pointeur ou un article (Nil sinon) }
-Function RecOf(T : PType) : PType;
+Function RecOf(T : PType) : PType; Register;
 Begin
   RecOf := Nil;
   If T = Nil Then Exit;
@@ -2477,7 +2672,7 @@ Begin
   TK := TokK^[TP];
 End;
 
-Function TKAt(I : LongInt) : LongInt;
+Function TKAt(I : LongInt) : LongInt; Register;
 Begin
   If (TP + I >= 0) And (TP + I < TokCnt) Then TKAt := TokK^[TP + I] Else TKAt := T_EOF;
 End;
@@ -2509,9 +2704,35 @@ Begin
   ErrorAt(TokLn^[T], TokCl^[T], Msg);
 End;
 
-Function Accept(K : LongInt) : Boolean;
+Function Accept(K : LongInt) : Boolean; Register;
 Begin
-  If TK = K Then Begin NextTok; Accept := True; End Else Accept := False;
+  If TokK^[TP] = K Then Begin NextTok; Accept := True; End Else Accept := False;
+End;
+
+{ demande 367 : sortes de jetons (comparaisons au lieu d'ensembles) }
+Function TkMulOp(K : LongInt) : Boolean; Register;
+Begin
+  TkMulOp := (K = T_STAR) Or (K = T_SLASH) Or (K = K_DIV) Or (K = K_MOD) Or (K = T_AMP);
+End;
+
+Function TkAddOp(K : LongInt) : Boolean; Register;
+Begin
+  TkAddOp := (K = T_PLUS) Or (K = T_MINUS) Or (K = K_OR);
+End;
+
+Function TkRelOp(K : LongInt) : Boolean; Register;
+Begin
+  TkRelOp := ((K >= T_EQ) And (K <= T_GE)) Or (K = K_IN);
+End;
+
+Function TkSelOp(K : LongInt) : Boolean; Register;
+Begin
+  TkSelOp := (K = T_DOT) Or (K = T_LBRACK) Or (K = T_CARET) Or (K = T_LPAR);
+End;
+
+Function TkSeqEnd(K : LongInt) : Boolean; Register;
+Begin
+  TkSeqEnd := (K = K_END) Or (K = K_ELSE) Or (K = K_ELSIF) Or (K = K_UNTIL) Or (K = T_BAR) Or (K = T_EOF);
 End;
 
 Function Found(K : LongInt) : String;
@@ -2649,23 +2870,23 @@ Var
   LnCnt, LnCap : LongInt;
   CurFnStart : LongInt;
 
-Procedure CB(V : LongInt);
+Procedure CB(V : LongInt); Register;
 Begin
   BufB(CodeB, V);
 End;
 
-Procedure CD(V : LongInt);
+Procedure CD(V : LongInt); Register;
 Begin
   BufD(CodeB, V);
 End;
 
-Procedure CW(V : LongInt);
+Procedure CW(V : LongInt); Register;
 Begin
   BufW(CodeB, V);
 End;
 
 { octet ModRM (+SIB, +deplacement) pour [Base + Disp] }
-Procedure ModRM(Reg, Base, Disp : LongInt);
+Procedure ModRM(Reg, Base, Disp : LongInt); Register;
 Var Md : LongInt;
 Begin
   If (Disp = 0) And (Base <> R_EBP) Then Md := 0
@@ -2691,16 +2912,16 @@ Begin
   ModRM(Reg, Base, Disp);
 End;
 
-Procedure OpRR(Opc, Dst, Src : LongInt);
+Procedure OpRR(Opc, Dst, Src : LongInt); Register;
 Begin
   CB(Opc);
   CB($C0 Or (Src Shl 3) Or Dst);
 End;
 
-Procedure PushR(R : LongInt); Begin CB($50 + R); End;
-Procedure PopR(R : LongInt); Begin CB($58 + R); End;
+Procedure PushR(R : LongInt); Register; Begin CB($50 + R); End;
+Procedure PopR(R : LongInt); Register; Begin CB($58 + R); End;
 
-Procedure PushImm(V : LongInt);
+Procedure PushImm(V : LongInt); Register;
 Begin
   If (V >= -128) And (V <= 127) Then Begin CB($6A); CB(V And $FF); End
   Else Begin CB($68); CD(V); End;
@@ -2720,25 +2941,25 @@ Begin
   CD(Value);
 End;
 
-Procedure PushM(Base, Disp : LongInt); Begin OpM($FF, 6, Base, Disp); End;
-Procedure PopM(Base, Disp : LongInt); Begin OpM($8F, 0, Base, Disp); End;
-Procedure MovRM(R, Base, Disp : LongInt); Begin OpM($8B, R, Base, Disp); End;
-Procedure MovMR(Base, Disp, R : LongInt); Begin OpM($89, R, Base, Disp); End;
-Procedure MovRR(Dst, Src : LongInt); Begin If Dst <> Src Then OpRR($89, Dst, Src); End;
-Procedure LeaR(R, Base, Disp : LongInt); Begin OpM($8D, R, Base, Disp); End;
+Procedure PushM(Base, Disp : LongInt); Register; Begin OpM($FF, 6, Base, Disp); End;
+Procedure PopM(Base, Disp : LongInt); Register; Begin OpM($8F, 0, Base, Disp); End;
+Procedure MovRM(R, Base, Disp : LongInt); Register; Begin OpM($8B, R, Base, Disp); End;
+Procedure MovMR(Base, Disp, R : LongInt); Register; Begin OpM($89, R, Base, Disp); End;
+Procedure MovRR(Dst, Src : LongInt); Register; Begin If Dst <> Src Then OpRR($89, Dst, Src); End;
+Procedure LeaR(R, Base, Disp : LongInt); Register; Begin OpM($8D, R, Base, Disp); End;
 
-Procedure MovRI(R, V : LongInt);
+Procedure MovRI(R, V : LongInt); Register;
 Begin
   If V = 0 Then OpRR($31, R, R)
   Else Begin CB($B8 + R); CD(V); End;
 End;
 
 { ALU : 0 ADD 1 OR 2 ADC 3 SBB 4 AND 5 SUB 6 XOR 7 CMP }
-Procedure AluRR(N, Dst, Src : LongInt); Begin OpRR(N * 8 + 1, Dst, Src); End;
+Procedure AluRR(N, Dst, Src : LongInt); Register; Begin OpRR(N * 8 + 1, Dst, Src); End;
 Procedure AluMR(N, Base, Disp, Src : LongInt); Begin OpM(N * 8 + 1, Src, Base, Disp); End;
 Procedure AluRM(N, Dst, Base, Disp : LongInt); Begin OpM(N * 8 + 3, Dst, Base, Disp); End;
 
-Procedure AluRI(N, R, V : LongInt);
+Procedure AluRI(N, R, V : LongInt); Register;
 Begin
   If (V >= -128) And (V <= 127) Then Begin CB($83); CB($C0 Or (N Shl 3) Or R); CB(V And $FF); End
   Else Begin CB($81); CB($C0 Or (N Shl 3) Or R); CD(V); End;
@@ -2760,7 +2981,7 @@ Begin
   If N <> 0 Then AluRI(5, R_ESP, N);
 End;
 
-Procedure TestRR(A, B : LongInt); Begin OpRR($85, A, B); End;
+Procedure TestRR(A, B : LongInt); Register; Begin OpRR($85, A, B); End;
 
 { 0F xx /r }
 Procedure Op2M(Opc, Reg, Base, Disp : LongInt);
@@ -2783,7 +3004,7 @@ Procedure Fstp4(Base, Disp : LongInt); Begin OpM($D9, 3, Base, Disp); End;
 
 { ---------------- etiquettes ---------------- }
 
-Procedure LabNeed(L : LongInt);
+Procedure LabNeed(L : LongInt); Register;
 Var I : LongInt;
 Begin
   If L >= LabCap Then
@@ -2794,14 +3015,14 @@ Begin
   End;
 End;
 
-Procedure LabDef(L : LongInt);
+Procedure LabDef(L : LongInt); Register;
 Begin
   LabNeed(L);
   LabPos^[L] := CodeB.Len;
 End;
 
 { deplacement de 32 bits vers une etiquette (resolu en fin de fonction) }
-Procedure LabRef(L : LongInt);
+Procedure LabRef(L : LongInt); Register;
 Begin
   If JPatCnt + 2 > JPatCap Then Grow(Pointer(JPat), JPatCap, JPatCnt + 2, 4);
   JPat^[JPatCnt] := CodeB.Len;
@@ -2810,8 +3031,8 @@ Begin
   CD(0);
 End;
 
-Procedure JmpL(L : LongInt); Begin CB($E9); LabRef(L); End;
-Procedure JccL(CC, L : LongInt); Begin CB($0F); CB($80 + CC); LabRef(L); End;
+Procedure JmpL(L : LongInt); Register; Begin CB($E9); LabRef(L); End;
+Procedure JccL(CC, L : LongInt); Register; Begin CB($0F); CB($80 + CC); LabRef(L); End;
 
 { adresse absolue d'une etiquette (gestionnaire d'exception) }
 Procedure LabAbs(L : LongInt);
@@ -2844,7 +3065,7 @@ End;
 
 { ---------------- appels ---------------- }
 
-Procedure CallFn(F : LongInt);
+Procedure CallFn(F : LongInt); Register;
 Begin
   CB($E8);
   AddFix(False, CodeB.Len, FX_REL32, F);
@@ -5960,9 +6181,9 @@ End;
 
 { ---------------- fichier PE (Win32) ---------------- }
 
-Procedure OB(V : LongInt); Begin BufB(OutB, V); End;
-Procedure OW(V : LongInt); Begin BufW(OutB, V); End;
-Procedure OD(V : LongInt); Begin BufD(OutB, V); End;
+Procedure OB(V : LongInt); Register; Begin BufB(OutB, V); End;
+Procedure OW(V : LongInt); Register; Begin BufW(OutB, V); End;
+Procedure OD(V : LongInt); Register; Begin BufD(OutB, V); End;
 Procedure OPad(N : LongInt); Begin While OutB.Len < N Do BufB(OutB, 0); End;
 Procedure OStr(Const S : String); Begin BufStr(OutB, S); End;
 
@@ -6572,11 +6793,11 @@ Begin
   StrType := T;
 End;
 
-Procedure ItemInit(Var X : TItem);
+Procedure ItemInit(Var X : TItem); Register;
 Begin
   FillChar(X, SizeOf(X), 0);
   X.Typ := TyNone;
-  X.Ln := CurLn; X.Cl := CurCl;
+  X.Ln := TokLn^[TP]; X.Cl := TokCl^[TP];
 End;
 
 Procedure ConstInt(Var X : TItem; T : PType; V : Int64);
@@ -6587,7 +6808,7 @@ Begin
   X.SL := 0;
 End;
 
-Function TClass(T : PType) : LongInt;
+Function TClass(T : PType) : LongInt; Register;
 Begin
   T := BaseOf(T);
   TClass := CL_OTHER;
@@ -6623,9 +6844,9 @@ Begin
     (IsStrConst(X) And (X.Typ^.Lo <= 1)));
 End;
 
-Function IsCharArray(T : PType) : Boolean;
+Function IsCharArray(T : PType) : Boolean; Register;
 Begin
-  IsCharArray := (T <> Nil) And (T^.Form In [TF_ARRAY, TF_OPEN]) And (BaseOf(T^.Base) <> Nil) And
+  IsCharArray := (T <> Nil) And ((T^.Form = TF_ARRAY) Or (T^.Form = TF_OPEN)) And (BaseOf(T^.Base) <> Nil) And
     (BaseOf(T^.Base)^.Form = TF_CHAR);
 End;
 
@@ -6634,6 +6855,13 @@ End;
 Function SameProcSig(A, B : PType) : Boolean; Forward;
 
 { memes types (au sens de l'identite, ou equivalents) }
+{ demande 367 : formes comparees par SameType (au lieu d'un ensemble) }
+Function SameTypeForm(F : LongInt) : Boolean; Register;
+Begin
+  SameTypeForm := (F = TF_INT) Or (F = TF_CARD) Or (F = TF_BOOL) Or (F = TF_CHAR) Or (F = TF_REAL) Or
+    (F = TF_LREAL) Or (F = TF_ADDR) Or (F = TF_WORD) Or (F = TF_BYTE);
+End;
+
 Function SameType(A, B : PType) : Boolean;
 Begin
   SameType := False;
@@ -6641,7 +6869,7 @@ Begin
   If A = B Then Begin SameType := True; Exit; End;
   If (A^.Form = TF_OPEN) And (B^.Form = TF_OPEN) Then Begin SameType := SameType(A^.Base, B^.Base); Exit; End;
   If (A^.Form = TF_PROC) And (B^.Form = TF_PROC) Then Begin SameType := SameProcSig(A, B); Exit; End;
-  If (A^.Form In [TF_INT, TF_CARD, TF_BOOL, TF_CHAR, TF_REAL, TF_LREAL, TF_ADDR, TF_WORD, TF_BYTE]) And
+  If SameTypeForm(A^.Form) And
      (A^.Form = B^.Form) And (A^.Size = B^.Size) And (A^.Name = B^.Name) Then SameType := True;
   If (A^.Form = TF_ADDR) And (B^.Form = TF_ADDR) Then SameType := True;
 End;
@@ -7370,7 +7598,7 @@ End;
 Procedure Selectors(Var X : TItem);
 Var F, TO_ : PObj; Y : TItem; T, ET : PType; Lo, Hi, Esz, L, Ln, Cl : LongInt; SaveW, CI, FromPtr : Boolean;
 Begin
-  While TK In [T_DOT, T_LBRACK, T_CARET, T_LPAR] Do
+  While TkSelOp(TK) Do
   Begin
     If X.IsMeth Then
     Begin
@@ -8182,7 +8410,7 @@ Procedure Term(Var X : TItem);
 Var Y : TItem; Op, L1, L2 : LongInt;
 Begin
   Factor(X);
-  While TK In [T_STAR, T_SLASH, K_DIV, K_MOD, T_AMP] Do
+  While TkMulOp(TK) Do
   Begin
     Op := TK;
     NextTok;
@@ -8235,7 +8463,7 @@ Begin
   Else If TK = T_PLUS Then NextTok;
   Term(X);
   If Neg Then Negate(X);
-  While TK In [T_PLUS, T_MINUS, K_OR] Do
+  While TkAddOp(TK) Do
   Begin
     Op := TK;
     NextTok;
@@ -8615,7 +8843,7 @@ Var Y : TItem; Op : LongInt;
 Begin
   SimpleExpr(X);
   If TK = K_IS Then Begin IsTest(X); Exit; End;
-  If TK In [T_EQ, T_NE, T_LT, T_LE, T_GT, T_GE, K_IN] Then
+  If TkRelOp(TK) Then
   Begin
     Op := TK;
     NextTok;
@@ -10529,14 +10757,14 @@ Begin
     Last := TP;
     Statement;
     If TK = T_SEMI Then NextTok
-    Else If TK In [K_END, K_ELSE, K_ELSIF, K_UNTIL, T_BAR, T_EOF] Then Break
+    Else If TkSeqEnd(TK) Then Break
     Else If (TK = K_RETURN) And (TP <> Last) Then Continue   { Oberon-07 : ... RETURN x END }
     Else
     Begin
       Err(''';'' attendu au lieu de ' + Found(TK));
       If TP = Last Then NextTok;
     End;
-  Until TK In [K_END, K_ELSE, K_ELSIF, K_UNTIL, T_BAR, T_EOF];
+  Until TkSeqEnd(TK);
 End;
 { ==================================================================== }
 { Partie 7 - Declarations : constantes, types, variables, procedures   }
@@ -11028,36 +11256,51 @@ Begin
   End;
 End;
 
+{ demande 367 : fin du corps saute par SkipBody (messages a part : les
+  chaines prendraient ESI et EDI dans la boucle) }
+Procedure SkipBodyEnd(Name : LongInt); Register;
+Begin
+  NextTok;
+  If TK = T_ID Then
+  Begin
+    If TokN^[TP] <> Name Then Err('''END ' + DispOf(Name) + ''' attendu au lieu de ''END ' + DispOf(TokN^[TP]) + '''');
+    NextTok;
+  End
+  Else Err('nom de la proc' + #130 + 'dure attendu apr' + #138 + 's END');
+End;
+
+Procedure SkipBodyEof(Name : LongInt); Register;
+Begin
+  Err('fin de fichier dans le corps de ' + DispOf(Name));
+End;
+
 { saute un corps jusqu'a END Nom (inclus) }
 Procedure SkipBody(Name : LongInt);
-Var Depth : LongInt;
+Var Depth, K : LongInt;
 Begin
   Depth := 1;
-  While TK <> T_EOF Do
+  K := TokK^[TP];
+  While K <> T_EOF Do
   Begin
-    Case TK Of
-      K_RECORD, K_CASE, K_IF, K_WHILE, K_FOR, K_LOOP, K_WITH : Inc(Depth);
+    Case K Of
+      K_RECORD, K_CASE, K_IF, K_WHILE, K_FOR, K_LOOP, K_WITH : Depth := Depth + 1;
       K_PROCEDURE :
-        If (TKAt(-1) = T_SEMI) And ProcHasBodyAt(TP) Then Inc(Depth);
+        If (TKAt(-1) = T_SEMI) And ProcHasBodyAt(TP) Then Depth := Depth + 1;
       K_END :
         Begin
-          Dec(Depth);
+          Depth := Depth - 1;
           If Depth = 0 Then
           Begin
-            NextTok;
-            If TK = T_ID Then
-            Begin
-              If TokN^[TP] <> Name Then Err('''END ' + DispOf(Name) + ''' attendu au lieu de ''END ' + DispOf(TokN^[TP]) + '''');
-              NextTok;
-            End
-            Else Err('nom de la proc' + #130 + 'dure attendu apr' + #138 + 's END');
+            SkipBodyEnd(Name);
             Exit;
           End;
         End;
     End;
-    NextTok;
+    { NextTok : K n'est pas T_EOF ici }
+    TP := TP + 1;
+    K := TokK^[TP];
   End;
-  Err('fin de fichier dans le corps de ' + DispOf(Name));
+  SkipBodyEof(Name);
 End;
 
 { PROCEDURE [^|*] [(recepteur)] Nom[*|-] [parametres] [: Type] ; ... }
@@ -12253,32 +12496,41 @@ Var
 
 { ---------------- bibliotheque integree ---------------- }
 
+{ demande 367 : ligne %%MOD Nom (de St a I - 1, ligne LineNo) : nouvelle
+  section, traitee a part (la chaine du nom prendrait ESI et EDI) ; le
+  premier % est verifie par IndexLibrary, le second ici }
+Procedure IndexLibSec(St, I, LineNo : LongInt); Register;
+Var S : String; C : LongInt;
+Begin
+  If LibB.P^[St + 1] <> Ord('%') Then Exit;
+  If LibSecN > 0 Then LibSecTo[LibSecN] := St;
+  If LibSecN < MAX_LIBSEC Then Inc(LibSecN);
+  S := '';
+  For C := St + 6 To I - 1 Do
+    If LibB.P^[C] > 32 Then S := S + Chr(LibB.P^[C]);
+  LibSecName[LibSecN] := NameId(S);
+  LibSecIsDef[LibSecN] := (LibB.P^[St + 2] = Ord('D'));
+  LibSecFrom[LibSecN] := I + 1;
+  LibSecLine[LibSecN] := LineNo + 1;
+  LibSecTo[LibSecN] := LibB.Len;
+End;
+
 Procedure IndexLibrary;
-Var I, L, LineNo, St : LongInt; S : String; C : LongInt;
+Var I, LineNo, St, N : LongInt; P : PByteArr;
 Begin
   LibSecN := 0;
   I := 0; LineNo := 1;
-  While I < LibB.Len Do
+  { demande 367 : texte et longueur dans des variables locales (registres) }
+  P := LibB.P; N := LibB.Len;
+  While I < N Do
   Begin
     St := I;
     { une ligne }
-    While (I < LibB.Len) And (LibB.P^[I] <> 10) Do Inc(I);
-    L := I - St;
-    If (L >= 7) And (LibB.P^[St] = Ord('%')) And (LibB.P^[St + 1] = Ord('%')) Then
-    Begin
-      If LibSecN > 0 Then LibSecTo[LibSecN] := St;
-      If LibSecN < MAX_LIBSEC Then Inc(LibSecN);
-      S := '';
-      For C := St + 6 To I - 1 Do
-        If LibB.P^[C] > 32 Then S := S + Chr(LibB.P^[C]);
-      LibSecName[LibSecN] := NameId(S);
-      LibSecIsDef[LibSecN] := (LibB.P^[St + 2] = Ord('D'));
-      LibSecFrom[LibSecN] := I + 1;
-      LibSecLine[LibSecN] := LineNo + 1;
-      LibSecTo[LibSecN] := LibB.Len;
-    End;
-    Inc(I);
-    Inc(LineNo);
+    While (I < N) And (P^[I] <> 10) Do I := I + 1;
+    { %% (code 37) en tete d'une ligne de 7 caracteres au moins }
+    If (I - St >= 7) And (P^[St] = 37) Then IndexLibSec(St, I, LineNo);
+    I := I + 1;
+    LineNo := LineNo + 1;
   End;
   SrcLines[0] := LineNo;
 End;
@@ -12287,7 +12539,7 @@ Procedure LoadLibrary;
 Var I : LongInt;
 Begin
   BufInit(LibB);
-  For I := 1 To OBLIB_COUNT Do BufStr(LibB, OBLIB_LINES[I]);
+  For I := 1 To OBLIB_COUNT Do BufMem(LibB, PByteArr(@OBLIB_LINES[I][1]), Length(OBLIB_LINES[I]));
   SrcName[0] := 'OBLIB';
   IndexLibrary;
 End;
@@ -12351,6 +12603,7 @@ End;
   complets puis 8.3 (8 premiers caracteres) }
 Function SearchModFile(Name : LongInt) : String;
 Var D, N, N8, R : String; I, K, J : LongInt; Bases : Array[1..6] Of String[64]; Exts : Array[1..12] Of String[8];
+    Dup : Array[1..6] Of Boolean;
 Begin
   SearchModFile := '';
   N := NameOf(Name);
@@ -12361,6 +12614,14 @@ Begin
   Exts[4] := '.OB'; Exts[5] := '.ob'; Exts[6] := '.Ob';
   Exts[7] := '.MOD'; Exts[8] := '.mod'; Exts[9] := '.Mod';
   Exts[10] := '.OBR'; Exts[11] := '.obr'; Exts[12] := '.Obr';
+  { demande 367 : une forme du nom egale a une forme precedente (OBRTS,
+    OBRTS, OBRTS, obrts...) donnerait les memes chemins, deja essayes sans
+    succes : elle est sautee (chaque essai ouvre un fichier) }
+  For K := 1 To 6 Do
+  Begin
+    Dup[K] := False;
+    For J := 1 To K - 1 Do If Bases[J] = Bases[K] Then Dup[K] := True;
+  End;
   For I := 0 To Opt.IncCnt Do
   Begin
     If I = 0 Then D := MainDir
@@ -12373,8 +12634,9 @@ Begin
       End;
     End;
     For K := 1 To 6 Do
-      For J := 1 To 12 Do
-        If TryPath(D + Bases[K] + Exts[J], R) Then Begin SearchModFile := R; Exit; End;
+      If Not Dup[K] Then
+        For J := 1 To 12 Do
+          If TryPath(D + Bases[K] + Exts[J], R) Then Begin SearchModFile := R; Exit; End;
   End;
 End;
 
