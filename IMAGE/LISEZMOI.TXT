@@ -12052,3 +12052,32 @@ bloquer le bureau ; la sortie de git va dans la fenetre Messages, puis
 le dossier s'ouvre dans l'explorateur. La liste est gardee dans
 RUBYDEV.INI. Derriere un mandataire : SET HTTPS_PROXY=http://hote:port
 dans CONFIG.SYS.
+
+Zero C# : serveur Kestrel, phase 3 (Serveur Web en mandataire)
+--------------------------------------------------------------
+
+Le Serveur Web d'OS2-Zero (WEBSRV) se place devant une application
+Kestrel, comme IIS avec le module ASP.NET Core ou nginx avec
+proxy_pass. Une ligne du site dans C:\WWW\WEBSRV.CFG :
+Mandataire=/crm,http://127.0.0.1:5001[,Oui|Non[,delai]] relaie un
+chemin (/ : tout le site) vers le serveur d'application ; Oui retire
+le prefixe et l'envoie en X-Forwarded-Prefix. Le serveur ajoute
+X-Forwarded-For, X-Forwarded-Proto et X-Forwarded-Host, relaie les
+methodes, les corps (Content-Length ou chunked), la reponse par blocs,
+les cookies et les codes d'erreur, et ramene les redirections
+(Location) a l'adresse publique. Si l'application ne repond pas :
+page 502 (connexion refusee) ou 504 (delai). Le TLS du client se
+termine dans WEBSRV : https devant un Kestrel en http.
+MandataireApp=/crm,programme,dossier[,arguments] : WEBSRV lance
+l'application lui-meme (ASPNETCORE_PORT, ASPNETCORE_APPL_PATH,
+ASPNETCORE_TOKEN), la relance si elle s'arrete et l'arrete avec lui ;
+sa sortie va dans LOGS\APPport.LOG. Console : icone Mandataire
+inverse du site ; WEBSRV /STATUS montre les applications.
+Cote Zero C# : app.UseForwardedHeaders() (ForwardedHeadersOptions,
+KnownProxies, KnownNetworks), app.UsePathBase(), System.Net.IPAddress
+et le mode IIS d'une application lancee par WEBSRV : Request.Scheme,
+Host, PathBase, Connection.RemoteIpAddress, les liens (~/, tag
+helpers, Url.Action) et les redirections sont justes sous un prefixe
+(/crm/...). Request.Headers ignore maintenant la casse des noms et
+rend une valeur vide pour un en-tete absent. Phase 4 : HTTPS dans
+Kestrel, persistance (app.db) et authentification reelle.
