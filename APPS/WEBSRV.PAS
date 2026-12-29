@@ -182,6 +182,30 @@ Program WebSrv;
       sans requete. Par defaut : .aspx .ashx .asmx .axd -> C:\ASPNET.EXE
       (CGI) ; section [Gestionnaires] de WEBSRV.CFG, lignes Mappage= des
       sites ;
+    - mandataire inverse (Kestrel, phase 3), comme le module ASP.NET Core
+      d'IIS ou proxy_pass de nginx : Mandataire=/crm,http://127.0.0.1:5001
+      [,Oui|Non[,delai]] relaie un chemin du site (/ : tout le site) vers
+      un serveur d'application HTTP (Kestrel de Zero C#, ASP.NET Core...).
+      Le plus long prefixe gagne ; Oui (par defaut, sauf pour /) retire le
+      prefixe du chemin et l'envoie en X-Forwarded-Prefix. La requete part
+      entiere (corps deja recu ; un corps chunked est decode), avec les
+      en-tetes du client sauf ceux de la connexion, X-Forwarded-For (ajoute
+      a la suite), X-Forwarded-Proto, X-Forwarded-Host et Connection:
+      close (une connexion par requete). La reponse revient par blocs, au
+      rythme du client : statut, en-tetes et cookies tels quels, Location
+      ramene a l'adresse publique, corps Content-Length, chunked ou jusqu'a
+      la fin de la connexion (recode en chunked pour un client HTTP/1.1).
+      Erreurs : connexion refusee ou reponse incorrecte 502, pas de reponse
+      dans le delai 504 (page du serveur, journal). Le TLS du client se
+      termine dans WEBSRV : https devant un Kestrel en http.
+      MandataireApp=/crm,programme,dossier[,arguments] : le serveur lance
+      l'application et la surveille (comme ANCM) : ASPNETCORE_PORT,
+      ASPNETCORE_URLS, ASPNETCORE_APPL_PATH, ASPNETCORE_TOKEN (renvoye dans
+      l'en-tete MS-ASPNETCORE-TOKEN, jamais journalise) ; sortie dans
+      LOGS\APPport.LOG ; relance 2 s apres un arret (5 fois par minute au
+      plus, puis 502) ; arretee avec le serveur. La console : icone
+      Mandataire inverse du site ; /STATUS : requetes relayees et
+      applications ;
     - pense pour un fort trafic sans ralentir OS/2 : une seule tache, sockets
       non bloquants et select (jusqu'a 48 connexions par liaison), classe de
       priorite "temps libre" (DosSetPriority : tranches de 10 ms), les pages
@@ -226,6 +250,10 @@ Const
   { etats d'une connexion }
   csFree = 0; csTls = 1; csRead = 2; csBody = 3; csSend = 4; csWaitVm = 5; csVm = 6; csClose = 7;
   csCgi = 8;                { demande 326 : programme CGI ou extension ISAPI en cours }
+  csProxy = 9;              { Kestrel, phase 3 : requete relayee vers un serveur d'application }
+  { mandataire inverse (Kestrel, phase 3) }
+  MaxProx = 4;              { regles Mandataire= d'un site }
+  MaxApps = 8;              { applications Kestrel lancees par le serveur (MandataireApp=) }
   { gestionnaires externes (demande 326) }
   MaxMapG = 16;             { mappages du serveur ([Gestionnaires]) }
   MaxMapS = 8;              { mappages d'un site }
@@ -258,6 +286,20 @@ Type
     Check : Boolean;        { le fichier demande doit exister (sinon 404) }
   End;
 
+  { Kestrel, phase 3 : chemin (ou tout le site) relaye vers un serveur
+    d'application (Kestrel de Zero C#, ASP.NET Core...) }
+  TProx = Record
+    Prefix : String[47];    { /crm, ou / : tout le site }
+    Target : String[79];    { http://127.0.0.1:5001 (tel qu'ecrit dans WEBSRV.CFG) }
+    TIp, TPort : LongInt;   { adresse et port de la cible }
+    TPath : String[47];     { chemin de base de la cible ('' : aucun) }
+    Strip : Boolean;        { retirer le prefixe (envoye en X-Forwarded-Prefix) }
+    Timeout : LongInt;      { secondes sans reponse avant l'erreur 504 }
+    Exe : String[127];      { programme lance et surveille par le serveur ('' : aucun) }
+    Dir : String[127];      { son dossier de travail }
+    Args : String[127];     { ses arguments }
+  End;
+
   TSite = Record
     Used : Boolean;
     Id : LongInt;           { numero du site (W3SVCn) }
@@ -287,6 +329,8 @@ Type
     NMap : LongInt;         { demande 326 : mappages propres au site }
     Map : Array[0..MaxMapS - 1] Of TMap;
     Express : Boolean;      { site cree par WEBSRV /EXPRESS }
+    NP : LongInt;           { Kestrel, phase 3 : regles du mandataire inverse }
+    Prox : Array[0..MaxProx - 1] Of TProx;
   End;
 
   TConn = Record
@@ -326,6 +370,7 @@ Type
     { TLS }
     TlsSt : LongInt;        { 0 ClientHello attendu, 1 Finished du client attendu, 2 etabli }
     TIdx : LongInt;         { etat TLS (tables Tls*) }
+    ChunkIn : Boolean;      { Kestrel, phase 3 : corps de la requete en Transfer-Encoding: chunked }
   End;
 
 Var
@@ -376,6 +421,10 @@ Type
     CgiRuns, CgiErrs, CgiNow, IsaCalls, IsaN : LongInt;
     IsaName : Array[0..MaxIsapi - 1] Of String[63];
     IsaUse : Array[0..MaxIsapi - 1] Of LongInt;      { appels de chaque extension chargee }
+    { Kestrel, phase 3 : mandataire inverse et applications lancees }
+    PxReq, PxErr, AppN : LongInt;
+    AppSite, AppState, AppPid, AppRestarts, AppPort : Array[0..MaxApps - 1] Of LongInt;
+    AppName : Array[0..MaxApps - 1] Of String[63];   { /prefixe -> programme }
   End;
   PStatRec = ^TStat;
 
@@ -2997,6 +3046,124 @@ Begin
   MapStr := M.Ext + ',' + KindName_(M.Kind) + ',' + M.Module + ',' + M.Verbs + ',' + YesNo_(M.Check);
 End;
 
+{ --- Kestrel, phase 3 : mandataire inverse --- }
+
+Function IsYesP(S : String) : Boolean;
+Begin
+  S := UpStr(Trim(S));
+  IsYesP := (S = 'OUI') Or (S = 'YES') Or (S = '1') Or (S = 'VRAI') Or (S = 'TRUE');
+End;
+
+{ prefixe d'une regle : /crm (sans / final) ; / : tout le site }
+Function ProxPrefix(V : String) : String;
+Var K : LongInt;
+Begin
+  V := Trim(V);
+  For K := 1 To Length(V) Do If V[K] = '\' Then V[K] := '/';
+  If (V = '') Or (V[1] <> '/') Then V := '/' + V;
+  While (Length(V) > 1) And (V[Length(V)] = '/') Do V := Copy(V, 1, Length(V) - 1);
+  ProxPrefix := Copy(V, 1, 47);
+End;
+
+{ cible http://adresse[:port][/chemin] : adresse IP ou localhost (le
+  serveur d'application tourne sur le meme ordinateur ou le reseau local) }
+Function ProxTarget(V : String; Var X : TProx) : Boolean;
+Var P : LongInt; H : String;
+Begin
+  ProxTarget := False;
+  V := Trim(V);
+  X.Target := Copy(V, 1, 79);
+  If LoStr(Copy(V, 1, 7)) <> 'http://' Then Exit;
+  V := Copy(V, 8, 255);
+  P := Pos('/', V);
+  If P > 0 Then
+  Begin
+    X.TPath := Copy(V, P, 47);
+    V := Copy(V, 1, P - 1);
+  End
+  Else X.TPath := '';
+  While (Length(X.TPath) > 0) And (X.TPath[Length(X.TPath)] = '/') Do X.TPath := Copy(X.TPath, 1, Length(X.TPath) - 1);
+  P := Pos(':', V);
+  If P > 0 Then
+  Begin
+    X.TPort := SVal(Copy(V, P + 1, 8));
+    H := Copy(V, 1, P - 1);
+  End
+  Else
+  Begin
+    X.TPort := 80;
+    H := V;
+  End;
+  If LoStr(H) = 'localhost' Then X.TIp := $7F000001 Else X.TIp := ParseIp(H);
+  ProxTarget := (X.TIp <> 0) And (X.TPort > 0) And (X.TPort < 65536);
+End;
+
+{ Mandataire=prefixe,http://127.0.0.1:port[,Oui|Non[,delai]] (Oui : le
+  prefixe est retire du chemin envoye, et donne en X-Forwarded-Prefix) }
+Function ParseProx(V : String; Var X : TProx) : Boolean;
+Var F : Array[0..3] Of String[127]; N, P : LongInt;
+Begin
+  ParseProx := False;
+  FillChar(X, SizeOf(X), 0);
+  N := 0;
+  V := V + ',';
+  While (Pos(',', V) > 0) And (N < 4) Do
+  Begin
+    P := Pos(',', V);
+    F[N] := Trim(Copy(V, 1, P - 1));
+    Inc(N);
+    V := Copy(V, P + 1, 255);
+  End;
+  If N < 2 Then Exit;
+  X.Prefix := ProxPrefix(F[0]);
+  X.Strip := X.Prefix <> '/';
+  If (N > 2) And (F[2] <> '') Then X.Strip := IsYesP(F[2]) And (X.Prefix <> '/');
+  X.Timeout := 120;
+  If (N > 3) And (SVal(F[3]) > 0) Then X.Timeout := SVal(F[3]);
+  If X.Timeout < 5 Then X.Timeout := 5;
+  If X.Timeout > 3600 Then X.Timeout := 3600;
+  ParseProx := ProxTarget(F[1], X);
+End;
+
+Function ProxStr(Var X : TProx) : String;
+Begin
+  ProxStr := X.Prefix + ',' + X.Target + ',' + YesNo_(X.Strip) + ',' + IStr(X.Timeout);
+End;
+
+{ MandataireApp=prefixe,programme,dossier[,arguments] : le serveur lance
+  lui-meme l'application Kestrel de la regle (comme le module ASP.NET Core
+  d'IIS) ; les arguments vont jusqu'au bout de la ligne }
+Function ParseProxApp(V : String; Var Pre, Exe, Dir, Args : String) : Boolean;
+Var P : LongInt;
+Begin
+  ParseProxApp := False;
+  P := Pos(',', V);
+  If P = 0 Then Exit;
+  Pre := ProxPrefix(Copy(V, 1, P - 1));
+  V := Copy(V, P + 1, 255);
+  P := Pos(',', V);
+  If P = 0 Then
+  Begin
+    Exe := Trim(V); Dir := ''; Args := '';
+  End
+  Else
+  Begin
+    Exe := Trim(Copy(V, 1, P - 1));
+    V := Copy(V, P + 1, 255);
+    P := Pos(',', V);
+    If P = 0 Then
+    Begin
+      Dir := Trim(V); Args := '';
+    End
+    Else
+    Begin
+      Dir := Trim(Copy(V, 1, P - 1));
+      Args := Trim(Copy(V, P + 1, 255));
+    End;
+  End;
+  ParseProxApp := Exe <> '';
+End;
+
 Procedure CfgDefaults;
 Var K : LongInt;
 Begin
@@ -3094,6 +3261,7 @@ End;
 
 Procedure CfgLoad;
 Var Bf : TBuf; K, Cur, I : LongInt; L, U, V : String; C : Char; Tb : TBind;
+    Px : TProx; PxPre, PxExe, PxDir, PxArgs : String;
 
   Procedure DoLine;
   Var P, N : LongInt; Key : String;
@@ -3230,7 +3398,36 @@ Var Bf : TBuf; K, Cur, I : LongInt; L, U, V : String; C : Char; Tb : TBind;
           If NMap < MaxMapS Then
             If ParseMap(V, Map[NMap]) Then Inc(NMap);
         End
-        Else If Key = 'EXPRESS' Then Express := IsYes(V);
+        Else If Key = 'EXPRESS' Then Express := IsYes(V)
+        Else If Key = 'MANDATAIRE' Then
+        Begin
+          { Kestrel, phase 3 : une regle par prefixe (la derniere l'emporte) }
+          If ParseProx(V, Px) Then
+          Begin
+            P := -1;
+            For N := 0 To NP - 1 Do If UpStr(Prox[N].Prefix) = UpStr(Px.Prefix) Then P := N;
+            If P >= 0 Then
+            Begin
+              Px.Exe := Prox[P].Exe; Px.Dir := Prox[P].Dir; Px.Args := Prox[P].Args;
+              Prox[P] := Px;
+            End
+            Else If NP < MaxProx Then
+            Begin
+              Prox[NP] := Px;
+              Inc(NP);
+            End;
+          End;
+        End
+        Else If Key = 'MANDATAIREAPP' Then
+        Begin
+          If ParseProxApp(V, PxPre, PxExe, PxDir, PxArgs) Then
+            For N := 0 To NP - 1 Do
+              If UpStr(Prox[N].Prefix) = UpStr(PxPre) Then
+              Begin
+                Prox[N].Exe := Copy(PxExe, 1, 127); Prox[N].Dir := Copy(PxDir, 1, 127);
+                Prox[N].Args := Copy(PxArgs, 1, 127);
+              End;
+        End;
       End;
   End;
 
@@ -3309,6 +3506,18 @@ Begin
         End;
         For J := 0 To NMap - 1 Do BufAdd(Bf, 'Mappage=' + MapStr(Map[J]) + Crlf);
         If Express Then BufAdd(Bf, 'Express=Oui' + Crlf);
+        { Kestrel, phase 3 : Mandataire=prefixe,cible,Oui|Non,delai ;
+          MandataireApp=prefixe,programme,dossier,arguments }
+        For J := 0 To NP - 1 Do
+        Begin
+          BufAdd(Bf, 'Mandataire=' + ProxStr(Prox[J]) + Crlf);
+          If Prox[J].Exe <> '' Then
+          Begin
+            BufAdd(Bf, 'MandataireApp=' + Prox[J].Prefix + ',' + Prox[J].Exe + ',' + Prox[J].Dir);
+            If Prox[J].Args <> '' Then BufAdd(Bf, ',' + Prox[J].Args);
+            BufAdd(Bf, Crlf);
+          End;
+        End;
       End;
   CfgPath := WwwData + '\WEBSRV.CFG';
   CfgSave := WriteFileBuf(CfgPath, Bf.P, Bf.Len);
@@ -3880,6 +4089,8 @@ Var
 Procedure VmEnqueue(C : LongInt); Forward;
 Procedure VmAbort(C : LongInt); Forward;
 Procedure CgiAbort(C : LongInt); Forward;
+Procedure ProxyAbort(C : LongInt); Forward;
+Procedure ProxyStart(C, R : LongInt); Forward;
 
 { en-tete de la requete (insensible a la casse) ; '' : absent }
 Function HdrGet(C : LongInt; Name : String) : String;
@@ -3959,6 +4170,7 @@ Begin
   If Conns[C].State = csFree Then Exit;
   If (Conns[C].State = csWaitVm) Or (Conns[C].State = csVm) Then VmAbort(C);
   If Conns[C].State = csCgi Then CgiAbort(C);
+  If Conns[C].State = csProxy Then ProxyAbort(C);
   ConnFreeBody(C);
   PSockClose(Conns[C].Sock);
   Conns[C].State := csFree;
@@ -5527,6 +5739,45 @@ Begin
 End;
 
 { requete complete (en-tetes et corps) : y repondre }
+{ authentification de base du site (vrai : anonyme ou identifie) }
+Function AuthOk(C, I : LongInt) : Boolean;
+Var S : String;
+Begin
+  AuthOk := True;
+  If Sites[I].AuthUser = '' Then Exit;
+  S := HdrGet(C, 'Authorization');
+  If (UpStr(Copy(S, 1, 6)) <> 'BASIC ') Or
+     (B64DecStr(Trim(Copy(S, 7, 255))) <> Sites[I].AuthUser + ':' + Sites[I].AuthPass) Then AuthOk := False;
+End;
+
+{ Kestrel, phase 3 : regle du mandataire pour ce chemin (le prefixe le plus
+  long : /crm/api avant /crm, avant /) ; -1 : aucune }
+Function ProxyFind(I : LongInt; Const U : String) : LongInt;
+Var K, Best, BL, L : LongInt; Pre, Up : String;
+Begin
+  ProxyFind := -1;
+  If Sites[I].NP = 0 Then Exit;
+  Best := -1; BL := -1;
+  Up := UpStr(U);
+  For K := 0 To Sites[I].NP - 1 Do
+  Begin
+    Pre := UpStr(Sites[I].Prox[K].Prefix);
+    L := Length(Pre);
+    If Pre = '/' Then
+    Begin
+      If BL < 1 Then
+      Begin
+        Best := K; BL := 1;
+      End;
+    End
+    Else If (Copy(Up, 1, L) = Pre) And ((Length(Up) = L) Or (Up[L + 1] = '/')) And (L > BL) Then
+    Begin
+      Best := K; BL := L;
+    End;
+  End;
+  ProxyFind := Best;
+End;
+
 Procedure Dispatch(C : LongInt);
 Var I, K, Sz, Mt : LongInt; Path, Url, S, E, SUrl, PInfo : String; Dr, Std : Boolean; M : TMap;
 Begin
@@ -5547,6 +5798,19 @@ Begin
     If (Not Std) And ((Length(Method) > 12) Or (Method = '')) Then
     Begin
       SendError(C, 501, HtmlEnc(Method));
+      Exit;
+    End;
+    { Kestrel, phase 3 : chemin relaye vers un serveur d'application (tous
+      les verbes, OPTIONS compris) }
+    K := ProxyFind(I, Uri);
+    If K >= 0 Then
+    Begin
+      If Not AuthOk(C, I) Then
+      Begin
+        SendError(C, 401, '');
+        Exit;
+      End;
+      ProxyStart(C, K);
       Exit;
     End;
     If Method = 'OPTIONS' Then
@@ -5655,7 +5919,7 @@ Begin
     If (Used > 0) And (Used < ReqLen) Then Move(Req^[Used], Req^[0], ReqLen - Used)
     Else If Used >= ReqLen Then Used := ReqLen;
     ReqLen := ReqLen - Used;
-    HdrEnd := 0; BodyLen := 0;
+    HdrEnd := 0; BodyLen := 0; ChunkIn := False;
     State := csRead;
     Inc(NReq);
     T0 := PTicks; TLast := T0;
@@ -5663,10 +5927,115 @@ Begin
   End;
 End;
 
+{ Kestrel, phase 3 : corps en morceaux (Transfer-Encoding: chunked).
+  ChunkEnd : fin du corps (apres le morceau 0 et les lignes de fin) ;
+  -1 : pas encore entier ; -2 : incorrect }
+Function ChunkEnd(P : PBytes; N : LongInt) : LongInt;
+Var K, Sz, D, Ln : LongInt; Hx : Boolean;
+Begin
+  ChunkEnd := -1;
+  K := 0;
+  While True Do
+  Begin
+    { ligne de taille (hexadecimal, extensions apres ;) }
+    Sz := 0; Hx := False; Ln := 0;
+    While (K < N) And (P^[K] <> 10) Do
+    Begin
+      D := -1;
+      If Ln = 0 Then
+      Begin
+        If (P^[K] >= 48) And (P^[K] <= 57) Then D := P^[K] - 48
+        Else If (P^[K] >= 65) And (P^[K] <= 70) Then D := P^[K] - 55
+        Else If (P^[K] >= 97) And (P^[K] <= 102) Then D := P^[K] - 87
+        Else Ln := 1;
+      End;
+      If D >= 0 Then
+      Begin
+        If Sz > $7FFFFFF Then
+        Begin
+          ChunkEnd := -2;
+          Exit;
+        End;
+        Sz := Sz * 16 + D; Hx := True;
+      End;
+      Inc(K);
+    End;
+    If K >= N Then Exit;
+    If Not Hx Then
+    Begin
+      ChunkEnd := -2;
+      Exit;
+    End;
+    Inc(K);
+    If Sz = 0 Then
+    Begin
+      { lignes de fin (trailer) jusqu'a la ligne vide }
+      While True Do
+      Begin
+        Ln := 0;
+        While (K < N) And (P^[K] <> 10) Do
+        Begin
+          If P^[K] <> 13 Then Inc(Ln);
+          Inc(K);
+        End;
+        If K >= N Then Exit;
+        Inc(K);
+        If Ln = 0 Then
+        Begin
+          ChunkEnd := K;
+          Exit;
+        End;
+      End;
+    End;
+    { donnees, puis CRLF }
+    If K + Sz + 1 > N Then Exit;
+    K := K + Sz;
+    If P^[K] = 13 Then Inc(K);
+    If K >= N Then Exit;
+    If P^[K] <> 10 Then
+    Begin
+      ChunkEnd := -2;
+      Exit;
+    End;
+    Inc(K);
+  End;
+End;
+
+{ decoder sur place (le corps decode est plus court) ; rend sa taille }
+Function ChunkDecode(P : PBytes; N : LongInt) : LongInt;
+Var K, Sz, D, O : LongInt;
+Begin
+  K := 0; O := 0;
+  While K < N Do
+  Begin
+    Sz := 0; D := 0;
+    While (K < N) And (P^[K] <> 10) Do
+    Begin
+      If D = 0 Then
+      Begin
+        If (P^[K] >= 48) And (P^[K] <= 57) Then Sz := Sz * 16 + P^[K] - 48
+        Else If (P^[K] >= 65) And (P^[K] <= 70) Then Sz := Sz * 16 + P^[K] - 55
+        Else If (P^[K] >= 97) And (P^[K] <= 102) Then Sz := Sz * 16 + P^[K] - 87
+        Else D := 1;
+      End;
+      Inc(K);
+    End;
+    Inc(K);
+    If Sz = 0 Then Break;
+    If Sz > N - K Then Sz := N - K;
+    If O <> K Then Move(P^[K], P^[O], Sz);
+    O := O + Sz;
+    K := K + Sz;
+    If (K < N) And (P^[K] = 13) Then Inc(K);
+    Inc(K);
+  End;
+  ChunkDecode := O;
+End;
+
 { analyser les en-tetes recus ; rend Faux si la requete n'est pas encore
   complete }
 Procedure ParseRequest(C : LongInt);
-Var K, E, P : LongInt; L, S, Cn : String;
+Var K, E, P : LongInt; L, S, Cn : String; Q : PBytes;
 Begin
   With Conns[C] Do
   Begin
@@ -5745,7 +6114,8 @@ Begin
         SendError(C, 400, 'En-t'#136'te Host absent.');
         Exit;
       End;
-      If LoStr(HdrGet(C, 'Transfer-Encoding')) <> '' Then
+      S := LoStr(HdrGet(C, 'Transfer-Encoding'));
+      If (S <> '') And (S <> 'chunked') Then
       Begin
         KeepAlive := False;
         SendError(C, 501, 'Transfer-Encoding');
@@ -5756,7 +6126,21 @@ Begin
         SendError(C, 413, '');
         Exit;
       End;
-      If HdrEnd + BodyLen > ReqCap Then
+      If S = 'chunked' Then
+      Begin
+        { Kestrel, phase 3 : corps par morceaux (chunked) : recu en entier
+          dans un tampon a part, puis decode (BodyLen : taille decodee) }
+        ChunkIn := True;
+        BodyCap := 65536;
+        GetMem(Body, BodyCap);
+        BodyGot := ReqLen - HdrEnd;
+        If BodyGot > BodyCap - 1 Then BodyGot := BodyCap - 1;
+        If BodyGot > 0 Then Move(Req^[HdrEnd], Body^[0], BodyGot);
+        ReqLen := HdrEnd;
+        BodyLen := BodyCap - 1;
+        State := csBody;
+      End
+      Else If HdrEnd + BodyLen > ReqCap Then
       Begin
         { gros corps : dans un tampon a part }
         GetMem(Body, BodyLen + 1);
@@ -5768,7 +6152,50 @@ Begin
         State := csBody;
       End;
     End;
-    If State = csBody Then
+    If (State = csBody) And ChunkIn Then
+    Begin
+      { fin du dernier morceau (0, puis ligne vide) ? }
+      E := ChunkEnd(Body, BodyGot);
+      If E = -2 Then
+      Begin
+        KeepAlive := False;
+        SendError(C, 400, 'Corps en morceaux (chunked) incorrect.');
+        Exit;
+      End;
+      If E < 0 Then
+      Begin
+        If BodyCap - 1 - BodyGot < 17408 Then
+        Begin
+          { place pour un enregistrement TLS entier }
+          If BodyCap >= MaxBody + 65536 Then
+          Begin
+            KeepAlive := False;
+            SendError(C, 413, '');
+            Exit;
+          End;
+          P := BodyCap * 2;
+          GetMem(Q, P);
+          Move(Body^[0], Q^[0], BodyGot);
+          FreeMem(Body, BodyCap);
+          Body := Q; BodyCap := P;
+          BodyLen := BodyCap - 1;
+        End;
+        Exit;
+      End;
+      { des octets apres le corps (requete suivante) : la connexion se
+        fermera apres la reponse }
+      If E < BodyGot Then KeepAlive := False;
+      BodyLen := ChunkDecode(Body, E);
+      BodyGot := BodyLen;
+      ChunkIn := False;
+      If BodyLen > MaxBody Then
+      Begin
+        KeepAlive := False;
+        SendError(C, 413, '');
+        Exit;
+      End;
+    End
+    Else If State = csBody Then
     Begin
       If BodyGot < BodyLen Then Exit;
     End
@@ -37757,6 +38184,845 @@ End;
 { Service : ecoute, boucle de select, etat partage avec la console      }
 { ==================================================================== }
 
+{ ==================================================================== }
+{ Kestrel, phase 3 : mandataire inverse. Un chemin du site (/crm) ou    }
+{ tout le site (/) est relaye vers un serveur d'application HTTP        }
+{ (Kestrel de Zero C#, ASP.NET Core...) : comme le module ASP.NET Core  }
+{ d'IIS ou proxy_pass de nginx. Une connexion vers le serveur           }
+{ d'application par requete (Connection: close) ; la requete part       }
+{ entiere (corps deja recu), la reponse revient par blocs, au rythme du  }
+{ client (le serveur d'application n'est lu que quand Tx est vide).      }
+{ ==================================================================== }
+
+Const
+  pxNone = 0; pxWait = 1; pxSend = 2; pxHead = 3; pxBody = 4;
+  imNone = 0; imLen = 1; imChunk = 2; imClose = 3;
+  ckSize = 0; ckData = 1; ckCrlf = 2; ckTrail = 3;
+  apNone = 0; apStarting = 1; apRunning = 2; apWait = 3; apFailed = 4;
+  PxHdrMax = 12288;         { en-tetes de la reponse au plus (ils doivent tenir dans Tx) }
+  PxPiece = 15000;          { octets lus a la fois (un bloc vers le client) }
+
+Type
+  TPxRun = Record
+    Sock : LongInt;         { socket vers le serveur d'application ; -1 : aucun }
+    Phase : LongInt;        { pxWait (nouvel essai de connexion), pxSend, pxHead, pxBody }
+    Rule : LongInt;         { regle du site (Sites[].Prox[]) }
+    App : LongInt;          { application lancee par le serveur (Apps[]) ; -1 : aucune }
+    T0, TAct, NextTry : LongInt;
+    OutB : TBuf;            { ligne de requete et en-tetes vers le serveur d'application }
+    OutPos : LongInt;       { octets partis (en-tetes, puis corps) }
+    InB : TBuf;             { en-tetes de la reponse, puis octets du corps en attente }
+    InPos : LongInt;
+    InMode : LongInt;       { imLen, imChunk, imClose }
+    Left : LongInt;         { imLen : octets restants ; imChunk : du morceau en cours }
+    Ck : LongInt;           { decodeur des morceaux : ckSize, ckData, ckCrlf, ckTrail }
+    CkExt : Boolean;        { extension (;nom=valeur) de la ligne de taille }
+    CkLn : LongInt;         { caracteres de la ligne de fin en cours }
+    OutChunk : Boolean;     { vers le client : morceaux (HTTP/1.1, taille inconnue) }
+  End;
+
+  { application Kestrel lancee et surveillee par le serveur (MandataireApp=),
+    comme le module ASP.NET Core d'IIS : ASPNETCORE_PORT, ASPNETCORE_URLS,
+    ASPNETCORE_APPL_PATH et ASPNETCORE_TOKEN dans son environnement ;
+    relancee si elle s'arrete (5 fois par minute au plus) }
+  TApp = Record
+    Used, Seen : Boolean;
+    SiteId, Port, H, Pid, State, TStart, TNext, Restarts, TWin, LastCode : LongInt;
+    Prefix : String[47];
+    Exe, Dir, Args : String[127];
+    Token : String[40];     { jeton MS-ASPNETCORE-TOKEN (jamais ecrit dans un journal) }
+  End;
+
+Var
+  PxR : Array[0..MaxConn - 1] Of TPxRun;
+  PxBuf, PxDec : Array[0..PxPiece + 63] Of Byte;
+  PxOut : Array[0..PxPiece + 127] Of Byte;
+  PxReqs, PxErrs : LongInt;
+  Apps : Array[0..MaxApps - 1] Of TApp;
+
+Function AppLogName(K : LongInt; Ext : String) : String;
+Begin
+  AppLogName := WwwData + '\LOGS\APP' + IStr(Apps[K].Port) + Ext;
+End;
+
+Function AppFind(SiteId : LongInt; Const Pre : String) : LongInt;
+Var K : LongInt;
+Begin
+  AppFind := -1;
+  For K := 0 To MaxApps - 1 Do
+    If Apps[K].Used And (Apps[K].SiteId = SiteId) And (UpStr(Apps[K].Prefix) = UpStr(Pre)) Then AppFind := K;
+End;
+
+Function AppStateName(St : LongInt) : String;
+Begin
+  Case St Of
+    apStarting : AppStateName := 'd'#130'marrage';
+    apRunning : AppStateName := 'en service';
+    apWait : AppStateName := 'relance';
+    apFailed : AppStateName := 'arr'#136't'#130'e';
+  Else
+    AppStateName := '-';
+  End;
+End;
+
+{ lancer l'application K : sortie standard dans LOGS\APPport.LOG (la
+  precedente en .OLD), erreurs dans LOGS\APPport.ERR }
+Procedure AppStart(K : LongInt);
+Var Env : TBuf; R : Array[0..15] Of Byte; Fi, D : String; H, J : LongInt;
+{$IFNDEF OS2PC}
+    E : LongInt;
+{$ENDIF}
+Begin
+  With Apps[K] Do
+  Begin
+    { jeton : un par application (garde d'une relance a l'autre : une
+      requete en attente l'a deja dans ses en-tetes) }
+    If Token = '' Then
+    Begin
+      RandFill(@R, 16);
+      Token := HexBytes(@R, 16);
+    End;
+    BufInit(Env);
+    EnvAdd(Env, 'ASPNETCORE_PORT', IStr(Port));
+    EnvAdd(Env, 'ASPNETCORE_URLS', 'http://127.0.0.1:' + IStr(Port));
+    EnvAdd(Env, 'ASPNETCORE_APPL_PATH', Prefix);
+    EnvAdd(Env, 'ASPNETCORE_TOKEN', Token);
+    EnvAdd(Env, 'ASPNETCORE_SERVER', 'WEBSRV');
+    {$IFNDEF OS2PC}
+    For E := 1 To EnvCount Do
+      If Copy(EnvStr(E), 1, 11) <> 'ASPNETCORE_' Then
+      Begin
+        BufAdd(Env, EnvStr(E));
+        BufAddC(Env, 0);
+      End;
+    {$ENDIF}
+    BufAddC(Env, 0);
+    PMkDir(WwwData + '\TEMP');
+    Fi := WwwData + '\TEMP\APPIN.TMP';
+    If POpenWrite(Fi, False, H) Then PClose(H);
+    If PExists(AppLogName(K, '.LOG')) Then
+    Begin
+      Dummy := Ord(PDelete(AppLogName(K, '.OLD')));
+      Dummy := Ord(PRename(AppLogName(K, '.LOG'), AppLogName(K, '.OLD')));
+    End;
+    D := Dir;
+    If D = '' Then
+    Begin
+      { dossier du programme }
+      J := Length(Exe);
+      While (J > 0) And (Exe[J] <> '\') And (Exe[J] <> '/') Do Dec(J);
+      D := Copy(Exe, 1, J - 1);
+      If (Length(D) = 2) And (D[2] = ':') Then D := D + '\';
+    End;
+    H := 0; Pid := 0;
+    If PExists(Exe) Then
+      H := PSpawn(Exe, Args, D, Fi, AppLogName(K, '.LOG'), AppLogName(K, '.ERR'), Env.P, Pid);
+    BufFree(Env);
+    Apps[K].H := H;
+    If H = 0 Then
+    Begin
+      State := apFailed;
+      SysLog('Mandataire ' + Prefix + ' : impossible de lancer ' + Exe);
+      Exit;
+    End;
+    State := apStarting;
+    TStart := PTicks;
+    SysLog('Mandataire ' + Prefix + ' : application lancee, ' + Exe + ' (http://127.0.0.1:' + IStr(Port) +
+           ', PID ' + IStr(Pid) + ')');
+  End;
+End;
+
+Procedure AppStop(K : LongInt);
+Var N, Code : LongInt;
+Begin
+  With Apps[K] Do
+  Begin
+    If (H <> 0) And ((State = apStarting) Or (State = apRunning)) Then
+    Begin
+      PKill(H, Pid);
+      N := 0;
+      While (N < 20) And Not PChildDone(H, Pid, Code) Do
+      Begin
+        PSleep(50);
+        Inc(N);
+      End;
+      SysLog('Mandataire ' + Prefix + ' : application arretee (PID ' + IStr(Pid) + ')');
+    End;
+    H := 0;
+    State := apNone;
+  End;
+End;
+
+Procedure AppStopAll;
+Var K : LongInt;
+Begin
+  For K := 0 To MaxApps - 1 Do
+    If Apps[K].Used Then
+    Begin
+      AppStop(K);
+      Apps[K].Used := False;
+    End;
+End;
+
+{ applications a lancer d'apres la configuration (demarrage, relecture) }
+Procedure AppSync;
+Var I, J, K, F : LongInt;
+Begin
+  For K := 0 To MaxApps - 1 Do Apps[K].Seen := False;
+  For I := 0 To MaxSites - 1 Do
+    If Sites[I].Used And Sites[I].Started Then
+      For J := 0 To Sites[I].NP - 1 Do
+        With Sites[I].Prox[J] Do
+          If Exe <> '' Then
+          Begin
+            K := AppFind(Sites[I].Id, Prefix);
+            If (K >= 0) And ((Apps[K].Exe <> Exe) Or (Apps[K].Dir <> Dir) Or (Apps[K].Args <> Args) Or
+               (Apps[K].Port <> TPort)) Then
+            Begin
+              { reglages changes : relance }
+              AppStop(K);
+              Apps[K].Used := False;
+              K := -1;
+            End;
+            If K < 0 Then
+            Begin
+              F := -1;
+              For K := MaxApps - 1 DownTo 0 Do If Not Apps[K].Used Then F := K;
+              If F < 0 Then SysLog('Mandataire ' + Prefix + ' : trop d''applications (' + IStr(MaxApps) + ')')
+              Else
+              Begin
+                FillChar(Apps[F], SizeOf(TApp), 0);
+                Apps[F].Used := True; Apps[F].SiteId := Sites[I].Id; Apps[F].Prefix := Prefix;
+                Apps[F].Exe := Exe; Apps[F].Dir := Dir; Apps[F].Args := Args; Apps[F].Port := TPort;
+                Apps[F].State := apWait; Apps[F].TNext := PTicks; Apps[F].TWin := PTicks;
+                Apps[F].Seen := True;
+                AppStart(F);
+              End;
+            End
+            Else Apps[K].Seen := True;
+          End;
+  For K := 0 To MaxApps - 1 Do
+    If Apps[K].Used And Not Apps[K].Seen Then
+    Begin
+      AppStop(K);
+      Apps[K].Used := False;
+    End;
+End;
+
+{ toutes les secondes : application arretee -> relance (2 s plus tard) }
+Procedure AppHouse;
+Var K, Code : LongInt;
+Begin
+  For K := 0 To MaxApps - 1 Do
+    With Apps[K] Do
+      If Used Then
+      Begin
+        If ((State = apStarting) Or (State = apRunning)) And (H <> 0) Then
+        Begin
+          If PChildDone(H, Pid, Code) Then
+          Begin
+            H := 0; LastCode := Code;
+            If PTicks - TWin > 60000 Then
+            Begin
+              TWin := PTicks; Restarts := 0;
+            End;
+            Inc(Restarts);
+            If Restarts > 5 Then
+            Begin
+              State := apFailed;
+              SysLog('Mandataire ' + Prefix + ' : l''application s''arrete sans cesse (code ' + IStr(Code) +
+                     ') ; plus de relance (voir ' + AppLogName(K, '.LOG') + ')');
+            End
+            Else
+            Begin
+              State := apWait;
+              TNext := PTicks + 2000;
+              SysLog('Mandataire ' + Prefix + ' : l''application s''est arretee (code ' + IStr(Code) +
+                     ') ; relance dans 2 s');
+            End;
+          End;
+        End
+        Else If (State = apWait) And (PTicks - TNext >= 0) Then AppStart(K);
+      End;
+End;
+
+{ --- requetes relayees --- }
+
+Procedure ProxyFree(C : LongInt);
+Begin
+  With PxR[C] Do
+  Begin
+    If Sock >= 0 Then PSockClose(Sock);
+    Sock := -1;
+    BufFree(OutB); BufFree(InB);
+    InPos := 0; OutPos := 0;
+    Phase := pxNone;
+  End;
+End;
+
+Procedure ProxyAbort(C : LongInt);
+Begin
+  ProxyFree(C);
+End;
+
+{ reponse finie : la connexion du client continue (Pump -> ResponseDone) }
+Procedure ProxyEnd(C : LongInt);
+Begin
+  ProxyFree(C);
+  Conns[C].State := csSend;
+End;
+
+Function ProxyTargetS(C : LongInt) : String;
+Begin
+  With Sites[Conns[C].Site].Prox[PxR[C].Rule] Do ProxyTargetS := 'http://' + IpStr(TIp) + ':' + IStr(TPort) + TPath;
+End;
+
+{ erreur avant la reponse : page d'erreur du serveur Web (502, 504) }
+Procedure ProxyFail(C, Code : LongInt; Detail : String);
+Begin
+  Inc(PxErrs);
+  SysLog('Mandataire ' + Sites[Conns[C].Site].Prox[PxR[C].Rule].Prefix + ' -> ' + ProxyTargetS(C) + ' : erreur ' +
+         IStr(Code));
+  ProxyFree(C);
+  Conns[C].State := csSend;
+  SendError(C, Code, Detail);
+End;
+
+Procedure ProxySend(C : LongInt);
+Var Hl, Tot, N, R : LongInt; P : PBytes;
+Begin
+  With PxR[C] Do
+  Begin
+    Hl := OutB.Len;
+    Tot := Hl + Conns[C].BodyLen;
+    While OutPos < Tot Do
+    Begin
+      If OutPos < Hl Then
+      Begin
+        P := @OutB.P^[OutPos]; N := Hl - OutPos;
+      End
+      Else
+      Begin
+        P := @ConnBody(C)^[OutPos - Hl]; N := Tot - OutPos;
+      End;
+      If N > 16384 Then N := 16384;
+      R := PSend(Sock, P, N);
+      If R < 0 Then
+      Begin
+        ProxyFail(C, 502, 'La connexion avec le serveur d''application (' + HtmlEnc(ProxyTargetS(C)) +
+                  ') a '#130't'#130' coup'#130'e pendant l''envoi de la requ'#136'te.');
+        Exit;
+      End;
+      If R = 0 Then Exit;
+      OutPos := OutPos + R;
+      TAct := PTicks;
+    End;
+    BufFree(OutB);
+    Phase := pxHead;
+    TAct := PTicks;
+  End;
+End;
+
+{ connexion au serveur d'application (bloquante : immediate sur la boucle
+  locale, refusee tout de suite si personne n'ecoute) }
+Procedure ProxyConnect(C : LongInt);
+Var S, A : LongInt;
+Begin
+  With Sites[Conns[C].Site].Prox[PxR[C].Rule] Do
+  Begin
+    S := PConnect(TIp, TPort);
+    A := PxR[C].App;
+    If S >= 0 Then
+    Begin
+      PxR[C].Sock := S;
+      PxR[C].Phase := pxSend;
+      PxR[C].OutPos := 0;
+      PxR[C].TAct := PTicks;
+      If (A >= 0) And (Apps[A].State = apStarting) Then Apps[A].State := apRunning;
+      ProxySend(C);
+      Exit;
+    End;
+    { l'application lancee par le serveur demarre (ou redemarre, ou vient
+      de s'arreter : AppHouse la relance) : on attend qu'elle ecoute,
+      jusqu'au delai de la regle }
+    If (A >= 0) And (Apps[A].State <> apFailed) And (Apps[A].State <> apNone) Then
+    Begin
+      If PTicks - PxR[C].T0 < Timeout * 1000 Then
+      Begin
+        PxR[C].Phase := pxWait;
+        PxR[C].NextTry := PTicks + 500;
+        Exit;
+      End;
+      ProxyFail(C, 504, 'L''application ' + HtmlEnc(Apps[A].Exe) + ' n'''#130'coute toujours pas sur ' +
+                HtmlEnc(ProxyTargetS(C)) + ' apr'#138's ' + IStr(Timeout) + ' s.');
+      Exit;
+    End;
+    If (A >= 0) And (Apps[A].State = apFailed) Then
+    Begin
+      ProxyFail(C, 502, 'L''application ' + HtmlEnc(Apps[A].Exe) + ' est arr'#136't'#130'e (voir ' +
+                HtmlEnc(AppLogName(A, '.LOG')) + ').');
+      Exit;
+    End;
+    ProxyFail(C, 502, 'Le serveur d''application ' + HtmlEnc(ProxyTargetS(C)) +
+              ' ne r'#130'pond pas (connexion refus'#130'e) : l''application Kestrel est-elle lanc'#130'e ?');
+  End;
+End;
+
+{ la requete vers le serveur d'application : la cible telle que recue
+  (sans le prefixe si la regle le retire), les en-tetes du client sauf
+  ceux de la connexion, puis X-Forwarded-For, -Proto, -Host, -Prefix }
+Procedure ProxyStart(C, R : LongInt);
+Var K, E, Ts, Te, L : LongInt; Q : PBytes; Nm, Fwd, V : String; Skip, HasHost : Boolean;
+Begin
+  Inc(PxReqs);
+  With Conns[C], Sites[Conns[C].Site].Prox[R] Do
+  Begin
+    PxR[C].Sock := -1;
+    PxR[C].Rule := R;
+    PxR[C].App := -1;
+    Fwd := ''; HasHost := False;
+    If Exe <> '' Then PxR[C].App := AppFind(Sites[Site].Id, Prefix);
+    BufInit(PxR[C].OutB); BufInit(PxR[C].InB);
+    PxR[C].InPos := 0; PxR[C].OutPos := 0; PxR[C].InMode := imNone; PxR[C].OutChunk := False;
+    PxR[C].T0 := PTicks; PxR[C].TAct := PTicks;
+    State := csProxy;
+    Q := Req;
+    { cible de la ligne de requete }
+    Ts := 0;
+    While (Ts < HdrEnd) And (Q^[Ts] <> 32) Do Inc(Ts);
+    Inc(Ts);
+    Te := Ts;
+    While (Te < HdrEnd) And (Q^[Te] <> 32) And (Q^[Te] <> 13) And (Q^[Te] <> 10) Do Inc(Te);
+    { forme absolue (http://hote/chemin) : le chemin seul }
+    If (Te - Ts > 8) And ((Q^[Ts] Or 32) = Ord('h')) And ((Q^[Ts + 1] Or 32) = Ord('t')) And
+       ((Q^[Ts + 2] Or 32) = Ord('t')) And ((Q^[Ts + 3] Or 32) = Ord('p')) Then
+    Begin
+      K := Ts;
+      While (K < Te) And (Q^[K] <> Ord(':')) Do Inc(K);
+      If (K + 2 < Te) And (Q^[K + 1] = Ord('/')) And (Q^[K + 2] = Ord('/')) Then
+      Begin
+        K := K + 3;
+        While (K < Te) And (Q^[K] <> Ord('/')) Do Inc(K);
+        Ts := K;
+      End;
+    End;
+    BufAdd(PxR[C].OutB, Method + ' ' + TPath);
+    If Strip Then
+    Begin
+      L := Length(Prefix);
+      If Te - Ts >= L Then Ts := Ts + L;
+      If (Ts >= Te) Or (Q^[Ts] <> Ord('/')) Then BufAddC(PxR[C].OutB, Ord('/'));
+    End
+    Else If Ts >= Te Then BufAddC(PxR[C].OutB, Ord('/'));
+    If Te > Ts Then BufAddB(PxR[C].OutB, @Q^[Ts], Te - Ts);
+    BufAdd(PxR[C].OutB, ' HTTP/1.1' + Crlf);
+    { en-tetes }
+    Fwd := ''; HasHost := False;
+    K := 0;
+    While (K < HdrEnd) And (Q^[K] <> 10) Do Inc(K);
+    Inc(K);
+    While K < HdrEnd - 2 Do
+    Begin
+      E := K;
+      While (E < HdrEnd) And (Q^[E] <> 10) Do Inc(E);
+      L := E;
+      If (L > K) And (Q^[L - 1] = 13) Then Dec(L);
+      Nm := '';
+      Ts := K;
+      While (Ts < L) And (Q^[Ts] <> Ord(':')) And (Length(Nm) < 40) Do
+      Begin
+        Nm := Nm + UpCase(Chr(Q^[Ts]));
+        Inc(Ts);
+      End;
+      Nm := Trim(Nm);
+      Skip := (Nm = 'CONNECTION') Or (Nm = 'KEEP-ALIVE') Or (Nm = 'PROXY-CONNECTION') Or (Nm = 'TE') Or
+              (Nm = 'TRAILER') Or (Nm = 'TRANSFER-ENCODING') Or (Nm = 'UPGRADE') Or (Nm = 'CONTENT-LENGTH') Or
+              (Nm = 'EXPECT') Or (Nm = 'X-FORWARDED-PROTO') Or (Nm = 'X-FORWARDED-HOST') Or
+              (Nm = 'X-FORWARDED-PREFIX') Or (Nm = 'MS-ASPNETCORE-TOKEN') Or (Nm = 'PROXY') Or (L <= K);
+      If Nm = 'X-FORWARDED-FOR' Then
+      Begin
+        Skip := True;
+        V := '';
+        For Ts := Ts + 1 To L - 1 Do If Length(V) < 200 Then V := V + Chr(Q^[Ts]);
+        Fwd := Trim(V);
+      End;
+      If Nm = 'HOST' Then HasHost := True;
+      If Not Skip Then
+      Begin
+        BufAddB(PxR[C].OutB, @Q^[K], L - K);
+        BufAdd(PxR[C].OutB, Crlf);
+      End;
+      K := E + 1;
+    End;
+    If Not HasHost Then BufAdd(PxR[C].OutB, 'Host: ' + IpStr(TIp) + ':' + IStr(TPort) + Crlf);
+    If Fwd <> '' Then Fwd := Fwd + ', ';
+    BufAdd(PxR[C].OutB, 'X-Forwarded-For: ' + Fwd + IpStr(PeerIp) + Crlf);
+    If IsTls Then BufAdd(PxR[C].OutB, 'X-Forwarded-Proto: https' + Crlf)
+    Else BufAdd(PxR[C].OutB, 'X-Forwarded-Proto: http' + Crlf);
+    If Host <> '' Then BufAdd(PxR[C].OutB, 'X-Forwarded-Host: ' + Host + Crlf);
+    If Strip Then BufAdd(PxR[C].OutB, 'X-Forwarded-Prefix: ' + Prefix + Crlf);
+    If PxR[C].App >= 0 Then BufAdd(PxR[C].OutB, 'MS-ASPNETCORE-TOKEN: ' + Apps[PxR[C].App].Token + Crlf);
+    If (BodyLen > 0) Or (Method = 'POST') Or (Method = 'PUT') Or (Method = 'PATCH') Then
+      BufAdd(PxR[C].OutB, 'Content-Length: ' + IStr(BodyLen) + Crlf);
+    BufAdd(PxR[C].OutB, 'Connection: close' + Crlf + Crlf);
+  End;
+  ProxyConnect(C);
+End;
+
+{ adresse de redirection (Location) vue par le client : une adresse
+  absolue du serveur d'application devient celle du site ; un chemin sans
+  le prefixe retire recoit le prefixe }
+Function ProxyLoc(C : LongInt; V : String) : String;
+Var P, L : LongInt; Rest, Hp, Pa, Sch : String;
+
+  Function HasPre(Const S : String) : Boolean;
+  Begin
+    With Sites[Conns[C].Site].Prox[PxR[C].Rule] Do
+    Begin
+      L := Length(Prefix);
+      HasPre := (UpStr(Copy(S, 1, L)) = UpStr(Prefix)) And
+                ((Length(S) = L) Or (S[L + 1] = '/') Or (S[L + 1] = '?') Or (S[L + 1] = '#'));
+    End;
+  End;
+
+  Function FixPath(S : String) : String;
+  Begin
+    With Sites[Conns[C].Site].Prox[PxR[C].Rule] Do
+    Begin
+      If (TPath <> '') And (UpStr(Copy(S, 1, Length(TPath))) = UpStr(TPath)) Then
+      Begin
+        S := Copy(S, Length(TPath) + 1, 255);
+        If (S = '') Or (S[1] <> '/') Then S := '/' + S;
+      End;
+      If Strip And Not HasPre(S) Then S := Prefix + S;
+    End;
+    FixPath := S;
+  End;
+
+Begin
+  ProxyLoc := V;
+  If Length(V) > 240 Then Exit;
+  If Conns[C].IsTls Then Sch := 'https://' Else Sch := 'http://';
+  With Sites[Conns[C].Site].Prox[PxR[C].Rule] Do
+  Begin
+    If LoStr(Copy(V, 1, 7)) = 'http://' Then Rest := Copy(V, 8, 255)
+    Else If LoStr(Copy(V, 1, 8)) = 'https://' Then Rest := Copy(V, 9, 255)
+    Else
+    Begin
+      If (V <> '') And (V[1] = '/') And ((Length(V) = 1) Or (V[2] <> '/')) Then ProxyLoc := FixPath(V);
+      Exit;
+    End;
+    P := Pos('/', Rest);
+    If P = 0 Then
+    Begin
+      Hp := Rest; Pa := '/';
+    End
+    Else
+    Begin
+      Hp := Copy(Rest, 1, P - 1); Pa := Copy(Rest, P, 255);
+    End;
+    Hp := LoStr(Hp);
+    If (Hp = IpStr(TIp) + ':' + IStr(TPort)) Or (Hp = 'localhost:' + IStr(TPort)) Or
+       ((TPort = 80) And ((Hp = IpStr(TIp)) Or (Hp = 'localhost'))) Then
+      ProxyLoc := Sch + Conns[C].Host + FixPath(Pa)
+    Else If (Hp = LoStr(Conns[C].Host)) And Conns[C].IsTls And (LoStr(Copy(V, 1, 7)) = 'http://') Then
+      ProxyLoc := Sch + Rest;
+  End;
+End;
+
+{ en-tetes de la reponse recus en entier ? -> en-tetes vers le client }
+Procedure ProxyHead(C : LongInt);
+Var E, K, L, Ln, Code, Cl, P : LongInt; Q : PBytes; Nm, V, S : String; Ex : TBuf; Chunk, NoBody : Boolean;
+Begin
+  With PxR[C] Do
+  Begin
+    Repeat
+      Q := InB.P;
+      E := -1;
+      For K := 0 To InB.Len - 4 Do
+        If (Q^[K] = 13) And (Q^[K + 1] = 10) And (Q^[K + 2] = 13) And (Q^[K + 3] = 10) Then
+        Begin
+          E := K + 4;
+          Break;
+        End;
+      If E < 0 Then
+      Begin
+        If InB.Len > PxHdrMax Then
+          ProxyFail(C, 502, 'En-t'#136'tes de la r'#130'ponse du serveur d''application trop longs.');
+        Exit;
+      End;
+      { ligne d'etat : HTTP/1.x NNN texte }
+      S := '';
+      K := 0;
+      While (K < E) And (Q^[K] <> 13) Do
+      Begin
+        If Length(S) < 200 Then S := S + Chr(Q^[K]);
+        Inc(K);
+      End;
+      Code := 0;
+      If (Copy(S, 1, 5) = 'HTTP/') And (Pos(' ', S) > 0) Then Code := SVal(Copy(S, Pos(' ', S) + 1, 3));
+      If (Code < 100) Or (Code > 599) Or (Code = 101) Then
+      Begin
+        ProxyFail(C, 502, 'R'#130'ponse incorrecte du serveur d''application : ' + HtmlEnc(Copy(S, 1, 60)));
+        Exit;
+      End;
+      If Code < 200 Then
+      Begin
+        { 100 Continue et autres reponses provisoires : sautees }
+        If InB.Len > E Then Move(Q^[E], Q^[0], InB.Len - E);
+        InB.Len := InB.Len - E;
+      End;
+    Until Code >= 200;
+    { en-tetes : ceux de la connexion et de la longueur sont refaits ; les
+      autres (Set-Cookie, Content-Type, Cache-Control...) passent tels quels }
+    BufInit(Ex);
+    Cl := -1; Chunk := False;
+    While (K < E) And (Q^[K] <> 10) Do Inc(K);
+    Inc(K);
+    While K < E - 2 Do
+    Begin
+      L := K;
+      While (L < E) And (Q^[L] <> 10) Do Inc(L);
+      Ln := L;
+      If (Ln > K) And (Q^[Ln - 1] = 13) Then Dec(Ln);
+      Nm := '';
+      P := K;
+      While (P < Ln) And (Q^[P] <> Ord(':')) And (Length(Nm) < 40) Do
+      Begin
+        Nm := Nm + UpCase(Chr(Q^[P]));
+        Inc(P);
+      End;
+      Nm := Trim(Nm);
+      V := '';
+      If (P < Ln) And (Ln - P < 250) Then
+      Begin
+        For P := P + 1 To Ln - 1 Do V := V + Chr(Q^[P]);
+        V := Trim(V);
+      End;
+      If Nm = 'CONTENT-LENGTH' Then Cl := SVal(V)
+      Else If Nm = 'TRANSFER-ENCODING' Then Chunk := Pos('chunked', LoStr(V)) > 0
+      Else If (Nm = 'CONNECTION') Or (Nm = 'KEEP-ALIVE') Or (Nm = 'PROXY-CONNECTION') Or (Nm = 'DATE') Or
+              (Nm = 'SERVER') Or (Nm = 'TRAILER') Or (Nm = 'UPGRADE') Or (Ln <= K) Then
+      Begin
+      End
+      Else If (Nm = 'LOCATION') And (V <> '') Then BufAdd(Ex, 'Location: ' + ProxyLoc(C, V) + Crlf)
+      Else
+      Begin
+        BufAddB(Ex, @Q^[K], Ln - K);
+        BufAdd(Ex, Crlf);
+      End;
+      K := L + 1;
+    End;
+    NoBody := Conns[C].Head Or (Code = 204) Or (Code = 304);
+    If NoBody Then InMode := imNone
+    Else If Chunk Then InMode := imChunk
+    Else If Cl >= 0 Then InMode := imLen
+    Else InMode := imClose;
+    If (InMode = imChunk) Or (InMode = imClose) Then
+    Begin
+      { taille inconnue : morceaux vers un client HTTP/1.1, sinon fin de
+        connexion }
+      If Conns[C].Ver = 'HTTP/1.1' Then
+      Begin
+        OutChunk := True;
+        BufAdd(Ex, 'Transfer-Encoding: chunked' + Crlf);
+      End
+      Else Conns[C].KeepAlive := False;
+      Cl := -1;
+    End;
+    If (InMode = imNone) And Not Conns[C].Head Then Cl := -1;
+    PutHeadBuf(C, Code, '', Cl, Ex);
+    BufFree(Ex);
+    Left := 0; Ck := ckSize; CkExt := False; CkLn := 0;
+    If InMode = imLen Then Left := Cl;
+    { le debut du corps deja recu attend que Tx se vide }
+    If InB.Len > E Then Move(Q^[E], Q^[0], InB.Len - E);
+    InB.Len := InB.Len - E;
+    InPos := 0;
+    Phase := pxBody;
+    If (InMode = imNone) Or ((InMode = imLen) And (Left = 0)) Then ProxyEnd(C);
+  End;
+End;
+
+{ N octets du corps (PxBuf) ; Eof : le serveur d'application a ferme }
+Procedure ProxyData(C, N : LongInt; Eof : Boolean);
+Var K, D, T, B : LongInt; Fin : Boolean; S : String;
+Begin
+  D := 0; Fin := False;
+  With PxR[C] Do
+  Begin
+    Case InMode Of
+      imLen :
+        Begin
+          T := N;
+          If T > Left Then T := Left;
+          If T > 0 Then Move(PxBuf[0], PxDec[0], T);
+          D := T;
+          Left := Left - T;
+          Fin := Left = 0;
+        End;
+      imClose :
+        Begin
+          If N > 0 Then Move(PxBuf[0], PxDec[0], N);
+          D := N;
+          Fin := Eof;
+        End;
+      imChunk :
+        Begin
+          K := 0;
+          While (K < N) And Not Fin Do
+          Begin
+            B := PxBuf[K];
+            Case Ck Of
+              ckSize :
+                Begin
+                  If B = 10 Then
+                  Begin
+                    If Left = 0 Then
+                    Begin
+                      Ck := ckTrail; CkLn := 0;
+                    End
+                    Else Ck := ckData;
+                    CkExt := False;
+                  End
+                  Else If (B = 59) Or (B = 32) Then CkExt := True
+                  Else If (B <> 13) And Not CkExt Then
+                  Begin
+                    If (B >= 48) And (B <= 57) Then Left := Left * 16 + B - 48
+                    Else If (B >= 65) And (B <= 70) Then Left := Left * 16 + B - 55
+                    Else If (B >= 97) And (B <= 102) Then Left := Left * 16 + B - 87;
+                  End;
+                  Inc(K);
+                End;
+              ckData :
+                Begin
+                  T := N - K;
+                  If T > Left Then T := Left;
+                  Move(PxBuf[K], PxDec[D], T);
+                  D := D + T; K := K + T;
+                  Left := Left - T;
+                  If Left = 0 Then Ck := ckCrlf;
+                End;
+              ckCrlf :
+                Begin
+                  If B = 10 Then
+                  Begin
+                    Ck := ckSize; Left := 0;
+                  End;
+                  Inc(K);
+                End;
+              ckTrail :
+                Begin
+                  If B = 10 Then
+                  Begin
+                    If CkLn = 0 Then Fin := True;
+                    CkLn := 0;
+                  End
+                  Else If B <> 13 Then Inc(CkLn);
+                  Inc(K);
+                End;
+            End;
+          End;
+        End;
+    End;
+    If D > 0 Then
+    Begin
+      If OutChunk Then
+      Begin
+        S := Hex(D, 4) + Crlf;
+        Move(S[1], PxOut[0], Length(S));
+        Move(PxDec[0], PxOut[Length(S)], D);
+        PxOut[Length(S) + D] := 13; PxOut[Length(S) + D + 1] := 10;
+        Dummy := Ord(ConnPut(C, @PxOut, Length(S) + D + 2));
+      End
+      Else Dummy := Ord(ConnPut(C, @PxDec, D));
+      Conns[C].SentBytes := Conns[C].SentBytes + D;
+    End;
+    If Fin Then
+    Begin
+      If OutChunk Then ConnPutStr(C, '0' + Crlf + Crlf);
+      ProxyEnd(C);
+    End
+    Else If Eof Then
+    Begin
+      { reponse coupee : le client le verra (longueur, morceaux) }
+      Conns[C].KeepAlive := False;
+      ProxyEnd(C);
+    End;
+  End;
+End;
+
+{ le serveur d'application a envoye quelque chose (ou des octets du corps
+  attendent dans InB) }
+Procedure ProxyRead(C : LongInt);
+Var R, N : LongInt;
+Begin
+  With PxR[C] Do
+  Begin
+    If Phase = pxHead Then
+    Begin
+      R := PRecv(Sock, @PxBuf, PxPiece);
+      If R = -1 Then Exit;
+      If R <= 0 Then
+      Begin
+        ProxyFail(C, 502, 'Le serveur d''application (' + HtmlEnc(ProxyTargetS(C)) +
+                  ') a ferm'#130' la connexion sans r'#130'pondre.');
+        Exit;
+      End;
+      TAct := PTicks;
+      BufAddB(InB, @PxBuf, R);
+      ProxyHead(C);
+      Exit;
+    End;
+    If Phase <> pxBody Then Exit;
+    If Conns[C].TxLen > 0 Then Exit;
+    If InPos < InB.Len Then
+    Begin
+      N := InB.Len - InPos;
+      If N > PxPiece Then N := PxPiece;
+      Move(InB.P^[InPos], PxBuf[0], N);
+      InPos := InPos + N;
+      If InPos >= InB.Len Then
+      Begin
+        BufFree(InB); InPos := 0;
+      End;
+      ProxyData(C, N, False);
+      Exit;
+    End;
+    R := PRecv(Sock, @PxBuf, PxPiece);
+    If R = -1 Then Exit;
+    If R <= 0 Then ProxyData(C, 0, True)
+    Else
+    Begin
+      TAct := PTicks;
+      ProxyData(C, R, False);
+    End;
+  End;
+End;
+
+{ a chaque tour : nouveaux essais de connexion, delais }
+Procedure ProxyPoll;
+Var C : LongInt;
+Begin
+  For C := 0 To MaxConn - 1 Do
+    If Conns[C].State = csProxy Then
+      With PxR[C] Do
+      Begin
+        If (Phase = pxBody) And (Conns[C].TxLen > 0) Then TAct := PTicks;
+        If Phase = pxWait Then
+        Begin
+          If PTicks - NextTry >= 0 Then ProxyConnect(C);
+        End
+        Else If (Phase = pxBody) And (InPos < InB.Len) And (Conns[C].TxLen = 0) Then ProxyRead(C)
+        Else If PTicks - TAct > Sites[Conns[C].Site].Prox[Rule].Timeout * 1000 Then
+        Begin
+          If Phase = pxBody Then ConnClose(C)
+          Else ProxyFail(C, 504, 'Le serveur d''application (' + HtmlEnc(ProxyTargetS(C)) + ') n''a pas r'#130'pondu en ' +
+                         IStr(Sites[Conns[C].Site].Prox[Rule].Timeout) + ' s.');
+        End;
+      End;
+End;
+
 { memoire partagee \SHAREMEM\WEBSRV (Create : le service la cree) }
 Function StatOpen(Create : Boolean) : Boolean;
 {$IFDEF OS2PC}
@@ -37833,6 +39099,18 @@ Begin
       Shm^.IsaUse[Shm^.IsaN] := Isa[I].Calls;
       Inc(Shm^.IsaN);
     End;
+  { Kestrel, phase 3 }
+  Shm^.PxReq := PxReqs; Shm^.PxErr := PxErrs;
+  Shm^.AppN := 0;
+  For I := 0 To MaxApps - 1 Do
+    If Apps[I].Used Then
+      With Shm^ Do
+      Begin
+        AppSite[AppN] := Apps[I].SiteId; AppState[AppN] := Apps[I].State; AppPid[AppN] := Apps[I].Pid;
+        AppRestarts[AppN] := Apps[I].Restarts; AppPort[AppN] := Apps[I].Port;
+        AppName[AppN] := Copy(Apps[I].Prefix, 1, 63);
+        Inc(AppN);
+      End;
 End;
 
 { sockets d'ecoute : un par port des sites demarres }
@@ -38076,6 +39354,7 @@ Begin
       If (Conns[C].State = csRead) And (Conns[C].ReqLen = 0) And (Conns[C].NReq > 0) Then Lim := KeepAliveS
       Else If (Conns[C].State = csVm) Or (Conns[C].State = csWaitVm) Then Lim := ScriptTimeoutS + 30
       Else If Conns[C].State = csCgi Then Lim := CgiTimeoutS + 30
+      Else If Conns[C].State = csProxy Then Lim := Sites[Conns[C].Site].Prox[PxR[C].Rule].Timeout + 30
       Else Lim := ConnTimeoutS;
       If Idle > Lim Then ConnClose(C);
     End;
@@ -38083,6 +39362,7 @@ Begin
   VmHouse;
   If ZN > 0 Then ZombiePoll;
   IsapiHouse;
+  AppHouse;
   StatUpdate;
   If Shm^.CmdSeq <> Shm^.CmdAck Then
   Begin
@@ -38099,6 +39379,7 @@ Begin
       SysLog('Configuration relue.');
       CfgLoad;
       OpenListeners;
+      AppSync;
       StatUpdate;
     End;
     Shm^.CmdAck := Seq;
@@ -38106,7 +39387,7 @@ Begin
 End;
 
 Procedure ServiceLoop;
-Var R, W : TFdMask; I, MaxFd, N, Ms : LongInt; Busy, CgiW : Boolean;
+Var R, W : TFdMask; I, MaxFd, N, Ms : LongInt; Busy, CgiW, PxW : Boolean;
 Begin
   While Running Do
   Begin
@@ -38124,6 +39405,13 @@ Begin
           If (State = csTls) Or (State = csRead) Or (State = csBody) Then FdSet(R, Sock);
           If TxPos < TxLen Then FdSet(W, Sock);
           If Sock + 1 > MaxFd Then MaxFd := Sock + 1;
+          { Kestrel, phase 3 : le serveur d'application (lu quand Tx est vide) }
+          If (State = csProxy) And (PxR[I].Sock >= 0) Then
+          Begin
+            If PxR[I].Phase = pxSend Then FdSet(W, PxR[I].Sock)
+            Else If (PxR[I].Phase = pxHead) Or ((PxR[I].Phase = pxBody) And (TxLen = 0)) Then FdSet(R, PxR[I].Sock);
+            If PxR[I].Sock + 1 > MaxFd Then MaxFd := PxR[I].Sock + 1;
+          End;
         End;
     If DbWaitSock >= 0 Then
     Begin
@@ -38131,14 +39419,19 @@ Begin
       If DbWaitSock + 1 > MaxFd Then MaxFd := DbWaitSock + 1;
     End;
     Busy := VmBusy;
-    CgiW := False;
+    CgiW := False; PxW := False;
     For I := 0 To MaxConn - 1 Do
     Begin
       If (Conns[I].State = csSend) And (Conns[I].TxLen = 0) Then Busy := True;
       If Conns[I].State = csCgi Then CgiW := True;
+      If Conns[I].State = csProxy Then
+      Begin
+        PxW := True;
+        If (PxR[I].Phase = pxBody) And (PxR[I].InPos < PxR[I].InB.Len) And (Conns[I].TxLen = 0) Then Busy := True;
+      End;
     End;
     { demande 326 : un programme CGI en cours est regarde toutes les 20 ms }
-    If Busy Then Ms := 0 Else If CgiW Then Ms := 20 Else Ms := 200;
+    If Busy Then Ms := 0 Else If CgiW Or PxW Then Ms := 20 Else Ms := 200;
     N := PSelect(R, W, MaxFd, Ms);
     If N > 0 Then
     Begin
@@ -38149,11 +39442,18 @@ Begin
         Begin
           If FdIsSet(R, Conns[I].Sock) Then OnRead(I);
           If (Conns[I].State <> csFree) And FdIsSet(W, Conns[I].Sock) Then Pump(I);
+          If (Conns[I].State = csProxy) And (PxR[I].Sock >= 0) Then
+          Begin
+            If (PxR[I].Phase = pxSend) And FdIsSet(W, PxR[I].Sock) Then ProxySend(I)
+            Else If FdIsSet(R, PxR[I].Sock) Then ProxyRead(I);
+            If (Conns[I].State <> csFree) And (Conns[I].TxPos < Conns[I].TxLen) Then Pump(I);
+          End;
         End;
     End;
     For I := 0 To MaxConn - 1 Do
       If (Conns[I].State = csSend) And (Conns[I].TxLen = 0) Then Pump(I);
     If CgiW Then CgiPoll;
+    If PxW Then ProxyPoll;
     VmStep;
     If PTicks - LastHouse >= 1000 Then Housekeeping;
     {$IFDEF OS2PC}
@@ -38210,6 +39510,8 @@ Begin
   NListen := 0; CurConn := 0;
   StartTick := PTicks; LastHouse := 0; LastLogFlush := PTicks;
   OpenListeners;
+  For I := 0 To MaxConn - 1 Do PxR[I].Sock := -1;
+  AppSync;
   Shm^.StartTime := NowUnix;
   Shm^.Running := 1;
   StatUpdate;
@@ -38218,6 +39520,7 @@ Begin
   For I := 0 To MaxConn - 1 Do
     If Conns[I].State <> csFree Then ConnClose(I);
   IsapiUnloadAll('arret du serveur');
+  AppStopAll;
   I := 0;
   While (ZN > 0) And (I < 20) Do
   Begin
@@ -38266,7 +39569,7 @@ End;
   points qui portent sur les sites nomment le premier site en cause. }
 
 Const
-  MaxSec = 26;
+  MaxSec = 28;
   SecOk = 0; SecWarn = 1; SecRisk = 2; SecInfo = 3;
 
 Var
@@ -38376,8 +39679,8 @@ End;
 
 Procedure SecAnalyze(Known, AutoOn, RunOn : Boolean);
 Var I, J, K, N, NS, NTls, NNoTls, T, E, D, St, NX : LongInt; S, NoTls, Mixed, SelfC, Brw, NoLog, RootBad,
-    AuthHttp, AuthOk, WeakA, Act, NoHdr, Miss, Pub, AllV : String;
-    Tot, Got : Array[1..5] Of LongInt;
+    AuthHttp, AuthOk, WeakA, Act, NoHdr, Miss, Pub, AllV, PxRem : String;
+    Tot, Got : Array[1..5] Of LongInt; NPx : LongInt;
 Begin
   SecN := 0;
   NS := 0; NTls := 0; NNoTls := 0;
@@ -38562,6 +39865,23 @@ Begin
       'Charg'#130's seulement '#133' la premi'#138're requ'#136'te ; un programme CGI tourne avec les droits du serveur et ' +
       'est arr'#136't'#130' apr'#138's ' + IStr(CgiTimeoutS) + ' s, une DLL ISAPI s''ex'#130'cute dans le serveur.',
       'N''installez que des modules de confiance.');
+  { --- Kestrel, phase 3 : mandataire inverse --- }
+  NPx := 0; PxRem := '';
+  For I := 0 To MaxSites - 1 Do
+    If Sites[I].Used Then
+      For J := 0 To Sites[I].NP - 1 Do
+      Begin
+        Inc(NPx);
+        If ((Sites[I].Prox[J].TIp Shr 24) <> 127) And (PxRem = '') Then PxRem := Sites[I].Prox[J].Prefix;
+      End;
+  If PxRem <> '' Then
+    SecAdd(1, 2, SecWarn, 'Mandataire vers une autre machine en http : ' + Copy(PxRem, 1, 20),
+      'Entre le serveur Web et le serveur d''application, requ'#136'tes, cookies et mots de passe circulent en clair ' +
+      'sur le r'#130'seau.', 'Gardez le serveur d''application sur 127.0.0.1, ou sur un r'#130'seau de confiance.')
+  Else If NPx > 0 Then
+    SecAdd(3, 0, SecInfo, 'Mandataire inverse : ' + IStr(NPx) + ' r'#138'gle(s) vers 127.0.0.1',
+      'Le serveur ajoute X-Forwarded-For, -Proto, -Host : l''application ne doit les croire que venant de ' +
+      '127.0.0.1 (KnownProxies de UseForwardedHeaders).', 'Ne publiez pas le port de l''application (5000...).');
   { --- surveillance --- }
   If NoLog <> '' Then
     SecAdd(5, 2, SecRisk, 'Journal W3C d'#130'sactiv'#130' : ' + Copy(NoLog, 1, 30),
@@ -38723,7 +40043,8 @@ Const
   nkServer = 1; nkSites = 2; nkSite = 3; nkMime = 4; nkSettings = 5; nkMonitor = 6; nkLogs = 7;
   nkBind = 20; nkBasic = 21; nkDocs = 22; nkBrowse = 23; nkErr = 24; nkHdr = 25; nkVDir = 26; nkAuth = 27;
   nkHand = 28; nkCert = 29; nkLog = 30;
-  nkFirstCat = 20; nkLastCat = 30;
+  nkProxy = 31;              { Kestrel, phase 3 : mandataire inverse }
+  nkFirstCat = 20; nkLastCat = 31;
   { commandes }
   cmSave = 101; cmReloadCfg = 102; cmQuit = 103;
   cmStart = 111; cmStop = 112; cmRestart = 113; cmAddSite = 114; cmDelSite = 115; cmSiteOn = 116;
@@ -38820,9 +40141,9 @@ Var
   { boite de saisie }
   DFrame, DClient, DN : LongInt;
   DDone, DOk : Boolean;
-  DLab : Array[0..4] Of String[47];
-  DlgV : Array[0..4] Of String;
-  DEf : Array[0..4] Of LongInt;
+  DLab : Array[0..6] Of String[47];
+  DlgV : Array[0..6] Of String;
+  DEf : Array[0..6] Of LongInt;
   DChkS : String[63];
   DChk : Boolean;
   DChkH, DW, DH : LongInt;
@@ -39054,6 +40375,15 @@ Begin
   IR(6, 4, 11, 4, cGray); IR(6, 6, 11, 6, cGray); IR(6, 8, 11, 8, cGray); IR(6, 10, 9, 10, cGray);
 End;
 
+{ Kestrel, phase 3 : mandataire inverse (le serveur Web, une fleche, le
+  serveur d'application) }
+Procedure IcoProxy;
+Begin
+  IR(0, 3, 5, 12, cWhite); IB(0, 3, 5, 12, cBlack); IR(1, 5, 4, 5, cBlue); IR(1, 8, 4, 8, cBlue);
+  IR(10, 3, 15, 12, cNavy); IB(10, 3, 15, 12, cBlack); IR(11, 5, 14, 5, cCyan); IR(11, 8, 14, 8, cCyan);
+  IR(6, 7, 9, 8, cRed); IR(8, 5, 8, 10, cRed); IR(9, 6, 9, 9, cRed);
+End;
+
 Procedure IcoLink;
 Begin
   IB(1, 5, 7, 10, cNavy); IB(2, 6, 6, 9, cNavy);
@@ -39146,6 +40476,7 @@ Begin
     nkAuth : IcoKey;
     nkHand : IcoHand;
     nkCert : IcoCert;
+    nkProxy : IcoProxy;
   End;
 End;
 
@@ -39179,6 +40510,7 @@ Begin
     nkHand : KindName := 'Mappages de gestionnaires';
     nkCert : KindName := 'Certificat SSL';
     nkLog : KindName := 'Journalisation';
+    nkProxy : KindName := 'Mandataire inverse';
   Else
     KindName := '';
   End;
@@ -39203,6 +40535,8 @@ Begin
     nkHand : KindHelp := 'Gestionnaires : moteurs internes (PSP, ASP, PHP) et externes (CGI, ISAPI) par extension.';
     nkCert : KindHelp := 'Certificat des liaisons https (TLS 1.3, ECDSA P-256).';
     nkLog : KindHelp := 'Journal W3C des requ'#136'tes du site (un fichier par jour).';
+    nkProxy : KindHelp := 'Chemins relay'#130's vers un serveur d''application HTTP (Kestrel de Zero C#, ASP.NET Core) ;' +
+                          ' en-t'#136'tes X-Forwarded-*.';
   Else
     KindHelp := '';
   End;
@@ -39715,6 +41049,32 @@ Begin
   End;
 End;
 
+{ Kestrel, phase 3 : application lancee par le serveur pour la regle J du
+  site I (etat lu dans la memoire partagee du serveur en marche) }
+Function ProxAppInfo(I, J : LongInt) : String;
+Var K : LongInt; S : String;
+Begin
+  If Sites[I].Prox[J].Exe = '' Then
+  Begin
+    ProxAppInfo := '(externe)';
+    Exit;
+  End;
+  S := Sites[I].Prox[J].Exe;
+  K := Length(S);
+  While (K > 0) And (S[K] <> '') And (S[K] <> '/') Do Dec(K);
+  S := Copy(S, K + 1, 40);
+  { l'etat d'abord (colonne etroite en 640 x 480), puis le programme }
+  If Alive Then
+    For K := 0 To Shm^.AppN - 1 Do
+      If (Shm^.AppSite[K] = Sites[I].Id) And (UpStr(Shm^.AppName[K]) = UpStr(Sites[I].Prox[J].Prefix)) Then
+      Begin
+        If Shm^.AppPid[K] <> 0 Then S := S + ', PID ' + IStr(Shm^.AppPid[K]);
+        ProxAppInfo := AppStateName(Shm^.AppState[K]) + ' (' + S + ')';
+        Exit;
+      End;
+  ProxAppInfo := 'arr'#136't'#130'e (' + S + ')';
+End;
+
 Procedure FillList;
 Var I, J : LongInt; S : String;
 Begin
@@ -39743,6 +41103,10 @@ Begin
     nkVDir : For J := 0 To Sites[I].NV - 1 Do LAdd(PadR(Sites[I].VUrl[J], 24) + Sites[I].VPath[J]);
     nkMime : For J := 0 To NMime - 1 Do LAdd(PadR(MimeExt[J], 12) + MimeTyp[J]);
     nkHand : HandFill(I);
+    nkProxy :
+      For J := 0 To Sites[I].NP - 1 Do
+        LAdd(PadR(Sites[I].Prox[J].Prefix, 9) + PadR(Sites[I].Prox[J].Target, 22) +
+             PadR(YesNo_(Sites[I].Prox[J].Strip), 5) + PadR(IStr(Sites[I].Prox[J].Timeout), 6) + ProxAppInfo(I, J));
   End;
 End;
 
@@ -39883,6 +41247,22 @@ Begin
           AddAct(cmBrowse, 'Parcourir le site');
         End;
       End;
+    nkProxy :
+      Begin
+        { Kestrel, phase 3 : regles du mandataire inverse }
+        MakeList(PadR('Chemin', 9) + PadR('Serveur (Kestrel)', 22) + PadR('Ret.', 5) + PadR('D'#130'lai', 6) +
+                 'Application', 8);
+        FillList;
+        Btn('Ajouter...', 8, cmAdd);
+        Btn('Modifier...', 112, cmEdit);
+        Btn('Supprimer', 224, cmDel);
+        AddAct(cmAdd, 'Ajouter une r'#138'gle...');
+        AddAct(cmEdit, 'Modifier la r'#138'gle...');
+        AddAct(cmDel, 'Supprimer la r'#138'gle');
+        AddAct(cmRefresh, 'Actualiser');
+        AddAct(0, 'Site');
+        AddAct(cmBrowse, 'Parcourir le site');
+      End;
     nkBasic :
       Begin
         Dummy := Field('Nom du site :', Sites[I].Name, 12, 260, False);
@@ -39975,7 +41355,7 @@ Begin
     AddAct(cmCancel, 'Annuler');
   End;
   If (SelKind >= nkFirstCat) And (SelKind <> nkBind) And (SelKind <> nkErr) And (SelKind <> nkHdr) And
-     (SelKind <> nkVDir) And (SelKind <> nkDocs) Then
+     (SelKind <> nkVDir) And (SelKind <> nkDocs) And (SelKind <> nkProxy) Then
   Begin
     AddAct(0, 'Site');
     AddAct(cmBrowse, 'Parcourir le site');
@@ -40707,7 +42087,7 @@ Var K : LongInt;
 Begin
   DN := 0; DChkS := ''; DChk := False; DPass := 0;
   DRadA := ''; DRadB := ''; DRad := 0; DChk2S := ''; DChk2 := False; DBrowse := -1;
-  For K := 0 To 4 Do
+  For K := 0 To 6 Do
   Begin
     DLab[K] := ''; DlgV[K] := '';
   End;
@@ -40715,7 +42095,7 @@ End;
 
 Procedure DlgField(L, V : String);
 Begin
-  If DN > 4 Then Exit;
+  If DN > 6 Then Exit;
   DLab[DN] := L; DlgV[DN] := V;
   Inc(DN);
 End;
@@ -41065,6 +42445,95 @@ Begin
   Redraw;
 End;
 
+{ Kestrel, phase 3 : ajouter ou modifier une regle du mandataire inverse
+  (chemin -> http://127.0.0.1:port ; programme facultatif lance et
+  surveille par le serveur, comme le module ASP.NET Core d'IIS) }
+Procedure EditProx(Add : Boolean; K : LongInt);
+Var I, J, T : LongInt; X : TProx; E : String;
+Begin
+  I := SelSite;
+  If Add Then
+  Begin
+    If Sites[I].NP >= MaxProx Then
+    Begin
+      MsgErr('Ce site a d'#130'j'#133' ' + IStr(MaxProx) + ' r'#138'gles de mandataire.');
+      Exit;
+    End;
+    FillChar(X, SizeOf(X), 0);
+    X.Prefix := '/app'; X.Target := 'http://127.0.0.1:5000'; X.Strip := True; X.Timeout := 120;
+  End
+  Else
+  Begin
+    If K >= Sites[I].NP Then Exit;
+    X := Sites[I].Prox[K];
+  End;
+  DlgReset;
+  DlgField('Chemin (/ : tout) :', X.Prefix);
+  DlgField('Serveur d''application :', X.Target);
+  DlgField('D'#130'lai de r'#130'ponse (s) :', IStr(X.Timeout));
+  DlgField('Programme (facultatif) :', X.Exe);
+  DlgField('Dossier de travail :', X.Dir);
+  DlgField('Arguments :', X.Args);
+  DChkS := 'Retirer le chemin (envoy'#130' en X-Forwarded-Prefix)'; DChk := X.Strip;
+  DBrowse := 3;
+  If Add Then E := 'Ajouter une r'#138'gle de mandataire inverse' Else E := 'Modifier la r'#138'gle de mandataire inverse';
+  If Not InputBox(E) Then Exit;
+  X.Prefix := ProxPrefix(DlgV[0]);
+  If Not ProxTarget(DlgV[1], X) Then
+  Begin
+    MsgErr('Serveur d''application incorrect : ' + DlgV[1] + #10 +
+           '(exemple : http://127.0.0.1:5000 ; https n''est pas relay'#130').');
+    Exit;
+  End;
+  T := SVal(DlgV[2]);
+  If (T < 5) Or (T > 3600) Then
+  Begin
+    MsgErr('D'#130'lai incorrect (5 '#133' 3600 secondes).');
+    Exit;
+  End;
+  X.Timeout := T;
+  X.Strip := DChk And (X.Prefix <> '/');
+  X.Exe := Copy(DlgV[3], 1, 127); X.Dir := Copy(DlgV[4], 1, 127); X.Args := Copy(DlgV[5], 1, 127);
+  If (X.Exe <> '') And Not PExists(X.Exe) Then
+  Begin
+    MsgErr('Programme introuvable : ' + X.Exe);
+    Exit;
+  End;
+  If (X.Exe <> '') And (X.TIp <> $7F000001) Then
+  Begin
+    MsgErr('Un programme lanc'#130' par le serveur '#130'coute sur cet ordinateur :' + #10 +
+           'son adresse doit '#136'tre http://127.0.0.1:port.');
+    Exit;
+  End;
+  For J := 0 To Sites[I].NP - 1 Do
+    If (Add Or (J <> K)) And (UpStr(Sites[I].Prox[J].Prefix) = UpStr(X.Prefix)) Then
+    Begin
+      MsgErr('Ce site a d'#130'j'#133' une r'#138'gle pour ' + X.Prefix + '.');
+      Exit;
+    End;
+  If Add Then
+  Begin
+    K := Sites[I].NP; Inc(Sites[I].NP);
+  End;
+  Sites[I].Prox[K] := X;
+  SaveCfg;
+  FillList;
+  Dummy := WinSendMsg(ListH, LM_SELECTITEM, K, 1);
+  Redraw;
+End;
+
+Procedure DelProx(K : LongInt);
+Var I, J : LongInt;
+Begin
+  I := SelSite;
+  If K >= Sites[I].NP Then Exit;
+  For J := K To Sites[I].NP - 2 Do Sites[I].Prox[J] := Sites[I].Prox[J + 1];
+  Dec(Sites[I].NP);
+  SaveCfg;
+  FillList;
+  Redraw;
+End;
+
 { ajouter ou modifier un element d'une liste }
 Procedure EditItem(Add : Boolean);
 Var I, K, P, N : LongInt; Bd : TBind; Ok : Boolean; S : String;
@@ -41080,6 +42549,11 @@ Begin
   If SelKind = nkHand Then
   Begin
     EditMap(Add, K);
+    Exit;
+  End;
+  If SelKind = nkProxy Then
+  Begin
+    EditProx(Add, K);
     Exit;
   End;
   DlgReset;
@@ -41241,6 +42715,11 @@ Begin
   If SelKind = nkHand Then
   Begin
     DelMap(K);
+    Exit;
+  End;
+  If SelKind = nkProxy Then
+  Begin
+    DelProx(K);
     Exit;
   End;
   Case SelKind Of
@@ -41955,6 +43434,36 @@ Begin
   ArCmd('L|6|386|K|quand il r'#130'pond sur 127.0.0.1 ; /STATUS : CGI lanc'#130's, DLL ISAPI charg'#130'es');
 End;
 
+{ Kestrel, phase 3 : mandataire inverse devant un serveur d'application }
+Procedure ArPage5;
+Begin
+  ArCmd('H|Mandataire inverse : WEBSRV devant Kestrel (Zero C#, ASP.NET Core)');
+  ArCmd('B|6|24|150|68|B|Navigateur|GET /crm/Clients|Host: serveur|http ou https');
+  ArCmd('B|166|24|300|98|N|WEBSRV (port 80, 443)|Mandataire=/crm,|  http://127.0.0.1:5001[,Non]|' +
+    'r'#138'gle : plus long pr'#130'fixe du site|TLS du client termin'#130' ici|statique, PHP, PSP : inchang'#130's');
+  ArCmd('B|476|24|150|68|G|Kestrel (Zero C#)|127.0.0.1:5001|CRM.Web.exe|ForwardedHeaders');
+  ArCmd('B|6|134|300|113|K|Requ'#136'te relay'#130'e|chemin : sans le pr'#130'fixe si la r'#138'gle|' +
+    '  le retire (X-Forwarded-Prefix)|en-t'#136'tes du client sauf Connection,|  TE, Upgrade ; + X-Forwarded-For,|' +
+    '  -Proto, -Host ; Connection: close');
+  ArCmd('L|10|226||corps entier (chunked d'#130'cod'#130')');
+  ArCmd('B|322|134|304|113|O|R'#130'ponse retransmise|statut, en-t'#136'tes, cookies|Location -> adresse publique|' +
+    'corps par blocs (Content-Length,|  chunked ou fin de connexion)|-> chunked vers un client HTTP/1.1');
+  ArCmd('L|326|226||lecture au rythme du client');
+  ArCmd('B|6|259|300|98|R|Erreurs (page du serveur Web)|connexion refus'#130'e : 502|pas de r'#130'ponse en D'#130'lai : 504|' +
+    'r'#130'ponse incorrecte : 502|journal : Mandataire /x -> erreur|/STATUS : requ'#136'tes relay'#130'es');
+  ArCmd('B|322|259|304|98|P|MandataireApp= (comme ANCM d''IIS)|le serveur lance le programme :|' +
+    'ASPNETCORE_PORT, _APPL_PATH,|_TOKEN (MS-ASPNETCORE-TOKEN) ;|arr'#136't : relance en 2 s (5/min)|' +
+    'sortie -> LOGS\APPport.LOG');
+  ArCmd('D|B|156|57|166|57');
+  ArCmd('D|N|466|57|476|57');
+  ArCmd('A|K|240|122|240|134');
+  ArCmd('A|G|551|92|551|134');
+  ArCmd('A|R|156|247|156|259');
+  ArCmd('D|P|474|247|474|259');
+  ArCmd('L|6|366|K|Zero C# : app.UseForwardedHeaders(), UsePathBase ; lanc'#130' par WEBSRV :');
+  ArCmd('L|6|382|K|Scheme, Host, PathBase, RemoteIpAddress et liens (~/, tag helpers) justes');
+End;
+
 Procedure ArPage(N : LongInt);
 Begin
   Case N Of
@@ -41962,6 +43471,7 @@ Begin
     2 : ArPage2;
     3 : ArPage3;
     4 : ArPage4;
+    5 : ArPage5;
   End;
 End;
 
@@ -41972,13 +43482,14 @@ Begin
     1 : ArTabName := '1. Requ'#136'te';
     2 : ArTabName := '2. Pages';
     3 : ArTabName := '3. S'#130'curit'#130;
-    4 : ArTabName := '4. CGI, ISAPI';
+    4 : ArTabName := '4. CGI/ISAPI';
+    5 : ArTabName := '5. Kestrel';
   End;
 End;
 
 Const
-  ArPages = 4;
-  ArTabW = 124;              { pas des onglets (quatre pages et Fermer) }
+  ArPages = 5;
+  ArTabW = 104;              { pas des onglets (cinq pages et Fermer) }
 
 
 Procedure ArPaint;
@@ -43258,6 +44769,8 @@ Begin
   WriteLn('                 /DELAICGI:s (delai d''un CGI), /ISAPI:s (dechargement d''une DLL)');
   WriteLn('  /EXPRESS /STOP retire le site Express');
   WriteLn('  /AUDIT         analyse de la securite de la configuration');
+  WriteLn('  (mandataire inverse : lignes Mandataire= et MandataireApp= des sites de');
+  WriteLn('   WEBSRV.CFG, ou la console : site -> Mandataire inverse)');
   WriteLn('  /DBTEST        essais du moteur de base de donnees');
   WriteLn('  /?             cette aide (aussi /H, /AIDE)');
   WriteLn;
@@ -43345,6 +44858,12 @@ BEGIN
       Else
         For T0 := 0 To Shm^.IsaN - 1 Do
           WriteLn('  extension ISAPI chargee : ', Shm^.IsaName[T0], ' (', Shm^.IsaUse[T0], ' appel(s))');
+      { Kestrel, phase 3 : mandataire inverse }
+      WriteLn('  mandataire inverse : ', Shm^.PxReq, ' requete(s) relayee(s) (erreurs 502/504 : ', Shm^.PxErr, ')');
+      For T0 := 0 To Shm^.AppN - 1 Do
+        WriteLn('  application Kestrel : site ', Shm^.AppSite[T0], ' ', Shm^.AppName[T0], ' -> http://127.0.0.1:',
+                Shm^.AppPort[T0], ' (', AppStateName(Shm^.AppState[T0]), ', PID ', Shm^.AppPid[T0], ', relances : ',
+                Shm^.AppRestarts[T0], ')');
     End
     Else If Arg1 = '/RELOAD' Then
     Begin
