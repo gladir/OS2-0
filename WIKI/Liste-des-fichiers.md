@@ -704,7 +704,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/ADADEV.PAS</b></td>
-			<td>Ada Developer (dossier Developer Kit du bureau) : EDI multifenêtre d'Ada (coloration Ada 2012, spécification/corps par F12, modèles, projets .ADP) aux menus d'OS/2, qui appelle ADAC.EXE sans bloquer le bureau.</td>
+			<td>Ada Developer (dossier Developer Kit du bureau) : EDI multifenêtre d'Ada (coloration Ada 2012, spécification/corps par F12, modèles, projets .ADP) aux menus d'OS/2, qui appelle ADAC.EXE sans bloquer le bureau ; explorateur de dossier (Fichier → Ouvrir un dossier..., Fermer le dossier, Dossiers récents) et Fichier → Télécharger un projet... (boîte Télécharger des projets : projet prédéfini corail-RoyalBlue dans C:\SOURCE\corail-RoyalBlue, téléchargé par GIT.EXE, liste dans ADADEV.INI ; demande 385).</td>
 		</tr>
 		<tr>
 			<td><b>MODULA2C.PAS</b></td>
