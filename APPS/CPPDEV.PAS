@@ -4837,39 +4837,10 @@ Begin
   Utf8To850 := R;
 End;
 
-{ ligne de la sortie de GIT.EXE -> page 850 : de l'UTF-8 (contenu du
-  depot), mais les messages en francais de Zero Git ont leurs accents en
-  ISO 8859-1 (#233 e accent aigu, #224 a accent grave...) : un octet de
-  $C0 a $FF qui ne commence pas une suite UTF-8 valide est lu comme un
-  caractere ISO 8859-1 }
-Function GitTo850(Const S : String) : String;
-Var K, N, C : LongInt; R : String;
-Begin
-  R := '';
-  N := Length(S);
-  K := 1;
-  While K <= N Do
-  Begin
-    C := Ord(S[K]);
-    If (C >= $C2) And (C <= $DF) And (K < N) And ((Ord(S[K + 1]) And $C0) = $80) Then
-    Begin
-      R := R + Utf8To850(Copy(S, K, 2));
-      K := K + 2;
-    End
-    Else If (C >= $E0) And (C <= $EF) And (K + 1 < N) And ((Ord(S[K + 1]) And $C0) = $80) And
-            ((Ord(S[K + 2]) And $C0) = $80) Then
-    Begin
-      R := R + Utf8To850(Copy(S, K, 3));
-      K := K + 3;
-    End
-    Else
-    Begin
-      If C >= $C0 Then R := R + Chr(UniTo850(C)) Else R := R + S[K];
-      Inc(K);
-    End;
-  End;
-  GitTo850 := R;
-End;
+{ (2026, demande 375 : GitTo850, qui lisait comme de l'ISO 8859-1 les
+  octets de $C0 a $FF de la sortie de GIT.EXE, est retiree : les messages
+  de Zero Git sont maintenant en page 850 ; GitDone n'a plus qu'a
+  convertir l'UTF-8 du contenu du depot, par Utf8To850) }
 
 { creer les dossiers du chemin D (X:\A\B\...) qui manquent }
 Procedure MakeDirs(D : String);
@@ -9316,7 +9287,7 @@ Begin
   Begin
     While RLine(S) Do
     Begin
-      S := TrimR(GitTo850(S));
+      S := TrimR(Utf8To850(S));
       If S = '' Then Continue;
       L := LowStr(S);
       Kd := MK_INFO;
@@ -12698,8 +12669,8 @@ Begin
          'https://github.com/gladir/corail-Purple C:\SOURCE\corail-Purple', S);
   S := GitArgs(GP_DEFURL, 'C:\MES PROJETS\Corail', True);
   TCheck('git pull : ligne de commande', S = '--stderr-to-stdout -c color.ui=false -C "C:\MES PROJETS\Corail" pull', S);
-  S := GitTo850('connexion s'#233'curis'#233'e impossible '#224' x, d'#195#169'p'#195#180't');
-  TCheck('sortie de git : accents ISO 8859-1 et UTF-8', S = 'connexion s'#130'curis'#130'e impossible '#133' x, d'#130'p'#147't', S);
+  S := Utf8To850('connexion s'#130'curis'#130'e impossible '#133' x, d'#195#169'p'#195#180't');
+  TCheck('sortie de git : accents en page 850 et UTF-8', S = 'connexion s'#130'curis'#130'e impossible '#133' x, d'#130'p'#147't', S);
   GpHelpText;
   S := '';
   For K := 0 To MinI(LLen, 255) - 1 Do S := S + Chr(LBuf[K]);
