@@ -760,7 +760,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/TSDEV.PAS</b></td>
-			<td>TypeScript Developer (dossier Developer Kit du bureau) : EDI multifenêtre du TypeScript (coloration TypeScript, JavaScript, JSON et Markdown, retrait automatique, modèles, projets tsconfig.json et package.json) aux menus d'OS/2, qui appelle TSC.EXE (cible JavaScript ES5 à ESNext, OS/2, Windows ou DOS ; options --declaration, --sourceMap, --strict, --noEmit, --noCheck, --outDir), NODE.EXE et NPM.EXE dans un pseudo-terminal sans bloquer le bureau ; messages de tsc cliquables, compiler et exécuter (Ctrl+F9), tsc --init, tsc --watch.</td>
+			<td>TypeScript Developer (dossier Developer Kit du bureau) : EDI multifenêtre du TypeScript (coloration TypeScript, JavaScript, JSON et Markdown, retrait automatique, modèles, projets tsconfig.json et package.json) aux menus d'OS/2, qui appelle TSC.EXE (cible JavaScript ES5 à ESNext, OS/2, Windows ou DOS ; options --declaration, --sourceMap, --strict, --noEmit, --noCheck, --outDir), NODE.EXE et NPM.EXE dans un pseudo-terminal sans bloquer le bureau ; messages de tsc cliquables, compiler et exécuter (Ctrl+F9), tsc --init, tsc --watch ; Fichier → Ouvrir un dossier..., Fermer le dossier et Télécharger un projet... (boîte Télécharger des projets : projet prédéfini corail-TypeBlue dans C:\SOURCE\corail-TypeBlue, téléchargé par GIT.EXE, liste dans OS2.INI ; demande 382).</td>
 		</tr>
 		<tr>
 			<td><b>PL1C.PAS</b></td>
