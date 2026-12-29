@@ -11863,8 +11863,8 @@ execute un programme ; CD PYTHON va toujours dans C:\PYTHON (seul le
 premier mot d'une commande est remplace par un alias). L'alias se
 redefinit ou se supprime (UNALIAS PYTHON) ; ALIAS /? le cite.
 
-Python 3 : lettres accentuees a la console (demande 365)
---------------------------------------------------------
+Python 3 : lettres accentuees a la console (suite de la demande 364)
+--------------------------------------------------------------------
 PYTHON3 convertit le texte ecrit a la console de l'UTF-8 vers la page
 de code 850 (avant : "Repertoire" accentue s'affichait mal), et une
 ligne tapee au clavier de la page 850 vers l'UTF-8. Un fichier ou un
@@ -11889,3 +11889,18 @@ compile en plus les programmes traduits par OS2PC.
 Mesures dans QEMU (traduction complete, 6 exemples x 20) : 2,84 s
 avant, 2,65 s avec la directive seule, 1,41 s apres. PASCAL4.EXE
 passe de 789 504 a 670 720 octets (directive seule : 756 736).
+
+ACALC : calculatrice arithmetique (demande 365)
+-----------------------------------------------
+Nouvelle commande portee du depot corail : ACALC calcule une expression
+avec des nombres entiers ou reels (12, 3.75, .5, 1.5E-3, 0x1F, 0b101,
+0o17, 0FFH, 101B, 17O). Operateurs + - * / % (reste reel), & : ^ (ET,
+OU, OU exclusif sur la partie entiere), les decalages (accolades), le
+signe - et ** (puissance) ; constantes PI, E, ANS ; fonctions ABS,
+SQRT, SIN, COS, TAN, ATAN2, EXP, LN, LOG, POW, ROOT, ROUND, MIN, MAX,
+AVG, FACT, HYPOT et d'autres (ACALC /?). /T:B, /T:O, /T:X et /T:A
+donnent le resultat en binaire, octal, hexadecimal ou les quatre,
+partie fractionnaire comprise (ACALC /T:X 255.75 donne FF.CH). Sans
+expression, ACALC lit une expression par ligne (ACALC < CALCULS.TXT).
+Une expression qui contient & s'ecrit entre guillemets dans CMD.EXE.
+Exemples : ACALC 2.5*4+1, ACALC SQRT(2), ACALC ROUND(PI;4).

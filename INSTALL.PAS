@@ -9347,8 +9347,9 @@ Begin
             exemples dans C:\CSCRIPT }
           (U = 'CSCRIPT.EXE') Or
           { commandes du systeme de base portees du depot corail : archives
-            (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC }
-          (U = 'ARJ.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or
+            (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC,
+            ACALC (calculatrice arithmetique, demande 365) }
+          (U = 'ARJ.EXE') Or (U = 'ACALC.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or
           (U = 'UNDISKPC.EXE') Or (U = 'WC.EXE') Or
           { commande GREP (portee de LINUX-0 : motifs dans les fichiers ou
             l'entree standard, a droite d'un tube) }

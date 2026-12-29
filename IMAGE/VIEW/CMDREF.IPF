@@ -1080,6 +1080,44 @@ VOL [unit&ea.&colon.]
 :p.Transfert Charge relit les formules de ces fichiers (et non plus leur seule valeur), avec les noms, les largeurs et les formats ; une formule qui vient d'une autre feuille ou qui utilise une fonction de la version 3 sans &ea.quivalent garde sa valeur (avertissement).
 :p.Tapez :hp2.123 /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_EDIT.EDIT:elink..
+:h2 res=3900 id=C_ACALC.ACALC
+:i1.ACALC
+:i1.calculatrice
+:i1.expression arithm&ea.tique
+:p.:hp2.ACALC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ACALC [/T&colon.format] expression
+ACALC [/T&colon.format]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2./T&colon.D:ehp2.
+:pd.r&ea.sultat en d&ea.cimal (par d&ea.faut), jusqu'&ag. 15 chiffres significatifs
+:pt.:hp2./T&colon.B:ehp2.
+:pd.en binaire (suffixe B) ; un r&ea.el garde sa partie fractionnaire (0.5 donne 0.1B)
+:pt.:hp2./T&colon.O:ehp2.
+:pd.en octal (suffixe O)
+:pt.:hp2./T&colon.X:ehp2.
+:pd.en hexad&ea.cimal (suffixe H ; 255.75 donne FF.CH)
+:pt.:hp2./T&colon.A:ehp2.
+:pd.les quatre bases, une ligne chacune
+:pt.:hp2.expression:ehp2.
+:pd.expression &ag. calculer ; sans expression, ACALC lit une expression par ligne (invite ACALC&gt.) jusqu'&ag. une ligne vide, QUIT ou EXIT
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Calcule une expression avec des nombres entiers ou r&ea.els &colon. 12, 3.75, .5, 1.5E-3, 0x1F, 0b101, 0o17, 0FFH, 101B, 17O. Op&ea.rateurs, du moins prioritaire au plus prioritaire &colon. + et - ; *, / et % (reste r&ea.el) ; &amp. (ET), &colon. (OU) et ^ (OU exclusif) sur la partie enti&eg.re ; les accolades ouvrante et fermante (d&ea.calages) ; le signe - ; ** (puissance) ; les parenth&eg.ses.
+:p.Constantes PI, E et ANS (r&ea.sultat pr&ea.c&ea.dent). Fonctions (arguments s&ea.par&ea.s par ; ou ,) &colon. ABS, SQRT, SQR, SIN, COS, TAN, ASIN, ACOS, ATAN, ATAN2, SINH, COSH, TANH, EXP, LN, LOG, LOG2, LOGN, POW, ROOT, INT, FRAC, ROUND, CEIL, FLOOR, SIGN, MIN, MAX, SUM, AVG, DEG, RAD, FACT, MOD, HYPOT. Les angles sont en radians.
+:p.Le signe &amp. s&ea.pare les commandes dans CMD.EXE &colon. une expression qui le contient s'&ea.crit entre guillemets. Code de sortie 1 en cas d'erreur (division par z&ea.ro, parenth&eg.ses, fonction inconnue, argument hors du domaine, d&ea.passement).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+ACALC 2.5*4+1
+ACALC SQRT(2)
+ACALC /T&colon.X 255.75
+ACALC "12&amp.10"
+ACALC &lt. CALCULS.TXT
+:exmp.
+:p.Tapez :hp2.ACALC /?:ehp2. pour l'aide compl&eg.te.
 :h2 res=143 id=C_ADAC.ADAC
 :i1.ADAC
 :i1.Ada

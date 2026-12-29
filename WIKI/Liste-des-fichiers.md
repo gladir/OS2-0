@@ -691,6 +691,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Zero ASP.NET (ASPNET.EXE, composant Developer Kit, demande 326) : gestionnaire CGI des pages ASP.NET Web Forms (.aspx, .ashx) pour le Serveur Web ou l'invite : trouve la racine du site (Web.config), compile le site par <code>CSC /target:aspnet</code> dans <code>&lt;racine&gt;\obj\ZeroAspNet\SITE.EXE</code> seulement quand un source a changé (verrou de compilation), montre une erreur de compilation en page « Erreur de compilation » d'ASP.NET, puis lance SITE.EXE (sessions dans <code>obj\ZeroAspNet\Sessions</code>). Le site boso s'y exécute avec sa base .MDF.</td>
 		</tr>
 		<tr>
+			<td><b>ACALC.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail, demande 365) calcule une expression arithmétique avec des nombres entiers ou réels : <code>ACALC [/T:D|B|O|X|A] expression</code> (fonctions mathématiques, bases 2, 8, 16, une expression par ligne sans paramètre). Voir <a href="Commandes#commande-acalc--calculatrice-arithmétique-demande-365">Commandes</a>.</td>
+		</tr>
+		<tr>
 			<td><b>ADAC.PAS</b></td>
 			<td>ADAC (commande ADAC, dossier Developer Kit) : compilateur Ada écrit en un seul fichier Pascal, compilé par OS2PC ; il produit lui-même des exécutables LX 32 bits pour OS/2 (par défaut), PE 32 bits pour Windows et MZ 8086 pour MS-DOS ; bibliothèque Ada de base intégrée ; appelé par Ada Developer (APPS/ADADEV.PAS) ; exemples dans IMAGE/ADA (C:\ADA).</td>
 		</tr>
