@@ -11981,3 +11981,17 @@ Dans QEMU, le banc passe de 41,3 a 13,7 secondes et npm ci d'un
 projet express (71 paquets) de 12,6 a 8,5 secondes, avec les memes
 resultats. Corrige : tailles fausses dans les notices de npm pack et
 resultats de npm install qui changeaient d'une fois a l'autre.
+
+Outlink : optimisations d'OS2PC et banc d'essai (demande 368)
+-------------------------------------------------------------
+
+Outlink est compile avec les registres et la lucarne d'OS2PC
+(directive REGVAR,PEEPHOLE, Register sur 13 petites routines). Le
+dessin remplit les rangees par mots de 4 octets, ecrit le texte
+directement dans l'image et trie les messages par fusion sur des cles
+preparees. OUTLINK /BENCH mesure 100 courriels fictifs (reception,
+dessin, navigation, tris, redaction, reponses, calendrier, agenda,
+boites de dialogue) et ecrit les temps et les empreintes sur COM1.
+Dans QEMU : 69,9 s avant, 4,3 s apres, memes resultats.
+Corrige : le calendrier ne marque plus d'etoile les jours sans
+rendez-vous, et un message sans piece jointe n'a plus le trombone.
