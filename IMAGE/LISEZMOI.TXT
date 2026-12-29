@@ -12127,3 +12127,28 @@ Ruby Developer : Fermer le dossier (demande 372)
 Apres Fichier, Ouvrir un dossier..., l'article Fermer le dossier
 (explorateur) restait grise dans le menu. Ouvrir et fermer le dossier
 mettent maintenant les menus a jour.
+
+Emulateur NES : optimisations des registres d'OS2PC (demande 374)
+-----------------------------------------------------------------
+NES.PAS est compile avec la directive OPTIMIZATION REGVAR,PEEPHOLE
+d'OS2PC (Free Pascal ne la voit pas) et 54 petites routines sont
+Register (memoire du 6502, modes d'adressage, operations, PPU, APU,
+mappers, rangees de l'image). Le fond est dessine quatre points a la
+fois par tables, directement dans l'image ; les sprites de chaque
+ligne viennent de listes refaites seulement quand l'OAM change ;
+l'agrandissement et le tramage en 16 couleurs lisent des tables et
+les rangees repetees sont copiees par mots de 4 octets.
+
+Nouveau mode NES /BENCH [rom.nes ou masque] [images]
+[agrandissements] (sur COM1, sans fenetre ; par defaut C:\NES\*.NES,
+1200 images, 200 agrandissements) : temps de N images, CRC de toutes
+les images, du son et de la RAM, temps et CRC des agrandissements.
+
+Mesures dans QEMU (-icount shift=1, temps de l'invite, deux tours,
+NES /BENCH sur 5 ROM, 600 images chacune) : emulation 93,96 s avant,
+57,33 s avec la directive seule, 21,42 s apres (OS2DEMO.NES : 31, 52
+puis 140 images par seconde) ; agrandissements 17,34 -> 13,02 ->
+8,56 s ; dans la fenetre, vitesse maximale, 13 -> 62 a 63 images
+par seconde. Memes CRC des images, du son et de la RAM avant et apres
+(5 ROM du banc et 282 ROM d'essai) ; nestest, instructions et MMC3
+toujours reussis. NES.EXE passe de 185 344 a 165 888 octets.
