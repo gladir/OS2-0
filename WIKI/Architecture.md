@@ -122,6 +122,10 @@ Essai dans QEMU (disque construit par MIGTOOLS) : les 22 vues affichées l'une a
 <img width="640" height="480" alt="OS2-Zero : Architecture, vue d'ensemble (schéma 1) : case Serveurs avec DNS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITEC_DNSSRV1.png" />
 <img width="640" height="480" alt="OS2-Zero : Architecture, Serveur → Services réseau (schéma 19) : démarrage de DNSSRV par RUN=" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITEC_DNSSRV19.png" />
 
+<b>Nouveau (schéma 19, phase 3 de Kestrel).</b> La colonne <b>Web (WEBSRV)</b> de Serveur → <b>Services réseau</b> finit par <code>CGI/ISAPI/Kestrel</code> : le Serveur Web relaie aussi des chemins vers un serveur Kestrel de Zero C# (mandataire inverse, voir [Serveurs](Serveurs#nouveau-phase-3-de-kestrel--mandataire-inverse)). <b>Corrigé</b> : la ligne des gestionnaires CGI et ISAPI dépassait le bas de la case et n'était pas affichée ; la liste des DLL tient maintenant sur deux lignes. Le détail du mandataire est dans la page <b>5. Kestrel</b> de ? → Architecture du Serveur Web.
+
+<img width="640" height="480" alt="OS2-Zero : Architecture, Serveur → Services réseau (schéma 19) : colonne Web avec CGI/ISAPI/Kestrel" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITEC_KESTREL19.png" />
+
 <img width="640" height="480" alt="OS2-Zero : le dossier Système OS2-Zero avec l'objet Architecture" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE_DOSSIER.png" />
 <img width="640" height="480" alt="OS2-Zero : Architecture, vue d'ensemble (programmes, DLL, noyau, amorçage, matériel)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE.png" />
 <img width="640" height="480" alt="OS2-Zero : Architecture, Noyau → Mémoire et protection" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE_MEMOIRE.png" />
