@@ -132,11 +132,45 @@
   char_indices...), char, fmt (Display, Debug, largeur, precision, :#?, :x...),
   io (stdin, stdout, Write, BufRead, read_line), fs (File, read_to_string,
   write, create_dir, remove_file, metadata...), env::args, env::var,
-  process::exit, time (Instant, Duration, SystemTime), thread (spawn
+  env::vars, process::exit, process::Command, time (Instant, Duration, SystemTime), thread (spawn
   execute la tache tout de suite : un seul fil), sync::mpsc, Mutex,
   Arc, atomic, any, panic::catch_unwind, num, f64/f32 (sqrt, powi, powf,
   sin, cos, exp, ln, consts...), iter (map, filter, zip, enumerate, rev,
   take, skip, chain, fold, sum, collect, peekable, step_by...).
+
+  Ajouts de la demande 379 (pour compiler gwbasic.rs de corail-Brown,
+  interpreteur GW-BASIC de 5900 lignes) :
+  - io::IsTerminal (Stdin, Stdout, Stderr et leurs verrous) sur
+    libc::isatty : ioctl TCGETS (Linux), DosQueryHType (OS/2),
+    GetConsoleMode (Windows), INT 21h 4400h (MS-DOS) ;
+  - process::Command (new, arg, args, stdin, stdout, stderr,
+    current_dir, status, output, spawn), Stdio (inherit, null, piped),
+    ExitStatus, Output, Child, process::id : le programme est lance et
+    attendu (fork/execve ; DosExecPgm avec DosDupHandle ; CreateProcessA) ;
+    sous MS-DOS, une erreur ErrorKind::Unsupported ;
+  - env::args_os, env::vars, env::vars_os, env::var_os, env::var
+    generique (AsRef<OsStr>) ; ffi::c_void, c_char... c_double ;
+  - f32/f64 to_le_bytes, from_le_bytes (be, ne) ; Instant
+    saturating_duration_since, checked_duration_since, checked_add,
+    checked_sub, Sub/AddAssign/SubAssign de Duration ;
+  - fs::canonicalize rend un chemin sans "." ni ".." ;
+  - cfg : la cible OS/2 est de la famille "windows" (cfg(windows),
+    target_family = "windows" ; target_os reste "os2"). Les fonctions
+    extern "system"/"C" d'un programme (GetStdHandle, GetConsoleMode,
+    SetConsoleMode, GetLocalTime, Beep, GetDiskFreeSpaceExW, _kbhit,
+    _getwch, localtime_r...) sont redirigees vers des equivalents
+    ecrits en Rust dans std::libc::shim (FfiShim dans RequestInst) :
+    sous OS/2 ils passent par DOSCALLS, sous Windows par KERNEL32 ;
+  - cfg!(...) est evalue (il rendait toujours false) ;
+  - motifs : les constantes (const, constantes associees, u8::MAX...)
+    sont comparees (elles correspondaient a tout) ; b"..." et les
+    constantes &[u8] et &str se comparent a une tranche d'octets ;
+  - l'avertissement "value assigned is never read" ne vise plus une
+    affectation relue au tour suivant d'une boucle englobante.
+  Sous OS/2, l'entree standard reste en mode ligne (GetConsoleMode
+  echoue sur la poignee 0) : gwbasic lit chaque ligne sans son editeur
+  plein ecran. La cible MS-DOS ne convient pas a gwbasic.rs (aucun
+  module sys pour cette cible dans le programme, et trop gros).
 
   Limites
   -------
@@ -4027,7 +4061,7 @@ function ParseMacroCall(const name: AnsiString; startTok: Integer; n: Integer):
 var
   close, e, arm: Integer;
   sv: Boolean;
-  d: AnsiString;
+  d, ctxt: AnsiString;
   na: Integer;
 begin
   { macro utilisateur ? }
@@ -4053,6 +4087,34 @@ begin
     Nodes[n].k := eLit;
     Nodes[n].f := lkStr;
     begin OsT_AnsiString := StringifySpan(d); Nodes[n].s := OsT_AnsiString end;
+    ExpectPunct(d);
+    Result := Done(n);
+    Exit;
+  end;
+  if name = 'cfg' then
+  begin
+    { cfg!(predicat) : evalue des l'analyse, comme #[cfg(...)] (demande 379 :
+      rendait toujours false, ex. cfg!(windows) sous /T:WIN et /T:OS2) }
+    Nodes[n].k := eLit;
+    Nodes[n].f := lkBool;
+    ctxt := '';
+    na := 0;
+    while CurK <> tkEOF do
+    begin
+      if (na = 0) and IsPunct(d) then Break;
+      if IsPunct('(') then Inc(na)
+      else if IsPunct(')') then Dec(na);
+      case CurK of
+        tkStr: ctxt := ctxt + '"' + CurS + '"';
+      else
+        ctxt := ctxt + CurS;
+      end;
+      if (CurK = tkIdent) and (PeekK(1) = tkIdent) then ctxt := ctxt + ' ';
+      Adv;
+    end;
+    ctxt := 'cfg(' + ctxt + ')';
+    e := 1;
+    if EvalCfg(ctxt, e) then Nodes[n].iv := 1 else Nodes[n].iv := 0;
     ExpectPunct(d);
     Result := Done(n);
     Exit;
