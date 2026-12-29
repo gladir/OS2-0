@@ -12467,3 +12467,80 @@ CD en direct, le disque C: en memoire range les noms en majuscules ; sur
 un disque dur HPFS, le dossier garde son nom corail-DarkOliveGreen.
 OBERONC compile gwbasic.ob sans erreur et le programme s'execute (ses
 accents UTF-8 ne sont pas convertis en page 850).
+
+Ada Developer : explorateur et Telecharger un projet (demande 385)
+------------------------------------------------------------------
+Le menu Fichier d'Ada Developer (ADADEV.EXE) recoit Ouvrir un
+dossier... et Fermer le dossier (grise tant qu'aucun dossier n'est
+ouvert) : l'arbre du dossier est dans la fenetre Explorateur, a gauche
+(dossiers d'abord, sans .git ; icone AD pour les .adb, .ads, .ada et
+.ADP) ; double-clic ou Entree ouvre un fichier (.ADP : le projet) ou
+deplie un dossier, et le dossier devient le repertoire de travail.
+Fichier, Dossiers recents garde les 4 derniers dossiers. ADADEV
+dossier ouvre le dossier dans l'explorateur.
+
+Fichier, Telecharger un projet... (apres une barre, entre Fermer le
+dossier et Enregistrer) ouvre la boite Telecharger des projets :
+boutons Telecharger, Ajouter..., Modifier..., Supprimer, Fermer et
+Aide. Le projet predefini corail-RoyalBlue
+(https://github.com/gladir/corail-RoyalBlue : gwbasic.adb, un
+interprete GW-BASIC ecrit en Ada pour GNAT) va dans
+C:\SOURCE\corail-RoyalBlue. Telecharger lance GIT.EXE clone (ou pull si
+le depot est deja la) sans bloquer le bureau ; la sortie de git va dans
+la fenetre Messages, puis le dossier s'ouvre dans l'explorateur. La
+liste est gardee dans ADADEV.INI. Derriere un mandataire : SET
+HTTPS_PROXY=http://hote:port dans CONFIG.SYS. Sur le CD en direct, le
+disque C: en memoire range les noms en majuscules ; sur un disque dur
+HPFS, le dossier garde son nom corail-RoyalBlue. ADAC ne compile pas
+encore gwbasic.adb : il lui manque, entre autres,
+Ada.Containers.Indefinite_Ordered_Maps, Ada.Directories,
+Interfaces.C.Strings et le paquetage ASCII.
+
+Zero TypeScript : gwbasic.ts de corail-TypeBlue compile (demande 384)
+---------------------------------------------------------------------
+Dans TypeScript Developer, F9 sur C:\SOURCE\corail-TypeBlue\gwbasic.ts
+(clone de GW-BASIC, environ 5 000 lignes) donnait des erreurs que tsc
+5.9.3 ne donne pas (TS2339 asUintN, TS2304 Uint8Array, TS2345 'string'
+non assignable a VarType). TSC.EXE est corrige, sans toucher au
+fichier : sa bibliotheque declare BigInt.asIntN/asUintN, les tableaux
+types (Int8Array ... BigUint64Array), ArrayBuffer, SharedArrayBuffer,
+DataView et Atomics ; les surcharges sont essayees dans l'ordre du
+source ; seuls les litteraux ecrits dans l'expression sont elargis
+(let t = this.vt garde le type VarType) ; l'affectation d'une propriete
+retrecit son type ; apres un if, le type est l'union des deux branches ;
+un appel annote never termine le chemin ; une interface qui etend
+Array<T> (RegExpMatchArray) s'affecte a T[] ; la ligne #! est recopiee
+dans le .js. Avec --target es2020, avec ou sans --strict, gwbasic.ts
+se compile sans erreur, comme avec tsc. NODE.EXE recoit
+process.getBuiltinModule (le module interne, ou undefined), dont le
+JavaScript produit a besoin : Ctrl+F9 lance alors node GWBASIC.JS, et
+LOAD, LIST, RUN, PRINT et SYSTEM tapes dans la ligne Entree donnent la
+meme sortie qu'avec le vrai node. En code natif (--platform os2, win
+ou dos), BigInt, les tableaux types et Atomics donnent TS9100. Les
+exemples de C:\TS produisent les memes fichiers qu'avant ; TSC /TEST :
+32 essais, 0 echec.
+
+ADAC compile gwbasic.adb de corail-RoyalBlue (demande 386)
+----------------------------------------------------------
+ADAC compile maintenant gwbasic.adb, le clone de GW-BASIC en Ada du
+depot corail-RoyalBlue (7 846 lignes, ecrit pour GNAT sous Unix), sans
+qu'on y change une ligne : F9 dans Ada Developer sur
+C:\SOURCE\corail-RoyalBlue\gwbasic.adb donne gwbasic.EXE pour OS/2
+(662 105 octets, environ 2 s) ; /T:WIN donne un PE de 568 320 octets.
+Ctrl+F9 lance l'interprete : LIST, RUN, LOAD, SAVE, fichiers, PRINT
+USING, et Ctrl+C arrete un programme. Bibliotheque d'ADAC : paquetage
+ASCII, Interfaces.C.Strings, Ada.Directories,
+Ada.Containers.Indefinite_Ordered_Maps et Ordered_Maps, Reference dans
+Vectors. Les fonctions C appelees par pragma Import (C, X, "nom") sans
+DLL (isatty, read, write, poll, system, sigprocmask, fopen, fread,
+fwrite, fseek, statvfs, environ...) sont ecrites en Ada dans l'unite
+Z_Libc pour chaque cible ; hors de Linux, elle imite un terminal Unix
+(stty -icanon -echo, touches en sequences VT, Ctrl+C en SIGINT, UTF-8
+traduit en page 850 sur la console). Compilateur : boucle for C in
+X.Iterate, renommage de Long_Float'Floor, X in T'Range, Float (X)
+arrondi en simple precision, grand agregat (others => 0) rempli sur
+place. Les sorties sont identiques a celles de GNAT. Les nouvelles
+unites ne sont analysees que si le programme les cite : ADAC compile
+toujours les exemples avec 32 Mo ; gwbasic.adb demande 48 Mo. Quand la
+memoire manque, ADAC affiche "memoire insuffisante". gwbasic.adb ne se
+compile pas pour MS-DOS (tableau de 224 000 octets, 64 Ko au plus).

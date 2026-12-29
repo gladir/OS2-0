@@ -37,7 +37,9 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
   - [Nouveau (demande 357) : Fichier, Télécharger un projet](#nouveau-demande-357--fichier-télécharger-un-projet)
   - [Nouveau (demande 366) : registres d'OS2PC et NPM /BENCH](#nouveau-demande-366--registres-dos2pc-et-npm-bench)
 - [ADAC, compilateur Ada (ADAC.PAS)](#adac-compilateur-ada-adacpas)
+  - [Corrigé (demande 386) : ADAC compile gwbasic.adb de corail-RoyalBlue](#corrigé-demande-386--adac-compile-gwbasicadb-de-corail-royalblue)
 - [Ada Developer (APPS/ADADEV.PAS)](#ada-developer-appsadadevpas)
+  - [Nouveau (demande 385) : explorateur de dossier et Fichier, Télécharger un projet](#nouveau-demande-385--explorateur-de-dossier-et-fichier-télécharger-un-projet)
 - [MODULA2C, compilateur Modula-2 (MODULA2C.PAS)](#modula2c-compilateur-modula-2-modula2cpas)
 - [Modula-2 Developer (APPS/M2DEV.PAS)](#modula-2-developer-appsm2devpas)
 - [Assembleurs de DEV-COOLS (11 processeurs)](#assembleurs-de-dev-cools-11-processeurs)
@@ -65,6 +67,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [TSC, compilateur TypeScript (TSC.PAS)](#tsc-compilateur-typescript-tscpas)
 - [TypeScript Developer (APPS/TSDEV.PAS)](#typescript-developer-appstsdevpas)
   - [Nouveau (demande 382) : Fichier, Télécharger un projet](#nouveau-demande-382--fichier-télécharger-un-projet)
+  - [Corrigé (demande 384) : gwbasic.ts de corail-TypeBlue compile](#corrigé-demande-384--gwbasicts-de-corail-typeblue-compile)
 - [PL1C, compilateur PL/I (PL1C.PAS)](#pl1c-compilateur-pli-pl1cpas)
 - [PL/1 Developer (APPS/PL1DEV.PAS)](#pl1-developer-appspl1devpas)
 - [RUBYC, compilateur Ruby (RUBYC.PAS) (nouveau, demandes 266 et 266B)](#rubyc-compilateur-ruby-rubycpas-nouveau-demandes-266-et-266b)
@@ -1787,6 +1790,8 @@ Le lancement ne change pas : presque tout son temps est dans le noyau (lecture d
 
 <img width="640" height="480" alt="OS2-Zero : banc d'essai de Zero Node.js dans une Fenêtre OS/2, avant (NODEA, 17,8 s) et après (NODE, 9,9 s) les optimisations d'OS2PC" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODE_BANC.png" />
 
+<b>Nouveau (demande 384) : <code>process.getBuiltinModule</code>.</b> <code>gwbasic.ts</code> de corail-TypeBlue, compilé par Zero TypeScript, charge ses modules par <code>process.getBuiltinModule('fs')</code> (fonction de Node 22.3) : NODE répondait « process.getBuiltinModule is not a function ». La fonction existe maintenant : elle rend le module interne (<code>'fs'</code>, <code>'node:readline'</code>..., le même objet que <code>require</code>), <code>undefined</code> pour un nom inconnu, et lève une <code>TypeError</code> si l'argument n'est pas une chaîne. Essais : sous Linux (NODE compilé par Free Pascal) et dans OS2-Zero, <code>NODE -e "...process.getBuiltinModule('node:fs')..."</code> donne <code>function undefined 65535 44,2</code> comme le vrai node 22 ; <code>gwbasic.js</code> tourne (voir [Zero TypeScript](#corrigé-demande-384--gwbasicts-de-corail-typeblue-compile)). NODE.EXE garde sa taille (2 672 128 octets avant compression).
+
 ### NPM : gestionnaire de paquets compatible npm 10
 
 `NPM.EXE` est un programme natif (il ne lance NODE.EXE que pour les scripts du package.json et les exécutables des paquets). Il lit le registre **registry.npmjs.org** en HTTPS (TCPIP32.DLL et TLS32.DLL, mandataire HTTP accepté) et écrit les mêmes fichiers que npm 10 : `package.json`, `package-lock.json` (version 3), `node_modules` et `node_modules/.package-lock.json`. Les sorties lisibles par une machine (`--json`, `--parseable`, le verrou, les messages `npm error ...`) restent en anglais et identiques à celles de npm.
@@ -1949,6 +1954,59 @@ Essai de contrôle (QEMU, par COM1) : BONJOUR (cible OS/2) affiche « Bonjour, O
 
 <b>Optimisé (demande 335) : registres d'OS2PC.</b> La directive <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> est active dans tout ADAC.PAS (dans <code>{$IFDEF OS2PC}</code> ; la version Free Pascal pour Linux ne change pas) et <code>Register</code> est posé sur 106 petites routines appelées sans cesse : lexeur (<code>LxCh</code>, <code>IsIdCh</code>, <code>UpCh</code>, <code>AddTok</code>...), arbre syntaxique (<code>NewNode</code>, <code>ListAdd</code>, <code>ListAt</code>...), table des symboles (<code>LookupName</code>, <code>LookupIn</code>, <code>FindIn</code>, <code>CandAdd</code>, <code>NewEnt</code>...), sortes de types (<code>KindOf</code>, <code>BaseOf</code>, <code>IsScalar</code>, <code>SizeOfT</code>...), tampons (<code>BufB</code>, <code>BufW</code>, <code>BufD</code>...) et émission du code 80386 et 8086 (<code>CB</code>, <code>CW</code>, <code>CD</code>, <code>ModRM</code>, <code>PushR</code>, <code>LabRef</code>, <code>JccL</code>, <code>Psh</code>, <code>MovI16</code>...) ; toutes vérifiées dans le listage <code>-asm</code> (entrée <code>NOM_R</code>) ; 130 routines gardent des variables dans les registres. Ce qui empêchait l'optimiseur a été retiré, à résultat identique : les sortes de types et <code>IsOverloadable</code> comparent au lieu de tester l'appartenance à un ensemble ; le lexeur forme les identificateurs sur place (plus de concaténation par caractère) et ses messages d'erreur sont dans des routines à part ; la table des noms lit la chaîne par adresse (<code>NameHashOf</code>, <code>NameIdV</code>) ; <code>BufStr</code> copie d'un seul <code>Move</code> ; <code>Grow</code> ne remet à zéro que la partie nouvelle ; <code>LookupName</code> relève une seule fois les entités d'un nom dans la chaîne de hachage au lieu de la parcourir trois fois. Mesures dans QEMU (<code>-icount shift=1</code>, temps de l'invité, deux tours, ADAC copié sur D:), avant → après : les 38 exemples de C:\ADA qui se compilent 24,20 → 14,45 s en <code>/T:OS2</code>, 24,06 → 14,34 s en <code>/T:WIN</code>, 24,70 → 14,87 s en <code>/T:DOS</code> (−40 %) ; un gros source d'essai de 7 809 lignes (150 paquetages) 2,88 → 1,89 s (−34 %). Les 116 exécutables produits pour les trois cibles sont identiques octet pour octet (MD5) et les messages d'ADAC aussi ; les cinq exemples qui échouent exprès (ERREURS, GEOM, GEOM-POL, GEOM-SHO, PILES : unités sans programme principal ou erreurs voulues) donnent les mêmes messages. ADAC.EXE passe de 1 229 312 à 1 140 224 octets. Détails : <a href="Construction#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau">Construction</a>.
 
+### Corrigé (demande 386) : ADAC compile gwbasic.adb de corail-RoyalBlue
+
+<b>Corrigé (demande 386).</b> ADAC compile maintenant <code>gwbasic.adb</code>, le clone de GW-BASIC en Ada du dépôt <a href="https://github.com/gladir/corail-RoyalBlue">corail-RoyalBlue</a> (7 846 lignes, écrit pour GNAT sous Unix), <b>sans qu'on y change une ligne</b>. Dans OS2-Zero, F9 dans Ada Developer sur <code>C:\SOURCE\corail-RoyalBlue\gwbasic.adb</code> donne <code>gwbasic.EXE</code> pour OS/2 (LX, 662 105 octets) en 1 à 5 s (2,5 s en général) ; <code>/T:WIN</code> donne un PE de 568 320 octets. Le programme compilé s'exécute dans OS2-Zero : titre « GW-BASIC Clone 0.83 », Ok, édition des lignes, LIST, RUN, LOAD, SAVE, NEW, DELETE, RENUM, FILES, KILL, PRINT USING, chaînes, fichiers séquentiels et à accès direct, ON ERROR, et Ctrl+C qui arrête un programme (« Interrompu à la ligne 10 »). Les corrections sont générales (compilateur et bibliothèque), sans cas particulier pour ce fichier.
+
+Ce qui manquait à la <b>bibliothèque intégrée</b> :
+<ul>
+<li>le paquetage <code>ASCII</code> d'Ada 83 (<code>ASCII.NUL</code>, <code>ASCII.ESC</code>, <code>ASCII.LF</code>...), connu sans <code>with</code> comme dans GNAT ;</li>
+<li><code>Interfaces.C.Strings</code> (<code>chars_ptr</code>, <code>New_String</code>, <code>Value</code>, <code>Strlen</code>, <code>Update</code>, <code>Free</code>...) ;</li>
+<li><code>Ada.Directories</code> (répertoire courant, création et suppression de répertoires et de fichiers, <code>Copy_File</code>, <code>Rename</code>, <code>Exists</code>, <code>Kind</code>, <code>Size</code>, recherche avec motif par <code>Start_Search</code> / <code>Get_Next_Entry</code>), écrit pour chaque cible : DosFindFirst / DosFindNext sous OS/2, FindFirstFileA sous Windows, INT 21h sous MS-DOS, getdents sous Linux ;</li>
+<li><code>Ada.Containers.Indefinite_Ordered_Maps</code> et <code>Ada.Containers.Ordered_Maps</code> (tableau trié et recherche dichotomique : Insert, Include, Replace, Delete, Find, Floor, Ceiling, First, Last, Next, Previous, Iterate...) ;</li>
+<li><code>Reference</code> et <code>Constant_Reference</code> dans <code>Ada.Containers.Vectors</code> (<code>V.Reference (I).Champ := X</code>) ; <code>Index (Unbounded_String, Motif, From)</code> dans <code>Ada.Strings.Unbounded</code>.</li>
+</ul>
+
+<b>Fonctions C.</b> gwbasic.adb appelle directement la bibliothèque C d'Unix par <code>pragma Import (C, X, "nom")</code> : <code>isatty</code>, <code>read</code>, <code>write</code>, <code>poll</code>, <code>system</code> (pour <code>stty</code>), <code>sigprocmask</code>, <code>sigpending</code>, <code>sigwait</code>, <code>fopen</code>, <code>fdopen</code>, <code>fread</code>, <code>fwrite</code>, <code>fseek</code>, <code>ftell</code>, <code>fgetc</code>, <code>fflush</code>, <code>fclose</code>, <code>remove</code>, <code>rename</code>, <code>statvfs</code>, la variable <code>environ</code>... Avant, ADAC cherchait ces noms dans KERNEL32.DLL. Une nouvelle unité de la bibliothèque, <b>Z_Libc</b>, les écrit en Ada pour chaque cible (DOSCALLS et KBDCALLS sous OS/2 ; seulement des fonctions de KERNEL32 qu'exporte le noyau d'OS2-Zero sous Windows ; INT 21h sous MS-DOS ; appels système sous Linux). Un <code>pragma Import (C, ...)</code> sans DLL dont le nom est l'une de ces fonctions est relié à sa version Ada (<code>C_nom</code>) quand le profil d'appel est le même (mêmes tailles de paramètres, mêmes modes) ; sinon ADAC donne une erreur. Une importation vers une DLL nommée ne change pas. Hors de Linux, Z_Libc imite aussi un terminal Unix :
+<ul>
+<li><code>stty -icanon -echo</code> passe la console en lecture touche par touche, sans écho ; les touches étendues deviennent des séquences VT (<code>ESC [A</code>, <code>ESC OP</code>...) ; <code>poll</code> attend une touche avec KbdPeek ou PeekConsoleInputA ;</li>
+<li>Ctrl+C devient SIGINT (en attente si le programme l'a bloqué, comme gwbasic qui le lit par <code>sigpending</code>) ;</li>
+<li>sur la console seulement, l'UTF-8 écrit par le programme est traduit en page 850, LF devient CR LF ; les lettres accentuées tapées arrivent en UTF-8 ; les fichiers et les redirections reçoivent les octets tels quels.</li>
+</ul>
+
+Défauts du <b>compilateur</b> corrigés :
+<ul>
+<li><code>for C in Conteneur.Iterate loop</code> (et <code>reverse</code>) était refusé (« intervalle attendu ») : la boucle utilise maintenant First, Has_Element et Next (Last et Previous à l'envers) du paquetage du conteneur, sur une copie du conteneur ;</li>
+<li>le renommage d'un attribut fonction (<code>function Floor (X : Long_Float) return Long_Float renames Long_Float'Floor;</code>) donnait « aucun sous-programme de ce profil à renommer » : il devient une fonction expression ;</li>
+<li><code>X in T'Range</code> : « 'Range n'est pas une valeur » ;</li>
+<li>la valeur par défaut d'un composant d'article est résolue dans la région où le type est déclaré (un littéral de son paquetage n'était pas visible à l'endroit de l'agrégat) ;</li>
+<li>affectation à travers une constante d'accès (<code>Pix : constant Pixel_Access := ...; Pix (I) := V;</code>) : refusée, comme si l'objet désigné était constant ;</li>
+<li><code>Float (X)</code> d'un Long_Float n'arrondissait pas en simple précision (les réels voyagent en double) : <code>CDBL(1/3)</code> donnait .3333333333333333 au lieu de .3333333432674408 ;</li>
+<li><code>A := (others => 0)</code> et <code>new T'(others => 0)</code> sur un grand tableau (plus de 4 Ko) passaient par une copie temporaire dans la pile : 224 000 octets pour l'écran graphique de gwbasic, ce qui débordait la pile de 256 Ko qu'OS2-Zero donne à un PE (le système redémarrait) ; le tableau est maintenant rempli sur place ;</li>
+<li>les chaînes littérales d'une source UTF-8 sans BOM étaient converties en Latin-1 : comme GNAT, ADAC garde maintenant leurs octets (gwbasic.adb contient sa table de la page 437 en UTF-8) ; les identificateurs et les caractères littéraux restent convertis, et une source avec BOM reste lue comme avant.</li>
+</ul>
+Le message « Variables locales trop grandes pour MS-DOS » donne aussi la taille trouvée.
+
+<b>Mémoire.</b> Les nouvelles unités forment une seconde partie de la bibliothèque intégrée, analysée seulement quand le programme cite l'une d'elles (<code>with</code>, <code>ASCII</code> ou une fonction C importée) : un programme qui ne s'en sert pas demande à ADAC la même mémoire qu'avant (6,6 Mo de tas pour BONJOUR.ADB), et ADAC compile toujours les exemples dans OS2-Zero avec 32 Mo de mémoire (essayé : VECTEURS, T35ALLMO, BONJOUR). Sans ce partage, leur arbre syntaxique ajoutait 1,3 Mo à chaque compilation et ADAC ne tenait plus dans 32 Mo. <b>Corrigé aussi</b> : quand la mémoire manquait, GetMem rendait Nil sans contrôle et ADAC continuait sur des données fausses (des dizaines d'erreurs de syntaxe inventées dans ADALIB) ; il affiche maintenant « ADAC: erreur: mémoire insuffisante » et s'arrête proprement. gwbasic.adb demande environ 21 Mo de tas : sa compilation réussit dans OS2-Zero avec 48 Mo de mémoire et donne « mémoire insuffisante » avec 32 ou 40 Mo.
+
+<b>Comparaison avec GNAT.</b> gwbasic.adb compilé par GNAT (<code>gnatmake -O2</code>) sous Linux sert de référence. Six essais, l'entrée redirigée : chaînes (LEFT$, MID$, INSTR, HEX$, MID$ en affectation, SWAP), nombres (simple et double précision, INT, FIX, CINT, fonctions, PRINT USING, débordement), contrôle (FOR STEP, WHILE, GOSUB, ON GOTO, DIM, READ / DATA / RESTORE, DEF FN, ON ERROR / RESUME, ERASE), fichiers (OPEN en sortie, en ajout et en entrée, WRITE #, LINE INPUT #, EOF, LOF, fichier à accès direct avec FIELD, LSET, RSET, PUT, GET, LOC, KILL, erreur 53), FONCTION.BAS (de C:\GWBASIC) et une session tapée (lignes, LIST, RUN, SAVE, NEW, LOAD, LIST 20-100, DELETE, RENUM, PRINT, FILES, KILL, SYSTEM). La sortie d'ADAC est <b>identique octet pour octet</b> à celle de GNAT pour la cible Linux d'ADAC, et pour gwbasic.EXE compilé dans OS2-Zero en <code>/T:OS2</code> et en <code>/T:WIN</code> ; seules différences, attendues : le répertoire courant et l'espace libre affichés par FILES.
+
+<b>Non-régression.</b> Les 43 sources .ADB de C:\ADA, compilés pour les quatre cibles (OS/2, Windows, MS-DOS, Linux) par l'ancien et le nouvel ADAC : mêmes messages et exécutables identiques octet pour octet, sauf VECTEURS (Reference et Constant_Reference s'ajoutent aux instances de Vectors), CHAINES (deux nouveaux Index dans Ada.Strings.Unbounded) et les programmes qui convertissent en Float : GEOMTEST, T07MATH, T22HYP, T32NUMER, T35ALLMO, TEXTIO (l'arrondi en simple précision ; leurs sorties ne changent pas). Les 38 programmes exécutables, compilés dans OS2-Zero par le nouvel ADAC pour OS/2 et pour Windows, donnent la même sortie que sous Linux (T15TEXTI mis à part : son exception finale va sur la sortie d'erreur, qui n'était pas redirigée). <code>ADADEV /TEST</code> : 67 essais, 0 échec.
+
+<b>Limites.</b> gwbasic.adb ne se compile pas pour MS-DOS : son écran graphique est un tableau de 224 000 octets, alors qu'un objet ne dépasse pas 64 Ko sous MS-DOS, et les variables de son programme principal font 90 204 octets (60 000 au plus) ; l'exécutable dépasserait aussi la mémoire conventionnelle. Les signaux autres que SIGINT ne sont pas produits hors de Linux. ADAC.EXE passe de 1 140 736 à 1 371 136 octets (281 958 compressé, au lieu de 243 374), surtout à cause du texte de la bibliothèque ; compiler gwbasic.adb demande environ 21 Mo de tas (48 Mo de mémoire dans OS2-Zero) ; les essais se sont faits dans QEMU avec 256 Mo.
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, gwbasic.adb compilé par ADAC (Compiler, Information : réussie, 662 105 octets)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADAC_GWBASIC.png" />
+
+<i>F9 sur <code>C:\SOURCE\corail-RoyalBlue\gwbasic.adb</code>, puis Compiler → Information : compilation réussie, 7 846 lignes, 662 105 octets, 2,5 s.</i>
+
+<img width="640" height="480" alt="OS2-Zero : gwbasic.EXE compilé par ADAC, LOAD et RUN de FONCTION.BAS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADAC_GWBASIC_RUN.png" />
+
+<i>Ctrl+F9 : gwbasic.EXE dans sa fenêtre, LOAD "C:\GWT\FONCTION.BAS" puis RUN (DEF FN, GOSUB, tableaux de chaînes, READ / DATA) ; la ligne des touches de fonction est en bas, comme dans GW-BASIC.</i>
+
+<img width="640" height="480" alt="OS2-Zero : gwbasic.EXE, un programme sans fin arrêté par Ctrl+C" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADAC_GWBASIC_CTRLC.png" />
+
+<i>Une boucle sans fin (10 I=I+1: GOTO 10) arrêtée par Ctrl+C : « Interrompu à la ligne 10 », avec le à traduit de l'UTF-8 en page 850.</i>
+
 ## Ada Developer (APPS/ADADEV.PAS)
 
 Le dossier <b>Developer Kit</b> contient <b>Ada Developer</b> (ADADEV.EXE, icône d'une fenêtre d'éditeur marquée d'un A jaune sur une pastille bleue), l'environnement de développement du langage Ada, dans le seul fichier <code>APPS/ADADEV.PAS</code>. Le compilateur n'y est pas : l'EDI appelle <code>ADAC.EXE</code> (ADAC.PAS), sans jamais bloquer le bureau. Il a les menus et l'apparence d'OS/2 Warp : Fichier, Édition, Recherche, Projet, Compiler, Exécuter, Outils, Fenêtre et Aide, barre d'outils et barre d'état. L'éditeur a plusieurs fenêtres dans la zone de travail (cascade, mosaïque) et la <b>coloration syntaxique d'Ada 2012</b> : mots réservés, types et paquetages prédéfinis, commentaires <code>--</code>, chaînes, caractères, attributs (<code>Integer'Image</code>), nombres en base (<code>16#FF#</code>), pragmas. S'y ajoutent l'indentation automatique propre à Ada (<code>is</code>, <code>begin</code>, <code>loop</code>, <code>end</code>...), le commentaire des lignes, la recherche et le remplacement, l'annulation, et sept modèles (procédure principale, spécification et corps de paquetage, programme interactif, types et exceptions, générique, tâches).
@@ -1960,6 +2018,7 @@ Le dossier <b>Developer Kit</b> contient <b>Ada Developer</b> (ADADEV.EXE, icôn
 <li>Le menu Aide résume le langage, les paquetages standard, les attributs et les pragmas, et les options d'ADAC.</li>
 <li>Lancé sans fichier, Ada Developer se place dans <code>C:\ADA</code>, où se trouvent les exemples.</li>
 <li>Si ADAC.EXE manque, la fenêtre Messages l'explique.</li>
+<li><b>Explorateur de dossier et Télécharger un projet</b> (demande 385) : Fichier → Ouvrir un dossier..., Fermer le dossier, Dossiers récents, et Fichier → Télécharger un projet... (projet prédéfini corail-RoyalBlue, dans <code>C:\SOURCE\corail-RoyalBlue</code>, par GIT.EXE) ; voir <a href="#nouveau-demande-385--explorateur-de-dossier-et-fichier-télécharger-un-projet">plus bas</a>.</li>
 </ul>
 
 
@@ -1979,6 +2038,93 @@ Le dossier <b>Developer Kit</b> contient <b>Ada Developer</b> (ADADEV.EXE, icôn
 <img width="640" height="480" alt="Ada Developer : ADAC.EXE introuvable" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_SANSADAC.png" />
 
 La fenêtre Messages montre le bilan d'ADAC puis celui de l'EDI (lignes, avertissements, durée, taille de l'exécutable). Limites : le corps créé par F12 ne traite que les sous-programmes du premier niveau du paquetage (pas les tâches ni les objets protégés) ; le retrait automatique est heuristique (une ligne à la fois).
+
+### Nouveau (demande 385) : explorateur de dossier et Fichier, Télécharger un projet
+
+<b>Nouveau (demande 385).</b> Ada Developer n'avait pas d'explorateur de dossier ; il reçoit le même qu'[Oberon Developer](#nouveau-demande-383--explorateur-de-dossier-et-fichier-télécharger-un-projet) (repris de Rust Developer et de C++ Developer), puis l'élément <b>Télécharger un projet...</b>. Le menu <b>Fichier</b> devient : Nouveau, Nouveau à partir d'un modèle, Ouvrir..., <b>Ouvrir un dossier...</b> (mnémonique D), <b>Fermer le dossier</b> (mnémonique L), une barre, <b>Télécharger un projet...</b> (mnémonique P), une barre, Enregistrer, Enregistrer sous..., Enregistrer tout, Fermer, Fichiers récents, <b>Dossiers récents</b> (mnémonique C : les 4 derniers dossiers, gardés dans <code>ADADEV.INI</code> sous <code>DossierRecent1=</code>...) et Quitter.
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, menu Fichier avec Ouvrir un dossier, Fermer le dossier grisé, Télécharger un projet... et Dossiers récents" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_TELECHARGER_MENU.png" />
+
+<i>Sans dossier ouvert, Fermer le dossier est grisé ; Télécharger un projet... est surligné.</i>
+
+<ul>
+	<li><b>Ouvrir un dossier...</b> ouvre la boîte <b>Ouvrir un dossier</b>, qui ne montre que les dossiers : un double-clic (ou Entrée) entre dans un dossier, un clic met son chemin dans le champ, <b>Choisir</b> l'ouvre.</li>
+	<li>Le dossier s'affiche dans la fenêtre <b>Explorateur</b>, rangée à gauche sur toute la hauteur ; les sources, la fenêtre Messages et les fenêtres d'aide se placent à sa droite, et Cascade et Mosaïque la laissent à sa place. L'arbre montre les dossiers, puis les fichiers, sans <code>.git</code>.</li>
+	<li>Icônes : dossier fermé ou ouvert, page, et une page marquée « AD » en bleu pour les sources Ada (<code>.adb</code>, <code>.ads</code>, <code>.ada</code>) et les projets <code>.ADP</code>.</li>
+	<li><b>Double-clic</b> ou <b>Entrée</b> ouvre le fichier dans l'éditeur (un .ADP ouvre le projet), ou déplie et replie le dossier ; le document vide du démarrage laisse sa place au fichier. Au clavier : flèches, Début, Fin, Page précédente et Page suivante ; flèche droite : déplier ; flèche gauche : replier, ou remonter au dossier parent. Menu contextuel (bouton droit ou Maj+F10) : Ouvrir, Actualiser, Ouvrir un dossier..., Fermer le dossier.</li>
+	<li>Le dossier devient le répertoire courant : Ouvrir..., la compilation et l'exécution y travaillent. Sans projet ouvert, son nom est dans la barre de titre (<code>Ada Developer - GWBASIC.ADB [corail-RoyalBlue]</code>).</li>
+	<li><b>Fermer le dossier</b> est grisé tant qu'aucun dossier n'est ouvert, et devient actif dès qu'un dossier l'est (le menu est remis à jour à l'ouverture et à la fermeture du dossier). Lui, ou la case de fermeture de l'Explorateur, referme l'arbre ; les fenêtres reprennent la largeur libérée.</li>
+	<li><code>ADADEV dossier</code> ouvre ce dossier dans l'explorateur et, s'il en a un, son premier projet <code>.ADP</code>.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, explorateur de corail-RoyalBlue et son menu contextuel" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_EXPLORATEUR.png" />
+
+<i>L'Explorateur ouvert sur <code>C:\SOURCE\corail-RoyalBlue</code> (icône AD pour gwbasic.adb) et son menu contextuel ; le chemin de l'élément choisi est dans la barre d'état.</i>
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, boîte Ouvrir un dossier dans C:\SOURCE" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_OUVRDOS.png" />
+
+<i>La boîte Ouvrir un dossier part du dossier parent de celui qui est ouvert (<code>C:\SOURCE</code>).</i>
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, Fichier, Dossiers récents" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_DOSSIERS_RECENTS.png" />
+
+<i>Après Fermer le dossier : l'élément est de nouveau grisé, et le dossier est dans Dossiers récents (en majuscules, comme le rend le chemin complet d'OS2PC) ; le choisir rouvre l'Explorateur.</i>
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, dossier fermé : les fenêtres reprennent la largeur de l'explorateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_FERMDOS.png" />
+
+<i>Fichier → Fermer le dossier : l'Explorateur disparaît, le source et la fenêtre Messages reprennent toute la largeur (« Dossier fermé. »).</i>
+
+<b>Télécharger un projet...</b> ouvre la boîte <b>Télécharger des projets</b>, la même que dans Oberon Developer, Rust Developer et C++ Developer, avec les boutons <b>Télécharger</b>, <b>Ajouter...</b>, <b>Modifier...</b>, <b>Supprimer</b>, <b>Fermer</b> et <b>Aide</b>.
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, boîte Télécharger des projets avec le projet prédéfini corail-RoyalBlue" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_TELECHARGER.png" />
+
+<ul>
+	<li><b>Projet prédéfini</b> : <b>corail-RoyalBlue</b>, dépôt <code>https://github.com/gladir/corail-RoyalBlue</code>, téléchargé dans <b><code>C:\SOURCE\corail-RoyalBlue</code></b> (le nom garde sa casse : sur un disque HPFS, le dossier s'appelle bien <code>corail-RoyalBlue</code>). corail-RoyalBlue est la suite d'utilitaires en Ada de l'auteur (comme <a href="https://github.com/gladir/corail">Corail</a>, mais pour ce langage) : chaque commande tient dans un seul fichier, sans autre dépendance que le compilateur. Il contient aujourd'hui <code>gwbasic.adb</code>, un interprète GW-BASIC en mode texte écrit pour GNAT (Ada 2012, environ 232 Ko, 7 846 lignes), avec <code>LICENSE</code> et <code>README.md</code>.</li>
+	<li>Sous la liste, la boîte montre l'adresse, le dossier et l'état du projet choisi : « pas encore téléchargé », « déjà téléchargé (dépôt git) : Télécharger le met à jour », ou « le dossier existe et n'est pas un dépôt git ».</li>
+	<li><b>Télécharger</b> (ou double-clic, ou Entrée) lance <code>GIT.EXE --stderr-to-stdout -c color.ui=false clone adresse dossier</code> en arrière-plan, dans <code>C:\SOURCE</code> (créé au besoin). Ada Developer cherche GIT.EXE (Zero Git) à côté d'ADADEV.EXE, puis dans <code>C:\</code>, puis dans le PATH.
+	<ul>
+		<li>Le bureau reste disponible : une minuterie vérifie toutes les 250 ms si git a fini, et la barre d'état compte les secondes. Pendant ce temps, F9 attend la fin de git, et Quitter demande confirmation.</li>
+		<li>La sortie de git, messages d'erreur compris, est écrite dans <code>ADAGIT.TXT</code> et recopiée à la fin dans la fenêtre <b>Messages</b> telle quelle (Zero Git écrit ses messages en page 850) ; les lignes <code>fatal:</code> et <code>error:</code> y sont en rouge.</li>
+		<li>Réussite (code 0 et un dépôt <code>.git</code> dans le dossier) : une ligne verte avec la durée, puis le dossier s'ouvre dans l'<b>Explorateur</b> et s'ajoute aux Dossiers récents.</li>
+		<li>Échec : une boîte cite le message de git et rappelle de vérifier l'adresse, le réseau et le mandataire (<code>SET HTTPS_PROXY=http://hôte:port</code> dans CONFIG.SYS).</li>
+	</ul></li>
+	<li><b>Dossier déjà téléchargé</b> : une question propose Oui (mise à jour par <code>GIT.EXE -C dossier pull</code>), Non (ouvrir le dossier sans le mettre à jour) ou Annuler. Si le dossier existe, n'est pas vide et n'est pas un dépôt, Ada Developer refuse et demande un autre dossier.</li>
+	<li><b>Ajouter...</b> et <b>Modifier...</b> ouvrent une petite boîte : nom du projet, adresse du dépôt Git, dossier de destination. Tant qu'on ne les a pas tapés, le nom suit l'adresse (dernier élément, sans <code>.git</code>) et le dossier suit le nom (<code>C:\SOURCE\nom</code>). Une adresse vide ou avec un espace, un nom vide, en double ou avec <code>\ / : * ? " &lt; &gt; |</code>, et un dossier qui n'est pas un chemin complet sont refusés.</li>
+	<li><b>Supprimer</b> retire le projet de la liste, après une question, sans effacer de fichier. <b>Aide</b> (ou F1) montre la rubrique « Télécharger un projet » de l'aide de l'EDI ; l'aide générale (Aide d'Ada Developer) a aussi deux nouvelles rubriques, « Explorateur » et « Télécharger un projet ».</li>
+	<li>La liste est gardée dans <b><code>ADADEV.INI</code></b> : <code>GitProjets=n</code>, <code>Git<i>N</i>Nom=</code>, <code>Git<i>N</i>Adresse=</code>, <code>Git<i>N</i>Dossier=</code>. Sans la clef <code>GitProjets</code>, la liste contient corail-RoyalBlue ; une liste vidée le reste.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, Aide de la boîte Télécharger des projets" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_TELECHARGER_AIDE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, boîte Ajouter un projet : le nom et le dossier suivent l'adresse tapée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_TELECHARGER_AJOUT.png" />
+
+<i>Ajouter... : l'adresse tapée donne le nom (corail) et le dossier (<code>C:\SOURCE\corail</code>).</i>
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer après le téléchargement de corail-RoyalBlue depuis github.com : dossier ouvert dans l'Explorateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_TELECHARGER_FIN.png" />
+
+<i>Après Télécharger, sur un disque dur HPFS : « Cloning into 'C:\SOURCE\corail-RoyalBlue'... », puis « Projet corail-RoyalBlue téléchargé dans C:\SOURCE\corail-RoyalBlue » en vert. Le dossier est ouvert dans l'Explorateur (gwbasic.adb, LICENSE, README.md, avec leur casse) et son nom est dans la barre de titre.</i>
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, deuxième Télécharger : question git pull" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_TELECHARGER_PULL.png" />
+
+<i>Deuxième Télécharger : la question. Oui lance <code>git -C C:\SOURCE\corail-RoyalBlue pull</code> (« Already up to date. ») et rouvre le dossier.</i>
+
+<b>gwbasic.adb et ADAC.</b> <code>gwbasic.adb</code> s'ouvre depuis l'Explorateur (7 846 lignes, coloration Ada 2012), mais <b>ADAC ne le compile pas encore</b> : ce programme est écrit pour GNAT et utilise une bonne partie de la bibliothèque standard d'Ada 2012 qu'ADAC n'a pas. <code>ADAC /SYNTAX</code> donne 130 erreurs en 3,8 s, F9 (compilation complète) 399 ; les principales causes :
+<ul>
+	<li>unités absentes de la bibliothèque d'ADAC : <code>Ada.Containers.Indefinite_Ordered_Maps</code>, <code>Ada.Directories</code>, <code>Interfaces.C.Strings</code> (et tout ce qui en dépend : les tables de variables et de tableaux de l'interprète, la lecture des répertoires, l'environnement) ;</li>
+	<li>le paquetage <code>ASCII</code> (<code>ASCII.NUL</code>, <code>ASCII.HT</code>...) n'est pas déclaré ;</li>
+	<li><code>Ada.Containers.Vectors</code> : pas de <code>Reference</code>, et les corps des instances (<code>Line_Vectors</code>, <code>Field_Vectors</code>...) manquent à l'édition des liens (« corps absent pour GWBASIC.FIELD_VECTORS.APPEND... ») ;</li>
+	<li>des résolutions de surcharge (<code>Append</code>, <code>"="</code>, <code>Put_Out</code>), des <code>'Range</code>, un renommage de fonction et quelques opérateurs (<code>not</code>, <code>or</code>, <code>/</code>) que l'analyse sémantique d'ADAC refuse.</li>
+</ul>
+Ces limites sont celles du compilateur ADAC (non corrigées dans cette demande) ; l'explorateur et le téléchargement, eux, fonctionnent.
+
+<b>Corrigé (demande 386).</b> ADAC compile maintenant gwbasic.adb sans erreur (F9 : gwbasic.EXE de 662 105 octets pour OS/2), et le programme s'exécute par Ctrl+F9 ; voir [Corrigé (demande 386) : ADAC compile gwbasic.adb de corail-RoyalBlue](#corrigé-demande-386--adac-compile-gwbasicadb-de-corail-royalblue).
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, gwbasic.adb ouvert depuis l'explorateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_GWBASIC.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, gwbasic.adb compilé par ADAC : lignes 15 et 17 marquées en erreur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_GWBASIC_COMPIL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, erreurs d'ADAC sur gwbasic.adb dans la fenêtre Messages agrandie" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_GWBASIC_ERREURS.png" />
+
+Essais (demande 385) : <code>ADADEV /TEST</code> fait 67 essais, tous réussis, dont 20 nouveaux (arbre d'un dossier d'essai : dossiers d'abord, sans <code>.git</code>, icônes, déplier, replier, fermer ; liste des projets écrite puis relue dans le fichier de réglages, suppression, liste vidée, projet prédéfini sans réglages, dossiers récents ; nom déduit de l'adresse, dossier par défaut, noms permis, dossier de destination avec sa casse, lignes de commande de <code>git clone</code> et <code>git pull</code>, rubrique d'aide). Dans QEMU, sur un disque dur HPFS fait par MIGTOOLS, avec le réseau de QEMU : menu Fichier, boîte Télécharger des projets et son aide, Ajouter..., vrai téléchargement de corail-RoyalBlue depuis github.com, ouverture du dossier dans l'Explorateur, gwbasic.adb ouvert par double-clic et compilé (échec d'ADAC, ci-dessus), Fermer le dossier, Dossiers récents, Ouvrir un dossier..., menu contextuel de l'Explorateur et <code>git pull</code>.
 
 ## MODULA2C, compilateur Modula-2 (MODULA2C.PAS)
 
@@ -2993,7 +3139,7 @@ Essais dans QEMU avec RUSTC : ERREMP.RS compilé (F9) : les trois erreurs d'empr
 
 ## TSC, compilateur TypeScript (TSC.PAS)
 
-<b>TSC</b> (TSC.EXE, source [TSC.PAS](https://github.com/gladir/OS2-0/blob/main/TSC.PAS), un seul fichier d'environ 33 400 lignes compilé par OS2PC, sans <code>{$I}</code>) est <b>Zero TypeScript</b>, le compilateur TypeScript d'OS2-Zero. Il imite la commande <code>tsc</code> 5.9.3 de Microsoft : mêmes options, mêmes messages (<code>fichier.ts(ligne,col): error TS2322: ...</code>), mêmes codes de sortie (0 rien à signaler, 1 options ou rien produit, 2 erreurs avec fichiers produits) et, pour le code courant, le même JavaScript. Il a deux sorties :
+<b>TSC</b> (TSC.EXE, source [TSC.PAS](https://github.com/gladir/OS2-0/blob/main/TSC.PAS), un seul fichier d'environ 34 600 lignes compilé par OS2PC, sans <code>{$I}</code>) est <b>Zero TypeScript</b>, le compilateur TypeScript d'OS2-Zero. Il imite la commande <code>tsc</code> 5.9.3 de Microsoft : mêmes options, mêmes messages (<code>fichier.ts(ligne,col): error TS2322: ...</code>), mêmes codes de sortie (0 rien à signaler, 1 options ou rien produit, 2 erreurs avec fichiers produits) et, pour le code courant, le même JavaScript. Il a deux sorties :
 
 <ul>
 <li><b>JavaScript</b> (par défaut) : <code>--target ES3</code>, <code>ES5</code>, <code>ES2015</code> à <code>ES2024</code> ou <code>ESNext</code>, modules CommonJS ou ES (<code>--module</code>), avec les abaissements de tsc (classes, fonctions fléchées, déstructuration, décomposition, <code>for...of</code>, gabarits, <code>async</code> et générateurs par <code>__awaiter</code> et <code>__generator</code>, <code>?.</code> et <code>??</code>, <code>enum</code>, espaces de noms, assistants <code>__extends</code>, <code>__assign</code>, <code>__spreadArray</code>...). Le résultat s'exécute avec Zero Node.js (<code>node BONJOUR.JS</code>).</li>
@@ -3012,7 +3158,7 @@ Essais dans QEMU avec RUSTC : ERREMP.RS compilé (F9) : les trois erreurs d'empr
 <li><b>T9 et T10</b> : la ligne de commande, tsconfig.json, <code>--init</code>, <code>--watch</code>, et <code>TSC /TEST</code> (essais internes, sortie sur la console et COM1).</li>
 </ul>
 
-<b>Pas pris en charge en natif</b> (message TS9100 ; le JavaScript reste possible) : <code>async</code>/<code>await</code>, générateurs, expressions régulières, BigInt, gabarits étiquetés, décorateurs, Proxy, Symbol ; une fermeture créée dans une boucle partage la variable <code>let</code> de la boucle. Sous MS-DOS : pile de 64 Ko, chaînes et tableaux de 60 Ko au plus. Les champs privés <code>#x</code> ne sont pas abaissés pour ES5.
+<b>Pas pris en charge en natif</b> (message TS9100 ; le JavaScript reste possible) : <code>async</code>/<code>await</code>, générateurs, expressions régulières, BigInt, tableaux typés (<code>Uint8Array</code>...), <code>ArrayBuffer</code>, <code>SharedArrayBuffer</code>, <code>DataView</code>, <code>Atomics</code>, gabarits étiquetés, décorateurs, Proxy, Symbol ; une fermeture créée dans une boucle partage la variable <code>let</code> de la boucle. Sous MS-DOS : pile de 64 Ko, chaînes et tableaux de 60 Ko au plus. Les champs privés <code>#x</code> ne sont pas abaissés pour ES5.
 
 <b>Exemples</b> dans <code>C:\TS</code> : BONJOUR, CLASSES (héritage, accesseurs, membres statiques), GENERIQ (génériques, pile), ENUMS, INTERFAC (interfaces, unions discriminées), EXCEPT (exceptions, <code>finally</code>, récursion), CALCUL (importe le module OUTILS), <b>ERREURS.TS</b> (erreurs de types volontaires : TS2322, TS2345, TS2554, TS2339, TS2304, les mêmes qu'avec tsc) et TSCONFIG.JSON, le projet des sept programmes (<code>tsc</code> sans argument).
 
@@ -3103,6 +3249,45 @@ Le dossier <b>Developer Kit</b> contient <b>TypeScript Developer</b> (TSDEV.EXE,
 <i>Télécharger une seconde fois : la question du git pull (Oui : « [Projet corail-TypeBlue mis à jour : C:\SOURCE\corail-TypeBlue] » en 2,2 s).</i>
 
 <b>Essais (dans QEMU, carte e1000, github.com sans mandataire).</b> <code>TSDEV /TEST</code> : 79 essais, 0 échec, dont 13 nouveaux (liste par défaut, enregistrée puis relue, supprimer, liste vidée, nom d'après l'adresse, dossier par défaut, noms permis, lignes <code>git clone</code> et <code>git pull</code>, chemin sans <code>\</code> final, dossier de destination avec sa casse, rubrique d'aide). Sur le CD en direct : menu Fichier, boîte Télécharger des projets, Aide, puis Télécharger (clone en 6,0 s, dossier ouvert dans l'explorateur). Le disque <code>C:</code> du CD en direct est un petit disque en mémoire qui range les noms en majuscules (<code>DIR C:\SOURCE</code> y montre <code>CORAIL-TYPEBLUE</code>) ; sur un disque dur HPFS construit par MIGTOOLS, le dossier s'appelle bien <code>C:\SOURCE\corail-TypeBlue</code> : Télécharger (clone en 7,2 s), Fermer le dossier redevenu actif puis grisé après Fichier → Fermer le dossier, Ouvrir un dossier..., Télécharger une seconde fois (git pull en 2,2 s), Ajouter... (corail-Red, nom et dossier déduits de l'adresse) puis Supprimer.
+
+### Corrigé (demande 384) : gwbasic.ts de corail-TypeBlue compile
+
+<b>Corrigé (demande 384).</b> Dans TypeScript Developer, <b>F9</b> sur <code>C:\SOURCE\corail-TypeBlue\gwbasic.ts</code> (le clone de GW-BASIC du projet prédéfini, environ 5 000 lignes) s'arrêtait sur des erreurs que le vrai tsc ne donne pas : <code>TS2339 Property 'asUintN' does not exist</code>, <code>TS2304 Cannot find name 'Uint8Array'</code>, quatre <code>TS2345 Argument of type 'string' is not assignable to parameter of type 'VarType'</code> (lignes 2039 à 2045) et, en mode strict, une vingtaine d'autres. Avec tsc 5.9.3 (<code>--target es2020</code>, l'option de TypeScript Developer), le fichier se compile sans erreur, avec ou sans <code>--strict</code>. Le fichier n'a pas été modifié : c'est Zero TypeScript (TSC.PAS) qui a été corrigé, de façon générale, et NODE qui a reçu ce qui manquait pour l'exécuter.
+
+<img width="640" height="480" alt="OS2-Zero : TypeScript Developer, GWBASIC.TS compilé par F9 sans erreur (Compilation réussie en 2,8 s)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TSC_GWBASIC.png" />
+
+<i>F9 : « [Compilation réussie en 2,8 s : GWBASIC.TS] ». L'éditeur l'ouvre en lecture seule parce que le source contient des caractères hors de la page 850 (protection habituelle de l'EDI, qui ne pourrait pas les réécrire).</i>
+
+<b>Causes et corrections</b> (dans TSC.PAS) :
+
+<ul>
+	<li><b>Bibliothèque</b> : le <code>lib.d.ts</code> rangé dans le source ne déclarait de <code>BigInt</code> que l'appel et le prototype, et ne connaissait ni les tableaux typés ni <code>ArrayBuffer</code>. Il déclare maintenant <code>BigIntConstructor</code> (<code>asIntN</code>, <code>asUintN</code>), <code>ArrayBuffer</code>, <code>SharedArrayBuffer</code>, <code>ArrayBufferView</code>, <code>DataView</code>, les onze tableaux typés (<code>Int8Array</code> ... <code>Float64Array</code>, <code>BigInt64Array</code>, <code>BigUint64Array</code>, décrits une fois par deux interfaces génériques), <code>Atomics</code> complet (<code>wait</code> rend <code>"ok" | "not-equal" | "timed-out"</code>) et <code>new Array&lt;T&gt;(n)</code>.</li>
+	<li><b>Ordre des surcharges</b> : les signatures d'appel et de construction d'une interface étaient rangées à l'envers ; la première qui convient étant retenue, <code>new Map()</code> donnait <code>Map&lt;unknown, unknown&gt;</code> au lieu de <code>Map&lt;any, any&gt;</code> et <code>new Array(4)</code> <code>number[]</code> au lieu de <code>any[]</code>. Elles sont gardées dans l'ordre du source, et une surcharge est écartée si le nombre d'arguments de type ne correspond pas (<code>new Map&lt;string, number&gt;()</code>).</li>
+	<li><b>Élargissement des littéraux</b> (cause des TS2345 sur <code>VarType</code>) : <code>let t = this.vt</code>, où <code>vt</code> est du type <code>VarType = '%' | '!' | '#' | '$'</code>, recevait <code>string</code>, car tout type littéral était élargi. Comme tsc, seuls les littéraux « frais », écrits dans l'expression (<code>let n = 1</code>, <code>let s = 'a'</code>), sont élargis ; un type lu dans une déclaration garde son nom (<code>VarType</code>, aussi dans le <code>.d.ts</code>).</li>
+	<li><b>Rétrécissement</b> : l'affectation d'une propriété (<code>this.p = 'a'</code>) rétrécit son type comme celle d'une variable ; après un <code>if</code>, le type d'une variable est l'union de ses types à la fin des deux branches, et les affectations faites dans un bloc restent visibles après lui ; une variable affectée dans <code>try</code>/<code>catch</code>/<code>finally</code> ou dans un <code>switch</code> reprend son type déclaré après lui ; l'appel d'une fonction ou d'une méthode annotée <code>never</code> (<code>this.err(52)</code>) termine le chemin, avec la même règle que tsc (chaque nom de l'appel doit avoir un type explicite).</li>
+	<li><b>Interfaces qui étendent <code>Array&lt;T&gt;</code></b> (<code>RegExpMatchArray</code>, <code>RegExpExecArray</code>) : elles héritent maintenant des membres de <code>Array&lt;T&gt;</code> et s'affectent à <code>T[]</code> (<code>const m: string[] = s.match(re) || []</code>).</li>
+	<li><b>Types génériques d'interface</b> : une instance (<code>TypedArrayCtorOf&lt;Uint8Array, number&gt;</code>) est résolue avant de lire ses signatures de construction (« not constructable » sinon).</li>
+	<li><code>let x = null</code> (ou <code>undefined</code>) sans annotation : <code>any</code> pour le vérificateur, comme tsc avant les affectations, et <code>null</code> dans le <code>.d.ts</code>.</li>
+	<li><b>Sorties</b> : la ligne <code>#!/usr/bin/env node</code> du source est recopiée en tête du <code>.js</code> et du <code>.d.ts</code> (comme tsc) ; <code>export {}</code> s'écrit ainsi dans le <code>.d.ts</code>.</li>
+	<li><b>Cible native</b> : BigInt, les tableaux typés, <code>ArrayBuffer</code>, <code>SharedArrayBuffer</code>, <code>DataView</code> et <code>Atomics</code>, maintenant connus du vérificateur, n'existent pas dans la bibliothèque d'exécution native : <code>--platform os2|win|dos</code> les refuse par TS9100 au lieu de produire un exécutable qui échouerait.</li>
+</ul>
+
+<b>Exécution.</b> Le JavaScript produit appelle <code>process.getBuiltinModule('fs')</code>, que NODE ne connaissait pas : il est ajouté (voir [Zero Node.js](#node--le-moteur-zero-nodejs-nodepas-nouveau)). <b>Ctrl+F9</b> lance <code>node GWBASIC.JS</code> dans la Sortie ; les commandes se tapent dans la ligne <b>Entrée</b> :
+
+<img width="640" height="480" alt="OS2-Zero : TypeScript Developer, GWBASIC.JS exécuté par node dans la Sortie agrandie : LOAD, LIST, RUN, PRINT 1+2 et SYSTEM" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TSC_GWBASIC_RUN.png" />
+
+<i>Dans la Sortie agrandie : bannière, <code>LOAD "T1.BAS"</code>, <code>LIST</code>, <code>RUN</code> (PRINT, FOR, chaînes, SQR, puissances), <code>PRINT 1+2</code> et <code>SYSTEM</code>, puis « [Terminé] ».</i>
+
+<b>Essais.</b>
+
+<ul>
+	<li><b>Sous Linux</b> (TSC compilé par Free Pascal), comparé au vrai tsc 5.9.3 : <code>gwbasic.ts</code> avec <code>--target es2020</code>, avec et sans <code>--strict</code>, et avec <code>--declaration --sourceMap</code> : aucune erreur (avant : 19 erreurs, 31 avec <code>--strict</code>) ; le <code>.d.ts</code> est identique à celui de tsc. Le <code>gwbasic.js</code> de Zero TypeScript, exécuté par le vrai node 22 et par NODE, donne la même sortie, ligne pour ligne, que celui de tsc sur deux programmes BASIC : T1 (PRINT, FOR, LEFT$, SQR...) et T2 (HEX$, MKS$/CVS, PRINT USING, fichiers OPEN/PRINT#/LINE INPUT#/KILL, POKE/PEEK, DATA/READ, GOSUB, DEF FN, ON ERROR/RESUME, SLEEP, SWAP). Une série de petits programmes (surcharges, littéraux, rétrécissement, <code>never</code>) donne les mêmes messages que tsc.</li>
+	<li><b>Non-régression</b> : les neuf exemples de <code>C:\TS</code> donnent, octet pour octet, les mêmes JavaScript, cartes, <code>.d.ts</code>, messages et exécutables LX, PE et MZ qu'avant, avec quatre jeux d'options (aucune, <code>--target es2020 --strict</code>, <code>--target es5 --declaration --sourceMap</code>, <code>--target esnext --strict --declaration</code>) et les trois cibles natives ; sur 81 fichiers <code>.ts</code> de paquets npm, les seuls changements sont des erreurs en moins (<code>Uint8Array</code>, <code>RegExpMatchArray</code>, <code>RegExpExecArray</code>). <code>TSC /TEST</code> : 32 essais, 0 échec (deux nouveaux : bibliothèque ES2020, littéraux, <code>never</code>, jonction et surcharges, comparés au JavaScript de tsc).</li>
+	<li><b>Dans OS2-Zero</b> (QEMU, CD en direct) : <code>TSC --target es2020 GWBASIC.TS</code> et <code>TSC --target es2020 --strict GWBASIC.TS</code> : aucune erreur, ERRORLEVEL 0, GWBASIC.JS de 191 292 octets (comme sous Linux) ; <code>NODE GWBASIC.JS &lt; IN2.TXT</code> (LOAD "T2.BAS", RUN, SYSTEM) : sortie identique à celle du vrai node ; <code>TSC --platform os2 NAT.TS</code> (Uint8Array, BigInt) : TS9100 ; <code>TSC /TEST</code> : 32 essais, 0 échec. Dans TypeScript Developer : F9 (« Compilation réussie en 2,8 s »), Ctrl+F9 avec LOAD, LIST, RUN, PRINT 1+2 et SYSTEM tapés dans Entrée ; <code>TSDEV /TEST</code> : 79 essais, 0 échec ; CLASSES.TS compilé en JavaScript (exécuté par node) et en exécutable OS/2.</li>
+	<li><b>Tailles</b> : TSC.EXE 1 405 440 → 1 441 280 octets avant compression (381 716 octets compressé, OS2Z) ; NODE.EXE inchangé (2 672 128 octets).</li>
+</ul>
+
+<b>Limites.</b> Le JavaScript produit ne diffère de celui de tsc que par la mise en page (tsc garde les retours à la ligne du source dans les littéraux d'objets et les longues expressions, et l'indentation des commentaires JSDoc) ; dans un <code>.d.ts</code>, les chaînes gardent les apostrophes du source et l'ordre de certaines unions peut différer. <code>let x = null</code> reçoit <code>any</code> et non le type « évolutif » de tsc. Sans <code>--target</code> (ES5 par défaut), tsc refuse <code>gwbasic.ts</code> (TS2550 : <code>includes</code>, <code>endsWith</code>, <code>find</code>, <code>fill</code>, <code>Math.fround</code>... n'existent pas dans la bibliothèque d'ES5) ; Zero TypeScript l'accepte, sa bibliothèque ne dépendant pas de la cible (TypeScript Developer passe <code>--target es2020</code>). TypeScript Developer ouvre <code>gwbasic.ts</code> en lecture seule (caractères hors de la page 850).
 
 ## PL1C, compilateur PL/I (PL1C.PAS)
 

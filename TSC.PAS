@@ -90,6 +90,41 @@
   l'analyseur Modula-2. Les fichiers produits sont identiques octet pour
   octet (WIKI, page Programmes Developer Kit).
 
+  gwbasic.ts de corail-TypeBlue (demande 384) : ce programme de 5 000
+  lignes (clone de GW-BASIC pour Node.js) se compile sans erreur, comme
+  avec tsc 5.9.3 (--target es2020, avec ou sans --strict), et son
+  JavaScript tourne dans NODE.EXE. Ajouts et corrections :
+  - bibliotheque lib.d.ts (TSDLIB_LINES) : BigIntConstructor (asIntN, asUintN),
+    ArrayBuffer, SharedArrayBuffer, DataView, les onze tableaux types
+    (Int8Array ... BigUint64Array, par TypedArrayOf<T> et
+    TypedArrayCtorOf<A, T>), Atomics (wait, notify, load, store...),
+    new <T>(arrayLength: number): T[] pour Array ;
+  - signatures d'appel et de construction gardees dans l'ordre du source
+    (elles etaient inversees : new Map() donnait Map<unknown, unknown>
+    au lieu de Map<any, any>, new Array(n) number[] au lieu de any[]) ;
+    une surcharge non generique est ecartee quand l'appel a des
+    arguments de type (new Map<K, V>()) ;
+  - interface X extends Array<E> (RegExpMatchArray) : membres de
+    Array<E> herites et X assignable a E[] ;
+  - elargissement des litteraux selon leur fraicheur (WidenLit) :
+    let t = this.vt garde le type VarType de la propriete ; seuls les
+    litteraux ecrits dans l'expression (1, 'a') deviennent number ou
+    string (cause des TS2345 "Argument of type 'string' is not
+    assignable to parameter of type 'VarType'") ; une union d'un seul
+    et meme type garde son nom d'alias ;
+  - retrecissement : affectation d'une propriete (x.p = 'a', this.p),
+    jonction apres un if (union des types a la fin des deux branches),
+    affectations d'un bloc visibles apres lui, variables affectees dans
+    try/catch/finally et switch remises a leur type declare ; appel
+    d'une fonction ou methode annotee never (this.err(52)) : la suite
+    n'est pas atteinte, comme dans tsc (nom pointe a type explicite) ;
+  - let x = null (ou undefined) : any pour le verificateur (tsc : type
+    qui evolue avec les affectations), null dans le .d.ts ;
+  - la ligne #! du source est recopiee en tete du .js et du .d.ts ;
+    export type {} s'ecrit export {} (sans espaces) dans le .d.ts ;
+  - natif : BigInt, ArrayBuffer, SharedArrayBuffer, DataView, Atomics
+    et les tableaux types donnent TS9100 (absents de JSLIB).
+
   Traduction native (Partie T8) : le TypeScript verifie est traduit en
   un module Modula-2 en memoire (jamais ecrit sur le disque, sauf /M2),
   compile par le compilateur Modula-2 integre avec JSLIB, pour la cible
@@ -21063,6 +21098,29 @@ Begin
   ECmtDone := Last + 1;
 End;
 
+{ demande 384 : ligne #! du source (#!/usr/bin/env node), recopiee en
+  tete du .js et du .d.ts comme le fait tsc ; '' s'il n'y en a pas }
+Var
+  ENoShebang : Boolean;         { --outFile : seulement le premier fichier }
+
+Function ShebangOf(F : LongInt) : String;
+Var P, E : LongInt; S : String;
+Begin
+  ShebangOf := '';
+  If (F < 1) Or (F > TsFCnt) Or ENoShebang Then Exit;
+  E := TsF[F]^.Buf.Len;
+  P := 0;
+  If (E >= 3) And (TsF[F]^.Buf.P^[0] = $EF) And (TsF[F]^.Buf.P^[1] = $BB) And (TsF[F]^.Buf.P^[2] = $BF) Then P := 3;
+  If (P + 1 >= E) Or (TsF[F]^.Buf.P^[P] <> 35) Or (TsF[F]^.Buf.P^[P + 1] <> 33) Then Exit;
+  S := '';
+  While (P < E) And (TsF[F]^.Buf.P^[P] <> 10) And (TsF[F]^.Buf.P^[P] <> 13) And (Length(S) < 255) Do
+  Begin
+    S := S + Chr(TsF[F]^.Buf.P^[P]);
+    Inc(P);
+  End;
+  ShebangOf := S;
+End;
+
 Procedure EmitJs(F : LongInt);
 Var Root, L : PNode; IsMod, UseStrict : Boolean; HdrOfs, I, K, J : LongInt; FnBuf, HB : TBuf; S : String;
 Begin
@@ -21092,6 +21150,8 @@ Begin
     L := Root^.List;
     If (L <> Nil) And (L^.Kind = N_EXPR) And (L^.A^.Kind = N_STR) And (TsStr(L^.A^.SIdx) = 'use strict') Then UseStrict := False;
   End;
+  S := ShebangOf(F);
+  If S <> '' Then Begin W(S); WLn; End;
   If UseStrict Then Begin W('"use strict";'); WLn; End;
   EDetachedHeader(F, Root^.List);
   HdrOfs := EOut.Len;
@@ -21166,7 +21226,7 @@ End;
 { ---------------- Partie T5l - declarations de la bibliotheque standard (lib.d.ts integre) ---------------- }
 
 Const
-  TSDLIB_COUNT = 97;
+  TSDLIB_COUNT = 136;
   TSDLIB_LINES : Array[1..TSDLIB_COUNT] Of String[255] = (
     'declare var NaN: number;'#10'declare var Infinity: number;'#10'declare function parseInt(string: string, radix?: number): number;'#10'declare function parseFloat(string: string): number;'#10'declare function isNaN(number: number): boolean;'#10,
     'declare function isFinite(number: number): boolean;'#10'declare function encodeURIComponent(uriComponent: string | number | boolean): string;'#10'declare function decodeURIComponent(encodedURIComponent: string): string;'#10,
@@ -21236,7 +21296,8 @@ Const
     '  copyWithin(target: number, start: number, end?: number): this;'#10'  includes(searchElement: T, fromIndex?: number): boolean;'#10'  entries(): IterableIterator<[number, T]>;'#10'  keys(): IterableIterator<number>;'#10,
     '  values(): IterableIterator<T>;'#10'  at(index: number): T | undefined;'#10'  flat(depth?: number): any[];'#10'  flatMap<U>(callback: (value: T, index: number, array: T[]) => U | readonly U[], thisArg?: any): U[];'#10,
     '  toReversed(): T[];'#10'  toSorted(compareFn?: (a: T, b: T) => number): T[];'#10'  with(index: number, value: T): T[];'#10'  [n: number]: T;'#10'  [Symbol.iterator](): IterableIterator<T>;'#10'}'#10'interface ArrayConstructor {'#10,
-    '  new (arrayLength?: number): any[];'#10'  new <T>(...items: T[]): T[];'#10'  (arrayLength?: number): any[];'#10'  <T>(...items: T[]): T[];'#10'  isArray(arg: any): arg is any[];'#10'  readonly prototype: any[];'#10'  from<T>(arrayLike: ArrayLike<T> | Iterable<T>)',
+    '  new (arrayLength?: number): any[];'#10'  new <T>(arrayLength: number): T[];'#10'  new <T>(...items: T[]): T[];'#10'  (arrayLength?: number): any[];'#10'  <T>(arrayLength: number): T[];'#10'  <T>(...items: T[]): T[];'#10,
+    '  isArray(arg: any): arg is any[];'#10'  readonly prototype: any[];'#10'  from<T>(arrayLike: ArrayLike<T> | Iterable<T>)',
     ': T[];'#10'  from<T, U>(arrayLike: ArrayLike<T> | Iterable<T>, mapfn: (v: T, k: number) => U, thisArg?: any): U[];'#10'  of<T>(...items: T[]): T[];'#10'}'#10'declare var Array: ArrayConstructor;'#10'interface SymbolConstructor { readonly prototype: Symbol; (de',
     'scription?: string | number): symbol; for(key: string): symbol; readonly iterator: unique symbol; readonly asyncIterator: unique symbol; readonly hasInstance: unique symbol; readonly toPrimitive: unique symbol; readonly toStringTag: unique ',
     'symbol; }'#10'interface Symbol { toString(): string; valueOf(): symbol; readonly description: string | undefined; }'#10'declare var Symbol: SymbolConstructor;'#10'interface IteratorResult<T> { done?: boolean; value: T; }'#10,
@@ -21260,11 +21321,49 @@ Const
     '  [Symbol.iterator](): IterableIterator<T>;'#10'}'#10'interface SetConstructor { new <T = any>(values?: readonly T[] | Iterable<T> | null): Set<T>; readonly prototype: Set<any>; }'#10'declare var Set: SetConstructor;'#10,
     'interface ReadonlySet<T> { forEach(callbackfn: (value: T, value2: T, set: ReadonlySet<T>) => void, thisArg?: any): void; has(value: T): boolean; readonly size: number; }'#10'interface WeakSet<T extends object> { add(value: T): this; delete(valu',
     'e: T): boolean; has(value: T): boolean; }'#10'declare var WeakSet: { new <T extends object = object>(values?: readonly T[] | null): WeakSet<T>; readonly prototype: WeakSet<object>; };'#10'interface BigInt { toString(radix?: number): string; valueOf',
-    '(): bigint; }'#10'declare var BigInt: { (value: bigint | boolean | number | string): bigint; readonly prototype: BigInt; };'#10'interface Console {'#10'  log(...data: any[]): void; error(...data: any[]): void; warn(...data: any[]): void; info(...data: ',
+    '(): bigint; }'#10'interface Console {'#10'  log(...data: any[]): void; error(...data: any[]): void; warn(...data: any[]): void; info(...data: ',
     'any[]): void;'#10'  debug(...data: any[]): void; trace(...data: any[]): void; table(tabularData?: any, properties?: string[]): void;'#10'  dir(item?: any, options?: any): void; assert(condition?: boolean, ...data: any[]): void; clear(): void;'#10,
-    '  count(label?: string): void; group(...data: any[]): void; groupEnd(): void; time(label?: string): void; timeEnd(label?: string): void;'#10'}'#10'declare var console: Console;'#10'declare var globalThis: any;'#10'interface Atomics {}'#10,
+    '  count(label?: string): void; group(...data: any[]): void; groupEnd(): void; time(label?: string): void; timeEnd(label?: string): void;'#10'}'#10'declare var console: Console;'#10'declare var globalThis: any;'#10,
     'interface ProxyHandler<T extends object> { get?(target: T, p: string | symbol, receiver: any): any; set?(target: T, p: string | symbol, newValue: any, receiver: any): boolean; }'#10'declare var Proxy: { new <T extends object>(target: T, handler',
-    ': ProxyHandler<T>): T; };'#10'declare var Reflect: any;'#10);
+    ': ProxyHandler<T>): T; };'#10'declare var Reflect: any;'#10,
+    'interface BigIntConstructor { (value: bigint | boolean | number | string): bigint; readonly prototype: BigInt; asIntN(bits: number, int: bigint): bigint; asUintN(bits: number, int: bigint): bigint; }'#10'declare var BigInt: BigIntConstructor;'#10,
+    'interface ArrayBuffer { readonly byteLength: number; slice(begin?: number, end?: number): ArrayBuffer; }'#10'interface ArrayBufferConstructor { readonly prototype: ArrayBuffer; new (byteLength: number): ArrayBuffer; isView(arg: any): arg is Arr',
+    'ayBufferView; }'#10'declare var ArrayBuffer: ArrayBufferConstructor;'#10'interface SharedArrayBuffer { readonly byteLength: number; slice(begin?: number, end?: number): SharedArrayBuffer; }'#10,
+    'interface SharedArrayBufferConstructor { readonly prototype: SharedArrayBuffer; new (byteLength: number): SharedArrayBuffer; }'#10'declare var SharedArrayBuffer: SharedArrayBufferConstructor;'#10,
+    'type ArrayBufferLike = ArrayBuffer | SharedArrayBuffer;'#10'interface ArrayBufferView { buffer: ArrayBufferLike; byteLength: number; byteOffset: number; }'#10'interface DataView {'#10,
+    '  readonly buffer: ArrayBufferLike; readonly byteLength: number; readonly byteOffset: number;'#10'  getInt8(byteOffset: number): number; getUint8(byteOffset: number): number;'#10,
+    '  getInt16(byteOffset: number, littleEndian?: boolean): number; getUint16(byteOffset: number, littleEndian?: boolean): number;'#10,
+    '  getInt32(byteOffset: number, littleEndian?: boolean): number; getUint32(byteOffset: number, littleEndian?: boolean): number;'#10,
+    '  getFloat32(byteOffset: number, littleEndian?: boolean): number; getFloat64(byteOffset: number, littleEndian?: boolean): number;'#10,
+    '  getBigInt64(byteOffset: number, littleEndian?: boolean): bigint; getBigUint64(byteOffset: number, littleEndian?: boolean): bigint;'#10'  setInt8(byteOffset: number, value: number): void; setUint8(byteOffset: number, value: number): void;'#10,
+    '  setInt16(byteOffset: number, value: number, littleEndian?: boolean): void; setUint16(byteOffset: number, value: number, littleEndian?: boolean): void;'#10,
+    '  setInt32(byteOffset: number, value: number, littleEndian?: boolean): void; setUint32(byteOffset: number, value: number, littleEndian?: boolean): void;'#10,
+    '  setFloat32(byteOffset: number, value: number, littleEndian?: boolean): void; setFloat64(byteOffset: number, value: number, littleEndian?: boolean): void;'#10,
+    '  setBigInt64(byteOffset: number, value: bigint, littleEndian?: boolean): void; setBigUint64(byteOffset: number, value: bigint, littleEndian?: boolean): void;'#10'}'#10,
+    'interface DataViewConstructor { readonly prototype: DataView; new (buffer: ArrayBufferLike, byteOffset?: number, byteLength?: number): DataView; }'#10'declare var DataView: DataViewConstructor;'#10'interface TypedArrayOf<T> {'#10,
+    '  readonly BYTES_PER_ELEMENT: number; readonly buffer: ArrayBufferLike; readonly byteLength: number; readonly byteOffset: number; readonly length: number;'#10'  [index: number]: T;'#10'  at(index: number): T | undefined;'#10,
+    '  copyWithin(target: number, start: number, end?: number): this;'#10'  entries(): IterableIterator<[number, T]>;'#10'  every(predicate: (value: T, index: number, array: this) => unknown, thisArg?: any): boolean;'#10,
+    '  fill(value: T, start?: number, end?: number): this;'#10'  filter(predicate: (value: T, index: number, array: this) => any, thisArg?: any): this;'#10,
+    '  find(predicate: (value: T, index: number, obj: this) => boolean, thisArg?: any): T | undefined;'#10'  findIndex(predicate: (value: T, index: number, obj: this) => boolean, thisArg?: any): number;'#10,
+    '  forEach(callbackfn: (value: T, index: number, array: this) => void, thisArg?: any): void;'#10'  includes(searchElement: T, fromIndex?: number): boolean;'#10'  indexOf(searchElement: T, fromIndex?: number): number;'#10,
+    '  join(separator?: string): string;'#10'  keys(): IterableIterator<number>;'#10'  lastIndexOf(searchElement: T, fromIndex?: number): number;'#10'  map(callbackfn: (value: T, index: number, array: this) => T, thisArg?: any): this;'#10,
+    '  reduce<U>(callbackfn: (previousValue: U, currentValue: T, currentIndex: number, array: this) => U, initialValue: U): U;'#10'  reverse(): this;'#10'  set(array: ArrayLike<T>, offset?: number): void;'#10'  slice(start?: number, end?: number): this;'#10,
+    '  some(predicate: (value: T, index: number, array: this) => unknown, thisArg?: any): boolean;'#10'  sort(compareFn?: (a: T, b: T) => number): this;'#10'  subarray(begin?: number, end?: number): this;'#10'  toLocaleString(): string; toString(): string;'#10,
+    '  values(): IterableIterator<T>;'#10'  [Symbol.iterator](): IterableIterator<T>;'#10'}'#10'interface TypedArrayCtorOf<A, T> {'#10'  readonly prototype: A; readonly BYTES_PER_ELEMENT: number;'#10'  new (length?: number): A;'#10,
+    '  new (array: ArrayLike<T> | Iterable<T>): A;'#10'  new (buffer: ArrayBufferLike, byteOffset?: number, length?: number): A;'#10'  from(arrayLike: ArrayLike<T> | Iterable<T>, mapfn?: (v: T, k: number) => T, thisArg?: any): A;'#10,
+    '  of(...items: T[]): A;'#10'}'#10'interface Int8Array extends TypedArrayOf<number> {}'#10'declare var Int8Array: TypedArrayCtorOf<Int8Array, number>;'#10'interface Uint8Array extends TypedArrayOf<number> {}'#10,
+    'declare var Uint8Array: TypedArrayCtorOf<Uint8Array, number>;'#10'interface Uint8ClampedArray extends TypedArrayOf<number> {}'#10'declare var Uint8ClampedArray: TypedArrayCtorOf<Uint8ClampedArray, number>;'#10,
+    'interface Int16Array extends TypedArrayOf<number> {}'#10'declare var Int16Array: TypedArrayCtorOf<Int16Array, number>;'#10'interface Uint16Array extends TypedArrayOf<number> {}'#10'declare var Uint16Array: TypedArrayCtorOf<Uint16Array, number>;'#10,
+    'interface Int32Array extends TypedArrayOf<number> {}'#10'declare var Int32Array: TypedArrayCtorOf<Int32Array, number>;'#10'interface Uint32Array extends TypedArrayOf<number> {}'#10'declare var Uint32Array: TypedArrayCtorOf<Uint32Array, number>;'#10,
+    'interface Float32Array extends TypedArrayOf<number> {}'#10'declare var Float32Array: TypedArrayCtorOf<Float32Array, number>;'#10'interface Float64Array extends TypedArrayOf<number> {}'#10,
+    'declare var Float64Array: TypedArrayCtorOf<Float64Array, number>;'#10'interface BigInt64Array extends TypedArrayOf<bigint> {}'#10'declare var BigInt64Array: TypedArrayCtorOf<BigInt64Array, bigint>;'#10,
+    'interface BigUint64Array extends TypedArrayOf<bigint> {}'#10'declare var BigUint64Array: TypedArrayCtorOf<BigUint64Array, bigint>;'#10'interface Atomics {'#10,
+    '  add(typedArray: TypedArrayOf<number>, index: number, value: number): number; and(typedArray: TypedArrayOf<number>, index: number, value: number): number;'#10,
+    '  compareExchange(typedArray: TypedArrayOf<number>, index: number, expectedValue: number, replacementValue: number): number;'#10,
+    '  exchange(typedArray: TypedArrayOf<number>, index: number, value: number): number; isLockFree(size: number): boolean;'#10'  load(typedArray: TypedArrayOf<number>, index: number): number; or(typedArray: TypedArrayOf<number>, index: number, valu',
+    'e: number): number;'#10'  store(typedArray: TypedArrayOf<number>, index: number, value: number): number; sub(typedArray: TypedArrayOf<number>, index: number, value: number): number;'#10,
+    '  wait(typedArray: Int32Array, index: number, value: number, timeout?: number): "ok" | "not-equal" | "timed-out";'#10'  notify(typedArray: Int32Array, index: number, count?: number): number; xor(typedArray: TypedArrayOf<number>, index: number, ',
+    'value: number): number;'#10'}'#10'declare var Atomics: Atomics;'#10);
 
 { ==================================================================== }
 { Partie T5 - Verification des types                                    }
@@ -21744,6 +21843,14 @@ Var R : PTList; P, Q : PTList; T : PTy; Dup, HasT, HasF : Boolean; N : LongInt; 
   End;
 
 Begin
+  { demande 384 : union d'un seul et meme type : ce type (il garde son nom
+    d'alias : [vt, vt] -> VT[], return vt -> VT) }
+  If (L <> Nil) And (L^.T <> Nil) Then
+  Begin
+    P := L^.Next;
+    While (P <> Nil) And (P^.T = L^.T) Do P := P^.Next;
+    If P = Nil Then Begin MakeUnion := L^.T; Exit; End;
+  End;
   R := Nil;
   P := L;
   While P <> Nil Do
@@ -21853,6 +21960,37 @@ Begin
   End;
 End;
 
+{ demande 384 : elargissement de tsc (getWidenedLiteralType) : seuls les
+  types litteraux "frais" (ceux d'une expression litterale : 1, "a") sont
+  elargis ; un type litteral venu d'une declaration (type VarType = '%' |
+  '!', propriete vt: VarType) est garde : let t = this.vt -> VarType }
+Function WidenLit(T : PTy) : PTy;
+Var L, R : PTList; Changed : Boolean; X : PTy;
+Begin
+  WidenLit := T;
+  If T = Nil Then Exit;
+  Case T^.Kind Of
+    TK_LITNUM : If T^.Fresh Then WidenLit := TNumber;
+    TK_LITSTR : If T^.Fresh Then WidenLit := TString;
+    TK_LITBOOL : WidenLit := TBoolean;
+    TK_ENUMLIT : If T^.Base <> Nil Then WidenLit := T^.Base;
+    TK_UNION :
+      Begin
+        R := Nil;
+        Changed := False;
+        L := T^.Items;
+        While L <> Nil Do
+        Begin
+          X := WidenLit(L^.T);
+          If X <> L^.T Then Changed := True;
+          R := TCons(X, R);
+          L := L^.Next;
+        End;
+        If Changed Then WidenLit := MakeUnion(RevTL(R));
+      End;
+  End;
+End;
+
 { sans null ni undefined }
 Function NonNull(T : PTy) : PTy;
 Var L, R : PTList; Changed : Boolean;
@@ -21894,6 +22032,7 @@ End;
 Function FindMember(T : PTy; Name : LongInt) : PMember; Forward;
 Function ApparentType(T : PTy) : PTy; Forward;
 Function Assignable(S, T : PTy; Depth : LongInt) : Boolean; Forward;
+Function LibGeneric(Name : LongInt; Arg : PTy) : PTy; Forward;
 
 Function SigAssignable(S, T : PSig; Depth : LongInt) : Boolean;
 Var PS, PT : PMember; I : LongInt;
@@ -22008,7 +22147,17 @@ Begin
             L := L^.Next;
           End;
         End
-        Else If S^.Kind = TK_OBJ Then Assignable := (S^.Sym <> Nil) And (S^.Name = NmArray)
+        Else If S^.Kind = TK_OBJ Then
+        Begin
+          Assignable := (S^.Sym <> Nil) And (S^.Name = NmArray);
+          { demande 384 : interface qui etend Array<E> (RegExpMatchArray) :
+            comparaison structurelle avec Array<element> }
+          If Not ((S^.Sym <> Nil) And (S^.Name = NmArray)) And (S^.Sym <> Nil) And (Depth < 6) And (FindMember(S, NmLength) <> Nil) And (S^.NumIdx <> Nil) Then
+          Begin
+            AT := LibGeneric(NmArray, T^.Elem);
+            If AT <> Nil Then Assignable := Assignable(S, AT, Depth + 1);
+          End;
+        End
         Else Assignable := False;
       End;
     TK_TUPLE :
@@ -22661,7 +22810,7 @@ End;
 
 { membres d'un type objet ecrit (interface, litteral de type) }
 Procedure AddTypeMembers(T : PTy; L : PNode);
-Var M : PMember; S : PSig; Nm : LongInt; Ex, F : PTy;
+Var M : PMember; S, Q : PSig; Nm : LongInt; Ex, F : PTy;
 Begin
   While L <> Nil Do
   Begin
@@ -22722,15 +22871,29 @@ Begin
         End;
       N_TCALLSIG :
         Begin
+          { demande 384 : signatures dans l'ordre du source (surcharges :
+            la premiere qui convient, comme tsc) }
           S := SigOfFunc(L, Nil);
-          S^.Next := T^.Calls;
-          T^.Calls := S;
+          S^.Next := Nil;
+          If T^.Calls = Nil Then T^.Calls := S
+          Else
+          Begin
+            Q := T^.Calls;
+            While Q^.Next <> Nil Do Q := Q^.Next;
+            Q^.Next := S;
+          End;
         End;
       N_TCTORSIG :
         Begin
           S := SigOfFunc(L, Nil);
-          S^.Next := T^.Ctors;
-          T^.Ctors := S;
+          S^.Next := Nil;
+          If T^.Ctors = Nil Then T^.Ctors := S
+          Else
+          Begin
+            Q := T^.Ctors;
+            While Q^.Next <> Nil Do Q := Q^.Next;
+            Q^.Next := S;
+          End;
         End;
       N_INDEXSIG :
         Begin
@@ -22773,6 +22936,9 @@ Function HeritageType(H : PNode) : PTy; Forward;
 Procedure InheritMembers(T, B : PTy);
 Var M, Q, Tl : PMember;
 Begin
+  { demande 384 : interface X extends Array<E> (RegExpMatchArray) : les
+    membres de l'interface Array<E> }
+  If (B <> Nil) And (B^.Kind In [TK_ARRAY, TK_TUPLE]) Then B := ApparentType(B);
   If (B = Nil) Or Not (B^.Kind In [TK_OBJ, TK_FUNC]) Then Exit;
   EnsureResolved(B);
   Tl := T^.Members;
@@ -23311,7 +23477,7 @@ Begin
       T := CP^.T;
       If CP^.IsMethod And (T^.Kind = TK_ARRAY) And (P^.Flags And NF_REST = 0) Then T := T^.Elem;
     End
-    Else If P^.B <> Nil Then T := Widen(TypeOfExpr(P^.B))
+    Else If P^.B <> Nil Then T := WidenLit(TypeOfExpr(P^.B))
     Else If P^.Flags And NF_REST <> 0 Then T := ArrayOf(TAny)
     Else T := TAny;
     If P^.A^.Kind = N_IDENT Then Nm := P^.A^.Name Else Nm := NameId('__0');
@@ -23879,6 +24045,65 @@ Begin
   If S = '' Then ;
 End;
 
+{ demande 384 : appel d'une fonction ou d'une methode dont le type de
+  retour declare (annote) est never : erreur(52); this.err(52); comme
+  tsc, la suite n'est pas atteinte (le retrecissement en tient compte) }
+{ nom "pointe" dont chaque element a un type explicite (regle de tsc,
+  getTypeOfDottedName) : this, fonction, classe, espace de noms, import,
+  variable ou parametre annote, methode ou propriete annotee }
+Function ExplicitRef(N : PNode) : Boolean;
+Var Sy : PSym; D : PNode; T : PTy; M : PMember;
+Begin
+  ExplicitRef := False;
+  N := StripP(N);
+  If N = Nil Then Exit;
+  Case N^.Kind Of
+    N_THIS : ExplicitRef := True;
+    N_IDENT :
+      Begin
+        Sy := PSym(N^.Sym);
+        If Sy = Nil Then Exit;
+        If Sy^.Kind In [SK_FUNC, SK_CLASS, SK_NS, SK_IMPORT, SK_ENUM, SK_IMPORTEQ] Then ExplicitRef := True
+        Else If Sy^.Kind In [SK_VAR, SK_LET, SK_CONST, SK_PARAM] Then
+        Begin
+          D := Sy^.Decl;
+          If (D <> Nil) And (D^.Kind = N_IDENT) Then D := D^.D;
+          ExplicitRef := (D <> Nil) And (D^.TypeAnn <> Nil);
+        End;
+      End;
+    N_MEMBER :
+      If ExplicitRef(N^.A) Then
+      Begin
+        Inc(Quiet);
+        T := CheckExpr(N^.A, Nil);
+        Dec(Quiet);
+        If T = Nil Then Exit;
+        M := FindMember(ApparentType(NonNull(T)), N^.Name);
+        If M = Nil Then Exit;
+        ExplicitRef := M^.IsMethod Or ((M^.Decl <> Nil) And (M^.Decl^.TypeAnn <> Nil));
+      End;
+  End;
+End;
+
+Function IsNeverCall(E : PNode) : Boolean;
+Var C : PNode; T : PTy; S : PSig;
+Begin
+  IsNeverCall := False;
+  E := StripP(E);
+  If (E = Nil) Or (E^.Kind <> N_CALL) Or (E^.Flags And NF_OPTCHAIN <> 0) Then Exit;
+  C := StripP(E^.A);
+  If (C = Nil) Or Not ((C^.Kind = N_IDENT) Or (C^.Kind = N_MEMBER)) Then Exit;
+  If Not ExplicitRef(C) Then Exit;
+  Inc(Quiet);
+  T := CheckExpr(C, Nil);
+  Dec(Quiet);
+  If (T = Nil) Or Not (T^.Kind In [TK_FUNC, TK_OBJ]) Then Exit;
+  S := T^.Calls;
+  If (S = Nil) Or (S^.Next <> Nil) Then Exit;
+  If (S^.Ret <> Nil) And (S^.Ret^.Kind = TK_NEVER) And (S^.Decl <> Nil) And (S^.Decl^.TypeAnn <> Nil) Then
+    IsNeverCall := True;
+End;
+
 { instruction qui ne se termine jamais normalement (return, throw...) }
 Function Exits(N : PNode) : Boolean;
 Var L : PNode;
@@ -23887,6 +24112,7 @@ Begin
   If N = Nil Then Exit;
   Case N^.Kind Of
     N_RETURN, N_THROW, N_BREAK, N_CONTINUE : Exits := True;
+    N_EXPR : Exits := IsNeverCall(N^.A);
     N_BLOCK :
       Begin
         L := N^.List;
@@ -23989,6 +24215,7 @@ Begin
   If N = Nil Then Exit;
   Case N^.Kind Of
     N_RETURN, N_THROW : StmtCompletes := False;
+    N_EXPR : StmtCompletes := Not IsNeverCall(N^.A);
     N_BLOCK : StmtCompletes := CanComplete(N^.List);
     N_IF : StmtCompletes := (N^.C = Nil) Or StmtCompletes(N^.B) Or StmtCompletes(N^.C);
     N_WHILE : StmtCompletes := Not IsTrueLit(N^.A) Or HasBreak(N^.D, 0);
@@ -24207,8 +24434,10 @@ Begin
       Ctx := Nil;
       T := CheckExpr(D^.B, Ctx);
       Dec(Quiet);
-      If Not ((Sy^.Kind = SK_CONST) And (D^.A = Id)) Then T := Widen(T);
-      If (D^.A = Id) And (T^.Kind In [TK_NULL, TK_UNDEF]) And Not TO_.StrictNullChecks Then T := TAny;
+      If Not ((Sy^.Kind = SK_CONST) And (D^.A = Id)) Then T := WidenLit(T);
+      { let x = null (ou undefined) : any (tsc : type qui evolue avec les
+        affectations, demande 384) ; const x = null : null en mode strict }
+      If (D^.A = Id) And (T^.Kind In [TK_NULL, TK_UNDEF]) And (Not TO_.StrictNullChecks Or (Sy^.Kind <> SK_CONST)) Then T := TAny;
     End
     Else If (PNode(D^.Aux2) <> Nil) Then T := TAny;
     If D^.A <> Id Then T := PatternElemType(D^.A, Id, T);
@@ -24220,7 +24449,7 @@ Begin
     Else If D^.B <> Nil Then
     Begin
       Inc(Quiet);
-      T := Widen(CheckExpr(D^.B, Nil));
+      T := WidenLit(CheckExpr(D^.B, Nil));
       Dec(Quiet);
     End
     Else If D^.Flags And NF_REST <> 0 Then T := ArrayOf(TAny);
@@ -24273,7 +24502,7 @@ Begin
         If (E^.C <> Nil) And (T^.Kind = TK_ANY) Then
         Begin
           Inc(Quiet);
-          T := Widen(CheckExpr(E^.C, Nil));
+          T := WidenLit(CheckExpr(E^.C, Nil));
           Dec(Quiet);
         End;
       End;
@@ -24548,7 +24777,7 @@ Begin
   Else If M^.B <> Nil Then
   Begin
     Inc(Quiet);
-    T := Widen(CheckExpr(M^.B, Nil));
+    T := WidenLit(CheckExpr(M^.B, Nil));
     Dec(Quiet);
   End
   Else T := TAny;
@@ -25471,10 +25700,19 @@ Begin
 End;
 
 { une signature convient-elle (sans message) ? }
-Function SigMatches(S : PSig; Args : PNode) : Boolean;
+Function SigMatches(S : PSig; Args, TArgs : PNode) : Boolean;
 Var N : LongInt; Sp, Rest : Boolean; A : PNode; I : LongInt; PT, AT : PTy;
 Begin
   SigMatches := False;
+  { demande 384 : arguments de type explicites (new Map<K, V>()) : seules
+    les signatures qui ont autant de parametres de type conviennent }
+  If TArgs <> Nil Then
+  Begin
+    I := 0;
+    A := TArgs;
+    While A <> Nil Do Begin Inc(I); A := A^.Next; End;
+    If I <> TLLen(S^.TParams) Then Exit;
+  End;
   N := CountArgs(Args, Sp);
   If Not Sp Then
   Begin
@@ -25487,7 +25725,7 @@ Begin
   Begin
     If A^.Kind = N_SPREAD Then Break;
     PT := ParamAt(S, I, Rest);
-    If (PT <> Nil) And (S^.TParams = Nil) Then
+    If (PT <> Nil) And ((S^.TParams = Nil) Or (PT^.Kind In [TK_NUMBER, TK_STRING, TK_BOOLEAN, TK_BIGINT])) Then
     Begin
       Inc(Quiet);
       AT := CheckExpr(A, PT);
@@ -25722,6 +25960,8 @@ Begin
     End;
   End;
   T := ApparentType(CT);
+  { instance d'une interface generique (signatures a la demande) }
+  If (T <> Nil) And (T^.Gen <> Nil) Then EnsureResolved(T);
   If IsNew Then S := T^.Ctors Else S := T^.Calls;
   If (S = Nil) And IsNew And (T^.Calls <> Nil) Then
   Begin
@@ -25756,7 +25996,7 @@ Begin
   While S <> Nil Do
   Begin
     Inc(Cnt);
-    If (Best = Nil) And SigMatches(S, N^.List) Then Best := S;
+    If (Best = Nil) And SigMatches(S, N^.List, N^.C) Then Best := S;
     S := S^.Next;
   End;
   If Best <> Nil Then
@@ -26108,7 +26348,7 @@ Begin
         PK_INIT, PK_SHORT :
           Begin
             V := CheckExpr(P^.B, CM);
-            If Not ((CM <> Nil) And (HasLiteralOf(CM, V^.Kind) Or (CM^.Kind = TK_TPARAM))) Then V := Widen(V);
+            If Not ((CM <> Nil) And (HasLiteralOf(CM, V^.Kind) Or (CM^.Kind = TK_TPARAM))) Then V := WidenLit(V);
             If (V^.Kind In [TK_NULL, TK_UNDEF]) And Not TO_.StrictNullChecks Then V := TAny;
             If Dyn Then
             Begin
@@ -26177,8 +26417,8 @@ Begin
     Begin
       If IsTuple Then E := TLAt(Ctx^.Items, I) Else E := CE;
       V := CheckExpr(P, E);
-      If Not ((E <> Nil) And HasLiteralOf(E, V^.Kind)) And Not IsTuple Then V := Widen(V)
-      Else If IsTuple And Not ((E <> Nil) And HasLiteralOf(E, V^.Kind)) Then V := Widen(V);
+      If Not ((E <> Nil) And HasLiteralOf(E, V^.Kind)) And Not IsTuple Then V := WidenLit(V)
+      Else If IsTuple And Not ((E <> Nil) And HasLiteralOf(E, V^.Kind)) Then V := WidenLit(V);
       If (V^.Kind In [TK_NULL, TK_UNDEF]) And Not TO_.StrictNullChecks Then V := TAny;
       L := TCons(V, L);
     End;
@@ -26414,13 +26654,19 @@ Begin
   If Not RefKey(N, Sy, Prop) Then Exit;
   If Prop <> 0 Then
   Begin
-    NarPush(Sy, Prop, Nil);
-    { oubli : le type declare redevient visible }
-    If NarTop > 0 Then If Nar[NarTop].T = Nil Then ;
+    { x.p = valeur : comme pour une variable (demande 384), le type
+      declare de la propriete reduit aux membres qui recoivent la valeur }
     Inc(Quiet);
     D := TargetType(N);
     Dec(Quiet);
-    NarPush(Sy, Prop, D);
+    If IsUnion(D) And (S <> Nil) And Not (S^.Kind In [TK_ANY]) Then
+    Begin
+      FTarget := S;
+      R := FilterType(D, FM_ASSIGN);
+      If R^.Kind = TK_NEVER Then R := D;
+      NarPush(Sy, Prop, R);
+    End
+    Else NarPush(Sy, Prop, D);
     Exit;
   End;
   D := TypeOfSym(Sy);
@@ -26618,8 +26864,8 @@ Begin
   T := TAny;
   Case N^.Kind Of
     N_IDENT : T := CheckIdent(N);
-    N_NUM : T := LitNum(N^.Num);
-    N_STR : T := LitStr(N^.SIdx);
+    N_NUM : Begin T := LitNum(N^.Num); T^.Fresh := True; End;
+    N_STR : Begin T := LitStr(N^.SIdx); T^.Fresh := True; End;
     N_TPL :
       Begin
         P := N^.List;
@@ -26669,7 +26915,7 @@ Begin
         Case N^.Op Of
           P_NOT : T := TBoolean;
           P_MINUS :
-            If A^.Kind = TK_LITNUM Then T := LitNum(-A^.Num)
+            If A^.Kind = TK_LITNUM Then Begin T := LitNum(-A^.Num); T^.Fresh := A^.Fresh; End
             Else If A^.Kind = TK_BIGINT Then T := TBigint
             Else T := TNumber;
           P_PLUS, P_TILDE : T := TNumber;
@@ -26827,7 +27073,7 @@ Begin
   SetParamTypes(F, S);
   If F^.Flags And NF_EXPRBODY <> 0 Then
   Begin
-    R := Widen(CheckExpr(F^.B, Nil));
+    R := CheckExpr(F^.B, Nil);
     RetTypes := TCons(R, RetTypes);
   End
   Else
@@ -26842,7 +27088,7 @@ Begin
   Begin
     R := MakeUnion(RetTypes);
     { tsc n'elargit que les types unitaires (un seul litteral) }
-    If R^.Kind In [TK_LITNUM, TK_LITSTR, TK_LITBOOL, TK_ENUMLIT] Then R := Widen(R);
+    If R^.Kind In [TK_LITNUM, TK_LITSTR, TK_LITBOOL, TK_ENUMLIT] Then R := WidenLit(R);
     If (R^.Kind In [TK_UNDEF]) Then R := TVoid;
   End;
   If F^.Flags And NF_ASYNC <> 0 Then
@@ -27247,8 +27493,8 @@ Begin
       If TA <> Nil Then Sy^.VTy := TA
       Else If S <> Nil Then
       Begin
-        If N^.Op = VK_CONST Then R := S Else R := Widen(S);
-        If (R^.Kind In [TK_NULL, TK_UNDEF]) And Not TO_.StrictNullChecks Then R := TAny;
+        If N^.Op = VK_CONST Then R := S Else R := WidenLit(S);
+        If (R^.Kind In [TK_NULL, TK_UNDEF]) And (Not TO_.StrictNullChecks Or (N^.Op <> VK_CONST)) Then R := TAny;
         If (S^.Kind = TK_ARRAY) And (S^.Elem^.Kind = TK_NEVER) Then R := ArrayOf(TAny);
         If (R^.Kind = TK_FUNC) Or (R^.Kind = TK_OBJ) Then ;
         Sy^.VTy := R;
@@ -27411,11 +27657,86 @@ Begin
     D := D^.Next;
   End;
   NarTop := Saved;
+  { demande 384 : les variables affectees dans les clauses perdent leur
+    retrecissement (type declare) apres le switch }
+  D := N^.List;
+  While D <> Nil Do Begin InvalidateAssigned(D); D := D^.Next; End;
   If (Lab = Nil) And (L = Nil) And (Rest = Nil) And IsProp Then ;
+End;
+
+{ demande 384 : jonction apres un if : les references affectees dans une
+  branche (x = ..., x.p = ..., this.p = ...) prennent l'union de leurs
+  types a la fin des deux branches (if (f.look === null) f.look = 'a';
+  return f.look; -> string), comme le graphe de flot de tsc }
+Const
+  MAXJOIN = 8;
+
+Type
+  TJoin = Record
+    N : LongInt;
+    Ref : Array[1..MAXJOIN] Of PNode;
+    TB, TC : Array[1..MAXJOIN] Of PTy;
+  End;
+
+Procedure JoinCollect(N : PNode; Var J : TJoin);
+Var L : PNode; Sy, Sy2 : PSym; Prop, Prop2, I : LongInt; Dup : Boolean;
+Begin
+  If N = Nil Then Exit;
+  If (N^.Kind = N_FUNC) Or (N^.Kind = N_CLASS) Then Exit;
+  If ((N^.Kind = N_ASSIGN) Or (N^.Kind = N_UPDATE)) And RefKey(N^.A, Sy, Prop) Then
+  Begin
+    Dup := False;
+    For I := 1 To J.N Do
+      If RefKey(J.Ref[I], Sy2, Prop2) And (Sy2 = Sy) And (Prop2 = Prop) Then Dup := True;
+    If Not Dup And (J.N < MAXJOIN) Then
+    Begin
+      Inc(J.N);
+      J.Ref[J.N] := N^.A;
+    End;
+  End;
+  If N^.Kind = N_IDENT Then Exit;
+  JoinCollect(N^.A, J);
+  JoinCollect(N^.B, J);
+  JoinCollect(N^.C, J);
+  JoinCollect(N^.D, J);
+  L := N^.List;
+  While L <> Nil Do Begin JoinCollect(L, J); L := L^.Next; End;
+End;
+
+{ types courants (retrecis) des references de J }
+Procedure JoinTypes(Var J : TJoin; InB : Boolean);
+Var I : LongInt; T : PTy;
+Begin
+  For I := 1 To J.N Do
+  Begin
+    Inc(Quiet);
+    T := CheckExpr(J.Ref[I], Nil);
+    Dec(Quiet);
+    If InB Then J.TB[I] := T Else J.TC[I] := T;
+  End;
+End;
+
+Procedure JoinApply(Var J : TJoin; BExits, CExits : Boolean);
+Var I, Prop : LongInt; T, D : PTy; Sy : PSym;
+Begin
+  If BExits And CExits Then Exit;
+  For I := 1 To J.N Do
+  Begin
+    If BExits Then T := J.TC[I]
+    Else If CExits Then T := J.TB[I]
+    Else If J.TB[I] = J.TC[I] Then T := J.TB[I]
+    Else T := Union2(J.TB[I], J.TC[I]);
+    If (T = Nil) Or Not RefKey(J.Ref[I], Sy, Prop) Then Continue;
+    D := NarBase(Sy, Prop);
+    { l'union redonne le type declare : on le garde (son nom d'alias) }
+    If (D <> Nil) And (T <> D) And Assignable(D, T, 0) And Assignable(T, D, 0) Then T := D;
+    NarPush(Sy, Prop, T);
+  End;
 End;
 
 Procedure CheckStmt(N : PNode);
 Var Saved : LongInt; SavedScope : PTsScope; T, E, R : PTy; Sy : PSym; P : PNode; SavedTP : PTPEnv; L : PTList; BExits, CExits : Boolean;
+    J : TJoin;
 Begin
   If N = Nil Then Exit;
   SavedScope := CkScope;
@@ -27491,20 +27812,37 @@ Begin
       Begin
         Saved := NarTop;
         If N^.Scp <> Nil Then CkScope := PTsScope(N^.Scp);
+        { demande 384 : les affectations faites dans le bloc restent
+          visibles apres lui (bloc t = '%' : t vaut '%' ensuite) }
+        J.N := 0;
+        JoinCollect(N, J);
         CheckStmts(N^.List);
+        If J.N > 0 Then JoinTypes(J, True);
         NarTop := Saved;
+        If (J.N > 0) And Not Exits(N) Then JoinApply(J, False, True);
       End;
     N_IF :
       Begin
         CheckExpr(N^.A, Nil);
         Saved := NarTop;
+        J.N := 0;
+        JoinCollect(N^.B, J);
+        JoinCollect(N^.C, J);
         NarrowCond(N^.A, True);
         CheckStmt(N^.B);
+        If J.N > 0 Then JoinTypes(J, True);
         NarTop := Saved;
         If N^.C <> Nil Then
         Begin
           NarrowCond(N^.A, False);
           CheckStmt(N^.C);
+          If J.N > 0 Then JoinTypes(J, False);
+          NarTop := Saved;
+        End
+        Else If J.N > 0 Then
+        Begin
+          NarrowCond(N^.A, False);
+          JoinTypes(J, False);
           NarTop := Saved;
         End;
         BExits := Exits(N^.B);
@@ -27524,6 +27862,7 @@ Begin
           InvalidateAssigned(N^.B);
           InvalidateAssigned(N^.C);
         End;
+        If J.N > 0 Then JoinApply(J, BExits, CExits);
       End;
     N_WHILE, N_DOWHILE :
       Begin
@@ -27650,6 +27989,11 @@ Begin
         End;
         If N^.D <> Nil Then CheckStmt(N^.D);
         NarTop := Saved;
+        { demande 384 : les variables affectees dans try, catch ou finally
+          reprennent leur type declare apres l'instruction }
+        InvalidateAssigned(N^.A);
+        InvalidateAssigned(N^.C);
+        InvalidateAssigned(N^.D);
       End;
     N_SWITCH : CheckSwitch(N);
     N_LABELED : CheckStmt(N^.A);
@@ -28395,7 +28739,11 @@ Begin
         Else
         Begin
           T := SymTypeOf(D^.A^.Sym);
-          If N^.Op <> VK_CONST Then T := Widen(T);
+          If N^.Op <> VK_CONST Then T := WidenLit(T);
+          { let x = null en mode strict : any pour le verificateur, null
+            dans le .d.ts (comme tsc) }
+          If (T^.Kind = TK_ANY) And TO_.StrictNullChecks And IsNullLit(D^.B) Then T := TNull
+          Else If (T^.Kind = TK_ANY) And TO_.StrictNullChecks And IsUndefLit(D^.B) Then T := TUndef;
           DTy(T, 0);
         End;
       End;
@@ -28831,7 +29179,7 @@ Begin
       Begin
         DW('export ');
         If N^.Flags And NF_TYPEONLY <> 0 Then DW('type ');
-        DW('{ ');
+        If N^.List = Nil Then DW('{') Else DW('{ ');
         S := N^.List;
         While S <> Nil Do
         Begin
@@ -28841,7 +29189,7 @@ Begin
           S := S^.Next;
           If S <> Nil Then DW(', ');
         End;
-        DW(' }');
+        If N^.List = Nil Then DW('}') Else DW(' }');
         If N^.B <> Nil Then Begin DW(' from '); DW(EQuoteStr(N^.B^.SIdx)); End;
         DW(';'); DNl;
       End;
@@ -28956,6 +29304,13 @@ Begin
     End;
     BufFree(Body);
     If LocalAdded Or (DOut.Len = 0) Then Begin DW('export {};'); DNl; End;
+  End;
+  { ligne #! du source en tete (demande 384) }
+  If ShebangOf(F) <> '' Then
+  Begin
+    BufStr(B, ShebangOf(F));
+    If TO_.NewLine = 1 Then BufB(B, 13);
+    BufB(B, 10);
   End;
   For I := 0 To DOut.Len - 1 Do BufB(B, DOut.P^[I]);
   BufFree(DOut);
@@ -29613,6 +29968,15 @@ Begin
   If (Sy = Nil) Or ((Sy^.Store = NS_LIB) Or ((Sy^.Store = 0) And NxIsLibSym(Sy))) Then
   Begin
     If Sy <> Nil Then Nm := NameOf(Sy^.Name);
+    { demande 384 : objets de la bibliotheque declares pour le JavaScript
+      (BigInt.asUintN, tableaux types, SharedArrayBuffer, Atomics) mais
+      absents de JSLIB : TS9100 au lieu d'une erreur a l'execution }
+    If (N <> Nil) And ((Nm = 'BigInt') Or (Nm = 'ArrayBuffer') Or (Nm = 'SharedArrayBuffer') Or (Nm = 'DataView') Or
+       (Nm = 'Atomics') Or ((Length(Nm) > 5) And (Copy(Nm, Length(Nm) - 4, 5) = 'Array') And
+       ((Nm = 'Int8Array') Or (Nm = 'Uint8Array') Or (Nm = 'Uint8ClampedArray') Or (Nm = 'Int16Array') Or
+        (Nm = 'Uint16Array') Or (Nm = 'Int32Array') Or (Nm = 'Uint32Array') Or (Nm = 'Float32Array') Or
+        (Nm = 'Float64Array') Or (Nm = 'BigInt64Array') Or (Nm = 'BigUint64Array')))) Then
+      NxUnsup(N, Nm);
     If Nm = 'undefined' Then NxReadSym := 'Undef'
     Else If Nm = 'arguments' Then NxReadSym := 'RestArgs(ab, ac, 0)'
     Else NxReadSym := 'Global(' + NxKStr(Nm) + ')';
@@ -33231,7 +33595,9 @@ Begin
         BufFree(All);
         Exit;
       End;
+      ENoShebang := All.Len > 0;
       EmitJs(I);
+      ENoShebang := False;
       For J := 0 To EOut.Len - 1 Do BufB(All, EOut.P^[J]);
     End;
   If TO_.SourceMap Then BufStr(All, '//# sourceMappingURL=' + PathName(P) + '.map');
@@ -33483,7 +33849,7 @@ End;
   JavaScript attendu, E code d'erreur attendu. }
 
 Const
-  TT_COUNT = 141;
+  TT_COUNT = 176;
   TT_LINES : Array[1..TT_COUNT] Of String[97] = (
     '@types effaces',
     'O--target es2020',
@@ -33625,7 +33991,42 @@ Const
     'O',
     'Sfunction f(a: number) {}',
     'Sf();',
-    'ETS2554'
+    'ETS2554',
+    '@demande 384 : lib ES2020 (BigInt, tableaux types, Atomics)',
+    'O--target es2020 --strict',
+    'Sconst c = new Int32Array(new SharedArrayBuffer(4));',
+    'SAtomics.wait(c, 0, 0, 1);',
+    'Sconst w = Number(BigInt.asUintN(16, BigInt(-1)));',
+    'Sconst m = ''ab''.match(/./g) || [];',
+    'Sconst u: string[] = m;',
+    'J"use strict";',
+    'Jconst c = new Int32Array(new SharedArrayBuffer(4));',
+    'JAtomics.wait(c, 0, 0, 1);',
+    'Jconst w = Number(BigInt.asUintN(16, BigInt(-1)));',
+    'Jconst m = ''ab''.match(/./g) || [];',
+    'Jconst u = m;',
+    '@demande 384 : litteraux, never, jonction, surcharges',
+    'O--target es2020 --strict',
+    'Stype T = ''%'' | ''!'';',
+    'Sdeclare const v: T;',
+    'Sdeclare function e(): never;',
+    'Sfunction f(a: T) { return a; }',
+    'Sfunction g(x: { l: string | null }): string { if (x.l === null) x.l = ''a''; return x.l; }',
+    'Sfunction h(s?: string): string { if (!s) e(); return s; }',
+    'Slet t = v;',
+    'Sf(t);',
+    'Sconst a = new Array(4);',
+    'Sconst k = a[0] || (a[0] = new Map());',
+    'J"use strict";',
+    'Jfunction f(a) { return a; }',
+    'Jfunction g(x) { if (x.l === null)',
+    'J    x.l = ''a''; return x.l; }',
+    'Jfunction h(s) { if (!s)',
+    'J    e(); return s; }',
+    'Jlet t = v;',
+    'Jf(t);',
+    'Jconst a = new Array(4);',
+    'Jconst k = a[0] || (a[0] = new Map());'
   );
 
 Var
