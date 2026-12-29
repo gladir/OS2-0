@@ -12096,3 +12096,28 @@ appellent alors la procedure avec la convention Pascal. Les DLL et les
 programmes LX gardent la convention _System. La console du Serveur Web
 se dessine ; le Convertisseur de format video, la Visionneuse video et
 AutraCAD n'ont plus besoin de leur propre contournement.
+
+
+C++ Developer : explorateur et Telecharger un projet (demande 371)
+------------------------------------------------------------------
+
+Le menu Fichier de C++ Developer (CPPDEV.EXE) recoit Ouvrir un
+dossier... et Fermer le dossier : l'arbre du dossier est dans la
+fenetre Explorateur, a gauche (dossiers d'abord, sans .git) ;
+double-clic ou Entree ouvre un fichier ou deplie un dossier, et le
+dossier devient le repertoire de travail. Fichier, Dossiers recents
+garde les 4 derniers dossiers. CPPDEV dossier ouvre le dossier dans
+l'explorateur.
+
+Fichier, Telecharger un projet... (entre deux barres, entre Fermer le
+dossier et Enregistrer) ouvre la boite Telecharger des projets :
+boutons Telecharger, Ajouter..., Modifier..., Supprimer, Fermer et
+Aide. Le projet predefini corail-Purple
+(https://github.com/gladir/corail-Purple, gwbasic.c, un interprete
+GW-BASIC ecrit en C) va dans C:\SOURCE\corail-Purple. Telecharger lance
+GIT.EXE clone (ou pull si le depot est deja la) sans bloquer le
+bureau ; la sortie de git va dans la fenetre Messages, puis le dossier
+s'ouvre dans l'explorateur. La liste est gardee dans CPPDEV.INI.
+Derriere un mandataire : SET HTTPS_PROXY=http://hote:port dans
+CONFIG.SYS. CPPC ne compile pas encore gwbasic.c (en-tetes POSIX
+dirent.h, sys/stat.h, termios.h, unistd.h... absents).
