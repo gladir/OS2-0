@@ -11948,3 +11948,20 @@ memes lignes, sauf les temps. VIVEO.EXE 1679360 -> 1445376 octets.
 Nouveau mode de mesure (sans fenetre, resultats sur COM1, graine 1
 sauf /SEED:n) :
   VIVEO /BENCH         personnages, journee, partie, dessin (2 tours)
+
+
+OBERONC : optimisations des registres d'OS2PC (demande 367)
+-----------------------------------------------------------
+La directive OPTIMIZATION REGVAR,PEEPHOLE d'OS2PC est active dans
+tout OBERONC.PAS et 79 petites routines sont Register (tampons, noms,
+lexeur, table des objets, sortes de types, jetons, emission du code).
+Le lexeur lit le texte par un pointeur local, FindIn lit un index de
+hachage (portee, nom), Grow ne remet a zero que la partie nouvelle,
+StrToDbl divise en base 65536 et la recherche d'un module importe
+n'essaie plus deux fois le meme nom de fichier. Les executables
+produits et les messages sont les memes, octet pour octet.
+
+Mesures dans QEMU (50 exemples de C:\OBERON par cible) : 23,05 s
+avant, 21,50 s avec la directive seule, 15,42 s apres en cible OS/2
+(Windows et DOS de meme). OBERONC.EXE passe de 721 408 a 667 136
+octets (directive seule : 670 208).
