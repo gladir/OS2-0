@@ -12152,3 +12152,24 @@ puis 140 images par seconde) ; agrandissements 17,34 -> 13,02 ->
 par seconde. Memes CRC des images, du son et de la RAM avant et apres
 (5 ROM du banc et 282 ROM d'essai) ; nestest, instructions et MMC3
 toujours reussis. NES.EXE passe de 185 344 a 165 888 octets.
+
+RUBYC : gwbasic.rb de corail-Red (corrige, demande 372)
+-------------------------------------------------------
+
+gwbasic.rb, le clone de GW-BASIC de corail-Red, se compile et marche :
+RUBYC accepte une affectation dans une branche du ternaire
+(a ? b : c += 1) et connait Regexp.union, et sa bibliotheque recoit,
+pour OS/2, Windows et MS-DOS : Dir (pwd, chdir, mkdir, rmdir, children,
+entries, glob, exist?, empty?), File.rename, directory?, writable?,
+binread, binwrite, stat, File::RDWR, CREAT et les autres modes, seek,
+pos, rewind, read(n), getc et readpartial sur un vrai descripteur,
+Array#pack et String#unpack, ENV, system, IO.popen en lecture seulement
+(par un fichier temporaire RBPOPEN.TMP dans TMP ; en ecriture :
+NotImplementedError), IO.select (approche), trap, Gem.win_platform?,
+tty? et, dans les expressions regulieres, (?<=...) et (?<!...). Un
+programme qui ne s'en sert pas est compile exactement comme avant.
+Essai : RUBYC /O:GW.EXE gwbasic.rb, puis GW dans une Fenetre OS/2 :
+programmes BASIC (INPUT, FOR, GOSUB...), SAVE, LOAD, FILES, NAME, KILL,
+MKDIR, CHDIR, RMDIR, OPEN, PRINT #, INPUT #, FIELD, GET et PUT sur le
+disque virtuel D:. FILES affiche 0 octet libre (gwbasic.rb le demande
+a la commande Unix df). En cible MS-DOS, gwbasic.rb est trop gros.
