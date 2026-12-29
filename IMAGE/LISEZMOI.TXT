@@ -12220,3 +12220,17 @@ octets de TLS32.DLL. Limites : un seul fil (une connexion occupe le
 serveur environ une seconde sous QEMU), fichier SQLite recrit en
 entier, pas de rotation des cles, sur le CD en direct les cles et le
 certificat sont recrees a chaque demarrage (C: est en memoire).
+
+Programmes compresses : seuil de 100 Ko
+---------------------------------------
+Nouveau : MKZEXE compresse maintenant les programmes .EXE de plus de
+100 Ko (MKZEXE /SEUIL:102400 /SAUF:SQLCMD.EXE dans KERNEL\BUILD.sh et
+KERNEL\BUILD.BAT ; c'est aussi le seuil par defaut de MKZEXE) au lieu
+de 300000 octets. 274 programmes sont compresses au lieu de 148
+(161155092 -> 43013302 octets) : OS2CD.ISO passe de 91797504 a
+76767232 octets et OS2INST.ISO de 94435328 a 79405056 (15,0 Mo de moins
+chacun). Les DLL, le noyau, OS2LDR, OS2BOOT, les programmes MS-DOS et
+SQLCMD.EXE restent tels quels.
+Corrige : les desassembleurs DISNT et DISEXE lisent le programme
+d'origine d'un .EXE compresse (KrnTaskCtl 130 et 131) ; avant, ils
+desassemblaient le flux compresse au-dela des 4096 premiers octets.
