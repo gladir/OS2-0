@@ -81,7 +81,7 @@ W=/chemin/de/travail bash KERNEL/BUILD.sh
   `APPS/` et `DLL/` ont **chacun une ligne explicite** dans `BUILD.sh` **et**
   dans `BUILD.BAT` (les deux scripts sont tenus en parallèle).
 - Avant MAKEISO, `TOOLS/MKZEXE.PAS` compresse les `.EXE` de plus de
-  300000 octets de `$W/cd` (sauf `SQLCMD.EXE`, option `/SAUF:`) (format **OS2Z**, décompressé par le noyau au
+  100 Ko (102400 octets) de `$W/cd` (sauf `SQLCMD.EXE`, option `/SAUF:`) (format **OS2Z**, décompressé par le noyau au
   chargement, partie 13f) ; jamais les DLL, le noyau, OS2LDR ni OS2BOOT.
   Pour comparer ou essayer un tel programme hors d'OS2-Zero :
   `mkzexe /D fichier` le remet dans son état d'origine.
@@ -278,7 +278,7 @@ serveurs Web, SSH et Bureau à distance ont leurs propres schémas de protocole
 - Programmes compressés (OS2Z) : `LoadProgram` les décompresse
   (`ExeUnpack`) ; un programme qui lit l'en-tête d'un EXE au-delà des
   4096 premiers octets doit passer par `KrnTaskCtl 130` (voir
-  `IsPmProgram` dans PMSHELL, EXPLORER et NC).
+  `IsPmProgram` dans PMSHELL, EXPLORER et NC, `LoadFile` de DISNT).
 - Réseau : TCPIP32.DLL, pilotes **scrutés** (sans IRQ) par une seule entrée
   `NETREQUEST`.
 - Quand un de ces faits change dans le code, corriger le schéma concerné dans

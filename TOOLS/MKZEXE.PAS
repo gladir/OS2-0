@@ -11,8 +11,8 @@ Program MKZEXE;
 { Syntaxe :
     MKZEXE [/SEUIL:n] [/SAUF:NOM.EXE[,NOM.EXE...]] [/D] [/Q] dossier|fichier ...
 
-  - Sans /D : chaque programme .EXE de plus de n octets (300000 par
-    defaut ; 755000 auparavant) est remplace par sa version compressee (format OS2Z). Les
+  - Sans /D : chaque programme .EXE de plus de n octets (102400 par
+    defaut, soit 100 Ko ; 755000, puis 300000 auparavant) est remplace par sa version compressee (format OS2Z). Les
     DLL et les autres fichiers ne sont jamais touches, ni un .EXE deja
     compresse, ni un .EXE que le format ne peut pas decrire (en-tete MZ
     sans en-tete PE ou LX, zone reservee 1Ch-3Bh de l'en-tete MZ non
@@ -1428,12 +1428,12 @@ Var
  I, NArg : LongInt;
  S : String;
 Begin
- Seuil := 300000; Decomp := False; Quiet := False; Sauf := ',';
+ Seuil := 102400; Decomp := False; Quiet := False; Sauf := ',';
  NDone := 0; NSkip := 0; NErr := 0; TotBefore := 0; TotAfter := 0;
  NArg := 0;
  For I := 1 To ParamCount Do Begin
   S := UpperCase(ParamStr(I));
-  If Copy(S, 1, 7) = '/SEUIL:' Then Seuil := StrToIntDef(Copy(S, 8, 20), 300000)
+  If Copy(S, 1, 7) = '/SEUIL:' Then Seuil := StrToIntDef(Copy(S, 8, 20), 102400)
   Else If Copy(S, 1, 6) = '/SAUF:' Then Sauf := Sauf + Copy(S, 7, 200) + ','
   Else If S = '/D' Then Decomp := True
   Else If S = '/Q' Then Quiet := True
@@ -1441,7 +1441,7 @@ Begin
  End;
  If NArg = 0 Then Begin
   WriteLn('MKZEXE [/SEUIL:n] [/SAUF:NOM.EXE[,NOM.EXE...]] [/D] [/Q] dossier|fichier ...');
-  WriteLn('  compresse les programmes .EXE de plus de n octets (300000 par defaut)');
+  WriteLn('  compresse les programmes .EXE de plus de n octets (102400 par defaut)');
   WriteLn('  sauf ceux de /SAUF: (laisses tels quels)');
   WriteLn('  au format OS2Z, decompresse par le noyau d''OS2-Zero au chargement ;');
   WriteLn('  /D : remet les programmes compresses dans leur etat d''origine');

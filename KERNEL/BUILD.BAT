@@ -16,8 +16,8 @@ IF ERRORLEVEL 1 GOTO ERREUR
 REM IPFC : compilateur IPF -> .INF (documents en ligne lus par VIEW)
 fpc -FE..\BUILD ..\TOOLS\IPFC.PAS
 IF ERRORLEVEL 1 GOTO ERREUR
-REM MKZEXE : compresse les programmes .EXE de plus de 300000 octets du CD-ROM
-REM (755000 avant la demande 64), sauf SQLCMD.EXE
+REM MKZEXE : compresse les programmes .EXE de plus de 100 Ko (102400 octets) du
+REM CD-ROM (755000 avant la demande 64, puis 300000), sauf SQLCMD.EXE
 REM (format OS2Z, decompresse par le noyau au chargement ; jamais les DLL)
 fpc -FE..\BUILD ..\TOOLS\MKZEXE.PAS
 IF ERRORLEVEL 1 GOTO ERREUR
@@ -1159,14 +1159,15 @@ COPY ..\IMAGE\NOTATOR\*.SON ..\BUILD\CD > NUL
 COPY ..\IMAGE\NOTATOR\*.MID ..\BUILD\CD > NUL
 COPY ..\IMAGE\NOTATOR\NOTATOR.TXT ..\BUILD\CD > NUL
 COPY ..\IMAGE\SYSTEM\CONFIG.SYS ..\BUILD\CD\CONFIG.SYS > NUL
-REM Programmes compresses : les .EXE de plus de 300000 octets (PYTHON3, ANYMP4,
+REM Programmes compresses : les .EXE de plus de 100 Ko (PYTHON3, ANYMP4,
 REM VIDPLAY, OS2PC, TRANSLAT...) au format OS2Z (deflate) ; le noyau les
 REM decompresse au chargement (partie 13f de OS2KRNL.PAS). Le noyau, OS2LDR,
 REM OS2BOOT, les DLL et les petits programmes restent tels quels
 REM Seuil abaisse de 755000 a 300000 octets (demande 64) ; SQLCMD.EXE reste
 REM tel quel (/SAUF:SQLCMD.EXE), a la demande de l'auteur
-ECHO == Programmes compresses (MKZEXE, .EXE de plus de 300000 octets, sauf SQLCMD.EXE)
-..\BUILD\MKZEXE /Q /SEUIL:300000 /SAUF:SQLCMD.EXE ..\BUILD\CD
+REM Seuil abaisse de 300000 octets a 100 Ko (102400 octets)
+ECHO == Programmes compresses (MKZEXE, .EXE de plus de 100 Ko, sauf SQLCMD.EXE)
+..\BUILD\MKZEXE /Q /SEUIL:102400 /SAUF:SQLCMD.EXE ..\BUILD\CD
 IF ERRORLEVEL 1 GOTO ERREUR
 ECHO == CD-ROM amorcable
 ..\BUILD\MAKEISO ..\IMAGE\OS2CD.ISO /BOOT:..\BUILD\CD\OS2BOOT /LABEL:OS2_0 ..\BUILD\CD\*.*
