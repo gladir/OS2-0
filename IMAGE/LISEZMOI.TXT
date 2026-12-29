@@ -11930,3 +11930,21 @@ Html.XxxFor limitees a un chemin de proprietes, secret
 d'antifalsification non cryptographique et temoin TempData non
 chiffre. Phase 3 : le Serveur Web en mandataire inverse ; phase 4 :
 HTTPS, persistance (app.db) et authentification reelle.
+
+Viveo : optimisations des registres d'OS2PC (demande 362)
+---------------------------------------------------------
+VIVEO.PAS est compile avec l'optimiseur d'OS2PC ($OPTIMIZATION
+REGVAR,PEEPHOLE), sauf les essais et le banc d'essai, et Register sur
+65 petites routines appelees sans arret. Algorithmes refaits sans
+changer le resultat : champ de distance des personnages en fiches et
+sans appels, racine carree sans boucle, voisines permises de chaque
+case gardees en octets pour les chemins (A* et Dijkstra), tas sans
+echanges, copies et remplissages par mots de 4 octets. Dans QEMU (mode
+deterministe, VIVEO /BENCH) : rendu des personnages 141,6 -> 58,8 s,
+une journee de simulation 16,5 -> 3,5 s, 600 tops de partie
+27,0 -> 11,4 s, dessin 2,2 -> 1,4 s, total 187,3 -> 75,0 s (-60 %).
+Memes empreintes avant et apres ; /TEST, /TEST2B et /TEST3 donnent les
+memes lignes, sauf les temps. VIVEO.EXE 1679360 -> 1445376 octets.
+Nouveau mode de mesure (sans fenetre, resultats sur COM1, graine 1
+sauf /SEED:n) :
+  VIVEO /BENCH         personnages, journee, partie, dessin (2 tours)
