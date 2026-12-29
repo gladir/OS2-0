@@ -11854,3 +11854,11 @@ Ctrl+F5) sur un projet du SDK Web lance le programme dans le
 repertoire du projet et ouvre le Navigateur Web sur son adresse
 (launchBrowser de launchSettings.json). Exemple : CRM-DarkSlateBlue
 ecoute sur http://localhost:5269.
+
+CMD : alias PYTHON (demande 364)
+--------------------------------
+CMD.EXE definit un sixieme alias au demarrage : PYTHON=PYTHON3.
+python ouvre l'invite de Python 3, python fichier.py parametres
+execute un programme ; CD PYTHON va toujours dans C:\PYTHON (seul le
+premier mot d'une commande est remplace par un alias). L'alias se
+redefinit ou se supprime (UNALIAS PYTHON) ; ALIAS /? le cite.

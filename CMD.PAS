@@ -35,7 +35,8 @@ Uses Crt,DOS;
                CONFIG.SYS, jusqu'au redemarrage ; KrnTaskCtl 92/93)
    LH          abreviation de LOADHIGH
    ALIAS       alias de commande, comme 4DOS (demande 233 ; EXCEL=EXCELSIO
-               predefini ; demande 354 : PHP=WEBSRV /PSP) ; voir
+               predefini ; demande 354 : PHP=WEBSRV /PSP ; demande 364 :
+               PYTHON=PYTHON3) ; voir
                AliasExpand et RunSeg
    UNALIAS     supprimer des alias
    HISTORY     historique des commandes (fleches haut et bas), comme 4DOS
@@ -3752,6 +3753,10 @@ Begin
  { demande 354 : PHP fichier.php parametres = WEBSRV /PSP fichier.php
    parametres (le PHP du Serveur Web en ligne de commande) }
  AliasSet('PHP','WEBSRV /PSP');
+ { demande 364 : PYTHON = PYTHON3 (l'interpreteur Python 3 d'OS2-Zero
+   s'appelle PYTHON3.EXE ; il n'y a pas de PYTHON.EXE, seulement le
+   repertoire d'exemples C:\PYTHON, que CD PYTHON atteint toujours) }
+ AliasSet('PYTHON','PYTHON3');
  AliasSet('..','CD ..');
  AliasSet('...','CD ..\..');
  F:=GetEnv('ALIASFILE');
@@ -3909,7 +3914,7 @@ Begin
   WriteLn;
   WriteLn('ALIAS nom affiche la valeur ; ALIAS nom= ou UNALIAS nom supprime l''alias ;');
   WriteLn('*nom ex'#130'cute la commande nom sans alias. Alias pr'#130'd'#130'finis : EXCEL=EXCELSIO,');
-  WriteLn('WORD=WORDIUM, PHP=WEBSRV /PSP, ..=CD .., ...=CD ..\.. ;');
+  WriteLn('WORD=WORDIUM, PHP=WEBSRV /PSP, PYTHON=PYTHON3, ..=CD .., ...=CD ..\.. ;');
   WriteLn('fichier lu au d'#130'marrage : %ALIASFILE%,');
   WriteLn('sinon C:\ALIAS.LST (ALIAS > C:\ALIAS.LST garde les alias de la session).');
   WriteLn('Alias de touches : ALIAS @F5=texte ins'#138're le texte '#133' l''invite, ALIAS @@F5=commande');

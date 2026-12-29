@@ -1560,17 +1560,22 @@ Règles du remplacement (relevées dans <code>AliasExpand</code> et <code>RunSeg
 	<li>Le nom d'un alias ne contient ni espace ni <code>= &lt; &gt; | " / &amp; % ^ `</code>, ne commence pas par <code>*</code> et a 40 caractères au plus ; 128 alias au plus.</li>
 </ul>
 
-<b>Alias prédéfinis.</b> Au démarrage, CMD.EXE définit cinq alias ; aucun ne cache une commande existante, et on peut les redéfinir ou les supprimer :
+<b>Alias prédéfinis.</b> Au démarrage, CMD.EXE définit six alias ; aucun ne cache une commande existante, et on peut les redéfinir ou les supprimer :
 <table>
 	<tr><th>Alias</th><th>Valeur</th></tr>
 	<tr><td><code>EXCEL</code></td><td><code>EXCELSIO</code> : lance le tableur Excelsior (demandé)</td></tr>
 	<tr><td><code>WORD</code></td><td><code>WORDIUM</code> : lance le traitement de texte WorDium</td></tr>
 	<tr><td><code>PHP</code></td><td><code>WEBSRV /PSP</code> : exécute un programme PHP en ligne de commande (demande 354)</td></tr>
+	<tr><td><code>PYTHON</code></td><td><code>PYTHON3</code> : lance l'interpréteur Python 3 (demande 364)</td></tr>
 	<tr><td><code>..</code></td><td><code>CD ..</code> : remonte d'un répertoire</td></tr>
 	<tr><td><code>...</code></td><td><code>CD ..\..</code> : remonte de deux répertoires</td></tr>
 </table>
 
 <b>Nouveau (demande 354) : alias PHP.</b> <code>PHP fichier.php paramètres</code> remplace <code>WEBSRV /PSP fichier.php paramètres</code> : le programme PHP est exécuté par le PHP du Serveur Web, en ligne de commande, comme avec l'interpréteur <code>php</code> d'autres systèmes (<code>$argv</code>, <code>STDIN</code>, code de sortie de <code>exit(n)</code> dans ERRORLEVEL : voir le [PHP du Serveur Web](Serveurs)). Les paramètres et les redirections suivent : <code>PHP C:\PHP\BONJOUR.PHP</code>, <code>PHP CAT.PHP -n &lt; A.TXT</code>. Comme les autres alias prédéfinis, il ne cache aucune commande (il n'y a pas de PHP.EXE) et se redéfinit ou se supprime (<code>UNALIAS PHP</code>) ; <code>ALIAS /?</code> le cite.
+
+<b>Nouveau (demande 364) : alias PYTHON.</b> L'interpréteur Python 3 d'OS2-Zero s'appelle <code>PYTHON3.EXE</code> ; taper <code>python</code>, par habitude, donnait « commande ou nom de fichier incorrect ». CMD.EXE définit maintenant l'alias <code>PYTHON=PYTHON3</code> : <code>python</code> ouvre l'invite interactive, <code>python fichier.py paramètres</code> exécute un programme, et les options passent telles quelles (<code>python -c "..."</code>). Comme pour tout alias, seul le premier mot de la commande est remplacé : <code>CD PYTHON</code> va toujours dans le répertoire d'exemples <code>C:\PYTHON</code>. L'alias se redéfinit ou se supprime (<code>UNALIAS PYTHON</code>), <code>*PYTHON</code> l'évite, et <code>ALIAS /?</code> le cite. Essai (QEMU, Fenêtre OS/2 et console COM1) : <code>ALIAS PYTHON</code> affiche <code>PYTHON3</code> ; <code>python C:\PYTHON\BONJOUR.PY</code>, <code>python -c "..."</code> et <code>python</code> (invite <code>&gt;&gt;&gt;</code>) marchent ; <code>CD PYTHON</code> donne <code>[C:\PYTHON]</code>.
+
+<img width="640" height="480" alt="OS2-Zero : python tapé dans une Fenêtre OS/2 lance PYTHON3 (alias prédéfini PYTHON=PYTHON3)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_ALIAS_PYTHON.png" />
 
 <b>Fichier d'alias.</b> Ensuite, CMD.EXE lit le fichier nommé par la variable <code>ALIASFILE</code>, sinon <code>C:\ALIAS.LST</code> s'il existe (même format que <code>ALIAS /R</code>). <code>ALIAS &gt; C:\ALIAS.LST</code> garde donc les alias de la session pour les suivantes. Les alias valent pour l'interpréteur courant : un CMD.EXE lancé depuis celui-ci (<code>CMD /C</code>, une autre fenêtre) repart des alias prédéfinis et du fichier ; les alias tapés dans une session ne passent pas aux autres sans ce fichier.
 
