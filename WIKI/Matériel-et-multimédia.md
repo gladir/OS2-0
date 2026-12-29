@@ -318,3 +318,29 @@ L'objet <b>Essai OpenGL</b> du dossier <b>Multimédia</b> (GLTEST.EXE, l'exemple
 <img width="640" height="480" alt="OS/2-0 : Essai OpenGL (cube texturé et éclairé, pyramide, sol dans le brouillard, carré translucide)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OPENGL_GLTEST.png" />
 
 <b>Corrigé (OPENGL.DLL, 15 et 16 bits par pixel).</b> Dans <code>RtPut</code> (écriture d'un pixel dans la cible de rendu), une parenthèse mal placée (<code>... Or)</code> puis <code>((C Shr 3) And $1F);</code> à la ligne suivante) faisait que le dernier <code>Or</code> n'avait pas d'opérande : OS2PC l'acceptait sans message et le combinait avec une valeur quelconque, et la composante bleue était perdue. Les couleurs étaient donc fausses dans les modes 5:6:5 et 5:5:5 ; les modes 8, 24 et 32 bits n'étaient pas touchés. Le défaut a été trouvé quand OS2PC a commencé à refuser un opérande manquant (voir [Construction](Construction)).
+
+<b>Nouveau (demande 376, OpenGL) : optimisations de registres d'OS2PC.</b> OPENGL.DLL est compilée avec <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> et 73 de ses routines reçoivent leurs paramètres dans les registres (<code>Register</code>) ; les boucles les plus chaudes ont été reprises sans changer un seul calcul : effacement (<code>glClear</code>) par <code>REP STOSD</code>, recopie 32 → 24 bits de <code>pglSwapBuffers</code> en assembleur, <code>glReadPixels</code> par mots de 32 bits, chemin rapide des triangles sans appel par point, nouveau chemin exact pour les surfaces éclairées avec spéculaire et pour les deux unités de texture (au lieu d'un appel à <code>D3DPixel</code> par point, une dizaine d'appels chacun), attributs inutiles non interpolés, arrondi <code>DRound</code> sans ses bornes pour les petits nombres. Le dessin est <b>identique au point près</b> : les CRC-32 des images sont les mêmes avant et après (voir le tableau). OPENGL.DLL passe de 243 712 à 224 256 octets. Détails techniques : <a href="Construction#os2pc--optimiseur-optimization-regvar-et-directive-register-nouveau">Construction</a>.
+
+<b>Nouveau : banc d'essai <code>GLTEST /BENCH</code>.</b> Lancé de l'invite de commandes, GLTEST ouvre sa fenêtre, dessine 11 scènes qui passent par toutes les parties d'OPENGL.DLL, deux fois, puis se ferme sans attendre. Pour chaque scène, il écrit dans le journal (COM1) une ligne <code>GLBENCH nom : T ms, crc XXXXXXXX</code> : T est le temps de dessin (<code>DosQuerySysInfo</code>, en millisecondes) et le CRC-32 est celui de l'image lue par <code>glReadPixels</code> ; puis le total de chaque tour et l'erreur GL. <code>GLTEST /BENCHV</code> écrit en plus le CRC de chacune des 40 images de la première scène. Mesures dans QEMU (<code>-icount shift=1</code> : temps de l'invité, le même d'un essai à l'autre ; zone client de 384 × 288), tour 1 (le tour 2 donne les mêmes temps à 1 % près et les mêmes CRC) :
+
+<table>
+<tr><th>Scène (<code>GLBENCH</code>)</th><th>Contenu</th><th>Avant</th><th>Directive seule</th><th>Après</th></tr>
+<tr><td>scene</td><td>Scène de GLTEST (40 images : cube, pyramide, sol, carré translucide ; éclairage avec spéculaire, brouillard)</td><td>6 910 ms</td><td>4 030 ms</td><td>2 210 ms</td></tr>
+<tr><td>recopie</td><td>40 <code>pglSwapBuffers</code></td><td>1 790 ms</td><td>1 400 ms</td><td>840 ms</td></tr>
+<tr><td>effacement</td><td>100 <code>glClear</code> (couleur et Z)</td><td>1 740 ms</td><td>1 380 ms</td><td>60 ms</td></tr>
+<tr><td>gouraud</td><td>400 triangles de Gouraud × 5 images</td><td>990 ms</td><td>630 ms</td><td>360 ms</td></tr>
+<tr><td>textures</td><td>20 carrés texturés, 4 modes de texture, 5 formats</td><td>820 ms</td><td>540 ms</td><td>360 ms</td></tr>
+<tr><td>eclairage</td><td>Grille 16 × 16 éclairée par 3 lumières (directionnelle, ponctuelle, projecteur), spéculaire</td><td>1 100 ms</td><td>730 ms</td><td>390 ms</td></tr>
+<tr><td>melange</td><td>4 fonctions de mélange, test alpha, brouillard EXP2</td><td>1 850 ms</td><td>1 040 ms</td><td>740 ms</td></tr>
+<tr><td>lignes</td><td>Lignes, lignes brisées, points, <code>glPolygonMode</code></td><td>1 660 ms</td><td>1 320 ms</td><td>850 ms</td></tr>
+<tr><td>multitexture</td><td>Deux unités de texture</td><td>790 ms</td><td>550 ms</td><td>280 ms</td></tr>
+<tr><td>pixels</td><td>20 <code>glDrawPixels</code> et 10 <code>glReadPixels</code></td><td>930 ms</td><td>590 ms</td><td>320 ms</td></tr>
+<tr><td>tableaux</td><td><code>glInterleavedArrays</code>, <code>glDrawElements</code>, <code>glScissor</code>, <code>glDrawArrays</code></td><td>1 480 ms</td><td>1 000 ms</td><td>650 ms</td></tr>
+<tr><td><b>total</b></td><td>11 scènes (tour complet, avec la préparation : 28 470 → 19 640 → 11 490 ms)</td><td><b>20 060 ms</b></td><td><b>13 210 ms</b></td><td><b>7 060 ms</b></td></tr>
+</table>
+
+CRC-32 (les mêmes avant, avec la directive seule et après, dans les deux tours) : scene 515EED32, recopie 00000000 (la recopie ne lit pas l'image), effacement 441C5824, gouraud 145084DA, textures 18B15759, eclairage B0B010F0, melange 9B8859EC, lignes 727DC900, multitexture D5DBEB52, pixels 0536B003, tableaux 667EEA3C ; erreur GL 0. En usage normal (QEMU sans <code>-icount</code>, 40 secondes après le lancement de GLTEST), l'essai en était à l'image 100 avant et à l'image 400 après. Captures (vraies captures d'OS2-Zero dans QEMU, à des instants différents de l'animation) : avant, puis après.
+
+<img width="640" height="480" alt="OS2-Zero : Essai OpenGL avec l'ancienne OPENGL.DLL (avant la demande 376)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OPENGL_AVANT376.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Essai OpenGL avec la nouvelle OPENGL.DLL (optimisations de registres d'OS2PC, demande 376)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OPENGL_APRES376.png" />
