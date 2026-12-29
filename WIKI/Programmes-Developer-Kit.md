@@ -53,6 +53,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [C++ Developer (APPS/CPPDEV.PAS)](#c-developer-appscppdevpas)
   - [Nouveau (demande 371) : explorateur de dossier](#nouveau-demande-371--explorateur-de-dossier)
   - [Nouveau (demande 371) : Fichier, Télécharger un projet](#nouveau-demande-371--fichier-télécharger-un-projet)
+  - [Corrigé (demande 375) : accents de git dans la fenêtre Messages](#corrigé-demande-375--accents-de-git-dans-la-fenêtre-messages)
 - [RUSTC, compilateur Rust (RUSTC.PAS)](#rustc-compilateur-rust-rustcpas)
 - [Rust Developer (APPS/RUSTDEV.PAS)](#rust-developer-appsrustdevpas)
 - [TSC, compilateur TypeScript (TSC.PAS)](#tsc-compilateur-typescript-tscpas)
@@ -64,6 +65,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Ruby Developer (APPS/RUBYDEV.PAS) (nouveau, demande 267)](#ruby-developer-appsrubydevpas-nouveau-demande-267)
   - [Nouveau (demande 370) : explorateur de dossier](#nouveau-demande-370--explorateur-de-dossier)
   - [Nouveau (demande 370) : Fichier, Télécharger un projet](#nouveau-demande-370--fichier-télécharger-un-projet)
+  - [Corrigé (demande 375) : accents de git et github.com sans mandataire](#corrigé-demande-375--accents-de-git-et-githubcom-sans-mandataire)
 - [Vitrine Studio (APPS/DEVENV.PAS)](#vitrine-studio-appsdevenvpas)
   - [Télécharger un projet (nouveau, demande 319)](#télécharger-un-projet-nouveau-demande-319)
   - [Nouveau (demande 322) : coloration HTML, ASP.NET, CSS et JavaScript](#nouveau-demande-322--coloration-html-aspnet-css-et-javascript)
@@ -2577,7 +2579,7 @@ Essais dans QEMU avec CPPC : FORMES.CPP compilé (F9) et exécuté (Ctrl+F9) en 
 	<li><b>Télécharger</b> (ou double-clic, ou Entrée) lance <code>GIT.EXE --stderr-to-stdout -c color.ui=false clone adresse dossier</code> en arrière-plan. C++ Developer cherche GIT.EXE à côté de CPPDEV.EXE, puis dans <code>C:\</code>, puis dans le PATH, et crée <code>C:\SOURCE</code> au besoin.
 	<ul>
 		<li>Le bureau reste disponible : une minuterie vérifie toutes les 250 ms si git a fini, et la barre d'état compte les secondes.</li>
-		<li>La sortie de git, messages d'erreur compris, est écrite dans <code>CPPGIT.TXT</code> et recopiée à la fin dans la fenêtre <b>Messages</b> ; les lignes <code>fatal:</code> et <code>error:</code> y sont en rouge. Les accents des messages en français de Zero Git (en ISO 8859-1) et ceux du texte UTF-8 sont convertis en page 850.</li>
+		<li>La sortie de git, messages d'erreur compris, est écrite dans <code>CPPGIT.TXT</code> et recopiée à la fin dans la fenêtre <b>Messages</b> ; les lignes <code>fatal:</code> et <code>error:</code> y sont en rouge. Les accents des messages en français de Zero Git (en ISO 8859-1) et ceux du texte UTF-8 sont convertis en page 850 (depuis la demande 375, Zero Git écrit en page 850 et seul l'UTF-8 est converti : voir plus bas).</li>
 		<li>Réussite (code 0 et un dépôt <code>.git</code> dans le dossier) : une ligne verte avec la durée, puis le dossier s'ouvre dans l'<b>Explorateur</b> et s'ajoute aux Dossiers récents.</li>
 		<li>Échec : une boîte cite le message de git et rappelle de vérifier l'adresse, le réseau et le mandataire (<code>SET HTTPS_PROXY=http://hôte:port</code> dans CONFIG.SYS).</li>
 	</ul></li>
@@ -2623,6 +2625,12 @@ Sur le CD en direct, carte e1000, avec <code>SET HTTPS_PROXY=http://10.0.2.2:por
 	<li>Ouvrir un dossier... (remonter à C:\SOURCE, choisir CORAIL-PURPLE, Choisir), double-clic, flèche et Entrée, menu contextuel (Maj+F10) dans l'arbre ;</li>
 	<li>Fermer le dossier par le menu et par la case de fermeture ; Dossiers récents ; <code>CPPDEV C:\SOURCE\corail-Purple</code>.</li>
 </ul>
+
+### Corrigé (demande 375) : accents de git dans la fenêtre Messages
+
+<b>Corrigé (demande 375).</b> Les messages en français de Zero Git avaient leurs accents en ISO 8859-1 ; C++ Developer les convertissait en page 850 par une fonction <code>GitTo850</code>, qui lisait comme de l'ISO 8859-1 tout octet de C0h à FFh qui ne commençait pas une suite UTF-8. GIT.EXE écrit maintenant ses messages en page 850 (voir [Zero Git](Commandes#corrigé-demande-375--githubcom-sans-mandataire-et-accents-en-page-850)) : <code>GitTo850</code> est retirée et la sortie de git passe par <code>Utf8To850</code>, qui convertit l'UTF-8 du contenu du dépôt et laisse les octets de la page 850 tels quels. L'essai « sortie de git : accents ISO 8859-1 et UTF-8 » devient « sortie de git : accents en page 850 et UTF-8 ». Le téléchargement depuis github.com n'a plus besoin du mandataire (TLS32.DLL répond au HelloRetryRequest du serveur).
+
+<b>Essais (QEMU, CD en direct, sans mandataire).</b> <code>CPPDEV /TEST</code> : 100 essais, 100 réussis. Télécharger un projet ajouté dans CPPDEV.INI vers un serveur d'essai qui refuse la connexion TLS : la boîte d'échec et la fenêtre Messages montrent « connexion sécurisée impossible à 10.0.2.2 » avec leurs accents.
 
 ## RUSTC, compilateur Rust (RUSTC.PAS)
 
@@ -2966,6 +2974,16 @@ Sur le disque dur HPFS de MIGTOOLS, carte e1000, par le mandataire de la machine
 </ul>
 
 
+### Corrigé (demande 375) : accents de git et github.com sans mandataire
+
+<b>Corrigé (demande 375).</b> Les messages en français de Zero Git étaient en ISO 8859-1 : Ruby Developer, qui ne convertit que l'UTF-8 de la sortie de git, les montrait de travers dans la fenêtre Messages et dans la boîte d'échec (« connexion sÚcurisÚe impossible Ó ... »). GIT.EXE les écrit maintenant en page 850 (voir [Zero Git](Commandes#corrigé-demande-375--githubcom-sans-mandataire-et-accents-en-page-850)) : Ruby Developer n'a pas changé. Le téléchargement depuis github.com fonctionne aussi sans mandataire : TLS32.DLL répond au HelloRetryRequest du serveur. Python Developer, Node.js Developer, PHP Developer, Zero Code et Zero Lazygit lisent la sortie de git de la même façon (l'UTF-8 converti, les autres octets gardés) et profitent de la même correction sans changement de leur code (d'après leur source ; pas essayés dans QEMU pour cette demande). C++ Developer et Vitrine Studio avaient chacun un contournement, retiré (voir [C++ Developer](#corrigé-demande-375--accents-de-git-dans-la-fenêtre-messages) et [Vitrine Studio](#télécharger-un-projet-nouveau-demande-319)).
+
+<img width="640" height="480" alt="OS2-Zero : Ruby Developer, corail-Purple téléchargé depuis github.com sans mandataire" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GIT_HRR_EDI.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Ruby Developer, échec d'un téléchargement avec le message de git et ses accents en page 850" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GIT_ACCENTS.png" />
+
+<i>Essais (QEMU, CD en direct, carte e1000, sans <code>HTTPS_PROXY</code>, deux projets écrits dans RUBYDEV.INI) : Télécharger corail-Purple (github.com) réussit et ouvre le dossier dans l'Explorateur ; Télécharger « essai » (<code>https://10.0.2.2:4465/essai</code>, un <code>openssl s_server -groups P-521</code> de la machine hôte) échoue et la boîte cite « connexion sécurisée impossible à 10.0.2.2 (TLS : Le serveur refuse la connexion TLS (alerte handshake_failure).) », accents compris, comme la fenêtre Messages.</i>
+
 ## Vitrine Studio (APPS/DEVENV.PAS)
 
 Le dossier <b>Developer Kit</b> contient <b>Vitrine Studio</b> (DEVENV.EXE, source [APPS/DEVENV.PAS](https://github.com/gladir/OS2-0/blob/main/APPS/DEVENV.PAS), un seul fichier ; icône d'une fenêtre à deux volets et d'une plaque violette marquée « &lt; &gt; »), un environnement de développement intégré dans l'esprit de Visual Studio 2022, écrit pour OS2-Zero avec les menus et l'apparence d'OS/2 Warp. Il lit les vraies solutions et les vrais projets de Visual Studio, et génère avec les compilateurs d'OS2-Zero : [Zero C#](#zero-c-cscpas-et-zero-c-developer-appscsdevpas) (CSC.EXE) pour le C# et [CPPC](#cppc-compilateur-c-cppcpas) pour le C++.
@@ -3019,7 +3037,7 @@ La colonne <b>Commencer</b> de la fenêtre de démarrage a un cinquième bouton,
 <li><b>Supprimer</b> retire le projet de la liste après confirmation, <b>sans effacer</b> les fichiers déjà téléchargés (la confirmation le dit). <b>Prédéfinis</b> remet boso et CRM-DarkSlateBlue s'ils ont été retirés. <b>Aide</b> (ou F1) explique la boîte.</li>
 <li><b>Enregistrement</b> : la liste est dans <code>DEVENV.INI</code> (<code>DlInit=1</code>, puis <code>Dl1=nom|adresse|branche|dossier|taille</code>...) ; un projet prédéfini supprimé ne revient pas au lancement suivant.</li>
 <li><b>Unité</b> : un dossier sans unité (<code>\SOURCE\boso</code>) va sur l'unité système, C: sur un disque dur. Sur le CD en direct, C: est le CD (son disque virtuel superposé ne garde que 128 fichiers) : le dossier va sur D:, la première partition d'un disque dur, sinon le petit disque virtuel HPFS de 4 Mo (<code>/RAMDISK:4096</code>), trop petit pour ces projets : Vitrine Studio le dit avant de commencer (« Espace insuffisant sur D: ... Télécharger quand même ? »). HPFS et FAT32 (noms longs VFAT) acceptent les noms longs comme <code>CRM-DarkSlateBlue</code> ; le disque virtuel D: est en HPFS.</li>
-<li><b>Échecs</b> : la sortie d'erreur de git est gardée pour expliquer un échec : pas de réseau (connexion, TLS, proxy), dépôt ou branche introuvable, espace insuffisant ou unité en lecture seule, avec la ligne <code>fatal:</code> de git. Les messages de Zero Git en ISO 8859-1 s'affichent maintenant avec leurs accents dans la Sortie.</li>
+<li><b>Échecs</b> : la sortie d'erreur de git est gardée pour expliquer un échec : pas de réseau (connexion, TLS, proxy), dépôt ou branche introuvable, espace insuffisant ou unité en lecture seule, avec la ligne <code>fatal:</code> de git. Les messages de Zero Git en ISO 8859-1 s'affichent maintenant avec leurs accents dans la Sortie (depuis la demande 375, Zero Git les écrit en page 850 : voir plus bas).</li>
 </ul>
 
 Essais dans QEMU (CD en direct avec un disque dur HPFS de 300 Mo en D:) : <code>DEVENV /TEST</code> réussit ses 189 essais (15 nouveaux sur la liste, les dossiers, la commande git et les vérifications) ; bouton de la fenêtre de démarrage et article du menu Fichier ; Ajouter (nom tiré de l'adresse, refus d'un nom déjà présent), Modifier (branche master) ; téléchargement réel d'un clone de boso servi par <code>git daemon</code> sur l'hôte (<code>git://10.0.2.2/boso</code>) : 5,6 Mo écrits en 5 à 10 secondes, barre d'état « Téléchargement : 1247 Ko, 4 s », dossier ouvert dans l'Explorateur de solutions (branche master) ; second téléchargement : <code>git pull</code> en avance rapide d'une validation ajoutée sur l'hôte ; Échap pendant un téléchargement (« Téléchargement annulé ») ; dépôt inexistant (« Dépôt ou branche introuvable, ou accès refusé », avec la ligne <code>fatal:</code> de git) ; Supprimer (Non, puis Oui), Prédéfinis, liste relue après avoir fermé et rouvert Vitrine Studio (<code>DEVENV.INI</code> vérifié). Sans disque dur, l'avertissement d'espace sur D: (3,9 Mo libres) s'affiche. Non essayé : le téléchargement depuis GitHub lui-même, que le réseau de l'environnement d'essai ne laisse pas passer : le mandataire TLS de l'hôte répond à TLS32 par une demande d'un autre groupe que X25519 (« Le serveur TLS demande un autre groupe que X25519 (HelloRetryRequest) », rapporté comme « Pas de réseau... ») ; CRM-DarkSlateBlue (122 Mo) n'a donc pas été téléchargé dans OS2-Zero, et la barre de progression en pour cent (taille estimée connue, projets prédéfinis seulement) n'a pas été vue.
@@ -3045,6 +3063,8 @@ Essais dans QEMU (CD en direct avec un disque dur HPFS de 300 Mo en D:) : <code>
 		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VITRINE_TELECHARGER_ESPACE.png" width="400" alt="CD en direct sans disque dur : espace insuffisant sur D:"><br><i>CD en direct sans disque dur : espace insuffisant sur D:</i></td>
 	</tr>
 </table>
+
+<b>Corrigé (demande 375).</b> Les messages de Zero Git sont maintenant en page 850 (voir [Zero Git](Commandes#corrigé-demande-375--githubcom-sans-mandataire-et-accents-en-page-850)) : la conversion <code>Lat1To850</code>, qui changeait de l'ISO 8859-1 vers la page 850 les lignes de la sortie de git sans UTF-8, est retirée (elle aurait remplacé par « ? » les accents de la page 850) ; seul l'UTF-8 du contenu du dépôt est encore converti, dans la Sortie (Git) comme dans l'explication d'un échec. Essai dans QEMU (CD en direct, disque FAT en D:) : <code>DEVENV /TEST</code> donne 340 essais et les 4 mêmes échecs qu'avant la correction, avec l'exécutable d'avant comme avec le nouveau (casse des noms de solutions sur le C: du CD et « Main dans Program.cs », sans rapport avec git), et 263 essais sans échec pour la partie sans éditeur ; la Sortie de git n'a pas été regardée dans Vitrine Studio.
 
 ### Nouveau (demande 322) : coloration HTML, ASP.NET, CSS et JavaScript
 
