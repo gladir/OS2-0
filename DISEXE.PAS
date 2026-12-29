@@ -90,6 +90,13 @@ Program DISEXE;
 {$A-}
 {$R-,S-,I-}
 
+{$IFDEF OS2PC}
+{ Programmes compresses d'OS2-Zero (format OS2Z de MKZEXE) : le noyau lit
+  le programme d'origine (KrnTaskCtl 131 : compresse ? ; 130 : lire a une
+  position donnee ; 132 : rendre la copie decompressee) }
+Function KTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
+{$ENDIF}
+
 { Aucune unite : tout est dans ce fichier (OS2PC et Free Pascal). }
 
 { ============================================================
@@ -307,6 +314,11 @@ Var
 
   { Image en memoire }
   ImageBuffer    : PByteArray;  { tampon de l'image en memoire }
+  {$IFDEF OS2PC}
+  ZComp          : Boolean;     { programme compresse (OS2Z) }
+  ZName          : Array[0..259] Of Byte;
+  ZBlk           : Array[0..3] Of LongInt;
+  {$ENDIF}
   ImageSize      : LongInt;
   EntryCS        : Word;        { CS du point d'entree }
   EntryIP        : Word;        { IP du point d'entree }
@@ -4184,6 +4196,16 @@ Begin
   Close(InFile);
   Exit;
  End;
+ {$IFDEF OS2PC}
+ { Programme compresse par MKZEXE (signature OS2Z en 1Ch) ? }
+ FillChar(ZName, SizeOf(ZName), 0);
+ For BytesRead := 1 To Length(InputFileName) Do
+  If BytesRead < 260 Then ZName[BytesRead - 1] := Ord(InputFileName[BytesRead]);
+ FillChar(ZBlk, SizeOf(ZBlk), 0);
+ ZComp := KTaskCtl(131, LongInt(@ZName[0]), LongInt(@ZBlk[0]), 0) = 1;
+ If ZComp And OptVerbose Then
+  WriteLn('Programme compresse (OS2Z) : sections lues dans le programme d''origine.');
+ {$ENDIF}
  If (MZHeader.Signature <> MZ_SIGNATURE) And
     (MZHeader.Signature <> ZM_SIGNATURE) Then Begin
   WriteLn('Erreur : signature MZ invalide ($', HexWord(MZHeader.Signature), ').');
@@ -4346,6 +4368,20 @@ Begin
  { Charger les entetes PE (SizeOfHeaders octets) au debut du tampon }
  LoadSize := PEOptHeader.SizeOfHeaders;
  If LoadSize > ImageSize Then LoadSize := ImageSize;
+ {$IFDEF OS2PC}
+ { Programme compresse (OS2Z) : les en-tetes d'origine (la zone 1Ch-3Bh
+   du fichier porte le descripteur OS2Z) }
+ If ZComp Then Begin
+  ZBlk[0] := 0; ZBlk[1] := LongInt(@ImageBuffer^[0]); ZBlk[2] := LoadSize;
+  If KTaskCtl(130, LongInt(@ZName[0]), LongInt(@ZBlk[0]), 0) <> LoadSize Then Begin
+   WriteLn('Erreur : lecture des entetes PE echouee (programme compresse).');
+   FreeMem(ImageBuffer, ImageSize);
+   ImageBuffer := Nil;
+   Exit;
+  End;
+  LoadSize := 0;
+ End;
+ {$ENDIF}
  Seek(InFile, 0);
  If IOResult <> 0 Then Begin
   FreeMem(ImageBuffer, ImageSize);
@@ -4379,6 +4415,20 @@ Begin
    If LoadSize <= 0 Then Continue;
    { Positionner dans le fichier }
    FileOfs := Sections[I].PointerToRawData;
+   {$IFDEF OS2PC}
+   { Programme compresse (OS2Z) : seuls les en-tetes sont en clair, la
+     section est lue dans le programme d'origine par le noyau }
+   If ZComp Then Begin
+    ZBlk[0] := FileOfs; ZBlk[1] := LongInt(@ImageBuffer^[Sections[I].VirtualAddress]); ZBlk[2] := LoadSize;
+    If KTaskCtl(130, LongInt(@ZName[0]), LongInt(@ZBlk[0]), 0) <> LoadSize Then Begin
+     WriteLn('Erreur : lecture section ', GetSectionName(Sections[I]), ' incomplete (programme compresse).');
+     FreeMem(ImageBuffer, ImageSize);
+     ImageBuffer := Nil;
+     Exit;
+    End;
+    Continue;
+   End;
+   {$ENDIF}
    Seek(InFile, FileOfs);
    If IOResult <> 0 Then Begin
     WriteLn('Erreur : positionnement section ', GetSectionName(Sections[I]), ' echoue.');
