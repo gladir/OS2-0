@@ -127,6 +127,18 @@
     NES /TEST rom.nes [journal]    test de blargg (resultat en $6000 et
                                    texte en $6004) ; avec un journal :
                                    nestest compare au journal
+    NES /BENCH [rom.nes ou masque] [images] [agrandissements]
+                                   mesure sur COM1, sans fenetre (demande
+                                   374) : pour chaque ROM (C:\NES\*.NES
+                                   par defaut), temps de N images (1200
+                                   par defaut, manette simulee de /TEST,
+                                   son produit), puis la meme suite avec
+                                   le CRC de toutes les images, de tout le
+                                   son et de la RAM, et le temps de
+                                   l'agrandissement de la derniere image
+                                   (200 fois par defaut ; 24 bits x1,5,
+                                   16 couleurs x1,5, 24 bits x2 avec les
+                                   lignes de balayage) et son CRC
 
   Image
   -----
@@ -139,7 +151,18 @@
   8 bits et la palette de la NES sur un ecran de 256 couleurs, et sur un
   ecran de 16 couleurs un tramage ordonne (Bayer 4 x 4) de deux des 16
   couleurs du VGA, choisies une fois pour chacune des 64 couleurs. Une
-  rangee identique a la precedente est recopiee par Move.
+  rangee identique a la precedente est recopiee (CopyL : REP MOVSD).
+
+  Optimisations (demande 374)
+  ---------------------------
+  Le programme est compile avec la directive OPTIMIZATION REGVAR,PEEPHOLE
+  d'OS2PC (Free Pascal ne la voit pas) et ses petites routines chaudes
+  sont Register (memoire, modes d'adressage, operations du 6502, PPU,
+  APU, rangees de l'image) ; le fond est dessine quatre points a la fois
+  par tables (BgTab, BgCol) directement dans FrameBuf, les sprites de
+  chaque ligne viennent de listes refaites quand l'OAM change, et le
+  tramage en 16 couleurs lit une table (DitTab) : memes images et meme
+  son qu'avant (NES /BENCH), environ quatre fois plus vite.
 
   Cadence
   -------
@@ -203,6 +226,11 @@
 Program Nes;
 
 {$R-,S-,I-}
+{$IFDEF OS2PC}
+{ optimiseur d'OS2PC (demande 374) : variables dans ESI, EDI, EBX et
+  optimisations a lucarne ; Free Pascal ne voit pas la directive }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 {$IFNDEF OS2PC}
 {$MODE TP}
 {$Q-}
@@ -216,6 +244,8 @@ Type
   TBytes = Array[0..$3FFFFFF] Of Byte;
   PBytes = ^TBytes;
   TOpProc = Procedure;
+  PByte = ^Byte;
+  PLong = ^LongInt;
 
 Const
   { palette de la NES (2C02) : 64 couleurs RVB }
@@ -278,6 +308,7 @@ Var
   NmiPend : Boolean;
   IrqLine : LongInt;                  { 1 trame APU, 2 DMC, 4 mapper }
   CpuJam : Boolean;                   { instruction KIL rencontree }
+  CpuTil : LongInt;                   { fin du CpuRun en cours (KIL : -MaxLongInt) }
   JamPC : LongInt;
   OpTab : Array[0..255] Of TOpProc;
 
@@ -311,6 +342,17 @@ Var
   LineBg : Array[0..279] Of Byte;
   LineSp : Array[0..263] Of Byte;     { couleur des sprites (bit 6 : derriere ; bit 7 : sprite 0) }
   Inter : Array[0..255] Of LongInt;   { bits d'un octet espaces de deux }
+  RevTab : Array[0..255] Of Byte;     { bits d'un octet inverses }
+  BgTab : Array[0..1023] Of LongInt;  { quatre points du fond (palette, quartets des deux plans) }
+  SpMin, SpMax : LongInt;             { points de la ligne ou un sprite a pu etre dessine }
+  LineCol : Array[0..279] Of Byte;    { couleurs du fond de la ligne }
+  BgCol : Array[0..1023] Of LongInt;  { BgTab en couleurs de PalRam }
+  PalSnap : Array[0..15] Of Byte;     { couleurs du fond utilisees pour BgCol }
+  SprCnt : Array[0..239] Of Byte;     { sprites de chaque ligne }
+  SprIdx : Array[0..15359] Of Byte;   { leurs numeros (ligne * 64 + rang) }
+  SprListH : LongInt;                 { hauteur des sprites des listes }
+  OamDirty : Boolean;                 { Oam change depuis les listes }
+  SprPal : LongInt;                   { couleur du sprite dessine par SprPix }
 
   { --- manettes --- }
   PadState : Array[0..1] Of LongInt;
@@ -365,14 +407,14 @@ Var
 { Memoire de la console                                                 }
 { ==================================================================== }
 
-Procedure PpuWrite(R, V : LongInt); Forward;
-Function PpuRead(R : LongInt) : LongInt; Forward;
-Procedure IoWrite(A, V : LongInt); Forward;
-Function IoRead(A : LongInt) : LongInt; Forward;
-Procedure MapWrite(A, V : LongInt); Forward;
-Procedure ApuRun(Til : LongInt); Forward;
+Procedure PpuWrite(R, V : LongInt); Register; Forward;
+Function PpuRead(R : LongInt) : LongInt; Register; Forward;
+Procedure IoWrite(A, V : LongInt); Register; Forward;
+Function IoRead(A : LongInt) : LongInt; Register; Forward;
+Procedure MapWrite(A, V : LongInt); Register; Forward;
+Procedure ApuRun(Til : LongInt); Register; Forward;
 
-Function Rd(A : LongInt) : LongInt;
+Function Rd(A : LongInt) : LongInt; Register;
 Begin
   If A >= $8000 Then Rd := Prg^[PrgMap[(A Shr 13) And 3] + (A And $1FFF)]
   Else If A < $2000 Then Rd := Ram[A And $7FF]
@@ -385,7 +427,7 @@ Begin
   Else Rd := A Shr 8;
 End;
 
-Procedure Wr(A, V : LongInt);
+Procedure Wr(A, V : LongInt); Register;
 Begin
   If A < $2000 Then Ram[A And $7FF] := V
   Else If A < $4000 Then PpuWrite(A And 7, V)
@@ -426,7 +468,7 @@ Begin
   GetP := P;
 End;
 
-Procedure SetP(P : LongInt);
+Procedure SetP(P : LongInt); Register;
 Begin
   FC := P And 1;
   If (P And 2) <> 0 Then FZ := 0 Else FZ := 1;
@@ -436,7 +478,7 @@ Begin
   FN := P And $80;
 End;
 
-Procedure Push(V : LongInt);
+Procedure Push(V : LongInt); Register;
 Begin
   Ram[$100 + RS] := V;
   RS := (RS - 1) And $FF;
@@ -448,7 +490,7 @@ Begin
   Pull := Ram[$100 + RS];
 End;
 
-Procedure DoInt(Vec, BFlag : LongInt);
+Procedure DoInt(Vec, BFlag : LongInt); Register;
 Var L : LongInt;
 Begin
   Push(RPC Shr 8);
@@ -484,21 +526,23 @@ Begin
 End;
 
 { abs,X et abs,Y : P = True ajoute le cycle du changement de page }
-Function AdAbX(P : Boolean) : LongInt;
+Function AdAbX(P : LongInt) : LongInt; Register;
 Var B, A : LongInt;
 Begin
   B := AdAbs;
   A := (B + RX) And $FFFF;
-  If P And (((A Xor B) And $FF00) <> 0) Then Inc(Cyc);
+  If P <> 0 Then
+    If ((A Xor B) And $FF00) <> 0 Then Inc(Cyc);
   AdAbX := A;
 End;
 
-Function AdAbY(P : Boolean) : LongInt;
+Function AdAbY(P : LongInt) : LongInt; Register;
 Var B, A : LongInt;
 Begin
   B := AdAbs;
   A := (B + RY) And $FFFF;
-  If P And (((A Xor B) And $FF00) <> 0) Then Inc(Cyc);
+  If P <> 0 Then
+    If ((A Xor B) And $FF00) <> 0 Then Inc(Cyc);
   AdAbY := A;
 End;
 
@@ -509,18 +553,19 @@ Begin
   AdIzX := Ram[Z] Or (Ram[(Z + 1) And $FF] Shl 8);
 End;
 
-Function AdIzY(P : Boolean) : LongInt;
+Function AdIzY(P : LongInt) : LongInt; Register;
 Var Z, B, A : LongInt;
 Begin
   Z := Fetch;
   B := Ram[Z] Or (Ram[(Z + 1) And $FF] Shl 8);
   A := (B + RY) And $FFFF;
-  If P And (((A Xor B) And $FF00) <> 0) Then Inc(Cyc);
+  If P <> 0 Then
+    If ((A Xor B) And $FF00) <> 0 Then Inc(Cyc);
   AdIzY := A;
 End;
 
 { --- operations --- }
-Procedure DoADC(M : LongInt);
+Procedure DoADC(M : LongInt); Register;
 Var S : LongInt;
 Begin
   S := RA + M + FC;
@@ -530,12 +575,12 @@ Begin
   FN := RA; FZ := RA;
 End;
 
-Procedure DoSBC(M : LongInt);
+Procedure DoSBC(M : LongInt); Register;
 Begin
   DoADC(M Xor $FF);
 End;
 
-Procedure DoCmp(R, M : LongInt);
+Procedure DoCmp(R, M : LongInt); Register;
 Var T : LongInt;
 Begin
   T := R - M;
@@ -543,42 +588,42 @@ Begin
   FN := T And $FF; FZ := FN;
 End;
 
-Procedure DoORA(M : LongInt);
+Procedure DoORA(M : LongInt); Register;
 Begin
   RA := RA Or M; FN := RA; FZ := RA;
 End;
 
-Procedure DoAND(M : LongInt);
+Procedure DoAND(M : LongInt); Register;
 Begin
   RA := RA And M; FN := RA; FZ := RA;
 End;
 
-Procedure DoEOR(M : LongInt);
+Procedure DoEOR(M : LongInt); Register;
 Begin
   RA := RA Xor M; FN := RA; FZ := RA;
 End;
 
-Procedure DoLDA(M : LongInt);
+Procedure DoLDA(M : LongInt); Register;
 Begin
   RA := M; FN := M; FZ := M;
 End;
 
-Procedure DoLDX(M : LongInt);
+Procedure DoLDX(M : LongInt); Register;
 Begin
   RX := M; FN := M; FZ := M;
 End;
 
-Procedure DoLDY(M : LongInt);
+Procedure DoLDY(M : LongInt); Register;
 Begin
   RY := M; FN := M; FZ := M;
 End;
 
-Procedure DoBIT(M : LongInt);
+Procedure DoBIT(M : LongInt); Register;
 Begin
   FN := M; FV := M And $40; FZ := RA And M;
 End;
 
-Function DoASL(M : LongInt) : LongInt;
+Function DoASL(M : LongInt) : LongInt; Register;
 Begin
   FC := (M Shr 7) And 1;
   M := (M Shl 1) And $FF;
@@ -586,7 +631,7 @@ Begin
   DoASL := M;
 End;
 
-Function DoLSR(M : LongInt) : LongInt;
+Function DoLSR(M : LongInt) : LongInt; Register;
 Begin
   FC := M And 1;
   M := M Shr 1;
@@ -594,7 +639,7 @@ Begin
   DoLSR := M;
 End;
 
-Function DoROL(M : LongInt) : LongInt;
+Function DoROL(M : LongInt) : LongInt; Register;
 Var C : LongInt;
 Begin
   C := FC;
@@ -604,7 +649,7 @@ Begin
   DoROL := M;
 End;
 
-Function DoROR(M : LongInt) : LongInt;
+Function DoROR(M : LongInt) : LongInt; Register;
 Var C : LongInt;
 Begin
   C := FC;
@@ -614,38 +659,42 @@ Begin
   DoROR := M;
 End;
 
-Function DoINC(M : LongInt) : LongInt;
+Function DoINC(M : LongInt) : LongInt; Register;
 Begin
   M := (M + 1) And $FF;
   FN := M; FZ := M;
   DoINC := M;
 End;
 
-Function DoDEC(M : LongInt) : LongInt;
+Function DoDEC(M : LongInt) : LongInt; Register;
 Begin
   M := (M - 1) And $FF;
   FN := M; FZ := M;
   DoDEC := M;
 End;
 
-Procedure Branch(Cond : Boolean);
+{ branchement pris (BrYes) ou non (BrNo : l'octet du deplacement est lu) }
+Procedure BrYes;
 Var D, T : LongInt;
 Begin
   D := Fetch;
-  If Cond Then
-  Begin
-    If D >= 128 Then D := D - 256;
-    T := (RPC + D) And $FFFF;
-    Inc(Cyc);
-    If ((T Xor RPC) And $FF00) <> 0 Then Inc(Cyc);
-    RPC := T;
-  End;
+  If D >= 128 Then D := D - 256;
+  T := (RPC + D) And $FFFF;
+  Inc(Cyc);
+  If ((T Xor RPC) And $FF00) <> 0 Then Inc(Cyc);
+  RPC := T;
+End;
+
+Procedure BrNo;
+Var D : LongInt;
+Begin
+  D := Fetch;
 End;
 
 { lecture-modification-ecriture en memoire : F = 0 ASL, 1 LSR, 2 ROL,
   3 ROR, 4 INC, 5 DEC, puis les combinaisons non documentees 6 SLO,
   7 SRE, 8 RLA, 9 RRA, 10 DCP, 11 ISB }
-Procedure Rmw(A, F : LongInt);
+Procedure Rmw(A, F : LongInt); Register;
 Var M : LongInt;
 Begin
   If A < $2000 Then M := Ram[A And $7FF] Else M := Rd(A);
@@ -667,14 +716,14 @@ Begin
 End;
 
 { lecture d'un octet en zero page ou ailleurs }
-Function RdZ(A : LongInt) : LongInt;
+Function RdZ(A : LongInt) : LongInt; Register;
 Begin
   RdZ := Ram[A];
 End;
 
 { SHX, SHY, SHA, TAS : ecrit V And (octet fort + 1) ; l'octet fort de
   l'adresse est remplace en cas de changement de page }
-Procedure DoSH(B, Idx, V : LongInt);
+Procedure DoSH(B, Idx, V : LongInt); Register;
 Var A, H : LongInt;
 Begin
   A := (B + Idx) And $FFFF;
@@ -687,12 +736,12 @@ End;
 { --- les 256 instructions --- }
 Procedure O00; Begin RPC := (RPC + 1) And $FFFF; DoInt($FFFE, $10); Dec(Cyc, 7); End;
 Procedure O01; Begin DoORA(Rd(AdIzX)); End;
-Procedure OKil; Begin CpuJam := True; JamPC := (RPC - 1) And $FFFF; RPC := JamPC; End;
+Procedure OKil; Begin CpuJam := True; JamPC := (RPC - 1) And $FFFF; RPC := JamPC; CpuTil := -MaxLongInt; End;
 Procedure O03; Begin Rmw(AdIzX, 6); End;
 Procedure ONopZ; Begin RPC := (RPC + 1) And $FFFF; End;
-Procedure O05; Begin DoORA(Ram[AdZp]); End;
-Procedure O06; Begin Rmw(AdZp, 0); End;
-Procedure O07; Begin Rmw(AdZp, 6); End;
+Procedure O05; Begin DoORA(Ram[Fetch]); End;
+Procedure O06; Begin Rmw(Fetch, 0); End;
+Procedure O07; Begin Rmw(Fetch, 6); End;
 Procedure O08; Begin Push(GetP Or $10); End;
 Procedure O09; Begin DoORA(Fetch); End;
 Procedure O0A; Begin RA := DoASL(RA); End;
@@ -701,21 +750,21 @@ Procedure ONopA; Begin RPC := (RPC + 2) And $FFFF; End;
 Procedure O0D; Begin DoORA(Rd(AdAbs)); End;
 Procedure O0E; Begin Rmw(AdAbs, 0); End;
 Procedure O0F; Begin Rmw(AdAbs, 6); End;
-Procedure O10; Begin Branch((FN And $80) = 0); End;
-Procedure O11; Begin DoORA(Rd(AdIzY(True))); End;
-Procedure O13; Begin Rmw(AdIzY(False), 6); End;
+Procedure O10; Begin If (FN And $80) = 0 Then BrYes Else BrNo; End;
+Procedure O11; Begin DoORA(Rd(AdIzY(1))); End;
+Procedure O13; Begin Rmw(AdIzY(0), 6); End;
 Procedure ONopZX; Begin RPC := (RPC + 1) And $FFFF; End;
 Procedure O15; Begin DoORA(Ram[AdZpX]); End;
 Procedure O16; Begin Rmw(AdZpX, 0); End;
 Procedure O17; Begin Rmw(AdZpX, 6); End;
 Procedure O18; Begin FC := 0; End;
-Procedure O19; Begin DoORA(Rd(AdAbY(True))); End;
+Procedure O19; Begin DoORA(Rd(AdAbY(1))); End;
 Procedure ONop; Begin End;
-Procedure O1B; Begin Rmw(AdAbY(False), 6); End;
-Procedure ONopAX; Var A : LongInt; Begin A := AdAbX(True); End;
-Procedure O1D; Begin DoORA(Rd(AdAbX(True))); End;
-Procedure O1E; Begin Rmw(AdAbX(False), 0); End;
-Procedure O1F; Begin Rmw(AdAbX(False), 6); End;
+Procedure O1B; Begin Rmw(AdAbY(0), 6); End;
+Procedure ONopAX; Var A : LongInt; Begin A := AdAbX(1); End;
+Procedure O1D; Begin DoORA(Rd(AdAbX(1))); End;
+Procedure O1E; Begin Rmw(AdAbX(0), 0); End;
+Procedure O1F; Begin Rmw(AdAbX(0), 6); End;
 Procedure O20;
 Var L, H : LongInt;
 Begin
@@ -727,10 +776,10 @@ Begin
 End;
 Procedure O21; Begin DoAND(Rd(AdIzX)); End;
 Procedure O23; Begin Rmw(AdIzX, 8); End;
-Procedure O24; Begin DoBIT(Ram[AdZp]); End;
-Procedure O25; Begin DoAND(Ram[AdZp]); End;
-Procedure O26; Begin Rmw(AdZp, 2); End;
-Procedure O27; Begin Rmw(AdZp, 8); End;
+Procedure O24; Begin DoBIT(Ram[Fetch]); End;
+Procedure O25; Begin DoAND(Ram[Fetch]); End;
+Procedure O26; Begin Rmw(Fetch, 2); End;
+Procedure O27; Begin Rmw(Fetch, 8); End;
 Procedure O28; Begin SetP(Pull); End;
 Procedure O29; Begin DoAND(Fetch); End;
 Procedure O2A; Begin RA := DoROL(RA); End;
@@ -738,18 +787,18 @@ Procedure O2C; Begin DoBIT(Rd(AdAbs)); End;
 Procedure O2D; Begin DoAND(Rd(AdAbs)); End;
 Procedure O2E; Begin Rmw(AdAbs, 2); End;
 Procedure O2F; Begin Rmw(AdAbs, 8); End;
-Procedure O30; Begin Branch((FN And $80) <> 0); End;
-Procedure O31; Begin DoAND(Rd(AdIzY(True))); End;
-Procedure O33; Begin Rmw(AdIzY(False), 8); End;
+Procedure O30; Begin If (FN And $80) <> 0 Then BrYes Else BrNo; End;
+Procedure O31; Begin DoAND(Rd(AdIzY(1))); End;
+Procedure O33; Begin Rmw(AdIzY(0), 8); End;
 Procedure O35; Begin DoAND(Ram[AdZpX]); End;
 Procedure O36; Begin Rmw(AdZpX, 2); End;
 Procedure O37; Begin Rmw(AdZpX, 8); End;
 Procedure O38; Begin FC := 1; End;
-Procedure O39; Begin DoAND(Rd(AdAbY(True))); End;
-Procedure O3B; Begin Rmw(AdAbY(False), 8); End;
-Procedure O3D; Begin DoAND(Rd(AdAbX(True))); End;
-Procedure O3E; Begin Rmw(AdAbX(False), 2); End;
-Procedure O3F; Begin Rmw(AdAbX(False), 8); End;
+Procedure O39; Begin DoAND(Rd(AdAbY(1))); End;
+Procedure O3B; Begin Rmw(AdAbY(0), 8); End;
+Procedure O3D; Begin DoAND(Rd(AdAbX(1))); End;
+Procedure O3E; Begin Rmw(AdAbX(0), 2); End;
+Procedure O3F; Begin Rmw(AdAbX(0), 8); End;
 Procedure O40;
 Var L : LongInt;
 Begin
@@ -759,9 +808,9 @@ Begin
 End;
 Procedure O41; Begin DoEOR(Rd(AdIzX)); End;
 Procedure O43; Begin Rmw(AdIzX, 7); End;
-Procedure O45; Begin DoEOR(Ram[AdZp]); End;
-Procedure O46; Begin Rmw(AdZp, 1); End;
-Procedure O47; Begin Rmw(AdZp, 7); End;
+Procedure O45; Begin DoEOR(Ram[Fetch]); End;
+Procedure O46; Begin Rmw(Fetch, 1); End;
+Procedure O47; Begin Rmw(Fetch, 7); End;
 Procedure O48; Begin Push(RA); End;
 Procedure O49; Begin DoEOR(Fetch); End;
 Procedure O4A; Begin RA := DoLSR(RA); End;
@@ -770,18 +819,18 @@ Procedure O4C; Begin RPC := AdAbs; End;
 Procedure O4D; Begin DoEOR(Rd(AdAbs)); End;
 Procedure O4E; Begin Rmw(AdAbs, 1); End;
 Procedure O4F; Begin Rmw(AdAbs, 7); End;
-Procedure O50; Begin Branch(FV = 0); End;
-Procedure O51; Begin DoEOR(Rd(AdIzY(True))); End;
-Procedure O53; Begin Rmw(AdIzY(False), 7); End;
+Procedure O50; Begin If FV = 0 Then BrYes Else BrNo; End;
+Procedure O51; Begin DoEOR(Rd(AdIzY(1))); End;
+Procedure O53; Begin Rmw(AdIzY(0), 7); End;
 Procedure O55; Begin DoEOR(Ram[AdZpX]); End;
 Procedure O56; Begin Rmw(AdZpX, 1); End;
 Procedure O57; Begin Rmw(AdZpX, 7); End;
 Procedure O58; Begin FI := 0; End;
-Procedure O59; Begin DoEOR(Rd(AdAbY(True))); End;
-Procedure O5B; Begin Rmw(AdAbY(False), 7); End;
-Procedure O5D; Begin DoEOR(Rd(AdAbX(True))); End;
-Procedure O5E; Begin Rmw(AdAbX(False), 1); End;
-Procedure O5F; Begin Rmw(AdAbX(False), 7); End;
+Procedure O59; Begin DoEOR(Rd(AdAbY(1))); End;
+Procedure O5B; Begin Rmw(AdAbY(0), 7); End;
+Procedure O5D; Begin DoEOR(Rd(AdAbX(1))); End;
+Procedure O5E; Begin Rmw(AdAbX(0), 1); End;
+Procedure O5F; Begin Rmw(AdAbX(0), 7); End;
 Procedure O60;
 Var L : LongInt;
 Begin
@@ -790,9 +839,9 @@ Begin
 End;
 Procedure O61; Begin DoADC(Rd(AdIzX)); End;
 Procedure O63; Begin Rmw(AdIzX, 9); End;
-Procedure O65; Begin DoADC(Ram[AdZp]); End;
-Procedure O66; Begin Rmw(AdZp, 3); End;
-Procedure O67; Begin Rmw(AdZp, 9); End;
+Procedure O65; Begin DoADC(Ram[Fetch]); End;
+Procedure O66; Begin Rmw(Fetch, 3); End;
+Procedure O67; Begin Rmw(Fetch, 9); End;
 Procedure O68; Begin RA := Pull; FN := RA; FZ := RA; End;
 Procedure O69; Begin DoADC(Fetch); End;
 Procedure O6A; Begin RA := DoROR(RA); End;
@@ -816,25 +865,25 @@ End;
 Procedure O6D; Begin DoADC(Rd(AdAbs)); End;
 Procedure O6E; Begin Rmw(AdAbs, 3); End;
 Procedure O6F; Begin Rmw(AdAbs, 9); End;
-Procedure O70; Begin Branch(FV <> 0); End;
-Procedure O71; Begin DoADC(Rd(AdIzY(True))); End;
-Procedure O73; Begin Rmw(AdIzY(False), 9); End;
+Procedure O70; Begin If FV <> 0 Then BrYes Else BrNo; End;
+Procedure O71; Begin DoADC(Rd(AdIzY(1))); End;
+Procedure O73; Begin Rmw(AdIzY(0), 9); End;
 Procedure O75; Begin DoADC(Ram[AdZpX]); End;
 Procedure O76; Begin Rmw(AdZpX, 3); End;
 Procedure O77; Begin Rmw(AdZpX, 9); End;
 Procedure O78; Begin FI := 1; End;
-Procedure O79; Begin DoADC(Rd(AdAbY(True))); End;
-Procedure O7B; Begin Rmw(AdAbY(False), 9); End;
-Procedure O7D; Begin DoADC(Rd(AdAbX(True))); End;
-Procedure O7E; Begin Rmw(AdAbX(False), 3); End;
-Procedure O7F; Begin Rmw(AdAbX(False), 9); End;
+Procedure O79; Begin DoADC(Rd(AdAbY(1))); End;
+Procedure O7B; Begin Rmw(AdAbY(0), 9); End;
+Procedure O7D; Begin DoADC(Rd(AdAbX(1))); End;
+Procedure O7E; Begin Rmw(AdAbX(0), 3); End;
+Procedure O7F; Begin Rmw(AdAbX(0), 9); End;
 Procedure ONopI; Begin RPC := (RPC + 1) And $FFFF; End;
 Procedure O81; Begin Wr(AdIzX, RA); End;
 Procedure O83; Begin Wr(AdIzX, RA And RX); End;
-Procedure O84; Begin Ram[AdZp] := RY; End;
-Procedure O85; Begin Ram[AdZp] := RA; End;
-Procedure O86; Begin Ram[AdZp] := RX; End;
-Procedure O87; Begin Ram[AdZp] := RA And RX; End;
+Procedure O84; Begin Ram[Fetch] := RY; End;
+Procedure O85; Begin Ram[Fetch] := RA; End;
+Procedure O86; Begin Ram[Fetch] := RX; End;
+Procedure O87; Begin Ram[Fetch] := RA And RX; End;
 Procedure O88; Begin RY := (RY - 1) And $FF; FN := RY; FZ := RY; End;
 Procedure O8A; Begin RA := RX; FN := RA; FZ := RA; End;
 Procedure O8B; Begin RA := (RA Or $EE) And RX And Fetch; FN := RA; FZ := RA; End;
@@ -842,8 +891,8 @@ Procedure O8C; Begin Wr(AdAbs, RY); End;
 Procedure O8D; Begin Wr(AdAbs, RA); End;
 Procedure O8E; Begin Wr(AdAbs, RX); End;
 Procedure O8F; Begin Wr(AdAbs, RA And RX); End;
-Procedure O90; Begin Branch(FC = 0); End;
-Procedure O91; Begin Wr(AdIzY(False), RA); End;
+Procedure O90; Begin If FC = 0 Then BrYes Else BrNo; End;
+Procedure O91; Begin Wr(AdIzY(0), RA); End;
 Procedure O93;
 Var Z, B : LongInt;
 Begin
@@ -856,21 +905,21 @@ Procedure O95; Begin Ram[AdZpX] := RA; End;
 Procedure O96; Begin Ram[AdZpY] := RX; End;
 Procedure O97; Begin Ram[AdZpY] := RA And RX; End;
 Procedure O98; Begin RA := RY; FN := RA; FZ := RA; End;
-Procedure O99; Begin Wr(AdAbY(False), RA); End;
+Procedure O99; Begin Wr(AdAbY(0), RA); End;
 Procedure O9A; Begin RS := RX; End;
 Procedure O9B; Begin RS := RA And RX; DoSH(AdAbs, RY, RS); End;
 Procedure O9C; Begin DoSH(AdAbs, RX, RY); End;
-Procedure O9D; Begin Wr(AdAbX(False), RA); End;
+Procedure O9D; Begin Wr(AdAbX(0), RA); End;
 Procedure O9E; Begin DoSH(AdAbs, RY, RX); End;
 Procedure O9F; Begin DoSH(AdAbs, RY, RA And RX); End;
 Procedure OA0; Begin DoLDY(Fetch); End;
 Procedure OA1; Begin DoLDA(Rd(AdIzX)); End;
 Procedure OA2; Begin DoLDX(Fetch); End;
 Procedure OA3; Begin DoLDA(Rd(AdIzX)); RX := RA; End;
-Procedure OA4; Begin DoLDY(Ram[AdZp]); End;
-Procedure OA5; Begin DoLDA(Ram[AdZp]); End;
-Procedure OA6; Begin DoLDX(Ram[AdZp]); End;
-Procedure OA7; Begin DoLDA(Ram[AdZp]); RX := RA; End;
+Procedure OA4; Begin DoLDY(Ram[Fetch]); End;
+Procedure OA5; Begin DoLDA(Ram[Fetch]); End;
+Procedure OA6; Begin DoLDX(Ram[Fetch]); End;
+Procedure OA7; Begin DoLDA(Ram[Fetch]); RX := RA; End;
 Procedure OA8; Begin RY := RA; FN := RA; FZ := RA; End;
 Procedure OA9; Begin DoLDA(Fetch); End;
 Procedure OAA; Begin RX := RA; FN := RA; FZ := RA; End;
@@ -879,28 +928,28 @@ Procedure OAC; Begin DoLDY(Rd(AdAbs)); End;
 Procedure OAD; Begin DoLDA(Rd(AdAbs)); End;
 Procedure OAE; Begin DoLDX(Rd(AdAbs)); End;
 Procedure OAF; Begin DoLDA(Rd(AdAbs)); RX := RA; End;
-Procedure OB0; Begin Branch(FC <> 0); End;
-Procedure OB1; Begin DoLDA(Rd(AdIzY(True))); End;
-Procedure OB3; Begin DoLDA(Rd(AdIzY(True))); RX := RA; End;
+Procedure OB0; Begin If FC <> 0 Then BrYes Else BrNo; End;
+Procedure OB1; Begin DoLDA(Rd(AdIzY(1))); End;
+Procedure OB3; Begin DoLDA(Rd(AdIzY(1))); RX := RA; End;
 Procedure OB4; Begin DoLDY(Ram[AdZpX]); End;
 Procedure OB5; Begin DoLDA(Ram[AdZpX]); End;
 Procedure OB6; Begin DoLDX(Ram[AdZpY]); End;
 Procedure OB7; Begin DoLDA(Ram[AdZpY]); RX := RA; End;
 Procedure OB8; Begin FV := 0; End;
-Procedure OB9; Begin DoLDA(Rd(AdAbY(True))); End;
+Procedure OB9; Begin DoLDA(Rd(AdAbY(1))); End;
 Procedure OBA; Begin RX := RS; FN := RX; FZ := RX; End;
-Procedure OBB; Begin RS := Rd(AdAbY(True)) And RS; RA := RS; RX := RS; FN := RS; FZ := RS; End;
-Procedure OBC; Begin DoLDY(Rd(AdAbX(True))); End;
-Procedure OBD; Begin DoLDA(Rd(AdAbX(True))); End;
-Procedure OBE; Begin DoLDX(Rd(AdAbY(True))); End;
-Procedure OBF; Begin DoLDA(Rd(AdAbY(True))); RX := RA; End;
+Procedure OBB; Begin RS := Rd(AdAbY(1)) And RS; RA := RS; RX := RS; FN := RS; FZ := RS; End;
+Procedure OBC; Begin DoLDY(Rd(AdAbX(1))); End;
+Procedure OBD; Begin DoLDA(Rd(AdAbX(1))); End;
+Procedure OBE; Begin DoLDX(Rd(AdAbY(1))); End;
+Procedure OBF; Begin DoLDA(Rd(AdAbY(1))); RX := RA; End;
 Procedure OC0; Begin DoCmp(RY, Fetch); End;
 Procedure OC1; Begin DoCmp(RA, Rd(AdIzX)); End;
 Procedure OC3; Begin Rmw(AdIzX, 10); End;
-Procedure OC4; Begin DoCmp(RY, Ram[AdZp]); End;
-Procedure OC5; Begin DoCmp(RA, Ram[AdZp]); End;
-Procedure OC6; Begin Rmw(AdZp, 5); End;
-Procedure OC7; Begin Rmw(AdZp, 10); End;
+Procedure OC4; Begin DoCmp(RY, Ram[Fetch]); End;
+Procedure OC5; Begin DoCmp(RA, Ram[Fetch]); End;
+Procedure OC6; Begin Rmw(Fetch, 5); End;
+Procedure OC7; Begin Rmw(Fetch, 10); End;
 Procedure OC8; Begin RY := (RY + 1) And $FF; FN := RY; FZ := RY; End;
 Procedure OC9; Begin DoCmp(RA, Fetch); End;
 Procedure OCA; Begin RX := (RX - 1) And $FF; FN := RX; FZ := RX; End;
@@ -915,43 +964,43 @@ Procedure OCC; Begin DoCmp(RY, Rd(AdAbs)); End;
 Procedure OCD; Begin DoCmp(RA, Rd(AdAbs)); End;
 Procedure OCE; Begin Rmw(AdAbs, 5); End;
 Procedure OCF; Begin Rmw(AdAbs, 10); End;
-Procedure OD0; Begin Branch(FZ <> 0); End;
-Procedure OD1; Begin DoCmp(RA, Rd(AdIzY(True))); End;
-Procedure OD3; Begin Rmw(AdIzY(False), 10); End;
+Procedure OD0; Begin If FZ <> 0 Then BrYes Else BrNo; End;
+Procedure OD1; Begin DoCmp(RA, Rd(AdIzY(1))); End;
+Procedure OD3; Begin Rmw(AdIzY(0), 10); End;
 Procedure OD5; Begin DoCmp(RA, Ram[AdZpX]); End;
 Procedure OD6; Begin Rmw(AdZpX, 5); End;
 Procedure OD7; Begin Rmw(AdZpX, 10); End;
 Procedure OD8; Begin FD := 0; End;
-Procedure OD9; Begin DoCmp(RA, Rd(AdAbY(True))); End;
-Procedure ODB; Begin Rmw(AdAbY(False), 10); End;
-Procedure ODD; Begin DoCmp(RA, Rd(AdAbX(True))); End;
-Procedure ODE; Begin Rmw(AdAbX(False), 5); End;
-Procedure ODF; Begin Rmw(AdAbX(False), 10); End;
+Procedure OD9; Begin DoCmp(RA, Rd(AdAbY(1))); End;
+Procedure ODB; Begin Rmw(AdAbY(0), 10); End;
+Procedure ODD; Begin DoCmp(RA, Rd(AdAbX(1))); End;
+Procedure ODE; Begin Rmw(AdAbX(0), 5); End;
+Procedure ODF; Begin Rmw(AdAbX(0), 10); End;
 Procedure OE0; Begin DoCmp(RX, Fetch); End;
 Procedure OE1; Begin DoSBC(Rd(AdIzX)); End;
 Procedure OE3; Begin Rmw(AdIzX, 11); End;
-Procedure OE4; Begin DoCmp(RX, Ram[AdZp]); End;
-Procedure OE5; Begin DoSBC(Ram[AdZp]); End;
-Procedure OE6; Begin Rmw(AdZp, 4); End;
-Procedure OE7; Begin Rmw(AdZp, 11); End;
+Procedure OE4; Begin DoCmp(RX, Ram[Fetch]); End;
+Procedure OE5; Begin DoSBC(Ram[Fetch]); End;
+Procedure OE6; Begin Rmw(Fetch, 4); End;
+Procedure OE7; Begin Rmw(Fetch, 11); End;
 Procedure OE8; Begin RX := (RX + 1) And $FF; FN := RX; FZ := RX; End;
 Procedure OE9; Begin DoSBC(Fetch); End;
 Procedure OEC; Begin DoCmp(RX, Rd(AdAbs)); End;
 Procedure OED; Begin DoSBC(Rd(AdAbs)); End;
 Procedure OEE; Begin Rmw(AdAbs, 4); End;
 Procedure OEF; Begin Rmw(AdAbs, 11); End;
-Procedure OF0; Begin Branch(FZ = 0); End;
-Procedure OF1; Begin DoSBC(Rd(AdIzY(True))); End;
-Procedure OF3; Begin Rmw(AdIzY(False), 11); End;
+Procedure OF0; Begin If FZ = 0 Then BrYes Else BrNo; End;
+Procedure OF1; Begin DoSBC(Rd(AdIzY(1))); End;
+Procedure OF3; Begin Rmw(AdIzY(0), 11); End;
 Procedure OF5; Begin DoSBC(Ram[AdZpX]); End;
 Procedure OF6; Begin Rmw(AdZpX, 4); End;
 Procedure OF7; Begin Rmw(AdZpX, 11); End;
 Procedure OF8; Begin FD := 1; End;
-Procedure OF9; Begin DoSBC(Rd(AdAbY(True))); End;
-Procedure OFB; Begin Rmw(AdAbY(False), 11); End;
-Procedure OFD; Begin DoSBC(Rd(AdAbX(True))); End;
-Procedure OFE; Begin Rmw(AdAbX(False), 4); End;
-Procedure OFF; Begin Rmw(AdAbX(False), 11); End;
+Procedure OF9; Begin DoSBC(Rd(AdAbY(1))); End;
+Procedure OFB; Begin Rmw(AdAbY(0), 11); End;
+Procedure OFD; Begin DoSBC(Rd(AdAbX(1))); End;
+Procedure OFE; Begin Rmw(AdAbX(0), 4); End;
+Procedure OFF; Begin Rmw(AdAbX(0), 11); End;
 
 Procedure InitOps;
 Var I : LongInt;
@@ -1010,12 +1059,15 @@ Begin
     If (I <> 8) And (I <> 10) And (I <> 12) And (I <> 14) Then OpTab[I * 16 + 2] := OKil;
 End;
 
-{ executer des instructions jusqu'au cycle Til de l'image }
-Procedure CpuRun(Til : LongInt);
-Var Op : LongInt; F : TOpProc;
+{ executer des instructions jusqu'au cycle Til de l'image ; l'octet de
+  l'instruction est lu ici (comme Fetch) ; KIL arrete la boucle par
+  CpuTil }
+Procedure CpuRun(Til : LongInt); Register;
+Var Op, A : LongInt; F : TOpProc;
 Begin
-  While (Cyc < Til) And Not CpuJam Do
-  Begin
+  CpuTil := Til;
+  If (Cyc < Til) And Not CpuJam Then
+  Repeat
     { IRQ de l'APU (compteur de trames, fin d'echantillon DMC) : le son
       est calcule en retard ; on le rattrape souvent quand une IRQ peut
       venir de lui }
@@ -1030,12 +1082,16 @@ Begin
       NmiPend := False;
       DoInt($FFFA, 0);
     End
-    Else If (IrqLine <> 0) And (FI = 0) Then DoInt($FFFE, 0);
-    Op := Fetch;
-    Inc(Cyc, CycTab[Op]);
+    Else If IrqLine <> 0 Then
+      If FI = 0 Then DoInt($FFFE, 0);
+    A := RPC;
+    RPC := (A + 1) And $FFFF;
+    If A >= $8000 Then Op := Prg^[PrgMap[(A Shr 13) And 3] + (A And $1FFF)]
+    Else Op := Rd(A);
+    Cyc := Cyc + CycTab[Op];
     F := OpTab[Op];
     F;
-  End;
+  Until Cyc >= CpuTil;
   If CpuJam And (Cyc < Til) Then Cyc := Til;
 End;
 
@@ -1043,7 +1099,7 @@ End;
 { Cartouche : banques et mappers                                        }
 { ==================================================================== }
 
-Procedure SetPrg8(Slot, Bank : LongInt);
+Procedure SetPrg8(Slot, Bank : LongInt); Register;
 Begin
   If PrgBanks8 <= 0 Then Exit;
   Bank := Bank Mod PrgBanks8;
@@ -1051,19 +1107,19 @@ Begin
   PrgMap[Slot And 3] := Bank * $2000;
 End;
 
-Procedure SetPrg16(Slot, Bank : LongInt);
+Procedure SetPrg16(Slot, Bank : LongInt); Register;
 Begin
   SetPrg8(Slot * 2, Bank * 2);
   SetPrg8(Slot * 2 + 1, Bank * 2 + 1);
 End;
 
-Procedure SetPrg32(Bank : LongInt);
+Procedure SetPrg32(Bank : LongInt); Register;
 Begin
   SetPrg16(0, Bank * 2);
   SetPrg16(1, Bank * 2 + 1);
 End;
 
-Procedure SetChr1(Slot, Bank : LongInt);
+Procedure SetChr1(Slot, Bank : LongInt); Register;
 Begin
   If ChrBanks1 <= 0 Then Exit;
   Bank := Bank Mod ChrBanks1;
@@ -1071,20 +1127,20 @@ Begin
   ChrMap[Slot And 7] := Bank * $400;
 End;
 
-Procedure SetChr4(Slot, Bank : LongInt);
+Procedure SetChr4(Slot, Bank : LongInt); Register;
 Var I : LongInt;
 Begin
   For I := 0 To 3 Do SetChr1(Slot * 4 + I, Bank * 4 + I);
 End;
 
-Procedure SetChr8(Bank : LongInt);
+Procedure SetChr8(Bank : LongInt); Register;
 Var I : LongInt;
 Begin
   For I := 0 To 7 Do SetChr1(I, Bank * 8 + I);
 End;
 
 { 0 horizontal, 1 vertical, 2 ecran A, 3 ecran B, 4 quatre ecrans }
-Procedure SetMirror(M : LongInt);
+Procedure SetMirror(M : LongInt); Register;
 Begin
   Case M Of
     0 : Begin NtMap[0] := 0; NtMap[1] := 0; NtMap[2] := $400; NtMap[3] := $400; End;
@@ -1157,7 +1213,7 @@ End;
 
 { ecriture dans l'espace de la cartouche ($8000-$FFFF ; $6000-$7FFF
   pour le BNROM/NINA) }
-Procedure MapWrite(A, V : LongInt);
+Procedure MapWrite(A, V : LongInt); Register;
 Begin
   Case Mapper Of
     1 :
@@ -1295,19 +1351,19 @@ End;
 { PPU                                                                   }
 { ==================================================================== }
 
-Function ChrRd(A : LongInt) : LongInt;
+Function ChrRd(A : LongInt) : LongInt; Register;
 Begin
   ChrRd := ChrMem^[ChrMap[(A Shr 10) And 7] + (A And $3FF)];
 End;
 
-Function PalIdx(A : LongInt) : LongInt;
+Function PalIdx(A : LongInt) : LongInt; Register;
 Begin
   A := A And $1F;
   If (A And $13) = $10 Then A := A And $0F;
   PalIdx := A;
 End;
 
-Function VramRd(A : LongInt) : LongInt;
+Function VramRd(A : LongInt) : LongInt; Register;
 Begin
   A := A And $3FFF;
   If A < $2000 Then VramRd := ChrMem^[ChrMap[A Shr 10] + (A And $3FF)]
@@ -1315,7 +1371,7 @@ Begin
   Else VramRd := PalRam[PalIdx(A)];
 End;
 
-Procedure VramWr(A, V : LongInt);
+Procedure VramWr(A, V : LongInt); Register;
 Begin
   A := A And $3FFF;
   If A < $2000 Then
@@ -1336,7 +1392,7 @@ Begin
   LastA12 := B;
 End;
 
-Function PpuRead(R : LongInt) : LongInt;
+Function PpuRead(R : LongInt) : LongInt; Register;
 Var V : LongInt;
 Begin
   Case R Of
@@ -1376,7 +1432,7 @@ Begin
   PpuRead := V;
 End;
 
-Procedure PpuWrite(R, V : LongInt);
+Procedure PpuWrite(R, V : LongInt); Register;
 Begin
   PpuBus := V;
   Case R Of
@@ -1391,6 +1447,7 @@ Begin
     4 :
       Begin
         Oam[OamAddr] := V;
+        OamDirty := True;
         OamAddr := (OamAddr + 1) And $FF;
       End;
     5 :
@@ -1429,7 +1486,7 @@ Begin
 End;
 
 Procedure InitInter;
-Var I, K, V : LongInt;
+Var I, K, V, P, L, H, Px : LongInt;
 Begin
   For I := 0 To 255 Do
   Begin
@@ -1437,117 +1494,256 @@ Begin
     For K := 0 To 7 Do
       If (I And (1 Shl K)) <> 0 Then V := V Or (1 Shl (K * 2));
     Inter[I] := V;
+    { bits inverses : un sprite retourne horizontalement se dessine comme
+      un sprite droit dont les deux octets du motif sont inverses }
+    V := 0;
+    For K := 0 To 7 Do
+      If (I And (1 Shl K)) <> 0 Then V := V Or (1 Shl (7 - K));
+    RevTab[I] := V;
+  End;
+  { quatre points du fond : palette P, quartets L (plan 0) et H (plan 1) ;
+    octet K = point K (de gauche a droite), 0 si le point est transparent,
+    sinon P * 4 + couleur (comme Pal Or Px de RenderLine) }
+  For P := 0 To 3 Do
+    For L := 0 To 15 Do
+      For H := 0 To 15 Do
+      Begin
+        V := 0;
+        For K := 0 To 3 Do
+        Begin
+          Px := ((L Shr (3 - K)) And 1) Or (((H Shr (3 - K)) And 1) Shl 1);
+          If Px <> 0 Then V := V Or ((P * 4 + Px) Shl (K * 8));
+        End;
+        BgTab[P * 256 + L * 16 + H] := V;
+      End;
+End;
+
+{ couleurs du fond : BgCol est BgTab ou chaque indice est remplace par
+  sa couleur PalRam ; refait quand une des 16 couleurs du fond change
+  (copie PalSnap comparee a chaque ligne) }
+Procedure BgColMake;
+Var I, V : LongInt;
+Begin
+  For I := 0 To 1023 Do
+  Begin
+    V := BgTab[I];
+    BgCol[I] := PalRam[V And $FF] Or (PalRam[(V Shr 8) And $FF] Shl 8) Or
+                (PalRam[(V Shr 16) And $FF] Shl 16) Or (PalRam[(V Shr 24) And $FF] Shl 24);
+  End;
+  For I := 0 To 15 Do PalSnap[I] := PalRam[I];
+End;
+
+{ fond d'une ligne (33 tuiles, decalage fin compris), quatre points par
+  ecriture : couleurs dans FrameBuf a partir de Base (les tuiles 0 et 32,
+  a moitie visibles, passent par LineCol) et, si NeedBg <> 0 (sprites sur
+  la ligne), indices dans LineBg[8..271] pour la priorite des sprites.
+  La tuile et sa moitie haute (B + 8) sont dans la meme banque de 1 Ko :
+  un seul ChrMap par tuile ; l'octet d'attribut ne change que toutes les
+  quatre tuiles et la table de noms au passage d'un ecran a l'autre. Le
+  long de la ligne, seuls changent X grossier (bits 0-4 de v) et l'ecran
+  (bit 10) : Y fin, la rangee des attributs et la moitie haute ou basse
+  de l'octet d'attribut sont calcules une fois. }
+Procedure BgRender(Base, NeedBg : LongInt); Register;
+Var V, X, T, Nt, B, Pal, Lo, Hi, FY, At, K, K2, D, AtSh, AtRow : LongInt;
+Begin
+  V := VAddr;
+  FY := ((PpuCtrl And $10) Shl 8) + ((V Shr 12) And 7);
+  AtSh := (V Shr 4) And 4;
+  AtRow := $3C0 + ((V Shr 4) And $38);
+  X := 8 - FineX;
+  D := Base - 8;
+  Nt := NtMap[(V Shr 10) And 3];
+  At := Vram[Nt + AtRow + ((V Shr 2) And 7)] Shr AtSh;
+  For T := 0 To 32 Do
+  Begin
+    B := FY + (Vram[Nt + (V And $3FF)] Shl 4);
+    Pal := ((At Shr (V And 2)) And 3) Shl 8;
+    B := ChrMap[B Shr 10] + (B And $3FF);
+    Lo := ChrMem^[B];
+    Hi := ChrMem^[B + 8];
+    K := Pal + (Lo And $F0) + (Hi Shr 4);
+    K2 := Pal + ((Lo And $0F) Shl 4) + (Hi And $0F);
+    If NeedBg <> 0 Then
+    Begin
+      PLong(@LineBg[X])^ := BgTab[K];
+      PLong(@LineBg[X + 4])^ := BgTab[K2];
+    End;
+    If (T <> 0) And (T <> 32) Then
+    Begin
+      PLong(@FrameBuf[D + X])^ := BgCol[K];
+      PLong(@FrameBuf[D + X + 4])^ := BgCol[K2];
+    End
+    Else
+    Begin
+      PLong(@LineCol[X])^ := BgCol[K];
+      PLong(@LineCol[X + 4])^ := BgCol[K2];
+    End;
+    Inc(X, 8);
+    If (V And $1F) = 31 Then
+    Begin
+      V := (V And $7FE0) Xor $400;
+      Nt := NtMap[(V Shr 10) And 3];
+      At := Vram[Nt + AtRow + ((V Shr 2) And 7)] Shr AtSh;
+    End
+    Else
+    Begin
+      Inc(V);
+      If (V And 3) = 0 Then At := Vram[Nt + AtRow + ((V Shr 2) And 7)] Shr AtSh;
+    End;
+  End;
+End;
+
+{ listes des sprites de chaque ligne (dans l'ordre de Oam), refaites
+  quand Oam ou la hauteur des sprites change (OamDirty) : le sprite I
+  est sur la ligne Y si Y - 1 - Oam[I * 4] est dans 0..H-1 }
+Procedure SprLists(H : LongInt);
+Var I, Y, E : LongInt;
+Begin
+  FillChar(SprCnt, SizeOf(SprCnt), 0);
+  For I := 0 To 63 Do
+  Begin
+    Y := Oam[I * 4] + 1;
+    E := Y + H - 1;
+    If E > 239 Then E := 239;
+    While Y <= E Do
+    Begin
+      SprIdx[Y * 64 + SprCnt[Y]] := I;
+      Inc(SprCnt[Y]);
+      Inc(Y);
+    End;
+  End;
+  SprListH := H;
+  OamDirty := False;
+End;
+
+{ listes a jour pour la hauteur des sprites de PpuCtrl }
+Procedure SprCheck;
+Var H : LongInt;
+Begin
+  If (PpuCtrl And $20) <> 0 Then H := 16 Else H := 8;
+  If OamDirty Or (H <> SprListH) Then SprLists(H);
+End;
+
+{ huit points d'un sprite (plans Lo et Hi, bit 7 a gauche) a partir du
+  point X de LineSp ; un point deja pris par un sprite precedent reste }
+Procedure SprPix(X, Lo, Hi : LongInt); Register;
+Var T, Px : LongInt;
+Begin
+  For T := 0 To 7 Do
+  Begin
+    Px := ((Lo Shr 7) And 1) Or ((Hi Shr 6) And 2);
+    Lo := Lo Shl 1;
+    Hi := Hi Shl 1;
+    If Px <> 0 Then
+      If X < 256 Then
+        If LineSp[X] = 0 Then LineSp[X] := SprPal Or Px;
+    Inc(X);
+  End;
+End;
+
+{ sprites de la ligne Y dans LineSp (par les listes de SprLists) ;
+  SpMin..SpMax : points ou un sprite a pu etre dessine (LineSp vaut 0
+  ailleurs) }
+Procedure SprRender(Y : LongInt; SpOn : Boolean);
+Var H, N, J, I, Row, Tile, Attr, SX, Base, Lo, Hi : LongInt;
+Begin
+  H := SprListH;
+  N := 0;
+  For J := 0 To SprCnt[Y] - 1 Do
+  Begin
+    I := SprIdx[Y * 64 + J];
+    If N = 8 Then
+    Begin
+      PpuStatus := PpuStatus Or $20;
+      Exit;
+    End;
+    Inc(N);
+    Row := Y - Oam[I * 4] - 1;
+    Tile := Oam[I * 4 + 1];
+    Attr := Oam[I * 4 + 2];
+    SX := Oam[I * 4 + 3];
+    If (Attr And $80) <> 0 Then Row := H - 1 - Row;
+    If H = 16 Then
+    Begin
+      Base := (Tile And 1) * $1000 + (Tile And $FE) * 16;
+      If Row >= 8 Then Base := Base + 16 + (Row - 8) Else Base := Base + Row;
+    End
+    Else Base := ((PpuCtrl And 8) Shl 9) + Tile * 16 + Row;
+    Base := ChrMap[Base Shr 10] + (Base And $3FF);
+    Lo := ChrMem^[Base];
+    Hi := ChrMem^[Base + 8];
+    If ((Lo Or Hi) <> 0) And SpOn Then
+    Begin
+      SprPal := $10 Or ((Attr And 3) Shl 2);
+      If (Attr And $20) <> 0 Then SprPal := SprPal Or $40;
+      If I = 0 Then SprPal := SprPal Or $80;
+      If (Attr And $40) <> 0 Then
+      Begin
+        Lo := RevTab[Lo];
+        Hi := RevTab[Hi];
+      End;
+      SprPix(SX, Lo, Hi);
+      If SX < SpMin Then SpMin := SX;
+      If SX + 7 > SpMax Then SpMax := SX + 7;
+    End;
   End;
 End;
 
 { dessin d'une ligne visible Y d'apres v (VAddr) au debut de la ligne ;
-  rend dans Spr0Cyc le point (0-255) du contact du sprite 0 ou -1 }
+  rend dans Spr0Cyc le point (0-255) du contact du sprite 0 ou -1.
+  Les valeurs du fond dans LineBg sont 0 (transparent) ou palette * 4 +
+  couleur (1 a 3) : un point sans sprite est PalRam[LineBg] ; seuls les
+  points SpMin..SpMax passent par la priorite des sprites. }
 Procedure RenderLine(Y : LongInt);
-Var
-  X, T, V, Nt, Tile, At, Pal, Pat, Lo, Hi, W, B, Px, H, N, I, Row, Attr, SX, Base : LongInt;
-  BgOn, SpOn : Boolean;
-  Hit : LongInt;
+Var X, B, Px, Base, Hit, NeedBg : LongInt; BgOn, SpOn : Boolean;
 Begin
   Hit := -1;
   BgOn := (PpuMask And 8) <> 0;
   SpOn := (PpuMask And 16) <> 0;
-  { --- fond --- }
+  Base := Y * 256;
+  SprCheck;
+  { LineBg ne sert qu'aux points des sprites }
+  If SpOn And (SprCnt[Y] <> 0) Then NeedBg := 1 Else NeedBg := 0;
+  { --- fond (couleurs directement dans FrameBuf) --- }
   If BgOn Then
   Begin
-    V := VAddr;
-    Pat := (PpuCtrl And $10) Shl 8;
-    X := -FineX;
-    For T := 0 To 32 Do
-    Begin
-      Nt := NtMap[(V Shr 10) And 3];
-      Tile := Vram[Nt + (V And $3FF)];
-      At := Vram[Nt + $3C0 + ((V Shr 4) And $38) + ((V Shr 2) And 7)];
-      Pal := ((At Shr (((V Shr 4) And 4) Or (V And 2))) And 3) Shl 2;
-      B := Pat + Tile * 16 + ((V Shr 12) And 7);
-      Lo := ChrMem^[ChrMap[B Shr 10] + (B And $3FF)];
-      Hi := ChrMem^[ChrMap[(B + 8) Shr 10] + ((B + 8) And $3FF)];
-      W := Inter[Lo] Or (Inter[Hi] Shl 1);
-      If W = 0 Then
-      Begin
-        For I := 0 To 7 Do LineBg[X + I + 8] := 0;
-      End
-      Else
-        For I := 0 To 7 Do
-        Begin
-          Px := (W Shr (14 - I * 2)) And 3;
-          If Px <> 0 Then LineBg[X + I + 8] := Pal Or Px Else LineBg[X + I + 8] := 0;
-        End;
-      Inc(X, 8);
-      If (V And $1F) = 31 Then V := (V And $7FE0) Xor $400 Else Inc(V);
-    End;
+    If (PLong(@PalSnap[0])^ <> PLong(@PalRam[0])^) Or (PLong(@PalSnap[4])^ <> PLong(@PalRam[4])^) Or
+       (PLong(@PalSnap[8])^ <> PLong(@PalRam[8])^) Or (PLong(@PalSnap[12])^ <> PLong(@PalRam[12])^) Then BgColMake;
+    BgRender(Base, NeedBg);
+    { bouts visibles des tuiles 0 (8 - x fin points) et 32 (x fin points) }
+    For X := 8 To 15 - FineX Do FrameBuf[Base + X - 8] := LineCol[X];
+    For X := 264 - FineX To 263 Do FrameBuf[Base + X - 8] := LineCol[X];
     If (PpuMask And 2) = 0 Then
-      For I := 8 To 15 Do LineBg[I] := 0;
+    Begin
+      PLong(@LineBg[8])^ := 0;
+      PLong(@LineBg[12])^ := 0;
+      FillChar(FrameBuf[Base], 8, PalRam[0]);
+    End;
   End
   Else
-    For I := 8 To 263 Do LineBg[I] := 0;
-  { --- sprites --- }
-  For I := 0 To 255 Do LineSp[I] := 0;
-  If SpOn Or BgOn Then
   Begin
-    If (PpuCtrl And $20) <> 0 Then H := 16 Else H := 8;
-    N := 0;
-    For I := 0 To 63 Do
+    If NeedBg <> 0 Then FillChar(LineBg[8], 256, 0);
+    FillChar(FrameBuf[Base], 256, PalRam[0]);
+  End;
+  { --- sprites --- }
+  SpMin := 256; SpMax := -1;
+  SprRender(Y, SpOn);
+  If SpMax > 255 Then SpMax := 255;
+  If (SpMin <= SpMax) And ((PpuMask And 4) = 0) Then
+    For X := 0 To 7 Do LineSp[X] := 0;
+  { --- sprites devant ou derriere le fond --- }
+  If SpMin <= SpMax Then
+    For X := SpMin To SpMax Do
     Begin
-      Row := Y - Oam[I * 4] - 1;
-      If (Row >= 0) And (Row < H) Then
+      Px := LineSp[X];
+      If Px <> 0 Then
       Begin
-        If N = 8 Then
-        Begin
-          PpuStatus := PpuStatus Or $20;
-          Break;
-        End;
-        Inc(N);
-        Tile := Oam[I * 4 + 1];
-        Attr := Oam[I * 4 + 2];
-        SX := Oam[I * 4 + 3];
-        If (Attr And $80) <> 0 Then Row := H - 1 - Row;
-        If H = 16 Then
-        Begin
-          Base := (Tile And 1) * $1000 + (Tile And $FE) * 16;
-          If Row >= 8 Then Base := Base + 16 + (Row - 8) Else Base := Base + Row;
-        End
-        Else Base := ((PpuCtrl And 8) Shl 9) + Tile * 16 + Row;
-        Lo := ChrMem^[ChrMap[Base Shr 10] + (Base And $3FF)];
-        Hi := ChrMem^[ChrMap[(Base + 8) Shr 10] + ((Base + 8) And $3FF)];
-        W := Inter[Lo] Or (Inter[Hi] Shl 1);
-        If (W <> 0) And SpOn Then
-        Begin
-          Pal := $10 Or ((Attr And 3) Shl 2);
-          If (Attr And $20) <> 0 Then Pal := Pal Or $40;
-          If I = 0 Then Pal := Pal Or $80;
-          For T := 0 To 7 Do
-          Begin
-            If (Attr And $40) <> 0 Then Px := (W Shr (T * 2)) And 3
-            Else Px := (W Shr (14 - T * 2)) And 3;
-            X := SX + T;
-            If (Px <> 0) And (X < 256) Then
-              If LineSp[X] = 0 Then LineSp[X] := Pal Or Px;
-          End;
-        End;
+        B := LineBg[X + 8];
+        If ((Px And $80) <> 0) And ((B And 3) <> 0) And BgOn And (X < 255) And (Hit < 0) Then Hit := X;
+        If ((Px And 3) <> 0) And (((Px And $40) = 0) Or ((B And 3) = 0)) Then FrameBuf[Base + X] := PalRam[Px And $1F];
+        LineSp[X] := 0;
       End;
     End;
-    If (PpuMask And 4) = 0 Then
-      For I := 0 To 7 Do LineSp[I] := 0;
-  End;
-  { --- composition --- }
-  Base := Y * 256;
-  For X := 0 To 255 Do
-  Begin
-    B := LineBg[X + 8];
-    Px := LineSp[X];
-    If Px <> 0 Then
-    Begin
-      If ((Px And $80) <> 0) And ((B And 3) <> 0) And BgOn And (X < 255) And (Hit < 0) Then Hit := X;
-      If ((Px And 3) <> 0) And (((Px And $40) = 0) Or ((B And 3) = 0)) Then B := Px And $1F;
-    End;
-    If (B And 3) = 0 Then B := 0;
-    FrameBuf[Base + X] := PalRam[B];
-  End;
   If (PpuMask And 1) <> 0 Then
     For X := 0 To 255 Do FrameBuf[Base + X] := FrameBuf[Base + X] And $30;
   Spr0Cyc := Hit;
@@ -1596,7 +1792,7 @@ Begin
   End;
 End;
 
-Function SweepMute(C : LongInt) : Boolean;
+Function SweepMute(C : LongInt) : Boolean; Register;
 Var T : LongInt;
 Begin
   If PPer[C] < 8 Then
@@ -1692,7 +1888,7 @@ Begin
 End;
 
 { avance des canaux de N cycles du processeur }
-Procedure ApuChannels(N : LongInt);
+Procedure ApuChannels(N : LongInt); Register;
 Var P, K, B : LongInt;
 Begin
   For K := 0 To 1 Do
@@ -1852,7 +2048,7 @@ End;
 { avancer l'APU jusqu'au cycle Til de l'image, en s'arretant exactement
   aux evenements du compteur de trames et aux sous-echantillons (deux
   par echantillon de sortie) }
-Procedure ApuRun(Til : LongInt);
+Procedure ApuRun(Til : LongInt); Register;
 Var N, E, Ev : LongInt;
 Begin
   While ApuCyc < Til Do
@@ -1880,7 +2076,7 @@ Begin
   End;
 End;
 
-Procedure ApuWrite(A, V : LongInt);
+Procedure ApuWrite(A, V : LongInt); Register;
 Var C : LongInt;
 Begin
   ApuRun(Cyc);
@@ -2023,13 +2219,14 @@ End;
 { Entrees et sorties ($4000-$401F)                                      }
 { ==================================================================== }
 
-Procedure IoWrite(A, V : LongInt);
+Procedure IoWrite(A, V : LongInt); Register;
 Var I, B : LongInt;
 Begin
   If A = $4014 Then
   Begin
     B := V Shl 8;
     For I := 0 To 255 Do Oam[(OamAddr + I) And $FF] := Rd(B + I);
+    OamDirty := True;
     Inc(Cyc, 513 + ((Cyc + CycPar) And 1));
   End
   Else If A = $4016 Then
@@ -2044,7 +2241,7 @@ Begin
   Else If A <= $4017 Then ApuWrite(A, V);
 End;
 
-Function IoRead(A : LongInt) : LongInt;
+Function IoRead(A : LongInt) : LongInt; Register;
 Var P, V : LongInt;
 Begin
   If A = $4015 Then IoRead := ApuStatus
@@ -2175,7 +2372,7 @@ Begin
   End;
 End;
 
-Function CrcAdd(C : LongInt; P : PBytes; N : LongInt) : LongInt;
+Function CrcAdd(C : LongInt; P : PBytes; N : LongInt) : LongInt; Register;
 Var I : LongInt;
 Begin
   For I := 0 To N - 1 Do
@@ -2217,6 +2414,7 @@ Begin
   For I := 0 To $7FF Do Ram[I] := 0;
   For I := 0 To $FFF Do Vram[I] := 0;
   For I := 0 To 255 Do Oam[I] := 0;
+  OamDirty := True;
   For I := 0 To 31 Do PalRam[I] := 0;
   If ChrRam Then
     For I := 0 To ChrSize - 1 Do ChrMem^[I] := 0;
@@ -2387,6 +2585,7 @@ Begin
   SX(SramOn, SizeOf(SramOn)); SX(SramWr, SizeOf(SramWr));
   SX(PrgMap, SizeOf(PrgMap)); SX(ChrMap, SizeOf(ChrMap));
   SX(Vram, SizeOf(Vram)); SX(NtMap, SizeOf(NtMap)); SX(PalRam, SizeOf(PalRam)); SX(Oam, SizeOf(Oam));
+  OamDirty := True;
   If ChrRam Then SX(ChrMem^, ChrSize);
   SX(PpuCtrl, 4); SX(PpuMask, 4); SX(PpuStatus, 4); SX(OamAddr, 4);
   SX(VAddr, 4); SX(TAddr, 4); SX(FineX, 4); SX(WLatch, 4); SX(ReadBuf, 4); SX(PpuBus, 4);
@@ -2533,8 +2732,6 @@ Function KKbdCtl(Op, V : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnKbdCtl
 Function KMonIo(Dev, Op, P : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnMonIo';
 
 Type
-  PByte = ^Byte;
-  PLong = ^LongInt;
 
 Var
   Hab, Hmq, Frame, Client, MenuHw, Dummy : LongInt;
@@ -3544,6 +3741,7 @@ Var
   Bmi : Array[0..16 + 256 * 4 - 1] Of Byte;
   Pal24, Pal24D : Array[0..511] Of LongInt;
   DitA, DitB, DitT : Array[0..63] Of LongInt;
+  DitTab : Array[0..1023] Of Byte;    { couleur tramee : (Y And 3) * 256 + (X And 3) * 64 + couleur }
   XMap, YMap : Array[0..2047] Of LongInt;
   AreaW, AreaH, ImgX, ImgY, ImgW, ImgH, ImgTop, ImgLines, OutStride : LongInt;
   LastEmph : LongInt;
@@ -3609,6 +3807,13 @@ Begin
           End;
         End;
   End;
+  { point trame de chaque couleur selon la rangee et la colonne (Y And 3,
+    X And 3) de la matrice }
+  For A := 0 To 3 Do
+    For B := 0 To 3 Do
+      For I := 0 To 63 Do
+        If Bayer[A * 4 + B] < DitT[I] Then DitTab[A * 256 + B * 64 + I] := DitB[I]
+        Else DitTab[A * 256 + B * 64 + I] := DitA[I];
 End;
 
 { en-tete de l'image de sortie (W x H, Bits par point) }
@@ -3687,10 +3892,55 @@ Begin
   SetBmi(W, H);
 End;
 
+{ copie de N mots de 4 octets (REP MOVSD : Move copie octet par octet,
+  comme CopyL de 1942.PAS) }
+Procedure CopyL(Src, Dst, N : LongInt);
+Begin
+  asm
+    push esi
+    push edi
+    mov esi,Src
+    mov edi,Dst
+    mov ecx,N
+    cld
+    rep movsd
+    pop edi
+    pop esi
+  end;
+End;
+
+{ une rangee de l'image de sortie (ImgW points depuis la rangee de
+  FrameBuf a l'adresse Src) : 24 bits par la palette Pal (Pal24 ou
+  Pal24D, accentuation comprise), 8 bits (indices), ou 16 couleurs par
+  la table DitTab de la rangee (Y And 3) }
+Procedure Row24(A, Src, Pal : LongInt); Register;
+Var X : LongInt;
+Begin
+  For X := 0 To ImgW - 1 Do
+  Begin
+    PLong(A)^ := PLong(Pal + (PByte(Src + XMap[X])^ And 63) Shl 2)^;
+    Inc(A, 3);
+  End;
+End;
+
+Procedure Row8(A, Src : LongInt); Register;
+Var X : LongInt;
+Begin
+  For X := 0 To ImgW - 1 Do
+    PByte(A + X)^ := PByte(Src + XMap[X])^ And 63;
+End;
+
+Procedure Row16(A, Src, Tab : LongInt); Register;
+Var X : LongInt;
+Begin
+  For X := 0 To ImgW - 1 Do
+    PByte(A + X)^ := PByte(Tab + ((X And 3) Shl 6) + (PByte(Src + XMap[X])^ And 63))^;
+End;
+
 { image de sortie depuis FrameBuf ; rangees du bas vers le haut (bitmap
   de PM), une rangee identique a la precedente est recopiee }
 Procedure RenderOut;
-Var Y, X, R, Sy, Src, A, E, Prev, C : LongInt; Scan, Dark : Boolean; PL : PLong;
+Var Y, R, Sy, A, E, Prev : LongInt; Scan, Dark : Boolean;
 Begin
   If OutBuf = Nil Then Exit;
   E := (Emph Shr 5) And 7;
@@ -3708,45 +3958,14 @@ Begin
     A := LongInt(OutBuf) + R * OutStride;
     Dark := Scan And (Y > 0) And (YMap[Y - 1] = Sy);
     If (Sy = Prev) And Not Dark And Not Scan And (OutMode <> 2) Then
-      Move(Pointer(A - OutStride)^, Pointer(A)^, OutStride)
-    Else
+      CopyL(A - OutStride, A, OutStride Shr 2)
+    Else If OutMode = 0 Then
     Begin
-      Src := Sy * 256;
-      If OutMode = 0 Then
-      Begin
-        If Dark Then
-          For X := 0 To ImgW - 1 Do
-          Begin
-            PL := Pointer(A);
-            PL^ := Pal24D[E * 64 + (FrameBuf[Src + XMap[X]] And 63)];
-            Inc(A, 3);
-          End
-        Else
-          For X := 0 To ImgW - 1 Do
-          Begin
-            PL := Pointer(A);
-            PL^ := Pal24[E * 64 + (FrameBuf[Src + XMap[X]] And 63)];
-            Inc(A, 3);
-          End;
-      End
-      Else If OutMode = 1 Then
-      Begin
-        For X := 0 To ImgW - 1 Do
-        Begin
-          WrB(A, FrameBuf[Src + XMap[X]] And 63);
-          Inc(A);
-        End;
-      End
-      Else
-      Begin
-        For X := 0 To ImgW - 1 Do
-        Begin
-          C := FrameBuf[Src + XMap[X]] And 63;
-          If Bayer[(Y And 3) * 4 + (X And 3)] < DitT[C] Then WrB(A, DitB[C]) Else WrB(A, DitA[C]);
-          Inc(A);
-        End;
-      End;
-    End;
+      If Dark Then Row24(A, LongInt(@FrameBuf[Sy * 256]), LongInt(@Pal24D[E * 64]))
+      Else Row24(A, LongInt(@FrameBuf[Sy * 256]), LongInt(@Pal24[E * 64]));
+    End
+    Else If OutMode = 1 Then Row8(A, LongInt(@FrameBuf[Sy * 256]))
+    Else Row16(A, LongInt(@FrameBuf[Sy * 256]), LongInt(@DitTab[(Y And 3) * 256]));
     Prev := Sy;
   End;
 End;
@@ -5453,13 +5672,136 @@ Begin
 End;
 
 { ==================================================================== }
+{ Mode /BENCH : mesure de la vitesse sur COM1, sans fenetre (demande    }
+{ 374). Le banc est compile sans l'optimiseur pour couter autant avant  }
+{ et apres ; seules les routines de l'emulateur qu'il appelle changent. }
+{ ==================================================================== }
+
+{$OPTIMIZATION OFF}
+
+Var
+  BenchEmu, BenchOut : LongInt;      { totaux (ms) : emulation, agrandissement }
+  BenchRep : LongInt;                { agrandissements de la derniere image }
+
+{ manette simulee (la meme que /TEST) }
+Procedure BenchPad(I : LongInt);
+Begin
+  If (I Mod 120) < 60 Then PadState[0] := NB_RIGHT Or NB_A Else PadState[0] := NB_LEFT Or NB_B;
+  If (I > 100) And (I < 106) Then PadState[0] := NB_START;
+End;
+
+{ agrandissement de la derniere image, N fois : temps (ms) et CRC de
+  l'image de sortie dans Crc }
+Function BenchRender(Mode, W, H, Filt, N : LongInt; Var Crc : LongInt) : LongInt;
+Var I, T : LongInt;
+Begin
+  OutMode := Mode; Filter := Filt;
+  FullScr := False; Over240 := False;
+  CliW := W; CliH := H + StatH;
+  Layout;
+  T := NowMs;
+  For I := 1 To N Do RenderOut;
+  T := NowMs - T;
+  Crc := CrcAdd(LongInt($FFFFFFFF), OutBuf, OutStride * ImgH) Xor LongInt($FFFFFFFF);
+  BenchRender := T;
+End;
+
+Procedure BenchOne(Path : String; Frames : LongInt);
+Var I, T, CI, CS, T1, T2, T3, C1, C2, C3, R : LongInt;
+Begin
+  If Not LoadRom(Path) Then
+  Begin
+    Out(BaseName(Path) + ' : ' + RomErr);
+    Exit;
+  End;
+  { 1. vitesse de l'emulation (son produit comme dans la fenetre) }
+  NesPower;
+  AudOn := True;
+  T := NowMs;
+  For I := 1 To Frames Do
+  Begin
+    BenchPad(I);
+    RunFrame;
+    If CpuJam Then Break;
+  End;
+  T := NowMs - T;
+  If T < 1 Then T := 1;
+  Inc(BenchEmu, T);
+  { 2. la meme suite, avec les empreintes de chaque image et de tout le
+    son (hors du temps mesure) }
+  NesPower;
+  CI := LongInt($FFFFFFFF); CS := LongInt($FFFFFFFF);
+  For I := 1 To Frames Do
+  Begin
+    BenchPad(I);
+    RunFrame;
+    CI := CrcAdd(CI, PBytes(@FrameBuf), SizeOf(FrameBuf));
+    If AudN > 0 Then CS := CrcAdd(CS, PBytes(@AudBuf), AudN * 4);
+    If CpuJam Then Break;
+  End;
+  CI := CI Xor LongInt($FFFFFFFF); CS := CS Xor LongInt($FFFFFFFF);
+  R := CrcAdd(LongInt($FFFFFFFF), PBytes(@Ram), SizeOf(Ram)) Xor LongInt($FFFFFFFF);
+  Out(BaseName(Path) + ' : mapper ' + IStr(Mapper) + ', ' + IStr(Frames) + ' images en ' + IStr(T) + ' ms (' +
+      IStr(Frames * 1000 Div T) + ' im/s), images ' + Hx(CI, 8) + ', son ' + Hx(CS, 8) + ', RAM ' + Hx(R, 8) +
+      ', PC=' + Hx(RPC, 4));
+  If CpuJam Then Out('  instruction KIL en ' + Hx(JamPC, 4));
+  { 3. agrandissement de la derniere image (x1,5 en 24 bits et en 16
+    couleurs tramees, x2 avec les lignes de balayage) }
+  If (OutBuf <> Nil) And (BenchRep > 0) Then
+  Begin
+    T1 := BenchRender(0, 384, 336, 0, BenchRep, C1);
+    T2 := BenchRender(2, 384, 336, 0, BenchRep, C2);
+    T3 := BenchRender(0, 512, 448, 1, BenchRep, C3);
+    Inc(BenchOut, T1 + T2 + T3);
+    Out('  agrandissement (' + IStr(BenchRep) + ' fois) : 24 bits x1,5 ' + IStr(T1) + ' ms (' + Hx(C1, 8) + '), 16 couleurs x1,5 ' +
+        IStr(T2) + ' ms (' + Hx(C2, 8) + '), 24 bits x2 lignes ' + IStr(T3) + ' ms (' + Hx(C3, 8) + ')');
+  End;
+End;
+
+{ NES /BENCH [rom.nes ou masque] [images] }
+Procedure BenchMain(A1, A2, A3 : String);
+Var H, N, Rc, R, Frames : LongInt; S, Dir : String;
+Begin
+  Out('NES /BENCH : emulateur NES d''OS2-Zero');
+  Frames := SVal(A2, 1200);
+  If Frames < 1 Then Frames := 1200;
+  BenchRep := SVal(A3, 200);
+  If BenchRep < 0 Then BenchRep := 200;
+  OutMax := 640 * 480 * 3 + 4 * 480 + 64;
+  OutBuf := BigMem(OutMax);
+  InitDither;
+  LastEmph := 0;
+  BenchEmu := 0; BenchOut := 0;
+  If A1 = '' Then A1 := 'C:\NES\*.NES';
+  If (Pos('*', A1) = 0) And (Pos('?', A1) = 0) Then BenchOne(A1, Frames)
+  Else
+  Begin
+    Dir := DirOf(A1);
+    H := -1; N := 1;
+    Rc := DosFindFirst(Z(A1), LongInt(@H), $27, LongInt(@FindBuf), SizeOf(FindBuf), LongInt(@N), 1);
+    While (Rc = 0) And (N > 0) Do
+    Begin
+      S := '';
+      For R := 0 To RdB(LongInt(@FindBuf) + 28) - 1 Do S := S + Chr(RdB(LongInt(@FindBuf) + 29 + R));
+      BenchOne(Dir + S, Frames);
+      N := 1;
+      Rc := DosFindNext(H, LongInt(@FindBuf), SizeOf(FindBuf), LongInt(@N));
+    End;
+    If H <> -1 Then Dummy := DosFindClose(H);
+  End;
+  Out('NES /BENCH : emulation ' + IStr(BenchEmu) + ' ms, agrandissement ' + IStr(BenchOut) + ' ms');
+End;
+
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+
+{ ==================================================================== }
 { Programme principal                                                   }
 { ==================================================================== }
 
 Var
   Fl, I, X, Y, Hdc, P : LongInt;
-  Arg, A1, A2, S : String;
-  OptTest, OptHelp : Boolean;
+  Arg, A1, A2, A3, S : String;
+  OptTest, OptHelp, OptBench : Boolean;
 
 BEGIN
   InitOps; InitInter; InitCrc; ApuInitMix; InitPal;
@@ -5467,11 +5809,22 @@ BEGIN
   ApuStep := Round(CpuHz * 65536.0 / (AudRate * 2));
   AudVol := 100; AudOn := False; ChanMask := 31;
   RomLoaded := False; RomFile := '';
-  Arg := ''; A1 := ''; A2 := ''; OptTest := False; OptHelp := False;
+  Arg := ''; A1 := ''; A2 := ''; A3 := ''; OptTest := False; OptHelp := False; OptBench := False;
   For I := 1 To ParamCount Do
   Begin
     S := ParamStr(I);
     If UpStr(S) = '/TEST' Then OptTest := True
+    Else If UpStr(S) = '/BENCH' Then
+    Begin
+      OptTest := True;
+      OptBench := True;
+    End
+    Else If OptBench Then
+    Begin
+      If (A1 = '') And (SVal(S, -1) < 0) Then A1 := FullName(S)
+      Else If A2 = '' Then A2 := S
+      Else A3 := S;
+    End
     Else If (S = '/?') Or (S = '-?') Or (UpStr(S) = '/H') Then OptHelp := True
     Else If OptTest Then
     Begin
@@ -5487,6 +5840,7 @@ BEGIN
   If OptTest Then
   Begin
     If (Prg = Nil) Or (ChrMem = Nil) Or (StBuf = Nil) Then Out('NES /TEST : memoire insuffisante')
+    Else If OptBench Then BenchMain(A1, A2, A3)
     Else TestMain(A1, A2);
     Halt(0);
   End;
@@ -5501,6 +5855,7 @@ BEGIN
     LAdd('Syntaxe : NES [unit'#130':][chemin]jeu.nes||');
     LAdd('NES /TEST : essais sur COM1 (exemples de C:\NES)|');
     LAdd('NES /TEST rom.nes [journal.log] : test de blargg, ou nestest compar'#130' au journal|');
+    LAdd('NES /BENCH [rom.nes ou masque] [images] [agrandissements] : mesure de la vitesse sur COM1|');
     LAdd('NES /? : cette aide');
     Dummy := WinMessageBox(HWND_DESKTOP, 0, LongInt(@LBuf), Z2(AppName), 0, MB_OK Or MB_INFORMATION Or MB_MOVEABLE);
     Halt(0);
