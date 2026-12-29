@@ -5420,8 +5420,8 @@ pour les adresses https:// (avec un proxy HTTP : tunnel CONNECT).
 Limite : la chaine de certificats du serveur n'est pas verifiee (pas de
 magasin d'autorites) ; la connexion est chiffree et le message Finished
 du serveur est verifie, mais un intermediaire actif pourrait se faire
-passer pour le serveur. Un serveur qui n'accepte pas X25519 (seulement
-P-256) refuse la connexion.
+passer pour le serveur. Un serveur qui n'accepte pas X25519 demande une
+cle secp256r1 ou secp384r1 (HelloRetryRequest, voir plus bas).
 
 Gestionnaire de peripheriques (DEVMGR.EXE)
 ------------------------------------------
@@ -12234,3 +12234,20 @@ SQLCMD.EXE restent tels quels.
 Corrige : les desassembleurs DISNT et DISEXE lisent le programme
 d'origine d'un .EXE compresse (KrnTaskCtl 130 et 131) ; avant, ils
 desassemblaient le flux compresse au-dela des 4096 premiers octets.
+
+Zero Git et TLS32.DLL : github.com sans mandataire (demande 375)
+----------------------------------------------------------------
+TLS32.DLL repond maintenant au HelloRetryRequest d'un serveur qui ne
+veut pas de la cle X25519 du premier ClientHello : elle renvoie un
+deuxieme ClientHello avec une cle ECDHE secp256r1 ou secp384r1 (point
+du serveur verifie, transcription par message_hash, cookie renvoye).
+Les memes courbes servent en TLS 1.2. Un autre groupe donne un message
+qui le nomme. git clone https://github.com/... fonctionne donc sans
+SET HTTPS_PROXY, comme PIP (PyPI) et NPM ; le serveur Kestrel de
+Zero C# ne change pas. La chaine de certificats et la signature du
+serveur ne sont toujours pas verifiees.
+Les messages en francais de Zero Git (erreurs du reseau et de TLS,
+progression...) etaient en ISO 8859-1 ; ils sont en page de codes 850,
+comme le reste d'OS2-Zero. C++ Developer et Vitrine Studio n'ont plus
+de conversion ISO 8859-1 de la sortie de git ; Ruby Developer, Python
+Developer et les autres EDI affichent ces accents correctement.
