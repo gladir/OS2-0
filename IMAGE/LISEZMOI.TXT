@@ -11871,3 +11871,21 @@ ligne tapee au clavier de la page 850 vers l'UTF-8. Un fichier ou un
 tube (python prog.py > F.TXT) recoit toujours l'UTF-8 tel quel.
 L'exemple C:\PYTHON\BONJOUR.PY affiche "sur OS2-Zero" au lieu de
 "sur win32" (sys.platform vaut win32 pour la bibliotheque standard).
+
+PASCAL4 : optimisations des registres d'OS2PC (demande 363)
+-----------------------------------------------------------
+La directive OPTIMIZATION REGVAR,PEEPHOLE d'OS2PC est active dans
+tout PASCAL4.PAS et dix petites routines sont Register. Les lignes de
+l'environnement d'execution sont passees par l'adresse de leur
+litteral, les lexemes sont pris dans une reserve et gardent leur texte
+en majuscules, les mots predefinis sont dans une table de hachage.
+Le programme Pascal produit est le meme, octet pour octet.
+
+Nouvelle option : PASCAL4 /BENCH[:dossier] traduit 20 fois les
+exemples de C:\PASCAL4 et donne le temps de chaque etape et
+l'empreinte des programmes produits (console et COM1) ; /BENCHC
+compile en plus les programmes traduits par OS2PC.
+
+Mesures dans QEMU (traduction complete, 6 exemples x 20) : 2,84 s
+avant, 2,65 s avec la directive seule, 1,41 s apres. PASCAL4.EXE
+passe de 789 504 a 670 720 octets (directive seule : 756 736).
