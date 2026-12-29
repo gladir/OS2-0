@@ -12251,3 +12251,28 @@ progression...) etaient en ISO 8859-1 ; ils sont en page de codes 850,
 comme le reste d'OS2-Zero. C++ Developer et Vitrine Studio n'ont plus
 de conversion ISO 8859-1 de la sortie de git ; Ruby Developer, Python
 Developer et les autres EDI affichent ces accents correctement.
+
+Rust Developer : explorateur et Telecharger un projet (demande 378)
+-------------------------------------------------------------------
+
+Le menu Fichier de Rust Developer (RUSTDEV.EXE) recoit Ouvrir un
+dossier... et Fermer le dossier (grise tant qu'aucun dossier n'est
+ouvert) : l'arbre du dossier est dans la fenetre Explorateur, a gauche
+(dossiers d'abord, sans .git ; icone RS pour les .rs, Cargo.toml et
+.RSP) ; double-clic ou Entree ouvre un fichier (Cargo.toml ou .RSP : le
+projet) ou deplie un dossier, et le dossier devient le repertoire de
+travail. Fichier, Dossiers recents garde les 4 derniers dossiers.
+RUSTDEV dossier ouvre le dossier dans l'explorateur.
+
+Fichier, Telecharger un projet... (apres une barre, entre Fermer le
+dossier et Enregistrer) ouvre la boite Telecharger des projets :
+boutons Telecharger, Ajouter..., Modifier..., Supprimer, Fermer et
+Aide. Le projet predefini corail-Brown
+(https://github.com/gladir/corail-Brown, branche main : gwbasic.rs, un
+interprete GW-BASIC ecrit en Rust) va dans C:\SOURCE\corail-Brown.
+Telecharger lance GIT.EXE clone (ou pull si le depot est deja la) sans
+bloquer le bureau ; la sortie de git va dans la fenetre Messages, puis
+le dossier s'ouvre dans l'explorateur. La liste est gardee dans
+RUSTDEV.INI. Derriere un mandataire : SET
+HTTPS_PROXY=http://hote:port dans CONFIG.SYS. RUSTC ne compile pas
+encore gwbasic.rs (std::io::IsTerminal manque a sa bibliotheque std).
