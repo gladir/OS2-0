@@ -12276,3 +12276,31 @@ le dossier s'ouvre dans l'explorateur. La liste est gardee dans
 RUSTDEV.INI. Derriere un mandataire : SET
 HTTPS_PROXY=http://hote:port dans CONFIG.SYS. RUSTC ne compile pas
 encore gwbasic.rs (std::io::IsTerminal manque a sa bibliotheque std).
+
+CPPC : mode C et en-tetes POSIX (demande 375)
+---------------------------------------------
+Corrige (demande 375) : CPPC compile un source .C en C (et non plus en
+C++) : void* se convertit en tout pointeur sans transtypage, "..." est
+un char[], class, new, this, and, or... sont des noms ordinaires, _Bool
+vaut bool, restrict est ignore, __STDC_VERSION__ vaut 199901L et
+__cplusplus n'est pas defini. /TC compile tous les sources en C, /TP
+tous en C++. Un source C en ASCII donne le meme executable qu'avant.
+
+Nouveaux en-tetes, avec leur mise en oeuvre pour OS/2 (DOSCALLS),
+Windows (KERNEL32), DOS (INT 21h) et Linux : unistd.h, dirent.h,
+sys/stat.h, sys/types.h, sys/time.h, sys/ioctl.h, sys/select.h,
+sys/statvfs.h, termios.h, fcntl.h, poll.h, io.h, direct.h, conio.h
+(_kbhit, _getch de Visual C++ ; celui de Turbo C++ avec --turbocpp),
+windows.h complete (console, disques), sigaction, nanosleep et les codes
+d'erreur de POSIX. Le mode brut de termios lit le clavier par
+DosDevIOCtl ; les fleches et touches de fonction arrivent en sequences
+de terminal (ESC [ A...). Un source ecrit en UTF-8 (detecte, ou /UTF8 ;
+/NOUTF8 pour l'eviter) voit sa sortie vers la console traduite en page
+850.
+
+Ainsi gwbasic.c (depot corail-Purple) se compile sans erreur : CPPC
+GWBASIC.C, puis GWBASIC donne l'ecran de GW-BASIC, Ok, la ligne des
+touches de fonction, et RUN, INPUT, GOSUB, SAVE, LOAD, FILES et KILL sur
+D: ; F9 puis Ctrl+F9 dans C++ Developer le compilent et le lancent.
+Limites : pas de fork, de pipe ni de vrais signaux ; sous macOS et
+Android, stat, les repertoires et termios rendent -1.
