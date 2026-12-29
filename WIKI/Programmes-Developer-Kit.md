@@ -63,6 +63,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
   - [Nouveau (demande 378) : explorateur de dossier et Fichier, Télécharger un projet](#nouveau-demande-378--explorateur-de-dossier-et-fichier-télécharger-un-projet)
 - [TSC, compilateur TypeScript (TSC.PAS)](#tsc-compilateur-typescript-tscpas)
 - [TypeScript Developer (APPS/TSDEV.PAS)](#typescript-developer-appstsdevpas)
+  - [Nouveau (demande 382) : Fichier, Télécharger un projet](#nouveau-demande-382--fichier-télécharger-un-projet)
 - [PL1C, compilateur PL/I (PL1C.PAS)](#pl1c-compilateur-pli-pl1cpas)
 - [PL/1 Developer (APPS/PL1DEV.PAS)](#pl1-developer-appspl1devpas)
 - [RUBYC, compilateur Ruby (RUBYC.PAS) (nouveau, demandes 266 et 266B)](#rubyc-compilateur-ruby-rubycpas-nouveau-demandes-266-et-266b)
@@ -2993,6 +2994,41 @@ Le dossier <b>Developer Kit</b> contient <b>TypeScript Developer</b> (TSDEV.EXE,
 <img width="640" height="480" alt="TypeScript Developer : CLASSES.TS compilé en exécutable OS/2 et exécuté dans la fenêtre Sortie" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TSDEV_NATIF.png" />
 <img width="640" height="480" alt="TypeScript Developer : CLASSES.TS compilé pour DOS et exécuté dans la machine virtuelle DOS, en fenêtre" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TSDEV_DOS.png" />
 <img width="640" height="480" alt="TypeScript Developer : boîte À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TSDEV_APROPOS.png" />
+
+### Nouveau (demande 382) : Fichier, Télécharger un projet
+
+<b>Nouveau (demande 382).</b> Le menu <b>Fichier</b> de TypeScript Developer n'avait ni « Ouvrir un dossier » ni « Fermer le dossier » (ils n'étaient que dans le menu Projet). Il devient : Nouveau, Nouveau à partir d'un modèle, Ouvrir..., Exemples (C:\TS)..., <b>Ouvrir un dossier...</b> (mnémonique D), <b>Fermer le dossier</b> (mnémonique L), une barre, <b>Télécharger un projet...</b> (mnémonique P), une barre, Enregistrer, Enregistrer sous..., Enregistrer tout, Fermer, Fichiers récents et Quitter. Ouvrir un dossier et Fermer le dossier font la même chose que <b>Projet → Ouvrir un dossier...</b> et <b>Projet → Fermer le projet</b>, qui restent dans le menu Projet. Fermer le dossier (et Fermer le projet) est grisé tant qu'aucun dossier n'est ouvert : le menu est maintenant remis à jour à chaque ouverture et fermeture d'un dossier.
+
+<img width="640" height="480" alt="OS2-Zero : TypeScript Developer, menu Fichier avec Ouvrir un dossier, Fermer le dossier grisé et Télécharger un projet..." src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TSDEV_TELECHARGER_MENU.png" />
+
+<i>Sans dossier ouvert, Fermer le dossier est grisé ; Télécharger un projet... est surligné.</i>
+
+<b>Télécharger un projet...</b> ouvre la boîte <b>Télécharger des projets</b>, la même que celle de [Zero Node.js Developer](#nouveau-demande-357--fichier-télécharger-un-projet) (dont TypeScript Developer reprend la charpente) et de [Rust Developer](#nouveau-demande-378--explorateur-de-dossier-et-fichier-télécharger-un-projet), avec les boutons <b>Télécharger</b>, <b>Ajouter...</b>, <b>Modifier...</b>, <b>Supprimer</b>, <b>Fermer</b> et <b>Aide</b>.
+
+<img width="640" height="480" alt="OS2-Zero : TypeScript Developer, boîte Télécharger des projets avec le projet prédéfini corail-TypeBlue" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TSDEV_TELECHARGER.png" />
+
+<ul>
+	<li><b>Projet prédéfini</b> : <b>corail-TypeBlue</b>, dépôt <code>https://github.com/gladir/corail-TypeBlue</code> (branche main : une suite d'utilitaires en ligne de commande écrits en TypeScript, un fichier par commande, pour l'instant <code>gwbasic.ts</code>), téléchargé dans <b><code>C:\SOURCE\corail-TypeBlue</code></b>.</li>
+	<li><b>Télécharger</b> (ou Entrée, ou double-clic sur la ligne) : <code>GIT.EXE clone https://github.com/gladir/corail-TypeBlue C:\SOURCE\corail-TypeBlue</code>, lancé dans le pseudo-terminal de l'EDI (le répertoire <code>C:\SOURCE</code> est créé s'il manque) ; la sortie de git arrive dans la fenêtre <b>Sortie</b> et le bureau n'est pas gelé. La réussite se juge comme dans Zero Node.js Developer : aucune ligne <code>fatal:</code> ou <code>error:</code> de git, et un dépôt <code>.git</code> dans le dossier. Le dossier est alors ouvert dans l'explorateur (fenêtre <b>Projet</b>, comme Ouvrir un dossier) et ajouté aux Dossiers récents du menu Projet ; sinon une boîte explique l'échec (premier message <code>fatal:</code> de git, adresse, réseau, mandataire).</li>
+	<li>Un dossier qui contient déjà le dépôt : une question propose de le mettre à jour (<code>GIT.EXE -C dossier pull</code>, Oui), de l'ouvrir sans le mettre à jour (Non) ou d'annuler. Un dossier qui existe sans être un dépôt git n'est pas touché (Modifier... pour en choisir un autre). La ligne <b>État</b> de la boîte le dit d'avance : « pas encore téléchargé », « déjà téléchargé (dépôt git) : Télécharger le met à jour », « le dossier existe et n'est pas un dépôt git ».</li>
+	<li><b>Ajouter...</b> et <b>Modifier...</b> ouvrent une petite boîte (nom, adresse du dépôt Git, dossier de destination) : le nom suit l'adresse et le dossier suit le nom (<code>C:\SOURCE\nom</code>) tant qu'on ne les a pas tapés. <b>Supprimer</b> retire le projet de la liste après une question, sans effacer de fichier. <b>Aide</b> (ou F1) montre la rubrique « Télécharger un projet » de l'aide de l'EDI.</li>
+	<li>Le dossier de destination garde sa casse (<code>corail-TypeBlue</code>, et non <code>CORAIL-TYPEBLUE</code>) : il n'est plus passé par <code>FExpand</code>.</li>
+	<li>La liste est gardée dans <b>OS2.INI</b>, application <code>TSDEV</code> (clefs <code>GitProjects</code>, <code>Git<i>N</i>Name</code>, <code>Git<i>N</i>Url</code>, <code>Git<i>N</i>Dir</code>) ; sans <code>GitProjects</code> (liste jamais enregistrée), le projet prédéfini. Derrière un mandataire : <code>SET HTTPS_PROXY=http://hôte:port</code>.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : TypeScript Developer, boîte Ajouter un projet (nom et dossier déduits de l'adresse)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TSDEV_TELECHARGER_AJOUTER.png" />
+
+<img width="640" height="480" alt="OS2-Zero : TypeScript Developer, aide de la boîte Télécharger des projets" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TSDEV_TELECHARGER_AIDE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : TypeScript Developer après le téléchargement de corail-TypeBlue depuis github.com : dossier C:\SOURCE\corail-TypeBlue ouvert dans l'explorateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TSDEV_TELECHARGER_FIN.png" />
+
+<i>Après Télécharger, sur un disque dur HPFS : clone en 7,2 s, « [Projet corail-TypeBlue téléchargé dans C:\SOURCE\corail-TypeBlue] » dans la Sortie, le dossier ouvert dans l'explorateur (<code>gwbasic.ts</code>, LICENSE, README.md) et son nom dans la barre de titre.</i>
+
+<img width="640" height="480" alt="OS2-Zero : TypeScript Developer, question avant de mettre à jour un dépôt déjà téléchargé (git pull)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TSDEV_TELECHARGER_PULL.png" />
+
+<i>Télécharger une seconde fois : la question du git pull (Oui : « [Projet corail-TypeBlue mis à jour : C:\SOURCE\corail-TypeBlue] » en 2,2 s).</i>
+
+<b>Essais (dans QEMU, carte e1000, github.com sans mandataire).</b> <code>TSDEV /TEST</code> : 79 essais, 0 échec, dont 13 nouveaux (liste par défaut, enregistrée puis relue, supprimer, liste vidée, nom d'après l'adresse, dossier par défaut, noms permis, lignes <code>git clone</code> et <code>git pull</code>, chemin sans <code>\</code> final, dossier de destination avec sa casse, rubrique d'aide). Sur le CD en direct : menu Fichier, boîte Télécharger des projets, Aide, puis Télécharger (clone en 6,0 s, dossier ouvert dans l'explorateur). Le disque <code>C:</code> du CD en direct est un petit disque en mémoire qui range les noms en majuscules (<code>DIR C:\SOURCE</code> y montre <code>CORAIL-TYPEBLUE</code>) ; sur un disque dur HPFS construit par MIGTOOLS, le dossier s'appelle bien <code>C:\SOURCE\corail-TypeBlue</code> : Télécharger (clone en 7,2 s), Fermer le dossier redevenu actif puis grisé après Fichier → Fermer le dossier, Ouvrir un dossier..., Télécharger une seconde fois (git pull en 2,2 s), Ajouter... (corail-Red, nom et dossier déduits de l'adresse) puis Supprimer.
 
 ## PL1C, compilateur PL/I (PL1C.PAS)
 
