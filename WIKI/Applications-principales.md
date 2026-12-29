@@ -362,6 +362,31 @@ Le portage a mis au jour quelques défauts corrigés au passage : <b>OS2PC</b> c
 
 <b>Corrigé (OS2PC).</b> Les fichiers de sauvegarde d'Outlink portaient une signature décalée d'un caractère (<code>EBACKUP</code> suivi d'un #0 au lieu de <code>OEBACKUP</code>), par un défaut d'OS2PC sur les constantes chaînes indexées. Outlink est recompilé avec le compilateur corrigé ; les sauvegardes faites avant restent lisibles. Voir [Construction](Construction#os2pc--constante-chaîne-indexée-nomi-corrigé).
 
+<b>Nouveau (demande 368) : optimisations des registres d'OS2PC.</b> La directive <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> est active dans tout OUTLINK.PAS (dans <code>{$IFDEF OS2PC}</code>), avec <code>Register</code> sur 13 petites routines (OsWrB, OsPkB, OsWrW, OsWrL, OsRdL, OsLo16, OsHi16, OsS16, OsPlot, OsKeyPush, OsFillB, OlSortCmp, CalendarDays ; toutes vérifiées dans le listage <code>-asm</code> : entrée <code>NOM_R</code>). Points chauds relevés par échantillonnage du registre EIP dans QEMU et corrigés sans changer ce qui est affiché : les rangées de l'image (fonds, barres, cadres) sont remplies par <code>OsFillB</code> (<code>REP STOSD</code>) au lieu d'un point à la fois, les traits verticaux par <code>OsVSpan</code>, le texte est écrit directement dans l'image avec des bornes calculées une fois par chaîne, le tri des messages est un tri par fusion stable sur des clés préparées une fois (l'ancien tri à bulles relisait les en-têtes du message à chaque comparaison), et le calendrier calcule le moment de chaque rendez-vous une fois par dessin au lieu d'une fois par jour affiché ; les ensembles (<code>In [...]</code>) des fonctions de dates sont remplacés par des comparaisons.
+
+Nouvelle option <code>OUTLINK /BENCH</code> : banc d'essai sur COM1 (100 courriels MIME fictifs du domaine <code>exemple.org</code> : <i>quoted-printable</i> UTF-8, ISO-8859-1, <code>multipart/alternative</code>, pièces jointes en base64, HTML Windows-1252), avec le temps et une empreinte de chaque étape ; rien n'est enregistré. Mesures (QEMU <code>-icount shift=1</code>, temps de l'invité, deux tours identiques à 50 ms près ; « avant » est le source d'origine avec les deux corrections ci-dessous, pour comparer à résultats égaux) :
+
+<table>
+	<tr><th>Étape</th><th>Avant</th><th>Directive seule</th><th>Après</th></tr>
+	<tr><td>Réception de 100 messages (×3)</td><td>2,35 s</td><td>2,05 s</td><td>1,36 s</td></tr>
+	<tr><td>Dessin complet de la fenêtre (×10)</td><td>0,53 s</td><td>0,35 s</td><td>0,06 s</td></tr>
+	<tr><td>Navigation au clavier (260 touches)</td><td>7,06 s</td><td>4,30 s</td><td>0,55 s</td></tr>
+	<tr><td>Clic sur chaque message (×2)</td><td>5,38 s</td><td>3,28 s</td><td>0,42 s</td></tr>
+	<tr><td>Tri par chaque colonne (2 sens)</td><td>15,96 s</td><td>14,69 s</td><td>0,12 s</td></tr>
+	<tr><td>Rédaction d'un message (frappe)</td><td>18,64 s</td><td>12,39 s</td><td>0,64 s</td></tr>
+	<tr><td>Réponse à 20 messages</td><td>1,80 s</td><td>1,17 s</td><td>0,11 s</td></tr>
+	<tr><td>Calendrier (64 jours et mois)</td><td>8,78 s</td><td>7,33 s</td><td>0,40 s</td></tr>
+	<tr><td>Agenda du jour et nouveau rendez-vous</td><td>7,20 s</td><td>5,71 s</td><td>0,36 s</td></tr>
+	<tr><td>Boîtes de dialogue (6 × 3)</td><td>2,22 s</td><td>1,46 s</td><td>0,25 s</td></tr>
+	<tr><td><b>Total</b></td><td><b>69,92 s</b></td><td><b>52,73 s</b></td><td><b>4,27 s</b></td></tr>
+</table>
+
+Les empreintes (messages lus, image dessinée, ordre des tris, rendez-vous) sont les mêmes avant et après pour toutes les étapes. OUTLINK.EXE (non compressé, banc compris) : 1 119 232 octets avant, 986 112 avec la directive seule, 989 696 après (1 064 960 octets sans le banc avant la demande).
+
+<b>Corrigé (demande 368).</b> Deux défauts trouvés par le banc : (1) le calendrier marquait d'une étoile des jours sans rendez-vous (sur la capture ci-dessous, seul le 29 doit l'être ; avant, la plupart des jours du mois l'étaient) : <code>TEventMoment(Days)</code>, transtypage par un alias de <code>Real</code>, ne chargeait pas la valeur dans le x87 avec OS2PC ; le calcul s'écrit maintenant <code>Days * 1440.0</code>. (2) Des messages reçus sans pièce jointe recevaient le trombone : dans <code>Pos('ATTACHMENT', OlUp(OlHdr(...)))</code>, le motif placé par OS2PC dans son anneau de chaînes temporaires était recouvert par les centaines de chaînes temporaires d'<code>OlHdr</code> avant l'appel ; l'en-tête est maintenant d'abord rangé dans une variable.
+
+<img width="640" height="480" alt="OS2-Zero : Outlink, courriel ouvert et calendrier avec un rendez-vous le 29 décembre" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OUTLINK_CALENDRIER.png" />
+
 
 ## Gestionnaire des tâches (TASKMGR.PAS)
 

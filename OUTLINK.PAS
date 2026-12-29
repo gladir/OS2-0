@@ -219,12 +219,26 @@
   - Police bitmap integree pour le rendu de texte
   - Palette de couleurs Windows 95/98 pour l'apparence
 
+  Banc d'essai et optimisations (demande 368):
+  - OUTLINK /BENCH : 100 courriels MIME fictifs (exemple.org) recus, dessin,
+    navigation, clics, tris, redaction, reponses, calendrier, agenda et
+    boites de dialogue ; temps et empreintes sur COM1, rien n'est enregistre
+  - directive REGVAR,PEEPHOLE d'OS2PC, Register sur les petites routines,
+    remplissages par OsFillB (REP STOSD), segments verticaux, texte ecrit
+    directement dans l'image, tri par fusion sur des cles preparees,
+    moments des rendez-vous calcules une fois par dessin du calendrier
+
   ============================================================================
 }
 
 Program OUTLINK;
 
 {$R-,S-}
+{ optimiseur d'OS2PC (demande 368) : variables dans ESI, EDI et EBX et
+  lucarne, pour tout le programme sauf le banc d'essai (/BENCH) }
+{$IFDEF OS2PC}
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 
 
 { ====================================================================== }
@@ -471,7 +485,7 @@ Var
 
 { --- utilitaires --- }
 
-Procedure OsWrB(A, V : LongInt);
+Procedure OsWrB(A, V : LongInt); Register;
 Type PB1 = ^Byte;
 Var Q : PB1;
 Begin
@@ -479,7 +493,7 @@ Begin
  Q^ := V;
 End;
 
-Function OsPkB(A : LongInt) : LongInt;
+Function OsPkB(A : LongInt) : LongInt; Register;
 Type PB2 = ^Byte;
 Var Q : PB2;
 Begin
@@ -487,17 +501,17 @@ Begin
  OsPkB := Q^;
 End;
 
-Procedure OsWrW(A, V : LongInt);
+Procedure OsWrW(A, V : LongInt); Register;
 Begin
  OsWrB(A, V And 255); OsWrB(A + 1, (V Shr 8) And 255);
 End;
 
-Procedure OsWrL(A, V : LongInt);
+Procedure OsWrL(A, V : LongInt); Register;
 Begin
  OsWrW(A, V And $FFFF); OsWrW(A + 2, (V Shr 16) And $FFFF);
 End;
 
-Function OsRdL(A : LongInt) : LongInt;
+Function OsRdL(A : LongInt) : LongInt; Register;
 Begin
  OsRdL := OsPkB(A) Or (OsPkB(A + 1) Shl 8) Or (OsPkB(A + 2) Shl 16) Or (OsPkB(A + 3) Shl 24);
 End;
@@ -521,17 +535,17 @@ Begin
  OsZs2 := LongInt(@OsZ2);
 End;
 
-Function OsLo16(V : LongInt) : LongInt;
+Function OsLo16(V : LongInt) : LongInt; Register;
 Begin
  OsLo16 := V And $FFFF;
 End;
 
-Function OsHi16(V : LongInt) : LongInt;
+Function OsHi16(V : LongInt) : LongInt; Register;
 Begin
  OsHi16 := (V Shr 16) And $FFFF;
 End;
 
-Function OsS16(V : LongInt) : LongInt;
+Function OsS16(V : LongInt) : LongInt; Register;
 Begin
  V := V And $FFFF;
  If V >= $8000 Then V := V - $10000;
@@ -561,7 +575,7 @@ Begin
 End;
 
 { point dans la fenetre de dessin (origine et decoupage de SetViewPort) }
-Procedure OsPlot(X, Y, C : LongInt);
+Procedure OsPlot(X, Y, C : LongInt); Register;
 Begin
  X := X + OsVX1; Y := Y + OsVY1;
  If OsClip Then
@@ -570,8 +584,32 @@ Begin
  OsFb^[(OsH - 1 - Y) * OsW + X] := C And 15;
 End;
 
+{ remplit N octets (N > 0) a l'adresse Dst avec l'octet C : par mots de
+  4 octets (REP STOSD), puis les 0 a 3 derniers (REP STOSB), comme FillB
+  de 1942.PAS (demande 368) }
+Procedure OsFillB(Dst, N, C : LongInt); Register;
+Begin
+  asm
+    push edi
+    mov edi,Dst
+    mov eax,C
+    and eax,0FFh
+    mov edx,01010101h
+    mul edx
+    mov ecx,N
+    mov edx,ecx
+    shr ecx,2
+    cld
+    rep stosd
+    mov ecx,edx
+    and ecx,3
+    rep stosb
+    pop edi
+  end;
+End;
+
 Procedure OsSpan(X1, X2, Y, C : LongInt);
-Var A, X : LongInt;
+Var A : LongInt;
 Begin
  X1 := X1 + OsVX1; X2 := X2 + OsVX1; Y := Y + OsVY1;
  If OsClip Then
@@ -585,7 +623,34 @@ Begin
  If X2 > OsW - 1 Then X2 := OsW - 1;
  If X2 < X1 Then Exit;
  A := (OsH - 1 - Y) * OsW;
- For X := X1 To X2 Do OsFb^[A + X] := C And 15;
+ { demande 368 : un seul remplissage (OsFillB) au lieu d'une boucle par point }
+ OsFillB(LongInt(@OsFb^[A + X1]), X2 - X1 + 1, C And 15);
+End;
+
+{ segment vertical X, Y1..Y2 (coordonnees de la fenetre de dessin) :
+  les memes points qu'OsPlot pour chaque Y, sans recalculer les bornes
+  (demande 368 ; bords des cadres et lignes verticales de GLine) }
+Procedure OsVSpan(X, Y1, Y2, C : LongInt);
+Var A, Y, T : LongInt;
+Begin
+ X := X + OsVX1; Y1 := Y1 + OsVY1; Y2 := Y2 + OsVY1;
+ If Y1 > Y2 Then Begin T := Y1; Y1 := Y2; Y2 := T; End;
+ If OsClip Then
+ Begin
+  If (X < OsVX1) Or (X > OsVX2) Then Exit;
+  If Y1 < OsVY1 Then Y1 := OsVY1;
+  If Y2 > OsVY2 Then Y2 := OsVY2;
+ End;
+ If (X < 0) Or (X >= OsW) Then Exit;
+ If Y1 < 0 Then Y1 := 0;
+ If Y2 > OsH - 1 Then Y2 := OsH - 1;
+ C := C And 15;
+ A := (OsH - 1 - Y1) * OsW + X;
+ For Y := Y1 To Y2 Do
+ Begin
+  OsFb^[A] := C;
+  A := A - OsW;
+ End;
 End;
 
 Procedure OsTouchL(X1, Y1, X2, Y2 : LongInt);
@@ -664,6 +729,11 @@ Begin
  If Y1 = Y2 Then
  Begin
   If X1 <= X2 Then OsSpan(X1, X2, Y1, OsColor) Else OsSpan(X2, X1, Y1, OsColor);
+  Exit;
+ End;
+ If X1 = X2 Then
+ Begin
+  OsVSpan(X1, Y1, Y2, OsColor);
   Exit;
  End;
  Dx := Abs(X2 - X1); Dy := -Abs(Y2 - Y1);
@@ -775,21 +845,56 @@ Begin
  GEllipse(X, Y, 0, 360, XR, YR);
 End;
 
-{ texte : police 8 x 8, fond transparent }
+{ texte : police 8 x 8, fond transparent. Demande 368 : les points vont
+  directement dans l'image, rangee par rangee ; les bornes (fenetre de
+  dessin si OsClip, puis image) sont calculees une fois : chaque point
+  est ecrit si et seulement si OsPlot l'aurait ecrit }
 Procedure GOutTextXY(X, Y : Integer; S : String);
-Var I, R, K, B, C : LongInt;
+Var I, R, K, B, C, N, X0, AX, AY, XLo, XHi, YLo, YHi, Row : LongInt;
 Begin
- If S = '' Then Exit;
- OsTouchL(X, Y, X + Length(S) * 8 - 1, Y + 7);
- For I := 1 To Length(S) Do
+ N := Length(S);
+ If N = 0 Then Exit;
+ OsTouchL(X, Y, X + N * 8 - 1, Y + 7);
+ XLo := 0; XHi := OsW - 1; YLo := 0; YHi := OsH - 1;
+ If OsClip Then
  Begin
-  C := Ord(S[I]);
-  For R := 0 To 7 Do
+  If OsVX1 > XLo Then XLo := OsVX1;
+  If OsVX2 < XHi Then XHi := OsVX2;
+  If OsVY1 > YLo Then YLo := OsVY1;
+  If OsVY2 < YHi Then YHi := OsVY2;
+ End;
+ C := OsColor And 15;
+ X0 := X + OsVX1;
+ For R := 0 To 7 Do
+ Begin
+  AY := Y + OsVY1 + R;
+  If (AY >= YLo) And (AY <= YHi) Then
   Begin
-   B := Font8[C * 8 + R];
-   If B <> 0 Then
-    For K := 0 To 7 Do
-     If (B And ($80 Shr K)) <> 0 Then OsPlot(X + (I - 1) * 8 + K, Y + R, OsColor);
+   Row := (OsH - 1 - AY) * OsW;
+   AX := X0;
+   For I := 1 To N Do
+   Begin
+    B := Font8[Ord(S[I]) * 8 + R];
+    If B <> 0 Then
+     If (AX >= XLo) And (AX + 7 <= XHi) Then
+     Begin
+      { caractere entier dans les bornes : 8 essais de bits, sans bornes }
+      K := Row + AX;
+      If (B And $80) <> 0 Then OsFb^[K] := C;
+      If (B And $40) <> 0 Then OsFb^[K + 1] := C;
+      If (B And $20) <> 0 Then OsFb^[K + 2] := C;
+      If (B And $10) <> 0 Then OsFb^[K + 3] := C;
+      If (B And $08) <> 0 Then OsFb^[K + 4] := C;
+      If (B And $04) <> 0 Then OsFb^[K + 5] := C;
+      If (B And $02) <> 0 Then OsFb^[K + 6] := C;
+      If (B And $01) <> 0 Then OsFb^[K + 7] := C;
+     End
+     Else
+      For K := 0 To 7 Do
+       If (B And ($80 Shr K)) <> 0 Then
+        If (AX + K >= XLo) And (AX + K <= XHi) Then OsFb^[Row + AX + K] := C;
+    AX := AX + 8;
+   End;
   End;
  End;
 End;
@@ -846,7 +951,7 @@ End;
 
 { --- clavier : file de touches (codes de ReadKey) --- }
 
-Procedure OsKeyPush(C : LongInt);
+Procedure OsKeyPush(C : LongInt); Register;
 Var N : LongInt;
 Begin
  N := (OsKTail + 1) Mod OsKeyMax;
@@ -1460,6 +1565,20 @@ Begin
  If P >= 0 Then OlBodyStart := P + 2 Else OlBodyStart := E;
 End;
 
+{ B[P..P+N[ en chaine (254 caracteres au plus, comme une concatenation
+  d'OS2PC), copiee d'un seul Move avec l'octet nul de fin. Demande 368 :
+  remplace les boucles Line := Line + Chr(...) des lectures d'en-tetes }
+Function OlBufStr(B : PFbArr; P, N : LongInt) : String;
+Var S : String;
+Begin
+ If N < 0 Then N := 0;
+ If N > 254 Then N := 254;
+ S[0] := Chr(N);
+ If N > 0 Then Move(B^[P], S[1], N);
+ S[N + 1] := #0;
+ OlBufStr := S;
+End;
+
 { valeur de l'en-tete Name (lignes de suite depliees) }
 Function OlHdr(B : PFbArr; S, E : LongInt; Name : String) : String;
 Var P, Q, HE, K : LongInt; Line, Key, Value, UName : String; Found : Boolean;
@@ -1473,9 +1592,9 @@ Begin
  Begin
   Q := P;
   While (Q < HE) And (B^[Q] <> 13) And (B^[Q] <> 10) Do Inc(Q);
-  Line := '';
-  For K := P To Q - 1 Do
-   If Length(Line) < 250 Then Line := Line + Chr(B^[K]);
+  K := Q - P;
+  If K > 250 Then K := 250;
+  Line := OlBufStr(B, P, K);
   P := Q;
   If (P < HE) And (B^[P] = 13) Then Inc(P);
   If (P < HE) And (B^[P] = 10) Then Inc(P);
@@ -5397,6 +5516,8 @@ Function CalendarPaneWidth: Integer; Forward;
 Procedure EventNew(Meeting: Boolean); Forward;
 Procedure EventAgenda; Forward;
 Function EventOnDay(Const E: TCalendarEvent; Y,M,D: Integer): Boolean; Forward;
+Function EventMoment(Date,Time: String): TEventMoment; Forward;
+Function EventDate(Y,M,D: Integer): String; Forward;
 Procedure EventDraw; Forward;
 Function WriteMessageFile(Path: TMailText; AllowReplace: Boolean): Boolean; Forward;
 Function MailTextBody(Const Raw: TMailText; Depth: Integer): TMailText; Forward;
@@ -20701,10 +20822,11 @@ Begin
 End;
 
 { Calendrier gregorien : aucune donnee de demonstration ni dependance externe. }
-Function CalendarDays(Year,Month: Integer): Integer;
+Function CalendarDays(Year,Month: Integer): Integer; Register;
 Begin
  CalendarDays:=31;
- If Month In [4,6,9,11] Then CalendarDays:=30;
+ { demande 368 : comparaisons au lieu de l'ensemble [4,6,9,11] reconstruit a chaque appel }
+ If (Month=4) Or (Month=6) Or (Month=9) Or (Month=11) Then CalendarDays:=30;
  If Month=2 Then Begin
   CalendarDays:=28;
   If (Year Mod 4=0) And ((Year Mod 100<>0) Or (Year Mod 400=0)) Then CalendarDays:=29;
@@ -20812,6 +20934,9 @@ Procedure DrawCalendar;
 Const WeekDays: Array[0..6] Of String[3]=('Lun','Mar','Mer','Jeu','Ven','Sam','Dim');
 Var X,Y,W,H,I,Col,Day,First,CX,CY,Top,Left,Width: Integer; TY,TM,TD,TW: Word;
  Text,Number: String; Bg,Fg: Word; EventIndex: Integer;
+ { demande 368 : debut et fin de chaque evenement calcules une fois par
+   dessin (EventOnDay les recalculait pour chacun des 42 jours) }
+ EvS,EvE: Array[0..127] Of TEventMoment; DayStart: TEventMoment; NEv: Integer;
 Begin
  If Not CalendarInitialized Then CalendarToday;
  GetDate(TY,TM,TD,TW); CalendarGeometry(X,Y,W,H); Top:=Layout.ToolBarRect.Y2+1;
@@ -20828,6 +20953,11 @@ Begin
  GSetColor(Black); GOutTextXY(Left+12,Top+74,Text);
  For I:=0 To 6 Do GOutTextXY(X+I*W+2,Y-18,WeekDays[I]);
  First:=CalendarFirstDay(CalendarYear,CalendarMonth);
+ NEv:=EventCount; If NEv>128 Then NEv:=128;
+ For EventIndex:=0 To NEv-1 Do Begin
+  EvS[EventIndex]:=EventMoment(CalendarEvents[EventIndex].StartDate,CalendarEvents[EventIndex].StartTime);
+  EvE[EventIndex]:=EventMoment(CalendarEvents[EventIndex].EndDate,CalendarEvents[EventIndex].EndTime);
+ End;
  For I:=0 To 41 Do Begin
   Col:=I Mod 7; CX:=X+Col*W; CY:=Y+(I Div 7)*H;
   Day:=I-First+1; Bg:=White; Fg:=Black;
@@ -20837,8 +20967,10 @@ Begin
   GRectangle(CX,CY,CX+W-1,CY+H-1);
   If (Day>=1) And (Day<=CalendarDays(CalendarYear,CalendarMonth)) Then Begin
    Str(Day,Text); GSetColor(Fg); GOutTextXY(CX+4,CY+6,Text);
-   For EventIndex:=0 To EventCount-1 Do
-    If EventOnDay(CalendarEvents[EventIndex],CalendarYear,CalendarMonth,Day) Then Begin
+   { meme condition qu'EventOnDay }
+   If NEv>0 Then DayStart:=EventMoment(EventDate(CalendarYear,CalendarMonth,Day),'00:00');
+   For EventIndex:=0 To NEv-1 Do
+    If (EvS[EventIndex]<DayStart+1440) And (EvE[EventIndex]>DayStart) Then Begin
      GOutTextXY(CX+W-10,CY+H-12,'*'); Break;
     End;
    If (TY=CalendarYear) And (TM=CalendarMonth) And (TD=Day) Then Begin
@@ -20941,7 +21073,7 @@ Begin
  EventParseDate:=False;
  If (Length(S)<>10) Then Exit;
  If (S[5]<>'-') Or (S[8]<>'-') Then Exit;
- For I:=1 To 10 Do If Not (I In [5,8]) And Not (S[I] In ['0'..'9']) Then Exit;
+ For I:=1 To 10 Do If (I<>5) And (I<>8) And ((S[I]<'0') Or (S[I]>'9')) Then Exit;
  Val(Copy(S,1,4),Y,C); Val(Copy(S,6,2),M,C); Val(Copy(S,9,2),D,C);
  If (Y<1) Or (Y>9999) Or (M<1) Or (M>12) Then Exit;
  EventParseDate:=(D>=1) And (D<=CalendarDays(Y,M));
@@ -20952,13 +21084,16 @@ Var Y,M,D,H,Mi,C,I: Integer; Days: LongInt;
 Begin
  EventMoment:=-1;
  If Not EventParseDate(Date,Y,M,D) Or (Length(Time)<>5) Then Exit;
- If (Time[3]<>':') Or Not (Time[1] In ['0'..'9']) Or Not (Time[2] In ['0'..'9']) Or
-    Not (Time[4] In ['0'..'9']) Or Not (Time[5] In ['0'..'9']) Then Exit;
+ If (Time[3]<>':') Or (Time[1]<'0') Or (Time[1]>'9') Or (Time[2]<'0') Or (Time[2]>'9') Or
+    (Time[4]<'0') Or (Time[4]>'9') Or (Time[5]<'0') Or (Time[5]>'9') Then Exit;
  Val(Copy(Time,1,2),H,C); Val(Copy(Time,4,2),Mi,C);
  If (H>23) Or (Mi>59) Then Exit;
  Days:=LongInt(Y-1)*365+(Y-1) Div 4-(Y-1) Div 100+(Y-1) Div 400+D-1;
  For I:=1 To M-1 Do Inc(Days,CalendarDays(Y,I));
- EventMoment:=(TEventMoment(Days)*1440)+H*60+Mi;
+ { demande 368 : OS2PC ne charge pas la valeur d'un transtypage par un
+   alias de Real (TEventMoment(Days)) sur la pile du x87 : le moment
+   calcule etait faux. Days * 1440.0 donne la meme valeur, exacte. }
+ EventMoment:=(Days*1440.0)+H*60+Mi;
 End;
 
 Function EventOnDay(Const E: TCalendarEvent; Y,M,D: Integer): Boolean;
@@ -23164,7 +23299,13 @@ Begin
  Msg.Subject := OlHeaderText(OlHdr(B, 0, L, 'Subject'));
  Msg.DateFull := Copy(OlHdr(B, 0, L, 'Date'), 1, 25); Msg.DateStr := OlShortDate(OlHdr(B, 0, L, 'Date'));
  Msg.Size := L;
- Msg.HasAttachment := Pos('ATTACHMENT', OlUp(OlHdr(B, 0, L, 'Content-Type'))) > 0;
+ { demande 368 : l'en-tete est d'abord range dans une variable. Avec
+   Pos('ATTACHMENT', OlUp(OlHdr(...))), OS2PC placait le motif dans un
+   tampon temporaire de son anneau de 256 chaines, que les centaines de
+   chaines temporaires d'OlHdr recouvraient avant l'appel de Pos : des
+   messages sans piece jointe recevaient l'icone du trombone. }
+ Line := OlUp(OlHdr(B, 0, L, 'Content-Type'));
+ Msg.HasAttachment := Pos('ATTACHMENT', Line) > 0;
  If Not Msg.HasAttachment Then
   Msg.HasAttachment := (OlFind(B, 0, L, 'attachment') >= 0) Or (OlFind(B, 0, L, 'ATTACHMENT') >= 0) Or
                        (OlFind(B, 0, L, 'Attachment') >= 0);
@@ -23174,8 +23315,7 @@ Begin
  Begin
   Q := P;
   While (Q < OlTxLen) And (OlTx[Q] <> 10) Do Inc(Q);
-  Line := '';
-  For K := P To Q - 1 Do If Length(Line) < 255 Then Line := Line + Chr(OlTx[K]);
+  Line := OlBufStr(@OlTx, P, Q - P);
   Repeat
    N := Length(Line);
    If N > 80 Then N := 80;
@@ -24091,33 +24231,114 @@ Begin
  CompareMessages := Result;
 End;
 
+{ Cles de tri preparees une fois par message (demande 368) : CompareMessages
+  recalculait MailUpper ou MessageDateKey (qui relit l'en-tete Date de la
+  source complete) a chaque comparaison du tri a bulles. }
+Var
+ OlSortType : TColumnType;
+ OlSortDesc : Boolean;
+ OlSortKL : Array[0..MAX_MESSAGES-1] Of LongInt;
+ OlSortKR : Array[0..MAX_MESSAGES-1] Of Real;
+ OlSortKS : Array[0..MAX_MESSAGES-1] Of String[80];
+
+{ meme resultat que CompareMessages pour les messages d'origine A et B }
+Function OlSortCmp(A, B: LongInt): LongInt; Register;
+Var R: LongInt;
+Begin
+ R := 0;
+ Case OlSortType Of
+  ctPriority, ctAttachment, ctFlag, ctSize:
+   If OlSortKL[A] < OlSortKL[B] Then R := -1
+   Else If OlSortKL[A] > OlSortKL[B] Then R := 1;
+  ctFrom, ctSubject:
+   If OlSortKS[A] < OlSortKS[B] Then R := -1
+   Else If OlSortKS[A] > OlSortKS[B] Then R := 1;
+  ctDate:
+   If OlSortKR[A] < OlSortKR[B] Then R := -1
+   Else If OlSortKR[A] > OlSortKR[B] Then R := 1;
+ End;
+ If OlSortDesc Then R := -R;
+ OlSortCmp := R;
+End;
+
 { Trie la liste des messages selon la colonne active }
 Procedure SortMessageList;
 Var
- I, J: Integer;
+ I, J, K, N, W, Lo, Mid, Hi, A, B: LongInt;
+ Idx, Tmp: Array[0..MAX_MESSAGES-1] Of LongInt;
+ Done: Array[0..MAX_MESSAGES-1] Of Boolean;
  Temp: TMessage;
  TempSource: TBigRef;
 Begin
  If (SortColumn < 0) Or (SortColumn >= ColumnCount) Then Exit;
  If SortOrder = soNone Then Exit;
+ N := MessageCount;
+ If N < 2 Then Exit;
+ If N > MAX_MESSAGES Then N := MAX_MESSAGES;
 
- { Tri stable : les messages de meme valeur conservent leur ordre. }
- For I := 0 To MessageCount - 2 Do Begin
-  For J := 0 To MessageCount - I - 2 Do Begin
-   If CompareMessages(J, J + 1) > 0 Then Begin
-    Temp := Messages^[J];
-    Messages^[J] := Messages^[J + 1];
-    Messages^[J + 1] := Temp;
-    TempSource := MessageSources[J];
-    MessageSources[J] := MessageSources[J+1];
-    MessageSources[J+1] := TempSource;
-    If SelectedMessage=J Then SelectedMessage:=J+1
-    Else If SelectedMessage=J+1 Then SelectedMessage:=J;
-    If LastSelectedMessage=J Then LastSelectedMessage:=J+1
-    Else If LastSelectedMessage=J+1 Then LastSelectedMessage:=J;
-   End;
+ { Tri stable : les messages de meme valeur conservent leur ordre. Le tri
+   a bulles d'origine est remplace par un tri par fusion stable sur les
+   cles preparees (meme ordre final), puis les messages sont deplaces une
+   seule fois (cycles de la permutation). }
+ OlSortType := Columns[SortColumn].ColType;
+ OlSortDesc := SortOrder = soDescending;
+ For I := 0 To N - 1 Do Begin
+  Case OlSortType Of
+   ctPriority: OlSortKL[I] := Ord(Messages^[I].Priority);
+   ctAttachment: If Messages^[I].HasAttachment Then OlSortKL[I] := 0 Else OlSortKL[I] := 1;
+   ctFlag: If Messages^[I].IsFlagged Then OlSortKL[I] := 0 Else OlSortKL[I] := 1;
+   ctSize: OlSortKL[I] := Messages^[I].Size;
+   ctFrom: OlSortKS[I] := MailUpper(Messages^[I].FromName);
+   ctSubject: OlSortKS[I] := MailUpper(Messages^[I].Subject);
+   ctDate: OlSortKR[I] := MessageDateKey(I);
   End;
+  Idx[I] := I;
  End;
+ W := 1;
+ While W < N Do Begin
+  Lo := 0;
+  While Lo < N Do Begin
+   Mid := Lo + W; If Mid > N Then Mid := N;
+   Hi := Lo + 2 * W; If Hi > N Then Hi := N;
+   A := Lo; B := Mid; K := Lo;
+   While (A < Mid) And (B < Hi) Do Begin
+    If OlSortCmp(Idx[A], Idx[B]) > 0 Then Begin Tmp[K] := Idx[B]; Inc(B); End
+    Else Begin Tmp[K] := Idx[A]; Inc(A); End;
+    Inc(K);
+   End;
+   While A < Mid Do Begin Tmp[K] := Idx[A]; Inc(A); Inc(K); End;
+   While B < Hi Do Begin Tmp[K] := Idx[B]; Inc(B); Inc(K); End;
+   Lo := Hi;
+  End;
+  For I := 0 To N - 1 Do Idx[I] := Tmp[I];
+  W := W * 2;
+ End;
+
+ { Selection : suit le message comme dans le tri a bulles }
+ A := -1; B := -1;
+ For I := 0 To N - 1 Do Begin
+  If Idx[I] = SelectedMessage Then A := I;
+  If Idx[I] = LastSelectedMessage Then B := I;
+ End;
+ If A >= 0 Then SelectedMessage := A;
+ If B >= 0 Then LastSelectedMessage := B;
+
+ { Nouvelle place K : ancien message Idx[K] }
+ For I := 0 To N - 1 Do Done[I] := Idx[I] = I;
+ For I := 0 To N - 1 Do
+  If Not Done[I] Then Begin
+   Temp := Messages^[I]; TempSource := MessageSources[I];
+   K := I;
+   Repeat
+    J := Idx[K]; Done[K] := True;
+    If J = I Then Begin
+     Messages^[K] := Temp; MessageSources[K] := TempSource;
+    End Else Begin
+     Messages^[K] := Messages^[J]; MessageSources[K] := MessageSources[J];
+    End;
+    K := J;
+   Until J = I;
+  End;
 End;
 
 { Boite modale de tri, entierement dessinee avec les routines graphiques. }
@@ -28013,6 +28234,653 @@ Begin
  End;
 End;
 
+{ ====================================================================== }
+{             MESURES (/BENCH, sortie sur COM1) - demande 368              }
+{ ====================================================================== }
+{ OUTLINK /BENCH ouvre la fenetre comme d'habitude, prepare en memoire    }
+{ 100 courriels fictifs (comptes exemple.org : texte quoted-printable en  }
+{ UTF-8, ISO-8859-1 8 bits, multipart/alternative texte base64 et HTML,   }
+{ multipart/mixed avec piece jointe base64, HTML seul en Windows-1252,    }
+{ en-tetes MIME =?UTF-8?Q?...?= et =?ISO-8859-1?B?...?=) et 100 rendez-   }
+{ vous, puis enchaine les operations de l'utilisateur en appelant les     }
+{ memes routines que la souris et le clavier : reception (analyse des     }
+{ 100 messages, comme Envoyer/Recevoir), dessin complet, navigation au    }
+{ clavier, clics sur les messages, tris par colonne, redaction d'un       }
+{ message, reponses, calendrier et agenda, boites de dialogue. Chaque     }
+{ etape ecrit sur COM1 son temps (minuterie du noyau) et une empreinte    }
+{ (messages, ordre de la liste, image) : deux versions du programme       }
+{ doivent donner les memes empreintes. Le programme se ferme ensuite      }
+{ sans rien enregistrer (ni cache, ni agenda, ni comptes). Le code du     }
+{ banc lui-meme est compile sans l'optimiseur, pour couter le meme temps  }
+{ avant et apres la demande 368.                                          }
+
+{$IFDEF OS2PC}
+{$OPTIMIZATION OFF}
+{$ENDIF}
+
+Var
+ BnSeed, BnT0, BnTot, BnStartTick, BnLen, BnTmpLen : LongInt;
+ BnWanted : Boolean;
+ BnBuf, BnTmp : PFbArr;
+ BnOff, BnSz : Array[0..MAX_MESSAGES - 1] Of LongInt;
+
+{ ecriture directe sur le port serie COM1 }
+Procedure BnRaw(S : String);
+Var I, C : LongInt;
+Begin
+ For I := 1 To Length(S) Do
+ Begin
+  C := Ord(S[I]);
+  asm
+   mov dx,3FDh
+   mov ecx,20000000
+  @w:
+   in al,dx
+   test al,20h
+   jnz @ok
+   dec ecx
+   jnz @w
+  @ok:
+   mov dx,3F8h
+   mov eax,C
+   out dx,al
+  end;
+ End;
+End;
+
+Procedure BnLog(S : String);
+Begin
+ BnRaw(S + #13#10);
+End;
+
+Function BnRnd(N : LongInt) : LongInt;
+Begin
+ BnSeed := BnSeed Xor (BnSeed Shl 13);
+ BnSeed := BnSeed Xor ((BnSeed Shr 17) And $7FFF);
+ BnSeed := BnSeed Xor (BnSeed Shl 5);
+ BnRnd := (BnSeed And $7FFFFFFF) Mod N;
+End;
+
+Function BnMix(H, V : LongInt) : LongInt;
+Begin
+ BnMix := (H Xor V) * 16777619;
+End;
+
+Function BnHex(V : LongInt) : String;
+Const Hx : String[16] = '0123456789ABCDEF';
+Var S : String; I : LongInt;
+Begin
+ S := '';
+ For I := 7 DownTo 0 Do S := S + Hx[((V Shr (I * 4)) And 15) + 1];
+ BnHex := S;
+End;
+
+Function BnNum(V : LongInt) : String;
+Var S : String;
+Begin
+ Str(V, S);
+ BnNum := S;
+End;
+
+Function BnHashS(H : LongInt; S : String) : LongInt;
+Var I : LongInt;
+Begin
+ For I := 1 To Length(S) Do H := BnMix(H, Ord(S[I]));
+ BnHashS := BnMix(H, 255);
+End;
+
+{ empreinte de l'image (zone client) }
+Function BnHashFb(H : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+ For K := 0 To OsW * OsH - 1 Do H := BnMix(H, OsFb^[K]);
+ BnHashFb := H;
+End;
+
+{ empreinte des messages (champs, corps et taille des sources) }
+Function BnHashMsgs(H : LongInt) : LongInt;
+Var I, K : LongInt;
+Begin
+ H := BnMix(H, MessageCount);
+ For I := 0 To MessageCount - 1 Do
+ Begin
+  H := BnHashS(H, Messages^[I].MsgID); H := BnHashS(H, Messages^[I].FromName);
+  H := BnHashS(H, Messages^[I].FromEmail); H := BnHashS(H, Messages^[I].ToName);
+  H := BnHashS(H, Messages^[I].ToEmail); H := BnHashS(H, Messages^[I].CcEmail);
+  H := BnHashS(H, Messages^[I].Subject); H := BnHashS(H, Messages^[I].DateStr);
+  H := BnHashS(H, Messages^[I].DateFull); H := BnMix(H, Messages^[I].DateSort);
+  H := BnMix(H, Messages^[I].Size); H := BnMix(H, Ord(Messages^[I].Priority));
+  H := BnMix(H, Ord(Messages^[I].HasAttachment)); H := BnMix(H, Ord(Messages^[I].IsRead));
+  H := BnMix(H, Ord(Messages^[I].IsFlagged)); H := BnMix(H, Ord(Messages^[I].IsSelected));
+  H := BnMix(H, Messages^[I].BodyLineCount);
+  For K := 0 To Messages^[I].BodyLineCount - 1 Do H := BnHashS(H, Messages^[I].Body[K]);
+  H := BnMix(H, MessageSources[I].L);
+ End;
+ BnHashMsgs := H;
+End;
+
+{ ordre de la liste et selection }
+Function BnHashOrder(H : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+ For I := 0 To MessageCount - 1 Do
+ Begin
+  H := BnHashS(H, Messages^[I].MsgID);
+  H := BnMix(H, Ord(Messages^[I].IsSelected));
+  If MessageSources[I].L > 0 Then H := BnMix(H, MessageSources[I].P^[MessageSources[I].L Div 2]);
+ End;
+ H := BnMix(H, SelectedMessage); H := BnMix(H, LastSelectedMessage);
+ H := BnMix(H, MessageScrollOffset);
+ BnHashOrder := H;
+End;
+
+Procedure BnBegin;
+Begin
+ BnT0 := KTicks;
+End;
+
+Procedure BnEnd(Nm : String; H : LongInt);
+Var Dt : LongInt;
+Begin
+ Dt := KTicks - BnT0;
+ BnTot := BnTot + Dt;
+ While Length(Nm) < 46 Do Nm := Nm + ' ';
+ BnLog('BENCH ' + Nm + BnNum(Dt) + ' ms  empreinte ' + BnHex(H));
+End;
+
+{ --- courriels fictifs --- }
+
+Procedure BnPut(S : String);
+Var K : LongInt;
+Begin
+ For K := 1 To Length(S) Do
+ Begin
+  BnBuf^[BnLen] := Ord(S[K]);
+  Inc(BnLen);
+ End;
+End;
+
+Procedure BnLn(S : String);
+Begin
+ BnPut(S + #13#10);
+End;
+
+Procedure BnTmpPut(S : String);
+Var K : LongInt;
+Begin
+ For K := 1 To Length(S) Do
+ Begin
+  BnTmp^[BnTmpLen] := Ord(S[K]);
+  Inc(BnTmpLen);
+ End;
+End;
+
+{ page 850 (accents des chaines du programme) -> UTF-8 ou ISO-8859-1 }
+Function BnCode(S : String; Utf8 : Boolean) : String;
+Var R : String; K, C : LongInt;
+Begin
+ R := '';
+ For K := 1 To Length(S) Do
+ Begin
+  C := Ord(S[K]);
+  If C >= 128 Then
+  Begin
+   Case C Of
+    130 : C := $E9; 138 : C := $E8; 136 : C := $EA;
+    133 : C := $E0; 135 : C := $E7; 147 : C := $F4;
+   Else C := Ord('?');
+   End;
+   If Utf8 Then R := R + Chr($C3) + Chr(C - $40) Else R := R + Chr(C);
+  End
+  Else R := R + Chr(C);
+ End;
+ BnCode := R;
+End;
+
+Function BnHx2(V : LongInt) : String;
+Const Hx : String[16] = '0123456789ABCDEF';
+Begin
+ BnHx2 := Hx[(V Shr 4) + 1] + Hx[(V And 15) + 1];
+End;
+
+{ ligne en quoted-printable (coupures douces a 72 colonnes) }
+Procedure BnQPLine(S : String);
+Var K, C, Col : LongInt; T : String;
+Begin
+ Col := 0;
+ For K := 1 To Length(S) Do
+ Begin
+  C := Ord(S[K]);
+  If (C >= 128) Or (C = Ord('=')) Then T := '=' + BnHx2(C) Else T := Chr(C);
+  If Col + Length(T) > 72 Then
+  Begin
+   BnPut('=' + #13#10);
+   Col := 0;
+  End;
+  BnPut(T);
+  Col := Col + Length(T);
+ End;
+ BnPut(#13#10);
+End;
+
+{ mot d'en-tete =?UTF-8?Q?...?= }
+Function BnQHdr(S : String) : String;
+Var R : String; K, C : LongInt;
+Begin
+ S := BnCode(S, True);
+ R := '=?UTF-8?Q?';
+ For K := 1 To Length(S) Do
+ Begin
+  C := Ord(S[K]);
+  If C = 32 Then R := R + '_'
+  Else If (C >= 128) Or (C = Ord('=')) Or (C = Ord('?')) Or (C = Ord('_')) Then R := R + '=' + BnHx2(C)
+  Else R := R + Chr(C);
+ End;
+ BnQHdr := R + '?=';
+End;
+
+Const
+ BnB64C : String[64] = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+Function BnB64Str(S : String) : String;
+Var R : String; K, V, N : LongInt;
+Begin
+ R := ''; K := 1;
+ While K <= Length(S) Do
+ Begin
+  N := Length(S) - K + 1; If N > 3 Then N := 3;
+  V := Ord(S[K]) Shl 16;
+  If N > 1 Then V := V Or (Ord(S[K + 1]) Shl 8);
+  If N > 2 Then V := V Or Ord(S[K + 2]);
+  R := R + BnB64C[((V Shr 18) And 63) + 1] + BnB64C[((V Shr 12) And 63) + 1];
+  If N > 1 Then R := R + BnB64C[((V Shr 6) And 63) + 1] Else R := R + '=';
+  If N > 2 Then R := R + BnB64C[(V And 63) + 1] Else R := R + '=';
+  K := K + 3;
+ End;
+ BnB64Str := R;
+End;
+
+{ BnTmp[0..BnTmpLen[ en base64, lignes de 76 caracteres }
+Procedure BnB64Out;
+Var K, V, N, Col : LongInt; R : String;
+Begin
+ K := 0; Col := 0;
+ While K < BnTmpLen Do
+ Begin
+  N := BnTmpLen - K; If N > 3 Then N := 3;
+  V := BnTmp^[K] Shl 16;
+  If N > 1 Then V := V Or (BnTmp^[K + 1] Shl 8);
+  If N > 2 Then V := V Or BnTmp^[K + 2];
+  R := BnB64C[((V Shr 18) And 63) + 1] + BnB64C[((V Shr 12) And 63) + 1];
+  If N > 1 Then R := R + BnB64C[((V Shr 6) And 63) + 1] Else R := R + '=';
+  If N > 2 Then R := R + BnB64C[(V And 63) + 1] Else R := R + '=';
+  BnPut(R);
+  Col := Col + 4;
+  If Col >= 76 Then Begin BnPut(#13#10); Col := 0; End;
+  K := K + 3;
+ End;
+ If Col > 0 Then BnPut(#13#10);
+End;
+
+Const
+ BnWords : Array[0..47] Of String[14] = (
+  'r'#130'union', 'projet', 'budget', 'courriel', 'calendrier', 'pr'#130'sentation',
+  #130'quipe', 'rapport', 'semaine', 'prochaine', 'r'#130'vision', 'client',
+  'contrat', 'livraison', 'tr'#138's', 'important', 'merci', 'bonjour',
+  'avant', 'apr'#138's', 'midi', 'r'#130'ponse', 'document', 'version',
+  'fen'#136'tre', 'syst'#138'me', 'march'#130, 'd'#130'cision', 'fa'#135'on', 'h'#147'tel',
+  'voyage', 'factures', 'paiement', 'mardi', 'jeudi', 'vendredi',
+  'r'#130'sultat', 'analyse', 'graphique', 'tableau', 'num'#130'ro', 'commande',
+  'mise', 'jour', 'serveur', 'r'#130'seau', 'donn'#130'es', 'ann'#130'e');
+ BnFirst : Array[0..9] Of String[12] = (
+  'Andr'#130, 'Mich'#138'le', 'Fran'#135'ois', 'Lucie', 'J'#130'r'#147'me',
+  'Ginette', 'Ren'#130, 'Val'#130'rie', 'Paul', 'H'#130'l'#138'ne');
+ BnFirstA : Array[0..9] Of String[12] = (
+  'andre', 'michele', 'francois', 'lucie', 'jerome',
+  'ginette', 'rene', 'valerie', 'paul', 'helene');
+ BnLast : Array[0..9] Of String[12] = (
+  'Tremblay', 'Gagnon', 'Roy', 'C'#147't'#130, 'Bouchard',
+  'Gauthier', 'Morin', 'Lavoie', 'Fortin', 'Gagn'#130);
+ BnLastA : Array[0..9] Of String[12] = (
+  'tremblay', 'gagnon', 'roy', 'cote', 'bouchard',
+  'gauthier', 'morin', 'lavoie', 'fortin', 'gagne');
+ BnWDay : Array[0..6] Of String[3] = ('Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun');
+ BnMon : Array[1..12] Of String[3] = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec');
+ BnZone : Array[0..4] Of String[5] = ('+0000', '-0500', '+0100', 'EST', 'GMT');
+
+Function BnSentence(MaxLen : LongInt) : String;
+Var S, W : String;
+Begin
+ S := '';
+ Repeat
+  W := BnWords[BnRnd(48)];
+  If S = '' Then S := W Else S := S + ' ' + W;
+ Until Length(S) >= MaxLen - 14;
+ BnSentence := S;
+End;
+
+Function BnTwo(V : LongInt) : String;
+Begin
+ If V < 10 Then BnTwo := '0' + BnNum(V) Else BnTwo := BnNum(V);
+End;
+
+{ un courriel fictif dans BnBuf (sorte selon I Mod 5) }
+Procedure BnMakeMessage(I : LongInt);
+Var F, L, K, N, Kind : LongInt; Name, Subj, Bnd : String;
+Begin
+ BnOff[I] := BnLen;
+ Kind := I Mod 5;
+ F := BnRnd(10); L := BnRnd(10);
+ Name := BnFirst[F] + ' ' + BnLast[L];
+ If Kind = 1 Then BnLn('From: "' + BnCode(Name, False) + '" <' + BnFirstA[F] + '.' + BnLastA[L] + '@exemple.org>')
+ Else BnLn('From: ' + BnQHdr(Name) + ' <' + BnFirstA[F] + '.' + BnLastA[L] + '@exemple.org>');
+ BnLn('To: utilisateur@exemple.org');
+ If BnRnd(3) = 0 Then BnLn('Cc: equipe@exemple.org, direction@exemple.org');
+ Subj := BnSentence(20 + BnRnd(70));
+ Case BnRnd(4) Of
+  0 : Subj := 'Re: ' + Subj;
+  1 : Subj := 'TR: ' + Subj;
+ End;
+ Case Kind Of
+  0, 2 : BnLn('Subject: ' + BnQHdr(Subj));
+  1 : BnLn('Subject: =?ISO-8859-1?B?' + BnB64Str(BnCode(Subj, False)) + '?=');
+ Else BnLn('Subject: ' + BnCode(Subj, False));
+ End;
+ K := BnRnd(365);
+ N := 1; While (N < 12) And (K >= 30) Do Begin K := K - 30; Inc(N); End;
+ If K > 27 Then K := 27;
+ BnLn('Date: ' + BnWDay[BnRnd(7)] + ', ' + BnNum(K + 1) + ' ' + BnMon[N] + ' 2026 ' +
+      BnTwo(BnRnd(24)) + ':' + BnTwo(BnRnd(60)) + ':' + BnTwo(BnRnd(60)) + ' ' + BnZone[BnRnd(5)]);
+ BnLn('Message-ID: <bench' + BnNum(I) + '@exemple.org>');
+ BnLn('MIME-Version: 1.0');
+ N := 8 + BnRnd(60);
+ Bnd := 'limite-' + BnNum(I) + '-xyz';
+ Case Kind Of
+  0 : Begin
+   BnLn('Content-Type: text/plain; charset=utf-8');
+   BnLn('Content-Transfer-Encoding: quoted-printable');
+   BnLn('');
+   BnQPLine('Bonjour ' + BnFirst[BnRnd(10)] + ',');
+   BnQPLine('');
+   For K := 1 To N Do BnQPLine(BnCode(BnSentence(40 + BnRnd(100)), True));
+   BnQPLine('');
+   BnQPLine(BnCode('Cordialement, ' + Name, True));
+  End;
+  1 : Begin
+   BnLn('Content-Type: text/plain; charset=iso-8859-1');
+   BnLn('Content-Transfer-Encoding: 8bit');
+   BnLn('');
+   For K := 1 To N Do BnLn(BnCode(BnSentence(30 + BnRnd(45)), False));
+  End;
+  2 : Begin
+   BnLn('Content-Type: multipart/alternative; boundary="' + Bnd + '"');
+   BnLn('');
+   BnLn('Ceci est un message en plusieurs parties au format MIME.');
+   BnLn('--' + Bnd);
+   BnLn('Content-Type: text/plain; charset=utf-8');
+   BnLn('Content-Transfer-Encoding: base64');
+   BnLn('');
+   BnTmpLen := 0;
+   For K := 1 To N Do BnTmpPut(BnCode(BnSentence(30 + BnRnd(45)), True) + #13#10);
+   BnB64Out;
+   BnLn('--' + Bnd);
+   BnLn('Content-Type: text/html; charset=utf-8');
+   BnLn('Content-Transfer-Encoding: quoted-printable');
+   BnLn('');
+   BnQPLine('<html><head><style>p { color: navy; }</style><script>var x = 1;</script></head><body>');
+   For K := 1 To N Do BnQPLine('<p>' + BnCode(BnSentence(30 + BnRnd(45)), True) + ' &eacute;t&eacute; &amp; hiver</p>');
+   BnQPLine('<ul><li>premier &#233;l&#233;ment</li><li>second</li></ul></body></html>');
+   BnLn('--' + Bnd + '--');
+  End;
+  3 : Begin
+   BnLn('Content-Type: multipart/mixed; boundary="' + Bnd + '"');
+   BnLn('');
+   BnLn('--' + Bnd);
+   BnLn('Content-Type: text/plain; charset=utf-8');
+   BnLn('Content-Transfer-Encoding: 8bit');
+   BnLn('');
+   For K := 1 To N Div 2 Do BnLn(BnCode(BnSentence(30 + BnRnd(45)), True));
+   BnLn('--' + Bnd);
+   BnLn('Content-Type: application/pdf; name="rapport' + BnNum(I) + '.pdf"');
+   BnLn('Content-Disposition: attachment; filename="rapport' + BnNum(I) + '.pdf"');
+   BnLn('Content-Transfer-Encoding: base64');
+   BnLn('');
+   BnTmpLen := 0;
+   K := 6000 + BnRnd(30000);
+   While BnTmpLen < K Do
+   Begin
+    BnTmp^[BnTmpLen] := BnRnd(256);
+    Inc(BnTmpLen);
+   End;
+   BnB64Out;
+   BnLn('--' + Bnd + '--');
+  End;
+ Else
+  Begin
+   BnLn('Content-Type: text/html; charset=windows-1252');
+   BnLn('Content-Transfer-Encoding: 8bit');
+   BnLn('');
+   BnLn('<html><body><table border="1"><tr><th>Article</th><th>Quantit&eacute;</th></tr>');
+   For K := 1 To N Do BnLn('<tr><td>' + BnCode(BnSentence(20 + BnRnd(30)), False) + '</td><td>' + BnNum(BnRnd(1000)) + '</td></tr>');
+   BnLn('</table><p>Merci &agrave; vous.<br>' + BnCode(Name, False) + '</p></body></html>');
+  End;
+ End;
+ BnSz[I] := BnLen - BnOff[I];
+End;
+
+{ --- etapes --- }
+
+Procedure BnReceive;
+Var I, R : LongInt; Id : String;
+Begin
+ For R := 1 To 3 Do
+ Begin
+  For I := 0 To MAX_MESSAGES - 1 Do OlFree(PendingMessageSources[I]);
+  For I := 0 To MAX_MESSAGES - 1 Do
+  Begin
+   Move(BnBuf^[BnOff[I]], OlIn^[0], BnSz[I]);
+   OlInLen := BnSz[I];
+   Id := BnNum(1000 + I);
+   MailParseBig(OlIn, OlInLen, Id, MailNewMessages^[I]);
+   OlStore(PendingMessageSources[I], OlIn, OlInLen);
+   MailNewMessages^[I].IsRead := (I Mod 3) <> 0;
+   MailNewMessages^[I].IsFlagged := (I Mod 7) = 0;
+   If I Mod 11 = 0 Then MailNewMessages^[I].Priority := mpHigh
+   Else If I Mod 13 = 0 Then MailNewMessages^[I].Priority := mpLow;
+  End;
+  Move(MailNewMessages^, Messages^, SizeOf(Messages^));
+  MessageCount := MAX_MESSAGES;
+  For I := 0 To MAX_MESSAGES - 1 Do
+  Begin
+   OlFree(MessageSources[I]);
+   MessageSources[I] := PendingMessageSources[I];
+   PendingMessageSources[I].P := Nil; PendingMessageSources[I].L := 0;
+  End;
+  Rules_ApplyToAllMessages;
+  SelectedMessage := 0; LastSelectedMessage := 0; MessageScrollOffset := 0; PreviewScrollY := 0;
+  Messages^[0].IsSelected := True;
+ End;
+ MailStatus := '100 messages charges (banc d''essai)';
+End;
+
+Procedure BnType(S : String);
+Var K : LongInt;
+Begin
+ For K := 1 To Length(S) Do HandleComposerKeyPress(S[K]);
+End;
+
+Procedure BnEventType(S : String);
+Var K : LongInt;
+Begin
+ For K := 1 To Length(S) Do EventKey(S[K], False);
+End;
+
+Procedure OlBench;
+Var H, I, K, R, C, DateCol : LongInt; S : String;
+Begin
+ BnLog('BENCH DEBUT Outlink ' + BnNum(OsW) + 'x' + BnNum(OsH));
+ BnT0 := BnStartTick;
+ BnEnd('Demarrage (fenetre, initialisation, dessin)', 0);
+ BnTot := 0;
+ { 100 courriels fictifs, hors mesure }
+ BnBuf := Nil; BnTmp := Nil;
+ If DosAllocMem(LongInt(@BnBuf), 4194304, $13) <> 0 Then Exit;
+ If DosAllocMem(LongInt(@BnTmp), 262144, $13) <> 0 Then Exit;
+ BnSeed := 20261229; BnLen := 0;
+ For I := 0 To MAX_MESSAGES - 1 Do BnMakeMessage(I);
+ BnLog('BENCH SOURCES ' + BnNum(MAX_MESSAGES) + ' messages, ' + BnNum(BnLen) + ' octets');
+
+ BnBegin;
+ BnReceive;
+ BnEnd('Reception : 100 messages MIME (x3)', BnHashMsgs(0));
+
+ BnBegin;
+ For K := 1 To 10 Do DrawInterface;
+ BnEnd('Dessin complet de la fenetre (x10)', BnHashFb(0));
+
+ BnBegin;
+ H := 0;
+ For K := 1 To 99 Do OsListKey(#80);
+ H := BnHashOrder(H);
+ For K := 1 To 99 Do OsListKey(#72);
+ For R := 1 To 6 Do
+ Begin
+  For K := 1 To 5 Do OsListKey(#81);
+  For K := 1 To 5 Do OsListKey(#73);
+ End;
+ OsListKey(#79); OsListKey(#71);
+ H := BnHashOrder(H);
+ BnEnd('Navigation au clavier (260 touches)', BnHashFb(H));
+
+ BnBegin;
+ H := 0;
+ For R := 1 To 2 Do
+  For I := 0 To MessageCount - 1 Do
+  Begin
+   MessageScrollOffset := I - (I Mod 10);
+   HandleMessageClick(I);
+   DrawMessageList;
+   DrawPreviewPane;
+  End;
+ H := BnHashOrder(H);
+ BnEnd('Clic sur chaque message et lecture (x2)', BnHashFb(H));
+
+ BnBegin;
+ H := 0; DateCol := -1;
+ For C := 0 To ColumnCount - 1 Do
+ Begin
+  If Columns[C].ColType = ctDate Then DateCol := C;
+  If Columns[C].Visible And Columns[C].Sortable Then
+  Begin
+   HandleColumnHeaderClick(C); DrawMessageList; H := BnHashOrder(H);
+   HandleColumnHeaderClick(C); DrawMessageList; H := BnHashOrder(H);
+  End;
+ End;
+ If DateCol >= 0 Then
+ Begin
+  SortColumn := DateCol; SortOrder := soDescending;
+  SortMessageList; DrawMessageList; H := BnHashOrder(H);
+ End;
+ BnEnd('Tri par chaque colonne (2 sens)', BnHashFb(H));
+
+ BnBegin;
+ H := 0;
+ OpenNewMessage;
+ BnType('equipe@exemple.org'); BnType(#9);
+ BnType('direction@exemple.org'); BnType(#9); BnType(#9);
+ BnType('Ordre du jour de la r'#130'union de mardi'); BnType(#13);
+ For K := 1 To 8 Do
+ Begin
+  BnType(BnSentence(58));
+  BnType(#13);
+ End;
+ For K := 1 To 20 Do BnType(#8);
+ H := BnHashFb(H);
+ Composer.Modified := False;
+ CloseComposer;
+ BnEnd('Redaction d''un message (frappe)', H);
+
+ BnBegin;
+ H := 0;
+ For K := 0 To 19 Do
+ Begin
+  HandleMessageClick(K * 5);
+  OpenReplyMessage(Odd(K));
+  If K = 19 Then H := BnHashFb(H);
+  Composer.Modified := False;
+  CloseComposer;
+ End;
+ BnEnd('Reponse a 20 messages', H);
+
+ { 100 rendez-vous en 2030 (en memoire, rien n'est enregistre) }
+ EventCount := 0;
+ For I := 0 To 99 Do
+ Begin
+  FillChar(CalendarEvents[I], SizeOf(TCalendarEvent), 0);
+  CalendarEvents[I].ID := I + 1;
+  CalendarEvents[I].IsMeeting := Odd(I);
+  CalendarEvents[I].Title := BnSentence(30);
+  CalendarEvents[I].Location := 'Salle ' + BnNum(1 + BnRnd(9));
+  CalendarEvents[I].StartDate := EventDate(2030, 1 + (I Mod 12), 1 + ((I * 7) Mod 28));
+  CalendarEvents[I].EndDate := CalendarEvents[I].StartDate;
+  CalendarEvents[I].StartTime := BnTwo(8 + (I Mod 9)) + ':00';
+  CalendarEvents[I].EndTime := BnTwo(9 + (I Mod 9)) + ':30';
+  CalendarEvents[I].UID := 'bench-' + BnNum(I) + '@local';
+  Inc(EventCount);
+ End;
+ EventNextID := 101;
+
+ BnBegin;
+ H := 0;
+ CalendarInitialized := True; CalendarYear := 2030; CalendarMonth := 3; CalendarDay := 1;
+ CalendarShow(True);
+ For K := 1 To 40 Do CalendarKey(#77, True);
+ For K := 1 To 10 Do CalendarKey(#80, True);
+ CalendarYear := 2029; CalendarMonth := 12; CalendarDay := 8;
+ For K := 1 To 14 Do Begin CalendarMoveMonth(1); DrawInterface; End;
+ H := BnMix(H, CalendarYear * 10000 + CalendarMonth * 100 + CalendarDay);
+ H := BnHashFb(H);
+ BnEnd('Calendrier : 64 jours et mois', H);
+
+ BnBegin;
+ H := 0;
+ CalendarYear := 2030; CalendarMonth := 1; CalendarDay := 1;
+ EventAgenda;
+ For K := 1 To 3 Do EventKey(#80, True);
+ H := BnHashFb(H);
+ EventKey(#27, False);
+ EventNew(True);
+ EventDraft.StartTime := '09:00'; EventDraft.EndTime := '10:00';
+ BnEventType('Rencontre budget 2030'); EventKey(#9, False);
+ BnEventType('Salle du conseil');
+ H := BnHashFb(H);
+ EventKey(#27, False);
+ CalendarShow(False);
+ BnEnd('Agenda du jour et nouveau rendez-vous', H);
+ EventCount := 0;
+
+ BnBegin;
+ H := 0;
+ For R := 1 To 3 Do
+ Begin
+  Prefs_Show; If R = 3 Then H := BnHashFb(H); Prefs_Hide;
+  Rules_Show; If R = 3 Then H := BnHashFb(H); Rules_Hide;
+  ShowAboutDialog; If R = 3 Then H := BnHashFb(H); CloseAboutDialog;
+  ShowSortDialog; If R = 3 Then H := BnHashFb(H); CloseSortDialog(False);
+  ShowColumnsDialog; If R = 3 Then H := BnHashFb(H); CloseColumnsDialog(False);
+  ShowAccountManagerDialog; If R = 3 Then H := BnHashFb(H); HideAccountManagerDialog;
+ End;
+ BnEnd('Boites de dialogue (6 x 3)', H);
+
+ S := BnNum(BnTot);
+ BnLog('BENCH FIN total=' + S + ' ms');
+End;
+
+{$IFDEF OS2PC}
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
+
 { ============================================================================
   PROGRAMME PRINCIPAL
   ============================================================================ }
@@ -28116,6 +28984,7 @@ Begin
  WriteLn(HelpOutput, '  /RUBANMENU           Onglets et commandes en ruban.');
  WriteLn(HelpOutput, '      Si les deux sont specifies, le dernier parametre est utilise.');
  WriteLn(HelpOutput, '      Ruban : Alt+lettre ou F10, Tab/fleches, Enter et Esc.');
+ WriteLn(HelpOutput, '  /BENCH               Mesures (reception, dessin, tris, agenda) sur COM1.');
  WriteLn(HelpOutput, '  /VBSCRIPT:<fichier>  Execute un script VBScript Pascal au demarrage.');
  WriteLn(HelpOutput, '     Exemple : OUTLINK /VBSCRIPT:"C:\Scripts\Nouveau message.vbs"');
  WriteLn(HelpOutput, '     Script : Outlook.OpenMenu "Outils" ou Outlook.ShowDialog "Options"');
@@ -28138,6 +29007,8 @@ Begin
 End;
 
 BEGIN
+ BnStartTick := KTicks;
+ BnWanted := (ParamCount >= 1) And (MailUpper(ParamStr(1)) = '/BENCH');
  If CommandLineHelpRequested Then Begin
   ShowCommandLineHelp;
   Halt(0);
@@ -28235,6 +29106,15 @@ BEGIN
  { Affichage de l'interface }
  ShowMouse;
  DrawInterface;
+
+ { mode de mesure : OUTLINK /BENCH (resultats sur COM1, rien n'est enregistre) }
+ If BnWanted Then Begin
+  OlBench;
+  BusyGraphicsReady:=False;
+  GCloseGraph;
+  OsCloseWindow;
+  Halt(0);
+ End;
 
  If UserPrefs.General.CheckMailOnStart And Not UserPrefs.Connection.OfflineMode And
     (EmailAccountCount>0) Then Begin ReceiveMail; DrawInterface; End;
