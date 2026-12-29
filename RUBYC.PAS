@@ -78,6 +78,22 @@
   sont en page 850 sur les trois cibles) ; sous MS-DOS un objet ne
   depasse pas 64 Ko.
 
+  Demande 372 (gwbasic.rb de corail-Red) : fichiers et repertoires du
+  systeme sur les quatre cibles (Dir.pwd/chdir/mkdir/rmdir/children/
+  entries/glob/exist?/empty?, File.rename/directory?/file?/writable?/
+  binread/binwrite/stat, File.open avec File::RDWR|CREAT... ou "r+",
+  seek/pos/rewind/read(n)/getc/readpartial sur un vrai descripteur,
+  Errno::EEXIST/ENOTDIR/ENOTEMPTY..., ENV), Array#pack et String#unpack
+  (a A Z x U H m C S L Q n N v V e E f d g G), system, IO.popen en
+  lecture (sortie dans un fichier temporaire de TMP), IO.select
+  (approche : toujours pret), trap/Signal, Gem.win_platform?, tty?, et
+  dans les expressions regulieres (?<=...) et (?<!...). Tout est dans
+  des gardes "if __lazy(:nom...)" de la bibliotheque : rien n'est
+  produit si le programme n'emploie pas ces noms (les exemples restent
+  identiques octet pour octet) ; IoExtUse et LookbUse (partie 7)
+  marquent les noms synthetiques __io_ext et __re_lookbehind d'apres
+  le programme. IO.popen en ecriture leve NotImplementedError.
+
   Compilation : OS2PC -Q RUBYC.PAS RUBYC.EXE (cible -COS2 par defaut) ;
   le meme source se compile avec Free Pascal (fpc -Mtp RUBYC.PAS) pour des
   essais sous Linux, ou RUBYC accepte en plus la cible cachee /T:LINUX
@@ -4244,7 +4260,7 @@ Function RtLibFn(Const Nm : String) : LongInt; Forward;
 { chaque compilation ; seules les fonctions utilisees sont compilees.  }
 
 Const
-  RTLIB_COUNT = 809;
+  RTLIB_COUNT = 903;
   RTLIB_LINES : Array[1..RTLIB_COUNT] Of String[255] = (
     '# ===================================================================='#10'# Bibliotheque d''execution de RUBYC, ecrite en Ruby "brut" : toutes les'#10'# valeurs sont des mots de 32 bits de la machine (entiers bruts ou'#10'# adresses), les appels sont directs, pe',
     'ek/poke lisent et ecrivent la'#10'# memoire. Les VALUE de Ruby y sont manipulees explicitement :'#10'#   entier (n << 1) | 1, nil 0, true 2, false 4, symbole (id << 2) | 2,'#10'#   objet : adresse [classe][type]...'#10'# Directives : #!m Classe methode fonction [s] ',
@@ -4928,7 +4944,7 @@ Const
     '_reopen(slf, argc, argv, blk)'#10'  name = rt_str_check(peek(argv))'#10'  mode = peek(argv + 4) >> 1'#10'  fd = rt_io_fd(slf)'#10'  rb_flush'#10'  nf = os_create(name, mode)'#10'  return 0 if nf < 0'#10'  if fd == 1'#10'    $__ofd = nf'#10'  elsif fd == 2'#10'    $__efd = nf'#10'  else'#10'    os_',
     'close(fd) if fd > 3'#10'    rb_ivar_set(slf, :@fd, rb_fix(nf))'#10'  end'#10'  return slf'#10'end'#10#10'#!m IO flush m_io_flush'#10'#!m IO fsync m_io_flush'#10'def m_io_flush(slf, argc, argv, blk)'#10'  rb_flush'#10'  return slf'#10'end'#10#10'#!m IO sync= m_io_set_sync'#10'def m_io_set_sync(slf, arg',
     'c, argv, blk)'#10'  $__sync = rb_test(peek(argv))'#10'  rb_flush'#10'  return peek(argv)'#10'end'#10'#!m IO sync m_io_sync'#10'def m_io_sync(slf, argc, argv, blk)'#10'  return rb_bool($__sync)'#10'end'#10'#!m IO fileno m_io_fileno'#10'def m_io_fileno(slf, argc, argv, blk)'#10'  return rb_ivar_',
-    'get(slf, :@fd)'#10'end'#10'#!m IO tty? m_false'#10'#!m IO isatty m_false'#10#10'#!m IO gets m_io_gets'#10'def m_io_gets(slf, argc, argv, blk)'#10'  fd = rt_io_fd(slf)'#10'  if fd == 0'#10'    s = rb_gets'#10'    $_ = s'#10'    return s'#10'  end'#10'  b = rb_ivar_get(slf, :@buf)'#10'  return 0 if b == 0',
+    'get(slf, :@fd)'#10'end'#10#10'#!m IO gets m_io_gets'#10'def m_io_gets(slf, argc, argv, blk)'#10'  fd = rt_io_fd(slf)'#10'  if fd == 0'#10'    s = rb_gets'#10'    $_ = s'#10'    return s'#10'  end'#10'  b = rb_ivar_get(slf, :@buf)'#10'  return 0 if b == 0',
     #10'  pos = rb_ivar_get(slf, :@pos) >> 1'#10'  n = peek(b + 8)'#10'  return 0 if pos >= n'#10'  p = peek(b + 16)'#10'  i = pos'#10'  while i < n and peekb(p + i) != 10'#10'    i += 1'#10'  end'#10'  i += 1 if i < n'#10'  rb_ivar_set(slf, :@pos, rb_fix(i))'#10'  s = rb_str_lit(p + pos, i - pos',
     ')'#10'  # fin de ligne MS-DOS'#10'  m = peek(s + 8)'#10'  if m >= 2 and peekb(peek(s + 16) + m - 2) == 13'#10'    pokeb(peek(s + 16) + m - 2, 10)'#10'    poke(s + 8, m - 1)'#10'  end'#10'  $_ = s'#10'  return s'#10'end'#10#10'#!m IO read m_io_read'#10'def m_io_read(slf, argc, argv, blk)'#10'  fd = r',
     't_io_fd(slf)'#10'  if fd == 0'#10'    r = rb_str_lit("", 0)'#10'    while 1'#10'      s = rb_gets'#10'      break if s == 0'#10'      rb_str_cat_str(r, s)'#10'    end'#10'    return r'#10'  end'#10'  b = rb_ivar_get(slf, :@buf)'#10'  return rb_str_lit("", 0) if b == 0'#10'  pos = rb_ivar_get(slf, ',
@@ -4937,7 +4953,7 @@ Const
     'gc, argv, blk)'#10'  fd = rt_io_fd(slf)'#10'  os_close(fd) if fd > 2'#10'  rb_ivar_set(slf, :@fd, rb_fix(-1))'#10'  rb_ivar_set(slf, :@closed, QTRUE)'#10'  return 0'#10'end'#10#10'# File.__open(nom, mode) : 0 lecture (contenu en memoire), 1 ecriture,'#10'# 2 ajout ; rend un objet Fil',
     'e ou nil'#10'#!m File __open m_file_open s'#10'def m_file_open(slf, argc, argv, blk)'#10'  name = rt_str_check(peek(argv))'#10'  mode = peek(argv + 4) >> 1'#10'  f = rb_newobj($__cFile, T_OBJECT, 20)'#10'  rb_ivar_set(f, :@path, name)'#10'  if mode == 0'#10'    b = os_readfile(name',
     ')'#10'    return 0 if b == 0'#10'    rb_ivar_set(f, :@fd, rb_fix(3))'#10'    rb_ivar_set(f, :@buf, b)'#10'    rb_ivar_set(f, :@pos, 1)'#10'    return f'#10'  end'#10'  fd = os_create(name, mode)'#10'  return 0 if fd < 0'#10'  rb_ivar_set(f, :@fd, rb_fix(fd))'#10'  return f'#10'end'#10#10'#!m File __',
-    'readall m_file_readall s'#10'def m_file_readall(slf, argc, argv, blk)'#10'  return os_readfile(rt_str_check(peek(argv)))'#10'end'#10#10'#!m File exist? m_file_exist s'#10'#!m File file? m_file_exist s'#10'def m_file_exist(slf, argc, argv, blk)'#10'  return rb_bool(os_exists(rt_st',
+    'readall m_file_readall s'#10'def m_file_readall(slf, argc, argv, blk)'#10'  return os_readfile(rt_str_check(peek(argv)))'#10'end'#10#10'#!m File exist? m_file_exist s'#10'def m_file_exist(slf, argc, argv, blk)'#10'  return rb_bool(os_exists(rt_st',
     'r_check(peek(argv))))'#10'end'#10#10'#!m File delete m_file_delete s'#10'#!m File unlink m_file_delete s'#10'def m_file_delete(slf, argc, argv, blk)'#10'  i = 0'#10'  while i < argc'#10'    os_delete(rt_str_check(peek(argv + 4 * i)))'#10'    i += 1'#10'  end'#10'  return rb_fix(argc)'#10'end'#10'# -',
     '--------------- expressions regulieres ----------------'#10'# Le motif est analyse en arbre (noeuds de 5 mots : genre, a, b, c, d),'#10'# puis traduit en programme pour une machine a retour arriere :'#10'# instructions de 3 mots (code, x, y).'#10'#   1 CHAR c   2 AN',
     'Y   3 CLASS table   4 SPLIT x y   5 JMP x'#10'#   6 SAVE n   7 MATCH 8 BOL 9 EOL 10 \A 11 \z 12 \Z 13 \b 14 \B'#10'#   15 CHARI c 16 BACKREF n 17 LOOK neg fin 18 ANYNL'#10'# Options : 1 i, 2 x, 4 m.'#10#10'#!c RE_CHAR 1'#10'#!c RE_ANY 2'#10'#!c RE_CLASS 3'#10'#!c RE_SPLIT 4'#10'#!c R',
@@ -4961,7 +4977,8 @@ Const
     'c)'#10'        c += 1'#10'      end'#10'    else'#10'      re_cls_add(t, c)'#10'    end'#10'  end'#10'  $__repos += 1'#10'  if neg != 0'#10'    i = 0'#10'    while i < 256'#10'      pokeb(t + i, 1 - peekb(t + i))'#10'      i += 1'#10'    end'#10'  end'#10'  return re_node(3, t, 0, 0, 0)'#10'end'#10#10'def re_parse_atom',
     #10'  re_skipx'#10'  c = re_peek'#10'  $__repos += 1'#10'  if c == 40'#10'    if re_peek == 63'#10'      $__repos += 1'#10'      d = re_peek'#10'      $__repos += 1'#10'      if d == 58'#10'        n = re_parse_alt'#10'        re_err("end pattern with unmatched parenthesis") if re_peek != 41'#10,
     '        $__repos += 1'#10'        return n'#10'      end'#10'      if d == 61 or d == 33'#10'        n = re_parse_alt'#10'        re_err("end pattern with unmatched parenthesis") if re_peek != 41'#10'        $__repos += 1'#10'        neg = 0'#10'        neg = 1 if d == 33'#10'        r',
-    'eturn re_node(11, n, neg, 0, 0)'#10'      end'#10'      if d == 60 and re_peek != 61 and re_peek != 33'#10'        # groupe nomme (?<nom>...)'#10'        st = $__repos'#10'        while $__repos < $__relen and peekb($__rep + $__repos) != 62'#10'          $__repos += 1'#10'     ',
+    'eturn re_node(11, n, neg, 0, 0)'#10'      end'#10'      if __lazy(:__re_lookbehind)'#10'        return re_parse_lookb if d == 60 and (re_peek == 61 or re_peek == 33)'#10'      end'#10'      if d == 60 and re_peek != 61 and re_peek != 33'#10,
+    '        # groupe nomme (?<nom>...)'#10'        st = $__repos'#10'        while $__repos < $__relen and peekb($__rep + $__repos) != 62'#10'          $__repos += 1'#10'     ',
     '   end'#10'        nm = rb_str_lit($__rep + st, $__repos - st)'#10'        $__repos += 1'#10'        $__regrp += 1'#10'        g = $__regrp'#10'        pr = rb_ary_new'#10'        rb_ary_push(pr, nm)'#10'        rb_ary_push(pr, rb_fix(g))'#10'        rb_ary_push($__renames, pr)'#10'   ',
     '     n = re_parse_alt'#10'        re_err("end pattern with unmatched parenthesis") if re_peek != 41'#10'        $__repos += 1'#10'        return re_node(6, g, n, 0, 0)'#10'      end'#10'      if d == 105 or d == 109 or d == 120 or d == 45'#10'        # options en ligne (?i)',
     ' (?m) (?x) : appliquees au reste'#10'        $__repos -= 1'#10'        while $__repos < $__relen and re_peek != 41 and re_peek != 58'#10'          o = re_peek'#10'          $__reopt = $__reopt | 1 if o == 105'#10'          $__reopt = $__reopt | 4 if o == 109'#10'          $',
@@ -4987,8 +5004,9 @@ Const
     'emit(6, 2 * g + 1, 0)'#10'  elsif k == 7'#10'    sub = peek(n + 4)'#10'    mn = peek(n + 8)'#10'    mx = peek(n + 12)'#10'    gr = peek(n + 16)'#10'    i = 0'#10'    while i < mn'#10'      re_gen(sub)'#10'      i += 1'#10'    end'#10'    if mx < 0'#10'      l1 = re_emit(4, 0, 0)'#10'      re_gen(sub)'#10,
     '      re_emit(5, l1, 0)'#10'      if gr != 0'#10'        re_patch(l1, l1 + 1, $__recnt)'#10'      else'#10'        re_patch(l1, $__recnt, l1 + 1)'#10'      end'#10'    else'#10'      fix = rb_ary_new'#10'      while i < mx'#10'        s = re_emit(4, 0, 0)'#10'        rb_ary_push(fix, rb_fi',
     'x(s))'#10'        re_gen(sub)'#10'        i += 1'#10'      end'#10'      j = 0'#10'      while j < peek(fix + 8)'#10'        s = rb_ary_entry(fix, j) >> 1'#10'        if gr != 0'#10'          re_patch(s, s + 1, $__recnt)'#10'        else'#10'          re_patch(s, $__recnt, s + 1)'#10'        e',
-    'nd'#10'        j += 1'#10'      end'#10'    end'#10'  elsif k == 8'#10'    re_emit(peek(n + 4), 0, 0)'#10'  elsif k == 10'#10'    re_emit(16, peek(n + 4), 0)'#10'  elsif k == 11'#10'    s = re_emit(17, peek(n + 8), 0)'#10'    re_gen(peek(n + 4))'#10'    re_emit(7, 0, 0)'#10'    re_patch(s, peek(n ',
-    '+ 8), $__recnt)'#10'  end'#10'  return 0'#10'end'#10#10'# compile la source ; rend [programme, nombre de groupes, noms]'#10'def re_compile(src, opt)'#10'  $__resrc = src'#10'  $__rep = peek(src + 16)'#10'  $__relen = peek(src + 8)'#10'  $__repos = 0'#10'  $__reopt = opt'#10'  $__regrp = 0'#10'  $__r',
+    'nd'#10'        j += 1'#10'      end'#10'    end'#10'  elsif k == 8'#10'    re_emit(peek(n + 4), 0, 0)'#10'  elsif k == 10'#10'    re_emit(16, peek(n + 4), 0)'#10'  elsif k == 11'#10'    s = re_emit(17, peek(n + 8), 0)'#10'    re_gen(peek(n + 4))'#10'    re_emit(7, 0, 0)'#10,
+    '    re_patch(s, peek(n + 8), $__recnt)'#10'  end'#10'  re_gen_lookb(n) if __lazy(:__re_lookbehind)'#10'  return 0'#10'end'#10#10'# compile la source ; rend [programme, nombre de groupes, noms]'#10'def re_compile(src, opt)'#10'  $__resrc = src'#10'  $__rep = peek(src + 16)'#10,
+    '  $__relen = peek(src + 8)'#10'  $__repos = 0'#10'  $__reopt = opt'#10'  $__regrp = 0'#10'  $__r',
     'enames = rb_ary_new'#10'  n = re_parse_alt'#10'  if $__repos < $__relen'#10'    re_err("unmatched close parenthesis")'#10'  end'#10'  $__reprog = 0'#10'  $__recnt = 0'#10'  $__recap = 0'#10'  re_gen(n)'#10'  re_emit(7, 0, 0)'#10'  r = alloc(16)'#10'  poke(r, $__reprog)'#10'  poke(r + 4, $__regrp)'#10,
     '  poke(r + 8, $__renames)'#10'  poke(r + 12, $__recnt)'#10'  return r'#10'end'#10#10'def re_isword(c)'#10'  return 1 if (c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 95 or c >= 128'#10'  return 0'#10'end'#10#10'# machine a retour arriere ; caps : 2 * ',
     '(ngroupes + 1) mots'#10'# la pile de retour arriere est reutilisee d''un essai a l''autre (sans'#10'# ramasse-miettes, une pile par position essayee epuisait la memoire) ;'#10'# un appel imbrique (assertion) prend sa propre pile'#10'def re_run(prog, pc, p, n, sp, caps',
@@ -5004,7 +5022,8 @@ Const
     '   elsif op == 13 or op == 14'#10'      a = 0'#10'      b = 0'#10'      a = re_isword(peekb(p + sp - 1)) if sp > 0'#10'      b = re_isword(peekb(p + sp)) if sp < n'#10'      if (a != b) == (op == 13)'#10'        pc += 1'#10'      else'#10'        ok = 0'#10'      end'#10'    elsif op == 16',
     #10'      k = peek(q + 4)'#10'      if k < ncap'#10'        b = peek(caps + 8 * k)'#10'        e = peek(caps + 8 * k + 4)'#10'        if b >= 0 and e >= b'#10'          m = e - b'#10'          if sp + m <= n and rt_memeq(p + b, p + sp, m) != 0'#10'            sp += m'#10'            p',
     'c += 1'#10'          else'#10'            ok = 0'#10'          end'#10'        else'#10'          pc += 1'#10'        end'#10'      else'#10'        ok = 0'#10'      end'#10'    elsif op == 17'#10'      c2 = alloc(8 * ncap)'#10'      memmove(c2, caps, 8 * ncap)'#10'      r = re_run(prog, pc + 1, p, n,',
-    ' sp, c2, ncap)'#10'      found = 0'#10'      found = 1 if r >= 0'#10'      if found != peek(q + 4)'#10'        memmove(caps, c2, 8 * ncap) if found != 0'#10'        pc = peek(q + 8)'#10'      else'#10'        ok = 0'#10'      end'#10'    else'#10'      ok = 0'#10'    end'#10'    if ok == 0'#10'      #',
+    ' sp, c2, ncap)'#10'      found = 0'#10'      found = 1 if r >= 0'#10'      if found != peek(q + 4)'#10'        memmove(caps, c2, 8 * ncap) if found != 0'#10'        pc = peek(q + 8)'#10'      else'#10'        ok = 0'#10'      end'#10'    else'#10'      ok = 0'#10,
+    '      if __lazy(:__re_lookbehind)'#10'        k = re_run_lookb(prog, pc, p, n, sp, caps, ncap)'#10'        if k >= 0'#10'          pc = k'#10'          ok = 1'#10'        end'#10'      end'#10'    end'#10'    if ok == 0'#10'      #',
     ' retour arriere'#10'      while 1'#10'        return -1 if top == 0'#10'        top -= 2'#10'        x = peek(stk + 4 * top)'#10'        if x < 0'#10'          poke(caps + 4 * (-1 - x), peek(stk + 4 * top + 4))'#10'        else'#10'          pc = x'#10'          sp = peek(stk + 4 * top',
     ' + 4)'#10'          break'#10'        end'#10'      end'#10'    end'#10'  end'#10'  return -1'#10'end'#10#10'# objet Regexp : @source, @options, @__prog (programme compile)'#10'def rb_regex_new(src, opt)'#10'  if $__recache == 0'#10'    $__recache = rb_hash_new'#10'  end'#10'  key = rb_str_dup(src)'#10'  rb',
     '_str_catc(key, 47)'#10'  rb_str_catc(key, 48 + opt)'#10'  r = rb_hash_lookup($__recache, key)'#10'  return r if r != QUNDEF'#10'  r = rt_regex_make(src, opt)'#10'  rb_hash_aset($__recache, key, r)'#10'  return r'#10'end'#10#10'def rt_regex_make(src, opt)'#10'  r = rb_newobj($__cRegexp, T',
@@ -5050,13 +5069,104 @@ Const
     'nst(d, 1)'#10'  z = locals(2)'#10'  fconst(z, 0)'#10'  fdiv(d, d, z)'#10'  rb_const_set($__cFloat, rb_intern_c("INFINITY"), rb_float_new(d))'#10'  fdiv(d, z, z)'#10'  rb_const_set($__cFloat, rb_intern_c("NAN"), rb_float_new(d))'#10'  fconst(d, 2.220446049250313e-16)'#10'  rb_const_',
     'set($__cFloat, rb_intern_c("EPSILON"), rb_float_new(d))'#10'  poke(d, -1)'#10'  poke(d + 4, 2146435071)'#10'  rb_const_set($__cFloat, rb_intern_c("MAX"), rb_float_new(d))'#10'  poke(d, 0)'#10'  poke(d + 4, 1048576)'#10'  rb_const_set($__cFloat, rb_intern_c("MIN"), rb_float_',
     'new(d))'#10'  rb_const_set($__cFloat, rb_intern_c("DIG"), rb_fix(15))'#10'  rb_const_set($__cInteger, rb_intern_c("MAX"), rb_fix(FIXMAX))'#10'  rb_const_set($__cProcess, rb_intern_c("CLOCK_MONOTONIC"), rb_fix(1))'#10'  rb_const_set($__cProcess, rb_intern_c("CLOCK_RE',
-    'ALTIME"), rb_fix(0))'#10'  rb_const_set($__cProcess, rb_intern_c("CLOCK_PROCESS_CPUTIME_ID"), rb_fix(2))'#10'  return $__main'#10'end'#10#10'def rt_includes(c)'#10'  poke(c + 36, rb_ary_new) if peek(c + 36) == 0'#10'  return peek(c + 36)'#10'end'#10#10'def rt_iobj(name, fd)'#10'  f = rb_ne',
+    'ALTIME"), rb_fix(0))'#10'  rb_const_set($__cProcess, rb_intern_c("CLOCK_PROCESS_CPUTIME_ID"), rb_fix(2))'#10,
+    '  rt_init372(o) if __lazy(:RDONLY, :WRONLY, :RDWR, :CREAT, :EXCL, :TRUNC, :APPEND, :BINARY, :NULL, :EPIPE, :EEXIST, :EISDIR, :ENOTDIR, :ENOTEMPTY, :EINVAL, :EBADF, :ENV)'#10'  return $__main'#10'end'#10#10'def rt_includes(c)'#10,
+    '  poke(c + 36, rb_ary_new) if peek(c + 36) == 0'#10'  return peek(c + 36)'#10'end'#10#10'def rt_iobj(name, fd)'#10'  f = rb_ne',
     'wobj($__cIO, T_OBJECT, 20)'#10'  rb_ivar_set(f, :@fd, rb_fix(fd))'#10'  rb_const_set($__cObject, rb_intern_c(name), f)'#10'  return f'#10'end'#10#10'def rb_init2'#10'  # Object inclut Kernel'#10'  rb_ary_push(rt_includes($__cObject), $__cKernel)'#10'  rb_cache_clear'#10'  return 0'#10'end'#10#10'd',
     'ef rb_finish'#10'  if $__atexit != 0'#10'    a = $__atexit'#10'    $__atexit = 0'#10'    i = peek(a + 8) - 1'#10'    while i >= 0'#10'      rb_yield(rb_ary_entry(a, i), 0, 0)'#10'      i -= 1'#10'    end'#10'  end'#10'  rb_flush'#10'  os_exit(0)'#10'  return 0'#10'end'#10#10'#!m Object at_exit m_at_exit'#10'def',
     ' m_at_exit(slf, argc, argv, blk)'#10'  $__atexit = rb_ary_new if $__atexit == 0'#10'  rb_ary_push($__atexit, blk)'#10'  return blk'#10'end'#10#10'#!m Process clock_gettime m_clock_gettime s'#10'def m_clock_gettime(slf, argc, argv, blk)'#10'  d = locals(2)'#10'  t = locals(2)'#10'  i2f(d,',
-    ' os_ticks)'#10'  fconst(t, 1000)'#10'  fdiv(d, d, t)'#10'  return rb_float_new(d)'#10'end'#10#10'#!m Process pid m_pid s'#10'def m_pid(slf, argc, argv, blk)'#10'  return rb_fix(1)'#10'end'#10#10'#!m GC start m_nil s'#10'#!m GC disable m_false s'#10'#!m GC enable m_false s'#10#10);
+    ' os_ticks)'#10'  fconst(t, 1000)'#10'  fdiv(d, d, t)'#10'  return rb_float_new(d)'#10'end'#10#10'#!m Process pid m_pid s'#10'def m_pid(slf, argc, argv, blk)'#10'  return rb_fix(1)'#10'end'#10#10'#!m GC start m_nil s'#10'#!m GC disable m_false s'#10'#!m GC enable m_false s'#10#10,
+    #10'# ---------------- demande 372 : fichiers, repertoires, console ----------------'#10'# Ajouts pour gwbasic.rb (corail-Red) : ouverture avec un mode entier'#10'# (File::RDWR | File::CREAT), lecture de n octets, deplacement (seek),'#10,
+    '# repertoires (Dir), attributs, renommage, console (tty?), environnement'#10'# (ENV), commandes (system, IO.popen), pack et unpack des reels. Tout est'#10'# produit a la demande : rien ne change pour les autres programmes.'#10#10'#IF OS2'#10,
+    '#!x DosCreateDir DOSCALLS DosCreateDir'#10'#!x DosDeleteDir DOSCALLS DosDeleteDir'#10'#!x DosSetCurrentDir DOSCALLS DosSetCurrentDir'#10'#!x DosQueryCurrentDir DOSCALLS DosQueryCurrentDir'#10'#!x DosQueryCurrentDisk DOSCALLS DosQueryCurrentDisk'#10,
+    '#!x DosSetDefaultDisk DOSCALLS DosSetDefaultDisk'#10'#!x DosMove DOSCALLS DosMove'#10'#!x DosFindFirst DOSCALLS DosFindFirst'#10'#!x DosFindNext DOSCALLS DosFindNext'#10'#!x DosFindClose DOSCALLS DosFindClose'#10'#!x DosQueryHType DOSCALLS DosQueryHType'#10,
+    '#!x DosExecPgm DOSCALLS DosExecPgm'#10'#END'#10'#IF WIN32'#10'#!x CreateDirectoryA KERNEL32 CreateDirectoryA'#10'#!x RemoveDirectoryA KERNEL32 RemoveDirectoryA'#10'#!x SetCurrentDirectoryA KERNEL32 SetCurrentDirectoryA'#10,
+    '#!x GetCurrentDirectoryA KERNEL32 GetCurrentDirectoryA'#10'#!x MoveFileA KERNEL32 MoveFileA'#10'#!x FindFirstFileA KERNEL32 FindFirstFileA'#10'#!x FindNextFileA KERNEL32 FindNextFileA'#10'#!x FindClose KERNEL32 FindClose'#10'#!x GetLastError KERNEL32 GetLastError'#10,
+    '#!x GetConsoleMode KERNEL32 GetConsoleMode'#10'#!x GetFileSize KERNEL32 GetFileSize'#10'#!x GetEnvironmentStringsA KERNEL32 GetEnvironmentStringsA'#10'#!x CreateProcessA KERNEL32 CreateProcessA'#10'#!x WaitForSingleObject KERNEL32 WaitForSingleObject'#10,
+    '#!x GetExitCodeProcess KERNEL32 GetExitCodeProcess'#10'#END'#10#10'# constantes, exceptions et ENV, chacun seulement s''il sert'#10'def rt_init372(o)'#10'  f = $__cFile'#10'  rb_const_set(f, rb_intern_c("RDONLY"), rb_fix(0)) if __lazy(:RDONLY)'#10,
+    '  rb_const_set(f, rb_intern_c("WRONLY"), rb_fix(1)) if __lazy(:WRONLY)'#10'  rb_const_set(f, rb_intern_c("RDWR"), rb_fix(2)) if __lazy(:RDWR)'#10'  rb_const_set(f, rb_intern_c("CREAT"), rb_fix(64)) if __lazy(:CREAT)'#10,
+    '  rb_const_set(f, rb_intern_c("EXCL"), rb_fix(128)) if __lazy(:EXCL)'#10'  rb_const_set(f, rb_intern_c("TRUNC"), rb_fix(512)) if __lazy(:TRUNC)'#10'  rb_const_set(f, rb_intern_c("APPEND"), rb_fix(1024)) if __lazy(:APPEND)'#10,
+    '  rb_const_set(f, rb_intern_c("BINARY"), rb_fix(0)) if __lazy(:BINARY)'#10'#IF LINUX'#10'  rb_const_set(f, rb_intern_c("NULL"), rb_str_lit("/dev/null", 9)) if __lazy(:NULL)'#10'#ELSE'#10'  rb_const_set(f, rb_intern_c("NULL"), rb_str_lit("NUL", 3)) if __lazy(:NULL)'#10,
+    '#END'#10'  e = $__cErrno'#10'  s = $__cSystemCallError'#10'  rb_define_class(e, rb_intern_c("EPIPE"), s) if __lazy(:EPIPE)'#10'  rb_define_class(e, rb_intern_c("EEXIST"), s) if __lazy(:EEXIST)'#10'  rb_define_class(e, rb_intern_c("EISDIR"), s) if __lazy(:EISDIR)'#10,
+    '  rb_define_class(e, rb_intern_c("ENOTDIR"), s) if __lazy(:ENOTDIR)'#10'  rb_define_class(e, rb_intern_c("ENOTEMPTY"), s) if __lazy(:ENOTEMPTY)'#10'  rb_define_class(e, rb_intern_c("EINVAL"), s) if __lazy(:EINVAL)'#10,
+    '  rb_define_class(e, rb_intern_c("EBADF"), s) if __lazy(:EBADF)'#10'  rb_const_set(o, rb_intern_c("ENV"), rt_env_hash) if __lazy(:ENV)'#10'  return 0'#10'end'#10#10'# ouverture : acc 0 lecture, 1 ecriture, 2 les deux ; fl : 64 creation,'#10,
+    '# 128 exclusif, 512 remise a zero, 1024 ajout (valeurs de Linux, celles'#10'# des constantes File::CREAT...) ; rend le descripteur ou -1'#10'def os_open(name, acc, fl)'#10'  z = rb_str_cz(name)'#10'#IF LINUX'#10'  fd = syscall(5, z, acc | fl, 420)'#10'  return -1 if fd < 0'#10,
+    '#ELSIF OS2'#10'  w = locals(2)'#10'  if os_exists(name) != 0'#10'    return -1 if fl & 192 == 192'#10'    of = 1'#10'    of = 2 if fl & 512 != 0'#10'  else'#10'    return -1 if fl & 64 == 0'#10'    of = 16'#10'  end'#10'  if DosOpen(z, w, w + 4, 0, 0, of, 64 + acc, 0) != 0'#10'    return -1'#10,
+    '  end'#10'  fd = peek(w)'#10'#ELSIF WIN32'#10'  a = -2147483648'#10'  a = 1073741824 if acc == 1'#10'  a = -1073741824 if acc == 2'#10'  d = 3'#10'  if fl & 64 != 0'#10'    d = 4'#10'    d = 2 if fl & 512 != 0'#10'    d = 1 if fl & 128 != 0'#10'  elsif fl & 512 != 0'#10'    d = 5'#10'  end'#10,
+    '  fd = CreateFileA(z, a, 3, 0, d, 128, 0)'#10'  return -1 if fd == -1'#10'#ELSE'#10'  e = os_exists(name)'#10'  return -1 if e != 0 and fl & 192 == 192'#10'  return -1 if e == 0 and fl & 64 == 0'#10'  r = locals(5)'#10'  if e == 0 or fl & 512 != 0'#10'    pokew(r, 15360)'#10,
+    '    pokew(r + 4, 0)'#10'  else'#10'    pokew(r, 15616 + acc)'#10'  end'#10'  pokew(r + 6, z & 65535)'#10'  pokew(r + 12, z >> 16)'#10'  pokew(r + 14, z >> 16)'#10'  intr(33, r)'#10'  return -1 if peekw(r + 16) & 1 != 0'#10'  fd = peekw(r)'#10'#END'#10'  os_seek(fd, 0, 2) if fl & 1024 != 0'#10,
+    '  return fd'#10'end'#10#10'# deplacement : rend la nouvelle position ou -1'#10'def os_seek(fd, off, wh)'#10'#IF LINUX'#10'  return syscall(19, fd, off, wh)'#10'#ELSIF OS2'#10'  w = locals(1)'#10'  return -1 if DosSetFilePtr(fd, off, wh, w) != 0'#10'  return peek(w)'#10'#ELSIF WIN32'#10,
+    '  return SetFilePointer(fd, off, 0, wh)'#10'#ELSE'#10'  r = locals(5)'#10'  pokew(r, 16896 + wh)'#10'  pokew(r + 2, fd)'#10'  pokew(r + 4, (off >> 16) & 65535)'#10'  pokew(r + 6, off & 65535)'#10'  intr(33, r)'#10'  return -1 if peekw(r + 16) & 1 != 0'#10,
+    '  return peekw(r) + (peekw(r + 6) << 16)'#10'#END'#10'end'#10#10'# attributs : -1 si le nom n''existe pas, sinon 16 repertoire, 1 lecture seule'#10'def os_attr(name)'#10'  z = rb_str_cz(name)'#10'#IF LINUX'#10'  return -1 if syscall(33, z, 0, 0) != 0'#10'  a = 0'#10,
+    '  fd = syscall(5, z, 65536, 0)'#10'  if fd >= 0'#10'    a = 16'#10'    syscall(6, fd, 0, 0)'#10'  end'#10'  a = a | 1 if syscall(33, z, 2, 0) != 0'#10'  return a'#10'#ELSIF OS2'#10'  b = locals(8)'#10'  return -1 if DosQueryPathInfo(z, 1, b, 24) != 0'#10'  return peek(b + 20) & 255'#10,
+    '#ELSIF WIN32'#10'  a = GetFileAttributesA(z)'#10'  return -1 if a == -1'#10'  return a & 255'#10'#ELSE'#10'  r = locals(5)'#10'  pokew(r, 17152)'#10'  pokew(r + 6, z & 65535)'#10'  pokew(r + 12, z >> 16)'#10'  pokew(r + 14, z >> 16)'#10'  intr(33, r)'#10'  return -1 if peekw(r + 16) & 1 != 0'#10,
+    '  return peekw(r + 4) & 255'#10'#END'#10'end'#10#10'# MS-DOS : fonction AX avec le nom en DS:DX ; 0 ou le code d''erreur'#10'def rt_dos_dx(ax, z)'#10'  r = locals(5)'#10'  pokew(r, ax)'#10'  pokew(r + 6, z & 65535)'#10'  pokew(r + 12, z >> 16)'#10'  pokew(r + 14, z >> 16)'#10'  intr(33, r)'#10,
+    '  return peekw(r) if peekw(r + 16) & 1 != 0'#10'  return 0'#10'end'#10#10'# unite d''un nom "X:..." (1 = A:), 0 sans unite'#10'def rt_drive_of(name)'#10'  return 0 if peek(name + 8) < 2'#10'  p = peek(name + 16)'#10'  return 0 if peekb(p + 1) != 58'#10'  c = peekb(p) | 32'#10,
+    '  return 0 if c < 97 or c > 122'#10'  return c - 96'#10'end'#10#10'# repertoires : 0 en cas de reussite, sinon un code d''erreur'#10'def os_mkdir(name)'#10'  z = rb_str_cz(name)'#10'#IF LINUX'#10'  return syscall(39, z, 493, 0)'#10'#ELSIF OS2'#10'  return DosCreateDir(z, 0)'#10'#ELSIF WIN32'#10,
+    '  return 1 if CreateDirectoryA(z, 0) == 0'#10'  return 0'#10'#ELSE'#10'  return rt_dos_dx(14592, z)'#10'#END'#10'end'#10#10'def os_rmdir(name)'#10'  z = rb_str_cz(name)'#10'#IF LINUX'#10'  return syscall(40, z, 0, 0)'#10'#ELSIF OS2'#10'  return DosDeleteDir(z)'#10'#ELSIF WIN32'#10,
+    '  return 1 if RemoveDirectoryA(z) == 0'#10'  return 0'#10'#ELSE'#10'  return rt_dos_dx(14848, z)'#10'#END'#10'end'#10#10'def os_chdir(name)'#10'  z = rb_str_cz(name)'#10'#IF LINUX'#10'  return syscall(12, z, 0, 0)'#10'#ELSIF OS2'#10'  d = rt_drive_of(name)'#10'  if d > 0'#10,
+    '    e = DosSetDefaultDisk(d)'#10'    return e if e != 0'#10'    return 0 if peek(name + 8) == 2'#10'  end'#10'  return DosSetCurrentDir(z)'#10'#ELSIF WIN32'#10'  return 1 if SetCurrentDirectoryA(z) == 0'#10'  return 0'#10'#ELSE'#10'  d = rt_drive_of(name)'#10'  if d > 0'#10'    r = locals(5)'#10,
+    '    pokew(r, 3584)'#10'    pokew(r + 6, d - 1)'#10'    intr(33, r)'#10'    pokew(r, 6400)'#10'    intr(33, r)'#10'    return 15 if peekw(r) & 255 != d - 1'#10'    return 0 if peek(name + 8) == 2'#10'  end'#10'  return rt_dos_dx(15104, z)'#10'#END'#10'end'#10#10'def os_rename(a, b)'#10,
+    '  za = rb_str_cz(a)'#10'  zb = rb_str_cz(b)'#10'#IF LINUX'#10'  return syscall(38, za, zb, 0)'#10'#ELSIF OS2'#10'  return DosMove(za, zb)'#10'#ELSIF WIN32'#10'  return 1 if MoveFileA(za, zb) == 0'#10'  return 0'#10'#ELSE'#10'  r = locals(5)'#10'  pokew(r, 22016)'#10'  pokew(r + 6, za & 65535)'#10,
+    '  pokew(r + 10, zb & 65535)'#10'  pokew(r + 12, za >> 16)'#10'  pokew(r + 14, zb >> 16)'#10'  intr(33, r)'#10'  return peekw(r) if peekw(r + 16) & 1 != 0'#10'  return 0'#10'#END'#10'end'#10#10'# barres obliques comme Ruby sous Windows (C:/REP)'#10'def rt_slashes(s)'#10'  p = peek(s + 16)'#10,
+    '  i = 0'#10'  while i < peek(s + 8)'#10'    pokeb(p + i, 47) if peekb(p + i) == 92'#10'    i += 1'#10'  end'#10'  return s'#10'end'#10#10'# repertoire courant (chaine) ou 0'#10'def os_getcwd'#10'  b = alloc(300)'#10'#IF LINUX'#10'  return 0 if syscall(183, b, 300, 0) < 0'#10'  return rb_str_cstr(b)'#10,
+    '#ELSIF OS2'#10'  d = locals(1)'#10'  m = locals(1)'#10'  n = locals(1)'#10'  DosQueryCurrentDisk(d, m)'#10'  pokeb(b, 64 + peek(d))'#10'  pokeb(b + 1, 58)'#10'  pokeb(b + 2, 92)'#10'  poke(n, 290)'#10'  return 0 if DosQueryCurrentDir(0, b + 3, n) != 0'#10,
+    '  return rt_slashes(rb_str_cstr(b))'#10'#ELSIF WIN32'#10'  return 0 if GetCurrentDirectoryA(300, b) == 0'#10'  return rt_slashes(rb_str_cstr(b))'#10'#ELSE'#10'  r = locals(5)'#10'  pokew(r, 6400)'#10'  intr(33, r)'#10'  pokeb(b, 65 + (peekw(r) & 255))'#10'  pokeb(b + 1, 58)'#10,
+    '  pokeb(b + 2, 92)'#10'  pokew(r, 18176)'#10'  pokew(r + 6, 0)'#10'  pokew(r + 8, (b + 3) & 65535)'#10'  pokew(r + 12, (b + 3) >> 16)'#10'  intr(33, r)'#10'  return rt_slashes(rb_str_cstr(b))'#10'#END'#10'end'#10#10'# un nom de la liste d''un repertoire, sans . ni ..'#10,
+    'def rt_list_add(r, p, n)'#10'  return 0 if n == 1 and peekb(p) == 46'#10'  return 0 if n == 2 and peekb(p) == 46 and peekb(p + 1) == 46'#10'  rb_ary_push(r, rb_str_lit(p, n))'#10'  return 0'#10'end'#10#10'# motif de recherche "rep\*"'#10'def rt_dirpat(name)'#10,
+    '  s = rb_str_lit("", 0)'#10'  rb_str_cat_str(s, name)'#10'  n = peek(s + 8)'#10'  if n > 0'#10'    c = peekb(peek(s + 16) + n - 1)'#10'    rb_str_catc(s, 92) if c != 47 and c != 92 and c != 58'#10'  end'#10'  rb_str_catc(s, 42)'#10'  return s'#10'end'#10#10,
+    '# noms d''un repertoire : tableau de chaines, ou 0 s''il n''existe pas'#10'def os_list(name)'#10'  r = rb_ary_new'#10'#IF LINUX'#10'  z = rb_str_cz(name)'#10'  fd = syscall(5, z, 65536, 0)'#10'  return 0 if fd < 0'#10'  b = alloc(4096)'#10'  while 1'#10'    n = syscall(141, fd, b, 4096)'#10,
+    '    break if n <= 0'#10'    i = 0'#10'    while i < n'#10'      p = b + i + 10'#10'      rt_list_add(r, p, rt_zlen(p))'#10'      i += peekw(b + i + 8)'#10'    end'#10'  end'#10'  syscall(6, fd, 0, 0)'#10'#ELSIF OS2'#10'  z = rb_str_cz(rt_dirpat(name))'#10'  b = alloc(320)'#10'  h = locals(1)'#10,
+    '  c = locals(1)'#10'  poke(h, -1)'#10'  poke(c, 1)'#10'  e = DosFindFirst(z, h, 55, b, 320, c, 1)'#10'  return r if e == 18'#10'  return 0 if e != 0'#10'  while 1'#10'    rt_list_add(r, b + 29, peekb(b + 28))'#10'    poke(c, 1)'#10'    break if DosFindNext(peek(h), b, 320, c) != 0'#10,
+    '  end'#10'  DosFindClose(peek(h))'#10'#ELSIF WIN32'#10'  z = rb_str_cz(rt_dirpat(name))'#10'  b = alloc(320)'#10'  h = FindFirstFileA(z, b)'#10'  if h == -1'#10'    e = GetLastError()'#10'    return r if e == 2 or e == 18'#10'    return 0'#10'  end'#10'  while 1'#10'    p = b + 44'#10,
+    '    rt_list_add(r, p, rt_zlen(p))'#10'    break if FindNextFileA(h, b) == 0'#10'  end'#10'  FindClose(h)'#10'#ELSE'#10'  z = rb_str_cz(rt_dirpat(name))'#10'  b = alloc(128)'#10'  q = locals(5)'#10'  pokew(q, 6656)'#10'  pokew(q + 6, b & 65535)'#10'  pokew(q + 12, b >> 16)'#10,
+    '  pokew(q + 14, b >> 16)'#10'  intr(33, q)'#10'  pokew(q, 19968)'#10'  pokew(q + 4, 22)'#10'  pokew(q + 6, z & 65535)'#10'  pokew(q + 12, z >> 16)'#10'  pokew(q + 14, z >> 16)'#10'  intr(33, q)'#10'  if peekw(q + 16) & 1 != 0'#10'    return r if peekw(q) == 2 or peekw(q) == 18'#10,
+    '    return 0'#10'  end'#10'  while 1'#10'    p = b + 30'#10'    rt_list_add(r, p, rt_zlen(p))'#10'    pokew(q, 20224)'#10'    intr(33, q)'#10'    break if peekw(q + 16) & 1 != 0'#10'  end'#10'#END'#10'  return r'#10'end'#10#10'# console ou peripherique (tty?)'#10'def os_isatty(fd)'#10'#IF LINUX'#10,
+    '  b = alloc(64)'#10'  return 1 if syscall(54, fd, 21505, b) == 0'#10'  return 0'#10'#ELSIF OS2'#10'  t = locals(1)'#10'  a = locals(1)'#10'  return 0 if DosQueryHType(fd, t, a) != 0'#10'  return 1 if peek(t) & 255 == 1'#10'  return 0'#10'#ELSIF WIN32'#10'  h = fd'#10'  h = $__hin if fd == 0'#10,
+    '  h = $__hout if fd == 1'#10'  h = $__herr if fd == 2'#10'  # console : GetConsoleMode reussit et GetFileSize echoue (GetFileType'#10'  # n''existe pas dans le KERNEL32 d''OS2-Zero)'#10'  m = locals(1)'#10'  return 0 if GetConsoleMode(h, m) == 0'#10,
+    '  return 1 if GetFileSize(h, 0) == -1'#10'  return 0'#10'#ELSE'#10'  r = locals(5)'#10'  pokew(r, 17408)'#10'  pokew(r + 2, fd)'#10'  intr(33, r)'#10'  return 0 if peekw(r + 16) & 1 != 0'#10'  return 1 if peekw(r + 6) & 128 != 0'#10'  return 0'#10'#END'#10'end'#10#10,
+    '# commande : interpreteur prog et sa ligne ; rend le code de sortie, ou'#10'# -1 si le programme n''a pas pu etre lance (MS-DOS : non pris en charge)'#10'def os_system(prog, line)'#10'  rb_flush'#10'#IF LINUX'#10'  zp = rb_str_cz(prog)'#10'  av = alloc(16)'#10'  poke(av, zp)'#10,
+    '  poke(av + 4, "-c")'#10'  poke(av + 8, rb_str_cz(line))'#10'  p = startup(0)'#10'  env = p + 4 * (peek(p) + 2)'#10'  pid = syscall(2, 0, 0, 0)'#10'  if pid == 0'#10'    syscall(11, zp, av, env)'#10'    syscall(1, 127, 0, 0)'#10'  end'#10'  return -1 if pid < 0'#10'  st = alloc(8)'#10,
+    '  syscall(7, pid, st, 0)'#10'  return (peek(st) >> 8) & 255'#10'#ELSIF OS2'#10'  zp = rb_str_cz(prog)'#10'  n1 = peek(prog + 8)'#10'  n2 = peek(line + 8)'#10'  a = alloc(n1 + n2 + 4)'#10'  memmove(a, peek(prog + 16), n1)'#10'  memmove(a + n1 + 1, peek(line + 16), n2)'#10,
+    '  ob = alloc(64)'#10'  rc = alloc(8)'#10'  return -1 if DosExecPgm(ob, 64, 0, a, 0, rc, zp) != 0'#10'  return peek(rc + 4)'#10'#ELSIF WIN32'#10'  s = rb_str_lit("", 0)'#10'  rb_str_cat_str(s, prog)'#10'  rb_str_catc(s, 32)'#10'  rb_str_cat_str(s, line)'#10'  z = rb_str_cz(s)'#10,
+    '  si = alloc(68)'#10'  poke(si, 68)'#10'  pi = alloc(16)'#10'  return -1 if CreateProcessA(0, z, 0, 0, 1, 0, 0, 0, si, pi) == 0'#10'  WaitForSingleObject(peek(pi), -1)'#10'  c = alloc(4)'#10'  GetExitCodeProcess(peek(pi), c)'#10'  CloseHandle(peek(pi))'#10,
+    '  CloseHandle(peek(pi + 4))'#10'  return peek(c)'#10'#ELSE'#10'  return -1'#10'#END'#10'end'#10#10'# environnement : Hash des variables (ENV)'#10'def rt_env_add(h, p)'#10'  n = rt_zlen(p)'#10'  i = 0'#10'  while i < n and peekb(p + i) != 61'#10'    i += 1'#10'  end'#10'  return 0 if i >= n or i == 0'#10,
+    '  rb_hash_aset(h, rb_str_lit(p, i), rb_str_lit(p + i + 1, n - i - 1))'#10'  return 0'#10'end'#10#10'def rt_env_hash'#10'  h = rb_hash_new'#10'#IF LINUX'#10'  p = startup(0)'#10'  q = p + 4 * (peek(p) + 2)'#10'  while peek(q) != 0'#10'    rt_env_add(h, peek(q))'#10'    q += 4'#10'  end'#10,
+    '#ELSIF OS2'#10'  p = startup(1)'#10'  while p != 0 and peekb(p) != 0'#10'    rt_env_add(h, p)'#10'    p += rt_zlen(p) + 1'#10'  end'#10'#ELSIF WIN32'#10'  p = GetEnvironmentStringsA()'#10'  while p != 0 and peekb(p) != 0'#10'    rt_env_add(h, p)'#10'    p += rt_zlen(p) + 1'#10'  end'#10'#ELSE'#10,
+    '  psp = startup(0)'#10'  p = peekw(psp + 44) << 16'#10'  while peekb(p) != 0'#10'    rt_env_add(h, p)'#10'    p += rt_zlen(p) + 1'#10'  end'#10'#END'#10'  return h'#10'end'#10#10'#!m File __sysopen m_file_sysopen s'#10'def m_file_sysopen(slf, argc, argv, blk)'#10,
+    '  name = rt_str_check(peek(argv))'#10'  fd = os_open(name, peek(argv + 4) >> 1, peek(argv + 8) >> 1)'#10'  return 0 if fd == -1'#10'  f = rb_newobj($__cFile, T_OBJECT, 20)'#10'  rb_ivar_set(f, :@path, name)'#10'  rb_ivar_set(f, :@fd, rb_fix(fd))'#10,
+    '  rb_ivar_set(f, :@sys, QTRUE)'#10'  return f'#10'end'#10#10'#!m File __attr m_file_attr s'#10'def m_file_attr(slf, argc, argv, blk)'#10'  return rb_fix(os_attr(rt_str_check(peek(argv))))'#10'end'#10#10'#!m File file? m_file_isfile s'#10'def m_file_isfile(slf, argc, argv, blk)'#10,
+    '  a = os_attr(rt_str_check(peek(argv)))'#10'  return QFALSE if a < 0'#10'  return rb_bool(a & 16 == 0)'#10'end'#10#10'#!m File __rename m_file_rename s'#10'def m_file_rename(slf, argc, argv, blk)'#10,
+    '  return rb_fix(os_rename(rt_str_check(peek(argv)), rt_str_check(peek(argv + 4))))'#10'end'#10#10'#!m File __mkdir m_file_mkdir s'#10'def m_file_mkdir(slf, argc, argv, blk)'#10'  return rb_fix(os_mkdir(rt_str_check(peek(argv))))'#10'end'#10#10'#!m File __rmdir m_file_rmdir s'#10,
+    'def m_file_rmdir(slf, argc, argv, blk)'#10'  return rb_fix(os_rmdir(rt_str_check(peek(argv))))'#10'end'#10#10'#!m File __chdir m_file_chdir s'#10'def m_file_chdir(slf, argc, argv, blk)'#10'  return rb_fix(os_chdir(rt_str_check(peek(argv))))'#10'end'#10#10,
+    '#!m File __getcwd m_file_getcwd s'#10'def m_file_getcwd(slf, argc, argv, blk)'#10'  return os_getcwd'#10'end'#10#10'#!m File __list m_file_list s'#10'def m_file_list(slf, argc, argv, blk)'#10'  return os_list(rt_str_check(peek(argv)))'#10'end'#10#10'#!m File __system m_file_system s'#10,
+    'def m_file_system(slf, argc, argv, blk)'#10'  return rb_fix(os_system(rt_str_check(peek(argv)), rt_str_check(peek(argv + 4))))'#10'end'#10#10'#!m IO tty? m_io_isatty'#10'#!m IO isatty m_io_isatty'#10'def m_io_isatty(slf, argc, argv, blk)'#10'  fd = rt_io_fd(slf)'#10,
+    '  return QFALSE if fd < 0 or rb_ivar_get(slf, :@buf) != 0'#10'  return rb_bool(os_isatty(fd))'#10'end'#10#10'# anciennes methodes sous un autre nom (prelude : IO#read, gets, eof?)'#10'#!m IO __read_all m_io_read'#10'#!m IO __gets_raw m_io_gets'#10'#!m IO __eof_raw m_io_eof'#10#10,
+    '# fichier lu en memoire sans descripteur (File.open "r" etendu)'#10'#!m IO __memfile m_io_memfile'#10'def m_io_memfile(slf, argc, argv, blk)'#10'  rb_ivar_set(slf, :@fd, rb_fix(-2))'#10'  return slf'#10'end'#10#10,
+    '# IO#__readn(n) : n octets au plus, nil a la fin ; entree standard,'#10'# fichier lu en memoire (@buf) ou descripteur (File.__sysopen)'#10'#!m IO __readn m_io_readn'#10'def m_io_readn(slf, argc, argv, blk)'#10'  n = peek(argv) >> 1'#10'  n = 0 if n < 0'#10,
+    '  fd = rt_io_fd(slf)'#10'  if fd == 0'#10'    s = rb_str_lit("", 0)'#10'    while peek(s + 8) < n'#10'      if $__ipos >= $__ilen'#10'        break if $__ieof != 0'#10'        break if rt_fill_in == 0'#10'      end'#10'      k = $__ilen - $__ipos'#10,
+    '      k = n - peek(s + 8) if k > n - peek(s + 8)'#10'      rb_str_cat(s, $__ibuf + $__ipos, k)'#10'      $__ipos += k'#10'    end'#10'    return 0 if peek(s + 8) == 0 and n > 0'#10'    return s'#10'  end'#10'  b = rb_ivar_get(slf, :@buf)'#10'  if b != 0'#10,
+    '    pos = rb_ivar_get(slf, :@pos) >> 1'#10'    k = peek(b + 8) - pos'#10'    return 0 if k <= 0 and n > 0'#10'    k = 0 if k < 0'#10'    k = n if k > n'#10'    rb_ivar_set(slf, :@pos, rb_fix(pos + k))'#10'    return rt_str_sub(b, pos, k)'#10'  end'#10,
+    '  rb_raise($__cIOError, "closed stream") if fd < 0'#10'  s = rb_str_alloc($__cString, n + 1)'#10'  k = 0'#10'  k = os_read(fd, peek(s + 16), n) if n > 0'#10'  return 0 if k <= 0 and n > 0'#10'  poke(s + 8, k)'#10'  return s'#10'end'#10#10,
+    '# IO#__readpart(n) : ce qui est deja arrive (entree standard), au plus n'#10'#!m IO __readpart m_io_readpart'#10'def m_io_readpart(slf, argc, argv, blk)'#10'  n = peek(argv) >> 1'#10'  fd = rt_io_fd(slf)'#10'  return m_io_readn(slf, argc, argv, blk) if fd != 0'#10,
+    '  if $__ipos >= $__ilen'#10'    return 0 if $__ieof != 0'#10'    return 0 if rt_fill_in == 0'#10'  end'#10'  k = $__ilen - $__ipos'#10'  k = n if k > n'#10'  s = rb_str_lit($__ibuf + $__ipos, k)'#10'  $__ipos += k'#10'  return s'#10'end'#10#10,
+    '# IO#__seek(deplacement, origine) : nouvelle position ou -1'#10'#!m IO __seek m_io_seek'#10'def m_io_seek(slf, argc, argv, blk)'#10'  off = peek(argv) >> 1'#10'  wh = peek(argv + 4) >> 1'#10'  b = rb_ivar_get(slf, :@buf)'#10'  if b != 0'#10'    np = off'#10,
+    '    np = (rb_ivar_get(slf, :@pos) >> 1) + off if wh == 1'#10'    np = peek(b + 8) + off if wh == 2'#10'    return rb_fix(-1) if np < 0'#10'    rb_ivar_set(slf, :@pos, rb_fix(np))'#10'    return rb_fix(np)'#10'  end'#10'  fd = rt_io_fd(slf)'#10'  return rb_fix(-1) if fd < 3'#10,
+    '  return rb_fix(os_seek(fd, off, wh))'#10'end'#10#10'# IO#__size : taille du fichier'#10'#!m IO __size m_io_size'#10'def m_io_size(slf, argc, argv, blk)'#10'  b = rb_ivar_get(slf, :@buf)'#10'  return rb_fix(peek(b + 8)) if b != 0'#10'  fd = rt_io_fd(slf)'#10,
+    '  return rb_fix(0) if fd < 3'#10'  p = os_seek(fd, 0, 1)'#10'  n = os_seek(fd, 0, 2)'#10'  os_seek(fd, p, 0)'#10'  return rb_fix(n)'#10'end'#10#10'# reel -> octets IEEE petit-boutistes (4 simple precision, 8 double)'#10'#!m Object __fpack m_k_fpack'#10,
+    'def m_k_fpack(slf, argc, argv, blk)'#10'  d = locals(2)'#10'  poke(d, 0)'#10'  poke(d + 4, 0)'#10'  rt_num_d(peek(argv), d)'#10'  if peek(argv + 4) >> 1 == 4'#10'    w = locals(1)'#10'    f2s(w, d)'#10'    return rb_str_lit(w, 4)'#10'  end'#10'  return rb_str_lit(d, 8)'#10'end'#10#10,
+    '# String#__funpack(position, 4 ou 8) : octets IEEE petit-boutistes -> reel'#10'#!m String __funpack m_str_funpack'#10'def m_str_funpack(slf, argc, argv, blk)'#10'  o = peek(argv) >> 1'#10'  k = peek(argv + 4) >> 1'#10'  d = locals(2)'#10'  b = locals(2)'#10'  poke(b, 0)'#10,
+    '  poke(b + 4, 0)'#10'  memmove(b, peek(slf + 16) + o, k) if o >= 0 and o + k <= peek(slf + 8)'#10'  if k == 4'#10'    s2f(d, b)'#10'  else'#10'    fmov(d, b)'#10'  end'#10'  return rb_float_new(d)'#10'end'#10#10,
+    '# ---------------- expressions regulieres : (?<=...) et (?<!...) ----------------'#10'# noeud 12 (sous-motif, neg) ; instructions 19 LOOKB (neg + 2 * (largeur +'#10'# 1)) fin et 20 ATEND (la position doit etre $__relb). Produit seulement'#10,
+    '# si un litteral du programme contient "(?<=" ou "(?<!".'#10'def re_parse_lookb'#10'  e = re_peek'#10'  $__repos += 1'#10'  n = re_parse_alt'#10'  re_err("end pattern with unmatched parenthesis") if re_peek != 41'#10'  $__repos += 1'#10'  neg = 0'#10'  neg = 1 if e == 33'#10,
+    '  return re_node(12, n, neg, 0, 0)'#10'end'#10#10'# largeur fixe d''un noeud, ou -1'#10'def re_width(n)'#10'  k = peek(n)'#10'  return 1 if k == 1 or k == 2 or k == 3'#10'  if k == 4'#10'    a = re_width(peek(n + 4))'#10'    b = re_width(peek(n + 8))'#10'    return -1 if a < 0 or b < 0'#10,
+    '    return a + b'#10'  end'#10'  if k == 5'#10'    a = re_width(peek(n + 4))'#10'    return -1 if a < 0 or a != re_width(peek(n + 8))'#10'    return a'#10'  end'#10'  return re_width(peek(n + 8)) if k == 6'#10'  if k == 7'#10'    a = re_width(peek(n + 4))'#10,
+    '    return -1 if a < 0 or peek(n + 8) != peek(n + 12)'#10'    return a * peek(n + 8)'#10'  end'#10'  return -1 if k == 10'#10'  return 0'#10'end'#10#10'def re_gen_lookb(n)'#10'  return 0 if peek(n) != 12'#10'  w = re_width(peek(n + 4))'#10'  s = re_emit(19, 0, 0)'#10'  re_gen(peek(n + 4))'#10,
+    '  re_emit(20, 0, 0)'#10'  re_emit(7, 0, 0)'#10'  re_patch(s, peek(n + 8) + 2 * (w + 1), $__recnt)'#10'  return 0'#10'end'#10#10'# rend le nouveau pc, ou -1 (echec)'#10'def re_run_lookb(prog, pc, p, n, sp, caps, ncap)'#10'  q = prog + 12 * pc'#10'  op = peek(q)'#10'  if op == 20'#10,
+    '    return pc + 1 if sp == $__relb'#10'    return -1'#10'  end'#10'  return -1 if op != 19'#10'  x = peek(q + 4)'#10'  w = (x >> 1) - 1'#10'  c2 = alloc(8 * ncap + 8)'#10'  found = 0'#10'  sv = $__relb'#10'  $__relb = sp'#10'  j = sp'#10'  j = sp - w if w >= 0'#10'  while j >= 0 and found == 0'#10,
+    '    memmove(c2, caps, 8 * ncap)'#10'    found = 1 if re_run(prog, pc + 1, p, n, j, c2, ncap) >= 0'#10'    j -= 1'#10'    j = -1 if w >= 0'#10'  end'#10'  $__relb = sv'#10'  return -1 if found == (x & 1)'#10'  memmove(caps, c2, 8 * ncap) if found != 0'#10'  return peek(q + 8)'#10'end'#10);
 
-  PRELUDE_COUNT = 255;
+  PRELUDE_COUNT = 329;
   PRELUDE_LINES : Array[1..PRELUDE_COUNT] Of String[255] = (
     '# Prelude de RUBYC : partie de la bibliotheque ecrite en Ruby ordinaire.'#10'# Seules les methodes utilisees par le programme sont compilees.'#10#10'class Exception'#10'  def initialize(msg = nil)'#10'    @message = msg'#10'  end'#10'  def self.exception(*args)'#10'    new(*args)',
     #10'  end'#10'  def exception(msg = nil)'#10'    return self if msg.nil?'#10'    e = dup'#10'    e.instance_variable_set(:@message, msg)'#10'    e'#10'  end'#10'  def message'#10'    to_s'#10'  end'#10'  def to_s'#10'    @message.nil? ? self.class.name : @message.to_s'#10'  end'#10'  def detailed_message',
@@ -5273,7 +5383,8 @@ Const
     'lf.write(name, str, **kw)'#10'    open(name, "w") { |f| f.write(str) }'#10'    str.to_s.size'#10'  end'#10'  def self.basename(p, ext = nil)'#10'    s = p.to_s'#10'    i = [s.rindex("/") || -1, s.rindex("\\") || -1].max'#10'    b = s[i + 1, s.size]'#10'    if ext'#10'      if ext == ".',
     '*"'#10'        j = b.rindex(".")'#10'        b = b[0, j] if j && j > 0'#10'      elsif b.end_with?(ext)'#10'        b = b[0, b.size - ext.size]'#10'      end'#10'    end'#10'    b'#10'  end'#10'  def self.dirname(p)'#10'    s = p.to_s'#10'    i = [s.rindex("/") || -1, s.rindex("\\") || -1].max',
     #10'    return "." if i < 0'#10'    return s[0, 1] if i == 0'#10'    s[0, i]'#10'  end'#10'  def self.extname(p)'#10'    b = basename(p)'#10'    j = b.rindex(".")'#10'    return "" if j.nil? || j == 0'#10'    b[j, b.size - j]'#10'  end'#10'  def self.join(*parts)'#10'    parts.flatten.map(&:to_s)',
-    '.join("/").gsub("//", "/")'#10'  end'#10'  def self.expand_path(p, d = nil)'#10'    p.to_s'#10'  end'#10'  def self.size(name)'#10'    read(name).size'#10'  end'#10'  def self.directory?(name)'#10'    false'#10'  end'#10'  def path'#10'    @path'#10'  end'#10'  def to_path'#10'    @path'#10'  end'#10'end'#10#10'class Time'#10,
+    '.join("/").gsub("//", "/")'#10'  end'#10'  def self.expand_path(p, d = nil)'#10'    p.to_s'#10'  end'#10'  def self.size(name)'#10'    read(name).size'#10'  end'#10'  def self.directory?(name)'#10'    a = File.__attr(name.to_s)'#10'    return (a & 16) != 0 if a >= 0'#10,
+    '    !File.__list(name.to_s).nil?'#10'  end'#10'  def path'#10'    @path'#10'  end'#10'  def to_path'#10'    @path'#10'  end'#10'end'#10#10'class Time'#10,
     '  def self.now'#10'    t = allocate'#10'    t.__init_now'#10'    t'#10'  end'#10'  def self.at(sec)'#10'    t = allocate'#10'    t.__init_at(sec)'#10'    t'#10'  end'#10'  def self.mktime(y, mo = 1, d = 1, h = 0, mi = 0, s = 0)'#10'    t = allocate'#10'    t.__set(y, mo, d, h, mi, s, 0.0)'#10'    t'#10'  ',
     'end'#10'  def self.local(*a)'#10'    mktime(*a)'#10'  end'#10'  def self.new(*a)'#10'    return now if a.empty?'#10'    mktime(*a)'#10'  end'#10'  def __init_now'#10'    l = __localtime'#10'    @ms = __ticks'#10'    __set(l[0], l[1], l[2], l[3], l[4], l[5], (@ms % 1000) / 1000.0)'#10'  end'#10'  def _',
     '_init_at(sec)'#10'    @ms = (sec * 1000).to_i'#10'    s = sec.to_i'#10'    days = s / 86400'#10'    rest = s % 86400'#10'    z = days + 719468'#10'    era = z / 146097'#10'    doe = z - era * 146097'#10'    yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365'#10'    doy = doe -',
@@ -5312,7 +5423,80 @@ Const
     'ef self.puts(*a)'#10'    $__main.__send__(:puts, *a)'#10'  end'#10'end'#10#10'class Object'#10'  def __rand_range(r)'#10'    b = r.begin'#10'    e = r.end'#10'    if b.is_a?(Float) || e.is_a?(Float)'#10'      return b + rand * (e - b)'#10'    end'#10'    e -= 1 if r.exclude_end?'#10'    b + rand(e -',
     ' b + 1)'#10'  end'#10'end'#10#10'module Math'#10'  def self.gamma(x)'#10'    return (1..(x.to_i - 1)).inject(1, :*).to_f if x == x.to_i && x > 0 && x < 30'#10'    g = 7'#10'    c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.615029162140',
     '59, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7]'#10'    return Math::PI / (Math.sin(Math::PI * x) * gamma(1 - x)) if x < 0.5'#10'    x -= 1'#10'    a = c[0]'#10'    t = x + g + 0.5'#10'    i = 1'#10'    while i < g + 2'#10'      a += ',
-    'c[i] / (x + i)'#10'      i += 1'#10'    end'#10'    Math.sqrt(2 * Math::PI) * t ** (x + 0.5) * Math.exp(-t) * a'#10'  end'#10'end'#10#10'module ObjectSpace'#10'  def self.each_object(*a)'#10'    0'#10'  end'#10'  def self.garbage_collect'#10'    nil'#10'  end'#10'end'#10#10'$PROGRAM_NAME = $0'#10#10);
+    'c[i] / (x + i)'#10'      i += 1'#10'    end'#10'    Math.sqrt(2 * Math::PI) * t ** (x + 0.5) * Math.exp(-t) * a'#10'  end'#10'end'#10#10'module ObjectSpace'#10'  def self.each_object(*a)'#10'    0'#10'  end'#10'  def self.garbage_collect'#10'    nil'#10'  end'#10'end'#10#10'$PROGRAM_NAME = $0'#10#10,
+    #10'# ---------------- demande 372 (gwbasic.rb de corail-Red) ----------------'#10'# Repertoires, fichiers, commandes, pack et unpack. Les gardes'#10'# "if __lazy(:nom...)" ne produisent leur corps que si un des noms sert.'#10#10'if __lazy(:pack, :unpack, :unpack1)'#10,
+    'class Object'#10'  def __pack_items(fmt)'#10'    r = []'#10'    s = fmt.to_s'#10'    i = 0'#10'    while i < s.size'#10'      c = s[i]'#10'      i += 1'#10'      next if c == " " || c == "\n" || c == "\t"'#10'      while i < s.size && "_!<>".include?(s[i])'#10,
+    '        c += ">" if s[i] == ">"'#10'        i += 1'#10'      end'#10'      n = 1'#10'      if i < s.size && s[i] == "*"'#10'        n = :all'#10'        i += 1'#10'      elsif i < s.size && s[i] >= "0" && s[i] <= "9"'#10'        n = 0'#10,
+    '        while i < s.size && s[i] >= "0" && s[i] <= "9"'#10'          n = n * 10 + s[i].to_i'#10'          i += 1'#10'        end'#10'      end'#10'      r << [c, n]'#10'    end'#10'    r'#10'  end'#10'  def __pack_width(c)'#10'    case c[0]'#10'    when "C", "c" then 1'#10,
+    '    when "S", "s", "v", "n" then 2'#10'    when "L", "l", "V", "N", "e", "f", "F", "g" then 4'#10'    when "Q", "q", "J", "j", "E", "d", "D", "G" then 8'#10'    else 0'#10'    end'#10'  end'#10'end'#10#10'class Array'#10'  def pack(fmt)'#10'    out = "".b'#10'    i = 0'#10,
+    '    __pack_items(fmt).each do |c, n|'#10'      k = c[0]'#10'      if k == "a" || k == "A" || k == "Z"'#10'        s = self[i].to_s'#10'        i += 1'#10'        if n == :all'#10'          out << s'#10'          out << "\0" if k == "Z"'#10'        else'#10'          t = s[0, n] || ""'#10,
+    '          out << t << (k == "A" ? " " : "\0") * (n - t.size)'#10'        end'#10'      elsif k == "x"'#10'        out << "\0" * (n == :all ? 0 : n)'#10'      elsif k == "U"'#10'        (n == :all ? size - i : n).times do'#10'          out << __utf8(self[i].to_i)'#10,
+    '          i += 1'#10'        end'#10'      elsif k == "H" || k == "h"'#10'        s = self[i].to_s'#10'        i += 1'#10'        s = s[0, n] if n != :all'#10'        j = 0'#10'        while j < s.size'#10'          a = s[j].to_i(16)'#10,
+    '          b = j + 1 < s.size ? s[j + 1].to_i(16) : 0'#10'          out << (k == "H" ? a * 16 + b : b * 16 + a).chr'#10'          j += 2'#10'        end'#10'      elsif k == "m"'#10'        out << [self[i].to_s].__base64(n == 0)'#10'        i += 1'#10'      else'#10,
+    '        w = __pack_width(c)'#10'        raise ArgumentError, "unknown pack directive ''#{k}'' in ''#{fmt}''" if w == 0'#10'        (n == :all ? size - i : n).times do'#10'          v = self[i]'#10'          raise ArgumentError, "too few arguments" if i >= size'#10,
+    '          i += 1'#10'          if "eEfFdDgG".include?(k)'#10'            b = __fpack(v.to_f, w)'#10'            b = b.reverse if k == "g" || k == "G"'#10'          else'#10'            v = v.to_i'#10'            b = "".b'#10'            w.times do'#10,
+    '              b << (v % 256).chr'#10'              v = v.div(256)'#10'            end'#10'            b = b.reverse if k == "n" || k == "N" || c.end_with?(">")'#10'          end'#10'          out << b'#10'        end'#10'      end'#10'    end'#10'    out'#10'  end'#10'  def __utf8(c)'#10,
+    '    return c.chr if c < 128'#10'    return (192 | (c >> 6)).chr + (128 | (c & 63)).chr if c < 2048'#10'    return (224 | (c >> 12)).chr + (128 | ((c >> 6) & 63)).chr + (128 | (c & 63)).chr if c < 65536'#10,
+    '    (240 | (c >> 18)).chr + (128 | ((c >> 12) & 63)).chr + (128 | ((c >> 6) & 63)).chr + (128 | (c & 63)).chr'#10'  end'#10'  def __base64(strict)'#10'    t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"'#10'    s = self[0].bytes'#10'    r = "".b'#10,
+    '    i = 0'#10'    col = 0'#10'    while i < s.size'#10'      a = s[i]'#10'      b = s[i + 1] || 0'#10'      c = s[i + 2] || 0'#10'      x = (a << 16) | (b << 8) | c'#10'      r << t[(x >> 18) & 63] << t[(x >> 12) & 63]'#10'      r << (i + 1 < s.size ? t[(x >> 6) & 63] : "=")'#10,
+    '      r << (i + 2 < s.size ? t[x & 63] : "=")'#10'      i += 3'#10'      col += 4'#10'      if !strict && col >= 60'#10'        r << "\n"'#10'        col = 0'#10'      end'#10'    end'#10'    r << "\n" if !strict && col > 0'#10'    r'#10'  end'#10'end'#10#10'class String'#10'  def unpack(fmt)'#10,
+    '    r = []'#10'    o = 0'#10'    __pack_items(fmt).each do |c, n|'#10'      k = c[0]'#10'      if k == "a" || k == "A" || k == "Z"'#10'        m = n == :all ? size - o : n'#10'        s = self[o, m] || ""'#10'        o += m'#10'        if k == "Z"'#10'          j = s.index("\0")'#10,
+    '          s = s[0, j] if j'#10'        elsif k == "A"'#10'          s = s.sub(/[ \0]+\z/, "")'#10'        end'#10'        r << s'#10'      elsif k == "x"'#10'        o += (n == :all ? 0 : n)'#10'      elsif k == "U"'#10'        cs = self[o, size - o].unpack_utf8'#10,
+    '        cs = cs[0, n] if n != :all'#10'        r.concat(cs)'#10'        o = size'#10'      elsif k == "H" || k == "h"'#10'        m = n == :all ? (size - o) * 2 : n'#10'        s = "".b'#10'        while m > 0 && o < size'#10'          b = getbyte(o)'#10,
+    '          hi = (b >> 4).to_s(16)'#10'          lo = (b & 15).to_s(16)'#10'          s << (k == "H" ? hi : lo)'#10'          s << (k == "H" ? lo : hi) if m > 1'#10'          m -= 2'#10'          o += 1'#10'        end'#10'        r << s'#10'      elsif k == "m"'#10,
+    '        r << __unbase64(self[o, size - o])'#10'        o = size'#10'      else'#10'        w = __pack_width(c)'#10'        raise ArgumentError, "unknown unpack directive ''#{k}'' in ''#{fmt}''" if w == 0'#10'        m = n == :all ? (size - o) / w : n'#10'        m.times do'#10,
+    '          if o + w > size'#10'            r << nil'#10'          elsif "eEfFdDgG".include?(k)'#10'            b = self[o, w]'#10'            b = b.reverse if k == "g" || k == "G"'#10'            r << b.__funpack(0, w)'#10'          else'#10'            v = 0'#10,
+    '            if k == "n" || k == "N" || c.end_with?(">")'#10'              w.times { |j| v = v * 256 + getbyte(o + j) }'#10'            else'#10'              (w - 1).downto(0) { |j| v = v * 256 + getbyte(o + j) }'#10'            end'#10,
+    '            v -= 2 ** (8 * w) if "cslqj".include?(k) && v >= 2 ** (8 * w - 1)'#10'            r << v'#10'          end'#10'          o += w'#10'        end'#10'      end'#10'    end'#10'    r'#10'  end'#10'  def unpack1(fmt)'#10'    unpack(fmt)[0]'#10'  end'#10'  def unpack_utf8'#10'    r = []'#10,
+    '    i = 0'#10'    while i < size'#10'      b = getbyte(i)'#10'      if b < 128 || i + 1 >= size'#10'        r << b'#10'        i += 1'#10'      elsif b < 224'#10'        r << (((b & 31) << 6) | (getbyte(i + 1) & 63))'#10'        i += 2'#10'      elsif b < 240'#10,
+    '        r << (((b & 15) << 12) | ((getbyte(i + 1) & 63) << 6) | (getbyte(i + 2).to_i & 63))'#10'        i += 3'#10'      else'#10'        r << (((b & 7) << 18) | ((getbyte(i + 1) & 63) << 12) | ((getbyte(i + 2).to_i & 63) << 6) | (getbyte(i + 3).to_i & 63))'#10,
+    '        i += 4'#10'      end'#10'    end'#10'    r'#10'  end'#10'  def __unbase64(s)'#10'    t = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"'#10'    r = "".b'#10'    x = 0'#10'    n = 0'#10'    s.each_char do |ch|'#10'      v = t.index(ch)'#10'      next if v.nil?'#10,
+    '      x = (x << 6) | v'#10'      n += 6'#10'      if n >= 8'#10'        n -= 8'#10'        r << ((x >> n) & 255).chr'#10'      end'#10'    end'#10'    r'#10'  end'#10'end'#10'end'#10#10'if __lazy(:system, :trap, :popen)'#10'module Kernel'#10'  def system(*cmd, **kw)'#10'    r = __system_run(cmd, kw)'#10,
+    '    r.nil? ? nil : r == 0'#10'  end'#10'  # ligne de commande (avec > et 2> pour out: et err:) ; rend le code de'#10'  # sortie, ou nil si l''interpreteur n''a pas pu etre lance'#10'  def __system_run(cmd, kw)'#10'    cmd = cmd.reject { |a| a.is_a?(Hash) }'#10,
+    '    # forme tableau (sans interpreteur) : programme introuvable -> nil'#10'    return nil if (cmd.size > 1 || kw[:__ary]) && !__which(cmd[0].to_s)'#10'    c = cmd.map { |a| s = a.to_s; s.include?(" ") ? "\"#{s}\"" : s }.join(" ")'#10,
+    '    c = cmd[0].to_s if cmd.size == 1'#10'    c = "#{c} >#{kw[:out]}" if kw[:out].is_a?(String)'#10'    c = "#{c} 2>#{kw[:err]}" if kw[:err].is_a?(String)'#10'    STDOUT.flush'#10'    if __platform == "i386-linux"'#10'      r = File.__system("/bin/sh", c)'#10'    else'#10,
+    '      sh = ENV["COMSPEC"] || ENV["OS2_SHELL"]'#10'      sh = __platform == "i386-mswin32" ? "cmd.exe" : "CMD.EXE" if sh.nil? || sh.empty?'#10'      r = File.__system(sh, "/C #{c}")'#10'    end'#10'    r < 0 ? nil : r'#10'  end'#10,
+    '  # programme dans PATH (OS/2, Windows, MS-DOS : .EXE .COM .CMD .BAT)'#10'  def __which(prog)'#10'    return true if __platform == "i386-linux"'#10'    ext = File.extname(prog).empty? ? ["", ".EXE", ".COM", ".CMD", ".BAT"] : [""]'#10,
+    '    dirs = prog.include?("/") || prog.include?("\\") || prog.include?(":") ? [""] : ["."] + ENV["PATH"].to_s.split(";")'#10'    dirs.each do |d|'#10'      d = d.sub(%r{[/\\]+\z}, "")'#10'      ext.each do |e|'#10'        n = d.empty? ? prog + e : "#{d}/#{prog}#{e}"'#10,
+    '        return true if File.file?(n)'#10'      end'#10'    end'#10'    false'#10'  end'#10'  def trap(sig, cmd = nil, &blk)'#10'    Signal.trap(sig, cmd, &blk)'#10'  end'#10'end'#10'end'#10#10'module Signal'#10'  # aucun signal n''est transmis au programme (Ctrl+C l''arrete)'#10,
+    '  def self.trap(sig, cmd = nil, &blk)'#10'    "DEFAULT"'#10'  end'#10'  def self.list'#10'    { "EXIT" => 0, "HUP" => 1, "INT" => 2, "QUIT" => 3, "KILL" => 9, "TERM" => 15 }'#10'  end'#10'end'#10#10'module Gem'#10'  def self.win_platform?'#10'    __platform != "i386-linux"'#10'  end'#10'end'#10#10,
+    'if __lazy(:popen)'#10'class IO'#10'  def __crlf'#10'    @buf = @buf.gsub("\r\n", "\n")'#10'    self'#10'  end'#10'  def self.popen(cmd, mode = "r", **kw, &blk)'#10'    raise NotImplementedError, "IO.popen : seule la lecture est prise en charge" if mode.to_s.include?("w")'#10,
+    '    if cmd.is_a?(Array)'#10'      kw = kw.merge(__ary: true)'#10'    else'#10'      cmd = [cmd]'#10'    end'#10'    t = (ENV["TMP"] || ENV["TEMP"] || ".").to_s.sub(%r{[/\\]+\z}, "")'#10'    t = "#{t}/RBPOPEN.TMP"'#10'    r = __system_run(cmd, kw.merge(out: t))'#10,
+    '    raise Errno::ENOENT.new("No such file or directory - #{cmd.join('' '')}") if r.nil?'#10'    f = File.__open(t, 0)'#10'    raise Errno::ENOENT.new("No such file or directory - #{cmd.join('' '')}") if f.nil?'#10'    File.delete(t)'#10'    f.__memfile'#10,
+    '    # mode texte : fins de ligne CR LF ramenees a LF (comme Ruby sous Windows)'#10'    f.__crlf unless mode.to_s.include?("b") || __platform == "i386-linux"'#10'    return f unless blk'#10'    begin'#10'      blk.call(f)'#10'    ensure'#10'      f.close'#10'    end'#10'  end'#10'end'#10,
+    'end'#10#10'if __lazy(:__io_select)'#10'class IO'#10'  # approximation : l''entree est toujours consideree comme prete'#10'  def self.select(r, w = nil, e = nil, t = nil)'#10'    [r ? r.dup : [], w ? w.dup : [], []]'#10'  end'#10'end'#10'end'#10#10,
+    'if __lazy(:binread, :binwrite, :rename, :writable?, :readable?, :zero?, :size?, :__err)'#10'class File'#10'  def self.__err(op, name)'#10'    n = name.to_s'#10'    return Errno::EISDIR.new("Is a directory @ #{op} - #{n}") if File.directory?(n)'#10,
+    '    return Errno::EACCES.new("Permission denied @ #{op} - #{n}") if File.exist?(n)'#10'    Errno::ENOENT.new("No such file or directory @ #{op} - #{n}")'#10'  end'#10'  def self.binread(name, len = nil, ofs = 0)'#10'    s = File.__readall(name.to_s)'#10,
+    '    raise Errno::ENOENT.new("No such file or directory @ rb_sysopen - #{name}") if s.nil?'#10'    s = s[ofs, len || s.size] || "" if len || ofs != 0'#10'    s'#10'  end'#10'  def self.binwrite(name, data, ofs = nil)'#10'    f = File.__sysopen(name.to_s, 1, 576)'#10,
+    '    raise File.__err("rb_sysopen", name) if f.nil?'#10'    f.write(data)'#10'    f.close'#10'    data.to_s.size'#10'  end'#10'  def self.rename(a, b)'#10'    raise File.__err("rb_file_s_rename", a) if File.__rename(a.to_s, b.to_s) != 0'#10'    0'#10'  end'#10,
+    '  # un repertoire ("." ou "D:/" par exemple) dont les attributs ne sont'#10'  # pas lisibles est considere comme inscriptible'#10'  def self.writable?(name)'#10'    a = File.__attr(name.to_s)'#10'    a = 16 if a < 0 && File.directory?(name)'#10,
+    '    a >= 0 && (a & 1) == 0'#10'  end'#10'  def self.readable?(name)'#10'    File.__attr(name.to_s) >= 0 || File.directory?(name)'#10'  end'#10'  def self.zero?(name)'#10'    File.file?(name) && File.size(name) == 0'#10'  end'#10'  def self.size?(name)'#10,
+    '    return nil unless File.file?(name)'#10'    n = File.size(name)'#10'    n == 0 ? nil : n'#10'  end'#10'end'#10'end'#10#10,
+    'if __lazy(:__io_ext, :RDONLY, :WRONLY, :RDWR, :CREAT, :TRUNC, :EXCL, :APPEND, :seek, :pos, :tell, :rewind, :readpartial, :getc, :readchar, :readbyte, :each_byte, :sysread, :syswrite, :stat)'#10'class File'#10,
+    '  def self.open(name, mode = "r", perm = nil, **kw, &blk)'#10'    f = File.__open_ext(name.to_s, mode)'#10'    return f unless blk'#10'    begin'#10'      blk.call(f)'#10'    ensure'#10'      f.close'#10'    end'#10'  end'#10'  def self.new(name, mode = "r", perm = nil, **kw)'#10,
+    '    File.__open_ext(name.to_s, mode)'#10'  end'#10'  # mode entier (File::RDWR | File::CREAT...) ou "r", "w", "a", "r+"...'#10'  def self.__open_ext(name, mode)'#10'    if mode.is_a?(Integer)'#10'      acc = mode & 3'#10'      fl = mode - acc'#10'    else'#10'      m = mode.to_s'#10,
+    '      plus = m.include?("+")'#10'      if m.include?("w")'#10'        acc = plus ? 2 : 1'#10'        fl = 576'#10'      elsif m.include?("a")'#10'        acc = plus ? 2 : 1'#10'        fl = 1088'#10'      elsif plus'#10'        acc = 2'#10'        fl = 0'#10'      else'#10,
+    '        f = File.__open(name, 0)'#10'        raise File.__err("rb_sysopen", name) if f.nil?'#10'        return f.__memfile'#10'      end'#10'    end'#10'    raise File.__err("rb_sysopen", name) if File.directory?(name)'#10'    f = File.__sysopen(name, acc, fl)'#10,
+    '    if f.nil?'#10'      raise Errno::EEXIST.new("File exists @ rb_sysopen - #{name}") if (fl & 128) != 0 && File.exist?(name)'#10'      raise File.__err("rb_sysopen", name)'#10'    end'#10'    f'#10'  end'#10'  def self.stat(name)'#10,
+    '    raise File.__err("rb_file_s_stat", name) unless File.exist?(name)'#10'    d = File.directory?(name)'#10'    File::Stat.new(d ? 0 : File.size(name), d)'#10'  end'#10'  class Stat'#10'    def initialize(size, dir)'#10'      @size = size'#10'      @dir = dir'#10'    end'#10,
+    '    def size'#10'      @size'#10'    end'#10'    def size?'#10'      @size == 0 ? nil : @size'#10'    end'#10'    def zero?'#10'      @size == 0'#10'    end'#10'    def directory?'#10'      @dir'#10'    end'#10'    def file?'#10'      !@dir'#10'    end'#10'  end'#10'end'#10#10'class IO'#10'  SEEK_SET = 0'#10'  SEEK_CUR = 1'#10,
+    '  SEEK_END = 2'#10'  def read(n = nil, buf = nil)'#10'    s = n.nil? ? __read_all : __readn(n.to_i)'#10'    buf.replace(s || "") if buf'#10'    s'#10'  end'#10'  def sysread(n, buf = nil)'#10'    s = __readn(n.to_i)'#10'    raise EOFError, "end of file reached" if s.nil?'#10,
+    '    buf.replace(s) if buf'#10'    s'#10'  end'#10'  def readpartial(n, buf = nil)'#10'    s = __readpart(n.to_i)'#10'    raise EOFError, "end of file reached" if s.nil?'#10'    buf.replace(s) if buf'#10'    s'#10'  end'#10'  def syswrite(s)'#10'    write(s)'#10'  end'#10'  def getc'#10'    __readn(1)'#10,
+    '  end'#10'  def readchar'#10'    c = __readn(1)'#10'    raise EOFError, "end of file reached" if c.nil?'#10'    c'#10'  end'#10'  def getbyte'#10'    c = __readn(1)'#10'    c.nil? ? nil : c.getbyte(0)'#10'  end'#10'  def readbyte'#10'    readchar.getbyte(0)'#10'  end'#10'  def each_byte(&blk)'#10,
+    '    while (c = __readn(1))'#10'      blk.call(c.getbyte(0))'#10'    end'#10'    self'#10'  end'#10'  def seek(off, whence = 0)'#10'    w = whence'#10'    w = { SET: 0, CUR: 1, END: 2 }[whence] if whence.is_a?(Symbol)'#10,
+    '    raise Errno::EINVAL.new("Invalid argument - #{@path}") if __seek(off.to_i, w.to_i) < 0'#10'    0'#10'  end'#10'  def pos'#10'    __seek(0, 1)'#10'  end'#10'  def tell'#10'    __seek(0, 1)'#10'  end'#10'  def pos=(n)'#10'    seek(n)'#10'    n'#10'  end'#10'  def rewind'#10'    seek(0)'#10'    0'#10'  end'#10,
+    '  def eof?'#10'    return __eof_raw unless @sys'#10'    __seek(0, 1) >= __size'#10'  end'#10'  def eof'#10'    eof?'#10'  end'#10'  def gets(*a)'#10'    return __gets_raw unless @sys'#10'    s = nil'#10'    while (c = __readn(1))'#10'      s = "".b if s.nil?'#10'      s << c'#10,
+    '      break if c == "\n"'#10'    end'#10'    s'#10'  end'#10'  def size'#10'    __size'#10'  end'#10'  def stat'#10'    File::Stat.new(__size, false)'#10'  end'#10'end'#10'end'#10#10'class Dir'#10'  def self.pwd'#10'    File.__getcwd'#10'  end'#10'  def self.getwd'#10'    File.__getcwd'#10'  end'#10,
+    '  def self.chdir(d = "/", &blk)'#10'    unless blk'#10'      Dir.__cd(d)'#10'      return 0'#10'    end'#10'    old = File.__getcwd'#10'    Dir.__cd(d)'#10'    begin'#10'      blk.call(d)'#10'    ensure'#10'      Dir.__cd(old)'#10'    end'#10'  end'#10'  def self.__cd(d)'#10,
+    '    return if File.__chdir(d.to_s) == 0'#10'    raise Errno::ENOTDIR.new("Not a directory @ dir_chdir0 - #{d}") if File.exist?(d.to_s)'#10'    raise Errno::ENOENT.new("No such file or directory @ dir_chdir0 - #{d}")'#10'  end'#10'  def self.mkdir(d, perm = nil)'#10,
+    '    if File.__mkdir(d.to_s) != 0'#10'      raise Errno::EEXIST.new("File exists @ dir_s_mkdir - #{d}") if File.exist?(d.to_s)'#10'      raise Errno::ENOENT.new("No such file or directory @ dir_s_mkdir - #{d}")'#10'    end'#10'    0'#10'  end'#10'  def self.rmdir(d)'#10,
+    '    if File.__rmdir(d.to_s) != 0'#10'      raise Errno::ENOENT.new("No such file or directory @ dir_s_rmdir - #{d}") unless File.exist?(d.to_s)'#10'      raise Errno::ENOTDIR.new("Not a directory @ dir_s_rmdir - #{d}") unless File.directory?(d.to_s)'#10,
+    '      raise Errno::ENOTEMPTY.new("Directory not empty @ dir_s_rmdir - #{d}")'#10'    end'#10'    0'#10'  end'#10'  def self.delete(d)'#10'    Dir.rmdir(d)'#10'  end'#10'  def self.unlink(d)'#10'    Dir.rmdir(d)'#10'  end'#10'  def self.children(d)'#10'    r = File.__list(d.to_s)'#10,
+    '    raise Errno::ENOENT.new("No such file or directory @ dir_initialize - #{d}") if r.nil?'#10'    r'#10'  end'#10'  def self.entries(d)'#10'    [".", ".."] + Dir.children(d)'#10'  end'#10'  def self.each_child(d, &blk)'#10'    Dir.children(d).each(&blk)'#10'  end'#10,
+    '  def self.exist?(d)'#10'    File.directory?(d)'#10'  end'#10'  def self.empty?(d)'#10'    File.directory?(d) && Dir.children(d).empty?'#10'  end'#10'  # un seul niveau de jokers (* ?) dans le dernier element ; pas de **'#10'  def self.glob(pat, flags = 0, &blk)'#10'    r = []'#10,
+    '    [pat].flatten.each do |p|'#10'      p = p.to_s'#10'      i = [p.rindex("/") || -1, p.rindex("\\") || -1].max'#10'      dir = i < 0 ? "." : (i == 0 ? "/" : p[0, i])'#10'      mask = p[i + 1, p.size]'#10'      pre = i < 0 ? "" : p[0, i + 1]'#10,
+    '      if mask.include?("*") || mask.include?("?")'#10'        re = Regexp.new("\\A" + Regexp.escape(mask).gsub("\\*", ".*").gsub("\\?", ".") + "\\z")'#10'        names = File.__list(dir) || []'#10,
+    '        names.sort.each { |n| r << pre + n if n.match?(re) && (n[0] != "." || mask[0] == ".") }'#10'      elsif File.exist?(p)'#10'        r << p'#10'      end'#10'    end'#10'    r.each(&blk) if blk'#10'    r'#10'  end'#10'  def self.[](*p)'#10'    Dir.glob(p)'#10'  end'#10'end'#10);
 
 { Partie 10 - Generateur de code 80386 (IR -> code machine)            }
 { ==================================================================== }
@@ -9444,6 +9628,29 @@ Begin
   IsUsed := (Nm < UsedCap) And (Used^[Nm] <> 0);
 End;
 
+{ garde "if __lazy(:A, :B...)" de la bibliotheque brute et du prelude
+  (demande 372) : le corps n'est produit que si un des noms sert dans le
+  programme (ou dans les methodes du prelude qu'il appelle) ; la
+  condition elle-meme ne produit aucun code et ne compte pas comme une
+  utilisation. Ainsi les ajouts (constantes File::RDWR, Errno::EPIPE,
+  classe Dir...) ne changent rien aux programmes qui ne s'en servent pas. }
+Function LazyGuard(N : LongInt; Var Live : Boolean) : Boolean;
+Var C, A : LongInt;
+Begin
+  LazyGuard := False; Live := False;
+  If (N = 0) Or (Nd^[N].K <> NK_IF) Then Exit;
+  C := Nd^[N].A;
+  If (C = 0) Or (Nd^[C].K <> NK_CALL) Or (Nd^[C].A <> 0) Then Exit;
+  If NameOf(Nd^[C].B) <> '__lazy' Then Exit;
+  LazyGuard := True;
+  A := Nd^[C].C;
+  While A <> 0 Do
+  Begin
+    If (Nd^[A].K = NK_SYM) And IsUsed(Nd^[A].A) Then Live := True;
+    A := Nd^[A].Nx;
+  End;
+End;
+
 { ---------------- fonctions et file d'attente ---------------- }
 
 Procedure FcNeed(F : LongInt);
@@ -9913,6 +10120,25 @@ Begin
     Emit(IR_STIND, 0, M_R8, 8);
     EPushI(0);
   End
+  Else If S = 'f2s' Then
+  Begin
+    { f2s(p, d) : le double en d, en simple precision (4 octets) en p
+      (Array#pack "e", "f", "g" ; demande 372) }
+    Need(2);
+    Arg(0);
+    Arg(1); Emit(IR_LDIND, 0, M_R8, 8);
+    Emit(IR_STIND, 0, M_R4, 4);
+    EPushI(0);
+  End
+  Else If S = 's2f' Then
+  Begin
+    { s2f(d, p) : le reel simple en p, en double en d (String#unpack) }
+    Need(2);
+    Arg(0);
+    Arg(1); Emit(IR_LDIND, 0, M_R4, 4);
+    Emit(IR_STIND, 0, M_R8, 8);
+    EPushI(0);
+  End
   Else If S = 'fmov' Then
   Begin
     Need(2);
@@ -10091,7 +10317,7 @@ Begin
 End;
 
 Procedure RawExpr(N : LongInt);
-Var L1, L2, L3, K, V, Op, Kind, IsCmp, W : LongInt; S : String;
+Var L1, L2, L3, K, V, Op, Kind, IsCmp, W : LongInt; S : String; Live : Boolean;
 Begin
   If N = 0 Then Begin EPushI(0); Exit; End;
   Case Nd^[N].K Of
@@ -10141,6 +10367,12 @@ Begin
         ELabel(L2);
       End;
     NK_IF :
+      If LazyGuard(N, Live) Then
+      Begin
+        If Live Then RawStmts(Nd^[N].B) Else RawStmts(Nd^[N].C);
+        EPushI(0);
+      End
+      Else
       Begin
         L1 := NewLabel; L2 := NewLabel;
         RawCond(Nd^[N].A, L1);
@@ -10357,7 +10589,9 @@ Begin
   S := NameOf(Nm);
   OptClass := (S = 'Time') Or (S = 'Struct') Or (S = 'Set') Or (S = 'Random') Or
     (S = 'Regexp') Or (S = 'MatchData') Or (S = 'Comparable') Or (S = 'Encoding') Or
-    (S = 'ObjectSpace') Or (S = 'Math') Or (S = 'File') Or (S = 'Lazy');
+    (S = 'ObjectSpace') Or (S = 'Math') Or (S = 'File') Or (S = 'Lazy') Or
+    { demande 372 : classes et modules ajoutes au prelude }
+    (S = 'Dir') Or (S = 'Gem') Or (S = 'Signal');
 End;
 
 { classe ou module du prelude a produire }
@@ -10370,22 +10604,110 @@ Begin
   If OptClass(Nd^[A].A) And Not IsUsed(Nd^[A].A) Then ClassLive := False;
 End;
 
+{ demande 372 : les entrees et sorties etendues du prelude (File.open
+  avec un mode entier ou "r+", IO#read(n), seek...) sont gardees par
+  __lazy(:__io_ext, ...) ; le nom __io_ext est pose ici quand le
+  programme (pas le prelude) appelle read, readpartial ou sysread avec une longueur sur
+  un objet (pas File.read(nom) ni read(nom) du prelude), ou
+  File.open / File.new / open avec un mode qui n'est pas une chaine litterale
+  sans "+" (les programmes qui lisent un fichier entier ne changent pas) ;
+  IO.select (__io_select) est distingue de meme d'Array#select }
+Var IoExtUser : Boolean;   { analyse du programme (pas du prelude) }
+
+Procedure IoExtUse(N : LongInt);
+Var S : String; A, M, I : LongInt; Ext : Boolean;
+Begin
+  If Not IoExtUser Then Exit;
+  S := NameOf(Nd^[N].B);
+  A := Nd^[N].C;
+  If A = 0 Then Exit;
+  Ext := False;
+  If (S = 'select') Or (S = 'popen') Then
+  Begin
+    { IO.select : distinct d'Array#select, Hash#select... }
+    M := Nd^[N].A;
+    If (M <> 0) And (Nd^[M].K = NK_CONST) And (Nd^[M].B = 0) And (NameOf(Nd^[M].A) = 'IO') Then
+      MarkUsed(NameId('__io_' + S));
+    Exit;
+  End;
+  If (S = 'read') Or (S = 'readpartial') Or (S = 'sysread') Then
+  Begin
+    { File.read(nom) : lecture du fichier entier, pas d'un objet IO }
+    M := Nd^[N].A;
+    Ext := (M <> 0) And (Nd^[M].K <> NK_CONST);
+  End
+  Else If (S = 'open') Or (S = 'new') Then
+  Begin
+    { File.open / File.new, ou open du programme (Kernel#open) }
+    M := Nd^[N].A;
+    If (M = 0) And (S = 'new') Then Exit;
+    If (M <> 0) And ((Nd^[M].K <> NK_CONST) Or (Nd^[M].B <> 0)) Then Exit;
+    If (M <> 0) And (NameOf(Nd^[M].A) <> 'File') Then Exit;
+    M := Nd^[A].Nx;
+    If M = 0 Then Exit;
+    If Nd^[M].K <> NK_STR Then Ext := True
+    Else
+      For I := 0 To SLitLen^[Nd^[M].A] - 1 Do
+        If SPool^[SLitStart^[Nd^[M].A] + I] = 43 Then Ext := True;
+  End;
+  If Ext Then MarkUsed(NameId('__io_ext'));
+End;
+
+{ demande 372 : (?<=...) et (?<!...) des expressions regulieres (rt de
+  gwbasic.rb) ; la bibliotheque ne les produit (garde __re_lookbehind)
+  que si un litteral du programme (/.../ ou chaine pour Regexp.new) en
+  contient un }
+Procedure LookbUse(Lit : LongInt);
+Var I, L, P : LongInt;
+Begin
+  If Not IoExtUser Then Exit;
+  L := SLitLen^[Lit]; P := SLitStart^[Lit];
+  For I := 0 To L - 4 Do
+    If (SPool^[P + I] = 40) And (SPool^[P + I + 1] = 63) And (SPool^[P + I + 2] = 60) And
+       ((SPool^[P + I + 3] = 61) Or (SPool^[P + I + 3] = 33)) Then
+      MarkUsed(NameId('__re_lookbehind'));
+End;
+
 { noms utilises (elagage du prelude) et drapeaux des portees }
 Procedure Walk(N, DefSc, BlkSc, Loops : LongInt; Names : Boolean);
-Var M, K, S : LongInt;
+Var M, K, S : LongInt; Live : Boolean;
 Begin
   While N <> 0 Do
   Begin
     K := Nd^[N].K;
+    { garde __lazy : la condition ne compte pas, le corps seulement s'il
+      est produit (les drapeaux des portees sont toujours poses) }
+    If LazyGuard(N, Live) Then
+    Begin
+      If Live Or Not Names Then Walk(Nd^[N].B, DefSc, BlkSc, Loops, Names);
+      N := Nd^[N].Nx;
+      Continue;
+    End;
     If Names Then
       Case K Of
-        NK_CALL : MarkUsed(Nd^[N].B);
+        NK_CALL : Begin MarkUsed(Nd^[N].B); IoExtUse(N); End;
+        { obj.attr = v : la methode appelee est attr= (STDOUT.sync = true
+          de gwbasic.rb, demande 372 : IO#sync= de la bibliotheque etait
+          elaguee) }
+        NK_ASGN :
+          If (Nd^[N].A <> 0) And (Nd^[Nd^[N].A].K = NK_CALL) And (Nd^[Nd^[N].A].C = 0) Then
+            MarkUsed(NameId(NameOf(Nd^[Nd^[N].A].B) + '='));
         NK_SYM : MarkUsed(Nd^[N].A);
         NK_ALIAS : Begin MarkUsed(Nd^[N].A); MarkUsed(Nd^[N].B); End;
-        NK_OPASGN : MarkUsed(NameId(OP_TEXT[Nd^[N].B]));
+        NK_OPASGN :
+          Begin
+            MarkUsed(NameId(OP_TEXT[Nd^[N].B]));
+            If (Nd^[N].A <> 0) And (Nd^[Nd^[N].A].K = NK_CALL) And (Nd^[Nd^[N].A].C = 0) Then
+              MarkUsed(NameId(NameOf(Nd^[Nd^[N].A].B) + '='));
+          End;
         NK_SUPER : If DefSc > 0 Then MarkUsed(Sc^[DefSc].Meth);
         NK_CONST : MarkUsed(Nd^[N].A);
-        NK_REGEX, NK_DREGEX : MarkUsed(NameId('Regexp'));
+        NK_REGEX, NK_DREGEX :
+          Begin
+            MarkUsed(NameId('Regexp'));
+            If Nd^[N].K = NK_REGEX Then LookbUse(Nd^[N].A);
+          End;
+        NK_STR : LookbUse(Nd^[N].A);
       End;
     Case K Of
       NK_DEF :
@@ -10445,13 +10767,17 @@ End;
 
 { les definitions du prelude utilisees : noms de leurs corps (point fixe) }
 Function PreludeDefsPass(N : LongInt) : Boolean;
-Var K, M : LongInt; Changed : Boolean;
+Var K, M : LongInt; Changed, Live : Boolean;
 Begin
   Changed := False;
   While N <> 0 Do
   Begin
     K := Nd^[N].K;
-    If K = NK_DEF Then
+    If LazyGuard(N, Live) Then
+    Begin
+      If Live And PreludeDefsPass(Nd^[N].B) Then Changed := True;
+    End
+    Else If K = NK_DEF Then
     Begin
       If IsUsed(Nd^[N].A) And (Nd^[N].D And 2 = 0) Then
       Begin
@@ -11655,7 +11981,7 @@ Begin
 End;
 
 Procedure GenExpr(N : LongInt);
-Var L1, L2, L3, K, T : LongInt; S : String;
+Var L1, L2, L3, K, T : LongInt; S : String; Live : Boolean;
 Begin
   If N = 0 Then Begin EPushI(QNIL); Exit; End;
   Case Nd^[N].K Of
@@ -11755,6 +12081,11 @@ Begin
     NK_DEFINED : GenDefined(N);
     NK_BLOCK : GenProc(N, True);
     NK_IF :
+      If (G.FileNo = 0) And LazyGuard(N, Live) Then
+      Begin
+        If Live Then GenStmts(Nd^[N].B) Else EPushI(QNIL);
+      End
+      Else
       Begin
         L1 := NewLabel; L2 := NewLabel;
         GenCond(Nd^[N].A, L1);
@@ -12724,7 +13055,9 @@ Begin
   If Opt.SyntaxOnly Then Finish(True);
   { analyse prealable : noms utilises, drapeaux, environnements }
   PrgSet(3, 30);
+  IoExtUser := True;
   Walk(UserAst, 0, 0, 0, True);
+  IoExtUser := False;
   Walk(PreludeAst, 0, 0, 0, False);
   { instructions du prelude hors des methodes : toujours executees }
   WalkSkipDefs := True;
@@ -12817,7 +13150,8 @@ Begin
   HelpLine(' /?, /H         cette aide ; codes de sortie : 0 r' + #130 + 'ussite, 1 erreurs, 2 usage');
   HelpLine('Langage : Ruby 3 (entiers illimit' + #130 + 's, Float, String, Symbol, Array, Hash, Range,');
   HelpLine('blocs, yield, Proc et lambda, classes, modules, mixins, exceptions, Struct,');
-  HelpLine('Comparable, Enumerable, Regexp, Set, Time, File, gets, format) ;');
+  HelpLine('Comparable, Enumerable, Regexp, Set, Time, File, Dir, ENV, pack/unpack,');
+  HelpLine('system, IO.popen en lecture, gets, format) ;');
   HelpLine('require_relative de fichiers locaux.');
   HelpLine('Le programme est compil' + #130 + ' en code natif (pas d''interpr' + #130 + 'teur embarqu' + #130 + ').');
 End;
