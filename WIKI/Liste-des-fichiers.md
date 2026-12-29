@@ -19,6 +19,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet d'ouvrir des fichiers quelconque se trouvant dans les répertoires spécifiés comme s'il s'agissait du répertoire courant.</td>
 		</tr>
 		<tr>
+			<td><b>ARC.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail, demande 377) crée, lit, teste et extrait les archives .ARC de SEA (ARC 5.x, PKPAK) : <code>ARC a|m|u|f|d|x|e|p|l|v|t|c archive[.ARC] [fichiers] [/M:2|3|8|9]</code> ; lit les méthodes 1 à 9 (stocké, Packed, Squeezed, ancien Crunched, Crunched, Squashed), écrit les méthodes 2, 3, 8 et 9 avec les mêmes données qu'ARC 5.21 ; optimisée pour les registres d'OS2PC. Voir <a href="Commandes#commande-arc--archives-arc-de-sea-demande-377">Commande ARC</a>.</td>
+		</tr>
+		<tr>
 			<td><b>ARJ.PAS</b></td>
 			<td>Cette commande (portée du dépôt corail) crée et lit des archives ARJ : <code>ARJ a|e|x|l|v|t|d|f|u|m [-switches] archive.arj [fichiers]</code> (ajout compressé par les méthodes 1 à 4, ou stocké quand le fichier ne se compresse pas, extraction avec ou sans les chemins, liste, test des CRC-32, suppression, mise à jour).</td>
 		</tr>
