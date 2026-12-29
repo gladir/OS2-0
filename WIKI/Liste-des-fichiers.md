@@ -244,7 +244,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>NES.PAS</b></td>
-			<td>Émulateur NES (dossier Système OS2-Zero du bureau) : portage pour Presentation Manager du NES.PAS de DEV-COOLS ; 6502, PPU, APU, mappers 0, 1, 2, 3, 4, 7, 11, 34, 66 et 71, sauvegardes rapides, manette de jeu et son, menus d'OS/2 ; ROM de démonstration originale <code>C:\NES\OS2DEMO.NES</code> (IMAGE/NES) ; <code>/TEST</code> sur COM1.</td>
+			<td>Émulateur NES (dossier Système OS2-Zero du bureau) : portage pour Presentation Manager du NES.PAS de DEV-COOLS ; 6502, PPU, APU, mappers 0, 1, 2, 3, 4, 7, 11, 34, 66 et 71, sauvegardes rapides, manette de jeu et son, menus d'OS/2 ; ROM de démonstration originale <code>C:\NES\OS2DEMO.NES</code> (IMAGE/NES) ; <code>/TEST</code> et <code>/BENCH</code> (mesure, demande 374) sur COM1.</td>
 		</tr>
 		<tr>
 			<td><b>CSCRIPT.PAS</b></td>
