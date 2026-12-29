@@ -748,7 +748,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/RUSTDEV.PAS</b></td>
-			<td>Rust Developer (dossier Developer Kit du bureau) : EDI multifenêtre du Rust (coloration, retrait automatique, structure du fichier, aller à la définition, modules, projets Cargo.toml et .RSP, modèles, exemples) aux menus d'OS/2, qui appelle RUSTC.EXE sans bloquer le bureau.</td>
+			<td>Rust Developer (dossier Developer Kit du bureau) : EDI multifenêtre du Rust (coloration, retrait automatique, structure du fichier, aller à la définition, modules, projets Cargo.toml et .RSP, modèles, exemples) aux menus d'OS/2, qui appelle RUSTC.EXE sans bloquer le bureau ; explorateur de dossier (Fichier → Ouvrir un dossier..., Fermer le dossier, Dossiers récents) et Fichier → Télécharger un projet... (boîte Télécharger des projets : projet prédéfini corail-Brown dans C:\SOURCE\corail-Brown, téléchargé par GIT.EXE, liste dans RUSTDEV.INI ; demande 378).</td>
 		</tr>
 		<tr>
 			<td><b>TSC.PAS</b></td>
