@@ -21951,6 +21951,7 @@ Var
   LastIndexIsStrLen : Boolean;  { la derniere lvalue indexee est S[0] (octet de longueur) }
   LastIndexStrCap : LongInt;    { capacite de cette chaine (255, ou n pour String[n]) }
   LvPtrValue : Boolean;  { EAX = valeur d un pointeur transtype (pas son adresse) }
+  LvConstAnsi : Boolean; { la lvalue part d un parametre Const AnsiString }
 
 { S[0] := n (EBX = adresse de S, AL = n) : maintenir le terminateur NUL de la
   vue ASCIIZ, sauf si la chaine est pleine (n = capacite) : le NUL tomberait
@@ -22637,6 +22638,25 @@ Begin
         ParseExpr(PI);
       EPMatch(')');
       LI := TypeResolve(SI);
+      { TM(X) ou TM est un alias d un reel (Type TM = Real) : conversion de
+        valeur comme Real(X) ; la valeur restait dans EAX sans etre chargee
+        dans le x87 (resultat faux, erreur 200 ; EventMoment d OUTLINK) }
+      If W32Fpu And (LI >= 0) And (LI < TypeCount) And
+         ((TypeTab^[LI]^.Kind = TYK_REAL) Or (TypeTab^[LI]^.Kind = TYK_SINGLE) Or
+          (TypeTab^[LI]^.Kind = TYK_DOUBLE) Or (TypeTab^[LI]^.Kind = TYK_EXTENDED)) Then
+      Begin
+        GenEnsureReal;
+        If TypeTab^[LI]^.Kind = TYK_SINGLE Then
+        Begin
+          EmitInstr('SUB ESP,4');
+          EmitInstr('FSTP DWORD PTR [ESP]');
+          EmitInstr('FLD DWORD PTR [ESP]');
+          EmitInstr('ADD ESP,4');
+        End;
+        LastVarTypeIdx := SI;
+        LastExprIsPascalStr := False;
+        Exit;
+      End;
       If TypeIs64(LI) Then
         GenExtend64(LastVarTypeIdx)
       Else If (LI >= 0) And (LI < TypeCount) And TypeIsOrdinal(LI) And
@@ -26066,10 +26086,16 @@ Begin
               EmitInstr('CALL ' + TP_RT_PFX + 'STRRET');
               PosSubP := True;
             End;
+            { sous-chaine dans l anneau STRRING (litteral recopie par
+              STRRET, resultat de fonction) : epinglee pendant l evaluation
+              de S ; une fonction qui use plus de 256 chaines temporaires
+              la recouvrait (Pos('ATTACHMENT', F(...)) d OUTLINK) }
+            If PosSubP Then EmitInstr('CALL ' + TP_RT_PFX + 'STRPIN');
             EmitInstr('PUSH EAX');
             EPMatch(',');
             ParseExpr(PI);
             CoerceCharArray;
+            If PosSubP Then EmitInstr('DEC DWORD PTR [STRPINN]');
             If PosSubP And LastExprIsPascalStr Then
             Begin
               EmitInstr('MOV ESI,EAX');
@@ -31076,11 +31102,14 @@ Var
   FOfs, FSize : LongInt;
   K : LongInt;
   PtrVal : Boolean;
+  ConstAnsi : Boolean;
 Begin
   { PType(expr)^ / PType(expr)[i] : EAX contient deja la valeur du
     pointeur, le premier suffixe ne doit pas la recharger }
   PtrVal := LvPtrValue;
   LvPtrValue := False;
+  ConstAnsi := LvConstAnsi;
+  LvConstAnsi := False;
   { S[0] seulement si le dernier suffixe est cet indice (pas les arguments
     de F(...)^, ni un transtypage PS(Ord(S[0]))^) }
   LastIndexIsStrLen := False;
@@ -31112,6 +31141,14 @@ Begin
         { P[i] : la base est la valeur du pointeur }
         If Not PtrVal Then EmitInstr('MOV EAX,[EAX]');
       End
+      Else If TypeIsAnsi(T) And W32Fpu And ConstAnsi Then
+      Begin
+        { S[i] d un parametre Const (@S[i], Move(S[1], ...)) : la chaine
+          n est pas modifiee, pas de copie privee ; ASTRUNIQUE rangeait la
+          copie dans le parametre et rendait la reference de l appelant
+          (liberation prematuree, chaines partagees par erreur) }
+        EmitInstr('MOV EAX,[EAX]');
+      End
       Else If TypeIsAnsi(T) And W32Fpu Then
       Begin
         { S[i] modifiable : copie privee de la chaine }
@@ -31119,6 +31156,7 @@ Begin
         EmitInstr('CALL ' + TP_RT_PFX + 'ASTRUNIQUE');
         UsedRtMgd := True;
       End;
+      ConstAnsi := False;
       ParseIndexW32(PI, T);
       LvPoly := False;
       Continue;
@@ -31186,11 +31224,19 @@ Begin
 End;
 
 Procedure ParseLValueW32(PI : LongInt; Const VName : TString; Var T : LongInt);
+Var K : LongInt;
 Begin
   LastIndexIsStrLen := False;
   GenLoadAddr(PI, VName);
   T := GetVarTypeIdx(PI, VName);
   If MethCnt > 0 Then LvPoly := MethPolyRoot(PI, StrUpperCase(VName));
+  { parametre Const AnsiString de la routine courante : S[i] sans copie }
+  LvConstAnsi := False;
+  If W32Fpu And (PI >= 0) And TypeIsAnsi(T) And (FindLocal(PI, StrUpperCase(VName)) < 0) Then
+  Begin
+    K := FindParam(PI, StrUpperCase(VName));
+    If K >= 0 Then LvConstAnsi := ProcTab^[PI]^.Params^[K].IsConst;
+  End;
   ParseLValueSuffixW32(PI, T);
 End;
 

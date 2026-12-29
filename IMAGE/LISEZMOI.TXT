@@ -11995,3 +11995,17 @@ boites de dialogue) et ecrit les temps et les empreintes sur COM1.
 Dans QEMU : 69,9 s avant, 4,3 s apres, memes resultats.
 Corrige : le calendrier ne marque plus d'etoile les jours sans
 rendez-vous, et un message sans piece jointe n'a plus le trombone.
+
+OS2PC : trois defauts corriges (Const AnsiString, alias de Real, Pos)
+---------------------------------------------------------------------
+Trois defauts du compilateur, trouves pendant les optimisations de NPM
+(demande 366) et d'OUTLINK (demande 368), sont corriges. @S[i] ou
+Move(S[1], ...) sur un parametre Const AnsiString faisait une copie
+qui rendait la reference de l'appelant (chaine liberee trop tot) ; S[i]
+lit maintenant l'adresse des caracteres sans copie. TM(X), ou TM est un
+alias de Real (Type TM = Real), convertit la valeur comme Real(X) au
+lieu de la laisser hors du coprocesseur. Le motif de Pos('motif', F())
+reste valable meme si F utilise plus de 256 chaines temporaires. Sur
+382 programmes recompiles, seules ces corrections changent le code ;
+11 programmes (dont NODE, PYTHON3, RUSTC, PIP et ZPSHELL) avaient le
+premier defaut sans qu'on l'ait remarque.

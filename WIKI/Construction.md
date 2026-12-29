@@ -90,6 +90,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : deux identificateurs de même nom dans une routine (corrigé)](#os2pc--deux-identificateurs-de-même-nom-dans-une-routine-corrigé)
 - [OS2PC : tableau constant de la mauvaise taille refusé (corrigé)](#os2pc--tableau-constant-de-la-mauvaise-taille-refusé-corrigé)
 - [OS2PC : n'effacer que les variables gérées (nouveau)](#os2pc--neffacer-que-les-variables-gérées-nouveau)
+- [OS2PC : S[i] d'un paramètre Const AnsiString, transtypage par un alias de Real, motif de Pos (corrigé)](#os2pc--si-dun-paramètre-const-ansistring-transtypage-par-un-alias-de-real-motif-de-pos-corrigé)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -1454,6 +1455,18 @@ Sur 103 programmes compilés avec l'ancien et le nouvel OS2PC, les 77 sans type 
 Les sorties sont les mêmes (textes comparés en masquant les heures et les durées ; les 36 exécutables produits par Zero Rust ont la même empreinte MD5), de même que les essais automatiques : <code>ACROBAT /BENCH</code>, <code>AUTRACAD /TEST</code> (27 sur 27), <code>CADBLOC /TEST</code> (20 sur 20), <code>ANYMP4 /TEST</code> (49 sur 49), <code>GITCLI /TEST</code> et <code>VIDPLAY /TEST</code> donnent le même résultat avec les deux versions.
 
 <b>À savoir.</b> Dans un programme à types gérés, une variable locale qui n'est pas gérée n'est plus remise à zéro à l'entrée de sa routine : comme en Turbo Pascal, elle doit être affectée avant d'être lue. Les variables globales restent à zéro.
+
+## OS2PC : S[i] d'un paramètre Const AnsiString, transtypage par un alias de Real, motif de Pos (corrigé)
+
+Trois défauts du compilateur relevés pendant les optimisations de NPM (demande 366) et d'OUTLINK (demande 368), contournés d'abord dans ces deux programmes, puis corrigés dans <code>TOOLS/OS2PC.PAS</code>.
+
+<ul>
+	<li><b>S[i] d'un paramètre Const AnsiString.</b> <code>@S[i]</code> ou <code>Move(S[1], ...)</code> sur un paramètre <code>Const S : AnsiString</code> appelait <code>_TPRT_ASTRUNIQUE</code>, comme pour une variable qu'on va modifier : quand la chaîne était partagée (compteur plus grand que 1), une copie était faite et rangée dans le paramètre, ce qui rendait la référence de l'appelant sans qu'il l'ait prise. Effets : chaîne de l'appelant libérée trop tôt, chaînes partagées par erreur ; dans NPM, des tailles fausses dans <code>npm pack</code> (<code>-1862998881B lib/m2.js</code>), des empreintes qui variaient et des codes de sortie au hasard. <b>Corrigé</b> : pour un paramètre <code>Const</code> de la routine courante, <code>S[i]</code> lit seulement l'adresse des caractères (<code>MOV EAX,[EAX]</code>), sans copie (Free Pascal fait de même : un paramètre <code>Const</code> ne se modifie pas). Les paramètres par valeur et <code>Var</code> gardent la copie privée.</li>
+	<li><b>Transtypage par un alias d'un réel.</b> Avec <code>Type TM = Real;</code>, <code>TM(D)</code> laissait la valeur dans EAX sans la charger dans le x87 : résultat faux, ou erreur d'exécution 200. <code>Real(D)</code> était juste. Dans OUTLINK, <code>EventMoment</code> était faux et le calendrier marquait d'une étoile des jours sans rendez-vous. <b>Corrigé</b> : un transtypage vers un alias de <code>Real</code>, <code>Single</code>, <code>Double</code> ou <code>Extended</code> convertit la valeur comme <code>Real(X)</code> (arrondi à la précision simple pour <code>Single</code>).</li>
+	<li><b>Motif de Pos recouvert.</b> Dans <code>Pos('motif', F(...))</code> d'un programme sans AnsiString, le motif est recopié dans l'anneau des chaînes temporaires (<code>STRRING</code>, 256 tampons) ; une fonction <code>F</code> qui utilise plus de 256 chaînes temporaires le recouvrait avant la recherche, et <code>Pos</code> répondait 0 ou un faux positif. Dans OUTLINK, des messages sans pièce jointe recevaient le trombone (<code>Pos('ATTACHMENT', OlUp(OlHdr(...)))</code>). <b>Corrigé</b> : le tampon du motif est épinglé (<code>_TPRT_STRPIN</code>, comme les paramètres chaîne d'un appel) pendant l'évaluation de la chaîne où l'on cherche.</li>
+</ul>
+
+<b>Essais.</b> Les petits programmes qui montraient les défauts donnent maintenant les mêmes résultats que Free Pascal (<code>A=abcdefghijk</code> au lieu de <code>A=ABCDEFGHIJ</code> ; <code>TM(D)</code> = 5.0, <code>TM(D) + 1.5</code> = 6.5 ; <code>Pos('plain', Many(300))</code> = 6 au lieu de 0). Les 382 programmes de la racine et de <code>APPS/</code> compilés avec l'ancien et le nouvel OS2PC (listage <code>-asm</code> comparé) ne diffèrent que par ces corrections : l'épinglage autour de chaque <code>Pos</code> d'un programme sans AnsiString (deux instructions), et la lecture sans copie dans 11 programmes qui avaient le défaut des paramètres <code>Const</code> sans qu'on l'ait remarqué : AGENTIA, CONDA, NODE, NPX, PIP, PYTHON3, RUSTC, SFCLIENT, SVN, ZEROCODE et ZPSHELL. OS2PC se compile toujours lui-même. Les contournements déjà faits dans NPM.PAS (<code>Pointer(S)</code>) et OUTLINK.PAS (<code>Days*1440.0</code>, motif dans une variable) restent en place : ils donnent le même résultat.
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 
