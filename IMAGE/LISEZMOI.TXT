@@ -12030,3 +12030,25 @@ lancement (node -e 0) inchange, environ 0,2 s. Sorties identiques
 (exemples de C:\NODEJS, gwbasic.js, essais du langage, des modules et
 des nombres). NODE.EXE passe de 2 842 624 a 2 672 128 octets avant
 compression (directive seule : 2 690 560).
+
+Ruby Developer : explorateur et Telecharger un projet (demande 370)
+-------------------------------------------------------------------
+
+Le menu Fichier de Ruby Developer (RUBYDEV.EXE) recoit Ouvrir un
+dossier... et Fermer le dossier (explorateur) : l'arbre du dossier est
+dans la fenetre Explorateur, a gauche (dossiers d'abord, sans .git) ;
+double-clic ou Entree ouvre un fichier ou deplie un dossier, et le
+dossier devient le repertoire de travail. Fichier, Dossiers recents
+garde les 4 derniers dossiers. RUBYDEV dossier ouvre le dossier dans
+l'explorateur.
+
+Fichier, Telecharger un projet... (entre deux barres, avant
+Enregistrer) ouvre la boite Telecharger des projets : boutons
+Telecharger, Ajouter..., Modifier..., Supprimer, Fermer et Aide. Le
+projet predefini corail-Red (https://github.com/gladir/corail-Red,
+utilitaires en Ruby dont gwbasic.rb) va dans C:\SOURCE\corail-Red.
+Telecharger lance GIT.EXE clone (ou pull si le depot est deja la) sans
+bloquer le bureau ; la sortie de git va dans la fenetre Messages, puis
+le dossier s'ouvre dans l'explorateur. La liste est gardee dans
+RUBYDEV.INI. Derriere un mandataire : SET HTTPS_PROXY=http://hote:port
+dans CONFIG.SYS.
