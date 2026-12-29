@@ -194,11 +194,19 @@
                cerisiers, 60 piscine et jeux de jardin, 61 calendrier, 62
                fete en cours, 63 note de la fete, 64 outil Piscine)
     /TEST3     seulement les essais de la phase 3
+    /BENCH     banc d'essai sur COM1 (Partie 24) : temps et empreintes du
+               rendu des personnages, de la simulation, de la partie et du
+               dessin, deux tours (graine 1 sans /SEED:n)
 }
 
 Program Viveo;
 
 {$R-,S-,I-}
+
+{ optimiseur d'OS2PC (demande 362) : variables locales dans EBX, ESI et
+  EDI, optimisations a lucarne ; les essais et le banc (Parties 23 et 24)
+  en sont exclus }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
 
 { ==================================================================== }
 { Partie 1 : constantes de PM, types, outils                            }
@@ -375,36 +383,36 @@ Begin
   S16 := V;
 End;
 
-Function MinI(A, B : LongInt) : LongInt;
+Function MinI(A, B : LongInt) : LongInt; Register;
 Begin
   If A < B Then MinI := A Else MinI := B;
 End;
 
-Function MaxI(A, B : LongInt) : LongInt;
+Function MaxI(A, B : LongInt) : LongInt; Register;
 Begin
   If A > B Then MaxI := A Else MaxI := B;
 End;
 
-Function AbsI(A : LongInt) : LongInt;
+Function AbsI(A : LongInt) : LongInt; Register;
 Begin
   If A < 0 Then AbsI := -A Else AbsI := A;
 End;
 
-Function Clamp(V, A, B : LongInt) : LongInt;
+Function Clamp(V, A, B : LongInt) : LongInt; Register;
 Begin
   If V < A Then V := A;
   If V > B Then V := B;
   Clamp := V;
 End;
 
-Function Rnd(N : LongInt) : LongInt;
+Function Rnd(N : LongInt) : LongInt; Register;
 Begin
   Seed := (Seed * 1103515245 + 12345) And $7FFFFFFF;
   If N <= 0 Then Rnd := 0 Else Rnd := (Seed Shr 8) Mod N;
 End;
 
 { hachage (decor stable, sans changer le hasard du jeu) }
-Function Hash(X, Y, K : LongInt) : LongInt;
+Function Hash(X, Y, K : LongInt) : LongInt; Register;
 Var H : LongInt;
 Begin
   H := (X * 73856093) Xor (Y * 19349663) Xor (K * 83492791);
@@ -445,12 +453,12 @@ Begin
   SinT[0] := 0; SinT[256] := 16384; SinT[512] := 0; SinT[768] := -16384;
 End;
 
-Function ISin(A : LongInt) : LongInt;
+Function ISin(A : LongInt) : LongInt; Register;
 Begin
   ISin := SinT[A And 1023];
 End;
 
-Function ICos(A : LongInt) : LongInt;
+Function ICos(A : LongInt) : LongInt; Register;
 Begin
   ICos := SinT[(A + 256) And 1023];
 End;
@@ -554,6 +562,68 @@ Begin
       out dx,al
     end;
   End;
+End;
+
+{ copie et remplissage par mots de 4 octets (demande 362) : Move et
+  FillChar d'OS2PC passent octet par octet (REP MOVSB, REP STOSB) ; MoveB
+  et FillB font REP MOVSD (STOSD) puis les 0 a 3 derniers octets. MoveB
+  copie vers l'avant : les deux zones ne doivent pas se recouvrir. }
+Procedure MoveB(Src, Dst, N : LongInt); Register;
+Begin
+  If N <= 0 Then Exit;
+  asm
+    push esi
+    push edi
+    mov esi,Src
+    mov edi,Dst
+    mov ecx,N
+    mov edx,ecx
+    shr ecx,2
+    cld
+    rep movsd
+    mov ecx,edx
+    and ecx,3
+    rep movsb
+    pop edi
+    pop esi
+  end;
+End;
+
+Procedure FillB(Dst, N, C : LongInt); Register;
+Begin
+  If N <= 0 Then Exit;
+  asm
+    push edi
+    mov edi,Dst
+    mov eax,C
+    and eax,0FFh
+    mov edx,01010101h
+    mul edx
+    mov ecx,N
+    mov edx,ecx
+    shr ecx,2
+    cld
+    rep stosd
+    mov ecx,edx
+    and ecx,3
+    rep stosb
+    pop edi
+  end;
+End;
+
+{ N mots de 32 bits a l'adresse Dst recoivent la valeur V (REP STOSD) }
+Procedure FillL(Dst, N, V : LongInt); Register;
+Begin
+  If N <= 0 Then Exit;
+  asm
+    push edi
+    mov edi,Dst
+    mov eax,V
+    mov ecx,N
+    cld
+    rep stosd
+    pop edi
+  end;
 End;
 
 { memoire : grands blocs (DosAllocMem, hors de la fenetre du programme),
@@ -1013,7 +1083,7 @@ Begin
   Mix := (R Shl 16) Or (G Shl 8) Or B;
 End;
 
-Function Col(R, S : LongInt) : LongInt;
+Function Col(R, S : LongInt) : LongInt; Register;
 Begin
   Col := RAMP0 + R * NSH + Clamp(S, 0, NSH - 1);
 End;
@@ -1136,17 +1206,17 @@ Begin
   ClX1 := 0; ClY1 := 0; ClX2 := TgtW - 1; ClY2 := TgtH - 1;
 End;
 
-Function RowA(Y : LongInt) : LongInt;
+Function RowA(Y : LongInt) : LongInt; Register;
 Begin
   If TgtFlip <> 0 Then RowA := (TgtH - 1 - Y) * TgtW Else RowA := Y * TgtW;
 End;
 
-Procedure Pix(X, Y, C : LongInt);
+Procedure Pix(X, Y, C : LongInt); Register;
 Begin
   If (X >= ClX1) And (X <= ClX2) And (Y >= ClY1) And (Y <= ClY2) Then TgtP^[RowA(Y) + X] := C;
 End;
 
-Function GetPix(X, Y : LongInt) : LongInt;
+Function GetPix(X, Y : LongInt) : LongInt; Register;
 Begin
   If (X >= 0) And (X < TgtW) And (Y >= 0) And (Y < TgtH) Then GetPix := TgtP^[RowA(Y) + X] Else GetPix := -1;
 End;
@@ -1172,7 +1242,7 @@ Begin
   For Y := Y1 To Y2 Do
   Begin
     B := RowA(Y);
-    FillChar(TgtP^[B + X1], X2 - X1 + 1, C);
+    FillB(LongInt(TgtP) + B + X1, X2 - X1 + 1, C);
   End;
 End;
 
@@ -1851,13 +1921,13 @@ Begin
 End;
 
 { direction (0 +x, 1 +y, 2 -x, 3 -y) apres la rotation de la camera }
-Function RotDir(D : LongInt) : LongInt;
+Function RotDir(D : LongInt) : LongInt; Register;
 Begin
   RotDir := (D + CamRot) And 3;
 End;
 
 { ---- texture d'un point (U, V en q) ---- }
-Function TexAt(U, V : LongInt) : LongInt;
+Function TexAt(U, V : LongInt) : LongInt; Register;
 Var H, A, B, C, R, S : LongInt;
 Begin
   Case TexId Of
@@ -2034,7 +2104,7 @@ Var
   Sx, Sy : Array[0..7] Of LongInt;   { ecran x 16 }
   Dv : Array[0..7] Of LongInt;
   K, J, I0, I1, I2, MinY, MaxY, MinX, MaxX, Y, Yc, Xa, Xb, X1, X2, X, Xl, Xr : LongInt;
-  CX1, CX2, CY1, CY2, D, Dd, U, Du, V, Dvv, Zi, Ti, C, Cz, Base : LongInt;
+  CX1, CX2, CY1, CY2, D, Dd, U, Du, V, Dvv, Zi, Ti, C, Cz, Base, Sa : LongInt;
   Det, Best, Ad, Bd, Cd, Au, Bu, Cu, Av, Bv, Cv, X0r, Y0r, Xr1, Yr1, Xr2, Yr2, Fx : Real;
   UseTex : Boolean;
 Begin
@@ -2089,7 +2159,9 @@ Begin
     Cv := RVV[I0] - Av * X0r - Bv * Y0r;
   End;
   Dd := Round(Ad * 256); Du := Round(Au * 256); Dvv := Round(Av * 256);
-  C := ShadeT[Clamp(ShAdj + 3, 0, 6), TexCol];
+  { la teinte ne change pas d'un point a l'autre : calculee une fois }
+  Sa := Clamp(ShAdj + 3, 0, 6);
+  C := ShadeT[Sa, TexCol];
   Y := MaxI((MinY + 8) Div 16, CY1);
   While (Y <= MaxY Div 16) And (Y <= CY2) Do
   Begin
@@ -2128,7 +2200,7 @@ Begin
           Cz := D Div 256;
           If (ZTest = 0) Or (Cz >= (ZB^[Zi] And ZMASK)) Then
           Begin
-            If UseTex Then Ti := ShadeT[Clamp(ShAdj + 3, 0, 6), TexAt(U Div 256, V Div 256)] Else Ti := C;
+            If UseTex Then Ti := ShadeT[Sa, TexAt(U Div 256, V Div 256)] Else Ti := C;
             TgtP^[Base + X] := LutCur[Ti];
             If ZWrite <> 0 Then
             Begin
@@ -2253,14 +2325,14 @@ Begin
 End;
 
 { face visible ? direction locale (0 +x, 1 +y, 2 -x, 3 -y) }
-Function FaceVis(Ld : LongInt) : Boolean;
+Function FaceVis(Ld : LongInt) : Boolean; Register;
 Var D : LongInt;
 Begin
   D := (Ld + ObR + CamRot) And 3;
   FaceVis := D <= 1;
 End;
 
-Function FaceShade(Ld : LongInt) : LongInt;
+Function FaceShade(Ld : LongInt) : LongInt; Register;
 Begin
   If ((Ld + ObR + CamRot) And 3) = 0 Then FaceShade := -2 Else FaceShade := 0;
 End;
@@ -3121,7 +3193,7 @@ Begin
   If (P < 0) Or (P >= MAXP) Then PName := '?' Else PName := Per[P].First + ' ' + Per[P].Last;
 End;
 
-Function NeedV(P, N : LongInt) : LongInt;
+Function NeedV(P, N : LongInt) : LongInt; Register;
 Begin
   NeedV := Per[P].Need[N] Div 100;
 End;
@@ -3132,7 +3204,7 @@ Begin
 End;
 
 { humeur : moyenne ponderee des besoins (0..100) }
-Function Mood(P : LongInt) : LongInt;
+Function Mood(P : LongInt) : LongInt; Register;
 Var K, S, W, Wt : LongInt;
 Begin
   S := 0; W := 0;
@@ -3160,14 +3232,14 @@ Begin
 End;
 
 { etat de la relation (cahier) }
-Function RelState(V : LongInt) : LongInt;
+Function RelState(V : LongInt) : LongInt; Register;
 Begin
   If V <= -75 Then RelState := 0 Else If V <= -50 Then RelState := 1 Else If V <= -10 Then RelState := 2
   Else If V <= 24 Then RelState := 3 Else If V <= 49 Then RelState := 4 Else If V <= 74 Then RelState := 5
   Else RelState := 6;
 End;
 
-Function LoveOf(A, B : LongInt) : LongInt;
+Function LoveOf(A, B : LongInt) : LongInt; Register;
 Begin
   LoveOf := (RelF[A, B] Shr 1) And 7;
 End;
@@ -3183,7 +3255,7 @@ Begin
   RelF[A, B] := RelF[A, B] Or 1; RelF[B, A] := RelF[B, A] Or 1;
 End;
 
-Function Knows(A, B : LongInt) : Boolean;
+Function Knows(A, B : LongInt) : Boolean; Register;
 Begin
   Knows := (RelF[A, B] And 1) <> 0;
 End;
@@ -3512,9 +3584,9 @@ Begin
   Begin
     M := N - K;
     If M > 1024 Then M := 1024;
-    Move(Pointer(A + K)^, Tmp, M);
-    Move(Pointer(B + K)^, Pointer(A + K)^, M);
-    Move(Tmp, Pointer(B + K)^, M);
+    MoveB(A + K, LongInt(@Tmp), M);
+    MoveB(B + K, A + K, M);
+    MoveB(LongInt(@Tmp), B + K, M);
     K := K + M;
   End;
 End;
@@ -3568,29 +3640,29 @@ Const
   DX8 : Array[0..7] Of LongInt = (1, 0, -1, 0, 1, -1, -1, 1);
   DY8 : Array[0..7] Of LongInt = (0, 1, 0, -1, 1, 1, -1, -1);
 
-Function TileOk(X, Y : LongInt) : Boolean;
+Function TileOk(X, Y : LongInt) : Boolean; Register;
 Begin
   TileOk := (X >= 0) And (Y >= 0) And (X < LW) And (Y < LH);
 End;
 
-Function GetWX(L, X, Y : LongInt) : LongInt;
+Function GetWX(L, X, Y : LongInt) : LongInt; Register;
 Begin
   If (X < 0) Or (X >= LW) Or (Y < 0) Or (Y > LH) Then GetWX := 0 Else GetWX := Lot[L].WX[Y * EW + X];
 End;
 
-Function GetWY(L, X, Y : LongInt) : LongInt;
+Function GetWY(L, X, Y : LongInt) : LongInt; Register;
 Begin
   If (X < 0) Or (X > LW) Or (Y < 0) Or (Y >= LH) Then GetWY := 0 Else GetWY := Lot[L].WY[Y * EW + X];
 End;
 
 { une arete bloque-t-elle le passage ? }
-Function WBlock(T : LongInt) : Boolean;
+Function WBlock(T : LongInt) : Boolean; Register;
 Begin
   WBlock := (T = WT_WALL) Or (T = WT_WINDOW) Or (T = WT_FENCE);
 End;
 
 { une arete separe-t-elle deux pieces ? }
-Function WSep(T : LongInt) : Boolean;
+Function WSep(T : LongInt) : Boolean; Register;
 Begin
   WSep := (T = WT_WALL) Or (T = WT_WINDOW) Or (T = WT_DOOR);
 End;
@@ -3652,7 +3724,7 @@ Begin
 End;
 
 { case libre pour marcher }
-Function Walkable(X, Y : LongInt) : Boolean;
+Function Walkable(X, Y : LongInt) : Boolean; Register;
 Begin
   Walkable := TileOk(X, Y) And (OccT[Y * LW + X] = 0);
 End;
@@ -3825,40 +3897,101 @@ Begin
   If Dx > Dy Then Octile := 14 * Dy + 10 * (Dx - Dy) Else Octile := 14 * Dx + 10 * (Dy - Dx);
 End;
 
-Procedure HeapPush(I : LongInt);
-Var K, P, T : LongInt;
+{ table des pas (demande 362) : DistFrom (Dijkstra, cout D des actions,
+  appele a chaque decision de l'IA) et AStar demandaient pour chaque case
+  et chacune de ses huit voisines StepOk et EdgeFree (TileOk, GetWX, GetWY,
+  WBlock, Walkable) : plus de la moitie du temps de la simulation. Les
+  reponses ne dependent que des murs du terrain et des objets bloquants
+  (OccT) : elles sont calculees une fois pour les 400 cases (bit D de
+  StpOk : StepOk(L, X, Y, D) ; bit D de StpEd : EdgeFree(L, X, Y, D)) et
+  gardees tant que les murs et OccT restent ceux qui ont servi a les
+  calculer (comparaison complete avec une copie, a chaque appel). }
+Const
+  DOff8 : Array[0..7] Of LongInt = (1, LW, -1, -LW, LW + 1, LW - 1, -LW - 1, -LW + 1);
+Var
+  StpOk, StpEd : Array[0..NTL - 1] Of Byte;
+  StpOn, StpL : LongInt;
+  StpOcc : Array[0..NTL - 1] Of SmallInt;
+  StpWX, StpWY : Array[0..EN - 1] Of Byte;
+
+{ N mots de 32 bits identiques en A et en B ? }
+Function SameL(A, B, N : LongInt) : Boolean; Register;
+Var K : LongInt; Pa, Pb : PLA;
 Begin
-  K := AsHN; AsHeap[K] := I; Inc(AsHN);
+  SameL := False;
+  Pa := PLA(A); Pb := PLA(B);
+  For K := 0 To N - 1 Do If Pa^[K] <> Pb^[K] Then Exit;
+  SameL := True;
+End;
+
+Procedure StepCache(L : LongInt); Register;
+Var K, X, Y, D, M, E : LongInt;
+Begin
+  If (StpOn <> 0) And (StpL = L) Then
+    If SameL(LongInt(@OccT), LongInt(@StpOcc), NTL Div 2) And
+       SameL(LongInt(@Lot[L].WX), LongInt(@StpWX), EN Div 4) And (Lot[L].WX[EN - 1] = StpWX[EN - 1]) And
+       SameL(LongInt(@Lot[L].WY), LongInt(@StpWY), EN Div 4) And (Lot[L].WY[EN - 1] = StpWY[EN - 1]) Then Exit;
+  For K := 0 To NTL - 1 Do
+  Begin
+    X := K Mod LW; Y := K Div LW;
+    M := 0; E := 0;
+    For D := 0 To 7 Do
+    Begin
+      If StepOk(L, X, Y, D) Then M := M Or (1 Shl D);
+      If (D < 4) And EdgeFree(L, X, Y, D) Then E := E Or (1 Shl D);
+    End;
+    StpOk[K] := M; StpEd[K] := E;
+  End;
+  Move(OccT, StpOcc, SizeOf(OccT));
+  Move(Lot[L].WX, StpWX, EN); Move(Lot[L].WY, StpWY, EN);
+  StpL := L; StpOn := 1;
+End;
+
+{ tas binaire des cases ouvertes (cle AsF) ; demande 362 : la cle de la
+  case qui monte (HeapPush) ou descend (HeapPop) est lue une seule fois et
+  la case n'est ecrite qu'a sa place finale : le tas obtenu est exactement
+  celui des echanges successifs d'avant }
+Procedure HeapPush(I : LongInt); Register;
+Var K, P, F, H : LongInt;
+Begin
+  K := AsHN; AsHN := K + 1;
+  F := AsF[I];
   While K > 0 Do
   Begin
     P := (K - 1) Div 2;
-    If AsF[AsHeap[P]] <= AsF[AsHeap[K]] Then Break;
-    T := AsHeap[P]; AsHeap[P] := AsHeap[K]; AsHeap[K] := T;
+    H := AsHeap[P];
+    If AsF[H] <= F Then Break;
+    AsHeap[K] := H;
     K := P;
   End;
+  AsHeap[K] := I;
 End;
 
 Function HeapPop : LongInt;
-Var K, C, T : LongInt;
+Var K, C, T, F, N, H, H2 : LongInt;
 Begin
   HeapPop := AsHeap[0];
-  Dec(AsHN);
-  AsHeap[0] := AsHeap[AsHN];
+  N := AsHN - 1; AsHN := N;
+  T := AsHeap[N];
+  F := AsF[T];
   K := 0;
   While True Do
   Begin
     C := K * 2 + 1;
-    If C >= AsHN Then Break;
-    If (C + 1 < AsHN) And (AsF[AsHeap[C + 1]] < AsF[AsHeap[C]]) Then Inc(C);
-    If AsF[AsHeap[K]] <= AsF[AsHeap[C]] Then Break;
-    T := AsHeap[C]; AsHeap[C] := AsHeap[K]; AsHeap[K] := T;
+    If C >= N Then Break;
+    H := AsHeap[C];
+    If C + 1 < N Then
+    Begin
+      H2 := AsHeap[C + 1];
+      If AsF[H2] < AsF[H] Then Begin C := C + 1; H := H2; End;
+    End;
+    If F <= AsF[H] Then Break;
+    AsHeap[K] := H;
     K := C;
   End;
+  AsHeap[K] := T;
 End;
 
-{ chemin de la case S a la case G (G peut etre occupee : c'est l'objet
-  vise) ; AvoidAct : evite les cases tenues par d'autres acteurs.
-  Rend la longueur (nombre de cases) et remplit Path (de S exclu a G). }
 Function AStar(L, S, G : LongInt; AvoidAct : Boolean; Var Path : Array Of SmallInt; MaxLen : LongInt) : LongInt;
 Var K, I, X, Y, D, Nx, Ny, Ni, Ng, Gx, Gy, N : LongInt;
     Tmp : Array[0..NTL - 1] Of SmallInt;
@@ -3872,6 +4005,7 @@ Begin
   End;
   For K := 0 To NTL - 1 Do Begin AsSt[K] := 0; AsG[K] := 999999; AsPar[K] := -1; End;
   Gx := G Mod LW; Gy := G Div LW;
+  StepCache(L);
   AsHN := 0; AsNodes := 0;
   AsG[S] := 0; AsF[S] := Octile(S Mod LW, S Div LW, Gx, Gy);
   HeapPush(S); AsSt[S] := 1;
@@ -3891,10 +4025,10 @@ Begin
       If AsSt[Ni] = 2 Then Continue;
       If (Ni <> G) And (OccT[Ni] <> 0) Then Continue;
       If AvoidAct And (Ni <> G) And (ActOcc[Ni] <> 0) Then Continue;
-      If Not StepOk(L, X, Y, D) Then
+      If (StpOk[I] And (1 Shl D)) = 0 Then
       Begin
         { la case visee peut etre un objet : on y entre par une arete libre }
-        If (Ni <> G) Or (D >= 4) Or Not EdgeFree(L, X, Y, D) Then Continue;
+        If (Ni <> G) Or (D >= 4) Or ((StpEd[I] And (1 Shl D)) = 0) Then Continue;
       End;
       If D < 4 Then Ng := AsG[I] + 10 Else Ng := AsG[I] + 14;
       If Ng < AsG[Ni] Then
@@ -3920,30 +4054,38 @@ End;
 { distances (cout 10 / 14) depuis la case S vers toutes les cases
   atteignables (Dijkstra) : sert au cout D des actions }
 Procedure DistFrom(L, S : LongInt);
-Var K, I, X, Y, D, Nx, Ny, Ni, Ng : LongInt;
+Var I, D, Ni, Ng, M, Di : LongInt;
 Begin
-  For K := 0 To NTL - 1 Do Begin DistM[K] := 999999; AsSt[K] := 0; End;
+  FillL(LongInt(@DistM), NTL, 999999); FillB(LongInt(@AsSt), NTL, 0);
   If (S < 0) Or (S >= NTL) Then Exit;
+  StepCache(L);
   AsHN := 0;
   DistM[S] := 0; AsF[S] := 0; HeapPush(S);
   While AsHN > 0 Do
   Begin
     I := HeapPop;
-    If AsSt[I] = 2 Then Continue;
-    AsSt[I] := 2;
-    X := I Mod LW; Y := I Div LW;
-    For D := 0 To 7 Do
+    If AsSt[I] <> 2 Then
     Begin
-      Nx := X + DX8[D]; Ny := Y + DY8[D];
-      If Not TileOk(Nx, Ny) Then Continue;
-      Ni := Ny * LW + Nx;
-      If (AsSt[Ni] = 2) Or (OccT[Ni] <> 0) Then Continue;
-      If Not StepOk(L, X, Y, D) Then Continue;
-      If D < 4 Then Ng := DistM[I] + 10 Else Ng := DistM[I] + 14;
-      If Ng < DistM[Ni] Then
+      AsSt[I] := 2;
+      { bit D : la voisine est sur le terrain et le pas est permis }
+      M := StpOk[I]; Di := DistM[I];
+      For D := 0 To 7 Do
       Begin
-        DistM[Ni] := Ng; AsF[Ni] := Ng;
-        HeapPush(Ni);
+        If (M And 1) <> 0 Then
+        Begin
+          Ni := I + DOff8[D];
+          If AsSt[Ni] <> 2 Then
+            If OccT[Ni] = 0 Then
+            Begin
+              If D < 4 Then Ng := Di + 10 Else Ng := Di + 14;
+              If Ng < DistM[Ni] Then
+              Begin
+                DistM[Ni] := Ng; AsF[Ni] := Ng;
+                HeapPush(Ni);
+              End;
+            End;
+        End;
+        M := M Shr 1;
       End;
     End;
   End;
@@ -4874,7 +5016,7 @@ Begin
     If (Act[K].Used <> 0) And (Act[K].P = P) And (Act[K].Kind <> AK_MAIL) And (Act[K].Kind <> AK_DELIV) And (Act[K].Kind <> AK_GHOST) Then ActOf := K;
 End;
 
-Function ATile(A : LongInt) : LongInt;
+Function ATile(A : LongInt) : LongInt; Register;
 Var X, Y : LongInt;
 Begin
   X := Act[A].X Div QT; Y := Act[A].Y Div QT;
@@ -5050,7 +5192,7 @@ Begin
 End;
 
 { centre (q) d'une case }
-Procedure TileC(I : LongInt; Var X, Y : LongInt);
+Procedure TileC(I : LongInt; Var X, Y : LongInt); Register;
 Begin
   X := (I Mod LW) * QT + QT Div 2; Y := (I Div LW) * QT + QT Div 2;
 End;
@@ -6029,7 +6171,7 @@ Begin
 End;
 
 Procedure StartWork(A : LongInt); Forward;
-Function IsViv(A : LongInt) : Boolean; Forward;
+Function IsViv(A : LongInt) : Boolean; Register; Forward;
 Function IsBaby(P : LongInt) : Boolean; Forward;
 Function RomOk(A, B, K : LongInt) : Boolean; Forward;
 Function LoverOf(P : LongInt) : LongInt; Forward;
@@ -7808,7 +7950,7 @@ Begin
   DoYOf := D Mod YEARD;
 End;
 
-Function SeasonOf(D : LongInt) : LongInt;
+Function SeasonOf(D : LongInt) : LongInt; Register;
 Begin
   SeasonOf := (D Mod YEARD) Div 6;
 End;
@@ -8040,7 +8182,7 @@ Var
   ChP, ChK, ChA : LongInt;                      { carte chance en attente }
   BulSch, BulAbs, BulHw, BulPerf : LongInt;     { dernier bulletin (fenetre) }
 
-Function IsViv(A : LongInt) : Boolean;
+Function IsViv(A : LongInt) : Boolean; Register;
 Begin
   IsViv := (Act[A].Used <> 0) And ((Act[A].Kind = AK_FAM) Or (Act[A].Kind = AK_VISIT)) And (Act[A].P >= 0);
 End;
@@ -14173,11 +14315,11 @@ Begin
   TOffX := 0; TOffY := 0; ZB := BgZ;
   For Y := Y1 To Y2 Do
   Begin
-    FillChar(Bg^[Y * ZW + X1], X2 - X1 + 1, Col(R_GRASS, 2));
-    FillChar(BgZ^[Y * ZW + X1], (X2 - X1 + 1) * 2, 0);
-    If IdB <> Nil Then FillChar(IdB^[Y * ZW + X1], X2 - X1 + 1, 251);
+    FillB(LongInt(Bg) + Y * ZW + X1, X2 - X1 + 1, Col(R_GRASS, 2));
+    FillB(LongInt(BgZ) + (Y * ZW + X1) * 2, (X2 - X1 + 1) * 2, 0);
+    If IdB <> Nil Then FillB(LongInt(IdB) + Y * ZW + X1, X2 - X1 + 1, 251);
   End;
-  Move(IdentT, LutCur, 256);
+  MoveB(LongInt(@IdentT), LongInt(@LutCur), 256);
   ZTest := 1; ZWrite := 1; ZBias := 0; ZBits := 0; ShAdj := 0;
   If IdB <> Nil Then IdOn := 1;
   CurId := 251;
@@ -14306,7 +14448,7 @@ Begin
   Begin
     Sr := (ViewY + Y) * ZW + ViewX;
     Dr := (DH - 1 - Y) * DW;
-    If Night = 0 Then Move(Bg^[Sr], Dst^[Dr], W)
+    If Night = 0 Then MoveB(LongInt(Bg) + Sr, LongInt(Dst) + Dr, W)
     Else
       For X := 0 To W - 1 Do
       Begin
@@ -14407,7 +14549,7 @@ Begin
   TOffX := 0; TOffY := 0; ZB := QZ;
   FillChar(QBg^, QW * QH, Col(R_GRASS, 2));
   FillChar(QZ^, QW * QH * 2, 0);
-  Move(IdentT, LutCur, 256);
+  MoveB(LongInt(@IdentT), LongInt(@LutCur), 256);
   ZTest := 1; ZWrite := 1; ZBias := 0; ZBits := 0;
   { herbe, rue, trottoirs, eau }
   GroundQuad(0, 0, NBW * QT, NBH * QT, TX_GRASS, R_GRASS);
@@ -15297,6 +15439,7 @@ Var
   PCl, PN1x, PN1y, PN1z, PN1w, PN2x, PN2y, PN2z, PN2w, PDa, PDf, PX1, PX2, PY1, PY2, PZ1, PZ2 : Array[0..NPRM - 1] Of LongInt;
   TlN, TlT0, TlT1 : Array[0..RNTX * RNTY - 1] Of LongInt;
   TlL : PBA;
+  TlQ : PLA;                     { meme liste : adresse de la fiche PrT de la piece (Map) }
   CurT, CurN : LongInt;
   MapMat, MapPr : LongInt;
   { camera : droite, haut, vers la camera (x 16384), origine, pixel de l'origine, unites par point x 16 }
@@ -15318,7 +15461,7 @@ Var
   RcClock : LongInt;                           { nombre d'evaluations du champ (mesure) }
 
 { ---- outils ---- }
-Function FSq(N : LongInt) : LongInt;
+Function FSq(N : LongInt) : LongInt; Register;
 Var K : LongInt;
 Begin
   If N < 65536 Then
@@ -15326,12 +15469,18 @@ Begin
     If N <= 0 Then FSq := 0 Else FSq := SqTb^[N] Div 128;
     Exit;
   End;
-  K := 1;
-  While N >= 65536 Do Begin N := N Div 4; K := K * 2; End;
-  FSq := (SqTb^[N] * K) Div 128;
+  { N est divise par 4 (K double) jusqu'a passer sous 65536 : le nombre de
+    divisions K est trouve par comparaisons (demande 362), puis un seul
+    decalage (N est positif : N Shr 2K = N Div 4 repete K fois) }
+  If N < $100000 Then Begin If N < $40000 Then K := 1 Else K := 2; End
+  Else If N < $1000000 Then Begin If N < $400000 Then K := 3 Else K := 4; End
+  Else If N < $10000000 Then Begin If N < $4000000 Then K := 5 Else K := 6; End
+  Else If N < $40000000 Then K := 7 Else K := 8;
+  N := N Shr (K * 2);
+  FSq := (SqTb^[N] * (1 Shl K)) Div 128;
 End;
 
-Function RHash(X, Y, Z : LongInt) : LongInt;
+Function RHash(X, Y, Z : LongInt) : LongInt; Register;
 Var H : LongInt;
 Begin
   H := X * 374761393 + Y * 668265263 + Z * 1440662683;
@@ -15341,7 +15490,7 @@ Begin
 End;
 
 { bruit de valeur 3D : coordonnees en 1/256 de cellule, resultat 0..255 }
-Function RNz(X, Y, Z : LongInt) : LongInt;
+Function RNz(X, Y, Z : LongInt) : LongInt; Register;
 Var Ix, Iy, Iz, Fx, Fy, Fz, A, B, C, D : LongInt;
 Begin
   X := X + $4000000; Y := Y + $4000000; Z := Z + $4000000;
@@ -15360,7 +15509,7 @@ Begin
 End;
 
 { angle de (X, Z) sur 1024 pas : 0 vers +Z (devant), 256 vers +X }
-Function RAtan(X, Z : LongInt) : LongInt;
+Function RAtan(X, Z : LongInt) : LongInt; Register;
 Var Ax, Az, T, A : LongInt;
 Begin
   Ax := AbsI(X); Az := AbsI(Z);
@@ -15381,7 +15530,7 @@ Begin
 End;
 
 { puissance d'un facteur sur 1024 (P = 1, 2, 4, 8, 16, 32, 64) }
-Function RPow(V, P : LongInt) : LongInt;
+Function RPow(V, P : LongInt) : LongInt; Register;
 Begin
   If V <= 0 Then Begin RPow := 0; Exit; End;
   If V > 1024 Then V := 1024;
@@ -15389,7 +15538,7 @@ Begin
   RPow := V;
 End;
 
-Function SMin(A, B, K : LongInt) : LongInt;
+Function SMin(A, B, K : LongInt) : LongInt; Register;
 Var H : LongInt;
 Begin
   If A < B Then SMin := A Else SMin := B;
@@ -15399,7 +15548,7 @@ Begin
   If A < B Then SMin := A - (H * H) Div (4 * K) Else SMin := B - (H * H) Div (4 * K);
 End;
 
-Function RNorm3(Var X, Y, Z : LongInt) : LongInt;
+Function RNorm3(Var X, Y, Z : LongInt) : LongInt; Register;
 Var L : LongInt;
 Begin
   { reduit les grands vecteurs (pas de debordement des carres) }
@@ -15422,6 +15571,7 @@ Begin
   RCl := MemGet(RMAXW * RMAXH * 4);
   RDp := MemGet(RMAXW * RMAXH * 4);
   TlL := MemGet(RNTX * RNTY * RTLN);
+  TlQ := MemGet(RNTX * RNTY * RTLN * 4);
   RLut := MemGet(262144);
   SqTb := MemGet(65536 * 2);
   R := 0;
@@ -15546,7 +15696,7 @@ Begin
 End;
 
 { ligne des cheveux : hauteur (hu) selon l'azimut (17 valeurs, 64 pas) }
-Function HairLine(X, Y, Z : LongInt) : LongInt;
+Function HairLine(X, Y, Z : LongInt) : LongInt; Register;
 Var A, K, F, Yl, Hx, Hy, Hz : LongInt;
 Begin
   Hx := ((X - HdX) * 1000) Div HdS; Hy := ((Y - HdY) * 1000) Div HdS; Hz := ((Z - HdZ) * 1000) Div HdS;
@@ -15565,7 +15715,7 @@ End;
   tete : sous la levre au milieu, remonte vers les commissures, suit la joue
   en diagonale jusqu'au favori devant l'oreille ; rien derriere l'oreille }
 Const BdT : Array[0..10] Of LongInt = (-372, -330, -262, -190, -132, -90, -50, -6, 40, -320, -560);
-Function BeardYc(Hx, Hz : LongInt) : LongInt;
+Function BeardYc(Hx, Hz : LongInt) : LongInt; Register;
 Var A, K, F, Yc : LongInt;
 Begin
   A := RAtan(Hx, Hz);
@@ -15577,7 +15727,7 @@ Begin
   BeardYc := Yc + (RHash(A Div 2, 5, 3) And 7) - 4;
 End;
 
-Function BeardLine(X, Y, Z : LongInt) : LongInt;
+Function BeardLine(X, Y, Z : LongInt) : LongInt; Register;
 Var Hx, Hy, Hz : LongInt;
 Begin
   Hx := ((X - HdX) * 1000) Div HdS; Hy := ((Y - HdY) * 1000) Div HdS; Hz := ((Z - HdZ) * 1000) Div HdS;
@@ -15585,93 +15735,241 @@ Begin
   BeardLine := ((Hy - BeardYc(Hx, Hz)) * HdS) Div 1000;
 End;
 
-{ distance a une piece }
-Function PrimD(I, X, Y, Z : LongInt) : LongInt;
-Var Dx, Dy, Dz, Qx, Qy, Qz, K0, K1, D, T, C, E : LongInt;
+{ le champ : union lisse des pieces de la tuile courante.
+  Optimise (demande 362) : Map est le point chaud du rendu des Viveos
+  (plus de 80 % du temps d'un portrait, avec PrimD, FSq, SMin et AbsI).
+  Les pieces sont lues dans la table compacte PrT (une fiche par piece,
+  remplie par PrPack a la fin de RTiles) au lieu de 37 tableaux : un
+  champ coute une lecture par pointeur ; les listes des tuiles donnent
+  aussi l'adresse de la fiche (TlQ). La distance a la piece (ancienne
+  fonction PrimD), la racine FSq (cas courant, N < 65536), SMin et AbsI
+  sont ecrites en ligne, avec exactement les memes calculs entiers et dans
+  le meme ordre : le champ, la matiere et la piece retenues ne changent
+  pas. }
+Type
+  PPrimR = ^TPrimR;
+  TPrimR = Record
+    X1, X2, Y1, Y2, Z1, Z2, Kb, Sb, Kd, Mt : LongInt;
+    Cx, Cy, Cz, Ex, Ey, Ez, Wx, Wy, Wz, Rm : LongInt;
+    Bx, By, Bz, L2, Ra, Rb, Cl, Da, Df : LongInt;
+    N1x, N1y, N1z, N1w, N2x, N2y, N2z, N2w : LongInt;
+  End;
+
+Var
+  PrT : Array[0..NPRM - 1] Of TPrimR;
+
+Procedure PrPack;
+Var I, T, B, K : LongInt; Q : PPrimR;
 Begin
-  Dx := X - PCx[I]; Dy := Y - PCy[I]; Dz := Z - PCz[I];
-  Case PKd[I] Of
-    PK_ELL :
-      Begin
-        Qx := (Dx * PEx[I]) Div 256; Qy := (Dy * PEy[I]) Div 256; Qz := (Dz * PEz[I]) Div 256;
-        If (AbsI(Qx) > 26000) Or (AbsI(Qy) > 26000) Or (AbsI(Qz) > 26000) Then
-        Begin
-          { loin d'un ellipsoide mince : la boite suffit (et evite le debordement) }
-          D := MaxI(AbsI(Dx) - 524288 Div PEx[I], MaxI(AbsI(Dy) - 524288 Div PEy[I], AbsI(Dz) - 524288 Div PEz[I]));
-          PrimD := D; Exit;
-        End;
-        K0 := FSq(Qx * Qx + Qy * Qy + Qz * Qz);
-        Qx := (Qx * PWx[I]) Div 1024; Qy := (Qy * PWy[I]) Div 1024; Qz := (Qz * PWz[I]) Div 1024;
-        K1 := FSq(Qx * Qx + Qy * Qy + Qz * Qz);
-        If K1 < 1 Then D := -PRm[I] Else D := ((K0 * (K0 - 2048)) Div K1) * PRm[I] Div 2048;
-      End;
-    PK_CONE :
-      Begin
-        T := Dx * PBx[I] + Dy * PBy[I] + Dz * PBz[I];
-        If T <= 0 Then T := 0
-        Else If T >= PL2[I] Then T := 1024
-        Else If PL2[I] < 2000000 Then T := (T * 1024) Div PL2[I]
-        Else T := T Div (PL2[I] Div 1024);
-        Qx := Dx - (PBx[I] * T) Div 1024; Qy := Dy - (PBy[I] * T) Div 1024; Qz := Dz - (PBz[I] * T) Div 1024;
-        D := FSq(Qx * Qx + Qy * Qy + Qz * Qz) - (PRa[I] + ((PRb[I] - PRa[I]) * T) Div 1024);
-      End;
-  Else
-    Begin
-      Qx := AbsI(Dx) - PBx[I]; Qy := AbsI(Dy) - PBy[I];
-      If (Qx > 0) And (Qy > 0) Then E := FSq(Qx * Qx + Qy * Qy) Else E := MaxI(Qx, Qy);
-      E := E - PRa[I];
-      D := FSq(E * E + Dz * Dz) - PRb[I];
-    End;
-  End;
-  If PCl[I] <> CL_NONE Then
+  For I := 0 To NPr - 1 Do
   Begin
-    If PCl[I] = CL_HAIR Then C := HairLine(X, Y, Z)
-    Else If PCl[I] = CL_BEARD Then C := BeardLine(X, Y, Z)
-    Else
-    Begin
-      C := (PN1x[I] * X + PN1y[I] * Y + PN1z[I] * Z) Div 1024 + PN1w[I];
-      If PCl[I] <> CL_PLANE Then
-      Begin
-        E := (PN2x[I] * X + PN2y[I] * Y + PN2z[I] * Z) Div 1024 + PN2w[I];
-        If PCl[I] = CL_OR Then C := MinI(C, E) Else C := MaxI(C, E);
-      End;
-    End;
-    If C > D Then D := C;
+    Q := @PrT[I];
+    Q^.X1 := PX1[I]; Q^.X2 := PX2[I]; Q^.Y1 := PY1[I]; Q^.Y2 := PY2[I]; Q^.Z1 := PZ1[I]; Q^.Z2 := PZ2[I];
+    Q^.Kb := PKb[I]; Q^.Sb := PSb[I]; Q^.Kd := PKd[I]; Q^.Mt := PMt[I];
+    Q^.Cx := PCx[I]; Q^.Cy := PCy[I]; Q^.Cz := PCz[I]; Q^.Ex := PEx[I]; Q^.Ey := PEy[I]; Q^.Ez := PEz[I];
+    Q^.Wx := PWx[I]; Q^.Wy := PWy[I]; Q^.Wz := PWz[I]; Q^.Rm := PRm[I];
+    Q^.Bx := PBx[I]; Q^.By := PBy[I]; Q^.Bz := PBz[I]; Q^.L2 := PL2[I]; Q^.Ra := PRa[I]; Q^.Rb := PRb[I];
+    Q^.Cl := PCl[I]; Q^.Da := PDa[I]; Q^.Df := PDf[I];
+    Q^.N1x := PN1x[I]; Q^.N1y := PN1y[I]; Q^.N1z := PN1z[I]; Q^.N1w := PN1w[I];
+    Q^.N2x := PN2x[I]; Q^.N2y := PN2y[I]; Q^.N2z := PN2z[I]; Q^.N2w := PN2w[I];
   End;
-  If (PDa[I] > 0) And (D < PDa[I] * 2) Then
-    D := D + ((RNz(X * PDf[I] Div 4, Y * PDf[I] Div 16, Z * PDf[I] Div 4) - 128) * PDa[I]) Div 128;
-  PrimD := D;
+  { listes des tuiles : l'adresse de la fiche plutot que le numero }
+  For T := 0 To RNTX * RNTY - 1 Do
+  Begin
+    B := T * RTLN;
+    For K := 0 To TlN[T] - 1 Do TlQ^[B + K] := LongInt(@PrT[TlL^[B + K]]);
+  End;
 End;
 
-{ le champ : union lisse des pieces de la tuile courante }
-Function Map(X, Y, Z : LongInt) : LongInt;
-Var J, I, D, Di, Db, E, Best : LongInt;
+Function Map(X, Y, Z : LongInt) : LongInt; Register;
+Var J, J2, D, Di, Db, E, Best, Kb, Sb, Dx, Dy, Dz, Qx, Qy, Qz, K0, K1, T, C, N, H, L2 : LongInt;
+    Q : PPrimR;
 Begin
   D := 1000000; Best := 1000000; MapMat := 0; MapPr := -1;
-  Inc(RStat);
-  For J := CurT To CurT + CurN - 1 Do
+  RStat := RStat + 1;
+  J := CurT; J2 := CurT + CurN;
+  While J < J2 Do
   Begin
-    I := TlL^[J];
-    Db := 0;
-    If X < PX1[I] Then Db := PX1[I] - X Else If X > PX2[I] Then Db := X - PX2[I];
-    If Y < PY1[I] Then E := PY1[I] - Y Else If Y > PY2[I] Then E := Y - PY2[I] Else E := 0;
-    If E > Db Then Db := E;
-    If Z < PZ1[I] Then E := PZ1[I] - Z Else If Z > PZ2[I] Then E := Z - PZ2[I] Else E := 0;
-    If E > Db Then Db := E;
-    If PSb[I] = 0 Then
-    Begin
-      If Db >= D + PKb[I] Then Continue;
-      Di := PrimD(I, X, Y, Z);
-      { matiere : la piece dont la surface est la plus proche (une piece
-        enfermee dans une autre, l'oeil sous la paupiere, a un Di negatif) }
-      If AbsI(Di) < Best Then Begin Best := AbsI(Di); MapMat := PMt[I]; MapPr := I; End;
-      D := SMin(D, Di, PKb[I]);
-    End
+    Q := PPrimR(TlQ^[J]); J := J + 1;
+    { distance a la boite de la piece }
+    E := Q^.X1;
+    If X < E Then Db := E - X
     Else
     Begin
-      If Db >= PKb[I] - D Then Continue;
-      Di := PrimD(I, X, Y, Z);
-      D := -SMin(-D, Di, PKb[I]);
+      E := Q^.X2;
+      If X > E Then Db := X - E Else Db := 0;
+    End;
+    E := Q^.Y1;
+    If Y < E Then E := E - Y
+    Else
+    Begin
+      E := Q^.Y2;
+      If Y > E Then E := Y - E Else E := 0;
+    End;
+    If E > Db Then Db := E;
+    E := Q^.Z1;
+    If Z < E Then E := E - Z
+    Else
+    Begin
+      E := Q^.Z2;
+      If Z > E Then E := Z - E Else E := 0;
+    End;
+    If E > Db Then Db := E;
+    Kb := Q^.Kb; Sb := Q^.Sb;
+    { la piece compte si sa boite est assez proche (sinon elle ne
+      change pas le champ) ; un If plutot qu'un Continue : OS2PC traduit
+      If ... Then Continue par un booleen intermediaire }
+    If Sb = 0 Then E := D + Kb Else E := Kb - D;
+    If Db < E Then
+    Begin
+      { ---- distance a la piece (PrimD) ---- }
+      Dx := X - Q^.Cx; Dy := Y - Q^.Cy; Dz := Z - Q^.Cz;
+      T := Q^.Kd;
+      If T = PK_ELL Then
+      Begin
+        Qx := (Dx * Q^.Ex) Div 256; Qy := (Dy * Q^.Ey) Div 256; Qz := (Dz * Q^.Ez) Div 256;
+        If Qx < 0 Then E := -Qx Else E := Qx;
+        If E <= 26000 Then
+        Begin
+          If Qy < 0 Then E := -Qy Else E := Qy;
+        End;
+        If E <= 26000 Then
+        Begin
+          If Qz < 0 Then E := -Qz Else E := Qz;
+        End;
+        If E > 26000 Then
+        Begin
+          { loin d'un ellipsoide mince : la boite suffit (et evite le
+            debordement) ; ni coupe ni relief }
+          If Dx < 0 Then Dx := -Dx;
+          If Dy < 0 Then Dy := -Dy;
+          If Dz < 0 Then Dz := -Dz;
+          Dx := Dx - 524288 Div Q^.Ex; Dy := Dy - 524288 Div Q^.Ey; Dz := Dz - 524288 Div Q^.Ez;
+          If Dy > Dz Then Di := Dy Else Di := Dz;
+          If Dx > Di Then Di := Dx;
+          C := CL_NONE; H := 0;
+        End
+        Else
+        Begin
+          N := Qx * Qx + Qy * Qy + Qz * Qz;
+          If N < 65536 Then
+          Begin
+            If N <= 0 Then K0 := 0 Else K0 := SqTb^[N] Div 128;
+          End
+          Else K0 := FSq(N);
+          Qx := (Qx * Q^.Wx) Div 1024; Qy := (Qy * Q^.Wy) Div 1024; Qz := (Qz * Q^.Wz) Div 1024;
+          N := Qx * Qx + Qy * Qy + Qz * Qz;
+          If N < 65536 Then
+          Begin
+            If N <= 0 Then K1 := 0 Else K1 := SqTb^[N] Div 128;
+          End
+          Else K1 := FSq(N);
+          If K1 < 1 Then Di := -Q^.Rm Else Di := ((K0 * (K0 - 2048)) Div K1) * Q^.Rm Div 2048;
+          C := Q^.Cl; H := Q^.Da;
+        End;
+      End
+      Else If T = PK_CONE Then
+      Begin
+        Qx := Q^.Bx; Qy := Q^.By; Qz := Q^.Bz; L2 := Q^.L2;
+        T := Dx * Qx + Dy * Qy + Dz * Qz;
+        If T <= 0 Then T := 0
+        Else If T >= L2 Then T := 1024
+        Else If L2 < 2000000 Then T := (T * 1024) Div L2
+        Else T := T Div (L2 Div 1024);
+        Qx := Dx - (Qx * T) Div 1024; Qy := Dy - (Qy * T) Div 1024; Qz := Dz - (Qz * T) Div 1024;
+        N := Qx * Qx + Qy * Qy + Qz * Qz;
+        If N < 65536 Then
+        Begin
+          If N <= 0 Then K0 := 0 Else K0 := SqTb^[N] Div 128;
+        End
+        Else K0 := FSq(N);
+        E := Q^.Ra;
+        Di := K0 - (E + ((Q^.Rb - E) * T) Div 1024);
+        C := Q^.Cl; H := Q^.Da;
+      End
+      Else
+      Begin
+        If Dx < 0 Then Qx := -Dx Else Qx := Dx;
+        If Dy < 0 Then Qy := -Dy Else Qy := Dy;
+        Qx := Qx - Q^.Bx; Qy := Qy - Q^.By;
+        If (Qx > 0) And (Qy > 0) Then E := FSq(Qx * Qx + Qy * Qy)
+        Else If Qx > Qy Then E := Qx Else E := Qy;
+        E := E - Q^.Ra;
+        N := E * E + Dz * Dz;
+        If N < 65536 Then
+        Begin
+          If N <= 0 Then K0 := 0 Else K0 := SqTb^[N] Div 128;
+        End
+        Else K0 := FSq(N);
+        Di := K0 - Q^.Rb;
+        C := Q^.Cl; H := Q^.Da;
+      End;
+      If C <> CL_NONE Then
+      Begin
+        If C = CL_HAIR Then E := HairLine(X, Y, Z)
+        Else If C = CL_BEARD Then E := BeardLine(X, Y, Z)
+        Else
+        Begin
+          E := (Q^.N1x * X + Q^.N1y * Y + Q^.N1z * Z) Div 1024 + Q^.N1w;
+          If C <> CL_PLANE Then
+          Begin
+            N := (Q^.N2x * X + Q^.N2y * Y + Q^.N2z * Z) Div 1024 + Q^.N2w;
+            If C = CL_OR Then
+            Begin
+              If N < E Then E := N;
+            End
+            Else If N > E Then E := N;
+          End;
+        End;
+        If E > Di Then Di := E;
+      End;
+      If H > 0 Then
+      Begin
+        E := H * 2;
+        If Di < E Then
+        Begin
+          N := Q^.Df;
+          Di := Di + ((RNz(X * N Div 4, Y * N Div 16, Z * N Div 4) - 128) * H) Div 128;
+        End;
+      End;
+      { ---- union ou soustraction lisse (SMin) ---- }
+      If Sb = 0 Then
+      Begin
+        { matiere : la piece dont la surface est la plus proche (une piece
+          enfermee dans une autre, l'oeil sous la paupiere, a un Di negatif) }
+        If Di < 0 Then E := -Di Else E := Di;
+        If E < Best Then Begin Best := E; MapMat := Q^.Mt; MapPr := TlL^[J - 1]; End;
+        If Kb > 0 Then
+        Begin
+          H := D - Di;
+          If H < 0 Then H := -H;
+          H := Kb - H;
+          If H > 0 Then
+          Begin
+            If D < Di Then D := D - (H * H) Div (4 * Kb) Else D := Di - (H * H) Div (4 * Kb);
+          End
+          Else If Di < D Then D := Di;
+        End
+        Else If Di < D Then D := Di;
+      End
+      Else
+      Begin
+        { D := -SMin(-D, Di, Kb) }
+        E := -D;
+        If Kb > 0 Then
+        Begin
+          H := E - Di;
+          If H < 0 Then H := -H;
+          H := Kb - H;
+          If H > 0 Then
+          Begin
+            If E < Di Then E := E - (H * H) Div (4 * Kb) Else E := Di - (H * H) Div (4 * Kb);
+          End
+          Else If Di < E Then E := Di;
+        End
+        Else If Di < E Then E := Di;
+        D := -E;
+      End;
     End;
   End;
   Map := D;
@@ -15752,6 +16050,7 @@ Begin
         End;
       End;
   End;
+  PrPack;
 End;
 
 { ---- textures et eclairage ---- }
@@ -15769,18 +16068,18 @@ Begin
 End;
 
 { multiplie la couleur courante par F / 1024 }
-Procedure TMul(F : LongInt);
+Procedure TMul(F : LongInt); Register;
 Begin
   TxR := (TxR * F) Div 1024; TxG := (TxG * F) Div 1024; TxB := (TxB * F) Div 1024;
 End;
 
-Procedure TMat(M : LongInt);
+Procedure TMat(M : LongInt); Register;
 Begin
   TxR := MtR[M]; TxG := MtG[M]; TxB := MtB[M]; TxSp := MtSp[M]; TxSh := MtSh[M]; TxWr := MtWr[M];
 End;
 
 { trait doux : 256 sur la ligne, 0 a la distance W (D, W en hu) }
-Function TLine(D, W : LongInt) : LongInt;
+Function TLine(D, W : LongInt) : LongInt; Register;
 Begin
   D := AbsI(D);
   If D >= W Then TLine := 0 Else TLine := ((W - D) * 256) Div W;
@@ -16999,7 +17298,7 @@ Begin
   RSample := True;
 End;
 
-Function RBgCol(Y : LongInt) : LongInt;
+Function RBgCol(Y : LongInt) : LongInt; Register;
 Var R, G, B : LongInt;
 Begin
   R := ((RBgTop Shr 16) And 255) + ((((RBgBot Shr 16) And 255) - ((RBgTop Shr 16) And 255)) * Y) Div MaxI(1, RH);
@@ -17030,7 +17329,7 @@ Begin
     End;
 End;
 
-Function REdgeAt(P, Q : LongInt) : Boolean;
+Function REdgeAt(P, Q : LongInt) : Boolean; Register;
 Begin
   If (RMt^[P] And 63) <> (RMt^[Q] And 63) Then REdgeAt := True
   Else If RMt^[P] = 0 Then REdgeAt := False
@@ -17091,7 +17390,7 @@ Begin
 End;
 
 { RVB -> indice de palette (table remplie a la demande) }
-Function RLutGet(C : LongInt) : LongInt;
+Function RLutGet(C : LongInt) : LongInt; Register;
 Var K, V : LongInt;
 Begin
   K := (((C Shr 18) And 63) Shl 12) Or (((C Shr 10) And 63) Shl 6) Or ((C Shr 2) And 63);
@@ -17112,7 +17411,7 @@ End;
 Var
   QErr : Array[0..1, 0..515] Of LongInt;
 
-Function RLum(C : LongInt) : LongInt;
+Function RLum(C : LongInt) : LongInt; Register;
 Begin
   RLum := (((C Shr 16) And 255) * 77 + ((C Shr 8) And 255) * 150 + (C And 255) * 29) Shr 8;
 End;
@@ -17203,20 +17502,20 @@ Begin
   MtSp[M] := Sp; MtSh[M] := Sh; MtWr[M] := Wr;
 End;
 
-Function MixRGB(C1, C2, A : LongInt) : LongInt;
+Function MixRGB(C1, C2, A : LongInt) : LongInt; Register;
 Begin
   MixRGB := Mix(C1, C2, A, 256);
 End;
 
 { pieces de la tete en hu (millieme de la hauteur de la tete), autour de HdX, HdY, HdZ }
-Function HX(V : LongInt) : LongInt; Begin HX := HdX + (V * HdS) Div 1000; End;
-Function HY(V : LongInt) : LongInt;
+Function HX(V : LongInt) : LongInt; Register; Begin HX := HdX + (V * HdS) Div 1000; End;
+Function HY(V : LongInt) : LongInt; Register;
 Begin
   If V < 0 Then V := (V * MLowF) Div 1000;
   HY := HdY + (V * HdS) Div 1000;
 End;
-Function HZ(V : LongInt) : LongInt; Begin HZ := HdZ + (V * HdS) Div 1000; End;
-Function HR(V : LongInt) : LongInt; Begin HR := (V * HdS) Div 1000; End;
+Function HZ(V : LongInt) : LongInt; Register; Begin HZ := HdZ + (V * HdS) Div 1000; End;
+Function HR(V : LongInt) : LongInt; Register; Begin HR := (V * HdS) Div 1000; End;
 
 Function AddH(X, Y, Z, Rx, Ry, Rz, K, Mt, Ro : LongInt) : LongInt;
 Begin
@@ -17672,8 +17971,8 @@ Begin
 End;
 
 { fraction verticale (millieme de la hauteur du menton) et largeur (unites de l'adulte) }
-Function FV(V : LongInt) : LongInt; Begin FV := (V * MSc) Div 1000; End;
-Function FC(V : LongInt) : LongInt;
+Function FV(V : LongInt) : LongInt; Register; Begin FV := (V * MSc) Div 1000; End;
+Function FC(V : LongInt) : LongInt; Register;
 Var B : LongInt;
 Begin
   { bebe et bambin : jambes courtes, tronc long (les hanches descendent) }
@@ -17684,7 +17983,7 @@ Begin
   End;
   FC := (V * MSc * 6) Div 1000;
 End;
-Function FW(V : LongInt) : LongInt; Begin FW := (V * MRx) Div 1000; End;
+Function FW(V : LongInt) : LongInt; Register; Begin FW := (V * MRx) Div 1000; End;
 
 Procedure JSet(J, X, Y, Z : LongInt);
 Begin
@@ -18453,8 +18752,8 @@ Const
 Var
   QpSz, QpLegF, QpLenF, QpGir, QpHF, QpMuz, QpEarT, QpEarL, QpTailT : LongInt;
 
-Function QS(V : LongInt) : LongInt; Begin QS := (V * QpSz) Div 1000; End;
-Function QHu(V : LongInt) : LongInt; Begin QHu := (V * QpHk) Div 1000; End;
+Function QS(V : LongInt) : LongInt; Register; Begin QS := (V * QpSz) Div 1000; End;
+Function QHu(V : LongInt) : LongInt; Register; Begin QHu := (V * QpHk) Div 1000; End;
 
 { repere de la tete -> monde }
 Procedure QpHead(X, Y, Z : LongInt; Var Ox, Oy, Oz : LongInt);
@@ -18996,7 +19295,7 @@ Begin
   Begin
     Best := 0;
     For K := 1 To NSP - 1 Do If SpUse[K] < SpUse[Best] Then Best := K;
-    Move(RBf^[0], SpPool^[Best * SPSLOT], RW * RH);
+    MoveB(LongInt(RBf), LongInt(SpPool) + Best * SPSLOT, RW * RH);
     SpA[Best] := A; SpB[Best] := B; SpC[Best] := C; SpW[Best] := RW; SpH[Best] := RH;
     SpXa[Best] := SpAx0; SpYa[Best] := SpAy0;
     Inc(RcClock); SpUse[Best] := RcClock;
@@ -19006,7 +19305,7 @@ Begin
   Begin
     Best := 0;
     For K := 1 To NRC - 1 Do If RcUse[K] < RcUse[Best] Then Best := K;
-    Move(RBf^[0], RcPool^[Best * RCSLOT], MinI(RW * RH, RCSLOT));
+    MoveB(LongInt(RBf), LongInt(RcPool) + Best * RCSLOT, MinI(RW * RH, RCSLOT));
     RcA[Best] := A; RcB[Best] := B; RcC[Best] := C; RcW[Best] := RW; RcH[Best] := RH;
     RcAx[Best] := SpAx0; RcAy[Best] := SpAy0;
     Inc(RcClock); RcUse[Best] := RcClock;
@@ -20125,10 +20424,10 @@ Begin
   SetClip(0, 0, VW - 1, VH - 1);
   TOffX := ViewX; TOffY := ViewY; ZB := BgZ;
   ZTest := 1; ZWrite := 0; ZBias := 0; ZBits := 0;
-  Move(IdentT, LutCur, 256);
-  If Night >= 4 Then Move(NightO[Night], LutCur, 256);
+  MoveB(LongInt(@IdentT), LongInt(@LutCur), 256);
+  If Night >= 4 Then MoveB(LongInt(@NightO[Night]), LongInt(@LutCur), 256);
   For V := 0 To NVEH - 1 Do If VSt[V] <> 0 Then DrawVehicle(V);
-  Move(IdentT, LutCur, 256);
+  MoveB(LongInt(@IdentT), LongInt(@LutCur), 256);
   DrawAnim3;
   DrawActors;
   NoClip;
@@ -20475,7 +20774,7 @@ Begin
     OX := THW Div 2 - ((W - H) * QT * Sc) Div 2048;
     OY := THH - 6 - ((W + H) * QT * Sc) Div 4096;
     ZTest := 1; ZWrite := 1; ZBits := 0; ZBias := 0; IdOn := 0;
-    Move(IdentT, LutCur, 256);
+    MoveB(LongInt(@IdentT), LongInt(@LutCur), 256);
     ObjSet(0, 0, 0, W, H);
     K := 0;
     If (ObFlags[T] And OF_ONTOP) <> 0 Then K := 0;
@@ -20650,12 +20949,12 @@ Begin
   SetClip(0, 0, VW - 1, VH - 1);
   TOffX := ViewX; TOffY := ViewY; ZB := BgZ;
   ZTest := 1; ZWrite := 0; ZBits := 0; IdOn := 0;
-  If BuyOk Then Move(GhostT, LutCur, 256) Else Move(BadT, LutCur, 256);
+  If BuyOk Then MoveB(LongInt(@GhostT), LongInt(@LutCur), 256) Else MoveB(LongInt(@BadT), LongInt(@LutCur), 256);
   ObjSet(Tx, Ty, R, ObW[T], ObH[T]);
   K := 0;
   If ((ObFlags[T] And OF_ONTOP) <> 0) And (OccT[Ty * LW + Tx] <> 0) Then K := SurfZ(Lot[CurLot].Obj[OccT[Ty * LW + Tx] - 1].T);
   DrawObjT(T, R, K, 0, 0);
-  Move(IdentT, LutCur, 256);
+  MoveB(LongInt(@IdentT), LongInt(@LutCur), 256);
   NoClip;
 End;
 
@@ -20789,8 +21088,8 @@ Begin
   SetClip(0, 0, VW - 1, VH - 1);
   TOffX := ViewX; TOffY := ViewY; ZB := BgZ;
   ZTest := 1; ZWrite := 0; ZBits := 0; IdOn := 0;
-  If BuildCost <= 0 Then Move(GhostT, LutCur, 256)
-  Else If Afford(BuildCost) Then Move(GhostT, LutCur, 256) Else Move(BadT, LutCur, 256);
+  If BuildCost <= 0 Then MoveB(LongInt(@GhostT), LongInt(@LutCur), 256)
+  Else If Afford(BuildCost) Then MoveB(LongInt(@GhostT), LongInt(@LutCur), 256) Else MoveB(LongInt(@BadT), LongInt(@LutCur), 256);
   TexRamp := R_WHITE; TexCol := Col(R_WHITE, 6);
   If (DragOn <> 0) And ((Tool = TL_WALL) Or (Tool = TL_FENCE) Or (Tool = TL_DEMO)) Then
   Begin
@@ -20835,7 +21134,7 @@ Begin
     MouseVertex(MouseX, MouseY, Vx, Vy);
     ZBoxW(Vx * QT - 6, Vy * QT - 6, 0, Vx * QT + 6, Vy * QT + 6, 46, TX_SOLID, TX_SOLID);
   End;
-  Move(IdentT, LutCur, 256);
+  MoveB(LongInt(@IdentT), LongInt(@LutCur), 256);
   NoClip;
 End;
 
@@ -23881,7 +24180,7 @@ Begin
   Begin
     Sx := MaxI(0, (QW - CW) Div 2); Sy := MaxI(0, (QH - CH) Div 2);
     For Y := 0 To MinI(CH, QH) - 1 Do
-      Move(QBg^[(Sy + Y) * QW + Sx], Scr^[(ScrH - 1 - Y) * ScrW], MinI(CW, QW));
+      MoveB(LongInt(QBg) + (Sy + Y) * QW + Sx, LongInt(Scr) + (ScrH - 1 - Y) * ScrW, MinI(CW, QW));
     RectT(0, 0, CW - 1, CH - 1, DarkT);
   End;
   X0 := (CW - 360) Div 2; Y0 := MaxI(4, (CH - 380) Div 2);
@@ -23958,7 +24257,7 @@ Begin
   Begin
     QViewX := Clamp(QViewX, 0, MaxI(0, QW - VW)); QViewY := Clamp(QViewY, 0, MaxI(0, QH - VH));
     For Y := 0 To MinI(VH, QH) - 1 Do
-      Move(QBg^[(QViewY + Y) * QW + QViewX], Scr^[(ScrH - 1 - Y) * ScrW], MinI(VW, QW));
+      MoveB(LongInt(QBg) + (QViewY + Y) * QW + QViewX, LongInt(Scr) + (ScrH - 1 - Y) * ScrW, MinI(VW, QW));
   End;
   SetClip(0, 0, VW - 1, VH - 1);
   If QHover >= 0 Then QOutline(QHover, C_WHITE);
@@ -24722,7 +25021,7 @@ Var Tp3 : LongInt;
 Begin
   BtN := 0;
   Target(Scr, ScrW, ScrH, 1); NoClip;
-  Move(IdentT, LutCur, 256);
+  MoveB(LongInt(@IdentT), LongInt(@LutCur), 256);
   Case Mode Of
     MD_TITLE :
       Begin
@@ -25616,6 +25915,10 @@ Begin
     MainProc := WinDefWindowProc(H, Msg_, Mp1, Mp2);
   End;
 End;
+
+{ les essais et le banc sont compiles sans l'optimiseur : leur code ne
+  change pas d'un essai a l'autre }
+{$OPTIMIZATION OFF}
 
 { ==================================================================== }
 { Partie 23 : essais (/TEST) sur COM1                                    }
@@ -27826,26 +28129,217 @@ Begin
 End;
 
 { ==================================================================== }
+{ Partie 24 : banc d'essai (/BENCH) sur COM1                            }
+{ ==================================================================== }
+{ Sans fenetre ni son, le banc mesure les quatre travaux qui font tourner
+  Viveo et donne une empreinte de leurs resultats ; il sert a verifier
+  qu'une optimisation (du compilateur ou du programme) rend le jeu plus
+  rapide sans rien changer a la simulation ni aux images :
+    1. personnages : portraits (84 et 150 points), apercus en pied, huit
+       sprites debout, la marche et la pose assise des Viveos des trois
+       familles, par le moteur des champs de distance (Partie 13b) ;
+    2. simulation : un jour de vie chez les Lavoie (36 000 pas), sans
+       dessin ;
+    3. partie : 600 tops de la demonstration (/AUTO) chez les Lavoie : dix
+       pas de simulation, un morceau du rendu des personnages et l'image
+       entiere de l'ecran a chaque top ;
+    4. dessin : la maison refaite en entier sous les quatre angles de la
+       camera (deux images chacun), puis le quartier.
+  Chaque partie ecrit son temps (temps de l'invite, compteur des tops du
+  noyau, au centieme de seconde pres) et son empreinte (FNV sur 32 bits des images, de l'etat
+  enregistre de la partie et des acteurs) ; le banc fait deux tours avec
+  la meme graine (/SEED:n la change, 1 par defaut). Cette partie est
+  compilee sans l'optimiseur (directive OPTIMIZATION OFF) : son propre code ne
+  change pas d'un essai a l'autre. }
+
+Var
+  BnH : LongInt;
+
+{ millisecondes du compteur des tops du noyau (100 Hz) : le temps de
+  l'invite, alors que l'horloge CMOS que lit DosGetDateTime suit l'hote }
+Function KTicks : LongInt; External 'DOSCALLS' Name 'GetTickCount';
+
+Procedure BnMix(V : LongInt);
+Begin
+  BnH := (BnH Xor V) * 16777619;
+End;
+
+Procedure BnBytes(P : PBA; N : LongInt);
+Var K : LongInt; L : PLA;
+Begin
+  L := PLA(P);
+  For K := 0 To N Div 4 - 1 Do BnMix(L^[K]);
+  For K := (N Div 4) * 4 To N - 1 Do BnMix(P^[K]);
+End;
+
+Function BnHex(V : LongInt) : String;
+Const Hx : String[16] = '0123456789ABCDEF';
+Var S : String; K : LongInt;
+Begin
+  S := '';
+  For K := 7 DownTo 0 Do S := S + Hx[((V Shr (K * 4)) And 15) + 1];
+  BnHex := S;
+End;
+
+{ etat de la partie : ce qu'enregistre VIVEO.SAV, puis les acteurs }
+Procedure BnState;
+Var A, Lv : LongInt;
+Begin
+  SvMax := SAVEMAX; SvDry := False;
+  Lv := CurLv; SwLevel(0); SvAll(True); SwLevel(Lv);
+  If SvOk Then BnBytes(SaveBuf, SvPos);
+  BnMix(Day); BnMix(Minute); BnMix(SubStep);
+  For A := 0 To MAXACT - 1 Do
+    If Act[A].Used <> 0 Then
+    Begin
+      BnMix(Act[A].P); BnMix(Act[A].X); BnMix(Act[A].Y); BnMix(Act[A].Anim); BnMix(Act[A].NQ);
+    End;
+End;
+
+{ remet le jeu dans le meme etat avant chaque partie du banc }
+Procedure BnReset;
+Var K : LongInt;
+Begin
+  Seed := Seed0;
+  NewNeighborhood;
+  For K := 0 To NSP - 1 Do Begin SpA[K] := -1; SpB[K] := -1; SpC[K] := -1; SpUse[K] := 0; End;
+  For K := 0 To NRC - 1 Do Begin RcA[K] := -1; RcB[K] := -1; RcC[K] := -1; RcUse[K] := 0; End;
+  RcClock := 0; RqN := 0; JbPh := 0; RDone := 0;
+  Frames := 0; Blink := 0; NNote := 0; DlgK := DK_NONE; JobOfferA := -1; PendDlg := 0;
+  Speed := 10; AutoLevel := 2; ZoomLv := 0; Sc := 256; CamRot := 0; WallMode := WM_COUPE;
+  BgFull := True; QReady := 0;
+End;
+
+Procedure BnLine(Nm : String; Ms : LongInt);
+Begin
+  Log('  ' + Nm + ' : ' + IStr(Ms) + ' ms, empreinte ' + BnHex(BnH));
+End;
+
+Procedure RunBench;
+Var Tour, K, J, P, Ms, T0, Tot : LongInt; Lk : TLook;
+Begin
+  Log('VIVEO /BENCH : banc d''essai (graine ' + IStr(Seed0) + ')');
+  For Tour := 1 To 2 Do
+  Begin
+    Log(' tour ' + IStr(Tour));
+    Tot := 0;
+    { 1. personnages }
+    BnReset; BnH := LongInt($811C9DC5);
+    Ms := KTicks;
+    For P := 0 To MAXP - 1 Do
+      If (Per[P].Used <> 0) And (Per[P].Alive <> 0) And (Per[P].Fam >= 0) And (Per[P].Fam <= 2) Then
+      Begin
+        LookOf(P, Lk);
+        For K := 0 To 12 Do
+        Begin
+          Case K Of
+            0 : RPortrait(Lk, 84, 60);
+            1 : RPortrait(Lk, 150, 60);
+            2 : RBody(Lk, 158, 0, 60);
+            3 : RBody(Lk, 158, 1, 60);
+            4 : RSprite(Lk, PS_WALK, 1, 1, 42);
+            5 : RSprite(Lk, PS_SIT, 0, 3, 42);
+          Else RSprite(Lk, PS_STAND, 0, K - 6, 42);
+          End;
+          BnMix(RW); BnMix(RH); BnBytes(RBf, RW * RH);
+        End;
+      End;
+    Ms := KTicks - Ms; Tot := Tot + Ms;
+    BnLine('personnages', Ms);
+    { 2. simulation }
+    BnReset; BnH := LongInt($811C9DC5);
+    EnterLot(0, 0);
+    Ms := KTicks;
+    For K := 1 To 1440 * SUBMIN Do
+    Begin
+      SimStep;
+      If DlgK <> 0 Then DlgK := 0;
+      If JobOfferA >= 0 Then JobOfferA := -1;
+    End;
+    Ms := KTicks - Ms; Tot := Tot + Ms;
+    BnState;
+    BnLine('simulation (1 jour)', Ms);
+    { 3. partie : les tops de la demonstration }
+    BnReset; BnH := LongInt($811C9DC5);
+    AutoMode := 1;
+    PlayLot(0);
+    Ms := KTicks;
+    For K := 1 To 600 Do
+    Begin
+      Inc(Frames); Inc(Blink);
+      For J := 1 To 10 Do SimStep;
+      If (JobOfferA >= 0) And (Act[JobOfferA].P >= 0) Then
+      Begin
+        P := Act[JobOfferA].P;
+        JobOfferA := -1;
+        If Per[P].Stage = AG_ADO Then GivePtJob(P)
+        Else If Per[P].Career >= NCAR Then Begin MakeJobOffers(P); AcceptJob(0); End;
+      End;
+      If (Act[SelA].Used <> 0) And (Act[SelA].Away = 0) And (Frames Mod 50 = 0) Then CenterSel;
+      For J := 0 To NNote - 1 Do If NoteT[J] > 0 Then Dec(NoteT[J]);
+      J := RJobStep(RJ_BUDGET Div 3);
+      RenderAll;
+      If (K Mod 25) = 0 Then BnBytes(Scr, ScrW * ScrH);
+    End;
+    Ms := KTicks - Ms; Tot := Tot + Ms;
+    AutoMode := 0;
+    BnState;
+    BnLine('partie (600 tops)', Ms);
+    { 4. dessin : la maison sous les quatre angles, puis le quartier }
+    BnReset; BnH := LongInt($811C9DC5);
+    PlayLot(0);
+    Ms := KTicks;
+    For K := 0 To 3 Do
+    Begin
+      CamRot := K; BgFull := True;
+      CenterOnW(LW * QT Div 2, LH * QT Div 2 + QT);
+      For J := 1 To 2 Do
+      Begin
+        Inc(Frames);
+        RenderAll;
+        BnBytes(Scr, ScrW * ScrH);
+      End;
+    End;
+    CamRot := 0; BgFull := True;
+    Mode := MD_QUARTIER; QReady := 0;
+    For J := 1 To 2 Do
+    Begin
+      Inc(Frames);
+      RenderAll;
+      BnBytes(Scr, ScrW * ScrH);
+    End;
+    Ms := KTicks - Ms; Tot := Tot + Ms;
+    BnLine('dessin (maison, 4 angles, quartier)', Ms);
+    Log('  total : ' + IStr(Tot) + ' ms');
+  End;
+  Log('VIVEO /BENCH : fin');
+End;
+
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+
+{ ==================================================================== }
 { Programme principal                                                    }
 { ==================================================================== }
 
 Var
-  Flg, M, X, Y, FrW, FrH, ScW, ScH, K, E : LongInt;
+  Flg, M, X, Y, FrW, FrH, ScW, ScH, K, E, SeedArg : LongInt;
   Rc : Array[0..3] Of LongInt;
   S : String;
 
 BEGIN
   Seed := NowMs And $7FFFFFF;
   SoundOn := 1; MusicOn := 1; TestMode := 0; AutoMode := 0; AutoDays := 0; EcranArg := 0; VieArg := 0;
+  SeedArg := 0;
   AgingOn := 1; ChP := -1; PendDlg := 0; HerP := -1; HerM := -1; HerF := -1; FadeT := 0;
   For K := 1 To ParamCount Do
   Begin
     S := ParamStr(K);
     For E := 1 To Length(S) Do S[E] := UpCase(S[E]);
-    If (Length(S) > 6) And (Copy(S, 1, 6) = '/SEED:') Then Seed := SVal(Copy(S, 7, 20));
+    If (Length(S) > 6) And (Copy(S, 1, 6) = '/SEED:') Then Begin Seed := SVal(Copy(S, 7, 20)); SeedArg := 1; End;
     If S = '/TEST' Then TestMode := 1;
     If S = '/TEST2B' Then TestMode := 2;
     If S = '/TEST3' Then TestMode := 3;
+    If S = '/BENCH' Then TestMode := 4;
     If S = '/AUTO' Then AutoMode := 1;
     If (Length(S) > 6) And (Copy(S, 1, 6) = '/AUTO:') Then Begin AutoMode := 1; AutoDays := SVal(Copy(S, 7, 20)); End;
     If S = '/NOSOUND' Then SoundOn := 0;
@@ -27853,6 +28347,7 @@ BEGIN
     If S = '/EVENEMENTS' Then ForceEv := 1;
     If (Length(S) > 7) And (Copy(S, 1, 7) = '/ECRAN:') Then EcranArg := SVal(Copy(S, 8, 20));
   End;
+  If (TestMode = 4) And (SeedArg = 0) Then Seed := 1;
   Seed0 := Seed;
   InitSin;
   InitPal;
@@ -27868,7 +28363,15 @@ BEGIN
   Begin
     SoundOn := 0;
     Bg := MemGet(MaxVW * MaxVH); BgZ := MemGet(MaxVW * MaxVH * 2); IdB := MemGet(MaxVW * MaxVH);
-    RunTests;
+    If TestMode = 4 Then
+    Begin
+      { banc d'essai : les images de l'ecran et du quartier, la police }
+      Scr := MemGet(MaxVW * MaxVH); QBg := MemGet(MaxVW * MaxVH); QZ := MemGet(MaxVW * MaxVH * 2);
+      Thumb := MemGet(NOBJ * THW * THH); ThZ := MemGet(THW * THH * 2);
+      LoadFont; MakeFont8; PalToBmi; Resize(CWant, CHWant);
+      RunBench;
+    End
+    Else RunTests;
     Halt(0);
   End;
   GmLoad;

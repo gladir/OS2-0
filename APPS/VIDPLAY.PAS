@@ -127480,14 +127480,14 @@ BEGIN
  End;
  UHab:=WinInitialize(0);
  UHmq:=WinCreateMsgQueue(UHab,0);
+ { PMWIN reconnait maintenant les procedures Pascal d'un programme de plus
+   de 4 Mo charge a son adresse physique (KrnTaskCtl 134) : MainProc,
+   DlgProc et PlProc directement (les variantes CDecl ne sont plus inscrites) }
  MK:=LongInt(@MainProc);
- If (MK<$00400000) Or (MK>=$00800000) Then MK:=LongInt(@MainProcSys);
  PmDummy:=WinRegisterClass(UHab,Z1('VIDPLAYMAIN'),MK,0,0);
  MK:=LongInt(@DlgProc);
- If (MK<$00400000) Or (MK>=$00800000) Then MK:=LongInt(@DlgProcSys);
  PmDummy:=WinRegisterClass(UHab,Z1('VIDPLAYDLG'),MK,0,0);
  MK:=LongInt(@PlProc);
- If (MK<$00400000) Or (MK>=$00800000) Then MK:=LongInt(@PlProcSys);
  PmDummy:=WinRegisterClass(UHab,Z1('VIDPLAYPL'),MK,0,0);
  MFl:=FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON Or FCF_MAXBUTTON Or FCF_SIZEBORDER Or FCF_TASKLIST;
  UClient:=0;

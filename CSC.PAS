@@ -411,12 +411,13 @@
   Kestrel de la bibliotheque (partie 13) ; avec les cibles Win32 et
   MS-DOS, il decrit la configuration (services, pipeline, routes) puis
   indique que Kestrel n'existe que pour /platform:os2. Les vues
-  .cshtml ne sont pas compilees (phase 2 : une page HTML montre le
-  modele) ; EF Core garde les donnees en memoire (rien n'est ecrit
+  .cshtml sont compilees avec le programme (section 14, phase 2) ;
+  EF Core garde les donnees en memoire (rien n'est ecrit
   dans app.db : phase 4) ; l'injection de dependances construit les
   types par __KNew (partie 13), sans reflexion ; async est synchrone ;
   les methodes generiques virtuelles ne sont pas redefinissables
-  dynamiquement ; dynamic ne vaut que pour DynamicObject.
+  dynamiquement ; dynamic ne vaut que pour DynamicObject (et foreach
+  sur un dynamic, parcouru par System.Collections.IEnumerable).
 
   13. Serveur Kestrel (phase 1) : ASP.NET Core sert vraiment HTTP
   ------------------------------------------------------------
@@ -493,9 +494,11 @@
   StatusCode ; [Required] et [StringLength] remplissent ModelState
   (messages d'ASP.NET Core) ; ILogger<T> par l'injection.
   View(), PartialView() et Razor Pages (MapRazorPages : Pages\x.cshtml,
-  Areas\<zone>\Pages\...) : une page HTML honnete dit que la vue
-  existe mais n'est pas compilee (phase 2) et montre le modele (table
-  des proprietes, liste en tableau, liens Details/Modifier/Supprimer).
+  Areas\<zone>\Pages\...) rendent les vues compilees (section 14) ;
+  un programme sans aucune vue compilee (/razor-) garde la page de
+  remplacement de la phase 1 : elle dit que la vue existe mais n'est
+  pas compilee et montre le modele (table des proprietes, liste en
+  tableau, liens Details/Modifier/Supprimer).
   Synthese (KSynth, a l'analyse, seulement quand le module A est
   employe) : chaque classe recoit __KGet (proprietes -> JSON),
   __KSet (JSON, formulaire -> proprietes), __KMake, __KNew
@@ -520,14 +523,132 @@
   par requete et le journal Debug. Un serveur de 64 Mo tient donc
   quelques dizaines de milliers de requetes : le redemarrer de temps
   en temps. GC.GetTotalMemory rend la taille employee du tas.
-  Reste a faire : phase 2 (vues Razor .cshtml compilees), phase 3
-  (WEBSRV en mandataire inverse devant Kestrel), phase 4 (HTTPS avec
+  Phase 3 (WEBSRV en mandataire inverse devant Kestrel) : faite,
+  section 15. Reste a faire : phase 4 (HTTPS avec
   TLS32, persistance d'EF Core dans app.db, authentification et
   Identity reelles, cookies d'authentification). Non pris en charge :
   valeur par defaut d'un parametre de lambda (int page = 1 : ecrire
   int? page), WebSockets, HTTP/2, SignalR, gRPC. Sous CMD.EXE, un
   programme dont le nom a plusieurs points (CRM.Web.exe) se lance par
   son chemin complet ; le repertoire courant est la racine du contenu.
+
+  14. Vues Razor (Kestrel, phase 2) : .cshtml compilees en C#
+  ------------------------------------------------------------
+  Approche : comme le vrai Razor (Razor SDK), chaque .cshtml devient une
+  classe C# compilee avec le programme (RazorToCs, a la lecture des
+  sources) ; il n'y a ni interprete de vues ni reflexion. Un programme
+  ASP.NET Core (Microsoft.AspNetCore ou WebApplication dans un source)
+  prend les .cshtml du repertoire du projet (repertoire commun des .cs,
+  sous-repertoires compris, sauf bin, obj, wwwroot, node_modules et
+  les repertoires caches). /razor- les ignore ; /pagecs ecrit le C#
+  produit a cote de la vue (Index.cshtml.g).
+  Classe produite : AspNetCoreGeneratedDocument.Views_Home_Index (ou
+  l'espace de @namespace, complete par les repertoires, comme Razor),
+  derivee de Microsoft.AspNetCore.Mvc.Razor.RazorPage<TModel>
+  (@model, sinon object ; @inherits la remplace) ; ExecuteAsync ecrit
+  le texte par WriteLiteral et les expressions par Write (encodees en
+  HTML sauf IHtmlContent : Html.Raw...). async seulement si la vue
+  emploie await. Le C# est precede de #line : une erreur designe le
+  fichier .cshtml, sa ligne et sa colonne (Index.cshtml(7,16): erreur
+  CS0103...) ; les erreurs propres a Razor sont CS9030.
+  Syntaxe : @expr, @(expr), bloc de code, @if/else if/else, @for,
+  @foreach, @while, @do, @switch, @using (directive et bloc), @try/
+  catch/finally, @lock, @model, @inject (propriete remplie par
+  l'injection), @page ["gabarit"], @section, @functions, @code,
+  @inherits, @namespace, @addTagHelper/@removeTagHelper, <text>, @:,
+  @* *@, @@, adresses de courriel, attributs conditionnels (null et
+  false les retirent, true donne nom="nom"), ~/ des href, src, action.
+  _ViewImports.cshtml de chaque repertoire (de la racine a la vue :
+  using, @inject, @model, @addTagHelper) et _ViewStart.cshtml (Layout).
+  Execution (module R, ZLIBR_LINES, seulement avec des vues, symbole
+  ZCS_RAZOR) : __KRazor cherche la vue (Views/<controleur>, Views/
+  Shared, Pages/Shared, Areas/<zone>/Views..., meme liste que
+  l'exception d'ASP.NET Core quand elle manque), la chaine des
+  _ViewStart, la mise en page (Layout, RenderBody, RenderSection et
+  RenderSectionAsync avec required, IsSectionDefined, IgnoreBody), les
+  vues partielles (<partial name model for>, Html.PartialAsync,
+  Html.RenderPartialAsync, Partial, RenderPartial), ViewData, ViewBag,
+  TempData, Model, Url, User, Context, Request.
+  Tag helpers (avec @addTagHelper) : a et form (asp-action,
+  asp-controller, asp-area, asp-page, asp-page-handler, asp-route-*,
+  asp-route, asp-fragment, asp-protocol, asp-host ; form : method post,
+  jeton antifalsification), input, label, textarea, select (asp-for,
+  asp-items, option selected), span asp-validation-for, div
+  asp-validation-summary (All, ModelOnly, None), environment
+  (include, exclude, names), link/script/img asp-append-version (?v=
+  SHA-256 base64url du fichier de wwwroot), partial. asp-for produit
+  type, id, name, value, data-val-* et maxlength comme ASP.NET Core
+  ([Required], [StringLength], [Range], [EmailAddress], [Phone],
+  [Url], [Compare], [Display(Name)], [DataType]) ; les messages
+  d'erreur de ModelState s'affichent apres un POST invalide.
+  HTML helpers : Raw, Encode, DisplayNameFor, DisplayFor,
+  DisplayTextFor, EditorFor, LabelFor, TextBoxFor, PasswordFor,
+  HiddenFor, CheckBoxFor, TextAreaFor, DropDownListFor, IdFor,
+  NameFor, ValueFor, ValidationMessageFor, ValidationMessage,
+  ValidationSummary, ActionLink, RouteLink, BeginForm,
+  AntiForgeryToken, GetEnumSelectList. Zero C# n'a pas d'arbres
+  d'expressions : Html.XxxFor(m => m.A.B) est reecrit a la traduction
+  (__Me : nom, type, proprietaire et valeur) ; la lambda doit etre un
+  simple chemin de proprietes.
+  Metadonnees : KSynth ecrit __KMd (type, nom affiche, DataType,
+  contraintes et messages) pour chaque classe du programme, et
+  __KNav (proprietes de navigation d'EF Core : Contact rempli d'apres
+  ContactId) quand le programme a des vues.
+  Razor Pages : @page (gabarit {id:int}...), route d'apres Pages/ et
+  Areas/<zone>/Pages/ (Index aussi sans son nom), PageModel cree par
+  l'injection ; __KPg (KSynth) lie [BindProperty] et [BindProperties]
+  (SupportsGet), charge et enregistre [TempData], appelle OnGet,
+  OnGetAsync, OnPost, OnPostAsync, OnPost<Nom> (asp-page-handler,
+  ?handler=), avec leurs parametres ; Page(), RedirectToPage (pages
+  relatives ./ et ../, gabarit de la page cible), NotFound...
+  Antifalsification : temoin .AspNetCore.Antiforgery.ZeroCs et champ
+  __RequestVerificationToken (ou en-tete RequestVerificationToken)
+  verifies pour [ValidateAntiForgeryToken] et pour tout POST d'une
+  page Razor (400 sinon, comme ASP.NET Core). Le secret est tire au
+  demarrage du serveur par System.Random (pas un generateur
+  cryptographique) : les jetons ne survivent pas a un redemarrage.
+  TempData : temoin .AspNetCore.Mvc.CookieTempDataProvider (chaines,
+  entiers, booleens), non chiffre ; une valeur lue disparait a la fin
+  de la requete (Keep, Peek).
+  Non pris en charge : Razor components (.razor, Blazor), View
+  Components, tag helpers propres a l'application, @helper, @attribute,
+  @implements, @preservewhitespace, @rendermode (lus et ignores),
+  cache, <importmap> (vide), localisation (IViewLocalizer),
+  expressions plus riches qu'un chemin de proprietes dans Html.XxxFor,
+  [Authorize] et l'authentification reelle (phase 4).
+
+  15. Derriere un mandataire inverse (Kestrel, phase 3)
+  Le Serveur Web d'OS2-Zero (APPS/WEBSRV.PAS, lignes Mandataire= et
+  MandataireApp=) se place devant Kestrel comme IIS ou nginx. Module A :
+  app.UseForwardedHeaders() et UseForwardedHeaders(options), avec
+  services.Configure<ForwardedHeadersOptions> (ForwardedHeaders : For,
+  Host, Proto, Prefix, All ; ForwardLimit ; KnownProxies (::1 par
+  defaut) et KnownNetworks (127.0.0.0/8) : les en-tetes ne sont crus
+  que d'un mandataire connu ; noms des en-tetes ; AllowedHosts) :
+  X-Forwarded-For -> Connection.RemoteIpAddress (et RemotePort),
+  ancienne valeur dans X-Original-For ; X-Forwarded-Proto ->
+  Request.Scheme ; X-Forwarded-Host -> Request.Host ;
+  X-Forwarded-Prefix -> Request.PathBase (et X-Original-Prefix).
+  app.UsePathBase("/crm") retire le prefixe du chemin. Mode IIS
+  (comme UseIISIntegration et ANCM) : un programme lance par WEBSRV
+  recoit ASPNETCORE_PORT, ASPNETCORE_TOKEN et ASPNETCORE_APPL_PATH ;
+  il n'ecoute que http://127.0.0.1:<port>, refuse (400) une requete
+  sans le bon en-tete MS-ASPNETCORE-TOKEN, croit X-Forwarded-For,
+  -Proto, -Prefix et prend APPL_PATH pour PathBase ; il ne lit pas le
+  clavier (WEBSRV l'arrete). ASPNETCORE_FORWARDEDHEADERS_ENABLED=true :
+  For et Proto crus de tout mandataire. Les liens tiennent compte de
+  PathBase : tag helpers (asp-action, asp-page), Url.Action, Url.Page,
+  Url.Content, RedirectToAction, RedirectToPage, LocalRedirect("~/x"),
+  Html.ActionLink, href/src/action="~/..." des vues (__PB, __PBs) et
+  asp-append-version ; les temoins de TempData et de
+  l'antifalsification sont poses sous PathBase (deux applications sous
+  /crm et /mvc ne se melangent pas). System.Net.IPAddress (Parse,
+  TryParse, Loopback, IPv6Loopback, Any, IsLoopback, GetAddressBytes)
+  et IPNetwork. Request.Headers (HeaderDictionary) ignore la casse des
+  noms (l'analyse de Kestrel les ecrit Ms-Aspnetcore-Token) et rend
+  StringValues.Empty pour un en-tete absent, comme ASP.NET Core (avant
+  : KeyNotFoundException). Limites : IPv6 reduit a ::1 et ::, pas
+  d'en-tete Forwarded (RFC 7239).
   ============================================================ *)
 
 Program CSC;
@@ -981,6 +1102,7 @@ Type
     LibTarget : Boolean; { /target:library : pas de Main, fichier .DLL }
     CheckLib : Boolean;  { /checklib : compile toute la bibliotheque (entretien) }
     PageCs : Boolean;    { /pagecs : ecrit le C# produit pour chaque page (.g) }
+    NoRazor : Boolean;   { /razor- : les vues .cshtml du projet ne sont pas cherchees }
     AspNet : Boolean;    { /target:aspnet : hote CGI d'un site ASP.NET (demande 326) }
     AppRoot : String;    { /approot:<dossier> : racine du site (pages -> chemins virtuels) }
     MsgFile : String;    { /msgfile:<fichier> : messages dans un fichier (ASPNET.EXE) }
@@ -1946,7 +2068,23 @@ Begin
       End;
     End;
   End
-  Else If (D = 'region') Or (D = 'endregion') Or (D = 'line') Or (D = 'nullable') Then
+  Else If D = 'line' Then
+  Begin
+    { #line N : la ligne suivante est la ligne N (vues Razor : la ligne du
+      .cshtml) ; #line hidden / default : ignores }
+    If (Rest <> '') And (Rest[1] In ['0'..'9']) Then
+    Begin
+      K := 0;
+      C := 1;
+      While (C <= Length(Rest)) And (Rest[C] In ['0'..'9']) And (K < 10000000) Do
+      Begin
+        K := K * 10 + Ord(Rest[C]) - 48;
+        Inc(C);
+      End;
+      If K > 0 Then LxLn := K - 1;
+    End;
+  End
+  Else If (D = 'region') Or (D = 'endregion') Or (D = 'nullable') Then
   Begin
   End
   Else ErrorAt(LxLn, Cl, 1024, 'Directive de pr' + #130 + 'processeur attendue');
@@ -3392,6 +3530,7 @@ End;
       membres (types, controleurs, actions, routes) aupres du serveur. }
 Var
   KWeb : Boolean;            { module A charge : synthese pour Kestrel }
+  RzViews : LongInt;         { vues .cshtml traduites (RazorSources) }
   PFileNo, KCentral : LongInt;
   PNsPath, PTypePath : String;
   PTypeHide : LongInt;       { > 0 : dans un type generique ou prive }
@@ -5616,10 +5755,80 @@ Begin
   End;
 End;
 
+{ argument nomme Nm = true d'un attribut }
+Function KAttrNamedTrue(A : PNode; Const Nm : String) : Boolean;
+Var G, E : PNode;
+Begin
+  KAttrNamedTrue := False;
+  If A = Nil Then Exit;
+  G := A^.L;
+  While G <> Nil Do
+  Begin
+    E := G^.A;
+    If (G^.N <> 0) And (NameOf(G^.N) = Nm) And (E <> Nil) And (E^.K = NK_BOOL) Then
+    Begin
+      KAttrNamedTrue := E^.IV <> 0; Exit;
+    End;
+    If (E <> Nil) And (E^.K = NK_ASSIGN) And (E^.A <> Nil) And (E^.A^.K = NK_NAME) And
+       (NameOf(E^.A^.N) = Nm) And (E^.B <> Nil) And (E^.B^.K = NK_BOOL) Then
+    Begin
+      KAttrNamedTrue := E^.B^.IV <> 0; Exit;
+    End;
+    G := G^.Nx;
+  End;
+End;
+
+{ argument numero K d'un attribut ecrit Type.Membre (DataType.Password) : Membre }
+Function KAttrId(A : PNode; K : LongInt) : String;
+Var G : PNode;
+Begin
+  KAttrId := '';
+  If A = Nil Then Exit;
+  G := A^.L;
+  While G <> Nil Do
+  Begin
+    If (G^.N = 0) And (G^.A <> Nil) And (G^.A^.K <> NK_ASSIGN) Then
+    Begin
+      If K = 0 Then
+      Begin
+        If (G^.A^.K = NK_MEMBER) Or (G^.A^.K = NK_NAME) Then KAttrId := NameOf(G^.A^.N);
+        Exit;
+      End;
+      Dec(K);
+    End;
+    G := G^.Nx;
+  End;
+End;
+
+{ message d'ASP.NET Core : (0) nom affiche, (1) et (2) parametres, ecrits entre accolades }
+Function KFmtMsg(Const M, Df, P1, P2 : String) : String;
+Var R : String; K : LongInt;
+Begin
+  R := M;
+  K := Pos('{0}', R);
+  While K > 0 Do Begin Delete(R, K, 3); Insert(Df, R, K); K := Pos('{0}', R); End;
+  K := Pos('{1}', R);
+  While K > 0 Do Begin Delete(R, K, 3); Insert(P1, R, K); K := Pos('{1}', R); End;
+  K := Pos('{2}', R);
+  While K > 0 Do Begin Delete(R, K, 3); Insert(P2, R, K); K := Pos('{2}', R); End;
+  KFmtMsg := R;
+End;
+
+{ nom affiche d'une propriete : [Display(Name)], [DisplayName], sinon le nom }
+Function KDispName(D : PNode) : String;
+Var Df : String;
+Begin
+  Df := KAttrNamed(KAttr(D^.At, 'Display'), 'Name');
+  If Df = '' Then Df := KAttrStr(KAttr(D^.At, 'DisplayName'), 0);
+  If Df = '' Then Df := NameOf(D^.N);
+  KDispName := Df;
+End;
+
 Procedure KSynth(T : PNode; Kind : LongInt);
 Var B : TBuf; Full, Self_, Nm, Jn, S, Ctl, Verbs, Tpl, Df : String;
     D, A, P, Best, At : PNode; IsCtl, IsApi, IsAbs, Zero : Boolean;
     I, N, BestN, ActNo, SaveTP, Start : LongInt; Tl, M : PNode; Pre : Array[0..15] Of String; NPre : LongInt;
+    IsStr, IsPg, CtlAF : Boolean; Fl, Mx, Mn : LongInt; Dt, Keys, Vb, Hd : String; D2 : PNode;
 
   Procedure W(Const X : String);
   Begin
@@ -5663,6 +5872,36 @@ Var B : TBuf; Full, Self_, Nm, Jn, S, Ctl, Verbs, Tpl, Df : String;
     End;
   End;
 
+  { propriete publique Nom de la classe (navigation : Contact et ContactId) }
+  Function HasProp(Const Nom : String) : Boolean;
+  Var Q : PNode;
+  Begin
+    HasProp := True;
+    Q := T^.L;
+    While Q <> Nil Do
+    Begin
+      If (Q^.K = NK_PROP) And (Q^.D = Nil) And KIsPublic(Q^.F) And ((Q^.F And MF_STATIC) = 0) And
+         (NameOf(Q^.N) = Nom) Then Exit;
+      Q := Q^.Nx;
+    End;
+    HasProp := False;
+  End;
+
+  { type d'entite (classe) possible pour une propriete de navigation }
+  Function NavType(Const X : String) : Boolean;
+  Var J : LongInt;
+  Begin
+    NavType := False;
+    If (X = '') Or (Pos('<', X) > 0) Or (Pos('[', X) > 0) Or (Pos('(', X) > 0) Then Exit;
+    For J := 1 To Length(X) Do
+      If Not (X[J] In ['A'..'Z', 'a'..'z', '0'..'9', '_', '.', ':', '?']) Then Exit;
+    If (X[1] In ['a'..'z']) Then Exit;      { types predefinis : int, string... }
+    If (X = 'DateTime') Or (X = 'DateTime?') Or (X = 'TimeSpan') Or (X = 'Guid') Or (X = 'Guid?') Or
+       (X = 'DateOnly') Or (X = 'TimeOnly') Or (X = 'DateTimeOffset') Or (X = 'Decimal') Or
+       (X = 'String') Or (X = 'Object') Then Exit;
+    NavType := True;
+  End;
+
   Function ParamsOk(L : PNode) : Boolean;
   Var Q : PNode;
   Begin
@@ -5683,6 +5922,9 @@ Begin
   If Not (Kind In [TD_CLASS, TD_STRUCT, TD_RECORD, TD_RECSTRUCT]) Then Exit;
   Self_ := NameOf(T^.N);
   If Copy(Self_, 1, 2) = '__' Then Exit;
+  { vues Razor traduites : rien a synthetiser }
+  If PNsPath = 'AspNetCoreGeneratedDocument' Then Exit;
+  If (T^.C <> Nil) And (Pos('Microsoft.AspNetCore.Mvc.Razor.RazorPage', KTypeText(T^.C)) = 1) Then Exit;
   If (PTypePath <> '') And ((T^.F And (MF_PUBLIC Or MF_INTERNAL)) = 0) Then Exit;
   Full := 'global::';
   If PNsPath <> '' Then Full := Full + PNsPath + '.';
@@ -5813,47 +6055,105 @@ Begin
   End;
   W('}');
   R('r.T(typeof(' + Full + '),'); R(Full + '.__KGet,'); R(Full + '.__KSet,'); R(Full + '.__KMake,'); R(Full + '.__KNew);');
-  { validation du modele (ModelState) : [Required] et [StringLength] des
-    proprietes publiques, messages d'ASP.NET Core ; Display(Name) en tient
-    lieu de nom ; ErrorMessage remplace le message }
+  { validation du modele (ModelState) : [Required], [StringLength],
+    [EmailAddress], [Phone], [Url], [Range], [Compare] des proprietes
+    publiques, messages d'ASP.NET Core ; Display(Name) en tient lieu de
+    nom ; ErrorMessage remplace le message (0 : nom, 1 et 2 : parametres) }
   N := 0;
   D := T^.L;
   While D <> Nil Do
   Begin
     If (D^.K = NK_PROP) And KIsPublic(D^.F) And ((D^.F And MF_STATIC) = 0) And
-       ((KAttr(D^.At, 'Required') <> Nil) Or (KAttr(D^.At, 'StringLength') <> Nil)) Then
+       ((KAttr(D^.At, 'Required') <> Nil) Or (KAttr(D^.At, 'StringLength') <> Nil) Or (KAttr(D^.At, 'EmailAddress') <> Nil) Or
+        (KAttr(D^.At, 'Phone') <> Nil) Or (KAttr(D^.At, 'Url') <> Nil) Or (KAttr(D^.At, 'Range') <> Nil) Or
+        (KAttr(D^.At, 'Compare') <> Nil)) Then
     Begin
       S := KTypeText(D^.T);
-      If (S = 'string') Or (S = 'string?') Or ((Length(S) > 1) And (S[Length(S)] = '?')) Then
+      IsStr := (S = 'string') Or (S = 'string?');
+      If N = 0 Then W('public static void __KChk(object __o, System.Action<string, string> __e) { ' + Self_ + ' __t = (' + Self_ + ')__o;');
+      Inc(N);
+      Nm := NameOf(D^.N);
+      Df := KDispName(D);
+      A := KAttr(D^.At, 'Required');
+      If (A <> Nil) And (IsStr Or ((Length(S) > 1) And (S[Length(S)] = '?'))) Then
       Begin
-        If N = 0 Then W('public static void __KChk(object __o, System.Action<string, string> __e) { ' + Self_ + ' __t = (' + Self_ + ')__o;');
-        Inc(N);
-        Nm := NameOf(D^.N);
-        Df := KAttrNamed(KAttr(D^.At, 'Display'), 'Name');
-        If Df = '' Then Df := KAttrStr(KAttr(D^.At, 'DisplayName'), 0);
-        If Df = '' Then Df := Nm;
-        A := KAttr(D^.At, 'Required');
-        If A <> Nil Then
+        Jn := KAttrNamed(A, 'ErrorMessage');
+        If Jn = '' Then Jn := 'The {0} field is required.';
+        Jn := KFmtMsg(Jn, Df, '', '');
+        If IsStr Then W('if (string.IsNullOrWhiteSpace(__t.' + Nm + ')) __e(' + KQuote(Nm) + ', ')
+        Else W('if (__t.' + Nm + ' == null) __e(' + KQuote(Nm) + ', ');
+        W(KQuote(Jn) + ');');
+      End;
+      A := KAttr(D^.At, 'StringLength');
+      I := KAttrInt(A, 0);
+      If (A <> Nil) And (I >= 0) And IsStr Then
+      Begin
+        BestN := KAttrNamedInt(A, 'MinimumLength');
+        If BestN < 0 Then BestN := 0;
+        Jn := KAttrNamed(A, 'ErrorMessage');
+        If (Jn = '') And (BestN > 0) Then
+          Jn := 'The field {0} must be a string with a minimum length of {2} and a maximum length of {1}.'
+        Else If Jn = '' Then Jn := 'The field {0} must be a string with a maximum length of {1}.';
+        Jn := KFmtMsg(Jn, Df, IStr(I), IStr(BestN));
+        W('if (__t.' + Nm + ' != null && (__t.' + Nm + '.Length > ' + IStr(I) + ' || __t.' + Nm + '.Length < ' + IStr(BestN) + ')) __e(' +
+          KQuote(Nm) + ', '); W(KQuote(Jn) + ');');
+      End;
+      A := KAttr(D^.At, 'EmailAddress');
+      If (A <> Nil) And IsStr Then
+      Begin
+        Jn := KAttrNamed(A, 'ErrorMessage');
+        If Jn = '' Then Jn := 'The {0} field is not a valid e-mail address.';
+        Jn := KFmtMsg(Jn, Df, '', '');
+        W('if (!string.IsNullOrEmpty(__t.' + Nm + ') && !Microsoft.AspNetCore.Builder.__KVal.Email(__t.' + Nm + ')) __e(' + KQuote(Nm) + ', ');
+        W(KQuote(Jn) + ');');
+      End;
+      A := KAttr(D^.At, 'Phone');
+      If (A <> Nil) And IsStr Then
+      Begin
+        Jn := KAttrNamed(A, 'ErrorMessage');
+        If Jn = '' Then Jn := 'The {0} field is not a valid phone number.';
+        Jn := KFmtMsg(Jn, Df, '', '');
+        W('if (!string.IsNullOrEmpty(__t.' + Nm + ') && !Microsoft.AspNetCore.Builder.__KVal.Phone(__t.' + Nm + ')) __e(' + KQuote(Nm) + ', ');
+        W(KQuote(Jn) + ');');
+      End;
+      A := KAttr(D^.At, 'Url');
+      If (A <> Nil) And IsStr Then
+      Begin
+        Jn := KAttrNamed(A, 'ErrorMessage');
+        If Jn = '' Then Jn := 'The {0} field is not a valid fully-qualified http, https, or ftp URL.';
+        Jn := KFmtMsg(Jn, Df, '', '');
+        W('if (!string.IsNullOrEmpty(__t.' + Nm + ') && !Microsoft.AspNetCore.Builder.__KVal.Url(__t.' + Nm + ')) __e(' + KQuote(Nm) + ', ');
+        W(KQuote(Jn) + ');');
+      End;
+      A := KAttr(D^.At, 'Range');
+      If (A <> Nil) And (KAttrInt(A, 0) >= 0) And (KAttrInt(A, 1) >= 0) And Not IsStr Then
+      Begin
+        Jn := KAttrNamed(A, 'ErrorMessage');
+        If Jn = '' Then Jn := 'The field {0} must be between {1} and {2}.';
+        Jn := KFmtMsg(Jn, Df, IStr(KAttrInt(A, 0)), IStr(KAttrInt(A, 1)));
+        If (Length(S) > 1) And (S[Length(S)] = '?') Then
+          W('if (__t.' + Nm + ' != null && (__t.' + Nm + ' < ' + IStr(KAttrInt(A, 0)) + ' || __t.' + Nm + ' > ' + IStr(KAttrInt(A, 1)) + ')) __e(' + KQuote(Nm) + ', ')
+        Else
+          W('if (__t.' + Nm + ' < ' + IStr(KAttrInt(A, 0)) + ' || __t.' + Nm + ' > ' + IStr(KAttrInt(A, 1)) + ') __e(' + KQuote(Nm) + ', ');
+        W(KQuote(Jn) + ');');
+      End;
+      A := KAttr(D^.At, 'Compare');
+      Jn := KAttrStr(A, 0);
+      If (A <> Nil) And (Jn <> '') Then
+      Begin
+        { nom affiche de l'autre propriete }
+        Dt := Jn;
+        D2 := T^.L;
+        While D2 <> Nil Do
         Begin
-          Jn := KAttrNamed(A, 'ErrorMessage');
-          If Jn = '' Then Jn := 'The ' + Df + ' field is required.';
-          If (S = 'string') Or (S = 'string?') Then W('if (string.IsNullOrWhiteSpace(__t.' + Nm + ')) __e(' + KQuote(Nm) + ', ')
-          Else W('if (__t.' + Nm + ' == null) __e(' + KQuote(Nm) + ', ');
-          W(KQuote(Jn) + ');');
+          If (D2^.K = NK_PROP) And (NameOf(D2^.N) = Jn) Then Dt := KDispName(D2);
+          D2 := D2^.Nx;
         End;
-        A := KAttr(D^.At, 'StringLength');
-        I := KAttrInt(A, 0);
-        If (A <> Nil) And (I >= 0) And ((S = 'string') Or (S = 'string?')) Then
-        Begin
-          BestN := KAttrNamedInt(A, 'MinimumLength');
-          Jn := KAttrNamed(A, 'ErrorMessage');
-          If (Jn = '') And (BestN > 0) Then
-            Jn := 'The field ' + Df + ' must be a string with a minimum length of ' + IStr(BestN) + ' and a maximum length of ' + IStr(I) + '.'
-          Else If Jn = '' Then Jn := 'The field ' + Df + ' must be a string with a maximum length of ' + IStr(I) + '.';
-          If BestN < 0 Then BestN := 0;
-          W('if (__t.' + Nm + ' != null && (__t.' + Nm + '.Length > ' + IStr(I) + ' || __t.' + Nm + '.Length < ' + IStr(BestN) + ')) __e(' +
-            KQuote(Nm) + ', '); W(KQuote(Jn) + ');');
-        End;
+        Vb := KAttrNamed(A, 'ErrorMessage');
+        If Vb = '' Then Vb := '''{0}'' and ''{1}'' do not match.';
+        Vb := KFmtMsg(Vb, Df, Dt, '');
+        W('if (!object.Equals((object)__t.' + Nm + ', (object)__t.' + Jn + ')) __e(' + KQuote(Nm) + ', ');
+        W(KQuote(Vb) + ');');
       End;
     End;
     D := D^.Nx;
@@ -5861,7 +6161,253 @@ Begin
   If N > 0 Then
   Begin
     W('}');
-    R('r.V(typeof(' + Full + '), ' + Full + '.__KChk);');
+    R('r.V(typeof(' + Full + '),'); R(Full + '.__KChk);');
+  End;
+  { metadonnees des proprietes pour les vues Razor (asp-for, Html.XxxFor) :
+    type, nom affiche, DataType, contraintes et messages de validation
+    (attributs data-val-* des champs) }
+  N := 0;
+  D := T^.L;
+  If RzViews = 0 Then D := Nil;
+  While D <> Nil Do
+  Begin
+    If (D^.K = NK_PROP) And (D^.Op <> 2) And (D^.D = Nil) And KIsPublic(D^.F) And ((D^.F And MF_STATIC) = 0) And KAccOk(D^.A) Then
+    Begin
+      If N = 0 Then W('public static void __KMd(Microsoft.AspNetCore.Builder.__KMeta __m) {');
+      Inc(N);
+      Nm := NameOf(D^.N);
+      S := KTypeText(D^.T);
+      IsStr := (S = 'string') Or (S = 'string?');
+      Df := KDispName(D);
+      Fl := 0; Mx := -1; Mn := 0; Dt := '';
+      If KAttr(D^.At, 'Required') <> Nil Then Fl := Fl Or 1;
+      If KAttr(D^.At, 'EmailAddress') <> Nil Then Begin Fl := Fl Or 2; Dt := 'EmailAddress'; End;
+      If KAttr(D^.At, 'Phone') <> Nil Then Begin Fl := Fl Or 4; Dt := 'PhoneNumber'; End;
+      If KAttr(D^.At, 'Url') <> Nil Then Begin Fl := Fl Or 8; Dt := 'Url'; End;
+      If KAttr(D^.At, 'HiddenInput') <> Nil Then Fl := Fl Or 16;
+      A := KAttr(D^.At, 'ScaffoldColumn');
+      If (A <> Nil) And (A^.L <> Nil) And (A^.L^.A <> Nil) And (A^.L^.A^.K = NK_BOOL) And (A^.L^.A^.IV = 0) Then Fl := Fl Or 32;
+      A := KAttr(D^.At, 'DataType');
+      If KAttrId(A, 0) <> '' Then Dt := KAttrId(A, 0);
+      A := KAttr(D^.At, 'StringLength');
+      If (A <> Nil) And (KAttrInt(A, 0) >= 0) Then
+      Begin
+        Mx := KAttrInt(A, 0);
+        Mn := KAttrNamedInt(A, 'MinimumLength');
+        If Mn < 0 Then Mn := 0;
+      End;
+      W('__m.D(' + KQuote(Nm) + ', ' + KQuote(S) + ', ');
+      If Df = Nm Then W('null, ') Else W(KQuote(Df) + ', ');
+      If Dt = '' Then W('null, ') Else W(KQuote(Dt) + ', ');
+      W(IStr(Fl) + ', ' + IStr(Mx) + ', ' + IStr(Mn) + ');');
+      { messages des attributs data-val-* : les memes que la validation }
+      A := KAttr(D^.At, 'Required');
+      If A <> Nil Then
+      Begin
+        Jn := KAttrNamed(A, 'ErrorMessage');
+        If Jn = '' Then Jn := 'The {0} field is required.';
+        W('__m.M(1, '); W(KQuote(KFmtMsg(Jn, Df, '', ''))); W(');');
+      End;
+      A := KAttr(D^.At, 'StringLength');
+      If Mx >= 0 Then
+      Begin
+        Jn := KAttrNamed(A, 'ErrorMessage');
+        If (Jn = '') And (Mn > 0) Then
+          Jn := 'The field {0} must be a string with a minimum length of {2} and a maximum length of {1}.'
+        Else If Jn = '' Then Jn := 'The field {0} must be a string with a maximum length of {1}.';
+        W('__m.M(2, '); W(KQuote(KFmtMsg(Jn, Df, IStr(Mx), IStr(Mn)))); W(');');
+      End;
+      A := KAttr(D^.At, 'EmailAddress');
+      If A <> Nil Then
+      Begin
+        Jn := KAttrNamed(A, 'ErrorMessage');
+        If Jn = '' Then Jn := 'The {0} field is not a valid e-mail address.';
+        W('__m.M(3, '); W(KQuote(KFmtMsg(Jn, Df, '', ''))); W(');');
+      End;
+      A := KAttr(D^.At, 'Phone');
+      If A <> Nil Then
+      Begin
+        Jn := KAttrNamed(A, 'ErrorMessage');
+        If Jn = '' Then Jn := 'The {0} field is not a valid phone number.';
+        W('__m.M(4, '); W(KQuote(KFmtMsg(Jn, Df, '', ''))); W(');');
+      End;
+      A := KAttr(D^.At, 'Url');
+      If A <> Nil Then
+      Begin
+        Jn := KAttrNamed(A, 'ErrorMessage');
+        If Jn = '' Then Jn := 'The {0} field is not a valid fully-qualified http, https, or ftp URL.';
+        W('__m.M(5, '); W(KQuote(KFmtMsg(Jn, Df, '', ''))); W(');');
+      End;
+      A := KAttr(D^.At, 'Compare');
+      Jn := KAttrStr(A, 0);
+      If (A <> Nil) And (Jn <> '') Then
+      Begin
+        Dt := Jn;
+        D2 := T^.L;
+        While D2 <> Nil Do
+        Begin
+          If (D2^.K = NK_PROP) And (NameOf(D2^.N) = Jn) Then Dt := KDispName(D2);
+          D2 := D2^.Nx;
+        End;
+        Vb := KAttrNamed(A, 'ErrorMessage');
+        If Vb = '' Then Vb := '''{0}'' and ''{1}'' do not match.';
+        W('__m.C(' + KQuote(Jn) + ');');
+        W('__m.M(6, '); W(KQuote(KFmtMsg(Vb, Df, Dt, ''))); W(');');
+      End;
+      A := KAttr(D^.At, 'Range');
+      If (A <> Nil) And (KAttrInt(A, 0) >= 0) And (KAttrInt(A, 1) >= 0) Then
+      Begin
+        Jn := KAttrNamed(A, 'ErrorMessage');
+        If Jn = '' Then Jn := 'The field {0} must be between {1} and {2}.';
+        W('__m.R(' + IStr(KAttrInt(A, 0)) + ', ' + IStr(KAttrInt(A, 1)) + ');');
+        W('__m.M(7, '); W(KQuote(KFmtMsg(Jn, Df, IStr(KAttrInt(A, 0)), IStr(KAttrInt(A, 1))))); W(');');
+      End;
+    End;
+    D := D^.Nx;
+  End;
+  If N > 0 Then
+  Begin
+    W('}');
+    R('r.M(typeof(' + Full + '),'); R(Full + '.__KMd);');
+  End;
+  { proprietes de navigation (entites EF) : Contact rempli d'apres
+    ContactId par l'ensemble en memoire, comme un Include (avec des vues
+    seulement : le JSON des API de la phase 1 ne change pas) }
+  N := 0;
+  D := T^.L;
+  If RzViews = 0 Then D := Nil;
+  While D <> Nil Do
+  Begin
+    If (D^.K = NK_PROP) And (D^.Op <> 2) And (D^.D = Nil) And KIsPublic(D^.F) And ((D^.F And MF_STATIC) = 0) And
+       KAccOk(D^.A) And (D^.T <> Nil) Then
+    Begin
+      Nm := NameOf(D^.N);
+      S := KTypeText(D^.T);
+      If NavType(S) And HasProp(Nm + 'Id') Then
+      Begin
+        If S[Length(S)] = '?' Then S := Copy(S, 1, Length(S) - 1);
+        If N = 0 Then
+          W('public static void __KNav(object __o, System.Func<System.Type, object, object> __f) { ' + Self_ + ' __t = (' + Self_ + ')__o; object __k;');
+        Inc(N);
+        W('if ((object)__t.' + Nm + ' == null) { __k = (object)__t.' + Nm + 'Id; if (__k != null) __t.' + Nm + ' = (' + S + ')__f(typeof(' + S + '), __k); }');
+      End;
+    End;
+    D := D^.Nx;
+  End;
+  If N > 0 Then
+  Begin
+    W('}');
+    R('r.NV(typeof(' + Full + '),'); R(Full + '.__KNav);');
+  End;
+  { page Razor : modele de page (PageModel) ; __KPg lie les proprietes
+    [BindProperty] et appelle le gestionnaire OnGet, OnPostAsync,
+    OnPostNom... de la requete (cle "GET", "POST", "POST:nom") }
+  IsPg := (Kind = TD_CLASS) And Not IsAbs And (T^.C <> Nil);
+  If IsPg Then
+  Begin
+    S := KTypeText(T^.C);
+    IsPg := (Length(S) >= 9) And (Copy(S, Length(S) - 8, 9) = 'PageModel') And (S <> Self_);
+  End;
+  If IsPg Then
+  Begin
+    W('public static object __KPg(object __o, string __h, Microsoft.AspNetCore.Builder.__KB __b) { ' + Self_ + ' __t = (' + Self_ + ')__o;');
+    W('bool __get = __h == "GET" || __h.StartsWith("GET:");');
+    D := T^.L;
+    While D <> Nil Do
+    Begin
+      If (D^.K = NK_PROP) And KIsPublic(D^.F) And ((D^.F And MF_STATIC) = 0) And (D^.B <> Nil) And
+         ((KAttr(D^.At, 'BindProperty') <> Nil) Or (KAttr(T^.At, 'BindProperties') <> Nil)) And (KAttr(D^.At, 'BindNever') = Nil) Then
+      Begin
+        Nm := NameOf(D^.N);
+        A := KAttr(D^.At, 'BindProperty');
+        If A = Nil Then A := KAttr(T^.At, 'BindProperties');
+        Jn := KAttrNamed(A, 'Name');
+        If Jn = '' Then Jn := Nm;
+        If KAttrNamedTrue(A, 'SupportsGet') Then W('{') Else W('if (!__get) {');
+        S := KTypeText(D^.T);
+        If KListElem(D^.T) <> Nil Then
+          W('__t.' + Nm + ' = ' + KReadExpr('__b', Jn, D^.T) + ';')
+        Else
+        Begin
+          W('if (Microsoft.AspNetCore.Builder.__KB.Simple(typeof(' + S + '))) { if (__b.Has(' + KQuote(Jn) + ')) __t.' + Nm + ' = ' + KReadExpr('__b', Jn, D^.T) + '; }');
+          W('else __t.' + Nm + ' = ' + KReadExpr('__b', 'P:' + Jn, D^.T) + ';');
+        End;
+        W('}');
+      End;
+      If (D^.K = NK_PROP) And ((D^.F And MF_STATIC) = 0) And (D^.B <> Nil) And (KAttr(D^.At, 'TempData') <> Nil) Then
+      Begin
+        Nm := NameOf(D^.N);
+        Jn := KAttrNamed(KAttr(D^.At, 'TempData'), 'Key');
+        If Jn = '' Then Jn := Nm;
+        W('__t.' + Nm + ' = Microsoft.AspNetCore.Builder.__KConv.To<' + KTypeText(D^.T) + '>(__t.TempData[' + KQuote(Jn) + ']);');
+      End;
+      D := D^.Nx;
+    End;
+    W('object __r = null;');
+    W('switch (__h) {');
+    Keys := ';';
+    D := T^.L;
+    While D <> Nil Do
+    Begin
+      Nm := NameOf(D^.N);
+      If (D^.K = NK_METHOD) And ((D^.F And (MF_STATIC Or MF_ABSTRACT)) = 0) And (D^.D = Nil) And ParamsOk(D^.L) And
+         (Length(Nm) > 4) And (Copy(Nm, 1, 2) = 'On') Then
+      Begin
+        Vb := '';
+        S := Copy(Nm, 3, 255);
+        If Copy(S, 1, 3) = 'Get' Then Vb := 'GET'
+        Else If Copy(S, 1, 4) = 'Post' Then Vb := 'POST'
+        Else If Copy(S, 1, 3) = 'Put' Then Vb := 'PUT'
+        Else If Copy(S, 1, 6) = 'Delete' Then Vb := 'DELETE'
+        Else If Copy(S, 1, 5) = 'Patch' Then Vb := 'PATCH';
+        If Vb <> '' Then
+        Begin
+          Hd := Copy(S, Length(Vb) + 1, 255);
+          If (Length(Hd) >= 5) And (Copy(Hd, Length(Hd) - 4, 5) = 'Async') Then Hd := Copy(Hd, 1, Length(Hd) - 5);
+          If Hd <> '' Then Vb := Vb + ':' + LoStr(Hd);
+          If Pos(';' + Vb + ';', Keys) = 0 Then
+          Begin
+            If Length(Keys) < 200 Then Keys := Keys + Vb + ';';
+            W('case ' + KQuote(Vb) + ':');
+            If (D^.T <> Nil) And (D^.T^.Op = TS_PRED) And (D^.T^.IV = KW_VOID) Then W('__t.' + Nm + '(')
+            Else W('__r = (object)__t.' + Nm + '(');
+            P := D^.L;
+            While P <> Nil Do
+            Begin
+              If P <> D^.L Then W(',');
+              Df := KDefText(P^.A);
+              S := KReadExpr('__b', KParamSpec(P), P^.T);
+              If Df <> '' Then
+              Begin
+                W('(__b.Has(' + KQuote(KParamSpec(P)) + ') ?');
+                W(S);
+                W(': (' + KTypeText(P^.T) + ')(' + Df + '))');
+              End
+              Else W(S);
+              P := P^.Nx;
+            End;
+            W('); break;');
+          End;
+        End;
+      End;
+      D := D^.Nx;
+    End;
+    W('}');
+    { [TempData] : valeurs gardees pour la requete suivante }
+    D := T^.L;
+    While D <> Nil Do
+    Begin
+      If (D^.K = NK_PROP) And ((D^.F And MF_STATIC) = 0) And (D^.B <> Nil) And (KAttr(D^.At, 'TempData') <> Nil) Then
+      Begin
+        Nm := NameOf(D^.N);
+        Jn := KAttrNamed(KAttr(D^.At, 'TempData'), 'Key');
+        If Jn = '' Then Jn := Nm;
+        W('Microsoft.AspNetCore.Builder.__KServer.TempSave(__t.TempData, ' + KQuote(Jn) + ', (object)__t.' + Nm + ');');
+      End;
+      D := D^.Nx;
+    End;
+    W('return __r; }');
+    R('r.PG(typeof(' + Full + '),'); R(Full + '.__KPg);');
   End;
   { controleur : actions publiques }
   IsCtl := (Kind = TD_CLASS) And Not IsAbs And (KAttr(T^.At, 'NonController') = Nil) And
@@ -5870,6 +6416,7 @@ Begin
   If IsCtl Then
   Begin
     IsApi := KAttr(T^.At, 'ApiController') <> Nil;
+    CtlAF := KAttr(T^.At, 'ValidateAntiForgeryToken') <> Nil;
     Ctl := Self_;
     If (Length(Ctl) > 10) And (Copy(Ctl, Length(Ctl) - 9, 10) = 'Controller') Then Ctl := Copy(Ctl, 1, Length(Ctl) - 10);
     { routes de la classe : [Route("api/[controller]")] (plusieurs possibles) }
@@ -5960,6 +6507,8 @@ Begin
           At := At^.Nx;
         End;
         If N = 0 Then R('r.A(' + IStr(ActNo) + ', ' + KQuote(Nm) + ', ' + KQuote(Verbs) + ', null);');
+        { [ValidateAntiForgeryToken] : jeton du formulaire verifie }
+        If CtlAF Or (KAttr(D^.At, 'ValidateAntiForgeryToken') <> Nil) Then R('r.AF(' + IStr(ActNo) + ');');
         Inc(ActNo);
       End;
       D := D^.Nx;
@@ -15241,6 +15790,10 @@ Var CT, ET, ArrT, IdxT, Lt, Lc, Lb, EnT, CurT, Tmp : LongInt; S, SB : PScope; L 
 Begin
   CT := TypeOfX(N^.A, 0);
   If CT = TError Then Begin GenVoid(N^.A); Exit; End;
+  { dynamic (object) : parcours par System.Collections.IEnumerable,
+    comme foreach (var x in ViewBag.Liste) de C# }
+  If (CT = TObject) And (LibType('System.Collections', 'IEnumerable', 0) > 0) Then
+    CT := LibType('System.Collections', 'IEnumerable', 0);
   Lt := NewLabel; Lc := NewLabel; Lb := NewLabel;
   S := ScopeOpen(Nil);
   If (Ty^[CT]^.Kind = TY_ARRAY) Or (CT = TString) Then
@@ -25672,7 +26225,7 @@ Const
 
 { module E (demande 332) : Microsoft.Extensions.* (DI, Logging, Configuration, Hosting, Options), Entity Framework Core en memoire, System.Reflection minimal, DateTimeOffset, IQueryable }
 Const
-  ZLIBE_COUNT = 613;
+  ZLIBE_COUNT = 622;
   ZLIBE_LINES : Array[1..ZLIBE_COUNT] Of String[240] = (
     'namespace System'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.EntityFrameworkCore;'#10'using Microsoft.Extensions.DependencyInjection;'#10,
     'public interface IServiceProvider { object GetService(Type serviceType); }'#10'public struct DateTimeOffset : IComparable, IComparable<DateTimeOffset>, IEquatable<DateTimeOffset>'#10'{'#10'DateTime _dt;'#10'TimeSpan _off;'#10,
@@ -26003,13 +26556,20 @@ Const
     'ng); return optionsBuilder; }'#10'}'#10'public static class InMemoryDbContextOptionsExtensions'#10'{'#10,
     'public static DbContextOptionsBuilder UseInMemoryDatabase(this DbContextOptionsBuilder optionsBuilder, string databaseName) { optionsBuilder.__Use("Microsoft.EntityFrameworkCore.InMemory", databaseName); return optionsBuilder; }'#10'}'#10,
     'public abstract class __DbSetBase'#10'{'#10'#if ZCS_ASPNETCORE'#10'internal static Func<object, int, int> __KeyGen;'#10'internal static Func<object, object> __KeyVal;'#10'internal int __Next;'#10'#endif'#10'internal abstract Type __ElemType { get; }'#10,
-    'internal abstract bool __Contains(object entity);'#10'internal abstract void __Attach(object entity, EntityState state);'#10'internal abstract int __Commit();'#10'}'#10'// Ensemble d''entites en memoire. Les requetes LINQ sont executees par'#10,
-    '// System.Linq.Enumerable (pas d''arbres d''expressions ni de SQL).'#10'public class DbSet<TEntity> : __DbSetBase, IQueryable<TEntity> where TEntity : class'#10'{'#10'internal List<TEntity> _rows = new List<TEntity>();'#10,
-    'internal List<TEntity> _added = new List<TEntity>();'#10'internal List<TEntity> _removed = new List<TEntity>();'#10'internal Func<TEntity, object> _key;'#10'internal DbContext _ctx;'#10'public DbSet() { }'#10,
-    'internal override Type __ElemType { get { return typeof(TEntity); } }'#10'public Type ElementType { get { return typeof(TEntity); } }'#10'public virtual DbSet<TEntity> Local { get { return this; } }'#10,
-    'public IEnumerator<TEntity> GetEnumerator() { return _rows.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _rows.GetEnumerator(); }'#10,
+    'internal abstract bool __Contains(object entity);'#10'internal abstract void __Attach(object entity, EntityState state);'#10'internal abstract int __Commit();'#10'#if ZCS_ASPNETCORE'#10'// proprietes de navigation (Contact pour ContactId) : remplies par'#10,
+    '// __KNav du registre de Kestrel a la lecture de l''ensemble'#10'internal static Action<object, Func<Type, object, object>> __Nav;'#10'internal abstract object __FindObj(object key);'#10'#endif'#10'}'#10,
+    '// Ensemble d''entites en memoire. Les requetes LINQ sont executees par'#10'// System.Linq.Enumerable (pas d''arbres d''expressions ni de SQL).'#10'public class DbSet<TEntity> : __DbSetBase, IQueryable<TEntity> where TEntity : class'#10'{'#10,
+    'internal List<TEntity> _rows = new List<TEntity>();'#10'internal List<TEntity> _added = new List<TEntity>();'#10'internal List<TEntity> _removed = new List<TEntity>();'#10'internal Func<TEntity, object> _key;'#10'internal DbContext _ctx;'#10,
+    'public DbSet() { }'#10'internal override Type __ElemType { get { return typeof(TEntity); } }'#10'public Type ElementType { get { return typeof(TEntity); } }'#10'public virtual DbSet<TEntity> Local { get { return this; } }'#10'#if ZCS_ASPNETCORE'#10,
+    'internal override object __FindObj(object key) { return Find(new object[] { key }); }'#10'void __Fix()'#10'{'#10'if (__Nav == null || _ctx == null) return;'#10'foreach (TEntity e in _rows) __Nav(e, _ctx.__FindAny);'#10'}'#10,
+    'public IEnumerator<TEntity> GetEnumerator() { __Fix(); return _rows.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { __Fix(); return _rows.GetEnumerator(); }'#10'#else'#10,
+    'public IEnumerator<TEntity> GetEnumerator() { return _rows.GetEnumerator(); }'#10'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _rows.GetEnumerator(); }'#10'#endif'#10,
     'internal override bool __Contains(object entity) { TEntity e = entity as TEntity; return e != null && (_rows.Contains(e) || _added.Contains(e)); }'#10'internal override void __Attach(object entity, EntityState state)'#10'{'#10,
-    'TEntity e = (TEntity)entity;'#10'if (state == EntityState.Added) { if (!_added.Contains(e) && !_rows.Contains(e)) _added.Add(e); _removed.Remove(e); }'#10,
+    'TEntity e = (TEntity)entity;'#10'#if ZCS_ASPNETCORE'#10'// Update / Remove d''un objet detache (lie depuis un formulaire) : il'#10'// remplace la ligne qui a la meme cle, comme l''UPDATE de la base'#10,
+    'if ((state == EntityState.Modified || state == EntityState.Deleted) && !_rows.Contains(e) && !_added.Contains(e))'#10'{'#10'Func<TEntity, object> k = _key;'#10'if (k == null && _ctx != null) k = _ctx.__KeyOf<TEntity>();'#10,
+    'object kv = k != null ? k(e) : (__KeyVal != null ? __KeyVal(e) : null);'#10'if (kv != null)'#10'for (int i = 0; i < _rows.Count; i++)'#10'{'#10'object v = k != null ? k(_rows[i]) : __KeyVal(_rows[i]);'#10'if (v != null && v.Equals(kv))'#10'{'#10,
+    'if (state == EntityState.Deleted) { if (!_removed.Contains(_rows[i])) _removed.Add(_rows[i]); }'#10'else _rows[i] = e;'#10'return;'#10'}'#10'}'#10'}'#10'#endif'#10,
+    'if (state == EntityState.Added) { if (!_added.Contains(e) && !_rows.Contains(e)) _added.Add(e); _removed.Remove(e); }'#10,
     'else if (state == EntityState.Deleted) { if (_added.Contains(e)) _added.Remove(e); else if (!_removed.Contains(e)) _removed.Add(e); }'#10'else if (!_rows.Contains(e) && !_added.Contains(e)) _rows.Add(e);'#10'}'#10'internal override int __Commit()'#10'{'#10,
     'int n = _added.Count + _removed.Count;'#10'#if ZCS_ASPNETCORE'#10'// cles entieres attribuees comme une colonne IDENTITY (Kestrel)'#10'if (__KeyGen != null)'#10'foreach (TEntity e in _added)'#10'{'#10'int k = __KeyGen(e, __Next + 1);'#10'if (k > __Next) __Next = k;'#10'}'#10,
     '#endif'#10'foreach (TEntity e in _added) _rows.Add(e);'#10'foreach (TEntity e in _removed) _rows.Remove(e);'#10'_added.Clear(); _removed.Clear();'#10'return n;'#10'}'#10,
@@ -26044,13 +26604,15 @@ Const
     'public virtual ChangeTracker ChangeTracker { get { return _ct; } }'#10'public virtual Microsoft.EntityFrameworkCore.Metadata.IModel Model { get { __EnsureModel(); return _model; } }'#10,
     'protected internal virtual void OnConfiguring(DbContextOptionsBuilder optionsBuilder) { }'#10'protected internal virtual void OnModelCreating(ModelBuilder modelBuilder) { }'#10'internal void __EnsureModel()'#10'{'#10'if (_model != null) return;'#10,
     '_model = new ModelBuilder();'#10'DbContextOptionsBuilder ob = new DbContextOptionsBuilder(__Options);'#10'OnConfiguring(ob);'#10'OnModelCreating(_model);'#10'}'#10,
-    'internal Func<T, object> __KeyOf<T>() where T : class { __EnsureModel(); return _model.__KeyOf<T>(); }'#10'public virtual DbSet<TEntity> Set<TEntity>() where TEntity : class'#10'{'#10'#if ZCS_ASPNETCORE'#10'if (_sets == null) _sets = __Shared();'#10'#endif'#10,
-    'if (_sets == null) _sets = new List<__DbSetBase>();'#10'foreach (__DbSetBase s in _sets) if (s.__ElemType == typeof(TEntity)) return (DbSet<TEntity>)s;'#10'DbSet<TEntity> n = new DbSet<TEntity>(); n._ctx = this; _sets.Add(n); return n;'#10'}'#10,
-    '#if ZCS_ASPNETCORE'#10'static List<Type> _shT;'#10'static List<List<__DbSetBase>> _shS;'#10'List<__DbSetBase> __Shared()'#10'{'#10'if (_shT == null) { _shT = new List<Type>(); _shS = new List<List<__DbSetBase>>(); }'#10'Type t = GetType();'#10,
-    'for (int i = 0; i < _shT.Count; i++) if (_shT[i] == t) return _shS[i];'#10'List<__DbSetBase> l = new List<__DbSetBase>();'#10'_shT.Add(t); _shS.Add(l);'#10'return l;'#10'}'#10'#endif'#10'__DbSetBase SetFor(object entity)'#10'{'#10'if (_sets == null) return null;'#10,
-    'foreach (__DbSetBase s in _sets) if (s.__ElemType == entity.GetType()) return s;'#10'foreach (__DbSetBase s in _sets) if (s.__ElemType.IsAssignableFrom(entity.GetType())) return s;'#10'return null;'#10'}'#10'void Track(object entity, EntityState st)'#10'{'#10,
-    'if (entity == null) throw new ArgumentNullException("entity");'#10'__DbSetBase s = SetFor(entity);'#10'if (s == null) throw new InvalidOperationException("Le type d''entit\u00e9 ''" + entity.GetType().Name + "'' n''a pas de DbSet dans ce contexte.");'#10,
-    's.__Attach(entity, st);'#10'}'#10'public virtual EntityEntry<TEntity> Add<TEntity>(TEntity entity) where TEntity : class { Track(entity, EntityState.Added); return new EntityEntry<TEntity>(entity, EntityState.Added); }'#10,
+    'internal Func<T, object> __KeyOf<T>() where T : class { __EnsureModel(); return _model.__KeyOf<T>(); }'#10'#if ZCS_ASPNETCORE'#10'// entite d''un type par sa cle (proprietes de navigation)'#10'internal object __FindAny(Type t, object key)'#10'{'#10,
+    'if (_sets == null || key == null) return null;'#10'foreach (__DbSetBase s in _sets) if (s.__ElemType == t) return s.__FindObj(key);'#10'return null;'#10'}'#10'#endif'#10'public virtual DbSet<TEntity> Set<TEntity>() where TEntity : class'#10'{'#10'#if ZCS_ASPNETCORE'#10,
+    'if (_sets == null) _sets = __Shared();'#10'#endif'#10'if (_sets == null) _sets = new List<__DbSetBase>();'#10'foreach (__DbSetBase s in _sets) if (s.__ElemType == typeof(TEntity)) return (DbSet<TEntity>)s;'#10,
+    'DbSet<TEntity> n = new DbSet<TEntity>(); n._ctx = this; _sets.Add(n); return n;'#10'}'#10'#if ZCS_ASPNETCORE'#10'static List<Type> _shT;'#10'static List<List<__DbSetBase>> _shS;'#10'List<__DbSetBase> __Shared()'#10'{'#10,
+    'if (_shT == null) { _shT = new List<Type>(); _shS = new List<List<__DbSetBase>>(); }'#10'Type t = GetType();'#10'for (int i = 0; i < _shT.Count; i++) if (_shT[i] == t) return _shS[i];'#10'List<__DbSetBase> l = new List<__DbSetBase>();'#10,
+    '_shT.Add(t); _shS.Add(l);'#10'return l;'#10'}'#10'#endif'#10'__DbSetBase SetFor(object entity)'#10'{'#10'if (_sets == null) return null;'#10'foreach (__DbSetBase s in _sets) if (s.__ElemType == entity.GetType()) return s;'#10,
+    'foreach (__DbSetBase s in _sets) if (s.__ElemType.IsAssignableFrom(entity.GetType())) return s;'#10'return null;'#10'}'#10'void Track(object entity, EntityState st)'#10'{'#10'if (entity == null) throw new ArgumentNullException("entity");'#10,
+    '__DbSetBase s = SetFor(entity);'#10'if (s == null) throw new InvalidOperationException("Le type d''entit\u00e9 ''" + entity.GetType().Name + "'' n''a pas de DbSet dans ce contexte.");'#10's.__Attach(entity, st);'#10'}'#10,
+    'public virtual EntityEntry<TEntity> Add<TEntity>(TEntity entity) where TEntity : class { Track(entity, EntityState.Added); return new EntityEntry<TEntity>(entity, EntityState.Added); }'#10,
     'public virtual EntityEntry<TEntity> Update<TEntity>(TEntity entity) where TEntity : class { Track(entity, EntityState.Modified); return new EntityEntry<TEntity>(entity, EntityState.Modified); }'#10,
     'public virtual EntityEntry<TEntity> Remove<TEntity>(TEntity entity) where TEntity : class { Track(entity, EntityState.Deleted); return new EntityEntry<TEntity>(entity, EntityState.Deleted); }'#10,
     'public virtual EntityEntry<TEntity> Attach<TEntity>(TEntity entity) where TEntity : class { Track(entity, EntityState.Unchanged); return new EntityEntry<TEntity>(entity, EntityState.Unchanged); }'#10,
@@ -26290,7 +26852,7 @@ Const
 
 { module A (demande 332) : ASP.NET Core (Builder, Http, Routing, Mvc, Razor Pages, Identity, Authentication, Authorization, WebUtilities), System.Text.Encodings.Web, System.Security.Claims, System.Dynamic }
 Const
-  ZLIBA_COUNT = 1426;
+  ZLIBA_COUNT = 1595;
   ZLIBA_LINES : Array[1..ZLIBA_COUNT] Of String[240] = (
     'namespace System'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10'public static class Activator'#10'{'#10,
     'public static T CreateInstance<T>() where T : new() { return new T(); }'#10,
@@ -26350,29 +26912,37 @@ Const
     'public QueryString(string value) { _v = value; }'#10'public string Value { get { return _v; } }'#10'public bool HasValue { get { return !string.IsNullOrEmpty(_v); } }'#10'public override string ToString() { return _v == null ? "" : _v; }'#10'}'#10,
     'public struct HostString'#10'{'#10'string _v;'#10'public HostString(string value) { _v = value; }'#10'public string Value { get { return _v; } }'#10'public bool HasValue { get { return !string.IsNullOrEmpty(_v); } }'#10,
     'public string Host { get { int i = _v == null ? -1 : _v.IndexOf('':''); return i < 0 ? _v : _v.Substring(0, i); } }'#10'public override string ToString() { return _v == null ? "" : _v; }'#10'}'#10,
-    'public interface IHeaderDictionary : IDictionary<string, Microsoft.Extensions.Primitives.StringValues> { }'#10'public class HeaderDictionary : Dictionary<string, Microsoft.Extensions.Primitives.StringValues>, IHeaderDictionary { }'#10,
+    '// Kestrel, phase 3 : noms d''en-tetes sans egard a la casse, en-tete absent'#10'// -> StringValues.Empty (comme ASP.NET Core ; avant : KeyNotFoundException)'#10,
+    'public interface IHeaderDictionary : IDictionary<string, Microsoft.Extensions.Primitives.StringValues> { new Microsoft.Extensions.Primitives.StringValues this[string key] { get; set; } }'#10,
+    'internal sealed class __HdrCmp : IEqualityComparer<string>'#10'{'#10'public bool Equals(string x, string y) { return string.Equals(x, y, StringComparison.OrdinalIgnoreCase); }'#10,
+    'public int GetHashCode(string s) { return s == null ? 0 : s.ToUpperInvariant().GetHashCode(); }'#10'}'#10'public class HeaderDictionary : Dictionary<string, Microsoft.Extensions.Primitives.StringValues>, IHeaderDictionary'#10'{'#10,
+    'public HeaderDictionary() : base(new __HdrCmp()) { }'#10'public new Microsoft.Extensions.Primitives.StringValues this[string key]'#10'{'#10,
+    'get { Microsoft.Extensions.Primitives.StringValues v; return TryGetValue(key, out v) ? v : Microsoft.Extensions.Primitives.StringValues.Empty; }'#10'set { base[key] = value; }'#10'}'#10'}'#10,
     'public interface IQueryCollection : IEnumerable<KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues>>'#10'{'#10'int Count { get; }'#10'bool ContainsKey(string key);'#10'Microsoft.Extensions.Primitives.StringValues this[string key] { get; }'#10'}'#10,
     'public interface IFormCollection : IQueryCollection { }'#10'public class QueryCollection : IFormCollection'#10'{'#10,
     'Dictionary<string, Microsoft.Extensions.Primitives.StringValues> _d = new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>();'#10'public QueryCollection() { }'#10'public int Count { get { return _d.Count; } }'#10,
-    'public bool ContainsKey(string key) { return _d.ContainsKey(key); }'#10,
-    'public Microsoft.Extensions.Primitives.StringValues this[string key] { get { Microsoft.Extensions.Primitives.StringValues v; return _d.TryGetValue(key, out v) ? v : Microsoft.Extensions.Primitives.StringValues.Empty; } }'#10,
+    'public bool ContainsKey(string key) { Microsoft.Extensions.Primitives.StringValues v; return TryGetValue(key, out v); }'#10,
+    'public Microsoft.Extensions.Primitives.StringValues this[string key] { get { Microsoft.Extensions.Primitives.StringValues v; return TryGetValue(key, out v) ? v : Microsoft.Extensions.Primitives.StringValues.Empty; } }'#10,
     'public void Set(string key, string value) { _d[key] = new Microsoft.Extensions.Primitives.StringValues(value); }'#10'internal void Add(string key, string value)'#10'{'#10'Microsoft.Extensions.Primitives.StringValues o;'#10,
     'if (!_d.TryGetValue(key, out o)) { _d[key] = new Microsoft.Extensions.Primitives.StringValues(value); return; }'#10'string[] a = o.ToArray();'#10'string[] b = new string[a.Length + 1];'#10'for (int i = 0; i < a.Length; i++) b[i] = a[i];'#10,
-    'b[a.Length] = value;'#10'_d[key] = new Microsoft.Extensions.Primitives.StringValues(b);'#10'}'#10'public bool TryGetValue(string key, out Microsoft.Extensions.Primitives.StringValues value) { return _d.TryGetValue(key, out value); }'#10,
-    'public ICollection<string> Keys { get { return _d.Keys; } }'#10'public IEnumerator<KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues>> GetEnumerator() { return _d.GetEnumerator(); }'#10,
+    'b[a.Length] = value;'#10'_d[key] = new Microsoft.Extensions.Primitives.StringValues(b);'#10'}'#10'// cles sans egard a la casse (comme ASP.NET Core)'#10'public bool TryGetValue(string key, out Microsoft.Extensions.Primitives.StringValues value)'#10'{'#10,
+    'if (_d.TryGetValue(key, out value)) return true;'#10'foreach (KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues> kv in _d)'#10'if (string.Equals(kv.Key, key, StringComparison.OrdinalIgnoreCase)) { value = kv.Value; return true; }'#10,
+    'return false;'#10'}'#10'public ICollection<string> Keys { get { return _d.Keys; } }'#10'public IEnumerator<KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues>> GetEnumerator() { return _d.GetEnumerator(); }'#10,
     'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _d.GetEnumerator(); }'#10'}'#10'public interface IRequestCookieCollection { int Count { get; } string this[string key] { get; } bool ContainsKey(string key); }'#10,
-    'public interface IResponseCookies { void Append(string key, string value); void Append(string key, string value, CookieOptions options); void Delete(string key); }'#10,
+    'public interface IResponseCookies { void Append(string key, string value); void Append(string key, string value, CookieOptions options); void Delete(string key); void Delete(string key, CookieOptions options); }'#10,
     'internal sealed class __Cookies : IRequestCookieCollection, IResponseCookies'#10'{'#10'Dictionary<string, string> _d = new Dictionary<string, string>();'#10'public int Count { get { return _d.Count; } }'#10,
     'public string this[string key] { get { string v; return _d.TryGetValue(key, out v) ? v : null; } }'#10'public bool ContainsKey(string key) { return _d.ContainsKey(key); }'#10'public void Append(string key, string value) { _d[key] = value; }'#10,
     'public void Append(string key, string value, CookieOptions options)'#10'{'#10'_d[key] = value;'#10'if (options == null) return;'#10'if (_opt == null) _opt = new Dictionary<string, CookieOptions>();'#10'_opt[key] = options;'#10'}'#10,
-    'public void Delete(string key) { if (_d.Remove(key)) return; if (_del == null) _del = new List<string>(); _del.Add(key); }'#10'Dictionary<string, CookieOptions> _opt;'#10'List<string> _del;'#10'// lignes Set-Cookie de la reponse'#10,
+    'public void Delete(string key) { if (_d.Remove(key)) return; if (_del == null) _del = new List<string>(); _del.Add(key); }'#10'// Kestrel, phase 3 : temoin pose sous un chemin (PathBase : /crm)'#10,
+    'public void Delete(string key, CookieOptions options)'#10'{'#10'if (_d.Remove(key)) return;'#10'if (_del == null) _del = new List<string>();'#10'_del.Add(key);'#10'if (options == null || options.Path == null) return;'#10,
+    'if (_delp == null) _delp = new Dictionary<string, string>();'#10'_delp[key] = options.Path;'#10'}'#10'Dictionary<string, string> _delp;'#10'Dictionary<string, CookieOptions> _opt;'#10'List<string> _del;'#10'// lignes Set-Cookie de la reponse'#10,
     'internal void __Lines(List<string> r)'#10'{'#10'foreach (KeyValuePair<string, string> kv in _d)'#10'{'#10'CookieOptions o = null;'#10'if (_opt != null) _opt.TryGetValue(kv.Key, out o);'#10,
     'string l = kv.Key + "=" + System.Text.Encodings.Web.UrlEncoder.Default.Encode(kv.Value == null ? "" : kv.Value) + "; path=" + (o != null && o.Path != null ? o.Path : "/");'#10,
     'if (o != null && o.Expires != null) l += "; expires=" + Microsoft.AspNetCore.Builder.__KServer.HttpDate(o.Expires.Value.DateTime);'#10'if (o != null && o.MaxAge != null) l += "; max-age=" + ((long)o.MaxAge.Value.TotalSeconds).ToString();'#10,
     'if (o != null && o.Secure) l += "; secure";'#10'if (o != null && o.SameSite != SameSiteMode.Unspecified) l += "; samesite=" + o.SameSite.ToString().ToLowerInvariant();'#10'if (o != null && o.HttpOnly) l += "; httponly";'#10'r.Add(l);'#10'}'#10,
-    'if (_del != null) foreach (string k in _del) r.Add(k + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/");'#10'}'#10'}'#10'public interface ISession'#10'{'#10'bool IsAvailable { get; }'#10'string Id { get; }'#10'IEnumerable<string> Keys { get; }'#10'void Clear();'#10,
-    'void Remove(string key);'#10'void Set(string key, byte[] value);'#10'bool TryGetValue(string key, out byte[] value);'#10'}'#10'public static class SessionExtensions'#10'{'#10,
-    'public static void SetString(this ISession session, string key, string value) { session.Set(key, System.Text.Encoding.UTF8.GetBytes(value)); }'#10,
+    'if (_del != null) foreach (string k in _del) { string dp; if (_delp == null || !_delp.TryGetValue(k, out dp)) dp = "/"; r.Add(k + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=" + dp); }'#10'}'#10'}'#10'public interface ISession'#10'{'#10,
+    'bool IsAvailable { get; }'#10'string Id { get; }'#10'IEnumerable<string> Keys { get; }'#10'void Clear();'#10'void Remove(string key);'#10'void Set(string key, byte[] value);'#10'bool TryGetValue(string key, out byte[] value);'#10'}'#10,
+    'public static class SessionExtensions'#10'{'#10'public static void SetString(this ISession session, string key, string value) { session.Set(key, System.Text.Encoding.UTF8.GetBytes(value)); }'#10,
     'public static string GetString(this ISession session, string key) { byte[] b; return session.TryGetValue(key, out b) ? System.Text.Encoding.UTF8.GetString(b) : null; }'#10,
     'public static void SetInt32(this ISession session, string key, int value) { SetString(session, key, value.ToString()); }'#10,
     'public static int? GetInt32(this ISession session, string key) { string s = GetString(session, key); if (s == null) return null; return int.Parse(s); }'#10'}'#10'public class HttpRequest'#10'{'#10'internal HttpContext _ctx;'#10,
@@ -26408,9 +26978,10 @@ Const
     'public static Task WriteAsync(this HttpResponse response, string text, System.Threading.CancellationToken cancellationToken) { response._body.Append(text); return Task.CompletedTask; }'#10,
     'public static Task WriteAsync(this HttpResponse response, string text, System.Text.Encoding encoding) { response._body.Append(text); return Task.CompletedTask; }'#10,
     'public static Task SendFileAsync(this HttpResponse response, string fileName) { byte[] b = System.IO.File.ReadAllBytes(fileName); response.__Bin(b, 0, b.Length); return Task.CompletedTask; }'#10'}'#10,
-    'public class ConnectionInfo { public string Id { get; set; } public string RemoteIpAddress { get; set; } public int RemotePort { get; set; } }'#10'public class HttpContext'#10'{'#10'static int _n;'#10'public HttpContext()'#10'{'#10'_n++;'#10,
-    'Request = new HttpRequest(); Request._ctx = this;'#10'Response = new HttpResponse(); Response._ctx = this;'#10'Connection = new ConnectionInfo();'#10'}'#10'IDictionary<object, object> _items;'#10'System.Security.Claims.ClaimsPrincipal _user;'#10'string _trace;'#10,
-    'public HttpRequest Request { get; }'#10'public HttpResponse Response { get; }'#10'public IDictionary<object, object> Items { get { if (_items == null) _items = new Dictionary<object, object>(); return _items; } set { _items = value; } }'#10,
+    'public class ConnectionInfo { public string Id { get; set; } public System.Net.IPAddress RemoteIpAddress { get; set; } public int RemotePort { get; set; } public System.Net.IPAddress LocalIpAddress { get; set; } public int LocalPort { get; ',
+    'set; } }'#10'public class HttpContext'#10'{'#10'static int _n;'#10'public HttpContext()'#10'{'#10'_n++;'#10'Request = new HttpRequest(); Request._ctx = this;'#10'Response = new HttpResponse(); Response._ctx = this;'#10'Connection = new ConnectionInfo();'#10'}'#10,
+    'IDictionary<object, object> _items;'#10'internal Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary __Td;'#10'System.Security.Claims.ClaimsPrincipal _user;'#10'string _trace;'#10'public HttpRequest Request { get; }'#10,
+    'public HttpResponse Response { get; }'#10'public IDictionary<object, object> Items { get { if (_items == null) _items = new Dictionary<object, object>(); return _items; } set { _items = value; } }'#10,
     'public System.Security.Claims.ClaimsPrincipal User { get { if (_user == null) _user = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity()); return _user; } set { _user = value; } }'#10,
     'public string TraceIdentifier { get { if (_trace == null) _trace = "0HZEROCS:" + _n.ToString("X8"); return _trace; } set { _trace = value; } }'#10'public IServiceProvider RequestServices { get; set; }'#10'public ISession Session { get; set; }'#10,
     'public ConnectionInfo Connection { get; }'#10'public System.Threading.CancellationToken RequestAborted { get { return System.Threading.CancellationToken.None; } }'#10,
@@ -26522,22 +27093,37 @@ Const
     'public ICollection<string> Urls { get { return _urls; } }'#10'public IDictionary<string, object> Properties { get { return _props; } }'#10'public ICollection<__Endpoint> DataSources { get { return _ep; } }'#10,
     'public IApplicationBuilder Use(Func<RequestDelegate, RequestDelegate> middleware) { __KMw m = new __KMw(__KMw.USE, "Use(middleware)"); m.Fn = middleware; __Add(m); return this; }'#10'#if ZCS_OS2'#10,
     'public RequestDelegate Build() { __Build(); return __KServer.Pipe; }'#10'#else'#10'public RequestDelegate Build() { return ctx => Task.CompletedTask; }'#10'#endif'#10'internal void __Mw(string name) { _mw.Add(name); }'#10,
-    'internal void __Add(__KMw m) { _mw.Add(m.Name); _pipe.Add(m); }'#10,
+    'internal void __Add(__KMw m) { _mw.Add(m.Name); _pipe.Add(m); }'#10'internal IServiceCollection __Services { get { return _b.Services; } }'#10,
     'internal __Endpoint __Map(string kind, string name, string pattern, Delegate handler) { __Endpoint e = new __Endpoint(); e.Kind = kind; e.Name = name; e.Pattern = pattern; e.Handler = handler; _ep.Add(e); return e; }'#10,
     '// pipeline : du dernier element au premier ; au bout, les points de terminaison'#10'#if ZCS_OS2'#10'internal void __Build()'#10'{'#10'__KServer.App = this;'#10'__KReg.Load();'#10'if (__KServer.AttrRoutes) EndpointRouteBuilderExtensions.__AttrRoutes();'#10,
-    'RequestDelegate app = __KServer.Endpoints;'#10'for (int i = _pipe.Count - 1; i >= 0; i--)'#10'{'#10'__KMw m = _pipe[i];'#10'if (m.K == __KMw.USE) app = m.Fn(app);'#10'else if (m.K == __KMw.RUN) app = m.Term;'#10,
-    'else if (m.K != __KMw.PASS) { m.Next = app; app = m.Invoke; }'#10'}'#10'__KServer.Pipe = app;'#10'}'#10'#endif'#10'public Task StartAsync(System.Threading.CancellationToken cancellationToken) { Run(); return Task.CompletedTask; }'#10,
-    'public Task StopAsync(System.Threading.CancellationToken cancellationToken) { return Task.CompletedTask; }'#10'public Task StartAsync() { return StartAsync(System.Threading.CancellationToken.None); }'#10,
-    'public Task StopAsync() { return Task.CompletedTask; }'#10'public void Dispose() { }'#10'public ValueTask DisposeAsync() { return new ValueTask(); }'#10'public Task RunAsync() { Run(); return Task.CompletedTask; }'#10,
-    'public Task RunAsync(string url) { Run(url); return Task.CompletedTask; }'#10'public void Run(string url)'#10'{'#10'#if ZCS_OS2'#10'__KServer.Run(this, url);'#10'#else'#10'if (url != null) _urls.Add(url);'#10'Run();'#10'#endif'#10'}'#10'public void Run()'#10'{'#10'#if ZCS_OS2'#10,
-    '__KServer.Run(this, null);'#10'#else'#10'string nom = _env.ApplicationName;'#10'Console.WriteLine("info: Microsoft.Hosting.Lifetime[0]");'#10'Console.WriteLine("      Application : " + nom + " (Zero C#, ASP.NET Core int\u00e9gr\u00e9)");'#10,
-    'Console.WriteLine("info: Microsoft.Hosting.Lifetime[0]");'#10'Console.WriteLine("      Environnement : " + _env.EnvironmentName);'#10'Console.WriteLine("info: Microsoft.Hosting.Lifetime[0]");'#10,
-    'Console.WriteLine("      Racine du contenu : " + _env.ContentRootPath);'#10'Console.WriteLine("      Services inscrits : " + _b.Services.Count.ToString());'#10,
+    'RequestDelegate app = __KServer.Endpoints;'#10'// Kestrel, phase 3 : derriere le Serveur Web d''OS2-Zero (ou IIS) qui l''a'#10'// lance (ASPNETCORE_TOKEN), ou ASPNETCORE_FORWARDEDHEADERS_ENABLED=true :'#10,
+    '// en-tetes X-Forwarded-* avant tout le reste (comme UseIISIntegration)'#10'if (__KServer.IisMode() && (_pipe.Count == 0 || _pipe[0].K != __KMw.IIS))'#10'{'#10'_pipe.Insert(0, new __KMw(__KMw.IIS, "IISIntegration"));'#10'}'#10,
+    'else if (!__KServer.IisMode() && string.Equals(System.Environment.GetEnvironmentVariable("ASPNETCORE_FORWARDEDHEADERS_ENABLED"), "true", StringComparison.OrdinalIgnoreCase) && (_pipe.Count == 0 || _pipe[0].K != __KMw.FWD))'#10'{'#10,
+    'ForwardedHeadersOptions fo = new ForwardedHeadersOptions();'#10'fo.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;'#10'fo.KnownNetworks.Clear(); fo.KnownProxies.Clear();'#10,
+    '__KMw f = new __KMw(__KMw.FWD, "ForwardedHeaders(ASPNETCORE_FORWARDEDHEADERS_ENABLED)"); f.Opt = fo;'#10'_pipe.Insert(0, f);'#10'}'#10'for (int i = _pipe.Count - 1; i >= 0; i--)'#10'{'#10'__KMw m = _pipe[i];'#10'if (m.K == __KMw.USE) app = m.Fn(app);'#10,
+    'else if (m.K == __KMw.RUN) app = m.Term;'#10'else if (m.K != __KMw.PASS) { m.Next = app; app = m.Invoke; }'#10'}'#10'__KServer.Pipe = app;'#10'}'#10'#endif'#10,
+    'public Task StartAsync(System.Threading.CancellationToken cancellationToken) { Run(); return Task.CompletedTask; }'#10'public Task StopAsync(System.Threading.CancellationToken cancellationToken) { return Task.CompletedTask; }'#10,
+    'public Task StartAsync() { return StartAsync(System.Threading.CancellationToken.None); }'#10'public Task StopAsync() { return Task.CompletedTask; }'#10'public void Dispose() { }'#10'public ValueTask DisposeAsync() { return new ValueTask(); }'#10,
+    'public Task RunAsync() { Run(); return Task.CompletedTask; }'#10'public Task RunAsync(string url) { Run(url); return Task.CompletedTask; }'#10'public void Run(string url)'#10'{'#10'#if ZCS_OS2'#10'__KServer.Run(this, url);'#10'#else'#10,
+    'if (url != null) _urls.Add(url);'#10'Run();'#10'#endif'#10'}'#10'public void Run()'#10'{'#10'#if ZCS_OS2'#10'__KServer.Run(this, null);'#10'#else'#10'string nom = _env.ApplicationName;'#10'Console.WriteLine("info: Microsoft.Hosting.Lifetime[0]");'#10,
+    'Console.WriteLine("      Application : " + nom + " (Zero C#, ASP.NET Core int\u00e9gr\u00e9)");'#10'Console.WriteLine("info: Microsoft.Hosting.Lifetime[0]");'#10'Console.WriteLine("      Environnement : " + _env.EnvironmentName);'#10,
+    'Console.WriteLine("info: Microsoft.Hosting.Lifetime[0]");'#10'Console.WriteLine("      Racine du contenu : " + _env.ContentRootPath);'#10'Console.WriteLine("      Services inscrits : " + _b.Services.Count.ToString());'#10,
     'if (_mw.Count > 0) Console.WriteLine("      Pipeline : " + string.Join(" -> ", _mw.ToArray()));'#10'foreach (__Endpoint e in _ep) Console.WriteLine("      Route : " + e.ToString());'#10,
     'Console.WriteLine("warn: Microsoft.AspNetCore.Server.Kestrel[0]");'#10'Console.WriteLine("      Le serveur Kestrel de Zero C# n''existe que pour la cible OS/2");'#10,
     'Console.WriteLine("      (/platform:os2, sockets de TCPIP32.DLL) : avec cette cible (Win32 ou");'#10'Console.WriteLine("      MS-DOS), l''application est compil\u00e9e et configur\u00e9e, mais aucune");'#10,
     'Console.WriteLine("      requ\u00eate HTTP n''est servie. Recompiler avec /platform:os2.");'#10'Console.WriteLine("info: Microsoft.Hosting.Lifetime[0]");'#10'Console.WriteLine("      Arr\u00eat de l''application.");'#10'#endif'#10'}'#10'}'#10,
-    'public enum ForwardedHeaders { None = 0, XForwardedFor = 1, XForwardedHost = 2, XForwardedProto = 4, All = 7 }'#10'public class ExceptionHandlerOptions { public string ExceptionHandlingPath { get; set; } }'#10,
+    'public enum ForwardedHeaders { None = 0, XForwardedFor = 1, XForwardedHost = 2, XForwardedProto = 4, XForwardedPrefix = 8, All = 15 }'#10'// Kestrel, phase 3 : en-tetes X-Forwarded-* d''un mandataire inverse (le'#10,
+    '// Serveur Web d''OS2-Zero, IIS, nginx) ; par defaut, seule la boucle locale'#10'// (127.0.0.0/8, ::1) est crue'#10'public class ForwardedHeadersOptions'#10'{'#10'public string ForwardedForHeaderName { get; set; } = "X-Forwarded-For";'#10,
+    'public string ForwardedHostHeaderName { get; set; } = "X-Forwarded-Host";'#10'public string ForwardedProtoHeaderName { get; set; } = "X-Forwarded-Proto";'#10'public string ForwardedPrefixHeaderName { get; set; } = "X-Forwarded-Prefix";'#10,
+    'public string OriginalForHeaderName { get; set; } = "X-Original-For";'#10'public string OriginalHostHeaderName { get; set; } = "X-Original-Host";'#10'public string OriginalProtoHeaderName { get; set; } = "X-Original-Proto";'#10,
+    'public string OriginalPrefixHeaderName { get; set; } = "X-Original-Prefix";'#10'public Microsoft.AspNetCore.Builder.ForwardedHeaders ForwardedHeaders { get; set; }'#10'public int? ForwardLimit { get; set; } = 1;'#10,
+    'public IList<System.Net.IPAddress> KnownProxies { get; } = new List<System.Net.IPAddress>();'#10'public IList<IPNetwork> KnownNetworks { get; } = new List<IPNetwork>();'#10,
+    'public ForwardedHeadersOptions() { KnownProxies.Add(System.Net.IPAddress.IPv6Loopback); KnownNetworks.Add(new IPNetwork(System.Net.IPAddress.Loopback, 8)); }'#10'public IList<IPNetwork> KnownIPNetworks { get { return KnownNetworks; } }'#10,
+    'public IList<string> AllowedHosts { get; set; } = new List<string>();'#10'public bool RequireHeaderSymmetry { get; set; }'#10'}'#10'// reseau d''adresses (10.0.0.0/8) : KnownNetworks'#10'public class IPNetwork'#10'{'#10,
+    'public IPNetwork(System.Net.IPAddress prefix, int prefixLength) { Prefix = prefix; PrefixLength = prefixLength; }'#10'public System.Net.IPAddress Prefix { get; }'#10'public int PrefixLength { get; }'#10,
+    'public bool Contains(System.Net.IPAddress address) { return System.Net.IPAddress.__InNet(address, Prefix, PrefixLength); }'#10,
+    'public static IPNetwork Parse(string s) { int i = s.IndexOf(''/''); return i < 0 ? new IPNetwork(System.Net.IPAddress.Parse(s), 32) : new IPNetwork(System.Net.IPAddress.Parse(s.Substring(0, i)), int.Parse(s.Substring(i + 1))); }'#10,
+    'public override string ToString() { return Prefix.ToString() + "/" + PrefixLength.ToString(); }'#10'}'#10'public class ExceptionHandlerOptions { public string ExceptionHandlingPath { get; set; } }'#10,
     'public class StaticFileOptions { public string RequestPath { get; set; } public bool ServeUnknownFileTypes { get; set; } }'#10,
     'public class DefaultFilesOptions { public string RequestPath { get; set; } public IList<string> DefaultFileNames { get; } = new List<string>(); }'#10'public class SessionOptions { public TimeSpan IdleTimeout { get; set; } }'#10,
     '// groupe de routes : app.MapGroup("/api")'#10'public sealed class RouteGroupBuilder : Microsoft.AspNetCore.Routing.IEndpointRouteBuilder, IEndpointConventionBuilder'#10'{'#10'internal Microsoft.AspNetCore.Routing.IEndpointRouteBuilder _app;'#10,
@@ -26547,8 +27133,11 @@ Const
     'public static RouteGroupBuilder WithOpenApi(this RouteGroupBuilder builder) { return builder; }'#10'}'#10'public static class __AppBuilderExt'#10'{'#10,
     'internal static IApplicationBuilder M(IApplicationBuilder app, string name) { return M(app, new __KMw(__KMw.PASS, name)); }'#10,
     'internal static IApplicationBuilder M(IApplicationBuilder app, int kind, string name, string arg) { __KMw m = new __KMw(kind, name); m.Arg = arg; return M(app, m); }'#10,
-    'internal static IApplicationBuilder M(IApplicationBuilder app, __KMw m) { WebApplication w = app as WebApplication; if (w != null) w.__Add(m); return app; }'#10'internal static string Join(string a, string b)'#10'{'#10,
-    'string x = a == null ? "" : a.TrimEnd(''/'');'#10'string y = b == null ? "" : b;'#10'if (y.Length > 0 && !y.StartsWith("/")) y = "/" + y;'#10'string r = x + y;'#10'return r.Length == 0 ? "/" : r;'#10'}'#10,
+    'internal static IApplicationBuilder M(IApplicationBuilder app, __KMw m) { WebApplication w = app as WebApplication; if (w != null) w.__Add(m); return app; }'#10'// options de services.Configure<ForwardedHeadersOptions>(...)'#10,
+    'internal static ForwardedHeadersOptions FwdOptions(IApplicationBuilder app)'#10'{'#10'ForwardedHeadersOptions o = new ForwardedHeadersOptions();'#10'WebApplication w = app as WebApplication;'#10'if (w == null) return o;'#10,
+    'foreach (ServiceDescriptor d in w.__Services)'#10'if (d.ServiceType == typeof(Microsoft.Extensions.Options.IConfigureOptions<ForwardedHeadersOptions>))'#10'{'#10,
+    'Microsoft.Extensions.Options.IConfigureOptions<ForwardedHeadersOptions> c = d.ImplementationInstance as Microsoft.Extensions.Options.IConfigureOptions<ForwardedHeadersOptions>;'#10'if (c != null) c.Configure(o);'#10'}'#10'return o;'#10'}'#10,
+    'internal static string Join(string a, string b)'#10'{'#10'string x = a == null ? "" : a.TrimEnd(''/'');'#10'string y = b == null ? "" : b;'#10'if (y.Length > 0 && !y.StartsWith("/")) y = "/" + y;'#10'string r = x + y;'#10'return r.Length == 0 ? "/" : r;'#10'}'#10,
     'internal static __Endpoint E(Microsoft.AspNetCore.Routing.IEndpointRouteBuilder b, string kind, string name, string pattern, Delegate handler)'#10'{'#10,
     'while (b is RouteGroupBuilder) { RouteGroupBuilder g = (RouteGroupBuilder)b; pattern = Join(g._prefix, pattern); b = g._app; }'#10'WebApplication w = b as WebApplication; if (w != null) return w.__Map(kind, name, pattern, handler);'#10,
     '__Endpoint e = new __Endpoint(); e.Kind = kind; e.Name = name; e.Pattern = pattern; e.Handler = handler; return e;'#10'}'#10'// API minimale : point de terminaison servi par Kestrel'#10,
@@ -26562,7 +27151,11 @@ Const
     'h); }'#10'public static IApplicationBuilder UseExceptionHandler(this IApplicationBuilder app) { return __AppBuilderExt.M(app, __KMw.EXCHANDLER, "ExceptionHandler", null); }'#10,
     'public static IApplicationBuilder UseStatusCodePages(this IApplicationBuilder app) { return __AppBuilderExt.M(app, __KMw.STATUSPAGES, "StatusCodePages", null); }'#10,
     'public static IApplicationBuilder UseStatusCodePagesWithReExecute(this IApplicationBuilder app, string pathFormat) { return __AppBuilderExt.M(app, __KMw.REEXEC, "StatusCodePages(" + pathFormat + ")", pathFormat); }'#10,
-    'public static IApplicationBuilder UseHsts(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "Hsts"); }'#10,
+    'public static IApplicationBuilder UseHsts(this IApplicationBuilder app) { return __AppBuilderExt.M(app, "Hsts"); }'#10'// Kestrel, phase 3 : derriere un mandataire inverse'#10,
+    'public static IApplicationBuilder UseForwardedHeaders(this IApplicationBuilder app) { return UseForwardedHeaders(app, __AppBuilderExt.FwdOptions(app)); }'#10,
+    'public static IApplicationBuilder UseForwardedHeaders(this IApplicationBuilder app, ForwardedHeadersOptions options) { __KMw m = new __KMw(__KMw.FWD, "ForwardedHeaders"); m.Opt = options == null ? new ForwardedHeadersOptions() : options; re',
+    'turn __AppBuilderExt.M(app, m); }'#10,
+    'public static IApplicationBuilder UsePathBase(this IApplicationBuilder app, PathString pathBase) { string p = pathBase.ToString().TrimEnd(''/''); return __AppBuilderExt.M(app, __KMw.PATHBASE, "PathBase(" + p + ")", p); }'#10,
     'public static IApplicationBuilder UseHttpsRedirection(this IApplicationBuilder app) { return __AppBuilderExt.M(app, __KMw.HTTPS, "HttpsRedirection", null); }'#10,
     'public static IApplicationBuilder UseStaticFiles(this IApplicationBuilder app) { return __AppBuilderExt.M(app, __KMw.STATIC, "StaticFiles", null); }'#10,
     'public static IApplicationBuilder UseStaticFiles(this IApplicationBuilder app, StaticFileOptions options) { return __AppBuilderExt.M(app, __KMw.STATIC, "StaticFiles", options == null ? null : options.RequestPath); }'#10,
@@ -26669,11 +27262,14 @@ Const
     'public Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary ModelState { get; }'#10'public new object this[string key] { get { object o; return TryGetValue(key, out o) ? o : null; } set { base[key] = value; } }'#10,
     'public string Eval(string expression) { object o = this[expression]; return o == null ? "" : o.ToString(); }'#10'}'#10'public class ViewDataDictionary<TModel> : ViewDataDictionary'#10'{'#10,
     'public ViewDataDictionary(ViewDataDictionary source) : base(source) { }'#10'public new TModel Model { get { return base.Model == null ? default(TModel) : (TModel)base.Model; } set { base.Model = value; } }'#10'}'#10,
-    'public interface ITempDataDictionary : IDictionary<string, object>'#10'{'#10'void Keep();'#10'void Keep(string key);'#10'object Peek(string key);'#10'void Save();'#10'void Load();'#10'}'#10'public class TempDataDictionary : Dictionary<string, object>, ITempDataDictionary'#10,
-    '{'#10'public TempDataDictionary() { }'#10'public new object this[string key] { get { object o; return TryGetValue(key, out o) ? o : null; } set { base[key] = value; } }'#10'public void Keep() { }'#10'public void Keep(string key) { }'#10,
-    'public object Peek(string key) { return this[key]; }'#10'public void Save() { }'#10'public void Load() { }'#10'}'#10'}'#10'namespace System.Dynamic'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10,
-    'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10'// Zero C# : un membre inconnu d''un objet derive de DynamicObject est lu par'#10'// TryGetMember et ecrit par TrySetMember (ViewBag.Clients = ...)'#10,
-    'public class DynamicObject'#10'{'#10'protected DynamicObject() { }'#10'public virtual bool TryGetMember(string name, out object result) { result = null; return false; }'#10'public virtual bool TrySetMember(string name, object value) { return false; }'#10,
+    'public interface ITempDataDictionary : IDictionary<string, object>'#10'{'#10'void Keep();'#10'void Keep(string key);'#10'object Peek(string key);'#10'void Save();'#10'void Load();'#10'}'#10'// TempData : une valeur lue est retiree a la fin de la requete (sauf'#10,
+    '// Keep / Peek) ; les autres passent a la requete suivante (temoin'#10'// .AspNetCore.Mvc.CookieTempDataProvider, voir __KTemp)'#10'public class TempDataDictionary : Dictionary<string, object>, ITempDataDictionary'#10'{'#10,
+    'internal List<string> _read = new List<string>();'#10'public TempDataDictionary() { }'#10,
+    'public new object this[string key] { get { object o; if (!TryGetValue(key, out o)) return null; if (!_read.Contains(key)) _read.Add(key); return o; } set { base[key] = value; _read.Remove(key); } }'#10'public void Keep() { _read.Clear(); }'#10,
+    'public void Keep(string key) { _read.Remove(key); }'#10'public object Peek(string key) { object o; return TryGetValue(key, out o) ? o : null; }'#10'public void Save() { foreach (string k in _read) Remove(k); _read.Clear(); }'#10'public void Load() { }'#10,
+    '}'#10'}'#10'namespace System.Dynamic'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Linq;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10,
+    '// Zero C# : un membre inconnu d''un objet derive de DynamicObject est lu par'#10'// TryGetMember et ecrit par TrySetMember (ViewBag.Clients = ...)'#10'public class DynamicObject'#10'{'#10'protected DynamicObject() { }'#10,
+    'public virtual bool TryGetMember(string name, out object result) { result = null; return false; }'#10'public virtual bool TrySetMember(string name, object value) { return false; }'#10,
     'public virtual IEnumerable<string> GetDynamicMemberNames() { return new List<string>(); }'#10'public static object __DynGet(DynamicObject o, string name)'#10'{'#10'if (o == null) throw new NullReferenceException();'#10'object r;'#10,
     'if (!o.TryGetMember(name, out r)) throw new InvalidOperationException("''" + o.GetType().Name + "'' ne contient pas de membre ''" + name + "''.");'#10'return r;'#10'}'#10'public static void __DynSet(DynamicObject o, string name, object value)'#10'{'#10,
     'if (o == null) throw new NullReferenceException();'#10'if (!o.TrySetMember(name, value)) throw new InvalidOperationException("''" + o.GetType().Name + "'' ne peut pas recevoir le membre ''" + name + "''.");'#10'}'#10'}'#10,
@@ -26733,7 +27329,9 @@ Const
     'public int? StatusCode { get; set; }'#10'public string ContentType { get; set; }'#10'public override void ExecuteResult(ActionContext context)'#10'{'#10'if (StatusCode != null) context.HttpContext.Response.StatusCode = StatusCode.Value;'#10,
     'Microsoft.AspNetCore.Builder.__KServer.WriteJson(context.HttpContext, Value, ContentType);'#10'}'#10'}'#10'public class RedirectResult : ActionResult'#10'{'#10'public RedirectResult(string url) { Url = url; }'#10,
     'public RedirectResult(string url, bool permanent) { Url = url; Permanent = permanent; }'#10'public string Url { get; set; }'#10'public bool Permanent { get; set; }'#10,
-    'public override void ExecuteResult(ActionContext context) { context.HttpContext.Response.Redirect(Url, Permanent); }'#10'}'#10'public class LocalRedirectResult : RedirectResult { public LocalRedirectResult(string localUrl) : base(localUrl) { } }'#10,
+    'public override void ExecuteResult(ActionContext context) { context.HttpContext.Response.Redirect(Url, Permanent); }'#10'}'#10'public class LocalRedirectResult : RedirectResult'#10'{'#10'public LocalRedirectResult(string localUrl) : base(localUrl) { }'#10,
+    'public LocalRedirectResult(string localUrl, bool permanent) : base(localUrl, permanent) { }'#10,
+    'public override void ExecuteResult(ActionContext context) { string u = Url; if (u != null && u.StartsWith("~/")) u = context.HttpContext.Request.PathBase.ToString() + u.Substring(1); context.HttpContext.Response.Redirect(u, Permanent); }'#10'}'#10,
     'public class RedirectToActionResult : ActionResult'#10'{'#10,
     'public RedirectToActionResult(string actionName, string controllerName, object routeValues) { ActionName = actionName; ControllerName = controllerName; RouteValues = new Microsoft.AspNetCore.Routing.RouteValueDictionary(routeValues); }'#10,
     'public string ActionName { get; set; }'#10'public string ControllerName { get; set; }'#10'public Microsoft.AspNetCore.Routing.RouteValueDictionary RouteValues { get; set; }'#10'public override void ExecuteResult(ActionContext context)'#10'{'#10,
@@ -26741,15 +27339,20 @@ Const
     'public RedirectToPageResult(string pageName) { PageName = pageName; RouteValues = new Microsoft.AspNetCore.Routing.RouteValueDictionary(); }'#10,
     'public RedirectToPageResult(string pageName, object routeValues) { PageName = pageName; RouteValues = new Microsoft.AspNetCore.Routing.RouteValueDictionary(routeValues); }'#10,
     'public RedirectToPageResult(string pageName, string pageHandler, object routeValues) : this(pageName, routeValues) { PageHandler = pageHandler; }'#10'public string PageName { get; set; }'#10'public string PageHandler { get; set; }'#10,
-    'public Microsoft.AspNetCore.Routing.RouteValueDictionary RouteValues { get; set; }'#10'public override void ExecuteResult(ActionContext context) { context.HttpContext.Response.Redirect(UrlHelper.__PagePath(PageName, RouteValues)); }'#10'}'#10,
+    'public Microsoft.AspNetCore.Routing.RouteValueDictionary RouteValues { get; set; }'#10'#if ZCS_RAZOR'#10'public override void ExecuteResult(ActionContext context)'#10'{'#10,
+    'Microsoft.AspNetCore.Routing.RouteValueDictionary v = new Microsoft.AspNetCore.Routing.RouteValueDictionary(RouteValues);'#10'if (!string.IsNullOrEmpty(PageHandler)) v["handler"] = PageHandler;'#10,
+    'Microsoft.AspNetCore.Mvc.RazorPages.PageContext pc = context as Microsoft.AspNetCore.Mvc.RazorPages.PageContext;'#10'object a; string area = pc == null ? null : pc.__Area;'#10,
+    'if (v.TryGetValue("area", out a)) area = a == null ? null : a.ToString();'#10'context.HttpContext.Response.Redirect(Microsoft.AspNetCore.Builder.__KRazor.PageUrl(PageName, pc == null ? null : pc.__Page, area, v));'#10'}'#10'#else'#10,
+    'public override void ExecuteResult(ActionContext context) { context.HttpContext.Response.Redirect(context.HttpContext.Request.PathBase.ToString() + UrlHelper.__PagePath(PageName, RouteValues)); }'#10'#endif'#10'}'#10,
     'public class RedirectToRouteResult : ActionResult'#10'{'#10'public RedirectToRouteResult(string routeName, object routeValues) { RouteName = routeName; RouteValues = new Microsoft.AspNetCore.Routing.RouteValueDictionary(routeValues); }'#10,
     'public string RouteName { get; set; }'#10'public Microsoft.AspNetCore.Routing.RouteValueDictionary RouteValues { get; set; }'#10,
     'public override void ExecuteResult(ActionContext context) { new RedirectToActionResult(null, null, RouteValues).ExecuteResult(context); }'#10'}'#10'public class ViewResult : ActionResult'#10'{'#10'public ViewResult() { }'#10,
     'public string ViewName { get; set; }'#10'public object Model { get { return ViewData == null ? null : ViewData.Model; } }'#10'public Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary ViewData { get; set; }'#10,
-    'public Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionary TempData { get; set; }'#10'public int? StatusCode { get; set; }'#10'// sans moteur Razor (phase 2) : la vue .cshtml n''est pas compilee ; Kestrel'#10,
-    '// rend une page qui le dit et montre le modele'#10'public override void ExecuteResult(ActionContext context)'#10'{'#10'if (StatusCode != null) context.HttpContext.Response.StatusCode = StatusCode.Value;'#10'object c, a;'#10,
-    'string ctl = context.RouteData.Values.TryGetValue("controller", out c) && c != null ? c.ToString() : null;'#10'string act = context.RouteData.Values.TryGetValue("action", out a) && a != null ? a.ToString() : "Index";'#10,
-    'string v = ViewName == null ? act : ViewName;'#10'string path = v.StartsWith("~/") ? v.Substring(2) : (v.StartsWith("/") ? v.Substring(1) : (v.EndsWith(".cshtml") ? v : "Views/" + (ctl == null ? "Shared" : ctl) + "/" + v + ".cshtml"));'#10,
+    'public Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionary TempData { get; set; }'#10'public int? StatusCode { get; set; }'#10'// vues Razor compilees avec le programme (phase 2) ; sans aucune vue'#10,
+    '// compilee, Kestrel rend une page qui le dit et montre le modele'#10'public override void ExecuteResult(ActionContext context)'#10'{'#10'if (StatusCode != null) context.HttpContext.Response.StatusCode = StatusCode.Value;'#10'#if ZCS_RAZOR'#10,
+    'if (Microsoft.AspNetCore.Builder.__KRazor.View(context, this, this is PartialViewResult)) return;'#10'#endif'#10'object c, a;'#10'string ctl = context.RouteData.Values.TryGetValue("controller", out c) && c != null ? c.ToString() : null;'#10,
+    'string act = context.RouteData.Values.TryGetValue("action", out a) && a != null ? a.ToString() : "Index";'#10'string v = ViewName == null ? act : ViewName;'#10,
+    'string path = v.StartsWith("~/") ? v.Substring(2) : (v.StartsWith("/") ? v.Substring(1) : (v.EndsWith(".cshtml") ? v : "Views/" + (ctl == null ? "Shared" : ctl) + "/" + v + ".cshtml"));'#10,
     'Microsoft.AspNetCore.Builder.__KServer.PageFile(context.HttpContext, path, Model, ViewData, ctl);'#10'}'#10'}'#10'public class PartialViewResult : ViewResult { }'#10,
     'public class ViewComponentResult : ActionResult { public string ViewComponentName { get; set; } public object Arguments { get; set; } }'#10'public class FileContentResult : ActionResult'#10'{'#10,
     'public FileContentResult(byte[] fileContents, string contentType) { FileContents = fileContents; ContentType = contentType; }'#10'public byte[] FileContents { get; }'#10'public string ContentType { get; }'#10,
@@ -26764,16 +27367,19 @@ Const
     'Microsoft.AspNetCore.Routing.RouteValueDictionary v = new Microsoft.AspNetCore.Routing.RouteValueDictionary(actionContext.Values);'#10,
     'string c = actionContext.Controller; if (c == null) { object o; c = _ctx.RouteData.Values.TryGetValue("controller", out o) && o != null ? o.ToString() : "Home"; }'#10'string a = actionContext.Action == null ? "Index" : actionContext.Action;'#10,
     'string path = "/" + c + "/" + a;'#10'object id; if (v.TryGetValue("id", out id) && id != null) { path = path + "/" + id.ToString(); v.Remove("id"); }'#10,
-    'return Prefix(actionContext.Protocol) + path + v.ToQueryString(null) + (string.IsNullOrEmpty(actionContext.Fragment) ? "" : "#" + actionContext.Fragment);'#10'}'#10'public string Content(string contentPath)'#10'{'#10,
-    'if (string.IsNullOrEmpty(contentPath)) return contentPath;'#10'if (contentPath[0] == ''~'') return _ctx.HttpContext.Request.PathBase.ToString() + contentPath.Substring(1);'#10'return contentPath;'#10'}'#10'public bool IsLocalUrl(string url)'#10'{'#10,
-    'if (string.IsNullOrEmpty(url)) return false;'#10'if (url[0] == ''/'') return url.Length == 1 || (url[1] != ''/'' && url[1] != ''\\'');'#10'return url.Length > 1 && url[0] == ''~'' && url[1] == ''/'';'#10'}'#10,
-    'public string RouteUrl(UrlRouteContext routeContext) { return Prefix(routeContext.Protocol) + "/" + new Microsoft.AspNetCore.Routing.RouteValueDictionary(routeContext.Values).ToQueryString(null); }'#10,
-    'public string Link(string routeName, object values) { UrlRouteContext r = new UrlRouteContext(); r.RouteName = routeName; r.Values = values; r.Protocol = _ctx.HttpContext.Request.Scheme; return RouteUrl(r); }'#10,
+    'return Prefix(actionContext.Protocol) + _ctx.HttpContext.Request.PathBase.ToString() + path + v.ToQueryString(null) + (string.IsNullOrEmpty(actionContext.Fragment) ? "" : "#" + actionContext.Fragment);'#10'}'#10,
+    'public string Content(string contentPath)'#10'{'#10'if (string.IsNullOrEmpty(contentPath)) return contentPath;'#10'if (contentPath[0] == ''~'') return _ctx.HttpContext.Request.PathBase.ToString() + contentPath.Substring(1);'#10'return contentPath;'#10'}'#10,
+    'public bool IsLocalUrl(string url)'#10'{'#10'if (string.IsNullOrEmpty(url)) return false;'#10'if (url[0] == ''/'') return url.Length == 1 || (url[1] != ''/'' && url[1] != ''\\'');'#10'return url.Length > 1 && url[0] == ''~'' && url[1] == ''/'';'#10'}'#10,
+    'public string RouteUrl(UrlRouteContext routeContext) { return Prefix(routeContext.Protocol) + _ctx.HttpContext.Request.PathBase.ToString() + "/" + new Microsoft.AspNetCore.Routing.RouteValueDictionary(routeContext.Values).ToQueryString(null',
+    '); }'#10'public string Link(string routeName, object values) { UrlRouteContext r = new UrlRouteContext(); r.RouteName = routeName; r.Values = values; r.Protocol = _ctx.HttpContext.Request.Scheme; return RouteUrl(r); }'#10,
     'internal static string __PagePath(string pageName, Microsoft.AspNetCore.Routing.RouteValueDictionary v)'#10'{'#10'string p = pageName == null ? "/" : pageName;'#10'object area; string pre = "";'#10,
     'if (v.TryGetValue("area", out area) && area != null) pre = "/" + area.ToString();'#10'List<string> skip = new List<string>(); skip.Add("area");'#10'return pre + (p.StartsWith("/") ? p : "/" + p) + v.ToQueryString(skip);'#10'}'#10,
     'public string __Page(string pageName, string pageHandler, object values, string protocol)'#10'{'#10'Microsoft.AspNetCore.Routing.RouteValueDictionary v = new Microsoft.AspNetCore.Routing.RouteValueDictionary(values);'#10,
-    'if (!string.IsNullOrEmpty(pageHandler)) v["handler"] = pageHandler;'#10'return Prefix(protocol) + __PagePath(pageName, v);'#10'}'#10'}'#10'public static class UrlHelperExtensions'#10'{'#10,
-    'public static string Action(this IUrlHelper helper) { return Action(helper, null, null, null, null); }'#10'public static string Action(this IUrlHelper helper, string action) { return Action(helper, action, null, null, null); }'#10,
+    'if (!string.IsNullOrEmpty(pageHandler)) v["handler"] = pageHandler;'#10'#if ZCS_RAZOR'#10'Microsoft.AspNetCore.Mvc.RazorPages.PageContext pc = _ctx as Microsoft.AspNetCore.Mvc.RazorPages.PageContext;'#10,
+    'object a; string area = pc == null ? null : pc.__Area;'#10'if (v.TryGetValue("area", out a)) area = a == null ? null : a.ToString();'#10,
+    'return Prefix(protocol) + Microsoft.AspNetCore.Builder.__KRazor.PageUrl(pageName, pc == null ? null : pc.__Page, area, v);'#10'#else'#10'return Prefix(protocol) + _ctx.HttpContext.Request.PathBase.ToString() + __PagePath(pageName, v);'#10'#endif'#10'}'#10'}'#10,
+    'public static class UrlHelperExtensions'#10'{'#10'public static string Action(this IUrlHelper helper) { return Action(helper, null, null, null, null); }'#10,
+    'public static string Action(this IUrlHelper helper, string action) { return Action(helper, action, null, null, null); }'#10,
     'public static string Action(this IUrlHelper helper, string action, object values) { return Action(helper, action, null, values, null); }'#10,
     'public static string Action(this IUrlHelper helper, string action, string controller) { return Action(helper, action, controller, null, null); }'#10,
     'public static string Action(this IUrlHelper helper, string action, string controller, object values) { return Action(helper, action, controller, values, null); }'#10,
@@ -26830,7 +27436,7 @@ Const
     'public class ControllerContext : ActionContext { public ControllerContext() { } }'#10'public abstract class Controller : ControllerBase, IDisposable'#10'{'#10'Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary _vd;'#10,
     'Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionary _td;'#10'Microsoft.AspNetCore.Mvc.ViewFeatures.DynamicViewData _vb;'#10,
     'public Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary ViewData { get { if (_vd == null) _vd = new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ModelState); return _vd; } set { _vd = value; } }'#10,
-    'public Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionary TempData { get { if (_td == null) _td = new Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary(); return _td; } set { _td = value; } }'#10,
+    'public Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionary TempData { get { if (_td == null) _td = Microsoft.AspNetCore.Builder.__KTemp.For(HttpContext); return _td; } set { _td = value; } }'#10,
     'public Microsoft.AspNetCore.Mvc.ViewFeatures.DynamicViewData ViewBag { get { if (_vb == null) _vb = new Microsoft.AspNetCore.Mvc.ViewFeatures.DynamicViewData(ViewData); return _vb; } }'#10,
     'public virtual ViewResult View() { return View(null, null); }'#10'public virtual ViewResult View(string viewName) { return View(viewName, null); }'#10'public virtual ViewResult View(object model) { return View(null, model); }'#10,
     'public virtual ViewResult View(string viewName, object model) { ViewData.Model = model; ViewResult r = new ViewResult(); r.ViewName = viewName; r.ViewData = ViewData; r.TempData = TempData; return r; }'#10,
@@ -26881,7 +27487,7 @@ Const
     'public Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary ModelState { get { return PageContext.ModelState; } }'#10'public System.Security.Claims.ClaimsPrincipal User { get { return HttpContext.User; } }'#10,
     'public Microsoft.AspNetCore.Mvc.IUrlHelper Url { get { if (_url == null) _url = new Microsoft.AspNetCore.Mvc.UrlHelper(PageContext); return _url; } set { _url = value; } }'#10,
     'public Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary ViewData { get { if (_vd == null) _vd = new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ModelState); return _vd; } }'#10,
-    'public Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionary TempData { get { if (_td == null) _td = new Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary(); return _td; } set { _td = value; } }'#10,
+    'public Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionary TempData { get { if (_td == null) _td = Microsoft.AspNetCore.Builder.__KTemp.For(HttpContext); return _td; } set { _td = value; } }'#10,
     'public virtual PageResult Page() { PageResult r = new PageResult(); r.Model = this; return r; }'#10'public virtual Microsoft.AspNetCore.Mvc.NotFoundResult NotFound() { return new Microsoft.AspNetCore.Mvc.NotFoundResult(); }'#10,
     'public virtual Microsoft.AspNetCore.Mvc.NotFoundObjectResult NotFound(object value) { return new Microsoft.AspNetCore.Mvc.NotFoundObjectResult(value); }'#10,
     'public virtual Microsoft.AspNetCore.Mvc.BadRequestResult BadRequest() { return new Microsoft.AspNetCore.Mvc.BadRequestResult(); }'#10,
@@ -26902,8 +27508,9 @@ Const
     'public virtual Microsoft.AspNetCore.Mvc.SignOutResult SignOut(params string[] authenticationSchemes) { return new Microsoft.AspNetCore.Mvc.SignOutResult(authenticationSchemes); }'#10,
     'public virtual Microsoft.AspNetCore.Mvc.StatusCodeResult StatusCode(int statusCode) { return new Microsoft.AspNetCore.Mvc.StatusCodeResult(statusCode); }'#10,
     'public virtual Task<bool> TryUpdateModelAsync<TModel>(TModel model) where TModel : class { return Task.FromResult(ModelState.IsValid); }'#10'public virtual bool TryValidateModel(object model) { return ModelState.IsValid; }'#10'}'#10,
-    'public class PageContext : Microsoft.AspNetCore.Mvc.ActionContext { public PageContext() { } }'#10,
-    'public class PageResult : Microsoft.AspNetCore.Mvc.ActionResult { public object Model { get; set; } public string ContentType { get; set; } public int? StatusCode { get; set; } }'#10,
+    'public class PageContext : Microsoft.AspNetCore.Mvc.ActionContext { public PageContext() { } internal object __Rz; internal object __Pm; internal string __Page; internal string __Area; }'#10,
+    'public class PageResult : Microsoft.AspNetCore.Mvc.ActionResult'#10'{'#10'public object Model { get; set; }'#10'public string ContentType { get; set; }'#10'public int? StatusCode { get; set; }'#10'#if ZCS_RAZOR'#10,
+    'public override void ExecuteResult(Microsoft.AspNetCore.Mvc.ActionContext context) { Microsoft.AspNetCore.Builder.__KRazor.Page(context, this); }'#10'#endif'#10'}'#10,
     'public class RazorPagesOptions { public PageConventionCollection Conventions { get; } = new PageConventionCollection(); public string RootDirectory { get; set; } }'#10'public class PageConventionCollection : List<object> { }'#10,
     'public static class PageConventionCollectionExtensions'#10'{'#10'public static PageConventionCollection AuthorizeFolder(this PageConventionCollection conventions, string folderPath) { return conventions; }'#10,
     'public static PageConventionCollection AuthorizePage(this PageConventionCollection conventions, string pageName) { return conventions; }'#10,
@@ -27256,21 +27863,46 @@ Const
     'Microsoft.Extensions.Primitives.StringValues sv = (Microsoft.Extensions.Primitives.StringValues)v;'#10'for (int i = 0; i < sv.Count; i++) r.Add(__KConv.To<E>(sv[i]));'#10'return r;'#10'}'#10'r.Add(__KConv.To<E>(v));'#10'return r;'#10'}'#10'}'#10'}'#10,
     'namespace Microsoft.AspNetCore.Builder'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10,
     '// ---------------- Kestrel : registre ----------------'#10'// __KApp.Fill (source "(Kestrel)" ecrit par le compilateur) y inscrit les'#10'// classes du programme : lecture et ecriture des proprietes, construction,'#10'// controleurs et actions.'#10,
-    'public sealed class __KTypeInfo'#10'{'#10'internal Type T;'#10'internal Action<object, __KW> Get;'#10'internal Func<object, __KR, object> Set;'#10'internal Func<__KR, object> Make;'#10'internal Func<IServiceProvider, object> New;'#10,
-    'internal Action<object, Action<string, string>> Chk;'#10'}'#10'public sealed class __KAction'#10'{'#10'internal __KCtl C;'#10'internal int I;'#10'internal string Name;'#10'internal string Verbs;      // "GET,POST," ; "" : toutes'#10,
-    'internal string Template;   // null : route conventionnelle'#10'}'#10'public sealed class __KCtl'#10'{'#10'internal string Name;'#10'internal string Area;'#10'internal bool Api;'#10'internal List<string> Routes = new List<string>();'#10,
-    'internal Func<IServiceProvider, object> New;'#10'internal Func<object, int, __KB, object> Act;'#10'internal List<__KAction> Actions = new List<__KAction>();'#10'}'#10'public sealed class __KReg'#10'{'#10'internal static __KReg R;'#10,
-    'internal List<__KTypeInfo> Types = new List<__KTypeInfo>();'#10'internal List<__KCtl> Ctls = new List<__KCtl>();'#10'__KCtl _cur;'#10'internal static __KReg Load()'#10'{'#10'if (R == null)'#10'{'#10'R = new __KReg();'#10'__KApp.Fill(R);'#10'#if ZCS_ASPNETCORE'#10,
-    'ServiceProvider.__Activate = Activate;'#10'Microsoft.EntityFrameworkCore.__DbSetBase.__KeyGen = KeyGen;'#10'Microsoft.EntityFrameworkCore.__DbSetBase.__KeyVal = KeyVal;'#10'#endif'#10'}'#10'return R;'#10'}'#10,
+    '// TempData d''une requete, chargee du temoin et enregistree avant l''envoi'#10'// des en-tetes. Le temoin n''est pas chiffre (ASP.NET Core le protege par'#10'// la Data Protection) : chaines, entiers et booleens'#10'public static class __KTemp'#10'{'#10,
+    'internal const string Cookie = ".AspNetCore.Mvc.CookieTempDataProvider";'#10'internal static Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary For(HttpContext c)'#10'{'#10,
+    'if (c == null) return new Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary();'#10'if (c.__Td != null) return c.__Td;'#10,
+    'Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary d = new Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary();'#10'c.__Td = d;'#10'string v = c.Request.Cookies[Cookie];'#10'if (!string.IsNullOrEmpty(v))'#10,
+    'foreach (string it in v.Split(''&''))'#10'{'#10'int a = it.IndexOf(''='');'#10'if (a <= 1) continue;'#10'string k = Dec(it.Substring(1, a - 1)), s = Dec(it.Substring(a + 1));'#10'char t = it[0];'#10'int n; bool b;'#10'if (t == ''i'' && int.TryParse(s, out n)) d.Add(k, n);'#10,
+    'else if (t == ''b'' && bool.TryParse(s, out b)) d.Add(k, b);'#10'else d.Add(k, s);'#10'}'#10'return d;'#10'}'#10'// %, & et = echappes (le temoin est ensuite encode par Cookies.Append)'#10,
+    'static string Dec(string s) { return s.Replace("%3D", "=").Replace("%26", "&").Replace("%25", "%"); }'#10'static string Esc(string s) { return s.Replace("%", "%25").Replace("&", "%26").Replace("=", "%3D"); }'#10,
+    'internal static void Save(HttpContext c)'#10'{'#10'Microsoft.AspNetCore.Mvc.ViewFeatures.TempDataDictionary d = c.__Td;'#10'bool had = !string.IsNullOrEmpty(c.Request.Cookies[Cookie]);'#10'if (d == null) return;'#10'd.Save();'#10,
+    '// chemin du temoin : PathBase (comme CookieTempDataProvider), / sinon'#10'Microsoft.AspNetCore.Http.CookieOptions o = new Microsoft.AspNetCore.Http.CookieOptions();'#10,
+    'o.HttpOnly = true; o.Path = c.Request.PathBase.HasValue ? c.Request.PathBase.ToString() : "/"; o.SameSite = Microsoft.AspNetCore.Http.SameSiteMode.Lax;'#10'if (d.Count == 0) { if (had) c.Response.Cookies.Delete(Cookie, o); return; }'#10,
+    'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'foreach (KeyValuePair<string, object> kv in d)'#10'{'#10'if (kv.Value == null) continue;'#10'if (sb.Length > 0) sb.Append(''&'');'#10,
+    'sb.Append(kv.Value is int ? ''i'' : (kv.Value is bool ? ''b'' : ''s''));'#10'sb.Append(Esc(kv.Key)); sb.Append(''='');'#10'sb.Append(Esc(kv.Value.ToString()));'#10'}'#10'c.Response.Cookies.Append(Cookie, sb.ToString(), o);'#10'}'#10'}'#10'public sealed class __KTypeInfo'#10'{'#10,
+    'internal Type T;'#10'internal Action<object, __KW> Get;'#10'internal Func<object, __KR, object> Set;'#10'internal Func<__KR, object> Make;'#10'internal Func<IServiceProvider, object> New;'#10'internal Action<object, Action<string, string>> Chk;'#10'#if ZCS_RAZOR'#10,
+    'internal Action<__KMeta> Md;'#10'internal __KMeta Meta;'#10'#endif'#10'internal Func<object, string, __KB, object> Pg;'#10'internal Action<object, Func<Type, object, object>> Nav;'#10'}'#10'public sealed class __KAction'#10'{'#10'internal __KCtl C;'#10'internal int I;'#10,
+    'internal string Name;'#10'internal string Verbs;      // "GET,POST," ; "" : toutes'#10'internal string Template;   // null : route conventionnelle'#10'internal bool AF;           // [ValidateAntiForgeryToken]'#10'}'#10'public sealed class __KCtl'#10'{'#10,
+    'internal string Name;'#10'internal string Area;'#10'internal bool Api;'#10'internal List<string> Routes = new List<string>();'#10'internal Func<IServiceProvider, object> New;'#10'internal Func<object, int, __KB, object> Act;'#10,
+    'internal List<__KAction> Actions = new List<__KAction>();'#10'}'#10'public sealed class __KReg'#10'{'#10'internal static __KReg R;'#10'internal List<__KTypeInfo> Types = new List<__KTypeInfo>();'#10'internal List<__KCtl> Ctls = new List<__KCtl>();'#10'#if ZCS_RAZOR'#10,
+    'internal List<__KRz> Views = new List<__KRz>();'#10'#endif'#10'__KCtl _cur;'#10'internal static __KReg Load()'#10'{'#10'if (R == null)'#10'{'#10'R = new __KReg();'#10'__KApp.Fill(R);'#10'#if ZCS_ASPNETCORE'#10'ServiceProvider.__Activate = Activate;'#10,
+    'Microsoft.EntityFrameworkCore.__DbSetBase.__KeyGen = KeyGen;'#10'Microsoft.EntityFrameworkCore.__DbSetBase.__KeyVal = KeyVal;'#10'Microsoft.EntityFrameworkCore.__DbSetBase.__Nav = Nav;'#10'#endif'#10'}'#10'return R;'#10'}'#10,
     'public void T(Type t, Action<object, __KW> get, Func<object, __KR, object> set, Func<__KR, object> make, Func<IServiceProvider, object> nw)'#10'{'#10,
     '__KTypeInfo i = new __KTypeInfo(); i.T = t; i.Get = get; i.Set = set; i.Make = make; i.New = nw; Types.Add(i);'#10'}'#10,
     'public void C(string name, string route, string area, bool api, Func<IServiceProvider, object> nw, Func<object, int, __KB, object> act)'#10'{'#10,
     '__KCtl c = new __KCtl(); c.Name = name; c.Area = string.IsNullOrEmpty(area) ? null : area; c.Api = api; c.New = nw; c.Act = act;'#10'if (route != null) c.Routes.Add(route);'#10'Ctls.Add(c); _cur = c;'#10'}'#10,
     'public void CR(string route) { if (_cur != null) _cur.Routes.Add(route); }'#10'public void A(int i, string name, string verbs, string template)'#10'{'#10'if (_cur == null) return;'#10,
-    '__KAction a = new __KAction(); a.C = _cur; a.I = i; a.Name = name; a.Verbs = verbs == null ? "" : verbs; a.Template = template;'#10'_cur.Actions.Add(a);'#10'}'#10'// validation du modele ([Required], [StringLength]) : __KChk de la classe'#10,
-    'public void V(Type t, Action<object, Action<string, string>> chk)'#10'{'#10'for (int i = 0; i < Types.Count; i++) if (Types[i].T == t) Types[i].Chk = chk;'#10'}'#10'static Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary _vms;'#10,
-    'static void VErr(string k, string m) { _vms.AddModelError(k, m); }'#10'internal static void Validate(object o, Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary ms)'#10'{'#10'if (o == null || ms == null) return;'#10'Type b = o.GetType();'#10,
-    'while (b != null && b != typeof(object))'#10'{'#10'__KTypeInfo j = Find(b);'#10'if (j != null && j.Chk != null) { _vms = ms; j.Chk(o, VErr); _vms = null; }'#10'b = b.BaseType;'#10'}'#10'}'#10'internal static __KTypeInfo Find(Type t)'#10'{'#10'__KReg r = Load();'#10,
+    '__KAction a = new __KAction(); a.C = _cur; a.I = i; a.Name = name; a.Verbs = verbs == null ? "" : verbs; a.Template = template;'#10'_cur.Actions.Add(a);'#10'}'#10'// validation du modele ([Required], [StringLength]...) : __KChk de la classe'#10,
+    'public void V(Type t, Action<object, Action<string, string>> chk)'#10'{'#10'for (int i = 0; i < Types.Count; i++) if (Types[i].T == t) Types[i].Chk = chk;'#10'}'#10'__KTypeInfo Info(Type t)'#10'{'#10,
+    'for (int i = 0; i < Types.Count; i++) if (Types[i].T == t) return Types[i];'#10'__KTypeInfo n = new __KTypeInfo(); n.T = t; Types.Add(n); return n;'#10'}'#10'// metadonnees des proprietes (vues Razor) : __KMd de la classe'#10'#if ZCS_RAZOR'#10,
+    'public void M(Type t, Action<__KMeta> md) { Info(t).Md = md; }'#10'#endif'#10'public void NV(Type t, Action<object, Func<Type, object, object>> nv) { Info(t).Nav = nv; }'#10'// proprietes de navigation de l''entite e (et de ses classes de base)'#10,
+    'internal static void Nav(object e, Func<Type, object, object> f)'#10'{'#10'if (R == null || e == null) return;'#10'Type b = e.GetType();'#10'while (b != null && b != typeof(object))'#10'{'#10'__KTypeInfo j = Find(b);'#10'if (j != null && j.Nav != null) j.Nav(e, f);'#10,
+    'b = b.BaseType;'#10'}'#10'}'#10'// modele de page Razor : __KPg (liaison et gestionnaires OnGet, OnPost...)'#10'public void PG(Type t, Func<object, string, __KB, object> pg) { Info(t).Pg = pg; }'#10,
+    '// [ValidateAntiForgeryToken] de l''action i du controleur en cours'#10'public void AF(int i) { if (_cur != null) foreach (__KAction a in _cur.Actions) if (a.I == i) a.AF = true; }'#10'#if ZCS_RAZOR'#10,
+    '// vue Razor compilee ; page (route non nulle) : adresses de la page'#10'public void RZ(string path, Func<Microsoft.AspNetCore.Mvc.Razor.RazorPageBase> nw, string route, string tpl, Type model)'#10'{'#10,
+    '__KRz z = new __KRz(); z.Path = path; z.PathU = path.ToUpperInvariant(); z.New = nw; z.Route = route; z.Tpl = tpl; z.Model = model;'#10'if (route != null)'#10'{'#10'List<string> l = new List<string>();'#10'string b = route;'#10'string bi = null;'#10,
+    'if (b.EndsWith("/Index", StringComparison.OrdinalIgnoreCase)) bi = b.Substring(0, b.Length - 6);'#10'if (!string.IsNullOrEmpty(tpl) && (tpl.StartsWith("/") || tpl.StartsWith("~/"))) l.Add(tpl);'#10,
+    'else if (!string.IsNullOrEmpty(tpl)) { l.Add(b + "/" + tpl); if (bi != null) l.Add(bi + "/" + tpl); }'#10'else { l.Add(b); if (bi != null) l.Add(bi.Length == 0 ? "/" : bi); }'#10'foreach (string x in l) z.Routes.Add(new __KRoute(x));'#10'}'#10,
+    'Views.Add(z);'#10'}'#10'internal static __KMeta Meta(Type t)'#10'{'#10'__KTypeInfo i = Find(t);'#10'if (i == null || i.Md == null) return null;'#10'if (i.Meta == null) { i.Meta = new __KMeta(); i.Md(i.Meta); }'#10'return i.Meta;'#10'}'#10'#endif'#10,
+    'static Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary _vms;'#10'static string _vpre;'#10'static void VErr(string k, string m) { _vms.AddModelError(_vpre + k, m); }'#10,
+    'internal static void Validate(object o, Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary ms) { Validate(o, ms, ""); }'#10,
+    'internal static void Validate(object o, Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary ms, string prefix)'#10'{'#10'if (o == null || ms == null) return;'#10'Type b = o.GetType();'#10'while (b != null && b != typeof(object))'#10'{'#10,
+    '__KTypeInfo j = Find(b);'#10'if (j != null && j.Chk != null) { _vms = ms; _vpre = prefix; j.Chk(o, VErr); _vms = null; }'#10'b = b.BaseType;'#10'}'#10'}'#10'internal static __KTypeInfo Find(Type t)'#10'{'#10'__KReg r = Load();'#10,
     'for (int i = 0; i < r.Types.Count; i++) if (r.Types[i].T == t) return r.Types[i];'#10'return null;'#10'}'#10'internal static void Get(object o, __KW w)'#10'{'#10'List<__KTypeInfo> l = new List<__KTypeInfo>();'#10'Type t = o.GetType();'#10,
     'while (t != null && t != typeof(object))'#10'{'#10'__KTypeInfo i = Find(t);'#10'if (i != null) l.Add(i);'#10't = t.BaseType;'#10'}'#10'for (int k = l.Count - 1; k >= 0; k--) l[k].Get(o, w);'#10'}'#10'internal static object Make(Type t, __KR r)'#10'{'#10'__KTypeInfo i = Find(t);'#10,
     'if (i == null || i.Make == null) return null;'#10'object o = i.Make(r);'#10'if (o == null) return null;'#10'List<__KTypeInfo> l = new List<__KTypeInfo>();'#10'Type b = t;'#10'while (b != null && b != typeof(object))'#10'{'#10'__KTypeInfo j = Find(b);'#10,
@@ -27298,14 +27930,20 @@ Const
     'if (src == ''H'') { Microsoft.Extensions.Primitives.StringValues h; if (Ctx.Request.Headers.TryGetValue(name, out h)) return h; return null; }'#10,
     'if ((src == '' '' || src == ''R'') && Route != null && Route.TryGetValue(name.ToLowerInvariant(), out v)) return v;'#10,
     'if (src == '' '' || src == ''Q'') { Microsoft.Extensions.Primitives.StringValues q = Ctx.Request.Query[name]; if (q.Count > 0) return q; }'#10'if ((src == '' '' && (Mvc || Ctx.Request.HasFormContentType)) || src == ''F'')'#10'{'#10,
-    'if (Ctx.Request.HasFormContentType) { Microsoft.Extensions.Primitives.StringValues f = Ctx.Request.Form[name]; if (f.Count > 0) return f; }'#10'}'#10'return null;'#10'}'#10'// objet lu du formulaire, de la requete et de la route (actions MVC)'#10,
-    '__KJObj FormObj()'#10'{'#10'__KJObj o = new __KJObj();'#10'if (Route != null) foreach (KeyValuePair<string, string> kv in Route) o.Add(kv.Key, kv.Value);'#10,
+    'if (Ctx.Request.HasFormContentType) { Microsoft.Extensions.Primitives.StringValues f = Ctx.Request.Form[name]; if (f.Count > 0) return f; }'#10'}'#10'return null;'#10'}'#10'// objet lu du formulaire, de la requete et de la route (actions MVC) ; un'#10,
+    '// champ vide du formulaire vaut null (ConvertEmptyStringToNull)'#10'__KJObj FormObj()'#10'{'#10'__KJObj o = new __KJObj();'#10'if (Route != null) foreach (KeyValuePair<string, string> kv in Route) o.Add(kv.Key, kv.Value);'#10,
     'foreach (KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues> kv in Ctx.Request.Query) o.Add(kv.Key, kv.Value);'#10,
-    'if (Ctx.Request.HasFormContentType) foreach (KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues> kv in Ctx.Request.Form) o.Add(kv.Key, kv.Value);'#10'return o;'#10'}'#10'object Special(Type t)'#10'{'#10'if (t == typeof(HttpContext)) return Ctx;'#10,
-    'if (t == typeof(HttpRequest)) return Ctx.Request;'#10'if (t == typeof(HttpResponse)) return Ctx.Response;'#10'if (t == typeof(System.Threading.CancellationToken)) return System.Threading.CancellationToken.None;'#10,
-    'if (t == typeof(System.Security.Claims.ClaimsPrincipal)) return Ctx.User;'#10'if (t == typeof(IFormCollection)) return Ctx.Request.Form;'#10'if (t == typeof(IServiceProvider)) return Ctx.RequestServices;'#10,
-    'if (t == typeof(System.IO.Stream)) return Ctx.Request.Body;'#10'return null;'#10'}'#10'public bool Has(string spec)'#10'{'#10'char src; string name;'#10'Split(spec, out src, out name);'#10'if (src == ''B'') return HasBody();'#10'return Simple(src, name) != null;'#10'}'#10,
-    'object Value(Type t, string spec)'#10'{'#10'char src; string name;'#10'Split(spec, out src, out name);'#10'object o = Special(t);'#10'if (o != null) return o;'#10'if (src == ''L'') return ExtraN < Extra.Length ? Extra[ExtraN++] : null;'#10,
+    'if (Ctx.Request.HasFormContentType) foreach (KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues> kv in Ctx.Request.Form) o.Add(kv.Key, Empty(kv.Value));'#10'return o;'#10'}'#10,
+    'static object Empty(Microsoft.Extensions.Primitives.StringValues v) { if (v.Count == 1 && v[0].Length == 0) return null; return v; }'#10'// [BindProperty] Input : champs Input.Email, Input.Password... du formulaire'#10,
+    '__KJObj FormObj(string prefix)'#10'{'#10'__KJObj o = new __KJObj();'#10'int n = prefix.Length;'#10'foreach (KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues> kv in Ctx.Request.Query)'#10,
+    'if (kv.Key.Length > n && kv.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) o.Add(kv.Key.Substring(n), kv.Value);'#10'if (Ctx.Request.HasFormContentType)'#10,
+    'foreach (KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues> kv in Ctx.Request.Form)'#10'if (kv.Key.Length > n && kv.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) o.Add(kv.Key.Substring(n), Empty(kv.Value));'#10,
+    'return o;'#10'}'#10'public static bool Simple(Type t) { return __KConv.IsSimple(t); }'#10'object Special(Type t)'#10'{'#10'if (t == typeof(HttpContext)) return Ctx;'#10'if (t == typeof(HttpRequest)) return Ctx.Request;'#10,
+    'if (t == typeof(HttpResponse)) return Ctx.Response;'#10'if (t == typeof(System.Threading.CancellationToken)) return System.Threading.CancellationToken.None;'#10'if (t == typeof(System.Security.Claims.ClaimsPrincipal)) return Ctx.User;'#10,
+    'if (t == typeof(IFormCollection)) return Ctx.Request.Form;'#10'if (t == typeof(IServiceProvider)) return Ctx.RequestServices;'#10'if (t == typeof(System.IO.Stream)) return Ctx.Request.Body;'#10'return null;'#10'}'#10'public bool Has(string spec)'#10'{'#10,
+    'char src; string name;'#10'Split(spec, out src, out name);'#10'if (src == ''B'') return HasBody();'#10'return Simple(src, name) != null;'#10'}'#10'object Value(Type t, string spec)'#10'{'#10'char src; string name;'#10'Split(spec, out src, out name);'#10'object o = Special(t);'#10,
+    'if (o != null) return o;'#10'if (src == ''L'') return ExtraN < Extra.Length ? Extra[ExtraN++] : null;'#10'if (src == ''P'')'#10'{'#10'// propriete liee d''une page Razor : objet prefixe, valide avec le prefixe'#10'o = __KConv.ToObj(t, FormObj(name + "."));'#10,
+    'if (o == null && !__KConv.IsSimple(t)) o = __KReg.Make(t, new __KR(new __KJObj()));'#10'if (o != null && MS != null) __KReg.Validate(o, MS, name + ".");'#10'return o;'#10'}'#10,
     'if (src == ''S'' || (src == '' '' && !__KConv.IsSimple(t) && __KSvc.Registered(Ctx.RequestServices, t)))'#10'{'#10'o = Ctx.RequestServices == null ? null : Ctx.RequestServices.GetService(t);'#10,
     'if (o == null && src == ''S'') throw new InvalidOperationException("No service for type ''" + t.FullName + "'' has been registered.");'#10'return o;'#10'}'#10'try'#10'{'#10'if (src == ''B'' || (src == '' '' && !__KConv.IsSimple(t) && (!Mvc || Api) && HasBody()))'#10'{'#10,
     'o = __KConv.ToObj(t, Body());'#10'if (o == null && !Mvc && src == ''B'') throw new __KBadParam("Required parameter \"" + t.Name + " " + name + "\" was not provided from body.");'#10,
@@ -27422,7 +28060,8 @@ Const
     'public static IResult Created(string uri, object value) { __KResult r = V(201, value); r.Location = uri; return r; }'#10'public static IResult CreatedAtRoute(string routeName, object routeValues, object value) { return V(201, value); }'#10,
     'public static IResult Redirect(string url) { __KResult r = R(302); r.Location = url; return r; }'#10'public static IResult Redirect(string url, bool permanent) { __KResult r = R(permanent ? 301 : 302); r.Location = url; return r; }'#10,
     'public static IResult Redirect(string url, bool permanent, bool preserveMethod) { __KResult r = R(permanent ? (preserveMethod ? 308 : 301) : (preserveMethod ? 307 : 302)); r.Location = url; return r; }'#10,
-    'public static IResult LocalRedirect(string localUrl) { return Redirect(localUrl); }'#10'public static IResult Bytes(byte[] contents, string contentType) { __KResult r = R(200); r.Bytes = contents; r.CType = contentType; return r; }'#10,
+    'public static IResult LocalRedirect(string localUrl) { if (localUrl != null && localUrl.StartsWith("~/")) localUrl = Microsoft.AspNetCore.Builder.__KServer.PB() + localUrl.Substring(1); return Redirect(localUrl); }'#10,
+    'public static IResult Bytes(byte[] contents, string contentType) { __KResult r = R(200); r.Bytes = contents; r.CType = contentType; return r; }'#10,
     'public static IResult File(byte[] fileContents, string contentType) { return Bytes(fileContents, contentType); }'#10,
     'public static IResult File(byte[] fileContents, string contentType, string fileDownloadName) { __KResult r = R(200); r.Bytes = fileContents; r.CType = contentType; r.FileName = fileDownloadName; return r; }'#10,
     'public static IResult Problem(string detail) { return Problem(detail, null, 500, null); }'#10'public static IResult Problem(string detail, string instance, int? statusCode, string title)'#10'{'#10'int c = statusCode == null ? 500 : statusCode.Value;'#10,
@@ -27450,11 +28089,13 @@ Const
     '[DllImport("TCPIP32")] internal static extern int sock_errno();'#10'[DllImport("TCPIP32")] internal static extern int getsockname(int s, int addr, int plen);'#10'// Ctrl+C ou Ctrl+Pause recu par la session (noyau d''OS2-Zero)'#10,
     '[DllImport("DOSCALLS", CallingConvention = CallingConvention.StdCall)] internal static extern int KrnKbdCtl(int op, int v);'#10'[DllImport("KBDCALLS")] internal static extern int KbdCharIn(int info, int wait, int hkbd);'#10'#endif'#10'}'#10,
     '// connexion (reutilisee : Zero C# n''a pas de ramasse-miettes)'#10'internal sealed class __KConn'#10'{'#10'internal int S;'#10'internal byte[] In = new byte[8192];'#10'internal int Len;'#10'internal int Last;'#10'internal int Start;'#10'internal int Count;'#10,
-    'internal string Id;'#10'internal string Remote;'#10'internal int RemotePort;'#10'internal bool Busy;'#10'}'#10'// etape du pipeline (app.Use..., UseStaticFiles...)'#10'internal sealed class __KMw'#10'{'#10'internal int K;'#10'internal string Name;'#10'internal string Arg;'#10,
-    'internal Func<RequestDelegate, RequestDelegate> Fn;'#10'internal Func<HttpContext, Func<Task>, Task> Fn2;'#10'internal RequestDelegate Term;'#10'internal RequestDelegate Next;'#10'internal __KMw(int k, string name) { K = k; Name = name; }'#10,
-    'internal const int USE = 0, USE2 = 1, RUN = 2, STATIC = 3, DEFAULTS = 4, EXCHANDLER = 5, DEVPAGE = 6, STATUSPAGES = 7, HTTPS = 8, PASS = 9, REEXEC = 10, WARN = 11;'#10'internal Task Invoke(HttpContext c)'#10'{'#10'switch (K)'#10'{'#10,
-    'case USE2: return Fn2(c, () => Next(c));'#10'case STATIC: if (__KServer.TryStatic(c, Arg)) return Task.CompletedTask; return Next(c);'#10'case DEFAULTS: __KServer.DefaultFile(c, Arg); return Next(c);'#10,
-    'case HTTPS: __KServer.HttpsWarn(); return Next(c);'#10'case WARN: __KServer.WarnOnce(Name); return Next(c);'#10'case DEVPAGE:'#10'try { __KServer.Wait(Next(c)); }'#10,
+    'internal string Id;'#10'internal string Remote;'#10'internal System.Net.IPAddress RemoteIp;'#10'internal int RemotePort;'#10'internal bool Busy;'#10'}'#10'// etape du pipeline (app.Use..., UseStaticFiles...)'#10'internal sealed class __KMw'#10'{'#10'internal int K;'#10,
+    'internal string Name;'#10'internal string Arg;'#10'internal Func<RequestDelegate, RequestDelegate> Fn;'#10'internal Func<HttpContext, Func<Task>, Task> Fn2;'#10'internal object Opt;'#10'internal RequestDelegate Term;'#10'internal RequestDelegate Next;'#10,
+    'internal __KMw(int k, string name) { K = k; Name = name; }'#10,
+    'internal const int USE = 0, USE2 = 1, RUN = 2, STATIC = 3, DEFAULTS = 4, EXCHANDLER = 5, DEVPAGE = 6, STATUSPAGES = 7, HTTPS = 8, PASS = 9, REEXEC = 10, WARN = 11, FWD = 12, PATHBASE = 13, IIS = 14;'#10'internal Task Invoke(HttpContext c)'#10'{'#10,
+    'switch (K)'#10'{'#10'case USE2: return Fn2(c, () => Next(c));'#10'case STATIC: if (__KServer.TryStatic(c, Arg)) return Task.CompletedTask; return Next(c);'#10'case DEFAULTS: __KServer.DefaultFile(c, Arg); return Next(c);'#10,
+    'case HTTPS: __KServer.HttpsWarn(); return Next(c);'#10'case WARN: __KServer.WarnOnce(Name); return Next(c);'#10'case FWD: __KServer.Forwarded(c, (ForwardedHeadersOptions)Opt); return Next(c);'#10,
+    'case PATHBASE: __KServer.PathBase(c, Arg); return Next(c);'#10'case IIS: if (!__KServer.IisCheck(c)) return Task.CompletedTask; return Next(c);'#10'case DEVPAGE:'#10'try { __KServer.Wait(Next(c)); }'#10,
     'catch (Exception e) { if (!__KServer.Rethrow(e)) { __KServer.LogExc(c, e); __KServer.DevPage(c, e); } else throw; }'#10'return Task.CompletedTask;'#10'case EXCHANDLER:'#10'try { __KServer.Wait(Next(c)); }'#10'catch (Exception e)'#10'{'#10,
     'if (__KServer.Rethrow(e)) throw;'#10'__KServer.LogExc(c, e);'#10'if (Arg == null) { __KServer.Reset(c, 500); return Task.CompletedTask; }'#10'__KServer.Reset(c, 500);'#10'c.Items["__KError"] = e;'#10'c.Request.Path = new PathString(Arg);'#10,
     'c.Request.QueryString = new QueryString("");'#10'__KServer.Wait(Next(c));'#10'}'#10'return Task.CompletedTask;'#10'case STATUSPAGES:'#10'case REEXEC:'#10'__KServer.Wait(Next(c));'#10,
@@ -27479,10 +28120,43 @@ Const
     'if (_warned.Contains(what)) return;'#10'_warned.Add(what);'#10'if (On(_lvHost, Microsoft.Extensions.Logging.LogLevel.Warning))'#10'Log("warn", "Microsoft.AspNetCore.Builder[0]", 0, what + " : pas encore pris en charge par Zero C# (sans effet).");'#10'}'#10,
     'internal static void HttpsWarn()'#10'{'#10'if (_warned.Contains("https")) return;'#10'_warned.Add("https");'#10'if (On(_lvHost, Microsoft.Extensions.Logging.LogLevel.Warning))'#10,
     'Log("warn", "Microsoft.AspNetCore.HttpsPolicy.HttpsRedirectionMiddleware", 3, "Failed to determine the https port for redirect.");'#10'}'#10'internal static bool Rethrow(Exception e) { return e is __KBadParam; }'#10,
-    'internal static void LogExc(HttpContext c, Exception e)'#10'{'#10'if (!On(_lvHost, Microsoft.Extensions.Logging.LogLevel.Error)) return;'#10,
-    'Log("fail", "Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddleware", 1, "An unhandled exception has occurred while executing the request.");'#10'Console.WriteLine("      " + e.GetType().FullName + ": " + e.Message);'#10'}'#10,
-    '// ---------- utilitaires ----------'#10'internal static void Wait(Task t) { if (t != null) t.GetAwaiter().GetResult(); }'#10'internal static string Reason(int c)'#10'{'#10'switch (c)'#10'{'#10,
-    'case 100: return "Continue"; case 200: return "OK"; case 201: return "Created"; case 202: return "Accepted"; case 204: return "No Content";'#10,
+    '// ---------- Kestrel, phase 3 : derriere un mandataire inverse ----------'#10'// PathBase de la requete en cours (liens produits : actions, pages, ~/)'#10'internal static string PB()'#10'{'#10'HttpContext c = Accessor.HttpContext;'#10,
+    'return c == null ? "" : c.Request.PathBase.ToString();'#10'}'#10'// application lancee par le Serveur Web d''OS2-Zero (ou IIS et son module'#10'// ASP.NET Core) : ASPNETCORE_PORT et ASPNETCORE_TOKEN'#10'static int _iis = -1;'#10,
+    'static string _iisToken, _iisPath;'#10'internal static bool IisMode()'#10'{'#10'if (_iis < 0)'#10'{'#10'_iisToken = Environment.GetEnvironmentVariable("ASPNETCORE_TOKEN");'#10'string p = Environment.GetEnvironmentVariable("ASPNETCORE_PORT");'#10,
+    '_iis = !string.IsNullOrEmpty(_iisToken) && !string.IsNullOrEmpty(p) ? 1 : 0;'#10'_iisPath = Environment.GetEnvironmentVariable("ASPNETCORE_APPL_PATH");'#10'if (_iisPath == null) _iisPath = "";'#10'_iisPath = _iisPath.TrimEnd(''/'');'#10'}'#10'return _iis == 1;'#10,
+    '}'#10'// jeton MS-ASPNETCORE-TOKEN (400 sinon : la requete ne vient pas du'#10'// serveur Web), X-Forwarded-For et -Proto (et -Prefix si le serveur Web'#10'// retire le prefixe), puis PathBase d''ASPNETCORE_APPL_PATH'#10,
+    'internal static bool IisCheck(HttpContext c)'#10'{'#10'Microsoft.Extensions.Primitives.StringValues t;'#10'if (!c.Request.Headers.TryGetValue("MS-ASPNETCORE-TOKEN", out t) || t.ToString() != _iisToken)'#10'{'#10'c.Response.StatusCode = 400;'#10,
+    'if (On(_lvHost, Microsoft.Extensions.Logging.LogLevel.Warning)) Log("warn", "Microsoft.AspNetCore.Server.IISIntegration.IISMiddleware", 0, "''MS-ASPNETCORE-TOKEN'' does not match the expected pairing token, the request was rejected.");'#10,
+    'return false;'#10'}'#10'ForwardedHeadersOptions o = new ForwardedHeadersOptions();'#10'o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedPrefix;'#10,
+    'o.KnownNetworks.Clear(); o.KnownProxies.Clear();'#10'Forwarded(c, o);'#10'if (_iisPath.Length > 0 && c.Request.PathBase.ToString().Length == 0) PathBase(c, _iisPath);'#10'return true;'#10'}'#10'// UsePathBase : /crm/Clients -> PathBase /crm, Path /Clients'#10,
+    'internal static void PathBase(HttpContext c, string pb)'#10'{'#10'if (string.IsNullOrEmpty(pb)) return;'#10'string p = c.Request.Path.ToString();'#10,
+    'if (p.Length < pb.Length || string.Compare(p.Substring(0, pb.Length), pb, StringComparison.OrdinalIgnoreCase) != 0) return;'#10'if (p.Length > pb.Length && p[pb.Length] != ''/'') return;'#10,
+    'c.Request.PathBase = new PathString(c.Request.PathBase.ToString() + p.Substring(0, pb.Length));'#10'string r = p.Substring(pb.Length);'#10'c.Request.Path = new PathString(r.Length == 0 ? "/" : r);'#10'}'#10,
+    'static bool Trusted(ForwardedHeadersOptions o, System.Net.IPAddress a)'#10'{'#10'if (o.KnownProxies.Count == 0 && o.KnownNetworks.Count == 0) return true;'#10'if (a == null) return false;'#10,
+    'foreach (System.Net.IPAddress k in o.KnownProxies) if (k.Equals(a)) return true;'#10'foreach (IPNetwork n in o.KnownNetworks) if (n.Contains(a)) return true;'#10'return false;'#10'}'#10'static string Last(HttpContext c, string name, out string rest)'#10'{'#10,
+    'rest = null;'#10'Microsoft.Extensions.Primitives.StringValues v;'#10'if (!c.Request.Headers.TryGetValue(name, out v)) return null;'#10'string s = v.ToString();'#10'int i = s.LastIndexOf('','');'#10'if (i < 0) return s.Trim();'#10'rest = s.Substring(0, i).Trim();'#10,
+    'return s.Substring(i + 1).Trim();'#10'}'#10'// UseForwardedHeaders : X-Forwarded-For -> RemoteIpAddress (X-Original-For'#10'// garde l''adresse du mandataire), -Proto -> Scheme, -Host -> Host,'#10,
+    '// -Prefix -> PathBase ; seulement si la requete vient d''un mandataire connu'#10'internal static void Forwarded(HttpContext c, ForwardedHeadersOptions o)'#10'{'#10'if (o == null || o.ForwardedHeaders == ForwardedHeaders.None) return;'#10,
+    'if (!Trusted(o, c.Connection.RemoteIpAddress)) return;'#10'string rest;'#10'if ((o.ForwardedHeaders & ForwardedHeaders.XForwardedFor) != 0)'#10'{'#10'Microsoft.Extensions.Primitives.StringValues v;'#10,
+    'if (c.Request.Headers.TryGetValue(o.ForwardedForHeaderName, out v))'#10'{'#10'string[] e = v.ToString().Split('','');'#10'int lim = o.ForwardLimit == null ? e.Length : o.ForwardLimit.Value;'#10'int k = e.Length - 1, used = 0;'#10,
+    'System.Net.IPAddress ip = null; int port = 0;'#10'while (k >= 0 && used < lim)'#10'{'#10'string x = e[k].Trim();'#10'int pt = 0;'#10,
+    'if (x.StartsWith("[")) { int b = x.IndexOf('']''); if (b > 0) { if (b + 2 < x.Length && x[b + 1] == '':'') int.TryParse(x.Substring(b + 2), out pt); x = x.Substring(1, b - 1); } }'#10,
+    'else if (x.IndexOf('':'') > 0 && x.IndexOf('':'') == x.LastIndexOf('':'')) { int.TryParse(x.Substring(x.IndexOf('':'') + 1), out pt); x = x.Substring(0, x.IndexOf('':'')); }'#10'System.Net.IPAddress a;'#10,
+    'if (!System.Net.IPAddress.TryParse(x, out a)) break;'#10'ip = a; port = pt; used++; k--;'#10'if (!Trusted(o, a)) break;'#10'}'#10'if (ip != null)'#10'{'#10'System.Net.IPAddress old = c.Connection.RemoteIpAddress;'#10,
+    'c.Request.Headers[o.OriginalForHeaderName] = (old == null ? "" : old.ToString()) + ":" + c.Connection.RemotePort.ToString();'#10'c.Connection.RemoteIpAddress = ip; c.Connection.RemotePort = port;'#10,
+    'if (k < 0) c.Request.Headers.Remove(o.ForwardedForHeaderName);'#10'else { string r = ""; for (int j = 0; j <= k; j++) r = r + (j > 0 ? ", " : "") + e[j].Trim(); c.Request.Headers[o.ForwardedForHeaderName] = r; }'#10'}'#10'}'#10'}'#10,
+    'if ((o.ForwardedHeaders & ForwardedHeaders.XForwardedProto) != 0)'#10'{'#10'string p = Last(c, o.ForwardedProtoHeaderName, out rest);'#10'if (!string.IsNullOrEmpty(p))'#10'{'#10'c.Request.Headers[o.OriginalProtoHeaderName] = c.Request.Scheme;'#10,
+    'c.Request.Scheme = p.ToLowerInvariant();'#10'if (rest == null) c.Request.Headers.Remove(o.ForwardedProtoHeaderName); else c.Request.Headers[o.ForwardedProtoHeaderName] = rest;'#10'}'#10'}'#10,
+    'if ((o.ForwardedHeaders & ForwardedHeaders.XForwardedHost) != 0)'#10'{'#10'string h = Last(c, o.ForwardedHostHeaderName, out rest);'#10'bool ok = !string.IsNullOrEmpty(h);'#10'if (ok && o.AllowedHosts.Count > 0)'#10'{'#10'ok = false;'#10,
+    'string hh = new HostString(h).Host;'#10'foreach (string a in o.AllowedHosts)'#10,
+    'if (string.Equals(a, hh, StringComparison.OrdinalIgnoreCase) || (a.StartsWith("*.") && hh.EndsWith(a.Substring(1), StringComparison.OrdinalIgnoreCase)) || a == "*") ok = true;'#10'}'#10'if (ok)'#10'{'#10,
+    'c.Request.Headers[o.OriginalHostHeaderName] = c.Request.Host.ToString();'#10'c.Request.Host = new HostString(h);'#10'if (rest == null) c.Request.Headers.Remove(o.ForwardedHostHeaderName); else c.Request.Headers[o.ForwardedHostHeaderName] = rest;'#10'}'#10,
+    '}'#10'if ((o.ForwardedHeaders & ForwardedHeaders.XForwardedPrefix) != 0)'#10'{'#10'string p = Last(c, o.ForwardedPrefixHeaderName, out rest);'#10'if (!string.IsNullOrEmpty(p) && p.StartsWith("/"))'#10'{'#10,
+    'c.Request.Headers[o.OriginalPrefixHeaderName] = c.Request.PathBase.ToString();'#10'c.Request.PathBase = new PathString(p.TrimEnd(''/''));'#10,
+    'if (rest == null) c.Request.Headers.Remove(o.ForwardedPrefixHeaderName); else c.Request.Headers[o.ForwardedPrefixHeaderName] = rest;'#10'}'#10'}'#10'}'#10'internal static void LogExc(HttpContext c, Exception e)'#10'{'#10,
+    'if (!On(_lvHost, Microsoft.Extensions.Logging.LogLevel.Error)) return;'#10'Log("fail", "Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddleware", 1, "An unhandled exception has occurred while executing the request.");'#10,
+    'Console.WriteLine("      " + e.GetType().FullName + ": " + e.Message);'#10'}'#10'// ---------- utilitaires ----------'#10'internal static void Wait(Task t) { if (t != null) t.GetAwaiter().GetResult(); }'#10'internal static string Reason(int c)'#10'{'#10,
+    'switch (c)'#10'{'#10'case 100: return "Continue"; case 200: return "OK"; case 201: return "Created"; case 202: return "Accepted"; case 204: return "No Content";'#10,
     'case 301: return "Moved Permanently"; case 302: return "Found"; case 303: return "See Other"; case 304: return "Not Modified";'#10'case 307: return "Temporary Redirect"; case 308: return "Permanent Redirect";'#10,
     'case 400: return "Bad Request"; case 401: return "Unauthorized"; case 403: return "Forbidden"; case 404: return "Not Found";'#10,
     'case 405: return "Method Not Allowed"; case 408: return "Request Timeout"; case 409: return "Conflict"; case 413: return "Payload Too Large";'#10,
@@ -27495,21 +28169,30 @@ Const
     'o.Add("type", code >= 500 ? "https://tools.ietf.org/html/rfc9110#section-15.6.1" : "https://tools.ietf.org/html/rfc9110#section-15.5." + (code == 404 ? "5" : (code == 400 ? "1" : "1")));'#10,
     'o.Add("title", title == null ? (code == 404 ? "Not Found" : (code == 400 ? "Bad Request" : Reason(code))) : title);'#10'o.Add("status", code);'#10'if (detail != null) o.Add("detail", detail);'#10'return o;'#10'}'#10,
     '// adresse d''une action (CreatedAtAction, RedirectToAction) : route d''attribut'#10'// de l''action, sinon la route conventionnelle (/controleur/action/id?...)'#10,
-    'internal static string ActionUrl(Microsoft.AspNetCore.Mvc.ActionContext ac, string action, string controller, object values)'#10'{'#10,
-    'Microsoft.AspNetCore.Routing.RouteValueDictionary v = new Microsoft.AspNetCore.Routing.RouteValueDictionary(values);'#10'object o;'#10'string c = controller;'#10,
-    'if (c == null && ac != null && ac.RouteData.Values.TryGetValue("controller", out o) && o != null) c = o.ToString();'#10'string a = action;'#10,
-    'if (a == null && ac != null && ac.RouteData.Values.TryGetValue("action", out o) && o != null) a = o.ToString();'#10'if (c != null && c.EndsWith("Controller")) c = c.Substring(0, c.Length - 10);'#10'List<string> used = new List<string>();'#10,
-    'string best = null; int bn = -1;'#10'foreach (__KEp e in Eps)'#10'{'#10'if (e.Act == null || !string.Equals(e.Act.Name, a, StringComparison.OrdinalIgnoreCase) || !string.Equals(e.Act.C.Name, c, StringComparison.OrdinalIgnoreCase)) continue;'#10,
+    'internal static string ActionUrl(Microsoft.AspNetCore.Mvc.ActionContext ac, string action, string controller, object values)'#10'{'#10'return PB() + ActionUrl0(ac, action, controller, values);'#10'}'#10,
+    'static string ActionUrl0(Microsoft.AspNetCore.Mvc.ActionContext ac, string action, string controller, object values)'#10'{'#10'Microsoft.AspNetCore.Routing.RouteValueDictionary v = new Microsoft.AspNetCore.Routing.RouteValueDictionary(values);'#10,
+    'object o;'#10'string c = controller;'#10'if (c == null && ac != null && ac.RouteData.Values.TryGetValue("controller", out o) && o != null) c = o.ToString();'#10'string a = action;'#10,
+    'if (a == null && ac != null && ac.RouteData.Values.TryGetValue("action", out o) && o != null) a = o.ToString();'#10'if (c != null && c.EndsWith("Controller")) c = c.Substring(0, c.Length - 10);'#10,
+    '// valeur ambiante id : gardee pour la meme action du meme controleur'#10'// (<form asp-action="Delete"> de /Clients/Delete/5 -> /Clients/Delete/5)'#10,
+    'if (ac != null && !v.ContainsKey("id") && ac.RouteData.Values.TryGetValue("id", out o) && o != null)'#10'{'#10'object ca, aa;'#10,
+    'bool sameC = controller == null || (ac.RouteData.Values.TryGetValue("controller", out ca) && ca != null && string.Equals(ca.ToString(), c, StringComparison.OrdinalIgnoreCase));'#10,
+    'bool sameA = action == null || (ac.RouteData.Values.TryGetValue("action", out aa) && aa != null && string.Equals(aa.ToString(), a, StringComparison.OrdinalIgnoreCase));'#10'if (sameC && sameA) v["id"] = o;'#10'}'#10,
+    '// zone : asp-area="" (aucune) ou nom de la zone en tete de l''adresse'#10'string area = null;'#10'if (v.TryGetValue("area", out o)) { v.Remove("area"); if (o != null && o.ToString().Length > 0) area = o.ToString(); }'#10,
+    'else if (ac != null && controller == null && ac.RouteData.Values.TryGetValue("area", out o) && o != null && o.ToString().Length > 0) area = o.ToString();'#10'List<string> used = new List<string>();'#10'string best = null; int bn = -1;'#10,
+    'foreach (__KEp e in Eps)'#10'{'#10'if (e.Act == null || !string.Equals(e.Act.Name, a, StringComparison.OrdinalIgnoreCase) || !string.Equals(e.Act.C.Name, c, StringComparison.OrdinalIgnoreCase)) continue;'#10,
     '// la route qui emploie le plus de valeurs (Get(int id) plutot que Get())'#10'used.Clear();'#10'string p = e.Route.Build(v, used);'#10'if (p == null || used.Count <= bn) continue;'#10'bn = used.Count; best = p + Rest(v, used);'#10'}'#10,
     'if (best != null) return best;'#10'// route conventionnelle {controller=Home}/{action=Index}/{id?} : les valeurs'#10'// par defaut en fin d''adresse sont omises (/Clients, /)'#10'string path = "/" + c + "/" + a;'#10'used.Clear();'#10,
     'if (v.TryGetValue("id", out o) && o != null) { path = path + "/" + __KRoute.Esc(o.ToString()); used.Add("id"); }'#10,
-    'else if (string.Equals(a, "Index", StringComparison.OrdinalIgnoreCase)) path = string.Equals(c, "Home", StringComparison.OrdinalIgnoreCase) ? "/" : "/" + c;'#10'return path + Rest(v, used);'#10'}'#10,
-    'static string Rest(Microsoft.AspNetCore.Routing.RouteValueDictionary v, List<string> used)'#10'{'#10'System.Text.StringBuilder b = new System.Text.StringBuilder();'#10'foreach (KeyValuePair<string, object> kv in v)'#10'{'#10'bool u = false;'#10,
-    'foreach (string n in used) if (string.Equals(n, kv.Key, StringComparison.OrdinalIgnoreCase)) u = true;'#10'if (u || kv.Value == null) continue;'#10'b.Append(b.Length == 0 ? ''?'' : ''&'');'#10,
+    'else if (string.Equals(a, "Index", StringComparison.OrdinalIgnoreCase)) path = string.Equals(c, "Home", StringComparison.OrdinalIgnoreCase) ? "/" : "/" + c;'#10'if (area != null) path = "/" + __KRoute.Esc(area) + (path == "/" ? "" : path);'#10,
+    'return path + Rest(v, used);'#10'}'#10'static string Rest(Microsoft.AspNetCore.Routing.RouteValueDictionary v, List<string> used)'#10'{'#10'System.Text.StringBuilder b = new System.Text.StringBuilder();'#10'foreach (KeyValuePair<string, object> kv in v)'#10'{'#10,
+    'bool u = false;'#10'foreach (string n in used) if (string.Equals(n, kv.Key, StringComparison.OrdinalIgnoreCase)) u = true;'#10'if (u || kv.Value == null) continue;'#10'b.Append(b.Length == 0 ? ''?'' : ''&'');'#10,
     'b.Append(__KRoute.Esc(kv.Key)); b.Append(''=''); b.Append(__KRoute.Esc(kv.Value.ToString()));'#10'}'#10'return b.ToString();'#10'}'#10'internal static void WriteJson(HttpContext c, object v, string ctype)'#10'{'#10'HttpResponse r = c.Response;'#10,
     'r.ContentType = ctype == null ? "application/json; charset=utf-8" : ctype;'#10'__KJson.Write(r._body, v, true, false);'#10'}'#10'// ---------- adresses d''ecoute ----------'#10'internal static List<string> Urls(WebApplication app, string runUrl)'#10'{'#10,
-    'List<string> r = new List<string>();'#10'string src = null;'#10'string u = null;'#10'if (runUrl != null) { u = runUrl; src = "Run(url)"; }'#10'else if (app.Urls.Count > 0) { u = string.Join(";", new List<string>(app.Urls).ToArray()); src = "app.Urls"; }'#10,
-    'if (u == null) { u = app.Configuration["urls"]; if (!string.IsNullOrEmpty(u)) src = "--urls"; else u = null; }'#10,
+    'List<string> r = new List<string>();'#10'string src = null;'#10'string u = null;'#10'// Kestrel, phase 3 : lancee par le Serveur Web d''OS2-Zero (ou IIS) : son'#10'// port seul, comme UseIISIntegration'#10'if (IisMode())'#10'{'#10,
+    'r.Add("http://127.0.0.1:" + Environment.GetEnvironmentVariable("ASPNETCORE_PORT").Trim());'#10,
+    'Life("Derri\u00e8re le Serveur Web (" + (Environment.GetEnvironmentVariable("ASPNETCORE_SERVER") == null ? "IIS" : Environment.GetEnvironmentVariable("ASPNETCORE_SERVER")) + ") : port " + Environment.GetEnvironmentVariable("ASPNETCORE_PORT"',
+    ').Trim() + ", chemin " + (_iisPath.Length == 0 ? "/" : _iisPath) + ".", 0);'#10'return r;'#10'}'#10'if (runUrl != null) { u = runUrl; src = "Run(url)"; }'#10,
+    'else if (app.Urls.Count > 0) { u = string.Join(";", new List<string>(app.Urls).ToArray()); src = "app.Urls"; }'#10'if (u == null) { u = app.Configuration["urls"]; if (!string.IsNullOrEmpty(u)) src = "--urls"; else u = null; }'#10,
     'if (u == null) { u = Environment.GetEnvironmentVariable("ASPNETCORE_URLS"); if (!string.IsNullOrEmpty(u)) src = "ASPNETCORE_URLS"; else u = null; }'#10'if (u == null)'#10'{'#10'string p = Environment.GetEnvironmentVariable("ASPNETCORE_HTTP_PORTS");'#10,
     'if (string.IsNullOrEmpty(p)) p = Environment.GetEnvironmentVariable("DOTNET_HTTP_PORTS");'#10'if (string.IsNullOrEmpty(p)) p = app.Configuration["http_ports"];'#10'if (!string.IsNullOrEmpty(p))'#10'{'#10,
     'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'foreach (string q in p.Replace('','', '';'').Split('';''))'#10'{'#10'if (q.Trim().Length == 0) continue;'#10'if (sb.Length > 0) sb.Append('';'');'#10'sb.Append("http://*:" + q.Trim());'#10'}'#10,
@@ -27535,14 +28218,15 @@ Const
     'if (s < 0 || __KSock.bind(s, Ad(_addr), 16) != 0 || __KSock.listen(s, 16) != 0)'#10'{'#10'if (s >= 0) __KSock.soclose(s);'#10'foreach (int o in ls) __KSock.soclose(o);'#10'Log("crit", "Microsoft.AspNetCore.Server.Kestrel", 0, "Unable to start Kestrel.");'#10,
     'throw new System.IO.IOException("Failed to bind to address " + shown[k] + ": address already in use.");'#10'}'#10'_one[0] = 1;'#10'__KSock.ioctl(s, -2147196290, Ad(_one), 4);'#10'ls.Add(s);'#10'}'#10,
     'foreach (string sh in shown) Life("Now listening on: " + sh, 14);'#10'Life("Application started. Press Ctrl+C to shut down.", 0);'#10'Life("Hosting environment: " + App.Environment.EnvironmentName, 0);'#10,
-    'Life("Content root path: " + App.Environment.ContentRootPath, 0);'#10'__KSock.KrnKbdCtl(11, 0);'#10'_heap0 = GC.GetTotalMemory(false);'#10'List<__KConn> conns = new List<__KConn>();'#10'List<__KConn> pool = new List<__KConn>();'#10'int connNo = 0;'#10,
-    'while (true)'#10'{'#10'if (__KSock.KrnKbdCtl(11, 0) != 0 || CtrlC()) break;'#10'_rd[0] = 0; _rd[1] = 0; _rd[2] = 0; _rd[3] = 0;'#10'int max = 0;'#10,
-    'if (conns.Count < MaxConn) foreach (int s in ls) { if (s < 128) _rd[s >> 5] |= 1 << (s & 31); if (s + 1 > max) max = s + 1; }'#10,
+    'Life("Content root path: " + App.Environment.ContentRootPath, 0);'#10'// lancee par le Serveur Web : pas de clavier (la session est la sienne) ;'#10'// il l''arrete lui-meme'#10'bool kbd = !IisMode();'#10'if (kbd) __KSock.KrnKbdCtl(11, 0);'#10,
+    '_heap0 = GC.GetTotalMemory(false);'#10'List<__KConn> conns = new List<__KConn>();'#10'List<__KConn> pool = new List<__KConn>();'#10'int connNo = 0;'#10'while (true)'#10'{'#10'if (kbd && (__KSock.KrnKbdCtl(11, 0) != 0 || CtrlC())) break;'#10,
+    '_rd[0] = 0; _rd[1] = 0; _rd[2] = 0; _rd[3] = 0;'#10'int max = 0;'#10'if (conns.Count < MaxConn) foreach (int s in ls) { if (s < 128) _rd[s >> 5] |= 1 << (s & 31); if (s + 1 > max) max = s + 1; }'#10,
     'foreach (__KConn c in conns) { if (c.S < 128) _rd[c.S >> 5] |= 1 << (c.S & 31); if (c.S + 1 > max) max = c.S + 1; }'#10'_tv[0] = 0; _tv[1] = 250000;'#10'int n = __KSock.bsdselect(max, Ad(_rd), 0, 0, Ad(_tv));'#10'int now = Environment.TickCount;'#10,
     'if (n > 0)'#10'{'#10'foreach (int s in ls)'#10'{'#10'if ((_rd[s >> 5] & (1 << (s & 31))) == 0) continue;'#10'if (conns.Count < MaxConn)'#10'{'#10'_alen[0] = 16;'#10'// une connexion par passage : select dit qu''elle attend (accept bloquerait sinon)'#10,
     'int a = __KSock.accept(s, Ad(_addr), Ad(_alen));'#10'if (a < 0) continue;'#10'__KConn c;'#10'if (pool.Count > 0) { c = pool[pool.Count - 1]; pool.RemoveAt(pool.Count - 1); } else c = new __KConn();'#10,
     'c.S = a; c.Len = 0; c.Last = now; c.Start = now; c.Count = 0;'#10'connNo++;'#10'c.Id = "0HZEROCS" + connNo.ToString("X5");'#10'int ip = _addr[1];'#10,
-    'c.Remote = (ip & 255).ToString() + "." + ((ip >> 8) & 255).ToString() + "." + ((ip >> 16) & 255).ToString() + "." + ((ip >> 24) & 255).ToString();'#10'c.RemotePort = ((_addr[0] >> 16) & 255) * 256 + ((_addr[0] >> 24) & 255);'#10'conns.Add(c);'#10,
+    'c.Remote = (ip & 255).ToString() + "." + ((ip >> 8) & 255).ToString() + "." + ((ip >> 16) & 255).ToString() + "." + ((ip >> 24) & 255).ToString();'#10'c.RemotePort = ((_addr[0] >> 16) & 255) * 256 + ((_addr[0] >> 24) & 255);'#10,
+    'c.RemoteIp = System.Net.IPAddress.__V4(ip & 255, (ip >> 8) & 255, (ip >> 16) & 255, (ip >> 24) & 255);'#10'conns.Add(c);'#10,
     'if (On(_lvKestrel, Microsoft.Extensions.Logging.LogLevel.Debug)) Log("dbug", "Microsoft.AspNetCore.Server.Kestrel.Connections", 39, "Connection id \"" + c.Id + "\" accepted.");'#10'}'#10'}'#10'}'#10'for (int i = conns.Count - 1; i >= 0; i--)'#10'{'#10,
     '__KConn c = conns[i];'#10'bool close = false;'#10'if (n > 0 && c.S < 128 && (_rd[c.S >> 5] & (1 << (c.S & 31))) != 0)'#10'{'#10'if (c.Len == c.In.Length)'#10'{'#10'if (c.In.Length >= MaxHeader + MaxBody) close = true;'#10,
     'else { byte[] nb = new byte[c.In.Length * 2]; Array.Copy(c.In, nb, c.Len); c.In = nb; }'#10'}'#10'if (!close)'#10'{'#10'int r = __KSock.recv(c.S, Ad(c.In) + c.Len, c.In.Length - c.Len, 0);'#10'if (r <= 0) close = true;'#10,
@@ -27588,7 +28272,7 @@ Const
     'if (c.Len < he + clen)'#10'{'#10'if (c.In.Length < he + clen) { byte[] nb = new byte[he + (int)clen]; Array.Copy(c.In, nb, c.Len); c.In = nb; }'#10'if (expect && c.Len == he) Continue(c);'#10'return true;'#10'}'#10'bodyLen = (int)clen;'#10'total = he + bodyLen;'#10'}'#10,
     'rq.__SetBody(c.In, he, bodyLen);'#10'rq.ContentLength = chunked || clen >= 0 ? (long?)bodyLen : null;'#10'Microsoft.Extensions.Primitives.StringValues ct;'#10'if (rq.Headers.TryGetValue("Content-Type", out ct)) rq.ContentType = ct.ToString();'#10,
     'Microsoft.Extensions.Primitives.StringValues host;'#10'rq.Host = new HostString(rq.Headers.TryGetValue("Host", out host) ? host.ToString() : "localhost");'#10'Microsoft.Extensions.Primitives.StringValues ck;'#10,
-    'if (rq.Headers.TryGetValue("Cookie", out ck)) rq.__ParseCookies(ck.ToString());'#10'ctx.Connection.Id = c.Id;'#10'ctx.Connection.RemoteIpAddress = c.Remote;'#10'ctx.Connection.RemotePort = c.RemotePort;'#10,
+    'if (rq.Headers.TryGetValue("Cookie", out ck)) rq.__ParseCookies(ck.ToString());'#10'ctx.Connection.Id = c.Id;'#10'ctx.Connection.RemoteIpAddress = c.RemoteIp;'#10'ctx.Connection.RemotePort = c.RemotePort;'#10,
     'ctx.TraceIdentifier = c.Id + ":" + (c.Count + 1).ToString("X8");'#10'c.Count++;'#10'bool ok = Respond(c, ctx, keep);'#10'// requete suivante (pipeline HTTP/1.1)'#10'int rest = c.Len - total;'#10'for (int i = 0; i < rest; i++) c.In[i] = c.In[total + i];'#10,
     'c.Len = rest;'#10'if (!ok || !keep) return false;'#10'if (rest == 0) return true;'#10'}'#10'}'#10'#if ZCS_OS2'#10'static void Continue(__KConn c)'#10'{'#10'_outLen = 0;'#10'Ascii("HTTP/1.1 100 Continue\r\n\r\n");'#10'SendAll(c.S, _out, _outLen);'#10'}'#10,
     'static void Raw0(__KConn c, int code) { Raw(c, code, true); }'#10'#else'#10'static void Continue(__KConn c) { }'#10'static void Raw0(__KConn c, int code) { }'#10'#endif'#10,
@@ -27606,8 +28290,8 @@ Const
     'if (Dev) { ctx.Response.ContentType = "text/plain; charset=utf-8"; ctx.Response._body.Append("Microsoft.AspNetCore.Http.BadHttpRequestException: " + e.Message); }'#10'}'#10'catch (Exception e)'#10'{'#10,
     'if (On(_lvKestrel, Microsoft.Extensions.Logging.LogLevel.Error))'#10'{'#10,
     'Log("fail", "Microsoft.AspNetCore.Server.Kestrel", 13, "Connection id \"" + c.Id + "\", Request id \"" + ctx.TraceIdentifier + "\": An unhandled exception was thrown by the application.");'#10,
-    'Console.WriteLine("      " + e.GetType().FullName + ": " + e.Message);'#10'}'#10'if (Dev) DevPage(ctx, e); else Reset(ctx, 500);'#10'}'#10'if (scope != null) scope.Dispose();'#10'HttpResponse rs = ctx.Response;'#10'int code = rs.StatusCode;'#10'// en-tetes'#10,
-    '_outLen = 0;'#10'Ascii("HTTP/1.1 "); Num(code); Ascii(" "); Ascii(Reason(code)); Ascii("\r\n");'#10'long len;'#10'byte[] bin = rs.__BinBuf();'#10'int binLen = rs.__BinLen();'#10'if (_file0 != null) len = _fileLen;'#10,
+    'Console.WriteLine("      " + e.GetType().FullName + ": " + e.Message);'#10'}'#10'if (Dev) DevPage(ctx, e); else Reset(ctx, 500);'#10'}'#10'if (scope != null) scope.Dispose();'#10'__KTemp.Save(ctx);'#10'HttpResponse rs = ctx.Response;'#10'int code = rs.StatusCode;'#10,
+    '// en-tetes'#10'_outLen = 0;'#10'Ascii("HTTP/1.1 "); Num(code); Ascii(" "); Ascii(Reason(code)); Ascii("\r\n");'#10'long len;'#10'byte[] bin = rs.__BinBuf();'#10'int binLen = rs.__BinLen();'#10'if (_file0 != null) len = _fileLen;'#10,
     'else if (bin != null) { if (rs._body.Length > 0) rs.__FlushText(); bin = rs.__BinBuf(); binLen = rs.__BinLen(); len = binLen; }'#10'else len = Utf8Len(rs._body);'#10'bool noBody = code == 204 || code == 304 || (code >= 100 && code < 200);'#10,
     'if (!noBody) { Ascii("Content-Length: "); Num(len); Ascii("\r\n"); }'#10'if (rs.ContentType != null && !noBody) Hdr("Content-Type", rs.ContentType);'#10'int sec = Environment.TickCount / 1000;'#10,
     'if (_date == null || sec != _dateSec) { _dateSec = sec; _date = "Date: " + HttpDate(DateTime.Now) + "\r\n"; }'#10'Ascii(_date);'#10'Ascii("Server: Kestrel\r\n");'#10,
@@ -27657,20 +28341,26 @@ Const
     '// un dictionnaire de travail reutilise tant que la route ne convient pas'#10'Dictionary<string, string> v = null;'#10'foreach (__KEp e in Eps)'#10'{'#10'if (v == null) v = new Dictionary<string, string>(); else v.Clear();'#10,
     'if (!e.Route.Match(seg, v)) continue;'#10'if (!e.AllowsVerb(m)) { allow += e.Verbs; continue; }'#10,
     'if (best == null || e.Route.Score > best.Route.Score || (e.Route.Score == best.Route.Score && e.Verbs.Length > 0 && best.Verbs.Length == 0)) { best = e; bv = v; v = null; }'#10'}'#10,
-    'if (best != null) { Exec(c, best, bv); return Task.CompletedTask; }'#10'// routes conventionnelles des controleurs'#10'foreach (__KConvRoute r in Conv)'#10'{'#10'if (v == null) v = new Dictionary<string, string>(); else v.Clear();'#10,
-    'if (!r.Route.Match(seg, v)) continue;'#10'foreach (KeyValuePair<string, string> d in r.Defaults) if (!v.ContainsKey(d.Key)) v[d.Key] = d.Value;'#10'string cn, an, ar;'#10,
-    'if (!v.TryGetValue("controller", out cn) || !v.TryGetValue("action", out an)) continue;'#10'if (!v.TryGetValue("area", out ar)) ar = r.Area;'#10'__KAction found = null, any = null;'#10'foreach (__KCtl k in __KReg.Load().Ctls)'#10'{'#10,
-    'if (!string.Equals(k.Name, cn, StringComparison.OrdinalIgnoreCase) || k.Routes.Count > 0) continue;'#10'if (!string.Equals(k.Area == null ? "" : k.Area, ar == null ? "" : ar, StringComparison.OrdinalIgnoreCase)) continue;'#10,
-    'foreach (__KAction a in k.Actions)'#10'{'#10'if (a.Template != null || !string.Equals(a.Name, an, StringComparison.OrdinalIgnoreCase)) continue;'#10'any = a;'#10,
-    'if (a.Verbs.Length > 0 && (a.Verbs.IndexOf(m + ",") >= 0 || (m == "HEAD" && a.Verbs.IndexOf("GET,") >= 0))) { found = a; break; }'#10'if (a.Verbs.Length == 0 && found == null) found = a;'#10'}'#10'if (found != null) break;'#10'}'#10'if (found != null)'#10'{'#10,
-    'v["controller"] = found.C.Name; v["action"] = found.Name;'#10'Mvc(c, found, v);'#10'return Task.CompletedTask;'#10'}'#10'if (any != null) allow += any.Verbs;'#10'}'#10'// pages Razor (phase 2)'#10'if (Razor && (m == "GET" || m == "HEAD" || m == "POST"))'#10'{'#10,
-    'string pg = RazorPage(c.Request.Path.ToString());'#10'if (pg != null) { PageFile(c, pg, null, null, null); return Task.CompletedTask; }'#10'}'#10'if (allow.Length > 0)'#10'{'#10'c.Response.StatusCode = 405;'#10'List<string> vs = new List<string>();'#10,
-    'foreach (string x in allow.Split('','')) if (x.Length > 0 && !vs.Contains(x)) vs.Add(x);'#10'c.Response.Headers["Allow"] = string.Join(", ", vs.ToArray());'#10'return Task.CompletedTask;'#10'}'#10'// repli : MapFallback..., sinon 404'#10,
-    'if (Fallback.Count > 0) { Exec(c, null, new Dictionary<string, string>(), Fallback[0]); return Task.CompletedTask; }'#10'if (FallbackFile != null && (m == "GET" || m == "HEAD"))'#10'{'#10,
-    'c.Request.Path = new PathString("/" + FallbackFile.TrimStart(''/''));'#10'if (TryStatic(c, null)) return Task.CompletedTask;'#10'}'#10,
+    'if (best != null) { Exec(c, best, bv); return Task.CompletedTask; }'#10'// pages Razor compilees (@page) : avant les routes conventionnelles'#10'#if ZCS_RAZOR'#10'if (Razor && __KRazor.Any)'#10'{'#10,
+    'Dictionary<string, string> pv = new Dictionary<string, string>();'#10'__KRz pz = __KRazor.MatchPage(seg, pv);'#10'if (pz != null) { __KRazor.RunPage(c, pz, pv); return Task.CompletedTask; }'#10'}'#10'#endif'#10'// routes conventionnelles des controleurs'#10,
+    'foreach (__KConvRoute r in Conv)'#10'{'#10'if (v == null) v = new Dictionary<string, string>(); else v.Clear();'#10'if (!r.Route.Match(seg, v)) continue;'#10,
+    'foreach (KeyValuePair<string, string> d in r.Defaults) if (!v.ContainsKey(d.Key)) v[d.Key] = d.Value;'#10'string cn, an, ar;'#10'if (!v.TryGetValue("controller", out cn) || !v.TryGetValue("action", out an)) continue;'#10,
+    'if (!v.TryGetValue("area", out ar)) ar = r.Area;'#10'__KAction found = null, any = null;'#10'foreach (__KCtl k in __KReg.Load().Ctls)'#10'{'#10'if (!string.Equals(k.Name, cn, StringComparison.OrdinalIgnoreCase) || k.Routes.Count > 0) continue;'#10,
+    'if (!string.Equals(k.Area == null ? "" : k.Area, ar == null ? "" : ar, StringComparison.OrdinalIgnoreCase)) continue;'#10'foreach (__KAction a in k.Actions)'#10'{'#10,
+    'if (a.Template != null || !string.Equals(a.Name, an, StringComparison.OrdinalIgnoreCase)) continue;'#10'any = a;'#10'if (a.Verbs.Length > 0 && (a.Verbs.IndexOf(m + ",") >= 0 || (m == "HEAD" && a.Verbs.IndexOf("GET,") >= 0))) { found = a; break; }'#10,
+    'if (a.Verbs.Length == 0 && found == null) found = a;'#10'}'#10'if (found != null) break;'#10'}'#10'if (found != null)'#10'{'#10'v["controller"] = found.C.Name; v["action"] = found.Name;'#10'Mvc(c, found, v);'#10'return Task.CompletedTask;'#10'}'#10,
+    'if (any != null) allow += any.Verbs;'#10'}'#10'// pages Razor non compilees (aucune vue dans le programme) : page de remplacement'#10'#if ZCS_RAZOR'#10'if (Razor && !__KRazor.Any && (m == "GET" || m == "HEAD" || m == "POST"))'#10'#else'#10,
+    'if (Razor && (m == "GET" || m == "HEAD" || m == "POST"))'#10'#endif'#10'{'#10'string pg = RazorPage(c.Request.Path.ToString());'#10'if (pg != null) { PageFile(c, pg, null, null, null); return Task.CompletedTask; }'#10'}'#10'if (allow.Length > 0)'#10'{'#10,
+    'c.Response.StatusCode = 405;'#10'List<string> vs = new List<string>();'#10'foreach (string x in allow.Split('','')) if (x.Length > 0 && !vs.Contains(x)) vs.Add(x);'#10'c.Response.Headers["Allow"] = string.Join(", ", vs.ToArray());'#10,
+    'return Task.CompletedTask;'#10'}'#10'// repli : MapFallback..., sinon 404'#10'if (Fallback.Count > 0) { Exec(c, null, new Dictionary<string, string>(), Fallback[0]); return Task.CompletedTask; }'#10'if (FallbackFile != null && (m == "GET" || m == "HEAD"))'#10,
+    '{'#10'c.Request.Path = new PathString("/" + FallbackFile.TrimStart(''/''));'#10'if (TryStatic(c, null)) return Task.CompletedTask;'#10'}'#10,
     'if (FallbackPage != null) { PageFile(c, "Pages" + FallbackPage + ".cshtml", null, null, null); return Task.CompletedTask; }'#10'c.Response.StatusCode = 404;'#10'return Task.CompletedTask;'#10'}'#10,
     'static void Exec(HttpContext c, __KEp e, Dictionary<string, string> vals) { if (e.Act != null) Mvc(c, e.Act, vals); else Exec(c, e, vals, e.H); }'#10'static void Exec(HttpContext c, __KEp e, Dictionary<string, string> vals, __KH h)'#10'{'#10,
-    '__KB b = new __KB(c, vals);'#10'b.Extra = h._x;'#10'foreach (KeyValuePair<string, string> kv in vals) c.Request.RouteValues[kv.Key] = kv.Value;'#10'object r = h.Call(b);'#10'Result(c, r, null, false);'#10'}'#10'// valeur rendue par une API minimale ou une action'#10,
+    '__KB b = new __KB(c, vals);'#10'b.Extra = h._x;'#10'foreach (KeyValuePair<string, string> kv in vals) c.Request.RouteValues[kv.Key] = kv.Value;'#10'object r = h.Call(b);'#10'Result(c, r, null, false);'#10'}'#10,
+    '// resultat d''une tache (async) ou d''un ActionResult<T>'#10'internal static object Unwrap(object r)'#10'{'#10'while (true)'#10'{'#10'Task t = r as Task;'#10'if (t != null) { Wait(t); r = t.__Obj(); continue; }'#10,
+    'Microsoft.AspNetCore.Mvc.__IKConvert k = r as Microsoft.AspNetCore.Mvc.__IKConvert;'#10'if (k != null) { r = k.__KConvert(); continue; }'#10'return r;'#10'}'#10'}'#10'// [TempData] d''un modele de page : ecrite seulement si elle a change'#10,
+    '// (une valeur lue et gardee telle quelle disparait a la fin de la requete)'#10,
+    'public static void TempSave(Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionary td, string key, object v) { if (td != null && v != null && !v.Equals(td.Peek(key))) td[key] = v; }'#10'// valeur rendue par une API minimale ou une action'#10,
     'internal static void Result(HttpContext c, object r, Microsoft.AspNetCore.Mvc.ActionContext ac, bool api)'#10'{'#10'while (true)'#10'{'#10'Task t = r as Task;'#10'if (t != null) { Wait(t); r = t.__Obj(); continue; }'#10,
     'Microsoft.AspNetCore.Mvc.__IKConvert k = r as Microsoft.AspNetCore.Mvc.__IKConvert;'#10'if (k != null) { r = k.__KConvert(); continue; }'#10'break;'#10'}'#10'if (r == null) return;'#10'IResult ir = r as IResult;'#10,
     'if (ir != null) { Wait(ir.ExecuteAsync(c)); return; }'#10'Microsoft.AspNetCore.Mvc.IActionResult ar = r as Microsoft.AspNetCore.Mvc.IActionResult;'#10'if (ar != null)'#10'{'#10,
@@ -27681,19 +28371,21 @@ Const
     'Microsoft.AspNetCore.Mvc.ControllerContext cc = new Microsoft.AspNetCore.Mvc.ControllerContext();'#10'cc.HttpContext = c;'#10'cc.__Api = k.Api;'#10'foreach (KeyValuePair<string, string> kv in vals) cc.RouteData.Values[kv.Key] = kv.Value;'#10,
     'cc.RouteData.Values["controller"] = k.Name;'#10'cc.RouteData.Values["action"] = a.Name;'#10'if (k.Area != null) cc.RouteData.Values["area"] = k.Area;'#10,
     'foreach (KeyValuePair<string, object> kv in cc.RouteData.Values) c.Request.RouteValues[kv.Key] = kv.Value;'#10'Microsoft.AspNetCore.Mvc.ControllerBase cb = ctl as Microsoft.AspNetCore.Mvc.ControllerBase;'#10,
-    'if (cb != null) cb.ControllerContext = cc;'#10'__KB b = new __KB(c, vals);'#10'b.Mvc = true; b.Api = k.Api; b.MS = cc.ModelState;'#10'object r;'#10'try { r = k.Act(ctl, a.I, b); }'#10,
-    'catch (__KInvalid) { r = new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(cc.ModelState); }'#10'if (k.Api && !cc.ModelState.IsValid && r == null) r = new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(cc.ModelState);'#10,
-    'Result(c, r, cc, k.Api);'#10'IDisposable d = ctl as IDisposable;'#10'if (d != null) d.Dispose();'#10'}'#10'// ---------- vues Razor (phase 2) ----------'#10'// page Razor d''une adresse : Pages/a/b.cshtml, Pages/a/b/Index.cshtml, ou'#10,
-    '// d''une zone : /Identity/Account/Login -> Areas/Identity/Pages/Account/Login.cshtml'#10'static string RazorPage(string path)'#10'{'#10'string p = path.TrimEnd(''/'');'#10'string[] cand = new string[4];'#10'cand[0] = "Pages" + p + ".cshtml";'#10,
-    'cand[1] = "Pages" + p + "/Index.cshtml";'#10'int k = p.IndexOf(''/'', 1);'#10'if (k > 0)'#10'{'#10'string area = p.Substring(1, k - 1), rest = p.Substring(k);'#10'cand[2] = "Areas/" + area + "/Pages" + rest + ".cshtml";'#10,
-    'cand[3] = "Areas/" + area + "/Pages" + rest + "/Index.cshtml";'#10'}'#10'foreach (string x in cand)'#10'{'#10'if (x == null || x.IndexOf("..") >= 0 || x.IndexOf("/_") >= 0) continue;'#10,
-    'if (System.IO.File.Exists(System.IO.Path.Combine(App.Environment.ContentRootPath, x.Replace(''/'', System.IO.Path.DirectorySeparatorChar)))) return x;'#10'}'#10'return null;'#10'}'#10'internal static bool HasAction(string ctl, string action)'#10'{'#10,
-    'foreach (__KCtl k in __KReg.Load().Ctls)'#10'if (string.Equals(k.Name, ctl, StringComparison.OrdinalIgnoreCase))'#10'foreach (__KAction a in k.Actions) if (string.Equals(a.Name, action, StringComparison.OrdinalIgnoreCase)) return true;'#10,
-    'return false;'#10'}'#10'static string Cell(object v)'#10'{'#10'if (v == null) return "";'#10'if (v is string) return Html((string)v);'#10'if (v is bool) return (bool)v ? "&#10003;" : "";'#10'if (v is DateTime) { DateTime d = (DateTime)v; return Html(d.ToString()); }'#10,
-    'if (v is System.Collections.IEnumerable)'#10'{'#10'int n = 0;'#10'foreach (object o in (System.Collections.IEnumerable)v) n++;'#10'return "<i>" + n.ToString() + " \u00e9l\u00e9ment(s)</i>";'#10'}'#10'return Html(v.ToString());'#10'}'#10'static __KJObj Props(object o)'#10'{'#10,
-    '__KW w = new __KW(); w.Coll = new __KJObj();'#10'if (o != null)'#10'{'#10'System.Runtime.CompilerServices.__IAnonymous an = o as System.Runtime.CompilerServices.__IAnonymous;'#10,
-    'if (an != null) { string[] n = an.__Names(); object[] a = an.__Values(); for (int i = 0; i < n.Length; i++) w.Coll.Add(n[i], a[i]); }'#10'else __KReg.Get(o, w);'#10'}'#10'return w.Coll;'#10'}'#10'static string Links(string ctl, object id)'#10'{'#10,
-    'if (id == null || ctl == null) return "";'#10'string r = "";'#10'string[] acts = new string[] { "Details", "Edit", "Delete" };'#10'string[] fr = new string[] { "D\u00e9tails", "Modifier", "Supprimer" };'#10'for (int i = 0; i < 3; i++)'#10,
+    'if (cb != null) cb.ControllerContext = cc;'#10'// [ValidateAntiForgeryToken] : sans jeton valide, 400 (l''action n''est pas appelee)'#10'if (a.AF && c.Request.Method != "GET" && c.Request.Method != "HEAD")'#10'{'#10'string why;'#10'if (!__KAf.Valid(c, out why))'#10,
+    '{'#10'Log("info", "Microsoft.AspNetCore.Mvc.ViewFeatures.Filters.ValidateAntiforgeryTokenAuthorizationFilter", 1, "Antiforgery token validation failed. " + why);'#10'c.Response.StatusCode = 400;'#10'return;'#10'}'#10'}'#10'__KB b = new __KB(c, vals);'#10,
+    'b.Mvc = true; b.Api = k.Api; b.MS = cc.ModelState;'#10'object r;'#10'try { r = k.Act(ctl, a.I, b); }'#10'catch (__KInvalid) { r = new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(cc.ModelState); }'#10,
+    'if (k.Api && !cc.ModelState.IsValid && r == null) r = new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(cc.ModelState);'#10'Result(c, r, cc, k.Api);'#10'IDisposable d = ctl as IDisposable;'#10'if (d != null) d.Dispose();'#10'}'#10,
+    '// ---------- vues Razor (phase 2) ----------'#10#10'// page Razor d''une adresse : Pages/a/b.cshtml, Pages/a/b/Index.cshtml, ou'#10'// d''une zone : /Identity/Account/Login -> Areas/Identity/Pages/Account/Login.cshtml'#10,
+    'static string RazorPage(string path)'#10'{'#10'string p = path.TrimEnd(''/'');'#10'string[] cand = new string[4];'#10'cand[0] = "Pages" + p + ".cshtml";'#10'cand[1] = "Pages" + p + "/Index.cshtml";'#10'int k = p.IndexOf(''/'', 1);'#10'if (k > 0)'#10'{'#10,
+    'string area = p.Substring(1, k - 1), rest = p.Substring(k);'#10'cand[2] = "Areas/" + area + "/Pages" + rest + ".cshtml";'#10'cand[3] = "Areas/" + area + "/Pages" + rest + "/Index.cshtml";'#10'}'#10'foreach (string x in cand)'#10'{'#10,
+    'if (x == null || x.IndexOf("..") >= 0 || x.IndexOf("/_") >= 0) continue;'#10'if (System.IO.File.Exists(System.IO.Path.Combine(App.Environment.ContentRootPath, x.Replace(''/'', System.IO.Path.DirectorySeparatorChar)))) return x;'#10'}'#10'return null;'#10'}'#10,
+    'internal static bool HasAction(string ctl, string action)'#10'{'#10'foreach (__KCtl k in __KReg.Load().Ctls)'#10'if (string.Equals(k.Name, ctl, StringComparison.OrdinalIgnoreCase))'#10,
+    'foreach (__KAction a in k.Actions) if (string.Equals(a.Name, action, StringComparison.OrdinalIgnoreCase)) return true;'#10'return false;'#10'}'#10'static string Cell(object v)'#10'{'#10'if (v == null) return "";'#10'if (v is string) return Html((string)v);'#10,
+    'if (v is bool) return (bool)v ? "&#10003;" : "";'#10'if (v is DateTime) { DateTime d = (DateTime)v; return Html(d.ToString()); }'#10'if (v is System.Collections.IEnumerable)'#10'{'#10'int n = 0;'#10'foreach (object o in (System.Collections.IEnumerable)v) n++;'#10,
+    'return "<i>" + n.ToString() + " \u00e9l\u00e9ment(s)</i>";'#10'}'#10'return Html(v.ToString());'#10'}'#10'static __KJObj Props(object o)'#10'{'#10'__KW w = new __KW(); w.Coll = new __KJObj();'#10'if (o != null)'#10'{'#10,
+    'System.Runtime.CompilerServices.__IAnonymous an = o as System.Runtime.CompilerServices.__IAnonymous;'#10'if (an != null) { string[] n = an.__Names(); object[] a = an.__Values(); for (int i = 0; i < n.Length; i++) w.Coll.Add(n[i], a[i]); }'#10,
+    'else __KReg.Get(o, w);'#10'}'#10'return w.Coll;'#10'}'#10'static string Links(string ctl, object id)'#10'{'#10'if (id == null || ctl == null) return "";'#10'string r = "";'#10'string[] acts = new string[] { "Details", "Edit", "Delete" };'#10,
+    'string[] fr = new string[] { "D\u00e9tails", "Modifier", "Supprimer" };'#10'for (int i = 0; i < 3; i++)'#10,
     'if (HasAction(ctl, acts[i])) r += (r.Length > 0 ? " | " : "") + "<a href=\"/" + Html(ctl) + "/" + acts[i] + "/" + Html(id.ToString()) + "\">" + fr[i] + "</a>";'#10'return r;'#10'}'#10,
     'internal static void PageFile(HttpContext c, string view, object model, Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary vd, string ctl)'#10'{'#10,
     'bool exists = System.IO.File.Exists(System.IO.Path.Combine(App.Environment.ContentRootPath, view.Replace(''/'', System.IO.Path.DirectorySeparatorChar)));'#10'HttpResponse rs = c.Response;'#10'rs.ContentType = "text/html; charset=utf-8";'#10,
@@ -27717,7 +28409,395 @@ Const
     'public bool AllowSynchronousIO { get; set; }'#10'public void ListenAnyIP(int port) { _urls.Add("http://*:" + port.ToString()); }'#10,
     'public void ListenAnyIP(int port, Action<ListenOptions> configure) { ListenOptions l = new ListenOptions(); configure(l); _urls.Add("http://*:" + port.ToString()); }'#10,
     'public void ListenLocalhost(int port) { _urls.Add("http://localhost:" + port.ToString()); }'#10,
-    'public void ListenLocalhost(int port, Action<ListenOptions> configure) { ListenOptions l = new ListenOptions(); configure(l); _urls.Add("http://localhost:" + port.ToString()); }'#10'}'#10'}'#10);
+    'public void ListenLocalhost(int port, Action<ListenOptions> configure) { ListenOptions l = new ListenOptions(); configure(l); _urls.Add("http://localhost:" + port.ToString()); }'#10'}'#10'}'#10'namespace Microsoft.AspNetCore.Builder'#10'{'#10'using System;'#10,
+    'using System.Collections.Generic;'#10'using Microsoft.AspNetCore.Http;'#10'// regles de validation [EmailAddress], [Phone], [Url] (celles de'#10'// System.ComponentModel.DataAnnotations)'#10'public static class __KVal'#10'{'#10'public static bool Email(string s)'#10,
+    '{'#10'int k = s.IndexOf(''@'');'#10'return k > 0 && k != s.Length - 1 && k == s.LastIndexOf(''@'');'#10'}'#10'public static bool Phone(string s)'#10'{'#10'string v = s.Replace("+", "").TrimEnd();'#10'int x = v.ToLowerInvariant().LastIndexOf("x");'#10,
+    'if (x > 0) { bool dig = x + 1 < v.Length; for (int i = x + 1; i < v.Length; i++) if (!char.IsDigit(v[i])) dig = false; if (dig) v = v.Substring(0, x); }'#10'bool d = false;'#10'foreach (char c in v) if (char.IsDigit(c)) d = true;'#10,
+    'if (!d) return false;'#10'foreach (char c in v) if (!(char.IsDigit(c) || char.IsWhiteSpace(c) || c == ''-'' || c == ''.'' || c == ''('' || c == '')'')) return false;'#10'return true;'#10'}'#10'public static bool Url(string s)'#10'{'#10'string l = s.ToLowerInvariant();'#10,
+    'return l.StartsWith("http://") || l.StartsWith("https://") || l.StartsWith("ftp://");'#10'}'#10'}'#10'// jeton antifalsification : cookie aleatoire + jeton du formulaire'#10'// (SHA-256 du cookie et d''un secret cree au demarrage du serveur)'#10,
+    'public static class __KAf'#10'{'#10'internal const string CookieName = ".AspNetCore.Antiforgery.ZeroCs";'#10'internal const string Field = "__RequestVerificationToken";'#10'static string _secret;'#10'static string Secret()'#10'{'#10'if (_secret == null)'#10'{'#10,
+    'byte[] b = new byte[32];'#10'System.Security.Cryptography.RandomNumberGenerator.Create().GetBytes(b);'#10'_secret = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(b) + DateTime.Now.Ticks.ToString();'#10'}'#10'return _secret;'#10'}'#10,
+    'static string Hash(string ct)'#10'{'#10'byte[] h = System.Security.Cryptography.SHA256.Create().ComputeHash(System.Text.Encoding.UTF8.GetBytes(ct + "|" + Secret()));'#10,
+    'return "CfDJ8" + Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(h);'#10'}'#10'internal static string CookieToken(HttpContext c)'#10'{'#10'object o;'#10'if (c.Items.TryGetValue("__KAf", out o)) return (string)o;'#10,
+    'string t = c.Request.Cookies[CookieName];'#10'if (string.IsNullOrEmpty(t))'#10'{'#10'byte[] b = new byte[16];'#10'System.Security.Cryptography.RandomNumberGenerator.Create().GetBytes(b);'#10,
+    't = "CfDJ8" + Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(b);'#10,
+    'CookieOptions co = new CookieOptions(); co.HttpOnly = true; co.Path = c.Request.PathBase.HasValue ? c.Request.PathBase.ToString() : "/"; co.SameSite = SameSiteMode.Strict;'#10'c.Response.Cookies.Append(CookieName, t, co);'#10'}'#10,
+    'c.Items["__KAf"] = t;'#10'return t;'#10'}'#10'internal static string FormToken(HttpContext c) { return Hash(CookieToken(c)); }'#10'internal static bool Valid(HttpContext c, out string why)'#10'{'#10'why = null;'#10'string ct = c.Request.Cookies[CookieName];'#10,
+    'if (string.IsNullOrEmpty(ct)) { why = "The required antiforgery cookie \"" + CookieName + "\" is not present."; return false; }'#10'string f = null;'#10,
+    'if (c.Request.HasFormContentType) { Microsoft.Extensions.Primitives.StringValues v = c.Request.Form[Field]; if (v.Count > 0) f = v[0]; }'#10,
+    'if (string.IsNullOrEmpty(f)) { Microsoft.Extensions.Primitives.StringValues h; if (c.Request.Headers.TryGetValue("RequestVerificationToken", out h) && h.Count > 0) f = h[0]; }'#10,
+    'if (string.IsNullOrEmpty(f)) { why = "The required antiforgery request token was not provided in either form field \"" + Field + "\" or header value \"RequestVerificationToken\"."; return false; }'#10,
+    'if (f != Hash(ct)) { why = "The antiforgery cookie token and request token do not match."; return false; }'#10'return true;'#10'}'#10'}'#10'}'#10'namespace System.Net'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10,
+    '// Kestrel, phase 3 : adresse IP (IPv4 ; ::1 et :: pour IPv6)'#10'// ConnectionInfo.RemoteIpAddress, ForwardedHeadersOptions.KnownProxies'#10'public class IPAddress'#10'{'#10'internal int[] __B = new int[4];'#10'internal bool __V6;'#10,
+    'public static readonly IPAddress Any = __V4(0, 0, 0, 0);'#10'public static readonly IPAddress Loopback = __V4(127, 0, 0, 1);'#10'public static readonly IPAddress Broadcast = __V4(255, 255, 255, 255);'#10,
+    'public static readonly IPAddress None = __V4(255, 255, 255, 255);'#10'public static readonly IPAddress IPv6Loopback = __V6a(1);'#10'public static readonly IPAddress IPv6Any = __V6a(0);'#10'public static readonly IPAddress IPv6None = __V6a(0);'#10,
+    'public IPAddress(byte[] address) { if (address != null && address.Length == 4) for (int i = 0; i < 4; i++) __B[i] = address[i]; else if (address != null && address.Length == 16) { __V6 = true; __B[3] = address[15]; } }'#10,
+    'public IPAddress(long newAddress) { for (int i = 0; i < 4; i++) __B[i] = (int)((newAddress >> (8 * i)) & 255); }'#10,
+    'internal static IPAddress __V4(int a, int b, int c, int d) { IPAddress r = new IPAddress(0L); r.__B[0] = a & 255; r.__B[1] = b & 255; r.__B[2] = c & 255; r.__B[3] = d & 255; return r; }'#10,
+    'static IPAddress __V6a(int last) { IPAddress r = new IPAddress(0L); r.__V6 = true; r.__B[3] = last; return r; }'#10,
+    'public static IPAddress Parse(string ipString) { IPAddress a; if (!TryParse(ipString, out a)) throw new FormatException("An invalid IP address was specified."); return a; }'#10,
+    'public static bool TryParse(string ipString, out IPAddress address)'#10'{'#10'address = null;'#10'if (ipString == null) return false;'#10'string s = ipString.Trim();'#10'if (s.StartsWith("[") && s.EndsWith("]")) s = s.Substring(1, s.Length - 2);'#10,
+    'if (s == "::1") { address = IPv6Loopback; return true; }'#10'if (s == "::") { address = IPv6Any; return true; }'#10'if (s.StartsWith("::ffff:")) s = s.Substring(7);'#10'string[] p = s.Split(''.'');'#10'if (p.Length != 4) return false;'#10'int[] v = new int[4];'#10,
+    'for (int i = 0; i < 4; i++)'#10'{'#10'if (p[i].Length == 0 || p[i].Length > 3) return false;'#10'for (int k = 0; k < p[i].Length; k++) if (p[i][k] < ''0'' || p[i][k] > ''9'') return false;'#10'v[i] = int.Parse(p[i]);'#10'if (v[i] > 255) return false;'#10'}'#10,
+    'address = __V4(v[0], v[1], v[2], v[3]);'#10'return true;'#10'}'#10,
+    'public static bool IsLoopback(IPAddress address) { if (address == null) return false; if (address.__V6) return address.__B[3] == 1 && address.__B[0] == 0 && address.__B[1] == 0 && address.__B[2] == 0; return address.__B[0] == 127; }'#10,
+    'public byte[] GetAddressBytes() { if (__V6) { byte[] r6 = new byte[16]; r6[15] = (byte)__B[3]; return r6; } byte[] r = new byte[4]; for (int i = 0; i < 4; i++) r[i] = (byte)__B[i]; return r; }'#10,
+    'public IPAddress MapToIPv4() { return __V6 && __B[3] == 1 ? Loopback : this; }'#10'public IPAddress MapToIPv6() { return this; }'#10'public bool IsIPv4MappedToIPv6 { get { return false; } }'#10,
+    'public override string ToString() { if (__V6) return __B[3] == 1 ? "::1" : "::"; return __B[0].ToString() + "." + __B[1].ToString() + "." + __B[2].ToString() + "." + __B[3].ToString(); }'#10,
+    'public override bool Equals(object comparand) { IPAddress o = comparand as IPAddress; if (o == null) return false; if (o.__V6 != __V6) return false; for (int i = 0; i < 4; i++) if (o.__B[i] != __B[i]) return false; return true; }'#10,
+    'public override int GetHashCode() { return (__B[0] << 24) | (__B[1] << 16) | (__B[2] << 8) | __B[3]; }'#10'public static implicit operator string(IPAddress a) { return a == null ? null : a.ToString(); }'#10,
+    'internal static bool __InNet(IPAddress a, IPAddress net, int len)'#10'{'#10'if (a == null || net == null || a.__V6 != net.__V6) return false;'#10'if (a.__V6) return a.Equals(net);'#10,
+    'int x = (a.__B[0] << 24) | (a.__B[1] << 16) | (a.__B[2] << 8) | a.__B[3];'#10'int y = (net.__B[0] << 24) | (net.__B[1] << 16) | (net.__B[2] << 8) | net.__B[3];'#10'if (len <= 0) return true;'#10'if (len >= 32) return x == y;'#10'int m = -1 << (32 - len);'#10,
+    'return (x & m) == (y & m);'#10'}'#10'}'#10'}'#10);
+
+{ Module R : execution des vues Razor (Kestrel, phase 2) }
+Const
+  ZLIBR_COUNT = 344;
+  ZLIBR_LINES : Array[1..ZLIBR_COUNT] Of String[240] = (
+    'namespace Microsoft.AspNetCore.Html'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'// contenu HTML deja encode (Html.Raw, tag helpers, RenderBody...)'#10,
+    'public interface IHtmlContent { void WriteTo(System.IO.TextWriter writer, System.Text.Encodings.Web.HtmlEncoder encoder); }'#10'public interface IHtmlContentBuilder : IHtmlContent'#10'{'#10'IHtmlContentBuilder Append(string unencoded);'#10,
+    'IHtmlContentBuilder AppendHtml(string encoded);'#10'IHtmlContentBuilder AppendHtml(IHtmlContent content);'#10'IHtmlContentBuilder Clear();'#10'}'#10'public class HtmlString : IHtmlContent'#10'{'#10'public static readonly HtmlString Empty = new HtmlString("");'#10,
+    'public static readonly HtmlString NewLine = new HtmlString("\r\n");'#10'public HtmlString(string value) { Value = value; }'#10'public string Value { get; }'#10,
+    'public void WriteTo(System.IO.TextWriter writer, System.Text.Encodings.Web.HtmlEncoder encoder) { if (Value != null) writer.Write(Value); }'#10'public override string ToString() { return Value == null ? "" : Value; }'#10'}'#10,
+    'public class HtmlContentBuilder : IHtmlContentBuilder'#10'{'#10'System.Text.StringBuilder _b = new System.Text.StringBuilder();'#10'public HtmlContentBuilder() { }'#10'public int Count { get { return _b.Length > 0 ? 1 : 0; } }'#10,
+    'public IHtmlContentBuilder Append(string unencoded) { if (unencoded != null) _b.Append(System.Text.Encodings.Web.HtmlEncoder.Default.Encode(unencoded)); return this; }'#10,
+    'public IHtmlContentBuilder AppendHtml(string encoded) { if (encoded != null) _b.Append(encoded); return this; }'#10,
+    'public IHtmlContentBuilder AppendHtml(IHtmlContent content) { _b.Append(Microsoft.AspNetCore.Builder.__KRazor.Html(content)); return this; }'#10'public IHtmlContentBuilder Clear() { _b = new System.Text.StringBuilder(); return this; }'#10,
+    'public void WriteTo(System.IO.TextWriter writer, System.Text.Encodings.Web.HtmlEncoder encoder) { writer.Write(_b.ToString()); }'#10'public override string ToString() { return _b.ToString(); }'#10'}'#10'}'#10'namespace Microsoft.AspNetCore.Mvc.Razor'#10'{'#10,
+    'using System;'#10'using System.Collections.Generic;'#10'using System.Threading.Tasks;'#10'using Microsoft.AspNetCore.Http;'#10'using Microsoft.AspNetCore.Html;'#10'using Microsoft.AspNetCore.Builder;'#10'// ---------------- Razor (phase 2) ----------------'#10,
+    '// Zero C# traduit chaque vue .cshtml en une classe derivee de RazorPage<T>'#10'// (espace AspNetCoreGeneratedDocument) : ExecuteAsync ecrit le HTML par'#10'// WriteLiteral (texte) et Write (expressions, encodees) ; les tag helpers'#10,
+    '// passent par __TB (debut), __TA/__TP/__TF/__TI (attributs), __TO (fin des'#10'// attributs) et __TE (fin de l''element).'#10'public abstract class RazorPageBase'#10'{'#10'internal System.Text.StringBuilder __o = new System.Text.StringBuilder();'#10,
+    'internal __KVc __vc;'#10'internal string __path;'#10'internal Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary __vd;'#10'internal Dictionary<string, __KSec> __secs = new Dictionary<string, __KSec>();'#10,
+    'internal Dictionary<string, __KSec> __child;     // sections de la page (mise en page)'#10'internal string __body;                           // corps (mise en page)'#10'internal bool __bodyDone;'#10'internal List<__KTag> __tags = new List<__KTag>();'#10,
+    'Microsoft.AspNetCore.Mvc.ViewFeatures.DynamicViewData _vb;'#10'Microsoft.AspNetCore.Mvc.IUrlHelper _url;'#10'Microsoft.AspNetCore.Mvc.Rendering.ViewContext _vctx;'#10'public string Layout { get; set; }'#10,
+    'public string Path { get { return "/" + __path; } }'#10'public Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary ViewData { get { return __vd; } }'#10,
+    'public Microsoft.AspNetCore.Mvc.ViewFeatures.DynamicViewData ViewBag { get { if (_vb == null) _vb = new Microsoft.AspNetCore.Mvc.ViewFeatures.DynamicViewData(__vd); return _vb; } }'#10,
+    'public Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionary TempData { get { return __vc.TempData; } }'#10'public HttpContext Context { get { return __vc.Http; } }'#10'// comme PageBase des Razor Pages'#10,
+    'public HttpRequest Request { get { return __vc.Http.Request; } }'#10'public HttpResponse Response { get { return __vc.Http.Response; } }'#10'public System.Security.Claims.ClaimsPrincipal User { get { return __vc.Http.User; } }'#10,
+    'public Microsoft.AspNetCore.Mvc.IUrlHelper Url { get { if (_url == null) _url = new Microsoft.AspNetCore.Mvc.UrlHelper(__vc.Action); return _url; } }'#10,
+    'public Microsoft.AspNetCore.Mvc.Rendering.ViewContext ViewContext { get { if (_vctx == null) { _vctx = new Microsoft.AspNetCore.Mvc.Rendering.ViewContext(); _vctx.HttpContext = __vc.Http; _vctx.RouteData = __vc.Action.RouteData; _vctx.ViewD',
+    'ata = __vd; _vctx.TempData = __vc.TempData; _vctx.ExecutingFilePath = Path; } return _vctx; } }'#10'public abstract Task ExecuteAsync();'#10'public virtual void __Inject(IServiceProvider __sp) { }'#10'internal virtual void __Init() { }'#10,
+    'public virtual void WriteLiteral(string value) { if (value != null) __o.Append(value); }'#10'// Kestrel, phase 3 : href="~/..." -> PathBase de la requete (derriere un'#10'// mandataire inverse, /crm/...)'#10,
+    'protected void __PB() { if (__vc != null && __vc.Http != null) __o.Append(__vc.Http.Request.PathBase.ToString()); }'#10'protected string __PBs() { return __vc != null && __vc.Http != null ? __vc.Http.Request.PathBase.ToString() : ""; }'#10,
+    'public virtual void WriteLiteral(object value) { if (value != null) __o.Append(value.ToString()); }'#10'public virtual void Write(object value)'#10'{'#10'if (value == null) return;'#10'string s = value as string;'#10,
+    'if (s != null) { __o.Append(__KRazor.Enc(s)); return; }'#10'IHtmlContent h = value as IHtmlContent;'#10'if (h != null) { __o.Append(__KRazor.Html(h)); return; }'#10'__o.Append(__KRazor.Enc(value.ToString()));'#10'}'#10,
+    'public virtual void Write(string value) { if (value != null) __o.Append(__KRazor.Enc(value)); }'#10'// attribut conditionnel : selected="@vrai" ; null ou false -> absent'#10'protected void __WA(string prefix, object value)'#10'{'#10,
+    'if (value == null) return;'#10'if (value is bool) { if ((bool)value) { __o.Append(prefix); __o.Append("=\""); __o.Append(prefix.Trim()); __o.Append(''"''); } return; }'#10'__o.Append(prefix); __o.Append("=\"");'#10,
+    'IHtmlContent h = value as IHtmlContent;'#10'__o.Append(h != null ? __KRazor.Html(h) : __KRazor.Enc(value.ToString()));'#10'__o.Append(''"'');'#10'}'#10,
+    'protected string __S(object value) { if (value == null) return null; IHtmlContent h = value as IHtmlContent; if (h != null) return __KRazor.Html(h); return value.ToString(); }'#10,
+    'protected string __E(object value) { if (value == null) return ""; IHtmlContent h = value as IHtmlContent; if (h != null) return __KRazor.Html(h); return __KRazor.Enc(value.ToString()); }'#10'// ---- sections et mise en page ----'#10,
+    'public void DefineSection(string name, Action section) { __DefS(name, section); }'#10'protected void __DefS(string name, Action a)'#10'{'#10,
+    'if (__secs.ContainsKey(name)) throw new InvalidOperationException("Section ''" + name + "'' is already defined.");'#10'__KSec s = new __KSec(); s.Owner = this; s.A = a; __secs[name] = s;'#10'}'#10'protected void __DefSA(string name, Func<Task> f)'#10'{'#10,
+    'if (__secs.ContainsKey(name)) throw new InvalidOperationException("Section ''" + name + "'' is already defined.");'#10'__KSec s = new __KSec(); s.Owner = this; s.F = f; __secs[name] = s;'#10'}'#10'public IHtmlContent RenderBody()'#10'{'#10,
+    'if (__body == null) throw new InvalidOperationException("RenderBody invocation is not valid on ''" + Path + "'' : the page is not a layout.");'#10'__bodyDone = true;'#10'return new HtmlString(__body);'#10'}'#10,
+    'public bool IsSectionDefined(string name) { return __child != null && __child.ContainsKey(name); }'#10'public IHtmlContent RenderSection(string name) { return RenderSection(name, true); }'#10,
+    'public IHtmlContent RenderSection(string name, bool required)'#10'{'#10'__KSec s;'#10'if (__child == null || !__child.TryGetValue(name, out s))'#10'{'#10,
+    'if (required) throw new InvalidOperationException("The layout page ''" + Path + "'' cannot find the section ''" + name + "'' in the content page ''" + __vc.Main + "''.");'#10'return null;'#10'}'#10,
+    'if (s.Done) throw new InvalidOperationException("RenderSection has already been called for the section ''" + name + "''.");'#10's.Done = true;'#10'System.Text.StringBuilder save = s.Owner.__o;'#10's.Owner.__o = new System.Text.StringBuilder();'#10,
+    'if (s.A != null) s.A(); else __KServer.Wait(s.F());'#10'string r = s.Owner.__o.ToString();'#10's.Owner.__o = save;'#10'return new HtmlString(r);'#10'}'#10,
+    'public Task<IHtmlContent> RenderSectionAsync(string name) { return Task.FromResult<IHtmlContent>(RenderSection(name, true)); }'#10,
+    'public Task<IHtmlContent> RenderSectionAsync(string name, bool required) { return Task.FromResult<IHtmlContent>(RenderSection(name, required)); }'#10'public void IgnoreBody() { __bodyDone = true; }'#10,
+    'public void IgnoreSection(string name) { __KSec s; if (__child != null && __child.TryGetValue(name, out s)) s.Done = true; }'#10'// ---- expressions de modele (asp-for, Html.XxxFor) ----'#10,
+    'protected Microsoft.AspNetCore.Mvc.ViewFeatures.ModelExpression __Me(string name, Type root, Func<object> owner, Func<object> value)'#10'{'#10'return new Microsoft.AspNetCore.Mvc.ViewFeatures.ModelExpression(name, root, owner, value);'#10'}'#10,
+    '// ---- tag helpers ----'#10'protected void __TB(string name, bool selfClosing)'#10'{'#10'__KTag t = new __KTag(); t.Name = name; t.Low = name.ToLowerInvariant(); t.Self = selfClosing;'#10'__tags.Add(t);'#10'}'#10,
+    '__KTag Cur { get { return __tags[__tags.Count - 1]; } }'#10'protected void __TA(string name, string html) { Cur.AN.Add(name); Cur.AV.Add(html); }'#10'protected void __TC0(string name, object value)'#10'{'#10'if (value == null) return;'#10,
+    'if (value is bool) { if ((bool)value) { Cur.AN.Add(name); Cur.AV.Add(name); } return; }'#10'Cur.AN.Add(name); Cur.AV.Add(__E(value));'#10'}'#10,
+    'protected void __TP(string name, string value) { Cur.P[name.ToLowerInvariant()] = value; Cur.PN.Add(name); }'#10,
+    'protected void __TF(string name, Microsoft.AspNetCore.Mvc.ViewFeatures.ModelExpression e) { if (name == "asp-validation-for") Cur.VFor = e; else Cur.For = e; }'#10,
+    'protected void __TI(string name, object value) { if (name == "asp-items") Cur.Items = value; else { Cur.PModel = value; Cur.HasModel = true; } }'#10'protected void __TO()'#10'{'#10'__KTag t = Cur;'#10,
+    'if (t.Self) { __KTagHelpers.Run(this, t, null); __tags.RemoveAt(__tags.Count - 1); return; }'#10'__KTagHelpers.Start(this, t);'#10't.Saved = __o;'#10'__o = new System.Text.StringBuilder();'#10'}'#10'protected void __TE(bool empty)'#10'{'#10'__KTag t = Cur;'#10,
+    'string content = __o.ToString();'#10'__o = t.Saved;'#10'__KTagHelpers.Run(this, t, empty ? null : content);'#10'__tags.RemoveAt(__tags.Count - 1);'#10'}'#10'internal __KTag __Find(string low)'#10'{'#10,
+    'for (int i = __tags.Count - 1; i >= 0; i--) if (__tags[i].Low == low) return __tags[i];'#10'return null;'#10'}'#10'}'#10'public abstract class RazorPage : RazorPageBase'#10'{'#10'}'#10'public abstract class RazorPage<TModel> : RazorPage'#10'{'#10,
+    'Microsoft.AspNetCore.Mvc.ViewFeatures.HtmlHelper<TModel> _html;'#10'public TModel Model'#10'{'#10'get'#10'{'#10'object o = __vd == null ? null : __vd.Model;'#10'if (o == null) return default(TModel);'#10'return (TModel)o;'#10'}'#10'}'#10,
+    'public Microsoft.AspNetCore.Mvc.ViewFeatures.HtmlHelper<TModel> Html { get { if (_html == null) _html = new Microsoft.AspNetCore.Mvc.ViewFeatures.HtmlHelper<TModel>(this); return _html; } }'#10'}'#10'}'#10'namespace Microsoft.AspNetCore.Mvc.Rendering'#10,
+    '{'#10'using System;'#10'using System.Collections.Generic;'#10'public class ViewContext'#10'{'#10'public ViewContext() { }'#10'public Microsoft.AspNetCore.Http.HttpContext HttpContext { get; set; }'#10,
+    'public Microsoft.AspNetCore.Routing.RouteData RouteData { get; set; }'#10'public Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary ViewData { get; set; }'#10,
+    'public Microsoft.AspNetCore.Mvc.ViewFeatures.ITempDataDictionary TempData { get; set; }'#10'public Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary ModelState { get { return ViewData == null ? null : ViewData.ModelState; } }'#10,
+    'public string ExecutingFilePath { get; set; }'#10'public bool ClientValidationEnabled { get { return true; } }'#10'}'#10'public enum Html5DateRenderingMode { Rfc3339 = 0, CurrentCulture = 1 }'#10'}'#10'namespace Microsoft.AspNetCore.Mvc.ViewFeatures'#10'{'#10,
+    'using System;'#10'using System.Collections.Generic;'#10'using System.Threading.Tasks;'#10'using Microsoft.AspNetCore.Http;'#10'using Microsoft.AspNetCore.Html;'#10'using Microsoft.AspNetCore.Builder;'#10'using Microsoft.AspNetCore.Mvc.Rendering;'#10,
+    '// expression d''une vue : m => m.Input.Email (Zero C# n''a pas d''arbres'#10'// d''expressions : le compilateur donne le nom et des fonctions qui lisent'#10'// le proprietaire et la valeur)'#10'public sealed class ModelExpression'#10'{'#10'internal Type __root;'#10,
+    'Func<object> _owner, _val;'#10'bool _got;'#10'object _v;'#10'__KProp _md;'#10'bool _mdDone;'#10'internal ModelExpression(string name, Type root, Func<object> owner, Func<object> value) { Name = name; __root = root; _owner = owner; _val = value; }'#10,
+    'public string Name { get; }'#10'public object Model'#10'{'#10'get'#10'{'#10'if (!_got) { _got = true; _v = null; if (_val != null) { try { _v = _val(); } catch (NullReferenceException) { _v = null; } } }'#10'return _v;'#10'}'#10'}'#10,
+    'internal object __Owner() { if (_owner == null) return null; try { return _owner(); } catch (NullReferenceException) { return null; } }'#10,
+    'internal __KProp __Md { get { if (!_mdDone) { _mdDone = true; _md = __KRazor.Meta(this); } return _md; } }'#10'internal string __Last { get { string n = Name; int k = n.LastIndexOf(''.''); return k >= 0 ? n.Substring(k + 1) : n; } }'#10,
+    '// nom affiche : [Display(Name)], sinon le nom de la propriete'#10,
+    'public string __Display { get { __KProp p = __Md; if (p != null && p.Display != null) return p.Display; string l = __Last; int b = l.IndexOf(''[''); return b >= 0 ? l.Substring(0, b) : l; } }'#10,
+    'public string __Id { get { return __KRazor.IdOf(Name); } }'#10'}'#10'// formulaire de Html.BeginForm : </form> a la fin du using'#10'public sealed class MvcForm : IDisposable'#10'{'#10'Microsoft.AspNetCore.Mvc.Razor.RazorPageBase _p;'#10'bool _af;'#10,
+    'internal MvcForm(Microsoft.AspNetCore.Mvc.Razor.RazorPageBase p, bool af) { _p = p; _af = af; }'#10'public void EndForm() { Dispose(); }'#10'public void Dispose()'#10'{'#10'if (_p == null) return;'#10,
+    'if (_af) _p.__o.Append(__KRazor.AntiforgeryInput(_p.__vc.Http));'#10'_p.__o.Append("</form>");'#10'_p = null;'#10'}'#10'}'#10'public class HtmlHelper : Microsoft.AspNetCore.Mvc.Rendering.IHtmlHelper'#10'{'#10'internal Microsoft.AspNetCore.Mvc.Razor.RazorPageBase _p;'#10,
+    'internal HtmlHelper(Microsoft.AspNetCore.Mvc.Razor.RazorPageBase p) { _p = p; }'#10'public ViewDataDictionary ViewData { get { return _p.__vd; } }'#10'public ITempDataDictionary TempData { get { return _p.TempData; } }'#10,
+    'public ViewContext ViewContext { get { return _p.ViewContext; } }'#10'public IHtmlContent Raw(string value) { return new HtmlString(value); }'#10,
+    'public IHtmlContent Raw(object value) { return new HtmlString(value == null ? null : value.ToString()); }'#10'public string Encode(string value) { return __KRazor.Enc(value); }'#10,
+    'public string Encode(object value) { return value == null ? "" : __KRazor.Enc(value.ToString()); }'#10'public string FormatValue(object value, string format) { return __KRazor.Fmt(value, format); }'#10'public string IdForModel() { return ""; }'#10,
+    'public string GenerateIdFromName(string fullName) { return __KRazor.IdOf(fullName); }'#10'public IHtmlContent AntiForgeryToken() { return new HtmlString(__KRazor.AntiforgeryInput(_p.__vc.Http)); }'#10,
+    'public IHtmlContent ActionLink(string linkText, string actionName) { return ActionLink(linkText, actionName, null, null, null); }'#10,
+    'public IHtmlContent ActionLink(string linkText, string actionName, object routeValues) { return ActionLink(linkText, actionName, null, routeValues, null); }'#10,
+    'public IHtmlContent ActionLink(string linkText, string actionName, object routeValues, object htmlAttributes) { return ActionLink(linkText, actionName, null, routeValues, htmlAttributes); }'#10,
+    'public IHtmlContent ActionLink(string linkText, string actionName, string controllerName) { return ActionLink(linkText, actionName, controllerName, null, null); }'#10,
+    'public IHtmlContent ActionLink(string linkText, string actionName, string controllerName, object routeValues, object htmlAttributes)'#10'{'#10,
+    'if (string.IsNullOrEmpty(linkText)) throw new ArgumentException("Value cannot be null or empty.", "linkText");'#10'string href = _p.Url.Action(actionName, controllerName, routeValues);'#10,
+    'return new HtmlString("<a" + __KRazor.Attrs(htmlAttributes) + " href=\"" + __KRazor.Enc(href) + "\">" + __KRazor.Enc(linkText) + "</a>");'#10'}'#10,
+    'public IHtmlContent RouteLink(string linkText, object routeValues) { return new HtmlString("<a href=\"" + __KRazor.Enc(_p.Url.RouteUrl(null, routeValues)) + "\">" + __KRazor.Enc(linkText) + "</a>"); }'#10,
+    'public MvcForm BeginForm() { return BeginForm(null, null, null, FormMethod.Post, null, null); }'#10,
+    'public MvcForm BeginForm(string actionName, string controllerName) { return BeginForm(actionName, controllerName, null, FormMethod.Post, null, null); }'#10,
+    'public MvcForm BeginForm(string actionName, string controllerName, FormMethod method) { return BeginForm(actionName, controllerName, null, method, null, null); }'#10,
+    'public MvcForm BeginForm(string actionName, string controllerName, object routeValues) { return BeginForm(actionName, controllerName, routeValues, FormMethod.Post, null, null); }'#10,
+    'public MvcForm BeginForm(string actionName, string controllerName, object routeValues, FormMethod method, bool? antiforgery, object htmlAttributes)'#10'{'#10,
+    'string action = actionName == null && controllerName == null && routeValues == null ? _p.__vc.Http.Request.Path.ToString() + _p.__vc.Http.Request.QueryString.ToString() : _p.Url.Action(actionName, controllerName, routeValues);'#10,
+    'string m = method == FormMethod.Get ? "get" : "post";'#10'_p.__o.Append("<form" + __KRazor.Attrs(htmlAttributes) + " action=\"" + __KRazor.Enc(action) + "\" method=\"" + m + "\">");'#10,
+    'return new MvcForm(_p, antiforgery == null ? m == "post" : antiforgery.Value);'#10'}'#10'public string DisplayNameFor(ModelExpression expression) { return expression.__Display; }'#10'public string DisplayName(string expression) { return expression; }'#10,
+    'public IHtmlContent DisplayFor(ModelExpression expression) { return new HtmlString(__KRazor.Display(expression)); }'#10'public string DisplayTextFor(ModelExpression expression) { return __KRazor.Fmt(expression.Model, null); }'#10,
+    'public string IdFor(ModelExpression expression) { return expression.__Id; }'#10'public string NameFor(ModelExpression expression) { return expression.Name; }'#10,
+    'public string ValueFor(ModelExpression expression) { return __KRazor.Value(_p, expression); }'#10'public IHtmlContent EditorFor(ModelExpression expression) { return new HtmlString(__KRazor.Editor(_p, expression, null, true)); }'#10,
+    'public IHtmlContent TextBoxFor(ModelExpression expression) { return TextBoxFor(expression, null, null); }'#10,
+    'public IHtmlContent TextBoxFor(ModelExpression expression, object htmlAttributes) { return TextBoxFor(expression, null, htmlAttributes); }'#10,
+    'public IHtmlContent TextBoxFor(ModelExpression expression, string format, object htmlAttributes) { return new HtmlString(__KRazor.InputHtml(_p, expression, "text", htmlAttributes, format)); }'#10,
+    'public IHtmlContent PasswordFor(ModelExpression expression) { return PasswordFor(expression, null); }'#10,
+    'public IHtmlContent PasswordFor(ModelExpression expression, object htmlAttributes) { return new HtmlString(__KRazor.InputHtml(_p, expression, "password", htmlAttributes, null)); }'#10,
+    'public IHtmlContent HiddenFor(ModelExpression expression) { return HiddenFor(expression, null); }'#10,
+    'public IHtmlContent HiddenFor(ModelExpression expression, object htmlAttributes) { return new HtmlString(__KRazor.InputHtml(_p, expression, "hidden", htmlAttributes, null)); }'#10,
+    'public IHtmlContent CheckBoxFor(ModelExpression expression) { return CheckBoxFor(expression, null); }'#10,
+    'public IHtmlContent CheckBoxFor(ModelExpression expression, object htmlAttributes) { return new HtmlString(__KRazor.InputHtml(_p, expression, "checkbox", htmlAttributes, null) + "<input name=\"" + __KRazor.Enc(expression.Name) + "\" type=\"',
+    'hidden\" value=\"false\" />"); }'#10'public IHtmlContent TextAreaFor(ModelExpression expression) { return TextAreaFor(expression, null); }'#10,
+    'public IHtmlContent TextAreaFor(ModelExpression expression, object htmlAttributes) { return new HtmlString(__KRazor.TextAreaHtml(_p, expression, htmlAttributes)); }'#10,
+    'public IHtmlContent LabelFor(ModelExpression expression) { return LabelFor(expression, null, null); }'#10'public IHtmlContent LabelFor(ModelExpression expression, object htmlAttributes) { return LabelFor(expression, null, htmlAttributes); }'#10,
+    'public IHtmlContent LabelFor(ModelExpression expression, string labelText, object htmlAttributes) { return new HtmlString("<label" + __KRazor.Attrs(htmlAttributes) + " for=\"" + __KRazor.Enc(expression.__Id) + "\">" + __KRazor.Enc(labelText',
+    ' == null ? expression.__Display : labelText) + "</label>"); }'#10'public IHtmlContent DropDownListFor(ModelExpression expression, IEnumerable<SelectListItem> selectList) { return DropDownListFor(expression, selectList, null, null); }'#10,
+    'public IHtmlContent DropDownListFor(ModelExpression expression, IEnumerable<SelectListItem> selectList, string optionLabel) { return DropDownListFor(expression, selectList, optionLabel, null); }'#10,
+    'public IHtmlContent DropDownListFor(ModelExpression expression, IEnumerable<SelectListItem> selectList, string optionLabel, object htmlAttributes)'#10'{'#10'System.Text.StringBuilder b = new System.Text.StringBuilder();'#10,
+    'b.Append("<select" + __KRazor.Attrs(htmlAttributes) + __KRazor.ValAttrs(_p, expression) + " id=\"" + __KRazor.Enc(expression.__Id) + "\" name=\"" + __KRazor.Enc(expression.Name) + "\">");'#10,
+    'if (optionLabel != null) b.Append("<option value=\"\">" + __KRazor.Enc(optionLabel) + "</option>");'#10'b.Append(__KRazor.Options(selectList, __KRazor.Current(_p, expression)));'#10'b.Append("</select>");'#10'return new HtmlString(b.ToString());'#10'}'#10,
+    'public IHtmlContent ValidationMessageFor(ModelExpression expression) { return ValidationMessageFor(expression, null, null); }'#10,
+    'public IHtmlContent ValidationMessageFor(ModelExpression expression, string message) { return ValidationMessageFor(expression, message, null); }'#10,
+    'public IHtmlContent ValidationMessageFor(ModelExpression expression, string message, object htmlAttributes) { return new HtmlString(__KRazor.ValMsg(_p, expression.Name, message, htmlAttributes)); }'#10,
+    'public IHtmlContent ValidationMessage(string expression) { return new HtmlString(__KRazor.ValMsg(_p, expression, null, null)); }'#10'public IHtmlContent ValidationSummary() { return ValidationSummary(false, null); }'#10,
+    'public IHtmlContent ValidationSummary(bool excludePropertyErrors) { return ValidationSummary(excludePropertyErrors, null); }'#10'public IHtmlContent ValidationSummary(string message) { return ValidationSummary(false, message); }'#10,
+    'public IHtmlContent ValidationSummary(bool excludePropertyErrors, string message)'#10'{'#10'string s = __KRazor.Summary(_p, excludePropertyErrors, null, message);'#10'return s == null ? (IHtmlContent)HtmlString.Empty : new HtmlString(s);'#10'}'#10,
+    'public Task<IHtmlContent> PartialAsync(string partialViewName) { return Task.FromResult<IHtmlContent>(Partial(partialViewName, null, null, false)); }'#10,
+    'public Task<IHtmlContent> PartialAsync(string partialViewName, object model) { return Task.FromResult<IHtmlContent>(Partial(partialViewName, model, null, true)); }'#10,
+    'public Task<IHtmlContent> PartialAsync(string partialViewName, object model, ViewDataDictionary viewData) { return Task.FromResult<IHtmlContent>(Partial(partialViewName, model, viewData, true)); }'#10,
+    'public IHtmlContent Partial(string partialViewName) { return Partial(partialViewName, null, null, false); }'#10'public IHtmlContent Partial(string partialViewName, object model) { return Partial(partialViewName, model, null, true); }'#10,
+    'public Task RenderPartialAsync(string partialViewName) { _p.__o.Append(__KRazor.RenderPartial(_p, partialViewName, null, null, false)); return Task.CompletedTask; }'#10,
+    'public Task RenderPartialAsync(string partialViewName, object model) { _p.__o.Append(__KRazor.RenderPartial(_p, partialViewName, model, null, true)); return Task.CompletedTask; }'#10,
+    'public void RenderPartial(string partialViewName) { _p.__o.Append(__KRazor.RenderPartial(_p, partialViewName, null, null, false)); }'#10,
+    'public void RenderPartial(string partialViewName, object model) { _p.__o.Append(__KRazor.RenderPartial(_p, partialViewName, model, null, true)); }'#10,
+    'IHtmlContent Partial(string name, object model, ViewDataDictionary vd, bool hasModel) { return new HtmlString(__KRazor.RenderPartial(_p, name, model, vd, hasModel)); }'#10'// liste d''une enumeration (asp-items) : valeur entiere, texte = nom'#10,
+    'public IEnumerable<SelectListItem> GetEnumSelectList<TEnum>()'#10'{'#10'List<SelectListItem> r = new List<SelectListItem>();'#10'TEnum[] vs = Enum.GetValues<TEnum>();'#10'for (int i = 0; i < vs.Length; i++)'#10'{'#10'Enum e = (Enum)(object)vs[i];'#10,
+    'r.Add(new SelectListItem(e.ToString(), e.Raw().ToString()));'#10'}'#10'return r;'#10'}'#10'}'#10'public class HtmlHelper<TModel> : HtmlHelper'#10'{'#10'internal HtmlHelper(Microsoft.AspNetCore.Mvc.Razor.RazorPageBase p) : base(p) { }'#10'}'#10'}'#10,
+    'namespace Microsoft.AspNetCore.Builder'#10'{'#10'using System;'#10'using System.Collections.Generic;'#10'using System.Threading.Tasks;'#10'using Microsoft.Extensions.DependencyInjection;'#10'using Microsoft.AspNetCore.Http;'#10'using Microsoft.AspNetCore.Html;'#10,
+    'using Microsoft.AspNetCore.Mvc.Razor;'#10'using Microsoft.AspNetCore.Mvc.ViewFeatures;'#10'using Microsoft.AspNetCore.Mvc.Rendering;'#10'// ---------------- Razor (phase 2) : execution des vues ----------------'#10,
+    '// metadonnees d''une propriete (__KMd ecrit par le compilateur)'#10'public sealed class __KProp'#10'{'#10'internal string Name;'#10'internal string Type;'#10'internal string Display;'#10'internal string DataType;'#10,
+    'internal int Flags;          // 1 Required, 2 EmailAddress, 4 Phone, 8 Url, 16 HiddenInput, 32 ScaffoldColumn(false)'#10'internal int Max;            // StringLength : -1 sans'#10'internal int Min;'#10'internal string Other;       // Compare'#10,
+    'internal int RLo, RHi;       // Range'#10'internal bool HasRange;'#10'internal string[] Msg = new string[8];   // 1 required, 2 length, 3 email, 4 phone, 5 url, 6 equalto, 7 range'#10'}'#10'public sealed class __KMeta'#10'{'#10,
+    'internal List<__KProp> Props = new List<__KProp>();'#10'__KProp _l;'#10'public void D(string name, string type, string display, string dataType, int flags, int max, int min)'#10'{'#10,
+    '__KProp p = new __KProp(); p.Name = name; p.Type = type; p.Display = display; p.DataType = dataType; p.Flags = flags; p.Max = max; p.Min = min;'#10'Props.Add(p); _l = p;'#10'}'#10,
+    'public void M(int k, string msg) { if (_l != null && k >= 0 && k < 8) _l.Msg[k] = msg; }'#10'public void C(string other) { if (_l != null) _l.Other = other; }'#10,
+    'public void R(int lo, int hi) { if (_l != null) { _l.RLo = lo; _l.RHi = hi; _l.HasRange = true; } }'#10'internal __KProp Find(string n) { foreach (__KProp p in Props) if (p.Name == n) return p; return null; }'#10'}'#10,
+    '// vue compilee : r.RZ(chemin, fabrique, route de la page, modele @page, type du PageModel)'#10'public sealed class __KRz'#10'{'#10'internal string Path;'#10'internal string PathU;'#10'internal Func<RazorPageBase> New;'#10'internal string Route;'#10,
+    'internal string Tpl;'#10'internal Type Model;'#10'internal List<__KRoute> Routes = new List<__KRoute>();'#10'}'#10'// contexte d''un rendu (vue, mise en page, vues partielles)'#10'public sealed class __KVc'#10'{'#10'internal HttpContext Http;'#10,
+    'internal Microsoft.AspNetCore.Mvc.ActionContext Action;'#10'internal ITempDataDictionary TempData;'#10'internal string Main;        // vue principale (/Views/Home/Index.cshtml)'#10'internal string Area;'#10'internal string Ctl;'#10,
+    'internal string Page;        // page Razor : /Account/Login'#10'internal int Depth;'#10'}'#10'public sealed class __KSec'#10'{'#10'internal RazorPageBase Owner;'#10'internal Action A;'#10'internal Func<Task> F;'#10'internal bool Done;'#10'}'#10,
+    '// element d''un tag helper en cours'#10'public sealed class __KTag'#10'{'#10'internal string Name;'#10'internal string Low;'#10'internal bool Self;'#10'internal List<string> AN = new List<string>();'#10'internal List<string> AV = new List<string>();'#10,
+    'internal Dictionary<string, string> P = new Dictionary<string, string>();'#10'internal List<string> PN = new List<string>();'#10'internal ModelExpression For;'#10'internal ModelExpression VFor;'#10'internal object Items;'#10'internal object PModel;'#10,
+    'internal bool HasModel;'#10'internal System.Text.StringBuilder Saved;'#10'internal List<string> EndOfForm;     // form : champs caches des cases a cocher'#10'internal List<string> SelVals;       // select : valeurs choisies'#10,
+    'internal int Find(string n) { for (int i = 0; i < AN.Count; i++) if (string.Equals(AN[i], n, StringComparison.OrdinalIgnoreCase)) return i; return -1; }'#10'internal string Get(string n) { int i = Find(n); return i < 0 ? null : AV[i]; }'#10,
+    'internal void Set(string n, string v) { int i = Find(n); if (i < 0) { AN.Add(n); AV.Add(v); } else AV[i] = v; }'#10'internal void Add(string n, string v) { if (Find(n) < 0) { AN.Add(n); AV.Add(v); } }'#10'internal void AddClass(string c)'#10'{'#10,
+    'int i = Find("class");'#10'if (i < 0) { AN.Add("class"); AV.Add(c); return; }'#10'string v = AV[i];'#10'AV[i] = string.IsNullOrEmpty(v) ? c : v + " " + c;'#10'}'#10'internal string Prop(string n) { string v; return P.TryGetValue(n, out v) ? v : null; }'#10,
+    'internal bool HasProp(string n) { return P.ContainsKey(n); }'#10'internal string Open()'#10'{'#10'System.Text.StringBuilder b = new System.Text.StringBuilder();'#10'b.Append(''<''); b.Append(Name);'#10'for (int i = 0; i < AN.Count; i++)'#10'{'#10,
+    'b.Append('' ''); b.Append(AN[i]);'#10'if (AV[i] != null) { b.Append("=\""); b.Append(AV[i]); b.Append(''"''); }'#10'}'#10'return b.ToString();'#10'}'#10'}'#10'public static class __KRazor'#10'{'#10'static Dictionary<string, string> _ver = new Dictionary<string, string>();'#10,
+    'internal static bool Any { get { return __KReg.Load().Views.Count > 0; } }'#10'internal static string Enc(string s) { return s == null ? "" : System.Text.Encodings.Web.HtmlEncoder.Default.Encode(s); }'#10,
+    'internal static string Html(IHtmlContent h)'#10'{'#10'if (h == null) return "";'#10'HtmlString hs = h as HtmlString;'#10'if (hs != null) return hs.Value == null ? "" : hs.Value;'#10'HtmlContentBuilder hb = h as HtmlContentBuilder;'#10,
+    'if (hb != null) return hb.ToString();'#10'System.IO.StringWriter w = new System.IO.StringWriter();'#10'h.WriteTo(w, System.Text.Encodings.Web.HtmlEncoder.Default);'#10'return w.ToString();'#10'}'#10,
+    '// texte d''un attribut deja encode (&amp; &lt; &gt; &quot; &#x..;)'#10'internal static string Dec(string s)'#10'{'#10'if (s == null || s.IndexOf(''&'') < 0) return s;'#10'System.Text.StringBuilder b = new System.Text.StringBuilder();'#10'int i = 0;'#10,
+    'while (i < s.Length)'#10'{'#10'char c = s[i];'#10'int e = c == ''&'' ? s.IndexOf('';'', i) : -1;'#10'if (e > i && e - i < 10)'#10'{'#10'string n = s.Substring(i + 1, e - i - 1);'#10'string r = null;'#10,
+    'if (n == "amp") r = "&"; else if (n == "lt") r = "<"; else if (n == "gt") r = ">"; else if (n == "quot") r = "\""; else if (n == "apos") r = "''";'#10,
+    'else if (n.StartsWith("#x") || n.StartsWith("#X")) { int v; if (int.TryParse(n.Substring(2), System.Globalization.NumberStyles.HexNumber, null, out v)) r = ((char)v).ToString(); }'#10,
+    'else if (n.StartsWith("#")) { int v; if (int.TryParse(n.Substring(1), out v)) r = ((char)v).ToString(); }'#10'if (r != null) { b.Append(r); i = e + 1; continue; }'#10'}'#10'b.Append(c); i++;'#10'}'#10'return b.ToString();'#10'}'#10,
+    'internal static string IdOf(string name)'#10'{'#10'if (name == null) return "";'#10'System.Text.StringBuilder b = new System.Text.StringBuilder();'#10'foreach (char c in name) b.Append(c == ''.'' || c == ''['' || c == '']'' || c == '' '' ? ''_'' : c);'#10,
+    'return b.ToString();'#10'}'#10'// attributs d''un objet anonyme (new { @class = "x" }) ; data_x -> data-x'#10'internal static string Attrs(object o)'#10'{'#10'if (o == null) return "";'#10'System.Text.StringBuilder b = new System.Text.StringBuilder();'#10,
+    'Microsoft.AspNetCore.Routing.RouteValueDictionary v = new Microsoft.AspNetCore.Routing.RouteValueDictionary(o);'#10'foreach (KeyValuePair<string, object> kv in v)'#10'{'#10'b.Append('' ''); b.Append(kv.Key.Replace(''_'', ''-''));'#10,
+    'b.Append("=\""); b.Append(Enc(kv.Value == null ? "" : kv.Value.ToString())); b.Append(''"'');'#10'}'#10'return b.ToString();'#10'}'#10'// ---- vues ----'#10'internal static __KRz Get(string path)'#10'{'#10'if (path == null) return null;'#10,
+    'string u = path.Replace(''\\'', ''/'').TrimStart(''/'').ToUpperInvariant();'#10'foreach (__KRz z in __KReg.Load().Views) if (z.PathU == u) return z;'#10'return null;'#10'}'#10,
+    'static string Dir(string path) { int k = path.LastIndexOf(''/''); return k < 0 ? "" : path.Substring(0, k + 1); }'#10'// chemin d''un nom : "/Views/Shared/_Layout.cshtml", "~/x.cshtml", "../x.cshtml" ou "x.cshtml"'#10,
+    'static string Rooted(string name, string exec)'#10'{'#10'string n = name.Replace(''\\'', ''/'');'#10'if (n.StartsWith("~/")) return n.Substring(2);'#10'if (n.StartsWith("/")) return n.Substring(1);'#10'string d = Dir(exec);'#10,
+    'while (n.StartsWith("../")) { n = n.Substring(3); d = Dir(d.TrimEnd(''/'')); }'#10'if (n.StartsWith("./")) n = n.Substring(2);'#10'return d + n;'#10'}'#10'// recherche d''une vue, d''une mise en page ou d''une vue partielle (ordre d''ASP.NET Core)'#10,
+    'internal static __KRz Find(string name, string exec, __KVc vc, bool fromExec, List<string> searched)'#10'{'#10'if (name.EndsWith(".cshtml", StringComparison.OrdinalIgnoreCase) || name.StartsWith("/") || name.StartsWith("~/"))'#10'{'#10,
+    'string p = Rooted(name, exec == null ? "" : exec);'#10'if (searched != null) searched.Add("/" + p);'#10'return Get(p);'#10'}'#10'List<string> c = new List<string>();'#10'if (fromExec && exec != null) c.Add(Dir(exec) + name + ".cshtml");'#10'if (vc.Page != null)'#10'{'#10,
+    '// page Razor : dossiers de la page jusqu''a la racine Pages, puis Shared'#10'string root = vc.Area != null ? "Areas/" + vc.Area + "/Pages" : "Pages";'#10'string d = root + vc.Page.Substring(0, vc.Page.LastIndexOf(''/'') + 1);'#10,
+    'while (d.Length >= root.Length)'#10'{'#10'string x = d.EndsWith("/") ? d + name + ".cshtml" : d + "/" + name + ".cshtml";'#10'if (!c.Contains(x)) c.Add(x);'#10'if (d.Length == root.Length || d == root + "/") break;'#10'd = Dir(d.TrimEnd(''/''));'#10,
+    'if (d.Length < root.Length) d = root + "/";'#10'}'#10'if (!c.Contains(root + "/Shared/" + name + ".cshtml")) c.Add(root + "/Shared/" + name + ".cshtml");'#10'if (vc.Area != null) c.Add("Areas/" + vc.Area + "/Views/Shared/" + name + ".cshtml");'#10'}'#10'else'#10,
+    '{'#10'if (vc.Area != null)'#10'{'#10'if (vc.Ctl != null) c.Add("Areas/" + vc.Area + "/Views/" + vc.Ctl + "/" + name + ".cshtml");'#10'c.Add("Areas/" + vc.Area + "/Views/Shared/" + name + ".cshtml");'#10'}'#10,
+    'if (vc.Ctl != null) c.Add("Views/" + vc.Ctl + "/" + name + ".cshtml");'#10'}'#10'c.Add("Views/Shared/" + name + ".cshtml");'#10'c.Add("Pages/Shared/" + name + ".cshtml");'#10'foreach (string x in c)'#10'{'#10,
+    'if (searched != null && !searched.Contains("/" + x)) searched.Add("/" + x);'#10'__KRz z = Get(x);'#10'if (z != null) return z;'#10'}'#10'return null;'#10'}'#10'static string Searched(List<string> s)'#10'{'#10'System.Text.StringBuilder b = new System.Text.StringBuilder();'#10,
+    'foreach (string x in s) { b.Append(Environment.NewLine); b.Append(x); }'#10'return b.ToString();'#10'}'#10'// _ViewStart.cshtml de la racine au dossier de la vue'#10'static List<__KRz> ViewStarts(string path)'#10'{'#10'List<__KRz> r = new List<__KRz>();'#10,
+    'string d = "";'#10'while (true)'#10'{'#10'__KRz z = Get(d + "_ViewStart.cshtml");'#10'if (z != null) r.Add(z);'#10'int k = path.IndexOf(''/'', d.Length);'#10'if (k < 0) break;'#10'd = path.Substring(0, k + 1);'#10'}'#10'return r;'#10'}'#10,
+    'static RazorPageBase Make(__KRz z, __KVc vc, ViewDataDictionary vd)'#10'{'#10'RazorPageBase p = z.New();'#10'p.__vc = vc; p.__path = z.Path; p.__vd = vd;'#10'p.__Inject(vc.Http.RequestServices);'#10'return p;'#10'}'#10'// une vue, puis ses mises en page'#10,
+    'internal static string Run(__KRz z, __KVc vc, ViewDataDictionary vd, bool partial)'#10'{'#10'if (++vc.Depth > 30) throw new InvalidOperationException("Zero C# : trop de vues imbriquees (" + z.Path + ").");'#10'RazorPageBase p = Make(z, vc, vd);'#10,
+    'if (!partial)'#10'{'#10'string layout = null;'#10'foreach (__KRz s in ViewStarts(z.Path))'#10'{'#10'RazorPageBase v = Make(s, vc, vd);'#10'v.Layout = layout;'#10'__KServer.Wait(v.ExecuteAsync());'#10'layout = v.Layout;'#10'}'#10'p.Layout = layout;'#10'}'#10,
+    '__KServer.Wait(p.ExecuteAsync());'#10'string body = p.__o.ToString();'#10'string lay = p.Layout;'#10'Dictionary<string, __KSec> secs = p.__secs;'#10'string exec = z.Path;'#10'while (!partial && !string.IsNullOrEmpty(lay))'#10'{'#10,
+    'List<string> searched = new List<string>();'#10'__KRz lz = Find(lay, exec, vc, true, searched);'#10,
+    'if (lz == null) throw new InvalidOperationException("The layout view ''" + lay + "'' could not be located. The following locations were searched:" + Searched(searched));'#10'RazorPageBase l = Make(lz, vc, vd);'#10'l.__body = body; l.__child = secs;'#10,
+    '__KServer.Wait(l.ExecuteAsync());'#10'if (!l.__bodyDone) throw new InvalidOperationException("RenderBody has not been called for the page at ''/" + lz.Path + "''. To ignore call IgnoreBody().");'#10'foreach (KeyValuePair<string, __KSec> kv in secs)'#10,
+    'if (!kv.Value.Done) throw new InvalidOperationException("The following sections have been defined but have not been rendered by the page at ''/" + lz.Path + "'': ''" + kv.Key + "''. To ignore an unrendered section call IgnoreSection(\"sectionNa',
+    'me\").");'#10'body = l.__o.ToString();'#10'secs = l.__secs;'#10'lay = l.Layout;'#10'exec = lz.Path;'#10'}'#10'vc.Depth--;'#10'return body;'#10'}'#10'static void Send(HttpContext c, string html)'#10'{'#10'HttpResponse rs = c.Response;'#10,
+    'if (rs.ContentType == null || rs.ContentType.Length == 0) rs.ContentType = "text/html; charset=utf-8";'#10'rs._body.Append(html);'#10'}'#10'// View() / PartialView() d''un controleur'#10,
+    'internal static bool View(Microsoft.AspNetCore.Mvc.ActionContext ac, Microsoft.AspNetCore.Mvc.ViewResult r, bool partial)'#10'{'#10'if (!Any) return false;'#10'object o;'#10'__KVc vc = new __KVc();'#10'vc.Http = ac.HttpContext; vc.Action = ac;'#10,
+    'vc.TempData = r.TempData == null ? __KTemp.For(ac.HttpContext) : r.TempData;'#10'vc.Ctl = ac.RouteData.Values.TryGetValue("controller", out o) && o != null ? o.ToString() : null;'#10,
+    'vc.Area = ac.RouteData.Values.TryGetValue("area", out o) && o != null && o.ToString().Length > 0 ? o.ToString() : null;'#10'string act = ac.RouteData.Values.TryGetValue("action", out o) && o != null ? o.ToString() : "Index";'#10,
+    'string name = r.ViewName == null ? act : r.ViewName;'#10'List<string> searched = new List<string>();'#10'__KRz z = Find(name, null, vc, false, searched);'#10,
+    'if (z == null) throw new InvalidOperationException("The view ''" + name + "'' was not found. The following locations were searched:" + Searched(searched));'#10,
+    'ViewDataDictionary vd = r.ViewData == null ? new ViewDataDictionary(ac.ModelState) : r.ViewData;'#10'vc.Main = "/" + z.Path;'#10'Send(ac.HttpContext, Run(z, vc, vd, partial));'#10'return true;'#10'}'#10'// <partial name="..."/>, Html.PartialAsync...'#10,
+    'internal static string RenderPartial(RazorPageBase p, string name, object model, ViewDataDictionary vd, bool hasModel)'#10'{'#10'List<string> searched = new List<string>();'#10'__KRz z = Find(name, p.__path, p.__vc, true, searched);'#10,
+    'if (z == null) throw new InvalidOperationException("The partial view ''" + name + "'' was not found. The following locations were searched:" + Searched(searched));'#10'ViewDataDictionary d = new ViewDataDictionary(vd == null ? p.__vd : vd);'#10,
+    'if (hasModel) d.Model = model;'#10'return Run(z, p.__vc, d, true);'#10'}'#10'// ---- pages Razor ----'#10'internal static __KRz MatchPage(List<string> seg, Dictionary<string, string> vals)'#10'{'#10'__KRz best = null; int bs = -1;'#10,
+    'Dictionary<string, string> v = new Dictionary<string, string>();'#10'foreach (__KRz z in __KReg.Load().Views)'#10'{'#10'if (z.Route == null) continue;'#10'foreach (__KRoute r in z.Routes)'#10'{'#10'v.Clear();'#10'if (!r.Match(seg, v)) continue;'#10,
+    'if (r.Score > bs) { bs = r.Score; best = z; vals.Clear(); foreach (KeyValuePair<string, string> kv in v) vals[kv.Key] = kv.Value; }'#10'}'#10'}'#10'return best;'#10'}'#10'internal static void RunPage(HttpContext c, __KRz z, Dictionary<string, string> vals)'#10'{'#10,
+    'string m = c.Request.Method;'#10'__KTypeInfo ti = z.Model == null ? null : __KReg.Find(z.Model);'#10'object pm = null;'#10'if (ti != null && ti.Pg != null && ti.New != null)'#10'{'#10'pm = ti.New(c.RequestServices);'#10,
+    'if (pm == null) throw new InvalidOperationException("Zero C# : impossible de construire le mod\u00e8le de page ''" + z.Model.Name + "'' (un service demand\u00e9 par son constructeur n''est pas inscrit).");'#10'}'#10,
+    'Microsoft.AspNetCore.Mvc.RazorPages.PageContext pc = new Microsoft.AspNetCore.Mvc.RazorPages.PageContext();'#10'pc.HttpContext = c;'#10'string area = null, page = z.Route;'#10'if (z.Path.StartsWith("Areas/", StringComparison.OrdinalIgnoreCase))'#10'{'#10,
+    'int k = z.Path.IndexOf(''/'', 6);'#10'area = z.Path.Substring(6, k - 6);'#10'page = z.Route.Substring(area.Length + 1);'#10'}'#10'foreach (KeyValuePair<string, string> kv in vals) pc.RouteData.Values[kv.Key] = kv.Value;'#10'pc.RouteData.Values["page"] = page;'#10,
+    'if (area != null) pc.RouteData.Values["area"] = area;'#10'foreach (KeyValuePair<string, object> kv in pc.RouteData.Values) c.Request.RouteValues[kv.Key] = kv.Value;'#10'pc.__Rz = z; pc.__Pm = pm; pc.__Page = page; pc.__Area = area;'#10,
+    'Microsoft.AspNetCore.Mvc.RazorPages.PageModel pmb = pm as Microsoft.AspNetCore.Mvc.RazorPages.PageModel;'#10'if (pmb != null) pmb.PageContext = pc;'#10'// POST... : jeton antifalsification obligatoire (comme ASP.NET Core)'#10,
+    'if (m != "GET" && m != "HEAD" && m != "OPTIONS" && m != "TRACE")'#10'{'#10'string why;'#10'if (!__KAf.Valid(c, out why))'#10'{'#10,
+    '__KServer.Log("info", "Microsoft.AspNetCore.Mvc.ViewFeatures.Filters.AutoValidateAntiforgeryTokenAuthorizationFilter", 1, "Antiforgery token validation failed. " + why);'#10'c.Response.StatusCode = 400;'#10'return;'#10'}'#10'}'#10,
+    'string key = m == "HEAD" ? "GET" : m;'#10'string h = null;'#10'string hv;'#10'if (vals.TryGetValue("handler", out hv)) h = hv;'#10,
+    'if (string.IsNullOrEmpty(h)) { Microsoft.Extensions.Primitives.StringValues q = c.Request.Query["handler"]; if (q.Count > 0) h = q[0]; }'#10'if (!string.IsNullOrEmpty(h)) key = key + ":" + h.ToLowerInvariant();'#10'object r = null;'#10,
+    'if (ti != null && ti.Pg != null)'#10'{'#10'__KB b = new __KB(c, vals);'#10'b.Mvc = true; b.MS = pc.ModelState;'#10'r = __KServer.Unwrap(ti.Pg(pm, key, b));'#10'}'#10'if (r == null) r = new Microsoft.AspNetCore.Mvc.RazorPages.PageResult();'#10,
+    '__KServer.Result(c, r, pc, false);'#10'}'#10'// Page() : la page avec son modele'#10'internal static void Page(Microsoft.AspNetCore.Mvc.ActionContext ac, Microsoft.AspNetCore.Mvc.RazorPages.PageResult r)'#10'{'#10,
+    'Microsoft.AspNetCore.Mvc.RazorPages.PageContext pc = ac as Microsoft.AspNetCore.Mvc.RazorPages.PageContext;'#10'if (pc == null || pc.__Rz == null) throw new InvalidOperationException("Page() : aucune page Razor en cours.");'#10,
+    '__KRz z = (__KRz)pc.__Rz;'#10'if (r.StatusCode != null) ac.HttpContext.Response.StatusCode = r.StatusCode.Value;'#10'if (r.ContentType != null) ac.HttpContext.Response.ContentType = r.ContentType;'#10,
+    'Microsoft.AspNetCore.Mvc.RazorPages.PageModel pmb = pc.__Pm as Microsoft.AspNetCore.Mvc.RazorPages.PageModel;'#10'ViewDataDictionary vd = pmb != null ? pmb.ViewData : new ViewDataDictionary(ac.ModelState);'#10'vd.Model = pc.__Pm;'#10,
+    '__KVc vc = new __KVc();'#10'vc.Http = ac.HttpContext; vc.Action = ac;'#10'vc.TempData = pmb != null ? pmb.TempData : __KTemp.For(ac.HttpContext);'#10'vc.Area = pc.__Area; vc.Page = pc.__Page; vc.Main = "/" + z.Path;'#10,
+    'Send(ac.HttpContext, Run(z, vc, vd, false));'#10'}'#10'// ---- metadonnees ----'#10'static string Simple(string t)'#10'{'#10'string s = t;'#10'if (s.EndsWith("?")) s = s.Substring(0, s.Length - 1);'#10'int g = s.IndexOf(''<'');'#10'if (g >= 0)'#10'{'#10,
+    'string a = s.Substring(g + 1, s.Length - g - 2);'#10'string b = s.Substring(0, g);'#10'int d = b.LastIndexOf(''.''); if (d >= 0) b = b.Substring(d + 1);'#10,
+    'if (b == "List" || b == "IList" || b == "ICollection" || b == "IEnumerable" || b == "IReadOnlyList" || b == "IReadOnlyCollection" || b == "HashSet") return Simple(a);'#10'return b;'#10'}'#10,
+    'if (s.EndsWith("[]")) return Simple(s.Substring(0, s.Length - 2));'#10'int k = s.LastIndexOf(''.'');'#10'return k >= 0 ? s.Substring(k + 1) : s;'#10'}'#10'static Type ByName(string t)'#10'{'#10'string n = Simple(t);'#10,
+    'foreach (__KTypeInfo i in __KReg.Load().Types) if (i.T != null && i.T.Name == n) return i.T;'#10'return null;'#10'}'#10'internal static __KProp Prop(Type t, string name)'#10'{'#10'Type b = t;'#10'while (b != null && b != typeof(object))'#10'{'#10,
+    '__KMeta m = __KReg.Meta(b);'#10'if (m != null) { __KProp p = m.Find(name); if (p != null) return p; }'#10'b = b.BaseType;'#10'}'#10'return null;'#10'}'#10'internal static __KProp Meta(ModelExpression e)'#10'{'#10'string[] seg = e.Name.Split(''.'');'#10,
+    'for (int i = 0; i < seg.Length; i++) { int k = seg[i].IndexOf(''[''); if (k >= 0) seg[i] = seg[i].Substring(0, k); }'#10'__KProp p = null;'#10'if (e.__root != null && seg.Length > 0 && seg[0].Length > 0)'#10'{'#10'Type t = e.__root;'#10,
+    'for (int i = 0; i < seg.Length && t != null; i++)'#10'{'#10'p = Prop(t, seg[i]);'#10'if (p == null) break;'#10'if (i < seg.Length - 1) t = ByName(p.Type);'#10'}'#10'if (p != null) return p;'#10'}'#10'object o = e.__Owner();'#10,
+    'if (o != null) return Prop(o.GetType(), seg[seg.Length - 1]);'#10'return null;'#10'}'#10'static string TypeOf(ModelExpression e, out bool nullable)'#10'{'#10'__KProp p = e.__Md;'#10'nullable = true;'#10'string t = null;'#10'if (p != null && p.Type != null)'#10'{'#10't = p.Type;'#10,
+    'nullable = t.EndsWith("?");'#10'if (nullable) t = t.Substring(0, t.Length - 1);'#10'int k = t.LastIndexOf(''.''); if (k >= 0 && t.IndexOf(''<'') < 0) t = t.Substring(k + 1);'#10'}'#10'else'#10'{'#10'object v = e.Model;'#10'if (v != null)'#10'{'#10,
+    'if (v is string) t = "string"; else if (v is bool) t = "bool"; else if (v is int) t = "int"; else if (v is long) t = "long";'#10'else if (v is double) t = "double"; else if (v is DateTime) t = "DateTime"; else if (v is Enum) t = "enum";'#10'}'#10'}'#10,
+    'if (t == "Int32") t = "int"; else if (t == "Int64") t = "long"; else if (t == "Boolean") t = "bool"; else if (t == "Double" || t == "Decimal" || t == "decimal" || t == "float" || t == "Single") t = "double";'#10,
+    'if (t == "string" || t == "String") nullable = true;'#10'return t;'#10'}'#10'static bool IsInt(string t) { return t == "int" || t == "long" || t == "short" || t == "byte" || t == "uint" || t == "ulong" || t == "ushort" || t == "sbyte"; }'#10,
+    '// type de champ <input> d''apres le type et [DataType]'#10'internal static string InputType(ModelExpression e)'#10'{'#10'__KProp p = e.__Md;'#10'bool nul;'#10'string t = TypeOf(e, out nul);'#10'if (p != null && (p.Flags & 16) != 0) return "hidden";'#10,
+    'if (t == "bool") return "checkbox";'#10'string dt = p == null ? null : p.DataType;'#10'if (dt == "Password") return "password";'#10'if (dt == "EmailAddress") return "email";'#10'if (dt == "PhoneNumber") return "tel";'#10'if (dt == "Url") return "url";'#10,
+    'if (dt == "Date") return "date";'#10'if (dt == "Time") return "time";'#10'if (dt == "DateTime") return "datetime-local";'#10'if (t == "DateTime" || t == "DateTimeOffset") return "datetime-local";'#10'if (t == "DateOnly") return "date";'#10,
+    'if (t == "TimeOnly") return "time";'#10'if (IsInt(t)) return "number";'#10'return "text";'#10'}'#10'// valeur d''un champ (Rfc3339 pour les dates, comme ASP.NET Core)'#10'internal static string Value(RazorPageBase pg, ModelExpression e)'#10'{'#10,
+    'Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateEntry en = pg.__vd.ModelState[e.Name];'#10'if (en != null && en.AttemptedValue != null) return en.AttemptedValue;'#10'object v = e.Model;'#10'if (v == null) return "";'#10'if (v is DateTime)'#10'{'#10,
+    'DateTime d = (DateTime)v;'#10'string it = InputType(e);'#10'if (it == "date") return d.ToString("yyyy-MM-dd");'#10'if (it == "time") return d.ToString("HH:mm:ss.fff");'#10'if (it == "datetime-local") return d.ToString("yyyy-MM-ddTHH:mm:ss.fff");'#10'}'#10,
+    'if (v is bool) return (bool)v ? "true" : "false";'#10'return v.ToString();'#10'}'#10'internal static string Fmt(object v, string format)'#10'{'#10'if (v == null) return "";'#10'if (format != null && format.Length > 0) return string.Format(format, v);'#10,
+    'return v.ToString();'#10'}'#10'// Html.DisplayFor : gabarits d''affichage par defaut'#10'internal static string Display(ModelExpression e)'#10'{'#10'object v = e.Model;'#10'__KProp p = e.__Md;'#10'if (v == null) return "";'#10,
+    'if (v is bool) return "<input" + ((bool)v ? " checked=\"checked\"" : "") + " class=\"check-box\" disabled=\"disabled\" type=\"checkbox\" />";'#10'string dt = p == null ? null : p.DataType;'#10'string s = v.ToString();'#10,
+    'if (dt == "EmailAddress") return "<a href=\"mailto:" + Enc(s) + "\">" + Enc(s) + "</a>";'#10'if (dt == "Url") return "<a href=\"" + Enc(s) + "\">" + Enc(s) + "</a>";'#10'if (dt == "Html") return s;'#10,
+    'if (dt == "Date" && v is DateTime) return Enc(((DateTime)v).ToShortDateString());'#10'if ((p != null && (p.Flags & 16) != 0)) return Enc(s);'#10'System.Collections.IEnumerable l = v as System.Collections.IEnumerable;'#10,
+    'if (l != null && !(v is string)) { System.Text.StringBuilder b = new System.Text.StringBuilder(); foreach (object o in l) if (o != null) b.Append(Enc(o.ToString())); return b.ToString(); }'#10'return Enc(s);'#10'}'#10,
+    '// attributs data-val-* (validation discrete de jQuery)'#10'internal static string ValAttrs(RazorPageBase pg, ModelExpression e)'#10'{'#10'__KProp p = e.__Md;'#10'bool nul;'#10'string t = TypeOf(e, out nul);'#10'List<string> a = new List<string>();'#10,
+    'string disp = e.__Display;'#10'if (p != null && p.Msg[3] != null) a.Add(" data-val-email=\"" + Enc(p.Msg[3]) + "\"");'#10,
+    'if (p != null && p.Msg[6] != null) { a.Add(" data-val-equalto=\"" + Enc(p.Msg[6]) + "\""); a.Add(" data-val-equalto-other=\"*." + Enc(p.Other) + "\""); }'#10'if (p != null && p.Max >= 0 && p.Msg[2] != null)'#10'{'#10,
+    'a.Add(" data-val-length=\"" + Enc(p.Msg[2]) + "\""); a.Add(" data-val-length-max=\"" + p.Max.ToString() + "\"");'#10'if (p.Min > 0) a.Add(" data-val-length-min=\"" + p.Min.ToString() + "\"");'#10'}'#10,
+    'if (t == "double") a.Add(" data-val-number=\"The field " + Enc(disp) + " must be a number.\"");'#10'if (p != null && p.Msg[4] != null) a.Add(" data-val-phone=\"" + Enc(p.Msg[4]) + "\"");'#10,
+    'if (p != null && p.HasRange && p.Msg[7] != null) { a.Add(" data-val-range=\"" + Enc(p.Msg[7]) + "\""); a.Add(" data-val-range-max=\"" + p.RHi.ToString() + "\""); a.Add(" data-val-range-min=\"" + p.RLo.ToString() + "\""); }'#10,
+    'if (p != null && p.Msg[1] != null) a.Add(" data-val-required=\"" + Enc(p.Msg[1]) + "\"");'#10'else if (t != null && !nul && t != "string" && p != null) a.Add(" data-val-required=\"The " + Enc(disp) + " field is required.\"");'#10,
+    'if (p != null && p.Msg[5] != null) a.Add(" data-val-url=\"" + Enc(p.Msg[5]) + "\"");'#10'if (a.Count == 0) return "";'#10'System.Text.StringBuilder b = new System.Text.StringBuilder(" data-val=\"true\"");'#10'foreach (string x in a) b.Append(x);'#10,
+    'return b.ToString();'#10'}'#10'static bool HasError(RazorPageBase pg, string name)'#10'{'#10'Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateEntry en = pg.__vd.ModelState[name];'#10'return en != null && en.Errors.Count > 0;'#10'}'#10,
+    'internal static string InputHtml(RazorPageBase pg, ModelExpression e, string type, object html, string format)'#10'{'#10'System.Text.StringBuilder b = new System.Text.StringBuilder("<input");'#10,
+    'string cls = HasError(pg, e.Name) ? "input-validation-error" : null;'#10'string at = Attrs(html);'#10,
+    'if (cls != null) { if (at.IndexOf(" class=\"") >= 0) at = at.Replace(" class=\"", " class=\"" + cls + " "); else at = " class=\"" + cls + "\"" + at; }'#10'b.Append(at);'#10'b.Append(ValAttrs(pg, e));'#10,
+    'b.Append(" id=\"" + Enc(e.__Id) + "\" name=\"" + Enc(e.Name) + "\" type=\"" + type + "\"");'#10'if (type == "checkbox") { b.Append(" value=\"true\""); object v = e.Model; if (v is bool && (bool)v) b.Append(" checked=\"checked\""); }'#10,
+    'else if (type != "password") b.Append(" value=\"" + Enc(format != null ? Fmt(e.Model, format) : Value(pg, e)) + "\"");'#10'b.Append(" />");'#10'return b.ToString();'#10'}'#10,
+    'internal static string TextAreaHtml(RazorPageBase pg, ModelExpression e, object html)'#10'{'#10'string at = Attrs(html);'#10'if (HasError(pg, e.Name)) at = " class=\"input-validation-error\"" + at;'#10,
+    'return "<textarea" + at + " cols=\"20\"" + ValAttrs(pg, e) + " id=\"" + Enc(e.__Id) + "\" name=\"" + Enc(e.Name) + "\" rows=\"2\">\r\n" + Enc(Value(pg, e)) + "</textarea>";'#10'}'#10,
+    'internal static string Editor(RazorPageBase pg, ModelExpression e, object html, bool helper)'#10'{'#10'string t = InputType(e);'#10,
+    'if (t == "checkbox") return InputHtml(pg, e, t, html, null).Replace(" />", " class=\"check-box\" />") + "<input name=\"" + Enc(e.Name) + "\" type=\"hidden\" value=\"false\" />";'#10'string s = InputHtml(pg, e, t, html, null);'#10,
+    'if (s.StartsWith("<input class=\"")) return "<input class=\"text-box single-line " + s.Substring(14);'#10'return s.Replace("<input", "<input class=\"text-box single-line\"");'#10'}'#10,
+    'internal static string ValMsg(RazorPageBase pg, string name, string message, object html)'#10'{'#10'Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateEntry en = pg.__vd.ModelState[name];'#10'bool err = en != null && en.Errors.Count > 0;'#10,
+    'string msg = err ? (message != null ? message : en.Errors[0].ErrorMessage) : "";'#10,
+    'return "<span" + Attrs(html) + " class=\"" + (err ? "field-validation-error" : "field-validation-valid") + "\" data-valmsg-for=\"" + Enc(name) + "\" data-valmsg-replace=\"" + (message == null ? "true" : "false") + "\">" + Enc(msg) + "</span',
+    '>";'#10'}'#10'// resume de validation ; null : rien a afficher (ModelOnly et ModelState valide)'#10'internal static string Summary(RazorPageBase pg, bool excludeProperty, string cls, string message)'#10'{'#10,
+    'Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary ms = pg.__vd.ModelState;'#10'if (ms.IsValid && excludeProperty) return null;'#10'System.Text.StringBuilder li = new System.Text.StringBuilder();'#10,
+    'foreach (KeyValuePair<string, Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateEntry> kv in ms)'#10'{'#10'if (excludeProperty && kv.Key.Length > 0) continue;'#10'foreach (Microsoft.AspNetCore.Mvc.ModelBinding.ModelError er in kv.Value.Errors)'#10,
+    'if (er.ErrorMessage.Length > 0) li.Append("<li>" + Enc(er.ErrorMessage) + "</li>\r\n");'#10'}'#10'if (li.Length == 0) li.Append("<li style=\"display:none\"></li>\r\n");'#10,
+    'string c = (cls == null ? "" : cls + " ") + (ms.IsValid ? "validation-summary-valid" : "validation-summary-errors");'#10'System.Text.StringBuilder b = new System.Text.StringBuilder();'#10,
+    'b.Append("<div class=\"" + c + "\"" + (excludeProperty ? "" : " data-valmsg-summary=\"true\"") + ">");'#10'if (message != null) b.Append("<span>" + Enc(message) + "</span>\r\n");'#10,
+    'b.Append("<ul>"); b.Append(li.ToString()); b.Append("</ul></div>");'#10'return b.ToString();'#10'}'#10'// valeurs choisies d''un <select asp-for> (enumeration : nom et nombre)'#10'internal static List<string> Current(RazorPageBase pg, ModelExpression e)'#10'{'#10,
+    'List<string> r = new List<string>();'#10'Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateEntry en = pg.__vd.ModelState[e.Name];'#10'if (en != null && en.AttemptedValue != null) { r.Add(en.AttemptedValue); return r; }'#10'object v = e.Model;'#10,
+    'if (v == null) return r;'#10'Enum ev = v as Enum;'#10'if (ev != null) { r.Add(ev.ToString()); r.Add(ev.Raw().ToString()); return r; }'#10'System.Collections.IEnumerable l = v as System.Collections.IEnumerable;'#10,
+    'if (l != null && !(v is string)) { foreach (object o in l) if (o != null) r.Add(o.ToString()); return r; }'#10'r.Add(v is bool ? ((bool)v ? "true" : "false") : v.ToString());'#10'return r;'#10'}'#10,
+    'static bool In(List<string> l, string v) { if (l == null || v == null) return false; foreach (string x in l) if (string.Equals(x, v, StringComparison.OrdinalIgnoreCase)) return true; return false; }'#10,
+    'internal static string Options(object items, List<string> cur)'#10'{'#10'System.Text.StringBuilder b = new System.Text.StringBuilder();'#10'System.Collections.IEnumerable l = items as System.Collections.IEnumerable;'#10'if (l == null) return "";'#10,
+    'foreach (object o in l)'#10'{'#10'SelectListItem it = o as SelectListItem;'#10'if (it == null) continue;'#10'bool sel = it.Selected || In(cur, it.Value != null ? it.Value : it.Text);'#10'b.Append("<option");'#10,
+    'if (it.Disabled) b.Append(" disabled=\"disabled\"");'#10'if (sel) b.Append(" selected=\"selected\"");'#10'if (it.Value != null) b.Append(" value=\"" + Enc(it.Value) + "\"");'#10'b.Append(">"); b.Append(Enc(it.Text)); b.Append("</option>\r\n");'#10'}'#10,
+    'return b.ToString();'#10'}'#10'internal static string AntiforgeryInput(HttpContext c)'#10'{'#10'return "<input name=\"" + __KAf.Field + "\" type=\"hidden\" value=\"" + __KAf.FormToken(c) + "\" />";'#10'}'#10,
+    '// adresse d''une page : "/Account/Login", "./Register" (relative a la page'#10'// en cours) ; le modele de route de @page "{id:int}" donne /Notes/Voir/1'#10,
+    'internal static string PageUrl(string page, string cur, string area, Microsoft.AspNetCore.Routing.RouteValueDictionary v)'#10'{'#10'return __KServer.PB() + PageUrl0(page, cur, area, v);'#10'}'#10,
+    'static string PageUrl0(string page, string cur, string area, Microsoft.AspNetCore.Routing.RouteValueDictionary v)'#10'{'#10'string p = PageName(page, cur);'#10'__KReg reg = __KReg.Load();'#10'__KRz z = null;'#10'foreach (__KRz x in reg.Views)'#10,
+    'if (x.Route != null && string.Equals(x.Route, (string.IsNullOrEmpty(area) ? "" : "/" + area) + p, StringComparison.OrdinalIgnoreCase)) { z = x; break; }'#10'// page absente de la zone : la page hors zone (une mise en page commune)'#10,
+    'if (z == null && !string.IsNullOrEmpty(area))'#10'foreach (__KRz x in reg.Views)'#10,
+    'if (x.Route != null && !x.Path.StartsWith("Areas/", StringComparison.OrdinalIgnoreCase) && string.Equals(x.Route, p, StringComparison.OrdinalIgnoreCase)) { z = x; area = null; break; }'#10,
+    'string url = (string.IsNullOrEmpty(area) ? "" : "/" + area);'#10'string b = p;'#10'if (b.EndsWith("/Index", StringComparison.OrdinalIgnoreCase)) b = b.Substring(0, b.Length - 6);'#10,
+    'List<string> used = new List<string>(); used.Add("area"); used.Add("page");'#10'string tpl = z == null ? null : z.Tpl;'#10'if (!string.IsNullOrEmpty(tpl))'#10'{'#10'if (tpl.StartsWith("/")) b = "";'#10'else if (b.Length > 0 || url.Length > 0) b = b + "/";'#10,
+    'else b = "/";'#10'string[] seg = tpl.TrimStart(''/'').Split(''/'');'#10'System.Text.StringBuilder sb = new System.Text.StringBuilder();'#10'foreach (string g in seg)'#10'{'#10'if (g.StartsWith("{") && g.EndsWith("}"))'#10'{'#10,
+    'string n = g.Substring(1, g.Length - 2).TrimStart(''*'');'#10'bool opt = n.EndsWith("?") || n.IndexOf(''='') >= 0;'#10'int k = n.IndexOfAny(new char[] { '':'', ''='', ''?'' });'#10'if (k >= 0) n = n.Substring(0, k);'#10'object o;'#10,
+    'if (v.TryGetValue(n, out o) && o != null && o.ToString().Length > 0) { if (sb.Length > 0) sb.Append(''/''); sb.Append(System.Text.Encodings.Web.UrlEncoder.Default.Encode(o.ToString())); used.Add(n.ToLowerInvariant()); }'#10'else if (opt) break;'#10,
+    'else { if (sb.Length > 0) sb.Append(''/''); sb.Append(g); }'#10'}'#10'else { if (sb.Length > 0) sb.Append(''/''); sb.Append(g); }'#10'}'#10'b = b + sb.ToString();'#10'if (b.Length > 1 && b.EndsWith("/")) b = b.Substring(0, b.Length - 1);'#10'}'#10'url = url + b;'#10,
+    'if (url.Length == 0) url = "/";'#10'if (url.Length > 1 && url.EndsWith("/")) url = url.Substring(0, url.Length - 1);'#10'return url + v.ToQueryString(used);'#10'}'#10'// nom complet d''une page : "./Register" depuis /Account/Login -> /Account/Register'#10,
+    'internal static string PageName(string page, string cur)'#10'{'#10'string p = page;'#10'if (string.IsNullOrEmpty(p)) p = cur == null ? "/Index" : cur;'#10'else if (!p.StartsWith("/"))'#10'{'#10,
+    'string d = cur == null ? "/" : cur.Substring(0, cur.LastIndexOf(''/'') + 1);'#10'while (p.StartsWith("../")) { p = p.Substring(3); d = d.TrimEnd(''/''); d = d.Substring(0, d.LastIndexOf(''/'') + 1); if (d.Length == 0) d = "/"; }'#10,
+    'if (p.StartsWith("./")) p = p.Substring(2);'#10'p = d + p;'#10'}'#10'return p;'#10'}'#10'// href d''un <a asp-...>, action d''un <form asp-...>'#10'internal static string Link(RazorPageBase pg, __KTag t)'#10'{'#10'__KVc vc = pg.__vc;'#10,
+    'Microsoft.AspNetCore.Routing.RouteValueDictionary v = new Microsoft.AspNetCore.Routing.RouteValueDictionary();'#10'foreach (string n in t.PN)'#10'{'#10'string l = n.ToLowerInvariant();'#10'if (l.StartsWith("asp-route-")) v[n.Substring(10)] = t.P[l];'#10'}'#10,
+    'string url;'#10'string area = t.HasProp("asp-area") ? t.Prop("asp-area") : vc.Area;'#10'if (t.HasProp("asp-page") || t.HasProp("asp-page-handler"))'#10'{'#10'string h = t.Prop("asp-page-handler");'#10'if (!string.IsNullOrEmpty(h)) v["handler"] = h;'#10,
+    'url = PageUrl(t.Prop("asp-page"), vc.Page, area, v);'#10'}'#10'else'#10'{'#10'string act = t.Prop("asp-action");'#10'string ctl = t.Prop("asp-controller");'#10'if (ctl == null && vc.Page != null && act != null) ctl = vc.Ctl;'#10,
+    'if (!string.IsNullOrEmpty(area)) v["area"] = area; else v["area"] = "";'#10'url = __KServer.ActionUrl(vc.Action, act, ctl, v);'#10'}'#10'string fr = t.Prop("asp-fragment");'#10'if (!string.IsNullOrEmpty(fr)) url = url + "#" + fr;'#10,
+    'string pr = t.Prop("asp-protocol"), ho = t.Prop("asp-host");'#10,
+    'if (!string.IsNullOrEmpty(pr) || !string.IsNullOrEmpty(ho)) url = (string.IsNullOrEmpty(pr) ? vc.Http.Request.Scheme : pr) + "://" + (string.IsNullOrEmpty(ho) ? vc.Http.Request.Host.ToString() : ho) + url;'#10'return url;'#10'}'#10,
+    '// asp-append-version : ?v=<SHA-256 du fichier de wwwroot>'#10'internal static string Version(string src)'#10'{'#10'if (src == null) return null;'#10'string path = src;'#10'int q = path.IndexOf(''?'');'#10'if (q >= 0) return src;'#10,
+    'if (path.StartsWith("~/")) path = path.Substring(1);'#10'string pb = __KServer.PB();'#10'if (pb.Length > 0 && path.StartsWith(pb + "/", StringComparison.OrdinalIgnoreCase)) path = path.Substring(pb.Length);'#10,
+    'if (!path.StartsWith("/") || path.StartsWith("//")) return src;'#10'string h;'#10'if (_ver.TryGetValue(path, out h)) return h == null ? src : src + "?v=" + h;'#10'h = null;'#10'try'#10'{'#10,
+    'string root = __KServer.App != null && __KServer.App.Environment != null ? __KServer.App.Environment.WebRootPath : null;'#10'if (root != null)'#10'{'#10,
+    'string f = System.IO.Path.Combine(root, path.Substring(1).Replace(''/'', System.IO.Path.DirectorySeparatorChar));'#10'if (System.IO.File.Exists(f))'#10,
+    'h = Microsoft.AspNetCore.WebUtilities.WebEncoders.Base64UrlEncode(System.Security.Cryptography.SHA256.Create().ComputeHash(System.IO.File.ReadAllBytes(f)));'#10'}'#10'}'#10'catch (Exception) { h = null; }'#10'_ver[path] = h;'#10,
+    'return h == null ? src : src + "?v=" + h;'#10'}'#10'}'#10'// tag helpers d''ASP.NET Core (a, form, input, label, select, option,'#10'// textarea, span asp-validation-for, div asp-validation-summary, partial,'#10,
+    '// environment, link/script/img asp-append-version, button asp-*)'#10'public static class __KTagHelpers'#10'{'#10'static string Enc(string s) { return __KRazor.Enc(s); }'#10'internal static void Start(RazorPageBase p, __KTag t)'#10'{'#10,
+    'if (t.Low == "form") t.EndOfForm = new List<string>();'#10'if (t.Low == "select" && t.For != null) t.SelVals = __KRazor.Current(p, t.For);'#10'}'#10'static void W(RazorPageBase p, string s) { p.__o.Append(s); }'#10,
+    'static void Plain(RazorPageBase p, __KTag t, string content)'#10'{'#10'W(p, t.Open());'#10'if (t.Self) { W(p, " />"); return; }'#10'W(p, ">");'#10'if (content != null) W(p, content);'#10'W(p, "</" + t.Name + ">");'#10'}'#10,
+    'internal static void Run(RazorPageBase p, __KTag t, string content)'#10'{'#10'string n = t.Low;'#10'// asp-* sans tag helper : remis tels quels'#10,
+    'if (n == "a") { if (t.PN.Count > 0) t.Set("href", Enc(__KRazor.Link(p, t))); Plain(p, t, content); return; }'#10'if (n == "form") { Form(p, t, content); return; }'#10'if (n == "input") { Input(p, t); return; }'#10'if (n == "label")'#10'{'#10,
+    'if (t.For != null)'#10'{'#10't.Add("for", Enc(t.For.__Id));'#10'if (content == null || content.Trim().Length == 0) content = Enc(t.For.__Display);'#10'}'#10'Plain(p, t, content); return;'#10'}'#10'if (n == "textarea")'#10'{'#10'if (t.For != null)'#10'{'#10,
+    'if (HasErr(p, t.For.Name)) t.AddClass("input-validation-error");'#10'Val(p, t, t.For);'#10't.Add("id", Enc(t.For.__Id));'#10'__KProp md = t.For.__Md;'#10'if (md != null && md.Max >= 0) t.Add("maxlength", md.Max.ToString());'#10't.Add("name", Enc(t.For.Name));'#10,
+    'content = "\r\n" + Enc(__KRazor.Value(p, t.For));'#10'}'#10'Plain(p, t, content); return;'#10'}'#10'if (n == "select")'#10'{'#10'if (t.For != null)'#10'{'#10'if (HasErr(p, t.For.Name)) t.AddClass("input-validation-error");'#10'Val(p, t, t.For);'#10't.Add("id", Enc(t.For.__Id));'#10,
+    't.Add("name", Enc(t.For.Name));'#10'}'#10'string opts = t.Items != null ? __KRazor.Options(t.Items, t.SelVals) : "";'#10'Plain(p, t, (content == null ? "" : content) + opts); return;'#10'}'#10'if (n == "option")'#10'{'#10'__KTag sel = p.__Find("select");'#10,
+    'if (sel != null && sel.SelVals != null && t.Find("selected") < 0)'#10'{'#10'string v = t.Get("value");'#10'if (v == null && content != null) v = content;'#10'if (v != null && In(sel.SelVals, __KRazor.Dec(v))) t.Add("selected", "selected");'#10'}'#10,
+    'Plain(p, t, content); return;'#10'}'#10'if (t.VFor != null)'#10'{'#10'// <span asp-validation-for="...">'#10'Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateEntry en = p.__vd.ModelState[t.VFor.Name];'#10'bool err = en != null && en.Errors.Count > 0;'#10,
+    't.AddClass(err ? "field-validation-error" : "field-validation-valid");'#10't.Add("data-valmsg-for", Enc(t.VFor.Name));'#10't.Add("data-valmsg-replace", "true");'#10,
+    'if (err && (content == null || content.Trim().Length == 0)) content = Enc(en.Errors[0].ErrorMessage);'#10'Plain(p, t, content); return;'#10'}'#10'if (t.HasProp("asp-validation-summary"))'#10'{'#10'string mode = t.Prop("asp-validation-summary");'#10,
+    'if (mode == "None") { Plain(p, t, content); return; }'#10'bool only = mode == "ModelOnly";'#10'string s = __KRazor.Summary(p, only, null, null);'#10'if (s == null) return;'#10'// la balise de l''auteur garde ses attributs ; la liste suit son contenu'#10,
+    'Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary ms = p.__vd.ModelState;'#10't.AddClass(ms.IsValid ? "validation-summary-valid" : "validation-summary-errors");'#10'if (!only) t.Add("data-valmsg-summary", "true");'#10,
+    'int k = s.IndexOf("<ul>");'#10'Plain(p, t, (content == null ? "" : content) + s.Substring(k, s.Length - k - 6));'#10'return;'#10'}'#10'if (n == "partial")'#10'{'#10'string name = t.Prop("name");'#10,
+    'if (name == null) throw new InvalidOperationException("The ''name'' attribute is required for <partial>.");'#10'object model = t.HasModel ? t.PModel : (t.For != null ? t.For.Model : p.__vd.Model);'#10,
+    'W(p, __KRazor.RenderPartial(p, name, model, null, true));'#10'return;'#10'}'#10'if (n == "environment")'#10'{'#10'string env = __KServer.App != null && __KServer.App.Environment != null ? __KServer.App.Environment.EnvironmentName : "Production";'#10,
+    'string inc = t.Prop("include"); if (inc == null) inc = t.Prop("names");'#10'string exc = t.Prop("exclude");'#10'bool ok = true;'#10'if (exc != null && Has(exc, env)) ok = false;'#10'if (ok && inc != null && !Has(inc, env)) ok = false;'#10,
+    'if (ok && content != null) W(p, content);'#10'return;'#10'}'#10'if (n == "button" || (n == "input"))'#10'{'#10'if (t.PN.Count > 0) t.Set("formaction", Enc(__KRazor.Link(p, t)));'#10'Plain(p, t, content); return;'#10'}'#10,
+    'if ((n == "link" || n == "script" || n == "img") && t.Prop("asp-append-version") != null && t.Prop("asp-append-version").ToLowerInvariant() == "true")'#10'{'#10'string at = n == "link" ? "href" : "src";'#10'string v = t.Get(at);'#10,
+    'if (v != null) t.Set(at, Enc(__KRazor.Version(__KRazor.Dec(v))));'#10'Plain(p, t, content); return;'#10'}'#10'// autres asp-* : sans tag helper, recopies'#10'foreach (string x in t.PN) t.Add(x, Enc(t.P[x.ToLowerInvariant()]));'#10'Plain(p, t, content);'#10'}'#10,
+    'static bool Has(string list, string env)'#10'{'#10'foreach (string x in list.Split('','')) if (string.Equals(x.Trim(), env, StringComparison.OrdinalIgnoreCase)) return true;'#10'return false;'#10'}'#10,
+    'static bool In(List<string> l, string v) { foreach (string x in l) if (string.Equals(x, v, StringComparison.OrdinalIgnoreCase)) return true; return false; }'#10'static bool HasErr(RazorPageBase p, string name)'#10'{'#10,
+    'Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateEntry en = p.__vd.ModelState[name];'#10'return en != null && en.Errors.Count > 0;'#10'}'#10'// data-val-* d''un champ'#10'static void Val(RazorPageBase p, __KTag t, ModelExpression e)'#10'{'#10,
+    'string s = __KRazor.ValAttrs(p, e);'#10'int i = 0;'#10'while (i < s.Length)'#10'{'#10'int eq = s.IndexOf("=\"", i);'#10'if (eq < 0) break;'#10'int end = s.IndexOf(''"'', eq + 2);'#10'string an = s.Substring(i, eq - i).Trim();'#10,
+    't.Add(an, s.Substring(eq + 2, end - eq - 2));'#10'i = end + 1;'#10'}'#10'}'#10'static void Input(RazorPageBase p, __KTag t)'#10'{'#10'if (t.For == null)'#10'{'#10,
+    'if (t.PN.Count > 0 && (t.HasProp("asp-action") || t.HasProp("asp-page") || t.HasProp("asp-controller") || t.HasProp("asp-page-handler"))) t.Set("formaction", Enc(__KRazor.Link(p, t)));'#10'Plain(p, t, null); return;'#10'}'#10,
+    'ModelExpression e = t.For;'#10'string ty = t.Get("type");'#10'if (ty == null) { ty = __KRazor.InputType(e); t.Add("type", ty); }'#10'ty = ty.ToLowerInvariant();'#10'if (HasErr(p, e.Name)) t.AddClass("input-validation-error");'#10'Val(p, t, e);'#10,
+    't.Add("id", Enc(e.__Id));'#10'__KProp md = e.__Md;'#10'if (md != null && md.Max >= 0 && ty != "checkbox" && ty != "hidden") t.Add("maxlength", md.Max.ToString());'#10't.Add("name", Enc(e.Name));'#10'if (ty == "checkbox")'#10'{'#10'object v = e.Model;'#10,
+    't.Add("value", "true");'#10'if (v is bool && (bool)v) t.Add("checked", "checked");'#10'__KTag f = p.__Find("form");'#10'string hid = "<input name=\"" + Enc(e.Name) + "\" type=\"hidden\" value=\"false\" />";'#10,
+    'if (f != null && f.EndOfForm != null) f.EndOfForm.Add(hid);'#10'Plain(p, t, null);'#10'if (f == null) W(p, hid);'#10'return;'#10'}'#10,
+    'if (ty == "radio") { if (t.Find("checked") < 0) { string rv = t.Get("value"); if (rv != null && __KRazor.Dec(rv) == __KRazor.Value(p, e)) t.Add("checked", "checked"); } Plain(p, t, null); return; }'#10,
+    'if (ty != "password" && ty != "file") t.Add("value", Enc(__KRazor.Value(p, e)));'#10'Plain(p, t, null);'#10'}'#10'static void Form(RazorPageBase p, __KTag t, string content)'#10'{'#10'bool gen = false;'#10,
+    'foreach (string x in t.PN) { string l = x.ToLowerInvariant(); if (l.StartsWith("asp-") && l != "asp-antiforgery") gen = true; }'#10'bool userAction = t.Find("action") >= 0;'#10,
+    'if (gen && userAction) throw new InvalidOperationException("Cannot override the ''action'' attribute for <form>. A <form> with a specified ''action'' must not have attributes starting with ''asp-route-'' or an ''asp-action'', ''asp-controller'', ''asp',
+    '-fragment'', ''asp-area'', ''asp-route'', ''asp-page'' or ''asp-page-handler'' attribute.");'#10'if (gen)'#10'{'#10't.Add("action", Enc(__KRazor.Link(p, t)));'#10't.Add("method", "post");'#10'}'#10'string m = t.Get("method");'#10,
+    'bool af = !userAction && (m == null ? gen : !string.Equals(m, "get", StringComparison.OrdinalIgnoreCase));'#10'string a = t.Prop("asp-antiforgery");'#10'if (a != null) af = a.ToLowerInvariant() == "true";'#10'W(p, t.Open());'#10,
+    'if (t.Self) { W(p, " />"); return; }'#10'W(p, ">");'#10'if (content != null) W(p, content);'#10'if (t.EndOfForm != null) foreach (string h in t.EndOfForm) W(p, h);'#10'if (af) W(p, __KRazor.AntiforgeryInput(p.__vc.Http));'#10'W(p, "</" + t.Name + ">");'#10'}'#10'}'#10'}'#10);
 
 { ==================================================================== }
 { Partie 98 - Ligne de commande, aide                                  }
@@ -28159,6 +29239,8 @@ Begin
   Else If L = 'listlib' Then Opt.ListLib := True
   Else If L = 'checklib' Then Opt.CheckLib := True
   Else If L = 'pagecs' Then Opt.PageCs := True
+  Else If L = 'razor-' Then Opt.NoRazor := True
+  Else If (L = 'razor') Or (L = 'razor+') Then Opt.NoRazor := False
   Else If L = 'version' Then Opt.Version := True
   Else If (L = 'help') Or (L = '?') Or (L = 'h') Then Begin Opt.Help := True; Opt.HelpTopic := V; End
   Else If L = 'test' Then Opt.Test := True
@@ -29644,12 +30726,14 @@ End;
 Var
   LibModX, LibModD, LibModW : Boolean;
   LibModT, LibModK, LibModE, LibModA : Boolean;   { demande 332 }
+  LibModR : Boolean;       { module R : execution des vues Razor }
 
 Procedure AddLibModules;
 Var I : LongInt;
 Begin
   LibModX := Opt.ListLib Or Opt.CheckLib; LibModD := LibModX; LibModW := LibModX;
   LibModT := LibModX; LibModK := LibModX; LibModE := LibModX; LibModA := LibModX;
+  LibModR := LibModX Or (RzViews > 0);
   For I := 1 To SrcCnt Do
   Begin
     If BufHas(SrcBuf[I], 'Task') Or BufHas(SrcBuf[I], 'async') Or BufHas(SrcBuf[I], 'await') Or
@@ -29670,6 +30754,7 @@ Begin
     If BufHas(SrcBuf[I], 'System.Xml') Or BufHas(SrcBuf[I], 'System.Text.RegularExpressions') Or
        BufHas(SrcBuf[I], 'System.Security.Cryptography') Then LibModX := True;
   End;
+  If LibModR Then LibModA := True;
   If LibModA Then LibModE := True;
   If LibModE Then LibModT := True;
   If LibModA Then LibModX := True;   { SHA-256 de PasswordHasher }
@@ -29686,6 +30771,9 @@ Begin
   If KWeb Then
   Begin
     Opt.Defines := Opt.Defines + 'ZCS_ASPNETCORE;';
+    { vues Razor : le module R et le symbole ZCS_RAZOR (un programme sans
+      vue n'emporte pas leur execution) }
+    If LibModR Then Opt.Defines := Opt.Defines + 'ZCS_RAZOR;';
     KMiniNames[0] := NameId('MapGet'); KMiniNames[1] := NameId('MapPost');
     KMiniNames[2] := NameId('MapPut'); KMiniNames[3] := NameId('MapDelete');
     KMiniNames[4] := NameId('MapPatch'); KMiniNames[5] := NameId('Map');
@@ -29698,6 +30786,1515 @@ Begin
   If LibModK Then For I := 1 To ZLIBK_COUNT Do BufStr(SrcBuf[0], ZLIBK_LINES[I]);
   If LibModE Then For I := 1 To ZLIBE_COUNT Do BufStr(SrcBuf[0], ZLIBE_LINES[I]);
   If LibModA Then For I := 1 To ZLIBA_COUNT Do BufStr(SrcBuf[0], ZLIBA_LINES[I]);
+  If LibModR Then For I := 1 To ZLIBR_COUNT Do BufStr(SrcBuf[0], ZLIBR_LINES[I]);
+End;
+
+{ ==================================================================== }
+{ Razor (Kestrel, phase 2) : les vues .cshtml deviennent des classes C# }
+{ ==================================================================== }
+{ Comme le vrai Razor, chaque vue (.cshtml) est traduite en une classe C#
+  compilee avec le programme : AspNetCoreGeneratedDocument.Views_Home_Index
+  derive de Microsoft.AspNetCore.Mvc.Razor.RazorPage<TModel> (module A) ;
+  sa methode ExecuteAsync ecrit le HTML (WriteLiteral pour le texte, Write
+  pour les expressions, encodees). Le C# des vues est precede de
+  directives #line : une erreur de compilation designe le fichier .cshtml
+  et sa ligne. Les vues sont trouvees sous le repertoire du projet (le
+  repertoire commun des sources .cs : Views, Pages, Areas...), sauf bin,
+  obj et wwwroot ; /razor- les ignore, /pagecs ecrit le C# produit
+  (fichier.cshtml.g).
+  Syntaxe : @expr (membres, appels, index, ?., await), @(expr), @ suivi
+  d'un bloc de code entre accolades,
+  @if/else, @for, @foreach, @while, @do, @switch, @using, @try, @lock,
+  @model, @using, @inject, @page, @section, @functions, @code, @inherits,
+  @addTagHelper, <text>, @: , @* commentaire *@, @@, adresses de courriel
+  (nom@exemple.com reste du texte), balises dans le code (debut d'une
+  instruction), attributs conditionnels (selected="@vrai").
+  Les appels Html.XxxFor(m => m.Prop) sont reecrits en
+  Html.XxxFor(__Me("Prop", typeof(TModel), () => proprietaire, () => valeur)) :
+  Zero C# n'a pas d'arbres d'expressions, le nom et la valeur suffisent.
+  Les tag helpers (attributs asp-*, <form>, <partial>) deviennent des
+  appels __TB / __TA / __TP / __TO / __TE de la page (voir RazorPageBase
+  dans le module A). Inscription : r.RZ(chemin, fabrique, page, route)
+  dans __KApp.Fill (RzRegB). }
+
+Const
+  RZ_MAXA = 32;     { attributs d'une balise }
+  RZ_MAXP = 12;     { parties de la valeur d'un attribut }
+
+Type
+  TRzAttr = Record
+    PreS, NameS, NameE, ValS, ValE, EndA : LongInt;   { positions dans la source ; EndA : fin de l'attribut }
+    Quote : LongInt;                             { 0 : sans valeur ; 1 : sans guillemets ; 34, 39 }
+    NP : LongInt;
+    PK : Array[0..RZ_MAXP - 1] Of Byte;          { 0 texte, 1 expression implicite, 2 explicite @( ) }
+    PS, PE, PL, PC : Array[0..RZ_MAXP - 1] Of LongInt;
+  End;
+  TRzTag = Record
+    S, NameS, NameE, EndP : LongInt;             { EndP : apres le '>' }
+    Ln, Cl : LongInt;
+    SelfClose : Boolean;
+    NA : LongInt;
+    A : Array[0..RZ_MAXA - 1] Of TRzAttr;
+  End;
+
+Var
+  RzRoot : String;          { repertoire du projet (separateur /, final) }
+  RzRegB : TBuf;            { inscriptions des vues (r.RZ...) }
+  RzFiles : LongInt;        { nombre de vues traduites }
+  { vue en cours de traduction }
+  RzB : TBuf;               { source }
+  RzP, RzLn, RzLS, RzNo : LongInt;
+  RzO, RzMem, RzUs, RzInj, RzLit : TBuf;
+  RzModel, RzElem, RzBase, RzRoute, RzPath : String;
+  RzNs, RzNsDir, RzImpDir : String;   { @namespace et repertoire de sa declaration }
+  RzPage, RzTH, RzAwait : Boolean;
+  RzEmit : LongInt;         { contenus non blancs ecrits (balises vides) }
+
+Function IsRazorName(Const Nm : String) : Boolean;
+Begin
+  IsRazorName := (Length(Nm) > 7) And (UpStr(Copy(Nm, Length(Nm) - 6, 7)) = '.CSHTML');
+End;
+
+{ chemin normalise : / , sans ./ }
+Function RzNorm(Const N : String) : String;
+Var S : String; K : LongInt;
+Begin
+  S := N;
+  For K := 1 To Length(S) Do If S[K] = '\' Then S[K] := '/';
+  Repeat
+    K := Pos('/./', S);
+    If K > 0 Then Delete(S, K, 2);
+  Until K = 0;
+  If Copy(S, 1, 2) = './' Then Delete(S, 1, 2);
+  RzNorm := S;
+End;
+
+{ chemin d'une vue relatif au projet : Views/Home/Index.cshtml }
+Function RzRelOf(Const N : String) : String;
+Var S : String;
+Begin
+  S := RzNorm(AbsName(N));
+  If (RzRoot <> '') And (UpStr(Copy(S, 1, Length(RzRoot))) = UpStr(RzRoot)) Then S := Copy(S, Length(RzRoot) + 1, 255);
+  RzRelOf := S;
+End;
+
+{ ---------------- source ---------------- }
+
+Function RzCh(K : LongInt) : LongInt;
+Begin
+  If RzP + K < RzB.Len Then RzCh := RzB.P^[RzP + K] Else RzCh := 0;
+End;
+
+Procedure RzAdv;
+Begin
+  If RzP < RzB.Len Then
+  Begin
+    If RzB.P^[RzP] = 10 Then Begin Inc(RzLn); RzLS := RzP + 1; End;
+    Inc(RzP);
+  End;
+End;
+
+Function RzCol : LongInt;
+Begin
+  RzCol := RzP - RzLS + 1;
+End;
+
+Function RzIdS(C : LongInt) : Boolean;
+Begin
+  RzIdS := ((C >= 65) And (C <= 90)) Or ((C >= 97) And (C <= 122)) Or (C = 95);
+End;
+
+Function RzIdC(C : LongInt) : Boolean;
+Begin
+  RzIdC := RzIdS(C) Or ((C >= 48) And (C <= 57));
+End;
+
+Function RzSp(C : LongInt) : Boolean;
+Begin
+  RzSp := (C = 32) Or (C = 9) Or (C = 13) Or (C = 10);
+End;
+
+Function RzText(S, E : LongInt) : String;
+Var R : String; K : LongInt;
+Begin
+  R := '';
+  For K := S To E - 1 Do
+    If (K < RzB.Len) And (Length(R) < 255) Then R := R + Chr(RzB.P^[K]);
+  RzText := R;
+End;
+
+Function RzWord : String;
+Var R : String;
+Begin
+  R := '';
+  While RzIdC(RzCh(0)) And (Length(R) < 80) Do Begin R := R + Chr(RzCh(0)); RzAdv; End;
+  RzWord := R;
+End;
+
+Procedure RzErr(Ln, Cl : LongInt; Const Msg : String);
+Begin
+  ErrorAt(Ln, (RzNo Shl 16) + Cl, 9030, Msg);
+End;
+
+{ ---------------- C# : chaines, commentaires, parentheses ---------------- }
+
+{ RzP sur un guillemet, une apostrophe ou un commentaire : le passe }
+Procedure RzSkipCs;
+Var C, Q : LongInt; Verb, Interp : Boolean; D : LongInt;
+Begin
+  C := RzCh(0);
+  If (C = 47) And (RzCh(1) = 47) Then
+  Begin
+    While (RzP < RzB.Len) And (RzCh(0) <> 10) Do RzAdv;
+    Exit;
+  End;
+  If (C = 47) And (RzCh(1) = 42) Then
+  Begin
+    RzAdv; RzAdv;
+    While (RzP < RzB.Len) And Not ((RzCh(0) = 42) And (RzCh(1) = 47)) Do RzAdv;
+    RzAdv; RzAdv;
+    Exit;
+  End;
+  Verb := False; Interp := False;
+  While (RzCh(0) = 64) Or (RzCh(0) = 36) Do
+  Begin
+    If RzCh(0) = 64 Then Verb := True Else Interp := True;
+    RzAdv;
+  End;
+  Q := RzCh(0);
+  RzAdv;
+  D := 0;
+  While RzP < RzB.Len Do
+  Begin
+    C := RzCh(0);
+    If Interp And (C = 123) Then
+    Begin
+      If RzCh(1) = 123 Then Begin RzAdv; RzAdv; Continue; End;
+      Inc(D); RzAdv; Continue;
+    End;
+    If Interp And (C = 125) And (D > 0) Then Begin Dec(D); RzAdv; Continue; End;
+    If (D > 0) And ((C = 34) Or (C = 39)) Then
+    Begin
+      { chaine dans un trou d'interpolation }
+      RzSkipCs; Continue;
+    End;
+    If (Not Verb) And (C = 92) Then Begin RzAdv; RzAdv; Continue; End;
+    If C = Q Then
+    Begin
+      If Verb And (RzCh(1) = Q) Then Begin RzAdv; RzAdv; Continue; End;
+      RzAdv;
+      Exit;
+    End;
+    If (C = 10) And Not Verb Then Exit;
+    RzAdv;
+  End;
+End;
+
+Function RzIsCsStr : Boolean;
+Var C : LongInt;
+Begin
+  C := RzCh(0);
+  RzIsCsStr := (C = 34) Or (C = 39) Or ((C = 47) And ((RzCh(1) = 47) Or (RzCh(1) = 42))) Or
+    (((C = 64) Or (C = 36)) And ((RzCh(1) = 34) Or (((RzCh(1) = 64) Or (RzCh(1) = 36)) And (RzCh(2) = 34))));
+End;
+
+{ RzP sur ( [ ou { : va apres la fermeture correspondante }
+Procedure RzMatch;
+Var D, C : LongInt;
+Begin
+  D := 0;
+  While RzP < RzB.Len Do
+  Begin
+    If RzIsCsStr Then Begin RzSkipCs; Continue; End;
+    C := RzCh(0);
+    If (C = 40) Or (C = 91) Or (C = 123) Then Inc(D)
+    Else If (C = 41) Or (C = 93) Or (C = 125) Then
+    Begin
+      Dec(D);
+      If D = 0 Then Begin RzAdv; Exit; End;
+    End;
+    RzAdv;
+  End;
+End;
+
+{ ---------------- sortie ---------------- }
+
+Procedure RzLitC(C : LongInt);
+Begin
+  BufB(RzLit, C);
+  If Not RzSp(C) Then Inc(RzEmit);
+End;
+
+Procedure RzLitS(Const S : String);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do RzLitC(Ord(S[K]));
+End;
+
+{ texte en attente -> WriteLiteral("...") }
+Procedure RzFlush;
+Var K, N, C : LongInt;
+Begin
+  If RzLit.Len = 0 Then Exit;
+  K := 0;
+  While K < RzLit.Len Do
+  Begin
+    BufStr(RzO, 'WriteLiteral("');
+    N := 0;
+    While (K < RzLit.Len) And (N < 1500) Do
+    Begin
+      C := RzLit.P^[K];
+      If C = 34 Then BufStr(RzO, '\"')
+      Else If C = 92 Then BufStr(RzO, '\\')
+      Else If C = 10 Then BufStr(RzO, '\n')
+      Else If C = 13 Then
+      Else If C = 9 Then BufStr(RzO, '\t')
+      Else BufB(RzO, C);
+      Inc(K); Inc(N);
+      { ne pas couper une sequence UTF-8 }
+      If (N >= 1500) And (K < RzLit.Len) And ((RzLit.P^[K] And $C0) = $80) Then N := 1499;
+    End;
+    BufStr(RzO, '");'#10);
+  End;
+  RzLit.Len := 0;
+End;
+
+{ position source d'un fragment de C# : #line et colonne }
+Procedure RzMark(Var O : TBuf; Ln, Cl, Shift : LongInt);
+Var K : LongInt;
+Begin
+  BufStr(O, #10'#line ' + IStr(Ln) + #10);
+  For K := 1 To Cl - 1 - Shift Do If K < 200 Then BufB(O, 32);
+End;
+
+{ Html.XxxFor(p => corps) : nom et valeur de l'expression (pas d'arbre
+  d'expression dans Zero C#) }
+Function RzMe(Const Par, Body : String) : String;
+Var Root, Rel, Own, Nm, T : String; K, D : LongInt;
+Begin
+  K := 1;
+  While (K <= Length(Body)) And (RzIdC(Ord(Body[K])) Or (Body[K] = '@')) Do Inc(K);
+  Root := Copy(Body, 1, K - 1);
+  If (Root <> '') And (Root[1] = '@') Then Delete(Root, 1, 1);
+  Rel := Copy(Body, K, 255);
+  While (Rel <> '') And ((Rel[1] = '.') Or (Rel[1] = '?') Or (Rel[1] = '!')) Do Delete(Rel, 1, 1);
+  { nom : sans ?, ! }
+  Nm := '';
+  For K := 1 To Length(Rel) Do If (Rel[K] <> '?') And (Rel[K] <> '!') Then Nm := Nm + Rel[K];
+  { proprietaire : jusqu'au dernier point hors crochets }
+  D := 0; K := Length(Body);
+  Own := '';
+  While K > Length(Root) Do
+  Begin
+    If Body[K] = ']' Then Inc(D) Else If Body[K] = '[' Then Dec(D)
+    Else If (Body[K] = '.') And (D = 0) Then
+    Begin
+      Own := Copy(Body, 1, K - 1);
+      If (Own <> '') And (Own[Length(Own)] = '?') Then Own := Copy(Own, 1, Length(Own) - 1);
+      Break;
+    End;
+    Dec(K);
+  End;
+  If (Root = Par) Or (Root = 'Model') Then
+  Begin
+    T := RzModel; If T = '' Then T := 'object';
+    If RzElem <> '' Then
+    Begin
+      RzMe := '__Me(' + KQuote(Nm) + ', typeof(' + RzElem + '), null, null)';
+      Exit;
+    End;
+    If Own = '' Then Own := 'Model' Else Own := 'Model' + Copy(Own, Length(Root) + 1, 255);
+    If Rel = '' Then
+      RzMe := '__Me("", typeof(' + T + '), null, () => (object)(Model))'
+    Else
+      RzMe := '__Me(' + KQuote(Nm) + ', typeof(' + T + '), () => (object)(' + Own + '), () => (object)(Model.' + Rel + '))';
+  End
+  Else
+  Begin
+    If Own = '' Then Own := 'null' Else Own := '() => (object)(' + Own + ')';
+    RzMe := '__Me(' + KQuote(Nm) + ', null, ' + Own + ', () => (object)(' + Body + '))';
+  End;
+End;
+
+{ copie du C# [S, E) avec la reecriture des Html.XxxFor(...) }
+Procedure RzCopy(Var O : TBuf; S, E : LongInt);
+Var K, J, N, Q, D, C : LongInt; Nm, Par, Body : String; Ok : Boolean;
+
+  Function At(I : LongInt) : LongInt;
+  Begin
+    If (I < E) And (I < RzB.Len) Then At := RzB.P^[I] Else At := 0;
+  End;
+
+Begin
+  K := S;
+  While K < E Do
+  Begin
+    C := At(K);
+    { chaines : copiees telles quelles }
+    If (C = 34) Or (C = 39) Then
+    Begin
+      Q := C; BufB(O, C); Inc(K);
+      While (K < E) And (At(K) <> Q) And (At(K) <> 10) Do
+      Begin
+        If At(K) = 92 Then Begin BufB(O, 92); Inc(K); End;
+        If K < E Then BufB(O, At(K));
+        Inc(K);
+      End;
+      If K < E Then Begin BufB(O, At(K)); Inc(K); End;
+      Continue;
+    End;
+    If (C = 97) And (At(K + 1) = 119) And (At(K + 2) = 97) And (At(K + 3) = 105) And (At(K + 4) = 116) And
+       Not RzIdC(At(K + 5)) And ((K = 0) Or Not RzIdC(RzB.P^[K - 1])) Then RzAwait := True;
+    Ok := False;
+    If (C = 72) And (At(K + 1) = 116) And (At(K + 2) = 109) And (At(K + 3) = 108) And (At(K + 4) = 46) And
+       ((K = 0) Or Not RzIdC(RzB.P^[K - 1])) Then
+    Begin
+      J := K + 5; Nm := '';
+      While RzIdC(At(J)) And (Length(Nm) < 60) Do Begin Nm := Nm + Chr(At(J)); Inc(J); End;
+      If (Length(Nm) > 3) And (Copy(Nm, Length(Nm) - 2, 3) = 'For') Then
+      Begin
+        While RzSp(At(J)) Do Inc(J);
+        If At(J) = 40 Then
+        Begin
+          Inc(J);
+          While RzSp(At(J)) Do Inc(J);
+          Par := '';
+          While RzIdC(At(J)) And (Length(Par) < 60) Do Begin Par := Par + Chr(At(J)); Inc(J); End;
+          While RzSp(At(J)) Do Inc(J);
+          If (Par <> '') And (At(J) = 61) And (At(J + 1) = 62) Then
+          Begin
+            Inc(J, 2);
+            While RzSp(At(J)) Do Inc(J);
+            Body := ''; D := 0; N := J;
+            While (N < E) And Not ((D = 0) And ((At(N) = 41) Or (At(N) = 44))) Do
+            Begin
+              If (At(N) = 40) Or (At(N) = 91) Then Inc(D);
+              If (At(N) = 41) Or (At(N) = 93) Then Dec(D);
+              If Length(Body) < 200 Then Body := Body + Chr(At(N));
+              Inc(N);
+            End;
+            While (Body <> '') And RzSp(Ord(Body[Length(Body)])) Do Body := Copy(Body, 1, Length(Body) - 1);
+            If (N < E) And (Body <> '') And (Length(Body) < 200) Then
+            Begin
+              BufStr(O, 'Html.' + Nm + '(');
+              BufStr(O, RzMe(Par, Body));
+              K := N;
+              Ok := True;
+            End;
+          End;
+        End;
+      End;
+    End;
+    If Not Ok Then Begin BufB(O, C); Inc(K); End;
+  End;
+End;
+
+{ expression ecrite : Write(expr); }
+{ Write(expression) ; Cl : colonne de l'expression dans la vue (le #line
+  est place apres Write( : une erreur designe la bonne colonne) }
+Procedure RzWriteExpr(S, E, Ln, Cl : LongInt);
+Begin
+  RzFlush;
+  BufStr(RzO, 'Write(');
+  RzMark(RzO, Ln, Cl, 0);
+  RzCopy(RzO, S, E);
+  BufStr(RzO, ');'#10);
+  Inc(RzEmit);
+End;
+
+{ fin d'une expression implicite : nom, .nom, ?.nom, (...), [...], !. }
+Procedure RzImplicit;
+Var C : LongInt;
+Begin
+  While RzIdC(RzCh(0)) Do RzAdv;
+  While True Do
+  Begin
+    C := RzCh(0);
+    If (C = 46) And RzIdS(RzCh(1)) Then Begin RzAdv; While RzIdC(RzCh(0)) Do RzAdv; End
+    Else If (C = 63) And (RzCh(1) = 46) And RzIdS(RzCh(2)) Then Begin RzAdv; RzAdv; While RzIdC(RzCh(0)) Do RzAdv; End
+    Else If (C = 63) And (RzCh(1) = 91) Then Begin RzAdv; RzMatch; End
+    Else If (C = 40) Or (C = 91) Then RzMatch
+    Else If (C = 33) And ((RzCh(1) = 46) Or (RzCh(1) = 91)) Then RzAdv
+    Else Break;
+  End;
+End;
+
+Procedure RzMarkup(Const Stop : String; StopBrace, StopEol, InText : Boolean); Forward;
+Procedure RzCodeBody; Forward;
+
+{ efface les blancs de debut de ligne du texte en attente (bloc seul sur
+  sa ligne) ; rend vrai si la ligne ne contenait que des blancs }
+Function RzTrimLine : Boolean;
+Var K : LongInt;
+Begin
+  RzTrimLine := False;
+  K := RzLit.Len;
+  While (K > 0) And ((RzLit.P^[K - 1] = 32) Or (RzLit.P^[K - 1] = 9)) Do Dec(K);
+  If (K = 0) Or (RzLit.P^[K - 1] = 10) Then
+  Begin
+    RzLit.Len := K;
+    RzTrimLine := True;
+  End;
+End;
+
+{ apres un bloc seul sur sa ligne : blancs et fin de ligne passes }
+Procedure RzSkipEol;
+Var Q : LongInt;
+Begin
+  Q := RzP;
+  While (RzCh(0) = 32) Or (RzCh(0) = 9) Or (RzCh(0) = 13) Do RzAdv;
+  If RzCh(0) = 10 Then RzAdv
+  Else If RzP < RzB.Len Then
+  Begin
+    { autre chose sur la ligne : les blancs restent du texte }
+    While Q < RzP Do Begin RzLitC(RzB.P^[Q]); Inc(Q); End;
+  End;
+End;
+
+{ bloc C# entre accolades : RzP sur l'accolade ; le code va dans RzO ;
+  Close : accolade fermante ecrite (corps d'un if...) ; un bloc de code
+  de la page n'a pas d'accolades : ses variables servent a la suite }
+Procedure RzBraceBlock(Close : Boolean);
+Var L0, C0 : LongInt;
+Begin
+  L0 := RzLn; C0 := RzCol;
+  RzAdv;
+  RzCodeBody;
+  If RzCh(0) = 125 Then
+  Begin
+    RzFlush;
+    If Close Then BufStr(RzO, '}'#10);
+    RzAdv;
+  End
+  Else RzErr(L0, C0, 'Razor : le bloc n''a pas d''accolade fermante');
+End;
+
+{ @if, @foreach... : en-tete jusqu'a '{', corps, puis else, catch... }
+Procedure RzControl(Const Kw : String; KS, KLn, KCl : LongInt);
+Var S, Q, QLn, QLS : LongInt; W : String; Chain : Boolean;
+Begin
+  RzFlush;
+  S := KS;
+  Chain := True;
+  While Chain Do
+  Begin
+    { en-tete : jusqu'a l'accolade (parentheses equilibrees) }
+    While (RzP < RzB.Len) And (RzCh(0) <> 123) And (RzCh(0) <> 59) Do
+    Begin
+      If RzIsCsStr Then RzSkipCs
+      Else If RzCh(0) = 40 Then RzMatch
+      Else RzAdv;
+    End;
+    If RzCh(0) <> 123 Then
+    Begin
+      If (Kw = 'do') And (RzCh(0) = 59) Then
+      Begin
+        RzAdv;
+        RzMark(RzO, KLn, KCl, 0);
+        RzCopy(RzO, S, RzP);
+        BufB(RzO, 10);
+        Exit;
+      End;
+      RzErr(KLn, KCl, 'Razor : accolade attendue apr' + #138 + 's @' + Kw);
+      Exit;
+    End;
+    RzMark(RzO, KLn, KCl, 0);
+    RzCopy(RzO, S, RzP);
+    BufStr(RzO, '{'#10);
+    RzBraceBlock(True);
+    { suite : else, catch, finally, while }
+    Chain := False;
+    Q := RzP; QLn := RzLn; QLS := RzLS;
+    While RzSp(RzCh(0)) Do RzAdv;
+    KLn := RzLn; KCl := RzCol; S := RzP;
+    W := RzWord;
+    If ((Kw = 'if') And (W = 'else')) Or ((Kw = 'try') And ((W = 'catch') Or (W = 'finally'))) Or
+       ((Kw = 'do') And (W = 'while')) Then Chain := True
+    Else
+    Begin
+      RzP := Q; RzLn := QLn; RzLS := QLS;
+    End;
+  End;
+End;
+
+{ ---------------- balises ---------------- }
+
+Function RzVoid(Const N : String) : Boolean;
+Var U : String;
+Begin
+  U := LoStr(N);
+  RzVoid := (U = 'input') Or (U = 'br') Or (U = 'hr') Or (U = 'img') Or (U = 'meta') Or (U = 'link') Or
+    (U = 'area') Or (U = 'base') Or (U = 'col') Or (U = 'embed') Or (U = 'param') Or (U = 'source') Or
+    (U = 'track') Or (U = 'wbr') Or (U = '!doctype');
+End;
+
+{ valeur d'un attribut : texte et transitions @ ; RzP apres '=' }
+Procedure RzAttrVal(Var A : TRzAttr);
+Var Q, C, PS0 : LongInt;
+  Procedure Part(K, S, E, L, Cc : LongInt);
+  Begin
+    If A.NP >= RZ_MAXP Then Exit;
+    A.PK[A.NP] := K; A.PS[A.NP] := S; A.PE[A.NP] := E; A.PL[A.NP] := L; A.PC[A.NP] := Cc;
+    Inc(A.NP);
+  End;
+Var L, Cc : LongInt;
+Begin
+  A.NP := 0;
+  Q := RzCh(0);
+  If (Q = 34) Or (Q = 39) Then Begin A.Quote := Q; RzAdv; End Else Begin A.Quote := 1; Q := 0; End;
+  A.ValS := RzP;
+  PS0 := RzP;
+  While RzP < RzB.Len Do
+  Begin
+    C := RzCh(0);
+    If (Q <> 0) And (C = Q) Then Break;
+    If (Q = 0) And (RzSp(C) Or (C = 62) Or ((C = 47) And (RzCh(1) = 62))) Then Break;
+    If (C = 64) And (RzCh(1) = 64) Then
+    Begin
+      { @@ : un @ }
+      If RzP > PS0 Then Part(0, PS0, RzP, 0, 0);
+      RzAdv; PS0 := RzP; RzAdv;
+      Continue;
+    End;
+    If (C = 64) And ((RzCh(1) = 40) Or RzIdS(RzCh(1))) And
+       ((RzP = A.ValS) Or Not RzIdC(RzB.P^[RzP - 1])) Then
+    Begin
+      If RzP > PS0 Then Part(0, PS0, RzP, 0, 0);
+      RzAdv;
+      L := RzLn; Cc := RzCol;
+      If RzCh(0) = 40 Then
+      Begin
+        PS0 := RzP;
+        RzMatch;
+        Part(2, PS0 + 1, RzP - 1, L, Cc + 1);
+      End
+      Else
+      Begin
+        PS0 := RzP;
+        RzImplicit;
+        Part(1, PS0, RzP, L, Cc);
+      End;
+      PS0 := RzP;
+      Continue;
+    End;
+    RzAdv;
+  End;
+  If RzP > PS0 Then Part(0, PS0, RzP, 0, 0);
+  A.ValE := RzP;
+  If (Q <> 0) And (RzCh(0) = Q) Then RzAdv;
+End;
+
+{ balise ouvrante : RzP sur '<' }
+Procedure RzParseTag(Var T : TRzTag);
+Var C, WsS : LongInt;
+Begin
+  T.S := RzP; T.Ln := RzLn; T.Cl := RzCol;
+  RzAdv;
+  T.NameS := RzP;
+  While (RzP < RzB.Len) And Not RzSp(RzCh(0)) And (RzCh(0) <> 62) And Not ((RzCh(0) = 47) And (RzCh(1) = 62)) Do RzAdv;
+  T.NameE := RzP;
+  T.NA := 0; T.SelfClose := False;
+  T.EndP := RzP;
+  WsS := RzP;
+  While RzP < RzB.Len Do
+  Begin
+    C := RzCh(0);
+    If C = 62 Then Begin T.EndP := RzP; RzAdv; Break; End;
+    If (C = 47) And (RzCh(1) = 62) Then Begin T.EndP := RzP; T.SelfClose := True; RzAdv; RzAdv; Break; End;
+    If RzSp(C) Then
+    Begin
+      WsS := RzP;
+      While RzSp(RzCh(0)) Do RzAdv;
+      Continue;
+    End;
+    If T.NA >= RZ_MAXA Then Begin RzAdv; Continue; End;
+    With T.A[T.NA] Do
+    Begin
+      PreS := WsS;
+      NameS := RzP;
+      While (RzP < RzB.Len) And Not RzSp(RzCh(0)) And (RzCh(0) <> 61) And (RzCh(0) <> 62) And
+            Not ((RzCh(0) = 47) And (RzCh(1) = 62)) Do RzAdv;
+      NameE := RzP;
+      Quote := 0; NP := 0; ValS := RzP; ValE := RzP;
+      If NameE = NameS Then RzAdv;
+      While (RzCh(0) = 32) Or (RzCh(0) = 9) Do RzAdv;
+      If RzCh(0) = 61 Then
+      Begin
+        RzAdv;
+        While (RzCh(0) = 32) Or (RzCh(0) = 9) Do RzAdv;
+        RzAttrVal(T.A[T.NA]);
+      End;
+      EndA := RzP;
+    End;
+    Inc(T.NA);
+    WsS := RzP;
+  End;
+  { T.EndP : position du '>' (ou de '/>') ; fin de la balise : RzP }
+End;
+
+Function RzAttrName(Var A : TRzAttr) : String;
+Begin
+  RzAttrName := LoStr(RzText(A.NameS, A.NameE));
+End;
+
+{ valeur d'un attribut en C# : chaine (texte + __S(expr)) ; Html : texte
+  brut et __E(expr) (encode) }
+Procedure RzValCs(Var A : TRzAttr; Html : Boolean);
+Var K, J, C : LongInt;
+Begin
+  If A.NP = 0 Then Begin BufStr(RzO, '""'); Exit; End;
+  For K := 0 To A.NP - 1 Do
+  Begin
+    If K > 0 Then BufStr(RzO, ' + ');
+    If A.PK[K] = 0 Then
+    Begin
+      BufB(RzO, 34);
+      For J := A.PS[K] To A.PE[K] - 1 Do
+      Begin
+        C := RzB.P^[J];
+        If C = 34 Then BufStr(RzO, '\"') Else If C = 92 Then BufStr(RzO, '\\')
+        Else If C = 10 Then BufStr(RzO, '\n') Else If C = 13 Then Else BufB(RzO, C);
+      End;
+      BufB(RzO, 34);
+    End
+    Else
+    Begin
+      If Html Then BufStr(RzO, '__E(') Else BufStr(RzO, '__S(');
+      RzCopy(RzO, A.PS[K], A.PE[K]);
+      BufB(RzO, 41);
+    End;
+  End;
+End;
+
+{ asp-for="Input.Email" -> __Me(...) }
+Procedure RzForExpr(Var A : TRzAttr);
+Var S : String;
+Begin
+  S := RzText(A.ValS, A.ValE);
+  While (S <> '') And RzSp(Ord(S[1])) Do Delete(S, 1, 1);
+  If (S <> '') And (S[1] = '@') Then Delete(S, 1, 1);
+  If (Copy(S, 1, 6) <> 'Model.') And (S <> 'Model') Then S := 'Model.' + S;
+  BufStr(RzO, RzMe('Model', S));
+End;
+
+Function RzIsTH(Var T : TRzTag) : Boolean;
+Var K : LongInt; N, S : String;
+Begin
+  RzIsTH := False;
+  If Not RzTH Then Exit;
+  N := LoStr(RzText(T.NameS, T.NameE));
+  If (N = 'form') Or (N = 'partial') Or (N = 'environment') Then Begin RzIsTH := True; Exit; End;
+  For K := 0 To T.NA - 1 Do
+  Begin
+    S := RzAttrName(T.A[K]);
+    If Copy(S, 1, 4) = 'asp-' Then Begin RzIsTH := True; Exit; End;
+  End;
+End;
+
+{ attribut d'une balise ordinaire : texte, ou attribut conditionnel }
+Procedure RzPlainAttr(Var T : TRzTag; K : LongInt);
+Var J, M : LongInt; N : String; Lit : Boolean;
+Begin
+  With T.A[K] Do
+  Begin
+    N := RzAttrName(T.A[K]);
+    Lit := True;
+    For J := 0 To NP - 1 Do If PK[J] <> 0 Then Lit := False;
+    If Lit Then
+    Begin
+      { texte : tel quel ; href="~/x" -> PathBase + "/x" (Kestrel, phase 3 :
+        /crm/x derriere un mandataire inverse) }
+      J := PreS;
+      While J < EndA Do
+      Begin
+        If (NP > 0) And (J = PS[0]) And ((N = 'href') Or (N = 'src') Or (N = 'action')) And (RzB.P^[J] = 126) And
+           (J + 1 < EndA) And (RzB.P^[J + 1] = 47) Then
+        Begin
+          RzFlush;
+          BufStr(RzO, '__PB();'#10);
+          Inc(J);
+        End;
+        RzLitC(RzB.P^[J]);
+        Inc(J);
+      End;
+      Exit;
+    End;
+    If (NP = 1) And (PK[0] <> 0) Then
+    Begin
+      { attribut conditionnel : null, false -> absent ; true -> nom="nom" }
+      RzFlush;
+      BufStr(RzO, #10'__WA(' + KQuote(' ' + RzText(NameS, NameE)) + ', (object)(');
+      RzMark(RzO, PL[0], PC[0], 0);
+      RzCopy(RzO, PS[0], PE[0]);
+      BufStr(RzO, '));'#10);
+      Exit;
+    End;
+    For J := PreS To NameE - 1 Do RzLitC(RzB.P^[J]);
+    RzLitC(61);
+    If Quote > 1 Then RzLitC(Quote);
+    For J := 0 To NP - 1 Do
+      If PK[J] = 0 Then
+      Begin
+        For M := PS[J] To PE[J] - 1 Do
+          If Not ((J = 0) And (M = PS[0]) And ((N = 'href') Or (N = 'src') Or (N = 'action')) And (RzB.P^[M] = 126) And
+             (M + 1 < PE[J]) And (RzB.P^[M + 1] = 47)) Then RzLitC(RzB.P^[M])
+          Else
+          Begin
+            RzFlush;
+            BufStr(RzO, '__PB();'#10);
+          End;
+      End
+      Else RzWriteExpr(PS[J], PE[J], PL[J], PC[J]);
+    If Quote > 1 Then RzLitC(Quote);
+  End;
+End;
+
+{ fin de balise </nom> : RzP sur '<' ; passe jusqu'a '>' }
+Procedure RzSkipEndTag;
+Begin
+  While (RzP < RzB.Len) And (RzCh(0) <> 62) Do RzAdv;
+  RzAdv;
+End;
+
+{ element : RzP sur '<'. Need : analyser le contenu jusqu'a la balise de
+  fin (balise dans du code) ; rend Open : balise ordinaire laissee ouverte }
+Procedure RzElement(Need : Boolean; Var Name : String; Var Open : Boolean);
+Var T : TRzTag; K, J, E0 : LongInt; N, S : String; TH, Txt : Boolean;
+Begin
+  RzParseTag(T);
+  Name := RzText(T.NameS, T.NameE);
+  N := LoStr(Name);
+  Open := False;
+  Txt := N = 'text';
+  If Txt Then
+  Begin
+    { <text> : contenu sans la balise }
+    If Not T.SelfClose Then
+    Begin
+      RzMarkup('text', False, False, True);
+      If RzCh(0) = 60 Then RzSkipEndTag;
+    End;
+    Exit;
+  End;
+  TH := RzIsTH(T);
+  If Not TH Then
+  Begin
+    For J := T.S To T.NameE - 1 Do RzLitC(RzB.P^[J]);
+    For K := 0 To T.NA - 1 Do RzPlainAttr(T, K);
+    { blancs et fin de la balise }
+    If T.NA > 0 Then J := T.A[T.NA - 1].EndA Else J := T.NameE;
+    While J < RzP Do Begin RzLitC(RzB.P^[J]); Inc(J); End;
+    If T.SelfClose Or RzVoid(N) Then Exit;
+    If Not Need Then Begin Open := True; Exit; End;
+    RzMarkup(Name, False, False, False);
+    If RzCh(0) = 60 Then
+    Begin
+      J := RzP;
+      RzSkipEndTag;
+      For J := J To RzP - 1 Do RzLitC(RzB.P^[J]);
+    End;
+    Exit;
+  End;
+  { tag helper }
+  RzFlush;
+  RzMark(RzO, T.Ln, T.Cl, 0);
+  BufStr(RzO, '__TB(' + KQuote(Name) + ', ');
+  If T.SelfClose Or RzVoid(N) Then BufStr(RzO, 'true);') Else BufStr(RzO, 'false);');
+  For K := 0 To T.NA - 1 Do
+    With T.A[K] Do
+    Begin
+      S := RzAttrName(T.A[K]);
+      If NP > 0 Then If PK[0] <> 0 Then RzMark(RzO, PL[0], PC[0], 0);
+      If (S = 'asp-for') Or (S = 'asp-validation-for') Or ((N = 'partial') And (S = 'for')) Then
+      Begin
+        BufStr(RzO, '__TF(' + KQuote(S) + ', ');
+        RzForExpr(T.A[K]);
+        BufStr(RzO, ');');
+      End
+      Else If (S = 'asp-items') Or ((N = 'partial') And (S = 'model')) Then
+      Begin
+        BufStr(RzO, '__TI(' + KQuote(S) + ', (object)(');
+        If (NP = 1) And (PK[0] <> 0) Then RzCopy(RzO, PS[0], PE[0]) Else RzCopy(RzO, ValS, ValE);
+        BufStr(RzO, '));');
+      End
+      Else If (Copy(S, 1, 4) = 'asp-') Or ((N = 'partial') And (S = 'name')) Or
+              ((N = 'environment') And ((S = 'include') Or (S = 'exclude') Or (S = 'names'))) Then
+      Begin
+        BufStr(RzO, '__TP(' + KQuote(S) + ', ');
+        RzValCs(T.A[K], False);
+        BufStr(RzO, ');');
+      End
+      Else If Quote = 0 Then BufStr(RzO, '__TA(' + KQuote(RzText(NameS, NameE)) + ', null);')
+      Else If (NP = 1) And (PK[0] <> 0) Then
+      Begin
+        BufStr(RzO, '__TC0(' + KQuote(RzText(NameS, NameE)) + ', (object)(');
+        RzCopy(RzO, PS[0], PE[0]);
+        BufStr(RzO, '));');
+      End
+      Else
+      Begin
+        BufStr(RzO, '__TA(' + KQuote(RzText(NameS, NameE)) + ', ');
+        If ((S = 'href') Or (S = 'src') Or (S = 'action')) And (NP > 0) And (PK[0] = 0) And
+           (RzB.P^[PS[0]] = 126) And (PE[0] > PS[0] + 1) And (RzB.P^[PS[0] + 1] = 47) Then
+        Begin
+          Inc(PS[0]);
+          BufStr(RzO, '__PBs() + ');
+        End;
+        RzValCs(T.A[K], True);
+        BufStr(RzO, ');');
+      End;
+    End;
+  BufStr(RzO, '__TO();'#10);
+  If T.SelfClose Or RzVoid(N) Then Exit;
+  E0 := RzEmit;
+  RzMarkup(Name, False, False, False);
+  RzFlush;
+  If RzEmit = E0 Then BufStr(RzO, '__TE(true);'#10) Else BufStr(RzO, '__TE(false);'#10);
+  If RzCh(0) = 60 Then RzSkipEndTag;
+End;
+
+{ ---------------- directives ---------------- }
+
+Function RzRestOfLine : String;
+Var S : String;
+Begin
+  S := '';
+  While (RzP < RzB.Len) And (RzCh(0) <> 10) Do
+  Begin
+    If (RzCh(0) <> 13) And (Length(S) < 255) Then S := S + Chr(RzCh(0));
+    RzAdv;
+  End;
+  If RzCh(0) = 10 Then RzAdv;
+  While (S <> '') And RzSp(Ord(S[1])) Do Delete(S, 1, 1);
+  While (S <> '') And (RzSp(Ord(S[Length(S)])) Or (S[Length(S)] = ';')) Do S := Copy(S, 1, Length(S) - 1);
+  RzRestOfLine := S;
+End;
+
+{ @inject T Nom : propriete et affectation dans __Inject }
+Procedure RzInject(Const S : String; Ln : LongInt);
+Var K : LongInt; T, N : String;
+Begin
+  K := Length(S);
+  While (K > 0) And Not RzSp(Ord(S[K])) Do Dec(K);
+  If K = 0 Then Exit;
+  T := Copy(S, 1, K - 1); N := Copy(S, K + 1, 255);
+  If Ln > 0 Then RzMark(RzMem, Ln, 1, 0);
+  BufStr(RzMem, 'public ' + T + ' ' + N + ' { get; private set; }'#10);
+  BufStr(RzInj, N + ' = Microsoft.AspNetCore.Builder.__KSvc.Get<' + T + '>(__sp);'#10);
+End;
+
+{ directive d'un _ViewImports (ou de la vue) qui touche la classe }
+Function RzDirective(Const W, S : String; Ln : LongInt) : Boolean;
+Begin
+  RzDirective := True;
+  If W = 'model' Then RzModel := S
+  Else If W = 'using' Then
+  Begin
+    If Ln > 0 Then RzMark(RzUs, Ln, 1, 0);
+    BufStr(RzUs, 'using ' + S + ';'#10);
+  End
+  Else If W = 'inject' Then RzInject(S, Ln)
+  Else If W = 'addTagHelper' Then RzTH := True
+  Else If W = 'removeTagHelper' Then Begin If Pos('*', S) > 0 Then RzTH := False; End
+  Else If W = 'inherits' Then RzBase := S
+  Else If W = 'namespace' Then Begin RzNs := S; RzNsDir := RzImpDir; End
+  Else If (W = 'implements') Or (W = 'attribute') Or (W = 'tagHelperPrefix') Or
+          (W = 'preservewhitespace') Or (W = 'rendermode') Or (W = 'layout') Then
+  Else RzDirective := False;
+End;
+
+{ _ViewImports.cshtml des repertoires de la vue (de la racine a la vue) }
+Procedure RzImports(Const Rel : String);
+Var Dir, D, W, S : String; K, I, SaveP, SaveLn, SaveLS : LongInt; SaveB : TBuf;
+Begin
+  Dir := FileDir(Rel);
+  D := '';
+  K := 0;
+  While True Do
+  Begin
+    For I := 1 To SrcCnt Do
+      If IsRazorName(SrcName[I]) And (UpStr(RzRelOf(SrcName[I])) = UpStr(D + '_VIEWIMPORTS.CSHTML')) And (SrcBuf[I].Len > 0) Then
+      Begin
+        SaveB := RzB; SaveP := RzP; SaveLn := RzLn; SaveLS := RzLS;
+        RzB := SrcBuf[I]; RzP := 0; RzLn := 1; RzLS := 0;
+        RzImpDir := D;
+        While RzP < RzB.Len Do
+        Begin
+          While (RzCh(0) = 32) Or (RzCh(0) = 9) Do RzAdv;
+          If (RzCh(0) = 64) And RzIdS(RzCh(1)) Then
+          Begin
+            RzAdv;
+            W := RzWord;
+            S := RzRestOfLine;
+            If W = 'model' Then RzModel := S Else If RzDirective(W, S, 0) Then ;
+          End
+          Else
+          Begin
+            While (RzP < RzB.Len) And (RzCh(0) <> 10) Do RzAdv;
+            RzAdv;
+          End;
+        End;
+        RzB := SaveB; RzP := SaveP; RzLn := SaveLn; RzLS := SaveLS;
+      End;
+    { repertoire suivant vers la vue }
+    RzImpDir := Dir;
+    If K >= Length(Dir) Then Break;
+    Inc(K);
+    While (K <= Length(Dir)) And (Dir[K] <> '/') Do Inc(K);
+    D := Copy(Dir, 1, K);
+  End;
+End;
+
+{ @section Nom (accolades) : texte, corps d'une lambda }
+Procedure RzSection(Ln, Cl : LongInt);
+Var N : String; SaveO, SaveL : TBuf; SaveAw : Boolean;
+Begin
+  While RzSp(RzCh(0)) Do RzAdv;
+  N := RzWord;
+  While RzSp(RzCh(0)) Do RzAdv;
+  If RzCh(0) <> 123 Then Begin RzErr(Ln, Cl, 'Razor : { attendue apr' + #138 + 's @section ' + N); Exit; End;
+  RzAdv;
+  RzFlush;
+  SaveO := RzO; SaveL := RzLit; SaveAw := RzAwait;
+  BufInit(RzO); BufInit(RzLit); RzAwait := False;
+  RzMarkup('', True, False, False);
+  RzFlush;
+  If RzCh(0) = 125 Then RzAdv;
+  SaveL.Len := 0;
+  FreeMem(RzLit.P, RzLit.Cap);
+  RzLit := SaveL;
+  { corps dans RzO, en-tete dans SaveO }
+  RzMark(SaveO, Ln, Cl, 0);
+  If RzAwait Then BufStr(SaveO, '__DefSA(' + KQuote(N) + ', async () => {'#10)
+  Else BufStr(SaveO, '__DefS(' + KQuote(N) + ', () => {'#10);
+  If RzO.Len > 0 Then
+  Begin
+    BufNeed(SaveO, RzO.Len);
+    Move(RzO.P^[0], SaveO.P^[SaveO.Len], RzO.Len);
+    Inc(SaveO.Len, RzO.Len);
+  End;
+  BufStr(SaveO, '});'#10);
+  If RzO.P <> Nil Then FreeMem(RzO.P, RzO.Cap);
+  RzO := SaveO;
+  RzAwait := SaveAw;
+End;
+
+{ @functions et @code (accolades) : membres de la classe }
+Procedure RzFunctions;
+Var S, Ln, Cl : LongInt;
+Begin
+  While RzSp(RzCh(0)) Do RzAdv;
+  If RzCh(0) <> 123 Then Exit;
+  Ln := RzLn; Cl := RzCol;
+  S := RzP;
+  RzMatch;
+  RzMark(RzMem, Ln, Cl + 1, 0);
+  RzCopy(RzMem, S + 1, RzP - 1);
+  BufB(RzMem, 10);
+End;
+
+{ ---------------- transitions ---------------- }
+
+{ RzP sur '@' en mode texte }
+Procedure RzTransition;
+Var W, S : String; L, Cl, KS, Q, QLn, QLS : LongInt; Line : Boolean;
+Begin
+  { @@ }
+  If RzCh(1) = 64 Then Begin RzLitC(64); RzAdv; RzAdv; Exit; End;
+  { @* commentaire *@ }
+  If RzCh(1) = 42 Then
+  Begin
+    Line := RzTrimLine;
+    RzAdv; RzAdv;
+    While (RzP < RzB.Len) And Not ((RzCh(0) = 42) And (RzCh(1) = 64)) Do RzAdv;
+    RzAdv; RzAdv;
+    If Line Then RzSkipEol;
+    Exit;
+  End;
+  { courriel : nom@exemple.com }
+  If (RzP > 0) And RzIdC(RzB.P^[RzP - 1]) And RzIdC(RzCh(1)) Then Begin RzLitC(64); RzAdv; Exit; End;
+  L := RzLn; Cl := RzCol + 1;
+  If RzCh(1) = 40 Then
+  Begin
+    RzAdv;
+    KS := RzP;
+    RzMatch;
+    RzWriteExpr(KS + 1, RzP - 1, L, Cl + 1);
+    Exit;
+  End;
+  If RzCh(1) = 123 Then
+  Begin
+    Line := RzTrimLine;
+    RzAdv;
+    RzFlush;
+    RzBraceBlock(False);
+    If Line Then RzSkipEol;
+    Exit;
+  End;
+  If Not RzIdS(RzCh(1)) Then Begin RzLitC(64); RzAdv; Exit; End;
+  Q := RzP; QLn := RzLn; QLS := RzLS;
+  RzAdv;
+  KS := RzP;
+  W := RzWord;
+  If (W = 'if') Or (W = 'for') Or (W = 'foreach') Or (W = 'while') Or (W = 'switch') Or (W = 'lock') Or
+     (W = 'do') Or (W = 'try') Or ((W = 'using') And ((RzCh(0) = 40) Or ((RzCh(0) = 32) And (RzCh(1) = 40)))) Then
+  Begin
+    Line := RzTrimLine;
+    RzControl(W, KS, L, Cl);
+    If Line Then RzSkipEol;
+    Exit;
+  End;
+  If W = 'section' Then
+  Begin
+    Line := RzTrimLine;
+    RzSection(L, Cl);
+    If Line Then RzSkipEol;
+    Exit;
+  End;
+  If (W = 'functions') Or (W = 'code') Then
+  Begin
+    Line := RzTrimLine;
+    RzFunctions;
+    If Line Then RzSkipEol;
+    Exit;
+  End;
+  If W = 'page' Then
+  Begin
+    Line := RzTrimLine;
+    RzPage := True;
+    S := RzRestOfLine;
+    If (Length(S) >= 2) And (S[1] = '"') Then RzRoute := Copy(S, 2, Length(S) - 2);
+    Exit;
+  End;
+  If (W = 'model') Or (W = 'using') Or (W = 'inject') Or (W = 'addTagHelper') Or (W = 'removeTagHelper') Or
+     (W = 'inherits') Or (W = 'namespace') Or (W = 'implements') Or (W = 'attribute') Or (W = 'tagHelperPrefix') Or
+     (W = 'preservewhitespace') Or (W = 'rendermode') Then
+  Begin
+    Line := RzTrimLine;
+    S := RzRestOfLine;
+    If RzDirective(W, S, L) Then ;
+    Exit;
+  End;
+  { expression implicite (await compris) }
+  If W = 'await' Then
+  Begin
+    While (RzCh(0) = 32) Do RzAdv;
+    RzImplicit;
+  End
+  Else
+  Begin
+    RzP := Q; RzLn := QLn; RzLS := QLS;
+    RzAdv;
+    RzImplicit;
+  End;
+  RzWriteExpr(KS, RzP, L, Cl + 1);
+End;
+
+{ texte (HTML) jusqu'a la fin, l'accolade fermante (StopBrace), la fin de ligne
+  (StopEol, @:) ou </Stop> au meme niveau ; InText : <text> }
+Procedure RzMarkup(Const Stop : String; StopBrace, StopEol, InText : Boolean);
+Var C, Depth, J : LongInt; N : String; Open : Boolean;
+Begin
+  Depth := 0;
+  While RzP < RzB.Len Do
+  Begin
+    C := RzCh(0);
+    If StopEol And (C = 10) Then Begin RzLitC(10); RzAdv; Exit; End;
+    If StopBrace And (C = 125) Then Exit;
+    If C = 64 Then Begin RzTransition; Continue; End;
+    If (C = 60) And (RzCh(1) = 47) Then
+    Begin
+      J := RzP + 2; N := '';
+      While (J < RzB.Len) And Not RzSp(RzB.P^[J]) And (RzB.P^[J] <> 62) And (Length(N) < 60) Do
+      Begin
+        N := N + Chr(RzB.P^[J]); Inc(J);
+      End;
+      If (Stop <> '') And (LoStr(N) = LoStr(Stop)) Then
+      Begin
+        If Depth = 0 Then Exit;
+        Dec(Depth);
+      End;
+      While (RzP < RzB.Len) And (RzCh(0) <> 62) Do Begin RzLitC(RzCh(0)); RzAdv; End;
+      If RzP < RzB.Len Then Begin RzLitC(62); RzAdv; End;
+      Continue;
+    End;
+    If (C = 60) And (RzCh(1) = 33) And (RzCh(2) = 45) And (RzCh(3) = 45) Then
+    Begin
+      { commentaire HTML : tel quel }
+      While (RzP < RzB.Len) And Not ((RzCh(0) = 45) And (RzCh(1) = 45) And (RzCh(2) = 62)) Do Begin RzLitC(RzCh(0)); RzAdv; End;
+      RzLitS('-->'); RzAdv; RzAdv; RzAdv;
+      Continue;
+    End;
+    If (C = 60) And (RzIdS(RzCh(1)) Or (RzCh(1) = 33)) Then
+    Begin
+      RzElement(False, N, Open);
+      If Open And (Stop <> '') And (LoStr(N) = LoStr(Stop)) Then Inc(Depth);
+      Continue;
+    End;
+    RzLitC(C);
+    RzAdv;
+  End;
+End;
+
+{ code C# (corps d'un bloc) jusqu'a l'accolade fermante (RzP dessus) ;
+  balises en debut d'instruction : texte }
+Procedure RzCodeBody;
+Var C, Depth, Par, SegS, SegLn, SegCl, K : LongInt; St, Blank, CaseW : Boolean; N : String; Open : Boolean;
+
+  Procedure Seg;
+  Var J : LongInt; Any : Boolean;
+  Begin
+    Any := False;
+    For J := SegS To RzP - 1 Do If Not RzSp(RzB.P^[J]) Then Any := True;
+    If Any Then
+    Begin
+      RzFlush;
+      RzMark(RzO, SegLn, SegCl, 0);
+      RzCopy(RzO, SegS, RzP);
+      BufB(RzO, 10);
+    End;
+  End;
+
+  Procedure NewSeg;
+  Begin
+    While (RzCh(0) = 32) Or (RzCh(0) = 9) Or (RzCh(0) = 13) Do RzAdv;
+    SegS := RzP; SegLn := RzLn; SegCl := RzCol;
+  End;
+
+Begin
+  Depth := 0; Par := 0; St := True; CaseW := False;
+  NewSeg;
+  While RzP < RzB.Len Do
+  Begin
+    C := RzCh(0);
+    If RzSp(C) Then
+    Begin
+      If (C = 10) And (RzP = SegS) Then Begin RzAdv; NewSeg; Continue; End;
+      RzAdv; Continue;
+    End;
+    If St And (C = 60) And (RzIdS(RzCh(1)) Or (RzCh(1) = 33)) Then
+    Begin
+      Seg;
+      { indentation de la ligne : texte }
+      K := RzP;
+      Blank := True;
+      While (K > RzLS) Do Begin Dec(K); If Not RzSp(RzB.P^[K]) Then Blank := False; End;
+      If Blank Then For K := RzLS To RzP - 1 Do RzLitC(RzB.P^[K]);
+      RzElement(True, N, Open);
+      { reste de la ligne (blancs) et fin de ligne : texte }
+      While (RzCh(0) = 32) Or (RzCh(0) = 9) Or (RzCh(0) = 13) Do RzAdv;
+      If RzCh(0) = 10 Then Begin RzLitC(10); RzAdv; End;
+      RzFlush;
+      NewSeg;
+      St := True;
+      Continue;
+    End;
+    If St And (C = 64) And (RzCh(1) = 58) Then
+    Begin
+      Seg;
+      RzAdv; RzAdv;
+      RzMarkup('', False, True, False);
+      RzFlush;
+      NewSeg;
+      Continue;
+    End;
+    If (C = 64) And (RzCh(1) = 123) Then
+    Begin
+      { @ et accolade dans du code : un bloc ordinaire }
+      Seg; RzAdv; NewSeg; Continue;
+    End;
+    If (C = 64) And RzIdS(RzCh(1)) Then
+    Begin
+      { @foreach... dans un bloc : le @ est retire }
+      Seg; RzAdv; NewSeg; Continue;
+    End;
+    If RzIsCsStr Then Begin RzSkipCs; St := False; Continue; End;
+    If C = 123 Then Begin Inc(Depth); St := True; CaseW := False; RzAdv; Continue; End;
+    If C = 125 Then
+    Begin
+      If Depth = 0 Then Begin Seg; Exit; End;
+      Dec(Depth); St := True; RzAdv; Continue;
+    End;
+    If C = 59 Then Begin St := Par = 0; CaseW := False; RzAdv; Continue; End;
+    If (C = 40) Or (C = 91) Then Inc(Par);
+    If ((C = 41) Or (C = 93)) And (Par > 0) Then Dec(Par);
+    If (C = 58) And CaseW And (Par = 0) Then Begin St := True; CaseW := False; RzAdv; Continue; End;
+    If RzIdS(C) Then
+    Begin
+      N := RzWord;
+      If (N = 'case') Or (N = 'default') Then CaseW := True;
+      If (N = 'else') Or (N = 'do') Or (N = 'try') Or (N = 'finally') Then St := True Else St := False;
+      Continue;
+    End;
+    St := False;
+    RzAdv;
+  End;
+  Seg;
+End;
+
+{ nom de la classe : Views/Home/Index.cshtml -> Views_Home_Index }
+Function RzClassName(Const Rel : String) : String;
+Var S : String; K : LongInt;
+Begin
+  S := Copy(Rel, 1, Length(Rel) - 7);
+  For K := 1 To Length(S) Do If Not RzIdC(Ord(S[K])) Then S[K] := '_';
+  If (S <> '') And (S[1] In ['0'..'9']) Then S := '_' + S;
+  RzClassName := S;
+End;
+
+{ route d'une page : Pages/Index.cshtml -> /, Areas/Identity/Pages/Account/Login.cshtml -> /Identity/Account/Login }
+Function RzPageRoute(Const Rel : String) : String;
+Var S, U : String; K : LongInt;
+Begin
+  S := Copy(Rel, 1, Length(Rel) - 7);
+  U := UpStr(S);
+  If Copy(U, 1, 6) = 'PAGES/' Then S := Copy(S, 6, 255)
+  Else If Copy(U, 1, 6) = 'AREAS/' Then
+  Begin
+    K := Pos('/PAGES/', U);
+    If K > 0 Then S := Copy(S, 6, K - 6) + Copy(S, K + 6, 255);
+  End
+  Else S := '/' + S;
+  RzPageRoute := S;
+End;
+
+{ element d'une collection (@model IEnumerable<T>) : T, sinon '' }
+Function RzElemOf(Const M : String) : String;
+Var K, L : LongInt; G : String;
+Begin
+  RzElemOf := '';
+  L := Length(M);
+  If (L > 2) And (Copy(M, L - 1, 2) = '[]') Then Begin RzElemOf := Copy(M, 1, L - 2); Exit; End;
+  K := Pos('<', M);
+  If (K = 0) Or (M[L] <> '>') Then Exit;
+  G := Copy(M, 1, K - 1);
+  While Pos('.', G) > 0 Do Delete(G, 1, Pos('.', G));
+  If (G = 'IEnumerable') Or (G = 'IList') Or (G = 'List') Or (G = 'ICollection') Or (G = 'IReadOnlyList') Or
+     (G = 'IReadOnlyCollection') Or (G = 'IQueryable') Or (G = 'IOrderedEnumerable') Then
+    RzElemOf := Copy(M, K + 1, L - K - 1);
+End;
+
+{ @model d'une vue : premiere ligne "@model T" }
+Procedure RzFindModel;
+Var W, S : String;
+Begin
+  RzP := 0; RzLn := 1; RzLS := 0;
+  While RzP < RzB.Len Do
+  Begin
+    While (RzCh(0) = 32) Or (RzCh(0) = 9) Do RzAdv;
+    If (RzCh(0) = 64) And (RzCh(1) = 109) Then
+    Begin
+      RzAdv;
+      W := RzWord;
+      If (W = 'model') And ((RzCh(0) = 32) Or (RzCh(0) = 9)) Then
+      Begin
+        S := RzRestOfLine;
+        RzModel := S;
+        Exit;
+      End;
+    End;
+    While (RzP < RzB.Len) And (RzCh(0) <> 10) Do RzAdv;
+    RzAdv;
+  End;
+End;
+
+{ traduction d'une vue (SrcBuf[FNo]) en C# }
+Procedure RazorToCs(FNo : LongInt);
+Var Res : TBuf; Rel, Cls, U : String; K : LongInt; Imp : Boolean;
+Begin
+  RzNo := FNo;
+  RzB := SrcBuf[FNo];
+  RzP := 0; RzLn := 1; RzLS := 0;
+  Rel := RzRelOf(SrcName[FNo]);
+  RzPath := Rel;
+  BufInit(RzO); BufInit(RzMem); BufInit(RzUs); BufInit(RzInj); BufInit(RzLit);
+  RzNs := ''; RzNsDir := ''; RzImpDir := FileDir(Rel);
+  RzModel := ''; RzBase := ''; RzRoute := ''; RzPage := False; RzTH := False; RzAwait := False; RzEmit := 0;
+  U := UpStr(FileBase(Rel));
+  Imp := U = '_VIEWIMPORTS.CSHTML';
+  If Imp Then
+  Begin
+    { _ViewImports : lu par les vues, pas compile }
+    Res := RzO;
+    BufStr(Res, '// ' + Rel + ' : directives des vues'#10);
+    SrcBuf[FNo] := Res;
+    Exit;
+  End;
+  RzImports(Rel);
+  RzImpDir := FileDir(Rel);
+  RzB := SrcBuf[FNo];
+  RzP := 0; RzLn := 1; RzLS := 0;
+  { @model de la vue avant la traduction (Html.DisplayNameFor d'une liste
+    a besoin du type de l'element) }
+  RzFindModel;
+  RzElem := '';
+  If RzModel <> '' Then RzElem := RzElemOf(RzModel);
+  RzB := SrcBuf[FNo];
+  RzP := 0; RzLn := 1; RzLS := 0;
+  RzMarkup('', False, False, False);
+  RzFlush;
+  Cls := RzClassName(Rel);
+  { @namespace N d'un _ViewImports : N suivi des repertoires qui menent
+    a la vue (Pages/Notes/Index.cshtml -> N.Notes), comme Razor }
+  If RzNs <> '' Then
+  Begin
+    U := Copy(FileDir(Rel), Length(RzNsDir) + 1, 255);
+    While (U <> '') And (U[Length(U)] = '/') Do Delete(U, Length(U), 1);
+    For K := 1 To Length(U) Do
+      If U[K] = '/' Then U[K] := '.'
+      Else If Not RzIdC(Ord(U[K])) Then U[K] := '_';
+    If U <> '' Then RzNs := RzNs + '.' + U;
+  End
+  Else RzNs := 'AspNetCoreGeneratedDocument';
+  If RzModel = '' Then RzModel := 'object';
+  If RzBase = '' Then RzBase := 'Microsoft.AspNetCore.Mvc.Razor.RazorPage<' + RzModel + '>';
+  BufInit(Res);
+  BufStr(Res, '#line 1'#10'using System; using System.Collections.Generic; using System.Linq; using System.Threading.Tasks; ');
+  BufStr(Res, 'using Microsoft.AspNetCore.Mvc; using Microsoft.AspNetCore.Mvc.Rendering; using Microsoft.AspNetCore.Mvc.ViewFeatures;'#10);
+  For K := 0 To RzUs.Len - 1 Do BufB(Res, RzUs.P^[K]);
+  BufStr(Res, #10'#line 1'#10'namespace ' + RzNs + ' {'#10);
+  BufStr(Res, 'internal sealed class ' + Cls + ' : ' + RzBase + ' {'#10);
+  If RzPage Then BufStr(Res, 'internal static System.Type __MT() { return typeof(' + RzModel + '); }'#10);
+  For K := 0 To RzMem.Len - 1 Do BufB(Res, RzMem.P^[K]);
+  BufStr(Res, #10'#line 1'#10'public override void __Inject(System.IServiceProvider __sp) {'#10);
+  For K := 0 To RzInj.Len - 1 Do BufB(Res, RzInj.P^[K]);
+  BufStr(Res, '}'#10);
+  If RzAwait Then BufStr(Res, 'public override async System.Threading.Tasks.Task ExecuteAsync() {'#10)
+  Else BufStr(Res, 'public override System.Threading.Tasks.Task ExecuteAsync() {'#10);
+  For K := 0 To RzO.Len - 1 Do BufB(Res, RzO.P^[K]);
+  BufStr(Res, #10'#line 1'#10);
+  If Not RzAwait Then BufStr(Res, 'return System.Threading.Tasks.Task.CompletedTask;'#10);
+  BufStr(Res, '}'#10'}'#10'}'#10);
+  { inscription }
+  BufStr(RzRegB, 'r.RZ(' + KQuote(Rel) + ', () => new global::' + RzNs + '.' + Cls + '(), ');
+  If RzPage Then
+  Begin
+    BufStr(RzRegB, KQuote(RzPageRoute(Rel)) + ', ' + KQuote(RzRoute) + ', ');
+    BufStr(RzRegB, 'global::' + RzNs + '.' + Cls + '.__MT());'#10);
+  End
+  Else BufStr(RzRegB, 'null, null, null);'#10);
+  Inc(RzFiles);
+  FreeMem(SrcBuf[FNo].P, SrcBuf[FNo].Cap);
+  SrcBuf[FNo] := Res;
+  If RzO.P <> Nil Then FreeMem(RzO.P, RzO.Cap);
+  If RzMem.P <> Nil Then FreeMem(RzMem.P, RzMem.Cap);
+  If RzUs.P <> Nil Then FreeMem(RzUs.P, RzUs.Cap);
+  If RzInj.P <> Nil Then FreeMem(RzInj.P, RzInj.Cap);
+  If RzLit.P <> Nil Then FreeMem(RzLit.P, RzLit.Cap);
+End;
+
+{ ---------------- recherche des vues ---------------- }
+
+Function RzHasSrc(Const Full : String) : Boolean;
+Var I : LongInt; U : String;
+Begin
+  RzHasSrc := True;
+  U := UpStr(RzNorm(AbsName(Full)));
+  For I := 1 To SrcCnt Do If UpStr(RzNorm(AbsName(SrcName[I]))) = U Then Exit;
+  RzHasSrc := False;
+End;
+
+{ chemin pour le systeme : RzRoot et les chemins de Razor sont ecrits
+  avec '/', OS/2 (et MS-DOS) veulent '\' : le separateur des sources }
+Var RzSep : Char;
+
+Function RzSys(Const N : String) : String;
+Var S : String; K : LongInt;
+Begin
+  S := N;
+  If RzSep = '\' Then For K := 1 To Length(S) Do If S[K] = '/' Then S[K] := '\';
+  RzSys := S;
+End;
+
+Procedure RzScan(Const Dir : String; Depth : LongInt);
+Var R : SearchRec; N, U : String; Subs : TBuf; K, J : LongInt;
+Begin
+  If Depth > 8 Then Exit;
+  { le runtime d'OS2PC ne mene qu'une recherche a la fois (FindFirst ferme
+    la precedente) : les sous-repertoires sont notes, puis parcourus apres
+    la fin de la recherche du repertoire }
+  BufInit(Subs);
+  FindFirst(RzSys(Dir + '*'), AnyFile, R);
+  While DosError = 0 Do
+  Begin
+    N := R.Name;
+    U := UpStr(N);
+    If (R.Attr And Directory) <> 0 Then
+    Begin
+      If (N <> '.') And (N <> '..') And (N[1] <> '.') And (U <> 'BIN') And (U <> 'OBJ') And (U <> 'WWWROOT') And
+         (U <> 'NODE_MODULES') And (Length(Dir) + Length(N) < 200) Then
+        BufStr(Subs, N + #10);
+    End
+    Else If IsRazorName(N) And (SrcCnt < MAX_FILES - 2) And Not RzHasSrc(Dir + N) Then
+    Begin
+      Inc(SrcCnt);
+      SrcName[SrcCnt] := RzSys(Dir + N);
+      BufInit(SrcBuf[SrcCnt]);
+      SrcLines[SrcCnt] := 0;
+      If LoadFile(SrcName[SrcCnt], SrcBuf[SrcCnt]) Then NormalizeSource(SrcBuf[SrcCnt])
+      Else Dec(SrcCnt);
+    End;
+    FindNext(R);
+  End;
+  FindClose(R);
+  K := 0;
+  While K < Subs.Len Do
+  Begin
+    N := '';
+    J := K;
+    While (J < Subs.Len) And (Subs.P^[J] <> 10) Do Begin If Length(N) < 255 Then N := N + Chr(Subs.P^[J]); Inc(J); End;
+    K := J + 1;
+    If N <> '' Then RzScan(Dir + N + '/', Depth + 1);
+  End;
+  If Subs.P <> Nil Then FreeMem(Subs.P, Subs.Cap);
+End;
+
+{ projet ASP.NET Core : repertoire commun des sources C#, puis les .cshtml
+  qu'il contient ; enfin la traduction de toutes les vues }
+Procedure RazorSources;
+Var I, K : LongInt; Any : Boolean; S, D : String;
+Begin
+  BufInit(RzRegB);
+  RzFiles := 0;
+  Any := False;
+  For I := 1 To SrcCnt Do
+    If (SrcBuf[I].Len > 0) And (BufHas(SrcBuf[I], 'Microsoft.AspNetCore') Or BufHas(SrcBuf[I], 'WebApplication') Or
+       IsRazorName(SrcName[I])) Then Any := True;
+  If Not Any Then Exit;
+  { racine : repertoire commun }
+  RzSep := '/';
+  For I := 1 To SrcCnt Do If Pos('\', AbsName(SrcName[I])) > 0 Then RzSep := '\';
+  RzRoot := '';
+  For I := 1 To SrcCnt Do
+    If Not IsRazorName(SrcName[I]) And (PageKind(SrcName[I]) = 0) Then
+    Begin
+      D := RzNorm(FileDir(RzNorm(AbsName(SrcName[I]))));
+      If RzRoot = '' Then RzRoot := D
+      Else
+      Begin
+        K := 0;
+        While (K < Length(RzRoot)) And (K < Length(D)) And (UpCase(RzRoot[K + 1]) = UpCase(D[K + 1])) Do Inc(K);
+        While (K > 0) And (RzRoot[K] <> '/') Do Dec(K);
+        RzRoot := Copy(RzRoot, 1, K);
+      End;
+    End;
+  If RzRoot = '' Then
+  Begin
+    GetDir(0, S);
+    If Pos('\', S) > 0 Then RzSep := '\';
+    RzRoot := RzNorm(S);
+    If (RzRoot <> '') And (RzRoot[Length(RzRoot)] <> '/') Then RzRoot := RzRoot + '/';
+  End;
+  If Not Opt.NoRazor And (RzRoot <> '') Then RzScan(RzRoot, 0);
+  { les _ViewImports a la fin : les vues les lisent }
+  For K := 0 To 1 Do
+    For I := 1 To SrcCnt Do
+      If IsRazorName(SrcName[I]) And ((UpStr(FileBase(SrcName[I])) = '_VIEWIMPORTS.CSHTML') = (K = 1)) Then
+      Begin
+        RazorToCs(I);
+        If Opt.PageCs And Not SaveFile(SrcName[I] + '.g', SrcBuf[I]) Then
+          ErrorNoPos(2012, 'Impossible d''' + #130 + 'crire ' + SrcName[I] + '.g');
+      End;
 End;
 
 { Kestrel : source "(Kestrel)" analyse apres ceux du programme ;
@@ -29715,6 +32312,8 @@ Begin
   KW_(B, 'internal static void Fill(__KReg r)');
   KW_(B, '{');
   For I := 0 To KRegB.Len - 1 Do BufB(B, KRegB.P^[I]);
+  { vues Razor traduites (RazorSources) }
+  For I := 0 To RzRegB.Len - 1 Do BufB(B, RzRegB.P^[I]);
   KW_(B, '}');
   KW_(B, '}');
   KW_(B, '}');
@@ -29810,6 +32409,9 @@ Begin
     End;
     NormalizeSource(SrcBuf[I]);
   End;
+  { Kestrel : vues Razor (.cshtml) du projet traduites en classes C# }
+  RazorSources;
+  RzViews := RzFiles;
   { les pages apres tous les sources : le code de la page (CodeFile) sert a
     AutoEventWireup }
   BufInit(XB);

@@ -35,7 +35,8 @@ Uses Crt,DOS;
                CONFIG.SYS, jusqu'au redemarrage ; KrnTaskCtl 92/93)
    LH          abreviation de LOADHIGH
    ALIAS       alias de commande, comme 4DOS (demande 233 ; EXCEL=EXCELSIO
-               predefini ; demande 354 : PHP=WEBSRV /PSP) ; voir
+               predefini ; demande 354 : PHP=WEBSRV /PSP ; demande 364 :
+               PYTHON=PYTHON3) ; voir
                AliasExpand et RunSeg
    UNALIAS     supprimer des alias
    HISTORY     historique des commandes (fleches haut et bas), comme 4DOS
@@ -3752,6 +3753,10 @@ Begin
  { demande 354 : PHP fichier.php parametres = WEBSRV /PSP fichier.php
    parametres (le PHP du Serveur Web en ligne de commande) }
  AliasSet('PHP','WEBSRV /PSP');
+ { demande 364 : PYTHON = PYTHON3 (l'interpreteur Python 3 d'OS2-Zero
+   s'appelle PYTHON3.EXE ; il n'y a pas de PYTHON.EXE, seulement le
+   repertoire d'exemples C:\PYTHON, que CD PYTHON atteint toujours) }
+ AliasSet('PYTHON','PYTHON3');
  AliasSet('..','CD ..');
  AliasSet('...','CD ..\..');
  F:=GetEnv('ALIASFILE');
@@ -3909,7 +3914,7 @@ Begin
   WriteLn;
   WriteLn('ALIAS nom affiche la valeur ; ALIAS nom= ou UNALIAS nom supprime l''alias ;');
   WriteLn('*nom ex'#130'cute la commande nom sans alias. Alias pr'#130'd'#130'finis : EXCEL=EXCELSIO,');
-  WriteLn('WORD=WORDIUM, PHP=WEBSRV /PSP, ..=CD .., ...=CD ..\.. ;');
+  WriteLn('WORD=WORDIUM, PHP=WEBSRV /PSP, PYTHON=PYTHON3, ..=CD .., ...=CD ..\.. ;');
   WriteLn('fichier lu au d'#130'marrage : %ALIASFILE%,');
   WriteLn('sinon C:\ALIAS.LST (ALIAS > C:\ALIAS.LST garde les alias de la session).');
   WriteLn('Alias de touches : ALIAS @F5=texte ins'#138're le texte '#133' l''invite, ALIAS @@F5=commande');
@@ -5586,11 +5591,12 @@ End;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=136;
+ NExtCmd=137;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
-'123','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','CVS','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','ELFRUN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HC','HG','HOST','HTOP','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LAZYGIT','LHICE','LINK','MACHORUN','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PIP','PL1C','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','RC','REPLACE','RESTORE','RUBYC','RUSTC','SASS','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TSC','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WEBSRV','WGET','XCOPY','XDFCOPY');
+'123','ACALC','ADAC','APPEND','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','CVS','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','ELFRUN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HC','HG','HOST','HTOP','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LAZYGIT','LHICE','LINK','MACHORUN','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PIP','PL1C','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','RC','REPLACE','RESTORE','RUBYC','RUSTC','SASS','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TSC','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WEBSRV','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
   'Zero 1-2-3 : tableur fa'#135'on Lotus 1-2-3 (fichiers .WK1, .WKS, .WK3, .WK4)',
+  'Calculatrice arithm'#130'tique : entiers et r'#130'els, bases 2, 8, 16',
   'Compilateur Ada (OS/2, Windows et DOS)',
   'Ouvrir des fichiers de r'#130'pertoires indiqu'#130's comme s''ils '#130'taient ici',
   'Cr'#130'er, lire et extraire des archives ARJ',

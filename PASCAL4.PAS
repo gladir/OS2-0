@@ -18,7 +18,10 @@
     /C:chemin compilateur OS2PC, /LX executable LX, /D:sym symbole,
     /RT:fichier runtime externe, /RTOUT:fichier ecrire le runtime integre,
     /U identificateurs inconnus en avertissement, /Q silencieux, /V details,
-    /PRG progression d'OS2PC (-PRG) pour l'EDI Pascal/4 Developer.
+    /PRG progression d'OS2PC (-PRG) pour l'EDI Pascal/4 Developer,
+    /BENCH[:dossier] banc d'essai (traduit en boucle les exemples de
+    C:\PASCAL4, temps et empreintes sur la console et sur COM1), /BENCHC
+    de meme, puis compile les programmes traduits par OS2PC.
   Les messages d'erreur ont la forme  SOURCE.P4(ligne) Erreur : texte  (lus
   par l'EDI Pascal/4 Developer). Code de sortie : 0 succes, 1 erreurs du
   programme, 2 probleme de fichier ou d'option.
@@ -135,6 +138,17 @@
   sont convertis entre la page de code 850 et UTF-8 (UCS-2 pour TDS).
   Les executables produits avec /LX (OS/2 d'origine) n'ont que SQLite.
 
+  Optimisations (demande 363) : la directive OPTIMIZATION REGVAR,PEEPHOLE
+  d'OS2PC est active (sauf dans le banc /BENCH) ; les petites routines
+  appelees sans arret sont Register (parametres dans EAX, EDX, ECX : TK,
+  IsSC, PoolNew, PoolUp, TokPut, TokSub, GenPut, GenLnP, ZLen, L). Les
+  lignes du runtime sont passees par l'adresse de leur litteral (PChar) au
+  lieu d'etre recopiees trois fois ; les lexemes sont pris dans une reserve
+  et gardent leur texte en majuscules ; IsS(I, 'c') d'un caractere est
+  devenu IsSC ; les mots predefinis (IsBuiltin) sont dans une table de
+  hachage ; Spaces, Quote et Emit forment leur chaine sur place. Le
+  programme Pascal produit est le meme, octet pour octet.
+
   RFC : un programme lance avec /RFC:port (3300 par defaut) sert ses modules
   REMOTE en TCP par un protocole texte (P4RFC 1, KEY, CALL, P nom=valeur,
   END ; reponse RC, MSG, P, END). La variable P4RFCKEY, si elle existe,
@@ -143,6 +157,11 @@
 }
 Program Pascal4;
 {$R-,S-,I-}
+{$IFDEF OS2PC}
+{ optimiseur d'OS2PC (demande 363) : variables locales dans EBX, ESI et
+  EDI, optimisations a lucarne ; Free Pascal ne lit pas cette directive }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 Uses Dos;
 
 {$IFDEF OS2PC}
@@ -180,11 +199,21 @@ Type
   PStr = ^String;
   PBytes = ^TBytes;
   TBytes = Array[0..300] Of Byte;
+  { adresse en entier (ZLen) : 32 bits pour OS2PC, taille d'un pointeur
+    pour Free Pascal (64 bits sous Linux) ; OS2PC definit aussi FPC }
+{$IFDEF OS2PC}
+  TAddr = LongInt;
+{$ELSE}
+  TAddr = PtrUInt;
+{$ENDIF}
+  PLong = ^LongInt;
+  PByte1 = ^Byte;
   TTok = Record
     K : Byte;
     Sp : Boolean;          { precede d'un blanc }
     Ln, Col : LongInt;
     S : PStr;
+    U : PStr;              { identificateur : texte en majuscules (demande 363) }
   End;
   PToks = ^TToks;
   TToks = Array[0..MaxTok] Of TTok;
@@ -313,27 +342,34 @@ End;
 
 { chaine Pascal entre apostrophes ; caracteres hors ASCII en #nnn }
 Function Quote(S : String) : String;
-Var I : LongInt; R : String; Open : Boolean; C : Char;
+Var I, N, V : LongInt; R : String; Open : Boolean; C : Char;
 Begin
-  R := ''; Open := False;
+  { demande 363 : R est rempli sur place (N caracteres) au lieu d'une
+    concatenation par caractere ; au plus 251 caracteres }
+  N := 0; Open := False;
   For I := 1 To Length(S) Do
   Begin
-    If Length(R) > 245 Then Break;
+    If N > 245 Then Break;
     C := S[I];
     If (C < ' ') Or (C > '~') Then
     Begin
-      If Open Then Begin R := R + ''''; Open := False; End;
-      R := R + '#' + IStr(Ord(C));
+      If Open Then Begin Inc(N); R[N] := ''''; Open := False; End;
+      Inc(N); R[N] := '#';
+      V := Ord(C);
+      If V >= 100 Then Begin Inc(N); R[N] := Chr(48 + V Div 100); End;
+      If V >= 10 Then Begin Inc(N); R[N] := Chr(48 + (V Div 10) Mod 10); End;
+      Inc(N); R[N] := Chr(48 + V Mod 10);
     End
     Else
     Begin
-      If Not Open Then Begin R := R + ''''; Open := True; End;
-      If C = '''' Then R := R + '''';
-      R := R + C;
+      If Not Open Then Begin Inc(N); R[N] := ''''; Open := True; End;
+      If C = '''' Then Begin Inc(N); R[N] := ''''; End;
+      Inc(N); R[N] := C;
     End;
   End;
-  If Open Then R := R + '''';
-  If R = '' Then R := '''''';
+  If Open Then Begin Inc(N); R[N] := ''''; End;
+  If N = 0 Then Begin R[1] := ''''; R[2] := ''''; N := 2; End;
+  R[0] := Chr(N); R[N + 1] := #0;
   Quote := R;
 End;
 
@@ -412,25 +448,49 @@ Begin
   If (I < 0) Or (I >= NTok) Or (Toks^[I].S = Nil) Then TT := '' Else TT := Toks^[I].S^;
 End;
 
+{ texte en majuscules d'un identificateur (Up du texte, garde par le
+  lexeur : demande 363) }
 Function TU(I : LongInt) : String;
 Begin
-  If (I < 0) Or (I >= NTok) Or (Toks^[I].K <> tkId) Then TU := '' Else TU := Up(Toks^[I].S^);
+  If (I < 0) Or (I >= NTok) Or (Toks^[I].K <> tkId) Then TU := '' Else TU := Toks^[I].U^;
 End;
 
-Function TK(I : LongInt) : Byte;
+Function TK(I : LongInt) : Byte; Register;
 Begin
   If (I < 0) Or (I >= NTok) Then TK := tkEOF Else TK := Toks^[I].K;
 End;
 
-{ mot (identificateur) W en position I, sans tenir compte de la casse }
+{ mot (identificateur) W en position I, sans tenir compte de la casse ;
+  W est en majuscules. Demande 363 : comparaison directe avec le texte en
+  majuscules du lexeme, sans les copies de TK, TU et Up. }
 Function IsW(I : LongInt; W : String) : Boolean;
 Begin
-  IsW := (TK(I) = tkId) And (TU(I) = W);
+  IsW := False;
+  If (I < 0) Or (I >= NTok) Then Exit;
+  If Toks^[I].K <> tkId Then Exit;
+  If Toks^[I].U^[0] <> W[0] Then Exit;
+  IsW := Toks^[I].U^ = W;
 End;
 
 Function IsS(I : LongInt; S : String) : Boolean;
 Begin
-  IsS := (TK(I) = tkSym) And (TT(I) = S);
+  IsS := False;
+  If (I < 0) Or (I >= NTok) Then Exit;
+  If Toks^[I].K <> tkSym Then Exit;
+  If Toks^[I].S^[0] <> S[0] Then Exit;
+  IsS := Toks^[I].S^ = S;
+End;
+
+{ symbole d'un caractere C en position I (IsS(I, 'C') sans chaine
+  temporaire ni recopie de parametre : demande 363) }
+Function IsSC(I : LongInt; C : Char) : Boolean; Register;
+Var Q : PStr;
+Begin
+  IsSC := False;
+  If (I < 0) Or (I >= NTok) Then Exit;
+  If Toks^[I].K <> tkSym Then Exit;
+  Q := Toks^[I].S;
+  IsSC := (Q^[0] = #1) And (Q^[1] = C);
 End;
 
 Function AtEnd : Boolean;
@@ -467,116 +527,216 @@ Begin
 End;
 
 { ======================= lecture et decoupage du source ======================= }
-Procedure AddTok(K : Byte; S : String; Ln, Col : LongInt; Sp : Boolean);
+
+{ Demande 363 : les textes des lexemes sont pris dans une reserve (blocs de
+  64 Ko, liberee d'un coup par FreeRun) au lieu d'un GetMem par lexeme, et
+  chaque identificateur garde aussi son texte en majuscules (U), lu par TU
+  et IsW sans recopie ni conversion a chaque appel. }
+Const
+  PoolChunk = 65000;
+  MaxPool = 512;
+
+Type
+  TPoolBlk = Array[0..PoolChunk - 1] Of Byte;
+  PPoolBlk = ^TPoolBlk;
+
+Var
+  PoolBlk : Array[1..MaxPool] Of PPoolBlk;
+  NPoolBlk, PoolCur, PoolPos : LongInt;
+  { ligne en cours de decoupage, son numero, blanc avant le lexeme }
+  LxL : String;
+  LxLn : LongInt;
+  LxSp : Boolean;
+  { caracteres des identificateurs (IsIdCh) }
+  IdCh : Array[Char] Of Boolean;
+
+Procedure InitLex;
+Var C : Char;
+Begin
+  For C := #0 To #255 Do IdCh[C] := IsIdCh(C);
+End;
+
+{ place pour une chaine de N caracteres (N + 2 octets, comme NewStr) }
+Function PoolNew(N : LongInt) : PStr; Register;
+Var Q : PStr;
+Begin
+  If (PoolCur = 0) Or (PoolPos + N + 2 > PoolChunk) Then
+  Begin
+    If PoolCur >= MaxPool Then
+    Begin
+      GetMem(Q, N + 2);
+      PoolNew := Q;
+      Exit;
+    End;
+    Inc(PoolCur);
+    If PoolCur > NPoolBlk Then
+    Begin
+      New(PoolBlk[PoolCur]);
+      NPoolBlk := PoolCur;
+    End;
+    PoolPos := 0;
+  End;
+  PoolNew := PStr(@PoolBlk[PoolCur]^[PoolPos]);
+  PoolPos := PoolPos + N + 2;
+End;
+
+{ texte en majuscules d'un identificateur : le meme texte s'il n'a pas de
+  minuscule }
+Function PoolUp(Q : PStr) : PStr; Register;
+Var I, N : LongInt; R : PStr; Low : Boolean;
+Begin
+  N := Ord(Q^[0]);
+  Low := False;
+  For I := 1 To N Do
+    If UpCase(Q^[I]) <> Q^[I] Then Low := True;
+  If Not Low Then Begin PoolUp := Q; Exit; End;
+  R := PoolNew(N);
+  Move(Q^, R^, N + 2);
+  For I := 1 To N Do R^[I] := UpCase(R^[I]);
+  PoolUp := R;
+End;
+
+{ lexeme de genre K, de texte Q, en colonne Col de la ligne LxLn }
+Procedure TokPut(K : LongInt; Q : PStr; Col : LongInt); Register;
+Var T : LongInt;
 Begin
   If NTok >= MaxTok - 1 Then
   Begin
     WriteLn('PASCAL4 : source trop long (', MaxTok, ' lexemes au plus)');
     Halt(1);
   End;
-  Toks^[NTok].K := K; Toks^[NTok].S := NewStr(S);
-  Toks^[NTok].Ln := Ln; Toks^[NTok].Col := Col; Toks^[NTok].Sp := Sp;
-  Inc(NTok);
+  T := NTok;
+  Toks^[T].K := K; Toks^[T].S := Q;
+  If K = tkId Then Toks^[T].U := PoolUp(Q) Else Toks^[T].U := Nil;
+  Toks^[T].Ln := LxLn; Toks^[T].Col := Col; Toks^[T].Sp := LxSp;
+  NTok := T + 1;
+End;
+
+{ lexeme fait des N caracteres de LxL en I (comme Copy(LxL, I, N)) }
+Procedure TokSub(K, I, N : LongInt); Register;
+Var Q : PStr;
+Begin
+  If I + N - 1 > Length(LxL) Then N := Length(LxL) - I + 1;
+  If N < 0 Then N := 0;
+  Q := PoolNew(N);
+  Q^[0] := Chr(N);
+  If N > 0 Then Move(LxL[I], Q^[1], N);
+  PBytes(Q)^[N + 1] := 0;
+  TokPut(K, Q, I);
+End;
+
+{ lexeme de texte S (identificateurs formes de plusieurs mots) }
+Procedure TokStr(K : LongInt; Const S : String; Col : LongInt);
+Var Q : PStr;
+Begin
+  Q := PoolNew(Length(S));
+  Move(S, Q^, Length(S) + 1);
+  PBytes(Q)^[Length(S) + 1] := 0;
+  TokPut(K, Q, Col);
 End;
 
 Function LoadSource(Name : String) : Boolean;
-Var F : Text; L, S, W : String; Ln, I, J, CmtKind : LongInt; Sp : Boolean; C : Char;
+Var F : Text; S, W : String; I, J, CmtKind : LongInt; C, C2 : Char;
 Begin
   LoadSource := False;
   Assign(F, Name);
   {$I-} Reset(F); {$I+}
   If IOResult <> 0 Then Exit;
-  NTok := 0; Ln := 0; CmtKind := 0;
+  NTok := 0; LxLn := 0; CmtKind := 0;
   While Not Eof(F) Do
   Begin
-    ReadLn(F, L);
-    Inc(Ln);
-    I := 1; Sp := True;
-    While I <= Length(L) Do
+    ReadLn(F, LxL);
+    Inc(LxLn);
+    I := 1; LxSp := True;
+    While I <= Length(LxL) Do
     Begin
-      C := L[I];
+      C := LxL[I];
       { suite d'un commentaire sur plusieurs lignes }
       If CmtKind = 1 Then
       Begin
         If C = '}' Then CmtKind := 0;
-        Inc(I); Sp := True; Continue;
+        Inc(I); LxSp := True; Continue;
       End;
       If CmtKind = 2 Then
       Begin
-        If (C = '*') And (I < Length(L)) And (L[I + 1] = ')') Then Begin CmtKind := 0; I := I + 2; End
+        If (C = '*') And (I < Length(LxL)) And (LxL[I + 1] = ')') Then Begin CmtKind := 0; I := I + 2; End
         Else Inc(I);
-        Sp := True; Continue;
+        LxSp := True; Continue;
       End;
-      If (C = ' ') Or (C = #9) Then Begin Inc(I); Sp := True; Continue; End;
+      If (C = ' ') Or (C = #9) Then Begin Inc(I); LxSp := True; Continue; End;
       { directive de compilation : gardee telle quelle }
-      If (C = '{') And (I < Length(L)) And (L[I + 1] = '$') Then
+      If (C = '{') And (I < Length(LxL)) And (LxL[I + 1] = '$') Then
       Begin
         J := I;
-        While (J <= Length(L)) And (L[J] <> '}') Do Inc(J);
-        AddTok(tkDir, Copy(L, I, J - I + 1), Ln, I, Sp);
-        I := J + 1; Sp := True; Continue;
+        While (J <= Length(LxL)) And (LxL[J] <> '}') Do Inc(J);
+        TokSub(tkDir, I, J - I + 1);
+        I := J + 1; LxSp := True; Continue;
       End;
       If C = '{' Then
       Begin
         J := I + 1;
-        While (J <= Length(L)) And (L[J] <> '}') Do Inc(J);
-        If J > Length(L) Then CmtKind := 1;
-        I := J + 1; Sp := True; Continue;
+        While (J <= Length(LxL)) And (LxL[J] <> '}') Do Inc(J);
+        If J > Length(LxL) Then CmtKind := 1;
+        I := J + 1; LxSp := True; Continue;
       End;
-      If (C = '(') And (I < Length(L)) And (L[I + 1] = '*') And Not ((I + 2 <= Length(L)) And (L[I + 2] = ')')) Then
+      If (C = '(') And (I < Length(LxL)) And (LxL[I + 1] = '*') And Not ((I + 2 <= Length(LxL)) And (LxL[I + 2] = ')')) Then
       Begin
         J := I + 2;
-        While (J < Length(L)) And Not ((L[J] = '*') And (L[J + 1] = ')')) Do Inc(J);
-        If J >= Length(L) Then CmtKind := 2 Else J := J + 1;
-        I := J + 1; Sp := True; Continue;
+        While (J < Length(LxL)) And Not ((LxL[J] = '*') And (LxL[J + 1] = ')')) Do Inc(J);
+        If J >= Length(LxL) Then CmtKind := 2 Else J := J + 1;
+        I := J + 1; LxSp := True; Continue;
       End;
-      If (C = '/') And (I < Length(L)) And (L[I + 1] = '/') Then Break;
-      If IsIdCh(C) And Not ((C >= '0') And (C <= '9')) Then
+      If (C = '/') And (I < Length(LxL)) And (LxL[I + 1] = '/') Then Break;
+      If IdCh[C] And Not ((C >= '0') And (C <= '9')) Then
       Begin
         J := I;
-        While (J <= Length(L)) And IsIdCh(L[J]) Do Inc(J);
-        W := Copy(L, I, J - I);
-        { Move-Corresponding, Field-Symbols, Select-Options, New-Page, End-Of... :
-          un seul mot }
-        While (J < Length(L)) And (L[J] = '-') And IsIdCh(L[J + 1]) And
-              ((Up(W) = 'MOVE') Or (Up(W) = 'FIELD') Or (Up(W) = 'SELECT') Or (Up(W) = 'NEW') Or
-               (Up(W) = 'END') Or (Up(W) = 'CALL') Or (Up(W) = 'READ')) Do
+        While (J <= Length(LxL)) And IdCh[LxL[J]] Do Inc(J);
+        If (J < Length(LxL)) And (LxL[J] = '-') And IdCh[LxL[J + 1]] Then
         Begin
-          I := J + 1; J := I;
-          While (J <= Length(L)) And IsIdCh(L[J]) Do Inc(J);
-          S := Up(Copy(L, I, J - I));
-          If (S = 'CORRESPONDING') Or (S = 'SYMBOLS') Or (S = 'OPTIONS') Or (S = 'PAGE') Then
-            W := W + Copy(L, I, J - I)
-          Else
+          W := Copy(LxL, I, J - I);
+          { Move-Corresponding, Field-Symbols, Select-Options, New-Page, End-Of... :
+            un seul mot }
+          While (J < Length(LxL)) And (LxL[J] = '-') And IdCh[LxL[J + 1]] And
+                ((Up(W) = 'MOVE') Or (Up(W) = 'FIELD') Or (Up(W) = 'SELECT') Or (Up(W) = 'NEW') Or
+                 (Up(W) = 'END') Or (Up(W) = 'CALL') Or (Up(W) = 'READ')) Do
           Begin
-            J := I - 1; Break;
+            I := J + 1; J := I;
+            While (J <= Length(LxL)) And IdCh[LxL[J]] Do Inc(J);
+            S := Up(Copy(LxL, I, J - I));
+            If (S = 'CORRESPONDING') Or (S = 'SYMBOLS') Or (S = 'OPTIONS') Or (S = 'PAGE') Then
+              W := W + Copy(LxL, I, J - I)
+            Else
+            Begin
+              J := I - 1; Break;
+            End;
           End;
-        End;
-        AddTok(tkId, W, Ln, I, Sp);
-        I := J; Sp := False; Continue;
+          TokStr(tkId, W, I);
+        End
+        Else TokSub(tkId, I, J - I);
+        I := J; LxSp := False; Continue;
       End;
-      If ((C >= '0') And (C <= '9')) Or ((C = '$') And (I < Length(L)) And IsIdCh(L[I + 1])) Then
+      If ((C >= '0') And (C <= '9')) Or ((C = '$') And (I < Length(LxL)) And IdCh[LxL[I + 1]]) Then
       Begin
         J := I + 1;
-        While (J <= Length(L)) And (IsIdCh(L[J]) Or
-              ((L[J] = '.') And (J < Length(L)) And (L[J + 1] >= '0') And (L[J + 1] <= '9')) Or
-              (((L[J] = '+') Or (L[J] = '-')) And ((L[J - 1] = 'E') Or (L[J - 1] = 'e')) And (C <> '$'))) Do Inc(J);
-        AddTok(tkNum, Copy(L, I, J - I), Ln, I, Sp);
-        I := J; Sp := False; Continue;
+        While (J <= Length(LxL)) And (IdCh[LxL[J]] Or
+              ((LxL[J] = '.') And (J < Length(LxL)) And (LxL[J + 1] >= '0') And (LxL[J + 1] <= '9')) Or
+              (((LxL[J] = '+') Or (LxL[J] = '-')) And ((LxL[J - 1] = 'E') Or (LxL[J - 1] = 'e')) And (C <> '$'))) Do Inc(J);
+        TokSub(tkNum, I, J - I);
+        I := J; LxSp := False; Continue;
       End;
       If (C = '''') Or (C = '#') Then
       Begin
         J := I;
-        While (J <= Length(L)) And ((L[J] = '''') Or (L[J] = '#')) Do
+        While (J <= Length(LxL)) And ((LxL[J] = '''') Or (LxL[J] = '#')) Do
         Begin
-          If L[J] = '''' Then
+          If LxL[J] = '''' Then
           Begin
             Inc(J);
-            While J <= Length(L) Do
+            While J <= Length(LxL) Do
             Begin
-              If L[J] = '''' Then
+              If LxL[J] = '''' Then
               Begin
-                If (J < Length(L)) And (L[J + 1] = '''') Then J := J + 2
+                If (J < Length(LxL)) And (LxL[J + 1] = '''') Then J := J + 2
                 Else Begin Inc(J); Break; End;
               End
               Else Inc(J);
@@ -585,30 +745,31 @@ Begin
           Else
           Begin
             Inc(J);
-            While (J <= Length(L)) And (((L[J] >= '0') And (L[J] <= '9')) Or (L[J] = '$')) Do Inc(J);
+            While (J <= Length(LxL)) And (((LxL[J] >= '0') And (LxL[J] <= '9')) Or (LxL[J] = '$')) Do Inc(J);
           End;
         End;
-        AddTok(tkStr, Copy(L, I, J - I), Ln, I, Sp);
-        I := J; Sp := False; Continue;
+        TokSub(tkStr, I, J - I);
+        I := J; LxSp := False; Continue;
       End;
-      { symboles de deux caracteres }
-      If I < Length(L) Then
+      { symboles de deux caracteres : := <= >= <> .. += -= }
+      If I < Length(LxL) Then
       Begin
-        S := Copy(L, I, 2);
-        If (S = ':=') Or (S = '<=') Or (S = '>=') Or (S = '<>') Or (S = '..') Or
-           (S = '+=') Or (S = '-=') Then
+        C2 := LxL[I + 1];
+        If ((C = ':') And (C2 = '=')) Or ((C = '<') And ((C2 = '=') Or (C2 = '>'))) Or
+           ((C = '>') And (C2 = '=')) Or ((C = '.') And (C2 = '.')) Or
+           ((C = '+') And (C2 = '=')) Or ((C = '-') And (C2 = '=')) Then
         Begin
-          AddTok(tkSym, S, Ln, I, Sp);
-          I := I + 2; Sp := False; Continue;
+          TokSub(tkSym, I, 2);
+          I := I + 2; LxSp := False; Continue;
         End;
       End;
-      AddTok(tkSym, C, Ln, I, Sp);
-      Inc(I); Sp := False;
+      TokSub(tkSym, I, 1);
+      Inc(I); LxSp := False;
     End;
   End;
   Close(F);
-  Toks^[NTok].K := tkEOF; Toks^[NTok].S := NewStr(''); Toks^[NTok].Ln := Ln; Toks^[NTok].Col := 1;
-  Toks^[NTok].Sp := True;
+  Toks^[NTok].K := tkEOF; Toks^[NTok].S := NewStr(''); Toks^[NTok].U := Nil; Toks^[NTok].Ln := LxLn;
+  Toks^[NTok].Col := 1; Toks^[NTok].Sp := True;
   LoadSource := True;
 End;
 
@@ -624,17 +785,51 @@ Begin
   OutL^[NOut] := NewStr(S);
 End;
 
+{ N blancs (120 au plus) ; demande 363 : un FillChar au lieu d'une
+  concatenation par blanc }
 Function Spaces(N : LongInt) : String;
 Var S : String;
 Begin
-  S := '';
-  While (N > 0) And (Length(S) < 120) Do Begin S := S + ' '; Dec(N); End;
+  If N > 120 Then N := 120;
+  If N < 0 Then N := 0;
+  S[0] := Chr(N);
+  If N > 0 Then FillChar(S[1], N, ' ');
+  S[N + 1] := #0;
   Spaces := S;
 End;
 
+{ ligne traduite : Indent * 2 blancs (120 au plus), puis S. Demande 363 :
+  la ligne est formee directement dans le tas ; OutRaw(Spaces(...) + S)
+  passait par une chaine de blancs, une concatenation et deux recopies.
+  Meme longueur maximale qu'une concatenation (254 caracteres pour OS2PC,
+  255 pour Free Pascal). }
+Const
+{$IFDEF OS2PC}
+  MaxCat = 254;
+{$ELSE}
+  MaxCat = 255;
+{$ENDIF}
+
 Procedure Emit(S : String);
+Var K, N : LongInt; Q : PStr;
 Begin
-  OutRaw(Spaces(Indent * 2) + S);
+  If NOut >= MaxOut Then
+  Begin
+    WriteLn('PASCAL4 : programme traduit trop long');
+    Halt(1);
+  End;
+  K := Indent * 2;
+  If K > 120 Then K := 120;
+  If K < 0 Then K := 0;
+  N := K + Length(S);
+  If N > MaxCat Then N := MaxCat;
+  GetMem(Q, N + 2);
+  Q^[0] := Chr(N);
+  If K > 0 Then FillChar(Q^[1], K, ' ');
+  If N > K Then Move(S[1], Q^[K + 1], N - K);
+  PBytes(Q)^[N + 1] := 0;
+  Inc(NOut);
+  OutL^[NOut] := Q;
 End;
 
 { insere des lignes en position At (avant la ligne At) }
@@ -664,16 +859,29 @@ Begin
   GenLen := 0;
 End;
 
-Procedure GenLn(Const S : String);
-Var N : LongInt;
+{ N caracteres en S, puis CR LF, dans GenBuf }
+Procedure GenPut(S : PChar; N : LongInt); Register;
+Var Q : LongInt;
 Begin
-  N := Length(S);
   If GenLen + N + 2 > SizeOf(GenBuf) Then GenFlush;
-  If N > 0 Then Move(S[1], GenBuf[GenLen], N);
-  GenLen := GenLen + N;
-  GenBuf[GenLen] := #13;
-  GenBuf[GenLen + 1] := #10;
-  GenLen := GenLen + 2;
+  Q := GenLen;
+  If N > 0 Then Move(S^, GenBuf[Q], N);
+  Q := Q + N;
+  GenBuf[Q] := #13;
+  GenBuf[Q + 1] := #10;
+  GenLen := Q + 2;
+End;
+
+Procedure GenLn(Const S : String);
+Begin
+  GenPut(@S[1], Length(S));
+End;
+
+{ ligne deja rangee dans le tas (lignes traduites) : lue par adresse, sans
+  la recopie qu'OS2PC fait d'un parametre Const S : String }
+Procedure GenLnP(Q : PStr); Register;
+Begin
+  GenPut(@Q^[1], Ord(Q^[0]));
 End;
 
 { creer le fichier GenName ; faux si impossible }
@@ -691,10 +899,38 @@ Begin
   Close(GenB);
 End;
 
-{ ecriture d'une ligne du runtime (procedures RtN) }
-Procedure L(S : String);
+{ longueur d'une chaine terminee par #0. OS2PC range les litteraux des
+  chaines ainsi : L('...') recoit l'adresse du litteral, sans copie. On lit
+  quatre octets a la fois ((V - $01010101) And Not V And $80808080 n'est
+  nul que si aucun des quatre octets n'est nul), puis octet par octet ; la
+  lecture du dernier mot peut depasser le #0 de trois octets au plus, dans
+  les donnees du programme. }
+Const
+  ZLo = 16843009;           { $01010101 }
+  ZHi = -2139062144;        { $80808080 }
+
+Function ZLen(S : PChar) : LongInt; Register;
+Var A : TAddr; W, V : LongInt;
 Begin
-  GenLn(S);
+  A := TAddr(S);
+  Repeat
+    V := PLong(A)^;
+    W := (V - ZLo) And Not V;
+    A := A + 4;
+  Until (W And ZHi) <> 0;
+  A := A - 4;
+  While PByte1(A)^ <> 0 Do A := A + 1;
+  ZLen := A - TAddr(S);
+End;
+
+{ ecriture d'une ligne du runtime (procedures RtN). Demande 363 : le
+  litteral est passe par son adresse (PChar) ; avec L(S : String), OS2PC
+  le recopiait trois fois (chaine temporaire, parametre par valeur, Const
+  de GenLn) avant de le ranger dans GenBuf. Les 9 041 lignes du runtime
+  font plus de la moitie du temps d'une traduction. }
+Procedure L(S : PChar); Register;
+Begin
+  GenPut(S, ZLen(S));
 End;
 
 
@@ -808,12 +1044,16 @@ Begin
 End;
 
 { ======================= symboles ======================= }
+{ demande 363 : la longueur est comparee d'abord (OS2PC recopie le nom du
+  symbole dans une chaine temporaire pour chaque comparaison de chaines) }
 Function FindSym(U : String) : LongInt;
-Var I : LongInt;
+Var I : LongInt; N : Char;
 Begin
   FindSym := 0;
+  N := U[0];
   For I := NSym DownTo 1 Do
-    If Syms^[I].Name = U Then Begin FindSym := I; Exit; End;
+    If Syms^[I].Name[0] = N Then
+      If Syms^[I].Name = U Then Begin FindSym := I; Exit; End;
 End;
 
 Function AddSym(Name : String; K : Byte; TI : LongInt) : LongInt;
@@ -823,7 +1063,7 @@ Begin
   For I := NSym DownTo 1 Do
   Begin
     If Syms^[I].Level < Level Then Break;
-    If Syms^[I].Name = N Then
+    If (Syms^[I].Name[0] = N[0]) And (Syms^[I].Name = N) Then
     Begin
       Err('identificateur d'#130'j'#133' d'#130'clar'#130' : ' + Name);
       Break;
@@ -1011,10 +1251,70 @@ Begin
   InList := Pos('|' + U + '|', L) > 0;
 End;
 
-Function IsBuiltin(U : String) : Boolean;
+{ meme chose, la liste lue par adresse (listes Stops des instructions) }
+Function InListV(Var L : String; U : String) : Boolean;
 Begin
-  IsBuiltin := InList(Builtin1, U) Or InList(Builtin2, U) Or InList(Builtin3, U) Or
-               InList(Builtin4, U) Or InList(P4Fn, U) Or (Copy(U, 1, 2) = 'P4');
+  InListV := Pos('|' + U + '|', L) > 0;
+End;
+
+{ Demande 363 : les mots de Builtin1 a Builtin4 et de P4Fn sont ranges une
+  fois pour toutes dans une table de hachage. IsBuiltin recopiait les cinq
+  listes (plus de 1 000 caracteres) et les parcourait par Pos a chaque
+  identificateur d'une expression. }
+Const
+  MaxBI = 512;              { puissance de 2, plus du double des 157 mots }
+
+Var
+  BIKey : Array[0..MaxBI - 1] Of String[15];
+  BIUsed : Array[0..MaxBI - 1] Of Boolean;
+  BIReady : Boolean;
+
+Function BIHash(Var U : String) : LongInt;
+Var I, H : LongInt;
+Begin
+  H := 0;
+  For I := 1 To Length(U) Do H := (H * 31 + Ord(U[I])) And (MaxBI - 1);
+  BIHash := H;
+End;
+
+Procedure BIAddList(L : String);
+Var I, J, H : LongInt; W : String;
+Begin
+  I := 1;
+  While I <= Length(L) Do
+  Begin
+    If L[I] = '|' Then Begin Inc(I); Continue; End;
+    J := I;
+    While (J <= Length(L)) And (L[J] <> '|') Do Inc(J);
+    W := Copy(L, I, J - I);
+    H := BIHash(W);
+    While BIUsed[H] And (BIKey[H] <> W) Do H := (H + 1) And (MaxBI - 1);
+    BIUsed[H] := True; BIKey[H] := W;
+    I := J;
+  End;
+End;
+
+Function IsBuiltin(U : String) : Boolean;
+Var H : LongInt;
+Begin
+  If Not BIReady Then
+  Begin
+    FillChar(BIUsed, SizeOf(BIUsed), 0);
+    BIAddList(Builtin1); BIAddList(Builtin2); BIAddList(Builtin3); BIAddList(Builtin4);
+    BIAddList(P4Fn);
+    BIReady := True;
+  End;
+  IsBuiltin := True;
+  If (Length(U) > 0) And (Length(U) <= 15) Then
+  Begin
+    H := BIHash(U);
+    While BIUsed[H] Do
+    Begin
+      If BIKey[H] = U Then Exit;
+      H := (H + 1) And (MaxBI - 1);
+    End;
+  End;
+  IsBuiltin := Copy(U, 1, 2) = 'P4';
 End;
 
 Function IsOpWord(U : String) : Boolean;
@@ -1029,9 +1329,9 @@ Function IsFS(I : LongInt) : Boolean;
 Var S : LongInt;
 Begin
   IsFS := False;
-  If Not IsS(I, '<') Then Exit;
+  If Not IsSC(I, '<') Then Exit;
   If TK(I + 1) <> tkId Then Exit;
-  If Not IsS(I + 2, '>') Then Exit;
+  If Not IsSC(I + 2, '>') Then Exit;
   If Toks^[I + 1].Sp Or Toks^[I + 2].Sp Then Exit;
   S := FindSym(TU(I + 1));
   IsFS := (S > 0) And (Syms^[S].K = skFS);
@@ -1044,8 +1344,8 @@ Begin
   D := 0;
   While TK(I) <> tkEOF Do
   Begin
-    If IsS(I, '(') Or IsS(I, '[') Then Inc(D)
-    Else If IsS(I, ')') Or IsS(I, ']') Then
+    If IsSC(I, '(') Or IsSC(I, '[') Then Inc(D)
+    Else If IsSC(I, ')') Or IsSC(I, ']') Then
     Begin
       Dec(D);
       If D = 0 Then Begin MatchClose := I + 1; Exit; End;
@@ -1063,10 +1363,10 @@ Begin
   Else Begin DesigEnd := I; Exit; End;
   While True Do
   Begin
-    If IsS(I, '.') And (TK(I + 1) = tkId) Then I := I + 2
-    Else If IsS(I, '[') Then I := MatchClose(I)
-    Else If IsS(I, '^') Then Inc(I)
-    Else If IsS(I, '(') And Not Toks^[I].Sp Then I := MatchClose(I)
+    If IsSC(I, '.') And (TK(I + 1) = tkId) Then I := I + 2
+    Else If IsSC(I, '[') Then I := MatchClose(I)
+    Else If IsSC(I, '^') Then Inc(I)
+    Else If IsSC(I, '(') And Not Toks^[I].Sp Then I := MatchClose(I)
     Else Break;
   End;
   DesigEnd := I;
@@ -1098,7 +1398,7 @@ Begin
     U := TU(I);
     If (U = 'SYS') And (FindSym(U) = 0) Then
     Begin
-      If IsS(I + 1, '.') And (I + 3 = B) Then DesigTI := SysFieldTI(TU(I + 2));
+      If IsSC(I + 1, '.') And (I + 3 = B) Then DesigTI := SysFieldTI(TU(I + 2));
       Exit;
     End;
     T := WithField(U);
@@ -1120,7 +1420,7 @@ Begin
   Else Exit;
   While (I < B) And (T > 0) Do
   Begin
-    If IsS(I, '.') And (TK(I + 1) = tkId) Then
+    If IsSC(I, '.') And (TK(I + 1) = tkId) Then
     Begin
       If TICat(T) = ctRec Then
       Begin
@@ -1133,19 +1433,19 @@ Begin
       Else Exit;
       I := I + 2;
     End
-    Else If IsS(I, '[') Then
+    Else If IsSC(I, '[') Then
     Begin
       If (TICat(T) = ctArr) Or (TICat(T) = ctTab) Then T := TIs^[T].Elem
       Else If TIBk(T) = bkStr Then T := tiChar
       Else Exit;
       I := MatchClose(I);
     End
-    Else If IsS(I, '^') Then
+    Else If IsSC(I, '^') Then
     Begin
       If TICat(T) = ctPtr Then T := TIs^[T].Elem Else Exit;
       Inc(I);
     End
-    Else If IsS(I, '(') Then
+    Else If IsSC(I, '(') Then
     Begin
       I := MatchClose(I);   { appel de fonction : type du resultat }
     End
@@ -1180,7 +1480,7 @@ Begin
     End;
     If IsW(A, 'TRUE') Or IsW(A, 'FALSE') Then Begin ExprTI := tiBool; Exit; End;
   End;
-  If (IsS(A, '-') Or IsS(A, '+')) And (B = A + 2) And (TK(A + 1) = tkNum) Then
+  If (IsSC(A, '-') Or IsSC(A, '+')) And (B = A + 2) And (TK(A + 1) = tkNum) Then
   Begin
     ExprTI := ExprTI(A + 1, B); Exit;
   End;
@@ -1190,16 +1490,16 @@ Begin
   I := A;
   While I < B Do
   Begin
-    If IsS(I, '(') Or IsS(I, '[') Then Inc(D)
-    Else If IsS(I, ')') Or IsS(I, ']') Then Dec(D)
+    If IsSC(I, '(') Or IsSC(I, '[') Then Inc(D)
+    Else If IsSC(I, ')') Or IsSC(I, ']') Then Dec(D)
     Else If D = 0 Then
     Begin
-      If IsS(I, '=') Or IsS(I, '<>') Or IsS(I, '<=') Or IsS(I, '>=') Or
-         (IsS(I, '<') And Not IsFS(I)) Or (IsS(I, '>') And Not IsFS(I - 2)) Then Begin ExprTI := tiBool; Exit; End;
+      If IsSC(I, '=') Or IsS(I, '<>') Or IsS(I, '<=') Or IsS(I, '>=') Or
+         (IsSC(I, '<') And Not IsFS(I)) Or (IsSC(I, '>') And Not IsFS(I - 2)) Then Begin ExprTI := tiBool; Exit; End;
       U := TU(I);
       If (U = 'AND') Or (U = 'OR') Or (U = 'NOT') Or (U = 'IN') Then Begin ExprTI := tiBool; Exit; End;
       If (U = 'DIV') Or (U = 'MOD') Then T := tiInt;
-      If IsS(I, '/') And (T = 0) Then T := tiReal;
+      If IsSC(I, '/') And (T = 0) Then T := tiReal;
       If (TK(I) = tkStr) And (T = 0) Then T := tiStr;
     End;
     Inc(I);
@@ -1243,14 +1543,14 @@ Begin
         U := TU(I);
         If (U = 'THEN') Or (U = 'DO') Or (U = 'OF') Or (U = 'TO') Or (U = 'DOWNTO') Or (U = 'ELSE') Or
            (U = 'END') Or (U = 'UNTIL') Or (U = 'EXCEPT') Or (U = 'FINALLY') Then Break;
-        If InList(Stops, U) Then Break;
+        If InListV(Stops, U) Then Break;
         If Prev And Not IsOpWord(U) Then Break;
       End;
       If Prev And ((TK(I) = tkNum) Or (TK(I) = tkStr)) Then Break;
       If Prev And IsFS(I) Then Break;
     End;
     If IsFS(I) Then Begin I := I + 3; Prev := True; Continue; End;
-    If IsS(I, '(') Or IsS(I, '[') Then
+    If IsSC(I, '(') Or IsSC(I, '[') Then
     Begin
       If D = 0 Then
       Begin
@@ -1258,13 +1558,13 @@ Begin
       End;
       Inc(D);
     End
-    Else If IsS(I, ')') Or IsS(I, ']') Then
+    Else If IsSC(I, ')') Or IsSC(I, ']') Then
     Begin
       If D = 0 Then Break;
       Dec(D);
     End;
     If D = 0 Then
-      Prev := (TK(I) = tkNum) Or (TK(I) = tkStr) Or IsS(I, '^') Or
+      Prev := (TK(I) = tkNum) Or (TK(I) = tkStr) Or IsSC(I, '^') Or
               ((TK(I) = tkId) And Not IsOpWord(TU(I)))
     Else Prev := False;
     Inc(I);
@@ -1355,8 +1655,8 @@ Begin
   I := K - 1; D := 0;
   While I >= A Do
   Begin
-    If IsS(I, ')') Or IsS(I, ']') Then Inc(D)
-    Else If IsS(I, '(') Or IsS(I, '[') Then
+    If IsSC(I, ')') Or IsSC(I, ']') Then Inc(D)
+    Else If IsSC(I, '(') Or IsSC(I, '[') Then
     Begin
       If D = 0 Then Break;
       Dec(D);
@@ -1364,9 +1664,9 @@ Begin
     Else If D = 0 Then
     Begin
       U := TU(I);
-      If IsS(I, ',') Or IsS(I, '=') Or IsS(I, '<>') Or IsS(I, '<=') Or IsS(I, '>=') Or
+      If IsSC(I, ',') Or IsSC(I, '=') Or IsS(I, '<>') Or IsS(I, '<=') Or IsS(I, '>=') Or
          (U = 'AND') Or (U = 'OR') Or (U = 'NOT') Or (U = 'XOR') Then Break;
-      If (IsS(I, '<') Or IsS(I, '>')) And Not IsFS(I) And Not IsFS(I - 2) Then Break;
+      If (IsSC(I, '<') Or IsSC(I, '>')) And Not IsFS(I) And Not IsFS(I - 2) Then Break;
     End;
     Dec(I);
   End;
@@ -1400,10 +1700,10 @@ Begin
   D := 0; I := A;
   While I < B Do
   Begin
-    If IsS(I, '(') Or IsS(I, '[') Then Inc(D)
-    Else If IsS(I, ')') Or IsS(I, ']') Then Dec(D)
+    If IsSC(I, '(') Or IsSC(I, '[') Then Inc(D)
+    Else If IsSC(I, ')') Or IsSC(I, ']') Then Dec(D)
     Else If (D = 0) And IsW(I, 'IN') And IsSelVar(I + 1) And
-            ((I + 2 = B) Or Not (IsS(I + 2, '.') Or IsS(I + 2, '['))) Then
+            ((I + 2 = B) Or Not (IsSC(I + 2, '.') Or IsSC(I + 2, '['))) Then
     Begin
       L := LeftStart(A, I);
       R := '';
@@ -1481,15 +1781,15 @@ Begin
             Begin
               R := Glue(R, M, Sp); Inc(I); Continue;
             End;
-            If (U = 'ROUND') And IsS(I + 1, '(') Then
+            If (U = 'ROUND') And IsSC(I + 1, '(') Then
             Begin
               { Round(x, n) : arrondi decimal }
               J := MatchClose(I + 1); K := I + 2; D := 0;
               While K < J - 1 Do
               Begin
-                If IsS(K, '(') Or IsS(K, '[') Then Inc(D)
-                Else If IsS(K, ')') Or IsS(K, ']') Then Dec(D)
-                Else If (D = 0) And IsS(K, ',') Then Break;
+                If IsSC(K, '(') Or IsSC(K, '[') Then Inc(D)
+                Else If IsSC(K, ')') Or IsSC(K, ']') Then Dec(D)
+                Else If (D = 0) And IsSC(K, ',') Then Break;
                 Inc(K);
               End;
               If K < J - 1 Then
@@ -1498,7 +1798,7 @@ Begin
                 I := J; Continue;
               End;
             End;
-            If (U = 'ASSIGNED') And IsS(I + 1, '(') And IsFS(I + 2) And IsS(I + 5, ')') Then
+            If (U = 'ASSIGNED') And IsSC(I + 1, '(') And IsFS(I + 2) And IsSC(I + 5, ')') Then
             Begin
               R := Glue(R, '(P4FS_' + TT(I + 3) + ' <> Nil)', Sp);
               I := I + 6; Continue;
@@ -1512,7 +1812,7 @@ Begin
             R := Glue(R, TT(I), Sp); Inc(I); Continue;
           End;
           { table [i] -> ligne }
-          If (Sy > 0) And (TICat(Syms^[Sy].TI) = ctTab) And IsS(I + 1, '[') Then
+          If (Sy > 0) And (TICat(Syms^[Sy].TI) = ctTab) And IsSC(I + 1, '[') Then
           Begin
             T := Syms^[Sy].TI;
             J := MatchClose(I + 1);
@@ -1554,7 +1854,7 @@ Begin
   If B <= A Then Begin LitText := ''; Exit; End;
   If (B = A + 1) And (TK(A) = tkStr) Then S := StrVal(TT(A))
   Else If (B = A + 1) And (TK(A) = tkNum) Then S := TT(A)
-  Else If (B = A + 2) And IsS(A, '-') And (TK(A + 1) = tkNum) Then S := '-' + TT(A + 1)
+  Else If (B = A + 2) And IsSC(A, '-') And (TK(A + 1) = tkNum) Then S := '-' + TT(A + 1)
   Else If (B = A + 1) And (TK(A) = tkId) Then
   Begin
     Sy := FindSym(TU(A));
@@ -1606,7 +1906,7 @@ Begin
   D := 0;
   While Not AtEnd Do
   Begin
-    If (D = 0) And IsS(P, ';') Then Exit;
+    If (D = 0) And IsSC(P, ';') Then Exit;
     If IsW(P, 'BEGIN') Or IsW(P, 'CASE') Or IsW(P, 'TRY') Or IsW(P, 'RECORD') Then Inc(D);
     If IsW(P, 'END') Then
     Begin
@@ -1619,13 +1919,13 @@ End;
 
 Function StopHere(Stops : String) : Boolean;
 Begin
-  StopHere := (TK(P) = tkId) And (InList(Stops, TU(P)) Or (TU(P) = 'END')) And Not IsUserSym(TU(P));
+  StopHere := (TK(P) = tkId) And (InListV(Stops, TU(P)) Or (TU(P) = 'END')) And Not IsUserSym(TU(P));
 End;
 
 { instruction subordonnee (apres THEN, ELSE, DO) }
 Procedure TrSub;
 Begin
-  If IsS(P, ';') Or IsW(P, 'ELSE') Or IsW(P, 'END') Then Exit;
+  If IsSC(P, ';') Or IsW(P, 'ELSE') Or IsW(P, 'END') Then Exit;
   TrStmt;
 End;
 
@@ -1754,9 +2054,9 @@ Begin
   C1 := 0; C2 := 0; D := 0;
   For I := A To B - 1 Do
   Begin
-    If IsS(I, '(') Or IsS(I, '[') Then Inc(D)
-    Else If IsS(I, ')') Or IsS(I, ']') Then Dec(D)
-    Else If (D = 0) And IsS(I, ':') Then
+    If IsSC(I, '(') Or IsSC(I, '[') Then Inc(D)
+    Else If IsSC(I, ')') Or IsSC(I, ']') Then Dec(D)
+    Else If (D = 0) And IsSC(I, ':') Then
     Begin
       If C1 = 0 Then C1 := I Else If C2 = 0 Then C2 := I;
     End;
@@ -1793,7 +2093,7 @@ Begin
   Ln := TU(P) = 'WRITELN';
   S := TT(P);
   Inc(P);
-  If Not IsS(P, '(') Then
+  If Not IsSC(P, '(') Then
   Begin
     If Ln Then Emit('Begin P4BL; WriteLn(P4Out); P4AL End');
     Exit;
@@ -1802,9 +2102,9 @@ Begin
   P := MatchClose(P);
   { premier argument : fichier ? }
   I := A; D := 0;
-  While (I < P - 1) And Not ((D = 0) And IsS(I, ',')) Do
+  While (I < P - 1) And Not ((D = 0) And IsSC(I, ',')) Do
   Begin
-    If IsS(I, '(') Or IsS(I, '[') Then Inc(D) Else If IsS(I, ')') Or IsS(I, ']') Then Dec(D);
+    If IsSC(I, '(') Or IsSC(I, '[') Then Inc(D) Else If IsSC(I, ')') Or IsSC(I, ']') Then Dec(D);
     Inc(I);
   End;
   IsFile := False;
@@ -1824,13 +2124,13 @@ Begin
   St := A; D := 0; I := A;
   While I <= P - 1 Do
   Begin
-    If (I = P - 1) Or ((D = 0) And IsS(I, ',')) Then
+    If (I = P - 1) Or ((D = 0) And IsSC(I, ',')) Then
     Begin
       If I > St Then ES('Write(P4Out, ' + FmtArg(St, I) + ')');
       St := I + 1;
     End
-    Else If IsS(I, '(') Or IsS(I, '[') Then Inc(D)
-    Else If IsS(I, ')') Or IsS(I, ']') Then Dec(D);
+    Else If IsSC(I, '(') Or IsSC(I, '[') Then Inc(D)
+    Else If IsSC(I, ')') Or IsSC(I, ']') Then Dec(D);
     Inc(I);
   End;
   If Ln Then Begin ES('WriteLn(P4Out)'); ES('P4AL'); End;
@@ -1999,7 +2299,7 @@ Begin
     If (TK(I) = tkId) And IsW(I + 1, 'IN') And IsSelVar(I + 2) Then
     Begin
       Col := TT(I);
-      If IsS(I - 1, '.') And (TK(I - 2) = tkId) Then
+      If IsSC(I - 1, '.') And (TK(I - 2) = tkId) Then
       Begin
         U := TT(I - 2) + '.';
         If Copy(SqlBuf, Length(SqlBuf) - Length(U) + 1, Length(U)) = U Then
@@ -2014,25 +2314,25 @@ Begin
     { liste de colonnes : SELECT ... FROM, INSERT INTO t ( ... ) : noms nus = colonnes }
     If IsW(I, 'SELECT') Then CL := 1
     Else If (CL = 1) And (IsW(I, 'FROM') Or IsW(I, 'INTO')) Then CL := 0
-    Else If (CL = 0) And IsW(I, 'INTO') And (TK(I + 1) = tkId) And IsS(I + 2, '(') Then Begin CL := 2; D := 0; End
+    Else If (CL = 0) And IsW(I, 'INTO') And (TK(I + 1) = tkId) And IsSC(I + 2, '(') Then Begin CL := 2; D := 0; End
     Else If CL = 2 Then
     Begin
-      If IsS(I, '(') Then Inc(D)
-      Else If IsS(I, ')') Then Begin Dec(D); If D <= 0 Then CL := 0; End;
+      If IsSC(I, '(') Then Inc(D)
+      Else If IsSC(I, ')') Then Begin Dec(D); If D <= 0 Then CL := 0; End;
     End;
     { variable hote :x, @x, ou variable du programme }
     Host := False;
-    If (IsS(I, ':') Or IsS(I, '@')) And ((TK(I + 1) = tkId) Or IsFS(I + 1)) And Not Toks^[I + 1].Sp Then
+    If (IsSC(I, ':') Or IsSC(I, '@')) And ((TK(I + 1) = tkId) Or IsFS(I + 1)) And Not Toks^[I + 1].Sp Then
     Begin
       Host := True; Inc(I);
     End
-    Else If (CL = 0) And (TK(I) = tkId) And Not IsS(I - 1, '.') And Not IsS(I + 1, '(') Then
+    Else If (CL = 0) And (TK(I) = tkId) And Not IsSC(I - 1, '.') And Not IsSC(I + 1, '(') Then
     Begin
       U := TU(I);
       Sy := FindSym(U);
-      If (U = 'SYS') And (Sy = 0) And IsS(I + 1, '.') Then Host := True
+      If (U = 'SYS') And (Sy = 0) And IsSC(I + 1, '.') Then Host := True
       Else If (Sy > 0) And (Syms^[Sy].K In [skVar, skConst, skParam, skFS]) And Not IsSqlCol(U) And
-              ((TICat(Syms^[Sy].TI) = ctScalar) Or ((TICat(Syms^[Sy].TI) = ctRec) And IsS(I + 1, '.'))) Then Host := True
+              ((TICat(Syms^[Sy].TI) = ctScalar) Or ((TICat(Syms^[Sy].TI) = ctRec) And IsSC(I + 1, '.'))) Then Host := True
       Else If (WithField(U) > 0) And Not IsSqlCol(U) Then Host := True;
     End
     Else If IsFS(I) Then Host := True;
@@ -2055,7 +2355,7 @@ Begin
       tkId :
         Begin
           J := FindRec(TU(I));
-          If (J > 0) And Not IsS(I - 1, '.') Then SqlAdd(Recs[J].Sql, Toks^[I].Sp)
+          If (J > 0) And Not IsSC(I - 1, '.') Then SqlAdd(Recs[J].Sql, Toks^[I].Sp)
           Else SqlAdd(TT(I), Toks^[I].Sp);
         End;
       tkDir : ;
@@ -2074,11 +2374,11 @@ Begin
   D := 0;
   While TK(I) <> tkEOF Do
   Begin
-    If IsS(I, '(') Then Inc(D)
-    Else If IsS(I, ')') Then Dec(D)
+    If IsSC(I, '(') Then Inc(D)
+    Else If IsSC(I, ')') Then Dec(D)
     Else If D = 0 Then
     Begin
-      If IsS(I, ';') Then Break;
+      If IsSC(I, ';') Then Break;
       If StopDo And IsW(I, 'DO') Then Break;
       If IsW(I, 'ENDEXEC') Or IsW(I, 'END') Then Break;
     End;
@@ -2151,7 +2451,7 @@ Begin
   End;
   IntoKind := 0;
   If IsW(I, 'TABLE') Then Begin IntoKind := 1; Inc(I); End;
-  If IsS(I, '(') Then
+  If IsSC(I, '(') Then
   Begin
     IntoKind := 2; IntoA := I + 1; IntoB := MatchClose(I) - 1;
     Exit;
@@ -2171,9 +2471,9 @@ End;
 Function IntoEnd(I : LongInt) : LongInt;
 Begin
   Inc(I);
-  While (TK(I) <> tkEOF) And Not IsS(I, ';') And Not IsW(I, 'DO') And Not (IsClauseWord(I) And Not IsW(I, 'INTO')) Do
+  While (TK(I) <> tkEOF) And Not IsSC(I, ';') And Not IsW(I, 'DO') And Not (IsClauseWord(I) And Not IsW(I, 'INTO')) Do
   Begin
-    If IsS(I, '(') Then I := MatchClose(I) Else Inc(I);
+    If IsSC(I, '(') Then I := MatchClose(I) Else Inc(I);
   End;
   IntoEnd := I;
 End;
@@ -2188,7 +2488,7 @@ Begin
   D := 0; I := A + 1;
   While I < E Do
   Begin
-    If IsS(I, '(') Then Inc(D) Else If IsS(I, ')') Then Dec(D)
+    If IsSC(I, '(') Then Inc(D) Else If IsSC(I, ')') Then Dec(D)
     Else If (D = 0) And (IsW(I, 'INTO') Or IsW(I, 'APPENDING')) And (IntoKind = 0) Then
     Begin
       ParseInto(I);
@@ -2244,7 +2544,7 @@ Begin
       QAssign(H, I, J, Col);
       Inc(Col);
       I := J;
-      If IsS(I, ',') Then Inc(I);
+      If IsSC(I, ',') Then Inc(I);
     End;
   End
   Else QAssign(H, IntoA, IntoB, 1);
@@ -2298,7 +2598,7 @@ Begin
   Begin
     A := P;
     Emit('P4Ign(P4DbTabOp(' + IStr(Op) + ', ' + ParseTab + '))');
-    While Not AtEnd And Not IsS(P, ';') And Not IsW(P, 'END') Do Inc(P);
+    While Not AtEnd And Not IsSC(P, ';') And Not IsW(P, 'END') Do Inc(P);
     Exit;
   End;
   A := P; B := DesigEnd(P);
@@ -2306,7 +2606,7 @@ Begin
   If TICat(T) <> ctRec Then ErrAt(A, 'enregistrement attendu apr'#138's FROM');
   P := B;
   Emit('P4Ign(' + Fn + '(' + TidOf(T) + ', @' + TrExpr(A, B) + '))');
-  While Not AtEnd And Not IsS(P, ';') And Not IsW(P, 'END') Do Inc(P);
+  While Not AtEnd And Not IsSC(P, ';') And Not IsW(P, 'END') Do Inc(P);
 End;
 
 Procedure StSqlExec;
@@ -2332,14 +2632,14 @@ Begin
   A := P;
   E := A;
   While Not AtEnd And Not IsW(E, 'ENDEXEC') Do Inc(E);
-  If IsS(E - 1, ';') Then Dec(E);
+  If IsSC(E - 1, ';') Then Dec(E);
   NSk := 0;
   EBegin;
   SqlEmit(A, E);
   ES('If P4SqlRun Then Sys.SubRC := 0 Else Sys.SubRC := 8');
   EEnd;
   P := E;
-  If IsS(P, ';') Then Inc(P);
+  If IsSC(P, ';') Then Inc(P);
   ExpectW('ENDEXEC');
 End;
 
@@ -2357,7 +2657,7 @@ Begin
   Inc(P);
   If AcceptW('USING') Or AcceptW('INFO') Or AcceptW('FILE') Or AcceptW('WITH') Or Accept(':') Or True Then ;
   Info := '''''';
-  If Not IsS(P, ';') And Not IsW(P, 'AS') Then Info := ParseExpr('|AS|');
+  If Not IsSC(P, ';') And Not IsW(P, 'AS') Then Info := ParseExpr('|AS|');
   Nm := '''''';
   If AcceptW('AS') Then
   Begin
@@ -2435,7 +2735,7 @@ Begin
             If J = I Then Break;
             QAssign(C, I, J, Col);
             Inc(Col); I := J;
-            If IsS(I, ',') Then Inc(I);
+            If IsSC(I, ',') Then Inc(I);
           End;
         End
         Else QAssign(C, IntoA, IntoB, 1);
@@ -2554,7 +2854,7 @@ Begin
   T := ParseTab;
   Rt := RowTI(TabTI);
   Desc := False; S := '';
-  While Not AtEnd And Not IsS(P, ';') And Not IsW(P, 'END') Do
+  While Not AtEnd And Not IsSC(P, ';') And Not IsW(P, 'END') Do
   Begin
     If AcceptW('ASCENDING') Then Desc := False
     Else If AcceptW('DESCENDING') Then Desc := True
@@ -2619,7 +2919,7 @@ Begin
   Rt := RowTI(TabTI);
   Dst := ''; Fs := ''; Idx := ''; Spec := ''; Bin := 'False'; NL := 0; HasKey := False; HasFrom := False;
   W := '';
-  While Not AtEnd And Not IsS(P, ';') And Not IsW(P, 'END') And Not IsW(P, 'ELSE') Do
+  While Not AtEnd And Not IsSC(P, ';') And Not IsW(P, 'END') And Not IsW(P, 'ELSE') Do
   Begin
     If AcceptW('INTO') Then Dst := '@' + ParseDesig
     Else If AcceptW('ASSIGNING') Then
@@ -2649,7 +2949,7 @@ Begin
         Spec := '#0';
       End
       Else
-        While (TK(P) = tkId) And IsS(P + 1, '=') And Not IsW(P, 'INTO') And Not IsW(P, 'ASSIGNING') Do
+        While (TK(P) = tkId) And IsSC(P + 1, '=') And Not IsW(P, 'INTO') And Not IsW(P, 'ASSIGNING') Do
         Begin
           K := FieldIndex(Rt, TU(P));
           If K = 0 Then Err('champ inconnu dans la cl'#130' : ' + TT(P));
@@ -2715,7 +3015,7 @@ Begin
     Inc(P);
     ExpectW('AT');
     T := ParseTab;
-    While Not AtEnd And Not IsS(P, ';') And Not IsW(P, 'DO') Do
+    While Not AtEnd And Not IsSC(P, ';') And Not IsW(P, 'DO') Do
     Begin
       If AcceptW('INTO') Then Wa := ParseDesig
       Else If AcceptW('ASSIGNING') Then
@@ -2835,7 +3135,7 @@ Begin
   Tb := TabTI;
   Rt := RowTI(Tb);
   W := ''; Idx := ''; Tr := ''; CondA := 0;
-  While Not AtEnd And Not IsS(P, ';') And Not IsW(P, 'END') And Not IsW(P, 'ELSE') Do
+  While Not AtEnd And Not IsSC(P, ';') And Not IsW(P, 'END') And Not IsW(P, 'ELSE') Do
   Begin
     If AcceptW('FROM') Then W := ParseDesig
     Else If AcceptW('INDEX') Then Idx := ParseExpr('|FROM|TRANSPORTING|WHERE|')
@@ -2915,7 +3215,7 @@ Begin
     Exit;
   End;
   W := ''; Idx := ''; CondA := 0; NK := 0; Spec := '';
-  While Not AtEnd And Not IsS(P, ';') And Not IsW(P, 'END') And Not IsW(P, 'ELSE') Do
+  While Not AtEnd And Not IsSC(P, ';') And Not IsW(P, 'END') And Not IsW(P, 'ELSE') Do
   Begin
     If AcceptW('FROM') Then W := ParseDesig
     Else If AcceptW('INDEX') Then Idx := ParseExpr('|WHERE|')
@@ -2923,7 +3223,7 @@ Begin
     Else If AcceptW('WITH') Then
     Begin
       AcceptW('TABLE'); ExpectW('KEY');
-      While (TK(P) = tkId) And IsS(P + 1, '=') Do
+      While (TK(P) = tkId) And IsSC(P + 1, '=') Do
       Begin
         K := FieldIndex(Rt, TU(P));
         If K = 0 Then Err('champ inconnu : ' + TT(P));
@@ -3012,7 +3312,7 @@ Begin
   ExpectW('TABLE');
   T := ParseTab;
   EBegin;
-  While Not AtEnd And Not IsS(P, ';') Do
+  While Not AtEnd And Not IsSC(P, ';') Do
   Begin
     If AcceptW('LINES') Then ES(ParseDesig + ' := ' + T + '.Count')
     Else If AcceptW('KIND') Then ES(ParseDesig + ' := ' + T + '.Kind')
@@ -3133,7 +3433,7 @@ Begin
   Obj := ParseExpr('|ID|FOR|');
   If AcceptW('FOR') Then Begin ExpectW('USER'); ParseExpr('|ID|'); End;
   Ids := ''; First := True;
-  While Not AtEnd And Not IsS(P, ';') And Not IsW(P, 'END') Do
+  While Not AtEnd And Not IsSC(P, ';') And Not IsW(P, 'END') Do
   Begin
     If AcceptW('ID') Then
     Begin
@@ -3161,12 +3461,12 @@ Begin
   If TK(P) = tkStr Then Begin Obj := TT(P); Inc(P); End
   Else Begin Obj := Quote(Up(TT(P))); Inc(P); End;
   Key := ''''''; W := '0';
-  While Not AtEnd And Not IsS(P, ';') And Not IsW(P, 'END') Do
+  While Not AtEnd And Not IsSC(P, ';') And Not IsW(P, 'END') Do
   Begin
     If AcceptW('KEY') Then
     Begin
       Key := '';
-      While (TK(P) = tkId) And IsS(P + 1, '=') Do
+      While (TK(P) = tkId) And IsSC(P + 1, '=') Do
       Begin
         A := P; P := P + 2;
         V := ParseExpr('|=|WAIT|');
@@ -3174,7 +3474,7 @@ Begin
         Key := Key + Quote(Up(TT(A)) + '=') + ' + ' + TxtOf(V, ExprTI(A + 2, P));
         Accept(',');
       End;
-      If (Key = '') And Not IsS(P, ';') And Not IsW(P, 'WAIT') And Not IsW(P, 'END') Then
+      If (Key = '') And Not IsSC(P, ';') And Not IsW(P, 'WAIT') And Not IsW(P, 'END') Then
       Begin
         A := P;
         V := ParseExpr('|WAIT|');
@@ -3214,7 +3514,7 @@ Begin
   Mode := 0; NI := 0;
   EBegin;
   ES('P4ParClear');
-  While Not AtEnd And Not IsS(P, ';') And Not IsW(P, 'END') Do
+  While Not AtEnd And Not IsSC(P, ';') And Not IsW(P, 'END') Do
   Begin
     If AcceptW('DESTINATION') Then Dest := ParseExpr('|EXPORTING|IMPORTING|CHANGING|TABLES|EXCEPTIONS|')
     Else If AcceptW('EXPORTING') Then Mode := 1
@@ -3222,7 +3522,7 @@ Begin
     Else If AcceptW('CHANGING') Then Mode := 3
     Else If AcceptW('TABLES') Then Mode := 4
     Else If AcceptW('EXCEPTIONS') Then Mode := 5
-    Else If (TK(P) = tkId) And IsS(P + 1, '=') Then
+    Else If (TK(P) = tkId) And IsSC(P + 1, '=') Then
     Begin
       A := P; P := P + 2;
       B := P;
@@ -3257,7 +3557,7 @@ Begin
   If TK(P) = tkStr Then Prog := TT(P) Else Prog := Quote(TT(P));
   Inc(P);
   Args := ''''''; Job := ''''''; Mode := 0;
-  While Not AtEnd And Not IsS(P, ';') And Not IsW(P, 'END') Do
+  While Not AtEnd And Not IsSC(P, ';') And Not IsW(P, 'END') Do
   Begin
     If AcceptW('WITH') Then
     Begin
@@ -3286,7 +3586,7 @@ Begin
   Nm := ExpectId;
   If FindSym(Up(Nm)) = 0 Then Err('routine inconnue : ' + Nm);
   Args := '';
-  While Not AtEnd And Not IsS(P, ';') And Not IsW(P, 'END') And Not IsW(P, 'ELSE') Do
+  While Not AtEnd And Not IsSC(P, ';') And Not IsW(P, 'END') And Not IsW(P, 'ELSE') Do
   Begin
     If AcceptW('USING') Or AcceptW('CHANGING') Or AcceptW('TABLES') Then Continue;
     V := ParseExpr('|USING|CHANGING|TABLES|');
@@ -3371,9 +3671,9 @@ Begin
   Begin
     If Accept(';') Then Continue;
     A := P; D := 0;
-    While Not AtEnd And Not ((D = 0) And IsS(P, ':')) Do
+    While Not AtEnd And Not ((D = 0) And IsSC(P, ':')) Do
     Begin
-      If IsS(P, '(') Or IsS(P, '[') Then Inc(D) Else If IsS(P, ')') Or IsS(P, ']') Then Dec(D);
+      If IsSC(P, '(') Or IsSC(P, '[') Then Inc(D) Else If IsSC(P, ')') Or IsSC(P, ']') Then Dec(D);
       Inc(P);
     End;
     Emit(TrExpr(A, P) + ' :');
@@ -3460,10 +3760,10 @@ End;
 Procedure TrStmt;
 Var U, C : String; Sy, A : LongInt; User : Boolean;
 Begin
-  If IsS(P, ';') Then Exit;
+  If IsSC(P, ';') Then Exit;
   If TK(P) = tkDir Then Begin Emit(TT(P)); Inc(P); Exit; End;
   { etiquette }
-  If ((TK(P) = tkId) Or (TK(P) = tkNum)) And IsS(P + 1, ':') And Not IsS(P + 1, ':=') Then
+  If ((TK(P) = tkId) Or (TK(P) = tkNum)) And IsSC(P + 1, ':') And Not IsS(P + 1, ':=') Then
   Begin
     Sy := FindSym(TU(P));
     If (TK(P) = tkNum) Or ((Sy > 0) And (Syms^[Sy].K = skConst) And (Syms^[Sy].TI = -1)) Then
@@ -3555,7 +3855,7 @@ Begin
     If U = 'RAISE' Then
     Begin
       Inc(P);
-      If IsS(P, ';') Or IsW(P, 'END') Then Emit('Raise')
+      If IsSC(P, ';') Or IsW(P, 'END') Then Emit('Raise')
       Else Begin ParseExpr(''); Emit('P4Throw'); End;
       Exit;
     End;
@@ -3563,14 +3863,14 @@ Begin
     If (U = 'EXIT') Or (U = 'BREAK') Or (U = 'CONTINUE') Then
     Begin
       A := P; Inc(P);
-      If IsS(P, '(') Then P := MatchClose(P);
+      If IsSC(P, '(') Then P := MatchClose(P);
       Emit(TrExpr(A, P));
       Exit;
     End;
     If U = 'HALT' Then
     Begin
       Inc(P);
-      If IsS(P, '(') Then Begin A := P; P := MatchClose(P); Emit('P4Halt' + TrExpr(A, P)); End
+      If IsSC(P, '(') Then Begin A := P; P := MatchClose(P); Emit('P4Halt' + TrExpr(A, P)); End
       Else Emit('P4Halt(0)');
       Exit;
     End;
@@ -3580,7 +3880,7 @@ Begin
   If (TK(P) = tkId) And Not User Then
   Begin
     { instructions de Pascal/4 (mots-cles contextuels) }
-    If IsS(P + 1, '(') And Not Toks^[P + 1].Sp And
+    If IsSC(P + 1, '(') And Not Toks^[P + 1].Sp And
        ((U = 'APPEND') Or (U = 'DELETE') Or (U = 'INSERT') Or (U = 'CLOSE') Or (U = 'ASSIGN') Or (U = 'READ')) Then
     Begin
       StAssign; Exit;
@@ -3612,7 +3912,7 @@ Begin
       If IsW(P, 'INTO') Then
       Begin
         A := DesigEnd(P + 1);
-        If IsW(A, 'VALUES') And Not IsS(A + 1, '(') Then Begin Inc(P); StDbRec(1); Exit; End;
+        If IsW(A, 'VALUES') And Not IsSC(A + 1, '(') Then Begin Inc(P); StDbRec(1); Exit; End;
         Dec(P); StSqlExec; Exit;
       End;
       If IsW(P, 'LINES') Or IsW(P, 'INITIAL') Then Begin StInsertTab; Exit; End;
@@ -3631,7 +3931,7 @@ Begin
     If U = 'DESCRIBE' Then Begin StDescribe; Exit; End;
     If U = 'FILTER' Then Begin StFilter; Exit; End;
     If U = 'MOVECORRESPONDING' Then Begin StMoveCorr; Exit; End;
-    If (U = 'MOVE') And Not IsS(P + 1, '(') Then
+    If (U = 'MOVE') And Not IsSC(P + 1, '(') Then
     Begin
       Inc(P);
       If AcceptW('CORRESPONDING') Then Begin Dec(P); StMoveCorr; Exit; End;
@@ -3662,11 +3962,11 @@ Begin
     If U = 'SKIP' Then
     Begin
       Inc(P);
-      If IsS(P, ';') Or IsW(P, 'END') Then Emit('P4Skip(1)') Else Emit('P4Skip(' + ParseExpr('') + ')');
+      If IsSC(P, ';') Or IsW(P, 'END') Then Emit('P4Skip(1)') Else Emit('P4Skip(' + ParseExpr('') + ')');
       Exit;
     End;
     If U = 'ULINE' Then Begin Inc(P); Emit('P4ULine'); Exit; End;
-    If (U = 'NEWLINE') And Not IsS(P + 1, ':=') And Not IsS(P + 1, '(') Then Begin Inc(P); Emit('P4NewLine'); Exit; End;
+    If (U = 'NEWLINE') And Not IsS(P + 1, ':=') And Not IsSC(P + 1, '(') Then Begin Inc(P); Emit('P4NewLine'); Exit; End;
     If U = 'CHECK' Then Begin StCheck; Exit; End;
     If U = 'VALIDATE' Then Begin StValidate; Exit; End;
     If U = 'WAIT' Then Begin StWait; Exit; End;
@@ -3705,7 +4005,7 @@ Begin
   While Not AtEnd Do
   Begin
     If StopHere(Stops) Then Exit;
-    If IsS(P, ';') Then Begin Inc(P); Continue; End;
+    If IsSC(P, ';') Then Begin Inc(P); Continue; End;
     N0 := NOut;
     TrStmt;
     If NOut > N0 Then AppendSemi;
@@ -3794,7 +4094,7 @@ Var U : String;
 Begin
   IsClauseW := False;
   If TK(I) <> tkId Then Exit;
-  If IsS(I + 1, ':') Or IsS(I + 1, ',') Or IsS(I + 1, '=') Then Exit;
+  If IsSC(I + 1, ':') Or IsSC(I + 1, ',') Or IsSC(I + 1, '=') Then Exit;
   U := TU(I);
   IsClauseW := (U = 'REQUIRED') Or (U = 'OBLIGATORY') Or (U = 'RANGE') Or (U = 'MINIMUM') Or (U = 'MAXIMUM') Or
                (U = 'MIN') Or (U = 'MAX') Or (U = 'PATTERN') Or (U = 'VALUES') Or (U = 'DEFAULT') Or
@@ -3803,7 +4103,7 @@ Begin
                (U = 'DESCRIPTION') Or (U = 'CAPTION') Or (U = 'LOWER') Or (U = 'AS') Or (U = 'FOR') Or
                (U = 'WIDTH') Or (U = 'NOT');
   { VALIDATE Type.Champ; est un bloc de validation, pas la clause VALIDATE Fonction }
-  If (U = 'VALIDATE') And IsS(I + 2, '.') Then IsClauseW := False;
+  If (U = 'VALIDATE') And IsSC(I + 2, '.') Then IsClauseW := False;
 End;
 
 { saute les clauses ; renvoie le debut et la fin (lexemes) }
@@ -3831,7 +4131,7 @@ Begin
           If TU(P) = 'VALUES' Then
           Begin
             Inc(P);
-            If IsS(P, '(') Then P := MatchClose(P) Else Err('( attendu apr'#138's VALUES');
+            If IsSC(P, '(') Then P := MatchClose(P) Else Err('( attendu apr'#138's VALUES');
           End
           Else Begin Inc(P); Inc(P); End;   { VALIDATE fonction }
         'P' :
@@ -3848,7 +4148,7 @@ Begin
       End;
       Continue;
     End;
-    If IsS(P, ';') And IsClauseW(P + 1) Then Begin Inc(P); Continue; End;
+    If IsSC(P, ';') And IsClauseW(P + 1) Then Begin Inc(P); Continue; End;
     Break;
   End;
   B := P;
@@ -3877,7 +4177,7 @@ Function HasClause(A, B : LongInt; W : String) : Boolean;
 Var I : LongInt;
 Begin
   HasClause := False;
-  For I := A To B - 1 Do If IsW(I, W) And Not IsS(I - 1, '.') Then Begin HasClause := True; Exit; End;
+  For I := A To B - 1 Do If IsW(I, W) And Not IsSC(I - 1, '.') Then Begin HasClause := True; Exit; End;
 End;
 
 { appels P4RegRule / P4RegCheck des clauses [A, B) du champ courant (F = P4NFields) }
@@ -3920,7 +4220,7 @@ Begin
         If S <> '' Then S := S + ',';
         S := S + V;
         J := ExprEnd(J, '');
-        If IsS(J, ',') Then Inc(J) Else Break;
+        If IsSC(J, ',') Then Inc(J) Else Break;
       End;
       Emit('P4RegRule(' + T + ', P4RF, P4R_VALUES, ' + Quote(S) + ', '''');');
       I := E; Continue;
@@ -3941,7 +4241,7 @@ Begin
     Begin
       S := TT(I + 1); J := I + 2;
       If (FindRec(Up(S)) > 0) Then S := Recs[FindRec(Up(S))].Sql;
-      If IsS(J, '.') Or IsS(J, '(') Then Begin S := S + '.' + TT(J + 1); J := J + 2; If IsS(J, ')') Then Inc(J); End;
+      If IsSC(J, '.') Or IsSC(J, '(') Then Begin S := S + '.' + TT(J + 1); J := J + 2; If IsSC(J, ')') Then Inc(J); End;
       Emit('P4RegRule(' + T + ', P4RF, P4R_REFERENCE, ' + Quote(S) + ', '''');');
       I := J; Continue;
     End;
@@ -4023,7 +4323,7 @@ Begin
   AcceptW('PACKED');
   U := TU(P);
   { ^T }
-  If IsS(P, '^') Then
+  If IsSC(P, '^') Then
   Begin
     Inc(P);
     S := ExpectId;
@@ -4033,7 +4333,7 @@ Begin
     ParseType := T; Exit;
   End;
   { enumeration }
-  If IsS(P, '(') Then
+  If IsSC(P, '(') Then
   Begin
     A := P;
     E := MatchClose(P);
@@ -4056,7 +4356,7 @@ Begin
     Exit;
   End;
   { intervalle }
-  If (TK(P) = tkNum) Or IsS(P, '-') Or (TK(P) = tkStr) Or
+  If (TK(P) = tkNum) Or IsSC(P, '-') Or (TK(P) = tkStr) Or
      ((TK(P) = tkId) And IsS(P + 1, '..')) Then
   Begin
     A := P;
@@ -4080,11 +4380,11 @@ Begin
     Inc(P);
     S := '';
     K := 1;
-    If IsS(P, '[') Then
+    If IsSC(P, '[') Then
     Begin
       E := MatchClose(P);
       S := '[' + TrExpr(P + 1, E - 1) + ']';
-      For I := P + 1 To E - 2 Do If IsS(I, ',') Then Inc(K);
+      For I := P + 1 To E - 2 Do If IsSC(I, ',') Then Inc(K);
       P := E;
     End;
     ExpectW('OF');
@@ -4116,16 +4416,16 @@ Begin
   If (U = 'PROCEDURE') Or (U = 'FUNCTION') Then
   Begin
     A := P;
-    While Not AtEnd And Not IsS(P, ';') Do
+    While Not AtEnd And Not IsSC(P, ';') Do
     Begin
-      If IsS(P, '(') Then P := MatchClose(P) Else Inc(P);
+      If IsSC(P, '(') Then P := MatchClose(P) Else Inc(P);
     End;
     S := '';
     For I := A To P - 1 Do S := Glue(S, TT(I), Toks^[I].Sp);
     ParseType := NewTI(bkOther, ctOther, S);
     Exit;
   End;
-  If (U = 'STRING') And IsS(P + 1, '[') Then
+  If (U = 'STRING') And IsSC(P + 1, '[') Then
   Begin
     P := P + 2;
     A := P;
@@ -4150,7 +4450,7 @@ Begin
     If Accept('[') Or Accept('(') Then
     Begin
       K := 0;
-      While Not AtEnd And Not IsS(P, ']') And Not IsS(P, ')') Do
+      While Not AtEnd And Not IsSC(P, ']') And Not IsSC(P, ')') Do
       Begin
         If TK(P) = tkStr Then TIs^[T].Unit_ := StrVal(TT(P))
         Else If TK(P) = tkNum Then
@@ -4159,7 +4459,7 @@ Begin
           Inc(K);
         End
         Else If TK(P) = tkId Then TIs^[T].Unit_ := Up(TT(P))
-        Else If Not IsS(P, ',') Then Err('DECIMAL[p, s] : "' + TT(P) + '" inattendu');
+        Else If Not IsSC(P, ',') Then Err('DECIMAL[p, s] : "' + TT(P) + '" inattendu');
         Inc(P);
       End;
       If Not Accept(']') Then Expect(')');
@@ -4191,7 +4491,7 @@ Begin
       If AcceptW('WITH') Then Continue;
       If AcceptW('UNIQUE') Then Continue;
       If AcceptW('NONUNIQUE') Then Continue;
-      If IsW(P, 'NON') And IsS(P + 1, '-') Then Begin P := P + 3; Continue; End;
+      If IsW(P, 'NON') And IsSC(P + 1, '-') Then Begin P := P + 3; Continue; End;
       If AcceptW('DEFAULT') Then Begin ExpectW('KEY'); Key := ''; Continue; End;
       If AcceptW('EMPTY') Then Begin ExpectW('KEY'); Continue; End;
       If AcceptW('KEY') Then Begin AcceptW('COMPONENTS'); Key := ParseKeyList(R); Continue; End;
@@ -4379,7 +4679,7 @@ Begin
   Inc(P);
   Emit('Type');
   Inc(Indent);
-  While (TK(P) = tkId) And IsS(P + 1, '=') Do
+  While (TK(P) = tkId) And IsSC(P + 1, '=') Do
   Begin
     Name := TT(P);
     P := P + 2;
@@ -4414,7 +4714,7 @@ Begin
   Inc(P);
   Op := False;
   Inc(Indent);
-  While (TK(P) = tkId) And (IsS(P + 1, '=') Or IsS(P + 1, ':')) Do
+  While (TK(P) = tkId) And (IsSC(P + 1, '=') Or IsSC(P + 1, ':')) Do
   Begin
     Name := TT(P);
     Inc(P);
@@ -4425,7 +4725,7 @@ Begin
       OpenSect('Const', Op);
       Expect('=');
       A := P;
-      If IsS(P, '(') Then P := MatchClose(P) Else P := ExprEnd(P, '');
+      If IsSC(P, '(') Then P := MatchClose(P) Else P := ExprEnd(P, '');
       Sy := AddSym(Name, skVar, T);
       Emit(Name + ' : ' + TIPas(T) + ' = ' + TrExpr(A, P) + ';');
     End
@@ -4454,7 +4754,7 @@ Begin
   Inc(P);
   Op := False;
   Inc(Indent);
-  While (TK(P) = tkId) And (IsS(P + 1, ':') Or IsS(P + 1, ',')) Do
+  While (TK(P) = tkId) And (IsSC(P + 1, ':') Or IsSC(P + 1, ',')) Do
   Begin
     N := 0;
     Repeat
@@ -4521,7 +4821,7 @@ Begin
   Inc(P);
   Op := False;
   Inc(Indent);
-  While IsS(P, '<') Do
+  While IsSC(P, '<') Do
   Begin
     Inc(P);
     Name := ExpectId;
@@ -4620,7 +4920,7 @@ Var S, G, Md, Names : String; NN, I, T, Sy : LongInt; Nm : Array[1..32] Of Strin
 Begin
   S := '';
   Expect('(');
-  While Not AtEnd And Not IsS(P, ')') Do
+  While Not AtEnd And Not IsSC(P, ')') Do
   Begin
     Md := '';
     If AcceptW('VAR') Then Md := 'Var '
@@ -4681,7 +4981,7 @@ Begin
   End;
   Inc(Level);
   Pr := '';
-  If IsS(P, '(') Then Pr := ParseParams;
+  If IsSC(P, '(') Then Pr := ParseParams;
   RT := 0;
   If IsFn And Accept(':') Then
   Begin
@@ -4701,7 +5001,7 @@ Begin
     Else If IsW(P, 'EXTERNAL') Then
     Begin
       D := '';
-      While Not AtEnd And Not IsS(P, ';') Do Begin D := Glue(D, TT(P), True); Inc(P); End;
+      While Not AtEnd And Not IsSC(P, ';') Do Begin D := Glue(D, TT(P), True); Inc(P); End;
       Emit(D + ';'); Accept(';');
       Fwd := True;
     End
@@ -4779,7 +5079,7 @@ Begin
       Mode := 0;
     End
     Else If AcceptW('REMOTE') Then Begin Remote := True; AcceptW('ENABLED'); Accept(';'); End
-    Else If (Mode > 0) And (TK(P) = tkId) And (IsS(P + 1, ':') Or IsS(P + 1, ',')) Then
+    Else If (Mode > 0) And (TK(P) = tkId) And (IsSC(P + 1, ':') Or IsSC(P + 1, ',')) Then
     Begin
       NN := 0;
       Repeat
@@ -4957,7 +5257,7 @@ Begin
     For I := A To B - 1 Do
     Begin
       U := TU(I);
-      If ((U = 'SUM') Or (U = 'COUNT') Or (U = 'AVG') Or (U = 'MIN') Or (U = 'MAX')) And IsS(I + 1, '(') And
+      If ((U = 'SUM') Or (U = 'COUNT') Or (U = 'AVG') Or (U = 'MIN') Or (U = 'MAX')) And IsSC(I + 1, '(') And
          (FindSym(U) = 0) And (NAgg < MaxAgg) Then
       Begin
         Inc(NAgg);
@@ -5097,7 +5397,7 @@ Begin
     { cumul des agregats }
     For I := 1 To NAgg Do
     Begin
-      If (AggKind[I] = 2) And ((AggB[I] = AggA[I] + 3) And (IsS(AggA[I] + 2, '*')) Or (AggB[I] = AggA[I] + 2)) Then S := ''
+      If (AggKind[I] = 2) And ((AggB[I] = AggA[I] + 3) And (IsSC(AggA[I] + 2, '*')) Or (AggB[I] = AggA[I] + 2)) Then S := ''
       Else S := TrExpr(AggA[I] + 2, AggB[I] - 1);
       If (TICat(RowT) = ctRec) Then U := 'With ' + Wa + ' Do ' Else U := '';
       Case AggKind[I] Of
@@ -14374,7 +14674,7 @@ Begin
       End;
     Exit;
   End;
-  If (B >= A + 3) And IsS(B - 2, '.') And (TK(B - 1) = tkId) Then
+  If (B >= A + 3) And IsSC(B - 2, '.') And (TK(B - 1) = tkId) Then
   Begin
     T := DesigTI(A, B - 2);
     If TICat(T) <> ctRec Then Exit;
@@ -14391,7 +14691,7 @@ Function FieldLabel(A, B : LongInt) : String;
 Var T, F : LongInt;
 Begin
   FieldLabel := TT(B - 1);
-  If (B >= A + 3) And IsS(B - 2, '.') Then
+  If (B >= A + 3) And IsSC(B - 2, '.') Then
   Begin
     T := DesigTI(A, B - 2);
     If TICat(T) = ctRec Then
@@ -14439,7 +14739,7 @@ Begin
       T := DesigTI(A, B);
       If (T = 0) Or (TICat(T) <> ctScalar) Then ErrAt(A, 'FIELD : variable simple attendue : ' + TT(A));
       R := '1'; C := '2'; W := '0'; Lb := Quote(FieldLabel(A, B)); RO := 'False';
-      While Not AtEnd And Not IsS(P, ';') And Not IsW(P, 'END') Do
+      While Not AtEnd And Not IsSC(P, ';') And Not IsW(P, 'END') Do
       Begin
         If AcceptW('AT') Then Begin R := ParseExpr('|WIDTH|LABEL|READONLY|'); Expect(','); C := ParseExpr('|WIDTH|LABEL|READONLY|'); End
         Else If AcceptW('WIDTH') Then W := ParseExpr('|AT|LABEL|READONLY|')
@@ -14456,7 +14756,7 @@ Begin
       If TK(P) = tkStr Then Cmd := StrVal(TT(P)) Else Cmd := TT(P);
       Inc(P);
       S := Quote(Cmd); R := '20'; C := '2';
-      While Not AtEnd And Not IsS(P, ';') And Not IsW(P, 'END') Do
+      While Not AtEnd And Not IsSC(P, ';') And Not IsW(P, 'END') Do
       Begin
         If AcceptW('AT') Then Begin R := ParseExpr('|CAPTION|'); Expect(','); C := ParseExpr('|CAPTION|'); End
         Else If AcceptW('CAPTION') Or AcceptW('LABEL') Then S := ParseExpr('|AT|')
@@ -14635,7 +14935,7 @@ Begin
   Inc(NValid);
   Fn := 'P4VF_' + IStr(NValid);
   Inst := ''; Reg := ''; BT := 0; V := '';
-  If (B >= A + 3) And IsS(B - 2, '.') And (TK(B - 1) = tkId) And (TK(A) = tkId) Then
+  If (B >= A + 3) And IsSC(B - 2, '.') And (TK(B - 1) = tkId) And (TK(A) = tkId) Then
   Begin
     Sy := FindSym(TU(A));
     If (B = A + 3) And (Sy > 0) And (Syms^[Sy].K = skType) And (TICat(Syms^[Sy].TI) = ctRec) Then
@@ -14810,7 +15110,7 @@ Begin
     Else If U = 'USES' Then
     Begin
       Inc(P);
-      While Not AtEnd And Not IsS(P, ';') Do
+      While Not AtEnd And Not IsSC(P, ';') Do
       Begin
         If (TK(P) = tkId) And (TU(P) <> 'DOS') And (TU(P) <> 'CRT') And Not OptQuiet Then
           WarnAt(P, 'unit'#130' ignor'#130'e (tout le programme est dans un seul fichier) : ' + TT(P));
@@ -14990,12 +15290,12 @@ Var Mark : LongInt; Done : Boolean;
 Begin
   P := 0;
   Level := 0; Indent := 0;
-  If IsW(P, 'PROGRAM') Or (IsW(P, 'REPORT') And (TK(P + 1) = tkId) And IsS(P + 2, ';') And
+  If IsW(P, 'PROGRAM') Or (IsW(P, 'REPORT') And (TK(P + 1) = tkId) And IsSC(P + 2, ';') And
      Not InList('|DATA|SOURCE|LOOP|HEADER|DETAIL|FOOTER|PAGEFOOTER|SUBTOTAL|PAGEWIDTH|PAGELENGTH|SORT|NEWPAGE|FOR|', TU(P + 3))) Then
   Begin
     Inc(P);
     ProgName := ExpectId;
-    If IsS(P, '(') Then P := MatchClose(P);
+    If IsSC(P, '(') Then P := MatchClose(P);
     Expect(';');
   End;
   Done := False;
@@ -15021,7 +15321,7 @@ Begin
       If Not Accept('.') Then Err('"." attendu '#133' la fin du programme');
       Done := True;
     End
-    Else If IsW(P, 'END') And IsS(P + 1, '.') Then
+    Else If IsW(P, 'END') And IsSC(P + 1, '.') Then
     Begin
       P := P + 2; Done := True;
     End
@@ -15058,6 +15358,8 @@ Begin
   WriteLn('  /Q          silencieux (erreurs seulement)');
   WriteLn('  /V          d'#130'tails (etapes, nombre de lignes)');
   WriteLn('  /PRG        progression d''OS2PC dans la m'#130'moire partag'#130'e (EDI Pascal/4 Developer)');
+  WriteLn('  /BENCH[:d]  banc d''essai : traduit en boucle les exemples de C:\PASCAL4 (ou du dossier d)');
+  WriteLn('  /BENCHC[:d] banc d''essai, puis compilation des programmes traduits par OS2PC');
   WriteLn('  /? ou /H    cette aide');
   WriteLn('Le programme produit accepte : /BATCH /JOB:nom /DDL[:pilote] /RFC:port /USER:nom /LANG:xx');
   WriteLn('/AUTH:fichier /LOCKS:dossier et NOM=valeur pour les PARAMETERS.');
@@ -15147,7 +15449,7 @@ Begin
   GenLn('{$ENDIF}');
   If RtName <> '' Then WriteExternalRt Else WriteRuntime;
   GenLn('{ ==== programme ' + ProgName + ' ==== }');
-  For I := 1 To NOut Do GenLn(OutL^[I]^);
+  For I := 1 To NOut Do GenLnP(OutL^[I]);
   GenClose;
 End;
 
@@ -15212,14 +15514,314 @@ Begin
   tiPtr := NewTI(bkOther, ctPtr, 'Pointer');
 End;
 
+{ etat d'une traduction remis a zero (programme principal et /BENCH) }
+Procedure ResetState;
+Begin
+  NOut := 0; NSym := 0; NRec := 0; NFld := 0; NKnown := 0; NErr := 0; NWarn := 0;
+  NTmp := 0; TmpCount := 0; NWith := 0; NLoop := 0; NPend := 0; NPtrType := 0; NInit := 0; NAgg := 0;
+  AggOn := False; InTx := 0; NTypeId := 0; NVL := 0; NPL := 0; NRegL := 0; NDb := 0; NValid := 0;
+  NPendConst := 0; NLocInit := 0; NBodyPre := 0; NBodyPost := 0; HasMain := False;
+  EvInit := False; EvValidate := False; EvStart := False; EvFinish := False; EvPageHeader := False;
+  EvPageFooter := False; EvLineSel := False; EvCommand := False; EvBeforeOut := False; EvAfterInput := False;
+  ProgTitleE := ''; ProgTitle := '';
+  Level := 0; Indent := 0; CurLine := 0; P := 0; NSk := 0; NSqlRec := 0; SqlBuf := '';
+  IntoKind := 0; IntoA := 0; IntoB := 0; IntoApp := False;
+End;
+
+{ ======================= banc d'essai (/BENCH) ======================= }
+
+{$IFDEF OS2PC}
+{ demande 363 : le banc est compile sans l'optimiseur : il coute le meme
+  temps avec et sans les optimisations qu'il mesure }
+{$OPTIMIZATION OFF}
+{$ENDIF}
+
+{ PASCAL4 /BENCH[:dossier] traduit en boucle les exemples de C:\PASCAL4
+  (ou du dossier donne, sinon du repertoire courant), sans appeler OS2PC,
+  en quatre etapes chronometrees :
+    1. lecture et lexeur (LoadSource) ;
+    2. lecture, analyse et traduction (TrProgram), sans ecriture ;
+    3. traduction complete : lecture, traduction et ecriture du programme
+       Pascal (runtime compris) ;
+    4. ecriture du runtime seul (comme /RTOUT).
+  Chaque etape fait BN_ROUNDS tours des six exemples. Les programmes
+  traduits sont ecrits dans P4BENCH (repertoire courant, sinon D:\, sinon
+  C:\) ; une empreinte (FNV-1a sur 32 bits : nom, longueur et contenu des
+  fichiers) est relevee apres une premiere traduction non chronometree,
+  puis apres les tours de l'etape 3 : elles doivent etre egales, et ne pas
+  changer d'une version de PASCAL4 a l'autre (optimisations a resultat
+  identique). PASCAL4 /BENCHC[:dossier] compile en plus chaque programme
+  traduit par OS2PC (une fois, temps et empreinte des executables).
+  Sortie sur la console et sur COM1. Les fichiers sont effaces a la fin. }
+
+Const
+{$IFDEF OS2PC}
+  BnSep = '\';
+{$ELSE}
+  BnSep = '/';
+{$ENDIF}
+  BN_ROUNDS = 20;
+  BN_PROGS = 6;
+  BN_NAMES : Array[1..BN_PROGS] Of String[8] = (
+    'BONJOUR', 'ARTICLES', 'VENTES', 'BDRESEAU', 'TAXECLI', 'TAXESRV');
+
+Var
+  BenchMode, BenchComp : Boolean;
+  BenchDir, BnSrc, BnOut : String;
+  BnH : LongInt;
+  BnBuf : Array[0..32767] Of Byte;
+
+{$IFDEF OS2PC}
+Function BnTicks : LongInt; External 'DOSCALLS' Name 'GetTickCount';
+{$ELSE}
+Function BnTicks : LongInt;
+Var H, M, S, C : Word;
+Begin
+  GetTime(H, M, S, C);
+  BnTicks := ((LongInt(H) * 60 + M) * 60 + S) * 1000 + LongInt(C) * 10;
+End;
+{$ENDIF}
+
+Procedure SerialOut(S : String);
+{$IFDEF OS2PC}
+Var I, C : LongInt;
+{$ENDIF}
+Begin
+{$IFDEF OS2PC}
+  For I := 1 To Length(S) Do
+  Begin
+    C := Ord(S[I]);
+    asm
+      mov dx,3FDh
+      mov ecx,100000
+    @w:
+      in al,dx
+      test al,20h
+      jnz @ok
+      dec ecx
+      jnz @w
+    @ok:
+      mov dx,3F8h
+      mov eax,C
+      out dx,al
+    end;
+  End;
+{$ENDIF}
+End;
+
+Procedure BOut(S : String);
+Begin
+  WriteLn(S);
+  SerialOut(S + #13#10);
+End;
+
+Function BnHex(V : LongInt) : String;
+Var I, D : LongInt; R : String;
+Begin
+  R := '';
+  For I := 7 DownTo 0 Do
+  Begin
+    D := (V Shr (I * 4)) And 15;
+    If D < 10 Then R := R + Chr(48 + D) Else R := R + Chr(55 + D);
+  End;
+  BnHex := R;
+End;
+
+Procedure BnMixB(V : LongInt);
+Begin
+  BnH := (BnH Xor (V And $FF)) * 16777619;
+End;
+
+{ empreinte d'un fichier produit : nom, longueur, contenu }
+Procedure BnMixFile(Nm : String);
+Var F : File; N, I, Len : LongInt;
+Begin
+  For I := 1 To Length(Nm) Do BnMixB(Ord(UpCase(Nm[I])));
+  BnMixB(0);
+  Assign(F, BnOut + Nm);
+  {$I-} Reset(F, 1); {$I+}
+  If IOResult <> 0 Then Begin BnMixB(255); Exit; End;
+  Len := FileSize(F);
+  BnMixB(Len); BnMixB(Len Shr 8); BnMixB(Len Shr 16);
+  Repeat
+    BlockRead(F, BnBuf, SizeOf(BnBuf), N);
+    For I := 0 To N - 1 Do BnH := (BnH Xor BnBuf[I]) * 16777619;
+  Until N <= 0;
+  Close(F);
+End;
+
+Procedure BnErase(Nm : String);
+Var F : File;
+Begin
+  Assign(F, BnOut + Nm);
+  {$I-} Erase(F); {$I+}
+  If IOResult <> 0 Then ;
+End;
+
+{ liberation de ce que la traduction a pris dans le tas }
+Procedure FreeRun;
+Var I : LongInt;
+Begin
+  { textes des lexemes : dans la reserve, sauf celui de la fin du source }
+  FreeStr(Toks^[NTok].S);
+  NTok := 0;
+  PoolCur := 0; PoolPos := 0;
+  For I := 1 To NOut Do FreeStr(OutL^[I]);
+  NOut := 0;
+  For I := 1 To NTI Do FreeStr(TIs^[I].Pas);
+  NTI := 0;
+  For I := 1 To NTmp Do Begin FreeStr(TmpName[I]); FreeStr(TmpType[I]); End;
+  NTmp := 0;
+  For I := 1 To NInit Do FreeStr(InitL[I]);
+  NInit := 0;
+  For I := 1 To NRegL Do FreeStr(RegL[I]);
+  NRegL := 0;
+  For I := 1 To NLocInit Do FreeStr(LocInit[I]);
+  NLocInit := 0;
+End;
+
+{ une traduction : Etape 1 lecture seule, 2 sans ecriture, 3 complete }
+Function BnOne(K, Etape : LongInt) : LongInt;
+Begin
+  ResetState;
+  InitTypes;
+  SrcName := BnSrc + BN_NAMES[K] + '.P4';
+  ProgName := BaseName(SrcName);
+  If Not LoadSource(SrcName) Then Begin BnOne := 100; FreeRun; Exit; End;
+  If Etape >= 2 Then TrProgram;
+  BnOne := NErr;
+  If (Etape >= 3) And (NErr = 0) Then
+  Begin
+    GenName := BnOut + BN_NAMES[K] + '.PAS';
+    WriteGen;
+  End;
+  FreeRun;
+End;
+
+Procedure BnStep(Titre : String; Etape : LongInt);
+Var T0, R, K, Rc : LongInt;
+Begin
+  Rc := 0;
+  T0 := BnTicks;
+  For R := 1 To BN_ROUNDS Do
+    For K := 1 To BN_PROGS Do Rc := Rc + BnOne(K, Etape);
+  T0 := BnTicks - T0;
+  BOut(Titre + ' (' + IStr(BN_PROGS) + ' exemples x ' + IStr(BN_ROUNDS) + ') : ' + IStr(T0) +
+    ' ms, erreurs ' + IStr(Rc));
+End;
+
+Function BnFilesHash : LongInt;
+Var K : LongInt;
+Begin
+  BnH := LongInt($811C9DC5);
+  For K := 1 To BN_PROGS Do BnMixFile(BN_NAMES[K] + '.PAS');
+  BnFilesHash := BnH;
+End;
+
+Procedure RunBench;
+Var T0, T1, K, R, H1, H2, Rc : LongInt; F : File; Cp, A : String;
+Begin
+  BOut('PASCAL4 /BENCH - Pascal/4 ' + Version + ' pour OS2-Zero');
+  { sources : /BENCH:dossier, sinon C:\PASCAL4, sinon le repertoire courant }
+  BnSrc := BenchDir;
+  If (BnSrc = '') And FileOk('C:\PASCAL4\BONJOUR.P4') Then BnSrc := 'C:\PASCAL4\';
+  If (BnSrc <> '') And (BnSrc[Length(BnSrc)] <> '\') And (BnSrc[Length(BnSrc)] <> '/') Then
+    BnSrc := BnSrc + BnSep;
+  If Not FileOk(BnSrc + 'BONJOUR.P4') Then
+  Begin
+    BOut('PASCAL4 /BENCH : exemples introuvables (' + BnSrc + 'BONJOUR.P4)');
+    Exit;
+  End;
+  { sortie : P4BENCH dans le repertoire courant, sinon D:\, sinon C:\ }
+  K := 0;
+  While K < 3 Do
+  Begin
+    If K = 0 Then BnOut := 'P4BENCH' Else If K = 1 Then BnOut := 'D:\P4BENCH' Else BnOut := 'C:\P4BENCH';
+    {$I-} MkDir(BnOut); {$I+}
+    If IOResult <> 0 Then ;
+    BnOut := BnOut + BnSep;
+    Assign(F, BnOut + 'P4BENCH.TMP');
+    {$I-} Rewrite(F, 1); {$I+}
+    If IOResult = 0 Then Begin Close(F); Erase(F); K := 9; End Else Inc(K);
+  End;
+  If K <> 9 Then Begin BOut('PASCAL4 /BENCH : aucun dossier inscriptible pour P4BENCH'); Exit; End;
+  BOut('sources : ' + BnSrc + ' ; fichiers produits : ' + BnOut);
+  OptQuiet := True;
+  { premiere traduction (non chronometree) : empreinte de reference }
+  Rc := 0;
+  For K := 1 To BN_PROGS Do Rc := Rc + BnOne(K, 3);
+  H1 := BnFilesHash;
+  BOut('Premi'#138're traduction : erreurs ' + IStr(Rc) + ', empreinte ' + BnHex(H1));
+  T0 := BnTicks;
+  BnStep('Lecture et lexeur', 1);
+  BnStep('Lecture et traduction (sans '#130'criture)', 2);
+  BnStep('Traduction compl'#138'te avec '#130'criture', 3);
+  H2 := BnFilesHash;
+  If H2 = H1 Then BOut('Empreinte apr'#138's les tours : ' + BnHex(H2) + ' (identique)')
+  Else BOut('Empreinte apr'#138's les tours : ' + BnHex(H2) + ' (DIFF'#130'RENTE !)');
+  { runtime seul }
+  T1 := BnTicks;
+  For R := 1 To BN_ROUNDS Do
+  Begin
+    GenName := BnOut + 'P4RT.PAS';
+    If GenOpen Then Begin WriteRuntime; GenClose; End;
+  End;
+  T1 := BnTicks - T1;
+  BnH := LongInt($811C9DC5);
+  BnMixFile('P4RT.PAS');
+  BOut('Runtime seul (x' + IStr(BN_ROUNDS) + ') : ' + IStr(T1) + ' ms, empreinte ' + BnHex(BnH));
+  BnErase('P4RT.PAS');
+  BOut('PASCAL4 /BENCH : total ' + IStr(BnTicks - T0) + ' ms');
+  If BenchComp Then
+  Begin
+    Cp := CompPath;
+    If Cp = '' Then
+    Begin
+      Cp := DirOf(ParamStr(0)) + 'OS2PC.EXE';
+      If Not FileOk(Cp) Then Cp := 'C:\OS2PC.EXE';
+    End;
+    If Not FileOk(Cp) Then BOut('PASCAL4 /BENCHC : OS2PC introuvable (' + Cp + ')')
+    Else
+    Begin
+      BnH := LongInt($811C9DC5);
+      Rc := 0;
+      T0 := BnTicks;
+      For K := 1 To BN_PROGS Do
+      Begin
+        A := '-Q -COS2 ' + BnOut + BN_NAMES[K] + '.PAS ' + BnOut + BN_NAMES[K] + '.EXE';
+        T1 := BnTicks;
+        R := RunCompiler(Cp, A);
+        T1 := BnTicks - T1;
+        If R <> 0 Then Inc(Rc);
+        BOut('OS2PC ' + BN_NAMES[K] + ' : ' + IStr(T1) + ' ms, code ' + IStr(R));
+        BnMixFile(BN_NAMES[K] + '.EXE');
+        BnErase(BN_NAMES[K] + '.EXE');
+      End;
+      T0 := BnTicks - T0;
+      BOut('OS2PC (' + IStr(BN_PROGS) + ' programmes traduits) : ' + IStr(T0) + ' ms, '#130'checs ' + IStr(Rc) +
+        ', empreinte des ex'#130'cutables ' + BnHex(BnH));
+    End;
+  End;
+  For K := 1 To BN_PROGS Do BnErase(BN_NAMES[K] + '.PAS');
+  {$I-} RmDir(Copy(BnOut, 1, Length(BnOut) - 1)); {$I+}
+  If IOResult <> 0 Then ;
+End;
+
+
+{$IFDEF OS2PC}
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
+
 Var
   MI, MRc : LongInt;
   MA, MU, MArgs, RtOut : String;
 
 Begin
+  InitLex;
   OptPasOnly := False; OptKeep := False; OptQuiet := False; OptVerbose := False; OptSyntax := False;
   OptLX := False; OptUnkWarn := False; OptFpc := False; OptPrg := False;
   OptDefs := ''; SrcName := ''; OutName := ''; CompPath := ''; RtName := ''; RtOut := '';
+  BenchMode := False; BenchComp := False; BenchDir := '';
   For MI := 1 To ParamCount Do
   Begin
     MA := ParamStr(MI);
@@ -15235,6 +15837,15 @@ Begin
       Else If MU = 'LX' Then OptLX := True
       Else If MU = 'PRG' Then OptPrg := True
       Else If MU = 'U' Then OptUnkWarn := True
+      Else If (MU = 'BENCH') Or (MU = 'BENCHC') Then
+      Begin
+        BenchMode := True; BenchComp := MU = 'BENCHC';
+      End
+      Else If (Copy(MU, 1, 6) = 'BENCH:') Or (Copy(MU, 1, 7) = 'BENCHC:') Then
+      Begin
+        BenchMode := True; BenchComp := Copy(MU, 1, 7) = 'BENCHC:';
+        If BenchComp Then BenchDir := Copy(MA, 9, 255) Else BenchDir := Copy(MA, 8, 255);
+      End
       Else If Copy(MU, 1, 2) = 'C:' Then CompPath := Copy(MA, 4, 255)
       Else If Copy(MU, 1, 2) = 'D:' Then OptDefs := OptDefs + ' -D' + Copy(MA, 4, 255)
       Else If Copy(MU, 1, 6) = 'RTOUT:' Then RtOut := Copy(MA, 8, 255)
@@ -15262,17 +15873,17 @@ Begin
     If Not OptQuiet Then WriteLn('Runtime Pascal/4 '#130'crit dans ', GenName);
     Halt(0);
   End;
+  If BenchMode Then
+  Begin
+    New(Toks); New(OutL); New(TIs); New(Syms); New(Flds); New(Known);
+    RunBench;
+    Halt(0);
+  End;
   If SrcName = '' Then Begin Usage; Halt(2); End;
   If Not OptQuiet Then WriteLn('Pascal/4 ', Version, ' pour OS2-Zero');
   If Not FileOk(SrcName) And FileOk(SrcName + '.P4') Then SrcName := SrcName + '.P4';
   New(Toks); New(OutL); New(TIs); New(Syms); New(Flds); New(Known);
-  NOut := 0; NSym := 0; NRec := 0; NFld := 0; NKnown := 0; NErr := 0; NWarn := 0;
-  NTmp := 0; TmpCount := 0; NWith := 0; NLoop := 0; NPend := 0; NPtrType := 0; NInit := 0; NAgg := 0;
-  AggOn := False; InTx := 0; NTypeId := 0; NVL := 0; NPL := 0; NRegL := 0; NDb := 0; NValid := 0;
-  NPendConst := 0; NLocInit := 0; NBodyPre := 0; NBodyPost := 0; HasMain := False;
-  EvInit := False; EvValidate := False; EvStart := False; EvFinish := False; EvPageHeader := False;
-  EvPageFooter := False; EvLineSel := False; EvCommand := False; EvBeforeOut := False; EvAfterInput := False;
-  ProgTitleE := ''; ProgTitle := '';
+  ResetState;
   InitTypes;
   If Not LoadSource(SrcName) Then
   Begin

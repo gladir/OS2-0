@@ -888,7 +888,10 @@ End;
 
 Function Call4(F, A1, A2, A3, A4 : LongInt) : LongInt;
 Begin
-  If (F >= $00400000) And (F < $00800000) And (KLxTib(18, 0, 0, 0) = 0) Then Call4 := CallPas4(F, A1, A2, A3, A4)
+  { programme OS2PC : dans la fenetre (sauf LX), ou dans l'image d'un
+    programme de plus de 4 Mo chargee a son adresse physique (KrnTaskCtl 134) }
+  If ((F >= $00400000) And (F < $00800000) And (KLxTib(18, 0, 0, 0) = 0)) Or
+     ((F >= $01000000) And (KLxTib(134, F, 0, 0) = 1)) Then Call4 := CallPas4(F, A1, A2, A3, A4)
   Else Call4 := CallSys4(F, A1, A2, A3, A4);
 End;
 

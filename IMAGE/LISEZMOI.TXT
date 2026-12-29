@@ -11854,3 +11854,245 @@ Ctrl+F5) sur un projet du SDK Web lance le programme dans le
 repertoire du projet et ouvre le Navigateur Web sur son adresse
 (launchBrowser de launchSettings.json). Exemple : CRM-DarkSlateBlue
 ecoute sur http://localhost:5269.
+
+CMD : alias PYTHON (demande 364)
+--------------------------------
+CMD.EXE definit un sixieme alias au demarrage : PYTHON=PYTHON3.
+python ouvre l'invite de Python 3, python fichier.py parametres
+execute un programme ; CD PYTHON va toujours dans C:\PYTHON (seul le
+premier mot d'une commande est remplace par un alias). L'alias se
+redefinit ou se supprime (UNALIAS PYTHON) ; ALIAS /? le cite.
+
+Python 3 : lettres accentuees a la console (suite de la demande 364)
+--------------------------------------------------------------------
+PYTHON3 convertit le texte ecrit a la console de l'UTF-8 vers la page
+de code 850 (avant : "Repertoire" accentue s'affichait mal), et une
+ligne tapee au clavier de la page 850 vers l'UTF-8. Un fichier ou un
+tube (python prog.py > F.TXT) recoit toujours l'UTF-8 tel quel.
+L'exemple C:\PYTHON\BONJOUR.PY affiche "sur OS2-Zero" au lieu de
+"sur win32" (sys.platform vaut win32 pour la bibliotheque standard).
+
+PASCAL4 : optimisations des registres d'OS2PC (demande 363)
+-----------------------------------------------------------
+La directive OPTIMIZATION REGVAR,PEEPHOLE d'OS2PC est active dans
+tout PASCAL4.PAS et dix petites routines sont Register. Les lignes de
+l'environnement d'execution sont passees par l'adresse de leur
+litteral, les lexemes sont pris dans une reserve et gardent leur texte
+en majuscules, les mots predefinis sont dans une table de hachage.
+Le programme Pascal produit est le meme, octet pour octet.
+
+Nouvelle option : PASCAL4 /BENCH[:dossier] traduit 20 fois les
+exemples de C:\PASCAL4 et donne le temps de chaque etape et
+l'empreinte des programmes produits (console et COM1) ; /BENCHC
+compile en plus les programmes traduits par OS2PC.
+
+Mesures dans QEMU (traduction complete, 6 exemples x 20) : 2,84 s
+avant, 2,65 s avec la directive seule, 1,41 s apres. PASCAL4.EXE
+passe de 789 504 a 670 720 octets (directive seule : 756 736).
+
+ACALC : calculatrice arithmetique (demande 365)
+-----------------------------------------------
+Nouvelle commande portee du depot corail : ACALC calcule une expression
+avec des nombres entiers ou reels (12, 3.75, .5, 1.5E-3, 0x1F, 0b101,
+0o17, 0FFH, 101B, 17O). Operateurs + - * / % (reste reel), & : ^ (ET,
+OU, OU exclusif sur la partie entiere), les decalages (accolades), le
+signe - et ** (puissance) ; constantes PI, E, ANS ; fonctions ABS,
+SQRT, SIN, COS, TAN, ATAN2, EXP, LN, LOG, POW, ROOT, ROUND, MIN, MAX,
+AVG, FACT, HYPOT et d'autres (ACALC /?). /T:B, /T:O, /T:X et /T:A
+donnent le resultat en binaire, octal, hexadecimal ou les quatre,
+partie fractionnaire comprise (ACALC /T:X 255.75 donne FF.CH). Sans
+expression, ACALC lit une expression par ligne (ACALC < CALCULS.TXT).
+Une expression qui contient & s'ecrit entre guillemets dans CMD.EXE.
+Exemples : ACALC 2.5*4+1, ACALC SQRT(2), ACALC ROUND(PI;4).
+
+Zero C# : serveur Kestrel, phase 2 (vues Razor)
+-----------------------------------------------
+
+Zero C# compile maintenant les vues Razor (.cshtml) d'un programme
+ASP.NET Core : View(), PartialView() et les Razor Pages (@page)
+rendent le vrai HTML. Chaque vue devient une classe C# compilee avec
+le programme (comme le Razor SDK) ; une erreur dans une vue designe
+le fichier .cshtml, sa ligne et sa colonne. Pris en charge : syntaxe
+Razor (@expr, @if, @foreach, @switch, @section, @functions...),
+mises en page (_ViewStart, Layout, RenderBody, RenderSection), vues
+partielles, _ViewImports hierarchiques, tag helpers (a, form, input,
+label, select, textarea, validation, environment, partial), HTML
+helpers (DisplayFor, EditorFor, TextBoxFor, ValidationMessageFor...),
+ViewData, ViewBag, TempData (temoin), @model type, ModelState, jeton
+antifalsification, Razor Pages (PageModel, OnGet/OnPost, handlers,
+[BindProperty], [TempData], Page(), RedirectToPage, dossier Pages et
+zones Areas). CRM-DarkSlateBlue se compile dans OS2-Zero
+(CSC @crm.rsp : 7 s environ) et fonctionne dans le Navigateur Web :
+listes, creation, validation, details, modification, suppression,
+pages Identity. /razor- ignore les vues ; /pagecs ecrit le C# produit.
+Limites : pas de Blazor ni de View Components, lambdas de
+Html.XxxFor limitees a un chemin de proprietes, secret
+d'antifalsification non cryptographique et temoin TempData non
+chiffre. Phase 3 : le Serveur Web en mandataire inverse ; phase 4 :
+HTTPS, persistance (app.db) et authentification reelle.
+
+Viveo : optimisations des registres d'OS2PC (demande 362)
+---------------------------------------------------------
+VIVEO.PAS est compile avec l'optimiseur d'OS2PC ($OPTIMIZATION
+REGVAR,PEEPHOLE), sauf les essais et le banc d'essai, et Register sur
+65 petites routines appelees sans arret. Algorithmes refaits sans
+changer le resultat : champ de distance des personnages en fiches et
+sans appels, racine carree sans boucle, voisines permises de chaque
+case gardees en octets pour les chemins (A* et Dijkstra), tas sans
+echanges, copies et remplissages par mots de 4 octets. Dans QEMU (mode
+deterministe, VIVEO /BENCH) : rendu des personnages 141,6 -> 58,8 s,
+une journee de simulation 16,5 -> 3,5 s, 600 tops de partie
+27,0 -> 11,4 s, dessin 2,2 -> 1,4 s, total 187,3 -> 75,0 s (-60 %).
+Memes empreintes avant et apres ; /TEST, /TEST2B et /TEST3 donnent les
+memes lignes, sauf les temps. VIVEO.EXE 1679360 -> 1445376 octets.
+Nouveau mode de mesure (sans fenetre, resultats sur COM1, graine 1
+sauf /SEED:n) :
+  VIVEO /BENCH         personnages, journee, partie, dessin (2 tours)
+
+
+OBERONC : optimisations des registres d'OS2PC (demande 367)
+-----------------------------------------------------------
+La directive OPTIMIZATION REGVAR,PEEPHOLE d'OS2PC est active dans
+tout OBERONC.PAS et 79 petites routines sont Register (tampons, noms,
+lexeur, table des objets, sortes de types, jetons, emission du code).
+Le lexeur lit le texte par un pointeur local, FindIn lit un index de
+hachage (portee, nom), Grow ne remet a zero que la partie nouvelle,
+StrToDbl divise en base 65536 et la recherche d'un module importe
+n'essaie plus deux fois le meme nom de fichier. Les executables
+produits et les messages sont les memes, octet pour octet.
+
+Mesures dans QEMU (50 exemples de C:\OBERON par cible) : 23,05 s
+avant, 21,50 s avec la directive seule, 15,42 s apres en cible OS/2
+(Windows et DOS de meme). OBERONC.EXE passe de 721 408 a 667 136
+octets (directive seule : 670 208).
+
+NPM : optimisations des registres d'OS2PC (demande 366)
+-------------------------------------------------------
+
+NPM.EXE (Zero Node.js) est compile avec les registres d'OS2PC
+(directive OPTIMIZATION REGVAR,PEEPHOLE et Register sur 14 petites
+routines). SHA-512 (champ integrity) se calcule sur des moities de
+32 bits, la compression deflate de npm pack et l'affichage sur la
+console sont plus rapides. Nouveau : npm /BENCH[:dossier], banc
+d'essai sans reseau (temps et empreintes des calculs internes et de
+npm pack, install, ls, ci ; console et COM1), et
+npm /BENCH[:dossier] commande..., chronometre d'une commande npm.
+Dans QEMU, le banc passe de 41,3 a 13,7 secondes et npm ci d'un
+projet express (71 paquets) de 12,6 a 8,5 secondes, avec les memes
+resultats. Corrige : tailles fausses dans les notices de npm pack et
+resultats de npm install qui changeaient d'une fois a l'autre.
+
+Outlink : optimisations d'OS2PC et banc d'essai (demande 368)
+-------------------------------------------------------------
+
+Outlink est compile avec les registres et la lucarne d'OS2PC
+(directive REGVAR,PEEPHOLE, Register sur 13 petites routines). Le
+dessin remplit les rangees par mots de 4 octets, ecrit le texte
+directement dans l'image et trie les messages par fusion sur des cles
+preparees. OUTLINK /BENCH mesure 100 courriels fictifs (reception,
+dessin, navigation, tris, redaction, reponses, calendrier, agenda,
+boites de dialogue) et ecrit les temps et les empreintes sur COM1.
+Dans QEMU : 69,9 s avant, 4,3 s apres, memes resultats.
+Corrige : le calendrier ne marque plus d'etoile les jours sans
+rendez-vous, et un message sans piece jointe n'a plus le trombone.
+
+OS2PC : trois defauts corriges (Const AnsiString, alias de Real, Pos)
+---------------------------------------------------------------------
+Trois defauts du compilateur, trouves pendant les optimisations de NPM
+(demande 366) et d'OUTLINK (demande 368), sont corriges. @S[i] ou
+Move(S[1], ...) sur un parametre Const AnsiString faisait une copie
+qui rendait la reference de l'appelant (chaine liberee trop tot) ; S[i]
+lit maintenant l'adresse des caracteres sans copie. TM(X), ou TM est un
+alias de Real (Type TM = Real), convertit la valeur comme Real(X) au
+lieu de la laisser hors du coprocesseur. Le motif de Pos('motif', F())
+reste valable meme si F utilise plus de 256 chaines temporaires. Sur
+382 programmes recompiles, seules ces corrections changent le code ;
+11 programmes (dont NODE, PYTHON3, RUSTC, PIP et ZPSHELL) avaient le
+premier defaut sans qu'on l'ait remarque.
+
+Zero Node.js : optimisations des registres d'OS2PC (demande 369)
+----------------------------------------------------------------
+NODE.PAS est compile avec la directive OPTIMIZATION REGVAR,PEEPHOLE
+d'OS2PC (Free Pascal ne la voit pas) et 40 petites routines sont
+Register (valeurs, memoire, chaines, proprietes, expressions
+regulieres). La boucle de la machine virtuelle ne contient plus de
+Try, que l'optimiseur refusait ; ses branches sont rangees par
+frequence (un Case d'OS2PC est une suite de comparaisons) et les
+operations des entiers lisent la pile par pointeur. Le texte
+JavaScript des modules de Node est forme dans un tampon et non par
+S := S + ... (300 Mo recopies avant), et les grands nombres lisent les
+moities d'un entier de 64 bits au lieu de Shr 32.
+
+Mesures dans QEMU (-icount shift=1, temps de l'invite, deux tours) :
+banc de sept essais 17,6 s avant, 16,8 s avec la directive seule,
+9,8 s apres ; chargement des 67 modules internes 2,67 -> 1,46 s ;
+lancement (node -e 0) inchange, environ 0,2 s. Sorties identiques
+(exemples de C:\NODEJS, gwbasic.js, essais du langage, des modules et
+des nombres). NODE.EXE passe de 2 842 624 a 2 672 128 octets avant
+compression (directive seule : 2 690 560).
+
+Ruby Developer : explorateur et Telecharger un projet (demande 370)
+-------------------------------------------------------------------
+
+Le menu Fichier de Ruby Developer (RUBYDEV.EXE) recoit Ouvrir un
+dossier... et Fermer le dossier (explorateur) : l'arbre du dossier est
+dans la fenetre Explorateur, a gauche (dossiers d'abord, sans .git) ;
+double-clic ou Entree ouvre un fichier ou deplie un dossier, et le
+dossier devient le repertoire de travail. Fichier, Dossiers recents
+garde les 4 derniers dossiers. RUBYDEV dossier ouvre le dossier dans
+l'explorateur.
+
+Fichier, Telecharger un projet... (entre deux barres, avant
+Enregistrer) ouvre la boite Telecharger des projets : boutons
+Telecharger, Ajouter..., Modifier..., Supprimer, Fermer et Aide. Le
+projet predefini corail-Red (https://github.com/gladir/corail-Red,
+utilitaires en Ruby dont gwbasic.rb) va dans C:\SOURCE\corail-Red.
+Telecharger lance GIT.EXE clone (ou pull si le depot est deja la) sans
+bloquer le bureau ; la sortie de git va dans la fenetre Messages, puis
+le dossier s'ouvre dans l'explorateur. La liste est gardee dans
+RUBYDEV.INI. Derriere un mandataire : SET HTTPS_PROXY=http://hote:port
+dans CONFIG.SYS.
+
+Zero C# : serveur Kestrel, phase 3 (Serveur Web en mandataire)
+--------------------------------------------------------------
+
+Le Serveur Web d'OS2-Zero (WEBSRV) se place devant une application
+Kestrel, comme IIS avec le module ASP.NET Core ou nginx avec
+proxy_pass. Une ligne du site dans C:\WWW\WEBSRV.CFG :
+Mandataire=/crm,http://127.0.0.1:5001[,Oui|Non[,delai]] relaie un
+chemin (/ : tout le site) vers le serveur d'application ; Oui retire
+le prefixe et l'envoie en X-Forwarded-Prefix. Le serveur ajoute
+X-Forwarded-For, X-Forwarded-Proto et X-Forwarded-Host, relaie les
+methodes, les corps (Content-Length ou chunked), la reponse par blocs,
+les cookies et les codes d'erreur, et ramene les redirections
+(Location) a l'adresse publique. Si l'application ne repond pas :
+page 502 (connexion refusee) ou 504 (delai). Le TLS du client se
+termine dans WEBSRV : https devant un Kestrel en http.
+MandataireApp=/crm,programme,dossier[,arguments] : WEBSRV lance
+l'application lui-meme (ASPNETCORE_PORT, ASPNETCORE_APPL_PATH,
+ASPNETCORE_TOKEN), la relance si elle s'arrete et l'arrete avec lui ;
+sa sortie va dans LOGS\APPport.LOG. Console : icone Mandataire
+inverse du site ; WEBSRV /STATUS montre les applications.
+Cote Zero C# : app.UseForwardedHeaders() (ForwardedHeadersOptions,
+KnownProxies, KnownNetworks), app.UsePathBase(), System.Net.IPAddress
+et le mode IIS d'une application lancee par WEBSRV : Request.Scheme,
+Host, PathBase, Connection.RemoteIpAddress, les liens (~/, tag
+helpers, Url.Action) et les redirections sont justes sous un prefixe
+(/crm/...). Request.Headers ignore maintenant la casse des noms et
+rend une valeur vide pour un en-tete absent. Phase 4 : HTTPS dans
+Kestrel, persistance (app.db) et authentification reelle.
+
+Programmes PM de plus de 4 Mo (corrige)
+---------------------------------------
+
+Un programme dont l'image depasse la fenetre de 4 Mo d'un processus
+(00400000h-007FFFFFh) est charge a son adresse physique, au-dela de
+01000000h. PMWIN n'y reconnaissait pas les procedures de fenetre d'un
+programme compile par OS2PC et les appelait comme celles d'une DLL :
+la console du Serveur Web (WEBSRV, plus de 6 Mo une fois charge)
+s'ouvrait sans se dessiner. Le noyau dit maintenant a qui appartient
+une telle adresse (KrnTaskCtl 134) ; PMWIN, PMMERGE, PMSHAPI et PMSPL
+appellent alors la procedure avec la convention Pascal. Les DLL et les
+programmes LX gardent la convention _System. La console du Serveur Web
+se dessine ; le Convertisseur de format video, la Visionneuse video et
+AutraCAD n'ont plus besoin de leur propre contournement.
