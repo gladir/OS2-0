@@ -12403,3 +12403,20 @@ MS-DOS : spawn*, exec* et system par INT 21h 4Bh, dup et dup2 par
 
 Un programme qui ne se sert pas de ces fonctions donne le meme
 executable qu'avant.
+
+RUSTC compile gwbasic.rs de corail-Brown (demande 379)
+------------------------------------------------------
+
+RUSTC compile maintenant gwbasic.rs, l'interprete GW-BASIC en Rust du
+depot corail-Brown (5921 lignes), sans rien changer au programme :
+RUSTC GWBASIC.RS donne GWBASIC.EXE (LX, environ 1,5 Mo) en un peu plus
+de 3 minutes sous QEMU. Il demarre dans une Fenetre OS/2 avec la ligne
+des touches de fonction, execute les programmes BASIC (PRINT, FOR,
+GOSUB, INPUT, fichiers, SHELL...) et revient a CMD.EXE par SYSTEM.
+Ajouts a la bibliotheque std : io::IsTerminal, process::Command,
+env::vars, f64::to_le_bytes, Instant::saturating_duration_since...
+La cible OS/2 est de la famille "windows" pour cfg ; les appels
+KERNEL32 du programme passent par des equivalents ecrits en Rust qui
+appellent DOSCALLS. Corriges : cfg!(...) rendait toujours false, et
+un motif constante (const, u8::MAX...) correspondait a toute valeur.
+Il faut une machine de 192 Mo au moins pour compiler gwbasic.rs.
