@@ -11965,3 +11965,19 @@ Mesures dans QEMU (50 exemples de C:\OBERON par cible) : 23,05 s
 avant, 21,50 s avec la directive seule, 15,42 s apres en cible OS/2
 (Windows et DOS de meme). OBERONC.EXE passe de 721 408 a 667 136
 octets (directive seule : 670 208).
+
+NPM : optimisations des registres d'OS2PC (demande 366)
+-------------------------------------------------------
+
+NPM.EXE (Zero Node.js) est compile avec les registres d'OS2PC
+(directive OPTIMIZATION REGVAR,PEEPHOLE et Register sur 14 petites
+routines). SHA-512 (champ integrity) se calcule sur des moities de
+32 bits, la compression deflate de npm pack et l'affichage sur la
+console sont plus rapides. Nouveau : npm /BENCH[:dossier], banc
+d'essai sans reseau (temps et empreintes des calculs internes et de
+npm pack, install, ls, ci ; console et COM1), et
+npm /BENCH[:dossier] commande..., chronometre d'une commande npm.
+Dans QEMU, le banc passe de 41,3 a 13,7 secondes et npm ci d'un
+projet express (71 paquets) de 12,6 a 8,5 secondes, avec les memes
+resultats. Corrige : tailles fausses dans les notices de npm pack et
+resultats de npm install qui changeaient d'une fois a l'autre.
