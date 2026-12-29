@@ -744,7 +744,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>RUSTC.PAS</b></td>
-			<td>RUSTC (commande RUSTC, dossier Developer Kit) : compilateur Rust (édition 2021) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les essais Rust du dépôt DEV-COOLS : vérificateur d'emprunts, traits et génériques, bibliothèque std de base intégrée ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/RUST (C:\RUST).</td>
+			<td>RUSTC (commande RUSTC, dossier Developer Kit) : compilateur Rust (édition 2021) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les essais Rust du dépôt DEV-COOLS : vérificateur d'emprunts, traits et génériques, bibliothèque std de base intégrée ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/RUST (C:\RUST). Compile gwbasic.rs, l'interprète GW-BASIC de corail-Brown (demande 379).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/RUSTDEV.PAS</b></td>
