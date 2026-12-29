@@ -700,7 +700,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>ADAC.PAS</b></td>
-			<td>ADAC (commande ADAC, dossier Developer Kit) : compilateur Ada écrit en un seul fichier Pascal, compilé par OS2PC ; il produit lui-même des exécutables LX 32 bits pour OS/2 (par défaut), PE 32 bits pour Windows et MZ 8086 pour MS-DOS ; bibliothèque Ada de base intégrée ; appelé par Ada Developer (APPS/ADADEV.PAS) ; exemples dans IMAGE/ADA (C:\ADA).</td>
+			<td>ADAC (commande ADAC, dossier Developer Kit) : compilateur Ada écrit en un seul fichier Pascal, compilé par OS2PC ; il produit lui-même des exécutables LX 32 bits pour OS/2 (par défaut), PE 32 bits pour Windows et MZ 8086 pour MS-DOS ; bibliothèque Ada de base intégrée ; appelé par Ada Developer (APPS/ADADEV.PAS) ; exemples dans IMAGE/ADA (C:\ADA). Demande 386 : compile gwbasic.adb de corail-RoyalBlue sans modification (ASCII, Interfaces.C.Strings, Ada.Directories, (Indefinite_)Ordered_Maps, fonctions C de l'unité Z_Libc reliées aux pragma Import (C, ...)).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/ADADEV.PAS</b></td>
