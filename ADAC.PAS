@@ -85,7 +85,7 @@
   discriminant a la lecture d'un composant de variante, finalisation
   automatique (Ada.Finalization est fourni sans appels automatiques),
   System.Machine_Code, flux (Streams), Sequential_IO / Direct_IO, Wide_*,
-  Ada.Containers autres que Vectors.
+  Ada.Containers autres que Vectors et (Indefinite_)Ordered_Maps.
 
   Extensions de compatibilite avec ADA86 et ADACW32 (DEV-COOLS) :
   Put (Integer), Put (Integer, Width), Put (Boolean), Put_Line (Integer)
@@ -157,6 +157,39 @@
   qu'une fois la chaine de hachage (LkBuf, LookupNameSlow au-dela de
   LK_MAX entites d'un meme nom). Les executables produits sont identiques
   octet pour octet (WIKI, page Construction).
+
+  Demande 386 : ADAC compile gwbasic.adb (clone de GW-BASIC de 7 846
+  lignes du depot corail-RoyalBlue, ecrit pour GNAT sous Unix) sans qu'on
+  y touche, pour OS/2 (LX), Windows (PE) et la cible d'essai Linux ; pas
+  pour MS-DOS (un tableau de 224 000 octets, la limite d'un objet y est
+  de 64 Ko). Bibliotheque : paquetage ASCII (Ada 83, cite sans with),
+  Interfaces.C.Strings, Ada.Directories (recherche de fichiers par
+  DosFindFirst, FindFirstFileA, getdents ou INT 21h),
+  Ada.Containers.Indefinite_Ordered_Maps et Ordered_Maps (tableau trie,
+  recherche dichotomique), Reference / Constant_Reference dans Vectors,
+  Index (Unbounded_String, ..., From) ; unite Z_Libc : les fonctions C
+  importees par pragma Import (C, X, "nom") sans DLL (isatty, read,
+  write, poll, system, sig*, fopen, fdopen, fread, fwrite, fseek, ftell,
+  fgetc, fflush, fclose, remove, rename, statvfs, usleep, exit, la
+  variable environ...) sont reliees a leur version Ada (C_nom) si le
+  profil d'appel est le meme ; un terminal Unix est emule hors de Linux
+  (stty -icanon / -echo, touches etendues en sequences VT, poll sur le
+  clavier par KbdPeek ou PeekConsoleInputA, Ctrl+C en SIGINT, UTF-8 <->
+  page 850 et LF -> CR LF sur la console) ; un programme OS/2 qui s'en
+  sert importe aussi KBDCALLS.DLL (par nom). Compilateur : boucle for C in Conteneur.Iterate (First,
+  Has_Element, Next ; Last, Previous avec reverse), renommage d'un
+  attribut fonction (renames Long_Float'Floor), X in T'Range, valeur par
+  defaut d'un composant resolue dans la region du type, affectation par
+  un acces constant (Pix (I) := ...), Float (X) arrondi en simple
+  precision, agregat (others => statique) range sur place dans un grand
+  tableau, chaines litterales d'une source UTF-8 sans BOM gardees en
+  octets (comme GNAT). Les nouvelles unites forment une seconde partie de
+  la bibliotheque (ZLIB_EXT), analysee seulement quand un programme les
+  cite : un programme qui ne s'en sert pas prend la meme memoire qu'avant
+  (6,6 Mo de tas pour BONJOUR ; ADAC tient toujours dans OS2-Zero avec
+  32 Mo). Memoire epuisee : message "memoire insuffisante" au lieu
+  d'erreurs inventees dans ADALIB (GetMem rendait Nil sans controle).
+  gwbasic.adb demande environ 21 Mo de tas (OS2-Zero avec 48 Mo).
 }
 
 Program ADAC;
@@ -212,6 +245,11 @@ Type
 Var
   OutOfMem : Boolean;
 
+{ demande 386 : memoire epuisee (GetMem rend Nil sous OS2-Zero) : message
+  et arret, au lieu d'ecrire a l'adresse 0 et de continuer sur des donnees
+  fausses (erreurs de syntaxe inventees dans ADALIB) }
+Procedure NoMem; Forward;
+
 { agrandit un tableau alloue par GetMem (Cap elements de Sz octets) }
 Procedure Grow(Var P : Pointer; Var Cap : LongInt; Need, Sz : LongInt);
 Var Q : Pointer; NC : LongInt;
@@ -221,6 +259,7 @@ Begin
   If NC < 64 Then NC := 64;
   While NC < Need Do NC := NC * 2;
   GetMem(Q, NC * Sz);
+  If Q = Nil Then NoMem;
   If (P <> Nil) And (Cap > 0) Then
   Begin
     { demande 335 : l'ancien contenu est recopie, seule la suite est mise a zero }
@@ -767,6 +806,13 @@ End;
 Procedure Fatal(Const Msg : String);
 Begin
   OutLine('ADAC: erreur: erreur interne : ' + Msg);
+  Halt(EXIT_INTERNAL);
+End;
+
+Procedure NoMem;
+Begin
+  OutOfMem := True;
+  OutLine('ADAC: erreur: m' + #130 + 'moire insuffisante');
   Halt(EXIT_INTERNAL);
 End;
 
@@ -1344,7 +1390,8 @@ End;
 
 { ---------------- fichier ---------------- }
 
-{ source UTF-8 (BOM ou suites valides) -> Latin-1 }
+{ source UTF-8 (BOM ou suites valides) -> Latin-1 (sauf les chaines
+  litterales d'une source sans BOM, gardees en octets : demande 386) }
 Procedure BufDrop3(Var B : TBuf);
 Begin
   Move(B.P^[3], B.P^[0], B.Len - 3);
@@ -1352,12 +1399,15 @@ Begin
 End;
 
 Procedure NormalizeSource(Var B : TBuf);
-Var I, J, C, C2, U : LongInt; Utf : Boolean;
+Var I, J, C, C2, U : LongInt; Utf, InStr, InCmt, KeepStr : Boolean;
 Begin
   Utf := False;
+  KeepStr := True;
   I := 0;
   If (B.Len >= 3) And (B.P^[0] = $EF) And (B.P^[1] = $BB) And (B.P^[2] = $BF) Then
   Begin
+    { avec BOM : source en UTF-8, chaines converties en Latin-1 (GNAT -gnatW8) }
+    KeepStr := False;
     Utf := True;
     BufDrop3(B);
   End
@@ -1377,9 +1427,35 @@ Begin
   End;
   If Not Utf Then Exit;
   I := 0; J := 0;
+  InStr := False; InCmt := False;
   While I < B.Len Do
   Begin
     C := B.P^[I];
+    { demande 386 : sans BOM, les octets des chaines litterales sont gardes
+      tels quels (comme GNAT, qui lit la source en Latin-1) : un programme
+      qui ecrit lui-meme de l'UTF-8 (tables de caracteres semi-graphiques,
+      messages) le retrouve intact ; identificateurs et caracteres
+      litteraux restent convertis en Latin-1. }
+    If InCmt Then
+    Begin
+      If C = 10 Then InCmt := False;
+    End
+    Else If InStr Then
+    Begin
+      If C = 34 Then
+      Begin
+        If (I + 1 < B.Len) And (B.P^[I + 1] = 34) Then
+        Begin
+          B.P^[J] := 34; Inc(J); Inc(I);
+        End
+        Else InStr := False;
+      End
+      Else If (C = 10) Or (C = 13) Then InStr := False
+      Else If C >= $80 Then Begin B.P^[J] := C; Inc(J); Inc(I); Continue; End;
+    End
+    Else If (C = 45) And (I + 1 < B.Len) And (B.P^[I + 1] = 45) Then InCmt := True
+    Else If (C = 34) And Not ((I > 0) And (B.P^[I - 1] = 39) And (I + 1 < B.Len) And (B.P^[I + 1] = 39)) Then
+      InStr := KeepStr;
     If (C >= $C0) And (C < $E0) And (I + 1 < B.Len) Then
     Begin
       U := ((C And $1F) Shl 6) Or (B.P^[I + 1] And $3F);
@@ -1638,6 +1714,7 @@ Begin
   If (NodeBlk = Nil) Or (NodeBlkUsed + SizeOf(TNode) > 262144) Then
   Begin
     GetMem(NodeBlk, 262144);
+    If NodeBlk = Nil Then NoMem;
     NodeBlkUsed := 0;
   End;
   P := PNode(@NodeBlk^[NodeBlkUsed]);
@@ -5031,6 +5108,10 @@ Begin
   If E^.Kind = EK_PKG Then PkgRegion := E^.Pkg;
 End;
 
+{ demande 386 : paquetage ASCII (de Standard, sans with) charge a la
+  premiere reference ; vrai si une unite a ete chargee }
+Function ImplicitUnit(Id : LongInt) : Boolean; Forward;
+
 { entite d'un nom de declaration (type, paquetage, exception, generique,
   constante...) ; Kinds : ensemble accepte (0 : tous). Les surcharges
   sont laissees dans Cand. }
@@ -5043,6 +5124,7 @@ Begin
     NK_ID :
       Begin
         LookupName(N^.N);
+        If (CandCnt = 0) And ImplicitUnit(N^.N) Then LookupName(N^.N);
         If CandCnt = 0 Then
         Begin
           If Not Quiet Then ErrorAt(N^.Ln, N^.Cl, '''' + DispOf(N^.N) + ''' non d' + #130 + 'clar' + #130);
@@ -9216,7 +9298,7 @@ Begin
         CB($EA); AddFix(False, CodeB.Len, FX_FUNC, P^.Target); CD(0);
       End;
   Else
-    If P^.Frame > 60000 Then ErrorNoPos('Variables locales trop grandes pour MS-DOS dans ' + P^.Name);
+    If P^.Frame > 60000 Then ErrorNoPos('Variables locales trop grandes pour MS-DOS dans ' + P^.Name + ' (' + GroupStr(P^.Frame) + ' octets, 60 000 au plus)');
     Psh(A_BP); Psh(A_BP);
     Mov16(A_BP, A_SP);
     SubSp(P^.Frame);
@@ -10636,6 +10718,7 @@ Begin
     NK_ID :
       Begin
         LookupName(N^.N);
+        If (CandCnt = 0) And ImplicitUnit(N^.N) Then LookupName(N^.N);
         If CandCnt = 0 Then
         Begin
           If Not Quiet Then ErrorAt(N^.Ln, N^.Cl, '''' + DispOf(N^.N) + ''' non d' + #130 + 'clar' + #130);
@@ -10840,9 +10923,11 @@ Begin
   AT := FullOf(PL.Ty);
   If KindOf(AT) = TK_ACCESS Then
   Begin
-    { dereference implicite }
+    { dereference implicite : l'objet designe est une variable meme si
+      le pointeur est une constante (demande 386), sauf acces constant }
     LoadLoc(PL);
     If Not NoChecks Then Emit(IR_NULLCHK, 0, 0, 0);
+    PL.IsVar := Not Ty^[AT]^.AccConst; PL.Ent := Nil;
     AT := FullOf(Ty^[AT]^.Desig);
     If Not IsArray(AT) Then Begin ErrorAt(N^.Ln, N^.Cl, 'tableau attendu'); Exit; End;
     If StaticArr(AT) Then PL.K := LK_ADDR
@@ -10997,6 +11082,11 @@ Begin
     If KindOf(S) = TK_UREAL Then S := TLFloat;
     Expr(A, S);
     ConvertNum(S, T, True);
+    { demande 386 : Float (X) arrondit en simple precision (les reels
+      voyagent en double sur la pile : Long_Float (Float (X)) le garde) }
+    If (CKind(S) = C_R8) And (KindOf(T) = TK_FLOAT) And (Ty^[FullOf(T)]^.Size = 4) And
+       Not ((KindOf(S) = TK_FLOAT) And (Ty^[FullOf(S)]^.Size = 4)) Then
+      Emit(IR_CONV, C_R8, C_R4, 0);
     L.K := LK_VAL; L.Ty := T;
     GenConversion := True;
     Exit;
@@ -12200,7 +12290,7 @@ Begin
     C := N^.L;
     While C <> Nil Do
     Begin
-      If (C^.K In [NK_RANGE, NK_SUBIND]) Then GenRange(C, TX, T)
+      If (C^.K In [NK_RANGE, NK_SUBIND]) Or ((C^.K = NK_ATTR) And (NameOf(C^.N) = 'RANGE')) Then GenRange(C, TX, T)
       Else If TypeOfName(C, True) = 0 Then TryType(C, TX);
       C := C^.Nx;
     End;
@@ -12239,8 +12329,9 @@ Begin
       { type composite : les contraintes ne sont pas controlees }
       Emit(IR_JMP, LT, 0, 0);
     End
-    Else If C^.K In [NK_RANGE, NK_SUBIND] Then
+    Else If (C^.K In [NK_RANGE, NK_SUBIND]) Or ((C^.K = NK_ATTR) And (NameOf(C^.N) = 'RANGE')) Then
     Begin
+      { intervalle, ou A'Range (demande 386) }
       If Not GenRange(C, TX, T) Then Exit;
       H := LocalAlloc(8, 4); Lo := LocalAlloc(8, 4);
       Emit(IR_STLOC, H, M, SZ);
@@ -12276,6 +12367,26 @@ End;
 
 Procedure InitObj(T : LongInt; AddrSlot : LongInt); Forward;
 Procedure StoreTo(T : LongInt; V : PNode; Ln, Cl : LongInt); Forward;
+
+{ valeur par defaut d'un composant d'article : ses noms sont resolus dans
+  la region de la declaration du type (demande 386 : un litteral du
+  paquetage du type, ex. Ordinary_File d'Ada.Directories, n'est pas
+  visible depuis l'unite qui declare l'objet) }
+Procedure StoreCompDef(T : LongInt; C : PComp; Ln, Cl : LongInt);
+Var R : PRegion; Sv : PChainSave;
+Begin
+  R := PRegion(C^.DefReg);
+  If (R <> Nil) And (R^.Active = 0) Then
+  Begin
+    New(Sv);
+    ChainSave(Sv^);
+    ChainSet(R);
+    StoreTo(T, C^.Def, Ln, Cl);
+    ChainRestore(Sv^);
+    Dispose(Sv);
+  End
+  Else StoreTo(T, C^.Def, Ln, Cl);
+End;
 
 Var
   AggCtx : LongInt;     { case des bornes de la cible (agregat others sans contrainte) }
@@ -13059,12 +13170,16 @@ Begin
 End;
 
 { adresse (ou gras pour un tableau) sur la pile ; range la valeur V de type T }
+Function AggInPlace(T : LongInt; V : PNode) : Boolean; Forward;
+
 Procedure StoreTo(T : LongInt; V : PNode; Ln, Cl : LongInt);
 Var S, M : LongInt;
 Begin
   If V^.K = NK_BOX Then Begin Emit(IR_POP, 4 + 4 * Ord(IsArray(T)), 0, 0); Exit; End;
   If IsArray(T) Then
   Begin
+    { grand tableau contraint := (others => statique) : rempli sur place }
+    If AggInPlace(T, V) Then Exit;
     If (V^.K = NK_AGG) And Not Ty^[FullOf(T)]^.Constr And (NoEmit = 0) Then
     Begin
       M := LocalAlloc(8, 4);
@@ -13276,7 +13391,7 @@ Begin
       Emit(IR_LDLOC, AS_, M_I4, 4);
       If Val[I]^.K = NK_BOX Then
       Begin
-        If C^.Def <> Nil Then Begin If C^.Ofs <> 0 Then Emit(IR_ADDI, C^.Ofs, 0, 0); StoreTo(C^.Ty, C^.Def, N^.Ln, N^.Cl); End
+        If C^.Def <> Nil Then Begin If C^.Ofs <> 0 Then Emit(IR_ADDI, C^.Ofs, 0, 0); StoreCompDef(C^.Ty, C, N^.Ln, N^.Cl); End
         Else Emit(IR_POP, 4, 0, 0);
         Continue;
       End;
@@ -13294,7 +13409,7 @@ Begin
         FillChar(L, SizeOf(L), 0);
         CompLoc(RT, C, L);
         If IsArray(C^.Ty) Then FatLoc(L);
-        StoreTo(C^.Ty, C^.Def, N^.Ln, N^.Cl);
+        StoreCompDef(C^.Ty, C, N^.Ln, N^.Cl);
       End;
     End;
   Emit(IR_LDLOC, AS_, M_I4, 4);
@@ -13356,6 +13471,55 @@ Function SubAgg(V : PNode) : PNode;
 Begin
   While (V <> Nil) And (V^.K = NK_PAREN) Do V := V^.A;
   SubAgg := V;
+End;
+
+{ demande 386 : affectation d'un agregat (others => valeur statique) a
+  un grand tableau contraint (plus de 4 Ko) : les elements sont ecrits
+  directement dans la cible, sans tableau temporaire dans le cadre (un
+  tableau de 224 000 octets depassait la limite de 60 000 octets du cadre
+  de MS-DOS et chargeait la pile ailleurs). Le gras de la cible est sur
+  la pile. }
+Function AggInPlaceOk(T : LongInt; V : PNode) : Boolean;
+Var AT, ET : LongInt; VV : PNode; SV : TSVal;
+Begin
+  AggInPlaceOk := False;
+  V := SubAgg(V);
+  If (V = Nil) Or (V^.K <> NK_AGG) Or (V^.Op <> 0) Or (NoEmit > 0) Then Exit;
+  AT := FullOf(T);
+  If (AT <= 0) Or Not IsArray(AT) Or Not Ty^[AT]^.Constr Or Not StaticArr(AT) Or (Ty^[AT]^.Size <= 4096) Then Exit;
+  If (V^.L = Nil) Or (V^.L^.Nx <> Nil) Or (V^.L^.L = Nil) Or (V^.L^.L^.K <> NK_OTHERS) Or
+     (V^.L^.L^.Nx <> Nil) Then Exit;
+  ET := Ty^[AT]^.Elem;
+  If Not IsScalar(ET) Then Exit;
+  VV := SubAgg(V^.L^.A);
+  If (VV = Nil) Or (VV^.K = NK_AGG) Or Not StaticEval(VV, SV) Or (SV.K = SV_STR) Then Exit;
+  If TryType(VV, ET) = 0 Then Exit;
+  AggInPlaceOk := True;
+End;
+
+Function AggInPlace(T : LongInt; V : PNode) : Boolean;
+Var AT, ET, OldF, OldES, Cnt, D : LongInt; X : Int64; VV : PNode;
+Begin
+  AggInPlace := False;
+  If Not AggInPlaceOk(T, V) Then Exit;
+  V := SubAgg(V);
+  AT := FullOf(T);
+  ET := Ty^[AT]^.Elem;
+  VV := SubAgg(V^.L^.A);
+  Cnt := 1;
+  For D := 1 To Ty^[AT]^.NDim Do Cnt := Cnt * StaticLen(AT, D);
+  AggInPlace := True;
+  OldF := AggF; OldES := AggES;
+  AggF := LocalAlloc(8, 4);
+  AggES := SizeOfT(ET);
+  Emit(IR_STLOC, AggF, M_I8, 8);
+  If SInt(VV, X) And (X = 0) And (Cnt * AggES <= 65535) Then
+  Begin
+    Emit(IR_LDLOC, AggF, M_I4, 4);
+    Emit(IR_MEMZERO, Cnt * AggES, 0, 0);
+  End
+  Else AggFill(ET, 0, Cnt, VV, 0);
+  AggF := OldF; AggES := OldES;
 End;
 
 { remplissage statique (bornes connues) de la dimension D, base lineaire Base }
@@ -13642,6 +13806,22 @@ Begin
     If Not Covers(DT, QT) And Not Covers(QT, DT) Then ErrorAt(N^.Ln, N^.Cl, 'type de l''allocateur incompatible');
     If IsArray(QT) Then
     Begin
+      If StaticArr(DT) And (SizeOfT(DT) = SizeOfT(QT)) And AggInPlaceOk(QT, Q^.B) Then
+      Begin
+        { demande 386 : new T'(others => statique) d'un grand tableau :
+          rempli directement dans le tas, sans copie temporaire dans le
+          cadre (224 000 octets debordaient la pile de 256 Ko d'un PE
+          dans OS2-Zero) }
+        Emit(IR_PUSHI, SizeOfT(DT), 0, 0);
+        Emit(IR_INTR, INX_ALLOC, 0, 0);
+        Tmp := LocalAlloc(4, 4);
+        Emit(IR_STLOC, Tmp, M_I4, 4);
+        Emit(IR_LDLOC, Tmp, M_I4, 4);
+        MakeFat(QT);
+        AggInPlace(QT, Q^.B);
+        Emit(IR_LDLOC, Tmp, M_I4, 4);
+        Exit;
+      End;
       If Not GenLoc(Q, QT, L) Then Exit;
       FatLoc(L);
       If StaticArr(DT) Then
@@ -14323,6 +14503,107 @@ Begin
   GenLoop(S2);
 End;
 
+{ for C in Conteneur.Iterate loop (Ada 2012) : demande 386. Le conteneur
+  est copie dans une case cachee (il peut etre le resultat d'une fonction),
+  puis C := First (Z) ; while Has_Element (C) loop ... C := Next (C) ;
+  (Last et Previous avec reverse). First, Next et Has_Element sont pris
+  dans le paquetage qui declare le type du conteneur (Vectors,
+  Ordered_Maps...). }
+Function IterPrim(Reg : PRegion; Const Nm : String; PT : LongInt) : PEnt;
+Var I : LongInt; E : PEnt;
+Begin
+  IterPrim := Nil;
+  LookupIn(Reg, NameId(Nm), True);
+  For I := 0 To CandCnt - 1 Do
+  Begin
+    E := Cand[I];
+    If (E^.Kind = EK_SUB) And (E^.Sub <> Nil) And E^.Sub^.IsFunc And (E^.Sub^.NP = 1) And
+       (BaseOf(E^.Sub^.P^[0].Ty) = BaseOf(PT)) Then
+    Begin
+      IterPrim := E;
+      Exit;
+    End;
+  End;
+End;
+
+Function IdNode(Nm : LongInt; Ln, Cl : LongInt) : PNode;
+Var X : PNode;
+Begin
+  X := NewNode(NK_ID, Ln, Cl);
+  X^.N := Nm;
+  IdNode := X;
+End;
+
+Function Call1(Fn_, Arg : LongInt; Ln, Cl : LongInt) : PNode;
+Var X, A : PNode;
+Begin
+  X := NewNode(NK_APPLY, Ln, Cl);
+  X^.A := IdNode(Fn_, Ln, Cl);
+  A := NewNode(NK_ASSOC, Ln, Cl);
+  A^.A := IdNode(Arg, Ln, Cl);
+  X^.L := A;
+  Call1 := X;
+End;
+
+Function IterAlias(E : PEnt; Const Nm : String) : LongInt;
+Var A : PEnt;
+Begin
+  A := NewEnt(EK_SUB, NameId(Nm), CurReg);
+  A^.Sub := E^.Sub;
+  A^.Ln := E^.Ln; A^.Cl := E^.Cl;
+  IterAlias := A^.Name;
+End;
+
+Function GenIterLoop(S, F, R : PNode; LTop, LExit : LongInt) : Boolean;
+Var CT, KT : LongInt; E0, EF, EH, EN, EC, EZ : PEnt; Hid : String; Reg : PRegion;
+    AsN, Cond : PNode; NF, NH, NN : LongInt;
+Begin
+  GenIterLoop := False;
+  If (F^.F <> 0) Or (R^.K <> NK_SEL) Or (NameOf(R^.N) <> 'ITERATE') Then Exit;
+  CT := TryType(R^.A, 0);
+  If (CT = 0) Or Not IsTagged(CT) Or IsClass(CT) Then Exit;
+  E0 := PEnt(Ty^[CT]^.Ent);
+  If (E0 = Nil) Or (E0^.Region = Nil) Then Exit;
+  Reg := E0^.Region;
+  If F^.Op = 1 Then EF := IterPrim(Reg, 'LAST', CT) Else EF := IterPrim(Reg, 'FIRST', CT);
+  If EF = Nil Then Exit;
+  KT := EF^.Sub^.RetTy;
+  EH := IterPrim(Reg, 'HAS_ELEMENT', KT);
+  If F^.Op = 1 Then EN := IterPrim(Reg, 'PREVIOUS', KT) Else EN := IterPrim(Reg, 'NEXT', KT);
+  If (EH = Nil) Or (EN = Nil) Or (BaseOf(EN^.Sub^.RetTy) <> BaseOf(KT)) Then Exit;
+  GenIterLoop := True;
+  Hid := '_' + IStr(S^.Ln) + '_' + IStr(S^.Cl);
+  NF := IterAlias(EF, 'Z_ITF' + Hid);
+  NH := IterAlias(EH, 'Z_ITH' + Hid);
+  NN := IterAlias(EN, 'Z_ITN' + Hid);
+  { copie du conteneur }
+  EZ := NewEnt(EK_VAR, NameId('Z_ITC' + Hid), CurReg);
+  EZ^.Ty := CT; EZ^.Lev := G.Level; EZ^.Ofs := LocalAlloc((SizeOfT(CT) + 3) And Not 3, 4);
+  EZ^.Ln := R^.Ln; EZ^.Cl := R^.Cl; EZ^.Used := True;
+  AsN := NewNode(NK_ASSIGN, R^.Ln, R^.Cl);
+  AsN^.A := IdNode(EZ^.Name, R^.Ln, R^.Cl);
+  AsN^.B := R^.A;
+  GenStmts(AsN);
+  { curseur }
+  EC := NewEnt(EK_VAR, F^.N, CurReg);
+  EC^.Ty := KT; EC^.Lev := G.Level; EC^.Ofs := LocalAlloc((SizeOfT(KT) + 3) And Not 3, 4);
+  EC^.Ln := F^.Ln; EC^.Cl := F^.Cl; EC^.Used := True;
+  AsN := NewNode(NK_ASSIGN, F^.Ln, F^.Cl);
+  AsN^.A := IdNode(F^.N, F^.Ln, F^.Cl);
+  AsN^.B := Call1(NF, EZ^.Name, R^.Ln, R^.Cl);
+  GenStmts(AsN);
+  EmitLabel(LTop);
+  Cond := Call1(NH, F^.N, R^.Ln, R^.Cl);
+  CondJump(Cond, LExit, False);
+  GenStmts(S^.L);
+  AsN := NewNode(NK_ASSIGN, F^.Ln, F^.Cl);
+  AsN^.A := IdNode(F^.N, F^.Ln, F^.Cl);
+  AsN^.B := Call1(NN, F^.N, R^.Ln, R^.Cl);
+  GenStmts(AsN);
+  Emit(IR_JMP, LTop, 0, 0);
+  EmitLabel(LExit);
+End;
+
 Procedure GenLoop(S : PNode);
 Var LTop, LExit, LCont, T, VT, IV, HV, M, SZ, OK, K, ES, ET, PSlot, NSlot, FSlot, AT : LongInt;
     F, R : PNode; Reg : PRegion; E : PEnt; Rev : Boolean; L : TLoc;
@@ -14348,6 +14629,12 @@ Begin
         Reg^.FLev := G.Level;
         EnterRegion(Reg);
         PushLoop(S^.N, LExit, S^.Ln, S^.Cl);
+        If GenIterLoop(S, F, R, LTop, LExit) Then
+        Begin
+          Dec(G.LoopN);
+          LeaveRegion;
+          Exit;
+        End;
         If F^.F = 1 Then
         Begin
           { for X of Tableau }
@@ -16146,7 +16433,7 @@ Begin
     Begin
       Emit(IR_LDLOC, AddrSlot, M_I4, 4);
       If C^.Ofs <> 0 Then Emit(IR_ADDI, C^.Ofs, 0, 0);
-      StoreTo(C^.Ty, C^.Def, C^.Def^.Ln, C^.Def^.Cl);
+      StoreCompDef(C^.Ty, C, C^.Def^.Ln, C^.Def^.Cl);
       If StaticEval(C^.Def, V) And (V.K = SV_INT) And (I < 8) Then Begin DV[I] := V.I; DK[I] := True; End;
     End;
     C := C^.Next; Inc(I);
@@ -16163,7 +16450,7 @@ Begin
         FillChar(L, SizeOf(L), 0);
         CompLoc(T, C, L);
         If IsArray(C^.Ty) Then FatLoc(L);
-        StoreTo(C^.Ty, C^.Def, C^.Def^.Ln, C^.Def^.Cl);
+        StoreCompDef(C^.Ty, C, C^.Def^.Ln, C^.Def^.Cl);
         If R = Nil Then ;
       End
       Else If NeedsInit(C^.Ty) And Not C^.Dep Then
@@ -16738,9 +17025,55 @@ Begin
   GenSubBody(E, N);
 End;
 
+{ demande 386 : bibliotheque C integree (unite Z_Libc de la bibliotheque
+  d'ADAC). Un pragma Import (C, X, "nom") sans DLL dont le nom est l'une de
+  ces fonctions (ou la variable environ) est relie a Z_Libc.C_nom, ecrite
+  en Ada pour chaque cible (DOSCALLS, KBDCALLS, KERNEL32, INT 21h, Linux),
+  si le profil d'appel est le meme (cases de meme taille, memes modes). }
+Const
+  LIBC_NAMES1 = ';ISATTY;READ;WRITE;CLOSE;POLL;SYSTEM;SIGEMPTYSET;SIGFILLSET;SIGADDSET;SIGDELSET;' +
+    'SIGISMEMBER;SIGPROCMASK;SIGPENDING;SIGWAIT;FOPEN;FDOPEN;FCLOSE;FFLUSH;FGETC;FPUTC;';
+  LIBC_NAMES2 = ';FPUTS;FREAD;FWRITE;FSEEK;FTELL;FEOF;GETCHAR;PUTCHAR;REMOVE;RENAME;STATVFS;EXIT;' +
+    'USLEEP;SLEEP;ENVIRON;';
+
+{ region de la specification de Z_Libc (chargee a la premiere demande) }
+Function LibcRegion : PRegion; Forward;
+
+Function LibcEnt(Const Fn_ : String) : PEnt;
+Var R : PRegion; U : String;
+Begin
+  LibcEnt := Nil;
+  U := UpStr(Fn_);
+  If (U = '') Or ((Pos(';' + U + ';', LIBC_NAMES1) = 0) And (Pos(';' + U + ';', LIBC_NAMES2) = 0)) Then Exit;
+  R := LibcRegion;
+  If R = Nil Then Exit;
+  LibcEnt := FindIn(R, NameId('C_' + U));
+End;
+
+Function LibcCompatible(U, L : PSubInfo) : Boolean;
+Var I : LongInt;
+Begin
+  LibcCompatible := False;
+  If (U^.NP <> L^.NP) Or (U^.IsFunc <> L^.IsFunc) Then Exit;
+  If U^.IsFunc Then
+  Begin
+    If IsArray(U^.RetTy) Or IsComposite(U^.RetTy) Or IsReal(U^.RetTy) Then Exit;
+    If VSizeOf(U^.RetTy) <> VSizeOf(L^.RetTy) Then Exit;
+  End;
+  ParamLayout(U);
+  ParamLayout(L);
+  For I := 0 To U^.NP - 1 Do
+  Begin
+    If (U^.P^[I].Slot <> L^.P^[I].Slot) Or (U^.P^[I].ByRef <> L^.P^[I].ByRef) Then Exit;
+    If IsArray(U^.P^[I].Ty) <> IsArray(L^.P^[I].Ty) Then Exit;
+    If IsReal(U^.P^[I].Ty) <> IsReal(L^.P^[I].Ty) Then Exit;
+  End;
+  LibcCompatible := True;
+End;
+
 { pragma Import / Intrinsic sur un sous-programme deja declare }
 Procedure ApplyImport(Conv : String; NmNode : PNode; Ext, Link : String; Ln, Cl : LongInt);
-Var E : PEnt; I : LongInt; Dll, Fn_ : String;
+Var E, LE : PEnt; I : LongInt; Dll, Fn_ : String;
 Begin
   If NmNode = Nil Then Exit;
   LookupIn(CurReg, NmNode^.N, True);
@@ -16769,6 +17102,20 @@ Begin
         End;
         If Link <> '' Then Begin Dll := Ext; Fn_ := Link; End;
         If Fn_ = '' Then Fn_ := DispOf(E^.Name);
+        If (Dll = '') And ((Conv = 'C') Or (Conv = 'CDECL')) Then
+        Begin
+          LE := LibcEnt(Fn_);
+          If (LE <> Nil) And (LE^.Kind = EK_SUB) And (LE^.Sub <> Nil) Then
+          Begin
+            If LibcCompatible(E^.Sub, LE^.Sub) Then
+            Begin
+              E^.Sub^.Alias := LE;
+              E^.Sub^.Body := NmNode;
+              Continue;
+            End;
+            ErrorAt(Ln, Cl, 'fonction C ''' + Fn_ + ''' : profil incompatible avec celui de la biblioth' + #138 + 'que d''ADAC');
+          End;
+        End;
         If Dll = '' Then Dll := 'KERNEL32';
         E^.Sub^.ImpDll := NameId(UpStr(Dll));
         SetDisp(E^.Sub^.ImpDll, Dll);
@@ -16777,6 +17124,24 @@ Begin
         If (Conv = 'C') Or (Conv = 'CDECL') Then E^.Sub^.Conv := 0 Else E^.Sub^.Conv := 1;
       End;
       E^.Sub^.Body := NmNode;
+    End
+    Else If (E^.Kind = EK_VAR) And ((Conv = 'C') Or (Conv = 'CDECL')) And (Pos('.', Ext) = 0) And (Link = '') Then
+    Begin
+      { variable de la bibliotheque C (environ) : l'objet devient celui de Z_Libc }
+      Fn_ := Ext;
+      If Fn_ = '' Then Fn_ := DispOf(E^.Name);
+      LE := LibcEnt(Fn_);
+      If (LE <> Nil) And (LE^.Kind = EK_VAR) Then
+      Begin
+        If IsArray(E^.Ty) Or IsComposite(E^.Ty) Or (VSizeOf(E^.Ty) <> VSizeOf(LE^.Ty)) Then
+          ErrorAt(Ln, Cl, 'variable C ''' + Fn_ + ''' : type incompatible avec celui de la biblioth' + #138 + 'que d''ADAC')
+        Else
+        Begin
+          E^.Lev := LE^.Lev; E^.Ofs := LE^.Ofs;
+          E^.ByRef := LE^.ByRef; E^.FatSlot := False;
+          E^.Assigned_ := True;
+        End;
+      End;
     End;
   End;
 End;
@@ -16825,7 +17190,36 @@ End;
 { renommage de sous-programme }
 Procedure GenRenameSub(N : PNode);
 Var S : PSubInfo; NI : TNameInfo; I : LongInt; X, E : PEnt; Nm : String; Op : LongInt;
+    EF, AT, PN, PNm, Arg, H, T : PNode;
 Begin
+  If (N^.B^.K = NK_ATTR) And (N^.B^.L = Nil) Then
+  Begin
+    { demande 386 : renommage d'un attribut fonction (function Floor (X :
+      Long_Float) return Long_Float renames Long_Float'Floor) : fonction
+      expression qui applique l'attribut a ses parametres }
+    AT := NewNode(NK_ATTR, N^.B^.Ln, N^.B^.Cl);
+    AT^.A := N^.B^.A; AT^.N := N^.B^.N;
+    H := Nil; T := Nil;
+    PN := N^.A^.L;
+    While PN <> Nil Do
+    Begin
+      PNm := PN^.L;
+      While PNm <> Nil Do
+      Begin
+        Arg := NewNode(NK_ASSOC, PNm^.Ln, PNm^.Cl);
+        Arg^.A := NewNode(NK_ID, PNm^.Ln, PNm^.Cl);
+        Arg^.A^.N := PNm^.N;
+        ListAdd(H, T, Arg);
+        PNm := PNm^.Nx;
+      End;
+      PN := PN^.Nx;
+    End;
+    AT^.L := H;
+    EF := NewNode(NK_EXPRFN, N^.Ln, N^.Cl);
+    EF^.A := N^.A; EF^.B := AT;
+    GenExprFn(EF);
+    Exit;
+  End;
   S := SubInfoOf(N^.A, CurReg^.FLev + 1);
   ParamLayout(S);
   X := Nil;
@@ -17795,10 +18189,19 @@ Begin
       End;
 End;
 
+{ seconde partie de la bibliotheque (demande 386, voir LoadLibraryExt) }
+Procedure LoadLibraryExt; Forward;
+Function IsLibExtUnit(Const Nm : String) : Boolean; Forward;
+
 Function EnsureUnit(Const Nm : String; Ln, Cl : LongInt) : LongInt;
 Var K : LongInt;
 Begin
   K := FindUnit(Nm);
+  If ((K = 0) Or ((Units[K]^.Spec = Nil) And (Units[K]^.Body = Nil))) And IsLibExtUnit(Nm) Then
+  Begin
+    LoadLibraryExt;
+    K := FindUnit(Nm);
+  End;
   If (K = 0) Or ((Units[K]^.Spec = Nil) And (Units[K]^.Body = Nil)) Or ((K > 0) And Not Units[K]^.Searched And (Units[K]^.Body = Nil)) Then
   Begin
     If (K = 0) Or Not Units[K]^.Searched Then
@@ -18118,6 +18521,29 @@ Begin
   U^.BState := 2;
   ElabAdd(U^.ElabB);
   If (S = Nil) And (GE = Nil) Then ;
+End;
+
+Function LibcRegion : PRegion;
+Var K : LongInt;
+Begin
+  LibcRegion := Nil;
+  LoadLibraryExt;
+  K := FindUnit('Z_LIBC');
+  If K = 0 Then Exit;
+  If Units[K]^.State = 0 Then AnalyzeSpec(K);
+  LibcRegion := Units[K]^.SpecReg;
+End;
+
+Function ImplicitUnit(Id : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  ImplicitUnit := False;
+  If NameOf(Id) <> 'ASCII' Then Exit;
+  LoadLibraryExt;
+  K := FindUnit('ASCII');
+  If (K = 0) Or (Units[K]^.State <> 0) Then Exit;
+  AnalyzeSpec(K);
+  ImplicitUnit := True;
 End;
 
 { corps d'une unite de bibliotheque demande par une instanciation }
@@ -18459,7 +18885,8 @@ End;
 { ==================================================================== }
 
 Const
-  ZLIB_COUNT = 1276;
+  ZLIB_EXT = 1288;
+  ZLIB_COUNT = 1768;
   ZLIB_LINES : Array[1..ZLIB_COUNT] Of String[240] = (
     #10#10#10'package Z_Rt is'#10'   pragma Suppress (All_Checks);'#10#10'   SS_Ptr      : Integer;'#10'   SS_End      : Integer;'#10'   Cur_Line    : Integer;'#10'   Exit_Status : Integer;'#10'   Msg_Len     : Integer;'#10,
     '   Msg_Buf     : String (1 .. 200);'#10'   Os_Error    : Integer;'#10#10'   Assertion_Error : exception;'#10#10'   type Word64 is mod 2 ** 64;'#10'   function To_W64 (X : Long_Long_Integer) return Word64;'#10,
@@ -19402,6 +19829,8 @@ Const
     '   function "<" (Left : String; Right : Unbounded_String) return Boolean;'#10'   function "<=" (Left, Right : Unbounded_String) return Boolean;'#10,
     '   function ">" (Left, Right : Unbounded_String) return Boolean;'#10'   function ">=" (Left, Right : Unbounded_String) return Boolean;'#10,
     '   function Index (Source : Unbounded_String; Pattern : String; Going : Direction := Forward) return Natural;'#10,
+    '   function Index (Source : Unbounded_String; Pattern : String; From : Positive; Going : Direction := Forward) return Natural;'#10,
+    '   function Index (Source : Unbounded_String; Set : Maps.Character_Set; From : Positive; Test : Membership := Inside;'#10'                   Going : Direction := Forward) return Natural;'#10,
     '   function Index (Source : Unbounded_String; Set : Maps.Character_Set; Test : Membership := Inside;'#10'                   Going : Direction := Forward) return Natural;'#10,
     '   function Index_Non_Blank (Source : Unbounded_String; Going : Direction := Forward) return Natural;'#10'   function Count (Source : Unbounded_String; Pattern : String) return Natural;'#10,
     '   function Replace_Slice (Source : Unbounded_String; Low : Positive; High : Natural; By : String) return Unbounded_String;'#10,
@@ -19455,7 +19884,10 @@ Const
     '   function ">=" (Left, Right : Unbounded_String) return Boolean is'#10'   begin'#10'      return To_String (Left) >= To_String (Right);'#10'   end ">=";'#10#10,
     '   function Index (Source : Unbounded_String; Pattern : String; Going : Direction := Forward) return Natural is'#10'   begin'#10'      return Fixed.Index (To_String (Source), Pattern, Going);'#10'   end Index;'#10#10,
     '   function Index (Source : Unbounded_String; Set : Maps.Character_Set; Test : Membership := Inside;'#10'                   Going : Direction := Forward) return Natural is'#10'   begin'#10,
-    '      return Fixed.Index (To_String (Source), Set, Test, Going);'#10'   end Index;'#10#10'   function Index_Non_Blank (Source : Unbounded_String; Going : Direction := Forward) return Natural is'#10'   begin'#10,
+    '      return Fixed.Index (To_String (Source), Set, Test, Going);'#10'   end Index;'#10#10'   function Index (Source : Unbounded_String; Pattern : String; From : Positive; Going : Direction := Forward) return Natural is'#10'   begin'#10,
+    '      return Fixed.Index (To_String (Source), Pattern, From, Going);'#10'   end Index;'#10#10'   function Index (Source : Unbounded_String; Set : Maps.Character_Set; From : Positive; Test : Membership := Inside;'#10,
+    '                   Going : Direction := Forward) return Natural is'#10'   begin'#10'      return Fixed.Index (To_String (Source), Set, From, Test, Going);'#10'   end Index;'#10#10,
+    '   function Index_Non_Blank (Source : Unbounded_String; Going : Direction := Forward) return Natural is'#10'   begin'#10,
     '      return Fixed.Index_Non_Blank (To_String (Source), Going);'#10'   end Index_Non_Blank;'#10#10'   function Count (Source : Unbounded_String; Pattern : String) return Natural is'#10'   begin'#10,
     '      return Fixed.Count (To_String (Source), Pattern);'#10'   end Count;'#10#10'   function Replace_Slice (Source : Unbounded_String; Low : Positive; High : Natural; By : String) return Unbounded_String is'#10,
     '   begin'#10'      return To_Unbounded_String (Fixed.Replace_Slice (To_String (Source), Low, High, By));'#10'   end Replace_Slice;'#10#10,
@@ -19667,9 +20099,11 @@ Const
     '   function Last (Container : Vector) return Cursor;'#10'   function Next (Position : Cursor) return Cursor;'#10'   function Previous (Position : Cursor) return Cursor;'#10,
     '   procedure Next (Position : in out Cursor);'#10'   procedure Previous (Position : in out Cursor);'#10'   function Has_Element (Position : Cursor) return Boolean;'#10,
     '   function Element (Position : Cursor) return Element_Type;'#10'   function To_Index (Position : Cursor) return Extended_Index;'#10,
-    '   function To_Cursor (Container : Vector; Index : Extended_Index) return Cursor;'#10'   procedure Iterate (Container : Vector; Process : access procedure (Position : Cursor));'#10'   generic'#10,
+    '   function To_Cursor (Container : Vector; Index : Extended_Index) return Cursor;'#10'   procedure Iterate (Container : Vector; Process : access procedure (Position : Cursor));'#10'   type Element_Reference is access all Element_Type;'#10,
+    '   function Reference (Container : Vector; Index : Index_Type) return Element_Reference;'#10'   function Reference (Container : Vector; Position : Cursor) return Element_Reference;'#10,
+    '   function Constant_Reference (Container : Vector; Index : Index_Type) return Element_Reference;'#10'   function Constant_Reference (Container : Vector; Position : Cursor) return Element_Reference;'#10'   generic'#10,
     '      with function "<" (Left, Right : Element_Type) return Boolean is <>;'#10'   package Generic_Sorting is'#10'      function Is_Sorted (Container : Vector) return Boolean;'#10,
-    '      procedure Sort (Container : in out Vector);'#10'   end Generic_Sorting;'#10'private'#10'   type Elem_Array is array (Positive range <>) of Element_Type;'#10'   type Elem_Access is access Elem_Array;'#10,
+    '      procedure Sort (Container : in out Vector);'#10'   end Generic_Sorting;'#10'private'#10'   type Elem_Array is array (Positive range <>) of aliased Element_Type;'#10'   type Elem_Access is access Elem_Array;'#10,
     '   type Vector is tagged record'#10'      Data : Elem_Access;'#10'      Len  : Natural := 0;'#10'   end record;'#10'   type Vector_Access is access all Vector;'#10'   type Cursor is record'#10'      Data : Elem_Access;'#10,
     '      Len  : Natural := 0;'#10'      Pos  : Natural := 0;'#10'   end record;'#10'   No_Element : constant Cursor := (Data => null, Len => 0, Pos => 0);'#10'end Ada.Containers.Vectors;'#10#10,
     'package body Ada.Containers.Vectors is'#10#10'   function Pos_Of (Index : Extended_Index) return Integer is'#10'   begin'#10'      return Integer (Index) - Integer (Index_Type''First) + 1;'#10'   end Pos_Of;'#10#10,
@@ -19731,12 +20165,497 @@ Const
     '   end To_Index;'#10#10'   function To_Cursor (Container : Vector; Index : Extended_Index) return Cursor is'#10'      P : constant Integer := Pos_Of (Index);'#10'   begin'#10,
     '      if P < 1 or P > Container.Len then return No_Element; end if;'#10'      return (Data => Container.Data, Len => Container.Len, Pos => P);'#10'   end To_Cursor;'#10#10,
     '   procedure Iterate (Container : Vector; Process : access procedure (Position : Cursor)) is'#10'      C : Cursor;'#10'   begin'#10'      for I in 1 .. Container.Len loop'#10,
-    '         C := (Data => Container.Data, Len => Container.Len, Pos => I);'#10'         Process (C);'#10'      end loop;'#10'   end Iterate;'#10#10'   package body Generic_Sorting is'#10,
+    '         C := (Data => Container.Data, Len => Container.Len, Pos => I);'#10'         Process (C);'#10'      end loop;'#10'   end Iterate;'#10#10'   function Reference (Container : Vector; Index : Index_Type) return Element_Reference is'#10,
+    '      P : constant Integer := Pos_Of (Index);'#10'   begin'#10'      if P < 1 or P > Container.Len then raise Constraint_Error with "index hors du vecteur"; end if;'#10'      return Container.Data (P)''Access;'#10'   end Reference;'#10#10,
+    '   function Reference (Container : Vector; Position : Cursor) return Element_Reference is'#10'   begin'#10'      if Position.Pos = 0 then raise Constraint_Error with "curseur vide"; end if;'#10'      return Position.Data (Position.Pos)''Access;'#10,
+    '   end Reference;'#10#10'   function Constant_Reference (Container : Vector; Index : Index_Type) return Element_Reference is'#10'   begin'#10'      return Reference (Container, Index);'#10'   end Constant_Reference;'#10#10,
+    '   function Constant_Reference (Container : Vector; Position : Cursor) return Element_Reference is'#10'   begin'#10'      return Reference (Container, Position);'#10'   end Constant_Reference;'#10#10'   package body Generic_Sorting is'#10,
     '      function Is_Sorted (Container : Vector) return Boolean is'#10'      begin'#10'         for I in 2 .. Container.Len loop'#10,
     '            if Container.Data (I) < Container.Data (I - 1) then return False; end if;'#10'         end loop;'#10'         return True;'#10'      end Is_Sorted;'#10#10,
     '      procedure Sort (Container : in out Vector) is'#10'         T : Element_Type;'#10'         J : Integer;'#10'      begin'#10'         for I in 2 .. Container.Len loop'#10'            T := Container.Data (I);'#10,
     '            J := I - 1;'#10'            while J >= 1 and then T < Container.Data (J) loop'#10'               Container.Data (J + 1) := Container.Data (J);'#10'               J := J - 1;'#10'            end loop;'#10,
-    '            Container.Data (J + 1) := T;'#10'         end loop;'#10'      end Sort;'#10'   end Generic_Sorting;'#10'end Ada.Containers.Vectors;'#10#10#10);
+    '            Container.Data (J + 1) := T;'#10'         end loop;'#10'      end Sort;'#10'   end Generic_Sorting;'#10'end Ada.Containers.Vectors;'#10#10,
+    'package ASCII is'#10'   pragma Pure;'#10'   NUL : constant Character := Character''Val (0);'#10'   SOH : constant Character := Character''Val (1);'#10'   STX : constant Character := Character''Val (2);'#10'   ETX : constant Character := Character''Val (3);'#10,
+    '   EOT : constant Character := Character''Val (4);'#10'   ENQ : constant Character := Character''Val (5);'#10'   ACK : constant Character := Character''Val (6);'#10'   BEL : constant Character := Character''Val (7);'#10,
+    '   BS  : constant Character := Character''Val (8);'#10'   HT  : constant Character := Character''Val (9);'#10'   LF  : constant Character := Character''Val (10);'#10'   VT  : constant Character := Character''Val (11);'#10,
+    '   FF  : constant Character := Character''Val (12);'#10'   CR  : constant Character := Character''Val (13);'#10'   SO  : constant Character := Character''Val (14);'#10'   SI  : constant Character := Character''Val (15);'#10,
+    '   DLE : constant Character := Character''Val (16);'#10'   DC1 : constant Character := Character''Val (17);'#10'   DC2 : constant Character := Character''Val (18);'#10'   DC3 : constant Character := Character''Val (19);'#10,
+    '   DC4 : constant Character := Character''Val (20);'#10'   NAK : constant Character := Character''Val (21);'#10'   SYN : constant Character := Character''Val (22);'#10'   ETB : constant Character := Character''Val (23);'#10,
+    '   CAN : constant Character := Character''Val (24);'#10'   EM  : constant Character := Character''Val (25);'#10'   SUB : constant Character := Character''Val (26);'#10'   ESC : constant Character := Character''Val (27);'#10,
+    '   FS  : constant Character := Character''Val (28);'#10'   GS  : constant Character := Character''Val (29);'#10'   RS  : constant Character := Character''Val (30);'#10'   US  : constant Character := Character''Val (31);'#10,
+    '   DEL : constant Character := Character''Val (127);'#10'   Exclam     : constant Character := ''!'';'#10'   Quotation  : constant Character := ''"'';'#10'   Sharp      : constant Character := ''#'';'#10'   Dollar     : constant Character := ''$'';'#10,
+    '   Percent    : constant Character := ''%'';'#10'   Ampersand  : constant Character := ''&'';'#10'   Colon      : constant Character := '':'';'#10'   Semicolon  : constant Character := '';'';'#10'   Query      : constant Character := ''?'';'#10,
+    '   At_Sign    : constant Character := ''@'';'#10'   L_Bracket  : constant Character := ''['';'#10'   Back_Slash : constant Character := ''\'';'#10'   R_Bracket  : constant Character := '']'';'#10'   Circumflex : constant Character := ''^'';'#10,
+    '   Underline  : constant Character := ''_'';'#10'   Grave      : constant Character := ''`'';'#10'   L_Brace    : constant Character := ''{'';'#10'   Bar        : constant Character := ''|'';'#10'   R_Brace    : constant Character := ''}'';'#10,
+    '   Tilde      : constant Character := ''~'';'#10'   LC_A : constant Character := ''a'';'#10'   LC_B : constant Character := ''b'';'#10'   LC_C : constant Character := ''c'';'#10'   LC_D : constant Character := ''d'';'#10'   LC_E : constant Character := ''e'';'#10,
+    '   LC_F : constant Character := ''f'';'#10'   LC_G : constant Character := ''g'';'#10'   LC_H : constant Character := ''h'';'#10'   LC_I : constant Character := ''i'';'#10'   LC_J : constant Character := ''j'';'#10'   LC_K : constant Character := ''k'';'#10,
+    '   LC_L : constant Character := ''l'';'#10'   LC_M : constant Character := ''m'';'#10'   LC_N : constant Character := ''n'';'#10'   LC_O : constant Character := ''o'';'#10'   LC_P : constant Character := ''p'';'#10'   LC_Q : constant Character := ''q'';'#10,
+    '   LC_R : constant Character := ''r'';'#10'   LC_S : constant Character := ''s'';'#10'   LC_T : constant Character := ''t'';'#10'   LC_U : constant Character := ''u'';'#10'   LC_V : constant Character := ''v'';'#10'   LC_W : constant Character := ''w'';'#10,
+    '   LC_X : constant Character := ''x'';'#10'   LC_Y : constant Character := ''y'';'#10'   LC_Z : constant Character := ''z'';'#10'end ASCII;'#10#10'package Interfaces.C.Strings is'#10'   type char_array_access is access all char_array;'#10'   type chars_ptr is private;'#10,
+    '   type chars_ptr_array is array (size_t range <>) of aliased chars_ptr;'#10'   Null_Ptr : constant chars_ptr;'#10'   Dereference_Error : exception;'#10'   Update_Error : exception;'#10,
+    '   function To_Chars_Ptr (Item : char_array_access; Nul_Check : Boolean := False) return chars_ptr;'#10'   function New_Char_Array (Chars : char_array) return chars_ptr;'#10'   function New_String (Str : String) return chars_ptr;'#10,
+    '   procedure Free (Item : in out chars_ptr);'#10'   function Value (Item : chars_ptr) return char_array;'#10'   function Value (Item : chars_ptr; Length : size_t) return char_array;'#10'   function Value (Item : chars_ptr) return String;'#10,
+    '   function Value (Item : chars_ptr; Length : size_t) return String;'#10'   function Strlen (Item : chars_ptr) return size_t;'#10'   procedure Update (Item : chars_ptr; Offset : size_t; Chars : char_array; Check : Boolean := True);'#10,
+    '   procedure Update (Item : chars_ptr; Offset : size_t; Str : String; Check : Boolean := True);'#10'private'#10'   type chars_ptr is new Integer;'#10'   Null_Ptr : constant chars_ptr := 0;'#10'end Interfaces.C.Strings;'#10#10'with Z_Rt;'#10,
+    'package body Interfaces.C.Strings is'#10'   function To_Chars_Ptr (Item : char_array_access; Nul_Check : Boolean := False) return chars_ptr is'#10'   begin'#10'      if Item = null then return Null_Ptr; end if;'#10,
+    '      return chars_ptr (Integer (Item (Item''First)''Address));'#10'   end To_Chars_Ptr;'#10#10'   function New_Char_Array (Chars : char_array) return chars_ptr is'#10'      P : constant Integer := Z_Rt.Alloc (Chars''Length + 1);'#10'      N : Integer := 0;'#10,
+    '   begin'#10'      for I in Chars''Range loop'#10'         exit when Chars (I) = nul;'#10'         Z_Rt.Poke_B (P + N, char''Pos (Chars (I)));'#10'         N := N + 1;'#10'      end loop;'#10'      Z_Rt.Poke_B (P + N, 0);'#10'      return chars_ptr (P);'#10,
+    '   end New_Char_Array;'#10#10'   function New_String (Str : String) return chars_ptr is'#10'      P : constant Integer := Z_Rt.Alloc (Str''Length + 1);'#10'   begin'#10'      for I in 0 .. Str''Length - 1 loop'#10,
+    '         Z_Rt.Poke_B (P + I, Character''Pos (Str (Str''First + I)));'#10'      end loop;'#10'      Z_Rt.Poke_B (P + Str''Length, 0);'#10'      return chars_ptr (P);'#10'   end New_String;'#10#10'   procedure Free (Item : in out chars_ptr) is'#10'   begin'#10,
+    '      Item := Null_Ptr;'#10'   end Free;'#10#10'   function Strlen (Item : chars_ptr) return size_t is'#10'      N : Integer := 0;'#10'   begin'#10'      if Item = Null_Ptr then raise Dereference_Error; end if;'#10,
+    '      while Z_Rt.Peek_B (Integer (Item) + N) /= 0 loop N := N + 1; end loop;'#10'      return size_t (N);'#10'   end Strlen;'#10#10'   function Value (Item : chars_ptr) return char_array is'#10'      N : constant size_t := Strlen (Item);'#10,
+    '      R : char_array (0 .. N);'#10'   begin'#10'      for I in 0 .. N loop'#10'         R (I) := char''Val (Z_Rt.Peek_B (Integer (Item) + Integer (I)));'#10'      end loop;'#10'      return R;'#10'   end Value;'#10#10,
+    '   function Value (Item : chars_ptr; Length : size_t) return char_array is'#10'      N : size_t := 0;'#10'   begin'#10'      if Item = Null_Ptr then raise Dereference_Error; end if;'#10,
+    '      while N < Length and then Z_Rt.Peek_B (Integer (Item) + Integer (N)) /= 0 loop N := N + 1; end loop;'#10'      if N < Length then N := N + 1; end if;'#10'      declare'#10'         R : char_array (0 .. N - 1);'#10'      begin'#10,
+    '         for I in R''Range loop'#10'            R (I) := char''Val (Z_Rt.Peek_B (Integer (Item) + Integer (I)));'#10'         end loop;'#10'         return R;'#10'      end;'#10'   end Value;'#10#10'   function Value (Item : chars_ptr) return String is'#10,
+    '      R : String (1 .. Integer (Strlen (Item)));'#10'   begin'#10'      for I in R''Range loop'#10'         R (I) := Character''Val (Z_Rt.Peek_B (Integer (Item) + I - 1));'#10'      end loop;'#10'      return R;'#10'   end Value;'#10#10,
+    '   function Value (Item : chars_ptr; Length : size_t) return String is'#10'      N : Integer := 0;'#10'   begin'#10'      if Item = Null_Ptr then raise Dereference_Error; end if;'#10,
+    '      while N < Integer (Length) and then Z_Rt.Peek_B (Integer (Item) + N) /= 0 loop N := N + 1; end loop;'#10'      declare'#10'         R : String (1 .. N);'#10'      begin'#10'         for I in R''Range loop'#10,
+    '            R (I) := Character''Val (Z_Rt.Peek_B (Integer (Item) + I - 1));'#10'         end loop;'#10'         return R;'#10'      end;'#10'   end Value;'#10#10,
+    '   procedure Update (Item : chars_ptr; Offset : size_t; Chars : char_array; Check : Boolean := True) is'#10'   begin'#10'      if Item = Null_Ptr then raise Dereference_Error; end if;'#10'      for I in 0 .. Chars''Length - 1 loop'#10,
+    '         Z_Rt.Poke_B (Integer (Item) + Integer (Offset) + I, char''Pos (Chars (Chars''First + size_t (I))));'#10'      end loop;'#10'   end Update;'#10#10'   procedure Update (Item : chars_ptr; Offset : size_t; Str : String; Check : Boolean := True) is'#10,
+    '   begin'#10'      if Item = Null_Ptr then raise Dereference_Error; end if;'#10'      for I in 0 .. Str''Length - 1 loop'#10'         Z_Rt.Poke_B (Integer (Item) + Integer (Offset) + I, Character''Pos (Str (Str''First + I)));'#10'      end loop;'#10,
+    '   end Update;'#10'end Interfaces.C.Strings;'#10#10'generic'#10'   type Key_Type (<>) is private;'#10'   type Element_Type (<>) is private;'#10'   with function "<" (Left, Right : Key_Type) return Boolean is <>;'#10,
+    '   with function "=" (Left, Right : Element_Type) return Boolean is <>;'#10'package Ada.Containers.Indefinite_Ordered_Maps is'#10'   function Equivalent_Keys (Left, Right : Key_Type) return Boolean;'#10'   type Map is tagged private;'#10,
+    '   type Cursor is private;'#10'   Empty_Map : constant Map;'#10'   No_Element : constant Cursor;'#10'   function Has_Element (Position : Cursor) return Boolean;'#10'   function "=" (Left, Right : Map) return Boolean;'#10,
+    '   function Length (Container : Map) return Count_Type;'#10'   function Is_Empty (Container : Map) return Boolean;'#10'   procedure Clear (Container : in out Map);'#10'   function Key (Position : Cursor) return Key_Type;'#10,
+    '   function Element (Position : Cursor) return Element_Type;'#10'   procedure Replace_Element (Container : in out Map; Position : Cursor; New_Item : Element_Type);'#10,
+    '   procedure Query_Element (Position : Cursor; Process : access procedure (Key : Key_Type; Element : Element_Type));'#10'   procedure Assign (Target : in out Map; Source : Map);'#10'   function Copy (Source : Map) return Map;'#10,
+    '   procedure Move (Target : in out Map; Source : in out Map);'#10'   procedure Insert (Container : in out Map; Key : Key_Type; New_Item : Element_Type;'#10'                     Position : out Cursor; Inserted : out Boolean);'#10,
+    '   procedure Insert (Container : in out Map; Key : Key_Type; New_Item : Element_Type);'#10'   procedure Include (Container : in out Map; Key : Key_Type; New_Item : Element_Type);'#10,
+    '   procedure Replace (Container : in out Map; Key : Key_Type; New_Item : Element_Type);'#10'   procedure Exclude (Container : in out Map; Key : Key_Type);'#10'   procedure Delete (Container : in out Map; Key : Key_Type);'#10,
+    '   procedure Delete (Container : in out Map; Position : in out Cursor);'#10'   procedure Delete_First (Container : in out Map);'#10'   procedure Delete_Last (Container : in out Map);'#10'   function First (Container : Map) return Cursor;'#10,
+    '   function First_Element (Container : Map) return Element_Type;'#10'   function First_Key (Container : Map) return Key_Type;'#10'   function Last (Container : Map) return Cursor;'#10'   function Last_Element (Container : Map) return Element_Type;'#10,
+    '   function Last_Key (Container : Map) return Key_Type;'#10'   function Next (Position : Cursor) return Cursor;'#10'   procedure Next (Position : in out Cursor);'#10'   function Previous (Position : Cursor) return Cursor;'#10,
+    '   procedure Previous (Position : in out Cursor);'#10'   function Find (Container : Map; Key : Key_Type) return Cursor;'#10'   function Element (Container : Map; Key : Key_Type) return Element_Type;'#10,
+    '   function Floor (Container : Map; Key : Key_Type) return Cursor;'#10'   function Ceiling (Container : Map; Key : Key_Type) return Cursor;'#10'   function Contains (Container : Map; Key : Key_Type) return Boolean;'#10,
+    '   procedure Iterate (Container : Map; Process : access procedure (Position : Cursor));'#10'   procedure Reverse_Iterate (Container : Map; Process : access procedure (Position : Cursor));'#10'private'#10'   type Key_Access is access Key_Type;'#10,
+    '   type Elem_Access is access Element_Type;'#10'   type Node is record'#10'      K : Key_Access;'#10'      E : Elem_Access;'#10'   end record;'#10'   type Node_Array is array (Positive range <>) of Node;'#10'   type Node_Array_Access is access Node_Array;'#10,
+    '   type Map is tagged record'#10'      Data : Node_Array_Access;'#10'      Len  : Natural := 0;'#10'   end record;'#10'   type Cursor is record'#10'      Data : Node_Array_Access;'#10'      Len  : Natural := 0;'#10'      Pos  : Natural := 0;'#10'   end record;'#10,
+    '   Empty_Map : constant Map := (Data => null, Len => 0);'#10'   No_Element : constant Cursor := (Data => null, Len => 0, Pos => 0);'#10'end Ada.Containers.Indefinite_Ordered_Maps;'#10#10'package body Ada.Containers.Indefinite_Ordered_Maps is'#10#10,
+    '   function Equivalent_Keys (Left, Right : Key_Type) return Boolean is'#10'   begin'#10'      return not (Left < Right) and then not (Right < Left);'#10'   end Equivalent_Keys;'#10#10,
+    '   --  position de Key (Found) ou de son insertion (recherche dichotomique)'#10'   procedure Search (M : Map; Key : Key_Type; P : out Natural; Found : out Boolean) is'#10'      Lo : Natural := 1;'#10'      Hi : Natural := M.Len;'#10'      Mid : Natural;'#10,
+    '   begin'#10'      Found := False;'#10'      while Lo <= Hi loop'#10'         Mid := (Lo + Hi) / 2;'#10'         if Key < M.Data (Mid).K.all then'#10'            Hi := Mid - 1;'#10'         elsif M.Data (Mid).K.all < Key then'#10'            Lo := Mid + 1;'#10,
+    '         else'#10'            P := Mid;'#10'            Found := True;'#10'            return;'#10'         end if;'#10'      end loop;'#10'      P := Lo;'#10'   end Search;'#10#10'   procedure Grow (M : in out Map; N : Natural) is'#10'      D : Node_Array_Access;'#10'   begin'#10,
+    '      if M.Data /= null and then M.Data''Length >= N then return; end if;'#10'      D := new Node_Array (1 .. N + N / 2 + 8);'#10'      if M.Len > 0 then'#10'         D (1 .. M.Len) := M.Data (1 .. M.Len);'#10'      end if;'#10'      M.Data := D;'#10,
+    '   end Grow;'#10#10'   function Cur (M : Map; P : Natural) return Cursor is'#10'   begin'#10'      if P < 1 or P > M.Len then return No_Element; end if;'#10'      return (Data => M.Data, Len => M.Len, Pos => P);'#10'   end Cur;'#10#10,
+    '   function Has_Element (Position : Cursor) return Boolean is'#10'   begin'#10'      return Position.Pos > 0;'#10'   end Has_Element;'#10#10'   function "=" (Left, Right : Map) return Boolean is'#10'   begin'#10,
+    '      if Left.Len /= Right.Len then return False; end if;'#10'      for I in 1 .. Left.Len loop'#10'         if not Equivalent_Keys (Left.Data (I).K.all, Right.Data (I).K.all) then return False; end if;'#10,
+    '         if not (Left.Data (I).E.all = Right.Data (I).E.all) then return False; end if;'#10'      end loop;'#10'      return True;'#10'   end "=";'#10#10'   function Length (Container : Map) return Count_Type is'#10'   begin'#10,
+    '      return Count_Type (Container.Len);'#10'   end Length;'#10#10'   function Is_Empty (Container : Map) return Boolean is'#10'   begin'#10'      return Container.Len = 0;'#10'   end Is_Empty;'#10#10'   procedure Clear (Container : in out Map) is'#10'   begin'#10,
+    '      Container.Data := null;'#10'      Container.Len := 0;'#10'   end Clear;'#10#10'   function Key (Position : Cursor) return Key_Type is'#10'   begin'#10'      if Position.Pos = 0 then raise Constraint_Error with "curseur vide"; end if;'#10,
+    '      return Position.Data (Position.Pos).K.all;'#10'   end Key;'#10#10'   function Element (Position : Cursor) return Element_Type is'#10'   begin'#10'      if Position.Pos = 0 then raise Constraint_Error with "curseur vide"; end if;'#10,
+    '      return Position.Data (Position.Pos).E.all;'#10'   end Element;'#10#10'   procedure Replace_Element (Container : in out Map; Position : Cursor; New_Item : Element_Type) is'#10'   begin'#10,
+    '      if Position.Pos = 0 then raise Constraint_Error with "curseur vide"; end if;'#10'      Position.Data (Position.Pos).E := new Element_Type''(New_Item);'#10'   end Replace_Element;'#10#10,
+    '   procedure Query_Element (Position : Cursor; Process : access procedure (Key : Key_Type; Element : Element_Type)) is'#10'   begin'#10'      if Position.Pos = 0 then raise Constraint_Error with "curseur vide"; end if;'#10,
+    '      Process (Position.Data (Position.Pos).K.all, Position.Data (Position.Pos).E.all);'#10'   end Query_Element;'#10#10'   function Copy (Source : Map) return Map is'#10'      R : Map;'#10'   begin'#10'      if Source.Len > 0 then'#10,
+    '         Grow (R, Source.Len);'#10'         R.Data (1 .. Source.Len) := Source.Data (1 .. Source.Len);'#10'         R.Len := Source.Len;'#10'      end if;'#10'      return R;'#10'   end Copy;'#10#10'   procedure Assign (Target : in out Map; Source : Map) is'#10,
+    '   begin'#10'      Target := Copy (Source);'#10'   end Assign;'#10#10'   procedure Move (Target : in out Map; Source : in out Map) is'#10'   begin'#10'      Target := Source;'#10'      Source.Data := null;'#10'      Source.Len := 0;'#10'   end Move;'#10#10,
+    '   procedure Insert (Container : in out Map; Key : Key_Type; New_Item : Element_Type;'#10'                     Position : out Cursor; Inserted : out Boolean) is'#10'      P : Natural;'#10'      Found : Boolean;'#10'   begin'#10,
+    '      Search (Container, Key, P, Found);'#10'      if Found then'#10'         Inserted := False;'#10'         Position := Cur (Container, P);'#10'         return;'#10'      end if;'#10'      Grow (Container, Container.Len + 1);'#10,
+    '      for I in reverse P .. Container.Len loop'#10'         Container.Data (I + 1) := Container.Data (I);'#10'      end loop;'#10'      Container.Data (P) := (K => new Key_Type''(Key), E => new Element_Type''(New_Item));'#10,
+    '      Container.Len := Container.Len + 1;'#10'      Inserted := True;'#10'      Position := Cur (Container, P);'#10'   end Insert;'#10#10'   procedure Insert (Container : in out Map; Key : Key_Type; New_Item : Element_Type) is'#10'      C : Cursor;'#10,
+    '      Ok : Boolean;'#10'   begin'#10'      Insert (Container, Key, New_Item, C, Ok);'#10'      if not Ok then raise Constraint_Error with "cle deja presente"; end if;'#10'   end Insert;'#10#10,
+    '   procedure Include (Container : in out Map; Key : Key_Type; New_Item : Element_Type) is'#10'      C : Cursor;'#10'      Ok : Boolean;'#10'   begin'#10'      Insert (Container, Key, New_Item, C, Ok);'#10'      if not Ok then'#10,
+    '         Container.Data (C.Pos) := (K => new Key_Type''(Key), E => new Element_Type''(New_Item));'#10'      end if;'#10'   end Include;'#10#10'   procedure Replace (Container : in out Map; Key : Key_Type; New_Item : Element_Type) is'#10'      P : Natural;'#10,
+    '      Found : Boolean;'#10'   begin'#10'      Search (Container, Key, P, Found);'#10'      if not Found then raise Constraint_Error with "cle absente"; end if;'#10'      Container.Data (P) := (K => new Key_Type''(Key), E => new Element_Type''(New_Item));'#10,
+    '   end Replace;'#10#10'   procedure Remove (Container : in out Map; P : Natural) is'#10'   begin'#10'      for I in P .. Container.Len - 1 loop'#10'         Container.Data (I) := Container.Data (I + 1);'#10'      end loop;'#10,
+    '      Container.Len := Container.Len - 1;'#10'   end Remove;'#10#10'   procedure Exclude (Container : in out Map; Key : Key_Type) is'#10'      P : Natural;'#10'      Found : Boolean;'#10'   begin'#10'      Search (Container, Key, P, Found);'#10,
+    '      if Found then Remove (Container, P); end if;'#10'   end Exclude;'#10#10'   procedure Delete (Container : in out Map; Key : Key_Type) is'#10'      P : Natural;'#10'      Found : Boolean;'#10'   begin'#10'      Search (Container, Key, P, Found);'#10,
+    '      if not Found then raise Constraint_Error with "cle absente"; end if;'#10'      Remove (Container, P);'#10'   end Delete;'#10#10'   procedure Delete (Container : in out Map; Position : in out Cursor) is'#10'   begin'#10,
+    '      if Position.Pos = 0 then raise Constraint_Error with "curseur vide"; end if;'#10'      Remove (Container, Position.Pos);'#10'      Position := No_Element;'#10'   end Delete;'#10#10'   procedure Delete_First (Container : in out Map) is'#10'   begin'#10,
+    '      if Container.Len > 0 then Remove (Container, 1); end if;'#10'   end Delete_First;'#10#10'   procedure Delete_Last (Container : in out Map) is'#10'   begin'#10'      if Container.Len > 0 then Container.Len := Container.Len - 1; end if;'#10,
+    '   end Delete_Last;'#10#10'   function First (Container : Map) return Cursor is'#10'   begin'#10'      return Cur (Container, 1);'#10'   end First;'#10#10'   function First_Element (Container : Map) return Element_Type is'#10'   begin'#10,
+    '      if Container.Len = 0 then raise Constraint_Error with "table vide"; end if;'#10'      return Container.Data (1).E.all;'#10'   end First_Element;'#10#10'   function First_Key (Container : Map) return Key_Type is'#10'   begin'#10,
+    '      if Container.Len = 0 then raise Constraint_Error with "table vide"; end if;'#10'      return Container.Data (1).K.all;'#10'   end First_Key;'#10#10'   function Last (Container : Map) return Cursor is'#10'   begin'#10,
+    '      return Cur (Container, Container.Len);'#10'   end Last;'#10#10'   function Last_Element (Container : Map) return Element_Type is'#10'   begin'#10'      if Container.Len = 0 then raise Constraint_Error with "table vide"; end if;'#10,
+    '      return Container.Data (Container.Len).E.all;'#10'   end Last_Element;'#10#10'   function Last_Key (Container : Map) return Key_Type is'#10'   begin'#10'      if Container.Len = 0 then raise Constraint_Error with "table vide"; end if;'#10,
+    '      return Container.Data (Container.Len).K.all;'#10'   end Last_Key;'#10#10'   function Next (Position : Cursor) return Cursor is'#10'   begin'#10'      if Position.Pos = 0 or Position.Pos >= Position.Len then return No_Element; end if;'#10,
+    '      return (Data => Position.Data, Len => Position.Len, Pos => Position.Pos + 1);'#10'   end Next;'#10#10'   procedure Next (Position : in out Cursor) is'#10'   begin'#10'      Position := Next (Position);'#10'   end Next;'#10#10,
+    '   function Previous (Position : Cursor) return Cursor is'#10'   begin'#10'      if Position.Pos <= 1 then return No_Element; end if;'#10'      return (Data => Position.Data, Len => Position.Len, Pos => Position.Pos - 1);'#10'   end Previous;'#10#10,
+    '   procedure Previous (Position : in out Cursor) is'#10'   begin'#10'      Position := Previous (Position);'#10'   end Previous;'#10#10'   function Find (Container : Map; Key : Key_Type) return Cursor is'#10'      P : Natural;'#10'      Found : Boolean;'#10'   begin'#10,
+    '      Search (Container, Key, P, Found);'#10'      if not Found then return No_Element; end if;'#10'      return Cur (Container, P);'#10'   end Find;'#10#10'   function Element (Container : Map; Key : Key_Type) return Element_Type is'#10'      P : Natural;'#10,
+    '      Found : Boolean;'#10'   begin'#10'      Search (Container, Key, P, Found);'#10'      if not Found then raise Constraint_Error with "cle absente"; end if;'#10'      return Container.Data (P).E.all;'#10'   end Element;'#10#10,
+    '   function Floor (Container : Map; Key : Key_Type) return Cursor is'#10'      P : Natural;'#10'      Found : Boolean;'#10'   begin'#10'      Search (Container, Key, P, Found);'#10'      if Found then return Cur (Container, P); end if;'#10,
+    '      return Cur (Container, P - 1);'#10'   end Floor;'#10#10'   function Ceiling (Container : Map; Key : Key_Type) return Cursor is'#10'      P : Natural;'#10'      Found : Boolean;'#10'   begin'#10'      Search (Container, Key, P, Found);'#10,
+    '      return Cur (Container, P);'#10'   end Ceiling;'#10#10'   function Contains (Container : Map; Key : Key_Type) return Boolean is'#10'      P : Natural;'#10'      Found : Boolean;'#10'   begin'#10'      Search (Container, Key, P, Found);'#10'      return Found;'#10,
+    '   end Contains;'#10#10'   procedure Iterate (Container : Map; Process : access procedure (Position : Cursor)) is'#10'   begin'#10'      for I in 1 .. Container.Len loop'#10'         Process (Cur (Container, I));'#10'      end loop;'#10'   end Iterate;'#10#10,
+    '   procedure Reverse_Iterate (Container : Map; Process : access procedure (Position : Cursor)) is'#10'   begin'#10'      for I in reverse 1 .. Container.Len loop'#10'         Process (Cur (Container, I));'#10'      end loop;'#10'   end Reverse_Iterate;'#10,
+    'end Ada.Containers.Indefinite_Ordered_Maps;'#10#10'generic'#10'   type Key_Type is private;'#10'   type Element_Type is private;'#10'   with function "<" (Left, Right : Key_Type) return Boolean is <>;'#10,
+    '   with function "=" (Left, Right : Element_Type) return Boolean is <>;'#10'package Ada.Containers.Ordered_Maps is'#10'   function Equivalent_Keys (Left, Right : Key_Type) return Boolean;'#10'   type Map is tagged private;'#10'   type Cursor is private;'#10,
+    '   Empty_Map : constant Map;'#10'   No_Element : constant Cursor;'#10'   function Has_Element (Position : Cursor) return Boolean;'#10'   function "=" (Left, Right : Map) return Boolean;'#10'   function Length (Container : Map) return Count_Type;'#10,
+    '   function Is_Empty (Container : Map) return Boolean;'#10'   procedure Clear (Container : in out Map);'#10'   function Key (Position : Cursor) return Key_Type;'#10'   function Element (Position : Cursor) return Element_Type;'#10,
+    '   procedure Replace_Element (Container : in out Map; Position : Cursor; New_Item : Element_Type);'#10'   procedure Query_Element (Position : Cursor; Process : access procedure (Key : Key_Type; Element : Element_Type));'#10,
+    '   procedure Assign (Target : in out Map; Source : Map);'#10'   function Copy (Source : Map) return Map;'#10'   procedure Move (Target : in out Map; Source : in out Map);'#10,
+    '   procedure Insert (Container : in out Map; Key : Key_Type; New_Item : Element_Type;'#10'                     Position : out Cursor; Inserted : out Boolean);'#10,
+    '   procedure Insert (Container : in out Map; Key : Key_Type; New_Item : Element_Type);'#10'   procedure Include (Container : in out Map; Key : Key_Type; New_Item : Element_Type);'#10,
+    '   procedure Replace (Container : in out Map; Key : Key_Type; New_Item : Element_Type);'#10'   procedure Exclude (Container : in out Map; Key : Key_Type);'#10'   procedure Delete (Container : in out Map; Key : Key_Type);'#10,
+    '   procedure Delete (Container : in out Map; Position : in out Cursor);'#10'   procedure Delete_First (Container : in out Map);'#10'   procedure Delete_Last (Container : in out Map);'#10'   function First (Container : Map) return Cursor;'#10,
+    '   function First_Element (Container : Map) return Element_Type;'#10'   function First_Key (Container : Map) return Key_Type;'#10'   function Last (Container : Map) return Cursor;'#10'   function Last_Element (Container : Map) return Element_Type;'#10,
+    '   function Last_Key (Container : Map) return Key_Type;'#10'   function Next (Position : Cursor) return Cursor;'#10'   procedure Next (Position : in out Cursor);'#10'   function Previous (Position : Cursor) return Cursor;'#10,
+    '   procedure Previous (Position : in out Cursor);'#10'   function Find (Container : Map; Key : Key_Type) return Cursor;'#10'   function Element (Container : Map; Key : Key_Type) return Element_Type;'#10,
+    '   function Floor (Container : Map; Key : Key_Type) return Cursor;'#10'   function Ceiling (Container : Map; Key : Key_Type) return Cursor;'#10'   function Contains (Container : Map; Key : Key_Type) return Boolean;'#10,
+    '   procedure Iterate (Container : Map; Process : access procedure (Position : Cursor));'#10'   procedure Reverse_Iterate (Container : Map; Process : access procedure (Position : Cursor));'#10'private'#10'   type Key_Access is access Key_Type;'#10,
+    '   type Elem_Access is access Element_Type;'#10'   type Node is record'#10'      K : Key_Access;'#10'      E : Elem_Access;'#10'   end record;'#10'   type Node_Array is array (Positive range <>) of Node;'#10'   type Node_Array_Access is access Node_Array;'#10,
+    '   type Map is tagged record'#10'      Data : Node_Array_Access;'#10'      Len  : Natural := 0;'#10'   end record;'#10'   type Cursor is record'#10'      Data : Node_Array_Access;'#10'      Len  : Natural := 0;'#10'      Pos  : Natural := 0;'#10'   end record;'#10,
+    '   Empty_Map : constant Map := (Data => null, Len => 0);'#10'   No_Element : constant Cursor := (Data => null, Len => 0, Pos => 0);'#10'end Ada.Containers.Ordered_Maps;'#10#10'package body Ada.Containers.Ordered_Maps is'#10#10,
+    '   function Equivalent_Keys (Left, Right : Key_Type) return Boolean is'#10'   begin'#10'      return not (Left < Right) and then not (Right < Left);'#10'   end Equivalent_Keys;'#10#10,
+    '   --  position de Key (Found) ou de son insertion (recherche dichotomique)'#10'   procedure Search (M : Map; Key : Key_Type; P : out Natural; Found : out Boolean) is'#10'      Lo : Natural := 1;'#10'      Hi : Natural := M.Len;'#10'      Mid : Natural;'#10,
+    '   begin'#10'      Found := False;'#10'      while Lo <= Hi loop'#10'         Mid := (Lo + Hi) / 2;'#10'         if Key < M.Data (Mid).K.all then'#10'            Hi := Mid - 1;'#10'         elsif M.Data (Mid).K.all < Key then'#10'            Lo := Mid + 1;'#10,
+    '         else'#10'            P := Mid;'#10'            Found := True;'#10'            return;'#10'         end if;'#10'      end loop;'#10'      P := Lo;'#10'   end Search;'#10#10'   procedure Grow (M : in out Map; N : Natural) is'#10'      D : Node_Array_Access;'#10'   begin'#10,
+    '      if M.Data /= null and then M.Data''Length >= N then return; end if;'#10'      D := new Node_Array (1 .. N + N / 2 + 8);'#10'      if M.Len > 0 then'#10'         D (1 .. M.Len) := M.Data (1 .. M.Len);'#10'      end if;'#10'      M.Data := D;'#10,
+    '   end Grow;'#10#10'   function Cur (M : Map; P : Natural) return Cursor is'#10'   begin'#10'      if P < 1 or P > M.Len then return No_Element; end if;'#10'      return (Data => M.Data, Len => M.Len, Pos => P);'#10'   end Cur;'#10#10,
+    '   function Has_Element (Position : Cursor) return Boolean is'#10'   begin'#10'      return Position.Pos > 0;'#10'   end Has_Element;'#10#10'   function "=" (Left, Right : Map) return Boolean is'#10'   begin'#10,
+    '      if Left.Len /= Right.Len then return False; end if;'#10'      for I in 1 .. Left.Len loop'#10'         if not Equivalent_Keys (Left.Data (I).K.all, Right.Data (I).K.all) then return False; end if;'#10,
+    '         if not (Left.Data (I).E.all = Right.Data (I).E.all) then return False; end if;'#10'      end loop;'#10'      return True;'#10'   end "=";'#10#10'   function Length (Container : Map) return Count_Type is'#10'   begin'#10,
+    '      return Count_Type (Container.Len);'#10'   end Length;'#10#10'   function Is_Empty (Container : Map) return Boolean is'#10'   begin'#10'      return Container.Len = 0;'#10'   end Is_Empty;'#10#10'   procedure Clear (Container : in out Map) is'#10'   begin'#10,
+    '      Container.Data := null;'#10'      Container.Len := 0;'#10'   end Clear;'#10#10'   function Key (Position : Cursor) return Key_Type is'#10'   begin'#10'      if Position.Pos = 0 then raise Constraint_Error with "curseur vide"; end if;'#10,
+    '      return Position.Data (Position.Pos).K.all;'#10'   end Key;'#10#10'   function Element (Position : Cursor) return Element_Type is'#10'   begin'#10'      if Position.Pos = 0 then raise Constraint_Error with "curseur vide"; end if;'#10,
+    '      return Position.Data (Position.Pos).E.all;'#10'   end Element;'#10#10'   procedure Replace_Element (Container : in out Map; Position : Cursor; New_Item : Element_Type) is'#10'   begin'#10,
+    '      if Position.Pos = 0 then raise Constraint_Error with "curseur vide"; end if;'#10'      Position.Data (Position.Pos).E := new Element_Type''(New_Item);'#10'   end Replace_Element;'#10#10,
+    '   procedure Query_Element (Position : Cursor; Process : access procedure (Key : Key_Type; Element : Element_Type)) is'#10'   begin'#10'      if Position.Pos = 0 then raise Constraint_Error with "curseur vide"; end if;'#10,
+    '      Process (Position.Data (Position.Pos).K.all, Position.Data (Position.Pos).E.all);'#10'   end Query_Element;'#10#10'   function Copy (Source : Map) return Map is'#10'      R : Map;'#10'   begin'#10'      if Source.Len > 0 then'#10,
+    '         Grow (R, Source.Len);'#10'         R.Data (1 .. Source.Len) := Source.Data (1 .. Source.Len);'#10'         R.Len := Source.Len;'#10'      end if;'#10'      return R;'#10'   end Copy;'#10#10'   procedure Assign (Target : in out Map; Source : Map) is'#10,
+    '   begin'#10'      Target := Copy (Source);'#10'   end Assign;'#10#10'   procedure Move (Target : in out Map; Source : in out Map) is'#10'   begin'#10'      Target := Source;'#10'      Source.Data := null;'#10'      Source.Len := 0;'#10'   end Move;'#10#10,
+    '   procedure Insert (Container : in out Map; Key : Key_Type; New_Item : Element_Type;'#10'                     Position : out Cursor; Inserted : out Boolean) is'#10'      P : Natural;'#10'      Found : Boolean;'#10'   begin'#10,
+    '      Search (Container, Key, P, Found);'#10'      if Found then'#10'         Inserted := False;'#10'         Position := Cur (Container, P);'#10'         return;'#10'      end if;'#10'      Grow (Container, Container.Len + 1);'#10,
+    '      for I in reverse P .. Container.Len loop'#10'         Container.Data (I + 1) := Container.Data (I);'#10'      end loop;'#10'      Container.Data (P) := (K => new Key_Type''(Key), E => new Element_Type''(New_Item));'#10,
+    '      Container.Len := Container.Len + 1;'#10'      Inserted := True;'#10'      Position := Cur (Container, P);'#10'   end Insert;'#10#10'   procedure Insert (Container : in out Map; Key : Key_Type; New_Item : Element_Type) is'#10'      C : Cursor;'#10,
+    '      Ok : Boolean;'#10'   begin'#10'      Insert (Container, Key, New_Item, C, Ok);'#10'      if not Ok then raise Constraint_Error with "cle deja presente"; end if;'#10'   end Insert;'#10#10,
+    '   procedure Include (Container : in out Map; Key : Key_Type; New_Item : Element_Type) is'#10'      C : Cursor;'#10'      Ok : Boolean;'#10'   begin'#10'      Insert (Container, Key, New_Item, C, Ok);'#10'      if not Ok then'#10,
+    '         Container.Data (C.Pos) := (K => new Key_Type''(Key), E => new Element_Type''(New_Item));'#10'      end if;'#10'   end Include;'#10#10'   procedure Replace (Container : in out Map; Key : Key_Type; New_Item : Element_Type) is'#10'      P : Natural;'#10,
+    '      Found : Boolean;'#10'   begin'#10'      Search (Container, Key, P, Found);'#10'      if not Found then raise Constraint_Error with "cle absente"; end if;'#10'      Container.Data (P) := (K => new Key_Type''(Key), E => new Element_Type''(New_Item));'#10,
+    '   end Replace;'#10#10'   procedure Remove (Container : in out Map; P : Natural) is'#10'   begin'#10'      for I in P .. Container.Len - 1 loop'#10'         Container.Data (I) := Container.Data (I + 1);'#10'      end loop;'#10,
+    '      Container.Len := Container.Len - 1;'#10'   end Remove;'#10#10'   procedure Exclude (Container : in out Map; Key : Key_Type) is'#10'      P : Natural;'#10'      Found : Boolean;'#10'   begin'#10'      Search (Container, Key, P, Found);'#10,
+    '      if Found then Remove (Container, P); end if;'#10'   end Exclude;'#10#10'   procedure Delete (Container : in out Map; Key : Key_Type) is'#10'      P : Natural;'#10'      Found : Boolean;'#10'   begin'#10'      Search (Container, Key, P, Found);'#10,
+    '      if not Found then raise Constraint_Error with "cle absente"; end if;'#10'      Remove (Container, P);'#10'   end Delete;'#10#10'   procedure Delete (Container : in out Map; Position : in out Cursor) is'#10'   begin'#10,
+    '      if Position.Pos = 0 then raise Constraint_Error with "curseur vide"; end if;'#10'      Remove (Container, Position.Pos);'#10'      Position := No_Element;'#10'   end Delete;'#10#10'   procedure Delete_First (Container : in out Map) is'#10'   begin'#10,
+    '      if Container.Len > 0 then Remove (Container, 1); end if;'#10'   end Delete_First;'#10#10'   procedure Delete_Last (Container : in out Map) is'#10'   begin'#10'      if Container.Len > 0 then Container.Len := Container.Len - 1; end if;'#10,
+    '   end Delete_Last;'#10#10'   function First (Container : Map) return Cursor is'#10'   begin'#10'      return Cur (Container, 1);'#10'   end First;'#10#10'   function First_Element (Container : Map) return Element_Type is'#10'   begin'#10,
+    '      if Container.Len = 0 then raise Constraint_Error with "table vide"; end if;'#10'      return Container.Data (1).E.all;'#10'   end First_Element;'#10#10'   function First_Key (Container : Map) return Key_Type is'#10'   begin'#10,
+    '      if Container.Len = 0 then raise Constraint_Error with "table vide"; end if;'#10'      return Container.Data (1).K.all;'#10'   end First_Key;'#10#10'   function Last (Container : Map) return Cursor is'#10'   begin'#10,
+    '      return Cur (Container, Container.Len);'#10'   end Last;'#10#10'   function Last_Element (Container : Map) return Element_Type is'#10'   begin'#10'      if Container.Len = 0 then raise Constraint_Error with "table vide"; end if;'#10,
+    '      return Container.Data (Container.Len).E.all;'#10'   end Last_Element;'#10#10'   function Last_Key (Container : Map) return Key_Type is'#10'   begin'#10'      if Container.Len = 0 then raise Constraint_Error with "table vide"; end if;'#10,
+    '      return Container.Data (Container.Len).K.all;'#10'   end Last_Key;'#10#10'   function Next (Position : Cursor) return Cursor is'#10'   begin'#10'      if Position.Pos = 0 or Position.Pos >= Position.Len then return No_Element; end if;'#10,
+    '      return (Data => Position.Data, Len => Position.Len, Pos => Position.Pos + 1);'#10'   end Next;'#10#10'   procedure Next (Position : in out Cursor) is'#10'   begin'#10'      Position := Next (Position);'#10'   end Next;'#10#10,
+    '   function Previous (Position : Cursor) return Cursor is'#10'   begin'#10'      if Position.Pos <= 1 then return No_Element; end if;'#10'      return (Data => Position.Data, Len => Position.Len, Pos => Position.Pos - 1);'#10'   end Previous;'#10#10,
+    '   procedure Previous (Position : in out Cursor) is'#10'   begin'#10'      Position := Previous (Position);'#10'   end Previous;'#10#10'   function Find (Container : Map; Key : Key_Type) return Cursor is'#10'      P : Natural;'#10'      Found : Boolean;'#10'   begin'#10,
+    '      Search (Container, Key, P, Found);'#10'      if not Found then return No_Element; end if;'#10'      return Cur (Container, P);'#10'   end Find;'#10#10'   function Element (Container : Map; Key : Key_Type) return Element_Type is'#10'      P : Natural;'#10,
+    '      Found : Boolean;'#10'   begin'#10'      Search (Container, Key, P, Found);'#10'      if not Found then raise Constraint_Error with "cle absente"; end if;'#10'      return Container.Data (P).E.all;'#10'   end Element;'#10#10,
+    '   function Floor (Container : Map; Key : Key_Type) return Cursor is'#10'      P : Natural;'#10'      Found : Boolean;'#10'   begin'#10'      Search (Container, Key, P, Found);'#10'      if Found then return Cur (Container, P); end if;'#10,
+    '      return Cur (Container, P - 1);'#10'   end Floor;'#10#10'   function Ceiling (Container : Map; Key : Key_Type) return Cursor is'#10'      P : Natural;'#10'      Found : Boolean;'#10'   begin'#10'      Search (Container, Key, P, Found);'#10,
+    '      return Cur (Container, P);'#10'   end Ceiling;'#10#10'   function Contains (Container : Map; Key : Key_Type) return Boolean is'#10'      P : Natural;'#10'      Found : Boolean;'#10'   begin'#10'      Search (Container, Key, P, Found);'#10'      return Found;'#10,
+    '   end Contains;'#10#10'   procedure Iterate (Container : Map; Process : access procedure (Position : Cursor)) is'#10'   begin'#10'      for I in 1 .. Container.Len loop'#10'         Process (Cur (Container, I));'#10'      end loop;'#10'   end Iterate;'#10#10,
+    '   procedure Reverse_Iterate (Container : Map; Process : access procedure (Position : Cursor)) is'#10'   begin'#10'      for I in reverse 1 .. Container.Len loop'#10'         Process (Cur (Container, I));'#10'      end loop;'#10'   end Reverse_Iterate;'#10,
+    'end Ada.Containers.Ordered_Maps;'#10#10'with Ada.IO_Exceptions;'#10'package Ada.Directories is'#10'   function Current_Directory return String;'#10'   procedure Set_Directory (Directory : String);'#10,
+    '   procedure Create_Directory (New_Directory : String; Form : String := "");'#10'   procedure Delete_Directory (Directory : String);'#10'   procedure Create_Path (New_Directory : String; Form : String := "");'#10,
+    '   procedure Delete_Tree (Directory : String);'#10'   procedure Delete_File (Name : String);'#10'   procedure Rename (Old_Name, New_Name : String);'#10'   procedure Copy_File (Source_Name, Target_Name : String; Form : String := "");'#10,
+    '   function Full_Name (Name : String) return String;'#10'   function Simple_Name (Name : String) return String;'#10'   function Containing_Directory (Name : String) return String;'#10'   function Extension (Name : String) return String;'#10,
+    '   function Base_Name (Name : String) return String;'#10'   function Compose (Containing_Directory : String := ""; Name : String; Extension : String := "") return String;'#10'   type File_Kind is (Directory, Ordinary_File, Special_File);'#10,
+    '   type File_Size is range 0 .. Long_Long_Integer''Last;'#10'   function Exists (Name : String) return Boolean;'#10'   function Kind (Name : String) return File_Kind;'#10'   function Size (Name : String) return File_Size;'#10,
+    '   type Directory_Entry_Type is limited private;'#10'   type Filter_Type is array (File_Kind) of Boolean;'#10'   type Search_Type is limited private;'#10'   procedure Start_Search (Search : in out Search_Type; Directory : String; Pattern : String;'#10,
+    '                           Filter : Filter_Type := (others => True));'#10'   procedure End_Search (Search : in out Search_Type);'#10'   function More_Entries (Search : Search_Type) return Boolean;'#10,
+    '   procedure Get_Next_Entry (Search : in out Search_Type; Directory_Entry : out Directory_Entry_Type);'#10'   function Simple_Name (Directory_Entry : Directory_Entry_Type) return String;'#10,
+    '   function Full_Name (Directory_Entry : Directory_Entry_Type) return String;'#10'   function Kind (Directory_Entry : Directory_Entry_Type) return File_Kind;'#10'   function Size (Directory_Entry : Directory_Entry_Type) return File_Size;'#10,
+    '   Status_Error : exception renames Ada.IO_Exceptions.Status_Error;'#10'   Name_Error   : exception renames Ada.IO_Exceptions.Name_Error;'#10'   Use_Error    : exception renames Ada.IO_Exceptions.Use_Error;'#10,
+    '   Device_Error : exception renames Ada.IO_Exceptions.Device_Error;'#10'private'#10'   type Str_Access is access String;'#10'   type Entry_Rec;'#10'   type Entry_Ptr is access Entry_Rec;'#10'   type Entry_Rec is record'#10'      Name : Str_Access;'#10,
+    '      K    : File_Kind := Ordinary_File;'#10'      Sz   : Long_Long_Integer := 0;'#10'      Next : Entry_Ptr;'#10'   end record;'#10'   type Directory_Entry_Type is record'#10'      Name  : Str_Access;'#10'      Dir   : Str_Access;'#10,
+    '      K     : File_Kind := Ordinary_File;'#10'      Sz    : Long_Long_Integer := 0;'#10'      Valid : Boolean := False;'#10'   end record;'#10'   type Search_Type is record'#10'      Dir   : Str_Access;'#10'      First : Entry_Ptr;'#10'      Cur   : Entry_Ptr;'#10,
+    '      Last  : Entry_Ptr;'#10'      Open  : Boolean := False;'#10'   end record;'#10'end Ada.Directories;'#10#10'with Z_Rt;'#10'package body Ada.Directories is'#10'   use Z_Rt;'#10#10'#if OS2 then'#10,
+    '   function DosFindFirst (Spec, PH, Attr, Buf, Cb, PCnt, Level : Integer) return Integer;'#10'   pragma Import (C, DosFindFirst, "DOSCALLS.DosFindFirst");'#10'   function DosFindNext (H, Buf, Cb, PCnt : Integer) return Integer;'#10,
+    '   pragma Import (C, DosFindNext, "DOSCALLS.DosFindNext");'#10'   function DosFindClose (H : Integer) return Integer;'#10'   pragma Import (C, DosFindClose, "DOSCALLS.DosFindClose");'#10,
+    '   function DosQueryPathInfo (Nm, Level, Buf, Cb : Integer) return Integer;'#10'   pragma Import (C, DosQueryPathInfo, "DOSCALLS.DosQueryPathInfo");'#10'   function DosQueryCurrentDisk (PD, PL : Integer) return Integer;'#10,
+    '   pragma Import (C, DosQueryCurrentDisk, "DOSCALLS.DosQueryCurrentDisk");'#10'   function DosQueryCurrentDir (D, Buf, PCb : Integer) return Integer;'#10'   pragma Import (C, DosQueryCurrentDir, "DOSCALLS.DosQueryCurrentDir");'#10,
+    '   function DosSetDefaultDisk (D : Integer) return Integer;'#10'   pragma Import (C, DosSetDefaultDisk, "DOSCALLS.DosSetDefaultDisk");'#10'   function DosSetCurrentDir (Nm : Integer) return Integer;'#10,
+    '   pragma Import (C, DosSetCurrentDir, "DOSCALLS.DosSetCurrentDir");'#10'   function DosCreateDir (Nm, Ea : Integer) return Integer;'#10'   pragma Import (C, DosCreateDir, "DOSCALLS.DosCreateDir");'#10,
+    '   function DosDeleteDir (Nm : Integer) return Integer;'#10'   pragma Import (C, DosDeleteDir, "DOSCALLS.DosDeleteDir");'#10'#end if;'#10'#if WIN32 then'#10'   function FindFirstFileA (Spec, Data : Integer) return Integer;'#10,
+    '   pragma Import (Stdcall, FindFirstFileA, "KERNEL32.FindFirstFileA");'#10'   function FindNextFileA (H, Data : Integer) return Integer;'#10'   pragma Import (Stdcall, FindNextFileA, "KERNEL32.FindNextFileA");'#10,
+    '   function FindClose (H : Integer) return Integer;'#10'   pragma Import (Stdcall, FindClose, "KERNEL32.FindClose");'#10'   function GetFileAttributesA (Nm : Integer) return Integer;'#10,
+    '   pragma Import (Stdcall, GetFileAttributesA, "KERNEL32.GetFileAttributesA");'#10'   function GetCurrentDirectoryA (N, Buf : Integer) return Integer;'#10'   pragma Import (Stdcall, GetCurrentDirectoryA, "KERNEL32.GetCurrentDirectoryA");'#10,
+    '   function SetCurrentDirectoryA (Nm : Integer) return Integer;'#10'   pragma Import (Stdcall, SetCurrentDirectoryA, "KERNEL32.SetCurrentDirectoryA");'#10'   function CreateDirectoryA (Nm, Sec : Integer) return Integer;'#10,
+    '   pragma Import (Stdcall, CreateDirectoryA, "KERNEL32.CreateDirectoryA");'#10'   function RemoveDirectoryA (Nm : Integer) return Integer;'#10'   pragma Import (Stdcall, RemoveDirectoryA, "KERNEL32.RemoveDirectoryA");'#10'#end if;'#10'#if DOS then'#10,
+    '   Regs : array (0 .. 9) of Integer;'#10'   procedure SetRW (K, V : Integer) is'#10'   begin'#10'      Poke_W (Integer (Regs''Address) + 2 * K, V);'#10'   end SetRW;'#10'   function RW (K : Integer) return Integer is'#10'   begin'#10,
+    '      return Peek_W (Integer (Regs''Address) + 2 * K);'#10'   end RW;'#10'   function Int21 (AX, BX, CX, DX, P, KO, KS : Integer) return Boolean is'#10'      Ds : constant Integer := Shr (Startup_Addr (0), 16);'#10'   begin'#10,
+    '      SetRW (0, AX); SetRW (1, BX); SetRW (2, CX); SetRW (3, DX);'#10'      SetRW (4, 0); SetRW (5, 0); SetRW (6, Ds); SetRW (7, Ds);'#10'      if KO >= 0 then'#10'         SetRW (KO, P mod 65536);'#10'         SetRW (KS, Shr (P, 16));'#10'      end if;'#10,
+    '      Intr (16#21#, Integer (Regs''Address));'#10'      return RW (8) mod 2 = 0;'#10'   end Int21;'#10'#end if;'#10#10'   Buf : String (1 .. 600);'#10#10'   procedure To_Z (S : String) is'#10'   begin'#10'      for I in S''Range loop'#10,
+    '         Buf (I - S''First + 1) := S (I);'#10'      end loop;'#10'      Buf (S''Length + 1) := Character''Val (0);'#10'   end To_Z;'#10#10'   function Z_Str (P : Integer) return String is'#10'      N : Integer := 0;'#10'   begin'#10,
+    '      while N < 400 and then Peek_B (P + N) /= 0 loop N := N + 1; end loop;'#10'      declare'#10'         R : String (1 .. N);'#10'      begin'#10'         for I in 1 .. N loop R (I) := Character''Val (Peek_B (P + I - 1)); end loop;'#10'         return R;'#10,
+    '      end;'#10'   end Z_Str;'#10#10'   function Is_Sep (C : Character) return Boolean is'#10'   begin'#10'      return C = ''/'' or C = ''\'';'#10'   end Is_Sep;'#10#10'   function Sep return Character is'#10'   begin'#10'#if LINUX then'#10'      return ''/'';'#10'#else'#10,
+    '      return ''\'';'#10'#end if;'#10'   end Sep;'#10#10'   --  attributs : -1 absent, sinon 1 repertoire, 0 fichier ; Sz : taille'#10'   function Stat (Name : String; Sz : out Long_Long_Integer) return Integer is'#10,
+    '      B : array (0 .. 95) of Integer := (others => 0);'#10'      H : Integer;'#10'   begin'#10'      Sz := 0;'#10'      if Name = "" then return -1; end if;'#10'      To_Z (Name);'#10'#if LINUX then'#10,
+    '      if Syscall (106, Integer (Buf''Address), Integer (B''Address), 0) /= 0 then return -1; end if;'#10'      Sz := Long_Long_Integer (B (5));'#10'      if Peek_W (Integer (B''Address) + 8) / 4096 = 4 then return 1; end if;'#10'      return 0;'#10,
+    '#elsif OS2 then'#10'      if DosQueryPathInfo (Integer (Buf''Address), 1, Integer (B''Address), 24) /= 0 then return -1; end if;'#10'      Sz := Long_Long_Integer (B (3));'#10'      if (B (5) / 16) mod 2 = 1 then return 1; end if;'#10'      return 0;'#10,
+    '#elsif WIN32 then'#10'      H := GetFileAttributesA (Integer (Buf''Address));'#10'      if H = -1 then return -1; end if;'#10'      if (H / 16) mod 2 = 1 then return 1; end if;'#10'      H := FindFirstFileA (Integer (Buf''Address), Integer (B''Address));'#10,
+    '      if H /= -1 then'#10'         Sz := Long_Long_Integer (B (8));'#10'         H := FindClose (H);'#10'      end if;'#10'      return 0;'#10'#else'#10'      if not Int21 (16#4300#, 0, 0, 0, Integer (Buf''Address), 3, 6) then return -1; end if;'#10,
+    '      if (RW (2) / 16) mod 2 = 1 then return 1; end if;'#10'      return 0;'#10'#end if;'#10'   end Stat;'#10#10'   function Exists (Name : String) return Boolean is'#10'      Sz : Long_Long_Integer;'#10'   begin'#10'      return Stat (Name, Sz) >= 0;'#10'   end Exists;'#10#10,
+    '   function Kind (Name : String) return File_Kind is'#10'      Sz : Long_Long_Integer;'#10'      R : constant Integer := Stat (Name, Sz);'#10'   begin'#10'      if R < 0 then raise Name_Error with Name; end if;'#10,
+    '      if R = 1 then return Directory; end if;'#10'      return Ordinary_File;'#10'   end Kind;'#10#10'   function Size (Name : String) return File_Size is'#10'      Sz : Long_Long_Integer;'#10'   begin'#10,
+    '      if Stat (Name, Sz) < 0 then raise Name_Error with Name; end if;'#10'      return File_Size (Sz);'#10'   end Size;'#10#10'   function Current_Directory return String is'#10'      R, N : Integer;'#10'      D : array (0 .. 1) of Integer := (others => 0);'#10,
+    '   begin'#10'#if LINUX then'#10'      R := Syscall (183, Integer (Buf''Address), 512, 0);'#10'      if R <= 0 then raise Use_Error; end if;'#10'      return Z_Str (Integer (Buf''Address));'#10'#elsif OS2 then'#10,
+    '      R := DosQueryCurrentDisk (Integer (D''Address), Integer (D''Address) + 4);'#10'      D (1) := 512;'#10'      Buf (1) := Character''Val (64 + D (0));'#10'      Buf (2) := '':'';'#10'      Buf (3) := ''\'';'#10,
+    '      if DosQueryCurrentDir (0, Integer (Buf''Address) + 3, Integer (D''Address) + 4) /= 0 then raise Use_Error; end if;'#10'      return Z_Str (Integer (Buf''Address));'#10'#elsif WIN32 then'#10,
+    '      N := GetCurrentDirectoryA (512, Integer (Buf''Address));'#10'      if N <= 0 then raise Use_Error; end if;'#10'      return Z_Str (Integer (Buf''Address));'#10'#else'#10'      if not Int21 (16#1900#, 0, 0, 0, 0, -1, 0) then raise Use_Error; end if;'#10,
+    '      Buf (1) := Character''Val (65 + RW (0) mod 256);'#10'      Buf (2) := '':'';'#10'      Buf (3) := ''\'';'#10'      if not Int21 (16#4700#, 0, 0, 0, Integer (Buf''Address) + 3, 4, 6) then raise Use_Error; end if;'#10,
+    '      return Z_Str (Integer (Buf''Address));'#10'#end if;'#10'   end Current_Directory;'#10#10'   procedure Set_Directory (Directory : String) is'#10'      R : Integer;'#10'      Ok : Boolean := True;'#10'      Up : Character;'#10'   begin'#10'      To_Z (Directory);'#10,
+    '#if LINUX then'#10'      Ok := Syscall (12, Integer (Buf''Address), 0, 0) = 0;'#10'#else'#10'      if Directory''Length >= 2 and then Directory (Directory''First + 1) = '':'' then'#10'         Up := Upper (Directory (Directory''First));'#10'#if OS2 then'#10,
+    '         Ok := DosSetDefaultDisk (Character''Pos (Up) - 64) = 0;'#10'#elsif DOS then'#10'         Ok := Int21 (16#0E00#, 0, 0, Character''Pos (Up) - 65, 0, -1, 0);'#10'#end if;'#10'      end if;'#10,
+    '      if Ok and then (Directory''Length > 2 or else Directory''Length < 2'#10'                      or else Directory (Directory''First + 1) /= '':'') then'#10'#if OS2 then'#10'         Ok := DosSetCurrentDir (Integer (Buf''Address)) = 0;'#10,
+    '#elsif WIN32 then'#10'         Ok := SetCurrentDirectoryA (Integer (Buf''Address)) /= 0;'#10'#else'#10'         Ok := Int21 (16#3B00#, 0, 0, 0, Integer (Buf''Address), 3, 6);'#10'#end if;'#10'      end if;'#10'#end if;'#10,
+    '      if not Ok then raise Name_Error with Directory; end if;'#10'   end Set_Directory;'#10#10'   procedure Create_Directory (New_Directory : String; Form : String := "") is'#10'      Ok : Boolean;'#10'   begin'#10'      To_Z (New_Directory);'#10'#if LINUX then'#10,
+    '      Ok := Syscall (39, Integer (Buf''Address), 8#755#, 0) = 0;'#10'#elsif OS2 then'#10'      Ok := DosCreateDir (Integer (Buf''Address), 0) = 0;'#10'#elsif WIN32 then'#10'      Ok := CreateDirectoryA (Integer (Buf''Address), 0) /= 0;'#10'#else'#10,
+    '      Ok := Int21 (16#3900#, 0, 0, 0, Integer (Buf''Address), 3, 6);'#10'#end if;'#10'      if not Ok then'#10'         if Exists (New_Directory) then raise Use_Error with New_Directory; end if;'#10'         raise Name_Error with New_Directory;'#10,
+    '      end if;'#10'   end Create_Directory;'#10#10'   procedure Delete_Directory (Directory : String) is'#10'      Ok : Boolean;'#10'   begin'#10'      To_Z (Directory);'#10'#if LINUX then'#10'      Ok := Syscall (40, Integer (Buf''Address), 0, 0) = 0;'#10'#elsif OS2 then'#10,
+    '      Ok := DosDeleteDir (Integer (Buf''Address)) = 0;'#10'#elsif WIN32 then'#10'      Ok := RemoveDirectoryA (Integer (Buf''Address)) /= 0;'#10'#else'#10'      Ok := Int21 (16#3A00#, 0, 0, 0, Integer (Buf''Address), 3, 6);'#10'#end if;'#10'      if not Ok then'#10,
+    '         if Exists (Directory) then raise Use_Error with Directory; end if;'#10'         raise Name_Error with Directory;'#10'      end if;'#10'   end Delete_Directory;'#10#10'   procedure Create_Path (New_Directory : String; Form : String := "") is'#10,
+    '   begin'#10'      for I in New_Directory''Range loop'#10'         if I > New_Directory''First and then Is_Sep (New_Directory (I))'#10'           and then New_Directory (I - 1) /= '':'''#10,
+    '           and then not Exists (New_Directory (New_Directory''First .. I - 1))'#10'         then'#10'            Create_Directory (New_Directory (New_Directory''First .. I - 1));'#10'         end if;'#10'      end loop;'#10,
+    '      if not Exists (New_Directory) then'#10'         Create_Directory (New_Directory);'#10'      end if;'#10'   end Create_Path;'#10#10'   procedure Delete_File (Name : String) is'#10'   begin'#10,
+    '      if not Exists (Name) then raise Name_Error with Name; end if;'#10'      if not Os_Delete (Name) then raise Use_Error with Name; end if;'#10'   end Delete_File;'#10#10'   procedure Rename (Old_Name, New_Name : String) is'#10'   begin'#10,
+    '      if not Exists (Old_Name) then raise Name_Error with Old_Name; end if;'#10'      if Exists (New_Name) then raise Use_Error with New_Name; end if;'#10'      if not Os_Rename (Old_Name, New_Name) then raise Use_Error with Old_Name; end if;'#10,
+    '   end Rename;'#10#10'   procedure Copy_File (Source_Name, Target_Name : String; Form : String := "") is'#10'      I, O, N, W : Integer;'#10'      B : String (1 .. 4096);'#10'   begin'#10'      I := Os_Open (Source_Name, 0);'#10,
+    '      if I < 0 then raise Name_Error with Source_Name; end if;'#10'      O := Os_Open (Target_Name, 1);'#10'      if O < 0 then Os_Close (I); raise Use_Error with Target_Name; end if;'#10'      loop'#10,
+    '         N := Os_Read (I, Integer (B''Address), B''Length);'#10'         exit when N <= 0;'#10'         W := Os_Write (O, Integer (B''Address), N);'#10'      end loop;'#10'      Os_Close (I);'#10'      Os_Close (O);'#10'   end Copy_File;'#10#10,
+    '   function Simple_Name (Name : String) return String is'#10'   begin'#10'      for I in reverse Name''Range loop'#10'         if Is_Sep (Name (I)) or (Name (I) = '':'' and I = Name''First + 1) then'#10'            return Name (I + 1 .. Name''Last);'#10,
+    '         end if;'#10'      end loop;'#10'      return Name;'#10'   end Simple_Name;'#10#10'   function Containing_Directory (Name : String) return String is'#10'   begin'#10'      for I in reverse Name''Range loop'#10'         if Is_Sep (Name (I)) then'#10,
+    '            if I = Name''First or else (I = Name''First + 2 and then Name (I - 1) = '':'') then'#10'               return Name (Name''First .. I);'#10'            end if;'#10'            return Name (Name''First .. I - 1);'#10'         end if;'#10'      end loop;'#10,
+    '      return Current_Directory;'#10'   end Containing_Directory;'#10#10'   function Extension (Name : String) return String is'#10'      S : constant String := Simple_Name (Name);'#10'   begin'#10'      for I in reverse S''Range loop'#10,
+    '         if S (I) = ''.'' then return S (I + 1 .. S''Last); end if;'#10'      end loop;'#10'      return "";'#10'   end Extension;'#10#10'   function Base_Name (Name : String) return String is'#10'      S : constant String := Simple_Name (Name);'#10'   begin'#10,
+    '      for I in reverse S''Range loop'#10'         if S (I) = ''.'' then return S (S''First .. I - 1); end if;'#10'      end loop;'#10'      return S;'#10'   end Base_Name;'#10#10,
+    '   function Compose (Containing_Directory : String := ""; Name : String; Extension : String := "") return String is'#10'      function With_Ext return String is'#10'      begin'#10'         if Extension = "" then return Name; end if;'#10,
+    '         return Name & "." & Extension;'#10'      end With_Ext;'#10'   begin'#10'      if Containing_Directory = "" then return With_Ext; end if;'#10'      if Is_Sep (Containing_Directory (Containing_Directory''Last)) then'#10,
+    '         return Containing_Directory & With_Ext;'#10'      end if;'#10'      return Containing_Directory & Sep & With_Ext;'#10'   end Compose;'#10#10'   function Full_Name (Name : String) return String is'#10'   begin'#10,
+    '      if Name /= "" and then (Is_Sep (Name (Name''First))'#10'                              or else (Name''Length >= 2 and then Name (Name''First + 1) = '':'')) then'#10'         return Name;'#10'      end if;'#10,
+    '      return Compose (Current_Directory, Name);'#10'   end Full_Name;'#10#10'   procedure Delete_Tree (Directory : String) is'#10'      S : Search_Type;'#10'      E : Directory_Entry_Type;'#10'   begin'#10'      Start_Search (S, Directory, "");'#10,
+    '      while More_Entries (S) loop'#10'         Get_Next_Entry (S, E);'#10'         if E.Name.all /= "." and E.Name.all /= ".." then'#10'            if E.K = Ada.Directories.Directory then'#10'               Delete_Tree (Compose (Directory, E.Name.all));'#10,
+    '            else'#10'               Delete_File (Compose (Directory, E.Name.all));'#10'            end if;'#10'         end if;'#10'      end loop;'#10'      End_Search (S);'#10'      Delete_Directory (Directory);'#10'   end Delete_Tree;'#10#10,
+    '   --  correspondance avec un motif (* et ?, sans tenir compte de la casse sauf sous Linux)'#10'   function Match (P, S : String) return Boolean is'#10'      function Eq (A, B : Character) return Boolean is'#10'      begin'#10'#if LINUX then'#10,
+    '         return A = B;'#10'#else'#10'         return Upper (A) = Upper (B);'#10'#end if;'#10'      end Eq;'#10'   begin'#10'      if P = "" then return S = ""; end if;'#10'      if P (P''First) = ''*'' then'#10'         for I in S''First .. S''Last + 1 loop'#10,
+    '            if Match (P (P''First + 1 .. P''Last), S (I .. S''Last)) then return True; end if;'#10'         end loop;'#10'         return False;'#10'      end if;'#10'      if S = "" then return False; end if;'#10,
+    '      if P (P''First) = ''?'' or else Eq (P (P''First), S (S''First)) then'#10'         return Match (P (P''First + 1 .. P''Last), S (S''First + 1 .. S''Last));'#10'      end if;'#10'      return False;'#10'   end Match;'#10#10,
+    '   procedure Add (Search : in out Search_Type; Name : String; Is_Dir : Boolean; Sz : Long_Long_Integer;'#10'                  Pattern : String; Filter : Filter_Type) is'#10'      K : File_Kind := Ordinary_File;'#10'      E : Entry_Ptr;'#10'   begin'#10,
+    '      if Is_Dir then K := Directory; end if;'#10'      if not Filter (K) then return; end if;'#10'      if Pattern /= "" and then Pattern /= "*" and then not Match (Pattern, Name) then return; end if;'#10'      E := new Entry_Rec;'#10,
+    '      E.Name := new String''(Name);'#10'      E.K := K;'#10'      E.Sz := Sz;'#10'      if Search.Last = null then Search.First := E; else Search.Last.Next := E; end if;'#10'      Search.Last := E;'#10'   end Add;'#10#10,
+    '   procedure Start_Search (Search : in out Search_Type; Directory : String; Pattern : String;'#10'                           Filter : Filter_Type := (others => True)) is'#10'      B : array (0 .. 255) of Integer := (others => 0);'#10,
+    '      H, R, N, P, L, Cnt : Integer;'#10'      Sz : Long_Long_Integer;'#10'      D : constant String := Directory;'#10'   begin'#10'      Search.First := null;'#10'      Search.Last := null;'#10'      Search.Cur := null;'#10'      Search.Dir := new String''(D);'#10,
+    '      Search.Open := True;'#10'      if Stat (D, Sz) /= 1 then raise Name_Error with D; end if;'#10'#if LINUX then'#10'      To_Z (D);'#10'      H := Syscall (5, Integer (Buf''Address), 16#10000#, 0);'#10'      if H < 0 then raise Use_Error with D; end if;'#10,
+    '      loop'#10'         N := Syscall (141, H, Integer (B''Address), 1024);'#10'         exit when N <= 0;'#10'         P := 0;'#10'         while P < N loop'#10'            L := Peek_W (Integer (B''Address) + P + 8);'#10'            exit when L <= 0;'#10,
+    '            Add (Search, Z_Str (Integer (B''Address) + P + 10), Peek_B (Integer (B''Address) + P + L - 1) = 4, 0, Pattern, Filter);'#10'            P := P + L;'#10'         end loop;'#10'      end loop;'#10'      R := Syscall (6, H, 0, 0);'#10'#else'#10,
+    '      if D /= "" and then (Is_Sep (D (D''Last)) or D (D''Last) = '':'') then'#10'         To_Z (D & "*.*");'#10'      else'#10'         To_Z (D & "\*.*");'#10'      end if;'#10'#if OS2 then'#10'      B (0) := -1;'#10'      B (1) := 1;'#10,
+    '      R := DosFindFirst (Integer (Buf''Address), Integer (B''Address), 16#37#, Integer (B''Address) + 16, 512, Integer (B''Address) + 4, 1);'#10'      H := B (0);'#10'      while R = 0 loop'#10,
+    '         Add (Search, Z_Str (Integer (B''Address) + 16 + 29), (Peek (Integer (B''Address) + 16 + 24) / 16) mod 2 = 1,'#10'              Long_Long_Integer (Peek (Integer (B''Address) + 16 + 16)), Pattern, Filter);'#10'         B (1) := 1;'#10,
+    '         R := DosFindNext (H, Integer (B''Address) + 16, 512, Integer (B''Address) + 4);'#10'      end loop;'#10'      if B (0) /= -1 then R := DosFindClose (H); end if;'#10'#elsif WIN32 then'#10,
+    '      H := FindFirstFileA (Integer (Buf''Address), Integer (B''Address));'#10'      if H /= -1 then'#10'         loop'#10'            Add (Search, Z_Str (Integer (B''Address) + 44), (B (0) / 16) mod 2 = 1, Long_Long_Integer (B (8)), Pattern, Filter);'#10,
+    '            exit when FindNextFileA (H, Integer (B''Address)) = 0;'#10'         end loop;'#10'         R := FindClose (H);'#10'      end if;'#10'#else'#10'      if Int21 (16#1A00#, 0, 0, 0, Integer (B''Address), 3, 6) then null; end if;'#10'      Cnt := 16#4E00#;'#10,
+    '      while Int21 (Cnt, 0, 16#16#, 0, Integer (Buf''Address), 3, 6) loop'#10'         Add (Search, Z_Str (Integer (B''Address) + 30), (Peek_B (Integer (B''Address) + 21) / 16) mod 2 = 1,'#10,
+    '              Long_Long_Integer (Peek_W (Integer (B''Address) + 26)) + 65536 * Long_Long_Integer (Peek_W (Integer (B''Address) + 28)),'#10'              Pattern, Filter);'#10'         Cnt := 16#4F00#;'#10'      end loop;'#10'#end if;'#10'#end if;'#10,
+    '      Search.Cur := Search.First;'#10'   end Start_Search;'#10#10'   procedure End_Search (Search : in out Search_Type) is'#10'   begin'#10'      Search.First := null;'#10'      Search.Last := null;'#10'      Search.Cur := null;'#10'      Search.Open := False;'#10,
+    '   end End_Search;'#10#10'   function More_Entries (Search : Search_Type) return Boolean is'#10'   begin'#10'      return Search.Cur /= null;'#10'   end More_Entries;'#10#10,
+    '   procedure Get_Next_Entry (Search : in out Search_Type; Directory_Entry : out Directory_Entry_Type) is'#10'   begin'#10'      if Search.Cur = null then raise Status_Error; end if;'#10'      Directory_Entry.Name := Search.Cur.Name;'#10,
+    '      Directory_Entry.Dir := Search.Dir;'#10'      Directory_Entry.K := Search.Cur.K;'#10'      Directory_Entry.Sz := Search.Cur.Sz;'#10'      Directory_Entry.Valid := True;'#10'      Search.Cur := Search.Cur.Next;'#10'   end Get_Next_Entry;'#10#10,
+    '   function Simple_Name (Directory_Entry : Directory_Entry_Type) return String is'#10'   begin'#10'      if not Directory_Entry.Valid then raise Status_Error; end if;'#10'      return Directory_Entry.Name.all;'#10'   end Simple_Name;'#10#10,
+    '   function Full_Name (Directory_Entry : Directory_Entry_Type) return String is'#10'   begin'#10'      if not Directory_Entry.Valid then raise Status_Error; end if;'#10,
+    '      return Full_Name (Compose (Directory_Entry.Dir.all, Directory_Entry.Name.all));'#10'   end Full_Name;'#10#10'   function Kind (Directory_Entry : Directory_Entry_Type) return File_Kind is'#10'   begin'#10,
+    '      if not Directory_Entry.Valid then raise Status_Error; end if;'#10'      return Directory_Entry.K;'#10'   end Kind;'#10#10'   function Size (Directory_Entry : Directory_Entry_Type) return File_Size is'#10,
+    '      Sz : Long_Long_Integer := Directory_Entry.Sz;'#10'   begin'#10'      if not Directory_Entry.Valid then raise Status_Error; end if;'#10'#if LINUX then'#10'      if Stat (Full_Name (Directory_Entry), Sz) < 0 then Sz := 0; end if;'#10'#end if;'#10,
+    '      return File_Size (Sz);'#10'   end Size;'#10'end Ada.Directories;'#10#10'with Interfaces.C;'#10'package Z_Libc is'#10'   pragma Suppress (All_Checks);'#10'   use Interfaces.C;'#10'   function C_isatty (Fd : Integer) return Integer;'#10,
+    '   function C_read (Fd, Buf, N : Integer) return Integer;'#10'   function C_write (Fd, Buf, N : Integer) return Integer;'#10'   function C_close (Fd : Integer) return Integer;'#10'   function C_poll (P, N, Ms : Integer) return Integer;'#10,
+    '   function C_system (Cmd : char_array) return Integer;'#10'   function C_sigemptyset (S : Integer) return Integer;'#10'   function C_sigfillset (S : Integer) return Integer;'#10'   function C_sigaddset (S, Sig : Integer) return Integer;'#10,
+    '   function C_sigdelset (S, Sig : Integer) return Integer;'#10'   function C_sigismember (S, Sig : Integer) return Integer;'#10'   function C_sigprocmask (How, S, Old : Integer) return Integer;'#10,
+    '   function C_sigpending (S : Integer) return Integer;'#10'   function C_sigwait (S, Sig : Integer) return Integer;'#10'   function C_fopen (Name, Mode : char_array) return Integer;'#10,
+    '   function C_fdopen (Fd : Integer; Mode : char_array) return Integer;'#10'   function C_fclose (F : Integer) return Integer;'#10'   function C_fflush (F : Integer) return Integer;'#10'   function C_fgetc (F : Integer) return Integer;'#10,
+    '   function C_fputc (C, F : Integer) return Integer;'#10'   function C_fputs (S : char_array; F : Integer) return Integer;'#10'   function C_fread (Buf, Sz, N, F : Integer) return Integer;'#10,
+    '   function C_fwrite (Buf, Sz, N, F : Integer) return Integer;'#10'   function C_fseek (F, Off, Whence : Integer) return Integer;'#10'   function C_ftell (F : Integer) return Integer;'#10'   function C_feof (F : Integer) return Integer;'#10,
+    '   function C_getchar return Integer;'#10'   function C_putchar (C : Integer) return Integer;'#10'   function C_remove (Name : char_array) return Integer;'#10'   function C_rename (Old_Name, New_Name : char_array) return Integer;'#10,
+    '   function C_statvfs (Path : char_array; Buf : Integer) return Integer;'#10'   procedure C_exit (Code : Integer);'#10'   function C_usleep (Us : Integer) return Integer;'#10'   function C_sleep (S : Integer) return Integer;'#10,
+    '   C_environ : Integer := 0;'#10'end Z_Libc;'#10#10'with Z_Rt;'#10'package body Z_Libc is'#10'   pragma Suppress (All_Checks);'#10'   use Z_Rt;'#10#10'#if OS2 then'#10'   function DosExecPgm (PObj, CbObj, Flags, PArg, PEnv, PRes, PName : Integer) return Integer;'#10,
+    '   pragma Import (C, DosExecPgm, "DOSCALLS.DosExecPgm");'#10'   function DosQueryFSInfo (Disk, Level, Buf, Cb : Integer) return Integer;'#10'   pragma Import (C, DosQueryFSInfo, "DOSCALLS.DosQueryFSInfo");'#10,
+    '   function DosQueryCurrentDisk (PD, PL : Integer) return Integer;'#10'   pragma Import (C, DosQueryCurrentDisk, "DOSCALLS.DosQueryCurrentDisk");'#10'   function KbdCharIn (PInfo, Wait, Hkbd : Integer) return Integer;'#10,
+    '   pragma Import (C, KbdCharIn, "KBDCALLS.KbdCharIn");'#10'   function KbdPeek (PInfo, Hkbd : Integer) return Integer;'#10'   pragma Import (C, KbdPeek, "KBDCALLS.KbdPeek");'#10'#end if;'#10'#if WIN32 then'#10,
+    '   function CreateProcessA (App, Cmd, PSec, TSec, Inh, Flags, Env, Dir, SI, PI : Integer) return Integer;'#10'   pragma Import (Stdcall, CreateProcessA, "KERNEL32.CreateProcessA");'#10,
+    '   function WaitForSingleObject (H, Ms : Integer) return Integer;'#10'   pragma Import (Stdcall, WaitForSingleObject, "KERNEL32.WaitForSingleObject");'#10'   function GetExitCodeProcess (H, PCode : Integer) return Integer;'#10,
+    '   pragma Import (Stdcall, GetExitCodeProcess, "KERNEL32.GetExitCodeProcess");'#10'   function CloseHandle (H : Integer) return Integer;'#10'   pragma Import (Stdcall, CloseHandle, "KERNEL32.CloseHandle");'#10,
+    '   function GetDiskFreeSpaceA (Root, PSpc, PBps, PFree, PTotal : Integer) return Integer;'#10'   pragma Import (Stdcall, GetDiskFreeSpaceA, "KERNEL32.GetDiskFreeSpaceA");'#10'   function GetEnvironmentStringsA return Integer;'#10,
+    '   pragma Import (Stdcall, GetEnvironmentStringsA, "KERNEL32.GetEnvironmentStringsA");'#10'   function GetStdHandle (N : Integer) return Integer;'#10'   pragma Import (Stdcall, GetStdHandle, "KERNEL32.GetStdHandle");'#10,
+    '   function PeekConsoleInputA (H, P, N, PRead : Integer) return Integer;'#10'   pragma Import (Stdcall, PeekConsoleInputA, "KERNEL32.PeekConsoleInputA");'#10'   function ReadConsoleInputA (H, P, N, PRead : Integer) return Integer;'#10,
+    '   pragma Import (Stdcall, ReadConsoleInputA, "KERNEL32.ReadConsoleInputA");'#10'#end if;'#10#10'   --  terminal : mode canonique et echo (stty), emules hors de Linux'#10'   Tty_Canon : Boolean := True;'#10'   Tty_Echo  : Boolean := True;'#10,
+    '   Tty_Opost : Boolean := True;      --  LF -> CR LF sur la console'#10'   Tty_Isig  : Boolean := True;      --  Ctrl+C -> SIGINT'#10'   --  signaux emules hors de Linux : masque et signaux en attente'#10,
+    '   Sig_Mask  : array (0 .. 1) of Integer := (0, 0);'#10'   Sig_Pend  : array (0 .. 1) of Integer := (0, 0);'#10'   Intr_Cnt  : Integer := 0;'#10'   Pend      : String (1 .. 16);    --  octets d''une touche pas encore lus'#10'   Pend_N    : Integer := 0;'#10,
+    '   Scr       : array (0 .. 63) of Integer;'#10'   Zb        : String (1 .. 600);'#10#10'   procedure To_Z (S : String) is'#10'   begin'#10'      for I in S''Range loop'#10'         Zb (I - S''First + 1) := S (I);'#10'      end loop;'#10,
+    '      Zb (S''Length + 1) := Character''Val (0);'#10'   end To_Z;'#10#10'   function Str (A : char_array) return String is'#10'      R : String (1 .. A''Length);'#10'      N : Integer := 0;'#10'   begin'#10'      for I in A''Range loop'#10'         exit when A (I) = nul;'#10,
+    '         N := N + 1;'#10'         R (N) := Character (A (I));'#10'      end loop;'#10'      return R (1 .. N);'#10'   end Str;'#10#10#10'   ---------------------------------------------------------------- UTF-8'#10,
+    '   --  Hors de Linux, la console d''OS2-Zero (et celle de Windows ou de'#10'   --  MS-DOS) affiche la page de code 850, alors qu''un programme C ecrit'#10'   --  pour Unix parle UTF-8 a son terminal : l''ecriture vers la console'#10,
+    '   --  traduit l''UTF-8 en page 850 (les caracteres absents deviennent un'#10'   --  voisin ou ?), la lecture de la console traduit la page 850 en UTF-8.'#10'   --  Les fichiers et les tubes recoivent les octets tels quels.'#10#10,
+    '   CP850_U : constant array (128 .. 255) of Integer :='#10'     (16#00C7#, 16#00FC#, 16#00E9#, 16#00E2#, 16#00E4#, 16#00E0#, 16#00E5#, 16#00E7#,'#10'      16#00EA#, 16#00EB#, 16#00E8#, 16#00EF#, 16#00EE#, 16#00EC#, 16#00C4#, 16#00C5#,'#10,
+    '      16#00C9#, 16#00E6#, 16#00C6#, 16#00F4#, 16#00F6#, 16#00F2#, 16#00FB#, 16#00F9#,'#10'      16#00FF#, 16#00D6#, 16#00DC#, 16#00F8#, 16#00A3#, 16#00D8#, 16#00D7#, 16#0192#,'#10,
+    '      16#00E1#, 16#00ED#, 16#00F3#, 16#00FA#, 16#00F1#, 16#00D1#, 16#00AA#, 16#00BA#,'#10'      16#00BF#, 16#00AE#, 16#00AC#, 16#00BD#, 16#00BC#, 16#00A1#, 16#00AB#, 16#00BB#,'#10,
+    '      16#2591#, 16#2592#, 16#2593#, 16#2502#, 16#2524#, 16#00C1#, 16#00C2#, 16#00C0#,'#10'      16#00A9#, 16#2563#, 16#2551#, 16#2557#, 16#255D#, 16#00A2#, 16#00A5#, 16#2510#,'#10,
+    '      16#2514#, 16#2534#, 16#252C#, 16#251C#, 16#2500#, 16#253C#, 16#00E3#, 16#00C3#,'#10'      16#255A#, 16#2554#, 16#2569#, 16#2566#, 16#2560#, 16#2550#, 16#256C#, 16#00A4#,'#10,
+    '      16#00F0#, 16#00D0#, 16#00CA#, 16#00CB#, 16#00C8#, 16#0131#, 16#00CD#, 16#00CE#,'#10'      16#00CF#, 16#2518#, 16#250C#, 16#2588#, 16#2584#, 16#00A6#, 16#00CC#, 16#2580#,'#10,
+    '      16#00D3#, 16#00DF#, 16#00D4#, 16#00D2#, 16#00F5#, 16#00D5#, 16#00B5#, 16#00FE#,'#10'      16#00DE#, 16#00DA#, 16#00DB#, 16#00D9#, 16#00FD#, 16#00DD#, 16#00AF#, 16#00B4#,'#10,
+    '      16#00AD#, 16#00B1#, 16#2017#, 16#00BE#, 16#00B6#, 16#00A7#, 16#00F7#, 16#00B8#,'#10'      16#00B0#, 16#00A8#, 16#00B7#, 16#00B9#, 16#00B3#, 16#00B2#, 16#25A0#, 16#00A0#);'#10#10'   type U_State is record'#10,
+    '      Need, Got, Cp, Lead : Integer := 0;'#10'   end record;'#10#10'   function To_850 (U : Integer) return Integer is'#10'   begin'#10'      if U < 128 then return U; end if;'#10'      for I in CP850_U''Range loop'#10,
+    '         if CP850_U (I) = U then return I; end if;'#10'      end loop;'#10'      case U is'#10'         when 16#2561# | 16#2562# => return 16#B9#;'#10'         when 16#2555# | 16#2556# => return 16#BB#;'#10,
+    '         when 16#255B# | 16#255C# => return 16#BC#;'#10'         when 16#255E# | 16#255F# => return 16#CC#;'#10'         when 16#2567# | 16#2568# => return 16#CA#;'#10'         when 16#2564# | 16#2565# => return 16#CB#;'#10,
+    '         when 16#2558# | 16#2559# => return 16#C8#;'#10'         when 16#2552# | 16#2553# => return 16#C9#;'#10'         when 16#256A# | 16#256B# => return 16#CE#;'#10'         when 16#258C# | 16#2590# => return 16#DB#;'#10,
+    '         when 16#2018# | 16#2019# | 16#2032# => return 39;'#10'         when 16#201C# | 16#201D# | 16#2033# => return 34;'#10'         when 16#2013# | 16#2014# | 16#2212# => return 45;'#10'         when 16#2026# | 16#2219# => return 16#FA#;'#10,
+    '         when 16#03B2# => return 16#E1#;'#10'         when 16#03BC# => return 16#E6#;'#10'         when 16#2022# => return 16#FE#;'#10'         when others => return 63;'#10'      end case;'#10'   end To_850;'#10#10,
+    '   --  octets UTF-8 -> page 850 ; Dst recoit au plus 2 * N octets (LF ->'#10'   --  CR LF quand Crlf, comme l''option onlcr d''un terminal Unix)'#10,
+    '   function Utf_To_850 (St : in out U_State; Src, N, Dst : Integer; Crlf : Boolean) return Integer is'#10'      K : Integer := 0;'#10'      B : Integer;'#10'      I : Integer := 0;'#10'   begin'#10'      while I < N loop'#10'         B := Peek_B (Src + I);'#10,
+    '         if St.Need > 0 then'#10'            if B in 16#80# .. 16#BF# then'#10'               St.Cp := St.Cp * 64 + B mod 64;'#10'               St.Need := St.Need - 1;'#10'               St.Got := St.Got + 1;'#10'               if St.Need = 0 then'#10,
+    '                  Poke_B (Dst + K, To_850 (St.Cp));'#10'                  K := K + 1;'#10'               end if;'#10'               I := I + 1;'#10'            else'#10'               --  suite invalide : l''octet de tete passe tel quel'#10,
+    '               if St.Got = 0 then Poke_B (Dst + K, St.Lead); else Poke_B (Dst + K, 63); end if;'#10'               K := K + 1;'#10'               St.Need := 0;'#10'            end if;'#10'         elsif B in 16#C2# .. 16#DF# then'#10,
+    '            St.Need := 1; St.Got := 0; St.Cp := B mod 32; St.Lead := B; I := I + 1;'#10'         elsif B in 16#E0# .. 16#EF# then'#10'            St.Need := 2; St.Got := 0; St.Cp := B mod 16; St.Lead := B; I := I + 1;'#10,
+    '         elsif B in 16#F0# .. 16#F4# then'#10'            St.Need := 3; St.Got := 0; St.Cp := B mod 8; St.Lead := B; I := I + 1;'#10'         else'#10'            if B = 10 and Crlf then'#10'               Poke_B (Dst + K, 13);'#10,
+    '               K := K + 1;'#10'            end if;'#10'            Poke_B (Dst + K, B);'#10'            K := K + 1;'#10'            I := I + 1;'#10'         end if;'#10'      end loop;'#10'      return K;'#10'   end Utf_To_850;'#10#10,
+    '   --  page 850 -> UTF-8 ; Dst doit pouvoir recevoir 3 * N octets'#10'   function C850_To_Utf (Src, N, Dst : Integer) return Integer is'#10'      K : Integer := 0;'#10'      B, U : Integer;'#10'   begin'#10'      for I in 0 .. N - 1 loop'#10,
+    '         B := Peek_B (Src + I);'#10'         if B < 128 then'#10'            Poke_B (Dst + K, B); K := K + 1;'#10'         else'#10'            U := CP850_U (B);'#10'            if U < 16#800# then'#10'               Poke_B (Dst + K, 16#C0# + U / 64);'#10,
+    '               Poke_B (Dst + K + 1, 16#80# + U mod 64);'#10'               K := K + 2;'#10'            else'#10'               Poke_B (Dst + K, 16#E0# + U / 4096);'#10'               Poke_B (Dst + K + 1, 16#80# + (U / 64) mod 64);'#10,
+    '               Poke_B (Dst + K + 2, 16#80# + U mod 64);'#10'               K := K + 3;'#10'            end if;'#10'         end if;'#10'      end loop;'#10'      return K;'#10'   end C850_To_Utf;'#10#10'   --  descripteurs 0 a 2 : console ? (-1 : pas encore demande)'#10,
+    '   Std_Con : array (0 .. 2) of Integer := (-1, -1, -1);'#10'   Std_St  : array (0 .. 2) of U_State;'#10#10'   function Is_Con (Fd : Integer) return Boolean is'#10'   begin'#10'#if LINUX then'#10'      return False;'#10'#else'#10'      if Fd in 0 .. 2 then'#10,
+    '         if Std_Con (Fd) < 0 then'#10'            if Os_Is_Console (Fd) then Std_Con (Fd) := 1; else Std_Con (Fd) := 0; end if;'#10'         end if;'#10'         return Std_Con (Fd) = 1;'#10'      end if;'#10,
+    '      --  un fichier ouvert (sous Windows, Os_Is_Console ne sait juger que'#10'      --  les descripteurs 0 a 2)'#10'      return False;'#10'#end if;'#10'   end Is_Con;'#10#10'   --  ecriture sur un descripteur, traduite si c''est la console'#10,
+    '   function Dev_Write (Fd, Buf, N : Integer) return Integer is'#10'      T : String (1 .. 1024);'#10'      P, K, W, C : Integer := 0;'#10'   begin'#10'      if N <= 0 or else not Is_Con (Fd) or else Fd not in 0 .. 2 then'#10,
+    '         return Os_Write (Fd, Buf, N);'#10'      end if;'#10'      while P < N loop'#10'         C := N - P;'#10'         if C > 512 then C := 512; end if;'#10'         K := Utf_To_850 (Std_St (Fd), Buf + P, C, Integer (T''Address), Tty_Opost);'#10,
+    '         if K > 0 then'#10'            W := Os_Write (Fd, Integer (T''Address), K);'#10'            if W <= 0 then return P; end if;'#10'         end if;'#10'         P := P + C;'#10'      end loop;'#10'      return N;'#10'   end Dev_Write;'#10#10,
+    '   ---------------------------------------------------------------- fichiers'#10#10'   Buf_Size : constant := 4096;'#10'   type C_File is record'#10'      Used  : Boolean := False;'#10'      Fd    : Integer := -1;'#10'      Rd    : Boolean := False;'#10,
+    '      Wr    : Boolean := False;'#10'      Eof   : Boolean := False;'#10'      Own   : Boolean := False;       --  fermer le descripteur a fclose'#10'      Con   : Boolean := False;       --  console : UTF-8 -> page 850'#10'      St    : U_State;'#10,
+    '      WLen  : Integer := 0;'#10'      RPos  : Integer := 0;'#10'      RLen  : Integer := 0;'#10'      WBuf  : String (1 .. Buf_Size);'#10'      RBuf  : String (1 .. Buf_Size);'#10'   end record;'#10'   Max_Files : constant := 40;'#10,
+    '   Files : array (1 .. Max_Files) of C_File;'#10#10'   function Idx (F : Integer) return Integer is'#10'   begin'#10'      for I in Files''Range loop'#10'         if Integer (Files (I)''Address) = F then'#10'            if Files (I).Used then return I; end if;'#10,
+    '            return 0;'#10'         end if;'#10'      end loop;'#10'      return 0;'#10'   end Idx;'#10#10'   function Flush_W (I : Integer) return Boolean is'#10'      N, W : Integer;'#10'      P : Integer := 0;'#10'   begin'#10'      N := Files (I).WLen;'#10,
+    '      Files (I).WLen := 0;'#10'      while P < N loop'#10'         W := Os_Write (Files (I).Fd, Integer (Files (I).WBuf''Address) + P, N - P);'#10'         if W <= 0 then return False; end if;'#10'         P := P + W;'#10'      end loop;'#10'      return True;'#10,
+    '   end Flush_W;'#10#10'   function New_File (Fd : Integer; M : String; Own : Boolean) return Integer is'#10'   begin'#10'      for I in Files''Range loop'#10'         if not Files (I).Used then'#10'            Files (I).Used := True;'#10,
+    '            Files (I).Fd := Fd;'#10'            Files (I).Own := Own;'#10'            Files (I).Con := Is_Con (Fd);'#10'            Files (I).St := (0, 0, 0, 0);'#10'            Files (I).Eof := False;'#10'            Files (I).WLen := 0;'#10,
+    '            Files (I).RPos := 0;'#10'            Files (I).RLen := 0;'#10'            Files (I).Rd := False;'#10'            Files (I).Wr := False;'#10'            for J in M''Range loop'#10'               if M (J) = ''r'' then Files (I).Rd := True;'#10,
+    '               elsif M (J) = ''w'' or M (J) = ''a'' then Files (I).Wr := True;'#10'               elsif M (J) = ''+'' then Files (I).Rd := True; Files (I).Wr := True;'#10'               end if;'#10'            end loop;'#10,
+    '            Register_Flush (Integer (Files (I).Fd''Address), Integer (Files (I).WBuf''Address), Integer (Files (I).WLen''Address));'#10'            return Integer (Files (I)''Address);'#10'         end if;'#10'      end loop;'#10'      return 0;'#10,
+    '   end New_File;'#10#10'   function C_fopen (Name, Mode : char_array) return Integer is'#10'      N : constant String := Str (Name);'#10'      M : constant String := Str (Mode);'#10'      Fd, R : Integer;'#10'      Plus : Boolean := False;'#10'   begin'#10,
+    '      for I in M''Range loop'#10'         if M (I) = ''+'' then Plus := True; end if;'#10'      end loop;'#10'      if M = "" then return 0; end if;'#10'      if M (M''First) = ''r'' then'#10,
+    '         if Plus then Fd := Os_Open (N, 3); else Fd := Os_Open (N, 0); end if;'#10'         if Fd >= 0 and Plus then R := Os_Seek (Fd, 0, 0); end if;'#10'      elsif M (M''First) = ''w'' then'#10'         Fd := Os_Open (N, 1);'#10,
+    '         if Fd >= 0 and Plus then'#10'            Os_Close (Fd);'#10'            Fd := Os_Open (N, 3);'#10'         end if;'#10'      elsif M (M''First) = ''a'' then'#10'         Fd := Os_Open (N, 2);'#10'         if Fd >= 0 and Plus then'#10,
+    '            Os_Close (Fd);'#10'            Fd := Os_Open (N, 3);'#10'            if Fd >= 0 then R := Os_Seek (Fd, 0, 2); end if;'#10'         end if;'#10'      else'#10'         return 0;'#10'      end if;'#10'      if Fd < 0 then return 0; end if;'#10,
+    '      if M (M''First) = ''r'' and then not Plus then'#10'         --  un repertoire ne s''ouvre pas en lecture'#10'         null;'#10'      end if;'#10'      R := New_File (Fd, M, True);'#10'      if R = 0 then Os_Close (Fd); end if;'#10'      return R;'#10,
+    '   end C_fopen;'#10#10'   function C_fdopen (Fd : Integer; Mode : char_array) return Integer is'#10'   begin'#10'      return New_File (Fd, Str (Mode), False);'#10'   end C_fdopen;'#10#10'   function C_fflush (F : Integer) return Integer is'#10'      I : Integer;'#10,
+    '   begin'#10'      if F = 0 then'#10'         for J in Files''Range loop'#10'            if Files (J).Used and then Files (J).WLen > 0 then'#10'               if not Flush_W (J) then return -1; end if;'#10'            end if;'#10'         end loop;'#10,
+    '         return 0;'#10'      end if;'#10'      I := Idx (F);'#10'      if I = 0 then return -1; end if;'#10'      if Files (I).WLen > 0 and then not Flush_W (I) then return -1; end if;'#10'      return 0;'#10'   end C_fflush;'#10#10,
+    '   function C_fclose (F : Integer) return Integer is'#10'      I : constant Integer := Idx (F);'#10'      R : Integer := 0;'#10'   begin'#10'      if I = 0 then return -1; end if;'#10,
+    '      if Files (I).WLen > 0 and then not Flush_W (I) then R := -1; end if;'#10'      if Files (I).Own then Os_Close (Files (I).Fd); end if;'#10'      Files (I).Used := False;'#10'      Files (I).WLen := 0;'#10'      return R;'#10'   end C_fclose;'#10#10,
+    '   --  remplit le tampon de lecture ; faux a la fin du fichier'#10'   function Fill (I : Integer) return Boolean is'#10'      N : Integer;'#10'   begin'#10'      if Files (I).RPos < Files (I).RLen then return True; end if;'#10,
+    '      if Files (I).WLen > 0 and then not Flush_W (I) then return False; end if;'#10'      N := C_read (Files (I).Fd, Integer (Files (I).RBuf''Address), Buf_Size);'#10'      if N <= 0 then'#10'         Files (I).Eof := True;'#10,
+    '         Files (I).RPos := 0;'#10'         Files (I).RLen := 0;'#10'         return False;'#10'      end if;'#10'      Files (I).RPos := 0;'#10'      Files (I).RLen := N;'#10'      return True;'#10'   end Fill;'#10#10'   function C_fgetc (F : Integer) return Integer is'#10,
+    '      I : constant Integer := Idx (F);'#10'   begin'#10'      if I = 0 or else not Fill (I) then return -1; end if;'#10'      Files (I).RPos := Files (I).RPos + 1;'#10'      return Character''Pos (Files (I).RBuf (Files (I).RPos));'#10'   end C_fgetc;'#10#10,
+    '   function C_fread (Buf, Sz, N, F : Integer) return Integer is'#10'      I : constant Integer := Idx (F);'#10'      Total : constant Integer := Sz * N;'#10'      Got, K : Integer := 0;'#10'   begin'#10'      if I = 0 or Total <= 0 then return 0; end if;'#10,
+    '      while Got < Total loop'#10'         exit when not Fill (I);'#10'         K := Files (I).RLen - Files (I).RPos;'#10'         if K > Total - Got then K := Total - Got; end if;'#10,
+    '         Mem_Move (Buf + Got, Integer (Files (I).RBuf''Address) + Files (I).RPos, K);'#10'         Files (I).RPos := Files (I).RPos + K;'#10'         Got := Got + K;'#10'      end loop;'#10'      return Got / Sz;'#10'   end C_fread;'#10#10,
+    '   function C_fwrite (Buf, Sz, N, F : Integer) return Integer is'#10'      I : constant Integer := Idx (F);'#10'      Total : constant Integer := Sz * N;'#10'      P, K : Integer := 0;'#10'      R : Integer;'#10'   begin'#10,
+    '      if I = 0 or Total <= 0 then return 0; end if;'#10'      if Files (I).RLen > Files (I).RPos then'#10'         --  abandon de la lecture anticipee : revenir a la position logique'#10,
+    '         R := Os_Seek (Files (I).Fd, Files (I).RPos - Files (I).RLen, 1);'#10'      end if;'#10'      Files (I).RPos := 0;'#10'      Files (I).RLen := 0;'#10'      while P < Total loop'#10'         if Files (I).WLen = Buf_Size then'#10,
+    '            if not Flush_W (I) then return P / Sz; end if;'#10'         end if;'#10'         K := Buf_Size - Files (I).WLen;'#10'         if K > Total - P then K := Total - P; end if;'#10'         if Files (I).Con then'#10,
+    '            --  la traduction rallonge le texte au plus du double (CR LF)'#10'            K := (Buf_Size - Files (I).WLen) / 2;'#10'            if K > Total - P then K := Total - P; end if;'#10'            if K = 0 then'#10,
+    '               if not Flush_W (I) then return P / Sz; end if;'#10'               K := Buf_Size / 2;'#10'               if K > Total - P then K := Total - P; end if;'#10'            end if;'#10'            Files (I).WLen := Files (I).WLen +'#10,
+    '              Utf_To_850 (Files (I).St, Buf + P, K, Integer (Files (I).WBuf''Address) + Files (I).WLen, Tty_Opost);'#10'         else'#10'            Mem_Move (Integer (Files (I).WBuf''Address) + Files (I).WLen, Buf + P, K);'#10,
+    '            Files (I).WLen := Files (I).WLen + K;'#10'         end if;'#10'         P := P + K;'#10'      end loop;'#10'      return N;'#10'   end C_fwrite;'#10#10'   function C_fputc (C, F : Integer) return Integer is'#10,
+    '      B : String (1 .. 1) := (1 => Character''Val (C mod 256));'#10'   begin'#10'      if C_fwrite (Integer (B''Address), 1, 1, F) /= 1 then return -1; end if;'#10'      return C mod 256;'#10'   end C_fputc;'#10#10,
+    '   function C_fputs (S : char_array; F : Integer) return Integer is'#10'      T : constant String := Str (S);'#10'   begin'#10'      if T''Length > 0 and then C_fwrite (Integer (T''Address), 1, T''Length, F) /= T''Length then return -1; end if;'#10,
+    '      return 0;'#10'   end C_fputs;'#10#10'   function C_fseek (F, Off, Whence : Integer) return Integer is'#10'      I : constant Integer := Idx (F);'#10'      O : Integer := Off;'#10'   begin'#10'      if I = 0 then return -1; end if;'#10,
+    '      if Files (I).WLen > 0 and then not Flush_W (I) then return -1; end if;'#10'      if Whence = 1 then O := O - (Files (I).RLen - Files (I).RPos); end if;'#10'      Files (I).RPos := 0;'#10'      Files (I).RLen := 0;'#10'      Files (I).Eof := False;'#10,
+    '      if Os_Seek (Files (I).Fd, O, Whence) < 0 then return -1; end if;'#10'      return 0;'#10'   end C_fseek;'#10#10'   function C_ftell (F : Integer) return Integer is'#10'      I : constant Integer := Idx (F);'#10'      P : Integer;'#10'   begin'#10,
+    '      if I = 0 then return -1; end if;'#10'      P := Os_Seek (Files (I).Fd, 0, 1);'#10'      if P < 0 then return -1; end if;'#10'      return P + Files (I).WLen - (Files (I).RLen - Files (I).RPos);'#10'   end C_ftell;'#10#10,
+    '   function C_feof (F : Integer) return Integer is'#10'      I : constant Integer := Idx (F);'#10'   begin'#10'      if I = 0 then return 0; end if;'#10'      if Files (I).Eof and Files (I).RPos >= Files (I).RLen then return 1; end if;'#10'      return 0;'#10,
+    '   end C_feof;'#10#10'   function C_getchar return Integer is'#10'      B : String (1 .. 1);'#10'   begin'#10'      if C_read (0, Integer (B''Address), 1) /= 1 then return -1; end if;'#10'      return Character''Pos (B (1));'#10'   end C_getchar;'#10#10,
+    '   function C_putchar (C : Integer) return Integer is'#10'      B : String (1 .. 1) := (1 => Character''Val (C mod 256));'#10'   begin'#10'      if Dev_Write (1, Integer (B''Address), 1) /= 1 then return -1; end if;'#10'      return C mod 256;'#10,
+    '   end C_putchar;'#10#10'   function C_remove (Name : char_array) return Integer is'#10'   begin'#10'      if Os_Delete (Str (Name)) then return 0; end if;'#10'      return -1;'#10'   end C_remove;'#10#10,
+    '   function C_rename (Old_Name, New_Name : char_array) return Integer is'#10'   begin'#10'      if Os_Rename (Str (Old_Name), Str (New_Name)) then return 0; end if;'#10'      return -1;'#10'   end C_rename;'#10#10,
+    '   ---------------------------------------------------------------- terminal'#10#10'   function C_isatty (Fd : Integer) return Integer is'#10'   begin'#10'      if Os_Is_Console (Fd) then return 1; end if;'#10'      return 0;'#10'   end C_isatty;'#10#10,
+    '   procedure Push (S : String) is'#10'   begin'#10'      for I in S''Range loop'#10'         if Pend_N < Pend''Last then'#10'            Pend_N := Pend_N + 1;'#10'            Pend (Pend_N) := S (I);'#10'         end if;'#10'      end loop;'#10'   end Push;'#10#10,
+    '   --  touche etendue (code de balayage du PC) -> sequence d''un terminal VT'#10'   procedure Push_Ext (Sc : Integer) is'#10'      E : constant Character := Character''Val (27);'#10'   begin'#10'      case Sc is'#10'         when 72 => Push (E & "[A");'#10,
+    '         when 80 => Push (E & "[B");'#10'         when 77 => Push (E & "[C");'#10'         when 75 => Push (E & "[D");'#10'         when 71 => Push (E & "[H");'#10'         when 79 => Push (E & "[F");'#10'         when 82 => Push (E & "[2~");'#10,
+    '         when 83 => Push (E & "[3~");'#10'         when 73 => Push (E & "[5~");'#10'         when 81 => Push (E & "[6~");'#10'         when 59 => Push (E & "OP");'#10'         when 60 => Push (E & "OQ");'#10'         when 61 => Push (E & "OR");'#10,
+    '         when 62 => Push (E & "OS");'#10'         when 63 => Push (E & "[15~");'#10'         when 64 => Push (E & "[17~");'#10'         when 65 => Push (E & "[18~");'#10'         when 66 => Push (E & "[19~");'#10'         when 67 => Push (E & "[20~");'#10,
+    '         when 68 => Push (E & "[21~");'#10'         when others => null;'#10'      end case;'#10'   end Push_Ext;'#10#10'   --  operations bit a bit sur des Integer : 0 ou, 1 et non, 2 et'#10'   function Mix (A, B, Op : Integer) return Integer is'#10,
+    '      R : Integer := 0;'#10'      X, Y, Z : Boolean;'#10'   begin'#10'      for K in 0 .. 31 loop'#10'         X := Shr (A, K) mod 2 /= 0;'#10'         Y := Shr (B, K) mod 2 /= 0;'#10'         case Op is'#10'            when 0 => Z := X or Y;'#10,
+    '            when 1 => Z := X and not Y;'#10'            when others => Z := X and Y;'#10'         end case;'#10'         if Z then R := R + Shl (1, K); end if;'#10'      end loop;'#10'      return R;'#10'   end Mix;'#10#10,
+    '   --  signal Sig produit par le terminal (Ctrl+C : SIGINT) : en attente'#10'   --  s''il est bloque, sinon fin du programme (action par defaut d''Unix)'#10'   procedure Raise_Sig (Sig : Integer) is'#10'      W : constant Integer := (Sig - 1) / 32;'#10,
+    '      B : constant Integer := Shl (1, (Sig - 1) mod 32);'#10'      R : Integer;'#10'   begin'#10'      if (Shr (Sig_Mask (W), (Sig - 1) mod 32)) mod 2 /= 0 then'#10'         if (Shr (Sig_Pend (W), (Sig - 1) mod 32)) mod 2 = 0 then'#10,
+    '            Sig_Pend (W) := Sig_Pend (W) + B;'#10'         end if;'#10'      else'#10'         R := C_fflush (0);'#10'         Flush_All;'#10'         Os_Exit (128 + Sig);'#10'      end if;'#10'   end Raise_Sig;'#10#10'   procedure Push_Key (Ch, Sc : Integer) is'#10'   begin'#10,
+    '      if Ch = 3 and Tty_Isig then'#10'         Raise_Sig (2);'#10'      elsif Ch = 0 or Ch = 16#E0# then'#10'         Push_Ext (Sc);'#10'      elsif Ch = 13 then'#10'         Push ((1 => Character''Val (10)));'#10'      elsif Ch >= 128 then'#10,
+    '         --  lettre accentuee (page 850) -> UTF-8'#10'         declare'#10'            T : String (1 .. 3);'#10'            K : Integer;'#10'            C : String (1 .. 1) := (1 => Character''Val (Ch));'#10'         begin'#10,
+    '            K := C850_To_Utf (Integer (C''Address), 1, Integer (T''Address));'#10'            Push (T (1 .. K));'#10'         end;'#10'      else'#10'         Push ((1 => Character''Val (Ch)));'#10'      end if;'#10'   end Push_Key;'#10#10,
+    '   --  une touche est-elle prete (mode non canonique) ?'#10'   function Key_Ready return Boolean is'#10'      R : Integer;'#10'   begin'#10'      if Pend_N > 0 then return True; end if;'#10'#if OS2 then'#10'      Scr (0) := 0; Scr (1) := 0; Scr (2) := 0;'#10,
+    '      R := KbdPeek (Integer (Scr''Address), 0);'#10'      return R = 0 and then (Peek_B (Integer (Scr''Address) + 2) / 64) mod 2 = 1;'#10'#elsif WIN32 then'#10'      loop'#10'         Scr (10) := 0;'#10,
+    '         R := PeekConsoleInputA (GetStdHandle (-10), Integer (Scr''Address), 1, Integer (Scr''Address) + 40);'#10'         if R = 0 or Scr (10) = 0 then return False; end if;'#10,
+    '         if Peek_W (Integer (Scr''Address)) = 1 and then Scr (1) /= 0 then return True; end if;'#10'         R := ReadConsoleInputA (GetStdHandle (-10), Integer (Scr''Address), 1, Integer (Scr''Address) + 40);'#10'      end loop;'#10'#else'#10,
+    '      return False;'#10'#end if;'#10'   end Key_Ready;'#10#10'   --  lit une touche (mode non canonique), en attente'#10'   procedure Read_Key is'#10'      R : Integer;'#10'   begin'#10'#if OS2 then'#10'      Scr (0) := 0; Scr (1) := 0; Scr (2) := 0;'#10,
+    '      R := KbdCharIn (Integer (Scr''Address), 0, 0);'#10'      if R = 0 then'#10'         Push_Key (Peek_B (Integer (Scr''Address)), Peek_B (Integer (Scr''Address) + 1));'#10'      end if;'#10'#elsif WIN32 then'#10'      loop'#10'         Scr (10) := 0;'#10,
+    '         R := ReadConsoleInputA (GetStdHandle (-10), Integer (Scr''Address), 1, Integer (Scr''Address) + 40);'#10'         exit when R = 0;'#10'         if Peek_W (Integer (Scr''Address)) = 1 and then Scr (1) /= 0 then'#10'            declare'#10,
+    '               Vk : constant Integer := Peek_W (Integer (Scr''Address) + 10);'#10'               Ch : constant Integer := Peek_B (Integer (Scr''Address) + 14);'#10'            begin'#10'               case Vk is'#10,
+    '                  when 16#26# => Push_Ext (72);'#10'                  when 16#28# => Push_Ext (80);'#10'                  when 16#27# => Push_Ext (77);'#10'                  when 16#25# => Push_Ext (75);'#10,
+    '                  when 16#24# => Push_Ext (71);'#10'                  when 16#23# => Push_Ext (79);'#10'                  when 16#2D# => Push_Ext (82);'#10'                  when 16#2E# => Push_Ext (83);'#10,
+    '                  when 16#21# => Push_Ext (73);'#10'                  when 16#22# => Push_Ext (81);'#10'                  when 16#70# .. 16#79# => Push_Ext (59 + Vk - 16#70#);'#10'                  when others =>'#10,
+    '                     if Ch /= 0 then Push_Key (Ch, 0); end if;'#10'               end case;'#10'            end;'#10'            exit when Pend_N > 0;'#10'         end if;'#10'      end loop;'#10'#else'#10'      R := 0;'#10'#end if;'#10'   end Read_Key;'#10#10,
+    '   --  Ctrl+C tape pendant que le programme calcule : la touche est retiree'#10'   --  du clavier et devient SIGINT (comme isig d''un terminal Unix, en mode'#10'   --  canonique ou non) ; vu une fois sur 32 appels de sigpending'#10,
+    '   procedure Check_Intr is'#10'      R : Integer;'#10'   begin'#10'      Intr_Cnt := Intr_Cnt + 1;'#10'      if Intr_Cnt mod 32 /= 1 or else not Tty_Isig or else not Is_Con (0) then'#10'         return;'#10'      end if;'#10'#if OS2 then'#10,
+    '      Scr (0) := 0; Scr (1) := 0; Scr (2) := 0;'#10'      R := KbdPeek (Integer (Scr''Address), 0);'#10'      if R = 0 and then (Peek_B (Integer (Scr''Address) + 2) / 64) mod 2 = 1'#10'        and then Peek_B (Integer (Scr''Address)) = 3'#10'      then'#10,
+    '         R := KbdCharIn (Integer (Scr''Address), 0, 0);'#10'         Raise_Sig (2);'#10'      end if;'#10'#elsif WIN32 then'#10'      Scr (10) := 0;'#10'      R := PeekConsoleInputA (GetStdHandle (-10), Integer (Scr''Address), 1, Integer (Scr''Address) + 40);'#10,
+    '      if R /= 0 and then Scr (10) /= 0 and then Peek_W (Integer (Scr''Address)) = 1'#10'        and then Scr (1) /= 0 and then Peek_B (Integer (Scr''Address) + 14) = 3'#10'      then'#10,
+    '         R := ReadConsoleInputA (GetStdHandle (-10), Integer (Scr''Address), 1, Integer (Scr''Address) + 40);'#10'         Raise_Sig (2);'#10'      end if;'#10'#else'#10'      R := 0;'#10'#end if;'#10'   end Check_Intr;'#10#10,
+    '   function C_read (Fd, Buf, N : Integer) return Integer is'#10'      K : Integer := 0;'#10'   begin'#10'#if not LINUX then'#10'      if Fd = 0 and then not Tty_Canon and then N > 0 and then Os_Is_Console (0) then'#10'         if Pend_N = 0 then'#10,
+    '            Out_Flush;'#10'            Read_Key;'#10'         end if;'#10'         while K < N and K < Pend_N loop'#10'            Poke_B (Buf + K, Character''Pos (Pend (K + 1)));'#10'            K := K + 1;'#10'         end loop;'#10,
+    '         Pend (1 .. Pend_N - K) := Pend (K + 1 .. Pend_N);'#10'         Pend_N := Pend_N - K;'#10'         if Tty_Echo then K := Dev_Write (1, Buf, K); end if;'#10'         return K;'#10'      end if;'#10,
+    '      if Fd = 0 and then N >= 3 and then Is_Con (0) then'#10'         --  ligne de la console (page 850) -> UTF-8'#10'         declare'#10'            T : String (1 .. 512);'#10'            C : Integer := N / 3;'#10'         begin'#10,
+    '            if C > 512 then C := 512; end if;'#10'            K := Os_Read (0, Integer (T''Address), C);'#10'            if K <= 0 then return K; end if;'#10'            return C850_To_Utf (Integer (T''Address), K, Buf);'#10'         end;'#10'      end if;'#10,
+    '#end if;'#10'      return Os_Read (Fd, Buf, N);'#10'   end C_read;'#10#10'   function C_write (Fd, Buf, N : Integer) return Integer is'#10'   begin'#10'      return Dev_Write (Fd, Buf, N);'#10'   end C_write;'#10#10'   function C_close (Fd : Integer) return Integer is'#10,
+    '   begin'#10'      Os_Close (Fd);'#10'      return 0;'#10'   end C_close;'#10#10'   --  poll : seule l''entree en lecture (POLLIN) est geree hors de Linux'#10'   function C_poll (P, N, Ms : Integer) return Integer is'#10'      T0 : Long_Long_Integer;'#10,
+    '      Fd : Integer;'#10'   begin'#10'#if LINUX then'#10'      return Syscall (168, P, N, Ms);'#10'#else'#10'      if N <= 0 then'#10'         Os_Sleep (Ms);'#10'         return 0;'#10'      end if;'#10'      Fd := Peek (P);'#10'      Poke_W (P + 6, 0);'#10,
+    '      if Fd /= 0 or else Tty_Canon or else not Os_Is_Console (0) then'#10'         --  fichier, tube ou console en mode canonique : read ne bloque'#10'         --  que jusqu''a la fin de la ligne'#10'         Poke_W (P + 6, 1);'#10'         return 1;'#10,
+    '      end if;'#10'      T0 := Os_Ticks;'#10'      loop'#10'         if Key_Ready then'#10'            Poke_W (P + 6, 1);'#10'            return 1;'#10'         end if;'#10'         exit when Ms >= 0 and then Os_Ticks - T0 >= Long_Long_Integer (Ms);'#10,
+    '         Os_Sleep (10);'#10'      end loop;'#10'      return 0;'#10'#end if;'#10'   end C_poll;'#10#10'   --  stty (absent hors d''Unix) : modes canonique et echo de la console'#10'   function Stty (Cmd : String) return Boolean is'#10'      I, J : Integer;'#10'   begin'#10,
+    '      I := Cmd''First;'#10'      while I <= Cmd''Last and then Cmd (I) = '' '' loop I := I + 1; end loop;'#10'      if Cmd''Last - I < 3 or else Cmd (I .. I + 3) /= "stty"'#10'        or else (I + 4 <= Cmd''Last and then Cmd (I + 4) /= '' '')'#10'      then'#10,
+    '         return False;'#10'      end if;'#10'      I := I + 4;'#10'      while I <= Cmd''Last loop'#10'         while I <= Cmd''Last and then Cmd (I) = '' '' loop I := I + 1; end loop;'#10'         J := I;'#10,
+    '         while J <= Cmd''Last and then Cmd (J) /= '' '' loop J := J + 1; end loop;'#10'         declare'#10'            W : constant String := Cmd (I .. J - 1);'#10'         begin'#10'            if W = "-icanon" or W = "cbreak" then Tty_Canon := False;'#10,
+    '            elsif W = "raw" then Tty_Canon := False; Tty_Opost := False; Tty_Isig := False;'#10'            elsif W = "-isig" then Tty_Isig := False;'#10'            elsif W = "isig" then Tty_Isig := True;'#10,
+    '            elsif W = "icanon" then Tty_Canon := True;'#10'            elsif W = "-raw" or W = "cooked" then Tty_Canon := True; Tty_Opost := True; Tty_Isig := True;'#10'            elsif W = "-echo" then Tty_Echo := False;'#10,
+    '            elsif W = "echo" then Tty_Echo := True;'#10'            elsif W = "-opost" or W = "-onlcr" then Tty_Opost := False;'#10'            elsif W = "opost" or W = "onlcr" then Tty_Opost := True;'#10,
+    '            elsif W = "sane" then Tty_Canon := True; Tty_Echo := True; Tty_Opost := True;'#10'            end if;'#10'         end;'#10'         I := J;'#10'      end loop;'#10'      return True;'#10'   end Stty;'#10#10,
+    '   function C_system (Cmd : char_array) return Integer is'#10'      C : constant String := Str (Cmd);'#10'      R, K : Integer;'#10'   begin'#10'      Flush_All;'#10'      R := C_fflush (0);'#10'#if LINUX then'#10,
+    '      To_Z ("/bin/sh" & Character''Val (0) & "-c" & Character''Val (0) & C);'#10'      Scr (0) := Integer (Zb''Address);'#10'      Scr (1) := Integer (Zb''Address) + 8;'#10'      Scr (2) := Integer (Zb''Address) + 11;'#10'      Scr (3) := 0;'#10,
+    '      K := Syscall (2, 0, 0, 0);'#10'      if K = 0 then'#10'         R := Syscall (11, Integer (Zb''Address), Integer (Scr''Address), C_environ);'#10'         R := Syscall (1, 127, 0, 0);'#10'      end if;'#10'      if K < 0 then return -1; end if;'#10,
+    '      Scr (4) := 0;'#10'      R := Syscall (7, K, Integer (Scr''Address) + 16, 0);'#10'      return Scr (4);'#10'#else'#10'      if Stty (C) then return 0; end if;'#10'      declare'#10'         Sh : constant String := Get_Env ("COMSPEC");'#10,
+    '         Prog : constant String := (if Sh = "" then "CMD.EXE" else Sh);'#10'      begin'#10'#if OS2 then'#10'         To_Z (Prog & Character''Val (0) & "/C " & C & Character''Val (0));'#10'         K := Prog''Length + 4 + C''Length + 1;'#10,
+    '         Zb (K + 1) := Character''Val (0);'#10'         Scr (0) := 0; Scr (1) := 0;'#10'         R := DosExecPgm (Integer (Scr''Address) + 32, 64, 0, Integer (Zb''Address), 0, Integer (Scr''Address), Integer (Zb''Address));'#10,
+    '         if R /= 0 then return -1; end if;'#10'         return Scr (1);'#10'#elsif WIN32 then'#10'         To_Z (Prog & " /C " & C);'#10'         for I in 0 .. 63 loop Scr (I) := 0; end loop;'#10'         Scr (0) := 68;'#10,
+    '         if CreateProcessA (0, Integer (Zb''Address), 0, 0, 1, 0, 0, 0, Integer (Scr''Address), Integer (Scr''Address) + 128) = 0 then'#10'            return -1;'#10'         end if;'#10'         R := WaitForSingleObject (Scr (32), -1);'#10,
+    '         Scr (40) := 0;'#10'         R := GetExitCodeProcess (Scr (32), Integer (Scr''Address) + 160);'#10'         R := CloseHandle (Scr (32));'#10'         R := CloseHandle (Scr (33));'#10'         return Scr (40);'#10'#else'#10'         return -1;'#10'#end if;'#10,
+    '      end;'#10'#end if;'#10'   end C_system;'#10#10'   ---------------------------------------------------------------- signaux'#10#10'   --  ensembles de signaux : bit (Sig - 1) du mot (Sig - 1) / 32'#10,
+    '   function C_sigemptyset (S : Integer) return Integer is'#10'   begin'#10'      Mem_Set (S, 0, 8);'#10'      return 0;'#10'   end C_sigemptyset;'#10#10'   function C_sigfillset (S : Integer) return Integer is'#10'   begin'#10'      Mem_Set (S, 255, 8);'#10,
+    '      return 0;'#10'   end C_sigfillset;'#10#10'   function C_sigaddset (S, Sig : Integer) return Integer is'#10'      A : constant Integer := S + 4 * ((Sig - 1) / 32);'#10'      B : constant Integer := Shl (1, (Sig - 1) mod 32);'#10'   begin'#10,
+    '      if Sig < 1 or Sig > 64 then return -1; end if;'#10'      if (Peek (A) / B) mod 2 = 0 then Poke (A, Peek (A) + B); end if;'#10'      return 0;'#10'   end C_sigaddset;'#10#10'   function C_sigdelset (S, Sig : Integer) return Integer is'#10,
+    '      A : constant Integer := S + 4 * ((Sig - 1) / 32);'#10'      B : constant Integer := Shl (1, (Sig - 1) mod 32);'#10'   begin'#10'      if Sig < 1 or Sig > 64 then return -1; end if;'#10,
+    '      if (Peek (A) / B) mod 2 /= 0 then Poke (A, Peek (A) - B); end if;'#10'      return 0;'#10'   end C_sigdelset;'#10#10'   function C_sigismember (S, Sig : Integer) return Integer is'#10'   begin'#10'      if Sig < 1 or Sig > 64 then return -1; end if;'#10,
+    '      if Shr (Peek (S + 4 * ((Sig - 1) / 32)), (Sig - 1) mod 32) mod 2 /= 0 then return 1; end if;'#10'      return 0;'#10'   end C_sigismember;'#10#10'   function C_sigprocmask (How, S, Old : Integer) return Integer is'#10'   begin'#10'#if LINUX then'#10,
+    '      return Syscall (126, How, S, Old);'#10'#else'#10'      if Old /= 0 then'#10'         Poke (Old, Sig_Mask (0));'#10'         Poke (Old + 4, Sig_Mask (1));'#10'      end if;'#10'      if S /= 0 then'#10'         for W in 0 .. 1 loop'#10'            declare'#10,
+    '               V : constant Integer := Peek (S + 4 * W);'#10'            begin'#10'               case How is'#10'                  when 0 => Sig_Mask (W) := Mix (Sig_Mask (W), V, 0);'#10,
+    '                  when 1 => Sig_Mask (W) := Mix (Sig_Mask (W), V, 1);'#10'                  when 2 => Sig_Mask (W) := V;'#10'                  when others => return -1;'#10'               end case;'#10'            end;'#10'         end loop;'#10'      end if;'#10,
+    '      return 0;'#10'#end if;'#10'   end C_sigprocmask;'#10#10'   function C_sigpending (S : Integer) return Integer is'#10'   begin'#10'#if LINUX then'#10'      return Syscall (73, S, 0, 0);'#10'#else'#10'      Check_Intr;'#10,
+    '      Poke (S, Mix (Sig_Pend (0), Sig_Mask (0), 2));'#10'      Poke (S + 4, Mix (Sig_Pend (1), Sig_Mask (1), 2));'#10'      return 0;'#10'#end if;'#10'   end C_sigpending;'#10#10'   --  sigwait : un signal bloque et en attente est retire en l''ignorant'#10,
+    '   --  un instant (Linux)'#10'   function C_sigwait (S, Sig : Integer) return Integer is'#10'      R : Integer;'#10'   begin'#10'#if LINUX then'#10'      Scr (20) := 0;'#10'      R := Syscall (73, Integer (Scr''Address) + 80, 0, 0);'#10'      for K in 1 .. 31 loop'#10,
+    '         if C_sigismember (S, K) = 1 and then C_sigismember (Integer (Scr''Address) + 80, K) = 1 then'#10'            R := Syscall (48, K, 1, 0);'#10'            R := Syscall (48, K, 0, 0);'#10'            Poke (Sig, K);'#10'            return 0;'#10,
+    '         end if;'#10'      end loop;'#10'      return 4;'#10'#else'#10'      --  premier signal de S en attente : il est retire (sans attendre)'#10'      for K in 1 .. 64 loop'#10'         if C_sigismember (S, K) = 1'#10,
+    '           and then Shr (Sig_Pend ((K - 1) / 32), (K - 1) mod 32) mod 2 /= 0'#10'         then'#10'            Sig_Pend ((K - 1) / 32) := Sig_Pend ((K - 1) / 32) - Shl (1, (K - 1) mod 32);'#10'            Poke (Sig, K);'#10'            return 0;'#10,
+    '         end if;'#10'      end loop;'#10'      return 4;'#10'#end if;'#10'   end C_sigwait;'#10#10'   ---------------------------------------------------------------- divers'#10#10'   function C_statvfs (Path : char_array; Buf : Integer) return Integer is'#10,
+    '      P : constant String := Str (Path);'#10'      D, R : Integer := 0;'#10'   begin'#10'      Mem_Set (Buf, 0, 44);'#10'#if LINUX then'#10'      To_Z (P);'#10'      if Syscall (99, Integer (Zb''Address), Integer (Scr''Address), 0) /= 0 then return -1; end if;'#10,
+    '      Poke (Buf, Scr (1));'#10'      if Scr (10) /= 0 then Poke (Buf + 4, Scr (10)); else Poke (Buf + 4, Scr (1)); end if;'#10'      Poke (Buf + 8, Scr (2));'#10'      Poke (Buf + 12, Scr (3));'#10'      Poke (Buf + 16, Scr (4));'#10'      return 0;'#10,
+    '#elsif OS2 then'#10'      if P''Length >= 2 and then P (P''First + 1) = '':'' then'#10'         D := Character''Pos (Upper (P (P''First))) - 64;'#10'      end if;'#10'      if DosQueryFSInfo (D, 1, Integer (Scr''Address), 18) /= 0 then return -1; end if;'#10,
+    '      Poke (Buf, Scr (1) * Peek_W (Integer (Scr''Address) + 16));'#10'      Poke (Buf + 4, Scr (1) * Peek_W (Integer (Scr''Address) + 16));'#10'      Poke (Buf + 8, Scr (2));'#10'      Poke (Buf + 12, Scr (3));'#10'      Poke (Buf + 16, Scr (3));'#10,
+    '      return 0;'#10'#elsif WIN32 then'#10'      if P''Length >= 2 and then P (P''First + 1) = '':'' then'#10'         To_Z (P (P''First .. P''First + 1) & "\");'#10'         D := Integer (Zb''Address);'#10'      end if;'#10,
+    '      if GetDiskFreeSpaceA (D, Integer (Scr''Address), Integer (Scr''Address) + 4, Integer (Scr''Address) + 8, Integer (Scr''Address) + 12) = 0 then'#10'         return -1;'#10'      end if;'#10'      Poke (Buf, Scr (0) * Scr (1));'#10,
+    '      Poke (Buf + 4, Scr (0) * Scr (1));'#10'      Poke (Buf + 8, Scr (3));'#10'      Poke (Buf + 12, Scr (2));'#10'      Poke (Buf + 16, Scr (2));'#10'      return 0;'#10'#else'#10'      return -1;'#10'#end if;'#10'   end C_statvfs;'#10#10,
+    '   procedure C_exit (Code : Integer) is'#10'      R : Integer;'#10'   begin'#10'      R := C_fflush (0);'#10'      Flush_All;'#10'      Os_Exit (Code);'#10'   end C_exit;'#10#10'   function C_usleep (Us : Integer) return Integer is'#10'   begin'#10,
+    '      Os_Sleep (Us / 1000);'#10'      return 0;'#10'   end C_usleep;'#10#10'   function C_sleep (S : Integer) return Integer is'#10'   begin'#10'      Os_Sleep (S * 1000);'#10'      return 0;'#10'   end C_sleep;'#10#10,
+    '   --  environ : tableau de pointeurs vers '#194#171' NOM=valeur '#194#187', termine par 0'#10'   procedure Make_Environ is'#10'      P, I, N, T : Integer;'#10'   begin'#10'#if LINUX then'#10'      P := Startup (0);'#10'      C_environ := P + 8 + 4 * Peek (P);'#10'#else'#10,
+    '#if OS2 then'#10'      P := Startup (1);'#10'#elsif WIN32 then'#10'      P := GetEnvironmentStringsA;'#10'#else'#10'      P := Peek_W (Startup (0) * 65536 + 16#2C#) * 65536;'#10'#end if;'#10'      N := 0;'#10'      if P /= 0 then'#10'         I := P;'#10,
+    '         while Peek_B (I) /= 0 loop'#10'            N := N + 1;'#10'            while Peek_B (I) /= 0 loop I := I + 1; end loop;'#10'            I := I + 1;'#10'         end loop;'#10'      end if;'#10'      T := Alloc (4 * (N + 1));'#10'      I := P;'#10,
+    '      for K in 0 .. N - 1 loop'#10'         Poke (T + 4 * K, I);'#10'         while Peek_B (I) /= 0 loop I := I + 1; end loop;'#10'         I := I + 1;'#10'      end loop;'#10'      Poke (T + 4 * N, 0);'#10'      C_environ := T;'#10'#end if;'#10'   end Make_Environ;'#10#10,
+    'begin'#10'   Make_Environ;'#10'end Z_Libc;'#10#10#10);
 
 { ==================================================================== }
 { Partie 12 - Fichier ELF (essais sous Linux), ligne de commande       }
@@ -19837,13 +20756,50 @@ End;
 
 { ---------------- bibliotheque integree ---------------- }
 
+{ demande 386 : la bibliotheque est en deux parties. La premiere
+  (ZLIB_LINES[1..ZLIB_EXT - 1]) est analysee au demarrage, comme avant ;
+  la seconde (ASCII, Interfaces.C.Strings, Ordered_Maps,
+  Indefinite_Ordered_Maps, Ada.Directories, Z_Libc) seulement quand un
+  programme cite l'une de ses unites (EnsureUnit, ASCII, pragma Import
+  d'une fonction C) : son arbre syntaxique prendrait 1,3 Mo de plus a
+  chaque compilation (ADAC ne tenait plus dans OS2-Zero avec 32 Mo). Les
+  lignes de la seconde partie gardent leur numero dans ADALIB (elle est
+  precedee d'autant de fins de ligne que la premiere en contient). }
+Var
+  LibBaseLines : LongInt;
+  LibExtDone : Boolean;
+
 Procedure LoadLibrarySource;
 Var B : TBuf; I : LongInt;
 Begin
   BufInit(B);
-  For I := 1 To ZLIB_COUNT Do BufStr(B, ZLIB_LINES[I]);
+  For I := 1 To ZLIB_EXT - 1 Do BufStr(B, ZLIB_LINES[I]);
+  LibBaseLines := 0;
+  For I := 0 To B.Len - 1 Do If B.P^[I] = 10 Then Inc(LibBaseLines);
+  LibExtDone := False;
   SrcName[0] := 'ADALIB';
   ParseBuffer(B, 0);
+End;
+
+Procedure LoadLibraryExt;
+Var B : TBuf; I : LongInt;
+Begin
+  If LibExtDone Then Exit;
+  LibExtDone := True;
+  BufInit(B);
+  BufNeed(B, LibBaseLines);
+  FillChar(B.P^[0], LibBaseLines, 10);
+  B.Len := LibBaseLines;
+  For I := ZLIB_EXT To ZLIB_COUNT Do BufStr(B, ZLIB_LINES[I]);
+  ParseBuffer(B, 0);
+End;
+
+{ unite de la seconde partie de la bibliotheque }
+Function IsLibExtUnit(Const Nm : String) : Boolean;
+Begin
+  IsLibExtUnit := (Nm = 'ASCII') Or (Nm = 'INTERFACES.C.STRINGS') Or (Nm = 'ADA.DIRECTORIES') Or
+    (Nm = 'ADA.CONTAINERS.ORDERED_MAPS') Or (Nm = 'ADA.CONTAINERS.INDEFINITE_ORDERED_MAPS') Or
+    (Nm = 'Z_LIBC');
 End;
 
 { ---------------- bilan ---------------- }
@@ -20093,7 +21049,10 @@ Begin
   HelpLine('Biblioth' + #138 + 'que int' + #130 + 'gr' + #130 + 'e : Ada.Text_IO (Integer_IO, Float_IO...), Ada.Strings.*,');
   HelpLine('Ada.Characters.*, Ada.Numerics.* (Elementary_Functions, Float_Random,');
   HelpLine('Discrete_Random), Ada.Command_Line, Ada.Calendar, Ada.Exceptions, Unchecked_*,');
-  HelpLine('Ada.Containers.Vectors, Ada.Real_Time, Interfaces.C, System.');
+  HelpLine('Ada.Containers.Vectors, Ada.Containers.(Indefinite_)Ordered_Maps,');
+  HelpLine('Ada.Directories, Ada.Real_Time, Interfaces.C, Interfaces.C.Strings, ASCII,');
+  HelpLine('System ; fonctions C (pragma Import (C, ...) sans DLL : fopen, fread, poll,');
+  HelpLine('isatty, system, sigprocmask, statvfs, environ...) emul' + #130 + 'es par Z_Libc.');
 End;
 
 Procedure Logo;
