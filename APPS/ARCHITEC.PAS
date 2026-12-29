@@ -965,7 +965,7 @@ Begin
   ArCmd('B|6|97|150|301|B|Web (WEBSRV)');
   ArCmd('+|console PM (IIS)|/SERVICE : sans|  fen'#136'tre,d'#130'tach'#130'|\SHAREMEM\WEBSRV|  '#130'tat, compteurs|' +
     '1 t'#131'che, select|48 cnx, 16 sites|ports 80 et 443|C:\WWW : CFG,|  ROOT, LOGS|temps libre|TLS, PSP int'#130'gr'#130's|' +
-    'DLL : DOSCALLS,|  PMWIN, PMGPI,|  TCPIP32|CGI EXE, ISAPI|  DLL '#133' la demande');
+    'DOSCALLS, PMWIN,|  PMGPI, TCPIP32|CGI/ISAPI/Kestrel');
   ArCmd('B|162|97|150|301|O|SSH (SSHSRV)');
   ArCmd('+|fen'#136'tre PM + fil|  DosCreateThread|/START /MIN|/PORT:n ; port 22|1 session|attend le bureau|' +
     '  (KrnSesCtl 10)|pseudo-terminal|  noyau : 25 '#133' 28|  (4 de 16 Ko)|CMD.EXE ; VIO :|  KrnSesCtl 31-36|taille, souris|' +
