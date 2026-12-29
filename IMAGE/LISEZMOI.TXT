@@ -12304,3 +12304,13 @@ touches de fonction, et RUN, INPUT, GOSUB, SAVE, LOAD, FILES et KILL sur
 D: ; F9 puis Ctrl+F9 dans C++ Developer le compilent et le lancent.
 Limites : pas de fork, de pipe ni de vrais signaux ; sous macOS et
 Android, stat, les repertoires et termios rendent -1.
+
+Console Win32 : GetConsoleMode sur une sortie redirigee
+-------------------------------------------------------
+Le noyau disait console tout handle : un programme Windows lance avec
+> FICHIER, dans un tube ou sous un EDI se croyait sur une console
+(isatty(1) a 1) et ecrivait ses sequences d'ecran dans le fichier.
+Comme sous Win32, GetConsoleMode et SetConsoleMode echouent maintenant
+pour un fichier, un tuyau ou un handle standard redirige. Cela vaut pour
+les programmes Windows de CPPC, ADAC, COBOLC, F77C, MODULA2C, OBERONC,
+PL1C, RUBYC et TSC ; ceux pour OS/2 faisaient deja la difference.

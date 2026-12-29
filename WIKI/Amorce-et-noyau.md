@@ -30,6 +30,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [Recherche de fichiers : noms de plus de 12 caractères (corrigé)](#recherche-de-fichiers--noms-de-plus-de-12-caractères-corrigé)
 - [Console VT100 : position mémorisée, zone de défilement et handles redirigés (corrigé)](#console-vt100--position-mémorisée-zone-de-défilement-et-handles-redirigés-corrigé)
 - [Programmes PM de plus de 4 Mo : KrnTaskCtl 134 (corrigé)](#programmes-pm-de-plus-de-4-mo--krntaskctl-134-corrigé)
+- [Console Win32 : GetConsoleMode sur un handle redirigé (corrigé)](#console-win32--getconsolemode-sur-un-handle-redirigé-corrigé)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
 
@@ -428,3 +429,21 @@ Un programme PE dont l'image dépasse la fenêtre de 4 Mo d'un processus (004000
 <img width="640" height="480" alt="OS2-Zero : console du Serveur Web avant la correction, presque vide" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WEBSRV_4MO_AVANT.png" />
 
 <img width="640" height="480" alt="OS2-Zero : console du Serveur Web après la correction" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WEBSRV_4MO.png" />
+
+## Console Win32 : GetConsoleMode sur un handle redirigé (corrigé)
+
+<b>Corrigé.</b> L'export Win32 <code>GetConsoleMode</code> du noyau réussissait pour tout handle. Un programme Windows lancé sous OS2-Zero avec sa sortie redirigée (<code>&gt; fichier</code>, un tube de CMD, ou la sortie capturée par un EDI) se croyait donc sur une console : <code>isatty(1)</code> valait 1, et ses séquences d'écran finissaient dans le fichier. C'est ainsi que les runtimes des compilateurs d'OS2-Zero font <code>isatty</code> en cible Windows : CPPC, ADAC, COBOLC, F77C, MODULA2C, OBERONC, PL1C, RUBYC et TSC.
+<ul>
+	<li>Comme sous Win32, <code>GetConsoleMode</code> et <code>SetConsoleMode</code> échouent maintenant (<code>ERROR_INVALID_HANDLE</code>, 6) pour un handle qui n'est pas la console.</li>
+	<li>Les handles standard (10h, 11h et 12h) restent la console tant que l'entrée, la sortie ou la sortie d'erreur du processus n'est pas redirigée (<code>StdInH</code>, <code>StdOutH</code>, <code>StdErrH</code>, <code>SetStdHandle</code>).</li>
+	<li>Un handle de fichier ou de tuyau n'est jamais la console (nouvelle fonction <code>IsConHandle</code>).</li>
+	<li>Les programmes LX (couche LXRT d'OS2PC) et OS/2 (<code>DosQueryHType</code>) faisaient déjà la différence.</li>
+</ul>
+
+<b>Essais (QEMU, CD en direct, console COM1).</b> Le même programme C, compilé par <code>CPPC /T:WIN</code> et <code>/T:OS2</code>, affiche <code>isatty(0)</code>, <code>isatty(1)</code> et <code>isatty(2)</code> :
+<ul>
+	<li>sur la console : 1, 1, 1 ;</li>
+	<li>avec <code>&gt; D:\O1.TXT</code> : 1, 0, 1 (auparavant 1, 1, 1 en Windows) ;</li>
+	<li>derrière un tube (<code>TYPE ENTREE.TXT | TTYW</code>) : 0, 1, 1.</li>
+</ul>
+<code>gwbasic.c</code> (corail-Purple), compilé par <code>CPPC /T:WIN</code> et lancé sous la forme <code>GWW &lt; ENTREE.TXT &gt; D:\SW.TXT</code>, écrit maintenant un fichier en texte simple, sans aucune séquence d'écran.
