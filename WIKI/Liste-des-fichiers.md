@@ -720,7 +720,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/OBERDEV.PAS</b></td>
-			<td>Oberon Developer (dossier Developer Kit du bureau) : EDI multifenêtre de l'Oberon (coloration sensible à la casse, commentaires imbriqués, retrait automatique, F12 vers le module importé, liste des procédures, exemples, modèles, projets .OBP) aux menus d'OS/2, qui appelle OBERONC.EXE sans bloquer le bureau.</td>
+			<td>Oberon Developer (dossier Developer Kit du bureau) : EDI multifenêtre de l'Oberon (coloration sensible à la casse, commentaires imbriqués, retrait automatique, F12 vers le module importé, liste des procédures, exemples, modèles, projets .OBP) aux menus d'OS/2, qui appelle OBERONC.EXE sans bloquer le bureau ; explorateur de dossier (Fichier → Ouvrir un dossier..., Fermer le dossier, Dossiers récents) et Fichier → Télécharger un projet... (boîte Télécharger des projets : projet prédéfini corail-DarkOliveGreen dans C:\SOURCE\corail-DarkOliveGreen, téléchargé par GIT.EXE, liste dans OBERDEV.INI ; demande 383).</td>
 		</tr>
 		<tr>
 			<td><b>F77C.PAS</b></td>
@@ -760,7 +760,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/TSDEV.PAS</b></td>
-			<td>TypeScript Developer (dossier Developer Kit du bureau) : EDI multifenêtre du TypeScript (coloration TypeScript, JavaScript, JSON et Markdown, retrait automatique, modèles, projets tsconfig.json et package.json) aux menus d'OS/2, qui appelle TSC.EXE (cible JavaScript ES5 à ESNext, OS/2, Windows ou DOS ; options --declaration, --sourceMap, --strict, --noEmit, --noCheck, --outDir), NODE.EXE et NPM.EXE dans un pseudo-terminal sans bloquer le bureau ; messages de tsc cliquables, compiler et exécuter (Ctrl+F9), tsc --init, tsc --watch.</td>
+			<td>TypeScript Developer (dossier Developer Kit du bureau) : EDI multifenêtre du TypeScript (coloration TypeScript, JavaScript, JSON et Markdown, retrait automatique, modèles, projets tsconfig.json et package.json) aux menus d'OS/2, qui appelle TSC.EXE (cible JavaScript ES5 à ESNext, OS/2, Windows ou DOS ; options --declaration, --sourceMap, --strict, --noEmit, --noCheck, --outDir), NODE.EXE et NPM.EXE dans un pseudo-terminal sans bloquer le bureau ; messages de tsc cliquables, compiler et exécuter (Ctrl+F9), tsc --init, tsc --watch ; Fichier → Ouvrir un dossier..., Fermer le dossier et Télécharger un projet... (boîte Télécharger des projets : projet prédéfini corail-TypeBlue dans C:\SOURCE\corail-TypeBlue, téléchargé par GIT.EXE, liste dans OS2.INI ; demande 382).</td>
 		</tr>
 		<tr>
 			<td><b>PL1C.PAS</b></td>
