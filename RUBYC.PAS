@@ -3587,12 +3587,14 @@ Begin
     End
     Else
     Begin
-      Begin GTmp := ParseTernary; Nd^[N].B := GTmp End;
+      { une branche peut affecter : a ? b = 1 : c }
+      Begin GTmp := ParseArg; Nd^[N].B := GTmp End;
       SkipNL;
       ExpectOp(OP_COLON);
     End;
     SkipNL;
-    Begin GTmp := ParseTernary; Nd^[N].C := GTmp End;
+    { a ? b : c += 1 se lit a ? b : (c += 1), comme en Ruby }
+    Begin GTmp := ParseArg; Nd^[N].C := GTmp End;
     C := N;
   End;
   ParseTernary := C;
@@ -5054,7 +5056,7 @@ Const
     ' m_at_exit(slf, argc, argv, blk)'#10'  $__atexit = rb_ary_new if $__atexit == 0'#10'  rb_ary_push($__atexit, blk)'#10'  return blk'#10'end'#10#10'#!m Process clock_gettime m_clock_gettime s'#10'def m_clock_gettime(slf, argc, argv, blk)'#10'  d = locals(2)'#10'  t = locals(2)'#10'  i2f(d,',
     ' os_ticks)'#10'  fconst(t, 1000)'#10'  fdiv(d, d, t)'#10'  return rb_float_new(d)'#10'end'#10#10'#!m Process pid m_pid s'#10'def m_pid(slf, argc, argv, blk)'#10'  return rb_fix(1)'#10'end'#10#10'#!m GC start m_nil s'#10'#!m GC disable m_false s'#10'#!m GC enable m_false s'#10#10);
 
-  PRELUDE_COUNT = 252;
+  PRELUDE_COUNT = 255;
   PRELUDE_LINES : Array[1..PRELUDE_COUNT] Of String[255] = (
     '# Prelude de RUBYC : partie de la bibliotheque ecrite en Ruby ordinaire.'#10'# Seules les methodes utilisees par le programme sont compilees.'#10#10'class Exception'#10'  def initialize(msg = nil)'#10'    @message = msg'#10'  end'#10'  def self.exception(*args)'#10'    new(*args)',
     #10'  end'#10'  def exception(msg = nil)'#10'    return self if msg.nil?'#10'    e = dup'#10'    e.instance_variable_set(:@message, msg)'#10'    e'#10'  end'#10'  def message'#10'    to_s'#10'  end'#10'  def to_s'#10'    @message.nil? ? self.class.name : @message.to_s'#10'  end'#10'  def detailed_message',
@@ -5247,7 +5249,10 @@ Const
     '_8BIT = "ASCII-8BIT"'#10'  BINARY = "ASCII-8BIT"'#10'  US_ASCII = "US-ASCII"'#10'end'#10#10'class Regexp'#10'  IGNORECASE = 1'#10'  EXTENDED = 2'#10'  MULTILINE = 4'#10'  def match(s, pos = 0)'#10'    m = __match(s, pos)'#10'    return m if m.nil? || !block_given?'#10'    yield m'#10'  end'#10'  def mat',
     'ch?(s, pos = 0)'#10'    return false if s.nil?'#10'    !__match(s, pos).nil?'#10'  end'#10'  def =~(s)'#10'    return nil if s.nil?'#10'    m = __match(s, 0)'#10'    m ? m.begin(0) : nil'#10'  end'#10'  def ===(s)'#10'    return false unless s.is_a?(String) || s.is_a?(Symbol)'#10'    !__match(',
     's.to_s, 0).nil?'#10'  end'#10'  def to_s'#10'    "(?-mix:#{source})"'#10'  end'#10'  def names'#10'    __names.map { |p| p[0] }'#10'  end'#10'  def ==(o)'#10'    o.is_a?(Regexp) && o.source == source && o.options == options'#10'  end'#10'  def hash'#10'    source.hash'#10'  end'#10'  def eql?(o)'#10'    self ',
-    '== o'#10'  end'#10'  def freeze'#10'    self'#10'  end'#10'end'#10#10'class MatchData'#10'  def [](i)'#10'    if i.is_a?(String) || i.is_a?(Symbol)'#10'      nm = i.to_s'#10'      __re.__names.each { |p| return self[p[1]] if p[0] == nm }'#10'      raise IndexError, "undefined group name referenc',
+    '== o'#10'  end'#10'  def freeze'#10'    self'#10'  end'#10,
+    '  def self.union(*pats)'#10'    pats = pats[0] if pats.size == 1 && pats[0].is_a?(Array)'#10'    return Regexp.new("(?!)") if pats.empty?'#10,
+    '    Regexp.new(pats.map { |p| p.is_a?(Regexp) ? p.to_s : Regexp.escape(p.to_s) }.join("|"))'#10'  end'#10,
+    'end'#10#10'class MatchData'#10'  def [](i)'#10'    if i.is_a?(String) || i.is_a?(Symbol)'#10'      nm = i.to_s'#10'      __re.__names.each { |p| return self[p[1]] if p[0] == nm }'#10'      raise IndexError, "undefined group name referenc',
     'e: #{nm}"'#10'    end'#10'    c = instance_variable_get(:__caps)'#10'    i += size if i < 0'#10'    return nil if i < 0 || i >= size'#10'    b = c[2 * i]'#10'    e = c[2 * i + 1]'#10'    return nil if b < 0'#10'    instance_variable_get(:__str)[b, e - b]'#10'  end'#10'  def __re'#10'    instan',
     'ce_variable_get(:__re)'#10'  end'#10'  def size'#10'    instance_variable_get(:__caps).size / 2'#10'  end'#10'  def length'#10'    size'#10'  end'#10'  def begin(i)'#10'    instance_variable_get(:__caps)[2 * i]'#10'  end'#10'  def end(i)'#10'    instance_variable_get(:__caps)[2 * i + 1]'#10'  end'#10'  de',
     'f offset(i)'#10'    [self.begin(i), self.end(i)]'#10'  end'#10'  def to_a'#10'    r = []'#10'    i = 0'#10'    while i < size'#10'      r << self[i]'#10'      i += 1'#10'    end'#10'    r'#10'  end'#10'  def captures'#10'    to_a.drop(1)'#10'  end'#10'  def named_captures'#10'    h = {}'#10'    __re.__names.each { |p',
