@@ -32,6 +32,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Python 3 dans le Developer Kit (nouveau)](#python-3-dans-le-developer-kit-nouveau)
 - [Zero Node.js : NPM, NPX et Zero Node.js Developer (nouveau)](#zero-nodejs--npm-npx-et-zero-nodejs-developer-nouveau)
   - [Nouveau (demande 357) : Fichier, Télécharger un projet](#nouveau-demande-357--fichier-télécharger-un-projet)
+  - [Nouveau (demande 366) : registres d'OS2PC et NPM /BENCH](#nouveau-demande-366--registres-dos2pc-et-npm-bench)
 - [ADAC, compilateur Ada (ADAC.PAS)](#adac-compilateur-ada-adacpas)
 - [Ada Developer (APPS/ADADEV.PAS)](#ada-developer-appsadadevpas)
 - [MODULA2C, compilateur Modula-2 (MODULA2C.PAS)](#modula2c-compilateur-modula-2-modula2cpas)
@@ -1578,6 +1579,45 @@ Essais :
 <img width="640" height="480" alt="OS2-Zero : npm help, avec le message de compatibilité de Zero Node.js" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NPM_AIDE.png" />
 
 **Nouveau : `npm /?`.** Comme les commandes d'OS/2 et de DOS, `npm /?` affiche l'aide générale de npm (la même que `npm -h`, `npm -?` ou `npm --help`), et `npm <commande> /?` l'aide de cette commande (`npm install /?` donne l'usage, les options et les alias de `npm install`). C'est un ajout de Zero Node.js, cité dans l'aide (« npm /? ... (Zero Node.js) » et la ligne « Zero Node.js additions »). Essai (QEMU, invite de commandes par COM1) : `npm /?` et `npm install /?` affichent bien ces aides.
+
+#### Nouveau (demande 366) : registres d'OS2PC et NPM /BENCH
+
+<b>Nouveau (demande 366) : registres d'OS2PC et banc d'essai <code>npm /BENCH</code>.</b> La directive <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> est active dans tout NPM.PAS (dans <code>{$IFDEF OS2PC}</code> : la version Free Pascal pour Linux ne change pas), sauf le banc d'essai de la Partie 17 (entre <code>{$OPTIMIZATION OFF}</code> et la réactivation, pour qu'il coûte autant avant et après), et <code>Register</code> est posé sur 14 petites routines appelées le plus souvent : <code>IsSep</code>, <code>HexVal</code>, <code>SBAddC</code> (tampon de texte), <code>ZLPutByte</code>, <code>ZLPutShort</code>, <code>ZLSendBits</code>, <code>ZLDCode</code>, <code>ZLSendCode</code>, <code>ZLTallyLit</code>, <code>ZLTallyDist</code>, <code>ZLUpdHash</code>, <code>ZLInsertString</code> (deflate), <code>IxBits</code> et <code>IxDecode</code> (inflate) ; toutes ont leur entrée <code>NOM_R</code> dans le listage <code>-asm</code>, et 76 routines gardent des variables dans ESI, EDI et EBX. Le profil (échantillons du compteur d'instructions dans QEMU, rapportés au fichier <code>.map</code>, et callgrind sur des extraits compilés par OS2PC pour Linux) a montré où passait le temps, et ces endroits ont été réécrits sans changer les résultats :
+
+<ul>
+	<li><b>SHA-512</b> (champ <code>integrity</code> de chaque paquet) prenait 55 % du banc : OS2PC fait les décalages de 64 bits par une routine du runtime qui avance bit par bit. Le calcul se fait maintenant sur des moitiés de 32 bits (tables <code>K512H</code>/<code>K512L</code>, retenues par comparaison non signée), et les rotations de SHA-1 et SHA-256 sont écrites en ligne au lieu d'appeler <code>Rol32</code>/<code>Ror32</code> : 22,9 → 3,3 s pour 4 Mo.</li>
+	<li><b>deflate</b> (<code>npm pack</code>) : la recherche des correspondances (<code>ZLLongestMatch</code>, 60 % de la compression) lit l'adresse de la fenêtre une fois, garde les deux premiers octets de la chaîne, imbrique ses tests et compare par pointeurs ; Adler-32 en LongInt au lieu d'Int64 ; mêmes octets produits.</li>
+	<li><b>Console</b> : la conversion UTF-8 → page de code 850 de toute sortie (<code>Utf8ToCon</code>) ajoutait les caractères un par un (<code>Result := Result + S[K]</code>, recopie de tout le texte à chaque caractère) : un quart du temps de <code>npm ls --json --long</code>. Un texte tout en ASCII est rendu tel quel, sinon il est écrit en place : <code>npm ls</code> 1 210 → 400 ms.</li>
+</ul>
+
+<b>Corrigé (demande 366).</b> Dans les notices de <code>npm pack</code>, des tailles fausses apparaissaient parfois (<code>-1862998881B lib/m2.js</code>, <code>1.9GB package.json</code>) et les empreintes de <code>npm install</code> changeaient d'une fois à l'autre (code de sortie 1 ou 2 par moments). La cause est un défaut d'OS2PC : <code>@S[i]</code> ou <code>Move(S[1], ...)</code> sur un paramètre <code>Const</code> de type AnsiString fait une copie privée de la chaîne qui rend la référence de l'appelant, et la chaîne de l'appelant est libérée trop tôt. Les onze endroits de NPM (écriture sur la sortie et dans les fichiers, tampon de texte, SHA-1, SHA-256, SHA-512, gzip, gunzip, envoi réseau) passent maintenant par <code>Pointer(S)</code> ; OS2PC n'a pas été modifié.
+
+<b>Banc d'essai</b> : <code>npm /BENCH[:dossier]</code> (sans réseau) mesure d'abord des calculs internes (SHA-512 sur 1 Mo × 4, SHA-1 et SHA-256 sur 1 Mo × 2, gzip niveau 9 de 256 Ko × 2, gunzip × 10, lecture et écriture d'un verrou JSON de 300 paquets × 5, semver sur 312 versions et 16 intervalles × 2), puis lance NPM lui-même dans <code>dossier\NPMBENCH</code> : <code>npm pack</code> de 16 paquets qui dépendent l'un de l'autre, <code>npm install</code> de leurs archives .tgz, <code>npm ls --all</code> et <code>--all --json --long</code>, <code>npm ci</code>, <code>npm install</code> d'un projet à jour (options <code>--offline --no-audit --no-fund</code>, cache dans le dossier du banc). Chaque étape écrit son temps et une empreinte (FNV-1a) de ce qu'elle produit, sur la console et sur COM1 ; <code>NPMBENCH</code> est effacé à la fin. <code>npm /BENCH[:dossier] commande...</code> chronomètre une seule commande npm lancée dans le dossier (ex. <code>npm /BENCH:D:\EX ci --offline</code>). Mesures dans QEMU (<code>-icount shift=1</code>, temps de l'invité, deux tours, disque FAT16 à noms longs D:) :
+
+<table>
+	<tr><th>Étape</th><th>Avant</th><th>Directive seule</th><th>Après</th></tr>
+	<tr><td>SHA-512 (integrity), 1 Mo × 4</td><td>22 900 ms</td><td>22 600 ms</td><td>3 260 ms</td></tr>
+	<tr><td>SHA-1 et SHA-256, 1 Mo × 2</td><td>4 990 ms</td><td>3 750 ms</td><td>1 860 ms</td></tr>
+	<tr><td>gzip niveau 9, 256 Ko × 2</td><td>1 820 ms</td><td>1 050 ms</td><td>800 ms</td></tr>
+	<tr><td>gunzip, 256 Ko × 10</td><td>600 ms</td><td>440 ms</td><td>430 ms</td></tr>
+	<tr><td>JSON : verrou de 300 paquets × 5</td><td>1 050 ms</td><td>1 010 ms</td><td>1 010 ms</td></tr>
+	<tr><td>semver : 312 versions × 16 intervalles × 2</td><td>400 ms</td><td>400 ms</td><td>390 ms</td></tr>
+	<tr><td>npm pack (16 paquets)</td><td>5 420 ms</td><td>4 130 ms</td><td>3 300 ms</td></tr>
+	<tr><td>npm install (16 archives .tgz)</td><td>1 600 ms</td><td>1 520 ms</td><td>1 000 ms</td></tr>
+	<tr><td>npm ls --all et --all --json --long</td><td>1 210 ms</td><td>1 200 ms</td><td>400 ms</td></tr>
+	<tr><td>npm ci</td><td>1 100 ms</td><td>1 100 ms</td><td>1 070 ms</td></tr>
+	<tr><td>npm install (à jour)</td><td>210 ms</td><td>200 ms</td><td>210 ms</td></tr>
+	<tr><td>Total</td><td>41 300 ms</td><td>37 400 ms</td><td>13 700 ms (−67 %)</td></tr>
+	<tr><td>Projet express (71 paquets, cache local) : npm ci</td><td>12 600 ms</td><td>12 380 ms</td><td>8 480 ms (−33 %)</td></tr>
+	<tr><td>Le même, node_modules déjà là</td><td>16 310 ms</td><td>16 200 ms</td><td>12 220 ms</td></tr>
+	<tr><td>Le même : npm install (à jour)</td><td>1 460 ms</td><td>1 450 ms</td><td>1 450 ms</td></tr>
+</table>
+
+<img width="640" height="480" alt="OS2-Zero : npm /BENCH dans une fenêtre OS/2 (temps et empreintes)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NPM_BENCH.png" />
+
+La capture montre <code>npm /bench</code> lancé dans une Fenêtre OS/2 agrandie (unité D:) : les temps y sont un peu plus longs (dessin de la fenêtre par PM), les empreintes sont les mêmes.
+
+Les deux tours donnent les mêmes temps à 160 ms près, et les onze empreintes sont les mêmes avant et après, et les mêmes que celles de la version Free Pascal sous Linux (sauf <code>npm ls</code>, qui contient le chemin du projet). « Avant » est le source avec le banc et la correction des onze <code>@S[i]</code> (sans elle, les empreintes des commandes changeaient d'une fois à l'autre) ; le source d'origine donnait à peu près les mêmes temps pour la partie interne (JSON : 1 270 ms au lieu de 1 050). Le reste du temps des commandes est surtout dans le noyau : chaque <code>npm</code> lancé met à zéro son image et sa pile de 8 Mo (<code>{$M 8388608}</code>), et lit et écrit le disque. NPM.EXE 1 099 264 → 1 028 608 octets (banc compris ; le source d'origine sans le banc : 1 075 200 ; directive seule : 1 026 560). Les commandes essayées dans QEMU (<code>npm -v</code>, <code>--zero-version</code>, <code>install /?</code>, <code>ci</code>, <code>ls</code>, <code>ls --all --json --long</code>, <code>explain</code>, <code>pack</code>, <code>init -y</code>, <code>pkg set</code>, <code>run</code>, <code>pkg get</code>) donnent la même sortie qu'avant (sauf la durée de « added 71 packages in 13s », maintenant 9s) et les mêmes fichiers (642 fichiers comparés sur le disque : node_modules du projet express, archives .tgz, package.json, sorties de <code>npm ls</code>) ; sous Linux, la version Free Pascal donne la même sortie qu'avant sur les mêmes commandes et sur un <code>npm ci</code> du projet express.
 
 ### NPX : exécuteur de paquets compatible npx
 

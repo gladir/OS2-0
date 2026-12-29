@@ -88,6 +88,27 @@
     ZERO_NPM_HTTPDBG variable d'environnement : nom d'un fichier ou chaque
                      requete HTTP (en-tetes de la reponse, taille du corps,
                      decompression) est ajoutee, pour le diagnostic.
+    /BENCH[:dossier] banc d'essai sans reseau (Partie 17) : temps et
+                     empreintes des calculs internes et des commandes
+                     pack, install, ls, ci ; /BENCH[:dossier] commande...
+                     chronometre une seule commande npm.
+
+  Optimisations (demande 366)
+    - directive OPTIMIZATION REGVAR,PEEPHOLE pour tout le programme (OS2PC
+      seulement), et Register sur les petites routines appelees le plus
+      (IsSep, HexVal, SBAddC, ZLPutByte, ZLSendBits, ZLInsertString,
+      IxBits, IxDecode...) ;
+    - SHA-512 sur des moities de 32 bits (OS2PC fait les decalages de
+      64 bits bit par bit dans le runtime), rotations de SHA-1 et
+      SHA-256 ecrites en ligne : integrity 7 fois plus rapide ;
+    - deflate : boucle de recherche des correspondances par adresses,
+      Adler-32 en LongInt ; conversion UTF-8 -> CP850 de la console sans
+      concatenation caractere par caractere ;
+    - correction : @S[i] (ou Move(S[1], ...)) sur un parametre Const
+      AnsiString fait, dans OS2PC, une copie privee qui rend la reference
+      de l'appelant (chaine liberee trop tot) ; ces endroits passent par
+      Pointer(S) (tailles fausses dans les notices de npm pack,
+      empreintes de npm install qui changeaient d'une fois a l'autre).
 
   Se compile avec OS2PC (-COS2) et avec Free Pascal sous Linux
   (fpc -Mobjfpc NPM.PAS), ou il se compare directement au vrai npm.
@@ -99,6 +120,12 @@ Program NPM;
 {$H+}
 {$R-,S-,I-,Q-}
 {$M 8388608}
+
+{ optimiseur d'OS2PC (demande 366) : variables dans ESI, EDI et EBX,
+  optimisations a lucarne ; sauf le banc d'essai (Partie 17) }
+{$IFDEF OS2PC}
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 
 {$IFNDEF OS2PC}
 Uses BaseUnix, Unix, TermIO, Strings;
@@ -223,7 +250,7 @@ Begin
     If (S[K] = #10) And ((K = 1) Or (S[K - 1] <> #13)) Then Inc(N);
   If N = 0 Then
   Begin
-    KWriteFile(H, LongInt(@S[1]), Length(S), LongInt(@W), 0);
+    KWriteFile(H, LongInt(Pointer(S)), Length(S), LongInt(@W), 0);
     Exit;
   End;
   SetLength(T, Length(S) + N);
@@ -411,7 +438,7 @@ Begin
   While Total < N Do
   Begin
     W := 0;
-    If KWriteFile(H, LongInt(@Data[Total + 1]), N - Total, LongInt(@W), 0) = 0 Then Break;
+    If KWriteFile(H, LongInt(Pointer(Data)) + Total, N - Total, LongInt(@W), 0) = 0 Then Break;
     If W <= 0 Then Break;
     Total := Total + W;
   End;
@@ -1400,7 +1427,7 @@ End;
 
 { ---- chemins ---- }
 
-Function IsSep(C : Char) : Boolean;
+Function IsSep(C : Char) : Boolean; Register;
 Begin
   Result := (C = '/') Or (C = '\');
 End;
@@ -1644,7 +1671,7 @@ Begin
   End;
 End;
 
-Function HexVal(C : Char) : LongInt;
+Function HexVal(C : Char) : LongInt; Register;
 Begin
   If C In ['0'..'9'] Then Result := Ord(C) - 48
   Else If C In ['a'..'f'] Then Result := Ord(C) - 87
@@ -1782,16 +1809,29 @@ Begin
 End;
 
 Function Utf8ToCon(Const S : AnsiString) : AnsiString;
-Var K, U, N, C : LongInt;
+Var K, U, N, C, J : LongInt;
 Begin
-  Result := '';
+  { demande 366 : texte tout en ASCII (le cas courant) rendu tel quel, et
+    sinon resultat ecrit en place (au plus Length(S) caracteres) ; avant,
+    Result := Result + S[K] recopiait tout le texte a chaque caractere
+    (npm ls --json --long : un quart du temps) }
+  K := 1;
+  While (K <= Length(S)) And (Ord(S[K]) < 128) Do Inc(K);
+  If K > Length(S) Then
+  Begin
+    Result := S;
+    Exit;
+  End;
+  SetLength(Result, Length(S));
+  J := 0;
   K := 1;
   While K <= Length(S) Do
   Begin
     C := Ord(S[K]);
     If C < 128 Then
     Begin
-      Result := Result + S[K];
+      Inc(J);
+      Result[J] := Chr(C);
       Inc(K);
       Continue;
     End;
@@ -1809,7 +1849,8 @@ Begin
     End
     Else
     Begin
-      Result := Result + '?';
+      Inc(J);
+      Result[J] := '?';
       Inc(K);
       Continue;
     End;
@@ -1820,8 +1861,10 @@ Begin
       Inc(K);
       Dec(N);
     End;
-    Result := Result + Chr(UnicodeTo850(U));
+    Inc(J);
+    Result[J] := Chr(UnicodeTo850(U));
   End;
+  SetLength(Result, J);
 End;
 
 { ecrit sur la sortie (Fd 1) ou l'erreur (Fd 2) : UTF-8 tel quel, ou
@@ -1934,11 +1977,11 @@ Begin
     If C < B.L + N + 256 Then C := B.L + N + 256;
     SetLength(B.D, C);
   End;
-  Move(S[1], B.D[B.L + 1], N);
+  Move(Pointer(S)^, B.D[B.L + 1], N);
   B.L := B.L + N;
 End;
 
-Procedure SBAddC(Var B : TSBuf; C : Char);
+Procedure SBAddC(Var B : TSBuf; C : Char); Register;
 Var Cap : LongInt;
 Begin
   Cap := Length(B.D);
@@ -2815,7 +2858,7 @@ Type
     Total : Int64;
   End;
   TSha512 = Record
-    H : Array[0..7] Of QWord;
+    Hh, Hl : Array[0..7] Of LongWord;   { poids forts et faibles }
     Buf : Array[0..127] Of Byte;
     BufN : LongInt;
     Total : Int64;
@@ -2828,27 +2871,28 @@ Type
   End;
 
 Const
-  K512 : Array[0..79] Of QWord = (
-    QWord($428a2f98d728ae22), QWord($7137449123ef65cd), QWord($b5c0fbcfec4d3b2f), QWord($e9b5dba58189dbbc),
-    QWord($3956c25bf348b538), QWord($59f111f1b605d019), QWord($923f82a4af194f9b), QWord($ab1c5ed5da6d8118),
-    QWord($d807aa98a3030242), QWord($12835b0145706fbe), QWord($243185be4ee4b28c), QWord($550c7dc3d5ffb4e2),
-    QWord($72be5d74f27b896f), QWord($80deb1fe3b1696b1), QWord($9bdc06a725c71235), QWord($c19bf174cf692694),
-    QWord($e49b69c19ef14ad2), QWord($efbe4786384f25e3), QWord($0fc19dc68b8cd5b5), QWord($240ca1cc77ac9c65),
-    QWord($2de92c6f592b0275), QWord($4a7484aa6ea6e483), QWord($5cb0a9dcbd41fbd4), QWord($76f988da831153b5),
-    QWord($983e5152ee66dfab), QWord($a831c66d2db43210), QWord($b00327c898fb213f), QWord($bf597fc7beef0ee4),
-    QWord($c6e00bf33da88fc2), QWord($d5a79147930aa725), QWord($06ca6351e003826f), QWord($142929670a0e6e70),
-    QWord($27b70a8546d22ffc), QWord($2e1b21385c26c926), QWord($4d2c6dfc5ac42aed), QWord($53380d139d95b3df),
-    QWord($650a73548baf63de), QWord($766a0abb3c77b2a8), QWord($81c2c92e47edaee6), QWord($92722c851482353b),
-    QWord($a2bfe8a14cf10364), QWord($a81a664bbc423001), QWord($c24b8b70d0f89791), QWord($c76c51a30654be30),
-    QWord($d192e819d6ef5218), QWord($d69906245565a910), QWord($f40e35855771202a), QWord($106aa07032bbd1b8),
-    QWord($19a4c116b8d2d0c8), QWord($1e376c085141ab53), QWord($2748774cdf8eeb99), QWord($34b0bcb5e19b48a8),
-    QWord($391c0cb3c5c95a63), QWord($4ed8aa4ae3418acb), QWord($5b9cca4f7763e373), QWord($682e6ff3d6b2b8a3),
-    QWord($748f82ee5defb2fc), QWord($78a5636f43172f60), QWord($84c87814a1f0ab72), QWord($8cc702081a6439ec),
-    QWord($90befffa23631e28), QWord($a4506cebde82bde9), QWord($bef9a3f7b2c67915), QWord($c67178f2e372532b),
-    QWord($ca273eceea26619c), QWord($d186b8c721c0c207), QWord($eada7dd6cde0eb1e), QWord($f57d4f7fee6ed178),
-    QWord($06f067aa72176fba), QWord($0a637dc5a2c898a6), QWord($113f9804bef90dae), QWord($1b710b35131c471b),
-    QWord($28db77f523047d84), QWord($32caab7b40c72493), QWord($3c9ebe0a15c9bebc), QWord($431d67c49c100d4c),
-    QWord($4cc5d4becb3e42b6), QWord($597f299cfc657e2a), QWord($5fcb6fab3ad6faec), QWord($6c44198c4a475817));
+  K512H : Array[0..79] Of LongWord = (
+    $428A2F98, $71374491, $B5C0FBCF, $E9B5DBA5, $3956C25B, $59F111F1, $923F82A4, $AB1C5ED5,
+    $D807AA98, $12835B01, $243185BE, $550C7DC3, $72BE5D74, $80DEB1FE, $9BDC06A7, $C19BF174,
+    $E49B69C1, $EFBE4786, $0FC19DC6, $240CA1CC, $2DE92C6F, $4A7484AA, $5CB0A9DC, $76F988DA,
+    $983E5152, $A831C66D, $B00327C8, $BF597FC7, $C6E00BF3, $D5A79147, $06CA6351, $14292967,
+    $27B70A85, $2E1B2138, $4D2C6DFC, $53380D13, $650A7354, $766A0ABB, $81C2C92E, $92722C85,
+    $A2BFE8A1, $A81A664B, $C24B8B70, $C76C51A3, $D192E819, $D6990624, $F40E3585, $106AA070,
+    $19A4C116, $1E376C08, $2748774C, $34B0BCB5, $391C0CB3, $4ED8AA4A, $5B9CCA4F, $682E6FF3,
+    $748F82EE, $78A5636F, $84C87814, $8CC70208, $90BEFFFA, $A4506CEB, $BEF9A3F7, $C67178F2,
+    $CA273ECE, $D186B8C7, $EADA7DD6, $F57D4F7F, $06F067AA, $0A637DC5, $113F9804, $1B710B35,
+    $28DB77F5, $32CAAB7B, $3C9EBE0A, $431D67C4, $4CC5D4BE, $597F299C, $5FCB6FAB, $6C44198C);
+  K512L : Array[0..79] Of LongWord = (
+    $D728AE22, $23EF65CD, $EC4D3B2F, $8189DBBC, $F348B538, $B605D019, $AF194F9B, $DA6D8118,
+    $A3030242, $45706FBE, $4EE4B28C, $D5FFB4E2, $F27B896F, $3B1696B1, $25C71235, $CF692694,
+    $9EF14AD2, $384F25E3, $8B8CD5B5, $77AC9C65, $592B0275, $6EA6E483, $BD41FBD4, $831153B5,
+    $EE66DFAB, $2DB43210, $98FB213F, $BEEF0EE4, $3DA88FC2, $930AA725, $E003826F, $0A0E6E70,
+    $46D22FFC, $5C26C926, $5AC42AED, $9D95B3DF, $8BAF63DE, $3C77B2A8, $47EDAEE6, $1482353B,
+    $4CF10364, $BC423001, $D0F89791, $0654BE30, $D6EF5218, $5565A910, $5771202A, $32BBD1B8,
+    $B8D2D0C8, $5141AB53, $DF8EEB99, $E19B48A8, $C5C95A63, $E3418ACB, $7763E373, $D6B2B8A3,
+    $5DEFB2FC, $43172F60, $A1F0AB72, $1A6439EC, $23631E28, $DE82BDE9, $B2C67915, $E372532B,
+    $EA26619C, $21C0C207, $CDE0EB1E, $EE6ED178, $72176FBA, $A2C898A6, $BEF90DAE, $131C471B,
+    $23047D84, $40C72493, $15C9BEBC, $9C100D4C, $CB3E42B6, $FC657E2A, $3AD6FAEC, $4A475817);
   K256 : Array[0..63] Of LongWord = (
     $428a2f98, $71374491, $b5c0fbcf, $e9b5dba5, $3956c25b, $59f111f1, $923f82a4, $ab1c5ed5,
     $d807aa98, $12835b01, $243185be, $550c7dc3, $72be5d74, $80deb1fe, $9bdc06a7, $c19bf174,
@@ -2859,21 +2903,8 @@ Const
     $19a4c116, $1e376c08, $2748774c, $34b0bcb5, $391c0cb3, $4ed8aa4a, $5b9cca4f, $682e6ff3,
     $748f82ee, $78a5636f, $84c87814, $8cc70208, $90befffa, $a4506ceb, $bef9a3f7, $c67178f2);
 
-Function Rol32(X : LongWord; N : LongInt) : LongWord;
-Begin
-  Result := (X Shl N) Or (X Shr (32 - N));
-End;
-
-Function Ror32(X : LongWord; N : LongInt) : LongWord;
-Begin
-  Result := (X Shr N) Or (X Shl (32 - N));
-End;
-
-Function Ror64(X : QWord; N : LongInt) : QWord;
-Begin
-  Result := (X Shr N) Or (X Shl (64 - N));
-End;
-
+{ les blocs de SHA-1 et SHA-256 font leurs rotations eux-memes (decalages
+  par une constante : une instruction chacun) }
 { ---- SHA-1 ---- }
 
 Procedure Sha1Init(Var C : TSha1);
@@ -2885,33 +2916,41 @@ Begin
 End;
 
 Procedure Sha1Block(Var C : TSha1; P : PByte);
-Var W : Array[0..79] Of LongWord; A, B, Cc, D, E, F, K, T : LongWord; I : LongInt;
+Var W : Array[0..79] Of LongWord; A, B, Cc, D, E, K, T : LongWord; I : LongInt;
 Begin
   For I := 0 To 15 Do
     W[I] := (LongWord(P[I * 4]) Shl 24) Or (LongWord(P[I * 4 + 1]) Shl 16) Or
             (LongWord(P[I * 4 + 2]) Shl 8) Or LongWord(P[I * 4 + 3]);
-  For I := 16 To 79 Do W[I] := Rol32(W[I - 3] Xor W[I - 8] Xor W[I - 14] Xor W[I - 16], 1);
-  A := C.H[0]; B := C.H[1]; Cc := C.H[2]; D := C.H[3]; E := C.H[4];
-  For I := 0 To 79 Do
+  For I := 16 To 79 Do
   Begin
-    If I < 20 Then
-    Begin
-      F := (B And Cc) Or ((Not B) And D); K := $5A827999;
-    End
-    Else If I < 40 Then
-    Begin
-      F := B Xor Cc Xor D; K := $6ED9EBA1;
-    End
-    Else If I < 60 Then
-    Begin
-      F := (B And Cc) Or (B And D) Or (Cc And D); K := $8F1BBCDC;
-    End
-    Else
-    Begin
-      F := B Xor Cc Xor D; K := $CA62C1D6;
-    End;
-    T := Rol32(A, 5) + F + E + K + W[I];
-    E := D; D := Cc; Cc := Rol32(B, 30); B := A; A := T;
+    T := W[I - 3] Xor W[I - 8] Xor W[I - 14] Xor W[I - 16];
+    W[I] := (T Shl 1) Or (T Shr 31);
+  End;
+  A := C.H[0]; B := C.H[1]; Cc := C.H[2]; D := C.H[3]; E := C.H[4];
+  { quatre boucles de 20 tours (fonction et constante de chaque quart) }
+  K := $5A827999;
+  For I := 0 To 19 Do
+  Begin
+    T := ((A Shl 5) Or (A Shr 27)) + ((B And Cc) Or ((Not B) And D)) + E + K + W[I];
+    E := D; D := Cc; Cc := (B Shl 30) Or (B Shr 2); B := A; A := T;
+  End;
+  K := $6ED9EBA1;
+  For I := 20 To 39 Do
+  Begin
+    T := ((A Shl 5) Or (A Shr 27)) + (B Xor Cc Xor D) + E + K + W[I];
+    E := D; D := Cc; Cc := (B Shl 30) Or (B Shr 2); B := A; A := T;
+  End;
+  K := $8F1BBCDC;
+  For I := 40 To 59 Do
+  Begin
+    T := ((A Shl 5) Or (A Shr 27)) + ((B And Cc) Or (B And D) Or (Cc And D)) + E + K + W[I];
+    E := D; D := Cc; Cc := (B Shl 30) Or (B Shr 2); B := A; A := T;
+  End;
+  K := $CA62C1D6;
+  For I := 60 To 79 Do
+  Begin
+    T := ((A Shl 5) Or (A Shr 27)) + (B Xor Cc Xor D) + E + K + W[I];
+    E := D; D := Cc; Cc := (B Shl 30) Or (B Shr 2); B := A; A := T;
   End;
   C.H[0] := C.H[0] + A; C.H[1] := C.H[1] + B; C.H[2] := C.H[2] + Cc;
   C.H[3] := C.H[3] + D; C.H[4] := C.H[4] + E;
@@ -2975,24 +3014,26 @@ Begin
 End;
 
 Procedure Sha256Block(Var C : TSha256; P : PByte);
-Var W : Array[0..63] Of LongWord; A, B, Cc, D, E, F, G, H, S0, S1, T1, T2 : LongWord; I : LongInt;
+Var W : Array[0..63] Of LongWord; A, B, Cc, D, E, F, G, H, S0, S1, T1, T2, X : LongWord; I : LongInt;
 Begin
   For I := 0 To 15 Do
     W[I] := (LongWord(P[I * 4]) Shl 24) Or (LongWord(P[I * 4 + 1]) Shl 16) Or
             (LongWord(P[I * 4 + 2]) Shl 8) Or LongWord(P[I * 4 + 3]);
   For I := 16 To 63 Do
   Begin
-    S0 := Ror32(W[I - 15], 7) Xor Ror32(W[I - 15], 18) Xor (W[I - 15] Shr 3);
-    S1 := Ror32(W[I - 2], 17) Xor Ror32(W[I - 2], 19) Xor (W[I - 2] Shr 10);
+    X := W[I - 15];
+    S0 := ((X Shr 7) Or (X Shl 25)) Xor ((X Shr 18) Or (X Shl 14)) Xor (X Shr 3);
+    X := W[I - 2];
+    S1 := ((X Shr 17) Or (X Shl 15)) Xor ((X Shr 19) Or (X Shl 13)) Xor (X Shr 10);
     W[I] := W[I - 16] + S0 + W[I - 7] + S1;
   End;
   A := C.H[0]; B := C.H[1]; Cc := C.H[2]; D := C.H[3];
   E := C.H[4]; F := C.H[5]; G := C.H[6]; H := C.H[7];
   For I := 0 To 63 Do
   Begin
-    S1 := Ror32(E, 6) Xor Ror32(E, 11) Xor Ror32(E, 25);
+    S1 := ((E Shr 6) Or (E Shl 26)) Xor ((E Shr 11) Or (E Shl 21)) Xor ((E Shr 25) Or (E Shl 7));
     T1 := H + S1 + ((E And F) Xor ((Not E) And G)) + K256[I] + W[I];
-    S0 := Ror32(A, 2) Xor Ror32(A, 13) Xor Ror32(A, 22);
+    S0 := ((A Shr 2) Or (A Shl 30)) Xor ((A Shr 13) Or (A Shl 19)) Xor ((A Shr 22) Or (A Shl 10));
     T2 := S0 + ((A And B) Xor (A And Cc) Xor (B And Cc));
     H := G; G := F; F := E; E := D + T1; D := Cc; Cc := B; B := A; A := T1 + T2;
   End;
@@ -3044,40 +3085,97 @@ End;
 
 Procedure Sha512Init(Var C : TSha512);
 Begin
-  C.H[0] := QWord($6a09e667f3bcc908); C.H[1] := QWord($bb67ae8584caa73b);
-  C.H[2] := QWord($3c6ef372fe94f82b); C.H[3] := QWord($a54ff53a5f1d36f1);
-  C.H[4] := QWord($510e527fade682d1); C.H[5] := QWord($9b05688c2b3e6c1f);
-  C.H[6] := QWord($1f83d9abfb41bd6b); C.H[7] := QWord($5be0cd19137e2179);
+  C.Hh[0] := $6A09E667; C.Hl[0] := $F3BCC908; C.Hh[1] := $BB67AE85; C.Hl[1] := $84CAA73B;
+  C.Hh[2] := $3C6EF372; C.Hl[2] := $FE94F82B; C.Hh[3] := $A54FF53A; C.Hl[3] := $5F1D36F1;
+  C.Hh[4] := $510E527F; C.Hl[4] := $ADE682D1; C.Hh[5] := $9B05688C; C.Hl[5] := $2B3E6C1F;
+  C.Hh[6] := $1F83D9AB; C.Hl[6] := $FB41BD6B; C.Hh[7] := $5BE0CD19; C.Hl[7] := $137E2179;
   C.BufN := 0;
   C.Total := 0;
 End;
 
+{ bloc de 128 octets ; chaque mot de 64 bits est fait de deux LongWord
+  (h : poids forts, l : poids faibles) : OS2PC decale un QWord bit par
+  bit (boucle du runtime) alors qu'un LongWord se decale en une
+  instruction. Rotation a droite de n < 32 : h' = h Shr n Or l Shl
+  (32 - n), l' = l Shr n Or h Shl (32 - n) ; de n >= 32 : la meme sur
+  les deux moities echangees. Addition : retenue des poids faibles par
+  comparaison (Lo + X < X). }
 Procedure Sha512Block(Var C : TSha512; P : PByte);
-Var W : Array[0..79] Of QWord; A, B, Cc, D, E, F, G, H, S0, S1, T1, T2 : QWord; I, J : LongInt;
+Var Wh, Wl : Array[0..79] Of LongWord;
+    Ah, Al, Bh, Bl, Ch, Cl, Dh, Dl, Eh, El, Fh, Fl, Gh, Gl, Hh, Hl : LongWord;
+    Xh, Xl, Sh, Sl, Th, Tl, U : LongWord; I : LongInt;
 Begin
   For I := 0 To 15 Do
   Begin
-    W[I] := 0;
-    For J := 0 To 7 Do W[I] := (W[I] Shl 8) Or P[I * 8 + J];
+    Wh[I] := (LongWord(P[I * 8]) Shl 24) Or (LongWord(P[I * 8 + 1]) Shl 16) Or
+             (LongWord(P[I * 8 + 2]) Shl 8) Or LongWord(P[I * 8 + 3]);
+    Wl[I] := (LongWord(P[I * 8 + 4]) Shl 24) Or (LongWord(P[I * 8 + 5]) Shl 16) Or
+             (LongWord(P[I * 8 + 6]) Shl 8) Or LongWord(P[I * 8 + 7]);
   End;
   For I := 16 To 79 Do
   Begin
-    S0 := Ror64(W[I - 15], 1) Xor Ror64(W[I - 15], 8) Xor (W[I - 15] Shr 7);
-    S1 := Ror64(W[I - 2], 19) Xor Ror64(W[I - 2], 61) Xor (W[I - 2] Shr 6);
-    W[I] := W[I - 16] + S0 + W[I - 7] + S1;
+    { s0 = ror 1 Xor ror 8 Xor shr 7 de W[I - 15] }
+    Xh := Wh[I - 15]; Xl := Wl[I - 15];
+    Sh := ((Xh Shr 1) Or (Xl Shl 31)) Xor ((Xh Shr 8) Or (Xl Shl 24)) Xor (Xh Shr 7);
+    Sl := ((Xl Shr 1) Or (Xh Shl 31)) Xor ((Xl Shr 8) Or (Xh Shl 24)) Xor ((Xl Shr 7) Or (Xh Shl 25));
+    { + W[I - 16] }
+    Tl := Sl + Wl[I - 16]; Th := Sh + Wh[I - 16];
+    If Tl < Sl Then Inc(Th);
+    { s1 = ror 19 Xor ror 61 Xor shr 6 de W[I - 2] }
+    Xh := Wh[I - 2]; Xl := Wl[I - 2];
+    Sh := ((Xh Shr 19) Or (Xl Shl 13)) Xor ((Xl Shr 29) Or (Xh Shl 3)) Xor (Xh Shr 6);
+    Sl := ((Xl Shr 19) Or (Xh Shl 13)) Xor ((Xh Shr 29) Or (Xl Shl 3)) Xor ((Xl Shr 6) Or (Xh Shl 26));
+    U := Tl + Sl; Th := Th + Sh;
+    If U < Sl Then Inc(Th);
+    { + W[I - 7] }
+    Tl := U + Wl[I - 7]; Th := Th + Wh[I - 7];
+    If Tl < U Then Inc(Th);
+    Wh[I] := Th; Wl[I] := Tl;
   End;
-  A := C.H[0]; B := C.H[1]; Cc := C.H[2]; D := C.H[3];
-  E := C.H[4]; F := C.H[5]; G := C.H[6]; H := C.H[7];
+  Ah := C.Hh[0]; Al := C.Hl[0]; Bh := C.Hh[1]; Bl := C.Hl[1];
+  Ch := C.Hh[2]; Cl := C.Hl[2]; Dh := C.Hh[3]; Dl := C.Hl[3];
+  Eh := C.Hh[4]; El := C.Hl[4]; Fh := C.Hh[5]; Fl := C.Hl[5];
+  Gh := C.Hh[6]; Gl := C.Hl[6]; Hh := C.Hh[7]; Hl := C.Hl[7];
   For I := 0 To 79 Do
   Begin
-    S1 := Ror64(E, 14) Xor Ror64(E, 18) Xor Ror64(E, 41);
-    T1 := H + S1 + ((E And F) Xor ((Not E) And G)) + K512[I] + W[I];
-    S0 := Ror64(A, 28) Xor Ror64(A, 34) Xor Ror64(A, 39);
-    T2 := S0 + ((A And B) Xor (A And Cc) Xor (B And Cc));
-    H := G; G := F; F := E; E := D + T1; D := Cc; Cc := B; B := A; A := T1 + T2;
+    { T1 = H + S1(E) + Ch(E, F, G) + K[I] + W[I] }
+    Sh := ((Eh Shr 14) Or (El Shl 18)) Xor ((Eh Shr 18) Or (El Shl 14)) Xor ((El Shr 9) Or (Eh Shl 23));
+    Sl := ((El Shr 14) Or (Eh Shl 18)) Xor ((El Shr 18) Or (Eh Shl 14)) Xor ((Eh Shr 9) Or (El Shl 23));
+    Tl := Hl + Sl; Th := Hh + Sh;
+    If Tl < Sl Then Inc(Th);
+    Xl := (El And Fl) Xor ((Not El) And Gl);
+    U := Tl + Xl; Th := Th + ((Eh And Fh) Xor ((Not Eh) And Gh));
+    If U < Xl Then Inc(Th);
+    Xl := K512L[I];
+    Tl := U + Xl; Th := Th + K512H[I];
+    If Tl < Xl Then Inc(Th);
+    Xl := Wl[I];
+    U := Tl + Xl; Th := Th + Wh[I];
+    If U < Xl Then Inc(Th);
+    Tl := U;
+    { T2 = S0(A) + Maj(A, B, C) }
+    Sh := ((Ah Shr 28) Or (Al Shl 4)) Xor ((Al Shr 2) Or (Ah Shl 30)) Xor ((Al Shr 7) Or (Ah Shl 25));
+    Sl := ((Al Shr 28) Or (Ah Shl 4)) Xor ((Ah Shr 2) Or (Al Shl 30)) Xor ((Ah Shr 7) Or (Al Shl 25));
+    Xl := (Al And Bl) Xor (Al And Cl) Xor (Bl And Cl);
+    U := Sl + Xl; Sh := Sh + ((Ah And Bh) Xor (Ah And Ch) Xor (Bh And Ch));
+    If U < Xl Then Inc(Sh);
+    Sl := U;
+    { decalage des variables ; E = D + T1, A = T1 + T2 }
+    Hh := Gh; Hl := Gl; Gh := Fh; Gl := Fl; Fh := Eh; Fl := El;
+    El := Dl + Tl; Eh := Dh + Th;
+    If El < Tl Then Inc(Eh);
+    Dh := Ch; Dl := Cl; Ch := Bh; Cl := Bl; Bh := Ah; Bl := Al;
+    Al := Tl + Sl; Ah := Th + Sh;
+    If Al < Sl Then Inc(Ah);
   End;
-  C.H[0] := C.H[0] + A; C.H[1] := C.H[1] + B; C.H[2] := C.H[2] + Cc; C.H[3] := C.H[3] + D;
-  C.H[4] := C.H[4] + E; C.H[5] := C.H[5] + F; C.H[6] := C.H[6] + G; C.H[7] := C.H[7] + H;
+  U := C.Hl[0] + Al; C.Hh[0] := C.Hh[0] + Ah; If U < Al Then Inc(C.Hh[0]); C.Hl[0] := U;
+  U := C.Hl[1] + Bl; C.Hh[1] := C.Hh[1] + Bh; If U < Bl Then Inc(C.Hh[1]); C.Hl[1] := U;
+  U := C.Hl[2] + Cl; C.Hh[2] := C.Hh[2] + Ch; If U < Cl Then Inc(C.Hh[2]); C.Hl[2] := U;
+  U := C.Hl[3] + Dl; C.Hh[3] := C.Hh[3] + Dh; If U < Dl Then Inc(C.Hh[3]); C.Hl[3] := U;
+  U := C.Hl[4] + El; C.Hh[4] := C.Hh[4] + Eh; If U < El Then Inc(C.Hh[4]); C.Hl[4] := U;
+  U := C.Hl[5] + Fl; C.Hh[5] := C.Hh[5] + Fh; If U < Fl Then Inc(C.Hh[5]); C.Hl[5] := U;
+  U := C.Hl[6] + Gl; C.Hh[6] := C.Hh[6] + Gh; If U < Gl Then Inc(C.Hh[6]); C.Hl[6] := U;
+  U := C.Hl[7] + Hl; C.Hh[7] := C.Hh[7] + Hh; If U < Hl Then Inc(C.Hh[7]); C.Hl[7] := U;
 End;
 
 Procedure Sha512Update(Var C : TSha512; P : PByte; N : LongInt);
@@ -3120,15 +3218,18 @@ Begin
   Sha512Update(C, @Pad[0], 16);
   SetLength(Result, 64);
   For I := 0 To 7 Do
-    For J := 0 To 7 Do
-      Result[I * 8 + J + 1] := Chr((C.H[I] Shr ((7 - J) * 8)) And 255);
+    For J := 0 To 3 Do
+    Begin
+      Result[I * 8 + J + 1] := Chr((C.Hh[I] Shr ((3 - J) * 8)) And 255);
+      Result[I * 8 + J + 5] := Chr((C.Hl[I] Shr ((3 - J) * 8)) And 255);
+    End;
 End;
 
 Function Sha1Of(Const S : AnsiString) : AnsiString;
 Var C : TSha1;
 Begin
   Sha1Init(C);
-  If S <> '' Then Sha1Update(C, @S[1], Length(S));
+  If S <> '' Then Sha1Update(C, PByte(Pointer(S)), Length(S));
   Result := Sha1Final(C);
 End;
 
@@ -3136,7 +3237,7 @@ Function Sha256Of(Const S : AnsiString) : AnsiString;
 Var C : TSha256;
 Begin
   Sha256Init(C);
-  If S <> '' Then Sha256Update(C, @S[1], Length(S));
+  If S <> '' Then Sha256Update(C, PByte(Pointer(S)), Length(S));
   Result := Sha256Final(C);
 End;
 
@@ -3144,7 +3245,7 @@ Function Sha512Of(Const S : AnsiString) : AnsiString;
 Var C : TSha512;
 Begin
   Sha512Init(C);
-  If S <> '' Then Sha512Update(C, @S[1], Length(S));
+  If S <> '' Then Sha512Update(C, PByte(Pointer(S)), Length(S));
   Result := Sha512Final(C);
 End;
 
@@ -3301,13 +3402,13 @@ Var
  ZLMatchLen,ZLPrevLen,ZLMatchStart,ZLPrevMatch,ZLMatchAvail: LongInt;
  ZLMaxLazy,ZLGood,ZLNice,ZLMaxChain: LongInt;
  ZLHighWater: LongInt;
-Procedure ZLPutByte(C: LongInt);Begin
+Procedure ZLPutByte(C: LongInt); Register;Begin
  ZLPend^[ZLPending]:=C And 255; Inc(ZLPending);
 End;
-Procedure ZLPutShort(W: LongInt);Begin
+Procedure ZLPutShort(W: LongInt); Register;Begin
  ZLPutByte(W And 255); ZLPutByte((W Shr 8) And 255);
 End;
-Procedure ZLSendBits(Value,Len: LongInt);Begin
+Procedure ZLSendBits(Value,Len: LongInt); Register;Begin
  Value:=Value And $FFFF;
  If ZLBiValid>16-Len Then Begin
   ZLBiBuf:=(ZLBiBuf Or (Value Shl ZLBiValid)) And $FFFF;
@@ -3402,7 +3503,7 @@ Begin
  End;
  ZLStaticDone:=True;
 End;
-Function ZLDCode(Dist: LongInt): LongInt;Begin
+Function ZLDCode(Dist: LongInt): LongInt; Register;Begin
  If Dist<256 Then ZLDCode:=ZLDistCode[Dist] Else ZLDCode:=ZLDistCode[256+(Dist
   Shr 7)];
 End;
@@ -3564,7 +3665,7 @@ Begin
   Else Begin MaxCount:=7; MinCount:=4; End;
  End;
 End;
-Procedure ZLSendCode(C: LongInt; Var Tree: ZLTree);Begin
+Procedure ZLSendCode(C: LongInt; Var Tree: ZLTree); Register;Begin
  ZLSendBits(Tree[C].Fc,Tree[C].Dl);
 End;
 Procedure ZLSendTree(Var Tree: ZLTree; MaxCode: LongInt);
@@ -3698,14 +3799,14 @@ Begin
  ZLInitBlock;
  If Last<>0 Then ZLBiWindup;
 End;
-Function ZLTallyLit(C: LongInt): Boolean;Begin
+Function ZLTallyLit(C: LongInt): Boolean; Register;Begin
  ZLPend^[ZLLitBuf+ZLSymNext]:=0; Inc(ZLSymNext);
  ZLPend^[ZLLitBuf+ZLSymNext]:=0; Inc(ZLSymNext);
  ZLPend^[ZLLitBuf+ZLSymNext]:=C; Inc(ZLSymNext);
  ZLDynL[C].Fc:=(ZLDynL[C].Fc+1) And $FFFF;
  ZLTallyLit:=ZLSymNext=ZLSymEnd;
 End;
-Function ZLTallyDist(Dist,Len: LongInt): Boolean;
+Function ZLTallyDist(Dist,Len: LongInt): Boolean; Register;
 Var
  Code: LongInt;
 Begin
@@ -3736,12 +3837,15 @@ Begin
 End;
 Procedure ZLAdlerUpd(Buf: PEABuffer; At,Len: LongInt);
 Var
- A,B: Int64;
+ A,B: LongInt;
  K,N: LongInt;
 Begin
- A:=ZLAdler And $FFFF; B:=(ZLAdler Shr 16) And $FFFF;
+ { demande 366 : sommes en LongInt (et non Int64), par tranches de 3800
+   octets : B reste sous 2^31 (65520 + 3800 * 65520 + 3800 * 3801 / 2 *
+   255), et le reste modulo 65521 ne depend pas du decoupage }
+ A:=LongInt(ZLAdler And $FFFF); B:=LongInt((ZLAdler Shr 16) And $FFFF);
  While Len>0 Do Begin
-  N:=Len; If N>5552 Then N:=5552;
+  N:=Len; If N>3800 Then N:=3800;
   Dec(Len,N);
   For K:=0 To N-1 Do Begin
    A:=A+Buf^[At+K]; B:=B+A;
@@ -3749,7 +3853,7 @@ Begin
   Inc(At,N);
   A:=A Mod 65521; B:=B Mod 65521;
  End;
- ZLAdler:=(B Shl 16) Or A;
+ ZLAdler:=Int64(B)*65536+A;
 End;
 Function ZLReadBuf(Buf: PEABuffer; At,Size: LongInt): LongInt;
 Var
@@ -3763,14 +3867,15 @@ Begin
  Inc(ZLInPos,Len); Inc(ZLTotalIn,Len);
  ZLReadBuf:=Len;
 End;
-Procedure ZLUpdHash(C: LongInt);Begin
+Procedure ZLUpdHash(C: LongInt); Register;Begin
  ZLInsH:=((ZLInsH Shl ZLHashShift) Xor C) And ZLHashMask;
 End;
-Function ZLInsertString(Str: LongInt): LongInt;
+Function ZLInsertString(Str: LongInt): LongInt; Register;
 Var
  H: LongInt;
 Begin
- ZLUpdHash(ZLWin^[Str+2]);
+ { ZLUpdHash ecrit ici directement (demande 366) }
+ ZLInsH:=((ZLInsH Shl ZLHashShift) Xor ZLWin^[Str+2]) And ZLHashMask;
  H:=ZLHead^[ZLInsH];
  ZLPrev^[Str And ZLWMask]:=H;
  ZLHead^[ZLInsH]:=Str;
@@ -3825,31 +3930,43 @@ Begin
 End;
 Function ZLLongestMatch(CurMatch: LongInt): LongInt;
 Var
- Chain,Scan,Match,S,M,Len,BestLen,NiceMatch,Limit,StrEnd: LongInt;
- End1,End0: Byte;
+ Chain,Scan,Len,BestLen,NiceMatch,Limit: LongInt;
+ WA,AE,PB: PtrInt;
+ End1,End0,C0,C1: Byte;
+ A,B: PByte;
 Begin
+ { demande 366 : adresse de la fenetre lue une fois (WA), deux premiers
+   octets de la chaine gardes (C0, C1), PB = adresse de
+   ZLWin^[BestLen - 1], tests imbriques (pas de booleens intermediaires)
+   et comparaison par pointeurs (A, B) ; meme resultat que la boucle de
+   zlib }
+ WA:=PtrInt(ZLWin);
  Chain:=ZLMaxChain; Scan:=ZLStrStart; BestLen:=ZLPrevLen; NiceMatch:=ZLNice;
  If ZLStrStart>ZLMaxDist Then Limit:=ZLStrStart-ZLMaxDist Else Limit:=0;
- StrEnd:=ZLStrStart+258;
- End1:=ZLWin^[Scan+BestLen-1]; End0:=ZLWin^[Scan+BestLen];
+ AE:=WA+ZLStrStart+258;
+ End1:=PByte(WA+Scan+BestLen-1)^; End0:=PByte(WA+Scan+BestLen)^;
+ C0:=PByte(WA+Scan)^; C1:=PByte(WA+Scan+1)^;
+ PB:=WA+BestLen-1;
  If ZLPrevLen>=ZLGood Then Chain:=Chain Shr 2;
  If NiceMatch>ZLLookahead Then NiceMatch:=ZLLookahead;
  Repeat
-  Match:=CurMatch;
-  If (ZLWin^[Match+BestLen]=End0) And (ZLWin^[Match+BestLen-1]=End1)
-  And (ZLWin^[Match]=ZLWin^[Scan]) And (ZLWin^[Match+1]=ZLWin^[Scan+1]) Then
-   Begin
-   S:=Scan+2; M:=Match+2;
-   Repeat
-    Inc(S); Inc(M);
-   Until (ZLWin^[S]<>ZLWin^[M]) Or (S>=StrEnd);
-   Len:=258-(StrEnd-S);
-   If Len>BestLen Then Begin
-    ZLMatchStart:=CurMatch; BestLen:=Len;
-    If Len>=NiceMatch Then Break;
-    End1:=ZLWin^[Scan+BestLen-1]; End0:=ZLWin^[Scan+BestLen];
-   End;
-  End;
+  If PByte(PB+CurMatch+1)^=End0 Then
+   If PByte(PB+CurMatch)^=End1 Then
+    If PByte(WA+CurMatch)^=C0 Then
+     If PByte(WA+CurMatch+1)^=C1 Then
+      Begin
+      A:=PByte(WA+Scan+2); B:=PByte(WA+CurMatch+2);
+      Repeat
+       Inc(A); Inc(B);
+      Until (A^<>B^) Or (PtrInt(A)>=AE);
+      Len:=258-(AE-PtrInt(A));
+      If Len>BestLen Then Begin
+       ZLMatchStart:=CurMatch; BestLen:=Len;
+       If Len>=NiceMatch Then Break;
+       End1:=PByte(WA+Scan+BestLen-1)^; End0:=PByte(WA+Scan+BestLen)^;
+       PB:=WA+BestLen-1;
+      End;
+     End;
   CurMatch:=ZLPrev^[CurMatch And ZLWMask];
   If CurMatch<=Limit Then Break;
   Dec(Chain);
@@ -4211,9 +4328,9 @@ Begin
  End;
 End;
 
-Function IxBits(N : LongInt) : LongInt;
+Function IxBits(N : LongInt) : LongInt; Register;
 Begin
- IxFill;
+ If IxCnt <= 23 Then IxFill;
  IxBits := IxBuf And ((1 Shl N) - 1);
  IxBuf := IxBuf Shr N;
  IxCnt := IxCnt - N;
@@ -4255,10 +4372,10 @@ Begin
  IxBuild := True;
 End;
 
-Function IxDecode(T : LongInt) : LongInt;
+Function IxDecode(T : LongInt) : LongInt; Register;
 Var E, Code, First, Index, Count, L, B : LongInt;
 Begin
- IxFill;
+ If IxCnt <= 23 Then IxFill;
  E := IxFast[T * 1024 + (IxBuf And 1023)];
  If E <> 0 Then Begin
   L := E And 15;
@@ -4367,7 +4484,7 @@ Begin
   Cap := Length(Data) + Length(Data) Div 8 + 65536;
   GetMem(Out, Cap);
   ZLDeflateInit(9);
-  ZLIn := PEABuffer(Pointer(PtrInt(@Data[1])));
+  ZLIn := PEABuffer(Pointer(Data));
   If Length(Data) = 0 Then ZLIn := Out;
   ZLInPos := 0;
   ZLAvailIn := Length(Data);
@@ -4385,7 +4502,7 @@ Begin
   Move(Hd[1], Result[1], 10);
   If N > 6 Then Move(Out^[2], Result[11], N - 6);
   FreeMem(Out, Cap);
-  If Length(Data) > 0 Then Crc := Crc32Upd(0, @Data[1], Length(Data)) Else Crc := 0;
+  If Length(Data) > 0 Then Crc := Crc32Upd(0, PByte(Pointer(Data)), Length(Data)) Else Crc := 0;
   N := 10 + (N - 6);
   Result[N + 1] := Chr(Crc And 255);
   Result[N + 2] := Chr((Crc Shr 8) And 255);
@@ -4438,7 +4555,7 @@ Begin
   Else Exit;
   If Size < 0 Then Exit;
   SetLength(Result, Size + 1);
-  IxSrc := PEABuffer(Pointer(PtrInt(@Data[1])));
+  IxSrc := PEABuffer(Pointer(Data));
   IxDst := PEABuffer(Pointer(PtrInt(@Result[1])));
   Got := IxInflate(P - 1, N - (P - 1), Size + 1);
   If Got < 0 Then
@@ -6874,8 +6991,8 @@ Begin
   Begin
     L := Length(S) - Ofs + 1;
     If L > 16384 Then L := 16384;
-    If ConnTls Then N := TlsSend(1, LongInt(@S[Ofs]), L)
-    Else N := TcpSend(ConnSock, LongInt(@S[Ofs]), L, 0);
+    If ConnTls Then N := TlsSend(1, LongInt(Pointer(S)) + Ofs - 1, L)
+    Else N := TcpSend(ConnSock, LongInt(Pointer(S)) + Ofs - 1, L, 0);
     If N <= 0 Then Exit;
     Ofs := Ofs + N;
   End;
@@ -16499,6 +16616,7 @@ Begin
   StdOut('npm help npm       more involved overview');
   StdOut('npm --zero-version show the Zero Node.js version (Zero Node.js)');
   StdOut('npm /?             same as npm -h; npm <command> /? (Zero Node.js)');
+  StdOut('npm /BENCH[:dir]   benchmark, times and fingerprints (Zero Node.js)');
   StdOut('');
   StdOut('All commands:');
   StdOut('');
@@ -16534,7 +16652,7 @@ Begin
   StdOut('More configuration info: npm help config');
   StdOut('Configuration fields: npm help 7 config');
   StdOut('');
-  StdOut('Zero Node.js additions: /?, --zero-version, --zero-utf8, script-shell=bash|cmd');
+  StdOut('Zero Node.js additions: /?, /BENCH, --zero-version, --zero-utf8, script-shell=bash|cmd');
   StdOut('');
   StdOut('npm@' + NPM_VERSION + ' ' + NpmDir);
 End;
@@ -18444,6 +18562,446 @@ End;
 { Partie 17 - Programme principal : options globales et repartition     }
 { ==================================================================== }
 
+{ ---- banc d'essai : NPM /BENCH (Zero Node.js) ----
+  NPM /BENCH[:dossier] mesure NPM sans reseau. Partie interne (dans ce
+  processus, donnees synthetiques toujours les memes) : SHA-512 des
+  "integrity", SHA-1 et SHA-256, gzip de npm pack, gunzip de
+  l'extraction, lecture et ecriture JSON d'un verrou de 300 paquets,
+  choix des versions par semver. Partie commandes (NPM.EXE lance par
+  lui-meme, sortie dans un fichier) : dans dossier\NPMBENCH (dossier :
+  le repertoire courant par defaut, unite a noms longs), 16 paquets
+  locaux sont crees puis empaquetes (npm pack), installes dans une
+  application (npm install des fichiers .tgz), listes (npm ls --all,
+  --json), reinstalles (npm ci) et verifies (npm install a jour). Pour
+  chaque etape : le temps (ms) et une empreinte (FNV-1a sur 32 bits) du
+  resultat, qui ne doit pas changer d'une version a l'autre de NPM.
+  Sortie sur la console et sur COM1 ; NPMBENCH est efface a la fin.
+  NPM /BENCH[:dossier] commande... chronometre seulement "npm commande..."
+  lancee dans dossier (ex. NPM /BENCH:D:\EX ci --offline). }
+
+{$IFDEF OS2PC}
+{$OPTIMIZATION OFF}
+{$ENDIF}
+
+Const
+  BN_PKGS = 16;
+
+Var
+  BnH : LongWord;
+  BnTot : Int64;
+
+Procedure BnSerial(Const S : AnsiString);
+{$IFDEF OS2PC}
+Var I, C : LongInt;
+{$ENDIF}
+Begin
+{$IFDEF OS2PC}
+  For I := 1 To Length(S) Do
+  Begin
+    C := Ord(S[I]);
+    asm
+      mov dx,3FDh
+      mov ecx,100000
+    @w:
+      in al,dx
+      test al,20h
+      jnz @ok
+      dec ecx
+      jnz @w
+    @ok:
+      mov dx,3F8h
+      mov eax,C
+      out dx,al
+    end;
+  End;
+{$ENDIF}
+End;
+
+Procedure BnOut(Const S : AnsiString);
+Begin
+  FrOut(1, S);
+  BnSerial(S + #13#10);
+End;
+
+Procedure BnMix(Const S : AnsiString);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do BnH := (BnH Xor Ord(S[K])) * 16777619;
+  BnH := (BnH Xor 255) * 16777619;
+End;
+
+Function BnHex(V : LongWord) : AnsiString;
+Const D : Array[0..15] Of Char = '0123456789ABCDEF';
+Var K : LongInt;
+Begin
+  SetLength(Result, 8);
+  For K := 8 DownTo 1 Do
+  Begin
+    Result[K] := D[V And 15];
+    V := V Shr 4;
+  End;
+End;
+
+Procedure BnLine(Const Titre : AnsiString; T0 : Int64);
+Var Ms : Int64;
+Begin
+  Ms := TickMs - T0;
+  BnTot := BnTot + Ms;
+  BnOut(PadR(Titre, 46) + PadL(IStr(Ms), 7) + ' ms  empreinte ' + BnHex(BnH));
+End;
+
+{ texte synthetique : des lignes de JavaScript, toujours les memes }
+Function BnText(N, Seed : LongInt) : AnsiString;
+Var B : TSBuf; X : LongWord; L : LongInt;
+Begin
+  SBInit(B);
+  X := Seed;
+  L := 0;
+  While B.L < N Do
+  Begin
+    X := X * 1103515245 + 12345;
+    Inc(L);
+    SBAdd(B, 'function f' + IStr(L) + '(a, b) { return a * ' + IStr((X Shr 16) And 1023) +
+      ' + b - ' + IStr((X Shr 8) And 255) + '; } // ligne ' + IStr(L) + ' module ' + IStr(Seed) + #10);
+    If (X And 7) = 0 Then SBAdd(B, 'module.exports.f' + IStr(L) + ' = f' + IStr(L) + ';' + #10);
+  End;
+  Result := Copy(SBText(B), 1, N);
+End;
+
+{ verrou synthetique (lockfileVersion 3) de N paquets }
+Function BnLock(N : LongInt) : AnsiString;
+Var B : TSBuf; K, J : LongInt;
+Begin
+  SBInit(B);
+  SBAdd(B, '{' + #10 + '  "name": "banc",' + #10 + '  "version": "1.0.0",' + #10 +
+    '  "lockfileVersion": 3,' + #10 + '  "requires": true,' + #10 + '  "packages": {' + #10 +
+    '    "": {' + #10 + '      "name": "banc",' + #10 + '      "version": "1.0.0",' + #10 +
+    '      "dependencies": {' + #10);
+  For K := 1 To 20 Do
+  Begin
+    SBAdd(B, '        "paquet-' + IStr(K) + '": "^' + IStr(K Mod 5) + '.' + IStr(K) + '.0"');
+    If K < 20 Then SBAdd(B, ',');
+    SBAdd(B, #10);
+  End;
+  SBAdd(B, '      }' + #10 + '    }');
+  For K := 1 To N Do
+  Begin
+    SBAdd(B, ',' + #10 + '    "node_modules/paquet-' + IStr(K) + '": {' + #10);
+    SBAdd(B, '      "version": "' + IStr(K Mod 5) + '.' + IStr(K) + '.' + IStr(K Mod 7) + '",' + #10);
+    SBAdd(B, '      "resolved": "https://registry.npmjs.org/paquet-' + IStr(K) + '/-/paquet-' + IStr(K) + '-' +
+      IStr(K Mod 5) + '.' + IStr(K) + '.' + IStr(K Mod 7) + '.tgz",' + #10);
+    SBAdd(B, '      "integrity": "' + SriSha512(IStr(K)) + '",' + #10);
+    If (K Mod 3) = 0 Then SBAdd(B, '      "dev": true,' + #10);
+    SBAdd(B, '      "license": "MIT",' + #10);
+    SBAdd(B, '      "dependencies": {' + #10);
+    For J := 1 To 1 + (K Mod 4) Do
+    Begin
+      SBAdd(B, '        "paquet-' + IStr((K * 7 + J) Mod N + 1) + '": "~' + IStr(J) + '.' + IStr(K Mod 9) + '.0"');
+      If J < 1 + (K Mod 4) Then SBAdd(B, ',');
+      SBAdd(B, #10);
+    End;
+    SBAdd(B, '      },' + #10 + '      "engines": {' + #10 + '        "node": ">=0.' + IStr(K Mod 12) +
+      '"' + #10 + '      }' + #10 + '    }');
+  End;
+  SBAdd(B, #10 + '  }' + #10 + '}' + #10);
+  Result := SBText(B);
+End;
+
+Procedure BnInternal;
+Var D, G, U, J, S : AnsiString; K, R : LongInt; T0 : Int64; Ok : Boolean; P : PJ;
+    Vers : TStrArr; Rng : TStrArr;
+Begin
+  D := BnText(1048576, 1);
+  { SHA-512 (integrity de chaque archive) }
+  BnH := 2166136261;
+  T0 := TickMs;
+  For K := 1 To 4 Do BnMix(SriSha512(D));
+  BnLine('SHA-512 (integrity), 1 Mo x 4', T0);
+  { SHA-1 et SHA-256 (shasum, cache) }
+  BnH := 2166136261;
+  T0 := TickMs;
+  For K := 1 To 2 Do
+  Begin
+    BnMix(HexStr(Sha1Of(D)));
+    BnMix(HexStr(Sha256Of(D)));
+  End;
+  BnLine('SHA-1 et SHA-256, 1 Mo x 2', T0);
+  { gzip (npm pack) }
+  S := Copy(D, 1, 262144);
+  BnH := 2166136261;
+  T0 := TickMs;
+  G := '';
+  For K := 1 To 2 Do
+  Begin
+    G := GzipStr(S);
+    BnMix(G);
+  End;
+  BnLine('gzip niveau 9 (npm pack), 256 Ko x 2', T0);
+  { gunzip (extraction des archives) }
+  BnH := 2166136261;
+  T0 := TickMs;
+  For K := 1 To 10 Do
+  Begin
+    U := GunzipStr(G, Ok);
+    If Not Ok Then U := 'erreur';
+    BnMix(U);
+  End;
+  BnLine('gunzip (extraction), 256 Ko x 10', T0);
+  { JSON : verrou de 300 paquets lu puis ecrit }
+  J := BnLock(300);
+  BnH := 2166136261;
+  T0 := TickMs;
+  For K := 1 To 5 Do
+  Begin
+    P := JParse(J);
+    If P = Nil Then BnMix('erreur') Else BnMix(JStringify(P, '  '));
+    JFree(P);
+  End;
+  BnLine('JSON : verrou de 300 paquets, lu et ecrit x 5', T0);
+  { semver : choix d'une version (npm-pick-manifest) }
+  SetLength(Vers, 0);
+  For K := 0 To 299 Do
+  Begin
+    AddStr(Vers, IStr(K Div 60) + '.' + IStr((K Div 6) Mod 10) + '.' + IStr(K Mod 6));
+    If (K Mod 25) = 0 Then AddStr(Vers, IStr(K Div 60) + '.' + IStr((K Div 6) Mod 10) + '.' + IStr(K Mod 6) + '-beta.' + IStr(K Mod 4));
+  End;
+  SetLength(Rng, 0);
+  AddStr(Rng, '^1.2.3'); AddStr(Rng, '~2.3'); AddStr(Rng, '>=1.0.0 <2.0.0 || ^3.1.0'); AddStr(Rng, '1.x');
+  AddStr(Rng, '*'); AddStr(Rng, '1.2.3 - 2.3.4'); AddStr(Rng, '^0.4.2'); AddStr(Rng, '~4.9.1');
+  AddStr(Rng, '>3.5.5'); AddStr(Rng, '<=2.0.0'); AddStr(Rng, '^4.0.0-beta.0'); AddStr(Rng, '2 || 3 || 4');
+  AddStr(Rng, '>=0.1.0 <0.9.0'); AddStr(Rng, '^3.0.0'); AddStr(Rng, '0.x || >=4.5'); AddStr(Rng, '~1.0.0');
+  BnH := 2166136261;
+  T0 := TickMs;
+  For R := 1 To 2 Do
+    For K := 0 To High(Rng) Do BnMix(MaxSatisfying(Vers, Rng[K]));
+  BnLine('semver : 312 versions, 16 intervalles x 2', T0);
+End;
+
+{ lance NPM.EXE (ce programme) avec Args dans Cwd ; sortie standard et
+  d'erreur dans OutFile ('' : console) ; rend le code de sortie }
+Function BnRun(Const Args : TStrArr; Const Cwd, OutFile : AnsiString) : LongInt;
+{$IFDEF OS2PC}
+Var PInfo : Array[0..3] Of LongInt; SInfo : Array[0..16] Of LongInt;
+    Code, H, Ok, K : LongInt; Line : AnsiString;
+Begin
+  Result := -1;
+  Line := QuoteArg(ExePath);
+  For K := 0 To High(Args) Do Line := Line + ' ' + QuoteArg(Args[K]);
+  If Length(Line) > 255 Then Line := Copy(Line, 1, 255);
+  FillChar(PInfo, SizeOf(PInfo), 0);
+  FillChar(SInfo, SizeOf(SInfo), 0);
+  SInfo[0] := 68;
+  H := -1;
+  If OutFile <> '' Then
+  Begin
+    H := KCreateFile(ZStr(OutFile), LongInt($40000000), 0, 0, 2, $80, 0);
+    If H <> -1 Then
+    Begin
+      KSetStdHandle(-11, H);
+      KSetStdHandle(-12, H);
+    End;
+  End;
+  Ok := KCreateProcess(0, ZStr(Line), 0, 0, 1, 0, 0, ZStr(Cwd), LongInt(@SInfo[0]), LongInt(@PInfo[0]));
+  If Ok <> 0 Then
+  Begin
+    KWaitForSingleObject(PInfo[0], -1);
+    Code := 0;
+    KGetExitCodeProcess(PInfo[0], LongInt(@Code));
+    KCloseHandle(PInfo[0]);
+    Result := Code;
+  End;
+  If H <> -1 Then
+  Begin
+    KSetStdHandle(-12, 0);
+    KSetStdHandle(-11, 0);
+    KCloseHandle(H);
+  End;
+End;
+{$ELSE}
+Var Pid, St, Fd, K : LongInt; Av, Ev : PPChar; A : TStrArr;
+Begin
+  Result := 127;
+  SetLength(A, Length(Args) + 1);
+  A[0] := ExePath;
+  For K := 0 To High(Args) Do A[K + 1] := Args[K];
+  Av := MakeArgv(A);
+  Ev := MakeArgv(EnvList);
+  Pid := fpFork;
+  If Pid = 0 Then
+  Begin
+    fpChdir(Cwd);
+    If OutFile <> '' Then
+    Begin
+      Fd := fpOpen(OutFile, O_WRONLY Or O_CREAT Or O_TRUNC, 420);
+      If Fd >= 0 Then
+      Begin
+        fpDup2(Fd, 1);
+        fpDup2(Fd, 2);
+        fpClose(Fd);
+      End;
+    End;
+    fpExecve(PChar(ExePath), Av, Ev);
+    fpExit(127);
+  End;
+  If Pid < 0 Then Exit;
+  St := 0;
+  fpWaitPid(Pid, St, 0);
+  If WIFEXITED(St) Then Result := WEXITSTATUS(St)
+  Else Result := 128 + (St And $7F);
+End;
+{$ENDIF}
+
+Function BnArgs(Const S : AnsiString) : TStrArr;
+Begin
+  Result := SplitWords(S);
+End;
+
+{ empreinte d'une sortie : lignes sans les durees ("added 16 packages in
+  2s", "up to date ... in 90ms") }
+Procedure BnMixOut(Const F : AnsiString);
+Var T, L : AnsiString; Lines : TStrArr; K : LongInt;
+Begin
+  If Not FileRead(F, T) Then
+  Begin
+    BnMix('absent');
+    Exit;
+  End;
+  Lines := SplitStr(T, #10);
+  For K := 0 To High(Lines) Do
+  Begin
+    L := Lines[K];
+    If (L <> '') And (L[Length(L)] = #13) Then SetLength(L, Length(L) - 1);
+    If StartsWith(L, 'added ') Or StartsWith(L, 'up to date') Or StartsWith(L, 'removed ') Or
+      StartsWith(L, 'changed ') Then L := Copy(L, 1, Pos(' in ', L));
+    BnMix(L);
+  End;
+End;
+
+Procedure BnMixFile(Const F : AnsiString);
+Var T : AnsiString;
+Begin
+  If FileRead(F, T) Then BnMix(T) Else BnMix('absent');
+End;
+
+Procedure BnCommands(Const Base : AnsiString);
+Var Root, Src, App, Cache, Opt, Pk, Ver, Deps, Js, OutF : AnsiString; K, F, Rc : LongInt; T0 : Int64;
+Begin
+  Root := PathJoin(Base, 'NPMBENCH');
+  RemoveTree(Root);
+  Src := PathJoin(Root, 'src');
+  App := PathJoin(Root, 'app');
+  Cache := PathJoin(Root, 'cache');
+  OutF := PathJoin(Root, 'sortie.txt');
+  If Not MakeDirs(App) Or Not FileWrite(PathJoin(Root, 'essai.tmp'), 'x') Then
+  Begin
+    BnOut('NPM /BENCH : impossible d''ecrire dans ' + Root + ' (unite a noms longs ?)');
+    ExitCodeV := 1;
+    Exit;
+  End;
+  Opt := ' --offline --no-audit --no-fund --no-update-notifier --cache=' + Cache;
+  { paquets locaux : pkN depend de pk(N-1) (^1.N-1.0, place a la racine) }
+  Deps := '';
+  For K := 1 To BN_PKGS Do
+  Begin
+    Pk := PathJoin(Src, 'pk' + IStr(K));
+    Ver := '1.' + IStr(K) + '.0';
+    MakeDirs(PathJoin(Pk, 'lib'));
+    Js := '{' + #10 + '  "name": "pk' + IStr(K) + '",' + #10 + '  "version": "' + Ver + '",' + #10 +
+      '  "description": "paquet du banc d''essai ' + IStr(K) + '",' + #10 +
+      '  "main": "lib/index.js",' + #10 + '  "license": "MIT"';
+    If K > 1 Then
+      Js := Js + ',' + #10 + '  "dependencies": {' + #10 + '    "pk' + IStr(K - 1) + '": "^1.' +
+        IStr(K - 1) + '.0"' + #10 + '  }';
+    Js := Js + #10 + '}' + #10;
+    FileWrite(PathJoin(Pk, 'package.json'), Js);
+    For F := 1 To 4 Do FileWrite(PathJoin(PathJoin(Pk, 'lib'), 'm' + IStr(F) + '.js'), BnText(6000 + F * 1500, K * 10 + F));
+    FileWrite(PathJoin(PathJoin(Pk, 'lib'), 'index.js'), 'module.exports = require(''./m1'');' + #10);
+    FileWrite(PathJoin(Pk, 'README.md'), '# pk' + IStr(K) + #10 + #10 + BnText(2000, K) + #10);
+    If K > 1 Then Deps := Deps + ',' + #10;
+    Deps := Deps + '    "pk' + IStr(K) + '": "file:../src/pk' + IStr(K) + '-' + Ver + '.tgz"';
+  End;
+  FileWrite(PathJoin(App, 'package.json'), '{' + #10 + '  "name": "app",' + #10 + '  "version": "1.0.0",' + #10 +
+    '  "license": "ISC",' + #10 + '  "dependencies": {' + #10 + Deps + #10 + '  }' + #10 + '}' + #10);
+  { npm pack }
+  BnH := 2166136261;
+  Rc := 0;
+  T0 := TickMs;
+  For K := 1 To BN_PKGS Do
+  Begin
+    Rc := Rc + BnRun(BnArgs('pack ./pk' + IStr(K) + Opt), Src, OutF);
+    BnMixOut(OutF);
+  End;
+  BnLine('npm pack (16 paquets), code ' + IStr(Rc), T0);
+  { empreinte des archives elles-memes (hors temps) }
+  For K := 1 To BN_PKGS Do BnMixFile(PathJoin(Src, 'pk' + IStr(K) + '-1.' + IStr(K) + '.0.tgz'));
+  BnOut(PadR('  archives .tgz', 46) + '           empreinte ' + BnHex(BnH));
+  { npm install des archives }
+  BnH := 2166136261;
+  T0 := TickMs;
+  Rc := BnRun(BnArgs('install' + Opt), App, OutF);
+  BnMixOut(OutF);
+  BnMixFile(PathJoin(App, 'package-lock.json'));
+  BnMixFile(PathJoin(PathJoin(App, 'node_modules'), '.package-lock.json'));
+  BnMixFile(PathJoin(PathJoin(PathJoin(PathJoin(App, 'node_modules'), 'pk7'), 'lib'), 'm3.js'));
+  BnLine('npm install (16 archives .tgz), code ' + IStr(Rc), T0);
+  { npm ls }
+  BnH := 2166136261;
+  T0 := TickMs;
+  Rc := BnRun(BnArgs('ls --all' + Opt), App, OutF);
+  BnMixOut(OutF);
+  Rc := Rc + BnRun(BnArgs('ls --all --json --long' + Opt), App, OutF);
+  BnMixOut(OutF);
+  BnLine('npm ls --all et --all --json --long, code ' + IStr(Rc), T0);
+  { npm ci }
+  BnH := 2166136261;
+  T0 := TickMs;
+  Rc := BnRun(BnArgs('ci' + Opt), App, OutF);
+  BnMixOut(OutF);
+  BnMixFile(PathJoin(PathJoin(App, 'node_modules'), '.package-lock.json'));
+  BnLine('npm ci, code ' + IStr(Rc), T0);
+  { npm install a jour }
+  BnH := 2166136261;
+  T0 := TickMs;
+  Rc := BnRun(BnArgs('install' + Opt), App, OutF);
+  BnMixOut(OutF);
+  BnLine('npm install (a jour), code ' + IStr(Rc), T0);
+  RemoveTree(Root);
+End;
+
+Procedure RunBench(Const Args : TStrArr);
+Var Base, A : AnsiString; Rest : TStrArr; K, Rc : LongInt; T0 : Int64;
+Begin
+  A := Args[0];
+  Base := '';
+  If (Length(A) > 7) And (A[7] = ':') Then Base := Copy(A, 8, Length(A));
+  If Base = '' Then Base := GetCwd Else Base := PathResolve(GetCwd, Base);
+  SetLength(Rest, 0);
+  For K := 1 To High(Args) Do AddStr(Rest, Args[K]);
+  If Length(Rest) > 0 Then
+  Begin
+    { chronometre d'une commande npm }
+    T0 := TickMs;
+    Rc := BnRun(Rest, Base, '');
+    BnOut('NPM /BENCH : npm ' + JoinStr(Rest, ' ') + ' : ' + IStr(TickMs - T0) + ' ms, code ' + IStr(Rc));
+    ExitCodeV := Rc;
+    Exit;
+  End;
+  BnOut('NPM /BENCH - Zero Node.js ' + ZERO_VERSION + ' (npm ' + NPM_VERSION + ')');
+  BnOut('dossier : ' + PathJoin(Base, 'NPMBENCH'));
+  BnTot := 0;
+  T0 := TickMs;
+  BnInternal;
+  BnOut(PadR('Partie interne', 46) + PadL(IStr(TickMs - T0), 7) + ' ms');
+  T0 := TickMs;
+  BnCommands(Base);
+  BnOut(PadR('Commandes npm', 46) + PadL(IStr(TickMs - T0), 7) + ' ms');
+  BnOut(PadR('Total', 46) + PadL(IStr(BnTot), 7) + ' ms');
+End;
+
+{$IFDEF OS2PC}
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
+
 Procedure ZeroVersion;
 Begin
   FrOutLn('Zero Node.js ' + ZERO_VERSION + ' pour OS2-Zero - compatible Node.js ' + NODE_VERSION + ' (npm ' + NPM_VERSION + ')');
@@ -18559,6 +19117,12 @@ Begin
   {$ENDIF}
   ExitCodeV := 0;
   MainArgs := ProgramArgs;
+  { NPM /BENCH (Zero Node.js) : banc d'essai, voir RunBench }
+  If (Length(MainArgs) > 0) And StartsWith(UpperS(MainArgs[0]), '/BENCH') Then
+  Begin
+    RunBench(MainArgs);
+    Halt(ExitCodeV);
+  End;
   LoadConfig(MainArgs);
   If CfgBool('zero-version') Then
   Begin
