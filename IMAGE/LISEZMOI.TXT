@@ -12467,3 +12467,31 @@ CD en direct, le disque C: en memoire range les noms en majuscules ; sur
 un disque dur HPFS, le dossier garde son nom corail-DarkOliveGreen.
 OBERONC compile gwbasic.ob sans erreur et le programme s'execute (ses
 accents UTF-8 ne sont pas convertis en page 850).
+
+Ada Developer : explorateur et Telecharger un projet (demande 385)
+------------------------------------------------------------------
+Le menu Fichier d'Ada Developer (ADADEV.EXE) recoit Ouvrir un
+dossier... et Fermer le dossier (grise tant qu'aucun dossier n'est
+ouvert) : l'arbre du dossier est dans la fenetre Explorateur, a gauche
+(dossiers d'abord, sans .git ; icone AD pour les .adb, .ads, .ada et
+.ADP) ; double-clic ou Entree ouvre un fichier (.ADP : le projet) ou
+deplie un dossier, et le dossier devient le repertoire de travail.
+Fichier, Dossiers recents garde les 4 derniers dossiers. ADADEV
+dossier ouvre le dossier dans l'explorateur.
+
+Fichier, Telecharger un projet... (apres une barre, entre Fermer le
+dossier et Enregistrer) ouvre la boite Telecharger des projets :
+boutons Telecharger, Ajouter..., Modifier..., Supprimer, Fermer et
+Aide. Le projet predefini corail-RoyalBlue
+(https://github.com/gladir/corail-RoyalBlue : gwbasic.adb, un
+interprete GW-BASIC ecrit en Ada pour GNAT) va dans
+C:\SOURCE\corail-RoyalBlue. Telecharger lance GIT.EXE clone (ou pull si
+le depot est deja la) sans bloquer le bureau ; la sortie de git va dans
+la fenetre Messages, puis le dossier s'ouvre dans l'explorateur. La
+liste est gardee dans ADADEV.INI. Derriere un mandataire : SET
+HTTPS_PROXY=http://hote:port dans CONFIG.SYS. Sur le CD en direct, le
+disque C: en memoire range les noms en majuscules ; sur un disque dur
+HPFS, le dossier garde son nom corail-RoyalBlue. ADAC ne compile pas
+encore gwbasic.adb : il lui manque, entre autres,
+Ada.Containers.Indefinite_Ordered_Maps, Ada.Directories,
+Interfaces.C.Strings et le paquetage ASCII.
