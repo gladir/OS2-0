@@ -776,7 +776,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/RUBYDEV.PAS</b></td>
-			<td>Ruby Developer (dossier Developer Kit du bureau, demande 267) : EDI multifenêtre (MDI) du Ruby aux menus d'OS/2 (coloration, retrait automatique, structure du fichier, aller à la définition, require_relative, projets .RBP, choix de la cible OS/2, Windows ou DOS, modèles, exemples), qui appelle RUBYC.EXE sans bloquer le bureau.</td>
+			<td>Ruby Developer (dossier Developer Kit du bureau, demande 267) : EDI multifenêtre (MDI) du Ruby aux menus d'OS/2 (coloration, retrait automatique, structure du fichier, aller à la définition, require_relative, projets .RBP, choix de la cible OS/2, Windows ou DOS, modèles, exemples), qui appelle RUBYC.EXE sans bloquer le bureau ; explorateur de dossier et Fichier → Télécharger un projet... (dépôts Git par GIT.EXE, projet prédéfini corail-Red dans C:\SOURCE\corail-Red, demande 370).</td>
 		</tr>
 		<tr>
 			<td><b>SASS.PAS</b></td>

@@ -57,6 +57,8 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [PL/1 Developer (APPS/PL1DEV.PAS)](#pl1-developer-appspl1devpas)
 - [RUBYC, compilateur Ruby (RUBYC.PAS) (nouveau, demandes 266 et 266B)](#rubyc-compilateur-ruby-rubycpas-nouveau-demandes-266-et-266b)
 - [Ruby Developer (APPS/RUBYDEV.PAS) (nouveau, demande 267)](#ruby-developer-appsrubydevpas-nouveau-demande-267)
+  - [Nouveau (demande 370) : explorateur de dossier](#nouveau-demande-370--explorateur-de-dossier)
+  - [Nouveau (demande 370) : Fichier, Télécharger un projet](#nouveau-demande-370--fichier-télécharger-un-projet)
 - [Vitrine Studio (APPS/DEVENV.PAS)](#vitrine-studio-appsdevenvpas)
   - [Télécharger un projet (nouveau, demande 319)](#télécharger-un-projet-nouveau-demande-319)
   - [Nouveau (demande 322) : coloration HTML, ASP.NET, CSS et JavaScript](#nouveau-demande-322--coloration-html-aspnet-css-et-javascript)
@@ -2630,7 +2632,7 @@ Le dossier <b>Developer Kit</b> contient <b>Ruby Developer</b> (RUBYDEV.EXE, sou
 <li><b>Projets .RBP</b> (Nom=, Cible=, Principal=, Sortie=, Inclure=, Fichier=) : les fichiers des <code>require_relative</code> s'ajoutent en lisant les sources ; sans projet, F9 compile le fichier actif ou le fichier ouvert qui le charge.</li>
 <li><b>Compilation</b> : F9, Maj+F9 (syntaxe seulement), Compiler tout ; <b>cible OS/2 (LX), Windows (PE) ou DOS (MZ)</b> dans Projet → Cible et dans les Options du compilateur, rappelée dans la barre d'outils et la barre d'état. La fenêtre <b>Messages</b> : Entrée ou double clic va à la ligne et à la colonne, la ligne est marquée en rouge ; F8 / Maj+F8. Compiler → Information donne la ligne de commande exacte de RUBYC.</li>
 <li><b>Exécution</b> (Ctrl+F9) : recompile au besoin, lance le programme (des trois cibles) dans une fenêtre avec pause à la fin ; une exception non rattrapée (<code>fichier.rb:12:in `f': message (Classe)</code>) est reprise dans Messages avec sa ligne, ainsi que le code de sortie.</li>
-<li><b>Fichier → Exemples...</b> ouvre les exemples de <code>C:\RUBY</code> avec la description tirée de leur premier commentaire ; 8 modèles (programme console, classe et héritage, module et mixin, blocs et lambdas, exceptions, Struct et Hash, lecture du clavier, projet à trois fichiers FORMES.RBP) ; aide de l'EDI, du langage, des classes intégrées, des méthodes de Kernel, des projets et des options de RUBYC ; réglages dans <code>RUBYDEV.INI</code> ; <code>RUBYDEV /TEST</code> fait 85 essais (sortie sur COM1). Lancé sans fichier, Ruby Developer se place dans <code>C:\RUBY</code>. Si RUBYC.EXE manque, la fenêtre Messages le dit.</li>
+<li><b>Fichier → Exemples...</b> ouvre les exemples de <code>C:\RUBY</code> avec la description tirée de leur premier commentaire ; 8 modèles (programme console, classe et héritage, module et mixin, blocs et lambdas, exceptions, Struct et Hash, lecture du clavier, projet à trois fichiers FORMES.RBP) ; aide de l'EDI, du langage, des classes intégrées, des méthodes de Kernel, des projets et des options de RUBYC ; réglages dans <code>RUBYDEV.INI</code> ; <code>RUBYDEV /TEST</code> fait 105 essais depuis la demande 370 (85 avant ; sortie sur COM1). Lancé sans fichier, Ruby Developer se place dans <code>C:\RUBY</code>. Si RUBYC.EXE manque, la fenêtre Messages le dit.</li>
 </ul>
 
 Essais dans QEMU : <code>RUBYDEV /TEST</code> : 85 essais sur 85 ; CLASSES.RB compilé (F9) et exécuté (Ctrl+F9) en cible OS/2, puis Windows, puis DOS, même sortie dans la fenêtre ; SYNTAXE.RB : l'erreur est listée et le curseur va à la ligne 9, colonne 54 ; le modèle à trois fichiers est écrit dans <code>C:\RUBY\FORMES</code>, compilé et exécuté ; une exception non rattrapée est reprise dans Messages avec sa ligne.
@@ -2652,6 +2654,81 @@ Les fichiers <code>.RB</code>, <code>.RBW</code> et <code>.RBP</code> sont assoc
 <img width="640" height="480" alt="Ruby Developer : Compiler, Information" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUBYDEV_INFO.png" />
 <img width="640" height="480" alt="Ruby Developer : aide des classes intégrées" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUBYDEV_AIDE.png" />
 <img width="640" height="480" alt="Ruby Developer : boîte À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUBYDEV_APROPOS.png" />
+
+### Nouveau (demande 370) : explorateur de dossier
+
+<b>Nouveau (demande 370).</b> Ruby Developer n'avait pas d'explorateur de dossier, contrairement à Python Developer et à Zero Node.js Developer. Le menu <b>Fichier</b> reçoit maintenant, après Exemples..., <b>Ouvrir un dossier...</b> (mnémonique D) et <b>Fermer le dossier (explorateur)</b> (mnémonique L, grisé tant qu'aucun dossier n'est ouvert), et, après Fichiers récents, le sous-menu <b>Dossiers récents</b> (mnémonique C, les 4 derniers dossiers, gardés dans <code>RUBYDEV.INI</code> : <code>DossierRecent1=</code>...).
+
+<ul>
+	<li><b>Ouvrir un dossier...</b> ouvre la boîte <b>Ouvrir un dossier</b> : la liste ne montre que les dossiers ; un double-clic y entre, un clic met le chemin dans le champ, <b>Choisir</b> ouvre le dossier.</li>
+	<li>Le dossier s'affiche dans la fenêtre <b>Explorateur</b>, rangée à gauche sur toute la hauteur ; les autres fenêtres (sources, Messages) se placent à sa droite, et Cascade et Mosaïque la laissent à sa place. L'arbre montre les dossiers d'abord, puis les fichiers, sans <code>.git</code>. Les icônes sont un dossier fermé ou ouvert, une page, et une page marquée d'un rubis rouge pour les sources Ruby (<code>.rb</code>, <code>.rbw</code>, <code>.rbp</code>, <code>.gemspec</code>, <code>.rake</code>, Rakefile, Gemfile).</li>
+	<li><b>Double-clic</b> ou <b>Entrée</b> : ouvre le fichier dans l'éditeur, ou déplie et replie le dossier. Le document vide du démarrage laisse sa place au fichier.</li>
+	<li><b>Au clavier</b> : flèches, Début, Fin, Page précédente et Page suivante. La flèche droite déplie un dossier ; la flèche gauche le replie ou remonte au dossier parent.</li>
+	<li><b>Menu contextuel</b> (bouton droit ou Maj+F10) : Ouvrir, Actualiser, Ouvrir un dossier..., Fermer le dossier.</li>
+	<li>Le dossier devient le répertoire courant : Ouvrir..., la compilation et l'exécution y travaillent. Son nom est dans la barre de titre (<code>Ruby Developer - GWBASIC.RB [corail-Red]</code>) quand aucun projet .RBP n'est ouvert.</li>
+	<li><b>Fermer le dossier</b>, ou la case de fermeture de l'Explorateur, referme l'arbre, et les fenêtres reprennent la largeur libérée.</li>
+	<li><code>RUBYDEV dossier</code> ouvre ce dossier dans l'explorateur et, s'il en a un, son premier projet .RBP. Avant, c'était la boîte Ouvrir.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Ruby Developer, boîte Ouvrir un dossier dans C:\SOURCE" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUBYDEV_OUVRDOS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Ruby Developer, explorateur du dossier corail-Red à gauche et gwbasic.rb ouvert par un double-clic" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUBYDEV_DOSSIER.png" />
+
+<i>L'Explorateur à gauche (corail-Red : gwbasic.rb, LICENSE, README.md) ; gwbasic.rb (5 036 lignes) est ouvert par Entrée, à la place du document vide.</i>
+
+### Nouveau (demande 370) : Fichier, Télécharger un projet
+
+<b>Nouveau (demande 370).</b> Entre Fermer le dossier (explorateur) et Enregistrer, entre deux barres, le menu <b>Fichier</b> reçoit <b>Télécharger un projet...</b> (mnémonique P). Il ouvre la boîte <b>Télécharger des projets</b>. C'est la même boîte que dans [Python Developer](#nouveau-demande-356--fichier-télécharger-un-projet) et [Zero Node.js Developer](#nouveau-demande-357--fichier-télécharger-un-projet), avec les boutons <b>Télécharger</b>, <b>Ajouter...</b>, <b>Modifier...</b>, <b>Supprimer</b>, <b>Fermer</b> et <b>Aide</b>.
+
+<img width="640" height="480" alt="OS2-Zero : Ruby Developer, menu Fichier avec Ouvrir un dossier, Fermer le dossier, Télécharger un projet... et Dossiers récents" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUBYDEV_GITMENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Ruby Developer, boîte Télécharger des projets avec le projet prédéfini corail-Red" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUBYDEV_GITDLG.png" />
+
+<ul>
+	<li><b>Projet prédéfini</b> : <b>corail-Red</b>, dépôt <code>https://github.com/gladir/corail-Red</code>, téléchargé dans <b><code>C:\SOURCE\corail-Red</code></b>. Ce sont des utilitaires écrits en Ruby, dont <code>gwbasic.rb</code>, un interprète GW-BASIC.</li>
+	<li>Sous la liste, la boîte montre l'adresse, le dossier et l'état du projet choisi : « pas encore téléchargé », « déjà téléchargé (dépôt git) : Télécharger le met à jour », ou « le dossier existe et n'est pas un dépôt git ».</li>
+	<li><b>Télécharger</b> (ou double-clic, ou Entrée) lance <code>GIT.EXE --stderr-to-stdout -c color.ui=false clone adresse dossier</code> en arrière-plan. Ruby Developer cherche GIT.EXE à côté de RUBYDEV.EXE, puis dans <code>C:\</code>, puis dans le PATH, et crée <code>C:\SOURCE</code> au besoin.
+	<ul>
+		<li>Le bureau reste disponible : la minuterie vérifie toutes les 250 ms si git a fini, et la barre d'état compte les secondes.</li>
+		<li>La sortie de git, messages d'erreur compris, est écrite dans <code>RUBYGIT.TXT</code> et recopiée à la fin dans la fenêtre <b>Messages</b>. Les lignes <code>fatal:</code> et <code>error:</code> y sont en rouge.</li>
+		<li>Réussite (code 0 et un dépôt <code>.git</code> dans le dossier) : une ligne verte avec la durée, puis le dossier s'ouvre dans l'<b>Explorateur</b> et s'ajoute aux Dossiers récents.</li>
+		<li>Échec : une boîte cite le message de git et rappelle de vérifier l'adresse, le réseau et le mandataire (<code>SET HTTPS_PROXY=http://hôte:port</code> dans CONFIG.SYS).</li>
+	</ul></li>
+	<li><b>Dossier déjà téléchargé</b> : une question propose Oui (mise à jour par <code>GIT.EXE -C dossier pull</code>), Non (ouvrir le dossier sans le mettre à jour) ou Annuler. Si le dossier existe, n'est pas vide et n'est pas un dépôt, Ruby Developer refuse et demande un autre dossier.</li>
+	<li><b>Ajouter...</b> et <b>Modifier...</b> ouvrent une petite boîte avec trois champs : nom du projet, adresse du dépôt Git et dossier de destination. Le nom suit l'adresse (dernier élément, sans <code>.git</code>) et le dossier suit le nom (<code>C:\SOURCE\nom</code>), tant qu'on ne les a pas tapés. La boîte refuse une adresse vide ou qui contient un espace, un nom vide, en double ou avec <code>\ / : * ? " &lt; &gt; |</code>, et un dossier qui n'est pas un chemin complet.</li>
+	<li><b>Supprimer</b> retire le projet de la liste, après une question, sans effacer de fichier. <b>Aide</b> (ou F1) montre la rubrique « Télécharger un projet » de l'aide de l'EDI, et une rubrique « Explorateur » s'y ajoute aussi.</li>
+	<li>La liste est gardée dans <b><code>RUBYDEV.INI</code></b> : <code>GitProjets=n</code>, <code>Git<i>N</i>Nom=</code>, <code>Git<i>N</i>Adresse=</code>, <code>Git<i>N</i>Dossier=</code>. Sans la clef <code>GitProjets</code>, la liste contient corail-Red ; une liste vidée le reste.</li>
+	<li>Pendant un téléchargement, F9 attend la fin de git. Quitter demande confirmation.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Ruby Developer, boîte Ajouter un projet : le nom et le dossier suivent l'adresse tapée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUBYDEV_GITAJOUT.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Ruby Developer après le téléchargement de corail-Red depuis github.com : dossier ouvert dans l'Explorateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUBYDEV_GITFIN.png" />
+
+<i>Après Télécharger : « Cloning into 'C:\SOURCE\corail-Red'... », puis « Projet corail-Red téléchargé dans C:\SOURCE\corail-Red » en vert, en moins de 3 secondes. Le dossier est ouvert dans l'Explorateur (gwbasic.rb, LICENSE, README.md).</i>
+
+<img width="640" height="480" alt="OS2-Zero : Ruby Developer, Aide de la boîte Télécharger des projets" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUBYDEV_GITAIDE.png" />
+
+<b>Essais (dans QEMU).</b> <code>RUBYDEV /TEST</code> fait maintenant <b>105 essais, tous réussis</b>, dont 20 nouveaux :
+<ul>
+	<li>l'arbre d'un dossier d'essai : dossiers d'abord, sans <code>.git</code>, icônes, déplier, replier ;</li>
+	<li>la liste par défaut ;</li>
+	<li>les projets et les Dossiers récents écrits dans un RUBYDEV.INI d'essai puis relus ;</li>
+	<li>Supprimer, la liste vidée, l'absence de RUBYDEV.INI ;</li>
+	<li>le nom tiré de l'adresse, le dossier par défaut, les noms permis, le dossier de destination ;</li>
+	<li>les lignes de commande de <code>clone</code> et de <code>pull</code>, la rubrique d'aide.</li>
+</ul>
+
+Sur le disque dur HPFS de MIGTOOLS, carte e1000, par le mandataire de la machine hôte, ont été essayés :
+<ul>
+	<li>Télécharger corail-Red depuis github.com : le clone s'est fait et le dossier s'est ouvert ;</li>
+	<li>Télécharger une deuxième fois, puis Oui : <code>git pull</code>, « Already up to date. » ;</li>
+	<li>Ajouter..., Modifier... (dossier changé) et Supprimer ; Aide ;</li>
+	<li>Ajouter... avec l'adresse d'un dépôt inexistant, puis Télécharger : boîte d'échec « fatal: could not read Username for 'https://github.com': terminal prompts disabled », code 128 ;</li>
+	<li>Ouvrir un dossier... (C:\SOURCE, puis corail-Red, puis Choisir), double-clic, Entrée et menu contextuel dans l'arbre ;</li>
+	<li>Fermer le dossier par le menu et par la case de fermeture ; Dossiers récents.</li>
+</ul>
+
 
 ## Vitrine Studio (APPS/DEVENV.PAS)
 
