@@ -50,6 +50,8 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Cobol Developer (APPS/COBOLDEV.PAS)](#cobol-developer-appscoboldevpas)
 - [CPPC, compilateur C++ (CPPC.PAS)](#cppc-compilateur-c-cppcpas)
 - [C++ Developer (APPS/CPPDEV.PAS)](#c-developer-appscppdevpas)
+  - [Nouveau (demande 371) : explorateur de dossier](#nouveau-demande-371--explorateur-de-dossier)
+  - [Nouveau (demande 371) : Fichier, Télécharger un projet](#nouveau-demande-371--fichier-télécharger-un-projet)
 - [RUSTC, compilateur Rust (RUSTC.PAS)](#rustc-compilateur-rust-rustcpas)
 - [Rust Developer (APPS/RUSTDEV.PAS)](#rust-developer-appsrustdevpas)
 - [TSC, compilateur TypeScript (TSC.PAS)](#tsc-compilateur-typescript-tscpas)
@@ -2429,7 +2431,7 @@ Le dossier <b>Developer Kit</b> contient <b>C++ Developer</b> (CPPDEV.EXE, sourc
 <li><b>Compiler</b> (F9) pour la cible choisie (Projet → Cible : OS/2 (LX), Windows (PE) ou DOS (MZ), cochée et rappelée dans la barre d'outils) ; Maj+F9 vérifie la syntaxe ; Compiler tout ; Sortie du préprocesseur (<code>/E</code>) dans une fenêtre colorée ; Options du compilateur (répertoires <code>/I:</code>, symboles <code>/D:</code>, pile, limite d'erreurs...). Les erreurs vont dans la fenêtre <b>Messages</b> (Entrée ou double-clic : aller à la ligne et à la colonne) et la ligne fautive est marquée en rouge ; F8 / Maj+F8 : erreur suivante / précédente.</li>
 <li><b>Exécuter</b> (Ctrl+F9) recompile si un source, la cible ou les options ont changé, puis lance le programme dans une fenêtre (machine virtuelle DOS pour la cible DOS), avec une pause à la fin ; paramètres d'exécution.</li>
 <li><b>Projets</b> <code>.CPJ</code> (texte : <code>Cible=</code>, <code>Sortie=</code>, <code>Inclure=</code>, <code>Definir=</code>, <code>Fichier=</code>) : les sources du projet sont compilés et liés en un seul appel de CPPC. <b>8 modèles</b> : programme console, classe (COMPTE.H + COMPTE.CPP), template, programme avec la STL, projet à plusieurs fichiers, héritage et fonctions virtuelles, exceptions, programme C.</li>
-<li><b>Fichier → Exemples...</b> ouvre les exemples de <code>C:\CPP</code> ; aide du langage C++, de la bibliothèque intégrée, de la STL, du préprocesseur et des options de CPPC ; réglages dans <code>CPPDEV.INI</code> ; <code>CPPDEV /TEST</code> fait 76 essais (sortie sur COM1). Lancé sans fichier, C++ Developer se place dans <code>C:\CPP</code>. Si CPPC.EXE manque, la fenêtre Messages le dit.</li>
+<li><b>Fichier → Exemples...</b> ouvre les exemples de <code>C:\CPP</code> ; aide du langage C++, de la bibliothèque intégrée, de la STL, du préprocesseur et des options de CPPC ; réglages dans <code>CPPDEV.INI</code> ; <code>CPPDEV /TEST</code> fait 100 essais depuis la demande 371 (76 au départ, 79 avant cette demande ; sortie sur COM1). Lancé sans fichier, C++ Developer se place dans <code>C:\CPP</code>. Si CPPC.EXE manque, la fenêtre Messages le dit.</li>
 </ul>
 
 Essais dans QEMU avec CPPC : FORMES.CPP compilé (F9) et exécuté (Ctrl+F9) en cible OS/2 ; erreur volontaire marquée à sa ligne et à sa colonne ; Explorateur et North Commander ouvrent les fichiers <code>.CPP</code>, <code>.CXX</code>, <code>.CC</code>, <code>.C</code>, <code>.HPP</code>, <code>.HXX</code>, <code>.HH</code>, <code>.H</code> et <code>.CPJ</code> dans C++ Developer.
@@ -2489,6 +2491,89 @@ Essais dans QEMU avec CPPC : FORMES.CPP compilé (F9) et exécuté (Ctrl+F9) en 
 </table>
 
 <b>Corrigé (aide).</b> La table de l'aide avait 321 lignes pour 318 déclarées : les trois dernières lignes du programme d'exemple de l'aide (<code>printf("Inverse : %s\n", texte);</code>, <code>return 0;</code> et l'accolade fermante) n'apparaissaient pas. La taille déclarée est corrigée (voir [Construction](Construction#os2pc--tableau-constant-de-la-mauvaise-taille-refusé-corrigé)).
+
+### Nouveau (demande 371) : explorateur de dossier
+
+<b>Nouveau (demande 371).</b> C++ Developer n'avait pas d'explorateur de dossier ; il reçoit le même que [Ruby Developer](#nouveau-demande-370--explorateur-de-dossier). Le menu <b>Fichier</b> a maintenant, après Exemples..., <b>Ouvrir un dossier...</b> (mnémonique D) et <b>Fermer le dossier</b> (mnémonique L, grisé tant qu'aucun dossier n'est ouvert), et, après Fichiers récents, le sous-menu <b>Dossiers récents</b> (mnémonique C : les 4 derniers dossiers, gardés dans <code>CPPDEV.INI</code> sous <code>DossierRecent1=</code>...).
+
+<ul>
+	<li><b>Ouvrir un dossier...</b> ouvre la boîte <b>Ouvrir un dossier</b>, qui ne montre que les dossiers. Un double-clic entre dans un dossier, un clic met son chemin dans le champ, et <b>Choisir</b> l'ouvre.</li>
+	<li>Le dossier s'affiche dans la fenêtre <b>Explorateur</b>, rangée à gauche sur toute la hauteur. Les sources et la fenêtre Messages se placent à sa droite ; Cascade et Mosaïque laissent l'Explorateur à sa place. L'arbre montre les dossiers, puis les fichiers, sans <code>.git</code>.</li>
+	<li>Les icônes sont un dossier fermé ou ouvert, une page, et une page marquée « C++ » en bleu pour les sources et en-têtes C et C++ (<code>.cpp</code>, <code>.cc</code>, <code>.cxx</code>, <code>.c</code>, <code>.h</code>, <code>.hpp</code>, <code>.hxx</code>, <code>.hh</code>, <code>.inl</code>) et les projets <code>.cpj</code>.</li>
+	<li><b>Double-clic</b> ou <b>Entrée</b> ouvre le fichier dans l'éditeur, ou déplie et replie le dossier. Le document vide du démarrage laisse sa place au fichier.</li>
+	<li><b>Au clavier</b> : flèches, Début, Fin, Page précédente et Page suivante. La flèche droite déplie un dossier ; la flèche gauche le replie, ou remonte au dossier parent.</li>
+	<li><b>Menu contextuel</b> (bouton droit ou Maj+F10) : Ouvrir, Actualiser, Ouvrir un dossier..., Fermer le dossier.</li>
+	<li>Le dossier devient le répertoire courant : Ouvrir..., la compilation et l'exécution y travaillent. Quand aucun projet .CPJ n'est ouvert, son nom est dans la barre de titre (<code>C++ Developer - GWBASIC.C [CORAIL-PURPLE]</code>).</li>
+	<li><b>Fermer le dossier</b>, ou la case de fermeture de l'Explorateur, referme l'arbre ; les fenêtres reprennent la largeur libérée.</li>
+	<li><code>CPPDEV dossier</code> ouvre ce dossier dans l'explorateur et, s'il en a un, son premier projet .CPJ.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : C++ Developer, boîte Ouvrir un dossier dans C:\SOURCE" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_OUVRDOS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : C++ Developer, explorateur du dossier corail-Purple à gauche et gwbasic.c ouvert par un double-clic" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_EXPLORATEUR.png" />
+
+<i>L'Explorateur à gauche (corail-Purple : gwbasic.c, LICENSE, README.md) ; gwbasic.c (5 638 lignes) est ouvert par un double-clic, à la place du document vide. Sur le disque C: du CD en direct, les noms sont en majuscules.</i>
+
+### Nouveau (demande 371) : Fichier, Télécharger un projet
+
+<b>Nouveau (demande 371).</b> Entre <b>Fermer le dossier</b> et <b>Enregistrer</b>, entre deux barres, le menu <b>Fichier</b> reçoit <b>Télécharger un projet...</b> (mnémonique P). Il ouvre la boîte <b>Télécharger des projets</b>, la même que dans [Ruby Developer](#nouveau-demande-370--fichier-télécharger-un-projet) et [Python Developer](#nouveau-demande-356--fichier-télécharger-un-projet), avec les boutons <b>Télécharger</b>, <b>Ajouter...</b>, <b>Modifier...</b>, <b>Supprimer</b>, <b>Fermer</b> et <b>Aide</b>.
+
+<img width="640" height="480" alt="OS2-Zero : C++ Developer, menu Fichier avec Ouvrir un dossier, Fermer le dossier, Télécharger un projet... et Dossiers récents" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_GITMENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : C++ Developer, boîte Télécharger des projets avec le projet prédéfini corail-Purple" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_GITDLG.png" />
+
+<ul>
+	<li><b>Projet prédéfini</b> : <b>corail-Purple</b>, dépôt <code>https://github.com/gladir/corail-Purple</code>, téléchargé dans <b><code>C:\SOURCE\corail-Purple</code></b>. Il contient <code>gwbasic.c</code>, un interprète GW-BASIC écrit en C.</li>
+	<li>Sous la liste, la boîte montre l'adresse, le dossier et l'état du projet choisi : « pas encore téléchargé », « déjà téléchargé (dépôt git) : Télécharger le met à jour », ou « le dossier existe et n'est pas un dépôt git ».</li>
+	<li><b>Télécharger</b> (ou double-clic, ou Entrée) lance <code>GIT.EXE --stderr-to-stdout -c color.ui=false clone adresse dossier</code> en arrière-plan. C++ Developer cherche GIT.EXE à côté de CPPDEV.EXE, puis dans <code>C:\</code>, puis dans le PATH, et crée <code>C:\SOURCE</code> au besoin.
+	<ul>
+		<li>Le bureau reste disponible : une minuterie vérifie toutes les 250 ms si git a fini, et la barre d'état compte les secondes.</li>
+		<li>La sortie de git, messages d'erreur compris, est écrite dans <code>CPPGIT.TXT</code> et recopiée à la fin dans la fenêtre <b>Messages</b> ; les lignes <code>fatal:</code> et <code>error:</code> y sont en rouge. Les accents des messages en français de Zero Git (en ISO 8859-1) et ceux du texte UTF-8 sont convertis en page 850.</li>
+		<li>Réussite (code 0 et un dépôt <code>.git</code> dans le dossier) : une ligne verte avec la durée, puis le dossier s'ouvre dans l'<b>Explorateur</b> et s'ajoute aux Dossiers récents.</li>
+		<li>Échec : une boîte cite le message de git et rappelle de vérifier l'adresse, le réseau et le mandataire (<code>SET HTTPS_PROXY=http://hôte:port</code> dans CONFIG.SYS).</li>
+	</ul></li>
+	<li><b>Dossier déjà téléchargé</b> : une question propose Oui (mise à jour par <code>GIT.EXE -C dossier pull</code>), Non (ouvrir le dossier sans le mettre à jour) ou Annuler. Si le dossier existe, n'est pas vide et n'est pas un dépôt, C++ Developer refuse et demande un autre dossier.</li>
+	<li><b>Ajouter...</b> et <b>Modifier...</b> ouvrent une petite boîte avec trois champs : nom du projet, adresse du dépôt Git et dossier de destination. Tant qu'on ne les a pas tapés, le nom suit l'adresse (dernier élément, sans <code>.git</code>) et le dossier suit le nom (<code>C:\SOURCE\nom</code>). La boîte refuse une adresse vide ou qui contient un espace, un nom vide, en double ou avec <code>\ / : * ? " &lt; &gt; |</code>, et un dossier qui n'est pas un chemin complet.</li>
+	<li><b>Supprimer</b> retire le projet de la liste, après une question, sans effacer de fichier. <b>Aide</b> (ou F1) montre la rubrique « Télécharger un projet » de l'aide de l'EDI ; une rubrique « Explorateur » s'y ajoute aussi.</li>
+	<li>La liste est gardée dans <b><code>CPPDEV.INI</code></b> : <code>GitProjets=n</code>, <code>Git<i>N</i>Nom=</code>, <code>Git<i>N</i>Adresse=</code>, <code>Git<i>N</i>Dossier=</code>. Sans la clef <code>GitProjets</code>, la liste contient corail-Purple ; une liste vidée le reste.</li>
+	<li>Pendant un téléchargement, F9 attend la fin de git. Quitter demande confirmation.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : C++ Developer, boîte Ajouter un projet : le nom et le dossier suivent l'adresse tapée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_GITAJOUT.png" />
+
+<img width="640" height="480" alt="OS2-Zero : C++ Developer après le téléchargement de corail-Purple depuis github.com : dossier ouvert dans l'Explorateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_GITFIN.png" />
+
+<i>Après Télécharger : « Cloning into 'C:\SOURCE\corail-Purple'... », puis « Projet corail-Purple téléchargé dans C:\SOURCE\corail-Purple » en vert. Le dossier est ouvert dans l'Explorateur (gwbasic.c, LICENSE, README.md).</i>
+
+<img width="640" height="480" alt="OS2-Zero : C++ Developer, deuxième Télécharger : git pull, Already up to date" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_GITPULL.png" />
+
+<i>Télécharger une deuxième fois, puis Oui : <code>git -C C:\SOURCE\corail-Purple pull</code>, « Already up to date. », « Projet corail-Purple mis à jour » (1,6 s).</i>
+
+<img width="640" height="480" alt="OS2-Zero : C++ Developer, Aide de la boîte Télécharger des projets" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_GITAIDE.png" />
+
+<b>gwbasic.c et CPPC.</b> Compilé par F9 (cible OS/2), <code>gwbasic.c</code> n'est pas encore accepté par CPPC : 101 erreurs (la limite). CPPC n'a pas les en-têtes POSIX que le programme inclut hors de Windows (<code>dirent.h</code>, <code>sys/stat.h</code>, <code>sys/time.h</code>, <code>sys/types.h</code>, <code>sys/ioctl.h</code>, <code>sys/select.h</code>, <code>sys/statvfs.h</code>, <code>termios.h</code>, <code>unistd.h</code>), d'où les types incomplets (<code>struct termios</code>, <code>struct timeval</code>, <code>struct timespec</code>) et <code>gettimeofday</code> inconnu. En cible Windows (PE), il manque aussi <code>conio.h</code>, <code>direct.h</code>, <code>io.h</code>, <code>_isatty</code>, <code>STD_OUTPUT_HANDLE</code> et <code>SetConsoleOutputCP</code>. CPPC compile aussi un <code>.c</code> en C++ : <code>char *t = malloc(len + 1);</code> est refusé (« conversion impossible de void* vers char* ») et l'appel de <code>toUtf8</code> avec un <code>const void *</code> aussi, alors que le C les permet. Ces manques sont ceux de [CPPC](#cppc-compilateur-c-cppcpas), pas de l'EDI.
+
+<img width="640" height="480" alt="OS2-Zero : C++ Developer, gwbasic.c compilé par CPPC : en-têtes POSIX introuvables" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CPPDEV_GWBASIC.png" />
+
+<b>Essais (dans QEMU).</b> <code>CPPDEV /TEST</code> fait maintenant <b>100 essais, tous réussis</b>, dont 21 nouveaux :
+<ul>
+	<li>l'arbre d'un dossier d'essai : dossiers d'abord, sans <code>.git</code>, icônes, déplier, replier, dossier fermé ;</li>
+	<li>la liste par défaut ;</li>
+	<li>les projets et les Dossiers récents écrits dans un CPPDEV.INI d'essai, puis relus ;</li>
+	<li>Supprimer, la liste vidée, l'absence de CPPDEV.INI ;</li>
+	<li>le nom tiré de l'adresse, le dossier par défaut, les noms permis, le dossier de destination ;</li>
+	<li>les lignes de commande de <code>clone</code> et de <code>pull</code>, la rubrique d'aide, les accents de la sortie de git.</li>
+</ul>
+
+Sur le CD en direct, carte e1000, avec <code>SET HTTPS_PROXY=http://10.0.2.2:port</code> (le mandataire de la machine hôte) tapé dans la Fenêtre OS/2 avant de lancer CPPDEV, ont été essayés :
+<ul>
+	<li>Télécharger corail-Purple depuis github.com : le clone s'est fait (deux fois, sur deux démarrages) et le dossier s'est ouvert dans l'Explorateur ;</li>
+	<li>Télécharger une deuxième fois, puis Oui : <code>git pull</code>, « Already up to date. » ;</li>
+	<li>Ajouter... (le nom et le dossier suivent l'adresse), OK, puis Supprimer (Oui) ; Aide ;</li>
+	<li>sans mandataire, le clone échoue avec le message de git dans une boîte (« connexion sécurisée impossible à github.com... ») et dans Messages ;</li>
+	<li>Ouvrir un dossier... (remonter à C:\SOURCE, choisir CORAIL-PURPLE, Choisir), double-clic, flèche et Entrée, menu contextuel (Maj+F10) dans l'arbre ;</li>
+	<li>Fermer le dossier par le menu et par la case de fermeture ; Dossiers récents ; <code>CPPDEV C:\SOURCE\corail-Purple</code>.</li>
+</ul>
 
 ## RUSTC, compilateur Rust (RUSTC.PAS)
 
