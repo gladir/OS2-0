@@ -12495,3 +12495,27 @@ HPFS, le dossier garde son nom corail-RoyalBlue. ADAC ne compile pas
 encore gwbasic.adb : il lui manque, entre autres,
 Ada.Containers.Indefinite_Ordered_Maps, Ada.Directories,
 Interfaces.C.Strings et le paquetage ASCII.
+
+Zero TypeScript : gwbasic.ts de corail-TypeBlue compile (demande 384)
+---------------------------------------------------------------------
+Dans TypeScript Developer, F9 sur C:\SOURCE\corail-TypeBlue\gwbasic.ts
+(clone de GW-BASIC, environ 5 000 lignes) donnait des erreurs que tsc
+5.9.3 ne donne pas (TS2339 asUintN, TS2304 Uint8Array, TS2345 'string'
+non assignable a VarType). TSC.EXE est corrige, sans toucher au
+fichier : sa bibliotheque declare BigInt.asIntN/asUintN, les tableaux
+types (Int8Array ... BigUint64Array), ArrayBuffer, SharedArrayBuffer,
+DataView et Atomics ; les surcharges sont essayees dans l'ordre du
+source ; seuls les litteraux ecrits dans l'expression sont elargis
+(let t = this.vt garde le type VarType) ; l'affectation d'une propriete
+retrecit son type ; apres un if, le type est l'union des deux branches ;
+un appel annote never termine le chemin ; une interface qui etend
+Array<T> (RegExpMatchArray) s'affecte a T[] ; la ligne #! est recopiee
+dans le .js. Avec --target es2020, avec ou sans --strict, gwbasic.ts
+se compile sans erreur, comme avec tsc. NODE.EXE recoit
+process.getBuiltinModule (le module interne, ou undefined), dont le
+JavaScript produit a besoin : Ctrl+F9 lance alors node GWBASIC.JS, et
+LOAD, LIST, RUN, PRINT et SYSTEM tapes dans la ligne Entree donnent la
+meme sortie qu'avec le vrai node. En code natif (--platform os2, win
+ou dos), BigInt, les tableaux types et Atomics donnent TS9100. Les
+exemples de C:\TS produisent les memes fichiers qu'avant ; TSC /TEST :
+32 essais, 0 echec.
