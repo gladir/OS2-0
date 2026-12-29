@@ -1625,6 +1625,35 @@ Essais :
 
 <img width="640" height="480" alt="OS2-Zero : gwbasic.js de corail-DarkGreen lancé par NODE dans une Fenêtre OS/2, après CLS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODE_GWBASIC.png" />
 
+<b>Nouveau (demande 369) : registres d'OS2PC.</b> La directive <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code> est active dans tout NODE.PAS (dans <code>{$IFDEF OS2PC}</code>, avant <code>Uses</code> : la version Free Pascal pour Linux ne change pas) et <code>Register</code> est posé sur 40 petites routines très appelées : valeurs (<code>MkInt</code>, <code>MkBool</code>, <code>MkStr</code>, <code>MkObj</code>, <code>MkSym</code>), mémoire (<code>GCAlloc</code>, <code>ArenaAlloc</code>, <code>NewObj</code>, <code>FrameAlloc</code>, <code>FrameFree</code>, <code>NewEnv</code>, <code>PushRootO</code>...), chaînes (<code>StrAt</code>, <code>StrHash</code>, <code>StrEq</code>, <code>Intern</code>, <code>SBAdd</code>, <code>UpperCP</code>...), propriétés (<code>FindProp</code>, <code>KeyIdx</code>, <code>ElemReserve</code>), analyseur et émission du code (<code>IsIdStart</code>, <code>JsCh</code>, <code>Emit</code>, <code>EmitW</code>) et expressions régulières (<code>XAtom</code>, <code>XClassTest</code>, <code>XRun</code>). La directive seule ne gagnait que 4 % : la boucle de la machine virtuelle (<code>Interp</code>) contenait trois <code>Try ... Finally</code>, et l'optimiseur d'OS2PC laisse de côté toute routine qui en contient un ; ils sont passés dans trois petites fonctions (<code>CallFreeList</code>, <code>ConstructFreeList</code>, <code>SuperConstructFreeList</code>). Les autres changements gardent les mêmes résultats :
+<ul>
+	<li><b>Aiguillage des codes d'instruction</b> : un <code>Case</code> d'OS2PC est une suite de comparaisons ; les 53 codes les plus fréquents (relevés en exécutant le banc d'essai) sont maintenant en tête et les groupes <code>OP_MUL..OP_USHR</code> et <code>OP_LT..OP_GE</code> s'écrivent en intervalles : 16 comparaisons en moyenne par instruction exécutée au lieu de 56. Les opérations sur deux entiers (<code>+</code>, <code>-</code>, comparaisons, <code>===</code>), <code>GETLC</code>/<code>SETLC</code> et les sauts conditionnels lisent la pile par pointeur au lieu de recopier les valeurs de 12 octets.</li>
+	<li><b>Texte des modules de Node</b> : les 85 fonctions qui forment le JavaScript embarqué (<code>Lib_*</code>, <code>PreludeText</code>) l'écrivaient par <code>S := S + '...' + #10 + ...</code> ; chaque <code>+</code> recopiait tout le texte déjà formé (environ 300 Mo de copies pour 571 Ko de texte). Les morceaux sont maintenant ajoutés à un tampon qui double au besoin (<code>LibAdd</code>, <code>LibDone</code>) : le chargement des modules internes est presque deux fois plus rapide.</li>
+	<li><b>BigInt</b> : les additions, multiplications et divisions des magnitudes prennent les deux moitiés d'un entier de 64 bits par un enregistrement (<code>TQW</code>, <code>Mk64</code>) au lieu de <code>Shr 32</code>, qu'OS2PC fait un bit à la fois.</li>
+</ul>
+
+Mesures dans QEMU (<code>-icount shift=1</code>, temps de l'invité par <code>process.hrtime</code>, deux tours identiques à 10 ms près), avec un banc d'essai de sept parties (boucles et arithmétique, chaînes, objets et tableaux, fonctions et fermetures, JSON, expressions régulières, <code>require</code> de modules) :
+
+<table>
+	<tr><th>Mesure</th><th>Avant</th><th>Directive seule</th><th>Après</th></tr>
+	<tr><td>Boucles et arithmétique</td><td>6 980 ms</td><td>6 970 ms</td><td>2 840 ms</td></tr>
+	<tr><td>Chaînes</td><td>590 ms</td><td>550 ms</td><td>440 ms</td></tr>
+	<tr><td>Objets et tableaux</td><td>3 100 ms</td><td>2 930 ms</td><td>2 030 ms</td></tr>
+	<tr><td>Fonctions et fermetures</td><td>1 970 ms</td><td>1 880 ms</td><td>1 220 ms</td></tr>
+	<tr><td>JSON</td><td>2 330 ms</td><td>2 110 ms</td><td>1 870 ms</td></tr>
+	<tr><td>Expressions régulières</td><td>340 ms</td><td>290 ms</td><td>270 ms</td></tr>
+	<tr><td>Modules (<code>require</code>)</td><td>2 300 ms</td><td>2 080 ms</td><td>1 160 ms</td></tr>
+	<tr><td>Total du banc d'essai</td><td>17 600 ms</td><td>16 810 ms</td><td>9 820 ms (−44 %)</td></tr>
+	<tr><td>Chargement des 67 modules internes</td><td>2 670 ms</td><td>2 400 ms</td><td>1 460 ms</td></tr>
+	<tr><td>Compilation de gwbasic.js (133 524 caractères)</td><td>640 ms</td><td>520 ms</td><td>540 ms</td></tr>
+	<tr><td>Lancement (<code>node -e 0</code>, création du processus comprise)</td><td>≈ 205 ms</td><td>≈ 205 ms</td><td>≈ 205 ms</td></tr>
+	<tr><td>Taille de NODE.EXE avant compression (OS2Z)</td><td>2 842 624 octets</td><td>2 690 560 octets</td><td>2 672 128 octets</td></tr>
+</table>
+
+Le lancement ne change pas : presque tout son temps est dans le noyau (lecture du programme, décompression, mise à zéro de sa mémoire). Les sorties sont identiques avant et après, dans OS2-Zero : exemples de <code>C:\NODEJS</code>, <code>-p</code> et <code>-e</code>, gwbasic.js par redirection et au clavier, REPL, essais du langage (68 lignes), empreinte du texte des 2 055 fonctions des 68 modules internes, 1 500 réels et des BigInt ; sous Linux (Free Pascal), les mêmes essais et le banc donnent la même sortie qu'avant. La lecture de la console par <code>fs.readSync(0)</code> (demande 361) est inchangée.
+
+<img width="640" height="480" alt="OS2-Zero : banc d'essai de Zero Node.js dans une Fenêtre OS/2, avant (NODEA, 17,8 s) et après (NODE, 9,9 s) les optimisations d'OS2PC" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODE_BANC.png" />
+
 ### NPM : gestionnaire de paquets compatible npm 10
 
 `NPM.EXE` est un programme natif (il ne lance NODE.EXE que pour les scripts du package.json et les exécutables des paquets). Il lit le registre **registry.npmjs.org** en HTTPS (TCPIP32.DLL et TLS32.DLL, mandataire HTTP accepté) et écrit les mêmes fichiers que npm 10 : `package.json`, `package-lock.json` (version 3), `node_modules` et `node_modules/.package-lock.json`. Les sorties lisibles par une machine (`--json`, `--parseable`, le verrou, les messages `npm error ...`) restent en anglais et identiques à celles de npm.
