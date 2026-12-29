@@ -87,6 +87,14 @@ Program Git;
 
   Le source est en un seul fichier, sans fichier inclus ; les chaines en francais
   utilisent la page de code 850 (#130 e accent aigu, #138, #133...).
+  (2026, demande 375 : une cinquantaine de messages - erreurs du reseau, de
+  TLS, des packs, progression - etaient ecrits en ISO 8859-1 (#233, #224,
+  #244...) ; ils sont passes en page 850, comme le reste, et GitProgress
+  n'applique plus AnsiToOem a son texte. Les EDI qui convertissaient ces
+  octets (GitTo850 de C++ Developer, Lat1To850 de Vitrine Studio) n'ont
+  plus qu'a convertir l'UTF-8 du contenu du depot.) Le telechargement
+  direct depuis github.com, qui demande une cle secp256r1 par
+  HelloRetryRequest, passe par TLS32.DLL (demande 375).
 }
 Const
   PS = '\';
@@ -270,7 +278,7 @@ Begin
     { memoire epuisee : le tampon garde sa taille, les ecritures qui ne
       tiennent pas sont ignorees (GitOom) }
     GitOom := True;
-    GitErr := 'm'#233'moire insuffisante';
+    GitErr := 'm'#130'moire insuffisante';
     Exit;
   End;
   If B.N > 0 Then Move(B.P^[0], Q^[0], B.N);
@@ -3543,7 +3551,7 @@ Begin
       Fn := BigNew(K, Ofs, T, RSz, BFn);
       OH := FCreate(Fn);
       Ok := OH >= 0;
-      If Not Ok Then GitErr := 'cr'#233'ation impossible : ' + Fn;
+      If Not Ok Then GitErr := 'cr'#130'ation impossible : ' + Fn;
       If Ok Then
       Begin
         ShaHead(T, RSz);
@@ -3731,7 +3739,7 @@ Begin
   If Not ObjGet(H, T, Sz, D, Fn) Then Exit;
   If Fn <> '' Then
   Begin
-    GitErr := 'objet trop volumineux pour la m'#233'moire : ' + ShaHex(H);
+    GitErr := 'objet trop volumineux pour la m'#130'moire : ' + ShaHex(H);
     D.N := 0;
     Exit;
   End;
@@ -3779,7 +3787,7 @@ Begin
   P := ObjPath(H);
   MkDirs(ParentOf(P));
   If Not GitOom Then WriteObject := FileSave(P, Z, 0, Z.N);
-  If Not FileExist(P) Then GitErr := ''#233'criture impossible : ' + P;
+  If Not FileExist(P) Then GitErr := ''#130'criture impossible : ' + P;
   BufFree(R); BufFree(Z);
 End;
 
@@ -3854,7 +3862,7 @@ Begin
   If Not Ok Then
   Begin
     FileDel(Tmp);
-    GitErr := ''#233'criture impossible : ' + P;
+    GitErr := ''#130'criture impossible : ' + P;
   End;
   WriteObjectFile := Ok;
 End;
@@ -3975,7 +3983,7 @@ Begin
   H0 := FOpenR(Path);
   If H0 < 0 Then
   Begin
-    GitErr := 'pack re'#231'u illisible'; Exit;
+    GitErr := 'pack re'#135'u illisible'; Exit;
   End;
   Size := FSize(H0);
   BufInit(D); BufInit(Ch); BufInit(X);
@@ -3999,7 +4007,7 @@ Begin
     Sha1Ptr(C, Ch.P, 0, N);
     Ofs := Ofs + N;
     If (Ofs And $FFFFF) < ZChunk Then
-      GitProgress('V'#233'rification du pack', Ofs, 0);
+      GitProgress('V'#130'rification du pack', Ofs, 0);
   End;
   Sha1Final(C, H);
   N := FReadAt(H0, Size - 20, PBytes(@Tr), 20);
@@ -4008,7 +4016,7 @@ Begin
     If H[I] <> Tr[I] Then Ok := False;
   If Not Ok Then
   Begin
-    GitErr := 'somme de contr'#244'le du pack incorrecte';
+    GitErr := 'somme de contr'#147'le du pack incorrecte';
     FClose(H0); BufFree(Ch); Exit;
   End;
   Packs[IxK].Name := Path; Packs[IxK].H := H0; Packs[IxK].Size := Size;
@@ -4016,7 +4024,7 @@ Begin
   GetMem(IxE, (Cnt + 1) * SizeOf(TPEnt));
   If IxE = Nil Then
   Begin
-    GitErr := 'm'#233'moire insuffisante';
+    GitErr := 'm'#130'moire insuffisante';
     IxDone(Cnt); BufFree(Ch); Exit;
   End;
   IxN := Cnt;
@@ -4052,7 +4060,7 @@ Begin
     End;
     If Not Ok Then
     Begin
-      GitErr := 'objet compress'#233' invalide dans le pack (' + IStr(I) + ')';
+      GitErr := 'objet compress'#130' invalide dans le pack (' + IStr(I) + ')';
       IxDone(Cnt); BufFree(Ch); Exit;
     End;
     { profondeur dans la chaine de deltas (bases OFS_DELTA : plus haut
@@ -4088,7 +4096,7 @@ Begin
   GetMem(DStk, (Cnt + 1) * 4);         { pile }
   If (IxSort = Nil) Or (DCnt = Nil) Or (DNext = Nil) Or (DStk = Nil) Then
   Begin
-    GitErr := 'm'#233'moire insuffisante';
+    GitErr := 'm'#130'moire insuffisante';
     IxDone(Cnt); BufFree(Ch); Exit;
   End;
   For I := 0 To Cnt - 1 Do
@@ -4154,7 +4162,7 @@ Begin
             IxE^[I].Done := True;
             Dec(Left);
             If ((Left Mod 16) = 0) Or (Sz > BigObj) Then
-              GitProgress('R'#233'solution des deltas', Cnt - Left, Cnt);
+              GitProgress('R'#130'solution des deltas', Cnt - Left, Cnt);
             If IxTrace And ((Sz > BigObj) Or ((Left Mod 200) = 0)) Then
               Log('GITCLI : objet ' + IStr(Cnt - Left) + '/' + IStr(Cnt) +
                 ' ' + IStr(Sz) + ' o, ' + IStr(MsTick - IxT0) + ' ms');
@@ -4206,7 +4214,7 @@ Begin
     If Not Ok Then Ok := FileCopy(Path, Nm + '.pack');
     Ok := Ok And FileSave(Nm + '.idx', X, 0, X.N);
   End;
-  If Not Ok Then GitErr := ''#233'criture du pack impossible';
+  If Not Ok Then GitErr := ''#130'criture du pack impossible';
   BufFree(D); BufFree(Ch); BufFree(X);
   PacksRead := False;
   IndexPackFile := Ok;
@@ -5676,7 +5684,7 @@ Begin
   End;
   If Not Any And Not InMerge Then
   Begin
-    GitErr := 'aucune modification coch'#233'e'; FlatFree(N); Exit;
+    GitErr := 'aucune modification coch'#130'e'; FlatFree(N); Exit;
   End;
   { retire les chemins effaces }
   K := 0;
@@ -5709,7 +5717,7 @@ Begin
   End;
   If Not HeadSet(NewSha) Then
   Begin
-    GitErr := 'mise '#224' jour de la branche impossible'; FlatFree(N); Exit;
+    GitErr := 'mise '#133' jour de la branche impossible'; FlatFree(N); Exit;
   End;
   ClearMerge;
   InMerge := False;
@@ -5803,7 +5811,7 @@ Begin
   For I := 0 To Chg.N - 1 Do
     If (Chg.E^[I].Flag And $FF) <> StNew Then
     Begin
-      GitErr := 'des modifications ne sont pas valid'#233'es'; Exit;
+      GitErr := 'des modifications ne sont pas valid'#130'es'; Exit;
     End;
   FlatInit(T);
   If Not CommitFlat(H, T) Then
@@ -5814,7 +5822,7 @@ Begin
     If FlatFind(T, Chg.E^[I].Path) >= 0 Then
     Begin
       GitErr := 'le fichier non suivi ' + Chg.E^[I].Path +
-        ' serait '#233'cras'#233;
+        ' serait '#130'cras'#130;
       FlatFree(T); Exit;
     End;
   CheckoutTo := WorkUpdate(HeadF, T);
@@ -6799,9 +6807,9 @@ End;
 Function HttpErr(St : LongInt) : String;
 Begin
   Case St Of
-    401 : HttpErr := 'authentification requise ou refus'#233'e (401)';
-    403 : HttpErr := 'acc'#232's refus'#233' (403)';
-    404 : HttpErr := 'd'#233'p'#244't introuvable (404)';
+    401 : HttpErr := 'authentification requise ou refus'#130'e (401)';
+    403 : HttpErr := 'acc'#138's refus'#130' (403)';
+    404 : HttpErr := 'd'#130'p'#147't introuvable (404)';
     Else HttpErr := 'erreur HTTP ' + IStr(St);
   End;
 End;
@@ -6856,7 +6864,7 @@ Begin
     Else If (Nm = 'HEAD') And (RemHead = '') Then
       RefsAdd(RemRefs, Nm, H);
   End;
-  GitErr := 'annonce des r'#233'f'#233'rences tronqu'#233'e';
+  GitErr := 'annonce des r'#130'f'#130'rences tronqu'#130'e';
 End;
 
 Procedure RemClose;
@@ -6882,7 +6890,7 @@ Begin
     R := TcpRecv(RemSock, B);
     If R <= 0 Then
     Begin
-      If B.N = 0 Then GitErr := 'le serveur a ferm'#233' la connexion'
+      If B.N = 0 Then GitErr := 'le serveur a ferm'#130' la connexion'
       Else Done := True;
       If Not Done Then Exit;
       Break;
@@ -6905,18 +6913,18 @@ Begin
   BufInit(B); BufInit(E);
   If UrlScheme = 'git' Then
   Begin
-    GitProgress('Connexion '#224' ' + UrlHost, 0, 0);
+    GitProgress('Connexion '#133' ' + UrlHost, 0, 0);
     RemSock := TcpOpen(UrlHost, UrlPort);
     If RemSock <= 0 Then
     Begin
       RemSock := 0;
-      GitErr := 'connexion impossible '#224' ' + UrlHost; BufFree(B); Exit;
+      GitErr := 'connexion impossible '#133' ' + UrlHost; BufFree(B); Exit;
     End;
     E.N := 0;
     PktStr0(E, Service + ' ' + UrlPath, 'host=' + UrlHost, True);
     If Not TcpSend(RemSock, E, 0, E.N) Or Not SockAdvert(B) Then
     Begin
-      If GitErr = '' Then GitErr := ''#233'chec de l''envoi';
+      If GitErr = '' Then GitErr := ''#130'chec de l''envoi';
       RemClose; BufFree(B); BufFree(E); Exit;
     End;
     RemDiscover := ParseAdvert(B, 0);
@@ -6925,11 +6933,11 @@ Begin
   Begin
     U := RemUrl;
     If (U <> '') And (U[Length(U)] = '/') Then Delete(U, Length(U), 1);
-    GitProgress('Connexion '#224' ' + UrlHost, 0, 0);
+    GitProgress('Connexion '#133' ' + UrlHost, 0, 0);
     If Not HttpReq('GET', U + '/info/refs?service=' + Service,
       AuthHdr, E, B, St) Then
     Begin
-      If GitErr = '' Then GitErr := 'connexion impossible '#224' ' + UrlHost;
+      If GitErr = '' Then GitErr := 'connexion impossible '#133' ' + UrlHost;
       BufFree(B); BufFree(E); Exit;
     End;
     If St <> 200 Then
@@ -6967,7 +6975,7 @@ Begin
   RecvTot := RecvTot + B.N;
   If RecvTot - RecvLast >= 65536 Then
   Begin
-    GitProgress('R'#233'ception des objets', RecvTot, 0);
+    GitProgress('R'#130'ception des objets', RecvTot, 0);
     RecvLast := RecvTot;
   End;
   If Not RecvStarted Then
@@ -6995,7 +7003,7 @@ Begin
   End;
   If B.N > 0 Then
     If Not FWrite(RecvH, B.P, B.N) Then
-      RecvErr := ''#233'criture du pack impossible (disque plein ?)';
+      RecvErr := ''#130'criture du pack impossible (disque plein ?)';
   B.N := 0;
 End;
 
@@ -7009,7 +7017,7 @@ Begin
   Begin
     If Not TcpSend(RemSock, Req, 0, Req.N) Then
     Begin
-      GitErr := ''#233'chec de l''envoi'; RemClose; Exit;
+      GitErr := ''#130'chec de l''envoi'; RemClose; Exit;
     End;
     Last := 0;
     Repeat
@@ -7017,13 +7025,13 @@ Begin
       If RecvOn Then RecvFeed(Resp)
       Else If Resp.N - Last >= 65536 Then
       Begin
-        GitProgress('R'#233'ception', Resp.N, 0);
+        GitProgress('R'#130'ception', Resp.N, 0);
         Last := Resp.N;
       End;
     Until (R <= 0) Or GitOom;
     RemClose;
     RemRpc := R = 0;
-    If R < 0 Then GitErr := 'erreur de r'#233'ception';
+    If R < 0 Then GitErr := 'erreur de r'#130'ception';
   End
   Else
   Begin
@@ -7108,13 +7116,13 @@ Begin
       AddHaves(Req, LocRefs.Sha[I], Seen, Cnt, 256);
     SetFree(Seen);
     PktStr(Req, 'done' + #10);
-    GitProgress('N'#233'gociation', 0, 0);
+    GitProgress('N'#130'gociation', 0, 0);
     { le pack est recu dans un fichier, puis indexe depuis le disque }
     Nm := TmpPath('recv.pack');
     RecvH := FCreate(Nm);
     If RecvH < 0 Then
     Begin
-      GitErr := 'cr'#233'ation de ' + Nm + ' impossible';
+      GitErr := 'cr'#130'ation de ' + Nm + ' impossible';
       BufFree(Req); BufFree(Resp); Exit;
     End;
     RecvOn := True; RecvStarted := False; RecvErr := '';
@@ -7128,7 +7136,7 @@ Begin
     End;
     If Ok And Not RecvStarted Then
     Begin
-      GitErr := 'pas de pack dans la r'#233'ponse du serveur'; Ok := False;
+      GitErr := 'pas de pack dans la r'#130'ponse du serveur'; Ok := False;
     End;
     If Ok And GitOom Then Ok := False;
     If Ok Then Ok := IndexPackFile(Nm);
@@ -7274,7 +7282,7 @@ Begin
   Begin
     If Not HasObject(Old) Or Not SetHas(Known, Old) Then
     Begin
-      GitErr := 'le d'#233'p'#244't distant contient des commits absents : ' +
+      GitErr := 'le d'#130'p'#147't distant contient des commits absents : ' +
         'tirez (pull) d''abord';
       SetFree(Known); RemClose; Exit;
     End;
@@ -7284,7 +7292,7 @@ Begin
     SetFree(Excl);
     If Not Ok Then
     Begin
-      GitErr := 'envoi refus'#233' : ce n''est pas une avance rapide, ' +
+      GitErr := 'envoi refus'#130' : ce n''est pas une avance rapide, ' +
         'tirez (pull) d''abord';
       SetFree(Known); RemClose; Exit;
     End;
@@ -7330,7 +7338,7 @@ Begin
     Else PackAdd(Pk, T, D);
     If GitOom Then
     Begin
-      GitErr := 'm'#233'moire insuffisante pour envoyer les objets';
+      GitErr := 'm'#130'moire insuffisante pour envoyer les objets';
       Ok := False;
     End;
     If Not Ok Then Break;
@@ -7394,7 +7402,7 @@ Begin
   MkDirs(Dir);
   If SetRepo(Dir) Then
   Begin
-    GitErr := 'ce dossier contient d'#233'j'#224' un d'#233'p'#244't Git'; Exit;
+    GitErr := 'ce dossier contient d'#130'j'#133' un d'#130'p'#147't Git'; Exit;
   End;
   MkDirs(GitPath('objects/pack'));
   MkDirs(GitPath('objects/info'));
@@ -7406,7 +7414,7 @@ Begin
     #9'bare = false' + #10 + #9'logallrefupdates = true' + #10 +
     #9'symlinks = false' + #10 + #9'ignorecase = true' + #10) Then
   Begin
-    GitErr := ''#233'criture impossible dans ' + Dir; Exit;
+    GitErr := ''#130'criture impossible dans ' + Dir; Exit;
   End;
   If FileSaveStr(GitPath('description'), 'Unnamed repository' + #10) Then;
   SetHead('refs/heads/' + Branch);
@@ -7544,7 +7552,7 @@ Begin
   S := socket(2, 1, 6);
   If S = -1 Then
   Begin
-    GitErr := 'impossible de cr'#233'er un socket'; Exit;
+    GitErr := 'impossible de cr'#130'er un socket'; Exit;
   End;
   For I := 0 To 15 Do A[I] := 0;
   A[0] := 16; A[1] := 2; A[2] := (Port Shr 8) And 255; A[3] := Port And 255;
@@ -7555,7 +7563,7 @@ Begin
   BigLock;
   If R <> 0 Then
   Begin
-    GitErr := 'connexion refus'#233'e : ' + Host + ':' + IStr(Port);
+    GitErr := 'connexion refus'#130'e : ' + Host + ':' + IStr(Port);
     Dummy0 := soclose(S); Exit;
   End;
   TcpOpen := S;
@@ -7581,12 +7589,12 @@ Var R : LongInt;
 Begin
   If NetAbort Then
   Begin
-    GitErr := 'op'#233'ration annul'#233'e'; TcpRecv := -1; Exit;
+    GitErr := 'op'#130'ration annul'#130'e'; TcpRecv := -1; Exit;
   End;
   BufNeed(B, B.N + 65536);
   If B.N + 65536 > B.Cap Then
   Begin
-    GitErr := 'm'#233'moire insuffisante'; TcpRecv := -1; Exit;
+    GitErr := 'm'#130'moire insuffisante'; TcpRecv := -1; Exit;
   End;
   BigUnlock;
   R := recv(H, LongInt(@B.P^[B.N]), 65536, 0);
@@ -7704,12 +7712,12 @@ Begin
   Repeat
     If NetAbort Then
     Begin
-      GitErr := 'op'#233'ration annul'#233'e'; Exit;
+      GitErr := 'op'#130'ration annul'#130'e'; Exit;
     End;
     N := HRecvRaw;
     If N <= 0 Then
     Begin
-      GitErr := 'le serveur ' + UrlHost + ' a ferm'#233' la connexion';
+      GitErr := 'le serveur ' + UrlHost + ' a ferm'#130' la connexion';
       Exit;
     End;
     Start := Hd.N;
@@ -7730,7 +7738,7 @@ Begin
       Inc(I);
     End;
   Until Hd.N > 65536;
-  GitErr := 'en-t'#234'te HTTP trop long';
+  GitErr := 'en-t'#136'te HTTP trop long';
 End;
 
 { valeur de l'en-tete Name (minuscules) dans Hd ; '' s'il est absent }
@@ -7854,7 +7862,7 @@ Begin
       HSock := 0;
       If UseProxy Then GitErr := 'proxy ' + PHost + ':' + IStr(PPort) +
         ' injoignable'
-      Else GitErr := 'connexion impossible '#224' ' + UrlHost + ':' +
+      Else GitErr := 'connexion impossible '#133' ' + UrlHost + ':' +
         IStr(UrlPort);
       BufFree(Hd); Exit;
     End;
@@ -7887,7 +7895,7 @@ Begin
     End;
     If UrlScheme = 'https' Then
     Begin
-      GitProgress('Connexion s'#233'curis'#233'e '#224' ' + UrlHost, 0, 0);
+      GitProgress('Connexion s'#130'curis'#130'e '#133' ' + UrlHost, 0, 0);
       PutZA(LongInt(@Hb), UrlHost);
       BigUnlock;
       K := TlsOpen(HSock, LongInt(@Hb));
@@ -7902,7 +7910,7 @@ Begin
         Begin
           S := S + Chr(Eb[K]); Inc(K);
         End;
-        GitErr := 'connexion s'#233'curis'#233'e impossible '#224' ' + UrlHost +
+        GitErr := 'connexion s'#130'curis'#130'e impossible '#133' ' + UrlHost +
           ' (TLS : ' + S + ')';
         HClose; BufFree(Hd); Exit;
       End;
@@ -7951,7 +7959,7 @@ Begin
     If Len <> 0 Then Status := 0;
     If Status = 0 Then
     Begin
-      GitErr := 'r'#233'ponse HTTP non valable de ' + UrlHost;
+      GitErr := 'r'#130'ponse HTTP non valable de ' + UrlHost;
       HClose; BufFree(Hd); Exit;
     End;
     { redirection }
@@ -8003,11 +8011,11 @@ Begin
   Begin
     If NetAbort Then
     Begin
-      GitErr := 'op'#233'ration annul'#233'e'; Status := 0; Break;
+      GitErr := 'op'#130'ration annul'#130'e'; Status := 0; Break;
     End;
     If GitOom Then
     Begin
-      GitErr := 'm'#233'moire insuffisante'; Status := 0; Break;
+      GitErr := 'm'#130'moire insuffisante'; Status := 0; Break;
     End;
     N := HRecvRaw;
     If N <= 0 Then
@@ -8015,7 +8023,7 @@ Begin
       { fin de connexion : normale sans longueur annoncee }
       If (Len >= 0) Or Chunk Then
       Begin
-        GitErr := 'r'#233'ponse de ' + UrlHost + ' tronqu'#233'e';
+        GitErr := 'r'#130'ponse de ' + UrlHost + ' tronqu'#130'e';
         Status := 0;
       End;
       Break;
@@ -8030,7 +8038,7 @@ Begin
     End;
     If Not RecvOn And (Resp.N - Last >= 65536) Then
     Begin
-      GitProgress('R'#233'ception', Resp.N, 0);
+      GitProgress('R'#130'ception', Resp.N, 0);
       Last := Resp.N;
     End;
   End;
@@ -8831,7 +8839,7 @@ Begin
   If (What = ProgLast) And (T - ProgTick0 < 200) And ((Total = 0) Or (Done < Total)) Then Exit;
   ProgTick0 := T;
   ProgLast := What;
-  S := AnsiToOem(What);
+  S := What;                          { chaines deja en page 850 }
   If Total > 0 Then S := S + ': ' + IStr((Done * 100) Div Total) + '% (' + IStr(Done) + '/' + IStr(Total) + ')'
   Else If Done > 0 Then S := S + ': ' + IStr(Done Div 1024) + ' Kio';
   ErrS(#13 + PadR(S, 70) + #13);

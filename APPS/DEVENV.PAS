@@ -11540,21 +11540,9 @@ Begin
   DlStatusText := S;
 End;
 
-{ messages de Zero Git en ISO 8859-1 (e aigu = 233...) -> page 850 }
-Function Lat1To850(S : String) : String;
-Const
-  L1 : String[14] = #224#226#231#232#233#234#235#238#239#244#249#251#201#200;
-  P8 : String[14] = #133#131#135#138#130#136#137#140#139#147#151#150#144#212;
-Var K, P : LongInt;
-Begin
-  For K := 1 To Length(S) Do
-    If Ord(S[K]) >= 128 Then
-    Begin
-      P := Pos(S[K], L1);
-      If P > 0 Then S[K] := P8[P] Else S[K] := '?';
-    End;
-  Lat1To850 := S;
-End;
+{ (2026, demande 375 : Lat1To850, qui convertissait de l'ISO 8859-1 vers
+  la page 850 les lignes de GIT.EXE sans UTF-8, est retiree : les messages
+  de Zero Git sont maintenant en page 850 et restent tels quels) }
 
 Function ProgText : String;
 Var M, P : LongInt; S : String;
@@ -15017,7 +15005,7 @@ Begin
     While RLine(S) Do
     Begin
       S := StripAnsi(S);
-      If HasUtf8(S) Then S := U8To850(S) Else S := Lat1To850(S);
+      If HasUtf8(S) Then S := U8To850(S);
       OutAdd(OS_GIT, S);
     End;
     RClose;
@@ -16592,7 +16580,7 @@ Begin
     While RLine(S) Do
     Begin
       S := StripAnsi(S);
-      If HasUtf8(S) Then S := U8To850(S) Else S := Lat1To850(S);
+      If HasUtf8(S) Then S := U8To850(S);
       L := LoStr(S);
       If (Pos('fatal:', L) > 0) Or (Pos('error:', L) > 0) Then Fat := Trim(S);
       If (Pos('criture impossible', L) > 0) Or (Pos('unable to write', L) > 0) Or (Pos('could not write', L) > 0) Or
