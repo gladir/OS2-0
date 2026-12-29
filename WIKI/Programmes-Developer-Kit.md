@@ -38,6 +38,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
   - [Nouveau (demande 366) : registres d'OS2PC et NPM /BENCH](#nouveau-demande-366--registres-dos2pc-et-npm-bench)
 - [ADAC, compilateur Ada (ADAC.PAS)](#adac-compilateur-ada-adacpas)
 - [Ada Developer (APPS/ADADEV.PAS)](#ada-developer-appsadadevpas)
+  - [Nouveau (demande 385) : explorateur de dossier et Fichier, Télécharger un projet](#nouveau-demande-385--explorateur-de-dossier-et-fichier-télécharger-un-projet)
 - [MODULA2C, compilateur Modula-2 (MODULA2C.PAS)](#modula2c-compilateur-modula-2-modula2cpas)
 - [Modula-2 Developer (APPS/M2DEV.PAS)](#modula-2-developer-appsm2devpas)
 - [Assembleurs de DEV-COOLS (11 processeurs)](#assembleurs-de-dev-cools-11-processeurs)
@@ -1960,6 +1961,7 @@ Le dossier <b>Developer Kit</b> contient <b>Ada Developer</b> (ADADEV.EXE, icôn
 <li>Le menu Aide résume le langage, les paquetages standard, les attributs et les pragmas, et les options d'ADAC.</li>
 <li>Lancé sans fichier, Ada Developer se place dans <code>C:\ADA</code>, où se trouvent les exemples.</li>
 <li>Si ADAC.EXE manque, la fenêtre Messages l'explique.</li>
+<li><b>Explorateur de dossier et Télécharger un projet</b> (demande 385) : Fichier → Ouvrir un dossier..., Fermer le dossier, Dossiers récents, et Fichier → Télécharger un projet... (projet prédéfini corail-RoyalBlue, dans <code>C:\SOURCE\corail-RoyalBlue</code>, par GIT.EXE) ; voir <a href="#nouveau-demande-385--explorateur-de-dossier-et-fichier-télécharger-un-projet">plus bas</a>.</li>
 </ul>
 
 
@@ -1979,6 +1981,91 @@ Le dossier <b>Developer Kit</b> contient <b>Ada Developer</b> (ADADEV.EXE, icôn
 <img width="640" height="480" alt="Ada Developer : ADAC.EXE introuvable" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_SANSADAC.png" />
 
 La fenêtre Messages montre le bilan d'ADAC puis celui de l'EDI (lignes, avertissements, durée, taille de l'exécutable). Limites : le corps créé par F12 ne traite que les sous-programmes du premier niveau du paquetage (pas les tâches ni les objets protégés) ; le retrait automatique est heuristique (une ligne à la fois).
+
+### Nouveau (demande 385) : explorateur de dossier et Fichier, Télécharger un projet
+
+<b>Nouveau (demande 385).</b> Ada Developer n'avait pas d'explorateur de dossier ; il reçoit le même qu'[Oberon Developer](#nouveau-demande-383--explorateur-de-dossier-et-fichier-télécharger-un-projet) (repris de Rust Developer et de C++ Developer), puis l'élément <b>Télécharger un projet...</b>. Le menu <b>Fichier</b> devient : Nouveau, Nouveau à partir d'un modèle, Ouvrir..., <b>Ouvrir un dossier...</b> (mnémonique D), <b>Fermer le dossier</b> (mnémonique L), une barre, <b>Télécharger un projet...</b> (mnémonique P), une barre, Enregistrer, Enregistrer sous..., Enregistrer tout, Fermer, Fichiers récents, <b>Dossiers récents</b> (mnémonique C : les 4 derniers dossiers, gardés dans <code>ADADEV.INI</code> sous <code>DossierRecent1=</code>...) et Quitter.
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, menu Fichier avec Ouvrir un dossier, Fermer le dossier grisé, Télécharger un projet... et Dossiers récents" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_TELECHARGER_MENU.png" />
+
+<i>Sans dossier ouvert, Fermer le dossier est grisé ; Télécharger un projet... est surligné.</i>
+
+<ul>
+	<li><b>Ouvrir un dossier...</b> ouvre la boîte <b>Ouvrir un dossier</b>, qui ne montre que les dossiers : un double-clic (ou Entrée) entre dans un dossier, un clic met son chemin dans le champ, <b>Choisir</b> l'ouvre.</li>
+	<li>Le dossier s'affiche dans la fenêtre <b>Explorateur</b>, rangée à gauche sur toute la hauteur ; les sources, la fenêtre Messages et les fenêtres d'aide se placent à sa droite, et Cascade et Mosaïque la laissent à sa place. L'arbre montre les dossiers, puis les fichiers, sans <code>.git</code>.</li>
+	<li>Icônes : dossier fermé ou ouvert, page, et une page marquée « AD » en bleu pour les sources Ada (<code>.adb</code>, <code>.ads</code>, <code>.ada</code>) et les projets <code>.ADP</code>.</li>
+	<li><b>Double-clic</b> ou <b>Entrée</b> ouvre le fichier dans l'éditeur (un .ADP ouvre le projet), ou déplie et replie le dossier ; le document vide du démarrage laisse sa place au fichier. Au clavier : flèches, Début, Fin, Page précédente et Page suivante ; flèche droite : déplier ; flèche gauche : replier, ou remonter au dossier parent. Menu contextuel (bouton droit ou Maj+F10) : Ouvrir, Actualiser, Ouvrir un dossier..., Fermer le dossier.</li>
+	<li>Le dossier devient le répertoire courant : Ouvrir..., la compilation et l'exécution y travaillent. Sans projet ouvert, son nom est dans la barre de titre (<code>Ada Developer - GWBASIC.ADB [corail-RoyalBlue]</code>).</li>
+	<li><b>Fermer le dossier</b> est grisé tant qu'aucun dossier n'est ouvert, et devient actif dès qu'un dossier l'est (le menu est remis à jour à l'ouverture et à la fermeture du dossier). Lui, ou la case de fermeture de l'Explorateur, referme l'arbre ; les fenêtres reprennent la largeur libérée.</li>
+	<li><code>ADADEV dossier</code> ouvre ce dossier dans l'explorateur et, s'il en a un, son premier projet <code>.ADP</code>.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, explorateur de corail-RoyalBlue et son menu contextuel" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_EXPLORATEUR.png" />
+
+<i>L'Explorateur ouvert sur <code>C:\SOURCE\corail-RoyalBlue</code> (icône AD pour gwbasic.adb) et son menu contextuel ; le chemin de l'élément choisi est dans la barre d'état.</i>
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, boîte Ouvrir un dossier dans C:\SOURCE" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_OUVRDOS.png" />
+
+<i>La boîte Ouvrir un dossier part du dossier parent de celui qui est ouvert (<code>C:\SOURCE</code>).</i>
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, Fichier, Dossiers récents" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_DOSSIERS_RECENTS.png" />
+
+<i>Après Fermer le dossier : l'élément est de nouveau grisé, et le dossier est dans Dossiers récents (en majuscules, comme le rend le chemin complet d'OS2PC) ; le choisir rouvre l'Explorateur.</i>
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, dossier fermé : les fenêtres reprennent la largeur de l'explorateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_FERMDOS.png" />
+
+<i>Fichier → Fermer le dossier : l'Explorateur disparaît, le source et la fenêtre Messages reprennent toute la largeur (« Dossier fermé. »).</i>
+
+<b>Télécharger un projet...</b> ouvre la boîte <b>Télécharger des projets</b>, la même que dans Oberon Developer, Rust Developer et C++ Developer, avec les boutons <b>Télécharger</b>, <b>Ajouter...</b>, <b>Modifier...</b>, <b>Supprimer</b>, <b>Fermer</b> et <b>Aide</b>.
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, boîte Télécharger des projets avec le projet prédéfini corail-RoyalBlue" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_TELECHARGER.png" />
+
+<ul>
+	<li><b>Projet prédéfini</b> : <b>corail-RoyalBlue</b>, dépôt <code>https://github.com/gladir/corail-RoyalBlue</code>, téléchargé dans <b><code>C:\SOURCE\corail-RoyalBlue</code></b> (le nom garde sa casse : sur un disque HPFS, le dossier s'appelle bien <code>corail-RoyalBlue</code>). corail-RoyalBlue est la suite d'utilitaires en Ada de l'auteur (comme <a href="https://github.com/gladir/corail">Corail</a>, mais pour ce langage) : chaque commande tient dans un seul fichier, sans autre dépendance que le compilateur. Il contient aujourd'hui <code>gwbasic.adb</code>, un interprète GW-BASIC en mode texte écrit pour GNAT (Ada 2012, environ 232 Ko, 7 846 lignes), avec <code>LICENSE</code> et <code>README.md</code>.</li>
+	<li>Sous la liste, la boîte montre l'adresse, le dossier et l'état du projet choisi : « pas encore téléchargé », « déjà téléchargé (dépôt git) : Télécharger le met à jour », ou « le dossier existe et n'est pas un dépôt git ».</li>
+	<li><b>Télécharger</b> (ou double-clic, ou Entrée) lance <code>GIT.EXE --stderr-to-stdout -c color.ui=false clone adresse dossier</code> en arrière-plan, dans <code>C:\SOURCE</code> (créé au besoin). Ada Developer cherche GIT.EXE (Zero Git) à côté d'ADADEV.EXE, puis dans <code>C:\</code>, puis dans le PATH.
+	<ul>
+		<li>Le bureau reste disponible : une minuterie vérifie toutes les 250 ms si git a fini, et la barre d'état compte les secondes. Pendant ce temps, F9 attend la fin de git, et Quitter demande confirmation.</li>
+		<li>La sortie de git, messages d'erreur compris, est écrite dans <code>ADAGIT.TXT</code> et recopiée à la fin dans la fenêtre <b>Messages</b> telle quelle (Zero Git écrit ses messages en page 850) ; les lignes <code>fatal:</code> et <code>error:</code> y sont en rouge.</li>
+		<li>Réussite (code 0 et un dépôt <code>.git</code> dans le dossier) : une ligne verte avec la durée, puis le dossier s'ouvre dans l'<b>Explorateur</b> et s'ajoute aux Dossiers récents.</li>
+		<li>Échec : une boîte cite le message de git et rappelle de vérifier l'adresse, le réseau et le mandataire (<code>SET HTTPS_PROXY=http://hôte:port</code> dans CONFIG.SYS).</li>
+	</ul></li>
+	<li><b>Dossier déjà téléchargé</b> : une question propose Oui (mise à jour par <code>GIT.EXE -C dossier pull</code>), Non (ouvrir le dossier sans le mettre à jour) ou Annuler. Si le dossier existe, n'est pas vide et n'est pas un dépôt, Ada Developer refuse et demande un autre dossier.</li>
+	<li><b>Ajouter...</b> et <b>Modifier...</b> ouvrent une petite boîte : nom du projet, adresse du dépôt Git, dossier de destination. Tant qu'on ne les a pas tapés, le nom suit l'adresse (dernier élément, sans <code>.git</code>) et le dossier suit le nom (<code>C:\SOURCE\nom</code>). Une adresse vide ou avec un espace, un nom vide, en double ou avec <code>\ / : * ? " &lt; &gt; |</code>, et un dossier qui n'est pas un chemin complet sont refusés.</li>
+	<li><b>Supprimer</b> retire le projet de la liste, après une question, sans effacer de fichier. <b>Aide</b> (ou F1) montre la rubrique « Télécharger un projet » de l'aide de l'EDI ; l'aide générale (Aide d'Ada Developer) a aussi deux nouvelles rubriques, « Explorateur » et « Télécharger un projet ».</li>
+	<li>La liste est gardée dans <b><code>ADADEV.INI</code></b> : <code>GitProjets=n</code>, <code>Git<i>N</i>Nom=</code>, <code>Git<i>N</i>Adresse=</code>, <code>Git<i>N</i>Dossier=</code>. Sans la clef <code>GitProjets</code>, la liste contient corail-RoyalBlue ; une liste vidée le reste.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, Aide de la boîte Télécharger des projets" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_TELECHARGER_AIDE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, boîte Ajouter un projet : le nom et le dossier suivent l'adresse tapée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_TELECHARGER_AJOUT.png" />
+
+<i>Ajouter... : l'adresse tapée donne le nom (corail) et le dossier (<code>C:\SOURCE\corail</code>).</i>
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer après le téléchargement de corail-RoyalBlue depuis github.com : dossier ouvert dans l'Explorateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_TELECHARGER_FIN.png" />
+
+<i>Après Télécharger, sur un disque dur HPFS : « Cloning into 'C:\SOURCE\corail-RoyalBlue'... », puis « Projet corail-RoyalBlue téléchargé dans C:\SOURCE\corail-RoyalBlue » en vert. Le dossier est ouvert dans l'Explorateur (gwbasic.adb, LICENSE, README.md, avec leur casse) et son nom est dans la barre de titre.</i>
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, deuxième Télécharger : question git pull" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_TELECHARGER_PULL.png" />
+
+<i>Deuxième Télécharger : la question. Oui lance <code>git -C C:\SOURCE\corail-RoyalBlue pull</code> (« Already up to date. ») et rouvre le dossier.</i>
+
+<b>gwbasic.adb et ADAC.</b> <code>gwbasic.adb</code> s'ouvre depuis l'Explorateur (7 846 lignes, coloration Ada 2012), mais <b>ADAC ne le compile pas encore</b> : ce programme est écrit pour GNAT et utilise une bonne partie de la bibliothèque standard d'Ada 2012 qu'ADAC n'a pas. <code>ADAC /SYNTAX</code> donne 130 erreurs en 3,8 s, F9 (compilation complète) 399 ; les principales causes :
+<ul>
+	<li>unités absentes de la bibliothèque d'ADAC : <code>Ada.Containers.Indefinite_Ordered_Maps</code>, <code>Ada.Directories</code>, <code>Interfaces.C.Strings</code> (et tout ce qui en dépend : les tables de variables et de tableaux de l'interprète, la lecture des répertoires, l'environnement) ;</li>
+	<li>le paquetage <code>ASCII</code> (<code>ASCII.NUL</code>, <code>ASCII.HT</code>...) n'est pas déclaré ;</li>
+	<li><code>Ada.Containers.Vectors</code> : pas de <code>Reference</code>, et les corps des instances (<code>Line_Vectors</code>, <code>Field_Vectors</code>...) manquent à l'édition des liens (« corps absent pour GWBASIC.FIELD_VECTORS.APPEND... ») ;</li>
+	<li>des résolutions de surcharge (<code>Append</code>, <code>"="</code>, <code>Put_Out</code>), des <code>'Range</code>, un renommage de fonction et quelques opérateurs (<code>not</code>, <code>or</code>, <code>/</code>) que l'analyse sémantique d'ADAC refuse.</li>
+</ul>
+Ces limites sont celles du compilateur ADAC (non corrigées dans cette demande) ; l'explorateur et le téléchargement, eux, fonctionnent.
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, gwbasic.adb ouvert depuis l'explorateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_GWBASIC.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, gwbasic.adb compilé par ADAC : lignes 15 et 17 marquées en erreur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_GWBASIC_COMPIL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Ada Developer, erreurs d'ADAC sur gwbasic.adb dans la fenêtre Messages agrandie" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ADADEV_GWBASIC_ERREURS.png" />
+
+Essais (demande 385) : <code>ADADEV /TEST</code> fait 67 essais, tous réussis, dont 20 nouveaux (arbre d'un dossier d'essai : dossiers d'abord, sans <code>.git</code>, icônes, déplier, replier, fermer ; liste des projets écrite puis relue dans le fichier de réglages, suppression, liste vidée, projet prédéfini sans réglages, dossiers récents ; nom déduit de l'adresse, dossier par défaut, noms permis, dossier de destination avec sa casse, lignes de commande de <code>git clone</code> et <code>git pull</code>, rubrique d'aide). Dans QEMU, sur un disque dur HPFS fait par MIGTOOLS, avec le réseau de QEMU : menu Fichier, boîte Télécharger des projets et son aide, Ajouter..., vrai téléchargement de corail-RoyalBlue depuis github.com, ouverture du dossier dans l'Explorateur, gwbasic.adb ouvert par double-clic et compilé (échec d'ADAC, ci-dessus), Fermer le dossier, Dossiers récents, Ouvrir un dossier..., menu contextuel de l'Explorateur et <code>git pull</code>.
 
 ## MODULA2C, compilateur Modula-2 (MODULA2C.PAS)
 
