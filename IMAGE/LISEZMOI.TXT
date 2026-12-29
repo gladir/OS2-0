@@ -12081,3 +12081,18 @@ helpers, Url.Action) et les redirections sont justes sous un prefixe
 (/crm/...). Request.Headers ignore maintenant la casse des noms et
 rend une valeur vide pour un en-tete absent. Phase 4 : HTTPS dans
 Kestrel, persistance (app.db) et authentification reelle.
+
+Programmes PM de plus de 4 Mo (corrige)
+---------------------------------------
+
+Un programme dont l'image depasse la fenetre de 4 Mo d'un processus
+(00400000h-007FFFFFh) est charge a son adresse physique, au-dela de
+01000000h. PMWIN n'y reconnaissait pas les procedures de fenetre d'un
+programme compile par OS2PC et les appelait comme celles d'une DLL :
+la console du Serveur Web (WEBSRV, plus de 6 Mo une fois charge)
+s'ouvrait sans se dessiner. Le noyau dit maintenant a qui appartient
+une telle adresse (KrnTaskCtl 134) ; PMWIN, PMMERGE, PMSHAPI et PMSPL
+appellent alors la procedure avec la convention Pascal. Les DLL et les
+programmes LX gardent la convention _System. La console du Serveur Web
+se dessine ; le Convertisseur de format video, la Visionneuse video et
+AutraCAD n'ont plus besoin de leur propre contournement.

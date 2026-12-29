@@ -1615,6 +1615,8 @@ Mandataire=/,http://127.0.0.1:5002
 
 <b>Défaut connu (antérieur à la phase 3).</b> Depuis la demande 334, WEBSRV.EXE dépasse 4 Mo une fois chargé (6 108 Ko aujourd'hui) : le noyau le place alors à son adresse physique, hors de la fenêtre 00400000h-007FFFFFh, et PMWIN appelle ses procédures de fenêtre avec la convention des DLL au lieu de celle d'OS2PC. La <b>console</b> s'ouvre mais ne se dessine plus (le service, <code>/STATUS</code>, <code>/AUDIT</code> et la ligne de commande ne sont pas touchés). Les captures de la console ci-dessus ont été faites avec le même source compilé après avoir réduit, pour l'essai seulement, quelques tables de la machine des pages (image de 3 960 Ko, programme d'essai non livré) ; la correction est à faire dans PMWIN.
 
+<b>Corrigé.</b> PMWIN reconnaît maintenant les procédures de fenêtre d'un programme d'OS2PC chargé hors de la fenêtre de 4 Mo (<code>KrnTaskCtl</code> 134) : la console de WEBSRV.EXE se dessine (voir [Serveur Web](Serveurs#outils-réseau--serveur-web-appswebsrvpas) et [Amorce et noyau](Amorce-et-noyau#programmes-pm-de-plus-de-4-mo--krntaskctl-134-corrigé)).
+
 ## Éditeur de liens LINK (LINK.PAS)
 
 

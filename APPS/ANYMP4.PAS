@@ -94,8 +94,11 @@
      Pascal que si son adresse est dans la fenetre 00400000h-007FFFFFh des
      programmes ; ailleurs il emploie la convention _System (arguments de
      droite a gauche, l'appelant depile). L'EXE de plus de 4 Mo est charge
-     plus haut : la classe est donc enregistree avec MainProcSys (CDecl,
-     compatible _System) quand MainProc est hors de cette fenetre.
+     plus haut : la classe etait donc enregistree avec MainProcSys (CDecl,
+     compatible _System) quand MainProc etait hors de cette fenetre.
+     Corrige : PMWIN reconnait desormais une procedure situee dans l'image
+     du programme courant charge au-dessus de 4 Mo (KrnTaskCtl 134) et
+     l'appelle en convention Pascal ; MainProc est inscrite directement.
    - Fil de l'application (DosCreateThread, pile de 8 Mo car certains
      moteurs ont de gros cadres de pile) : toute la logique d'origine
      (InitApp, boucle principale, dialogues modaux, conversions). Il dessine
@@ -134039,8 +134042,10 @@ BEGIN
  For PmK:=0 To MaxChk Do Begin ChkWant[PmK]:=0; ChkHave[PmK]:=0; End;
  PmHab:=WinInitialize(0);
  PmHmq:=WinCreateMsgQueue(PmHab,0);
+ { PMWIN reconnait maintenant la procedure Pascal d'un programme de plus
+   de 4 Mo charge a son adresse physique (KrnTaskCtl 134) : MainProc
+   directement, partout (MainProcSys n'est plus inscrite) }
  PmK:=LongInt(@MainProc);
- If (PmK<$00400000) Or (PmK>=$00800000) Then PmK:=LongInt(@MainProcSys);
  PmDummy:=WinRegisterClass(PmHab,PmZ('Anymp4Main'),PmK,0,0);
  PmFl:=FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON Or FCF_DLGBORDER Or FCF_TASKLIST;
  MainCl:=0;

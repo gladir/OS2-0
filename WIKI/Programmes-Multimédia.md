@@ -185,6 +185,10 @@ Boîte de choix des fichiers à l'OS/2, et la boîte À propos :
 
 <b>Décodeur AAC (corrigé, OS2PC)</b> : le décodeur AAC remettait chaque canal à zéro avec <code>FillChar(Ch[C]^, SizeOf(TChannel), 0)</code>, mais OS2PC prenait pour <code>TChannel</code> le type du même nom déclaré dans le décodeur AC3, plus loin dans le source (20 153 octets au lieu de 20 184) : les 31 derniers octets du canal (filtres TNS) n'étaient pas remis à zéro. Le défaut était dans le compilateur (portée des types locaux, voir [Construction](Construction#os2pc--types-et-constantes-locales-dune-procédure-portée)) ; il est corrigé et le programme a été recompilé.
 
+<b>Corrigé (programmes PM de plus de 4 Mo)</b> : ANYMP4 enregistrait une seconde procédure de fenêtre, déclarée <code>CDecl</code> (<code>MainProcSys</code>), quand il était chargé hors de la fenêtre 00400000h-007FFFFFh, parce que PMWIN appelait alors ses procédures avec la convention des DLL. PMWIN reconnaît maintenant les procédures d'un programme d'OS2PC où qu'il soit chargé (<code>KrnTaskCtl</code> 134, voir [Amorce et noyau](Amorce-et-noyau#programmes-pm-de-plus-de-4-mo--krntaskctl-134-corrigé)) : ANYMP4 enregistre directement <code>MainProc</code> (et ses autres procédures), comme tout programme PM. Essai dans QEMU : la fenêtre, le carnet et ses onglets (Convertisseur, Ripper) se dessinent et répondent à la souris.
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, onglet Ripper, après la correction des programmes de plus de 4 Mo" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ANYMP4_4MO.png" />
+
 ## Visionneuse vidéo (APPS/VIDPLAY.PAS)
 
 
@@ -332,6 +336,10 @@ Le défaut était donc à l'<b>affichage</b>. Sur un écran VESA en couleurs vra
 Coût, dans les mêmes mesures : la conversion en 24 bits prend de 25 à 55 % de temps de plus (352 × 288 : de 10,8 à 13,1 – 15,9 ms par image ; mire 320 × 240 : de 15,2 à 23,8 ms), le décodage et l'affichage n'ont pas changé. Sous QEMU sans accélération, c'est peu à côté du décodage (29 à 78 ms par image pour ces fichiers).
 
 Limites : le décalage d'une unité change la valeur de ces pels (de 1 sur 255 dans le bleu), pas leur aspect. Le Convertisseur de format vidéo (aperçu) et les autres programmes qui dessinent des images de 24 bits par <code>GpiDrawBits</code> gardent la conversion de PMGPI. Non essayé : l'écran en 256 couleurs (palette du cube) ; l'extrait de Watchium d'origine n'était plus disponible, l'essai s'est fait sur les mires de ffmpeg qui montrent le même défaut.
+
+<b>Corrigé (programmes PM de plus de 4 Mo)</b> : comme le Convertisseur de format vidéo, la Visionneuse remplaçait ses procédures de fenêtre par des variantes <code>CDecl</code> quand elle était chargée hors de la fenêtre de 4 Mo ; PMWIN appelle maintenant les procédures d'un programme d'OS2PC avec la convention Pascal où qu'il soit chargé (<code>KrnTaskCtl</code> 134), et ce contournement est retiré. Essai dans QEMU : la fenêtre se dessine, Fichier → Ouvrir... ouvre la boîte « Ouvrir une vidéo » avec la liste de C:\VIDPLAY.
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, boîte Ouvrir une vidéo, après la correction des programmes de plus de 4 Mo" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_4MO.png" />
 
 ## Compteur de décibels (DBMETER.PAS)
 

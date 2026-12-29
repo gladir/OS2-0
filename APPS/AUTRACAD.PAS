@@ -102,8 +102,11 @@
   dessin est en francais.
   Les procedures de fenetre passent par ClientEntry, DlgEntry et
   HostEntry : les variables globales font plus de 40 Mo, le noyau charge
-  le programme hors de la fenetre 00400000h-007FFFFFh et PMWIN l'appelle
+  le programme hors de la fenetre 00400000h-007FFFFFh et PMWIN l'appelait
   alors avec la convention _System (arguments dans l'ordre inverse).
+  Corrige : PMWIN reconnait desormais une procedure de l'image du
+  programme courant charge au-dessus de 4 Mo (KrnTaskCtl 134) et
+  l'appelle en convention Pascal ; PasOrder vaut donc toujours True.
 
   Fichiers : les dessins d'exemple (*.DWG) sont dans C:\AUTRACAD ; lance
   sans fichier, le programme s'y place.
@@ -26344,7 +26347,10 @@ BEGIN
  End;
 
  { fenetre de PM }
- PasOrder := (LongInt(@ClientEntry) >= $00400000) And (LongInt(@ClientEntry) < $00800000);
+ { PMWIN appelle maintenant en convention Pascal une procedure situee dans
+   l'image du programme courant, meme chargee au-dessus de 4 Mo
+   (KrnTaskCtl 134) : l'ordre des arguments est toujours celui de Pascal }
+ PasOrder := True;
  Dmy := WinRegisterClass(Hab, OsZ('AUTRACAD'), LongInt(@ClientEntry), 0, 0);
  Dmy := WinRegisterClass(Hab, OsZ('ACADDLG'), LongInt(@DlgEntry), 0, 0);
  Dmy := WinRegisterClass(Hab, OsZ('ACADHOST'), LongInt(@HostEntry), 0, 0);

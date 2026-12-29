@@ -848,17 +848,25 @@ End;
 
 { procedure d'un programme OS2PC (convention Pascal) : dans la fenetre
   du programme, sauf pour un programme LX d'OS/2 (C, convention _System ;
-  KrnTaskCtl 18 rend son bloc d'information de tache) }
+  KrnTaskCtl 18 rend son bloc d'information de tache) ; un programme de
+  plus de 4 Mo est charge a son adresse physique (au-dessus de 16 Mo,
+  hors de la fenetre) : KrnTaskCtl 134 rend 1 si F est dans l'image du
+  processus courant et que c'est un PE d'OS2PC. Les DLL (00800000h-
+  00FFFFFFh, ou au-dessus de 16 Mo si leur region est pleine) restent en
+  convention _System }
 Function IsPasProc(F : LongInt) : Boolean;
 Begin
-  IsPasProc := (F >= $00400000) And (F < $00800000) And (KTask(18, 0, 0, 0) = 0);
+  If (F >= $00400000) And (F < $00800000) Then IsPasProc := KTask(18, 0, 0, 0) = 0
+  Else IsPasProc := (F >= $01000000) And (KTask(134, F, 0, 0) = 1);
 End;
 
-{ procedure dans la fenetre d'un programme (00400000h-007FFFFFh) : propre
-  a son processus, elle ne peut etre appelee depuis un autre }
+{ procedure dans la fenetre d'un programme (00400000h-007FFFFFh), ou dans
+  l'image d'un programme de plus de 4 Mo (KrnTaskCtl 134) : propre a son
+  processus, elle ne peut etre appelee depuis un autre }
 Function InProgWin(F : LongInt) : Boolean;
 Begin
-  InProgWin := (F >= $00400000) And (F < $00800000);
+  If (F >= $00400000) And (F < $00800000) Then InProgWin := True
+  Else InProgWin := (F >= $01000000) And (KTask(134, F, 0, 0) <> 0);
 End;
 
 Function Call4(F, A1, A2, A3, A4 : LongInt) : LongInt;

@@ -29,6 +29,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [DLL et environnement : déchargement par DosFreeModule et environnement propre de chaque processus (nouveau, demande 326)](#dll-et-environnement--déchargement-par-dosfreemodule-et-environnement-propre-de-chaque-processus-nouveau-demande-326)
 - [Recherche de fichiers : noms de plus de 12 caractères (corrigé)](#recherche-de-fichiers--noms-de-plus-de-12-caractères-corrigé)
 - [Console VT100 : position mémorisée, zone de défilement et handles redirigés (corrigé)](#console-vt100--position-mémorisée-zone-de-défilement-et-handles-redirigés-corrigé)
+- [Programmes PM de plus de 4 Mo : KrnTaskCtl 134 (corrigé)](#programmes-pm-de-plus-de-4-mo--krntaskctl-134-corrigé)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
 
@@ -410,3 +411,20 @@ Limites : le runtime d'OS2PC appelle toujours le noyau pour chaque bloc (pas de 
 <b>Essai</b> (QEMU, Fenêtre OS/2) : <code>PYTHON3 C:\GWBASIC.PY</code>, <code>print "hello"</code>, <code>cls</code>, <code>print 12</code> : l'écran s'efface, « Ok » revient en haut et la ligne des touches reste en bas ; <code>system</code> rend l'invite de CMD. <code>PYTHON3 -c "import sys,os; print(sys.stdout.isatty(), os.isatty(1))"</code> donne <code>True True</code> à l'écran et <code>False False</code> dans <code>&gt; D:\X.TXT</code> ou dans un tube vers <code>MORE</code>.
 
 <img width="640" height="480" alt="OS2-Zero : gwbasic.py dans une Fenêtre OS/2 après CLS, Ok en haut et ligne des touches en bas" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PYTHON3_GWCLS.png" />
+
+## Programmes PM de plus de 4 Mo : KrnTaskCtl 134 (corrigé)
+
+Un programme PE dont l'image dépasse la fenêtre de 4 Mo d'un processus (00400000h-007FFFFFh) est chargé par <code>LoadProgram</code> à son adresse physique, au-delà de 01000000h (<code>Procs[].ImgBase</code>), avec ses relocalisations. PMWIN, PMMERGE, PMSHAPI et PMSPL, qui rappellent les procédures des programmes (procédures de fenêtre et de dialogue, rappels), ne savaient reconnaître le code d'un programme compilé par OS2PC (convention Pascal : arguments empilés de gauche à droite, la procédure dépile) que dans la fenêtre de 4 Mo ; ailleurs, ils l'appelaient comme une DLL (<code>_System</code>, l'appelant dépile, arguments à l'envers). Un tel programme recevait donc ses messages avec les paramètres permutés et une pile faussée : la console du Serveur Web (WEBSRV.EXE, 6 108 Ko une fois chargé) s'ouvrait sans se dessiner, et le Convertisseur de format vidéo, la Visionneuse vidéo et AutraCAD avaient chacun leur propre contournement.
+
+<ul>
+	<li><b>Nouveau : <code>KrnTaskCtl</code> 134</b> (P1 = adresse) : rend <b>1</b> si P1 est dans l'image du processus courant et que c'est un PE d'OS2PC (convention Pascal), <b>2</b> si P1 est dans l'image d'un autre processus ou d'un LX courant (convention <code>_System</code>), <b>0</b> sinon (DLL, noyau, mémoire allouée). Seules les adresses au-delà de <code>PhysProcBase</code> (01000000h) sont examinées.</li>
+	<li><b>PMWIN</b> : <code>IsPasProc</code> (convention d'appel d'une procédure) et <code>InProgWin</code> (adresse dans le code d'un programme) consultent l'op 134 pour une adresse au-delà de 01000000h ; dans la fenêtre 00400000h-007FFFFFh, rien ne change (op 18 : un LX garde la convention <code>_System</code>). PMMERGE, PMSHAPI et PMSPL appliquent la même règle. Les DLL, y compris celles qui ont été relogées hors de 00800000h-00FFFFFFh, et les programmes LX restent appelés en <code>_System</code>.</li>
+	<li><b>Débogueurs</b> : <code>KrnDebug</code> 69 (informations sur le processus débogué) rend l'adresse de chargement réelle du programme (<code>ImgBase</code>) quand il est chargé hors de la fenêtre, et 00400000h sinon (OS2DBG, Zero CodeView, Zero Turbo Debugger).</li>
+	<li><b>Programmes</b> : les contournements d'ANYMP4 (<code>MainProcSys</code>), de VIDPLAY (procédures <code>CDecl</code>) et d'AUTRACAD (<code>PasOrder</code>) sont retirés : ils enregistrent leurs procédures Pascal comme tout programme PM. OS2PC n'a pas changé.</li>
+</ul>
+
+<b>Essais dans QEMU</b> (CD avec le nouveau noyau et les quatre DLL) : console du Serveur Web (arbre, panneaux Types MIME et Mandataire inverse, boîte « Type MIME », ? → Architecture pages 1 et 2, Fichier → Quitter) ; Convertisseur de format vidéo (onglets du carnet), Visionneuse vidéo (boîte « Ouvrir une vidéo ») et AutraCAD (dessin, menu Fichier), tous de plus de 4 Mo ; non-régression d'un petit programme PM (Calculatrice) et de Boreal Pascal (mode texte, 4 452 Ko). Avant la correction, avec le même WEBSRV.EXE :
+
+<img width="640" height="480" alt="OS2-Zero : console du Serveur Web avant la correction, presque vide" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WEBSRV_4MO_AVANT.png" />
+
+<img width="640" height="480" alt="OS2-Zero : console du Serveur Web après la correction" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WEBSRV_4MO.png" />

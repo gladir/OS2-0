@@ -14698,7 +14698,10 @@ Begin
       If P2 <> 0 Then
       Begin
         If Procs[P].IsLx Then MemL[0:P2] := Procs[P].LxEip Else MemL[0:P2] := ProcEntry[P];
-        MemL[0:P2 + 4] := $00400000;
+        { base de l'image : la fenetre, ou l'adresse physique d'un
+          programme de plus de 4 Mo }
+        If Procs[P].ImgBase <> 0 Then MemL[0:P2 + 4] := Procs[P].ImgBase
+        Else MemL[0:P2 + 4] := $00400000;
         MemL[0:P2 + 8] := Procs[P].ImageSize;
         MemL[0:P2 + 12] := Procs[P].PhysSize;
         MemL[0:P2 + 16] := Ord(Procs[P].IsLx);
@@ -14801,6 +14804,25 @@ Begin
             { bit 2 : sortie d'erreur redirigee (demande 302) }
             If StdErrTarget <> 0 Then K := K Or 4;
             KrnTaskCtl := K;
+          End;
+    { 134 : a qui appartient l'adresse P1 hors de la fenetre des programmes ?
+      (PMWIN, PMMERGE, PMSHAPI, PMSPL : convention d'appel des procedures
+      de fenetre) ; un programme de plus de 4 Mo est charge a son adresse
+      physique (Procs[].ImgBase) : rend 1 si P1 est dans l'image du
+      processus courant et que c'est un PE d'OS2PC (convention Pascal),
+      2 si elle est dans l'image d'un autre processus (ou d'un LX courant,
+      convention _System), 0 sinon (DLL, noyau) }
+    134 : If P1 >= PhysProcBase Then
+          Begin
+            If (CurProc >= 0) And (Procs[CurProc].ImgBase <> 0) And (P1 >= Procs[CurProc].ImgBase) And
+               (P1 < Procs[CurProc].ImgBase + Procs[CurProc].ImageSize) Then
+            Begin
+              If Procs[CurProc].IsLx Then KrnTaskCtl := 2 Else KrnTaskCtl := 1;
+            End
+            Else
+              For K := 0 To MaxProcs - 1 Do
+                If Procs[K].Used And (Procs[K].ImgBase <> 0) And (P1 >= Procs[K].ImgBase) And
+                   (P1 < Procs[K].ImgBase + Procs[K].ImageSize) Then KrnTaskCtl := 2;
           End;
     { tuyau anonyme (DosCreatePipe, demande 302) : P1 = 2 mots (bout de
       lecture, bout d'ecriture), P2 = taille du tampon ; rend 1 ou 0 }

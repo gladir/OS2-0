@@ -373,6 +373,18 @@ Essais (QEMU et Linux), limites et ce que fait Zero C# de son côté (<code>UseF
 
 <b>Défaut connu (antérieur, depuis la demande 334).</b> WEBSRV.EXE occupe plus de 4 Mo une fois chargé : le noyau le place hors de la fenêtre 00400000h-007FFFFFh et PMWIN n'y reconnaît plus les procédures de fenêtre compilées par OS2PC ; la <b>console</b> s'ouvre sans se dessiner (le service et la ligne de commande fonctionnent). Les captures de la console ci-dessus viennent d'un programme d'essai compilé du même source avec des tables réduites (non livré). La correction est à faire dans PMWIN.
 
+<b>Corrigé (programmes PM de plus de 4 Mo).</b> La console se dessine de nouveau : PMWIN demande maintenant au noyau (<code>KrnTaskCtl</code> 134, voir [Amorce et noyau](Amorce-et-noyau#programmes-pm-de-plus-de-4-mo--krntaskctl-134-corrigé)) si une procédure de fenêtre placée au-delà de 01000000h appartient à l'image d'un programme compilé par OS2PC, et l'appelle alors avec la convention Pascal, comme dans la fenêtre 00400000h-007FFFFFh. Le défaut décrit ci-dessus ne se produit plus et le WEBSRV.EXE livré (6 108 Ko une fois chargé) est celui des captures. Essais dans QEMU, avec le WEBSRV.EXE d'avant la phase 3 puis celui de la phase 3 : arbre (Sites, Types MIME, Mandataire inverse), panneaux, barre d'outils et barre d'état, boîte « Type MIME » (Ajouter..., Annuler), menu « ? » → Architecture (pages 1 et 2, Fermer), Fichier → Quitter. Avant la correction, la console ne montrait que la case à cocher et les boutons :
+
+<img width="640" height="480" alt="OS2-Zero : console du Serveur Web avant la correction, presque vide" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WEBSRV_4MO_AVANT.png" />
+
+<img width="640" height="480" alt="OS2-Zero : console du Serveur Web dessinée, programme de plus de 4 Mo" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WEBSRV_4MO.png" />
+
+<img width="640" height="480" alt="OS2-Zero : console du Serveur Web, panneau Mandataire inverse" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WEBSRV_4MO_MANDAT.png" />
+
+<img width="640" height="480" alt="OS2-Zero : console du Serveur Web, boîte Type MIME" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WEBSRV_4MO_MIME.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Serveur Web, ? → Architecture, page 1" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WEBSRV_4MO_ARCHI.png" />
+
 ## Outils réseau : Serveur Bureau à distance (APPS/RDPSRV.PAS)
 
 
