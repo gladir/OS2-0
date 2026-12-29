@@ -56,6 +56,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
   - [Corrigé (demande 375) : accents de git dans la fenêtre Messages](#corrigé-demande-375--accents-de-git-dans-la-fenêtre-messages)
 - [RUSTC, compilateur Rust (RUSTC.PAS)](#rustc-compilateur-rust-rustcpas)
 - [Rust Developer (APPS/RUSTDEV.PAS)](#rust-developer-appsrustdevpas)
+  - [Nouveau (demande 378) : explorateur de dossier et Fichier, Télécharger un projet](#nouveau-demande-378--explorateur-de-dossier-et-fichier-télécharger-un-projet)
 - [TSC, compilateur TypeScript (TSC.PAS)](#tsc-compilateur-typescript-tscpas)
 - [TypeScript Developer (APPS/TSDEV.PAS)](#typescript-developer-appstsdevpas)
 - [PL1C, compilateur PL/I (PL1C.PAS)](#pl1c-compilateur-pli-pl1cpas)
@@ -2666,7 +2667,8 @@ Le dossier <b>Developer Kit</b> contient <b>Rust Developer</b> (RUSTDEV.EXE, sou
 <li><b>Projets</b> : un vrai <b>Cargo.toml</b> (<code>[package]</code>, <code>[[bin]]</code>, <code>src/main.rs</code>, <code>src/bin/*.rs</code> ; les <code>[dependencies]</code> sont signalées non prises en charge) est lu sans jamais être réécrit ; Nouveau projet Cargo écrit des fichiers lisibles par le vrai cargo ; format propre <code>.RSP</code>. Sortie dans <code>TARGET\DEBUG</code> (ou <code>RELEASE</code> avec <code>-O</code>).</li>
 <li><b>Compilation</b> : F9, Maj+F9 (syntaxe seulement), Compiler tout ; Cible OS/2, Windows (PE) ou DOS (MZ) dans Projet → Cible, affichée dans la barre d'outils ; Options du compilateur (édition 2015/2018/2021, débordements vérifiés, <code>-O</code>, sans avertissements, pile, modules, <code>cfg</code>, limite d'erreurs). La fenêtre <b>Messages</b> rattache les <code>= aide:</code> à leur erreur ; Entrée ou double clic va à la ligne et à la colonne, la ligne est marquée en rouge (erreur) ou en brun (avertissement) ; F8 / Maj+F8.</li>
 <li><b>Exécution</b> (Ctrl+F9) : recompile au besoin, lance le programme dans une Fenêtre OS/2 avec pause à la fin ; une panique (<code>thread 'main' panicked at f.rs:l:c:</code>) est reprise dans Messages avec sa ligne, ainsi que le code de sortie.</li>
-<li><b>Fichier → Exemples...</b> ouvre les exemples de <code>C:\RUST</code> avec la description tirée de leur premier commentaire ; 8 modèles (dont un projet Cargo à trois modules) ; aide de l'EDI, du langage, de std, des macros, de Cargo et des options de RUSTC ; réglages dans <code>RUSTDEV.INI</code> ; <code>RUSTDEV /TEST</code> fait 109 essais (sortie sur COM1). Lancé sans fichier, Rust Developer se place dans <code>C:\RUST</code> ; <code>RUSTDEV .</code> dans un dossier Cargo charge le projet. Si RUSTC.EXE manque, la fenêtre Messages le dit.</li>
+<li><b>Explorateur de dossier et Télécharger un projet</b> (demande 378) : Fichier → Ouvrir un dossier..., Fermer le dossier, Dossiers récents, et Fichier → Télécharger un projet... (projet prédéfini corail-Brown, dans <code>C:\SOURCE\corail-Brown</code>, par GIT.EXE) ; voir <a href="#nouveau-demande-378--explorateur-de-dossier-et-fichier-télécharger-un-projet">plus bas</a>.</li>
+<li><b>Fichier → Exemples...</b> ouvre les exemples de <code>C:\RUST</code> avec la description tirée de leur premier commentaire ; 8 modèles (dont un projet Cargo à trois modules) ; aide de l'EDI, du langage, de std, des macros, de Cargo et des options de RUSTC ; réglages dans <code>RUSTDEV.INI</code> ; <code>RUSTDEV /TEST</code> fait 129 essais depuis la demande 378 (109 avant ; sortie sur COM1). Lancé sans fichier, Rust Developer se place dans <code>C:\RUST</code> ; <code>RUSTDEV .</code> dans un dossier Cargo charge le projet. Si RUSTC.EXE manque, la fenêtre Messages le dit.</li>
 </ul>
 
 Essais dans QEMU avec RUSTC : ERREMP.RS compilé (F9) : les trois erreurs d'emprunt sont listées et le curseur va à la ligne 12, colonne 20 ; COMPARE.RS compilé et exécuté (Ctrl+F9) en cible OS/2 ; <code>RUSTDEV /TEST</code> : 109 essais sur 109. L'Explorateur et North Commander ouvrent les fichiers <code>.RS</code> et <code>.RSP</code> dans Rust Developer.
@@ -2681,6 +2683,72 @@ Essais dans QEMU avec RUSTC : ERREMP.RS compilé (F9) : les trois erreurs d'empr
 <img width="640" height="480" alt="Rust Developer : projet Cargo à plusieurs modules" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_CARGO.png" />
 <img width="640" height="480" alt="Rust Developer : boîte À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_APROPOS.png" />
 <img width="640" height="480" alt="Rust Developer : aide des macros" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_AIDE.png" />
+
+### Nouveau (demande 378) : explorateur de dossier et Fichier, Télécharger un projet
+
+<b>Nouveau (demande 378).</b> Rust Developer n'avait pas d'explorateur de dossier ; il reçoit le même que [C++ Developer](#nouveau-demande-371--explorateur-de-dossier), puis l'élément <b>Télécharger un projet...</b>. Le menu <b>Fichier</b> devient : Nouveau, Nouveau à partir d'un modèle, Ouvrir..., Exemples..., <b>Ouvrir un dossier...</b> (mnémonique D), <b>Fermer le dossier</b> (mnémonique L), une barre, <b>Télécharger un projet...</b> (mnémonique P), une barre, Enregistrer, Enregistrer sous..., Enregistrer tout, Fermer, Fichiers récents, <b>Dossiers récents</b> (mnémonique C : les 4 derniers dossiers, gardés dans <code>RUSTDEV.INI</code> sous <code>DossierRecent1=</code>...) et Quitter.
+
+<img width="640" height="480" alt="OS2-Zero : Rust Developer, menu Fichier avec Ouvrir un dossier, Fermer le dossier grisé, Télécharger un projet... et Dossiers récents" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_GITMENU.png" />
+
+<i>Sans dossier ouvert, Fermer le dossier est grisé ; Télécharger un projet... est surligné.</i>
+
+<ul>
+	<li><b>Ouvrir un dossier...</b> ouvre la boîte <b>Ouvrir un dossier</b>, qui ne montre que les dossiers : un double-clic entre dans un dossier, un clic met son chemin dans le champ, <b>Choisir</b> l'ouvre.</li>
+	<li>Le dossier s'affiche dans la fenêtre <b>Explorateur</b>, rangée à gauche sur toute la hauteur ; les sources et la fenêtre Messages se placent à sa droite, et Cascade et Mosaïque la laissent à sa place. L'arbre montre les dossiers, puis les fichiers, sans <code>.git</code>.</li>
+	<li>Icônes : dossier fermé ou ouvert, page, et une page marquée « RS » en rouge foncé pour les sources <code>.rs</code>, les <code>Cargo.toml</code> et les projets <code>.RSP</code>.</li>
+	<li><b>Double-clic</b> ou <b>Entrée</b> ouvre le fichier dans l'éditeur (un Cargo.toml ou un .RSP ouvre le projet), ou déplie et replie le dossier ; le document vide du démarrage laisse sa place au fichier. Au clavier : flèches, Début, Fin, Page précédente et Page suivante ; flèche droite : déplier ; flèche gauche : replier, ou remonter au dossier parent. Menu contextuel (bouton droit ou Maj+F10) : Ouvrir, Actualiser, Ouvrir un dossier..., Fermer le dossier.</li>
+	<li>Le dossier devient le répertoire courant : Ouvrir..., la compilation et l'exécution y travaillent. Sans projet ouvert, son nom est dans la barre de titre (<code>Rust Developer - GWBASIC.RS [CORAIL-BROWN]</code>).</li>
+	<li><b>Fermer le dossier</b> est grisé tant qu'aucun dossier n'est ouvert, et devient actif dès qu'un dossier l'est (le menu est remis à jour à l'ouverture et à la fermeture, comme le correctif de Ruby Developer de la demande 372). Lui, ou la case de fermeture de l'Explorateur, referme l'arbre ; les fenêtres reprennent la largeur libérée.</li>
+	<li><code>RUSTDEV dossier</code> ouvre ce dossier dans l'explorateur et, s'il en a un, son <code>Cargo.toml</code> (sinon son premier projet .RSP).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Rust Developer, boîte Ouvrir un dossier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_OUVRDOS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Rust Developer, explorateur du dossier corail-Brown à gauche et gwbasic.rs ouvert" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_EXPLORATEUR.png" />
+
+<i>L'Explorateur à gauche (corail-Brown : gwbasic.rs, LICENSE, README.md) ; gwbasic.rs (5 921 lignes) est ouvert par Entrée, à la place du document vide. Sur le disque C: du CD en direct, les noms sont en majuscules.</i>
+
+<img width="640" height="480" alt="OS2-Zero : Rust Developer, menu Fichier avec un dossier ouvert : Fermer le dossier est actif" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_FERMDOS.png" />
+
+<i>Avec le dossier corail-Brown ouvert, Fermer le dossier est actif.</i>
+
+<b>Télécharger un projet...</b> ouvre la boîte <b>Télécharger des projets</b>, la même que dans [C++ Developer](#nouveau-demande-371--fichier-télécharger-un-projet), avec les boutons <b>Télécharger</b>, <b>Ajouter...</b>, <b>Modifier...</b>, <b>Supprimer</b>, <b>Fermer</b> et <b>Aide</b>.
+
+<img width="640" height="480" alt="OS2-Zero : Rust Developer, boîte Télécharger des projets avec le projet prédéfini corail-Brown" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_GITDLG.png" />
+
+<ul>
+	<li><b>Projet prédéfini</b> : <b>corail-Brown</b>, dépôt <code>https://github.com/gladir/corail-Brown</code> (branche main), téléchargé dans <b><code>C:\SOURCE\corail-Brown</code></b>. corail-Brown est la suite d'utilitaires en Rust de l'auteur (comme <a href="https://github.com/gladir/corail">Corail</a>, mais pour ce langage) : chaque commande tient dans un seul fichier qui ne dépend que de la bibliothèque standard. Il contient aujourd'hui <code>gwbasic.rs</code>, un interprète GW-BASIC (environ 216 Ko, 5 921 lignes ; <code>rustc -O --edition 2021 gwbasic.rs</code>), avec <code>LICENSE</code> et <code>README.md</code>.</li>
+	<li>Sous la liste, la boîte montre l'adresse, le dossier et l'état du projet choisi : « pas encore téléchargé », « déjà téléchargé (dépôt git) : Télécharger le met à jour », ou « le dossier existe et n'est pas un dépôt git ».</li>
+	<li><b>Télécharger</b> (ou double-clic, ou Entrée) lance <code>GIT.EXE --stderr-to-stdout -c color.ui=false clone adresse dossier</code> en arrière-plan, dans <code>C:\SOURCE</code> (créé au besoin). Rust Developer cherche GIT.EXE (Zero Git) à côté de RUSTDEV.EXE, puis dans <code>C:\</code>, puis dans le PATH.
+	<ul>
+		<li>Le bureau reste disponible : une minuterie vérifie toutes les 250 ms si git a fini, et la barre d'état compte les secondes. Pendant ce temps, F9 attend la fin de git, et Quitter demande confirmation.</li>
+		<li>La sortie de git, messages d'erreur compris, est écrite dans <code>RUSTGIT.TXT</code> et recopiée à la fin dans la fenêtre <b>Messages</b> telle quelle (Zero Git écrit ses messages en page 850) ; les lignes <code>fatal:</code> et <code>error:</code> y sont en rouge.</li>
+		<li>Réussite (code 0 et un dépôt <code>.git</code> dans le dossier) : une ligne verte avec la durée, puis le dossier s'ouvre dans l'<b>Explorateur</b> et s'ajoute aux Dossiers récents.</li>
+		<li>Échec : une boîte cite le message de git et rappelle de vérifier l'adresse, le réseau et le mandataire (<code>SET HTTPS_PROXY=http://hôte:port</code> dans CONFIG.SYS).</li>
+	</ul></li>
+	<li><b>Dossier déjà téléchargé</b> : une question propose Oui (mise à jour par <code>GIT.EXE -C dossier pull</code>), Non (ouvrir le dossier sans le mettre à jour) ou Annuler. Si le dossier existe, n'est pas vide et n'est pas un dépôt, Rust Developer refuse et demande un autre dossier.</li>
+	<li><b>Ajouter...</b> et <b>Modifier...</b> ouvrent une petite boîte : nom du projet, adresse du dépôt Git, dossier de destination. Tant qu'on ne les a pas tapés, le nom suit l'adresse (dernier élément, sans <code>.git</code>) et le dossier suit le nom (<code>C:\SOURCE\nom</code>). Une adresse vide ou avec un espace, un nom vide, en double ou avec <code>\ / : * ? " &lt; &gt; |</code>, et un dossier qui n'est pas un chemin complet sont refusés.</li>
+	<li><b>Supprimer</b> retire le projet de la liste, après une question, sans effacer de fichier. <b>Aide</b> (ou F1) montre la rubrique « Télécharger un projet » de l'aide de l'EDI ; l'aide générale (Aide de Rust Developer) a aussi deux nouvelles rubriques, « Explorateur » et « Télécharger un projet ».</li>
+	<li>La liste est gardée dans <b><code>RUSTDEV.INI</code></b> : <code>GitProjets=n</code>, <code>Git<i>N</i>Nom=</code>, <code>Git<i>N</i>Adresse=</code>, <code>Git<i>N</i>Dossier=</code>. Sans la clef <code>GitProjets</code>, la liste contient corail-Brown ; une liste vidée le reste.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Rust Developer, Aide de la boîte Télécharger des projets" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_GITAIDE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Rust Developer, boîte Ajouter un projet : le nom et le dossier suivent l'adresse tapée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_GITAJOUT.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Rust Developer après le téléchargement de corail-Brown depuis github.com : dossier ouvert dans l'Explorateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_GITFIN.png" />
+
+<i>Après Télécharger : « Cloning into 'C:\SOURCE\corail-Brown'... », puis « Projet corail-Brown téléchargé dans C:\SOURCE\corail-Brown » en vert, en quelques secondes. Le dossier est ouvert dans l'Explorateur (gwbasic.rs, LICENSE, README.md).</i>
+
+<img width="640" height="480" alt="OS2-Zero : Rust Developer, deuxième Télécharger : git pull, Already up to date" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_GITPULL.png" />
+
+<i>Deuxième Télécharger, réponse Oui à la question : <code>git -C C:\SOURCE\corail-Brown pull</code>, « Already up to date. ».</i>
+
+<b>gwbasic.rs et RUSTC.</b> Ouvert depuis l'explorateur et compilé par F9, <code>gwbasic.rs</code> <b>ne se compile pas encore</b> avec le RUSTC d'OS2-Zero : RUSTC s'arrête dès la ligne 13 sur <code>GWBASIC.RS(13,31): erreur: unresolved import `std::io::IsTerminal` [E0432]</code> (1 erreur, 10 s) — le trait <code>std::io::IsTerminal</code> (Rust 1.70) manque à la bibliothèque std intégrée à RUSTC. Le défaut est celui du compilateur, pas de l'EDI ; il n'est pas corrigé dans cette demande.
+
+<img width="640" height="480" alt="OS2-Zero : Rust Developer, gwbasic.rs de corail-Brown compilé par RUSTC : unresolved import std::io::IsTerminal" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_GWBASIC.png" />
+
+<b>Essais faits dans OS2-Zero (QEMU, carte e1000, mandataire HTTPS de l'ordinateur hôte par <code>SET HTTPS_PROXY</code>).</b> <code>RUSTDEV /TEST</code> : <b>129 essais sur 129</b> (20 nouveaux : arbre de l'explorateur avec dossiers d'abord et sans <code>.git</code>, icônes, déplier et replier, fermer ; liste des projets par défaut, écrite puis relue dans RUSTDEV.INI, supprimer, liste vidée, sans RUSTDEV.INI ; dossiers récents ; nom et dossier déduits de l'adresse ; noms et dossiers refusés ; lignes de commande de git clone et git pull ; rubrique d'aide). À la main : menu Fichier (Fermer le dossier grisé), boîte Télécharger des projets et son Aide, vrai téléchargement de corail-Brown depuis github.com (dossier ouvert dans l'Explorateur), Fichier avec Fermer le dossier actif, gwbasic.rs ouvert par Entrée et compilé (F9, échec de RUSTC ci-dessus), Fermer le dossier (de nouveau grisé, fenêtres élargies), Ouvrir un dossier... et Choisir, second Télécharger (git pull), Ajouter... (nom et dossier déduits de l'adresse tapée), Fenêtre → Cascade (l'Explorateur reste à gauche).
 
 ## TSC, compilateur TypeScript (TSC.PAS)
 
