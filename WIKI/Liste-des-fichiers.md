@@ -812,7 +812,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>NPM.PAS</b></td>
-			<td>NPM de Zero Node.js (commande NPM, dossier Developer Kit) : gestionnaire de paquets compatible avec npm 10, écrit en un seul fichier Pascal (environ 18 600 lignes) : registre registry.npmjs.org en HTTPS, package.json, package-lock.json version 3, node_modules, semver, arbre de dépendances à la façon d'arborist, archives .tgz, cache dans C:\NPM\CACHE ; se compile aussi avec Free Pascal pour la comparaison avec le vrai npm sous Linux.</td>
+			<td>NPM de Zero Node.js (commande NPM, dossier Developer Kit) : gestionnaire de paquets compatible avec npm 10, écrit en un seul fichier Pascal (environ 18 600 lignes) : registre registry.npmjs.org en HTTPS, package.json, package-lock.json version 3, node_modules, semver, arbre de dépendances à la façon d'arborist, archives .tgz, cache dans C:\NPM\CACHE ; se compile aussi avec Free Pascal pour la comparaison avec le vrai npm sous Linux. Demande 366 : banc d'essai <code>NPM /BENCH</code>, registres d'OS2PC (directive <code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code>, <code>Register</code>), SHA-512 sur 32 bits, deflate et console plus rapides.</td>
 		</tr>
 		<tr>
 			<td><b>NPX.PAS</b></td>
