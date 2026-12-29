@@ -8983,14 +8983,45 @@ Begin
   KFree(Tmp);
 End;
 
+{ Le handle H designe-t-il la console ? Comme sous Win32, GetConsoleMode
+  et SetConsoleMode echouent (ERROR_INVALID_HANDLE) pour un fichier ou un
+  tuyau : c'est ainsi que les runtimes des compilateurs (CPPC, ADAC,
+  COBOLC, F77C, MODULA2C, OBERONC, PL1C, RUBYC, TSC) font isatty.
+  Avant, GetConsoleMode reussissait toujours : un programme Win32 lance
+  avec > FICHIER (ou dans un tube, ou dont un EDI capture la sortie) se
+  croyait sur une console et ecrivait ses sequences d'ecran dans le
+  fichier (gwbasic.c compile par CPPC /T:WIN). HStdIn, HStdOut et
+  HStdErr sont la console tant que l'entree, la sortie ou la sortie
+  d'erreur du processus n'est pas redirigee (StdInH, StdOutH, StdErrH,
+  SetStdHandle) ; un handle de fichier ou de tuyau ne l'est jamais. }
+Function IsConHandle(H : LongInt) : Boolean;
+Begin
+  If H = HStdIn Then IsConHandle := StdInTarget = 0
+  Else If H = HStdOut Then IsConHandle := StdOutTarget = 0
+  Else If H = HStdErr Then IsConHandle := StdErrTarget = 0
+  Else IsConHandle := False;
+End;
+
 Function GetConsoleMode(H, PMode : LongInt) : LongInt;
 Begin
+  If Not IsConHandle(H) Then
+  Begin
+    LastError := ErrInvalidHandle;
+    GetConsoleMode := 0;
+    Exit;
+  End;
   If PMode <> 0 Then MemL[0:PMode] := 7;
   GetConsoleMode := 1;
 End;
 
 Function SetConsoleMode(H, Mode : LongInt) : LongInt;
 Begin
+  If Not IsConHandle(H) Then
+  Begin
+    LastError := ErrInvalidHandle;
+    SetConsoleMode := 0;
+    Exit;
+  End;
   SetConsoleMode := 1;
 End;
 
