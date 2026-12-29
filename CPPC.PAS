@@ -79,8 +79,12 @@
                      /OVERLAY, /CPU:86|186|286|386 ; /DLL (DLL Windows)
     Plusieurs sources sont des unites de traduction liees ensemble
     (fonctions et variables globales partagees, inline et templates
-    fusionnes). Extensions .CPP .CC .CXX .C (un .C est compile en C++),
-    en-tetes .H .HPP. Les options s'ecrivent aussi avec '-'.
+    fusionnes). Extensions .CPP .CC .CXX (C++) et .C (compile en C, voir
+    Mode C), en-tetes .H .HPP. Les options s'ecrivent aussi avec '-'.
+      /TC, /TP       tous les sources en C, ou tous en C++ (comme Visual
+                     C++ ; defaut : selon l'extension)
+      /UTF8, /NOUTF8 sources en UTF-8 ou non (defaut : detecte) ; voir
+                     Mode C
 
   DLL Windows (/T:WINDLL ou /DLL, demande 229)
   --------------------------------------------
@@ -381,6 +385,70 @@
     qui utilisent cout, cin, endl, string... (style des exemples de
     DEV-COOLS) compilent aussi : les noms de std sont cherches en dernier
     recours.
+    POSIX et Windows (demande 375) : unistd.h, dirent.h, sys/stat.h,
+    sys/types.h, sys/time.h, sys/ioctl.h, sys/select.h, sys/statvfs.h,
+    sys/statfs.h, sys/vfs.h, sys/param.h, sys/utsname.h, termios.h,
+    fcntl.h, poll.h, io.h, direct.h (un seul en-tete, __cppc_posix.h),
+    conio.h de Visual C++ (_kbhit, _getch... ; celui de Turbo C++ avec
+    --turbocpp), windows.h complete (console, fichiers, disques) ;
+    signal.h (sigaction), time.h (timespec, nanosleep), errno.h (codes
+    de POSIX), string.h (_stricmp, _strdup). Voir Mode C.
+
+  Mode C et en-tetes POSIX (demande 375)
+  --------------------------------------
+    Un source .C (ou tout source avec /TC) est compile en C : __STDC__ = 1,
+    __STDC_VERSION__ = 199901L et __CPPC_C__ = 1 sont definis, et non
+    __cplusplus ; void* se convertit sans transtypage en tout pointeur
+    d'objet (malloc) ; un litteral "..." est un char[] (et non const
+    char[]) ; les mots propres a C++ (class, new, delete, this, template,
+    namespace, and, or, not...) sont des noms ordinaires ; _Bool vaut
+    bool ; restrict, __restrict et __restrict__ sont ignores. En C comme
+    en C++, struct X trouve l'etiquette X meme si une fonction X la cache
+    (struct stat et stat(), struct sigaction et sigaction()), et signal()
+    compile (son declarateur cachait ses parametres). Le mode suit le
+    fichier :
+    un en-tete inclus par un .C est lu en C, la bibliotheque integree
+    reste en C++ (extern "C"), et un .C et un .CPP se lient ensemble.
+    Les en-tetes POSIX ont une vraie mise en oeuvre pour chaque cible :
+    - OS/2 et OS2-Zero : DosFindFirst/DosFindNext (opendir, readdir),
+      DosQueryPathInfo et DosQueryFileInfo (stat, fstat), DosQueryFSInfo
+      (statvfs), DosCreateDir, DosDeleteDir, DosSetCurrentDir et
+      DosSetDefaultDisk (chdir change aussi l'unite), DosQueryCurrentDir
+      (getcwd), DosGetInfoBlocks (environ) ; mode brut de termios
+      (ICANON retire) : DosDevIOCtl du clavier (categorie 4, 74h lire,
+      75h regarder) sur KBD$ ou l'entree standard, touches etendues
+      rendues en sequences VT100 (ESC [ A, ESC [ 3 ~, ESC O P, ESC
+      lettre pour Alt+lettre...), VMIN/VTIME et ECHO respectes ;
+      select et poll attendent une touche par tranches de 10 ms ; ioctl
+      TIOCGWINSZ rend 80 x 25 ; tcgetattr rend ENOTTY hors console.
+    - Windows : FindFirstFileA, GetFileSize, GetFileTime et
+      FileTimeToLocalFileTime (heure locale ; le FILETIME d'OS2-Zero,
+      date DOS et 'OS2T', est reconnu), GetDiskFreeSpaceA,
+      CreateDirectoryA, SetCurrentDirectoryA, GetEnvironmentStringsA,
+      evenements de la console (ReadConsoleInputA, PeekConsoleInputA)
+      pour le mode brut et conio.h, GetConsoleScreenBufferInfo (taille).
+      Chaque fonction n'est importee que si elle sert (__import avec la
+      convention + 4 : importation au premier appel) ; toutes existent
+      dans le noyau d'OS2-Zero. SetConsoleOutputCP et GetConsoleOutputCP
+      retiennent la page de codes ; GetDiskFreeSpaceExA passe par
+      GetDiskFreeSpaceA.
+    - MS-DOS : INT 21h (4Eh/4Fh avec la DTA, 39h, 3Ah, 3Bh, 0Eh, 19h,
+      47h, 36h, 43h) et INT 16h ; taille de l'ecran lue dans le BIOS.
+    - Linux i386 et x86-64 : vrais appels du noyau (stat64/stat, fstat,
+      mkdir, rmdir, chdir, getcwd, getdents64, statfs, poll, ioctl TCGETS
+      TCSETS TIOCGWINSZ FIONREAD). macOS et Android : stat et les
+      repertoires rendent -1 (ENOSYS) ; termios passe par les ioctl de
+      Linux sous Android et rend -1 sous macOS (mode ligne).
+    Sortie en UTF-8 : un source ecrit en UTF-8 (detecte : sequences
+    valides et aucun octet isole au-dessus de 7Fh ; ou /UTF8) definit
+    __CPPC_UTF8__ ; sous OS/2, Windows et DOS, ce qui part vers la
+    console (fd 1 et 2) est alors traduit d'UTF-8 en page 850, la page
+    de la console d'OS2-Zero (caracteres absents : approchants ou '?').
+    Un fichier ou un tube recoit les octets tels quels. Un source en
+    ASCII ou en page 850 n'est pas touche (code identique a avant).
+    Non pris en charge : fork, exec, pipe, dup, signaux reels (sigaction
+    retient le gestionnaire, raise l'appelle ; Ctrl+C arrive comme le
+    caractere 3), liens symboliques, droits d'acces (chmod ne fait rien).
 
   Mode Turbo C++ (--turbocpp, demande 228)
   ----------------------------------------
@@ -929,6 +997,20 @@ Var
   SrcName : Array[0..MAX_FILES] Of String[127];   { 0 : bibliotheque integree }
   SrcLines : Array[0..MAX_FILES] Of LongInt;
   SrcCnt : LongInt;
+  { mode C (demande 375) : fichier compile selon les regles du C (source
+    .C, ou /TC ; /TP force le C++) ; un en-tete inclus prend le mode de
+    l'unite qui l'inclut la premiere fois ; la bibliotheque integree
+    (fichier 0) reste du C++ }
+  SrcC : Array[0..MAX_FILES] Of Boolean;
+  LangOpt : LongInt;           { 0 selon l'extension, 1 /TC, 2 /TP }
+  Utf8Opt : LongInt;           { 0 automatique, 1 /UTF8, 2 /NOUTF8 }
+  Utf8Out : Boolean;           { sources en UTF-8 : sortie console traduite }
+
+{ le jeton ou le noeud de position Cl appartient-il a du code C ? }
+Function CAt(Cl : LongInt) : Boolean;
+Begin
+  CAt := SrcC[(Cl Shr 16) And $FF];
+End;
 
 { ==================================================================== }
 { Messages et progression                                              }
@@ -1573,8 +1655,8 @@ End;
 { ==================================================================== }
 
 Const
-  CPPLIB_COUNT = 1725;
-  CPPLIB_TCPP_BASE = 1589;   { entrees avant les en-tetes de --turbocpp }
+  CPPLIB_COUNT = 2077;
+  CPPLIB_TCPP_BASE = 1972;   { entrees avant les en-tetes de --turbocpp }
   CPPLIB_LINES : Array[1..CPPLIB_COUNT] Of String[240] = (
     '%%HEADER __cppc.h'#10'// Support d''execution de CPPC : couche du systeme (DOSCALLS sous OS/2,'#10'// KERNEL32 sous Windows, INT 21h sous MS-DOS, appels Linux pour les'#10,
     '// essais), tas, arguments, sortie du programme, exceptions, RTTI et'#10'// routines appelees par le code produit. Inclus avant chaque unite.'#10'#ifndef __CPPC_H'#10'#define __CPPC_H'#10,
@@ -1655,8 +1737,11 @@ Const
     'void __os_setregs(unsigned ax, unsigned bx, unsigned cx, unsigned dx)'#10'{'#10'  __os_regs[0] = ax; __os_regs[1] = bx; __os_regs[2] = cx; __os_regs[3] = dx;'#10'  __os_regs[4] = 0; __os_regs[5] = 0;'#10,
     '  unsigned ds = ((unsigned)(void*)__os_regs) >> 16;'#10'  __os_regs[6] = ds; __os_regs[7] = ds;'#10'}'#10'void __os_setptr(int ko, int ks, const void* p)'#10'{'#10'  __os_regs[ko] = (unsigned)p & 0xFFFF;'#10,
     '  __os_regs[ks] = (unsigned)p >> 16;'#10'}'#10'int __os_int(int no)'#10'{'#10'  __intr(no, __os_regs);'#10'  return (__os_regs[8] & 1) == 0;'#10'}'#10'int __os_dos(unsigned ax, unsigned bx, unsigned cx, const void* p)'#10'{'#10,
-    '  __os_setregs(ax, bx, cx, 0);'#10'  __os_setptr(3, 6, p);'#10'  int ok = __os_int(0x21);'#10'  __os_error = ok ? 0 : __os_regs[0];'#10'  return ok;'#10'}'#10'#endif'#10#10'int __os_write(int fd, const void* a, int n)'#10'{'#10,
-    '#if defined(__linux__) || defined(__APPLE__)'#10'  return __syscall(__NR_write, fd, (int)a, n);'#10'#elif defined(__OS2__)'#10'  int w = 0;'#10'  __os_error = DosWrite(fd, a, n, &w);'#10'  if (__os_error) return -1;'#10'  return w;'#10'#elif defined(_WIN32)'#10,
+    '  __os_setregs(ax, bx, cx, 0);'#10'  __os_setptr(3, 6, p);'#10'  int ok = __os_int(0x21);'#10'  __os_error = ok ? 0 : __os_regs[0];'#10'  return ok;'#10'}'#10'#endif'#10#10,
+    '#if defined(__CPPC_UTF8__) && !defined(__linux__) && !defined(__APPLE__)'#10'// source en UTF-8 (demande 375) : sortie de la console traduite en page 850'#10'#define __CPPC_U8CON 1'#10'int __cppc_u8busy = 0;'#10,
+    'int __cppc_u8write(int fd, const unsigned char* a, int n);'#10'#endif'#10'int __os_write(int fd, const void* a, int n)'#10'{'#10'#if defined(__CPPC_U8CON)'#10,
+    '  if (fd >= 1 && fd <= 2 && !__cppc_u8busy) return __cppc_u8write(fd, (const unsigned char*)a, n);'#10'#endif'#10'#if defined(__linux__) || defined(__APPLE__)'#10'  return __syscall(__NR_write, fd, (int)a, n);'#10,
+    '#elif defined(__OS2__)'#10'  int w = 0;'#10'  __os_error = DosWrite(fd, a, n, &w);'#10'  if (__os_error) return -1;'#10'  return w;'#10'#elif defined(_WIN32)'#10,
     '  int h = fd, w = 0;'#10'  if (fd == 0) h = __os_hin; else if (fd == 1) h = __os_hout; else if (fd == 2) h = __os_herr;'#10'  if (WriteFile(h, a, n, &w, 0) == 0) { __os_error = 5; return -1; }'#10'  return w;'#10,
     '#else'#10'  if (!__os_dos(0x4000, fd, n, a)) return -1;'#10'  return __os_regs[0];'#10'#endif'#10'}'#10#10'int __os_read(int fd, void* a, int n)'#10'{'#10'#if defined(__linux__) || defined(__APPLE__)'#10'  return __syscall(__NR_read, fd, (int)a, n);'#10,
     '#elif defined(__OS2__)'#10'  int r = 0;'#10'  __os_error = DosRead(fd, a, n, &r);'#10'  if (__os_error) return -1;'#10'  return r;'#10'#elif defined(_WIN32)'#10'  int h = fd, r = 0;'#10,
@@ -1706,7 +1791,33 @@ Const
     '  return __syscall(__NR_ioctl, fd, 0x40487413, (int)buf) == 0;'#10'#elif defined(__linux__)'#10'  int buf[16];'#10,
     '  return __syscall(__NR_ioctl, fd, 0x5401, (int)buf) == 0;'#10'#elif defined(__OS2__)'#10'  int t = 0, a = 0;'#10'  DosQueryHType(fd, &t, &a);'#10'  return (t & 255) == 1;'#10'#elif defined(_WIN32)'#10'  int h, m;'#10,
     '  if (fd == 0) h = __os_hin; else if (fd == 1) h = __os_hout; else h = __os_herr;'#10'  return GetConsoleMode(h, &m) != 0;'#10'#else'#10'  if (!__os_dos(0x4400, fd, 0, 0)) return 0;'#10,
-    '  return (__os_regs[3] & 255) >= 128;'#10'#endif'#10'}'#10#10'unsigned __cppc_strlen(const char* s)'#10'{'#10'  unsigned n = 0;'#10'  if (!s) return 0;'#10'  while (s[n]) n++;'#10'  return n;'#10'}'#10#10'void __cppc_errstr(const char* s)'#10'{'#10,
+    '  return (__os_regs[3] & 255) >= 128;'#10'#endif'#10'}'#10#10'#if defined(__CPPC_U8CON)'#10'// caracteres 80h a FFh de la page 850 (Unicode)'#10'const unsigned short __cppc_cp850[128] = {'#10,
+    '  0x00C7, 0x00FC, 0x00E9, 0x00E2, 0x00E4, 0x00E0, 0x00E5, 0x00E7, 0x00EA, 0x00EB, 0x00E8, 0x00EF, 0x00EE,'#10,
+    '  0x00EC, 0x00C4, 0x00C5, 0x00C9, 0x00E6, 0x00C6, 0x00F4, 0x00F6, 0x00F2, 0x00FB, 0x00F9, 0x00FF, 0x00D6,'#10,
+    '  0x00DC, 0x00F8, 0x00A3, 0x00D8, 0x00D7, 0x0192, 0x00E1, 0x00ED, 0x00F3, 0x00FA, 0x00F1, 0x00D1, 0x00AA,'#10,
+    '  0x00BA, 0x00BF, 0x00AE, 0x00AC, 0x00BD, 0x00BC, 0x00A1, 0x00AB, 0x00BB, 0x2591, 0x2592, 0x2593, 0x2502,'#10,
+    '  0x2524, 0x00C1, 0x00C2, 0x00C0, 0x00A9, 0x2563, 0x2551, 0x2557, 0x255D, 0x00A2, 0x00A5, 0x2510, 0x2514,'#10,
+    '  0x2534, 0x252C, 0x251C, 0x2500, 0x253C, 0x00E3, 0x00C3, 0x255A, 0x2554, 0x2569, 0x2566, 0x2560, 0x2550,'#10,
+    '  0x256C, 0x00A4, 0x00F0, 0x00D0, 0x00CA, 0x00CB, 0x00C8, 0x0131, 0x00CD, 0x00CE, 0x00CF, 0x2518, 0x250C,'#10,
+    '  0x2588, 0x2584, 0x00A6, 0x00CC, 0x2580, 0x00D3, 0x00DF, 0x00D4, 0x00D2, 0x00F5, 0x00D5, 0x00B5, 0x00FE,'#10,
+    '  0x00DE, 0x00DA, 0x00DB, 0x00D9, 0x00FD, 0x00DD, 0x00AF, 0x00B4, 0x00AD, 0x00B1, 0x2017, 0x00BE, 0x00B6,'#10'  0x00A7, 0x00F7, 0x00B8, 0x00B0, 0x00A8, 0x00B7, 0x00B9, 0x00B3, 0x00B2, 0x25A0, 0x00A0 };'#10,
+    '// caractere Unicode -> page 850 (approche pour ceux de la page 437 et quelques signes)'#10'unsigned __cppc_u8char(unsigned c)'#10'{'#10'  if (c < 128) return c;'#10,
+    '  for (int i = 0; i < 128; i++) if (__cppc_cp850[i] == c) return 128 + i;'#10'  switch (c) {'#10'    case 0x2561: case 0x2562: return 0xB9;'#10'    case 0x2555: case 0x2556: return 0xBB;'#10,
+    '    case 0x255B: case 0x255C: return 0xBC;'#10'    case 0x255E: case 0x255F: return 0xCC;'#10'    case 0x2567: case 0x2568: return 0xCA;'#10'    case 0x2564: case 0x2565: return 0xCB;'#10,
+    '    case 0x2558: case 0x2559: return 0xC8;'#10'    case 0x2552: case 0x2553: return 0xC9;'#10'    case 0x256A: case 0x256B: return 0xCE;'#10'    case 0x258C: case 0x2590: return 0xDB;'#10,
+    '    case 0x2310: return 0xAA;'#10'    case 0x2219: return 0xFA;'#10'    case 0x2018: case 0x2019: case 0x201A: return 39;'#10'    case 0x201C: case 0x201D: case 0x201E: return 34;'#10,
+    '    case 0x2013: case 0x2014: case 0x2212: return ''-'';'#10'    case 0x2026: return ''.'';'#10'    case 0x20AC: return ''E'';'#10'    case 0x2264: return ''<'';'#10'    case 0x2265: return ''>'';'#10'    case 0x2248: return ''~'';'#10,
+    '    case 0x221E: return ''8'';'#10'    case 0x03B1: return ''a'';'#10'    case 0x0393: return ''G'';'#10'    case 0x03C0: return ''p'';'#10'    case 0x03A3: return ''S'';'#10'    case 0x03C3: return ''s'';'#10,
+    '    case 0x03C4: return ''t'';'#10'    case 0x03A6: return ''F'';'#10'    case 0x0398: return ''O'';'#10'    case 0x03A9: return ''O'';'#10'    case 0x03B4: return ''d'';'#10'    case 0x03C6: return ''f'';'#10,
+    '    case 0x03B5: return ''e'';'#10'  }'#10'  return ''?'';'#10'}'#10'int __cppc_u8con[3] = { -1, -1, -1 };'#10'unsigned __cppc_u8cp[3];'#10'int __cppc_u8need[3];'#10'int __cppc_u8raw(int fd, const void* a, int n)'#10'{'#10,
+    '  __cppc_u8busy = 1;'#10'  int r = __os_write(fd, a, n);'#10'  __cppc_u8busy = 0;'#10'  return r;'#10'}'#10'int __cppc_u8write(int fd, const unsigned char* a, int n)'#10'{'#10,
+    '  if (__cppc_u8con[fd] < 0) __cppc_u8con[fd] = __os_isconsole(fd) ? 1 : 0;'#10'  if (!__cppc_u8con[fd]) return __cppc_u8raw(fd, a, n);'#10'  unsigned char b[256];'#10'  int k = 0;'#10'  for (int i = 0; i < n; i++) {'#10,
+    '    unsigned c = a[i];'#10'    if (__cppc_u8need[fd] > 0) {'#10'      if ((c & 0xC0) == 0x80) {'#10'        __cppc_u8cp[fd] = (__cppc_u8cp[fd] << 6) | (c & 0x3F);'#10,
+    '        if (--__cppc_u8need[fd] == 0) b[k++] = (unsigned char)__cppc_u8char(__cppc_u8cp[fd]);'#10'        if (k >= 250) { if (__cppc_u8raw(fd, b, k) < 0) return -1; k = 0; }'#10'        continue;'#10'      }'#10,
+    '      __cppc_u8need[fd] = 0;'#10'      b[k++] = ''?'';'#10'    }'#10'    if (c >= 0xC2 && c <= 0xDF) { __cppc_u8cp[fd] = c & 0x1F; __cppc_u8need[fd] = 1; }'#10,
+    '    else if ((c & 0xF0) == 0xE0) { __cppc_u8cp[fd] = c & 0x0F; __cppc_u8need[fd] = 2; }'#10'    else if (c >= 0xF0 && c <= 0xF4) { __cppc_u8cp[fd] = c & 7; __cppc_u8need[fd] = 3; }'#10,
+    '    else b[k++] = (unsigned char)c;'#10'    if (k >= 250) { if (__cppc_u8raw(fd, b, k) < 0) return -1; k = 0; }'#10'  }'#10'  if (k > 0 && __cppc_u8raw(fd, b, k) < 0) return -1;'#10'  return n;'#10'}'#10'#endif'#10#10,
+    'unsigned __cppc_strlen(const char* s)'#10'{'#10'  unsigned n = 0;'#10'  if (!s) return 0;'#10'  while (s[n]) n++;'#10'  return n;'#10'}'#10#10'void __cppc_errstr(const char* s)'#10'{'#10,
     '  __os_write(2, s, __cppc_strlen(s));'#10'}'#10#10'void __cppc_errnum(unsigned n)'#10'{'#10'  char b[12];'#10'  int i = 11;'#10'  b[i] = 0;'#10'  do { b[--i] = (char)(''0'' + n % 10); n /= 10; } while (n);'#10'  __cppc_errstr(b + i);'#10'}'#10,
     #10'#if defined(__linux__) || defined(__APPLE__)'#10'#define __CPPC_NL "\n"'#10'#else'#10'#define __CPPC_NL "\r\n"'#10'#endif'#10#10'// ---------------- tas ----------------'#10#10'char __cppc_reserve[4096];'#10'int __cppc_reserve_used = 0;'#10,
     'void __cppc_bad_alloc();'#10#10'void MoreHeap(unsigned size)'#10'{'#10'  unsigned n = size + 64;'#10'#if defined(__DLL__)'#10'  if (n < 65536) n = 65536;'#10'#else'#10'  if (n < 1048576) n = 1048576;'#10'#endif'#10,
@@ -1898,6 +2009,7 @@ Const
     '  return __cppc_lower((unsigned char)*a) - __cppc_lower((unsigned char)*b);'#10'}'#10'int strcasecmp(const char* a, const char* b) { return stricmp(a, b); }'#10,
     'int strnicmp(const char* a, const char* b, size_t n)'#10'{'#10'  for (size_t i = 0; i < n; i++) {'#10'    int x = __cppc_lower((unsigned char)a[i]), y = __cppc_lower((unsigned char)b[i]);'#10,
     '    if (x != y || !x) return x - y;'#10'  }'#10'  return 0;'#10'}'#10'int strncasecmp(const char* a, const char* b, size_t n) { return strnicmp(a, b, n); }'#10,
+    'int _stricmp(const char* a, const char* b) { return stricmp(a, b); }'#10'int _strnicmp(const char* a, const char* b, size_t n) { return strnicmp(a, b, n); }'#10,
     'int strcoll(const char* a, const char* b) { return strcmp(a, b); }'#10'size_t strxfrm(char* d, const char* s, size_t n)'#10'{'#10'  size_t l = strlen(s);'#10'  if (n) strncpy(d, s, n);'#10'  return l;'#10'}'#10,
     'char* strchr(const char* s, int c)'#10'{'#10'  for (;; s++) { if (*s == (char)c) return (char*)s; if (!*s) return 0; }'#10'}'#10'char* strrchr(const char* s, int c)'#10'{'#10'  const char* r = 0;'#10,
     '  for (;; s++) { if (*s == (char)c) r = s; if (!*s) return (char*)r; }'#10'}'#10'char* strstr(const char* h, const char* n)'#10'{'#10'  size_t l = strlen(n);'#10'  if (!l) return (char*)h;'#10,
@@ -1905,7 +2017,7 @@ Const
     '  return n;'#10'}'#10'size_t strcspn(const char* s, const char* r)'#10'{'#10'  size_t n = 0;'#10'  while (s[n] && !strchr(r, s[n])) n++;'#10'  return n;'#10'}'#10'char* strpbrk(const char* s, const char* a)'#10'{'#10,
     '  for (; *s; s++) if (strchr(a, *s)) return (char*)s;'#10'  return 0;'#10'}'#10'char* __cppc_tok = 0;'#10'char* strtok(char* s, const char* d)'#10'{'#10'  if (s) __cppc_tok = s;'#10'  if (!__cppc_tok) return 0;'#10,
     '  char* p = __cppc_tok + strspn(__cppc_tok, d);'#10'  if (!*p) { __cppc_tok = 0; return 0; }'#10'  char* e = p + strcspn(p, d);'#10'  if (*e) { *e = 0; __cppc_tok = e + 1; } else __cppc_tok = 0;'#10'  return p;'#10'}'#10,
-    'char* strdup(const char* s)'#10'{'#10'  size_t n = strlen(s) + 1;'#10'  char* p = (char*)malloc(n);'#10'  if (p) __memmove(p, s, n);'#10'  return p;'#10'}'#10,
+    'char* strdup(const char* s)'#10'{'#10'  size_t n = strlen(s) + 1;'#10'  char* p = (char*)malloc(n);'#10'  if (p) __memmove(p, s, n);'#10'  return p;'#10'}'#10'char* _strdup(const char* s) { return strdup(s); }'#10,
     'char* strupr(char* s) { for (char* p = s; *p; p++) if (*p >= ''a'' && *p <= ''z'') *p -= 32; return s; }'#10,
     'char* strlwr(char* s) { for (char* p = s; *p; p++) if (*p >= ''A'' && *p <= ''Z'') *p += 32; return s; }'#10'char* strrev(char* s)'#10'{'#10'  size_t n = strlen(s);'#10,
     '  for (size_t i = 0; i < n / 2; i++) { char c = s[i]; s[i] = s[n - 1 - i]; s[n - 1 - i] = c; }'#10'  return s;'#10'}'#10'char* strerror(int e)'#10'{'#10'  switch (e) {'#10'    case 0: return (char*)"pas d''erreur";'#10,
@@ -1922,7 +2034,10 @@ Const
     '  using ::isdigit; using ::isupper; using ::islower; using ::isalpha; using ::isalnum;'#10'  using ::isxdigit; using ::isspace; using ::isblank; using ::iscntrl; using ::isprint;'#10,
     '  using ::isgraph; using ::ispunct; using ::toupper; using ::tolower;'#10'}'#10'#endif'#10'%%HEADER cerrno errno.h'#10'// <cerrno> : numero de la derniere erreur'#10'#ifndef __CPPC_CERRNO'#10'#define __CPPC_CERRNO'#10,
     'extern "C" { int errno = 0; }'#10'#define EPERM 1'#10'#define ENOENT 2'#10'#define EIO 5'#10'#define EBADF 9'#10'#define ENOMEM 12'#10'#define EACCES 13'#10'#define EEXIST 17'#10'#define EINVAL 22'#10'#define EMFILE 24'#10,
-    '#define ENOSPC 28'#10'#define EDOM 33'#10'#define ERANGE 34'#10'#endif'#10'%%HEADER cstdio stdio.h'#10'// <cstdio> : fichiers FILE, printf, scanf et leurs variantes'#10'#ifndef __CPPC_CSTDIO'#10'#define __CPPC_CSTDIO'#10,
+    '#define ENOSPC 28'#10'#define EDOM 33'#10'#define ERANGE 34'#10'// codes de POSIX (demande 375)'#10'#define EINTR 4'#10'#define ENXIO 6'#10'#define E2BIG 7'#10'#define ENOEXEC 8'#10'#define ECHILD 10'#10'#define EAGAIN 11'#10,
+    '#define EWOULDBLOCK 11'#10'#define EFAULT 14'#10'#define EBUSY 16'#10'#define EXDEV 18'#10'#define ENODEV 19'#10'#define ENOTDIR 20'#10'#define EISDIR 21'#10'#define ENFILE 23'#10'#define ENOTTY 25'#10'#define EFBIG 27'#10,
+    '#define ESPIPE 29'#10'#define EROFS 30'#10'#define EMLINK 31'#10'#define EPIPE 32'#10'#define ENAMETOOLONG 36'#10'#define ENOSYS 38'#10'#define ENOTEMPTY 39'#10'#endif'#10'%%HEADER cstdio stdio.h'#10,
+    '// <cstdio> : fichiers FILE, printf, scanf et leurs variantes'#10'#ifndef __CPPC_CSTDIO'#10'#define __CPPC_CSTDIO'#10,
     '#include <__cppc_fmt.h>'#10'#include <cstdarg>'#10'extern "C" {'#10'#define EOF (-1)'#10'#define BUFSIZ 512'#10'#define FILENAME_MAX 260'#10'#define FOPEN_MAX 64'#10'#define L_tmpnam 16'#10'#define TMP_MAX 1000'#10'#define SEEK_SET 0'#10,
     '#define SEEK_CUR 1'#10'#define SEEK_END 2'#10'#define _IOFBF 0'#10'#define _IOLBF 1'#10'#define _IONBF 2'#10#10'// drapeaux : 1 lecture, 2 ecriture, 4 fin, 8 erreur, 16 texte (CR LF),'#10,
     '// 32 ligne par ligne, 64 sans tampon, 128 mode en cours = ecriture'#10'struct FILE {'#10'  int fd;'#10'  int flags;'#10'  unsigned char* buf;'#10'  int pos, len, cap;'#10'  int ungot;'#10'  int open;'#10'};'#10'typedef long fpos_t;'#10#10,
@@ -2107,7 +2222,9 @@ Const
     '%%HEADER ctime time.h'#10'// <ctime> : date et heure, mesure du temps'#10'#ifndef __CPPC_CTIME'#10'#define __CPPC_CTIME'#10'#define CLOCKS_PER_SEC 1000'#10'extern "C" {'#10'typedef long time_t;'#10'typedef long clock_t;'#10,
     'struct tm { int tm_sec, tm_min, tm_hour, tm_mday, tm_mon, tm_year, tm_wday, tm_yday, tm_isdst; };'#10'unsigned __cppc_t0 = 0;'#10'int __cppc_t0set = 0;'#10'clock_t clock()'#10'{'#10'  unsigned t = __os_ticks();'#10,
     '  if (!__cppc_t0set) { __cppc_t0set = 1; __cppc_t0 = t; }'#10'  return (clock_t)(t - __cppc_t0);'#10'}'#10'time_t time(time_t* t)'#10'{'#10'  int d[7];'#10'  time_t r = __os_datetime(d);'#10'  if (t) *t = r;'#10'  return r;'#10'}'#10,
-    'double difftime(time_t a, time_t b) { return (double)a - (double)b; }'#10'tm __cppc_tm;'#10'tm* gmtime(const time_t* tp)'#10'{'#10'  long t = *tp;'#10'  int days = t / 86400, rem = t % 86400;'#10,
+    'double difftime(time_t a, time_t b) { return (double)a - (double)b; }'#10'// POSIX (demande 375) : struct timespec, nanosleep'#10'struct timespec { time_t tv_sec; long tv_nsec; };'#10,
+    'int nanosleep(const struct timespec* r, struct timespec* rest)'#10'{'#10'  long ms = r->tv_sec * 1000 + (r->tv_nsec + 999999) / 1000000;'#10'  if (ms > 0) __os_sleep((unsigned)ms);'#10,
+    '  if (rest) { rest->tv_sec = 0; rest->tv_nsec = 0; }'#10'  return 0;'#10'}'#10'tm __cppc_tm;'#10'tm* gmtime(const time_t* tp)'#10'{'#10'  long t = *tp;'#10'  int days = t / 86400, rem = t % 86400;'#10,
     '  if (rem < 0) { rem += 86400; days--; }'#10'  __cppc_tm.tm_hour = rem / 3600; __cppc_tm.tm_min = rem % 3600 / 60; __cppc_tm.tm_sec = rem % 60;'#10,
     '  __cppc_tm.tm_wday = (days + 4) % 7; if (__cppc_tm.tm_wday < 0) __cppc_tm.tm_wday += 7;'#10'  int z = days + 719468, era = (z >= 0 ? z : z - 146096) / 146097;'#10'  int doe = z - era * 146097;'#10,
     '  int yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;'#10'  int doy = doe - (365 * yoe + yoe / 4 - yoe / 100);'#10'  int mp = (5 * doy + 2) / 153;'#10'  int dd = doy - (153 * mp + 2) / 5 + 1;'#10,
@@ -2165,10 +2282,20 @@ Const
     '#endif'#10'%%HEADER csetjmp setjmp.h'#10'// <csetjmp> : sauts non locaux (setjmp / longjmp)'#10'#ifndef __CPPC_CSETJMP'#10'#define __CPPC_CSETJMP'#10'typedef int jmp_buf[4];'#10'#define setjmp(env) __builtin_setjmp(env)'#10,
     'extern "C" void longjmp(int* env, int v) { __builtin_longjmp(env, v ? v : 1); }'#10'namespace std { using ::longjmp; }'#10'#endif'#10'%%HEADER csignal signal.h'#10,
     '// <csignal> : signaux (seul raise(SIGABRT) a un effet)'#10'#ifndef __CPPC_CSIGNAL'#10'#define __CPPC_CSIGNAL'#10'#define SIGINT 2'#10'#define SIGILL 4'#10'#define SIGABRT 22'#10'#define SIGFPE 8'#10'#define SIGSEGV 11'#10,
-    '#define SIGTERM 15'#10'#define SIG_DFL ((void (*)(int))0)'#10'#define SIG_IGN ((void (*)(int))1)'#10'#define SIG_ERR ((void (*)(int))-1)'#10'typedef int sig_atomic_t;'#10'extern "C" {'#10'void (*__cppc_sig[32])(int);'#10,
-    'void (*signal(int s, void (*f)(int)))(int)'#10'{'#10'  if (s < 0 || s >= 32) return SIG_ERR;'#10'  void (*o)(int) = __cppc_sig[s];'#10'  __cppc_sig[s] = f;'#10'  return o;'#10'}'#10'int raise(int s)'#10'{'#10,
+    '#define SIGTERM 15'#10'#define SIG_DFL ((void (*)(int))0)'#10'#define SIG_IGN ((void (*)(int))1)'#10'#define SIG_ERR ((void (*)(int))-1)'#10'typedef int sig_atomic_t;'#10,
+    '// POSIX (demande 375) : autres numeros, sigaction (memes gestionnaires que signal)'#10'#define SIGHUP 1'#10'#define SIGQUIT 3'#10'#define SIGTRAP 5'#10'#define SIGBUS 7'#10'#define SIGKILL 9'#10'#define SIGUSR1 10'#10,
+    '#define SIGUSR2 12'#10'#define SIGPIPE 13'#10'#define SIGALRM 14'#10'#define SIGCHLD 17'#10'#define SIGCONT 18'#10'#define SIGSTOP 19'#10'#define SIGTSTP 20'#10'#define SIGWINCH 28'#10'#define SA_NOCLDSTOP 1'#10'#define SA_SIGINFO 4'#10,
+    '#define SA_RESTART 0x10000000'#10'#define SA_NODEFER 0x40000000'#10'#define SA_RESETHAND 0x80000000'#10'#define SIG_BLOCK 0'#10'#define SIG_UNBLOCK 1'#10'#define SIG_SETMASK 2'#10'typedef unsigned int sigset_t;'#10,
+    'struct sigaction {'#10'  void (*sa_handler)(int);'#10'  sigset_t sa_mask;'#10'  int sa_flags;'#10'  void (*sa_sigaction)(int, void*, void*);'#10'};'#10'extern "C" {'#10'void (*__cppc_sig[32])(int);'#10,
+    'typedef void (*sighandler_t)(int);'#10'typedef void (*__sighandler_t)(int);'#10'sighandler_t signal(int s, sighandler_t f)'#10'{'#10'  if (s < 0 || s >= 32) return SIG_ERR;'#10'  void (*o)(int) = __cppc_sig[s];'#10,
+    '  __cppc_sig[s] = f;'#10'  return o;'#10'}'#10'int raise(int s)'#10'{'#10,
     '  if (s < 0 || s >= 32) return -1;'#10'  void (*f)(int) = __cppc_sig[s];'#10'  if (f == SIG_IGN) return 0;'#10'  if (f) { __cppc_sig[s] = 0; f(s); return 0; }'#10,
-    '  if (s == SIGABRT || s == SIGTERM || s == SIGINT) abort();'#10'  return 0;'#10'}'#10'}'#10'#endif'#10'%%HEADER ciso646 iso646.h cstdbool stdbool.h ccomplex clocale locale.h cwchar wchar.h cwctype wctype.h'#10,
+    '  if (s == SIGABRT || s == SIGTERM || s == SIGINT) abort();'#10'  return 0;'#10'}'#10'int sigemptyset(sigset_t* s) { *s = 0; return 0; }'#10'int sigfillset(sigset_t* s) { *s = 0xFFFFFFFF; return 0; }'#10,
+    'int sigaddset(sigset_t* s, int n) { if (n <= 0 || n >= 32) return -1; *s |= 1u << n; return 0; }'#10'int sigdelset(sigset_t* s, int n) { if (n <= 0 || n >= 32) return -1; *s &= ~(1u << n); return 0; }'#10,
+    'int sigismember(const sigset_t* s, int n) { if (n <= 0 || n >= 32) return -1; return (*s >> n) & 1; }'#10,
+    'int sigprocmask(int h, const sigset_t* s, sigset_t* o) { (void)h; (void)s; if (o) *o = 0; return 0; }'#10'int sigaction(int s, const struct sigaction* a, struct sigaction* o)'#10'{'#10,
+    '  if (s <= 0 || s >= 32) return -1;'#10'  if (o) { __memset(o, 0, sizeof(struct sigaction)); o->sa_handler = __cppc_sig[s]; }'#10'  if (a) __cppc_sig[s] = a->sa_handler;'#10'  return 0;'#10'}'#10,
+    'int kill(int pid, int s) { (void)pid; return raise(s); }'#10'}'#10'#endif'#10'%%HEADER ciso646 iso646.h cstdbool stdbool.h ccomplex clocale locale.h cwchar wchar.h cwctype wctype.h'#10,
     '// en-tetes presents pour la compatibilite (rien a declarer)'#10'%%HEADER utility initializer_list type_traits __cppc_util.h'#10'// <utility>, <initializer_list>, <type_traits> (partie) : pair, swap, move,'#10,
     '// forward, min, max, objets fonctions de comparaison'#10'#ifndef __CPPC_UTILITY'#10'#define __CPPC_UTILITY'#10'namespace std {'#10'  template <class E> class initializer_list {'#10'    const E* __p;'#10'    size_t __n;'#10,
     '  public:'#10'    typedef E value_type;'#10'    typedef const E& reference;'#10'    typedef const E& const_reference;'#10'    typedef size_t size_type;'#10'    typedef const E* iterator;'#10,
@@ -3197,7 +3324,314 @@ Const
     'typedef char* LPSTR;'#10'typedef const char* LPCSTR;'#10'typedef void* FARPROC;'#10'#if defined(_WIN32)'#10'extern "C" {'#10,
     '__import("KERNEL32", 1) HMODULE LoadLibraryA(LPCSTR n);'#10'__import("KERNEL32", 1) FARPROC GetProcAddress(HMODULE h, LPCSTR n);'#10,
     '__import("KERNEL32", 1) BOOL FreeLibrary(HMODULE h);'#10'__import("KERNEL32", 1) HMODULE GetModuleHandleA(LPCSTR n);'#10'__import("KERNEL32", 1) DWORD GetLastError();'#10,
-    '}'#10'#define LoadLibrary LoadLibraryA'#10'#define GetModuleHandle GetModuleHandleA'#10'#endif'#10'#endif'#10,
+    '}'#10'#define LoadLibrary LoadLibraryA'#10'#define GetModuleHandle GetModuleHandleA'#10'#endif'#10'// demande 375 : types et fonctions de la console, des fichiers et des disques'#10'typedef short SHORT;'#10,
+    'typedef unsigned short USHORT;'#10'typedef unsigned long ULONG;'#10'typedef int INT;'#10'typedef char CHAR;'#10'typedef unsigned short WCHAR;'#10'typedef float FLOAT;'#10'typedef long long LONGLONG;'#10,
+    'typedef unsigned long long ULONGLONG;'#10'typedef DWORD* LPDWORD;'#10'typedef BYTE* LPBYTE;'#10'typedef void* PVOID;'#10'typedef const void* LPCVOID;'#10,
+    'typedef union { struct { DWORD LowPart; DWORD HighPart; } u; ULONGLONG QuadPart; } ULARGE_INTEGER;'#10'typedef union { struct { DWORD LowPart; LONG HighPart; } u; LONGLONG QuadPart; } LARGE_INTEGER;'#10,
+    'typedef ULARGE_INTEGER* PULARGE_INTEGER;'#10'typedef struct { SHORT X; SHORT Y; } COORD;'#10'typedef struct { SHORT Left; SHORT Top; SHORT Right; SHORT Bottom; } SMALL_RECT;'#10'typedef struct {'#10'  COORD dwSize;'#10,
+    '  COORD dwCursorPosition;'#10'  WORD wAttributes;'#10'  SMALL_RECT srWindow;'#10'  COORD dwMaximumWindowSize;'#10'} CONSOLE_SCREEN_BUFFER_INFO;'#10'typedef CONSOLE_SCREEN_BUFFER_INFO* PCONSOLE_SCREEN_BUFFER_INFO;'#10,
+    'typedef struct { DWORD dwLowDateTime; DWORD dwHighDateTime; } FILETIME;'#10'typedef struct { WORD wYear, wMonth, wDayOfWeek, wDay, wHour, wMinute, wSecond, wMilliseconds; } SYSTEMTIME;'#10'typedef struct {'#10,
+    '  DWORD dwFileAttributes;'#10'  FILETIME ftCreationTime, ftLastAccessTime, ftLastWriteTime;'#10'  DWORD nFileSizeHigh, nFileSizeLow, dwReserved0, dwReserved1;'#10'  CHAR cFileName[260];'#10,
+    '  CHAR cAlternateFileName[14];'#10'} WIN32_FIND_DATAA;'#10'typedef WIN32_FIND_DATAA WIN32_FIND_DATA;'#10'#define MAX_PATH 260'#10'#define STD_INPUT_HANDLE ((DWORD)-10)'#10'#define STD_OUTPUT_HANDLE ((DWORD)-11)'#10,
+    '#define STD_ERROR_HANDLE ((DWORD)-12)'#10'#define INVALID_HANDLE_VALUE ((HANDLE)(long)-1)'#10'#define ENABLE_PROCESSED_INPUT 0x0001'#10'#define ENABLE_LINE_INPUT 0x0002'#10'#define ENABLE_ECHO_INPUT 0x0004'#10,
+    '#define ENABLE_PROCESSED_OUTPUT 0x0001'#10'#define ENABLE_WRAP_AT_EOL_OUTPUT 0x0002'#10'#define ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004'#10'#define FILE_ATTRIBUTE_READONLY 0x01'#10,
+    '#define FILE_ATTRIBUTE_HIDDEN 0x02'#10'#define FILE_ATTRIBUTE_SYSTEM 0x04'#10'#define FILE_ATTRIBUTE_DIRECTORY 0x10'#10'#define FILE_ATTRIBUTE_ARCHIVE 0x20'#10'#define FILE_ATTRIBUTE_NORMAL 0x80'#10,
+    '#define CP_UTF8 65001'#10'#if defined(_WIN32)'#10'#include <__cppc_w32.h>'#10'extern "C" {'#10'// la bibliotheque de CPPC declare GetStdHandle et GetConsoleMode avec des int'#10,
+    '#define GetStdHandle(n) ((HANDLE)GetStdHandle((int)(n)))'#10'#define GetConsoleMode(h, m) GetConsoleMode((int)(h), (int*)(m))'#10'// page de codes de la console : retenue (la sortie d''un source en UTF-8 est'#10,
+    '// traduite en page 850 par la bibliotheque, sous Windows comme sous OS2-Zero)'#10'UINT __cppc_wocp = 850, __cppc_wicp = 850;'#10'BOOL SetConsoleOutputCP(UINT cp) { __cppc_wocp = cp; return 1; }'#10,
+    'UINT GetConsoleOutputCP() { return __cppc_wocp; }'#10'BOOL SetConsoleCP(UINT cp) { __cppc_wicp = cp; return 1; }'#10'UINT GetConsoleCP() { return __cppc_wicp; }'#10,
+    '// GetDiskFreeSpaceExA par GetDiskFreeSpaceA (OS2-Zero n''a que celle-ci)'#10'BOOL GetDiskFreeSpaceExA(LPCSTR d, ULARGE_INTEGER* av, ULARGE_INTEGER* tot, ULARGE_INTEGER* fr)'#10'{'#10'  char root[4];'#10,
+    '  if (d && d[0] && d[1] == '':'') { root[0] = d[0]; root[1] = '':''; root[2] = 92; root[3] = 0; d = root; }'#10'  DWORD spc = 0, bps = 0, f = 0, t = 0;'#10,
+    '  if (!GetDiskFreeSpaceA(d, &spc, &bps, &f, &t)) return 0;'#10'  ULONGLONG c = (ULONGLONG)spc * bps;'#10'  if (av) av->QuadPart = c * f;'#10'  if (tot) tot->QuadPart = c * t;'#10'  if (fr) fr->QuadPart = c * f;'#10,
+    '  return 1;'#10'}'#10'}'#10'#define GetDiskFreeSpaceEx GetDiskFreeSpaceExA'#10'#define FindFirstFile FindFirstFileA'#10'#define FindNextFile FindNextFileA'#10'#define CreateDirectory CreateDirectoryA'#10,
+    '#define RemoveDirectory RemoveDirectoryA'#10'#define SetCurrentDirectory SetCurrentDirectoryA'#10'#define GetCurrentDirectory GetCurrentDirectoryA'#10'#define GetFullPathName GetFullPathNameA'#10,
+    '#define DeleteFile DeleteFileA'#10'#define MoveFile MoveFileA'#10'#define GetFileAttributes GetFileAttributesA'#10'#endif'#10'#endif'#10,
+    { en-tetes POSIX et Windows (demande 375) : unistd.h, dirent.h, sys/*.h, termios.h, conio.h... }
+    '%%HEADER __cppc_w32.h'#10'// <__cppc_w32.h> : fonctions de KERNEL32 de la console, des fichiers et des'#10'// disques, pour <windows.h>, <conio.h> et les en-tetes POSIX (demande 375).'#10,
+    '// Chacune n''est importee que si le programme l''appelle (convention 5) :'#10'// toutes existent dans le noyau d''OS2-Zero.'#10'#ifndef __CPPC_W32_H'#10'#define __CPPC_W32_H'#10'#if defined(_WIN32)'#10'extern "C" {'#10,
+    '__import("KERNEL32", 5) void* FindFirstFileA(const char* nm, void* fd);'#10'__import("KERNEL32", 5) int FindNextFileA(void* h, void* fd);'#10'__import("KERNEL32", 5) int FindClose(void* h);'#10,
+    '__import("KERNEL32", 5) int CreateDirectoryA(const char* nm, void* sec);'#10'__import("KERNEL32", 5) int RemoveDirectoryA(const char* nm);'#10,
+    '__import("KERNEL32", 5) int SetCurrentDirectoryA(const char* nm);'#10'__import("KERNEL32", 5) unsigned long GetCurrentDirectoryA(unsigned long n, char* b);'#10,
+    '__import("KERNEL32", 5) unsigned long GetFullPathNameA(const char* nm, unsigned long n, char* b, char** pf);'#10,
+    '__import("KERNEL32", 5) int GetDiskFreeSpaceA(const char* root, unsigned long* spc, unsigned long* bps, unsigned long* fr, unsigned long* tot);'#10,
+    '__import("KERNEL32", 5) int FileTimeToLocalFileTime(const void* ft, void* lft);'#10'__import("KERNEL32", 5) unsigned long GetFileSize(void* h, unsigned long* phi);'#10,
+    '__import("KERNEL32", 5) int GetFileTime(void* h, void* c, void* a, void* w);'#10'__import("KERNEL32", 5) int GetNumberOfConsoleInputEvents(void* h, unsigned long* n);'#10,
+    '__import("KERNEL32", 5) int PeekConsoleInputA(void* h, void* r, unsigned long n, unsigned long* pn);'#10,
+    '__import("KERNEL32", 5) int ReadConsoleInputA(void* h, void* r, unsigned long n, unsigned long* pn);'#10'__import("KERNEL32", 5) int FlushConsoleInputBuffer(void* h);'#10,
+    '__import("KERNEL32", 5) int GetConsoleScreenBufferInfo(void* h, void* b);'#10'__import("KERNEL32", 5) int SetConsoleMode(void* h, unsigned long m);'#10,
+    '__import("KERNEL32", 5) int SetConsoleCursorPosition(void* h, unsigned long xy);'#10'__import("KERNEL32", 5) int SetConsoleTextAttribute(void* h, unsigned short a);'#10,
+    '__import("KERNEL32", 5) char* GetEnvironmentStringsA();'#10'__import("KERNEL32", 5) unsigned long GetLastError();'#10'}'#10'#endif'#10'#endif'#10'%%HEADER __cppc_key.h'#10,
+    '// <__cppc_key.h> : clavier sans attente ni echo, pour <conio.h> et le mode'#10'// brut de <termios.h> (demande 375). OS/2 : DosDevIOCtl du clavier'#10,
+    '// (categorie 4, fonctions 74h et 75h) ; Windows : evenements de la console ;'#10'// MS-DOS : INT 16h ; Linux : FIONREAD et read.'#10'#ifndef __CPPC_KEY_H'#10'#define __CPPC_KEY_H'#10'#if defined(_WIN32)'#10,
+    '#include <__cppc_w32.h>'#10'#endif'#10'extern "C" {'#10'#if defined(__OS2__)'#10,
+    '__import("DOSCALLS", 4) int DosDevIOCtl(int h, unsigned cat, unsigned fn, void* pp, unsigned cbp, unsigned* pcbp, void* pd, unsigned cbd, unsigned* pcbd);'#10'int __px_kbdh = -2;'#10'int __px_kbd()'#10'{'#10,
+    '  if (__px_kbdh == -2) {'#10'    // KBD$ (OS/2) ; sinon l''entree standard (OS2-Zero)'#10'    int h = 0, act = 0;'#10'    if (DosOpen("KBD$", &h, &act, 0, 0, 1, 0x40, 0) == 0) __px_kbdh = h; else __px_kbdh = 0;'#10,
+    '  }'#10'  return __px_kbdh;'#10'}'#10'#endif'#10'#if defined(_WIN32)'#10'// touche enfoncee d''un INPUT_RECORD (20 octets) : (code << 8) | caractere,'#10'// -1 si l''evenement n''est pas une touche utile'#10,
+    'int __px_w32key(const unsigned char* r)'#10'{'#10'  if ((r[0] | (r[1] << 8)) != 1 || !(r[4] | r[5] | r[6] | r[7])) return -1;'#10,
+    '  unsigned vk = r[10] | (r[11] << 8), sc = r[12], ch = r[14], st = r[16] | (r[17] << 8);'#10,
+    '  if (vk == 16 || vk == 17 || vk == 18 || vk == 20 || vk == 144 || vk == 145 || vk == 91 || vk == 92) return -1;'#10'  // Alt+lettre : code de balayage seul, comme au clavier du PC'#10,
+    '  if ((st & 3) && ((ch >= ''a'' && ch <= ''z'') || (ch >= ''A'' && ch <= ''Z''))) ch = 0;'#10'  if (ch == 0 && sc == 0) return -1;'#10'  return (int)((sc << 8) | ch);'#10'}'#10'#endif'#10,
+    '#if defined(__linux__) || defined(__APPLE__)'#10'#if defined(__APPLE__)'#10'#define __PX_FIONREAD 0x4004667F'#10'#else'#10'#define __PX_FIONREAD 0x541B'#10'#endif'#10'#endif'#10#10'// une touche est-elle prete (sans attendre) ?'#10,
+    'int __px_kbhit()'#10'{'#10'#if defined(__OS2__)'#10'  unsigned char ki[16];'#10'  unsigned dl = 10;'#10'  __memset(ki, 0, sizeof(ki));'#10'  if (DosDevIOCtl(__px_kbd(), 4, 0x75, 0, 0, 0, ki, 10, &dl) != 0) return 0;'#10,
+    '  return (ki[2] & 0x40) != 0;'#10'#elif defined(_WIN32)'#10'  for (;;) {'#10'    unsigned long n = 0;'#10'    unsigned char r[24];'#10'    if (!GetNumberOfConsoleInputEvents((void*)__os_hin, &n) || n == 0) return 0;'#10,
+    '    if (!PeekConsoleInputA((void*)__os_hin, r, 1, &n) || n == 0) return 0;'#10'    if (__px_w32key(r) >= 0) return 1;'#10'    ReadConsoleInputA((void*)__os_hin, r, 1, &n);'#10'  }'#10'#elif defined(__MSDOS__)'#10,
+    '  __os_setregs(0x0100, 0, 0, 0);'#10'  __os_int(0x16);'#10'  return (__os_regs[8] & 0x40) == 0;'#10'#else'#10'  int n = 0;'#10'  if (__syscall(__NR_ioctl, 0, __PX_FIONREAD, (int)&n) < 0) return 0;'#10'  return n > 0;'#10'#endif'#10,
+    '}'#10#10'// attend une touche : (code de balayage << 8) | caractere ; -1 a la fin'#10'int __px_getkey()'#10'{'#10'#if defined(__OS2__)'#10'  unsigned char ki[16];'#10'  unsigned short w = 0;'#10'  unsigned pl = 2, dl = 10;'#10,
+    '  for (;;) {'#10'    __memset(ki, 0, sizeof(ki));'#10'    if (DosDevIOCtl(__px_kbd(), 4, 0x74, &w, 2, &pl, ki, 10, &dl) != 0) {'#10'      unsigned char c = 0;'#10'      int a = 0;'#10,
+    '      if (DosRead(0, &c, 1, &a) != 0 || a == 0) return -1;'#10'      return c;'#10'    }'#10'    if (ki[0] || ki[1]) return (ki[1] << 8) | ki[0];'#10'  }'#10'#elif defined(_WIN32)'#10'  for (;;) {'#10'    unsigned long n = 0;'#10,
+    '    unsigned char r[24];'#10'    if (!ReadConsoleInputA((void*)__os_hin, r, 1, &n)) {'#10'      unsigned char c = 0;'#10'      if (__os_read(0, &c, 1) <= 0) return -1;'#10'      return c;'#10'    }'#10,
+    '    if (n == 0) continue;'#10'    int k = __px_w32key(r);'#10'    if (k >= 0) return k;'#10'  }'#10'#elif defined(__MSDOS__)'#10'  __os_setregs(0x0000, 0, 0, 0);'#10'  __os_int(0x16);'#10'  return __os_regs[0];'#10'#else'#10,
+    '  unsigned char c = 0;'#10'  if (__os_read(0, &c, 1) <= 0) return -1;'#10'  return c;'#10'#endif'#10'}'#10'}'#10'#endif'#10,
+    '%%HEADER __cppc_posix.h unistd.h dirent.h sys/stat.h sys/types.h sys/time.h sys/ioctl.h sys/select.h sys/statvfs.h sys/statfs.h sys/vfs.h sys/param.h sys/utsname.h termios.h fcntl.h sys/fcntl.h poll.h',
+    ' io.h direct.h'#10'// En-tetes POSIX et Windows (MinGW) de CPPC (demande 375) : <unistd.h>,'#10'// <dirent.h>, <sys/stat.h>, <sys/types.h>, <sys/time.h>, <sys/ioctl.h>,'#10,
+    '// <sys/select.h>, <sys/statvfs.h>, <termios.h>, <fcntl.h>, <poll.h>,'#10'// <io.h>, <direct.h>. Un seul en-tete pour tous ces noms. Mise en oeuvre :'#10,
+    '// OS/2 par DOSCALLS (DosFindFirst, DosQueryPathInfo, DosQueryFSInfo,'#10'// DosCreateDir, DosSetCurrentDir, DosDevIOCtl du clavier...), Windows par'#10,
+    '// KERNEL32 (FindFirstFileA, GetDiskFreeSpaceA, console...), MS-DOS par'#10'// INT 21h et INT 16h, Linux par ses appels systeme ; macOS et Android :'#10'// repertoires et stat rendent -1 (ENOSYS).'#10,
+    '#ifndef __CPPC_POSIX_H'#10'#define __CPPC_POSIX_H'#10'#include <cerrno>'#10'#include <cstring>'#10'#include <cstdlib>'#10'#include <ctime>'#10'#include <cstdarg>'#10'#include <__cppc_key.h>'#10'extern "C" {'#10'#ifndef ENOTTY'#10,
+    '#define EINTR 4'#10'#define ENXIO 6'#10'#define E2BIG 7'#10'#define ENOEXEC 8'#10'#define ECHILD 10'#10'#define EAGAIN 11'#10'#define EFAULT 14'#10'#define EBUSY 16'#10'#define EXDEV 18'#10'#define ENODEV 19'#10'#define ENOTDIR 20'#10,
+    '#define EISDIR 21'#10'#define ENFILE 23'#10'#define ENOTTY 25'#10'#define EFBIG 27'#10'#define ESPIPE 29'#10'#define EROFS 30'#10'#define EMLINK 31'#10'#define EPIPE 32'#10'#define ENAMETOOLONG 36'#10'#define ENOSYS 38'#10,
+    '#define ENOTEMPTY 39'#10'#endif'#10'typedef int ssize_t;'#10'typedef long off_t;'#10'typedef unsigned int mode_t;'#10'typedef unsigned int dev_t;'#10'typedef unsigned int ino_t;'#10'typedef unsigned int nlink_t;'#10,
+    'typedef unsigned int uid_t;'#10'typedef unsigned int gid_t;'#10'typedef int pid_t;'#10'typedef long blksize_t;'#10'typedef long blkcnt_t;'#10'typedef unsigned long fsblkcnt_t;'#10'typedef unsigned long fsfilcnt_t;'#10,
+    'typedef long suseconds_t;'#10'typedef unsigned int useconds_t;'#10'#define STDIN_FILENO 0'#10'#define STDOUT_FILENO 1'#10'#define STDERR_FILENO 2'#10'#define F_OK 0'#10'#define X_OK 1'#10'#define W_OK 2'#10'#define R_OK 4'#10,
+    '#ifndef SEEK_SET'#10'#define SEEK_SET 0'#10'#define SEEK_CUR 1'#10'#define SEEK_END 2'#10'#endif'#10'#define PATH_MAX 260'#10'#define MAXPATHLEN 260'#10'#define NAME_MAX 255'#10'#define _MAX_PATH 260'#10'#define O_RDONLY 0'#10,
+    '#define O_WRONLY 1'#10'#define O_RDWR 2'#10'#define O_ACCMODE 3'#10'#define O_CREAT 0x40'#10'#define O_EXCL 0x80'#10'#define O_NOCTTY 0x100'#10'#define O_TRUNC 0x200'#10'#define O_APPEND 0x400'#10'#define O_NONBLOCK 0x800'#10,
+    '#define O_BINARY 0'#10'#define O_TEXT 0'#10'#define _O_RDONLY O_RDONLY'#10'#define _O_WRONLY O_WRONLY'#10'#define _O_RDWR O_RDWR'#10'#define _O_CREAT O_CREAT'#10'#define _O_TRUNC O_TRUNC'#10'#define _O_APPEND O_APPEND'#10,
+    '#define _O_EXCL O_EXCL'#10'#define _O_BINARY 0'#10'#define _O_TEXT 0'#10'#define S_IFMT 0170000'#10'#define S_IFDIR 0040000'#10'#define S_IFCHR 0020000'#10'#define S_IFIFO 0010000'#10'#define S_IFREG 0100000'#10,
+    '#define S_IFLNK 0120000'#10'#define S_IFBLK 0060000'#10'#define S_IFSOCK 0140000'#10'#define S_ISDIR(m) (((m) & S_IFMT) == S_IFDIR)'#10'#define S_ISREG(m) (((m) & S_IFMT) == S_IFREG)'#10,
+    '#define S_ISCHR(m) (((m) & S_IFMT) == S_IFCHR)'#10'#define S_ISFIFO(m) (((m) & S_IFMT) == S_IFIFO)'#10'#define S_ISLNK(m) (((m) & S_IFMT) == S_IFLNK)'#10'#define S_ISBLK(m) (((m) & S_IFMT) == S_IFBLK)'#10,
+    '#define S_ISSOCK(m) (((m) & S_IFMT) == S_IFSOCK)'#10'#define S_IRWXU 0700'#10'#define S_IRUSR 0400'#10'#define S_IWUSR 0200'#10'#define S_IXUSR 0100'#10'#define S_IRWXG 070'#10'#define S_IRGRP 040'#10'#define S_IWGRP 020'#10,
+    '#define S_IXGRP 010'#10'#define S_IRWXO 07'#10'#define S_IROTH 04'#10'#define S_IWOTH 02'#10'#define S_IXOTH 01'#10'#define S_IREAD S_IRUSR'#10'#define S_IWRITE S_IWUSR'#10'#define S_IEXEC S_IXUSR'#10'#define _S_IFMT S_IFMT'#10,
+    '#define _S_IFDIR S_IFDIR'#10'#define _S_IFREG S_IFREG'#10'#define _S_IFCHR S_IFCHR'#10'#define _S_IREAD S_IRUSR'#10'#define _S_IWRITE S_IWUSR'#10'struct stat {'#10'  dev_t st_dev;'#10'  ino_t st_ino;'#10'  mode_t st_mode;'#10,
+    '  nlink_t st_nlink;'#10'  uid_t st_uid;'#10'  gid_t st_gid;'#10'  dev_t st_rdev;'#10'  off_t st_size;'#10'  blksize_t st_blksize;'#10'  blkcnt_t st_blocks;'#10'  time_t st_atime;'#10'  time_t st_mtime;'#10'  time_t st_ctime;'#10'};'#10,
+    'struct statvfs {'#10'  unsigned long f_bsize, f_frsize;'#10'  fsblkcnt_t f_blocks, f_bfree, f_bavail;'#10'  fsfilcnt_t f_files, f_ffree, f_favail;'#10'  unsigned long f_fsid, f_flag, f_namemax;'#10'};'#10,
+    'struct timeval { time_t tv_sec; suseconds_t tv_usec; };'#10'struct timezone { int tz_minuteswest; int tz_dsttime; };'#10'#define DT_UNKNOWN 0'#10'#define DT_FIFO 1'#10'#define DT_CHR 2'#10'#define DT_DIR 4'#10,
+    '#define DT_REG 8'#10'struct dirent {'#10'  ino_t d_ino;'#10'  off_t d_off;'#10'  unsigned short d_reclen;'#10'  unsigned char d_type;'#10'  char d_name[260];'#10'};'#10'struct __cppc_dir {'#10'  int h, first, done, n, pos;'#10,
+    '  struct dirent ent;'#10'  unsigned char buf[1024];'#10'};'#10'typedef struct __cppc_dir DIR;'#10'typedef unsigned int tcflag_t;'#10'typedef unsigned char cc_t;'#10'typedef unsigned int speed_t;'#10'#define NCCS 32'#10,
+    'struct termios {'#10'  tcflag_t c_iflag, c_oflag, c_cflag, c_lflag;'#10'  cc_t c_line;'#10'  cc_t c_cc[NCCS];'#10'  speed_t c_ispeed, c_ospeed;'#10'};'#10'#define VINTR 0'#10'#define VQUIT 1'#10'#define VERASE 2'#10'#define VKILL 3'#10,
+    '#define VEOF 4'#10'#define VTIME 5'#10'#define VMIN 6'#10'#define VSTART 8'#10'#define VSTOP 9'#10'#define VSUSP 10'#10'#define IGNBRK 0000001'#10'#define BRKINT 0000002'#10'#define IGNPAR 0000004'#10'#define PARMRK 0000010'#10,
+    '#define INPCK 0000020'#10'#define ISTRIP 0000040'#10'#define INLCR 0000100'#10'#define IGNCR 0000200'#10'#define ICRNL 0000400'#10'#define IXON 0002000'#10'#define IXANY 0004000'#10'#define IXOFF 0010000'#10'#define OPOST 0000001'#10,
+    '#define ONLCR 0000004'#10'#define CSIZE 0000060'#10'#define CS5 0000000'#10'#define CS6 0000020'#10'#define CS7 0000040'#10'#define CS8 0000060'#10'#define CSTOPB 0000100'#10'#define CREAD 0000200'#10'#define PARENB 0000400'#10,
+    '#define CLOCAL 0004000'#10'#define ISIG 0000001'#10'#define ICANON 0000002'#10'#define ECHO 0000010'#10'#define ECHOE 0000020'#10'#define ECHOK 0000040'#10'#define ECHONL 0000100'#10'#define NOFLSH 0000200'#10,
+    '#define TOSTOP 0000400'#10'#define IEXTEN 0100000'#10'#define TCSANOW 0'#10'#define TCSADRAIN 1'#10'#define TCSAFLUSH 2'#10'#define TCIFLUSH 0'#10'#define TCOFLUSH 1'#10'#define TCIOFLUSH 2'#10'#define B0 0'#10'#define B9600 0000015'#10,
+    '#define B19200 0000016'#10'#define B38400 0000017'#10'struct winsize { unsigned short ws_row, ws_col, ws_xpixel, ws_ypixel; };'#10'#define TCGETS 0x5401'#10'#define TCSETS 0x5402'#10'#define TCSETSW 0x5403'#10,
+    '#define TCSETSF 0x5404'#10'#define TIOCGWINSZ 0x5413'#10'#define TIOCSWINSZ 0x5414'#10'#define FIONREAD 0x541B'#10'#define FD_SETSIZE 64'#10'typedef struct { unsigned fds_bits[FD_SETSIZE / 32]; } fd_set;'#10,
+    '#define FD_ZERO(s) __memset((s), 0, sizeof(fd_set))'#10'#define FD_SET(d, s) ((s)->fds_bits[(unsigned)(d) >> 5] |= 1u << ((d) & 31))'#10,
+    '#define FD_CLR(d, s) ((s)->fds_bits[(unsigned)(d) >> 5] &= ~(1u << ((d) & 31)))'#10'#define FD_ISSET(d, s) (((s)->fds_bits[(unsigned)(d) >> 5] >> ((d) & 31)) & 1)'#10,
+    'struct pollfd { int fd; short events; short revents; };'#10'typedef unsigned int nfds_t;'#10'#define POLLIN 1'#10'#define POLLPRI 2'#10'#define POLLOUT 4'#10'#define POLLERR 8'#10'#define POLLHUP 16'#10'#define POLLNVAL 32'#10,
+    'struct utsname { char sysname[65], nodename[65], release[65], version[65], machine[65]; };'#10#10'// numeros des appels systeme supplementaires de Linux i386 et x86-64'#10,
+    '#if defined(__linux__) && !defined(__CPPC_ANDROID64__)'#10'#if defined(__CPPC_LINUX64__)'#10'#define __NR_stat 4'#10'#define __NR_fstat 5'#10'#define __NR_poll 7'#10'#define __NR_getcwd 79'#10'#define __NR_chdir 80'#10,
+    '#define __NR_mkdir 83'#10'#define __NR_rmdir 84'#10'#define __NR_statfs 137'#10'#define __NR_getdents64 217'#10'#else'#10'#define __NR_chdir 12'#10'#define __NR_mkdir 39'#10'#define __NR_rmdir 40'#10'#define __NR_poll 168'#10,
+    '#define __NR_getcwd 183'#10'#define __NR_stat 195'#10'#define __NR_fstat 197'#10'#define __NR_getdents64 220'#10'#define __NR_statfs 268'#10'#endif'#10'#define __CPPC_PXLINUX 1'#10'#endif'#10,
+    '#if defined(__linux__) || defined(__APPLE__)'#10'#define __CPPC_PXUNIX 1'#10'#endif'#10#10'#if defined(__OS2__)'#10,
+    '__import("DOSCALLS", 4) int DosFindFirst(const char* spec, unsigned* ph, unsigned attr, void* buf, unsigned cb, unsigned* pcnt, unsigned lvl);'#10,
+    '__import("DOSCALLS", 4) int DosFindNext(unsigned h, void* buf, unsigned cb, unsigned* pcnt);'#10'__import("DOSCALLS", 4) int DosFindClose(unsigned h);'#10,
+    '__import("DOSCALLS", 4) int DosQueryFileInfo(int h, int lvl, void* b, int cb);'#10'__import("DOSCALLS", 4) int DosQueryFSInfo(unsigned disk, unsigned lvl, void* b, unsigned cb);'#10,
+    '__import("DOSCALLS", 4) int DosCreateDir(const char* nm, void* eaop);'#10'__import("DOSCALLS", 4) int DosDeleteDir(const char* nm);'#10'__import("DOSCALLS", 4) int DosSetCurrentDir(const char* nm);'#10,
+    '__import("DOSCALLS", 4) int DosQueryCurrentDir(unsigned disk, char* b, unsigned* pcb);'#10'__import("DOSCALLS", 4) int DosQueryCurrentDisk(unsigned* pdisk, unsigned* pmap);'#10,
+    '__import("DOSCALLS", 4) int DosSetDefaultDisk(unsigned disk);'#10'__import("DOSCALLS", 4) int DosGetInfoBlocks(void** pptib, void** pppib);'#10'#endif'#10,
+    '// ---------------- erreurs, chemins, dates ----------------'#10#10'// code d''erreur d''OS/2, de Windows ou de MS-DOS -> errno'#10'int __px_oserr(int e)'#10'{'#10'  switch (e) {'#10'    case 0: return 0;'#10,
+    '    case 2: case 3: case 15: case 18: case 161: return ENOENT;'#10'    case 4: return EMFILE;'#10'    case 5: case 19: case 32: case 33: case 82: return EACCES;'#10'    case 6: return EBADF;'#10,
+    '    case 8: return ENOMEM;'#10'    case 16: return EBUSY;'#10'    case 17: return EXDEV;'#10'    case 80: case 183: return EEXIST;'#10'    case 87: return EINVAL;'#10'    case 112: return ENOSPC;'#10,
+    '    case 145: return ENOTEMPTY;'#10'    case 206: return ENAMETOOLONG;'#10'    case 267: return ENOTDIR;'#10'  }'#10'  return EIO;'#10'}'#10'int __px_fail(int e) { errno = e; return -1; }'#10,
+    'int __px_osfail(int e) { errno = __px_oserr(e); return -1; }'#10'#if defined(__CPPC_PXLINUX)'#10'// resultat d''un appel de Linux : -errno -> -1 et errno'#10,
+    'int __px_sys(int r) { if (r < 0 && r > -4096) { errno = -r; return -1; } return r; }'#10'#endif'#10#10'// chemin pour le systeme : / -> \ (OS/2, Windows, MS-DOS), sans barre finale'#10,
+    '// (sauf la racine) ; rend 0 si le chemin est trop long'#10'int __px_path(const char* p, char* b, int n)'#10'{'#10'  int i = 0;'#10'  if (!p) return 0;'#10'  for (; p[i]; i++) {'#10'    if (i >= n - 3) return 0;'#10,
+    '#if defined(__CPPC_PXUNIX)'#10'    b[i] = p[i];'#10'#else'#10'    b[i] = p[i] == ''/'' ? ''\\'' : p[i];'#10'#endif'#10'  }'#10'  b[i] = 0;'#10,
+    '  while (i > 1 && (b[i - 1] == ''\\'' || b[i - 1] == ''/'') && !(i == 3 && b[1] == '':'')) b[--i] = 0;'#10'  return 1;'#10'}'#10#10'// jours depuis le 1er janvier 1970'#10'long __px_days(int y, int m, int d)'#10'{'#10,
+    '  if (m <= 2) y--;'#10'  int era = (y >= 0 ? y : y - 399) / 400;'#10'  int yoe = y - era * 400;'#10'  int doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1;'#10'  int doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;'#10,
+    '  return (long)era * 146097 + doe - 719468;'#10'}'#10'time_t __px_mktime(int y, int mo, int d, int h, int mi, int s)'#10'{'#10'  return ((__px_days(y, mo, d) * 24 + h) * 60 + mi) * 60 + s;'#10'}'#10,
+    '// date et heure de FAT, de HPFS et de DosFindFirst (FDATE, FTIME)'#10'time_t __px_fdate(unsigned dt, unsigned tm)'#10'{'#10'  if (dt == 0) return 0;'#10,
+    '  return __px_mktime(1980 + ((dt >> 9) & 127), (dt >> 5) & 15, dt & 31, (tm >> 11) & 31, (tm >> 5) & 63, (tm & 31) * 2);'#10'}'#10'unsigned __px_u16(const unsigned char* p) { return p[0] | (p[1] << 8); }'#10,
+    'unsigned __px_u32(const unsigned char* p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((unsigned)p[3] << 24); }'#10'#if defined(_WIN32)'#10'// FILETIME (UTC) -> heure locale -> secondes depuis 1970'#10,
+    'time_t __px_filetime(const unsigned* ft)'#10'{'#10'  unsigned l[2];'#10'  // OS2-Zero : date et heure DOS (heure locale) dans le mot bas, ''OS2T'' dans le haut'#10,
+    '  if (ft[1] == 0x5432534F) return __px_fdate(ft[0] >> 16, ft[0] & 0xFFFF);'#10'  if (!FileTimeToLocalFileTime(ft, l)) { l[0] = ft[0]; l[1] = ft[1]; }'#10,
+    '  unsigned long long t = ((unsigned long long)l[1] << 32) | l[0];'#10'  if (t < 116444736000000000ULL) return 0;'#10'  return (time_t)((t - 116444736000000000ULL) / 10000000ULL);'#10'}'#10'#endif'#10,
+    '#if defined(__MSDOS__)'#10'unsigned char __px_dta[64];'#10'void __px_setdta(void* p)'#10'{'#10'  __os_setregs(0x1A00, 0, 0, 0);'#10'  __os_setptr(3, 6, p);'#10'  __os_int(0x21);'#10'}'#10'#endif'#10#10,
+    '// ---------------- stat ----------------'#10#10'int __px_tty(int fd);'#10#10'int stat(const char* p, struct stat* s)'#10'{'#10'  char b[264];'#10'  if (!__px_path(p, b, sizeof(b))) return __px_fail(ENAMETOOLONG);'#10,
+    '  if (!b[0]) return __px_fail(ENOENT);'#10'  __memset(s, 0, sizeof(struct stat));'#10'  s->st_nlink = 1;'#10'  s->st_blksize = 512;'#10'#if defined(__CPPC_PXLINUX)'#10'  unsigned k[40];'#10,
+    '  int r = __px_sys(__syscall(__NR_stat, (int)b, (int)k, 0));'#10'  if (r < 0) return -1;'#10'#if defined(__CPPC_LINUX64__)'#10,
+    '  s->st_dev = k[0]; s->st_ino = k[2]; s->st_nlink = k[4]; s->st_mode = k[6]; s->st_uid = k[7]; s->st_gid = k[8];'#10'  s->st_rdev = k[10]; s->st_size = k[12]; s->st_blksize = k[14]; s->st_blocks = k[16];'#10,
+    '  s->st_atime = k[18]; s->st_mtime = k[22]; s->st_ctime = k[26];'#10'#else'#10'  s->st_dev = k[0]; s->st_ino = k[3]; s->st_mode = k[4]; s->st_nlink = k[5]; s->st_uid = k[6]; s->st_gid = k[7];'#10,
+    '  s->st_rdev = k[8]; s->st_size = k[11]; s->st_blksize = k[13]; s->st_blocks = k[14];'#10'  s->st_atime = k[16]; s->st_mtime = k[18]; s->st_ctime = k[20];'#10'#endif'#10'  return 0;'#10'#elif defined(__OS2__)'#10,
+    '  char f[264];'#10'  unsigned char fs[32];'#10'  // chemin complet (., .., unite seule)'#10'  if (DosQueryPathInfo(b, 5, f, sizeof(f)) != 0) __memmove(f, b, sizeof(f));'#10'  int r = DosQueryPathInfo(f, 1, fs, 24);'#10,
+    '  if (r) return __px_osfail(r);'#10'  unsigned a = __px_u32(fs + 20);'#10'  s->st_mode = (a & 16) ? (S_IFDIR | 0755) : (S_IFREG | ((a & 1) ? 0444 : 0666));'#10'  s->st_size = __px_u32(fs + 12);'#10,
+    '  s->st_blocks = (s->st_size + 511) / 512;'#10'  s->st_mtime = __px_fdate(__px_u16(fs + 8), __px_u16(fs + 10));'#10'  s->st_atime = __px_fdate(__px_u16(fs + 4), __px_u16(fs + 6));'#10,
+    '  s->st_ctime = __px_fdate(__px_u16(fs), __px_u16(fs + 2));'#10'  if (!s->st_atime) s->st_atime = s->st_mtime;'#10'  if (!s->st_ctime) s->st_ctime = s->st_mtime;'#10,
+    '  if (f[0] && f[1] == '':'') s->st_dev = (f[0] | 32) - ''a'';'#10'  return 0;'#10'#elif defined(_WIN32)'#10'  char f[264];'#10'  unsigned char fd[320];'#10,
+    '  if (!GetFullPathNameA(b, sizeof(f), f, 0)) __memmove(f, b, sizeof(f));'#10'  int n = __cppc_strlen(f);'#10'  if (n <= 3 && n >= 2 && f[1] == '':'') {'#10'    // racine d''une unite'#10,
+    '    unsigned a = GetFileAttributesA(f);'#10'    if (a == 0xFFFFFFFF) return __px_osfail(GetLastError());'#10'    s->st_mode = S_IFDIR | 0755;'#10'  } else {'#10'    void* h = FindFirstFileA(f, fd);'#10,
+    '    if (h == (void*)-1) return __px_osfail(GetLastError());'#10'    FindClose(h);'#10'    unsigned a = __px_u32(fd);'#10'    s->st_mode = (a & 16) ? (S_IFDIR | 0755) : (S_IFREG | ((a & 1) ? 0444 : 0666));'#10,
+    '    s->st_size = __px_u32(fd + 32);'#10'    s->st_blocks = (s->st_size + 511) / 512;'#10'    s->st_ctime = __px_filetime((const unsigned*)(fd + 4));'#10,
+    '    s->st_atime = __px_filetime((const unsigned*)(fd + 12));'#10'    s->st_mtime = __px_filetime((const unsigned*)(fd + 20));'#10'  }'#10'  if (f[0] && f[1] == '':'') s->st_dev = (f[0] | 32) - ''a'';'#10'  return 0;'#10,
+    '#elif defined(__MSDOS__)'#10'  int n = __cppc_strlen(b);'#10'  if ((n == 2 || n == 3) && b[1] == '':'') { s->st_mode = S_IFDIR | 0755; return 0; }'#10'  __px_setdta(__px_dta);'#10,
+    '  if (!__os_dos(0x4E00, 0, 0x37, b)) {'#10'    // "." ou un repertoire : 4300h donne ses attributs'#10'    if (__os_dos(0x4300, 0, 0, b) && (__os_regs[2] & 16)) { s->st_mode = S_IFDIR | 0755; return 0; }'#10,
+    '    return __px_fail(ENOENT);'#10'  }'#10'  unsigned a = __px_dta[21];'#10'  s->st_mode = (a & 16) ? (S_IFDIR | 0755) : (S_IFREG | ((a & 1) ? 0444 : 0666));'#10'  s->st_size = __px_u32(__px_dta + 26);'#10,
+    '  s->st_mtime = __px_fdate(__px_u16(__px_dta + 24), __px_u16(__px_dta + 22));'#10'  s->st_atime = s->st_mtime; s->st_ctime = s->st_mtime;'#10'  return 0;'#10'#else'#10'  return __px_fail(ENOSYS);'#10'#endif'#10'}'#10#10,
+    'int fstat(int fd, struct stat* s)'#10'{'#10'  __memset(s, 0, sizeof(struct stat));'#10'  s->st_nlink = 1;'#10'  s->st_blksize = 512;'#10'#if defined(__CPPC_PXLINUX)'#10'  unsigned k[40];'#10,
+    '  int r = __px_sys(__syscall(__NR_fstat, fd, (int)k, 0));'#10'  if (r < 0) return -1;'#10'#if defined(__CPPC_LINUX64__)'#10,
+    '  s->st_dev = k[0]; s->st_ino = k[2]; s->st_nlink = k[4]; s->st_mode = k[6]; s->st_size = k[12];'#10'  s->st_atime = k[18]; s->st_mtime = k[22]; s->st_ctime = k[26];'#10'#else'#10,
+    '  s->st_dev = k[0]; s->st_ino = k[3]; s->st_mode = k[4]; s->st_nlink = k[5]; s->st_size = k[11];'#10'  s->st_atime = k[16]; s->st_mtime = k[18]; s->st_ctime = k[20];'#10'#endif'#10'  return 0;'#10,
+    '#elif defined(__OS2__)'#10'  int t = 0, a = 0;'#10'  if (DosQueryHType(fd, &t, &a) != 0) return __px_fail(EBADF);'#10'  if ((t & 255) == 1) { s->st_mode = S_IFCHR | 0666; return 0; }'#10,
+    '  if ((t & 255) == 2) { s->st_mode = S_IFIFO | 0666; return 0; }'#10'  unsigned char fs[32];'#10'  int r = DosQueryFileInfo(fd, 1, fs, 24);'#10'  if (r) return __px_osfail(r);'#10'  s->st_mode = S_IFREG | 0666;'#10,
+    '  s->st_size = __px_u32(fs + 12);'#10'  s->st_mtime = __px_fdate(__px_u16(fs + 8), __px_u16(fs + 10));'#10'  s->st_atime = s->st_mtime; s->st_ctime = s->st_mtime;'#10'  return 0;'#10'#elif defined(_WIN32)'#10,
+    '  if (__px_tty(fd)) { s->st_mode = S_IFCHR | 0666; return 0; }'#10'  int h = fd;'#10'  if (fd == 0) h = __os_hin; else if (fd == 1) h = __os_hout; else if (fd == 2) h = __os_herr;'#10'  unsigned long hi = 0;'#10,
+    '  unsigned long lo = GetFileSize((void*)h, &hi);'#10'  if (lo == 0xFFFFFFFF) return __px_fail(EBADF);'#10'  s->st_mode = S_IFREG | 0666;'#10'  s->st_size = lo;'#10'  unsigned ft[6];'#10,
+    '  if (GetFileTime((void*)h, ft, ft + 2, ft + 4)) {'#10'    s->st_ctime = __px_filetime(ft); s->st_atime = __px_filetime(ft + 2); s->st_mtime = __px_filetime(ft + 4);'#10'  }'#10'  return 0;'#10,
+    '#elif defined(__MSDOS__)'#10'  if (__px_tty(fd)) { s->st_mode = S_IFCHR | 0666; return 0; }'#10'  int cur = __os_seek(fd, 0, 1);'#10'  if (cur < 0) return __px_fail(EBADF);'#10'  s->st_size = __os_seek(fd, 0, 2);'#10,
+    '  __os_seek(fd, cur, 0);'#10'  s->st_mode = S_IFREG | 0666;'#10'  return 0;'#10'#else'#10'  if (__px_tty(fd)) { s->st_mode = S_IFCHR | 0666; return 0; }'#10'  return __px_fail(ENOSYS);'#10'#endif'#10'}'#10,
+    'int lstat(const char* p, struct stat* s) { return stat(p, s); }'#10'int _stat(const char* p, struct stat* s) { return stat(p, s); }'#10'int _fstat(int fd, struct stat* s) { return fstat(fd, s); }'#10#10,
+    '// ---------------- repertoires ----------------'#10#10'int mkdir(const char* p, mode_t m)'#10'{'#10'  char b[264];'#10'  if (!__px_path(p, b, sizeof(b))) return __px_fail(ENAMETOOLONG);'#10'#if defined(__CPPC_PXLINUX)'#10,
+    '  return __px_sys(__syscall(__NR_mkdir, (int)b, (int)m, 0));'#10'#elif defined(__OS2__)'#10'  int r = DosCreateDir(b, 0);'#10'  if (r) { if (r == 5 && __os_exists(b)) r = 80; return __px_osfail(r); }'#10'  return 0;'#10,
+    '#elif defined(_WIN32)'#10'  if (!CreateDirectoryA(b, 0)) { int r = GetLastError(); if (r == 5 && __os_exists(b)) r = 80; return __px_osfail(r); }'#10'  return 0;'#10'#elif defined(__MSDOS__)'#10,
+    '  if (!__os_dos(0x3900, 0, 0, b)) { int r = __os_regs[0]; if (r == 5 && __os_exists(b)) r = 80; return __px_osfail(r); }'#10'  return 0;'#10'#else'#10'  return __px_fail(ENOSYS);'#10'#endif'#10'}'#10,
+    'int _mkdir(const char* p) { return mkdir(p, 0777); }'#10#10'int rmdir(const char* p)'#10'{'#10'  char b[264];'#10'  if (!__px_path(p, b, sizeof(b))) return __px_fail(ENAMETOOLONG);'#10'#if defined(__CPPC_PXLINUX)'#10,
+    '  return __px_sys(__syscall(__NR_rmdir, (int)b, 0, 0));'#10'#elif defined(__OS2__)'#10'  int r = DosDeleteDir(b);'#10'  return r ? __px_osfail(r) : 0;'#10'#elif defined(_WIN32)'#10,
+    '  return RemoveDirectoryA(b) ? 0 : __px_osfail(GetLastError());'#10'#elif defined(__MSDOS__)'#10'  return __os_dos(0x3A00, 0, 0, b) ? 0 : __px_osfail(__os_regs[0]);'#10'#else'#10'  return __px_fail(ENOSYS);'#10'#endif'#10'}'#10,
+    'int _rmdir(const char* p) { return rmdir(p); }'#10#10'// chdir : comme _chdir de Visual C++, un chemin avec une unite change'#10'// aussi l''unite courante'#10'int chdir(const char* p)'#10'{'#10'  char b[264];'#10,
+    '  if (!__px_path(p, b, sizeof(b))) return __px_fail(ENAMETOOLONG);'#10'  if (!b[0]) return __px_fail(ENOENT);'#10'#if defined(__CPPC_PXLINUX)'#10'  return __px_sys(__syscall(__NR_chdir, (int)b, 0, 0));'#10,
+    '#elif defined(__OS2__)'#10'  if (b[1] == '':'') {'#10'    int r = DosSetDefaultDisk((b[0] | 32) - ''a'' + 1);'#10'    if (r) return __px_osfail(r);'#10'    if (!b[2]) return 0;'#10'  }'#10'  int r = DosSetCurrentDir(b);'#10,
+    '  return r ? __px_osfail(r) : 0;'#10'#elif defined(_WIN32)'#10'  return SetCurrentDirectoryA(b) ? 0 : __px_osfail(GetLastError());'#10'#elif defined(__MSDOS__)'#10'  if (b[1] == '':'') {'#10,
+    '    __os_setregs(0x0E00, 0, 0, (b[0] | 32) - ''a'');'#10'    __os_int(0x21);'#10'    if (!b[2]) return 0;'#10'  }'#10'  return __os_dos(0x3B00, 0, 0, b) ? 0 : __px_osfail(__os_regs[0]);'#10'#else'#10,
+    '  return __px_fail(ENOSYS);'#10'#endif'#10'}'#10'int _chdir(const char* p) { return chdir(p); }'#10#10'char* getcwd(char* buf, size_t n)'#10'{'#10'  char t[272];'#10'#if defined(__CPPC_PXLINUX)'#10,
+    '  int r = __px_sys(__syscall(__NR_getcwd, (int)t, sizeof(t), 0));'#10'  if (r < 0) return 0;'#10'#elif defined(__OS2__)'#10'  unsigned d = 0, m = 0, cb = sizeof(t) - 4;'#10'  DosQueryCurrentDisk(&d, &m);'#10,
+    '  t[0] = (char)(''A'' + d - 1); t[1] = '':''; t[2] = ''\\'';'#10'  int r = DosQueryCurrentDir(0, t + 3, &cb);'#10'  if (r) { errno = __px_oserr(r); return 0; }'#10'#elif defined(_WIN32)'#10,
+    '  if (!GetCurrentDirectoryA(sizeof(t), t)) { errno = __px_oserr(GetLastError()); return 0; }'#10'#elif defined(__MSDOS__)'#10'  __os_setregs(0x1900, 0, 0, 0);'#10'  __os_int(0x21);'#10'  int d = __os_regs[0] & 255;'#10,
+    '  t[0] = (char)(''A'' + d); t[1] = '':''; t[2] = ''\\'';'#10'  __os_setregs(0x4700, 0, 0, d + 1);'#10'  __os_setptr(4, 6, t + 3);'#10'  if (!__os_int(0x21)) { errno = __px_oserr(__os_regs[0]); return 0; }'#10'#else'#10,
+    '  errno = ENOSYS;'#10'  return 0;'#10'#endif'#10'  size_t l = __cppc_strlen(t);'#10'  if (!buf) {'#10'    if (n < l + 1) n = l + 1;'#10'    buf = (char*)malloc(n);'#10'    if (!buf) { errno = ENOMEM; return 0; }'#10'  }'#10,
+    '  if (l + 1 > n) { errno = ERANGE; return 0; }'#10'  __memmove(buf, t, l + 1);'#10'  return buf;'#10'}'#10'char* _getcwd(char* buf, int n) { return getcwd(buf, n); }'#10'int _getdrive()'#10'{'#10'  char t[272];'#10,
+    '  if (!getcwd(t, sizeof(t)) || t[1] != '':'') return 3;'#10'  return (t[0] | 32) - ''a'' + 1;'#10'}'#10'int _chdrive(int d)'#10'{'#10'  char t[3];'#10'  t[0] = (char)(''A'' + d - 1); t[1] = '':''; t[2] = 0;'#10'  return chdir(t);'#10'}'#10#10,
+    'DIR* opendir(const char* p)'#10'{'#10'  char b[272];'#10'  if (!__px_path(p && p[0] ? p : ".", b, sizeof(b) - 4)) { errno = ENAMETOOLONG; return 0; }'#10'  DIR* d = (DIR*)malloc(sizeof(DIR));'#10,
+    '  if (!d) { errno = ENOMEM; return 0; }'#10'  __memset(d, 0, sizeof(DIR));'#10'  d->first = 1;'#10'#if defined(__CPPC_PXLINUX)'#10'  d->h = __px_sys(__syscall(__NR_open, (int)b, 0x10000, 0));'#10,
+    '  if (d->h < 0) { free(d); return 0; }'#10'  return d;'#10'#elif defined(__CPPC_PXUNIX)'#10'  free(d);'#10'  errno = ENOSYS;'#10'  return 0;'#10'#else'#10'  struct stat st;'#10'  if (stat(b, &st) != 0) { free(d); return 0; }'#10,
+    '  if (!S_ISDIR(st.st_mode)) { free(d); errno = ENOTDIR; return 0; }'#10'  int n = __cppc_strlen(b);'#10'  if (n > 0 && b[n - 1] != ''\\'' && b[n - 1] != '':'') b[n++] = ''\\'';'#10,
+    '#if defined(__OS2__) || defined(_WIN32)'#10'  b[n++] = ''*''; b[n] = 0;'#10'#else'#10'  b[n++] = ''*''; b[n++] = ''.''; b[n++] = ''*''; b[n] = 0;'#10'#endif'#10'#if defined(__OS2__)'#10'  unsigned h = 0xFFFFFFFF, cnt = 1;'#10,
+    '  int r = DosFindFirst(b, &h, 0x37, d->buf, sizeof(d->buf), &cnt, 1);'#10'  if (r == 0 && cnt) d->h = (int)h; else d->done = 1;'#10'#elif defined(_WIN32)'#10'  void* h = FindFirstFileA(b, d->buf);'#10,
+    '  if (h == (void*)-1) d->done = 1; else d->h = (int)h;'#10'#else'#10'  __px_setdta(d->buf);'#10'  if (!__os_dos(0x4E00, 0, 0x37, b)) d->done = 1;'#10'#endif'#10'  return d;'#10'#endif'#10'}'#10#10'struct dirent* readdir(DIR* d)'#10'{'#10,
+    '  if (!d) { errno = EBADF; return 0; }'#10'#if defined(__CPPC_PXLINUX)'#10'  for (;;) {'#10'    if (d->pos >= d->n) {'#10'      int r = __syscall(__NR_getdents64, d->h, (int)d->buf, sizeof(d->buf));'#10,
+    '      if (r <= 0) return 0;'#10'      d->n = r; d->pos = 0;'#10'    }'#10'    unsigned char* e = d->buf + d->pos;'#10'    d->pos += __px_u16(e + 16);'#10'    d->ent.d_ino = __px_u32(e);'#10'    d->ent.d_type = e[18];'#10,
+    '    int i = 0;'#10'    while (e[19 + i] && i < 259) { d->ent.d_name[i] = e[19 + i]; i++; }'#10'    d->ent.d_name[i] = 0;'#10'    d->ent.d_reclen = sizeof(struct dirent);'#10'    return &d->ent;'#10'  }'#10,
+    '#elif defined(__CPPC_PXUNIX)'#10'  return 0;'#10'#else'#10'  if (d->done) return 0;'#10'  if (!d->first) {'#10'#if defined(__OS2__)'#10'    unsigned cnt = 1;'#10,
+    '    if (DosFindNext(d->h, d->buf, sizeof(d->buf), &cnt) != 0 || cnt == 0) { d->done = 1; return 0; }'#10'#elif defined(_WIN32)'#10'    if (!FindNextFileA((void*)d->h, d->buf)) { d->done = 1; return 0; }'#10,
+    '#else'#10'    __px_setdta(d->buf);'#10'    __os_setregs(0x4F00, 0, 0, 0);'#10'    if (!__os_int(0x21)) { d->done = 1; return 0; }'#10'#endif'#10'  }'#10'  d->first = 0;'#10'#if defined(__OS2__)'#10,
+    '  const char* nm = (const char*)d->buf + 29;'#10'  unsigned a = __px_u32(d->buf + 24);'#10'#elif defined(_WIN32)'#10'  const char* nm = (const char*)d->buf + 44;'#10'  unsigned a = __px_u32(d->buf);'#10'#else'#10,
+    '  const char* nm = (const char*)d->buf + 30;'#10'  unsigned a = d->buf[21];'#10'#endif'#10'  int i = 0;'#10'  while (nm[i] && i < 259) { d->ent.d_name[i] = nm[i]; i++; }'#10'  d->ent.d_name[i] = 0;'#10,
+    '  d->ent.d_type = (a & 16) ? DT_DIR : DT_REG;'#10'  d->ent.d_reclen = sizeof(struct dirent);'#10'  return &d->ent;'#10'#endif'#10'}'#10#10'int closedir(DIR* d)'#10'{'#10'  if (!d) return __px_fail(EBADF);'#10,
+    '#if defined(__CPPC_PXLINUX)'#10'  __os_close(d->h);'#10'#elif defined(__OS2__)'#10'  if (d->h) DosFindClose(d->h);'#10'#elif defined(_WIN32)'#10'  if (d->h) FindClose((void*)d->h);'#10'#endif'#10'  free(d);'#10'  return 0;'#10'}'#10,
+    'void rewinddir(DIR* d) { (void)d; }'#10#10'int statvfs(const char* p, struct statvfs* s)'#10'{'#10'  __memset(s, 0, sizeof(struct statvfs));'#10'  s->f_namemax = 255;'#10'#if defined(__CPPC_PXLINUX)'#10'  unsigned k[32];'#10,
+    '  char b[264];'#10'  if (!__px_path(p, b, sizeof(b))) return __px_fail(ENAMETOOLONG);'#10'#if defined(__CPPC_LINUX64__)'#10'  int r = __px_sys(__syscall(__NR_statfs, (int)b, (int)k, 0));'#10'  if (r < 0) return -1;'#10,
+    '  s->f_bsize = k[2]; s->f_blocks = k[4]; s->f_bfree = k[6]; s->f_bavail = k[8]; s->f_files = k[10]; s->f_ffree = k[12];'#10'  s->f_frsize = k[18] ? k[18] : k[2]; s->f_namemax = k[16];'#10'#else'#10,
+    '  int r = __px_sys(__syscall(__NR_statfs, (int)b, 84, (int)k));'#10'  if (r < 0) return -1;'#10,
+    '  s->f_bsize = k[1]; s->f_blocks = k[2]; s->f_bfree = k[4]; s->f_bavail = k[6]; s->f_files = k[8]; s->f_ffree = k[10];'#10'  s->f_frsize = k[15] ? k[15] : k[1]; s->f_namemax = k[14];'#10'#endif'#10,
+    '  s->f_favail = s->f_ffree;'#10'  return 0;'#10'#elif defined(__OS2__)'#10'  unsigned disk = 0;'#10'  if (p && p[0] && p[1] == '':'') disk = (p[0] | 32) - ''a'' + 1;'#10'  unsigned char fa[24];'#10,
+    '  int r = DosQueryFSInfo(disk, 1, fa, 18);'#10'  if (r) return __px_osfail(r);'#10'  s->f_bsize = s->f_frsize = __px_u32(fa + 4) * __px_u16(fa + 16);'#10'  s->f_blocks = __px_u32(fa + 8);'#10,
+    '  s->f_bfree = s->f_bavail = __px_u32(fa + 12);'#10'  return 0;'#10'#elif defined(_WIN32)'#10'  char root[4];'#10'  const char* rp = 0;'#10,
+    '  if (p && p[0] && p[1] == '':'') { root[0] = p[0]; root[1] = '':''; root[2] = ''\\''; root[3] = 0; rp = root; }'#10'  unsigned long spc = 0, bps = 0, fr = 0, tot = 0;'#10,
+    '  if (!GetDiskFreeSpaceA(rp, &spc, &bps, &fr, &tot)) return __px_osfail(GetLastError());'#10'  s->f_bsize = s->f_frsize = spc * bps;'#10'  s->f_blocks = tot; s->f_bfree = s->f_bavail = fr;'#10'  return 0;'#10,
+    '#elif defined(__MSDOS__)'#10'  unsigned disk = 0;'#10'  if (p && p[0] && p[1] == '':'') disk = (p[0] | 32) - ''a'' + 1;'#10'  __os_setregs(0x3600, 0, 0, disk);'#10'  __os_int(0x21);'#10,
+    '  if (__os_regs[0] == 0xFFFF) return __px_fail(ENOENT);'#10'  s->f_bsize = s->f_frsize = (unsigned)__os_regs[0] * __os_regs[2];'#10'  s->f_blocks = __os_regs[3]; s->f_bfree = s->f_bavail = __os_regs[1];'#10,
+    '  return 0;'#10'#else'#10'  return __px_fail(ENOSYS);'#10'#endif'#10'}'#10'int fstatvfs(int fd, struct statvfs* s) { (void)fd; return statvfs(".", s); }'#10#10'// ---------------- heure ----------------'#10#10,
+    'int gettimeofday(struct timeval* tv, void* tz)'#10'{'#10'  if (tz) { ((struct timezone*)tz)->tz_minuteswest = 0; ((struct timezone*)tz)->tz_dsttime = 0; }'#10'  if (!tv) return 0;'#10,
+    '#if defined(__linux__) || defined(__APPLE__)'#10'  int t[4];'#10'  __CPPC_GETTV(t);'#10'  tv->tv_sec = (unsigned)t[0];'#10'  tv->tv_usec = t[__CPPC_TVU];'#10'#else'#10'  int d[7];'#10'  tv->tv_sec = __os_datetime(d);'#10,
+    '  tv->tv_usec = d[6] * 1000;'#10'#endif'#10'  return 0;'#10'}'#10'#ifndef __CPPC_SLEEP_DEF'#10'#define __CPPC_SLEEP_DEF'#10'unsigned sleep(unsigned s) { __os_sleep(s * 1000); return 0; }'#10'#endif'#10,
+    'int usleep(useconds_t us) { __os_sleep((us + 999) / 1000); return 0; }'#10#10'// ---------------- console : touches, mode brut ----------------'#10#10,
+    '// file des octets deja traduits (sequences d''echappement des touches)'#10'unsigned char __px_kq[16];'#10'int __px_kqn = 0;'#10'struct termios __px_tio;'#10'int __px_tioset = 0;'#10'int __px_raw = 0;'#10#10,
+    '// touche -> octets d''un terminal (VT100) dans la file'#10'void __px_keyseq(int k)'#10'{'#10'  static const char letters[] = "qwertyuiop\0\0\0\0asdfghjkl\0\0\0\0\0zxcvbnm";'#10,
+    '  int ch = k & 255, sc = (k >> 8) & 255;'#10'  const char* s = 0;'#10'  char one[4];'#10'  if (ch != 0 && ch != 0xE0) {'#10'    if (ch == 13 && __px_tioset && (__px_tio.c_iflag & ICRNL)) ch = 10;'#10,
+    '    __px_kq[__px_kqn++] = (unsigned char)ch;'#10'    return;'#10'  }'#10'  if (ch == 0xE0 && sc == 0) { __px_kq[__px_kqn++] = 0xE0; return; }'#10'  switch (sc) {'#10'    case 0x48: s = "\x1b[A"; break;'#10,
+    '    case 0x50: s = "\x1b[B"; break;'#10'    case 0x4D: s = "\x1b[C"; break;'#10'    case 0x4B: s = "\x1b[D"; break;'#10'    case 0x47: s = "\x1b[H"; break;'#10'    case 0x4F: s = "\x1b[F"; break;'#10,
+    '    case 0x52: s = "\x1b[2~"; break;'#10'    case 0x53: s = "\x1b[3~"; break;'#10'    case 0x49: s = "\x1b[5~"; break;'#10'    case 0x51: s = "\x1b[6~"; break;'#10'    case 0x3B: s = "\x1bOP"; break;'#10,
+    '    case 0x3C: s = "\x1bOQ"; break;'#10'    case 0x3D: s = "\x1bOR"; break;'#10'    case 0x3E: s = "\x1bOS"; break;'#10'    case 0x3F: s = "\x1b[15~"; break;'#10'    case 0x40: s = "\x1b[17~"; break;'#10,
+    '    case 0x41: s = "\x1b[18~"; break;'#10'    case 0x42: s = "\x1b[19~"; break;'#10'    case 0x43: s = "\x1b[20~"; break;'#10'    case 0x44: s = "\x1b[21~"; break;'#10'    case 0x85: s = "\x1b[23~"; break;'#10,
+    '    case 0x86: s = "\x1b[24~"; break;'#10'  }'#10'  if (!s && sc >= 0x10 && sc <= 0x32 && letters[sc - 0x10]) {'#10'    // Alt+lettre : ESC lettre'#10'    one[0] = 27; one[1] = letters[sc - 0x10]; one[2] = 0;'#10,
+    '    s = one;'#10'  }'#10'  if (!s) return;'#10'  while (*s && __px_kqn < 16) __px_kq[__px_kqn++] = (unsigned char)*s++;'#10'}'#10#10'// descripteur relie a la console ? Windows : GetConsoleMode, et pas un'#10,
+    '// fichier (GetFileSize echoue sur la console ; sous OS2-Zero, GetConsoleMode'#10'// reussit aussi pour une entree redirigee)'#10'int __px_tty(int fd)'#10'{'#10'  if (!__os_isconsole(fd)) return 0;'#10,
+    '#if defined(_WIN32)'#10'  int h = fd;'#10'  if (fd == 0) h = __os_hin; else if (fd == 1) h = __os_hout; else if (fd == 2) h = __os_herr;'#10'  unsigned long hi = 0;'#10,
+    '  if (GetFileSize((void*)h, &hi) != 0xFFFFFFFF) return 0;'#10'#endif'#10'  return 1;'#10'}'#10#10'int __px_israw(int fd)'#10'{'#10'#if defined(__CPPC_PXUNIX)'#10'  (void)fd;'#10'  return 0;'#10'#else'#10,
+    '  return fd == 0 && __px_raw && __px_tty(0);'#10'#endif'#10'}'#10#10'// ---------------- descripteurs ----------------'#10#10'ssize_t read(int fd, void* b, size_t n)'#10'{'#10'  if (n == 0) return 0;'#10'  if (__px_israw(fd)) {'#10,
+    '    // mode brut (termios sans ICANON) : touches sans echo ni attente de la fin de ligne'#10'    if (__px_kqn == 0) {'#10'      int vmin = __px_tio.c_cc[VMIN], vtime = __px_tio.c_cc[VTIME];'#10,
+    '      if (vmin == 0) {'#10'        unsigned t0 = __os_ticks();'#10'        while (!__px_kbhit()) {'#10'          if (__os_ticks() - t0 >= (unsigned)vtime * 100) return 0;'#10'          __os_sleep(10);'#10'        }'#10,
+    '      }'#10'      while (__px_kqn == 0) {'#10'        int k = __px_getkey();'#10'        if (k < 0) return 0;'#10'        __px_keyseq(k);'#10'      }'#10'      if (__px_tio.c_lflag & ECHO) {'#10,
+    '        for (int i = 0; i < __px_kqn; i++) if (__px_kq[i] >= 32 && __px_kq[i] != 127) __os_write(1, __px_kq + i, 1);'#10'      }'#10'    }'#10'    size_t m = (size_t)__px_kqn < n ? (size_t)__px_kqn : n;'#10,
+    '    __memmove(b, __px_kq, m);'#10'    __memmove(__px_kq, __px_kq + m, __px_kqn - m);'#10'    __px_kqn -= m;'#10'    return m;'#10'  }'#10'#if defined(__CPPC_PXUNIX)'#10'  int r = __syscall(__NR_read, fd, (int)b, n);'#10,
+    '  if (r < 0) { errno = -r; return -1; }'#10'  return r;'#10'#else'#10'  int r = __os_read(fd, b, n);'#10'  if (r < 0) return __px_osfail(__os_error ? __os_error : 6);'#10'  return r;'#10'#endif'#10'}'#10#10,
+    'ssize_t write(int fd, const void* b, size_t n)'#10'{'#10'  if (fd >= 1 && fd <= 2 && __cppc_flushall) __cppc_flushall();'#10'#if defined(__CPPC_PXUNIX)'#10'  int r = __syscall(__NR_write, fd, (int)b, n);'#10,
+    '  if (r < 0) { errno = -r; return -1; }'#10'  return r;'#10'#else'#10'  int r = __os_write(fd, b, n);'#10'  if (r < 0) return __px_osfail(__os_error ? __os_error : 6);'#10'  return r;'#10'#endif'#10'}'#10#10,
+    'int open(const char* p, int fl, ...)'#10'{'#10'  char b[264];'#10'  if (!__px_path(p, b, sizeof(b))) return __px_fail(ENAMETOOLONG);'#10'#if defined(__CPPC_PXUNIX) && !defined(__APPLE__)'#10'  va_list ap;'#10,
+    '  va_start(ap, fl);'#10'  int mode = (fl & O_CREAT) ? va_arg(ap, int) : 0;'#10'  va_end(ap);'#10'  return __px_sys(__syscall(__NR_open, (int)b, fl, mode));'#10'#else'#10'  int acc = fl & 3, m;'#10,
+    '  if ((fl & O_CREAT) && (fl & O_EXCL) && __os_exists(b)) return __px_fail(EEXIST);'#10'  if (!(fl & O_CREAT) && !__os_exists(b)) return __px_fail(ENOENT);'#10'  if (acc == O_RDONLY) m = 0;'#10,
+    '  else if (fl & O_TRUNC) m = acc == O_WRONLY ? 1 : 4;'#10'  else if (fl & O_APPEND) m = 2;'#10'  else m = (fl & O_CREAT) ? 4 : 3;'#10'  int h = __os_open(b, m);'#10,
+    '  if (h < 0) return __px_osfail(__os_error ? __os_error : 2);'#10'  if ((fl & O_TRUNC) && acc == O_RDWR) { __os_close(h); h = __os_open(b, 1); if (h >= 0) { __os_close(h); h = __os_open(b, 3); } }'#10,
+    '  if (h < 0) return __px_osfail(__os_error ? __os_error : 2);'#10'  return h;'#10'#endif'#10'}'#10'int creat(const char* p, mode_t m) { return open(p, O_WRONLY | O_CREAT | O_TRUNC, m); }'#10,
+    'int close(int fd) { if (fd < 0) return __px_fail(EBADF); if (fd > 2) __os_close(fd); return 0; }'#10'off_t lseek(int fd, off_t o, int w)'#10'{'#10'  int r = __os_seek(fd, (int)o, w);'#10,
+    '  if (r < 0) return __px_fail(ESPIPE);'#10'  return r;'#10'}'#10'int unlink(const char* p)'#10'{'#10'  char b[264];'#10'  if (!__px_path(p, b, sizeof(b))) return __px_fail(ENAMETOOLONG);'#10,
+    '  if (!__os_exists(b)) return __px_fail(ENOENT);'#10'  return __os_delete(b) ? 0 : __px_fail(EACCES);'#10'}'#10'int access(const char* p, int m)'#10'{'#10'  char b[264];'#10,
+    '  if (!__px_path(p, b, sizeof(b))) return __px_fail(ENAMETOOLONG);'#10'#if defined(__CPPC_PXUNIX)'#10'  return __px_sys(__syscall(__NR_access, (int)b, m, 0));'#10'#else'#10'  (void)m;'#10'  struct stat s;'#10,
+    '  return stat(b, &s);'#10'#endif'#10'}'#10'int isatty(int fd) { return __px_tty(fd) ? 1 : 0; }'#10'int _isatty(int fd) { return isatty(fd); }'#10'int _access(const char* p, int m) { return access(p, m); }'#10,
+    'int _open(const char* p, int fl, int m) { return open(p, fl, m); }'#10'int _close(int fd) { return close(fd); }'#10'int _read(int fd, void* b, unsigned n) { return read(fd, b, n); }'#10,
+    'int _write(int fd, const void* b, unsigned n) { return write(fd, b, n); }'#10'long _lseek(int fd, long o, int w) { return lseek(fd, o, w); }'#10'int _unlink(const char* p) { return unlink(p); }'#10,
+    'void _exit(int code) { __os_exit(code); }'#10'int fsync(int fd) { (void)fd; return 0; }'#10'int dup(int fd) { (void)fd; return __px_fail(ENOSYS); }'#10,
+    'int dup2(int a, int b) { (void)a; (void)b; return __px_fail(ENOSYS); }'#10'int pipe(int* fds) { (void)fds; return __px_fail(ENOSYS); }'#10'pid_t fork() { return __px_fail(ENOSYS); }'#10,
+    'pid_t getpid() { return 1; }'#10'pid_t getppid() { return 0; }'#10'uid_t getuid() { return 0; }'#10'uid_t geteuid() { return 0; }'#10'gid_t getgid() { return 0; }'#10'gid_t getegid() { return 0; }'#10,
+    'int chmod(const char* p, mode_t m) { (void)m; return access(p, 0); }'#10'int _chmod(const char* p, int m) { return chmod(p, m); }'#10'mode_t umask(mode_t m) { (void)m; return 022; }'#10,
+    'int gethostname(char* b, size_t n)'#10'{'#10'  const char* h = "localhost";'#10'  size_t l = __cppc_strlen(h);'#10'  if (l + 1 > n) return __px_fail(ENAMETOOLONG);'#10'  __memmove(b, h, l + 1);'#10'  return 0;'#10'}'#10,
+    'int uname(struct utsname* u)'#10'{'#10'  __memset(u, 0, sizeof(struct utsname));'#10'#if defined(__OS2__)'#10'  __memmove(u->sysname, "OS/2", 5);'#10'#elif defined(_WIN32)'#10'  __memmove(u->sysname, "Windows", 8);'#10,
+    '#elif defined(__MSDOS__)'#10'  __memmove(u->sysname, "MS-DOS", 7);'#10'#elif defined(__APPLE__)'#10'  __memmove(u->sysname, "Darwin", 7);'#10'#else'#10'  __memmove(u->sysname, "Linux", 6);'#10'#endif'#10,
+    '  __memmove(u->nodename, "localhost", 10);'#10'  __memmove(u->machine, "i386", 5);'#10'  return 0;'#10'}'#10#10'// environnement : environ (POSIX) et _environ (Windows)'#10'char** __px_env = 0;'#10'char** __cppc_environ()'#10'{'#10,
+    '  if (__px_env) return __px_env;'#10'#if defined(__linux__) || defined(__APPLE__)'#10'  int* sp = (int*)__startup(0);'#10'  __px_env = (char**)(sp + 2 + sp[0]);'#10'  return __px_env;'#10'#else'#10'  char* e = 0;'#10,
+    '#if defined(__OS2__)'#10'  void* tib = 0;'#10'  unsigned char* pib = 0;'#10'  DosGetInfoBlocks(&tib, (void**)&pib);'#10'  if (pib) e = (char*)__px_u32(pib + 16);'#10'#elif defined(_WIN32)'#10'  e = GetEnvironmentStringsA();'#10,
+    '#else'#10'  const unsigned char* psp = (const unsigned char*)__startup(0);'#10'  e = (char*)((unsigned)__peekw(psp + 0x2C) << 16);'#10'#endif'#10'  int n = 0;'#10,
+    '  if (e) for (int k = 0; e[k]; k += __cppc_strlen(e + k) + 1) n++;'#10'  __px_env = (char**)malloc((n + 1) * sizeof(char*));'#10'  n = 0;'#10,
+    '  if (e) for (int k = 0; e[k]; k += __cppc_strlen(e + k) + 1) __px_env[n++] = e + k;'#10'  __px_env[n] = 0;'#10'  return __px_env;'#10'#endif'#10'}'#10'#define environ (__cppc_environ())'#10,
+    '#define _environ (__cppc_environ())'#10#10'// ---------------- termios, ioctl, select ----------------'#10#10'int tcgetattr(int fd, struct termios* t)'#10'{'#10'#if defined(__CPPC_PXLINUX) || defined(__CPPC_ANDROID64__)'#10,
+    '  __memset(t, 0, sizeof(struct termios));'#10'  int r = __syscall(__NR_ioctl, fd, TCGETS, (int)t);'#10'  if (r < 0) { errno = -r; return -1; }'#10'  return 0;'#10'#elif defined(__APPLE__)'#10'  (void)t;'#10,
+    '  if (!__px_tty(fd)) return __px_fail(ENOTTY);'#10'  return __px_fail(ENOSYS);'#10'#else'#10'  if (!__px_tty(fd)) return __px_fail(ENOTTY);'#10'  if (!__px_tioset) {'#10,
+    '    __memset(&__px_tio, 0, sizeof(struct termios));'#10'    __px_tio.c_iflag = ICRNL | IXON | BRKINT;'#10'    __px_tio.c_oflag = OPOST | ONLCR;'#10'    __px_tio.c_cflag = CS8 | CREAD | B38400;'#10,
+    '    __px_tio.c_lflag = ISIG | ICANON | ECHO | ECHOE | ECHOK | IEXTEN;'#10'    __px_tio.c_cc[VINTR] = 3; __px_tio.c_cc[VQUIT] = 28; __px_tio.c_cc[VERASE] = 8;'#10,
+    '    __px_tio.c_cc[VKILL] = 27; __px_tio.c_cc[VEOF] = 26; __px_tio.c_cc[VMIN] = 1;'#10'    __px_tio.c_ispeed = __px_tio.c_ospeed = B38400;'#10'    __px_tioset = 1;'#10'  }'#10,
+    '  __memmove(t, &__px_tio, sizeof(struct termios));'#10'  return 0;'#10'#endif'#10'}'#10#10'int tcsetattr(int fd, int act, const struct termios* t)'#10'{'#10'#if defined(__CPPC_PXLINUX) || defined(__CPPC_ANDROID64__)'#10,
+    '  int r = __syscall(__NR_ioctl, fd, TCSETS + (act & 3), (int)t);'#10'  if (r < 0) { errno = -r; return -1; }'#10'  return 0;'#10'#elif defined(__APPLE__)'#10'  (void)act; (void)t;'#10'  return __px_fail(ENOTTY);'#10'#else'#10,
+    '  if (!__px_tty(fd)) return __px_fail(ENOTTY);'#10'  if (act == TCSAFLUSH) __px_kqn = 0;'#10'  __memmove(&__px_tio, t, sizeof(struct termios));'#10'  __px_tioset = 1;'#10'  __px_raw = (t->c_lflag & ICANON) == 0;'#10,
+    '  return 0;'#10'#endif'#10'}'#10'int tcflush(int fd, int q) { (void)fd; if (q != TCOFLUSH) __px_kqn = 0; return 0; }'#10'int tcdrain(int fd) { (void)fd; if (__cppc_flushall) __cppc_flushall(); return 0; }'#10,
+    'speed_t cfgetospeed(const struct termios* t) { return t->c_ospeed; }'#10'speed_t cfgetispeed(const struct termios* t) { return t->c_ispeed; }'#10,
+    'int cfsetospeed(struct termios* t, speed_t s) { t->c_ospeed = s; return 0; }'#10'int cfsetispeed(struct termios* t, speed_t s) { t->c_ispeed = s; return 0; }'#10'void cfmakeraw(struct termios* t)'#10'{'#10,
+    '  t->c_iflag &= ~(IGNBRK | BRKINT | PARMRK | ISTRIP | INLCR | IGNCR | ICRNL | IXON);'#10'  t->c_oflag &= ~OPOST;'#10'  t->c_lflag &= ~(ECHO | ECHONL | ICANON | ISIG | IEXTEN);'#10,
+    '  t->c_cflag = (t->c_cflag & ~(CSIZE | PARENB)) | CS8;'#10'  t->c_cc[VMIN] = 1; t->c_cc[VTIME] = 0;'#10'}'#10#10'// taille de la console (colonnes, lignes)'#10'void __px_winsize(struct winsize* w)'#10'{'#10,
+    '  w->ws_col = 80; w->ws_row = 25; w->ws_xpixel = 0; w->ws_ypixel = 0;'#10'#if defined(_WIN32)'#10'  unsigned char b[24];'#10'  if (GetConsoleScreenBufferInfo((void*)__os_hout, b)) {'#10,
+    '    int l = (short)__px_u16(b + 10), t = (short)__px_u16(b + 12), r = (short)__px_u16(b + 14), bt = (short)__px_u16(b + 16);'#10,
+    '    if (r > l && bt > t) { w->ws_col = r - l + 1; w->ws_row = bt - t + 1; }'#10'  }'#10'#elif defined(__MSDOS__)'#10,
+    '  unsigned c = __peekw((void*)0x0040004A) & 0xFFFF, r = (__peekb((void*)0x00400084) & 255) + 1;'#10'  if (c >= 40 && c <= 132) w->ws_col = c;'#10'  if (r >= 25 && r <= 60) w->ws_row = r;'#10'#endif'#10'}'#10#10,
+    'int ioctl(int fd, unsigned long req, ...)'#10'{'#10'  va_list ap;'#10'  va_start(ap, req);'#10'  void* arg = va_arg(ap, void*);'#10'  va_end(ap);'#10'#if defined(__CPPC_PXLINUX) || defined(__CPPC_ANDROID64__)'#10,
+    '  int r = __syscall(__NR_ioctl, fd, (int)req, (int)arg);'#10'  if (r < 0) { errno = -r; return -1; }'#10'  return r;'#10'#else'#10'  if (!__px_tty(fd)) return __px_fail(ENOTTY);'#10,
+    '  if (req == TIOCGWINSZ) { __px_winsize((struct winsize*)arg); return 0; }'#10'  if (req == TCGETS) return tcgetattr(fd, (struct termios*)arg);'#10,
+    '  if (req >= TCSETS && req <= TCSETSF) return tcsetattr(fd, req - TCSETS, (const struct termios*)arg);'#10,
+    '  if (req == FIONREAD) { *(int*)arg = __px_kqn ? __px_kqn : (fd == 0 && __px_kbhit()); return 0; }'#10'  return __px_fail(EINVAL);'#10'#endif'#10'}'#10#10'// une lecture de fd serait-elle immediate ?'#10,
+    'int __px_rready(int fd)'#10'{'#10'  if (fd == 0 && __px_kqn > 0) return 1;'#10'#if defined(__CPPC_PXUNIX)'#10'  int n = 0;'#10'  if (__syscall(__NR_ioctl, fd, __PX_FIONREAD, (int)&n) < 0) return 1;'#10'  return n > 0;'#10'#else'#10,
+    '  if (fd == 0 && __px_tty(0)) {'#10'    if (!__px_raw) return 1;'#10'    return __px_kbhit();'#10'  }'#10'  return 1;'#10'#endif'#10'}'#10#10'int poll(struct pollfd* f, nfds_t n, int ms)'#10'{'#10'#if defined(__CPPC_PXLINUX)'#10,
+    '  return __px_sys(__syscall(__NR_poll, (int)f, n, ms));'#10'#else'#10'  unsigned t0 = __os_ticks();'#10'  for (;;) {'#10'    int c = 0;'#10'    for (nfds_t i = 0; i < n; i++) {'#10'      f[i].revents = 0;'#10,
+    '      if (f[i].fd < 0) continue;'#10'      if ((f[i].events & POLLIN) && __px_rready(f[i].fd)) f[i].revents |= POLLIN;'#10'      if (f[i].events & POLLOUT) f[i].revents |= POLLOUT;'#10,
+    '      if (f[i].revents) c++;'#10'    }'#10'    if (c || ms == 0 || (ms > 0 && __os_ticks() - t0 >= (unsigned)ms)) return c;'#10'    __os_sleep(10);'#10'  }'#10'#endif'#10'}'#10#10,
+    'int select(int n, fd_set* r, fd_set* w, fd_set* e, struct timeval* tv)'#10'{'#10'  int ms = tv ? (int)(tv->tv_sec * 1000 + tv->tv_usec / 1000) : -1;'#10'  if (n > FD_SETSIZE) n = FD_SETSIZE;'#10,
+    '#if defined(__CPPC_PXLINUX)'#10'  struct pollfd pf[FD_SETSIZE];'#10'  int k = 0;'#10'  for (int i = 0; i < n; i++) {'#10'    short ev = 0;'#10'    if (r && FD_ISSET(i, r)) ev |= POLLIN;'#10,
+    '    if (w && FD_ISSET(i, w)) ev |= POLLOUT;'#10'    if (ev) { pf[k].fd = i; pf[k].events = ev; pf[k].revents = 0; k++; }'#10'  }'#10'  int c = __px_sys(__syscall(__NR_poll, (int)pf, k, ms));'#10,
+    '  if (c < 0) return -1;'#10'  if (r) __memset(r, 0, sizeof(fd_set));'#10'  if (w) __memset(w, 0, sizeof(fd_set));'#10'  if (e) __memset(e, 0, sizeof(fd_set));'#10'  c = 0;'#10'  for (int j = 0; j < k; j++) {'#10,
+    '    if (r && (pf[j].revents & (POLLIN | POLLHUP | POLLERR))) { FD_SET(pf[j].fd, r); c++; }'#10'    if (w && (pf[j].revents & POLLOUT)) { FD_SET(pf[j].fd, w); c++; }'#10'  }'#10'  return c;'#10'#else'#10,
+    '  unsigned t0 = __os_ticks();'#10'  for (;;) {'#10'    int c = 0;'#10'    fd_set rr, ww;'#10'    __memset(&rr, 0, sizeof(fd_set));'#10'    __memset(&ww, 0, sizeof(fd_set));'#10'    for (int i = 0; i < n; i++) {'#10,
+    '      if (r && FD_ISSET(i, r) && __px_rready(i)) { FD_SET(i, &rr); c++; }'#10'      if (w && FD_ISSET(i, w)) { FD_SET(i, &ww); c++; }'#10'    }'#10,
+    '    if (c || ms == 0 || (ms > 0 && __os_ticks() - t0 >= (unsigned)ms)) {'#10'      if (r) __memmove(r, &rr, sizeof(fd_set));'#10'      if (w) __memmove(w, &ww, sizeof(fd_set));'#10,
+    '      if (e) __memset(e, 0, sizeof(fd_set));'#10'      return c;'#10'    }'#10'    int left = ms < 0 ? 10 : ms - (int)(__os_ticks() - t0);'#10'    __os_sleep(left > 10 ? 10 : (left > 0 ? left : 1));'#10'  }'#10'#endif'#10'}'#10'}'#10,
+    '#endif'#10'%%HEADER conio.h'#10'// <conio.h> de Visual C++ et de MinGW (demande 375) : _kbhit, _getch,'#10'// _getche, _ungetch, _putch, _cputs, et les noms sans souligne. Une touche'#10,
+    '// etendue rend 0 (touches de fonction) ou E0h (fleches, Inser...) puis son'#10'// code de balayage, comme sous MS-DOS. Avec --turbocpp, c''est le <conio.h>'#10,
+    '// de Turbo C++ (fenetres de texte, couleurs) qui est lu.'#10'#ifndef __CPPC_MSCONIO_H'#10'#define __CPPC_MSCONIO_H'#10'#include <__cppc_key.h>'#10'extern "C" {'#10'int __cio_next = -1;'#10'int _kbhit()'#10'{'#10,
+    '  if (__cio_next >= 0) return 1;'#10'  if (__cppc_flushall) __cppc_flushall();'#10'  return __px_kbhit();'#10'}'#10'int _getch()'#10'{'#10'  int c = __cio_next;'#10'  if (c >= 0) { __cio_next = -1; return c; }'#10,
+    '  if (__cppc_flushall) __cppc_flushall();'#10'#if defined(__linux__) || defined(__APPLE__)'#10'  // terminal de Linux : sans echo ni attente de la fin de ligne le temps d''une touche'#10'  unsigned t[16], u[16];'#10,
+    '  int ok = 0;'#10'#if defined(__linux__) && !defined(__CPPC_ANDROID64__)'#10'  ok = __syscall(__NR_ioctl, 0, 0x5401, (int)t) == 0;'#10,
+    '  if (ok) { __memmove(u, t, sizeof(t)); u[3] &= ~10u; ((unsigned char*)u)[17 + 6] = 1; ((unsigned char*)u)[17 + 5] = 0; __syscall(__NR_ioctl, 0, 0x5402, (int)u); }'#10'#endif'#10'  c = __px_getkey();'#10,
+    '  if (ok) __syscall(__NR_ioctl, 0, 0x5402, (int)t);'#10'  return c < 0 ? -1 : (c & 255);'#10'#else'#10'  int k = __px_getkey();'#10'  if (k < 0) return -1;'#10'  c = k & 255;'#10,
+    '  if (c == 0 || (c == 0xE0 && (k >> 8))) { __cio_next = (k >> 8) & 255; return c; }'#10'  return c;'#10'#endif'#10'}'#10'int _putch(int c)'#10'{'#10'  char b = (char)c;'#10'  if (__cppc_flushall) __cppc_flushall();'#10,
+    '  __os_write(1, &b, 1);'#10'  return c & 255;'#10'}'#10'int _getche()'#10'{'#10'  int c = _getch();'#10'  if (c > 0 && c != 0xE0 && __cio_next < 0) _putch(c);'#10'  return c;'#10'}'#10,
+    'int _ungetch(int c) { if (__cio_next >= 0) return -1; __cio_next = c & 255; return c; }'#10'int _cputs(const char* s)'#10'{'#10'  if (__cppc_flushall) __cppc_flushall();'#10'  __os_write(1, s, __cppc_strlen(s));'#10,
+    '  return 0;'#10'}'#10'int kbhit() { return _kbhit(); }'#10'int getch() { return _getch(); }'#10'int getche() { return _getche(); }'#10'int putch(int c) { return _putch(c); }'#10'int ungetch(int c) { return _ungetch(c); }'#10,
+    'int cputs(const char* s) { return _cputs(s); }'#10'}'#10'#endif'#10,
     { --turbocpp : en-tetes de Turbo C++ }
     '%%HEADER __tcpp.h'#10'// <__tcpp.h> : support de --turbocpp (extensions de Turbo C++ 3.0),'#10'// inclus avant chaque unite avec --turbocpp. Les pseudo-registres _AX...'#10,
     '// _FLAGS sont declares par le compilateur (image des registres) ; _CS'#10'// _SS _BP _SP se lisent ici ; geninterrupt et __int__ executent une'#10'// interruption sur l''image des registres.'#10,
@@ -3210,7 +3644,8 @@ Const
     'union REGS { struct WORDREGS x; struct BYTEREGS h; };'#10'struct SREGS { unsigned short es, cs, ss, ds; };'#10,
     'struct REGPACK { unsigned short r_ax, r_bx, r_cx, r_dx, r_bp, r_si, r_di, r_ds, r_es, r_flags; };'#10'struct date { int da_year; char da_day; char da_mon; };'#10,
     'struct time { unsigned char ti_min, ti_hour, ti_hund, ti_sec; };'#10'#define FA_RDONLY 0x01'#10'#define FA_HIDDEN 0x02'#10'#define FA_SYSTEM 0x04'#10'#define FA_LABEL 0x08'#10,
-    '#define FA_DIREC 0x10'#10'#define FA_ARCH 0x20'#10'void delay(unsigned ms) { __os_sleep(ms); }'#10'unsigned sleep(unsigned s) { __os_sleep(s * 1000); return 0; }'#10'void getdate(struct date* d)'#10,
+    '#define FA_DIREC 0x10'#10'#define FA_ARCH 0x20'#10'void delay(unsigned ms) { __os_sleep(ms); }'#10'#ifndef __CPPC_SLEEP_DEF'#10'#define __CPPC_SLEEP_DEF'#10'unsigned sleep(unsigned s) { __os_sleep(s * 1000); return 0; }'#10,
+    '#endif'#10'void getdate(struct date* d)'#10,
     '{'#10'  int t[8];'#10'  __os_datetime(t);'#10'  d->da_year = t[0]; d->da_mon = (char)t[1]; d->da_day = (char)t[2];'#10'}'#10'void gettime(struct time* p)'#10'{'#10'  int t[8];'#10,
     '  __os_datetime(t);'#10'  p->ti_hour = (unsigned char)t[3]; p->ti_min = (unsigned char)t[4];'#10'  p->ti_sec = (unsigned char)t[5]; p->ti_hund = (unsigned char)(t[6] / 10);'#10'}'#10,
     '#if defined(__MSDOS__)'#10'#ifndef MK_FP'#10'#define MK_FP(s, o) ((void*)(((unsigned long)(unsigned short)(s) << 16) | (unsigned short)(o)))'#10'#endif'#10,
@@ -3429,6 +3864,7 @@ Var
   NmHasInclude, NmIncludeNext, NmVaOpt : LongInt;
   NmAnd, NmOr, NmNot, NmNotEq, NmBitAnd, NmBitOr, NmXor, NmCompl, NmAndEq,
   NmOrEq, NmXorEq : LongInt;
+  NmCBool, NmRestrict, NmRestrict1, NmRestrict2 : LongInt;   { mode C (demande 375) }
   PpFile : LongInt;           { fichier en cours (pour __FILE__) }
   PpTU : LongInt;             { unite en cours }
   PpDateStr, PpTimeStr : String[20];
@@ -3494,6 +3930,21 @@ Begin
   NmNotEq := NameId('not_eq'); NmBitAnd := NameId('bitand'); NmBitOr := NameId('bitor');
   NmXor := NameId('xor'); NmCompl := NameId('compl'); NmAndEq := NameId('and_eq');
   NmOrEq := NameId('or_eq'); NmXorEq := NameId('xor_eq');
+  NmCBool := NameId('_Bool'); NmRestrict := NameId('restrict');
+  NmRestrict1 := NameId('__restrict'); NmRestrict2 := NameId('__restrict__');
+End;
+
+{ mode C (demande 375) : mots reserves propres au C++, simples noms en C }
+Function CppOnlyKw(K : LongInt) : Boolean;
+Begin
+  Case K Of
+    K_ALIGNAS, K_ALIGNOF, K_CATCH, K_CHAR16, K_CHAR32, K_CLASS, K_CONSTEXPR, K_CONST_CAST,
+    K_DECLTYPE, K_DELETE, K_DYNAMIC_CAST, K_EXPLICIT, K_EXPORT, K_FRIEND, K_MUTABLE,
+    K_NAMESPACE, K_NEW, K_NOEXCEPT, K_NULLPTR, K_OPERATOR, K_PRIVATE, K_PROTECTED,
+    K_PUBLIC, K_REINTERPRET_CAST, K_STATIC_ASSERT, K_STATIC_CAST, K_TEMPLATE, K_THIS,
+    K_THREAD_LOCAL, K_THROW, K_TRY, K_TYPEID, K_TYPENAME, K_USING, K_VIRTUAL : CppOnlyKw := True;
+  Else CppOnlyKw := False;
+  End;
 End;
 
 { ---------------- jetons de pretraitement ---------------- }
@@ -4281,6 +4732,10 @@ Var I : LongInt; L : String;
 Begin
   L := LoStr(Nm);
   FindHdr := 0;
+  { --turbocpp : un en-tete de Turbo C++ passe avant celui du meme nom de
+    Visual C++ (conio.h, demande 375) }
+  If TcMode And (TcFirstHdr > 0) Then
+    For I := TcFirstHdr To HdrCnt Do If HdrName[I] = L Then Begin FindHdr := I; Exit; End;
   For I := 1 To HdrCnt Do If HdrName[I] = L Then
   Begin
     { en-tetes de Turbo C++ (conio.h, dos.h...) : seulement avec --turbocpp }
@@ -4301,6 +4756,7 @@ Begin
   Inc(SrcCnt);
   SrcName[SrcCnt] := Path;
   SrcLoaded[SrcCnt] := False;
+  SrcC[SrcCnt] := SrcC[PpTU];
   FileNoOf := SrcCnt;
 End;
 
@@ -5455,7 +5911,18 @@ Var I : LongInt;
 Begin
   ClearMacros;
   CounterVal := 0;
-  DefineText('__cplusplus', '201103L');
+  { mode C (demande 375) : __STDC__ et __STDC_VERSION__ de C99, pas de
+    __cplusplus }
+  If SrcC[PpTU] Then
+  Begin
+    DefineText('__STDC__', '1');
+    DefineText('__STDC_VERSION__', '199901L');
+    DefineText('__CPPC_C__', '1');
+  End
+  Else DefineText('__cplusplus', '201103L');
+  { sources en UTF-8 : la bibliotheque traduit la sortie de la console
+    en page 850 (OS/2, DOS, Windows ; voir __cppc.h) }
+  If Utf8Out Then DefineText('__CPPC_UTF8__', '1');
   DefineText('__CPPC__', '100');
   DefineText('__STDC_HOSTED__', '1');
   If Not Opt.Elf64 Then DefineText('__i386__', '1');
@@ -5723,6 +6190,21 @@ Begin
       Else If (N >= 1) And (N <= KW_COUNT) Then
       Else If TcPend Then Begin TcAddIntr(N); TcPend := False; End
       Else If TcIsIntr(N) And (T^.Next^.K = T_ID) Then TcAddIntr(T^.Next^.N);
+    End;
+    { mode C (demande 375) : _Bool, restrict ; les mots du C++ et les
+      operateurs en toutes lettres (and, or...) sont des noms ordinaires }
+    If (K = T_ID) And CAt(T^.Cl) Then
+    Begin
+      If N = NmCBool Then N := K_BOOL - KW_FIRST
+      Else If (N = NmRestrict) Or (N = NmRestrict1) Or (N = NmRestrict2) Then Begin T := T^.Next; Continue; End;
+      If ((N >= 1) And (N <= KW_COUNT) And CppOnlyKw(KW_FIRST + N)) Or (N = NmAnd) Or (N = NmOr) Or
+        (N = NmNot) Or (N = NmNotEq) Or (N = NmBitAnd) Or (N = NmBitOr) Or (N = NmXor) Or
+        (N = NmCompl) Or (N = NmAndEq) Or (N = NmOrEq) Or (N = NmXorEq) Then
+      Begin
+        PushTok(T_ID, N, T^.Ln, T^.Cl, T^.F);
+        T := T^.Next;
+        Continue;
+      End;
     End;
     If K = T_ID Then
     Begin
@@ -15946,6 +16428,18 @@ Begin
     Else If Q <> Nil Then S := LookupQual(Q, Name)
     Else S := Lookup(Name);
     S := ResolveAlias(S);
+    { struct stat, struct sigaction : le nom de la classe est cache par une
+      fonction du meme nom ; on cherche l'etiquette (demande 375) }
+    If (Q = Nil) And Not DS.TagOnly And (S <> Nil) And Not (S^.Kind In [SK_CLASS, SK_TYPEDEF, SK_TEMPLATE]) Then
+    Begin
+      Sc := CurScope;
+      While Sc <> Nil Do
+      Begin
+        Tm := FindTag(Sc, Name);
+        If Tm <> Nil Then Begin S := Tm; Break; End;
+        Sc := Sc^.Parent;
+      End;
+    End;
     If (S <> Nil) And (S^.Kind = SK_TEMPLATE) And (TK = T_LT) Then
     Begin
       Next;
@@ -16912,8 +17406,10 @@ Begin
   S^.Imp := 0;
   If DS.ImpDll > 0 Then
   Begin
-    S^.Imp := ImportIndex(DS.ImpDll, DN.Name) + 1;
-    S^.ImpConv := DS.ImpConv;
+    { convention + 4 : importation faite au premier appel seulement (demande 375) }
+    If DS.ImpConv And 4 <> 0 Then S^.Imp := -DS.ImpDll
+    Else S^.Imp := ImportIndex(DS.ImpDll, DN.Name) + 1;
+    S^.ImpConv := DS.ImpConv And 3;
   End
   Else If (Fl And (SF_LIB Or SF_MEMBER) = 0) And (Target = GlobalScope) And Not InstFunc Then
     DllImportDecl(S, DN.Name, FT);
@@ -18433,6 +18929,13 @@ End;
 { ---------------- rangs des conversions ---------------- }
 
 { conversion standard d'un type A (valeur) vers T ; N pour la constante nulle }
+{ mode C (demande 375) : l'expression N (ou, sans noeud, le jeton
+  courant) est-elle dans du code C ? }
+Function InCCode(N : PNode) : Boolean;
+Begin
+  If N <> Nil Then InCCode := CAt(N^.Cl) Else InCCode := CAt(TokCl^[TP]);
+End;
+
 Function StdRank(N : PNode; A, T : PType) : LongInt;
 Var UA, UT : PType; O : LongInt;
 Begin
@@ -18484,6 +18987,14 @@ Begin
       Begin
         If UA^.Base^.Cnst And Not UT^.Base^.Cnst Then Exit;
         StdRank := RK_CONV + 1;
+        Exit;
+      End;
+      { mode C (demande 375) : void* vers tout pointeur d'objet, sans
+        conversion explicite (malloc, qsort...) }
+      If (Unqual(UA^.Base)^.Kind = TY_VOID) And (Unqual(UT^.Base)^.Kind <> TY_FUNC) And InCCode(N) Then
+      Begin
+        If UA^.Base^.Cnst And Not UT^.Base^.Cnst Then Exit;
+        StdRank := RK_CONV;
         Exit;
       End;
       { types de fonctions identiques (pointeurs) }
@@ -19614,6 +20125,8 @@ Var N : PNode; L : LongInt; E : PType;
 Begin
   L := SLitLen^[Lit];
   If Wide Then Begin E := ConstOf(TyWChar); L := L Div 2; End Else E := ConstOf(TyChar);
+  { C : un litteral est un tableau de char (sans const) }
+  If InCCode(Nil) Then E := Unqual(E);
   N := NewNode(N_STR, ArrayOf(E, L + 1));
   N^.Aux := Lit;
   N^.Aux2 := Ord(Wide);
@@ -22543,6 +23056,7 @@ Begin
     Emit(IR_INTR, F^.Intr, 0, 0);
     Exit;
   End;
+  If (F <> Nil) And (F^.Imp < 0) Then F^.Imp := ImportIndex(-F^.Imp, F^.Name) + 1;
   If (F <> Nil) And (F^.Imp > 0) Then
   Begin
     { signature (DllSigMake) : arguments en trop (...) selon leur type }
@@ -23301,7 +23815,7 @@ Begin
     N_DECAY : GenAddr(N^.L);
     N_FUNCADDR :
       Begin
-        If N^.Sym^.Imp > 0 Then Err('adresse d''une fonction import' + #130 + 'e');
+        If N^.Sym^.Imp <> 0 Then Err('adresse d''une fonction import' + #130 + 'e');
         Emit(IR_PUSHFN, FnOfSym(N^.Sym), 0, 0);
       End;
     N_BIN :
@@ -25990,7 +26504,7 @@ Var C : TGenCtx; St : TParseState; SaveSc, Sc : PScope; SaveTU, SaveNE, SaveCond
 Begin
   If (F <= 0) Or Fn^[F]^.Done Then Exit;
   Fn^[F]^.Done := True;
-  If (S^.Intr > 0) Or (S^.Imp > 0) Then Exit;
+  If (S^.Intr > 0) Or (S^.Imp <> 0) Then Exit;
   SaveCtx(C);
   SaveParse(St);
   SaveSc := CurScope; SaveTU := CurTU; SaveGlob := GlobalScope; SaveStd := StdScope;
@@ -28348,6 +28862,32 @@ Begin
   Fn^[EntryFn]^.Done := True;
 End;
 
+{ source en UTF-8 (demande 375) : au moins une sequence de plusieurs
+  octets, et aucun octet hors d'une sequence valide (un source en page
+  850 ou 1252 n'est pas pris pour de l'UTF-8) }
+Function SrcIsUtf8(F : LongInt) : Boolean;
+Var B : PByteArr; I, N, L, K : LongInt; Multi : Boolean;
+Begin
+  SrcIsUtf8 := False;
+  If Not LoadSrc(F) Then Exit;
+  B := SrcBuf[F].P; N := SrcBuf[F].Len;
+  Multi := False;
+  I := 0;
+  While I < N Do
+  Begin
+    If B^[I] < $80 Then Begin Inc(I); Continue; End;
+    If (B^[I] >= $C2) And (B^[I] <= $DF) Then L := 2
+    Else If (B^[I] And $F0) = $E0 Then L := 3
+    Else If (B^[I] >= $F0) And (B^[I] <= $F4) Then L := 4
+    Else Exit;
+    If I + L > N Then Exit;
+    For K := 1 To L - 1 Do If (B^[I + K] And $C0) <> $80 Then Exit;
+    Multi := True;
+    I := I + L;
+  End;
+  SrcIsUtf8 := Multi;
+End;
+
 Procedure Compile;
 Var I : LongInt; M : PSym; Nm : String; Changed : Boolean;
 Begin
@@ -28375,6 +28915,11 @@ Begin
   BackendInit;
   If TcMode And (Opt.Platform = PL_DOS) Then TcRegsB := BssAlloc(32, 4);
   LoadLibrary;
+  { sortie de la console traduite d'UTF-8 en page 850 (demande 375) }
+  If Utf8Opt = 1 Then Utf8Out := True
+  Else If Utf8Opt = 0 Then
+    For I := 1 To SrcCnt Do
+      If FileExists(SrcName[I]) And SrcIsUtf8(I) Then Utf8Out := True;
   Verbose(IStr(HdrCnt) + ' en-t' + #136 + 'tes int' + #130 + 'gr' + #130 + 's, ' + IStr(SrcLines[0]) + ' lignes');
   StrOfsCap := 0;
   For I := 1 To SrcCnt Do
@@ -28504,11 +29049,18 @@ Begin
   HelpLine('   avec --turbocpp : /MODEL:T|S|M|C|L|H (macro __SMALL__..., d' + #130 + 'faut S)  /ANSIKW');
   HelpLine('                (mots cl' + #130 + 's ANSI seuls)  /NESTED (commentaires imbriqu' + #130 + 's)  /PASCAL');
   HelpLine('                (__PASCAL__)  /OVERLAY (__OVERLAY__)  /CPU:86|186|286|386');
-  HelpLine('Sources .CPP .CC .CXX .C (compil' + #130 + 's en C++), en-t' + #136 + 'tes .H .HPP ; plusieurs unit' + #130 + 's li' + #130 + 'es.');
+  HelpLine(' /TC, /TP       sources en C (C99) ou en C++ (d' + #130 + 'faut : selon l''extension)');
+  HelpLine(' /UTF8, /NOUTF8 sources en UTF-8 ou non (d' + #130 + 'faut : d' + #130 + 'tect' + #130 + ') ; UTF-8 : sortie');
+  HelpLine('                de la console traduite en page 850 (OS/2, Windows, DOS)');
+  HelpLine('Sources .CPP .CC .CXX (C++) et .C (C99 : void* vers tout pointeur, "..."');
+  HelpLine('de type char[], mots de C++ libres) ; en-t' + #136 + 'tes .H .HPP ; unit' + #130 + 's li' + #130 + 'es.');
   HelpLine('Biblioth' + #138 + 'ques int' + #130 + 'gr' + #130 + 'es : C (stdio stdlib string ctype math time assert limits');
   HelpLine('float stdarg stddef setjmp) et C++ (iostream iomanip fstream sstream string');
   HelpLine('vector list map set stack queue deque utility algorithm iterator exception');
-  HelpLine('stdexcept memory typeinfo functional numeric cmath cstring cstdlib ...).');
+  HelpLine('stdexcept memory typeinfo functional numeric cmath cstring cstdlib ...),');
+  HelpLine('POSIX (unistd.h dirent.h sys/stat.h sys/types.h sys/time.h sys/ioctl.h');
+  HelpLine('sys/select.h sys/statvfs.h termios.h fcntl.h poll.h) et Windows (windows.h');
+  HelpLine('conio.h io.h direct.h) pour OS/2, Windows, DOS et Linux.');
 End;
 
 Procedure Logo;
@@ -28580,6 +29132,8 @@ Begin
   FillChar(Opt, SizeOf(Opt), 0);
   TcMode := False; TcModel := 'S'; TcAnsiKw := False; TcNested := False; TcPascal := False;
   TcOverlay := False; TcDll := False; TcCpu := 86; TcSub := False; TcIntrCnt := 0;
+  LangOpt := 0; Utf8Opt := 0; Utf8Out := False;
+  For I := 0 To MAX_FILES Do SrcC[I] := False;
   Opt.Platform := PL_OS2;
   Opt.ErrorLimit := 100;
   Opt.StackSize := 1048576;
@@ -28684,6 +29238,12 @@ Begin
           UsageError('nombre attendu apr' + #138 + 's /HEAP: (64 Ko ' + #133 + ' 1 Go)');
       End
       Else If (U = 'VERSION') Then Opt.Version := True
+      { mode C (demande 375) : /TC tous les sources en C, /TP tous en C++ ;
+        /UTF8 et /NOUTF8 : traduction de la sortie de la console }
+      Else If (U = 'TC') Then LangOpt := 1
+      Else If (U = 'TP') Then LangOpt := 2
+      Else If (U = 'UTF8') Then Utf8Opt := 1
+      Else If (U = 'NOUTF8') Then Utf8Opt := 2
       { --turbocpp : extensions de Turbo C++ 3.0 et ses options }
       Else If (U = '-TURBOCPP') Or (U = 'TURBOCPP') Then TcMode := True
       Else If (U = 'MODEL') Then
@@ -28724,6 +29284,11 @@ Begin
     End;
   End;
   If TcSub And Not TcMode Then UsageError('/MODEL, /ANSIKW, /NESTED, /PASCAL, /OVERLAY et /CPU demandent --turbocpp');
+  { mode C (demande 375) : un .C est du C (comme Visual C++), sauf /TP }
+  For I := 1 To SrcCnt Do
+    If LangOpt = 1 Then SrcC[I] := True
+    Else If LangOpt = 2 Then SrcC[I] := False
+    Else SrcC[I] := UpStr(Copy(SrcName[I], Length(SrcName[I]) - 1, 2)) = '.C';
   { DLL Windows (demande 229) : /DLL ou /T:WINDLL ; /DLL seul donne la cible Windows }
   TcDll := Opt.Dll;
   If Opt.Dll Then
