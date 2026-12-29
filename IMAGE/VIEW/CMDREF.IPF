@@ -1181,6 +1181,51 @@ APPEND [[unit&ea.&colon.]chemin[;...]] [/X[&colon.ON | &colon.OFF]] [/PATH&colon
 :xmp.
 APPEND C&colon.\DONNEES
 :exmp.
+:h2 res=3901 id=C_ARC.ARC
+:i1.ARC
+:i1.archives ARC (SEA)
+:p.:hp2.ARC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+ARC commande[options][g<mot de passe>] archive[.ARC] [fichiers...] [/M&colon.n]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.a:ehp2.
+:pd.ajoute des fichiers &ag. l'archive (jokers * et ?) ; un fichier d&ea.j&ag. pr&ea.sent est remplac&ea.
+:pt.:hp2.m:ehp2.
+:pd.ajoute puis supprime les fichiers sources
+:pt.:hp2.u, f:ehp2.
+:pd.met &ag. jour (fichiers absents ou plus r&ea.cents) ; rafra&ic.chit (seulement ceux qui sont d&ea.j&ag. dans l'archive et plus r&ea.cents)
+:pt.:hp2.d:ehp2.
+:pd.supprime des fichiers de l'archive
+:pt.:hp2.x, e:ehp2.
+:pd.extrait les fichiers dans le r&ea.pertoire courant (date et heure d'origine)
+:pt.:hp2.p:ehp2.
+:pd.copie les fichiers vers la sortie standard
+:pt.:hp2.l, v:ehp2.
+:pd.liste le contenu (v &colon. m&ea.thode, taux, taille dans l'archive, heure, CRC)
+:pt.:hp2.t:ehp2.
+:pd.teste l'int&ea.grit&ea. de l'archive (CRC-16 et taille)
+:pt.:hp2.c:ehp2.
+:pd.recompresse les entr&ea.es (convertit les anciennes m&ea.thodes)
+:pt.:hp2.b, s, w, n, q:ehp2.
+:pd.garde une copie .BAK ; stockage seul ; sans avertissements ; sans notes ; Squashed (m&ea.thode 9) au lieu de Crunched
+:pt.:hp2.g<mot>:ehp2.
+:pd.chiffre ou d&ea.chiffre les donn&ea.es avec le mot de passe (celui d'ARC &colon. OU exclusif)
+:pt.:hp2./M&colon.n:ehp2.
+:pd.impose la m&ea.thode n &colon. 2 (stock&ea.), 3 (Packed), 8 (Crunched) ou 9 (Squashed)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Cr&ea.e, lit, teste et extrait les archives .ARC de SEA (ARC 5.x, PKPAK). Lit les neuf m&ea.thodes (1 et 2 stock&ea., 3 Packed, 4 Squeezed, 5 &ag. 7 ancien Crunched, 8 Crunched, 9 Squashed) ; &ea.crit les m&ea.thodes 2, 3, 8 et 9 en gardant pour chaque fichier la plus courte, comme ARC. Les archives se lisent avec ARC 5.21 et nomarch, et r&ea.ciproquement. Port&ea.e du d&ea.p&oc.t corail.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+ARC a SAUVE *.TXT
+ARC v SAUVE
+ARC x SAUVE LISEZMOI.TXT
+:exmp.
+:p.Tapez :hp2.ARC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_ARJ.ARJ:elink., :link reftype=hd refid=C_LHICE.LHICE:elink., :link reftype=hd refid=C_UNZIP.UNZIP:elink..
 :h2 res=145 id=C_ARJ.ARJ
 :i1.ARJ
 :i1.archives ARJ
