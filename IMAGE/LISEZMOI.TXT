@@ -12332,3 +12332,25 @@ les registres d'OS2PC : au meme resultat octet pour octet, le banc
 d'essai (ajout, extraction et test de 700 000 octets dans chaque
 methode) passe de 26,2 a 11,9 s. Exemples : ARC a SAUVE *.TXT,
 ARC v SAUVE, ARC x SAUVE LISEZMOI.TXT.
+
+OpenGL : optimisations de registres d'OS2PC (demande 376)
+---------------------------------------------------------
+
+OPENGL.DLL est compilee avec {$OPTIMIZATION REGVAR,PEEPHOLE} et 73 de
+ses routines recoivent leurs parametres dans les registres (Register).
+Les boucles les plus chaudes ont ete reprises sans changer un seul
+calcul : effacement par REP STOSD, recopie 32 -> 24 bits de
+pglSwapBuffers en assembleur, glReadPixels par mots de 32 bits, chemin
+rapide des triangles sans appel par point, chemin exact pour les
+surfaces eclairees avec speculaire et les deux unites de texture,
+attributs inutiles non interpoles, DRound plus court pour les petits
+nombres. Le dessin reste identique au point pres (memes CRC-32).
+
+Nouveau banc d'essai : GLTEST /BENCH dessine 11 scenes (scene de
+l'essai, recopie, effacement, Gouraud, textures, eclairage, melange,
+lignes, multitexture, pixels, tableaux) deux fois et ecrit dans le
+journal (COM1) une ligne "GLBENCH nom : T ms, crc XXXXXXXX" par scene.
+GLTEST /BENCHV donne en plus le CRC de chaque image de la scene.
+Dans QEMU (-icount shift=1), total des 11 scenes : 20 060 ms avant,
+13 210 ms avec la directive seule, 7 060 ms apres (-65 %).
+OPENGL.DLL : 243 712 -> 224 256 octets.
