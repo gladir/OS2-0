@@ -89,6 +89,13 @@ Program DISNT;
 
 Uses DOS;
 
+{$IFDEF OS2PC}
+{ Programmes compresses d'OS2-Zero (format OS2Z de MKZEXE) : le noyau lit
+  le programme d'origine (KrnTaskCtl 131 : compresse ? taille d'origine ;
+  130 : lire a une position donnee) }
+Function KTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
+{$ENDIF}
+
 Const
  VERSION='1.0';
  MAX_SECTIONS=96;
@@ -487,6 +494,10 @@ Var
  R:Word;
  Posn,Want:LongInt;
  E:Integer;
+ {$IFDEF OS2PC}
+ ZName:Array[0..259] Of Byte;
+ ZBlk:Array[0..3] Of LongInt;
+ {$ENDIF}
 Begin
  LoadFile:=False; Assign(F,InName); Reset(F,1); E:=IOResult; If E<>0 Then Begin
   If OptVerbose Then WriteLn('Erreur ouverture: ',E); Exit;
@@ -503,7 +514,31 @@ Begin
  End;
  Close(F); If Posn<>DataSize Then Begin
   FreeMem(Data,DataSize); Exit;
- End; LoadFile:=True;
+ End;
+ {$IFDEF OS2PC}
+ { Programme compresse (OS2Z) : seuls les 4096 premiers octets sont en
+   clair ; on desassemble le programme d'origine, lu par le noyau }
+ If (DataSize>32) And (Data^[28]=Ord('O')) And (Data^[29]=Ord('S')) And
+    (Data^[30]=Ord('2')) And (Data^[31]=Ord('Z')) Then Begin
+  FillChar(ZName,SizeOf(ZName),0);
+  For Posn:=1 To Length(InName) Do If Posn<260 Then ZName[Posn-1]:=Ord(InName[Posn]);
+  FillChar(ZBlk,SizeOf(ZBlk),0);
+  If KTaskCtl(131,LongInt(@ZName[0]),LongInt(@ZBlk[0]),0)=1 Then Begin
+   Want:=ZBlk[1];
+   If (Want<64) Or (Want>MAX_FILE_SIZE) Then Begin
+    FreeMem(Data,DataSize); Exit;
+   End;
+   FreeMem(Data,DataSize); DataSize:=Want; GetMem(Data,DataSize);
+   ZBlk[0]:=0; ZBlk[1]:=LongInt(Data); ZBlk[2]:=DataSize;
+   If KTaskCtl(130,LongInt(@ZName[0]),LongInt(@ZBlk[0]),0)<>DataSize Then Begin
+    FreeMem(Data,DataSize); Exit;
+   End;
+   KTaskCtl(132,0,0,0);
+   If OptVerbose Then WriteLn('[V] Programme compresse (OS2Z) : ',DataSize,' octets a l''origine.');
+  End;
+ End;
+ {$ENDIF}
+ LoadFile:=True;
 End;
 
 Function MachineName:TString;Begin

@@ -5420,8 +5420,8 @@ pour les adresses https:// (avec un proxy HTTP : tunnel CONNECT).
 Limite : la chaine de certificats du serveur n'est pas verifiee (pas de
 magasin d'autorites) ; la connexion est chiffree et le message Finished
 du serveur est verifie, mais un intermediaire actif pourrait se faire
-passer pour le serveur. Un serveur qui n'accepte pas X25519 (seulement
-P-256) refuse la connexion.
+passer pour le serveur. Un serveur qui n'accepte pas X25519 demande une
+cle secp256r1 ou secp384r1 (HelloRetryRequest, voir plus bas).
 
 Gestionnaire de peripheriques (DEVMGR.EXE)
 ------------------------------------------
@@ -12220,3 +12220,203 @@ octets de TLS32.DLL. Limites : un seul fil (une connexion occupe le
 serveur environ une seconde sous QEMU), fichier SQLite recrit en
 entier, pas de rotation des cles, sur le CD en direct les cles et le
 certificat sont recrees a chaque demarrage (C: est en memoire).
+
+Programmes compresses : seuil de 100 Ko
+---------------------------------------
+Nouveau : MKZEXE compresse maintenant les programmes .EXE de plus de
+100 Ko (MKZEXE /SEUIL:102400 /SAUF:SQLCMD.EXE dans KERNEL\BUILD.sh et
+KERNEL\BUILD.BAT ; c'est aussi le seuil par defaut de MKZEXE) au lieu
+de 300000 octets. 274 programmes sont compresses au lieu de 148
+(161155092 -> 43013302 octets) : OS2CD.ISO passe de 91797504 a
+76767232 octets et OS2INST.ISO de 94435328 a 79405056 (15,0 Mo de moins
+chacun). Les DLL, le noyau, OS2LDR, OS2BOOT, les programmes MS-DOS et
+SQLCMD.EXE restent tels quels.
+Corrige : les desassembleurs DISNT et DISEXE lisent le programme
+d'origine d'un .EXE compresse (KrnTaskCtl 130 et 131) ; avant, ils
+desassemblaient le flux compresse au-dela des 4096 premiers octets.
+
+Zero Git et TLS32.DLL : github.com sans mandataire (demande 375)
+----------------------------------------------------------------
+TLS32.DLL repond maintenant au HelloRetryRequest d'un serveur qui ne
+veut pas de la cle X25519 du premier ClientHello : elle renvoie un
+deuxieme ClientHello avec une cle ECDHE secp256r1 ou secp384r1 (point
+du serveur verifie, transcription par message_hash, cookie renvoye).
+Les memes courbes servent en TLS 1.2. Un autre groupe donne un message
+qui le nomme. git clone https://github.com/... fonctionne donc sans
+SET HTTPS_PROXY, comme PIP (PyPI) et NPM ; le serveur Kestrel de
+Zero C# ne change pas. La chaine de certificats et la signature du
+serveur ne sont toujours pas verifiees.
+Les messages en francais de Zero Git (erreurs du reseau et de TLS,
+progression...) etaient en ISO 8859-1 ; ils sont en page de codes 850,
+comme le reste d'OS2-Zero. C++ Developer et Vitrine Studio n'ont plus
+de conversion ISO 8859-1 de la sortie de git ; Ruby Developer, Python
+Developer et les autres EDI affichent ces accents correctement.
+
+Rust Developer : explorateur et Telecharger un projet (demande 378)
+-------------------------------------------------------------------
+
+Le menu Fichier de Rust Developer (RUSTDEV.EXE) recoit Ouvrir un
+dossier... et Fermer le dossier (grise tant qu'aucun dossier n'est
+ouvert) : l'arbre du dossier est dans la fenetre Explorateur, a gauche
+(dossiers d'abord, sans .git ; icone RS pour les .rs, Cargo.toml et
+.RSP) ; double-clic ou Entree ouvre un fichier (Cargo.toml ou .RSP : le
+projet) ou deplie un dossier, et le dossier devient le repertoire de
+travail. Fichier, Dossiers recents garde les 4 derniers dossiers.
+RUSTDEV dossier ouvre le dossier dans l'explorateur.
+
+Fichier, Telecharger un projet... (apres une barre, entre Fermer le
+dossier et Enregistrer) ouvre la boite Telecharger des projets :
+boutons Telecharger, Ajouter..., Modifier..., Supprimer, Fermer et
+Aide. Le projet predefini corail-Brown
+(https://github.com/gladir/corail-Brown, branche main : gwbasic.rs, un
+interprete GW-BASIC ecrit en Rust) va dans C:\SOURCE\corail-Brown.
+Telecharger lance GIT.EXE clone (ou pull si le depot est deja la) sans
+bloquer le bureau ; la sortie de git va dans la fenetre Messages, puis
+le dossier s'ouvre dans l'explorateur. La liste est gardee dans
+RUSTDEV.INI. Derriere un mandataire : SET
+HTTPS_PROXY=http://hote:port dans CONFIG.SYS. RUSTC ne compile pas
+encore gwbasic.rs (std::io::IsTerminal manque a sa bibliotheque std).
+
+CPPC : mode C et en-tetes POSIX (demande 375)
+---------------------------------------------
+Corrige (demande 375) : CPPC compile un source .C en C (et non plus en
+C++) : void* se convertit en tout pointeur sans transtypage, "..." est
+un char[], class, new, this, and, or... sont des noms ordinaires, _Bool
+vaut bool, restrict est ignore, __STDC_VERSION__ vaut 199901L et
+__cplusplus n'est pas defini. /TC compile tous les sources en C, /TP
+tous en C++. Un source C en ASCII donne le meme executable qu'avant.
+
+Nouveaux en-tetes, avec leur mise en oeuvre pour OS/2 (DOSCALLS),
+Windows (KERNEL32), DOS (INT 21h) et Linux : unistd.h, dirent.h,
+sys/stat.h, sys/types.h, sys/time.h, sys/ioctl.h, sys/select.h,
+sys/statvfs.h, termios.h, fcntl.h, poll.h, io.h, direct.h, conio.h
+(_kbhit, _getch de Visual C++ ; celui de Turbo C++ avec --turbocpp),
+windows.h complete (console, disques), sigaction, nanosleep et les codes
+d'erreur de POSIX. Le mode brut de termios lit le clavier par
+DosDevIOCtl ; les fleches et touches de fonction arrivent en sequences
+de terminal (ESC [ A...). Un source ecrit en UTF-8 (detecte, ou /UTF8 ;
+/NOUTF8 pour l'eviter) voit sa sortie vers la console traduite en page
+850.
+
+Ainsi gwbasic.c (depot corail-Purple) se compile sans erreur : CPPC
+GWBASIC.C, puis GWBASIC donne l'ecran de GW-BASIC, Ok, la ligne des
+touches de fonction, et RUN, INPUT, GOSUB, SAVE, LOAD, FILES et KILL sur
+D: ; F9 puis Ctrl+F9 dans C++ Developer le compilent et le lancent.
+Limites : pas de fork, de pipe ni de vrais signaux ; sous macOS et
+Android, stat, les repertoires et termios rendent -1.
+
+Console Win32 : GetConsoleMode sur une sortie redirigee
+-------------------------------------------------------
+Le noyau disait console tout handle : un programme Windows lance avec
+> FICHIER, dans un tube ou sous un EDI se croyait sur une console
+(isatty(1) a 1) et ecrivait ses sequences d'ecran dans le fichier.
+Comme sous Win32, GetConsoleMode et SetConsoleMode echouent maintenant
+pour un fichier, un tuyau ou un handle standard redirige. Cela vaut pour
+les programmes Windows de CPPC, ADAC, COBOLC, F77C, MODULA2C, OBERONC,
+PL1C, RUBYC et TSC ; ceux pour OS/2 faisaient deja la difference.
+
+ARC : archives .ARC de SEA (demande 377)
+----------------------------------------
+Nouvelle commande portee du depot corail : ARC cree, lit, teste et
+extrait les archives .ARC de SEA (ARC 5.x, PKPAK), le format des BBS
+des annees 1980. ARC {amufdxeplvtc}[bswnoq][g<mot>] archive[.ARC]
+[fichiers] [/M:n] : a ajoute (jokers * et ?), m deplace, u met a
+jour, f rafraichit, d supprime, x et e extraient, p copie vers la
+sortie standard, l et v listent, t teste, c recompresse ; b garde une
+copie .BAK, s stocke, q prend Squashed, g chiffre avec un mot de
+passe, /M:2, /M:3, /M:8 ou /M:9 imposent la methode. ARC lit les
+methodes 1 a 9 (stocke, Packed, Squeezed, ancien Crunched, Crunched,
+Squashed) et ecrit les methodes 2, 3, 8 et 9 en gardant la plus
+courte, avec les memes donnees qu'ARC 5.21. ARC.EXE est optimise pour
+les registres d'OS2PC : au meme resultat octet pour octet, le banc
+d'essai (ajout, extraction et test de 700 000 octets dans chaque
+methode) passe de 26,2 a 11,9 s. Exemples : ARC a SAUVE *.TXT,
+ARC v SAUVE, ARC x SAUVE LISEZMOI.TXT.
+
+OpenGL : optimisations de registres d'OS2PC (demande 376)
+---------------------------------------------------------
+
+OPENGL.DLL est compilee avec {$OPTIMIZATION REGVAR,PEEPHOLE} et 73 de
+ses routines recoivent leurs parametres dans les registres (Register).
+Les boucles les plus chaudes ont ete reprises sans changer un seul
+calcul : effacement par REP STOSD, recopie 32 -> 24 bits de
+pglSwapBuffers en assembleur, glReadPixels par mots de 32 bits, chemin
+rapide des triangles sans appel par point, chemin exact pour les
+surfaces eclairees avec speculaire et les deux unites de texture,
+attributs inutiles non interpoles, DRound plus court pour les petits
+nombres. Le dessin reste identique au point pres (memes CRC-32).
+
+Nouveau banc d'essai : GLTEST /BENCH dessine 11 scenes (scene de
+l'essai, recopie, effacement, Gouraud, textures, eclairage, melange,
+lignes, multitexture, pixels, tableaux) deux fois et ecrit dans le
+journal (COM1) une ligne "GLBENCH nom : T ms, crc XXXXXXXX" par scene.
+GLTEST /BENCHV donne en plus le CRC de chaque image de la scene.
+Dans QEMU (-icount shift=1), total des 11 scenes : 20 060 ms avant,
+13 210 ms avec la directive seule, 7 060 ms apres (-65 %).
+OPENGL.DLL : 243 712 -> 224 256 octets.
+
+C++ Developer : sources UTF-8 dans l'editeur (demande 381)
+----------------------------------------------------------
+Corrige (demande 381) : C++ Developer lisait les sources octet par
+octet ; un source en UTF-8 montrait ses octets bruts dans la police de
+PM (page de codes 850), par exemple "d|-pendance" au lieu de
+"dependance" dans gwbasic.c (depot corail-Purple). Un fichier qui
+commence par la marque EF BB BF (BOM), ou dont toutes les suites
+d'octets de 80h et plus sont de l'UTF-8 valide (au moins une), est
+maintenant lu comme de l'UTF-8 et montre en page 850 : accents et
+cadres. Un caractere que la page 850 n'a pas (symboles, emoji, autres
+alphabets) est montre par ? ou par un signe proche (E pour l'euro).
+Un fichier qui n'est pas de l'UTF-8 valide est lu comme avant.
+L'enregistrement ne perd rien : une ligne non modifiee est recopiee
+octet par octet (caracteres hors de la page 850, tabulations, espaces
+de fin, fin de ligne LF ou CR LF) ; dans une ligne modifiee, seul
+l'endroit change est reecrit ; une ligne effacee puis remise par
+Annuler reprend ses octets. Si des caracteres hors de la page 850
+devaient se perdre (ligne effacee, caractere remplace), une boite le
+dit et demande de confirmer. Un fichier UTF-8 reste en UTF-8 (avec
+son BOM), un fichier en page 850 reste en page 850. La ligne d'etat
+montre l'encodage (UTF-8, UTF-8 BOM ou Page 850) ; Fichier, Encodage
+choisit celui de l'enregistrement, ou rouvre le fichier en UTF-8 ou
+en page 850. Ouvrir puis enregistrer gwbasic.c sans modification
+redonne exactement le meme fichier ; F9 le compile comme avant
+(5 638 lignes). CPPDEV /TEST fait 125 essais.
+
+CPPC : processus, tubes et signaux (demande 380)
+------------------------------------------------
+
+La bibliotheque de CPPC lance maintenant des processus et recoit de
+vrais signaux : exec* (execl, execlp, execv, execvp, execve...),
+spawn* (P_WAIT, P_NOWAIT), posix_spawn et posix_spawnp, waitpid et
+wait, pipe, dup et dup2 (dup2 vers 0, 1 ou 2 redirige aussi les
+enfants lances ensuite), system, popen et pclose, signal, sigaction,
+raise, kill, sigprocmask, alarm et pause (en-tetes unistd.h,
+sys/wait.h, signal.h, spawn.h et process.h).
+
+Sous Linux, ce sont les vrais appels du noyau, fork compris. Sous
+OS/2 et Windows (OS2-Zero), fork rend -1 (ENOSYS) : le tas et la pile
+d'un programme sont dans l'espace commun ; vfork est imite et exec*
+lance le programme. Ctrl+C (clavier, Fenetre OS/2 ou COM1) devient
+SIGINT pour un programme qui a un gestionnaire, et kill atteint un
+autre processus (nouveaux KrnTaskCtl 151 a 153 du noyau). Sous
+MS-DOS : spawn*, exec* et system par INT 21h 4Bh, dup et dup2 par
+45h et 46h ; fork et pipe rendent -1.
+
+Un programme qui ne se sert pas de ces fonctions donne le meme
+executable qu'avant.
+
+RUSTC compile gwbasic.rs de corail-Brown (demande 379)
+------------------------------------------------------
+
+RUSTC compile maintenant gwbasic.rs, l'interprete GW-BASIC en Rust du
+depot corail-Brown (5921 lignes), sans rien changer au programme :
+RUSTC GWBASIC.RS donne GWBASIC.EXE (LX, environ 1,5 Mo) en un peu plus
+de 3 minutes sous QEMU. Il demarre dans une Fenetre OS/2 avec la ligne
+des touches de fonction, execute les programmes BASIC (PRINT, FOR,
+GOSUB, INPUT, fichiers, SHELL...) et revient a CMD.EXE par SYSTEM.
+Ajouts a la bibliotheque std : io::IsTerminal, process::Command,
+env::vars, f64::to_le_bytes, Instant::saturating_duration_since...
+La cible OS/2 est de la famille "windows" pour cfg ; les appels
+KERNEL32 du programme passent par des equivalents ecrits en Rust qui
+appellent DOSCALLS. Corriges : cfg!(...) rendait toujours false, et
+un motif constante (const, u8::MAX...) correspondait a toute valeur.
+Il faut une machine de 192 Mo au moins pour compiler gwbasic.rs.

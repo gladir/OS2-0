@@ -333,6 +333,12 @@ Type
       (EnvBlock). EnvN : octets, NUL final compris. }
     EnvP      : LongInt;
     EnvN      : LongInt;
+    { demande 380 : signaux de POSIX (bit s = signal s) : SigWant, ceux que
+      le processus veut recevoir (KrnTaskCtl 151 : CPPC, <signal.h>) ;
+      SigPend, ceux qui l'attendent (Ctrl+C de sa session, kill d'un autre
+      processus ; lus par son fil de surveillance, KrnTaskCtl 152) }
+    SigWant   : LongInt;
+    SigPend   : LongInt;
   End;
 
 Var
@@ -2247,6 +2253,29 @@ Const
 Var
   KeyLowV, KeyHighV : String;   { copies des tables (indexation fiable) }
 
+{ Demande 380 : Ctrl+C (ou Ctrl+Break) pour la session S. Chaque processus
+  de la session qui a demande SIGINT (KrnTaskCtl 151, bit 2 : programme de
+  CPPC avec un gestionnaire de <signal.h>) le recoit en attente (SigPend,
+  lu par son fil de surveillance, KrnTaskCtl 152) ; rend True s'il y en a
+  un : la touche n'est alors pas mise dans la file du clavier (comme ^C
+  sous POSIX, qui n'arrive pas a read). Sans un tel processus, rien ne
+  change (la touche suit son chemin, KbdBrk pour CMD.EXE). Appele aussi
+  sous l'interruption du clavier : ne fait que poser des bits. }
+Function SigCtrlC(S : LongInt) : Boolean;
+Var I : LongInt; R : Boolean;
+Begin
+  R := False;
+  If (S >= 0) And (S < MaxSess) Then
+    For I := 0 To MaxProcs - 1 Do
+      If Procs[I].Used And Procs[I].Running And (Procs[I].Sess = S) And
+         ((Procs[I].SigWant And 4) <> 0) Then
+      Begin
+        Procs[I].SigPend := Procs[I].SigPend Or 4;
+        R := True;
+      End;
+  SigCtrlC := R;
+End;
+
 { Etat des touches au format fsState d'OS/2 (KBDCALLS.DLL) :
   0001h Maj droite, 0002h Maj gauche, 0004h Ctrl, 0008h Alt,
   0010h/0020h/0040h/0080h Arret defil/Verr num/Verr maj/Inser actifs,
@@ -2904,7 +2933,17 @@ Begin
   If (Up = 0) And ((KbdState And $000C) = $0004) And
      (((Sc = $2E) And Not KbdE0) Or ((Sc = $46) And KbdE0)) And
      (FgSess >= 0) And (FgSess < MaxSess) Then
+  Begin
     KbdBrk[FgSess] := 1;
+    { demande 380 : SIGINT pour un programme de la session plein ecran qui
+      l'attend (pas Presentation Manager : sa fenetre OS/2 passe par
+      KrnSesCtl 19) ; la touche n'est pas donnee }
+    If (FgSess <> PmSess) And SigCtrlC(FgSess) Then
+    Begin
+      KbdE0 := False;
+      Exit;
+    End;
+  End;
   { Ctrl+Alt+Suppr : comme sous Windows NT, le bureau (PMSHELL, KrnSesCtl
     24) ouvre la boite Securite d'OS/2 (Presentation Manager revient au
     premier plan) ; sans lui (demarrage, installation, bureau termine), ou
@@ -8983,14 +9022,45 @@ Begin
   KFree(Tmp);
 End;
 
+{ Le handle H designe-t-il la console ? Comme sous Win32, GetConsoleMode
+  et SetConsoleMode echouent (ERROR_INVALID_HANDLE) pour un fichier ou un
+  tuyau : c'est ainsi que les runtimes des compilateurs (CPPC, ADAC,
+  COBOLC, F77C, MODULA2C, OBERONC, PL1C, RUBYC, TSC) font isatty.
+  Avant, GetConsoleMode reussissait toujours : un programme Win32 lance
+  avec > FICHIER (ou dans un tube, ou dont un EDI capture la sortie) se
+  croyait sur une console et ecrivait ses sequences d'ecran dans le
+  fichier (gwbasic.c compile par CPPC /T:WIN). HStdIn, HStdOut et
+  HStdErr sont la console tant que l'entree, la sortie ou la sortie
+  d'erreur du processus n'est pas redirigee (StdInH, StdOutH, StdErrH,
+  SetStdHandle) ; un handle de fichier ou de tuyau ne l'est jamais. }
+Function IsConHandle(H : LongInt) : Boolean;
+Begin
+  If H = HStdIn Then IsConHandle := StdInTarget = 0
+  Else If H = HStdOut Then IsConHandle := StdOutTarget = 0
+  Else If H = HStdErr Then IsConHandle := StdErrTarget = 0
+  Else IsConHandle := False;
+End;
+
 Function GetConsoleMode(H, PMode : LongInt) : LongInt;
 Begin
+  If Not IsConHandle(H) Then
+  Begin
+    LastError := ErrInvalidHandle;
+    GetConsoleMode := 0;
+    Exit;
+  End;
   If PMode <> 0 Then MemL[0:PMode] := 7;
   GetConsoleMode := 1;
 End;
 
 Function SetConsoleMode(H, Mode : LongInt) : LongInt;
 Begin
+  If Not IsConHandle(H) Then
+  Begin
+    LastError := ErrInvalidHandle;
+    SetConsoleMode := 0;
+    Exit;
+  End;
   SetConsoleMode := 1;
 End;
 
@@ -13796,6 +13866,8 @@ Begin
   Procs[Pid].DbgEOff := 0; Procs[Pid].DbgHw := 0;
   Procs[Pid].DbgHwB[0] := 0; Procs[Pid].DbgHwB[1] := 0; Procs[Pid].DbgHwB[2] := 0;
   Procs[Pid].DbgHwB[3] := 0; Procs[Pid].DbgExcGo := False;
+  { demande 380 : aucun signal voulu ni en attente au depart }
+  Procs[Pid].SigWant := 0; Procs[Pid].SigPend := 0;
   If (DbgArm <> 0) And (DbgArm - 1 = CurProc) Then
   Begin
     Procs[Pid].DbgOwner := DbgArm;
@@ -14322,7 +14394,14 @@ End;
    13 arreter le fil p1 du processus (pas le fil courant)
    14 identificateur du prochain fil cree (p1)
    36 classe de priorite du processus courant (p1 : 1 temps libre, 2
-      normale, 3 critique, 4 serveur ; 0 : inchangee) ; rend la classe }
+      normale, 3 critique, 4 serveur ; 0 : inchangee) ; rend la classe
+  151 signaux voulus par le processus courant (p1 masque, -1 inchange) ;
+      rend 1 (demande 380)
+  152 attendre un signal (p1 delai en ms, -1 sans limite) : rend les
+      signaux en attente (bit s), 0 au bout du delai
+  153 envoyer le signal p2 au processus de PID p1 (0 : existe-t-il ?) :
+      mis en attente s'il le veut, sinon action par defaut (ignore, ou
+      fin du processus avec le code 100h + p2) ; -1 si inconnu }
 Function ProcBySerial(S : LongInt) : LongInt;
 Var I, R : LongInt;
 Begin
@@ -14832,6 +14911,62 @@ Begin
     144 : If P1 = -10 Then KrnTaskCtl := StdInTarget
           Else If P1 = -11 Then KrnTaskCtl := StdOutTarget
           Else If P1 = -12 Then KrnTaskCtl := StdErrTarget;
+    { demande 380 : signaux de POSIX (CPPC, <signal.h>). 151 : P1 = masque
+      des signaux voulus par le processus courant (bit s ; -1 : inchange),
+      rend 1 (le noyau connait les signaux). 152 : attendre un signal (P1
+      delai en ms, -1 sans limite) : rend les signaux en attente (effaces),
+      0 au bout du delai. 153 : envoyer le signal P2 au processus de PID
+      P1 : 0 (ou -1 si inconnu) ; P2 = 0 verifie seulement qu'il existe ;
+      un signal voulu est mis en attente (sauf SIGKILL), sinon l'action par
+      defaut : ignore (SIGCHLD 17, SIGCONT 18, SIGSTOP 19, SIGTSTP 20,
+      SIGURG 23, SIGWINCH 28 ; 31 : reveil du fil de CPPC par alarm) ou
+      fin du processus (code 100h + signal) }
+    151 : Begin
+            If (CurProc >= 0) And (P1 <> -1) Then Procs[CurProc].SigWant := P1;
+            KrnTaskCtl := 1;
+          End;
+    152 : If CurProc >= 0 Then
+          Begin
+            T0 := Ticks;
+            P := CurProc;
+            While (Procs[P].SigPend = 0) And Procs[P].Running Do
+            Begin
+              If (P1 <> -1) And ((Ticks - T0) * 10 >= P1) Then Exit;
+              Idle;
+            End;
+            asm
+              pushfd
+              cli
+            end;
+            KrnTaskCtl := Procs[P].SigPend;
+            Procs[P].SigPend := 0;
+            asm
+              popfd
+            end;
+          End;
+    153 : Begin
+            P := ProcBySerial(P1);
+            If (P < 0) Or Not Procs[P].Running Or (P2 < 0) Or (P2 > 31) Then
+            Begin
+              KrnTaskCtl := -1;
+              Exit;
+            End;
+            If P2 = 0 Then Exit;
+            If (P2 <> 9) And ((Procs[P].SigWant And (1 Shl P2)) <> 0) Then
+            Begin
+              asm
+                pushfd
+                cli
+              end;
+              Procs[P].SigPend := Procs[P].SigPend Or (1 Shl P2);
+              asm
+                popfd
+              end;
+            End
+            Else If (P2 = 17) Or (P2 = 18) Or (P2 = 19) Or (P2 = 20) Or (P2 = 23) Or (P2 = 28) Or (P2 = 31) Then
+            Else If P = CurProc Then KillCurrentProcess($100 + P2)
+            Else KillOther(P, $100 + P2);
+          End;
     { TCPIP32 : routine de lecture des trames appelee pendant les attentes }
     150 : Begin
             NetHook := P1;
@@ -15957,6 +16092,13 @@ Begin
         Begin
           { touche (p2 : caractere + code Shl 8, etat des touches) dans la
             file du clavier de la session p1 (fenetre OS/2) }
+          { demande 380 : Ctrl+C (caractere 3) pour un programme de la
+            session qui attend SIGINT : le signal, pas la touche (rend 2) }
+          If ((MemL[0:P2] And $FF) = 3) And Not (VmOn And (P1 = VmSess)) And SigCtrlC(P1) Then
+          Begin
+            KrnSesCtl := 2;
+            Exit;
+          End;
           asm
             cli
           end;
@@ -34098,6 +34240,9 @@ Var N, Ks : LongInt;
 Begin
   If SerKeySess >= 0 Then Ks := SerKeySess Else Ks := SerSess;
   If (Ks < 0) Or Not SUsed[Ks] Then Exit;
+  { demande 380 : Ctrl+C (03h) recu sur COM1 : SIGINT pour un programme
+    de la session qui l'attend, a la place de la touche }
+  If ((V And $FF) = 3) And SigCtrlC(Ks) Then Exit;
   asm
     pushfd
     cli

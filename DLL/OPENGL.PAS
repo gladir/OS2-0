@@ -9,6 +9,9 @@ Library OpenGL;
 
 {$R-,S-,I-}
 {$IMAGEBASE $00C40000}
+{$IFDEF OS2PC}
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 
 { Compilation : OS2PC -Q DLL\OPENGL.PAS OPENGL.DLL
 
@@ -50,7 +53,23 @@ Library OpenGL;
     pglSelectColorIndexPalette (FALSE : couleurs RVB seulement),
     pglGrabFrontBitmap, pglReleaseFrontBitmap, pglUseFont (sans effet).
   Le tampon de couleur (32 bits) et le tampon Z (24 bits) suivent la
-  taille de la zone client de la fenetre (WinQueryWindowRect). }
+  taille de la zone client de la fenetre (WinQueryWindowRect).
+
+  Optimisations de registres d'OS2PC (demande 376) : la directive
+  OPTIMIZATION REGVAR,PEEPHOLE (dans IFDEF OS2PC) garde les
+  variables 32 bits des routines chaudes dans ESI/EDI/EBX, et 73
+  routines (lectures et ecritures en memoire, Mul8, Clamp8, CmpOk,
+  TxAddr, TxDecode, M255, RtPut, D3DTri, D3DLine, D3DPoint,
+  MatMul...) recoivent leurs parametres dans EAX/EDX/ECX (Register ;
+  entree NOM_R du listage -asm). S'y ajoutent, sans rien changer aux
+  calculs : remplissage par REP STOSD/STOSW (FillL, FillW : glClear),
+  recopie 32 -> 24 bits par ligne (Row24 : pglSwapBuffers),
+  glReadPixels par mots de 32 bits, chemin rapide (D3DSpan) sans appel
+  par point, chemin exact (D3DSpanS : memes calculs que D3DPixel, pour
+  les surfaces eclairees avec speculaire et les deux unites de
+  texture), attributs inutiles non interpoles dans D3DTri, et DRound
+  qui saute ses bornes quand |D| < 2^30. Les images restent identiques
+  au point pres (CRC de GLTEST /BENCH, voir APPS/GLTEST.PAS). }
 
 Function DosAllocMem(PPb, Cb, Flag : LongInt) : LongInt; External 'DOSCALLS';
 Function DosFreeMem(Pb : LongInt) : LongInt; External 'DOSCALLS';
@@ -68,42 +87,42 @@ Type
 { Memoire (pointeurs : Mem[0:x] := n'ecrit pas hors du noyau)           }
 { ==================================================================== }
 
-Function RdB(A : LongInt) : LongInt;
+Function RdB(A : LongInt) : LongInt; Register;
 Var Q : PB1;
 Begin
   Q := Pointer(A);
   RdB := Q^;
 End;
 
-Function RdW(A : LongInt) : LongInt;
+Function RdW(A : LongInt) : LongInt; Register;
 Var Q : PW2;
 Begin
   Q := Pointer(A);
   RdW := Q^;
 End;
 
-Function RdL(A : LongInt) : LongInt;
+Function RdL(A : LongInt) : LongInt; Register;
 Var Q : PL4;
 Begin
   Q := Pointer(A);
   RdL := Q^;
 End;
 
-Procedure WrB(A, V : LongInt);
+Procedure WrB(A, V : LongInt); Register;
 Var Q : PB1;
 Begin
   Q := Pointer(A);
   Q^ := V And 255;
 End;
 
-Procedure WrW(A, V : LongInt);
+Procedure WrW(A, V : LongInt); Register;
 Var Q : PW2;
 Begin
   Q := Pointer(A);
   Q^ := V And $FFFF;
 End;
 
-Procedure WrL(A, V : LongInt);
+Procedure WrL(A, V : LongInt); Register;
 Var Q : PL4;
 Begin
   Q := Pointer(A);
@@ -114,22 +133,80 @@ Type
   TBA = Array[0..$7FFFFFF] Of Byte;
   PBA = ^TBA;
 
-Procedure MoveMem(S, D, N : LongInt);
+Procedure MoveMem(S, D, N : LongInt); Register;
 Begin
   If N > 0 Then Move(PBA(S)^[0], PBA(D)^[0], N);
 End;
 
-Procedure FillMem(D, N, V : LongInt);
+Procedure FillMem(D, N, V : LongInt); Register;
 Begin
   If N > 0 Then FillChar(PBA(D)^[0], N, V And 255);
 End;
 
-Function Max(A, B : LongInt) : LongInt;
+{ N mots de 32 bits V a l'adresse D (REP STOSD) }
+Procedure FillL(D, N, V : LongInt); Register;
+Begin
+  If N <= 0 Then Exit;
+  asm
+    push edi
+    mov edi,D
+    mov eax,V
+    mov ecx,N
+    cld
+    rep stosd
+    pop edi
+  end;
+End;
+
+{ N mots de 16 bits V a l'adresse D (REP STOSW) }
+Procedure FillW(D, N, V : LongInt); Register;
+Begin
+  If N <= 0 Then Exit;
+  asm
+    push edi
+    mov edi,D
+    mov eax,V
+    mov ecx,N
+    cld
+    rep stosw
+    pop edi
+  end;
+End;
+
+{ rangee de N points de 32 bits (S) en N points de 24 bits (D) : les
+  trois octets bas de chaque point (registres de 8 bits : dans un bloc
+  asm d'un programme -COS2, OS2PC lit AX comme EAX, a la maniere de
+  l'assembleur 8086 de Turbo Pascal traduit en 80386) }
+Procedure Row24(S, D, N : LongInt); Register;
+Begin
+  If N <= 0 Then Exit;
+  asm
+    push esi
+    push edi
+    mov esi,S
+    mov edi,D
+    mov ecx,N
+  @r24:
+    mov eax,[esi]
+    mov [edi],al
+    mov [edi+1],ah
+    shr eax,16
+    mov [edi+2],al
+    add esi,4
+    add edi,3
+    dec ecx
+    jnz @r24
+    pop edi
+    pop esi
+  end;
+End;
+
+Function Max(A, B : LongInt) : LongInt; Register;
 Begin
   If A > B Then Max := A Else Max := B;
 End;
 
-Function Min(A, B : LongInt) : LongInt;
+Function Min(A, B : LongInt) : LongInt; Register;
 Begin
   If A < B Then Min := A Else Min := B;
 End;
@@ -240,7 +317,7 @@ End;
 Var
   SysPal : Array[0..767] Of Byte;
 
-Function MaskPos(M : LongInt) : LongInt;
+Function MaskPos(M : LongInt) : LongInt; Register;
 Var P : LongInt;
 Begin
   P := 0;
@@ -253,7 +330,7 @@ Begin
   MaskPos := P;
 End;
 
-Function MaskLen(M : LongInt) : LongInt;
+Function MaskLen(M : LongInt) : LongInt; Register;
 Var P, N : LongInt;
 Begin
   N := 0;
@@ -261,7 +338,7 @@ Begin
   MaskLen := N;
 End;
 
-Function ChanGet(V, P, L : LongInt) : LongInt;
+Function ChanGet(V, P, L : LongInt) : LongInt; Register;
 Var C : LongInt;
 Begin
   ChanGet := 0;
@@ -271,7 +348,7 @@ Begin
   Else ChanGet := ((C Shl (8 - L)) Or (C Shr Max(0, 2 * L - 8))) And 255;
 End;
 
-Function ChanPut(C, P, L : LongInt) : LongInt;
+Function ChanPut(C, P, L : LongInt) : LongInt; Register;
 Begin
   ChanPut := 0;
   If L <= 0 Then Exit;
@@ -302,12 +379,12 @@ Begin
   WrL(S + 272, K);
 End;
 
-Function SfBytes(S : LongInt) : LongInt;
+Function SfBytes(S : LongInt) : LongInt; Register;
 Begin
   SfBytes := (RdL(S + 88) + 7) Div 8;
 End;
 
-Function SfPalRGB(S, I : LongInt) : LongInt;
+Function SfPalRGB(S, I : LongInt) : LongInt; Register;
 Var P : LongInt;
 Begin
   P := 0;
@@ -322,7 +399,7 @@ Begin
                 SysPal[(I And 255) * 3 + 2];
 End;
 
-Function SfToRGB(S, V : LongInt) : LongInt;
+Function SfToRGB(S, V : LongInt) : LongInt; Register;
 Var R, G, B, A : LongInt;
 Begin
   Case RdL(S + 272) Of
@@ -358,12 +435,12 @@ Begin
 End;
 
 { couleurs vraies seulement : pas de surface a palette }
-Function DXIdxOf(C : LongInt) : LongInt;
+Function DXIdxOf(C : LongInt) : LongInt; Register;
 Begin
   DXIdxOf := 0;
 End;
 
-Function SfFromRGB(S, C : LongInt) : LongInt;
+Function SfFromRGB(S, C : LongInt) : LongInt; Register;
 Var V : LongInt;
 Begin
   Case RdL(S + 272) Of
@@ -407,17 +484,14 @@ Begin
     A := RdL(D + 76) + Y * RdL(D + 72);
     Case BY Of
       1 : FillMem(A + L, R - L, V);
-      2 :
-        If (V And 255) = ((V Shr 8) And 255) Then FillMem(A + L * 2, (R - L) * 2, V)
-        Else For X := L To R - 1 Do WrW(A + X * 2, V);
+      2 : FillW(A + L * 2, R - L, V);
       3 :
         For X := L To R - 1 Do
         Begin
           WrW(A + X * 3, V); WrB(A + X * 3 + 2, V Shr 16);
         End;
     Else
-      If (V = 0) Or (V = -1) Then FillMem(A + L * 4, (R - L) * 4, V)
-      Else For X := L To R - 1 Do WrL(A + X * 4, V);
+      FillL(A + L * 4, R - L, V);
     End;
   End;
 End;
@@ -531,7 +605,7 @@ Begin
   DevSel := P <> 0;
 End;
 
-Function FlL(L : LongInt) : Double;
+Function FlL(L : LongInt) : Double; Register;
 Var F : Single;
 Begin
   WrL(LongInt(@F), L);
@@ -545,7 +619,7 @@ Begin
   LFl := RdL(LongInt(@F));
 End;
 
-Function FlM(A : LongInt) : Double;
+Function FlM(A : LongInt) : Double; Register;
 Begin
   FlM := FlL(RdL(A));
 End;
@@ -554,14 +628,14 @@ End;
 { Matrices (lignes, v' = v x M)                                       }
 { ------------------------------------------------------------------ }
 
-Procedure MatId(Var M : TMat);
+Procedure MatId(Var M : TMat); Register;
 Var I : LongInt;
 Begin
   For I := 0 To 15 Do M[I] := 0;
   M[0] := 1; M[5] := 1; M[10] := 1; M[15] := 1;
 End;
 
-Procedure MatMul(Var R : TMat; Var A, B : TMat);
+Procedure MatMul(Var R : TMat; Var A, B : TMat); Register;
 Var I, J : LongInt; T : TMat;
 Begin
   For I := 0 To 3 Do
@@ -1028,7 +1102,7 @@ Begin
 End;
 
 { Projection dans la fenetre d'affichage }
-Procedure D3DProject(Var V : TVtx);
+Procedure D3DProject(Var V : TVtx); Register;
 Var IW : Double;
 Begin
   If V.CF = 0 Then Exit;
@@ -1043,7 +1117,7 @@ End;
 { Decoupage (polygone dans DC, N sommets) : 6 plans                  }
 { ------------------------------------------------------------------ }
 
-Function PlaneD(Var V : TVtx; P : LongInt) : Double;
+Function PlaneD(Var V : TVtx; P : LongInt) : Double; Register;
 Begin
   Case P Of
     0 : PlaneD := V.X - D3G^.ClX * V.W;
@@ -1069,7 +1143,7 @@ Begin
   R.CF := -1;
 End;
 
-Function D3DClipPoly(N : LongInt) : LongInt;
+Function D3DClipPoly(N : LongInt) : LongInt; Register;
 Var P, I, J, M : LongInt; DA, DB : Double;
 Begin
   For P := 0 To 5 Do
@@ -1108,19 +1182,19 @@ End;
 { Rasterisation                                                      }
 { ------------------------------------------------------------------ }
 
-Function Mul8(A, B : LongInt) : LongInt;
+Function Mul8(A, B : LongInt) : LongInt; Register;
 Begin
   Mul8 := (A * B + 128) Div 255;
 End;
 
-Function Clamp8(V : LongInt) : LongInt;
+Function Clamp8(V : LongInt) : LongInt; Register;
 Begin
   If V < 0 Then V := 0;
   If V > 255 Then V := 255;
   Clamp8 := V;
 End;
 
-Function CmpOk(Fn, A, B : LongInt) : Boolean;
+Function CmpOk(Fn, A, B : LongInt) : Boolean; Register;
 Begin
   Case Fn Of
     1 : CmpOk := False;
@@ -1136,7 +1210,7 @@ Begin
 End;
 
 { Texel brut -> ARGB selon la sorte du format }
-Function TxDecode(K, V : LongInt) : LongInt;
+Function TxDecode(K, V : LongInt) : LongInt; Register;
 Var R, G, B, A : LongInt;
 Begin
   Case TxKind[K] Of
@@ -1170,7 +1244,7 @@ Begin
 End;
 
 { Coordonnee de texel (16.16) -> indice selon le mode d'adressage }
-Function TxAddr(C, N, Md : LongInt) : LongInt;
+Function TxAddr(C, N, Md : LongInt) : LongInt; Register;
 Var X : LongInt;
 Begin
   If C >= 0 Then X := C Shr 16
@@ -1363,7 +1437,7 @@ Begin
 End;
 
 { Pixel de la cible -> ARGB et inversement }
-Function RtGet(A : LongInt) : LongInt;
+Function RtGet(A : LongInt) : LongInt; Register;
 Var V, R, G, B : LongInt;
 Begin
   Case RKind Of
@@ -1391,7 +1465,7 @@ Begin
   End;
 End;
 
-Procedure RtPut(A, C : LongInt);
+Procedure RtPut(A, C : LongInt); Register;
 Var V : LongInt;
 Begin
   Case RKind Of
@@ -1508,7 +1582,7 @@ Const
 Type
   TAt = Array[0..NAt - 1] Of Double;
 
-Procedure VAttr(Var V : TVtx; Var At : TAt);
+Procedure VAttr(Var V : TVtx; Var At : TAt); Register;
 Begin
   At[0] := V.SZ; At[1] := V.RW;
   At[2] := V.A; At[3] := V.R; At[4] := V.G; At[5] := V.B;
@@ -1517,8 +1591,17 @@ Begin
   At[12] := V.U1 * V.RW; At[13] := V.V1 * V.RW;
 End;
 
+{ Demande 376 : quand l'exposant de D (mot haut du Double) dit
+  |D| < 2^30, les deux bornes ne changent rien et Round(D) tient en
+  32 bits : on saute les deux comparaisons x87 (lentes). Sinon (grands
+  nombres, infinis, NaN), le meme chemin qu'avant. }
 Function DRound(D : Double) : LongInt;
 Begin
+  If (PL4(LongInt(@D) + 4)^ And $7FF00000) < $41D00000 Then
+  Begin
+    DRound := Round(D);
+    Exit;
+  End;
   If D > 2000000000 Then D := 2000000000;
   If D < -2000000000 Then D := -2000000000;
   DRound := Round(D);
@@ -1538,16 +1621,22 @@ Var
   FastPow : Boolean;            { texture en puissances de 2, repetee }
 
 { (A x B) / 255 exact pour A, B dans [0, 255] }
-Function M255(T : LongInt) : LongInt;
+Function M255(T : LongInt) : LongInt; Register;
 Begin
   T := T + 128;
   M255 := (T + (T Shr 8)) Shr 8;
 End;
 
 { facteur de melange F pour la composante C de la source (S) et de la
-  destination (D) ; SA, DA : alphas }
-Function FBl(F, S, D, SA, DA : LongInt) : LongInt;
+  destination (D) ; SA, DA : alphas (demande 376 : dans FbSA et FbDA,
+  pour que les trois parametres passent par les registres) }
+Var
+  FbSA, FbDA : LongInt;
+
+Function FBl(F, S, D : LongInt) : LongInt; Register;
+Var SA, DA : LongInt;
 Begin
+  SA := FbSA; DA := FbDA;
   Case F Of
     1 : FBl := 0;
     2 : FBl := 255;
@@ -1566,7 +1655,7 @@ Begin
 End;
 
 { argument d'etage simple : 0 diffuse, 1 texture, 2 produit ; -1 sinon }
-Function FastArg(Op, A1, A2 : LongInt) : LongInt;
+Function FastArg(Op, A1, A2 : LongInt) : LongInt; Register;
 Begin
   FastArg := -1;
   If (A1 And $30) <> 0 Then Exit;
@@ -1625,7 +1714,7 @@ Begin
 End;
 
 { coordonnee de texel (16.16) -> indice (repetition ou bord) }
-Function FastTc(C, N, Md : LongInt) : LongInt;
+Function FastTc(C, N, Md : LongInt) : LongInt; Register;
 Var X : LongInt;
 Begin
   If C >= 0 Then X := C Shr 16 Else X := -1 - ((-C - 1) Shr 16);
@@ -1642,17 +1731,33 @@ Begin
   FastTc := X;
 End;
 
+{ Segment de N points du chemin rapide. Demande 376 : memes calculs
+  qu'avant, dans le meme ordre, mais lectures et ecritures par pointeur
+  (sans appel), choix (Z, texture, test alpha, brouillard, melange)
+  faits une fois par segment, M255 en ligne, et C Div 65536 suivi de la
+  borne a 0 ecrit C Shr 16 apres le test du signe (meme resultat : un
+  quotient negatif est ramene a 0 dans les deux cas). }
 Procedure D3DSpan(X, Y, N, Z, DZ, CA, DCA, CR, DCR, CG, DCG, CB, DCB, FF,
                   DFF, IU, DU, IV, DV : LongInt);
 Var K, RA, ZA, ZO, ZC, A, R, G, B, TA, TR, TG, TB, V, TX, TY, TBits,
-    TPit, TWm, THm, Kd, DR, DG, DB, DA, F, Fs, Fd : LongInt;
-    Ok : Boolean;
+    TPit, TWm, THm, Kd, DR, DG, DB, DA, F, Fs, Fd, T, ZFn, AU, AV, FCR,
+    FCG, FCB, ZB : LongInt;
+    Ok, ZOn, ZWr, Z2, TexOn, ATst, FogOn, BlOn, BlStd, BlAdd, Pow,
+    Kind6 : Boolean;
 Begin
   RA := RBits + Y * RPitch + X * 4;
+  ZOn := RZOn <> 0; ZWr := ZOn And (RZWr <> 0); Z2 := ZBy = 2;
+  ZB := ZBy; ZFn := RZFn;
   ZA := 0;
-  If RZOn <> 0 Then ZA := ZBits + Y * ZPitch + X * ZBy;
+  If ZOn Then ZA := ZBits + Y * ZPitch + X * ZB;
   TBits := TxBits[0]; TPit := TxPitch[0]; TWm := TxW[0] - 1;
   THm := TxH[0] - 1; Kd := TxKind[0];
+  AU := TxAddrU[0]; AV := TxAddrV[0]; Pow := FastPow;
+  TexOn := (FastCol <> 0) Or (FastAlp <> 0);
+  ATst := RATst <> 0; FogOn := RFogOn <> 0; BlOn := RABl <> 0;
+  Kind6 := RKind = 6;
+  FCR := (RFogC Shr 16) And 255; FCG := (RFogC Shr 8) And 255;
+  FCB := RFogC And 255;
   TA := 255; TR := 255; TG := 255; TB := 255;
   Fs := RSrc; Fd := RDst;
   If (Fs = 12) Or (Fs = 13) Then
@@ -1660,59 +1765,63 @@ Begin
     If Fs = 12 Then Fs := 5 Else Fs := 6;
     Fd := 11 - Fs;
   End;
+  BlStd := (Fs = 5) And (Fd = 6); BlAdd := (Fs = 2) And (Fd = 2);
   For K := 1 To N Do
   Begin
     Ok := True;
     ZC := Z;
     If ZC < 0 Then ZC := 0;
     If ZC > $FFFFFF Then ZC := $FFFFFF;
-    If RZOn <> 0 Then
+    If ZOn Then
     Begin
-      If ZBy = 2 Then
+      If Z2 Then
       Begin
-        ZO := RdW(ZA); ZC := ZC Shr 8;
+        ZO := PW2(ZA)^; ZC := ZC Shr 8;
       End
-      Else ZO := RdL(ZA) And $FFFFFF;
-      Case RZFn Of
-        1 : Ok := False;
-        2 : Ok := ZC < ZO;
-        3 : Ok := ZC = ZO;
-        4 : Ok := ZC <= ZO;
-        5 : Ok := ZC > ZO;
-        6 : Ok := ZC <> ZO;
-        7 : Ok := ZC >= ZO;
-      End;
+      Else ZO := PL4(ZA)^ And $FFFFFF;
+      If ZFn = 4 Then Ok := ZC <= ZO
+      Else
+        Case ZFn Of
+          1 : Ok := False;
+          2 : Ok := ZC < ZO;
+          3 : Ok := ZC = ZO;
+          5 : Ok := ZC > ZO;
+          6 : Ok := ZC <> ZO;
+          7 : Ok := ZC >= ZO;
+        End;
     End;
     If Ok Then
     Begin
-      A := CA Div 65536; R := CR Div 65536; G := CG Div 65536;
-      B := CB Div 65536;
-      If A < 0 Then A := 0 Else If A > 255 Then A := 255;
-      If R < 0 Then R := 0 Else If R > 255 Then R := 255;
-      If G < 0 Then G := 0 Else If G > 255 Then G := 255;
-      If B < 0 Then B := 0 Else If B > 255 Then B := 255;
-      If (FastCol <> 0) Or (FastAlp <> 0) Then
+      If CA < 0 Then A := 0 Else A := CA Shr 16;
+      If A > 255 Then A := 255;
+      If CR < 0 Then R := 0 Else R := CR Shr 16;
+      If R > 255 Then R := 255;
+      If CG < 0 Then G := 0 Else G := CG Shr 16;
+      If G > 255 Then G := 255;
+      If CB < 0 Then B := 0 Else B := CB Shr 16;
+      If B > 255 Then B := 255;
+      If TexOn Then
       Begin
-        If FastPow Then
+        If Pow Then
         Begin
           TX := (IU Shr 16) And TWm; TY := (IV Shr 16) And THm;
         End
         Else
         Begin
-          TX := FastTc(IU, TWm + 1, TxAddrU[0]);
-          TY := FastTc(IV, THm + 1, TxAddrV[0]);
+          TX := FastTc(IU, TWm + 1, AU);
+          TY := FastTc(IV, THm + 1, AV);
         End;
         Case Kd Of
           2 :
           Begin
-            V := RdW(TBits + TY * TPit + TX * 2);
+            V := PW2(TBits + TY * TPit + TX * 2)^;
             TR := (V Shr 11) And 31; TG := (V Shr 5) And 63; TB := V And 31;
             TR := (TR Shl 3) Or (TR Shr 2); TG := (TG Shl 2) Or (TG Shr 4);
             TB := (TB Shl 3) Or (TB Shr 2); TA := 255;
           End;
           7 :
           Begin
-            V := RdW(TBits + TY * TPit + TX * 2);
+            V := PW2(TBits + TY * TPit + TX * 2)^;
             TR := (V Shr 10) And 31; TG := (V Shr 5) And 31; TB := V And 31;
             TR := (TR Shl 3) Or (TR Shr 2); TG := (TG Shl 3) Or (TG Shr 2);
             TB := (TB Shl 3) Or (TB Shr 2);
@@ -1720,13 +1829,13 @@ Begin
           End;
           8 :
           Begin
-            V := RdW(TBits + TY * TPit + TX * 2);
+            V := PW2(TBits + TY * TPit + TX * 2)^;
             TA := ((V Shr 12) And 15) * 17; TR := ((V Shr 8) And 15) * 17;
             TG := ((V Shr 4) And 15) * 17; TB := (V And 15) * 17;
           End;
         Else
           Begin
-            V := RdL(TBits + TY * TPit + TX * 4);
+            V := PL4(TBits + TY * TPit + TX * 4)^;
             TR := (V Shr 16) And 255; TG := (V Shr 8) And 255; TB := V And 255;
             If Kd = 6 Then TA := (V Shr 24) And 255 Else TA := 255;
           End;
@@ -1737,12 +1846,17 @@ Begin
         End
         Else If FastCol = 2 Then
         Begin
-          R := M255(R * TR); G := M255(G * TG); B := M255(B * TB);
+          T := R * TR + 128; R := (T + (T Shr 8)) Shr 8;
+          T := G * TG + 128; G := (T + (T Shr 8)) Shr 8;
+          T := B * TB + 128; B := (T + (T Shr 8)) Shr 8;
         End;
         If FastAlp = 1 Then A := TA
-        Else If FastAlp = 2 Then A := M255(A * TA);
+        Else If FastAlp = 2 Then
+        Begin
+          T := A * TA + 128; A := (T + (T Shr 8)) Shr 8;
+        End;
       End;
-      If RATst <> 0 Then
+      If ATst Then
         Case RAFn Of
           1 : Ok := False;
           2 : Ok := A < RARef;
@@ -1754,73 +1868,350 @@ Begin
         End;
       If Ok Then
       Begin
-        If RFogOn <> 0 Then
+        If FogOn Then
         Begin
-          F := FF Div 65536;
-          If F < 0 Then F := 0;
+          If FF < 0 Then F := 0 Else F := FF Shr 16;
           If F < 255 Then
           Begin
-            R := M255(R * F + ((RFogC Shr 16) And 255) * (255 - F));
-            G := M255(G * F + ((RFogC Shr 8) And 255) * (255 - F));
-            B := M255(B * F + (RFogC And 255) * (255 - F));
+            T := R * F + FCR * (255 - F) + 128; R := (T + (T Shr 8)) Shr 8;
+            T := G * F + FCG * (255 - F) + 128; G := (T + (T Shr 8)) Shr 8;
+            T := B * F + FCB * (255 - F) + 128; B := (T + (T Shr 8)) Shr 8;
           End;
         End;
-        If RABl <> 0 Then
+        If BlOn Then
         Begin
-          V := RdL(RA);
+          V := PL4(RA)^;
           DR := (V Shr 16) And 255; DG := (V Shr 8) And 255; DB := V And 255;
-          If RKind = 6 Then DA := (V Shr 24) And 255 Else DA := 255;
-          If (Fs = 5) And (Fd = 6) Then
+          If Kind6 Then DA := (V Shr 24) And 255 Else DA := 255;
+          If BlStd Then
           Begin
-            R := M255(R * A + DR * (255 - A));
-            G := M255(G * A + DG * (255 - A));
-            B := M255(B * A + DB * (255 - A));
+            T := R * A + DR * (255 - A) + 128; R := (T + (T Shr 8)) Shr 8;
+            T := G * A + DG * (255 - A) + 128; G := (T + (T Shr 8)) Shr 8;
+            T := B * A + DB * (255 - A) + 128; B := (T + (T Shr 8)) Shr 8;
           End
-          Else If (Fs = 2) And (Fd = 2) Then
+          Else If BlAdd Then
           Begin
             R := R + DR; G := G + DG; B := B + DB;
           End
           Else
           Begin
-            R := M255(R * FBl(Fs, R, DR, A, DA) + DR * FBl(Fd, R, DR, A, DA));
-            G := M255(G * FBl(Fs, G, DG, A, DA) + DG * FBl(Fd, G, DG, A, DA));
-            B := M255(B * FBl(Fs, B, DB, A, DA) + DB * FBl(Fd, B, DB, A, DA));
-            A := M255(A * FBl(Fs, A, DA, A, DA) + DA * FBl(Fd, A, DA, A, DA));
+            FbSA := A; FbDA := DA;
+            R := M255(R * FBl(Fs, R, DR) + DR * FBl(Fd, R, DR));
+            G := M255(G * FBl(Fs, G, DG) + DG * FBl(Fd, G, DG));
+            B := M255(B * FBl(Fs, B, DB) + DB * FBl(Fd, B, DB));
+            A := M255(A * FBl(Fs, A, DA) + DA * FBl(Fd, A, DA));
           End;
           If R > 255 Then R := 255;
           If G > 255 Then G := 255;
           If B > 255 Then B := 255;
           If A > 255 Then A := 255;
         End;
-        If RKind = 6 Then
-          WrL(RA, (A Shl 24) Or (R Shl 16) Or (G Shl 8) Or B)
-        Else WrL(RA, (R Shl 16) Or (G Shl 8) Or B);
-        If (RZOn <> 0) And (RZWr <> 0) Then
+        If Kind6 Then
+          PL4(RA)^ := (A Shl 24) Or (R Shl 16) Or (G Shl 8) Or B
+        Else PL4(RA)^ := (R Shl 16) Or (G Shl 8) Or B;
+        If ZWr Then
         Begin
-          If ZBy = 2 Then WrW(ZA, ZC)
-          Else WrL(ZA, (RdL(ZA) And LongInt($FF000000)) Or ZC);
+          If Z2 Then PW2(ZA)^ := ZC
+          Else PL4(ZA)^ := (PL4(ZA)^ And LongInt($FF000000)) Or ZC;
         End;
       End;
     End;
     RA := RA + 4;
-    If RZOn <> 0 Then ZA := ZA + ZBy;
+    ZA := ZA + ZB;
     Z := Z + DZ;
     CA := CA + DCA; CR := CR + DCR; CG := CG + DCG; CB := CB + DCB;
     FF := FF + DFF; IU := IU + DU; IV := IV + DV;
   End;
 End;
 
-Procedure D3DLine(Var P, Q : TVtx); Forward;
-Procedure D3DPoint(Var P : TVtx); Forward;
+{ ------------------------------------------------------------------ }
+{ Chemin exact : segment de N points calcule comme D3DPixel           }
+{ ------------------------------------------------------------------ }
+{ Demande 376. Quand le chemin rapide ne convient pas (surtout la
+  couleur speculaire : toutes les surfaces eclairees d'OpenGL), D3DTri
+  appelait D3DPixel pour chaque point (une dizaine d'appels par point :
+  TxFetch, TxAddr, TxDecode, D3DShade, TxArg, TxOpC, Mul8, CmpOk,
+  BlFac...). D3DSpanS fait exactement les memes calculs que D3DPixel,
+  dans le meme ordre (Mul8 = (A x B + 128) Div 255, et non M255 comme
+  le chemin rapide), pour un etage (operations 2, 3, 4 et 7, arguments
+  diffuse, courant ou texture sans complement), un ou deux etages,
+  cible de 32 bits : D3DSetup decide (ExactOn). Les composantes
+  speculaires et leurs pas sont dans SpSR..SpDSB, les coordonnees de la
+  seconde texture dans Sp2U..Sp2DV. D3DPoint (points et
+  lignes) l'appelle aussi, pour un segment d'un point, a la place de
+  D3DPixel (meme quand le chemin rapide convient aux triangles). }
 
-Procedure D3DTri(Var V0, V1, V2 : TVtx);
+Var
+  ExactOn : Boolean;
+  SpSR, SpSG, SpSB, SpDSR, SpDSG, SpDSB : LongInt;
+  Sp2U, Sp2V, Sp2DU, Sp2DV : LongInt;   { seconde texture }
+
+{ (A x B + 128) Div 255 pour A, B dans [0, 255] (Mul8 ; le produit
+  plus 128 ne depasse pas 65153 : la multiplication par 32897 suivie
+  de Shr 23 donne le meme quotient, verifie pour 0..65153) }
+Function Mul8E(A, B : LongInt) : LongInt; Register;
+Begin
+  Mul8E := ((A * B + 128) * 32897) Shr 23;
+End;
+
+{ operation d'etage (TxOpC) pour les operations de D3DSpanS }
+Function OpE(Op, X, Y : LongInt) : LongInt; Register;
+Begin
+  Case Op Of
+    2 : OpE := X;
+    3 : OpE := Y;
+    7 :
+    Begin
+      X := X + Y;
+      If X > 255 Then X := 255;
+      OpE := X;
+    End;
+  Else
+    OpE := ((X * Y + 128) * 32897) Shr 23;
+  End;
+End;
+
+{ l'etage 0 convient-il a D3DSpanS ? (argument : sans complement ni
+  alpha replique, diffuse, courant ou texture) }
+Function ArgE(Ar : LongInt) : Boolean; Register;
+Begin
+  ArgE := ((Ar And $30) = 0) And ((Ar And 7) <= 2);
+End;
+
+Function OpOkE(Op : LongInt) : Boolean; Register;
+Begin
+  OpOkE := (Op = 2) Or (Op = 3) Or (Op = 4) Or (Op = 7);
+End;
+
+Procedure ExactDecide;
+Var K : LongInt;
+Begin
+  ExactOn := False;
+  If (RKind <> 5) And (RKind <> 6) Then Exit;
+  If (D3G^.UseTSS = 0) Or (NStage > 2) Then Exit;
+  For K := 0 To NStage - 1 Do
+  Begin
+    If TxCOp[K] <= 1 Then Break;   { D3DShade s'arrete la }
+    If Not OpOkE(TxCOp[K]) Or Not ArgE(TxCA1[K]) Or Not ArgE(TxCA2[K]) Then
+      Exit;
+    If TxAOp[K] > 1 Then
+      If Not OpOkE(TxAOp[K]) Or Not ArgE(TxAA1[K]) Or Not ArgE(TxAA2[K]) Then
+        Exit;
+  End;
+  ExactOn := True;
+End;
+
+Procedure D3DSpanS(X, Y, N, Z, DZ, CA, DCA, CR, DCR, CG, DCG, CB, DCB, FF,
+                   DFF, IU, DU, IV, DV : LongInt);
+Var K, ZA, PA, ZO, C0, Zv, Dif, Spe, Fog, T0, T1, C, D, A, R, G, B, SR,
+    SG, SB, TXx, TYy, Raw, X1, X2, FS, FD, FCR, FCG, FCB, IU2, IV2, NSt,
+    COp0, AOp0, CS01, CS02, AS01, AS02, COp1, AOp1, CS11, CS12, AS11,
+    AS12 : LongInt;
+    Ok, ZOn, Z2, ZWr, Tex0, Tex1, Key0, Key1 : Boolean;
+Begin
+  ZOn := RZOn <> 0; Z2 := ZBy = 2; ZWr := ZOn And (RZWr <> 0);
+  ZA := 0;
+  If ZOn Then ZA := ZBits + Y * ZPitch + X * ZBy;
+  PA := RBits + Y * RPitch + X * RBy;
+  Tex0 := TxOn[0]; Tex1 := TxOn[1];
+  Key0 := (TxKeyOn[0] <> 0) And (RCKey <> 0);
+  Key1 := (TxKeyOn[1] <> 0) And (RCKey <> 0);
+  { etages : operations et sources des arguments (0 diffuse, 1 courant,
+    2 texture) }
+  NSt := NStage;
+  If (NSt >= 1) And (TxCOp[0] <= 1) Then NSt := 0;
+  If (NSt >= 2) And (TxCOp[1] <= 1) Then NSt := 1;
+  COp0 := TxCOp[0]; AOp0 := TxAOp[0];
+  CS01 := TxCA1[0] And 7; CS02 := TxCA2[0] And 7;
+  AS01 := TxAA1[0] And 7; AS02 := TxAA2[0] And 7;
+  COp1 := TxCOp[1]; AOp1 := TxAOp[1];
+  CS11 := TxCA1[1] And 7; CS12 := TxCA2[1] And 7;
+  AS11 := TxAA1[1] And 7; AS12 := TxAA2[1] And 7;
+  FCR := (RFogC Shr 16) And 255; FCG := (RFogC Shr 8) And 255;
+  FCB := RFogC And 255;
+  FS := RSrc; FD := RDst;
+  If (RSrc = 12) Or (RSrc = 13) Then
+  Begin
+    If RSrc = 12 Then FS := 5 Else FS := 6;
+    FD := 11 - FS;
+  End;
+  SR := SpSR; SG := SpSG; SB := SpSB;
+  IU2 := Sp2U; IV2 := Sp2V;
+  For K := 1 To N Do
+  Begin
+    { couleurs du point (D3DTri) }
+    If CA < 0 Then A := 0 Else A := CA Shr 16;
+    If A > 255 Then A := 255;
+    If CR < 0 Then R := 0 Else R := CR Shr 16;
+    If R > 255 Then R := 255;
+    If CG < 0 Then G := 0 Else G := CG Shr 16;
+    If G > 255 Then G := 255;
+    If CB < 0 Then B := 0 Else B := CB Shr 16;
+    If B > 255 Then B := 255;
+    Dif := (A Shl 24) Or (R Shl 16) Or (G Shl 8) Or B;
+    If SR < 0 Then R := 0 Else R := SR Shr 16;
+    If R > 255 Then R := 255;
+    If SG < 0 Then G := 0 Else G := SG Shr 16;
+    If G > 255 Then G := 255;
+    If SB < 0 Then B := 0 Else B := SB Shr 16;
+    If B > 255 Then B := 255;
+    Spe := (R Shl 16) Or (G Shl 8) Or B;
+    C0 := Z;
+    If C0 < 0 Then C0 := 0;
+    If C0 > $FFFFFF Then C0 := $FFFFFF;
+    If FF < 0 Then Fog := 0 Else Fog := FF Shr 16;
+    If Fog > 255 Then Fog := 255;
+    { D3DPixel }
+    Ok := True;
+    Zv := C0;
+    If ZOn Then
+    Begin
+      If Z2 Then
+      Begin
+        ZO := PW2(ZA)^; Zv := Zv Shr 8;
+      End
+      Else ZO := PL4(ZA)^ And $FFFFFF;
+      If RZFn = 4 Then Ok := Zv <= ZO
+      Else Ok := CmpOk(RZFn, Zv, ZO);
+    End;
+    If Ok Then
+    Begin
+      T0 := -1; T1 := -1;
+      If Tex0 Then
+      Begin
+        TXx := TxAddr(IU, TxW[0], TxAddrU[0]);
+        TYy := TxAddr(IV, TxH[0], TxAddrV[0]);
+        D := TxBits[0] + TYy * TxPitch[0];
+        Case TxBy[0] Of
+          1 : Raw := PB1(D + TXx)^;
+          2 : Raw := PW2(D + TXx * 2)^;
+          3 : Raw := PW2(D + TXx * 3)^ Or (PB1(D + TXx * 3 + 2)^ Shl 16);
+        Else
+          Raw := PL4(D + TXx * 4)^;
+        End;
+        If Key0 And (Raw = TxKey[0]) Then Ok := False;
+        T0 := TxDecode(0, Raw);
+      End;
+      If Tex1 Then
+      Begin
+        TXx := TxAddr(IU2, TxW[1], TxAddrU[1]);
+        TYy := TxAddr(IV2, TxH[1], TxAddrV[1]);
+        D := TxBits[1] + TYy * TxPitch[1];
+        Case TxBy[1] Of
+          1 : Raw := PB1(D + TXx)^;
+          2 : Raw := PW2(D + TXx * 2)^;
+          3 : Raw := PW2(D + TXx * 3)^ Or (PB1(D + TXx * 3 + 2)^ Shl 16);
+        Else
+          Raw := PL4(D + TXx * 4)^;
+        End;
+        If Key1 And (Raw = TxKey[1]) Then Ok := False;
+        T1 := TxDecode(1, Raw);
+      End;
+    End;
+    If Ok Then
+    Begin
+      { D3DShade : etage 0 (courant = diffuse), puis etage 1 }
+      C := Dif;
+      If NSt >= 1 Then
+      Begin
+        If CS01 = 2 Then X1 := T0 Else X1 := Dif;
+        If CS02 = 2 Then X2 := T0 Else X2 := Dif;
+        R := OpE(COp0, (X1 Shr 16) And 255, (X2 Shr 16) And 255);
+        G := OpE(COp0, (X1 Shr 8) And 255, (X2 Shr 8) And 255);
+        B := OpE(COp0, X1 And 255, X2 And 255);
+        If AOp0 <= 1 Then A := (Dif Shr 24) And 255
+        Else
+        Begin
+          If AS01 = 2 Then X1 := T0 Else X1 := Dif;
+          If AS02 = 2 Then X2 := T0 Else X2 := Dif;
+          A := OpE(AOp0, (X1 Shr 24) And 255, (X2 Shr 24) And 255);
+        End;
+        C := (A Shl 24) Or (R Shl 16) Or (G Shl 8) Or B;
+      End;
+      If NSt >= 2 Then
+      Begin
+        If CS11 = 2 Then X1 := T1 Else If CS11 = 0 Then X1 := Dif Else X1 := C;
+        If CS12 = 2 Then X2 := T1 Else If CS12 = 0 Then X2 := Dif Else X2 := C;
+        R := OpE(COp1, (X1 Shr 16) And 255, (X2 Shr 16) And 255);
+        G := OpE(COp1, (X1 Shr 8) And 255, (X2 Shr 8) And 255);
+        B := OpE(COp1, X1 And 255, X2 And 255);
+        If AOp1 <= 1 Then A := (C Shr 24) And 255
+        Else
+        Begin
+          If AS11 = 2 Then X1 := T1 Else If AS11 = 0 Then X1 := Dif Else X1 := C;
+          If AS12 = 2 Then X2 := T1 Else If AS12 = 0 Then X2 := Dif Else X2 := C;
+          A := OpE(AOp1, (X1 Shr 24) And 255, (X2 Shr 24) And 255);
+        End;
+        C := (A Shl 24) Or (R Shl 16) Or (G Shl 8) Or B;
+      End;
+      If RATst <> 0 Then
+        If Not CmpOk(RAFn, (C Shr 24) And 255, RARef) Then Ok := False;
+    End;
+    If Ok Then
+    Begin
+      If RSpec <> 0 Then
+      Begin
+        R := ((C Shr 16) And 255) + ((Spe Shr 16) And 255);
+        If R > 255 Then R := 255;
+        G := ((C Shr 8) And 255) + ((Spe Shr 8) And 255);
+        If G > 255 Then G := 255;
+        B := (C And 255) + (Spe And 255);
+        If B > 255 Then B := 255;
+        C := (C And LongInt($FF000000)) Or (R Shl 16) Or (G Shl 8) Or B;
+      End;
+      If (RFogOn <> 0) And (Fog < 255) Then
+      Begin
+        R := Mul8E((C Shr 16) And 255, Fog) + Mul8E(FCR, 255 - Fog);
+        If R > 255 Then R := 255;
+        G := Mul8E((C Shr 8) And 255, Fog) + Mul8E(FCG, 255 - Fog);
+        If G > 255 Then G := 255;
+        B := Mul8E(C And 255, Fog) + Mul8E(FCB, 255 - Fog);
+        If B > 255 Then B := 255;
+        C := (C And LongInt($FF000000)) Or (R Shl 16) Or (G Shl 8) Or B;
+      End;
+      If RABl <> 0 Then
+      Begin
+        D := PL4(PA)^;
+        R := Clamp8(Mul8E((C Shr 16) And 255, BlFac(FS, C, D, 16)) +
+                    Mul8E((D Shr 16) And 255, BlFac(FD, C, D, 16)));
+        G := Clamp8(Mul8E((C Shr 8) And 255, BlFac(FS, C, D, 8)) +
+                    Mul8E((D Shr 8) And 255, BlFac(FD, C, D, 8)));
+        B := Clamp8(Mul8E(C And 255, BlFac(FS, C, D, 0)) +
+                    Mul8E(D And 255, BlFac(FD, C, D, 0)));
+        A := Clamp8(Mul8E((C Shr 24) And 255, BlFac(FS, C, D, 24)) +
+                    Mul8E((D Shr 24) And 255, BlFac(FD, C, D, 24)));
+        C := (A Shl 24) Or (R Shl 16) Or (G Shl 8) Or B;
+      End;
+      If RKind = 6 Then PL4(PA)^ := C Else PL4(PA)^ := C And $FFFFFF;
+      If ZWr Then
+      Begin
+        If Z2 Then PW2(ZA)^ := Zv
+        Else PL4(ZA)^ := (PL4(ZA)^ And LongInt($FF000000)) Or Zv;
+      End;
+    End;
+    PA := PA + RBy;
+    If ZOn Then ZA := ZA + ZBy;
+    Z := Z + DZ;
+    CA := CA + DCA; CR := CR + DCR; CG := CG + DCG; CB := CB + DCB;
+    SR := SR + SpDSR; SG := SG + SpDSG; SB := SB + SpDSB;
+    FF := FF + DFF; IU := IU + DU; IV := IV + DV;
+    IU2 := IU2 + Sp2DU; IV2 := IV2 + Sp2DV;
+  End;
+End;
+
+Procedure D3DLine(Var P, Q : TVtx); Register; Forward;
+Procedure D3DPoint(Var P : TVtx); Register; Forward;
+
+Procedure D3DTri(Var V0, V1, V2 : TVtx); Register;
 Var A0, A1, A2, DX, DY, AT : TAt;
     X0, Y0, X1, Y1, X2, Y2, Ar, YA, YB, XL, XR, T, W, U, V, U2, VV2,
     UE, VE, UE2, VE3 : Double;
     K, Y, YBeg, YEnd, XS, XE, X, Z, DZ, C0, CR, CG, CB, CA, SR, SG, SB, FF,
     DCA, DCR, DCG, DCB, DSR, DSG, DSB, DFF, Seg, N, IU, IV, IU2, IV2,
-    DU, DV2, DU2, DV3, Dif, Spe : LongInt;
-    Flat : Boolean;
+    DU, DV2, DU2, DV3, Dif, Spe, J, NK, NE : LongInt;
+    Flat, NeedSpe, NeedFog, NeedTex : Boolean;
+    KL : Array[0..NAt - 1] Of LongInt;
+    EY0, EX0, EY1, EX1 : Array[0..2] Of Double;
 Begin
   X0 := V0.SX; Y0 := V0.SY; X1 := V1.SX; Y1 := V1.SY; X2 := V2.SX;
   Y2 := V2.SY;
@@ -1846,10 +2237,58 @@ Begin
     Begin
       A1[K] := A0[K]; A2[K] := A0[K];
     End;
+  { demande 376 : seuls les attributs dont le dessin se sert sont
+    calcules (la speculaire si elle est ajoutee ou si D3DPixel peut la
+    prendre en argument d'etage, le brouillard s'il est actif, les
+    coordonnees de texture si une texture est liee) ; les autres ne
+    servaient a rien. Memes formules, dans le meme ordre. }
+  NeedSpe := (RSpec <> 0) Or (Not FastOn And Not ExactOn);
+  NeedFog := RFogOn <> 0;
+  NeedTex := TxOn[0] Or TxOn[1];
+  NK := 0;
   For K := 0 To NAt - 1 Do
+    If (K = 0) Or ((K >= 2) And (K <= 5)) Or (NeedSpe And (K >= 6) And (K <= 8)) Or
+       (NeedFog And (K = 9)) Or (NeedTex And ((K = 1) Or (K = 10) Or (K = 11))) Or
+       (TxOn[1] And (K >= 12)) Then
+    Begin
+      KL[NK] := K; Inc(NK);
+    End;
+  For J := 0 To NK - 1 Do
   Begin
+    K := KL[J];
     DX[K] := ((A1[K] - A0[K]) * (Y2 - Y0) - (A2[K] - A0[K]) * (Y1 - Y0)) / Ar;
     DY[K] := ((A2[K] - A0[K]) * (X1 - X0) - (A1[K] - A0[K]) * (X2 - X0)) / Ar;
+  End;
+  { pas par point : les memes pour toutes les lignes du triangle }
+  DZ := DRound(DX[0] * 16777215);
+  DCA := DRound(DX[2] * 65536); DCR := DRound(DX[3] * 65536);
+  DCG := DRound(DX[4] * 65536); DCB := DRound(DX[5] * 65536);
+  DSR := 0; DSG := 0; DSB := 0; DFF := 0;
+  SR := 0; SG := 0; SB := 0; FF := 0;
+  If NeedSpe Then
+  Begin
+    DSR := DRound(DX[6] * 65536); DSG := DRound(DX[7] * 65536);
+    DSB := DRound(DX[8] * 65536);
+  End;
+  If NeedFog Then DFF := DRound(DX[9] * 65536);
+  { aretes (depuis leur sommet haut), sans les aretes horizontales }
+  NE := 0;
+  For K := 0 To 2 Do
+  Begin
+    Case K Of
+      0 : Begin YA := Y0; T := X0; W := Y1; U := X1; End;
+      1 : Begin YA := Y1; T := X1; W := Y2; U := X2; End;
+    Else
+      Begin YA := Y2; T := X2; W := Y0; U := X0; End;
+    End;
+    If YA = W Then Continue;
+    If YA > W Then
+    Begin
+      V := YA; YA := W; W := V;
+      V := T; T := U; U := V;
+    End;
+    EY0[NE] := YA; EX0[NE] := T; EY1[NE] := W; EX1[NE] := U;
+    Inc(NE);
   End;
   YA := Y0; YB := Y0;
   If Y1 < YA Then YA := Y1;
@@ -1865,24 +2304,12 @@ Begin
   Begin
     { intersections des aretes avec la ligne Y }
     XL := 1E30; XR := -1E30;
-    For K := 0 To 2 Do
+    For K := 0 To NE - 1 Do
     Begin
-      Case K Of
-        0 : Begin YA := Y0; T := X0; W := Y1; U := X1; End;
-        1 : Begin YA := Y1; T := X1; W := Y2; U := X2; End;
-      Else
-        Begin YA := Y2; T := X2; W := Y0; U := X0; End;
-      End;
-      If YA = W Then Continue;
       { arete calculee depuis son sommet haut : la meme valeur pour les
         deux triangles qui la partagent (ni trou ni recouvrement) }
-      If YA > W Then
-      Begin
-        V := YA; YA := W; W := V;
-        V := T; T := U; U := V;
-      End;
-      If (Y < YA) Or (Y >= W) Then Continue;
-      V := T + (Y - YA) * (U - T) / (W - YA);
+      If (Y < EY0[K]) Or (Y >= EY1[K]) Then Continue;
+      V := EX0[K] + (Y - EY0[K]) * (EX1[K] - EX0[K]) / (EY1[K] - EY0[K]);
       If V < XL Then XL := V;
       If V > XR Then XR := V;
     End;
@@ -1893,17 +2320,20 @@ Begin
     If XS < ClipL Then XS := ClipL;
     If XE > ClipR - 1 Then XE := ClipR - 1;
     If XS > XE Then Continue;
-    For K := 0 To NAt - 1 Do
+    For J := 0 To NK - 1 Do
+    Begin
+      K := KL[J];
       AT[K] := A0[K] + DX[K] * (XS - X0) + DY[K] * (Y - Y0);
-    Z := DRound(AT[0] * 16777215); DZ := DRound(DX[0] * 16777215);
+    End;
+    Z := DRound(AT[0] * 16777215);
     CA := DRound(AT[2] * 65536); CR := DRound(AT[3] * 65536);
     CG := DRound(AT[4] * 65536); CB := DRound(AT[5] * 65536);
-    SR := DRound(AT[6] * 65536); SG := DRound(AT[7] * 65536);
-    SB := DRound(AT[8] * 65536); FF := DRound(AT[9] * 65536);
-    DCA := DRound(DX[2] * 65536); DCR := DRound(DX[3] * 65536);
-    DCG := DRound(DX[4] * 65536); DCB := DRound(DX[5] * 65536);
-    DSR := DRound(DX[6] * 65536); DSG := DRound(DX[7] * 65536);
-    DSB := DRound(DX[8] * 65536); DFF := DRound(DX[9] * 65536);
+    If NeedSpe Then
+    Begin
+      SR := DRound(AT[6] * 65536); SG := DRound(AT[7] * 65536);
+      SB := DRound(AT[8] * 65536);
+    End;
+    If NeedFog Then FF := DRound(AT[9] * 65536);
     X := XS;
     While X <= XE Do
     Begin
@@ -1947,6 +2377,19 @@ Begin
         SB := SB + DSB * N; FF := FF + DFF * N;
         X := X + N;
       End
+      Else If ExactOn Then
+      Begin
+        SpSR := SR; SpSG := SG; SpSB := SB;
+        SpDSR := DSR; SpDSG := DSG; SpDSB := DSB;
+        Sp2U := IU2; Sp2V := IV2; Sp2DU := DU2; Sp2DV := DV3;
+        D3DSpanS(X, Y, N, Z, DZ, CA, DCA, CR, DCR, CG, DCG, CB, DCB, FF, DFF,
+                 IU, DU, IV, DV2);
+        Z := Z + DZ * N;
+        CA := CA + DCA * N; CR := CR + DCR * N; CG := CG + DCG * N;
+        CB := CB + DCB * N; SR := SR + DSR * N; SG := SG + DSG * N;
+        SB := SB + DSB * N; FF := FF + DFF * N;
+        X := X + N;
+      End
       Else
       For K := 0 To N - 1 Do
       Begin
@@ -1969,32 +2412,56 @@ Begin
 End;
 
 { Couleur diffuse et speculaire d'un sommet }
-Function VDif(Var P : TVtx) : LongInt;
+Function VDif(Var P : TVtx) : LongInt; Register;
 Begin
   VDif := (Clamp8(DRound(P.A)) Shl 24) Or (Clamp8(DRound(P.R)) Shl 16) Or
           (Clamp8(DRound(P.G)) Shl 8) Or Clamp8(DRound(P.B));
 End;
 
-Function VSpe(Var P : TVtx) : LongInt;
+Function VSpe(Var P : TVtx) : LongInt; Register;
 Begin
   VSpe := (Clamp8(DRound(P.SR)) Shl 16) Or (Clamp8(DRound(P.SG)) Shl 8) Or
           Clamp8(DRound(P.SB));
 End;
 
-Procedure D3DPoint(Var P : TVtx);
-Var X, Y, Z : LongInt;
+Procedure D3DPoint(Var P : TVtx); Register;
+Var X, Y, Z, Dif, Spe, Fog, U, V : LongInt;
 Begin
   X := DRound(P.SX); Y := DRound(P.SY);
   If (X < ClipL) Or (Y < ClipT) Or (X >= ClipR) Or (Y >= ClipB) Then Exit;
   Z := DRound(P.SZ * 16777215);
   If Z < 0 Then Z := 0;
   If Z > $FFFFFF Then Z := $FFFFFF;
+  If ExactOn Then
+  Begin
+    { memes valeurs que pour D3DPixel ci-dessous, calculees seulement
+      si D3DSpanS s'en sert }
+    Dif := VDif(P); Spe := 0; Fog := 0; U := 0; V := 0;
+    Sp2U := 0; Sp2V := 0; Sp2DU := 0; Sp2DV := 0;
+    If RSpec <> 0 Then Spe := VSpe(P);
+    If RFogOn <> 0 Then Fog := Clamp8(DRound(P.F * 255));
+    If TxOn[0] Then
+    Begin
+      U := DRound(P.U0 * TxW[0] * 65536); V := DRound(P.V0 * TxH[0] * 65536);
+    End;
+    If TxOn[1] Then
+    Begin
+      Sp2U := DRound(P.U1 * TxW[1] * 65536); Sp2V := DRound(P.V1 * TxH[1] * 65536);
+    End;
+    SpSR := ((Spe Shr 16) And 255) Shl 16; SpSG := ((Spe Shr 8) And 255) Shl 16;
+    SpSB := (Spe And 255) Shl 16;
+    SpDSR := 0; SpDSG := 0; SpDSB := 0;
+    D3DSpanS(X, Y, 1, Z, 0, ((Dif Shr 24) And 255) Shl 16, 0,
+             ((Dif Shr 16) And 255) Shl 16, 0, ((Dif Shr 8) And 255) Shl 16, 0,
+             (Dif And 255) Shl 16, 0, Fog Shl 16, 0, U, 0, V, 0);
+    Exit;
+  End;
   D3DPixel(X, Y, Z, VDif(P), VSpe(P), Clamp8(DRound(P.F * 255)),
            DRound(P.U0 * TxW[0] * 65536), DRound(P.V0 * TxH[0] * 65536),
            DRound(P.U1 * TxW[1] * 65536), DRound(P.V1 * TxH[1] * 65536));
 End;
 
-Procedure D3DLine(Var P, Q : TVtx);
+Procedure D3DLine(Var P, Q : TVtx); Register;
 Var N, I, X, Y, Z : LongInt; T, DXX, DYY : Double; M : TVtx;
 Begin
   DXX := Q.SX - P.SX; DYY := Q.SY - P.SY;
@@ -2002,10 +2469,12 @@ Begin
   If DRound(Abs(DYY)) > N Then N := DRound(Abs(DYY));
   If N > 4096 Then N := 4096;
   If N < 1 Then N := 1;
+  { demande 376 : M recopie de P une seule fois (les champs changes
+    ci-dessous le sont a chaque point, les autres restent ceux de P) }
+  M := P;
   For I := 0 To N - 1 Do
   Begin
     T := I / N;
-    M := P;
     M.SX := P.SX + DXX * T; M.SY := P.SY + DYY * T;
     M.SZ := P.SZ + (Q.SZ - P.SZ) * T;
     If RShade <> 1 Then
@@ -2163,6 +2632,7 @@ Begin
     TxW[1] := 1; TxH[1] := 1;
   End;
   FastDecide;
+  ExactDecide;
   D3DSetup := (ClipL < ClipR) And (ClipT < ClipB);
 End;
 
@@ -2170,7 +2640,7 @@ End;
 { Primitives                                                         }
 { ------------------------------------------------------------------ }
 
-Function VInside(Var V : TVtx) : Boolean;
+Function VInside(Var V : TVtx) : Boolean; Register;
 Var P : LongInt;
 Begin
   VInside := True;
@@ -2183,7 +2653,7 @@ Begin
     End;
 End;
 
-Procedure D3DTriIdx(I0, I1, I2 : LongInt);
+Procedure D3DTriIdx(I0, I1, I2 : LongInt); Register;
 Var N, K : LongInt;
 Begin
   If (DV^[I0].CF = 0) And (DV^[I1].CF = 0) And (DV^[I2].CF = 0) Then
@@ -2205,7 +2675,7 @@ Begin
   For K := 1 To N - 2 Do D3DTri(DC[0], DC[K], DC[K + 1]);
 End;
 
-Procedure D3DLineIdx(I0, I1 : LongInt);
+Procedure D3DLineIdx(I0, I1 : LongInt); Register;
 Var A, B : TVtx; P : LongInt; DA, DB, T : Double; Ok : Boolean;
 Begin
   A := DV^[I0]; B := DV^[I1];
@@ -2231,7 +2701,7 @@ Begin
   D3DLine(A, B);
 End;
 
-Procedure D3DPointIdx(I : LongInt);
+Procedure D3DPointIdx(I : LongInt); Register;
 Var A : TVtx;
 Begin
   A := DV^[I];
@@ -2241,7 +2711,7 @@ Begin
 End;
 
 { Indice K de la liste (Idx : adresse, Sz 2 ou 4 octets ; 0 : direct) }
-Function IdxAt(Idx, Sz, K : LongInt) : LongInt;
+Function IdxAt(Idx, Sz, K : LongInt) : LongInt; Register;
 Begin
   If Idx = 0 Then IdxAt := K
   Else If Sz = 4 Then IdxAt := RdL(Idx + K * 4)
@@ -2523,7 +2993,7 @@ Begin
             (DRound(Cl01(G) * 255) Shl 8) Or DRound(Cl01(B) * 255);
 End;
 
-Procedure GlErr(E : LongInt);
+Procedure GlErr(E : LongInt); Register;
 Begin
   If (GcA <> 0) And (Gc^.Err = 0) Then Gc^.Err := E;
 End;
@@ -2670,13 +3140,13 @@ End;
 { Etat -> Direct3D                                                   }
 { ------------------------------------------------------------------ }
 
-Function GlCmp(F : LongInt) : LongInt;
+Function GlCmp(F : LongInt) : LongInt; Register;
 Begin
   If (F >= $200) And (F <= $207) Then GlCmp := F - $200 + 1
   Else GlCmp := 8;
 End;
 
-Function GlBlF(F : LongInt) : LongInt;
+Function GlBlF(F : LongInt) : LongInt; Register;
 Begin
   Case F Of
     0 : GlBlF := 1;
@@ -2687,7 +3157,7 @@ Begin
   End;
 End;
 
-Function GlTexEnt(N : LongInt) : LongInt;
+Function GlTexEnt(N : LongInt) : LongInt; Register;
 Begin
   GlTexEnt := 0;
   If (GlTexT = 0) Or (N < 0) Or (N >= GlMaxTex) Then Exit;
@@ -2882,7 +3352,7 @@ End;
 { Sommets                                                            }
 { ------------------------------------------------------------------ }
 
-Procedure GlGrowV(N : LongInt);
+Procedure GlGrowV(N : LongInt); Register;
 Var P, Q, H, C : LongInt;
 Begin
   If N <= GVCap Then Exit;
@@ -2900,7 +3370,7 @@ Begin
   GVCap := C;
 End;
 
-Procedure GlGrowI(N : LongInt);
+Procedure GlGrowI(N : LongInt); Register;
 Var P, H, C : LongInt;
 Begin
   If N <= GIxCap Then Exit;
@@ -2911,7 +3381,7 @@ Begin
   GIx := P; GIxCap := C;
 End;
 
-Procedure GlGrowS(N : LongInt);
+Procedure GlGrowS(N : LongInt); Register;
 Var P, H, C : LongInt;
 Begin
   If N <= GSqCap Then Exit;
@@ -3042,7 +3512,7 @@ Begin
 End;
 
 { indice de la suite (0 : directe) }
-Function GlSeq(Sq, K : LongInt) : LongInt;
+Function GlSeq(Sq, K : LongInt) : LongInt; Register;
 Begin
   If Sq = 0 Then GlSeq := K Else GlSeq := RdL(Sq + K * 4);
 End;
@@ -3050,7 +3520,7 @@ End;
 Var
   GlNI : LongInt;
 
-Procedure GlPutI(A : LongInt);
+Procedure GlPutI(A : LongInt); Register;
 Begin
   WrL(GIx + GlNI * 4, A);
   Inc(GlNI);
@@ -3228,7 +3698,7 @@ Begin
 End;
 
 { element I des tableaux actifs : attributs courants puis sommet }
-Procedure GlArrElem(I : LongInt);
+Procedure GlArrElem(I : LongInt); Register;
 Var V : T4D; K : LongInt;
 Begin
   If Gc^.CA.AOn[1] <> 0 Then
@@ -3266,7 +3736,7 @@ End;
 { Pixels : formats et types                                          }
 { ------------------------------------------------------------------ }
 
-Function GlComps(F : LongInt) : LongInt;
+Function GlComps(F : LongInt) : LongInt; Register;
 Begin
   Case F Of
     $190A : GlComps := 2;
@@ -3278,7 +3748,7 @@ Begin
 End;
 
 { octets par point }
-Function GlPixBytes(F, T : LongInt) : LongInt;
+Function GlPixBytes(F, T : LongInt) : LongInt; Register;
 Begin
   Case T Of
     $8032, $8362 : GlPixBytes := 1;
@@ -3318,7 +3788,7 @@ Begin
 End;
 
 { point a l'adresse A -> ARGB }
-Function GlRdPix(A, F, T : LongInt) : LongInt;
+Function GlRdPix(A, F, T : LongInt) : LongInt; Register;
 Var C, W : T4L;
     N, K, V, Sh, Tot, M, R, G, B, Al : LongInt; X : Double; Rev : Boolean;
 Begin
@@ -3758,7 +4228,7 @@ End;
 { tampon de couleur (32 bits, haut en bas) -> zone client : image de
   24 bits par pel, lignes de bas en haut (bitmap d'OS/2), GpiDrawBits }
 Procedure GlPresent;
-Var Hps, W, H, Y, X, S, D, Pitch, Src, Need, V : LongInt;
+Var Hps, W, H, Y, Pitch, Src, Need : LongInt;
     P : Array[0..7] Of LongInt;
 Begin
   If (GcA = 0) Or (Gc^.RT = 0) Or (Gc^.Wnd = 0) Then Exit;
@@ -3778,16 +4248,7 @@ Begin
   End;
   Src := RdL(Gc^.RT + 76);
   For Y := 0 To H - 1 Do
-  Begin
-    S := Src + (H - 1 - Y) * RdL(Gc^.RT + 72);
-    D := GlRow + Y * Pitch;
-    For X := 0 To W - 1 Do
-    Begin
-      V := RdL(S);
-      WrW(D, V); WrB(D + 2, V Shr 16);
-      S := S + 4; D := D + 3;
-    End;
-  End;
+    Row24(Src + (H - 1 - Y) * RdL(Gc^.RT + 72), GlRow + Y * Pitch, W);
   GlBmi[0] := 16; GlBmi[1] := W; GlBmi[2] := H; GlBmi[3] := 1 Or (24 Shl 16);
   Hps := WinGetPS(Gc^.Wnd);
   If Hps = 0 Then Exit;
@@ -3920,7 +4381,7 @@ Begin
   GlOk := GcA <> 0;
 End;
 
-Procedure GlCap(C, V : LongInt);
+Procedure GlCap(C, V : LongInt); Register;
 Begin
   If Not GlOk Then Exit;
   Case C Of
@@ -3941,7 +4402,7 @@ Begin
   End;
 End;
 
-Function GlCapOn(C : LongInt) : LongInt;
+Function GlCapOn(C : LongInt) : LongInt; Register;
 Begin
   GlCapOn := 0;
   If Not GlOk Then Exit;
@@ -3985,7 +4446,7 @@ Begin
   glIsEnabled := GlCapOn(C);
 End;
 
-Function GlArrOf(C : LongInt) : LongInt;
+Function GlArrOf(C : LongInt) : LongInt; Register;
 Begin
   Case C Of
     $8074 : GlArrOf := 0;
@@ -4146,7 +4607,7 @@ Begin
   GVN := 0;
 End;
 
-Function GlIdx(Ty, P, K : LongInt) : LongInt;
+Function GlIdx(Ty, P, K : LongInt) : LongInt; Register;
 Begin
   Case Ty Of
     $1401 : GlIdx := RdB(P + K);
@@ -5122,7 +5583,7 @@ End;
 
 { format de stockage selon le format interne : 7 (1555), 8 (4444),
   2 (565), 6 (ARGB 32 bits), 5 (XRGB 32 bits) }
-Function GlStore(F : LongInt) : LongInt;
+Function GlStore(F : LongInt) : LongInt; Register;
 Begin
   Case F Of
     $8057 : GlStore := 7;
@@ -5436,36 +5897,55 @@ End;
 { ------------------------------------------------------------------ }
 
 Procedure glReadPixels(X, Y, W, H, F, T, P : LongInt);
-Var I, J, A, D, C, SY, B : LongInt;
+Var I, J, A, D, C, SY, B, BWd : LongInt; BGR : Boolean;
 Begin
   GlTr(142);
   If Not GlOk Or (P = 0) Or (Gc^.RT = 0) Then Exit;
   B := GlComps(F);
+  BGR := (F = $80E0) Or (F = $80E1);
+  BWd := Gc^.BW;
   For J := 0 To H - 1 Do
   Begin
     SY := Gc^.BH - 1 - (Y + J);
     D := GlRowAdr(P, W, J, F, $1401, True);
     If (SY < 0) Or (SY >= Gc^.BH) Then Continue;
-    A := RdL(Gc^.RT + 76) + SY * RdL(Gc^.RT + 72);
+    A := RdL(Gc^.RT + 76) + SY * RdL(Gc^.RT + 72) + X * 4;
+    If (B = 4) And (X >= 0) And (X + W <= BWd) Then
+    Begin
+      { cas courant : RGBA ou BGRA, ligne entiere dans le tampon }
+      If BGR Then
+        For I := 0 To W - 1 Do
+        Begin
+          PL4(D)^ := PL4(A)^ Or LongInt($FF000000);
+          A := A + 4; D := D + 4;
+        End
+      Else
+        For I := 0 To W - 1 Do
+        Begin
+          C := PL4(A)^;
+          PL4(D)^ := ((C Shr 16) And $FF) Or (C And $FF00) Or
+                     ((C And $FF) Shl 16) Or LongInt($FF000000);
+          A := A + 4; D := D + 4;
+        End;
+      Continue;
+    End;
     For I := 0 To W - 1 Do
     Begin
-      If (X + I < 0) Or (X + I >= Gc^.BW) Then C := 0
-      Else C := RdL(A + (X + I) * 4);
-      Case F Of
-        $80E0, $80E1 :
-        Begin
-          WrB(D, C); WrB(D + 1, C Shr 8); WrB(D + 2, C Shr 16);
-          If B = 4 Then WrB(D + 3, 255);
-        End;
+      If (X + I < 0) Or (X + I >= BWd) Then C := 0
+      Else C := PL4(A)^;
+      If BGR Then
+      Begin
+        PB1(D)^ := C; PB1(D + 1)^ := C Shr 8; PB1(D + 2)^ := C Shr 16;
+        If B = 4 Then PB1(D + 3)^ := 255;
+      End
       Else
-        Begin
-          WrB(D, C Shr 16);
-          If B > 1 Then WrB(D + 1, C Shr 8);
-          If B > 2 Then WrB(D + 2, C);
-          If B > 3 Then WrB(D + 3, 255);
-        End;
+      Begin
+        PB1(D)^ := C Shr 16;
+        If B > 1 Then PB1(D + 1)^ := C Shr 8;
+        If B > 2 Then PB1(D + 2)^ := C;
+        If B > 3 Then PB1(D + 3)^ := 255;
       End;
-      D := D + B;
+      A := A + 4; D := D + B;
     End;
   End;
 End;
