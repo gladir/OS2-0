@@ -12009,3 +12009,24 @@ reste valable meme si F utilise plus de 256 chaines temporaires. Sur
 382 programmes recompiles, seules ces corrections changent le code ;
 11 programmes (dont NODE, PYTHON3, RUSTC, PIP et ZPSHELL) avaient le
 premier defaut sans qu'on l'ait remarque.
+
+Zero Node.js : optimisations des registres d'OS2PC (demande 369)
+----------------------------------------------------------------
+NODE.PAS est compile avec la directive OPTIMIZATION REGVAR,PEEPHOLE
+d'OS2PC (Free Pascal ne la voit pas) et 40 petites routines sont
+Register (valeurs, memoire, chaines, proprietes, expressions
+regulieres). La boucle de la machine virtuelle ne contient plus de
+Try, que l'optimiseur refusait ; ses branches sont rangees par
+frequence (un Case d'OS2PC est une suite de comparaisons) et les
+operations des entiers lisent la pile par pointeur. Le texte
+JavaScript des modules de Node est forme dans un tampon et non par
+S := S + ... (300 Mo recopies avant), et les grands nombres lisent les
+moities d'un entier de 64 bits au lieu de Shr 32.
+
+Mesures dans QEMU (-icount shift=1, temps de l'invite, deux tours) :
+banc de sept essais 17,6 s avant, 16,8 s avec la directive seule,
+9,8 s apres ; chargement des 67 modules internes 2,67 -> 1,46 s ;
+lancement (node -e 0) inchange, environ 0,2 s. Sorties identiques
+(exemples de C:\NODEJS, gwbasic.js, essais du langage, des modules et
+des nombres). NODE.EXE passe de 2 842 624 a 2 672 128 octets avant
+compression (directive seule : 2 690 560).
