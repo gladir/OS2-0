@@ -12519,3 +12519,28 @@ meme sortie qu'avec le vrai node. En code natif (--platform os2, win
 ou dos), BigInt, les tableaux types et Atomics donnent TS9100. Les
 exemples de C:\TS produisent les memes fichiers qu'avant ; TSC /TEST :
 32 essais, 0 echec.
+
+ADAC compile gwbasic.adb de corail-RoyalBlue (demande 386)
+----------------------------------------------------------
+ADAC compile maintenant gwbasic.adb, le clone de GW-BASIC en Ada du
+depot corail-RoyalBlue (7 846 lignes, ecrit pour GNAT sous Unix), sans
+qu'on y change une ligne : F9 dans Ada Developer sur
+C:\SOURCE\corail-RoyalBlue\gwbasic.adb donne gwbasic.EXE pour OS/2
+(662 105 octets, environ 2 s) ; /T:WIN donne un PE de 568 320 octets.
+Ctrl+F9 lance l'interprete : LIST, RUN, LOAD, SAVE, fichiers, PRINT
+USING, et Ctrl+C arrete un programme. Bibliotheque d'ADAC : paquetage
+ASCII, Interfaces.C.Strings, Ada.Directories,
+Ada.Containers.Indefinite_Ordered_Maps et Ordered_Maps, Reference dans
+Vectors. Les fonctions C appelees par pragma Import (C, X, "nom") sans
+DLL (isatty, read, write, poll, system, sigprocmask, fopen, fread,
+fwrite, fseek, statvfs, environ...) sont ecrites en Ada dans l'unite
+Z_Libc pour chaque cible ; hors de Linux, elle imite un terminal Unix
+(stty -icanon -echo, touches en sequences VT, Ctrl+C en SIGINT, UTF-8
+traduit en page 850 sur la console). Compilateur : boucle for C in
+X.Iterate, renommage de Long_Float'Floor, X in T'Range, Float (X)
+arrondi en simple precision, grand agregat (others => 0) rempli sur
+place. Les sorties sont identiques a celles de GNAT. Les nouvelles
+unites ne sont analysees que si le programme les cite : ADAC compile
+toujours les exemples avec 32 Mo ; gwbasic.adb demande 48 Mo. Quand la
+memoire manque, ADAC affiche "memoire insuffisante". gwbasic.adb ne se
+compile pas pour MS-DOS (tableau de 224 000 octets, 64 Ko au plus).
