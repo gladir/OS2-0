@@ -31,6 +31,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [Console VT100 : position mémorisée, zone de défilement et handles redirigés (corrigé)](#console-vt100--position-mémorisée-zone-de-défilement-et-handles-redirigés-corrigé)
 - [Programmes PM de plus de 4 Mo : KrnTaskCtl 134 (corrigé)](#programmes-pm-de-plus-de-4-mo--krntaskctl-134-corrigé)
 - [Console Win32 : GetConsoleMode sur un handle redirigé (corrigé)](#console-win32--getconsolemode-sur-un-handle-redirigé-corrigé)
+- [Nouveau (demande 380) : signaux de POSIX, KrnTaskCtl 151 à 153 et Ctrl+C](#nouveau-demande-380--signaux-de-posix-krntaskctl-151-à-153-et-ctrlc)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
 
@@ -447,3 +448,18 @@ Un programme PE dont l'image dépasse la fenêtre de 4 Mo d'un processus (004000
 	<li>derrière un tube (<code>TYPE ENTREE.TXT | TTYW</code>) : 0, 1, 1.</li>
 </ul>
 <code>gwbasic.c</code> (corail-Purple), compilé par <code>CPPC /T:WIN</code> et lancé sous la forme <code>GWW &lt; ENTREE.TXT &gt; D:\SW.TXT</code>, écrit maintenant un fichier en texte simple, sans aucune séquence d'écran.
+
+## Nouveau (demande 380) : signaux de POSIX, KrnTaskCtl 151 à 153 et Ctrl+C
+
+<b>Nouveau (demande 380).</b> Le noyau sait faire parvenir des signaux de POSIX à un programme, pour les vrais signaux de <a href="Programmes-Developer-Kit#nouveau-demande-380--processus-tubes-et-signaux">CPPC</a> (<code>signal</code>, <code>sigaction</code>, <code>kill</code>, <code>alarm</code>, Ctrl+C → <code>SIGINT</code>). Deux champs s'ajoutent à chaque processus (<code>TProcess</code>), mis à zéro par <code>StartProcess</code> : <code>SigWant</code> (masque des signaux que le processus veut recevoir, bit s = signal s) et <code>SigPend</code> (signaux en attente).
+<ul>
+	<li><code>KrnTaskCtl</code> <b>151</b> (P1 = masque, −1 : inchangé) : signaux voulus par le processus courant ; rend 1, ce qui dit aussi au programme que le noyau connaît les signaux (un ancien noyau rend 0 pour un code inconnu).</li>
+	<li><code>KrnTaskCtl</code> <b>152</b> (P1 = délai en ms, −1 sans limite) : attend (attente coopérative, <code>Idle</code>) qu'un signal soit en attente, puis rend les signaux en attente et les efface ; 0 au bout du délai. C'est la boucle du fil de surveillance de la bibliothèque de CPPC.</li>
+	<li><code>KrnTaskCtl</code> <b>153</b> (P1 = PID, P2 = signal) : envoie un signal à un processus. P2 = 0 vérifie seulement qu'il existe (−1 sinon). Un signal que le processus veut est mis en attente (sauf <code>SIGKILL</code>, 9) ; sinon s'applique l'action par défaut : ignoré pour <code>SIGCHLD</code> (17), <code>SIGCONT</code> (18), <code>SIGSTOP</code> (19), <code>SIGTSTP</code> (20), <code>SIGURG</code> (23), <code>SIGWINCH</code> (28) et 31 (réveil interne d'<code>alarm</code>), fin du processus pour les autres (<code>KillOther</code>, ou <code>KillCurrentProcess</code> pour soi-même) avec le code 100h + signal.</li>
+	<li><b>Ctrl+C → SIGINT</b> : la nouvelle fonction <code>SigCtrlC(S)</code> met <code>SIGINT</code> en attente pour chaque processus de la session S qui le veut (bit 2 de <code>SigWant</code>) et dit s'il y en a un ; la touche n'est alors pas mise dans la file du clavier (comme sous POSIX, où ^C n'arrive pas à <code>read</code>). Elle est appelée à trois endroits : l'interruption du clavier (Ctrl+C ou Ctrl+Pause dans une session plein écran, pas celle de Presentation Manager ; <code>KbdBrk</code> reste posé comme avant), <code>KrnSesCtl</code> 19 (touche d'une Fenêtre OS/2 envoyée par PMVIOP : rend 2 au lieu de mettre la touche dans la file ; pas pour une session DOS) et <code>SerKey</code> (octet 03h reçu sur la console série COM1).</li>
+	<li>Sans programme qui demande <code>SIGINT</code>, rien ne change : Ctrl+C arrive comme avant (caractère 3, <code>KbdBrk</code> pour CMD.EXE et les programmes MS-DOS).</li>
+</ul>
+
+Le schéma des appels du noyau de l'application <a href="Architecture#système-os2-zero--architecture-appsarchitecpas">Architecture</a> mentionne « 151 signaux ». OS2KRNL passe de 1 938 432 à 1 941 504 octets.
+
+<b>Essais (QEMU, CD en direct).</b> Programmes de CPPC pour OS/2 et Windows : Ctrl+C reçu sur COM1 et dans une Fenêtre OS/2 appelle le gestionnaire de <code>SIGINT</code>, ou termine le programme avec <code>SIG_DFL</code> ; <code>kill(enfant, SIGTERM)</code> termine un enfant (code 10Fh, vu par <code>waitpid</code> comme le signal 15) ; <code>kill(enfant, SIGUSR1)</code> appelle le gestionnaire de l'enfant ; <code>alarm(1)</code> + <code>pause</code> ; <code>kill(pid, 0)</code> d'un processus terminé rend −1. <code>gwbasic.c</code> (corail-Purple) compilé par CPPC écrit toujours « Interrompu » sur Ctrl+C. Le bureau démarre, <code>DIR | SORT</code> et <code>&gt; fichier</code> marchent dans CMD.EXE, CALC se lance, <code>CPPDEV /TEST</code> réussit ses 100 essais.
