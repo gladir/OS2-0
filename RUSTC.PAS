@@ -132,11 +132,49 @@
   char_indices...), char, fmt (Display, Debug, largeur, precision, :#?, :x...),
   io (stdin, stdout, Write, BufRead, read_line), fs (File, read_to_string,
   write, create_dir, remove_file, metadata...), env::args, env::var,
-  process::exit, time (Instant, Duration, SystemTime), thread (spawn
+  env::vars, process::exit, process::Command, time (Instant, Duration, SystemTime), thread (spawn
   execute la tache tout de suite : un seul fil), sync::mpsc, Mutex,
   Arc, atomic, any, panic::catch_unwind, num, f64/f32 (sqrt, powi, powf,
   sin, cos, exp, ln, consts...), iter (map, filter, zip, enumerate, rev,
   take, skip, chain, fold, sum, collect, peekable, step_by...).
+
+  Ajouts de la demande 379 (pour compiler gwbasic.rs de corail-Brown,
+  interpreteur GW-BASIC de 5900 lignes) :
+  - io::IsTerminal (Stdin, Stdout, Stderr et leurs verrous) sur
+    libc::isatty : ioctl TCGETS (Linux), DosQueryHType (OS/2),
+    GetConsoleMode (Windows), INT 21h 4400h (MS-DOS) ;
+  - process::Command (new, arg, args, stdin, stdout, stderr,
+    current_dir, status, output, spawn), Stdio (inherit, null, piped),
+    ExitStatus, Output, Child, process::id : le programme est lance et
+    attendu (fork/execve ; DosExecPgm avec DosDupHandle ; CreateProcessA) ;
+    sous MS-DOS, une erreur ErrorKind::Unsupported ;
+  - env::args_os, env::vars, env::vars_os, env::var_os, env::var
+    generique (AsRef<OsStr>) ; ffi::c_void, c_char... c_double ;
+  - f32/f64 to_le_bytes, from_le_bytes (be, ne) ; Instant
+    saturating_duration_since, checked_duration_since, checked_add,
+    checked_sub, Sub/AddAssign/SubAssign de Duration ;
+  - fs::canonicalize rend un chemin sans "." ni ".." ;
+  - cfg : la cible OS/2 est de la famille "windows" (cfg(windows),
+    target_family = "windows" ; target_os reste "os2"). Les fonctions
+    extern "system"/"C" d'un programme (GetStdHandle, GetConsoleMode,
+    SetConsoleMode, GetLocalTime, Beep, GetDiskFreeSpaceExW, _kbhit,
+    _getwch, localtime_r...) sont redirigees vers des equivalents
+    ecrits en Rust dans std::libc::shim (FfiShim dans RequestInst) :
+    sous OS/2 ils passent par DOSCALLS, sous Windows par KERNEL32 ;
+  - cfg!(...) est evalue (il rendait toujours false) ;
+  - motifs : les constantes (const, constantes associees, u8::MAX...)
+    sont comparees (elles correspondaient a tout) ; b"..." et les
+    constantes &[u8] et &str se comparent a une tranche d'octets ;
+  - l'avertissement "value assigned is never read" ne vise plus une
+    affectation relue au tour suivant d'une boucle englobante.
+  Sous OS/2, GetConsoleMode et SetConsoleMode de la poignee 0 (clavier
+  non redirige, DosQueryHType) gardent le mode demande : en mode direct,
+  le programme lit les touches par _kbhit/_getwch (DosDevIOCtl 75h/74h).
+  Les fonctions KERNEL32 de la cible Windows sont toutes exportees par
+  le noyau d'OS2-Zero (GetEnvironmentStringsA, GetDiskFreeSpaceA,
+  GetLocalTime + LocalFileTimeToFileTime pour SystemTime::now).
+  La cible MS-DOS ne convient pas a gwbasic.rs (aucun module sys pour
+  cette cible dans le programme, et trop gros).
 
   Limites
   -------
@@ -2802,11 +2840,15 @@ var
   CfgOS: AnsiString;      { os2, windows, dos ou linux }
   CfgUser: AnsiString;    { ;nom; ou ;nom=valeur; donnes par --cfg ou /D: }
 
+{ OS/2 est de la famille "windows" pour cfg (comme Windows : \, lettres de
+  lecteur, CRLF, COMSPEC et CMD /C) : cfg(windows) et target_family =
+  "windows" y sont vrais, target_os reste "os2" ; la bibliotheque fournit
+  sous OS/2 le sous-ensemble de kernel32 de std::libc::shim (demande 379). }
 function CfgAtom(const nm, val: AnsiString): Boolean;
 begin
   if val = '' then
   begin
-    Result := ((nm = 'unix') and (CfgOS = 'linux')) or ((nm = 'windows') and (CfgOS = 'windows'))
+    Result := ((nm = 'unix') and (CfgOS = 'linux')) or ((nm = 'windows') and ((CfgOS = 'windows') or (CfgOS = 'os2')))
       or (nm = 'debug_assertions') and CfgDebug or (nm = 'panic')
       or (Pos(';' + nm + ';', CfgUser) > 0);
     Exit;
@@ -2816,7 +2858,7 @@ begin
   else if nm = 'target_family' then
   begin
     if CfgOS = 'linux' then Result := val = 'unix'
-    else if CfgOS = 'windows' then Result := val = 'windows';
+    else if (CfgOS = 'windows') or (CfgOS = 'os2') then Result := val = 'windows';
   end
   else if nm = 'target_arch' then Result := val = 'x86'
   else if nm = 'target_pointer_width' then Result := val = '64'
@@ -4023,7 +4065,7 @@ function ParseMacroCall(const name: AnsiString; startTok: Integer; n: Integer):
 var
   close, e, arm: Integer;
   sv: Boolean;
-  d: AnsiString;
+  d, ctxt: AnsiString;
   na: Integer;
 begin
   { macro utilisateur ? }
@@ -4049,6 +4091,34 @@ begin
     Nodes[n].k := eLit;
     Nodes[n].f := lkStr;
     begin OsT_AnsiString := StringifySpan(d); Nodes[n].s := OsT_AnsiString end;
+    ExpectPunct(d);
+    Result := Done(n);
+    Exit;
+  end;
+  if name = 'cfg' then
+  begin
+    { cfg!(predicat) : evalue des l'analyse, comme #[cfg(...)] (demande 379 :
+      rendait toujours false, ex. cfg!(windows) sous /T:WIN et /T:OS2) }
+    Nodes[n].k := eLit;
+    Nodes[n].f := lkBool;
+    ctxt := '';
+    na := 0;
+    while CurK <> tkEOF do
+    begin
+      if (na = 0) and IsPunct(d) then Break;
+      if IsPunct('(') then Inc(na)
+      else if IsPunct(')') then Dec(na);
+      case CurK of
+        tkStr: ctxt := ctxt + '"' + CurS + '"';
+      else
+        ctxt := ctxt + CurS;
+      end;
+      if (CurK = tkIdent) and (PeekK(1) = tkIdent) then ctxt := ctxt + ' ';
+      Adv;
+    end;
+    ctxt := 'cfg(' + ctxt + ')';
+    e := 1;
+    if EvalCfg(ctxt, e) then Nodes[n].iv := 1 else Nodes[n].iv := 0;
     ExpectPunct(d);
     Result := Done(n);
     Exit;
@@ -15541,6 +15611,7 @@ end;
 function ConstPatValue(node: Integer; var v: Int64; var isStr: Boolean; var s:
     AnsiString; var fv: Double;
   var isFloat: Boolean; ty: Integer): Boolean; forward;
+function EvalConstPatNode(def: Integer; var v: Int64): Boolean; forward;
 
 { Resout un chemin de motif vers une variante / structure / constante. kind: 1
     variante, 2 struct, 3 const }
@@ -15677,7 +15748,11 @@ var
 begin
   h := CheckExpr(n, expected);
   e := Shallow(expected);
-  if not TryUnify(Hirs[h].ty, e) then
+  { b"..." contre une tranche &[u8] : motif permis, compare par __bytes_eq }
+  if (Hirs[h].k = hLitByteStr) and (Tys[e].k = tyRef) and
+      (Tys[Shallow(Tys[e].args[0])].k = tySlice) and
+      TryUnify(Tys[Shallow(Tys[e].args[0])].args[0], TyU8) then
+  else if not TryUnify(Hirs[h].ty, e) then
   begin
     ErrMismatch(n, e, Hirs[h].ty);
   end;
@@ -15753,6 +15828,8 @@ var
   after: TIntArr;
   wildCount: Integer;
   pp: Integer;
+  cparams: TIntArr;
+  cty, cb: Integer;
 begin
   t := StructResolve(expected);
   outerTy := t;
@@ -15815,9 +15892,9 @@ begin
       end;
     pLit:
       begin
-        { litteral : pas de pelage pour &str }
+        { litteral : pas de pelage pour &str ni pour b"..." (&[u8; N] ou &[u8]) }
         subN := Nodes[n].a;
-        if (Nodes[subN].k = eLit) and (Nodes[subN].f = lkStr) then
+        if (Nodes[subN].k = eLit) and ((Nodes[subN].f = lkStr) or (Nodes[subN].f = lkByteStr)) then
         begin
           if not CheckLitPatValue(subN, expected, p) then ;
           Result := p;
@@ -15946,23 +16023,46 @@ begin
         end;
         if kind = 3 then
         begin
-          { constante }
+          { constante (demande 379 : avant, le motif acceptait toute valeur) :
+            entier, char ou bool evalue d'apres la declaration ; &str et
+            b"..." compares comme les litteraux ; une constante de reference
+            se compare sans pelage de la reference }
+          FnDefSig(def, targs, cparams, cty);
+          cty := StructResolve(Zonk(cty));
+          if Tys[cty].k = tyRef then
+          begin
+            t := outerTy;
+            peeled := 0;
+          end;
+          if not TryUnify(cty, t) then ErrMismatch(n, t, cty);
+          t := StructResolve(Zonk(t));
           p := NewPat(pkLit, t);
           PatPos(p, n);
-          iv := 0; fv := 0; s := '';
-          if ConstPatValue(Nodes[Nodes[n].a].l[0], iv, isStr, s, fv, isFloat, t)
-              then
+          Pats[p].def := def;
+          iv := 0;
+          cb := Nodes[Defs[def].node].b;
+          if (Tys[t].k = tyInt) or (Tys[t].k = tyChar) or (Tys[t].k = tyBool) then
           begin
-            Pats[p].n := iv;
-            if isStr then begin Pats[p].s := s; Pats[p].m := 1; end;
+            if EvalConstPatNode(def, iv) then Pats[p].n := iv
+            else ErrAt(n, 'E0080', 'evaluation of constant value failed', '');
+          end
+          else if (cb <> 0) and (Nodes[cb].k = eLit) and (Nodes[cb].f = lkStr) then
+          begin
+            Pats[p].s := Nodes[cb].s;
+            Pats[p].m := 1;
+          end
+          else if (cb <> 0) and (Nodes[cb].k = eLit) and (Nodes[cb].f = lkByteStr) then
+          begin
+            Pats[p].s := Nodes[cb].s;
+            Pats[p].m := 3;
           end
           else
           begin
             Pats[p].k := pkConst;
-            Pats[p].def := def;
+            ErrAt(n, 'E0658', 'constant of type `' + TyStrZ(t) +
+                '` in a pattern is not supported by this compiler', '');
           end;
-          Pats[p].def := def;
-          { d'apres la declaration, on determine la valeur }
+          cparams := nil;
           Result := WrapDerefPats(p, peeled, outerTy, n);
           Exit;
         end;
@@ -22100,6 +22200,15 @@ begin
         tmp := evKind[i]; evKind[i] := evKind[j]; evKind[j] := tmp;
         tmp := evHir[i]; evHir[i] := evHir[j]; evHir[j] := tmp;
       end;
+  { relue au tour suivant d'une boucle englobante (condition de while,
+    debut du corps) : vivante, meme si elle est ecrasee apres la boucle }
+  lp := BcLoopOf(oa);
+  if (lp >= 0) and (BcLimIn[oa] = BcInf) and (BcDecl[v] < BcLoops[lp].s) then
+    for i := 0 to Length(BcUses[v]) - 1 do
+    begin
+      u := BcOrd[BcUses[v][i]];
+      if (u >= BcLoops[lp].s) and (u < oa) then begin Result := True; Exit; end;
+    end;
   for i := 0 to n - 1 do
   begin
     o := evOrd[i];
@@ -23787,6 +23896,7 @@ Var
   BClosure: Integer;
   NoDest: TPlace;
   StrEqFn, BoundsFn: Integer;
+  BytesEqFn, BytesEqPtrFn: Integer;   { str::__bytes_eq, __bytes_eq_ptr (motifs b"...") }
 
 function LocName(fi: Integer): AnsiString;
 begin
@@ -23877,17 +23987,46 @@ begin
   Result := s;
 end;
 
+{ Fonction externe du programme (bloc extern "C" / "system") : si la
+  bibliotheque integree en a une version ecrite en Rust pour la cible
+  (module std::libc::shim : localtime_r, sous-ensemble de kernel32 sous OS/2 et
+  Windows...), l'appel va a celle-ci. }
+function FfiShim(def: Integer): Integer;
+var
+  sd: Integer;
+begin
+  Result := 0;
+  if (StdRoot <= 0) or (Defs[def].crate <> 0) or (Defs[def].kind <> dkFn) then Exit;
+  if Nodes[Defs[def].node].s2 = 'rust-intrinsic' then Exit;
+  Inc(SuppressDiag);
+  sd := FindStd('libc::shim::' + Defs[def].name, 'V');
+  Dec(SuppressDiag);
+  if (sd > 0) and (Defs[sd].kind = dkFn) and not Defs[sd].isExtern and
+      Defs[sd].hasBody and (Length(Defs[sd].gnames) = 0) then Result := sd;
+end;
+
 function RequestInst(def: Integer; const targs: TIntArr): Integer;
 var
   key: AnsiString;
   i: Integer;
   zt: TIntArr;
+  sd: Integer;
 begin
   zt := nil;
   for i := 0 to Length(targs) - 1 do IAdd(zt, Zonk(targs[i]));
   key := InstanceKey(def, zt);
   Result := HFind(InstMap, key);
   if Result >= 0 then Exit;
+  if Defs[def].isExtern then
+  begin
+    sd := FfiShim(def);
+    if sd > 0 then
+    begin
+      Result := RequestInst(sd, nil);
+      HPut(InstMap, key, Result);
+      Exit;
+    end;
+  end;
   if NInsts >= Length(Insts) then SetLength(Insts, NInsts * 2 + 64);
   Result := NInsts;
   Inc(NInsts);
@@ -25927,6 +26066,7 @@ var
   kind: Integer;
   t: TPlace;
   pty: Integer;
+  bargs: TOperandArr;
 begin
   k := Pats[p].k;
   ty := Shallow(Pats[p].ty);
@@ -25977,7 +26117,22 @@ begin
         end
         else if Pats[p].m = 3 then
         begin
-          { octets : comparaison de tranches non geree }
+          { octets : comparaison avec la tranche ou le tableau (memcmp) }
+          c := NewTemp(TyBoolT);
+          SetLength(bargs, 3);
+          bargs[0] := OCopyPlace(place);
+          bargs[1] := EmptyOperand;
+          bargs[1].k := opConst; bargs[1].ck := ckByteStr; bargs[1].s := Pats[p].s;
+          bargs[1].ty := MkRef(MkArray(TyU8, MkConstTy(Length(Pats[p].s))), False);
+          bargs[2] := OInt(TyUsize, Length(Pats[p].s));
+          if (Tys[ty].k = tyRef) and (Tys[Shallow(Tys[ty].args[0])].k = tySlice) then
+            MakeCall(BytesEqFn, nil, bargs, c, True, TyBoolT, 0)
+          else
+            MakeCall(BytesEqPtrFn, nil, bargs, c, True, TyBoolT, 0);
+          bargs := nil;
+          nb := NewBB;
+          TermSwitchBool(OCopyPlace(c), nb, failBB);
+          CurBB := nb;
         end
         else
         begin
@@ -37127,6 +37282,63 @@ begin
   BufLn(b, '    }');
   BufLn(b, '    pub unsafe fn chdir(path: *const u8) -> i32 { sys::chdir(path) }');
   BufLn(b, '    pub unsafe fn getenv(name: *const u8) -> *const u8 { sys::getenv(name) }');
+  BufLn(b, '    pub unsafe fn isatty(fd: i32) -> i32 { sys::isatty(fd) }');
+  BufLn(b, '    // variables d''environnement "NOM=valeur"');
+  BufLn(b, '    pub fn environ(v: &mut Vec<String>) {');
+  BufLn(b, '        unsafe {');
+  BufLn(b, '            let mut p = sys::env_block() as *const u8;');
+  BufLn(b, '            if p as usize == 0 { return; }');
+  BufLn(b, '            while *p != 0u8 {');
+  BufLn(b, '                let b = cstr_bytes(p);');
+  BufLn(b, '                p = p.add(b.len() + 1);');
+  BufLn(b, '                v.push(String::from_utf8_lossy(&b).to_string());');
+  BufLn(b, '            }');
+  BufLn(b, '        }');
+  BufLn(b, '    }');
+  BufLn(b, '    // lance prog et attend sa fin : code de sortie, ou -1 (ERRNO) ;');
+  BufLn(b, '    // fl : 1 entree nulle, 2 et 4 sortie et erreur capturees, 8 et 16 nulles');
+  BufLn(b, '    pub fn spawn(prog: &str, args: &Vec<String>, fl: u32, out: &mut Vec<u8>, err: &mut Vec<u8>) -> i32 {');
+  BufLn(b, '        unsafe { sys::spawn(prog, args, fl, out, err) }');
+  BufLn(b, '    }');
+  BufLn(b, '    // fichier temporaire des sorties capturees (TMP, TEMP, sinon repertoire courant)');
+  BufLn(b, '    pub fn temp_name(k: u32) -> Vec<u8> {');
+  BufLn(b, '        let mut v: Vec<u8> = Vec::new();');
+  BufLn(b, '        unsafe {');
+  BufLn(b, '            let mut p = getenv(b"TMP\0".as_ptr());');
+  BufLn(b, '            if p as usize == 0 { p = getenv(b"TEMP\0".as_ptr()); }');
+  BufLn(b, '            if p as usize != 0 { v = cstr_bytes(p); }');
+  BufLn(b, '        }');
+  BufLn(b, '        if v.len() > 0 && v[v.len() - 1] != 92u8 && v[v.len() - 1] != 47u8 { v.push(if sys::SEP == ''/'' { 47u8 } else { 92u8 }); }');
+  BufLn(b, '        v.extend_from_slice(b"RSPAWN");');
+  BufLn(b, '        v.push(48u8 + k as u8);');
+  BufLn(b, '        v.extend_from_slice(b".TMP");');
+  BufLn(b, '        v.push(0u8);');
+  BufLn(b, '        v');
+  BufLn(b, '    }');
+  BufLn(b, '    pub fn read_whole(name: &Vec<u8>, v: &mut Vec<u8>) {');
+  BufLn(b, '        unsafe {');
+  BufLn(b, '            let fd = sys::open(name.as_ptr(), 0);');
+  BufLn(b, '            if fd < 0 { return; }');
+  BufLn(b, '            let mut b = [0u8; 4096];');
+  BufLn(b, '            loop {');
+  BufLn(b, '                let n = sys::read(fd, b.as_mut_ptr(), 4096usize);');
+  BufLn(b, '                if n <= 0 { break; }');
+  BufLn(b, '                v.extend_from_slice(&b[0..n as usize]);');
+  BufLn(b, '            }');
+  BufLn(b, '            sys::close(fd);');
+  BufLn(b, '            sys::unlink(name.as_ptr());');
+  BufLn(b, '        }');
+  BufLn(b, '    }');
+  BufLn(b, '    // ligne de commande a la DOS : arguments separes par des espaces, entre guillemets au besoin');
+  BufLn(b, '    pub fn join_args(args: &Vec<String>, v: &mut Vec<u8>) {');
+  BufLn(b, '        for a in args.iter() {');
+  BufLn(b, '            if v.len() > 0 { v.push(32u8); }');
+  BufLn(b, '            let q = a.len() == 0 || a.as_bytes().iter().any(|&c| c == 32u8 || c == 9u8);');
+  BufLn(b, '            if q { v.push(34u8); }');
+  BufLn(b, '            v.extend_from_slice(a.as_bytes());');
+  BufLn(b, '            if q { v.push(34u8); }');
+  BufLn(b, '        }');
+  BufLn(b, '    }');
   BufLn(b, '    pub unsafe fn strerror(code: i32) -> *const u8 {');
   BufLn(b, '        let s: &str = match code {');
   BufLn(b, '            2 => "No such file or directory\0", 13 => "Permission denied\0", 17 => "File exists\0",');
@@ -37138,6 +37350,10 @@ begin
   BufLn(b, '        s.as_ptr()');
   BufLn(b, '    }');
   BufLn(b, '    pub fn args(v: &mut Vec<String>) { unsafe { sys::cmdline(v); } }');
+end;
+
+procedure PreludeChunk1(var b: TBuf);
+begin
   BufLn(b, '    pub fn list_dir(path: *const u8, v: &mut Vec<(String, u8)>) -> i32 { unsafe { sys::list_dir(path, v) } }');
   BufLn(b, '    pub fn now_ns(clk: i32) -> u128 { unsafe { sys::now_ns(clk) } }');
   BufLn(b, '    pub fn canonical(path: &str) -> String {');
@@ -37161,6 +37377,23 @@ begin
   BufLn(b, '        }');
   BufLn(b, '        if !out.ends_with("\\") && !out.ends_with("/") { out.push(sys::SEP); }');
   BufLn(b, '        out.push_str(path);');
+  BufLn(b, '        normalize(&out)');
+  BufLn(b, '    }');
+  BufLn(b, '    // chemin absolu sans composantes "." et ".." ni separateurs doubles');
+  BufLn(b, '    fn normalize(p: &str) -> String {');
+  BufLn(b, '        let b = p.as_bytes();');
+  BufLn(b, '        let mut pre = String::new();');
+  BufLn(b, '        let mut i = 0usize;');
+  BufLn(b, '        if sys::IS_DRIVE && b.len() >= 2 && b[1] == 58u8 { pre.push(b[0] as char); pre.push('':''); i = 2; }');
+  BufLn(b, '        let mut parts: Vec<&str> = Vec::new();');
+  BufLn(b, '        for c in p[i..].split(|ch: char| ch == ''/'' || ch == ''\\'') {');
+  BufLn(b, '            if c == "" || c == "." { continue; }');
+  BufLn(b, '            if c == ".." { parts.pop(); continue; }');
+  BufLn(b, '            parts.push(c);');
+  BufLn(b, '        }');
+  BufLn(b, '        let mut out = pre;');
+  BufLn(b, '        for c in parts.iter() { out.push(sys::SEP); out.push_str(c); }');
+  BufLn(b, '        if out.len() == 0 || out.ends_with(":") { out.push(sys::SEP); }');
   BufLn(b, '        out');
   BufLn(b, '    }');
   BufLn(b, '    // decoupe une ligne de commande (guillemets comme sous Windows)');
@@ -37195,10 +37428,6 @@ begin
   BufLn(b, '        let era = if y2 >= 0 { y2 } else { y2 - 399 } / 400;');
   BufLn(b, '        let yoe = y2 - era * 400;');
   BufLn(b, '        let mp = (m + 9) % 12;');
-end;
-
-procedure PreludeChunk1(var b: TBuf);
-begin
   BufLn(b, '        let doy = (153 * mp + 2) / 5 + d - 1;');
   BufLn(b, '        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;');
   BufLn(b, '        era * 146097 + doe - 719468');
@@ -37271,6 +37500,97 @@ begin
   BufLn(b, '        }');
   BufLn(b, '        pub unsafe fn getcwd(b: *mut u8, n: usize) -> bool { err(__lnx_syscall(183, b as u32, n as u32, 0, 0, 0)) > 0 }');
   BufLn(b, '        pub unsafe fn chdir(p: *const u8) -> i32 { err(__lnx_syscall(12, p as u32, 0, 0, 0, 0)) }');
+  BufLn(b, '        pub unsafe fn spawn(prog: &str, args: &Vec<String>, fl: u32, out: &mut Vec<u8>, errv: &mut Vec<u8>) -> i32 {');
+  BufLn(b, '            let mut strs: Vec<Vec<u8>> = Vec::new();');
+  BufLn(b, '            let mut p0 = prog.as_bytes().to_vec();');
+  BufLn(b, '            p0.push(0u8);');
+  BufLn(b, '            strs.push(p0);');
+  BufLn(b, '            for a in args.iter() { let mut v = a.as_bytes().to_vec(); v.push(0u8); strs.push(v); }');
+  BufLn(b, '            let mut argv: Vec<u32> = Vec::new();');
+  BufLn(b, '            for x in strs.iter() { argv.push(x.as_ptr() as u32); }');
+  BufLn(b, '            argv.push(0u32);');
+  BufLn(b, '            let sp = __lnx_sp as usize;');
+  BufLn(b, '            let argc = *(sp as *const u32) as usize;');
+  BufLn(b, '            let envp = (sp + 4 * (argc + 2)) as u32;');
+  BufLn(b, '            let mut cands: Vec<Vec<u8>> = Vec::new();');
+  BufLn(b, '            if prog.as_bytes().iter().any(|&c| c == 47u8) { cands.push(strs[0].clone()); } else {');
+  BufLn(b, '                let pv = getenv(b"PATH\0".as_ptr());');
+  BufLn(b, '                let path = if pv as usize == 0 { b"/usr/local/bin:/usr/bin:/bin".to_vec() } else { super::cstr_bytes(pv) };');
+  BufLn(b, '                for d in path.split(|&c| c == 58u8) {');
+  BufLn(b, '                    let mut v = d.to_vec();');
+  BufLn(b, '                    if v.len() == 0 { v.push(46u8); }');
+  BufLn(b, '                    v.push(47u8);');
+  BufLn(b, '                    v.extend_from_slice(prog.as_bytes());');
+  BufLn(b, '                    v.push(0u8);');
+  BufLn(b, '                    cands.push(v);');
+  BufLn(b, '                }');
+  BufLn(b, '            }');
+  BufLn(b, '            let mut po = [0i32; 2];');
+  BufLn(b, '            let mut pe = [0i32; 2];');
+  BufLn(b, '            let mut pk = [0i32; 2];');
+  BufLn(b, '            if (fl & 2u32) != 0 { __lnx_syscall(42, po.as_mut_ptr() as u32, 0, 0, 0, 0); }');
+  BufLn(b, '            if (fl & 4u32) != 0 { __lnx_syscall(42, pe.as_mut_ptr() as u32, 0, 0, 0, 0); }');
+  BufLn(b, '            __lnx_syscall(331, pk.as_mut_ptr() as u32, 0x80000u32, 0, 0, 0);');
+  BufLn(b, '            let pid = __lnx_syscall(2, 0, 0, 0, 0, 0);');
+  BufLn(b, '            if pid < 0 { super::ERRNO = -pid; return -1; }');
+  BufLn(b, '            if pid == 0 {');
+  BufLn(b, '                if (fl & 25u32) != 0 {');
+  BufLn(b, '                    let nf = __lnx_syscall(5, b"/dev/null\0".as_ptr() as u32, 2, 0, 0, 0);');
+  BufLn(b, '                    if (fl & 1u32) != 0 { __lnx_syscall(63, nf as u32, 0, 0, 0, 0); }');
+  BufLn(b, '                    if (fl & 8u32) != 0 { __lnx_syscall(63, nf as u32, 1, 0, 0, 0); }');
+  BufLn(b, '                    if (fl & 16u32) != 0 { __lnx_syscall(63, nf as u32, 2, 0, 0, 0); }');
+  BufLn(b, '                }');
+  BufLn(b, '                if (fl & 2u32) != 0 { __lnx_syscall(63, po[1] as u32, 1, 0, 0, 0); __lnx_syscall(6, po[0] as u32, 0, 0, 0, 0); }');
+  BufLn(b, '                if (fl & 4u32) != 0 { __lnx_syscall(63, pe[1] as u32, 2, 0, 0, 0); __lnx_syscall(6, pe[0] as u32, 0, 0, 0, 0); }');
+  BufLn(b, '                let mut e = 2i32;');
+  BufLn(b, '                for c in cands.iter() {');
+  BufLn(b, '                    let r = __lnx_syscall(11, c.as_ptr() as u32, argv.as_ptr() as u32, envp, 0, 0);');
+  BufLn(b, '                    if r != -2 { e = -r; }');
+  BufLn(b, '                }');
+  BufLn(b, '                __lnx_syscall(4, pk[1] as u32, &e as *const i32 as u32, 4, 0, 0);');
+  BufLn(b, '                __lnx_syscall(1, 127, 0, 0, 0, 0);');
+  BufLn(b, '            }');
+  BufLn(b, '            __lnx_syscall(6, pk[1] as u32, 0, 0, 0, 0);');
+  BufLn(b, '            let mut b = [0u8; 4096];');
+  BufLn(b, '            if (fl & 2u32) != 0 {');
+  BufLn(b, '                __lnx_syscall(6, po[1] as u32, 0, 0, 0, 0);');
+  BufLn(b, '                loop { let n = __lnx_syscall(3, po[0] as u32, b.as_mut_ptr() as u32, 4096, 0, 0); if n <= 0 { break; } out.extend_from_slice(&b[0..n as usize]); }');
+  BufLn(b, '                __lnx_syscall(6, po[0] as u32, 0, 0, 0, 0);');
+  BufLn(b, '            }');
+  BufLn(b, '            if (fl & 4u32) != 0 {');
+  BufLn(b, '                __lnx_syscall(6, pe[1] as u32, 0, 0, 0, 0);');
+  BufLn(b, '                loop { let n = __lnx_syscall(3, pe[0] as u32, b.as_mut_ptr() as u32, 4096, 0, 0); if n <= 0 { break; } errv.extend_from_slice(&b[0..n as usize]); }');
+  BufLn(b, '                __lnx_syscall(6, pe[0] as u32, 0, 0, 0, 0);');
+  BufLn(b, '            }');
+  BufLn(b, '            let mut ek = 0i32;');
+  BufLn(b, '            let k = __lnx_syscall(3, pk[0] as u32, &mut ek as *mut i32 as u32, 4, 0, 0);');
+  BufLn(b, '            __lnx_syscall(6, pk[0] as u32, 0, 0, 0, 0);');
+  BufLn(b, '            let mut st = 0i32;');
+  BufLn(b, '            __lnx_syscall(7, pid as u32, &mut st as *mut i32 as u32, 0, 0, 0);');
+  BufLn(b, '            if k == 4 { super::ERRNO = ek; return -1; }');
+  BufLn(b, '            if (st & 127) != 0 { return 128 + (st & 127); }');
+  BufLn(b, '            (st >> 8) & 255');
+  BufLn(b, '        }');
+  BufLn(b, '        static mut ENVB: Vec<u8> = Vec::new();');
+  BufLn(b, '        pub unsafe fn env_block() -> usize {');
+  BufLn(b, '            let sp = __lnx_sp as usize;');
+  BufLn(b, '            let argc = *(sp as *const u32) as usize;');
+  BufLn(b, '            let mut e = sp + 4 * (argc + 2);');
+  BufLn(b, '            ENVB.clear();');
+  BufLn(b, '            loop {');
+  BufLn(b, '                let p = *(e as *const u32) as usize;');
+  BufLn(b, '                if p == 0 { break; }');
+  BufLn(b, '                ENVB.extend_from_slice(&super::cstr_bytes(p as *const u8));');
+  BufLn(b, '                ENVB.push(0u8);');
+  BufLn(b, '                e += 4;');
+  BufLn(b, '            }');
+  BufLn(b, '            ENVB.push(0u8);');
+  BufLn(b, '            ENVB.as_ptr() as usize');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn isatty(fd: i32) -> i32 {');
+  BufLn(b, '            let mut t = [0u8; 64];');
+  BufLn(b, '            if __lnx_syscall(54, fd as u32, 0x5401u32, t.as_mut_ptr() as u32, 0, 0) == 0 { 1 } else { 0 }');
+  BufLn(b, '        }');
   BufLn(b, '        pub unsafe fn getenv(name: *const u8) -> *const u8 {');
   BufLn(b, '            let sp = __lnx_sp as usize;');
   BufLn(b, '            let argc = *(sp as *const u32) as usize;');
@@ -37334,6 +37654,10 @@ begin
   BufLn(b, '');
   BufLn(b, '    #[cfg(target_os = "os2")]');
   BufLn(b, '    mod sys {');
+end;
+
+procedure PreludeChunk2(var b: TBuf);
+begin
   BufLn(b, '        extern "C" {');
   BufLn(b, '            fn OS2_DosWrite(h: u32, p: u32, n: u32, act: u32) -> u32;');
   BufLn(b, '            fn OS2_DosRead(h: u32, p: u32, n: u32, act: u32) -> u32;');
@@ -37359,6 +37683,14 @@ begin
   BufLn(b, '            fn OS2_DosFindClose(h: u32) -> u32;');
   BufLn(b, '            fn OS2_DosGetDateTime(p: u32) -> u32;');
   BufLn(b, '            fn OS2_DosQuerySysInfo(a: u32, b: u32, buf: u32, n: u32) -> u32;');
+  BufLn(b, '            fn OS2_DosQueryHType(h: u32, pt: u32, pa: u32) -> u32;');
+  BufLn(b, '            fn OS2_DosDupHandle(h: u32, ph: u32) -> u32;');
+  BufLn(b, '            fn OS2_DosExecPgm(obj: u32, cb: u32, fl: u32, arg: u32, env: u32, res: u32, name: u32) -> u32;');
+  BufLn(b, '            fn OS2_DosSearchPath(ctl: u32, path: u32, name: u32, buf: u32, cb: u32) -> u32;');
+  BufLn(b, '            fn OS2_DosBeep(f: u32, d: u32) -> u32;');
+  BufLn(b, '            fn OS2_DosSleep(ms: u32) -> u32;');
+  BufLn(b, '            fn OS2_DosQueryFSInfo(d: u32, lvl: u32, buf: u32, n: u32) -> u32;');
+  BufLn(b, '            fn OS2_DosDevIOCtl(h: u32, cat: u32, f: u32, pp: u32, cpm: u32, pcp: u32, pd: u32, cdm: u32, pcd: u32) -> u32;');
   BufLn(b, '        }');
   BufLn(b, '        pub const CONSOLE850: bool = true;');
   BufLn(b, '        pub const CRLF: bool = true;');
@@ -37442,6 +37774,142 @@ begin
   BufLn(b, '            }');
   BufLn(b, '            err(OS2_DosSetCurrentDir(p as u32))');
   BufLn(b, '        }');
+  BufLn(b, '        // DosExecPgm synchrone ; les handles 0, 1 et 2 rediriges sont herites');
+  BufLn(b, '        unsafe fn redirect(h: u32, name: *const u8, wr: bool, save: &mut u32) {');
+  BufLn(b, '            let mut fh = 0u32;');
+  BufLn(b, '            let mut act = 0u32;');
+  BufLn(b, '            let fl = if wr { 18u32 } else { 1u32 };');
+  BufLn(b, '            let mode = if wr { 0x41u32 } else { 0x40u32 };');
+  BufLn(b, '            if OS2_DosOpen(name as u32, &mut fh as *mut u32 as u32, &mut act as *mut u32 as u32, 0, 0, fl, mode, 0) != 0 { return; }');
+  BufLn(b, '            let mut sv = 0xFFFFFFFFu32;');
+  BufLn(b, '            if OS2_DosDupHandle(h, &mut sv as *mut u32 as u32) != 0 { OS2_DosClose(fh); return; }');
+  BufLn(b, '            let mut t = h;');
+  BufLn(b, '            OS2_DosDupHandle(fh, &mut t as *mut u32 as u32);');
+  BufLn(b, '            OS2_DosClose(fh);');
+  BufLn(b, '            *save = sv;');
+  BufLn(b, '        }');
+  BufLn(b, '        unsafe fn restore(h: u32, save: u32) {');
+  BufLn(b, '            if save == 0xFFFFFFFFu32 { return; }');
+  BufLn(b, '            let mut t = h;');
+  BufLn(b, '            OS2_DosDupHandle(save, &mut t as *mut u32 as u32);');
+  BufLn(b, '            OS2_DosClose(save);');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn spawn(prog: &str, args: &Vec<String>, fl: u32, out: &mut Vec<u8>, errv: &mut Vec<u8>) -> i32 {');
+  BufLn(b, '            let pb = prog.as_bytes();');
+  BufLn(b, '            let mut last = 0usize;');
+  BufLn(b, '            let mut i = 0usize;');
+  BufLn(b, '            while i < pb.len() { if pb[i] == 92u8 || pb[i] == 47u8 || pb[i] == 58u8 { last = i + 1; } i += 1; }');
+  BufLn(b, '            let mut name: Vec<u8> = pb.to_vec();');
+  BufLn(b, '            if !pb[last..].iter().any(|&c| c == 46u8) { name.extend_from_slice(b".EXE"); }');
+  BufLn(b, '            name.push(0u8);');
+  BufLn(b, '            if last == 0 {');
+  BufLn(b, '                let mut full = [0u8; 260];');
+  BufLn(b, '                if OS2_DosSearchPath(3, b"PATH\0".as_ptr() as u32, name.as_ptr() as u32, full.as_mut_ptr() as u32, 260) == 0 {');
+  BufLn(b, '                    name = super::cstr_bytes(full.as_ptr());');
+  BufLn(b, '                    name.push(0u8);');
+  BufLn(b, '                }');
+  BufLn(b, '            }');
+  BufLn(b, '            let mut a: Vec<u8> = pb.to_vec();');
+  BufLn(b, '            a.push(0u8);');
+  BufLn(b, '            let mut rest: Vec<u8> = Vec::new();');
+  BufLn(b, '            super::join_args(args, &mut rest);');
+  BufLn(b, '            a.extend_from_slice(&rest);');
+  BufLn(b, '            a.push(0u8);');
+  BufLn(b, '            a.push(0u8);');
+  BufLn(b, '            let t1 = super::temp_name(1);');
+  BufLn(b, '            let t2 = super::temp_name(2);');
+  BufLn(b, '            let mut sv = [0xFFFFFFFFu32; 3];');
+  BufLn(b, '            if (fl & 1u32) != 0 { redirect(0, b"NUL\0".as_ptr(), false, &mut sv[0]); }');
+  BufLn(b, '            if (fl & 2u32) != 0 { redirect(1, t1.as_ptr(), true, &mut sv[1]); } else if (fl & 8u32) != 0 { redirect(1, b"NUL\0".as_ptr(), true, &mut sv[1]); }');
+  BufLn(b, '            if (fl & 4u32) != 0 { redirect(2, t2.as_ptr(), true, &mut sv[2]); } else if (fl & 16u32) != 0 { redirect(2, b"NUL\0".as_ptr(), true, &mut sv[2]); }');
+  BufLn(b, '            let mut res = [0u32; 2];');
+  BufLn(b, '            let mut fail = [0u8; 64];');
+  BufLn(b, '            let rc = OS2_DosExecPgm(fail.as_mut_ptr() as u32, 64, 0, a.as_ptr() as u32, 0, res.as_mut_ptr() as u32, name.as_ptr() as u32);');
+  BufLn(b, '            restore(0, sv[0]);');
+  BufLn(b, '            restore(1, sv[1]);');
+  BufLn(b, '            restore(2, sv[2]);');
+  BufLn(b, '            if (fl & 2u32) != 0 { super::read_whole(&t1, out); }');
+  BufLn(b, '            if (fl & 4u32) != 0 { super::read_whole(&t2, errv); }');
+  BufLn(b, '            if rc != 0 { return err(rc); }');
+  BufLn(b, '            res[1] as i32');
+  BufLn(b, '        }');
+  BufLn(b, '        // sous-ensemble de kernel32 (module shim) : handles 0, 1 et 2 ;');
+  BufLn(b, '        // l''entree reste en mode ligne (GetConsoleMode echoue pour elle),');
+  BufLn(b, '        // _kbhit et _getch passent par l''IOCTL clavier (categorie 4)');
+  BufLn(b, '        pub unsafe fn std_handle(n: u32) -> usize {');
+  BufLn(b, '            if n == 0xFFFFFFF6u32 { 0usize } else if n == 0xFFFFFFF5u32 { 1usize } else if n == 0xFFFFFFF4u32 { 2usize } else { 0xFFFFFFFFusize }');
+  BufLn(b, '        }');
+  BufLn(b, '        // mode de la console (GetConsoleMode des programmes ecrits pour Windows) :');
+  BufLn(b, '        // l''entree au clavier (poignee 0 non redirigee) garde le mode demande ;');
+  BufLn(b, '        // en mode direct, le programme lit les touches par _kbhit/_getwch (DosDevIOCtl)');
+  BufLn(b, '        static mut CMODE0: u32 = 7u32;');
+  BufLn(b, '        pub unsafe fn console_mode(h: usize, m: *mut u32) -> i32 {');
+  BufLn(b, '            if h > 2 || isatty(h as i32) == 0 { return 0; }');
+  BufLn(b, '            if m as usize != 0 { *m = if h == 0 { CMODE0 } else { 3u32 }; }');
+  BufLn(b, '            1');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn set_console_mode(h: usize, m: u32) -> i32 {');
+  BufLn(b, '            if h > 2 || isatty(h as i32) == 0 { return 0; }');
+  BufLn(b, '            if h == 0 { CMODE0 = m; }');
+  BufLn(b, '            1');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn local_time(t: *mut u16) {');
+  BufLn(b, '            let mut b = [0u8; 16];');
+  BufLn(b, '            OS2_DosGetDateTime(b.as_mut_ptr() as u32);');
+  BufLn(b, '            *t = (b[6] as u16) | ((b[7] as u16) << 8);');
+  BufLn(b, '            *t.add(1) = b[5] as u16;');
+  BufLn(b, '            *t.add(2) = b[10] as u16;');
+  BufLn(b, '            *t.add(3) = b[4] as u16;');
+  BufLn(b, '            *t.add(4) = b[0] as u16;');
+  BufLn(b, '            *t.add(5) = b[1] as u16;');
+  BufLn(b, '            *t.add(6) = b[2] as u16;');
+  BufLn(b, '            *t.add(7) = b[3] as u16 * 10u16;');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn beep(f: u32, ms: u32) -> i32 {');
+  BufLn(b, '            if f < 37u32 || f > 32767u32 { return 0; }');
+  BufLn(b, '            if OS2_DosBeep(f, ms) == 0 { 1 } else { 0 }');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn sleep_ms(ms: u32) { OS2_DosSleep(ms); }');
+  BufLn(b, '        pub unsafe fn disk_space(d: &Vec<u8>, v: &mut [u64; 3]) -> bool {');
+  BufLn(b, '            let mut drive = 0u32;');
+  BufLn(b, '            if d.len() > 2 && d[1] == 58u8 { drive = ((d[0] & 223u8) - 64u8) as u32; }');
+  BufLn(b, '            let mut b = [0u32; 5];');
+  BufLn(b, '            if OS2_DosQueryFSInfo(drive, 1, b.as_mut_ptr() as u32, 18) != 0 { return false; }');
+  BufLn(b, '            let unit = b[1] as u64 * (b[4] & 65535u32) as u64;');
+  BufLn(b, '            v[0] = b[3] as u64 * unit;');
+  BufLn(b, '            v[1] = b[2] as u64 * unit;');
+  BufLn(b, '            v[2] = v[0];');
+  BufLn(b, '            true');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn key_avail() -> bool {');
+  BufLn(b, '            let mut k = [0u8; 10];');
+  BufLn(b, '            let mut pp = 0u32;');
+  BufLn(b, '            let mut n = 0u32;');
+  BufLn(b, '            let mut w = 0u16;');
+  BufLn(b, '            if OS2_DosDevIOCtl(0, 4, 0x75, &mut w as *mut u16 as u32, 2, &mut pp as *mut u32 as u32, k.as_mut_ptr() as u32, 10, &mut n as *mut u32 as u32) != 0 { return false; }');
+  BufLn(b, '            (k[2] & 64u8) != 0');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn key_read() -> (i32, i32) {');
+  BufLn(b, '            let mut k = [0u8; 10];');
+  BufLn(b, '            let mut pp = 0u32;');
+  BufLn(b, '            let mut n = 0u32;');
+  BufLn(b, '            let mut w = 0u16;');
+  BufLn(b, '            if OS2_DosDevIOCtl(0, 4, 0x74, &mut w as *mut u16 as u32, 2, &mut pp as *mut u32 as u32, k.as_mut_ptr() as u32, 10, &mut n as *mut u32 as u32) != 0 { return (-1, 0); }');
+  BufLn(b, '            (k[0] as i32, k[1] as i32)');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn env_block() -> usize {');
+  BufLn(b, '            let mut ptib = 0u32;');
+  BufLn(b, '            let mut ppib = 0u32;');
+  BufLn(b, '            OS2_DosGetInfoBlocks(&mut ptib as *mut u32 as u32, &mut ppib as *mut u32 as u32);');
+  BufLn(b, '            if ppib == 0 { return 0; }');
+  BufLn(b, '            *((ppib as usize + 16) as *const u32) as usize');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn isatty(fd: i32) -> i32 {');
+  BufLn(b, '            let mut t = 0u32;');
+  BufLn(b, '            let mut a = 0u32;');
+  BufLn(b, '            if OS2_DosQueryHType(fd as u32, &mut t as *mut u32 as u32, &mut a as *mut u32 as u32) != 0 { return 0; }');
+  BufLn(b, '            if (t & 255u32) == 1u32 { 1 } else { 0 }');
+  BufLn(b, '        }');
   BufLn(b, '        pub unsafe fn getenv(name: *const u8) -> *const u8 {');
   BufLn(b, '            let mut v = 0u32;');
   BufLn(b, '            if OS2_DosScanEnv(name as u32, &mut v as *mut u32 as u32) != 0 { return 0 as *const u8; }');
@@ -37490,6 +37958,10 @@ begin
   BufLn(b, '            if clk == 1 {');
   BufLn(b, '                let mut ms = 0u32;');
   BufLn(b, '                OS2_DosQuerySysInfo(14, 14, &mut ms as *mut u32 as u32, 4);');
+end;
+
+procedure PreludeChunk3(var b: TBuf);
+begin
   BufLn(b, '                return ms as u128 * 1000000u128;');
   BufLn(b, '            }');
   BufLn(b, '            let mut b = [0u8; 16];');
@@ -37499,10 +37971,6 @@ begin
   BufLn(b, '            let s = days * 86400 + b[0] as i64 * 3600 + b[1] as i64 * 60 + b[2] as i64;');
   BufLn(b, '            s as u128 * 1000000000u128 + b[3] as u128 * 10000000u128');
   BufLn(b, '        }');
-end;
-
-procedure PreludeChunk2(var b: TBuf);
-begin
   BufLn(b, '    }');
   BufLn(b, '');
   BufLn(b, '    #[cfg(target_os = "windows")]');
@@ -37531,8 +37999,21 @@ begin
   BufLn(b, '            fn W32_HeapAlloc(h: u32, fl: u32, n: u32) -> u32;');
   BufLn(b, '            fn W32_HeapFree(h: u32, fl: u32, p: u32) -> u32;');
   BufLn(b, '            fn W32_GetLastError() -> u32;');
-  BufLn(b, '            fn W32_GetSystemTime(p: u32);');
+  BufLn(b, '            fn W32_LocalFileTimeToFileTime(l: u32, f: u32) -> u32;');
   BufLn(b, '            fn W32_GetTickCount() -> u32;');
+  BufLn(b, '            fn W32_GetConsoleMode(h: u32, pm: u32) -> u32;');
+  BufLn(b, '            fn W32_CreateProcessA(app: u32, cl: u32, pa: u32, ta: u32, inh: u32, fl: u32, env: u32, dir: u32, si: u32, pi: u32) -> u32;');
+  BufLn(b, '            fn W32_WaitForSingleObject(h: u32, ms: u32) -> u32;');
+  BufLn(b, '            fn W32_GetExitCodeProcess(h: u32, pc: u32) -> u32;');
+  BufLn(b, '            fn W32_GetEnvironmentStringsA() -> u32;');
+  BufLn(b, '            fn W32_SetConsoleMode(h: u32, m: u32) -> u32;');
+  BufLn(b, '            fn W32_GetLocalTime(p: u32);');
+  BufLn(b, '            fn W32_Beep(f: u32, d: u32) -> u32;');
+  BufLn(b, '            fn W32_Sleep(ms: u32);');
+  BufLn(b, '            fn W32_GetDiskFreeSpaceA(dir: u32, ps: u32, pb: u32, pf: u32, pt: u32) -> u32;');
+  BufLn(b, '            fn W32_GetNumberOfConsoleInputEvents(h: u32, pn: u32) -> u32;');
+  BufLn(b, '            fn W32_PeekConsoleInputA(h: u32, p: u32, n: u32, pr: u32) -> u32;');
+  BufLn(b, '            fn W32_ReadConsoleInputA(h: u32, p: u32, n: u32, pr: u32) -> u32;');
   BufLn(b, '        }');
   BufLn(b, '        pub const CONSOLE850: bool = true;');
   BufLn(b, '        pub const CRLF: bool = true;');
@@ -37603,6 +38084,101 @@ begin
   BufLn(b, '        }');
   BufLn(b, '        pub unsafe fn getcwd(b: *mut u8, n: usize) -> bool { W32_GetCurrentDirectoryA(n as u32, b as u32) != 0 }');
   BufLn(b, '        pub unsafe fn chdir(p: *const u8) -> i32 { if W32_SetCurrentDirectoryA(p as u32) == 0 { fail() } else { 0 } }');
+  BufLn(b, '        // CreateProcessA puis attente ; sorties capturees dans un fichier heritable');
+  BufLn(b, '        unsafe fn inh(name: *const u8, wr: bool) -> u32 {');
+  BufLn(b, '            let sa = [12u32, 0u32, 1u32];');
+  BufLn(b, '            let acc = if wr { 0x40000000u32 } else { 0x80000000u32 };');
+  BufLn(b, '            let h = W32_CreateFileA(name as u32, acc, 3, sa.as_ptr() as u32, if wr { 2u32 } else { 3u32 }, 128, 0);');
+  BufLn(b, '            if h == 0xFFFFFFFFu32 { 0u32 } else { h }');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn spawn(prog: &str, args: &Vec<String>, fl: u32, out: &mut Vec<u8>, errv: &mut Vec<u8>) -> i32 {');
+  BufLn(b, '            let mut cl: Vec<u8> = Vec::new();');
+  BufLn(b, '            let mut all: Vec<String> = Vec::new();');
+  BufLn(b, '            all.push(String::from(prog));');
+  BufLn(b, '            for a in args.iter() { all.push(a.clone()); }');
+  BufLn(b, '            super::join_args(&all, &mut cl);');
+  BufLn(b, '            cl.push(0u8);');
+  BufLn(b, '            let t1 = super::temp_name(1);');
+  BufLn(b, '            let t2 = super::temp_name(2);');
+  BufLn(b, '            let mut si = [0u32; 17];');
+  BufLn(b, '            si[0] = 68u32;');
+  BufLn(b, '            si[11] = 256u32;');
+  BufLn(b, '            let nul = b"NUL\0";');
+  BufLn(b, '            si[14] = if (fl & 1u32) != 0 { inh(nul.as_ptr(), false) } else { W32_GetStdHandle(0xFFFFFFF6u32) };');
+  BufLn(b, '            si[15] = if (fl & 2u32) != 0 { inh(t1.as_ptr(), true) } else if (fl & 8u32) != 0 { inh(nul.as_ptr(), true) } else { W32_GetStdHandle(0xFFFFFFF5u32) };');
+  BufLn(b, '            si[16] = if (fl & 4u32) != 0 { inh(t2.as_ptr(), true) } else if (fl & 16u32) != 0 { inh(nul.as_ptr(), true) } else { W32_GetStdHandle(0xFFFFFFF4u32) };');
+  BufLn(b, '            let mut pi = [0u32; 4];');
+  BufLn(b, '            let ok = W32_CreateProcessA(0, cl.as_ptr() as u32, 0, 0, 1, 0, 0, 0, si.as_ptr() as u32, pi.as_mut_ptr() as u32);');
+  BufLn(b, '            let e = if ok == 0 { fail() } else { 0 };');
+  BufLn(b, '            let mut code = 0u32;');
+  BufLn(b, '            if ok != 0 {');
+  BufLn(b, '                W32_WaitForSingleObject(pi[0], 0xFFFFFFFFu32);');
+  BufLn(b, '                W32_GetExitCodeProcess(pi[0], &mut code as *mut u32 as u32);');
+  BufLn(b, '                W32_CloseHandle(pi[0]);');
+  BufLn(b, '                W32_CloseHandle(pi[1]);');
+  BufLn(b, '            }');
+  BufLn(b, '            if (fl & 1u32) != 0 && si[14] != 0 { W32_CloseHandle(si[14]); }');
+  BufLn(b, '            if (fl & 10u32) != 0 && si[15] != 0 { W32_CloseHandle(si[15]); }');
+  BufLn(b, '            if (fl & 20u32) != 0 && si[16] != 0 { W32_CloseHandle(si[16]); }');
+  BufLn(b, '            if (fl & 2u32) != 0 { super::read_whole(&t1, out); }');
+  BufLn(b, '            if (fl & 4u32) != 0 { super::read_whole(&t2, errv); }');
+  BufLn(b, '            if e < 0 { return -1; }');
+  BufLn(b, '            code as i32');
+  BufLn(b, '        }');
+  BufLn(b, '        // sous-ensemble de kernel32 (module shim) appele par les programmes');
+  BufLn(b, '        pub unsafe fn std_handle(n: u32) -> usize { W32_GetStdHandle(n) as usize }');
+  BufLn(b, '        pub unsafe fn console_mode(h: usize, m: *mut u32) -> i32 {');
+  BufLn(b, '            let mut v = 0u32;');
+  BufLn(b, '            if W32_GetConsoleMode(h as u32, &mut v as *mut u32 as u32) == 0 { return 0; }');
+  BufLn(b, '            if m as usize != 0 { *m = v; }');
+  BufLn(b, '            1');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn set_console_mode(h: usize, m: u32) -> i32 { W32_SetConsoleMode(h as u32, m) as i32 }');
+  BufLn(b, '        pub unsafe fn local_time(t: *mut u16) { W32_GetLocalTime(t as u32); }');
+  BufLn(b, '        pub unsafe fn beep(f: u32, ms: u32) -> i32 { W32_Beep(f, ms) as i32 }');
+  BufLn(b, '        pub unsafe fn sleep_ms(ms: u32) { W32_Sleep(ms); }');
+  BufLn(b, '        pub unsafe fn disk_space(d: &Vec<u8>, v: &mut [u64; 3]) -> bool {');
+  BufLn(b, '            // GetDiskFreeSpaceA (aussi exportee par le noyau d''OS2-Zero) : racine X:\ ou unite courante');
+  BufLn(b, '            let mut root = [0u8; 4];');
+  BufLn(b, '            let mut p = 0u32;');
+  BufLn(b, '            if d.len() > 2 && d[1] == 58u8 { root[0] = d[0]; root[1] = 58u8; root[2] = 92u8; p = root.as_ptr() as u32; }');
+  BufLn(b, '            let mut a = [0u32; 4];');
+  BufLn(b, '            if W32_GetDiskFreeSpaceA(p, &mut a[0] as *mut u32 as u32, &mut a[1] as *mut u32 as u32, &mut a[2] as *mut u32 as u32, &mut a[3] as *mut u32 as u32) == 0 { return false; }');
+  BufLn(b, '            let unit = a[0] as u64 * a[1] as u64;');
+  BufLn(b, '            v[0] = a[2] as u64 * unit;');
+  BufLn(b, '            v[1] = a[3] as u64 * unit;');
+  BufLn(b, '            v[2] = v[0];');
+  BufLn(b, '            true');
+  BufLn(b, '        }');
+  BufLn(b, '        // evenements clavier (KEY_EVENT enfonce, caractere ou code de balayage)');
+  BufLn(b, '        unsafe fn key_event(r: &[u8; 20]) -> bool { r[0] == 1u8 && r[4] != 0u8 && (r[14] != 0u8 || (r[12] != 0u8 && (r[12] < 29u8 || r[12] > 58u8) && r[12] != 42u8 && r[12] != 54u8)) }');
+  BufLn(b, '        pub unsafe fn key_avail() -> bool {');
+  BufLn(b, '            let h = W32_GetStdHandle(0xFFFFFFF6u32);');
+  BufLn(b, '            loop {');
+  BufLn(b, '                let mut n = 0u32;');
+  BufLn(b, '                if W32_GetNumberOfConsoleInputEvents(h, &mut n as *mut u32 as u32) == 0 || n == 0 { return false; }');
+  BufLn(b, '                let mut r = [0u8; 20];');
+  BufLn(b, '                let mut k = 0u32;');
+  BufLn(b, '                W32_PeekConsoleInputA(h, r.as_mut_ptr() as u32, 1, &mut k as *mut u32 as u32);');
+  BufLn(b, '                if k == 0 { return false; }');
+  BufLn(b, '                if key_event(&r) { return true; }');
+  BufLn(b, '                W32_ReadConsoleInputA(h, r.as_mut_ptr() as u32, 1, &mut k as *mut u32 as u32);');
+  BufLn(b, '            }');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn key_read() -> (i32, i32) {');
+  BufLn(b, '            let h = W32_GetStdHandle(0xFFFFFFF6u32);');
+  BufLn(b, '            loop {');
+  BufLn(b, '                let mut r = [0u8; 20];');
+  BufLn(b, '                let mut k = 0u32;');
+  BufLn(b, '                if W32_ReadConsoleInputA(h, r.as_mut_ptr() as u32, 1, &mut k as *mut u32 as u32) == 0 { return (-1, 0); }');
+  BufLn(b, '                if k != 0 && key_event(&r) { return (r[14] as i32, r[12] as i32); }');
+  BufLn(b, '            }');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn env_block() -> usize { W32_GetEnvironmentStringsA() as usize }');
+  BufLn(b, '        pub unsafe fn isatty(fd: i32) -> i32 {');
+  BufLn(b, '            let mut m = 0u32;');
+  BufLn(b, '            if W32_GetConsoleMode(handle(fd), &mut m as *mut u32 as u32) != 0 { 1 } else { 0 }');
+  BufLn(b, '        }');
   BufLn(b, '        static mut ENVBUF: [u8; 1024] = [0u8; 1024];');
   BufLn(b, '        pub unsafe fn getenv(name: *const u8) -> *const u8 {');
   BufLn(b, '            let r = W32_GetEnvironmentVariableA(name as u32, ENVBUF.as_mut_ptr() as u32, 1024);');
@@ -37639,11 +38215,16 @@ begin
   BufLn(b, '        }');
   BufLn(b, '        pub unsafe fn now_ns(clk: i32) -> u128 {');
   BufLn(b, '            if clk == 1 { return W32_GetTickCount() as u128 * 1000000u128; }');
+  BufLn(b, '            // heure locale puis LocalFileTimeToFileTime (GetSystemTime manque au noyau d''OS2-Zero)');
   BufLn(b, '            let mut t = [0u16; 8];');
-  BufLn(b, '            W32_GetSystemTime(t.as_mut_ptr() as u32);');
+  BufLn(b, '            W32_GetLocalTime(t.as_mut_ptr() as u32);');
   BufLn(b, '            let days = super::days_from_civil(t[0] as i64, t[1] as i64, t[3] as i64);');
   BufLn(b, '            let s = days * 86400 + t[4] as i64 * 3600 + t[5] as i64 * 60 + t[6] as i64;');
-  BufLn(b, '            s as u128 * 1000000000u128 + t[7] as u128 * 1000000u128');
+  BufLn(b, '            let lft: u64 = (s + 11644473600i64) as u64 * 10000000u64 + t[7] as u64 * 10000u64;');
+  BufLn(b, '            let mut ft: u64 = 0;');
+  BufLn(b, '            if W32_LocalFileTimeToFileTime(&lft as *const u64 as u32, &mut ft as *mut u64 as u32) == 0 { ft = lft; }');
+  BufLn(b, '            if ft < 116444736000000000u64 { return 0; }');
+  BufLn(b, '            (ft - 116444736000000000u64) as u128 * 100u128');
   BufLn(b, '        }');
   BufLn(b, '    }');
   BufLn(b, '');
@@ -37681,6 +38262,10 @@ begin
   BufLn(b, '                let a = p as usize + done;');
   BufLn(b, '                let mut r = regs();');
   BufLn(b, '                r.ax = 0x4000u16;');
+end;
+
+procedure PreludeChunk4(var b: TBuf);
+begin
   BufLn(b, '                r.bx = fd as u16;');
   BufLn(b, '                r.cx = k as u16;');
   BufLn(b, '                r.ds = seg(a);');
@@ -37803,10 +38388,6 @@ begin
   BufLn(b, '        }');
   BufLn(b, '        pub unsafe fn getcwd(b: *mut u8, n: usize) -> bool {');
   BufLn(b, '            let mut r = regs();');
-end;
-
-procedure PreludeChunk3(var b: TBuf);
-begin
   BufLn(b, '            r.ax = 0x1900u16;');
   BufLn(b, '            call(&mut r);');
   BufLn(b, '            *b = 65u8 + (r.ax & 255u16) as u8;');
@@ -37829,6 +38410,21 @@ begin
   BufLn(b, '                if *p.add(2) == 0u8 { return 0; }');
   BufLn(b, '            }');
   BufLn(b, '            path_call(0x3Bu16, p)');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn spawn(prog: &str, args: &Vec<String>, fl: u32, out: &mut Vec<u8>, errv: &mut Vec<u8>) -> i32 {');
+  BufLn(b, '            super::ERRNO = 38;');
+  BufLn(b, '            -1');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn env_block() -> usize {');
+  BufLn(b, '            let psp = (__dos_psp as usize) << 4;');
+  BufLn(b, '            (*((psp + 0x2C) as *const u16) as usize) << 4');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn isatty(fd: i32) -> i32 {');
+  BufLn(b, '            let mut r = regs();');
+  BufLn(b, '            r.ax = 0x4400u16;');
+  BufLn(b, '            r.bx = fd as u16;');
+  BufLn(b, '            if !call(&mut r) { return 0; }');
+  BufLn(b, '            if (r.dx & 128u16) != 0 { 1 } else { 0 }');
   BufLn(b, '        }');
   BufLn(b, '        pub unsafe fn getenv(name: *const u8) -> *const u8 {');
   BufLn(b, '            let psp = (__dos_psp as usize) << 4;');
@@ -37895,6 +38491,115 @@ begin
   BufLn(b, '            let s = days * 86400 + (t.cx >> 8) as i64 * 3600 + (t.cx & 255u16) as i64 * 60 + (t.dx >> 8) as i64;');
   BufLn(b, '            s as u128 * 1000000000u128 + (t.dx & 255u16) as u128 * 10000000u128');
   BufLn(b, '        }');
+  BufLn(b, '    }');
+  BufLn(b, '');
+  BufLn(b, '    // Fonctions C et Win32 qu''un programme declare lui-meme dans un bloc');
+  BufLn(b, '    // extern : RUSTC fait aller l''appel a la version Rust de ce module');
+  BufLn(b, '    // (FfiShim). Sous OS/2 et Windows (famille cfg(windows)) : un');
+  BufLn(b, '    // sous-ensemble de kernel32 et de la bibliotheque C de Microsoft.');
+  BufLn(b, '    #[allow(non_snake_case)]');
+  BufLn(b, '    pub mod shim {');
+  BufLn(b, '        unsafe fn civil(t: i64, tm: *mut i32) -> *mut i32 {');
+  BufLn(b, '            let days = t.div_euclid(86400);');
+  BufLn(b, '            let sec = t.rem_euclid(86400);');
+  BufLn(b, '            let z = days + 719468;');
+  BufLn(b, '            let era = z.div_euclid(146097);');
+  BufLn(b, '            let doe = z - era * 146097;');
+  BufLn(b, '            let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;');
+  BufLn(b, '            let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);');
+  BufLn(b, '            let mp = (5 * doy + 2) / 153;');
+  BufLn(b, '            let d = doy - (153 * mp + 2) / 5 + 1;');
+  BufLn(b, '            let m = if mp < 10 { mp + 3 } else { mp - 9 };');
+  BufLn(b, '            let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };');
+  BufLn(b, '            let jan1 = super::days_from_civil(y, 1, 1);');
+  BufLn(b, '            *tm = (sec % 60) as i32;');
+  BufLn(b, '            *tm.add(1) = ((sec / 60) % 60) as i32;');
+  BufLn(b, '            *tm.add(2) = (sec / 3600) as i32;');
+  BufLn(b, '            *tm.add(3) = d as i32;');
+  BufLn(b, '            *tm.add(4) = (m - 1) as i32;');
+  BufLn(b, '            *tm.add(5) = (y - 1900) as i32;');
+  BufLn(b, '            *tm.add(6) = (days + 4).rem_euclid(7) as i32;');
+  BufLn(b, '            *tm.add(7) = (days - jan1) as i32;');
+  BufLn(b, '            *tm.add(8) = 0;');
+  BufLn(b, '            // tm_gmtoff (isize) et tm_zone : decalage inconnu, heure de l''horloge');
+  BufLn(b, '            *((tm as usize + 40) as *mut i64) = 0;');
+  BufLn(b, '            *((tm as usize + 48) as *mut usize) = 0;');
+  BufLn(b, '            tm');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn localtime_r(t: *const i64, tm: *mut i32) -> *mut i32 { civil(*t, tm) }');
+  BufLn(b, '        pub unsafe fn gmtime_r(t: *const i64, tm: *mut i32) -> *mut i32 { civil(*t, tm) }');
+  BufLn(b, '        pub unsafe fn time(t: *mut i64) -> i64 {');
+  BufLn(b, '            let s = (super::now_ns(0) / 1000000000u128) as i64;');
+  BufLn(b, '            if t as usize != 0 { *t = s; }');
+  BufLn(b, '            s');
+  BufLn(b, '        }');
+  BufLn(b, '        pub unsafe fn isatty(fd: i32) -> i32 { super::isatty(fd) }');
+  BufLn(b, '        pub unsafe fn getpid() -> i32 { 1 }');
+  BufLn(b, '        #[cfg(windows)]');
+  BufLn(b, '        pub unsafe fn GetStdHandle(n: u32) -> *mut u8 { super::sys::std_handle(n) as *mut u8 }');
+  BufLn(b, '        #[cfg(windows)]');
+  BufLn(b, '        pub unsafe fn GetConsoleMode(h: *mut u8, m: *mut u32) -> i32 { super::sys::console_mode(h as usize, m) }');
+  BufLn(b, '        #[cfg(windows)]');
+  BufLn(b, '        pub unsafe fn SetConsoleMode(h: *mut u8, m: u32) -> i32 { super::sys::set_console_mode(h as usize, m) }');
+  BufLn(b, '        #[cfg(windows)]');
+  BufLn(b, '        pub unsafe fn SetConsoleOutputCP(cp: u32) -> i32 { 1 }');
+  BufLn(b, '        #[cfg(windows)]');
+  BufLn(b, '        pub unsafe fn SetConsoleCP(cp: u32) -> i32 { 1 }');
+  BufLn(b, '        #[cfg(windows)]');
+  BufLn(b, '        pub unsafe fn GetConsoleOutputCP() -> u32 { 850u32 }');
+  BufLn(b, '        #[cfg(windows)]');
+  BufLn(b, '        pub unsafe fn GetLocalTime(t: *mut u16) { super::sys::local_time(t) }');
+  BufLn(b, '        #[cfg(windows)]');
+  BufLn(b, '        pub unsafe fn GetSystemTime(t: *mut u16) { super::sys::local_time(t) }');
+  BufLn(b, '        #[cfg(windows)]');
+  BufLn(b, '        pub unsafe fn Beep(f: u32, ms: u32) -> i32 { super::sys::beep(f, ms) }');
+  BufLn(b, '        #[cfg(windows)]');
+  BufLn(b, '        pub unsafe fn Sleep(ms: u32) { super::sys::sleep_ms(ms) }');
+  BufLn(b, '        #[cfg(windows)]');
+  BufLn(b, '        pub unsafe fn GetTickCount() -> u32 { (super::now_ns(1) / 1000000u128) as u32 }');
+  BufLn(b, '        #[cfg(windows)]');
+  BufLn(b, '        pub unsafe fn GetDiskFreeSpaceExW(dir: *const u16, avail: *mut u64, total: *mut u64, free: *mut u64) -> i32 {');
+  BufLn(b, '            let mut d: Vec<u8> = Vec::new();');
+  BufLn(b, '            let mut i = 0usize;');
+  BufLn(b, '            if dir as usize != 0 { while *dir.add(i) != 0u16 { d.push(*dir.add(i) as u8); i += 1; } }');
+  BufLn(b, '            d.push(0u8);');
+  BufLn(b, '            disk_space(&d, avail, total, free)');
+  BufLn(b, '        }');
+  BufLn(b, '        #[cfg(windows)]');
+end;
+
+procedure PreludeChunk5(var b: TBuf);
+begin
+  BufLn(b, '        pub unsafe fn GetDiskFreeSpaceExA(dir: *const u8, avail: *mut u64, total: *mut u64, free: *mut u64) -> i32 {');
+  BufLn(b, '            let mut d: Vec<u8> = if dir as usize != 0 { super::cstr_bytes(dir) } else { Vec::new() };');
+  BufLn(b, '            d.push(0u8);');
+  BufLn(b, '            disk_space(&d, avail, total, free)');
+  BufLn(b, '        }');
+  BufLn(b, '        #[cfg(windows)]');
+  BufLn(b, '        unsafe fn disk_space(d: &Vec<u8>, avail: *mut u64, total: *mut u64, free: *mut u64) -> i32 {');
+  BufLn(b, '            let mut v = [0u64; 3];');
+  BufLn(b, '            if !super::sys::disk_space(d, &mut v) { return 0; }');
+  BufLn(b, '            if avail as usize != 0 { *avail = v[0]; }');
+  BufLn(b, '            if total as usize != 0 { *total = v[1]; }');
+  BufLn(b, '            if free as usize != 0 { *free = v[2]; }');
+  BufLn(b, '            1');
+  BufLn(b, '        }');
+  BufLn(b, '        // _kbhit, _getch, _getwch : touche du clavier sans attente de ligne');
+  BufLn(b, '        #[cfg(windows)]');
+  BufLn(b, '        static mut KEYX: i32 = -1;');
+  BufLn(b, '        #[cfg(windows)]');
+  BufLn(b, '        pub unsafe fn _kbhit() -> i32 { if KEYX >= 0 || super::sys::key_avail() { 1 } else { 0 } }');
+  BufLn(b, '        #[cfg(windows)]');
+  BufLn(b, '        pub unsafe fn _getch() -> i32 {');
+  BufLn(b, '            if KEYX >= 0 { let k = KEYX; KEYX = -1; return k; }');
+  BufLn(b, '            let (c, sc) = super::sys::key_read();');
+  BufLn(b, '            if c == 0 || c == 0xE0 { KEYX = sc; }');
+  BufLn(b, '            c');
+  BufLn(b, '        }');
+  BufLn(b, '        #[cfg(windows)]');
+  BufLn(b, '        pub unsafe fn _getche() -> i32 { _getch() }');
+  BufLn(b, '        #[cfg(windows)]');
+  BufLn(b, '        pub unsafe fn _getwch() -> u16 { _getch() as u16 }');
   BufLn(b, '    }');
   BufLn(b, '}');
   BufLn(b, '');
@@ -38107,10 +38812,6 @@ begin
   BufLn(b, '        let w = (i / 32) as usize;');
   BufLn(b, '        if w >= v.len() { 0 } else { (v[w] >> ((i % 32) as u32)) & 1u32 }');
   BufLn(b, '    }');
-end;
-
-procedure PreludeChunk4(var b: TBuf);
-begin
   BufLn(b, '    fn bcmp(a: &Vec<u32>, b: &Vec<u32>) -> i32 {');
   BufLn(b, '        let n = if a.len() > b.len() { a.len() } else { b.len() };');
   BufLn(b, '        let mut i = n;');
@@ -38169,6 +38870,10 @@ begin
   BufLn(b, '        if g == 1u32 && (st || (m & 1u64) == 1u64) {');
   BufLn(b, '            m += 1u64;');
   BufLn(b, '            if keep == 53 && m == 9007199254740992u64 { m = m >> 1; top += 1; if top > 1023 { return 1.0 / 0.0; } }');
+end;
+
+procedure PreludeChunk6(var b: TBuf);
+begin
   BufLn(b, '        }');
   BufLn(b, '        if m == 0u64 { return 0.0; }');
   BufLn(b, '        // valeur = m x 2^(lo + e2)');
@@ -38411,10 +39116,6 @@ begin
   BufLn(b, '        fn cmp(&self, other: &Ordering) -> Ordering { (*self as i32).cmp(&(*other as i32)) }');
   BufLn(b, '    }');
   BufLn(b, '    impl Ordering {');
-end;
-
-procedure PreludeChunk5(var b: TBuf);
-begin
   BufLn(b, '        pub fn reverse(self) -> Ordering {');
   BufLn(b, '            match self { Ordering::Less => Ordering::Greater, Ordering::Equal => Ordering::Equal, Ordering::Greater => Ordering::Less }');
   BufLn(b, '        }');
@@ -38473,6 +39174,10 @@ begin
   BufLn(b, '    impl PartialOrd for bool { fn partial_cmp(&self, o: &bool) -> Option<Ordering> { (*self as u8).partial_cmp(&(*o as u8)) } }');
   BufLn(b, '    impl Ord for bool { fn cmp(&self, o: &bool) -> Ordering { (*self as u8).cmp(&(*o as u8)) } }');
   BufLn(b, '    impl PartialEq for char { fn eq(&self, o: &char) -> bool { *self == *o } }');
+end;
+
+procedure PreludeChunk7(var b: TBuf);
+begin
   BufLn(b, '    impl Eq for char {}');
   BufLn(b, '    impl PartialOrd for char { fn partial_cmp(&self, o: &char) -> Option<Ordering> { (*self as u32).partial_cmp(&(*o as u32)) } }');
   BufLn(b, '    impl Ord for char { fn cmp(&self, o: &char) -> Ordering { (*self as u32).cmp(&(*o as u32)) } }');
@@ -38715,10 +39420,6 @@ begin
   BufLn(b, '    pub trait TryInto<T>: Sized { type Error; fn try_into(self) -> Result<T, Self::Error>; }');
   BufLn(b, '    pub trait AsRef<T: ?Sized> { fn as_ref(&self) -> &T; }');
   BufLn(b, '    pub trait AsMut<T: ?Sized> { fn as_mut(&mut self) -> &mut T; }');
-end;
-
-procedure PreludeChunk6(var b: TBuf);
-begin
   BufLn(b, '    impl<''a, T: ?Sized + AsRef<U>, U: ?Sized> AsRef<U> for &''a T { fn as_ref(&self) -> &U { (**self).as_ref() } }');
   BufLn(b, '    impl<''a, T: ?Sized + AsRef<U>, U: ?Sized> AsRef<U> for &''a mut T { fn as_ref(&self) -> &U { (**self).as_ref() } }');
   BufLn(b, '    impl<''a, T: ?Sized + AsMut<U>, U: ?Sized> AsMut<U> for &''a mut T { fn as_mut(&mut self) -> &mut U { (**self).as_mut() } }');
@@ -38777,6 +39478,10 @@ begin
   BufLn(b, '        pub fn into_inner(slot: ManuallyDrop<T>) -> T { slot.value }');
   BufLn(b, '        pub unsafe fn take(slot: &mut ManuallyDrop<T>) -> T { ::std::intrinsics::ptr_read(&slot.value as *const T) }');
   BufLn(b, '        pub unsafe fn drop(slot: &mut ManuallyDrop<T>) { ::std::intrinsics::drop_in_place(&mut slot.value as *mut T) }');
+end;
+
+procedure PreludeChunk8(var b: TBuf);
+begin
   BufLn(b, '    }');
   BufLn(b, '    impl<T> ::std::ops::Deref for ManuallyDrop<T> { type Target = T; fn deref(&self) -> &T { &self.value } }');
   BufLn(b, '    impl<T> ::std::ops::DerefMut for ManuallyDrop<T> { fn deref_mut(&mut self) -> &mut T { &mut self.value } }');
@@ -38974,6 +39679,123 @@ begin
   BufLn(b, '    }');
   BufLn(b, '    impl From<u8> for ExitCode { fn from(c: u8) -> ExitCode { ExitCode(c) } }');
   BufLn(b, '    impl Termination for ExitCode { fn report(self) -> ExitCode { self } }');
+  BufLn(b, '    pub fn id() -> u32 { 1u32 }');
+  BufLn(b, '');
+  BufLn(b, '    // Command : le programme est lance et attendu (DosExecPgm sous OS/2,');
+  BufLn(b, '    // CreateProcessA sous Windows, fork/execve sous Linux) ; la sortie');
+  BufLn(b, '    // capturee (output, Stdio::piped) passe par un fichier temporaire.');
+  BufLn(b, '    pub struct Stdio(u8);');
+  BufLn(b, '    impl Stdio {');
+  BufLn(b, '        pub fn inherit() -> Stdio { Stdio(0u8) }');
+  BufLn(b, '        pub fn null() -> Stdio { Stdio(1u8) }');
+  BufLn(b, '        pub fn piped() -> Stdio { Stdio(2u8) }');
+  BufLn(b, '    }');
+  BufLn(b, '    #[derive(Clone, Copy, PartialEq, Eq, Debug)]');
+  BufLn(b, '    pub struct ExitStatus(i32);');
+  BufLn(b, '    impl ExitStatus {');
+  BufLn(b, '        pub fn success(&self) -> bool { self.0 == 0 }');
+  BufLn(b, '        pub fn code(&self) -> Option<i32> { Some(self.0) }');
+  BufLn(b, '    }');
+  BufLn(b, '    impl ::std::fmt::Display for ExitStatus {');
+  BufLn(b, '        fn fmt(&self, f: &mut ::std::fmt::Formatter) -> ::std::fmt::Result {');
+  BufLn(b, '            if cfg!(unix) { write!(f, "exit status: {}", self.0) } else { write!(f, "exit code: {}", self.0) }');
+  BufLn(b, '        }');
+  BufLn(b, '    }');
+  BufLn(b, '    #[derive(Clone, PartialEq, Eq, Debug)]');
+  BufLn(b, '    pub struct Output { pub status: ExitStatus, pub stdout: Vec<u8>, pub stderr: Vec<u8> }');
+  BufLn(b, '    pub struct Command { prog: String, args: Vec<String>, io: [u8; 3], dir: Option<String> }');
+  BufLn(b, '    pub struct Child { st: ExitStatus, out: Vec<u8>, err: Vec<u8>, pub stdin: Option<ChildStdin>, pub stdout: Option<ChildStdout>, pub stderr: Option<ChildStderr> }');
+  BufLn(b, '    pub struct ChildStdin;');
+  BufLn(b, '    pub struct ChildStdout { data: Vec<u8>, pos: usize }');
+  BufLn(b, '    pub struct ChildStderr { data: Vec<u8>, pos: usize }');
+  BufLn(b, '    impl ::std::io::Write for ChildStdin {');
+  BufLn(b, '        fn write(&mut self, buf: &[u8]) -> ::std::io::Result<usize> { Ok(buf.len()) }');
+  BufLn(b, '        fn flush(&mut self) -> ::std::io::Result<()> { Ok(()) }');
+  BufLn(b, '    }');
+  BufLn(b, '    impl ::std::io::Read for ChildStdout {');
+  BufLn(b, '        fn read(&mut self, buf: &mut [u8]) -> ::std::io::Result<usize> {');
+  BufLn(b, '            let mut n = 0usize;');
+  BufLn(b, '            while n < buf.len() && self.pos < self.data.len() { buf[n] = self.data[self.pos]; n += 1; self.pos += 1; }');
+  BufLn(b, '            Ok(n)');
+  BufLn(b, '        }');
+  BufLn(b, '    }');
+  BufLn(b, '    impl ::std::io::Read for ChildStderr {');
+  BufLn(b, '        fn read(&mut self, buf: &mut [u8]) -> ::std::io::Result<usize> {');
+  BufLn(b, '            let mut n = 0usize;');
+  BufLn(b, '            while n < buf.len() && self.pos < self.data.len() { buf[n] = self.data[self.pos]; n += 1; self.pos += 1; }');
+  BufLn(b, '            Ok(n)');
+  BufLn(b, '        }');
+  BufLn(b, '    }');
+  BufLn(b, '    impl Child {');
+  BufLn(b, '        pub fn id(&self) -> u32 { 1u32 }');
+  BufLn(b, '        pub fn wait(&mut self) -> ::std::io::Result<ExitStatus> { Ok(self.st) }');
+  BufLn(b, '        pub fn try_wait(&mut self) -> ::std::io::Result<Option<ExitStatus>> { Ok(Some(self.st)) }');
+  BufLn(b, '        pub fn kill(&mut self) -> ::std::io::Result<()> { Ok(()) }');
+  BufLn(b, '        pub fn wait_with_output(self) -> ::std::io::Result<Output> {');
+  BufLn(b, '            let o = match self.stdout { Some(c) => c.data, None => Vec::new() };');
+  BufLn(b, '            let e = match self.stderr { Some(c) => c.data, None => Vec::new() };');
+  BufLn(b, '            Ok(Output { status: self.st, stdout: o, stderr: e })');
+  BufLn(b, '        }');
+  BufLn(b, '    }');
+  BufLn(b, '    impl Command {');
+  BufLn(b, '        pub fn new<S: AsRef<::std::ffi::OsStr>>(program: S) -> Command {');
+  BufLn(b, '            Command { prog: program.as_ref().to_string_lossy().to_string(), args: Vec::new(), io: [0u8; 3], dir: None }');
+  BufLn(b, '        }');
+  BufLn(b, '        pub fn arg<S: AsRef<::std::ffi::OsStr>>(&mut self, a: S) -> &mut Command {');
+  BufLn(b, '            self.args.push(a.as_ref().to_string_lossy().to_string());');
+  BufLn(b, '            self');
+  BufLn(b, '        }');
+  BufLn(b, '        pub fn args<I, S>(&mut self, args: I) -> &mut Command where I: IntoIterator<Item = S>, S: AsRef<::std::ffi::OsStr> {');
+  BufLn(b, '            for a in args { let o: &::std::ffi::OsStr = a.as_ref(); self.args.push(o.to_string_lossy().to_string()); }');
+  BufLn(b, '            self');
+  BufLn(b, '        }');
+  BufLn(b, '        pub fn stdin<T: Into<Stdio>>(&mut self, s: T) -> &mut Command { self.io[0] = s.into().0; self }');
+  BufLn(b, '        pub fn stdout<T: Into<Stdio>>(&mut self, s: T) -> &mut Command { self.io[1] = s.into().0; self }');
+  BufLn(b, '        pub fn stderr<T: Into<Stdio>>(&mut self, s: T) -> &mut Command { self.io[2] = s.into().0; self }');
+  BufLn(b, '        pub fn current_dir<P: AsRef<::std::path::Path>>(&mut self, d: P) -> &mut Command {');
+  BufLn(b, '            self.dir = Some(d.as_ref().to_string_lossy().to_string());');
+  BufLn(b, '            self');
+  BufLn(b, '        }');
+  BufLn(b, '        pub fn env<K: AsRef<::std::ffi::OsStr>, V: AsRef<::std::ffi::OsStr>>(&mut self, k: K, v: V) -> &mut Command { self }');
+  BufLn(b, '        pub fn get_program(&self) -> &::std::ffi::OsStr { ::std::ffi::OsStr::from_str(self.prog.as_str()) }');
+  BufLn(b, '        fn run(&mut self, io: [u8; 3]) -> ::std::io::Result<(ExitStatus, Vec<u8>, Vec<u8>)> {');
+  BufLn(b, '            let mut out: Vec<u8> = Vec::new();');
+  BufLn(b, '            let mut err: Vec<u8> = Vec::new();');
+  BufLn(b, '            let mut fl = 0u32;');
+  BufLn(b, '            if io[0] == 1u8 { fl |= 1u32; }');
+  BufLn(b, '            if io[1] == 2u8 { fl |= 2u32; } else if io[1] == 1u8 { fl |= 8u32; }');
+  BufLn(b, '            if io[2] == 2u8 { fl |= 4u32; } else if io[2] == 1u8 { fl |= 16u32; }');
+  BufLn(b, '            let old = match &self.dir { Some(d) => { let c = ::std::env::current_dir().ok(); ::std::env::set_current_dir(d.as_str())?; c } None => None };');
+  BufLn(b, '            let r = ::std::libc::spawn(self.prog.as_str(), &self.args, fl, &mut out, &mut err);');
+  BufLn(b, '            match old { Some(c) => { let _ = ::std::env::set_current_dir(&c); } None => {} }');
+  BufLn(b, '            if r < 0 { return Err(::std::io::Error::last_os_error()); }');
+  BufLn(b, '            Ok((ExitStatus(r), out, err))');
+  BufLn(b, '        }');
+  BufLn(b, '        pub fn status(&mut self) -> ::std::io::Result<ExitStatus> {');
+  BufLn(b, '            let io = self.io;');
+  BufLn(b, '            let (st, _, _) = self.run(io)?;');
+  BufLn(b, '            Ok(st)');
+  BufLn(b, '        }');
+  BufLn(b, '        pub fn output(&mut self) -> ::std::io::Result<Output> {');
+  BufLn(b, '            let mut io = self.io;');
+  BufLn(b, '            if io[1] == 0u8 { io[1] = 2u8; }');
+  BufLn(b, '            if io[2] == 0u8 { io[2] = 2u8; }');
+  BufLn(b, '            let (st, o, e) = self.run(io)?;');
+  BufLn(b, '            Ok(Output { status: st, stdout: o, stderr: e })');
+end;
+
+procedure PreludeChunk9(var b: TBuf);
+begin
+  BufLn(b, '        }');
+  BufLn(b, '        pub fn spawn(&mut self) -> ::std::io::Result<Child> {');
+  BufLn(b, '            let io = self.io;');
+  BufLn(b, '            let (st, o, e) = self.run(io)?;');
+  BufLn(b, '            let so = if io[1] == 2u8 { Some(ChildStdout { data: o, pos: 0usize }) } else { None };');
+  BufLn(b, '            let se = if io[2] == 2u8 { Some(ChildStderr { data: e, pos: 0usize }) } else { None };');
+  BufLn(b, '            let si = if io[0] == 2u8 { Some(ChildStdin) } else { None };');
+  BufLn(b, '            Ok(Child { st: st, out: Vec::new(), err: Vec::new(), stdin: si, stdout: so, stderr: se })');
+  BufLn(b, '        }');
+  BufLn(b, '    }');
   BufLn(b, '}');
   BufLn(b, '');
   BufLn(b, 'pub mod prelude {');
@@ -39019,10 +39841,6 @@ begin
   BufLn(b, '            while i < n {');
   BufLn(b, '                if self.next().is_none() { return None; }');
   BufLn(b, '                i += 1;');
-end;
-
-procedure PreludeChunk7(var b: TBuf);
-begin
   BufLn(b, '            }');
   BufLn(b, '            self.next()');
   BufLn(b, '        }');
@@ -39268,6 +40086,10 @@ begin
   BufLn(b, '        fn is_sorted(self) -> bool where Self: Sized, Self::Item: PartialOrd {');
   BufLn(b, '            let mut it = self;');
   BufLn(b, '            let mut last = match it.next() { Some(x) => x, None => return true };');
+end;
+
+procedure PreludeChunk10(var b: TBuf);
+begin
   BufLn(b, '            while let Some(x) = it.next() {');
   BufLn(b, '                if x < last { return false; }');
   BufLn(b, '                last = x;');
@@ -39323,10 +40145,6 @@ begin
   BufLn(b, '    pub trait Try: Sized {');
   BufLn(b, '        type Output;');
   BufLn(b, '        fn from_output(o: Self::Output) -> Self;');
-end;
-
-procedure PreludeChunk8(var b: TBuf);
-begin
   BufLn(b, '        fn into_output(self) -> Result<Self::Output, Self>;');
   BufLn(b, '    }');
   BufLn(b, '    impl<T> Try for Option<T> {');
@@ -39572,6 +40390,10 @@ begin
   BufLn(b, '        type Item = I::Item;');
   BufLn(b, '        fn size_hint(&self) -> (usize, Option<usize>) {');
   BufLn(b, '            let (l, h) = self.iter.size_hint();');
+end;
+
+procedure PreludeChunk11(var b: TBuf);
+begin
   BufLn(b, '            let lo = if l > self.n { l - self.n } else { 0usize };');
   BufLn(b, '            let hi = match h { Some(x) => Some(if x > self.n { x - self.n } else { 0usize }), None => None };');
   BufLn(b, '            (lo, hi)');
@@ -39627,10 +40449,6 @@ begin
   BufLn(b, '            let (l, h) = self.iter.size_hint();');
   BufLn(b, '            let st = self.step + 1;');
   BufLn(b, '            if self.first {');
-end;
-
-procedure PreludeChunk9(var b: TBuf);
-begin
   BufLn(b, '                (if l == 0 { 0usize } else { 1 + (l - 1) / st }, match h { Some(x) => Some(if x == 0 { 0usize } else { 1 + (x - 1) / st }), None => None })');
   BufLn(b, '            } else {');
   BufLn(b, '                (l / st, match h { Some(x) => Some(x / st), None => None })');
@@ -39876,6 +40694,10 @@ begin
   BufLn(b, '    }');
   BufLn(b, '    impl Write for Formatter {');
   BufLn(b, '        fn write_str(&mut self, s: &str) -> Result { self.buf.push_str(s); Ok(()) }');
+end;
+
+procedure PreludeChunk12(var b: TBuf);
+begin
   BufLn(b, '    }');
   BufLn(b, '');
   BufLn(b, '    pub struct Formatter {');
@@ -39931,10 +40753,6 @@ begin
   BufLn(b, '            let mut i = 0usize;');
   BufLn(b, '            while i < n { self.buf.push(self.fill); i += 1; }');
   BufLn(b, '        }');
-end;
-
-procedure PreludeChunk10(var b: TBuf);
-begin
   BufLn(b, '');
   BufLn(b, '        pub fn pad(&mut self, s: &str) -> Result {');
   BufLn(b, '            let mut st = s;');
@@ -40180,6 +40998,10 @@ begin
   BufLn(b, '    impl<T: Binary + ?Sized> Binary for &T { fn fmt(&self, f: &mut Formatter) -> Result { Binary::fmt(&**self, f) } }');
   BufLn(b, '    impl<T: Octal + ?Sized> Octal for &T { fn fmt(&self, f: &mut Formatter) -> Result { Octal::fmt(&**self, f) } }');
   BufLn(b, '    impl<T: LowerExp + ?Sized> LowerExp for &T { fn fmt(&self, f: &mut Formatter) -> Result { LowerExp::fmt(&**self, f) } }');
+end;
+
+procedure PreludeChunk13(var b: TBuf);
+begin
   BufLn(b, '    impl<T: UpperExp + ?Sized> UpperExp for &T { fn fmt(&self, f: &mut Formatter) -> Result { UpperExp::fmt(&**self, f) } }');
   BufLn(b, '    impl<T: LowerHex + ?Sized> LowerHex for &mut T { fn fmt(&self, f: &mut Formatter) -> Result { LowerHex::fmt(&**self, f) } }');
   BufLn(b, '    impl<T: UpperHex + ?Sized> UpperHex for &mut T { fn fmt(&self, f: &mut Formatter) -> Result { UpperHex::fmt(&**self, f) } }');
@@ -40235,10 +41057,6 @@ begin
   BufLn(b, '            ''\\'' => out.push_str("\\\\"),');
   BufLn(b, '            ''\0'' => out.push_str("\\0"),');
   BufLn(b, '            ''"'' => { if in_str { out.push_str("\\\""); } else { out.push(''"''); } }');
-end;
-
-procedure PreludeChunk11(var b: TBuf);
-begin
   BufLn(b, '            ''\'''' => { if in_str { out.push(''\''''); } else { out.push_str("\\''"); } }');
   BufLn(b, '            _ => {');
   BufLn(b, '                let u = c as u32;');
@@ -40484,6 +41302,10 @@ begin
   BufLn(b, '        exp_from_digits(f, neg, s.as_str(), e, upper)');
   BufLn(b, '    }');
   BufLn(b, '');
+end;
+
+procedure PreludeChunk14(var b: TBuf);
+begin
   BufLn(b, '    impl Display for f64 { fn fmt(&self, f: &mut Formatter) -> Result { fmt_float(f, *self, false, false) } }');
   BufLn(b, '    impl Debug for f64 { fn fmt(&self, f: &mut Formatter) -> Result { fmt_float(f, *self, false, true) } }');
   BufLn(b, '    impl Display for f32 { fn fmt(&self, f: &mut Formatter) -> Result { fmt_float(f, *self as f64, true, false) } }');
@@ -40539,10 +41361,6 @@ begin
   BufLn(b, '            n = n / (radix as u128);');
   BufLn(b, '            i -= 1;');
   BufLn(b, '            buf[i] = if d < 10 { 48u8 + d } else if upper { 55u8 + d } else { 87u8 + d };');
-end;
-
-procedure PreludeChunk12(var b: TBuf);
-begin
   BufLn(b, '        }');
   BufLn(b, '        let s = unsafe { ::std::str::from_utf8_unchecked(&buf[i..130]) };');
   BufLn(b, '        f.pad_integral(nonneg, prefix, s)');
@@ -40788,6 +41606,10 @@ begin
   BufLn(b, '        pub fn is_sorted_by_key<K: PartialOrd, F: FnMut(&T) -> K>(&self, mut f: F) -> bool {');
   BufLn(b, '            let n = self.len();');
   BufLn(b, '            let mut i = 1usize;');
+end;
+
+procedure PreludeChunk15(var b: TBuf);
+begin
   BufLn(b, '            while i < n { if f(&self[i - 1]) > f(&self[i]) { return false; } i += 1; }');
   BufLn(b, '            true');
   BufLn(b, '        }');
@@ -40843,10 +41665,6 @@ begin
   BufLn(b, '        }');
   BufLn(b, '        pub fn rchunks(&self, size: usize) -> ::std::vec::IntoIter<&[T]> {');
   BufLn(b, '            let mut out: Vec<&[T]> = Vec::new();');
-end;
-
-procedure PreludeChunk13(var b: TBuf);
-begin
   BufLn(b, '            let mut end = self.len();');
   BufLn(b, '            while end > 0 {');
   BufLn(b, '                let start = if end > size { end - size } else { 0usize };');
@@ -41092,6 +41910,10 @@ begin
   BufLn(b, '                unsafe { Some(&mut *p) }');
   BufLn(b, '            }');
   BufLn(b, '        }');
+end;
+
+procedure PreludeChunk16(var b: TBuf);
+begin
   BufLn(b, '        fn size_hint(&self) -> (usize, Option<usize>) {');
   BufLn(b, '            let n = unsafe { (self.end as usize - self.ptr as usize) / ::std::intrinsics::size_of::<T>().max(1usize) };');
   BufLn(b, '            (n, Some(n))');
@@ -41147,10 +41969,6 @@ begin
   BufLn(b, '    impl<''a, T> ExactSizeIterator for Chunks<''a, T> {}');
   BufLn(b, '    impl<''a, T> DoubleEndedIterator for ChunksExact<''a, T> {');
   BufLn(b, '        fn next_back(&mut self) -> Option<&''a [T]> {');
-end;
-
-procedure PreludeChunk14(var b: TBuf);
-begin
   BufLn(b, '            if self.v.len() == 0 { None } else {');
   BufLn(b, '                let k = self.v.len() - self.size;');
   BufLn(b, '                let c = &self.v[k..];');
@@ -41396,6 +42214,10 @@ begin
   BufLn(b, '    impl<T> ::std::ops::IndexMut<::std::ops::RangeFull> for [T] {');
   BufLn(b, '        fn index_mut(&mut self, r: ::std::ops::RangeFull) -> &mut [T] { self }');
   BufLn(b, '    }');
+end;
+
+procedure PreludeChunk17(var b: TBuf);
+begin
   BufLn(b, '    impl<T> ::std::ops::Index<::std::ops::RangeInclusive<usize>> for [T] {');
   BufLn(b, '        type Output = [T];');
   BufLn(b, '        fn index(&self, r: ::std::ops::RangeInclusive<usize>) -> &[T] { &self[r.start..r.end + 1] }');
@@ -41451,10 +42273,6 @@ begin
   BufLn(b, '    }');
   BufLn(b, '}');
   BufLn(b, '');
-end;
-
-procedure PreludeChunk15(var b: TBuf);
-begin
   BufLn(b, 'pub mod vec {');
   BufLn(b, '    pub struct Vec<T> { pub ptr: *mut T, pub cap: usize, pub len: usize }');
   BufLn(b, '');
@@ -41700,6 +42518,10 @@ begin
   BufLn(b, '        }');
   BufLn(b, '        pub fn splice<R: RangeArg, I: IntoIterator<Item = T>>(&mut self, range: R, replace_with: I) -> IntoIter<T> {');
   BufLn(b, '            let (start, end) = range.bounds(self.len);');
+end;
+
+procedure PreludeChunk18(var b: TBuf);
+begin
   BufLn(b, '            let tail = self.split_off(end);');
   BufLn(b, '            let removed = self.split_off(start);');
   BufLn(b, '            for x in replace_with { self.push(x); }');
@@ -41755,10 +42577,6 @@ begin
   BufLn(b, '    impl<T: PartialOrd> PartialOrd for Vec<T> {');
   BufLn(b, '        fn partial_cmp(&self, other: &Vec<T>) -> Option<::std::cmp::Ordering> { self.as_slice().partial_cmp(other.as_slice()) }');
   BufLn(b, '    }');
-end;
-
-procedure PreludeChunk16(var b: TBuf);
-begin
   BufLn(b, '    impl<T: Ord> Ord for Vec<T> {');
   BufLn(b, '        fn cmp(&self, other: &Vec<T>) -> ::std::cmp::Ordering { self.as_slice().cmp(other.as_slice()) }');
   BufLn(b, '    }');
@@ -41911,6 +42729,13 @@ begin
   BufLn(b, '        }');
   BufLn(b, '    }');
   BufLn(b, '');
+  BufLn(b, '    pub fn __bytes_eq(a: &[u8], b: *const u8, n: usize) -> bool {');
+  BufLn(b, '        if a.len() != n { return false; }');
+  BufLn(b, '        unsafe { ::std::libc::memcmp(a.as_ptr(), b, n) == 0 }');
+  BufLn(b, '    }');
+  BufLn(b, '    pub fn __bytes_eq_ptr(a: *const u8, b: *const u8, n: usize) -> bool {');
+  BufLn(b, '        unsafe { ::std::libc::memcmp(a, b, n) == 0 }');
+  BufLn(b, '    }');
   BufLn(b, '    pub fn __str_eq(a: &str, b: &str) -> bool {');
   BufLn(b, '        let n = a.len();');
   BufLn(b, '        if n != b.len() { return false; }');
@@ -41997,6 +42822,10 @@ begin
   BufLn(b, '        }');
   BufLn(b, '    }');
   BufLn(b, '    impl<''a> Pattern for &''a [char] {');
+end;
+
+procedure PreludeChunk19(var b: TBuf);
+begin
   BufLn(b, '        fn find_in(&mut self, hay: &str, from: usize) -> Option<(usize, usize)> {');
   BufLn(b, '            let mut it = hay[from..].char_indices();');
   BufLn(b, '            while let Some((i, c)) = it.next() {');
@@ -42059,10 +42888,6 @@ begin
   BufLn(b, '        }');
   BufLn(b, '        pub fn eq_ignore_ascii_case(&self, o: &str) -> bool { self.to_ascii_lowercase() == o.to_ascii_lowercase() }');
   BufLn(b, '        pub fn escape_debug(&self) -> ::std::EscapeIter { ::std::str_escape(self, false) }');
-end;
-
-procedure PreludeChunk17(var b: TBuf);
-begin
   BufLn(b, '        pub fn escape_default(&self) -> ::std::EscapeIter { ::std::str_escape(self, true) }');
   BufLn(b, '        pub fn encode_utf16(&self) -> ::std::vec::IntoIter<u16> {');
   BufLn(b, '            let mut out: Vec<u16> = Vec::new();');
@@ -42301,6 +43126,10 @@ begin
   BufLn(b, '                while (*p & 0xC0u8) == 0x80u8 { p = p.sub(1usize); }');
   BufLn(b, '                let mut tmp = Chars { ptr: p, end: self.end };');
   BufLn(b, '                self.end = p;');
+end;
+
+procedure PreludeChunk20(var b: TBuf);
+begin
   BufLn(b, '                tmp.next()');
   BufLn(b, '            }');
   BufLn(b, '        }');
@@ -42363,10 +43192,6 @@ begin
   BufLn(b, '            };');
   BufLn(b, '            match found {');
   BufLn(b, '                Some((a, b)) => {');
-end;
-
-procedure PreludeChunk18(var b: TBuf);
-begin
   BufLn(b, '                    if b == a {');
   BufLn(b, '                        // motif vide : decoupe caractere par caractere');
   BufLn(b, '                        if a >= self.end { self.done = true; return Some(&self.hay[self.pos..self.end]); }');
@@ -42605,6 +43430,10 @@ begin
   BufLn(b, '                    if c < lo || c > hi { break; }');
   BufLn(b, '                    lo = 0x80u8; hi = 0xBFu8;');
   BufLn(b, '                    cp = (cp << 6) | ((c & 0x3Fu8) as u32);');
+end;
+
+procedure PreludeChunk21(var b: TBuf);
+begin
   BufLn(b, '                    got += 1;');
   BufLn(b, '                }');
   BufLn(b, '                if got == need { s.push(unsafe { ::std::intrinsics::transmute::<u32, char>(cp) }); } else { s.push(''\u{FFFD}''); }');
@@ -42667,10 +43496,6 @@ begin
   BufLn(b, '            let n = c.len_utf8();');
   BufLn(b, '            let mut i = 0usize;');
   BufLn(b, '            while i < n { self.vec.remove(idx); i += 1; }');
-end;
-
-procedure PreludeChunk19(var b: TBuf);
-begin
   BufLn(b, '            c');
   BufLn(b, '        }');
   BufLn(b, '        pub fn into_bytes(self) -> Vec<u8> { self.vec }');
@@ -42909,6 +43734,10 @@ begin
   BufLn(b, '        fn as_ref(&self) -> &B { match self { Cow::Borrowed(b) => *b, Cow::Owned(o) => o.borrow() } }');
   BufLn(b, '    }');
   BufLn(b, '    impl<''a, B: ?Sized + ToOwned + ::std::fmt::Display> ::std::fmt::Display for Cow<''a, B> where B::Owned: Borrow<B> {');
+end;
+
+procedure PreludeChunk22(var b: TBuf);
+begin
   BufLn(b, '        fn fmt(&self, f: &mut ::std::fmt::Formatter) -> ::std::fmt::Result { ::std::fmt::Display::fmt(&**self, f) }');
   BufLn(b, '    }');
   BufLn(b, '    impl<''a, B: ?Sized + ToOwned + ::std::fmt::Debug> ::std::fmt::Debug for Cow<''a, B> where B::Owned: Borrow<B> {');
@@ -42971,10 +43800,6 @@ begin
   BufLn(b, '        if c == 0x3ACu32 { return 0x386u32; }');
   BufLn(b, '        if c >= 0x3ADu32 && c <= 0x3AFu32 { return c - 37u32; }');
   BufLn(b, '        if c == 0x3CCu32 { return 0x38Cu32; }');
-end;
-
-procedure PreludeChunk20(var b: TBuf);
-begin
   BufLn(b, '        if c == 0x3CDu32 || c == 0x3CEu32 { return c - 63u32; }');
   BufLn(b, '        if c == 0x3C2u32 { return 0x3A3u32; }');
   BufLn(b, '        if c >= 0x3B1u32 && c <= 0x3CBu32 { return c - 32u32; }');
@@ -43213,6 +44038,10 @@ begin
   BufLn(b, '            let mut it = s.chars();');
   BufLn(b, '            match it.next() {');
   BufLn(b, '                None => Err(ParseCharError(0)),');
+end;
+
+procedure PreludeChunk23(var b: TBuf);
+begin
   BufLn(b, '                Some(c) => if it.next().is_none() { Ok(c) } else { Err(ParseCharError(1)) },');
   BufLn(b, '            }');
   BufLn(b, '        }');
@@ -43275,10 +44104,6 @@ begin
   BufLn(b, '    impl Clone for Box<str> { fn clone(&self) -> Box<str> { String::from(&**self).into_boxed_str() } }');
   BufLn(b, '    impl<T: Clone> Clone for Box<[T]> { fn clone(&self) -> Box<[T]> { self.to_vec().into_boxed_slice() } }');
   BufLn(b, '    impl Box<str> {');
-end;
-
-procedure PreludeChunk21(var b: TBuf);
-begin
   BufLn(b, '        pub fn into_string(self) -> String { String::from(&*self) }');
   BufLn(b, '    }');
   BufLn(b, '    impl<T> ::std::ops::Deref for Box<T> {');
@@ -43517,6 +44342,10 @@ begin
   BufLn(b, '        fn write_i64(&mut self, i: i64) { self.write_u64(i as u64); }');
   BufLn(b, '        fn write_i128(&mut self, i: i128) { self.write_u128(i as u128); }');
   BufLn(b, '        fn write_isize(&mut self, i: isize) { self.write_usize(i as usize); }');
+end;
+
+procedure PreludeChunk24(var b: TBuf);
+begin
   BufLn(b, '    }');
   BufLn(b, '');
   BufLn(b, '    pub trait Hash {');
@@ -43579,10 +44408,6 @@ begin
   BufLn(b, '        fn hash<H: Hasher>(&self, state: &mut H) { state.write(self.as_bytes()); state.write_u8(255u8); }');
   BufLn(b, '    }');
   BufLn(b, '    impl Hash for String {');
-end;
-
-procedure PreludeChunk22(var b: TBuf);
-begin
   BufLn(b, '        fn hash<H: Hasher>(&self, state: &mut H) { state.write(self.as_bytes()); state.write_u8(255u8); }');
   BufLn(b, '    }');
   BufLn(b, '    impl<T: ?Sized + Hash> Hash for &T { fn hash<H: Hasher>(&self, state: &mut H) { (**self).hash(state); } }');
@@ -43821,6 +44646,10 @@ begin
   BufLn(b, '');
   BufLn(b, '        impl<''a, K: Hash + Eq, V, S: BuildHasher> Entry<''a, K, V, S> {');
   BufLn(b, '            pub fn or_insert(self, default: V) -> &''a mut V {');
+end;
+
+procedure PreludeChunk25(var b: TBuf);
+begin
   BufLn(b, '                match self {');
   BufLn(b, '                    Entry::Occupied(e) => e.into_mut(),');
   BufLn(b, '                    Entry::Vacant(e) => e.insert(default),');
@@ -43883,10 +44712,6 @@ begin
   BufLn(b, '            }');
   BufLn(b, '            fn size_hint(&self) -> (usize, Option<usize>) { self.it.size_hint() }');
   BufLn(b, '        }');
-end;
-
-procedure PreludeChunk23(var b: TBuf);
-begin
   BufLn(b, '        impl<''a, K, V> ExactSizeIterator for Iter<''a, K, V> {}');
   BufLn(b, '        impl<''a, K, V> Clone for Iter<''a, K, V> { fn clone(&self) -> Iter<''a, K, V> { Iter { it: self.it.clone() } } }');
   BufLn(b, '        pub struct IterMut<''a, K, V> { it: ::std::slice::IterMut<''a, Bucket<K, V>> }');
@@ -44125,6 +44950,10 @@ begin
   BufLn(b, '            fn default() -> HashSet<T, S> { HashSet { map: HashMap::default() } }');
   BufLn(b, '        }');
   BufLn(b, '        impl<T: Clone, S: Clone> Clone for HashSet<T, S> {');
+end;
+
+procedure PreludeChunk26(var b: TBuf);
+begin
   BufLn(b, '            fn clone(&self) -> HashSet<T, S> { HashSet { map: self.map.clone() } }');
   BufLn(b, '        }');
   BufLn(b, '        impl<T: Hash + Eq, S: BuildHasher> PartialEq for HashSet<T, S> {');
@@ -44187,10 +45016,6 @@ begin
   BufLn(b, '    }');
   BufLn(b, '');
   BufLn(b, '    pub mod btree_map {');
-end;
-
-procedure PreludeChunk24(var b: TBuf);
-begin
   BufLn(b, '        use ::std::borrow::Borrow;');
   BufLn(b, '        use super::KeyRange;');
   BufLn(b, '');
@@ -44429,6 +45254,10 @@ begin
   BufLn(b, '        }');
   BufLn(b, '        impl<K: Ord, V, const N: usize> From<[(K, V); N]> for BTreeMap<K, V> {');
   BufLn(b, '            fn from(arr: [(K, V); N]) -> BTreeMap<K, V> {');
+end;
+
+procedure PreludeChunk27(var b: TBuf);
+begin
   BufLn(b, '                let mut m = BTreeMap::new();');
   BufLn(b, '                for (k, v) in arr { m.insert(k, v); }');
   BufLn(b, '                m');
@@ -44491,10 +45320,6 @@ begin
   BufLn(b, '            type Output = BTreeSet<T>;');
   BufLn(b, '            fn bitxor(self, rhs: &BTreeSet<T>) -> BTreeSet<T> { self.symmetric_difference(rhs).cloned().collect() }');
   BufLn(b, '        }');
-end;
-
-procedure PreludeChunk25(var b: TBuf);
-begin
   BufLn(b, '        impl<T: Ord> BTreeSet<T> {');
   BufLn(b, '            fn search<Q: ?Sized + Ord>(&self, k: &Q) -> Result<usize, usize> where T: Borrow<Q> {');
   BufLn(b, '                let mut lo = 0usize;');
@@ -44733,6 +45558,10 @@ begin
   BufLn(b, '            pub fn clear(&mut self) { while self.len > 0 { self.pop_front(); } self.head = 0; }');
   BufLn(b, '            pub fn iter(&self) -> Iter<T> { Iter { dq: self, front: 0, back: self.len } }');
   BufLn(b, '            pub fn iter_mut(&mut self) -> IterMut<T> { let n = self.len; IterMut { dq: self, front: 0, back: n } }');
+end;
+
+procedure PreludeChunk28(var b: TBuf);
+begin
   BufLn(b, '            pub fn contains(&self, x: &T) -> bool where T: PartialEq {');
   BufLn(b, '                let mut i = 0usize;');
   BufLn(b, '                while i < self.len { if *self.get(i).unwrap() == *x { return true; } i += 1; }');
@@ -44795,10 +45624,6 @@ begin
   BufLn(b, '                if index >= self.len { return None; }');
   BufLn(b, '                let last = self.len - 1;');
   BufLn(b, '                self.swap(index, last);');
-end;
-
-procedure PreludeChunk26(var b: TBuf);
-begin
   BufLn(b, '                self.pop_back()');
   BufLn(b, '            }');
   BufLn(b, '            pub fn swap_remove_front(&mut self, index: usize) -> Option<T> {');
@@ -45037,6 +45862,10 @@ begin
   BufLn(b, '            }');
   BufLn(b, '        }');
   BufLn(b, '        impl<T: Ord> From<Vec<T>> for BinaryHeap<T> {');
+end;
+
+procedure PreludeChunk29(var b: TBuf);
+begin
   BufLn(b, '            fn from(v: Vec<T>) -> BinaryHeap<T> { let mut h = BinaryHeap::new(); for x in v { h.push(x); } h }');
   BufLn(b, '        }');
   BufLn(b, '        impl<T: Ord, const N: usize> From<[T; N]> for BinaryHeap<T> {');
@@ -45099,10 +45928,6 @@ begin
   BufLn(b, '        pub fn into_inner(self) -> T { self.value.into_inner() }');
   BufLn(b, '        pub fn get_mut(&mut self) -> &mut T { self.value.get_mut() }');
   BufLn(b, '        pub fn as_ptr(&self) -> *mut T { self.value.get() }');
-end;
-
-procedure PreludeChunk27(var b: TBuf);
-begin
   BufLn(b, '        pub fn take(&self) -> T where T: Default { self.replace(T::default()) }');
   BufLn(b, '    }');
   BufLn(b, '    impl<T: Copy> Cell<T> {');
@@ -45341,6 +46166,10 @@ begin
   BufLn(b, '        fn clone(&self) -> Rc<T> {');
   BufLn(b, '            unsafe { (*self.ptr).strong.set((*self.ptr).strong.get() + 1usize); }');
   BufLn(b, '            Rc { ptr: self.ptr }');
+end;
+
+procedure PreludeChunk30(var b: TBuf);
+begin
   BufLn(b, '        }');
   BufLn(b, '    }');
   BufLn(b, '    impl<T: ?Sized> Drop for Rc<T> {');
@@ -45403,10 +46232,6 @@ begin
   BufLn(b, '                ::std::intrinsics::ptr_write(p as *mut usize, 1usize);');
   BufLn(b, '                ::std::intrinsics::ptr_write(p.add(8usize) as *mut usize, 1usize);');
   BufLn(b, '                ::std::libc::memcpy(p.add(16usize), v.as_ptr() as *const u8, n * sz);');
-end;
-
-procedure PreludeChunk28(var b: TBuf);
-begin
   BufLn(b, '                let mut v2 = v;');
   BufLn(b, '                v2.set_len_unchecked(0usize);');
   BufLn(b, '                Rc { ptr: ::std::intrinsics::transmute::<(*mut u8, usize), *mut RcBox<[T]>>((p, n)) }');
@@ -45645,6 +46470,10 @@ begin
   BufLn(b, '        impl Default for AtomicUsize { fn default() -> AtomicUsize { AtomicUsize::new(0) } }');
   BufLn(b, '        impl From<usize> for AtomicUsize { fn from(x: usize) -> AtomicUsize { AtomicUsize::new(x) } }');
   BufLn(b, '        impl ::std::fmt::Debug for AtomicUsize {');
+end;
+
+procedure PreludeChunk31(var b: TBuf);
+begin
   BufLn(b, '            fn fmt(&self, f: &mut ::std::fmt::Formatter) -> ::std::fmt::Result { ::std::fmt::Debug::fmt(&self.v.get(), f) }');
   BufLn(b, '        }');
   BufLn(b, '        pub struct AtomicIsize { v: ::std::cell::Cell<isize> }');
@@ -45707,10 +46536,6 @@ begin
   BufLn(b, '        impl ::std::fmt::Debug for AtomicI8 {');
   BufLn(b, '            fn fmt(&self, f: &mut ::std::fmt::Formatter) -> ::std::fmt::Result { ::std::fmt::Debug::fmt(&self.v.get(), f) }');
   BufLn(b, '        }');
-end;
-
-procedure PreludeChunk29(var b: TBuf);
-begin
   BufLn(b, '        pub struct AtomicI16 { v: ::std::cell::Cell<i16> }');
   BufLn(b, '        impl AtomicI16 {');
   BufLn(b, '            pub const fn new(v: i16) -> AtomicI16 { AtomicI16 { v: ::std::cell::Cell::new(v) } }');
@@ -45949,6 +46774,10 @@ begin
   BufLn(b, '    pub mod mpsc {');
   BufLn(b, '        use ::std::rc::Rc;');
   BufLn(b, '        use ::std::cell::RefCell;');
+end;
+
+procedure PreludeChunk32(var b: TBuf);
+begin
   BufLn(b, '        use ::std::collections::VecDeque;');
   BufLn(b, '        struct Chan<T> { q: VecDeque<T>, senders: usize, receiver_alive: bool }');
   BufLn(b, '        pub struct Sender<T> { c: Rc<RefCell<Chan<T>>> }');
@@ -46011,10 +46840,6 @@ begin
   BufLn(b, '                        Some(v) => return Ok(v),');
   BufLn(b, '                        None => {}');
   BufLn(b, '                    }');
-end;
-
-procedure PreludeChunk30(var b: TBuf);
-begin
   BufLn(b, '                    if self.c.borrow().senders == 0 { return Err(RecvError); }');
   BufLn(b, '                    if !::std::thread::__run_one() { return Err(RecvError); }');
   BufLn(b, '                }');
@@ -46221,7 +47046,7 @@ begin
   BufLn(b, '                1 | 13 => ErrorKind::PermissionDenied, 2 => ErrorKind::NotFound, 4 => ErrorKind::Interrupted,');
   BufLn(b, '                11 => ErrorKind::WouldBlock, 12 => ErrorKind::OutOfMemory, 17 => ErrorKind::AlreadyExists,');
   BufLn(b, '                20 => ErrorKind::NotADirectory, 21 => ErrorKind::IsADirectory, 22 => ErrorKind::InvalidInput,');
-  BufLn(b, '                32 => ErrorKind::BrokenPipe, 39 => ErrorKind::DirectoryNotEmpty, _ => ErrorKind::Uncategorized,');
+  BufLn(b, '                32 => ErrorKind::BrokenPipe, 38 => ErrorKind::Unsupported, 39 => ErrorKind::DirectoryNotEmpty, _ => ErrorKind::Uncategorized,');
   BufLn(b, '            };');
   BufLn(b, '            Error { kind: k, msg: None, code: code }');
   BufLn(b, '        }');
@@ -46253,6 +47078,10 @@ begin
   BufLn(b, '            match &self.msg { Some(m) => f.write_str(m.as_str()), None => f.write_str(self.kind.description()) }');
   BufLn(b, '        }');
   BufLn(b, '    }');
+end;
+
+procedure PreludeChunk33(var b: TBuf);
+begin
   BufLn(b, '');
   BufLn(b, '    pub trait Read {');
   BufLn(b, '        fn read(&mut self, buf: &mut [u8]) -> Result<usize>;');
@@ -46315,10 +47144,6 @@ begin
   BufLn(b, '            }');
   BufLn(b, '        }');
   BufLn(b, '    }');
-end;
-
-procedure PreludeChunk31(var b: TBuf);
-begin
   BufLn(b, '');
   BufLn(b, '    pub trait Write {');
   BufLn(b, '        fn write(&mut self, buf: &[u8]) -> Result<usize>;');
@@ -46557,6 +47382,10 @@ begin
   BufLn(b, '        fn seek(&mut self, pos: SeekFrom) -> Result<u64>;');
   BufLn(b, '        fn rewind(&mut self) -> Result<()> { self.seek(SeekFrom::Start(0u64))?; Ok(()) }');
   BufLn(b, '        fn stream_position(&mut self) -> Result<u64> { self.seek(SeekFrom::Current(0i64)) }');
+end;
+
+procedure PreludeChunk34(var b: TBuf);
+begin
   BufLn(b, '    }');
   BufLn(b, '    impl Read for &[u8] {');
   BufLn(b, '        fn read(&mut self, buf: &mut [u8]) -> Result<usize> {');
@@ -46615,14 +47444,18 @@ begin
   BufLn(b, '        r.read_to_string(&mut s)?;');
   BufLn(b, '        Ok(s)');
   BufLn(b, '    }');
+  BufLn(b, '    pub trait IsTerminal { fn is_terminal(&self) -> bool; }');
+  BufLn(b, '    impl IsTerminal for Stdin { fn is_terminal(&self) -> bool { unsafe { ::std::libc::isatty(0) != 0 } } }');
+  BufLn(b, '    impl IsTerminal for StdinLock { fn is_terminal(&self) -> bool { unsafe { ::std::libc::isatty(0) != 0 } } }');
+  BufLn(b, '    impl IsTerminal for Stdout { fn is_terminal(&self) -> bool { unsafe { ::std::libc::isatty(1) != 0 } } }');
+  BufLn(b, '    impl IsTerminal for StdoutLock { fn is_terminal(&self) -> bool { unsafe { ::std::libc::isatty(1) != 0 } } }');
+  BufLn(b, '    impl IsTerminal for Stderr { fn is_terminal(&self) -> bool { unsafe { ::std::libc::isatty(2) != 0 } } }');
+  BufLn(b, '    impl IsTerminal for StderrLock { fn is_terminal(&self) -> bool { unsafe { ::std::libc::isatty(2) != 0 } } }');
+  BufLn(b, '    impl<T: IsTerminal> IsTerminal for &T { fn is_terminal(&self) -> bool { (**self).is_terminal() } }');
   BufLn(b, '    pub mod prelude {');
   BufLn(b, '        pub use super::{Read, Write, BufRead};');
   BufLn(b, '    }');
   BufLn(b, '}');
-end;
-
-procedure PreludeChunk32(var b: TBuf);
-begin
   BufLn(b, '');
   BufLn(b, 'pub mod env {');
   BufLn(b, '    pub struct Args { v: ::std::vec::IntoIter<String> }');
@@ -46638,6 +47471,19 @@ begin
   BufLn(b, '    }');
   BufLn(b, '    impl ExactSizeIterator for Args {}');
   BufLn(b, '    impl DoubleEndedIterator for Args { fn next_back(&mut self) -> Option<String> { self.v.next_back() } }');
+  BufLn(b, '    pub struct ArgsOs { v: ::std::vec::IntoIter<String> }');
+  BufLn(b, '    pub fn args_os() -> ArgsOs {');
+  BufLn(b, '        let mut out: Vec<String> = Vec::new();');
+  BufLn(b, '        ::std::libc::args(&mut out);');
+  BufLn(b, '        ArgsOs { v: out.into_iter() }');
+  BufLn(b, '    }');
+  BufLn(b, '    impl Iterator for ArgsOs {');
+  BufLn(b, '        type Item = ::std::ffi::OsString;');
+  BufLn(b, '        fn next(&mut self) -> Option<::std::ffi::OsString> { match self.v.next() { Some(s) => Some(::std::ffi::OsString::from(s)), None => None } }');
+  BufLn(b, '        fn size_hint(&self) -> (usize, Option<usize>) { self.v.size_hint() }');
+  BufLn(b, '    }');
+  BufLn(b, '    impl ExactSizeIterator for ArgsOs {}');
+  BufLn(b, '    impl DoubleEndedIterator for ArgsOs { fn next_back(&mut self) -> Option<::std::ffi::OsString> { match self.v.next_back() { Some(s) => Some(::std::ffi::OsString::from(s)), None => None } } }');
   BufLn(b, '    #[derive(Debug, PartialEq, Eq, Clone)]');
   BufLn(b, '    pub enum VarError { NotPresent, NotUnicode(String) }');
   BufLn(b, '    impl ::std::fmt::Display for VarError {');
@@ -46659,8 +47505,37 @@ begin
   BufLn(b, '    pub fn temp_dir() -> ::std::path::PathBuf {');
   BufLn(b, '        match var("TMPDIR") { Ok(s) => ::std::path::PathBuf::from(s), Err(_) => ::std::path::PathBuf::from("/tmp") }');
   BufLn(b, '    }');
-  BufLn(b, '    pub fn var(key: &str) -> Result<String, VarError> {');
-  BufLn(b, '        let mut k = String::from(key);');
+  BufLn(b, '    pub fn var_os<K: AsRef<::std::ffi::OsStr>>(key: K) -> Option<::std::ffi::OsString> {');
+  BufLn(b, '        match var(key) { Ok(s) => Some(::std::ffi::OsString::from(s)), Err(_) => None }');
+  BufLn(b, '    }');
+  BufLn(b, '    pub struct Vars { v: ::std::vec::IntoIter<(String, String)> }');
+  BufLn(b, '    pub struct VarsOs { v: ::std::vec::IntoIter<(String, String)> }');
+  BufLn(b, '    fn env_pairs() -> ::std::vec::IntoIter<(String, String)> {');
+  BufLn(b, '        let mut raw: Vec<String> = Vec::new();');
+  BufLn(b, '        ::std::libc::environ(&mut raw);');
+  BufLn(b, '        let mut out: Vec<(String, String)> = Vec::new();');
+  BufLn(b, '        for e in raw.iter() {');
+  BufLn(b, '            let b = e.as_bytes();');
+  BufLn(b, '            let mut i = if b.len() > 0 { 1usize } else { 0usize };');
+  BufLn(b, '            while i < b.len() && b[i] != 61u8 { i += 1; }');
+  BufLn(b, '            if i < b.len() { out.push((String::from(&e[0..i]), String::from(&e[i + 1..]))); }');
+  BufLn(b, '        }');
+  BufLn(b, '        out.into_iter()');
+  BufLn(b, '    }');
+  BufLn(b, '    pub fn vars() -> Vars { Vars { v: env_pairs() } }');
+  BufLn(b, '    pub fn vars_os() -> VarsOs { VarsOs { v: env_pairs() } }');
+  BufLn(b, '    impl Iterator for Vars {');
+  BufLn(b, '        type Item = (String, String);');
+  BufLn(b, '        fn next(&mut self) -> Option<(String, String)> { self.v.next() }');
+  BufLn(b, '    }');
+  BufLn(b, '    impl Iterator for VarsOs {');
+  BufLn(b, '        type Item = (::std::ffi::OsString, ::std::ffi::OsString);');
+  BufLn(b, '        fn next(&mut self) -> Option<(::std::ffi::OsString, ::std::ffi::OsString)> {');
+  BufLn(b, '            match self.v.next() { Some((k, v)) => Some((::std::ffi::OsString::from(k), ::std::ffi::OsString::from(v))), None => None }');
+  BufLn(b, '        }');
+  BufLn(b, '    }');
+  BufLn(b, '    pub fn var<K: AsRef<::std::ffi::OsStr>>(key: K) -> Result<String, VarError> {');
+  BufLn(b, '        let mut k = String::from(key.as_ref().to_str().unwrap());');
   BufLn(b, '        k.push(''\0'');');
   BufLn(b, '        unsafe {');
   BufLn(b, '            let p = ::std::libc::getenv(k.as_ptr());');
@@ -46777,7 +47652,22 @@ begin
   BufLn(b, '            let d = if self.ns >= earlier.ns { self.ns - earlier.ns } else { 0u128 };');
   BufLn(b, '            Duration::from_nanos(d as u64)');
   BufLn(b, '        }');
+  BufLn(b, '        pub fn saturating_duration_since(&self, earlier: Instant) -> Duration { self.duration_since(earlier) }');
+  BufLn(b, '        pub fn checked_duration_since(&self, earlier: Instant) -> Option<Duration> {');
+  BufLn(b, '            if self.ns >= earlier.ns { Some(self.duration_since(earlier)) } else { None }');
+  BufLn(b, '        }');
+  BufLn(b, '        pub fn checked_add(&self, d: Duration) -> Option<Instant> { Some(Instant { ns: self.ns + d.as_nanos() }) }');
+  BufLn(b, '        pub fn checked_sub(&self, d: Duration) -> Option<Instant> {');
+  BufLn(b, '            let n = d.as_nanos();');
+  BufLn(b, '            if n > self.ns { None } else { Some(Instant { ns: self.ns - n }) }');
+  BufLn(b, '        }');
   BufLn(b, '    }');
+  BufLn(b, '    impl ::std::ops::Sub<Duration> for Instant {');
+  BufLn(b, '        type Output = Instant;');
+  BufLn(b, '        fn sub(self, d: Duration) -> Instant { Instant { ns: self.ns - d.as_nanos() } }');
+  BufLn(b, '    }');
+  BufLn(b, '    impl ::std::ops::AddAssign<Duration> for Instant { fn add_assign(&mut self, d: Duration) { self.ns = self.ns + d.as_nanos(); } }');
+  BufLn(b, '    impl ::std::ops::SubAssign<Duration> for Instant { fn sub_assign(&mut self, d: Duration) { self.ns = self.ns - d.as_nanos(); } }');
   BufLn(b, '    impl ::std::ops::Sub for Instant {');
   BufLn(b, '        type Output = Duration;');
   BufLn(b, '        fn sub(self, o: Instant) -> Duration { self.duration_since(o) }');
@@ -46796,6 +47686,10 @@ begin
   BufLn(b, '        pub fn now() -> SystemTime { SystemTime { ns: now_ns(0) } }');
   BufLn(b, '        pub fn duration_since(&self, earlier: SystemTime) -> Result<Duration, SystemTimeError> {');
   BufLn(b, '            if self.ns >= earlier.ns { Ok(Duration::from_nanos((self.ns - earlier.ns) as u64)) } else { Err(SystemTimeError) }');
+end;
+
+procedure PreludeChunk35(var b: TBuf);
+begin
   BufLn(b, '        }');
   BufLn(b, '        pub fn elapsed(&self) -> Result<Duration, SystemTimeError> { SystemTime::now().duration_since(*self) }');
   BufLn(b, '    }');
@@ -46923,10 +47817,6 @@ begin
   BufLn(b, '            *r2.borrow_mut() = Some(v);');
   BufLn(b, '        });');
   BufLn(b, '        let slot = Rc::new(RefCell::new(Slot { f: Some(job) }));');
-end;
-
-procedure PreludeChunk33(var b: TBuf);
-begin
   BufLn(b, '        unsafe { PENDING.push(Rc::clone(&slot)); }');
   BufLn(b, '        JoinHandle { slot: slot, result: result, th: Thread { id: id, name: nm2 } }');
   BufLn(b, '    }');
@@ -47100,6 +47990,10 @@ begin
   BufLn(b, '            }');
   BufLn(b, '        }');
   BufLn(b, '    }');
+end;
+
+procedure PreludeChunk36(var b: TBuf);
+begin
   BufLn(b, '}');
   BufLn(b, '');
   BufLn(b, 'macro_rules! thread_local {');
@@ -47122,6 +48016,20 @@ begin
   BufLn(b, '');
   BufLn(b, 'pub mod ffi {');
   BufLn(b, '    use ::std::borrow::Cow;');
+  BufLn(b, '    pub enum c_void { __variant1, __variant2 }');
+  BufLn(b, '    pub type c_char = i8;');
+  BufLn(b, '    pub type c_schar = i8;');
+  BufLn(b, '    pub type c_uchar = u8;');
+  BufLn(b, '    pub type c_short = i16;');
+  BufLn(b, '    pub type c_ushort = u16;');
+  BufLn(b, '    pub type c_int = i32;');
+  BufLn(b, '    pub type c_uint = u32;');
+  BufLn(b, '    pub type c_long = i32;');
+  BufLn(b, '    pub type c_ulong = u32;');
+  BufLn(b, '    pub type c_longlong = i64;');
+  BufLn(b, '    pub type c_ulonglong = u64;');
+  BufLn(b, '    pub type c_float = f32;');
+  BufLn(b, '    pub type c_double = f64;');
   BufLn(b, '    pub struct OsStr { inner: str }');
   BufLn(b, '    pub struct OsString { inner: String }');
   BufLn(b, '    impl OsStr {');
@@ -47227,10 +48135,6 @@ begin
   BufLn(b, '                1u8 => Component::CurDir,');
   BufLn(b, '                2u8 => Component::ParentDir,');
   BufLn(b, '                _ => Component::Normal(OsStr::from_str(&self.s[st..en])),');
-end;
-
-procedure PreludeChunk34(var b: TBuf);
-begin
   BufLn(b, '            }');
   BufLn(b, '        }');
   BufLn(b, '        pub fn as_path(&self) -> &''a Path {');
@@ -47390,6 +48294,10 @@ begin
   BufLn(b, '            let mut b = bp.components();');
   BufLn(b, '            loop {');
   BufLn(b, '                match b.next_back() {');
+end;
+
+procedure PreludeChunk37(var b: TBuf);
+begin
   BufLn(b, '                    None => return true,');
   BufLn(b, '                    Some(x) => match a.next_back() { None => return false, Some(y) => { if x != y { return false; } } },');
   BufLn(b, '                }');
@@ -47531,10 +48439,6 @@ begin
   BufLn(b, '            let mut it = iter.into_iter();');
   BufLn(b, '            while let Some(p) = it.next() { b.push(p); }');
   BufLn(b, '            b');
-end;
-
-procedure PreludeChunk35(var b: TBuf);
-begin
   BufLn(b, '        }');
   BufLn(b, '    }');
   BufLn(b, '    impl<''a> IntoIterator for &''a Path { type Item = &''a OsStr; type IntoIter = Iter<''a>; fn into_iter(self) -> Iter<''a> { self.iter() } }');
@@ -47694,6 +48598,10 @@ begin
   BufLn(b, '    pub fn create_dir_all<P: AsRef<Path>>(p: P) -> io::Result<()> {');
   BufLn(b, '        let path = p.as_ref();');
   BufLn(b, '        if path.as_os_str().is_empty() { return Ok(()); }');
+end;
+
+procedure PreludeChunk38(var b: TBuf);
+begin
   BufLn(b, '        if path.is_dir() { return Ok(()); }');
   BufLn(b, '        if let Some(par) = path.parent() { create_dir_all(par)?; }');
   BufLn(b, '        match create_dir(path) {');
@@ -47835,10 +48743,6 @@ begin
   BufLn(b, '    fn le(&self, o: &i8) -> bool { *self <= *o }');
   BufLn(b, '    fn gt(&self, o: &i8) -> bool { *self > *o }');
   BufLn(b, '    fn ge(&self, o: &i8) -> bool { *self >= *o }');
-end;
-
-procedure PreludeChunk36(var b: TBuf);
-begin
   BufLn(b, '}');
   BufLn(b, 'impl Ord for i8 {');
   BufLn(b, '    fn cmp(&self, o: &i8) -> Ordering {');
@@ -47998,6 +48902,10 @@ begin
   BufLn(b, '    pub fn saturating_mul(self, o: i8) -> i8 {');
   BufLn(b, '        match self.checked_mul(o) { Some(v) => v, None => if (self < 0) == (o < 0) { 127 } else { -128 } }');
   BufLn(b, '    }');
+end;
+
+procedure PreludeChunk39(var b: TBuf);
+begin
   BufLn(b, '    pub fn saturating_pow(self, exp: u32) -> i8 {');
   BufLn(b, '        match self.checked_pow(exp) { Some(v) => v, None => if self < 0 && exp % 2 == 1 { -128 } else { 127 } }');
   BufLn(b, '    }');
@@ -48139,10 +49047,6 @@ begin
   BufLn(b, 'impl Div for i16 { type Output = i16; fn div(self, o: i16) -> i16 { self / o } }');
   BufLn(b, 'impl Rem for i16 { type Output = i16; fn rem(self, o: i16) -> i16 { self % o } }');
   BufLn(b, 'impl BitAnd for i16 { type Output = i16; fn bitand(self, o: i16) -> i16 { self & o } }');
-end;
-
-procedure PreludeChunk37(var b: TBuf);
-begin
   BufLn(b, 'impl BitOr for i16 { type Output = i16; fn bitor(self, o: i16) -> i16 { self | o } }');
   BufLn(b, 'impl BitXor for i16 { type Output = i16; fn bitxor(self, o: i16) -> i16 { self ^ o } }');
   BufLn(b, 'impl Not for i16 { type Output = i16; fn not(self) -> i16 { !self } }');
@@ -48302,6 +49206,10 @@ begin
   BufLn(b, '    pub fn rotate_left(self, n: u32) -> i16 { unsafe { ::std::intrinsics::rotate_left(self, n) } }');
   BufLn(b, '    pub fn rotate_right(self, n: u32) -> i16 { unsafe { ::std::intrinsics::rotate_right(self, n) } }');
   BufLn(b, '    pub fn to_be(self) -> i16 { self.swap_bytes() }');
+end;
+
+procedure PreludeChunk40(var b: TBuf);
+begin
   BufLn(b, '    pub fn to_le(self) -> i16 { self }');
   BufLn(b, '    pub fn from_be(x: i16) -> i16 { x.swap_bytes() }');
   BufLn(b, '    pub fn from_le(x: i16) -> i16 { x }');
@@ -48443,10 +49351,6 @@ begin
   BufLn(b, 'impl<''a> Mul<&''a i32> for i32 { type Output = i32; fn mul(self, o: &''a i32) -> i32 { self * *o } }');
   BufLn(b, 'impl<''a> Add<i32> for &''a i32 { type Output = i32; fn add(self, o: i32) -> i32 { *self + o } }');
   BufLn(b, 'impl<''a> Sub<i32> for &''a i32 { type Output = i32; fn sub(self, o: i32) -> i32 { *self - o } }');
-end;
-
-procedure PreludeChunk38(var b: TBuf);
-begin
   BufLn(b, 'impl<''a> Mul<i32> for &''a i32 { type Output = i32; fn mul(self, o: i32) -> i32 { *self * o } }');
   BufLn(b, 'impl<''a, ''b> Add<&''b i32> for &''a i32 { type Output = i32; fn add(self, o: &''b i32) -> i32 { *self + *o } }');
   BufLn(b, 'impl<''a, ''b> Sub<&''b i32> for &''a i32 { type Output = i32; fn sub(self, o: &''b i32) -> i32 { *self - *o } }');
@@ -48606,6 +49510,10 @@ begin
   BufLn(b, '    pub fn checked_ilog2(self) -> Option<u32> { if self <= 0 { None } else { Some(self.ilog2()) } }');
   BufLn(b, '    pub fn checked_ilog10(self) -> Option<u32> { if self <= 0 { None } else { Some(self.ilog10()) } }');
   BufLn(b, '    pub fn ilog10(self) -> u32 { let mut n = 0u32; let mut v = self; while v >= 10 { v = v / 10; n += 1; } n }');
+end;
+
+procedure PreludeChunk41(var b: TBuf);
+begin
   BufLn(b, '    pub fn ilog(self, base: i32) -> u32 { let mut n = 0u32; let mut v = self; while v >= base { v = v / base; n += 1; } n }');
   BufLn(b, '    pub fn isqrt(self) -> i32 {');
   BufLn(b, '        if self < 2 { return self; }');
@@ -48747,10 +49655,6 @@ begin
   BufLn(b, 'impl BitXorAssign for i64 { fn bitxor_assign(&mut self, o: i64) { *self = *self ^ o; } }');
   BufLn(b, 'impl<''a> AddAssign<&''a i64> for i64 { fn add_assign(&mut self, o: &''a i64) { *self = *self + *o; } }');
   BufLn(b, 'impl Sum for i64 {');
-end;
-
-procedure PreludeChunk39(var b: TBuf);
-begin
   BufLn(b, '    fn sum<I: Iterator<Item = i64>>(iter: I) -> i64 { let mut s: i64 = 0; let mut it = iter; while let Some(x) = it.next() { s = s + x; } s }');
   BufLn(b, '}');
   BufLn(b, 'impl<''a> Sum<&''a i64> for i64 {');
@@ -48910,6 +49814,10 @@ begin
   BufLn(b, '        let mut i = 0usize;');
   BufLn(b, '        let mut neg = false;');
   BufLn(b, '        if b[0] == 43u8 { i = 1; } else if b[0] == 45u8 {  neg = true; i = 1; }');
+end;
+
+procedure PreludeChunk42(var b: TBuf);
+begin
   BufLn(b, '        if i >= b.len() { return Err(ParseIntError { kind: IntErrorKind::InvalidDigit }); }');
   BufLn(b, '        let mut acc: u64 = 0;');
   BufLn(b, '        while i < b.len() {');
@@ -49052,10 +49960,6 @@ begin
   BufLn(b, 'lse { v as u128 }; fmt_u128_radix(f, abs, !neg, 10, false, "") } }');
   BufAdd(b, 'impl Debug for i128 { fn fmt(&self, f: &mut Formatter) -> ::std::fmt::Result { if f.debug_lower_hex() { LowerHex::fmt(self, f) } else if f.debug_upper_hex() { UpperHex::fmt(self, f) } else { let v = *');
   BufLn(b, 'self as i128; let neg = v < 0; let abs = if neg { ::std::intrinsics::wrapping_add(!(v as u128), 1 as u128) } else { v as u128 }; fmt_u128_radix(f, abs, !neg, 10, false, "") } } }');
-end;
-
-procedure PreludeChunk40(var b: TBuf);
-begin
   BufLn(b, 'impl LowerHex for i128 { fn fmt(&self, f: &mut Formatter) -> ::std::fmt::Result { fmt_u128_radix(f, *self as u128 as u128, true, 16, false, "0x") } }');
   BufLn(b, 'impl UpperHex for i128 { fn fmt(&self, f: &mut Formatter) -> ::std::fmt::Result { fmt_u128_radix(f, *self as u128 as u128, true, 16, true, "0x") } }');
   BufLn(b, 'impl Binary for i128 { fn fmt(&self, f: &mut Formatter) -> ::std::fmt::Result { fmt_u128_radix(f, *self as u128 as u128, true, 2, false, "0b") } }');
@@ -49214,6 +50118,10 @@ begin
   BufLn(b, '    pub fn to_be_bytes(self) -> [u8; 16] {');
   BufLn(b, '        let mut out = [0u8; 16];');
   BufLn(b, '        let mut i = 0usize;');
+end;
+
+procedure PreludeChunk43(var b: TBuf);
+begin
   BufLn(b, '        while i < 16 { out[i] = ((self >> ((16 - 1 - i) * 8)) & 0xFF) as u8; i += 1; }');
   BufLn(b, '        out');
   BufLn(b, '    }');
@@ -49356,10 +50264,6 @@ begin
   BufLn(b, '    fn steps_between(a: &isize, b: &isize) -> usize { if *a < *b { (*b as i128 - *a as i128) as usize } else { 0 } }');
   BufLn(b, '    fn forward_n(&self, n: usize) -> isize { (*self as i128 + n as i128) as isize }');
   BufLn(b, '}');
-end;
-
-procedure PreludeChunk41(var b: TBuf);
-begin
   BufLn(b, 'impl isize {');
   BufLn(b, '    pub const MIN: isize = -9223372036854775808;');
   BufLn(b, '    pub const MAX: isize = 9223372036854775807;');
@@ -49518,6 +50422,10 @@ begin
   BufLn(b, '        out');
   BufLn(b, '    }');
   BufLn(b, '    pub fn from_be_bytes(b: [u8; 8]) -> isize {');
+end;
+
+procedure PreludeChunk44(var b: TBuf);
+begin
   BufLn(b, '        let mut v: isize = 0;');
   BufLn(b, '        let mut i = 0usize;');
   BufLn(b, '        while i < 8 { v = (v << 8) | (b[i] as isize); i += 1; }');
@@ -49660,10 +50568,6 @@ begin
   BufLn(b, '            base = base * base;');
   BufLn(b, '        }');
   BufLn(b, '        if exp == 1 { acc = acc * base; }');
-end;
-
-procedure PreludeChunk42(var b: TBuf);
-begin
   BufLn(b, '        acc');
   BufLn(b, '    }');
   BufLn(b, '    pub fn overflowing_shl(self, n: u32) -> (u8, bool) { (self.wrapping_shl(n), n >= 8) }');
@@ -49822,6 +50726,10 @@ begin
   BufLn(b, '    pub fn checked_add_signed(self, o: i8) -> Option<u8> { let (v, ov) = self.overflowing_add_signed(o); if ov { None } else { Some(v) } }');
   BufLn(b, '    pub fn overflowing_add_signed(self, o: i8) -> (u8, bool) { let r = self.wrapping_add(o as u8); (r, (o < 0) != (r < self)) }');
   BufLn(b, '    pub fn wrapping_add_signed(self, o: i8) -> u8 { self.wrapping_add(o as u8) }');
+end;
+
+procedure PreludeChunk45(var b: TBuf);
+begin
   BufLn(b, '    pub fn saturating_add_signed(self, o: i8) -> u8 { match self.checked_add_signed(o) { Some(v) => v, None => if o < 0 { 0 } else { 255 } } }');
   BufLn(b, '    pub fn wrapping_next_power_of_two(self) -> u8 { match self.checked_next_power_of_two() { Some(v) => v, None => 0 } }');
   BufLn(b, '    pub fn is_power_of_two(self) -> bool { self != 0 && (self & (self - 1)) == 0 }');
@@ -49964,10 +50872,6 @@ begin
   BufLn(b, '        let mut base = self;');
   BufLn(b, '        let mut acc: u16 = 1;');
   BufLn(b, '        let mut ov = false;');
-end;
-
-procedure PreludeChunk43(var b: TBuf);
-begin
   BufLn(b, '        while exp > 0 {');
   BufLn(b, '            if (exp & 1) == 1 { let (v, o) = acc.overflowing_mul(base); acc = v; ov = ov || o; }');
   BufLn(b, '            exp = exp / 2;');
@@ -50126,6 +51030,10 @@ begin
   BufLn(b, '    pub fn checked_neg(self) -> Option<u16> { if self == 0 { Some(0) } else { None } }');
   BufLn(b, '    pub fn div_ceil(self, o: u16) -> u16 { let d = self / o; if self % o > 0 { d + 1 } else { d } }');
   BufLn(b, '    pub fn checked_next_multiple_of(self, o: u16) -> Option<u16> { if o == 0 { return None; } let r = self % o; if r == 0 { Some(self) } else { self.checked_add(o - r) } }');
+end;
+
+procedure PreludeChunk46(var b: TBuf);
+begin
   BufLn(b, '    pub fn next_multiple_of(self, o: u16) -> u16 { let r = self % o; if r == 0 { self } else { self + (o - r) } }');
   BufLn(b, '');
   BufLn(b, '}');
@@ -50268,10 +51176,6 @@ begin
   BufLn(b, '        let mut base = self;');
   BufLn(b, '        let mut acc: u32 = 1;');
   BufLn(b, '        while exp > 0 {');
-end;
-
-procedure PreludeChunk44(var b: TBuf);
-begin
   BufLn(b, '            if (exp & 1) == 1 { acc = acc.wrapping_mul(base); }');
   BufLn(b, '            exp = exp / 2;');
   BufLn(b, '            base = base.wrapping_mul(base);');
@@ -50430,6 +51334,10 @@ begin
   BufLn(b, '    }');
   BufLn(b, '    fn max(self, o: u64) -> u64 { if o < self { self } else { o } }');
   BufLn(b, '    fn min(self, o: u64) -> u64 { if o < self { o } else { self } }');
+end;
+
+procedure PreludeChunk47(var b: TBuf);
+begin
   BufLn(b, '}');
   BufLn(b, 'impl Add for u64 { type Output = u64; fn add(self, o: u64) -> u64 { self + o } }');
   BufLn(b, 'impl Sub for u64 { type Output = u64; fn sub(self, o: u64) -> u64 { self - o } }');
@@ -50572,10 +51480,6 @@ begin
   BufLn(b, '        while exp > 0 {');
   BufLn(b, '            if (exp & 1) == 1 { acc = match acc.checked_mul(base) { Some(v) => v, None => return None }; }');
   BufLn(b, '            exp = exp / 2;');
-end;
-
-procedure PreludeChunk45(var b: TBuf);
-begin
   BufLn(b, '            if exp > 0 { base = match base.checked_mul(base) { Some(v) => v, None => return None }; }');
   BufLn(b, '        }');
   BufLn(b, '        Some(acc)');
@@ -50734,6 +51638,10 @@ begin
   BufLn(b, 'impl AddAssign for u128 { fn add_assign(&mut self, o: u128) { *self = *self + o; } }');
   BufLn(b, 'impl SubAssign for u128 { fn sub_assign(&mut self, o: u128) { *self = *self - o; } }');
   BufLn(b, 'impl MulAssign for u128 { fn mul_assign(&mut self, o: u128) { *self = *self * o; } }');
+end;
+
+procedure PreludeChunk48(var b: TBuf);
+begin
   BufLn(b, 'impl DivAssign for u128 { fn div_assign(&mut self, o: u128) { *self = *self / o; } }');
   BufLn(b, 'impl RemAssign for u128 { fn rem_assign(&mut self, o: u128) { *self = *self % o; } }');
   BufLn(b, 'impl BitAndAssign for u128 { fn bitand_assign(&mut self, o: u128) { *self = *self & o; } }');
@@ -50876,10 +51784,6 @@ begin
   BufLn(b, '    pub fn from_le(x: u128) -> u128 { x }');
   BufLn(b, '    pub fn rem_euclid(self, o: u128) -> u128 { let r = self % o; if r < 0 { if o < 0 { r - o } else { r + o } } else { r } }');
   BufLn(b, '    pub fn div_euclid(self, o: u128) -> u128 {');
-end;
-
-procedure PreludeChunk46(var b: TBuf);
-begin
   BufLn(b, '        let q = self / o;');
   BufLn(b, '        if self % o < 0 { if o > 0 { q - 1 } else { q + 1 } } else { q }');
   BufLn(b, '    }');
@@ -51038,6 +51942,10 @@ begin
   BufLn(b, 'impl FromStr for usize {');
   BufLn(b, '    type Err = ParseIntError;');
   BufLn(b, '    fn from_str(s: &str) -> Result<usize, ParseIntError> { usize::from_str_radix(s, 10) }');
+end;
+
+procedure PreludeChunk49(var b: TBuf);
+begin
   BufLn(b, '}');
   BufLn(b, 'impl Step for usize {');
   BufLn(b, '    fn forward(&self) -> usize { *self + 1 }');
@@ -51180,10 +52088,6 @@ begin
   BufLn(b, '        while i < b.len() {');
   BufLn(b, '            let d = match (b[i] as char).to_digit(radix) { Some(d) => d, None => return Err(ParseIntError { kind: IntErrorKind::InvalidDigit }) };');
   BufLn(b, '            acc = match acc.checked_mul(radix as u64) { Some(v) => v, None => return Err(ParseIntError { kind: if neg { IntErrorKind::NegOverflow } else { IntErrorKind::PosOverflow } }) };');
-end;
-
-procedure PreludeChunk47(var b: TBuf);
-begin
   BufLn(b, '            acc = match acc.checked_add(d as u64) { Some(v) => v, None => return Err(ParseIntError { kind: if neg { IntErrorKind::NegOverflow } else { IntErrorKind::PosOverflow } }) };');
   BufLn(b, '            i += 1;');
   BufLn(b, '        }');
@@ -51342,6 +52246,10 @@ begin
   BufLn(b, '    pub fn is_nan(self) -> bool { self != self }');
   BufLn(b, '    pub fn is_infinite(self) -> bool { self == 1.0 / 0.0 || self == -1.0 / 0.0 }');
   BufLn(b, '    pub fn is_finite(self) -> bool { !self.is_nan() && !self.is_infinite() }');
+end;
+
+procedure PreludeChunk50(var b: TBuf);
+begin
   BufLn(b, '    pub fn is_sign_negative(self) -> bool { self < 0.0 || (self == 0.0 && 1.0 / self < 0.0) }');
   BufLn(b, '    pub fn is_sign_positive(self) -> bool { !self.is_sign_negative() }');
   BufLn(b, '    pub fn signum(self) -> f64 { if self != self { self } else if self.is_sign_negative() { -1.0 } else { 1.0 } }');
@@ -51375,6 +52283,12 @@ begin
   BufLn(b, '    pub fn midpoint(self, o: f64) -> f64 { (self + o) / 2.0 }');
   BufLn(b, '    pub fn to_bits(self) -> u64 { unsafe { ::std::intrinsics::transmute::<f64, u64>(self) } }');
   BufLn(b, '    pub fn from_bits(b: u64) -> f64 { unsafe { ::std::intrinsics::transmute::<u64, f64>(b) } }');
+  BufLn(b, '    pub fn to_le_bytes(self) -> [u8; 8] { self.to_bits().to_le_bytes() }');
+  BufLn(b, '    pub fn to_be_bytes(self) -> [u8; 8] { self.to_bits().to_be_bytes() }');
+  BufLn(b, '    pub fn to_ne_bytes(self) -> [u8; 8] { self.to_bits().to_le_bytes() }');
+  BufLn(b, '    pub fn from_le_bytes(b: [u8; 8]) -> f64 { f64::from_bits(u64::from_le_bytes(b)) }');
+  BufLn(b, '    pub fn from_be_bytes(b: [u8; 8]) -> f64 { f64::from_bits(u64::from_be_bytes(b)) }');
+  BufLn(b, '    pub fn from_ne_bytes(b: [u8; 8]) -> f64 { f64::from_bits(u64::from_le_bytes(b)) }');
   BufLn(b, '}');
   BufLn(b, '');
   BufLn(b, '');
@@ -51484,10 +52398,6 @@ begin
   BufLn(b, '    pub fn clamp(self, lo: f32, hi: f32) -> f32 { if self < lo { lo } else if self > hi { hi } else { self } }');
   BufLn(b, '    pub fn is_nan(self) -> bool { self != self }');
   BufLn(b, '    pub fn is_infinite(self) -> bool { self == 1.0 / 0.0 || self == -1.0 / 0.0 }');
-end;
-
-procedure PreludeChunk48(var b: TBuf);
-begin
   BufLn(b, '    pub fn is_finite(self) -> bool { !self.is_nan() && !self.is_infinite() }');
   BufLn(b, '    pub fn is_sign_negative(self) -> bool { self < 0.0 || (self == 0.0 && 1.0 / self < 0.0) }');
   BufLn(b, '    pub fn is_sign_positive(self) -> bool { !self.is_sign_negative() }');
@@ -51522,6 +52432,12 @@ begin
   BufLn(b, '    pub fn midpoint(self, o: f32) -> f32 { (self + o) / 2.0 }');
   BufLn(b, '    pub fn to_bits(self) -> u32 { unsafe { ::std::intrinsics::transmute::<f32, u32>(self) } }');
   BufLn(b, '    pub fn from_bits(b: u32) -> f32 { unsafe { ::std::intrinsics::transmute::<u32, f32>(b) } }');
+  BufLn(b, '    pub fn to_le_bytes(self) -> [u8; 4] { self.to_bits().to_le_bytes() }');
+  BufLn(b, '    pub fn to_be_bytes(self) -> [u8; 4] { self.to_bits().to_be_bytes() }');
+  BufLn(b, '    pub fn to_ne_bytes(self) -> [u8; 4] { self.to_bits().to_le_bytes() }');
+  BufLn(b, '    pub fn from_le_bytes(b: [u8; 4]) -> f32 { f32::from_bits(u32::from_le_bytes(b)) }');
+  BufLn(b, '    pub fn from_be_bytes(b: [u8; 4]) -> f32 { f32::from_bits(u32::from_be_bytes(b)) }');
+  BufLn(b, '    pub fn from_ne_bytes(b: [u8; 4]) -> f32 { f32::from_bits(u32::from_le_bytes(b)) }');
   BufLn(b, '}');
   BufLn(b, '');
   BufLn(b, 'impl From<i8> for i16 { fn from(x: i8) -> i16 { x as i16 } }');
@@ -51634,6 +52550,10 @@ begin
   BufLn(b, 'ryFromIntError(if (x as i128) < (i128::MIN as i128) { ::std::num::IntErrorKind::NegOverflow } else { ::std::num::IntErrorKind::PosOverflow })) } else { Ok(x as i128) } } }');
   BufAdd(b, 'impl TryFrom<isize> for u8 { type Error = TryFromIntError; fn try_from(x: isize) -> Result2<u8, TryFromIntError> { if (x as i128) < (u8::MIN as i128) || (x as i128) > (u8::MAX as i128) { Err(TryFromIn');
   BufLn(b, 'tError(if (x as i128) < (u8::MIN as i128) { ::std::num::IntErrorKind::NegOverflow } else { ::std::num::IntErrorKind::PosOverflow })) } else { Ok(x as u8) } } }');
+end;
+
+procedure PreludeChunk51(var b: TBuf);
+begin
   BufAdd(b, 'impl TryFrom<isize> for u16 { type Error = TryFromIntError; fn try_from(x: isize) -> Result2<u16, TryFromIntError> { if (x as i128) < (u16::MIN as i128) || (x as i128) > (u16::MAX as i128) { Err(TryFr');
   BufLn(b, 'omIntError(if (x as i128) < (u16::MIN as i128) { ::std::num::IntErrorKind::NegOverflow } else { ::std::num::IntErrorKind::PosOverflow })) } else { Ok(x as u16) } } }');
   BufAdd(b, 'impl TryFrom<isize> for u32 { type Error = TryFromIntError; fn try_from(x: isize) -> Result2<u32, TryFromIntError> { if (x as i128) < (u32::MIN as i128) || (x as i128) > (u32::MAX as i128) { Err(TryFr');
@@ -51788,10 +52708,6 @@ begin
   BufLn(b, '    pub struct Saturating<T>(pub T);');
   BufLn(b, '    impl<T: Debug> Debug for Saturating<T> { fn fmt(&self, f: &mut Formatter) -> ::std::fmt::Result { Debug::fmt(&self.0, f) } }');
   BufLn(b, '    impl<T: Display> Display for Saturating<T> { fn fmt(&self, f: &mut Formatter) -> ::std::fmt::Result { Display::fmt(&self.0, f) } }');
-end;
-
-procedure PreludeChunk49(var b: TBuf);
-begin
   BufLn(b, '    ');
   BufLn(b, 'impl Add for Wrapping<i8> { type Output = Wrapping<i8>; fn add(self, o: Wrapping<i8>) -> Wrapping<i8> { Wrapping(self.0.wrapping_add(o.0)) } }');
   BufLn(b, 'impl<''a> Add<&''a Wrapping<i8>> for Wrapping<i8> { type Output = Wrapping<i8>; fn add(self, o: &''a Wrapping<i8>) -> Wrapping<i8> { Wrapping(self.0.wrapping_add(o.0)) } }');
@@ -51941,6 +52857,10 @@ begin
   BufAdd(b, 'NonZero(n)) } } pub const fn get(self) -> i32 { self.0 } pub fn checked_add(self, o: i32) -> Option<NonZero<i32>> { match self.0.checked_add(o) { Some(v) => NonZero::<i32>::new(v), None => None } } pu');
   BufAdd(b, 'b fn checked_mul(self, o: NonZero<i32>) -> Option<NonZero<i32>> { match self.0.checked_mul(o.0) { Some(v) => NonZero::<i32>::new(v), None => None } } pub fn leading_zeros(self) -> u32 { self.0.leading');
   BufLn(b, '_zeros() } pub fn trailing_zeros(self) -> u32 { self.0.trailing_zeros() } }');
+end;
+
+procedure PreludeChunk52(var b: TBuf);
+begin
   BufLn(b, 'impl From<NonZero<i32>> for i32 { fn from(n: NonZero<i32>) -> i32 { n.0 } }');
   BufAdd(b, 'impl TryFrom<i32> for NonZero<i32> { type Error = TryFromIntError; fn try_from(n: i32) -> Result2<NonZero<i32>, TryFromIntError> { match NonZero::<i32>::new(n) { Some(v) => Ok(v), None => Err(TryFromI');
   BufLn(b, 'ntError(::std::num::IntErrorKind::Zero)) } } }');
@@ -52094,10 +53014,6 @@ begin
   BufAdd(b, '} else { Some(NonZero(n)) } } pub const fn get(self) -> isize { self.0 } pub fn checked_add(self, o: isize) -> Option<NonZero<isize>> { match self.0.checked_add(o) { Some(v) => NonZero::<isize>::new(v');
   BufAdd(b, '), None => None } } pub fn checked_mul(self, o: NonZero<isize>) -> Option<NonZero<isize>> { match self.0.checked_mul(o.0) { Some(v) => NonZero::<isize>::new(v), None => None } } pub fn leading_zeros(s');
   BufLn(b, 'elf) -> u32 { self.0.leading_zeros() } pub fn trailing_zeros(self) -> u32 { self.0.trailing_zeros() } }');
-end;
-
-procedure PreludeChunk50(var b: TBuf);
-begin
   BufLn(b, 'impl From<NonZero<isize>> for isize { fn from(n: NonZero<isize>) -> isize { n.0 } }');
   BufAdd(b, 'impl TryFrom<isize> for NonZero<isize> { type Error = TryFromIntError; fn try_from(n: isize) -> Result2<NonZero<isize>, TryFromIntError> { match NonZero::<isize>::new(n) { Some(v) => Ok(v), None => Er');
   BufLn(b, 'r(TryFromIntError(::std::num::IntErrorKind::Zero)) } } }');
@@ -52246,6 +53162,10 @@ begin
   BufLn(b, 'impl Sum for Wrapping<u32> { fn sum<I: Iterator<Item = Wrapping<u32>>>(iter: I) -> Wrapping<u32> { let mut a = Wrapping(0 as u32); for x in iter { a = a + x; } a } }');
   BufAdd(b, 'impl Wrapping<u32> { pub const MIN: Wrapping<u32> = Wrapping(u32::MIN); pub const MAX: Wrapping<u32> = Wrapping(u32::MAX); pub fn pow(self, e: u32) -> Wrapping<u32> { Wrapping(self.0.wrapping_pow(e)) ');
   BufLn(b, '} }');
+end;
+
+procedure PreludeChunk53(var b: TBuf);
+begin
   BufAdd(b, 'impl NonZero<u32> { pub const MIN: NonZero<u32> = NonZero(1); pub const MAX: NonZero<u32> = NonZero(u32::MAX); pub const fn new(n: u32) -> Option<NonZero<u32>> { if n == 0 { None } else { Some(NonZero');
   BufAdd(b, '(n)) } } pub const fn get(self) -> u32 { self.0 } pub fn checked_add(self, o: u32) -> Option<NonZero<u32>> { match self.0.checked_add(o) { Some(v) => NonZero::<u32>::new(v), None => None } } pub fn ch');
   BufAdd(b, 'ecked_mul(self, o: NonZero<u32>) -> Option<NonZero<u32>> { match self.0.checked_mul(o.0) { Some(v) => NonZero::<u32>::new(v), None => None } } pub fn leading_zeros(self) -> u32 { self.0.leading_zeros(');
@@ -52399,10 +53319,6 @@ begin
   BufLn(b, 'impl Sum for Wrapping<usize> { fn sum<I: Iterator<Item = Wrapping<usize>>>(iter: I) -> Wrapping<usize> { let mut a = Wrapping(0 as usize); for x in iter { a = a + x; } a } }');
   BufAdd(b, 'impl Wrapping<usize> { pub const MIN: Wrapping<usize> = Wrapping(usize::MIN); pub const MAX: Wrapping<usize> = Wrapping(usize::MAX); pub fn pow(self, e: u32) -> Wrapping<usize> { Wrapping(self.0.wrapp');
   BufLn(b, 'ing_pow(e)) } }');
-end;
-
-procedure PreludeChunk51(var b: TBuf);
-begin
   BufAdd(b, 'impl NonZero<usize> { pub const MIN: NonZero<usize> = NonZero(1); pub const MAX: NonZero<usize> = NonZero(usize::MAX); pub const fn new(n: usize) -> Option<NonZero<usize>> { if n == 0 { None } else { ');
   BufAdd(b, 'Some(NonZero(n)) } } pub const fn get(self) -> usize { self.0 } pub fn checked_add(self, o: usize) -> Option<NonZero<usize>> { match self.0.checked_add(o) { Some(v) => NonZero::<usize>::new(v), None =');
   BufAdd(b, '> None } } pub fn checked_mul(self, o: NonZero<usize>) -> Option<NonZero<usize>> { match self.0.checked_mul(o.0) { Some(v) => NonZero::<usize>::new(v), None => None } } pub fn leading_zeros(self) -> u');
@@ -52550,6 +53466,10 @@ begin
   BufAdd(b, '    impl<A: ::std::cmp::PartialEq, B: ::std::cmp::PartialEq, C: ::std::cmp::PartialEq, D: ::std::cmp::PartialEq> ::std::cmp::PartialEq for (A, B, C, D) { fn eq(&self, o: &(A, B, C, D)) -> bool { self.');
   BufLn(b, '0 == o.0 && self.1 == o.1 && self.2 == o.2 && self.3 == o.3 } }');
   BufLn(b, '    impl<A: ::std::cmp::Eq, B: ::std::cmp::Eq, C: ::std::cmp::Eq, D: ::std::cmp::Eq> ::std::cmp::Eq for (A, B, C, D) {}');
+end;
+
+procedure PreludeChunk54(var b: TBuf);
+begin
   BufAdd(b, '    impl<A: ::std::cmp::PartialOrd, B: ::std::cmp::PartialOrd, C: ::std::cmp::PartialOrd, D: ::std::cmp::PartialOrd> ::std::cmp::PartialOrd for (A, B, C, D) { fn partial_cmp(&self, o: &(A, B, C, D)) -');
   BufAdd(b, '> Option<::std::cmp::Ordering> { match self.0.partial_cmp(&o.0) { Some(::std::cmp::Ordering::Equal) => {} r => return r } match self.1.partial_cmp(&o.1) { Some(::std::cmp::Ordering::Equal) => {} r => ');
   BufLn(b, 'return r } match self.2.partial_cmp(&o.2) { Some(::std::cmp::Ordering::Equal) => {} r => return r } self.3.partial_cmp(&o.3) } }');
@@ -52719,6 +53639,9 @@ begin
   PreludeChunk49(b);
   PreludeChunk50(b);
   PreludeChunk51(b);
+  PreludeChunk52(b);
+  PreludeChunk53(b);
+  PreludeChunk54(b);
   s := BufStr(b);
   b.d := '';
 end;
@@ -55931,6 +56854,8 @@ begin
   PanicConstInst := RequestInst(FindStd('rt::panic_const', 'V'), nil);
   PanicBoundsInst := RequestInst(FindStd('rt::panic_bounds', 'V'), nil);
   StrEqFn := FindStd('str::__str_eq', 'V');
+  BytesEqFn := FindStd('str::__bytes_eq', 'V');
+  BytesEqPtrFn := FindStd('str::__bytes_eq_ptr', 'V');
   langStart := FindStd('rt::lang_start', 'V');
   MainInst := RequestInst(MainDef, nil);
   FnDefSig(MainDef, nil, params, ret);
@@ -56058,12 +56983,12 @@ begin
       WriteLn('panic="unwind"');
       WriteLn('target_arch="x86"');
       WriteLn('target_endian="little"');
-      if Opt.target = tgWin then WriteLn('target_family="windows"');
+      if (Opt.target = tgWin) or (Opt.target = tgOS2) then WriteLn('target_family="windows"');
       if Opt.target = tgLinux then WriteLn('target_family="unix"');
       WriteLn('target_os="' + TargetOS(Opt.target) + '"');
       WriteLn('target_pointer_width="64"');
       if Opt.target = tgLinux then WriteLn('unix');
-      if Opt.target = tgWin then WriteLn('windows');
+      if (Opt.target = tgWin) or (Opt.target = tgOS2) then WriteLn('windows');
     end
     else GenError('--print ' + Opt.printWhat + ' non pris en charge (cfg, target-triple, crate-name)', 2);
     Halt(0);
