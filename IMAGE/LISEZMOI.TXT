@@ -12354,3 +12354,29 @@ GLTEST /BENCHV donne en plus le CRC de chaque image de la scene.
 Dans QEMU (-icount shift=1), total des 11 scenes : 20 060 ms avant,
 13 210 ms avec la directive seule, 7 060 ms apres (-65 %).
 OPENGL.DLL : 243 712 -> 224 256 octets.
+
+C++ Developer : sources UTF-8 dans l'editeur (demande 381)
+----------------------------------------------------------
+Corrige (demande 381) : C++ Developer lisait les sources octet par
+octet ; un source en UTF-8 montrait ses octets bruts dans la police de
+PM (page de codes 850), par exemple "d|-pendance" au lieu de
+"dependance" dans gwbasic.c (depot corail-Purple). Un fichier qui
+commence par la marque EF BB BF (BOM), ou dont toutes les suites
+d'octets de 80h et plus sont de l'UTF-8 valide (au moins une), est
+maintenant lu comme de l'UTF-8 et montre en page 850 : accents et
+cadres. Un caractere que la page 850 n'a pas (symboles, emoji, autres
+alphabets) est montre par ? ou par un signe proche (E pour l'euro).
+Un fichier qui n'est pas de l'UTF-8 valide est lu comme avant.
+L'enregistrement ne perd rien : une ligne non modifiee est recopiee
+octet par octet (caracteres hors de la page 850, tabulations, espaces
+de fin, fin de ligne LF ou CR LF) ; dans une ligne modifiee, seul
+l'endroit change est reecrit ; une ligne effacee puis remise par
+Annuler reprend ses octets. Si des caracteres hors de la page 850
+devaient se perdre (ligne effacee, caractere remplace), une boite le
+dit et demande de confirmer. Un fichier UTF-8 reste en UTF-8 (avec
+son BOM), un fichier en page 850 reste en page 850. La ligne d'etat
+montre l'encodage (UTF-8, UTF-8 BOM ou Page 850) ; Fichier, Encodage
+choisit celui de l'enregistrement, ou rouvre le fichier en UTF-8 ou
+en page 850. Ouvrir puis enregistrer gwbasic.c sans modification
+redonne exactement le meme fichier ; F9 le compile comme avant
+(5 638 lignes). CPPDEV /TEST fait 125 essais.
