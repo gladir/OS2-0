@@ -12173,3 +12173,18 @@ programmes BASIC (INPUT, FOR, GOSUB...), SAVE, LOAD, FILES, NAME, KILL,
 MKDIR, CHDIR, RMDIR, OPEN, PRINT #, INPUT #, FIELD, GET et PUT sur le
 disque virtuel D:. FILES affiche 0 octet libre (gwbasic.rb le demande
 a la commande Unix df). En cible MS-DOS, gwbasic.rb est trop gros.
+
+ML : optimisations des registres d'OS2PC (demande 373)
+------------------------------------------------------
+
+ML.PAS est compile avec la directive {$OPTIMIZATION REGVAR,PEEPHOLE}
+d'OS2PC, et neuf petites routines (lexeur, acces aux tables) sont
+declarees Register. Le .OBJ, l'executable PE32 et le listing sont
+ecrits par tampons de 16 Ko ; les grandes tables sont allouees a la
+demande (le chargeur ne met plus 16 Mo a zero a chaque lancement) ;
+directives et mnemoniques sont reconnus par une table de hachage.
+Dans QEMU, les exemples de C:\ASMDEV passent de 8,51 a 1,75 s et un
+gros source de 7 628 lignes (OBJ et listing) de 10,09 a 1,38 s
+(directive seule : 8,33 et 9,77 s). Les fichiers produits, les
+messages et les codes de retour sont identiques octet pour octet.
+ML.EXE passe de 359 424 a 314 880 octets.
