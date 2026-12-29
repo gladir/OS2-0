@@ -12121,3 +12121,9 @@ s'ouvre dans l'explorateur. La liste est gardee dans CPPDEV.INI.
 Derriere un mandataire : SET HTTPS_PROXY=http://hote:port dans
 CONFIG.SYS. CPPC ne compile pas encore gwbasic.c (en-tetes POSIX
 dirent.h, sys/stat.h, termios.h, unistd.h... absents).
+
+Ruby Developer : Fermer le dossier (demande 372)
+------------------------------------------------
+Apres Fichier, Ouvrir un dossier..., l'article Fermer le dossier
+(explorateur) restait grise dans le menu. Ouvrir et fermer le dossier
+mettent maintenant les menus a jour.

@@ -2834,6 +2834,10 @@ Les fichiers <code>.RB</code>, <code>.RBW</code> et <code>.RBP</code> sont assoc
 
 <i>L'Explorateur à gauche (corail-Red : gwbasic.rb, LICENSE, README.md) ; gwbasic.rb (5 036 lignes) est ouvert par Entrée, à la place du document vide.</i>
 
+<b>Corrigé (demande 372).</b> Après <b>Fichier → Ouvrir un dossier...</b>, <b>Fermer le dossier (explorateur)</b> restait grisé dans le menu, et ne devenait actif qu'au redémarrage de Ruby Developer. Ouvrir et fermer le dossier mettent maintenant les menus à jour (le défaut a été relevé et corrigé en même temps dans C++ Developer, demande 371). Essayé dans QEMU : Ouvrir un dossier... sur <code>C:\RUBY</code>, puis Fichier : Fermer le dossier est actif ; après Fermer le dossier, il est de nouveau grisé.
+
+<img width="640" height="480" alt="OS2-Zero : Ruby Developer, menu Fichier après Ouvrir un dossier : Fermer le dossier (explorateur) est actif" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUBYDEV_FERMDOS.png" />
+
 ### Nouveau (demande 370) : Fichier, Télécharger un projet
 
 <b>Nouveau (demande 370).</b> Entre Fermer le dossier (explorateur) et Enregistrer, entre deux barres, le menu <b>Fichier</b> reçoit <b>Télécharger un projet...</b> (mnémonique P). Il ouvre la boîte <b>Télécharger des projets</b>. C'est la même boîte que dans [Python Developer](#nouveau-demande-356--fichier-télécharger-un-projet) et [Zero Node.js Developer](#nouveau-demande-357--fichier-télécharger-un-projet), avec les boutons <b>Télécharger</b>, <b>Ajouter...</b>, <b>Modifier...</b>, <b>Supprimer</b>, <b>Fermer</b> et <b>Aide</b>.

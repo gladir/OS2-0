@@ -5541,6 +5541,8 @@ Begin
   BuildPRecentMenu;
 End;
 
+Procedure MenuStates; Forward;
+
 { ouvrir le dossier D dans l'explorateur ; il devient le repertoire de
   travail (repertoire courant et celui des boites Ouvrir) }
 Function ExpOpen(D : String) : Boolean;
@@ -5579,6 +5581,8 @@ Begin
   For K := 0 To TrN - 1 Do
     If Not TrDir[K] And IsRubySrc(TrPath[K]) Then Inc(N);
   StatusMsg := 'Dossier ' + TrName[0] + ' : ' + IStr(N) + ' source(s) Ruby ; double-clic : ouvrir';
+  { Fichier, Fermer le dossier devient permis }
+  MenuStates;
   Redraw;
 End;
 
@@ -5593,6 +5597,7 @@ Begin
   End;
   GoDir(WorkDir);
   StatusMsg := Acc('Dossier ferm^e.');
+  If Not TestMode Then MenuStates;
   Redraw;
 End;
 
