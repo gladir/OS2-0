@@ -389,7 +389,7 @@ Begin
   ArCmd('Z|4|114|624|88|T|DLL partag'#130'es (00800000h '#133' 00FFFFFFh) : exports, puis noyau');
   ArCmd('B|10|132|118|67|B|PM|PMWIN 664 exp|PMGPI 575 exp|PMMERGE 1039');
   ArCmd('B|132|132|118|67|N|Base|DOSCALLS 320|VIO, KBD, MOU|SESMGR, NLS..');
-  ArCmd('B|254|132|118|67|T|R'#130'seau|TCPIP32 (BSD)|TLS32 client|E1000 ENA XEN');
+  ArCmd('B|254|132|118|67|T|R'#130'seau|TCPIP32 (BSD)|TLS32 cli+srv|E1000 ENA XEN');
   ArCmd('B|376|132|118|67|Y|Fichiers|HPFS.IFS (43)|NTFS, FAT32|SMB, VBOXSF');
   ArCmd('B|498|132|118|67|P|Multim'#130'dia|MDM, OPENGL|3 pilotes son|GAMEPAD CAMERA');
   ArCmd('Z|4|208|624|103|R|OS2KRNL : noyau 32 bits en anneau 0, PE charg'#130' '#133' 00100000h');
@@ -613,7 +613,7 @@ Begin
     '00h, KBDCALLS 0C80000h|MOUCALLS 00F40000h, MONCALLS|SESMGR 41, NLS, MSG, QUECALLS|NAMPIPES' +
     ', FKA, RMINFO, LIBUNI');
   ArCmd('B|320|96|306|97|T|R'#130'seau et multim'#130'dia|TCPIP32 29 exp. -> NETREQUEST (ord 1)|  E1000, PCNE' +
-    'T, ENA, XENNET|TLS32 7 exp. : client TLS 1.3 / 1.2|MDM 18 exp. -> AUDIOSTRATEGY (ord. 1)|' +
+    'T, ENA, XENNET|TLS32 16 exp.: client, serveur TLS|MDM 18 exp. -> AUDIOSTRATEGY (ord. 1)|' +
     'ICH/ES/SB ; GAMEPAD->CAMERA ; GAMERS');
   ArCmd('B|6|200|306|82|Y|Syst'#138'mes de fichiers (.IFS)|HPFS 00E00000h, NTFS 00A60000h|  43 points FS' +
     '_* chacun|SMB (TCPIP32), VBOXSF (HGCM)|appellent FSH_DoVolIO du noyau');
