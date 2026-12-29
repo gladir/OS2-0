@@ -12314,3 +12314,21 @@ Comme sous Win32, GetConsoleMode et SetConsoleMode echouent maintenant
 pour un fichier, un tuyau ou un handle standard redirige. Cela vaut pour
 les programmes Windows de CPPC, ADAC, COBOLC, F77C, MODULA2C, OBERONC,
 PL1C, RUBYC et TSC ; ceux pour OS/2 faisaient deja la difference.
+
+ARC : archives .ARC de SEA (demande 377)
+----------------------------------------
+Nouvelle commande portee du depot corail : ARC cree, lit, teste et
+extrait les archives .ARC de SEA (ARC 5.x, PKPAK), le format des BBS
+des annees 1980. ARC {amufdxeplvtc}[bswnoq][g<mot>] archive[.ARC]
+[fichiers] [/M:n] : a ajoute (jokers * et ?), m deplace, u met a
+jour, f rafraichit, d supprime, x et e extraient, p copie vers la
+sortie standard, l et v listent, t teste, c recompresse ; b garde une
+copie .BAK, s stocke, q prend Squashed, g chiffre avec un mot de
+passe, /M:2, /M:3, /M:8 ou /M:9 imposent la methode. ARC lit les
+methodes 1 a 9 (stocke, Packed, Squeezed, ancien Crunched, Crunched,
+Squashed) et ecrit les methodes 2, 3, 8 et 9 en gardant la plus
+courte, avec les memes donnees qu'ARC 5.21. ARC.EXE est optimise pour
+les registres d'OS2PC : au meme resultat octet pour octet, le banc
+d'essai (ajout, extraction et test de 700 000 octets dans chaque
+methode) passe de 26,2 a 11,9 s. Exemples : ARC a SAUVE *.TXT,
+ARC v SAUVE, ARC x SAUVE LISEZMOI.TXT.
