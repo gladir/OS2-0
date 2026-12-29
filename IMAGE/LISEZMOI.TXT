@@ -12096,3 +12096,127 @@ appellent alors la procedure avec la convention Pascal. Les DLL et les
 programmes LX gardent la convention _System. La console du Serveur Web
 se dessine ; le Convertisseur de format video, la Visionneuse video et
 AutraCAD n'ont plus besoin de leur propre contournement.
+
+
+C++ Developer : explorateur et Telecharger un projet (demande 371)
+------------------------------------------------------------------
+
+Le menu Fichier de C++ Developer (CPPDEV.EXE) recoit Ouvrir un
+dossier... et Fermer le dossier : l'arbre du dossier est dans la
+fenetre Explorateur, a gauche (dossiers d'abord, sans .git) ;
+double-clic ou Entree ouvre un fichier ou deplie un dossier, et le
+dossier devient le repertoire de travail. Fichier, Dossiers recents
+garde les 4 derniers dossiers. CPPDEV dossier ouvre le dossier dans
+l'explorateur.
+
+Fichier, Telecharger un projet... (entre deux barres, entre Fermer le
+dossier et Enregistrer) ouvre la boite Telecharger des projets :
+boutons Telecharger, Ajouter..., Modifier..., Supprimer, Fermer et
+Aide. Le projet predefini corail-Purple
+(https://github.com/gladir/corail-Purple, gwbasic.c, un interprete
+GW-BASIC ecrit en C) va dans C:\SOURCE\corail-Purple. Telecharger lance
+GIT.EXE clone (ou pull si le depot est deja la) sans bloquer le
+bureau ; la sortie de git va dans la fenetre Messages, puis le dossier
+s'ouvre dans l'explorateur. La liste est gardee dans CPPDEV.INI.
+Derriere un mandataire : SET HTTPS_PROXY=http://hote:port dans
+CONFIG.SYS. CPPC ne compile pas encore gwbasic.c (en-tetes POSIX
+dirent.h, sys/stat.h, termios.h, unistd.h... absents).
+
+Ruby Developer : Fermer le dossier (demande 372)
+------------------------------------------------
+Apres Fichier, Ouvrir un dossier..., l'article Fermer le dossier
+(explorateur) restait grise dans le menu. Ouvrir et fermer le dossier
+mettent maintenant les menus a jour.
+
+Emulateur NES : optimisations des registres d'OS2PC (demande 374)
+-----------------------------------------------------------------
+NES.PAS est compile avec la directive OPTIMIZATION REGVAR,PEEPHOLE
+d'OS2PC (Free Pascal ne la voit pas) et 54 petites routines sont
+Register (memoire du 6502, modes d'adressage, operations, PPU, APU,
+mappers, rangees de l'image). Le fond est dessine quatre points a la
+fois par tables, directement dans l'image ; les sprites de chaque
+ligne viennent de listes refaites seulement quand l'OAM change ;
+l'agrandissement et le tramage en 16 couleurs lisent des tables et
+les rangees repetees sont copiees par mots de 4 octets.
+
+Nouveau mode NES /BENCH [rom.nes ou masque] [images]
+[agrandissements] (sur COM1, sans fenetre ; par defaut C:\NES\*.NES,
+1200 images, 200 agrandissements) : temps de N images, CRC de toutes
+les images, du son et de la RAM, temps et CRC des agrandissements.
+
+Mesures dans QEMU (-icount shift=1, temps de l'invite, deux tours,
+NES /BENCH sur 5 ROM, 600 images chacune) : emulation 93,96 s avant,
+57,33 s avec la directive seule, 21,42 s apres (OS2DEMO.NES : 31, 52
+puis 140 images par seconde) ; agrandissements 17,34 -> 13,02 ->
+8,56 s ; dans la fenetre, vitesse maximale, 13 -> 62 a 63 images
+par seconde. Memes CRC des images, du son et de la RAM avant et apres
+(5 ROM du banc et 282 ROM d'essai) ; nestest, instructions et MMC3
+toujours reussis. NES.EXE passe de 185 344 a 165 888 octets.
+
+RUBYC : gwbasic.rb de corail-Red (corrige, demande 372)
+-------------------------------------------------------
+
+gwbasic.rb, le clone de GW-BASIC de corail-Red, se compile et marche :
+RUBYC accepte une affectation dans une branche du ternaire
+(a ? b : c += 1) et connait Regexp.union, et sa bibliotheque recoit,
+pour OS/2, Windows et MS-DOS : Dir (pwd, chdir, mkdir, rmdir, children,
+entries, glob, exist?, empty?), File.rename, directory?, writable?,
+binread, binwrite, stat, File::RDWR, CREAT et les autres modes, seek,
+pos, rewind, read(n), getc et readpartial sur un vrai descripteur,
+Array#pack et String#unpack, ENV, system, IO.popen en lecture seulement
+(par un fichier temporaire RBPOPEN.TMP dans TMP ; en ecriture :
+NotImplementedError), IO.select (approche), trap, Gem.win_platform?,
+tty? et, dans les expressions regulieres, (?<=...) et (?<!...). Un
+programme qui ne s'en sert pas est compile exactement comme avant.
+Essai : RUBYC /O:GW.EXE gwbasic.rb, puis GW dans une Fenetre OS/2 :
+programmes BASIC (INPUT, FOR, GOSUB...), SAVE, LOAD, FILES, NAME, KILL,
+MKDIR, CHDIR, RMDIR, OPEN, PRINT #, INPUT #, FIELD, GET et PUT sur le
+disque virtuel D:. FILES affiche 0 octet libre (gwbasic.rb le demande
+a la commande Unix df). En cible MS-DOS, gwbasic.rb est trop gros.
+
+ML : optimisations des registres d'OS2PC (demande 373)
+------------------------------------------------------
+
+ML.PAS est compile avec la directive {$OPTIMIZATION REGVAR,PEEPHOLE}
+d'OS2PC, et neuf petites routines (lexeur, acces aux tables) sont
+declarees Register. Le .OBJ, l'executable PE32 et le listing sont
+ecrits par tampons de 16 Ko ; les grandes tables sont allouees a la
+demande (le chargeur ne met plus 16 Mo a zero a chaque lancement) ;
+directives et mnemoniques sont reconnus par une table de hachage.
+Dans QEMU, les exemples de C:\ASMDEV passent de 8,51 a 1,75 s et un
+gros source de 7 628 lignes (OBJ et listing) de 10,09 a 1,38 s
+(directive seule : 8,33 et 9,77 s). Les fichiers produits, les
+messages et les codes de retour sont identiques octet pour octet.
+ML.EXE passe de 359 424 a 314 880 octets.
+
+Zero C# : serveur Kestrel, phase 4 (HTTPS, app.db, authentification)
+--------------------------------------------------------------------
+
+Un programme ASP.NET Core compile par Zero C# sert maintenant HTTPS :
+une adresse https:// (profil choisi par --launch-profile https,
+--urls, Kestrel:Endpoints) passe par TLS32.DLL, qui sait aussi etre
+le serveur d'une connexion TLS 1.3 (certificat ECDSA P-256). Sans
+certificat dans appsettings.json (Kestrel:Certificates:Default:Path
+et KeyPath, PEM ou DER), un certificat de developpement (localhost,
+127.0.0.1) est cree au premier demarrage dans C:\ASPNET\HTTPS, hors
+du projet. UseHttpsRedirection repond 307 vers le port HTTPS et
+UseHsts ajoute Strict-Transport-Security.
+UseSqlite garde les donnees d'EF Core dans un vrai fichier SQLite 3
+(app.db) : les migrations du programme sont appliquees au premier
+acces (__EFMigrationsHistory), SaveChanges recrit le fichier, et le
+fichier se lit avec n'importe quel outil SQLite.
+Authentification : AddAuthentication().AddCookie(), SignInAsync,
+SignOutAsync, [Authorize] (Roles, Policy) et [AllowAnonymous],
+AddAuthorization (politiques), User.Identity.Name ; le ticket est
+protege par la Data Protection (cle aleatoire dans C:\ASPNET\KEYS).
+Identity : AddDefaultIdentity, AddRoles, AddEntityFrameworkStores
+(utilisateurs et roles dans app.db), mots de passe au format
+d'Identity v3 (PBKDF2-HMAC-SHA256, 10 000 iterations), UserManager,
+SignInManager, verrouillage, RoleManager. Le projet CRM-DarkSlateBlue
+fonctionne de bout en bout : inscription, connexion, pages protegees,
+deconnexion, donnees gardees apres un redemarrage, HTTPS sur le port
+7097 de son launchSettings.json. RandomNumberGenerator tire ses
+octets de TLS32.DLL. Limites : un seul fil (une connexion occupe le
+serveur environ une seconde sous QEMU), fichier SQLite recrit en
+entier, pas de rotation des cles, sur le CD en direct les cles et le
+certificat sont recrees a chaque demarrage (C: est en memoire).

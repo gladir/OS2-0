@@ -38,8 +38,18 @@ Library TLS32;
   Les nombres aleatoires (cle privee X25519, nombres aleatoires du
   client) viennent d'un generateur SHA-256 alimente par le compteur de
   cycles du processeur (RDTSC) et l'horloge du systeme.
-  Une connexion a la fois (le navigateur charge ses ressources l'une
-  apres l'autre).
+  Une connexion a la fois cote client (le navigateur charge ses
+  ressources l'une apres l'autre).
+
+  Cote serveur (2026, phase 4 du serveur Kestrel de Zero C#, CSC.PAS) :
+  TLS 1.3 seulement, suite TLS_AES_128_GCM_SHA256, X25519, signature
+  ECDSA P-256 (SHA-256) ; certificat X.509 auto-signe cree par la DLL
+  (nom commun, subjectAltName DNS et IP) ou fourni (DER) ; jusqu'a
+  NSRV = 16 connexions a la fois, chacune avec ses tampons et ses cles ;
+  le client et le serveur peuvent servir en meme temps (un navigateur et
+  un serveur Kestrel). Aucune cle privee n'est ecrite dans un journal.
+  Les noms d'exportation existants ne changent pas (compatibilite du
+  Navigateur Web, de WGET et de WEBSRV).
 
   Points d'entree (convention _System) :
     TLSOPEN(Sock, PHost)       poignee de main sur la socket connectee
@@ -60,7 +70,39 @@ Library TLS32;
                                enregistrements dans le tampon) : un client
                                qui scrute la socket par select() doit
                                appeler TLSRECV tant que ce nombre n'est pas
-                               nul, la socket n'etant plus lisible }
+                               nul, la socket n'etant plus lisible
+    TLSRANDOM(PBuf, Len)       Len octets aleatoires (generateur SHA-256
+                               ci-dessus) ; rend Len (RandomNumberGenerator
+                               de Zero C#)
+    TLSSRVMKCERT(PCn, Ip, UnixNow, POut, Cap)
+                               cree une cle P-256 et un certificat
+                               auto-signe (CN et DNS PCn, IP Ip, valable
+                               de la veille de UnixNow a dix ans plus
+                               tard) ; POut recoit le
+                               certificat puis la cle (DER) ; rend
+                               (longueur du certificat) shl 16 or
+                               (longueur de la cle), ou -1
+    TLSSRVCERT(PCert, CLen, PKey, KLen)
+                               charge un certificat et sa cle (DER, cle
+                               EC P-256) ; rend un emplacement 0..3 ou -1
+    TLSSRVNEW(Sock, Slot)      nouvelle connexion serveur sur la socket
+                               acceptee Sock avec le certificat Slot ;
+                               rend une poignee 1..16 ou -1
+    TLSSRVRECV(H, PBuf, Len, Flags)
+                               fait avancer la poignee de main puis rend
+                               le texte dechiffre (au plus Len octets) ;
+                               Flags bit 0 : la socket est lisible (un
+                               recv au plus) ; rend > 0, 0 (rien pour
+                               l'instant) ou -1 (fin, erreur, alerte)
+    TLSSRVSEND(H, PBuf, Len)   chiffre et envoie (enregistrements de
+                               16384 octets) ; rend Len, -1 (erreur) ou
+                               -2 (poignee de main pas finie)
+    TLSSRVPENDING(H)           texte dechiffre ou enregistrements en
+                               attente dans la DLL
+    TLSSRVCLOSE(H)             close_notify et liberation de la poignee
+                               (la socket reste a fermer)
+    TLSSRVINFO(H)              etat de la connexion (octet bas) et
+                               derniere alerte recue (octet 2) }
 
 Function Send(S, B, L, F : LongInt) : LongInt; External 'TCPIP32' Name 'send';
 Function Recv(S, B, L, F : LongInt) : LongInt; External 'TCPIP32' Name 'recv';
@@ -150,6 +192,8 @@ Const
     $C2, $A2, $11, $16, $7A, $BB, $8C, $5E, $07, $9E, $09, $E2, $C8, $A8, $33, $9C);
 
   NCTX = 8;            { contextes SHA-256 }
+  NSRV = 16;           { connexions du serveur (TLSSRV*) }
+  NGCM = 2 + 2 * NSRV; { cles AES-GCM : 0 et 1 client, 2 + 2 * H et 3 + 2 * H serveur }
   RECMAX = 18432;      { corps d'un enregistrement TLS (16 Ko + 2 Ko) }
   NETCAP = 20480;
   HSCAP = 65536;
@@ -178,11 +222,11 @@ Var
   PrO : Array[0..127] Of Byte;
   { AES et GCM (0 : ecriture du client, 1 : lecture) }
   Xt2 : Array[0..255] Of Byte;
-  AesRk : Array[0..351] Of Byte;
-  GH : Array[0..7] Of LongInt;
+  AesRk : Array[0..NGCM * 176 - 1] Of Byte;
+  GH : Array[0..NGCM * 4 - 1] Of LongInt;
   GX : Array[0..3] Of LongInt;
-  GIv : Array[0..23] Of Byte;
-  GSeq : Array[0..1] Of LongInt;
+  GIv : Array[0..NGCM * 12 - 1] Of Byte;
+  GSeq : Array[0..NGCM - 1] Of LongInt;
   GNonce : Array[0..15] Of Byte;
   GAad : Array[0..15] Of Byte;
   { aleatoire }
@@ -1532,6 +1576,1184 @@ End;
 
 { --- NOYAU TLS : fin --- }
 
+{ --- SERVEUR TLS : debut (partage avec l'essai sur l'hote) --- }
+
+{ ==================================================================== }
+{ Serveur TLS 1.3 (TLSSRV*) : reprise de la partie serveur de WEBSRV    }
+{ (P-256, ECDSA, certificats X.509 auto-signes, poignee de main du      }
+{ serveur), avec un etat par connexion : jusqu'a NSRV connexions a la   }
+{ fois, chacune avec ses tampons, sa transcription et ses deux cles     }
+{ (emplacements GCM 2 + 2 * H et 3 + 2 * H). Les primitives (SHA-256,   }
+{ HMAC, HKDF, AES-GCM, X25519, aleatoire) sont celles du client ci-     }
+{ dessus ; le serveur n'utilise que des tampons a lui ou des tampons de }
+{ travail que le client ne garde pas d'un appel a l'autre (contexte     }
+{ SHA-256 6), de sorte qu'un navigateur (client) et un serveur Kestrel  }
+{ peuvent utiliser la DLL en meme temps.                                }
+{ ==================================================================== }
+
+Type
+  TBytes = Array[0..$3FFFFFFF] Of Byte;
+  PBytes = ^TBytes;
+  TB32 = Array[0..31] Of Byte;
+  TBuf = Record
+    P : PBytes;
+    Len, Cap : LongInt;
+  End;
+
+Const
+  SRXCAP = 16384 + 512;    { tampon de reception (un enregistrement entier) }
+  STRCAP = 12288;          { transcription de la poignee de main }
+  NCERT = 4;               { certificats charges (un par serveur Kestrel) }
+  CERTCAP = 4096;
+  ARCAP = 65536;           { tampons DER (creation du certificat) }
+  ARBLK = 2048;
+
+Var
+  SvUsed : Array[0..NSRV - 1] Of Boolean;
+  SvSock, SvSt, SvRxN, SvPlA, SvPlN, SvTrN, SvAlert, SvTick, SvSlot : Array[0..NSRV - 1] Of LongInt;
+  SvWrOn, SvRdOn : Array[0..NSRV - 1] Of Boolean;
+  SvRx : Array[0..NSRV * SRXCAP - 1] Of Byte;
+  SvTr : Array[0..NSRV * STRCAP - 1] Of Byte;
+  SvSec : Array[0..NSRV * 160 - 1] Of Byte;  { HS 0, CHS 32, SHS 64, MS 96, CAP 128 }
+  CertUsed : Array[0..NCERT - 1] Of Boolean;
+  CertLen, CertTick : Array[0..NCERT - 1] Of LongInt;
+  CertB : Array[0..NCERT * CERTCAP - 1] Of Byte;
+  CertKey : Array[0..NCERT * 32 - 1] Of Byte;
+  Arena : Array[0..ARCAP - 1] Of Byte;
+  ArP : LongInt;
+  SvBusy : Boolean;
+  SvOut : Array[0..8191] Of Byte;
+  SvOutN : LongInt;
+  SvBd : Array[0..CERTCAP + 64] Of Byte;
+  SvBdN : LongInt;
+  SvTx : Array[0..16384 + 63] Of Byte;
+  SvHash, SvH2, SvFk, SvVd, SvPriv, SvPub, SvPeer, SvShared, SvZero, SvDer, SvEmpty, SvSr, SvSs, SvCvH : TB32;
+  SvTbs : Array[0..159] Of Byte;
+  SvSeed : Array[0..95] Of Byte;
+  SigTmp : Array[0..79] Of Byte;
+  SvSerial : Array[0..7] Of Byte;
+  SvK : Array[0..31] Of Byte;
+  SvNow : LongInt;
+
+Function SvG16(P : PBytes; O : LongInt) : LongInt;
+Begin
+  SvG16 := (P^[O] Shl 8) Or P^[O + 1];
+End;
+
+Function SvG24(P : PBytes; O : LongInt) : LongInt;
+Begin
+  SvG24 := (P^[O] Shl 16) Or (P^[O + 1] Shl 8) Or P^[O + 2];
+End;
+
+Function RxA(H : LongInt) : LongInt;
+Begin
+  RxA := LongInt(@SvRx[H * SRXCAP]);
+End;
+
+Function TrA(H : LongInt) : LongInt;
+Begin
+  TrA := LongInt(@SvTr[H * STRCAP]);
+End;
+
+Function SecA(H, Off : LongInt) : LongInt;
+Begin
+  SecA := LongInt(@SvSec[H * 160 + Off]);
+End;
+
+{ condensat SHA-256 de N octets (contexte 6) }
+Procedure SvSha(P : PBytes; N : LongInt; Out_ : PBytes);
+Var I : LongInt;
+Begin
+  ShaInit(6);
+  If N > 0 Then ShaUpd(6, LongInt(P), N);
+  ShaFinal(6, LongInt(@SvHash));
+  For I := 0 To 31 Do Out_^[I] := SvHash[I];
+End;
+
+{ --- tampons DER : pris dans Arena, remise a zero a chaque appel --- }
+
+Procedure BufInit(Var B : TBuf);
+Begin
+  B.Len := 0;
+  If ArP + ARBLK <= ARCAP Then
+  Begin
+    B.P := PBytes(@Arena[ArP]);
+    B.Cap := ARBLK;
+    ArP := ArP + ARBLK;
+  End
+  Else
+  Begin
+    B.P := PBytes(@Arena[0]);
+    B.Cap := 0;
+  End;
+End;
+
+Procedure BufFree(Var B : TBuf);
+Begin
+  B.Len := 0;
+End;
+
+Procedure BufAddB(Var B : TBuf; P : PBytes; N : LongInt);
+Var I : LongInt;
+Begin
+  If (N <= 0) Or (B.Len + N > B.Cap) Then Exit;
+  For I := 0 To N - 1 Do B.P^[B.Len + I] := P^[I];
+  B.Len := B.Len + N;
+End;
+
+Procedure BufAddC(Var B : TBuf; V : LongInt);
+Begin
+  If B.Len + 1 > B.Cap Then Exit;
+  B.P^[B.Len] := V And 255;
+  Inc(B.Len);
+End;
+
+{ ==================================================================== }
+{ P-256 : nombres de 270 bits en 18 chiffres de 15 bits (produits sur   }
+{ 30 bits : pas de debordement des entiers de 32 bits), multiplication   }
+{ de Montgomery generale (modules p et n) - repris de WEBSRV            }
+{ ==================================================================== }
+
+Const
+  NL = 18;
+  LM = $7FFF;
+
+Type
+  TBig = Array[0..NL - 1] Of LongInt;
+  TMod = Record
+    M, R2, One : TBig;
+    MInv : LongInt;
+  End;
+  TPt = Record
+    X, Y, Z : TBig;     { jacobiennes, domaine de Montgomery ; Z = 0 : infini }
+  End;
+
+Var
+  ModP, ModN : TMod;
+  GxM, GyM : TBig;
+  BM : TBig;
+  EccReady : Boolean;
+  EccB : TB32;
+
+Procedure BigZero(Var A : TBig);
+Var I : LongInt;
+Begin
+  For I := 0 To NL - 1 Do A[I] := 0;
+End;
+
+Function BigIsZero(Var A : TBig) : Boolean;
+Var I, V : LongInt;
+Begin
+  V := 0;
+  For I := 0 To NL - 1 Do V := V Or A[I];
+  BigIsZero := V = 0;
+End;
+
+Function BigCmp(Var A, B : TBig) : LongInt;
+Var I : LongInt;
+Begin
+  BigCmp := 0;
+  For I := NL - 1 DownTo 0 Do
+    If A[I] <> B[I] Then
+    Begin
+      If A[I] > B[I] Then BigCmp := 1 Else BigCmp := -1;
+      Exit;
+    End;
+End;
+
+Procedure BigSubIn(Var A, B : TBig);
+Var I, C, V : LongInt;
+Begin
+  C := 0;
+  For I := 0 To NL - 1 Do
+  Begin
+    V := A[I] - B[I] - C;
+    If V < 0 Then
+    Begin
+      V := V + 32768; C := 1;
+    End
+    Else C := 0;
+    A[I] := V;
+  End;
+End;
+
+Procedure BigFromBytes(Var A : TBig; P : PBytes);
+Var I, B : LongInt;
+Begin
+  BigZero(A);
+  For I := 0 To 255 Do
+  Begin
+    B := (P^[31 - (I Div 8)] Shr (I And 7)) And 1;
+    If B <> 0 Then A[I Div 15] := A[I Div 15] Or (1 Shl (I Mod 15));
+  End;
+End;
+
+Procedure BigToBytes(Var A : TBig; P : PBytes);
+Var I : LongInt;
+Begin
+  For I := 0 To 31 Do P^[I] := 0;
+  For I := 0 To 255 Do
+    If ((A[I Div 15] Shr (I Mod 15)) And 1) <> 0 Then
+      P^[31 - (I Div 8)] := P^[31 - (I Div 8)] Or (1 Shl (I And 7));
+End;
+
+Procedure ModAdd(Var R : TBig; Var A, B : TBig; Var Md : TMod);
+Var I, C, V : LongInt;
+Begin
+  C := 0;
+  For I := 0 To NL - 1 Do
+  Begin
+    V := A[I] + B[I] + C;
+    R[I] := V And LM;
+    C := V Shr 15;
+  End;
+  If BigCmp(R, Md.M) >= 0 Then BigSubIn(R, Md.M);
+End;
+
+Procedure ModSub(Var R : TBig; Var A, B : TBig; Var Md : TMod);
+Var I, C, V : LongInt;
+Begin
+  C := 0;
+  For I := 0 To NL - 1 Do
+  Begin
+    V := A[I] - B[I] - C;
+    If V < 0 Then
+    Begin
+      V := V + 32768; C := 1;
+    End
+    Else C := 0;
+    R[I] := V;
+  End;
+  If C <> 0 Then
+  Begin
+    C := 0;
+    For I := 0 To NL - 1 Do
+    Begin
+      V := R[I] + Md.M[I] + C;
+      R[I] := V And LM;
+      C := V Shr 15;
+    End;
+  End;
+End;
+
+{ R := A * B / 2^270 mod M }
+Procedure MontMul(Var R : TBig; Var A, B : TBig; Var Md : TMod);
+Var T : Array[0..NL + 1] Of LongInt; I, J, S, C, M : LongInt; Q : TBig;
+Begin
+  For I := 0 To NL + 1 Do T[I] := 0;
+  For I := 0 To NL - 1 Do
+  Begin
+    C := 0;
+    For J := 0 To NL - 1 Do
+    Begin
+      S := T[J] + A[I] * B[J] + C;
+      T[J] := S And LM;
+      C := S Shr 15;
+    End;
+    S := T[NL] + C;
+    T[NL] := S And LM;
+    T[NL + 1] := S Shr 15;
+    M := (T[0] * Md.MInv) And LM;
+    S := T[0] + M * Md.M[0];
+    C := S Shr 15;
+    For J := 1 To NL - 1 Do
+    Begin
+      S := T[J] + M * Md.M[J] + C;
+      T[J - 1] := S And LM;
+      C := S Shr 15;
+    End;
+    S := T[NL] + C;
+    T[NL - 1] := S And LM;
+    C := S Shr 15;
+    T[NL] := T[NL + 1] + C;
+  End;
+  For I := 0 To NL - 1 Do Q[I] := T[I];
+  If (T[NL] <> 0) Or (BigCmp(Q, Md.M) >= 0) Then BigSubIn(Q, Md.M);
+  R := Q;
+End;
+
+Procedure ModSetup(Var Md : TMod; P : PBytes);
+Var I, Inv : LongInt; T : TBig;
+Begin
+  BigFromBytes(Md.M, P);
+  Inv := Md.M[0];
+  For I := 1 To 5 Do Inv := (Inv * (2 - ((Md.M[0] * Inv) And LM))) And LM;
+  Md.MInv := (32768 - Inv) And LM;
+  BigZero(T);
+  T[0] := 1;
+  For I := 1 To 540 Do
+  Begin
+    ModAdd(T, T, T, Md);
+    If I = 270 Then Md.One := T;
+  End;
+  Md.R2 := T;
+End;
+
+Procedure ToMont(Var R : TBig; Var A : TBig; Var Md : TMod);
+Begin
+  MontMul(R, A, Md.R2, Md);
+End;
+
+Procedure FromMont(Var R : TBig; Var A : TBig; Var Md : TMod);
+Var One : TBig;
+Begin
+  BigZero(One);
+  One[0] := 1;
+  MontMul(R, A, One, Md);
+End;
+
+Procedure ModInv(Var R : TBig; Var A : TBig; Var Md : TMod);
+Var E, Acc : TBig; I : LongInt;
+Begin
+  E := Md.M;
+  I := 0;
+  E[0] := E[0] - 2;
+  While E[I] < 0 Do
+  Begin
+    E[I] := E[I] + 32768;
+    Inc(I);
+    E[I] := E[I] - 1;
+  End;
+  Acc := Md.One;
+  For I := 269 DownTo 0 Do
+  Begin
+    MontMul(Acc, Acc, Acc, Md);
+    If ((E[I Div 15] Shr (I Mod 15)) And 1) <> 0 Then MontMul(Acc, Acc, A, Md);
+  End;
+  R := Acc;
+End;
+
+Const
+  P256P : Array[0..31] Of Byte = ($FF, $FF, $FF, $FF, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00,
+    $00, $00, $00, $00, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF);
+  P256N : Array[0..31] Of Byte = ($FF, $FF, $FF, $FF, $00, $00, $00, $00, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF,
+    $BC, $E6, $FA, $AD, $A7, $17, $9E, $84, $F3, $B9, $CA, $C2, $FC, $63, $25, $51);
+  P256B : Array[0..31] Of Byte = ($5A, $C6, $35, $D8, $AA, $3A, $93, $E7, $B3, $EB, $BD, $55, $76, $98, $86, $BC,
+    $65, $1D, $06, $B0, $CC, $53, $B0, $F6, $3B, $CE, $3C, $3E, $27, $D2, $60, $4B);
+  P256Gx : Array[0..31] Of Byte = ($6B, $17, $D1, $F2, $E1, $2C, $42, $47, $F8, $BC, $E6, $E5, $63, $A4, $40, $F2,
+    $77, $03, $7D, $81, $2D, $EB, $33, $A0, $F4, $A1, $39, $45, $D8, $98, $C2, $96);
+  P256Gy : Array[0..31] Of Byte = ($4F, $E3, $42, $E2, $FE, $1A, $7F, $9B, $8E, $E7, $EB, $4A, $7C, $0F, $9E, $16,
+    $2B, $CE, $33, $57, $6B, $31, $5E, $CE, $CB, $B6, $40, $68, $37, $BF, $51, $F5);
+
+Procedure EccInit;
+Var T : TBig; I : LongInt;
+Begin
+  If EccReady Then Exit;
+  For I := 0 To 31 Do EccB[I] := P256P[I];
+  ModSetup(ModP, @EccB);
+  For I := 0 To 31 Do EccB[I] := P256N[I];
+  ModSetup(ModN, @EccB);
+  For I := 0 To 31 Do EccB[I] := P256Gx[I];
+  BigFromBytes(T, @EccB); ToMont(GxM, T, ModP);
+  For I := 0 To 31 Do EccB[I] := P256Gy[I];
+  BigFromBytes(T, @EccB); ToMont(GyM, T, ModP);
+  For I := 0 To 31 Do EccB[I] := P256B[I];
+  BigFromBytes(T, @EccB); ToMont(BM, T, ModP);
+  EccReady := True;
+End;
+
+{ doublement (a = -3) }
+Procedure PtDbl(Var R : TPt; Var P : TPt);
+Var Delta, Gamma, Beta, Alpha, T1, T2, T3 : TBig;
+Begin
+  If BigIsZero(P.Z) Then
+  Begin
+    R := P;
+    Exit;
+  End;
+  MontMul(Delta, P.Z, P.Z, ModP);
+  MontMul(Gamma, P.Y, P.Y, ModP);
+  MontMul(Beta, P.X, Gamma, ModP);
+  ModSub(T1, P.X, Delta, ModP);
+  ModAdd(T2, P.X, Delta, ModP);
+  MontMul(T3, T1, T2, ModP);
+  ModAdd(Alpha, T3, T3, ModP);
+  ModAdd(Alpha, Alpha, T3, ModP);
+  ModAdd(T1, P.Y, P.Z, ModP);
+  MontMul(T2, T1, T1, ModP);
+  ModSub(T2, T2, Gamma, ModP);
+  ModSub(R.Z, T2, Delta, ModP);
+  ModAdd(Beta, Beta, Beta, ModP);
+  ModAdd(Beta, Beta, Beta, ModP);
+  MontMul(T1, Alpha, Alpha, ModP);
+  ModAdd(T2, Beta, Beta, ModP);
+  ModSub(R.X, T1, T2, ModP);
+  ModSub(T1, Beta, R.X, ModP);
+  MontMul(T2, Alpha, T1, ModP);
+  MontMul(T3, Gamma, Gamma, ModP);
+  ModAdd(T3, T3, T3, ModP);
+  ModAdd(T3, T3, T3, ModP);
+  ModAdd(T3, T3, T3, ModP);
+  ModSub(R.Y, T2, T3, ModP);
+End;
+
+{ R := P + Q, Q affine (Z = 1) : X2, Y2 }
+Procedure PtAddAff(Var R : TPt; Var P : TPt; Var X2, Y2 : TBig);
+Var Z1Z1, U2, S2, H, HH, I_, J, Rr, V, T1, T2 : TBig; Q : TPt;
+Begin
+  If BigIsZero(P.Z) Then
+  Begin
+    R.X := X2; R.Y := Y2; R.Z := ModP.One;
+    Exit;
+  End;
+  MontMul(Z1Z1, P.Z, P.Z, ModP);
+  MontMul(U2, X2, Z1Z1, ModP);
+  MontMul(T1, P.Z, Z1Z1, ModP);
+  MontMul(S2, Y2, T1, ModP);
+  ModSub(H, U2, P.X, ModP);
+  ModSub(T1, S2, P.Y, ModP);
+  If BigIsZero(H) Then
+  Begin
+    If BigIsZero(T1) Then PtDbl(R, P)
+    Else BigZero(R.Z);
+    Exit;
+  End;
+  MontMul(HH, H, H, ModP);
+  ModAdd(I_, HH, HH, ModP);
+  ModAdd(I_, I_, I_, ModP);
+  MontMul(J, H, I_, ModP);
+  ModAdd(Rr, T1, T1, ModP);
+  MontMul(V, P.X, I_, ModP);
+  MontMul(T1, Rr, Rr, ModP);
+  ModSub(T1, T1, J, ModP);
+  ModSub(T1, T1, V, ModP);
+  ModSub(Q.X, T1, V, ModP);
+  ModSub(T1, V, Q.X, ModP);
+  MontMul(T2, Rr, T1, ModP);
+  MontMul(T1, P.Y, J, ModP);
+  ModAdd(T1, T1, T1, ModP);
+  ModSub(Q.Y, T2, T1, ModP);
+  ModAdd(T1, P.Z, H, ModP);
+  MontMul(T2, T1, T1, ModP);
+  ModSub(T2, T2, Z1Z1, ModP);
+  ModSub(Q.Z, T2, HH, ModP);
+  R := Q;
+End;
+
+{ K * G -> X, Y affines (octets) }
+Procedure EcMulG(K : PBytes; X, Y : PBytes);
+Var P : TPt; I : LongInt; Zi, Z2, T, A : TBig;
+Begin
+  EccInit;
+  BigZero(P.X); BigZero(P.Y); BigZero(P.Z);
+  For I := 255 DownTo 0 Do
+  Begin
+    PtDbl(P, P);
+    If ((K^[31 - (I Div 8)] Shr (I And 7)) And 1) <> 0 Then PtAddAff(P, P, GxM, GyM);
+  End;
+  ModInv(Zi, P.Z, ModP);
+  MontMul(Z2, Zi, Zi, ModP);
+  MontMul(T, P.X, Z2, ModP);
+  FromMont(A, T, ModP);
+  BigToBytes(A, X);
+  MontMul(T, Z2, Zi, ModP);
+  MontMul(T, P.Y, T, ModP);
+  FromMont(A, T, ModP);
+  BigToBytes(A, Y);
+End;
+
+{ cle privee aleatoire (1 <= d < n) }
+Procedure EcKeyGen(D : PBytes);
+Var T : TBig; I : LongInt;
+Begin
+  EccInit;
+  Repeat
+    RandFill(LongInt(@SvK), 32);
+    For I := 0 To 31 Do D^[I] := SvK[I];
+    BigFromBytes(T, D);
+  Until (Not BigIsZero(T)) And (BigCmp(T, ModN.M) < 0);
+  For I := 0 To 31 Do SvK[I] := 0;
+End;
+
+{ signature ECDSA-SHA256 de Hash (32 octets) avec la cle D : R, S ; le
+  nombre k vient de HMAC(cle, cle | condensat | aleatoire) : jamais
+  repete, meme si le generateur aleatoire etait faible }
+Procedure EcSign(D, Hash : PBytes; R, S : PBytes);
+Var K, X, Y : TB32; Kb, Rb, Eb, Db, Km, Rm, Em, Dm, Ki, T, Sb : TBig; I : LongInt;
+Begin
+  EccInit;
+  Repeat
+    For I := 0 To 31 Do SvSeed[I] := D^[I];
+    For I := 0 To 31 Do SvSeed[32 + I] := Hash^[I];
+    RandFill(LongInt(@SvSeed) + 64, 32);
+    For I := 0 To 31 Do SvK[I] := D^[I];
+    Hmac(LongInt(@SvK), 32, LongInt(@SvSeed), 96, LongInt(@SvH2));
+    For I := 0 To 31 Do K[I] := SvH2[I];
+    BigFromBytes(Kb, @K);
+    If BigCmp(Kb, ModN.M) >= 0 Then BigSubIn(Kb, ModN.M);
+    If BigIsZero(Kb) Then Continue;
+    EcMulG(@K, @X, @Y);
+    BigFromBytes(Rb, @X);
+    If BigCmp(Rb, ModN.M) >= 0 Then BigSubIn(Rb, ModN.M);
+    If BigIsZero(Rb) Then Continue;
+    BigFromBytes(Eb, Hash);
+    If BigCmp(Eb, ModN.M) >= 0 Then BigSubIn(Eb, ModN.M);
+    BigFromBytes(Db, D);
+    { s = k^-1 (e + r d) mod n }
+    ToMont(Km, Kb, ModN); ToMont(Rm, Rb, ModN); ToMont(Em, Eb, ModN); ToMont(Dm, Db, ModN);
+    ModInv(Ki, Km, ModN);
+    MontMul(T, Rm, Dm, ModN);
+    ModAdd(T, T, Em, ModN);
+    MontMul(T, Ki, T, ModN);
+    FromMont(Sb, T, ModN);
+    If BigIsZero(Sb) Then Continue;
+    BigToBytes(Rb, R);
+    BigToBytes(Sb, S);
+    For I := 0 To 31 Do
+    Begin
+      SvK[I] := 0; SvSeed[I] := 0; K[I] := 0;
+    End;
+    Exit;
+  Until False;
+End;
+
+{ ==================================================================== }
+{ DER (ASN.1) et certificat X.509 auto-signe - repris de WEBSRV        }
+{ ==================================================================== }
+
+Procedure DerHdr(Var B : TBuf; Tag, Len : LongInt);
+Begin
+  BufAddC(B, Tag);
+  If Len < 128 Then BufAddC(B, Len)
+  Else If Len < 256 Then
+  Begin
+    BufAddC(B, $81); BufAddC(B, Len);
+  End
+  Else
+  Begin
+    BufAddC(B, $82); BufAddC(B, Len Shr 8); BufAddC(B, Len And 255);
+  End;
+End;
+
+Procedure DerWrap(Var Dst : TBuf; Tag : LongInt; Var Src : TBuf);
+Begin
+  DerHdr(Dst, Tag, Src.Len);
+  BufAddB(Dst, Src.P, Src.Len);
+End;
+
+Procedure DerUInt(Var B : TBuf; P : PBytes; N : LongInt);
+Var K : LongInt;
+Begin
+  K := 0;
+  While (K < N - 1) And (P^[K] = 0) Do Inc(K);
+  If P^[K] >= $80 Then
+  Begin
+    DerHdr(B, 2, N - K + 1);
+    BufAddC(B, 0);
+  End
+  Else DerHdr(B, 2, N - K);
+  BufAddB(B, @P^[K], N - K);
+End;
+
+Procedure DerBytes(Var B : TBuf; Const S : String);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do BufAddC(B, Ord(S[K]));
+End;
+
+Procedure EcSigDer(R, S : PBytes; Var Out_ : TBuf);
+Var B : TBuf;
+Begin
+  BufInit(B);
+  DerUInt(B, R, 32);
+  DerUInt(B, S, 32);
+  DerWrap(Out_, $30, B);
+  BufFree(B);
+End;
+
+Procedure DerName(Var Out_ : TBuf; Cn : String);
+Var A, B, C : TBuf;
+Begin
+  BufInit(A); BufInit(B); BufInit(C);
+  DerBytes(A, #$06#$03#$55#$04#$03);
+  DerHdr(A, $0C, Length(Cn));
+  DerBytes(A, Cn);
+  DerWrap(B, $30, A);
+  DerWrap(C, $31, B);
+  DerWrap(Out_, $30, C);
+End;
+
+Function SvPad2(V : LongInt) : String;
+Begin
+  SvPad2 := Chr(48 + (V Div 10) Mod 10) + Chr(48 + V Mod 10);
+End;
+
+Function UtcTime(T : LongInt) : String;
+Var Y, Mo, D, H, Mi, S, Days, Z_, Era, Doe, Yoe, Doy, Mp : LongInt;
+Begin
+  If T < 0 Then T := 0;
+  Days := T Div 86400;
+  T := T Mod 86400;
+  H := T Div 3600; Mi := (T Div 60) Mod 60; S := T Mod 60;
+  Z_ := Days + 719468;
+  Era := Z_ Div 146097;
+  Doe := Z_ - Era * 146097;
+  Yoe := (Doe - Doe Div 1460 + Doe Div 36524 - Doe Div 146096) Div 365;
+  Y := Yoe + Era * 400;
+  Doy := Doe - (365 * Yoe + Yoe Div 4 - Yoe Div 100);
+  Mp := (5 * Doy + 2) Div 153;
+  D := Doy - (153 * Mp + 2) Div 5 + 1;
+  If Mp < 10 Then Mo := Mp + 3 Else Mo := Mp - 9;
+  If Mo <= 2 Then Inc(Y);
+  UtcTime := SvPad2(Y Mod 100) + SvPad2(Mo) + SvPad2(D) + SvPad2(H) + SvPad2(Mi) + SvPad2(S) + 'Z';
+End;
+
+{ certificat auto-signe (DER) pour le nom Cn (et l'adresse Ip si non
+  nulle), cle D, valable d'hier a dans 10 ans }
+Procedure MakeCert(Cn : String; Ip : LongInt; D : PBytes; Var Cert : TBuf);
+Var Tbs, A, B, C : TBuf; X, Y, H : TB32;
+Begin
+  BufInit(Tbs); BufInit(A); BufInit(B); BufInit(C);
+  EcMulG(D, @X, @Y);
+  DerBytes(Tbs, #$A0#$03#$02#$01#$02);
+  RandFill(LongInt(@SvSerial), 8);
+  SvSerial[0] := SvSerial[0] And $7F;
+  DerUInt(Tbs, @SvSerial, 8);
+  DerBytes(Tbs, #$30#$0A#$06#$08#$2A#$86#$48#$CE#$3D#$04#$03#$02);
+  DerName(Tbs, Cn);
+  DerHdr(A, $17, 13); DerBytes(A, UtcTime(SvNow - 86400));
+  DerHdr(A, $17, 13); DerBytes(A, UtcTime(SvNow + 3650 * 86400));
+  DerWrap(Tbs, $30, A);
+  A.Len := 0;
+  DerName(Tbs, Cn);
+  DerBytes(A, #$30#$13#$06#$07#$2A#$86#$48#$CE#$3D#$02#$01#$06#$08#$2A#$86#$48#$CE#$3D#$03#$01#$07);
+  DerHdr(A, $03, 66);
+  BufAddC(A, 0); BufAddC(A, 4);
+  BufAddB(A, @X, 32); BufAddB(A, @Y, 32);
+  DerWrap(Tbs, $30, A);
+  A.Len := 0;
+  { extension subjectAltName : DNS:Cn, IP }
+  DerHdr(B, $82, Length(Cn)); DerBytes(B, Cn);
+  If Ip <> 0 Then
+  Begin
+    DerHdr(B, $87, 4);
+    BufAddC(B, Sr(Ip, 24)); BufAddC(B, Sr(Ip, 16) And 255); BufAddC(B, Sr(Ip, 8) And 255);
+    BufAddC(B, Ip And 255);
+  End;
+  DerWrap(C, $30, B);
+  DerBytes(A, #$06#$03#$55#$1D#$11);
+  DerWrap(A, $04, C);
+  B.Len := 0;
+  DerWrap(B, $30, A);
+  A.Len := 0;
+  DerWrap(A, $30, B);
+  DerWrap(Tbs, $A3, A);
+  A.Len := 0;
+  DerWrap(A, $30, Tbs);
+  SvSha(A.P, A.Len, @H);
+  EcSign(D, @H, @SvSr, @SvSs);
+  B.Len := 0;
+  EcSigDer(@SvSr, @SvSs, B);
+  DerBytes(A, #$30#$0A#$06#$08#$2A#$86#$48#$CE#$3D#$04#$03#$02);
+  DerHdr(A, $03, B.Len + 1);
+  BufAddC(A, 0);
+  BufAddB(A, B.P, B.Len);
+  DerWrap(Cert, $30, A);
+End;
+
+{ cle privee SEC1 (EC PRIVATE KEY) }
+Procedure MakeKeyDer(D : PBytes; Var Out_ : TBuf);
+Var A, B : TBuf; X, Y : TB32;
+Begin
+  BufInit(A); BufInit(B);
+  EcMulG(D, @X, @Y);
+  DerBytes(A, #$02#$01#$01);
+  DerHdr(A, $04, 32); BufAddB(A, D, 32);
+  DerBytes(A, #$A0#$0A#$06#$08#$2A#$86#$48#$CE#$3D#$03#$01#$07);
+  DerHdr(B, $03, 66); BufAddC(B, 0); BufAddC(B, 4); BufAddB(B, @X, 32); BufAddB(B, @Y, 32);
+  DerWrap(A, $A1, B);
+  DerWrap(Out_, $30, A);
+End;
+
+{ ==================================================================== }
+{ Poignee de main et enregistrements du serveur                         }
+{ ==================================================================== }
+
+Procedure SvNonce(D : LongInt);
+Var I, S : LongInt;
+Begin
+  S := GSeq[D];
+  For I := 0 To 11 Do GNonce[I] := GIv[D * 12 + I];
+  GNonce[8] := GNonce[8] Xor Sr(S, 24);
+  GNonce[9] := GNonce[9] Xor (Sr(S, 16) And 255);
+  GNonce[10] := GNonce[10] Xor (Sr(S, 8) And 255);
+  GNonce[11] := GNonce[11] Xor (S And 255);
+End;
+
+{ cles d'un sens (emplacement GCM D) a partir d'un secret de trafic }
+Procedure SvKeys(D, SA : LongInt);
+Var I : LongInt;
+Begin
+  ExpandLabel(SA, 'key', 0, 0, LongInt(@SvK), 16);
+  ExpandLabel(SA, 'iv', 0, 0, LongInt(@SvK) + 16, 12);
+  GcmInit(D, LongInt(@SvK));
+  MoveB(LongInt(@SvK) + 16, LongInt(@GIv) + D * 12, 12);
+  GSeq[D] := 0;
+  For I := 0 To 31 Do SvK[I] := 0;
+End;
+
+Function SvSendAll(H, A, N : LongInt) : Boolean;
+Var K, R : LongInt;
+Begin
+  SvSendAll := False;
+  K := 0;
+  SvBusy := True;
+  While K < N Do
+  Begin
+    R := NetSend(SvSock[H], A + K, N - K);
+    If R <= 0 Then
+    Begin
+      SvBusy := False;
+      SvSt[H] := 3;
+      Exit;
+    End;
+    K := K + R;
+  End;
+  SvBusy := False;
+  SvSendAll := True;
+End;
+
+{ un enregistrement de type Typ (N <= 16384 octets en A) }
+Function SvSendRec(H, Typ, A, N : LongInt) : Boolean;
+Var L, D : LongInt;
+Begin
+  If Not SvWrOn[H] Then
+  Begin
+    SvTx[0] := Typ; SvTx[1] := 3; SvTx[2] := 3; SvTx[3] := N Shr 8; SvTx[4] := N And 255;
+    MoveB(A, LongInt(@SvTx) + 5, N);
+    SvSendRec := SvSendAll(H, LongInt(@SvTx), N + 5);
+    Exit;
+  End;
+  D := 2 + 2 * H;
+  SvNonce(D);
+  MoveB(A, LongInt(@SvTx) + 5, N);
+  SvTx[5 + N] := Typ;
+  L := N + 1 + 16;
+  SvTx[0] := 23; SvTx[1] := 3; SvTx[2] := 3; SvTx[3] := L Shr 8; SvTx[4] := L And 255;
+  GcmRun(D, LongInt(@SvTx), 5, LongInt(@SvTx) + 5, N + 1, LongInt(@SvTx) + 5, LongInt(@SvTx) + 6 + N, False);
+  Inc(GSeq[D]);
+  SvSendRec := SvSendAll(H, LongInt(@SvTx), L + 5);
+End;
+
+Procedure SvAlertSend(H, Code : LongInt);
+Begin
+  If SvSt[H] = 3 Then Exit;
+  If Code = 0 Then SvTbs[0] := 1 Else SvTbs[0] := 2;
+  SvTbs[1] := Code;
+  If Not SvSendRec(H, 21, LongInt(@SvTbs), 2) Then SvSt[H] := 3;
+End;
+
+{ entier DER positif (32 octets gros-boutistes) dans SigTmp a partir de K }
+Procedure SigInt(Var V : TB32; Var K : LongInt);
+Var I, J : LongInt;
+Begin
+  I := 0;
+  While (I < 31) And (V[I] = 0) Do Inc(I);
+  SigTmp[K] := 2;
+  If V[I] >= $80 Then
+  Begin
+    SigTmp[K + 1] := 33 - I;
+    SigTmp[K + 2] := 0;
+    K := K + 3;
+  End
+  Else
+  Begin
+    SigTmp[K + 1] := 32 - I;
+    K := K + 2;
+  End;
+  For J := I To 31 Do
+  Begin
+    SigTmp[K] := V[J];
+    Inc(K);
+  End;
+End;
+
+{ corps de message en construction (SvBd) }
+Procedure BdC(V : LongInt);
+Begin
+  If SvBdN < CERTCAP + 64 Then
+  Begin
+    SvBd[SvBdN] := V And 255;
+    Inc(SvBdN);
+  End;
+End;
+
+Procedure Bd16(V : LongInt);
+Begin
+  BdC(Sr(V, 8)); BdC(V);
+End;
+
+Procedure BdA(A, N : LongInt);
+Var I : LongInt;
+Begin
+  For I := 0 To N - 1 Do BdC(RdB(A + I));
+End;
+
+{ message de poignee de main Typ (corps SvBd) : ajoute a la transcription
+  et a SvOut }
+Function SvHsMsg(H, Typ : LongInt) : Boolean;
+Var I, T : LongInt;
+Begin
+  SvHsMsg := False;
+  If (SvTrN[H] + 4 + SvBdN > STRCAP) Or (SvOutN + 4 + SvBdN > 8192) Then Exit;
+  T := H * STRCAP + SvTrN[H];
+  SvTr[T] := Typ; SvTr[T + 1] := Sr(SvBdN, 16) And 255; SvTr[T + 2] := Sr(SvBdN, 8) And 255; SvTr[T + 3] := SvBdN And 255;
+  For I := 0 To SvBdN - 1 Do SvTr[T + 4 + I] := SvBd[I];
+  For I := 0 To 4 + SvBdN - 1 Do SvOut[SvOutN + I] := SvTr[T + I];
+  SvTrN[H] := SvTrN[H] + 4 + SvBdN;
+  SvOutN := SvOutN + 4 + SvBdN;
+  SvBdN := 0;
+  SvHsMsg := True;
+End;
+
+{ condensat de la transcription }
+Procedure SvTrHash(H : LongInt; OutA : LongInt);
+Begin
+  ShaInit(6);
+  ShaUpd(6, TrA(H), SvTrN[H]);
+  ShaFinal(6, OutA);
+End;
+
+{ envoyer SvOut en enregistrements de type 22 (16 Ko au plus chacun) }
+Function SvFlushHs(H : LongInt) : Boolean;
+Var K, M : LongInt;
+Begin
+  SvFlushHs := False;
+  K := 0;
+  While K < SvOutN Do
+  Begin
+    M := SvOutN - K;
+    If M > 16384 Then M := 16384;
+    If Not SvSendRec(H, 22, LongInt(@SvOut) + K, M) Then Exit;
+    K := K + M;
+  End;
+  SvOutN := 0;
+  SvFlushHs := True;
+End;
+
+{ ClientHello entier dans la transcription (N octets) : ServerHello, puis
+  EncryptedExtensions, Certificate, CertificateVerify et Finished }
+Function SvClientHello(H, N : LongInt) : Boolean;
+Var M : PBytes; P, E, ELen, ET, EL, SidL, Ns, K, L, J, Sl : LongInt;
+    HasSuite, HasV13, HasKey : Boolean; S : String;
+Begin
+  SvClientHello := False;
+  SvAlert[H] := 40;
+  M := PBytes(@SvTr[H * STRCAP]);
+  If N < 4 + 38 Then Exit;
+  P := 4 + 2 + 32;
+  SidL := M^[P];
+  If SidL > 32 Then Exit;
+  SvBdN := 0;
+  P := P + 1 + SidL;
+  If P + 2 > N Then Exit;
+  Ns := SvG16(M, P);
+  HasSuite := False;
+  K := 0;
+  While (K < Ns) And (P + 3 + K < N) Do
+  Begin
+    If SvG16(M, P + 2 + K) = $1301 Then HasSuite := True;
+    K := K + 2;
+  End;
+  P := P + 2 + Ns;
+  If P >= N Then Exit;
+  P := P + 1 + M^[P];
+  HasV13 := False; HasKey := False;
+  If P + 2 <= N Then
+  Begin
+    ELen := SvG16(M, P);
+    E := P + 2;
+    While (E + 4 <= P + 2 + ELen) And (E + 4 <= N) Do
+    Begin
+      ET := SvG16(M, E); EL := SvG16(M, E + 2);
+      If E + 4 + EL > N Then Break;
+      If ET = 43 Then
+      Begin
+        For K := 0 To (M^[E + 4] Div 2) - 1 Do
+          If SvG16(M, E + 5 + K * 2) = $0304 Then HasV13 := True;
+      End
+      Else If ET = 51 Then
+      Begin
+        K := E + 6;
+        While K + 4 <= E + 4 + EL Do
+        Begin
+          L := SvG16(M, K + 2);
+          If (SvG16(M, K) = $001D) And (L = 32) Then
+          Begin
+            For J := 0 To 31 Do SvPeer[J] := M^[K + 4 + J];
+            HasKey := True;
+          End;
+          K := K + 4 + L;
+        End;
+      End;
+      E := E + 4 + EL;
+    End;
+  End;
+  If Not HasV13 Then
+  Begin
+    SvAlert[H] := 70;
+    Exit;
+  End;
+  If (Not HasSuite) Or (Not HasKey) Then
+  Begin
+    SvAlert[H] := 40;
+    Exit;
+  End;
+  Sl := SvSlot[H];
+  If (Sl < 0) Or (Sl >= NCERT) Or Not CertUsed[Sl] Then
+  Begin
+    SvAlert[H] := 80;
+    Exit;
+  End;
+  { ServerHello (la transcription contient deja le ClientHello) }
+  RandFill(LongInt(@SvPriv), 32);
+  For K := 0 To 31 Do SvZero[K] := 0;
+  SvZero[0] := 9;
+  X25519(LongInt(@SvPub), LongInt(@SvPriv), LongInt(@SvZero));
+  SvOutN := 0;
+  SvBdN := 0;
+  Bd16($0303);
+  RandFill(LongInt(@SvH2), 32);
+  BdA(LongInt(@SvH2), 32);
+  BdC(SidL);
+  BdA(LongInt(@SvTr[H * STRCAP + 4 + 2 + 32 + 1]), SidL);
+  Bd16($1301);
+  BdC(0);
+  Bd16(6 + 40);
+  Bd16(43); Bd16(2); Bd16($0304);
+  Bd16(51); Bd16(36); Bd16($001D); Bd16(32);
+  BdA(LongInt(@SvPub), 32);
+  If Not SvHsMsg(H, 2) Then Exit;
+  If Not SvFlushHs(H) Then Exit;
+  { changement de chiffrement factice (compatibilite) }
+  SvTbs[0] := 1;
+  If Not SvSendRec(H, 20, LongInt(@SvTbs), 1) Then Exit;
+  { secrets de la poignee de main }
+  X25519(LongInt(@SvShared), LongInt(@SvPriv), LongInt(@SvPeer));
+  For K := 0 To 31 Do
+  Begin
+    SvZero[K] := 0; SvPriv[K] := 0;
+  End;
+  Hmac(LongInt(@SvZero), 32, LongInt(@SvZero), 32, LongInt(@SvH2));
+  ExpandLabel(LongInt(@SvH2), 'derived', LongInt(@SvEmpty), 32, LongInt(@SvDer), 32);
+  Hmac(LongInt(@SvDer), 32, LongInt(@SvShared), 32, SecA(H, 0));
+  For K := 0 To 31 Do SvShared[K] := 0;
+  SvTrHash(H, LongInt(@SvHash));
+  ExpandLabel(SecA(H, 0), 'c hs traffic', LongInt(@SvHash), 32, SecA(H, 32), 32);
+  ExpandLabel(SecA(H, 0), 's hs traffic', LongInt(@SvHash), 32, SecA(H, 64), 32);
+  SvKeys(2 + 2 * H, SecA(H, 64));
+  SvKeys(3 + 2 * H, SecA(H, 32));
+  SvWrOn[H] := True; SvRdOn[H] := True;
+  { EncryptedExtensions (vides), Certificate, CertificateVerify, Finished }
+  SvBdN := 0;
+  Bd16(0);
+  If Not SvHsMsg(H, 8) Then Exit;
+  BdC(0);
+  L := CertLen[Sl];
+  BdC(Sr(L, 16) And 255); BdC(Sr(L, 8) And 255); BdC(L And 255);
+  BdA(LongInt(@CertB[Sl * CERTCAP]), L);
+  If Not SvHsMsg(H, 11) Then Exit;
+  SvTrHash(H, LongInt(@SvHash));
+  For K := 0 To 63 Do SvTbs[K] := 32;
+  S := 'TLS 1.3, server CertificateVerify';
+  For K := 1 To Length(S) Do SvTbs[63 + K] := Ord(S[K]);
+  SvTbs[64 + Length(S)] := 0;
+  For K := 0 To 31 Do SvTbs[65 + Length(S) + K] := SvHash[K];
+  SvSha(@SvTbs, 97 + Length(S), @SvCvH);
+  EcSign(PBytes(@CertKey[Sl * 32]), @SvCvH, @SvSr, @SvSs);
+  { signature DER : SEQUENCE (INTEGER r, INTEGER s) }
+  SvBdN := 0;
+  Bd16($0403);
+  SvBdN := 4;
+  K := 0;
+  SigInt(SvSr, K);
+  SigInt(SvSs, K);
+  SvBd[2] := Sr(K + 2, 8); SvBd[3] := (K + 2) And 255;
+  SvBd[4] := $30; SvBd[5] := K;
+  For J := 0 To K - 1 Do SvBd[6 + J] := SigTmp[J];
+  SvBdN := 6 + K;
+  If Not SvHsMsg(H, 15) Then Exit;
+  SvTrHash(H, LongInt(@SvHash));
+  ExpandLabel(SecA(H, 64), 'finished', 0, 0, LongInt(@SvFk), 32);
+  Hmac(LongInt(@SvFk), 32, LongInt(@SvHash), 32, LongInt(@SvVd));
+  BdA(LongInt(@SvVd), 32);
+  If Not SvHsMsg(H, 20) Then Exit;
+  If Not SvFlushHs(H) Then Exit;
+  { secrets de l'application (transcription jusqu'au Finished du serveur) }
+  SvTrHash(H, LongInt(@SvHash));
+  ExpandLabel(SecA(H, 0), 'derived', LongInt(@SvEmpty), 32, LongInt(@SvDer), 32);
+  For K := 0 To 31 Do SvZero[K] := 0;
+  Hmac(LongInt(@SvDer), 32, LongInt(@SvZero), 32, SecA(H, 96));
+  ExpandLabel(SecA(H, 96), 'c ap traffic', LongInt(@SvHash), 32, SecA(H, 128), 32);
+  ExpandLabel(SecA(H, 96), 's ap traffic', LongInt(@SvHash), 32, LongInt(@SvH2), 32);
+  SvKeys(2 + 2 * H, LongInt(@SvH2));
+  For K := 0 To 31 Do SvH2[K] := 0;
+  SvAlert[H] := -1;
+  SvClientHello := True;
+End;
+
+{ Finished du client (M : message en A, N octets) : verification, puis
+  cle de lecture de l'application }
+Function SvClientFinished(H, A, N : LongInt) : Boolean;
+Var K, D : LongInt;
+Begin
+  SvClientFinished := False;
+  SvAlert[H] := 51;
+  If N <> 36 Then Exit;
+  SvTrHash(H, LongInt(@SvHash));
+  ExpandLabel(SecA(H, 32), 'finished', 0, 0, LongInt(@SvFk), 32);
+  Hmac(LongInt(@SvFk), 32, LongInt(@SvHash), 32, LongInt(@SvVd));
+  D := 0;
+  For K := 0 To 31 Do D := D Or (SvVd[K] Xor RdB(A + 4 + K));
+  If D <> 0 Then Exit;
+  SvKeys(3 + 2 * H, SecA(H, 128));
+  For K := 0 To 159 Do SvSec[H * 160 + K] := 0;
+  SvAlert[H] := -1;
+  SvClientFinished := True;
+End;
+
+{ retirer l'enregistrement en tete du tampon de reception }
+Procedure SvDrop(H : LongInt);
+Var K, L, B : LongInt;
+Begin
+  B := RxA(H);
+  L := 5 + ((RdB(B + 3) Shl 8) Or RdB(B + 4));
+  If L > SvRxN[H] Then L := SvRxN[H];
+  For K := 0 To SvRxN[H] - L - 1 Do SvRx[H * SRXCAP + K] := SvRx[H * SRXCAP + L + K];
+  SvRxN[H] := SvRxN[H] - L;
+  SvPlA[H] := 0; SvPlN[H] := 0;
+End;
+
+{ enregistrement complet en tete : 1 texte clair pret (SvPlA, SvPlN),
+  0 enregistrement traite (retire), -1 erreur (alerte envoyee) }
+Function SvRecord(H : LongInt) : LongInt;
+Var B, Typ, L, N, MT, ML, K : LongInt;
+Begin
+  SvRecord := -1;
+  B := RxA(H);
+  Typ := RdB(B);
+  L := (RdB(B + 3) Shl 8) Or RdB(B + 4);
+  If Typ = 20 Then
+  Begin
+    SvDrop(H);
+    SvRecord := 0;
+    Exit;
+  End;
+  If (Typ = 21) And Not SvRdOn[H] Then
+  Begin
+    SvSt[H] := 3;
+    Exit;
+  End;
+  If (Typ = 22) And Not SvRdOn[H] Then
+  Begin
+    { ClientHello en clair : dans la transcription jusqu'a ce qu'il soit entier }
+    If SvTrN[H] + L > STRCAP - 4096 Then
+    Begin
+      SvAlertSend(H, 40);
+      SvSt[H] := 3;
+      Exit;
+    End;
+    MoveB(B + 5, TrA(H) + SvTrN[H], L);
+    SvTrN[H] := SvTrN[H] + L;
+    SvDrop(H);
+    If SvTrN[H] >= 4 Then
+    Begin
+      If SvTr[H * STRCAP] <> 1 Then
+      Begin
+        SvAlertSend(H, 10);
+        SvSt[H] := 3;
+        Exit;
+      End;
+      ML := 4 + ((SvTr[H * STRCAP + 1] Shl 16) Or (SvTr[H * STRCAP + 2] Shl 8) Or SvTr[H * STRCAP + 3]);
+      If SvTrN[H] > ML Then
+      Begin
+        SvAlertSend(H, 10);
+        SvSt[H] := 3;
+        Exit;
+      End;
+      If SvTrN[H] = ML Then
+      Begin
+        If Not SvClientHello(H, ML) Then
+        Begin
+          SvAlertSend(H, SvAlert[H]);
+          SvSt[H] := 3;
+          Exit;
+        End;
+        SvSt[H] := 1;
+      End;
+    End;
+    SvRecord := 0;
+    Exit;
+  End;
+  If (Typ = 23) And SvRdOn[H] Then
+  Begin
+    K := 3 + 2 * H;
+    SvNonce(K);
+    If L < 17 Then
+    Begin
+      SvAlertSend(H, 50);
+      SvSt[H] := 3;
+      Exit;
+    End;
+    If Not GcmRun(K, B, 5, B + 5, L - 16, B + 5, B + 5 + L - 16, True) Then
+    Begin
+      SvAlertSend(H, 20);
+      SvSt[H] := 3;
+      Exit;
+    End;
+    Inc(GSeq[K]);
+    N := L - 16;
+    While (N > 0) And (RdB(B + 5 + N - 1) = 0) Do Dec(N);
+    If N = 0 Then
+    Begin
+      SvAlertSend(H, 10);
+      SvSt[H] := 3;
+      Exit;
+    End;
+    MT := RdB(B + 5 + N - 1);
+    Dec(N);
+    If MT = 21 Then
+    Begin
+      { alerte (close_notify...) : fin de la connexion }
+      SvSt[H] := 3;
+      Exit;
+    End;
+    If MT = 22 Then
+    Begin
+      If (SvSt[H] = 1) And (N >= 4) And (RdB(B + 5) = 20) Then
+      Begin
+        If Not SvClientFinished(H, B + 5, N) Then
+        Begin
+          SvAlertSend(H, SvAlert[H]);
+          SvSt[H] := 3;
+          Exit;
+        End;
+        SvSt[H] := 2;
+      End;
+      { les autres messages (KeyUpdate, NewSessionTicket) sont ignores }
+      SvDrop(H);
+      SvRecord := 0;
+      Exit;
+    End;
+    If (MT = 23) And (SvSt[H] = 2) Then
+    Begin
+      If N = 0 Then
+      Begin
+        SvDrop(H);
+        SvRecord := 0;
+        Exit;
+      End;
+      SvPlA[H] := 5; SvPlN[H] := N;
+      SvRecord := 1;
+      Exit;
+    End;
+  End;
+  SvAlertSend(H, 10);
+  SvSt[H] := 3;
+End;
+
+{ --- SERVEUR TLS : fin --- }
+
 { ==================================================================== }
 { Points d'entree                                                       }
 { ==================================================================== }
@@ -1599,6 +2821,265 @@ Begin
   Else TlsPending := (PlN - PlP) + (NetN - NetP);
 End;
 
+{ --- serveur (voir TLSSRV* en tete du fichier) --- }
+
+{ octets aleatoires (generateur SHA-256 de la DLL) }
+Function TlsRandom(PBuf, Len : LongInt) : LongInt;
+Begin
+  If (PBuf = 0) Or (Len <= 0) Then
+  Begin
+    TlsRandom := 0;
+    Exit;
+  End;
+  RandFill(PBuf, Len);
+  TlsRandom := Len;
+End;
+
+{ cle P-256 et certificat auto-signe pour PCn (ASCIIZ) et l'adresse Ip :
+  POut recoit le certificat puis la cle (DER) ; rend
+  (longueur du certificat) shl 16 or (longueur de la cle), ou -1 }
+Function TlsSrvMkCert(PCn, Ip, UnixNow, POut, Cap : LongInt) : LongInt;
+Var Cert, Key : TBuf; Cn : String; I : LongInt;
+Begin
+  TlsSrvMkCert := -1;
+  Cn := GetZ(PCn);
+  If (Cn = '') Or (Length(Cn) > 64) Then Exit;
+  ArP := 0;
+  SvNow := UnixNow;
+  BufInit(Cert); BufInit(Key);
+  EcKeyGen(@SvPriv);
+  MakeCert(Cn, Ip, @SvPriv, Cert);
+  MakeKeyDer(@SvPriv, Key);
+  For I := 0 To 31 Do SvPriv[I] := 0;
+  If (Cert.Len > 0) And (Key.Len > 0) And (Cert.Len + Key.Len <= Cap) Then
+  Begin
+    MoveB(LongInt(Cert.P), POut, Cert.Len);
+    MoveB(LongInt(Key.P), POut + Cert.Len, Key.Len);
+    TlsSrvMkCert := (Cert.Len Shl 16) Or Key.Len;
+  End;
+  For I := 0 To ARCAP - 1 Do Arena[I] := 0;
+  ArP := 0;
+End;
+
+{ certificat (DER) et cle privee P-256 (DER SEC1 ou PKCS#8) : rend le
+  numero du certificat (0..3) ou -1 ; un meme certificat garde son numero }
+Function TlsSrvCert(PCert, CLen, PKey, KLen : LongInt) : LongInt;
+Var I, J, S, Best : LongInt; Have, Same : Boolean;
+Begin
+  TlsSrvCert := -1;
+  If (CLen <= 0) Or (CLen + 5 > CERTCAP) Or (KLen < 34) Then Exit;
+  Have := False;
+  For J := 0 To KLen - 34 Do
+    If (Not Have) And (RdB(PKey + J) = 4) And (RdB(PKey + J + 1) = 32) Then
+    Begin
+      MoveB(PKey + J + 2, LongInt(@SvK), 32);
+      Have := True;
+    End;
+  If Not Have Then Exit;
+  S := -1;
+  For I := 0 To NCERT - 1 Do
+    If CertUsed[I] And (CertLen[I] = CLen + 5) Then
+    Begin
+      Same := SameB(LongInt(@CertB[I * CERTCAP]) + 3, PCert, CLen) And SameB(LongInt(@CertKey[I * 32]), LongInt(@SvK), 32);
+      If Same Then S := I;
+    End;
+  If S < 0 Then
+    For I := NCERT - 1 DownTo 0 Do If Not CertUsed[I] Then S := I;
+  If S < 0 Then
+  Begin
+    Best := 0;
+    For I := 1 To NCERT - 1 Do If CertTick[I] - CertTick[Best] < 0 Then Best := I;
+    S := Best;
+  End;
+  { entree de la liste : longueur (3 octets), certificat, extensions vides }
+  CertB[S * CERTCAP] := Sr(CLen, 16) And 255;
+  CertB[S * CERTCAP + 1] := Sr(CLen, 8) And 255;
+  CertB[S * CERTCAP + 2] := CLen And 255;
+  MoveB(PCert, LongInt(@CertB[S * CERTCAP]) + 3, CLen);
+  CertB[S * CERTCAP + 3 + CLen] := 0;
+  CertB[S * CERTCAP + 4 + CLen] := 0;
+  CertLen[S] := CLen + 5;
+  MoveB(LongInt(@SvK), LongInt(@CertKey[S * 32]), 32);
+  For I := 0 To 31 Do SvK[I] := 0;
+  CertUsed[S] := True;
+  CertTick[S] := Ticks;
+  TlsSrvCert := S;
+End;
+
+Function SvOk(H : LongInt) : Boolean;
+Var B : Boolean;
+Begin
+  B := (H >= 1) And (H <= NSRV);
+  If B Then B := SvUsed[H - 1];
+  SvOk := B;
+End;
+
+{ nouvelle connexion du serveur sur la socket acceptee Sock, avec le
+  certificat Slot : rend une poignee (1..NSRV) ou -1 }
+Function TlsSrvNew(Sock, Slot : LongInt) : LongInt;
+Var I, H, T : LongInt;
+Begin
+  TlsSrvNew := -1;
+  If (Slot < 0) Or (Slot >= NCERT) Or Not CertUsed[Slot] Then Exit;
+  H := -1;
+  For I := NSRV - 1 DownTo 0 Do If Not SvUsed[I] Then H := I;
+  If H < 0 Then
+  Begin
+    { toutes prises : reprendre une connexion inactive depuis 10 minutes
+      (programme termine sans TLSSRVCLOSE) }
+    T := Ticks;
+    For I := 0 To NSRV - 1 Do If (H < 0) And (T - SvTick[I] > 600000) Then H := I;
+    If H < 0 Then Exit;
+  End;
+  SvUsed[H] := True;
+  SvSock[H] := Sock; SvSt[H] := 0; SvRxN[H] := 0; SvPlA[H] := 0; SvPlN[H] := 0;
+  SvTrN[H] := 0; SvAlert[H] := -1; SvTick[H] := Ticks; SvSlot[H] := Slot;
+  SvWrOn[H] := False; SvRdOn[H] := False;
+  CertTick[Slot] := Ticks;
+  TlsSrvNew := H + 1;
+End;
+
+{ texte clair recu : au plus Len octets en PBuf. Flags bit 0 : la socket
+  est lisible (un recv() au plus est fait). Rend le nombre d'octets, 0
+  (rien pour l'instant : poignee de main en cours, enregistrement
+  incomplet, DLL occupee) ou -1 (connexion fermee ou en erreur) }
+Function TlsSrvRecv(H, PBuf, Len, Flags : LongInt) : LongInt;
+Var R, B, L, K : LongInt; CanRead : Boolean;
+Begin
+  TlsSrvRecv := -1;
+  If Not SvOk(H) Then Exit;
+  TlsSrvRecv := 0;
+  If SvBusy Then Exit;
+  Dec(H);
+  SvTick[H] := Ticks;
+  CanRead := (Flags And 1) <> 0;
+  Repeat
+    If SvPlN[H] > 0 Then
+    Begin
+      K := SvPlN[H];
+      If K > Len Then K := Len;
+      MoveB(RxA(H) + SvPlA[H], PBuf, K);
+      SvPlA[H] := SvPlA[H] + K;
+      SvPlN[H] := SvPlN[H] - K;
+      If SvPlN[H] = 0 Then SvDrop(H);
+      TlsSrvRecv := K;
+      Exit;
+    End;
+    If SvSt[H] = 3 Then
+    Begin
+      TlsSrvRecv := -1;
+      Exit;
+    End;
+    B := RxA(H);
+    L := -1;
+    If SvRxN[H] >= 5 Then
+    Begin
+      L := (RdB(B + 3) Shl 8) Or RdB(B + 4);
+      If L > 16384 + 256 Then
+      Begin
+        SvAlertSend(H, 22);
+        SvSt[H] := 3;
+        TlsSrvRecv := -1;
+        Exit;
+      End;
+    End;
+    If (L >= 0) And (SvRxN[H] >= 5 + L) Then
+    Begin
+      If SvRecord(H) < 0 Then
+      Begin
+        SvSt[H] := 3;
+        TlsSrvRecv := -1;
+        Exit;
+      End;
+    End
+    Else If CanRead Then
+    Begin
+      CanRead := False;
+      R := NetRecv(SvSock[H], B + SvRxN[H], SRXCAP - SvRxN[H]);
+      If R <= 0 Then
+      Begin
+        SvSt[H] := 3;
+        TlsSrvRecv := -1;
+        Exit;
+      End;
+      SvRxN[H] := SvRxN[H] + R;
+    End
+    Else Exit;
+  Until False;
+End;
+
+{ envoie Len octets de texte clair ; rend Len, -1 (erreur) ou -2 (DLL
+  occupee par un autre envoi : reessayer) }
+Function TlsSrvSend(H, PBuf, Len : LongInt) : LongInt;
+Var K, M : LongInt;
+Begin
+  TlsSrvSend := -1;
+  If Not SvOk(H) Then Exit;
+  Dec(H);
+  If SvSt[H] <> 2 Then Exit;
+  If SvBusy Then
+  Begin
+    TlsSrvSend := -2;
+    Exit;
+  End;
+  SvTick[H] := Ticks;
+  K := 0;
+  While K < Len Do
+  Begin
+    M := Len - K;
+    If M > 16384 Then M := 16384;
+    If Not SvSendRec(H, 23, PBuf + K, M) Then Exit;
+    K := K + M;
+  End;
+  TlsSrvSend := Len;
+End;
+
+{ close_notify (si la poignee de main est faite) et liberation ; la
+  socket reste a fermer par soclose }
+Function TlsSrvClose(H : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  TlsSrvClose := -1;
+  If Not SvOk(H) Then Exit;
+  Dec(H);
+  If (SvSt[H] = 2) And Not SvBusy Then SvAlertSend(H, 0);
+  For I := 0 To 159 Do SvSec[H * 160 + I] := 0;
+  SvUsed[H] := False;
+  SvSt[H] := 3;
+  TlsSrvClose := 0;
+End;
+
+{ texte clair ou enregistrement complet en attente dans la DLL : a
+  rendre par TLSSRVRECV sans attendre que la socket soit lisible }
+Function TlsSrvPending(H : LongInt) : LongInt;
+Var B, L : LongInt;
+Begin
+  TlsSrvPending := 0;
+  If Not SvOk(H) Then Exit;
+  Dec(H);
+  If SvPlN[H] > 0 Then
+  Begin
+    TlsSrvPending := SvPlN[H];
+    Exit;
+  End;
+  If SvRxN[H] >= 5 Then
+  Begin
+    B := RxA(H);
+    L := (RdB(B + 3) Shl 8) Or RdB(B + 4);
+    If SvRxN[H] >= 5 + L Then TlsSrvPending := 1;
+  End;
+End;
+
+{ etat : 0 poignee de main, 1 attente du Finished du client, 2 etablie,
+  3 fermee ou en erreur ; bits 8..15 : derniere alerte envoyee }
+Function TlsSrvInfo(H : LongInt) : LongInt;
+Begin
+  TlsSrvInfo := -1;
+  If Not SvOk(H) Then Exit;
+  Dec(H);
+  TlsSrvInfo := SvSt[H] Or ((SvAlert[H] And 255) Shl 8);
+End;
+
 Exports
   TlsOpen Index 1 Name 'TLSOPEN',
   TlsSend Index 2 Name 'TLSSEND',
@@ -1606,8 +3087,18 @@ Exports
   TlsClose Index 4 Name 'TLSCLOSE',
   TlsError Index 5 Name 'TLSERROR',
   TlsInfo Index 6 Name 'TLSINFO',
-  TlsPending Index 7 Name 'TLSPENDING';
+  TlsPending Index 7 Name 'TLSPENDING',
+  TlsRandom Index 8 Name 'TLSRANDOM',
+  TlsSrvMkCert Index 9 Name 'TLSSRVMKCERT',
+  TlsSrvCert Index 10 Name 'TLSSRVCERT',
+  TlsSrvNew Index 11 Name 'TLSSRVNEW',
+  TlsSrvRecv Index 12 Name 'TLSSRVRECV',
+  TlsSrvSend Index 13 Name 'TLSSRVSEND',
+  TlsSrvClose Index 14 Name 'TLSSRVCLOSE',
+  TlsSrvPending Index 15 Name 'TLSSRVPENDING',
+  TlsSrvInfo Index 16 Name 'TLSSRVINFO';
 
 BEGIN
   TlsInitTables;
+  ShaInit(6); ShaFinal(6, LongInt(@SvEmpty));
 END.

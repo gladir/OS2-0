@@ -718,7 +718,7 @@ Essais : <code>ARCHIVE /TEST</code> (137 étapes : création, ouverture, essai d
 	<li><b>Manettes</b> : clavier redéfinissable pour les joueurs 1 et 2, et manettes de jeu USB (pilote GAMEPAD.DLL d'OS2-Zero).</li>
 	<li><b>Son</b> : les canaux de l'APU (chacun peut être coupé) et le volume, joués par la carte son d'OS2-Zero.</li>
 	<li><b>Démonstration</b> : <code>C:\NES\OS2DEMO.NES</code>, une ROM originale écrite pour OS2-Zero (logo, défilement scindé, vaisseau piloté à la manette, tir sonore, musique) ; aucune ROM commerciale n'est fournie.</li>
-	<li><b>Ligne de commande</b> : <code>NES [rom.nes]</code>, <code>NES /?</code>, <code>NES /TEST rom [journal]</code> (essai sans fenêtre, sur COM1).</li>
+	<li><b>Ligne de commande</b> : <code>NES [rom.nes]</code>, <code>NES /?</code>, <code>NES /TEST rom [journal]</code> (essai sans fenêtre, sur COM1), <code>NES /BENCH [rom ou masque] [images] [agrandissements]</code> (mesure sur COM1, voir plus bas).</li>
 </ul>
 
 <img width="640" height="480" alt="OS2-Zero : Émulateur NES, ROM de démonstration OS2DEMO.NES" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_DEMO.png" />
@@ -730,6 +730,27 @@ Essais : <code>ARCHIVE /TEST</code> (137 étapes : création, ouverture, essai d
 <img width="640" height="480" alt="OS2-Zero : Émulateur NES, À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_APROPOS.png" />
 
 <b>Essais</b> : dans QEMU, <code>NES /TEST</code> donne 0 différence sur les 8 991 lignes du journal de référence nestest, « All 16 tests passed » pour les instructions officielles et « Passed » pour un essai du MMC3 ; sans affichage, environ 101 images par seconde ; dans la fenêtre, 59 images par seconde. Clavier, manette (essayée avec une tablette USB de QEMU) et son (Sound Blaster 16, enregistré par QEMU) vérifiés. Restent imparfaits : trois essais de précision (minutage des lignes du MMC3, cadences du DMC, instant exact du vblank) et de petits trous dans le son quand l'émulation tombe sous 60 images par seconde.
+
+<b>Nouveau (demande 374)</b> : NES.PAS est compilé avec les optimisations de registres d'OS2PC (<code>{$OPTIMIZATION REGVAR,PEEPHOLE}</code>, 54 petites routines <code>Register</code>) et ses parties les plus chargées sont refaites sans changer l'émulation : fond dessiné quatre points à la fois par tables et directement dans l'image, listes des sprites de chaque ligne refaites seulement quand l'OAM change, boucle du 6502 plus directe, agrandissement et tramage en 16 couleurs par tables, rangées répétées par mots de 4 octets. Nouveau mode <code>NES /BENCH [rom.nes ou masque] [images] [agrandissements]</code> (sur COM1, sans fenêtre ; par défaut <code>C:\NES\*.NES</code>, 1 200 images, 200 agrandissements) : pour chaque ROM, le temps de N images avec la manette simulée de <code>/TEST</code>, puis la même suite avec le CRC de toutes les images, de tout le son et de la RAM, et le temps et le CRC de l'agrandissement de la dernière image en 24 bits ×1,5, en 16 couleurs ×1,5 et en 24 bits ×2 avec les lignes de balayage. Mesures dans QEMU (<code>-icount shift=1</code>, temps de l'invité, deux tours, <code>NES /BENCH C:\NESB\*.NES 600 50</code>) :
+
+<table>
+	<tr><th>ROM (mapper), 600 images</th><th>Avant</th><th>Directive seule</th><th>Après</th></tr>
+	<tr><td>OS2DEMO.NES (0)</td><td>18 820 ms (31 im/s)</td><td>11 500 ms (52 im/s)</td><td>4 270 ms (140 im/s)</td></tr>
+	<tr><td>Years behind (1)</td><td>18 130 ms (33 im/s)</td><td>11 140 ms (53 im/s)</td><td>4 470 ms (134 im/s)</td></tr>
+	<tr><td>Quantum Disco Brothers (3)</td><td>18 230 ms (32 im/s)</td><td>11 270 ms (53 im/s)</td><td>4 470 ms (134 im/s)</td></tr>
+	<tr><td>High Hopes (4)</td><td>20 750 ms (28 im/s)</td><td>12 340 ms (48 im/s)</td><td>4 140 ms (144 im/s)</td></tr>
+	<tr><td>Blade Buster (4)</td><td>18 030 ms (33 im/s)</td><td>11 080 ms (54 im/s)</td><td>4 070 ms (147 im/s)</td></tr>
+	<tr><td><b>Émulation, total</b></td><td>93 960 ms</td><td>57 330 ms</td><td><b>21 420 ms</b></td></tr>
+	<tr><td>Agrandissement 24 bits ×1,5 (50 fois)</td><td>560 ms</td><td>430 ms</td><td>330 ms</td></tr>
+	<tr><td>Agrandissement 16 couleurs ×1,5 (50 fois)</td><td>1 460 ms</td><td>1 080 ms</td><td>520 ms</td></tr>
+	<tr><td>Agrandissement 24 bits ×2, lignes (50 fois)</td><td>1 450 ms</td><td>1 100 ms</td><td>860 ms</td></tr>
+	<tr><td><b>Agrandissement, total</b></td><td>17 340 ms</td><td>13 020 ms</td><td><b>8 560 ms</b></td></tr>
+</table>
+
+Les quatre démos (mappers 1, 3 et 4) viennent du recueil libre nes-test-roms et ne sont pas livrées. Dans la fenêtre (×1,5, 24 bits, vitesse maximale, images par seconde affichées), la démonstration passe de 13 à 62 ou 63 images par seconde (captures ci-dessous, avant puis après). Émulation identique : les CRC des images, du son, de la RAM et des agrandissements sont les mêmes avant et après sur les 5 ROM du banc et sur 282 ROM d'essai ; <code>NES /TEST</code> donne toujours 0 différence sur nestest, « All 16 tests passed » et « Passed » pour le MMC3, et la même image, le même son et un rechargement identique pour OS2DEMO.NES (600 images en 4 280 ms au lieu de 18 840). NES.EXE passe de 185 344 à 165 888 octets, banc compris.
+
+<img width="640" height="480" alt="OS2-Zero : Émulateur NES avant la demande 374, vitesse maximale : 13 images par seconde" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_BANC_AVANT.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur NES après la demande 374, vitesse maximale : 63 images par seconde" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_BANC.png" />
 
 ## Émulateur PS1 (PS1.PAS)
 
