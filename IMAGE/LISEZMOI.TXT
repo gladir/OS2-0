@@ -12380,3 +12380,26 @@ choisit celui de l'enregistrement, ou rouvre le fichier en UTF-8 ou
 en page 850. Ouvrir puis enregistrer gwbasic.c sans modification
 redonne exactement le meme fichier ; F9 le compile comme avant
 (5 638 lignes). CPPDEV /TEST fait 125 essais.
+
+CPPC : processus, tubes et signaux (demande 380)
+------------------------------------------------
+
+La bibliotheque de CPPC lance maintenant des processus et recoit de
+vrais signaux : exec* (execl, execlp, execv, execvp, execve...),
+spawn* (P_WAIT, P_NOWAIT), posix_spawn et posix_spawnp, waitpid et
+wait, pipe, dup et dup2 (dup2 vers 0, 1 ou 2 redirige aussi les
+enfants lances ensuite), system, popen et pclose, signal, sigaction,
+raise, kill, sigprocmask, alarm et pause (en-tetes unistd.h,
+sys/wait.h, signal.h, spawn.h et process.h).
+
+Sous Linux, ce sont les vrais appels du noyau, fork compris. Sous
+OS/2 et Windows (OS2-Zero), fork rend -1 (ENOSYS) : le tas et la pile
+d'un programme sont dans l'espace commun ; vfork est imite et exec*
+lance le programme. Ctrl+C (clavier, Fenetre OS/2 ou COM1) devient
+SIGINT pour un programme qui a un gestionnaire, et kill atteint un
+autre processus (nouveaux KrnTaskCtl 151 a 153 du noyau). Sous
+MS-DOS : spawn*, exec* et system par INT 21h 4Bh, dup et dup2 par
+45h et 46h ; fork et pipe rendent -1.
+
+Un programme qui ne se sert pas de ces fonctions donne le meme
+executable qu'avant.
