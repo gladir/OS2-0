@@ -55,7 +55,24 @@
   comme un LZW ordinaire) ; la methode Packed est choisie quand elle
   est plus courte (le clone ne l'ecrivait jamais) ; jokers (*, ?) pour
   les fichiers a ajouter ; liste au format d'ARC ; messages en
-  francais (page de code 850) ou en anglais (LANGUAGE=EN). }
+  francais (page de code 850) ou en anglais (LANGUAGE=EN).
+
+  Optimisations d'OS2PC (demande 377) : directive OPTIMIZATION
+  REGVAR,PEEPHOLE (sous IFDEF OS2PC : Turbo Pascal et Free Pascal ne la
+  voient pas) et petites routines appelees pour chaque octet ou chaque
+  code marquees Register (parametres dans EAX, EDX et ECX ; aussi sous
+  IFDEF OS2PC). Au meme resultat octet pour octet :
+  tampons de 32 Ko au lieu de 4 Ko ;
+  CRC-16 calcule par bloc (CrcBlock) : sur le tampon lu a la
+  compression, sur le tampon de sortie a la decompression (FlushOut) ;
+  RLE de la compression fait par bloc dans un tampon (NcrBlock, comme
+  ncr_buf d'ARC) au lieu d'un appel par octet et par sortie ;
+  LZW de la compression en une boucle par bloc (LzweBlock) avec ses
+  variables en registres et le hachage par OU exclusif de compress
+  (le code produit ne depend pas de la table de hachage) ;
+  lecture des codes LZW et sortie des chaines sans appels par octet ;
+  RLE de l'extraction (methodes 3 et 8) en une boucle (RleBlock) ;
+  stocke et recopie des entrees par blocs (Move). }
 
 Program ARC;
 
@@ -63,6 +80,11 @@ Program ARC;
  {$MODE TP}
 {$ENDIF}
 {$R-,S-,I-,V-,B-}
+{$IFDEF OS2PC}
+{ demande 377 : variables en registres (ESI, EDI, EBX) et optimisations
+  a lucarne d'OS2PC }
+{$OPTIMIZATION REGVAR,PEEPHOLE}
+{$ENDIF}
 
 Uses Dos;
 
@@ -82,7 +104,8 @@ Const
  M_CR8    = 8;
  M_SQUASH = 9;
 
- IOBUFSZ  = 4096;
+ IOBUFSZ  = 32768;
+ PAKBUFSZ = IOBUFSZ + 16;  { RLE de IOBUFSZ/2 octets : au plus le double }
 
  LZW_INIT_BITS    = 9;
  LZW_FIRST_CODE   = 257;
@@ -109,6 +132,8 @@ Type
 
  PIOBuf = ^TIOBuf;
  TIOBuf = Array[0..IOBUFSZ-1] of Byte;
+ PPakBuf = ^TPakBuf;
+ TPakBuf = Array[0..PAKBUFSZ-1] of Byte;
 
  PLZWPrefix = ^TLZWPrefix;
  TLZWPrefix = Array[0..LZW_TBLSZ_SQUASH-1] of Word;
@@ -166,13 +191,15 @@ Var
 
  { Lecture de l'archive (tampon sur le tas) }
  InBuf, OutBuf : PIOBuf;
- InPos, InCnt, OutPos : Word;
+ RevBuf : PPakBuf;           { chaine LZW remise a l'endroit (RLE) }
+ InPos, InCnt, OutPos : LongInt;
  InEnd : Boolean;           { fin du fichier d'archive }
  InLeft : LongInt;          { octets de donnees restant dans l'entree }
  DataEnd : Boolean;         { donnees de l'entree epuisees }
 
  { Chiffrement (lecture) }
  CryptIdx : Word;
+ CryptOn : Boolean;         { Sw_Crypt avec un mot de passe }
 
  { LZW (lecture, sur le tas) }
  LZW_Prefix : PLZWPrefix;
@@ -184,7 +211,7 @@ Var
  LZW_MaxCode: LongInt;
  LZW_NextCode: LongInt;
  LZW_BitBuf : LongInt;
- LZW_BitCnt : Byte;
+ LZW_BitCnt : LongInt;
  LZW_CodeCount : LongInt;
  LZW_ClearFlg : Boolean;
 
@@ -304,9 +331,19 @@ Begin
  End;
 End;
 
-Procedure UpdCRC(B: Byte);
+Procedure UpdCRC(B: Byte);{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
  CRC := (CRC Shr 8) Xor CRCTab^[(CRC Xor B) And $FF];
+End;
+
+{ CRC de N octets de P^ (meme calcul que UpdCRC, en une boucle) }
+Procedure CrcBlock(P: PIOBuf; N: LongInt);{$IFDEF OS2PC}Register;{$ENDIF}
+Var C, I: LongInt; T: PCRCTab;
+Begin
+ C := CRC; T := CRCTab;
+ For I := 0 To N - 1 Do
+  C := (C Shr 8) Xor T^[(C Xor P^[I]) And $FF];
+ CRC := C;
 End;
 
 Procedure ResetCRC; Begin CRC := 0; End;
@@ -354,6 +391,12 @@ End;
 Function InGetByte: Byte;
 Var B: Byte;
 Begin
+ { cas courant : octet dans le tampon, sans chiffrement }
+ If (InLeft > 0) And (InPos < InCnt) And Not CryptOn Then Begin
+  Dec(InLeft);
+  InGetByte := InBuf^[InPos]; Inc(InPos);
+  Exit;
+ End;
  If InLeft <= 0 Then Begin DataEnd := True; InGetByte := 0; Exit; End;
  Dec(InLeft);
  B := InGetByteRaw;
@@ -399,6 +442,8 @@ Procedure FlushOut;
 Var I: Word; S: Str255;
 Begin
  If OutPos = 0 Then Exit;
+ CrcBlock(OutBuf, OutPos);       { CRC et taille par bloc }
+ Inc(OutSize, OutPos);
  If OutToStdout Then Begin
   S := '';
   For I := 0 To OutPos - 1 Do Begin
@@ -411,23 +456,37 @@ Begin
  OutPos := 0;
 End;
 
-Procedure OutPutByte(B: Byte);
+Procedure OutPutByte(B: Byte);{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
  If OutPos >= IOBUFSZ Then FlushOut;
  OutBuf^[OutPos] := B; Inc(OutPos);
- Inc(OutSize);
- UpdCRC(B);
 End;
 
 { ===== Decompression : methodes 1 et 2 (stocke) ======================== }
 
 Procedure D_Stored(Size: LongInt);
-Var I: LongInt; B: Byte;
+Var N, I: LongInt; B: Byte;
 Begin
- For I := 1 To Size Do Begin
-  B := InGetByte;
-  If DataEnd Then Exit;
-  OutPutByte(B);
+ If CryptOn Then Begin
+  For I := 1 To Size Do Begin
+   B := InGetByte;
+   If DataEnd Then Exit;
+   OutPutByte(B);
+  End;
+  Exit;
+ End;
+ { par blocs : du tampon de lecture au tampon de sortie }
+ While InLeft > 0 Do Begin
+  If InPos >= InCnt Then Begin
+   InRefill;
+   If InEnd Then Begin DataEnd := True; Exit; End;
+  End;
+  N := InCnt - InPos;
+  If N > InLeft Then N := InLeft;
+  If N > IOBUFSZ - OutPos Then N := IOBUFSZ - OutPos;
+  Move(InBuf^[InPos], OutBuf^[OutPos], N);
+  Inc(InPos, N); Inc(OutPos, N); Dec(InLeft, N);
+  If OutPos >= IOBUFSZ Then FlushOut;
  End;
 End;
 
@@ -440,7 +499,7 @@ End;
 Procedure RLEReset;
 Begin RLE_LastByte := 0; RLE_State := 0; End;
 
-Procedure RLEPutByte(B: Byte);
+Procedure RLEPutByte(B: Byte);{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
  If RLE_State = 0 Then Begin
   If B = DLE_MARK Then RLE_State := 1
@@ -453,11 +512,55 @@ Begin
  End;
 End;
 
-{ Methode 3 : RLE seul }
+{ RLE de N octets de P^ vers le tampon de sortie : RLEPutByte en une
+  boucle, etat et dernier octet en variables locales }
+Procedure RleBlock(P: PPakBuf; N: LongInt);
+Var I, OP, K: LongInt; Ob: PIOBuf; B, L, St: Byte;
+Begin
+ Ob := OutBuf; OP := OutPos; L := RLE_LastByte; St := RLE_State;
+ For I := 0 To N - 1 Do Begin
+  B := P^[I];
+  If St = 0 Then Begin
+   If B = DLE_MARK Then St := 1
+   Else Begin
+    If OP >= IOBUFSZ Then Begin OutPos := OP; FlushOut; OP := 0; End;
+    Ob^[OP] := B; Inc(OP); L := B;
+   End;
+  End Else Begin
+   If B = 0 Then Begin
+    If OP >= IOBUFSZ Then Begin OutPos := OP; FlushOut; OP := 0; End;
+    Ob^[OP] := DLE_MARK; Inc(OP);
+   End Else Begin
+    K := B - 1;
+    While K > 0 Do Begin
+     If OP >= IOBUFSZ Then Begin OutPos := OP; FlushOut; OP := 0; End;
+     Ob^[OP] := L; Inc(OP); Dec(K);
+    End;
+   End;
+   St := 0;
+  End;
+ End;
+ OutPos := OP; RLE_LastByte := L; RLE_State := St;
+End;
+
+{ Methode 3 : RLE seul (par blocs du tampon de lecture sans chiffrement) }
 Procedure D_Pack;
-Var B: Byte;
+Var B: Byte; N: LongInt;
 Begin
  RLEReset;
+ If Not CryptOn Then Begin
+  While InLeft > 0 Do Begin
+   If InPos >= InCnt Then Begin
+    InRefill;
+    If InEnd Then Begin DataEnd := True; Exit; End;
+   End;
+   N := InCnt - InPos;
+   If N > InLeft Then N := InLeft;
+   RleBlock(PPakBuf(@InBuf^[InPos]), N);
+   Inc(InPos, N); Dec(InLeft, N);
+  End;
+  Exit;
+ End;
  Repeat
   B := InGetByte;
   If DataEnd Then Exit;
@@ -544,19 +647,27 @@ Begin
  End;
 End;
 
-{ Code de LZW_Bits bits ; -1 a la fin des donnees }
+{ Code de LZW_Bits bits ; -1 a la fin des donnees. Les octets sont pris
+  directement dans le tampon de lecture quand c'est possible. }
 Function LZW_RawCode: LongInt;
-Var B: Byte;
+Var BB, BC, NB: LongInt; B: Byte;
 Begin
- While LZW_BitCnt < LZW_Bits Do Begin
-  B := InGetByte;
-  If DataEnd Then Begin LZW_RawCode := -1; Exit; End;
-  LZW_BitBuf := LZW_BitBuf Or (LongInt(B) Shl LZW_BitCnt);
-  Inc(LZW_BitCnt, 8);
+ BB := LZW_BitBuf; BC := LZW_BitCnt; NB := LZW_Bits;
+ While BC < NB Do Begin
+  If (InLeft > 0) And (InPos < InCnt) And Not CryptOn Then Begin
+   Dec(InLeft);
+   BB := BB Or (LongInt(InBuf^[InPos]) Shl BC);
+   Inc(InPos);
+  End Else Begin
+   B := InGetByte;
+   If DataEnd Then Begin LZW_BitBuf := BB; LZW_BitCnt := BC; LZW_RawCode := -1; Exit; End;
+   BB := BB Or (LongInt(B) Shl BC);
+  End;
+  Inc(BC, 8);
  End;
- LZW_RawCode := LZW_BitBuf And ((LongInt(1) Shl LZW_Bits) - 1);
- LZW_BitBuf := LZW_BitBuf Shr LZW_Bits;
- Dec(LZW_BitCnt, LZW_Bits);
+ LZW_RawCode := BB And ((LongInt(1) Shl NB) - 1);
+ LZW_BitBuf := BB Shr NB;
+ LZW_BitCnt := BC - NB;
  Inc(LZW_CodeCount);
 End;
 
@@ -582,16 +693,40 @@ Begin
  LZW_ReadCode := LZW_RawCode;
 End;
 
-Procedure LZW_Out(B: Byte; UseRLE: Boolean);
+Procedure LZW_Out(B: Byte; UseRLE: Boolean);{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
  If UseRLE Then RLEPutByte(B) Else OutPutByte(B);
 End;
 
+{ Sortie de la pile (dernier empile = premier octet de la chaine) }
+Procedure LZW_EmitStack(UseRLE: Boolean);{$IFDEF OS2PC}Register;{$ENDIF}
+Var SP, OP, I: LongInt; St: PLZWStack; Ob: PIOBuf; Rv: PPakBuf;
+Begin
+ SP := LZW_StackP; St := LZW_Stack;
+ If UseRLE Then Begin
+  { chaine remise a l'endroit dans RevBuf, puis RLE en une boucle }
+  Rv := RevBuf; I := 0;
+  While SP > 0 Do Begin Dec(SP); Rv^[I] := St^[SP]; Inc(I); End;
+  RleBlock(Rv, I);
+ End Else Begin
+  Ob := OutBuf; OP := OutPos;
+  While SP > 0 Do Begin
+   Dec(SP);
+   If OP >= IOBUFSZ Then Begin OutPos := OP; FlushOut; OP := 0; End;
+   Ob^[OP] := St^[SP]; Inc(OP);
+  End;
+  OutPos := OP;
+ End;
+ LZW_StackP := 0;
+End;
+
 Procedure D_LZW(MaxBits: Byte; UseRLE: Boolean);
 Var
- Code, InCode, OldCode, TblMax: LongInt;
+ Code, InCode, OldCode, TblMax, SP: LongInt;
  FinChar: Byte;
+ Pre: PLZWPrefix; Suf: PLZWSuffix; St: PLZWStack;
 Begin
+ Pre := LZW_Prefix; Suf := LZW_Suffix; St := LZW_Stack;
  If UseRLE Then RLEReset;
  If MaxBits = LZW_MAX_CR Then Begin
   { methode 8 : nombre de bits en tete }
@@ -620,30 +755,29 @@ Begin
    If Code < 0 Then Break;
   End;
   InCode := Code;
+  SP := 0;
   If Code >= LZW_NextCode Then Begin
    If Code > LZW_NextCode Then Begin
     Warn(Msg('flux LZW ab'#140'm'#130, 'corrupted LZW stream'));
     Exit;
    End;
-   LZW_Stack^[LZW_StackP] := FinChar; Inc(LZW_StackP);
+   St^[0] := FinChar; SP := 1;
    Code := OldCode;
   End;
   While Code >= 256 Do Begin
-   If LZW_StackP >= LZW_TBLSZ_SQUASH - 1 Then Begin
+   If SP >= LZW_TBLSZ_SQUASH - 1 Then Begin
     Warn(Msg('flux LZW ab'#140'm'#130, 'corrupted LZW stream')); Exit;
    End;
-   LZW_Stack^[LZW_StackP] := LZW_Suffix^[Code]; Inc(LZW_StackP);
-   Code := LZW_Prefix^[Code];
+   St^[SP] := Suf^[Code]; Inc(SP);
+   Code := Pre^[Code];
   End;
-  FinChar := LZW_Suffix^[Code];
-  LZW_Out(FinChar, UseRLE);
-  While LZW_StackP > 0 Do Begin
-   Dec(LZW_StackP);
-   LZW_Out(LZW_Stack^[LZW_StackP], UseRLE);
-  End;
+  FinChar := Suf^[Code];
+  St^[SP] := FinChar; Inc(SP);     { sorti le premier }
+  LZW_StackP := SP;
+  LZW_EmitStack(UseRLE);
   If LZW_NextCode < TblMax Then Begin
-   LZW_Prefix^[LZW_NextCode] := OldCode;
-   LZW_Suffix^[LZW_NextCode] := FinChar;
+   Pre^[LZW_NextCode] := OldCode;
+   Suf^[LZW_NextCode] := FinChar;
    Inc(LZW_NextCode);
   End;
   OldCode := InCode;
@@ -767,6 +901,7 @@ Begin
  OutSize := 0;
  RLEReset;
  ResetCrypt;
+ CryptOn := Sw_Crypt And (Length(Password) > 0);
  InLeft := Hdr.CompSize;
  DataEnd := False;
  Decompress := True;
@@ -833,9 +968,10 @@ End;
 Var
  WrF : File;
  WrBuf : PIOBuf;
- WrPos : Word;
+ WrPos : LongInt;
  WrCryptIdx : Word;
  WrCryptOn  : Boolean;
+ WrCrypt    : Boolean;        { WrCryptOn avec un mot de passe (EncodeAs) }
  EncSize : LongInt;          { octets de donnees ecrits pour l'entree }
 
 Procedure WrFlush;
@@ -846,21 +982,41 @@ Begin
  End;
 End;
 
-Procedure WrByte(B: Byte);
+Procedure WrByte(B: Byte);{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
  If WrPos >= IOBUFSZ Then WrFlush;
  WrBuf^[WrPos] := B; Inc(WrPos);
 End;
 
 { Octet de donnees : chiffre, compte dans la taille compressee }
-Procedure WrData(B: Byte);
+Procedure WrData(B: Byte);{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
- If WrCryptOn And (Length(Password) > 0) Then Begin
+ If WrCrypt Then Begin
   B := B Xor Byte(Password[(WrCryptIdx Mod Length(Password)) + 1]);
   Inc(WrCryptIdx);
  End;
- WrByte(B);
+ If WrPos >= IOBUFSZ Then WrFlush;
+ WrBuf^[WrPos] := B; Inc(WrPos);
  Inc(EncSize);
+End;
+
+{ N octets de donnees de P^ (par blocs sans chiffrement) }
+Procedure WrBlock(P: PPakBuf; N: LongInt);{$IFDEF OS2PC}Register;{$ENDIF}
+Var I, K: LongInt;
+Begin
+ If WrCrypt Then Begin
+  For I := 0 To N - 1 Do WrData(P^[I]);
+  Exit;
+ End;
+ I := 0;
+ While I < N Do Begin
+  If WrPos >= IOBUFSZ Then WrFlush;
+  K := N - I;
+  If K > IOBUFSZ - WrPos Then K := IOBUFSZ - WrPos;
+  Move(P^[I], WrBuf^[WrPos], K);
+  Inc(WrPos, K); Inc(I, K);
+ End;
+ Inc(EncSize, N);
 End;
 
 Procedure WrWord(W: Word); Begin WrByte(W And $FF); WrByte((W Shr 8) And $FF); End;
@@ -898,128 +1054,70 @@ End;
 Var
  Src : File;
  SrcBuf : PIOBuf;
- SrcPos, SrcCnt : Word;
- SrcEnd : Boolean;
-
-Procedure SrcReset;
-Begin Seek(Src, 0); SrcPos := 0; SrcCnt := 0; SrcEnd := False; End;
-
-Procedure SrcRefill;
-Var R: Word;
-Begin
- BlockRead(Src, SrcBuf^, IOBUFSZ, R);
- SrcCnt := R; SrcPos := 0;
- If R = 0 Then SrcEnd := True;
-End;
-
-Function SrcGetByte(Var B: Byte): Boolean;
-Begin
- If SrcPos >= SrcCnt Then SrcRefill;
- If SrcEnd Then Begin SrcGetByte := False; Exit; End;
- B := SrcBuf^[SrcPos]; Inc(SrcPos);
- SrcGetByte := True;
-End;
-
-{ ===== Compression : methode 2 (stocke) ================================ }
-
-Procedure E_Store(Var Hdr: TFileHdr);
-Var B: Byte;
-Begin
- Hdr.Method := M_STORE;
- Hdr.OrigSize := 0;
- ResetCRC;
- SrcReset;
- While SrcGetByte(B) Do Begin
-  UpdCRC(B);
-  WrData(B);
-  Inc(Hdr.OrigSize);
- End;
- Hdr.CRC := CRC;
-End;
+ PakBuf : PPakBuf;             { sortie du RLE d'un morceau }
 
 { ===== Codeur RLE (methodes 3 et 8) ====================================
   Une suite de 3 a 255 octets egaux devient octet, DLE, nombre ; un
   DLE du fichier devient DLE, 0. Le resultat va dans l'archive
   (methode 3), dans le LZW (methode 8) ou n'est que compte (taille
-  qu'aurait la methode 3 : choix de la methode).                       }
+  qu'aurait la methode 3 : choix de la methode). Le codage se fait par
+  morceaux de NCRCHUNK octets (au plus 2 * NCRCHUNK + 3 octets
+  produits) dans PakBuf, comme ncr_buf d'ARC.                          }
 
 Const
- RE_WRITE = 0;
- RE_LZW   = 1;
- RE_SIZE  = 2;
+ NCRCHUNK = IOBUFSZ Div 2;
 
 Var
- RE_Mode    : Byte;
  RE_Count   : LongInt;      { octets produits par le RLE }
  RE_Last    : Byte;
- RE_Run     : Word;
+ RE_Run     : LongInt;
  RE_HasLast : Boolean;
 
-Procedure LZWE_FeedByte(B: Byte); Forward;
+Procedure RE_Reset;
+Begin RE_Count := 0; RE_HasLast := False; RE_Run := 0; RE_Last := 0; End;
 
-Procedure RE_Out(B: Byte);
+{ RLE de N octets de P^ (N <= NCRCHUNK) dans PakBuf^ ; Fin : vide aussi
+  la suite en cours. Rend le nombre d'octets produits. }
+Function NcrBlock(P: PIOBuf; N: LongInt; Fin: Boolean): LongInt;
+Var I, O, Run: LongInt; Q: PPakBuf; Last, B: Byte; Has: Boolean;
 Begin
- Inc(RE_Count);
- Case RE_Mode Of
-  RE_WRITE : WrData(B);
-  RE_LZW   : LZWE_FeedByte(B);
+ Q := PakBuf; O := 0;
+ Run := RE_Run; Last := RE_Last; Has := RE_HasLast;
+ For I := 0 To N - 1 Do Begin
+  B := P^[I];
+  { Last n'est jamais DLE : B = Last exclut B = DLE }
+  If Has And (B = Last) And (Run < 255) Then Inc(Run)
+  Else Begin
+   If Has Then Begin
+    If Run < 3 Then Begin
+     Q^[O] := Last; Inc(O);
+     If Run = 2 Then Begin Q^[O] := Last; Inc(O); End;
+    End Else Begin
+     Q^[O] := Last; Q^[O + 1] := DLE_MARK; Q^[O + 2] := Byte(Run);
+     Inc(O, 3);
+    End;
+   End;
+   If B = DLE_MARK Then Begin
+    Q^[O] := DLE_MARK; Q^[O + 1] := 0; Inc(O, 2);
+    Has := False;
+   End Else Begin
+    Last := B; Run := 1; Has := True;
+   End;
+  End;
  End;
-End;
-
-Procedure RE_Reset(Mode: Byte);
-Begin RE_Mode := Mode; RE_Count := 0; RE_HasLast := False; RE_Run := 0; RE_Last := 0; End;
-
-Procedure RE_Emit;
-Var Cnt: Word;
-Begin
- If Not RE_HasLast Then Exit;
- If RE_Run < 3 Then Begin
-  Cnt := RE_Run;
-  While Cnt > 0 Do Begin RE_Out(RE_Last); Dec(Cnt); End;
- End Else Begin
-  RE_Out(RE_Last);
-  RE_Out(DLE_MARK);
-  RE_Out(Byte(RE_Run And $FF));
+ If Fin And Has Then Begin
+  If Run < 3 Then Begin
+   Q^[O] := Last; Inc(O);
+   If Run = 2 Then Begin Q^[O] := Last; Inc(O); End;
+  End Else Begin
+   Q^[O] := Last; Q^[O + 1] := DLE_MARK; Q^[O + 2] := Byte(Run);
+   Inc(O, 3);
+  End;
+  Has := False;
  End;
-End;
-
-Procedure RE_Feed(B: Byte);
-Begin
- If B = DLE_MARK Then Begin
-  RE_Emit;
-  RE_HasLast := False;
-  RE_Out(DLE_MARK);
-  RE_Out(0);
- End Else If RE_HasLast And (B = RE_Last) And (RE_Run < 255) Then
-  Inc(RE_Run)
- Else Begin
-  RE_Emit;
-  RE_Last := B;
-  RE_Run := 1;
-  RE_HasLast := True;
- End;
-End;
-
-Procedure RE_Finish;
-Begin RE_Emit; RE_HasLast := False; End;
-
-{ ===== Compression : methode 3 (Packed) ================================ }
-
-Procedure E_Pack(Var Hdr: TFileHdr);
-Var B: Byte;
-Begin
- Hdr.Method := M_PACK;
- Hdr.OrigSize := 0;
- ResetCRC;
- SrcReset;
- RE_Reset(RE_WRITE);
- While SrcGetByte(B) Do Begin
-  Inc(Hdr.OrigSize);
-  UpdCRC(B);
-  RE_Feed(B);
- End;
- RE_Finish;
- Hdr.CRC := CRC;
+ RE_Run := Run; RE_Last := Last; RE_HasLast := Has;
+ Inc(RE_Count, O);
+ NcrBlock := O;
 End;
 
 { ===== Compression : methodes 8 et 9 (LZW de compress) =================
@@ -1030,7 +1128,10 @@ End;
   compare au precedent ; s'il baisse, le code CLEAR (256) vide la
   table. Les octets produits sont comptes par groupes de huit codes,
   en partant de 1 (l'octet du nombre de bits) pour Crunched : les
-  memes regles qu'ARC 5.21 (cl_block), donc les memes donnees.         }
+  memes regles qu'ARC 5.21 (cl_block), donc les memes donnees.
+  Hachage de compress : (octet Shl 5) Xor prefixe (< 8192 < 9001),
+  puis sondage a pas fixe (taille premiere : toute la table est vue).
+  La place d'une chaine dans la table ne change pas les codes ecrits. }
 
 Var
  LZWE_Hash : PEncHash;
@@ -1038,9 +1139,9 @@ Var
  LZWE_FreeEnt : LongInt;
  LZWE_Ent     : LongInt;
  LZWE_BitBuf  : LongInt;
- LZWE_BitCnt  : Byte;
- LZWE_Bits    : Byte;
- LZWE_MaxBits : Byte;
+ LZWE_BitCnt  : LongInt;
+ LZWE_Bits    : LongInt;
+ LZWE_MaxBits : LongInt;
  LZWE_MaxCode : LongInt;
  LZWE_First   : Boolean;
  LZWE_CodeCount : LongInt;  { codes ecrits a la largeur courante }
@@ -1050,17 +1151,26 @@ Var
  LZWE_Gap : LongInt;
  LZWE_Ratio : LongInt;
 
-Procedure LZWE_OutBits(Code: LongInt);
+Procedure LZWE_OutBits(Code: LongInt);{$IFDEF OS2PC}Register;{$ENDIF}
+Var BB, BC: LongInt;
 Begin
- LZWE_BitBuf := LZWE_BitBuf Or (Code Shl LZWE_BitCnt);
- Inc(LZWE_BitCnt, LZWE_Bits);
+ BB := LZWE_BitBuf Or (Code Shl LZWE_BitCnt);
+ BC := LZWE_BitCnt + LZWE_Bits;
  Inc(LZWE_CodeCount);
  If (LZWE_CodeCount And 7) = 0 Then Inc(LZWE_BytesOut, LZWE_Bits);
- While LZWE_BitCnt >= 8 Do Begin
-  WrData(Byte(LZWE_BitBuf And $FF));
-  LZWE_BitBuf := LZWE_BitBuf Shr 8;
-  Dec(LZWE_BitCnt, 8);
- End;
+ If WrCrypt Then Begin
+  While BC >= 8 Do Begin
+   WrData(Byte(BB And $FF));
+   BB := BB Shr 8; Dec(BC, 8);
+  End;
+ End Else
+  While BC >= 8 Do Begin
+   If WrPos >= IOBUFSZ Then WrFlush;
+   WrBuf^[WrPos] := Byte(BB And $FF); Inc(WrPos);
+   Inc(EncSize);
+   BB := BB Shr 8; Dec(BC, 8);
+  End;
+ LZWE_BitBuf := BB; LZWE_BitCnt := BC;
 End;
 
 Procedure LZWE_BumpBits;
@@ -1127,54 +1237,62 @@ Begin
  End;
 End;
 
-{ Code de la chaine Prefix + Suffix, ou -(place libre + 1) }
-Function LZWE_Lookup(Prefix: LongInt; Suffix: Byte): LongInt;
-Var
- FCode: LongInt;
- Hash, Disp: LongInt;
+{ Chaine absente : ecrit le prefixe, ajoute la chaine (place H) ou
+  vide la table au besoin. Hors de la boucle de LzweBlock. }
+Procedure LZWE_Miss(H, FCode: LongInt);{$IFDEF OS2PC}Register;{$ENDIF}
 Begin
- FCode := (LongInt(Suffix) Shl LZWE_MaxBits) Or Prefix;
- Hash := ((LongInt(Suffix) Shl 8) Xor Prefix) Mod LZWENC_HASHSIZE;
- If Hash < 0 Then Hash := Hash + LZWENC_HASHSIZE;
- Repeat
-  If LZWE_Hash^[Hash] = -1 Then Begin
-   LZWE_Lookup := -(Hash + 1); Exit;
-  End;
-  If LZWE_Hash^[Hash] = FCode Then Begin
-   LZWE_Lookup := LZWE_Code^[Hash]; Exit;
-  End;
-  If Hash = 0 Then Disp := 1
-              Else Disp := LZWENC_HASHSIZE - Hash;
-  Hash := Hash - Disp;
-  If Hash < 0 Then Hash := Hash + LZWENC_HASHSIZE;
- Until False;
+ LZWE_OutBits(LZWE_Ent);
+ If LZWE_FreeEnt <= LZWE_MaxCode Then Begin
+  LZWE_Hash^[H] := FCode;
+  LZWE_Code^[H] := LZWE_FreeEnt;
+  Inc(LZWE_FreeEnt);
+  { meme moment que compress : apres le code ecrit quand la table
+    atteint 2^n entrees (lecture : free_ent > maxcode) }
+  If (LZWE_FreeEnt > (LongInt(1) Shl LZWE_Bits)) And
+     (LZWE_Bits < LZWE_MaxBits) Then
+   LZWE_BumpBits;
+ End Else If LZWE_InCount >= LZWE_Checkpoint Then
+  LZWE_ClBlock;
 End;
 
-Procedure LZWE_FeedByte(B: Byte);
-Var R: LongInt;
+{ LZW de N octets de P^ : la boucle de compress, chaine courante (Ent)
+  et place dans la table en variables locales (registres) }
+Procedure LzweBlock(P: PPakBuf; N: LongInt);
+Var I, Ent, FCode, H, Disp, C, V: LongInt; Hs: PEncHash; Sh: Byte;
 Begin
- Inc(LZWE_InCount);
+ If N <= 0 Then Exit;
+ I := 0;
  If LZWE_First Then Begin
-  LZWE_Ent := B; LZWE_First := False; Exit;
+  Inc(LZWE_InCount);
+  LZWE_Ent := P^[0]; LZWE_First := False; I := 1;
  End;
- R := LZWE_Lookup(LZWE_Ent, B);
- If R >= 0 Then
-  LZWE_Ent := R
- Else Begin
-  LZWE_OutBits(LZWE_Ent);
-  If LZWE_FreeEnt <= LZWE_MaxCode Then Begin
-   LZWE_Hash^[-R - 1] := (LongInt(B) Shl LZWE_MaxBits) Or LZWE_Ent;
-   LZWE_Code^[-R - 1] := LZWE_FreeEnt;
-   Inc(LZWE_FreeEnt);
-   { meme moment que compress : apres le code ecrit quand la table
-     atteint 2^n entrees (lecture : free_ent > maxcode) }
-   If (LZWE_FreeEnt > (LongInt(1) Shl LZWE_Bits)) And
-      (LZWE_Bits < LZWE_MaxBits) Then
-    LZWE_BumpBits;
-  End Else If LZWE_InCount >= LZWE_Checkpoint Then
-   LZWE_ClBlock;
-  LZWE_Ent := B;
+ Hs := LZWE_Hash; Sh := LZWE_MaxBits;
+ Ent := LZWE_Ent;
+ While I < N Do Begin
+  C := P^[I]; Inc(I);
+  Inc(LZWE_InCount);
+  FCode := (C Shl Sh) Or Ent;
+  H := (C Shl 5) Xor Ent;
+  V := Hs^[H];
+  If V = FCode Then Ent := LZWE_Code^[H]
+  Else Begin
+   If V <> -1 Then Begin
+    If H = 0 Then Disp := 1 Else Disp := LZWENC_HASHSIZE - H;
+    Repeat
+     H := H - Disp;
+     If H < 0 Then H := H + LZWENC_HASHSIZE;
+     V := Hs^[H];
+    Until (V = FCode) Or (V = -1);
+   End;
+   If V = FCode Then Ent := LZWE_Code^[H]
+   Else Begin
+    LZWE_Ent := Ent;
+    LZWE_Miss(H, FCode);
+    Ent := C;
+   End;
+  End;
  End;
+ LZWE_Ent := Ent;
 End;
 
 Procedure LZWE_Finish;
@@ -1183,60 +1301,57 @@ Begin
  LZWE_FlushBits;
 End;
 
-{ Methode 8 : RLE puis LZW de 9 a 12 bits ; RE_Count = taille Packed }
-Procedure E_Crunch(Var Hdr: TFileHdr);
-Var B: Byte;
-Begin
- Hdr.Method := M_CR8;
- Hdr.OrigSize := 0;
- ResetCRC;
- SrcReset;
- WrData(LZW_MAX_CR);                { nombre de bits, comme ARC }
- RE_Reset(RE_LZW);
- LZWE_Init(LZW_MAX_CR);
- While SrcGetByte(B) Do Begin
-  Inc(Hdr.OrigSize);
-  UpdCRC(B);
-  RE_Feed(B);
- End;
- RE_Finish;
- LZWE_Finish;
- Hdr.CRC := CRC;
-End;
-
-{ Methode 9 : LZW de 9 a 13 bits sans RLE ; le RLE est seulement
-  compte (taille Packed) }
-Procedure E_Squash(Var Hdr: TFileHdr);
-Var B: Byte;
-Begin
- Hdr.Method := M_SQUASH;
- Hdr.OrigSize := 0;
- ResetCRC;
- SrcReset;
- RE_Reset(RE_SIZE);
- LZWE_Init(LZW_MAX_SQUASH);
- While SrcGetByte(B) Do Begin
-  Inc(Hdr.OrigSize);
-  UpdCRC(B);
-  RE_Feed(B);
-  LZWE_FeedByte(B);
- End;
- RE_Finish;
- LZWE_Finish;
- Hdr.CRC := CRC;
-End;
-
-{ Ecrit les donnees de Hdr selon la methode M (en-tete non compris) }
+{ Ecrit les donnees de Hdr selon la methode M (en-tete non compris) :
+  2 stocke, 3 Packed (RLE), 8 Crunched (octet 12, RLE puis LZW de 9 a
+  12 bits), 9 Squashed (LZW de 9 a 13 bits, le RLE n'est que compte).
+  Le fichier est lu par blocs ; CRC par bloc ; RE_Count = taille
+  qu'aurait la methode 3. }
 Procedure EncodeAs(Var Hdr: TFileHdr; M: Byte);
+Var R: Word; I, K, N: LongInt;
 Begin
  EncSize := 0;
  WrCryptIdx := 0;
- Case M Of
-  M_STORE  : E_Store(Hdr);
-  M_PACK   : E_Pack(Hdr);
-  M_SQUASH : E_Squash(Hdr);
- Else E_Crunch(Hdr);
+ WrCrypt := WrCryptOn And (Length(Password) > 0);
+ If (M <> M_STORE) And (M <> M_PACK) And (M <> M_SQUASH) Then M := M_CR8;
+ Hdr.Method := M;
+ Hdr.OrigSize := 0;
+ ResetCRC;
+ Seek(Src, 0);
+ RE_Reset;
+ If M = M_CR8 Then Begin
+  WrData(LZW_MAX_CR);               { nombre de bits, comme ARC }
+  LZWE_Init(LZW_MAX_CR);
+ End Else If M = M_SQUASH Then
+  LZWE_Init(LZW_MAX_SQUASH);
+ Repeat
+  BlockRead(Src, SrcBuf^, IOBUFSZ, R);
+  If R = 0 Then Break;
+  CrcBlock(SrcBuf, R);
+  Inc(Hdr.OrigSize, R);
+  If M = M_STORE Then
+   WrBlock(PPakBuf(SrcBuf), R)
+  Else Begin
+   If M = M_SQUASH Then LzweBlock(PPakBuf(SrcBuf), R);
+   I := 0;
+   While I < R Do Begin
+    K := R - I;
+    If K > NCRCHUNK Then K := NCRCHUNK;
+    N := NcrBlock(PIOBuf(@SrcBuf^[I]), K, False);
+    If M = M_PACK Then WrBlock(PakBuf, N)
+    Else If M = M_CR8 Then LzweBlock(PakBuf, N);
+    Inc(I, K);
+   End;
+  End;
+ Until False;
+ If M <> M_STORE Then Begin
+  N := NcrBlock(SrcBuf, 0, True);
+  If M = M_PACK Then WrBlock(PakBuf, N)
+  Else Begin
+   If M = M_CR8 Then LzweBlock(PakBuf, N);
+   LZWE_Finish;
+  End;
  End;
+ Hdr.CRC := CRC;
  Hdr.CompSize := EncSize;
 End;
 
@@ -1539,10 +1654,27 @@ Var
  TmpArcName  : Str255;
 
 Procedure CopyOneEntry(Var Hdr: TFileHdr);
-Var I: LongInt;
+Var Left, K: LongInt;
 Begin
  WriteHeader(Hdr);
- For I := 1 To Hdr.CompSize Do WrByte(InGetByteRaw);
+ { par blocs, du tampon de lecture au tampon d'ecriture }
+ Left := Hdr.CompSize;
+ While Left > 0 Do Begin
+  If InPos >= InCnt Then Begin
+   InRefill;
+   If InEnd Then Begin
+    { archive tronquee : des zeros, comme avant }
+    While Left > 0 Do Begin WrByte(0); Dec(Left); End;
+    Exit;
+   End;
+  End;
+  K := InCnt - InPos;
+  If K > Left Then K := Left;
+  If WrPos >= IOBUFSZ Then WrFlush;
+  If K > IOBUFSZ - WrPos Then K := IOBUFSZ - WrPos;
+  Move(InBuf^[InPos], WrBuf^[WrPos], K);
+  Inc(InPos, K); Inc(WrPos, K); Dec(Left, K);
+ End;
 End;
 
 Procedure SkipEntryData(Var Hdr: TFileHdr);
@@ -1908,7 +2040,7 @@ End;
 
 Procedure InitBuffers;
 Begin
- New(InBuf); New(OutBuf); New(SrcBuf); New(WrBuf);
+ New(InBuf); New(OutBuf); New(SrcBuf); New(WrBuf); New(PakBuf); New(RevBuf);
  New(LZW_Prefix); New(LZW_Suffix); New(LZW_Stack);
  New(OC_Next); New(OC_Used);
  New(LZWE_Hash); New(LZWE_Code);
