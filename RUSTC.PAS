@@ -167,10 +167,14 @@
     constantes &[u8] et &str se comparent a une tranche d'octets ;
   - l'avertissement "value assigned is never read" ne vise plus une
     affectation relue au tour suivant d'une boucle englobante.
-  Sous OS/2, l'entree standard reste en mode ligne (GetConsoleMode
-  echoue sur la poignee 0) : gwbasic lit chaque ligne sans son editeur
-  plein ecran. La cible MS-DOS ne convient pas a gwbasic.rs (aucun
-  module sys pour cette cible dans le programme, et trop gros).
+  Sous OS/2, GetConsoleMode et SetConsoleMode de la poignee 0 (clavier
+  non redirige, DosQueryHType) gardent le mode demande : en mode direct,
+  le programme lit les touches par _kbhit/_getwch (DosDevIOCtl 75h/74h).
+  Les fonctions KERNEL32 de la cible Windows sont toutes exportees par
+  le noyau d'OS2-Zero (GetEnvironmentStringsA, GetDiskFreeSpaceA,
+  GetLocalTime + LocalFileTimeToFileTime pour SystemTime::now).
+  La cible MS-DOS ne convient pas a gwbasic.rs (aucun module sys pour
+  cette cible dans le programme, et trop gros).
 
   Limites
   -------
@@ -37835,12 +37839,20 @@ begin
   BufLn(b, '        pub unsafe fn std_handle(n: u32) -> usize {');
   BufLn(b, '            if n == 0xFFFFFFF6u32 { 0usize } else if n == 0xFFFFFFF5u32 { 1usize } else if n == 0xFFFFFFF4u32 { 2usize } else { 0xFFFFFFFFusize }');
   BufLn(b, '        }');
+  BufLn(b, '        // mode de la console (GetConsoleMode des programmes ecrits pour Windows) :');
+  BufLn(b, '        // l''entree au clavier (poignee 0 non redirigee) garde le mode demande ;');
+  BufLn(b, '        // en mode direct, le programme lit les touches par _kbhit/_getwch (DosDevIOCtl)');
+  BufLn(b, '        static mut CMODE0: u32 = 7u32;');
   BufLn(b, '        pub unsafe fn console_mode(h: usize, m: *mut u32) -> i32 {');
-  BufLn(b, '            if h == 0 || h > 2 || isatty(h as i32) == 0 { return 0; }');
-  BufLn(b, '            if m as usize != 0 { *m = 3u32; }');
+  BufLn(b, '            if h > 2 || isatty(h as i32) == 0 { return 0; }');
+  BufLn(b, '            if m as usize != 0 { *m = if h == 0 { CMODE0 } else { 3u32 }; }');
   BufLn(b, '            1');
   BufLn(b, '        }');
-  BufLn(b, '        pub unsafe fn set_console_mode(h: usize, m: u32) -> i32 { if h == 1 || h == 2 { 1 } else { 0 } }');
+  BufLn(b, '        pub unsafe fn set_console_mode(h: usize, m: u32) -> i32 {');
+  BufLn(b, '            if h > 2 || isatty(h as i32) == 0 { return 0; }');
+  BufLn(b, '            if h == 0 { CMODE0 = m; }');
+  BufLn(b, '            1');
+  BufLn(b, '        }');
   BufLn(b, '        pub unsafe fn local_time(t: *mut u16) {');
   BufLn(b, '            let mut b = [0u8; 16];');
   BufLn(b, '            OS2_DosGetDateTime(b.as_mut_ptr() as u32);');
@@ -37946,6 +37958,10 @@ begin
   BufLn(b, '            if clk == 1 {');
   BufLn(b, '                let mut ms = 0u32;');
   BufLn(b, '                OS2_DosQuerySysInfo(14, 14, &mut ms as *mut u32 as u32, 4);');
+end;
+
+procedure PreludeChunk3(var b: TBuf);
+begin
   BufLn(b, '                return ms as u128 * 1000000u128;');
   BufLn(b, '            }');
   BufLn(b, '            let mut b = [0u8; 16];');
@@ -37954,10 +37970,6 @@ begin
   BufLn(b, '            let days = super::days_from_civil(y, b[5] as i64, b[4] as i64);');
   BufLn(b, '            let s = days * 86400 + b[0] as i64 * 3600 + b[1] as i64 * 60 + b[2] as i64;');
   BufLn(b, '            s as u128 * 1000000000u128 + b[3] as u128 * 10000000u128');
-end;
-
-procedure PreludeChunk3(var b: TBuf);
-begin
   BufLn(b, '        }');
   BufLn(b, '    }');
   BufLn(b, '');
@@ -37987,18 +37999,18 @@ begin
   BufLn(b, '            fn W32_HeapAlloc(h: u32, fl: u32, n: u32) -> u32;');
   BufLn(b, '            fn W32_HeapFree(h: u32, fl: u32, p: u32) -> u32;');
   BufLn(b, '            fn W32_GetLastError() -> u32;');
-  BufLn(b, '            fn W32_GetSystemTime(p: u32);');
+  BufLn(b, '            fn W32_LocalFileTimeToFileTime(l: u32, f: u32) -> u32;');
   BufLn(b, '            fn W32_GetTickCount() -> u32;');
   BufLn(b, '            fn W32_GetConsoleMode(h: u32, pm: u32) -> u32;');
   BufLn(b, '            fn W32_CreateProcessA(app: u32, cl: u32, pa: u32, ta: u32, inh: u32, fl: u32, env: u32, dir: u32, si: u32, pi: u32) -> u32;');
   BufLn(b, '            fn W32_WaitForSingleObject(h: u32, ms: u32) -> u32;');
   BufLn(b, '            fn W32_GetExitCodeProcess(h: u32, pc: u32) -> u32;');
-  BufLn(b, '            fn W32_GetEnvironmentStrings() -> u32;');
+  BufLn(b, '            fn W32_GetEnvironmentStringsA() -> u32;');
   BufLn(b, '            fn W32_SetConsoleMode(h: u32, m: u32) -> u32;');
   BufLn(b, '            fn W32_GetLocalTime(p: u32);');
   BufLn(b, '            fn W32_Beep(f: u32, d: u32) -> u32;');
   BufLn(b, '            fn W32_Sleep(ms: u32);');
-  BufLn(b, '            fn W32_GetDiskFreeSpaceExA(dir: u32, pa: u32, pt: u32, pf: u32) -> u32;');
+  BufLn(b, '            fn W32_GetDiskFreeSpaceA(dir: u32, ps: u32, pb: u32, pf: u32, pt: u32) -> u32;');
   BufLn(b, '            fn W32_GetNumberOfConsoleInputEvents(h: u32, pn: u32) -> u32;');
   BufLn(b, '            fn W32_PeekConsoleInputA(h: u32, p: u32, n: u32, pr: u32) -> u32;');
   BufLn(b, '            fn W32_ReadConsoleInputA(h: u32, p: u32, n: u32, pr: u32) -> u32;');
@@ -38126,7 +38138,17 @@ begin
   BufLn(b, '        pub unsafe fn beep(f: u32, ms: u32) -> i32 { W32_Beep(f, ms) as i32 }');
   BufLn(b, '        pub unsafe fn sleep_ms(ms: u32) { W32_Sleep(ms); }');
   BufLn(b, '        pub unsafe fn disk_space(d: &Vec<u8>, v: &mut [u64; 3]) -> bool {');
-  BufLn(b, '            W32_GetDiskFreeSpaceExA(d.as_ptr() as u32, &mut v[0] as *mut u64 as u32, &mut v[1] as *mut u64 as u32, &mut v[2] as *mut u64 as u32) != 0');
+  BufLn(b, '            // GetDiskFreeSpaceA (aussi exportee par le noyau d''OS2-Zero) : racine X:\ ou unite courante');
+  BufLn(b, '            let mut root = [0u8; 4];');
+  BufLn(b, '            let mut p = 0u32;');
+  BufLn(b, '            if d.len() > 2 && d[1] == 58u8 { root[0] = d[0]; root[1] = 58u8; root[2] = 92u8; p = root.as_ptr() as u32; }');
+  BufLn(b, '            let mut a = [0u32; 4];');
+  BufLn(b, '            if W32_GetDiskFreeSpaceA(p, &mut a[0] as *mut u32 as u32, &mut a[1] as *mut u32 as u32, &mut a[2] as *mut u32 as u32, &mut a[3] as *mut u32 as u32) == 0 { return false; }');
+  BufLn(b, '            let unit = a[0] as u64 * a[1] as u64;');
+  BufLn(b, '            v[0] = a[2] as u64 * unit;');
+  BufLn(b, '            v[1] = a[3] as u64 * unit;');
+  BufLn(b, '            v[2] = v[0];');
+  BufLn(b, '            true');
   BufLn(b, '        }');
   BufLn(b, '        // evenements clavier (KEY_EVENT enfonce, caractere ou code de balayage)');
   BufLn(b, '        unsafe fn key_event(r: &[u8; 20]) -> bool { r[0] == 1u8 && r[4] != 0u8 && (r[14] != 0u8 || (r[12] != 0u8 && (r[12] < 29u8 || r[12] > 58u8) && r[12] != 42u8 && r[12] != 54u8)) }');
@@ -38152,7 +38174,7 @@ begin
   BufLn(b, '                if k != 0 && key_event(&r) { return (r[14] as i32, r[12] as i32); }');
   BufLn(b, '            }');
   BufLn(b, '        }');
-  BufLn(b, '        pub unsafe fn env_block() -> usize { W32_GetEnvironmentStrings() as usize }');
+  BufLn(b, '        pub unsafe fn env_block() -> usize { W32_GetEnvironmentStringsA() as usize }');
   BufLn(b, '        pub unsafe fn isatty(fd: i32) -> i32 {');
   BufLn(b, '            let mut m = 0u32;');
   BufLn(b, '            if W32_GetConsoleMode(handle(fd), &mut m as *mut u32 as u32) != 0 { 1 } else { 0 }');
@@ -38193,11 +38215,16 @@ begin
   BufLn(b, '        }');
   BufLn(b, '        pub unsafe fn now_ns(clk: i32) -> u128 {');
   BufLn(b, '            if clk == 1 { return W32_GetTickCount() as u128 * 1000000u128; }');
+  BufLn(b, '            // heure locale puis LocalFileTimeToFileTime (GetSystemTime manque au noyau d''OS2-Zero)');
   BufLn(b, '            let mut t = [0u16; 8];');
-  BufLn(b, '            W32_GetSystemTime(t.as_mut_ptr() as u32);');
+  BufLn(b, '            W32_GetLocalTime(t.as_mut_ptr() as u32);');
   BufLn(b, '            let days = super::days_from_civil(t[0] as i64, t[1] as i64, t[3] as i64);');
   BufLn(b, '            let s = days * 86400 + t[4] as i64 * 3600 + t[5] as i64 * 60 + t[6] as i64;');
-  BufLn(b, '            s as u128 * 1000000000u128 + t[7] as u128 * 1000000u128');
+  BufLn(b, '            let lft: u64 = (s + 11644473600i64) as u64 * 10000000u64 + t[7] as u64 * 10000u64;');
+  BufLn(b, '            let mut ft: u64 = 0;');
+  BufLn(b, '            if W32_LocalFileTimeToFileTime(&lft as *const u64 as u32, &mut ft as *mut u64 as u32) == 0 { ft = lft; }');
+  BufLn(b, '            if ft < 116444736000000000u64 { return 0; }');
+  BufLn(b, '            (ft - 116444736000000000u64) as u128 * 100u128');
   BufLn(b, '        }');
   BufLn(b, '    }');
   BufLn(b, '');
@@ -38235,6 +38262,10 @@ begin
   BufLn(b, '                let a = p as usize + done;');
   BufLn(b, '                let mut r = regs();');
   BufLn(b, '                r.ax = 0x4000u16;');
+end;
+
+procedure PreludeChunk4(var b: TBuf);
+begin
   BufLn(b, '                r.bx = fd as u16;');
   BufLn(b, '                r.cx = k as u16;');
   BufLn(b, '                r.ds = seg(a);');
@@ -38258,10 +38289,6 @@ begin
   BufLn(b, '            r.ax as isize');
   BufLn(b, '        }');
   BufLn(b, '        pub unsafe fn open(path: *const u8, flags: i32) -> i32 {');
-end;
-
-procedure PreludeChunk4(var b: TBuf);
-begin
   BufLn(b, '            let acc = (flags & 3) as u16;');
   BufLn(b, '            let mut r = regs();');
   BufLn(b, '            r.ax = 0x3D00u16 | acc;');
@@ -38539,6 +38566,10 @@ begin
   BufLn(b, '            disk_space(&d, avail, total, free)');
   BufLn(b, '        }');
   BufLn(b, '        #[cfg(windows)]');
+end;
+
+procedure PreludeChunk5(var b: TBuf);
+begin
   BufLn(b, '        pub unsafe fn GetDiskFreeSpaceExA(dir: *const u8, avail: *mut u64, total: *mut u64, free: *mut u64) -> i32 {');
   BufLn(b, '            let mut d: Vec<u8> = if dir as usize != 0 { super::cstr_bytes(dir) } else { Vec::new() };');
   BufLn(b, '            d.push(0u8);');
@@ -38562,10 +38593,6 @@ begin
   BufLn(b, '        pub unsafe fn _getch() -> i32 {');
   BufLn(b, '            if KEYX >= 0 { let k = KEYX; KEYX = -1; return k; }');
   BufLn(b, '            let (c, sc) = super::sys::key_read();');
-end;
-
-procedure PreludeChunk5(var b: TBuf);
-begin
   BufLn(b, '            if c == 0 || c == 0xE0 { KEYX = sc; }');
   BufLn(b, '            c');
   BufLn(b, '        }');
@@ -38843,6 +38870,10 @@ begin
   BufLn(b, '        if g == 1u32 && (st || (m & 1u64) == 1u64) {');
   BufLn(b, '            m += 1u64;');
   BufLn(b, '            if keep == 53 && m == 9007199254740992u64 { m = m >> 1; top += 1; if top > 1023 { return 1.0 / 0.0; } }');
+end;
+
+procedure PreludeChunk6(var b: TBuf);
+begin
   BufLn(b, '        }');
   BufLn(b, '        if m == 0u64 { return 0.0; }');
   BufLn(b, '        // valeur = m x 2^(lo + e2)');
@@ -38866,10 +38897,6 @@ begin
   BufLn(b, '            let mut j = 40usize;');
   BufLn(b, '            while j < d.len() { if d[j] != 48u8 { sticky = true; } j += 1; }');
   BufLn(b, '            e10 += (d.len() - 40) as i32;');
-end;
-
-procedure PreludeChunk6(var b: TBuf);
-begin
   BufLn(b, '            d.truncate(40);');
   BufLn(b, '        }');
   BufLn(b, '        if d.len() as i32 + e10 > 310 { return 1.0 / 0.0; }');
@@ -39147,6 +39174,10 @@ begin
   BufLn(b, '    impl PartialOrd for bool { fn partial_cmp(&self, o: &bool) -> Option<Ordering> { (*self as u8).partial_cmp(&(*o as u8)) } }');
   BufLn(b, '    impl Ord for bool { fn cmp(&self, o: &bool) -> Ordering { (*self as u8).cmp(&(*o as u8)) } }');
   BufLn(b, '    impl PartialEq for char { fn eq(&self, o: &char) -> bool { *self == *o } }');
+end;
+
+procedure PreludeChunk7(var b: TBuf);
+begin
   BufLn(b, '    impl Eq for char {}');
   BufLn(b, '    impl PartialOrd for char { fn partial_cmp(&self, o: &char) -> Option<Ordering> { (*self as u32).partial_cmp(&(*o as u32)) } }');
   BufLn(b, '    impl Ord for char { fn cmp(&self, o: &char) -> Ordering { (*self as u32).cmp(&(*o as u32)) } }');
@@ -39170,10 +39201,6 @@ begin
   BufLn(b, 'pub mod option {');
   BufLn(b, '    use crate::cmp::Ordering;');
   BufLn(b, '    pub enum Option<T> { None, Some(T) }');
-end;
-
-procedure PreludeChunk7(var b: TBuf);
-begin
   BufLn(b, '    impl<T: Clone> Clone for Option<T> {');
   BufLn(b, '        fn clone(&self) -> Option<T> { match self { Some(x) => Some(x.clone()), None => None } }');
   BufLn(b, '    }');
@@ -39451,6 +39478,10 @@ begin
   BufLn(b, '        pub fn into_inner(slot: ManuallyDrop<T>) -> T { slot.value }');
   BufLn(b, '        pub unsafe fn take(slot: &mut ManuallyDrop<T>) -> T { ::std::intrinsics::ptr_read(&slot.value as *const T) }');
   BufLn(b, '        pub unsafe fn drop(slot: &mut ManuallyDrop<T>) { ::std::intrinsics::drop_in_place(&mut slot.value as *mut T) }');
+end;
+
+procedure PreludeChunk8(var b: TBuf);
+begin
   BufLn(b, '    }');
   BufLn(b, '    impl<T> ::std::ops::Deref for ManuallyDrop<T> { type Target = T; fn deref(&self) -> &T { &self.value } }');
   BufLn(b, '    impl<T> ::std::ops::DerefMut for ManuallyDrop<T> { fn deref_mut(&mut self) -> &mut T { &mut self.value } }');
@@ -39474,10 +39505,6 @@ begin
   BufLn(b, '        pub unsafe fn assume_init_drop(&mut self) { ::std::intrinsics::drop_in_place(self.as_mut_ptr()) }');
   BufLn(b, '        pub unsafe fn assume_init_ref(&self) -> &T { &*self.as_ptr() }');
   BufLn(b, '        pub unsafe fn assume_init_mut(&mut self) -> &mut T { &mut *self.as_mut_ptr() }');
-end;
-
-procedure PreludeChunk8(var b: TBuf);
-begin
   BufLn(b, '    }');
   BufLn(b, '    impl<T: Copy> Clone for MaybeUninit<T> { fn clone(&self) -> MaybeUninit<T> { *self } }');
   BufLn(b, '    impl<T: Copy> Copy for MaybeUninit<T> {}');
@@ -39755,6 +39782,10 @@ begin
   BufLn(b, '            if io[2] == 0u8 { io[2] = 2u8; }');
   BufLn(b, '            let (st, o, e) = self.run(io)?;');
   BufLn(b, '            Ok(Output { status: st, stdout: o, stderr: e })');
+end;
+
+procedure PreludeChunk9(var b: TBuf);
+begin
   BufLn(b, '        }');
   BufLn(b, '        pub fn spawn(&mut self) -> ::std::io::Result<Child> {');
   BufLn(b, '            let io = self.io;');
@@ -39778,10 +39809,6 @@ begin
   BufLn(b, '        pub use crate::option::Option::{self, Some, None};');
   BufLn(b, '        pub use crate::result::Result::{self, Ok, Err};');
   BufLn(b, '        pub use crate::ops::{Drop, Fn, FnMut, FnOnce};');
-end;
-
-procedure PreludeChunk9(var b: TBuf);
-begin
   BufLn(b, '        pub use crate::iter::{Iterator, IntoIterator, Extend, FromIterator, DoubleEndedIterator, ExactSizeIterator};');
   BufLn(b, '        pub use crate::string::{String, ToString};');
   BufLn(b, '        pub use crate::vec::Vec;');
@@ -40059,6 +40086,10 @@ begin
   BufLn(b, '        fn is_sorted(self) -> bool where Self: Sized, Self::Item: PartialOrd {');
   BufLn(b, '            let mut it = self;');
   BufLn(b, '            let mut last = match it.next() { Some(x) => x, None => return true };');
+end;
+
+procedure PreludeChunk10(var b: TBuf);
+begin
   BufLn(b, '            while let Some(x) = it.next() {');
   BufLn(b, '                if x < last { return false; }');
   BufLn(b, '                last = x;');
@@ -40082,10 +40113,6 @@ begin
   BufLn(b, '    }');
   BufLn(b, '    pub trait IntoIterator {');
   BufLn(b, '        type Item;');
-end;
-
-procedure PreludeChunk10(var b: TBuf);
-begin
   BufLn(b, '        type IntoIter: Iterator<Item = Self::Item>;');
   BufLn(b, '        fn into_iter(self) -> Self::IntoIter;');
   BufLn(b, '    }');
@@ -40363,6 +40390,10 @@ begin
   BufLn(b, '        type Item = I::Item;');
   BufLn(b, '        fn size_hint(&self) -> (usize, Option<usize>) {');
   BufLn(b, '            let (l, h) = self.iter.size_hint();');
+end;
+
+procedure PreludeChunk11(var b: TBuf);
+begin
   BufLn(b, '            let lo = if l > self.n { l - self.n } else { 0usize };');
   BufLn(b, '            let hi = match h { Some(x) => Some(if x > self.n { x - self.n } else { 0usize }), None => None };');
   BufLn(b, '            (lo, hi)');
@@ -40386,10 +40417,6 @@ begin
   BufLn(b, '        fn next(&mut self) -> Option<I::Item> {');
   BufLn(b, '            if self.done { return None; }');
   BufLn(b, '            match self.iter.next() {');
-end;
-
-procedure PreludeChunk11(var b: TBuf);
-begin
   BufLn(b, '                Some(x) => if (self.p)(&x) { Some(x) } else { self.done = true; None },');
   BufLn(b, '                None => None,');
   BufLn(b, '            }');
@@ -40667,6 +40694,10 @@ begin
   BufLn(b, '    }');
   BufLn(b, '    impl Write for Formatter {');
   BufLn(b, '        fn write_str(&mut self, s: &str) -> Result { self.buf.push_str(s); Ok(()) }');
+end;
+
+procedure PreludeChunk12(var b: TBuf);
+begin
   BufLn(b, '    }');
   BufLn(b, '');
   BufLn(b, '    pub struct Formatter {');
@@ -40690,10 +40721,6 @@ begin
   BufLn(b, '            let mut n = String::new();');
   BufLn(b, '            n.push_str(s);');
   BufLn(b, '            n.push_str(self.buf.as_str());');
-end;
-
-procedure PreludeChunk12(var b: TBuf);
-begin
   BufLn(b, '            self.buf = n;');
   BufLn(b, '        }');
   BufLn(b, '        pub fn set_spec(&mut self, fill: char, align: u8, flags: u32, width: usize, prec: usize) {');
@@ -40971,6 +40998,10 @@ begin
   BufLn(b, '    impl<T: Binary + ?Sized> Binary for &T { fn fmt(&self, f: &mut Formatter) -> Result { Binary::fmt(&**self, f) } }');
   BufLn(b, '    impl<T: Octal + ?Sized> Octal for &T { fn fmt(&self, f: &mut Formatter) -> Result { Octal::fmt(&**self, f) } }');
   BufLn(b, '    impl<T: LowerExp + ?Sized> LowerExp for &T { fn fmt(&self, f: &mut Formatter) -> Result { LowerExp::fmt(&**self, f) } }');
+end;
+
+procedure PreludeChunk13(var b: TBuf);
+begin
   BufLn(b, '    impl<T: UpperExp + ?Sized> UpperExp for &T { fn fmt(&self, f: &mut Formatter) -> Result { UpperExp::fmt(&**self, f) } }');
   BufLn(b, '    impl<T: LowerHex + ?Sized> LowerHex for &mut T { fn fmt(&self, f: &mut Formatter) -> Result { LowerHex::fmt(&**self, f) } }');
   BufLn(b, '    impl<T: UpperHex + ?Sized> UpperHex for &mut T { fn fmt(&self, f: &mut Formatter) -> Result { UpperHex::fmt(&**self, f) } }');
@@ -40994,10 +41025,6 @@ begin
   BufLn(b, '    }');
   BufLn(b, '    impl<T: ?Sized> Pointer for *mut T {');
   BufLn(b, '        fn fmt(&self, f: &mut Formatter) -> Result {');
-end;
-
-procedure PreludeChunk13(var b: TBuf);
-begin
   BufLn(b, '            let a = (*self) as *const u8 as usize;');
   BufLn(b, '            f.flags = f.flags | 2;');
   BufLn(b, '            LowerHex::fmt(&a, f)');
@@ -41275,6 +41302,10 @@ begin
   BufLn(b, '        exp_from_digits(f, neg, s.as_str(), e, upper)');
   BufLn(b, '    }');
   BufLn(b, '');
+end;
+
+procedure PreludeChunk14(var b: TBuf);
+begin
   BufLn(b, '    impl Display for f64 { fn fmt(&self, f: &mut Formatter) -> Result { fmt_float(f, *self, false, false) } }');
   BufLn(b, '    impl Debug for f64 { fn fmt(&self, f: &mut Formatter) -> Result { fmt_float(f, *self, false, true) } }');
   BufLn(b, '    impl Display for f32 { fn fmt(&self, f: &mut Formatter) -> Result { fmt_float(f, *self as f64, true, false) } }');
@@ -41299,10 +41330,6 @@ begin
   BufLn(b, 'g, false) } }');
   BufAdd(b, '    impl UpperExp for i8 { fn fmt(&self, f: &mut Formatter) -> Result { let neg = *self < 0; let a: u128 = if neg { (0 as i128 - (*self as i128)) as u128 } else { *self as u128 }; fmt_int_exp(f, a, ne');
   BufLn(b, 'g, true) } }');
-end;
-
-procedure PreludeChunk14(var b: TBuf);
-begin
   BufAdd(b, '    impl LowerExp for i16 { fn fmt(&self, f: &mut Formatter) -> Result { let neg = *self < 0; let a: u128 = if neg { (0 as i128 - (*self as i128)) as u128 } else { *self as u128 }; fmt_int_exp(f, a, n');
   BufLn(b, 'eg, false) } }');
   BufAdd(b, '    impl UpperExp for i16 { fn fmt(&self, f: &mut Formatter) -> Result { let neg = *self < 0; let a: u128 = if neg { (0 as i128 - (*self as i128)) as u128 } else { *self as u128 }; fmt_int_exp(f, a, n');
@@ -41579,6 +41606,10 @@ begin
   BufLn(b, '        pub fn is_sorted_by_key<K: PartialOrd, F: FnMut(&T) -> K>(&self, mut f: F) -> bool {');
   BufLn(b, '            let n = self.len();');
   BufLn(b, '            let mut i = 1usize;');
+end;
+
+procedure PreludeChunk15(var b: TBuf);
+begin
   BufLn(b, '            while i < n { if f(&self[i - 1]) > f(&self[i]) { return false; } i += 1; }');
   BufLn(b, '            true');
   BufLn(b, '        }');
@@ -41603,10 +41634,6 @@ begin
   BufLn(b, '                if i == n || !pred(&self[i - 1], &self[i]) {');
   BufLn(b, '                    if start < i { out.push(&self[start..i]); }');
   BufLn(b, '                    start = i;');
-end;
-
-procedure PreludeChunk15(var b: TBuf);
-begin
   BufLn(b, '                }');
   BufLn(b, '                i += 1;');
   BufLn(b, '            }');
@@ -41883,6 +41910,10 @@ begin
   BufLn(b, '                unsafe { Some(&mut *p) }');
   BufLn(b, '            }');
   BufLn(b, '        }');
+end;
+
+procedure PreludeChunk16(var b: TBuf);
+begin
   BufLn(b, '        fn size_hint(&self) -> (usize, Option<usize>) {');
   BufLn(b, '            let n = unsafe { (self.end as usize - self.ptr as usize) / ::std::intrinsics::size_of::<T>().max(1usize) };');
   BufLn(b, '            (n, Some(n))');
@@ -41907,10 +41938,6 @@ begin
   BufLn(b, '                let r = &self.v[0..self.size];');
   BufLn(b, '                self.v = &self.v[1..];');
   BufLn(b, '                Some(r)');
-end;
-
-procedure PreludeChunk16(var b: TBuf);
-begin
   BufLn(b, '            }');
   BufLn(b, '        }');
   BufLn(b, '    }');
@@ -42187,6 +42214,10 @@ begin
   BufLn(b, '    impl<T> ::std::ops::IndexMut<::std::ops::RangeFull> for [T] {');
   BufLn(b, '        fn index_mut(&mut self, r: ::std::ops::RangeFull) -> &mut [T] { self }');
   BufLn(b, '    }');
+end;
+
+procedure PreludeChunk17(var b: TBuf);
+begin
   BufLn(b, '    impl<T> ::std::ops::Index<::std::ops::RangeInclusive<usize>> for [T] {');
   BufLn(b, '        type Output = [T];');
   BufLn(b, '        fn index(&self, r: ::std::ops::RangeInclusive<usize>) -> &[T] { &self[r.start..r.end + 1] }');
@@ -42211,10 +42242,6 @@ begin
   BufLn(b, '        fn index(&self, r: ::std::ops::RangeTo<usize>) -> &[T] { &self.as_slice()[r] }');
   BufLn(b, '    }');
   BufLn(b, '    impl<T, const N: usize> ::std::ops::Index<::std::ops::RangeFull> for [T; N] {');
-end;
-
-procedure PreludeChunk17(var b: TBuf);
-begin
   BufLn(b, '        type Output = [T];');
   BufLn(b, '        fn index(&self, r: ::std::ops::RangeFull) -> &[T] { self.as_slice() }');
   BufLn(b, '    }');
@@ -42491,6 +42518,10 @@ begin
   BufLn(b, '        }');
   BufLn(b, '        pub fn splice<R: RangeArg, I: IntoIterator<Item = T>>(&mut self, range: R, replace_with: I) -> IntoIter<T> {');
   BufLn(b, '            let (start, end) = range.bounds(self.len);');
+end;
+
+procedure PreludeChunk18(var b: TBuf);
+begin
   BufLn(b, '            let tail = self.split_off(end);');
   BufLn(b, '            let removed = self.split_off(start);');
   BufLn(b, '            for x in replace_with { self.push(x); }');
@@ -42515,10 +42546,6 @@ begin
   BufLn(b, '            }');
   BufLn(b, '        }');
   BufLn(b, '    }');
-end;
-
-procedure PreludeChunk18(var b: TBuf);
-begin
   BufLn(b, '    impl<T> Drop for IntoIter<T> {');
   BufLn(b, '        fn drop(&mut self) {');
   BufLn(b, '            while self.ptr as usize != self.end as usize {');
@@ -42795,6 +42822,10 @@ begin
   BufLn(b, '        }');
   BufLn(b, '    }');
   BufLn(b, '    impl<''a> Pattern for &''a [char] {');
+end;
+
+procedure PreludeChunk19(var b: TBuf);
+begin
   BufLn(b, '        fn find_in(&mut self, hay: &str, from: usize) -> Option<(usize, usize)> {');
   BufLn(b, '            let mut it = hay[from..].char_indices();');
   BufLn(b, '            while let Some((i, c)) = it.next() {');
@@ -42819,10 +42850,6 @@ begin
   BufLn(b, '            (self.as_bytes()[i] & 0xC0u8) != 0x80u8');
   BufLn(b, '        }');
   BufLn(b, '        pub fn get<I: ::std::slice::SliceIndex<str>>(&self, r: I) -> Option<&I::Output> { r.get(self) }');
-end;
-
-procedure PreludeChunk19(var b: TBuf);
-begin
   BufLn(b, '        fn get_range(&self, a: usize, b: usize) -> Option<&str> {');
   BufLn(b, '            if a <= b && b <= self.len() && self.is_char_boundary(a) && self.is_char_boundary(b) { Some(&self[a..b]) } else { None }');
   BufLn(b, '        }');
@@ -43099,6 +43126,10 @@ begin
   BufLn(b, '                while (*p & 0xC0u8) == 0x80u8 { p = p.sub(1usize); }');
   BufLn(b, '                let mut tmp = Chars { ptr: p, end: self.end };');
   BufLn(b, '                self.end = p;');
+end;
+
+procedure PreludeChunk20(var b: TBuf);
+begin
   BufLn(b, '                tmp.next()');
   BufLn(b, '            }');
   BufLn(b, '        }');
@@ -43123,10 +43154,6 @@ begin
   BufLn(b, '            let before = self.iter.ptr as usize;');
   BufLn(b, '            match self.iter.next() {');
   BufLn(b, '                Some(c) => { let i = self.front; self.front += self.iter.ptr as usize - before; Some((i, c)) }');
-end;
-
-procedure PreludeChunk20(var b: TBuf);
-begin
   BufLn(b, '                None => None,');
   BufLn(b, '            }');
   BufLn(b, '        }');
@@ -43403,6 +43430,10 @@ begin
   BufLn(b, '                    if c < lo || c > hi { break; }');
   BufLn(b, '                    lo = 0x80u8; hi = 0xBFu8;');
   BufLn(b, '                    cp = (cp << 6) | ((c & 0x3Fu8) as u32);');
+end;
+
+procedure PreludeChunk21(var b: TBuf);
+begin
   BufLn(b, '                    got += 1;');
   BufLn(b, '                }');
   BufLn(b, '                if got == need { s.push(unsafe { ::std::intrinsics::transmute::<u32, char>(cp) }); } else { s.push(''\u{FFFD}''); }');
@@ -43427,10 +43458,6 @@ begin
   BufLn(b, '            let mut i = 0usize;');
   BufLn(b, '            while i < n { self.vec.push(b[i]); i += 1; }');
   BufLn(b, '        }');
-end;
-
-procedure PreludeChunk21(var b: TBuf);
-begin
   BufLn(b, '        pub fn push_str(&mut self, s: &str) {');
   BufLn(b, '            let n = s.len();');
   BufLn(b, '            self.vec.reserve(n);');
@@ -43707,6 +43734,10 @@ begin
   BufLn(b, '        fn as_ref(&self) -> &B { match self { Cow::Borrowed(b) => *b, Cow::Owned(o) => o.borrow() } }');
   BufLn(b, '    }');
   BufLn(b, '    impl<''a, B: ?Sized + ToOwned + ::std::fmt::Display> ::std::fmt::Display for Cow<''a, B> where B::Owned: Borrow<B> {');
+end;
+
+procedure PreludeChunk22(var b: TBuf);
+begin
   BufLn(b, '        fn fmt(&self, f: &mut ::std::fmt::Formatter) -> ::std::fmt::Result { ::std::fmt::Display::fmt(&**self, f) }');
   BufLn(b, '    }');
   BufLn(b, '    impl<''a, B: ?Sized + ToOwned + ::std::fmt::Debug> ::std::fmt::Debug for Cow<''a, B> where B::Owned: Borrow<B> {');
@@ -43731,10 +43762,6 @@ begin
   BufLn(b, '}');
   BufLn(b, '');
   BufLn(b, 'pub mod char {');
-end;
-
-procedure PreludeChunk22(var b: TBuf);
-begin
   BufLn(b, '    fn range_in(u: u32, lo: u32, hi: u32) -> bool { u >= lo && u <= hi }');
   BufLn(b, '    pub fn __grapheme_ext(u: u32) -> bool {');
   BufLn(b, '        if u < 0x300 { return false; }');
@@ -44011,6 +44038,10 @@ begin
   BufLn(b, '            let mut it = s.chars();');
   BufLn(b, '            match it.next() {');
   BufLn(b, '                None => Err(ParseCharError(0)),');
+end;
+
+procedure PreludeChunk23(var b: TBuf);
+begin
   BufLn(b, '                Some(c) => if it.next().is_none() { Ok(c) } else { Err(ParseCharError(1)) },');
   BufLn(b, '            }');
   BufLn(b, '        }');
@@ -44035,10 +44066,6 @@ begin
   BufLn(b, '                let sz = ::std::intrinsics::size_of::<T>();');
   BufLn(b, '                let p = if sz == 0 { 1usize as *mut u8 } else { ::std::libc::malloc(sz) };');
   BufLn(b, '                if p as usize == 0 { ::std::rt::alloc_failed(); }');
-end;
-
-procedure PreludeChunk23(var b: TBuf);
-begin
   BufLn(b, '                ::std::intrinsics::ptr_write(p as *mut T, x);');
   BufLn(b, '                Box(p as *mut T)');
   BufLn(b, '            }');
@@ -44315,6 +44342,10 @@ begin
   BufLn(b, '        fn write_i64(&mut self, i: i64) { self.write_u64(i as u64); }');
   BufLn(b, '        fn write_i128(&mut self, i: i128) { self.write_u128(i as u128); }');
   BufLn(b, '        fn write_isize(&mut self, i: isize) { self.write_usize(i as usize); }');
+end;
+
+procedure PreludeChunk24(var b: TBuf);
+begin
   BufLn(b, '    }');
   BufLn(b, '');
   BufLn(b, '    pub trait Hash {');
@@ -44339,10 +44370,6 @@ begin
   BufLn(b, '    impl Clone for DefaultHasher { fn clone(&self) -> DefaultHasher { DefaultHasher { state: self.state } } }');
   BufLn(b, '    impl Hasher for DefaultHasher {');
   BufLn(b, '        fn write(&mut self, bytes: &[u8]) {');
-end;
-
-procedure PreludeChunk24(var b: TBuf);
-begin
   BufLn(b, '            let mut i = 0usize;');
   BufLn(b, '            let mut h = self.state;');
   BufLn(b, '            while i < bytes.len() {');
@@ -44619,6 +44646,10 @@ begin
   BufLn(b, '');
   BufLn(b, '        impl<''a, K: Hash + Eq, V, S: BuildHasher> Entry<''a, K, V, S> {');
   BufLn(b, '            pub fn or_insert(self, default: V) -> &''a mut V {');
+end;
+
+procedure PreludeChunk25(var b: TBuf);
+begin
   BufLn(b, '                match self {');
   BufLn(b, '                    Entry::Occupied(e) => e.into_mut(),');
   BufLn(b, '                    Entry::Vacant(e) => e.insert(default),');
@@ -44643,10 +44674,6 @@ begin
   BufLn(b, '                }');
   BufLn(b, '            }');
   BufLn(b, '            pub fn and_modify<F: FnOnce(&mut V)>(self, f: F) -> Entry<''a, K, V, S> {');
-end;
-
-procedure PreludeChunk25(var b: TBuf);
-begin
   BufLn(b, '                match self {');
   BufLn(b, '                    Entry::Occupied(mut e) => { f(e.get_mut()); Entry::Occupied(e) }');
   BufLn(b, '                    Entry::Vacant(e) => Entry::Vacant(e),');
@@ -44923,6 +44950,10 @@ begin
   BufLn(b, '            fn default() -> HashSet<T, S> { HashSet { map: HashMap::default() } }');
   BufLn(b, '        }');
   BufLn(b, '        impl<T: Clone, S: Clone> Clone for HashSet<T, S> {');
+end;
+
+procedure PreludeChunk26(var b: TBuf);
+begin
   BufLn(b, '            fn clone(&self) -> HashSet<T, S> { HashSet { map: self.map.clone() } }');
   BufLn(b, '        }');
   BufLn(b, '        impl<T: Hash + Eq, S: BuildHasher> PartialEq for HashSet<T, S> {');
@@ -44947,10 +44978,6 @@ begin
   BufLn(b, '        impl<''a, ''b, T: Hash + Eq + Clone, S: BuildHasher + Default> ::std::ops::BitXor<&''b HashSet<T, S>> for &''a HashSet<T, S> {');
   BufLn(b, '            type Output = HashSet<T, S>;');
   BufLn(b, '            fn bitxor(self, rhs: &HashSet<T, S>) -> HashSet<T, S> { self.symmetric_difference(rhs).cloned().collect() }');
-end;
-
-procedure PreludeChunk26(var b: TBuf);
-begin
   BufLn(b, '        }');
   BufLn(b, '        impl<''a, ''b, T: Hash + Eq + Clone, S: BuildHasher + Default> ::std::ops::Sub<&''b HashSet<T, S>> for &''a HashSet<T, S> {');
   BufLn(b, '            type Output = HashSet<T, S>;');
@@ -45227,6 +45254,10 @@ begin
   BufLn(b, '        }');
   BufLn(b, '        impl<K: Ord, V, const N: usize> From<[(K, V); N]> for BTreeMap<K, V> {');
   BufLn(b, '            fn from(arr: [(K, V); N]) -> BTreeMap<K, V> {');
+end;
+
+procedure PreludeChunk27(var b: TBuf);
+begin
   BufLn(b, '                let mut m = BTreeMap::new();');
   BufLn(b, '                for (k, v) in arr { m.insert(k, v); }');
   BufLn(b, '                m');
@@ -45251,10 +45282,6 @@ begin
   BufLn(b, '            }');
   BufLn(b, '        }');
   BufLn(b, '        impl<''a, K: Ord + Borrow<Q>, Q: ?Sized + Ord, V> ::std::ops::Index<&''a Q> for BTreeMap<K, V> {');
-end;
-
-procedure PreludeChunk27(var b: TBuf);
-begin
   BufLn(b, '            type Output = V;');
   BufLn(b, '            fn index(&self, k: &Q) -> &V { self.get(k).expect("no entry found for key") }');
   BufLn(b, '        }');
@@ -45531,6 +45558,10 @@ begin
   BufLn(b, '            pub fn clear(&mut self) { while self.len > 0 { self.pop_front(); } self.head = 0; }');
   BufLn(b, '            pub fn iter(&self) -> Iter<T> { Iter { dq: self, front: 0, back: self.len } }');
   BufLn(b, '            pub fn iter_mut(&mut self) -> IterMut<T> { let n = self.len; IterMut { dq: self, front: 0, back: n } }');
+end;
+
+procedure PreludeChunk28(var b: TBuf);
+begin
   BufLn(b, '            pub fn contains(&self, x: &T) -> bool where T: PartialEq {');
   BufLn(b, '                let mut i = 0usize;');
   BufLn(b, '                while i < self.len { if *self.get(i).unwrap() == *x { return true; } i += 1; }');
@@ -45555,10 +45586,6 @@ begin
   BufLn(b, '                }');
   BufLn(b, '                if self.buf.capacity() == 0 { return &mut []; }');
   BufLn(b, '                unsafe { ::std::slice::from_raw_parts_mut(self.ptr().add(self.head), self.len) }');
-end;
-
-procedure PreludeChunk28(var b: TBuf);
-begin
   BufLn(b, '            }');
   BufLn(b, '            pub fn as_slices(&self) -> (&[T], &[T]) {');
   BufLn(b, '                if self.len == 0 { return (&[], &[]); }');
@@ -45835,6 +45862,10 @@ begin
   BufLn(b, '            }');
   BufLn(b, '        }');
   BufLn(b, '        impl<T: Ord> From<Vec<T>> for BinaryHeap<T> {');
+end;
+
+procedure PreludeChunk29(var b: TBuf);
+begin
   BufLn(b, '            fn from(v: Vec<T>) -> BinaryHeap<T> { let mut h = BinaryHeap::new(); for x in v { h.push(x); } h }');
   BufLn(b, '        }');
   BufLn(b, '        impl<T: Ord, const N: usize> From<[T; N]> for BinaryHeap<T> {');
@@ -45859,10 +45890,6 @@ begin
   BufLn(b, '            type Item = &''a T;');
   BufLn(b, '            type IntoIter = ::std::slice::Iter<''a, T>;');
   BufLn(b, '            fn into_iter(self) -> ::std::slice::Iter<''a, T> { self.data.iter() }');
-end;
-
-procedure PreludeChunk29(var b: TBuf);
-begin
   BufLn(b, '        }');
   BufLn(b, '        impl<T: Ord> Default for BinaryHeap<T> { fn default() -> BinaryHeap<T> { BinaryHeap::new() } }');
   BufLn(b, '        impl<T: Clone> Clone for BinaryHeap<T> { fn clone(&self) -> BinaryHeap<T> { BinaryHeap { data: self.data.clone() } } }');
@@ -46139,6 +46166,10 @@ begin
   BufLn(b, '        fn clone(&self) -> Rc<T> {');
   BufLn(b, '            unsafe { (*self.ptr).strong.set((*self.ptr).strong.get() + 1usize); }');
   BufLn(b, '            Rc { ptr: self.ptr }');
+end;
+
+procedure PreludeChunk30(var b: TBuf);
+begin
   BufLn(b, '        }');
   BufLn(b, '    }');
   BufLn(b, '    impl<T: ?Sized> Drop for Rc<T> {');
@@ -46163,10 +46194,6 @@ begin
   BufLn(b, '        fn as_ref(&self) -> &T { unsafe { &(*self.ptr).value } }');
   BufLn(b, '    }');
   BufLn(b, '    impl<T: Default> Default for Rc<T> { fn default() -> Rc<T> { Rc::new(T::default()) } }');
-end;
-
-procedure PreludeChunk30(var b: TBuf);
-begin
   BufLn(b, '    impl<T> From<T> for Rc<T> { fn from(t: T) -> Rc<T> { Rc::new(t) } }');
   BufLn(b, '    impl<''a> From<&''a str> for Rc<str> {');
   BufLn(b, '        fn from(s: &''a str) -> Rc<str> {');
@@ -46443,6 +46470,10 @@ begin
   BufLn(b, '        impl Default for AtomicUsize { fn default() -> AtomicUsize { AtomicUsize::new(0) } }');
   BufLn(b, '        impl From<usize> for AtomicUsize { fn from(x: usize) -> AtomicUsize { AtomicUsize::new(x) } }');
   BufLn(b, '        impl ::std::fmt::Debug for AtomicUsize {');
+end;
+
+procedure PreludeChunk31(var b: TBuf);
+begin
   BufLn(b, '            fn fmt(&self, f: &mut ::std::fmt::Formatter) -> ::std::fmt::Result { ::std::fmt::Debug::fmt(&self.v.get(), f) }');
   BufLn(b, '        }');
   BufLn(b, '        pub struct AtomicIsize { v: ::std::cell::Cell<isize> }');
@@ -46467,10 +46498,6 @@ begin
   BufLn(b, '                let r = self.v.get();');
   BufLn(b, '                match g(r) { Some(n) => { self.v.set(n); Ok(r) }, None => Err(r) }');
   BufLn(b, '            }');
-end;
-
-procedure PreludeChunk31(var b: TBuf);
-begin
   BufLn(b, '            pub fn into_inner(self) -> isize { self.v.get() }');
   BufLn(b, '            pub fn get_mut(&mut self) -> &mut isize { self.v.get_mut() }');
   BufLn(b, '        }');
@@ -46747,6 +46774,10 @@ begin
   BufLn(b, '    pub mod mpsc {');
   BufLn(b, '        use ::std::rc::Rc;');
   BufLn(b, '        use ::std::cell::RefCell;');
+end;
+
+procedure PreludeChunk32(var b: TBuf);
+begin
   BufLn(b, '        use ::std::collections::VecDeque;');
   BufLn(b, '        struct Chan<T> { q: VecDeque<T>, senders: usize, receiver_alive: bool }');
   BufLn(b, '        pub struct Sender<T> { c: Rc<RefCell<Chan<T>>> }');
@@ -46771,10 +46802,6 @@ begin
   BufLn(b, '        pub fn channel<T>() -> (Sender<T>, Receiver<T>) {');
   BufLn(b, '            let c = Rc::new(RefCell::new(Chan { q: VecDeque::new(), senders: 1usize, receiver_alive: true }));');
   BufLn(b, '            (Sender { c: Rc::clone(&c) }, Receiver { c: c })');
-end;
-
-procedure PreludeChunk32(var b: TBuf);
-begin
   BufLn(b, '        }');
   BufLn(b, '        pub fn sync_channel<T>(n: usize) -> (SyncSender<T>, Receiver<T>) { channel() }');
   BufLn(b, '        impl<T> Sender<T> {');
@@ -47051,6 +47078,10 @@ begin
   BufLn(b, '            match &self.msg { Some(m) => f.write_str(m.as_str()), None => f.write_str(self.kind.description()) }');
   BufLn(b, '        }');
   BufLn(b, '    }');
+end;
+
+procedure PreludeChunk33(var b: TBuf);
+begin
   BufLn(b, '');
   BufLn(b, '    pub trait Read {');
   BufLn(b, '        fn read(&mut self, buf: &mut [u8]) -> Result<usize>;');
@@ -47075,10 +47106,6 @@ begin
   BufLn(b, '        fn bytes(self) -> Bytes<Self> where Self: Sized { Bytes { inner: self } }');
   BufLn(b, '    }');
   BufLn(b, '    pub struct Bytes<R> { inner: R }');
-end;
-
-procedure PreludeChunk33(var b: TBuf);
-begin
   BufLn(b, '    impl<R: Read> Iterator for Bytes<R> {');
   BufLn(b, '        type Item = Result<u8>;');
   BufLn(b, '        fn next(&mut self) -> Option<Result<u8>> {');
@@ -47355,6 +47382,10 @@ begin
   BufLn(b, '        fn seek(&mut self, pos: SeekFrom) -> Result<u64>;');
   BufLn(b, '        fn rewind(&mut self) -> Result<()> { self.seek(SeekFrom::Start(0u64))?; Ok(()) }');
   BufLn(b, '        fn stream_position(&mut self) -> Result<u64> { self.seek(SeekFrom::Current(0i64)) }');
+end;
+
+procedure PreludeChunk34(var b: TBuf);
+begin
   BufLn(b, '    }');
   BufLn(b, '    impl Read for &[u8] {');
   BufLn(b, '        fn read(&mut self, buf: &mut [u8]) -> Result<usize> {');
@@ -47379,10 +47410,6 @@ begin
   BufLn(b, '            let np = match from { SeekFrom::Start(n) => n as i64, SeekFrom::End(d) => len + d, SeekFrom::Current(d) => self.pos as i64 + d };');
   BufLn(b, '            if np < 0i64 { return Err(Error::new(ErrorKind::InvalidInput, "invalid seek to a negative or overflowing position")); }');
   BufLn(b, '            self.pos = np as u64;');
-end;
-
-procedure PreludeChunk34(var b: TBuf);
-begin
   BufLn(b, '            Ok(self.pos)');
   BufLn(b, '        }');
   BufLn(b, '    }');
@@ -47659,6 +47686,10 @@ begin
   BufLn(b, '        pub fn now() -> SystemTime { SystemTime { ns: now_ns(0) } }');
   BufLn(b, '        pub fn duration_since(&self, earlier: SystemTime) -> Result<Duration, SystemTimeError> {');
   BufLn(b, '            if self.ns >= earlier.ns { Ok(Duration::from_nanos((self.ns - earlier.ns) as u64)) } else { Err(SystemTimeError) }');
+end;
+
+procedure PreludeChunk35(var b: TBuf);
+begin
   BufLn(b, '        }');
   BufLn(b, '        pub fn elapsed(&self) -> Result<Duration, SystemTimeError> { SystemTime::now().duration_since(*self) }');
   BufLn(b, '    }');
@@ -47683,10 +47714,6 @@ begin
   BufLn(b, '            }');
   BufLn(b, '        }');
   BufLn(b, '        pub fn try_with<R, F: FnOnce(&T) -> R>(&''static self, f: F) -> Result<R, AccessError> { Ok(self.with(f)) }');
-end;
-
-procedure PreludeChunk35(var b: TBuf);
-begin
   BufLn(b, '    }');
   BufLn(b, '    #[derive(Debug, Clone, Copy, PartialEq, Eq)]');
   BufLn(b, '    pub struct AccessError;');
@@ -47963,6 +47990,10 @@ begin
   BufLn(b, '            }');
   BufLn(b, '        }');
   BufLn(b, '    }');
+end;
+
+procedure PreludeChunk36(var b: TBuf);
+begin
   BufLn(b, '}');
   BufLn(b, '');
   BufLn(b, 'macro_rules! thread_local {');
@@ -47987,10 +48018,6 @@ begin
   BufLn(b, '    use ::std::borrow::Cow;');
   BufLn(b, '    pub enum c_void { __variant1, __variant2 }');
   BufLn(b, '    pub type c_char = i8;');
-end;
-
-procedure PreludeChunk36(var b: TBuf);
-begin
   BufLn(b, '    pub type c_schar = i8;');
   BufLn(b, '    pub type c_uchar = u8;');
   BufLn(b, '    pub type c_short = i16;');
@@ -48267,6 +48294,10 @@ begin
   BufLn(b, '            let mut b = bp.components();');
   BufLn(b, '            loop {');
   BufLn(b, '                match b.next_back() {');
+end;
+
+procedure PreludeChunk37(var b: TBuf);
+begin
   BufLn(b, '                    None => return true,');
   BufLn(b, '                    Some(x) => match a.next_back() { None => return false, Some(y) => { if x != y { return false; } } },');
   BufLn(b, '                }');
@@ -48291,10 +48322,6 @@ begin
   BufLn(b, '                Err(e) => { if e.kind() == ::std::io::ErrorKind::NotFound { Ok(false) } else { Err(e) } }');
   BufLn(b, '            }');
   BufLn(b, '        }');
-end;
-
-procedure PreludeChunk37(var b: TBuf);
-begin
   BufLn(b, '        pub fn is_file(&self) -> bool { match ::std::fs::metadata(self) { Ok(m) => m.is_file(), Err(_) => false } }');
   BufLn(b, '        pub fn is_dir(&self) -> bool { match ::std::fs::metadata(self) { Ok(m) => m.is_dir(), Err(_) => false } }');
   BufLn(b, '        pub fn is_symlink(&self) -> bool { false }');
@@ -48571,6 +48598,10 @@ begin
   BufLn(b, '    pub fn create_dir_all<P: AsRef<Path>>(p: P) -> io::Result<()> {');
   BufLn(b, '        let path = p.as_ref();');
   BufLn(b, '        if path.as_os_str().is_empty() { return Ok(()); }');
+end;
+
+procedure PreludeChunk38(var b: TBuf);
+begin
   BufLn(b, '        if path.is_dir() { return Ok(()); }');
   BufLn(b, '        if let Some(par) = path.parent() { create_dir_all(par)?; }');
   BufLn(b, '        match create_dir(path) {');
@@ -48595,10 +48626,6 @@ begin
   BufLn(b, '        let ca = cstr(a.as_ref());');
   BufLn(b, '        let cb = cstr(b.as_ref());');
   BufLn(b, '        if unsafe { ::std::libc::rename(ca.as_ptr(), cb.as_ptr()) } != 0 { Err(last_err()) } else { Ok(()) }');
-end;
-
-procedure PreludeChunk38(var b: TBuf);
-begin
   BufLn(b, '    }');
   BufLn(b, '    pub fn copy<P: AsRef<Path>, Q: AsRef<Path>>(a: P, b: Q) -> io::Result<u64> {');
   BufLn(b, '        let data = read(a)?;');
@@ -48875,6 +48902,10 @@ begin
   BufLn(b, '    pub fn saturating_mul(self, o: i8) -> i8 {');
   BufLn(b, '        match self.checked_mul(o) { Some(v) => v, None => if (self < 0) == (o < 0) { 127 } else { -128 } }');
   BufLn(b, '    }');
+end;
+
+procedure PreludeChunk39(var b: TBuf);
+begin
   BufLn(b, '    pub fn saturating_pow(self, exp: u32) -> i8 {');
   BufLn(b, '        match self.checked_pow(exp) { Some(v) => v, None => if self < 0 && exp % 2 == 1 { -128 } else { 127 } }');
   BufLn(b, '    }');
@@ -48899,10 +48930,6 @@ begin
   BufLn(b, '    }');
   BufLn(b, '    pub fn abs_diff(self, o: i8) -> u8 { if self < o { (o as u8).wrapping_sub(self as u8) } else { (self as u8).wrapping_sub(o as u8) } }');
   BufLn(b, '    pub fn is_power_of_two_signed(self) -> bool { self > 0 && (self & (self - 1)) == 0 }');
-end;
-
-procedure PreludeChunk39(var b: TBuf);
-begin
   BufLn(b, '    pub fn ilog2(self) -> u32 { 8 - 1 - self.leading_zeros() }');
   BufLn(b, '    pub fn checked_ilog2(self) -> Option<u32> { if self <= 0 { None } else { Some(self.ilog2()) } }');
   BufLn(b, '    pub fn checked_ilog10(self) -> Option<u32> { if self <= 0 { None } else { Some(self.ilog10()) } }');
@@ -49179,6 +49206,10 @@ begin
   BufLn(b, '    pub fn rotate_left(self, n: u32) -> i16 { unsafe { ::std::intrinsics::rotate_left(self, n) } }');
   BufLn(b, '    pub fn rotate_right(self, n: u32) -> i16 { unsafe { ::std::intrinsics::rotate_right(self, n) } }');
   BufLn(b, '    pub fn to_be(self) -> i16 { self.swap_bytes() }');
+end;
+
+procedure PreludeChunk40(var b: TBuf);
+begin
   BufLn(b, '    pub fn to_le(self) -> i16 { self }');
   BufLn(b, '    pub fn from_be(x: i16) -> i16 { x.swap_bytes() }');
   BufLn(b, '    pub fn from_le(x: i16) -> i16 { x }');
@@ -49203,10 +49234,6 @@ begin
   BufLn(b, '    }');
   BufLn(b, '    pub fn from_str_radix(s: &str, radix: u32) -> Result<i16, ParseIntError> {');
   BufLn(b, '        let b = s.as_bytes();');
-end;
-
-procedure PreludeChunk40(var b: TBuf);
-begin
   BufLn(b, '        if b.len() == 0 { return Err(ParseIntError { kind: IntErrorKind::Empty }); }');
   BufLn(b, '        let mut i = 0usize;');
   BufLn(b, '        let mut neg = false;');
@@ -49483,6 +49510,10 @@ begin
   BufLn(b, '    pub fn checked_ilog2(self) -> Option<u32> { if self <= 0 { None } else { Some(self.ilog2()) } }');
   BufLn(b, '    pub fn checked_ilog10(self) -> Option<u32> { if self <= 0 { None } else { Some(self.ilog10()) } }');
   BufLn(b, '    pub fn ilog10(self) -> u32 { let mut n = 0u32; let mut v = self; while v >= 10 { v = v / 10; n += 1; } n }');
+end;
+
+procedure PreludeChunk41(var b: TBuf);
+begin
   BufLn(b, '    pub fn ilog(self, base: i32) -> u32 { let mut n = 0u32; let mut v = self; while v >= base { v = v / base; n += 1; } n }');
   BufLn(b, '    pub fn isqrt(self) -> i32 {');
   BufLn(b, '        if self < 2 { return self; }');
@@ -49507,10 +49538,6 @@ begin
   BufLn(b, '        }');
   BufAdd(b, '        if neg { let lim = (i32::MAX as u64) + 1; if acc > lim { return Err(ParseIntError { kind: IntErrorKind::NegOverflow }); } if acc == lim { return Ok(i32::MIN); } Ok(0 - (acc as i32)) } else { i');
   BufLn(b, 'f acc > (i32::MAX as u64) { return Err(ParseIntError { kind: IntErrorKind::PosOverflow }); } Ok(acc as i32) }');
-end;
-
-procedure PreludeChunk41(var b: TBuf);
-begin
   BufLn(b, '    }');
   BufLn(b, '    pub fn to_be_bytes(self) -> [u8; 4] {');
   BufLn(b, '        let mut out = [0u8; 4];');
@@ -49787,6 +49814,10 @@ begin
   BufLn(b, '        let mut i = 0usize;');
   BufLn(b, '        let mut neg = false;');
   BufLn(b, '        if b[0] == 43u8 { i = 1; } else if b[0] == 45u8 {  neg = true; i = 1; }');
+end;
+
+procedure PreludeChunk42(var b: TBuf);
+begin
   BufLn(b, '        if i >= b.len() { return Err(ParseIntError { kind: IntErrorKind::InvalidDigit }); }');
   BufLn(b, '        let mut acc: u64 = 0;');
   BufLn(b, '        while i < b.len() {');
@@ -49811,10 +49842,6 @@ begin
   BufLn(b, '    pub fn to_le_bytes(self) -> [u8; 8] {');
   BufLn(b, '        let mut out = [0u8; 8];');
   BufLn(b, '        let mut i = 0usize;');
-end;
-
-procedure PreludeChunk42(var b: TBuf);
-begin
   BufLn(b, '        while i < 8 { out[i] = ((self >> (i * 8)) & 0xFF) as u8; i += 1; }');
   BufLn(b, '        out');
   BufLn(b, '    }');
@@ -50091,6 +50118,10 @@ begin
   BufLn(b, '    pub fn to_be_bytes(self) -> [u8; 16] {');
   BufLn(b, '        let mut out = [0u8; 16];');
   BufLn(b, '        let mut i = 0usize;');
+end;
+
+procedure PreludeChunk43(var b: TBuf);
+begin
   BufLn(b, '        while i < 16 { out[i] = ((self >> ((16 - 1 - i) * 8)) & 0xFF) as u8; i += 1; }');
   BufLn(b, '        out');
   BufLn(b, '    }');
@@ -50115,10 +50146,6 @@ begin
   BufLn(b, '        let mut i = 16;');
   BufLn(b, '        while i > 0 { i -= 1; v = (v << 8) | (b[i] as i128); }');
   BufLn(b, '        v');
-end;
-
-procedure PreludeChunk43(var b: TBuf);
-begin
   BufLn(b, '    }');
   BufLn(b, '    ');
   BufLn(b, '    pub fn abs(self) -> i128 { if self < 0 { -self } else { self } }');
@@ -50395,6 +50422,10 @@ begin
   BufLn(b, '        out');
   BufLn(b, '    }');
   BufLn(b, '    pub fn from_be_bytes(b: [u8; 8]) -> isize {');
+end;
+
+procedure PreludeChunk44(var b: TBuf);
+begin
   BufLn(b, '        let mut v: isize = 0;');
   BufLn(b, '        let mut i = 0usize;');
   BufLn(b, '        while i < 8 { v = (v << 8) | (b[i] as isize); i += 1; }');
@@ -50419,10 +50450,6 @@ begin
   BufLn(b, '    pub fn midpoint(self, o: isize) -> isize { ((self as i128 + o as i128).div_euclid(2)) as isize }');
   BufLn(b, '    pub fn overflowing_abs(self) -> (isize, bool) { (self.wrapping_abs(), self == -9223372036854775808) }');
   BufLn(b, '    pub fn cast_unsigned(self) -> usize { self as usize }');
-end;
-
-procedure PreludeChunk44(var b: TBuf);
-begin
   BufLn(b, '    pub fn checked_add_unsigned(self, o: usize) -> Option<isize> { let (v, ov) = self.overflowing_add_unsigned(o); if ov { None } else { Some(v) } }');
   BufLn(b, '    pub fn checked_sub_unsigned(self, o: usize) -> Option<isize> { let (v, ov) = self.overflowing_sub_unsigned(o); if ov { None } else { Some(v) } }');
   BufLn(b, '    pub fn overflowing_add_unsigned(self, o: usize) -> (isize, bool) { let r = self.wrapping_add(o as isize); (r, r < self) }');
@@ -50699,6 +50726,10 @@ begin
   BufLn(b, '    pub fn checked_add_signed(self, o: i8) -> Option<u8> { let (v, ov) = self.overflowing_add_signed(o); if ov { None } else { Some(v) } }');
   BufLn(b, '    pub fn overflowing_add_signed(self, o: i8) -> (u8, bool) { let r = self.wrapping_add(o as u8); (r, (o < 0) != (r < self)) }');
   BufLn(b, '    pub fn wrapping_add_signed(self, o: i8) -> u8 { self.wrapping_add(o as u8) }');
+end;
+
+procedure PreludeChunk45(var b: TBuf);
+begin
   BufLn(b, '    pub fn saturating_add_signed(self, o: i8) -> u8 { match self.checked_add_signed(o) { Some(v) => v, None => if o < 0 { 0 } else { 255 } } }');
   BufLn(b, '    pub fn wrapping_next_power_of_two(self) -> u8 { match self.checked_next_power_of_two() { Some(v) => v, None => 0 } }');
   BufLn(b, '    pub fn is_power_of_two(self) -> bool { self != 0 && (self & (self - 1)) == 0 }');
@@ -50723,10 +50754,6 @@ begin
   BufLn(b, '    pub fn is_ascii_punctuation(&self) -> bool { (*self >= 33 && *self <= 47) || (*self >= 58 && *self <= 64) || (*self >= 91 && *self <= 96) || (*self >= 123 && *self <= 126) }');
   BufLn(b, '    pub fn is_ascii_hexdigit(&self) -> bool { self.is_ascii_digit() || (*self >= 97 && *self <= 102) || (*self >= 65 && *self <= 70) }');
   BufLn(b, '    pub fn is_ascii_graphic(&self) -> bool { *self >= 33 && *self <= 126 }');
-end;
-
-procedure PreludeChunk45(var b: TBuf);
-begin
   BufLn(b, '    pub fn is_ascii_control(&self) -> bool { *self < 32 || *self == 127 }');
   BufLn(b, '    pub fn to_ascii_uppercase(&self) -> u8 { if self.is_ascii_lowercase() { *self - 32 } else { *self } }');
   BufLn(b, '    pub fn to_ascii_lowercase(&self) -> u8 { if self.is_ascii_uppercase() { *self + 32 } else { *self } }');
@@ -51003,6 +51030,10 @@ begin
   BufLn(b, '    pub fn checked_neg(self) -> Option<u16> { if self == 0 { Some(0) } else { None } }');
   BufLn(b, '    pub fn div_ceil(self, o: u16) -> u16 { let d = self / o; if self % o > 0 { d + 1 } else { d } }');
   BufLn(b, '    pub fn checked_next_multiple_of(self, o: u16) -> Option<u16> { if o == 0 { return None; } let r = self % o; if r == 0 { Some(self) } else { self.checked_add(o - r) } }');
+end;
+
+procedure PreludeChunk46(var b: TBuf);
+begin
   BufLn(b, '    pub fn next_multiple_of(self, o: u16) -> u16 { let r = self % o; if r == 0 { self } else { self + (o - r) } }');
   BufLn(b, '');
   BufLn(b, '}');
@@ -51027,10 +51058,6 @@ begin
   BufLn(b, '}');
   BufLn(b, 'impl Ord for u32 {');
   BufLn(b, '    fn cmp(&self, o: &u32) -> Ordering {');
-end;
-
-procedure PreludeChunk46(var b: TBuf);
-begin
   BufLn(b, '        if *self < *o { Ordering::Less } else if *self == *o { Ordering::Equal } else { Ordering::Greater }');
   BufLn(b, '    }');
   BufLn(b, '    fn max(self, o: u32) -> u32 { if o < self { self } else { o } }');
@@ -51307,6 +51334,10 @@ begin
   BufLn(b, '    }');
   BufLn(b, '    fn max(self, o: u64) -> u64 { if o < self { self } else { o } }');
   BufLn(b, '    fn min(self, o: u64) -> u64 { if o < self { o } else { self } }');
+end;
+
+procedure PreludeChunk47(var b: TBuf);
+begin
   BufLn(b, '}');
   BufLn(b, 'impl Add for u64 { type Output = u64; fn add(self, o: u64) -> u64 { self + o } }');
   BufLn(b, 'impl Sub for u64 { type Output = u64; fn sub(self, o: u64) -> u64 { self - o } }');
@@ -51331,10 +51362,6 @@ begin
   BufLn(b, 'impl<''a> Mul<u64> for &''a u64 { type Output = u64; fn mul(self, o: u64) -> u64 { *self * o } }');
   BufLn(b, 'impl<''a, ''b> Add<&''b u64> for &''a u64 { type Output = u64; fn add(self, o: &''b u64) -> u64 { *self + *o } }');
   BufLn(b, 'impl<''a, ''b> Sub<&''b u64> for &''a u64 { type Output = u64; fn sub(self, o: &''b u64) -> u64 { *self - *o } }');
-end;
-
-procedure PreludeChunk47(var b: TBuf);
-begin
   BufLn(b, 'impl<''a, ''b> Mul<&''b u64> for &''a u64 { type Output = u64; fn mul(self, o: &''b u64) -> u64 { *self * *o } }');
   BufLn(b, 'impl AddAssign for u64 { fn add_assign(&mut self, o: u64) { *self = *self + o; } }');
   BufLn(b, 'impl SubAssign for u64 { fn sub_assign(&mut self, o: u64) { *self = *self - o; } }');
@@ -51611,6 +51638,10 @@ begin
   BufLn(b, 'impl AddAssign for u128 { fn add_assign(&mut self, o: u128) { *self = *self + o; } }');
   BufLn(b, 'impl SubAssign for u128 { fn sub_assign(&mut self, o: u128) { *self = *self - o; } }');
   BufLn(b, 'impl MulAssign for u128 { fn mul_assign(&mut self, o: u128) { *self = *self * o; } }');
+end;
+
+procedure PreludeChunk48(var b: TBuf);
+begin
   BufLn(b, 'impl DivAssign for u128 { fn div_assign(&mut self, o: u128) { *self = *self / o; } }');
   BufLn(b, 'impl RemAssign for u128 { fn rem_assign(&mut self, o: u128) { *self = *self % o; } }');
   BufLn(b, 'impl BitAndAssign for u128 { fn bitand_assign(&mut self, o: u128) { *self = *self & o; } }');
@@ -51635,10 +51666,6 @@ begin
   BufLn(b, 'impl LowerHex for u128 { fn fmt(&self, f: &mut Formatter) -> ::std::fmt::Result { fmt_u128_radix(f, *self as u128 as u128, true, 16, false, "0x") } }');
   BufLn(b, 'impl UpperHex for u128 { fn fmt(&self, f: &mut Formatter) -> ::std::fmt::Result { fmt_u128_radix(f, *self as u128 as u128, true, 16, true, "0x") } }');
   BufLn(b, 'impl Binary for u128 { fn fmt(&self, f: &mut Formatter) -> ::std::fmt::Result { fmt_u128_radix(f, *self as u128 as u128, true, 2, false, "0b") } }');
-end;
-
-procedure PreludeChunk48(var b: TBuf);
-begin
   BufLn(b, 'impl Octal for u128 { fn fmt(&self, f: &mut Formatter) -> ::std::fmt::Result { fmt_u128_radix(f, *self as u128 as u128, true, 8, false, "0o") } }');
   BufLn(b, 'impl FromStr for u128 {');
   BufLn(b, '    type Err = ParseIntError;');
@@ -51915,6 +51942,10 @@ begin
   BufLn(b, 'impl FromStr for usize {');
   BufLn(b, '    type Err = ParseIntError;');
   BufLn(b, '    fn from_str(s: &str) -> Result<usize, ParseIntError> { usize::from_str_radix(s, 10) }');
+end;
+
+procedure PreludeChunk49(var b: TBuf);
+begin
   BufLn(b, '}');
   BufLn(b, 'impl Step for usize {');
   BufLn(b, '    fn forward(&self) -> usize { *self + 1 }');
@@ -51939,10 +51970,6 @@ begin
   BufLn(b, '        if exp == 1 { acc = acc * base; }');
   BufLn(b, '        acc');
   BufLn(b, '    }');
-end;
-
-procedure PreludeChunk49(var b: TBuf);
-begin
   BufLn(b, '    pub fn overflowing_shl(self, n: u32) -> (usize, bool) { (self.wrapping_shl(n), n >= 64) }');
   BufLn(b, '    pub fn overflowing_shr(self, n: u32) -> (usize, bool) { (self.wrapping_shr(n), n >= 64) }');
   BufLn(b, '    pub fn overflowing_pow(self, mut exp: u32) -> (usize, bool) {');
@@ -52219,6 +52246,10 @@ begin
   BufLn(b, '    pub fn is_nan(self) -> bool { self != self }');
   BufLn(b, '    pub fn is_infinite(self) -> bool { self == 1.0 / 0.0 || self == -1.0 / 0.0 }');
   BufLn(b, '    pub fn is_finite(self) -> bool { !self.is_nan() && !self.is_infinite() }');
+end;
+
+procedure PreludeChunk50(var b: TBuf);
+begin
   BufLn(b, '    pub fn is_sign_negative(self) -> bool { self < 0.0 || (self == 0.0 && 1.0 / self < 0.0) }');
   BufLn(b, '    pub fn is_sign_positive(self) -> bool { !self.is_sign_negative() }');
   BufLn(b, '    pub fn signum(self) -> f64 { if self != self { self } else if self.is_sign_negative() { -1.0 } else { 1.0 } }');
@@ -52243,10 +52274,6 @@ begin
   BufLn(b, '    pub fn is_normal(self) -> bool { match self.classify() { ::std::num::FpCategory::Normal => true, _ => false } }');
   BufLn(b, '    pub fn is_subnormal(self) -> bool { match self.classify() { ::std::num::FpCategory::Subnormal => true, _ => false } }');
   BufLn(b, '    pub fn sin_cos(self) -> (f64, f64) { (self.sin(), self.cos()) }');
-end;
-
-procedure PreludeChunk50(var b: TBuf);
-begin
   BufLn(b, '    pub fn asinh(self) -> f64 { (self + (self * self + 1.0).sqrt()).ln() }');
   BufLn(b, '    pub fn acosh(self) -> f64 { (self + (self * self - 1.0).sqrt()).ln() }');
   BufLn(b, '    pub fn atanh(self) -> f64 { 0.5 * ((1.0 + self) / (1.0 - self)).ln() }');
@@ -52523,6 +52550,10 @@ begin
   BufLn(b, 'ryFromIntError(if (x as i128) < (i128::MIN as i128) { ::std::num::IntErrorKind::NegOverflow } else { ::std::num::IntErrorKind::PosOverflow })) } else { Ok(x as i128) } } }');
   BufAdd(b, 'impl TryFrom<isize> for u8 { type Error = TryFromIntError; fn try_from(x: isize) -> Result2<u8, TryFromIntError> { if (x as i128) < (u8::MIN as i128) || (x as i128) > (u8::MAX as i128) { Err(TryFromIn');
   BufLn(b, 'tError(if (x as i128) < (u8::MIN as i128) { ::std::num::IntErrorKind::NegOverflow } else { ::std::num::IntErrorKind::PosOverflow })) } else { Ok(x as u8) } } }');
+end;
+
+procedure PreludeChunk51(var b: TBuf);
+begin
   BufAdd(b, 'impl TryFrom<isize> for u16 { type Error = TryFromIntError; fn try_from(x: isize) -> Result2<u16, TryFromIntError> { if (x as i128) < (u16::MIN as i128) || (x as i128) > (u16::MAX as i128) { Err(TryFr');
   BufLn(b, 'omIntError(if (x as i128) < (u16::MIN as i128) { ::std::num::IntErrorKind::NegOverflow } else { ::std::num::IntErrorKind::PosOverflow })) } else { Ok(x as u16) } } }');
   BufAdd(b, 'impl TryFrom<isize> for u32 { type Error = TryFromIntError; fn try_from(x: isize) -> Result2<u32, TryFromIntError> { if (x as i128) < (u32::MIN as i128) || (x as i128) > (u32::MAX as i128) { Err(TryFr');
@@ -52547,10 +52578,6 @@ begin
   BufLn(b, 'impl From<u8> for usize { fn from(x: u8) -> usize { x as usize } }');
   BufAdd(b, 'impl TryFrom<u16> for i8 { type Error = TryFromIntError; fn try_from(x: u16) -> Result2<i8, TryFromIntError> { if (x as i128) < (i8::MIN as i128) || (x as i128) > (i8::MAX as i128) { Err(TryFromIntErr');
   BufLn(b, 'or(if false { ::std::num::IntErrorKind::NegOverflow } else { ::std::num::IntErrorKind::PosOverflow })) } else { Ok(x as i8) } } }');
-end;
-
-procedure PreludeChunk51(var b: TBuf);
-begin
   BufAdd(b, 'impl TryFrom<u16> for i16 { type Error = TryFromIntError; fn try_from(x: u16) -> Result2<i16, TryFromIntError> { if (x as i128) < (i16::MIN as i128) || (x as i128) > (i16::MAX as i128) { Err(TryFromIn');
   BufLn(b, 'tError(if false { ::std::num::IntErrorKind::NegOverflow } else { ::std::num::IntErrorKind::PosOverflow })) } else { Ok(x as i16) } } }');
   BufLn(b, 'impl From<u16> for i32 { fn from(x: u16) -> i32 { x as i32 } }');
@@ -52830,6 +52857,10 @@ begin
   BufAdd(b, 'NonZero(n)) } } pub const fn get(self) -> i32 { self.0 } pub fn checked_add(self, o: i32) -> Option<NonZero<i32>> { match self.0.checked_add(o) { Some(v) => NonZero::<i32>::new(v), None => None } } pu');
   BufAdd(b, 'b fn checked_mul(self, o: NonZero<i32>) -> Option<NonZero<i32>> { match self.0.checked_mul(o.0) { Some(v) => NonZero::<i32>::new(v), None => None } } pub fn leading_zeros(self) -> u32 { self.0.leading');
   BufLn(b, '_zeros() } pub fn trailing_zeros(self) -> u32 { self.0.trailing_zeros() } }');
+end;
+
+procedure PreludeChunk52(var b: TBuf);
+begin
   BufLn(b, 'impl From<NonZero<i32>> for i32 { fn from(n: NonZero<i32>) -> i32 { n.0 } }');
   BufAdd(b, 'impl TryFrom<i32> for NonZero<i32> { type Error = TryFromIntError; fn try_from(n: i32) -> Result2<NonZero<i32>, TryFromIntError> { match NonZero::<i32>::new(n) { Some(v) => Ok(v), None => Err(TryFromI');
   BufLn(b, 'ntError(::std::num::IntErrorKind::Zero)) } } }');
@@ -52851,10 +52882,6 @@ begin
   BufLn(b, 'impl MulAssign for Wrapping<i64> { fn mul_assign(&mut self, o: Wrapping<i64>) { self.0 = self.0.wrapping_mul(o.0); } }');
   BufLn(b, 'impl MulAssign<i64> for Wrapping<i64> { fn mul_assign(&mut self, o: i64) { self.0 = self.0.wrapping_mul(o); } }');
   BufLn(b, 'impl Mul for Saturating<i64> { type Output = Saturating<i64>; fn mul(self, o: Saturating<i64>) -> Saturating<i64> { Saturating(self.0.saturating_mul(o.0)) } }');
-end;
-
-procedure PreludeChunk52(var b: TBuf);
-begin
   BufLn(b, 'impl MulAssign for Saturating<i64> { fn mul_assign(&mut self, o: Saturating<i64>) { self.0 = self.0.saturating_mul(o.0); } }');
   BufLn(b, 'impl Div for Wrapping<i64> { type Output = Wrapping<i64>; fn div(self, o: Wrapping<i64>) -> Wrapping<i64> { Wrapping(self.0.wrapping_div(o.0)) } }');
   BufLn(b, 'impl<''a> Div<&''a Wrapping<i64>> for Wrapping<i64> { type Output = Wrapping<i64>; fn div(self, o: &''a Wrapping<i64>) -> Wrapping<i64> { Wrapping(self.0.wrapping_div(o.0)) } }');
@@ -53135,6 +53162,10 @@ begin
   BufLn(b, 'impl Sum for Wrapping<u32> { fn sum<I: Iterator<Item = Wrapping<u32>>>(iter: I) -> Wrapping<u32> { let mut a = Wrapping(0 as u32); for x in iter { a = a + x; } a } }');
   BufAdd(b, 'impl Wrapping<u32> { pub const MIN: Wrapping<u32> = Wrapping(u32::MIN); pub const MAX: Wrapping<u32> = Wrapping(u32::MAX); pub fn pow(self, e: u32) -> Wrapping<u32> { Wrapping(self.0.wrapping_pow(e)) ');
   BufLn(b, '} }');
+end;
+
+procedure PreludeChunk53(var b: TBuf);
+begin
   BufAdd(b, 'impl NonZero<u32> { pub const MIN: NonZero<u32> = NonZero(1); pub const MAX: NonZero<u32> = NonZero(u32::MAX); pub const fn new(n: u32) -> Option<NonZero<u32>> { if n == 0 { None } else { Some(NonZero');
   BufAdd(b, '(n)) } } pub const fn get(self) -> u32 { self.0 } pub fn checked_add(self, o: u32) -> Option<NonZero<u32>> { match self.0.checked_add(o) { Some(v) => NonZero::<u32>::new(v), None => None } } pub fn ch');
   BufAdd(b, 'ecked_mul(self, o: NonZero<u32>) -> Option<NonZero<u32>> { match self.0.checked_mul(o.0) { Some(v) => NonZero::<u32>::new(v), None => None } } pub fn leading_zeros(self) -> u32 { self.0.leading_zeros(');
@@ -53155,10 +53186,6 @@ begin
   BufLn(b, 'impl SubAssign<u64> for Wrapping<u64> { fn sub_assign(&mut self, o: u64) { self.0 = self.0.wrapping_sub(o); } }');
   BufLn(b, 'impl Sub for Saturating<u64> { type Output = Saturating<u64>; fn sub(self, o: Saturating<u64>) -> Saturating<u64> { Saturating(self.0.saturating_sub(o.0)) } }');
   BufLn(b, 'impl SubAssign for Saturating<u64> { fn sub_assign(&mut self, o: Saturating<u64>) { self.0 = self.0.saturating_sub(o.0); } }');
-end;
-
-procedure PreludeChunk53(var b: TBuf);
-begin
   BufLn(b, 'impl Mul for Wrapping<u64> { type Output = Wrapping<u64>; fn mul(self, o: Wrapping<u64>) -> Wrapping<u64> { Wrapping(self.0.wrapping_mul(o.0)) } }');
   BufLn(b, 'impl<''a> Mul<&''a Wrapping<u64>> for Wrapping<u64> { type Output = Wrapping<u64>; fn mul(self, o: &''a Wrapping<u64>) -> Wrapping<u64> { Wrapping(self.0.wrapping_mul(o.0)) } }');
   BufLn(b, 'impl MulAssign for Wrapping<u64> { fn mul_assign(&mut self, o: Wrapping<u64>) { self.0 = self.0.wrapping_mul(o.0); } }');
@@ -53439,6 +53466,10 @@ begin
   BufAdd(b, '    impl<A: ::std::cmp::PartialEq, B: ::std::cmp::PartialEq, C: ::std::cmp::PartialEq, D: ::std::cmp::PartialEq> ::std::cmp::PartialEq for (A, B, C, D) { fn eq(&self, o: &(A, B, C, D)) -> bool { self.');
   BufLn(b, '0 == o.0 && self.1 == o.1 && self.2 == o.2 && self.3 == o.3 } }');
   BufLn(b, '    impl<A: ::std::cmp::Eq, B: ::std::cmp::Eq, C: ::std::cmp::Eq, D: ::std::cmp::Eq> ::std::cmp::Eq for (A, B, C, D) {}');
+end;
+
+procedure PreludeChunk54(var b: TBuf);
+begin
   BufAdd(b, '    impl<A: ::std::cmp::PartialOrd, B: ::std::cmp::PartialOrd, C: ::std::cmp::PartialOrd, D: ::std::cmp::PartialOrd> ::std::cmp::PartialOrd for (A, B, C, D) { fn partial_cmp(&self, o: &(A, B, C, D)) -');
   BufAdd(b, '> Option<::std::cmp::Ordering> { match self.0.partial_cmp(&o.0) { Some(::std::cmp::Ordering::Equal) => {} r => return r } match self.1.partial_cmp(&o.1) { Some(::std::cmp::Ordering::Equal) => {} r => ');
   BufLn(b, 'return r } match self.2.partial_cmp(&o.2) { Some(::std::cmp::Ordering::Equal) => {} r => return r } self.3.partial_cmp(&o.3) } }');
@@ -53461,10 +53492,6 @@ begin
   BufAdd(b, 'cmp(&self, o: &(A, B, C, D, E)) -> Option<::std::cmp::Ordering> { match self.0.partial_cmp(&o.0) { Some(::std::cmp::Ordering::Equal) => {} r => return r } match self.1.partial_cmp(&o.1) { Some(::std::');
   BufAdd(b, 'cmp::Ordering::Equal) => {} r => return r } match self.2.partial_cmp(&o.2) { Some(::std::cmp::Ordering::Equal) => {} r => return r } match self.3.partial_cmp(&o.3) { Some(::std::cmp::Ordering::Equal) ');
   BufLn(b, '=> {} r => return r } self.4.partial_cmp(&o.4) } }');
-end;
-
-procedure PreludeChunk54(var b: TBuf);
-begin
   BufAdd(b, '    impl<A: ::std::cmp::Ord, B: ::std::cmp::Ord, C: ::std::cmp::Ord, D: ::std::cmp::Ord, E: ::std::cmp::Ord> ::std::cmp::Ord for (A, B, C, D, E) { fn cmp(&self, o: &(A, B, C, D, E)) -> ::std::cmp::Ord');
   BufAdd(b, 'ering { match self.0.cmp(&o.0) { ::std::cmp::Ordering::Equal => {} r => return r } match self.1.cmp(&o.1) { ::std::cmp::Ordering::Equal => {} r => return r } match self.2.cmp(&o.2) { ::std::cmp::Order');
   BufLn(b, 'ing::Equal => {} r => return r } match self.3.cmp(&o.3) { ::std::cmp::Ordering::Equal => {} r => return r } self.4.cmp(&o.4) } }');
