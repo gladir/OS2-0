@@ -27244,6 +27244,91 @@ Begin
  End;
 End;
 
+{ console d'OS2-Zero (et d'OS/2) en page de code 850 : les chaines de
+  Python sont en UTF-8 ; un texte ecrit a la console est converti en
+  page 850, une ligne tapee au clavier en UTF-8 (avant : "Repertoire"
+  s'affichait "R"#195#174"pertoire" et input() rendait des octets 850
+  invalides). Les fichiers, les tubes et sys.stdout.buffer restent en
+  octets bruts. }
+Const
+ Cp850Hi: Array[0..127] Of Word = (
+  $00C7, $00FC, $00E9, $00E2, $00E4, $00E0, $00E5, $00E7,
+  $00EA, $00EB, $00E8, $00EF, $00EE, $00EC, $00C4, $00C5,
+  $00C9, $00E6, $00C6, $00F4, $00F6, $00F2, $00FB, $00F9,
+  $00FF, $00D6, $00DC, $00F8, $00A3, $00D8, $00D7, $0192,
+  $00E1, $00ED, $00F3, $00FA, $00F1, $00D1, $00AA, $00BA,
+  $00BF, $00AE, $00AC, $00BD, $00BC, $00A1, $00AB, $00BB,
+  $2591, $2592, $2593, $2502, $2524, $00C1, $00C2, $00C0,
+  $00A9, $2563, $2551, $2557, $255D, $00A2, $00A5, $2510,
+  $2514, $2534, $252C, $251C, $2500, $253C, $00E3, $00C3,
+  $255A, $2554, $2569, $2566, $2560, $2550, $256C, $00A4,
+  $00F0, $00D0, $00CA, $00CB, $00C8, $0131, $00CD, $00CE,
+  $00CF, $2518, $250C, $2588, $2584, $00A6, $00CC, $2580,
+  $00D3, $00DF, $00D4, $00D2, $00F5, $00D5, $00B5, $00FE,
+  $00DE, $00DA, $00DB, $00D9, $00FD, $00DD, $00AF, $00B4,
+  $00AD, $00B1, $2017, $00BE, $00B6, $00A7, $00F7, $00B8,
+  $00B0, $00A8, $00B7, $00B9, $00B3, $00B2, $25A0, $00A0
+ );
+Var
+ ConTextOut: Array[0..2] Of Integer; { 0 : pas encore demande, 1 console, 2 autre }
+
+Function ConIsText(k: Integer): Boolean;
+Begin
+{$IFDEF UNIX}
+ Result := False;
+{$ELSE}
+ If ConTextOut[k] = 0 Then
+  If GetFileType(GetStdHandle(DWord(-10 - k))) = FILE_TYPE_CHAR Then
+   ConTextOut[k] := 1
+  Else ConTextOut[k] := 2;
+ Result := ConTextOut[k] = 1;
+{$ENDIF}
+End;
+
+{ UTF-8 -> page 850 (caractere absent : ?) pour la console k (1, 2) }
+Function ConOut(k: Integer; Const s: AnsiString): AnsiString;
+Var
+ i, j, m: Integer;
+ c: Cardinal;
+ hi: Boolean;
+Begin
+ hi := False;
+ For i := 1 To Length(s) Do
+  If Ord(s[i]) >= 128 Then Begin hi := True; Break; End;
+ If (Not hi) Or Not ConIsText(k) Then Begin Result := s; Exit; End;
+ SetLength(Result, Length(s));
+ m := 0;
+ i := 1;
+ While i <= Length(s) Do Begin
+  If Ord(s[i]) < 128 Then Begin
+   Inc(m); Result[m] := s[i]; Inc(i);
+  End
+  Else Begin
+   c := Utf8Dec(s, i);
+   Inc(m); Result[m] := '?';
+   For j := 0 To 127 Do
+    If Cp850Hi[j] = c Then Begin Result[m] := Chr(128 + j); Break; End;
+  End;
+ End;
+ SetLength(Result, m);
+End;
+
+{ ligne tapee a la console (page 850) -> UTF-8 }
+Function ConIn(Const s: AnsiString): AnsiString;
+Var
+ i: Integer;
+ hi: Boolean;
+Begin
+ hi := False;
+ For i := 1 To Length(s) Do
+  If Ord(s[i]) >= 128 Then Begin hi := True; Break; End;
+ If (Not hi) Or Not ConIsText(0) Then Begin Result := s; Exit; End;
+ Result := '';
+ For i := 1 To Length(s) Do
+  If Ord(s[i]) < 128 Then Result := Result + s[i]
+  Else Result := Result + Utf8Enc(Cp850Hi[Ord(s[i]) - 128]);
+End;
+
 Procedure OutFlush;
 Begin
  If OutLen > 0 Then Begin
@@ -28204,7 +28289,7 @@ End;
 
 Procedure PyRunTraceback(e: TPyObj);
 Begin
- ErrWrite(FormatException(e, 0));
+ ErrWrite(ConOut(2, FormatException(e, 0)));
 End;
 { ------------------------------------------------------------
   Codecs natifs : utf-8, ascii, latin-1, utf-16, utf-32, utf-8-sig
@@ -28743,7 +28828,7 @@ Begin
  v := target;
  If v.k = vkNone Then Begin
   If Not DictGetS(SysDict, 'stdout', v) Then Begin
-   OutWrite(s);
+   OutWrite(ConOut(1, s));
    Exit;
   End;
  End;
@@ -29956,7 +30041,7 @@ Begin
   Delete(line, Length(line), 1);
  If (line <> '') And (line[Length(line)] = #13) Then
   Delete(line, Length(line), 1);
- Result := VStr(line);
+ Result := VStr(ConIn(line));
 End;
 
 Function BiSlice(a: PVal; n: Integer; kw: TPyDict): TVal;
@@ -35199,8 +35284,8 @@ Var
 Begin
  If f.closed Then ValueErr('I/O operation on closed file.');
  Case f.std Of
-  2: Begin OutWrite(s); Exit; End;
-  3: Begin ErrWrite(s); Exit; End;
+  2: Begin If f.binary Then OutWrite(s) Else OutWrite(ConOut(1, s)); Exit; End;
+  3: Begin If f.binary Then ErrWrite(s) Else ErrWrite(ConOut(2, s)); Exit; End;
   1: RaiseOSErr(exOSError, 9, 'Bad file descriptor', '');
  End;
  If Not f.writable Then
@@ -35399,6 +35484,7 @@ Begin
  If f.std = 1 Then Begin
   OutFlush;
   Result := StdinReadLine(line);
+  If Result And Not f.binary Then line := ConIn(line);
   Exit;
  End;
  If Not f.readable Then RaiseOSErr(exOSError, 9, 'not readable', '');
@@ -45945,9 +46031,10 @@ Function ReadPromptLine(Const prompt: AnsiString; Var line: AnsiString):
  Boolean;
 Begin
  OutFlush;
- ErrWrite(prompt);
+ ErrWrite(ConOut(2, prompt));
  PendingInterrupt := False;
  Result := StdinReadLine(line);
+ If Result Then line := ConIn(line);
  If (Not Result) And PendingInterrupt Then Begin
   PendingInterrupt := False;
   line := #3;

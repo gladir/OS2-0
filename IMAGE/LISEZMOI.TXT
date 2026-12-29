@@ -11862,3 +11862,12 @@ python ouvre l'invite de Python 3, python fichier.py parametres
 execute un programme ; CD PYTHON va toujours dans C:\PYTHON (seul le
 premier mot d'une commande est remplace par un alias). L'alias se
 redefinit ou se supprime (UNALIAS PYTHON) ; ALIAS /? le cite.
+
+Python 3 : lettres accentuees a la console (demande 365)
+--------------------------------------------------------
+PYTHON3 convertit le texte ecrit a la console de l'UTF-8 vers la page
+de code 850 (avant : "Repertoire" accentue s'affichait mal), et une
+ligne tapee au clavier de la page 850 vers l'UTF-8. Un fichier ou un
+tube (python prog.py > F.TXT) recoit toujours l'UTF-8 tel quel.
+L'exemple C:\PYTHON\BONJOUR.PY affiche "sur OS2-Zero" au lieu de
+"sur win32" (sys.platform vaut win32 pour la bibliotheque standard).

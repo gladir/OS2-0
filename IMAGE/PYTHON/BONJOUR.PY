@@ -8,7 +8,10 @@ import os
 def main(args):
     qui = " et ".join(args) if args else "le monde"
     print(f"Bonjour, {qui} !")
-    print("Python", sys.version.split()[0], "sur", sys.platform)
+    # sys.platform vaut "win32" sous OS2-Zero (sa bibliotheque standard
+    # suit les chemins de Windows et d'OS/2) : afficher le vrai systeme
+    systeme = "OS2-Zero" if "[OS2PC]" in sys.version else sys.platform
+    print("Python", sys.version.split()[0], "sur", systeme)
     print("Répertoire courant :", os.getcwd())
     return 0
 
