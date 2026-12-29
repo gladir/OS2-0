@@ -45,6 +45,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [Désassembleurs de DEV-COOLS (14 commandes)](#désassembleurs-de-dev-cools-14-commandes)
 - [OBERONC, compilateur Oberon (OBERONC.PAS)](#oberonc-compilateur-oberon-oberoncpas)
 - [Oberon Developer (APPS/OBERDEV.PAS)](#oberon-developer-appsoberdevpas)
+  - [Nouveau (demande 383) : explorateur de dossier et Fichier, Télécharger un projet](#nouveau-demande-383--explorateur-de-dossier-et-fichier-télécharger-un-projet)
 - [F77C, compilateur Fortran 77 (F77C.PAS)](#f77c-compilateur-fortran-77-f77cpas)
 - [Fortran 77 Developer (APPS/F77DEV.PAS)](#fortran-77-developer-appsf77devpas)
 - [COBOLC, compilateur COBOL (COBOLC.PAS)](#cobolc-compilateur-cobol-cobolcpas)
@@ -2242,7 +2243,8 @@ Le dossier <b>Developer Kit</b> contient <b>Oberon Developer</b> (OBERDEV.EXE, s
 <li><b>Navigation</b> : F12 sur un module importé (alias <code>F := Formes</code> compris) ouvre son source et va à la déclaration ; sur un module intégré, F12 ouvre l'aide à sa ligne ; Ctrl+L donne la liste des procédures, y compris celles liées à un type ; Rechercher, Remplacer, Aller à la ligne, parenthèse correspondante (Ctrl+B).</li>
 <li><b>Compiler</b> (F9) pour la cible choisie (Projet → Cible : OS/2 LX, Windows PE ou DOS MZ, cochée et rappelée dans la barre d'outils) ; Maj+F9 vérifie la syntaxe ; Compiler tout ; Échap arrête la compilation. Sur un module de bibliothèque, F9 compile le programme ouvert qui l'importe. Les erreurs vont dans la fenêtre <b>Messages</b> et les lignes fautives sont marquées en rouge ; F8 / Maj+F8 : erreur suivante / précédente.</li>
 <li><b>Exécuter</b> (Ctrl+F9) compile si nécessaire puis lance le programme dans une fenêtre (machine virtuelle DOS en fenêtre pour la cible DOS), avec une pause à la fin ; paramètres d'exécution.</li>
-<li><b>Fichier → Exemples...</b> : liste des exemples de <code>C:\OBERON</code> avec la description de chacun (son premier commentaire) ; 8 modèles (programme, module de bibliothèque, extension de type, programme interactif, fichiers, mathématiques, liste chaînée, nombres premiers) ; projets <code>.OBP</code> ; aide du langage, des modules intégrés, des identificateurs prédéfinis et des options d'OBERONC ; réglages dans <code>OBERDEV.INI</code> ; <code>OBERDEV /TEST</code> fait 63 essais (sortie sur COM1). Lancé sans fichier, Oberon Developer se place dans <code>C:\OBERON</code>. Si OBERONC.EXE manque, la fenêtre Messages le dit.</li>
+<li><b>Fichier → Exemples...</b> : liste des exemples de <code>C:\OBERON</code> avec la description de chacun (son premier commentaire) ; 8 modèles (programme, module de bibliothèque, extension de type, programme interactif, fichiers, mathématiques, liste chaînée, nombres premiers) ; projets <code>.OBP</code> ; aide du langage, des modules intégrés, des identificateurs prédéfinis et des options d'OBERONC ; réglages dans <code>OBERDEV.INI</code> ; <code>OBERDEV /TEST</code> fait 83 essais depuis la demande 383 (sortie sur COM1). Lancé sans fichier, Oberon Developer se place dans <code>C:\OBERON</code>. Si OBERONC.EXE manque, la fenêtre Messages le dit.</li>
+<li><b>Explorateur de dossier et Télécharger un projet</b> (demande 383) : Fichier → Ouvrir un dossier..., Fermer le dossier, Dossiers récents, et Fichier → Télécharger un projet... (projet prédéfini corail-DarkOliveGreen, dans <code>C:\SOURCE\corail-DarkOliveGreen</code>, par GIT.EXE) ; voir <a href="#nouveau-demande-383--explorateur-de-dossier-et-fichier-télécharger-un-projet">plus bas</a>.</li>
 </ul>
 
 Essais dans QEMU avec le vrai OBERONC : ERREURS.OBN donne ses 5 erreurs, lignes 21 à 25 marquées ; DESSIN.OBN s'exécute en cible OS/2 et en cible DOS ; F12 sur l'alias ouvre FORMES.OBN ; COLLATZ.OBN compilé et exécuté en cible Windows (après la correction d'OBERONC ci-dessus) ; Explorateur et North Commander ouvrent les fichiers <code>.OBN</code>, <code>.OB</code>, <code>.OBR</code> et <code>.OBP</code> dans Oberon Developer.
@@ -2257,6 +2259,78 @@ Essais dans QEMU avec le vrai OBERONC : ERREURS.OBN donne ses 5 erreurs, lignes 
 <img width="640" height="480" alt="Oberon Developer : boîte de progression, cible DOS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_PROGRESSION.png" />
 <img width="640" height="480" alt="Oberon Developer : COLLATZ.EXE compilé en cible Windows et exécuté" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_WIN.png" />
 <img width="640" height="480" alt="Oberon Developer : À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_APROPOS.png" />
+
+### Nouveau (demande 383) : explorateur de dossier et Fichier, Télécharger un projet
+
+<b>Nouveau (demande 383).</b> Oberon Developer n'avait pas d'explorateur de dossier ; il reçoit le même que [Rust Developer](#nouveau-demande-378--explorateur-de-dossier-et-fichier-télécharger-un-projet) (repris lui-même de C++ Developer), puis l'élément <b>Télécharger un projet...</b>. Le menu <b>Fichier</b> devient : Nouveau, Nouveau à partir d'un modèle, Ouvrir..., Exemples..., <b>Ouvrir un dossier...</b> (mnémonique D), <b>Fermer le dossier</b> (mnémonique L), une barre, <b>Télécharger un projet...</b> (mnémonique P), une barre, Enregistrer, Enregistrer sous..., Enregistrer tout, Fermer, Fichiers récents, <b>Dossiers récents</b> (mnémonique C : les 4 derniers dossiers, gardés dans <code>OBERDEV.INI</code> sous <code>DossierRecent1=</code>...) et Quitter.
+
+<img width="640" height="480" alt="OS2-Zero : Oberon Developer, menu Fichier avec Ouvrir un dossier, Fermer le dossier grisé, Télécharger un projet... et Dossiers récents" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_TELECHARGER_MENU.png" />
+
+<i>Sans dossier ouvert, Fermer le dossier est grisé ; Télécharger un projet... est surligné.</i>
+
+<ul>
+	<li><b>Ouvrir un dossier...</b> ouvre la boîte <b>Ouvrir un dossier</b>, qui ne montre que les dossiers : un double-clic (ou Entrée) entre dans un dossier, un clic met son chemin dans le champ, <b>Choisir</b> l'ouvre.</li>
+	<li>Le dossier s'affiche dans la fenêtre <b>Explorateur</b>, rangée à gauche sur toute la hauteur ; les sources, la fenêtre Messages et les fenêtres d'aide se placent à sa droite, et Cascade et Mosaïque la laissent à sa place. L'arbre montre les dossiers, puis les fichiers, sans <code>.git</code>.</li>
+	<li>Icônes : dossier fermé ou ouvert, page, et une page marquée « OB » en bleu nuit pour les sources Oberon (<code>.Mod</code>, <code>.obn</code>, <code>.ob</code>, <code>.obr</code>) et les projets <code>.OBP</code>.</li>
+	<li><b>Double-clic</b> ou <b>Entrée</b> ouvre le fichier dans l'éditeur (un .OBP ouvre le projet), ou déplie et replie le dossier ; le document vide du démarrage laisse sa place au fichier. Au clavier : flèches, Début, Fin, Page précédente et Page suivante ; flèche droite : déplier ; flèche gauche : replier, ou remonter au dossier parent. Menu contextuel (bouton droit ou Maj+F10) : Ouvrir, Actualiser, Ouvrir un dossier..., Fermer le dossier.</li>
+	<li>Le dossier devient le répertoire courant : Ouvrir..., la compilation et l'exécution y travaillent. Sans projet ouvert, son nom est dans la barre de titre (<code>Oberon Developer - GWBASIC.OB [corail-DarkOliveGreen]</code>).</li>
+	<li><b>Fermer le dossier</b> est grisé tant qu'aucun dossier n'est ouvert, et devient actif dès qu'un dossier l'est (le menu est remis à jour à l'ouverture et à la fermeture du dossier, piège relevé dans TypeScript Developer à la demande 382). Lui, ou la case de fermeture de l'Explorateur, referme l'arbre ; les fenêtres reprennent la largeur libérée.</li>
+	<li><code>OBERDEV dossier</code> ouvre ce dossier dans l'explorateur et, s'il en a un, son premier projet <code>.OBP</code>.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Oberon Developer, boîte Ouvrir un dossier dans C:\SOURCE" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_OUVRDOS.png" />
+
+<i>La boîte Ouvrir un dossier, dans <code>C:\SOURCE</code> : le dossier choisi s'écrit dans le champ, Choisir l'ouvre.</i>
+
+<b>Télécharger un projet...</b> ouvre la boîte <b>Télécharger des projets</b>, la même que dans Rust Developer et C++ Developer, avec les boutons <b>Télécharger</b>, <b>Ajouter...</b>, <b>Modifier...</b>, <b>Supprimer</b>, <b>Fermer</b> et <b>Aide</b>.
+
+<img width="640" height="480" alt="OS2-Zero : Oberon Developer, boîte Télécharger des projets avec le projet prédéfini corail-DarkOliveGreen" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_TELECHARGER.png" />
+
+<ul>
+	<li><b>Projet prédéfini</b> : <b>corail-DarkOliveGreen</b>, dépôt <code>https://github.com/gladir/corail-DarkOliveGreen</code> (branche main), téléchargé dans <b><code>C:\SOURCE\corail-DarkOliveGreen</code></b> (le nom garde sa casse : sur un disque HPFS, le dossier s'appelle bien <code>corail-DarkOliveGreen</code>). corail-DarkOliveGreen est la suite d'utilitaires en Oberon de l'auteur (comme <a href="https://github.com/gladir/corail">Corail</a>, mais pour ce langage) : chaque commande tient dans un seul fichier et n'utilise que les modules intégrés à OBERONC. Il contient aujourd'hui <code>gwbasic.ob</code>, un interprète GW-BASIC en mode texte (environ 72 Ko, 2 598 lignes ; <code>IMPORT In, Out, Files, MathL, Args</code>), avec <code>LICENSE</code> et <code>README.md</code>.</li>
+	<li>Sous la liste, la boîte montre l'adresse, le dossier et l'état du projet choisi : « pas encore téléchargé », « déjà téléchargé (dépôt git) : Télécharger le met à jour », ou « le dossier existe et n'est pas un dépôt git ».</li>
+	<li><b>Télécharger</b> (ou double-clic, ou Entrée) lance <code>GIT.EXE --stderr-to-stdout -c color.ui=false clone adresse dossier</code> en arrière-plan, dans <code>C:\SOURCE</code> (créé au besoin). Oberon Developer cherche GIT.EXE (Zero Git) à côté d'OBERDEV.EXE, puis dans <code>C:\</code>, puis dans le PATH.
+	<ul>
+		<li>Le bureau reste disponible : une minuterie vérifie toutes les 250 ms si git a fini, et la barre d'état compte les secondes. Pendant ce temps, F9 attend la fin de git, et Quitter demande confirmation.</li>
+		<li>La sortie de git, messages d'erreur compris, est écrite dans <code>OBGIT.TXT</code> et recopiée à la fin dans la fenêtre <b>Messages</b> telle quelle (Zero Git écrit ses messages en page 850) ; les lignes <code>fatal:</code> et <code>error:</code> y sont en rouge.</li>
+		<li>Réussite (code 0 et un dépôt <code>.git</code> dans le dossier) : une ligne verte avec la durée, puis le dossier s'ouvre dans l'<b>Explorateur</b> et s'ajoute aux Dossiers récents.</li>
+		<li>Échec : une boîte cite le message de git et rappelle de vérifier l'adresse, le réseau et le mandataire (<code>SET HTTPS_PROXY=http://hôte:port</code> dans CONFIG.SYS).</li>
+	</ul></li>
+	<li><b>Dossier déjà téléchargé</b> : une question propose Oui (mise à jour par <code>GIT.EXE -C dossier pull</code>), Non (ouvrir le dossier sans le mettre à jour) ou Annuler. Si le dossier existe, n'est pas vide et n'est pas un dépôt, Oberon Developer refuse et demande un autre dossier.</li>
+	<li><b>Ajouter...</b> et <b>Modifier...</b> ouvrent une petite boîte : nom du projet, adresse du dépôt Git, dossier de destination. Tant qu'on ne les a pas tapés, le nom suit l'adresse (dernier élément, sans <code>.git</code>) et le dossier suit le nom (<code>C:\SOURCE\nom</code>). Une adresse vide ou avec un espace, un nom vide, en double ou avec <code>\ / : * ? " &lt; &gt; |</code>, et un dossier qui n'est pas un chemin complet sont refusés.</li>
+	<li><b>Supprimer</b> retire le projet de la liste, après une question, sans effacer de fichier. <b>Aide</b> (ou F1) montre la rubrique « Télécharger un projet » de l'aide de l'EDI ; l'aide générale (Aide d'Oberon Developer) a aussi deux nouvelles rubriques, « Explorateur » et « Télécharger un projet ».</li>
+	<li>La liste est gardée dans <b><code>OBERDEV.INI</code></b> : <code>GitProjets=n</code>, <code>Git<i>N</i>Nom=</code>, <code>Git<i>N</i>Adresse=</code>, <code>Git<i>N</i>Dossier=</code>. Sans la clef <code>GitProjets</code>, la liste contient corail-DarkOliveGreen ; une liste vidée le reste.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Oberon Developer, Aide de la boîte Télécharger des projets" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_TELECHARGER_AIDE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Oberon Developer, boîte Ajouter un projet : le nom et le dossier suivent l'adresse tapée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_TELECHARGER_AJOUT.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Oberon Developer après le téléchargement de corail-DarkOliveGreen depuis github.com : dossier ouvert dans l'Explorateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_TELECHARGER_FIN.png" />
+
+<i>Après Télécharger, sur un disque dur HPFS : « Cloning into 'C:\SOURCE\corail-DarkOliveGreen'... », puis « Projet corail-DarkOliveGreen téléchargé dans C:\SOURCE\corail-DarkOliveGreen » en vert, en quelques secondes. Le dossier est ouvert dans l'Explorateur (gwbasic.ob, LICENSE, README.md, avec leur casse) et son nom est dans la barre de titre.</i>
+
+<img width="640" height="480" alt="OS2-Zero : Oberon Developer, deuxième Télécharger : question git pull" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_TELECHARGER_PULL.png" />
+
+<i>Deuxième Télécharger : la question. Oui lance <code>git -C C:\SOURCE\corail-DarkOliveGreen pull</code> (« Already up to date. ») et rouvre le dossier.</i>
+
+<img width="640" height="480" alt="OS2-Zero : Oberon Developer, explorateur de corail-DarkOliveGreen après la compilation : GWBASIC.EXE, gwbasic.ob, LICENSE, OBRUN.CMD, README.md" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_EXPLORATEUR.png" />
+
+<i>L'Explorateur après la mise à jour : GWBASIC.EXE (produit par F9) et OBRUN.CMD (la pause de Ctrl+F9) s'ajoutent à l'arbre.</i>
+
+<img width="640" height="480" alt="OS2-Zero : Oberon Developer, dossier fermé : les fenêtres reprennent la largeur de l'explorateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_FERMDOS.png" />
+
+<i>Fichier → Fermer le dossier : l'Explorateur disparaît, le source et la fenêtre Messages reprennent toute la largeur, et Fermer le dossier redevient grisé.</i>
+
+<b>gwbasic.ob et OBERONC.</b> Ouvert depuis l'Explorateur (2 598 lignes) et compilé par F9 en cible OS/2, <code>gwbasic.ob</code> <b>se compile sans erreur ni avertissement</b> avec l'OBERONC d'OS2-Zero (« Compilation réussie : 2 598 lignes, 0 avertissement(s) »), et Ctrl+F9 lance GWBASIC.EXE : l'interprète affiche sa bannière et exécute un petit programme tapé au clavier (<code>FOR I=1 TO 5 : PRINT "Bonjour";I, I*I : NEXT I</code>, puis <code>SYSTEM</code>). Limite : le source et les messages du programme sont en UTF-8, et ni l'éditeur d'Oberon Developer ni la console ne les convertissent en page 850 : les lettres accentuées s'affichent comme deux caractères (« Interpr├⌐teur », « ├⌐crit par »).
+
+<img width="640" height="480" alt="OS2-Zero : Oberon Developer, gwbasic.ob ouvert depuis l'explorateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_GWBASIC.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Oberon Developer, gwbasic.ob compilé par OBERONC sans erreur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_GWBASIC_COMPIL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : GWBASIC.EXE compilé depuis gwbasic.ob, exécuté par Ctrl+F9" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OBERDEV_GWBASIC_EXEC.png" />
+
+Essais (demande 383) : <code>OBERDEV /TEST</code> fait 83 essais, tous réussis, dont 21 nouveaux (arbre d'un dossier d'essai : dossiers d'abord, sans <code>.git</code>, icônes, déplier, replier, fermer ; liste des projets écrite puis relue dans le fichier de réglages, suppression, liste vidée, projet prédéfini sans réglages, dossiers récents ; nom déduit de l'adresse, dossier par défaut, noms permis, dossier de destination avec sa casse, lignes de commande de <code>git clone</code> et <code>git pull</code>, rubrique d'aide). Dans QEMU, sur un disque dur HPFS fait par MIGTOOLS, avec le réseau de QEMU : menu Fichier, boîte Télécharger des projets et son aide, Ajouter..., vrai téléchargement de corail-DarkOliveGreen depuis github.com, ouverture du dossier dans l'Explorateur, <code>git pull</code>, gwbasic.ob ouvert, compilé et exécuté, Fermer le dossier, Dossiers récents, Ouvrir un dossier... et double-clic sur un fichier de l'arbre.
 
 ## F77C, compilateur Fortran 77 (F77C.PAS)
 
