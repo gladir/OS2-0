@@ -105,6 +105,14 @@
   nombres lisent les moities de 32 bits d'un QWord (TQW) au lieu de
   Shr 32, qu'OS2PC fait bit par bit.
 
+  ------------------------------------------------------------
+  8. process.getBuiltinModule (demande 384)
+  ------------------------------------------------------------
+  process.getBuiltinModule('fs'), ('node:readline')... rend le module
+  interne (comme require) ou undefined s'il n'existe pas ; TypeError si
+  l'argument n'est pas une chaine. gwbasic.ts de corail-TypeBlue (clone
+  de GW-BASIC) charge ses modules ainsi.
+
   Compilation :
     OS2-Zero : os2pc -Q NODE.PAS NODE.EXE
     Linux    : fpc -Mobjfpc -O2 NODE.PAS -onode
@@ -39837,6 +39845,19 @@ Begin
   CountsObj := NewObj(Nil, ocObject);
 End;
 
+{ process.getBuiltinModule(id) (Node.js 22.3) : le module integre (fs,
+  node:path...) ou undefined ; demande 384 (gwbasic.ts de corail-TypeBlue
+  ne passe que par lui) }
+Procedure NatProcessGetBuiltin(Var C : TCallCtx);
+Var V : TValue;
+Begin
+  If Arg(C, 0).Tag <> vtStr Then
+    ThrowTypeErrorS('The "id" argument must be of type string. Received ' + InspectShort(Arg(C, 0)));
+  V := Undef;
+  If Not BuiltinModule(ToStrA(Arg(C, 0)), V) Then V := Undef;
+  C.Res := V;
+End;
+
 Procedure InitProcess(Const ScriptArgs : TStrArr; NArgs : LongInt; Const Script : AnsiString; Const ExecArgv : TStrArr; NExec : LongInt);
 Var P, A, E, V, R, O, H : PObj; I, K : LongInt; S, N : AnsiString;
 Begin
@@ -39915,6 +39936,7 @@ Begin
   DefMethod(P, 'cwd', @NatProcessCwd, 0);
   DefMethod(P, 'chdir', @NatProcessChdir, 1);
   DefMethod(P, 'nextTick', @NatProcessNextTick, 1);
+  DefMethod(P, 'getBuiltinModule', @NatProcessGetBuiltin, 1);
   O := DefMethod(P, 'hrtime', @NatProcessHrtime, 0);
   DefMethod(O, 'bigint', @NatProcessHrtimeBig, 0);
   DefMethod(P, 'memoryUsage', @NatProcessMemUsage, 0);

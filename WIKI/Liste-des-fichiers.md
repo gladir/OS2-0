@@ -756,7 +756,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TSC.PAS</b></td>
-			<td>TSC (commande TSC, dossier Developer Kit) : compilateur TypeScript « Zero TypeScript » écrit en un seul fichier Pascal, compilé par OS2PC, compatible avec tsc 5.9 (options --target, --outDir, --noEmit, --noCheck, --watch, --init, --declaration, --sourceMap, --version, -p, tsconfig.json) : analyse, liaison et vérification des types (TS2322, TS2345...), JavaScript ES3 à ESNext (CommonJS ou modules ES), .d.ts et .js.map ; avec --platform os2|win|dos, traduction en code natif (exécutables LX, PE ou MZ, par l'arrière du compilateur Modula-2 de COBOLC/MODULA2C et une bibliothèque d'exécution JavaScript intégrée). Exemples IMAGE/TS (C:\TS).</td>
+			<td>TSC (commande TSC, dossier Developer Kit) : compilateur TypeScript « Zero TypeScript » écrit en un seul fichier Pascal, compilé par OS2PC, compatible avec tsc 5.9 (options --target, --outDir, --noEmit, --noCheck, --watch, --init, --declaration, --sourceMap, --version, -p, tsconfig.json) : analyse, liaison et vérification des types (TS2322, TS2345...), JavaScript ES3 à ESNext (CommonJS ou modules ES), .d.ts et .js.map ; avec --platform os2|win|dos, traduction en code natif (exécutables LX, PE ou MZ, par l'arrière du compilateur Modula-2 de COBOLC/MODULA2C et une bibliothèque d'exécution JavaScript intégrée). Exemples IMAGE/TS (C:\TS). Sa bibliothèque déclare BigInt.asIntN/asUintN, les tableaux typés, ArrayBuffer, SharedArrayBuffer, DataView et Atomics : gwbasic.ts de corail-TypeBlue se compile sans erreur (demande 384).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/TSDEV.PAS</b></td>
