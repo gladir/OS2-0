@@ -11904,3 +11904,29 @@ partie fractionnaire comprise (ACALC /T:X 255.75 donne FF.CH). Sans
 expression, ACALC lit une expression par ligne (ACALC < CALCULS.TXT).
 Une expression qui contient & s'ecrit entre guillemets dans CMD.EXE.
 Exemples : ACALC 2.5*4+1, ACALC SQRT(2), ACALC ROUND(PI;4).
+
+Zero C# : serveur Kestrel, phase 2 (vues Razor)
+-----------------------------------------------
+
+Zero C# compile maintenant les vues Razor (.cshtml) d'un programme
+ASP.NET Core : View(), PartialView() et les Razor Pages (@page)
+rendent le vrai HTML. Chaque vue devient une classe C# compilee avec
+le programme (comme le Razor SDK) ; une erreur dans une vue designe
+le fichier .cshtml, sa ligne et sa colonne. Pris en charge : syntaxe
+Razor (@expr, @if, @foreach, @switch, @section, @functions...),
+mises en page (_ViewStart, Layout, RenderBody, RenderSection), vues
+partielles, _ViewImports hierarchiques, tag helpers (a, form, input,
+label, select, textarea, validation, environment, partial), HTML
+helpers (DisplayFor, EditorFor, TextBoxFor, ValidationMessageFor...),
+ViewData, ViewBag, TempData (temoin), @model type, ModelState, jeton
+antifalsification, Razor Pages (PageModel, OnGet/OnPost, handlers,
+[BindProperty], [TempData], Page(), RedirectToPage, dossier Pages et
+zones Areas). CRM-DarkSlateBlue se compile dans OS2-Zero
+(CSC @crm.rsp : 7 s environ) et fonctionne dans le Navigateur Web :
+listes, creation, validation, details, modification, suppression,
+pages Identity. /razor- ignore les vues ; /pagecs ecrit le C# produit.
+Limites : pas de Blazor ni de View Components, lambdas de
+Html.XxxFor limitees a un chemin de proprietes, secret
+d'antifalsification non cryptographique et temoin TempData non
+chiffre. Phase 3 : le Serveur Web en mandataire inverse ; phase 4 :
+HTTPS, persistance (app.db) et authentification reelle.
