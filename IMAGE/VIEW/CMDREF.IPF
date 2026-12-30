@@ -88,6 +88,8 @@ ALIAS [/P] [/R fichier [fichier...]] [nom[=][valeur]]
 &period..=CD ..
 EXCEL=EXCELSIO
 PHP=WEBSRV /PSP
+PYTHON=PYTHON3
+TPC=OS2PC -tp7 -CD
 WORD=WORDIUM
 :exmp.
 :p.Ensuite, CMD.EXE lit le fichier nomm&ea. par la variable ALIASFILE, sinon C&colon.\ALIAS.LST s'il existe. ALIAS &gt. C&colon.\ALIAS.LST garde les alias de la session pour les prochaines. Les alias valent pour l'interpr&ea.teur courant &colon. un CMD.EXE lanc&ea. depuis celui-ci repart des alias pr&ea.d&ea.finis et du fichier.
@@ -920,6 +922,25 @@ TIME
 :exmp.
 :p.:hp7.Description:ehp7.
 :p.Affiche l'heure du syst&eg.me.
+:h2 res=3870 id=C_TPC.TPC
+:i1.TPC
+:i1.Turbo Pascal 7
+:p.:hp2.TPC:ehp2. (alias pr&ea.d&ea.fini de CMD.EXE)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+TPC [options] fichier.PAS [sortie.EXE]
+TPC /?
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.Le compilateur Turbo Pascal 7 en ligne de commande (TPC.EXE), assur&ea. par le compilateur d'OS2-Zero &colon. TPC est l'alias OS2PC -tp7 -CD. OS2PC compile le source en mode Turbo Pascal 7 (-tp7) et produit un ex&ea.cutable MS-DOS 16 bits (-CD), qui tourne dans la machine DOS d'OS2-Zero (Fen&ec.tre OS/2, plein &ea.cran ou session DOS). Les autres param&eg.tres passent tels quels &ag. OS2PC (OS2PC /? les d&ea.crit) ; le code de retour d'OS2PC (0, ou 1 en cas d'erreur) va dans ERRORLEVEL.
+:p.TPC /? seul affiche une aide courte de l'alias. Un programme TPC.EXE, TPC.COM, TPC.CMD ou TPC.BAT du r&ea.pertoire courant ou du PATH passe avant l'alias (un vrai Turbo Pascal 7 install&ea. reste utilisable) ; *TPC lance toujours le programme TPC ; UNALIAS TPC supprime l'alias, ALIAS TPC=... le red&ea.finit.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+TPC BONJOUR.PAS
+BONJOUR
+TPC -B PROJET.PAS &amp.&amp. PROJET
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_ALIAS.ALIAS:elink., :link reftype=hd refid=C_OS2PC.OS2PC:elink..
 :h2 res=136 id=C_TRACE.TRACE
 :i1.TRACE
 :p.:hp2.TRACE:ehp2. (commande interne et instruction de CONFIG.SYS)
