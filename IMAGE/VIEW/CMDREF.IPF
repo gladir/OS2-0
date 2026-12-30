@@ -4677,6 +4677,35 @@ UNZIP -l JEUX.ZIP
 :exmp.
 :p.Tapez :hp2.UNZIP /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_ARJ.ARJ:elink., :link reftype=hd refid=C_LHICE.LHICE:elink., :link reftype=hd refid=C_UNPACK.UNPACK:elink..
+:h2 res=3871 id=C_UPTIME.UPTIME
+:i1.UPTIME
+:i1.temps &ea.coul&ea. depuis le d&ea.marrage
+:p.:hp2.UPTIME:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+UPTIME [-p | --pretty] [-s | --since] [-h | --help] [-V | --version]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.-p, --pretty:ehp2.
+:pd.temps &ea.coul&ea. en clair &colon. up 2 days, 3 hours, 17 minutes
+:pt.:hp2.-s, --since:ehp2.
+:pd.date et heure du d&ea.marrage (aaaa-mm-jj hh&colon.mm&colon.ss)
+:pt.:hp2.-h, --help, /?:ehp2.
+:pd.aide
+:pt.:hp2.-V, --version:ehp2.
+:pd.version
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Clone de la commande uptime d'Unix et de Linux &colon. sans option, une ligne avec l'heure, le temps &ea.coul&ea. depuis le d&ea.marrage et le nombre d'utilisateurs, sous la forme anglaise d'Unix (14&colon.32&colon.05 up 2 days,  3&colon.17,  1 user). Les options s'&ea.crivent aussi /P, /S, /V, /H.
+:p.Le temps vient du compteur de la minuterie du noyau (100 Hz, KrnTaskCtl 34), lu sans signe &colon. il ne reboucle qu'apr&eg.s 497 jours. Les utilisateurs sont la console plus une connexion par session SSH ouverte. La charge moyenne (load average) n'est pas affich&ea.e &colon. le noyau d'OS2-Zero ne la calcule pas (HTOP mesure une charge pendant qu'il tourne). Code de sortie 1 pour une option inconnue.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+UPTIME
+UPTIME -p
+UPTIME -s
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_TIME.TIME:elink., :link reftype=hd refid=C_HTOP.HTOP:elink..
 :h2 res=213 id=C_VIEW.VIEW
 :i1.VIEW
 :p.:hp2.VIEW:ehp2. (commande externe)
