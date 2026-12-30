@@ -4568,7 +4568,8 @@ MIGTOOLS /DEST:VIRT [/FILE:] [/VMNAME:nom] [/VMMEM:64].
 Taille : nombre en Mo ou Go selon le bouton coche, ou 512M, 2G... ;
 "100" avec Go coche : question "Vouliez-vous dire 100 Mo ?".
 TLS : echange de cles X25519 ou P-256 (les points d'acces d'AWS
-n'acceptent que P-256) ; "negociation TLS refusee par le serveur" (TLS)
+n'acceptent que P-256), ou P-384 apres un HelloRetryRequest ;
+"negociation TLS refusee par le serveur" (TLS)
 est distinct d'un refus d'IAM (HTTP 403 et code d'erreur d'AWS).
 Droits IAM verifies avant la migration (IAM SimulatePrincipalPolicy,
 si permis) : s'il en manque, rien n'est envoye et une boite les nomme
@@ -12544,3 +12545,20 @@ unites ne sont analysees que si le programme les cite : ADAC compile
 toujours les exemples avec 32 Mo ; gwbasic.adb demande 48 Mo. Quand la
 memoire manque, ADAC affiche "memoire insuffisante". gwbasic.adb ne se
 compile pas pour MS-DOS (tableau de 224 000 octets, 64 Ko au plus).
+
+MIGTOOLS : HelloRetryRequest et P-384 (TLS)
+-------------------------------------------
+Le client TLS de l'Outil de migration offre d'emblee X25519 et P-256.
+Un serveur qui veut un autre groupe (passerelle de sortie d'entreprise
+qui termine TLS, serveur regle sur P-384 seulement) repond en TLS 1.3
+par un HelloRetryRequest. MIGTOOLS l'abandonnait ("negociation TLS
+refusee") ; il suit maintenant la RFC 8446 4.1.4, comme TLS32.DLL :
+groupe demande et cookie lus, premier ClientHello remplace par
+message_hash dans la transcription, second ClientHello avec le meme
+alea et la meme session et une part de cle du groupe demande. ECDHE
+P-384 (0018h) en TLS 1.3 et 1.2 ; point du serveur verifie sur la
+courbe. Un groupe inconnu donne un message clair ("MIGTOOLS ne connait
+que X25519, P-256 et P-384"). /DEBUG ecrit "HelloRetryRequest (P-384)"
+puis "TLS 1.3, AES-128-GCM, P-384" ; /SELFTEST passe 18 vecteurs (dont
+P-384 de la RFC 5903). Essais : openssl s_server -groups P-384, P-256,
+X25519 en TLS 1.3 et 1.2 (Linux), et dans OS2-Zero (QEMU) avec P-384.
