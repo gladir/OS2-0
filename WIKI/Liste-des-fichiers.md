@@ -68,7 +68,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>		
 		<tr>
 			<td><b>CMD.PAS</b></td>
-			<td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2. Nouveau : complétion des noms par Tab et Maj+Tab, DEL et ERASE avec masques, paramètres entre guillemets ; voir <a href="Commandes#complétion-des-noms-par-tab-dans-cmdexe-nouveau">Complétion par Tab</a>. Nouveau (demandes 233 et 234) : commandes ALIAS, UNALIAS (alias prédéfinis EXCEL, WORD, .., ...) et HISTORY, comme 4DOS ; voir <a href="Commandes#commandes-alias-unalias-et-history-de-cmdexe-nouveau-demandes-233-et-234">ALIAS, UNALIAS et HISTORY</a>. Nouveau (demandes 294 à 297) : commandes DESCRIBE (descriptions des fichiers dans DESCRIPT.ION, affichées par DIR), COLOR, BEEP et CTTY (COM1 / CON), comme 4DOS ; voir <a href="Commandes#commandes-de-4dos--describe-color-beep-ctty-nouveau-demandes-294-à-297">Commandes de 4DOS</a>. Nouveau (demandes 307 à 311) : <code>HISTORY EDIT</code> (l'historique dans l'éditeur EDIT), commandes REBOOT (redémarrage à chaud ou à froid, toujours après confirmation), PUSHD, POPD, DIRS et FREE, comme 4DOS ; voir <a href="Commandes#commandes-de-4dos--history-edit-reboot-pushd-popd-free-nouveau-demandes-307-à-311">Commandes de 4DOS (307 à 311)</a>.</td>
+			<td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2. Nouveau : complétion des noms par Tab et Maj+Tab, DEL et ERASE avec masques, paramètres entre guillemets ; voir <a href="Commandes#complétion-des-noms-par-tab-dans-cmdexe-nouveau">Complétion par Tab</a>. Nouveau (demandes 233 et 234) : commandes ALIAS, UNALIAS (alias prédéfinis EXCEL, WORD, .., ...) et HISTORY, comme 4DOS ; voir <a href="Commandes#commandes-alias-unalias-et-history-de-cmdexe-nouveau-demandes-233-et-234">ALIAS, UNALIAS et HISTORY</a>. Nouveau (demandes 294 à 297) : commandes DESCRIBE (descriptions des fichiers dans DESCRIPT.ION, affichées par DIR), COLOR, BEEP et CTTY (COM1 / CON), comme 4DOS ; voir <a href="Commandes#commandes-de-4dos--describe-color-beep-ctty-nouveau-demandes-294-à-297">Commandes de 4DOS</a>. Nouveau (demandes 307 à 311) : <code>HISTORY EDIT</code> (l'historique dans l'éditeur EDIT), commandes REBOOT (redémarrage à chaud ou à froid, toujours après confirmation), PUSHD, POPD, DIRS et FREE, comme 4DOS ; voir <a href="Commandes#commandes-de-4dos--history-edit-reboot-pushd-popd-free-nouveau-demandes-307-à-311">Commandes de 4DOS (307 à 311)</a>. Nouveau (demande 387) : alias prédéfini <code>TPC=OS2PC -tp7 -CD</code> (le compilateur Turbo Pascal 7 en ligne de commande, programme MS-DOS ; un vrai TPC du PATH passe avant) ; voir <a href="Commandes#nouveau-demande-387--alias-tpc">alias TPC</a>.</td>
 		</tr>  
 		<tr>
 			<td><b>COMMAND.PAS</b></td>
@@ -775,6 +775,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Exemples PL/I de PL1C et de PL/1 Developer (13 sources .PLI et CONST.INC), copiés dans C:\PL1.</td>
 		</tr>
 		<tr>
+			<td><b>JOVIALC.PAS</b></td>
+			<td>JOVIALC (commande JOVIALC, dossier Developer Kit ; demande 386) : compilateur Jovial 73 (MIL-STD-1589C) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs Jovial du dépôt DEV-COOLS (JOVIAL86.PAS, JOVCW32.PAS) : ITEM (S, U, F, A, B, C, P, STATUS), TABLE, TYPE, CONSTANT, DEFINE, BLOCK, PROC, IF, CASE, WHILE, FOR, GOTO, COMPOOL, OUTPUT et INPUT, dialecte MODULE de DEV-COOLS, bibliothèque JOVLIB intégrée ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/JOVIAL (C:\JOVIAL).</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/JOVIAL/</b></td>
+			<td>Exemples Jovial 73 de JOVIALC (14 sources .JOV et le COMPOOL NAVCONST.CPL), copiés dans C:\JOVIAL.</td>
+		</tr>
+		<tr>
 			<td><b>RUBYC.PAS</b></td>
 			<td>RUBYC (commande RUBYC, dossier Developer Kit, demandes 266 et 266B) : compilateur Ruby en code natif écrit en un seul fichier Pascal, compilé par OS2PC : classes, modules, blocs et fermetures, exceptions, entiers illimités, String, Array, Hash, Regexp, Struct, Set, avec sa bibliothèque intégrée ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/RUBY (C:\RUBY).</td>
 		</tr>
@@ -1258,6 +1266,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Bloc-notes (dossier Productivité du bureau) : le Bloc-notes de Pasdows 95 porté de l'API Win32 vers celle d'OS/2 (PMWIN, DOSCALLS).</td>
 		</tr>
 		<tr>
+			<td><b>RAR.PAS</b></td>
+			<td>Commande RAR (nouveau, demande 389) : clone de la commande RAR 6.02 en mode console, en un seul fichier Pascal (se compile aussi avec Free Pascal pour les essais sous Linux) : archives RAR 5.0 lisibles par RAR, UnRAR et 7-Zip (compression LZ et Huffman <code>-m0</code> à <code>-m5</code>, archives solides, filtre E8E9 des programmes, chiffrement AES-256 <code>-p</code>/<code>-hp</code>, BLAKE2sp <code>-htb</code>, commentaire, verrouillage, auto-extractible), décompression des archives RAR 5.0 du vrai RAR, lecture des fichiers stockés des archives RAR 4.x. Voir <a href="Commandes#commande-rar--clone-de-rar-602-pour-les-archives-rar-50-rarpas-nouveau-demande-389">RAR</a>.</td>
+		</tr>
+		<tr>
 			<td><b>RC.PAS</b></td>
 			<td>Commande RC (nouveau, demande 272) : compilateur de ressources d'OS/2 (.RES de Presentation Manager, liaison dans un .EXE d'OS2PC) et de Windows (.RES 16 et 32 bits), porté de RC.PAS du dépôt DEV-COOLS ; cible par /OS2, /WIN ou détectée ; <code>RC /DUMP</code> ; exemples IMAGE/RC dans C:\RC (RCDEMO.RC, RCDEMO.PAS, WINDEMO.RC). Voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">Commandes</a>. Nouveau (demande 276) : ASSOCTABLE, macros <code>#define</code> à paramètres, conversion des BMP et des polices .FNT de Windows au format d'OS/2 (avec FONTDIR), liaison dans un exécutable LX ; exemple LXDEMO (<code>IMAGE/RC/LXDEMO.RC</code>, <code>LXDEMO.H</code>, <code>LXDEMO.PAS</code> compilé par <code>OS2PC -COS2LX</code>, <code>LXDEMO.BMP</code>, <code>LXDEMO.FNT</code>) ; voir <a href="Commandes#rc--assoctable-macros-bitmap-et-font-de-windows-liaison-lx-nouveau-demande-276">Commandes</a>.</td>
 		</tr>
@@ -1328,6 +1340,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>UNZIP.PAS</b></td>
 			<td>Cette commande (portée du dépôt corail) liste, teste et extrait les archives ZIP : <code>UNZIP [-l|-v|-t] [-d rép] [-o|-n] [-j] [-x motif] [-P mot] archive.ZIP</code> (<code>UNZIP -?</code> : toutes les options) ; méthodes store, shrink, reduce, implode, deflate, Deflate64, DCL Implode, BZIP2, LZMA, IBM TERSE et Zstandard, chiffrement ZipCrypto.</td>
+		</tr>
+		<tr>
+			<td><b>UPTIME.PAS</b></td>
+			<td>Cette commande (demande 388) affiche le temps écoulé depuis le dernier démarrage du système, comme <code>uptime</code> d'Unix : <code>UPTIME [-p|--pretty] [-s|--since] [-h|--help] [-V|--version]</code> (aussi <code>/?</code>) ; heure par DosGetDateTime, temps écoulé par le compteur de la minuterie du noyau (100 Hz, KrnTaskCtl 34, 497 jours avant de reboucler), utilisateurs = console + sessions SSH, pas de charge moyenne (le noyau ne la calcule pas). Voir <a href="Commandes#commande-uptime--temps-écoulé-depuis-le-démarrage-demande-388">Commande UPTIME</a>.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/VIEW.PAS</b></td>

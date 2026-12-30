@@ -9316,6 +9316,10 @@ Begin
             son EDI PL/1 Developer (PL1DEV, demande 271) ; exemples .PLI
             dans C:\PL1 }
           (U = 'PL1C.EXE') Or (U = 'PL1DEV.EXE') Or
+          { dossier Developer Kit : compilateur Jovial 73 (JOVIALC, demande
+            386, d'apres JOVIAL86 et JOVCW32 de DEV-COOLS) ; exemples .JOV
+            dans C:\JOVIAL }
+          (U = 'JOVIALC.EXE') Or
           { dossier Developer Kit : compilateur Ruby (RUBYC) et son EDI
             Ruby Developer (RUBYDEV) ; exemples .RB dans C:\RUBY }
           (U = 'RUBYC.EXE') Or (U = 'RUBYDEV.EXE') Or
@@ -9352,6 +9356,11 @@ Begin
             .ARC de SEA, demande 377) }
           (U = 'ARJ.EXE') Or (U = 'ACALC.EXE') Or (U = 'ARC.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or
           (U = 'UNDISKPC.EXE') Or (U = 'WC.EXE') Or
+          { commande UPTIME (demande 388 : temps ecoule depuis le demarrage,
+            clone de uptime d'Unix), une commande du systeme comme MEM }
+          (U = 'UPTIME.EXE') Or
+          { commande RAR (clone de RAR 6.02 : archives RAR 5.0) }
+          (U = 'RAR.EXE') Or
           { commande GREP (portee de LINUX-0 : motifs dans les fichiers ou
             l'entree standard, a droite d'un tube) }
           (U = 'GREP.EXE') Or

@@ -1,0 +1,38 @@
+" TABLES.JOV : tables simples, tables d'entrees a plusieurs items,
+  tables a deux dimensions, valeurs initiales et LBOUND / UBOUND "
+START
+PROGRAM TABLES;
+BEGIN
+  TABLE CARRES (1:10) S 31;
+  TABLE JOURS (0:6) C 9 = 'dimanche', 'lundi', 'mardi', 'mercredi',
+                          'jeudi', 'vendredi', 'samedi';
+  TABLE PLANETES (1:4);
+    BEGIN
+    ITEM NOMP C 8 = 'Mercure', 'Venus', 'Terre', 'Mars';
+    ITEM RAYON S 15 = 2440, 6052, 6371, 3390;
+    ITEM DISTANCE F = 0.39, 0.72, 1.0, 1.52;
+    END
+  TABLE GRILLE (1:3, 1:4) S 15 = 12(0);
+  ITEM I S 15;
+  ITEM J S 15;
+  ITEM SOMME S 31 = 0;
+
+  FOR I : 1 BY 1 WHILE I <= 10;
+    BEGIN
+    CARRES(I) = I * I;
+    SOMME = SOMME + CARRES(I);
+    END
+  OUTPUT ('Somme des carres de 1 a 10 : $D', SOMME);
+  FOR I : LBOUND(JOURS, 0) BY 1 WHILE I <= UBOUND(JOURS, 0);
+    OUTPUT ('  jour $D : ', I, JOURS(I));
+  OUTPUT ('Planete   Rayon (km)   Distance (UA)');
+  FOR I : 1 BY 1 WHILE I <= 4;
+    OUTPUT (NOMP(I), '  $D5', RAYON(I), '        $F2', DISTANCE(I));
+  FOR I : 1 BY 1 WHILE I <= 3;
+    FOR J : 1 BY 1 WHILE J <= 4;
+      GRILLE(I, J) = I * 10 + J;
+  FOR I : 1 BY 1 WHILE I <= 3;
+    OUTPUT ('  $D3 $D3 $D3 $D3', GRILLE(I, 1), GRILLE(I, 2), GRILLE(I, 3), GRILLE(I, 4));
+  OUTPUT ('NENT(GRILLE) = $D', NENT(GRILLE));
+END
+TERM

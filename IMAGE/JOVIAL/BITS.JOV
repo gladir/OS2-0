@@ -1,0 +1,30 @@
+" BITS.JOV : items B n, litteraux de bits, AND OR XOR NOT, BIT (bits
+  numerotes depuis la gauche) et sa pseudo-variable, SHIFTL / SHIFTR "
+START
+PROGRAM BITS;
+BEGIN
+  ITEM DRAPEAUX B 16 = 4B'00FF';
+  ITEM MASQUE B 16 = 1B'0000111100001111';
+  ITEM OCTET B 8;
+  ITEM K S 15;
+
+  OUTPUT ('DRAPEAUX     = ', DRAPEAUX);
+  OUTPUT ('MASQUE       = ', MASQUE);
+  OUTPUT ('AND          = ', DRAPEAUX AND MASQUE);
+  OUTPUT ('OR           = ', DRAPEAUX OR MASQUE);
+  OUTPUT ('XOR          = ', DRAPEAUX XOR MASQUE);
+  OUTPUT ('NOT MASQUE   = ', NOT MASQUE);
+  OUTPUT ('hexadecimal $H, octal $O', DRAPEAUX OR MASQUE, MASQUE);
+  OCTET = BIT(DRAPEAUX, 4, 8);
+  OUTPUT ('BIT(DRAPEAUX, 4, 8) = ', OCTET);
+  BIT(MASQUE, 0, 4) = 4B'A';
+  OUTPUT ('BIT(MASQUE, 0, 4) = 1010 : ', MASQUE);
+  OUTPUT ('SHIFTL(1, 5) = $D, SHIFTR(256, 4) = $D', SHIFTL(1, 5), SHIFTR(256, 4));
+  PRINT ('Bits a 1 dans MASQUE : ');
+  OCTET = 0;
+  FOR K : 0 BY 1 WHILE K < 16;
+    IF BIT(MASQUE, K, 1) = 1B'1';
+      OCTET = OCTET + 1;
+  OUTPUT ('$D', OCTET);
+END
+TERM

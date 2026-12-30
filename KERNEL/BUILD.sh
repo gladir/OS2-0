@@ -1266,6 +1266,19 @@ echo "== PL/1 Developer (OS2PC : APPS/PL1DEV.PAS, EDI de PL1C.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/PL1DEV.PAS" "$W/cd/PL1DEV.EXE" > "$W/PL1DEV.log" 2>&1 || { cat "$W/PL1DEV.log"; exit 1; }
 Exemples PL1 "$ROOT"/IMAGE/PL1/*
 
+# Commande JOVIALC (JOVIALC.PAS de la racine, compilee par la boucle des
+# *.PAS ; demande 386) : compilateur Jovial 73 (MIL-STD-1589C) en un seul
+# fichier, d'apres les compilateurs Jovial du depot DEV-COOLS (JOVIAL86.PAS
+# vers le 8086 et JOVCW32.PAS vers Win32) : ITEM (S, U, F, A, B, C, STATUS,
+# P), TABLE, BLOCK, TYPE, CONSTANT, DEFINE, procedures et fonctions, IF,
+# CASE, WHILE, FOR, GOTO, COMPOOL, OUTPUT/INPUT, dialecte MODULE de
+# DEV-COOLS ; il traduit le Jovial en un module intermediaire compile par
+# l'arriere de MODULA2C (bibliotheque JOVLIB integree) et ecrit lui-meme des
+# executables LX pour OS/2 (cible par defaut), PE pour Windows et MZ pour
+# MS-DOS. Exemples IMAGE/JOVIAL (.JOV et le COMPOOL NAVCONST.CPL) dans
+# C:\JOVIAL
+Exemples JOVIAL "$ROOT"/IMAGE/JOVIAL/*
+
 # Dossier Developer Kit (demandes 266 et 267) : RUBYC (RUBYC.PAS de la
 # racine, compile par la boucle des *.PAS), compilateur Ruby en code natif
 # (classes, modules, mixins, blocs, proc et lambda, exceptions, entiers

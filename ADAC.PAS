@@ -245,7 +245,7 @@ Type
 Var
   OutOfMem : Boolean;
 
-{ demande 386 : memoire epuisee (GetMem rend Nil sous OS2-Zero) : message
+{ Corriger ADAC : memoire epuisee (GetMem rend Nil sous OS2-Zero) : message
   et arret, au lieu d'ecrire a l'adresse 0 et de continuer sur des donnees
   fausses (erreurs de syntaxe inventees dans ADALIB) }
 Procedure NoMem; Forward;
@@ -1391,7 +1391,7 @@ End;
 { ---------------- fichier ---------------- }
 
 { source UTF-8 (BOM ou suites valides) -> Latin-1 (sauf les chaines
-  litterales d'une source sans BOM, gardees en octets : demande 386) }
+  litterales d'une source sans BOM, gardees en octets : Corriger ADAC) }
 Procedure BufDrop3(Var B : TBuf);
 Begin
   Move(B.P^[3], B.P^[0], B.Len - 3);
@@ -1431,7 +1431,7 @@ Begin
   While I < B.Len Do
   Begin
     C := B.P^[I];
-    { demande 386 : sans BOM, les octets des chaines litterales sont gardes
+    { Corriger ADAC : sans BOM, les octets des chaines litterales sont gardes
       tels quels (comme GNAT, qui lit la source en Latin-1) : un programme
       qui ecrit lui-meme de l'UTF-8 (tables de caracteres semi-graphiques,
       messages) le retrouve intact ; identificateurs et caracteres
@@ -5108,7 +5108,7 @@ Begin
   If E^.Kind = EK_PKG Then PkgRegion := E^.Pkg;
 End;
 
-{ demande 386 : paquetage ASCII (de Standard, sans with) charge a la
+{ Corriger ADAC : paquetage ASCII (de Standard, sans with) charge a la
   premiere reference ; vrai si une unite a ete chargee }
 Function ImplicitUnit(Id : LongInt) : Boolean; Forward;
 
@@ -10924,7 +10924,7 @@ Begin
   If KindOf(AT) = TK_ACCESS Then
   Begin
     { dereference implicite : l'objet designe est une variable meme si
-      le pointeur est une constante (demande 386), sauf acces constant }
+      le pointeur est une constante (Corriger ADAC), sauf acces constant }
     LoadLoc(PL);
     If Not NoChecks Then Emit(IR_NULLCHK, 0, 0, 0);
     PL.IsVar := Not Ty^[AT]^.AccConst; PL.Ent := Nil;
@@ -11082,7 +11082,7 @@ Begin
     If KindOf(S) = TK_UREAL Then S := TLFloat;
     Expr(A, S);
     ConvertNum(S, T, True);
-    { demande 386 : Float (X) arrondit en simple precision (les reels
+    { Corriger ADAC : Float (X) arrondit en simple precision (les reels
       voyagent en double sur la pile : Long_Float (Float (X)) le garde) }
     If (CKind(S) = C_R8) And (KindOf(T) = TK_FLOAT) And (Ty^[FullOf(T)]^.Size = 4) And
        Not ((KindOf(S) = TK_FLOAT) And (Ty^[FullOf(S)]^.Size = 4)) Then
@@ -12331,7 +12331,7 @@ Begin
     End
     Else If (C^.K In [NK_RANGE, NK_SUBIND]) Or ((C^.K = NK_ATTR) And (NameOf(C^.N) = 'RANGE')) Then
     Begin
-      { intervalle, ou A'Range (demande 386) }
+      { intervalle, ou A'Range (Corriger ADAC) }
       If Not GenRange(C, TX, T) Then Exit;
       H := LocalAlloc(8, 4); Lo := LocalAlloc(8, 4);
       Emit(IR_STLOC, H, M, SZ);
@@ -12369,7 +12369,7 @@ Procedure InitObj(T : LongInt; AddrSlot : LongInt); Forward;
 Procedure StoreTo(T : LongInt; V : PNode; Ln, Cl : LongInt); Forward;
 
 { valeur par defaut d'un composant d'article : ses noms sont resolus dans
-  la region de la declaration du type (demande 386 : un litteral du
+  la region de la declaration du type (Corriger ADAC : un litteral du
   paquetage du type, ex. Ordinary_File d'Ada.Directories, n'est pas
   visible depuis l'unite qui declare l'objet) }
 Procedure StoreCompDef(T : LongInt; C : PComp; Ln, Cl : LongInt);
@@ -13473,7 +13473,7 @@ Begin
   SubAgg := V;
 End;
 
-{ demande 386 : affectation d'un agregat (others => valeur statique) a
+{ Corriger ADAC : affectation d'un agregat (others => valeur statique) a
   un grand tableau contraint (plus de 4 Ko) : les elements sont ecrits
   directement dans la cible, sans tableau temporaire dans le cadre (un
   tableau de 224 000 octets depassait la limite de 60 000 octets du cadre
@@ -13808,7 +13808,7 @@ Begin
     Begin
       If StaticArr(DT) And (SizeOfT(DT) = SizeOfT(QT)) And AggInPlaceOk(QT, Q^.B) Then
       Begin
-        { demande 386 : new T'(others => statique) d'un grand tableau :
+        { Corriger ADAC : new T'(others => statique) d'un grand tableau :
           rempli directement dans le tas, sans copie temporaire dans le
           cadre (224 000 octets debordaient la pile de 256 Ko d'un PE
           dans OS2-Zero) }
@@ -14503,7 +14503,7 @@ Begin
   GenLoop(S2);
 End;
 
-{ for C in Conteneur.Iterate loop (Ada 2012) : demande 386. Le conteneur
+{ for C in Conteneur.Iterate loop (Ada 2012) : Corriger ADAC. Le conteneur
   est copie dans une case cachee (il peut etre le resultat d'une fonction),
   puis C := First (Z) ; while Has_Element (C) loop ... C := Next (C) ;
   (Last et Previous avec reverse). First, Next et Has_Element sont pris
@@ -17025,7 +17025,7 @@ Begin
   GenSubBody(E, N);
 End;
 
-{ demande 386 : bibliotheque C integree (unite Z_Libc de la bibliotheque
+{ Corriger ADAC : bibliotheque C integree (unite Z_Libc de la bibliotheque
   d'ADAC). Un pragma Import (C, X, "nom") sans DLL dont le nom est l'une de
   ces fonctions (ou la variable environ) est relie a Z_Libc.C_nom, ecrite
   en Ada pour chaque cible (DOSCALLS, KBDCALLS, KERNEL32, INT 21h, Linux),
@@ -17194,7 +17194,7 @@ Var S : PSubInfo; NI : TNameInfo; I : LongInt; X, E : PEnt; Nm : String; Op : Lo
 Begin
   If (N^.B^.K = NK_ATTR) And (N^.B^.L = Nil) Then
   Begin
-    { demande 386 : renommage d'un attribut fonction (function Floor (X :
+    { Corriger ADAC : renommage d'un attribut fonction (function Floor (X :
       Long_Float) return Long_Float renames Long_Float'Floor) : fonction
       expression qui applique l'attribut a ses parametres }
     AT := NewNode(NK_ATTR, N^.B^.Ln, N^.B^.Cl);
@@ -18189,7 +18189,7 @@ Begin
       End;
 End;
 
-{ seconde partie de la bibliotheque (demande 386, voir LoadLibraryExt) }
+{ seconde partie de la bibliotheque (Corriger ADAC, voir LoadLibraryExt) }
 Procedure LoadLibraryExt; Forward;
 Function IsLibExtUnit(Const Nm : String) : Boolean; Forward;
 
@@ -20756,7 +20756,7 @@ End;
 
 { ---------------- bibliotheque integree ---------------- }
 
-{ demande 386 : la bibliotheque est en deux parties. La premiere
+{ Corriger ADAC : la bibliotheque est en deux parties. La premiere
   (ZLIB_LINES[1..ZLIB_EXT - 1]) est analysee au demarrage, comme avant ;
   la seconde (ASCII, Interfaces.C.Strings, Ordered_Maps,
   Indefinite_Ordered_Maps, Ada.Directories, Z_Libc) seulement quand un

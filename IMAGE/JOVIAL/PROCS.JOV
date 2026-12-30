@@ -1,0 +1,97 @@
+" PROCS.JOV : procedures (parametres d'entree et de sortie apres ':'),
+  fonctions, recursion et sous-programme imbrique "
+START
+PROGRAM PROCS;
+BEGIN
+  ITEM N S 15;
+  ITEM Q S 31;
+  ITEM R S 31;
+  ITEM GRAND S 31;
+  ITEM PETIT S 31;
+
+  FOR N : 0 BY 1 WHILE N <= 10;
+    OUTPUT ('  $D2! = $D10    fib($D2) = $D', N, FACT(N), N, FIB(N));
+  DIVISE(17, 5 : Q, R);
+  OUTPUT ('17 = 5 * $D + $D', Q, R);
+  MINMAX(42, -7 : PETIT, GRAND);
+  OUTPUT ('min = $D, max = $D', PETIT, GRAND);
+  OUTPUT ('PGCD(1071, 462) = $D', PGCD(1071, 462));
+  OUTPUT ('Somme des chiffres de 98765 : $D', CHIFFRES(98765));
+
+  PROC FACT(X) S 31;
+  BEGIN
+    ITEM X S 15;
+    IF X <= 1;
+      FACT = 1;
+    ELSE
+      FACT = X * FACT(X - 1);
+  END
+
+  PROC FIB(X) S 31;
+  BEGIN
+    ITEM X S 15;
+    ITEM A S 31;
+    ITEM B S 31;
+    ITEM T S 31;
+    ITEM K S 15;
+    A = 0;
+    B = 1;
+    FOR K : 1 BY 1 WHILE K <= X;
+      BEGIN
+      T = A + B;
+      A = B;
+      B = T;
+      END
+    FIB = A;
+  END
+
+  PROC DIVISE(A, B : QUOT, RESTE);
+  BEGIN
+    ITEM A S 31;
+    ITEM B S 31;
+    ITEM QUOT S 31;
+    ITEM RESTE S 31;
+    QUOT = A / B;
+    RESTE = A MOD B;
+  END
+
+  PROC MINMAX(A, B : MI, MA);
+  BEGIN
+    ITEM A S 31;
+    ITEM B S 31;
+    ITEM MI S 31;
+    ITEM MA S 31;
+    IF A < B;
+      BEGIN MI = A; MA = B; END
+    ELSE
+      BEGIN MI = B; MA = A; END
+  END
+
+  PROC PGCD(A, B) S 31;
+  BEGIN
+    ITEM A S 31;
+    ITEM B S 31;
+    IF B = 0;
+      RETURN A;
+    RETURN PGCD(B, A MOD B);
+  END
+
+  PROC CHIFFRES(V) S 15;
+  BEGIN
+    ITEM V S 31;
+    ITEM TOTAL S 15;
+    TOTAL = 0;
+    AJOUTE;
+    CHIFFRES = TOTAL;
+    " sous-programme imbrique : voit TOTAL et V "
+    PROC AJOUTE;
+    BEGIN
+      WHILE V > 0;
+        BEGIN
+        TOTAL = TOTAL + V MOD 10;
+        V = V / 10;
+        END
+    END
+  END
+END
+TERM

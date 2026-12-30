@@ -84,6 +84,9 @@ Program MIGTOOLS;
       d'Amazon, de DigiCert et de GlobalSign incluses, signatures RSA PKCS #1 et PSS,
       dates, nom du serveur) ; une autorite de plus (mandataire
       d'entreprise, essais) peut etre ajoutee par SET MIGTOOLS_CA=fichier.pem ;
+      echange de cles X25519 ou P-256 (les deux offerts d'emblee),
+      ou P-384 quand le serveur le demande par un HelloRetryRequest
+      (RFC 8446 4.1.4 : message_hash, cookie, second ClientHello) ;
     - les cles secretes ne sont jamais enregistrees (seuls la region,
       le seau, etc. vont dans MIGTOOLS.INI) ; l'AccessKey Secret
       d'Alibaba Cloud n'est ni enregistre ni ecrit dans le journal.
@@ -1452,8 +1455,8 @@ End;
 {$ENDIF}
 
 { ==================================================================== }
-{ Cryptographie : SHA-256, HMAC, HKDF, AES-128-GCM, X25519, P-256 et    }
-{ ECDSA, certificats X.509 (repris du Serveur Web d'OS/2-0)             }
+{ Cryptographie : SHA-256, HMAC, HKDF, AES-128-GCM, X25519, P-256,      }
+{ P-384 et ECDSA, certificats X.509 (repris du Serveur Web d'OS/2-0)    }
 { ==================================================================== }
 
 Const
@@ -2032,30 +2035,37 @@ Begin
   RndPool[RndCtr And 63] := RndPool[RndCtr And 63] Xor V Xor PRdtsc;
 End;
 { ==================================================================== }
-{ P-256 : nombres de 270 bits en 18 chiffres de 15 bits (produits sur   }
-{ 30 bits : pas de debordement des entiers de 32 bits), multiplication   }
-{ de Montgomery generale (modules p et n)                                }
+{ P-256 et P-384 : nombres en chiffres de 15 bits (produits sur 30     }
+{ bits : pas de debordement des entiers de 32 bits), multiplication de   }
+{ Montgomery generale (modules p et n). Un module utilise N chiffres :   }
+{ 18 (270 bits) pour P-256, comme avant, et 26 (390 bits) pour P-384     }
+{ (2026 : ECDHE secp384r1 apres un HelloRetryRequest) ; les chiffres     }
+{ au-dela de N restent nuls.                                            }
 { ==================================================================== }
 
 Const
-  ENL = 18;
+  ENL = 26;
   LM = $7FFF;
 
 Type
   TBig = Array[0..ENL - 1] Of LongInt;
   TMod = Record
     M, R2, One : TBig;
-    MInv : LongInt;
+    MInv, N : LongInt;   { N : chiffres utilises (18 ou 26) }
   End;
   TPt = Record
     X, Y, Z : TBig;     { jacobiennes, domaine de Montgomery ; Z = 0 : infini }
   End;
 
 Var
-  ModP, ModN : TMod;
+  ModP, ModN : TMod;    { courbe courante (EccInit : P-256, Ecc384Init : P-384) }
   GxM, GyM : TBig;      { point de base (Montgomery) }
   EcBM : TBig;            { coefficient b (Montgomery) }
-  EccReady : Boolean;
+  EccReady, Ecc384Ready : Boolean;
+  EccLen : LongInt;     { octets d'une coordonnee : 32 ou 48 (0 : aucune courbe) }
+  { parametres gardes des deux courbes (recopies dans la courbe courante) }
+  C2P, C2N, C3P, C3N : TMod;
+  C2Gx, C2Gy, C2B, C3Gx, C3Gy, C3B : TBig;
 
 Procedure BigZero(Var A : TBig);
 Var I : LongInt;
@@ -2101,38 +2111,49 @@ Begin
   End;
 End;
 
-{ 32 octets gros-boutistes -> nombre }
-Procedure BigFromBytes(Var A : TBig; P : PBytes);
-Var I, Bit, B : LongInt;
+{ L octets gros-boutistes (L <= 48) -> nombre }
+Procedure BigFromBytesN(Var A : TBig; P : PBytes; L : LongInt);
+Var I, B : LongInt;
 Begin
   BigZero(A);
-  For I := 0 To 255 Do
+  For I := 0 To L * 8 - 1 Do
   Begin
-    B := (P^[31 - (I Div 8)] Shr (I And 7)) And 1;
+    B := (P^[L - 1 - (I Div 8)] Shr (I And 7)) And 1;
     If B <> 0 Then A[I Div 15] := A[I Div 15] Or (1 Shl (I Mod 15));
   End;
-  Bit := 0;
+End;
+
+Procedure BigToBytesN(Var A : TBig; P : PBytes; L : LongInt);
+Var I : LongInt;
+Begin
+  For I := 0 To L - 1 Do P^[I] := 0;
+  For I := 0 To L * 8 - 1 Do
+    If ((A[I Div 15] Shr (I Mod 15)) And 1) <> 0 Then
+      P^[L - 1 - (I Div 8)] := P^[L - 1 - (I Div 8)] Or (1 Shl (I And 7));
+End;
+
+{ 32 octets gros-boutistes -> nombre }
+Procedure BigFromBytes(Var A : TBig; P : PBytes);
+Begin
+  BigFromBytesN(A, P, 32);
 End;
 
 Procedure BigToBytes(Var A : TBig; P : PBytes);
-Var I : LongInt;
 Begin
-  For I := 0 To 31 Do P^[I] := 0;
-  For I := 0 To 255 Do
-    If ((A[I Div 15] Shr (I Mod 15)) And 1) <> 0 Then
-      P^[31 - (I Div 8)] := P^[31 - (I Div 8)] Or (1 Shl (I And 7));
+  BigToBytesN(A, P, 32);
 End;
 
 Procedure ModAdd(Var R : TBig; Var A, B : TBig; Var Md : TMod);
 Var I, C, V : LongInt;
 Begin
   C := 0;
-  For I := 0 To ENL - 1 Do
+  For I := 0 To Md.N - 1 Do
   Begin
     V := A[I] + B[I] + C;
     R[I] := V And LM;
     C := V Shr 15;
   End;
+  For I := Md.N To ENL - 1 Do R[I] := 0;
   If BigCmp(R, Md.M) >= 0 Then BigSubIn(R, Md.M);
 End;
 
@@ -2140,7 +2161,7 @@ Procedure ModSub(Var R : TBig; Var A, B : TBig; Var Md : TMod);
 Var I, C, V : LongInt; Neg : Boolean;
 Begin
   C := 0;
-  For I := 0 To ENL - 1 Do
+  For I := 0 To Md.N - 1 Do
   Begin
     V := A[I] - B[I] - C;
     If V < 0 Then
@@ -2150,11 +2171,14 @@ Begin
     Else C := 0;
     R[I] := V;
   End;
+  For I := Md.N To ENL - 1 Do R[I] := 0;
   Neg := C <> 0;
   If Neg Then
   Begin
+    { A - B + M : la retenue qui sort du chiffre N - 1 se perd (modulo
+      2^(15 N)), le resultat est exact }
     C := 0;
-    For I := 0 To ENL - 1 Do
+    For I := 0 To Md.N - 1 Do
     Begin
       V := R[I] + Md.M[I] + C;
       R[I] := V And LM;
@@ -2163,58 +2187,65 @@ Begin
   End;
 End;
 
-{ R := A * B / 2^270 mod M }
+{ R := A * B / 2^(15 N) mod M }
 Procedure EcMontMul(Var R : TBig; Var A, B : TBig; Var Md : TMod);
-Var T : Array[0..ENL + 1] Of LongInt; I, J, S, C, M : LongInt; Ok : Boolean; Q : TBig;
+Var T : Array[0..ENL + 1] Of LongInt; I, J, S, C, M, K : LongInt; Ok : Boolean; Q : TBig;
 Begin
-  For I := 0 To ENL + 1 Do T[I] := 0;
-  For I := 0 To ENL - 1 Do
+  K := Md.N;
+  For I := 0 To K + 1 Do T[I] := 0;
+  For I := 0 To K - 1 Do
   Begin
     C := 0;
-    For J := 0 To ENL - 1 Do
+    For J := 0 To K - 1 Do
     Begin
       S := T[J] + A[I] * B[J] + C;
       T[J] := S And LM;
       C := S Shr 15;
     End;
-    S := T[ENL] + C;
-    T[ENL] := S And LM;
-    T[ENL + 1] := S Shr 15;
+    S := T[K] + C;
+    T[K] := S And LM;
+    T[K + 1] := S Shr 15;
     M := (T[0] * Md.MInv) And LM;
     S := T[0] + M * Md.M[0];
     C := S Shr 15;
-    For J := 1 To ENL - 1 Do
+    For J := 1 To K - 1 Do
     Begin
       S := T[J] + M * Md.M[J] + C;
       T[J - 1] := S And LM;
       C := S Shr 15;
     End;
-    S := T[ENL] + C;
-    T[ENL - 1] := S And LM;
+    S := T[K] + C;
+    T[K - 1] := S And LM;
     C := S Shr 15;
-    T[ENL] := T[ENL + 1] + C;
+    T[K] := T[K + 1] + C;
   End;
-  For I := 0 To ENL - 1 Do Q[I] := T[I];
-  Ok := T[ENL] <> 0;
+  BigZero(Q);
+  For I := 0 To K - 1 Do Q[I] := T[I];
+  { T < 2 M : une soustraction au plus (chiffre K garde s'il y a la
+    place, sinon la retenue perdue est celle de 2^(15 N)) }
+  Ok := T[K] <> 0;
+  If K < ENL Then Q[K] := T[K];
   If Ok Or (BigCmp(Q, Md.M) >= 0) Then BigSubIn(Q, Md.M);
   R := Q;
 End;
 
-{ module : -M^-1 mod 2^15, R mod M, R^2 mod M (R = 2^270) }
-Procedure ModSetup(Var Md : TMod; P : PBytes);
+{ module de L octets (gros-boutiste) : N chiffres, -M^-1 mod 2^15,
+  R mod M, R^2 mod M (R = 2^(15 N)) }
+Procedure ModSetupN(Var Md : TMod; P : PBytes; L : LongInt);
 Var I, Inv : LongInt; T : TBig;
 Begin
-  BigFromBytes(Md.M, P);
+  BigFromBytesN(Md.M, P, L);
+  Md.N := (L * 8 + 14) Div 15;
   Inv := Md.M[0];
   For I := 1 To 5 Do Inv := (Inv * (2 - ((Md.M[0] * Inv) And LM))) And LM;
   Md.MInv := (32768 - Inv) And LM;
   { 1 * 2^540 mod M par doublements }
   BigZero(T);
   T[0] := 1;
-  For I := 1 To 540 Do
+  For I := 1 To 30 * Md.N Do
   Begin
     ModAdd(T, T, T, Md);
-    If I = 270 Then Md.One := T;
+    If I = 15 * Md.N Then Md.One := T;
   End;
   Md.R2 := T;
 End;
@@ -2247,7 +2278,7 @@ Begin
     E[I] := E[I] - 1;
   End;
   Acc := Md.One;
-  For I := 269 DownTo 0 Do
+  For I := 15 * Md.N - 1 DownTo 0 Do
   Begin
     EcMontMul(Acc, Acc, Acc, Md);
     If ((E[I Div 15] Shr (I Mod 15)) And 1) <> 0 Then EcMontMul(Acc, Acc, A, Md);
@@ -2267,21 +2298,74 @@ Const
   P256Gy : Array[0..31] Of Byte = ($4F, $E3, $42, $E2, $FE, $1A, $7F, $9B, $8E, $E7, $EB, $4A, $7C, $0F, $9E, $16,
     $2B, $CE, $33, $57, $6B, $31, $5E, $CE, $CB, $B6, $40, $68, $37, $BF, $51, $F5);
 
+  P384P : Array[0..47] Of Byte = ($FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF,
+    $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FE,
+    $FF, $FF, $FF, $FF, $00, $00, $00, $00, $00, $00, $00, $00, $FF, $FF, $FF, $FF);
+  P384N : Array[0..47] Of Byte = ($FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF,
+    $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $C7, $63, $4D, $81, $F4, $37, $2D, $DF,
+    $58, $1A, $0D, $B2, $48, $B0, $A7, $7A, $EC, $EC, $19, $6A, $CC, $C5, $29, $73);
+  P384B : Array[0..47] Of Byte = ($B3, $31, $2F, $A7, $E2, $3E, $E7, $E4, $98, $8E, $05, $6B, $E3, $F8, $2D, $19,
+    $18, $1D, $9C, $6E, $FE, $81, $41, $12, $03, $14, $08, $8F, $50, $13, $87, $5A,
+    $C6, $56, $39, $8D, $8A, $2E, $D1, $9D, $2A, $85, $C8, $ED, $D3, $EC, $2A, $EF);
+  P384Gx : Array[0..47] Of Byte = ($AA, $87, $CA, $22, $BE, $8B, $05, $37, $8E, $B1, $C7, $1E, $F3, $20, $AD, $74,
+    $6E, $1D, $3B, $62, $8B, $A7, $9B, $98, $59, $F7, $41, $E0, $82, $54, $2A, $38,
+    $55, $02, $F2, $5D, $BF, $55, $29, $6C, $3A, $54, $5E, $38, $72, $76, $0A, $B7);
+  P384Gy : Array[0..47] Of Byte = ($36, $17, $DE, $4A, $96, $26, $2C, $6F, $5D, $9E, $98, $BF, $92, $92, $DC, $29,
+    $F8, $F4, $1D, $BD, $28, $9A, $14, $7C, $E9, $DA, $31, $13, $B5, $F0, $B8, $C0,
+    $0A, $60, $B1, $CE, $1D, $7E, $81, $9D, $7A, $43, $1D, $7C, $90, $EA, $0E, $5F);
+
+{ courbe courante := P-256 ; les parametres sont calcules une fois puis
+  recopies a chaque appel (le client peut avoir pris P-384 entre-temps) }
 Procedure EccInit;
 Var T : TBig; B : Array[0..31] Of Byte; I : LongInt;
 Begin
-  If EccReady Then Exit;
-  For I := 0 To 31 Do B[I] := P256P[I];
-  ModSetup(ModP, @B);
-  For I := 0 To 31 Do B[I] := P256N[I];
-  ModSetup(ModN, @B);
-  For I := 0 To 31 Do B[I] := P256Gx[I];
-  BigFromBytes(T, @B); ToMont(GxM, T, ModP);
-  For I := 0 To 31 Do B[I] := P256Gy[I];
-  BigFromBytes(T, @B); ToMont(GyM, T, ModP);
-  For I := 0 To 31 Do B[I] := P256B[I];
-  BigFromBytes(T, @B); ToMont(EcBM, T, ModP);
-  EccReady := True;
+  If Not EccReady Then
+  Begin
+    For I := 0 To 31 Do B[I] := P256P[I];
+    ModSetupN(C2P, @B, 32);
+    For I := 0 To 31 Do B[I] := P256N[I];
+    ModSetupN(C2N, @B, 32);
+    For I := 0 To 31 Do B[I] := P256Gx[I];
+    BigFromBytesN(T, @B, 32); ToMont(C2Gx, T, C2P);
+    For I := 0 To 31 Do B[I] := P256Gy[I];
+    BigFromBytesN(T, @B, 32); ToMont(C2Gy, T, C2P);
+    For I := 0 To 31 Do B[I] := P256B[I];
+    BigFromBytesN(T, @B, 32); ToMont(C2B, T, C2P);
+    EccReady := True;
+  End;
+  ModP := C2P; ModN := C2N; GxM := C2Gx; GyM := C2Gy; EcBM := C2B;
+  EccLen := 32;
+End;
+
+{ courbe courante := P-384 (2026 : ECDHE secp384r1 du client TLS) }
+Procedure Ecc384Init;
+Var T : TBig; B : Array[0..47] Of Byte; I : LongInt;
+Begin
+  If Not Ecc384Ready Then
+  Begin
+    For I := 0 To 47 Do B[I] := P384P[I];
+    ModSetupN(C3P, @B, 48);
+    For I := 0 To 47 Do B[I] := P384N[I];
+    ModSetupN(C3N, @B, 48);
+    For I := 0 To 47 Do B[I] := P384Gx[I];
+    BigFromBytesN(T, @B, 48); ToMont(C3Gx, T, C3P);
+    For I := 0 To 47 Do B[I] := P384Gy[I];
+    BigFromBytesN(T, @B, 48); ToMont(C3Gy, T, C3P);
+    For I := 0 To 47 Do B[I] := P384B[I];
+    BigFromBytesN(T, @B, 48); ToMont(C3B, T, C3P);
+    Ecc384Ready := True;
+  End;
+  ModP := C3P; ModN := C3N; GxM := C3Gx; GyM := C3Gy; EcBM := C3B;
+  EccLen := 48;
+End;
+
+{ courbe d'un groupe TLS (0017h secp256r1, 0018h secp384r1) ; faux sinon }
+Function EcSelect(Grp : LongInt) : Boolean;
+Begin
+  EcSelect := True;
+  If Grp = $0017 Then EccInit
+  Else If Grp = $0018 Then Ecc384Init
+  Else EcSelect := False;
 End;
 
 { doublement (a = -3) }
@@ -2365,62 +2449,82 @@ Begin
   R := Q;
 End;
 
-{ K * G -> X, Y affines (octets) }
-Procedure EcMulG(K : PBytes; X, Y : PBytes);
+{ K * (X2, Y2) -> X, Y affines (EccLen octets chacun) sur la courbe
+  courante ; (X2, Y2) affine, domaine de Montgomery ; faux si le resultat
+  est le point a l'infini }
+Function EcMulAff(K : PBytes; Var X2, Y2 : TBig; X, Y : PBytes) : Boolean;
 Var P : TPt; I : LongInt; Zi, Z2, T, A : TBig;
 Begin
-  EccInit;
   BigZero(P.X); BigZero(P.Y); BigZero(P.Z);
-  For I := 255 DownTo 0 Do
+  For I := EccLen * 8 - 1 DownTo 0 Do
   Begin
     PtDbl(P, P);
-    If ((K^[31 - (I Div 8)] Shr (I And 7)) And 1) <> 0 Then PtAddAff(P, P, GxM, GyM);
+    If ((K^[EccLen - 1 - (I Div 8)] Shr (I And 7)) And 1) <> 0 Then PtAddAff(P, P, X2, Y2);
   End;
+  EcMulAff := Not BigIsZero(P.Z);
+  If BigIsZero(P.Z) Then Exit;
   ModInv(Zi, P.Z, ModP);
   EcMontMul(Z2, Zi, Zi, ModP);
   EcMontMul(T, P.X, Z2, ModP);
   FromMont(A, T, ModP);
-  BigToBytes(A, X);
-  EcMontMul(T, Z2, Zi, ModP);
-  EcMontMul(T, P.Y, T, ModP);
-  FromMont(A, T, ModP);
-  BigToBytes(A, Y);
+  BigToBytesN(A, X, EccLen);
+  If Y <> Nil Then
+  Begin
+    EcMontMul(T, Z2, Zi, ModP);
+    EcMontMul(T, P.Y, T, ModP);
+    FromMont(A, T, ModP);
+    BigToBytesN(A, Y, EccLen);
+  End;
 End;
 
-{ cle privee aleatoire (1 <= d < n) }
+{ sans courbe choisie : P-256 (appels d'avant P-384, essais /TEST) }
+Procedure EcDefault;
+Begin
+  If EccLen = 0 Then EccInit;
+End;
+
+{ K * G -> X, Y affines (octets) sur la courbe courante }
+Procedure EcMulG(K : PBytes; X, Y : PBytes);
+Begin
+  EcDefault;
+  Dummy := Ord(EcMulAff(K, GxM, GyM, X, Y));
+End;
+
+{ cle privee aleatoire (1 <= d < n, EccLen octets) sur la courbe courante }
 Procedure EcKeyGen(D : PBytes);
 Var T : TBig;
 Begin
-  EccInit;
+  EcDefault;
   Repeat
-    RandFill(D, 32);
-    BigFromBytes(T, D);
+    RandFill(D, EccLen);
+    BigFromBytesN(T, D, EccLen);
   Until (Not BigIsZero(T)) And (BigCmp(T, ModN.M) < 0);
 End;
 
-
-{ cle publique non compressee (04 || X || Y) de la cle privee D }
+{ cle publique non compressee (04 || X || Y, 2 EccLen + 1 octets) de la
+  cle privee D }
 Procedure EcPub(D : PBytes; Out_ : PBytes);
 Begin
+  EcDefault;
   Out_^[0] := 4;
-  EcMulG(D, @Out_^[1], @Out_^[33]);
+  EcMulG(D, @Out_^[1], @Out_^[1 + EccLen]);
 End;
 
-{ ECDH : X de D * Q, ou Q (65 octets : 04 || X || Y) est verifie : sur la
-  courbe, coordonnees < p (pas d'attaque par courbe invalide) }
+{ ECDH : X de D * Q (EccLen octets), ou Q (04 || X || Y) est verifie : sur
+  la courbe, coordonnees < p (pas d'attaque par courbe invalide) }
 Function EcDh(D, Q, X : PBytes) : Boolean;
-Var Px, Py, T, A, Y2, X3, Zi, Z2 : TBig; P : TPt; I : LongInt;
+Var Px, Py, T, Y2, X3 : TBig;
 Begin
   EcDh := False;
-  EccInit;
+  EcDefault;
   If Q^[0] <> 4 Then Exit;
-  BigFromBytes(T, @Q^[1]);
+  BigFromBytesN(T, @Q^[1], EccLen);
   If BigCmp(T, ModP.M) >= 0 Then Exit;
   ToMont(Px, T, ModP);
-  BigFromBytes(T, @Q^[33]);
+  BigFromBytesN(T, @Q^[1 + EccLen], EccLen);
   If BigCmp(T, ModP.M) >= 0 Then Exit;
   ToMont(Py, T, ModP);
-  { y^2 = x^3 - 3x + b }
+  { y^2 = x^3 - 3x + b (cofacteur 1 : un point de la courbe suffit) }
   EcMontMul(Y2, Py, Py, ModP);
   EcMontMul(T, Px, Px, ModP);
   EcMontMul(X3, T, Px, ModP);
@@ -2429,19 +2533,7 @@ Begin
   ModSub(X3, X3, Px, ModP);
   ModAdd(X3, X3, EcBM, ModP);
   If BigCmp(Y2, X3) <> 0 Then Exit;
-  BigZero(P.X); BigZero(P.Y); BigZero(P.Z);
-  For I := 255 DownTo 0 Do
-  Begin
-    PtDbl(P, P);
-    If ((D^[31 - (I Div 8)] Shr (I And 7)) And 1) <> 0 Then PtAddAff(P, P, Px, Py);
-  End;
-  If BigIsZero(P.Z) Then Exit;
-  ModInv(Zi, P.Z, ModP);
-  EcMontMul(Z2, Zi, Zi, ModP);
-  EcMontMul(T, P.X, Z2, ModP);
-  FromMont(A, T, ModP);
-  BigToBytes(A, X);
-  EcDh := True;
+  EcDh := EcMulAff(D, Px, Py, X, Nil);
 End;
 { autorites racines incluses (nom DER, module, exposant) : Amazon Root CA 1 et 2,
   Starfield Services Root CA - G2, DigiCert Global Root G2, DigiCert TLS RSA4096 Root G5 ;
@@ -6292,8 +6384,9 @@ End;
 
 { ==================================================================== }
 { TLS (client) : TLS 1.3 (TLS_AES_128_GCM_SHA256) ou TLS 1.2            }
-{ (ECDHE-RSA-AES128-GCM-SHA256, extended master secret), X25519, P-256 ;}
-{ certificat du serveur VERIFIE (chaine, nom, signatures)               }
+{ (ECDHE-RSA-AES128-GCM-SHA256, extended master secret), X25519, P-256, }
+{ P-384 (apres un HelloRetryRequest) ; certificat du serveur VERIFIE    }
+{ (chaine, nom, signatures)                                             }
 { ==================================================================== }
 
 Const
@@ -6325,10 +6418,17 @@ Var
   TInfo : String[60];
   TFirst : Boolean;
   TTables : Boolean;
-  { echange de cles : X25519 (001Dh) ou P-256 (0017h, exige par AWS) }
+  { echange de cles : X25519 (001Dh), P-256 (0017h, exige par AWS) ou
+    P-384 (0018h, demande par HelloRetryRequest : passerelles de sortie
+    qui terminent TLS) ; cle ECDHE du client et point du serveur
+    (04 || X || Y : 65 ou 97 octets) }
   TGroup : LongInt;
-  TEcPriv : TB32;
-  TEcPub, TEcPeer : Array[0..64] Of Byte;
+  TEcPriv : Array[0..47] Of Byte;
+  TEcPub, TEcPeer : Array[0..96] Of Byte;
+  TEcLen : LongInt;                  { octets d'une coordonnee : 32 ou 48 }
+  { cookie d'un HelloRetryRequest (donnees de l'extension, renvoyees) }
+  TCookie : Array[0..511] Of Byte;
+  TCookieN : LongInt;
 
 Procedure TlsFail(S : String);
 Begin
@@ -6771,25 +6871,47 @@ Begin
   Else ChainOk := True;
 End;
 
+{ nom d'un groupe d'echange de cles (messages, TInfo) }
+Function TlsGroupName(G : LongInt) : String;
+Const Hx : String[16] = '0123456789ABCDEF';
+Begin
+  Case G Of
+    $001D : TlsGroupName := 'X25519';
+    $001E : TlsGroupName := 'X448';
+    $0017 : TlsGroupName := 'P-256';
+    $0018 : TlsGroupName := 'P-384';
+    $0019 : TlsGroupName := 'P-521';
+    $11EC : TlsGroupName := 'X25519MLKEM768';
+  Else
+    TlsGroupName := Hx[((G Shr 12) And 15) + 1] + Hx[((G Shr 8) And 15) + 1] + Hx[((G Shr 4) And 15) + 1] +
+                    Hx[(G And 15) + 1] + 'h';
+  End;
+End;
+
 Function Tls13(Host : String; Var Priv : TB32; Var Peer : TB32) : Boolean;
-Var Shared, Early, Der, Hh, FinKey, Vd, HsSec, CHs, SHs, Ms, CAp, SAp, Zero : TB32;
+Var Early, Der, Hh, FinKey, Vd, HsSec, CHs, SHs, Ms, CAp, SAp, Zero, X2 : TB32;
+    Shared : Array[0..47] Of Byte; ShLen : LongInt;
     Body, Out_ : TBuf; Tbs : Array[0..129] Of Byte; K, Typ, L, Sch, SL : LongInt; S : String;
 Begin
   Tls13 := False;
   TVer := $0304;
-  If TGroup = $0017 Then
+  ShLen := 32;
+  If (TGroup = $0017) Or (TGroup = $0018) Then
   Begin
-    If Not EcDh(@TEcPriv, @TEcPeer, @Shared) Then
+    If (Not EcSelect(TGroup)) Or Not EcDh(@TEcPriv, @TEcPeer, @Shared) Then
     Begin
       TlsAlert(47);
-      TlsFail('cl'#130' P-256 du serveur invalide');
+      TlsFail('cl'#130' ' + TlsGroupName(TGroup) + ' du serveur invalide');
       Exit;
     End;
-    FillChar(TEcPriv, 32, 0);
+    ShLen := EccLen;
+    FillChar(TEcPriv, 48, 0);
   End
   Else
   Begin
-    X25519(Shared, Priv, Peer);
+    X25519(X2, Priv, Peer);
+    For K := 0 To 31 Do Shared[K] := X2[K];
+    FillChar(X2, 32, 0);
     K := 0;
     For L := 0 To 31 Do K := K Or Shared[L];
     If K = 0 Then
@@ -6803,8 +6925,8 @@ Begin
   For K := 0 To 31 Do Zero[K] := 0;
   Hmac(@Zero, 32, @Zero, 32, Early);
   ExpandLabel(Early, 'derived', @TEmptyHash, 32, 32, @Der);
-  Hmac(@Der, 32, @Shared, 32, HsSec);
-  FillChar(Shared, 32, 0);
+  Hmac(@Der, 32, @Shared, ShLen, HsSec);
+  FillChar(Shared, 48, 0);
   ShaFinal(TTr, Hh);
   ExpandLabel(HsSec, 'c hs traffic', @Hh, 32, 32, @CHs);
   ExpandLabel(HsSec, 's hs traffic', @Hh, 32, 32, @SHs);
@@ -6890,12 +7012,12 @@ Begin
   TlsKeys(TWr, CAp);
   TRdSec := SAp; TWrSec := CAp;
   FillChar(HsSec, 32, 0); FillChar(Ms, 32, 0); FillChar(CHs, 32, 0); FillChar(SHs, 32, 0);
-  If TGroup = $0017 Then TInfo := 'TLS 1.3, AES-128-GCM, P-256' Else TInfo := 'TLS 1.3, AES-128-GCM, X25519';
+  TInfo := 'TLS 1.3, AES-128-GCM, ' + TlsGroupName(TGroup);
   Tls13 := True;
 End;
 
 Function Tls12(Host : String; Var Priv : TB32; Var CRand, SRand : TB32; Ems : Boolean) : Boolean;
-Var Pub, Peer, Base, Pms, Hh : TB32; Ms : Array[0..47] Of Byte; Kb : Array[0..39] Of Byte;
+Var Pub, Peer, Base, Hh, X2 : TB32; Pms : Array[0..47] Of Byte; PmsLen : LongInt; Ms : Array[0..47] Of Byte; Kb : Array[0..39] Of Byte;
     Seed : Array[0..63] Of Byte; Vd : Array[0..11] Of Byte; Sk : TBuf; Msg : Array[0..15] Of Byte;
     K, Typ, L, PL, Sch, SL : LongInt;
 Begin
@@ -6911,23 +7033,25 @@ Begin
   End;
   HsTake(L);
   If Not ChainOk(Host) Then Exit;
-  { ServerKeyExchange : courbe X25519 ou P-256, signature RSA }
+  { ServerKeyExchange : courbe X25519, P-256 ou P-384, signature RSA }
   If Not HsNext(Typ, L) Then Exit;
   TGroup := 0;
   If (Typ = 12) And (L >= 4 + 32 + 4) And (THs[4] = 3) And (G16B(@THs, 5) = $001D) And (THs[7] = 32) Then
     TGroup := $001D
   Else If (Typ = 12) And (L >= 4 + 65 + 4) And (THs[4] = 3) And (G16B(@THs, 5) = $0017) And (THs[7] = 65) Then
-    TGroup := $0017;
+    TGroup := $0017
+  Else If (Typ = 12) And (L >= 4 + 97 + 4) And (THs[4] = 3) And (G16B(@THs, 5) = $0018) And (THs[7] = 97) Then
+    TGroup := $0018;
   If TGroup = 0 Then
   Begin
     TlsAlert(40);
-    TlsFail('ServerKeyExchange X25519 ou P-256 attendu');
+    TlsFail('ServerKeyExchange X25519, P-256 ou P-384 attendu');
     Exit;
   End;
-  If TGroup = $0017 Then
+  If (TGroup = $0017) Or (TGroup = $0018) Then
   Begin
-    For K := 0 To 64 Do TEcPeer[K] := THs[8 + K];
-    PL := 69;
+    For K := 0 To THs[7] - 1 Do TEcPeer[K] := THs[8 + K];
+    PL := 4 + THs[7];
   End
   Else
   Begin
@@ -6969,10 +7093,18 @@ Begin
   HsTake(L);
   { ClientKeyExchange }
   BufInit(Sk);
-  If TGroup = $0017 Then
+  If (TGroup = $0017) Or (TGroup = $0018) Then
   Begin
-    Msg[0] := 16; Msg[1] := 0; Msg[2] := 0; Msg[3] := 66;
-    BufAddB(Sk, @Msg, 4); BufAddC(Sk, 65); BufAddB(Sk, @TEcPub, 65);
+    { cle P-256 du ClientHello, ou nouvelle cle sur la courbe du serveur }
+    If (TGroup = $0018) Or (TEcLen <> 32) Then
+    Begin
+      Dummy := Ord(EcSelect(TGroup));
+      EcKeyGen(@TEcPriv);
+      EcPub(@TEcPriv, @TEcPub);
+      TEcLen := EccLen;
+    End;
+    Msg[0] := 16; Msg[1] := 0; Msg[2] := 0; Msg[3] := 2 * TEcLen + 2;
+    BufAddB(Sk, @Msg, 4); BufAddC(Sk, 2 * TEcLen + 1); BufAddB(Sk, @TEcPub, 2 * TEcLen + 1);
   End
   Else
   Begin
@@ -6989,19 +7121,23 @@ Begin
     Exit;
   End;
   BufFree(Sk);
-  If TGroup = $0017 Then
+  PmsLen := 32;
+  If (TGroup = $0017) Or (TGroup = $0018) Then
   Begin
-    If Not EcDh(@TEcPriv, @TEcPeer, @Pms) Then
+    If (Not EcSelect(TGroup)) Or Not EcDh(@TEcPriv, @TEcPeer, @Pms) Then
     Begin
       TlsAlert(47);
-      TlsFail('cl'#130' P-256 du serveur invalide');
+      TlsFail('cl'#130' ' + TlsGroupName(TGroup) + ' du serveur invalide');
       Exit;
     End;
-    FillChar(TEcPriv, 32, 0);
+    PmsLen := EccLen;
+    FillChar(TEcPriv, 48, 0);
   End
   Else
   Begin
-    X25519(Pms, Priv, Peer);
+    X25519(X2, Priv, Peer);
+    For K := 0 To 31 Do Pms[K] := X2[K];
+    FillChar(X2, 32, 0);
     K := 0;
     For L := 0 To 31 Do K := K Or Pms[L];
     If K = 0 Then
@@ -7015,7 +7151,7 @@ Begin
   If Ems Then
   Begin
     ShaFinal(TTr, Hh);
-    Prf12(@Pms, 32, 'extended master secret', @Hh, 32, @Ms, 48);
+    Prf12(@Pms, PmsLen, 'extended master secret', @Hh, 32, @Ms, 48);
   End
   Else
   Begin
@@ -7023,9 +7159,9 @@ Begin
     Begin
       Seed[K] := CRand[K]; Seed[32 + K] := SRand[K];
     End;
-    Prf12(@Pms, 32, 'master secret', @Seed, 64, @Ms, 48);
+    Prf12(@Pms, PmsLen, 'master secret', @Seed, 64, @Ms, 48);
   End;
-  FillChar(Pms, 32, 0);
+  FillChar(Pms, 48, 0);
   For K := 0 To 31 Do
   Begin
     Seed[K] := SRand[K]; Seed[32 + K] := CRand[K];
@@ -7068,14 +7204,69 @@ Begin
     Exit;
   End;
   HsDrop(L);
-  If TGroup = $0017 Then TInfo := 'TLS 1.2, ECDHE-RSA-AES128-GCM, P-256' Else TInfo := 'TLS 1.2, ECDHE-RSA-AES128-GCM, X25519';
+  TInfo := 'TLS 1.2, ECDHE-RSA-AES128-GCM, ' + TlsGroupName(TGroup);
   Tls12 := True;
+End;
+
+{ ClientHello (ajoute a la transcription puis envoye). Premier envoi
+  (Grp = 0) : deux parts de cle, X25519 (Pub) et P-256 (TEcPub), qui
+  suffisent a AWS et a la plupart des serveurs sans aller-retour. Apres un
+  HelloRetryRequest (RFC 8446, 4.1.4) : memes nombre aleatoire et
+  identifiant de session, une seule part de cle du groupe demande (Grp :
+  P-256 ou P-384) et le cookie s'il y en a un. }
+Function TlsHello(Host : String; Var CRand, Sid, Pub : TB32; Grp : LongInt) : Boolean;
+Var Body, Msg : TBuf; K, KL : LongInt;
+Begin
+  TlsHello := False;
+  BufInit(Body); BufInit(Msg);
+  Put16B(Body, $0303);
+  BufAddB(Body, @CRand, 32);
+  BufAddC(Body, 32); BufAddB(Body, @Sid, 32);
+  Put16B(Body, 4); Put16B(Body, $1301); Put16B(Body, $C02F);
+  BufAddC(Body, 1); BufAddC(Body, 0);
+  { extensions }
+  Put16B(Msg, 0); Put16B(Msg, Length(Host) + 5); Put16B(Msg, Length(Host) + 3); BufAddC(Msg, 0);
+  Put16B(Msg, Length(Host)); BufAdd(Msg, Host);
+  { groupes : X25519, P-256, P-384 (P-384 : apres un HelloRetryRequest ou
+    en TLS 1.2) }
+  Put16B(Msg, 10); Put16B(Msg, 8); Put16B(Msg, 6); Put16B(Msg, $001D); Put16B(Msg, $0017); Put16B(Msg, $0018);
+  Put16B(Msg, 11); Put16B(Msg, 2); BufAddC(Msg, 1); BufAddC(Msg, 0);
+  Put16B(Msg, 13); Put16B(Msg, 10); Put16B(Msg, 8);
+  Put16B(Msg, $0804); Put16B(Msg, $0401); Put16B(Msg, $0501); Put16B(Msg, $0601);
+  Put16B(Msg, 23); Put16B(Msg, 0);
+  Put16B(Msg, $FF01); Put16B(Msg, 1); BufAddC(Msg, 0);
+  Put16B(Msg, 43); Put16B(Msg, 5); BufAddC(Msg, 4); Put16B(Msg, $0304); Put16B(Msg, $0303);
+  Put16B(Msg, 45); Put16B(Msg, 2); BufAddC(Msg, 1); BufAddC(Msg, 1);
+  If Grp = 0 Then
+  Begin
+    Put16B(Msg, 51); Put16B(Msg, 107); Put16B(Msg, 105);
+    Put16B(Msg, $001D); Put16B(Msg, 32); BufAddB(Msg, @Pub, 32);
+    Put16B(Msg, $0017); Put16B(Msg, 65); BufAddB(Msg, @TEcPub, 65);
+  End
+  Else
+  Begin
+    KL := 2 * TEcLen + 1;
+    Put16B(Msg, 51); Put16B(Msg, KL + 6); Put16B(Msg, KL + 4);
+    Put16B(Msg, Grp); Put16B(Msg, KL); BufAddB(Msg, @TEcPub, KL);
+  End;
+  If TCookieN > 0 Then
+  Begin
+    Put16B(Msg, 44); Put16B(Msg, TCookieN);
+    BufAddB(Msg, @TCookie, TCookieN);
+  End;
+  Put16B(Body, Msg.Len); BufAddB(Body, Msg.P, Msg.Len);
+  Msg.Len := 0;
+  BufAddC(Msg, 1); Put24B(Msg, Body.Len); BufAddB(Msg, Body.P, Body.Len);
+  ShaUpd(TTr, Msg.P, Msg.Len);
+  K := Ord(RecSend(22, Msg.P, Msg.Len));
+  BufFree(Body); BufFree(Msg);
+  TlsHello := K <> 0;
 End;
 
 { poignee de main sur la socket S (deja connectee) pour le serveur Host }
 Function TlsConnect(S : LongInt; Host : String) : Boolean;
-Var Body, Msg : TBuf; Priv, Pub, Base, CRand, SRand, Peer : TB32; Sid : Array[0..31] Of Byte;
-    K, Typ, L, P, E, ET, EL, Ver, Suite : LongInt; HasKey, Ems, Down : Boolean;
+Var Priv, Pub, Base, CRand, SRand, Peer, Hh : TB32; Sid : TB32; Mh : Array[0..35] Of Byte;
+    K, Typ, L, P, E, ET, EL, Ver, Suite, Grp, HGrp : LongInt; HasKey, Ems, Down, IsHrr, HrrDone : Boolean;
 Begin
   TlsConnect := False;
   If Not TTables Then
@@ -7099,97 +7290,179 @@ Begin
   For K := 0 To 31 Do Base[K] := 0;
   Base[0] := 9;
   X25519(Pub, Priv, Base);
+  EccInit;
   EcKeyGen(@TEcPriv);
   EcPub(@TEcPriv, @TEcPub);
+  TEcLen := 32;
   TGroup := 0;
-  { ClientHello }
-  BufInit(Body); BufInit(Msg);
-  Put16B(Body, $0303);
-  BufAddB(Body, @CRand, 32);
-  BufAddC(Body, 32); BufAddB(Body, @Sid, 32);
-  Put16B(Body, 4); Put16B(Body, $1301); Put16B(Body, $C02F);
-  BufAddC(Body, 1); BufAddC(Body, 0);
-  BufInit(Msg);
-  { extensions }
-  Put16B(Msg, 0); Put16B(Msg, Length(Host) + 5); Put16B(Msg, Length(Host) + 3); BufAddC(Msg, 0);
-  Put16B(Msg, Length(Host)); BufAdd(Msg, Host);
-  Put16B(Msg, 10); Put16B(Msg, 6); Put16B(Msg, 4); Put16B(Msg, $001D); Put16B(Msg, $0017);
-  Put16B(Msg, 11); Put16B(Msg, 2); BufAddC(Msg, 1); BufAddC(Msg, 0);
-  Put16B(Msg, 13); Put16B(Msg, 10); Put16B(Msg, 8);
-  Put16B(Msg, $0804); Put16B(Msg, $0401); Put16B(Msg, $0501); Put16B(Msg, $0601);
-  Put16B(Msg, 23); Put16B(Msg, 0);
-  Put16B(Msg, $FF01); Put16B(Msg, 1); BufAddC(Msg, 0);
-  Put16B(Msg, 43); Put16B(Msg, 5); BufAddC(Msg, 4); Put16B(Msg, $0304); Put16B(Msg, $0303);
-  Put16B(Msg, 45); Put16B(Msg, 2); BufAddC(Msg, 1); BufAddC(Msg, 1);
-  { deux parts de cle : X25519 et P-256 (pas d'aller-retour HelloRetryRequest) }
-  Put16B(Msg, 51); Put16B(Msg, 107); Put16B(Msg, 105);
-  Put16B(Msg, $001D); Put16B(Msg, 32); BufAddB(Msg, @Pub, 32);
-  Put16B(Msg, $0017); Put16B(Msg, 65); BufAddB(Msg, @TEcPub, 65);
-  Put16B(Body, Msg.Len); BufAddB(Body, Msg.P, Msg.Len);
-  Msg.Len := 0;
-  BufAddC(Msg, 1); Put24B(Msg, Body.Len); BufAddB(Msg, Body.P, Body.Len);
+  TCookieN := 0;
+  HrrDone := False;
+  HGrp := 0;                         { groupe demande par HelloRetryRequest }
   ShaInit(TTr);
-  ShaUpd(TTr, Msg.P, Msg.Len);
-  If Not RecSend(22, Msg.P, Msg.Len) Then
-  Begin
-    BufFree(Body); BufFree(Msg);
-    Exit;
-  End;
-  BufFree(Body); BufFree(Msg);
-  { ServerHello }
-  If Not HsNext(Typ, L) Then Exit;
-  If (Typ <> 2) Or (L < 38) Then
-  Begin
-    TlsAlert(10);
-    TlsFail('ServerHello attendu');
-    Exit;
-  End;
-  Ver := G16B(@THs, 4);
-  For K := 0 To 31 Do SRand[K] := THs[6 + K];
-  { HelloRetryRequest : aleatoire fixe de la RFC 8446 }
-  If (SRand[0] = $CF) And (SRand[1] = $21) And (SRand[2] = $AD) And (SRand[3] = $74) And (SRand[31] = $9C) Then
-  Begin
-    TlsAlert(40);
-    TlsFail('le serveur refuse X25519 et P-256 (HelloRetryRequest)');
-    Exit;
-  End;
-  P := 38;
-  P := P + 1 + THs[P];
-  If P + 3 > 4 + L Then
-  Begin
-    TlsAlert(50);
-    TlsFail('ServerHello mal form'#130);
-    Exit;
-  End;
-  Suite := G16B(@THs, P);
-  P := P + 3;
-  HasKey := False; Ems := False;
-  If P + 2 <= 4 + L Then
-  Begin
-    E := MinI(P + 2 + G16B(@THs, P), 4 + L);
-    P := P + 2;
-    While P + 4 <= E Do
+  If Not TlsHello(Host, CRand, Sid, Pub, 0) Then Exit;
+  { ServerHello, ou HelloRetryRequest (ServerHello dont le nombre
+    aleatoire vaut SHA-256("HelloRetryRequest")) : le serveur veut une cle
+    d'un autre groupe (P-384 : passerelles de sortie qui terminent TLS) ;
+    une seule fois }
+  Repeat
+    If Not HsNext(Typ, L) Then Exit;
+    If (Typ <> 2) Or (L < 38) Then
     Begin
-      ET := G16B(@THs, P); EL := G16B(@THs, P + 2);
-      If P + 4 + EL > E Then Break;
-      If (ET = 43) And (EL = 2) Then Ver := G16B(@THs, P + 4);
-      If (ET = 51) And (EL = 36) And (G16B(@THs, P + 4) = $001D) And (G16B(@THs, P + 6) = 32) Then
-      Begin
-        For K := 0 To 31 Do Peer[K] := THs[P + 8 + K];
-        TGroup := $001D;
-        HasKey := True;
-      End;
-      If (ET = 51) And (EL = 69) And (G16B(@THs, P + 4) = $0017) And (G16B(@THs, P + 6) = 65) Then
-      Begin
-        For K := 0 To 64 Do TEcPeer[K] := THs[P + 8 + K];
-        TGroup := $0017;
-        HasKey := True;
-      End;
-      If ET = 23 Then Ems := True;
-      P := P + 4 + EL;
+      TlsAlert(10);
+      TlsFail('ServerHello attendu');
+      Exit;
     End;
-  End;
+    Ver := G16B(@THs, 4);
+    For K := 0 To 31 Do SRand[K] := THs[6 + K];
+    IsHrr := (SRand[0] = $CF) And (SRand[1] = $21) And (SRand[2] = $AD) And (SRand[3] = $74) And
+             (SRand[4] = $E5) And (SRand[5] = $9A) And (SRand[6] = $61) And (SRand[7] = $11) And
+             (SRand[28] = $C8) And (SRand[29] = $A8) And (SRand[30] = $33) And (SRand[31] = $9C);
+    P := 38;
+    P := P + 1 + THs[P];
+    If P + 3 > 4 + L Then
+    Begin
+      TlsAlert(50);
+      TlsFail('ServerHello mal form'#130);
+      Exit;
+    End;
+    Suite := G16B(@THs, P);
+    P := P + 3;
+    HasKey := False; Ems := False; Grp := -1;
+    If P + 2 <= 4 + L Then
+    Begin
+      E := MinI(P + 2 + G16B(@THs, P), 4 + L);
+      P := P + 2;
+      While P + 4 <= E Do
+      Begin
+        ET := G16B(@THs, P); EL := G16B(@THs, P + 2);
+        If P + 4 + EL > E Then
+        Begin
+          TlsAlert(50);
+          TlsFail('extension du ServerHello tronqu'#130'e');
+          Exit;
+        End;
+        If (ET = 43) And (EL = 2) Then Ver := G16B(@THs, P + 4)
+        Else If (ET = 51) And IsHrr Then
+        Begin
+          { HelloRetryRequest : le groupe demande seulement }
+          If EL = 2 Then Grp := G16B(@THs, P + 4);
+        End
+        Else If (ET = 44) And IsHrr Then
+        Begin
+          { cookie (RFC 8446, 4.2.2) : renvoye tel quel }
+          If (EL < 3) Or (EL > SizeOf(TCookie)) Then
+          Begin
+            TlsAlert(50);
+            TlsFail('cookie du HelloRetryRequest trop grand');
+            Exit;
+          End;
+          For K := 0 To EL - 1 Do TCookie[K] := THs[P + 4 + K];
+          TCookieN := EL;
+        End
+        Else If (ET = 51) And (EL = 36) And (G16B(@THs, P + 4) = $001D) And (G16B(@THs, P + 6) = 32) And
+                (HGrp = 0) Then
+        Begin
+          For K := 0 To 31 Do Peer[K] := THs[P + 8 + K];
+          TGroup := $001D;
+          HasKey := True;
+        End
+        Else If (ET = 51) And (EL = 4 + 2 * TEcLen + 1) And (G16B(@THs, P + 6) = 2 * TEcLen + 1) And
+                (((G16B(@THs, P + 4) = $0017) And (TEcLen = 32) And (HGrp <> $0018)) Or
+                 ((G16B(@THs, P + 4) = $0018) And (TEcLen = 48))) Then
+        Begin
+          For K := 0 To 2 * TEcLen Do TEcPeer[K] := THs[P + 8 + K];
+          TGroup := G16B(@THs, P + 4);
+          HasKey := True;
+        End
+        Else If ET = 51 Then
+        Begin
+          TlsAlert(47);
+          If EL >= 2 Then
+            TlsFail('le serveur a choisi le groupe ' + TlsGroupName(G16B(@THs, P + 4)) + ' (part de cl'#130' inattendue)')
+          Else
+            TlsFail('part de cl'#130' du serveur mal form'#130'e');
+          Exit;
+        End;
+        If ET = 23 Then Ems := True;
+        P := P + 4 + EL;
+      End;
+    End;
+    If IsHrr Then
+    Begin
+      If HrrDone Then
+      Begin
+        TlsAlert(10);
+        TlsFail('deuxi'#138'me HelloRetryRequest du serveur');
+        Exit;
+      End;
+      If (Ver <> $0304) Or (Suite <> $1301) Then
+      Begin
+        TlsAlert(47);
+        TlsFail('HelloRetryRequest sans TLS 1.3 / AES-128-GCM');
+        Exit;
+      End;
+      { un groupe deja offert dans le premier ClientHello ne peut pas etre
+        redemande (RFC 8446, 4.2.8) }
+      If (Grp = $001D) Or (Grp = $0017) Then
+      Begin
+        TlsAlert(47);
+        TlsFail('HelloRetryRequest non valable (groupe ' + TlsGroupName(Grp) + ' d'#130'j'#133' offert)');
+        Exit;
+      End;
+      If (Grp <> -1) And (Grp <> $0018) Then
+      Begin
+        TlsAlert(40);
+        TlsFail('le serveur demande le groupe ' + TlsGroupName(Grp) +
+                ' (HelloRetryRequest) : MIGTOOLS ne conna'#140't que X25519, P-256 et P-384');
+        Exit;
+      End;
+      If (Grp = -1) And (TCookieN = 0) Then
+      Begin
+        TlsAlert(50);
+        TlsFail('HelloRetryRequest sans groupe ni cookie');
+        Exit;
+      End;
+      { transcription : le premier ClientHello est remplace par
+        message_hash (254, 00 00 20, SHA-256(ClientHello1)) (RFC 8446,
+        4.4.1), puis viennent le HelloRetryRequest et le deuxieme
+        ClientHello }
+      ShaFinal(TTr, Hh);
+      ShaInit(TTr);
+      Mh[0] := 254; Mh[1] := 0; Mh[2] := 0; Mh[3] := 32;
+      For K := 0 To 31 Do Mh[4 + K] := Hh[K];
+      ShaUpd(TTr, @Mh, 36);
+      HsTake(L);
+      HrrDone := True;
+      If Grp = -1 Then
+        { cookie seul : memes parts de cle (X25519 et P-256) }
+        HGrp := 0
+      Else
+      Begin
+        HGrp := Grp;
+        Dummy := Ord(EcSelect(Grp));
+        EcKeyGen(@TEcPriv);
+        EcPub(@TEcPriv, @TEcPub);
+        TEcLen := EccLen;
+        FillChar(Priv, 32, 0);
+      End;
+      If ScanDebug Then
+      Begin
+        If HGrp = 0 Then JobLog('TLS : ' + Host + ' : HelloRetryRequest (cookie)')
+        Else JobLog('TLS : ' + Host + ' : HelloRetryRequest (' + TlsGroupName(HGrp) + ')');
+      End;
+      { les ChangeCipherSpec de compatibilite du serveur sont ignores
+        (HsNext, TLS 1.3) }
+      TVer := $0304;
+      If Not TlsHello(Host, CRand, Sid, Pub, HGrp) Then Exit;
+    End;
+  Until Not IsHrr;
   HsTake(L);
+  If HrrDone And ((Ver <> $0304) Or Not HasKey) Then
+  Begin
+    TlsAlert(47);
+    TlsFail('ServerHello sans part de cl'#130' apr'#138's le HelloRetryRequest');
+    Exit;
+  End;
   If (Ver = $0304) And (Suite = $1301) And HasKey Then
   Begin
     TlsConnect := Tls13(Host, Priv, Peer);
@@ -7212,7 +7485,7 @@ Begin
     Exit;
   End;
   TlsAlert(40);
-  TlsFail('aucune suite commune (TLS 1.2/1.3, AES-128-GCM, X25519 ou P-256, RSA)');
+  TlsFail('aucune suite commune (TLS 1.2/1.3, AES-128-GCM, X25519, P-256 ou P-384, RSA)');
 End;
 
 { KeyUpdate du serveur (TLS 1.3) }
@@ -11145,6 +11418,25 @@ Begin
   FreeMem(Q, 65);
   Chk('P-256 (ECDH)', Copy(Got, 1, 20) + Copy(Got, 131, 64), '04dad0b65394221cf9b0' +
       'd6840f6b42f6edafd13116e0e12565202fef8e9ece7dce03812464d04b9442de');
+  { P-384 (ECDH) : RFC 5903, 8.2 : cle publique de i, puis x de i * g^r
+    (2026 : ECDHE secp384r1 du client TLS) ; la courbe P-256 est remise
+    ensuite (les essais suivants et les connexions la supposent) }
+  GetMem(Q, 160);
+  Ecc384Init;
+  K := HexIn('099f3c7034d4a2c699884d73a375a67f7624ef7c6b3c0f160647b67414dce655e35b538041e649ee3faef896783ab194', Q);
+  EcPub(Q, @Q^[48]);
+  Chk('P-384 (cl'#130' publique)', HexLo(@Q^[48], 97), '04667842d7d180ac2cde6f74f37551f55755c7645c20ef73e31634fe72b4c55ee6de3a' +
+      'c808acb4bdb4c88732aee95f41aa9482ed1fc0eeb9cafc4984625ccfc23f65032149e0e144ada024181535a0f38eeb9fcff3c2c947dae69b4c634573a81c');
+  K := HexIn('04e558dbef53eecde3d3fccfc1aea08a89a987475d12fd950d83cfa41732bc509d0d1ac43a0336def96fda41d0774a3571dcfbec7a' +
+             'acf3196472169e838430367f66eebe3c6e70c416dd5f0c68759dd1fff83fa40142209dff5eaad96db9e6386c', @Q^[48]);
+  If EcDh(Q, @Q^[48], @Q^[112]) Then Got := HexLo(@Q^[112], 48) Else Got := 'invalide';
+  Chk('P-384 (ECDH)', Got, '11187331c279962d93d604243fd592cb9d0a926f422e47187521287e7156c5c4d603135569b9e9d09cf5d4a270f59746');
+  { point hors de la courbe refuse (y + 1) }
+  Q^[48 + 96] := Q^[48 + 96] Xor 1;
+  If EcDh(Q, @Q^[48], @Q^[112]) Then Got := 'accepte' Else Got := 'refuse';
+  Chk('P-384 (point hors courbe)', Got, 'refuse');
+  FreeMem(Q, 160);
+  EccInit;
   { AWS Signature Version 4 : get-vanilla de la suite d'essais d'AWS }
   BufInit(B);
   BufAdd(B, 'GET'#10'/'#10#10'host:example.amazonaws.com'#10'x-amz-date:20150830T123600Z'#10#10'host;x-amz-date'#10 +

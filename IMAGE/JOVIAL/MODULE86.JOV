@@ -1,0 +1,45 @@
+" MODULE86.JOV : le dialecte des compilateurs JOVIAL86 et JOVCW32 de
+  DEV-COOLS (MODULE ... END MODULE, PROCEDURE, FUNCTION, ITEM A I 16,
+  STATUS S 8 (...), DO ... UNTIL, FOR ... STEP ... TO ... DO), compile
+  par JOVIALC pour OS/2, Windows et MS-DOS "
+MODULE MODULE86;
+
+  DEFINE TAILLE = 5;
+  ITEM SOMME I 32;
+  ITEM K I 16;
+  ITEM COULEUR S 8 (ROUGE, VERT, BLEU);
+  TABLE T(TAILLE) I 16;
+
+  FUNCTION CARRE(I 32 N) I 32;
+  BEGIN
+    RETURN N * N;
+  END;
+
+  PROCEDURE AFFICHE(I 32 V);
+  BEGIN
+    OUTPUT ('  valeur = $D', V);
+  END;
+
+  PROCEDURE MODULE86;
+    SOMME = 0;
+    FOR K = 0 STEP 1 TO TAILLE - 1 DO
+      T(K) = CARRE(K + 1);
+      SOMME = SOMME + T(K);
+    END;
+    OUTPUT ('Somme des carres de 1 a $D = $D', TAILLE, SOMME);
+    K = 3;
+    DO
+      CALL AFFICHE(K);
+      K = K - 1;
+    UNTIL K EQ 0;
+    COULEUR = COULEUR_VERT;
+    IF COULEUR EQ COULEUR_VERT THEN
+      OUTPUT ('COULEUR = VERT ($D)', COULEUR);
+    ELSE
+      OUTPUT ('autre couleur');
+    END;
+    OUTPUT ('BIT(255, 4, 3) = $D (position depuis la droite)', BIT(255, 4, 3));
+    STOP;
+  END;
+
+END MODULE MODULE86;

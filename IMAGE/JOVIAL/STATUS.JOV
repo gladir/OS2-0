@@ -1,0 +1,41 @@
+" STATUS.JOV : items STATUS, V(nom), CASE (intervalles, DEFAULT,
+  FALLTHRU), FIRST et LAST "
+START
+PROGRAM FEUX;
+BEGIN
+  TYPE COULEUR STATUS (V(ROUGE), V(ORANGE), V(VERT));
+  ITEM FEU COULEUR = V(ROUGE);
+  ITEM ETAT STATUS (0 V(ARRET), 5 V(MARCHE), 9 V(PANNE));
+  ITEM I S 15;
+  ITEM NOTE S 15;
+
+  FOR I : 1 BY 1 WHILE I <= 4;
+    BEGIN
+    OUTPUT ('Feu : $S', FEU);
+    CASE FEU;
+      BEGIN
+      (V(ROUGE)) : FEU = V(VERT);
+      (V(VERT)) : FEU = V(ORANGE);
+      (V(ORANGE)) : FEU = V(ROUGE);
+      END
+    END
+  ETAT = V(MARCHE);
+  OUTPUT ('Etat : $S (valeur $D)', ETAT, ETAT);
+  IF ETAT = V(MARCHE);
+    OUTPUT ('La machine fonctionne.');
+  OUTPUT ('FIRST(COULEUR) = $S, LAST(COULEUR) = $S', FIRST(COULEUR), LAST(COULEUR));
+  FOR NOTE : 0 BY 4 WHILE NOTE <= 20;
+    BEGIN
+    PRINT ('Note $D2 : ', NOTE);
+    CASE NOTE;
+      BEGIN
+      (0:9) : OUTPUT ('insuffisant');
+      (10:13) : OUTPUT ('passable');
+      (14, 15) : OUTPUT ('bien');
+      (16:19) : PRINT ('tres ');
+        FALLTHRU
+      (DEFAULT) : OUTPUT ('excellent');
+      END
+    END
+END
+TERM

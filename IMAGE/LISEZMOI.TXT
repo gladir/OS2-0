@@ -4568,7 +4568,8 @@ MIGTOOLS /DEST:VIRT [/FILE:] [/VMNAME:nom] [/VMMEM:64].
 Taille : nombre en Mo ou Go selon le bouton coche, ou 512M, 2G... ;
 "100" avec Go coche : question "Vouliez-vous dire 100 Mo ?".
 TLS : echange de cles X25519 ou P-256 (les points d'acces d'AWS
-n'acceptent que P-256) ; "negociation TLS refusee par le serveur" (TLS)
+n'acceptent que P-256), ou P-384 apres un HelloRetryRequest ;
+"negociation TLS refusee par le serveur" (TLS)
 est distinct d'un refus d'IAM (HTTP 403 et code d'erreur d'AWS).
 Droits IAM verifies avant la migration (IAM SimulatePrincipalPolicy,
 si permis) : s'il en manque, rien n'est envoye et une boite les nomme
@@ -12520,8 +12521,8 @@ ou dos), BigInt, les tableaux types et Atomics donnent TS9100. Les
 exemples de C:\TS produisent les memes fichiers qu'avant ; TSC /TEST :
 32 essais, 0 echec.
 
-ADAC compile gwbasic.adb de corail-RoyalBlue (demande 386)
-----------------------------------------------------------
+ADAC compile gwbasic.adb de corail-RoyalBlue (Corriger ADAC)
+------------------------------------------------------------
 ADAC compile maintenant gwbasic.adb, le clone de GW-BASIC en Ada du
 depot corail-RoyalBlue (7 846 lignes, ecrit pour GNAT sous Unix), sans
 qu'on y change une ligne : F9 dans Ada Developer sur
@@ -12544,3 +12545,93 @@ unites ne sont analysees que si le programme les cite : ADAC compile
 toujours les exemples avec 32 Mo ; gwbasic.adb demande 48 Mo. Quand la
 memoire manque, ADAC affiche "memoire insuffisante". gwbasic.adb ne se
 compile pas pour MS-DOS (tableau de 224 000 octets, 64 Ko au plus).
+
+MIGTOOLS : HelloRetryRequest et P-384 (TLS)
+-------------------------------------------
+Le client TLS de l'Outil de migration offre d'emblee X25519 et P-256.
+Un serveur qui veut un autre groupe (passerelle de sortie d'entreprise
+qui termine TLS, serveur regle sur P-384 seulement) repond en TLS 1.3
+par un HelloRetryRequest. MIGTOOLS l'abandonnait ("negociation TLS
+refusee") ; il suit maintenant la RFC 8446 4.1.4, comme TLS32.DLL :
+groupe demande et cookie lus, premier ClientHello remplace par
+message_hash dans la transcription, second ClientHello avec le meme
+alea et la meme session et une part de cle du groupe demande. ECDHE
+P-384 (0018h) en TLS 1.3 et 1.2 ; point du serveur verifie sur la
+courbe. Un groupe inconnu donne un message clair ("MIGTOOLS ne connait
+que X25519, P-256 et P-384"). /DEBUG ecrit "HelloRetryRequest (P-384)"
+puis "TLS 1.3, AES-128-GCM, P-384" ; /SELFTEST passe 18 vecteurs (dont
+P-384 de la RFC 5903). Essais : openssl s_server -groups P-384, P-256,
+X25519 en TLS 1.3 et 1.2 (Linux), et dans OS2-Zero (QEMU) avec P-384.
+
+Alias TPC de CMD.EXE (demande 387)
+----------------------------------
+Dans CMD.EXE (Fenetre OS/2, plein ecran, console serie), l'alias
+predefini TPC=OS2PC -tp7 -CD fait comme le compilateur Turbo Pascal 7
+en ligne de commande : TPC BONJOUR.PAS compile le programme en mode
+Turbo Pascal 7 et produit BONJOUR.EXE, un executable MS-DOS qui tourne
+dans la machine DOS d'OS2-Zero. Le code de retour d'OS2PC va dans
+ERRORLEVEL. TPC /? et HELP TPC donnent une aide courte, OS2PC /? toutes
+les options. Un vrai TPC.EXE, TPC.COM, TPC.CMD ou TPC.BAT du repertoire
+courant ou du PATH passe avant l'alias ; *TPC lance toujours le
+programme, UNALIAS TPC supprime l'alias.
+
+Commande UPTIME (demande 388)
+-----------------------------
+UPTIME affiche le temps ecoule depuis le dernier demarrage, comme
+uptime d'Unix : " 14:32:05 up 2 days,  3:17,  1 user". UPTIME -p
+l'ecrit en clair (up 2 days, 3 hours, 17 minutes), UPTIME -s donne la
+date et l'heure du demarrage (aaaa-mm-jj hh:mm:ss), UPTIME /? (ou -h)
+l'aide et -V la version. Le temps vient du compteur de la minuterie du
+noyau (100 Hz), qui ne reboucle qu'apres 497 jours ; les utilisateurs
+sont la console et les sessions SSH. La charge moyenne n'est pas
+affichee : le noyau ne la calcule pas.
+
+JOVIALC (JOVIALC.EXE, compilateur Jovial 73, Developer Kit)
+-----------------------------------------------------------
+JOVIALC [options] programme.jov [autres sources .jov/.cpl] compile un
+programme Jovial 73 (MIL-STD-1589C, d'apres les compilateurs JOVIAL86
+et JOVCW32 du depot DEV-COOLS) et ecrit lui-meme l'executable :
+/T:OS2 (LX, par defaut), /T:WIN (PE Win32) ou /T:DOS (MZ 8086).
+START ... TERM, PROGRAM, PROC (entrees : sorties), ITEM (S, U, F, A, B,
+C, P, STATUS), TABLE jusqu'a 7 dimensions, TYPE, CONSTANT, DEFINE,
+BLOCK, IF, CASE, WHILE, FOR, GOTO, EXIT, STOP, ABORT, COMPOOL partages
+(!COMPOOL 'NOM' lit NOM.CPL), OUTPUT et INPUT avec les formats $D $F $E
+$S $B $H, fonctions BIT, BYTE, SHIFTL, SHIFTR, LOC, NEXT, LBOUND,
+UBOUND, NWSDEN et mathematiques, et le dialecte MODULE ... END MODULE
+de DEV-COOLS. Options /O:, /I:, /SYNTAX, /NOCHECKS, /M2... (et -o, -v,
+-asm, -nbc des compilateurs de DEV-COOLS) ; codes de sortie 0, 1
+(erreurs) et 2. Quatorze exemples et un COMPOOL dans C:\JOVIAL.
+JOVIALC /? donne l'aide, HELP JOVIALC aussi.
+
+RAR (archiveur RAR 5.0)
+-----------------------
+
+RAR.EXE est un clone de la commande RAR 6.02 en mode console, ecrit en
+un seul fichier Pascal (RAR.PAS). Syntaxe : RAR <commande> [-options]
+archive [@listes] [fichiers] [chemin\]. RAR seul ou RAR -? donne la
+liste des commandes et des options.
+
+Commandes : a (ajouter), u et f (mettre a jour, rafraichir), m et mf
+(deplacer), x et e (extraire avec ou sans les chemins), t (tester),
+l, lt, lb, v, vt, vb (lister), p (afficher), i=texte (chercher),
+d (supprimer), rn (renommer), c et cw (commentaire), k (verrouiller),
+ch (changer), s et s- (archive auto-extractible), r (reparer).
+
+Les archives sont au format RAR 5.0, lisibles par RAR, UnRAR et
+7-Zip : compression -m0 a -m5 (dictionnaire de 128 Ko a 4 Mo, -md),
+archives solides (-s), filtre E8E9 pour les programmes, chiffrement
+AES-256 des donnees (-p) ou des donnees et des en-tetes (-hp), somme
+BLAKE2sp (-htb). RAR decompresse aussi les archives RAR 5.0 du vrai
+RAR et lit les fichiers stockes des archives RAR 4.x ; -ma4 ecrit une
+archive RAR 4.x stockee. Options utiles : -r, -x, -n, -ep, -ap, -o+,
+-o-, -or, -y, -t, -df, -inul, -id, -ilog. Options par defaut : variable
+RAR et RAR.INI (switches=) a cote de RAR.EXE.
+
+Non pris en charge (message clair) : enregistrement de reparation
+(rr, -rr), volumes (-v, rv, rc), decompression des fichiers compresses
+des archives RAR 4.x.
+
+Exemples :
+  RAR a -r -s SAUVE.RAR C:\TRAVAIL\*.*
+  RAR t SAUVE.RAR
+  RAR x SAUVE.RAR D:\SORTIE\

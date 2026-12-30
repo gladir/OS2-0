@@ -88,6 +88,8 @@ ALIAS [/P] [/R fichier [fichier...]] [nom[=][valeur]]
 &period..=CD ..
 EXCEL=EXCELSIO
 PHP=WEBSRV /PSP
+PYTHON=PYTHON3
+TPC=OS2PC -tp7 -CD
 WORD=WORDIUM
 :exmp.
 :p.Ensuite, CMD.EXE lit le fichier nomm&ea. par la variable ALIASFILE, sinon C&colon.\ALIAS.LST s'il existe. ALIAS &gt. C&colon.\ALIAS.LST garde les alias de la session pour les prochaines. Les alias valent pour l'interpr&ea.teur courant &colon. un CMD.EXE lanc&ea. depuis celui-ci repart des alias pr&ea.d&ea.finis et du fichier.
@@ -920,6 +922,25 @@ TIME
 :exmp.
 :p.:hp7.Description:ehp7.
 :p.Affiche l'heure du syst&eg.me.
+:h2 res=3870 id=C_TPC.TPC
+:i1.TPC
+:i1.Turbo Pascal 7
+:p.:hp2.TPC:ehp2. (alias pr&ea.d&ea.fini de CMD.EXE)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+TPC [options] fichier.PAS [sortie.EXE]
+TPC /?
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.Le compilateur Turbo Pascal 7 en ligne de commande (TPC.EXE), assur&ea. par le compilateur d'OS2-Zero &colon. TPC est l'alias OS2PC -tp7 -CD. OS2PC compile le source en mode Turbo Pascal 7 (-tp7) et produit un ex&ea.cutable MS-DOS 16 bits (-CD), qui tourne dans la machine DOS d'OS2-Zero (Fen&ec.tre OS/2, plein &ea.cran ou session DOS). Les autres param&eg.tres passent tels quels &ag. OS2PC (OS2PC /? les d&ea.crit) ; le code de retour d'OS2PC (0, ou 1 en cas d'erreur) va dans ERRORLEVEL.
+:p.TPC /? seul affiche une aide courte de l'alias. Un programme TPC.EXE, TPC.COM, TPC.CMD ou TPC.BAT du r&ea.pertoire courant ou du PATH passe avant l'alias (un vrai Turbo Pascal 7 install&ea. reste utilisable) ; *TPC lance toujours le programme TPC ; UNALIAS TPC supprime l'alias, ALIAS TPC=... le red&ea.finit.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+TPC BONJOUR.PAS
+BONJOUR
+TPC -B PROJET.PAS &amp.&amp. PROJET
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_ALIAS.ALIAS:elink., :link reftype=hd refid=C_OS2PC.OS2PC:elink..
 :h2 res=136 id=C_TRACE.TRACE
 :i1.TRACE
 :p.:hp2.TRACE:ehp2. (commande interne et instruction de CONFIG.SYS)
@@ -2884,6 +2905,46 @@ JOIN unit&ea.&colon. /D
 :p.:hp7.Description:ehp7.
 :p.Joint une unit&ea. &ag. un r&ea.pertoire d'une autre unit&ea. &colon. le r&ea.pertoire donne acc&eg.s au contenu de l'unit&ea..
 :p.Voir aussi : :link reftype=hd refid=C_SUBST.SUBST:elink., :link reftype=hd refid=C_TRUENAME.TRUENAME:elink..
+:h2 res=3866 id=C_JOVIALC.JOVIALC
+:i1.JOVIALC
+:i1.Jovial 73
+:i1.compilateur Jovial
+:p.:hp2.JOVIALC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+JOVIALC [options] programme.jov [autres sources .jov/.j73/.cpl]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./O&colon.fichier:ehp2.
+:pd.nom de l'ex&ea.cutable (aussi -o fichier)
+:pt.:hp2./I&colon.r&ea.p:ehp2.
+:pd.r&ea.pertoires des COMPOOL (!COMPOOL 'NOM')
+:pt.:hp2./SYNTAX:ehp2.
+:pd.analyse seulement, sans ex&ea.cutable
+:pt.:hp2./NOCHECKS:ehp2.
+:pd.sans contr&oc.le des indices (aussi -nbc)
+:pt.:hp2./M2:ehp2.
+:pd.garde le texte interm&ea.diaire programme.M2 (aussi -asm)
+:pt.:hp2./V, /TIME:ehp2.
+:pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur Jovial 73 (MIL-STD-1589C) pour OS/2, Windows et DOS, tir&ea. des compilateurs JOVIAL86 et JOVCW32 du d&ea.p&oc.t DEV-COOLS. Il accepte START ... TERM, PROGRAM, PROC (entr&ea.es &colon. sorties), ITEM (S, U, F, A, B, C, P, STATUS), TABLE (jusqu'&ag. 7 dimensions, entr&ea.es &ag. plusieurs items), TYPE, CONSTANT, DEFINE, BLOCK, IF, CASE, WHILE, FOR, GOTO, EXIT, STOP, ABORT, les COMPOOL, OUTPUT et INPUT, les fonctions BIT, BYTE, SHIFTL, SHIFTR, LOC, NEXT, LBOUND, UBOUND, NWSDEN et math&ea.matiques, et le dialecte MODULE ... END MODULE de DEV-COOLS. Exemples dans C&colon.\JOVIAL.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CD C&colon.\JOVIAL
+JOVIALC PROCS.JOV
+JOVIALC /T&colon.DOS /O&colon.NAVIGD.EXE NAVIG.JOV
+:exmp.
+:p.Tapez :hp2.JOVIALC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_PL1C.PL1C:elink., :link reftype=hd refid=C_MODULA2C.MODULA2C:elink..
 :h2 res=176 id=C_KEYB.KEYB
 :i1.KEYB
 :p.:hp2.KEYB:ehp2. (commande externe)
@@ -3773,6 +3834,75 @@ QP [fichier.PAS ...] [/TEST] [/?]
 QP TRI.PAS
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_OS2PC.OS2PC:elink..
+:h2 res=3813 id=C_RAR.RAR
+:i1.RAR
+:i1.archives RAR
+:i1.RAR 5.0
+:p.:hp2.RAR:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+RAR commande [-options] archive [@liste...] [fichiers...] [chemin\]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.a:ehp2.
+:pd.ajoute des fichiers &ag. l'archive (la cr&ea.e au besoin)
+:pt.:hp2.u, f:ehp2.
+:pd.met &ag. jour (nouveaux et plus r&ea.cents) ; rafra&ic.chit les fichiers d&ea.j&ag. archiv&ea.s
+:pt.:hp2.m, mf:ehp2.
+:pd.d&ea.place dans l'archive (les fichiers sources sont supprim&ea.s)
+:pt.:hp2.x, e:ehp2.
+:pd.extrait avec les chemins ; sans les chemins
+:pt.:hp2.t:ehp2.
+:pd.teste les fichiers de l'archive (CRC32 ou BLAKE2sp)
+:pt.:hp2.l, v:ehp2.
+:pd.liste le contenu (lt, vt &colon. d&ea.tails techniques ; lb, vb &colon. noms seuls)
+:pt.:hp2.p:ehp2.
+:pd.envoie un fichier sur la sortie standard
+:pt.:hp2.i=texte:ehp2.
+:pd.cherche une cha&ic.ne dans les fichiers de l'archive (ic &colon. casse exacte, ih &colon. hexad&ea.cimal)
+:pt.:hp2.d, rn:ehp2.
+:pd.supprime ; renomme des fichiers de l'archive
+:pt.:hp2.c, cw:ehp2.
+:pd.ajoute le commentaire de l'archive ; l'&ea.crit dans un fichier
+:pt.:hp2.k, ch:ehp2.
+:pd.verrouille l'archive ; change ses param&eg.tres
+:pt.:hp2.s, s-:ehp2.
+:pd.rend l'archive auto-extractible (.EXE) ; retire le module
+:pt.:hp2.r:ehp2.
+:pd.reconstruit une archive endommag&ea.e (rebuilt.nom)
+:pt.:hp2.-m0..-m5:ehp2.
+:pd.niveau de compression (0 &colon. stock&ea., 3 &colon. normal, 5 &colon. maximal)
+:pt.:hp2.-md<n>:ehp2.
+:pd.taille du dictionnaire (128 Ko &ag. 4 Mo)
+:pt.:hp2.-s:ehp2.
+:pd.archive solide
+:pt.:hp2.-p, -hp:ehp2.
+:pd.chiffre les donn&ea.es (AES-256) ; les donn&ea.es et les en-t&ec.tes
+:pt.:hp2.-htb:ehp2.
+:pd.somme de contr&oc.le BLAKE2sp au lieu de CRC32
+:pt.:hp2.-r:ehp2.
+:pd.parcourt les sous-r&ea.pertoires
+:pt.:hp2.-x<fichier>:ehp2.
+:pd.exclut les fichiers de ce masque (-n &colon. ne prend que ceux-l&ag.)
+:pt.:hp2.-o+, -o-:ehp2.
+:pd.remplace ; ne remplace pas les fichiers existants
+:pt.:hp2.-y:ehp2.
+:pd.r&ea.pond Oui &ag. toutes les questions
+:pt.:hp2.-ma4:ehp2.
+:pd.cr&ea.e une archive au format RAR 4.x (fichiers stock&ea.s)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Clone de la commande RAR 6.02 (mode console). Les archives sont au format RAR 5.0, lisibles par RAR, UnRAR et 7-Zip &colon. compression LZ et Huffman, archives solides, chiffrement AES-256, commentaire, verrouillage. RAR d&ea.compresse aussi les archives RAR 5.0 du vrai RAR (filtres DELTA, E8, E8E9, ARM) et lit les fichiers stock&ea.s des archives RAR 4.x.
+:p.Non pris en charge &colon. enregistrement de r&ea.paration (rr, -rr), volumes (-v, rv, rc), d&ea.compression RAR 2.9/4.x. Les options par d&ea.faut se lisent dans la variable RAR et dans RAR.INI (switches=) &ag. c&oc.t&ea. de RAR.EXE. Codes de sortie de RAR (0 &ag. 12, 255).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+RAR a -r -s SAUVE.RAR C&colon.\TRAVAIL\*.*
+RAR t SAUVE.RAR
+RAR x SAUVE.RAR D&colon.\SORTIE\
+:exmp.
+:p.Tapez :hp2.RAR:ehp2. ou :hp2.RAR -?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_ARJ.ARJ:elink., :link reftype=hd refid=C_LHICE.LHICE:elink., :link reftype=hd refid=C_UNZIP.UNZIP:elink..
 :h2 res=3773 id=C_RC.RC
 :i1.RC
 :i1.ressources
@@ -4656,6 +4786,35 @@ UNZIP -l JEUX.ZIP
 :exmp.
 :p.Tapez :hp2.UNZIP /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_ARJ.ARJ:elink., :link reftype=hd refid=C_LHICE.LHICE:elink., :link reftype=hd refid=C_UNPACK.UNPACK:elink..
+:h2 res=3871 id=C_UPTIME.UPTIME
+:i1.UPTIME
+:i1.temps &ea.coul&ea. depuis le d&ea.marrage
+:p.:hp2.UPTIME:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+UPTIME [-p | --pretty] [-s | --since] [-h | --help] [-V | --version]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.-p, --pretty:ehp2.
+:pd.temps &ea.coul&ea. en clair &colon. up 2 days, 3 hours, 17 minutes
+:pt.:hp2.-s, --since:ehp2.
+:pd.date et heure du d&ea.marrage (aaaa-mm-jj hh&colon.mm&colon.ss)
+:pt.:hp2.-h, --help, /?:ehp2.
+:pd.aide
+:pt.:hp2.-V, --version:ehp2.
+:pd.version
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Clone de la commande uptime d'Unix et de Linux &colon. sans option, une ligne avec l'heure, le temps &ea.coul&ea. depuis le d&ea.marrage et le nombre d'utilisateurs, sous la forme anglaise d'Unix (14&colon.32&colon.05 up 2 days,  3&colon.17,  1 user). Les options s'&ea.crivent aussi /P, /S, /V, /H.
+:p.Le temps vient du compteur de la minuterie du noyau (100 Hz, KrnTaskCtl 34), lu sans signe &colon. il ne reboucle qu'apr&eg.s 497 jours. Les utilisateurs sont la console plus une connexion par session SSH ouverte. La charge moyenne (load average) n'est pas affich&ea.e &colon. le noyau d'OS2-Zero ne la calcule pas (HTOP mesure une charge pendant qu'il tourne). Code de sortie 1 pour une option inconnue.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+UPTIME
+UPTIME -p
+UPTIME -s
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_TIME.TIME:elink., :link reftype=hd refid=C_HTOP.HTOP:elink..
 :h2 res=213 id=C_VIEW.VIEW
 :i1.VIEW
 :p.:hp2.VIEW:ehp2. (commande externe)
