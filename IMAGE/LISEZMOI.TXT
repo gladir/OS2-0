@@ -12521,8 +12521,8 @@ ou dos), BigInt, les tableaux types et Atomics donnent TS9100. Les
 exemples de C:\TS produisent les memes fichiers qu'avant ; TSC /TEST :
 32 essais, 0 echec.
 
-ADAC compile gwbasic.adb de corail-RoyalBlue (demande 386)
-----------------------------------------------------------
+ADAC compile gwbasic.adb de corail-RoyalBlue (Corriger ADAC)
+------------------------------------------------------------
 ADAC compile maintenant gwbasic.adb, le clone de GW-BASIC en Ada du
 depot corail-RoyalBlue (7 846 lignes, ecrit pour GNAT sous Unix), sans
 qu'on y change une ligne : F9 dans Ada Developer sur
@@ -12585,3 +12585,20 @@ l'aide et -V la version. Le temps vient du compteur de la minuterie du
 noyau (100 Hz), qui ne reboucle qu'apres 497 jours ; les utilisateurs
 sont la console et les sessions SSH. La charge moyenne n'est pas
 affichee : le noyau ne la calcule pas.
+
+JOVIALC (JOVIALC.EXE, compilateur Jovial 73, Developer Kit)
+-----------------------------------------------------------
+JOVIALC [options] programme.jov [autres sources .jov/.cpl] compile un
+programme Jovial 73 (MIL-STD-1589C, d'apres les compilateurs JOVIAL86
+et JOVCW32 du depot DEV-COOLS) et ecrit lui-meme l'executable :
+/T:OS2 (LX, par defaut), /T:WIN (PE Win32) ou /T:DOS (MZ 8086).
+START ... TERM, PROGRAM, PROC (entrees : sorties), ITEM (S, U, F, A, B,
+C, P, STATUS), TABLE jusqu'a 7 dimensions, TYPE, CONSTANT, DEFINE,
+BLOCK, IF, CASE, WHILE, FOR, GOTO, EXIT, STOP, ABORT, COMPOOL partages
+(!COMPOOL 'NOM' lit NOM.CPL), OUTPUT et INPUT avec les formats $D $F $E
+$S $B $H, fonctions BIT, BYTE, SHIFTL, SHIFTR, LOC, NEXT, LBOUND,
+UBOUND, NWSDEN et mathematiques, et le dialecte MODULE ... END MODULE
+de DEV-COOLS. Options /O:, /I:, /SYNTAX, /NOCHECKS, /M2... (et -o, -v,
+-asm, -nbc des compilateurs de DEV-COOLS) ; codes de sortie 0, 1
+(erreurs) et 2. Quatorze exemples et un COMPOOL dans C:\JOVIAL.
+JOVIALC /? donne l'aide, HELP JOVIALC aussi.
