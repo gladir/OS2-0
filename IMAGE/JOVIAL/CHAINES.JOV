@@ -1,0 +1,35 @@
+" CHAINES.JOV : items C n (completes par des blancs), BYTE et sa
+  pseudo-variable, comparaisons de chaines, conversions "
+START
+PROGRAM CHAINES;
+BEGIN
+  ITEM MOT C 10 = 'jovial';
+  ITEM AUTRE C 10;
+  ITEM NOMBRE C 6;
+  ITEM I S 15;
+  ITEM C1 C 1;
+
+  OUTPUT ('MOT = [', MOT, ']');
+  " mise en majuscules caractere par caractere "
+  AUTRE = MOT;
+  FOR I : 0 BY 1 WHILE I < 6;
+    BEGIN
+    C1 = BYTE(AUTRE, I, 1);
+    IF C1 >= 'a' AND C1 <= 'z';
+      BYTE(AUTRE, I, 1) = BYTE('ABCDEFGHIJKLMNOPQRSTUVWXYZ', (* S 15 *)(I) + 0, 0 + 1);
+    END
+  BYTE(AUTRE, 0, 6) = 'JOVIAL';
+  OUTPUT ('AUTRE = [', AUTRE, ']');
+  OUTPUT ('BYTE(MOT, 1, 3) = [', BYTE(MOT, 1, 3), ']');
+  IF MOT < AUTRE;
+    OUTPUT ('''', MOT, ''' < ''', AUTRE, '''');
+  ELSE
+    OUTPUT ('''', MOT, ''' >= ''', AUTRE, '''');
+  IF 'abc' = 'abc   ';
+    OUTPUT ('les blancs de fin ne comptent pas');
+  NOMBRE = (* C 6 *)(12345);
+  OUTPUT ('(* C 6 *)(12345) = [', NOMBRE, ']');
+  I = (* S 15 *)('  678');
+  OUTPUT ('(* S 15 *)(''  678'') + 1 = $D', I + 1);
+END
+TERM

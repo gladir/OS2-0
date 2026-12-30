@@ -2884,6 +2884,46 @@ JOIN unit&ea.&colon. /D
 :p.:hp7.Description:ehp7.
 :p.Joint une unit&ea. &ag. un r&ea.pertoire d'une autre unit&ea. &colon. le r&ea.pertoire donne acc&eg.s au contenu de l'unit&ea..
 :p.Voir aussi : :link reftype=hd refid=C_SUBST.SUBST:elink., :link reftype=hd refid=C_TRUENAME.TRUENAME:elink..
+:h2 res=3866 id=C_JOVIALC.JOVIALC
+:i1.JOVIALC
+:i1.Jovial 73
+:i1.compilateur Jovial
+:p.:hp2.JOVIALC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+JOVIALC [options] programme.jov [autres sources .jov/.j73/.cpl]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (d&ea.faut)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ 8086 pour MS-DOS
+:pt.:hp2./O&colon.fichier:ehp2.
+:pd.nom de l'ex&ea.cutable (aussi -o fichier)
+:pt.:hp2./I&colon.r&ea.p:ehp2.
+:pd.r&ea.pertoires des COMPOOL (!COMPOOL 'NOM')
+:pt.:hp2./SYNTAX:ehp2.
+:pd.analyse seulement, sans ex&ea.cutable
+:pt.:hp2./NOCHECKS:ehp2.
+:pd.sans contr&oc.le des indices (aussi -nbc)
+:pt.:hp2./M2:ehp2.
+:pd.garde le texte interm&ea.diaire programme.M2 (aussi -asm)
+:pt.:hp2./V, /TIME:ehp2.
+:pd.d&ea.tails des &ea.tapes, dur&ea.e de chaque &ea.tape
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur Jovial 73 (MIL-STD-1589C) pour OS/2, Windows et DOS, tir&ea. des compilateurs JOVIAL86 et JOVCW32 du d&ea.p&oc.t DEV-COOLS. Il accepte START ... TERM, PROGRAM, PROC (entr&ea.es &colon. sorties), ITEM (S, U, F, A, B, C, P, STATUS), TABLE (jusqu'&ag. 7 dimensions, entr&ea.es &ag. plusieurs items), TYPE, CONSTANT, DEFINE, BLOCK, IF, CASE, WHILE, FOR, GOTO, EXIT, STOP, ABORT, les COMPOOL, OUTPUT et INPUT, les fonctions BIT, BYTE, SHIFTL, SHIFTR, LOC, NEXT, LBOUND, UBOUND, NWSDEN et math&ea.matiques, et le dialecte MODULE ... END MODULE de DEV-COOLS. Exemples dans C&colon.\JOVIAL.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+CD C&colon.\JOVIAL
+JOVIALC PROCS.JOV
+JOVIALC /T&colon.DOS /O&colon.NAVIGD.EXE NAVIG.JOV
+:exmp.
+:p.Tapez :hp2.JOVIALC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_PL1C.PL1C:elink., :link reftype=hd refid=C_MODULA2C.MODULA2C:elink..
 :h2 res=176 id=C_KEYB.KEYB
 :i1.KEYB
 :p.:hp2.KEYB:ehp2. (commande externe)

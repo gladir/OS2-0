@@ -1,0 +1,39 @@
+" ETIQUET.JOV : GOTO et etiquettes, EXIT, WHILE, FOR ... THEN,
+  STOP avec un code de sortie "
+START
+PROGRAM ETIQUET;
+BEGIN
+  ITEM N S 31;
+  ITEM PAS S 15;
+  ITEM P S 31;
+
+  " suite de Syracuse de 27, par GOTO "
+  N = 27;
+  PAS = 0;
+BOUCLE:
+  IF N = 1;
+    GOTO FINI;
+  IF N MOD 2 = 0;
+    N = N / 2;
+  ELSE
+    N = 3 * N + 1;
+  PAS = PAS + 1;
+  GOTO BOUCLE;
+FINI:
+  OUTPUT ('Syracuse(27) atteint 1 en $D pas', PAS);
+  " puissances de 2 par FOR ... THEN, sortie par EXIT "
+  FOR P : 1 THEN P * 2 WHILE P < 100000;
+    BEGIN
+    IF P > 1000;
+      EXIT;
+    PRINT ('$D ', P);
+    END
+  OUTPUT (' ');
+  WHILE 1 = 1;
+    BEGIN
+    OUTPUT ('Boucle sans fin quittee par EXIT');
+    EXIT;
+    END
+  STOP 3;
+END
+TERM

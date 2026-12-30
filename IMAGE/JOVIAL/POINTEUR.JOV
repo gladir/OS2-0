@@ -1,0 +1,38 @@
+" POINTEUR.JOV : TYPE de table, items P (pointeurs), LOC, X @ P et une
+  liste chainee dans une table "
+START
+PROGRAM POINTEUR;
+BEGIN
+  TYPE NOEUD TABLE;
+    BEGIN
+    ITEM VALEUR S 31;
+    ITEM SUIVANT P NOEUD;
+    END
+  TABLE LISTE (1:5) NOEUD;
+  ITEM TETE P NOEUD;
+  ITEM COURANT P NOEUD;
+  ITEM I S 15;
+  ITEM TOTAL S 31 = 0;
+
+  " chainage a l'envers : 5 -> 4 -> 3 -> 2 -> 1 "
+  TETE = NULL;
+  FOR I : 1 BY 1 WHILE I <= 5;
+    BEGIN
+    VALEUR(I) = I * 100;
+    SUIVANT(I) = TETE;
+    TETE = LOC(LISTE(I));
+    END
+  PRINT ('Liste : ');
+  COURANT = TETE;
+  WHILE COURANT <> NULL;
+    BEGIN
+    PRINT ('$D ', VALEUR @ COURANT);
+    TOTAL = TOTAL + VALEUR @ COURANT;
+    COURANT = SUIVANT @ COURANT;
+    END
+  OUTPUT (' ');
+  OUTPUT ('Total : $D', TOTAL);
+  VALEUR @ TETE = 1;
+  OUTPUT ('Apres VALEUR @ TETE = 1 : VALEUR(5) = $D', VALEUR(5));
+END
+TERM
