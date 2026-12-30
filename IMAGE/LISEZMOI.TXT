@@ -12602,3 +12602,36 @@ de DEV-COOLS. Options /O:, /I:, /SYNTAX, /NOCHECKS, /M2... (et -o, -v,
 -asm, -nbc des compilateurs de DEV-COOLS) ; codes de sortie 0, 1
 (erreurs) et 2. Quatorze exemples et un COMPOOL dans C:\JOVIAL.
 JOVIALC /? donne l'aide, HELP JOVIALC aussi.
+
+RAR (archiveur RAR 5.0)
+-----------------------
+
+RAR.EXE est un clone de la commande RAR 6.02 en mode console, ecrit en
+un seul fichier Pascal (RAR.PAS). Syntaxe : RAR <commande> [-options]
+archive [@listes] [fichiers] [chemin\]. RAR seul ou RAR -? donne la
+liste des commandes et des options.
+
+Commandes : a (ajouter), u et f (mettre a jour, rafraichir), m et mf
+(deplacer), x et e (extraire avec ou sans les chemins), t (tester),
+l, lt, lb, v, vt, vb (lister), p (afficher), i=texte (chercher),
+d (supprimer), rn (renommer), c et cw (commentaire), k (verrouiller),
+ch (changer), s et s- (archive auto-extractible), r (reparer).
+
+Les archives sont au format RAR 5.0, lisibles par RAR, UnRAR et
+7-Zip : compression -m0 a -m5 (dictionnaire de 128 Ko a 4 Mo, -md),
+archives solides (-s), filtre E8E9 pour les programmes, chiffrement
+AES-256 des donnees (-p) ou des donnees et des en-tetes (-hp), somme
+BLAKE2sp (-htb). RAR decompresse aussi les archives RAR 5.0 du vrai
+RAR et lit les fichiers stockes des archives RAR 4.x ; -ma4 ecrit une
+archive RAR 4.x stockee. Options utiles : -r, -x, -n, -ep, -ap, -o+,
+-o-, -or, -y, -t, -df, -inul, -id, -ilog. Options par defaut : variable
+RAR et RAR.INI (switches=) a cote de RAR.EXE.
+
+Non pris en charge (message clair) : enregistrement de reparation
+(rr, -rr), volumes (-v, rv, rc), decompression des fichiers compresses
+des archives RAR 4.x.
+
+Exemples :
+  RAR a -r -s SAUVE.RAR C:\TRAVAIL\*.*
+  RAR t SAUVE.RAR
+  RAR x SAUVE.RAR D:\SORTIE\
