@@ -1250,6 +1250,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Bloc-notes (dossier Productivité du bureau) : le Bloc-notes de Pasdows 95 porté de l'API Win32 vers celle d'OS/2 (PMWIN, DOSCALLS).</td>
 		</tr>
 		<tr>
+			<td><b>RAR.PAS</b></td>
+			<td>Commande RAR (nouveau, demande 389) : clone de la commande RAR 6.02 en mode console, en un seul fichier Pascal (se compile aussi avec Free Pascal pour les essais sous Linux) : archives RAR 5.0 lisibles par RAR, UnRAR et 7-Zip (compression LZ et Huffman <code>-m0</code> à <code>-m5</code>, archives solides, filtre E8E9 des programmes, chiffrement AES-256 <code>-p</code>/<code>-hp</code>, BLAKE2sp <code>-htb</code>, commentaire, verrouillage, auto-extractible), décompression des archives RAR 5.0 du vrai RAR, lecture des fichiers stockés des archives RAR 4.x. Voir <a href="Commandes#commande-rar--clone-de-rar-602-pour-les-archives-rar-50-rarpas-nouveau-demande-389">RAR</a>.</td>
+		</tr>
+		<tr>
 			<td><b>RC.PAS</b></td>
 			<td>Commande RC (nouveau, demande 272) : compilateur de ressources d'OS/2 (.RES de Presentation Manager, liaison dans un .EXE d'OS2PC) et de Windows (.RES 16 et 32 bits), porté de RC.PAS du dépôt DEV-COOLS ; cible par /OS2, /WIN ou détectée ; <code>RC /DUMP</code> ; exemples IMAGE/RC dans C:\RC (RCDEMO.RC, RCDEMO.PAS, WINDEMO.RC). Voir <a href="Commandes#commandes-hc-et-rc--aide-winhelp-et-ressources-dos2-et-de-windows-hcpas-et-rcpas">Commandes</a>. Nouveau (demande 276) : ASSOCTABLE, macros <code>#define</code> à paramètres, conversion des BMP et des polices .FNT de Windows au format d'OS/2 (avec FONTDIR), liaison dans un exécutable LX ; exemple LXDEMO (<code>IMAGE/RC/LXDEMO.RC</code>, <code>LXDEMO.H</code>, <code>LXDEMO.PAS</code> compilé par <code>OS2PC -COS2LX</code>, <code>LXDEMO.BMP</code>, <code>LXDEMO.FNT</code>) ; voir <a href="Commandes#rc--assoctable-macros-bitmap-et-font-de-windows-liaison-lx-nouveau-demande-276">Commandes</a>.</td>
 		</tr>
