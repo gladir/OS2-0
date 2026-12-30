@@ -895,6 +895,13 @@ IF NOT EXIST ..\BUILD\CD\PL1DEV.EXE GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\PL1\NUL MD ..\BUILD\CD\PL1
 COPY ..\IMAGE\PL1\*.* ..\BUILD\CD\PL1 > NUL
 
+REM Commande JOVIALC (JOVIALC.PAS de la racine ; demande 386), compilateur
+REM Jovial 73 d'apres JOVIAL86.PAS et JOVCW32.PAS du depot DEV-COOLS (cibles
+REM OS/2, Windows et DOS) ; exemples IMAGE\JOVIAL (.JOV, NAVCONST.CPL) dans
+REM C:\JOVIAL
+IF NOT EXIST ..\BUILD\CD\JOVIAL\NUL MD ..\BUILD\CD\JOVIAL
+COPY ..\IMAGE\JOVIAL\*.* ..\BUILD\CD\JOVIAL > NUL
+
 REM Dossier Developer Kit (demandes 266 et 267) : RUBYC (RUBYC.PAS de la
 REM racine), compilateur Ruby en code natif (cibles OS/2, Windows et DOS) ;
 REM Ruby Developer (APPS\RUBYDEV.PAS) est son EDI MDI ; exemples IMAGE\RUBY

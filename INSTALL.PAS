@@ -9316,6 +9316,10 @@ Begin
             son EDI PL/1 Developer (PL1DEV, demande 271) ; exemples .PLI
             dans C:\PL1 }
           (U = 'PL1C.EXE') Or (U = 'PL1DEV.EXE') Or
+          { dossier Developer Kit : compilateur Jovial 73 (JOVIALC, demande
+            386, d'apres JOVIAL86 et JOVCW32 de DEV-COOLS) ; exemples .JOV
+            dans C:\JOVIAL }
+          (U = 'JOVIALC.EXE') Or
           { dossier Developer Kit : compilateur Ruby (RUBYC) et son EDI
             Ruby Developer (RUBYDEV) ; exemples .RB dans C:\RUBY }
           (U = 'RUBYC.EXE') Or (U = 'RUBYDEV.EXE') Or

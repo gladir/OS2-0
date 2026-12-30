@@ -1,0 +1,27 @@
+" NAVIG.JOV : !COMPOOL (declarations partagees lues dans NAVCONST.CPL),
+  DEFINE, REF et DEF PROC (distance orthodromique entre deux villes) "
+START
+!COMPOOL 'NAVCONST';
+DEFINE RADIANS(X) "((X) * 3.14159265358979 / 180.0)";
+DEFINE TITRE "'Distances entre les points du COMPOOL NAVCONST'";
+PROGRAM NAVIG;
+BEGIN
+  ITEM I S 15;
+  ITEM J S 15;
+  OUTPUT (TITRE);
+  FOR I : 1 BY 1 WHILE I < NBPOINTS;
+    FOR J : I + 1 BY 1 WHILE J <= NBPOINTS;
+      OUTPUT (NOMPT(I), ' - ', NOMPT(J), ' : $D km',
+              ROUND(DISTANCE(LAT(I), LON(I), LAT(J), LON(J))));
+END
+DEF PROC DISTANCE(LA1, LO1, LA2, LO2) F;
+BEGIN
+  ITEM LA1 F; ITEM LO1 F; ITEM LA2 F; ITEM LO2 F;
+  ITEM C F;
+  C = SIN(RADIANS(LA1)) * SIN(RADIANS(LA2)) +
+      COS(RADIANS(LA1)) * COS(RADIANS(LA2)) * COS(RADIANS(LO2 - LO1));
+  IF C > 1.0;
+    C = 1.0;
+  DISTANCE = RAYONT * ACOS(C);
+END
+TERM

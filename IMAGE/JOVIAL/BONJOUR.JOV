@@ -1,0 +1,17 @@
+" BONJOUR.JOV : premier programme Jovial 73 pour OS2-Zero
+  Compiler : JOVIALC BONJOUR.JOV            (OS/2, executable LX)
+             JOVIALC /T:WIN BONJOUR.JOV     (Windows, executable PE)
+             JOVIALC /T:DOS BONJOUR.JOV     (MS-DOS, executable MZ) "
+START
+PROGRAM BONJOUR;
+BEGIN
+  ITEM COMPTEUR S 15 = 0;
+  ITEM NOM C 8 = 'OS2-Zero';
+  ITEM I S 15;
+  FOR I : 1 BY 1 WHILE I <= 3;
+    COMPTEUR = COMPTEUR + I;
+  OUTPUT ('Bonjour, ', NOM, ' !');
+  OUTPUT ('Total : $D', COMPTEUR);
+  OUTPUT ('Jovial 73 (MIL-STD-1589C) compile par JOVIALC');
+END
+TERM

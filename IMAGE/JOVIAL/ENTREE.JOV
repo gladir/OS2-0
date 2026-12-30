@@ -1,0 +1,31 @@
+" ENTREE.JOV : INPUT (lecture au clavier) : un nom, des nombres, une
+  moyenne ; une ligne vide ou 0 termine "
+START
+PROGRAM ENTREE;
+BEGIN
+  ITEM NOM C 20;
+  ITEM X F;
+  ITEM SOMME F = 0.0;
+  ITEM N S 15 = 0;
+
+  PRINT ('Votre nom : ');
+  INPUT NOM;
+  OUTPUT ('Bonjour, ', NOM);
+  OUTPUT ('Entrez des nombres (0 pour finir) :');
+  WHILE 1 = 1;
+    BEGIN
+    PRINT ('> ');
+    IF INEOF;
+      EXIT;
+    INPUT X;
+    IF X = 0.0;
+      EXIT;
+    SOMME = SOMME + X;
+    N = N + 1;
+    END
+  IF N > 0;
+    OUTPUT ('$D nombre(s), somme $F2, moyenne $F3', N, SOMME, SOMME / N);
+  ELSE
+    OUTPUT ('Aucun nombre.');
+END
+TERM

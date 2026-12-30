@@ -1,0 +1,14 @@
+" NAVCONST.CPL : COMPOOL partage par NAVIG.JOV (constantes, type et
+  table de points de passage) "
+START COMPOOL NAVCONST;
+  CONSTANT ITEM NBPOINTS S 15 = 4;
+  CONSTANT ITEM RAYONT F = 6371.0;
+  TYPE ANGLE F;
+  TABLE POINTS (1:NBPOINTS);
+    BEGIN
+    ITEM NOMPT C 8 = 'Montreal', 'Paris', 'Dakar', 'Tokyo';
+    ITEM LAT ANGLE = 45.50, 48.86, 14.69, 35.68;
+    ITEM LON ANGLE = -73.57, 2.35, -17.44, 139.69;
+    END
+  REF PROC DISTANCE(LA1, LO1, LA2, LO2) F;
+TERM

@@ -1,0 +1,28 @@
+" CRIBLE.JOV : crible d'Eratosthene, nombres premiers jusqu'a 500 "
+START
+PROGRAM CRIBLE;
+BEGIN
+  CONSTANT ITEM LIMITE S 15 = 500;
+  TABLE PREMIER (2:LIMITE) B 1;
+  ITEM I S 15;
+  ITEM J S 15;
+  ITEM NB S 15 = 0;
+
+  FOR I : 2 BY 1 WHILE I <= LIMITE;
+    PREMIER(I) = TRUE;
+  FOR I : 2 BY 1 WHILE I * I <= LIMITE;
+    IF PREMIER(I);
+      FOR J : I * I BY I WHILE J <= LIMITE;
+        PREMIER(J) = FALSE;
+  FOR I : 2 BY 1 WHILE I <= LIMITE;
+    IF PREMIER(I);
+      BEGIN
+      PRINT ('$D4', I);
+      NB = NB + 1;
+      IF NB MOD 15 = 0;
+        OUTPUT (' ');
+      END
+  OUTPUT (' ');
+  OUTPUT ('$D nombres premiers jusqu''a $D', NB, LIMITE);
+END
+TERM

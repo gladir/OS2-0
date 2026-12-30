@@ -775,6 +775,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Exemples PL/I de PL1C et de PL/1 Developer (13 sources .PLI et CONST.INC), copiés dans C:\PL1.</td>
 		</tr>
 		<tr>
+			<td><b>JOVIALC.PAS</b></td>
+			<td>JOVIALC (commande JOVIALC, dossier Developer Kit ; demande 386) : compilateur Jovial 73 (MIL-STD-1589C) écrit en un seul fichier Pascal, compilé par OS2PC, d'après les compilateurs Jovial du dépôt DEV-COOLS (JOVIAL86.PAS, JOVCW32.PAS) : ITEM (S, U, F, A, B, C, P, STATUS), TABLE, TYPE, CONSTANT, DEFINE, BLOCK, PROC, IF, CASE, WHILE, FOR, GOTO, COMPOOL, OUTPUT et INPUT, dialecte MODULE de DEV-COOLS, bibliothèque JOVLIB intégrée ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/JOVIAL (C:\JOVIAL).</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/JOVIAL/</b></td>
+			<td>Exemples Jovial 73 de JOVIALC (14 sources .JOV et le COMPOOL NAVCONST.CPL), copiés dans C:\JOVIAL.</td>
+		</tr>
+		<tr>
 			<td><b>RUBYC.PAS</b></td>
 			<td>RUBYC (commande RUBYC, dossier Developer Kit, demandes 266 et 266B) : compilateur Ruby en code natif écrit en un seul fichier Pascal, compilé par OS2PC : classes, modules, blocs et fermetures, exceptions, entiers illimités, String, Array, Hash, Regexp, Struct, Set, avec sa bibliothèque intégrée ; exécutables LX (OS/2), PE (Windows) et MZ (DOS). Exemples IMAGE/RUBY (C:\RUBY).</td>
 		</tr>

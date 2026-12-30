@@ -1,0 +1,39 @@
+" ITEMS.JOV : les items de Jovial 73 (S, U, F, A, B, C, P, STATUS),
+  valeurs initiales, constantes et conversions "
+START
+PROGRAM ITEMS;
+BEGIN
+  CONSTANT ITEM MAXI S 15 = 1000;
+  CONSTANT ITEM PI F = 3.14159265;
+  ITEM ENTIER S 15 = -42;
+  ITEM POSITIF U 16 = 65535;
+  ITEM REEL F = 2.5;
+  ITEM FIXE A 15,4 = 1.75;
+  ITEM MOT B 8 = 4B'A5';
+  ITEM TEXTE C 12 = 'Jovial';
+  ITEM ADRESSE P;
+  ITEM ARRONDI S,R 15;
+  ITEM TRONQUE S 15;
+
+  OUTPUT ('S 15 : $D', ENTIER);
+  OUTPUT ('U 16 : $D', POSITIF);
+  OUTPUT ('F    : $F4', REEL);
+  OUTPUT ('A 15,4 : $F2', FIXE);
+  OUTPUT ('B 8  : ', MOT, ' (hexadecimal $H)', MOT);
+  OUTPUT ('C 12 : [', TEXTE, ']');
+  OUTPUT ('CONSTANT MAXI = $D, PI = $F6', MAXI, PI);
+  " conversions "
+  ARRONDI = 7.6;
+  TRONQUE = (* S 15 *)(7.6);
+  OUTPUT ('7.6 -> S,R : $D  -> S : $D', ARRONDI, TRONQUE);
+  REEL = ENTIER / 8;
+  OUTPUT ('-42 / 8 (division entiere) = $F1', REEL);
+  REEL = (* F *)(ENTIER) / 8.0;
+  OUTPUT ('-42 / 8.0 = $F3', REEL);
+  OUTPUT ('-42 MOD 8 = $D', ENTIER MOD 8);
+  OUTPUT ('2 ** 10 = $D', 2 ** 10);
+  ADRESSE = LOC(ENTIER);
+  OUTPUT ('LOC(ENTIER) <> NULL : $S', ADRESSE <> NULL);
+  OUTPUT ('BITSIZE(ENTIER) = $D, BYTESIZE(TEXTE) = $D', BITSIZE(ENTIER), BYTESIZE(TEXTE));
+END
+TERM

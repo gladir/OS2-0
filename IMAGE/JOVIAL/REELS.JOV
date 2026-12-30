@@ -1,0 +1,30 @@
+" REELS.JOV : flottants (F), fonctions mathematiques, formats $F et $E,
+  methode de Newton pour la racine carree "
+START
+PROGRAM REELS;
+BEGIN
+  CONSTANT ITEM PI F = 3.14159265358979;
+  ITEM X F;
+  ITEM R F;
+  ITEM K S 15;
+
+  OUTPUT ('SQRT(2)      = $F10', SQRT(2.0));
+  OUTPUT ('SIN(PI / 6)  = $F6', SIN(PI / 6.0));
+  OUTPUT ('COS(PI / 3)  = $F6', COS(PI / 3.0));
+  OUTPUT ('EXP(1)       = $F8', EXP(1.0));
+  OUTPUT ('LN(10)       = $F8', LN(10.0));
+  OUTPUT ('ATAN(1) * 4  = $F8', ATAN(1.0) * 4.0);
+  OUTPUT ('2.0 ** 0.5   = $F8', 2.0 ** 0.5);
+  OUTPUT ('1.0E10 / 3   = $E', 1.0E10 / 3.0);
+  OUTPUT ('valeur libre : ', 1.0 / 8.0);
+  " racine carree de 10 par la methode de Newton "
+  X = 10.0;
+  R = X;
+  FOR K : 1 BY 1 WHILE K <= 6;
+    BEGIN
+    R = (R + X / R) / 2.0;
+    OUTPUT ('  iteration $D : $F12', K, R);
+    END
+  OUTPUT ('ROUND(2.5) = $D, TRUNC(-2.7) = $D, ABS(-1.5) = $F1', ROUND(2.5), TRUNC(-2.7), ABS(-1.5));
+END
+TERM
