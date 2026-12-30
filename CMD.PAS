@@ -36,7 +36,11 @@ Uses Crt,DOS;
    LH          abreviation de LOADHIGH
    ALIAS       alias de commande, comme 4DOS (demande 233 ; EXCEL=EXCELSIO
                predefini ; demande 354 : PHP=WEBSRV /PSP ; demande 364 :
-               PYTHON=PYTHON3) ; voir
+               PYTHON=PYTHON3 ; demande 387 : TPC=OS2PC -tp7 -CD, le
+               compilateur Turbo Pascal 7 en ligne de commande, programme
+               MS-DOS ; TPC /? et HELP TPC : aide courte ; un vrai
+               TPC.EXE/.COM/.CMD/.BAT du repertoire courant ou du PATH
+               passe avant l'alias, voir TpcExternal) ; voir
                AliasExpand et RunSeg
    UNALIAS     supprimer des alias
    HISTORY     historique des commandes (fleches haut et bas), comme 4DOS
@@ -3513,6 +3517,10 @@ End;
 Const
  MaxAlias=128;
  MaxAliasDepth=8;
+ { demande 387 : alias predefini TPC (le compilateur Turbo Pascal 7 en
+   ligne de commande) = OS2PC -tp7 -CD (OS2PC en mode Turbo Pascal 7,
+   executable MS-DOS 16 bits) }
+ TpcAliasVal='OS2PC -tp7 -CD';
 
 Var
  AliasN:Integer;
@@ -3741,6 +3749,65 @@ Begin
  End;
 End;
 
+{ demande 387 : un programme TPC (TPC.EXE, TPC.COM, TPC.CMD ou TPC.BAT)
+  existe-t-il dans le repertoire courant ou dans un repertoire du PATH ?
+  Si oui, l'alias predefini TPC s'efface devant lui : un Turbo Pascal 7
+  installe (C:\TP\BIN dans le PATH) ou un TPC.CMD de l'utilisateur
+  marche comme avant (*TPC le lance aussi). Un alias TPC redefini par
+  l'utilisateur (autre valeur) n'est pas concerne. }
+Function TpcExternal:Boolean;
+Var
+ P,D:String;
+ K:Integer;
+Function InDir(D:String):Boolean;Begin
+ If(D<>'')and Not(D[Length(D)]in['\',':'])Then D:=D+'\';
+ InDir:=FileExist(D+'TPC.EXE')or FileExist(D+'TPC.COM')or
+        FileExist(D+'TPC.CMD')or FileExist(D+'TPC.BAT');
+End;
+Begin
+ TpcExternal:=True;
+ If InDir('')Then Exit;
+ P:=GetEnv('PATH');
+ While P<>''do Begin
+  K:=Pos(';',P);
+  If K=0Then K:=Length(P)+1;
+  D:=TrimR(TrimL(Copy(P,1,K-1)));
+  Delete(P,1,K);
+  If(D<>'')and InDir(D)Then Exit;
+ End;
+ TpcExternal:=False;
+End;
+
+{ l'alias TPC a-t-il sa valeur predefinie (OS2PC -tp7 -CD) ? }
+Function TpcIsAlias(N:String):Boolean;
+Var
+ I:Integer;
+Begin
+ TpcIsAlias:=False;
+ If StrToUpper(N)<>'TPC'Then Exit;
+ I:=AliasFind('TPC');
+ If I=0Then Exit;
+ TpcIsAlias:=StrToUpper(AliasVal[I])=StrToUpper(TpcAliasVal);
+End;
+
+{ TPC /? et HELP TPC : aide courte de l'alias (OS2PC /? : toutes les
+  options du compilateur) }
+Procedure TpcHelp;Begin
+ WriteLn('TPC   Alias pr'#130'd'#130'fini de CMD.EXE : le compilateur Turbo Pascal 7 en ligne de');
+ WriteLn('      commande, assur'#130' par le compilateur d''OS2-Zero (OS2PC).');
+ WriteLn;
+ WriteLn('Syntaxe : TPC [options] fichier.PAS [sortie.EXE]');
+ WriteLn;
+ WriteLn('TPC ex'#130'cute OS2PC -tp7 -CD suivi des param'#138'tres : OS2PC compile le source');
+ WriteLn('en mode Turbo Pascal 7 (-tp7) et produit un ex'#130'cutable MS-DOS 16 bits (-CD),');
+ WriteLn('qui tourne dans une session DOS ou dans la Fen'#136'tre OS/2 (machine DOS).');
+ WriteLn('Le code de retour d''OS2PC (0, ou 1 en cas d''erreur) va dans ERRORLEVEL.');
+ WriteLn;
+ WriteLn('OS2PC /? donne toutes les options du compilateur. Un TPC.EXE, TPC.COM, TPC.CMD');
+ WriteLn('ou TPC.BAT du r'#130'pertoire courant ou du PATH passe avant l''alias ; *TPC lance');
+ WriteLn('toujours le programme TPC ; UNALIAS TPC supprime l''alias.');
+End;
+
 { alias predefinis (chaque cible est un programme du CD ; aucun ne masque
   une commande) puis fichier d'alias de l'utilisateur }
 Procedure AliasInit;
@@ -3757,6 +3824,11 @@ Begin
    s'appelle PYTHON3.EXE ; il n'y a pas de PYTHON.EXE, seulement le
    repertoire d'exemples C:\PYTHON, que CD PYTHON atteint toujours) }
  AliasSet('PYTHON','PYTHON3');
+ { demande 387 : TPC fichier.PAS = OS2PC -tp7 -CD fichier.PAS (comme si
+   l'on lancait TPC.EXE de Turbo Pascal 7 : programme MS-DOS) ; un vrai
+   TPC.EXE, TPC.COM, TPC.CMD ou TPC.BAT (repertoire courant ou PATH)
+   passe avant l'alias, voir TpcExternal }
+ AliasSet('TPC',TpcAliasVal);
  AliasSet('..','CD ..');
  AliasSet('...','CD ..\..');
  F:=GetEnv('ALIASFILE');
@@ -3785,6 +3857,8 @@ Begin
  If I=0Then Exit;
   { pas de remplacement d'un alias dans sa propre valeur }
  For D:=1 to AliasDepth do If StrToUpper(AliasStk[D])=StrToUpper(N)Then Exit;
+  { demande 387 : un vrai programme TPC passe avant l'alias predefini }
+ If TpcIsAlias(N)and TpcExternal Then Exit;
  V:=AliasVal[I];
  Rest:=Copy(T,K,255);
   { redirections et tube : gardes a la fin }
@@ -3883,6 +3957,13 @@ Begin
  S:=TrimL(S);
  If(S<>'')and(S[1]='*')Then Delete(S,1,1) Else
  If(AliasDepth<MaxAliasDepth)and AliasExpand(S,E,N)Then Begin
+   { demande 387 : TPC /? (alias predefini) : aide courte de l'alias }
+  If TpcIsAlias(N)and(TrimR(TrimL(Copy(TrimR(S),Length(N)+1,255)))='/?')Then Begin
+   TpcHelp;
+   ErrorLevel:=0;Inc(LevelSet);
+   If((InCmd=0)or(Echo))and(Nested=0)Then WriteLn;
+   Exit;
+  End;
   Inc(AliasDepth);
   AliasStk[AliasDepth]:=N;
   RunLine(E,True);
@@ -3914,7 +3995,8 @@ Begin
   WriteLn;
   WriteLn('ALIAS nom affiche la valeur ; ALIAS nom= ou UNALIAS nom supprime l''alias ;');
   WriteLn('*nom ex'#130'cute la commande nom sans alias. Alias pr'#130'd'#130'finis : EXCEL=EXCELSIO,');
-  WriteLn('WORD=WORDIUM, PHP=WEBSRV /PSP, PYTHON=PYTHON3, ..=CD .., ...=CD ..\.. ;');
+  WriteLn('WORD=WORDIUM, PHP=WEBSRV /PSP, PYTHON=PYTHON3, TPC=OS2PC -tp7 -CD,');
+  WriteLn('..=CD .., ...=CD ..\.. ;');
   WriteLn('fichier lu au d'#130'marrage : %ALIASFILE%,');
   WriteLn('sinon C:\ALIAS.LST (ALIAS > C:\ALIAS.LST garde les alias de la session).');
   WriteLn('Alias de touches : ALIAS @F5=texte ins'#138're le texte '#133' l''invite, ALIAS @@F5=commande');
@@ -5591,9 +5673,9 @@ End;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=138;
+ NExtCmd=139;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
-'123','ACALC','ADAC','APPEND','ARC','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','CVS','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','ELFRUN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HC','HG','HOST','HTOP','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LAZYGIT','LHICE','LINK','MACHORUN','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PIP','PL1C','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','RC','REPLACE','RESTORE','RUBYC','RUSTC','SASS','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TSC','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WEBSRV','WGET','XCOPY','XDFCOPY');
+'123','ACALC','ADAC','APPEND','ARC','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','CVS','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','ELFRUN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HC','HG','HOST','HTOP','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LAZYGIT','LHICE','LINK','MACHORUN','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PIP','PL1C','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','RC','REPLACE','RESTORE','RUBYC','RUSTC','SASS','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TSC','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','UPTIME','VMDISK','WC','WEBSRV','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
   'Zero 1-2-3 : tableur fa'#135'on Lotus 1-2-3 (fichiers .WK1, .WKS, .WK3, .WK4)',
   'Calculatrice arithm'#130'tique : entiers et r'#130'els, bases 2, 8, 16',
@@ -5729,6 +5811,7 @@ Const
   'Extraire les fichiers d''une image de disque FAT',
   'Extraire les fichiers d''une archive PAK',
   'Lister, tester et extraire des archives ZIP',
+  'Temps '#130'coul'#130' depuis le d'#130'marrage du syst'#138'me (clone de uptime)',
   'Copier une disquette dans un fichier image',
   'Compter les lignes, les mots et les octets',
   'Serveur Web (HTTP, HTTPS, PSP, ASP, PHP) : /START, /STOP, /STATUS...',
@@ -5794,6 +5877,11 @@ Begin
 End;
 
 Procedure HelpCommand;Begin
+ { demande 387 : HELP TPC (alias predefini) }
+ If TpcIsAlias(TrimR(TrimL(ParamList)))and Not TpcExternal Then Begin
+  TpcHelp;
+  Exit;
+ End;
  If ParamList<>''Then Begin
   For J:=Low(CommandList) to High(CommandList) do Begin
    If StrToUpper(ParamList)=CommandList[J]Then Begin
@@ -5948,6 +6036,8 @@ Procedure HelpCommand;Begin
   'de fichier de traitement par lots (Batch).');
  HelpLn('TIME      Cette commande permet de fixer ou l''heure du systeme '+
   'd''exploitation');
+ HelpLn('TPC       Alias pr'#130'd'#130'fini : compilateur Turbo Pascal 7 (OS2PC -tp7 -CD, '+
+  'programme MS-DOS ; HELP TPC).');
  HelpLn('TRACE     Cette commande permet d''activer ou d''arr'#136'ter le tra'#135'age du syst'#138'me (TRACEFMT).');
  HelpLn('TRUENAME  Cette commande permet d''afficher le nom complet d''un unite, repertoire ou d''un nom de fichier');
  HelpLn('TYPE      Cette commande permet d''afficher le contenu d''un fichier');

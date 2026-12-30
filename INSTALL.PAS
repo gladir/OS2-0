@@ -9352,6 +9352,9 @@ Begin
             .ARC de SEA, demande 377) }
           (U = 'ARJ.EXE') Or (U = 'ACALC.EXE') Or (U = 'ARC.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or
           (U = 'UNDISKPC.EXE') Or (U = 'WC.EXE') Or
+          { commande UPTIME (demande 388 : temps ecoule depuis le demarrage,
+            clone de uptime d'Unix), une commande du systeme comme MEM }
+          (U = 'UPTIME.EXE') Or
           { commande GREP (portee de LINUX-0 : motifs dans les fichiers ou
             l'entree standard, a droite d'un tube) }
           (U = 'GREP.EXE') Or

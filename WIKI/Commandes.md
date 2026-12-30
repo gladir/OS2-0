@@ -139,6 +139,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>TC</b></td><td>Zero Turbo C++ (nouveau, demande 228) : environnement de développement intégré C/C++ en mode texte dans l'esprit de l'EDI de Turbo C++ 3.0, qui compile avec <code>CPPC --turbocpp</code> pour les cibles DOS, Windows et OS/2 (pseudo-registres et assembleur en ligne pour DOS) : <code>TC [fichier...|projet.PRJ] [/TEST] [/?]</code> (plein écran ou fenêtre OS/2 ; <code>TC /?</code> et <code>HELP TC</code> : aide en texte ; exemples dans <code>C:\TCPP</code>) ; voir <a href="Programmes-Developer-Kit#zero-turbo-c-tcpas">Zero Turbo C++</a>. <b>Nouveau (demande 229)</b> : cible DLL Windows (NOM.DLL), exemples MADLL.CPP et UTILDLL.CPP.</td></tr>
 	<tr><td><b>TD</b></td><td>Zero Turbo Debugger : débogueur en mode texte des programmes 32 bits d'OS2-Zero, dans l'esprit de Turbo Debugger (fenêtre CPU, Module, Espions, points d'arrêt, pas à pas, Ctrl+Break) : <code>TD [options] [programme [arguments]]</code>, <code>TD /TEST</code> (plein écran ou fenêtre OS/2) ; voir <a href="Programmes-Developer-Kit#zero-turbo-debugger-tdpas">Zero Turbo Debugger</a>.</td></tr>
 	<tr><td><b>TM</b></td><td>Zero TeleMate (nouveau, demande 214) : communication par modem et par Telnet en mode texte, dans l'esprit de TeleMate 4.21 (répertoire de numérotation, terminal ANSI, VT102, VT52, AVATAR, ZMODEM, YMODEM, XMODEM, Kermit, scripts .SCR) ; plein écran ou fenêtre OS/2 : <code>TM [/T] [/O] [/N] [/D] [/F] [/=NOM] [/COMn] [/LOG] [/ASCII128] [/E] [script]</code>, <code>TM /?</code>, <code>TM /TEST</code> ; COM2 par défaut (COM1 est la console du noyau). La fenêtre de commandes (Alt+R) exécute DIR et les commandes de CMD.EXE pendant un transfert. Voir <a href="Programmes-Outils-réseau#outils-réseau--zero-telemate-tmpas-nouveau">Zero TeleMate</a>.</td></tr>
+	<tr><td><b>TPC</b></td><td>Alias prédéfini de CMD.EXE (demande 387) : <code>TPC fichier.PAS</code> exécute <code>OS2PC -tp7 -CD fichier.PAS</code>, comme le compilateur Turbo Pascal 7 en ligne de commande (programme MS-DOS) ; <code>TPC /?</code> ou <code>HELP TPC</code> : aide courte. Voir <a href="#nouveau-demande-387--alias-tpc">alias TPC</a>.</td></tr>
 	<tr><td><b>TREE</b></td><td>Cette commande permet d'afficher un arbre de répertoire.</td></tr>
 	<tr><td><b>TSC</b></td><td>Compilateur TypeScript « Zero TypeScript » (commande TSC, dossier Developer Kit), écrit en un seul fichier Pascal (TSC.PAS, compilé par OS2PC) et compatible avec la commande <code>tsc</code> 5.9 : <code>tsc programme.ts</code>, <code>--target ES2020</code>, <code>--outDir dist</code>, <code>--noEmit</code>, <code>--noCheck</code>, <code>--watch</code>, <code>--init</code>, <code>--declaration</code>, <code>--sourceMap</code>, <code>--version</code>, <code>-p</code>, <code>tsconfig.json</code> ; messages <code>fichier.ts(ligne,col): error TS2322: ...</code>, codes de sortie 0, 1 et 2. Il produit le JavaScript et, avec <code>--platform os2|win|dos</code> (ou <code>/T:OS2</code>, <code>/T:WIN</code>, <code>/T:DOS</code>), un exécutable natif LX, PE ou MZ ; exemples dans <code>C:\TS</code>. Voir <a href="Programmes-Developer-Kit#tsc-compilateur-typescript-tscpas">TSC</a>. <b>Nouveau (demande 359)</b> : <code>TSC /BENCH[:dossier]</code>, banc d'essai (temps et empreintes des fichiers produits pour les exemples de <code>C:\TS</code> : JavaScript, <code>.d.ts</code>, cartes, messages, exécutables LX, PE et MZ ; console et COM1) ; TSC est compilé avec les registres d'OS2PC : banc 16,2 → 9,3 s dans QEMU, fichiers produits identiques octet pour octet.</td></tr>
 	<tr><td><b>TURBO</b></td><td>Zero Turbo Pascal : environnement de développement intégré en mode texte, dans l'esprit de l'EDI de Turbo Pascal 7, qui compile avec OS2PC : <code>TURBO [fichier...] [/TEST] [/?]</code> (<code>TURBO /?</code> : aide en texte, nouveau, demande 211) (plein écran ou fenêtre OS/2) ; voir <a href="Programmes-Developer-Kit#zero-turbo-pascal-turbo">Zero Turbo Pascal</a>.</td></tr>
@@ -146,6 +147,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>UNDISKPC</b></td><td>Cette commande (portée du dépôt corail) extrait tous les fichiers et les répertoires d'une image de disquette ou de disque FAT12/FAT16 : <code>UNDISKPC image.img [destination] [/V]</code> (/V affiche chaque fichier).</td></tr>
 	<tr><td><b>UNPACK</b></td><td>Cette commande permet d'extraire les fichiers d'une archive PAK d'OS2-Zero (comme UNIPASCL.PAK) : <code>UNPACK [unité:[chemin]]nomfich [unité:[chemin]] [/V] [/F] [/N:nomfich]</code> ou <code>UNPACK nomfich /SHOW</code> pour lister le contenu. Nouveau : lit aussi les archives compressées de <code>MKPAK /Z</code> (CARTOGRA.PAK).</td></tr>
 	<tr><td><b>UNZIP</b></td><td>Cette commande (portée du dépôt corail) liste, teste et extrait les archives ZIP : <code>UNZIP [-l|-v|-t] [-d rép] [-o|-n] [-j] [-x motif] [-P mot] archive.ZIP</code> (<code>UNZIP -?</code> : toutes les options) ; méthodes store, shrink, reduce, implode, deflate, Deflate64, DCL Implode, BZIP2, LZMA, IBM TERSE et Zstandard, chiffrement ZipCrypto.</td></tr>
+	<tr><td><b>UPTIME</b></td><td>Cette commande (demande 388) affiche le temps écoulé depuis le dernier démarrage du système, comme <code>uptime</code> d'Unix : <code>UPTIME [-p|--pretty] [-s|--since] [-h|--help] [-V|--version]</code> (aussi <code>/?</code>). Voir <a href="#commande-uptime--temps-écoulé-depuis-le-démarrage-demande-388">Commande UPTIME</a>.</td></tr>
 	<tr><td><b>VMDISK</b></td><td>Cette commande permet de copier une disquette dans un fichier image brut : <code>VMDISK A: C:\VMB\DOS.IMG</code> ou <code>VMDISK A: C: \VMB DOS.IMG</code> (360 Ko à 2,88 Mo, format reconnu tout seul).</td></tr>
 	<tr><td><b>WC</b></td><td>Cette commande (portée du dépôt corail) compte les lignes, les mots et les octets de fichiers, comme <code>wc</code> d'Unix : <code>WC [-l] [-w] [-c] [-m] [-L] [fichiers...]</code> (jokers, total pour plusieurs fichiers, entrée standard sans fichier).</td></tr>
 	<tr><td><b>WGET</b></td><td>Télécharger une page ou un fichier par HTTP ou HTTPS (TCPIP32.DLL, TLS32.DLL).</td></tr>
@@ -169,6 +171,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 - [Commandes du dépôt corail : ARJ, LHICE, UNZIP, DISKPC, UNDISKPC et WC](#commandes-du-dépôt-corail--arj-lhice-unzip-diskpc-undiskpc-et-wc)
 - [Commande ACALC : calculatrice arithmétique (demande 365)](#commande-acalc--calculatrice-arithmétique-demande-365)
 - [Commande ARC : archives .ARC de SEA (demande 377)](#commande-arc--archives-arc-de-sea-demande-377)
+- [Commande UPTIME : temps écoulé depuis le démarrage (demande 388)](#commande-uptime--temps-écoulé-depuis-le-démarrage-demande-388)
 - [Tubes de CMD.EXE (A | B | C)](#tubes-de-cmdexe-a--b--c)
 - [Redirection d'entrée de CMD.EXE (&lt; fichier)](#redirection-dentrée-de-cmdexe--fichier)
 - [Bash (BASH.PAS)](#bash-bashpas)
@@ -189,6 +192,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 - [Masques sans extension : DIR A*. et DIR *. (corrigé)](#masques-sans-extension--dir-a-et-dir--corrigé)
 - [Complétion des noms par Tab dans CMD.EXE (nouveau)](#complétion-des-noms-par-tab-dans-cmdexe-nouveau)
 - [Commandes ALIAS, UNALIAS et HISTORY de CMD.EXE (nouveau, demandes 233 et 234)](#commandes-alias-unalias-et-history-de-cmdexe-nouveau-demandes-233-et-234)
+  - [Nouveau (demande 387) : alias TPC](#nouveau-demande-387--alias-tpc)
 - [DIR /W, /B, /S, /L, alias de touches et vitesse de CMD.EXE (demande 236)](#dir-w-b-s-l-alias-de-touches-et-vitesse-de-cmdexe-demande-236)
 - [Commande EDIT : éditeur de texte plein écran (EDIT.PAS)](#commande-edit--éditeur-de-texte-plein-écran-editpas)
   - [Nouveau (demande 280) : sélection en bloc (Alt+Maj+flèches)](#nouveau-demande-280--sélection-en-bloc-altmajflèches)
@@ -920,6 +924,42 @@ Les archives des méthodes 2, 3, 8, 9 et au choix d'ARC et les 51 fichiers extra
 
 Limites : Squeezed (méthode 4) se lit mais ne s'écrit pas (ARC 5.21 l'écrit quand elle est la plus courte ; le portage prend alors Packed ou Crunched) ; la commande <code>r</code> (exécuter) n'existe pas ; l'extraction remplace toujours un fichier existant (<code>o</code> est accepté) ; les octets de remplissage après un CLEAR diffèrent de ceux d'ARC 5.21, qui y laisse des octets de son tampon (sans effet sur la lecture) ; ARC 5.21 lui-même échoue sur une entrée vide de méthode 5.
 
+## Commande UPTIME : temps écoulé depuis le démarrage (demande 388)
+
+<b>Nouveau (demande 388).</b> <b>UPTIME</b> (<a href="https://github.com/gladir/OS2-0/blob/main/UPTIME.PAS">UPTIME.PAS</a>, à la racine, compilé automatiquement par OS2PC, cible <code>-COS2</code>) est un clone de la commande <code>uptime</code> d'Unix et de Linux : elle dit depuis combien de temps le système tourne. Sans option, elle écrit une ligne à la façon de GNU uptime (procps), en gardant la forme anglaise que des scripts lisent ; l'aide et les messages sont en français.
+
+<pre>
+UPTIME [-p | --pretty] [-s | --since] [-h | --help] [-V | --version]
+
+ 14:32:05 up 2 days,  3:17,  1 user        (sans option)
+up 2 days, 3 hours, 17 minutes             (-p)
+2026-12-28 11:15:02                         (-s)
+</pre>
+
+<ul>
+	<li><b>Sans option</b> : l'heure, le temps écoulé (<code>up 17 min</code> sous une heure, <code>up  3:17</code> sous un jour, <code>up 2 days,  3:17</code> ensuite, <code>1 day</code> au singulier) et le nombre d'utilisateurs.</li>
+	<li><code>-p</code>, <code>--pretty</code> : le temps en clair, en années (365 jours), semaines, jours, heures et minutes (<code>up 0 minutes</code> juste après le démarrage).</li>
+	<li><code>-s</code>, <code>--since</code> : la date et l'heure du démarrage, <code>aaaa-mm-jj hh:mm:ss</code>.</li>
+	<li><code>-h</code>, <code>--help</code>, <code>/?</code> : l'aide ; <code>-V</code>, <code>--version</code> : la version. Les options s'écrivent aussi à la façon d'OS/2 (<code>/P</code>, <code>/S</code>, <code>/V</code>, <code>/H</code>). Une option inconnue ou un paramètre en trop : message et code de sortie 1, comme GNU uptime.</li>
+</ul>
+
+D'où viennent les valeurs (rien n'est inventé) :
+<ul>
+	<li><b>L'heure</b> : <code>DosGetDateTime</code>, l'horloge du système (celle de TIME et DATE).</li>
+	<li><b>Le temps écoulé</b> : le compteur <code>Ticks</code> du noyau, augmenté à chaque interruption de la minuterie (PIT à 100 Hz) depuis le démarrage du noyau et lu par <code>KrnTaskCtl 34</code> (premier mot du bloc d'état du système, celui du Gestionnaire des tâches et de HTOP). Il est lu comme un nombre de 32 bits sans signe : il ne reboucle qu'après 2<sup>32</sup> centièmes de seconde, environ <b>497 jours</b>, alors que le compteur en millisecondes (<code>GetTickCount</code>, <code>QSV_MS_COUNT</code>) reboucle après 49,7 jours. Les quelques secondes passées dans le BIOS, l'amorce et le chargeur, avant que le noyau ne programme la minuterie, ne sont pas comptées.</li>
+	<li><b>La date du démarrage</b> (<code>-s</code>) : l'heure courante moins le temps écoulé, au centième de seconde, avec les jours du calendrier grégorien ; l'horloge du système ne donnant que des secondes entières, l'heure affichée peut varier d'une seconde d'un appel à l'autre.</li>
+	<li><b>Les utilisateurs</b> : OS2-Zero n'a pas d'ouverture de session ; UPTIME compte l'utilisateur de la console (toujours là) plus une connexion par session SSH ouverte (sessions du noyau dont le titre commence par « SSH », celles que crée le Serveur SSH, lues par <code>KrnSesCtl 7</code>, comme les utilisateurs de HTOP).</li>
+	<li><b>Pas de charge moyenne</b> : le « load average » (1, 5 et 15 minutes) n'est pas affiché, car le noyau ne le calcule pas (il compte seulement les tics d'inactivité et du noyau) et une commande qui ne vit qu'un instant ne peut pas le mesurer ; plutôt que des nombres inventés, la ligne s'arrête après les utilisateurs. HTOP mesure une charge pendant qu'il tourne.</li>
+</ul>
+
+UPTIME fait partie du système de base (INSTALL), <code>HELP</code> de CMD.EXE la liste avec les commandes externes, <code>HELP UPTIME</code> donne son aide, et la Référence des commandes a sa page (<code>VIEW CMDREF UPTIME</code>). Dans Bash, <code>uptime</code> (en minuscules) lance la même commande par le <code>PATH</code> : Bash n'a pas de primitive uptime parmi ses commandes Linux intégrées, il n'y a donc pas de double.
+
+Essai (QEMU, CD d'essai) : quelques minutes après le démarrage, dans une Fenêtre OS/2, <code>TIME</code> et <code>UPTIME</code> donnent la même heure, <code>UPTIME -p</code> donne <code>up 7 minutes</code>, et <code>UPTIME -s</code> donne l'heure où QEMU a été lancé (à une seconde près), la même d'un appel à l'autre ; sur la console série, <code>UPTIME /?</code>, <code>UPTIME -V</code>, <code>UPTIME -x</code> (message, <code>ERRORLEVEL</code> 1) et <code>BASH -c "uptime -p; uptime"</code>. Les formats des longues durées (heures, jours, retour à zéro du compteur après 497 jours) ont été vérifiés hors d'OS2-Zero, avec des valeurs de compteur simulées.
+
+<img width="640" height="480" alt="OS2-Zero : TIME, UPTIME, UPTIME -p, UPTIME -s et UPTIME -V dans une Fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/UPTIME.png" />
+
+<img width="640" height="480" alt="OS2-Zero : la page UPTIME de la Référence des commandes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMDREF_UPTIME.png" />
+
 ## Tubes de CMD.EXE (A | B | C)
 
 
@@ -1469,6 +1509,8 @@ HELP liste aussi <b>SASS</b>, le compilateur SCSS vers CSS, entre RUSTC et SETVE
 
 HELP liste aussi <b>PERL</b> (Zero Perl) et <b>CPAN</b> (Zero CPAN) quand ils sont installés (demande 219 ; 122 commandes externes dans la table <code>ExtCmdName</code> de CMD.PAS). La Référence des commandes (<code>VIEW CMDREF PERL</code>, <code>VIEW CMDREF CPAN</code>) a une page pour chacune.
 
+HELP liste aussi <b>UPTIME</b> (demande 388), entre UNZIP et VMDISK, avec la description « Temps écoulé depuis le démarrage du système (clone de uptime) » (une entrée de plus dans la table <code>ExtCmdName</code> de CMD.PAS), et, parmi les commandes internes, entre TIME et TRACE, la ligne de l'alias prédéfini <b>TPC</b> (demande 387) ; <code>HELP TPC</code> donne l'aide courte de l'alias.
+
 ## CMD /K : la commande, puis l'invite (nouveau)
 
 CMD.EXE reconnaît maintenant <code>/K</code>, comme le CMD.EXE d'OS/2. <code>CMD /K commande paramètres...</code> exécute la commande, puis garde l'invite ouverte dans la même fenêtre ; <code>EXIT</code> la ferme. <code>CMD /C commande</code> exécute la commande puis se termine, comme avant. Avec <code>/K</code>, la bannière « Operating System/2 Command Interpreter » s'affiche avant la commande, pour que la sortie de celle-ci reste visible. <code>CMD /?</code> décrit les deux options.
@@ -1654,13 +1696,14 @@ Règles du remplacement (relevées dans <code>AliasExpand</code> et <code>RunSeg
 	<li>Le nom d'un alias ne contient ni espace ni <code>= &lt; &gt; | " / &amp; % ^ `</code>, ne commence pas par <code>*</code> et a 40 caractères au plus ; 128 alias au plus.</li>
 </ul>
 
-<b>Alias prédéfinis.</b> Au démarrage, CMD.EXE définit six alias ; aucun ne cache une commande existante, et on peut les redéfinir ou les supprimer :
+<b>Alias prédéfinis.</b> Au démarrage, CMD.EXE définit sept alias ; aucun ne cache une commande existante (TPC s'efface devant un vrai programme TPC), et on peut les redéfinir ou les supprimer :
 <table>
 	<tr><th>Alias</th><th>Valeur</th></tr>
 	<tr><td><code>EXCEL</code></td><td><code>EXCELSIO</code> : lance le tableur Excelsior (demandé)</td></tr>
 	<tr><td><code>WORD</code></td><td><code>WORDIUM</code> : lance le traitement de texte WorDium</td></tr>
 	<tr><td><code>PHP</code></td><td><code>WEBSRV /PSP</code> : exécute un programme PHP en ligne de commande (demande 354)</td></tr>
 	<tr><td><code>PYTHON</code></td><td><code>PYTHON3</code> : lance l'interpréteur Python 3 (demande 364)</td></tr>
+	<tr><td><code>TPC</code></td><td><code>OS2PC -tp7 -CD</code> : compile un programme Turbo Pascal 7 en exécutable MS-DOS, comme TPC.EXE de Turbo Pascal 7 (demande 387)</td></tr>
 	<tr><td><code>..</code></td><td><code>CD ..</code> : remonte d'un répertoire</td></tr>
 	<tr><td><code>...</code></td><td><code>CD ..\..</code> : remonte de deux répertoires</td></tr>
 </table>
@@ -1710,6 +1753,22 @@ HELP liste ALIAS, HISTORY et UNALIAS ; <code>ALIAS /?</code>, <code>UNALIAS /?</
 <b>Corrigé (redirection des commandes internes dans une fenêtre OS/2 et en plein écran).</b> En essayant <code>HISTORY | FIND "DIR"</code>, on a vu qu'aucune commande interne ne se redirigeait dans une fenêtre OS/2 ni en plein écran : <code>SET | FIND "PATH"</code> affichait toutes les variables, <code>VER &gt; C:\V.TXT</code> écrivait à l'écran et laissait le fichier vide (l'image ISO précédente fait de même). Seule la console série redirigeait. Cause : sous la ligne bleue d'aide, CMD.EXE écrit dans une fenêtre de texte (<code>Window</code> de Crt) plus petite que l'écran ; le runtime d'OS2PC y pose alors le texte cellule par cellule sur la console, sans passer par la sortie standard que le noyau redirige. Correction : pendant une redirection (<code>&gt;</code>, <code>&gt;&gt;</code>, <code>|</code>), CMD.EXE met la fenêtre de texte à tout l'écran (<code>WindMin</code>/<code>WindMax</code>, sans déplacer le curseur), puis la remet après avoir vidé le tampon de sortie (le dernier morceau d'un <code>DIR /W</code> va encore dans le fichier). Et <code>FOR %v IN (...) DO ECHO %v &gt;&gt; F</code> n'écrit plus l'écho de chaque commande dans le fichier, seulement la sortie des ECHO.
 
 Essayé dans OS2-Zero (QEMU), dans une fenêtre OS/2, en plein écran et sur la console série : <code>ALIAS</code> (les quatre alias prédéfinis, triés) ; <code>EXCEL</code> ouvre Excelsior (fenêtre OS/2 et plein écran ; <code>EXCEL /?</code> affiche l'aide d'EXCELSIO) ; <code>ALIAS VOIR=ECHO premier=%1 tous=%&amp; fin</code> puis <code>VOIR a b c</code> → « premier=a tous=a b c fin » ; <code>%2&amp;</code>, <code>%*</code> ; <code>ALIAS CC=`ECHO un &amp; ECHO deux`</code> puis <code>CC</code> ; <code>ALIAS DIR=DIR /B</code> puis <code>DIR</code> et <code>*DIR</code> ; deux alias qui s'appellent l'un l'autre (pas de boucle) ; <code>ALIAS &gt; C:\AL.TXT</code>, <code>UNALIAS *</code>, <code>ALIAS /R C:\AL.TXT</code> ; <code>ALIAS /R</code> d'un fichier de 27 lignes puis <code>ALIAS /P</code> (pause, Échap) ; <code>UNALIAS LS ZZZ</code> (« Alias introuvable : ZZZ », <code>%ERRORLEVEL%</code> 1), <code>UNALIAS /Q</code>, <code>ALIAS nom=</code> ; <code>ALIAS | FIND "EXCEL"</code> ; un alias défini et utilisé dans un fichier .CMD, aussi après <code>IF EXIST</code> ; <code>TYPE C:\T.CMD | MAJ</code> (alias à droite d'un tube) ; <code>..</code> dans <code>C:\MATH</code> ; <code>C:\ALIAS.LST</code> lu par <code>CMD /C ALIAS</code>, et <code>SET ALIASFILE=C:\MES.LST</code> puis <code>CMD /C QQ</code> ; <code>HISTORY</code>, <code>/F</code>, <code>/A</code>, <code>HISTORY &gt; C:\H.TXT</code> puis <code>HISTORY /F /R C:\H.TXT</code>, flèches haut après <code>/R</code> (fenêtre, plein écran et console série), <code>HISTORY /P</code> (pause, Échap), <code>HISTORY | FIND "ECHO"</code>, <code>HISTORY /X</code> et <code>HISTORY /R</code> d'un fichier absent ; 70 lignes ajoutées par <code>HISTORY /A</code> : 64 gardées. Toujours bons : <code>&amp;&amp;</code> et <code>||</code>, un fichier .CMD, la complétion par Tab, <code>HELP</code>, <code>DIR /W &gt; F</code>, <code>VER &gt;&gt; F</code>.
+
+### Nouveau (demande 387) : alias TPC
+
+<b>Nouveau (demande 387) : alias TPC.</b> Dans CMD.EXE (Fenêtre OS/2, Invite de commandes OS/2 en plein écran, console série et SSH), <code>TPC</code> fait comme si l'on lançait le compilateur en ligne de commande de Turbo Pascal 7, mais c'est le compilateur d'OS2-Zero qui travaille : CMD.EXE définit au démarrage l'alias prédéfini <code>TPC=OS2PC -tp7 -CD</code> (<code>AliasInit</code> de CMD.PAS, constante <code>TpcAliasVal</code>). <code>TPC BONJOUR.PAS</code> exécute donc <code>OS2PC -tp7 -CD BONJOUR.PAS</code> : <code>-tp7</code> choisit le dialecte Turbo Pascal 7 (celui d'OS2PC par défaut, écrit pour être explicite) et <code>-CD</code> la cible MS-DOS 16 bits en mode réel ; le résultat, <code>BONJOUR.EXE</code>, tourne dans la machine DOS d'OS2-Zero (dans la Fenêtre OS/2 ou le plein écran d'où on le lance, ou dans une session DOS). <code>C:\OS2PC.EXE</code> est sur le chemin de recherche ; les autres paramètres passent tels quels (<code>TPC -B PROJET.PAS</code>, <code>TPC BONJOUR.PAS D:\SORTIE.EXE</code>, <code>OS2PC /?</code> donne toutes les options).
+<ul>
+	<li><b>Code de retour</b> : celui d'OS2PC (0, ou 1 pour une erreur de compilation) va dans <code>ERRORLEVEL</code> ; <code>TPC FAUX.PAS &amp;&amp; FAUX || ECHO echec</code> marche comme avec un programme.</li>
+	<li><b>Aide</b> : <code>TPC /?</code> (seul, sans redirection) et <code>HELP TPC</code> affichent une aide courte de l'alias (ce qu'il exécute, ERRORLEVEL, comment l'éviter) ; <code>HELP</code> le liste avec les commandes internes, <code>ALIAS /?</code> le cite avec les autres alias prédéfinis, <code>ALIAS TPC</code> affiche sa valeur, et la Référence des commandes a sa page (<code>VIEW CMDREF TPC</code>).</li>
+	<li><b>Un vrai TPC passe avant</b> : si un <code>TPC.EXE</code>, <code>TPC.COM</code>, <code>TPC.CMD</code> ou <code>TPC.BAT</code> se trouve dans le répertoire courant ou dans un répertoire du <code>PATH</code> (un Turbo Pascal 7 installé, un fichier de commandes de l'utilisateur), l'alias s'efface et c'est ce programme qui est lancé, avec ses paramètres (<code>TpcExternal</code>, vérifié à chaque commande) ; <code>*TPC</code> lance toujours le programme, <code>UNALIAS TPC</code> supprime l'alias, <code>ALIAS TPC=...</code> le remplace (un alias redéfini n'est plus concerné par cette règle).</li>
+	<li>Les autres interpréteurs ne sont pas changés : COMMAND.COM (sessions DOS) n'a pas d'alias, Bash a ses propres alias (<code>alias tpc='OS2PC -tp7 -CD'</code> s'y définit à la main) ; CMD.EXE est l'interpréteur de la Fenêtre OS/2 comme du plein écran, une seule modification suffit donc pour les deux.</li>
+</ul>
+
+Essai (QEMU, CD d'essai) : un petit programme Turbo Pascal 7 (<code>Uses Crt</code>, boucle <code>For</code> et <code>WriteLn</code>) écrit sur <code>D:</code> par <code>ECHO</code> ; dans une Fenêtre OS/2 puis en plein écran, <code>TPC BONJOUR.PAS</code> compile (« 6 lignes, 8030 octets de code ») et <code>BONJOUR</code> affiche ses trois lignes dans la machine DOS ; sur la console série, <code>ECHO %ERRORLEVEL%</code> donne 0 après <code>TPC BONJOUR.PAS</code> et 1 après un source erroné, <code>TPC FAUX.PAS &amp;&amp; ECHO reussi || ECHO echec</code> donne « echec », un <code>TPC.CMD</code> posé dans <code>D:\</code> est lancé à la place de l'alias (même pour <code>TPC /?</code>), et l'alias revient quand on l'efface.
+
+<img width="640" height="480" alt="OS2-Zero : TPC BONJOUR.PAS dans une Fenêtre OS/2 compile un programme Turbo Pascal 7 avec OS2PC -tp7 -CD, puis BONJOUR s'exécute" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_TPC.png" />
+
+<img width="720" height="400" alt="OS2-Zero : TPC dans l'Invite de commandes OS/2 en plein écran, puis TPC /?" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_TPC_PLEIN.png" />
 
 ## DIR /W, /B, /S, /L, alias de touches et vitesse de CMD.EXE (demande 236)
 

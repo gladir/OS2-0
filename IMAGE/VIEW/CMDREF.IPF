@@ -88,6 +88,8 @@ ALIAS [/P] [/R fichier [fichier...]] [nom[=][valeur]]
 &period..=CD ..
 EXCEL=EXCELSIO
 PHP=WEBSRV /PSP
+PYTHON=PYTHON3
+TPC=OS2PC -tp7 -CD
 WORD=WORDIUM
 :exmp.
 :p.Ensuite, CMD.EXE lit le fichier nomm&ea. par la variable ALIASFILE, sinon C&colon.\ALIAS.LST s'il existe. ALIAS &gt. C&colon.\ALIAS.LST garde les alias de la session pour les prochaines. Les alias valent pour l'interpr&ea.teur courant &colon. un CMD.EXE lanc&ea. depuis celui-ci repart des alias pr&ea.d&ea.finis et du fichier.
@@ -920,6 +922,25 @@ TIME
 :exmp.
 :p.:hp7.Description:ehp7.
 :p.Affiche l'heure du syst&eg.me.
+:h2 res=3870 id=C_TPC.TPC
+:i1.TPC
+:i1.Turbo Pascal 7
+:p.:hp2.TPC:ehp2. (alias pr&ea.d&ea.fini de CMD.EXE)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+TPC [options] fichier.PAS [sortie.EXE]
+TPC /?
+:exmp.
+:p.:hp7.Description:ehp7.
+:p.Le compilateur Turbo Pascal 7 en ligne de commande (TPC.EXE), assur&ea. par le compilateur d'OS2-Zero &colon. TPC est l'alias OS2PC -tp7 -CD. OS2PC compile le source en mode Turbo Pascal 7 (-tp7) et produit un ex&ea.cutable MS-DOS 16 bits (-CD), qui tourne dans la machine DOS d'OS2-Zero (Fen&ec.tre OS/2, plein &ea.cran ou session DOS). Les autres param&eg.tres passent tels quels &ag. OS2PC (OS2PC /? les d&ea.crit) ; le code de retour d'OS2PC (0, ou 1 en cas d'erreur) va dans ERRORLEVEL.
+:p.TPC /? seul affiche une aide courte de l'alias. Un programme TPC.EXE, TPC.COM, TPC.CMD ou TPC.BAT du r&ea.pertoire courant ou du PATH passe avant l'alias (un vrai Turbo Pascal 7 install&ea. reste utilisable) ; *TPC lance toujours le programme TPC ; UNALIAS TPC supprime l'alias, ALIAS TPC=... le red&ea.finit.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+TPC BONJOUR.PAS
+BONJOUR
+TPC -B PROJET.PAS &amp.&amp. PROJET
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_ALIAS.ALIAS:elink., :link reftype=hd refid=C_OS2PC.OS2PC:elink..
 :h2 res=136 id=C_TRACE.TRACE
 :i1.TRACE
 :p.:hp2.TRACE:ehp2. (commande interne et instruction de CONFIG.SYS)
@@ -4656,6 +4677,35 @@ UNZIP -l JEUX.ZIP
 :exmp.
 :p.Tapez :hp2.UNZIP /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_ARJ.ARJ:elink., :link reftype=hd refid=C_LHICE.LHICE:elink., :link reftype=hd refid=C_UNPACK.UNPACK:elink..
+:h2 res=3871 id=C_UPTIME.UPTIME
+:i1.UPTIME
+:i1.temps &ea.coul&ea. depuis le d&ea.marrage
+:p.:hp2.UPTIME:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+UPTIME [-p | --pretty] [-s | --since] [-h | --help] [-V | --version]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.-p, --pretty:ehp2.
+:pd.temps &ea.coul&ea. en clair &colon. up 2 days, 3 hours, 17 minutes
+:pt.:hp2.-s, --since:ehp2.
+:pd.date et heure du d&ea.marrage (aaaa-mm-jj hh&colon.mm&colon.ss)
+:pt.:hp2.-h, --help, /?:ehp2.
+:pd.aide
+:pt.:hp2.-V, --version:ehp2.
+:pd.version
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Clone de la commande uptime d'Unix et de Linux &colon. sans option, une ligne avec l'heure, le temps &ea.coul&ea. depuis le d&ea.marrage et le nombre d'utilisateurs, sous la forme anglaise d'Unix (14&colon.32&colon.05 up 2 days,  3&colon.17,  1 user). Les options s'&ea.crivent aussi /P, /S, /V, /H.
+:p.Le temps vient du compteur de la minuterie du noyau (100 Hz, KrnTaskCtl 34), lu sans signe &colon. il ne reboucle qu'apr&eg.s 497 jours. Les utilisateurs sont la console plus une connexion par session SSH ouverte. La charge moyenne (load average) n'est pas affich&ea.e &colon. le noyau d'OS2-Zero ne la calcule pas (HTOP mesure une charge pendant qu'il tourne). Code de sortie 1 pour une option inconnue.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+UPTIME
+UPTIME -p
+UPTIME -s
+:exmp.
+:p.Voir aussi : :link reftype=hd refid=C_TIME.TIME:elink., :link reftype=hd refid=C_HTOP.HTOP:elink..
 :h2 res=213 id=C_VIEW.VIEW
 :i1.VIEW
 :p.:hp2.VIEW:ehp2. (commande externe)
