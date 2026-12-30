@@ -3834,6 +3834,75 @@ QP [fichier.PAS ...] [/TEST] [/?]
 QP TRI.PAS
 :exmp.
 :p.Voir aussi : :link reftype=hd refid=C_OS2PC.OS2PC:elink..
+:h2 res=3813 id=C_RAR.RAR
+:i1.RAR
+:i1.archives RAR
+:i1.RAR 5.0
+:p.:hp2.RAR:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+RAR commande [-options] archive [@liste...] [fichiers...] [chemin\]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.a:ehp2.
+:pd.ajoute des fichiers &ag. l'archive (la cr&ea.e au besoin)
+:pt.:hp2.u, f:ehp2.
+:pd.met &ag. jour (nouveaux et plus r&ea.cents) ; rafra&ic.chit les fichiers d&ea.j&ag. archiv&ea.s
+:pt.:hp2.m, mf:ehp2.
+:pd.d&ea.place dans l'archive (les fichiers sources sont supprim&ea.s)
+:pt.:hp2.x, e:ehp2.
+:pd.extrait avec les chemins ; sans les chemins
+:pt.:hp2.t:ehp2.
+:pd.teste les fichiers de l'archive (CRC32 ou BLAKE2sp)
+:pt.:hp2.l, v:ehp2.
+:pd.liste le contenu (lt, vt &colon. d&ea.tails techniques ; lb, vb &colon. noms seuls)
+:pt.:hp2.p:ehp2.
+:pd.envoie un fichier sur la sortie standard
+:pt.:hp2.i=texte:ehp2.
+:pd.cherche une cha&ic.ne dans les fichiers de l'archive (ic &colon. casse exacte, ih &colon. hexad&ea.cimal)
+:pt.:hp2.d, rn:ehp2.
+:pd.supprime ; renomme des fichiers de l'archive
+:pt.:hp2.c, cw:ehp2.
+:pd.ajoute le commentaire de l'archive ; l'&ea.crit dans un fichier
+:pt.:hp2.k, ch:ehp2.
+:pd.verrouille l'archive ; change ses param&eg.tres
+:pt.:hp2.s, s-:ehp2.
+:pd.rend l'archive auto-extractible (.EXE) ; retire le module
+:pt.:hp2.r:ehp2.
+:pd.reconstruit une archive endommag&ea.e (rebuilt.nom)
+:pt.:hp2.-m0..-m5:ehp2.
+:pd.niveau de compression (0 &colon. stock&ea., 3 &colon. normal, 5 &colon. maximal)
+:pt.:hp2.-md<n>:ehp2.
+:pd.taille du dictionnaire (128 Ko &ag. 4 Mo)
+:pt.:hp2.-s:ehp2.
+:pd.archive solide
+:pt.:hp2.-p, -hp:ehp2.
+:pd.chiffre les donn&ea.es (AES-256) ; les donn&ea.es et les en-t&ec.tes
+:pt.:hp2.-htb:ehp2.
+:pd.somme de contr&oc.le BLAKE2sp au lieu de CRC32
+:pt.:hp2.-r:ehp2.
+:pd.parcourt les sous-r&ea.pertoires
+:pt.:hp2.-x<fichier>:ehp2.
+:pd.exclut les fichiers de ce masque (-n &colon. ne prend que ceux-l&ag.)
+:pt.:hp2.-o+, -o-:ehp2.
+:pd.remplace ; ne remplace pas les fichiers existants
+:pt.:hp2.-y:ehp2.
+:pd.r&ea.pond Oui &ag. toutes les questions
+:pt.:hp2.-ma4:ehp2.
+:pd.cr&ea.e une archive au format RAR 4.x (fichiers stock&ea.s)
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Clone de la commande RAR 6.02 (mode console). Les archives sont au format RAR 5.0, lisibles par RAR, UnRAR et 7-Zip &colon. compression LZ et Huffman, archives solides, chiffrement AES-256, commentaire, verrouillage. RAR d&ea.compresse aussi les archives RAR 5.0 du vrai RAR (filtres DELTA, E8, E8E9, ARM) et lit les fichiers stock&ea.s des archives RAR 4.x.
+:p.Non pris en charge &colon. enregistrement de r&ea.paration (rr, -rr), volumes (-v, rv, rc), d&ea.compression RAR 2.9/4.x. Les options par d&ea.faut se lisent dans la variable RAR et dans RAR.INI (switches=) &ag. c&oc.t&ea. de RAR.EXE. Codes de sortie de RAR (0 &ag. 12, 255).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+RAR a -r -s SAUVE.RAR C&colon.\TRAVAIL\*.*
+RAR t SAUVE.RAR
+RAR x SAUVE.RAR D&colon.\SORTIE\
+:exmp.
+:p.Tapez :hp2.RAR:ehp2. ou :hp2.RAR -?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_ARJ.ARJ:elink., :link reftype=hd refid=C_LHICE.LHICE:elink., :link reftype=hd refid=C_UNZIP.UNZIP:elink..
 :h2 res=3773 id=C_RC.RC
 :i1.RC
 :i1.ressources

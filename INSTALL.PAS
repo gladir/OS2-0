@@ -9359,6 +9359,8 @@ Begin
           { commande UPTIME (demande 388 : temps ecoule depuis le demarrage,
             clone de uptime d'Unix), une commande du systeme comme MEM }
           (U = 'UPTIME.EXE') Or
+          { commande RAR (clone de RAR 6.02 : archives RAR 5.0) }
+          (U = 'RAR.EXE') Or
           { commande GREP (portee de LINUX-0 : motifs dans les fichiers ou
             l'entree standard, a droite d'un tube) }
           (U = 'GREP.EXE') Or
