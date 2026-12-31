@@ -4,6 +4,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 
 - [Test de charge (APPS/PMETER.PAS)](#test-de-charge-appspmeterpas)
 - [Pascal Developer (PASDEV.PAS) et dossier Developer Kit](#pascal-developer-pasdevpas-et-dossier-developer-kit)
+  - [Corrigé : sources UTF-8 dans l'éditeur (Pascal Developer)](#corrigé--sources-utf-8-dans-léditeur-pascal-developer)
 - [Pascal Developer : choix de la cible (nouveau, demande 243)](#pascal-developer--choix-de-la-cible-nouveau-demande-243)
 - [Pascal Developer : 55 exemples (IMAGE/PASCAL, C:\PASCAL)](#pascal-developer--55-exemples-imagepascal-cpascal)
 - [Pascal Developer : Aide → Index, référence du langage (IMAGE/VIEW/PASCAL.IPF)](#pascal-developer--aide--index-référence-du-langage-imageviewpascalipf)
@@ -31,6 +32,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
   - [Nouveau : serveur Kestrel (phase 2)](#nouveau--serveur-kestrel-phase-2)
   - [Nouveau : serveur Kestrel (phase 3)](#nouveau--serveur-kestrel-phase-3)
   - [Nouveau : serveur Kestrel (phase 4)](#nouveau--serveur-kestrel-phase-4)
+  - [Corrigé : sources UTF-8 dans l'éditeur (Zero C# Developer)](#corrigé--sources-utf-8-dans-léditeur-zero-c-developer)
 - [Éditeur de liens LINK (LINK.PAS)](#éditeur-de-liens-link-linkpas)
 - [Python 3 dans le Developer Kit (nouveau)](#python-3-dans-le-developer-kit-nouveau)
 - [Zero Node.js : NPM, NPX et Zero Node.js Developer (nouveau)](#zero-nodejs--npm-npx-et-zero-nodejs-developer-nouveau)
@@ -68,6 +70,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
   - [Nouveau (demande 379) : RUSTC compile gwbasic.rs (corail-Brown)](#nouveau-demande-379--rustc-compile-gwbasicrs-corail-brown)
 - [Rust Developer (APPS/RUSTDEV.PAS)](#rust-developer-appsrustdevpas)
   - [Nouveau (demande 378) : explorateur de dossier et Fichier, Télécharger un projet](#nouveau-demande-378--explorateur-de-dossier-et-fichier-télécharger-un-projet)
+  - [Corrigé : sources UTF-8 dans l'éditeur (Rust Developer)](#corrigé--sources-utf-8-dans-léditeur-rust-developer)
 - [TSC, compilateur TypeScript (TSC.PAS)](#tsc-compilateur-typescript-tscpas)
 - [TypeScript Developer (APPS/TSDEV.PAS)](#typescript-developer-appstsdevpas)
   - [Nouveau (demande 382) : Fichier, Télécharger un projet](#nouveau-demande-382--fichier-télécharger-un-projet)
@@ -233,6 +236,29 @@ Essayé dans OS2-Zero (QEMU) :
 Essai dans QEMU : Ctrl+F9 sur <code>C:\PASCAL\02VARIAB.PAS</code> (console) et sur <code>C:\PASCAL\47PMDESS.PAS</code> (Presentation Manager) compile puis lance le programme ; un deuxième Ctrl+F9 sur un programme à jour le relance sans compiler. Dans QEMU, la compilation de ces exemples dure à peine une seconde, et l'Exécuter du menu est arrivé chaque fois après sa fin : la demande reçue pendant une compilation n'a pas pu être essayée.
 
 <img width="640" height="480" alt="Pascal Developer : Ctrl+F9 compile puis lance l'exemple 47 (Dessin GPI)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_CTRLF9.png" />
+
+### Corrigé : sources UTF-8 dans l'éditeur (Pascal Developer)
+
+<b>Corrigé.</b> Pascal Developer lisait les sources ligne par ligne (<code>ReadLn</code>) sans conversion : un source Pascal en UTF-8 montrait ses octets bruts (« d├⌐pendance »). L'éditeur reprend maintenant la méthode de C++ Developer ([demande 381](#corrigé-demande-381--sources-utf-8-dans-léditeur)), code recopié dans <code>PASDEV.PAS</code> (sans unité partagée). Le fichier est maintenant lu et écrit par blocs de 32 Ko, et non plus ligne par ligne (le runtime d'OS2PC n'a pas de tampon pour les fichiers texte) ; les tabulations d'un fichier lu valent toujours 8 colonnes.
+
+<ul>
+<li><b>Ouverture.</b> Le fichier entier est lu tel quel en mémoire. Il est de l'UTF-8 s'il commence par la marque <code>EF BB BF</code> (BOM), ou si toutes ses suites d'octets de 80h et plus sont de l'UTF-8 valide et qu'il y en a au moins une ; sinon il est lu en page 850, octets tels quels, comme avant. Chaque ligne est convertie en page 850 pour l'affichage et l'édition (accents, cadres <code>╔═╗</code>...) ; un caractère que la page 850 n'a pas est montré par <b>?</b> ou par un signe proche (<b>E</b> pour l'euro, guillemets et tirets typographiques simplifiés).</li>
+<li><b>Enregistrement sans perte.</b> Une ligne non modifiée est recopiée octet par octet (caractères hors de la page 850, tabulations, espaces de fin, fin de ligne LF, CR LF ou CR) ; dans une ligne modifiée, le début et la fin communs avec le texte d'origine gardent leurs octets et seul l'endroit changé est réécrit en UTF-8 ; une ligne effacée puis remise reprend ses octets. Si des caractères hors de la page 850 devaient se perdre, une boîte le dit et demande de confirmer. Un fichier UTF-8 reste en UTF-8 (avec son BOM), un fichier en page 850 reste en page 850 ; un nouveau document est en page 850 avec des fins de ligne CR LF, comme avant.</li>
+<li><b>Indication.</b> La ligne d'état montre <b>UTF-8</b>, <b>UTF-8 BOM</b> ou <b>Page 850</b> ; <b>Fichier → Encodage</b> coche l'encodage de l'enregistrement, permet d'en choisir un autre (UTF-8, UTF-8 avec BOM, page de codes 850 : le fichier est marqué modifié) ou de <b>Rouvrir en UTF-8</b> / <b>Rouvrir en page 850</b> le fichier en forçant l'encodage.</li>
+<li><b>Compilation.</b> OS2PC lit les octets du source comme avant : les chaînes d'un source UTF-8 restent en UTF-8 dans le programme. La description des exemples (Fichier → Exemples) est convertie quand elle est en UTF-8. Pascal Developer n'a pas d'Annuler : une ligne effacée par erreur se retrouve par Rouvrir (Fichier → Encodage).</li>
+</ul>
+
+<img width="640" height="480" alt="Pascal Developer : ACCENTS.PAS en UTF-8 : accents, cadre, euro montré par E, UTF-8 dans la ligne d'état" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_UTF8.png" />
+
+<img width="640" height="480" alt="Pascal Developer : boîte qui annonce la perte de 6 caractères hors de la page 850 après Ctrl+Y sur la ligne 5" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_UTF8_PERTE.png" />
+
+<img width="640" height="480" alt="Pascal Developer : menu Fichier, Encodage, UTF-8 coché" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_UTF8_MENU.png" />
+
+<img width="640" height="480" alt="Pascal Developer : ACCENTS.PAS rouvert en page 850 : les octets UTF-8 bruts, comme avant la correction" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_UTF8_PAGE850.png" />
+
+<b>Nouveau : <code>PASDEV /TEST</code></b> fait les essais de l'UTF-8 sans fenêtre (sortie standard et COM1). <b>Essais (QEMU, CD en direct).</b> <code>PASDEV /TEST</code> : <b>26 essais, 26 réussis</b> (les 24 essais de l'UTF-8 de Rust Developer, avec des tabulations de 8 colonnes ; les 61 sources de <code>C:\PASCAL</code> et les 3 sources d'essai de <code>C:\U8</code> — UTF-8 en LF, UTF-8 avec BOM en CR LF, page 850 — enregistrés à l'identique). À la main, sur <code>D:\U8\ACCENTS.PAS</code> (UTF-8, LF) : F2 sans modification, « é » copié (Ctrl+Ins, Maj+Ins) en fin de la ligne 1 et F2, Ctrl+Y sur la ligne 5 puis F2 : la boîte annonce 6 caractères perdus (réponse Non), puis Rouvrir en page 850 : <code>COMP</code> ne trouve aucune différence avec le fichier attendu (359 octets).
+
+<b>Limites</b> (les mêmes que dans C++ Developer) : l'éditeur travaille toujours en page 850 ; un caractère hors de cette page ne se tape pas, se montre par ? et se perd s'il est remplacé ou effacé à son endroit (la boîte le dit avant). Une ligne de plus de 250 colonnes est coupée à l'écran mais réécrite entière si elle n'est pas modifiée.
 
 ## Pascal Developer : choix de la cible (nouveau, demande 243)
 
@@ -1682,6 +1708,27 @@ Mandataire=/,http://127.0.0.1:5002
 <b>Limites.</b> Un seul fil : le PBKDF2 d'une connexion ou d'une inscription occupe le serveur environ une seconde sous QEMU, et HTTPS est nettement plus lent que HTTP (poignée de main en Pascal). Le fichier SQLite est réécrit en entier à chaque <code>SaveChanges</code> (pas de SQL ni de transactions partielles ; un fichier avec un journal WAL non vide est refusé, les données restent alors en mémoire). Les migrations en attente sont appliquées au démarrage, sans <code>dotnet ef database update</code> (le vrai CRM le demande). Data Protection : pas de rotation des clés, chiffrement HMAC-SHA256 en mode compteur au lieu d'AES-CBC, format différent de celui d'ASP.NET Core (un témoin de l'un n'est pas lu par l'autre) ; sur le CD en direct, <code>C:\ASPNET</code> est en mémoire : clés et certificat sont recréés à chaque démarrage (il faut se reconnecter ; les comptes, dans <code>app.db</code>, restent). Ticket d'une seule identité, sans découpage en morceaux ; l'empreinte de sécurité n'est pas revérifiée à chaque requête ; <code>RequireAuthorization()</code> des API minimales est ignoré ; fichiers <code>.pfx</code> non lus ; pas d'authentification externe, de JWT, de deux facteurs ni de <code>MapIdentityApi</code>. Le Serveur Web d'OS2-Zero relaie toujours en <code>http://</code> vers Kestrel. Kestrel n'existe que pour la cible OS/2.
 
 <b>Défauts connus (antérieurs à la phase 4).</b> <code>Url.Action("Index", "Home", new { area = "" })</code> donne <code>/Home/Index?area=</code> au lieu de <code>/</code>, et <code>asp-route-returnUrl</code> écrit <code>returnurl</code> en minuscules ; le Navigateur Web dessine en noir la barre de navigation de Bootstrap du CRM. Depuis que les programmes ASP.NET Core chargent TLS32.DLL (générateur aléatoire), la région des DLL est pleine quand le CRM démarre : le noyau place TLS32.DLL au-dessus de 16 Mo (« région des DLL pleine »), ce qui fonctionne.
+
+### Corrigé : sources UTF-8 dans l'éditeur (Zero C# Developer)
+
+<b>Corrigé.</b> Zero C# Developer lisait les sources octet par octet : un source C# en UTF-8 (le format habituel de Visual Studio) montrait ses octets bruts (« d├⌐pendance »). L'éditeur reprend maintenant la méthode de C++ Developer ([demande 381](#corrigé-demande-381--sources-utf-8-dans-léditeur)), code recopié dans <code>APPS/CSDEV.PAS</code> (sans unité partagée) :
+
+<ul>
+<li><b>Ouverture.</b> Le fichier entier est lu tel quel en mémoire. Il est de l'UTF-8 s'il commence par la marque <code>EF BB BF</code> (BOM), ou si toutes ses suites d'octets de 80h et plus sont de l'UTF-8 valide et qu'il y en a au moins une ; sinon il est lu en page 850, octets tels quels, comme avant. Chaque ligne est convertie en page 850 pour l'affichage et l'édition (accents, cadres <code>╔═╗</code>...) ; un caractère que la page 850 n'a pas est montré par <b>?</b> ou par un signe proche (<b>E</b> pour l'euro, guillemets et tirets typographiques simplifiés).</li>
+<li><b>Enregistrement sans perte.</b> Une ligne non modifiée est recopiée octet par octet (caractères hors de la page 850, tabulations, espaces de fin, fin de ligne LF, CR LF ou CR) ; dans une ligne modifiée, le début et la fin communs avec le texte d'origine gardent leurs octets et seul l'endroit changé est réécrit en UTF-8 ; une ligne effacée puis remise reprend ses octets. Si des caractères hors de la page 850 devaient se perdre, une boîte le dit et demande de confirmer. Un fichier UTF-8 reste en UTF-8 (avec son BOM), un fichier en page 850 reste en page 850 ; un nouveau document est en page 850 avec des fins de ligne CR LF, comme avant.</li>
+<li><b>Indication.</b> La ligne d'état montre <b>UTF-8</b>, <b>UTF-8 BOM</b> ou <b>Page 850</b> ; <b>Fichier → Encodage</b> coche l'encodage de l'enregistrement, permet d'en choisir un autre (UTF-8, UTF-8 avec BOM, page de codes 850 : le fichier est marqué modifié) ou de <b>Rouvrir en UTF-8</b> / <b>Rouvrir en page 850</b> le fichier en forçant l'encodage.</li>
+<li><b>Compilation.</b> CSC lit les octets du source comme avant : F9 enregistre les sources modifiés dans leur encodage, sans fichier intermédiaire.</li>
+</ul>
+
+<img width="640" height="480" alt="Zero C# Developer : ACCENTS.CS en UTF-8 (CR LF) : accents, cadre, euro montré par E, UTF-8 dans la ligne d'état" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSDEV_UTF8.png" />
+
+<img width="640" height="480" alt="Zero C# Developer : boîte qui annonce la perte de 6 caractères hors de la page 850 après l'effacement d'une ligne" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSDEV_UTF8_PERTE.png" />
+
+<img width="640" height="480" alt="Zero C# Developer : menu Fichier, Encodage, UTF-8 coché" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSDEV_UTF8_MENU.png" />
+
+<b>Essais (QEMU, CD en direct).</b> <code>CSDEV /TEST</code> : <b>66 essais, 0 échec</b> (26 nouveaux : les mêmes 24 essais de l'UTF-8 que Rust Developer, les 12 exemples de <code>C:\CSHARP</code> (ASCII) et les 2 sources C# d'essai de <code>C:\U8</code> (UTF-8 en CR LF, et avec BOM sans fin de ligne finale) enregistrés à l'identique). À la main, sur <code>D:\U8\ACCENTS.CS</code> (UTF-8, CR LF) : F2 sans modification, « é » copié en fin de la ligne 1 et F2, ligne 5 effacée (boîte : 6 caractères perdus, réponse Non), Ctrl+Z et F2 : <code>COMP</code> ne trouve aucune différence avec le fichier attendu (395 octets, fins de ligne CR LF gardées).
+
+<b>Limites</b> (les mêmes que dans C++ Developer) : l'éditeur travaille toujours en page 850 ; un caractère hors de cette page ne se tape pas, se montre par ? et se perd s'il est remplacé ou effacé à son endroit (la boîte le dit avant). Une ligne de plus de 250 colonnes est coupée à l'écran mais réécrite entière si elle n'est pas modifiée.
 
 ## Éditeur de liens LINK (LINK.PAS)
 
@@ -3223,6 +3270,27 @@ Essais dans QEMU avec RUSTC : ERREMP.RS compilé (F9) : les trois erreurs d'empr
 <img width="640" height="480" alt="OS2-Zero : Rust Developer, gwbasic.rs de corail-Brown compilé par RUSTC : unresolved import std::io::IsTerminal" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_GWBASIC.png" />
 
 <b>Essais faits dans OS2-Zero (QEMU, carte e1000, mandataire HTTPS de l'ordinateur hôte par <code>SET HTTPS_PROXY</code>).</b> <code>RUSTDEV /TEST</code> : <b>129 essais sur 129</b> (20 nouveaux : arbre de l'explorateur avec dossiers d'abord et sans <code>.git</code>, icônes, déplier et replier, fermer ; liste des projets par défaut, écrite puis relue dans RUSTDEV.INI, supprimer, liste vidée, sans RUSTDEV.INI ; dossiers récents ; nom et dossier déduits de l'adresse ; noms et dossiers refusés ; lignes de commande de git clone et git pull ; rubrique d'aide). À la main : menu Fichier (Fermer le dossier grisé), boîte Télécharger des projets et son Aide, vrai téléchargement de corail-Brown depuis github.com (dossier ouvert dans l'Explorateur), Fichier avec Fermer le dossier actif, gwbasic.rs ouvert par Entrée et compilé (F9, échec de RUSTC ci-dessus), Fermer le dossier (de nouveau grisé, fenêtres élargies), Ouvrir un dossier... et Choisir, second Télécharger (git pull), Ajouter... (nom et dossier déduits de l'adresse tapée), Fenêtre → Cascade (l'Explorateur reste à gauche).
+
+### Corrigé : sources UTF-8 dans l'éditeur (Rust Developer)
+
+<b>Corrigé.</b> Rust Developer lisait les sources octet par octet : les exemples de <code>C:\RUST</code> (12 des 36 sont en UTF-8, comme tout source Rust) et <code>gwbasic.rs</code> de corail-Brown montraient leurs octets bruts dans la police de PM (« d├⌐pendance », « compil├⌐ » dans BONJOUR.RS). L'éditeur reprend maintenant la méthode de C++ Developer ([demande 381](#corrigé-demande-381--sources-utf-8-dans-léditeur)), code recopié dans <code>APPS/RUSTDEV.PAS</code> (sans unité partagée) :
+
+<ul>
+<li><b>Ouverture.</b> Le fichier entier est lu tel quel en mémoire. Il est de l'UTF-8 s'il commence par la marque <code>EF BB BF</code> (BOM), ou si toutes ses suites d'octets de 80h et plus sont de l'UTF-8 valide et qu'il y en a au moins une ; sinon il est lu en page 850, octets tels quels, comme avant. Chaque ligne est convertie en page 850 pour l'affichage et l'édition (accents, cadres <code>╔═╗</code>...) ; un caractère que la page 850 n'a pas est montré par <b>?</b> ou par un signe proche (<b>E</b> pour l'euro, guillemets et tirets typographiques simplifiés).</li>
+<li><b>Enregistrement sans perte.</b> Une ligne non modifiée est recopiée octet par octet (caractères hors de la page 850, tabulations, espaces de fin, fin de ligne LF, CR LF ou CR) ; dans une ligne modifiée, le début et la fin communs avec le texte d'origine gardent leurs octets et seul l'endroit changé est réécrit en UTF-8 ; une ligne effacée puis remise reprend ses octets. Si des caractères hors de la page 850 devaient se perdre, une boîte le dit et demande de confirmer. Un fichier UTF-8 reste en UTF-8 (avec son BOM), un fichier en page 850 reste en page 850 ; un nouveau document est en page 850 avec des fins de ligne CR LF, comme avant.</li>
+<li><b>Indication.</b> La ligne d'état montre <b>UTF-8</b>, <b>UTF-8 BOM</b> ou <b>Page 850</b> ; <b>Fichier → Encodage</b> coche l'encodage de l'enregistrement, permet d'en choisir un autre (UTF-8, UTF-8 avec BOM, page de codes 850 : le fichier est marqué modifié) ou de <b>Rouvrir en UTF-8</b> / <b>Rouvrir en page 850</b> le fichier en forçant l'encodage.</li>
+<li><b>Autres lectures.</b> Le premier commentaire des exemples (Fichier → Exemples...) et la description d'un <code>Cargo.toml</code> sont convertis quand ils sont en UTF-8. RUSTC lit les octets du source comme avant : F9 enregistre les sources modifiés dans leur encodage.</li>
+</ul>
+
+<img width="640" height="480" alt="Rust Developer : ACCENTS.RS en UTF-8 : accents et cadre en page 850, euro montré par E, flèche, emoji et lettres grecques par ?, UTF-8 dans la ligne d'état" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_UTF8.png" />
+
+<img width="640" height="480" alt="Rust Developer : boîte qui annonce la perte de 6 caractères hors de la page 850 après l'effacement de la ligne 5" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_UTF8_PERTE.png" />
+
+<img width="640" height="480" alt="Rust Developer : menu Fichier, Encodage (UTF-8 coché, UTF-8 avec BOM, page de codes 850, Rouvrir en UTF-8, Rouvrir en page 850)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RUSTDEV_UTF8_MENU.png" />
+
+<b>Essais (QEMU, CD en direct).</b> <code>RUSTDEV /TEST</code> : <b>157 essais, 157 réussis</b> (28 nouveaux : détection de l'UTF-8, de la page 850 et des suites invalides, conversion aller-retour des 128 caractères de la page 850 ; fichiers UTF-8, UTF-8 avec BOM, page 850 avec CR LF et ^Z, emoji en CR LF et fichier vide ouverts puis enregistrés à l'identique ; ligne voisine modifiée, même ligne modifiée ailleurs, tabulation gardée, ligne effacée puis remise, ligne effacée : perte de 2 caractères annoncée ; Rouvrir en page 850 ; UTF-8 → page 850 et page 850 → UTF-8 ; les 36 exemples de <code>C:\RUST</code> enregistrés à l'identique ; BONJOUR.RS montre « compilé » ; <code>gwbasic.rs</code> : 5 921 lignes, 45 caractères hors de la page 850, enregistré à l'identique). À la main, sur <code>D:\U8\ACCENTS.RS</code> (UTF-8, LF : accents, cadre, « 5 € → total », emoji 😀, αβγ) : F2 sans modification ; un « é » copié en fin de la ligne 1 puis F2 ; la ligne 5 effacée : la boîte annonce 6 caractères perdus (réponse Non), Ctrl+Z puis F2 ; <code>COMP</code> ne trouve aucune différence avec le fichier attendu (351 octets : la ligne 1 finit par <code>C3 A9</code>, tout le reste est identique à l'original).
+
+<b>Limites</b> (les mêmes que dans C++ Developer) : l'éditeur travaille toujours en page 850 ; un caractère hors de cette page ne se tape pas, se montre par ? et se perd s'il est remplacé ou effacé à son endroit (la boîte le dit avant). Une ligne de plus de 250 colonnes est coupée à l'écran mais réécrite entière si elle n'est pas modifiée.
 
 ## TSC, compilateur TypeScript (TSC.PAS)
 
