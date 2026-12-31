@@ -73,6 +73,13 @@ Program RdpSrv;
   retire de l'image envoyee (WINQUERYPTRSPRITE de PMWIN.DLL) ; il suit
   donc la souris du client sans attendre le reseau. ClientPointer=0 dans
   RDPSRV.CFG (case de Serveur -> Parametres) : pointeur dans l'image.
+  Presse-papiers partage (demande 391) : canal virtuel statique
+  "cliprdr" (MS-RDPECLIP) ; un texte copie chez le client devient le
+  presse-papiers du systeme (KrnTaskCtl 140, page 850 : PM, Fenetre
+  OS/2, plein ecran, bash), et un texte copie dans OS2-Zero est annonce
+  au client (CF_UNICODETEXT) ; 32 Ko de texte au plus, ni fichiers ni
+  images. Clipboard=0 dans RDPSRV.CFG (case de Serveur -> Parametres) :
+  canal ignore.
 
   Fichiers : C:\RDPSRV\RDPSRV.CFG (reglages), RDPSRV.USR (comptes),
   RDPSRV.PEM (certificat et cle), RDPSRV.LOG ; D:\RDPSRV si C: n'est pas
@@ -128,6 +135,7 @@ Function KTicks : LongInt; External 'DOSCALLS' Name 'GetTickCount';
 Function KKbdCtl(Op, V : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnKbdCtl';
 Function KMonIo(Dev, Op, P : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnMonIo';
 Function KSesCtl(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
+Function KTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
 Function Sock_Init : LongInt; External 'TCPIP32' Name 'sock_init';
 Function SockSocket(D, T, P : LongInt) : LongInt; External 'TCPIP32' Name 'socket';
 Function SockBind(S, A, L : LongInt) : LongInt; External 'TCPIP32' Name 'bind';
@@ -3281,6 +3289,7 @@ Var
   CfgPort, CfgIdleMin, CfgMaxFail, CfgLockMin, CfgScanMs : LongInt;
   CfgLog : Boolean;
   CfgPtrCli : Boolean;              { pointeur dessine par le client (demande 218) }
+  CfgClip : Boolean;                { presse-papiers partage avec le client (demande 391) }
   NUsers : LongInt;
   UName : Array[0..MaxUsers - 1] Of String[20];
   UHash : Array[0..MaxUsers - 1] Of TB16;
@@ -3341,6 +3350,7 @@ Begin
   CfgPort := DefPort; CfgIdleMin := 0; CfgMaxFail := 5; CfgLockMin := 5; CfgScanMs := 80;
   CfgLog := True;
   CfgPtrCli := True;
+  CfgClip := True;
 End;
 
 Procedure CfgLoad;
@@ -3363,7 +3373,8 @@ Begin
         Else If Key = 'LOCKMINUTES' Then CfgLockMin := SVal(V, 5)
         Else If Key = 'SCANMS' Then CfgScanMs := SVal(V, 80)
         Else If Key = 'LOG' Then CfgLog := V <> '0'
-        Else If Key = 'CLIENTPOINTER' Then CfgPtrCli := V <> '0';
+        Else If Key = 'CLIENTPOINTER' Then CfgPtrCli := V <> '0'
+        Else If Key = 'CLIPBOARD' Then CfgClip := V <> '0';
       End;
       L := '';
     End
@@ -3388,6 +3399,7 @@ Begin
   BufAdd(B, 'ScanMs=' + IStr(CfgScanMs) + Crlf);
   BufAdd(B, 'Log=' + IStr(Ord(CfgLog)) + Crlf);
   BufAdd(B, 'ClientPointer=' + IStr(Ord(CfgPtrCli)) + Crlf);
+  BufAdd(B, 'Clipboard=' + IStr(Ord(CfgClip)) + Crlf);
   CfgSave := WriteFileBuf(DataDir + '\RDPSRV.CFG', B.P, B.Len);
   BufFree(B);
 End;
@@ -4268,6 +4280,11 @@ Var
   InfoUser, InfoDom : String[64];
   NChan : LongInt;
   ChanIds : Array[0..30] Of LongInt;
+  { noms et options des canaux virtuels demandes (CS_NET) : le canal
+    "cliprdr" porte le presse-papiers (demande 391) }
+  ChanNames : Array[0..30] Of String[8];
+  ChanOpts : Array[0..30] Of LongInt;
+  ClipChan, ClipOpt : LongInt;         { canal "cliprdr" (0 : absent) et ses options }
   UserChan : LongInt;
   FastOut, NoBmpHdr, Active, Suppress, InfoSeen : Boolean;
   MouBtn, MouX, MouY : LongInt;
@@ -4440,7 +4457,7 @@ Begin
 End;
 
 Function ConnectInitial(N : LongInt) : Boolean;
-Var P, E, T, L, H, K, Bt, Bl, Q, C : LongInt;
+Var P, E, T, L, H, K, Bt, Bl, Q, C, I, Ch : LongInt;
 Begin
   ConnectInitial := False;
   If Not BerAt(7, N, T, L, H) Or (T <> $7F65) Then Exit;
@@ -4477,6 +4494,19 @@ Begin
       C := G32(@Pdu, Q + 4);
       If C > 30 Then C := 30;
       If 8 + C * 12 <= Bl Then NChan := C;
+      For K := 0 To NChan - 1 Do
+      Begin
+        ChanNames[K] := '';
+        I := 0;
+        While (I < 8) And (Pdu[Q + 8 + K * 12 + I] <> 0) Do
+        Begin
+          Ch := Pdu[Q + 8 + K * 12 + I];
+          If (Ch >= 65) And (Ch <= 90) Then Ch := Ch + 32;
+          ChanNames[K] := ChanNames[K] + Chr(Ch);
+          Inc(I);
+        End;
+        ChanOpts[K] := G32(@Pdu, Q + 16 + K * 12);
+      End;
     End;
     Q := Q + Bl;
   End;
@@ -4541,6 +4571,14 @@ Begin
     BufAddC(U, 0); BufAddC(U, 0);
   End;
   UserChan := IoChan + 1 + NChan;
+  { canal du presse-papiers (demande 391) }
+  ClipChan := 0; ClipOpt := 0;
+  If CfgClip Then
+    For K := 0 To NChan - 1 Do
+      If ChanNames[K] = 'cliprdr' Then
+      Begin
+        ClipChan := ChanIds[K]; ClipOpt := ChanOpts[K];
+      End;
   If UserChan < 1007 Then UserChan := 1007;
   { GCC Conference Create Response (PER) }
   BufAddC(G, 0); BufAddC(G, 5); BufAddC(G, 0); BufAddC(G, $14); BufAddC(G, $7C); BufAddC(G, 0); BufAddC(G, 1);
@@ -5361,6 +5399,414 @@ Begin
   L := 0; T := 0; R := 0; B := 0;
 End;
 
+{ ==================================================================== }
+{ Presse-papiers partage (demande 391) : canal virtuel statique         }
+{ "cliprdr" (MS-RDPECLIP), texte seulement                              }
+{ ==================================================================== }
+{ Le client RDP (case Presse-papiers de Connexion Bureau a distance,
+  /clipboard de FreeRDP) demande le canal "cliprdr" dans CS_NET ; le
+  serveur lui donne un numero MCS (SC_NET) et le client s'y joint.
+  Chaque message passe dans une ou plusieurs PDU MCS du canal, precedees
+  de l'en-tete CHANNEL_PDU_HEADER (longueur totale, drapeaux FIRST 1,
+  LAST 2, SHOW_PROTOCOL 10h) : les morceaux du client sont recolles dans
+  VcBuf, ceux du serveur font au plus 1600 octets (VCChunkSize de la
+  Virtual Channel Capability).
+
+  Echanges (en-tete CLIPRDR_HEADER : msgType, msgFlags, dataLen) :
+    - session active (Font Map envoye) : le serveur envoie CB_CLIP_CAPS
+      (7, version 2, sans noms longs : liste de formats a noms courts de
+      32 octets) puis CB_MONITOR_READY (1) ;
+    - le client repond CB_CLIP_CAPS puis CB_FORMAT_LIST (2) avec les
+      formats de son presse-papiers, et de meme a chaque copie : le
+      serveur accuse (CB_FORMAT_LIST_RESPONSE 3, CB_RESPONSE_OK) et
+      demande tout de suite le texte (CB_FORMAT_DATA_REQUEST 4) en
+      CF_UNICODETEXT (13), sinon CF_TEXT (1, Windows-1252) ou CF_OEMTEXT
+      (7, page 850) ; la reponse (CB_FORMAT_DATA_RESPONSE 5) est
+      convertie en page 850 (comme VBOXGST : guillemets et tirets
+      typographiques remplaces, caracteres absents de la page 850 : ?)
+      et devient le presse-papiers texte du systeme (KrnTaskCtl 140) ;
+      PMWIN.DLL le recopie en CF_TEXT dans Presentation Manager en
+      300 ms au plus, et les sessions plein ecran le collent par Maj+Inser ;
+    - texte copie dans OS2-Zero (Presentation Manager, Ctrl+Inser en
+      plein ecran, bash...) : la version du presse-papiers du systeme
+      (KrnTaskCtl 142) change ; le serveur l'examine toutes les 300 ms et
+      annonce CF_UNICODETEXT au client (CB_FORMAT_LIST) ; quand
+      l'utilisateur colle chez le client, celui-ci demande le texte
+      (CB_FORMAT_DATA_REQUEST 13) et le serveur le lui rend en UTF-16
+      (fins de ligne CR LF, 0 final) ; un autre format : CB_RESPONSE_FAIL ;
+    - un texte venu du client n'est pas renvoye au client (ClipSeen = la
+      version qu'il a produite) ;
+    - textes de 32 Ko au plus (presse-papiers du systeme) ; fichiers,
+      images et formats riches ne sont pas transmis (pas annonces).
+  Clipboard=0 dans RDPSRV.CFG (case de Serveur -> Parametres) : le canal
+  est ignore, rien n'est partage.
+  Sous Linux (essais) : le presse-papiers du systeme est le fichier
+  nomme par RDPSRV_CLIPIN (relu a chaque examen) ; le texte recu du
+  client est ecrit dans RDPSRV_CLIPOUT. }
+
+Const
+  ClipCap = 32767;                     { presse-papiers du systeme : 32 Ko }
+  VcCap = 140000;                      { message recolle (le reste est ignore) }
+  VcChunk = 1600;
+  { Windows-1252 80h a 9Fh -> Unicode }
+  W1252 : Array[0..31] Of LongInt = (
+    $20AC, $003F, $201A, $0192, $201E, $2026, $2020, $2021, $02C6, $2030, $0160, $2039, $0152, $003F,
+    $017D, $003F, $003F, $2018, $2019, $201C, $201D, $2022, $2013, $2014, $02DC, $2122, $0161, $203A,
+    $0153, $003F, $017E, $0178);
+  { page de codes 850 -> Unicode (80h a FFh) }
+  Cp850 : Array[0..127] Of LongInt = (
+    $00C7, $00FC, $00E9, $00E2, $00E4, $00E0, $00E5, $00E7, $00EA, $00EB, $00E8, $00EF, $00EE, $00EC,
+    $00C4, $00C5, $00C9, $00E6, $00C6, $00F4, $00F6, $00F2, $00FB, $00F9, $00FF, $00D6, $00DC, $00F8,
+    $00A3, $00D8, $00D7, $0192, $00E1, $00ED, $00F3, $00FA, $00F1, $00D1, $00AA, $00BA, $00BF, $00AE,
+    $00AC, $00BD, $00BC, $00A1, $00AB, $00BB, $2591, $2592, $2593, $2502, $2524, $00C1, $00C2, $00C0,
+    $00A9, $2563, $2551, $2557, $255D, $00A2, $00A5, $2510, $2514, $2534, $252C, $251C, $2500, $253C,
+    $00E3, $00C3, $255A, $2554, $2569, $2566, $2560, $2550, $256C, $00A4, $00F0, $00D0, $00CA, $00CB,
+    $00C8, $0131, $00CD, $00CE, $00CF, $2518, $250C, $2588, $2584, $00A6, $00CC, $2580, $00D3, $00DF,
+    $00D4, $00D2, $00F5, $00D5, $00B5, $00FE, $00DE, $00DA, $00DB, $00D9, $00FD, $00DD, $00AF, $00B4,
+    $00AD, $00B1, $2017, $00BE, $00B6, $00A7, $00F7, $00B8, $00B0, $00A8, $00B7, $00B9, $00B3, $00B2,
+    $25A0, $00A0);
+
+Var
+  ClipOn : Boolean;                    { Monitor Ready envoye }
+  ClipSeen, ClipNext, ClipAsk : LongInt;
+  ClipRecv, ClipSent : LongInt;        { textes recus du client et envoyes au client }
+  ClipTxt : Array[0..ClipCap + 1] Of Byte;
+  VcBuf : Array[0..VcCap - 1] Of Byte;
+  VcLen, VcTot : LongInt;
+  VcOut : Array[0..ClipCap * 2 + 64] Of Byte;
+{$IFNDEF OS2PC}
+  TstClipSeq, TstClipLen : LongInt;
+  TstClip : Array[0..ClipCap + 1] Of Byte;
+{$ENDIF}
+
+{ --- presse-papiers texte du systeme (page 850) --- }
+{$IFDEF OS2PC}
+Function ClipSeqNow : LongInt;
+Begin
+  ClipSeqNow := KTaskCtl(142, 0, 0, 0);
+End;
+
+{ texte dans ClipTxt (0 final) ; rend sa longueur }
+Function ClipGet : LongInt;
+Var N : LongInt;
+Begin
+  N := KTaskCtl(141, LongInt(@ClipTxt), ClipCap + 1, 0);
+  If N > ClipCap Then N := ClipCap;
+  If N < 0 Then N := 0;
+  ClipTxt[N] := 0;
+  ClipGet := N;
+End;
+
+{ ClipTxt (N octets) devient le presse-papiers ; rend la nouvelle version }
+Function ClipPut(N : LongInt) : LongInt;
+Begin
+  ClipTxt[N] := 0;
+  ClipPut := KTaskCtl(140, LongInt(@ClipTxt), N, 0);
+End;
+{$ELSE}
+Function ClipSeqNow : LongInt;
+Var H, N, K : LongInt; B : Array[0..ClipCap] Of Byte; Same : Boolean;
+Begin
+  ClipSeqNow := TstClipSeq;
+  If PEnv('RDPSRV_CLIPIN') = '' Then Exit;
+  If Not POpenRead(PEnv('RDPSRV_CLIPIN'), H) Then Exit;
+  N := PRead(H, @B, ClipCap);
+  PClose(H);
+  If N < 0 Then N := 0;
+  Same := N = TstClipLen;
+  K := 0;
+  While Same And (K < N) Do
+  Begin
+    If B[K] <> TstClip[K] Then Same := False;
+    Inc(K);
+  End;
+  If Same Then Exit;
+  Move(B, TstClip, N);
+  TstClipLen := N;
+  Inc(TstClipSeq);
+  ClipSeqNow := TstClipSeq;
+End;
+
+Function ClipGet : LongInt;
+Begin
+  Move(TstClip, ClipTxt, TstClipLen);
+  ClipTxt[TstClipLen] := 0;
+  ClipGet := TstClipLen;
+End;
+
+Function ClipPut(N : LongInt) : LongInt;
+Var H : LongInt;
+Begin
+  ClipTxt[N] := 0;
+  If PEnv('RDPSRV_CLIPOUT') <> '' Then
+    If POpenWrite(PEnv('RDPSRV_CLIPOUT'), False, H) Then
+    Begin
+      Dummy := PWrite(H, @ClipTxt, N);
+      PClose(H);
+    End;
+  { le fichier d'entree n'est pas change : la version suit le texte recu }
+  Inc(TstClipSeq);
+  ClipPut := TstClipSeq;
+End;
+{$ENDIF}
+
+{ --- conversions --- }
+
+Function UniTo850(C : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  If C < $80 Then
+  Begin
+    UniTo850 := C;
+    Exit;
+  End;
+  UniTo850 := Ord('?');
+  For K := 0 To 127 Do
+    If Cp850[K] = C Then
+    Begin
+      UniTo850 := $80 + K;
+      Exit;
+    End;
+  Case C Of
+    $2018, $2019, $201A, $2032 : UniTo850 := 39;
+    $201C, $201D, $201E, $2033 : UniTo850 := 34;
+    $2010, $2011, $2012, $2013, $2014, $2015, $2212 : UniTo850 := 45;
+    $2022 : UniTo850 := $FA;
+    $2026 : UniTo850 := 46;
+    $2002, $2003, $2009, $200A, $202F : UniTo850 := 32;
+    $200B, $200C, $200D, $FEFF : UniTo850 := -1;    { invisibles : omis }
+  End;
+End;
+
+{ texte du client (VcBuf[O..O+L), format Fmt) -> ClipTxt ; rend la longueur }
+Function FromClient(O, L, Fmt : LongInt) : LongInt;
+Var K, N, C, D : LongInt;
+Begin
+  N := 0; K := 0;
+  While (K < L) And (N < ClipCap) Do
+  Begin
+    If Fmt = 13 Then
+    Begin
+      If K + 1 >= L Then Break;
+      C := VcBuf[O + K] Or (VcBuf[O + K + 1] Shl 8);
+      K := K + 2;
+      If (C >= $D800) And (C <= $DBFF) Then
+      Begin
+        K := K + 2;                    { hors du plan de base (emoji...) }
+        C := Ord('?');
+      End;
+    End
+    Else
+    Begin
+      C := VcBuf[O + K];
+      Inc(K);
+      If Fmt = 7 Then
+      Begin
+        If C >= $80 Then C := Cp850[C - $80];
+      End
+      Else If (C >= $80) And (C <= $9F) Then C := W1252[C - $80];
+    End;
+    If C = 0 Then Break;
+    D := UniTo850(C);
+    If D >= 0 Then
+    Begin
+      If D = 0 Then D := Ord('?');
+      ClipTxt[N] := D;
+      Inc(N);
+      If (C = $2026) And (N + 2 <= ClipCap) Then
+      Begin
+        ClipTxt[N] := 46; ClipTxt[N + 1] := 46;
+        N := N + 2;
+      End;
+    End;
+  End;
+  ClipTxt[N] := 0;
+  FromClient := N;
+End;
+
+{ ClipTxt (N octets, page 850) -> VcOut + 8 en UTF-16 (CR LF, 0 final) ;
+  rend la taille en octets }
+Function ToClient(N : LongInt) : LongInt;
+Var K, M, C, P : LongInt;
+Begin
+  M := 8; P := 0;
+  For K := 0 To N - 1 Do
+  Begin
+    C := ClipTxt[K];
+    If M + 6 > SizeOf(VcOut) Then Break;
+    If (C = 10) And (P <> 13) Then
+    Begin
+      VcOut[M] := 13; VcOut[M + 1] := 0;
+      M := M + 2;
+    End;
+    If C >= $80 Then C := Cp850[C - $80];
+    VcOut[M] := C And 255; VcOut[M + 1] := C Shr 8;
+    M := M + 2;
+    P := ClipTxt[K];
+  End;
+  VcOut[M] := 0; VcOut[M + 1] := 0;
+  ToClient := M + 2 - 8;
+End;
+
+{ --- envoi d'un message CLIPRDR (VcOut : en-tete + Len octets) --- }
+Function ClipSend(Typ, Fl, Len : LongInt) : Boolean;
+Var Tot, O, C, F : LongInt;
+Begin
+  ClipSend := True;
+  If ClipChan = 0 Then Exit;
+  S16(@VcOut, 0, Typ); S16(@VcOut, 2, Fl); S32(@VcOut, 4, Len);
+  Tot := Len + 8;
+  O := 0;
+  Repeat
+    C := Tot - O;
+    If C > VcChunk Then C := VcChunk;
+    F := 0;
+    If O = 0 Then F := F Or 1;
+    If O + C >= Tot Then F := F Or 2;
+    If (ClipOpt And $00200000) <> 0 Then F := F Or $10;
+    S32(@Tx, 15, Tot); S32(@Tx, 19, F);
+    Move(VcOut[O], Tx[23], C);
+    If Not SendMcs(ClipChan, C + 8) Then
+    Begin
+      ClipSend := False;
+      Exit;
+    End;
+    O := O + C;
+  Until O >= Tot;
+End;
+
+{ debut de la session active : capacites et Monitor Ready }
+Function ClipStart : Boolean;
+Begin
+  ClipStart := True;
+  If (ClipChan = 0) Or ClipOn Or Not CfgClip Then Exit;
+  ClipOn := True;
+  ClipSeen := ClipSeqNow;
+  ClipNext := PTicks + 300;
+  { CLIPRDR_CAPS : 1 jeu, CB_CAPSTYPE_GENERAL (12 octets), version 2, sans drapeaux }
+  S16(@VcOut, 8, 1); S16(@VcOut, 10, 0);
+  S16(@VcOut, 12, 1); S16(@VcOut, 14, 12); S32(@VcOut, 16, 2); S32(@VcOut, 20, 0);
+  If Not ClipSend(7, 0, 16) Then
+  Begin
+    ClipStart := False;
+    Exit;
+  End;
+  ClipStart := ClipSend(1, 0, 0);
+  LogMsg('Presse-papiers partag'#130' avec le client (canal cliprdr).');
+End;
+
+{ toutes les 300 ms : texte copie dans OS2-Zero -> annonce au client }
+Function ClipPoll : Boolean;
+Var S : LongInt;
+Begin
+  ClipPoll := True;
+  If Not ClipOn Then Exit;
+  If PTicks - ClipNext < 0 Then Exit;
+  ClipNext := PTicks + 300;
+  S := ClipSeqNow;
+  If (S = 0) Or (S = ClipSeen) Then Exit;
+  ClipSeen := S;
+  { CB_FORMAT_LIST : CF_UNICODETEXT, nom court vide (32 octets) }
+  FillChar(VcOut[8], 36, 0);
+  S32(@VcOut, 8, 13);
+  ClipPoll := ClipSend(2, 0, 36);
+End;
+
+{ message CLIPRDR complet du client (VcBuf, L octets) }
+Function ClipMsg(L : LongInt) : Boolean;
+Var Typ, Fl, Dl, K, F, Best, N : LongInt;
+Begin
+  ClipMsg := True;
+  If (L < 8) Or Not ClipOn Then Exit;
+  Typ := G16(@VcBuf, 0); Fl := G16(@VcBuf, 2); Dl := G32(@VcBuf, 4);
+  If (Dl < 0) Or (Dl > L - 8) Then Dl := L - 8;
+  Case Typ Of
+    2 :
+      Begin
+        { CB_FORMAT_LIST : accuse, puis demande le texte s'il y en a }
+        If Not ClipSend(3, 1, 0) Then
+        Begin
+          ClipMsg := False;
+          Exit;
+        End;
+        Best := 0;
+        K := 0;
+        While K + 36 <= Dl Do
+        Begin
+          F := G32(@VcBuf, 8 + K);
+          If F = 13 Then Best := 13
+          Else If (F = 1) And (Best <> 13) Then Best := 1
+          Else If (F = 7) And (Best = 0) Then Best := 7;
+          K := K + 36;
+        End;
+        ClipAsk := Best;
+        If Best <> 0 Then
+        Begin
+          S32(@VcOut, 8, Best);
+          ClipMsg := ClipSend(4, 0, 4);
+        End;
+      End;
+    4 :
+      Begin
+        { CB_FORMAT_DATA_REQUEST : le texte d'OS2-Zero en UTF-16 }
+        F := 0;
+        If Dl >= 4 Then F := G32(@VcBuf, 8);
+        If F = 13 Then
+        Begin
+          N := ToClient(ClipGet);
+          Inc(ClipSent);
+          ClipMsg := ClipSend(5, 1, N);
+        End
+        Else ClipMsg := ClipSend(5, 2, 0);
+      End;
+    5 :
+      Begin
+        { CB_FORMAT_DATA_RESPONSE : texte du client -> OS2-Zero }
+        If ((Fl And 1) <> 0) And (ClipAsk <> 0) Then
+        Begin
+          N := FromClient(8, Dl, ClipAsk);
+          ClipSeen := ClipPut(N);
+          Inc(ClipRecv);
+        End;
+        ClipAsk := 0;
+      End;
+    8 :
+      Begin
+        { CB_FILECONTENTS_REQUEST (jamais annonce) : refus }
+        F := 0;
+        If Dl >= 4 Then F := G32(@VcBuf, 8);
+        S32(@VcOut, 8, F);
+        ClipMsg := ClipSend(9, 2, 4);
+      End;
+  End;
+End;
+
+{ PDU du canal "cliprdr" : morceau en Pdu[P..N) apres l'en-tete du canal }
+Function ClipChunk(P, N : LongInt) : Boolean;
+Var Tot, Fl, C : LongInt;
+Begin
+  ClipChunk := True;
+  If P + 8 > N Then Exit;
+  Tot := G32(@Pdu, P); Fl := G32(@Pdu, P + 4);
+  P := P + 8;
+  If (Fl And 1) <> 0 Then
+  Begin
+    VcLen := 0; VcTot := Tot;
+  End;
+  C := N - P;
+  If VcLen + C > VcCap Then C := VcCap - VcLen;
+  If C > 0 Then
+  Begin
+    Move(Pdu[P], VcBuf[VcLen], C);
+    VcLen := VcLen + C;
+  End;
+  If (Fl And 2) <> 0 Then
+  Begin
+    ClipChunk := ClipMsg(VcLen);
+    VcLen := 0;
+  End;
+End;
+
 { PDU MCS du client (Pdu, N) ; rend Faux si la session doit finir }
 Function McsPdu(N : LongInt) : Boolean;
 Var Op, P, Ch, Fl : LongInt;
@@ -5394,6 +5840,11 @@ Begin
       Begin
         Ch := G16B(@Pdu, 10);
         If (Pdu[13] And $80) <> 0 Then P := 15 Else P := 14;
+        If (Ch = ClipChan) And (ClipChan <> 0) Then
+        Begin
+          McsPdu := ClipChunk(P, N);
+          Exit;
+        End;
         If Ch <> IoChan Then Exit;
         If P + 4 > N Then Exit;
         { en-tete de securite seulement pour Client Info (premiere PDU du
@@ -5441,6 +5892,7 @@ Begin
   PtrCli := False; PtrSent := 0; PtrCached := 0; SprCnt := 0;
   CliColorPtr := 0; CliPtrCache := 0;
   For K := 0 To 4095 Do SprRow[K] := -1;
+  ClipChan := 0; ClipOn := False; ClipAsk := 0; VcLen := 0; ClipRecv := 0; ClipSent := 0;
   InfoUser := ''; InfoDom := '';
   NlaUser := '';
   Inc(StatConn);
@@ -5523,6 +5975,18 @@ Begin
         End;
         NextScan := PTicks + CfgScanMs;
       End;
+      { presse-papiers (demande 391) : Monitor Ready, puis copies d'OS2-Zero }
+      If (ClipChan <> 0) And Not ClipOn Then
+        If Not ClipStart Then
+        Begin
+          Ok := False;
+          Break;
+        End;
+      If Not ClipPoll Then
+      Begin
+        Ok := False;
+        Break;
+      End;
       K := NextScan - PTicks;
       If K < 1 Then K := 1;
       If K > CfgScanMs Then K := CfgScanMs;
@@ -5588,8 +6052,11 @@ Begin
     Dummy := Ord(SendTpkt(2));
   End;
   K := (PTicks - SessT0) Div 1000;
+  If ClipOn Then Why := ', presse-papiers : ' + IStr(ClipRecv) + ' re'#135'u(s), ' + IStr(ClipSent) + ' envoy'#130'(s)'
+  Else Why := '';
   LogMsg('Session termin'#130'e : ' + SessUser + ' (' + RdpWhy + ', ' + IStr(K Div 60) + ' min ' + IStr(K Mod 60) +
-         ' s, ' + IStr(TBytesOut Div 1024) + ' Ko envoy'#130's).');
+         ' s, ' + IStr(TBytesOut Div 1024) + ' Ko envoy'#130's' + Why + ').');
+  ClipOn := False; ClipChan := 0;
   SessOn := False;
   FreeMem(Prev, PrevSize); Prev := Nil;
   ScrClose;
@@ -6179,9 +6646,15 @@ Begin
   Else
     SecAdd(4, 2, SecOk, 'D'#130'connexion apr'#138's ' + IStr(CfgIdleMin) + ' min d''inactivit'#130,
       'Une session oubli'#130'e est ferm'#130'e rapidement.', 'Rien '#133' faire.');
-  SecAdd(4, 2, SecOk, 'Canaux virtuels ignor'#130's : rien n''est partag'#130,
-    'Presse-papiers, lecteurs, imprimantes et son du client ne sont pas reli'#130's '#133' OS/2-0 : pas de fichiers ' +
-    'copi'#130's par la session.', 'Rien '#133' faire.');
+  If CfgClip Then
+    SecAdd(4, 0, SecInfo, 'Presse-papiers partag'#130' avec le client (texte)',
+      'Un texte copi'#130' sur le poste client arrive dans OS2-Zero, et l''inverse ; lecteurs, imprimantes et son ' +
+      'ne sont pas reli'#130's (pas de fichiers copi'#130's par la session).',
+      'Param'#138'tres : d'#130'cochez Presse-papiers si les textes ne doivent pas sortir du poste.')
+  Else
+    SecAdd(4, 2, SecOk, 'Canaux virtuels ignor'#130's : rien n''est partag'#130,
+      'Presse-papiers, lecteurs, imprimantes et son du client ne sont pas reli'#130's '#133' OS/2-0 : pas de fichiers ' +
+      'copi'#130's par la session.', 'Rien '#133' faire.');
   If SrvRun Then S := 'Serveur en marche (port ' + IStr(SrvPort) + ')' Else S := 'Serveur arr'#136't'#130;
   If AutoKnown Then
     If AutoOn Then S := S + ', d'#130'marre avec OS/2' Else S := S + ', d'#130'marrage manuel';
@@ -6943,7 +7416,7 @@ End;
 { 1 : parametres }
 Procedure OpenSettings;
 Begin
-  DlgOpen(1, 'Param'#138'tres du serveur', 560, 328);
+  DlgOpen(1, 'Param'#138'tres du serveur', 560, 356);
   Lbl('Port d'''#130'coute (TCP) :', 12, 14, 340);
   Dummy := Entry(idE0, IStr(CfgPort), 360, 14, 90, 0);
   Lbl('D'#130'connexion apr'#138's inactivit'#130' (min, 0 : jamais) :', 12, 44, 340);
@@ -6957,8 +7430,9 @@ Begin
   Dummy := CheckBox(idChk0, 'Journal des connexions (RDPSRV.LOG)', CfgLog, 12, 170);
   Dummy := CheckBox(idChk0 + 1, 'D'#130'marrer le serveur avec OS/2 (CONFIG.SYS)', AutoStartOn, 12, 198);
   Dummy := CheckBox(idChk0 + 2, 'Pointeur dessin'#130' par le client (souris fluide)', CfgPtrCli, 12, 226);
-  Lbl('TLS et NLA sont toujours exig'#130's (pas de RDP en clair).', 12, 254, 540);
-  Buttons(290);
+  Dummy := CheckBox(idChk0 + 3, 'Presse-papiers partag'#130' avec le client (texte)', CfgClip, 12, 254);
+  Lbl('TLS et NLA sont toujours exig'#130's (pas de RDP en clair).', 12, 282, 540);
+  Buttons(318);
   Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(DlgCl, idE0));
 End;
 
@@ -6983,6 +7457,7 @@ Begin
   CfgLog := Checked(idChk0);
   Auto := Checked(idChk0 + 1);
   CfgPtrCli := Checked(idChk0 + 2);
+  CfgClip := Checked(idChk0 + 3);
   If Not CfgSave Then
     Dummy := Ask('Impossible d'''#130'crire ' + DataDir + '\RDPSRV.CFG.', 'Param'#138'tres', MB_OK Or MB_ICONERROR);
   If Auto <> AutoStartOn Then
@@ -7503,7 +7978,7 @@ Begin
   ArCmd('L|100|287|M|MCS Connect Initial/Response (GCC), Erect, Attach');
   ArCmd('D|M|92|305|540|305');
   ArCmd('N|4|320|11');
-  ArCmd('L|100|314|M|Channel Join ; Client Info ; licence (client valide)');
+  ArCmd('L|100|314|M|Channel Join (E/S, cliprdr) ; Client Info ; licence');
   ArCmd('D|M|92|332|540|332');
   ArCmd('N|4|347|12');
   ArCmd('L|100|341|M|Demand/Confirm Active ; Synchronize, Control, Font');
