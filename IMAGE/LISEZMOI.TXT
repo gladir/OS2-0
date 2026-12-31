@@ -12691,3 +12691,21 @@ deviennent "?". Texte seulement, 32 Ko au plus ; ni images ni fichiers.
 Serveur -> Parametres : case "Presse-papiers partage avec le client
 (texte)", cochee par defaut (Clipboard=0 dans RDPSRV.CFG : canal
 ignore). Le journal compte les textes recus et envoyes par session.
+
+Modula-2, Oberon, PL/1 et Pascal/4 Developer : sources UTF-8
+------------------------------------------------------------
+
+Les editeurs de Modula-2 Developer, Oberon Developer, PL/1 Developer et
+Pascal/4 Developer reconnaissent maintenant les sources en UTF-8 (marque
+BOM, ou suites UTF-8 valides), comme C++ Developer : ils les montrent en
+page de codes 850 ("dependance" et non plus "d" suivi de deux cadres)
+et les reenregistrent sans perte. Une ligne non modifiee est recopiee
+octet par octet ; dans une ligne modifiee, seul l'endroit change est
+reecrit, et un caractere absent de la page 850 (montre par ? ou par un
+signe proche, E pour l'euro) qu'on n'a pas touche reste dans le
+fichier. S'il devait se perdre (ligne effacee...), une boite le dit
+avant d'enregistrer. La ligne d'etat montre l'encodage (UTF-8, UTF-8
+BOM ou Page 850) ; Fichier, Encodage choisit celui de l'enregistrement
+ou rouvre le fichier en UTF-8 ou en page 850. Un fichier en page 850
+reste en page 850. Pascal/4 Developer recoit aussi un mode d'essai :
+P4DEV /TEST (resultats sur la sortie standard et sur COM1).
