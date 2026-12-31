@@ -1115,7 +1115,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/RDPSRV.PAS</b></td>
-			<td>Serveur Bureau à distance (dossier Outils réseau du bureau) : serveur RDP (port 3389) toujours chiffré (TLS 1.3 ou 1.2) et authentifié avant la session (NLA : CredSSP, NTLMv2), comptes et mots de passe obligatoires, fenêtre de Presentation Manager à menus déroulants (Paramètres, Utilisateurs), paramètres <code>/?</code>, <code>/START</code>, <code>/PORT:n</code> ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS, désactivé par défaut. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+			<td>Serveur Bureau à distance (dossier Outils réseau du bureau) : serveur RDP (port 3389) toujours chiffré (TLS 1.3 ou 1.2) et authentifié avant la session (NLA : CredSSP, NTLMv2), comptes et mots de passe obligatoires, fenêtre de Presentation Manager à menus déroulants (Paramètres, Utilisateurs), paramètres <code>/?</code>, <code>/START</code>, <code>/PORT:n</code> ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS, désactivé par défaut. Se compile aussi avec Free Pascal pour les essais sous Linux. Presse-papiers texte partagé avec le client (canal <code>cliprdr</code>, demande 391).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/SSHSRV.PAS</b></td>
