@@ -12635,3 +12635,59 @@ Exemples :
   RAR a -r -s SAUVE.RAR C:\TRAVAIL\*.*
   RAR t SAUVE.RAR
   RAR x SAUVE.RAR D:\SORTIE\
+
+Ada, Assembler, Cobol et Fortran 77 Developer : sources UTF-8
+-------------------------------------------------------------
+
+Les editeurs d'Ada Developer, d'Assembler Developer, de Cobol Developer
+et de Fortran 77 Developer lisaient les sources octet par octet : un
+fichier en UTF-8 montrait deux signes sans rapport a la place de chaque
+lettre accentuee. Ils suivent maintenant la methode de C++ Developer :
+un source UTF-8 (marque BOM, ou suites UTF-8 valides) est montre en page
+de codes 850 ; un caractere absent de cette page est montre par ? (ou E
+pour l'euro). A l'enregistrement, une ligne non modifiee est recopiee
+octet par octet et, dans une ligne modifiee, seul l'endroit change est
+reecrit : le fichier reste en UTF-8 (avec sa marque BOM et ses fins de
+ligne) et ne perd rien ; si un caractere hors de la page 850 devait se
+perdre (ligne effacee...), une boite le dit avant d'ecrire. La ligne
+d'etat montre l'encodage (UTF-8, UTF-8 BOM ou Page 850) ; le menu
+Fichier, Encodage choisit celui de l'enregistrement ou rouvre le fichier
+en UTF-8 ou en page 850. Un source en page 850 reste en page 850.
+
+Rust, C# et Pascal Developer : sources UTF-8 dans l'editeur
+-----------------------------------------------------------
+Corrige : Rust Developer (RUSTDEV), Zero C# Developer (CSDEV) et
+Pascal Developer (PASDEV) lisaient les sources octet par octet ; un
+source en UTF-8 (les exemples de C:\RUST, gwbasic.rs de corail-Brown)
+montrait ses octets bruts dans la police de PM, par exemple
+"d|-pendance" au lieu de "dependance". Ces trois EDI reprennent la
+methode de C++ Developer (demande 381) : un fichier qui commence par
+la marque EF BB BF (BOM), ou dont toutes les suites d'octets de 80h et
+plus sont de l'UTF-8 valide, est montre en page 850 (accents et
+cadres) ; un caractere que la page 850 n'a pas est montre par ? ou par
+un signe proche (E pour l'euro). L'enregistrement ne perd rien : une
+ligne non modifiee est recopiee octet par octet, et dans une ligne
+modifiee seul l'endroit change est reecrit. Si des caracteres hors de
+la page 850 devaient se perdre (ligne effacee), une boite le dit et
+demande de confirmer. La ligne d'etat montre l'encodage (UTF-8,
+UTF-8 BOM ou Page 850) ; Fichier, Encodage choisit celui de
+l'enregistrement, ou rouvre le fichier en UTF-8 ou en page 850.
+Pascal Developer lit et ecrit maintenant ses fichiers par blocs de
+32 Ko, et PASDEV /TEST fait les essais de l'UTF-8 sur COM1.
+RUSTDEV /TEST fait 157 essais, CSDEV /TEST 66, PASDEV /TEST 26.
+
+Serveur Bureau a distance : presse-papiers partage (demande 391)
+----------------------------------------------------------------
+
+Le presse-papiers du Bureau a distance fonctionne : RDPSRV sert le canal
+virtuel "cliprdr" (MS-RDPECLIP, texte), demande par la case
+Presse-papiers de la Connexion Bureau a distance de Windows ou par
++clipboard de FreeRDP. Un texte copie chez le client devient le
+presse-papiers du systeme (page 850) et se colle dans les programmes PM,
+une Fenetre OS/2, une session plein ecran (Maj+Inser) ou Bash
+(xclip -o) ; un texte copie dans OS2-Zero est annonce au client et s'y
+colle (UTF-16). Les caracteres absents de la page 850 (euro, emoji)
+deviennent "?". Texte seulement, 32 Ko au plus ; ni images ni fichiers.
+Serveur -> Parametres : case "Presse-papiers partage avec le client
+(texte)", cochee par defaut (Clipboard=0 dans RDPSRV.CFG : canal
+ignore). Le journal compte les textes recus et envoyes par session.
