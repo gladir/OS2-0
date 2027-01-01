@@ -72,6 +72,17 @@ Library RDPDR;
   Cache : la derniere liste de dossier (FS_FINDFIRST) sert 3 s aux
   FS_PATHINFO qui suivent (l'Explorateur consulte chaque fichier qu'il
   vient de lister) ; toute modification par ce FSD le vide.
+  Debit : chaque requete fait un aller-retour par RDPSRV et le reseau ;
+  les programmes lisent et ecrivent souvent par petits morceaux (COPY de
+  CMD.EXE : 16 000 octets). Lecture anticipee : une petite lecture
+  demande 60 Ko, gardes pour les lectures suivantes du meme fichier.
+  Ecriture differee : les petites ecritures contigues d'un meme fichier
+  sont regroupees jusqu'a 60 Ko, envoyees avant toute autre operation
+  (DrEnter), a la fermeture et par DosResetBuffer (FS_COMMIT) ; une
+  erreur d'envoi est rendue par FS_CLOSE ou FS_COMMIT.
+  Casse : un client sous Linux ou macOS distingue majuscules et
+  minuscules, OS/2 non ; apres un "introuvable", le chemin est refait
+  avec la casse des noms du client (FixCase) et la requete reessayee.
   RDPDRLASTERROR rend le texte de la derniere erreur, RDPDRDRIVES les
   unites attachees (bits 0 = A: a 25 = Z:). }
 
@@ -229,6 +240,7 @@ Var
   SrvBeat : LongInt;                            { dernier passage de RDPSRV (RDPDRNEXT) }
   DrBusy, InitDone : Boolean;
   LastMsg : String;
+  LastPath : String;                            { chemin employe par le dernier DrCall }
   { reponse de la derniere requete }
   RStatus, RFid, RN, RAttr, RSize, RTime, RDir, RLen : LongInt;
   { objet consulte (StatPath) }
@@ -237,6 +249,15 @@ Var
   CacheDrv, CacheT, CacheLen : LongInt;
   CacheDir : String;
   CacheBuf : Array[0..CacheCap - 1] Of Byte;
+  { lecture anticipee : 60 Ko lus d'un coup pour un fichier ouvert (les
+    programmes lisent souvent par 16 Ko : 4 fois moins d'allers-retours) }
+  RaH, RaPos, RaLen : LongInt;
+  RaBuf : Array[0..DrMax - 1] Of Byte;
+  { ecriture differee : petites ecritures contigues d'un meme fichier
+    regroupees jusqu'a 60 Ko ; videes avant toute autre operation (DrEnter),
+    a la fermeture et par DosResetBuffer ; erreur rendue a la fermeture }
+  WbH, WbDev, WbFid, WbPos, WbLen, WbErr, WbErrH : LongInt;
+  WbBuf : Array[0..DrMax - 1] Of Byte;
 
 { ==================================================================== }
 { Memoire et chaines                                                    }
@@ -307,10 +328,19 @@ End;
 { Boite aux lettres : une requete elementaire (IRP) envoyee par RDPSRV   }
 { ==================================================================== }
 
-Procedure DrEnter;
+Procedure WbFlush; Forward;
+
+{ prendre la boite aux lettres sans vider l'ecriture differee (FS_WRITE) }
+Procedure DrEnter0;
 Begin
   While DrBusy Do DosSleep(1);
   DrBusy := True;
+End;
+
+Procedure DrEnter;
+Begin
+  DrEnter0;
+  If WbLen > 0 Then WbFlush;
 End;
 
 Procedure DrLeave;
@@ -321,12 +351,12 @@ End;
 { deposer la requete et attendre la reponse ; rend le NTSTATUS (ou
   ST_OFFLINE, ST_TIMEOUT) ; reponse dans RFid, RN, RAttr... et MbRsp +
   MbData. PData/NData : donnees d'une ecriture (memoire de l'appelant). }
-Function DrCall(Op, Dev, Fid, A1, A2, A3, A4, A5 : LongInt; Path : String; PData, NData : LongInt) : LongInt;
+Function DrCall0(Op, Dev, Fid, A1, A2, A3, A4, A5 : LongInt; Path : String; PData, NData : LongInt) : LongInt;
 Var T0, Seq, I : LongInt;
 Begin
   RFid := 0; RN := 0; RAttr := 0; RSize := 0; RTime := 0; RDir := 0; RLen := 0;
   RStatus := ST_OFFLINE;
-  DrCall := ST_OFFLINE;
+  DrCall0 := ST_OFFLINE;
   If Not SrvOn Or (KTicks - SrvBeat > 10000) Then
   Begin
     LastMsg := 'Le Serveur Bureau a distance (RDPSRV) ne sert plus ce lecteur (session fermee).';
@@ -363,7 +393,7 @@ Begin
     If KTicks - T0 > 45000 Then
     Begin
       MbState := 0;
-      DrCall := ST_TIMEOUT; RStatus := ST_TIMEOUT;
+      DrCall0 := ST_TIMEOUT; RStatus := ST_TIMEOUT;
       LastMsg := 'Le client du Bureau a distance ne repond pas (45 s).';
       Exit;
     End;
@@ -384,7 +414,100 @@ Begin
   RDir := RL(LongInt(@MbRsp) + 28);
   RLen := RL(LongInt(@MbRsp) + 36);
   If (RLen < 0) Or (RLen > DrMax) Then RLen := 0;
-  DrCall := RStatus;
+  DrCall0 := RStatus;
+End;
+
+{ Clients sensibles a la casse (FreeRDP sous Linux ou macOS) : OS/2 ne
+  l'est pas ; un chemin introuvable est refait avec la casse des noms
+  trouves chez le client, composant par composant (dossier liste, nom
+  identique sinon identique sans casse). Seulement apres un echec. }
+Function FixCase(Dev : LongInt; Path : String) : String;
+Var Cur, Rest, C, Nm, Best, Mask : String; K, S, Fid, G, Q, L : LongInt; Found : Boolean;
+Begin
+  FixCase := Path;
+  Cur := '';
+  Rest := Path;
+  While (Rest <> '') And (Rest[1] = '\') Do Delete(Rest, 1, 1);
+  While Rest <> '' Do
+  Begin
+    K := Pos('\', Rest);
+    If K = 0 Then K := Length(Rest) + 1;
+    C := Copy(Rest, 1, K - 1);
+    Delete(Rest, 1, K);
+    If (C = '') Or (Pos('*', C) > 0) Or (Pos('?', C) > 0) Then
+    Begin
+      Cur := Cur + '\' + C;
+      If Rest <> '' Then Cur := Cur + '\' + Rest;
+      Rest := '';
+      Break;
+    End;
+    { liste du dossier Cur }
+    If Cur = '' Then Mask := '\' Else Mask := Cur;
+    S := DrCall0(OP_CREATE, Dev, 0, FILE_LIST_DIRECTORY Or FILE_READ_ATTRIBUTES Or SYNCHRONIZE, FILE_OPEN,
+                 FILE_DIRECTORY_FILE Or FILE_SYNCHRONOUS_IO_NONALERT, 0, FILE_SHARE_RW, Mask, 0, 0);
+    Best := '';
+    Found := False;
+    If S = ST_SUCCESS Then
+    Begin
+      Fid := RFid;
+      Mask := Cur + '\*';
+      G := 0;
+      Repeat
+        If G = 0 Then S := DrCall0(OP_QDIR, Dev, Fid, 1, 0, 0, 0, 0, Mask, 0, 0)
+        Else S := DrCall0(OP_QDIR, Dev, Fid, 0, 0, 0, 0, 0, '', 0, 0);
+        If S <> ST_SUCCESS Then Break;
+        Q := 0;
+        For K := 1 To RN Do
+        Begin
+          If Q + 13 > RLen Then Break;
+          L := MbRsp[MbData + Q + 12];
+          If Q + 13 + L > RLen Then Break;
+          Nm[0] := Chr(L);
+          Move(MbRsp[MbData + Q + 13], Nm[1], L);
+          If Nm = C Then Found := True
+          Else If (Best = '') And (UpStr(Nm) = UpStr(C)) Then Best := Nm;
+          Q := Q + 13 + L;
+        End;
+        Inc(G);
+      Until Found Or (G > 5000);
+      DrCall0(OP_CLOSE, Dev, Fid, 0, 0, 0, 0, 0, '', 0, 0);
+    End;
+    If Found Or (Best = '') Then Cur := Cur + '\' + C
+    Else Cur := Cur + '\' + Best;
+    If (Not Found) And (Best = '') Then
+    Begin
+      { introuvable : le reste tel quel (nom a creer) }
+      If Rest <> '' Then Cur := Cur + '\' + Rest;
+      Rest := '';
+    End;
+  End;
+  If Cur = '' Then Cur := '\';
+  FixCase := Cur;
+End;
+
+{ DrCall0, puis un second essai avec la casse du client si le chemin est
+  introuvable ; LastPath : chemin reellement employe }
+Function DrCall(Op, Dev, Fid, A1, A2, A3, A4, A5 : LongInt; Path : String; PData, NData : LongInt) : LongInt;
+Var S : LongInt; P2 : String; Try_ : Boolean;
+Begin
+  LastPath := Path;
+  S := DrCall0(Op, Dev, Fid, A1, A2, A3, A4, A5, Path, PData, NData);
+  Try_ := False;
+  If (Path <> '') And (Path <> '\') Then
+    If (Op = OP_CREATE) Or ((Op = OP_SETINFO) And (A1 = FileRenameInformation)) Then
+      Try_ := (S = ST_NO_SUCH_FILE) Or (S = ST_NAME_NOT_FOUND) Or (S = ST_PATH_NOT_FOUND)
+    Else If (Op = OP_QDIR) And ((A1 And 1) <> 0) Then
+      Try_ := (S = ST_NO_MORE_FILES) Or (S = ST_NO_SUCH_FILE) Or (S = ST_NAME_NOT_FOUND) Or (S = ST_PATH_NOT_FOUND);
+  If Try_ Then
+  Begin
+    P2 := FixCase(Dev, Path);
+    If P2 <> Path Then
+    Begin
+      LastPath := P2;
+      S := DrCall0(Op, Dev, Fid, A1, A2, A3, A4, A5, P2, PData, NData);
+    End;
+  End;
+  DrCall := S;
 End;
 
 { NTSTATUS -> erreur d'OS/2 }
@@ -419,6 +542,48 @@ End;
 Procedure CacheDrop;
 Begin
   CacheDrv := -1;
+  RaH := -1;
+End;
+
+{ ecrire les donnees differees (boite aux lettres deja prise) }
+Procedure WbFlush;
+Var Done, C, K, St, R : LongInt;
+Begin
+  R := NO_ERROR;
+  Done := 0;
+  While Done < WbLen Do
+  Begin
+    C := WbLen - Done;
+    St := DrCall(OP_WRITE, WbDev, WbFid, WbPos + Done, C, 0, 0, 0, '', LongInt(@WbBuf) + Done, C);
+    If St <> ST_SUCCESS Then
+    Begin
+      R := NtErr(St);
+      Break;
+    End;
+    K := MinL(RN, C);
+    If K <= 0 Then
+    Begin
+      R := ERROR_DISK_FULL;
+      Break;
+    End;
+    Done := Done + K;
+  End;
+  WbLen := 0;
+  If R <> NO_ERROR Then
+  Begin
+    WbErr := R; WbErrH := WbH;
+  End;
+End;
+
+{ erreur d'une ecriture differee du fichier H (rendue une fois) }
+Function WbTake(H : LongInt) : LongInt;
+Begin
+  WbTake := NO_ERROR;
+  If (WbErr <> NO_ERROR) And (WbErrH = H) Then
+  Begin
+    WbTake := WbErr;
+    WbErr := NO_ERROR;
+  End;
 End;
 
 Procedure DrClose(D, Fid : LongInt);
@@ -659,6 +824,7 @@ Begin
     MbState := 0; MbSeq := 0; SrvOn := False; SrvBeat := 0;
     DrBusy := False;
     CacheDrv := -1; CacheLen := 0; CacheT := 0; CacheDir := '';
+    RaH := -1; RaLen := 0; WbLen := 0; WbErr := NO_ERROR; WbErrH := -1;
     LastMsg := '';
     InitDone := True;
   End;
@@ -888,7 +1054,7 @@ Begin
 End;
 
 Function FS_CLOSE(CType, IOFlag, Psffsi, Psffsd : LongInt) : LongInt;
-Var H, D : LongInt;
+Var H, D, R : LongInt;
 Begin
   H := OpenOf(Psffsd);
   If H < 0 Then
@@ -896,21 +1062,25 @@ Begin
     FS_CLOSE := ERROR_INVALID_HANDLE;
     Exit;
   End;
+  R := NO_ERROR;
+  DrEnter;                                       { vide l'ecriture differee }
+  R := WbTake(H);
   If CType = 2 Then
   Begin
     D := Opens[H].Drv;
     Opens[H].Used := False;
     WL(Psffsd + 4, 0);
-    DrEnter;
     If Vols[D].Used Then DrClose(D, Opens[H].Fid);
     If Opens[H].Wr Then CacheDrop;
-    DrLeave;
+    If RaH = H Then RaH := -1;
+    If WbErrH = H Then WbErr := NO_ERROR;
   End;
-  FS_CLOSE := NO_ERROR;
+  DrLeave;
+  FS_CLOSE := R;
 End;
 
 Function FS_READ(Psffsi, Psffsd, PData, PLen, IOFlag : LongInt) : LongInt;
-Var H, D, Pos0, N0, Done, C, K, St, R : LongInt;
+Var H, D, Pos0, N0, Done, C, K, St, R, P : LongInt;
 Begin
   Done := 0; R := NO_ERROR;
   N0 := 0;
@@ -924,7 +1094,35 @@ Begin
     DrEnter;
     While Done < N0 Do
     Begin
+      P := Pos0 + Done;
+      { dans la lecture anticipee }
+      If (RaH = H) And (P >= RaPos) And (P < RaPos + RaLen) Then
+      Begin
+        K := MinL(N0 - Done, RaPos + RaLen - P);
+        MoveMem(LongInt(@RaBuf) + P - RaPos, PData + Done, K);
+        Done := Done + K;
+        Continue;
+      End;
+      { fin du fichier deja vue par la lecture anticipee }
+      If (RaH = H) And (RaLen < DrMax) And (P = RaPos + RaLen) Then Break;
       C := MinL(N0 - Done, DrMax);
+      If C < DrMax Then
+      Begin
+        { petite lecture : 60 Ko demandes, gardes pour les suivantes }
+        St := DrCall(OP_READ, Vols[D].Dev, Opens[H].Fid, P, DrMax, 0, 0, 0, '', 0, 0);
+        RaH := -1;
+        If St = ST_END_OF_FILE Then Break;
+        If St <> ST_SUCCESS Then
+        Begin
+          R := NtErr(St);
+          Break;
+        End;
+        K := MinL(MinL(RN, RLen), DrMax);
+        If K <= 0 Then Break;
+        MoveMem(LongInt(@MbRsp) + MbData, LongInt(@RaBuf), K);
+        RaH := H; RaPos := P; RaLen := K;
+        Continue;
+      End;
       St := DrCall(OP_READ, Vols[D].Dev, Opens[H].Fid, Pos0 + Done, C, 0, 0, 0, '', 0, 0);
       If St = ST_END_OF_FILE Then Break;
       If St <> ST_SUCCESS Then
@@ -964,9 +1162,22 @@ Begin
   Begin
     D := Opens[H].Drv;
     Pos0 := RL(Psffsi + 24);
-    DrEnter;
+    DrEnter0;
     CacheDrop;
-    While Done < N0 Do
+    { ecriture differee d'un autre fichier, non contigue ou trop grande : videe }
+    If (WbLen > 0) And ((WbH <> H) Or (Pos0 <> WbPos + WbLen) Or (WbLen + N0 > DrMax)) Then WbFlush;
+    R := WbTake(H);
+    If (R = NO_ERROR) And (N0 > 0) And (N0 < DrMax) Then
+    Begin
+      If WbLen = 0 Then
+      Begin
+        WbH := H; WbDev := Vols[D].Dev; WbFid := Opens[H].Fid; WbPos := Pos0;
+      End;
+      MoveMem(PData, LongInt(@WbBuf) + WbLen, N0);
+      WbLen := WbLen + N0;
+      Done := N0;
+    End;
+    While (R = NO_ERROR) And (Done < N0) Do
     Begin
       C := MinL(N0 - Done, DrMax);
       St := DrCall(OP_WRITE, Vols[D].Dev, Opens[H].Fid, Pos0 + Done, C, 0, 0, 0, '', PData + Done, C);
@@ -1046,9 +1257,16 @@ Begin
 End;
 
 Function FS_COMMIT(CType, IOFlag, Psffsi, Psffsd : LongInt) : LongInt;
+Var H : LongInt;
 Begin
-  If OpenOf(Psffsd) < 0 Then FS_COMMIT := ERROR_INVALID_HANDLE
-  Else FS_COMMIT := NO_ERROR;                     { chaque ecriture part tout de suite }
+  H := OpenOf(Psffsd);
+  If H < 0 Then FS_COMMIT := ERROR_INVALID_HANDLE
+  Else
+  Begin
+    DrEnter;                                     { vide l'ecriture differee }
+    FS_COMMIT := WbTake(H);
+    DrLeave;
+  End;
 End;
 
 { informations d'un fichier ouvert : niveaux 1 et 2 (heures, attributs) }
@@ -1379,7 +1597,7 @@ Begin
 End;
 
 Function ListDir(F : LongInt; Rel : String) : LongInt;
-Var D, S, P, P0, K, Q, L, Fid, Guard, T, A, Sz : LongInt; Nm, Mask : String; Ok : Boolean;
+Var D, S, P, P0, K, Q, L, Fid, Guard, T, A, Sz : LongInt; Nm, Mask, Rel2 : String; Ok : Boolean;
 Begin
   D := Finds[F].Drv;
   S := DrCall(OP_CREATE, Vols[D].Dev, 0, FILE_LIST_DIRECTORY Or FILE_READ_ATTRIBUTES Or SYNCHRONIZE, FILE_OPEN,
@@ -1392,6 +1610,7 @@ Begin
     Exit;
   End;
   Fid := RFid;
+  Rel2 := Copy(LastPath, 2, 255);                { casse du client (FixCase) }
   T := (1 Shl 21) Or (1 Shl 16);
   P := 0; Finds[F].N := 0;
   { . et .. dans un sous-dossier (comme HPFS) }
@@ -1401,7 +1620,7 @@ Begin
     FindPut(F, P, $10, 0, T, '..');
   End;
   P0 := P;
-  If Rel = '' Then Mask := '\*' Else Mask := '\' + Rel + '\*';
+  If Rel2 = '' Then Mask := '\*' Else Mask := '\' + Rel2 + '\*';
   Ok := True;
   Guard := 0;
   Repeat
