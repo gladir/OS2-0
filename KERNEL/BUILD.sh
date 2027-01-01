@@ -453,6 +453,11 @@ echo "== Lecteurs reseau : SMB.IFS (client SMB2 des partages Windows et Samba)"
 "$W/os2pc" -Q "$ROOT/DLL/SMB.PAS" "$W/cd/SMB.IFS"
 echo "== Dossiers partages de VirtualBox : VBOXSF.IFS (HGCM VBoxSharedFolders du VMMDev)"
 "$W/os2pc" -Q "$ROOT/DLL/VBOXSF.PAS" "$W/cd/VBOXSF.IFS"
+# RDPDR.IFS (demande 392) : lecteurs du client du Bureau a distance. FSD distant
+# attache par RDPSRV (DosFSAttach R:, S:...) pour chaque lecteur que le client RDP
+# partage ; ses requetes passent par RDPSRV (canal rdpdr, IRP de MS-RDPEFS)
+echo "== Lecteurs du client RDP : RDPDR.IFS (canal rdpdr de RDPSRV)"
+"$W/os2pc" -Q "$ROOT/DLL/RDPDR.PAS" "$W/cd/RDPDR.IFS"
 echo "== Multimedia : MDM.DLL et pilotes SBAUDIO.DLL, ICHAUDIO.DLL, ESAUDIO.DLL"
 for B in MDM SBAUDIO ICHAUDIO ESAUDIO; do "$W/os2pc" -Q "$ROOT/DLL/$B.PAS" "$W/cd/$B.DLL"; done
 "$W/os2pc" -Q "$ROOT/DLL/TESTMDM.PAS" "$W/cd/TESTMDM.EXE"

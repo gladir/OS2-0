@@ -616,7 +616,7 @@ Begin
     'T, ENA, XENNET|TLS32 16 exp.: client, serveur TLS|MDM 18 exp. -> AUDIOSTRATEGY (ord. 1)|' +
     'ICH/ES/SB ; GAMEPAD->CAMERA ; GAMERS');
   ArCmd('B|6|200|306|82|Y|Syst'#138'mes de fichiers (.IFS)|HPFS 00E00000h, NTFS 00A60000h|  43 points FS' +
-    '_* chacun|SMB (TCPIP32), VBOXSF (HGCM)|appellent FSH_DoVolIO du noyau');
+    '_* chacun|SMB, VBOXSF, RDPDR (via RDPSRV)|appellent FSH_DoVolIO du noyau');
   ArCmd('B|320|200|306|82|K|Compatibilit'#130' et invit'#130'|API16 00FC0000h : OS/2 1.x (NE)|VBOXGST, VMWTOO' +
     'LS : sans importation|  souris, '#130'cran, dossiers, presse-papiers|  charg'#130's par MOUCALLS et PMWIN');
   ArCmd('B|6|290|620|108|R|OS2KRNL : exports PE sous le nom DOSCALLS.DLL');
@@ -820,8 +820,8 @@ Begin
   ArCmd('B|6|244|196|154|B|Locaux (disques)|HPFS.IFS, NTFS.IFS|FAT32.IFS (43 FS_*)|07h, 0Bh, 0Ch, ' +
     '06h..|  ou disque entier|IDE PIO 1F0h/170h|AHCI DMA|BIOS INT 13h (USB)');
   ArCmd('B|214|244|196|154|T|Distants (DosFSAttach)|KrnDiskCtl 13/14/15|NetAttach -> IfsByName|  ch' +
-    'arge C:\nom.IFS|SMB.IFS : SMB2, 445|  NTLMv2, signature|VBOXSF.IFS : HGCM|  VBoxSharedFold' +
-    'ers');
+    'arge C:\nom.IFS|SMB.IFS : SMB2, 445|  NTLMv2, signature|VBOXSF.IFS : HGCM|RDPDR.IFS : lecteurs|' +
+    '  du client RDP');
   ArCmd('B|422|244|204|154|O|Appel d''un FSD|IfsCall(Fn, N) empile|  IfsArg[] (_System)|IfsOpen : 12' +
     ' arguments|IfsRW : FS_READ/WRITE|IfsFindFirst, IfsStat|IfsProcessExit (FS_EXIT)|FlushAllVo' +
     'lumes');
@@ -973,7 +973,7 @@ Begin
   ArCmd('B|318|97|150|301|M|Bureau '#133' distance');
   ArCmd('+|RDPSRV : fen'#136'tre|  PM + fil|/START /PORT:n|port 3389|'#130'cran : PMWIN|  1012, tuiles|' +
     '  64 x 64|clavier : KrnKbd-|  Ctl 5 balayage|verrous : KrnKbd-|  Ctl 1|souris : KrnMonIo|  MOUSE$|' +
-    'C:\RDPSRV : CFG,|  USR, PEM, LOG');
+    'lecteurs client :|  RDPDR.IFS (R:..)|C:\RDPSRV : CFG,|  USR, PEM, LOG');
   ArCmd('B|474|97|150|301|G|Fichiers (ZeroSMB)');
   ArCmd('+|ZEROSMB : fen'#136'tre|  PM + fil|  DosCreateThread|/START attend PM|  (KrnSesCtl 10)|' +
     'ports 445 et 139|SMB 2.0.2 '#133' 3.1.1|NTLMv2, sign'#130',|  AES-CCM/GCM|16 cnx, select|partage : dossier|' +
