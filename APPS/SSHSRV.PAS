@@ -5881,14 +5881,15 @@ Begin
   SfGuarded := False;
   U := UpStr(N); Dd := UpStr(DataDir);
   If Dd = '' Then Exit;
-  If U = Dd Then
-  Begin
-    SfGuarded := True;
-    Exit;
-  End;
   If Copy(U, 1, Length(Dd) + 1) <> Dd + '\' Then Exit;
   F := Copy(U, Length(Dd) + 2, 255);
   SfGuarded := (F = 'SSHSRV.KEY') Or (F = 'SSHSRV.USR') Or (F = 'SSHSRV.AUT') Or (F = 'SSHSRV.CFG');
+End;
+
+{ le dossier des reglages lui-meme : ni renomme ni efface (il se lit) }
+Function SfGuardDir(N : String) : Boolean;
+Begin
+  SfGuardDir := (DataDir <> '') And (UpStr(N) = UpStr(DataDir));
 End;
 
 { date et heure d'OS/2 (FDATE, FTIME) <-> secondes depuis 1970 }
@@ -6010,11 +6011,27 @@ End;
 
 Function NStat(N : String; Var A : TSfAttr) : LongInt;
 {$IFDEF OS2PC}
-Var B : Array[0..63] Of Byte; R : LongInt;
+Var B : Array[0..319] Of Byte; R, Fh, C : LongInt;
 Begin
   While (Length(N) > 3) And (N[Length(N)] = '\') Do Delete(N, Length(N), 1);
   R := DosQueryPathInfo(Z(N), 1, LongInt(@B), 24);
-  If R = 0 Then OsAttr(@B, N, A);
+  If R = 0 Then OsAttr(@B, N, A)
+  Else If Length(N) > 3 Then
+  Begin
+    { dossier cree en memoire sur le CD (C:\SSHSRV du systeme en direct) :
+      la recherche du dossier lui-meme echoue, celle de son contenu non }
+    Fh := -1; C := 1;
+    If (DosFindFirst(Z(N + '\*'), LongInt(@Fh), $37, LongInt(@B), 320, LongInt(@C), 1) = 0) And (C > 0) Then
+    Begin
+      DosFindClose(Fh);
+      FillChar(A, SizeOf(A), 0);
+      A.IsDir := True;
+      A.Perm := $41ED;
+      A.MTime := UnixTime(1980, 1, 1, 0, 0, 0);
+      A.ATime := A.MTime;
+      R := 0;
+    End;
+  End;
   NStat := R;
 End;
 {$ELSE}
@@ -6175,7 +6192,10 @@ Begin
       NSetTime := 0;
       Exit;
     End;
-    R := NOpen(N, 0, 0, H2);
+    { ouvert en ecriture : le noyau ne change la date que par un
+      fichier ouvert en ecriture ; lecture seule a defaut }
+    R := NOpen(N, 1, 0, H2);
+    If R <> 0 Then R := NOpen(N, 0, 0, H2);
     If R <> 0 Then
     Begin
       NSetTime := R;
@@ -7115,7 +7135,7 @@ Begin
     SfStatus(Id, R);
     Exit;
   End;
-  If (N = '') Or (Length(N) <= 3) Or SfGuarded(N) Or CfgSftpRO Then
+  If (N = '') Or (Length(N) <= 3) Or SfGuarded(N) Or SfGuardDir(N) Or CfgSftpRO Then
   Begin
     SfStatus(Id, FxPerm);
     Exit;
@@ -7189,7 +7209,7 @@ Begin
     Exit;
   End;
   If (N1 = '') Or (N2 = '') Or (Length(N1) <= 3) Or (Length(N2) <= 3) Or SfGuarded(N1) Or SfGuarded(N2) Or
-     CfgSftpRO Then
+     SfGuardDir(N1) Or CfgSftpRO Then
   Begin
     SfStatus(Id, FxPerm);
     Exit;
