@@ -6035,7 +6035,8 @@ Begin
   If ((Lo = 0) And (Hi = 0)) Or (Hi < 0) Then Exit;
   L := Lo;
   If L < 0 Then L := L + 4294967296.0;
-  F := (Hi * 4294967296.0 + L) / 10000000.0 - 11644473600.0;
+  F := Hi;                             { en Double (Hi * 4294967296.0 serait en simple precision sous FPC) }
+  F := (F * 4294967296.0 + L) / 10000000.0 - 11644473600.0;
   If F < 315532800.0 Then F := 315532800.0;
   If F > 2147483000.0 Then F := 2147483000.0;
   T := Trunc(F);
