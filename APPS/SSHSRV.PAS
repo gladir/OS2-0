@@ -132,6 +132,12 @@ Program SshSrv;
       s'authentifier, deconnexion apres 30 minutes d'inactivite
       (reglables) ;
     - pas de redirection de ports, d'agent ni de X11 (refuses) ;
+    - sous-systeme SFTP v3 (demande 393 ; sftp, scp d'OpenSSH 9, WinSCP,
+      FileZilla) : les fichiers d'OS/2 en chemins a la Unix (/C/OS2/...,
+      / = liste des unites) ; Sftp=0 le refuse, SftpReadOnly=1 le met en
+      lecture seule, SftpHome= donne le dossier de depart ; les fichiers
+      secrets du serveur ne passent jamais par SFTP (voir "Sous-systeme
+      SFTP" plus bas) ; les autres sous-systemes sont refuses ;
     - toutes les longueurs recues sont verifiees avant usage ; une seule
       session a la fois ; journal SSHSRV.LOG.
 
@@ -3084,6 +3090,8 @@ Var
   CfgLog, CfgPwAuth : Boolean;
   CfgShell : String[79];      { programme libre (Parametres) : l'emporte s'il est rempli }
   CfgShIx : LongInt;          { interpreteur choisi (ShTab) }
+  CfgSftp, CfgSftpRO : Boolean;   { sous-systeme SFTP permis ; en lecture seule }
+  CfgSftpHome : String[79];   { dossier de depart des sessions SFTP (vide : racine) }
   NUsers : LongInt;
   UName : Array[0..MaxUsers - 1] Of String[32];
   UIter : Array[0..MaxUsers - 1] Of LongInt;
@@ -3156,6 +3164,7 @@ Procedure CfgDefaults;
 Begin
   CfgPort := DefPort; CfgIdleMin := 30; CfgMaxFail := 5; CfgLockMin := 5; CfgTries := 3; CfgGrace := 60;
   CfgLog := True; CfgShell := ''; CfgPwAuth := True; CfgShIx := 0;
+  CfgSftp := True; CfgSftpRO := False; CfgSftpHome := '';
 End;
 
 { rang d'un interpreteur d'apres sa cle (Interpreter= de SSHSRV.CFG) }
@@ -3228,6 +3237,9 @@ Begin
         Else If Key = 'SHELL' Then CfgShell := Copy(V, 1, 79)
         Else If Key = 'INTERPRETER' Then CfgShIx := ShellByKey(V)
         Else If Key = 'PASSWORDAUTH' Then CfgPwAuth := V <> '0'
+        Else If Key = 'SFTP' Then CfgSftp := V <> '0'
+        Else If Key = 'SFTPREADONLY' Then CfgSftpRO := V = '1'
+        Else If Key = 'SFTPHOME' Then CfgSftpHome := Copy(V, 1, 79)
         Else If Key = 'LOG' Then CfgLog := V <> '0';
       End;
       L := '';
@@ -3256,6 +3268,9 @@ Begin
   BufAdd(B, 'Shell=' + CfgShell + Crlf);
   BufAdd(B, 'Interpreter=' + ShTab[CfgShIx].Key + Crlf);
   BufAdd(B, 'PasswordAuth=' + IStr(Ord(CfgPwAuth)) + Crlf);
+  BufAdd(B, 'Sftp=' + IStr(Ord(CfgSftp)) + Crlf);
+  BufAdd(B, 'SftpReadOnly=' + IStr(Ord(CfgSftpRO)) + Crlf);
+  BufAdd(B, 'SftpHome=' + CfgSftpHome + Crlf);
   BufAdd(B, 'Log=' + IStr(Ord(CfgLog)) + Crlf);
   CfgSave := WriteFileBuf(DataDir + '\SSHSRV.CFG', B.P, B.Len);
   BufFree(B);
@@ -4497,6 +4512,7 @@ Const
   SshMaxPkt = 36000;        { charge utile d'un paquet (RFC 4253 : 32768 au moins) }
   SshRxCap = 65600;
   LocWinSz = 32768;         { fenetre accordee au client }
+  SfWinSz = 262144;         { fenetre accordee au client en SFTP (demande 393) }
   SrvKex = 'curve25519-sha256,curve25519-sha256@libssh.org';
   SrvHost = 'ecdsa-sha2-nistp256';
   SrvEnc = 'aes128-gcm@openssh.com,aes128-ctr';
@@ -4542,7 +4558,7 @@ Var
   ChPeer, RemWin, RemMax, LocWin, LocUsed, ClosedT, LastAct, GraceEnd : LongInt;
   PtyOn, PtyReq, EofSent : Boolean;
   TermCols, TermRows : LongInt;
-  InQ : Array[0..LocWinSz + 1023] Of Byte;
+  InQ : Array[0..SfWinSz + 36000] Of Byte;
   InLen : LongInt;
   OutB : Array[0..16383] Of Byte;
   { etat pour la fenetre }
@@ -5553,6 +5569,1840 @@ Begin
   FillChar(Pw, SizeOf(Pw), 0);
 End;
 
+{ ==================================================================== }
+{ Sous-systeme SFTP (demande 393) : version 3 du protocole de           }
+{ transfert de fichiers (draft-ietf-secsh-filexfer-02, celle d'OpenSSH) }
+{ ==================================================================== }
+
+{ Le client demande le sous-systeme "sftp" (requete de canal subsystem,
+  RFC 4254 6.5) ; les autres sous-systemes sont refuses. Les octets du
+  canal (InQ) sont alors des paquets SFTP (longueur sur 4 octets, type,
+  identifiant de la requete...) traites ici, sans fil ni tache de plus :
+  la boucle de la session (Pump) traite les requetes completes tant que
+  leur reponse tient dans SfOut, puis envoie SfOut au client en
+  CHANNEL_DATA de 16 Ko au plus, dans la fenetre accordee par le client.
+  La fenetre accordee au client passe a SfWinSz (256 Ko) : plusieurs
+  requetes peuvent etre en vol (OpenSSH en envoie jusqu'a 64). Un READ
+  rend 32 Ko au plus (le client redemande la suite) ; un WRITE peut
+  porter 128 Ko (sftp -B 131072) ; limits@openssh.com annonce 32 Ko,
+  la taille par defaut d'OpenSSH. Un paquet plus long ferme le canal.
+
+  Chemins vus par le client (a la Unix, en UTF-8) :
+    /                    liste des unites (C, D, E...) ;
+    /C                   C:\ ; /C/OS2/INI.TXT : C:\OS2\INI.TXT ;
+    /C:/OS2, C:/OS2      acceptes aussi (clients a la Windows) ;
+    nom relatif          a partir du dossier de depart : SftpHome= de
+                         SSHSRV.CFG (C:\, D:\TRAVAIL ou /D/TRAVAIL ; vide :
+                         racine du disque d'OS/2) ;
+    .. ne remonte jamais au-dessus de / ; * ? < > | " : et les noms de
+    peripheriques (CON, NUL, COM1...) sont refuses. Sur le disque, les
+    noms sont en page 850 (convertis depuis et vers l'UTF-8 du client) ;
+    8.3 ou longs selon le systeme de fichiers de l'unite.
+
+  Droits : un compte du serveur a deja tout le systeme par CMD.EXE ; SFTP
+  donne le meme acces, sauf :
+    - SftpReadOnly=1 (Parametres : SFTP en lecture seule) : toute
+      ecriture (OPEN en ecriture, WRITE, SETSTAT, REMOVE, MKDIR, RMDIR,
+      RENAME) rend PERMISSION_DENIED ;
+    - les fichiers secrets du serveur (SSHSRV.KEY, SSHSRV.USR,
+      SSHSRV.AUT, SSHSRV.CFG du dossier des reglages) ne se lisent ni ne
+      s'ecrivent par SFTP, et ce dossier ne se renomme ni ne s'efface ;
+    - Sftp=0 (Parametres : case SFTP) : le sous-systeme est refuse.
+  Le journal (SSHSRV.LOG) dit l'ouverture et la fin de la session SFTP,
+  avec le nombre de fichiers lus et ecrits et les octets ; jamais le
+  contenu d'un fichier.
+
+  Pris en charge : INIT/VERSION (le client peut annoncer plus que 3 : on
+  repond 3), OPEN (lecture, ecriture, creation, troncature, ajout,
+  exclusif), CLOSE, READ, WRITE, STAT, LSTAT, FSTAT, SETSTAT, FSETSTAT
+  (taille, droits : lecture seule d'OS/2, date de modification), OPENDIR,
+  READDIR (longname a la ls -l), REMOVE, MKDIR, RMDIR, REALPATH, RENAME ;
+  extensions posix-rename@openssh.com, statvfs@openssh.com,
+  fsync@openssh.com, limits@openssh.com. READLINK, SYMLINK,
+  hardlink@openssh.com et les autres : OP_UNSUPPORTED (OS/2 n'a pas de
+  liens). Fichiers de 2 Go au plus (decalages sur 32 bits). }
+
+Const
+  SfMaxPkt = 132096;        { paquet SFTP le plus long accepte (WRITE de 128 Ko) }
+  SfMaxLen = 32768;         { READ, WRITE : octets au plus }
+  SfOutCap = 72000;         { reponses en attente d'envoi }
+  SfRoom = 34000;           { place gardee pour la plus longue reponse }
+  SfMaxH = 16;              { descripteurs ouverts a la fois }
+  SfDirMax = 30000;         { READDIR : octets au plus par reponse }
+  FxOk = 0; FxEof = 1; FxNoFile = 2; FxPerm = 3; FxFail = 4; FxBad = 5; FxUnsup = 8;
+
+Type
+  TSfAttr = Record
+    Size, Perm, ATime, MTime : LongInt;
+    IsDir : Boolean;
+  End;
+  TSfH = Record
+    Kind : LongInt;           { 0 libre, 1 fichier, 2 dossier, 3 liste des unites }
+    Gen : LongInt;
+    Fh : LongInt;             { fichier ou recherche d'OS/2 }
+    Wr, App, Rd, Wrote, Pend, First, Open : Boolean;
+    NBytes : LongInt;
+    Path : String;            { chemin d'OS/2 (X:\...) }
+    PendNm : String;          { entree lue mais pas encore rendue (READDIR) }
+    PendA : TSfAttr;
+    Drv : LongInt;            { liste des unites : lettre suivante }
+    {$IFDEF OS2PC}
+    FB : Array[0..319] Of Byte;
+    {$ELSE}
+    D : PDir;
+    {$ENDIF}
+  End;
+
+Var
+  SftpOn, SfDead, SfBad, SfBig : Boolean;
+  SfIn, SfP, SfE : LongInt;            { requete courante dans InQ }
+  SfOut : Array[0..SfOutCap - 1] Of Byte;
+  SfOutLen, SfOutPos, SfMark : LongInt;
+  SfH : Array[0..SfMaxH - 1] Of TSfH;
+  SfGen, SfVer : LongInt;
+  SfHome : String;                     { dossier de depart (chemin virtuel) }
+  SfNRd, SfNWr, SfBRd, SfBWr, SfNReq : LongInt;
+
+{$IFDEF OS2PC}
+Function DosFindFirst(PSpec, PHDir, Attr, PBuf, CbBuf, PCount, Level : LongInt) : LongInt; External 'DOSCALLS';
+Function DosFindNext(HDir, PBuf, CbBuf, PCount : LongInt) : LongInt; External 'DOSCALLS';
+Function DosFindClose(HDir : LongInt) : LongInt; External 'DOSCALLS';
+Function DosDeleteDir(PName : LongInt) : LongInt; External 'DOSCALLS';
+Function DosForceDelete(PName : LongInt) : LongInt; External 'DOSCALLS';
+Function DosMove(POld, PNew : LongInt) : LongInt; External 'DOSCALLS';
+Function DosSetFileSize(H, Cb : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryFileInfo(H, Level, PInfo, Cb : LongInt) : LongInt; External 'DOSCALLS';
+Function DosSetFileInfo(H, Level, PInfo, Cb : LongInt) : LongInt; External 'DOSCALLS';
+Function DosSetPathInfo(PName, Level, PInfo, Cb, Flags : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryFSInfo(Disk, Level, PBuf, Cb : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryCurrentDisk(PDisk, PLogical : LongInt) : LongInt; External 'DOSCALLS';
+Function DosResetBuffer(H : LongInt) : LongInt; External 'DOSCALLS';
+{$ENDIF}
+
+{ --- noms : page 850 (disque d'OS/2) <-> UTF-8 (client) ; sous Linux
+  (essais) les noms restent en UTF-8 --- }
+{$IFDEF OS2PC}
+Const
+  Cp850U : Array[128..255] Of Word = (
+    $C7, $FC, $E9, $E2, $E4, $E0, $E5, $E7, $EA, $EB, $E8, $EF, $EE, $EC, $C4, $C5,
+    $C9, $E6, $C6, $F4, $F6, $F2, $FB, $F9, $FF, $D6, $DC, $F8, $A3, $D8, $D7, $192,
+    $E1, $ED, $F3, $FA, $F1, $D1, $AA, $BA, $BF, $AE, $AC, $BD, $BC, $A1, $AB, $BB,
+    $2591, $2592, $2593, $2502, $2524, $C1, $C2, $C0, $A9, $2563, $2551, $2557, $255D, $A2, $A5, $2510,
+    $2514, $2534, $252C, $251C, $2500, $253C, $E3, $C3, $255A, $2554, $2569, $2566, $2560, $2550, $256C, $A4,
+    $F0, $D0, $CA, $CB, $C8, $131, $CD, $CE, $CF, $2518, $250C, $2588, $2584, $A6, $CC, $2580,
+    $D3, $DF, $D4, $D2, $F5, $D5, $B5, $FE, $DE, $DA, $DB, $D9, $FD, $DD, $AF, $B4,
+    $AD, $B1, $2017, $BE, $B6, $A7, $F7, $B8, $B0, $A8, $B7, $B9, $B3, $B2, $25A0, $A0);
+{$ENDIF}
+
+{ nom du disque -> UTF-8 (rendu au client) }
+Function NOut(S : String) : String;
+{$IFDEF OS2PC}
+Var R : String; K, U : LongInt;
+Begin
+  R := '';
+  For K := 1 To Length(S) Do
+    If Ord(S[K]) < 128 Then
+    Begin
+      If Length(R) < 255 Then R := R + S[K];
+    End
+    Else
+    Begin
+      U := Cp850U[Ord(S[K])];
+      If Length(R) > 252 Then
+      Else If U < $800 Then R := R + Chr($C0 Or (U Shr 6)) + Chr($80 Or (U And $3F))
+      Else R := R + Chr($E0 Or (U Shr 12)) + Chr($80 Or ((U Shr 6) And $3F)) + Chr($80 Or (U And $3F));
+    End;
+  NOut := R;
+End;
+{$ELSE}
+Begin
+  NOut := S;
+End;
+{$ENDIF}
+
+{ nom du client (UTF-8) -> nom du disque ; un caractere sans equivalent
+  dans la page 850 devient ? (nom refuse ensuite) ; un texte qui n'est
+  pas de l'UTF-8 valide est garde tel quel }
+Function NIn(S : String) : String;
+{$IFDEF OS2PC}
+Var R : String; K, C, U, N, J : LongInt; Ok : Boolean;
+Begin
+  R := ''; K := 1; Ok := True;
+  While K <= Length(S) Do
+  Begin
+    C := Ord(S[K]);
+    If C < 128 Then
+    Begin
+      R := R + S[K];
+      Inc(K);
+    End
+    Else
+    Begin
+      If (C And $E0) = $C0 Then N := 1
+      Else If (C And $F0) = $E0 Then N := 2
+      Else If (C And $F8) = $F0 Then N := 3
+      Else
+      Begin
+        Ok := False;
+        Break;
+      End;
+      If K + N > Length(S) Then
+      Begin
+        Ok := False;
+        Break;
+      End;
+      U := C And ($3F Shr N);
+      For J := 1 To N Do
+      Begin
+        If (Ord(S[K + J]) And $C0) <> $80 Then Ok := False;
+        U := (U Shl 6) Or (Ord(S[K + J]) And $3F);
+      End;
+      If Not Ok Then Break;
+      C := 0;
+      For J := 128 To 255 Do If Cp850U[J] = U Then C := J;
+      If C = 0 Then R := R + '?' Else R := R + Chr(C);
+      K := K + N + 1;
+    End;
+  End;
+  If Ok Then NIn := R Else NIn := S;
+End;
+{$ELSE}
+Begin
+  NIn := S;
+End;
+{$ENDIF}
+
+{ nom de peripherique d'OS/2 (avec ou sans extension) }
+Function SfDevName(N : String) : Boolean;
+Var B : String; P : LongInt;
+Begin
+  B := UpStr(N);
+  P := Pos('.', B);
+  If P > 0 Then B := Copy(B, 1, P - 1);
+  B := Trim(B);
+  SfDevName := (B = 'CON') Or (B = 'PRN') Or (B = 'AUX') Or (B = 'NUL') Or (B = 'CLOCK$') Or (B = 'KBD$') Or
+    (B = 'SCREEN$') Or (B = 'POINTER$') Or (B = 'MOUSE$') Or
+    ((Length(B) = 4) And ((Copy(B, 1, 3) = 'COM') Or (Copy(B, 1, 3) = 'LPT')) And (B[4] In ['0'..'9']));
+End;
+
+{ un element de chemin est-il permis ? }
+Function SfNameOk(N : String) : Boolean;
+Var K : LongInt; AllDots : Boolean;
+Begin
+  SfNameOk := False;
+  If (N = '') Or (Length(N) > 254) Then Exit;
+  AllDots := True;
+  For K := 1 To Length(N) Do
+  Begin
+    If (Ord(N[K]) < 32) Or (N[K] In [':', '<', '>', '|', '"', '*', '?', '\', '/']) Then Exit;
+    If N[K] <> '.' Then AllDots := False;
+  End;
+  If AllDots Then Exit;
+  If (N[Length(N)] = '.') Or (N[Length(N)] = ' ') Then Exit;
+  If SfDevName(N) Then Exit;
+  SfNameOk := True;
+End;
+
+{ chemin du client (deja en page 850) -> chemin virtuel normalise : "/"
+  ou "/C/dossier/nom" ; Cwd : dossier de depart (virtuel). Rend FxOk,
+  FxNoFile (unite inconnue) ou FxFail (nom refuse, chemin trop long) }
+Function SfNorm(Cwd, Arg : String; Var V : String) : LongInt;
+Var K, D : LongInt; P, Seg : String; Parts : Array[0..63] Of String[254];
+Begin
+  SfNorm := FxFail;
+  V := '/';
+  For K := 1 To Length(Arg) Do If Arg[K] = '\' Then Arg[K] := '/';
+  { C:/... ou C: (clients a la Windows) : chemin absolu }
+  If (Length(Arg) >= 2) And (Arg[2] = ':') And (UpCase(Arg[1]) In ['A'..'Z']) Then Arg := '/' + Arg;
+  If (Arg <> '') And (Arg[1] = '/') Then P := Arg
+  Else If Length(Cwd) + Length(Arg) + 1 > 255 Then Exit
+  Else P := Cwd + '/' + Arg;
+  If Length(P) < 255 Then P := P + '/';
+  D := 0; Seg := '';
+  For K := 1 To Length(P) Do
+    If P[K] = '/' Then
+    Begin
+      If (Seg = '') Or (Seg = '.') Then
+      Else If Seg = '..' Then
+      Begin
+        If D > 0 Then Dec(D);      { jamais au-dessus de / }
+      End
+      Else
+      Begin
+        If D = 0 Then
+        Begin
+          { premier element : une lettre d'unite (C ou C:) }
+          If (Length(Seg) = 2) And (Seg[2] = ':') Then Seg := Copy(Seg, 1, 1);
+          If (Length(Seg) <> 1) Or Not (UpCase(Seg[1]) In ['A'..'Z']) Then
+          Begin
+            SfNorm := FxNoFile;
+            Exit;
+          End;
+          Seg := UpCase(Seg[1]);
+        End
+        Else If Not SfNameOk(Seg) Then Exit;
+        If D >= 64 Then Exit;
+        Parts[D] := Seg;
+        Inc(D);
+      End;
+      Seg := '';
+    End
+    Else If Length(Seg) < 254 Then Seg := Seg + P[K];
+  P := '';
+  For K := 0 To D - 1 Do
+  Begin
+    If Length(P) + Length(Parts[K]) + 1 > 240 Then Exit;
+    P := P + '/' + Parts[K];
+  End;
+  If P = '' Then P := '/';
+  V := P;
+  SfNorm := FxOk;
+End;
+
+{ chemin virtuel -> chemin d'OS/2 ('' : la liste des unites) }
+Function SfNative(V : String) : String;
+Var K : LongInt;
+Begin
+  If V = '/' Then
+  Begin
+    SfNative := '';
+    Exit;
+  End;
+  For K := 1 To Length(V) Do If V[K] = '/' Then V[K] := '\';
+  { "\C\dossier" -> "C:\dossier" ; "\C" -> "C:\" }
+  If Length(V) = 2 Then SfNative := V[2] + ':\'
+  Else SfNative := V[2] + ':' + Copy(V, 3, 255);
+End;
+
+{ fichiers du serveur que SFTP ne doit jamais lire ni ecrire }
+Function SfGuarded(N : String) : Boolean;
+Var U, Dd, F : String;
+Begin
+  SfGuarded := False;
+  U := UpStr(N); Dd := UpStr(DataDir);
+  If Dd = '' Then Exit;
+  If Copy(U, 1, Length(Dd) + 1) <> Dd + '\' Then Exit;
+  F := Copy(U, Length(Dd) + 2, 255);
+  SfGuarded := (F = 'SSHSRV.KEY') Or (F = 'SSHSRV.USR') Or (F = 'SSHSRV.AUT') Or (F = 'SSHSRV.CFG');
+End;
+
+{ le dossier des reglages lui-meme : ni renomme ni efface (il se lit) }
+Function SfGuardDir(N : String) : Boolean;
+Begin
+  SfGuardDir := (DataDir <> '') And (UpStr(N) = UpStr(DataDir));
+End;
+
+{ date et heure d'OS/2 (FDATE, FTIME) <-> secondes depuis 1970 }
+Function DosToUnix(Dt, Tm : LongInt) : LongInt;
+Var Y, Mo, D : LongInt;
+Begin
+  If Dt = 0 Then
+  Begin
+    DosToUnix := UnixTime(1980, 1, 1, 0, 0, 0);
+    Exit;
+  End;
+  Y := 1980 + ((Dt Shr 9) And 127); Mo := (Dt Shr 5) And 15; D := Dt And 31;
+  If (Mo < 1) Or (Mo > 12) Then Mo := 1;
+  If D < 1 Then D := 1;
+  DosToUnix := UnixTime(Y, Mo, D, (Tm Shr 11) And 31, (Tm Shr 5) And 63, (Tm And 31) * 2);
+End;
+
+Procedure UnixToDos(T : LongInt; Var Dt, Tm : LongInt);
+Var Y, Mo, D, H, Mi, S, Wd : LongInt;
+Begin
+  UnixSplit(T, Y, Mo, D, H, Mi, S, Wd);
+  If Y < 1980 Then
+  Begin
+    Y := 1980; Mo := 1; D := 1; H := 0; Mi := 0; S := 0;
+  End;
+  If Y > 2107 Then Y := 2107;
+  Dt := ((Y - 1980) Shl 9) Or (Mo Shl 5) Or D;
+  Tm := (H Shl 11) Or (Mi Shl 5) Or (S Div 2);
+End;
+
+{ --- couche des fichiers : OS/2 (DOSCALLS) ou Linux (essais). Les
+  fonctions rendent 0 ou le code d'erreur du systeme. Sous Linux, l'unite
+  X: est le dossier de la variable SFTP_X (C: : le dossier courant si
+  aucune n'est definie). --- }
+
+{$IFDEF OS2PC}
+{ FILESTATUS3 (P : fdateCreation) -> attributs SFTP }
+Procedure OsAttr(P : PBytes; Nm : String; Var A : TSfAttr);
+Var At : LongInt; E : String;
+Begin
+  At := P^[20];
+  A.IsDir := (At And $10) <> 0;
+  A.Size := G32(P, 12);
+  A.MTime := DosToUnix(G16(P, 8), G16(P, 10));
+  If G16(P, 4) <> 0 Then A.ATime := DosToUnix(G16(P, 4), G16(P, 6)) Else A.ATime := A.MTime;
+  If A.IsDir Then
+  Begin
+    A.Perm := $41ED;                          { drwxr-xr-x }
+    A.Size := 0;
+  End
+  Else
+  Begin
+    If (At And 1) <> 0 Then A.Perm := $8124 Else A.Perm := $81A4;   { -r--r--r-- / -rw-r--r-- }
+    E := UpStr(Copy(Nm, Length(Nm) - 3, 4));
+    If (E = '.EXE') Or (E = '.COM') Or (E = '.CMD') Or (E = '.BAT') Then A.Perm := A.Perm Or $49;
+  End;
+End;
+{$ELSE}
+Function LxPath(N : String) : String;
+Var B : String; K : LongInt;
+Begin
+  LxPath := '';
+  If (Length(N) < 2) Or (N[2] <> ':') Then Exit;
+  B := PEnv('SFTP_' + UpCase(N[1]));
+  If (B = '') And (UpCase(N[1]) = 'C') And (PEnv('SFTP_D') = '') Then B := '.';
+  If B = '' Then Exit;
+  N := Copy(N, 3, 255);
+  For K := 1 To Length(N) Do If N[K] = '\' Then N[K] := '/';
+  If (N <> '') And (B[Length(B)] = '/') Then Delete(B, Length(B), 1);
+  LxPath := B + N;
+End;
+
+Procedure LxAttr(Var St : Stat; Var A : TSfAttr);
+Begin
+  A.IsDir := fpS_ISDIR(St.st_mode);
+  If St.st_size > $7FFFFFFF Then A.Size := $7FFFFFFF Else A.Size := St.st_size;
+  A.Perm := St.st_mode;
+  A.MTime := St.st_mtime; A.ATime := St.st_atime;
+End;
+
+Var
+  LxZBuf : Array[0..511] Of Char;
+
+{ chemin de Linux pour les fonctions qui veulent un PChar }
+Function LxZ(N : String) : PChar;
+Var S : String; K : LongInt;
+Begin
+  S := LxPath(N);
+  For K := 1 To Length(S) Do LxZBuf[K - 1] := S[K];
+  LxZBuf[Length(S)] := #0;
+  LxZ := @LxZBuf[0];
+End;
+
+Function LxErr : LongInt;
+Begin
+  LxErr := fpGetErrno;
+  If fpGetErrno = 0 Then LxErr := ESysEIO;
+End;
+{$ENDIF}
+
+{ unites presentes : bit 0 = A: ... bit 25 = Z: }
+Function NDrives : LongInt;
+{$IFDEF OS2PC}
+Var Cur, Map : LongInt;
+Begin
+  Cur := 0; Map := 0;
+  If DosQueryCurrentDisk(LongInt(@Cur), LongInt(@Map)) <> 0 Then Map := 4;
+  NDrives := Map;
+End;
+{$ELSE}
+Var K, M : LongInt;
+Begin
+  M := 0;
+  For K := 0 To 25 Do
+    If LxPath(Chr(65 + K) + ':\') <> '' Then M := M Or (1 Shl K);
+  NDrives := M;
+End;
+{$ENDIF}
+
+Function NStat(N : String; Var A : TSfAttr) : LongInt;
+{$IFDEF OS2PC}
+Var B : Array[0..319] Of Byte; R, Fh, C : LongInt;
+Begin
+  While (Length(N) > 3) And (N[Length(N)] = '\') Do Delete(N, Length(N), 1);
+  R := DosQueryPathInfo(Z(N), 1, LongInt(@B), 24);
+  If R = 0 Then OsAttr(@B, N, A)
+  Else If Length(N) > 3 Then
+  Begin
+    { dossier cree en memoire sur le CD (C:\SSHSRV du systeme en direct) :
+      la recherche du dossier lui-meme echoue, celle de son contenu non }
+    Fh := -1; C := 1;
+    If (DosFindFirst(Z(N + '\*'), LongInt(@Fh), $37, LongInt(@B), 320, LongInt(@C), 1) = 0) And (C > 0) Then
+    Begin
+      DosFindClose(Fh);
+      FillChar(A, SizeOf(A), 0);
+      A.IsDir := True;
+      A.Perm := $41ED;
+      A.MTime := UnixTime(1980, 1, 1, 0, 0, 0);
+      A.ATime := A.MTime;
+      R := 0;
+    End;
+  End;
+  NStat := R;
+End;
+{$ELSE}
+Var St : Stat;
+Begin
+  If fpStat(LxPath(N), St) <> 0 Then
+  Begin
+    NStat := LxErr;
+    Exit;
+  End;
+  LxAttr(St, A);
+  NStat := 0;
+End;
+{$ENDIF}
+
+{ Acc : 0 lecture, 1 ecriture, 2 les deux ; Disp : 0 ouvrir s'il existe,
+  1 ouvrir ou creer, 2 creer ou tronquer, 3 tronquer s'il existe,
+  4 creer s'il n'existe pas (exclusif) }
+Function NOpen(N : String; Acc, Disp : LongInt; Var H : LongInt) : LongInt;
+{$IFDEF OS2PC}
+Const Fl : Array[0..4] Of LongInt = ($01, $11, $12, $02, $10);
+Var A : LongInt;
+Begin
+  H := 0; A := 0;
+  NOpen := DosOpen(Z(N), LongInt(@H), LongInt(@A), 0, 0, Fl[Disp], $40 Or Acc, 0);
+End;
+{$ELSE}
+Var F : LongInt;
+Begin
+  Case Acc Of
+    1 : F := O_WRONLY;
+    2 : F := O_RDWR;
+  Else
+    F := O_RDONLY;
+  End;
+  Case Disp Of
+    1 : F := F Or O_CREAT;
+    2 : F := F Or O_CREAT Or O_TRUNC;
+    3 : F := F Or O_TRUNC;
+    4 : F := F Or O_CREAT Or O_EXCL;
+  End;
+  H := fpOpen(LxPath(N), F, 420);
+  If H < 0 Then NOpen := LxErr Else NOpen := 0;
+End;
+{$ENDIF}
+
+Procedure NClose(H : LongInt);
+Begin
+  PClose(H);
+End;
+
+Function NSeek(H, Off : LongInt; FromEnd : Boolean) : LongInt;
+{$IFDEF OS2PC}
+Var A : LongInt;
+Begin
+  A := 0;
+  If FromEnd Then NSeek := DosSetFilePtr(H, 0, 2, LongInt(@A))
+  Else NSeek := DosSetFilePtr(H, Off, 0, LongInt(@A));
+End;
+{$ELSE}
+Var R : Int64;
+Begin
+  If FromEnd Then R := fpLSeek(H, 0, Seek_End) Else R := fpLSeek(H, Off, Seek_Set);
+  If R < 0 Then NSeek := LxErr Else NSeek := 0;
+End;
+{$ENDIF}
+
+{ lire au plus N octets a Off ; Got : octets lus (0 : fin du fichier) }
+Function NRead(H, Off : LongInt; P : PBytes; N : LongInt; Var Got : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  Got := 0;
+  R := NSeek(H, Off, False);
+  If R = 0 Then
+  Begin
+    {$IFDEF OS2PC}
+    R := DosRead(H, LongInt(P), N, LongInt(@Got));
+    {$ELSE}
+    Got := fpRead(H, P^, N);
+    If Got < 0 Then
+    Begin
+      Got := 0;
+      R := LxErr;
+    End;
+    {$ENDIF}
+  End;
+  NRead := R;
+End;
+
+{ ecrire N octets a Off (App : a la fin) ; une ecriture incomplete
+  (disque plein) rend une erreur }
+Function NWrite(H, Off : LongInt; P : PBytes; N : LongInt; App : Boolean) : LongInt;
+Var R, Got : LongInt;
+Begin
+  R := NSeek(H, Off, App);
+  If (R = 0) And (N > 0) Then
+  Begin
+    Got := 0;
+    {$IFDEF OS2PC}
+    R := DosWrite(H, LongInt(P), N, LongInt(@Got));
+    If (R = 0) And (Got <> N) Then R := 112;
+    {$ELSE}
+    Got := fpWrite(H, P^, N);
+    If Got < 0 Then R := LxErr
+    Else If Got <> N Then R := ESysENOSPC;
+    {$ENDIF}
+  End;
+  NWrite := R;
+End;
+
+Function NFStat(H : LongInt; N : String; Var A : TSfAttr) : LongInt;
+{$IFDEF OS2PC}
+Var B : Array[0..63] Of Byte; R : LongInt;
+Begin
+  R := DosQueryFileInfo(H, 1, LongInt(@B), 24);
+  If R = 0 Then OsAttr(@B, N, A);
+  NFStat := R;
+End;
+{$ELSE}
+Var St : Stat;
+Begin
+  If fpFStat(H, St) <> 0 Then
+  Begin
+    NFStat := LxErr;
+    Exit;
+  End;
+  LxAttr(St, A);
+  NFStat := 0;
+End;
+{$ENDIF}
+
+Function NTrunc(H, Size : LongInt) : LongInt;
+Begin
+  {$IFDEF OS2PC}
+  NTrunc := DosSetFileSize(H, Size);
+  {$ELSE}
+  If fpFTruncate(H, Size) <> 0 Then NTrunc := LxErr Else NTrunc := 0;
+  {$ENDIF}
+End;
+
+{ date de modification (et du dernier acces) ; H : fichier ouvert ou -1 }
+Function NSetTime(N : String; H, MT, AT : LongInt) : LongInt;
+{$IFDEF OS2PC}
+Var B : Array[0..63] Of Byte; R, H2, Dt, Tm : LongInt; A : TSfAttr;
+Begin
+  H2 := H;
+  If H2 < 0 Then
+  Begin
+    R := NStat(N, A);
+    If R <> 0 Then
+    Begin
+      NSetTime := R;
+      Exit;
+    End;
+    { dossier : OS/2 ne garde pas sa date ici, rien a faire }
+    If A.IsDir Then
+    Begin
+      NSetTime := 0;
+      Exit;
+    End;
+    { ouvert en ecriture : le noyau ne change la date que par un
+      fichier ouvert en ecriture ; lecture seule a defaut }
+    R := NOpen(N, 1, 0, H2);
+    If R <> 0 Then R := NOpen(N, 0, 0, H2);
+    If R <> 0 Then
+    Begin
+      NSetTime := R;
+      Exit;
+    End;
+  End;
+  R := DosQueryFileInfo(H2, 1, LongInt(@B), 24);
+  If R = 0 Then
+  Begin
+    UnixToDos(MT, Dt, Tm);
+    S16(@B, 8, Dt); S16(@B, 10, Tm);
+    UnixToDos(AT, Dt, Tm);
+    S16(@B, 4, Dt); S16(@B, 6, Tm);
+    R := DosSetFileInfo(H2, 1, LongInt(@B), 24);
+  End;
+  If H < 0 Then NClose(H2);
+  NSetTime := R;
+End;
+{$ELSE}
+Var U : TUtimBuf;
+Begin
+  If H = 0 Then H := 0;
+  U.actime := AT; U.modtime := MT;
+  If fpUtime(LxZ(N), @U) <> 0 Then NSetTime := LxErr Else NSetTime := 0;
+End;
+{$ENDIF}
+
+{ droits : sous OS/2, seul l'attribut lecture seule (pas de droit
+  d'ecriture pour le proprietaire) ; un dossier garde les siens }
+Function NChmod(N : String; Perm : LongInt) : LongInt;
+{$IFDEF OS2PC}
+Var B : Array[0..63] Of Byte; R : LongInt;
+Begin
+  R := DosQueryPathInfo(Z(N), 1, LongInt(@B), 24);
+  If (R = 0) And ((B[20] And $10) = 0) Then
+  Begin
+    If (Perm And $80) = 0 Then B[20] := B[20] Or 1 Else B[20] := B[20] And $FE;
+    R := DosSetPathInfo(Z(N), 1, LongInt(@B), 24, 0);
+  End;
+  NChmod := R;
+End;
+{$ELSE}
+Begin
+  If fpChmod(LxPath(N), Perm And $FFF) <> 0 Then NChmod := LxErr Else NChmod := 0;
+End;
+{$ENDIF}
+
+Function NMkDir(N : String) : LongInt;
+Begin
+  {$IFDEF OS2PC}
+  NMkDir := DosCreateDir(Z(N), 0);
+  {$ELSE}
+  If fpMkDir(LxPath(N), 493) <> 0 Then NMkDir := LxErr Else NMkDir := 0;
+  {$ENDIF}
+End;
+
+Function NRmDir(N : String) : LongInt;
+Begin
+  {$IFDEF OS2PC}
+  NRmDir := DosDeleteDir(Z(N));
+  {$ELSE}
+  If fpRmDir(LxPath(N)) <> 0 Then NRmDir := LxErr Else NRmDir := 0;
+  {$ENDIF}
+End;
+
+{ supprimer pour de bon (pas de corbeille DELDIR, comme rm) }
+Function NRemove(N : String) : LongInt;
+Begin
+  {$IFDEF OS2PC}
+  NRemove := DosForceDelete(Z(N));
+  {$ELSE}
+  If fpUnlink(LxPath(N)) <> 0 Then NRemove := LxErr Else NRemove := 0;
+  {$ENDIF}
+End;
+
+Function NRename(A, B : String) : LongInt;
+Begin
+  {$IFDEF OS2PC}
+  NRename := DosMove(Z(A), Z2(B));
+  {$ELSE}
+  If fpRename(LxPath(A), LxPath(B)) <> 0 Then NRename := LxErr Else NRename := 0;
+  {$ENDIF}
+End;
+
+Function NFsync(H : LongInt) : LongInt;
+Begin
+  {$IFDEF OS2PC}
+  NFsync := DosResetBuffer(H);
+  {$ELSE}
+  If fpFsync(H) <> 0 Then NFsync := LxErr Else NFsync := 0;
+  {$ENDIF}
+End;
+
+{ espace de l'unite : taille d'un bloc, blocs, blocs libres }
+Function NFree(N : String; Var Bs, Total, Free : LongInt) : LongInt;
+{$IFDEF OS2PC}
+Var B : Array[0..31] Of Byte; R : LongInt;
+Begin
+  Bs := 512; Total := 0; Free := 0;
+  R := DosQueryFSInfo(Ord(UpCase(N[1])) - 64, 1, LongInt(@B), 18);
+  If R = 0 Then
+  Begin
+    Bs := G32(@B, 4) * G16(@B, 16);
+    Total := G32(@B, 8); Free := G32(@B, 12);
+    If Bs <= 0 Then Bs := 512;
+  End;
+  NFree := R;
+End;
+{$ELSE}
+Var F : TStatFs;
+Begin
+  Bs := 4096; Total := 0; Free := 0;
+  If fpStatFS(LxZ(N), @F) <> 0 Then
+  Begin
+    NFree := LxErr;
+    Exit;
+  End;
+  Bs := F.bsize;
+  If F.blocks > $7FFFFFFF Then Total := $7FFFFFFF Else Total := F.blocks;
+  If F.bavail > $7FFFFFFF Then Free := $7FFFFFFF Else Free := F.bavail;
+  NFree := 0;
+End;
+{$ENDIF}
+
+{ parcours d'un dossier : entree suivante (. et .. sautees) }
+Function NDirOpen(Var Hd : TSfH) : LongInt;
+{$IFDEF OS2PC}
+Var N, R : LongInt; D : String;
+Begin
+  D := Hd.Path;
+  If D[Length(D)] <> '\' Then D := D + '\';
+  Hd.Fh := -1; N := 1;
+  R := DosFindFirst(Z(D + '*'), LongInt(@Hd.Fh), $37, LongInt(@Hd.FB), 320, LongInt(@N), 1);
+  { dossier vide : pas d'erreur }
+  Hd.Open := (R = 0) And (N > 0);
+  Hd.First := True;
+  NDirOpen := 0;
+End;
+{$ELSE}
+Begin
+  Hd.D := fpOpenDir(LxPath(Hd.Path));
+  Hd.Open := Hd.D <> Nil;
+  If Hd.Open Then NDirOpen := 0 Else NDirOpen := LxErr;
+End;
+{$ENDIF}
+
+Function NDirNext(Var Hd : TSfH; Var Nm : String; Var A : TSfAttr) : Boolean;
+{$IFDEF OS2PC}
+Var N, K : LongInt;
+Begin
+  NDirNext := False;
+  While Hd.Open Do
+  Begin
+    If Not Hd.First Then
+    Begin
+      N := 1;
+      If (DosFindNext(Hd.Fh, LongInt(@Hd.FB), 320, LongInt(@N)) <> 0) Or (N = 0) Then
+      Begin
+        Dummy := DosFindClose(Hd.Fh);
+        Hd.Open := False;
+        Exit;
+      End;
+    End;
+    Hd.First := False;
+    Nm := '';
+    For K := 0 To Hd.FB[28] - 1 Do Nm := Nm + Chr(Hd.FB[29 + K]);
+    If (Nm <> '.') And (Nm <> '..') And (Nm <> '') Then
+    Begin
+      OsAttr(@Hd.FB[4], Nm, A);
+      NDirNext := True;
+      Exit;
+    End;
+  End;
+End;
+{$ELSE}
+Var E : PDirent; St : Stat; B : String;
+Begin
+  NDirNext := False;
+  B := LxPath(Hd.Path);
+  If (B <> '') And (B[Length(B)] <> '/') Then B := B + '/';
+  While Hd.Open Do
+  Begin
+    E := fpReadDir(Hd.D^);
+    If E = Nil Then
+    Begin
+      fpCloseDir(Hd.D^);
+      Hd.Open := False;
+      Exit;
+    End;
+    Nm := StrPas(@E^.d_name[0]);
+    If (Nm <> '.') And (Nm <> '..') And (fpStat(B + Nm, St) = 0) Then
+    Begin
+      LxAttr(St, A);
+      NDirNext := True;
+      Exit;
+    End;
+  End;
+End;
+{$ENDIF}
+
+Procedure NDirClose(Var Hd : TSfH);
+Begin
+  If Not Hd.Open Then Exit;
+  {$IFDEF OS2PC}
+  Dummy := DosFindClose(Hd.Fh);
+  {$ELSE}
+  fpCloseDir(Hd.D^);
+  {$ENDIF}
+  Hd.Open := False;
+End;
+
+{ code d'erreur du systeme -> code d'etat SFTP }
+Function SfErr(E : LongInt) : LongInt;
+Begin
+  {$IFDEF OS2PC}
+  Case E Of
+    0 : SfErr := FxOk;
+    2, 3, 15, 18, 110 : SfErr := FxNoFile;
+    5, 19, 32, 33, 65, 108 : SfErr := FxPerm;
+  Else
+    SfErr := FxFail;
+  End;
+  {$ELSE}
+  If E = 0 Then SfErr := FxOk
+  Else If (E = ESysENOENT) Or (E = ESysENOTDIR) Then SfErr := FxNoFile
+  Else If (E = ESysEACCES) Or (E = ESysEPERM) Or (E = ESysEROFS) Then SfErr := FxPerm
+  Else SfErr := FxFail;
+  {$ENDIF}
+End;
+
+{ --- lecture de la requete (InQ[SfP..SfE[) --- }
+
+Function QU8 : LongInt;
+Begin
+  QU8 := 0;
+  If SfP + 1 > SfE Then
+  Begin
+    SfBad := True;
+    Exit;
+  End;
+  QU8 := InQ[SfP];
+  Inc(SfP);
+End;
+
+Function QU32 : LongInt;
+Begin
+  QU32 := 0;
+  If SfP + 4 > SfE Then
+  Begin
+    SfBad := True;
+    Exit;
+  End;
+  QU32 := GB32(@InQ, SfP);
+  SfP := SfP + 4;
+End;
+
+{ entier de 64 bits : au-dela de 2 Go, SfBig et $7FFFFFFF }
+Function QU64 : LongInt;
+Var Hi, Lo : LongInt;
+Begin
+  Hi := QU32; Lo := QU32;
+  If (Hi <> 0) Or (Lo < 0) Then
+  Begin
+    SfBig := True;
+    Lo := $7FFFFFFF;
+  End;
+  QU64 := Lo;
+End;
+
+Function QStr(Var O, N : LongInt) : Boolean;
+Var L : LongInt;
+Begin
+  QStr := False;
+  O := SfP; N := 0;
+  L := QU32;
+  If SfBad Then Exit;
+  If (L < 0) Or (L > SfE - SfP) Then
+  Begin
+    SfBad := True;
+    Exit;
+  End;
+  O := SfP; N := L;
+  SfP := SfP + L;
+  QStr := True;
+End;
+
+{ chaine courte ; plus de 255 octets : SfBig }
+Function QStrS : String;
+Var O, N, K : LongInt; S : String;
+Begin
+  S := '';
+  If QStr(O, N) Then
+  Begin
+    If N > 255 Then
+    Begin
+      SfBig := True;
+      N := 255;
+    End;
+    For K := 0 To N - 1 Do S := S + Chr(InQ[O + K]);
+  End;
+  QStrS := S;
+End;
+
+Procedure QAttr(Var F, Size, Perm, ATime, MTime : LongInt);
+Var N, K, O, L : LongInt;
+Begin
+  F := QU32;
+  If (F And 1) <> 0 Then Size := QU64;
+  If (F And 2) <> 0 Then
+  Begin
+    Dummy := QU32; Dummy := QU32;
+  End;
+  If (F And 4) <> 0 Then Perm := QU32;
+  If (F And 8) <> 0 Then
+  Begin
+    ATime := QU32; MTime := QU32;
+  End;
+  { attributs etendus (bit 31) : sautes }
+  If F < 0 Then
+  Begin
+    N := QU32;
+    K := 0;
+    While (K < N) And Not SfBad Do
+    Begin
+      Dummy := Ord(QStr(O, L)); Dummy := Ord(QStr(O, L));
+      Inc(K);
+    End;
+  End;
+End;
+
+{ --- ecriture de la reponse (SfOut) --- }
+
+Procedure WB(V : LongInt);
+Begin
+  If SfOutLen >= SfOutCap Then Exit;
+  SfOut[SfOutLen] := V And 255;
+  Inc(SfOutLen);
+End;
+
+Procedure WU32(V : LongInt);
+Begin
+  If SfOutLen + 4 > SfOutCap Then Exit;
+  SB32(@SfOut, SfOutLen, V);
+  SfOutLen := SfOutLen + 4;
+End;
+
+Procedure WU64(V : LongInt);
+Begin
+  WU32(0); WU32(V);
+End;
+
+Procedure WStr(P : PBytes; N : LongInt);
+Begin
+  If SfOutLen + 4 + N > SfOutCap Then Exit;
+  WU32(N);
+  If N > 0 Then Move(P^[0], SfOut[SfOutLen], N);
+  SfOutLen := SfOutLen + N;
+End;
+
+Procedure WStrS(S : String);
+Begin
+  WStr(@S[1], Length(S));
+End;
+
+Procedure WBegin(T : LongInt);
+Begin
+  SfMark := SfOutLen;
+  WU32(0); WB(T);
+End;
+
+Procedure WEnd;
+Begin
+  SB32(@SfOut, SfMark, SfOutLen - SfMark - 4);
+End;
+
+Procedure WAttr(Var A : TSfAttr);
+Begin
+  WU32(15);                                   { taille, uid/gid, droits, dates }
+  WU64(A.Size); WU32(0); WU32(0); WU32(A.Perm); WU32(A.ATime); WU32(A.MTime);
+End;
+
+{ STATUS : code, message (UTF-8), langue }
+Procedure SfStatusM(Id, Code : LongInt; M : String);
+Begin
+  If M = '' Then
+    Case Code Of
+      FxOk : M := 'Succ'#195#168's';
+      FxEof : M := 'Fin du fichier';
+      FxNoFile : M := 'Fichier ou dossier introuvable';
+      FxPerm : M := 'Permission refus'#195#169'e';
+      FxBad : M := 'Message invalide';
+      FxUnsup : M := 'Op'#195#169'ration non prise en charge';
+    Else
+      M := #195#137'chec';
+    End;
+  WBegin(101);
+  WU32(Id); WU32(Code); WStrS(M); WStrS('fr');
+  WEnd;
+End;
+
+Procedure SfStatus(Id, Code : LongInt);
+Begin
+  SfStatusM(Id, Code, '');
+End;
+
+{ date de ls -l : "Dec 31 14:32" (moins de six mois) ou "Dec 31  2025" }
+Function LsDate(T, Now_ : LongInt) : String;
+Const Mn : Array[1..12] Of String[3] = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct',
+  'Nov', 'Dec');
+Var Y, Mo, D, H, Mi, S, Wd : LongInt; R : String;
+Begin
+  UnixSplit(T, Y, Mo, D, H, Mi, S, Wd);
+  R := Mn[Mo] + ' ';
+  If D < 10 Then R := R + ' ';
+  R := R + IStr(D) + ' ';
+  If (Now_ - T < 15552000) And (T - Now_ < 86400) Then R := R + Pad2(H) + ':' + Pad2(Mi)
+  Else R := R + ' ' + IStr(Y);
+  LsDate := R;
+End;
+
+Function PadR(S : String; N : LongInt) : String;
+Begin
+  While Length(S) < N Do S := S + ' ';
+  PadR := S;
+End;
+
+Function PadL(S : String; N : LongInt) : String;
+Begin
+  While Length(S) < N Do S := ' ' + S;
+  PadL := S;
+End;
+
+{ ligne de ls -l d'une entree (nom deja en UTF-8) }
+Function SfLong(Nm : String; Var A : TSfAttr) : String;
+Const Rwx : String[9] = 'rwxrwxrwx';
+Var S : String; K : LongInt;
+Begin
+  If A.IsDir Then S := 'd' Else S := '-';
+  For K := 0 To 8 Do
+    If (A.Perm And (1 Shl (8 - K))) <> 0 Then S := S + Rwx[K + 1] Else S := S + '-';
+  S := S + '   1 ' + PadR(Copy(SessUser, 1, 8), 8) + ' os2      ' + PadL(IStr(A.Size), 8) + ' ' +
+       LsDate(A.MTime, NowUnix) + ' ';
+  SfLong := Copy(S + Nm, 1, 255);
+End;
+
+{ --- descripteurs --- }
+
+Function SfNewH(Kind : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  SfNewH := -1;
+  For K := 0 To SfMaxH - 1 Do
+    If SfH[K].Kind = 0 Then
+    Begin
+      Inc(SfGen);
+      If SfGen > $7FFFFF Then SfGen := 1;
+      FillChar(SfH[K], SizeOf(TSfH), 0);
+      SfH[K].Kind := Kind; SfH[K].Gen := SfGen; SfH[K].Fh := -1;
+      SfNewH := K;
+      Exit;
+    End;
+End;
+
+Procedure WHandle(Id, K : LongInt);
+Var B : Array[0..3] Of Byte;
+Begin
+  SB32(@B, 0, (SfH[K].Gen Shl 8) Or K);
+  WBegin(102);
+  WU32(Id); WStr(@B, 4);
+  WEnd;
+End;
+
+{ descripteur de la requete (-1 : inconnu) }
+Function QHandle : LongInt;
+Var O, N, V, K : LongInt;
+Begin
+  QHandle := -1;
+  If Not QStr(O, N) Then Exit;
+  If N <> 4 Then Exit;
+  V := GB32(@InQ, O);
+  K := V And 255;
+  If (K < SfMaxH) And (SfH[K].Kind <> 0) And (SfH[K].Gen = (V Shr 8) And $FFFFFF) Then QHandle := K;
+End;
+
+Procedure SfCloseH(K : LongInt);
+Begin
+  Case SfH[K].Kind Of
+    1 :
+      Begin
+        NClose(SfH[K].Fh);
+        If SfH[K].Wrote Then
+        Begin
+          Inc(SfNWr); SfBWr := SfBWr + SfH[K].NBytes;
+        End
+        Else If SfH[K].Rd Then
+        Begin
+          Inc(SfNRd); SfBRd := SfBRd + SfH[K].NBytes;
+        End;
+      End;
+    2 : NDirClose(SfH[K]);
+  End;
+  SfH[K].Kind := 0;
+End;
+
+{ chemin de la requete -> chemin d'OS/2 ; R : code d'etat (FxOk...) ;
+  N = '' : la liste des unites (/) }
+Function QPath(Var V, N : String) : LongInt;
+Var S : String; R : LongInt;
+Begin
+  S := QStrS;
+  V := '/'; N := '';
+  If SfBad Then
+  Begin
+    QPath := FxBad;
+    Exit;
+  End;
+  If SfBig Then
+  Begin
+    QPath := FxFail;
+    Exit;
+  End;
+  R := SfNorm(SfHome, NIn(S), V);
+  If R = FxOk Then N := SfNative(V);
+  QPath := R;
+End;
+
+{ --- requetes --- }
+
+Procedure SfInit;
+Begin
+  SfVer := QU32;
+  WBegin(2);
+  WU32(3);
+  WStrS('posix-rename@openssh.com'); WStrS('1');
+  WStrS('statvfs@openssh.com'); WStrS('2');
+  WStrS('fsync@openssh.com'); WStrS('1');
+  WStrS('limits@openssh.com'); WStrS('1');
+  WEnd;
+End;
+
+Procedure SfOpen(Id : LongInt);
+Var V, N : String; Pf, F, Sz, Pm, At, Mt, R, Acc, Disp, K, H : LongInt; A : TSfAttr; Ex, Wr : Boolean;
+Begin
+  R := QPath(V, N);
+  Pf := QU32;
+  QAttr(F, Sz, Pm, At, Mt);
+  If SfBad Then R := FxBad;
+  If R <> FxOk Then
+  Begin
+    SfStatus(Id, R);
+    Exit;
+  End;
+  If N = '' Then
+  Begin
+    SfStatusM(Id, FxFail, 'Liste des unit'#195#169's : pas un fichier');
+    Exit;
+  End;
+  Wr := (Pf And $3E) <> 0;
+  If SfGuarded(N) Or (Wr And CfgSftpRO) Then
+  Begin
+    SfStatus(Id, FxPerm);
+    Exit;
+  End;
+  Ex := NStat(N, A) = 0;
+  If Ex And A.IsDir Then
+  Begin
+    SfStatusM(Id, FxFail, 'C''est un dossier');
+    Exit;
+  End;
+  If ((Pf And 1) <> 0) And Wr Then Acc := 2
+  Else If Wr Then Acc := 1
+  Else Acc := 0;
+  If (Pf And 8) <> 0 Then
+  Begin
+    If (Pf And $20) <> 0 Then
+    Begin
+      If Ex Then
+      Begin
+        SfStatusM(Id, FxFail, 'Le fichier existe d'#195#169'j'#195#160);
+        Exit;
+      End;
+      Disp := 4;
+    End
+    Else If (Pf And $10) <> 0 Then Disp := 2
+    Else Disp := 1;
+  End
+  Else
+  Begin
+    If Not Ex Then
+    Begin
+      SfStatus(Id, FxNoFile);
+      Exit;
+    End;
+    If (Pf And $10) <> 0 Then Disp := 3 Else Disp := 0;
+  End;
+  K := SfNewH(1);
+  If K < 0 Then
+  Begin
+    SfStatusM(Id, FxFail, 'Trop de fichiers ouverts');
+    Exit;
+  End;
+  R := NOpen(N, Acc, Disp, H);
+  If R <> 0 Then
+  Begin
+    SfH[K].Kind := 0;
+    SfStatus(Id, SfErr(R));
+    Exit;
+  End;
+  SfH[K].Fh := H; SfH[K].Path := N;
+  SfH[K].Wr := Acc <> 0; SfH[K].App := (Pf And 4) <> 0;
+  { troncature ou creation : le fichier compte comme ecrit }
+  If (Disp >= 2) Or ((Disp = 1) And Not Ex) Then SfH[K].Wrote := True;
+  WHandle(Id, K);
+End;
+
+Procedure SfReadReq(Id : LongInt);
+Var K, Off, Len, R, Got, M : LongInt;
+Begin
+  K := QHandle;
+  Off := QU64; Len := QU32;
+  If SfBad Then
+  Begin
+    SfStatus(Id, FxBad);
+    Exit;
+  End;
+  If (K < 0) Or (SfH[K].Kind <> 1) Then
+  Begin
+    SfStatusM(Id, FxFail, 'Descripteur invalide');
+    Exit;
+  End;
+  If SfBig Then
+  Begin
+    SfStatus(Id, FxEof);
+    Exit;
+  End;
+  If (Len < 0) Or (Len > SfMaxLen) Then Len := SfMaxLen;
+  { DATA : l'en-tete, puis les octets lus directement dans SfOut }
+  M := SfOutLen;
+  WBegin(103);
+  WU32(Id); WU32(0);
+  Got := 0;
+  R := NRead(SfH[K].Fh, Off, @SfOut[SfOutLen], Len, Got);
+  If (R <> 0) Or (Got <= 0) Then
+  Begin
+    SfOutLen := M;
+    If R <> 0 Then SfStatus(Id, SfErr(R)) Else SfStatus(Id, FxEof);
+    Exit;
+  End;
+  SB32(@SfOut, SfOutLen - 4, Got);
+  SfOutLen := SfOutLen + Got;
+  WEnd;
+  SfH[K].Rd := True;
+  SfH[K].NBytes := SfH[K].NBytes + Got;
+End;
+
+Procedure SfWriteReq(Id : LongInt);
+Var K, Off, O, N, R : LongInt;
+Begin
+  K := QHandle;
+  Off := QU64;
+  Dummy := Ord(QStr(O, N));
+  If SfBad Then
+  Begin
+    SfStatus(Id, FxBad);
+    Exit;
+  End;
+  If (K < 0) Or (SfH[K].Kind <> 1) Then
+  Begin
+    SfStatusM(Id, FxFail, 'Descripteur invalide');
+    Exit;
+  End;
+  If CfgSftpRO Or Not SfH[K].Wr Then
+  Begin
+    SfStatus(Id, FxPerm);
+    Exit;
+  End;
+  If SfBig Then
+  Begin
+    SfStatusM(Id, FxFail, 'Fichier de plus de 2 Go');
+    Exit;
+  End;
+  R := NWrite(SfH[K].Fh, Off, @InQ[O], N, SfH[K].App);
+  If R <> 0 Then
+  Begin
+    SfStatus(Id, SfErr(R));
+    Exit;
+  End;
+  SfH[K].Wrote := True;
+  SfH[K].NBytes := SfH[K].NBytes + N;
+  SfStatus(Id, FxOk);
+End;
+
+Procedure SfAttrsOf(Id : LongInt; ByHandle : Boolean);
+Var V, N : String; K, R : LongInt; A : TSfAttr;
+Begin
+  If ByHandle Then
+  Begin
+    K := QHandle;
+    If SfBad Then
+    Begin
+      SfStatus(Id, FxBad);
+      Exit;
+    End;
+    If K < 0 Then
+    Begin
+      SfStatusM(Id, FxFail, 'Descripteur invalide');
+      Exit;
+    End;
+    N := SfH[K].Path;
+    If SfH[K].Kind = 1 Then R := NFStat(SfH[K].Fh, N, A)
+    Else If SfH[K].Kind = 2 Then R := NStat(N, A)
+    Else
+    Begin
+      N := ''; R := 0;
+    End;
+  End
+  Else
+  Begin
+    R := QPath(V, N);
+    If R <> FxOk Then
+    Begin
+      SfStatus(Id, R);
+      Exit;
+    End;
+    If N = '' Then R := 0
+    Else If SfGuarded(N) Then
+    Begin
+      SfStatus(Id, FxPerm);
+      Exit;
+    End
+    Else R := NStat(N, A);
+  End;
+  If N = '' Then
+  Begin
+    { / : la liste des unites }
+    A.IsDir := True; A.Size := 0; A.Perm := $416D; A.MTime := NowUnix; A.ATime := A.MTime;
+  End;
+  If R <> 0 Then
+  Begin
+    SfStatus(Id, SfErr(R));
+    Exit;
+  End;
+  WBegin(105);
+  WU32(Id); WAttr(A);
+  WEnd;
+End;
+
+Procedure SfSetStat(Id : LongInt; ByHandle : Boolean);
+Var V, N : String; K, R, F, Sz, Pm, At, Mt, H : LongInt; A : TSfAttr;
+Begin
+  K := -1;
+  If ByHandle Then K := QHandle Else R := QPath(V, N);
+  F := 0; Sz := 0; Pm := 0; At := 0; Mt := 0;
+  QAttr(F, Sz, Pm, At, Mt);
+  If SfBad Then
+  Begin
+    SfStatus(Id, FxBad);
+    Exit;
+  End;
+  If SfBig Then
+  Begin
+    SfStatusM(Id, FxFail, 'Fichier de plus de 2 Go');
+    Exit;
+  End;
+  If ByHandle Then
+  Begin
+    If (K < 0) Or (SfH[K].Kind = 3) Then
+    Begin
+      SfStatusM(Id, FxFail, 'Descripteur invalide');
+      Exit;
+    End;
+    N := SfH[K].Path; R := FxOk;
+  End;
+  If R <> FxOk Then
+  Begin
+    SfStatus(Id, R);
+    Exit;
+  End;
+  If (N = '') Or SfGuarded(N) Or CfgSftpRO Then
+  Begin
+    SfStatus(Id, FxPerm);
+    Exit;
+  End;
+  R := NStat(N, A);
+  { taille }
+  If (R = 0) And ((F And 1) <> 0) Then
+  Begin
+    If A.IsDir Then R := -1
+    Else If (K >= 0) And SfH[K].Wr Then R := NTrunc(SfH[K].Fh, Sz)
+    Else
+    Begin
+      R := NOpen(N, 1, 0, H);
+      If R = 0 Then
+      Begin
+        R := NTrunc(H, Sz);
+        NClose(H);
+      End;
+    End;
+  End;
+  { droits (OS/2 : lecture seule) }
+  If (R = 0) And ((F And 4) <> 0) Then R := NChmod(N, Pm);
+  { dates }
+  If (R = 0) And ((F And 8) <> 0) Then
+  Begin
+    If (K >= 0) And (SfH[K].Kind = 1) Then R := NSetTime(N, SfH[K].Fh, Mt, At)
+    Else R := NSetTime(N, -1, Mt, At);
+  End;
+  If R = -1 Then SfStatusM(Id, FxFail, 'C''est un dossier') Else SfStatus(Id, SfErr(R));
+End;
+
+Procedure SfOpenDir(Id : LongInt);
+Var V, N : String; R, K : LongInt; A : TSfAttr;
+Begin
+  R := QPath(V, N);
+  If R <> FxOk Then
+  Begin
+    SfStatus(Id, R);
+    Exit;
+  End;
+  If N = '' Then
+  Begin
+    K := SfNewH(3);
+    If K < 0 Then
+    Begin
+      SfStatusM(Id, FxFail, 'Trop de fichiers ouverts');
+      Exit;
+    End;
+    WHandle(Id, K);
+    Exit;
+  End;
+  If SfGuarded(N) Then
+  Begin
+    SfStatus(Id, FxPerm);
+    Exit;
+  End;
+  R := NStat(N, A);
+  If R <> 0 Then
+  Begin
+    SfStatus(Id, SfErr(R));
+    Exit;
+  End;
+  If Not A.IsDir Then
+  Begin
+    SfStatusM(Id, FxFail, 'Ce n''est pas un dossier');
+    Exit;
+  End;
+  K := SfNewH(2);
+  If K < 0 Then
+  Begin
+    SfStatusM(Id, FxFail, 'Trop de fichiers ouverts');
+    Exit;
+  End;
+  SfH[K].Path := N;
+  R := NDirOpen(SfH[K]);
+  If R <> 0 Then
+  Begin
+    SfH[K].Kind := 0;
+    SfStatus(Id, SfErr(R));
+    Exit;
+  End;
+  WHandle(Id, K);
+End;
+
+Procedure SfReadDir(Id : LongInt);
+Var K, Cnt, M, CntPos, L, Dm : LongInt; Nm, U, Ln : String; A : TSfAttr; Got : Boolean;
+Begin
+  K := QHandle;
+  If SfBad Then
+  Begin
+    SfStatus(Id, FxBad);
+    Exit;
+  End;
+  If (K < 0) Or (SfH[K].Kind < 2) Then
+  Begin
+    SfStatusM(Id, FxFail, 'Descripteur invalide');
+    Exit;
+  End;
+  M := SfOutLen;
+  WBegin(104);
+  WU32(Id);
+  CntPos := SfOutLen;
+  WU32(0);
+  Cnt := 0;
+  Repeat
+    Got := False;
+    If SfH[K].Pend Then
+    Begin
+      Nm := SfH[K].PendNm; A := SfH[K].PendA;
+      SfH[K].Pend := False;
+      Got := True;
+    End
+    Else If SfH[K].Kind = 3 Then
+    Begin
+      { / : une entree par unite (sauf A: et B:, les disquettes) }
+      Dm := NDrives;
+      While (Not Got) And (SfH[K].Drv < 26) Do
+      Begin
+        If (SfH[K].Drv >= 2) And (((Dm Shr SfH[K].Drv) And 1) <> 0) Then
+        Begin
+          Nm := Chr(65 + SfH[K].Drv);
+          A.IsDir := True; A.Size := 0; A.Perm := $41ED; A.MTime := NowUnix; A.ATime := A.MTime;
+          Got := True;
+        End;
+        Inc(SfH[K].Drv);
+      End;
+    End
+    Else Got := NDirNext(SfH[K], Nm, A);
+    If Not Got Then Break;
+    U := NOut(Nm);
+    Ln := SfLong(U, A);
+    L := 4 + Length(U) + 4 + Length(Ln) + 32;
+    If (SfOutLen + L - M > SfDirMax) Or (Cnt >= 200) Then
+    Begin
+      SfH[K].Pend := True; SfH[K].PendNm := Nm; SfH[K].PendA := A;
+      Break;
+    End;
+    WStrS(U); WStrS(Ln); WAttr(A);
+    Inc(Cnt);
+  Until False;
+  If Cnt = 0 Then
+  Begin
+    SfOutLen := M;
+    SfStatus(Id, FxEof);
+    Exit;
+  End;
+  SB32(@SfOut, CntPos, Cnt);
+  WEnd;
+End;
+
+{ REMOVE (Kind 13), RMDIR (15) }
+Procedure SfRemove(Id : LongInt; IsDir : Boolean);
+Var V, N : String; R : LongInt; A : TSfAttr;
+Begin
+  R := QPath(V, N);
+  If R <> FxOk Then
+  Begin
+    SfStatus(Id, R);
+    Exit;
+  End;
+  If (N = '') Or (Length(N) <= 3) Or SfGuarded(N) Or SfGuardDir(N) Or CfgSftpRO Then
+  Begin
+    SfStatus(Id, FxPerm);
+    Exit;
+  End;
+  R := NStat(N, A);
+  If R <> 0 Then
+  Begin
+    SfStatus(Id, SfErr(R));
+    Exit;
+  End;
+  If A.IsDir <> IsDir Then
+  Begin
+    If IsDir Then SfStatusM(Id, FxFail, 'Ce n''est pas un dossier')
+    Else SfStatusM(Id, FxFail, 'C''est un dossier');
+    Exit;
+  End;
+  If IsDir Then R := NRmDir(N) Else R := NRemove(N);
+  If (R <> 0) And IsDir And (SfErr(R) = FxFail) Then SfStatusM(Id, FxFail, 'Dossier non vide ou occup'#195#169)
+  Else SfStatus(Id, SfErr(R));
+End;
+
+Procedure SfMkDir(Id : LongInt);
+Var V, N : String; R, F, Sz, Pm, At, Mt : LongInt; A : TSfAttr;
+Begin
+  R := QPath(V, N);
+  QAttr(F, Sz, Pm, At, Mt);
+  If SfBad Then R := FxBad;
+  If R <> FxOk Then
+  Begin
+    SfStatus(Id, R);
+    Exit;
+  End;
+  If (N = '') Or (Length(N) <= 3) Or SfGuarded(N) Or CfgSftpRO Then
+  Begin
+    SfStatus(Id, FxPerm);
+    Exit;
+  End;
+  If NStat(N, A) = 0 Then
+  Begin
+    SfStatusM(Id, FxFail, 'Existe d'#195#169'j'#195#160);
+    Exit;
+  End;
+  SfStatus(Id, SfErr(NMkDir(N)));
+End;
+
+Procedure SfRealPath(Id : LongInt);
+Var V, N : String; R : LongInt;
+Begin
+  R := QPath(V, N);
+  If R <> FxOk Then
+  Begin
+    SfStatus(Id, R);
+    Exit;
+  End;
+  WBegin(104);
+  WU32(Id); WU32(1);
+  WStrS(NOut(V)); WStrS(NOut(V)); WU32(0);
+  WEnd;
+End;
+
+{ RENAME (Posix : posix-rename@openssh.com, remplace la cible) }
+Procedure SfRename(Id : LongInt; Posix : Boolean);
+Var V1, N1, V2, N2 : String; R, R2 : LongInt; A, B : TSfAttr;
+Begin
+  R := QPath(V1, N1);
+  R2 := QPath(V2, N2);
+  If R = FxOk Then R := R2;
+  If R <> FxOk Then
+  Begin
+    SfStatus(Id, R);
+    Exit;
+  End;
+  If (N1 = '') Or (N2 = '') Or (Length(N1) <= 3) Or (Length(N2) <= 3) Or SfGuarded(N1) Or SfGuarded(N2) Or
+     SfGuardDir(N1) Or CfgSftpRO Then
+  Begin
+    SfStatus(Id, FxPerm);
+    Exit;
+  End;
+  R := NStat(N1, A);
+  If R <> 0 Then
+  Begin
+    SfStatus(Id, SfErr(R));
+    Exit;
+  End;
+  If NStat(N2, B) = 0 Then
+  Begin
+    If UpStr(N1) = UpStr(N2) Then
+    Else If (Not Posix) Or B.IsDir Then
+    Begin
+      SfStatusM(Id, FxFail, 'La cible existe d'#195#169'j'#195#160);
+      Exit;
+    End
+    Else
+    Begin
+      R := NRemove(N2);
+      If R <> 0 Then
+      Begin
+        SfStatus(Id, SfErr(R));
+        Exit;
+      End;
+    End;
+  End;
+  SfStatus(Id, SfErr(NRename(N1, N2)));
+End;
+
+Procedure SfExtended(Id : LongInt);
+Var Nm, V, N : String; K, R, Bs, Tot, Fr : LongInt;
+Begin
+  Nm := QStrS;
+  If SfBad Then
+  Begin
+    SfStatus(Id, FxBad);
+    Exit;
+  End;
+  If Nm = 'posix-rename@openssh.com' Then SfRename(Id, True)
+  Else If Nm = 'limits@openssh.com' Then
+  Begin
+    WBegin(201);
+    WU32(Id); WU64(SfMaxPkt); WU64(SfMaxLen); WU64(SfMaxLen); WU64(SfMaxH);
+    WEnd;
+  End
+  Else If Nm = 'fsync@openssh.com' Then
+  Begin
+    K := QHandle;
+    If (K < 0) Or (SfH[K].Kind <> 1) Then SfStatusM(Id, FxFail, 'Descripteur invalide')
+    Else SfStatus(Id, SfErr(NFsync(SfH[K].Fh)));
+  End
+  Else If Nm = 'statvfs@openssh.com' Then
+  Begin
+    R := QPath(V, N);
+    If (R = FxOk) And (N = '') Then N := SfNative(SfHome);
+    If (R = FxOk) And (N = '') Then N := 'C:\';
+    If R = FxOk Then R := SfErr(NFree(N, Bs, Tot, Fr));
+    If R <> FxOk Then
+    Begin
+      SfStatus(Id, R);
+      Exit;
+    End;
+    WBegin(201);
+    WU32(Id);
+    WU64(Bs); WU64(Bs); WU64(Tot); WU64(Fr); WU64(Fr);
+    WU64(0); WU64(0); WU64(0);
+    WU64(Ord(UpCase(N[1])));
+    If CfgSftpRO Then WU64(1) Else WU64(0);
+    WU64(255);
+    WEnd;
+  End
+  Else SfStatus(Id, FxUnsup);              { hardlink@openssh.com... }
+End;
+
+{ une requete complete : InQ[SfIn..SfIn + 4 + longueur[ }
+Procedure SfOne;
+Var L, T, Id, K : LongInt;
+Begin
+  L := GB32(@InQ, SfIn);
+  SfP := SfIn + 4; SfE := SfIn + 4 + L;
+  SfBad := False; SfBig := False;
+  T := QU8;
+  Inc(SfNReq);
+  If T = 1 Then SfInit
+  Else
+  Begin
+    Id := QU32;
+    If SfBad Then SfStatus(0, FxBad)
+    Else
+      Case T Of
+        3 : SfOpen(Id);
+        4 :
+          Begin
+            K := QHandle;
+            If K < 0 Then SfStatusM(Id, FxFail, 'Descripteur invalide')
+            Else
+            Begin
+              SfCloseH(K);
+              SfStatus(Id, FxOk);
+            End;
+          End;
+        5 : SfReadReq(Id);
+        6 : SfWriteReq(Id);
+        7, 17 : SfAttrsOf(Id, False);
+        8 : SfAttrsOf(Id, True);
+        9 : SfSetStat(Id, False);
+        10 : SfSetStat(Id, True);
+        11 : SfOpenDir(Id);
+        12 : SfReadDir(Id);
+        13 : SfRemove(Id, False);
+        14 : SfMkDir(Id);
+        15 : SfRemove(Id, True);
+        16 : SfRealPath(Id);
+        18 : SfRename(Id, False);
+        200 : SfExtended(Id);
+      Else
+        SfStatus(Id, FxUnsup);             { READLINK (19), SYMLINK (20)... }
+      End;
+  End;
+  SfIn := SfIn + 4 + L;
+  LocUsed := LocUsed + 4 + L;
+End;
+
+{ une requete complete attend-elle, et sa reponse a-t-elle la place ? }
+Function SfReady : Boolean;
+Var L : LongInt;
+Begin
+  SfReady := False;
+  If InLen - SfIn < 4 Then Exit;
+  L := GB32(@InQ, SfIn);
+  If (L < 1) Or (L > SfMaxPkt) Then
+  Begin
+    SfDead := True;
+    Exit;
+  End;
+  If InLen - SfIn < 4 + L Then Exit;
+  If SfOutLen + SfRoom > SfOutCap Then Exit;
+  SfReady := True;
+End;
+
+Function SfWork : Boolean;
+Begin
+  SfWork := SftpOn And (((SfOutLen > SfOutPos) And (RemWin > 0)) Or SfReady);
+End;
+
+{ debut de la session SFTP (requete subsystem "sftp" acceptee) }
+Function SftpStart : Boolean;
+Var V, N : String; A : TSfAttr; Ok : Boolean;
+Begin
+  SftpOn := True; SfDead := False;
+  SfIn := 0; SfOutLen := 0; SfOutPos := 0; SfVer := 0;
+  SfNRd := 0; SfNWr := 0; SfBRd := 0; SfBWr := 0; SfNReq := 0;
+  FillChar(SfH, SizeOf(SfH), 0);
+  { dossier de depart : SftpHome=, sinon la racine du disque d'OS/2 }
+  Ok := False;
+  If CfgSftpHome <> '' Then
+    If SfNorm('/', NIn(CfgSftpHome), V) = FxOk Then
+    Begin
+      N := SfNative(V);
+      Ok := (N <> '') And (NStat(N, A) = 0) And A.IsDir;
+    End;
+  If Not Ok Then
+  Begin
+    {$IFDEF OS2PC}
+    V := '/' + Copy(ShellDrive, 1, 1);
+    {$ELSE}
+    V := '/C';
+    {$ENDIF}
+  End;
+  SfHome := V;
+  SessProg := 'SFTP v3';
+  PtyCode := 0;
+  If CfgSftpRO Then
+    LogMsg('Session SFTP de ' + SessUser + ' ouverte (lecture seule, d'#130'part : ' + Clean(SfNative(V)) + ').')
+  Else LogMsg('Session SFTP de ' + SessUser + ' ouverte (d'#130'part : ' + Clean(SfNative(V)) + ').');
+  SftpStart := True;
+End;
+
+{ fin de la session SFTP : descripteurs fermes, bilan au journal }
+Procedure SftpStop;
+Var K : LongInt;
+Begin
+  If Not SftpOn Then Exit;
+  For K := 0 To SfMaxH - 1 Do
+    If SfH[K].Kind <> 0 Then SfCloseH(K);
+  SftpOn := False;
+  LogMsg('Fin de la session SFTP de ' + SessUser + ' : ' + IStr(SfNRd) + ' fichier(s) lu(s) (' + IStr(SfBRd) +
+         ' octets), ' + IStr(SfNWr) + ' '#130'crit(s) (' + IStr(SfBWr) + ' octets), ' + IStr(SfNReq) + ' requ'#136'tes.');
+  SfOutLen := 0; SfOutPos := 0; SfIn := 0;
+End;
+
 Procedure OpenFail(Peer, Code : LongInt; Msg : String);
 Begin
   OInit(92);
@@ -5690,13 +7540,31 @@ Begin
     If PtyOn And (PtyH >= 0) Then Dummy := KSesCtl(33, PtyH, (TermSz(TermRows) Shl 16) Or TermSz(TermCols));
     {$ENDIF}
     Ok := True;
+  End
+  Else If Typ = 'subsystem' Then
+  Begin
+    { sous-systeme : seul sftp est pris en charge (demande 393) }
+    Cmd := GS;
+    If PBad Or GLong Then
+    Else If (Cmd = 'sftp') And CfgSftp And (Not PtyOn) And (Not SftpOn) Then Ok := SftpStart
+    Else If Cmd = 'sftp' Then LogMsg('Sous-syst'#138'me sftp refus'#130' (' + SessUser + ', SFTP d'#130'sactiv'#130').')
+    Else LogMsg('Sous-syst'#138'me ' + Clean(Cmd) + ' refus'#130' (' + SessUser + ').');
   End;
-  { env, subsystem (sftp), x11-req, auth-agent-req, signal... : refuses }
+  { env, x11-req, auth-agent-req, signal... : refuses }
   If WantR <> 0 Then
   Begin
     If Ok Then OInit(99) Else OInit(100);
     OU32(ChPeer);
     Dummy := Ord(OSend);
+  End;
+  { SFTP : fenetre agrandie a SfWinSz (un WRITE de 32 Ko et plusieurs
+    requetes en vol) }
+  If Ok And SftpOn And (Typ = 'subsystem') Then
+  Begin
+    OInit(93);
+    OU32(ChPeer); OU32(SfWinSz - LocWinSz);
+    Dummy := Ord(OSend);
+    LocWin := LocWin + SfWinSz - LocWinSz;
   End;
 End;
 
@@ -5739,6 +7607,7 @@ End;
 Procedure OnChannelClose;
 Begin
   If Not ChOpen Then Exit;
+  If SftpOn Then SftpStop;
   If PtyOn Then
   Begin
     PtyStop;
@@ -5802,11 +7671,85 @@ Begin
   If (T = 50) Or (T = 61) Then FillChar(Pk, PkLen, 0);
 End;
 
+{ SFTP : requetes completes traitees, reponses envoyees dans la fenetre
+  du client (plusieurs paquets par tour) }
+Procedure SftpPump;
+Var N, Rounds : LongInt; Did : Boolean;
+Begin
+  Rounds := 0;
+  Repeat
+    Did := False;
+    { reponses deja envoyees : place reprise au debut de SfOut }
+    If SfOutPos > 0 Then
+    Begin
+      If SfOutLen > SfOutPos Then Move(SfOut[SfOutPos], SfOut[0], SfOutLen - SfOutPos);
+      SfOutLen := SfOutLen - SfOutPos;
+      SfOutPos := 0;
+    End;
+    While (Not SfDead) And SfReady Do
+    Begin
+      SfOne;
+      Did := True;
+      LastAct := PTicks;
+    End;
+    If LocUsed >= SfWinSz Div 4 Then
+    Begin
+      OInit(93);
+      OU32(ChPeer); OU32(LocUsed);
+      Dummy := Ord(OSend);
+      LocWin := LocWin + LocUsed;
+      LocUsed := 0;
+    End;
+    N := MinI(RemWin, RemMax);
+    N := MinI(N, 16384);
+    N := MinI(N, SfOutLen - SfOutPos);
+    If N > 0 Then
+    Begin
+      OInit(94);
+      OU32(ChPeer);
+      OStr(@SfOut[SfOutPos], N);
+      Dummy := Ord(OSend);
+      RemWin := RemWin - N;
+      SfOutPos := SfOutPos + N;
+      SessOut := SessOut + N;
+      LastAct := PTicks;
+      Did := True;
+    End;
+    Inc(Rounds);
+  Until (Not Did) Or (Rounds >= 8) Or TFail;
+  { requetes traitees : le reste de InQ ramene au debut }
+  If SfIn > 0 Then
+  Begin
+    If InLen > SfIn Then Move(InQ[SfIn], InQ[0], InLen - SfIn);
+    InLen := InLen - SfIn;
+    SfIn := 0;
+  End;
+  If SfDead Then
+  Begin
+    LogMsg('Session SFTP de ' + SessUser + ' : paquet invalide ou trop long (128 Ko au plus), canal ferm'#130'.');
+    SftpStop;
+    ChanEnd(True);
+    Exit;
+  End;
+  { fin des entrees du client et tout est repondu : fin du canal }
+  If ChEofIn And (SfOutLen <= SfOutPos) And Not SfReady Then
+  Begin
+    SftpStop;
+    ChanEnd(True);
+  End;
+End;
+
 { entrees vers le programme, sorties vers le client }
 Procedure Pump;
 Var K, N : LongInt;
 Begin
-  If (Not ChOpen) Or ChCloseOut Or Not PtyOn Then Exit;
+  If (Not ChOpen) Or ChCloseOut Then Exit;
+  If SftpOn Then
+  Begin
+    SftpPump;
+    Exit;
+  End;
+  If Not PtyOn Then Exit;
   If ChEofIn And (InLen = 0) And Not EofSent Then
   Begin
     PtyEof;
@@ -5945,7 +7888,7 @@ Begin
   RdSeq := 0; WrSeq := 0; RdMode := 0; WrMode := 0;
   HaveSid := False; Strict := False; KexSent := False; KexSkip := False; ExtInfo := False; NKex := 0;
   Authed := False; SvcOk := False; KbdWait := False; Quit := False; AuthTries := 0;
-  ChOpen := False; ChWas := False; ChCloseOut := False; PtyOn := False; PtyH := -1;
+  ChOpen := False; ChWas := False; ChCloseOut := False; PtyOn := False; PtyH := -1; SftpOn := False;
   SessOn := False; KickNow := False; SessUser := ''; SessClient := ''; SessCipher := ''; SessProg := '';
   SessWhy := ''; SessIn := 0; SessOut := 0; TBytesIn := 0; TBytesOut := 0; TermCols := 80; TermRows := 25;
   Inc(StatConn);
@@ -6012,6 +7955,8 @@ Begin
       RefuseExtra;
       StaSync(False);
       If PtyOn Then W := 15 Else W := 200;
+      { SFTP : requetes ou reponses en attente : pas d'attente }
+      If SfWork Then W := 0;
       If (RxLen > 0) Or PWait(SSock, False, W) Then
       Begin
         If Authed Then TDeadline := PTicks + 120000 Else TDeadline := GraceEnd;
@@ -6029,6 +7974,7 @@ Begin
       LogMsg('Connexion de ' + IpStr(Ip) + ' termin'#130'e sans authentification (' + SessWhy + ').');
   End;
   If PtyOn Then PtyStop;
+  If SftpOn Then SftpStop;
   PtyOn := False; ChOpen := False; SessOn := False;
   { effacer les cles }
   FillChar(RdAes, SizeOf(RdAes), 0); FillChar(WrAes, SizeOf(WrAes), 0);
@@ -6685,9 +8631,21 @@ Begin
     'Une connexion non authentifi'#130'e c'#138'de sa place apr'#138's 10 s : impossible de bloquer le serveur avec des ' +
     'connexions inachev'#130'es.', 'Rien '#133' faire.');
   { --- exposition --- }
-  SecAdd(4, 2, SecOk, 'Aucun relais : redirections, agent, X11, sftp refus'#130's',
-    'direct-tcpip et tcpip-forward sont refus'#130's : le serveur ne peut pas servir de passerelle vers votre r'#130'seau ' +
-    'interne.', 'Rien '#133' faire.');
+  { relais refuses ; SFTP (demande 393) : meme acces aux fichiers que
+    l'interpreteur, sauf les fichiers du serveur }
+  If Not CfgSftp Then
+    SecAdd(4, 2, SecOk, 'Aucun relais : redirections, agent, X11, SFTP refus'#130's',
+      'direct-tcpip et tcpip-forward sont refus'#130's : le serveur ne peut pas servir de passerelle vers votre r'#130'seau ' +
+      'interne. Le sous-syst'#138'me SFTP est d'#130'sactiv'#130'.', 'Rien '#133' faire.')
+  Else If CfgSftpRO Then
+    SecAdd(4, 2, SecOk, 'Aucun relais ; SFTP en lecture seule',
+      'Redirections, agent et X11 refus'#130's. SFTP lit les fichiers (pas ceux du serveur : cl'#130's, comptes) ' +
+      'sans rien pouvoir '#130'crire, renommer ni effacer.', 'Rien '#133' faire.')
+  Else
+    SecAdd(4, 2, SecOk, 'Aucun relais ; SFTP : m'#136'me acc'#138's que la session',
+      'Redirections, agent et X11 refus'#130's. SFTP donne aux comptes les fichiers d''OS/2, comme CMD.EXE, sauf ' +
+      'ceux du serveur (cl'#130's, comptes, r'#130'glages), jamais lus ni '#130'crits par SFTP.',
+      'Param'#138'tres : SFTP en lecture seule, ou d'#130'cochez SFTP s''il ne sert pas.');
   If CfgPort = 22 Then
     SecAdd(4, 1, SecWarn, 'Port 22 : vis'#130' par les balayages automatiques',
       'Le port standard re'#135'oit sans cesse des essais de robots ; le verrouillage les freine, mais le journal ' +
@@ -7172,6 +9130,8 @@ Begin
   WriteLn('ou Bash (BASH.EXE -l ; ssh hote commande : BASH.EXE -c) ou Zero PowerSheller');
   WriteLn('(ZPSHELL.EXE ; ssh hote commande : ZPSHELL.EXE -NoLogo -Command) : fenetre,');
   WriteLn('Options -> Interpreteur de commandes (SSHSRV.CFG : Interpreter=CMD, BASH ou ZPSHELL).');
+  WriteLn('Fichiers : sous-systeme SFTP v3 (sftp, scp, WinSCP, FileZilla) ; chemins /C/OS2/...,');
+  WriteLn('/ = liste des unites ; SSHSRV.CFG : Sftp=0 (refuse), SftpReadOnly=1, SftpHome=D:\TRAVAIL.');
 End;
 
 Var
@@ -7548,7 +9508,10 @@ Begin
         Copy(SessProg, 1, 20), 0);
     Txt(Hps, 20, 222, 'Dur'#130'e : ' + Ago(PTicks - SessT0) + '   envoy'#130's : ' + Octets(SessOut) + '   re'#135'us : ' +
         Octets(SessIn), 0);
-    Txt(Hps, 20, 240, 'Chiffrement : ' + SessCipher, ClrDark);
+    If SftpOn Then
+      Txt(Hps, 20, 240, 'SFTP : ' + IStr(SfNRd) + ' fichier(s) lu(s), ' + IStr(SfNWr) + ' '#130'crit(s), ' +
+          IStr(SfNReq) + ' requ'#136'tes   ' + Copy(SessCipher, 1, 22), ClrDark)
+    Else Txt(Hps, 20, 240, 'Chiffrement : ' + SessCipher, ClrDark);
   End
   Else Txt(Hps, 20, 204, 'Aucune session.', ClrDark);
   { compteurs et journal }
@@ -7825,7 +9788,7 @@ End;
 { 1 : parametres }
 Procedure OpenSettings;
 Begin
-  DlgOpen(1, 'Param'#138'tres du serveur SSH', 560, 410);
+  DlgOpen(1, 'Param'#138'tres du serveur SSH', 560, 420);
   Lbl('Port d'''#130'coute (TCP) :', 12, 14, 340);
   Dummy := Entry(idE0, IStr(CfgPort), 360, 14, 90, 0);
   Lbl('Inactivit'#130' avant d'#130'connexion (min) :', 12, 44, 340);
@@ -7841,12 +9804,17 @@ Begin
   Dummy := Entry(idE0 + 5, IStr(CfgGrace), 360, 164, 90, 0);
   Lbl('Programme libre (vide : interpr'#130'teur) :', 12, 194, 340);
   Dummy := Entry(idE0 + 6, CfgShell, 360, 194, 186, 0);
-  Dummy := CheckBox(idChk0, 'Journal des connexions (SSHSRV.LOG)', CfgLog, 12, 228);
-  Dummy := CheckBox(idChk0 + 1, 'D'#130'marrer le serveur avec OS/2 (CONFIG.SYS)', AutoStartOn, 12, 256);
-  Dummy := CheckBox(idChk0 + 2, 'Mots de passe permis (sinon : cl'#130's d''acc'#138's seulement)', CfgPwAuth, 12, 284);
-  Lbl('Chiffrement toujours actif : SSH-2 seulement, jamais en clair.', 12, 314, 540);
-  Lbl('Un changement de port red'#130'marre le serveur.', 12, 336, 540);
-  Buttons(370);
+  Dummy := CheckBox(idChk0, 'Journal des connexions (SSHSRV.LOG)', CfgLog, 12, 226);
+  Dummy := CheckBox(idChk0 + 1, 'D'#130'marrer le serveur avec OS/2 (CONFIG.SYS)', AutoStartOn, 12, 252);
+  Dummy := CheckBox(idChk0 + 2, 'Mots de passe permis (sinon : cl'#130's d''acc'#138's seulement)', CfgPwAuth, 12, 278);
+  { sous-systeme SFTP (demande 393) : permis, lecture seule, dossier de depart }
+  Dummy := CheckBox(idChk0 + 3, 'SFTP activ'#130, CfgSftp, 12, 304);
+  Dummy := CheckBox(idChk0 + 4, 'Lecture seule', CfgSftpRO, 150, 304);
+  Lbl('D'#130'part :', 290, 304, 70);
+  Dummy := Entry(idE0 + 7, CfgSftpHome, 360, 304, 186, 0);
+  Lbl('Chiffrement toujours actif : SSH-2 seulement, jamais en clair.', 12, 334, 540);
+  Lbl('Un changement de port red'#130'marre le serveur. D'#130'part vide : C:\.', 12, 356, 540);
+  Buttons(386);
   Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(DlgCl, idE0));
 End;
 
@@ -7880,6 +9848,9 @@ Begin
     Exit;
   End;
   CfgPwAuth := Checked(idChk0 + 2);
+  CfgSftp := Checked(idChk0 + 3);
+  CfgSftpRO := Checked(idChk0 + 4);
+  CfgSftpHome := Copy(Trim(CtlText(idE0 + 7)), 1, 79);
   If Not CfgSave Then
     Dummy := Ask('Impossible d'''#130'crire ' + DataDir + '\SSHSRV.CFG.', 'Param'#138'tres', MB_OK Or MB_ICONERROR);
   If Auto <> AutoStartOn Then
@@ -8555,8 +10526,8 @@ Begin
   ArCmd('B|206|160|414|68|G|Authentification (RFC 4252)|password, keyboard-interactive : PBKDF2-SHA' +
     '-256|publickey : Ed25519, ECDSA P-256, RSA-SHA2-256/512|3 essais, 1 s d''attente, verrouill' +
     'age par adresse');
-  ArCmd('B|206|236|414|53|M|Connexion (RFC 4254)|1 canal session ; pty-req, shell, exec, fen'#136'tres|r' +
-    'efus'#130's : direct-tcpip, X11, agent, sftp');
+  ArCmd('B|206|236|414|53|M|Connexion (RFC 4254)|1 canal : pty-req, shell, exec, sftp, fen'#136'tres|r' +
+    'efus'#130's : direct-tcpip, X11, agent ; SFTP : page 4');
   ArCmd('B|206|297|414|53|O|Pseudo-terminal du noyau (KrnSesCtl 25 '#133' 29)|'#130'cran de la session -> ANS' +
     'I + UTF-8 vers le canal|octets re'#135'us du canal -> touches de la session');
   ArCmd('B|206|358|414|38|K|CMD, BASH ou ZPSHELL (Options) dans sa session|ssh h'#147'te : interpr'#130'teur ; ' +
@@ -8653,12 +10624,34 @@ Begin
   ArCmd('A|O|320|312|320|318|472|318|472|326');
 End;
 
+{ 4 : sous-systeme SFTP (demande 393) }
+Procedure ArPage4;
+Begin
+  ArCmd('H|Sous-syst'#138'me SFTP v3 (draft-ietf-secsh-filexfer-02) : les fichiers d''OS/2');
+  ArCmd('B|6|24|200|68|B|Client SFTP|sftp, scp (OpenSSH 9),|WinSCP, FileZilla,|paramiko...');
+  ArCmd('B|222|24|404|68|M|Canal de session (RFC 4254 6.5)|subsystem "sftp" (les autres : refus'#130's) ;|fen'#136'tre 256 Ko, CHANNEL_DATA de 16 Ko ;|Sftp=0 (Param'#138'tres) : sftp refus'#130);
+  ArCmd('B|6|108|300|111|G|Requ'#138'tes (InQ)|INIT -> VERSION 3 + extensions|OPEN, READ (32 Ko), WRITE (128 Ko),|CLOSE, STAT, LSTAT, FSTAT,|SETSTAT, FSETSTAT, OPENDIR, READDIR,|REMOVE, MKDIR, RMDIR, REALPATH,|RENAME, posix-rename, fsync');
+  ArCmd('B|322|108|304|111|O|R'#130'ponses (SfOut, 72 Ko)|STATUS : OK, EOF, NO_SUCH_FILE,|PERMISSION_DENIED, FAILURE,|BAD_MESSAGE, OP_UNSUPPORTED|HANDLE, DATA, NAME (ls -l), ATTRS|EXTENDED_REPLY : statvfs, limits|READLINK, SYMLINK : OP_UNSUPPORTED');
+  ArCmd('B|6|236|300|96|T|Chemins (UTF-8 <-> page 850)|/ : liste des unit'#130's (C, D...)|/C/OS2/X.TXT = C:\OS2\X.TXT|relatif : SftpHome= (d'#130'faut C:\)|.. jamais au-dessus de /');
+  ArCmd('B|322|236|304|96|R|Droits|compte : m'#136'me acc'#138's que CMD.EXE|SftpReadOnly=1 : PERMISSION_DENIED|SSHSRV.KEY, USR, AUT, CFG : refus|journal : bilan, jamais les donn'#130'es');
+  ArCmd('B|6|348|620|48|K|DOSCALLS : DosOpen, DosRead, DosWrite, DosFindFirst, DosMove...|IFS du noyau : HPFS, FAT32, NTFS, CD-ROM, D: en m'#130'moire (FSD de IFS=)');
+  ArCmd('D|N|206|58|222|58');
+  ArCmd('A|M|424|92|424|100|156|100|156|108');
+  ArCmd('A|G|306|164|322|164');
+  ArCmd('A|O|560|108|560|92');
+  ArCmd('A|T|156|219|156|236');
+  ArCmd('A|R|474|219|474|236');
+  ArCmd('D|K|156|332|156|348');
+  ArCmd('D|K|474|332|474|348');
+End;
+
 Procedure ArPage(N : LongInt);
 Begin
   Case N Of
     1 : ArPage1;
     2 : ArPage2;
     3 : ArPage3;
+    4 : ArPage4;
   End;
 End;
 
@@ -8669,11 +10662,14 @@ Begin
     1 : ArTabName := '1. Couches';
     2 : ArTabName := '2. Cl'#130's';
     3 : ArTabName := '3. Session';
+    4 : ArTabName := '4. SFTP';
   End;
 End;
 
 Const
-  ArPages = 3;
+  ArPages = 4;
+  ArTabW = 120;             { largeur d'un onglet (4 onglets et Fermer) }
+  ArTabDx = 126;
 
 
 Procedure ArPaint;
@@ -8684,8 +10680,8 @@ Begin
   { onglet courant : trait sous le bouton }
   For K := 1 To ArPages Do
   Begin
-    X := 6 + (K - 1) * 146;
-    If K = ArCur Then ArFill(X, ArBtnY - 4, X + 140, ArBtnY - 1, $000080);
+    X := 6 + (K - 1) * ArTabDx;
+    If K = ArCur Then ArFill(X, ArBtnY - 4, X + ArTabW, ArBtnY - 1, $000080);
   End;
 End;
 
@@ -8749,7 +10745,7 @@ Begin
   If ArFrame = 0 Then Exit;
   For K := 1 To ArPages Do
     Dummy := WinCreateWindow(ArClient, WC_BUTTON, Z(ArTabName(K)), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
-                             6 + (K - 1) * 146, ArClientH - ArBtnY - 26, 140, 26, ArClient, HWND_TOP, K, 0, 0);
+                             6 + (K - 1) * ArTabDx, ArClientH - ArBtnY - 26, ArTabW, 26, ArClient, HWND_TOP, K, 0, 0);
   Dummy := WinCreateWindow(ArClient, WC_BUTTON, Z('Fermer'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
                            ArW - 104, ArClientH - ArBtnY - 26, 98, 26, ArClient, HWND_TOP, 99, 0, 0);
   Rc[0] := 0; Rc[1] := 0; Rc[2] := ArW; Rc[3] := ArClientH;
@@ -8950,14 +10946,14 @@ End;
 { le texte de l'aide depasse 255 caracteres (taille d'une chaine) : il
   est assemble morceau par morceau dans HelpBuf }
 Var
-  HelpBuf : Array[0..1279] Of Byte;
+  HelpBuf : Array[0..1535] Of Byte;
   HelpLen : LongInt;
 
 Procedure HelpAdd(S : String);
 Var K : LongInt;
 Begin
   For K := 1 To Length(S) Do
-    If HelpLen < 1278 Then
+    If HelpLen < 1534 Then
     Begin
       HelpBuf[HelpLen] := Ord(S[K]);
       Inc(HelpLen);
@@ -8976,7 +10972,9 @@ Begin
   HelpAdd('4. Cl'#130's d''acc'#138's : Fichier -> Exporter (.pem, .ppk pour le client) ou Importer (.pem, .ppk, .pub).'#10);
   HelpAdd('5. Options -> Interpr'#130'teur de commandes : OS/2 Plein '#130'cran (CMD.EXE, par d'#130'faut) ou Bash ');
   HelpAdd('(BASH.EXE -l ; ssh nom@adresse commande : BASH.EXE -c) ou Zero PowerSheller plein '#130'cran ');
-  HelpAdd('(ZPSHELL.EXE ; ssh nom@adresse commande : ZPSHELL.EXE -NoLogo -Command).'#10#10);
+  HelpAdd('(ZPSHELL.EXE ; ssh nom@adresse commande : ZPSHELL.EXE -NoLogo -Command).'#10);
+  HelpAdd('6. Fichiers : sftp nom@adresse (ou scp, WinSCP, FileZilla) : /C/OS2/... = C:\OS2\..., / = les unit'#130's ');
+  HelpAdd('(Param'#138'tres : SFTP activ'#130', lecture seule, dossier de d'#130'part).'#10#10);
   HelpAdd('Tout est chiffr'#130' (SSH-2 seulement). A la premi'#138're connexion, comparez l''empreinte de la cl'#130);
   HelpAdd(' d''h'#147'te avec celle affich'#130'e ici. Param'#138'tres : SSHSRV /? ; journal : SSHSRV.LOG.'#10#10);
   HelpAdd('SSHSRV /STATUS (ligne de commande) dit si un Serveur SSH tourne et s''il r'#130'pond (code 0 en ');

@@ -126,6 +126,10 @@ Essai dans QEMU (disque construit par MIGTOOLS) : les 22 vues affichées l'une a
 
 <img width="640" height="480" alt="OS2-Zero : Architecture, Serveur → Services réseau (schéma 19) : colonne Web avec CGI/ISAPI/Kestrel" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITEC_KESTREL19.png" />
 
+<b>Nouveau (schéma 19, demande 393).</b> La colonne <b>SSH (SSHSRV)</b> de Serveur → <b>Services réseau</b> finit par <code>SFTP v3 : fichiers</code> : le Serveur SSH a maintenant un sous-système SFTP (voir <a href="Serveurs#nouveau-demande-393--sous-système-sftp">Serveurs</a>). <b>Corrigé</b> : la colonne avait 16 lignes et n'en montrait que 14 (« crypto en Pascal » était coupé) ; <code>/START /MIN</code> (déjà dans le cadre Démarrage), « (4 de 16 Ko) » et « taille, souris » en sont retirés pour que toutes les lignes se voient.
+
+<img width="640" height="480" alt="OS2-Zero : Architecture, Serveur → Services réseau (schéma 19) : colonne SSH avec SFTP v3 : fichiers" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITEC_SFTP19.png" />
+
 <img width="640" height="480" alt="OS2-Zero : le dossier Système OS2-Zero avec l'objet Architecture" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE_DOSSIER.png" />
 <img width="640" height="480" alt="OS2-Zero : Architecture, vue d'ensemble (programmes, DLL, noyau, amorçage, matériel)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE.png" />
 <img width="640" height="480" alt="OS2-Zero : Architecture, Noyau → Mémoire et protection" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE_MEMOIRE.png" />
