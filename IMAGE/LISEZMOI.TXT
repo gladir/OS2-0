@@ -12709,3 +12709,24 @@ BOM ou Page 850) ; Fichier, Encodage choisit celui de l'enregistrement
 ou rouvre le fichier en UTF-8 ou en page 850. Un fichier en page 850
 reste en page 850. Pascal/4 Developer recoit aussi un mode d'essai :
 P4DEV /TEST (resultats sur la sortie standard et sur COM1).
+
+Serveur SSH : sous-systeme SFTP (demande 393)
+---------------------------------------------
+
+Le Serveur SSH (SSHSRV.EXE) sert maintenant les fichiers d'OS2-Zero par
+SFTP (version 3, celle d'OpenSSH) : sftp et scp d'OpenSSH 9 (scp passe
+par SFTP) ; les autres clients SFTP v3 (WinSCP, FileZilla) n'ont pas ete
+essayes. Exemple : sftp nom@adresse, puis ls, cd, get, put, reget,
+reput, mkdir, rmdir, rm, rename, chmod, df. Les chemins sont a la Unix :
+/ donne la liste des unites, /C/OS2/X.TXT est C:\OS2\X.TXT (C:/OS2 est
+accepte aussi) ; un chemin relatif part du dossier de depart (racine du
+disque d'OS/2, ou le dossier choisi), et .. ne remonte jamais au-dessus
+de /. Les noms accentues passent de l'UTF-8 du client a la page 850 du
+disque. Serveur -> Parametres : cases SFTP active et Lecture seule, zone
+Depart (dossier de depart) ; dans SSHSRV.CFG : Sftp=0, SftpReadOnly=1,
+SftpHome=D:\TRAVAIL. Les fichiers secrets du serveur (SSHSRV.KEY, .USR,
+.AUT, .CFG) ne passent jamais par SFTP. READ rend 32 Ko au plus, WRITE
+en accepte 128 Ko ; fichiers de 2 Go au plus ; pas de liens (READLINK,
+SYMLINK : non pris en charge). Le journal SSHSRV.LOG note l'ouverture et
+la fin de la session SFTP avec le nombre de fichiers lus et ecrits,
+jamais leur contenu. Aide -> Architecture a une page 4 sur SFTP.
