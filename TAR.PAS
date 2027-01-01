@@ -10339,11 +10339,20 @@ Begin
   S := ToSlash(A);
   While (Length(S) > 1) And (S[Length(S)] = '/') Do Delete(S, Length(S), 1);
   Disk := JoinDisk(CurBase, A);
+  {$IFDEF OS2PC}
+  { un nom d'OS2-Zero ne contient ni '*' ni '?' : jokers developpes
+    (CMD.EXE les laisse au programme) }
+  If HasWild(A) Then
+  {$ELSE}
   If HasWild(A) And Not FExists(Disk) Then
+  {$ENDIF}
   Begin
     { developpement des jokers dans le dernier composant }
     Dir := MtDirName(Disk);
     Pat := MtBaseName(Disk);
+    {$IFNDEF OS2PC}
+    If Dir = '' Then Dir := '.';
+    {$ENDIF}
     SLInit(L);
     If MtFindFirst(Dir, F) Then
     Begin
@@ -10357,7 +10366,7 @@ Begin
       MtFindClose(F);
     End;
     SLSort(L);
-    If L.N = 0 Then Error(A + ' : Impossible de stat : ' + SysErrText);
+    If L.N = 0 Then Error(A + ' : Impossible de stat : aucun fichier ne correspond');
     N := Length(A) - Length(Pat);
     For K := 0 To L.N - 1 Do
     Begin
@@ -10650,7 +10659,8 @@ Begin
     Begin
       VerifyPass := True;
       SLFree(Members);
-      CurBase := '';
+      { les noms sont relatifs au dernier -C }
+      BaseDir := CurBase;
       ReadArchive('d', VH);
       FClose(VH);
       VerifyPass := False;
