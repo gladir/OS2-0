@@ -4483,6 +4483,83 @@ SYS /IMG&colon.DOS.IMG /INFO
 :exmp.
 :p.Tapez :hp2.SYS /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_FORMAT.FORMAT:elink., :link reftype=hd refid=C_DISKPC.DISKPC:elink., :link reftype=hd refid=C_UNDISKPC.UNDISKPC:elink., :link reftype=hd refid=C_FDISK.FDISK:elink..
+:h2 res=3902 id=C_TAR.TAR
+:i1.TAR
+:i1.archives tar
+:i1.GNU tar
+:i1.tar.gz
+:p.:hp2.TAR:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+TAR {A|c|d|r|t|u|x}[options] [arguments...]
+TAR -c [-f ARCHIVE] [OPTIONS] [FICHIER...]
+TAR --extract [--file=ARCHIVE] [OPTIONS] [MEMBRE...]
+:exmp.
+:p.:hp7.Modes:ehp7.
+:parml tsize=22 break=fit compact.
+:pt.:hp2.-c, --create:ehp2.
+:pd.cr&ea.e une nouvelle archive
+:pt.:hp2.-t, --list:ehp2.
+:pd.liste le contenu (-tv &colon. en d&ea.tail, comme GNU tar)
+:pt.:hp2.-x, --extract:ehp2.
+:pd.extrait les fichiers (tous, ou les membres nomm&ea.s)
+:pt.:hp2.-d, --diff:ehp2.
+:pd.compare l'archive et les fichiers du disque (code 1 s'ils diff&eg.rent)
+:pt.:hp2.-r, --append:ehp2.
+:pd.ajoute des fichiers &ag. la fin de l'archive
+:pt.:hp2.-u, --update:ehp2.
+:pd.n'ajoute que les fichiers plus r&ea.cents que leur copie dans l'archive
+:pt.:hp2.-A, --catenate:ehp2.
+:pd.ajoute les membres d'autres archives tar
+:pt.:hp2.--delete:ehp2.
+:pd.supprime des membres de l'archive
+:pt.:hp2.--test-label:ehp2.
+:pd.teste l'&ea.tiquette de volume (-V)
+:eparml.
+:p.:hp7.Options principales:ehp7.
+:parml tsize=22 break=fit compact.
+:pt.:hp2.-f ARCHIVE:ehp2.
+:pd.fichier de l'archive (&odq.-&cdq. &colon. entr&ea.e ou sortie standard)
+:pt.:hp2.-v, -vv:ehp2.
+:pd.liste les fichiers trait&ea.s (en d&ea.tail)
+:pt.:hp2.-C R&Ea.P:ehp2.
+:pd.change de r&ea.pertoire (cr&ea.ation et extraction)
+:pt.:hp2.-z -j -J -Z:ehp2.
+:pd.compression gzip, bzip2, xz, compress (aussi --lzma, --lzip, -a par le suffixe) ; reconnue automatiquement &ag. la lecture
+:pt.:hp2.-I PROG:ehp2.
+:pd.compression par un programme externe (PROG -d pour lire)
+:pt.:hp2.-H FORMAT:ehp2.
+:pd.gnu (d&ea.faut), oldgnu, pax (posix), ustar, v7
+:pt.:hp2.--exclude=MOTIF:ehp2.
+:pd.exclut des fichiers (aussi -X, --exclude-vcs, --exclude-caches, --exclude-tag)
+:pt.:hp2.-T FICHIER:ehp2.
+:pd.lit les noms dans un fichier (--null &colon. s&ea.par&ea.s par NUL)
+:pt.:hp2.--strip-components=N:ehp2.
+:pd.retire N composants en t&ec.te des noms &ag. l'extraction
+:pt.:hp2.--transform=s/RE/REMPL/:ehp2.
+:pd.transforme les noms (expression de sed)
+:pt.:hp2.-O, --to-command=CMD:ehp2.
+:pd.extrait vers la sortie standard ; vers une commande (variables TAR_FILENAME, TAR_SIZE...)
+:pt.:hp2.-k, --skip-old-files:ehp2.
+:pd.ne remplace pas les fichiers existants (erreur ; sans message)
+:pt.:hp2.-P:ehp2.
+:pd.garde l'unit&ea. et les &odq./&cdq. de t&ec.te des noms
+:pt.:hp2.-S, -W, -g, -N:ehp2.
+:pd.fichiers creux ; v&ea.rification apr&eg.s &ea.criture ; sauvegarde incr&ea.mentale ; fichiers plus r&ea.cents qu'une date
+:pt.:hp2.--help, --usage, --version:ehp2.
+:pd.aide compl&eg.te, r&ea.sum&ea. des options, version
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Clone de la commande tar de GNU tar 1.35 &colon. m&ec.mes modes, m&ec.mes options (style traditionnel &odq.TAR cvf a.tar rep&cdq., options courtes et options longues abr&ea.geables) et m&ec.mes codes de sortie (0 succ&eg.s, 1 diff&ea.rences, 2 erreur). Les archives &ea.chang&ea.es avec GNU tar sont identiques octet pour octet aux formats gnu, oldgnu, ustar et v7. Les noms longs (././@LongLink), les en-t&ec.tes pax, les fichiers creux et les noms UTF-8 (convertis en page 850) sont lus.
+:p.&Ag. l'extraction, l'unit&ea. et les &odq./&cdq. de t&ec.te sont retir&ea.s et un membre dont le nom contient &odq...&cdq. est refus&ea. &colon. rien ne sort du r&ea.pertoire de destination. Sans objet sous OS2-Zero mais accept&ea.s &colon. bandes et p&ea.riph&ea.riques distants, ACL, SELinux, attributs &ea.tendus (propri&ea.taire root, uid et gid 0). Les liens symboliques sont remplac&ea.s par une copie de leur cible. Non pris en charge &colon. archives multivolumes (-M), zstd et lzop (utiliser -I).
+:p.:hp7.Exemple:ehp7.
+:xmp.
+TAR -czvf D&colon.\SRC.TGZ SRC
+TAR tvf D&colon.\SRC.TGZ
+TAR -xf D&colon.\SRC.TGZ -C D&colon.\TMP --strip-components=1
+:exmp.
+:p.Tapez :hp2.TAR --help:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_ARJ.ARJ:elink., :link reftype=hd refid=C_RAR.RAR:elink., :link reftype=hd refid=C_UNZIP.UNZIP:elink..
 :h2 res=3228 id=C_TC.TC
 :i1.TC
 :i1.Zero Turbo C++
