@@ -967,9 +967,11 @@ Begin
     '1 t'#131'che, select|48 cnx, 16 sites|ports 80 et 443|C:\WWW : CFG,|  ROOT, LOGS|temps libre|TLS, PSP int'#130'gr'#130's|' +
     'DOSCALLS, PMWIN,|  PMGPI, TCPIP32|CGI/ISAPI/Kestrel');
   ArCmd('B|162|97|150|301|O|SSH (SSHSRV)');
-  ArCmd('+|fen'#136'tre PM + fil|  DosCreateThread|/START /MIN|/PORT:n ; port 22|1 session|attend le bureau|' +
-    '  (KrnSesCtl 10)|pseudo-terminal|  noyau : 25 '#133' 28|  (4 de 16 Ko)|CMD.EXE ; VIO :|  KrnSesCtl 31-36|taille, souris|' +
-    'C:\SSHSRV : CFG,|  USR AUT KEY LOG|crypto en Pascal');
+  { 14 lignes tiennent dans la colonne : /START /MIN est dans le cadre
+    Demarrage ; SFTP v3 (demande 393) : sous-systeme de fichiers }
+  ArCmd('+|fen'#136'tre PM + fil|  DosCreateThread|/PORT:n ; port 22|1 session|attend le bureau|' +
+    '  (KrnSesCtl 10)|pseudo-terminal|  noyau : 25 '#133' 28|CMD.EXE ; VIO :|  KrnSesCtl 31-36|' +
+    'C:\SSHSRV : CFG,|  USR AUT KEY LOG|crypto en Pascal|SFTP v3 : fichiers');
   ArCmd('B|318|97|150|301|M|Bureau '#133' distance');
   ArCmd('+|RDPSRV : fen'#136'tre|  PM + fil|/START /PORT:n|port 3389|'#130'cran : PMWIN|  1012, tuiles|' +
     '  64 x 64|clavier : KrnKbd-|  Ctl 5 balayage|verrous : KrnKbd-|  Ctl 1|souris : KrnMonIo|  MOUSE$|' +
