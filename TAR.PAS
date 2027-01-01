@@ -72,7 +72,7 @@
   de moins de 2 Go. Les dates DOS sont lues comme du temps universel.
 
   Le programme se compile aussi avec Free Pascal sous Linux
-  (fpc -Mtp -O1 TAR.PAS) pour les essais d'echange avec GNU tar ; les
+  (fpc -O1 TAR.PAS) pour les essais d'echange avec GNU tar ; les
   messages en page 850 y sont convertis en UTF-8.
 
   Inspire aussi de KERNEL32/USR/TAR.PAS de LINUX-0 (depot de l'auteur).
@@ -11456,6 +11456,8 @@ Var
 Begin
   InitAll;
   LstTty := IsTty(1);
+  { HELP TAR de CMD.EXE lance "TAR /?" : l'aide, comme les autres commandes }
+  If (ParamCount = 1) And (ParamStr(1) = '/?') Then Begin ShowHelp; Quit(0); End;
   ParseArgs;
   If OptHelp Then Begin ShowHelp; Quit(0); End;
   If OptUsage Then Begin ShowUsage; Quit(0); End;
