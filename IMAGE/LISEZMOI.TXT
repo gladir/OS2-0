@@ -12730,3 +12730,35 @@ en accepte 128 Ko ; fichiers de 2 Go au plus ; pas de liens (READLINK,
 SYMLINK : non pris en charge). Le journal SSHSRV.LOG note l'ouverture et
 la fin de la session SFTP avec le nombre de fichiers lus et ecrits,
 jamais leur contenu. Aide -> Architecture a une page 4 sur SFTP.
+
+Commande TAR : clone de GNU tar (demande 390)
+---------------------------------------------
+
+TAR (TAR.EXE) est un clone de la commande tar de GNU tar 1.35, en mode
+texte. Il cree (-c), liste (-t, -tv), extrait (-x), compare (-d),
+complete (-r, -u, -A) et modifie (--delete) les archives tar aux
+formats gnu (par defaut), oldgnu, pax, ustar et v7, identiques a celles
+de GNU tar. Les trois styles d'options de GNU tar sont acceptes :
+"TAR cvf A.TAR REP", "TAR -c -v -f A.TAR REP" et
+"TAR --create --file=A.TAR REP" (options longues abregeables).
+
+La compression est integree, en lecture et en ecriture : -z (gzip),
+-j (bzip2), -J (xz), -Z (compress), --lzma, --lzip ; -a la choisit
+d'apres le suffixe et elle est reconnue toute seule a la lecture
+("TAR -xf A.TGZ"). -I PROG passe par un programme externe ; zstd et
+lzop ne sont pas pris en charge (message et code 2).
+
+Exemples :
+  TAR -czvf D:\SRC.TGZ SRC          cree une archive compressee
+  TAR -tvf D:\SRC.TGZ               liste en detail
+  TAR -xf D:\SRC.TGZ -C D:\TMP      extrait dans D:\TMP
+  TAR -czf D:\T.TGZ C:\TA*.EXE      TAR developpe lui-meme les jokers
+
+A l'extraction, l'unite et les "/" de tete des noms sont retires et un
+membre dont le nom contient ".." est refuse : rien ne sort du
+repertoire de destination. Les liens symboliques sont remplaces par une
+copie de leur cible ; les bandes, ACL, SELinux et proprietaires Unix
+sont acceptes sans effet (proprietaire root). Limites : noms de 255
+caracteres, fichiers de moins de 2 Go, pas d'archives multivolumes.
+Codes de sortie : 0 succes, 1 differences, 2 erreur. "TAR --help" donne
+l'aide complete en francais ; voir aussi VIEW CMDREF TAR.
