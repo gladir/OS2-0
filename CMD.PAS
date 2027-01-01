@@ -5673,9 +5673,9 @@ End;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=141;
+ NExtCmd=142;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
-'123','ACALC','ADAC','APPEND','ARC','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','CVS','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','ELFRUN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HC','HG','HOST','HTOP','IFCONFIG','IPCONFIG','JOIN','JOVIALC','KEYB','KEYS','LABEL','LAZYGIT','LHICE','LINK','MACHORUN','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PIP','PL1C','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','RAR','RC','REPLACE','RESTORE','RUBYC','RUSTC','SASS','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TC','TD','TM','TREE','TSC','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','UPTIME','VMDISK','WC','WEBSRV','WGET','XCOPY','XDFCOPY');
+'123','ACALC','ADAC','APPEND','ARC','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','CVS','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','ELFRUN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HC','HG','HOST','HTOP','IFCONFIG','IPCONFIG','JOIN','JOVIALC','KEYB','KEYS','LABEL','LAZYGIT','LHICE','LINK','MACHORUN','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PIP','PL1C','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','RAR','RC','REPLACE','RESTORE','RUBYC','RUSTC','SASS','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TAR','TC','TD','TM','TREE','TSC','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','UPTIME','VMDISK','WC','WEBSRV','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
   'Zero 1-2-3 : tableur fa'#135'on Lotus 1-2-3 (fichiers .WK1, .WKS, .WK3, .WK4)',
   'Calculatrice arithm'#130'tique : entiers et r'#130'els, bases 2, 8, 16',
@@ -5803,6 +5803,7 @@ Const
   'Zero Scream Tracker : lecteur et '#130'diteur de modules .STM et .MOD',
   'Associer une lettre d''unit'#130' '#133' un r'#130'pertoire',
   'Transf'#130'rer les fichiers syst'#138'me sur un disque',
+  'Archives tar : clone de GNU tar (gzip, bzip2, xz, compress)',
   'Zero Turbo C++ : EDI texte fa'#135'on Turbo C++ 3.0 (CPPC, DOS/Windows/OS2)',
   'Zero Turbo Debugger : d'#130'bogueur texte (CPU, points d''arr'#136't)',
   'Zero TeleMate : modem et Telnet (ZMODEM, YMODEM, XMODEM, Kermit, scripts)',

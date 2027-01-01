@@ -9353,8 +9353,8 @@ Begin
           { commandes du systeme de base portees du depot corail : archives
             (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC,
             ACALC (calculatrice arithmetique, demande 365), ARC (archives
-            .ARC de SEA, demande 377) }
-          (U = 'ARJ.EXE') Or (U = 'ACALC.EXE') Or (U = 'ARC.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or
+            .ARC de SEA, demande 377), TAR (clone de GNU tar, demande 390) }
+          (U = 'ARJ.EXE') Or (U = 'TAR.EXE') Or (U = 'ACALC.EXE') Or (U = 'ARC.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or
           (U = 'UNDISKPC.EXE') Or (U = 'WC.EXE') Or
           { commande UPTIME (demande 388 : temps ecoule depuis le demarrage,
             clone de uptime d'Unix), une commande du systeme comme MEM }
