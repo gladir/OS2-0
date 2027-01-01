@@ -80,6 +80,17 @@ Program RdpSrv;
   au client (CF_UNICODETEXT) ; 32 Ko de texte au plus, ni fichiers ni
   images. Clipboard=0 dans RDPSRV.CFG (case de Serveur -> Parametres) :
   canal ignore.
+  Lecteurs du client partages (demande 392) : canal virtuel statique
+  "rdpdr" (MS-RDPEFS). Chaque lecteur que le client partage (case
+  Lecteurs de Connexion Bureau a distance, /drive:nom,chemin de FreeRDP)
+  devient une unite d'OS2-Zero (R: et suivantes, DriveLetter=), nommee
+  comme le partage, le temps de la session : DosFSAttach vers le FSD
+  RDPDR.IFS (DLL\RDPDR.PAS), dont les requetes passent par ce serveur
+  (IRP CREATE, CLOSE, READ, WRITE, QUERY_INFORMATION, SET_INFORMATION,
+  QUERY_VOLUME_INFORMATION, DIRECTORY_CONTROL). Ports, imprimantes et
+  cartes a puce sont refuses. Drives=0 : canal ignore ;
+  DrivesReadOnly=1 : lecture seule. Detail : section "Lecteurs du
+  client partages" plus bas.
 
   Fichiers : C:\RDPSRV\RDPSRV.CFG (reglages), RDPSRV.USR (comptes),
   RDPSRV.PEM (certificat et cle), RDPSRV.LOG ; D:\RDPSRV si C: n'est pas
@@ -4299,7 +4310,8 @@ Var
   NChan : LongInt;
   ChanIds : Array[0..30] Of LongInt;
   { noms et options des canaux virtuels demandes (CS_NET) : le canal
-    "cliprdr" porte le presse-papiers (demande 391) }
+    "cliprdr" porte le presse-papiers (demande 391), "rdpdr" les
+    lecteurs du client (demande 392) }
   ChanNames : Array[0..30] Of String[8];
   ChanOpts : Array[0..30] Of LongInt;
   ClipChan, ClipOpt : LongInt;         { canal "cliprdr" (0 : absent) et ses options }
@@ -8026,13 +8038,28 @@ Begin
       'Une session oubli'#130'e est ferm'#130'e rapidement.', 'Rien '#133' faire.');
   If CfgClip Then
     SecAdd(4, 0, SecInfo, 'Presse-papiers partag'#130' avec le client (texte)',
-      'Un texte copi'#130' sur le poste client arrive dans OS2-Zero, et l''inverse ; lecteurs, imprimantes et son ' +
-      'ne sont pas reli'#130's (pas de fichiers copi'#130's par la session).',
+      'Un texte copi'#130' sur le poste client arrive dans OS2-Zero, et l''inverse ; imprimantes, ports et son ' +
+      'ne sont pas reli'#130's.',
       'Param'#138'tres : d'#130'cochez Presse-papiers si les textes ne doivent pas sortir du poste.')
-  Else
+  Else If Not CfgDrives Then
     SecAdd(4, 2, SecOk, 'Canaux virtuels ignor'#130's : rien n''est partag'#130,
       'Presse-papiers, lecteurs, imprimantes et son du client ne sont pas reli'#130's '#133' OS/2-0 : pas de fichiers ' +
       'copi'#130's par la session.', 'Rien '#133' faire.');
+  { lecteurs du client (demande 392) }
+  If CfgDrives And CfgDrvRO Then
+    SecAdd(4, 1, SecOk, 'Lecteurs du client partag'#130's en lecture seule',
+      'Les lecteurs que le client choisit de partager deviennent des unit'#130's (' + Chr(65 + CfgDrvLet) + ': et suivantes) ' +
+      'le temps de la session ; rien n''y est '#130'crit ni supprim'#130'. Les disques d''OS2-Zero ne sont jamais montr'#130's.',
+      'Rien '#133' faire.')
+  Else If CfgDrives Then
+    SecAdd(4, 0, SecInfo, 'Lecteurs du client partag'#130's (lecture et '#130'criture)',
+      'Un lecteur partag'#130' par le client (case Lecteurs, /drive:) devient une unit'#130' (' + Chr(65 + CfgDrvLet) +
+      ': et suivantes) : OS2-Zero peut y lire, '#130'crire et supprimer. Les disques d''OS2-Zero ne sont jamais montr'#130's.',
+      'Param'#138'tres : cochez Lecture seule, ou d'#130'cochez Lecteurs du client.')
+  Else If CfgClip Then
+    SecAdd(4, 1, SecOk, 'Lecteurs du client non partag'#130's',
+      'Les lecteurs, imprimantes, ports et cartes '#133' puce du client sont refus'#130's : aucun fichier ne passe par ' +
+      'la session.', 'Rien '#133' faire.');
   If SrvRun Then S := 'Serveur en marche (port ' + IStr(SrvPort) + ')' Else S := 'Serveur arr'#136't'#130;
   If AutoKnown Then
     If AutoOn Then S := S + ', d'#130'marre avec OS/2' Else S := S + ', d'#130'marrage manuel';
@@ -8196,6 +8223,9 @@ Begin
   WriteLn;
   WriteLn('Toujours chiffre (TLS 1.2 ou 1.3) et authentifie (NLA : CredSSP, NTLMv2).');
   WriteLn('Mot de passe : 8 caracteres au moins, lettres et chiffres.');
+  WriteLn('Presse-papiers (texte) et lecteurs du client partages : les lecteurs coches');
+  WriteLn('dans le client deviennent les unites R:, S:... (RDPSRV.CFG : Drives=,');
+  WriteLn('DrivesReadOnly=, DriveLetter=).');
 End;
 
 Var
@@ -8508,7 +8538,7 @@ Begin
   If AutoStartOn Then S := S + '   D'#130'marrage avec OS/2 : oui' Else S := S + '   D'#130'marrage avec OS/2 : non';
   Txt(Hps, 20, 136, S, 0);
   { session }
-  Groove(Hps, 8, 170, W - 8, 242, 'Session');
+  Groove(Hps, 8, 170, W - 8, 260, 'Session');
   If SessOn Then
   Begin
     Txt(Hps, 20, 186, SessUser + ' depuis ' + IpStr(SessIp) + ' (' + SessClient + ') - ' + SessTls, 0);
@@ -8518,13 +8548,23 @@ Begin
       Txt(Hps, 20, 222, 'Ecran : ' + IStr(ScrW) + ' x ' + IStr(ScrH) + ', 16 bits (RLE), pointeur dessin'#130' par le client', ClrDark)
     Else
       Txt(Hps, 20, 222, 'Ecran : ' + IStr(ScrW) + ' x ' + IStr(ScrH) + ', 16 bits (RLE)', ClrDark);
+    { lecteurs du client (demande 392) }
+    S := DrLetters;
+    If S = '' Then
+    Begin
+      If DrChan <> 0 Then S := 'aucun lecteur annonc'#130
+      Else If Not CfgDrives Then S := 'partage d'#130'sactiv'#130' (Serveur -> Param'#138'tres)'
+      Else S := 'non demand'#130's par le client';
+    End
+    Else S := S + '   lus : ' + IStr(DrRdFiles) + '   '#130'crits : ' + IStr(DrWrFiles);
+    Txt(Hps, 20, 240, Copy('Lecteurs : ' + S, 1, (W - 40) Div 8), ClrDark);
   End
   Else Txt(Hps, 20, 186, 'Aucune session.', ClrDark);
   { compteurs et journal }
-  Groove(Hps, 8, 256, W - 8, PaintH - 8, 'Journal');
-  Txt(Hps, 20, 272, 'Connexions : ' + IStr(StatConn) + '   authentifications refus'#130'es : ' + IStr(StatFail) +
+  Groove(Hps, 8, 274, W - 8, PaintH - 8, 'Journal');
+  Txt(Hps, 20, 290, 'Connexions : ' + IStr(StatConn) + '   authentifications refus'#130'es : ' + IStr(StatFail) +
       '   autres refus : ' + IStr(StatRefused), 0);
-  Y := 292;
+  Y := 310;
   For K := MaxI(0, LogSeq - 12) To LogSeq - 1 Do
   Begin
     If Y + 16 > PaintH - 12 Then Break;
@@ -8794,7 +8834,7 @@ End;
 { 1 : parametres }
 Procedure OpenSettings;
 Begin
-  DlgOpen(1, 'Param'#138'tres du serveur', 560, 356);
+  DlgOpen(1, 'Param'#138'tres du serveur', 560, 412);
   Lbl('Port d'''#130'coute (TCP) :', 12, 14, 340);
   Dummy := Entry(idE0, IStr(CfgPort), 360, 14, 90, 0);
   Lbl('D'#130'connexion apr'#138's inactivit'#130' (min, 0 : jamais) :', 12, 44, 340);
@@ -8809,14 +8849,26 @@ Begin
   Dummy := CheckBox(idChk0 + 1, 'D'#130'marrer le serveur avec OS/2 (CONFIG.SYS)', AutoStartOn, 12, 198);
   Dummy := CheckBox(idChk0 + 2, 'Pointeur dessin'#130' par le client (souris fluide)', CfgPtrCli, 12, 226);
   Dummy := CheckBox(idChk0 + 3, 'Presse-papiers partag'#130' avec le client (texte)', CfgClip, 12, 254);
-  Lbl('TLS et NLA sont toujours exig'#130's (pas de RDP en clair).', 12, 282, 540);
-  Buttons(318);
+  { lecteurs du client (demande 392) }
+  Dummy := CheckBox(idChk0 + 4, 'Lecteurs du client partag'#130's (unit'#130's de disque)', CfgDrives, 12, 282);
+  Lbl('D'#130'but :', 420, 282, 60);
+  Dummy := Entry(idE0 + 5, Chr(65 + CfgDrvLet) + ':', 484, 282, 40, 0);
+  Dummy := CheckBox(idChk0 + 5, 'Lecteurs en lecture seule (rien n'''#130'crit chez le client)', CfgDrvRO, 36, 310);
+  Lbl('TLS et NLA sont toujours exig'#130's (pas de RDP en clair).', 12, 338, 540);
+  Buttons(374);
   Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(DlgCl, idE0));
 End;
 
 Procedure SettingsOk;
-Var P, I, F, L, Sc : LongInt; WasRun, Auto : Boolean;
+Var P, I, F, L, Sc : LongInt; WasRun, Auto : Boolean; Lt : String;
 Begin
+  Lt := UpStr(Trim(CtlText(idE0 + 5)));
+  If (Lt = '') Or (Lt[1] < 'D') Or (Lt[1] > 'Z') Or ((Length(Lt) > 1) And (Lt <> Lt[1] + ':')) Then
+  Begin
+    Dummy := Ask('Premi'#138're lettre des lecteurs du client : une lettre de D: '#133' Z:.', 'Param'#138'tres',
+                 MB_OK Or MB_ICONERROR);
+    Exit;
+  End;
   P := SVal(CtlText(idE0), -1); I := SVal(CtlText(idE0 + 1), -1); F := SVal(CtlText(idE0 + 2), -1);
   L := SVal(CtlText(idE0 + 3), -1); Sc := SVal(CtlText(idE0 + 4), -1);
   If (P < 1) Or (P > 65535) Then
@@ -8836,6 +8888,9 @@ Begin
   Auto := Checked(idChk0 + 1);
   CfgPtrCli := Checked(idChk0 + 2);
   CfgClip := Checked(idChk0 + 3);
+  CfgDrives := Checked(idChk0 + 4);
+  CfgDrvRO := Checked(idChk0 + 5);
+  CfgDrvLet := Ord(Lt[1]) - 65;
   If Not CfgSave Then
     Dummy := Ask('Impossible d'''#130'crire ' + DataDir + '\RDPSRV.CFG.', 'Param'#138'tres', MB_OK Or MB_ICONERROR);
   If Auto <> AutoStartOn Then
@@ -9356,7 +9411,7 @@ Begin
   ArCmd('L|100|287|M|MCS Connect Initial/Response (GCC), Erect, Attach');
   ArCmd('D|M|92|305|540|305');
   ArCmd('N|4|320|11');
-  ArCmd('L|100|314|M|Channel Join (E/S, cliprdr) ; Client Info ; licence');
+  ArCmd('L|100|314|M|Channel Join (cliprdr, rdpdr) ; Client Info ; licence');
   ArCmd('D|M|92|332|540|332');
   ArCmd('N|4|347|12');
   ArCmd('L|100|341|M|Demand/Confirm Active ; Synchronize, Control, Font');
@@ -9401,12 +9456,43 @@ Begin
   ArCmd('L|12|372|K|Num, D'#130'fil).');
 End;
 
+{ demande 392 : lecteurs du client (canal rdpdr) et RDPDR.IFS }
+Procedure ArPage4;
+Begin
+  ArCmd('H|Lecteurs du client : canal rdpdr (MS-RDPEFS) et RDPDR.IFS');
+  ArCmd('B|12|42|190|68|B|Client RDP|case Lecteurs ou|/drive:nom,chemin|fichiers du poste');
+  ArCmd('B|222|42|196|68|N|RDPSRV (session)|IRP : CREATE, READ,|WRITE, QUERY, SET,|DIRECTORY_CONTROL');
+  ArCmd('B|432|42|188|68|P|RDPDR.IFS (FSD)|bo'#140'te aux lettres :|RDPDRNEXT, RDPDRDONE|une requ'#136'te '#133' la fois');
+  ArCmd('D|B|202|76|222|76');
+  ArCmd('D|P|418|76|432|76');
+  ArCmd('B|432|130|188|68|G|Routeur IFS (noyau)|DosFSAttach : FSD|distant, unit'#130's R:,|S:... (volume = nom)');
+  ArCmd('D|G|526|110|526|130');
+  ArCmd('B|432|218|188|54|T|Programmes|CMD, Explorateur,|North Commander...');
+  ArCmd('D|T|526|198|526|218');
+  ArCmd('Z|4|122|416|180|N|Initialisation (session active)');
+  ArCmd('L|12|142|N|1 Server Announce (version 1.12) ->');
+  ArCmd('L|12|158|B|2 <- Client Announce Reply, Client Name');
+  ArCmd('L|12|174|N|3 Server Core Capability (GENERAL, DRIVE) ->');
+  ArCmd('L|12|190|B|4 <- Client Core Capability');
+  ArCmd('L|12|206|N|5 Client ID Confirm, User Logged On ->');
+  ArCmd('L|12|222|B|6 <- Device List Announce : lecteurs accept'#130's,');
+  ArCmd('L|12|238|B|  ports, imprimantes, cartes refus'#130's');
+  ArCmd('L|12|254|G|7 DosFSAttach R: "\\CLIENT\nom" -> RDPDR.IFS');
+  ArCmd('L|12|270|R|8 lecteur retir'#130' ou fin de session : d'#130'tach'#130);
+  ArCmd('Z|4|310|624|90|O|Une op'#130'ration (DIR, TYPE, COPY, MD, DEL, REN...)');
+  ArCmd('L|12|328|K|FSD : requ'#136'tes '#130'l'#130'mentaires -> RDPSRV : IOREQUEST (CompletionId) -> client');
+  ArCmd('L|12|344|K|IOCOMPLETION v'#130'rifi'#130'e (longueurs) -> FSD ; client muet 30 s : '#130'chec');
+  ArCmd('L|12|360|K|Noms : page 850 <-> UTF-16 ; heures : FILETIME <-> DOS ; 60 Ko par lecture');
+  ArCmd('L|12|376|K|Drives=0 : canal ignor'#130' ; DrivesReadOnly=1 : rien n'''#130'crit chez le client');
+End;
+
 Procedure ArPage(N : LongInt);
 Begin
   Case N Of
     1 : ArPage1;
     2 : ArPage2;
     3 : ArPage3;
+    4 : ArPage4;
   End;
 End;
 
@@ -9417,11 +9503,12 @@ Begin
     1 : ArTabName := '1. Couches';
     2 : ArTabName := '2. Connexion';
     3 : ArTabName := '3. '#144'cran';
+    4 : ArTabName := '4. Lecteurs';
   End;
 End;
 
 Const
-  ArPages = 3;
+  ArPages = 4;
 
 
 Procedure ArPaint;
@@ -9432,8 +9519,8 @@ Begin
   { onglet courant : trait sous le bouton }
   For K := 1 To ArPages Do
   Begin
-    X := 6 + (K - 1) * 146;
-    If K = ArCur Then ArFill(X, ArBtnY - 4, X + 140, ArBtnY - 1, $000080);
+    X := 6 + (K - 1) * 128;
+    If K = ArCur Then ArFill(X, ArBtnY - 4, X + 124, ArBtnY - 1, $000080);
   End;
 End;
 
@@ -9497,7 +9584,7 @@ Begin
   If ArFrame = 0 Then Exit;
   For K := 1 To ArPages Do
     Dummy := WinCreateWindow(ArClient, WC_BUTTON, Z(ArTabName(K)), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
-                             6 + (K - 1) * 146, ArClientH - ArBtnY - 26, 140, 26, ArClient, HWND_TOP, K, 0, 0);
+                             6 + (K - 1) * 128, ArClientH - ArBtnY - 26, 124, 26, ArClient, HWND_TOP, K, 0, 0);
   Dummy := WinCreateWindow(ArClient, WC_BUTTON, Z('Fermer'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
                            ArW - 104, ArClientH - ArBtnY - 26, 98, 26, ArClient, HWND_TOP, 99, 0, 0);
   Rc[0] := 0; Rc[1] := 0; Rc[2] := ArW; Rc[3] := ArClientH;
