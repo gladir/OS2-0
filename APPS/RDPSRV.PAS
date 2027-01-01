@@ -136,6 +136,10 @@ Function KKbdCtl(Op, V : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnKbdCtl
 Function KMonIo(Dev, Op, P : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnMonIo';
 Function KSesCtl(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
 Function KTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
+{ lecteurs du client (demande 392) : unites attachees a RDPDR.IFS }
+Function DosFSAttach(PDev, PFsd, PData, CbData, Flag : LongInt) : LongInt; External 'DOSCALLS';
+Function DosLoadModule(PFail, CbFail, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryProcAddr(Hmod, Ordinal, PName, PAddr : LongInt) : LongInt; External 'DOSCALLS';
 Function Sock_Init : LongInt; External 'TCPIP32' Name 'sock_init';
 Function SockSocket(D, T, P : LongInt) : LongInt; External 'TCPIP32' Name 'socket';
 Function SockBind(S, A, L : LongInt) : LongInt; External 'TCPIP32' Name 'bind';
@@ -3290,6 +3294,9 @@ Var
   CfgLog : Boolean;
   CfgPtrCli : Boolean;              { pointeur dessine par le client (demande 218) }
   CfgClip : Boolean;                { presse-papiers partage avec le client (demande 391) }
+  CfgDrives : Boolean;              { lecteurs du client partages (demande 392) }
+  CfgDrvRO : Boolean;               { ... en lecture seule }
+  CfgDrvLet : LongInt;              { premiere lettre essayee (17 = R:) }
   NUsers : LongInt;
   UName : Array[0..MaxUsers - 1] Of String[20];
   UHash : Array[0..MaxUsers - 1] Of TB16;
@@ -3351,6 +3358,7 @@ Begin
   CfgLog := True;
   CfgPtrCli := True;
   CfgClip := True;
+  CfgDrives := True; CfgDrvRO := False; CfgDrvLet := 17;
 End;
 
 Procedure CfgLoad;
@@ -3374,7 +3382,14 @@ Begin
         Else If Key = 'SCANMS' Then CfgScanMs := SVal(V, 80)
         Else If Key = 'LOG' Then CfgLog := V <> '0'
         Else If Key = 'CLIENTPOINTER' Then CfgPtrCli := V <> '0'
-        Else If Key = 'CLIPBOARD' Then CfgClip := V <> '0';
+        Else If Key = 'CLIPBOARD' Then CfgClip := V <> '0'
+        Else If Key = 'DRIVES' Then CfgDrives := V <> '0'
+        Else If Key = 'DRIVESREADONLY' Then CfgDrvRO := V <> '0'
+        Else If Key = 'DRIVELETTER' Then
+        Begin
+          If (Length(V) >= 1) And (UpCase(V[1]) >= 'D') And (UpCase(V[1]) <= 'Z') Then
+            CfgDrvLet := Ord(UpCase(V[1])) - 65;
+        End;
       End;
       L := '';
     End
@@ -3400,6 +3415,9 @@ Begin
   BufAdd(B, 'Log=' + IStr(Ord(CfgLog)) + Crlf);
   BufAdd(B, 'ClientPointer=' + IStr(Ord(CfgPtrCli)) + Crlf);
   BufAdd(B, 'Clipboard=' + IStr(Ord(CfgClip)) + Crlf);
+  BufAdd(B, 'Drives=' + IStr(Ord(CfgDrives)) + Crlf);
+  BufAdd(B, 'DrivesReadOnly=' + IStr(Ord(CfgDrvRO)) + Crlf);
+  BufAdd(B, 'DriveLetter=' + Chr(65 + CfgDrvLet) + Crlf);
   CfgSave := WriteFileBuf(DataDir + '\RDPSRV.CFG', B.P, B.Len);
   BufFree(B);
 End;
@@ -4285,6 +4303,7 @@ Var
   ChanNames : Array[0..30] Of String[8];
   ChanOpts : Array[0..30] Of LongInt;
   ClipChan, ClipOpt : LongInt;         { canal "cliprdr" (0 : absent) et ses options }
+  DrChan, DrOpt : LongInt;             { canal "rdpdr" : lecteurs du client (demande 392) }
   UserChan : LongInt;
   FastOut, NoBmpHdr, Active, Suppress, InfoSeen : Boolean;
   MouBtn, MouX, MouY : LongInt;
@@ -4578,6 +4597,14 @@ Begin
       If ChanNames[K] = 'cliprdr' Then
       Begin
         ClipChan := ChanIds[K]; ClipOpt := ChanOpts[K];
+      End;
+  { canal des lecteurs du client (demande 392) }
+  DrChan := 0; DrOpt := 0;
+  If CfgDrives Then
+    For K := 0 To NChan - 1 Do
+      If ChanNames[K] = 'rdpdr' Then
+      Begin
+        DrChan := ChanIds[K]; DrOpt := ChanOpts[K];
       End;
   If UserChan < 1007 Then UserChan := 1007;
   { GCC Conference Create Response (PER) }
@@ -5808,6 +5835,1006 @@ Begin
 End;
 
 { PDU MCS du client (Pdu, N) ; rend Faux si la session doit finir }
+{ ==================================================================== }
+{ Lecteurs du client partages (demande 392) : canal virtuel statique    }
+{ "rdpdr" (MS-RDPEFS) et FSD RDPDR.IFS                                  }
+{ ==================================================================== }
+{ Le client RDP (case Lecteurs de l'onglet Ressources locales de
+  Connexion Bureau a distance, /drive:nom,chemin de FreeRDP) demande le
+  canal "rdpdr" dans CS_NET. Comme pour cliprdr (demande 391), chaque
+  message est precede de CHANNEL_PDU_HEADER, les morceaux du client sont
+  recolles (ici dans DrIn, propre a ce canal) et ceux du serveur font au
+  plus 1600 octets. En-tete RDPDR_HEADER : Component (4472h, "rD") et
+  PacketId.
+
+  Initialisation (session active) :
+    serveur  Server Announce Request (496Eh : version 1.12, ClientId)
+    client   Client Announce Reply (4343h) puis Client Name Request (434Eh)
+    serveur  Server Core Capability Request (5350h) : GENERAL (version 2,
+             ioCode1 FFFFh, extendedPDU : DEVICE_REMOVE_PDUS,
+             CLIENT_DISPLAY_NAME_PDU, USER_LOGGEDON_PDU) et DRIVE (2)
+    client   Client Core Capability Response (4350h)
+    serveur  Server Client ID Confirm (4343h) puis Server User Logged On
+             (554Ch) : le client annonce alors ses lecteurs
+    client   Client Device List Announce (4441h) : les lecteurs
+             (RDPDR_DTYP_FILESYSTEM) sont acceptes (Device Announce
+             Response 6472h, STATUS_SUCCESS), les ports, imprimantes et
+             cartes a puce refuses (STATUS_NOT_SUPPORTED) ;
+             Device List Remove (444Dh) : lecteur retire.
+
+  Chaque lecteur accepte devient une unite d'OS2-Zero : DosFSAttach("R:",
+  "RDPDR", "\\CLIENT\nom" 0 "DeviceId" 0 "R" 0) ; le noyau charge
+  C:\RDPDR.IFS (DLL\RDPDR.PAS) ; premiere lettre libre a partir de
+  DriveLetter= (R: par defaut) ; detachee au retrait du lecteur et a la
+  fin de la session. Le FSD depose ses requetes elementaires dans sa
+  boite aux lettres ; a chaque tour de la boucle de la session, le
+  serveur prend la suivante (RDPDRNEXT, charge par DosLoadModule), la
+  code en DR_DEVICE_IOREQUEST (4952h : DeviceId, FileId, CompletionId,
+  MajorFunction, MinorFunction, puis le corps de l'IRP), l'envoie,
+  attend DR_DEVICE_IOCOMPLETION (4943h : meme CompletionId, IoStatus) et
+  rend la reponse verifiee et decodee au FSD (RDPDRDONE) :
+    CREATE (0)        DesiredAccess, FileAttributes, SharedAccess,
+                      CreateDisposition, CreateOptions, chemin UTF-16
+                      -> FileId, Information
+    CLOSE (2)         -> rien
+    READ (3)          Length, Offset -> Length + donnees (60 Ko au plus)
+    WRITE (4)         Length, Offset, donnees -> Length
+    QUERY_INFORMATION (5)   FileBasicInformation (attributs, derniere
+                      ecriture) ou FileStandardInformation (taille, dossier)
+    SET_INFORMATION (6)     FileEndOfFileInformation, FileDisposition-
+                      Information (suppression a la fermeture),
+                      FileRenameInformation, FileBasicInformation
+    QUERY_VOLUME_INFORMATION (0Ah)  FileFsFullSizeInformation, sinon
+                      FileFsSizeInformation
+    DIRECTORY_CONTROL (0Ch) / IRP_MN_QUERY_DIRECTORY (1)
+                      FileDirectoryInformation (masque * a la premiere)
+  Une requete a la fois ; client muet 30 s : echec rendu au FSD, une
+  completion tardive (autre CompletionId) est ignoree. Toutes les
+  longueurs du client sont verifiees (message recolle de 64 Ko au plus,
+  longueurs de lecture, de noms, d'entrees de dossier, nombre de
+  peripheriques). Noms : page 850 <-> UTF-16 ; heures : FILETIME <->
+  date et heure DOS.
+  Drives=0 dans RDPSRV.CFG (case de Serveur -> Parametres) : le canal est
+  ignore ; DrivesReadOnly=1 : ecritures, creations, suppressions et
+  renommages refuses (par le FSD et ici). Journal : lecteurs annonces et
+  refuses, lettres attribuees, fichiers lus et ecrits (jamais leur
+  contenu).
+  Sous Linux (essais) : pas de FSD ; RDPSRV_DRTEST=1 fait parcourir le
+  premier lecteur annonce par RDPSRV lui-meme (liste, espace, lecture et
+  CRC-32 des fichiers, ecriture, relecture et comparaison de 300 000
+  octets, dossier, renommage, taille, heure, suppressions ; resultats
+  "DRTEST:" sur la sortie) ; RDPSRV_DRTEST=keep laisse en plus
+  RDPKEEP.BIN (le motif d'essai) chez le client. }
+
+Const
+  DrMax = 61440;                       { donnees d'une lecture ou d'une ecriture }
+  MbPath = 64;                         { boite aux lettres de RDPDR.IFS : chemin }
+  MbData = 328;                        { ... donnees }
+  MbCap = MbData + DrMax + 64;
+  DrInCap = DrMax + 4096;              { message recolle du canal rdpdr }
+  DrMaxDev = 8;
+  DrMaxFid = 64;
+  OP_CREATE = 1; OP_CLOSE = 2; OP_READ = 3; OP_WRITE = 4; OP_QINFO = 5; OP_SETINFO = 6;
+  OP_QVOL = 7; OP_QDIR = 8;
+  ST_NO_MORE_FILES = LongInt($80000006);
+  ST_UNSUCCESSFUL = LongInt($C0000001);
+  ST_NO_SUCH_DEVICE = LongInt($C000000E);
+  ST_NO_SUCH_FILE = LongInt($C000000F);
+  ST_END_OF_FILE = LongInt($C0000011);
+  ST_WRITE_PROTECTED = LongInt($C00000A2);
+  ST_NOT_SUPPORTED = LongInt($C00000BB);
+  ST_TIMEOUT = LongInt($E0DD0002);
+
+Var
+  DrOn, DrReady : Boolean;             { Server Announce envoye ; Client ID confirme }
+  DrCliId : LongInt;
+  DrCliName : String[40];
+  DrNDev : LongInt;
+  DrDevId, DrDevLet : Array[0..DrMaxDev - 1] Of LongInt;   { lettre : 0 aucune, 3 = D: ... }
+  DrDevName : Array[0..DrMaxDev - 1] Of String[40];
+  DrIn : Array[0..DrInCap - 1] Of Byte;
+  DrInLen : LongInt;
+  DrInOver : Boolean;
+  DrOut : Array[0..MbCap + 127] Of Byte;
+  DrReq, DrRsp : Array[0..MbCap - 1] Of Byte;
+  DrBusy, DrFromFsd : Boolean;
+  DrCid, DrCurCid, DrCurOp, DrCurA1, DrCurA2, DrCurFid, DrCurDev, DrT0 : LongInt;
+  DrRdFiles, DrWrFiles, DrRdKo, DrWrKo, DrRdB, DrWrB : LongInt;
+  DrFids, DrFidFl : Array[0..DrMaxFid - 1] Of LongInt;
+  DrLetters : String[80];              { pour le panneau Session }
+  DrMod, DrFNext, DrFDone, DrFOnline, DrFDrives : LongInt;
+  DrTestIdx : LongInt;
+
+{ appel d'un point d'entree de RDPDR.IFS (convention _System) }
+{$IFDEF OS2PC}
+Function DrCallF(F, A, B : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := 0;
+  If F <> 0 Then
+  Begin
+    asm
+      push ebx
+      push esi
+      push edi
+      mov eax,B
+      push eax
+      mov eax,A
+      push eax
+      mov eax,F
+      call eax
+      add esp,8
+      mov R,eax
+      pop edi
+      pop esi
+      pop ebx
+    end;
+  End;
+  DrCallF := R;
+End;
+{$ENDIF}
+
+{ --- conversions --- }
+
+{ page 850 -> UTF-16 en P^[O..] (0 final si Nul) ; rend le nombre d'octets }
+Function DrUni(P : PBytes; O : LongInt; S : String; Nul : Boolean) : LongInt;
+Var K, C : LongInt;
+Begin
+  For K := 1 To Length(S) Do
+  Begin
+    C := Ord(S[K]);
+    If C >= $80 Then C := Cp850[C - $80];
+    If C = Ord('/') Then C := Ord('\');
+    S16(P, O + (K - 1) * 2, C);
+  End;
+  K := Length(S) * 2;
+  If Nul Then
+  Begin
+    S16(P, O + K, 0);
+    K := K + 2;
+  End;
+  DrUni := K;
+End;
+
+{ nom UTF-16 (N octets en P^[O..]) -> page 850 ; Ok faux s'il est vide ou
+  trop long ; caracteres absents de la page 850 : _ }
+Function DrName(P : PBytes; O, N : LongInt; Var Ok : Boolean) : String;
+Var S : String; K, C, D : LongInt;
+Begin
+  S := '';
+  Ok := (N >= 2) And (N <= 510);
+  K := 0;
+  While Ok And (K + 1 < N) Do
+  Begin
+    C := G16(P, O + K);
+    K := K + 2;
+    If C = 0 Then Break;
+    If (C >= $D800) And (C <= $DBFF) Then
+    Begin
+      K := K + 2;
+      C := Ord('_');
+    End;
+    If C < 32 Then D := Ord('_')
+    Else If C < $80 Then D := C
+    Else
+    Begin
+      D := UniTo850(C);
+      If (D < 0) Or (D = Ord('?')) Then D := Ord('_');
+    End;
+    If Length(S) >= 255 Then Ok := False Else S := S + Chr(D);
+  End;
+  If S = '' Then Ok := False;
+  DrName := S;
+End;
+
+{ FILETIME (100 ns depuis 1601) -> date et heure DOS }
+Function DrFtDos(Lo, Hi : LongInt) : LongInt;
+Var F, L : Double; T, Y, Mo, D, H, Mi, S, Wd : LongInt;
+Begin
+  DrFtDos := (1 Shl 21) Or (1 Shl 16);
+  If ((Lo = 0) And (Hi = 0)) Or (Hi < 0) Then Exit;
+  L := Lo;
+  If L < 0 Then L := L + 4294967296.0;
+  F := (Hi * 4294967296.0 + L) / 10000000.0 - 11644473600.0;
+  If F < 315532800.0 Then F := 315532800.0;
+  If F > 2147483000.0 Then F := 2147483000.0;
+  T := Trunc(F);
+  UnixSplit(T, Y, Mo, D, H, Mi, S, Wd);
+  DrFtDos := ((((Y - 1980) Shl 9) Or (Mo Shl 5) Or D) Shl 16) Or ((H Shl 11) Or (Mi Shl 5) Or (S Div 2));
+End;
+
+{ date et heure DOS -> FILETIME (Lo, Hi) ; 0 : inchangee }
+Procedure DrDosFt(T : LongInt; Var Lo, Hi : LongInt);
+Var Dt, Tm, Y, Mo, D, U : LongInt; F, H : Double;
+Begin
+  Lo := 0; Hi := 0;
+  If T = 0 Then Exit;
+  Dt := (T Shr 16) And $FFFF; Tm := T And $FFFF;
+  Y := 1980 + (Dt Shr 9); Mo := (Dt Shr 5) And 15; D := Dt And 31;
+  If (Mo < 1) Or (Mo > 12) Then Mo := 1;
+  If D < 1 Then D := 1;
+  If Y > 2037 Then Y := 2037;
+  U := UnixTime(Y, Mo, D, (Tm Shr 11) And 31, (Tm Shr 5) And 63, (Tm And 31) * 2);
+  F := (U + 11644473600.0) * 10000000.0;
+  H := Int(F / 4294967296.0);
+  Hi := Trunc(H);
+  F := F - H * 4294967296.0;
+  If F >= 2147483648.0 Then Lo := Trunc(F - 4294967296.0) Else Lo := Trunc(F);
+End;
+
+{ entier de 64 bits non signe -> LongInt (plafonne a 2 Go - 1) }
+Function DrCap(Lo, Hi : LongInt) : LongInt;
+Begin
+  If (Hi <> 0) Or (Lo < 0) Then DrCap := $7FFFFFFF Else DrCap := Lo;
+End;
+
+{ --- envoi d'un message RDPDR (DrOut, Len octets) en morceaux --- }
+Function DrSend(Len : LongInt) : Boolean;
+Var O, C, F : LongInt;
+Begin
+  DrSend := True;
+  If DrChan = 0 Then Exit;
+  O := 0;
+  Repeat
+    C := Len - O;
+    If C > VcChunk Then C := VcChunk;
+    F := 0;
+    If O = 0 Then F := F Or 1;
+    If O + C >= Len Then F := F Or 2;
+    If (DrOpt And $00200000) <> 0 Then F := F Or $10;
+    S32(@Tx, 15, Len); S32(@Tx, 19, F);
+    Move(DrOut[O], Tx[23], C);
+    If Not SendMcs(DrChan, C + 8) Then
+    Begin
+      DrSend := False;
+      Exit;
+    End;
+    O := O + C;
+  Until O >= Len;
+End;
+
+Procedure DrHdr(Pk : LongInt);
+Begin
+  S16(@DrOut, 0, $4472); S16(@DrOut, 2, Pk);
+End;
+
+{ debut de la session active : Server Announce Request }
+Function DrStart : Boolean;
+Begin
+  DrStart := True;
+  If (DrChan = 0) Or DrOn Or Not CfgDrives Then Exit;
+  DrOn := True;
+  DrCliId := (PRdtsc And $7FFF) + 1;
+  DrHdr($496E);
+  S16(@DrOut, 4, 1); S16(@DrOut, 6, $000C); S32(@DrOut, 8, DrCliId);
+  DrStart := DrSend(12);
+End;
+
+Function DrDevIdx(Id : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  DrDevIdx := -1;
+  For K := 0 To DrNDev - 1 Do
+    If DrDevId[K] = Id Then DrDevIdx := K;
+End;
+
+Procedure DrLettersUpd;
+Var K : LongInt; S : String;
+Begin
+  S := '';
+  For K := 0 To DrNDev - 1 Do
+  Begin
+    If S <> '' Then S := S + ', ';
+    If DrDevLet[K] > 0 Then S := S + DrDevName[K] + ' -> ' + Chr(65 + DrDevLet[K]) + ':'
+    Else S := S + DrDevName[K];
+  End;
+  If (S <> '') And CfgDrvRO Then S := S + ' (lecture seule)';
+  DrLetters := Copy(S, 1, 80);
+End;
+
+{ RDPDR.IFS : module et points d'entree ; Faux s'il manque }
+Function DrModule : Boolean;
+{$IFDEF OS2PC}
+Var Fail : Array[0..63] Of Byte; Nm : Array[0..31] Of Byte;
+
+  Function Addr(S : String) : LongInt;
+  Var K, A : LongInt;
+  Begin
+    For K := 1 To Length(S) Do Nm[K - 1] := Ord(S[K]);
+    Nm[Length(S)] := 0;
+    A := 0;
+    If DosQueryProcAddr(DrMod, 0, LongInt(@Nm), LongInt(@A)) <> 0 Then A := 0;
+    Addr := A;
+  End;
+
+Var K : LongInt; S : String;
+Begin
+  DrModule := DrFNext <> 0;
+  If DrFNext <> 0 Then Exit;
+  S := 'C:\RDPDR.IFS';
+  For K := 1 To Length(S) Do Nm[K - 1] := Ord(S[K]);
+  Nm[Length(S)] := 0;
+  DrMod := 0;
+  If DosLoadModule(LongInt(@Fail), 64, LongInt(@Nm), LongInt(@DrMod)) <> 0 Then Exit;
+  DrFNext := Addr('RDPDRNEXT'); DrFDone := Addr('RDPDRDONE');
+  DrFOnline := Addr('RDPDRONLINE'); DrFDrives := Addr('RDPDRDRIVES');
+  If (DrFDone = 0) Or (DrFOnline = 0) Then DrFNext := 0;
+  DrModule := DrFNext <> 0;
+End;
+{$ELSE}
+Begin
+  DrModule := True;
+End;
+{$ENDIF}
+
+{$IFDEF OS2PC}
+{ detacher l'unite L (3 = D:) }
+Procedure DrDetach(L : LongInt);
+Var Dev, Fsd : Array[0..7] Of Byte;
+Begin
+  Dev[0] := 65 + L; Dev[1] := Ord(':'); Dev[2] := 0;
+  Fsd[0] := Ord('R'); Fsd[1] := Ord('D'); Fsd[2] := Ord('P'); Fsd[3] := Ord('D'); Fsd[4] := Ord('R'); Fsd[5] := 0;
+  Dummy := DosFSAttach(LongInt(@Dev), LongInt(@Fsd), 0, 0, 1);
+End;
+{$ENDIF}
+
+{ lecteur accepte : une lettre d'unite ; rend la lettre (0 : aucune) }
+Function DrAttach(K : LongInt) : LongInt;
+{$IFDEF OS2PC}
+Var Dev, Fsd : Array[0..7] Of Byte; Dat : Array[0..159] Of Byte; S : String; L, N, I, R, M : LongInt;
+Begin
+  DrAttach := 0;
+  Fsd[0] := Ord('R'); Fsd[1] := Ord('D'); Fsd[2] := Ord('P'); Fsd[3] := Ord('D'); Fsd[4] := Ord('R'); Fsd[5] := 0;
+  S := '\\' + DrCliName + '\' + DrDevName[K];
+  N := 0;
+  For I := 1 To Length(S) Do
+  Begin
+    Dat[N] := Ord(S[I]);
+    Inc(N);
+  End;
+  Dat[N] := 0; Inc(N);
+  S := IStr(DrDevId[K]);
+  For I := 1 To Length(S) Do
+  Begin
+    Dat[N] := Ord(S[I]);
+    Inc(N);
+  End;
+  Dat[N] := 0; Inc(N);
+  If CfgDrvRO Then
+  Begin
+    Dat[N] := Ord('R');
+    Inc(N);
+  End;
+  Dat[N] := 0; Inc(N);
+  { premiere attache de la session : unites laissees par un RDPSRV arrete }
+  If DrFNext = 0 Then
+    If DrModule Then
+    Begin
+      M := DrCallF(DrFDrives, 0, 0);
+      For L := 3 To 25 Do
+        If (M And (1 Shl L)) <> 0 Then DrDetach(L);
+    End;
+  For L := CfgDrvLet To 25 Do
+  Begin
+    Dev[0] := 65 + L; Dev[1] := Ord(':'); Dev[2] := 0;
+    R := DosFSAttach(LongInt(@Dev), LongInt(@Fsd), LongInt(@Dat), N, 0);
+    If R = 0 Then
+    Begin
+      DrAttach := L;
+      If DrModule Then Dummy := DrCallF(DrFOnline, 1, 0)
+      Else
+      Begin
+        DrDetach(L);
+        DrAttach := 0;
+        LogMsg('RDPDR.IFS ne r'#130'pond pas : lecteur ' + DrDevName[K] + ' non attach'#130'.');
+      End;
+      Exit;
+    End;
+    If R <> 85 Then
+    Begin
+      LogMsg('Lecteur ' + DrDevName[K] + ' : DosFSAttach refus'#130' (erreur ' + IStr(R) + ', C:\RDPDR.IFS ?).');
+      Exit;
+    End;
+  End;
+  LogMsg('Lecteur ' + DrDevName[K] + ' : aucune lettre libre de ' + Chr(65 + CfgDrvLet) + ': ' + #133' Z:.');
+End;
+{$ELSE}
+Var L, I : LongInt; Used : Boolean;
+Begin
+  { essai sous Linux : lettre attribuee sans FSD }
+  DrAttach := 0;
+  For L := CfgDrvLet To 25 Do
+  Begin
+    Used := False;
+    For I := 0 To DrNDev - 1 Do If DrDevLet[I] = L Then Used := True;
+    If Not Used Then
+    Begin
+      DrAttach := L;
+      Exit;
+    End;
+  End;
+End;
+{$ENDIF}
+
+{ lecteur K retire (par le client ou en fin de session) }
+Procedure DrRemove(K : LongInt; Why : String);
+Var I : LongInt;
+Begin
+  If (K < 0) Or (K >= DrNDev) Then Exit;
+  {$IFDEF OS2PC}
+  If DrDevLet[K] > 0 Then DrDetach(DrDevLet[K]);
+  {$ENDIF}
+  If DrDevLet[K] > 0 Then
+    LogMsg('Lecteur ' + DrDevName[K] + ' de ' + DrCliName + ' : unit'#130' ' + Chr(65 + DrDevLet[K]) + ': d'#130'tach'#130'e (' +
+           Why + ').');
+  For I := K To DrNDev - 2 Do
+  Begin
+    DrDevId[I] := DrDevId[I + 1]; DrDevLet[I] := DrDevLet[I + 1]; DrDevName[I] := DrDevName[I + 1];
+  End;
+  Dec(DrNDev);
+  DrLettersUpd;
+End;
+
+Function DrTypName(T : LongInt) : String;
+Begin
+  Case T Of
+    1 : DrTypName := 'port s'#130'rie';
+    2 : DrTypName := 'port parall'#138'le';
+    4 : DrTypName := 'imprimante';
+    8 : DrTypName := 'lecteur';
+    $20 : DrTypName := 'carte '#133' puce';
+  Else
+    DrTypName := 'p'#130'riph'#130'rique de type ' + IStr(T);
+  End;
+End;
+
+{ Client Device List Announce (DrIn, L octets) }
+Function DrAnnounce(L : LongInt) : Boolean;
+Var N, P, I, Typ, Id, DLen, K, C, Res : LongInt; S : String; Ok : Boolean;
+Begin
+  DrAnnounce := True;
+  If L < 8 Then Exit;
+  N := G32(@DrIn, 4);
+  If (N < 0) Or (N > 32) Then N := 32;
+  P := 8;
+  For I := 1 To N Do
+  Begin
+    If P + 20 > L Then Break;
+    Typ := G32(@DrIn, P); Id := G32(@DrIn, P + 4); DLen := G32(@DrIn, P + 16);
+    If (DLen < 0) Or (DLen > L - P - 20) Then Break;
+    { nom : DeviceData (UTF-16 ou ASCII), sinon PreferredDosName }
+    S := '';
+    If (DLen >= 4) And ((DLen And 1) = 0) And (DrIn[P + 21] = 0) And (DrIn[P + 20] <> 0) Then
+      S := DrName(@DrIn, P + 20, MinI(DLen, 80), Ok)
+    Else
+    Begin
+      K := 0;
+      While (K < DLen) And (K < 40) And (DrIn[P + 20 + K] <> 0) Do
+      Begin
+        S := S + Chr(DrIn[P + 20 + K]);
+        Inc(K);
+      End;
+    End;
+    If S = '' Then
+    Begin
+      K := 0;
+      While (K < 8) And (DrIn[P + 8 + K] <> 0) Do
+      Begin
+        S := S + Chr(DrIn[P + 8 + K]);
+        Inc(K);
+      End;
+    End;
+    For K := 1 To Length(S) Do
+    Begin
+      C := Ord(S[K]);
+      If (C < 32) Or (C > 126) Or (Pos(S[K], '\/:*?"<>|') > 0) Then S[K] := '_';
+    End;
+    S := Copy(S, 1, 40);
+    If S = '' Then S := 'DISQUE';
+    Res := ST_NOT_SUPPORTED;
+    If (Typ = 8) And CfgDrives And (DrDevIdx(Id) < 0) And (DrNDev < DrMaxDev) Then
+    Begin
+      K := DrNDev;
+      DrDevId[K] := Id; DrDevName[K] := S; DrDevLet[K] := 0;
+      Inc(DrNDev);
+      DrDevLet[K] := DrAttach(K);
+      If DrDevLet[K] > 0 Then
+      Begin
+        Res := 0;
+        If CfgDrvRO Then S := ', lecture seule' Else S := '';
+        LogMsg('Lecteur ' + DrDevName[K] + ' de ' + DrCliName + ' partag'#130' : unit'#130' ' + Chr(65 + DrDevLet[K]) + ':' +
+               S + '.');
+        {$IFNDEF OS2PC}
+        If (PEnv('RDPSRV_DRTEST') <> '') And (DrTestIdx < 0) Then DrTestIdx := Id;
+        {$ENDIF}
+      End
+      Else
+      Begin
+        Dec(DrNDev);
+        Res := ST_UNSUCCESSFUL;
+      End;
+      DrLettersUpd;
+    End
+    Else If Typ = 8 Then LogMsg('Lecteur ' + S + ' du client refus'#130' (partage des lecteurs d'#130'sactiv'#130' ou trop de lecteurs).')
+    Else LogMsg('P'#130'riph'#130'rique du client refus'#130' : ' + DrTypName(Typ) + ' ' + S + ' (seuls les lecteurs sont partag'#130's).');
+    DrHdr($6472);
+    S32(@DrOut, 4, Id); S32(@DrOut, 8, Res);
+    If Not DrSend(12) Then
+    Begin
+      DrAnnounce := False;
+      Exit;
+    End;
+    P := P + 20 + DLen;
+  End;
+End;
+
+{ --- statistiques par fichier ouvert (FileId) --- }
+Procedure DrNote(Fid, Fl, N : LongInt);
+Var K, Free : LongInt;
+Begin
+  If N <= 0 Then Exit;
+  If Fl = 1 Then
+  Begin
+    DrRdB := DrRdB + N;
+    DrRdKo := DrRdKo + DrRdB Div 1024; DrRdB := DrRdB Mod 1024;
+  End
+  Else
+  Begin
+    DrWrB := DrWrB + N;
+    DrWrKo := DrWrKo + DrWrB Div 1024; DrWrB := DrWrB Mod 1024;
+  End;
+  Free := -1;
+  For K := 0 To DrMaxFid - 1 Do
+  Begin
+    If (DrFidFl[K] <> 0) And (DrFids[K] = Fid) Then
+    Begin
+      If (DrFidFl[K] And Fl) = 0 Then
+      Begin
+        DrFidFl[K] := DrFidFl[K] Or Fl;
+        If Fl = 1 Then Inc(DrRdFiles) Else Inc(DrWrFiles);
+      End;
+      Exit;
+    End;
+    If (DrFidFl[K] = 0) And (Free < 0) Then Free := K;
+  End;
+  If Free < 0 Then Free := 0;
+  DrFids[Free] := Fid; DrFidFl[Free] := Fl Or 4;
+  If Fl = 1 Then Inc(DrRdFiles) Else Inc(DrWrFiles);
+End;
+
+Procedure DrForget(Fid : LongInt);
+Var K : LongInt;
+Begin
+  For K := 0 To DrMaxFid - 1 Do
+    If (DrFidFl[K] <> 0) And (DrFids[K] = Fid) Then DrFidFl[K] := 0;
+End;
+
+{ --- reponse au FSD (ou a l'essai) : DrRsp, en-tete deja rempli --- }
+Procedure DrDeliver(DataLen : LongInt);
+Begin
+  S32(@DrRsp, 0, G32(@DrReq, 0));
+  S32(@DrRsp, 36, DataLen);
+  DrBusy := False;
+  {$IFDEF OS2PC}
+  If DrFromFsd And (DrFDone <> 0) Then Dummy := DrCallF(DrFDone, LongInt(@DrRsp), MbData + DataLen);
+  {$ENDIF}
+End;
+
+Procedure DrFail(St : LongInt);
+Begin
+  Zero(@DrRsp, MbData);
+  S32(@DrRsp, 4, St);
+  DrDeliver(0);
+End;
+
+{ --- requete du FSD (DrReq) -> IRP ; Faux si la connexion est perdue --- }
+Function DrSubmit : Boolean;
+Var Op, Dev, Fid, A1, A2, A3, A4, A5, DLen, N, Maj, Mn, B, Lo, Hi : LongInt; Path : String;
+Begin
+  DrSubmit := True;
+  Op := G32(@DrReq, 4); Dev := G32(@DrReq, 8); Fid := G32(@DrReq, 12);
+  A1 := G32(@DrReq, 16); A2 := G32(@DrReq, 20); A3 := G32(@DrReq, 24); A4 := G32(@DrReq, 28);
+  A5 := G32(@DrReq, 32); DLen := G32(@DrReq, 36);
+  Path[0] := Chr(DrReq[MbPath]);
+  Move(DrReq[MbPath + 1], Path[1], Length(Path));
+  DrBusy := True;
+  DrCurOp := Op; DrCurA1 := A1; DrCurA2 := A2; DrCurFid := Fid; DrCurDev := Dev;
+  If DrDevIdx(Dev) < 0 Then
+  Begin
+    DrFail(ST_NO_SUCH_DEVICE);
+    Exit;
+  End;
+  If (DLen < 0) Or (DLen > DrMax) Then DLen := 0;
+  { lecture seule : verifie ici aussi }
+  If CfgDrvRO Then
+    If (Op = OP_WRITE) Or (Op = OP_SETINFO) Or
+       ((Op = OP_CREATE) And ((A2 <> 1) Or ((A1 And $50010116) <> 0))) Then
+    Begin
+      DrFail(ST_WRITE_PROTECTED);
+      Exit;
+    End;
+  B := 24;
+  Mn := 0;
+  Zero(@DrOut, 64);
+  Case Op Of
+    OP_CREATE :
+      Begin
+        Maj := 0;
+        S32(@DrOut, B, A1);                         { DesiredAccess }
+        S32(@DrOut, B + 12, A4);                    { FileAttributes }
+        S32(@DrOut, B + 16, A5);                    { SharedAccess }
+        S32(@DrOut, B + 20, A2);                    { CreateDisposition }
+        S32(@DrOut, B + 24, A3);                    { CreateOptions }
+        N := DrUni(@DrOut, B + 32, Path, True);
+        S32(@DrOut, B + 28, N);
+        N := B + 32 + N;
+      End;
+    OP_CLOSE :
+      Begin
+        Maj := 2;
+        N := B + 32;
+      End;
+    OP_READ :
+      Begin
+        Maj := 3;
+        If (A2 < 0) Or (A2 > DrMax) Then A2 := DrMax;
+        DrCurA2 := A2;
+        S32(@DrOut, B, A2); S32(@DrOut, B + 4, A1);
+        N := B + 32;
+      End;
+    OP_WRITE :
+      Begin
+        Maj := 4;
+        S32(@DrOut, B, DLen); S32(@DrOut, B + 4, A1);
+        Move(DrReq[MbData], DrOut[B + 32], DLen);
+        DrCurA2 := DLen;
+        N := B + 32 + DLen;
+      End;
+    OP_QINFO, OP_QVOL :
+      Begin
+        If Op = OP_QINFO Then Maj := 5 Else Maj := $0A;
+        S32(@DrOut, B, A1);
+        N := B + 32;
+      End;
+    OP_SETINFO :
+      Begin
+        Maj := 6;
+        S32(@DrOut, B, A1);
+        Zero(@DrOut[B + 32], 64);
+        Case A1 Of
+          20 :
+            Begin
+              S32(@DrOut, B + 4, 8);
+              S32(@DrOut, B + 32, A2);
+              N := B + 40;
+            End;
+          13 :
+            Begin
+              S32(@DrOut, B + 4, 1);
+              DrOut[B + 32] := 1;
+              N := B + 33;
+            End;
+          10 :
+            Begin
+              DrOut[B + 32] := A2 And 1;
+              N := DrUni(@DrOut, B + 38, Path, False);
+              S32(@DrOut, B + 34, N);
+              S32(@DrOut, B + 4, 6 + N);
+              S16(@DrOut, B + 38 + N, 0);
+              N := B + 38 + N + 2;
+            End;
+          4 :
+            Begin
+              S32(@DrOut, B + 4, 40);
+              DrDosFt(A2, Lo, Hi);
+              S32(@DrOut, B + 32 + 16, Lo); S32(@DrOut, B + 32 + 20, Hi);
+              S32(@DrOut, B + 32 + 32, A3);
+              N := B + 72;
+            End;
+        Else
+          Begin
+            DrFail(ST_NOT_SUPPORTED);
+            Exit;
+          End;
+        End;
+      End;
+    OP_QDIR :
+      Begin
+        Maj := $0C; Mn := 1;
+        S32(@DrOut, B, 1);                          { FileDirectoryInformation }
+        DrOut[B + 4] := A1 And 1;                   { InitialQuery }
+        If (A1 And 1) <> 0 Then N := DrUni(@DrOut, B + 32, Path, True) Else N := 0;
+        S32(@DrOut, B + 5, N);
+        N := B + 32 + N;
+      End;
+  Else
+    Begin
+      DrFail(ST_NOT_SUPPORTED);
+      Exit;
+    End;
+  End;
+  Inc(DrCid);
+  If DrCid > $7FFFFFF0 Then DrCid := 1;
+  DrCurCid := DrCid;
+  DrHdr($4952);
+  S32(@DrOut, 4, Dev); S32(@DrOut, 8, Fid); S32(@DrOut, 12, DrCurCid);
+  S32(@DrOut, 16, Maj); S32(@DrOut, 20, Mn);
+  DrT0 := PTicks;
+  DrSubmit := DrSend(N);
+End;
+
+{ DR_DEVICE_IOCOMPLETION (DrIn, L octets) -> reponse decodee au FSD }
+Procedure DrCompletion(L : LongInt);
+Var St, B, BL, N, Q, O, NL, Nx, Cnt, A, Sz, T, G : LongInt; Nm : String; Ok : Boolean;
+Begin
+  If Not DrBusy Or (L < 16) Then Exit;
+  If (G32(@DrIn, 8) <> DrCurCid) Or (G32(@DrIn, 4) <> DrCurDev) Then Exit;
+  St := G32(@DrIn, 12);
+  If DrInOver Then St := ST_UNSUCCESSFUL;
+  B := 16; BL := L - 16;
+  Zero(@DrRsp, MbData);
+  N := 0;
+  If St = 0 Then
+    Case DrCurOp Of
+      OP_CREATE :
+        If BL >= 4 Then
+        Begin
+          S32(@DrRsp, 8, G32(@DrIn, B));
+          If BL >= 5 Then S32(@DrRsp, 12, DrIn[B + 4]);
+        End
+        Else St := ST_UNSUCCESSFUL;
+      OP_CLOSE : DrForget(DrCurFid);
+      OP_READ :
+        Begin
+          If BL >= 4 Then Q := G32(@DrIn, B) Else Q := -1;
+          If (Q < 0) Or (Q > BL - 4) Or (Q > DrCurA2) Then St := ST_UNSUCCESSFUL
+          Else
+          Begin
+            Move(DrIn[B + 4], DrRsp[MbData], Q);
+            S32(@DrRsp, 12, Q);
+            N := Q;
+            DrNote(DrCurFid, 1, Q);
+          End;
+        End;
+      OP_WRITE :
+        Begin
+          If BL >= 4 Then Q := G32(@DrIn, B) Else Q := DrCurA2;
+          If (Q < 0) Or (Q > DrCurA2) Then Q := 0;
+          S32(@DrRsp, 12, Q);
+          DrNote(DrCurFid, 2, Q);
+        End;
+      OP_QINFO :
+        Begin
+          If BL >= 4 Then Q := G32(@DrIn, B) Else Q := 0;
+          If (Q < 0) Or (Q > BL - 4) Then Q := BL - 4;
+          O := B + 4;
+          If (DrCurA1 = 4) And (Q >= 36) Then
+          Begin
+            S32(@DrRsp, 16, G32(@DrIn, O + 32));
+            S32(@DrRsp, 24, DrFtDos(G32(@DrIn, O + 16), G32(@DrIn, O + 20)));
+          End
+          Else If (DrCurA1 = 5) And (Q >= 22) Then
+          Begin
+            S32(@DrRsp, 20, DrCap(G32(@DrIn, O + 8), G32(@DrIn, O + 12)));
+            S32(@DrRsp, 28, DrIn[O + 21]);
+          End
+          Else St := ST_UNSUCCESSFUL;
+        End;
+      OP_QVOL :
+        Begin
+          If BL >= 4 Then Q := G32(@DrIn, B) Else Q := 0;
+          If (Q < 0) Or (Q > BL - 4) Then Q := BL - 4;
+          O := B + 4;
+          If (DrCurA1 = 7) And (Q >= 32) Then
+          Begin
+            S32(@DrRsp, 16, DrCap(G32(@DrIn, O), G32(@DrIn, O + 4)));
+            S32(@DrRsp, 20, DrCap(G32(@DrIn, O + 8), G32(@DrIn, O + 12)));
+            S32(@DrRsp, 24, G32(@DrIn, O + 24));
+            S32(@DrRsp, 28, G32(@DrIn, O + 28));
+          End
+          Else If (DrCurA1 = 3) And (Q >= 24) Then
+          Begin
+            S32(@DrRsp, 16, DrCap(G32(@DrIn, O), G32(@DrIn, O + 4)));
+            S32(@DrRsp, 20, DrCap(G32(@DrIn, O + 8), G32(@DrIn, O + 12)));
+            S32(@DrRsp, 24, G32(@DrIn, O + 16));
+            S32(@DrRsp, 28, G32(@DrIn, O + 20));
+          End
+          Else St := ST_UNSUCCESSFUL;
+        End;
+      OP_QDIR :
+        Begin
+          { entrees FILE_DIRECTORY_INFORMATION -> enregistrements : attributs,
+            taille, heure DOS, longueur du nom, nom (page 850) }
+          If BL >= 4 Then Q := G32(@DrIn, B) Else Q := 0;
+          If (Q < 0) Or (Q > BL - 4) Then Q := BL - 4;
+          O := 0; Cnt := 0; G := 0;
+          While (O + 64 <= Q) And (G < 4096) Do
+          Begin
+            Inc(G);
+            NL := G32(@DrIn, B + 4 + O + 60);
+            If (NL < 0) Or (NL > Q - O - 64) Then Break;
+            Nm := DrName(@DrIn, B + 4 + O + 64, NL, Ok);
+            If Ok And (N + 13 + Length(Nm) <= DrMax) Then
+            Begin
+              A := G32(@DrIn, B + 4 + O + 56);
+              Sz := DrCap(G32(@DrIn, B + 4 + O + 40), G32(@DrIn, B + 4 + O + 44));
+              T := DrFtDos(G32(@DrIn, B + 4 + O + 24), G32(@DrIn, B + 4 + O + 28));
+              S32(@DrRsp, MbData + N, A); S32(@DrRsp, MbData + N + 4, Sz); S32(@DrRsp, MbData + N + 8, T);
+              DrRsp[MbData + N + 12] := Length(Nm);
+              Move(Nm[1], DrRsp[MbData + N + 13], Length(Nm));
+              N := N + 13 + Length(Nm);
+              Inc(Cnt);
+            End;
+            Nx := G32(@DrIn, B + 4 + O);
+            If (Nx < 64) Or (Nx > Q - O) Then Break;
+            O := O + Nx;
+          End;
+          S32(@DrRsp, 12, Cnt);
+        End;
+    End;
+  S32(@DrRsp, 4, St);
+  DrDeliver(N);
+End;
+
+{ message RDPDR complet du client (DrIn, L octets) }
+Function DrMsg(L : LongInt) : Boolean;
+Var Pk, N, K : LongInt; Ok : Boolean;
+Begin
+  DrMsg := True;
+  If (L < 4) Or Not DrOn Then Exit;
+  If G16(@DrIn, 0) <> $4472 Then Exit;          { imprimantes (5052h) : ignore }
+  Pk := G16(@DrIn, 2);
+  Case Pk Of
+    $434E :
+      Begin
+        { Client Name Request -> Server Core Capability Request }
+        If L >= 16 Then
+        Begin
+          N := G32(@DrIn, 12);
+          If (N > 0) And (N <= L - 16) And (N <= 512) Then
+          Begin
+            If G32(@DrIn, 4) <> 0 Then DrCliName := Copy(DrName(@DrIn, 16, N, Ok), 1, 40)
+            Else
+            Begin
+              DrCliName := '';
+              K := 0;
+              While (K < N) And (K < 40) And (DrIn[16 + K] <> 0) Do
+              Begin
+                DrCliName := DrCliName + Chr(DrIn[16 + K]);
+                Inc(K);
+              End;
+            End;
+          End;
+        End;
+        For K := 1 To Length(DrCliName) Do
+          If (Ord(DrCliName[K]) < 33) Or (Ord(DrCliName[K]) > 126) Or (Pos(DrCliName[K], '\/:*?"<>|') > 0) Then
+            DrCliName[K] := '_';
+        If DrCliName = '' Then DrCliName := 'CLIENT';
+        DrHdr($5350);
+        S16(@DrOut, 4, 2); S16(@DrOut, 6, 0);
+        { GENERAL (44 octets, version 2) }
+        S16(@DrOut, 8, 1); S16(@DrOut, 10, 44); S32(@DrOut, 12, 2);
+        S32(@DrOut, 16, 0); S32(@DrOut, 20, 0);
+        S16(@DrOut, 24, 1); S16(@DrOut, 26, $000C);
+        S32(@DrOut, 28, $FFFF); S32(@DrOut, 32, 0);
+        S32(@DrOut, 36, 7); S32(@DrOut, 40, 0); S32(@DrOut, 44, 0); S32(@DrOut, 48, 0);
+        { DRIVE (8 octets, version 2) }
+        S16(@DrOut, 52, 4); S16(@DrOut, 54, 8); S32(@DrOut, 56, 2);
+        DrMsg := DrSend(60);
+        LogMsg('Lecteurs du client : canal rdpdr ouvert avec ' + DrCliName + '.');
+      End;
+    $4350 :
+      Begin
+        { Client Core Capability Response -> Client ID Confirm, User Logged On }
+        If DrReady Then Exit;
+        DrReady := True;
+        DrHdr($4343);
+        S16(@DrOut, 4, 1); S16(@DrOut, 6, $000C); S32(@DrOut, 8, DrCliId);
+        If Not DrSend(12) Then
+        Begin
+          DrMsg := False;
+          Exit;
+        End;
+        DrHdr($554C);
+        DrMsg := DrSend(4);
+      End;
+    $4441 : DrMsg := DrAnnounce(L);
+    $444D :
+      If L >= 8 Then
+      Begin
+        N := G32(@DrIn, 4);
+        If (N < 0) Or (N > (L - 8) Div 4) Then N := (L - 8) Div 4;
+        For K := 0 To N - 1 Do DrRemove(DrDevIdx(G32(@DrIn, 8 + K * 4)), 'retir'#130' par le client');
+      End;
+    $4943 : DrCompletion(L);
+  End;
+End;
+
+{ PDU du canal "rdpdr" : morceau en Pdu[P..N) apres l'en-tete du canal }
+Function DrChunk(P, N : LongInt) : Boolean;
+Var Fl, C : LongInt;
+Begin
+  DrChunk := True;
+  If P + 8 > N Then Exit;
+  Fl := G32(@Pdu, P + 4);
+  P := P + 8;
+  If (Fl And 1) <> 0 Then
+  Begin
+    DrInLen := 0; DrInOver := False;
+  End;
+  C := N - P;
+  If DrInLen + C > DrInCap Then
+  Begin
+    DrInOver := True;
+    C := DrInCap - DrInLen;
+  End;
+  If C > 0 Then
+  Begin
+    Move(Pdu[P], DrIn[DrInLen], C);
+    DrInLen := DrInLen + C;
+  End;
+  If (Fl And 2) <> 0 Then
+  Begin
+    DrChunk := DrMsg(DrInLen);
+    DrInLen := 0; DrInOver := False;
+  End;
+End;
+
+{ a chaque tour de la boucle : requete suivante du FSD, delai du client }
+Function DrPoll : Boolean;
+{$IFDEF OS2PC}
+Var N : LongInt;
+{$ENDIF}
+Begin
+  DrPoll := True;
+  If Not DrReady Or (DrNDev = 0) Then Exit;
+  If DrBusy Then
+  Begin
+    If PTicks - DrT0 > 30000 Then
+    Begin
+      LogMsg('Lecteurs du client : pas de r'#130'ponse du client en 30 s (requete abandonn'#130'e).');
+      DrFail(ST_TIMEOUT);
+    End;
+    Exit;
+  End;
+  {$IFDEF OS2PC}
+  If DrFNext = 0 Then Exit;
+  N := DrCallF(DrFNext, LongInt(@DrReq), MbCap);
+  If N >= MbData Then
+  Begin
+    DrFromFsd := True;
+    DrPoll := DrSubmit;
+  End;
+  {$ENDIF}
+End;
+
+{ fin de session : unites detachees, FSD prevenu, bilan pour le journal }
+Function DrEnd : String;
+Begin
+  DrEnd := '';
+  If DrBusy Then DrFail(ST_TIMEOUT);
+  {$IFDEF OS2PC}
+  If DrFOnline <> 0 Then Dummy := DrCallF(DrFOnline, 0, 0);
+  {$ENDIF}
+  If DrOn And (DrNDev > 0) Or (DrRdFiles + DrWrFiles > 0) Then
+    DrEnd := ', lecteurs : ' + IStr(DrRdFiles) + ' fichier(s) lu(s) (' + IStr(DrRdKo) + ' Ko), ' + IStr(DrWrFiles) +
+             ' '#130'crit(s) (' + IStr(DrWrKo) + ' Ko)';
+  While DrNDev > 0 Do DrRemove(DrNDev - 1, 'fin de la session');
+  DrOn := False; DrReady := False; DrChan := 0;
+  DrLetters := '';
+End;
+
+Procedure DrReset;
+Var K : LongInt;
+Begin
+  DrChan := 0; DrOn := False; DrReady := False; DrNDev := 0; DrInLen := 0; DrInOver := False;
+  DrBusy := False; DrFromFsd := False; DrCliName := 'CLIENT';
+  DrRdFiles := 0; DrWrFiles := 0; DrRdKo := 0; DrWrKo := 0; DrRdB := 0; DrWrB := 0;
+  For K := 0 To DrMaxFid - 1 Do DrFidFl[K] := 0;
+  DrLetters := '';
+  DrTestIdx := -1;
+End;
+
 Function McsPdu(N : LongInt) : Boolean;
 Var Op, P, Ch, Fl : LongInt;
 Begin
@@ -5825,8 +6852,8 @@ Begin
     $38 :
       If N >= 12 Then
       Begin
-        { Channel Join Confirm (tous les canaux sont acceptes, les canaux
-          virtuels sont ignores) }
+        { Channel Join Confirm (tous les canaux sont acceptes ; seuls
+          cliprdr et rdpdr sont servis, les autres sont ignores) }
         Ch := G16B(@Pdu, 10);
         Tx[7] := $3E; Tx[8] := 0; S16B(@Tx, 9, UserChan - 1001); S16B(@Tx, 11, Ch); S16B(@Tx, 13, Ch);
         McsPdu := SendTpkt(8);
@@ -5843,6 +6870,11 @@ Begin
         If (Ch = ClipChan) And (ClipChan <> 0) Then
         Begin
           McsPdu := ClipChunk(P, N);
+          Exit;
+        End;
+        If (Ch = DrChan) And (DrChan <> 0) Then
+        Begin
+          McsPdu := DrChunk(P, N);
           Exit;
         End;
         If Ch <> IoChan Then Exit;
@@ -5880,6 +6912,327 @@ Begin
   End;
 End;
 
+{$IFNDEF OS2PC}
+{ ==================================================================== }
+{ Essai sous Linux (RDPSRV_DRTEST=1) : le serveur parcourt lui-meme le  }
+{ premier lecteur annonce, avec les memes requetes que RDPDR.IFS        }
+{ ==================================================================== }
+
+Var
+  TstOk, TstBad : LongInt;
+  TstBuf : Array[0..DrMax - 1] Of Byte;
+
+{ requete elementaire comme le FSD la depose ; attend la reponse (les
+  autres PDU de la session sont traitees pendant l'attente) ; rend le
+  NTSTATUS }
+Function DrT(Op, Dev, Fid, A1, A2, A3, A4, A5 : LongInt; Path : String; PD : PBytes; NData : LongInt) : LongInt;
+Var T0, K, L, I : LongInt;
+Begin
+  DrT := ST_TIMEOUT;
+  Zero(@DrReq, MbData);
+  S32(@DrReq, 0, PTicks And $FFFFFF); S32(@DrReq, 4, Op); S32(@DrReq, 8, Dev); S32(@DrReq, 12, Fid);
+  S32(@DrReq, 16, A1); S32(@DrReq, 20, A2); S32(@DrReq, 24, A3); S32(@DrReq, 28, A4); S32(@DrReq, 32, A5);
+  S32(@DrReq, 36, NData);
+  DrReq[MbPath] := Length(Path);
+  For I := 1 To Length(Path) Do DrReq[MbPath + I] := Ord(Path[I]);
+  If NData > 0 Then Move(PD^[0], DrReq[MbData], NData);
+  DrFromFsd := False;
+  If Not DrSubmit Then Exit;
+  T0 := PTicks;
+  While DrBusy Do
+  Begin
+    If PTicks - T0 > 30000 Then
+    Begin
+      DrBusy := False;
+      Exit;
+    End;
+    If TlsPending(50) Then
+    Begin
+      K := ReadPdu(L);
+      If K = 0 Then
+      Begin
+        DrBusy := False;
+        Exit;
+      End;
+      If K = 2 Then FastInput(L)
+      Else If L >= 8 Then
+        If Not McsPdu(L) Then
+        Begin
+          DrBusy := False;
+          Exit;
+        End;
+    End;
+  End;
+  DrT := G32(@DrRsp, 4);
+End;
+
+Procedure TstRes(Nm : String; Good : Boolean; Info : String);
+Begin
+  If Good Then
+  Begin
+    Inc(TstOk);
+    WriteLn('DRTEST: OK     ', Nm, ' ', Info);
+  End
+  Else
+  Begin
+    Inc(TstBad);
+    WriteLn('DRTEST: ECHEC  ', Nm, ' ', Info);
+  End;
+End;
+
+Function Crc32Upd(C : LongInt; P : PBytes; N : LongInt) : LongInt;
+Var K, J : LongInt;
+Begin
+  For K := 0 To N - 1 Do
+  Begin
+    C := C Xor P^[K];
+    For J := 1 To 8 Do
+      If (C And 1) <> 0 Then C := (C Shr 1) Xor LongInt($EDB88320) Else C := C Shr 1;
+  End;
+  Crc32Upd := C;
+End;
+
+{ motif d'essai : octet K du fichier }
+Procedure TstPattern(P : PBytes; Pos0, N : LongInt);
+Var K, V : LongInt;
+Begin
+  For K := 0 To N - 1 Do
+  Begin
+    V := Pos0 + K;
+    P^[K] := ((V * 7) Xor (V Shr 8) Xor (V Shr 13)) And 255;
+  End;
+End;
+
+Function StHex(S : LongInt) : String;
+Begin
+  StHex := Hex8(S) + 'h';
+End;
+
+{ ecrire Size octets du motif dans \Name ; Faux en cas d'echec }
+Function TstWrite(Dev : LongInt; Name : String; Size : LongInt) : Boolean;
+Var S, Fid, P, C : LongInt;
+Begin
+  TstWrite := False;
+  S := DrT(OP_CREATE, Dev, 0, LongInt($C0100000), 5, $60, $20, 3, Name, Nil, 0);
+  If S <> 0 Then
+  Begin
+    TstRes('creation ' + Name, False, StHex(S));
+    Exit;
+  End;
+  Fid := G32(@DrRsp, 8);
+  P := 0;
+  While P < Size Do
+  Begin
+    C := MinI(Size - P, DrMax);
+    TstPattern(@TstBuf, P, C);
+    S := DrT(OP_WRITE, Dev, Fid, P, C, 0, 0, 0, '', @TstBuf, C);
+    If (S <> 0) Or (G32(@DrRsp, 12) <> C) Then
+    Begin
+      TstRes('ecriture ' + Name, False, StHex(S) + ' a ' + IStr(P));
+      Dummy := DrT(OP_CLOSE, Dev, Fid, 0, 0, 0, 0, 0, '', Nil, 0);
+      Exit;
+    End;
+    P := P + C;
+  End;
+  S := DrT(OP_CLOSE, Dev, Fid, 0, 0, 0, 0, 0, '', Nil, 0);
+  TstWrite := S = 0;
+End;
+
+{ consulter \Name comme StatPath du FSD : attributs, taille, heure }
+Function TstStat(Dev : LongInt; Name : String; Var A, Sz, T : LongInt) : LongInt;
+Var S, Fid : LongInt;
+Begin
+  S := DrT(OP_CREATE, Dev, 0, $100080, 1, 0, 0, 3, Name, Nil, 0);
+  TstStat := S;
+  If S <> 0 Then Exit;
+  Fid := G32(@DrRsp, 8);
+  S := DrT(OP_QINFO, Dev, Fid, 4, 0, 0, 0, 0, '', Nil, 0);
+  A := G32(@DrRsp, 16); T := G32(@DrRsp, 24); Sz := 0;
+  If (S = 0) And ((A And $10) = 0) Then
+  Begin
+    S := DrT(OP_QINFO, Dev, Fid, 5, 0, 0, 0, 0, '', Nil, 0);
+    Sz := G32(@DrRsp, 20);
+  End;
+  Dummy := DrT(OP_CLOSE, Dev, Fid, 0, 0, 0, 0, 0, '', Nil, 0);
+  TstStat := S;
+End;
+
+{ supprimer \Name (Opt : 1 dossier, 40h fichier) comme le FSD }
+Function TstDelete(Dev : LongInt; Name : String; Opt : LongInt) : LongInt;
+Var S, Fid : LongInt;
+Begin
+  S := DrT(OP_CREATE, Dev, 0, $110081, 1, Opt, 0, 7, Name, Nil, 0);
+  TstDelete := S;
+  If S <> 0 Then Exit;
+  Fid := G32(@DrRsp, 8);
+  S := DrT(OP_SETINFO, Dev, Fid, 13, 1, 0, 0, 0, '', Nil, 0);
+  Dummy := DrT(OP_CLOSE, Dev, Fid, 0, 0, 0, 0, 0, '', Nil, 0);
+  TstDelete := S;
+End;
+
+{ liste de \Dir : noms dans Names (separes par |), fichiers et tailles }
+Function TstList(Dev : LongInt; Dir : String; Var Names : String; Show : Boolean) : LongInt;
+Var S, Fid, Q, K, L, G, N : LongInt; Nm, Mask : String;
+Begin
+  Names := '|';
+  S := DrT(OP_CREATE, Dev, 0, $100081, 1, $21, 0, 3, '\' + Dir, Nil, 0);
+  TstList := -1;
+  If S <> 0 Then
+  Begin
+    TstRes('ouverture du dossier \' + Dir, False, StHex(S));
+    Exit;
+  End;
+  Fid := G32(@DrRsp, 8);
+  If Dir = '' Then Mask := '\*' Else Mask := '\' + Dir + '\*';
+  N := 0; G := 0;
+  Repeat
+    If G = 0 Then S := DrT(OP_QDIR, Dev, Fid, 1, 0, 0, 0, 0, Mask, Nil, 0)
+    Else S := DrT(OP_QDIR, Dev, Fid, 0, 0, 0, 0, 0, '', Nil, 0);
+    If S <> 0 Then Break;
+    Q := 0;
+    For K := 1 To G32(@DrRsp, 12) Do
+    Begin
+      L := DrRsp[MbData + Q + 12];
+      Nm[0] := Chr(L);
+      Move(DrRsp[MbData + Q + 13], Nm[1], L);
+      If (Nm <> '.') And (Nm <> '..') Then
+      Begin
+        Inc(N);
+        If Length(Names) + Length(Nm) < 250 Then Names := Names + Nm + '|';
+        If Show Then
+          WriteLn('DRTEST:        ', Nm, '  ', G32(@DrRsp, MbData + Q + 4), ' octets, attributs ',
+                  HexB(G32(@DrRsp, MbData + Q)), 'h, heure DOS ', Hex8(G32(@DrRsp, MbData + Q + 8)), 'h');
+      End;
+      Q := Q + 13 + L;
+    End;
+    Inc(G);
+  Until G > 5000;
+  Dummy := DrT(OP_CLOSE, Dev, Fid, 0, 0, 0, 0, 0, '', Nil, 0);
+  TstRes('liste de \' + Dir, S = ST_NO_MORE_FILES, IStr(N) + ' entree(s), fin : ' + StHex(S));
+  TstList := N;
+End;
+
+Procedure DrSelfTest(Dev : LongInt);
+Var S, Fid, P, C, K, A, Sz, T, Crc, Sum, Bad : LongInt; Names, Nm, Rest : String; Same : Boolean;
+Begin
+  TstOk := 0; TstBad := 0;
+  WriteLn('DRTEST: lecteur ', Dev, ' de ', DrCliName);
+  { 1. racine }
+  If TstList(Dev, '', Names, True) < 0 Then Exit;
+  { 2. espace du volume }
+  S := DrT(OP_CREATE, Dev, 0, $100081, 1, 1, 0, 3, '\', Nil, 0);
+  If S = 0 Then
+  Begin
+    Fid := G32(@DrRsp, 8);
+    S := DrT(OP_QVOL, Dev, Fid, 7, 0, 0, 0, 0, '', Nil, 0);
+    TstRes('espace (FileFsFullSizeInformation)', S = 0, IStr(G32(@DrRsp, 16)) + ' unites, ' + IStr(G32(@DrRsp, 20)) +
+           ' libres, ' + IStr(G32(@DrRsp, 24)) + ' secteurs de ' + IStr(G32(@DrRsp, 28)) + ' octets');
+    Dummy := DrT(OP_CLOSE, Dev, Fid, 0, 0, 0, 0, 0, '', Nil, 0);
+  End
+  Else TstRes('ouverture de la racine', False, StHex(S));
+  { 3. lecture de chaque fichier de la racine (CRC-32) }
+  Rest := Copy(Names, 2, 255);
+  While Pos('|', Rest) > 0 Do
+  Begin
+    Nm := Copy(Rest, 1, Pos('|', Rest) - 1);
+    Delete(Rest, 1, Pos('|', Rest));
+    S := TstStat(Dev, '\' + Nm, A, Sz, T);
+    If (S <> 0) Or ((A And $10) <> 0) Or (Sz > 8000000) Or (Copy(Nm, 1, 3) = 'RDP') Then Continue;
+    S := DrT(OP_CREATE, Dev, 0, LongInt($80100000), 1, $60, 0, 3, '\' + Nm, Nil, 0);
+    If S <> 0 Then
+    Begin
+      TstRes('ouverture ' + Nm, False, StHex(S));
+      Continue;
+    End;
+    Fid := G32(@DrRsp, 8);
+    Crc := -1; P := 0;
+    Repeat
+      S := DrT(OP_READ, Dev, Fid, P, DrMax, 0, 0, 0, '', Nil, 0);
+      C := G32(@DrRsp, 12);
+      If (S <> 0) Or (C <= 0) Then Break;
+      Crc := Crc32Upd(Crc, @DrRsp[MbData], C);
+      P := P + C;
+    Until False;
+    Dummy := DrT(OP_CLOSE, Dev, Fid, 0, 0, 0, 0, 0, '', Nil, 0);
+    TstRes('lecture ' + Nm, (P = Sz) And ((S = 0) Or (S = ST_END_OF_FILE)), IStr(P) + ' octets, CRC-32 ' +
+           Hex8(Not Crc) + ', heure DOS ' + Hex8(T) + 'h');
+  End;
+  { 4. ecriture, relecture, comparaison }
+  If TstWrite(Dev, '\RDPTEST.BIN', 300000) Then TstRes('ecriture \RDPTEST.BIN', True, '300000 octets');
+  S := TstStat(Dev, '\RDPTEST.BIN', A, Sz, T);
+  TstRes('taille \RDPTEST.BIN', (S = 0) And (Sz = 300000), IStr(Sz) + ' octets, attributs ' + HexB(A) + 'h');
+  S := DrT(OP_CREATE, Dev, 0, LongInt($80100000), 1, $60, 0, 3, '\RDPTEST.BIN', Nil, 0);
+  If S = 0 Then
+  Begin
+    Fid := G32(@DrRsp, 8);
+    P := 0; Bad := 0; Sum := 0;
+    Repeat
+      S := DrT(OP_READ, Dev, Fid, P, DrMax, 0, 0, 0, '', Nil, 0);
+      C := G32(@DrRsp, 12);
+      If (S <> 0) Or (C <= 0) Then Break;
+      TstPattern(@TstBuf, P, C);
+      For K := 0 To C - 1 Do If TstBuf[K] <> DrRsp[MbData + K] Then Inc(Bad);
+      P := P + C; Inc(Sum);
+    Until False;
+    Dummy := DrT(OP_CLOSE, Dev, Fid, 0, 0, 0, 0, 0, '', Nil, 0);
+    TstRes('relecture \RDPTEST.BIN', (P = 300000) And (Bad = 0), IStr(P) + ' octets en ' + IStr(Sum) +
+           ' lectures, ' + IStr(Bad) + ' difference(s)');
+  End
+  Else TstRes('ouverture \RDPTEST.BIN', False, StHex(S));
+  { 5. dossier, renommage, liste }
+  S := DrT(OP_CREATE, Dev, 0, LongInt($C0100000), 2, $21, $10, 3, '\RDPTDIR', Nil, 0);
+  If S = 0 Then Dummy := DrT(OP_CLOSE, Dev, G32(@DrRsp, 8), 0, 0, 0, 0, 0, '', Nil, 0);
+  TstRes('creation du dossier \RDPTDIR', S = 0, StHex(S));
+  S := DrT(OP_CREATE, Dev, 0, $110080, 1, 0, 0, 7, '\RDPTEST.BIN', Nil, 0);
+  If S = 0 Then
+  Begin
+    Fid := G32(@DrRsp, 8);
+    S := DrT(OP_SETINFO, Dev, Fid, 10, 0, 0, 0, 0, '\RDPTDIR\RDPTEST2.BIN', Nil, 0);
+    Dummy := DrT(OP_CLOSE, Dev, Fid, 0, 0, 0, 0, 0, '', Nil, 0);
+  End;
+  TstRes('renommage -> \RDPTDIR\RDPTEST2.BIN', S = 0, StHex(S));
+  K := TstList(Dev, 'RDPTDIR', Names, True);
+  TstRes('contenu de \RDPTDIR', (K = 1) And (Pos('|RDPTEST2.BIN|', Names) > 0), Names);
+  { 6. taille et heure }
+  S := DrT(OP_CREATE, Dev, 0, LongInt($C0100100), 1, $60, 0, 3, '\RDPTDIR\RDPTEST2.BIN', Nil, 0);
+  If S = 0 Then
+  Begin
+    Fid := G32(@DrRsp, 8);
+    S := DrT(OP_SETINFO, Dev, Fid, 20, 1000, 0, 0, 0, '', Nil, 0);
+    TstRes('FileEndOfFileInformation 1000', S = 0, StHex(S));
+    { 2 janvier 2020, 03:04:06 }
+    T := (((2020 - 1980) Shl 9) Or (1 Shl 5) Or 2) Shl 16 Or ((3 Shl 11) Or (4 Shl 5) Or 3);
+    S := DrT(OP_SETINFO, Dev, Fid, 4, T, $20, 0, 0, '', Nil, 0);
+    TstRes('FileBasicInformation (heure)', S = 0, StHex(S));
+    Dummy := DrT(OP_CLOSE, Dev, Fid, 0, 0, 0, 0, 0, '', Nil, 0);
+    S := TstStat(Dev, '\RDPTDIR\RDPTEST2.BIN', A, Sz, C);
+    TstRes('taille et heure relues', (S = 0) And (Sz = 1000) And (C = T), IStr(Sz) + ' octets, heure DOS ' + Hex8(C) +
+           'h (attendu ' + Hex8(T) + 'h)');
+  End
+  Else TstRes('ouverture \RDPTDIR\RDPTEST2.BIN', False, StHex(S));
+  { 7. suppressions (un dossier non vide n'est pas supprime par le FSD) }
+  S := TstDelete(Dev, '\RDPTDIR\RDPTEST2.BIN', $40);
+  TstRes('suppression du fichier', S = 0, StHex(S));
+  S := TstStat(Dev, '\RDPTDIR\RDPTEST2.BIN', A, Sz, T);
+  TstRes('fichier absent apres suppression', S <> 0, StHex(S));
+  S := TstDelete(Dev, '\RDPTDIR', 1);
+  TstRes('suppression du dossier', S = 0, StHex(S));
+  S := TstStat(Dev, '\RDPTDIR', A, Sz, T);
+  TstRes('dossier absent apres suppression', S <> 0, StHex(S));
+  { 8. erreurs attendues }
+  S := DrT(OP_CREATE, Dev, 0, LongInt($80100000), 1, $60, 0, 3, '\FICHIER_ABSENT.TXT', Nil, 0);
+  TstRes('fichier absent', (S = ST_NO_SUCH_FILE) Or (S = LongInt($C0000034)), StHex(S));
+  { 9. fichier laisse pour la comparaison cote client }
+  If PEnv('RDPSRV_DRTEST') = 'keep' Then
+  Begin
+    Same := TstWrite(Dev, '\RDPKEEP.BIN', 2500000);
+    TstRes('ecriture \RDPKEEP.BIN', Same, '2500000 octets (motif)');
+  End;
+  WriteLn('DRTEST: RESULTAT ', TstOk, ' reussi(s), ', TstBad, ' echec(s)');
+  WriteLn('DRTEST: bilan : ', DrRdFiles, ' fichier(s) lu(s) (', DrRdKo, ' Ko), ', DrWrFiles, ' ecrit(s) (', DrWrKo, ' Ko)');
+End;
+{$ENDIF}
+
 { --- session complete sur la socket S (adresse Ip) --- }
 Procedure RdpSession(S, Ip : LongInt);
 Var K, L, NextScan, Idle : LongInt; Ok : Boolean; Why : String;
@@ -5893,6 +7246,7 @@ Begin
   CliColorPtr := 0; CliPtrCache := 0;
   For K := 0 To 4095 Do SprRow[K] := -1;
   ClipChan := 0; ClipOn := False; ClipAsk := 0; VcLen := 0; ClipRecv := 0; ClipSent := 0;
+  DrReset;
   InfoUser := ''; InfoDom := '';
   NlaUser := '';
   Inc(StatConn);
@@ -5987,9 +7341,31 @@ Begin
         Ok := False;
         Break;
       End;
+      { lecteurs du client (demande 392) : Server Announce, puis requetes de RDPDR.IFS }
+      If (DrChan <> 0) And Not DrOn Then
+        If Not DrStart Then
+        Begin
+          Ok := False;
+          Break;
+        End;
+      If Not DrPoll Then
+      Begin
+        Ok := False;
+        Break;
+      End;
+      {$IFNDEF OS2PC}
+      If (DrTestIdx >= 0) And DrReady Then
+      Begin
+        K := DrTestIdx;
+        DrTestIdx := -2;
+        DrSelfTest(K);
+      End;
+      {$ENDIF}
       K := NextScan - PTicks;
       If K < 1 Then K := 1;
       If K > CfgScanMs Then K := CfgScanMs;
+      { lecteurs attaches : la boucle tourne plus vite pour les requetes }
+      If (DrNDev > 0) And (K > 5) Then K := 5;
     End
     Else K := 200;
     { autre client pendant la session : refuse tout de suite }
@@ -6054,6 +7430,7 @@ Begin
   K := (PTicks - SessT0) Div 1000;
   If ClipOn Then Why := ', presse-papiers : ' + IStr(ClipRecv) + ' re'#135'u(s), ' + IStr(ClipSent) + ' envoy'#130'(s)'
   Else Why := '';
+  Why := Why + DrEnd;
   LogMsg('Session termin'#130'e : ' + SessUser + ' (' + RdpWhy + ', ' + IStr(K Div 60) + ' min ' + IStr(K Mod 60) +
          ' s, ' + IStr(TBytesOut Div 1024) + ' Ko envoy'#130's' + Why + ').');
   ClipOn := False; ClipChan := 0;
