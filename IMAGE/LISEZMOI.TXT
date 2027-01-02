@@ -12975,3 +12975,24 @@ Pas de TLS : les mots de passe passent en clair, reserver le serveur au
 reseau local ou a un tunnel chiffre. APOP et CRAM-MD5 sont refuses.
 Un seul source, APPS\MAILSRV.PAS (aussi compile par Free Pascal pour
 les essais sous Linux).
+
+Bureau a distance : coller chez Windows et fichiers (demandes 401, 402)
+-----------------------------------------------------------------------
+
+Le texte copie dans OS2-Zero se colle maintenant chez un client
+Windows (Connexion Bureau a distance) : RDPSRV ne met plus le drapeau
+CHANNEL_FLAG_SHOW_PROTOCOL sur les messages du canal cliprdr, croise
+ses capacites avec celles du client, utilise les noms longs de formats
+et annonce le texte en CF_UNICODETEXT, CF_LOCALE, CF_TEXT et
+CF_OEMTEXT, comme Windows et xrdp.
+
+Les fichiers passent aussi par le presse-papiers, dans les deux sens :
+Copier dans l'Explorateur OS2-Zero puis Coller chez le client, ou
+Copier chez le client puis Edition -> Coller (Ctrl+V) dans
+l'Explorateur. Les fichiers du client sont recus par morceaux dans
+C:\RDPSRV\RECU (D:\RDPSRV\RECU sur le CD en direct), puis deplaces dans
+le dossier ouvert ; la barre d'etat montre la progression et Echap
+annule. Dossiers et sous-dossiers suivent ; fichiers de moins de 2 Go,
+512 elements par copie. Case "Fichiers copies par le presse-papiers"
+de Serveur -> Parametres (ClipboardFiles=0 : texte seulement) ; Aide
+-> Architecture, page 5 : Presse-papiers.

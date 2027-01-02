@@ -270,6 +270,11 @@ Var
   AdrEf : LongInt;
   FpuCw : Word;
   DirNames : Array[0..127] Of String[40];
+  { Coller des fichiers du client du Bureau a distance (demande 402) }
+  RdpOn : Boolean;             { reception en cours (minuterie 13) }
+  RdpStat : String;            { texte de la barre d'etat pendant la reception }
+  RdpDir : String;             { dossier ou coller }
+  RdpId, RdpTick, RdpLast : LongInt;
 
 { ==================================================================== }
 { Utilitaires                                                           }
@@ -1798,6 +1803,11 @@ End;
 Function StatusText : String;
 Var S : String; Fr, Tot : Double; K, N : LongInt;
 Begin
+  If RdpOn And (RdpStat <> '') Then
+  Begin
+    StatusText := RdpStat;
+    Exit;
+  End;
   N := SelCount;
   If N > 1 Then
   Begin
@@ -1866,6 +1876,14 @@ Begin
   If Vis(0, CH - 22, CW - 1, CH - 1) Then
   Begin
     FBar(0, CH - 22, CW - 1, CH - 1, cSilver);
+    If RdpOn Then
+    Begin
+      { reception des fichiers du Bureau a distance : toute la largeur }
+      Edge(0, CH - 20, CW - 1, CH - 1, cGray, cWhite);
+      OutTxt(4, CH - 18, Fit(StatusText, CW - 8), cBlack, cSilver);
+    End
+    Else
+    Begin
     Edge(0, CH - 20, Tw, CH - 1, cGray, cWhite);
     If Vis(0, CH - 20, Tw, CH - 1) Then OutTxt(4, CH - 18, Fit(StatusText, Tw - 8), cBlack, cSilver);
     Edge(Tw + 3, CH - 20, CW - 1, CH - 1, cGray, cWhite);
@@ -1876,6 +1894,7 @@ Begin
         S2 := L('Espace disque libre : ', 'Disk free space: ', 'Freier Speicher: ', 'Spazio libero: ',
                 'Espacio libre: ') + SizeKb(Fr);
       OutTxt(Tw + 7, CH - 18, Fit(S2, CW - Tw - 14), cBlack, cSilver);
+    End;
     End;
   End;
   Dummy := WinEndPaint(Hps);
@@ -3203,7 +3222,11 @@ End;
   autre texte copie depuis remplace la liste. Proprietes : boite de PM
   (type, emplacement, taille, contenu d'un dossier, dates de creation,
   de modification et de dernier acces, attributs Lecture seule, Masque,
-  Archive, Systeme modifiables par DosSetPathInfo). }
+  Archive, Systeme modifiables par DosSetPathInfo).
+  Bureau a distance (demande 402) : des fichiers copies ici se collent
+  chez le client de RDPSRV (RDPSRV lit EXPLORER.CLP), et des fichiers
+  copies chez le client se collent ici (mode 3 de EXPLORER.CLP, voir
+  RdpPaste). }
 
 Const
   ClipName = '\SHAREMEM\EXPLORER.CLP';
@@ -4906,6 +4929,193 @@ Begin
   If Cut Then FoNote(DeleteTree(S), Nm);
 End;
 
+{ --- fichiers copies chez le client du Bureau a distance (demande 402) ---
+  RDPSRV (session ouverte, case Fichiers copies par le presse-papiers)
+  met EXPLORER.CLP en mode 3 quand le client copie des fichiers : la
+  liste donne leurs chemins dans C:\RDPSRV\RECU, ou ils ne sont pas
+  encore. Coller ecrit l'etat 1 dans \SHAREMEM\RDPCLIP.DAT (1 Ko, cree
+  par RDPSRV : 0 'RDPC', 4 etat, 8 numero de la liste, 12 fichiers,
+  16 fichiers recus, 20 Ko, 24 Ko recus, 64 texte de l'erreur) ; RDPSRV
+  recoit les fichiers par morceaux (etat 2), puis l'etat 3 (fini), 4
+  (erreur) ou 6 (annule). L'Explorateur ne bloque pas PM : la minuterie
+  13 (500 ms) suit l'etat dans la barre d'etat ; Echap annule (etat 5) ;
+  a l'etat 3, les elements recus sont deplaces dans le dossier
+  (PasteOne avec Cut). }
+
+Const
+  RdpName = '\SHAREMEM\RDPCLIP.DAT';
+  RdpMagic = $43504452;                 { 'RDPC' }
+
+{ memoire de RDPSRV (relue a chaque fois : RDPSRV peut s'arreter) }
+Function RdpMem : LongInt;
+Var P : LongInt;
+Begin
+  P := 0;
+  If DosGetNamedSharedMem(LongInt(@P), Z(RdpName), 3) <> 0 Then P := 0;
+  If (P <> 0) And (RdL(P) <> RdpMagic) Then P := 0;
+  RdpMem := P;
+End;
+
+Procedure RdpStatus;
+Begin
+  If Client = 0 Then Exit;
+  Geometry;
+  InvalTop(0, CH - 22, CW - 1, CH - 1);
+End;
+
+Procedure RdpStop;
+Begin
+  RdpOn := False;
+  RdpStat := '';
+  Dummy := WinStopTimer(Hab, Client, 13);
+  WaitPtr(False);
+  RdpStatus;
+End;
+
+Procedure RdpFail(S : String);
+Begin
+  RdpStop;
+  Msg(L('Coller depuis le Bureau '#133' distance : ', 'Paste from Remote Desktop: ',
+        'Einf'#129'gen vom Remotedesktop: ', 'Incolla dal Desktop remoto: ', 'Pegar desde Escritorio remoto: ') +
+      S, MB_OK Or MB_ERROR);
+End;
+
+{ Coller (mode 3) : demande la reception ; Dir : dossier ou coller }
+Procedure RdpPaste(P : LongInt; Dir : String);
+Var D : LongInt;
+Begin
+  If RdpOn Then
+  Begin
+    WinAlarm(HWND_DESKTOP, 0);
+    Exit;
+  End;
+  D := RdpMem;
+  If (D = 0) Or (RdL(D + 8) <> RdL(P + 8)) Then
+  Begin
+    RdpFail(L('les fichiers du client ne sont plus disponibles (session ferm'#130'e ?).',
+              'the client files are no longer available.', 'die Dateien sind nicht mehr verf'#129'gbar.',
+              'i file non sono pi'#151' disponibili.', 'los archivos ya no est'#160'n disponibles.'));
+    Exit;
+  End;
+  If (RdL(D + 4) = 1) Or (RdL(D + 4) = 2) Then
+  Begin
+    WinAlarm(HWND_DESKTOP, 0);
+    Exit;
+  End;
+  RdpId := RdL(P + 8);
+  RdpDir := Dir;
+  RdpTick := 0; RdpLast := -1;
+  WrL(D + 16, 0); WrL(D + 24, 0);
+  WrL(D + 4, 1);
+  RdpOn := True;
+  RdpStat := L('Bureau '#133' distance : demande des fichiers du client...', 'Remote Desktop: requesting files...',
+               'Remotedesktop: Dateien werden angefordert...', 'Desktop remoto: richiesta dei file...',
+               'Escritorio remoto: solicitando archivos...');
+  WaitPtr(True);
+  Dummy := WinStartTimer(Hab, Client, 13, 500);
+  RdpStatus;
+End;
+
+{ fin de la reception : deplacer les elements recus dans RdpDir }
+Procedure RdpMove;
+Var P, N, I, Q : LongInt; S : String;
+Begin
+  P := ClipMem;
+  If (P = 0) Or (RdL(P) <> 3) Or (RdL(P + 8) <> RdpId) Then
+  Begin
+    RdpFail(L('la liste des fichiers a chang'#130'.', 'the file list has changed.', 'die Liste hat sich ge'#132'ndert.',
+              'l''elenco '#138' cambiato.', 'la lista ha cambiado.'));
+    Exit;
+  End;
+  N := RdL(P + 4);
+  FoErr := 0; FoErrNm := '';
+  Q := P + 16;
+  For I := 1 To N Do
+  Begin
+    S := GetZ(Q);
+    Q := Q + Length(S) + 1;
+    If Not PasteOne(S, RdpDir, True) Then Break;
+  End;
+  RdpStop;
+  { les fichiers ont ete deplaces : un autre Coller les redemande }
+  P := RdpMem;
+  If P <> 0 Then WrL(P + 4, 0);
+  Refresh;
+  FoReport;
+End;
+
+{ minuterie 13 : etat de la reception }
+Procedure RdpTimer;
+Var D, St, F, Fd, K, Kd : LongInt;
+Begin
+  If Not RdpOn Then
+  Begin
+    Dummy := WinStopTimer(Hab, Client, 13);
+    Exit;
+  End;
+  Inc(RdpTick);
+  D := RdpMem;
+  If (D = 0) Or (RdL(D + 8) <> RdpId) Then
+  Begin
+    RdpFail(L('session du Bureau '#133' distance termin'#130'e.', 'Remote Desktop session ended.',
+              'Remotedesktop-Sitzung beendet.', 'sessione del Desktop remoto terminata.',
+              'sesi'#162'n de Escritorio remoto terminada.'));
+    Exit;
+  End;
+  St := RdL(D + 4);
+  If St = 3 Then
+  Begin
+    RdpMove;
+    Exit;
+  End;
+  If St = 4 Then
+  Begin
+    If GetZ(D + 64) = '' Then RdpFail('?') Else RdpFail(GetZ(D + 64) + '.');
+    Exit;
+  End;
+  If (St = 0) Or (St = 6) Then
+  Begin
+    RdpStop;
+    Exit;
+  End;
+  { etat 1 : RDPSRV prend la demande en moins d'une seconde }
+  If (St = 1) And (RdpTick > 30) Then
+  Begin
+    WrL(D + 4, 0);
+    RdpFail(L('RDPSRV ne r'#130'pond pas.', 'RDPSRV does not answer.', 'RDPSRV antwortet nicht.',
+              'RDPSRV non risponde.', 'RDPSRV no responde.'));
+    Exit;
+  End;
+  If St = 5 Then
+    RdpStat := L('Bureau '#133' distance : annulation...', 'Remote Desktop: cancelling...',
+                 'Remotedesktop: Abbruch...', 'Desktop remoto: annullamento...', 'Escritorio remoto: cancelando...')
+  Else If St = 2 Then
+  Begin
+    F := RdL(D + 12); Fd := RdL(D + 16); K := RdL(D + 20); Kd := RdL(D + 24);
+    If Kd = RdpLast Then Exit;
+    RdpLast := Kd;
+    RdpStat := L('Bureau '#133' distance : ', 'Remote Desktop: ', 'Remotedesktop: ', 'Desktop remoto: ',
+                 'Escritorio remoto: ') + IStr(Fd) + '/' + IStr(F) + L(' fichier(s), ', ' file(s), ', ' Datei(en), ',
+                 ' file, ', ' archivo(s), ') + IStr(Kd) + '/' + IStr(K) + L(' Ko (Echap : annuler)', ' KB (Esc: cancel)',
+                 ' KB (Esc: Abbruch)', ' KB (Esc: annulla)', ' KB (Esc: cancelar)');
+  End;
+  RdpStatus;
+End;
+
+{ Echap pendant la reception }
+Procedure RdpCancel;
+Var D : LongInt;
+Begin
+  D := RdpMem;
+  If (D <> 0) And (RdL(D + 8) = RdpId) And (RdL(D + 4) = 2) Then WrL(D + 4, 5)
+  Else If (D <> 0) And (RdL(D + 8) = RdpId) And (RdL(D + 4) = 1) Then
+  Begin
+    WrL(D + 4, 0);
+    RdpStop;
+  End
+  Else RdpStop;
+End;
+
 { Coller dans Dir }
 Procedure DoPaste(Dir : String);
 Var P, N, I, Q, Mode : LongInt; S : String;
@@ -4923,6 +5133,12 @@ Begin
     Exit;
   End;
   Mode := RdL(P); N := RdL(P + 4);
+  { fichiers copies chez le client du Bureau a distance (demande 402) }
+  If Mode = 3 Then
+  Begin
+    RdpPaste(P, Dir);
+    Exit;
+  End;
   FoErr := 0; FoErrNm := '';
   WaitPtr(True);
   Q := P + 16;
@@ -6660,6 +6876,12 @@ Begin
     Exit;
   End;
   Geometry;
+  { Echap : annuler la reception des fichiers du Bureau a distance }
+  If RdpOn And ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_ESC) Then
+  Begin
+    RdpCancel;
+    Exit;
+  End;
   If (Fl And KC_VIRTUALKEY) <> 0 Then
   Begin
     Case Vk Of
@@ -7029,7 +7251,8 @@ Begin
           Refresh;
         End;
         If ArcWatch <= 0 Then Dummy := WinStopTimer(Hab, H, 11);
-      End;
+      End
+      Else If Lo16(Mp1) = 13 Then RdpTimer;
     WM_BUTTON1DOWN :
     Begin
       Dummy := WinSetFocus(HWND_DESKTOP, H);
