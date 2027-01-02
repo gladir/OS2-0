@@ -585,6 +585,16 @@ echo "== Serveur Bureau a distance (OS2PC : APPS/RDPSRV.PAS, RDP, TLS + NLA)"
 #   fpc -Mtp -O1 -osshsrv APPS/SSHSRV.PAS
 echo "== Serveur SSH (OS2PC : APPS/SSHSRV.PAS, SSH-2 chiffre, CMD.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/SSHSRV.PAS" "$W/cd/SSHSRV.EXE"
+# Serveur VPN (dossier Outils reseau) : un seul source, APPS/VPNSRV.PAS (WireGuard :
+# Noise_IKpsk2, Curve25519, ChaCha20-Poly1305, BLAKE2s, cookies sous charge ; pile
+# IP en espace utilisateur : ICMP, UDP, TCP relayes par TCPIP32 vers les services
+# d'OS2-Zero, le reseau et Internet (NAT) ; pairs, configuration des clients
+# (.conf) ; fenetre de PM ; VPNSRV /? pour les parametres, VPNSRV /SELFTEST pour
+# les essais ; ligne RUN=...VPNSRV.EXE /START de CONFIG.SYS pour le demarrer avec
+# OS/2) ; il se compile aussi avec Free Pascal pour les essais sous Linux :
+#   fpc -Mtp -O1 -ovpnsrv APPS/VPNSRV.PAS
+echo "== Serveur VPN (OS2PC : APPS/VPNSRV.PAS, WireGuard, UDP 51820)"
+"$W/os2pc" -Q "$ROOT/APPS/VPNSRV.PAS" "$W/cd/VPNSRV.EXE"
 # Serveur FTP (dossier Outils reseau) : un seul source, APPS/FTPSRV.PAS (RFC 959,
 # FEAT/OPTS UTF8, MLSD/MLST, SIZE, MDTM, REST, PASV/EPSV et PORT/EPRT ; comptes
 # avec dossier racine en lecture seule ou en lecture et ecriture, mots de passe

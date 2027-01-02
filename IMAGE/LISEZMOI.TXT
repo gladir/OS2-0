@@ -12910,3 +12910,46 @@ compiler : le programme n'etait pas lance. Apres l'enregistrement,
 l'EDI reprend maintenant Executer (enregistrement, compilation, puis
 execution), comme Jovial Developer. Les autres EDI du Developer Kit
 reprenaient deja la bonne commande.
+
+Serveur VPN : VPNSRV.EXE (nouveau, demande 396)
+-----------------------------------------------
+
+Le dossier Outils reseau a un Serveur VPN (VPNSRV.EXE, APPS/VPNSRV.PAS,
+un seul fichier compile par OS2PC). C'est un serveur WireGuard (port
+UDP 51820) : les clients WireGuard officiels (Windows, macOS, Linux,
+Android, iOS) se relient a OS2-Zero par un tunnel chiffre et y
+atteignent :
+
+- les services d'OS2-Zero a l'adresse 10.8.0.1 (Serveur Web, SSH,
+  Bureau a distance, FTP...) : ping, TCP et UDP relayes vers 127.0.0.1 ;
+- le DNS (10.8.0.1, relaye au serveur DNS d'OS2-Zero) ;
+- les autres clients du tunnel (Options -> Pair a pair) ;
+- le reseau local et Internet derriere OS2-Zero (Options -> NAT : TCP,
+  UDP et ping traduits).
+
+Protocole : poignee de main Noise_IKpsk2 (X25519, BLAKE2s, HKDF,
+horodatage TAI64N contre le rejeu), donnees ChaCha20-Poly1305 avec
+fenetre anti-rejeu, keepalive, renegociation des cles, mac1 et cookie
+(XChaCha20-Poly1305) sous charge, cle pre-partagee facultative par
+pair. TCPIP32.DLL n'est pas modifie : VPNSRV decode lui-meme les
+paquets IPv4 des clients et les relaie par des sockets ordinaires.
+
+La fenetre (menus Fichier, Serveur, Pairs, Options, Aide) montre l'etat
+du serveur, les pairs (derniere poignee de main, octets recus et
+envoyes) et le journal. Pairs -> Ajouter un pair : nom, cle publique du
+client (vide : VPNSRV cree la paire de cles), adresse du tunnel, cle
+pre-partagee. Fichier -> Exporter la configuration du client ecrit un
+fichier nom.conf a importer dans le client ; il contient la cle privee
+du CLIENT : le transmettre par un moyen sur, puis l'effacer. La cle
+privee du serveur est creee au premier demarrage dans
+C:\VPNSRV\VPNSRV.KEY et n'est jamais affichee. Options -> Demarrer avec
+OS/2 ajoute RUN=C:\VPNSRV.EXE /START /MIN a CONFIG.SYS.
+
+Ligne de commande : VPNSRV /START, /MIN, /PORT:n, /ADDPEER:nom
+[/KEY:cle] [/IP:a.b.c.d] [/PSK], /EXPORT:nom, /DELPEER:nom, /LIST,
+/SELFTEST (21 essais de la cryptographie et du protocole), /?.
+Derriere un routeur (ou QEMU), rediriger le port UDP 51820 vers
+OS2-Zero et indiquer l'adresse publique dans Serveur -> Parametres
+(point d'acces annonce). Limites : IPv4 seulement, fragments IP
+ignores ; le serveur ne prend pas l'initiative des poignees de main
+(le client les refait, PersistentKeepalive = 25).

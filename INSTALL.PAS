@@ -9078,6 +9078,8 @@ Begin
           (U = 'FTP.EXE') Or
           (U = 'FTPCLI.EXE') Or (U = 'SSHCLI.EXE') Or (U = 'MSTSC.EXE') Or (U = 'SVNCLI.EXE') Or
           (U = 'GITCLI.EXE') Or (U = 'WEBSRV.EXE') Or (U = 'RDPSRV.EXE') Or (U = 'RDPDR.IFS') Or (U = 'SSHSRV.EXE') Or (U = 'FTPSRV.EXE') Or (U = 'ZEROSMB.EXE') Or
+          { Serveur VPN (WireGuard, APPS/VPNSRV.PAS) }
+          (U = 'VPNSRV.EXE') Or
           { Serveur Git (git:// et smart HTTP, APPS/GITSRV.PAS) }
           (U = 'GITSRV.EXE') Or
           { Migration de VCS (Git, SVN, Mercurial, CVS -> Git, SVN, APPS/VCSMIG.PAS) }
