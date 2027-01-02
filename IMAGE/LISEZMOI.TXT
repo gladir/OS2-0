@@ -12879,3 +12879,23 @@ NETRC, %ETC%\NETRC, %HOME%\NETRC ou C:\NETRC) donne les comptes et
 les macros (macdef init). Codes de sortie : 0 succes, 1 commande ou
 transfert en echec, 2 erreur de syntaxe, 3 connexion impossible,
 4 session refusee. Pas d'IPv6 ni de FTPS, fichiers de moins de 2 Go.
+
+Jovial Developer (JOVDEV.EXE, dossier Developer Kit)
+----------------------------------------------------
+Environnement de developpement du Jovial 73, aux menus d'OS/2 :
+fenetres multiples (MDI), coloration du Jovial (mots reserves, lettres
+de type S U F A B C P, chaines, litteraux de bits 4B'FF', commentaires
+" " sur plusieurs lignes et % %, texte des DEFINE, directives
+!COMPOOL), retrait automatique (BEGIN/END, IF c ; WHILE c ; FOR ... ;
+suspendus), commenter % %, Procedures du fichier (Ctrl+L), Aller a la
+definition (F12 : procedure, puis DEFINE, TYPE, TABLE ou ITEM, par
+exemple une constante d'un COMPOOL), F12 sur !COMPOOL ouvre le COMPOOL
+(.CPL), mots reserves en majuscules, projets .JVP, sources UTF-8. F9
+compile avec JOVIALC.EXE (cible OS/2, Windows ou DOS, menu Projet ->
+Cible) sans bloquer le bureau ; les erreurs vont dans la fenetre
+Messages et menent a leur ligne et colonne. Ctrl+F9 execute le
+programme dans une fenetre. 8 modeles. Fichier -> Exemples ouvre les
+exemples de C:\JOVIAL. Aide : l'EDI, le langage Jovial 73, les
+fonctions predefinies, OUTPUT et INPUT, les options de JOVIALC.
+L'Explorateur et North Commander ouvrent les .JOV, .J73, .CPL et .JVP
+dans Jovial Developer. JOVDEV /TEST : 93 essais sur COM1.
