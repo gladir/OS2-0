@@ -12899,3 +12899,14 @@ exemples de C:\JOVIAL. Aide : l'EDI, le langage Jovial 73, les
 fonctions predefinies, OUTPUT et INPUT, les options de JOVIALC.
 L'Explorateur et North Commander ouvrent les .JOV, .J73, .CPL et .JVP
 dans Jovial Developer. JOVDEV /TEST : 93 essais sur COM1.
+
+EDI du Developer Kit : Ctrl+F9 sur un source sans nom (corrige)
+---------------------------------------------------------------
+
+Dans Pascal/4, Zero C#, Ada, Modula-2, Oberon, Fortran 77, Cobol, C++,
+Rust, PL/1 et Ruby Developer, Executer (Ctrl+F9) sur un source jamais
+enregistre ouvrait la boite Enregistrer sous, puis l'EDI ne faisait que
+compiler : le programme n'etait pas lance. Apres l'enregistrement,
+l'EDI reprend maintenant Executer (enregistrement, compilation, puis
+execution), comme Jovial Developer. Les autres EDI du Developer Kit
+reprenaient deja la bonne commande.

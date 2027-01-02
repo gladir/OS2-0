@@ -6200,7 +6200,10 @@ Begin
   Begin
     PendRun := True;
     If Not CompileStart(RK_COMPILE, 0) Then
-      If Not CompBusy And (PendCmd = 0) Then PendRun := False;
+      If Not CompBusy And (PendCmd = 0) Then PendRun := False
+      { Enregistrer sous d'abord (source sans nom) : c'est Executer qui
+        reprend ensuite, pas Compiler seul (qui oublierait l'execution) }
+      Else If Not CompBusy And (PendCmd = CM_COMPILE) Then PendCmd := CM_RUN;
     Exit;
   End;
   Exe := LastExe;
