@@ -13067,3 +13067,31 @@ application AWT ou Swing s'ouvre dans une fenetre de Presentation
 Manager, conduite a la souris et au clavier. Le code de sortie est
 celui de System.exit. Exemples dans C:\JAVADEMO : DEMOS.JAR (Bonjour,
 Calcul, Collec, Except, Fils, Fenetre) et leurs sources .JAV.
+
+Multiprocesseur (SMP) : plusieurs coeurs du processeur
+------------------------------------------------------
+
+Le noyau OS2KRNL trouve maintenant les processeurs de la machine (table
+MADT de l'ACPI, sinon table MP d'Intel) et demarre les autres coeurs
+(AP) par INIT-SIPI-SIPI, jusqu'a 16 processeurs. Sous VirtualBox, AWS
+ou QEMU avec deux coeurs ou plus, le Gestionnaire des taches montre un
+historique par processeur, et DosQuerySysInfo (QSV_NUMPROCESSORS) rend
+le nombre de processeurs en service au lieu de 1.
+
+Le noyau lui-meme reste sur le processeur 0. Un programme de calcul
+interrompu par la minuterie dans son propre code continue sur un
+autre processeur libre ; au premier appel d'une DLL ou du noyau, il
+revient sur le processeur 0, qui fait l'appel comme avant. Deux
+programmes de calcul (ou deux fils d'un meme programme) tournent ainsi
+en meme temps. Les programmes de Presentation Manager, les programmes
+DOS et les programmes LX restent sur le processeur 0.
+
+CONFIG.SYS : SMP=YES (par defaut), SMP=PARK (les autres processeurs
+sont demarres mais attendent), SMP=NO (processeur 0 seul, comme avant)
+et CPUS=n (de 1 a 16 processeurs au plus).
+
+La commande SMPTEST montre les processeurs detectes et en service et
+l'occupation de chacun ; SMPTEST /CALCUL fait un meme calcul sur un
+fil puis sur un fil par processeur et compare les temps et les
+resultats ; SMPTEST /MODE:PARK et /MODE:SMP changent le mode en marche.
+Informations systeme (onglet Processeur) donne aussi ces chiffres.

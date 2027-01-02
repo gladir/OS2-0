@@ -51,7 +51,17 @@ Program TASKMGR;
   pressent le bouton qui a le focus, sinon Basculer vers ; Suppr : Fin de
   tache (apres confirmation), Terminer le processus, Fermer la session ;
   F10 ou Alt et les lettres soulignees : menus (PMWIN). Les questions
-  Oui / Non ont Non par defaut (Echap ou Entree n'arretent rien). }
+  Oui / Non ont Non par defaut (Echap ou Entree n'arretent rien).
+  Demande 398 : noyau multiprocesseur. KrnTaskCtl 240 donne le nombre de
+  processeurs en service et KrnTaskCtl 241 les tops occupes et de repos
+  de chacun (le processeur 0 compte par la minuterie du PIT, les autres
+  par la minuterie de leur APIC local). Avec plus d'un processeur,
+  l'onglet Performances montre un historique par processeur (comme
+  l'option Un graphique par UC de Windows), le temps du noyau (en rouge)
+  sur le processeur 0 seul (le noyau ne s'execute que la), et la jauge
+  UC la moyenne de tous ; dans l'onglet Processus, le pourcentage d'un
+  processus est rapporte a l'ensemble des processeurs (deux programmes
+  de calcul sur deux processeurs : 50 % chacun). }
 
 Const
   WM_CREATE = $0001; WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024;
@@ -103,6 +113,13 @@ Var
   LastT, LastIdle, LastKrn, LastSys, SysPct : LongInt;
   CpuPct, KrnPct, MemUsedKb, MemPeakKb, LimitKb, AvailKb : LongInt;
   CpuH, KrnH, MemH, NetH : Array[0..HISTN - 1] Of LongInt;
+  { processeurs (demande 398, KrnTaskCtl 240 et 241) : nombre en service,
+    tops occupes et de repos a la mesure precedente, utilisation de
+    chacun et son historique (HistAt 10 + numero) }
+  NCpu : LongInt;
+  CpuB : Array[0..15] Of LongInt;
+  CLastB, CLastI, CPct : Array[0..15] Of LongInt;
+  CpuHC : Array[0..15, 0..HISTN - 1] Of LongInt;
   HistCount, GridOff : LongInt;
   { processus }
   PB : Array[0..63] Of LongInt;
@@ -343,6 +360,12 @@ End;
 Procedure AddHist(W, V : LongInt);
 Var K : LongInt;
 Begin
+  If (W >= 10) And (W < 26) Then
+  Begin
+    For K := 0 To HISTN - 2 Do CpuHC[W - 10, K] := CpuHC[W - 10, K + 1];
+    CpuHC[W - 10, HISTN - 1] := V;
+    Exit;
+  End;
   For K := 0 To HISTN - 2 Do
     Case W Of
       0 : CpuH[K] := CpuH[K + 1];
@@ -362,6 +385,11 @@ End;
 
 Function HistAt(W, K : LongInt) : LongInt;
 Begin
+  If (W >= 10) And (W < 26) Then
+  Begin
+    HistAt := CpuHC[W - 10, K];
+    Exit;
+  End;
   Case W Of
     0 : HistAt := CpuH[K];
     1 : HistAt := KrnH[K];
@@ -386,7 +414,8 @@ Begin
       OldSer[K] := Ser; OldCpu[K] := Cpu;
       PSer[NP] := Ser; PThr[NP] := PB[2]; PCpuT[NP] := Cpu; PMem[NP] := PB[4]; PSes[NP] := PB[5];
       PFlg[NP] := PB[6];
-      If Dt > 0 Then PPct[NP] := MinI(100, (D * 100 + Dt Div 2) Div Dt) Else PPct[NP] := 0;
+      { pourcentage de l'ensemble des processeurs (demande 398) }
+      If Dt > 0 Then PPct[NP] := MinI(100, (D * 100 + (Dt * NCpu) Div 2) Div (Dt * NCpu)) Else PPct[NP] := 0;
       Nm := GetZ(LongInt(@PB) + 32);
       If Nm = '' Then Nm := '?';
       PName[NP] := UpStr(Nm);
@@ -476,10 +505,36 @@ Begin
   NetLastPk := Pk;
 End;
 
+{ processeurs 1 a NCpu - 1 (KrnTaskCtl 241) : utilisation depuis la
+  mesure precedente ; CpuPct devient la moyenne de tous }
+Procedure SampleCpus(Dt : LongInt);
+Var C, B, I, Sum : LongInt;
+Begin
+  CPct[0] := CpuPct;
+  Sum := CpuPct;
+  For C := 1 To NCpu - 1 Do
+  Begin
+    CPct[C] := 0;
+    If KTask(241, C, LongInt(@CpuB), 0) = 1 Then
+    Begin
+      B := CpuB[2] - CLastB[C];
+      I := CpuB[3] - CLastI[C];
+      If (Dt > 0) And (B >= 0) And (I >= 0) And (B + I > 0) Then
+        CPct[C] := MaxI(0, MinI(100, (B * 100 + (B + I) Div 2) Div (B + I)));
+      CLastB[C] := CpuB[2]; CLastI[C] := CpuB[3];
+    End;
+    Sum := Sum + CPct[C];
+  End;
+  CpuPct := (Sum + NCpu Div 2) Div NCpu;
+End;
+
 Procedure Sample;
-Var T, Dt, D : LongInt;
+Var T, Dt, D, C : LongInt;
 Begin
   Dummy := KTask(34, LongInt(@SysI), 0, 0);
+  NCpu := KTask(240, 0, 0, 0);
+  If NCpu < 1 Then NCpu := 1;
+  If NCpu > 16 Then NCpu := 16;
   T := SysI[0];
   Dt := T - LastT;
   If (LastT <> 0) And (Dt > 0) Then
@@ -492,6 +547,7 @@ Begin
     SysPct := MaxI(0, MinI(CpuPct, (D * 100 + Dt Div 2) Div Dt));
   End
   Else Dt := 0;
+  If NCpu > 1 Then SampleCpus(Dt) Else CPct[0] := CpuPct;
   LastT := T; LastIdle := SysI[1]; LastKrn := SysI[2]; LastSys := SysI[14];
   { memoire : disponible (memoire libre des processus et du tas du
     noyau) ; charge dediee : le reste de la memoire physique (noyau, DLL,
@@ -508,6 +564,7 @@ Begin
   Begin
     AddHist(0, CpuPct);
     AddHist(1, KrnPct);
+    For C := 0 To NCpu - 1 Do AddHist(10 + C, CPct[C]);
     If LimitKb > 0 Then AddHist(2, (MemUsedKb * 100) Div LimitKb) Else AddHist(2, 0);
     AddHist(3, NetPkS);
     If HistCount < HISTN Then Inc(HistCount);
@@ -1097,7 +1154,10 @@ Begin
     Y := Y - 12;
   End;
   If Max <= 0 Then Max := 1;
-  Hh := Yt2 - Yt1 - 2;
+  { courbe entre Yt2 - 2 (0) et Yt1 + 3 (Max) : a 100 %, elle ne se
+    confond plus avec le bord du cadre (demande 398, un historique par
+    processeur tres occupe) }
+  Hh := Yt2 - Yt1 - 5;
   Step := 3;
   N := MinI(HistCount, (X2 - X1) Div Step + 1);
   If Two Then
@@ -1106,7 +1166,7 @@ Begin
     For K := 0 To N - 1 Do
     Begin
       Qx := X2 - K * Step;
-      Qy := Yt2 - 1 - (MinI(HistAt(H2, HISTN - 1 - K), Max) * Hh) Div Max;
+      Qy := Yt2 - 2 - (MinI(HistAt(H2, HISTN - 1 - K), Max) * Hh) Div Max;
       If Px >= 0 Then GLn(Px, Py, Qx, Qy, C2);
       Px := Qx; Py := Qy;
     End;
@@ -1115,7 +1175,7 @@ Begin
   For K := 0 To N - 1 Do
   Begin
     Qx := X2 - K * Step;
-    Qy := Yt2 - 1 - (MinI(HistAt(H1, HISTN - 1 - K), Max) * Hh) Div Max;
+    Qy := Yt2 - 2 - (MinI(HistAt(H1, HISTN - 1 - K), Max) * Hh) Div Max;
     If Px >= 0 Then GLn(Px, Py, Qx, Qy, C1);
     Px := Qx; Py := Qy;
   End;
@@ -1151,7 +1211,7 @@ Begin
 End;
 
 Procedure PaintPerf;
-Var X1, X2, Xm, Yt, Gh, Lw, Y2, Gb, S : LongInt;
+Var X1, X2, Xm, Yt, Gh, Lw, Y2, Gb, S, C, Gw, Gx : LongInt;
 Begin
   X1 := 12; X2 := CW - 12; Xm := CW Div 2;
   Lw := 92;
@@ -1162,8 +1222,24 @@ Begin
   Y2 := Yt + Gh - 4;
   Group(X1, Yt, X1 + Lw, Y2, 'UC');
   Meter(X1 + 10, Yt + 20, X1 + Lw - 10, Y2 - 8, CpuPct, IStr(CpuPct) + ' %');
-  Group(X1 + Lw + 8, Yt, X2, Y2, 'Historique de l''utilisation UC');
-  Graph(X1 + Lw + 18, Yt + 20, X2 - 10, Y2 - 8, 0, CRgbG, 1, CRgbR, 100, KernOn <> 0);
+  If NCpu <= 1 Then
+  Begin
+    Group(X1 + Lw + 8, Yt, X2, Y2, 'Historique de l''utilisation UC');
+    Graph(X1 + Lw + 18, Yt + 20, X2 - 10, Y2 - 8, 0, CRgbG, 1, CRgbR, 100, KernOn <> 0);
+  End
+  Else
+  Begin
+    { un historique par processeur (demande 398) ; le temps du noyau
+      (rouge) sur le processeur 0 seul, ou le noyau s'execute }
+    Group(X1 + Lw + 8, Yt, X2, Y2, 'Historique de l''utilisation UC (' + IStr(NCpu) + ' processeurs)');
+    Gw := (X2 - 10 - (X1 + Lw + 18) - (NCpu - 1) * 6) Div NCpu;
+    For C := 0 To NCpu - 1 Do
+    Begin
+      Gx := X1 + Lw + 18 + C * (Gw + 6);
+      Graph(Gx, Yt + 20, Gx + Gw, Y2 - 8, 10 + C, CRgbG, 1, CRgbR, 100, (C = 0) And (KernOn <> 0));
+      If Gw >= 24 Then TextT(Gx + 3, Yt + 22, IStr(C), CLR_GREEN, CLR_BLACK);
+    End;
+  End;
   { memoire }
   Yt := Yt + Gh;
   Y2 := Yt + Gh - 4;
@@ -2088,6 +2164,11 @@ Var
 BEGIN
   Tab := TB_PERF; Interval := 1000; Paused := 0; KernOn := 0;
   LastT := 0; LastIdle := 0; LastKrn := 0; LastSys := 0; SysPct := 0; MemPeakKb := 0; HistCount := 0; GridOff := 0;
+  NCpu := 1;
+  For Dummy := 0 To 15 Do
+  Begin
+    CLastB[Dummy] := 0; CLastI[Dummy] := 0; CPct[Dummy] := 0;
+  End;
   NetOn := 0; NetFn := 0; NetLastPk := -1; NetPkS := 0; NetCard := '';
   SortCol := 2; SortDesc := 1;
   InFr := 0; InCl := 0; InEf := 0; MenuHw := 0; RgbOk := -1; Focus := 0;

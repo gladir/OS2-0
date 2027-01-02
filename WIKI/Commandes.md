@@ -228,6 +228,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
   - [REBOOT : redémarrer l'ordinateur (demande 308)](#reboot--redémarrer-lordinateur-demande-308)
   - [PUSHD, POPD et DIRS : pile des répertoires (demandes 309 et 310)](#pushd-popd-et-dirs--pile-des-répertoires-demandes-309-et-310)
   - [FREE : espace des disques (demande 311)](#free--espace-des-disques-demande-311)
+- [Commande SMPTEST : processeurs et calcul en parallèle (SMPTEST.PAS, nouveau, demande 398)](#commande-smptest--processeurs-et-calcul-en-parallèle-smptestpas-nouveau-demande-398)
 
 ## Commande CHKDSK : vérification et correction des disques (CHKDSK.PAS)
 
@@ -2989,4 +2990,29 @@ Une lettre sans unité donne « FREE : l'unité X: n'existe pas. », une unité 
 
 <b>Essais (QEMU).</b> Console série : PUSHD et POPD sur plusieurs niveaux avec changement d'unité (C:, D:\, D:\SUB, C:\MATH), DIRS, <code>PUSHD Z:\RIEN</code> (message, code 1), <code>PUSHD D:</code>, <code>POPD *</code>, POPD sur pile vide (code 1) ; FREE, <code>FREE C: D:</code>, <code>FREE C: A: D:</code>, <code>FREE Q: D:</code>, <code>FREE X</code>, <code>FREE 12</code> ; <code>HISTORY EDIT</code> (EDIT dans le terminal, Échap rend l'invite, HISTEDIT.TMP supprimé ; une modification puis Échap pose la question d'enregistrement) ; <code>REBOOT</code> refusé par N, par Échap et par Entrée, <code>REBOOT /S</code>, <code>REBOOT /X</code>, <code>REBOOT /C/M</code>, <code>ECHO O | REBOOT</code> (la question est posée), puis <code>REBOOT</code> accepté : le noyau redémarre et le bureau revient. Fenêtre OS/2 : PUSHD, DIRS, POPD, FREE, <code>HISTORY EDIT</code> puis Échap, <code>REBOOT</code> refusé, <code>REBOOT /S</code>, <code>REBOOT /C</code> accepté (redémarrage complet, retour au bureau), <code>VIEW CMDREF PUSHD</code>. Plein écran : <code>HISTORY EDIT</code> (ligne ajoutée, Échap, Non), <code>REBOOT</code> accepté (SeaBIOS repart 0,7 s après). SSH (SSHSRV, client paramiko 80 × 25) : PUSHD, DIRS, POPD, <code>FREE C: D: A:</code>, <code>REBOOT</code> refusé, <code>REBOOT /S</code>, <code>HISTORY EDIT</code> (EDIT s'affiche dans le terminal). Avec <code>SET LANGUAGE=EN</code> : <code>CMD /C FREE E:</code>, <code>CMD /C REBOOT /S</code>. Toujours bons : CD, DIR, <code>ECHO x &gt; F</code>, <code>&gt;&gt;</code>, <code>TYPE F | FIND</code>, <code>2&gt;</code>, <code>ECHO a &amp; ECHO b</code>, <code>SET | FIND</code>, HISTORY, <code>HISTORY /?</code>, HELP (liste paginée, avec DIRS, FREE, POPD, PUSHD et REBOOT), <code>HELP REBOOT</code>.
 
-<b>Nouveau (demande 406).</b> HELP liste <b>JAVA</b>, la machine virtuelle Java, entre IPCONFIG et JOIN (137 commandes externes dans la table <code>ExtCmdName</code> de CMD.PAS) : « Machine virtuelle Java (classes .class et archives .jar ; aussi JVM) ». <code>HELP JAVA</code> affiche l'aide de <code>JAVA /?</code>, et la Référence des commandes a une page JAVA (<code>VIEW CMDREF JAVA</code> : syntaxe, options <code>-cp</code>, <code>-jar</code>, <code>-text</code>, <code>-debug</code>, <code>-version</code>, exemples avec <code>C:\JAVADEMO\DEMOS.JAR</code>). Essai (QEMU, console COM1) : <code>HELP</code> montre JAVA avec sa description entre IPCONFIG et JOIN, les descriptions suivantes restent à leur place (JOIN, KEYB...) ; <code>HELP JAVA</code> affiche l'aide de JAVA.
+<b>Nouveau (demande 406).</b> HELP liste <b>JAVA</b>, la machine virtuelle Java, entre IPCONFIG et JOIN (144 commandes externes dans la table <code>ExtCmdName</code> de CMD.PAS) : « Machine virtuelle Java (classes .class et archives .jar ; aussi JVM) ». <code>HELP JAVA</code> affiche l'aide de <code>JAVA /?</code>, et la Référence des commandes a une page JAVA (<code>VIEW CMDREF JAVA</code> : syntaxe, options <code>-cp</code>, <code>-jar</code>, <code>-text</code>, <code>-debug</code>, <code>-version</code>, exemples avec <code>C:\JAVADEMO\DEMOS.JAR</code>). Essai (QEMU, console COM1) : <code>HELP</code> montre JAVA avec sa description entre IPCONFIG et JOIN, les descriptions suivantes restent à leur place (JOIN, KEYB...) ; <code>HELP JAVA</code> affiche l'aide de JAVA.
+
+## Commande SMPTEST : processeurs et calcul en parallèle (SMPTEST.PAS, nouveau, demande 398)
+
+<b>SMPTEST</b> (<code>SMPTEST.PAS</code>, programme texte, composant de base) montre ce que le [noyau multiprocesseur](Amorce-et-noyau#multiprocesseur-smp--détection-des-processeurs-démarrage-des-ap-et-calcul-en-parallèle-nouveau-demande-398) a trouvé et mesure ce qu'il apporte. Il se lance dans une invite de commandes, une fenêtre OS/2, la console série ou SSH.
+
+<table>
+	<tr><th>Commande</th><th>Effet</th></tr>
+	<tr><td><code>SMPTEST</code></td><td>Processeurs détectés (source : table MADT de l'ACPI ou table MP d'Intel ; IOAPIC), processeurs en service et <code>QSV_NUMPROCESSORS</code>, mode (SMP, SMP=PARK ou un seul processeur, avec la raison), <code>CPUS=</code>, tâches confiées aux AP et rendues ; puis une ligne par processeur : état, numéro d'APIC, occupation mesurée pendant une seconde, programme en cours (PID) et tâches reçues et rendues (<code>KrnTaskCtl 240</code> et <code>241</code>).</td></tr>
+	<tr><td><code>SMPTEST /CALCUL[:n]</code></td><td>Le même calcul entier (<i>n</i> parts de 10 millions de tours d'un générateur congruentiel, 8 par défaut, 64 au plus) fait d'abord par un seul fil, puis réparti sur un fil par processeur en service (<code>DosCreateThread</code>) : les deux temps, le gain, et la comparaison des résultats des parts, qui doivent être identiques.</td></tr>
+	<tr><td><code>SMPTEST /CHARGE[:s]</code></td><td>Occupe un processeur pendant environ <i>s</i> secondes (30 par défaut) sans appeler le système entre les parts : lancé par <code>DETACH</code> une fois par processeur à occuper, il fait monter les courbes du [Gestionnaire des tâches](Applications-principales#gestionnaire-des-tâches-taskmgrpas).</td></tr>
+	<tr><td><code>SMPTEST /MODE:SMP</code>, <code>/MODE:PARK</code></td><td>Change le mode en marche (<code>KrnTaskCtl 243</code>) : en PARK, les tâches qui sont sur les AP reviennent au processeur 0 et n'en repartent plus ; pour comparer avec et sans les autres processeurs sans redémarrer.</td></tr>
+	<tr><td><code>SMPTEST /?</code></td><td>Aide, avec les lignes <code>SMP=</code> et <code>CPUS=</code> de CONFIG.SYS.</td></tr>
+</table>
+
+SMPTEST est un programme ordinaire : il ne fait rien de particulier pour aller sur un autre processeur. C'est le noyau qui y envoie ses fils de calcul quand la minuterie les interrompt dans leur code, et qui les reprend au premier appel du système (<code>DosSleep</code>, <code>WriteLn</code>...).
+
+<img width="720" height="400" alt="OS2-Zero : SMPTEST puis SMPTEST /CALCUL:16 dans une invite de commandes, deux processeurs" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SMPTEST.png" />
+
+<b>Essais</b> (QEMU 8.2, TCG sans KVM ; les temps dépendent de l'ordinateur hôte) :
+<ul>
+	<li><code>-smp 2</code> : <code>SMPTEST /CALCUL:16</code> donne 1 fil 2 570 à 2 810 ms, 2 fils 1 310 à 1 740 ms (gain de 1,4 à 2,0) ; après <code>SMPTEST /MODE:PARK</code>, 2 590 et 2 560 ms (gain 1,0) ; résultats identiques à chaque fois.</li>
+	<li><code>-smp 4</code> : 2 600 à 2 690 ms, puis 1 050 à 1 090 ms avec 4 fils (gain de 2,4).</li>
+	<li><code>-smp 2</code> avec <code>SMP=NO</code> ou <code>CPUS=1</code> dans CONFIG.SYS : « Processeurs détectés : 2 », « Processeurs en service : 1 », raison « SMP=NO ou CPUS=1 (CONFIG.SYS) » ; <code>-machine pc,acpi=off -smp 2</code> : « 1 (table MP d'Intel, 1 IOAPIC) ».</li>
+	<li>Disque dur installé par MIGTOOLS, <code>-smp 2</code> : 2 710 ms puis 1 420 ms (gain de 1,9).</li>
+</ul>

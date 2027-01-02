@@ -352,7 +352,7 @@ Var
   SerialMute       : Boolean;       { pas de copie serie (edition de ligne) }
 
   { Processeur }
-  Gdt              : Array[0..19] Of LongInt;
+  Gdt              : Array[0..63] Of LongInt;   { 0-9 noyau, 10-11 anneau 3, 12-26 TSS des AP (partie 4b) }
   GdtPtr           : TDescPtr;
   Idt              : Array[0..255] Of TGate;
   IdtPtr           : TDescPtr;
@@ -1937,6 +1937,29 @@ End;
 
 Procedure Preempt; Forward;
 
+{ Multiprocesseur (demande 398, partie 4b) : ce que l'ordonnanceur en
+  voit. Une tache confiee a un processeur d'application (AP) reste
+  "prete" (TkUsed = 1) mais TkOnAp <> 0 (numero du processeur + 1) :
+  NextTask la saute. La publication du travail a l'AP (ApState := 1) se
+  fait dans CtxSwitch, APRES le changement de pile (SmpPendAdr), pour que
+  l'AP n'utilise jamais la pile que le BSP est encore en train de quitter. }
+Const
+  SmpMax     = 16;          { processeurs geres (BSP compris) }
+Var
+  SmpRun     : Boolean;     { des taches peuvent aller sur les AP (SMP=YES) }
+  SmpPendAdr : LongInt;     { adresse de ApState[c] a mettre a 1 (0 : rien) }
+  SmpMode    : LongInt;     { 0 SMP=NO, 1 SMP=PARK, 2 SMP=YES (defaut) }
+  SmpCpuMax  : LongInt;     { CPUS= (0 : tous) }
+  TkOnAp     : Array[0..MaxTasks - 1] Of LongInt;
+  TkApHold   : Array[0..MaxTasks - 1] Of LongInt;  { Ticks avant une nouvelle migration }
+  TkApBack   : Array[0..MaxTasks - 1] Of LongInt;  { retours rapides de suite (recul) }
+
+Function SmpTryMigrate : Boolean; Forward;
+Procedure SmpPoll; Forward;
+Procedure SmpRecallProc(P : LongInt); Forward;
+Procedure SmpRecallTask(T : LongInt); Forward;
+Function SmpCtl(Op, P1, P2, P3 : LongInt) : LongInt; Forward;
+
 { Minuterie : a la fin de la tranche (30 ms), une tache interrompue dans le
   code de son programme (fenetre 00400000h-007FFFFFh) cede la place ; le
   noyau et les DLL ne sont jamais interrompus (donnees globales). }
@@ -2033,6 +2056,8 @@ Begin
   { collage du presse-papiers en cours (Maj+Inser, partie 6a) }
   If PasteOn Then PasteFeed;
   If MkReq <> 0 Then MarkSync;
+  { demande 398 : taches rendues par les processeurs d'application }
+  If SmpRun Then SmpPoll;
   { temps du processeur : inactif (hlt), par processus, et temps du noyau
     (code interrompu hors du programme : noyau et DLL du systeme) }
   If InHlt Then Inc(IdleTicks)
@@ -13558,6 +13583,16 @@ Begin
     mov [eax],esp
     mov eax,SwNew
     mov esp,eax
+    { demande 398 : la pile quittee n'est plus utilisee : la tache qui
+      part sur un AP peut lui etre publiee (ApState[c] := 1) }
+    mov eax,SmpPendAdr
+    test eax,eax
+    jz @nopub
+    mov edx,1
+    mov [eax],edx
+    xor eax,eax
+    mov SmpPendAdr,eax
+  @nopub:
     mov eax,SwPde
     test eax,eax
     jz @nopde
@@ -13586,7 +13621,7 @@ Begin
     For I := 1 To MaxTasks - 1 Do
     Begin
       T := (CurTask + I) Mod MaxTasks;
-      If (TkUsed[T] = 1) And (Ticks - TkLastRun[T] >= Lim) Then
+      If (TkUsed[T] = 1) And (TkOnAp[T] = 0) And (Ticks - TkLastRun[T] >= Lim) Then
       Begin
         TkSkip[T] := 0;
         Inc(MaxWaitBoosts);
@@ -13599,7 +13634,8 @@ Begin
   For I := 1 To MaxTasks Do
   Begin
     T := (CurTask + I) Mod MaxTasks;
-    If TkUsed[T] = 1 Then
+    { demande 398 : une tache confiee a un AP n'est pas reprise ici }
+    If (TkUsed[T] = 1) And (TkOnAp[T] = 0) Then
     Begin
       { tache "temps libre" interrompue par la minuterie : elle laisse
         passer deux tours (serveur Web charge : le reste ne ralentit pas) }
@@ -13746,6 +13782,8 @@ Begin
     cli
   end;
   Reap;
+  { demande 398 : taches rendues par les AP, reprises ici }
+  If SmpRun Then SmpPoll;
   SwitchTo(NextTask);
   asm
     sti
@@ -13764,6 +13802,11 @@ Begin
     TkSlice[CurTask] := TkSlice[CurTask] + SliceMinT;
     If TkSlice[CurTask] > SliceMaxT Then TkSlice[CurTask] := SliceMaxT;
   End;
+  { demande 398 : un programme interrompu dans son propre code peut
+    continuer sur un processeur d'application libre (SmpTryMigrate passe
+    alors lui-meme a la tache suivante) }
+  If SmpRun Then
+    If SmpTryMigrate Then Exit;
   SwitchTo(NextTask);
 End;
 
@@ -13957,6 +14000,9 @@ Begin
   KFree(Procs[Pid].CmdBuf);
   Procs[Pid].CmdBuf := 0;
   LineReady := False;
+  { demande 398 : les fils de ce processus qui tournent sur un AP
+    reviennent d'abord au BSP (leur pile et la memoire seront rendues) }
+  If SmpRun Then SmpRecallProc(Pid);
   asm
     cli
   end;
@@ -14443,6 +14489,7 @@ Begin
     If Finds[K].Used And (Finds[K].Owner = P) Then Finds[K].Used := False;
   MonProcessExit(Procs[P].Serial);
   KFreeOwner(P);
+  If SmpRun Then SmpRecallProc(P);
   asm
     cli
   end;
@@ -14876,6 +14923,12 @@ Begin
     KrnTaskCtl := W16Ctl(Op, P1, P2, P3);
     Exit;
   End;
+  { multiprocesseur (partie 4b, demande 398) }
+  If (Op >= 240) And (Op <= 244) Then
+  Begin
+    KrnTaskCtl := SmpCtl(Op, P1, P2, P3);
+    Exit;
+  End;
   KrnTaskCtl := 0;
   Case Op Of
     0 : Yield;
@@ -15080,6 +15133,7 @@ Begin
           K := TaskOfTid(P1);
           If (K > 0) And (K <> CurTask) Then
           Begin
+            If SmpRun Then SmpRecallTask(K);
             asm
               cli
             end;
@@ -16650,7 +16704,7 @@ Begin
 End;
 
 { CONFIG.SYS : PROTSHELL=, LIBPATH=, IFS=, COUNTRY=, RUN=, CODEPAGE=,
-  DUMPPROCESS=, MAXWAIT=, MEMMAN=, THREADS=, TIMESLICE=, TRACE=,
+  DUMPPROCESS=, MAXWAIT=, MEMMAN=, SMP=, CPUS=, THREADS=, TIMESLICE=, TRACE=,
   TRACEBUF=, TRAPDUMP=, SET NOM=VALEUR ; les
   autres lignes (DEVICE=, BUFFERS=...) sont acceptees sans effet }
 Procedure ReadConfigSys;
@@ -16749,6 +16803,28 @@ Var Buf, Size, I, P : LongInt; Line, U : String; C : Char;
       End;
       If Bad = 0 Then MemManFlags := V Or $100
       Else KLog('SYS1721: ' + Line + ' : option non valable (ligne ignoree).');
+    End
+    Else If Copy(U, 1, 4) = 'SMP=' Then
+    Begin
+      { SMP=YES (defaut) | PARK | NO : processeurs d'application (partie
+        4b) : taches de calcul sur les AP, AP demarres mais en attente, ou
+        AP laisses arretes (le processeur 0 seul, comme avant) }
+      W := Trim(Copy(U, 5, 255));
+      If (W = 'YES') Or (W = 'OUI') Or (W = 'ON') Then SmpMode := 2
+      Else If (W = 'PARK') Or (W = 'ATTENTE') Then SmpMode := 1
+      Else If (W = 'NO') Or (W = 'NON') Or (W = 'OFF') Then SmpMode := 0
+      Else KLog('SYS1721: SMP=' + W + ' : valeur non valable, YES, PARK ou NO (ligne ignoree).');
+    End
+    Else If Copy(U, 1, 5) = 'CPUS=' Then
+    Begin
+      { CPUS=n : n processeurs au plus (1 a 16 ; 1 : le processeur 0 seul) }
+      W := Trim(Copy(U, 6, 255));
+      V := 0; Bad := 0;
+      If W = '' Then Bad := 1;
+      For K := 1 To Length(W) Do
+        If W[K] In ['0'..'9'] Then V := V * 10 + Ord(W[K]) - 48 Else Bad := 1;
+      If (Bad = 0) And (V >= 1) And (V <= 16) Then SmpCpuMax := V
+      Else KLog('SYS1721: CPUS=' + W + ' : valeur non valable, 1 a 16 (ligne ignoree).');
     End
     Else If Copy(U, 1, 8) = 'THREADS=' Then
     Begin
@@ -17488,6 +17564,1141 @@ Begin
     Inc(A);
   End;
 End;
+
+{ ==================================================================== }
+{ Partie 4b - Multiprocesseur (SMP) : processeurs, AP, taches          }
+{ ==================================================================== }
+{ Demande 398. Jusque-la OS2-Zero n'utilisait que le premier processeur
+  (BSP) : avec deux coeurs ou plus (QEMU -smp, VirtualBox, AWS), les
+  autres restaient arretes par le BIOS et le Gestionnaire des taches
+  n'en montrait qu'un.
+
+  1. Detection (SmpDetect) : table MADT de l'ACPI ("APIC" : entrees 0
+     LAPIC et 9 x2APIC actives, 1 IOAPIC, 5 adresse du LAPIC), sinon
+     table MP d'Intel ("_MP_" dans l'EBDA, a 9FC00h ou en F0000h-FFFFFh ;
+     "PCMP" : entrees 0 processeur et 2 IOAPIC ; configuration par defaut
+     a deux processeurs). Identificateurs APIC dans SmpIds, nombre de
+     processeurs logiques actives dans SmpNDet.
+
+  2. Demarrage des processeurs d'application (SmpInit, apres CONFIG.SYS) :
+     LAPIC en FEE00000h (MSR IA32_APIC_BASE ; le mode x2APIC n'est pas
+     pris en charge), minuterie du LAPIC et TSC etalonnes sur 10 tops du
+     PIT, INIT puis deux SIPI (vecteur 09h) vers chaque AP, l'un apres
+     l'autre. Le trampoline (SmpTrCode, recopie en 00009000h) passe du
+     mode reel au mode protege avec la GDT du noyau, charge CR4 (PSE),
+     CR3 (repertoire ApIdlePd : les 4 Go a l'identique, anneau 0 seul) et
+     CR0 du BSP, prend sa pile et appelle ApEntry. Chaque AP a sa pile
+     (8 Ko d'attente + 8 Ko pour les interruptions de l'anneau 3), sa TSS
+     (GDT 60h + 8*(c-1)), l'IDT ApIdt (souches generees par SmpStubs) et
+     sa minuterie du LAPIC a 100 Hz (vecteur E0h). Un AP qui ne repond
+     pas en 500 ms est remis en INIT et les suivants ne sont pas
+     demarres : jamais de blocage au demarrage.
+
+  3. Travail en parallele, sans rendre le noyau reentrant. Le noyau et
+     les DLL n'ont pas ete ecrits pour etre executes par deux processeurs
+     a la fois ; ils restent sur le BSP. Seul le code du programme lui-
+     meme va sur un AP, et en anneau 3 : quand la minuterie du BSP
+     interrompt une tache dans le code de son programme (fenetre
+     00400000h-007FFFFFh, CS = 08h, la ou elle pouvait deja etre
+     preemptee), SmpTryMigrate peut la confier a un AP libre : ses
+     registres (cadre de IrqTimer), son etat x87 (FNSAVE) et un
+     repertoire de pages propre a l'AP (SmpBuildPd) ou seules les pages
+     du processus sont accessibles a l'anneau 3 (fenetre, bloc physique
+     du processus, piles de ses fils, ses grands blocs) ; le reste (noyau,
+     DLL, memoire des autres) n'est accessible qu'a l'anneau 0. La tache
+     reste prete (TkUsed = 1) mais TkOnAp l'exclut de NextTask ; le
+     travail n'est publie a l'AP qu'apres le changement de pile du BSP
+     (CtxSwitch, SmpPendAdr).
+
+     L'AP execute le programme en anneau 3 (selecteurs 53h et 5Bh). Des
+     que le programme appelle le noyau ou une DLL, lit une donnee du
+     systeme, execute une instruction privilegiee (IN, OUT, CLI, HLT,
+     INT n) ou provoque une exception, la faute (page, protection...) le
+     ramene au BSP : ApLeave garde ses registres et son etat x87, et le
+     BSP (SmpPoll, a chaque top et dans Yield) lui refait sur sa propre
+     pile un cadre que CtxSwitch reprend (FNSAVE, PUSHAD, EFLAGS, puis
+     POPAD et IRETD de SmpResumeAdr) : l'instruction fautive est
+     executee de nouveau par le BSP, en anneau 0, comme si rien ne
+     s'etait passe. Une vraie erreur du programme (division par zero...)
+     se reproduit donc sur le BSP et suit son chemin habituel (SYS3175).
+     Le BSP peut aussi rappeler une tache (fin du processus ou du fil :
+     SmpRecallProc, SmpRecallTask ; IPI F0h) ; il attend son retour, au
+     plus 200 ms. Un fil de calcul qui ne fait que calculer reste sur son
+     AP : deux programmes de calcul tournent en meme temps.
+
+     Ne vont jamais sur un AP : le noyau, les programmes de PM (jamais
+     preemptes), les programmes LX, 16 bits, DOS, WIN-OS/2, ELF, les
+     programmes debogues, un processus retenu par KrnTaskCtl 242.
+     CONFIG.SYS : SMP=NO (processeurs comptes, AP laisses arretes par le
+     BIOS), SMP=PARK (AP demarres mais en attente, sans tache), SMP=YES
+     (defaut) ; CPUS=n : n processeurs au plus (1 : comme SMP=NO).
+
+  4. KrnTaskCtl 240 a 244 : etat (DosQuerySysInfo QSV_NUMPROCESSORS,
+     Gestionnaire des taches, SYSINFO), statistiques par processeur,
+     processus retenu sur le BSP, mode en marche (YES ou PARK),
+     diagnostic d'une tache (244). }
+
+Const
+  SmpTramp   = $9000;       { page du trampoline (vecteur SIPI 09h) }
+  SmpVTmr    = $E0;         { minuterie du LAPIC des AP (100 Hz) }
+  SmpVIpi    = $F0;         { rappel d'une tache (IPI du BSP) }
+  SmpVSpur   = $FF;         { interruption parasite du LAPIC }
+  SmpUCode   = $53;         { GDT 50h : code 32 bits, anneau 3 }
+  SmpUData   = $5B;         { GDT 58h : donnees 32 bits, anneau 3 }
+  SmpTss0    = $58;         { TSS de l'AP c : SmpTss0 + 8*c (60h...) }
+  SmpRecL    = 40;          { LongInt par fiche d'etat (44 + 108 octets) }
+  SmpPool    = 24;          { tables de pages fines par AP }
+  SmpStkSz   = 16384;       { pile d'un AP : 8 Ko d'attente + 8 Ko d'interruptions }
+  { trampoline (mode reel a 0900h:0000h, puis mode protege a 9000h) :
+      cli ; cld ; xor ax,ax ; mov ds,ax ; o32 lgdt [9080h]
+      mov eax,cr0 ; or al,1 ; mov cr0,eax ; jmp dword 08h:901Ch
+      mov ax,10h ; mov ds,ax ; mov es,ax ; mov ss,ax ; mov fs,ax ; mov gs,ax
+      mov eax,[908Ch] ; mov cr4,eax ; mov eax,[9088h] ; mov cr3,eax
+      mov eax,[9090h] ; mov cr0,eax ; jmp $+2
+      mov esp,[9094h] ; mov eax,[9098h] ; call eax ; cli ; hlt ; jmp $-3
+    donnees : 9080h GDTR (6 octets), 9088h CR3, 908Ch CR4, 9090h CR0,
+    9094h pile, 9098h point d'entree (ApEntry) }
+  SmpTrLen = 85;
+  SmpTrCode : Array[0..SmpTrLen - 1] Of Byte = (
+    $FA, $FC, $31, $C0, $8E, $D8, $66, $0F, $01, $16, $80, $90, $0F, $20, $C0, $0C,
+    $01, $0F, $22, $C0, $66, $EA, $1C, $90, $00, $00, $08, $00, $66, $B8, $10, $00,
+    $8E, $D8, $8E, $C0, $8E, $D0, $8E, $E0, $8E, $E8, $A1, $8C, $90, $00, $00, $0F,
+    $22, $E0, $A1, $88, $90, $00, $00, $0F, $22, $D8, $A1, $90, $90, $00, $00, $0F,
+    $22, $C0, $EB, $00, $8B, $25, $94, $90, $00, $00, $A1, $98, $90, $00, $00, $FF,
+    $D0, $FA, $F4, $EB, $FC);
+
+Var
+  SmpSrc     : LongInt;     { 0 aucune table, 1 ACPI MADT, 2 table MP }
+  SmpNDet    : LongInt;     { processeurs logiques detectes (actives) }
+  SmpNIoApic : LongInt;
+  SmpNCpu    : LongInt;     { processeurs en service, BSP compris }
+  SmpIds     : Array[0..SmpMax - 1] Of LongInt;
+  LapicBase, BspApicId, SmpTmrInit, SmpTscTick, SmpBootIdx, SmpTotMig, SmpTotBack : LongInt;
+  SmpMsg     : String[80];  { pourquoi les AP ne sont pas en service }
+  { par processeur (c = 1 a SmpMax - 1 ; 0 est le BSP) }
+  ApAlive    : Array[0..SmpMax - 1] Of LongInt;  { 0 absent, 1 en service, 2 arrete (erreur) }
+  ApState    : Array[0..SmpMax - 1] Of LongInt;  { 0 libre, 1 publie, 2 en cours, 3 rendu }
+  ApTask, ApProc, ApSerial, ApRecall, ApReason, ApVec, ApT0, ApApic : Array[0..SmpMax - 1] Of LongInt;
+  ApBusy, ApIdle, ApMigr, ApBack, ApPd, ApPtBase, ApPtUsed, ApStk : Array[0..SmpMax - 1] Of LongInt;
+  ApRec      : Array[0..SmpMax * SmpRecL - 1] Of LongInt;
+  ApTss      : Array[0..SmpMax * 26 - 1] Of LongInt;
+  ApIdt      : Array[0..255] Of TGate;
+  ApIdtPtr   : TDescPtr;
+  ApIdlePd, SmpCode, SmpEnterAdr, SmpResumeAdr : LongInt;
+  SmpOffSer  : Array[0..MaxProcs - 1] Of LongInt;  { PID retenu sur le BSP (KrnTaskCtl 242) }
+  SmpSave    : Array[0..255] Of Byte;              { page du trampoline, remise apres }
+
+Function LapicRd(R : LongInt) : LongInt;
+Begin
+  LapicRd := MemL[0:LapicBase + R];
+End;
+
+Procedure LapicWr(R, V : LongInt);
+Begin
+  MemL[0:LapicBase + R] := V;
+End;
+
+{ LOCK CMPXCHG : [A] = O devient N ; vrai si l'echange a eu lieu }
+Function SmpCas(A, O, N : LongInt) : Boolean;
+Var R : LongInt;
+Begin
+  asm
+    mov edx,A
+    mov eax,O
+    mov ecx,N
+    db 0F0h,0Fh,0B1h,0Ah      { lock cmpxchg [edx],ecx }
+    mov eax,0
+    db 0Fh,94h,0C0h           { sete al }
+    mov R,eax
+  end;
+  SmpCas := R <> 0;
+End;
+
+{ LOCK INC dword [A] (compte partage avec le BSP) }
+Procedure SmpInc(A : LongInt);
+Begin
+  asm
+    mov eax,A
+    db 0F0h,0FFh,00h          { lock inc dword ptr [eax] }
+  end;
+End;
+
+{ numero de l'AP courant, d'apres sa TSS (registre TR) }
+Function ApSelf : LongInt;
+Var S : LongInt;
+Begin
+  asm
+    xor eax,eax
+    db 66h,0Fh,00h,0C8h       { str ax }
+    mov S,eax
+  end;
+  ApSelf := (S - SmpTss0) Shr 3;
+End;
+
+Function SmpTsc : LongInt;
+Var R : LongInt;
+Begin
+  asm
+    db 0Fh,31h                { rdtsc }
+    mov R,eax
+  end;
+  SmpTsc := R;
+End;
+
+Function SmpRdMsr(M : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  asm
+    mov ecx,M
+    db 0Fh,32h                { rdmsr }
+    mov R,eax
+  end;
+  SmpRdMsr := R;
+End;
+
+Procedure SmpCpuid(Leaf : LongInt; Var A, B, C, D : LongInt);
+Var RA, RB, RC, RD : LongInt;
+Begin
+  asm
+    push ebx
+    mov eax,Leaf
+    xor ecx,ecx
+    db 0Fh,0A2h               { cpuid }
+    mov RA,eax
+    mov RB,ebx
+    mov RC,ecx
+    mov RD,edx
+    pop ebx
+  end;
+  A := RA; B := RB; C := RC; D := RD;
+End;
+
+{ IPI : Lo = mode de livraison et vecteur (ICR), vers l'APIC Id }
+Procedure LapicIpi(Id, Lo : LongInt);
+Var N : LongInt;
+Begin
+  N := 0;
+  While ((LapicRd($300) And $1000) <> 0) And (N < 1000000) Do Inc(N);
+  LapicWr($310, (Id And 255) Shl 24);
+  LapicWr($300, Lo);
+End;
+
+{ --- Detection --- }
+
+Procedure SmpAddCpu(Id : LongInt);
+Var K : LongInt;
+Begin
+  For K := 0 To SmpNDet - 1 Do
+    If (K < SmpMax) And (SmpIds[K] = Id) Then Exit;
+  If SmpNDet < SmpMax Then SmpIds[SmpNDet] := Id;
+  Inc(SmpNDet);
+End;
+
+Function SmpMadt : Boolean;
+Var M, L, P, E, T, N : LongInt;
+Begin
+  SmpMadt := False;
+  M := AcpiTable('APIC');
+  If M = 0 Then Exit;
+  L := MemL[0:M + 4];
+  If (L < 44) Or (L > 65536) Then Exit;
+  If MemL[0:M + 36] <> 0 Then LapicBase := MemL[0:M + 36];
+  P := M + 44; E := M + L;
+  While P + 2 <= E Do
+  Begin
+    T := Mem[0:P]; N := Mem[0:P + 1];
+    If N < 2 Then Break;
+    If (T = 0) And (N >= 8) Then
+    Begin
+      { processeur (LAPIC) : bit 0 des drapeaux = active }
+      If (MemL[0:P + 4] And 1) <> 0 Then SmpAddCpu(Mem[0:P + 3]);
+    End
+    Else If T = 1 Then Inc(SmpNIoApic)
+    Else If (T = 5) And (N >= 12) Then
+    Begin
+      { adresse 64 bits du LAPIC : seulement sous 4 Go }
+      If MemL[0:P + 8] = 0 Then LapicBase := MemL[0:P + 4];
+    End
+    Else If (T = 9) And (N >= 16) Then
+    Begin
+      { processeur x2APIC }
+      If (MemL[0:P + 8] And 1) <> 0 Then SmpAddCpu(MemL[0:P + 4]);
+    End;
+    P := P + N;
+  End;
+  If SmpNDet > 0 Then
+  Begin
+    SmpSrc := 1;
+    SmpMadt := True;
+  End;
+End;
+
+{ structure flottante "_MP_" (16 octets, somme nulle) dans [A, A + N[ }
+Function SmpMpScan(A, N : LongInt) : LongInt;
+Var P : LongInt;
+Begin
+  SmpMpScan := 0;
+  P := A;
+  While P < A + N Do
+  Begin
+    If AcpiSig(P, '_MP_') And (Mem[0:P + 8] = 1) And (AcpiSum(P, 16) = 0) Then
+    Begin
+      SmpMpScan := P;
+      Exit;
+    End;
+    P := P + 16;
+  End;
+End;
+
+Function SmpMpTable : Boolean;
+Var F, C, N, P, I, T, E : LongInt;
+Begin
+  SmpMpTable := False;
+  F := 0;
+  E := MemW[0:$40E] Shl 4;
+  If (E >= $80000) And (E < $A0000) Then F := SmpMpScan(E, 1024);
+  If F = 0 Then F := SmpMpScan($9FC00, 1024);
+  If F = 0 Then F := SmpMpScan($F0000, $10000);
+  If F = 0 Then Exit;
+  C := MemL[0:F + 4];
+  If C = 0 Then
+  Begin
+    { pas de table : configuration par defaut (deux processeurs) }
+    If Mem[0:F + 11] <> 0 Then
+    Begin
+      SmpAddCpu(0); SmpAddCpu(1);
+      SmpSrc := 2;
+      SmpMpTable := True;
+    End;
+    Exit;
+  End;
+  If (C <= 0) Or Not AcpiSig(C, 'PCMP') Then Exit;
+  If MemL[0:C + 36] <> 0 Then LapicBase := MemL[0:C + 36];
+  N := MemW[0:C + 34];
+  P := C + 44;
+  For I := 1 To N Do
+  Begin
+    T := Mem[0:P];
+    If T = 0 Then
+    Begin
+      { processeur : octet 3 bit 0 = active }
+      If (Mem[0:P + 3] And 1) <> 0 Then SmpAddCpu(Mem[0:P + 1]);
+      P := P + 20;
+    End
+    Else If T <= 4 Then
+    Begin
+      If T = 2 Then Inc(SmpNIoApic);
+      P := P + 8;
+    End
+    Else Break;
+  End;
+  If SmpNDet > 0 Then
+  Begin
+    SmpSrc := 2;
+    SmpMpTable := True;
+  End;
+End;
+
+{ --- Processeurs d'application (code execute par les AP) --- }
+
+Procedure ApMain; Forward;
+
+{ retour de la tache au BSP (faute, rappel) : registres (cadre F de la
+  souche, voir SmpStubs), EIP, EFLAGS, ESP de l'anneau 3 et etat x87 dans
+  la fiche de l'AP ; puis repertoire d'attente, etat 3 (le BSP reprend la
+  tache) et boucle d'attente sur la pile d'attente }
+Procedure ApLeave(F, Why : LongInt);
+Var C, R, K, Top, Pd, M : LongInt;
+Begin
+  C := ApSelf;
+  R := LongInt(@ApRec[C * SmpRecL]);
+  For K := 0 To 7 Do MemL[0:R + K * 4] := MemL[0:F + 8 + K * 4];
+  MemL[0:R + 32] := MemL[0:F + 48];
+  MemL[0:R + 36] := MemL[0:F + 56];
+  MemL[0:R + 40] := MemL[0:F + 60];
+  K := R + 44;
+  asm
+    mov eax,K
+    fnsave [eax]
+  end;
+  ApReason[C] := Why;
+  ApVec[C] := MemL[0:F + 40];
+  Inc(ApBack[C]);
+  ApRecall[C] := 0;
+  Pd := ApIdlePd;
+  Top := ApStk[C] + 8192 - 16;
+  M := LongInt(@ApMain);
+  asm
+    mov eax,Pd
+    mov cr3,eax
+  end;
+  ApState[C] := 3;
+  asm
+    mov ecx,M
+    mov eax,Top
+    mov esp,eax
+    call ecx
+  end;
+End;
+
+{ interruptions et exceptions d'un AP : F = cadre de la souche (ES, DS,
+  PUSHAD, vecteur, code d'erreur, EIP, CS, EFLAGS, ESP, SS) }
+Procedure ApIsr(F : LongInt);
+Var C, V, U, P : LongInt;
+Begin
+  C := ApSelf;
+  V := MemL[0:F + 40];
+  U := MemL[0:F + 52] And 3;
+  If V = SmpVSpur Then Exit;
+  If (V = SmpVTmr) Or (V = SmpVIpi) Then
+  Begin
+    LapicWr($B0, 0);
+    If U = 3 Then
+    Begin
+      If V = SmpVTmr Then
+      Begin
+        Inc(ApBusy[C]);
+        P := ApProc[C];
+        If (P >= 0) And (P < MaxProcs) Then
+          If PrCpuSer[P] = ApSerial[C] Then SmpInc(LongInt(@PrCpu[P]));
+      End;
+      If ApRecall[C] <> 0 Then ApLeave(F, 1);
+    End
+    Else If V = SmpVTmr Then Inc(ApIdle[C]);
+    Exit;
+  End;
+  { exception ou instruction reservee au noyau dans le programme : il
+    revient au BSP, qui execute de nouveau l'instruction }
+  If U = 3 Then ApLeave(F, 2);
+  If V >= 32 Then
+  Begin
+    LapicWr($B0, 0);
+    Exit;
+  End;
+  { faute de l'AP lui-meme (anneau 0) : il s'arrete ; le BSP le voit }
+  ApVec[C] := V;
+  ApAlive[C] := 2;
+  asm
+    cli
+  @h:
+    hlt
+    jmp @h
+  end;
+End;
+
+{ prendre le travail publie : repertoire de pages de la tache, puis la
+  souche SmpEnterAdr (fiche en ESI) passe a l'anneau 3 par IRETD }
+Procedure ApRun(C : LongInt);
+Var R, Pd, E : LongInt;
+Begin
+  asm
+    cli
+  end;
+  R := LongInt(@ApRec[C * SmpRecL]);
+  Pd := ApPd[C];
+  E := SmpEnterAdr;
+  ApT0[C] := Ticks;
+  asm
+    mov eax,Pd
+    mov cr3,eax
+    mov esi,R
+    mov eax,E
+    call eax
+  end;
+End;
+
+{ boucle d'attente d'un AP : hlt jusqu'a un travail (minuterie ou IPI) }
+Procedure ApMain;
+Var C : LongInt;
+Begin
+  C := ApSelf;
+  Repeat
+    If ApState[C] = 1 Then
+      If SmpCas(LongInt(@ApState[C]), 1, 2) Then ApRun(C);
+    asm
+      sti
+      hlt
+    end;
+  Until False;
+End;
+
+{ point d'entree d'un AP (appele par le trampoline, pagination active,
+  pile d'attente prise) }
+Procedure ApEntry;
+Var C, S : LongInt;
+Begin
+  C := SmpBootIdx;
+  S := SmpTss0 + C * 8;
+  asm
+    lidt ApIdtPtr
+    mov eax,S
+    ltr ax
+    fninit
+  end;
+  LapicWr($F0, $100 Or SmpVSpur);          { LAPIC actif, vecteur parasite }
+  LapicWr($80, 0);                          { priorite des taches : tout }
+  LapicWr($350, $10000);                    { LINT0 masquee }
+  LapicWr($360, $10000);                    { LINT1 masquee }
+  LapicWr($370, $10000 Or SmpVSpur);        { erreurs masquees }
+  LapicWr($3E0, 3);                         { diviseur 16 }
+  LapicWr($320, $20000 Or SmpVTmr);         { minuterie periodique }
+  LapicWr($380, SmpTmrInit);
+  ApApic[C] := (LapicRd($20) Shr 24) And 255;
+  ApState[C] := 0;
+  ApAlive[C] := 1;
+  ApMain;
+End;
+
+{ --- Cote BSP --- }
+
+Procedure SmpPut(Var A : LongInt; B : LongInt);
+Begin
+  Mem[0:A] := B And 255;
+  Inc(A);
+End;
+
+Procedure SmpPutD(Var A : LongInt; D : LongInt);
+Begin
+  MemL[0:A] := D;
+  A := A + 4;
+End;
+
+Procedure SmpPutS(Var A : LongInt; S : String);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do SmpPut(A, Ord(S[K]));
+End;
+
+{ souches des AP (code genere une fois) :
+    commune : pushad ; push ds ; push es ; mov ax,10h ; mov ds,ax ;
+              mov es,ax ; cld ; mov eax,esp ; push ebp ; mov ebp,esp ;
+              push eax ; mov eax,ApIsr ; call eax ; mov esp,ebp ; pop ebp ;
+              pop es ; pop ds ; popad ; add esp,8 ; iretd
+    vecteur : [push 0] ; push vecteur ; jmp commune
+    entree  : frstor [esi+44] ; push 5Bh ; push [esi+40] ; push [esi+36] ;
+              push 53h ; push [esi+32] ; push [esi+28] ... push [esi] ;
+              mov ax,5Bh ; mov ds,ax ; mov es,ax ; xor eax,eax ;
+              mov fs,ax ; mov gs,ax ; popad ; iretd
+    reprise : popad ; iretd (cadre construit par SmpAdopt) }
+Procedure SmpStubs;
+Var A, Com, V, K : LongInt;
+Begin
+  SmpCode := KAlloc(4096);
+  A := SmpCode;
+  Com := A;
+  SmpPutS(A, #$60#$1E#$06#$66#$B8#$10#$00#$8E#$D8#$8E#$C0#$FC#$89#$E0#$55#$89#$E5#$50#$B8);
+  SmpPutD(A, LongInt(@ApIsr));
+  SmpPutS(A, #$FF#$D0#$89#$EC#$5D#$07#$1F#$61#$83#$C4#$08#$CF);
+  For V := 0 To 255 Do
+  Begin
+    ApIdt[V].OfsLo := A And $FFFF;
+    ApIdt[V].Sel := SelCode;
+    ApIdt[V].Flags := $8E00;
+    ApIdt[V].OfsHi := (A Shr 16) And $FFFF;
+    If Not ((V = 8) Or ((V >= 10) And (V <= 14)) Or (V = 17)) Then SmpPutS(A, #$6A#$00);
+    SmpPut(A, $68); SmpPutD(A, V);
+    SmpPut(A, $E9); SmpPutD(A, Com - (A + 4));
+  End;
+  SmpEnterAdr := A;
+  SmpPutS(A, #$DD#$66#$2C#$6A#$5B#$FF#$76#$28#$FF#$76#$24#$6A#$53#$FF#$76#$20);
+  For K := 7 DownTo 1 Do
+  Begin
+    SmpPut(A, $FF); SmpPut(A, $76); SmpPut(A, K * 4);
+  End;
+  SmpPutS(A, #$FF#$36#$66#$B8#$5B#$00#$8E#$D8#$8E#$C0#$31#$C0#$8E#$E0#$8E#$E8#$61#$CF);
+  SmpResumeAdr := A;
+  SmpPutS(A, #$61#$CF);
+  ApIdtPtr.Limit := 256 * 8 - 1;
+  ApIdtPtr.Base := LongInt(@ApIdt);
+End;
+
+{ taille du bloc de memoire physique qui commence en B (PAlloc) }
+Function SmpBlkSize(B : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  SmpBlkSize := 0;
+  For I := 0 To PCount - 1 Do
+    If PBase[I] = B Then
+    Begin
+      SmpBlkSize := PSize[I];
+      Exit;
+    End;
+End;
+
+{ pages [B, B + Sz[ (au-dela de 16 Mo) accessibles a l'anneau 3 dans le
+  repertoire de l'AP c : la grande page de 4 Mo qui les contient devient
+  une table de 1024 pages (anneau 0), dont seules celles-ci sont ouvertes }
+Procedure SmpGrant(C, B, Sz : LongInt);
+Var Pd, A, E, I, Pt, K : LongInt;
+Begin
+  If (B <= 0) Or (Sz <= 0) Then Exit;
+  Pd := ApPd[C];
+  A := B And Not 4095;
+  E := B + Sz;
+  While A < E Do
+  Begin
+    I := (A Shr 22) And 1023;
+    If I < 4 Then
+    Begin
+      A := (I + 1) Shl 22;
+      Continue;
+    End;
+    K := MemL[0:Pd + I * 4];
+    If (K And $80) <> 0 Then
+    Begin
+      If ApPtUsed[C] >= SmpPool Then Exit;
+      Pt := ApPtBase[C] + ApPtUsed[C] * 4096;
+      Inc(ApPtUsed[C]);
+      For K := 0 To 1023 Do MemL[0:Pt + K * 4] := ((I Shl 22) + K * 4096) Or 3;
+      MemL[0:Pd + I * 4] := Pt Or 7;
+    End
+    Else Pt := K And Not 4095;
+    K := Pt + ((A Shr 12) And 1023) * 4;
+    MemL[0:K] := MemL[0:K] Or 4;
+    A := A + 4096;
+  End;
+End;
+
+{ repertoire de pages de l'AP c pour la tache T du processus P }
+Procedure SmpBuildPd(C, P, T : LongInt);
+Var Pd, I, K, Pt : LongInt;
+Begin
+  Pd := ApPd[C];
+  For I := 0 To 1023 Do MemL[0:Pd + I * 4] := MemL[0:ApIdlePd + I * 4];
+  ApPtUsed[C] := 0;
+  { fenetre du processus : ses pages deviennent accessibles a l'anneau 3
+    (sans effet pour le BSP, qui est en anneau 0) }
+  Pt := Procs[P].PageTable;
+  For I := 0 To 1023 Do
+    If (MemL[0:Pt + I * 4] And 1) <> 0 Then MemL[0:Pt + I * 4] := MemL[0:Pt + I * 4] Or 4;
+  MemL[0:Pd + 4] := Pt Or 7;
+  SmpGrant(C, Procs[P].PhysBase, Procs[P].PhysSize);
+  For K := 1 To MaxTasks - 1 Do
+    If (TkUsed[K] = 1) And (TkProc[K] = P) And (TkStack[K] <> 0) Then
+      SmpGrant(C, TkStack[K], SmpBlkSize(TkStack[K]));
+  For K := 0 To MaxXBlk - 1 Do
+    If (XBase[K] <> 0) And (XOwner[K] = P) Then SmpGrant(C, XBase[K], SmpBlkSize(XBase[K]));
+End;
+
+{ tache interrompue par la minuterie du BSP (Preempt, interruptions
+  masquees) : la confier a un AP libre ; True : le BSP est passe a la
+  tache suivante (ou la tache continue ici, faute d'autre tache prete) }
+Function SmpTryMigrate : Boolean;
+Var T, P, C, F, K, N, R, Efl, Usp, E, FsV : LongInt;
+Begin
+  SmpTryMigrate := False;
+  T := CurTask; P := CurProc;
+  If (T <= 0) Or (P < 0) Or (P >= MaxProcs) Then Exit;
+  If Ticks < TkApHold[T] Then Exit;
+  If Not Procs[P].Used Or Not Procs[P].Running Or Procs[P].IsLx Or (Procs[P].ImgBase <> 0) Or
+     (Procs[P].PageTable = 0) Or (Procs[P].DbgOwner <> 0) Then Exit;
+  If SmpOffSer[P] = Procs[P].Serial Then Exit;
+  If (TkEsp0[T] <> 0) Or (W16Tk[T] <> 0) Then Exit;
+  If VmOn And ((T = VmTask) Or (P = VmPid)) Then Exit;
+  F := TmpIntEbp;
+  If (MemL[0:F + 48] And $FFFF) <> SelCode Then Exit;
+  Efl := MemL[0:F + 52];
+  If (Efl And $20300) <> $200 Then Exit;
+  If ((MemL[0:F + 4] And $FFFF) <> SelData) Or ((MemL[0:F + 8] And $FFFF) <> SelData) Then Exit;
+  E := MemL[0:F + 44];
+  If (E < ProcWinBase) Or (E >= ProcWinBase + ProcWinSize) Then Exit;
+  asm
+    xor eax,eax
+    mov ax,fs
+    mov FsV,eax
+  end;
+  If FsV <> SelData Then Exit;
+  Usp := F + 56;
+  C := -1;
+  For K := 1 To SmpMax - 1 Do
+    If (C < 0) And (ApAlive[K] = 1) And (ApState[K] = 0) Then C := K;
+  If C < 0 Then Exit;
+  SmpTryMigrate := True;
+  TkOnAp[T] := C + 1;
+  N := NextTask;
+  If (N = T) Or (N < 0) Then
+  Begin
+    { aucune autre tache prete : elle continue sur le BSP }
+    TkOnAp[T] := 0;
+    Exit;
+  End;
+  SmpBuildPd(C, P, T);
+  R := LongInt(@ApRec[C * SmpRecL]);
+  For K := 0 To 7 Do MemL[0:R + K * 4] := MemL[0:F + 12 + K * 4];
+  MemL[0:R + 12] := Usp;
+  MemL[0:R + 32] := E;
+  MemL[0:R + 36] := (Efl And $0CD5) Or $202;
+  MemL[0:R + 40] := Usp;
+  K := R + 44;
+  asm
+    mov eax,K
+    fnsave [eax]
+  end;
+  ApTask[C] := T; ApProc[C] := P; ApSerial[C] := Procs[P].Serial;
+  ApRecall[C] := 0; ApReason[C] := 0;
+  Inc(ApMigr[C]); Inc(SmpTotMig);
+  SmpPendAdr := LongInt(@ApState[C]);
+  SwitchTo(N);
+  { T ne revient jamais ici : SmpAdopt lui refait un cadre }
+End;
+
+{ ecrire V a l'adresse A de la pile de la tache du processus P (adresse
+  de la fenetre traduite par sa table de pages) }
+Procedure SmpPoke(P, A, V : LongInt);
+Var E : LongInt;
+Begin
+  If (A >= ProcWinBase) And (A < ProcWinBase + ProcWinSize) Then
+  Begin
+    E := MemL[0:Procs[P].PageTable + ((A - ProcWinBase) Shr 12) * 4];
+    If (E And 1) = 0 Then Exit;
+    A := (E And Not 4095) + (A And 4095);
+  End;
+  MemL[0:A] := V;
+End;
+
+{ la tache rendue par l'AP c redevient une tache du BSP : sous l'ESP de
+  son programme, un cadre que CtxSwitch reprend (FNSAVE, PUSHAD dont EBP
+  designe [EBP factice, SmpResumeAdr], EFLAGS), suivi du PUSHAD et du
+  cadre IRETD (EIP, 08h, EFLAGS) du programme (interruptions masquees) }
+Procedure SmpAdopt(C : LongInt);
+Var T, P, R, A, K, X : LongInt;
+Begin
+  T := ApTask[C]; P := ApProc[C];
+  R := LongInt(@ApRec[C * SmpRecL]);
+  If (T > 0) And (T < MaxTasks) And (TkOnAp[T] = C + 1) Then
+  Begin
+    If (TkUsed[T] = 1) And (P >= 0) And Procs[P].Used Then
+    Begin
+      A := MemL[0:R + 40];
+      A := A - 4; SmpPoke(P, A, (MemL[0:R + 36] And $0CD5) Or $202);
+      A := A - 4; SmpPoke(P, A, SelCode);
+      A := A - 4; SmpPoke(P, A, MemL[0:R + 32]);
+      For K := 7 DownTo 0 Do
+      Begin
+        A := A - 4; SmpPoke(P, A, MemL[0:R + K * 4]);
+      End;
+      A := A - 4; SmpPoke(P, A, SmpResumeAdr);
+      A := A - 4; SmpPoke(P, A, 0);
+      X := A;
+      A := A - 4; SmpPoke(P, A, 2);
+      For K := 7 DownTo 0 Do
+      Begin
+        A := A - 4;
+        If K = 2 Then SmpPoke(P, A, X) Else SmpPoke(P, A, 0);
+      End;
+      For K := 26 DownTo 0 Do
+      Begin
+        A := A - 4; SmpPoke(P, A, MemL[0:R + 44 + K * 4]);
+      End;
+      TkEsp[T] := A;
+      TkLastRun[T] := Ticks;
+      { retour rapide (appels frequents du noyau) : la tache attend un
+        peu plus longtemps avant de repartir (100 ms a 1 s) }
+      If Ticks - ApT0[C] < 3 Then
+      Begin
+        If TkApBack[T] < 10 Then Inc(TkApBack[T]);
+        TkApHold[T] := Ticks + TkApBack[T] * 10;
+      End
+      Else TkApBack[T] := 0;
+    End;
+    TkOnAp[T] := 0;
+  End;
+  Inc(SmpTotBack);
+  ApTask[C] := 0; ApProc[C] := -1;
+  ApState[C] := 0;
+End;
+
+{ AP arrete sur une erreur avec une tache : son etat est perdu, le fil
+  est arrete (cas qui ne devrait pas arriver) }
+Procedure SmpLost(C : LongInt);
+Var T : LongInt;
+Begin
+  T := ApTask[C];
+  If (T > 0) And (T < MaxTasks) And (TkOnAp[T] = C + 1) Then
+  Begin
+    TkOnAp[T] := 0;
+    If TkUsed[T] = 1 Then
+    Begin
+      TkUsed[T] := 2;
+      Dec(NTasks);
+    End;
+  End;
+  ApTask[C] := 0; ApProc[C] := -1;
+  ApState[C] := 0;
+End;
+
+{ BSP (minuterie, Yield) : reprendre les taches rendues }
+Procedure SmpPoll;
+Var C : LongInt;
+Begin
+  For C := 1 To SmpMax - 1 Do
+    If ApState[C] = 3 Then SmpAdopt(C)
+    Else If (ApAlive[C] = 2) And (ApState[C] <> 0) Then SmpLost(C);
+End;
+
+{ rappeler la tache de l'AP c (fin du processus ou du fil) et la
+  reprendre ; au plus 200 ms d'attente }
+Procedure SmpRecallC(C : LongInt);
+Var T0, Lim : LongInt;
+Begin
+  asm
+    pushfd
+    cli
+  end;
+  If ApState[C] = 1 Then
+    If SmpCas(LongInt(@ApState[C]), 1, 3) Then ApReason[C] := 3;
+  If ApState[C] = 2 Then
+  Begin
+    ApRecall[C] := 1;
+    LapicIpi(ApApic[C], $4000 Or SmpVIpi);
+    T0 := SmpTsc;
+    Lim := SmpTscTick * 20;
+    If Lim <= 0 Then Lim := $7FFFFFFF;
+    While (ApState[C] = 2) And (ApAlive[C] = 1) And (SmpTsc - T0 < Lim) And (SmpTsc - T0 >= 0) Do
+      asm
+        db 0F3h,90h           { pause }
+      end;
+    If ApState[C] = 2 Then
+    Begin
+      KSerLog('SMP : le processeur ' + IntStr(C) + ' ne rend pas sa tache ; il est arrete.');
+      ApAlive[C] := 2;
+    End;
+  End;
+  If ApState[C] = 3 Then SmpAdopt(C)
+  Else If ApState[C] <> 0 Then SmpLost(C);
+  asm
+    popfd
+  end;
+End;
+
+Procedure SmpRecallProc(P : LongInt);
+Var C : LongInt;
+Begin
+  For C := 1 To SmpMax - 1 Do
+    If (ApState[C] <> 0) And (ApProc[C] = P) Then SmpRecallC(C);
+End;
+
+Procedure SmpRecallTask(T : LongInt);
+Begin
+  If (T > 0) And (T < MaxTasks) And (TkOnAp[T] > 1) And (TkOnAp[T] <= SmpMax) Then SmpRecallC(TkOnAp[T] - 1);
+End;
+
+{ toutes les taches reviennent au BSP (SMP=PARK en marche) }
+Procedure SmpRecallAll;
+Var C : LongInt;
+Begin
+  For C := 1 To SmpMax - 1 Do
+    If ApState[C] <> 0 Then SmpRecallC(C);
+End;
+
+{ attendre N tops (demarrage du systeme : seule la tache 0 existe) }
+Procedure SmpWaitTicks(N : LongInt);
+Var T : LongInt;
+Begin
+  T := Ticks;
+  While Ticks - T < N Do
+    asm
+      sti
+      hlt
+    end;
+End;
+
+{ detection des processeurs (ACPI, sinon table MP) }
+Procedure SmpDetect;
+Var A, B, C, D : LongInt;
+Begin
+  SmpNDet := 0; SmpNIoApic := 0; SmpSrc := 0;
+  LapicBase := LongInt($FEE00000);
+  BspApicId := 0;
+  SmpCpuid(0, A, B, C, D);
+  If A >= 1 Then
+  Begin
+    SmpCpuid(1, A, B, C, D);
+    BspApicId := (B Shr 24) And 255;
+    If (D And $200) = 0 Then
+    Begin
+      SmpMsg := 'pas d''APIC local';
+      SmpNDet := 1; SmpIds[0] := 0;
+      Exit;
+    End;
+  End;
+  If Not SmpMadt Then
+    If Not SmpMpTable Then
+    Begin
+      SmpNDet := 1; SmpIds[0] := BspApicId;
+    End;
+End;
+
+{ demarrage des AP (apres CONFIG.SYS) }
+Procedure SmpInit;
+Var K, N, Id, C, V, Cr0V, Cr4V, Cr3V, T0, S0 : LongInt;
+Begin
+  SmpRun := False; SmpNCpu := 1; SmpPendAdr := 0; SmpTotMig := 0; SmpTotBack := 0;
+  SmpMsg := '';
+  For C := 0 To SmpMax - 1 Do
+  Begin
+    ApAlive[C] := 0; ApState[C] := 0; ApTask[C] := 0; ApProc[C] := -1; ApRecall[C] := 0;
+    ApBusy[C] := 0; ApIdle[C] := 0; ApMigr[C] := 0; ApBack[C] := 0; ApApic[C] := 0;
+    ApReason[C] := 0; ApVec[C] := 0;
+  End;
+  For K := 0 To MaxTasks - 1 Do
+  Begin
+    TkOnAp[K] := 0; TkApHold[K] := 0; TkApBack[K] := 0;
+  End;
+  For K := 0 To MaxProcs - 1 Do SmpOffSer[K] := 0;
+  SmpDetect;
+  ApApic[0] := BspApicId;
+  If SmpNDet <= 1 Then
+  Begin
+    KSerLog('Processeurs : 1 (' + IntStr(SmpNDet) + ' detecte).');
+    Exit;
+  End;
+  If SmpSrc = 1 Then SmpMsg := 'ACPI' Else SmpMsg := 'table MP';
+  KLog('Processeurs : ' + IntStr(SmpNDet) + ' detectes (' + SmpMsg + ', ' + IntStr(SmpNIoApic) + ' IOAPIC).');
+  SmpMsg := '';
+  If (SmpMode = 0) Or (SmpCpuMax = 1) Then
+  Begin
+    SmpMsg := 'SMP=NO ou CPUS=1 (CONFIG.SYS)';
+    KLog('Processeurs : ' + SmpMsg + ' : le processeur 0 seul est utilise.');
+    Exit;
+  End;
+  V := SmpRdMsr($1B);
+  If (V And $800) = 0 Then
+  Begin
+    SmpMsg := 'APIC local desactive';
+    KLog('Processeurs : ' + SmpMsg + '.');
+    Exit;
+  End;
+  If (V And $400) <> 0 Then
+  Begin
+    SmpMsg := 'mode x2APIC non pris en charge';
+    KLog('Processeurs : ' + SmpMsg + '.');
+    Exit;
+  End;
+  LapicBase := V And LongInt($FFFFF000);
+  { LAPIC (et IOAPIC) : grande page sans antememoire (PCD, PWT) }
+  MemL[0:PageDir + ((LapicBase Shr 22) And 1023) * 4] := (LapicBase And LongInt($FFC00000)) Or $9F;
+  FlushTlb;
+  BspApicId := (LapicRd($20) Shr 24) And 255;
+  ApApic[0] := BspApicId;
+  { minuterie du LAPIC et TSC sur 10 tops du PIT (100 ms) }
+  LapicWr($3E0, 3);
+  LapicWr($320, $10000 Or SmpVTmr);
+  SmpWaitTicks(1);
+  LapicWr($380, -1);
+  S0 := SmpTsc;
+  SmpWaitTicks(10);
+  V := LapicRd($390);
+  SmpTscTick := (SmpTsc - S0) Div 10;
+  LapicWr($380, 0);
+  SmpTmrInit := (-1 - V) Div 10;
+  If SmpTmrInit < 1000 Then SmpTmrInit := 1000;
+  { repertoire d'attente des AP : 4 Go a l'identique, anneau 0 seul }
+  ApIdlePd := PAlloc(4096);
+  If ApIdlePd = 0 Then
+  Begin
+    SmpMsg := 'memoire insuffisante';
+    KLog('Processeurs : ' + SmpMsg + '.');
+    Exit;
+  End;
+  For K := 0 To 1023 Do MemL[0:ApIdlePd + K * 4] := (K Shl 22) Or $83;
+  MemL[0:ApIdlePd + ((LapicBase Shr 22) And 1023) * 4] := (LapicBase And LongInt($FFC00000)) Or $9B;
+  { GDT : code et donnees de l'anneau 3, TSS des AP }
+  Gdt[20] := $0000FFFF; Gdt[21] := $00CFFA00;
+  Gdt[22] := $0000FFFF; Gdt[23] := $00CFF200;
+  For C := 1 To SmpMax - 1 Do
+  Begin
+    Gdt[(SmpTss0 Shr 3 + C) * 2] := 0;
+    Gdt[(SmpTss0 Shr 3 + C) * 2 + 1] := 0;
+  End;
+  GdtPtr.Limit := (SmpTss0 Shr 3 + SmpMax) * 8 - 1;
+  asm
+    lgdt GdtPtr
+  end;
+  SmpStubs;
+  { trampoline }
+  For K := 0 To 255 Do SmpSave[K] := Mem[0:SmpTramp + K];
+  For K := 0 To SmpTrLen - 1 Do Mem[0:SmpTramp + K] := SmpTrCode[K];
+  asm
+    mov eax,cr0
+    mov Cr0V,eax
+    mov eax,cr4
+    mov Cr4V,eax
+  end;
+  Cr3V := ApIdlePd;
+  MemW[0:SmpTramp + $80] := GdtPtr.Limit;
+  MemL[0:SmpTramp + $82] := GdtPtr.Base;
+  MemL[0:SmpTramp + $88] := Cr3V;
+  MemL[0:SmpTramp + $8C] := Cr4V;
+  MemL[0:SmpTramp + $90] := Cr0V;
+  MemL[0:SmpTramp + $98] := LongInt(@ApEntry);
+  N := 1;
+  For K := 0 To SmpNDet - 1 Do
+  Begin
+    If K >= SmpMax Then Break;
+    Id := SmpIds[K];
+    If Id = BspApicId Then Continue;
+    If (Id < 0) Or (Id > 254) Then Continue;
+    If N >= SmpMax Then Break;
+    If (SmpCpuMax > 0) And (N >= SmpCpuMax) Then Break;
+    C := N;
+    ApStk[C] := PAlloc(SmpStkSz);
+    ApPd[C] := PAlloc(4096);
+    ApPtBase[C] := PAlloc(SmpPool * 4096);
+    If (ApStk[C] = 0) Or (ApPd[C] = 0) Or (ApPtBase[C] = 0) Then Break;
+    FillMem(LongInt(@ApTss[C * 26]), 104, 0);
+    ApTss[C * 26 + 1] := ApStk[C] + SmpStkSz - 16;
+    ApTss[C * 26 + 2] := SelData;
+    ApTss[C * 26 + 25] := 104 Shl 16;
+    V := LongInt(@ApTss[C * 26]);
+    Gdt[(SmpTss0 Shr 3 + C) * 2] := 103 Or ((V And $FFFF) Shl 16);
+    Gdt[(SmpTss0 Shr 3 + C) * 2 + 1] := ((V Shr 16) And $FF) Or $8900 Or (V And LongInt($FF000000));
+    SmpBootIdx := C;
+    MemL[0:SmpTramp + $94] := ApStk[C] + 8192 - 16;
+    ApAlive[C] := 0;
+    { INIT, puis deux SIPI (vecteur 09h : 00009000h) }
+    LapicIpi(Id, $C500);
+    SmpWaitTicks(2);
+    LapicIpi(Id, $4600 Or (SmpTramp Shr 12));
+    SmpWaitTicks(1);
+    If ApAlive[C] = 0 Then LapicIpi(Id, $4600 Or (SmpTramp Shr 12));
+    T0 := Ticks;
+    While (ApAlive[C] = 0) And (Ticks - T0 < 50) Do SmpWaitTicks(1);
+    If ApAlive[C] <> 1 Then
+    Begin
+      KLog('Processeurs : le processeur d''APIC ' + IntStr(Id) + ' ne repond pas ; les suivants ne sont pas demarres.');
+      LapicIpi(Id, $C500);
+      ApAlive[C] := 0;
+      Break;
+    End;
+    Inc(N);
+  End;
+  For K := 0 To 255 Do Mem[0:SmpTramp + K] := SmpSave[K];
+  SmpNCpu := N;
+  If N > 1 Then
+  Begin
+    If SmpMode = 2 Then SmpRun := True;
+    If SmpRun Then
+      KLog('Processeurs : ' + IntStr(N) + ' en service (SMP : les programmes de calcul vont aussi sur les AP).')
+    Else
+      KLog('Processeurs : ' + IntStr(N) + ' en service (SMP=PARK : AP en attente).');
+  End;
+End;
+
+{ KrnTaskCtl 240 a 244 (demande 398)
+    240 : rend le nombre de processeurs en service ; P1 <> 0 : 16 LongInt
+          +0 detectes, +4 en service, +8 mode (0 NO, 1 PARK, 2 YES),
+          +12 source (0 aucune, 1 ACPI, 2 table MP), +16 APIC du BSP,
+          +20 adresse du LAPIC, +24 IOAPIC, +28 taches sur les AP
+          (1 oui), +32 CPUS=, +36 migrations, +40 retours, +44 tops
+          par seconde (100), +48 Ticks ; P2 <> 0 : raison (chaine de P3
+          octets, vide si tout va bien)
+    241 : processeur P1 (0 = BSP) dans P2 (16 LongInt) : +0 etat (0
+          absent, 1 en service, 2 arrete), +4 APIC, +8 tops occupes,
+          +12 tops de repos, +16 PID en cours sur l'AP (0 aucun), +20
+          migrations, +24 retours, +28 derniere raison (1 rappel, 2
+          faute, 3 annule), +32 dernier vecteur ; rend 1 si P1 existe
+    242 : processus de PID P1 (0 : courant) retenu sur le processeur 0
+          (P2 = 1) ou non (P2 = 0) ; rend l'ancien etat (-1 : PID inconnu)
+    243 : P1 = 2 les programmes vont sur les AP, 1 les AP restent en
+          attente (les taches reviennent) ; rend le mode }
+Function SmpCtl(Op, P1, P2, P3 : LongInt) : LongInt;
+Var K, P : LongInt;
+Begin
+  SmpCtl := 0;
+  Case Op Of
+    240 : Begin
+            SmpCtl := SmpNCpu;
+            If P1 <> 0 Then
+            Begin
+              For K := 0 To 15 Do MemL[0:P1 + K * 4] := 0;
+              MemL[0:P1] := SmpNDet;
+              MemL[0:P1 + 4] := SmpNCpu;
+              MemL[0:P1 + 8] := SmpMode;
+              If (SmpNCpu > 1) And Not SmpRun Then MemL[0:P1 + 8] := 1;
+              MemL[0:P1 + 12] := SmpSrc;
+              MemL[0:P1 + 16] := BspApicId;
+              MemL[0:P1 + 20] := LapicBase;
+              MemL[0:P1 + 24] := SmpNIoApic;
+              MemL[0:P1 + 28] := Ord(SmpRun);
+              MemL[0:P1 + 32] := SmpCpuMax;
+              MemL[0:P1 + 36] := SmpTotMig;
+              MemL[0:P1 + 40] := SmpTotBack;
+              MemL[0:P1 + 44] := 100;
+              MemL[0:P1 + 48] := Ticks;
+            End;
+            If (P2 <> 0) And (P3 > 0) Then PutPStr(P2, SmpMsg, P3);
+          End;
+    241 : If (P1 >= 0) And (P1 < SmpMax) And (P2 <> 0) Then
+          Begin
+            For K := 0 To 15 Do MemL[0:P2 + K * 4] := 0;
+            If P1 = 0 Then
+            Begin
+              MemL[0:P2] := 1;
+              MemL[0:P2 + 4] := BspApicId;
+              MemL[0:P2 + 8] := Ticks - IdleTicks;
+              MemL[0:P2 + 12] := IdleTicks;
+              SmpCtl := 1;
+            End
+            Else If ApAlive[P1] <> 0 Then
+            Begin
+              MemL[0:P2] := ApAlive[P1];
+              MemL[0:P2 + 4] := ApApic[P1];
+              MemL[0:P2 + 8] := ApBusy[P1];
+              MemL[0:P2 + 12] := ApIdle[P1];
+              If (ApState[P1] = 2) Then MemL[0:P2 + 16] := ApSerial[P1];
+              MemL[0:P2 + 20] := ApMigr[P1];
+              MemL[0:P2 + 24] := ApBack[P1];
+              MemL[0:P2 + 28] := ApReason[P1];
+              MemL[0:P2 + 32] := ApVec[P1];
+              SmpCtl := 1;
+            End;
+          End;
+    242 : Begin
+            P := -1;
+            If P1 = 0 Then P := CurProc
+            Else
+              For K := 0 To MaxProcs - 1 Do
+                If Procs[K].Used And (Procs[K].Serial = P1) Then P := K;
+            If P < 0 Then SmpCtl := -1
+            Else
+            Begin
+              SmpCtl := Ord(SmpOffSer[P] = Procs[P].Serial);
+              If P2 <> 0 Then
+              Begin
+                SmpOffSer[P] := Procs[P].Serial;
+                If SmpRun Then SmpRecallProc(P);
+              End
+              Else SmpOffSer[P] := 0;
+            End;
+          End;
+    { 244 : diagnostic : tache P1 dans P2 (8 LongInt) : etat (TkUsed), AP
+            (TkOnAp), processus, fil, ESP sauve, attente (TkApHold), PID }
+    244 : If (P1 >= 0) And (P1 < MaxTasks) And (P2 <> 0) Then
+          Begin
+            MemL[0:P2] := TkUsed[P1];
+            MemL[0:P2 + 4] := TkOnAp[P1];
+            MemL[0:P2 + 8] := TkProc[P1];
+            MemL[0:P2 + 12] := TkTid[P1];
+            MemL[0:P2 + 16] := TkEsp[P1];
+            MemL[0:P2 + 20] := TkApHold[P1];
+            If (TkProc[P1] >= 0) And (TkProc[P1] < MaxProcs) Then MemL[0:P2 + 24] := Procs[TkProc[P1]].Serial
+            Else MemL[0:P2 + 24] := 0;
+            MemL[0:P2 + 28] := CurTask;
+            SmpCtl := 1;
+          End;
+    243 : Begin
+            If (P1 = 2) And (SmpNCpu > 1) Then SmpRun := True
+            Else If P1 = 1 Then
+            Begin
+              If SmpRun Then SmpRecallAll;
+              SmpRun := False;
+            End;
+            If SmpRun Then SmpCtl := 2 Else If SmpNCpu > 1 Then SmpCtl := 1 Else SmpCtl := 0;
+          End;
+  End;
+End;
+
 
 { KrnDiskCtl 40 : gestion de l'alimentation (POWER, objet Gestion de
   l'alimentation)
@@ -35235,6 +36446,9 @@ BEGIN
   CurCol := 0;
   CurProc := -1;
   KernelDir := 'C:\';
+  { multiprocesseur (partie 4b) : rien sur les AP avant SmpInit ; SMP=YES
+    par defaut (CONFIG.SYS : SMP=, CPUS=) }
+  SmpRun := False; SmpPendAdr := 0; SmpNCpu := 1; SmpMode := 2; SmpCpuMax := 0;
   SerialInit;
   InitGdt;
   InitIdt;
@@ -35261,6 +36475,7 @@ BEGIN
   For I := 0 To MaxTasks - 1 Do TkUsed[I] := 0;
   TkUsed[0] := 1; TkProc[0] := -1; TkTid[0] := 1; TkStack[0] := 0;
   CurTask := 0; NTasks := 1; IdleStreak := 0; SliceStart := 0;
+  For I := 0 To MaxTasks - 1 Do TkOnAp[I] := 0;
   asm
     fninit
     fnsave FpuInit
@@ -35354,6 +36569,8 @@ BEGIN
   TrcAlloc;
   SvLoad;
   SerialConfig;
+  { processeurs : detection et demarrage des AP (SMP=, CPUS=) }
+  SmpInit;
   { SET BOOTSCREEN=TEXTE : la console plutot que l'ecran de demarrage }
   If SplOn And (EnvFind('BOOTSCREEN') <> 0) Then
     If (UpStr(Copy(PStr(EnvFind('BOOTSCREEN')), 1, 4)) = 'TEXT') Or

@@ -33,7 +33,10 @@ Program SYSINFO;
                    fonctions (FPU, TSC...), virtualisation (VMX, SVM,
                    hyperviseur annonce), antememoire (feuilles 80000005h
                    et 80000006h) ; frequence estimee par le compteur RDTSC
-                   sur 200 ms de l'horloge du systeme ;
+                   sur 200 ms de l'horloge du systeme ; processeurs
+                   utilises (QSV_NUMPROCESSORS), detectes par le noyau
+                   (ACPI MADT ou table MP, KrnTaskCtl 240) et mode
+                   multiprocesseur (demande 398) ;
     Memoire        memoire physique, zone des processus, tas du noyau,
                    disponible (KrnTaskCtl 34), repartition des blocs de la
                    memoire physique (KrnTaskCtl 103 : programmes, DLL,
@@ -128,6 +131,7 @@ Var
   { etat du systeme (KrnTaskCtl 34) }
   SysI : Array[0..15] Of LongInt;
   Qsv : Array[0..31] Of LongInt;
+  SmpI : Array[0..15] Of LongInt;      { KrnTaskCtl 240 (demande 398) }
   { reseau (TCPIP32.DLL) et son (MDM.DLL), lus a la demande }
   NetDone, NetFn, NetRc : LongInt;
   NetInfo : Array[0..15] Of LongInt;
@@ -990,7 +994,7 @@ Begin
 End;
 
 Procedure BuildCpu;
-Var Fam, Mdl, Stp, Typ : LongInt; S : String;
+Var Fam, Mdl, Stp, Typ, K : LongInt; S : String;
 Begin
   AddHead('Identification');
   If CpuHas = 0 Then
@@ -1018,6 +1022,16 @@ Begin
   Else AddRow('Fr'#130'quence estim'#130'e', '');
   AddRow('Feuilles CPUID', 'standard 0-' + HexN(CpuMaxStd, 2) + 'h, '#130'tendues ' + HexN(CpuMaxExt, 8) + 'h');
   AddRow('Processeurs', IStr(Qsv[26]) + ' utilis'#130'(s) par OS2-Zero');
+  { demande 398 : processeurs detectes par le noyau (ACPI MADT ou table
+    MP d'Intel) et mode multiprocesseur (KrnTaskCtl 240) }
+  For K := 0 To 15 Do SmpI[K] := 0;
+  Dummy := KTask(240, LongInt(@SmpI), 0, 0);
+  If SmpI[3] = 1 Then S := 'ACPI (table MADT)' Else If SmpI[3] = 2 Then S := 'table MP d''Intel' Else S := 'aucune table';
+  AddRow('D'#130'tect'#130's', IStr(SmpI[0]) + ' (' + S + ', ' + IStr(SmpI[6]) + ' IOAPIC)');
+  If SmpI[1] <= 1 Then S := 'non (processeur 0 seul)'
+  Else If SmpI[7] <> 0 Then S := 'SMP : les programmes vont aussi sur les autres processeurs'
+  Else S := 'SMP=PARK : les autres processeurs attendent';
+  AddRow('Multiprocesseur', S);
 
   AddHead('Jeux d''instructions');
   S := '';

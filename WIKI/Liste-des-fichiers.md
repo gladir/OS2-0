@@ -975,7 +975,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/ARCHITEC.PAS</b></td>
-			<td>Architecture (dossier Système OS2-Zero du bureau) : schémas techniques de l'architecture d'OS2-Zero dans une fenêtre à menus déroulants d'OS/2 ; vue d'ensemble au démarrage, puis 25 schémas choisis par les menus Noyau, DLL, Systèmes de fichiers (FAT16, HPFS, NTFS, FAT32, routeur IFS), Applications (DOS, OS/2 32 bits, OS/2 1.x, programmes compressés, Windows 3.x), Serveur et Jeux ; dessin dans une image en mémoire recopiée par GpiDrawBits ; ARCHITEC /VUE:n</td>
+			<td>Architecture (dossier Système OS2-Zero du bureau) : schémas techniques de l'architecture d'OS2-Zero dans une fenêtre à menus déroulants d'OS/2 ; vue d'ensemble au démarrage, puis 29 schémas choisis par les menus Noyau (dont Multiprocesseur, demande 398), DLL, Systèmes de fichiers (FAT16, HPFS, NTFS, FAT32, routeur IFS), Applications (DOS, OS/2 32 bits, OS/2 1.x, programmes compressés, Windows 3.x), Serveur et Jeux ; dessin dans une image en mémoire recopiée par GpiDrawBits ; ARCHITEC /VUE:n</td>
 		</tr>
 		<tr>
 			<td><b>APPS/TRANSLAT.PAS</b></td>
@@ -1336,6 +1336,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>SHUTDOWN.PAS</b></td>
 			<td>Commande SHUTDOWN (nouveau, demande 222) : fermer l'ordinateur ; sans paramètre, demande « Voulez-vous fermer l'ordinateur (O/N) ? » ; <code>/S</code> arrêt, <code>/R</code> redémarrage, <code>/L</code> fermeture de la session, <code>/T:n</code> (ou <code>now</code>, <code>+m</code>, <code>hh:mm</code>) délai avec compte à rebours annulable par Échap, <code>/A</code> annulation d'un arrêt programmé (mémoire partagée <code>\SHAREMEM\SHUTDOWN</code>), <code>/W</code> écriture des fichiers seulement, <code>/F</code>, <code>/Y</code>, <code>/C "texte"</code> ; même chemin que l'objet Arrêt (DosShutdown, KrnDiskCtl 16 ACPI S5, KrnDiskCtl 9).</td>
+		</tr>
+		<tr>
+			<td><b>SMPTEST.PAS</b></td>
+			<td>Commande SMPTEST (nouveau, demande 398) : processeurs détectés et en service (ACPI ou table MP, <code>QSV_NUMPROCESSORS</code>), mode multiprocesseur et occupation de chaque processeur ; <code>/CALCUL[:n]</code> mesure le gain d'un même calcul sur un fil puis sur un fil par processeur et compare les résultats ; <code>/CHARGE[:s]</code> occupe un processeur ; <code>/MODE:SMP</code> et <code>/MODE:PARK</code> changent le mode en marche. Voir <a href="Commandes#commande-smptest--processeurs-et-calcul-en-parallèle-smptestpas-nouveau-demande-398">Commande SMPTEST</a>.</td>
 		</tr>
 		<tr>
 			<td><b>SORT.PAS</b></td>

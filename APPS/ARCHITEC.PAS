@@ -11,7 +11,8 @@
 
     Fichier       Vue d'ensemble (materiel, amorcage, noyau, DLL, programmes)
     Noyau         Amorcage, Memoire et protection, Taches et sessions,
-                  Appels systeme, Pilotes et BIOS, Exceptions et SYS3175
+                  Appels systeme, Pilotes et BIOS, Exceptions et SYS3175,
+                  Multiprocesseur (SMP, demande 398)
     DLL           Couches des DLL, Chargement d'un module, Presentation Manager
     Systemes de fichiers   FAT16, HPFS, NTFS, FAT32, Routeur IFS
     Applications  Application DOS, Application OS/2 32 bits, OS/2 1.x (NE),
@@ -394,13 +395,13 @@ Begin
   ArCmd('B|498|132|118|67|P|Multim'#130'dia|MDM, OPENGL|3 pilotes son|GAMEPAD CAMERA');
   ArCmd('Z|4|208|624|103|R|OS2KRNL : noyau 32 bits en anneau 0, PE charg'#130' '#133' 00100000h');
   ArCmd('B|10|226|118|82|R|Chargeurs|PE (OS2PC)|LX (OS/2 2.x)|NE, ELF Linux|DOS .COM/.EXE');
-  ArCmd('B|132|226|118|82|M|T'#131'ches|128 t'#131'ches|64 processus|100 Hz, 30 ms|16 sessions');
+  ArCmd('B|132|226|118|82|M|T'#131'ches (SMP)|128 t'#131'ches|64 processus|100 Hz, 30 ms|16 sessions');
   ArCmd('B|254|226|118|82|B|M'#130'moire|pages de 4 Mo|PDE 1 : 4 Mo|tas KAlloc|PAlloc >16 Mo');
   ArCmd('B|376|226|118|82|Y|Disques, IFS|ATA AHCI BIOS|CD ISO 9660|disquette FAT|appels FS_*');
   ArCmd('B|498|226|118|82|G|VDM (V86)|moniteur #GP|BIOS, INT 21h|XMS EMS DPMI|1 session DOS');
   ArCmd('B|6|316|306|82|K|Amor'#135'age|CD : OS2BOOT El Torito -> OS2LDR|disque : MBR HDBOOT -> OS2LDR|O' +
     'S2LDR : A20, E820, PE, mode prot'#130'g'#130'|CONFIG.SYS : IFS= RUN= PROTSHELL=');
-  ArCmd('B|320|316|306|82|K|Mat'#130'riel x86 et machines virtuelles|PIC, PIT 100 Hz, clavier, souris PS' +
+  ArCmd('B|320|316|306|82|K|Mat'#130'riel x86 et machines virtuelles|PIC, PIT 100 Hz, APIC, clavier, PS' +
     '/2|ATA/ATAPI, AHCI, disquette 765, COM1|VGA, VBE (BIOSCALL), PCI, USB|VirtualBox, VMware' +
     ', Xen/AWS, QEMU');
   ArCmd('D|K|158|308|158|316');
@@ -1123,8 +1124,35 @@ Begin
     ': fonctions export'#130'es');
 End;
 
+{ 29. Noyau : Multiprocesseur (partie 4b de OS2KRNL.PAS, demande 398) }
+Procedure Vue29;
+Begin
+  ArCmd('H|Noyau : multiprocesseur (SMP), jusqu'''#133' 16 processeurs');
+  ArCmd('B|6|22|306|97|K|D'#130'tection (SmpDetect)|ACPI : RSDP -> RSDT/XSDT -> MADT|  (LAPIC 0, IOAPIC 1, x2APIC 9)|' +
+    'sinon table MP d''Intel (_MP_, PCMP)|CONFIG.SYS : SMP=YES/PARK/NO, CPUS=n');
+  ArCmd('B|6|127|306|112|B|D'#130'marrage des AP (SmpInit)|LAPIC FEE00000h (PCD), minuterie E0h|' +
+    'trampoline 16 bits 9000h (SIPI 09h)|INIT, SIPI, SIPI ; 0,5 s au plus|m'#136'me GDT ; r'#130'pertoire ApIdlePd|' +
+    'TSS 58h+8n, pile 16 Ko par AP');
+  ArCmd('B|6|247|306|97|G|AP au repos (ApMain)|HLT ; minuterie LAPIC 100 Hz|  (calibr'#130'e sur le PIT)|' +
+    'IPI F0h : rappel ; FFh : parasite|tops occup'#130's / repos : KTask 241');
+  ArCmd('A|K|159|119|159|127');
+  ArCmd('A|K|159|239|159|247');
+  ArCmd('B|320|22|306|127|R|Migration (Preempt, SmpTryMigrate)|t'#131'che interrompue dans le programme|' +
+    '  (fen'#136'tre 00400000h) ; ni LX ni VDM|AP libre : r'#130'pertoire o'#151' seules les');
+  ArCmd('+|  pages du processus ont U = 1|CtxSwitch la publie apr'#138's la bascule|AP : IRETD en anneau 3 (53h, 5Bh)');
+  ArCmd('B|320|157|306|112|M|Retour au BSP (ApLeave, SmpAdopt)|appel noyau ou DLL, exception ou|' +
+    '  instruction privil'#130'gi'#130'e : faute|ApLeave : registres, FNSAVE -> fiche|BSP (SmpPoll) : cadre pour CtxSwitch|' +
+    'instruction refaite en anneau 0');
+  ArCmd('B|320|277|306|82|O|Fin et s'#150'ret'#130'|tuer : rappel par IPI F0h (200 ms)|noyau et PM : processeur 0 seul|' +
+    'appels fr'#130'quents : attente 0,1 '#133' 1 s|KTask 240-243, QSV_NUMPROCESSORS');
+  ArCmd('A|R|312|295|316|295|316|85|320|85');
+  ArCmd('A|M|473|149|473|157');
+  ArCmd('A|O|473|269|473|277');
+  ArCmd('L|6|374|K|SMPTEST : processeurs, SMPTEST /CALCUL (gain), /MODE:SMP ou PARK');
+End;
+
 Const
-  NVues = 28;
+  NVues = 29;
 
 { 23. Systemes de fichiers : FAT32 }
 Procedure Vue23;
@@ -1307,6 +1335,7 @@ Begin
     26 : Vue26;
     27 : Vue27;
     28 : Vue28;
+    29 : Vue29;
   End;
 End;
 
@@ -1342,6 +1371,7 @@ Begin
     26 : VueNom := 'Application Windows 3.x';
     27 : VueNom := 'Son (MDM.DLL)';
     28 : VueNom := 'Applications Linux et macOS';
+    29 : VueNom := 'Multiprocesseur (SMP)';
   End;
 End;
 
@@ -1377,6 +1407,7 @@ Begin
     26 : VueMenu := 'Applications';
     27 : VueMenu := 'DLL';
     28 : VueMenu := 'Applications';
+    29 : VueMenu := 'Noyau';
   End;
 End;
 
@@ -1557,6 +1588,7 @@ Begin
   MAdd(cmVue + 5, '~Appels syst'#138'me');
   MAdd(cmVue + 6, '~Pilotes et BIOS');
   MAdd(cmVue + 7, '~Exceptions et SYS3175');
+  MAdd(cmVue + 29, 'M~ultiprocesseur (SMP)');
   MSubEnd;
   MSubBegin(302, '~DLL');
   MAdd(cmVue + 8, '~Couches des DLL');
