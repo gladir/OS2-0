@@ -253,6 +253,10 @@ Essai (QEMU) : <code>EXPLORER C:\MACTEST</code> (programmes d'essai x86-64 et ar
 
 <img width="640" height="480" alt="Assembler Developer ouvert par un double-clic sur ESSAI.ASM dans l'Explorateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EXPLORER_ASM_ASMDEV.png" />
 
+<b>Nouveau (demande 402) : Copier et Coller des fichiers par le Bureau à distance.</b> Pendant une session du <a href="Serveurs#nouveau-demande-402--fichiers-copiés-par-le-presse-papiers">Serveur Bureau à distance</a> (RDPSRV), des fichiers et des dossiers copiés dans l'Explorateur (Édition → Copier, Ctrl+C) se collent chez le client (Explorateur de Windows, par exemple) : RDPSRV lit la liste que l'Explorateur garde dans <code>\SHAREMEM\EXPLORER.CLP</code>. Dans l'autre sens, des fichiers copiés chez le client arrivent dans cette liste sous un nouveau mode (mode 3 : « fichiers du client, pas encore reçus ») ; Édition → Coller (Ctrl+V) demande alors à RDPSRV de les recevoir (mémoire partagée <code>\SHAREMEM\RDPCLIP.DAT</code>), suit la réception par une minuterie de 500 ms sans bloquer le bureau, montre la progression sur toute la largeur de la barre d'état (« Bureau à distance : 1/5 fichier(s), 727/1409 Ko (Echap : annuler) »), puis déplace les éléments reçus dans le dossier ouvert (avec la question de remplacement habituelle). Échap annule ; une session fermée, un client muet ou un disque plein donnent un message. Coller sur le bureau (Workplace Shell) indique de coller ces fichiers dans l'Explorateur. Essai (QEMU, xfreerdp) : dossier « Rapport 2026 » (sous-dossier, « résumé.txt », 1,2 Mo) et « note.txt » collés dans <code>D:\</code>, contenus identiques aux originaux (SHA-256).
+
+<img width="640" height="480" alt="Explorateur OS2-Zero : Coller de fichiers copiés chez le client du Bureau à distance, progression dans la barre d'état" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/RDPSRV_FICHIERS_RECEPTION.png" />
+
 ## Paint (APPS/PAINT.PAS) : dessin bitmap
 
 

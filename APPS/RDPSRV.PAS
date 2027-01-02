@@ -77,9 +77,23 @@ Program RdpSrv;
   "cliprdr" (MS-RDPECLIP) ; un texte copie chez le client devient le
   presse-papiers du systeme (KrnTaskCtl 140, page 850 : PM, Fenetre
   OS/2, plein ecran, bash), et un texte copie dans OS2-Zero est annonce
-  au client (CF_UNICODETEXT) ; 32 Ko de texte au plus, ni fichiers ni
-  images. Clipboard=0 dans RDPSRV.CFG (case de Serveur -> Parametres) :
-  canal ignore.
+  au client (CF_UNICODETEXT) ; 32 Ko de texte au plus, pas d'images.
+  Clipboard=0 dans RDPSRV.CFG (case de Serveur -> Parametres) : canal
+  ignore.
+  Corrige (demande 401, coller chez un client Windows) : les morceaux
+  envoyes au client ne portent plus CHANNEL_FLAG_SHOW_PROTOCOL (aucun
+  serveur ne le met : mstsc le demande pour cliprdr mais rejette alors
+  le canal) ; capacites croisees avec celles du client, noms longs de
+  formats (ou noms courts ASCII), texte annonce en CF_UNICODETEXT,
+  CF_LOCALE, CF_TEXT et CF_OEMTEXT et servi dans les quatre, 4 octets
+  de remplissage apres chaque PDU comme Windows et xrdp.
+  Fichiers par le presse-papiers (demande 402) : Copier dans
+  l'Explorateur d'OS2-Zero puis Coller chez le client (FileGroupDescriptorW,
+  FILECONTENTS lus sur le disque par morceaux), et Copier chez le client
+  puis Coller dans l'Explorateur (fichiers recus dans C:\RDPSRV\RECU, ou
+  D:\RDPSRV\RECU sur le CD en direct, puis deplaces). Detail : section
+  "Fichiers par le presse-papiers" plus bas.
+  ClipboardFiles=0 : texte seulement.
   Lecteurs du client partages (demande 392) : canal virtuel statique
   "rdpdr" (MS-RDPEFS). Chaque lecteur que le client partage (case
   Lecteurs de Connexion Bureau a distance, /drive:nom,chemin de FreeRDP)
@@ -3305,6 +3319,7 @@ Var
   CfgLog : Boolean;
   CfgPtrCli : Boolean;              { pointeur dessine par le client (demande 218) }
   CfgClip : Boolean;                { presse-papiers partage avec le client (demande 391) }
+  CfgClipFiles : Boolean;           { ... et fichiers copies par le presse-papiers (demande 402) }
   CfgDrives : Boolean;              { lecteurs du client partages (demande 392) }
   CfgDrvRO : Boolean;               { ... en lecture seule }
   CfgDrvLet : LongInt;              { premiere lettre essayee (17 = R:) }
@@ -3369,6 +3384,7 @@ Begin
   CfgLog := True;
   CfgPtrCli := True;
   CfgClip := True;
+  CfgClipFiles := True;
   CfgDrives := True; CfgDrvRO := False; CfgDrvLet := 17;
 End;
 
@@ -3394,6 +3410,7 @@ Begin
         Else If Key = 'LOG' Then CfgLog := V <> '0'
         Else If Key = 'CLIENTPOINTER' Then CfgPtrCli := V <> '0'
         Else If Key = 'CLIPBOARD' Then CfgClip := V <> '0'
+        Else If Key = 'CLIPBOARDFILES' Then CfgClipFiles := V <> '0'
         Else If Key = 'DRIVES' Then CfgDrives := V <> '0'
         Else If Key = 'DRIVESREADONLY' Then CfgDrvRO := V <> '0'
         Else If Key = 'DRIVELETTER' Then
@@ -3426,6 +3443,7 @@ Begin
   BufAdd(B, 'Log=' + IStr(Ord(CfgLog)) + Crlf);
   BufAdd(B, 'ClientPointer=' + IStr(Ord(CfgPtrCli)) + Crlf);
   BufAdd(B, 'Clipboard=' + IStr(Ord(CfgClip)) + Crlf);
+  BufAdd(B, 'ClipboardFiles=' + IStr(Ord(CfgClipFiles)) + Crlf);
   BufAdd(B, 'Drives=' + IStr(Ord(CfgDrives)) + Crlf);
   BufAdd(B, 'DrivesReadOnly=' + IStr(Ord(CfgDrvRO)) + Crlf);
   BufAdd(B, 'DriveLetter=' + Chr(65 + CfgDrvLet) + Crlf);
@@ -5485,8 +5503,13 @@ End;
 
 Const
   ClipCap = 32767;                     { presse-papiers du systeme : 32 Ko }
-  VcCap = 140000;                      { message recolle (le reste est ignore) }
+  VcCap = 320000;                      { message recolle (le reste est ignore) : liste de 540 fichiers }
   VcChunk = 1600;
+  { formats enregistres annonces par le serveur (fichiers, demande 402) :
+    numeros du serveur, le client les reconnait par leur nom }
+  CfFgd = $C0BC;                       { FileGroupDescriptorW }
+  CfFc = $C0BA;                        { FileContents }
+  CfDe = $C0C1;                        { Preferred DropEffect }
   { Windows-1252 80h a 9Fh -> Unicode }
   W1252 : Array[0..31] Of LongInt = (
     $20AC, $003F, $201A, $0192, $201E, $2026, $2020, $2021, $02C6, $2030, $0160, $2039, $0152, $003F,
@@ -5513,10 +5536,33 @@ Var
   VcBuf : Array[0..VcCap - 1] Of Byte;
   VcLen, VcTot : LongInt;
   VcOut : Array[0..ClipCap * 2 + 64] Of Byte;
+  { capacites (demandes 401 et 402) : generalFlags du serveur et du client,
+    intersection (noms longs, fichiers) }
+  ClipSrvFl, ClipCliFl : LongInt;
+  ClipLong, ClipFiles : Boolean;
+  ClipAskK : LongInt;                  { 1 : texte demande ; 2 : liste de fichiers }
+  ClipCliFgd : LongInt;                { numero de FileGroupDescriptorW chez le client (0 : aucun) }
+  ClipCliTxt : LongInt;                { meilleur format de texte du client (repli si pas de fichiers) }
+  ClipSrvKind : LongInt;               { annonce du serveur : 0 aucune, 1 texte, 2 fichiers }
 {$IFNDEF OS2PC}
   TstClipSeq, TstClipLen : LongInt;
   TstClip : Array[0..ClipCap + 1] Of Byte;
+  { essais (demande 402) : liste de fichiers "copies dans l'Explorateur" (RDPSRV_FILEIN) }
+  TstFiLen : LongInt;
+  TstFi : Array[0..ClipCap + 1] Of Byte;
+  TstClp : Array[0..65535] Of Byte;    { \SHAREMEM\EXPLORER.CLP simule }
+  TstDat : Array[0..1023] Of Byte;     { \SHAREMEM\RDPCLIP.DAT simule }
 {$ENDIF}
+
+{ fonctions du presse-papiers de fichiers (plus bas, demande 402) }
+Function FcOffer : Boolean; Forward;
+Procedure FcGen(Gen, Off, N : LongInt; Dst : PBytes); Forward;
+Function FcSendList : Boolean; Forward;
+Function FcContentsReq(Dl : LongInt) : Boolean; Forward;
+Function FcContentsResp(Fl, Dl : LongInt) : Boolean; Forward;
+Function FcListIn(Dl : LongInt) : Boolean; Forward;
+Procedure FcListGone; Forward;
+Function FcHaveList : Boolean; Forward;
 
 { --- presse-papiers texte du systeme (page 850) --- }
 {$IFDEF OS2PC}
@@ -5543,9 +5589,64 @@ Begin
   ClipPut := KTaskCtl(140, LongInt(@ClipTxt), N, 0);
 End;
 {$ELSE}
+{ essais sous Linux (demande 402) : RDPSRV_FILEIN nomme un fichier de
+  chemins (un par ligne) ; quand il change, c'est comme si l'Explorateur
+  d'OS2-Zero avait copie ces fichiers : EXPLORER.CLP simule (mode 1, la
+  liste, le texte) et presse-papiers texte = les chemins }
+Function TstFilesIn : Boolean;
+Var H, N, K, Q, T, C : LongInt; B : Array[0..ClipCap] Of Byte; Same : Boolean; S : String;
+Begin
+  TstFilesIn := False;
+  If PEnv('RDPSRV_FILEIN') = '' Then Exit;
+  If Not POpenRead(PEnv('RDPSRV_FILEIN'), H) Then Exit;
+  N := PRead(H, @B, ClipCap);
+  PClose(H);
+  If N < 0 Then N := 0;
+  Same := N = TstFiLen;
+  K := 0;
+  While Same And (K < N) Do
+  Begin
+    If B[K] <> TstFi[K] Then Same := False;
+    Inc(K);
+  End;
+  If Same Then Exit;
+  Move(B, TstFi, N);
+  TstFiLen := N;
+  FillChar(TstClp, SizeOf(TstClp), 0);
+  Q := 16; T := 32768; S := ''; C := 0;
+  For K := 0 To N Do
+    If (K = N) Or (B[K] = 10) Or (B[K] = 13) Then
+    Begin
+      If (S <> '') And (Q + Length(S) + 1 < 32000) And (T + Length(S) + 2 < 65000) Then
+      Begin
+        Move(S[1], TstClp[Q], Length(S)); Q := Q + Length(S) + 1;
+        If C > 0 Then
+        Begin
+          TstClp[T] := 13; TstClp[T + 1] := 10; T := T + 2;
+        End;
+        Move(S[1], TstClp[T], Length(S)); T := T + Length(S);
+        Inc(C);
+      End;
+      S := '';
+    End
+    Else If Length(S) < 255 Then S := S + Chr(B[K]);
+  S32(@TstClp, 4, C);
+  S32(@TstClp, 0, 1);
+  TstClipLen := T - 32768;
+  Move(TstClp[32768], TstClip, TstClipLen);
+  TstClip[TstClipLen] := 0;
+  Inc(TstClipSeq);
+  TstFilesIn := True;
+End;
+
 Function ClipSeqNow : LongInt;
 Var H, N, K : LongInt; B : Array[0..ClipCap] Of Byte; Same : Boolean;
 Begin
+  If TstFilesIn Then
+  Begin
+    ClipSeqNow := TstClipSeq;
+    Exit;
+  End;
   ClipSeqNow := TstClipSeq;
   If PEnv('RDPSRV_CLIPIN') = '' Then Exit;
   If Not POpenRead(PEnv('RDPSRV_CLIPIN'), H) Then Exit;
@@ -5687,14 +5788,59 @@ Begin
   ToClient := M + 2 - 8;
 End;
 
-{ --- envoi d'un message CLIPRDR (VcOut : en-tete + Len octets) --- }
-Function ClipSend(Typ, Fl, Len : LongInt) : Boolean;
-Var Tot, O, C, F : LongInt;
+{ ClipTxt (N octets, page 850) -> VcOut + 8 en CF_TEXT (Windows-1252) ou
+  CF_OEMTEXT (page 850, celle de CF_LOCALE 040Ch) : CR LF, 0 final ;
+  rend la taille en octets (demande 401 : les quatre formats de texte
+  annonces, comme xrdp, sont servis) }
+Function ToClientA(N, Fmt : LongInt) : LongInt;
+Var K, M, C, P, J : LongInt;
 Begin
-  ClipSend := True;
+  M := 8; P := 0;
+  For K := 0 To N - 1 Do
+  Begin
+    C := ClipTxt[K];
+    If M + 7 > SizeOf(VcOut) Then Break;
+    If (C = 10) And (P <> 13) Then
+    Begin
+      VcOut[M] := 13;
+      Inc(M);
+    End;
+    If (Fmt = 1) And (C >= $80) Then
+    Begin
+      C := Cp850[C - $80];
+      If C > $FF Then
+      Begin
+        J := 0;
+        While (J < 32) And (W1252[J] <> C) Do Inc(J);
+        If J < 32 Then C := $80 + J Else C := Ord('?');
+      End
+      Else If C < $A0 Then C := Ord('?');
+    End;
+    VcOut[M] := C;
+    Inc(M);
+    P := ClipTxt[K];
+  End;
+  VcOut[M] := 0;
+  ToClientA := M + 1 - 8;
+End;
+
+{ --- envoi d'un message CLIPRDR ---
+  En-tete (8 octets) et Pre octets de VcOut[8..], puis GLen octets
+  produits par FcGen (Gen 1 : liste de fichiers, 2 : contenu d'un
+  fichier), puis 4 octets nuls, comme Windows, xrdp et rdesktop (dataLen
+  ne les compte pas). Morceaux de 1600 octets au plus ; drapeaux FIRST et
+  LAST seulement : CHANNEL_FLAG_SHOW_PROTOCOL n'est jamais envoye par un
+  serveur (Windows, xrdp, FreeRDP en mode serveur ; MS-RDPBCGR 2.2.1.3.4.1
+  : l'option SHOW_PROTOCOL du client est ignoree par le serveur) : mstsc
+  passerait alors l'en-tete du canal a son presse-papiers avec le message
+  (demande 401). }
+Function ClipSendG(Typ, Fl, Pre, GLen, Gen : LongInt) : Boolean;
+Var Tot, O, C, F, K, A, N : LongInt;
+Begin
+  ClipSendG := True;
   If ClipChan = 0 Then Exit;
-  S16(@VcOut, 0, Typ); S16(@VcOut, 2, Fl); S32(@VcOut, 4, Len);
-  Tot := Len + 8;
+  S16(@VcOut, 0, Typ); S16(@VcOut, 2, Fl); S32(@VcOut, 4, Pre + GLen);
+  Tot := 8 + Pre + GLen + 4;
   O := 0;
   Repeat
     C := Tot - O;
@@ -5702,16 +5848,73 @@ Begin
     F := 0;
     If O = 0 Then F := F Or 1;
     If O + C >= Tot Then F := F Or 2;
-    If (ClipOpt And $00200000) <> 0 Then F := F Or $10;
     S32(@Tx, 15, Tot); S32(@Tx, 19, F);
-    Move(VcOut[O], Tx[23], C);
+    K := 0;
+    While K < C Do
+    Begin
+      A := O + K;
+      If A < 8 + Pre Then
+      Begin
+        N := MinI(C - K, 8 + Pre - A);
+        Move(VcOut[A], Tx[23 + K], N);
+      End
+      Else If A < 8 + Pre + GLen Then
+      Begin
+        N := MinI(C - K, 8 + Pre + GLen - A);
+        FcGen(Gen, A - 8 - Pre, N, @Tx[23 + K]);
+      End
+      Else
+      Begin
+        N := C - K;
+        FillChar(Tx[23 + K], N, 0);
+      End;
+      K := K + N;
+    End;
     If Not SendMcs(ClipChan, C + 8) Then
     Begin
-      ClipSend := False;
+      ClipSendG := False;
       Exit;
     End;
     O := O + C;
   Until O >= Tot;
+End;
+
+Function ClipSend(Typ, Fl, Len : LongInt) : Boolean;
+Begin
+  ClipSend := ClipSendG(Typ, Fl, Len, 0, 0);
+End;
+
+{ un format de la Format List du serveur en VcOut[K..] : noms longs
+  (CLIPRDR_LONG_FORMAT_NAME, UTF-16 termine par 0) si le client et le
+  serveur les annoncent, sinon noms courts de 32 octets en ASCII
+  (CB_ASCII_NAMES) ; rend la position suivante }
+Function ClipFmt(K, Id : LongInt; Nm : String) : LongInt;
+Var J : LongInt;
+Begin
+  S32(@VcOut, K, Id);
+  K := K + 4;
+  If ClipLong Then
+  Begin
+    For J := 1 To Length(Nm) Do
+    Begin
+      VcOut[K] := Ord(Nm[J]); VcOut[K + 1] := 0;
+      K := K + 2;
+    End;
+    VcOut[K] := 0; VcOut[K + 1] := 0;
+    K := K + 2;
+  End
+  Else
+  Begin
+    FillChar(VcOut[K], 32, 0);
+    For J := 1 To MinI(Length(Nm), 31) Do VcOut[K + J - 1] := Ord(Nm[J]);
+    K := K + 32;
+  End;
+  ClipFmt := K;
+End;
+
+Function ClipFmtFlags : LongInt;
+Begin
+  If ClipLong Then ClipFmtFlags := 0 Else ClipFmtFlags := 4;
 End;
 
 { debut de la session active : capacites et Monitor Ready }
@@ -5722,9 +5925,18 @@ Begin
   ClipOn := True;
   ClipSeen := ClipSeqNow;
   ClipNext := PTicks + 300;
-  { CLIPRDR_CAPS : 1 jeu, CB_CAPSTYPE_GENERAL (12 octets), version 2, sans drapeaux }
+  { generalFlags : CB_USE_LONG_FORMAT_NAMES (2) ; fichiers (demande 402) :
+    CB_STREAM_FILECLIP_ENABLED (4) et CB_FILECLIP_NO_FILE_PATHS (8) ; ni
+    verrouillage (CB_CAN_LOCK_CLIPDATA) ni fichiers de plus de 4 Go. Tant
+    que le client n'a pas repondu par ses capacites : version 1, aucun
+    drapeau (MS-RDPECLIP 3.1.5.1) }
+  ClipSrvFl := 2;
+  If CfgClipFiles Then ClipSrvFl := ClipSrvFl Or 4 Or 8;
+  ClipCliFl := 0; ClipLong := False; ClipFiles := False;
+  ClipCliFgd := 0; ClipSrvKind := 0; ClipAskK := 0;
+  { CLIPRDR_CAPS : 1 jeu, CB_CAPSTYPE_GENERAL (12 octets), version 2 }
   S16(@VcOut, 8, 1); S16(@VcOut, 10, 0);
-  S16(@VcOut, 12, 1); S16(@VcOut, 14, 12); S32(@VcOut, 16, 2); S32(@VcOut, 20, 0);
+  S16(@VcOut, 12, 1); S16(@VcOut, 14, 12); S32(@VcOut, 16, 2); S32(@VcOut, 20, ClipSrvFl);
   If Not ClipSend(7, 0, 16) Then
   Begin
     ClipStart := False;
@@ -5734,9 +5946,9 @@ Begin
   LogMsg('Presse-papiers partag'#130' avec le client (canal cliprdr).');
 End;
 
-{ toutes les 300 ms : texte copie dans OS2-Zero -> annonce au client }
+{ toutes les 300 ms : texte ou fichiers copies dans OS2-Zero -> annonce au client }
 Function ClipPoll : Boolean;
-Var S : LongInt;
+Var S, K : LongInt;
 Begin
   ClipPoll := True;
   If Not ClipOn Then Exit;
@@ -5745,78 +5957,201 @@ Begin
   S := ClipSeqNow;
   If (S = 0) Or (S = ClipSeen) Then Exit;
   ClipSeen := S;
-  { CB_FORMAT_LIST : CF_UNICODETEXT, nom court vide (32 octets) }
-  FillChar(VcOut[8], 36, 0);
-  S32(@VcOut, 8, 13);
-  ClipPoll := ClipSend(2, 0, 36);
+  K := 8;
+  If ClipFiles And FcOffer Then
+  Begin
+    { fichiers copies dans l'Explorateur ou sur le bureau (demande 402) :
+      formats enregistres, reconnus par leur nom chez le client }
+    ClipSrvKind := 2;
+    K := ClipFmt(K, CfFgd, 'FileGroupDescriptorW');
+    K := ClipFmt(K, CfFc, 'FileContents');
+    K := ClipFmt(K, CfDe, 'Preferred DropEffect');
+  End
+  Else
+  Begin
+    { texte (demande 401) : CF_UNICODETEXT, CF_LOCALE, CF_TEXT et
+      CF_OEMTEXT, tous servis (comme xrdp) }
+    ClipSrvKind := 1;
+    K := ClipFmt(K, 13, '');
+    K := ClipFmt(K, 16, '');
+    K := ClipFmt(K, 1, '');
+    K := ClipFmt(K, 7, '');
+  End;
+  ClipPoll := ClipSend(2, ClipFmtFlags, K - 8);
+End;
+
+{ nom d'un format du client (UTF-16 ou ASCII) en VcBuf[K..] : au plus Max
+  octets, arret au 0 ; rend le nombre d'octets lus (0 compris) }
+Function ClipName(K, Max : LongInt; Uni : Boolean; Var S : String) : LongInt;
+Var J, C : LongInt;
+Begin
+  S := ''; J := 0;
+  While J < Max Do
+  Begin
+    If Uni Then
+    Begin
+      If J + 1 >= Max Then
+      Begin
+        J := Max;
+        Break;
+      End;
+      C := VcBuf[K + J] Or (VcBuf[K + J + 1] Shl 8);
+      J := J + 2;
+    End
+    Else
+    Begin
+      C := VcBuf[K + J];
+      Inc(J);
+    End;
+    If C = 0 Then Break;
+    If (C < 32) Or (C > 126) Then C := Ord('?');
+    If Length(S) < 64 Then S := S + Chr(C);
+  End;
+  ClipName := J;
 End;
 
 { message CLIPRDR complet du client (VcBuf, L octets) }
 Function ClipMsg(L : LongInt) : Boolean;
-Var Typ, Fl, Dl, K, F, Best, N : LongInt;
+Var Typ, Fl, Dl, K, F, Best, N, T, Ln, E : LongInt; S : String;
 Begin
   ClipMsg := True;
   If (L < 8) Or Not ClipOn Then Exit;
   Typ := G16(@VcBuf, 0); Fl := G16(@VcBuf, 2); Dl := G32(@VcBuf, 4);
   If (Dl < 0) Or (Dl > L - 8) Then Dl := L - 8;
+  E := 8 + Dl;
   Case Typ Of
+    7 :
+      Begin
+        { CB_CLIP_CAPS du client : on garde l'intersection des drapeaux }
+        If Dl >= 4 Then
+        Begin
+          N := G16(@VcBuf, 8);
+          K := 12;
+          While (N > 0) And (K + 4 <= E) Do
+          Begin
+            T := G16(@VcBuf, K); Ln := G16(@VcBuf, K + 2);
+            If Ln < 4 Then Break;
+            If (T = 1) And (Ln >= 12) And (K + 12 <= E) Then ClipCliFl := G32(@VcBuf, K + 8);
+            K := K + Ln;
+            Dec(N);
+          End;
+        End;
+        F := ClipSrvFl And ClipCliFl;
+        ClipLong := (F And 2) <> 0;
+        ClipFiles := CfgClipFiles And ((F And 4) <> 0);
+        S := 'Presse-papiers : capacit'#130's du client ' + Hex8(ClipCliFl) + ' (noms longs ';
+        If ClipLong Then S := S + 'oui' Else S := S + 'non';
+        S := S + ', fichiers ';
+        If ClipFiles Then S := S + 'oui).' Else S := S + 'non).';
+        LogMsg(S);
+      End;
     2 :
       Begin
-        { CB_FORMAT_LIST : accuse, puis demande le texte s'il y en a }
+        { CB_FORMAT_LIST : le client a le presse-papiers ; accuse, puis
+          demande les fichiers (FileGroupDescriptorW) ou le texte }
+        ClipSrvKind := 0;
+        FcListGone;
         If Not ClipSend(3, 1, 0) Then
         Begin
           ClipMsg := False;
           Exit;
         End;
-        Best := 0;
-        K := 0;
-        While K + 36 <= Dl Do
+        Best := 0; ClipCliFgd := 0;
+        K := 8;
+        While K + 4 <= E Do
         Begin
-          F := G32(@VcBuf, 8 + K);
+          F := G32(@VcBuf, K);
+          K := K + 4;
+          If ClipLong Then K := K + ClipName(K, E - K, True, S)
+          Else
+          Begin
+            If K + 32 > E Then Break;
+            Dummy := ClipName(K, 32, (Fl And 4) = 0, S);
+            K := K + 32;
+          End;
           If F = 13 Then Best := 13
           Else If (F = 1) And (Best <> 13) Then Best := 1
           Else If (F = 7) And (Best = 0) Then Best := 7;
-          K := K + 36;
+          { nom court en UTF-16 : 16 caracteres au plus ("FileGroupDescrip") }
+          If (F >= $C000) And ((S = 'FileGroupDescriptorW') Or (S = 'FileGroupDescrip')) Then ClipCliFgd := F;
         End;
-        ClipAsk := Best;
-        If Best <> 0 Then
+        ClipAsk := 0; ClipAskK := 0; ClipCliTxt := Best;
+        { fichiers d'abord ; un client qui annonce aussi du texte (FreeRDP
+          annonce tous ses formats) : le texte si la liste est refusee ou vide }
+        If ClipFiles And (ClipCliFgd <> 0) Then
         Begin
-          S32(@VcOut, 8, Best);
+          ClipAsk := ClipCliFgd; ClipAskK := 2;
+        End
+        Else If Best <> 0 Then
+        Begin
+          ClipAsk := Best; ClipAskK := 1;
+        End;
+        If ClipAsk <> 0 Then
+        Begin
+          S32(@VcOut, 8, ClipAsk);
           ClipMsg := ClipSend(4, 0, 4);
         End;
       End;
     4 :
       Begin
-        { CB_FORMAT_DATA_REQUEST : le texte d'OS2-Zero en UTF-16 }
+        { CB_FORMAT_DATA_REQUEST : ce que le serveur a annonce }
         F := 0;
         If Dl >= 4 Then F := G32(@VcBuf, 8);
-        If F = 13 Then
+        If (ClipSrvKind = 1) And (F = 13) Then
         Begin
           N := ToClient(ClipGet);
           Inc(ClipSent);
           ClipMsg := ClipSend(5, 1, N);
         End
+        Else If (ClipSrvKind = 1) And ((F = 1) Or (F = 7)) Then
+        Begin
+          N := ToClientA(ClipGet, F);
+          Inc(ClipSent);
+          ClipMsg := ClipSend(5, 1, N);
+        End
+        Else If (ClipSrvKind = 1) And (F = 16) Then
+        Begin
+          { CF_LOCALE : francais (France), pages 1252 et 850 }
+          S32(@VcOut, 8, $040C);
+          ClipMsg := ClipSend(5, 1, 4);
+        End
+        Else If (ClipSrvKind = 2) And (F = CfFgd) Then ClipMsg := FcSendList
+        Else If (ClipSrvKind = 2) And (F = CfDe) Then
+        Begin
+          { Preferred DropEffect : DROPEFFECT_COPY (Couper est une copie) }
+          S32(@VcOut, 8, 1);
+          ClipMsg := ClipSend(5, 1, 4);
+        End
         Else ClipMsg := ClipSend(5, 2, 0);
       End;
     5 :
       Begin
-        { CB_FORMAT_DATA_RESPONSE : texte du client -> OS2-Zero }
-        If ((Fl And 1) <> 0) And (ClipAsk <> 0) Then
+        { CB_FORMAT_DATA_RESPONSE : texte ou liste de fichiers du client }
+        If ClipAskK = 2 Then
+        Begin
+          ClipAsk := 0; ClipAskK := 0;
+          If (Fl And 1) <> 0 Then ClipMsg := FcListIn(Dl);
+          If (Not FcHaveList) And (ClipCliTxt <> 0) Then
+          Begin
+            { pas de fichiers : le texte }
+            ClipAsk := ClipCliTxt; ClipAskK := 1;
+            S32(@VcOut, 8, ClipAsk);
+            ClipMsg := ClipSend(4, 0, 4);
+          End;
+          Exit;
+        End;
+        If ((Fl And 1) <> 0) And (ClipAskK = 1) And (ClipAsk <> 0) Then
         Begin
           N := FromClient(8, Dl, ClipAsk);
           ClipSeen := ClipPut(N);
           Inc(ClipRecv);
         End;
-        ClipAsk := 0;
+        ClipAsk := 0; ClipAskK := 0;
       End;
-    8 :
-      Begin
-        { CB_FILECONTENTS_REQUEST (jamais annonce) : refus }
-        F := 0;
-        If Dl >= 4 Then F := G32(@VcBuf, 8);
-        S32(@VcOut, 8, F);
-        ClipMsg := ClipSend(9, 2, 4);
-      End;
+    8 : ClipMsg := FcContentsReq(Dl);      { CB_FILECONTENTS_REQUEST }
+    9 : ClipMsg := FcContentsResp(Fl, Dl); { CB_FILECONTENTS_RESPONSE }
+    { 3 (Format List Response), 6 (Temporary Directory), 10 et 11
+      (Lock/Unlock Clipboard Data, jamais annonces) : rien a faire }
   End;
 End;
 
@@ -6095,7 +6430,7 @@ Begin
     F := 0;
     If O = 0 Then F := F Or 1;
     If O + C >= Len Then F := F Or 2;
-    If (DrOpt And $00200000) <> 0 Then F := F Or $10;
+    { jamais CHANNEL_FLAG_SHOW_PROTOCOL cote serveur (demande 401, voir ClipSendG) }
     S32(@Tx, 15, Len); S32(@Tx, 19, F);
     Move(DrOut[O], Tx[23], C);
     If Not SendMcs(DrChan, C + 8) Then
@@ -7286,6 +7621,1120 @@ Begin
 End;
 {$ENDIF}
 
+{ ==================================================================== }
+{ Fichiers par le presse-papiers (demande 402) : canal cliprdr          }
+{ (MS-RDPECLIP 3.1.5.4) et Explorateur d'OS2-Zero                       }
+{ ==================================================================== }
+{ Copier des fichiers chez le client (Ctrl+C dans l'Explorateur de
+  Windows) puis Coller dans l'Explorateur d'OS2-Zero, et l'inverse. Le
+  client et le serveur annoncent CB_STREAM_FILECLIP_ENABLED et
+  CB_FILECLIP_NO_FILE_PATHS, et les noms longs (le format
+  FileGroupDescriptorW est reconnu par son nom).
+
+  OS2-Zero -> client. L'Explorateur (et le bureau) garde les fichiers
+  copies dans la memoire partagee \SHAREMEM\EXPLORER.CLP (mode 1 Copier,
+  2 Couper, nombre, chemins a partir de l'octet 16, texte a partir de
+  32768) et met ce texte (les chemins) dans le presse-papiers de PM, que
+  PMWIN recopie au noyau (KrnTaskCtl 140). Quand la version du
+  presse-papiers du systeme change (ClipPoll) et que son texte est celui
+  d'EXPLORER.CLP, RDPSRV parcourt les elements (dossiers : toute
+  l'arborescence, a plat, noms relatifs "Dossier\sous\f.txt", 512
+  entrees au plus) et annonce au client FileGroupDescriptorW,
+  FileContents et Preferred DropEffect. Coller chez le client :
+    - Format Data Request (FileGroupDescriptorW) : CLIPRDR_FILELIST,
+      FILEDESCRIPTORW de 592 octets (attributs, date de modification,
+      taille, nom relatif en UTF-16) produits au fil de l'envoi ;
+    - FILECONTENTS_REQUEST : FILECONTENTS_SIZE (taille sur 8 octets) ou
+      FILECONTENTS_RANGE (position, cbRequested : 16 Mo au plus par
+      demande) ; le fichier reste ouvert entre deux demandes et ses
+      octets partent directement du disque par morceaux de 1600 octets ;
+      un dossier, un index faux ou une position au-dela de 2 Go : refus
+      (CB_RESPONSE_FAIL, streamId rendu).
+  Couper est une copie (DROPEFFECT_COPY) : rien n'est supprime dans
+  OS2-Zero.
+
+  Client -> OS2-Zero. Quand le client annonce FileGroupDescriptorW, RDPSRV
+  demande la liste tout de suite (elle est petite) mais pas le contenu :
+  elle devient EXPLORER.CLP en mode 3 ("fichiers du client du Bureau a
+  distance" : chemins dans le dossier de reception C:\RDPSRV\RECU, ou
+  D:\RDPSRV\RECU sur le CD en direct (FcRecvDir), numero de liste a
+  l'octet 8) et le texte (les noms) le presse-papiers du systeme. Coller dans l'Explorateur (Edition -> Coller, Ctrl+V) ecrit
+  l'etat 1 dans la memoire partagee \SHAREMEM\RDPCLIP.DAT (1 Ko, creee par
+  RDPSRV) ; a chaque tour de sa boucle, RDPSRV recoit alors les fichiers
+  dans le dossier de reception (dossiers crees, FILECONTENTS_SIZE si le
+  client n'a pas donne la taille, puis FILECONTENTS_RANGE de 64 Ko,
+  une demande a la fois, la suivante des que la reponse est ecrite) ;
+  l'ecran et le clavier continuent entre deux morceaux. L'Explorateur
+  suit l'avancement par sa minuterie (barre d'etat, Echap : annuler) et,
+  a l'etat 3, deplace les elements recus dans le dossier de destination
+  avec son Coller habituel (remplacer ?, "Copie de"...). Une seconde
+  copie reprend les fichiers chez le client.
+
+  RDPCLIP.DAT : 0 'RDPC', 4 etat (0 pret, 1 demande par l'Explorateur,
+  2 reception, 3 fini, 4 erreur, 5 annulation demandee, 6 annule),
+  8 numero de liste, 12 fichiers, 16 fichiers recus, 20 Ko, 24 Ko recus,
+  28 dossiers, 32 heure (ms) du dernier changement, 64 message d'erreur
+  (0 final), 320 dossier de reception.
+
+  Securite : noms recus ramenes a la page 850 (caracteres interdits et
+  absents : _), jamais absolus, jamais "..", 200 caracteres au plus ;
+  fichiers de 2 Go au plus ; longueurs verifiees ; client muet 30 s :
+  echec. Le journal donne les nombres et les Ko, jamais les noms.
+  ClipboardFiles=0 dans RDPSRV.CFG (case de Serveur -> Parametres) : ni
+  CB_STREAM_FILECLIP_ENABLED, ni formats de fichiers : texte seulement.
+  Sous Linux (essais) : EXPLORER.CLP et RDPCLIP.DAT sont des tableaux ;
+  RDPSRV_FILEIN nomme un fichier de chemins (un par ligne) "copies dans
+  l'Explorateur" ; le dossier de reception est RDPSRV_FILEOUT ;
+  RDPSRV_FCTEST=1 fait coller tout de suite chaque liste recue et ecrit
+  des lignes "FCTEST:" sur la sortie. }
+
+{$IFDEF OS2PC}
+Function DosFindFirst(PSpec, PHDir, Attr, PBuf, CbBuf, PCount, Level : LongInt) : LongInt; External 'DOSCALLS';
+Function DosFindNext(HDir, PBuf, CbBuf, PCount : LongInt) : LongInt; External 'DOSCALLS';
+Function DosFindClose(HDir : LongInt) : LongInt; External 'DOSCALLS';
+Function DosDeleteDir(PName : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryFileInfo(H, Level, PInfo, Cb : LongInt) : LongInt; External 'DOSCALLS';
+Function DosSetFileInfo(H, Level, PInfo, Cb : LongInt) : LongInt; External 'DOSCALLS';
+Function DosGetNamedSharedMem(PPb, PName, Flag : LongInt) : LongInt; External 'DOSCALLS';
+Function DosAllocSharedMem(PPb, PName, Cb, Flag : LongInt) : LongInt; External 'DOSCALLS';
+{$ENDIF}
+
+Const
+  FcMax = 512;                         { fichiers et dossiers d'une liste }
+  FcNmCap = 65536;                     { noms d'une liste }
+  FcRange = 65536;                     { morceau demande au client }
+  FcMaxReq = 16777216;                 { plus grande demande du client servie }
+  FcMagic = $43504452;                 { 'RDPC' }
+  ClpTxtO = 32768;                     { texte dans EXPLORER.CLP }
+
+Type
+  TFcFind = Record
+    {$IFDEF OS2PC}
+    H : LongInt;
+    B : Array[0..299] Of Byte;
+    {$ELSE}
+    Sr : SearchRec;
+    {$ENDIF}
+    Nm : String;
+    IsDir : Boolean;
+    Size, Attr, Dt : LongInt;
+  End;
+
+Var
+  { fichiers offerts au client (copies dans OS2-Zero) }
+  FoN, FoFiles, FoDirs, FoKb, FoNmLen : LongInt;
+  FoOff, FoRel, FoSize, FoAttr, FoDt : Array[0..FcMax - 1] Of LongInt;
+  FoEnd : Array[0..FcMax - 1] Of Byte;
+  FoNm : Array[0..FcNmCap - 1] Of Byte;
+  FoH, FoHIdx, FoPos, FoAsked, FoDoneN, FoSentB, FoSentKb, FoT0 : LongInt;
+  FdBuf : Array[0..591] Of Byte;
+  FdIdx : LongInt;
+  { fichiers recus du client }
+  FiN, FiFiles, FiDirs, FiKb, FiNmLen, FiListId : LongInt;
+  FiOff, FiSize, FiAttr, FiDt : Array[0..FcMax - 1] Of LongInt;
+  FiNm : Array[0..FcNmCap - 1] Of Byte;
+  FiBusy, FiWait : Boolean;
+  FiIdx, FiPos, FiH, FiStream, FiKind, FiDeadline, FiT0, FiLogT, FiDoneN, FiDoneB, FiDoneKb : LongInt;
+  FiTotFiles, FiTotKb : LongInt;       { bilan de la session }
+  FcIdGen : LongInt;
+  FcRecv : String;                     { dossier de reception }
+  ClpP, DatP : PBytes;
+
+{ --- memoires partagees --- }
+
+{$IFDEF OS2PC}
+Function FcShm(Name : String; Size : LongInt) : PBytes;
+Var P : LongInt; Q : PBytes;
+Begin
+  P := 0;
+  If DosGetNamedSharedMem(LongInt(@P), Z(Name), 3) <> 0 Then
+  Begin
+    P := 0;
+    If DosAllocSharedMem(LongInt(@P), Z(Name), Size, $13) <> 0 Then P := 0
+    Else
+    Begin
+      Q := Pointer(P);
+      FillChar(Q^[0], Size, 0);
+    End;
+  End;
+  If P = 0 Then FcShm := Nil Else FcShm := Pointer(P);
+End;
+{$ENDIF}
+
+{ EXPLORER.CLP (64 Ko, partagee avec l'Explorateur et le bureau) }
+Function FcClp : PBytes;
+Begin
+  {$IFDEF OS2PC}
+  If ClpP = Nil Then ClpP := FcShm('\SHAREMEM\EXPLORER.CLP', 65536);
+  {$ELSE}
+  ClpP := @TstClp;
+  {$ENDIF}
+  FcClp := ClpP;
+End;
+
+{ RDPCLIP.DAT (1 Ko : etat de la reception, lu par l'Explorateur) }
+Function FcDat : PBytes;
+Begin
+  {$IFDEF OS2PC}
+  If DatP = Nil Then DatP := FcShm('\SHAREMEM\RDPCLIP.DAT', 1024);
+  {$ELSE}
+  DatP := @TstDat;
+  {$ENDIF}
+  FcDat := DatP;
+End;
+
+Procedure FcPutZ(P : PBytes; O : LongInt; S : String; Max : LongInt);
+Var K : LongInt;
+Begin
+  If Length(S) > Max - 1 Then S := Copy(S, 1, Max - 1);
+  For K := 1 To Length(S) Do P^[O + K - 1] := Ord(S[K]);
+  P^[O + Length(S)] := 0;
+End;
+
+Function FcGetZ(P : PBytes; O, Max : LongInt) : String;
+Var S : String; K : LongInt;
+Begin
+  S := ''; K := 0;
+  While (K < Max) And (K < 255) And (P^[O + K] <> 0) Do
+  Begin
+    S := S + Chr(P^[O + K]);
+    Inc(K);
+  End;
+  FcGetZ := S;
+End;
+
+{ etat de RDPCLIP.DAT et heure du changement }
+Procedure FcState(St : LongInt);
+Var D : PBytes;
+Begin
+  D := FcDat;
+  If D = Nil Then Exit;
+  S32(D, 4, St);
+  S32(D, 32, PTicks);
+End;
+
+Function FcStateNow : LongInt;
+Var D : PBytes;
+Begin
+  D := FcDat;
+  If (D = Nil) Or (G32(D, 0) <> FcMagic) Then FcStateNow := 0 Else FcStateNow := G32(D, 4);
+End;
+
+{ --- fichiers et dossiers (OS2-Zero ou Linux) --- }
+
+Function FcSys(S : String) : String;
+Var K : LongInt;
+Begin
+  {$IFNDEF OS2PC}
+  For K := 1 To Length(S) Do If S[K] = '\' Then S[K] := '/';
+  {$ELSE}
+  K := 0;
+  {$ENDIF}
+  FcSys := S;
+End;
+
+Procedure FcFindGet(Var F : TFcFind);
+{$IFDEF OS2PC}
+Var N : LongInt;
+Begin
+  N := F.B[28];
+  F.Nm[0] := Chr(N);
+  If N > 0 Then Move(F.B[29], F.Nm[1], N);
+  F.Attr := G32(@F.B, 24);
+  F.IsDir := (F.Attr And $10) <> 0;
+  F.Size := G32(@F.B, 16);
+  F.Dt := (G16(@F.B, 12) Shl 16) Or G16(@F.B, 14);
+End;
+{$ELSE}
+Begin
+  F.Nm := F.Sr.Name;
+  F.Attr := F.Sr.Attr;
+  F.IsDir := (F.Attr And $10) <> 0;
+  If F.Sr.Size > $7FFFFFFF Then F.Size := -1 Else F.Size := F.Sr.Size;
+  F.Dt := F.Sr.Time;
+End;
+{$ENDIF}
+
+{ element suivant (ni . ni ..) ; faux a la fin }
+Function FcFindNext(Var F : TFcFind) : Boolean;
+{$IFDEF OS2PC}
+Var N : LongInt;
+Begin
+  Repeat
+    N := 1;
+    If DosFindNext(F.H, LongInt(@F.B), 300, LongInt(@N)) <> 0 Then
+    Begin
+      FcFindNext := False;
+      Exit;
+    End;
+    FcFindGet(F);
+  Until (F.Nm <> '.') And (F.Nm <> '..') And (F.Nm <> '');
+  FcFindNext := True;
+End;
+{$ELSE}
+Begin
+  Repeat
+    FindNext(F.Sr);
+    If DosError <> 0 Then
+    Begin
+      FcFindNext := False;
+      Exit;
+    End;
+    FcFindGet(F);
+  Until (F.Nm <> '.') And (F.Nm <> '..') And (F.Nm <> '');
+  FcFindNext := True;
+End;
+{$ENDIF}
+
+Function FcFindFirst(Dir : String; Var F : TFcFind) : Boolean;
+{$IFDEF OS2PC}
+Var N : LongInt;
+Begin
+  F.H := -1; N := 1;
+  FcFindFirst := False;
+  If DosFindFirst(Z(Dir + '\*'), LongInt(@F.H), $37, LongInt(@F.B), 300, LongInt(@N), 1) <> 0 Then
+  Begin
+    F.H := -1;
+    Exit;
+  End;
+  FcFindGet(F);
+  If (F.Nm = '.') Or (F.Nm = '..') Or (F.Nm = '') Then FcFindFirst := FcFindNext(F)
+  Else FcFindFirst := True;
+End;
+{$ELSE}
+Begin
+  FcFindFirst := False;
+  FindFirst(FcSys(Dir) + '/*', AnyFile, F.Sr);
+  If DosError <> 0 Then Exit;
+  FcFindGet(F);
+  If (F.Nm = '.') Or (F.Nm = '..') Or (F.Nm = '') Then FcFindFirst := FcFindNext(F)
+  Else FcFindFirst := True;
+End;
+{$ENDIF}
+
+Procedure FcFindClose(Var F : TFcFind);
+Begin
+  {$IFDEF OS2PC}
+  If F.H <> -1 Then Dummy := DosFindClose(F.H);
+  F.H := -1;
+  {$ELSE}
+  FindClose(F.Sr);
+  {$ENDIF}
+End;
+
+{ renseignements sur un fichier ou un dossier }
+Function FcStat(Name : String; Var IsDir : Boolean; Var Size, Attr, Dt : LongInt) : Boolean;
+{$IFDEF OS2PC}
+Var B : Array[0..63] Of Byte;
+Begin
+  FcStat := False;
+  If DosQueryPathInfo(Z(Name), 1, LongInt(@B), 24) <> 0 Then Exit;
+  Attr := G32(@B, 20);
+  IsDir := (Attr And $10) <> 0;
+  Size := G32(@B, 12);
+  Dt := (G16(@B, 8) Shl 16) Or G16(@B, 10);
+  FcStat := True;
+End;
+{$ELSE}
+Var St : Stat; Y, Mo, D, H, Mi, S, Wd : LongInt;
+Begin
+  FcStat := False;
+  If fpStat(FcSys(Name), St) <> 0 Then Exit;
+  IsDir := fpS_ISDIR(St.st_mode);
+  If IsDir Then Attr := $10 Else Attr := $20;
+  If St.st_size > $7FFFFFFF Then Size := -1 Else Size := St.st_size;
+  UnixSplit(St.st_mtime, Y, Mo, D, H, Mi, S, Wd);
+  If Y < 1980 Then Y := 1980;
+  Dt := ((((Y - 1980) Shl 9) Or (Mo Shl 5) Or D) Shl 16) Or ((H Shl 11) Or (Mi Shl 5) Or (S Div 2));
+  FcStat := True;
+End;
+{$ENDIF}
+
+Function FcSeek(H, Pos : LongInt) : Boolean;
+{$IFDEF OS2PC}
+Var A : LongInt;
+Begin
+  A := 0;
+  FcSeek := DosSetFilePtr(H, Pos, 0, LongInt(@A)) = 0;
+End;
+{$ELSE}
+Begin
+  FcSeek := fpLSeek(H, Pos, Seek_Set) = Pos;
+End;
+{$ENDIF}
+
+Procedure FcRmDir(Name : String);
+Begin
+  {$IFDEF OS2PC}
+  Dummy := DosDeleteDir(Z(Name));
+  {$ELSE}
+  fpRmDir(FcSys(Name));
+  {$ENDIF}
+End;
+
+{ heure de modification d'un fichier recu (date et heure DOS) }
+{ heure de modification du client (date et heure DOS) sur le fichier
+  ouvert H : DosSetFileInfo (DosSetPathInfo ne change que les attributs) }
+Procedure FcSetTime(H, Dt : LongInt);
+{$IFDEF OS2PC}
+Var B : Array[0..63] Of Byte;
+Begin
+  If (Dt = 0) Or (H = -1) Then Exit;
+  If DosQueryFileInfo(H, 1, LongInt(@B), 24) <> 0 Then Exit;
+  S16(@B, 8, (Dt Shr 16) And $FFFF); S16(@B, 10, Dt And $FFFF);
+  Dummy := DosSetFileInfo(H, 1, LongInt(@B), 24);
+End;
+{$ELSE}
+Begin
+  If (Dt = 0) Or (H = -1) Then Exit;
+End;
+{$ENDIF}
+
+{ supprimer une arborescence (dossier de reception) }
+Procedure FcDelTree(Dir : String; Depth : LongInt);
+Var F : TFcFind; S : String;
+Begin
+  If (Depth > 20) Or (Length(Dir) > 240) Then Exit;
+  If FcFindFirst(Dir, F) Then
+  Begin
+    Repeat
+      S := Dir + '\' + F.Nm;
+      If F.IsDir Then FcDelTree(S, Depth + 1) Else Dummy := Ord(PDelete(S));
+    Until Not FcFindNext(F);
+  End;
+  FcFindClose(F);
+  FcRmDir(Dir);
+End;
+
+{ creer un dossier et ses parents (sous le dossier de reception) }
+Procedure FcMkDirs(Name : String);
+Var K : LongInt;
+Begin
+  For K := Length(FcRecv) + 2 To Length(Name) Do
+    If Name[K] = '\' Then
+      If Not PIsDir(Copy(Name, 1, K - 1)) Then PMkDir(Copy(Name, 1, K - 1));
+  If Not PIsDir(Name) Then PMkDir(Name);
+End;
+
+Function FcStr(Var B : Array Of Byte; O : LongInt) : String;
+Var S : String;
+Begin
+  S[0] := Chr(B[O]);
+  If B[O] > 0 Then Move(B[O + 1], S[1], B[O]);
+  FcStr := S;
+End;
+
+Function FcKb(Size : LongInt) : LongInt;
+Begin
+  If Size <= 0 Then FcKb := 0 Else FcKb := (Size Shr 10) + Ord((Size And 1023) <> 0);
+End;
+
+{ ==== OS2-Zero -> client ==== }
+
+Procedure FoClose;
+Begin
+  If FoH <> -1 Then PClose(FoH);
+  FoH := -1; FoHIdx := -1;
+End;
+
+Procedure FoBilan;
+Begin
+  If FoAsked <> 0 Then
+    LogMsg('Presse-papiers : ' + IStr(FoDoneN) + ' fichier(s) de la liste coll'#130'(s) chez le client (' +
+           IStr(FoSentKb) + ' Ko envoy'#130's en ' + IStr((PTicks - FoT0) Div 1000) + ' s).');
+  FoAsked := 0;
+End;
+
+Procedure FoClear;
+Begin
+  FoClose;
+  FoBilan;
+  FoN := 0; FoFiles := 0; FoDirs := 0; FoKb := 0; FoNmLen := 0;
+  FoDoneN := 0; FoSentB := 0; FoSentKb := 0; FdIdx := -1;
+End;
+
+Procedure FoAdd(Full : String; Rel : LongInt; IsDir : Boolean; Size, Attr, Dt : LongInt);
+Begin
+  If (FoN >= FcMax) Or (FoNmLen + Length(Full) + 1 > FcNmCap) Then Exit;
+  If (Size < 0) And Not IsDir Then Exit;           { 2 Go ou plus : omis }
+  FoOff[FoN] := FoNmLen;
+  FoNm[FoNmLen] := Length(Full);
+  Move(Full[1], FoNm[FoNmLen + 1], Length(Full));
+  FoNmLen := FoNmLen + Length(Full) + 1;
+  FoRel[FoN] := Rel;
+  If IsDir Then
+  Begin
+    FoAttr[FoN] := $10;
+    FoSize[FoN] := 0;
+    Inc(FoDirs);
+  End
+  Else
+  Begin
+    FoAttr[FoN] := Attr And $27;
+    FoSize[FoN] := Size;
+    FoKb := FoKb + FcKb(Size);
+    Inc(FoFiles);
+  End;
+  FoDt[FoN] := Dt;
+  FoEnd[FoN] := 0;
+  Inc(FoN);
+End;
+
+{ contenu d'un dossier, a plat (le dossier lui-meme est deja ajoute) }
+Procedure FoScan(Dir : String; Rel, Depth : LongInt);
+Var F : TFcFind; S : String;
+Begin
+  If Depth > 16 Then Exit;
+  If FcFindFirst(Dir, F) Then
+  Begin
+    Repeat
+      If Length(Dir) + Length(F.Nm) < 250 Then
+      Begin
+        S := Dir + '\' + F.Nm;
+        FoAdd(S, Rel, F.IsDir, F.Size, F.Attr, F.Dt);
+        If F.IsDir Then FoScan(S, Rel, Depth + 1);
+      End;
+    Until (FoN >= FcMax) Or Not FcFindNext(F);
+  End;
+  FcFindClose(F);
+End;
+
+{ fichiers copies dans l'Explorateur (EXPLORER.CLP, mode 1 ou 2, texte
+  egal a celui du presse-papiers du systeme) : liste a offrir au client }
+Function FcOffer : Boolean;
+Var P : PBytes; Mode, N, I, Q, M, K, Sz, At, Dt : LongInt; S : String; IsDir : Boolean;
+Begin
+  FcOffer := False;
+  P := FcClp;
+  If P = Nil Then Exit;
+  Mode := G32(P, 0); N := G32(P, 4);
+  If ((Mode <> 1) And (Mode <> 2)) Or (N <= 0) Or (N > FcMax) Then Exit;
+  M := ClipGet;
+  K := 0;
+  While (K < M) And (P^[ClpTxtO + K] = ClipTxt[K]) Do Inc(K);
+  If (K < M) Or (P^[ClpTxtO + M] <> 0) Then Exit;
+  FoClear;
+  Q := 16;
+  For I := 1 To N Do
+  Begin
+    S := FcGetZ(P, Q, 255);
+    Q := Q + Length(S) + 1;
+    If Q >= ClpTxtO Then Break;
+    While (Length(S) > 3) And ((S[Length(S)] = '\') Or (S[Length(S)] = '/')) Do Delete(S, Length(S), 1);
+    K := Length(S);
+    While (K > 0) And (S[K] <> '\') And (S[K] <> '/') Do Dec(K);
+    If (S <> '') And (K < Length(S)) And FcStat(S, IsDir, Sz, At, Dt) Then
+    Begin
+      FoAdd(S, K + 1, IsDir, Sz, At, Dt);
+      If IsDir Then FoScan(S, K + 1, 0);
+    End;
+  End;
+  FcOffer := FoN > 0;
+  If FoN > 0 Then
+    LogMsg('Presse-papiers : ' + IStr(FoFiles) + ' fichier(s) et ' + IStr(FoDirs) + ' dossier(s) (' + IStr(FoKb) +
+           ' Ko) copi'#130's dans OS2-Zero, annonc'#130's au client.');
+End;
+
+{ FILEDESCRIPTORW de l'element I dans FdBuf }
+Procedure FdMake(I : LongInt);
+Var S : String; Lo, Hi, K, C : LongInt;
+Begin
+  FillChar(FdBuf, SizeOf(FdBuf), 0);
+  FdIdx := I;
+  If (I < 0) Or (I >= FoN) Then Exit;
+  { FD_ATTRIBUTES, FD_WRITESTIME, FD_FILESIZE, FD_PROGRESSUI }
+  S32(@FdBuf, 0, $4064);
+  If FoAttr[I] = 0 Then S32(@FdBuf, 36, $80) Else S32(@FdBuf, 36, FoAttr[I]);
+  DrDosFt(FoDt[I], Lo, Hi);
+  S32(@FdBuf, 56, Lo); S32(@FdBuf, 60, Hi);
+  S32(@FdBuf, 64, 0); S32(@FdBuf, 68, FoSize[I]);
+  S := FcStr(FoNm, FoOff[I]);
+  S := Copy(S, FoRel[I], 255);
+  For K := 1 To MinI(Length(S), 259) Do
+  Begin
+    C := Ord(S[K]);
+    If C >= $80 Then C := Cp850[C - $80];
+    If C = Ord('/') Then C := Ord('\');
+    S16(@FdBuf, 72 + (K - 1) * 2, C);
+  End;
+End;
+
+{ octets produits au fil d'un envoi (ClipSendG) }
+Procedure FcGen(Gen, Off, N : LongInt; Dst : PBytes);
+Var I, J, C, K : LongInt;
+Begin
+  If Gen = 1 Then
+  Begin
+    K := 0;
+    While K < N Do
+    Begin
+      I := (Off + K) Div 592; J := (Off + K) Mod 592;
+      If I <> FdIdx Then FdMake(I);
+      C := MinI(N - K, 592 - J);
+      Move(FdBuf[J], Dst^[K], C);
+      K := K + C;
+    End;
+  End
+  Else If Gen = 2 Then
+  Begin
+    K := 0;
+    If FoH <> -1 Then K := PRead(FoH, Dst, N);
+    If K < 0 Then K := 0;
+    If K < N Then
+    Begin
+      FillChar(Dst^[K], N - K, 0);    { fichier raccourci entre-temps }
+      FoPos := -1;                     { position a retrouver (FcSeek) }
+    End;
+  End
+  Else FillChar(Dst^[0], N, 0);
+End;
+
+{ Format Data Response : CLIPRDR_FILELIST (cItems puis les descripteurs) }
+Function FcSendList : Boolean;
+Begin
+  S32(@VcOut, 8, FoN);
+  FdIdx := -1;
+  If FoAsked = 0 Then
+  Begin
+    FoT0 := PTicks;
+    LogMsg('Presse-papiers : le client colle ' + IStr(FoFiles) + ' fichier(s) et ' + IStr(FoDirs) + ' dossier(s) (' +
+           IStr(FoKb) + ' Ko).');
+  End;
+  Inc(FoAsked);
+  FcSendList := ClipSendG(5, 1, 4, FoN * 592, 1);
+End;
+
+{ FILECONTENTS_REQUEST du client : taille ou morceau d'un fichier offert }
+Function FcContentsReq(Dl : LongInt) : Boolean;
+Var Sid, Lx, Fl, PLo, PHi, Cb, N : LongInt;
+Begin
+  Sid := 0;
+  If Dl >= 4 Then Sid := G32(@VcBuf, 8);
+  S32(@VcOut, 8, Sid);
+  FcContentsReq := True;
+  If (Dl < 24) Or (ClipSrvKind <> 2) Or Not ClipFiles Then
+  Begin
+    FcContentsReq := ClipSend(9, 2, 4);
+    Exit;
+  End;
+  Lx := G32(@VcBuf, 12); Fl := G32(@VcBuf, 16); PLo := G32(@VcBuf, 20); PHi := G32(@VcBuf, 24);
+  Cb := G32(@VcBuf, 28);
+  If (Lx < 0) Or (Lx >= FoN) Then
+  Begin
+    FcContentsReq := ClipSend(9, 2, 4);
+    Exit;
+  End;
+  If (FoAttr[Lx] And $10) <> 0 Then
+  Begin
+    FcContentsReq := ClipSend(9, 2, 4);
+    Exit;
+  End;
+  If (Fl And 1) <> 0 Then
+  Begin
+    { FILECONTENTS_SIZE : 8 octets ; un fichier vide n'a pas de RANGE :
+      il est colle des que sa taille est demandee }
+    S32(@VcOut, 12, FoSize[Lx]); S32(@VcOut, 16, 0);
+    If (FoSize[Lx] = 0) And (FoEnd[Lx] = 0) Then
+    Begin
+      FoEnd[Lx] := 1;
+      Inc(FoDoneN);
+      If FoDoneN = FoFiles Then FoBilan;
+    End;
+    FcContentsReq := ClipSend(9, 1, 12);
+    Exit;
+  End;
+  { FILECONTENTS_RANGE }
+  If (PHi <> 0) Or (PLo < 0) Or (Cb < 0) Then
+  Begin
+    FcContentsReq := ClipSend(9, 2, 4);
+    Exit;
+  End;
+  If FoHIdx <> Lx Then
+  Begin
+    FoClose;
+    If Not POpenRead(FcStr(FoNm, FoOff[Lx]), FoH) Then
+    Begin
+      FoH := -1;
+      FcContentsReq := ClipSend(9, 2, 4);
+      Exit;
+    End;
+    FoHIdx := Lx; FoPos := 0;
+  End;
+  If FoPos <> PLo Then
+    If Not FcSeek(FoH, PLo) Then
+    Begin
+      FoClose;
+      FcContentsReq := ClipSend(9, 2, 4);
+      Exit;
+    End;
+  If Cb > FcMaxReq Then Cb := FcMaxReq;
+  If PLo >= FoSize[Lx] Then N := 0 Else N := MinI(Cb, FoSize[Lx] - PLo);
+  FoPos := PLo + N;
+  FoSentB := FoSentB + N;
+  FoSentKb := FoSentKb + (FoSentB Shr 10);
+  FoSentB := FoSentB And 1023;
+  If (FoPos >= FoSize[Lx]) And (FoEnd[Lx] = 0) Then
+  Begin
+    FoEnd[Lx] := 1;
+    Inc(FoDoneN);
+    If FoDoneN = FoFiles Then FoBilan;
+  End;
+  FcContentsReq := ClipSendG(9, 1, 4, N, 2);
+End;
+
+{ ==== client -> OS2-Zero ==== }
+
+Procedure FiClose(Del : Boolean);
+Begin
+  If FiH <> -1 Then
+  Begin
+    PClose(FiH);
+    If Del And (FiIdx >= 0) And (FiIdx < FiN) Then Dummy := Ord(PDelete(FcRecv + '\' + FcStr(FiNm, FiOff[FiIdx])));
+  End;
+  FiH := -1;
+End;
+
+Procedure FiEnd(St : LongInt; Why : String);
+Var D : PBytes;
+Begin
+  FiClose(St <> 3);
+  FiBusy := False; FiWait := False;
+  D := FcDat;
+  If D <> Nil Then
+  Begin
+    S32(D, 16, FiDoneN); S32(D, 24, FiDoneKb);
+    FcPutZ(D, 64, Why, 250);
+  End;
+  FcState(St);
+  If St = 3 Then
+  Begin
+    FiTotFiles := FiTotFiles + FiDoneN; FiTotKb := FiTotKb + FiDoneKb;
+    LogMsg('Presse-papiers : ' + IStr(FiDoneN) + ' fichier(s) et ' + IStr(FiDirs) + ' dossier(s) re'#135'us du client (' +
+           IStr(FiDoneKb) + ' Ko en ' + IStr((PTicks - FiT0) Div 1000) + ' s).');
+  End
+  Else If St = 6 Then LogMsg('Presse-papiers : r'#130'ception des fichiers annul'#130'e (' + IStr(FiDoneN) + ' re'#135'u(s)).')
+  Else LogMsg('Presse-papiers : r'#130'ception des fichiers impossible : ' + Why + '.');
+  {$IFNDEF OS2PC}
+  If PEnv('RDPSRV_FCTEST') <> '' Then
+    WriteLn('FCTEST: FIN etat ', St, ' (', Why, ') ', FiDoneN, ' fichier(s), ', FiDoneKb, ' Ko');
+  {$ENDIF}
+End;
+
+{ le presse-papiers du client a change (nouvelle Format List) ou la session finit }
+Procedure FcListGone;
+Var P : PBytes;
+Begin
+  If FiBusy Then FiEnd(4, 'le presse-papiers du client a chang'#130);
+  If FiN > 0 Then
+  Begin
+    P := FcClp;
+    If (P <> Nil) And (G32(P, 0) = 3) And (G32(P, 8) = FiListId) Then S32(P, 0, 0);
+  End;
+  FiN := 0;
+End;
+
+Function FcHaveList : Boolean;
+Begin
+  FcHaveList := FiN > 0;
+End;
+
+{ nom relatif recu (page 850) rendu sur : ni absolu, ni "..", caracteres
+  interdits remplaces ; vide s'il faut l'ignorer }
+Function FiSafe(S : String) : String;
+Var K : LongInt; R, C : String;
+Begin
+  R := ''; C := '';
+  For K := 1 To Length(S) + 1 Do
+    If (K > Length(S)) Or (S[K] = '\') Or (S[K] = '/') Then
+    Begin
+      While (C <> '') And ((C[Length(C)] = ' ') Or (C[Length(C)] = '.')) And (C <> '..') Do Delete(C, Length(C), 1);
+      If C = '..' Then
+      Begin
+        FiSafe := '';
+        Exit;
+      End;
+      If C <> '' Then
+        If R = '' Then R := C Else R := R + '\' + C;
+      C := '';
+    End
+    Else If S[K] In [':', '*', '?', '"', '<', '>', '|'] Then C := C + '_'
+    Else If Ord(S[K]) >= 32 Then C := C + S[K];
+  If Length(R) > 200 Then R := '';
+  FiSafe := R;
+End;
+
+{ Format Data Response FileGroupDescriptorW : la liste des fichiers du
+  client devient EXPLORER.CLP en mode 3 (les chemins dans le dossier de
+  reception) et le texte (les noms) le presse-papiers du systeme }
+Function FcListIn(Dl : LongInt) : Boolean;
+Var N, I, O, Fl, At, K, Q, T, Top : LongInt; S, Nm : String; Ok, Seen : Boolean; P, D : PBytes;
+Begin
+  FcListIn := True;
+  FcListGone;
+  If Dl < 4 Then Exit;
+  N := G32(@VcBuf, 8);
+  If N <= 0 Then Exit;
+  If N > (Dl - 4) Div 592 Then
+  Begin
+    LogMsg('Presse-papiers : liste de fichiers du client tronqu'#130'e (' + IStr(N) + ' '#130'l'#130'ments annonc'#130's).');
+    N := (Dl - 4) Div 592;
+  End;
+  If N > FcMax Then N := FcMax;
+  FiN := 0; FiFiles := 0; FiDirs := 0; FiKb := 0; FiNmLen := 0;
+  For I := 0 To N - 1 Do
+  Begin
+    O := 12 + I * 592;
+    Fl := G32(@VcBuf, O);
+    At := G32(@VcBuf, O + 36);
+    S := FiSafe(DrName(@VcBuf, O + 72, 510, Ok));
+    If Ok And (S <> '') And (FiNmLen + Length(S) + 1 <= FcNmCap) Then
+    Begin
+      FiOff[FiN] := FiNmLen;
+      FiNm[FiNmLen] := Length(S);
+      Move(S[1], FiNm[FiNmLen + 1], Length(S));
+      FiNmLen := FiNmLen + Length(S) + 1;
+      FiAttr[FiN] := At;
+      If (Fl And 4) = 0 Then FiAttr[FiN] := 0;
+      If (FiAttr[FiN] And $10) <> 0 Then
+      Begin
+        FiSize[FiN] := 0;
+        Inc(FiDirs);
+      End
+      Else
+      Begin
+        FiSize[FiN] := -1;                 { inconnue : FILECONTENTS_SIZE }
+        If (Fl And $40) <> 0 Then
+          If G32(@VcBuf, O + 64) <> 0 Then FiSize[FiN] := -2     { 4 Go ou plus }
+          Else If G32(@VcBuf, O + 68) < 0 Then FiSize[FiN] := -2 { 2 Go ou plus }
+          Else FiSize[FiN] := G32(@VcBuf, O + 68);
+        FiKb := FiKb + FcKb(FiSize[FiN]);
+        Inc(FiFiles);
+      End;
+      If (Fl And $20) <> 0 Then FiDt[FiN] := DrFtDos(G32(@VcBuf, O + 56), G32(@VcBuf, O + 60)) Else FiDt[FiN] := 0;
+      Inc(FiN);
+    End;
+  End;
+  If FiN = 0 Then Exit;
+  Inc(FcIdGen);
+  FiListId := FcIdGen;
+  { EXPLORER.CLP : mode 3, premiers niveaux (sans doublon) }
+  P := FcClp;
+  If P = Nil Then Exit;
+  S32(P, 0, 0);
+  Q := 16; T := 0; Top := 0;
+  For I := 0 To FiN - 1 Do
+  Begin
+    S := FcStr(FiNm, FiOff[I]);
+    K := Pos('\', S);
+    If K > 0 Then S := Copy(S, 1, K - 1);
+    Seen := False;
+    For K := 0 To I - 1 Do
+    Begin
+      Nm := FcStr(FiNm, FiOff[K]);
+      If (UpStr(Nm) = UpStr(S)) Or (UpStr(Copy(Nm, 1, Length(S) + 1)) = UpStr(S) + '\') Then Seen := True;
+    End;
+    Nm := FcRecv + '\' + S;
+    If (Not Seen) And (Q + Length(Nm) + 1 < ClpTxtO) And (T + Length(S) + 2 < ClipCap) Then
+    Begin
+      FcPutZ(P, Q, Nm, 255);
+      Q := Q + Length(Nm) + 1;
+      If T > 0 Then
+      Begin
+        ClipTxt[T] := 13; ClipTxt[T + 1] := 10;
+        T := T + 2;
+      End;
+      Move(S[1], ClipTxt[T], Length(S));
+      T := T + Length(S);
+      Inc(Top);
+    End;
+  End;
+  ClipTxt[T] := 0;
+  Move(ClipTxt, P^[ClpTxtO], T + 1);
+  S32(P, 4, Top); S32(P, 8, FiListId);
+  S32(P, 0, 3);
+  { RDPCLIP.DAT : liste prete, rien de recu }
+  D := FcDat;
+  If D <> Nil Then
+  Begin
+    FillChar(D^[0], 1024, 0);
+    S32(D, 0, FcMagic); S32(D, 8, FiListId); S32(D, 12, FiFiles); S32(D, 20, FiKb); S32(D, 28, FiDirs);
+    FcPutZ(D, 320, FcRecv, 250);
+    FcState(0);
+  End;
+  ClipSeen := ClipPut(T);
+  LogMsg('Presse-papiers : ' + IStr(FiFiles) + ' fichier(s) et ' + IStr(FiDirs) + ' dossier(s) (' + IStr(FiKb) +
+         ' Ko) copi'#130's chez le client ; Coller dans l''Explorateur les re'#135'oit.');
+  {$IFNDEF OS2PC}
+  If PEnv('RDPSRV_FCTEST') <> '' Then
+  Begin
+    WriteLn('FCTEST: LISTE ', FiN, ' element(s), ', FiFiles, ' fichier(s), ', FiDirs, ' dossier(s), ', FiKb, ' Ko');
+    For I := 0 To FiN - 1 Do
+      WriteLn('FCTEST:   ', FcStr(FiNm, FiOff[I]), ' taille ', FiSize[I], ' attributs ', FiAttr[I], ' date ',
+              Hex8(FiDt[I]));
+    FcState(1);
+  End;
+  {$ENDIF}
+End;
+
+{ demande au client : FILECONTENTS_SIZE (Kind 1) ou RANGE (2) de l'element FiIdx }
+Function FiAsk(Kind : LongInt) : Boolean;
+Begin
+  Inc(FiStream);
+  FiKind := Kind;
+  S32(@VcOut, 8, FiStream); S32(@VcOut, 12, FiIdx);
+  If Kind = 1 Then
+  Begin
+    S32(@VcOut, 16, 1); S32(@VcOut, 20, 0); S32(@VcOut, 24, 0); S32(@VcOut, 28, 8);
+  End
+  Else
+  Begin
+    S32(@VcOut, 16, 2); S32(@VcOut, 20, FiPos); S32(@VcOut, 24, 0);
+    S32(@VcOut, 28, MinI(FcRange, FiSize[FiIdx] - FiPos));
+  End;
+  S32(@VcOut, 32, 0);                  { clipDataId (sans verrouillage) }
+  FiWait := True;
+  FiDeadline := PTicks + 30000;
+  FiAsk := ClipSend(8, 0, 28);
+End;
+
+Procedure FiProgress;
+Var D : PBytes;
+Begin
+  D := FcDat;
+  If D <> Nil Then
+  Begin
+    S32(D, 16, FiDoneN); S32(D, 24, FiDoneKb); S32(D, 32, PTicks);
+  End;
+  If (PTicks - FiLogT >= 5000) And (FiKb > 0) Then
+  Begin
+    FiLogT := PTicks;
+    LogMsg('Presse-papiers : r'#130'ception ' + IStr(MinI(100, (FiDoneKb * 100) Div FiKb)) + ' % (' + IStr(FiDoneKb) +
+           ' Ko sur ' + IStr(FiKb) + ').');
+  End;
+End;
+
+{ element suivant de la reception (dossiers crees tout de suite, fichier
+  ouvert puis demande au client) }
+Function FiStep : Boolean;
+Var S : String; Loop, K : LongInt;
+Begin
+  FiStep := True;
+  Loop := 0;
+  While FiBusy And Not FiWait Do
+  Begin
+    If FiH = -1 Then
+    Begin
+      Inc(FiIdx);
+      Inc(Loop);
+      If FiIdx >= FiN Then
+      Begin
+        FiEnd(3, '');
+        Exit;
+      End;
+      S := FcRecv + '\' + FcStr(FiNm, FiOff[FiIdx]);
+      If (FiAttr[FiIdx] And $10) <> 0 Then
+      Begin
+        FcMkDirs(S);
+        If Loop > 64 Then Exit;        { la suite au tour suivant }
+        Continue;
+      End;
+      If FiSize[FiIdx] = -2 Then
+      Begin
+        FiEnd(4, 'fichier de 2 Go ou plus');
+        Exit;
+      End;
+      { dossiers parents (s'ils ne sont pas dans la liste) }
+      If Pos('\', FcStr(FiNm, FiOff[FiIdx])) > 0 Then
+      Begin
+        K := Length(S);
+        While (K > 0) And (S[K] <> '\') Do Dec(K);
+        FcMkDirs(Copy(S, 1, K - 1));
+      End;
+      If Not POpenWrite(S, False, FiH) Then
+      Begin
+        FiH := -1;
+        FiEnd(4, 'impossible d'''#130'crire dans ' + FcRecv);
+        Exit;
+      End;
+      FiPos := 0;
+      If FiSize[FiIdx] = -1 Then
+      Begin
+        FiStep := FiAsk(1);
+        Exit;
+      End;
+    End;
+    If FiPos >= FiSize[FiIdx] Then
+    Begin
+      FcSetTime(FiH, FiDt[FiIdx]);
+      FiClose(False);
+      Inc(FiDoneN);
+      FiProgress;
+      If Loop > 64 Then Exit;
+    End
+    Else
+    Begin
+      FiStep := FiAsk(2);
+      Exit;
+    End;
+  End;
+End;
+
+{ FILECONTENTS_RESPONSE du client }
+Function FcContentsResp(Fl, Dl : LongInt) : Boolean;
+Var N, W : LongInt;
+Begin
+  FcContentsResp := True;
+  If (Not FiBusy) Or (Not FiWait) Or (Dl < 4) Then Exit;
+  If G32(@VcBuf, 8) <> FiStream Then Exit;
+  FiWait := False;
+  If (Fl And 1) = 0 Then
+  Begin
+    FiEnd(4, 'le client refuse de donner un fichier');
+    Exit;
+  End;
+  If FiKind = 1 Then
+  Begin
+    If (Dl < 12) Or (G32(@VcBuf, 16) <> 0) Or (G32(@VcBuf, 12) < 0) Then
+    Begin
+      FiEnd(4, 'fichier de 2 Go ou plus');
+      Exit;
+    End;
+    FiSize[FiIdx] := G32(@VcBuf, 12);
+    FiKb := FiKb + FcKb(FiSize[FiIdx]);
+  End
+  Else
+  Begin
+    N := Dl - 4;
+    If N > FiSize[FiIdx] - FiPos Then N := FiSize[FiIdx] - FiPos;
+    If N > 0 Then
+    Begin
+      W := PWrite(FiH, @VcBuf[12], N);
+      If W <> N Then
+      Begin
+        FiEnd(4, 'disque plein ou erreur d'''#130'criture');
+        Exit;
+      End;
+    End;
+    If N <= 0 Then FiSize[FiIdx] := FiPos      { fin prematuree : le fichier s'arrete la }
+    Else FiPos := FiPos + N;
+    FiDoneB := FiDoneB + N;
+    FiDoneKb := FiDoneKb + (FiDoneB Shr 10);
+    FiDoneB := FiDoneB And 1023;
+  End;
+  FiProgress;
+  FcContentsResp := FiStep;
+End;
+
+{ a chaque tour de la session : demande de l'Explorateur, annulation, delai }
+Function FcPoll : Boolean;
+Var St, K : LongInt; D : PBytes;
+Begin
+  FcPoll := True;
+  If Not ClipOn Then Exit;
+  D := FcDat;
+  If (D = Nil) Or (G32(D, 0) <> FcMagic) Then Exit;
+  St := G32(D, 4);
+  If (St = 1) And Not FiBusy Then
+  Begin
+    If (FiN = 0) Or (G32(D, 8) <> FiListId) Then
+    Begin
+      FcPutZ(D, 64, 'les fichiers du client ne sont plus disponibles', 250);
+      FcState(4);
+      Exit;
+    End;
+    { nouveau Coller : dossier de reception vide, puis les elements un a un }
+    FcDelTree(FcRecv, 0);
+    { D:\RDPSRV\RECU sur le CD en direct : D:\RDPSRV d'abord }
+    If Not PIsDir(FcRecv) Then
+    Begin
+      K := Length(FcRecv);
+      While (K > 3) And (FcRecv[K] <> '\') Do Dec(K);
+      If (K > 3) And Not PIsDir(Copy(FcRecv, 1, K - 1)) Then PMkDir(Copy(FcRecv, 1, K - 1));
+      PMkDir(FcRecv);
+    End;
+    FiBusy := True; FiWait := False; FiIdx := -1; FiH := -1;
+    FiDoneN := 0; FiDoneB := 0; FiDoneKb := 0; FiT0 := PTicks; FiLogT := PTicks;
+    FcPutZ(D, 64, '', 250);
+    FcState(2);
+    LogMsg('Presse-papiers : r'#130'ception de ' + IStr(FiFiles) + ' fichier(s) et ' + IStr(FiDirs) +
+           ' dossier(s) du client (' + IStr(FiKb) + ' Ko).');
+    FcPoll := FiStep;
+    Exit;
+  End;
+  If Not FiBusy Then Exit;
+  If St = 5 Then
+  Begin
+    FiEnd(6, 'annul'#130);
+    Exit;
+  End;
+  If FiWait And (PTicks - FiDeadline >= 0) Then
+  Begin
+    FiEnd(4, 'le client ne r'#130'pond plus');
+    Exit;
+  End;
+  If Not FiWait Then FcPoll := FiStep;
+End;
+
+{$IFDEF OS2PC}
+Function DosQueryFSInfo(Disk, Level, PBuf, Cb : LongInt) : LongInt; External 'DOSCALLS';
+
+{ Ko libres de l'unite D (-1 : inconnue) }
+Function FcFreeKb(D : Char) : Double;
+Var B : Array[0..31] Of Byte; R : Double;
+Begin
+  FcFreeKb := -1;
+  If Not (UpCase(D) In ['C'..'Z']) Then Exit;
+  If DosQueryFSInfo(Ord(UpCase(D)) - 64, 1, LongInt(@B), 18) <> 0 Then Exit;
+  R := G32(@B, 12) * 1.0 * G32(@B, 4);
+  FcFreeKb := R * (G32(@B, 16) And $FFFF) / 1024;
+End;
+
+{ dossier de reception : DataDir\RECU ; sur le CD en direct (zone
+  d'ecriture de C: d'environ 540 Ko, noms en majuscules), D:\RDPSRV\RECU si
+  D: (disque virtuel) a plus de place }
+Function FcRecvDir : String;
+Var A, B : Double;
+Begin
+  FcRecvDir := DataDir + '\RECU';
+  If Length(DataDir) < 2 Then Exit;
+  A := FcFreeKb(DataDir[1]);
+  If (A < 0) Or (A >= 16384) Then Exit;
+  B := FcFreeKb('D');
+  If (UpCase(DataDir[1]) <> 'D') And (B > A) Then FcRecvDir := 'D:\RDPSRV\RECU';
+End;
+{$ENDIF}
+
+{ debut et fin de session }
+Procedure FcReset;
+Begin
+  FoH := -1; FoHIdx := -1; FoAsked := 0;
+  FoN := 0; FiN := 0; FiH := -1; FiBusy := False; FiWait := False;
+  FiTotFiles := 0; FiTotKb := 0;
+  If FcIdGen = 0 Then FcIdGen := PTicks And $FFFF;
+  {$IFDEF OS2PC}
+  FcRecv := FcRecvDir;
+  {$ELSE}
+  FcRecv := PEnv('RDPSRV_FILEOUT');
+  If FcRecv = '' Then FcRecv := DataDir + '\RECU';
+  {$ENDIF}
+End;
+
+Function FcEnd : String;
+Var D : PBytes;
+Begin
+  FoClear;
+  FcListGone;
+  D := FcDat;
+  If (D <> Nil) And (G32(D, 0) = FcMagic) Then
+  Begin
+    S32(D, 8, 0);
+    FcPutZ(D, 64, 'session du Bureau '#133' distance termin'#130'e', 250);
+    FcState(4);
+  End;
+  FcEnd := '';
+  If FiTotFiles > 0 Then FcEnd := ', fichiers re'#135'us : ' + IStr(FiTotFiles) + ' (' + IStr(FiTotKb) + ' Ko)';
+End;
+
 { --- session complete sur la socket S (adresse Ip) --- }
 Procedure RdpSession(S, Ip : LongInt);
 Var K, L, NextScan, Idle : LongInt; Ok : Boolean; Why : String;
@@ -7299,6 +8748,7 @@ Begin
   CliColorPtr := 0; CliPtrCache := 0;
   For K := 0 To 4095 Do SprRow[K] := -1;
   ClipChan := 0; ClipOn := False; ClipAsk := 0; VcLen := 0; ClipRecv := 0; ClipSent := 0;
+  FcReset;
   DrReset;
   InfoUser := ''; InfoDom := '';
   NlaUser := '';
@@ -7397,6 +8847,12 @@ Begin
         Ok := False;
         Break;
       End;
+      { fichiers du client demandes par l'Explorateur (demande 402) }
+      If Not FcPoll Then
+      Begin
+        Ok := False;
+        Break;
+      End;
       { lecteurs du client (demande 392) : Server Announce, puis requetes de RDPDR.IFS }
       If (DrChan <> 0) And Not DrOn Then
         If Not DrStart Then
@@ -7486,6 +8942,7 @@ Begin
   K := (PTicks - SessT0) Div 1000;
   If ClipOn Then Why := ', presse-papiers : ' + IStr(ClipRecv) + ' re'#135'u(s), ' + IStr(ClipSent) + ' envoy'#130'(s)'
   Else Why := '';
+  Why := Why + FcEnd;
   Why := Why + DrEnd;
   LogMsg('Session termin'#130'e : ' + SessUser + ' (' + RdpWhy + ', ' + IStr(K Div 60) + ' min ' + IStr(K Mod 60) +
          ' s, ' + IStr(TBytesOut Div 1024) + ' Ko envoy'#130's' + Why + ').');
@@ -8088,6 +9545,12 @@ Begin
     SecAdd(4, 2, SecOk, 'Canaux virtuels ignor'#130's : rien n''est partag'#130,
       'Presse-papiers, lecteurs, imprimantes et son du client ne sont pas reli'#130's '#133' OS/2-0 : pas de fichiers ' +
       'copi'#130's par la session.', 'Rien '#133' faire.');
+  { fichiers copies par le presse-papiers (demande 402) }
+  If CfgClip And CfgClipFiles Then
+    SecAdd(4, 0, SecInfo, 'Fichiers copi'#130's par le presse-papiers',
+      'Des fichiers copi'#130's chez le client sont re'#135'us (' + DataDir + '\RECU) quand on colle dans ' +
+      'l''Explorateur ; ceux copi'#130's dans OS2-Zero peuvent '#136'tre coll'#130's chez le client.',
+      'Param'#138'tres : d'#130'cochez Fichiers copi'#130's si aucun fichier ne doit passer.');
   { lecteurs du client (demande 392) }
   If CfgDrives And CfgDrvRO Then
     SecAdd(4, 1, SecOk, 'Lecteurs du client partag'#130's en lecture seule',
@@ -8099,6 +9562,10 @@ Begin
       'Un lecteur partag'#130' par le client (case Lecteurs, /drive:) devient une unit'#130' (' + Chr(65 + CfgDrvLet) +
       ': et suivantes) : OS2-Zero peut y lire, '#130'crire et supprimer. Les disques d''OS2-Zero ne sont jamais montr'#130's.',
       'Param'#138'tres : cochez Lecture seule, ou d'#130'cochez Lecteurs du client.')
+  Else If CfgClip And CfgClipFiles Then
+    SecAdd(4, 1, SecOk, 'Lecteurs du client non partag'#130's',
+      'Les lecteurs, imprimantes, ports et cartes '#133' puce du client sont refus'#130's : seuls les fichiers copi'#130's ' +
+      'par le presse-papiers passent.', 'Rien '#133' faire.')
   Else If CfgClip Then
     SecAdd(4, 1, SecOk, 'Lecteurs du client non partag'#130's',
       'Les lecteurs, imprimantes, ports et cartes '#133' puce du client sont refus'#130's : aucun fichier ne passe par ' +
@@ -8879,7 +10346,7 @@ End;
 { 1 : parametres }
 Procedure OpenSettings;
 Begin
-  DlgOpen(1, 'Param'#138'tres du serveur', 560, 412);
+  DlgOpen(1, 'Param'#138'tres du serveur', 560, 440);
   Lbl('Port d'''#130'coute (TCP) :', 12, 14, 340);
   Dummy := Entry(idE0, IStr(CfgPort), 360, 14, 90, 0);
   Lbl('D'#130'connexion apr'#138's inactivit'#130' (min, 0 : jamais) :', 12, 44, 340);
@@ -8894,13 +10361,15 @@ Begin
   Dummy := CheckBox(idChk0 + 1, 'D'#130'marrer le serveur avec OS/2 (CONFIG.SYS)', AutoStartOn, 12, 198);
   Dummy := CheckBox(idChk0 + 2, 'Pointeur dessin'#130' par le client (souris fluide)', CfgPtrCli, 12, 226);
   Dummy := CheckBox(idChk0 + 3, 'Presse-papiers partag'#130' avec le client (texte)', CfgClip, 12, 254);
+  { fichiers copies par le presse-papiers (demande 402) }
+  Dummy := CheckBox(idChk0 + 6, 'Fichiers copi'#130's par le presse-papiers (Copier / Coller)', CfgClipFiles, 36, 282);
   { lecteurs du client (demande 392) }
-  Dummy := CheckBox(idChk0 + 4, 'Lecteurs du client partag'#130's (unit'#130's de disque)', CfgDrives, 12, 282);
-  Lbl('D'#130'but :', 420, 282, 60);
-  Dummy := Entry(idE0 + 5, Chr(65 + CfgDrvLet) + ':', 484, 282, 40, 0);
-  Dummy := CheckBox(idChk0 + 5, 'Lecteurs en lecture seule (rien n'''#130'crit chez le client)', CfgDrvRO, 36, 310);
-  Lbl('TLS et NLA sont toujours exig'#130's (pas de RDP en clair).', 12, 338, 540);
-  Buttons(374);
+  Dummy := CheckBox(idChk0 + 4, 'Lecteurs du client partag'#130's (unit'#130's de disque)', CfgDrives, 12, 310);
+  Lbl('D'#130'but :', 420, 310, 60);
+  Dummy := Entry(idE0 + 5, Chr(65 + CfgDrvLet) + ':', 484, 310, 40, 0);
+  Dummy := CheckBox(idChk0 + 5, 'Lecteurs en lecture seule (rien n'''#130'crit chez le client)', CfgDrvRO, 36, 338);
+  Lbl('TLS et NLA sont toujours exig'#130's (pas de RDP en clair).', 12, 366, 540);
+  Buttons(402);
   Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(DlgCl, idE0));
 End;
 
@@ -8933,6 +10402,7 @@ Begin
   Auto := Checked(idChk0 + 1);
   CfgPtrCli := Checked(idChk0 + 2);
   CfgClip := Checked(idChk0 + 3);
+  CfgClipFiles := Checked(idChk0 + 6);
   CfgDrives := Checked(idChk0 + 4);
   CfgDrvRO := Checked(idChk0 + 5);
   CfgDrvLet := Ord(Lt[1]) - 65;
@@ -9531,6 +11001,34 @@ Begin
   ArCmd('L|12|376|K|Drives=0 : canal ignor'#130' ; DrivesReadOnly=1 : rien n'''#130'crit chez le client');
 End;
 
+{ demandes 401 et 402 : presse-papiers (canal cliprdr), texte et fichiers }
+Procedure ArPage5;
+Begin
+  ArCmd('H|Presse-papiers : canal cliprdr (MS-RDPECLIP), texte et fichiers');
+  ArCmd('B|6|24|150|68|B|Client RDP|mstsc, FreeRDP|Ctrl+C, Ctrl+V|texte, fichiers');
+  ArCmd('B|170|24|196|68|N|RDPSRV (session)|canal statique cliprdr|morceaux de 1600 o|sans SHOW_PROTOCOL');
+  ArCmd('B|380|24|118|68|P|Texte (noyau)|KrnTaskCtl|140, 141, 142|page 850');
+  ArCmd('B|512|24|114|68|G|Explorateur|EXPLORER.CLP|RDPCLIP.DAT|Copier/Coller');
+  ArCmd('D|B|156|58|170|58');
+  ArCmd('D|P|366|58|380|58');
+  ArCmd('D|G|498|58|512|58');
+  ArCmd('Z|4|100|624|88|N|Ouverture du canal et annonce des formats');
+  ArCmd('L|12|118|N|1 Capabilities (noms longs, STREAM_FILECLIP) + Monitor Ready ->');
+  ArCmd('L|12|134|B|2 <- Client Capabilities : drapeaux crois'#130's ; Format List du client');
+  ArCmd('L|12|150|N|3 Format List : texte (13, 16, 1, 7) ou FileGroupDescriptorW ->');
+  ArCmd('L|12|166|B|4 <- Format List Response ; 4 octets de remplissage par PDU');
+  ArCmd('Z|4|194|624|56|P|Texte (32 Ko au plus)');
+  ArCmd('L|12|212|P|Format Data Request : CF_UNICODETEXT, CF_TEXT (1252), CF_OEMTEXT,');
+  ArCmd('L|12|228|P|CF_LOCALE ; texte re'#135'u -> page 850 -> presse-papiers (PM, VIO, bash)');
+  ArCmd('Z|4|256|624|56|G|Fichiers : OS2-Zero -> client (Copier dans l''Explorateur)');
+  ArCmd('L|12|274|G|EXPLORER.CLP = texte du noyau : liste plate, dossiers, chemins relatifs');
+  ArCmd('L|12|290|G|FILEDESCRIPTORW (592 o) ; FILECONTENTS SIZE et RANGE lus sur le disque');
+  ArCmd('Z|4|318|624|80|R|Fichiers : client -> OS2-Zero (Coller dans l''Explorateur)');
+  ArCmd('L|12|336|R|FILELIST -> EXPLORER.CLP (mode 3) ; Coller : RDPCLIP.DAT '#130'tat 1');
+  ArCmd('L|12|352|R|-> RANGE de 64 Ko -> C:\RDPSRV\RECU ; '#130'tat 3 : l''Explorateur d'#130'place');
+  ArCmd('L|12|368|R|progression : barre d'''#130'tat et RDPSRV.LOG ; Echap : annul'#130);
+End;
+
 Procedure ArPage(N : LongInt);
 Begin
   Case N Of
@@ -9538,6 +11036,7 @@ Begin
     2 : ArPage2;
     3 : ArPage3;
     4 : ArPage4;
+    5 : ArPage5;
   End;
 End;
 
@@ -9549,11 +11048,23 @@ Begin
     2 : ArTabName := '2. Connexion';
     3 : ArTabName := '3. '#144'cran';
     4 : ArTabName := '4. Lecteurs';
+    5 : ArTabName := '5. Presse-papiers';
   End;
 End;
 
 Const
-  ArPages = 4;
+  ArPages = 5;
+
+{ onglets : quatre de 100 points, le cinquieme de 144 (demande 402) }
+Function ArTabX(K : LongInt) : LongInt;
+Begin
+  ArTabX := 6 + (K - 1) * 104;
+End;
+
+Function ArTabW(K : LongInt) : LongInt;
+Begin
+  If K = 5 Then ArTabW := 144 Else ArTabW := 100;
+End;
 
 
 Procedure ArPaint;
@@ -9564,8 +11075,8 @@ Begin
   { onglet courant : trait sous le bouton }
   For K := 1 To ArPages Do
   Begin
-    X := 6 + (K - 1) * 128;
-    If K = ArCur Then ArFill(X, ArBtnY - 4, X + 124, ArBtnY - 1, $000080);
+    X := ArTabX(K);
+    If K = ArCur Then ArFill(X, ArBtnY - 4, X + ArTabW(K), ArBtnY - 1, $000080);
   End;
 End;
 
@@ -9629,9 +11140,9 @@ Begin
   If ArFrame = 0 Then Exit;
   For K := 1 To ArPages Do
     Dummy := WinCreateWindow(ArClient, WC_BUTTON, Z(ArTabName(K)), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
-                             6 + (K - 1) * 128, ArClientH - ArBtnY - 26, 124, 26, ArClient, HWND_TOP, K, 0, 0);
+                             ArTabX(K), ArClientH - ArBtnY - 26, ArTabW(K), 26, ArClient, HWND_TOP, K, 0, 0);
   Dummy := WinCreateWindow(ArClient, WC_BUTTON, Z('Fermer'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
-                           ArW - 104, ArClientH - ArBtnY - 26, 98, 26, ArClient, HWND_TOP, 99, 0, 0);
+                           ArW - 62, ArClientH - ArBtnY - 26, 56, 26, ArClient, HWND_TOP, 99, 0, 0);
   Rc[0] := 0; Rc[1] := 0; Rc[2] := ArW; Rc[3] := ArClientH;
   Dummy := WinCalcFrameRect(ArFrame, LongInt(@Rc), 0);
   Fw := Rc[2] - Rc[0]; Fh := Rc[3] - Rc[1];

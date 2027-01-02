@@ -33784,6 +33784,15 @@ Begin
     Exit;
   End;
   Mode := RdL(P); N := RdL(P + 4);
+  { mode 3 : fichiers copies chez le client du Bureau a distance (demande
+    402), que l'Explorateur fait recevoir par RDPSRV avant de les coller }
+  If Mode = 3 Then
+  Begin
+    ShowMsg('Ces fichiers ont '#130't'#130' copi'#130's sur le poste client du Bureau '#133' distance. Collez-les ' +
+            'dans l''Explorateur OS2-Zero : il les fait recevoir puis les place dans le dossier.',
+            'Coller', MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
   Objs := ObjValid(P);
   Q := P + 16;
   For I := 1 To N Do

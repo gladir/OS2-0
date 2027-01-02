@@ -973,9 +973,10 @@ Begin
     '  (KrnSesCtl 10)|pseudo-terminal|  noyau : 25 '#133' 28|CMD.EXE ; VIO :|  KrnSesCtl 31-36|' +
     'C:\SSHSRV : CFG,|  USR AUT KEY LOG|crypto en Pascal|SFTP v3 : fichiers');
   ArCmd('B|318|97|150|301|M|Bureau '#133' distance');
+  { deux commandes : une commande ArCmd n'a que 16 champs (15 lignes) }
   ArCmd('+|RDPSRV : fen'#136'tre|  PM + fil|/START /PORT:n|port 3389|'#130'cran : PMWIN|  1012, tuiles|' +
-    '  64 x 64|clavier : KrnKbd-|  Ctl 5 balayage|verrous : KrnKbd-|  Ctl 1|souris : KrnMonIo|  MOUSE$|' +
-    'lecteurs client :|  RDPDR.IFS (R:..)|C:\RDPSRV : CFG,|  USR, PEM, LOG');
+    '  64 x 64|clavier, verrous :|  KrnKbdCtl 5, 1|souris : KrnMonIo|  MOUSE$');
+  ArCmd('+|lecteurs client :|  RDPDR.IFS (R:..)|presse-papiers :|  texte, fichiers|C:\RDPSRV : CFG,|  USR, PEM, LOG');
   ArCmd('B|474|97|150|301|G|Fichiers (ZeroSMB)');
   ArCmd('+|ZEROSMB : fen'#136'tre|  PM + fil|  DosCreateThread|/START attend PM|  (KrnSesCtl 10)|' +
     'ports 445 et 139|SMB 2.0.2 '#133' 3.1.1|NTLMv2, sign'#130',|  AES-CCM/GCM|16 cnx, select|partage : dossier|' +
