@@ -5956,6 +5956,7 @@ Var
   DrLetters : String[80];              { pour le panneau Session }
   DrMod, DrFNext, DrFDone, DrFOnline, DrFDrives : LongInt;
   DrTestIdx : LongInt;
+  DrLastIo : LongInt;                  { derniere requete envoyee (PTicks) }
 
 { appel d'un point d'entree de RDPDR.IFS (convention _System) }
 {$IFDEF OS2PC}
@@ -6573,6 +6574,7 @@ Begin
   S32(@DrOut, 4, Dev); S32(@DrOut, 8, Fid); S32(@DrOut, 12, DrCurCid);
   S32(@DrOut, 16, Maj); S32(@DrOut, 20, Mn);
   DrT0 := PTicks;
+  DrLastIo := DrT0;
   DrSubmit := DrSend(N);
 End;
 
@@ -7235,7 +7237,45 @@ Begin
   { 8. erreurs attendues }
   S := DrT(OP_CREATE, Dev, 0, LongInt($80100000), 1, $60, 0, 3, '\FICHIER_ABSENT.TXT', Nil, 0);
   TstRes('fichier absent', (S = ST_NO_SUCH_FILE) Or (S = LongInt($C0000034)), StHex(S));
-  { 9. fichier laisse pour la comparaison cote client }
+  { 9. dossier vide supprime apres des requetes en mauvaise casse (suite
+    des requetes de RDPDR.IFS pour RD avec un client sensible a la casse).
+    FreeRDP 2 ouvre sans erreur un dossier ecrit dans une autre casse, mais
+    ne le supprime pas : RDPDR.IFS refait alors le chemin (FixCase) }
+  S := DrT(OP_CREATE, Dev, 0, LongInt($C0100000), 2, $21, $10, 3, '\Rdpcase', Nil, 0);
+  If S = 0 Then Dummy := DrT(OP_CLOSE, Dev, G32(@DrRsp, 8), 0, 0, 0, 0, 0, '', Nil, 0);
+  S := DrT(OP_CREATE, Dev, 0, $110081, 1, 1, 0, 7, '\RDPCASE', Nil, 0);
+  If S = 0 Then Dummy := DrT(OP_CLOSE, Dev, G32(@DrRsp, 8), 0, 0, 0, 0, 0, '', Nil, 0);
+  WriteLn('DRTEST:        dossier en mauvaise casse ouvert (FILE_DIRECTORY_FILE) : ', StHex(S));
+  S := DrT(OP_CREATE, Dev, 0, $110081, 1, 0, 0, 7, '\RDPCASE', Nil, 0);
+  If S = 0 Then Dummy := DrT(OP_CLOSE, Dev, G32(@DrRsp, 8), 0, 0, 0, 0, 0, '', Nil, 0);
+  WriteLn('DRTEST:        dossier en mauvaise casse ouvert (options 0) : ', StHex(S));
+  { FreeRDP 2 sous Linux : un dossier est trouve sans tenir compte de la
+    casse (le chemin garde la mauvaise casse), pas un fichier }
+  WriteLn('DRTEST:        consultation en mauvaise casse : dossier \RDPCASE ', StHex(TstStat(Dev, '\RDPCASE', A, Sz, T)),
+          ', fichier \README.MD ', StHex(TstStat(Dev, '\README.MD', A, Sz, T)));
+  S := DrT(OP_CREATE, Dev, 0, $110081, 1, 0, 0, 7, '\Rdpcase', Nil, 0);
+  If S = 0 Then
+  Begin
+    Fid := G32(@DrRsp, 8);
+    S := DrT(OP_QINFO, Dev, Fid, 4, 0, 0, 0, 0, '', Nil, 0);
+    TstRes('dossier ouvert sans FILE_DIRECTORY_FILE', (S = 0) And ((G32(@DrRsp, 16) And $10) <> 0),
+           'attributs ' + HexB(G32(@DrRsp, 16)) + 'h');
+    S := DrT(OP_QDIR, Dev, Fid, 1, 0, 0, 0, 0, '\RDPCASE\*', Nil, 0);
+    WriteLn('DRTEST:        liste en mauvaise casse : ', StHex(S));
+    S := DrT(OP_QDIR, Dev, Fid, 1, 0, 0, 0, 0, '\Rdpcase\*', Nil, 0);
+    K := 0;
+    While (S = 0) And (K < 10) Do
+    Begin
+      S := DrT(OP_QDIR, Dev, Fid, 0, 0, 0, 0, 0, '', Nil, 0);
+      Inc(K);
+    End;
+    WriteLn('DRTEST:        liste : ', K, ' entree(s) de plus, fin ', StHex(S));
+    S := DrT(OP_SETINFO, Dev, Fid, 13, 1, 0, 0, 0, '', Nil, 0);
+    Dummy := DrT(OP_CLOSE, Dev, Fid, 0, 0, 0, 0, 0, '', Nil, 0);
+  End;
+  C := TstStat(Dev, '\Rdpcase', A, Sz, T);
+  TstRes('dossier \Rdpcase supprime (casse)', (S = 0) And (C <> 0), StHex(S) + ', puis ' + StHex(C));
+  { 10. fichier laisse pour la comparaison cote client }
   If PEnv('RDPSRV_DRTEST') = 'keep' Then
   Begin
     Same := TstWrite(Dev, '\RDPKEEP.BIN', 2500000);
@@ -7341,6 +7381,9 @@ Begin
           Break;
         End;
         NextScan := PTicks + CfgScanMs;
+        { transfert en cours sur un lecteur du client : ecran examine 4 fois
+          moins souvent (le chiffrement TLS est partage avec les fichiers) }
+        If (DrNDev > 0) And (PTicks - DrLastIo < 500) Then NextScan := PTicks + 4 * CfgScanMs;
       End;
       { presse-papiers (demande 391) : Monitor Ready, puis copies d'OS2-Zero }
       If (ClipChan <> 0) And Not ClipOn Then

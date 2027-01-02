@@ -241,6 +241,7 @@ Var
   DrBusy, InitDone : Boolean;
   LastMsg : String;
   LastPath : String;                            { chemin employe par le dernier DrCall }
+  StatRel : String;                             { chemin trouve par StatPath (casse du client) }
   { reponse de la derniere requete }
   RStatus, RFid, RN, RAttr, RSize, RTime, RDir, RLen : LongInt;
   { objet consulte (StatPath) }
@@ -650,6 +651,7 @@ End;
 Function StatPath(D : LongInt; Rel : String) : LongInt;
 Var S, Fid : LongInt;
 Begin
+  StatRel := Rel;
   If Rel = '' Then
   Begin
     CpAttr := $10; CpSize := 0; CpTime := (1 Shl 21) Or (1 Shl 16);
@@ -669,6 +671,7 @@ Begin
     Exit;
   End;
   Fid := RFid;
+  StatRel := Copy(LastPath, 2, 255);
   S := InfoOf(D, Fid);
   DrClose(D, Fid);
   StatPath := NtErr(S);
@@ -1435,6 +1438,10 @@ Begin
     Else
     Begin
       If Dir Then Opt := FILE_DIRECTORY_FILE Else Opt := FILE_NON_DIRECTORY_FILE;
+      { FreeRDP 2 (Linux) trouve un dossier sans tenir compte de la casse
+        mais garde le chemin demande, qu'il ne sait ensuite ni lister ni
+        supprimer : chemin refait avec la casse du client }
+      If Dir Then Rel := Copy(FixCase(Vols[D].Dev, '\' + StatRel), 2, 255) Else Rel := StatRel;
       S := DrCall(OP_CREATE, Vols[D].Dev, 0, DELETE_ACC Or FILE_READ_ATTRIBUTES Or SYNCHRONIZE Or FILE_LIST_DIRECTORY,
                   FILE_OPEN, Opt, 0, FILE_SHARE_RW Or 4, '\' + Rel, 0, 0);
       R := NtErr(S);
@@ -1442,8 +1449,8 @@ Begin
       Begin
         Fid := RFid;
         { un dossier non vide n'est pas supprime (certains clients le
-          videraient) }
-        If Dir And DirHasFiles(D, Fid, Rel) Then R := ERROR_ACCESS_DENIED
+          videraient) ; chemin avec la casse du client (LastPath) }
+        If Dir And DirHasFiles(D, Fid, Copy(LastPath, 2, 255)) Then R := ERROR_ACCESS_DENIED
         Else R := NtErr(DrCall(OP_SETINFO, Vols[D].Dev, Fid, FileDispositionInformation, 1, 0, 0, 0, '', 0, 0));
         DrClose(D, Fid);
       End;
@@ -1534,6 +1541,8 @@ Begin
   R := StatPath(D, Src);
   If R = NO_ERROR Then
   Begin
+    { casse du client (voir RemovePath) }
+    If (CpAttr And $10) <> 0 Then Src := Copy(FixCase(Vols[D].Dev, '\' + StatRel), 2, 255) Else Src := StatRel;
     { la destination ne doit pas exister (sauf le meme nom, autre casse) }
     If (UpStr(Src) <> UpStr(Dst)) And (StatPath(D, Dst) = NO_ERROR) Then R := ERROR_ACCESS_DENIED
     Else
@@ -1610,7 +1619,9 @@ Begin
     Exit;
   End;
   Fid := RFid;
-  Rel2 := Copy(LastPath, 2, 255);                { casse du client (FixCase) }
+  { casse du client (FixCase) ; FreeRDP 2 ouvre sans erreur un dossier
+    ecrit dans une autre casse, mais la liste echoue : DrCall la refait }
+  Rel2 := Copy(LastPath, 2, 255);
   T := (1 Shl 21) Or (1 Shl 16);
   P := 0; Finds[F].N := 0;
   { . et .. dans un sous-dossier (comme HPFS) }
