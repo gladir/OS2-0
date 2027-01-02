@@ -12762,3 +12762,21 @@ sont acceptes sans effet (proprietaire root). Limites : noms de 255
 caracteres, fichiers de moins de 2 Go, pas d'archives multivolumes.
 Codes de sortie : 0 succes, 1 differences, 2 erreur. "TAR --help" donne
 l'aide complete en francais ; voir aussi VIEW CMDREF TAR.
+
+Bureau a distance : lecteurs du client partages (RDPDR.IFS)
+-----------------------------------------------------------
+
+Le Serveur Bureau a distance (RDPSRV.EXE) sert maintenant le canal
+rdpdr : quand le client partage ses lecteurs (case Lecteurs de la
+Connexion Bureau a distance de Windows, option /drive:nom,chemin de
+FreeRDP), chacun devient une unite d'OS2-Zero le temps de la session,
+a partir de R: (S:, T:...), avec le nom du partage comme nom de volume.
+CMD.EXE (DIR, TYPE, COPY, MOVE, MD, RD, DEL, REN), l'Explorateur, le
+Bloc-notes et tous les programmes y lisent et y ecrivent. Le systeme
+de fichiers RDPDR.IFS est attache par RDPSRV et detache a la fin de la
+session. Serveur -> Parametres : case "Lecteurs du client partages"
+(cochee par defaut), premiere lettre, et case "Lecteurs en lecture
+seule" (rien n'est ecrit chez le client). Les ports, imprimantes et
+cartes a puce du client sont refuses ; les disques d'OS2-Zero ne sont
+jamais montres au client. Le journal RDPSRV.LOG note les lecteurs et
+le nombre de fichiers lus et ecrits, jamais leur contenu.
