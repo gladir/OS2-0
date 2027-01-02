@@ -12794,3 +12794,24 @@ seule" (rien n'est ecrit chez le client). Les ports, imprimantes et
 cartes a puce du client sont refuses ; les disques d'OS2-Zero ne sont
 jamais montres au client. Le journal RDPSRV.LOG note les lecteurs et
 le nombre de fichiers lus et ecrits, jamais leur contenu.
+
+Support 24x7 (dossier Outils reseau)
+------------------------------------
+
+Support 24x7 (SUPPORT.EXE, source APPS/SUPPORT.PAS) surveille des
+sites Web : chaque minute (intervalle reglable), il demande la page de
+chaque site en http:// ou https:// (TLS32) et verifie qu'elle est
+valable. Un code 2xx est bon ; une redirection 3xx est suivie (5 au
+plus) ; un code 4xx ou 5xx, un delai depasse, une connexion refusee,
+un nom introuvable, une erreur TLS ou un texte attendu absent comptent
+comme un echec. Apres N echecs de suite (2 par defaut), le site passe
+EN PANNE et un courriel d'alerte part aux destinataires de la
+configuration ; un second courriel suit au retour du site, avec la
+duree de la panne. Options > Parametres : serveur SMTP, port (25, 587
+ou 465), STARTTLS ou TLS direct, AUTH LOGIN ou PLAIN, expediteur,
+destinataires ; bouton Courriel d'essai. Le mot de passe n'est jamais
+affiche ni ecrit au journal ; il est masque (pas chiffre) dans
+C:\SUPPORT.CFG. Journal : C:\SUPPORT.LOG (D:\ depuis le CD-ROM).
+Menus Fichier, Sites, Surveillance, Options et Aide ; tableau a
+voyants, temps de reponse, disponibilite, historique. En ligne de
+commande : SUPPORT /CHECK adresse [texte], /ROUND, /MAIL et /TEST.
