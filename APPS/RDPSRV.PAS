@@ -8544,7 +8544,7 @@ End;
 Function AutoStartOn : Boolean; Forward;
 
 Procedure PaintMain(H : LongInt);
-Var Hps, K, Y, W : LongInt; Rc : Array[0..3] Of LongInt; S : String;
+Var Hps, K, Y, W, NL : LongInt; Rc : Array[0..3] Of LongInt; S : String;
 Begin
   Hps := WinBeginPaint(H, 0, 0);
   Dummy := GpiCreateLogColorTable(Hps, 0, 3, 0, 0, 0);
@@ -8608,7 +8608,9 @@ Begin
   Txt(Hps, 20, 290, 'Connexions : ' + IStr(StatConn) + '   authentifications refus'#130'es : ' + IStr(StatFail) +
       '   autres refus : ' + IStr(StatRefused), 0);
   Y := 310;
-  For K := MaxI(0, LogSeq - 12) To LogSeq - 1 Do
+  { les lignes les plus recentes qui tiennent dans le cadre }
+  NL := MaxI(1, MinI(12, (PaintH - 12 - Y) Div 16));
+  For K := MaxI(0, LogSeq - NL) To LogSeq - 1 Do
   Begin
     If Y + 16 > PaintH - 12 Then Break;
     Txt(Hps, 20, Y, Copy(LogRing[K And 15], 1, (W - 40) Div 8), ClrDark);
