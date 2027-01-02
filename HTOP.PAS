@@ -104,9 +104,12 @@ Program Htop;
   de SSHSRV, console serie COM1 : KrnSesCtl 30), sequences ANSI ecrites sur
   la sortie standard (ESC[ligne;colonneH, ESC[0;3x;4xm), seulement pour les
   cellules changees, comme North Commander en mode texte : le noyau les
-  transmet au terminal (CP850 -> UTF-8). La taille d'un terminal n'est pas
-  transmise a la session : 80 x 25, ou les variables COLUMNS et LINES
-  (SET LINES=40). L'ecran alterne du terminal (ESC[?1049h) garde ce qui
+  transmet au terminal (CP850 -> UTF-8). La taille d'un terminal est
+  celle de l'ecran de la session (VioGetMode), que SSHSRV regle d'apres
+  la fenetre du client (pty-req, window-change : KrnSesCtl 33, 80 x 25 a
+  160 x 64) ; les variables COLUMNS et LINES (SET LINES=40) la
+  remplacent ; la console serie reste en 80 x 25 (demande 403 : avant,
+  HTOP prenait toujours 80 x 25 dans un terminal). L'ecran alterne du terminal (ESC[?1049h) garde ce qui
   etait affiche avant HTOP.
   Clavier : KbdCharIn sans attente (le noyau traduit les sequences du
   terminal, ESC[11~, ESC OP..., en touches), attente par DosSleep(10)
@@ -552,16 +555,24 @@ Procedure ScreenSize;
 Var Md : Array[0..17] Of Word; V : LongInt;
 Begin
   ScrW := 80; ScrH := 25;
-  If Ansi Or TestMode Then
+  If TestMode Then Exit;
+  If Ansi Then
   Begin
+    { terminal (demande 403) : la taille de l'ecran de la session, que
+      SSHSRV donne au noyau d'apres pty-req et window-change (KrnSesCtl
+      33) ; COLUMNS et LINES la remplacent si elles sont definies }
+    FillChar(Md, SizeOf(Md), 0);
+    Md[0] := 12;
+    If VioGetMode(LongInt(@Md), 0) = 0 Then
+    Begin
+      If (Md[2] >= 80) And (Md[2] <= MAXW) Then ScrW := Md[2];
+      If (Md[3] >= 24) And (Md[3] <= MAXH) Then ScrH := Md[3];
+    End;
     If StrNum(EnvStr('COLUMNS'), V) Then
       If (V >= 80) And (V <= MAXW) Then ScrW := V;
     If StrNum(EnvStr('LINES'), V) Then
       If (V >= 24) And (V <= MAXH) Then ScrH := V;
-    If TestMode Then
-    Begin
-      ScrW := 80; ScrH := 25;
-    End;
+    If ScrW * ScrH > MAXC Then ScrH := MAXC Div ScrW;
     Exit;
   End;
   FillChar(Md, SizeOf(Md), 0);
@@ -2489,11 +2500,17 @@ Begin
   T0 := KTicks;
   While Not Quit Do
   Begin
-    If Not Ansi Then
+    K := ScrW * 1000 + ScrH;
+    ScreenSize;
+    If K <> ScrW * 1000 + ScrH Then
     Begin
-      K := ScrW * 1000 + ScrH;
-      ScreenSize;
-      If K <> ScrW * 1000 + ScrH Then Invalidate;
+      { taille changee : tout redessiner (le terminal est efface d'abord) }
+      If Ansi Then
+      Begin
+        OutS(#27'[0m'#27'[2J');
+        OutFlush;
+      End;
+      Invalidate;
     End;
     Render;
     ScrFlush;

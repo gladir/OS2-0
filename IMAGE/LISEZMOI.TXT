@@ -798,14 +798,20 @@ Touches : F1/h aide, F2 configuration (gardee dans C:\HTOP.CFG), F3 /
 chercher, F4 \ filtrer, F5 t arbre, F6 trier (P M T N, I inverse),
 F7 F8 priorite (classe OS/2 traduite en nice), F9 k signal (arret du
 processus), Espace marquer, u utilisateur, K noyau, Z pause, F10 q
-quitter. Dans un terminal SSH, la taille est 80 x 25, ou les variables
-COLUMNS et LINES (SET COLUMNS=100, SET LINES=40).
+quitter. Dans un terminal SSH, la taille est celle de la fenetre du
+client, ou les variables COLUMNS et LINES (SET COLUMNS=100, SET
+LINES=40).
   HTOP [-d dixiemes] [-s colonne] [-u [nom]] [-p pid,...] [-t] [-C]
        [-F filtre] [--readonly] [-h] [-v] [/TEST]
 Non repris de htop (pas d'equivalent dans OS2-Zero) : fils un par un,
 lsof, strace, environnement, affinite, priorite d'E/S, signaux autres
 que l'arret, arguments des processus, memoire partagee, souris.
 Voir la page Commandes du wiki (Commande HTOP).
+Corrige (demande 403) : dans une session SSH, HTOP prenait toujours
+80 x 25. Il lit maintenant la taille de l'ecran de la session
+(VioGetMode), que SSHSRV regle d'apres la fenetre du client (pty-req,
+window-change), et redessine tout quand elle change pendant qu'il
+tourne (80 x 25 au moins, 160 x 64 au plus).
 
 MODE
 ----
