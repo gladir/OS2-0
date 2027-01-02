@@ -9338,6 +9338,10 @@ Begin
           { dossier Developer Kit : Jovial Developer (JOVDEV, demande 404),
             EDI MDI de JOVIALC }
           (U = 'JOVDEV.EXE') Or
+          { dossier Developer Kit : compilateur Java (JAVAC, demande 406 :
+            fichiers .class, ou executables OS/2, Windows et DOS avec /T:) ;
+            exemples .JAV dans C:\JAVA }
+          (U = 'JAVAC.EXE') Or
           { dossier Developer Kit : compilateur Ruby (RUBYC) et son EDI
             Ruby Developer (RUBYDEV) ; exemples .RB dans C:\RUBY }
           (U = 'RUBYC.EXE') Or (U = 'RUBYDEV.EXE') Or

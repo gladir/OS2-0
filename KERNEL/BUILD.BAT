@@ -911,6 +911,11 @@ ECHO == TypeScript Developer (OS2PC : APPS\TSDEV.PAS, EDI de TSC.EXE)
 IF NOT EXIST ..\BUILD\CD\TSDEV.EXE GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\TS\NUL MD ..\BUILD\CD\TS
 COPY ..\IMAGE\TS\*.* ..\BUILD\CD\TS > NUL
+REM Dossier Developer Kit : JAVAC (JAVAC.PAS de la racine ; demande 406),
+REM compilateur Java de DEV-COOLS (fichiers .class, ou executables OS/2,
+REM Windows et DOS avec /T:) ; exemples IMAGE\JAVA dans C:\JAVA
+IF NOT EXIST ..\BUILD\CD\JAVA\NUL MD ..\BUILD\CD\JAVA
+COPY ..\IMAGE\JAVA\*.JAV ..\BUILD\CD\JAVA > NUL
 
 REM Dossier Developer Kit : PL1C (PL1C.PAS de la racine ; demande 270),
 REM compilateur PL/I de DEV-COOLS (cibles OS/2, Windows et DOS) ; PL/1

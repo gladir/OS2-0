@@ -89,6 +89,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
   - [Nouveau (demande 370) : explorateur de dossier](#nouveau-demande-370--explorateur-de-dossier)
   - [Nouveau (demande 370) : Fichier, Télécharger un projet](#nouveau-demande-370--fichier-télécharger-un-projet)
   - [Corrigé (demande 375) : accents de git et github.com sans mandataire](#corrigé-demande-375--accents-de-git-et-githubcom-sans-mandataire)
+- [JAVAC, compilateur Java (JAVAC.PAS) (nouveau, demande 406)](#javac-compilateur-java-javacpas-nouveau-demande-406)
 - [Vitrine Studio (APPS/DEVENV.PAS)](#vitrine-studio-appsdevenvpas)
   - [Télécharger un projet (nouveau, demande 319)](#télécharger-un-projet-nouveau-demande-319)
   - [Nouveau (demande 322) : coloration HTML, ASP.NET, CSS et JavaScript](#nouveau-demande-322--coloration-html-aspnet-css-et-javascript)
@@ -3860,6 +3861,60 @@ Sur le disque dur HPFS de MIGTOOLS, carte e1000, par le mandataire de la machine
 <i>Essais (QEMU, CD en direct, carte e1000, sans <code>HTTPS_PROXY</code>, deux projets écrits dans RUBYDEV.INI) : Télécharger corail-Purple (github.com) réussit et ouvre le dossier dans l'Explorateur ; Télécharger « essai » (<code>https://10.0.2.2:4465/essai</code>, un <code>openssl s_server -groups P-521</code> de la machine hôte) échoue et la boîte cite « connexion sécurisée impossible à 10.0.2.2 (TLS : Le serveur refuse la connexion TLS (alerte handshake_failure).) », accents compris, comme la fenêtre Messages.</i>
 
 <b>Corrigé : Ctrl+F9 sur un source sans nom.</b> Dans Ruby Developer, <b>Exécuter</b> (Ctrl+F9) sur un source jamais enregistré ouvrait bien la boîte <b>Enregistrer sous</b>, mais après OK l'EDI ne faisait que compiler : le programme n'était pas lancé. Après l'enregistrement, l'EDI reprenait la commande <b>Compiler</b>, qui efface la demande d'exécution. Il reprend maintenant <b>Exécuter</b> : enregistrement, compilation, puis exécution, comme dans Jovial Developer, où le défaut avait été vu (demande 404). La même correction a été faite dans Pascal/4, Zero C#, Ada, Modula-2, Oberon, Fortran 77, Cobol, C++, Rust, PL/1 et Ruby Developer ; les autres EDI du Developer Kit reprenaient déjà la bonne commande.
+
+## JAVAC, compilateur Java (JAVAC.PAS) (nouveau, demande 406)
+
+<b>JAVAC</b> (JAVAC.EXE, source [JAVAC.PAS](https://github.com/gladir/OS2-0/blob/main/JAVAC.PAS), un seul fichier d'environ 88 700 lignes compilé par OS2PC, sans <code>{$I}</code>) est un compilateur <b>Java</b> (langage de Java 21 : génériques, lambdas et références de méthode, records, enums, interfaces avec méthodes par défaut, <code>switch</code> en expression, motifs, <code>var</code>, blocs de texte, classes internes, locales et anonymes). C'est le portage des compilateurs Java du dépôt DEV-COOLS : <b>JAVAC.PAS</b> (Java vers fichiers <code>.class</code>) en est le cœur, repris tel quel ; <b>JAVACW32.PAS</b> (Java vers PE Win32) et <b>JAVAC86.PAS</b> (Java vers 8086, modèle SMALL) ont donné les cibles natives et le modèle mémoire de la cible DOS. Les écrivains LX et MZ suivent ceux d'[ADAC](#adac-compilateur-ada-adacpas) et de [RUSTC](#rustc-compilateur-rust-rustcpas), avec les mêmes options <code>/T:</code> et <code>/O:</code>. Quatre cibles :
+<ul>
+<li><code>/T:JVM</code> (par défaut) : un fichier <code>.class</code> par classe, comme le <code>javac</code> du JDK (version de classe 55, Java 11, par défaut ; <code>-target</code> / <code>--release</code> de 8 à 25) ;</li>
+<li><code>/T:OS2</code> : exécutable <b>LX</b> 32 bits qui n'importe que DOSCALLS.DLL, par ordinal (DosWrite, DosRead, DosExit, DosAllocMem, DosQuerySysInfo, DosGetInfoBlocks, DosSleep), pour OS2-Zero et OS/2 Warp ;</li>
+<li><code>/T:WIN</code> : exécutable <b>PE</b> 32 bits en mode console qui n'importe que KERNEL32.DLL ;</li>
+<li><code>/T:DOS</code> : exécutable <b>MZ</b> pour MS-DOS (code 80386 en mode réel, préfixes 66h/67h).</li>
+</ul>
+Ligne de commande : <code>JAVAC [options] fichier.java [autres.java ...]</code> (l'extension <code>.JAV</code> des noms 8.3 est acceptée). Les options sont celles de javac : <code>-d</code>, <code>-cp</code> / <code>-classpath</code>, <code>-sourcepath</code>, <code>-encoding</code>, <code>-source</code>, <code>-target</code>, <code>--release</code>, <code>-g</code>, <code>-parameters</code>, <code>-nowarn</code>, <code>-deprecation</code>, <code>-Xlint</code>, <code>-Werror</code>, <code>-Xmaxerrs</code>, <code>-verbose</code>, <code>-version</code>, <code>-help</code>, <code>@fichier</code> ; et celles d'OS2-Zero :
+<ul>
+<li><code>/T:JVM</code>, <code>/T:OS2</code>, <code>/T:WIN</code>, <code>/T:DOS</code> : la cible ;</li>
+<li><code>/O:fichier</code> : nom de l'exécutable (par défaut le nom du premier source, avec <code>.EXE</code>) ;</li>
+<li><code>/JDK:répertoire</code> : sources <code>java/...</code> lues dans ce répertoire au lieu de la bibliothèque intégrée ;</li>
+<li><code>/?</code>, <code>-help</code> : aide en français.</li>
+</ul>
+Les messages ont la forme de javac : <code>FICHIER.JAV:5: erreur: types incompatibles : String ne peut pas etre converti en int</code>, suivie de la ligne fautive et d'un <code>^</code> sous la position, puis le nombre d'erreurs. Le code de sortie vaut 0 (réussite), 1 (erreurs ou fichier introuvable) ou 2 (ligne de commande vide, cible inconnue).
+
+<b>Comment se fait la compilation native.</b> JAVAC ne lit pas le Java une deuxième fois : les sources sont d'abord compilées en <code>.class</code> en mémoire (sans les écrire), avec les classes de la bibliothèque dont le programme a besoin. Celles-ci viennent d'une petite bibliothèque Java écrite dans le source de JAVAC (143 classes : <code>java.lang</code>, <code>java.util</code>, <code>java.util.function</code> et la console de <code>java.io</code>). Puis JAVAC analyse les classes (pool de constantes, champs, méthodes, tables d'exceptions, BootstrapMethods), place les objets et les vtables, cherche les types atteignables depuis <code>main</code> (seules les méthodes utiles sont traduites) et traduit chaque méthode du bytecode vers le 80386 : la pile de la JVM devient la pile de la machine, les variables locales sont dans le cadre EBP, les appels virtuels passent par la vtable, les appels d'interface par une table d'interfaces, <code>invokedynamic</code> (lambdas, concaténation de chaînes, méthodes des records) est résolu à la compilation. Une exception remonte la chaîne des cadres EBP à l'aide d'une table des méthodes ; l'initialisation d'une classe (<code>&lt;clinit&gt;</code>) se fait à son premier usage, comme dans la JVM. Pour DOS, le tas est lu par ES:EBX, les accès au cadre et au tas prennent l'adressage 16 bits quand il suffit, les contrôles (référence nulle, indice hors du tableau) passent par de petites routines communes et un tableau constant (<code>int[] t = {...}</code> d'au moins quatre éléments) est copié depuis les données au lieu d'être rempli instruction par instruction : c'est ce qui fait tenir les exemples dans les 64 Ko de code.
+
+<b>Ce que chaque cible accepte, franchement.</b> Comme tout passe par le bytecode, le <b>langage</b> est le même pour les quatre cibles : tout ce que JAVAC compile en <code>.class</code> se compile aussi en natif. Ce qui diffère, c'est la <b>bibliothèque</b> et l'exécution :
+<ul>
+<li><b>/T:JVM</b> : tout le langage et toute l'API standard (JAVAC connaît les signatures d'environ 3 900 classes publiques du JDK 21 : java.base, AWT et Swing, java.sql, java.xml, java.net.http...) ; les <code>.class</code> s'exécutent dans une JVM.</li>
+<li><b>/T:OS2, /T:WIN et /T:DOS</b> : seulement les classes de la bibliothèque intégrée : <code>Object</code>, <code>String</code>, <code>StringBuilder</code>, <code>StringBuffer</code>, les enveloppes (<code>Integer</code>, <code>Long</code>, <code>Double</code>, <code>Character</code>...), <code>Math</code>, <code>System</code> (<code>out</code>, <code>err</code>, <code>in</code>, <code>currentTimeMillis</code>, <code>nanoTime</code>, <code>arraycopy</code>, <code>exit</code>), <code>Thread</code>, <code>Enum</code>, <code>Record</code>, les exceptions de java.lang ; <code>ArrayList</code>, <code>LinkedList</code>, <code>ArrayDeque</code>, <code>HashMap</code>, <code>LinkedHashMap</code>, <code>TreeMap</code>, <code>HashSet</code>, <code>LinkedHashSet</code>, <code>TreeSet</code>, <code>Arrays</code>, <code>Collections</code>, <code>Objects</code>, <code>Optional</code>, <code>Random</code>, <code>Scanner</code>, <code>StringJoiner</code>, <code>Iterator</code> et <code>Comparator</code> ; les interfaces de <code>java.util.function</code> ; <code>BufferedReader</code>, <code>InputStreamReader</code> et <code>PrintStream</code> sur la console. <code>String.format</code> et <code>printf</code> connaissent <code>%d</code>, <code>%s</code>, <code>%f</code>, <code>%x</code>, <code>%c</code>, <code>%n</code>, la largeur et la précision. Une classe absente (<code>java.util.stream</code>, <code>java.time</code>, <code>java.nio</code>, <code>java.net</code>, AWT, Swing) donne une erreur de compilation « symbole introuvable », pas un programme faux.</li>
+<li>Limites des cibles natives : pas de ramasse-miettes (la mémoire n'est jamais rendue) ; <code>Thread.start()</code> exécute le fil tout de suite, jusqu'au bout (pas de vrais fils ; <code>synchronized</code> est accepté et sans effet) ; pas de réflexion ni de chargement de classes à l'exécution ; pas de contrôle de type à l'écriture dans un tableau d'objets (<code>ArrayStoreException</code>) ; une exception non rattrapée écrit <code>Exception in thread "main"</code> et son message, sans les lignes <code>at ...</code>.</li>
+<li>En plus pour <b>/T:DOS</b> : 64 Ko de code, 64 Ko de données et une pile de 64 Ko ; le tas va jusqu'à la fin de la mémoire conventionnelle ; un tableau fait au plus 65 520 octets. Un programme trop gros est refusé par JAVAC avec un message, il n'est pas tronqué.</li>
+</ul>
+
+<b>Exemples</b> (dans <code>C:\JAVA</code>) : BONJOUR.JAV (premier programme, arguments de la ligne de commande), BOUCLES.JAV (<code>for</code>, <code>while</code>, <code>do</code>-<code>while</code>, <code>break</code>, <code>continue</code> et étiquettes), CHAINES.JAV (String et StringBuilder), CLASSES.JAV (classes, héritage, classe abstraite, constructeurs, polymorphisme, <code>static</code>), COLLECT.JAV (ArrayList, HashMap, itérateurs, tri), EXCEPT.JAV (<code>try</code>, <code>catch</code>, <code>finally</code>, <code>throw</code>, exceptions propres), GENERIQ.JAV (classes et méthodes génériques, bornes), INTERFAC.JAV (interfaces, méthodes par défaut et statiques), LAMBDAS.JAV (lambdas, références de méthode, <code>java.util.function</code>), TABLEAUX.JAV (tableaux à une et deux dimensions, tri, recherche) et ERREURS.JAV (trois erreurs voulues, pour voir les messages). Taille des exécutables des exemples, en octets :
+
+<table>
+<tr><th>Exemple</th><th>/T:OS2 (LX)</th><th>/T:WIN (PE)</th><th>/T:DOS (MZ)</th></tr>
+<tr><td>BONJOUR</td><td>46 119</td><td>30 720</td><td>38 712</td></tr>
+<tr><td>CHAINES</td><td>72 529</td><td>51 712</td><td>67 976</td></tr>
+<tr><td>COLLECT</td><td>83 810</td><td>58 880</td><td>77 424</td></tr>
+<tr><td>LAMBDAS</td><td>55 752</td><td>36 352</td><td>46 096</td></tr>
+</table>
+
+JAVAC.EXE fait 6,7 Mo (la table des classes du JDK est dans le programme) ; MKZEXE le compresse à environ 1,2 Mo sur le CD. Dans QEMU, <code>JAVAC BONJOUR.JAV</code> prend environ 2,3 s et une compilation native environ 5,7 s.
+
+<img width="640" height="480" alt="JAVAC dans une fenêtre OS/2 : fichier .class, puis exécutables OS/2 et Windows" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/JAVAC.png" />
+<img width="640" height="480" alt="Exécutables DOS produits par JAVAC /T:DOS dans la fenêtre DOS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/JAVACDOS.png" />
+<img width="640" height="480" alt="JAVAC /? : aide en français et cibles natives" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/JAVACAIDE.png" />
+<img width="640" height="480" alt="Messages d'erreur de JAVAC sur ERREURS.JAV" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/JAVACERR.png" />
+
+<b>Essais de contrôle.</b> Les dix exemples ont été compilés par JAVAC et comparés à la sortie du JDK :
+<ul>
+<li><b>.class</b> : les fichiers commencent par <code>CAFEBABE</code>, version 55 ; exécutés par la JVM d'un JDK, ils donnent la même sortie que les mêmes sources compilées par le javac du JDK. Dans OS2-Zero, <code>JAVAC BONJOUR.JAV</code> écrit BONJOUR.CLASS (713 octets ; 714 sous Linux, le nom du source dans l'attribut SourceFile n'a pas la même casse).</li>
+<li><b>/T:OS2</b> et <b>/T:WIN</b> : les dix exécutables LX et les dix PE tournent dans OS2-Zero avec la sortie attendue ; ceux produits dans OS2-Zero sont identiques octet pour octet à ceux produits sous Linux (BONJOUR.EXE, 46 119 octets).</li>
+<li><b>/T:DOS</b> : les dix exécutables MZ tournent dans la fenêtre DOS d'OS2-Zero (vérifiés à l'écran) et dans DOSBox (sortie identique).</li>
+<li>JAVAC.PAS se compile aussi avec Free Pascal ; les exécutables produits par la version Free Pascal et par la version OS2PC sont identiques.</li>
+</ul>
+Pour compiler JAVAC, OS2PC a été corrigé : voir [Construction](Construction#os2pc--cinq-défauts-trouvés-en-compilant-javac-corrigé-demande-406).
 
 ## Vitrine Studio (APPS/DEVENV.PAS)
 

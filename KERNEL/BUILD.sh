@@ -1299,6 +1299,16 @@ Exemples RUST "$ROOT"/IMAGE/RUST/*
 echo "== TypeScript Developer (OS2PC : APPS/TSDEV.PAS, EDI de TSC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/TSDEV.PAS" "$W/cd/TSDEV.EXE" > "$W/TSDEV.log" 2>&1 || { cat "$W/TSDEV.log"; exit 1; }
 Exemples TS "$ROOT"/IMAGE/TS/*
+# Dossier Developer Kit : JAVAC (JAVAC.PAS de la racine, compile par la boucle
+# des *.PAS ; demande 406), compilateur Java en un seul fichier, portage de
+# JAVAC.PAS (Java -> .class) du depot DEV-COOLS, avec les cibles natives de
+# JAVACW32.PAS et JAVAC86.PAS : par defaut des fichiers .class comme le javac
+# du JDK ; avec /T:OS2, /T:WIN ou /T:DOS, il traduit le bytecode en code
+# 80386 et ecrit lui-meme un executable LX (DOSCALLS par ordinal), PE
+# (KERNEL32) ou MZ, avec une petite bibliotheque Java integree (java.lang,
+# java.util, java.util.function, console). Exemples IMAGE/JAVA (.JAV) dans
+# C:\JAVA
+Exemples JAVA "$ROOT"/IMAGE/JAVA/*.JAV
 
 # Dossier Developer Kit : PL1C (PL1C.PAS de la racine, compile par la boucle
 # des *.PAS ; demande 270), compilateur PL/I (PL/1) en un seul fichier,

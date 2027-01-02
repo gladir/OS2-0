@@ -3013,6 +3013,53 @@ JAVA -jar C&colon.\JAVADEMO\DEMOS.JAR
 JAVA -cp C&colon.\JAVADEMO\DEMOS.JAR Fenetre
 :exmp.
 :p.Tapez :hp2.JAVA /?:ehp2. pour l'aide compl&eg.te.
+:h2 res=3830 id=C_JAVAC.JAVAC
+:i1.JAVAC
+:i1.Java
+:i1.compilateur Java
+:p.:hp2.JAVAC:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+JAVAC [options] fichier.java [autres fichiers .java ou .jav]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2./T&colon.JVM:ehp2.
+:pd.fichiers .class pour une machine virtuelle Java (d&ea.faut)
+:pt.:hp2./T&colon.OS2:ehp2.
+:pd.ex&ea.cutable LX 32 bits pour OS/2 et OS2-Zero (DOSCALLS seule)
+:pt.:hp2./T&colon.WIN:ehp2.
+:pd.ex&ea.cutable PE 32 bits pour Windows (console, KERNEL32 seule) et OS2-Zero
+:pt.:hp2./T&colon.DOS:ehp2.
+:pd.ex&ea.cutable MZ pour MS-DOS (80386, 64 Ko de code et 64 Ko de donn&ea.es)
+:pt.:hp2./O&colon.fichier:ehp2.
+:pd.nom de l'ex&ea.cutable (d&ea.faut &colon. premier source, extension .EXE)
+:pt.:hp2./JDK&colon.r&ea.pertoire:ehp2.
+:pd.sources java/... &ag. utiliser au lieu de la biblioth&eg.que int&ea.gr&ea.e
+:pt.:hp2.-d r&ea.pertoire:ehp2.
+:pd.r&ea.pertoire de sortie des fichiers .class
+:pt.:hp2.-cp chemin, -sourcepath chemin:ehp2.
+:pd.classes et sources cherch&ea.es (r&ea.pertoires, archives .jar)
+:pt.:hp2.-target N, --release N:ehp2.
+:pd.version des fichiers .class (8 &ag. 25, 11 par d&ea.faut)
+:pt.:hp2.-g, -nowarn, -Xlint, -Werror:ehp2.
+:pd.d&ea.bogage et avertissements, comme le javac du JDK
+:pt.:hp2.-verbose, -version:ehp2.
+:pd.d&ea.tails de la compilation, version du compilateur
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Compilateur Java (Java 21 &colon. g&ea.n&ea.riques, lambdas et r&ea.f&ea.rences de m&ea.thodes, records, enums, switch et motifs, var, blocs de texte). Sans option /T&colon., il se comporte comme le javac du JDK et &ea.crit un fichier .class par classe (version 55 par d&ea.faut).
+:p.Avec /T&colon.OS2, /T&colon.WIN ou /T&colon.DOS, le programme et la partie utile d'une petite biblioth&eg.que Java int&ea.gr&ea.e (java.lang, java.util, java.util.function, console de java.io) sont traduits en code 80386 et &ea.crits dans un seul ex&ea.cutable, sans machine virtuelle. Limites de ces cibles &colon. pas de ramasse-miettes, Thread.start ex&ea.cute le fil aussit&oc.t, pas de r&ea.flexion, pas de java.util.stream, de java.nio ni de java.net. Exemples dans C&colon.\JAVA.
+:p.:hp7.Code de sortie:ehp7.
+:p.0 compilation r&ea.ussie, 1 erreurs de compilation ou fichier introuvable, 2 ligne de commande. Un programme natif qui l&eg.ve une exception non rattrap&ea.e l'affiche et se termine avec le code 1.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+JAVAC BONJOUR.JAV
+JAVAC /T&colon.OS2 BONJOUR.JAV
+JAVAC /T&colon.DOS /O&colon.COLLECTD.EXE COLLECT.JAV
+:exmp.
+:p.Tapez :hp2.JAVAC /?:ehp2. pour l'aide compl&eg.te.
+:p.Voir aussi : :link reftype=hd refid=C_RUSTC.RUSTC:elink., :link reftype=hd refid=C_ADAC.ADAC:elink..
 :h2 res=175 id=C_JOIN.JOIN
 :i1.JOIN
 :p.:hp2.JOIN:ehp2. (commande externe)

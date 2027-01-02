@@ -13095,3 +13095,20 @@ l'occupation de chacun ; SMPTEST /CALCUL fait un meme calcul sur un
 fil puis sur un fil par processeur et compare les temps et les
 resultats ; SMPTEST /MODE:PARK et /MODE:SMP changent le mode en marche.
 Informations systeme (onglet Processeur) donne aussi ces chiffres.
+
+JAVAC (JAVAC.EXE, compilateur Java, dossier Developer Kit)
+----------------------------------------------------------
+JAVAC [options] fichier.java [autres sources] compile un programme Java
+(langage de Java 21 : generiques, lambdas, records, enums, switch en
+expression, motifs, var, blocs de texte, classes internes). C'est le
+portage de JAVAC.PAS, JAVACW32.PAS et JAVAC86.PAS du depot DEV-COOLS.
+Par defaut (/T:JVM), il ecrit des fichiers .class comme le javac du JDK
+(options -d, -cp, -sourcepath, -target, --release, -g, -Xlint...).
+Avec /T:OS2 (LX, DOSCALLS seulement), /T:WIN (PE, KERNEL32) ou /T:DOS
+(MZ, 64 Ko de code et 64 Ko de donnees), il traduit le bytecode en code
+80386 et ecrit lui-meme l'executable (/O: pour son nom). Le langage est
+le meme pour toutes les cibles ; en natif, seule une petite
+bibliotheque Java integree est disponible (java.lang, java.util,
+java.util.function, console), sans ramasse-miettes ni vrais fils
+d'execution. Codes de sortie 0, 1 (erreurs) et 2 (ligne de commande).
+Onze exemples (.JAV) dans C:\JAVA. JAVAC /? donne l'aide en francais.
