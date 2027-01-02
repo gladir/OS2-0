@@ -92,6 +92,11 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
   - [Comment Zero Lazygit lance git](#comment-zero-lazygit-lance-git)
   - [Ce qui diffère de lazygit](#ce-qui-diffère-de-lazygit)
   - [Essais de Zero Lazygit (QEMU et SSH)](#essais-de-zero-lazygit-qemu-et-ssh)
+- [Machine virtuelle Java : JVM et JAVA (JVM.PAS) (nouveau, demande 406)](#machine-virtuelle-java--jvm-et-java-jvmpas-nouveau-demande-406)
+  - [Ce que le portage a changé](#ce-que-le-portage-a-changé)
+  - [Exemples (C:\JAVADEMO)](#exemples-cjavademo)
+  - [Essais de la machine virtuelle Java (QEMU)](#essais-de-la-machine-virtuelle-java-qemu)
+  - [Limites de la machine virtuelle Java](#limites-de-la-machine-virtuelle-java)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -4172,4 +4177,87 @@ Dans QEMU (CD en direct, 256 Mo, carte e1000), dépôt d'essai cloné d'un paque
 	<li><code>LAZYGIT /TEST</code> sur la console série : branches, distants, étiquettes, commits, reflog, remise et écran 80 × 25 conformes à <code>git status</code> et <code>git log</code> ; avec <code>/KEYS:</code> : indexation d'un fichier (Espace), de tout (<code>a</code>), commit (<code>c</code>, message, Entrée), extraction d'une branche (<code>3</code>, ↓, Espace), annulation de l'extraction (<code>z</code>), reformulation d'un ancien commit (<code>r</code>, rebase avec Zero Lazygit comme éditeur), squash (<code>s</code>), déplacement vers le bas (Ctrl+J) et vers le haut (Ctrl+K ; quand le déplacement crée un conflit, le rebase s'arrête), <code>e</code> (rebase arrêté sur le commit) puis <code>z</code> (<code>git rebase --abort</code>), indexation d'une seule ligne d'un bloc (Entrée, Espace : le fichier passe à <code>MM</code>), remise avec message (<code>s</code>) puis <code>5</code> <code>g</code> (pop), texte d'un fichier non suivi dans le panneau principal ;</li>
 	<li><b>session SSH</b> depuis Linux (OpenSSH, pseudo-terminal 80 × 25, compte créé par <code>SSHSRV /ADDUSER</code>) : <code>LAZYGIT</code> s'ouvre dans le terminal, Espace indexe, <code>c</code> ouvre la boîte de commit et valide, <code>3</code> ↓ Espace extrait une branche (la sélection revient sur la branche extraite), <code>4</code> montre le commit, <code>?</code> les raccourcis, <code>q</code> rend l'invite <code>[D:\demo]</code> de CMD.EXE avec l'écran d'avant ;</li>
 	<li>fenêtre OS/2 (captures ci-dessus) : rafraîchissement automatique après une modification faite par SSH, menu <code>x</code>, vue d'indexation ; avec un GIT.EXE compressé, la copie <code>ZLGIT.EXE</code> est créée au premier lancement et reprise au suivant.</li>
+</ul>
+
+## Machine virtuelle Java : JVM et JAVA (JVM.PAS) (nouveau, demande 406)
+
+**JVM.EXE** est la machine virtuelle Java d'OS2-Zero : le portage de <code>JVM.PAS</code> du dépôt DEV-COOLS (clone de JVM écrit en Pascal), en un seul fichier (<code>JVM.PAS</code> à la racine, environ 57 900 lignes), compilé par OS2PC. Elle charge les fichiers <code>.class</code> de Java 21 produits par un compilateur Java (JAVAC.PAS de DEV-COOLS ou javac), directement ou dans une archive <code>.jar</code>, et interprète leur bytecode : les 200 instructions de la JVM, <code>invokedynamic</code> (lambdas, concaténation de chaînes, <code>record</code>, <code>switch</code> sur motifs), exceptions, moniteurs (<code>synchronized</code>, <code>wait</code>/<code>notify</code>), ramasse-miettes. Sa bibliothèque (environ 1 000 classes du JDK écrites en Java, compilées par JAVAC.PAS et rangées dans le source : <code>java.lang</code>, <code>java.util</code>, <code>java.util.stream</code>, <code>java.util.function</code>, <code>java.util.concurrent</code>, <code>java.util.regex</code>, <code>java.io</code>, <code>java.nio.file</code>, <code>java.math</code>, <code>java.time</code>, <code>java.text</code>, <code>java.util.zip</code>, réflexion, AWT et Swing) a ses méthodes natives en Pascal.
+
+Le même programme est livré sous deux noms : <b>JVM</b> et <b>JAVA</b> (<code>JAVA.EXE</code> est une copie de <code>JVM.EXE</code> faite par <code>BUILD.sh</code> et <code>BUILD.BAT</code>), pour taper les commandes habituelles de Java :
+
+<pre>JAVA Bonjour                              (Bonjour.class du répertoire courant)
+JAVA -cp C:\JAVADEMO\DEMOS.JAR Calcul      (une classe d'une archive)
+JAVA -jar C:\JAVADEMO\DEMOS.JAR un deux    (la Main-Class du manifeste)
+JAVA -cp C:\CLASSES;C:\LIB\OUTILS.JAR Appli
+JAVA -version
+JAVA /?                                   (aussi -help, --help, /H : aide en français)</pre>
+
+<ul>
+	<li><code>-cp</code> (ou <code>-classpath</code>) : répertoires et archives séparés par <code>;</code> (<code>rep/*</code> prend toutes les archives du répertoire) ; sans <code>-cp</code>, la variable <code>CLASSPATH</code>, sinon le répertoire courant. Une lettre d'unité (<code>C:\...</code>) n'est pas prise pour un séparateur.</li>
+	<li><code>-text</code> refuse le mode graphique (AWT et Swing), <code>-debug</code> affiche chaque exception au moment où elle est levée.</li>
+	<li>Le code de sortie est celui de <code>System.exit</code> (1 pour une exception non attrapée ou une classe introuvable), lu par <code>%ERRORLEVEL%</code> de CMD.EXE.</li>
+	<li>Propriétés du système : <code>os.name</code> = <code>OS/2</code>, <code>file.separator</code> = <code>\</code>, <code>path.separator</code> = <code>;</code>, <code>line.separator</code> = CR LF.</li>
+</ul>
+
+Un programme en mode console s'exécute dans la session qui a lancé JAVA : plein écran, Fenêtre OS/2, console série ou session SSH ; les entrées (<code>Scanner</code>, <code>System.in</code>) viennent du clavier de la session ou d'une redirection. JAVA est dans la liste de <code>HELP</code> (<code>HELP JAVA</code> affiche <code>JAVA /?</code>) et a sa page dans la Référence des commandes (<code>VIEW CMDREF JAVA</code>). Composant de l'installation : Developer Kit (avec les exemples de <code>C:\JAVADEMO</code>).
+
+<img width="640" height="480" alt="OS2-Zero : JAVA -jar DEMOS.JAR, Collec et Fils dans une Fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/JVMFENOS2.PNG" />
+
+<i>Fenêtre OS/2 : <code>java -cp demos.jar Collec</code> (<code>record</code>, ArrayList, HashMap, TreeMap, ArrayDeque, flux et lambdas) puis <code>java -cp demos.jar Fils</code> (quatre fils qui incrémentent un compteur partagé sous <code>synchronized</code>, un producteur et un consommateur par <code>wait</code>/<code>notify</code>, <code>Thread.sleep</code>).</i>
+
+<img width="720" height="400" alt="OS2-Zero : JAVA -cp DEMOS.JAR Except en plein écran" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/JVMPLEIN.PNG" />
+
+<i>Session en plein écran : exceptions attrapées (exception propre au programme, <code>ArrayIndexOutOfBoundsException</code>, <code>ClassCastException</code>, <code>NumberFormatException</code>) puis une <code>NullPointerException</code> non attrapée, avec le message et la pile de Java.</i>
+
+Les applications **AWT et Swing** (<code>JFrame</code>, <code>JButton</code>, <code>JTextField</code>, <code>JLabel</code>, <code>JList</code>, <code>JCheckBox</code>, <code>JTable</code>, <code>JTree</code>, menus, <code>JOptionPane</code>, <code>Timer</code>, <code>paintComponent</code> et <code>Graphics</code>...) s'ouvrent dans une vraie fenêtre de Presentation Manager, « Java - <i>Classe</i> » : la JVM dessine dans une image en mémoire de 256 couleurs que la fenêtre recopie par <code>GpiDrawBits</code> ; la souris (boutons, déplacements) et le clavier de PM (touches de fonction et flèches comprises) vont à la file d'événements d'AWT ; fermer la fenêtre termine le programme comme <code>System.exit</code>. La sortie texte du programme reste dans la session qui l'a lancé.
+
+<img width="640" height="480" alt="OS2-Zero : fenêtre Swing (JFrame, bouton, champ, liste, case et dessin Graphics) dans une fenêtre de Presentation Manager" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/JVMSWING.PNG" />
+
+<i><code>JAVA -cp C:\JAVADEMO\DEMOS.JAR Fenetre</code> : un <code>JFrame</code> « Bonjour Swing » avec un bouton (trois clics comptés par l'<code>ActionListener</code>), un champ de texte (« OS/2 » tapé au clavier), une <code>JList</code> (« Warp 3 » choisi à la souris), une case à cocher et un panneau dessiné par <code>paintComponent</code> (rectangle, ovale, arc, polygone, ligne, texte).</i>
+
+### Ce que le portage a changé
+
+<ul>
+	<li><b>Compilation par OS2PC</b> (cible <code>-COS2</code> ; la compilation par Free Pascal est gardée, <code>{$IFDEF OS2PC}</code> sépare les deux) : <code>Uses DOS, Crt</code>, <code>Assign</code>/<code>Close</code> au lieu d'<code>AssignFile</code>/<code>CloseFile</code>, <code>StdErr</code> relié au handle d'erreur d'OS/2 (<code>GetStdHandle(-12)</code>), pile de 8 Mo (<code>{$M}</code>), pile de la JVM de 1 000 000 cases. Quatre défauts d'OS2PC trouvés en chemin sont corrigés dans le compilateur (voir <a href="Construction#os2pc--unicodestring-appel-dun-champ-procédural-et-chaînes-temporaires-nouveau-demande-406">Construction</a>).</li>
+	<li><b>Fils Java</b> : l'original crée un fil système par Thread Java, mais n'en laisse tourner qu'un à la fois. Sous OS2-Zero, ce sont des <b>coroutines</b> dans un seul fil (chaque Thread a sa pile de 1 Mo et sa liste de chaînes temporaires du runtime d'OS2PC, échangées à la commutation) : même ordonnancement déterministe, sans les attentes de 10 ms de <code>DosWaitEventSem</code>. Piles et trames des fils terminés sont réutilisées.</li>
+	<li><b>Nombres</b> : <code>Double.toString</code>, <code>Float.toString</code>, <code>Double.parseDouble</code> et les littéraux passent par des conversions décimales exactes écrites dans JVM.PAS (grands entiers en base 65536, chiffres les plus courts, arrondi au pair), et non plus par <code>Str</code>/<code>Val</code> ; le x87 tourne en double précision de 53 bits (toutes les exceptions masquées, comme Java), et en précision étendue le temps des méthodes natives de <code>Math</code> et <code>StrictMath</code>. Les résultats sont ceux de Java au dernier chiffre.</li>
+	<li><b>Console</b> : les chaînes de Java (UTF-16) sont écrites en page de codes 850, les lettres accentuées tapées au clavier relues comme des caractères Unicode ; un caractère absent de la page 850 devient <code>?</code>. Un saut de ligne seul (LF) est écrit CR LF, comme <code>WriteLn</code>.</li>
+	<li><b>Graphisme</b> : l'unité Graph de l'original est remplacée par une fenêtre de PM ouverte par un fil PM de la JVM (PMWIN et PMGPI chargées par <code>DosLoadModule</code>, pour que JVM.EXE reste un programme en mode texte) ; les primitives (lignes, ellipses, arcs, polygones pleins, texte avec la police 8 × 8 du BGI agrandie) dessinent dans l'image en mémoire. La fenêtre fait au plus 800 × 600 et tient dans l'écran.</li>
+	<li><b>Horloge</b> : <code>System.currentTimeMillis</code> et <code>nanoTime</code> avancent avec <code>GetTickCount</code> (10 ms) à partir de l'heure du démarrage.</li>
+</ul>
+
+### Exemples (C:\JAVADEMO)
+
+Le CD en direct n'accepte que des noms 8.3 (ISO 9660 niveau 1) : les classes des exemples sont donc livrées dans une archive, <code>IMAGE/JAVADEMO/DEMOS.JAR</code> (Main-Class <code>Bonjour</code>), compilée par JAVAC.PAS, avec leurs sources en <code>.JAV</code>. Elles sont copiées dans <code>C:\JAVADEMO</code> (fonction <code>Exemples</code> de <code>BUILD.sh</code>).
+
+<ul>
+	<li><b>Bonjour</b> (<code>BONJOUR.JAV</code>) : arguments, propriétés <code>java.version</code> et <code>os.name</code> (« Java 21 sur OS/2 »).</li>
+	<li><b>Calcul</b> : factorielles en <code>long</code>, nombres premiers, séries en <code>double</code>, <code>Math</code>, <code>String.format</code>, limites, <code>Infinity</code> et <code>NaN</code>.</li>
+	<li><b>Collec</b> : <code>record</code>, <code>ArrayList</code>, <code>HashMap</code>, <code>TreeMap</code>, <code>ArrayDeque</code>, flux (<code>stream</code>, <code>filter</code>, <code>map</code>, <code>collect</code>, <code>IntStream</code>), lambdas et références de méthodes.</li>
+	<li><b>Except</b> : exception propre, <code>try</code>/<code>catch</code>/<code>finally</code>, exceptions du système, exception non attrapée.</li>
+	<li><b>Fils</b> : <code>Thread</code> et lambdas, <code>synchronized</code>, <code>join</code>, <code>wait</code>/<code>notify</code>, <code>Thread.sleep</code>.</li>
+	<li><b>Fenetre</b> : application Swing (capture ci-dessus).</li>
+</ul>
+
+### Essais de la machine virtuelle Java (QEMU)
+
+CD en direct dans QEMU (256 Mo), console série COM1, Fenêtre OS/2 et plein écran ; chaque sortie est comparée à celle du JDK 21 de l'hôte sur les mêmes fichiers <code>.class</code> :
+
+<ul>
+	<li><code>JAVA -jar DEMOS.JAR un deux</code>, puis Calcul, Collec, Except et Fils de <code>DEMOS.JAR</code> : sorties <b>identiques</b> à celles de <code>java</code> (Bonjour ne diffère que par <code>java.version</code> et <code>os.name</code>).</li>
+	<li>Classes d'essai plus longues (chaînes et <code>StringBuilder</code>, <code>record</code> et interfaces scellées, expression <code>switch</code> sur une énumération, génériques, <code>TreeSet</code>, <code>ArrayDeque</code>, <code>PriorityQueue</code>, flux et <code>Collectors.groupingBy</code>, <code>Optional</code>, conversions et formats de <code>double</code> et <code>float</code> (<code>parseDouble</code>, <code>String.format</code> avec <code>%.2f</code>, <code>%e</code>, <code>%g</code>), <code>finally</code>, fils, <code>ExecutorService</code> et <code>Future</code>, <code>AtomicInteger</code>, <code>wait</code>/<code>notify</code>) : identiques à <code>java</code>, sauf les caractères hors de la page 850 (<code>€</code>, idéogrammes), écrits <code>?</code>.</li>
+	<li>Entrées et fichiers : <code>Scanner</code> sur le clavier (nom et deux nombres tapés sur COM1), écriture puis relecture d'un fichier (<code>FileWriter</code>, <code>BufferedReader</code>, <code>java.nio.file.Files</code>), <code>System.getenv</code> ; <code>System.exit(3)</code> donne <code>%ERRORLEVEL%</code> = 3, une classe absente le message de Java et le code 1.</li>
+	<li>Swing : fenêtre « Java - Fenetre » sur le bureau, clics sur le bouton, frappe dans le champ, choix dans la liste à la souris (capture ci-dessus) ; Alt+F4 ferme la fenêtre et termine le programme.</li>
+	<li><code>HELP</code> montre JAVA entre IPCONFIG et JOIN ; <code>HELP JAVA</code> affiche l'aide.</li>
+	<li>Vitesse (QEMU sans accélération) : Fibonacci récursif de 27 en 2,0 s, 20 000 insertions et lectures dans une <code>HashMap</code> et une <code>ArrayList</code> en 4,9 s.</li>
+</ul>
+
+### Limites de la machine virtuelle Java
+
+<ul>
+	<li>C'est un interpréteur, sans compilation à la volée ; compilée par OS2PC, elle est 7 à 9 fois plus lente que la même JVM compilée par Free Pascal (<code>-O1</code>) sur le même Linux 32 bits.</li>
+	<li>Un seul fil Java s'exécute à la fois (comme dans l'original) : un fil qui attend une entrée au clavier suspend les autres.</li>
+	<li>Console en page 850 : les caractères Unicode qu'elle n'a pas s'affichent <code>?</code> ; AWT et Swing dessinent le texte avec la police 8 × 8 (page 437).</li>
+	<li>AWT et Swing sont la réimplémentation compacte de l'original (un seul aspect visuel, pas de <code>JEditorPane</code> ni de <code>JTextPane</code>).</li>
+	<li>Les fichiers <code>.class</code> et <code>.jar</code> d'un disque dur HPFS ou FAT32 aux noms longs sont lus comme les autres fichiers ; seul le CD en direct impose des noms 8.3 (d'où <code>DEMOS.JAR</code>). La lecture de classes isolées sur un disque dur n'a pas été essayée dans QEMU.</li>
 </ul>

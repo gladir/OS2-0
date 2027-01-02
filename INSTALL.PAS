@@ -9271,6 +9271,10 @@ Begin
           { dossier Developer Kit : Zero Node.js (NODE, NPM, NPX) et son EDI
             Zero Node.js Developer (NODEDEV), exemples .JS dans C:\NODEJS }
           (U = 'NODE.EXE') Or (U = 'NPM.EXE') Or (U = 'NPX.EXE') Or (U = 'NODEDEV.EXE') Or
+          { dossier Developer Kit : machine virtuelle Java (JVM.EXE, portage
+            de JVM.PAS du depot DEV-COOLS, et son second nom JAVA.EXE) ; ses
+            exemples (DEMOS.JAR et sources .JAV) sont dans C:\JAVADEMO }
+          (U = 'JVM.EXE') Or (U = 'JAVA.EXE') Or
           { dossier Developer Kit : Perl Developer (PERLDEV, demande 220),
             EDI multifenetre qui lance PERL.EXE et CPAN.EXE }
           (U = 'PERLDEV.EXE') Or

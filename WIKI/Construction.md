@@ -90,6 +90,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : deux identificateurs de même nom dans une routine (corrigé)](#os2pc--deux-identificateurs-de-même-nom-dans-une-routine-corrigé)
 - [OS2PC : tableau constant de la mauvaise taille refusé (corrigé)](#os2pc--tableau-constant-de-la-mauvaise-taille-refusé-corrigé)
 - [OS2PC : n'effacer que les variables gérées (nouveau)](#os2pc--neffacer-que-les-variables-gérées-nouveau)
+- [OS2PC : UnicodeString, appel d'un champ procédural et chaînes temporaires (nouveau, demande 406)](#os2pc--unicodestring-appel-dun-champ-procédural-et-chaînes-temporaires-nouveau-demande-406)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -1444,6 +1445,17 @@ Sur 103 programmes compilés avec l'ancien et le nouvel OS2PC, les 77 sans type 
 Les sorties sont les mêmes (textes comparés en masquant les heures et les durées ; les 36 exécutables produits par Zero Rust ont la même empreinte MD5), de même que les essais automatiques : <code>ACROBAT /BENCH</code>, <code>AUTRACAD /TEST</code> (27 sur 27), <code>CADBLOC /TEST</code> (20 sur 20), <code>ANYMP4 /TEST</code> (49 sur 49), <code>GITCLI /TEST</code> et <code>VIDPLAY /TEST</code> donnent le même résultat avec les deux versions.
 
 <b>À savoir.</b> Dans un programme à types gérés, une variable locale qui n'est pas gérée n'est plus remise à zéro à l'entrée de sa routine : comme en Turbo Pascal, elle doit être affectée avant d'être lue. Les variables globales restent à zéro.
+
+## OS2PC : UnicodeString, appel d'un champ procédural et chaînes temporaires (nouveau, demande 406)
+
+Le portage de la machine virtuelle Java (<code>JVM.PAS</code>, 57 900 lignes en mode Delphi, voir [Developer Kit](Programmes-Developer-Kit#machine-virtuelle-java--jvm-et-java-jvmpas-nouveau-demande-406)) a fait apparaître quatre défauts d'OS2PC, corrigés dans <code>TOOLS/OS2PC.PAS</code> plutôt que contournés dans le programme :
+
+<ul>
+	<li><b>UnicodeString, WideString et WideChar</b> (nouveau) : OS2PC ne les connaissait pas. Une UnicodeString est maintenant une chaîne gérée comme l'AnsiString (même bloc compté), de deux octets par caractère ; WideChar est un caractère de 16 bits. <code>Length</code>, <code>SetLength</code>, l'indice <code>S[I]</code> (lecture et affectation), <code>Copy</code>, <code>Pos</code>, <code>Delete</code>, <code>Insert</code>, la concaténation (avec une UnicodeString, une AnsiString, une chaîne courte, un Char ou un WideChar de l'un ou l'autre côté), les comparaisons et les conversions dans les deux sens (affectation, passage de paramètre) sont pris en charge ; de nouvelles routines du runtime (<code>USTRWIDEN</code>, <code>USTRNARROW</code>, <code>USTRFROMWC</code>, <code>USTRCMP</code>, <code>UPOS</code>) font le travail. Une UnicodeString convertie en chaîne de 8 bits garde les caractères 0 à 255 et remplace les autres par <code>?</code>.</li>
+	<li><b>Appel d'un champ procédural par un pointeur local</b> (corrigé) : <code>M^.Native(@Pile[Base]);</code> écrit comme instruction, où <code>M</code> est une variable locale ou un paramètre pointant vers un enregistrement dont <code>Native</code> est une variable procédurale, arrêtait la compilation (FATAL) ; OS2PC fait maintenant l'appel indirect, comme pour une variable globale.</li>
+	<li><b>Constantes de plus de 255 caractères</b> (corrigé) : une suite de littéraux joints par <code>+</code> dont la longueur totale dépasse 255 était tronquée à 255 caractères (chaîne courte) ; elle devient une AnsiString. Une chaîne littérale seule reste limitée à 255 caractères.</li>
+	<li><b>Chaîne temporaire modifiée par la routine appelée</b> (corrigé) : une chaîne temporaire (le résultat de <code>LowerA(Nom) + ':'</code>, un littéral converti en AnsiString...) a un compteur de références de 0 et n'appartient qu'à la liste des temporaires de l'instruction (<code>ASTRLIST</code>). Passée à un paramètre <code>Const</code> puis copiée dans une variable locale (<code>R := S</code>), elle passait à 1 : <code>R[I] := ...</code> la croyait unique et <b>modifiait la chaîne de l'appelant</b>, puis la libération de <code>R</code> au retour la remettait à 0 et la <b>libérait</b> alors que l'expression de l'appelant s'en servait encore. Dans JVM.PAS, <code>ManifestAttr(Texte, 'Main-Class')</code> ne trouvait jamais l'attribut : <code>JAVA -jar</code> répondait « no main manifest attribute ». <code>ASTRUNIQUE</code> (avant une écriture dans la chaîne) fait maintenant une copie privée d'une chaîne de compteur 1 qui est encore dans <code>ASTRLIST</code>, et <code>MGRELEASE</code> ne libère plus une chaîne revenue à 0 qui y est encore : <code>ASTRGC</code> la libère à la fin de l'instruction de l'appelant, comme les autres temporaires.</li>
+</ul>
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

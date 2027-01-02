@@ -2790,6 +2790,39 @@ IPCONFIG /ALL
 :exmp.
 :p.Tapez :hp2.IPCONFIG /?:ehp2. pour l'aide compl&eg.te.
 :p.Voir aussi : :link reftype=hd refid=C_IFCONFIG.IFCONFIG:elink., :link reftype=hd refid=C_PING.PING:elink..
+:h2 res=4061 id=C_JAVA.JAVA
+:i1.JAVA
+:i1.JVM
+:i1.Java
+:i1.machine virtuelle Java
+:p.:hp2.JAVA:ehp2. ou :hp2.JVM:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+JAVA [options] Classe [arguments]
+JAVA [options] -jar archive.jar [arguments]
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=14 break=fit compact.
+:pt.:hp2.-cp chemins:ehp2.
+:pd.r&ea.pertoires et archives .jar o&ug. chercher les classes (s&ea.par&ea.s par ;) ; sans -cp &colon. la variable CLASSPATH, sinon le r&ea.pertoire courant
+:pt.:hp2.-jar archive:ehp2.
+:pd.lance la classe Main-Class du manifeste de l'archive
+:pt.:hp2.-text:ehp2.
+:pd.sans mode graphique (AWT et Swing refus&ea.s)
+:pt.:hp2.-debug:ehp2.
+:pd.affiche les exceptions au moment o&ug. elles sont lev&ea.es
+:pt.:hp2.-version:ehp2.
+:pd.affiche la version
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Machine virtuelle Java (portage de JVM.PAS du d&ea.p&oc.t DEV-COOLS) &colon. ex&ea.cute les fichiers .class (Java 21) et les archives .jar produits par un compilateur Java. La sortie texte reste dans la session qui a lanc&ea. JAVA (plein &ea.cran, fen&ea.tre OS/2, SSH) ; les fen&ea.tres AWT et Swing s'ouvrent dans une fen&ea.tre de Presentation Manager. Le code de sortie est celui de System.exit.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+JAVA -cp C&colon.\JAVADEMO\DEMOS.JAR Bonjour
+JAVA -jar C&colon.\JAVADEMO\DEMOS.JAR
+JAVA -cp C&colon.\JAVADEMO\DEMOS.JAR Fenetre
+:exmp.
+:p.Tapez :hp2.JAVA /?:ehp2. pour l'aide compl&eg.te.
 :h2 res=175 id=C_JOIN.JOIN
 :i1.JOIN
 :p.:hp2.JOIN:ehp2. (commande externe)
