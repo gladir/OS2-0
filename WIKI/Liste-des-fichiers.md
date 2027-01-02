@@ -775,6 +775,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Ruby Developer (dossier Developer Kit du bureau, demande 267) : EDI multifenêtre (MDI) du Ruby aux menus d'OS/2 (coloration, retrait automatique, structure du fichier, aller à la définition, require_relative, projets .RBP, choix de la cible OS/2, Windows ou DOS, modèles, exemples), qui appelle RUBYC.EXE sans bloquer le bureau.</td>
 		</tr>
 		<tr>
+			<td><b>JAVAC.PAS</b></td>
+			<td>JAVAC (commande JAVAC, dossier Developer Kit ; demande 406) : compilateur Java (langage de Java 21) écrit en un seul fichier Pascal, compilé par OS2PC, portage de JAVAC.PAS, JAVACW32.PAS et JAVAC86.PAS du dépôt DEV-COOLS ; par défaut, il écrit des fichiers <code>.class</code> comme le javac du JDK ; avec <code>/T:OS2</code>, <code>/T:WIN</code> ou <code>/T:DOS</code>, il traduit le bytecode en code 80386 et écrit lui-même un exécutable LX (DOSCALLS par ordinal), PE (KERNEL32) ou MZ, avec une petite bibliothèque Java intégrée (java.lang, java.util, java.util.function, console) ; exemples <code>.JAV</code> dans <code>C:\JAVA</code>. Voir <a href="Programmes-Developer-Kit#javac-compilateur-java-javacpas-nouveau-demande-406">JAVAC</a>.</td>
+		</tr>
+		<tr>
 			<td><b>SASS.PAS</b></td>
 			<td>Commande SASS (nouveau, demande 272) : compilateur de feuilles de style SCSS vers CSS porté de SASS.PAS du dépôt DEV-COOLS, compilé par OS2PC (aussi par Free Pascal pour les essais sous Linux) : variables, imbrication et <code>&amp;</code>, mixins et <code>@content</code>, fonctions, <code>@extend</code> et substituts <code>%</code>, <code>@if</code>, <code>@for</code>, <code>@each</code>, <code>@while</code>, <code>@import</code>, <code>@media</code> remontés, fonctions de couleur ; sortie lisible ou compacte (<code>/C</code>). Voir <a href="Commandes#commande-sass--compilateur-scss-vers-css-sasspas">SASS</a>.</td>
 		</tr>

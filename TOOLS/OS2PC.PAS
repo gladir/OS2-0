@@ -6656,6 +6656,8 @@ Var
      (message de l accolade fermante orpheline qui suit le plus souvent) *)
   LexCmtOpenLn, LexCmtInnerLn, LexCmtCloseLn : LongInt;
   ModeFpc64 : Boolean;   { $MODE OBJFPC / DELPHI : Integer = LongInt, Trunc et Round rendent un Int64 }
+  ModeFnRes : Boolean;   { $MODE OBJFPC : le nom d une fonction sans parenthese designe son
+                           resultat ; en $MODE DELPHI (et TP), c est un appel recursif }
   { Round / Trunc d'un reel hors $MODE OBJFPC : le resultat reste un LongInt
     (EAX, identique a l'ancien FISTP 32 bits : 80000000h hors limites), mais
     _TPRT_FROUND64 / _TPRT_FTRUNC64 laissent aussi la valeur 64 bits exacte
@@ -8688,6 +8690,7 @@ Begin
       LexExcMode := True;
       ModeFpc64 := True;
     End;
+    ModeFnRes := StrUpperCase(Arg) = 'OBJFPC';
     { commentaires entre accolades imbriques : modes FPC et OBJFPC seulement }
     LexNestCmt := (StrUpperCase(Arg) = 'OBJFPC') Or (StrUpperCase(Arg) = 'FPC');
     { modes TP et DELPHI : @P, ou P est une variable procedurale, rend la
@@ -18308,7 +18311,7 @@ Begin
         If (MName <> '') And (TokenPool^[I]^.Kind = TK_IDENT) And
            (StrUpperCase(TokenPool^[I]^.Val) = MName) And
            Not ((I > 0) And (TokIsPunct(I - 1, '.') Or TokIsKw(I - 1, 'INHERITED'))) And
-           (TokIsOp(I + 1, ':=') Or (ModeFpc64 And Not TokIsPunct(I + 1, '('))) Then
+           (TokIsOp(I + 1, ':=') Or (ModeFnRes And Not TokIsPunct(I + 1, '('))) Then
           TokenPool^[I]^.Val := NewName;
         RwPut(I); Inc(I);
       End;
@@ -22489,11 +22492,11 @@ Begin
       End;
     End;
 
-    { $MODE OBJFPC / DELPHI (Free Pascal) : dans le corps d'une fonction, son
+    { $MODE OBJFPC (Free Pascal) : dans le corps d'une fonction, son
       nom sans parenthese designe le resultat et non un appel recursif
       (LLAMA-CLI : If CpuCount < 1 Then CpuCount := 1 tournait sans fin) ;
       en mode Turbo Pascal, c'est un appel, comme avant }
-    If (TokenPool^[EP]^.Kind = TK_IDENT) And W32Fpu And ModeFpc64 And (PI >= 0) And
+    If (TokenPool^[EP]^.Kind = TK_IDENT) And W32Fpu And ModeFnRes And (PI >= 0) And
        ProcTab^[PI]^.IsFunction And (ProcTab^[PI]^.Name = Up) And (ProcTab^[PI]^.RetOffset < 0) And
        Not TokIsPunct(EP + 1, '(') And
        (FindLocal(PI, Up) < 0) And (FindParam(PI, Up) < 0) Then
@@ -34839,9 +34842,23 @@ Begin
         If LI >= 0 Then TIdx := LI;
         SMax := StrMaxLenOf(TIdx);   { String[n] : n caracteres au plus }
         If (TIdx >= 0) And (TIdx < TypeCount) Then TIdx := TypeResolve(TIdx);
-        If TypeIsString(TIdx) Then TIdx := TY_IDX_STRING;
+        If TypeIsAnsi(TIdx) Then TIdx := -2   { AnsiString ($H+) : voir plus bas }
+        Else If TypeIsString(TIdx) Then TIdx := TY_IDX_STRING;
       End;
-      If (TIdx = TY_IDX_STRING) Or (TIdx = TY_IDX_PCHAR) Then
+      If TIdx = -2 Then
+      Begin
+        { ReadLn(F, S) vers une AnsiString : chaine geree construite depuis
+          INBUF (la variable restait vide : JAVAC ne montrait pas la ligne
+          fautive sous ses messages d erreur) }
+        GenLoadAddr(PI, VName);
+        EmitInstr('PUSH EAX');
+        EmitInstr('LEA ESI,[INBUF]');
+        EmitAnsiTemp;
+        EmitInstr('CALL ' + TP_RT_PFX + 'ASTRFROMZ');
+        EmitInstr('POP EBX');
+        EmitInstr('CALL ' + TP_RT_PFX + 'MGASSIGN');
+      End
+      Else If (TIdx = TY_IDX_STRING) Or (TIdx = TY_IDX_PCHAR) Then
       Begin
         { Copier INBUF vers la variable string }
         EmitInstr('LEA ESI,[INBUF]');
@@ -36031,10 +36048,26 @@ End;
 { gardent leur code habituel.                                              }
 Function W32RhsFirstNeeded(PI : LongInt) : Boolean;
 Var Q, Depth, SI : LongInt; HasDeref, HasCall : Boolean; U : TString;
+  { variable de type tableau dynamique (Array Of) en K, suivie de [ :
+    Nodes[N].B := F, ou F peut agrandir Nodes (SetLength la deplace) }
+  Function RfDynIdent(K : LongInt) : Boolean;
+  Var V : TString; S : LongInt;
+  Begin
+    RfDynIdent := False;
+    If (K > 0) And (TokenPool^[K - 1]^.Kind = TK_PUNCT) And TokIsP(K - 1, '.') Then Exit;
+    V := StrUpperCase(TokenPool^[K]^.Val);
+    S := -1;
+    If (FindLocal(PI, V) < 0) And (FindParam(PI, V) < 0) Then S := SymFind(V);
+    If (S >= 0) And (SymTab^[S]^.Kind In [SK_PROC, SK_FUNC]) Then Exit;
+    RfDynIdent := TypeIsDyn(GetVarTypeIdx(PI, V));
+  End;
 Begin
   W32RhsFirstNeeded := False;
   If Not W32Fpu Then Exit;
   Q := EP; Depth := 0; HasDeref := False;
+  { l identificateur de la destination est parfois deja lu (EP sur le [) }
+  If (EP > 0) And TokIsPunct(EP, '[') And (TokenPool^[EP - 1]^.Kind = TK_IDENT) Then
+    HasDeref := RfDynIdent(EP - 1);
   { destination : jusqu au := de niveau 0 }
   While Q < EPEnd Do
   Begin
@@ -36049,7 +36082,11 @@ Begin
       If TokenPool^[Q]^.Val = '^' Then HasDeref := True
       Else If (Depth = 0) And (TokenPool^[Q]^.Val = ':=') Then Break;
     End
-    Else If TokenPool^[Q]^.Kind = TK_KEYWORD Then Exit;
+    Else If TokenPool^[Q]^.Kind = TK_KEYWORD Then Exit
+    { tableau dynamique indexe (Nodes[N].B := F) : F peut l agrandir
+      (SetLength le deplace), comme un pointeur }
+    Else If (TokenPool^[Q]^.Kind = TK_IDENT) And (Not HasDeref) And TokIsPunct(Q + 1, '[') Then
+      HasDeref := RfDynIdent(Q);
     Inc(Q);
   End;
   If (Q >= EPEnd) Or (Not HasDeref) Then Exit;
@@ -90777,11 +90814,25 @@ Begin
   E('PUSH ECX'); E('SHR ECX,2'); E('REP STOSD');
   E('POP ECX'); E('AND ECX,3'); E('REP STOSB');
   E('POP EDI'); E('RET');
-  { MGRELEASE : EAX = donnees (ou nil) }
+  { MGRELEASE : EAX = donnees (ou nil). Un bloc qui revient a zero mais
+    figure encore dans ASTRLIST est une chaine temporaire d une instruction
+    en cours (ex. parametre Const recu d un appelant qui l a fabrique,
+    copie dans une locale puis relachee) : il n est pas libere ici, ASTRGC
+    le liberera a la fin de cette instruction (sinon l appelant lirait un
+    bloc deja rendu au tas). }
   L('MGRELEASE');
   E('TEST EAX,EAX'); E('JZ ' + R('MGR_X'));
   E('CMP DWORD PTR [EAX-8],0'); E('JLE ' + R('MGR_X'));
   E('DEC DWORD PTR [EAX-8]'); E('JNZ ' + R('MGR_X'));
+  E('PUSH ECX');
+  E('MOV ECX,DWORD PTR [ASTRTOP]');
+  L('MGR_LP');
+  E('TEST ECX,ECX'); E('JZ ' + R('MGR_F'));
+  E('DEC ECX');
+  E('CMP DWORD PTR [ASTRLIST+ECX*4],EAX'); E('JNE ' + R('MGR_LP'));
+  E('POP ECX'); E('RET');
+  L('MGR_F');
+  E('POP ECX');
   E('CALL ' + R('MGFREE'));
   L('MGR_X'); E('RET');
   { MGADDREF : EAX = donnees (ou nil) }
@@ -92146,7 +92197,10 @@ Begin
            (ProcTab^[J]^.ParentIdx = ProcTab^[I]^.ParentIdx) And
            { deux importations External d une DLL : noms d importation
              differents (casse) d une meme fonction }
-           Not (ProcTab^[J]^.IsExternal And ProcTab^[I]^.IsExternal) Then
+           Not (ProcTab^[J]^.IsExternal And ProcTab^[I]^.IsExternal) And
+           { routine imbriquee declaree Forward puis definie : deux entrees
+             (meme nom decore), W32FindProc prend celle qui a un corps }
+           Not (ProcTab^[J]^.IsForward Xor ProcTab^[I]^.IsForward) Then
         Begin
           RedeclNote(Nm);
           Break;
