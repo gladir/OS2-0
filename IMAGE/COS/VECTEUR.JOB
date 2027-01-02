@@ -1,0 +1,43 @@
+JOB,JN=VECTEUR,T=10.
+ACCOUNT,US=CRAY.
+* CFT compile le programme Fortran (deuxieme fichier
+* de $IN) : la boucle 20 est vectorisee (registres V,
+* VL = 64), la boucle 40 ne l'est pas (IF dans la
+* boucle). LDR execute le programme.
+CFT.
+LDR.
+EXIT.
+/EOF
+      PROGRAM VECTEUR
+C     A = B + S * C (SAXPY) sur 1000 elements, en vecteurs puis en
+C     scalaire, avec le temps UC de chaque boucle (fonction SECOND).
+      PARAMETER (N = 1000)
+      REAL A(N), B(N), C(N), S
+      INTEGER I
+      S = 2.5
+      DO 10 I = 1, N
+         B(I) = FLOAT(I)
+         C(I) = 1.0 / FLOAT(I)
+   10 CONTINUE
+      T0 = SECOND()
+      DO 20 I = 1, N
+         A(I) = B(I) + S * C(I)
+   20 CONTINUE
+      T1 = SECOND()
+      DO 40 I = 1, N
+         IF (I .GT. 0) A(I) = B(I) + S * C(I)
+   40 CONTINUE
+      T2 = SECOND()
+      SOMME = 0.0
+      DO 30 I = 1, N
+         SOMME = SOMME + A(I)
+   30 CONTINUE
+      PRINT *, 'A(1) =', A(1), '  A(N) =', A(N)
+      PRINT *, 'SOMME DES A(I) =', SOMME
+      PRINT *, 'BOUCLE VECTORISEE  (S) :', T1 - T0
+      PRINT *, 'BOUCLE SCALAIRE    (S) :', T2 - T1
+      IF (T1 - T0 .GT. 0.0) THEN
+         PRINT *, 'ACCELERATION :', (T2 - T1) / (T1 - T0)
+      END IF
+      END
+/EOF

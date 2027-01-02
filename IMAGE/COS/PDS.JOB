@@ -1,0 +1,26 @@
+JOB,JN=PDS.
+ACCOUNT,US=CRAY.
+* Jeux de donnees permanents (C:\COS\PDS, conserves
+* d'une session a l'autre) : chaque passage de ce job
+* ajoute une edition de ESSAI.
+WRITEDS,DN=ESSAI,NR=4,RL=3.
+SAVE,DN=ESSAI,PDN=ESSAI,ID=DEMO,RT=30,TEXT='Cree par PDS.JOB'.
+RELEASE,DN=ESSAI.
+* Relecture de la plus haute edition
+ACCESS,DN=COPIE,PDN=ESSAI,ID=DEMO.
+COPYD,I=COPIE,O=$OUT.
+* Lecture permise a l'utilisateur INVITE, acces
+* public refuse
+PERMIT,PDN=ESSAI,ID=DEMO,USER=INVITE,AM=R,PAM=N.
+* Un jeu temporaire, sauve puis supprime
+WRITEDS,DN=TEMP,NR=2.
+SAVE,DN=TEMP,PDN=TEMPORAIRE.
+DELETE,DN=TEMP.
+* Un jeu absent : NA evite la fin anormale
+ACCESS,DN=RIEN,PDN=INEXISTANT,NA.
+AUDIT,LO=L.
+* Copie du catalogue vers le frontal :
+* C:\COS\OUT\AUDIT.TXT
+AUDIT,L=LISTE.
+DISPOSE,DN=LISTE,DC=ST,TEXT='OUT\AUDIT.TXT'.
+EXIT.

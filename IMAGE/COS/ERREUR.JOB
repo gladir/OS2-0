@@ -1,0 +1,28 @@
+JOB,JN=ERREUR.
+ACCOUNT,US=CRAY.
+* Le programme divise par zero : fin anormale de
+* LDR ; COS saute les instructions suivantes jusqu'a
+* l'EXIT et reprend apres lui.
+CFT.
+LDR.
+AUDIT.
+EXIT.
+* Apres l'EXIT : image du job ($DUMP), valeurs des
+* variables et memoire
+IF(ABTCODE.NE.0)
+  DUMPJOB.
+  DEBUG.
+  DUMP,FW=0,LW=15.
+ENDIF
+/EOF
+      PROGRAM ERREUR
+      INTEGER I, J, K
+      REAL X(5)
+      DO 10 I = 1, 5
+         X(I) = FLOAT(I) * 1.5
+   10 CONTINUE
+      J = 0
+      K = 10 / J
+      PRINT *, 'JAMAIS ECRIT', K
+      END
+/EOF

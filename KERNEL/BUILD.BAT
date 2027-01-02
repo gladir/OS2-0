@@ -1180,6 +1180,18 @@ REM /L2 : CoCo 3, control -e et gshell d'office, Multi-Vue recrit en Pascal)
 ECHO == OS-9 Level I (OS2PC : APPS\OS9.PAS)
 ..\BUILD\OS2PC -Q ..\APPS\OS9.PAS ..\BUILD\CD\OS9.EXE
 IF NOT EXIST ..\BUILD\CD\OS9.EXE GOTO ERREUR
+REM COS (Cray-1) (dossier Systeme OS2-Zero : COS (Cray-1) en fenetre et plein
+REM ecran) : APPS\COS.PAS, station du COS 1.x du Cray-1 recrite en Pascal
+REM (instructions de controle, jeux permanents C:\COS\PDS, CAL d'apres CAL.PAS
+REM et emulateur du CPU d'apres CRAYRUN.PAS de DEV-COOLS, CFT, UPDATE) ;
+REM exemples IMAGE\COS dans C:\COS, avec BONJOUR.ABS (OS2PC -CCRAY1)
+ECHO == COS (Cray-1) (OS2PC : APPS\COS.PAS)
+..\BUILD\OS2PC -Q ..\APPS\COS.PAS ..\BUILD\CD\COS.EXE
+IF NOT EXIST ..\BUILD\CD\COS.EXE GOTO ERREUR
+IF NOT EXIST ..\BUILD\CD\COS\NUL MD ..\BUILD\CD\COS
+COPY ..\IMAGE\COS\*.* ..\BUILD\CD\COS > NUL
+..\BUILD\OS2PC -Q -CCRAY1 ..\IMAGE\COS\BONJOUR.PAS ..\BUILD\CD\COS\BONJOUR.ABS
+IF NOT EXIST ..\BUILD\CD\COS\BONJOUR.ABS GOTO ERREUR
 REM Carnet d'adresses (dossier Productivite) : portage de WAB.PAS du depot
 REM Pasdows95 pour Presentation Manager (contacts dans CARNET.WAB)
 ECHO == Carnet d'adresses (OS2PC : APPS\CARNET.PAS, d'apres WAB.PAS du depot Pasdows95)
@@ -1221,6 +1233,9 @@ FOR %%D IN (HC RC) DO COPY ..\BUILD\CD\%%D\*.* ..\BUILD\CDINST\%%D > NUL
 REM (DDINSTAL : profils .DDP et pilotes d'exemple de Configuration des unites)
 IF NOT EXIST ..\BUILD\CDINST\DDINSTAL\NUL MD ..\BUILD\CDINST\DDINSTAL
 COPY ..\BUILD\CD\DDINSTAL\*.* ..\BUILD\CDINST\DDINSTAL > NUL
+REM (COS : jobs d'exemple et BONJOUR.ABS de COS (Cray-1), C:\COS)
+IF NOT EXIST ..\BUILD\CDINST\COS\NUL MD ..\BUILD\CDINST\COS
+COPY ..\BUILD\CD\COS\*.* ..\BUILD\CDINST\COS > NUL
 REM (TM : repertoire et scripts d'exemple de Zero TeleMate, C:\TM)
 IF NOT EXIST ..\BUILD\CDINST\TM\NUL MD ..\BUILD\CDINST\TM
 COPY ..\BUILD\CD\TM\*.* ..\BUILD\CDINST\TM > NUL

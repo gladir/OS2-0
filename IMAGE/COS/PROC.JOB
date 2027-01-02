@@ -1,0 +1,46 @@
+JOB,JN=PROC.
+ACCOUNT,US=CRAY.
+* Procedure en ligne : la ligne prototype donne les
+* parametres, &DN et &NR sont remplaces a l'appel
+* (NR=3 par defaut).
+PROC.
+ESSAI,DN,NR=3.
+WRITEDS,DN=&DN,NR=&NR,RL=2.
+COPYD,I=&DN,O=$OUT.
+RELEASE,DN=&DN.
+ENDPROC.
+ESSAI,UN.
+ESSAI,DEUX,NR=1.
+* Boucle : J1 de 1 a 5, J2 = somme
+SET(J1=0).
+SET(J2=0).
+LOOP.
+SET(J1=J1+1).
+SET(J2=J2+J1).
+IF(J1.EQ.2)
+  WRITEDS,DN=PAIR2,NR=1,RL=1.
+ELSEIF(J1.EQ.4)
+  WRITEDS,DN=PAIR4,NR=1,RL=1.
+ELSE
+  SET(J3=J3+1).
+ENDIF
+EXITLOOP(J1.GE.5).
+ENDLOOP.
+IF(J2.EQ.15.AND.J3.EQ.3)
+  COPYD,I=PAIR2,O=$OUT.
+  COPYD,I=PAIR4,O=$OUT.
+ENDIF
+* Instructions d'un jeu de donnees : le fichier
+* suivant de $IN est copie dans PROCS, puis
+* CALL,DN=PROCS (RETURN revient ici).
+COPYF,I=$IN,O=PROCS.
+CALL,DN=PROCS.
+EXIT.
+/EOF
+* instructions appelees par CALL,DN=PROCS
+SET(J4=J2*10).
+IF(J4.EQ.150)
+  WRITEDS,DN=APPEL,NR=1,RL=4.
+  COPYD,I=APPEL,O=$OUT.
+ENDIF
+RETURN.

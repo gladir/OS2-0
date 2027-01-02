@@ -1,0 +1,39 @@
+JOB,JN=DONNEES.
+ACCOUNT,US=CRAY.
+* Le programme lit ses donnees dans $IN (troisieme
+* fichier du job) : le nombre de valeurs puis une
+* valeur par ligne.
+CFT.
+LDR.
+EXIT.
+/EOF
+      PROGRAM STATS
+C     moyenne et ecart type des valeurs lues dans $IN
+      REAL X(100)
+      READ *, N
+      S = 0.0
+      DO 10 I = 1, N
+         READ *, X(I)
+         S = S + X(I)
+   10 CONTINUE
+      XM = S / FLOAT(N)
+      V = 0.0
+      DO 20 I = 1, N
+         V = V + (X(I) - XM) ** 2
+   20 CONTINUE
+      ET = SQRT(V / FLOAT(N - 1))
+      PRINT *, 'NOMBRE DE VALEURS :', N
+      PRINT *, 'MOYENNE           :', XM
+      PRINT *, 'ECART TYPE        :', ET
+      END
+/EOF
+8
+12.5
+14.0
+9.75
+11.25
+13.5
+10.0
+15.25
+12.0
+/EOF

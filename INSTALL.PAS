@@ -9404,6 +9404,9 @@ Begin
           { dossier Systeme OS2-Zero : OS-9 Level I en fenetre et plein
             ecran (APPS/OS9.PAS ; disque /D0 dans C:\OS9) }
           (U = 'OS9.EXE') Or
+          { dossier Systeme OS2-Zero : COS (Cray-1) en fenetre et plein ecran
+            (APPS/COS.PAS ; exemples, jeux permanents et sorties dans C:\COS) }
+          (U = 'COS.EXE') Or
           { dossier Systeme OS2-Zero : Grep pour OS2Zero (recherche de texte
             dans les fichiers, ouvert aussi par l'Explorateur) }
           (U = 'ZGREP.EXE') Or

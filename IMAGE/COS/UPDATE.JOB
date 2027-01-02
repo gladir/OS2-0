@@ -1,0 +1,33 @@
+JOB,JN=UPDATE.
+ACCOUNT,US=CRAY.
+* 1) creation de la bibliotheque de programmes
+*    (P=0) : deck BONJOUR (deuxieme fichier de $IN)
+*    dans la PL "PL"
+UPDATE,P=0,N=PL,C=0.
+* 2) modification MOD1 (troisieme fichier) :
+*    *INSERT apres la ligne BONJOUR.2 et *DELETE de
+*    BONJOUR.3 ; C=SRC recoit le texte a compiler
+UPDATE,P=PL,N=NPL,C=SRC.
+CFT,I=SRC.
+LDR.
+* la nouvelle PL est gardee (chaque passage : une
+* edition de plus)
+SAVE,DN=NPL,PDN=BIBLIO,TEXT='PL de UPDATE.JOB'.
+EXIT.
+/EOF
+*DECK BONJOUR
+      PROGRAM BONJOUR
+      PRINT *, 'BONJOUR DU CRAY-1'
+      PRINT *, 'LIGNE SUPPRIMEE PAR MOD1'
+      END
+/EOF
+*IDENT MOD1
+*/ insertion apres la deuxieme ligne du deck
+*INSERT BONJOUR.2
+      PRINT *, 'LIGNES AJOUTEES PAR LA MODIFICATION MOD1 :'
+      DO 10 I = 1, 3
+         PRINT *, '  I =', I, '  I**2 =', I**2
+   10 CONTINUE
+*DELETE BONJOUR.3
+      PRINT *, 'LIGNE 3 REMPLACEE PAR MOD1'
+/EOF
