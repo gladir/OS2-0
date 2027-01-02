@@ -146,6 +146,13 @@ REM boutons, champs de saisie et boites de PM), dossier Productivite
 IF NOT EXIST ..\BUILD\CD\PSP.EXE GOTO ERREUR
 REM nom 8.3 sur le CD-ROM (ISO 9660 niveau 1)
 IF EXIST ..\BUILD\CD\LAUNCHPAD.EXE MOVE /Y ..\BUILD\CD\LAUNCHPAD.EXE ..\BUILD\CD\LAUNCHPD.EXE > NUL
+REM Machine virtuelle Java (JVM.PAS, portage de JVM.PAS du depot DEV-COOLS,
+REM compilee par la boucle des *.PAS) : livree aussi sous le nom JAVA.EXE
+REM ("java Classe", "java -jar x.jar") ; exemples compiles (DEMOS.JAR, classes
+REM produites par JAVAC.PAS) et sources (*.JAV) dans C:\JAVADEMO
+IF EXIST ..\BUILD\CD\JVM.EXE COPY /Y ..\BUILD\CD\JVM.EXE ..\BUILD\CD\JAVA.EXE > NUL
+IF NOT EXIST ..\BUILD\CD\JAVADEMO\NUL MD ..\BUILD\CD\JAVADEMO
+COPY ..\IMAGE\JAVADEMO\*.* ..\BUILD\CD\JAVADEMO > NUL
 ECHO == OS2PC.EXE (compilateur natif : OS2PC.PAS compile par OS2PC) et exemples de Pascal Developer
 ..\BUILD\OS2PC -Q ..\TOOLS\OS2PC.PAS ..\BUILD\CD\OS2PC.EXE
 IF ERRORLEVEL 1 GOTO ERREUR

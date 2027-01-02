@@ -13051,3 +13051,19 @@ couleurs, il prend les couleurs du VGA les plus proches. Le dessin des
 programmes eux-memes (zone cliente, jeux, images) n'est pas touche.
 Pour les programmeurs : WINSETTHEME (ordinal 1016) et WINQUERYTHEME
 (ordinal 1017) de PMWIN.DLL.
+
+Machine virtuelle Java (JVM, JAVA)
+----------------------------------
+
+JVM.EXE, aussi livre sous le nom JAVA.EXE, est la machine virtuelle
+Java d'OS2-Zero (dossier Developer Kit), portee de JVM.PAS du depot
+DEV-COOLS. Elle execute les fichiers .class de Java 21 et les archives
+.jar : JAVA Bonjour, JAVA -cp C:\JAVADEMO\DEMOS.JAR Calcul,
+JAVA -jar archive.jar. Options : -cp (repertoires et archives separes
+par ;, sinon la variable CLASSPATH), -jar, -text (sans graphisme),
+-debug, -version et /? (aide). Un programme en mode texte ecrit dans la
+session qui l'a lance (plein ecran, Fenetre OS/2, SSH) ; une
+application AWT ou Swing s'ouvre dans une fenetre de Presentation
+Manager, conduite a la souris et au clavier. Le code de sortie est
+celui de System.exit. Exemples dans C:\JAVADEMO : DEMOS.JAR (Bonjour,
+Calcul, Collec, Except, Fils, Fenetre) et leurs sources .JAV.

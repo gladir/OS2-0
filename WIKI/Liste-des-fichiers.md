@@ -323,6 +323,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet de créer une unité de disque virtuelle dont la racine est un répertoire (<code>JOIN X: C:\JEUX</code>) et de la retirer (<code>JOIN X: /D</code>) ; sans paramètre, elle affiche les unités virtuelles. Le noyau traduit les chemins (KrnTaskCtl 94/95) pour tous les programmes OS/2 et les sessions DOS.</td>
 		</tr>
 		<tr>
+			<td><b>JVM.PAS</b></td>
+			<td>Machine virtuelle Java (commandes JVM et JAVA, dossier Developer Kit ; demande 406) : portage de JVM.PAS du dépôt DEV-COOLS, en un seul fichier compilé par OS2PC (et toujours par Free Pascal) : fichiers .class de Java 21 et archives .jar (<code>JAVA Classe</code>, <code>JAVA -cp</code>, <code>JAVA -jar</code>), bibliothèque du JDK (java.lang, java.util, flux, java.util.concurrent, java.io, java.nio.file, java.time, réflexion...), fils Java en coroutines, conversions exactes des <code>double</code>, console en page 850 ; les applications AWT et Swing s'ouvrent dans une fenêtre de Presentation Manager (image en mémoire et <code>GpiDrawBits</code>). JAVA.EXE est une copie de JVM.EXE faite par BUILD.sh et BUILD.BAT.</td>
+		</tr>
+		<tr>
 			<td><b>KEYB.PAS</b></td>
 			<td>Cette commande permet de choisir la disposition du clavier : <code>KEYB xx[,yyy[,fichier]] [/E] [/ID:nnn]</code>, 23 pays (BE BR CF CZ DK FR GR HU IT LA NL NO PL PO SF SG SL SP SU SV UK US YU), pages de codes 437, 850, 852, 860, 863 et 865 ; plans normal, Maj et Alt Gr, touches mortes. Les dispositions sont écrites dans KEYB.PAS par <b>TOOLS/MKKEYB.PY</b> ; le noyau les applique (KrnKbdCtl 6) aux programmes en mode texte, aux sessions DOS et à Presentation Manager. Les mêmes tables sont dans PMSHELL.PAS (objet Clavier de Configuration du système, nouveau).</td>
 		</tr>
@@ -881,6 +885,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>IMAGE/TS/*</b></td>
 			<td>Exemples de TSC et de TypeScript Developer installés dans C:\TS : BONJOUR, CLASSES, GENERIQ, ENUMS, INTERFAC, EXCEPT, CALCUL (avec le module OUTILS), ERREURS (erreurs de types volontaires) et TSCONFIG.JSON (projet des sept programmes).</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/JAVADEMO/*</b></td>
+			<td>Exemples de la machine virtuelle Java installés dans C:\JAVADEMO : DEMOS.JAR (classes compilées par JAVAC.PAS, Main-Class Bonjour) et les sources BONJOUR, CALCUL, COLLEC, EXCEPT, FILS et FENETRE (application Swing) en .JAV (noms 8.3 du CD).</td>
 		</tr>
 		<tr>
 			<td><b>APPS/SOLDERUN.PAS</b></td>

@@ -6880,6 +6880,8 @@ Var
   TyInt64, TyQWord : LongInt;          { index des types Int64 / QWord }
   UsedRt64 : Boolean;                  { routines 64 bits a emettre }
   TyAnsi   : LongInt;                  { index du type AnsiString }
+  TyUni    : LongInt;                  { index du type UnicodeString (-1 : aucun) }
+  TyWChar  : LongInt;                  { index du type WideChar (-1 : aucun) }
   UsedRtMgd : Boolean;                 { routines AnsiString / tableaux dynamiques }
   AnsiMarkPending : Boolean;           { temporaires AnsiString depuis le dernier ramassage }
   { types inconnus rencontres (nom et ligne) : erreur en fin de compilation }
@@ -11023,6 +11025,7 @@ Begin
   TypeAdd(TYK_WORD, 'CARDINAL', 4, 4, True, TY_IDX_WORD);
   TypeAdd(TYK_INTEGER, 'SMALLINT', 2, 2, False, TY_IDX_INTEGER);
   { Free Pascal : entiers 64 bits, caracteres larges, pointeurs types }
+  TyUni := -1; TyWChar := -1;
   If Not D16Selected Then
   Begin
     TyInt64 := TypeAdd(TYK_INT64, 'INT64', 8, 4, False, -1);
@@ -11030,6 +11033,18 @@ Begin
     TypeAdd(TYK_STRING, 'SHORTSTRING', 256, 1, False, TY_UNKNOWN);
     TypeAdd(TYK_ANSISTR, 'RAWBYTESTRING', 4, 4, False, -1);
     TypeAdd(TYK_ANSISTR, 'UTF8STRING', 4, 4, False, -1);
+    { UnicodeString / WideString (portage de JVM.PAS de DEV-COOLS) : chaine
+      geree comme l'AnsiString (compteur, longueur, temporaires), mais de
+      caracteres de 16 bits (WideChar) ; la longueur rangee en [P-4] est
+      en octets (2 par caractere) : les routines de l'AnsiString (copie,
+      concatenation, egalite, affectation) servent telles quelles, et
+      Length, S[I], SetLength, Copy, Pos, Insert, Delete, les comparaisons
+      < > et les conversions (AnsiString, litteral, Char, WideChar) tiennent
+      compte des 2 octets par caractere (StrMax = -2 marque le type) }
+    TyUni := TypeAdd(TYK_ANSISTR, 'UNICODESTRING', 4, 4, False, -1);
+    TypeTab^[TyUni]^.StrMax := -2;
+    TI := TypeAdd(TYK_ANSISTR, 'WIDESTRING', 4, 4, False, -1);
+    TypeTab^[TI]^.StrMax := -2;
     TyQWord := TypeAdd(TYK_INT64, 'QWORD', 8, 4, True, -1);
     TI := TypeAdd(TYK_INT64, 'UINT64', 8, 4, True, -1);
     TypeAdd(TYK_INTEGER, 'PTRINT', 4, 4, False, TY_UNKNOWN);
@@ -11038,7 +11053,7 @@ Begin
     TypeAdd(TYK_WORD, 'PTRUINT', 4, 4, True, TY_UNKNOWN);
     TypeAdd(TYK_WORD, 'SIZEUINT', 4, 4, True, TY_UNKNOWN);
     TypeAdd(TYK_WORD, 'NATIVEUINT', 4, 4, True, TY_UNKNOWN);
-    TypeAdd(TYK_WORD, 'WIDECHAR', 2, 2, True, TY_UNKNOWN);
+    TyWChar := TypeAdd(TYK_WORD, 'WIDECHAR', 2, 2, True, TY_UNKNOWN);
     TypeAdd(TYK_CHAR, 'ANSICHAR', 1, 1, True, TY_UNKNOWN);
     TypeAdd(TYK_BOOLEAN, 'BYTEBOOL', 1, 1, True, TY_UNKNOWN);
     TypeAdd(TYK_BOOLEAN, 'WORDBOOL', 2, 2, True, TY_UNKNOWN);
@@ -11578,6 +11593,25 @@ Begin
   R := TypeResolve(Idx);
   TypeIsDyn := (TypeTab^[Idx]^.Kind = TYK_DYNARR) Or
                ((R >= 0) And (R < TypeCount) And (TypeTab^[R]^.Kind = TYK_DYNARR));
+End;
+
+{ UnicodeString / WideString (chaine geree de WideChar, voir TypeInit) }
+Function TypeIsUni(Idx : LongInt) : Boolean;
+Var R : LongInt;
+Begin
+  TypeIsUni := False;
+  If (Idx < 0) Or (Idx >= TypeCount) Then Exit;
+  If Not TypeIsAnsi(Idx) Then Exit;
+  R := TypeResolve(Idx);
+  TypeIsUni := (TypeTab^[Idx]^.StrMax = -2) Or
+               ((R >= 0) And (R < TypeCount) And (TypeTab^[R]^.StrMax = -2));
+End;
+
+{ WideChar (valeur de 16 bits d'une UnicodeString) }
+Function TypeIsWChar(Idx : LongInt) : Boolean;
+Begin
+  TypeIsWChar := (TyWChar >= 0) And (Idx >= 0) And (Idx < TypeCount) And
+                 ((Idx = TyWChar) Or (TypeResolve(Idx) = TyWChar));
 End;
 
 { type gere (compteur de references) : AnsiString ou tableau dynamique }
@@ -19750,7 +19784,26 @@ End;
 Procedure GenToAnsi;
 Begin
   UsedRtMgd := True;
+  { UnicodeString -> AnsiString (WideChar > 255 : '?') }
+  If TypeIsUni(LastVarTypeIdx) Then
+  Begin
+    EmitAnsiTemp;
+    EmitInstr('CALL ' + TP_RT_PFX + 'USTRNARROW');
+    LastVarTypeIdx := TyAnsi;
+    LastExprIsPascalStr := False;
+    Exit;
+  End;
   If TypeIsAnsi(LastVarTypeIdx) Then Exit;
+  { WideChar -> chaine d'un caractere }
+  If TypeIsWChar(LastVarTypeIdx) And Not LastExprIsPascalStr Then
+  Begin
+    EmitAnsiTemp;
+    EmitInstr('CALL ' + TP_RT_PFX + 'USTRFROMWC');
+    EmitInstr('CALL ' + TP_RT_PFX + 'USTRNARROW');
+    LastVarTypeIdx := TyAnsi;
+    LastExprIsPascalStr := False;
+    Exit;
+  End;
   If (LastVarTypeIdx = TY_IDX_CHAR) And Not LastExprIsPascalStr Then
   Begin
     EmitInstr('MOVZX EAX,AL');
@@ -19775,6 +19828,40 @@ Begin
   End;
   LastVarTypeIdx := TyAnsi;
   LastExprIsPascalStr := False;
+End;
+
+{ valeur courante -> UnicodeString (temporaire) : UnicodeString telle
+  quelle, WideChar (chaine d'un caractere), sinon AnsiString (GenToAnsi :
+  chaine Pascal, litteral, Char) elargie octet par octet }
+Procedure GenToUni;
+Begin
+  UsedRtMgd := True;
+  If TypeIsUni(LastVarTypeIdx) Then Exit;
+  If TypeIsWChar(LastVarTypeIdx) And Not LastExprIsPascalStr Then
+  Begin
+    EmitAnsiTemp;
+    EmitInstr('CALL ' + TP_RT_PFX + 'USTRFROMWC');
+  End
+  Else
+  Begin
+    GenToAnsi;
+    EmitAnsiTemp;
+    EmitInstr('CALL ' + TP_RT_PFX + 'USTRWIDEN');
+  End;
+  LastVarTypeIdx := TyUni;
+  LastExprIsPascalStr := False;
+End;
+
+{ conversion vers la chaine geree de type T (UnicodeString ou AnsiString) }
+Procedure GenToStrOf(T : LongInt);
+Begin
+  If TypeIsUni(T) Then GenToUni Else GenToAnsi;
+End;
+
+{ un litteral d'un caractere donne son code (Char ou WideChar) }
+Function CharLitT(T : LongInt) : Boolean;
+Begin
+  CharLitT := (T = TY_IDX_CHAR) Or TypeIsWChar(T);
 End;
 
 { Etendre la valeur courante (type SrcT) a 64 bits dans EDX:EAX }
@@ -19873,7 +19960,7 @@ Begin
     If TypeIsAnsi(T) Then
     Begin
       If Mem = '[EBX]' Then EmitInstr('PUSH EBX');
-      GenToAnsi;
+      GenToStrOf(T);
       If Mem = '[EBX]' Then EmitInstr('POP EBX');
     End;
     If Mem <> '[EBX]' Then EmitInstr('LEA EBX,' + Mem);
@@ -21237,12 +21324,12 @@ Begin
   For I := 0 To N - 1 Do
   Begin
     EmitInstr('PUSH EAX');
-    WantCharLit := (TypeResolve(ElemT) = TY_IDX_CHAR);
+    WantCharLit := (TypeResolve(ElemT) = TY_IDX_CHAR) Or TypeIsWChar(ElemT);
     ParseExpr(PI);
     WantCharLit := False;
     If Dyn And TypeIsManaged(ElemT) Then
     Begin
-      If TypeIsAnsi(ElemT) Then GenToAnsi;
+      If TypeIsAnsi(ElemT) Then GenToStrOf(ElemT);
       EmitInstr('CALL ' + TP_RT_PFX + 'MGADDREF');
       EmitInstr('MOV EBX,DWORD PTR [ESP]');
       If I > 0 Then EmitInstr('ADD EBX,' + IntToStr_(I * Sz));
@@ -21250,7 +21337,7 @@ Begin
     End
     Else If TypeIsAnsi(ElemT) Then
     Begin
-      GenToAnsi;
+      GenToStrOf(ElemT);
       EmitInstr('MOV EBX,DWORD PTR [ESP]');
       If I > 0 Then EmitInstr('ADD EBX,' + IntToStr_(I * Sz));
       EmitInstr('MOV DWORD PTR [EBX],EAX');
@@ -21390,7 +21477,7 @@ Var
           W32IsAggregate(TypeResolve(ProcTab^[FP]^.RetTypeIdx)) And
           (TypeSizeofIdx(ProcTab^[FP]^.RetTypeIdx) <= 4);
       End;
-      WantCharLit := (PT = TY_IDX_CHAR);
+      WantCharLit := CharLitT(PT);
       AS0 := EP;
       { parametre de type procedure/fonction et argument = nom d une
         fonction du programme, seul : son adresse (comme pour une
@@ -21485,7 +21572,7 @@ Var
       Else If TypeIsAnsi(PT) And W32Fpu Then
       Begin
         CoerceCharArray;
-        GenToAnsi;
+        GenToStrOf(PT);
         EmitInstr('PUSH EAX');
       End
       Else If TypeIsReal(PT) And W32Fpu Then
@@ -22367,6 +22454,8 @@ Procedure ParsePrimaryInner(PI : LongInt);
 Var
   WI0    : LongInt;
   CopyAnsi : Boolean;
+  CopyUni  : Boolean;   { Copy d'une UnicodeString }
+  PosUni   : Boolean;   { Pos dans une UnicodeString }
   CopyDynT, CopyDynSz, GdTy : LongInt;
   GdCx : Boolean;
   Up     : TString;
@@ -22388,6 +22477,7 @@ Begin
   LastVarTypeIdx := -1;
   LastExprIsPascalStr := False;
   CopyAnsi := False;
+  CopyUni := False;
 
   If EPAtEnd Then Exit;
 
@@ -25759,7 +25849,13 @@ Begin
             Begin
             ParseExpr(PI);
             CoerceCharArray;
-            If TypeIsAnsi(LastVarTypeIdx) And W32Fpu Then
+            If TypeIsUni(LastVarTypeIdx) And W32Fpu Then
+            Begin
+              { UnicodeString : longueur en octets / 2 }
+              EmitInstr('MOV EAX,DWORD PTR [EAX-4]');
+              EmitInstr('SHR EAX,1');
+            End
+            Else If TypeIsAnsi(LastVarTypeIdx) And W32Fpu Then
               EmitInstr('MOV EAX,DWORD PTR [EAX-4]')
             Else If TypeIsDyn(LastVarTypeIdx) And W32Fpu Then
             Begin
@@ -25925,6 +26021,7 @@ Begin
             End;
             CoerceCharArray;
             CopyAnsi := TypeIsAnsi(LastVarTypeIdx) And W32Fpu;
+            CopyUni := CopyAnsi And TypeIsUni(LastVarTypeIdx);
             If CopyAnsi Then
             Begin
               { Copy(AnsiString, I [, N]) -> AnsiString temporaire }
@@ -25937,6 +26034,19 @@ Begin
               EmitInstr('POP EDX');
               EmitInstr('POP ESI');
               EmitInstr('MOV ECX,DWORD PTR [ESI-4]');
+              If CopyUni Then
+              Begin
+                { UnicodeString : indice et nombre en octets (nombre borne
+                  pour ne pas deborder en le doublant) }
+                LblDone := LabelGen;
+                EmitInstr('CMP EAX,3FFFFFFFh');
+                EmitInstr('JLE ' + LblDone);
+                EmitInstr('MOV EAX,3FFFFFFFh');
+                EmitLabel(LblDone);
+                EmitInstr('SHL EAX,1');
+                EmitInstr('SHL EDX,1');
+                EmitInstr('DEC EDX');
+              End;
               EmitAnsiTemp;
               EmitInstr('CALL ' + TP_RT_PFX + 'ASTRCOPY');
             End
@@ -25959,6 +26069,7 @@ Begin
         End; { Case }
         If CopyAnsi And (Opts.DestTarget <> DEST_DOSR) Then
         Begin
+          If CopyUni Then LastVarTypeIdx := TyUni Else
           LastVarTypeIdx := TyAnsi;
           LastExprIsPascalStr := False;
           EPMatch(')');
@@ -26112,6 +26223,8 @@ Begin
             Begin
               { programme a AnsiString : sous-chaine et chaine en (adresse,
                 longueur), les #0 comptent ; sous-chaine vide -> 0 (FPC) }
+              PosUni := TypeIsUni(LastVarTypeIdx) Or TypeIsWChar(LastVarTypeIdx);
+              If PosUni Then GenToUni;
               GenAnsiPtrLenRight;
               EmitInstr('MOV ESI,EDI');
               EmitInstr('MOV ECX,EDX');
@@ -26121,6 +26234,28 @@ Begin
               EPMatch(',');
               ParseExpr(PI);
               CoerceCharArray;
+              If PosUni Or TypeIsUni(LastVarTypeIdx) Then
+              Begin
+                { UnicodeString : les deux chaines en UnicodeString, recherche
+                  aux positions paires, resultat en WideChar }
+                GenToUni;
+                EmitInstr('MOV ESI,EAX');
+                EmitInstr('MOV ECX,DWORD PTR [EAX-4]');
+                EmitInstr('POP EAX');
+                If Not PosUni Then
+                Begin
+                  EmitAnsiTemp;
+                  EmitInstr('CALL ' + TP_RT_PFX + 'USTRWIDEN');
+                End;
+                EmitInstr('MOV EDI,EAX');
+                EmitInstr('MOV EDX,DWORD PTR [EDI-4]');
+                EmitInstr('CALL ' + TP_RT_PFX + 'UPOS');
+                UsedRtMgd := True;
+                LastVarTypeIdx := TY_IDX_INTEGER;
+                LastExprIsPascalStr := False;
+                EPMatch(')');
+                Exit;
+              End;
               GenAnsiPtrLenRight;
               EmitInstr('MOV ESI,EDI');
               EmitInstr('MOV ECX,EDX');
@@ -31090,6 +31225,12 @@ Begin
       Else EmitInstr('IMUL EAX,' + IntToStr_(ElemSz));
       T := ET;
     End
+    Else If TypeIsUni(T) And W32Fpu Then
+    Begin
+      EmitInstr('DEC EAX');            { U[i] : WideChar i (1..), 2 octets }
+      EmitInstr('SHL EAX,1');
+      T := TyWChar;
+    End
     Else If TypeIsAnsi(T) And W32Fpu Then
     Begin
       EmitInstr('DEC EAX');            { S[i] : caractere i (1..) }
@@ -32114,8 +32255,25 @@ Var
   LeftWide : Boolean;
   RightT   : LongInt;
   LeftSpill : Boolean;
+  LitChain : Boolean;   { suite de litteraux 'a' + 'b' + #13 ... }
+  LitLen   : LongInt;
+  LitEP0   : LongInt;
 Begin
+  LitEP0 := EP;
   ParseUnary(PI);
+  { Portage de JVM.PAS (DEV-COOLS) : une suite de litteraux concatenes de
+    plus de 255 caracteres ('...' + '...' + ..., donnees en base 64) etait
+    construite en chaine courte et tronquee a 255 ; des que la suite
+    depasse 255 caracteres, elle devient une AnsiString (comme Free Pascal
+    en $H+ ; Turbo Pascal refuse une telle constante) }
+  LitChain := (EP = LitEP0 + 1) And (LitEP0 < TokenCount) And
+              (TokenPool^[LitEP0]^.Kind In [TK_STRING, TK_CHAR]);
+  LitLen := 0;
+  If LitChain Then
+  Begin
+    If TokenPool^[LitEP0]^.Kind = TK_STRING Then LitLen := Length(TokenPool^[LitEP0]^.Val)
+    Else LitLen := 1;
+  End;
 
   While Not EPAtEnd Do
   Begin
@@ -32147,6 +32305,38 @@ Begin
 
     Inc(EP); { consommer l operateur }
 
+    { suite de litteraux de plus de 255 caracteres : AnsiString }
+    If LitChain And W32Fpu And (Op = '+') And (Not TypeIsAnsi(LastVarTypeIdx)) And
+       (Not EPAtEnd) And (TokenPool^[EP]^.Kind In [TK_STRING, TK_CHAR]) Then
+    Begin
+      If TokenPool^[EP]^.Kind = TK_STRING Then LitLen := LitLen + Length(TokenPool^[EP]^.Val)
+      Else LitLen := LitLen + 1;
+      If LitLen > 255 Then GenToAnsi;
+    End
+    Else
+      LitChain := False;
+
+    { --- WideChar + ... : chaine d'un caractere (UnicodeString) --- }
+    If (Op = '+') And TypeIsWChar(LastVarTypeIdx) And W32Fpu And (TyUni >= 0) Then
+      GenToUni;
+    { --- Concatenation UnicodeString : gauche UnicodeString, ou droite
+      UnicodeString (la gauche AnsiString est elargie) --- }
+    If (Op = '+') And TypeIsUni(LastVarTypeIdx) And W32Fpu Then
+    Begin
+      EmitInstr('PUSH EAX');
+      ParseExprPrec(PI, Prec + 1);
+      CoerceCharArray;
+      GenToUni;
+      EmitInstr('MOV EDI,EAX');
+      EmitInstr('MOV EDX,DWORD PTR [EAX-4]');
+      EmitInstr('POP ESI');
+      EmitInstr('MOV ECX,DWORD PTR [ESI-4]');
+      EmitAnsiTemp;
+      EmitInstr('CALL ' + TP_RT_PFX + 'ASTRCONCAT');
+      LastVarTypeIdx := TyUni;
+      LastExprIsPascalStr := False;
+      Continue;
+    End;
     { --- Concatenation AnsiString : gauche AnsiString --- }
     If (Op = '+') And TypeIsAnsi(LastVarTypeIdx) And W32Fpu Then
     Begin
@@ -32155,6 +32345,24 @@ Begin
       EmitInstr('PUSH ECX');
       ParseExprPrec(PI, Prec + 1);
       CoerceCharArray;
+      If TypeIsUni(LastVarTypeIdx) Or TypeIsWChar(LastVarTypeIdx) Then
+      Begin
+        { AnsiString + UnicodeString : resultat UnicodeString }
+        GenToUni;
+        EmitInstr('MOV EBX,EAX');
+        EmitInstr('POP ECX');
+        EmitInstr('POP EAX');
+        EmitAnsiTemp;
+        EmitInstr('CALL ' + TP_RT_PFX + 'USTRWIDEN');
+        EmitInstr('MOV ESI,EAX');
+        EmitInstr('MOV ECX,DWORD PTR [EAX-4]');
+        EmitInstr('MOV EDI,EBX');
+        EmitInstr('MOV EDX,DWORD PTR [EBX-4]');
+        EmitInstr('CALL ' + TP_RT_PFX + 'ASTRCONCAT');
+        LastVarTypeIdx := TyUni;
+        LastExprIsPascalStr := False;
+        Continue;
+      End;
       GenAnsiPtrLenRight;
       EmitInstr('POP ECX');
       EmitInstr('POP ESI');
@@ -32166,7 +32374,7 @@ Begin
     End;
     { --- Comparaison Char = 'x' : le litteral d un seul caractere est un code, pas une adresse --- }
     If ((Op = '=') Or (Op = '<>') Or (Op = '<') Or (Op = '>') Or (Op = '<=') Or (Op = '>=')) And
-       (LastVarTypeIdx = TY_IDX_CHAR) And (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_STRING) And
+       ((LastVarTypeIdx = TY_IDX_CHAR) Or TypeIsWChar(LastVarTypeIdx)) And (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_STRING) And
        (Length(TokenPool^[EP]^.Val) = 1) And (Not Is68kTarget) And (Opts.DestTarget <> DEST_CRAY1) Then
     Begin
       EmitInstr('MOV EBX,' + IntToStr_(Ord(TokenPool^[EP]^.Val[1])));
@@ -32202,6 +32410,27 @@ Begin
       End;
       ParseExprPrec(PI, Prec + 1);
       CoerceCharArray;
+      If (TypeIsUni(LastVarTypeIdx) Or TypeIsWChar(LastVarTypeIdx)) And W32Fpu Then
+      Begin
+        { droite UnicodeString : resultat UnicodeString (gauche : tampon
+          Pascal elargi) }
+        GenToUni;
+        EmitInstr('MOV EBX,EAX');
+        EmitInstr('LEA ESI,[ESP+1]');
+        EmitInstr('MOVZX ECX,BYTE PTR [ESP]');
+        EmitAnsiTemp;
+        EmitInstr('CALL ' + TP_RT_PFX + 'ASTRFROM');
+        EmitInstr('CALL ' + TP_RT_PFX + 'USTRWIDEN');
+        EmitInstr('MOV ESI,EAX');
+        EmitInstr('MOV ECX,DWORD PTR [EAX-4]');
+        EmitInstr('MOV EDI,EBX');
+        EmitInstr('MOV EDX,DWORD PTR [EBX-4]');
+        EmitInstr('CALL ' + TP_RT_PFX + 'ASTRCONCAT');
+        EmitInstr('ADD ESP,512');
+        LastVarTypeIdx := TyUni;
+        LastExprIsPascalStr := False;
+        Continue;
+      End;
       If TypeIsAnsi(LastVarTypeIdx) And W32Fpu Then
       Begin
         { droite AnsiString : resultat AnsiString (gauche : tampon Pascal) }
@@ -32246,10 +32475,32 @@ Begin
         { gauche AnsiString : ses donnees restent en place (tas ou temporaire
           inscrit) ; droite AnsiString -> comparaison selon les longueurs
           (les #0 comptent, pas de copie limitee a 511 caracteres) }
+        LeftT := LastVarTypeIdx;
         EmitInstr('PUSH EAX');
         ParseExprPrec(PI, Prec + 1);
         CoerceCharArray;
-        If TypeIsAnsi(LastVarTypeIdx) Then
+        If TypeIsUni(LeftT) Or TypeIsUni(LastVarTypeIdx) Then
+        Begin
+          { UnicodeString : comparaison WideChar par WideChar (l'autre
+            membre est converti) }
+          GenToUni;
+          If TypeIsUni(LeftT) Then
+          Begin
+            EmitInstr('MOV EDI,EAX');
+            EmitInstr('POP ESI');
+          End
+          Else
+          Begin
+            EmitInstr('MOV EDI,EAX');
+            EmitInstr('POP EAX');
+            EmitAnsiTemp;
+            EmitInstr('CALL ' + TP_RT_PFX + 'USTRWIDEN');
+            EmitInstr('MOV ESI,EAX');
+          End;
+          EmitInstr('CALL ' + TP_RT_PFX + 'USTRCMP');
+          UsedRtMgd := True;
+        End
+        Else If TypeIsAnsi(LastVarTypeIdx) Then
         Begin
           EmitInstr('MOV EDI,EAX');
           EmitInstr('POP ESI');
@@ -35786,7 +36037,7 @@ Begin
       Inc(EP);
 
   { Evaluer l expression de depart }
-  WantCharLit := (GetVarTypeIdx(PI, VarName) = TY_IDX_CHAR);
+  WantCharLit := CharLitT(GetVarTypeIdx(PI, VarName));
   ParseExpr(PI);
   WantCharLit := False;
 
@@ -35809,7 +36060,7 @@ Begin
   End;
 
   { Evaluer l expression limite }
-  WantCharLit := (GetVarTypeIdx(PI, VarName) = TY_IDX_CHAR);
+  WantCharLit := CharLitT(GetVarTypeIdx(PI, VarName));
   ParseExpr(PI);
   WantCharLit := False;
 
@@ -36014,7 +36265,7 @@ Begin
   Begin
     Inc(EP);
     EmitInstr('PUSH EAX');
-    WantCharLit := (T = TY_IDX_CHAR);
+    WantCharLit := CharLitT(T);
     ParseExpr(PI);
     WantCharLit := False;
     GenRangeCheckAssign(T);
@@ -36772,13 +37023,23 @@ Begin
       Begin
         Inc(EP);
         RfMid(RfOn, RfL1, RfL3);
-        WantCharLit := (TIdx = TY_IDX_CHAR);
+        WantCharLit := CharLitT(TIdx);
         ParseExpr(PI);
         WantCharLit := False;
         GenRangeCheckAssign(TIdx);
         RfEnd(RfOn, RfL2, RfL3);
         GenStoreToAddr(TIdx);
         EmitStrLenNulIf(SLv);
+      End
+      { champ procedural appele en instruction au travers d une variable
+        locale ou d un parametre : M^.Native(args), R.Proc(args) (portage
+        de JVM.PAS : l appel etait refuse, "(" inattendu) }
+      Else If W32Fpu And (Not EPAtEnd) And TokIsPunct(EP, '(') And (TIdx >= 0) And
+              (TIdx < TypeCount) And (TypeTab^[TypeResolve(TIdx)]^.Kind = TYK_PROCVAR) Then
+      Begin
+        EmitInstr('MOV EAX,DWORD PTR [EAX]');
+        W32CallIndirect(PI, ProcVarSig(TIdx));
+        If TypeIsReal(LastVarTypeIdx) Then EmitInstr('FSTP ST(0)');
       End;
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then
@@ -36805,13 +37066,23 @@ Begin
       Begin
         Inc(EP);
         RfMid(RfOn, RfL1, RfL3);
-        WantCharLit := (TIdx = TY_IDX_CHAR);
+        WantCharLit := CharLitT(TIdx);
         ParseExpr(PI);
         WantCharLit := False;
         GenRangeCheckAssign(TIdx);
         RfEnd(RfOn, RfL2, RfL3);
         GenStoreToAddr(TIdx);
         EmitStrLenNulIf(SLv);
+      End
+      { champ procedural appele en instruction au travers d une variable
+        locale ou d un parametre : M^.Native(args), R.Proc(args) (portage
+        de JVM.PAS : l appel etait refuse, "(" inattendu) }
+      Else If W32Fpu And (Not EPAtEnd) And TokIsPunct(EP, '(') And (TIdx >= 0) And
+              (TIdx < TypeCount) And (TypeTab^[TypeResolve(TIdx)]^.Kind = TYK_PROCVAR) Then
+      Begin
+        EmitInstr('MOV EAX,DWORD PTR [EAX]');
+        W32CallIndirect(PI, ProcVarSig(TIdx));
+        If TypeIsReal(LastVarTypeIdx) Then EmitInstr('FSTP ST(0)');
       End;
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then
@@ -36828,7 +37099,7 @@ Begin
        (Not Opts.Dos16Mode) Then
     Begin
       Inc(EP, 2);
-      WantCharLit := (ProcTab^[PI]^.RetTypeIdx = TY_IDX_CHAR);
+      WantCharLit := CharLitT(ProcTab^[PI]^.RetTypeIdx);
       ParseExpr(PI);
       WantCharLit := False;
       GenRangeCheckAssign(ProcTab^[PI]^.RetTypeIdx);
@@ -37121,6 +37392,8 @@ Begin
         ParseExpr(PI);
         EmitInstr('MOV ECX,EAX');
         EmitInstr('POP EBX');
+        { UnicodeString : 2 octets par caractere }
+        If TypeIsUni(TIdx) Then EmitInstr('SHL ECX,1');
         If TypeIsAnsi(TIdx) Then
           EmitInstr('CALL ' + TP_RT_PFX + 'ASTRSETLEN')
         Else If TypeIsDyn(TIdx) Then
@@ -37182,6 +37455,13 @@ Begin
           ParseExpr(PI);
           EmitInstr('MOV ECX,EAX');
           EmitInstr('POP EDX');
+          If TypeIsUni(TIdx) Then
+          Begin
+            { UnicodeString : position et longueur en octets }
+            EmitInstr('SHL ECX,1');
+            EmitInstr('SHL EDX,1');
+            EmitInstr('DEC EDX');
+          End;
           EmitInstr('POP EBX');
           EmitInstr('CALL ' + TP_RT_PFX + 'ASTRDELETE');
           UsedRtMgd := True;
@@ -37259,6 +37539,13 @@ Begin
         EmitInstr('POP EBX');      { Dst }
         EmitInstr('POP ECX');      { longueur }
         EmitInstr('POP ESI');      { Src }
+        If TypeIsUni(TIdx) Then
+        Begin
+          { UnicodeString : position en octets (la source est une
+            UnicodeString : longueur deja en octets) }
+          EmitInstr('SHL EDX,1');
+          EmitInstr('DEC EDX');
+        End;
         If TypeIsAnsi(TIdx) Then
         Begin
           EmitInstr('CALL ' + TP_RT_PFX + 'ASTRINSERT');
@@ -42006,7 +42293,7 @@ Begin
       Begin
         Inc(EP);
         RfMid(RfOn, RfL1, RfL3);
-        WantCharLit := (TIdx = TY_IDX_CHAR);
+        WantCharLit := CharLitT(TIdx);
         ParseExpr(PI);
         WantCharLit := False;
         GenRangeCheckAssign(TIdx);
@@ -42077,7 +42364,7 @@ Begin
         Begin
           Inc(EP);
           EmitInstr('PUSH EAX');
-          WantCharLit := (TIdx = TY_IDX_CHAR);
+          WantCharLit := CharLitT(TIdx);
           ParseExpr(PI);
           WantCharLit := False;
           GenRangeCheckAssign(TIdx);
@@ -42112,7 +42399,7 @@ Begin
         Begin
           Inc(EP);
           RfMid(RfOn, RfL1, RfL3);
-          WantCharLit := (TIdx = TY_IDX_CHAR);
+          WantCharLit := CharLitT(TIdx);
           ParseExpr(PI);               { EAX = valeur (ou adresse source) }
           WantCharLit := False;
           GenRangeCheckAssign(TIdx);
@@ -42172,7 +42459,7 @@ Begin
           fonction Char (mode OBJFPC) et la variable Char d une routine
           englobante, que FileVarType ne voit pas : Result := '/' rangeait
           l octet faible de l adresse de la chaine '/' }
-        WantCharLit := (FileVarType(PI, VName) = TY_IDX_CHAR) Or (TIdx = TY_IDX_CHAR);
+        WantCharLit := (FileVarType(PI, VName) = TY_IDX_CHAR) Or CharLitT(TIdx);
         ParseExpr(PI);
         WantCharLit := False;
         If (PI >= 0) And ProcTab^[PI]^.IsFunction And (ProcTab^[PI]^.Name = Up) Then
@@ -91023,10 +91310,23 @@ Begin
   E('POP ECX'); E('AND ECX,3'); E('REP STOSB');
   E('POP EDI'); E('RET');
   { MGRELEASE : EAX = donnees (ou nil) }
+  { une chaine temporaire (compteur 0, inscrite dans ASTRLIST) passee a un
+    parametre Const puis gardee par une variable locale (R := S) remonte a
+    1 puis redescend a 0 au retour : elle appartient encore a l'expression
+    de l'appelant, ASTRGC la liberera a la fin de son instruction }
   L('MGRELEASE');
   E('TEST EAX,EAX'); E('JZ ' + R('MGR_X'));
   E('CMP DWORD PTR [EAX-8],0'); E('JLE ' + R('MGR_X'));
   E('DEC DWORD PTR [EAX-8]'); E('JNZ ' + R('MGR_X'));
+  E('PUSH ECX');
+  E('MOV ECX,DWORD PTR [ASTRTOP]');
+  L('MGR_LP');
+  E('TEST ECX,ECX'); E('JZ ' + R('MGR_GO'));
+  E('DEC ECX');
+  E('CMP DWORD PTR [ASTRLIST+ECX*4],EAX'); E('JNE ' + R('MGR_LP'));
+  E('POP ECX'); E('RET');
+  L('MGR_GO');
+  E('POP ECX');
   E('CALL ' + R('MGFREE'));
   L('MGR_X'); E('RET');
   { MGADDREF : EAX = donnees (ou nil) }
@@ -91186,10 +91486,23 @@ Begin
   L('ART_N'); E('LEA EAX,[ASTREMPTY+8]'); E('RET');
   { ASTRUNIQUE : EBX = adresse de la variable -> EAX = caracteres (copie
     privee, compteur 1) ; nil si chaine vide }
+  { compteur 1 : la chaine est a la variable seule, sauf si c'est une
+    temporaire de l'appelant (inscrite dans ASTRLIST) recue par un
+    parametre Const et recopiee dans une locale : alors copie privee, sans
+    quoi R[I] := ... modifierait la chaine de l'appelant }
   L('ASTRUNIQUE');
   E('MOV EAX,DWORD PTR [EBX]');
   E('TEST EAX,EAX'); E('JZ ' + R('AUQ_X'));
-  E('CMP DWORD PTR [EAX-8],1'); E('JE ' + R('AUQ_X'));
+  E('CMP DWORD PTR [EAX-8],1'); E('JNE ' + R('AUQ_C'));
+  E('PUSH ECX');
+  E('MOV ECX,DWORD PTR [ASTRTOP]');
+  L('AUQ_LP');
+  E('TEST ECX,ECX'); E('JZ ' + R('AUQ_U'));
+  E('DEC ECX');
+  E('CMP DWORD PTR [ASTRLIST+ECX*4],EAX'); E('JNE ' + R('AUQ_LP'));
+  E('POP ECX'); E('JMP ' + R('AUQ_C'));
+  L('AUQ_U'); E('POP ECX'); E('RET');
+  L('AUQ_C');
   E('PUSH ECX'); E('PUSH ESI');
   E('MOV ESI,EAX'); E('MOV ECX,DWORD PTR [EAX-4]');
   E('CALL ' + R('ASTRFROM'));
@@ -91460,6 +91773,109 @@ Begin
   E('MOV ECX,EBX'); E('CLD'); E('REP MOVSB');
   L('ADL_X');
   E('POPAD'); E('RET');
+  { --- UnicodeString (chaine geree de WideChar, longueur en octets) --- }
+  { USTRWIDEN : EAX = AnsiString (ou nil) -> EAX = UnicodeString
+    temporaire (chaque octet devient un WideChar) }
+  L('USTRWIDEN');
+  E('PUSH ESI'); E('PUSH EDI'); E('PUSH ECX'); E('PUSH EDX');
+  E('XOR ECX,ECX');
+  E('TEST EAX,EAX'); E('JZ ' + R('UWD_A'));
+  E('MOV ECX,DWORD PTR [EAX-4]');
+  L('UWD_A');
+  E('MOV ESI,EAX');
+  E('PUSH ECX');
+  E('SHL ECX,1');
+  E('CALL ' + R('ASTRNEW'));
+  E('POP ECX');
+  E('TEST ECX,ECX'); E('JLE ' + R('UWD_X'));
+  E('MOV EDI,EAX');
+  L('UWD_L');
+  E('MOVZX EDX,BYTE PTR [ESI]');
+  E('MOV WORD PTR [EDI],DX');
+  E('INC ESI'); E('ADD EDI,2');
+  E('DEC ECX'); E('JNZ ' + R('UWD_L'));
+  L('UWD_X');
+  E('POP EDX'); E('POP ECX'); E('POP EDI'); E('POP ESI'); E('RET');
+  { USTRNARROW : EAX = UnicodeString (ou nil) -> EAX = AnsiString
+    temporaire (WideChar > 255 -> '?', comme Free Pascal) }
+  L('USTRNARROW');
+  E('PUSH ESI'); E('PUSH EDI'); E('PUSH ECX'); E('PUSH EDX');
+  E('XOR ECX,ECX');
+  E('TEST EAX,EAX'); E('JZ ' + R('UNR_A'));
+  E('MOV ECX,DWORD PTR [EAX-4]');
+  E('SHR ECX,1');
+  L('UNR_A');
+  E('MOV ESI,EAX');
+  E('CALL ' + R('ASTRNEW'));
+  E('TEST ECX,ECX'); E('JLE ' + R('UNR_X'));
+  E('MOV EDI,EAX');
+  L('UNR_L');
+  E('MOVZX EDX,WORD PTR [ESI]');
+  E('CMP EDX,255'); E('JBE ' + R('UNR_B'));
+  E('MOV EDX,63');
+  L('UNR_B');
+  E('MOV BYTE PTR [EDI],DL');
+  E('ADD ESI,2'); E('INC EDI');
+  E('DEC ECX'); E('JNZ ' + R('UNR_L'));
+  L('UNR_X');
+  E('POP EDX'); E('POP ECX'); E('POP EDI'); E('POP ESI'); E('RET');
+  { USTRFROMWC : AX = WideChar -> EAX = UnicodeString temporaire d'un
+    caractere }
+  L('USTRFROMWC');
+  E('PUSH ECX'); E('PUSH EDX');
+  E('MOVZX EDX,AX');
+  E('MOV ECX,2');
+  E('CALL ' + R('ASTRNEW'));
+  E('MOV WORD PTR [EAX],DX');
+  E('POP EDX'); E('POP ECX'); E('RET');
+  { USTRCMP : comparer deux UnicodeString ESI / EDI (donnees, ou 0 =
+    vide) WideChar par WideChar ; EAX < 0, = 0 ou > 0 }
+  L('USTRCMP');
+  E('PUSH ESI'); E('PUSH EDI'); E('PUSH ECX'); E('PUSH EDX'); E('PUSH EBX');
+  E('XOR ECX,ECX'); E('TEST ESI,ESI'); E('JZ ' + R('UCM_1'));
+  E('MOV ECX,DWORD PTR [ESI-4]'); E('SHR ECX,1');
+  L('UCM_1');
+  E('XOR EDX,EDX'); E('TEST EDI,EDI'); E('JZ ' + R('UCM_2'));
+  E('MOV EDX,DWORD PTR [EDI-4]'); E('SHR EDX,1');
+  L('UCM_2');
+  E('MOV EBX,ECX'); E('CMP EBX,EDX'); E('JLE ' + R('UCM_3'));
+  E('MOV EBX,EDX');
+  L('UCM_3');
+  E('MOV EAX,ECX'); E('SUB EAX,EDX'); E('PUSH EAX');
+  L('UCM_L');
+  E('TEST EBX,EBX'); E('JZ ' + R('UCM_E'));
+  E('MOVZX EAX,WORD PTR [ESI]'); E('MOVZX ECX,WORD PTR [EDI]');
+  E('SUB EAX,ECX'); E('JNZ ' + R('UCM_R'));
+  E('ADD ESI,2'); E('ADD EDI,2'); E('DEC EBX'); E('JMP ' + R('UCM_L'));
+  L('UCM_E');
+  E('MOV EAX,DWORD PTR [ESP]');
+  L('UCM_R');
+  E('ADD ESP,4');
+  E('POP EBX'); E('POP EDX'); E('POP ECX'); E('POP EDI'); E('POP ESI'); E('RET');
+  { UPOS : position (1.., en WideChar) de EDI/EDX (sous-chaine, octets)
+    dans ESI/ECX (octets), ou 0 ; seulement aux positions paires }
+  L('UPOS');
+  E('PUSH EBX'); E('PUSH ESI'); E('PUSH EDI'); E('PUSH EBP');
+  E('XOR EAX,EAX');
+  E('TEST EDX,EDX'); E('JLE ' + R('UPS_X'));
+  E('MOV EBP,ESI');
+  E('SUB ECX,EDX'); E('JL ' + R('UPS_X'));
+  L('UPS_L');
+  E('PUSH ECX'); E('PUSH ESI'); E('PUSH EDI');
+  E('MOV ECX,EDX');
+  L('UPS_C');
+  E('MOVZX EAX,BYTE PTR [ESI]'); E('MOVZX EBX,BYTE PTR [EDI]');
+  E('CMP EAX,EBX'); E('JNE ' + R('UPS_N'));
+  E('INC ESI'); E('INC EDI'); E('DEC ECX'); E('JNZ ' + R('UPS_C'));
+  E('POP EDI'); E('POP ESI'); E('POP ECX');
+  E('MOV EAX,ESI'); E('SUB EAX,EBP'); E('SHR EAX,1'); E('INC EAX');
+  E('JMP ' + R('UPS_X'));
+  L('UPS_N');
+  E('POP EDI'); E('POP ESI'); E('POP ECX');
+  E('ADD ESI,2'); E('SUB ECX,2'); E('JGE ' + R('UPS_L'));
+  E('XOR EAX,EAX');
+  L('UPS_X');
+  E('POP EBP'); E('POP EDI'); E('POP ESI'); E('POP EBX'); E('RET');
 End;
 
 { ============================================================ }

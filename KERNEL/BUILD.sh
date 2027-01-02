@@ -236,6 +236,12 @@ for F in "$ROOT"/*.PAS; do
     rm -f "$W/cd/$O.EXE"
   fi
 done
+# Machine virtuelle Java (JVM.PAS, portage de JVM.PAS du depot DEV-COOLS,
+# compilee par la boucle ci-dessus) : livree aussi sous le nom JAVA.EXE
+# ("java Classe", "java -jar x.jar", "java -cp ...") ; les exemples compiles
+# (DEMOS.JAR, classes produites par JAVAC.PAS) et leurs sources (*.JAV) vont
+# dans C:\JAVADEMO (voir Exemples JAVADEMO plus bas)
+[ -f "$W/cd/JVM.EXE" ] && cp "$W/cd/JVM.EXE" "$W/cd/JAVA.EXE" && echo "   JAVA.EXE (copie de JVM.EXE)"
 
 echo "== Paint (OS2PC : APPS/PAINT.PAS, porte de Pasdows 95)"
 "$W/os2pc" -Q "$ROOT/APPS/PAINT.PAS" "$W/cd/PAINT.EXE" > "$W/PAINT.log" 2>&1 || { cat "$W/PAINT.log"; exit 1; }
@@ -826,6 +832,11 @@ for B in SOUFFLE VCCTL; do
 done
 Exemples SOUFFLE "$ROOT"/IMAGE/SOUFFLERIE/*.PRO
 Exemples VCCTL "$ROOT"/IMAGE/VCCTL/*.VCT
+# Exemples de la machine virtuelle Java (JVM.EXE / JAVA.EXE) : DEMOS.JAR
+# (Bonjour, Calcul, Collec, Except, Fils, Fenetre : classes compilees par
+# JAVAC.PAS) et les sources *.JAV dans C:\JAVADEMO ; JAVA -cp
+# C:\JAVADEMO\DEMOS.JAR Bonjour
+Exemples JAVADEMO "$ROOT"/IMAGE/JAVADEMO/*
 # Dossier Science du bureau : Histoire (HISTORY.PAS), dictionnaire des dates,
 # Les bases et Annexes de la section Histoire de gladir.com, recherches,
 # graphiques de comparaison et tableaux de progression ; toutes les donnees
