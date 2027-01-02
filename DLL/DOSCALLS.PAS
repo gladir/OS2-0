@@ -7374,7 +7374,7 @@ Begin
 End;
 
 Function SysValue(I : LongInt) : LongInt;
-Var MS : Array[0..7] Of LongInt;
+Var MS : Array[0..7] Of LongInt; NCpu : LongInt;
 Begin
   KGlobalMemoryStatus(LongInt(@MS));
   Case I Of
@@ -7403,7 +7403,13 @@ Begin
     23 : SysValue := 255;            { QSV_MAX_COMP_LENGTH }
     24 : SysValue := 1;              { QSV_FOREGROUND_FS_SESSION }
     25 : SysValue := MyPid;          { QSV_FOREGROUND_PROCESS }
-    26 : SysValue := 1;              { QSV_NUMPROCESSORS }
+    { QSV_NUMPROCESSORS : processeurs en service (demande 398 : noyau
+      multiprocesseur, KrnTaskCtl 240), comme OS/2 Warp Server SMP }
+    26 : Begin
+           NCpu := KTaskCtl(240, 0, 0, 0);
+           If NCpu < 1 Then NCpu := 1;
+           SysValue := NCpu;
+         End;
   Else
     SysValue := 0;
   End;

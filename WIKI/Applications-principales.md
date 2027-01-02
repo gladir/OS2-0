@@ -410,6 +410,27 @@ Les questions Oui / Non du Gestionnaire des tâches ont maintenant <b>Non</b> co
 
 <img width="640" height="480" alt="Gestionnaire des tâches mené au clavier : focus sur la liste des processus" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TASKMGR_CLAVIER.png" />
 
+<b>Nouveau (demande 398) : un historique par processeur.</b> Sous VirtualBox, AWS ou QEMU avec plusieurs cœurs, le Gestionnaire des tâches ne montrait qu'un processeur : le noyau n'en utilisait qu'un. Le noyau est maintenant [multiprocesseur](Amorce-et-noyau#multiprocesseur-smp--détection-des-processeurs-démarrage-des-ap-et-calcul-en-parallèle-nouveau-demande-398) et le Gestionnaire des tâches le montre :
+<ul>
+	<li>onglet <b>Performances</b> : le cadre s'appelle « Historique de l'utilisation UC (<i>n</i> processeurs) » et contient un historique par processeur, numéroté en haut à gauche (comme l'option « Un graphique par UC » de Windows) ; le temps du noyau (en rouge, menu Affichage) n'est tracé que sur le processeur 0, le seul où le noyau s'exécute ; la jauge <b>UC</b> et la barre d'état donnent la moyenne de tous les processeurs. Avec un seul processeur, l'onglet est le même qu'avant ;</li>
+	<li>onglet <b>Processus</b> : le pourcentage d'un processus est rapporté à l'ensemble des processeurs (deux programmes de calcul sur quatre processeurs : 25 % chacun, et le processus inactif le reste), comme dans Windows ;</li>
+	<li>les chiffres viennent de <code>KrnTaskCtl 240</code> (processeurs en service) et <code>KrnTaskCtl 241</code> (tops occupés et de repos de chaque processeur : le processeur 0 compte par la minuterie du PIT, les autres par la minuterie de leur APIC local, à 100 Hz aussi).</li>
+</ul>
+<b>Corrigé en même temps :</b> une courbe à 100 % se confondait avec le bord haut du cadre ; les courbes vont maintenant de 2 points au-dessus du bord bas (0) à 3 points sous le bord haut (100 %).
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TASKMGR_SMP4.png" width="400" alt="Gestionnaire des tâches : quatre processeurs, deux programmes de calcul sur les processeurs 1 et 2"><br><i>Quatre processeurs (QEMU <code>-smp 4</code>) : deux <code>SMPTEST /CHARGE</code> occupent les processeurs 1 et 2, UC 53 %</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TASKMGR_SMP4_PROC.png" width="400" alt="Gestionnaire des tâches : onglet Processus, deux SMPTEST à 25 %"><br><i>Processus : chacun des deux programmes de calcul compte pour 25 % des quatre processeurs</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TASKMGR_SMP2.png" width="400" alt="Gestionnaire des tâches : deux processeurs"><br><i>Deux processeurs : un calcul sur le processeur 1 tout le temps, un second 25 s sur le processeur 0</i></td>
+		<td></td>
+	</tr>
+</table>
+
+<b>Essai</b> (QEMU <code>-smp 2</code> et <code>-smp 4</code>, CD en direct) : <code>DETACH SMPTEST /CHARGE:600</code> une ou deux fois, puis <code>DETACH TASKMGR</code> : les courbes des processeurs occupés montent à 100 %, celle du processeur 0 reste basse ; un <code>DETACH SMPTEST /CHARGE:25</code> de plus (les AP étant occupés) fait monter le processeur 0 pendant 25 s. Avec <code>-smp 1</code>, l'onglet n'a qu'un historique, comme avant.
+
 ## Navigateur Web (BROWSER.PAS)
 
 

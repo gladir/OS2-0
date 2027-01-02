@@ -29,6 +29,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [DLL et environnement : déchargement par DosFreeModule et environnement propre de chaque processus (nouveau, demande 326)](#dll-et-environnement--déchargement-par-dosfreemodule-et-environnement-propre-de-chaque-processus-nouveau-demande-326)
 - [Recherche de fichiers : noms de plus de 12 caractères (corrigé)](#recherche-de-fichiers--noms-de-plus-de-12-caractères-corrigé)
 - [Console VT100 : position mémorisée, zone de défilement et handles redirigés (corrigé)](#console-vt100--position-mémorisée-zone-de-défilement-et-handles-redirigés-corrigé)
+- [Multiprocesseur (SMP) : détection des processeurs, démarrage des AP et calcul en parallèle (nouveau, demande 398)](#multiprocesseur-smp--détection-des-processeurs-démarrage-des-ap-et-calcul-en-parallèle-nouveau-demande-398)
 
 ## Noyau OS/2 32 bits et CD-ROM amorçable
 
@@ -410,3 +411,57 @@ Limites : le runtime d'OS2PC appelle toujours le noyau pour chaque bloc (pas de 
 <b>Essai</b> (QEMU, Fenêtre OS/2) : <code>PYTHON3 C:\GWBASIC.PY</code>, <code>print "hello"</code>, <code>cls</code>, <code>print 12</code> : l'écran s'efface, « Ok » revient en haut et la ligne des touches reste en bas ; <code>system</code> rend l'invite de CMD. <code>PYTHON3 -c "import sys,os; print(sys.stdout.isatty(), os.isatty(1))"</code> donne <code>True True</code> à l'écran et <code>False False</code> dans <code>&gt; D:\X.TXT</code> ou dans un tube vers <code>MORE</code>.
 
 <img width="640" height="480" alt="OS2-Zero : gwbasic.py dans une Fenêtre OS/2 après CLS, Ok en haut et ligne des touches en bas" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PYTHON3_GWCLS.png" />
+
+## Multiprocesseur (SMP) : détection des processeurs, démarrage des AP et calcul en parallèle (nouveau, demande 398)
+
+<b>Avant.</b> OS2-Zero n'utilisait qu'un seul cœur : sous VirtualBox, AWS ou QEMU avec deux cœurs ou plus, les autres restaient arrêtés (jamais démarrés), <code>DosQuerySysInfo(QSV_NUMPROCESSORS)</code> rendait toujours 1 et le [Gestionnaire des tâches](Applications-principales#gestionnaire-des-tâches-taskmgrpas) montrait un seul processeur.
+
+<b>Maintenant.</b> La nouvelle <b>partie 4b</b> du noyau (<code>KERNEL/OS2KRNL.PAS</code>) trouve les processeurs, démarre les autres cœurs (les <b>AP</b>, processeurs d'application ; le processeur 0 est le <b>BSP</b>) et leur confie les programmes de calcul. Jusqu'à 16 processeurs.
+
+<table>
+	<tr><th>Étape</th><th>Ce que fait le noyau</th></tr>
+	<tr><td><b>Détection</b> (<code>SmpDetect</code>)</td><td>Table <b>MADT</b> de l'ACPI (RSDP, puis RSDT ou XSDT, signature <code>APIC</code>) : entrées 0 (APIC local, processeur actif), 1 (IOAPIC), 5 (adresse de l'APIC local) et 9 (x2APIC). Sans ACPI : <b>table MP d'Intel</b> (structure <code>_MP_</code> cherchée dans l'EBDA, en 9FC00h puis entre F0000h et FFFFFh ; table <code>PCMP</code>, entrées processeur et IOAPIC ; configuration par défaut à deux processeurs si la table est absente). Sans l'une ni l'autre, ou sans APIC local (CPUID 1, EDX bit 9) : un seul processeur. Le journal du démarrage dit par exemple « Processeurs : 2 detectes (ACPI, 1 IOAPIC) ».</td></tr>
+	<tr><td><b>Démarrage des AP</b> (<code>SmpInit</code>, après CONFIG.SYS)</td><td>APIC local lu dans le MSR 1Bh (un processeur déjà en mode x2APIC est refusé : un seul processeur) et vu sans antémémoire (grande page PCD/PWT en FEE00000h). Sa minuterie est étalonnée sur 10 tops du PIT (100 Hz), comme le TSC. Un <b>trampoline</b> de 85 octets (mode réel → mode protégé → pagination, avec la GDT, le CR3, le CR4 et le CR0 du noyau) est copié en 9000h le temps du démarrage (le contenu d'avant est remis ensuite). Pour chaque AP : <b>INIT</b>, 20 ms, <b>SIPI</b> (vecteur 09h), un second SIPI s'il n'a pas répondu après 10 ms, puis au plus 0,5 s d'attente. Un AP qui ne répond pas reçoit un INIT (il reste arrêté) et les suivants ne sont pas démarrés : le système continue avec ceux qui marchent (message au journal). Chaque AP a sa pile de 16 Ko (8 Ko d'attente, 8 Ko pour les interruptions venues de l'anneau 3), son TSS (sélecteurs 60h, 68h...), son répertoire de pages, l'IDT commune des AP (256 souches) et sa minuterie d'APIC local à 100 Hz (vecteur E0h) ; il attend par <code>HLT</code>.</td></tr>
+	<tr><td><b>Calcul en parallèle</b> (<code>SmpTryMigrate</code>, <code>SmpAdopt</code>)</td><td>Le noyau, les DLL et Presentation Manager restent sur le <b>processeur 0</b> : ils n'ont pas de verrous et n'en ont pas besoin. Quand la minuterie du processeur 0 interrompt une tâche dans le code de son programme (fenêtre 00400000h-007FFFFFh, comme pour la préemption habituelle), <code>Preempt</code> la confie à un AP libre et passe à la tâche suivante. L'AP exécute le programme en <b>anneau 3</b> (sélecteurs 53h et 5Bh), avec un répertoire de pages où seules les pages du processus sont ouvertes à l'anneau 3 (sa fenêtre, son bloc de mémoire, les piles de ses fils, ses gros blocs <code>DosAllocMem</code>). Au premier appel d'une DLL ou du noyau, à la première exception ou instruction réservée, l'AP prend une faute : il range les registres, les drapeaux et l'état du coprocesseur (<code>FNSAVE</code>), et le processeur 0 reprend la tâche (<code>SmpPoll</code> à chaque top et dans <code>Yield</code>) avec un cadre que <code>CtxSwitch</code> sait reprendre ; l'instruction est refaite en anneau 0, exactement comme avant. Deux programmes de calcul, ou deux fils d'un même programme, tournent ainsi vraiment en même temps.</td></tr>
+	<tr><td><b>Restent sur le processeur 0</b></td><td>Programmes de Presentation Manager (jamais interrompus : ordonnancement coopératif), programmes LX, NE, DOS (machine virtuelle V86) et WIN-OS/2, programmes débogués, tâches qui ont une pile d'anneau 3 (NE, DPMI), et tout le code des DLL et du noyau. Une tâche qui revient très vite (appels du système fréquents) attend de 0,1 à 1 s avant de repartir sur un AP.</td></tr>
+	<tr><td><b>Fin d'un processus ou d'un fil</b></td><td><code>DosKillProcess</code>, la fin d'un processus et l'arrêt d'un fil (<code>KrnTaskCtl 13</code>) rappellent d'abord la tâche : IPI F0h à l'AP, attente bornée par le TSC (200 ms au plus). Un AP qui ne rend pas sa tâche est déclaré arrêté (message au journal) et n'en reçoit plus.</td></tr>
+</table>
+
+<b>CONFIG.SYS</b> (une valeur incorrecte donne le message SYS1721 et garde la valeur par défaut) :
+<ul>
+	<li><code>SMP=YES</code> (par défaut ; aussi <code>OUI</code>, <code>ON</code>) : les AP démarrent et reçoivent les programmes de calcul.</li>
+	<li><code>SMP=PARK</code> (ou <code>ATTENTE</code>) : les AP démarrent mais attendent ; tout se fait sur le processeur 0 (le Gestionnaire des tâches et <code>QSV_NUMPROCESSORS</code> les comptent quand même).</li>
+	<li><code>SMP=NO</code> (ou <code>NON</code>, <code>OFF</code>) : les AP ne sont pas démarrés, comme avant.</li>
+	<li><code>CPUS=n</code> (1 à 16) : au plus <i>n</i> processeurs en service ; <code>CPUS=1</code> revient à <code>SMP=NO</code>.</li>
+</ul>
+
+<b>Fonctions du noyau</b> (exportées ; <code>KrnTaskCtl</code>) :
+<table>
+	<tr><th>Fonction</th><th>Rôle</th></tr>
+	<tr><td><code>KrnTaskCtl 240</code></td><td>Rend le nombre de processeurs en service. P1 ≠ 0 : 16 LongInt (+0 détectés, +4 en service, +8 mode 0 NO / 1 PARK / 2 YES, +12 source 0 aucune / 1 ACPI / 2 table MP, +16 APIC du BSP, +20 adresse de l'APIC local, +24 IOAPIC, +28 tâches sur les AP, +32 <code>CPUS=</code>, +36 tâches confiées, +40 rendues, +44 tops par seconde, +48 <code>Ticks</code>) ; P2 et P3 : raison (chaîne ASCIIZ) quand un seul processeur sert.</td></tr>
+	<tr><td><code>KrnTaskCtl 241</code></td><td>Processeur P1 (0 = BSP) dans P2 (16 LongInt) : +0 état (0 absent, 1 en service, 2 arrêté), +4 APIC, +8 tops occupés, +12 tops de repos, +16 PID du programme en cours sur l'AP, +20 tâches reçues, +24 rendues, +28 dernière raison (1 rappel, 2 faute, 3 annulé), +32 dernier vecteur. Rend 1 si P1 existe.</td></tr>
+	<tr><td><code>KrnTaskCtl 242</code></td><td>Processus P1 (0 : courant) gardé sur le processeur 0 (P2 = 1) ou non (P2 = 0).</td></tr>
+	<tr><td><code>KrnTaskCtl 243</code></td><td>Mode en marche : P1 = 2 les programmes vont sur les AP, P1 = 1 les AP attendent (les tâches reviennent). Rend le mode.</td></tr>
+	<tr><td><code>KrnTaskCtl 244</code></td><td>Diagnostic : tâche P1 dans P2 (8 LongInt : état, AP, processus, fil, ESP, attente, PID, tâche courante).</td></tr>
+</table>
+
+<code>DosQuerySysInfo</code> (<code>DLL/DOSCALLS.PAS</code>) rend maintenant pour <code>QSV_NUMPROCESSORS</code> (26) le nombre de processeurs en service (<code>KrnTaskCtl 240</code>), comme OS/2 Warp Server SMP. La commande [SMPTEST](Commandes#commande-smptest--processeurs-et-calcul-en-parallèle-smptestpas-nouveau-demande-398) montre tout cela et mesure le gain ; [Informations système](Programmes-Système#informations-système-sysinfopas) (onglet Processeur) et le [Gestionnaire des tâches](Applications-principales#gestionnaire-des-tâches-taskmgrpas) (un historique par processeur) aussi. Le schéma 29 de l'application [Architecture](Architecture) (Noyau → Multiprocesseur) résume la partie 4b.
+
+<img width="640" height="480" alt="OS2-Zero : Gestionnaire des tâches, deux processeurs : un programme de calcul sur le processeur 1, un second pendant 25 s sur le processeur 0" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TASKMGR_SMP2.png" />
+
+<b>Limites.</b>
+<ul>
+	<li>Le noyau ne s'exécute que sur le processeur 0 : seul le code des programmes eux-mêmes va en parallèle. Un programme qui appelle le système sans arrêt (affichage, fichiers) n'y gagne rien ; un calcul dans son propre code y gagne presque tout.</li>
+	<li>Les interruptions des périphériques restent sur le processeur 0 (PIC 8259 ; l'IOAPIC est compté, pas programmé).</li>
+	<li>APIC local en mode xAPIC seulement ; 16 processeurs au plus (<code>SmpMax</code>).</li>
+	<li>Sous QEMU sans ACPI (<code>-machine acpi=off</code>), la table MP de SeaBIOS ne décrit que le processeur 0 : OS2-Zero en utilise un seul (« table MP d'Intel », 1 processeur).</li>
+</ul>
+
+<b>Essais (QEMU 8.2, émulation TCG sans KVM).</b>
+<ul>
+	<li>Démarrage jusqu'au bureau avec <code>-smp 1</code>, <code>-smp 2</code> et <code>-smp 4</code> ; <code>-machine q35 -smp 2</code> ; <code>-machine pc,acpi=off -smp 2</code> (table MP, un processeur) ; TCG à un seul fil (<code>-accel tcg,thread=single</code>) et à plusieurs fils (<code>thread=multi</code>) ; disque dur installé par MIGTOOLS (<code>-hda</code>, <code>-smp 2</code>) ; <code>SMP=NO</code>, <code>SMP=PARK</code> et <code>CPUS=1</code> dans CONFIG.SYS.</li>
+	<li><b>20 démarrages de suite</b> avec <code>-smp 2</code> : 20 bureaux, aucun arrêt ; à chacun, <code>SMPTEST /CALCUL:4</code> donne des résultats identiques sur 1 et 2 fils.</li>
+	<li><code>SMPTEST /CALCUL:16</code> (16 × 10 millions de tours) : 2 processeurs, 1 fil 2 570 à 2 810 ms, 2 fils 1 310 à 1 740 ms (<b>gain de 1,4 à 2,0</b> selon la charge de l'ordinateur hôte) ; 4 processeurs, 2 600 ms puis 1 050 ms (<b>gain de 2,4</b>) ; en mode <code>SMP=PARK</code>, 2 590 et 2 560 ms (pas de gain). Résultats toujours identiques.</li>
+	<li>Deux programmes de calcul lancés ensemble (<code>DETACH</code>) : le second prend 1 390 ms au lieu de 1 290 ms seul (2 900 ms en mode PARK).</li>
+	<li>Calcul en virgule flottante (l'état du coprocesseur passe d'un processeur à l'autre) : même résultat sur les AP et en mode PARK. Division par zéro dans un programme parti sur un AP : « Runtime error 200 », comme avant. Arrêt par <code>DosKillProcess</code> d'un programme (un fil, puis deux fils) pendant qu'il calcule sur un AP : rappel par l'IPI F0h, le système continue et les tâches sont libérées.</li>
+</ul>

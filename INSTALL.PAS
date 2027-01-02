@@ -8993,7 +8993,9 @@ Begin
     C:\DDINSTAL (profils et pilotes) sont copies comme tous les
     repertoires d'exemples (AddFiles) ; et HTOP.EXE (demande 273 :
     visualiseur des processus en mode texte, plein ecran, fenetre OS/2
-    et SSH), une commande du systeme comme MEM }
+    et SSH), une commande du systeme comme MEM ; et SMPTEST.EXE (demande
+    398 : etat des processeurs et essai du calcul en parallele sur un
+    noyau multiprocesseur), commande du systeme elle aussi }
   { CARTOGRA.PAK (cartes de Cartographium) n'est pas recopie : il est
     deplie dans C:\CARTOGRA (etape CS_PAK, PakStep) }
   If (U = 'CONFIG.SYS') Or (U = 'OS2BOOT') Or (U = 'INSTALL.EXE') Or (U = 'CARTOGRA.PAK') Then Wanted := False
