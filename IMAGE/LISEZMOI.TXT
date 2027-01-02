@@ -13112,3 +13112,24 @@ bibliotheque Java integree est disponible (java.lang, java.util,
 java.util.function, console), sans ramasse-miettes ni vrais fils
 d'execution. Codes de sortie 0, 1 (erreurs) et 2 (ligne de commande).
 Onze exemples (.JAV) dans C:\JAVA. JAVAC /? donne l'aide en francais.
+
+L'homme a la bombe
+------------------
+BOMBE.EXE (dossier Jeux, demande 407) est un jeu de poseur de bombes
+dans une grille de 15 x 13 cases, avec les regles des jeux du genre
+(dans l'esprit de Bomberman), mais avec des dessins, des ennemis et des
+sons propres a OS2-Zero. Une bombe eclate au bout de 3 secondes en
+croix ; la flamme casse la premiere brique touchee, brule les ennemis
+et les joueurs et fait eclater les autres bombes en chaine. Sous les
+briques : la sortie, qui ne s'ouvre que quand tous les ennemis sont
+vaincus, et des bonus (Bombe, Flamme, Vitesse, Detonateur,
+Passe-muraille, Passe-bombe, Ignifuge, Invincibilite, Vie). Huit sortes
+d'ennemis, 200 secondes par niveau (ensuite arrivent des spectres),
+trois vies, niveaux sans fin. Bataille a deux joueurs au clavier
+partage (Z Q S D ou W A S D, E : bombe) ou contre l'ordinateur ; mort
+subite apres 2 minutes ; le premier a trois manches gagne.
+Fleches : marcher ; Espace : bombe ; Entree : detonateur ; P ou Echap :
+pause ; F2 : nouvelle partie ; F3 et F4 : bataille ; D : demonstration ;
+F1 : regles. Manette par GAMEPAD.DLL, sons par MDM.DLL, meilleurs
+scores et reglages dans BOMBE.INI. Parametres : /SEED:n, /LEVEL:n,
+/AUTO, /BATAILLE, /BATAILLE2, /NOSOUND, /TEST.
