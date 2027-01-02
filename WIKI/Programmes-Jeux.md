@@ -34,6 +34,7 @@ Le dossier **Jeux** du bureau contient les jeux d'OS2-Zero : des réalisations o
 - [Casse-tête de flèches (ARRAYP.EXE)](#casse-tête-de-flèches-arraypexe)
 - [Mille-pattes (CENTIPED.EXE)](#mille-pattes-centipedexe)
 - [Zeroxder (ZEROXDER.EXE)](#zeroxder-zeroxderexe)
+- [L'homme à la bombe (BOMBE.EXE)](#lhomme-à-la-bombe-bombeexe)
 - [Poker (POKER.EXE)](#poker-pokerexe)
 - [Billard (BILLARD.EXE)](#billard-billardexe)
 - [Astéroïde (ASTEROID.EXE)](#astéroïde-asteroidexe)
@@ -46,7 +47,7 @@ Le dossier **Jeux** du bureau contient les jeux d'OS2-Zero : des réalisations o
 ## Le dossier Jeux
 
 
-Comme OS/2 Warp 3, le bureau a un dossier <b>Jeux</b> avec cinquante-huit jeux de Presentation Manager, écrits en Pascal et compilés par OS2PC. Ce sont des réalisations originales des jeux traditionnels (dessins vectoriels faits par les programmes, aucune image d'IBM). Ils s'exécutent dans la session de Presentation Manager, en même temps que le bureau ; le programme d'installation les copie si le composant « Jeux » est choisi (le dossier n'affiche que les jeux présents).
+Comme OS/2 Warp 3, le bureau a un dossier <b>Jeux</b> avec cinquante-neuf jeux de Presentation Manager, écrits en Pascal et compilés par OS2PC. Ce sont des réalisations originales des jeux traditionnels (dessins vectoriels faits par les programmes, aucune image d'IBM). Ils s'exécutent dans la session de Presentation Manager, en même temps que le bureau ; le programme d'installation les copie si le composant « Jeux » est choisi (le dossier n'affiche que les jeux présents).
 
 <img width="640" height="480" alt="OS/2-0 : le dossier Jeux du bureau" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/JEUX.png" />
 
@@ -1476,6 +1477,37 @@ Les dessins, la police « ordinateur », les ennemis, les régions et les sons s
 <img width="640" height="480" alt="Zeroxder dans le dossier Jeux" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZEROXDER_DOSSIER.png" />
 
 <p><b>Corrigé (demande 216)</b> : comme Lorenzo, le jeu restait figé après Échap quand on avait ouvert un sous-menu (Options → Région de départ) ou passé d'un menu à l'autre : il comptait un <code>WM_INITMENU</code> par menu ouvert mais ne recevait qu'un seul <code>WM_MENUEND</code>. Le compteur est maintenant remis à zéro à <code>WM_MENUEND</code>. Essai dans QEMU : la démonstration reprend après Options → Région de départ puis trois Échap.</p>
+
+## L'homme à la bombe (BOMBE.EXE)
+
+L'homme à la bombe (`BOMBE.EXE`, source [BOMBE.PAS](https://github.com/gladir/OS2-0/blob/main/BOMBE.PAS), demande 407) est un jeu d'action dans une grille, dans l'esprit des jeux de poseurs de bombes (Bomberman) et avec leurs règles, mais avec des dessins, des ennemis, des niveaux et des sons propres à OS2-Zero : l'artificier au casque de chantier jaune, les colonnes de pierre rondes, les bombes bleu nuit à ruban, les flammes, la trappe de sortie, les bonus et les quatre décors (pré, automne, neige, désert) sont dessinés par le programme au démarrage ; aucun fichier d'images ni de sons. Un seul fichier Pascal, compilé par OS2PC comme les autres jeux du dossier.
+
+<ul>
+<li><b>Le terrain</b> : une grille de 15 × 13 cases, bordée de blocs de pierre, avec une colonne de pierre indestructible sur deux cases (damier). Les briques sont placées au hasard, jamais sur les trois cases du départ ; sous l'une d'elles est cachée la sortie, sous d'autres les bonus.</li>
+<li><b>Les bombes</b> : Espace pose une bombe (une seule au départ) ; elle éclate au bout de 3 secondes en croix, avec une flamme d'une case au départ. La flamme s'arrête à la première colonne, détruit la première brique touchée (et s'y arrête), brûle les ennemis et les joueurs, et fait éclater en chaîne les autres bombes. On ne traverse pas une bombe, sauf celle qu'on vient de poser tant qu'on ne l'a pas quittée ; les ennemis non plus.</li>
+<li><b>Les bonus</b> (1000 points) : Bombe (une de plus), Flamme (une case de plus), Vitesse, Détonateur (les bombes n'éclatent plus seules : Entrée fait éclater la plus ancienne), Passe-muraille, Passe-bombe, Ignifugé, Invincibilité (30 secondes) et Vie supplémentaire. Avec une vie, on perd les cinq bonus spéciaux mais on garde le nombre de bombes, la portée et la vitesse.</li>
+<li><b>La sortie</b> : elle ne s'ouvre que quand tous les ennemis sont vaincus ; il faut alors marcher dessus. Une flamme sur la sortie découverte ou sur un bonus (qui est détruit) en fait sortir quatre ennemis d'une sorte plus forte.</li>
+<li><b>Le temps</b> : 200 secondes par niveau (250 en Facile, 160 en Difficile) ; à zéro, cinq spectres rapides qui traversent les briques arrivent et tous les ennemis accélèrent. À la sortie, 10 points par seconde restante.</li>
+<li><b>Les ennemis</b> : huit sortes, de la goutte (100 points, lente, au hasard) au spectre (8000 points) en passant par le champignon, le fantôme, le hérisson, la citrouille, la méduse et la tornade : vitesse et ruse propres à chacune (au hasard, vers le joueur, ou par le plus court chemin), certaines traversent les briques. Les ennemis d'une même explosion valent chacun deux fois plus que le précédent. Avec les niveaux, il y a plus d'ennemis, de sortes plus fortes, et plus de briques ; le décor change tous les cinq niveaux. Trois vies (cinq en Facile, deux en Difficile), une de plus tous les 50000 points.</li>
+<li><b>La Bataille</b> (<b>Partie → Bataille à deux joueurs</b>, F3, ou <b>Bataille contre l'ordinateur</b>, F4) : deux artificiers dans une grille plus chargée de briques, avec des bonus, sans ennemi ni sortie. Le dernier debout gagne la manche (deux joueurs brûlés ensemble : manche nulle) ; au bout de 2 minutes, c'est la mort subite : des blocs tombent en spirale depuis le bord. Le premier à trois manches gagne.</li>
+<li><b>Commandes</b> : joueur 1 aux flèches (on marche tant que la flèche est tenue : l'état des touches est lu par <code>KrnKbdCtl 10</code> du noyau, comme Lorenzo Kart, si bien que les deux joueurs peuvent appuyer en même temps), Espace (bombe), Entrée ou Ctrl droit (détonateur) ; joueur 2 à Z Q S D (W A S D sur un clavier américain : les touches sont reconnues par leur place), E ou Ctrl gauche (bombe), R (détonateur) ; P ou Échap (pause), F2 ou N (nouvelle partie), D (démonstration), F1 (règles). Le jeu s'arrête tant qu'un menu est ouvert et se met en pause quand sa fenêtre n'est plus active.</li>
+<li><b>Manette de jeu</b> (menu <b>Manette</b>, GAMEPAD.DLL) : croix, chapeau ou stick gauche (marcher), A (bombe), B (détonateur), Start (pause), Affichage (nouvelle partie), X (démonstration) ; vibration quand le joueur est brûlé.</li>
+<li><b>Démonstration</b> (D ou <code>/AUTO</code>) : l'ordinateur joue l'Aventure ; c'est aussi l'adversaire de la Bataille. Il calcule pour chaque case quand une flamme y passera (bombes en chaîne comprises), ne pose une bombe que si elle touche une brique, un ennemi ou l'adversaire et qu'il a le temps de s'abriter, fuit les flammes et les ennemis (il rebrousse chemin entre deux cases s'il le faut), ramasse les bonus, va à la sortie ouverte et évite de faire éclater la sortie ou un bonus ; pendant la mort subite, il gagne le centre de la spirale.</li>
+<li><b>Menus</b> : Partie (Nouvelle partie, Bataille à deux joueurs, Bataille contre l'ordinateur, Pause, Démonstration, Meilleurs scores, Quitter), Options (Facile, Normal, Difficile, trois vitesses, Sons), Manette, Aide (Règles du jeu, Commandes, Les ennemis, Les bonus, A propos). Sons fabriqués en mémoire et joués par MDM.DLL (bombe posée, explosion, brique, bonus, ennemi vaincu, joueur brûlé, sortie ouverte, temps presque écoulé, mort subite...). Partie d'Aventure comptée dans les Statistiques de jeu (GAMERS.DLL ; trophée de bronze au niveau 3, d'argent au niveau 5, d'or au niveau 8). Réglages et cinq meilleurs scores dans <code>BOMBE.INI</code>. Paramètres : <code>/SEED:n</code>, <code>/LEVEL:n</code>, <code>/AUTO</code>, <code>/BATAILLE</code> (contre l'ordinateur), <code>/BATAILLE2</code> (à deux), <code>/NOSOUND</code>, <code>/TEST</code>.</li>
+</ul>
+
+L'image du jeu (420 × 396 points : bandeau du temps, du niveau, du pointage et des vies, puis la grille) est faite en mémoire, en 256 couleurs ; seules les cases qui changent sont recopiées par `GpiDrawBits`. Les dessins des objets (72 dessins de 28 × 28 points) sont faits une fois au démarrage.
+
+Essais : <code>BOMBE /TEST</code> (sans fenêtre, résultat sur COM1) fait 39 essais, tous réussis dans QEMU : 17 sons, 72 dessins, 90 grilles d'Aventure (bordure, colonnes, départ libre, une sortie et des bonus sous des briques, ennemis loin du départ) et 10 de Bataille, la flamme (croix, première brique détruite, arrêt aux colonnes), les bombes en chaîne, les ennemis brûlés (points doublés), le joueur brûlé ou touché, la bombe qu'on vient de poser puis qu'on ne traverse plus, le Passe-bombe, une seule bombe au départ, la glissade aux coins, le Détonateur, le Passe-muraille, un bonus pris, un bonus brûlé et la sortie brûlée (des ennemis en sortent), la sortie qui s'ouvre quand le dernier ennemi est vaincu, le niveau réussi, les ennemis arrêtés par les bombes, le temps écoulé, la mort subite ; puis six parties jouées par l'ordinateur (18 niveaux réussis, jusqu'au niveau 6) et deux batailles ordinateur contre ordinateur jouées jusqu'au bout. Dans QEMU, partie jouée à la main : bombes posées, briques cassées, une goutte vaincue (100 points), deux bonus pris (Bombe, Flamme), la sortie découverte, une vie perdue (touché par une goutte) ; Bataille à deux joueurs au clavier partagé et contre l'ordinateur.
+
+<img width="640" height="480" alt="L'homme à la bombe : une partie d'Aventure" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BOMBE.png" />
+<img width="640" height="480" alt="L'homme à la bombe : une explosion, une goutte vaincue (100 points)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BOMBE_EXPLOSION.png" />
+<img width="640" height="480" alt="L'homme à la bombe : un bonus découvert sous une brique" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BOMBE_BONUS.png" />
+<img width="640" height="480" alt="L'homme à la bombe : la sortie atteinte, niveau 1 réussi (démonstration)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BOMBE_SORTIE.png" />
+<img width="640" height="480" alt="L'homme à la bombe : la Bataille contre l'ordinateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BOMBE_BATAILLE.png" />
+<img width="640" height="480" alt="L'homme à la bombe : le menu Partie" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BOMBE_MENU.png" />
+<img width="640" height="480" alt="L'homme à la bombe : les règles du jeu" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BOMBE_AIDE.png" />
+<img width="640" height="480" alt="L'homme à la bombe dans le dossier Jeux" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BOMBE_DOSSIER.png" />
 
 ## Poker (POKER.EXE)
 
