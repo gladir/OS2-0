@@ -9076,6 +9076,8 @@ Begin
           (U = 'HOST.EXE') Or (U = 'WGET.EXE') Or (U = 'IPCONFIG.EXE') Or (U = 'CURL.EXE') Or (U = 'OUTLINK.EXE') Or (U = 'SMB.IFS') Or (U = 'NET.EXE') Or
           (U = 'FTPCLI.EXE') Or (U = 'SSHCLI.EXE') Or (U = 'MSTSC.EXE') Or (U = 'SVNCLI.EXE') Or
           (U = 'GITCLI.EXE') Or (U = 'WEBSRV.EXE') Or (U = 'RDPSRV.EXE') Or (U = 'SSHSRV.EXE') Or (U = 'FTPSRV.EXE') Or (U = 'ZEROSMB.EXE') Or
+          { Serveur VPN (WireGuard, APPS/VPNSRV.PAS) }
+          (U = 'VPNSRV.EXE') Or
           { Serveur Git (git:// et smart HTTP, APPS/GITSRV.PAS) }
           (U = 'GITSRV.EXE') Or
           { Migration de VCS (Git, SVN, Mercurial, CVS -> Git, SVN, APPS/VCSMIG.PAS) }

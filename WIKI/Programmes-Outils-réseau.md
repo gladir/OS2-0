@@ -21,6 +21,7 @@ Le dossier **Outils réseau** du bureau regroupe les clients réseau. Ils utilis
 - [Outils réseau : Zero TeleMate (TM.PAS) (nouveau)](#outils-réseau--zero-telemate-tmpas-nouveau)
 - [Outils réseau : Migration de VCS (APPS/VCSMIG.PAS) (nouveau)](#outils-réseau--migration-de-vcs-appsvcsmigpas-nouveau)
 - [Outils réseau : Watchium (WATCHIUM.EXE) (nouveau)](#outils-réseau--watchium-watchiumexe-nouveau)
+- [Outils réseau : Serveur VPN (APPS/VPNSRV.PAS) (nouveau, demande 396)](#outils-réseau--serveur-vpn-appsvpnsrvpas-nouveau-demande-396)
 
 ## Outils réseau : Client FTP (APPS/FTPCLI.PAS)
 
@@ -612,3 +613,9 @@ Le dossier <b>Outils réseau</b> contient <b>Watchium</b> (WATCHIUM.EXE, source 
 <img width="640" height="480" alt="OS2-Zero : Watchium, adresse de simulateur invalide refusée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WATCHIUM_ESSAI_INVALIDE.png" />
 
 Essayé dans OS2-Zero (QEMU) : la boîte s'ouvre sur « Amazon Blink (officiels, automatique) » ; le choix « Serveur d'essai (simulateur) » avec l'adresse <code>blink</code> donne le message « Adresse d'essai invalide : elle doit commencer par http:// ou https:// ». Avec un <b>vrai compte Amazon Blink</b> (essai fait par l'auteur dans VirtualBox, champ du serveur laissé vide), Watchium se connecte aux serveurs de Blink (OAuth 2.0 avec PKCE), trouve la région du compte et affiche la mosaïque des vignettes des vraies caméras : c'est le premier essai contre les services réels. Les autres fonctions (clips, armer, vue d'une caméra) n'ont pas encore été vérifiées avec un vrai compte, ni les caméras IP avec de vraies caméras.
+
+## Outils réseau : Serveur VPN (APPS/VPNSRV.PAS) (nouveau, demande 396)
+
+<b>Serveur VPN</b> (icône d'une tour de serveur d'où sort un tunnel bleu nuit, avec un cadenas jaune, après Serveur DNS) est un serveur <b>WireGuard</b> (UDP 51820) : les clients WireGuard officiels (Windows, macOS, Linux, Android, iOS) se relient à OS2-Zero par un tunnel chiffré et atteignent ses services (Serveur Web, SSH... à l'adresse <code>10.8.0.1</code>), le DNS, les autres clients et, par NAT, le réseau et Internet derrière OS2-Zero. Menus d'OS/2 <i>Fichier</i> (Exporter la configuration du client, Informations de connexion), <i>Serveur</i> (Démarrer, Arrêter, Paramètres), <i>Pairs</i> (Gérer les pairs, Ajouter un pair), <i>Options</i> (Démarrer avec OS/2, NAT, Pair à pair, Afficher le journal, Essais de la cryptographie) et <i>Aide</i> (Utilisation, Architecture, A propos). La clé du serveur est créée au premier démarrage et n'est jamais montrée ; l'exportation donne au client un fichier <code>.conf</code> prêt à importer. Description complète, essais et captures : [Serveurs → Serveur VPN](Serveurs#outils-réseau--serveur-vpn-appsvpnsrvpas-nouveau-demande-396).
+
+<img width="640" height="480" alt="OS2-Zero : Serveur VPN en marche, deux clients WireGuard connectés" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VPNSRV.png" />

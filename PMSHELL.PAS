@@ -626,6 +626,12 @@ Const
     parallele) et une etiquette de nom blanche ; numero pris a l'ecart de
     la suite pour ne pas croiser un objet ajoute en meme temps }
   IC_DNSSRV = 3300;
+  { Outils reseau : Serveur VPN (APPS/VPNSRV.PAS, demande 396), serveur
+    WireGuard (UDP 51820) tant que le programme tourne : tour grise de
+    serveur, tunnel bleu nuit (trait cyan au milieu) qui en sort vers la
+    droite, cadenas jaune a anse grise. Numero pris a l'ecart de la suite
+    pour ne pas croiser un objet ajoute en meme temps }
+  IC_VPNSRV = 3396;
   { Configuration du systeme : Imprimante (demande 336) : imprimante grise
     vue de face, feuille blanche lignee qui entre par le haut et feuille
     imprimee qui sort devant, fente noire, voyant vert ; ouvre la fenetre
@@ -23575,7 +23581,8 @@ Begin
            FileExists('C:\NNTPCLI.EXE') Or FileExists('C:\GOPHERCL.EXE') Or
            FileExists('C:\TELEGRAM.EXE') Or FileExists('C:\TCPCFG.EXE') Or FileExists('C:\WATCHIUM.EXE') Or
            FileExists('C:\GAMESRV.EXE') Or FileExists('C:\GOPHSRV.EXE') Or FileExists('C:\GITSRV.EXE') Or
-           FileExists('C:\FTPSRV.EXE') Or FileExists('C:\VCSMIG.EXE') Or FileExists('C:\DNSSRV.EXE') Then
+           FileExists('C:\FTPSRV.EXE') Or FileExists('C:\VCSMIG.EXE') Or FileExists('C:\DNSSRV.EXE') Or
+           FileExists('C:\VPNSRV.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_NETTOOLS, 'Outils r'#130'seau', '');
         { Outils IA : Python 3, Sumy et l'Agent conversationnel }
         If FileExists('C:\PYTHON3.EXE') Or FileExists('C:\SUMY.EXE') Or FileExists('C:\AGENTIA.EXE') Then
@@ -24244,6 +24251,12 @@ Begin
           de CONFIG.SYS pour le demarrage avec OS/2 (APPS/DNSSRV.PAS) }
         If FileExists('C:\DNSSRV.EXE') Then
           Dummy := NewItem(V, IC_DNSSRV, OB_GAME, 'Serveur DNS', 'C:\DNSSRV.EXE');
+        { Serveur VPN (WireGuard, UDP 51820) : clients WireGuard relies a
+          OS2-Zero par un tunnel chiffre (services d'OS2-Zero, reseau et
+          Internet par NAT), pairs et configuration des clients ; ligne
+          RUN= de CONFIG.SYS pour le demarrage avec OS/2 (APPS/VPNSRV.PAS) }
+        If FileExists('C:\VPNSRV.EXE') Then
+          Dummy := NewItem(V, IC_VPNSRV, OB_GAME, 'Serveur VPN', 'C:\VPNSRV.EXE');
       End;
     VK_AITOOLS :
       Begin
@@ -30069,6 +30082,24 @@ Begin
         GLn(Hps, X + 16, Y + 5, X + 22, Y + 5, CLR_BLACK);
         GLn(Hps, X + 24, Y + 5, X + 29, Y + 5, CLR_DARKBLUE);
         GLn(Hps, X + 16, Y + 3, X + 27, Y + 3, CLR_DARKGRAY);
+      End;
+    IC_VPNSRV :
+      Begin
+        { serveur (tour grise), tunnel bleu nuit a trait cyan qui en sort
+          vers la droite, cadenas jaune (anse grise, trou de serrure) }
+        FBox(Hps, X + 1, Y + 1, X + 11, Y + 26, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 3, Y + 22, X + 9, Y + 22, CLR_DARKGRAY);
+        GLn(Hps, X + 3, Y + 19, X + 9, Y + 19, CLR_DARKGRAY);
+        GDisc(Hps, X + 6, Y + 6, 1, CLR_GREEN);
+        GBox(Hps, X + 11, Y + 23, X + 31, Y + 28, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 12, Y + 25, X + 30, Y + 25, CLR_CYAN);
+        GLn(Hps, X + 27, Y + 27, X + 30, Y + 25, CLR_CYAN);
+        GLn(Hps, X + 27, Y + 23, X + 30, Y + 25, CLR_CYAN);
+        GBox(Hps, X + 19, Y + 11, X + 28, Y + 20, CLR_DARKGRAY, DRO_OUTLINE);
+        GBox(Hps, X + 20, Y + 11, X + 27, Y + 19, CLR_DARKGRAY, DRO_OUTLINE);
+        FBox(Hps, X + 16, Y + 1, X + 31, Y + 12, CLR_YELLOW, CLR_BROWN);
+        GDisc(Hps, X + 23, Y + 8, 1, CLR_BLACK);
+        GLn(Hps, X + 23, Y + 4, X + 23, Y + 7, CLR_BLACK);
       End;
     IC_FTPSRV :
       Begin
