@@ -1627,6 +1627,9 @@ Begin
     ecrit dans une autre casse, mais la liste echoue : DrCall la refait }
   Rel2 := Copy(LastPath, 2, 255);
   T := (1 Shl 21) Or (1 Shl 16);
+  { heure du dossier pour . et .. }
+  If Rel <> '' Then
+    If DrCall(OP_QINFO, Vols[D].Dev, Fid, FileBasicInformation, 0, 0, 0, 0, '', 0, 0) = ST_SUCCESS Then T := RTime;
   P := 0; Finds[F].N := 0;
   { . et .. dans un sous-dossier (comme HPFS) }
   If Rel <> '' Then
