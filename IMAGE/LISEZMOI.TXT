@@ -12996,3 +12996,23 @@ annule. Dossiers et sous-dossiers suivent ; fichiers de moins de 2 Go,
 512 elements par copie. Case "Fichiers copies par le presse-papiers"
 de Serveur -> Parametres (ClipboardFiles=0 : texte seulement) ; Aide
 -> Architecture, page 5 : Presse-papiers.
+
+COS (Cray-1)
+------------
+Le dossier Systeme OS2-Zero du bureau contient deux objets, COS (Cray-1)
+en fenetre et COS (Cray-1) plein ecran (C:\COS.EXE, COS /PLEIN) : une
+station du COS 1.x (Cray Operating System) du superordinateur Cray-1,
+recrite en Pascal. On y tape les instructions de controle du COS une par
+une (JOB,JN=nom. puis ACCOUNT,US=nom. puis les instructions, EXIT.
+termine le job) ou l'on soumet un fichier job (SUBMIT fichier, ou le
+menu Fichier). COS tient le journal du job et son bilan comptable, gere
+les jeux de donnees locaux et permanents (ACCESS, SAVE, AUDIT, PERMIT,
+DELETE... ; dans C:\COS\PDS, gardes d'une session a l'autre), les
+structures IF, LOOP et PROC, UPDATE, DUMP et DEBUG. L'assembleur CAL
+(d'apres CAL.PAS de DEV-COOLS), un sous-ensemble du Fortran CFT (boucles
+DO vectorisees) et l'emulateur du processeur du Cray-1 (d'apres
+CRAYRUN.PAS de DEV-COOLS) executent les programmes, y compris les images
+.ABS produites par OS2PC -CCRAY1. Exemples dans C:\COS : BONJOUR.JOB,
+CALDEMO.JOB, VECTEUR.JOB, PDS.JOB, PROC.JOB, UPDATE.JOB, ERREUR.JOB et
+DONNEES.JOB ; sorties des jobs dans C:\COS\OUT. HELP donne la liste des
+instructions ; BYE ou Alt+F4 quitte.
