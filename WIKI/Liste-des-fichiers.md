@@ -1115,7 +1115,11 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/RDPSRV.PAS</b></td>
-			<td>Serveur Bureau à distance (dossier Outils réseau du bureau) : serveur RDP (port 3389) toujours chiffré (TLS 1.3 ou 1.2) et authentifié avant la session (NLA : CredSSP, NTLMv2), comptes et mots de passe obligatoires, fenêtre de Presentation Manager à menus déroulants (Paramètres, Utilisateurs), paramètres <code>/?</code>, <code>/START</code>, <code>/PORT:n</code> ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS, désactivé par défaut. Se compile aussi avec Free Pascal pour les essais sous Linux. Presse-papiers texte partagé avec le client (canal <code>cliprdr</code>, demande 391).</td>
+			<td>Serveur Bureau à distance (dossier Outils réseau du bureau) : serveur RDP (port 3389) toujours chiffré (TLS 1.3 ou 1.2) et authentifié avant la session (NLA : CredSSP, NTLMv2), comptes et mots de passe obligatoires, fenêtre de Presentation Manager à menus déroulants (Paramètres, Utilisateurs), paramètres <code>/?</code>, <code>/START</code>, <code>/PORT:n</code> ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS, désactivé par défaut. Se compile aussi avec Free Pascal pour les essais sous Linux. Presse-papiers texte partagé avec le client (canal <code>cliprdr</code>, demande 391). Lecteurs du client partagés (canal <code>rdpdr</code>, MS-RDPEFS, demande 392) : chaque lecteur devient une unité d'OS2-Zero (R:, S:... par RDPDR.IFS), en lecture seule au choix.</td>
+		</tr>
+		<tr>
+			<td><b>DLL/RDPDR.PAS</b></td>
+			<td>RDPDR.IFS (demande 392) : système de fichiers installable distant (<code>FS_NAME</code> = <code>RDPDR</code>) des lecteurs du client du Bureau à distance ; attaché par RDPSRV (<code>DosFSAttach</code>) pour chaque lecteur que le client partage (unités R:, S:..., volume = nom du partage) ; chaque opération devient des requêtes élémentaires (ouvrir, lire, écrire, lister, informations, espace) déposées dans une boîte aux lettres (<code>RDPDRNEXT</code>, <code>RDPDRDONE</code>) que RDPSRV traduit en IRP du canal <code>rdpdr</code> ; lecture anticipée et écriture différée de 60 Ko, casse des noms du client retrouvée, lecture seule au choix ; unité détachée à la fin de la session.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/SSHSRV.PAS</b></td>
