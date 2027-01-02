@@ -576,6 +576,10 @@ Var
     18) et remis au CRTC quand la session revient au premier plan }
   SCurHid, SCurSet : Array[0..MaxSess - 1] Of Boolean;
   SCurPid, SCurShp : Array[0..MaxSess - 1] Of LongInt;
+  { demande 405 : dernier mode video donne par KrnVideo 3 ou 4 dans la
+    session (10000h + numero VESA, ou mode du BIOS ; 3 au depart) : lu par
+    KrnSesCtl 41 (ecran de la session au premier plan, RDPSRV) }
+  SVid : Array[0..MaxSess - 1] Of LongInt;
   { zone de defilement ANSI ESC [ haut ; bas r de chaque session (VT100 :
     gwbasic.py et gwbasic.php gardent la ligne des touches en bas) }
   SRgnOn : Array[0..MaxSess - 1] Of Boolean;
@@ -13249,6 +13253,7 @@ Begin
   SCurRow[S] := 0; SCurCol[S] := 0; SAttr[S] := 7; SConRows[S] := ScrRows; SConOwn[S] := -2;
   SVRows[S] := ScrRows; SVCols[S] := ScrCols;
   SCurHid[S] := False; SCurSet[S] := False; SCurPid[S] := -1; SCurShp[S] := $0D0E;
+  SVid[S] := 3;
   SRgnOn[S] := False; SRgnT[S] := 0; SRgnB[S] := 0;
   SKbdMode[S] := 0; SKbdHead[S] := 0; SKbdTail[S] := 0; SLinePos[S] := 0;
   SLineReady[S] := False; SLineBuf[S] := '';
@@ -15722,12 +15727,15 @@ Begin
           VbeScan;
           BiosRegs($4F02, (P1 And $1FF) Or $4000, 0, 0, 0, 0, 0);
           BiosInt($10);
-          If (MemL[0:BiosParm] And $FFFF) <> $004F Then KrnVideo := 1;
+          If (MemL[0:BiosParm] And $FFFF) <> $004F Then KrnVideo := 1
+          Else If (Switching = 0) And (CurSess >= 0) And (CurSess < MaxSess) Then
+            SVid[CurSess] := $10000 Or (P1 And $1FF);
         End;
     4 : Begin
           SplToText;
           BiosRegs(P1 And $FF, 0, 0, 0, 0, 0, 0);
           BiosInt($10);
+          If (Switching = 0) And (CurSess >= 0) And (CurSess < MaxSess) Then SVid[CurSess] := P1 And $7F;
         End;
     5 : If P2 <> 0 Then
         Begin
@@ -15837,8 +15845,16 @@ End;
       terminal SSH, -4 COM1 sert deja de console a une autre session
       (numero de cette session dans p2 si p2 <> 0) ; p1 = 2 la session de
       l'appelant rend le port (CTTY CON) : rend 1, 0 si elle n'etait pas
-      la console serie }
+      la console serie
+  Demande 405 (Serveur Bureau a distance, RDPSRV) :
+   41 ecran de la session au premier plan, lu sur la carte (pages du
+      noyau) : p1 = 16 valeurs de 32 bits (en entree, p1[0] = 1 : lire
+      aussi la palette), p2 = tampon de 154384 octets (0 : aucun) ; voir
+      FgScreen ; rend la nature de l'ecran (0 Presentation Manager, 1
+      texte, 2 graphique a memoire lineaire, 3 mode 13h, 4 graphique non
+      lisible, 5 graphique VGA a 4 plans) }
 Function PtyCtl(Op, P1, P2 : LongInt) : LongInt; Forward;
+Function FgScreen(PI, PB : LongInt) : LongInt; Forward;
 Function SerCtty(Op, P2 : LongInt) : LongInt; Forward;
 
 Function KrnSesCtl(Op, P1, P2 : LongInt) : LongInt;
@@ -16055,6 +16071,7 @@ Begin
     35 : KrnSesCtl := TmMouCtl(P1 <> 0);
     36 : KrnSesCtl := TmMouRead(P2);
     40 : KrnSesCtl := SerCtty(P1, P2);
+    41 : If P1 <> 0 Then KrnSesCtl := FgScreen(P1, P2);
     24 : Case P1 Of
            0 : If SasPend Then
                Begin
@@ -34609,6 +34626,215 @@ Begin
   PtyUtfCp[K] := SerUtfCp; PtyLastCr[K] := SerLastCr;
   SerEsc := SEsc; SerEscNum := SNum; SerEscT := ST; SerUtfNeed := SNeed; SerUtfCp := SCp; SerLastCr := SCr;
   PtyFeed := I;
+End;
+
+{ ------------------------------------------------------------------ }
+{ Demande 405 : ecran de la session au premier plan (KrnSesCtl 41)   }
+{ ------------------------------------------------------------------ }
+{ Le Serveur Bureau a distance (RDPSRV.EXE) lit l'image de Presentation
+  Manager dans sa memoire d'image (PMWIN) ; quand une session plein
+  ecran (OS/2, DOS, Bash...) passe au premier plan, la carte change de
+  mode et cette image n'est plus celle de l'ecran. FgScreen dit ce que
+  la carte montre, releve sur le materiel lui-meme (registres du VGA,
+  interface DISPI de Bochs, QEMU et VirtualBox), dans les pages du
+  noyau (000A0000h et 000B8000h de la session de l'appelant sont
+  sinon ses propres tampons) et interruptions masquees :
+    PI : 16 valeurs (en entree PI[0] = 1 : lire aussi la palette) :
+      0 nature : 0 Presentation Manager (ou rien a lire), 1 texte,
+        2 graphique a memoire lineaire (VESA), 3 mode 13h (copie),
+        4 graphique non lisible, 5 graphique VGA a 4 plans (copie)
+      1 session au premier plan    2 compteur des bascules (Epoch)
+      3, 4 texte : lignes, colonnes ; graphique : largeur, hauteur
+      5, 6 curseur : ligne, colonne
+      7 curseur : bit 0 visible, bits 8-12 ligne de debut, 16-20 de fin
+      8 texte : hauteur de la cellule ; graphique : bits par pel
+      9 memoire lineaire (nature 2 : adresse du premier pel affiche)
+     10 octets par ligne (nature 2) ; octets par ligne d'un plan (5)
+     11 mode (10000h + numero VESA, mode du BIOS)
+     12 1 : palette lue (DAC de 768 octets de 6 bits en PB + 153600,
+        16 registres de palette de l'attribut en PB + 154368)
+     13 1 : session DOS (machine virtuelle)
+     14 mode de la session (SMode : 0 texte, 1 graphique, KrnSesCtl 8)
+    PB : tampon de 154384 octets : texte (lignes x colonnes x 2 : code,
+      attribut), mode 13h (320 x 200), ou 4 plans les uns apres les
+      autres ; 0 : rien n'est recopie.
+  Les index des registres lus (GC, sequenceur, CRTC, DISPI, attribut)
+  sont rendus tels qu'ils etaient. }
+Function FgScreen(PI, PB : LongInt) : LongInt;
+Var F, K, Kd, Md, Pal, Gi, Si, Ci, Di, Id, En, Gc4, Gc5, Gc6, Sq4, C1, C7, C9, C12, Lines, Rows, Cols,
+    Chh, St, Loc, Ca, Cb, W, H, Bpp, Vw, Xo, Yo, Ps, Ds, Wi, Ai, X : LongInt;
+Begin
+  FgScreen := 0;
+  Pal := MemL[0:PI];
+  For K := 0 To 15 Do MemL[0:PI + K * 4] := 0;
+  F := FgSess;
+  MemL[0:PI + 4] := F; MemL[0:PI + 8] := Epoch;
+  If (F < 0) Or (F >= MaxSess) Or (Switching <> 0) Then Exit;
+  { Presentation Manager : son image ; une autre session graphique
+    (SMode 1 : KrnSesCtl 8, C64 /FS...) est lue sur la carte }
+  If Not SUsed[F] Or (F = PmSess) Then Exit;
+  MemL[0:PI + 56] := SMode[F];
+  Md := SVid[F];
+  If VmOn And (F = VmSess) Then
+  Begin
+    MemL[0:PI + 52] := 1;
+    If VmGfx Then Md := VgMode Else Md := 3;
+  End;
+  MemL[0:PI + 44] := Md;
+  Kd := 1; W := 0; H := 0; Bpp := 0;
+  asm
+    cli
+  end;
+  MemL[0:PageDir] := KernPT Or 7;
+  FlushTlb;
+  Gi := Port[$3CE]; Si := Port[$3C4]; Ci := Port[$3D4];
+  Port[$3CE] := 6; Gc6 := Port[$3CF];
+  Port[$3CE] := 5; Gc5 := Port[$3CF];
+  Port[$3CE] := 4; Gc4 := Port[$3CF];
+  Port[$3C4] := 4; Sq4 := Port[$3C5];
+  Port[$3D4] := 1; C1 := Port[$3D5];
+  Port[$3D4] := 7; C7 := Port[$3D5];
+  Port[$3D4] := 9; C9 := Port[$3D5];
+  Port[$3D4] := $12; C12 := Port[$3D5];
+  Lines := C12 + ((C7 Shr 1) And 1) * 256 + ((C7 Shr 6) And 1) * 512 + 1;
+  Cols := C1 + 1;
+  { interface DISPI (Bochs, QEMU, VirtualBox) : mode VESA en cours }
+  Di := PortW[$1CE];
+  PortW[$1CE] := 0; Id := PortW[$1CF];
+  En := 0;
+  If (Id >= $B0C0) And (Id <= $B0CF) Then
+  Begin
+    PortW[$1CE] := 4; En := PortW[$1CF] And 1;
+  End;
+  If En <> 0 Then
+  Begin
+    PortW[$1CE] := 1; W := PortW[$1CF];
+    PortW[$1CE] := 2; H := PortW[$1CF];
+    PortW[$1CE] := 3; Bpp := PortW[$1CF];
+    PortW[$1CE] := 6; Vw := PortW[$1CF];
+    PortW[$1CE] := 8; Xo := PortW[$1CF];
+    PortW[$1CE] := 9; Yo := PortW[$1CF];
+    If Vw < W Then Vw := W;
+    Kd := 4;
+    If (VbeCount > 0) And (Bpp In [8, 15, 16, 24, 32]) And (W > 0) And (H > 0) Then
+    Begin
+      Kd := 2;
+      MemL[0:PI + 40] := Vw * ((Bpp + 7) Div 8);
+      MemL[0:PI + 36] := VmLfb[0] + Yo * MemL[0:PI + 40] + Xo * ((Bpp + 7) Div 8);
+    End;
+  End;
+  If Id <> 0 Then PortW[$1CE] := Di;
+  If En = 0 Then
+  Begin
+    If ((Md And $10000) <> 0) And ((Gc6 And 1) <> 0) Then
+    Begin
+      { mode VESA donne par KrnVideo 3 (carte sans DISPI) }
+      Kd := 4;
+      For K := 0 To VbeCount - 1 Do
+        If (Kd = 4) And (VmNo[K] = (Md And $1FF)) Then
+        Begin
+          Kd := 2; W := VmW[K]; H := VmH[K]; Bpp := VmBpp[K];
+          MemL[0:PI + 36] := VmLfb[K]; MemL[0:PI + 40] := VmPitch[K];
+        End;
+    End
+    Else If (Gc6 And 1) <> 0 Then
+    Begin
+      { graphique VGA : 13h (chaine de 4), 4 plans, sinon non lisible }
+      Kd := 4;
+      H := Lines Div ((C9 And $1F) + 1);
+      If (C9 And $80) <> 0 Then H := H Div 2;
+      If (Sq4 And 8) <> 0 Then
+      Begin
+        If (Cols = 80) And (H = 200) Then
+        Begin
+          Kd := 3; W := 320; Bpp := 8;
+          If PB <> 0 Then MoveMem($A0000, PB, 64000);
+        End;
+      End
+      Else If (Gc5 And $60) = 0 Then
+      Begin
+        W := Cols * 8; Ps := Cols * H;
+        If (W >= 320) And (W <= 640) And (H >= 200) And (H <= 480) And (Ps <= 38400) Then
+        Begin
+          Kd := 5; Bpp := 4;
+          MemL[0:PI + 40] := Cols;
+          Port[$3D4] := $0C; St := Port[$3D5] Shl 8;
+          Port[$3D4] := $0D; St := St Or Port[$3D5];
+          If St + Ps > 65536 Then St := 0;
+          If PB <> 0 Then
+          Begin
+            For K := 0 To 3 Do
+            Begin
+              Port[$3CE] := 4; Port[$3CF] := K;
+              Port[$3CE] := 5; Port[$3CF] := Gc5 And $F7;
+              MoveMem($A0000 + St, PB + K * Ps, Ps);
+            End;
+            Port[$3CE] := 4; Port[$3CF] := Gc4;
+            Port[$3CE] := 5; Port[$3CF] := Gc5;
+          End;
+        End;
+      End;
+    End
+    Else
+    Begin
+      { texte : taille, page et curseur d'apres le CRTC }
+      Chh := (C9 And $1F) + 1;
+      Rows := Lines Div Chh;
+      If (Rows < 10) Or (Rows > 100) Or (Cols < 40) Or (Cols > 160) Or (Rows * Cols * 2 > 32768) Then
+      Begin
+        Rows := ScrRows; Cols := ScrCols; Chh := 16;
+      End;
+      Port[$3D4] := $0C; St := Port[$3D5] Shl 8;
+      Port[$3D4] := $0D; St := St Or Port[$3D5];
+      Port[$3D4] := $0E; Loc := Port[$3D5] Shl 8;
+      Port[$3D4] := $0F; Loc := Loc Or Port[$3D5];
+      Port[$3D4] := $0A; Ca := Port[$3D5];
+      Port[$3D4] := $0B; Cb := Port[$3D5];
+      St := St And $3FFF;
+      If (St + Rows * Cols) * 2 > 32768 Then St := 0;
+      Loc := Loc - St;
+      W := Rows; H := Cols; Bpp := Chh;
+      X := 0;
+      If (Loc >= 0) And (Loc < Rows * Cols) Then
+      Begin
+        MemL[0:PI + 20] := Loc Div Cols; MemL[0:PI + 24] := Loc Mod Cols;
+        If (Ca And $20) = 0 Then X := 1;
+      End;
+      MemL[0:PI + 28] := X Or ((Ca And $1F) Shl 8) Or ((Cb And $1F) Shl 16);
+      If PB <> 0 Then MoveMem($B8000 + St * 2, PB, Rows * Cols * 2);
+    End;
+  End;
+  Port[$3D4] := Ci; Port[$3C4] := Si; Port[$3CE] := Gi;
+  { palette : DAC (et registres de l'attribut pour les 4 plans) }
+  If (Pal = 1) And (PB <> 0) And (Kd In [2, 3, 5]) Then
+  Begin
+    Ds := Port[$3C7] And 3; Wi := Port[$3C8];
+    Port[$3C7] := 0;
+    For K := 0 To 767 Do Mem[0:PB + 153600 + K] := Port[$3C9] And $3F;
+    If Ds <> 3 Then Port[$3C8] := Wi;
+    If Kd = 5 Then
+    Begin
+      X := Port[$3DA];
+      Ai := Port[$3C0];
+      For K := 0 To 15 Do
+      Begin
+        X := Port[$3DA];
+        Port[$3C0] := K Or $20;
+        Mem[0:PB + 154368 + K] := Port[$3C1];
+      End;
+      X := Port[$3DA];
+      Port[$3C0] := Ai Or $20;
+      X := Port[$3DA];
+    End;
+    MemL[0:PI + 48] := 1;
+  End;
+  MemL[0:PageDir] := CurPde;
+  FlushTlb;
+  asm
+    sti
+  end;
+  MemL[0:PI] := Kd; MemL[0:PI + 12] := W; MemL[0:PI + 16] := H; MemL[0:PI + 32] := Bpp;
+  FgScreen := Kd;
 End;
 
 Function PtyCtl(Op, P1, P2 : LongInt) : LongInt;
