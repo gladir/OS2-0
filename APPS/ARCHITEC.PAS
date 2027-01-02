@@ -973,8 +973,8 @@ Begin
     '  (KrnSesCtl 10)|pseudo-terminal|  noyau : 25 '#133' 28|CMD.EXE ; VIO :|  KrnSesCtl 31-36|' +
     'C:\SSHSRV : CFG,|  USR AUT KEY LOG|crypto en Pascal|SFTP v3 : fichiers');
   ArCmd('B|318|97|150|301|M|Bureau '#133' distance');
-  ArCmd('+|RDPSRV : fen'#136'tre|  PM + fil|/START /PORT:n|port 3389|'#130'cran : PMWIN|  1012, tuiles|' +
-    '  64 x 64|clavier : KrnKbd-|  Ctl 5 balayage|verrous : KrnKbd-|  Ctl 1|souris : KrnMonIo|  MOUSE$|' +
+  ArCmd('+|RDPSRV : fen'#136'tre|  PM + fil|/PORT:n, 3389|'#130'cran : PMWIN|  1012, tuiles|' +
+    '  64 x 64|plein '#130'cran :|  KrnSesCtl 41|clavier : KrnKbd-|  Ctl 5 balayage|verrous : KbdCtl 1|souris : KrnMonIo|  MOUSE$|' +
     'lecteurs client :|  RDPDR.IFS (R:..)|C:\RDPSRV : CFG,|  USR, PEM, LOG');
   ArCmd('B|474|97|150|301|G|Fichiers (ZeroSMB)');
   ArCmd('+|ZEROSMB : fen'#136'tre|  PM + fil|  DosCreateThread|/START attend PM|  (KrnSesCtl 10)|' +

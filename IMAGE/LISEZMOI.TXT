@@ -12815,3 +12815,29 @@ C:\SUPPORT.CFG. Journal : C:\SUPPORT.LOG (D:\ depuis le CD-ROM).
 Menus Fichier, Sites, Surveillance, Options et Aide ; tableau a
 voyants, temps de reponse, disponibilite, historique. En ligne de
 commande : SUPPORT /CHECK adresse [texte], /ROUND, /MAIL et /TEST.
+
+Corrige (demande 405) : sessions plein ecran dans le Bureau a distance
+----------------------------------------------------------------------
+
+Depuis la Connexion Bureau a distance de Windows (mstsc), un clic sur
+OS/2 plein ecran ne montrait pas la session : le client gardait l'image
+figee du bureau de PM, avec une bande de parasites verts en haut. RDPSRV
+ne lisait que la memoire d'image de Presentation Manager ; pendant une
+session plein ecran, la carte est dans un autre mode. Maintenant, a
+chaque examen de l'ecran, RDPSRV demande au noyau ce que la carte montre
+(KrnSesCtl 41, nouveau : fonction FgScreen de OS2KRNL, lue sur le
+materiel) :
+  - session en mode texte (OS/2 ou DOS plein ecran, Bash, North
+    Commander...) : RDPSRV dessine lui-meme l'ecran de texte (police
+    8 x 16 du VGA, 16 couleurs, curseur clignotant), centre dans l'image
+    du client ; seules les cellules changees sont redessinees ;
+  - session graphique lisible : mode VESA a memoire lineaire (C64 /FS,
+    WIN-OS/2 plein ecran), mode 13h et VGA a 4 plans (DOS), converti a
+    l'echelle avec sa palette ;
+  - autre mode graphique : ecran gris et le message "Session plein
+    ecran graphique : non transmise par le Bureau a distance".
+Le clavier du client va a la session au premier plan (DIR, EXIT,
+Ctrl+Echap, Alt+Echap) et la souris est ramenee a la zone de la session.
+Au retour au bureau, l'image de PM est entierement renvoyee. Essais dans
+QEMU avec xfreerdp : CMD.EXE (DIR, EXIT), North Commander a la souris,
+C64 /FS, WIN-OS/2 plein ecran, programme DOS en modes 13h, 12h et CGA.

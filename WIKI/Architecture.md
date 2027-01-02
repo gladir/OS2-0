@@ -130,6 +130,8 @@ Essai dans QEMU (disque construit par MIGTOOLS) : les 22 vues affichées l'une a
 
 <img width="640" height="480" alt="OS2-Zero : Architecture, Serveur → Services réseau (schéma 19) : colonne SSH avec SFTP v3 : fichiers" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITEC_SFTP19.png" />
 
+<b>Nouveau (schéma 19, demande 405).</b> Dans Serveur → <b>Services réseau</b>, la colonne du Bureau à distance (RDPSRV) montre aussi <code>plein écran : KrnSesCtl 41</code> : quand une session plein écran (texte ou graphique) est au premier plan, RDPSRV ne lit plus la mémoire d'image de PM mais demande au noyau ce que la carte montre, et dessine lui-même l'écran de texte. Voir [Serveur Bureau à distance](Serveurs#corrigé-demande-405--sessions-plein-écran-dans-le-bureau-à-distance) et [KrnSesCtl 41](Amorce-et-noyau#écran-de-la-session-au-premier-plan--krnsesctl-41-nouveau-demande-405).
+
 <img width="640" height="480" alt="OS2-Zero : le dossier Système OS2-Zero avec l'objet Architecture" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE_DOSSIER.png" />
 <img width="640" height="480" alt="OS2-Zero : Architecture, vue d'ensemble (programmes, DLL, noyau, amorçage, matériel)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE.png" />
 <img width="640" height="480" alt="OS2-Zero : Architecture, Noyau → Mémoire et protection" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE_MEMOIRE.png" />

@@ -4263,6 +4263,8 @@ Var
   ScrBpp : LongInt;                { octets par pel dans la memoire }
   ScrPitch : LongInt;              { octets par ligne }
   ScrBase : PBytes;                { premiere ligne (en haut) }
+  ScrSrc : PBytes;                 { image examinee : ScrBase, ou image d'une
+                                     session plein ecran (demande 405) }
   ScrPal : Array[0..255] Of LongInt;   { RVB (4 et 8 bits) }
 
 Function ScrOpen : Boolean; Forward;
@@ -4990,7 +4992,7 @@ Begin
     Begin
       If Not Hit Then
       Begin
-        Move(ScrBase^[Y * ScrPitch + X0 * ScrBpp], RowTmp[0], W * ScrBpp);
+        Move(ScrSrc^[Y * ScrPitch + X0 * ScrBpp], RowTmp[0], W * ScrBpp);
         Hit := True;
       End;
       O := (X - X0) * ScrBpp;
@@ -5012,7 +5014,7 @@ Begin
   For Y := Y0 To Y0 + H - 1 Do
   Begin
     O := Y * ScrPitch + X0 * ScrBpp;
-    If SprRowCopy(Y, X0, W) Then Src := @RowTmp[0] Else Src := @ScrBase^[O];
+    If SprRowCopy(Y, X0, W) Then Src := @RowTmp[0] Else Src := @ScrSrc^[O];
     If Ch Or Not SameMem(Src, @Prev^[O], N) Then
     Begin
       Ch := True;
@@ -5084,6 +5086,608 @@ Begin
   Inc(FpRects);
 End;
 
+{ --- session plein ecran au premier plan (demande 405) ---
+  L'image examinee (ScrSrc) est d'ordinaire la memoire d'image de PM.
+  Quand une session plein ecran (OS/2, DOS, Bash...) passe au premier
+  plan, la carte change de mode : cette memoire n'est plus ce que montre
+  l'ecran (image figee du bureau, et en VESA le mode texte y laissait une
+  bande de parasites en haut). A chaque examen, le noyau dit ce que la
+  carte montre (KrnSesCtl 41, lu sur le materiel) :
+    - texte (CMD.EXE, DOS, Bash plein ecran...) : les cellules (code et
+      attribut), la taille (80 x 25, 43, 50...), la page et le curseur ;
+      RDPSRV dessine lui-meme l'ecran de texte dans FsImg, au format de
+      l'ecran de PM (police 8 x 16 du VGA donnee par VIOCALLS, 16
+      couleurs, fond intense comme VIOCALLS, curseur clignotant de la
+      forme du CRTC), centre dans l'image (agrandi si elle est assez
+      grande ; 8 x 14 ou 8 x 8 pour 43 ou 50 lignes) ; seules les
+      cellules changees sont redessinees, et seules les tuiles changees
+      partent ensuite ;
+    - graphique lisible : mode VESA a memoire lineaire (DISPI de QEMU,
+      Bochs et VirtualBox, ou mode donne par KrnVideo 3), mode 13h et
+      VGA a 4 plans (copies par le noyau) : converti a l'echelle (pels
+      les plus proches, proportions gardees), palette relue chaque
+      seconde ; seules les lignes changees sont reconverties ;
+    - graphique non lisible : ecran gris et un message.
+  Retour a PM (Ctrl+Echap, Alt+Echap, EXIT) : l'image de PM revient,
+  entierement renvoyee. La souris du client est ramenee a la zone de la
+  session (FsMouseMap) ; le clavier va toujours au noyau, donc a la
+  session au premier plan (Ctrl+Echap et Alt+Echap compris).
+  Sous Linux (essais) : RDPSRV_FSTEST=TEXTE, VGA13 ou GRAPHIQUE simule
+  une session plein ecran. }
+
+Const
+  FsBufSz = 154384;               { texte, 13h ou 4 plans, DAC, attribut }
+  { 16 couleurs du mode texte (VGA) }
+  FsVga : Array[0..15] Of LongInt = ($000000, $0000AA, $00AA00, $00AAAA, $AA0000, $AA00AA, $AA5500, $AAAAAA,
+    $555555, $5555FF, $55FF55, $55FFFF, $FF5555, $FF55FF, $FFFF55, $FFFFFF);
+
+Var
+  FsInfo : Array[0..15] Of LongInt;
+  FsBuf, FsPrv, FsImg : PBytes;
+  FsPrvSz, FsImgSz, FsPrvRow : LongInt;
+  FsLast, FsKey1, FsKey2, FsKey3 : LongInt;
+  FsR, FsC, FsCh, FsCw, FsSc, FsOx, FsOy, FsOW, FsOH, FsHwCh : LongInt;
+  FsGw, FsGh : LongInt;
+  FsCell : Array[0..16383] Of LongInt;
+  FsNat : Array[0..255] Of LongInt;       { pel natif de l'entree de la palette }
+  FsQ : Array[0..255] Of LongInt;         { pel natif d'une couleur RVB 3-3-2 }
+  FsCol : Array[0..15] Of LongInt;        { 16 couleurs du texte }
+  FsFont : Array[0..4095] Of Byte;        { police 8 x 16 }
+  FsGl : Array[0..4095] Of Byte;          { glyphes a la hauteur FsCh }
+  FsFontOk, FsQOk : Boolean;
+  FsPalT, FsPalSum : LongInt;
+  FsXMap, FsYMap : Array[0..4095] Of LongInt;
+  FsDirty : Array[0..2047] Of Boolean;
+  FsTest : String[12];
+
+{$IFDEF OS2PC}
+Function VioGetFont(P, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioGetFont';
+{$ENDIF}
+
+{ police 8 x 16 du VGA (celle de VIOCALLS, comme PMGPI) }
+Procedure FsFontLoad;
+Var K, Cy, A : LongInt; Inf : Array[0..7] Of LongInt; P : PBytes;
+Begin
+  If FsFontOk Then Exit;
+  FsFontOk := True;
+  For K := 0 To 4095 Do FsFont[K] := 0;
+  {$IFDEF OS2PC}
+  For K := 0 To 7 Do Inf[K] := 0;
+  S16(@Inf, 0, 14); S16(@Inf, 2, 1);
+  If VioGetFont(LongInt(@Inf), 0) = 0 Then
+  Begin
+    A := G32(@Inf, 8); Cy := G16(@Inf, 6);
+    If (A <> 0) And (Cy >= 8) And (Cy <= 16) Then
+    Begin
+      P := Pointer(A);
+      For K := 0 To 4095 Do
+        If (K Mod 16) < Cy Then FsFont[K] := P^[(K Div 16) * Cy + K Mod 16];
+      Exit;
+    End;
+  End;
+  {$ENDIF}
+  { sans police (essais sous Linux) : un motif par caractere }
+  For K := 33 To 255 Do
+    For Cy := 3 To 12 Do FsFont[K * 16 + Cy] := (K Xor (Cy * 37)) Or $81;
+End;
+
+{ couleur RVB -> pel au format de l'ecran de PM }
+Function FsRgbNat(Rgb : LongInt) : LongInt;
+Var R, G, B, K, D, Best, Bd, Lim, V : LongInt;
+Begin
+  R := (Rgb Shr 16) And 255; G := (Rgb Shr 8) And 255; B := Rgb And 255;
+  Case ScrBits Of
+    15 : FsRgbNat := ((R Shr 3) Shl 10) Or ((G Shr 3) Shl 5) Or (B Shr 3);
+    16 : FsRgbNat := ((R Shr 3) Shl 11) Or ((G Shr 2) Shl 5) Or (B Shr 3);
+    24, 32 : FsRgbNat := Rgb And $FFFFFF;
+  Else
+    Begin
+      { palette (VGA 16 couleurs ou 256 de PMWIN) : la plus proche }
+      If ScrBits = 4 Then Lim := 15 Else Lim := 255;
+      Best := 0; Bd := $7FFFFFFF;
+      For K := 0 To Lim Do
+      Begin
+        V := ScrPal[K];
+        D := Sqr(((V Shr 16) And 255) - R) * 3 + Sqr(((V Shr 8) And 255) - G) * 4 + Sqr((V And 255) - B) * 2;
+        If D < Bd Then
+        Begin
+          Bd := D; Best := K;
+        End;
+      End;
+      FsRgbNat := Best;
+    End;
+  End;
+End;
+
+Procedure FsPut(O, V : LongInt);
+Begin
+  Case ScrBpp Of
+    1 : FsImg^[O] := V;
+    2 : Begin FsImg^[O] := V And 255; FsImg^[O + 1] := (V Shr 8) And 255; End;
+    3 : Begin FsImg^[O] := V And 255; FsImg^[O + 1] := (V Shr 8) And 255; FsImg^[O + 2] := (V Shr 16) And 255; End;
+  Else
+    Begin
+      FsImg^[O] := V And 255; FsImg^[O + 1] := (V Shr 8) And 255; FsImg^[O + 2] := (V Shr 16) And 255;
+      FsImg^[O + 3] := 0;
+    End;
+  End;
+End;
+
+Procedure FsFill(X, Y, W, H, V : LongInt);
+Var I, J, O : LongInt;
+Begin
+  For J := MaxI(Y, 0) To MinI(Y + H, ScrH) - 1 Do
+  Begin
+    O := J * ScrPitch + MaxI(X, 0) * ScrBpp;
+    For I := MaxI(X, 0) To MinI(X + W, ScrW) - 1 Do
+    Begin
+      FsPut(O, V);
+      O := O + ScrBpp;
+    End;
+  End;
+End;
+
+{ texte a la police 8 x 16 (message de l'ecran gris) }
+Procedure FsText(X, Y : LongInt; S : String; V : LongInt);
+Var K, R, C, B : LongInt;
+Begin
+  For K := 1 To Length(S) Do
+    For R := 0 To 15 Do
+    Begin
+      B := FsFont[Ord(S[K]) * 16 + R];
+      For C := 0 To 7 Do
+        If (B And ($80 Shr C)) <> 0 Then FsFill(X + (K - 1) * 8 + C, Y + R, 1, 1, V);
+    End;
+End;
+
+{ glyphes a la hauteur Ch (16 : tels quels ; 14 : sans la premiere et la
+  derniere ligne ; sinon lignes reunies) }
+Procedure FsGlyphs(Ch : LongInt);
+Var K, G, A, E, L, V : LongInt;
+Begin
+  For K := 0 To 255 Do
+    For G := 0 To 15 Do
+    Begin
+      V := 0;
+      If G < Ch Then
+      Begin
+        If Ch = 16 Then V := FsFont[K * 16 + G]
+        Else If Ch = 14 Then V := FsFont[K * 16 + G + 1]
+        Else
+        Begin
+          A := G * 16 Div Ch; E := (G + 1) * 16 Div Ch - 1;
+          If E < A Then E := A;
+          For L := A To E Do V := V Or FsFont[K * 16 + L];
+        End;
+      End;
+      FsGl[K * 16 + G] := V;
+    End;
+End;
+
+{ une cellule de texte (Cur : avec le curseur) }
+Procedure FsDrawCell(R, C, Cell : LongInt; Cur : Boolean);
+Var X0, Y0, G, X, Bits, Fg, Bg, V, Cs, Ce, Sy, Sx, O, Bit : LongInt;
+Begin
+  Fg := FsCol[(Cell Shr 8) And 15]; Bg := FsCol[(Cell Shr 12) And 15];
+  X0 := FsOx + C * FsCw * FsSc; Y0 := FsOy + R * FsCh * FsSc;
+  Cs := 99; Ce := -1;
+  If Cur Then
+  Begin
+    Cs := ((FsInfo[7] Shr 8) And $1F) * FsCh Div FsHwCh;
+    Ce := ((FsInfo[7] Shr 16) And $1F) * FsCh Div FsHwCh;
+    If Ce >= FsCh Then Ce := FsCh - 1;
+  End;
+  For G := 0 To FsCh - 1 Do
+  Begin
+    Bits := FsGl[(Cell And 255) * 16 + G];
+    If (G >= Cs) And (G <= Ce) Then Bits := $FF;
+    For Sy := 0 To FsSc - 1 Do
+    Begin
+      If Y0 + G * FsSc + Sy >= ScrH Then Exit;
+      O := (Y0 + G * FsSc + Sy) * ScrPitch + X0 * ScrBpp;
+      For X := 0 To FsCw - 1 Do
+      Begin
+        Bit := $80 Shr (X * 8 Div FsCw);
+        If (Bits And Bit) <> 0 Then V := Fg Else V := Bg;
+        For Sx := 0 To FsSc - 1 Do
+        Begin
+          If X0 + X * FsSc + Sx < ScrW Then FsPut(O, V);
+          O := O + ScrBpp;
+        End;
+      End;
+    End;
+  End;
+End;
+
+{ nouvelle disposition de l'ecran de texte (R lignes, C colonnes) }
+Procedure FsTextLayout(R, C : LongInt);
+Var K : LongInt;
+Begin
+  FsR := R; FsC := C;
+  FsCw := 8;
+  If C * 8 > ScrW Then FsCw := MaxI(4, ScrW Div C);
+  FsCh := MinI(16, ScrH Div R);
+  If (FsCh = 15) Then FsCh := 14
+  Else If (FsCh < 14) And (FsCh > 8) Then FsCh := 8;
+  If FsCh < 4 Then FsCh := 4;
+  FsSc := MaxI(1, MinI(ScrW Div (C * FsCw), ScrH Div (R * FsCh)));
+  FsOW := MinI(ScrW, C * FsCw * FsSc); FsOH := MinI(ScrH, R * FsCh * FsSc);
+  FsOx := (ScrW - FsOW) Div 2; FsOy := (ScrH - FsOH) Div 2;
+  FsGlyphs(FsCh);
+  FsFill(0, 0, ScrW, ScrH, FsCol[0]);
+  For K := 0 To 16383 Do FsCell[K] := -1;
+End;
+
+{ ecran de texte : cellules changees, curseur clignotant }
+Procedure FsTextFrame;
+Var R, C, I, Cell, CR, CC : LongInt; CurOn, Cur : Boolean;
+Begin
+  FsHwCh := MaxI(1, FsInfo[8]);
+  CurOn := ((FsInfo[7] And 1) <> 0) And (((PTicks Div 300) And 1) = 0);
+  CR := FsInfo[5]; CC := FsInfo[6];
+  For R := 0 To FsR - 1 Do
+    For C := 0 To FsC - 1 Do
+    Begin
+      I := R * FsC + C;
+      If I > 16383 Then Exit;
+      Cell := FsBuf^[I * 2] Or (FsBuf^[I * 2 + 1] Shl 8);
+      Cur := CurOn And (R = CR) And (C = CC);
+      If Cur Then Cell := Cell Or $10000;
+      If FsCell[I] <> Cell Then
+      Begin
+        FsCell[I] := Cell;
+        FsDrawCell(R, C, Cell And $FFFF, Cur);
+      End;
+    End;
+End;
+
+{ nouvelle disposition d'un ecran graphique de W x H pels }
+Procedure FsGfxLayout(W, H : LongInt);
+Var S, K : LongInt;
+Begin
+  FsGw := W; FsGh := H;
+  S := MinI(ScrW Div W, ScrH Div H);
+  If S >= 1 Then
+  Begin
+    FsOW := W * S; FsOH := H * S;
+  End
+  Else If W * ScrH <= H * ScrW Then
+  Begin
+    FsOH := ScrH; FsOW := MaxI(1, W * ScrH Div H);
+  End
+  Else
+  Begin
+    FsOW := ScrW; FsOH := MaxI(1, H * ScrW Div W);
+  End;
+  FsOx := (ScrW - FsOW) Div 2; FsOy := (ScrH - FsOH) Div 2;
+  For K := 0 To ScrW - 1 Do
+    If (K >= FsOx) And (K < FsOx + FsOW) Then FsXMap[K] := (K - FsOx) * W Div FsOW Else FsXMap[K] := -1;
+  For K := 0 To ScrH - 1 Do
+    If (K >= FsOy) And (K < FsOy + FsOH) Then FsYMap[K] := (K - FsOy) * H Div FsOH Else FsYMap[K] := -1;
+  FsFill(0, 0, ScrW, ScrH, FsCol[0]);
+  For K := 0 To 2047 Do FsDirty[K] := True;
+  FsPalSum := -1;
+End;
+
+{ palette (DAC de 6 bits, et registres de l'attribut pour les 4 plans) }
+Procedure FsPalette;
+Var K, Sum, V, A : LongInt;
+Begin
+  If FsInfo[12] = 0 Then Exit;
+  Sum := 0;
+  For K := 0 To 767 + 16 Do Sum := Sum * 31 + FsBuf^[153600 + K];
+  If Sum = FsPalSum Then Exit;
+  FsPalSum := Sum;
+  For K := 0 To 255 Do
+  Begin
+    A := K;
+    If FsLast = 5 Then
+    Begin
+      If K > 15 Then A := 0 Else A := FsBuf^[154368 + K] And $3F;
+    End;
+    V := ((FsBuf^[153600 + A * 3] * 255 Div 63) Shl 16) Or ((FsBuf^[153601 + A * 3] * 255 Div 63) Shl 8) Or
+         (FsBuf^[153602 + A * 3] * 255 Div 63);
+    FsNat[K] := FsRgbNat(V);
+  End;
+  For K := 0 To 2047 Do FsDirty[K] := True;
+End;
+
+{ pel (X, Y) de la source graphique -> pel natif }
+Function FsSrcPel(X, Y : LongInt) : LongInt;
+Var V, O, M, P : LongInt; Src : PBytes;
+Begin
+  Case FsLast Of
+    3 : FsSrcPel := FsNat[FsBuf^[Y * 320 + X]];
+    5 :
+      Begin
+        O := Y * FsInfo[10] + (X Shr 3); M := $80 Shr (X And 7); P := FsInfo[10] * FsGh;
+        V := 0;
+        If (FsBuf^[O] And M) <> 0 Then V := 1;
+        If (FsBuf^[O + P] And M) <> 0 Then V := V Or 2;
+        If (FsBuf^[O + P * 2] And M) <> 0 Then V := V Or 4;
+        If (FsBuf^[O + P * 3] And M) <> 0 Then V := V Or 8;
+        FsSrcPel := FsNat[V];
+      End;
+  Else
+    Begin
+      Src := Pointer(FsInfo[9] + Y * FsInfo[10]);
+      Case FsInfo[8] Of
+        8 : V := FsNat[Src^[X]];
+        15 :
+          Begin
+            V := Src^[X * 2] Or (Src^[X * 2 + 1] Shl 8);
+            V := (((V Shr 10) And 31) Shl 19) Or (((V Shr 5) And 31) Shl 11) Or ((V And 31) Shl 3);
+          End;
+        16 :
+          Begin
+            V := Src^[X * 2] Or (Src^[X * 2 + 1] Shl 8);
+            V := (((V Shr 11) And 31) Shl 19) Or (((V Shr 5) And 63) Shl 10) Or ((V And 31) Shl 3);
+          End;
+        24 : V := Src^[X * 3] Or (Src^[X * 3 + 1] Shl 8) Or (Src^[X * 3 + 2] Shl 16);
+      Else
+        V := Src^[X * 4] Or (Src^[X * 4 + 1] Shl 8) Or (Src^[X * 4 + 2] Shl 16);
+      End;
+      If FsInfo[8] > 8 Then
+      Begin
+        { couleurs directes -> format de l'ecran }
+        Case ScrBits Of
+          15 : V := (((V Shr 19) And 31) Shl 10) Or (((V Shr 11) And 31) Shl 5) Or ((V Shr 3) And 31);
+          16 : V := (((V Shr 19) And 31) Shl 11) Or (((V Shr 10) And 63) Shl 5) Or ((V Shr 3) And 31);
+          24, 32 : ;
+        Else
+          V := FsQ[((V Shr 16) And $E0) Or ((V Shr 11) And $1C) Or ((V Shr 6) And 3)];
+        End;
+      End;
+      FsSrcPel := V;
+    End;
+  End;
+End;
+
+{ la ligne Y de la source a-t-elle change ? (copie gardee en FsPrv) }
+Function FsRowChanged(Y : LongInt) : Boolean;
+Var N, K : LongInt; Ch : Boolean; Src : PBytes;
+Begin
+  FsRowChanged := True;
+  Case FsLast Of
+    3 : Begin N := 320; Src := @FsBuf^[Y * 320]; End;
+    5 : Begin N := FsInfo[10]; Src := @FsBuf^[Y * FsInfo[10]]; End;
+  Else
+    Begin
+      N := FsGw * ((FsInfo[8] + 7) Div 8); Src := Pointer(FsInfo[9] + Y * FsInfo[10]);
+    End;
+  End;
+  If (FsPrv = Nil) Or (FsPrvSz < FsPrvRow) Then Exit;
+  Ch := False;
+  If FsLast = 5 Then
+  Begin
+    For K := 0 To 3 Do
+      If Not SameMem(@Src^[K * N * FsGh], @FsPrv^[(K * FsGh + Y) * N], N) Then
+      Begin
+        Ch := True;
+        Move(Src^[K * N * FsGh], FsPrv^[(K * FsGh + Y) * N], N);
+      End;
+  End
+  Else If Not SameMem(Src, @FsPrv^[Y * N], N) Then
+  Begin
+    Ch := True;
+    Move(Src^[0], FsPrv^[Y * N], N);
+  End;
+  FsRowChanged := Ch;
+End;
+
+{ ecran graphique : lignes changees reconverties }
+Procedure FsGfxFrame;
+Var Y, X, Sy, O, Last : LongInt;
+Begin
+  For Y := 0 To MinI(FsGh, 2048) - 1 Do
+    If FsRowChanged(Y) Then FsDirty[Y] := True;
+  Last := -1;
+  For Y := 0 To ScrH - 1 Do
+  Begin
+    Sy := FsYMap[Y];
+    If (Sy >= 0) And (Sy < 2048) Then
+      If FsDirty[Sy] Then
+      Begin
+        O := Y * ScrPitch + FsOx * ScrBpp;
+        If (Last >= 0) And (FsYMap[Last] = Sy) Then
+          Move(FsImg^[Last * ScrPitch + FsOx * ScrBpp], FsImg^[O], FsOW * ScrBpp)
+        Else
+          For X := FsOx To FsOx + FsOW - 1 Do
+          Begin
+            FsPut(O, FsSrcPel(FsXMap[X], Sy));
+            O := O + ScrBpp;
+          End;
+        Last := Y;
+      End;
+  End;
+  For Y := 0 To 2047 Do FsDirty[Y] := False;
+End;
+
+{ graphique non lisible : ecran gris et message }
+Procedure FsMessage;
+Var G, N, Y : LongInt; S1, S2 : String[80];
+Begin
+  G := FsRgbNat($CCCCCC); N := FsRgbNat(0);
+  FsOx := 0; FsOy := 0; FsOW := ScrW; FsOH := ScrH;
+  FsFill(0, 0, ScrW, ScrH, G);
+  S1 := 'Session plein '#130'cran graphique : non transmise par le Bureau '#133' distance';
+  S2 := 'Ctrl+'#144'chap ou Alt+'#144'chap : retour au bureau d''OS2-Zero';
+  Y := ScrH Div 2 - 24;
+  FsText(MaxI(0, (ScrW - Length(S1) * 8) Div 2), Y, S1, N);
+  FsText(MaxI(0, (ScrW - Length(S2) * 8) Div 2), Y + 32, S2, N);
+End;
+
+{ nature de l'ecran au premier plan (noyau ; essais sous Linux : simulee) }
+Function FsQuery : LongInt;
+{$IFNDEF OS2PC}
+Var K, R : LongInt; S : String;
+{$ENDIF}
+Begin
+  {$IFDEF OS2PC}
+  FsQuery := KSesCtl(41, LongInt(@FsInfo), LongInt(FsBuf));
+  {$ELSE}
+  For K := 0 To 15 Do FsInfo[K] := 0;
+  FsQuery := 0;
+  If FsTest = 'TEXTE' Then
+  Begin
+    FsInfo[0] := 1; FsInfo[3] := 25; FsInfo[4] := 80; FsInfo[8] := 16;
+    FsInfo[5] := 4; FsInfo[6] := 5; FsInfo[7] := 1 Or (14 Shl 8) Or (15 Shl 16);
+    For K := 0 To 1999 Do
+    Begin
+      FsBuf^[K * 2] := 32; FsBuf^[K * 2 + 1] := 7;
+    End;
+    For R := 0 To 3 Do
+    Begin
+      Case R Of
+        0 : S := 'OS2-Zero - session plein '#130'cran (essai sous Linux)';
+        1 : S := '';
+        2 : S := 'C:\>dir';
+      Else
+        S := 'C:\>';
+      End;
+      For K := 1 To Length(S) Do FsBuf^[(R * 80 + K - 1) * 2] := Ord(S[K]);
+    End;
+    For K := 0 To 15 Do
+    Begin
+      FsBuf^[(10 * 80 + K * 4) * 2] := 219; FsBuf^[(10 * 80 + K * 4) * 2 + 1] := K Or ((15 - K) Shl 4);
+    End;
+    K := (PTicks Div 1000) Mod 10;
+    FsBuf^[(12 * 80) * 2] := 48 + K;
+    FsQuery := 1;
+  End
+  Else If FsTest = 'VGA13' Then
+  Begin
+    FsInfo[0] := 3; FsInfo[3] := 320; FsInfo[4] := 200; FsInfo[8] := 8; FsInfo[12] := 1;
+    For K := 0 To 63999 Do FsBuf^[K] := ((K Mod 320) + (K Div 320) + PTicks Div 200) And 255;
+    For K := 0 To 255 Do
+    Begin
+      FsBuf^[153600 + K * 3] := K Shr 2; FsBuf^[153601 + K * 3] := (255 - K) Shr 2; FsBuf^[153602 + K * 3] := 32;
+    End;
+    FsQuery := 3;
+  End
+  Else If FsTest = 'GRAPHIQUE' Then
+  Begin
+    FsInfo[0] := 4;
+    FsQuery := 4;
+  End;
+  {$ENDIF}
+End;
+
+{ debut d'une session RDP }
+Procedure FsReset;
+Begin
+  FsLast := 0; FsKey1 := -1; FsKey2 := -1; FsKey3 := -1;
+  FsPalT := 0;
+  {$IFNDEF OS2PC}
+  FsTest := UpStr(PEnv('RDPSRV_FSTEST'));
+  {$ENDIF}
+End;
+
+{ examen : choisir l'image examinee (ScrSrc) }
+Procedure FsFrame;
+Var K, Kd, K1, K2, K3 : LongInt;
+Begin
+  ScrSrc := ScrBase;
+  If FsBuf = Nil Then
+  Begin
+    GetMem(FsBuf, FsBufSz);
+    If FsBuf = Nil Then Exit;
+    FillChar(FsBuf^, FsBufSz, 0);
+  End;
+  FsInfo[0] := 0;
+  If PTicks - FsPalT >= 0 Then
+  Begin
+    FsInfo[0] := 1;
+    FsPalT := PTicks + 1000;
+  End;
+  Kd := FsQuery;
+  If (Kd < 1) Or (Kd > 5) Then
+  Begin
+    { Presentation Manager : son image, entierement renvoyee au retour }
+    If FsLast <> 0 Then FullRefresh := True;
+    FsLast := 0;
+    Exit;
+  End;
+  If (FsImg = Nil) Or (FsImgSz <> ScrPitch * ScrH) Then
+  Begin
+    If FsImg <> Nil Then FreeMem(FsImg, FsImgSz);
+    FsImgSz := ScrPitch * ScrH;
+    GetMem(FsImg, FsImgSz);
+    If FsImg = Nil Then Exit;
+    FillChar(FsImg^, FsImgSz, 0);
+    FsKey1 := -1;
+  End;
+  FsFontLoad;
+  If Not FsQOk Then
+  Begin
+    For K := 0 To 15 Do FsCol[K] := FsRgbNat(FsVga[K]);
+    For K := 0 To 255 Do
+      FsQ[K] := FsRgbNat((((K Shr 5) * 255 Div 7) Shl 16) Or ((((K Shr 2) And 7) * 255 Div 7) Shl 8) Or
+                         ((K And 3) * 255 Div 3));
+    FsQOk := True;
+  End;
+  { nouvelle disposition : nature, session, taille ou format changes }
+  K1 := Kd * 256 + (FsInfo[1] And 255);
+  K2 := FsInfo[3] * 65536 + FsInfo[4];
+  K3 := FsInfo[8] * 65536 + (FsInfo[10] And $FFFF);
+  If (K1 <> FsKey1) Or (K2 <> FsKey2) Or (K3 <> FsKey3) Or (FsLast <> Kd) Then
+  Begin
+    If FsLast = 0 Then FullRefresh := True;
+    FsKey1 := K1; FsKey2 := K2; FsKey3 := K3;
+    FsLast := Kd;
+    Case Kd Of
+      1 : FsTextLayout(MaxI(1, FsInfo[3]), MaxI(1, FsInfo[4]));
+      4 : FsMessage;
+    Else
+      Begin
+        FsGfxLayout(MaxI(1, FsInfo[3]), MaxI(1, FsInfo[4]));
+        { copie des lignes de la source (pour ne reconvertir que les changees) }
+        Case Kd Of
+          3 : K := 64000;
+          5 : K := FsInfo[10] * FsInfo[4] * 4;
+        Else
+          K := FsInfo[3] * ((FsInfo[8] + 7) Div 8) * FsInfo[4];
+        End;
+        FsPrvRow := K;
+        If K > FsPrvSz Then
+        Begin
+          If FsPrv <> Nil Then FreeMem(FsPrv, FsPrvSz);
+          FsPrv := Nil; FsPrvSz := 0;
+          If K <= 4194304 Then
+          Begin
+            GetMem(FsPrv, K);
+            If FsPrv <> Nil Then FsPrvSz := K;
+          End;
+        End;
+        If FsPrv <> Nil Then FillChar(FsPrv^, FsPrvSz, 0);
+        If (Kd = 2) And (FsInfo[8] = 8) Or (Kd <> 2) Then FsPalT := 0;
+      End;
+    End;
+  End;
+  Case Kd Of
+    1 : FsTextFrame;
+    2, 3, 5 :
+      Begin
+        If (Kd = 3) Or (Kd = 5) Or (FsInfo[8] = 8) Then FsPalette;
+        FsGfxFrame;
+      End;
+  End;
+  ScrSrc := FsImg;
+End;
+
+{ souris du client pendant une session plein ecran : position ramenee
+  a la zone de la session (texte centre, image a l'echelle) }
+Procedure FsMouseMap(Var X, Y : LongInt);
+Begin
+  If (FsLast = 0) Or (FsOW <= 0) Or (FsOH <= 0) Then Exit;
+  X := (X - FsOx) * ScrW Div FsOW;
+  Y := (Y - FsOy) * ScrH Div FsOH;
+  If X < 0 Then X := 0;
+  If Y < 0 Then Y := 0;
+  If X >= ScrW Then X := ScrW - 1;
+  If Y >= ScrH Then Y := ScrH - 1;
+End;
+
 { comparer l'ecran a l'image precedente et envoyer ce qui a change }
 Function ScreenUpdate : Boolean;
 Var X, Y, Vw, Vh : LongInt;
@@ -5091,9 +5695,11 @@ Begin
   ScreenUpdate := True;
   If (ScrBase = Nil) Or (Prev = Nil) Then Exit;
   FpRects := 0; FpLen := 0;
+  { session plein ecran au premier plan (demande 405) : son image }
+  FsFrame;
   { pointeur du client : pels caches sous le pointeur de PM }
   SprCnt := 0; SprOn := False;
-  If PtrCli Then
+  If PtrCli And (FsLast = 0) Then
     If SprQuery Then SprIndex;
   Y := 0;
   While Y < ScrH Do
@@ -7350,6 +7956,7 @@ Begin
   GetMem(Prev, PrevSize);
   FillChar(Prev^, PrevSize, 0);
   FullRefresh := True;
+  FsReset;
   SessOn := True; SessT0 := PTicks; SessLast := PTicks;
   If Not ConnectResponse Then
   Begin
@@ -7589,6 +8196,7 @@ End;
 Procedure InjMouse(X, Y, Btn, Wheel : LongInt);
 Var Pk : Array[0..3] Of LongInt;
 Begin
+  FsMouseMap(X, Y);
   Pk[0] := (X * 65536 + ScrW Div 2) Div ScrW;
   Pk[1] := (Y * 65536 + ScrH Div 2) Div ScrH;
   If Pk[0] > 65535 Then Pk[0] := 65535;
@@ -9470,8 +10078,10 @@ Procedure ArPage3;
 Begin
   ArCmd('H|Image de l'''#130'cran vers le client et entr'#130'es du client vers OS/2-0');
   ArCmd('Z|4|22|624|210|O|Image (toutes les 80 ms, r'#130'glable : examen de l'''#130'cran)');
-  ArCmd('B|12|42|196|68|P|M'#130'moire d''image|WinQueryFramebuffer|(PMWIN) : VGA 4 bits|ou VESA 8 '#133' 32 b' +
-    'its');
+  { demande 405 : une session plein ecran (texte ou graphique) est lue
+    par le noyau (KrnSesCtl 41) et dessinee par RDPSRV }
+  ArCmd('B|12|42|196|68|P|Image de l'''#130'cran|PM : PMWIN (VGA, VESA)|plein '#130'cran : noyau|(KrnSesCtl 41' +
+    ', texte)');
   ArCmd('B|222|42|196|68|O|Tuiles 64 x 64|compar'#130'es '#133' la copie|envoy'#130'e ; seules les|tuiles chang'#130'es' +
     ' partent');
   ArCmd('B|432|42|188|68|O|Conversion|palette ou RVB ->|16 bits (5-6-5)|par pixel');

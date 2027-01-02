@@ -24,6 +24,7 @@ Le démarrage d'OS2-Zero se fait en trois fichiers, comme sous OS/2 : **OS2BOOT*
 - [HTOP : classe de priorité dans KrnTaskCtl 35 et KrnTaskCtl 38 (nouveau, demande 273)](#htop--classe-de-priorité-dans-krntaskctl-35-et-krntaskctl-38-nouveau-demande-273)
 - [Redirection : handles de DosOpen dans SetStdHandle ; curseur caché des sessions (corrigé, demande 279)](#redirection--handles-de-dosopen-dans-setstdhandle--curseur-caché-des-sessions-corrigé-demande-279)
 - [Console série : CTTY, KrnSesCtl 40 (nouveau, demande 297)](#console-série--ctty-krnsesctl-40-nouveau-demande-297)
+- [Écran de la session au premier plan : KrnSesCtl 41 (nouveau, demande 405)](#écran-de-la-session-au-premier-plan--krnsesctl-41-nouveau-demande-405)
 - [Redirection : sortie d'erreur et tuyaux de DosCreatePipe vers un enfant, KrnTaskCtl 143 et 144 (corrigé, demande 302)](#redirection--sortie-derreur-et-tuyaux-de-doscreatepipe-vers-un-enfant-krntaskctl-143-et-144-corrigé-demande-302)
 - [Tas du noyau rapide (corrigé, demande 303)](#tas-du-noyau-rapide-corrigé-demande-303)
 - [DLL et environnement : déchargement par DosFreeModule et environnement propre de chaque processus (nouveau, demande 326)](#dll-et-environnement--déchargement-par-dosfreemodule-et-environnement-propre-de-chaque-processus-nouveau-demande-326)
@@ -290,6 +291,19 @@ La copie de la priorité que DOSCALLS garde pour chaque processus (lue par <code
 	<li><b>p1 = 0</b> : 1 si la session de l'appelant est la console série, 0 sinon, -1 sans port COM1.</li>
 </ul>
 Si le processus qui a pris la console se termine (EXIT), la surveillance de <code>SerPoll</code> ferme la console série comme pour une session ouverte par le port. COM2 à COM4 ne sont pas gérés par le noyau (les programmes comme TM les pilotent par IN/OUT) : seul COM1 peut servir. Le schéma des appels du noyau de l'application Architecture (<code>KrnSesCtl</code>) mentionne « 40 CTTY ».
+
+## Écran de la session au premier plan : KrnSesCtl 41 (nouveau, demande 405)
+
+<b>Nouveau (demande 405).</b> <code>KrnSesCtl</code> 41 (p1 = 16 valeurs de 32 bits, p2 = tampon de 154 384 octets ou 0) dit ce que la carte vidéo montre pour la session au premier plan ; le [Serveur Bureau à distance](Serveurs#corrigé-demande-405--sessions-plein-écran-dans-le-bureau-à-distance) s'en sert pour montrer les sessions plein écran au client RDP (avant, il n'envoyait que l'image de Presentation Manager, figée et avec des parasites pendant une session plein écran). La fonction <code>FgScreen</code> du noyau lit le matériel lui-même, interruptions masquées, dans les pages du noyau (dans la session de l'appelant, 000A0000h et 000B8000h sont sinon ses propres tampons), et remet les index des registres qu'elle lit (GC, séquenceur, CRTC, DISPI, attribut) :
+<ul>
+	<li><b>0</b> : Presentation Manager au premier plan (rien n'est lu) ;</li>
+	<li><b>1 texte</b> : lignes, colonnes et hauteur des caractères d'après le CRTC (registres 1, 7, 9 et 12h), page affichée (0Ch, 0Dh), curseur (position 0Eh, 0Fh ; forme et visibilité 0Ah, 0Bh) ; les cellules (caractère, attribut) sont recopiées dans p2 ;</li>
+	<li><b>2 graphique à mémoire linéaire</b> : mode VESA en cours d'après l'interface DISPI (Bochs, QEMU, VirtualBox : largeur, hauteur, bits par pel, largeur virtuelle, décalage), ou mode donné par <code>KrnVideo</code> 3 dans la session (le noyau retient maintenant le dernier mode donné par <code>KrnVideo</code> 3 ou 4 dans chaque session) : adresse du premier pel affiché et octets par ligne ;</li>
+	<li><b>3 mode 13h</b> (chaîne de 4, 320 × 200) : les 64 000 octets sont recopiés ; <b>5 VGA à 4 plans</b> (640 × 480, 640 × 350, 320 × 200...) : les quatre plans sont recopiés l'un après l'autre (registre 4 du GC, mode de lecture 0) ;</li>
+	<li><b>4 graphique non lisible</b> (modes CGA, modes X...) ;</li>
+	<li>p1[0] = 1 à l'appel : la palette est lue aussi (DAC de 768 octets, et les 16 registres de palette de l'attribut pour les 4 plans) ; l'index d'écriture du DAC est remis comme il était.</li>
+</ul>
+Les sessions graphiques autres que PM (<code>KrnSesCtl</code> 8 : mode 1, par exemple C64 /FS) sont lues sur la carte comme les autres. Essayé dans QEMU avec le Serveur Bureau à distance : CMD.EXE et North Commander plein écran, C64 /FS et WIN-OS/2 plein écran (VESA 8 bits), session DOS en mode 13h, 12h et CGA.
 
 ## Redirection : sortie d'erreur et tuyaux de DosCreatePipe vers un enfant, KrnTaskCtl 143 et 144 (corrigé, demande 302)
 
