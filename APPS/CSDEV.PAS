@@ -115,14 +115,29 @@ Program CSDEV;
   Parametres : CSDEV [fichier.cs | projet.zcp ...] ; CSDEV /TEST : essais
   internes sans fenetre (coloration d'un texte de reference, lignes de
   diagnostic de CSC, bilan, ligne de commande de CSC, annuler/retablir,
-  retrait automatique), resultats sur la sortie standard et sur COM1. }
+  retrait automatique ; sources UTF-8 : detection, conversion
+  aller-retour, fichiers UTF-8, UTF-8 avec BOM, page 850 et emoji ouverts
+  puis enregistres a l'identique, lignes modifiees, perte annoncee,
+  exemples de C:\CSHARP et fichiers d'essai de C:\U8), resultats sur la
+  sortie standard et sur COM1.
+
+  Sources UTF-8 (comme C++ Developer, demande 381 ; le code est recopie,
+  sans unite partagee) : voir RawUnits, LoadFile et SaveFile. L'editeur
+  montre un source UTF-8 (marque EF BB BF, ou suites UTF-8 valides) en
+  page 850 (accents, cadres ; ? ou un signe proche pour ce que la page
+  850 n'a pas) et l'enregistre sans perte (lignes non modifiees
+  recopiees octet par octet, debut et fin communs d'une ligne modifiee
+  gardes tels quels, perte annoncee avant d'enregistrer). Encodage dans
+  la ligne d'etat (UTF-8, UTF-8 BOM ou Page 850) ; Fichier, Encodage :
+  UTF-8, UTF-8 avec BOM, page 850, Rouvrir en UTF-8, Rouvrir en page
+  850. }
 
 Uses Dos;
 
 Const
   WM_CREATE = $0001; WM_SIZE = $0007; WM_SETFOCUS = $000F;
   WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024;
-  WM_CLOSE = $0029; WM_QUIT = $002A; WM_CONTROL = $0030;
+  WM_CLOSE = $0029; WM_QUIT = $002A; WM_CONTROL = $0030; WM_INITMENU = $0033;
   WM_MOUSEMOVE = $0070; WM_BUTTON1DOWN = $0071; WM_BUTTON1UP = $0072; WM_BUTTON1DBLCLK = $0073;
   WM_BUTTON2DOWN = $0074; WM_BUTTON2UP = $0075; WM_CHAR = $007A;
   FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_SIZEBORDER = 8; FCF_MINBUTTON = $10; FCF_MAXBUTTON = $20;
@@ -165,6 +180,9 @@ Const
   CM_TPLMENU = 110; CM_TPL0 = 111;     { 112..119 : modeles }
   CM_RECMENU = 120; CM_REC0 = 121;     { 121..128 : fichiers recents ; 129 : (aucun) }
   CM_RECNONE = 129;
+  { Fichier, Encodage (sources UTF-8 dans l'editeur, comme CPPDEV) }
+  CM_ENCMENU = 142; CM_ENCUTF8 = 143; CM_ENCBOM = 144; CM_ENC850 = 145;
+  CM_REOPENU8 = 146; CM_REOPEN850 = 147;
   CM_UNDO = 201; CM_REDO = 202; CM_CUT = 203; CM_COPY = 204; CM_PASTE = 205; CM_CLEAR = 206;
   CM_SELALL = 207; CM_FIND = 208; CM_FINDNEXT = 209; CM_REPLACE = 210; CM_GOTO = 211;
   CM_COMMENT = 212; CM_UNCOMMENT = 213; CM_INDENT = 214; CM_UNINDENT = 215; CM_MATCH = 216;
@@ -186,6 +204,13 @@ Const
   MAXWIN = 16;                         { fenetres (sources, Messages, aide) }
   MAXLEN = 250;                        { longueur d'une ligne de source }
   SLOT = 256;                          { octets par ligne dans le bloc d'un document }
+  { encodage d'un source (sources UTF-8) : page 850 (defaut d'un nouveau
+    document), UTF-8, UTF-8 avec BOM (EF BB BF) }
+  EN_850 = 0; EN_UTF8 = 1; EN_BOM = 2;
+  { fin d'une ligne d'origine : aucune (derniere ligne), LF, CR LF, CR }
+  OE_NONE = 0; OE_LF = 1; OE_CRLF = 2; OE_CR = 3;
+  ORGSZ = 12;                          { origine d'une case : decalage, longueur+fin, pertes }
+  MAXUN = 600;                         { unites (caracteres) d'une ligne d'origine analysees }
   MAXMSG = 400;                        { lignes de la fenetre Messages }
   MAXMF = 32;                          { fichiers cites par les messages }
   MAXPF = 32;                          { fichiers d'un projet ou d'une compilation }
@@ -267,6 +292,14 @@ Type
     UTypeLine : LongInt;               { frappe en cours sur cette ligne (-1 : aucune) }
     UBroken : Boolean;                 { groupe trop gros : non enregistre }
     SavedGrp : LongInt;                { groupe au sommet du journal a l'enregistrement }
+    { sources UTF-8 : encodage et fichier d'origine (voir LoadFile) }
+    Enc : LongInt;                     { EN_850, EN_UTF8, EN_BOM : encodage a l'enregistrement }
+    OrgUtf : Boolean;                  { les lignes d'origine sont lues comme de l'UTF-8 }
+    Eol : LongInt;                     { fin de ligne des nouvelles lignes (0 : CR LF) }
+    NoFinalEol : Boolean;              { pas de fin de ligne apres la derniere ligne }
+    RawMem, RawLen : LongInt;          { octets du fichier tels quels (0 : aucun) }
+    OrgOfs : LongInt;                  { origines des cases dans le bloc }
+    LosMem, LosN, LosTot : LongInt;    { lignes d'origine a perte (voir LosBuild) }
   End;
 
 Var
@@ -807,11 +840,14 @@ End;
   Pascal), puis l'index (C LongInt : ligne -> numero de case), la pile
   des cases libres (C LongInt) et l'etat du lexeur au debut de chaque
   ligne (C octets). Inserer ou supprimer une ligne deplace seulement
-  l'index. }
+  l'index. Sources UTF-8 : puis l'origine de chaque case (ORGSZ octets :
+  decalage de la ligne dans le fichier d'origine RawMem ou -1, longueur
+  plus fin de ligne OE_* dans les 4 bits du haut, nombre de caracteres
+  a perte), voir LoadFile et SaveFile. }
 
 Function BlockSize(C : LongInt) : LongInt;
 Begin
-  BlockSize := C * SLOT + C * 4 + C * 4 + C;
+  BlockSize := C * SLOT + C * 4 + C * 4 + C + C * ORGSZ;
 End;
 
 Function AllocBlock(C : LongInt) : LongInt;
@@ -827,6 +863,7 @@ Begin
   Wins[W].IdxOfs := Wins[W].Cap * SLOT;
   Wins[W].FreeOfs := Wins[W].IdxOfs + Wins[W].Cap * 4;
   Wins[W].StOfs := Wins[W].FreeOfs + Wins[W].Cap * 4;
+  Wins[W].OrgOfs := Wins[W].StOfs + Wins[W].Cap;
 End;
 
 Function SlotOf(W, I : LongInt) : LongInt;
@@ -1065,6 +1102,10 @@ End;
 Procedure DocFree(W : LongInt);
 Begin
   If Wins[W].Mem <> 0 Then Dummy := DosFreeMem(Wins[W].Mem);
+  If Wins[W].RawMem <> 0 Then Dummy := DosFreeMem(Wins[W].RawMem);
+  If Wins[W].LosMem <> 0 Then Dummy := DosFreeMem(Wins[W].LosMem);
+  Wins[W].RawMem := 0; Wins[W].RawLen := 0;
+  Wins[W].LosMem := 0; Wins[W].LosN := 0; Wins[W].LosTot := 0;
   Wins[W].Mem := 0;
   Wins[W].Cap := 0;
   Wins[W].NLines := 0;
@@ -1073,7 +1114,7 @@ End;
 
 { doubler la capacite }
 Function DocGrow(W : LongInt) : Boolean;
-Var NC, NM, K, OldCap, OldMem, OldIdx, OldSt : LongInt;
+Var NC, NM, K, OldCap, OldMem, OldIdx, OldSt, OldOrg : LongInt;
 Begin
   DocGrow := False;
   OldCap := Wins[W].Cap;
@@ -1083,12 +1124,14 @@ Begin
   OldMem := Wins[W].Mem;
   OldIdx := OldMem + Wins[W].IdxOfs;
   OldSt := OldMem + Wins[W].StOfs;
+  OldOrg := OldMem + Wins[W].OrgOfs;
   MemMove(OldMem, NM, OldCap * SLOT);
   Wins[W].Mem := NM;
   Wins[W].Cap := NC;
   SetLayout(W);
   MemMove(OldIdx, NM + Wins[W].IdxOfs, OldCap * 4);
   MemMove(OldSt, NM + Wins[W].StOfs, OldCap);
+  MemMove(OldOrg, NM + Wins[W].OrgOfs, OldCap * ORGSZ);
   { nouvelles cases libres OldCap..NC-1, au-dessous des anciennes libres }
   MemMove(OldMem + OldCap * SLOT + OldCap * 4, NM + Wins[W].FreeOfs + (NC - OldCap) * 4, Wins[W].FreeCnt * 4);
   For K := 0 To NC - OldCap - 1 Do WrL(NM + Wins[W].FreeOfs + K * 4, NC - 1 - K);
@@ -1115,6 +1158,8 @@ Begin
   WrL(A + I * 4, Sl);
   Inc(Wins[W].NLines);
   WrB(Wins[W].Mem + Sl * SLOT, 0);
+  { ligne nouvelle : sans origine dans le fichier (sources UTF-8) }
+  WrL(Wins[W].Mem + Wins[W].OrgOfs + Sl * ORGSZ, -1);
   PutLine(W, I, S);
   URec(W, U_INS, I, '');
   Touch(W, I);
@@ -2460,6 +2505,16 @@ Begin
     TextAt(Hps, CW - 4 - 22 * CHW, 6, CW - 4, 'Cible : ' + TargetName(Target), CLR_DARKBLUE, CLR_PALEGRAY);
 End;
 
+{ nom de l'encodage d'un source (sources UTF-8) }
+Function EncName(E : LongInt) : String;
+Begin
+  Case E Of
+    EN_UTF8 : EncName := 'UTF-8';
+    EN_BOM : EncName := 'UTF-8 BOM';
+  Else EncName := 'Page 850';
+  End;
+End;
+
 Procedure PaintStatus(Hps : LongInt);
 Var Y, W, X, R : LongInt; S : String;
 Begin
@@ -2484,6 +2539,12 @@ Begin
   X := R - 7 * CHW - 8;
   Bevel(Hps, X, Y + 3, R, CH - 2, False);
   TextAt(Hps, X + 4, Y + 4, R, S, CLR_DARKRED, CLR_PALEGRAY);
+  R := X - 4;
+  { encodage du source (sources UTF-8) : UTF-8, UTF-8 BOM ou Page 850 }
+  If W >= 0 Then S := EncName(Wins[W].Enc) Else S := '';
+  X := R - 9 * CHW - 8;
+  Bevel(Hps, X, Y + 3, R, CH - 2, False);
+  TextAt(Hps, X + 4, Y + 4, R, S, CLR_BLACK, CLR_PALEGRAY);
   R := X - 4;
   If W >= 0 Then S := IStr(Wins[W].CY + 1) + ':' + IStr(Wins[W].CX + 1) Else S := '';
   X := R - 9 * CHW - 8;
@@ -2733,6 +2794,558 @@ Begin
 End;
 
 { ==================================================================== }
+{ Page 850 et UTF-8 : sources UTF-8 dans l'editeur (comme C++         }
+{ Developer, demande 381)                                              }
+{ ==================================================================== }
+{ point de code Unicode des octets 128..255 de la page 850 }
+Const
+  Cp850Uni : Array[0..127] Of Word = (
+    $00C7, $00FC, $00E9, $00E2, $00E4, $00E0, $00E5, $00E7, $00EA, $00EB, $00E8, $00EF,
+    $00EE, $00EC, $00C4, $00C5, $00C9, $00E6, $00C6, $00F4, $00F6, $00F2, $00FB, $00F9,
+    $00FF, $00D6, $00DC, $00F8, $00A3, $00D8, $00D7, $0192, $00E1, $00ED, $00F3, $00FA,
+    $00F1, $00D1, $00AA, $00BA, $00BF, $00AE, $00AC, $00BD, $00BC, $00A1, $00AB, $00BB,
+    $2591, $2592, $2593, $2502, $2524, $00C1, $00C2, $00C0, $00A9, $2563, $2551, $2557,
+    $255D, $00A2, $00A5, $2510, $2514, $2534, $252C, $251C, $2500, $253C, $00E3, $00C3,
+    $255A, $2554, $2569, $2566, $2560, $2550, $256C, $00A4, $00F0, $00D0, $00CA, $00CB,
+    $00C8, $0131, $00CD, $00CE, $00CF, $2518, $250C, $2588, $2584, $00A6, $00CC, $2580,
+    $00D3, $00DF, $00D4, $00D2, $00F5, $00D5, $00B5, $00FE, $00DE, $00DA, $00DB, $00D9,
+    $00FD, $00DD, $00AF, $00B4, $00AD, $00B1, $2017, $00BE, $00B6, $00A7, $00F7, $00B8,
+    $00B0, $00A8, $00B7, $00B9, $00B3, $00B2, $25A0, $00A0
+  );
+
+{ octet de la page 850 d'un point de code ('?' s'il n'y est pas ;
+  guillemets et tirets typographiques rapproches) }
+Function UniTo850(U : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  If U < 128 Then
+  Begin
+    UniTo850 := U;
+    Exit;
+  End;
+  For K := 0 To 127 Do
+    If Cp850Uni[K] = U Then
+    Begin
+      UniTo850 := K + 128;
+      Exit;
+    End;
+  Case U Of
+    $2018, $2019 : UniTo850 := 39;
+    $201C, $201D : UniTo850 := 34;
+    $2013, $2014 : UniTo850 := 45;
+    $2026 : UniTo850 := 46;
+    { euro : E (l'octet D5h de la page 858 est un cadre dans la police de
+      PM) }
+    $20AC : UniTo850 := 69;
+  Else UniTo850 := 63;
+  End;
+End;
+
+{ ligne UTF-8 -> page 850 (un octet qui n'est pas de l'UTF-8 valide est
+  garde tel quel) }
+Function Utf8To850(Const S : String) : String;
+Var K, N, C, U : LongInt; R : String;
+Begin
+  R := '';
+  N := Length(S);
+  K := 1;
+  While K <= N Do
+  Begin
+    C := Ord(S[K]);
+    If (C >= $C2) And (C <= $DF) And (K < N) And ((Ord(S[K + 1]) And $C0) = $80) Then
+    Begin
+      U := ((C And $1F) Shl 6) Or (Ord(S[K + 1]) And $3F);
+      R := R + Chr(UniTo850(U));
+      K := K + 2;
+    End
+    Else If (C >= $E0) And (C <= $EF) And (K + 1 < N) And ((Ord(S[K + 1]) And $C0) = $80) And
+            ((Ord(S[K + 2]) And $C0) = $80) Then
+    Begin
+      U := ((C And $0F) Shl 12) Or ((Ord(S[K + 1]) And $3F) Shl 6) Or (Ord(S[K + 2]) And $3F);
+      If U <> $FEFF Then R := R + Chr(UniTo850(U));
+      K := K + 3;
+    End
+    Else If (C >= $F0) And (C <= $F4) And (K + 2 < N) And ((Ord(S[K + 1]) And $C0) = $80) Then
+    Begin
+      R := R + '?';
+      K := K + 4;
+    End
+    Else
+    Begin
+      R := R + S[K];
+      Inc(K);
+    End;
+  End;
+  Utf8To850 := R;
+End;
+
+{ --- sources UTF-8 dans l'editeur (meme methode que C++ Developer,
+  demande 381 ; code recopie, sans unite partagee) ---
+
+  L'editeur garde le texte d'un document en page 850 (la police de PM) :
+  une ligne de MAXLEN caracteres au plus par case. A l'ouverture
+  (LoadFile), le fichier entier est lu tel quel dans un bloc (RawMem).
+  Il est de l'UTF-8 s'il commence par la marque EF BB BF (BOM), ou si
+  toutes ses suites d'octets de 80h et plus sont de l'UTF-8 valide (sans
+  forme trop longue ni substitut, U8Valid) et qu'il y en a au moins une ;
+  sinon il est lu en page 850, octets tels quels, comme avant. Chaque
+  ligne est decodee (RawUnits : UTF-8 -> page 850 par UniTo850,
+  tabulations developpees) et sa case retient son origine : decalage et
+  longueur dans RawMem, fin de ligne (LF, CR LF, CR ou aucune) et nombre
+  de caracteres "a perte" : ceux qui ne se reecrivent pas a l'identique
+  depuis la page 850 (cadres Unicode, symboles, emoji, lettres d'autres
+  alphabets, montres par ? ou par un signe proche ; un ^Z, une marque
+  FEFF au milieu du fichier ou un octet invalide d'un fichier force en
+  UTF-8).
+
+  A l'enregistrement (SaveFile), sans perte :
+  - une ligne dont le texte est encore celui de son origine (meme apres
+    une modification annulee) est recopiee octet par octet : accents,
+    caracteres hors de la page 850, tabulations, espaces de fin, fin de
+    ligne ;
+  - une ligne modifiee garde les octets d'origine de son debut et de sa
+    fin communs avec le nouveau texte (unites de RawUnits) : seul le
+    milieu est converti de la page 850 en UTF-8 (ou laisse en 850) ; un
+    caractere hors de la page 850 qu'on n'a pas touche survit ;
+  - une ligne sans origine (inseree, collee, retablie par Annuler apres
+    un effacement, deplacee) dont le texte est celui d'une ligne
+    d'origine a perte reprend les octets de celle-ci (table LosMem, avec
+    une cle de hachage du texte) ;
+  - avant d'ecrire, SaveFile compte les caracteres a perte des lignes
+    d'origine qui ne seraient pas reecrits (ligne effacee, modifiee a
+    l'endroit du caractere, ou encodage change) : s'il y en a, une boite
+    le dit et demande de confirmer.
+  Le fichier est produit en memoire en deux passes (EmitLine : la taille
+  et les pertes, puis les octets), ecrit par blocs de 32 Ko, puis devient
+  le nouveau fichier d'origine (origines des lignes mises a jour).
+  L'encodage (UTF-8, UTF-8 BOM, Page 850) est montre dans la ligne
+  d'etat ; Fichier, Encodage choisit celui de l'enregistrement ou rouvre
+  le fichier en forcant l'UTF-8 ou la page 850. Un nouveau document est
+  en page 850 avec des fins de ligne CR LF, comme avant. CSC lit les
+  octets du source tels quels (un source C# est le plus souvent en
+  UTF-8) : Compiler enregistre les fichiers modifies dans leur encodage,
+  sans fichier intermediaire. }
+
+{ octets UTF-8 d'un caractere de la page 850 }
+Function Cp850ToU8(C : Char) : String;
+Var U : LongInt;
+Begin
+  If Ord(C) < 128 Then
+  Begin
+    Cp850ToU8 := C;
+    Exit;
+  End;
+  U := Cp850Uni[Ord(C) - 128];
+  If U < $800 Then Cp850ToU8 := Chr($C0 Or (U Shr 6)) + Chr($80 Or (U And 63))
+  Else Cp850ToU8 := Chr($E0 Or (U Shr 12)) + Chr($80 Or ((U Shr 6) And 63)) + Chr($80 Or (U And 63));
+End;
+
+{ suite UTF-8 a l'adresse A (Rem octets disponibles) : sa longueur (2 a
+  4) et son point de code U ; 0 : pas une suite valide (octet isole,
+  forme trop longue, substitut, au-dela de 10FFFFh) }
+Function U8Seq(A, Rem : LongInt; Var U : LongInt) : LongInt;
+Var C, N, Lo, Hi, K, B : LongInt;
+Begin
+  U8Seq := 0;
+  U := 0;
+  C := RdB(A);
+  Lo := $80; Hi := $BF;
+  If (C >= $C2) And (C <= $DF) Then
+  Begin
+    N := 2;
+    U := C And $1F;
+  End
+  Else If (C >= $E0) And (C <= $EF) Then
+  Begin
+    N := 3;
+    U := C And $0F;
+    If C = $E0 Then Lo := $A0;
+    If C = $ED Then Hi := $9F;
+  End
+  Else If (C >= $F0) And (C <= $F4) Then
+  Begin
+    N := 4;
+    U := C And $07;
+    If C = $F0 Then Lo := $90;
+    If C = $F4 Then Hi := $8F;
+  End
+  Else Exit;
+  If Rem < N Then Exit;
+  For K := 1 To N - 1 Do
+  Begin
+    B := RdB(A + K);
+    If K > 1 Then
+    Begin
+      Lo := $80;
+      Hi := $BF;
+    End;
+    If (B < Lo) Or (B > Hi) Then Exit;
+    U := (U Shl 6) Or (B And $3F);
+  End;
+  U8Seq := N;
+End;
+
+{ le bloc (A, L) est-il de l'UTF-8 valide ? Hi : il contient au moins
+  une suite de plusieurs octets }
+Function U8Valid(A, L : LongInt; Var Hi : Boolean) : Boolean;
+Var K, N, U : LongInt;
+Begin
+  U8Valid := False;
+  Hi := False;
+  K := 0;
+  While K < L Do
+  Begin
+    If RdB(A + K) < $80 Then Inc(K)
+    Else
+    Begin
+      N := U8Seq(A + K, L - K, U);
+      If N = 0 Then Exit;
+      Hi := True;
+      K := K + N;
+    End;
+  End;
+  U8Valid := True;
+End;
+
+{ ligne lue hors de l'editeur (premier commentaire d'un exemple, sortie
+  du preprocesseur) : en page 850 si c'est de l'UTF-8 valide avec au
+  moins une suite de plusieurs octets, sinon telle quelle }
+Function U8Line(S : String) : String;
+Var Hi : Boolean;
+Begin
+  U8Line := S;
+  If Length(S) = 0 Then Exit;
+  If U8Valid(LongInt(@S[1]), Length(S), Hi) Then
+    If Hi Then U8Line := Utf8To850(S);
+End;
+
+{ unite (caractere) de la ligne d'origine a l'adresse A (Rem octets) :
+  rend sa longueur en octets ; Ch : caractere de la page 850 montre (-1 :
+  rien, -2 : tabulation) ; Lo : 1 si l'unite ne se reecrit pas a
+  l'identique a partir de Ch (hors de la page 850, ^Z, FEFF, octet
+  invalide d'un fichier force en UTF-8) }
+Function RawUnit(A, Rem : LongInt; Utf : Boolean; Var Ch, Lo : LongInt) : LongInt;
+Var C, N, U : LongInt;
+Begin
+  RawUnit := 1;
+  Lo := 0;
+  C := RdB(A);
+  Ch := C;
+  If C = 9 Then Ch := -2
+  Else If C = 26 Then
+  Begin
+    Ch := -1;
+    Lo := 1;
+  End
+  Else If Utf And (C >= $80) Then
+  Begin
+    N := U8Seq(A, Rem, U);
+    If N = 0 Then Lo := 1
+    Else
+    Begin
+      RawUnit := N;
+      If U = $FEFF Then
+      Begin
+        Ch := -1;
+        Lo := 1;
+      End
+      Else
+      Begin
+        Ch := UniTo850(U);
+        If (Ch < 128) Or (Cp850Uni[Ch - 128] <> U) Then Lo := 1;
+      End;
+    End;
+  End;
+End;
+
+{ unites de la derniere ligne analysee par RawUnits : decalage et
+  longueur dans la ligne d'origine, colonne et largeur dans le texte
+  montre, caracteres a perte }
+Var
+  UnOfs, UnLen, UnCol, UnW, UnLoss : Array[0..MAXUN] Of LongInt;
+
+{ analyser la ligne d'origine (A, L) : S, le texte montre (page 850,
+  tabulations developpees, MAXLEN caracteres au plus) ; rend le nombre
+  d'unites ; la derniere peut etre la "queue" (de largeur nulle) : ce qui
+  depasse la colonne MAXLEN ou MAXUN unites, garde tel quel par
+  EmitLine ; Loss : caracteres a perte de la ligne }
+Function RawUnits(A, L : LongInt; Utf : Boolean; Var S : String; Var Loss : LongInt) : LongInt;
+Var K, N, Ch, Lo, Len, Wd, J : LongInt;
+Begin
+  S := '';
+  Loss := 0;
+  N := 0;
+  K := 0;
+  While K < L Do
+  Begin
+    If (Length(S) >= MAXLEN) Or (N >= MAXUN - 1) Then
+    Begin
+      UnOfs[N] := K; UnLen[N] := L - K; UnCol[N] := Length(S); UnW[N] := 0; UnLoss[N] := 0;
+      While K < L Do
+      Begin
+        K := K + RawUnit(A + K, L - K, Utf, Ch, Lo);
+        UnLoss[N] := UnLoss[N] + Lo;
+      End;
+      Loss := Loss + UnLoss[N];
+      Inc(N);
+      Break;
+    End;
+    Len := RawUnit(A + K, L - K, Utf, Ch, Lo);
+    UnOfs[N] := K; UnLen[N] := Len; UnCol[N] := Length(S); UnLoss[N] := Lo;
+    If Ch = -2 Then
+    Begin
+      Wd := TABSZ - Length(S) Mod TABSZ;
+      If Length(S) + Wd > MAXLEN Then Wd := MAXLEN - Length(S);
+      For J := 1 To Wd Do S := S + ' ';
+    End
+    Else If Ch = -1 Then Wd := 0
+    Else
+    Begin
+      S := S + Chr(Ch);
+      Wd := 1;
+    End;
+    UnW[N] := Wd;
+    Loss := Loss + Lo;
+    Inc(N);
+    K := K + Len;
+  End;
+  RawUnits := N;
+End;
+
+{ cle de hachage d'un texte (positive) }
+Function LineHash(Const S : String) : LongInt;
+Var K, H : LongInt;
+Begin
+  H := Length(S);
+  For K := 1 To Length(S) Do H := (((H And $03FFFFFF) Shl 5) Or (H Shr 26)) Xor Ord(S[K]);
+  LineHash := H;
+End;
+
+{ --- origine de la ligne I (voir BlockSize) --- }
+Function OrgAddr(W, I : LongInt) : LongInt;
+Begin
+  OrgAddr := Wins[W].Mem + Wins[W].OrgOfs + SlotOf(W, I) * ORGSZ;
+End;
+
+Procedure SetOrg(W, I, Ofs, Len, Eol, Loss : LongInt);
+Var A : LongInt;
+Begin
+  A := OrgAddr(W, I);
+  WrL(A, Ofs);
+  WrL(A + 4, Len Or (Eol Shl 28));
+  WrL(A + 8, Loss);
+End;
+
+{ fin de ligne des lignes sans origine }
+Function DocEol(W : LongInt) : LongInt;
+Begin
+  If Wins[W].Eol = OE_NONE Then DocEol := OE_CRLF Else DocEol := Wins[W].Eol;
+End;
+
+{ --- table des lignes d'origine a perte, par decalage croissant (une
+  entree de LOSSZ octets : decalage, longueur et fin, pertes, cle du
+  texte montre, pertes gardees par l'enregistrement en cours) --- }
+Const
+  LOSSZ = 20;
+
+Procedure LosBuild(W : LongInt);
+Var K, N, A, Ofs, LE, Lo, P, Lo2 : LongInt; S : String;
+Begin
+  If Wins[W].LosMem <> 0 Then Dummy := DosFreeMem(Wins[W].LosMem);
+  Wins[W].LosMem := 0; Wins[W].LosN := 0; Wins[W].LosTot := 0;
+  If Wins[W].RawMem = 0 Then Exit;
+  N := 0;
+  For K := 0 To Wins[W].NLines - 1 Do
+  Begin
+    A := OrgAddr(W, K);
+    If (RdL(A) >= 0) And (RdL(A + 8) > 0) Then Inc(N);
+  End;
+  If N = 0 Then Exit;
+  P := AllocBlock(N * LOSSZ);
+  If P = 0 Then Exit;
+  N := 0;
+  For K := 0 To Wins[W].NLines - 1 Do
+  Begin
+    A := OrgAddr(W, K);
+    Ofs := RdL(A);
+    Lo := RdL(A + 8);
+    If (Ofs >= 0) And (Lo > 0) Then
+    Begin
+      LE := RdL(A + 4);
+      If RawUnits(Wins[W].RawMem + Ofs, LE And $0FFFFFFF, Wins[W].OrgUtf, S, Lo2) > 0 Then ;
+      WrL(P + N * LOSSZ, Ofs);
+      WrL(P + N * LOSSZ + 4, LE);
+      WrL(P + N * LOSSZ + 8, Lo);
+      WrL(P + N * LOSSZ + 12, LineHash(S));
+      WrL(P + N * LOSSZ + 16, 0);
+      Wins[W].LosTot := Wins[W].LosTot + Lo;
+      Inc(N);
+    End;
+  End;
+  Wins[W].LosMem := P;
+  Wins[W].LosN := N;
+End;
+
+{ l'enregistrement garde Kept caracteres a perte de l'origine Ofs }
+Procedure LosKeep(W, Ofs, Kept : LongInt);
+Var L, H, M, V, A : LongInt;
+Begin
+  If (Kept <= 0) Or (Wins[W].LosN = 0) Then Exit;
+  L := 0; H := Wins[W].LosN - 1;
+  While L <= H Do
+  Begin
+    M := (L + H) Div 2;
+    A := Wins[W].LosMem + M * LOSSZ;
+    V := RdL(A);
+    If V = Ofs Then
+    Begin
+      If RdL(A + 16) < Kept Then WrL(A + 16, Kept);
+      Exit;
+    End;
+    If V < Ofs Then L := M + 1 Else H := M - 1;
+  End;
+End;
+
+{ --- sortie de SaveFile : EmA = 0 : compter seulement (EmPos) --- }
+Var
+  EmA, EmCap, EmPos : LongInt;
+
+Procedure EmB(B : LongInt);
+Begin
+  If (EmA <> 0) And (EmPos < EmCap) Then WrB(EmA + EmPos, B);
+  Inc(EmPos);
+End;
+
+Procedure EmRaw(A, L : LongInt);
+Begin
+  If L <= 0 Then Exit;
+  If (EmA <> 0) And (EmPos + L <= EmCap) Then MemMove(A, EmA + EmPos, L);
+  EmPos := EmPos + L;
+End;
+
+{ texte en page 850, ecrit en UTF-8 (Utf) ou tel quel }
+Procedure EmText(Const S : String; Utf : Boolean);
+Var K, J : LongInt; T : String;
+Begin
+  For K := 1 To Length(S) Do
+    If Not Utf Or (Ord(S[K]) < 128) Then EmB(Ord(S[K]))
+    Else
+    Begin
+      T := Cp850ToU8(S[K]);
+      For J := 1 To Length(T) Do EmB(Ord(T[J]));
+    End;
+End;
+
+Procedure EmEol(E : LongInt);
+Begin
+  If (E = OE_CRLF) Or (E = OE_CR) Then EmB(13);
+  If (E = OE_CRLF) Or (E = OE_LF) Then EmB(10);
+End;
+
+{ ecrire la ligne K de W (Last : la derniere ecrite) ; Same : les octets
+  d'origine sont dans l'encodage de l'enregistrement ; Rec (deuxieme
+  passe) : la ligne ecrite devient l'origine de sa case }
+Procedure EmitLine(W, K : LongInt; Last, Utf, Same, Rec : Boolean);
+Var T, D : String; A, R, Ofs, LE, Ln, OwnEol, NLoss, Lo, N, I, J, P, Q, E, Start, H : LongInt;
+    Done : Boolean;
+Begin
+  T := GetLine(W, K);
+  Start := EmPos;
+  OwnEol := OE_NONE; NLoss := 0; Done := False;
+  A := OrgAddr(W, K);
+  Ofs := RdL(A);
+  If Same And (Ofs >= 0) Then
+  Begin
+    LE := RdL(A + 4);
+    Ln := LE And $0FFFFFFF;
+    OwnEol := (LE Shr 28) And 3;
+    R := Wins[W].RawMem + Ofs;
+    N := RawUnits(R, Ln, Utf, D, Lo);
+    If D = T Then
+    Begin
+      { ligne inchangee : ses octets d'origine }
+      EmRaw(R, Ln);
+      NLoss := Lo;
+    End
+    Else
+    Begin
+      { ligne modifiee : le debut et la fin communs avec le texte gardent
+        leurs octets d'origine, le milieu est converti }
+      P := 0; I := 0;
+      While (I < N) And (UnW[I] <= Length(T) - P) And
+            (Copy(T, P + 1, UnW[I]) = Copy(D, UnCol[I] + 1, UnW[I])) Do
+      Begin
+        P := P + UnW[I];
+        Inc(I);
+      End;
+      Q := Length(T); J := N - 1;
+      While (J >= I) And (UnW[J] <= Q - P) And
+            (Copy(T, Q - UnW[J] + 1, UnW[J]) = Copy(D, UnCol[J] + 1, UnW[J])) Do
+      Begin
+        Q := Q - UnW[J];
+        Dec(J);
+      End;
+      D := Copy(T, P + 1, Q - P);
+      If J = N - 1 Then
+      Begin
+        { rien de garde a la fin : espaces de fin retires, comme avant }
+        D := TrimR(D);
+        If D = '' Then
+          While (I > 0) And (UnW[I - 1] > 0) And (UnLen[I - 1] = 1) And
+                ((RdB(R + UnOfs[I - 1]) = 32) Or (RdB(R + UnOfs[I - 1]) = 9)) Do Dec(I);
+      End;
+      For E := 0 To I - 1 Do NLoss := NLoss + UnLoss[E];
+      For E := J + 1 To N - 1 Do NLoss := NLoss + UnLoss[E];
+      If I < N Then EmRaw(R, UnOfs[I]) Else EmRaw(R, Ln);
+      EmText(D, Utf);
+      If J + 1 < N Then EmRaw(R + UnOfs[J + 1], Ln - UnOfs[J + 1]);
+    End;
+    LosKeep(W, Ofs, NLoss);
+    Done := True;
+  End
+  Else If Same And (Ofs < 0) And (Wins[W].LosN > 0) Then
+  Begin
+    { ligne sans origine : le texte d'une ligne d'origine a perte ? }
+    H := LineHash(T);
+    E := 0;
+    While Not Done And (E < Wins[W].LosN) Do
+    Begin
+      A := Wins[W].LosMem + E * LOSSZ;
+      If RdL(A + 12) = H Then
+      Begin
+        LE := RdL(A + 4);
+        Ln := LE And $0FFFFFFF;
+        R := Wins[W].RawMem + RdL(A);
+        N := RawUnits(R, Ln, Utf, D, Lo);
+        If D = T Then
+        Begin
+          EmRaw(R, Ln);
+          OwnEol := (LE Shr 28) And 3;
+          NLoss := Lo;
+          If RdL(A + 16) < Lo Then WrL(A + 16, Lo);
+          Done := True;
+        End;
+      End;
+      Inc(E);
+    End;
+  End;
+  If Not Done Then EmText(TrimR(T), Utf);
+  Ln := EmPos - Start;
+  { fin de ligne : celle de l'origine, sinon celle du document ; apres la
+    derniere ligne, seulement si le fichier en avait une }
+  E := OE_NONE;
+  If Not Last Then
+  Begin
+    If OwnEol <> OE_NONE Then E := OwnEol Else E := DocEol(W);
+  End
+  Else If OwnEol <> OE_NONE Then E := OwnEol
+  Else If Not Wins[W].NoFinalEol Then E := DocEol(W);
+  EmEol(E);
+  If Rec Then SetOrg(W, K, Start, Ln, E, NLoss);
+End;
+
+
+{ ==================================================================== }
 { Fichiers                                                              }
 { ==================================================================== }
 
@@ -2867,41 +3480,173 @@ Begin
 End;
 
 { charger le fichier N dans le document W (deja initialise) ; Faux si
-  le fichier ne peut etre lu }
+  le fichier ne peut etre lu. Sources UTF-8 : le fichier entier est garde
+  tel quel (RawMem), son encodage detecte (ForceEnc : Rouvrir en...) et
+  chaque ligne retient son origine (voir RawUnits et SaveFile) }
+Var
+  ForceEnc : LongInt;                  { -1 : detecter ; EN_UTF8 ou EN_850 : force }
+  SaveLost : LongInt;                  { caracteres perdus au dernier SaveFile (essais) }
+
 Function LoadFile(W : LongInt; N : String) : Boolean;
-Var S : String;
+Var Sz, Cap, A, L, C, St, P, E, Nx, Kind, Loss, NLf, NCrLf, NCr : LongInt;
+    Utf, Hi, Bom : Boolean; S : String;
 Begin
   LoadFile := False;
+  Sz := FileSizeOf(N);
+  If Sz < 0 Then Exit;
   If Not ROpen(N) Then Exit;
-  UndoOff := True;
-  While RLine(S) Do
+  Cap := Sz + 16;
+  A := AllocBlock(Cap);
+  If A = 0 Then
   Begin
-    S := ExpandTabs(S);
-    If Not DocIns(W, Wins[W].NLines, S) Then Break;
+    RClose;
+    Exit;
   End;
+  Wins[W].RawMem := A;
+  L := 0;
+  Repeat
+    RFill;
+    If RdLen = 0 Then Break;
+    C := MinI(RdLen, Cap - L);
+    MemMove(LongInt(@RdBuf), A + L, C);
+    L := L + C;
+  Until L >= Cap;
   RClose;
+  Wins[W].RawLen := L;
+  { encodage : marque EF BB BF, ou UTF-8 valide avec au moins une suite
+    de plusieurs octets ; sinon la page 850, octets tels quels }
+  Bom := (L >= 3) And (RdB(A) = $EF) And (RdB(A + 1) = $BB) And (RdB(A + 2) = $BF);
+  If ForceEnc = EN_850 Then Utf := False
+  Else If ForceEnc = EN_UTF8 Then Utf := True
+  Else
+  Begin
+    Utf := Bom;
+    If Not Utf Then
+      If U8Valid(A, L, Hi) Then Utf := Hi;
+  End;
+  St := 0;
+  If Utf And Bom Then St := 3;
+  If Not Utf Then Wins[W].Enc := EN_850
+  Else If Bom Then Wins[W].Enc := EN_BOM
+  Else Wins[W].Enc := EN_UTF8;
+  Wins[W].OrgUtf := Utf;
+  { lignes (CR LF, LF ou CR) }
+  NLf := 0; NCrLf := 0; NCr := 0;
+  Wins[W].NoFinalEol := False;
+  UndoOff := True;
+  P := St;
+  While P < L Do
+  Begin
+    E := P;
+    While (E < L) And (RdB(A + E) <> 10) And (RdB(A + E) <> 13) Do Inc(E);
+    Kind := OE_NONE;
+    Nx := E;
+    If E < L Then
+    Begin
+      If RdB(A + E) = 10 Then
+      Begin
+        Kind := OE_LF; Nx := E + 1; Inc(NLf);
+      End
+      Else If (E + 1 < L) And (RdB(A + E + 1) = 10) Then
+      Begin
+        Kind := OE_CRLF; Nx := E + 2; Inc(NCrLf);
+      End
+      Else
+      Begin
+        Kind := OE_CR; Nx := E + 1; Inc(NCr);
+      End;
+    End;
+    If RawUnits(A + P, E - P, Utf, S, Loss) >= 0 Then ;
+    If Not DocIns(W, Wins[W].NLines, S) Then Break;
+    SetOrg(W, Wins[W].NLines - 1, P, E - P, Kind, Loss);
+    Wins[W].NoFinalEol := Kind = OE_NONE;
+    P := Nx;
+  End;
+  { fin de ligne des lignes ajoutees : celle du fichier (la plus
+    frequente), CR LF pour un fichier d'une seule ligne }
+  If (NLf > 0) And (NLf >= NCrLf) And (NLf >= NCr) Then Wins[W].Eol := OE_LF
+  Else If (NCr > 0) And (NCr > NCrLf) Then Wins[W].Eol := OE_CR
+  Else Wins[W].Eol := OE_CRLF;
   If Wins[W].NLines = 0 Then
+  Begin
     If DocIns(W, 0, '') Then ;
+    Wins[W].NoFinalEol := False;
+  End;
   UndoOff := False;
+  LosBuild(W);
   Wins[W].Modified := False;
   LoadFile := True;
 End;
 
+{ enregistrer W dans N (voir RawUnits : sans perte) }
 Function SaveFile(W : LongInt; N : String) : Boolean;
-Var K, Last : LongInt; Ok : Boolean;
+Var K, Last, Lost, Total, NewMem, E, P, C : LongInt; Ok, Utf, Same : Boolean;
 Begin
   SaveFile := False;
+  SaveLost := 0;
+  Utf := Wins[W].Enc <> EN_850;
+  Same := (Wins[W].RawMem <> 0) And (Wins[W].OrgUtf = Utf);
+  { sans les lignes vides ajoutees a la fin (celles du fichier restent) ;
+    un document vide donne un fichier vide }
+  Last := Wins[W].NLines - 1;
+  While (Last >= 0) And (TrimR(GetLine(W, Last)) = '') And (RdL(OrgAddr(W, Last)) < 0) Do Dec(Last);
+  { passe 1 : taille et caracteres perdus }
+  For E := 0 To Wins[W].LosN - 1 Do WrL(Wins[W].LosMem + E * LOSSZ + 16, 0);
+  EmA := 0; EmCap := 0; EmPos := 0;
+  If Wins[W].Enc = EN_BOM Then EmPos := 3;
+  For K := 0 To Last Do EmitLine(W, K, K = Last, Utf, Same, False);
+  Total := EmPos;
+  Lost := 0;
+  For E := 0 To Wins[W].LosN - 1 Do
+    Lost := Lost + RdL(Wins[W].LosMem + E * LOSSZ + 8) - RdL(Wins[W].LosMem + E * LOSSZ + 16);
+  SaveLost := Lost;
+  If (Lost > 0) And Not TestMode Then
+  Begin
+    LClr;
+    LAdd(NameOf(N) + Acc(' contenait ') + IStr(Lost) + Acc(' caract^gre(s) absent(s) de la page de codes 850 '));
+    LAdd(Acc('(cadres, symboles, emoji, autres alphabets...), que l''^editeur montre par ? ou par un signe proche. '));
+    If Same Then LAdd(Acc('Des lignes qui les contenaient ont ^et^e effac^ees ou modifi^ees ^a leur place'))
+    Else LAdd(Acc('L''encodage a chang^e (') + EncName(Wins[W].Enc) + ')');
+    LAdd(Acc(' : ces caract^gres seront perdus (le fichier gardera ce que montre l''^editeur).'#10#10 +
+             'Enregistrer quand m^xme ?'));
+    If LMsgBox('Enregistrer', MB_YESNO Or MB_WARNING) <> MBID_YES Then Exit;
+  End;
+  NewMem := AllocBlock(Total + 16);
+  If NewMem = 0 Then
+  Begin
+    ShowMsg(Acc('M^emoire insuffisante pour enregistrer ') + N + '.', PRODUCT, MB_OK Or MB_ERROR);
+    Exit;
+  End;
+  { passe 2 : les octets ; chaque ligne ecrite devient son origine }
+  EmA := NewMem; EmCap := Total + 16; EmPos := 0;
+  If Wins[W].Enc = EN_BOM Then
+  Begin
+    EmB($EF); EmB($BB); EmB($BF);
+  End;
+  For K := 0 To Last Do EmitLine(W, K, K = Last, Utf, Same, True);
+  EmA := 0;
+  For K := Last + 1 To Wins[W].NLines - 1 Do WrL(OrgAddr(W, K), -1);
+  If Wins[W].RawMem <> 0 Then Dummy := DosFreeMem(Wins[W].RawMem);
+  Wins[W].RawMem := NewMem;
+  Wins[W].RawLen := Total;
+  Wins[W].OrgUtf := Utf;
+  LosBuild(W);
+  { ecriture par blocs de 32 Ko }
   If Not WOpen(N) Then
   Begin
     ShowMsg(Acc('Impossible de cr^eer le fichier ') + N + '.', PRODUCT, MB_OK Or MB_ERROR);
     Exit;
   End;
-  { sans les lignes vides de la fin }
-  Last := Wins[W].NLines - 1;
-  While (Last > 0) And (TrimR(GetLine(W, Last)) = '') Do Dec(Last);
   Ok := True;
-  For K := 0 To Last Do
-    If Not WLine(TrimR(GetLine(W, K))) Then Ok := False;
+  P := 0;
+  While Ok And (P < Total) Do
+  Begin
+    C := MinI(Total - P, SizeOf(WrBuf));
+    MemMove(NewMem + P, LongInt(@WrBuf), C);
+    WrLen := C;
+    If Not WFlush Then Ok := False;
+    P := P + C;
+  End;
   If Not WClose Then Ok := False;
   If Not Ok Then
   Begin
@@ -5648,7 +6393,7 @@ End;
 
 { textes de l'aide (accents : notation de Acc) }
 Const
-  HELP_LINES = 51;
+  HELP_LINES = 62;
   HelpText : Array[1..HELP_LINES] Of String[90] = (
     'Zero C# Developer - aide',
     '========================',
@@ -5696,6 +6441,17 @@ Const
     '  console, classe, fonctions Zero C#...), Ctrl+O ouvrir, F2 enregistrer,',
     '  Alt+F3 fermer, fichiers r^ecents dans le menu Fichier, Alt+X quitter.',
     '  Les r^eglages sont gard^es dans CSDEV.INI.',
+    '',
+    'Encodage (Fichier, Encodage)',
+    '  Un source en UTF-8 (marque EF BB BF, ou suites UTF-8 valides) est montr^e',
+    '  en page 850 : accents et cadres. La ligne d''^etat dit UTF-8, UTF-8 BOM',
+    '  ou Page 850. A l''enregistrement, une ligne non modifi^ee est recopi^ee',
+    '  telle quelle, et dans une ligne modifi^ee seul l''endroit chang^e est',
+    '  r^e^ecrit : un caract^gre absent de la page 850 (montr^e par ? ou un',
+    '  signe proche) qu''on n''a pas touch^e reste dans le fichier. S''il devait',
+    '  se perdre (ligne effac^ee...), une bo^ite le demande avant. Fichier,',
+    '  Encodage : UTF-8, UTF-8 avec BOM ou page 850 pour l''enregistrement ;',
+    '  Rouvrir en UTF-8 ou en page 850 relit le fichier dans cet encodage.',
     '',
     'Aide',
     '  Options du compilateur : sortie de CSC /help. Biblioth^gques',
@@ -6698,7 +7454,15 @@ Begin
 End;
 
 Procedure MenuStates;
+Var W : LongInt;
 Begin
+  { Fichier, Encodage (sources UTF-8) : le source actif }
+  W := SrcWin;
+  MenuAttr(CM_ENCUTF8, MIA_CHECKED, (W >= 0) And (Wins[W].Enc = EN_UTF8));
+  MenuAttr(CM_ENCBOM, MIA_CHECKED, (W >= 0) And (Wins[W].Enc = EN_BOM));
+  MenuAttr(CM_ENC850, MIA_CHECKED, (W >= 0) And (Wins[W].Enc = EN_850));
+  MenuAttr(CM_REOPENU8, MIA_DISABLED, (W < 0) Or (Wins[W].FileName = '') Or (Wins[W].Caption <> ''));
+  MenuAttr(CM_REOPEN850, MIA_DISABLED, (W < 0) Or (Wins[W].FileName = '') Or (Wins[W].Caption <> ''));
   MenuAttr(CM_STOP, MIA_DISABLED, Not CompBusy);
   MenuAttr(CM_VTOOL, MIA_CHECKED, ShowTool);
   MenuAttr(CM_VSTATUS, MIA_CHECKED, ShowStatus);
@@ -6733,6 +7497,16 @@ Begin
   MItem(MIS_TEXT, 0, CM_SAVE, '~Enregistrer' + Chr(9) + 'F2');
   MItem(MIS_TEXT, 0, CM_SAVEAS, 'Enregistrer ~sous...');
   MItem(MIS_TEXT, 0, CM_SAVEALL, 'Enregistrer ~tout');
+  { sources UTF-8 : encodage du source (coche : celui de l'enregistrement) }
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, CM_ENCMENU, 'Encod~age');
+  H2 := MenuOpen;
+  MItem(MIS_TEXT, 0, CM_ENCUTF8, '~UTF-8');
+  MItem(MIS_TEXT, 0, CM_ENCBOM, 'UTF-8 avec ~BOM');
+  MItem(MIS_TEXT, 0, CM_ENC850, 'Page de codes ~850');
+  MSep;
+  MItem(MIS_TEXT, 0, CM_REOPENU8, 'Rouvrir en U~TF-8');
+  MItem(MIS_TEXT, 0, CM_REOPEN850, 'Rouvrir en ~page 850');
+  MenuClose(H2, 6);
   MItem(MIS_TEXT, 0, CM_CLOSE, '~Fermer' + Chr(9) + 'Alt+F3');
   MSep;
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, CM_RECMENU, Acc('Fichiers ~r^ecents'));
@@ -6741,7 +7515,7 @@ Begin
   MenuClose(H2, 1);
   MSep;
   MItem(MIS_TEXT, 0, CM_EXIT, '~Quitter' + Chr(9) + 'Alt+X');
-  MenuClose(H1, 12);
+  MenuClose(H1, 13);
   { Edition }
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 200, '~Edition');
   H1 := MenuOpen;
@@ -6964,6 +7738,70 @@ Begin
   End;
 End;
 
+{ Fichier, Encodage (sources UTF-8) : l'encodage de l'enregistrement de W
+  (le texte ne change pas ; le fichier est marque modifie) }
+Procedure SetEnc(W, E : LongInt);
+Begin
+  If (W < 0) Or Not Wins[W].Used Or (Wins[W].Kind <> WK_EDIT) Then Exit;
+  If Wins[W].ReadOnly Then
+  Begin
+    StatusMsg := Acc('Fen^xtre en lecture seule : encodage inchang^e.');
+    RedrawStatus;
+    Exit;
+  End;
+  If Wins[W].Enc = E Then Exit;
+  Wins[W].Enc := E;
+  Wins[W].Modified := True;
+  Inc(EditSeq);
+  StatusMsg := Acc('Encodage ^a l''enregistrement : ') + EncName(E) + ' (F2 : enregistrer)';
+  Redraw;
+End;
+
+{ Fichier, Encodage, Rouvrir en UTF-8 / en page 850 : relire le fichier
+  de W en forcant l'encodage F (EN_UTF8 ou EN_850) }
+Procedure ReloadDoc(W, F : LongInt);
+Var N : String; C, X, Y, T : LongInt;
+Begin
+  If (W < 0) Or Not Wins[W].Used Or (Wins[W].Kind <> WK_EDIT) Then Exit;
+  N := Wins[W].FileName;
+  If (N = '') Or (Wins[W].Caption <> '') Or Not FileExists(N) Then
+  Begin
+    ShowMsg(Acc('Ce document n''a pas de fichier ^a relire.'), 'Encodage', MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  If Wins[W].Modified Then
+    If AskYesNo(DocTitle(W) + Acc(' a ^et^e modifi^e : les modifications seront perdues. Rouvrir quand m^xme ?'),
+                'Encodage', MB_YESNO Or MB_WARNING) <> MBID_YES Then Exit;
+  X := Wins[W].CX; Y := Wins[W].CY; T := Wins[W].TopL;
+  DocFree(W);
+  C := MaxI(512, FileSizeOf(N) Div 20 + 256);
+  ForceEnc := F;
+  If Not DocInit(W, C) Then
+  Begin
+    ForceEnc := -1;
+    ShowMsg(Acc('M^emoire insuffisante.'), PRODUCT, MB_OK Or MB_ERROR);
+    CloseWinNow(W);
+    Exit;
+  End;
+  If Not LoadFile(W, N) Then
+  Begin
+    UndoOff := True;
+    If Wins[W].NLines = 0 Then If DocIns(W, 0, '') Then ;
+    UndoOff := False;
+    ShowMsg(Acc('Lecture impossible : ') + N, PRODUCT, MB_OK Or MB_ERROR);
+  End;
+  ForceEnc := -1;
+  Wins[W].CX := X; Wins[W].CY := Y; Wins[W].TopL := MinI(T, MaxI(0, Wins[W].NLines - 1));
+  ClampCursor(W);
+  Wins[W].SelOn := False;
+  Wins[W].StValid := 0;
+  Wins[W].Modified := False;
+  If MatchW = W Then MatchW := -1;
+  Inc(EditSeq);
+  StatusMsg := NameOf(N) + Acc(' relu en ') + EncName(Wins[W].Enc);
+  Redraw;
+End;
+
 { ouvrir un source ou un projet (.ZCP) ; un document vide sans nom et non
   modifie laisse sa place }
 Procedure OpenAny(N : String);
@@ -7136,6 +7974,11 @@ Begin
     CM_NEW : If NewDoc >= 0 Then ;
     CM_OPEN : OpenFileDlg(DM_OPEN);
     CM_SAVE : If SrcWin >= 0 Then If SaveDoc(SrcWin) Then ;
+    CM_ENCUTF8 : SetEnc(SrcWin, EN_UTF8);
+    CM_ENCBOM : SetEnc(SrcWin, EN_BOM);
+    CM_ENC850 : SetEnc(SrcWin, EN_850);
+    CM_REOPENU8 : ReloadDoc(SrcWin, EN_UTF8);
+    CM_REOPEN850 : ReloadDoc(SrcWin, EN_850);
     CM_SAVEAS :
       If SrcWin >= 0 Then
       Begin
@@ -7873,6 +8716,12 @@ Begin
         CW := Rc[2]; CH := Rc[3];
       End;
     WM_PAINT : PaintAll(H);
+    WM_INITMENU :
+      Begin
+        { coches a jour avant d'ouvrir un menu (Encodage : le source actif) }
+        MenuStates;
+        MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+      End;
     WM_TIMER :
       If (Mp1 And $FFFF) = 7 Then
       Begin
@@ -8038,8 +8887,122 @@ Begin
   DocText := S;
 End;
 
+{ --- essais des sources UTF-8 --- }
+Procedure TErase(N : String);
+Var F : File;
+Begin
+  Assign(F, N);
+  {$I-} Erase(F); {$I+}
+  If IOResult <> 0 Then ;
+End;
+
+{ ecrire le fichier N, octets tels quels }
+Procedure TWriteRaw(N, S : String);
+Var F : File; Put : LongInt;
+Begin
+  Assign(F, N);
+  {$I-} Rewrite(F, 1); {$I+}
+  If IOResult <> 0 Then Exit;
+  Put := 0;
+  If Length(S) > 0 Then BlockWrite(F, S[1], Length(S), Put);
+  Close(F);
+  If IOResult <> 0 Then ;
+End;
+
+{ contenu d'un petit fichier (255 octets au plus ; '?NUL?' : illisible) }
+Function TReadRaw(N : String) : String;
+Var F : File; S : String; Got : LongInt;
+Begin
+  TReadRaw := '?NUL?';
+  Assign(F, N);
+  {$I-} Reset(F, 1); {$I+}
+  If IOResult <> 0 Then Exit;
+  S := '';
+  Got := 0;
+  If FileSize(F) <= 255 Then
+  Begin
+    BlockRead(F, S[1], FileSize(F), Got);
+    S[0] := Chr(Got);
+    TReadRaw := S;
+  End;
+  Close(F);
+  If IOResult <> 0 Then ;
+End;
+
+{ les fichiers A et B sont-ils identiques, octet par octet ? }
+Function TSameFile(A, B : String) : Boolean;
+Var FA, FB : File; BA, BB : Array[0..4095] Of Byte; GA, GB, K : LongInt; Ok : Boolean;
+Begin
+  TSameFile := False;
+  If (FileSizeOf(A) < 0) Or (FileSizeOf(A) <> FileSizeOf(B)) Then Exit;
+  Assign(FA, A); Assign(FB, B);
+  {$I-} Reset(FA, 1); {$I+}
+  If IOResult <> 0 Then Exit;
+  {$I-} Reset(FB, 1); {$I+}
+  If IOResult <> 0 Then
+  Begin
+    Close(FA);
+    Exit;
+  End;
+  Ok := True;
+  Repeat
+    GA := 0; GB := 0;
+    BlockRead(FA, BA, SizeOf(BA), GA);
+    BlockRead(FB, BB, SizeOf(BB), GB);
+    If GA <> GB Then Ok := False
+    Else
+      For K := 0 To GA - 1 Do
+        If BA[K] <> BB[K] Then Ok := False;
+  Until Not Ok Or (GA <= 0);
+  Close(FA); Close(FB);
+  If IOResult <> 0 Then ;
+  TSameFile := Ok;
+End;
+
+{ ouvrir N dans un document (sans fichiers recents ni fenetre active) }
+Function TLoad(N : String) : LongInt;
+Var W : LongInt;
+Begin
+  W := NewFilledDoc(512);
+  TLoad := W;
+  If W < 0 Then Exit;
+  If Not LoadFile(W, N) Then
+  Begin
+    CloseWinNow(W);
+    TLoad := -1;
+    Exit;
+  End;
+  Wins[W].FileName := N;
+End;
+
+{ ouvrir puis enregistrer sans modification chaque source Pat du dossier
+  Dir : NF fichiers, NU en UTF-8, NS enregistres a l'identique }
+Procedure TRoundTrip(Dir, Pat, Tmp : String; Var NF, NU, NS : LongInt);
+Var SR : SearchRec; W : LongInt;
+Begin
+  NF := 0; NU := 0; NS := 0;
+  FindFirst(Dir + Pat, AnyFile, SR);
+  While DosError = 0 Do
+  Begin
+    If (SR.Attr And Directory) = 0 Then
+    Begin
+      W := TLoad(Dir + SR.Name);
+      If W >= 0 Then
+      Begin
+        Inc(NF);
+        If Wins[W].Enc <> EN_850 Then Inc(NU);
+        If SaveFile(W, Tmp) And TSameFile(Dir + SR.Name, Tmp) And (SaveLost = 0) Then Inc(NS)
+        Else Log('  (diff'#130'rent : ' + SR.Name + ')');
+        CloseWinNow(W);
+      End;
+    End;
+    FindNext(SR);
+  End;
+  TErase(Tmp);
+End;
+
 Procedure RunTests;
-Var W, K, E : LongInt; S, T : String;
+Var W, W2, K, E, Ok : LongInt; S, T, D : String; Fd : Boolean;
 Begin
   TNb := 0; TBad := 0;
   Log('CSDEV /TEST - ' + PRODUCT + ' ' + VERSION);
@@ -8179,6 +9142,155 @@ Begin
   TCheck('recherche mot entier', (FindIn('int', 'print(int x)', 1) = 7), IStr(FindIn('int', 'print(int x)', 1)));
   FindWord := False;
   Log('');
+  { 7. sources UTF-8 dans l'editeur (comme C++ Developer, demande 381) }
+  S := 'd'#$C3#$A9'p';
+  TCheck('UTF-8 : detection', U8Valid(LongInt(@S[1]), Length(S), Fd) And Fd, '');
+  S := 'd'#130'p'#138;
+  TCheck('UTF-8 : page 850 refusee', Not U8Valid(LongInt(@S[1]), Length(S), Fd), '');
+  S := 'x := 1;';
+  TCheck('UTF-8 : ASCII seul (pas de suite)', U8Valid(LongInt(@S[1]), Length(S), Fd) And Not Fd, '');
+  S := #$C0#$80'.'#$ED#$A0#$80'.'#$F4#$90#$80#$80;
+  TCheck('UTF-8 : forme trop longue, substitut, au-dela de 10FFFFh',
+         (U8Seq(LongInt(@S[1]), 2, K) = 0) And (U8Seq(LongInt(@S[4]), 3, K) = 0) And
+         (U8Seq(LongInt(@S[8]), 4, K) = 0) And (U8Seq(LongInt(@S[1]) + 2, 1, K) = 0), '');
+  Ok := 0;
+  For K := 128 To 255 Do
+    If Utf8To850(Cp850ToU8(Chr(K))) <> Chr(K) Then Inc(Ok);
+  TCheck('page 850 -> UTF-8 -> page 850 (128 caracteres)', Ok = 0, IStr(Ok));
+  S := '// '#$E2#$95#$94#$E2#$95#$90#$E2#$95#$97' 5 '#$E2#$82#$AC' '#$E2#$86#$92#9'x';
+  K := RawUnits(LongInt(@S[1]), Length(S), True, T, Ok);
+  TCheck('UTF-8 -> page 850 : cadre, euro, fleche, tabulation', (T = '// '#201#205#187' 5 E ?    x') And (Ok = 2) And
+         (K = 14), T + ' ' + IStr(Ok) + ' ' + IStr(K));
+  D := WorkDir + 'U8TEST.CS';
+  S := '// d'#$C3#$A9'pendance '#$C3#$A8' '#$C3#$A0' '#$C3#$A7' '#$C3#$B4#10 +
+       '// '#$E2#$95#$94#$E2#$95#$90#$E2#$95#$97' cadre'#10 +
+       'int prix = 5; // 5 '#$E2#$82#$AC' '#$E2#$86#$92' total'#10 +
+       #9'int x;  '#10 + '}'#10;
+  TWriteRaw(D, S);
+  W := TLoad(D);
+  If W >= 0 Then
+  Begin
+    TCheck('ouverture : UTF-8 detecte', (Wins[W].Enc = EN_UTF8) And (Wins[W].NLines = 5) And (Wins[W].LosTot = 2) And
+           (Wins[W].Eol = OE_LF) And Not Wins[W].NoFinalEol, EncName(Wins[W].Enc) + ' ' + IStr(Wins[W].NLines));
+    TCheck('ouverture : accents en page 850', GetLine(W, 0) = '// d'#130'pendance '#138' '#133' '#135' '#147, GetLine(W, 0));
+    TCheck('ouverture : cadre et caracteres hors 850', (GetLine(W, 1) = '// '#201#205#187' cadre') And
+           (GetLine(W, 2) = 'int prix = 5; // 5 E ? total') And (GetLine(W, 3) = '    int x;  '), GetLine(W, 2));
+    T := WorkDir + 'U8TEST2.CS';
+    TCheck('enregistrer sans modification : fichier identique', SaveFile(W, T) And (TReadRaw(T) = S) And
+           (SaveLost = 0), IStr(SaveLost));
+    { une autre ligne modifiee : euro et fleche survivent }
+    SetLine(W, 4, '} // fin');
+    S := Copy(S, 1, Length(S) - 2) + '} // fin'#10;
+    TCheck('autre ligne modifiee : euro et fleche gardes', SaveFile(W, T) And (TReadRaw(T) = S) And (SaveLost = 0), '');
+    { la ligne de l'euro modifiee ailleurs (debut) : gardes aussi }
+    SetLine(W, 2, 'long prix = 5; // 5 E ? total');
+    K := Pos('int prix = 5;', S);
+    S := Copy(S, 1, K - 1) + 'long prix = 5;' + Copy(S, K + 13, 255);
+    TCheck('meme ligne modifiee ailleurs : euro et fleche gardes', SaveFile(W, T) And (TReadRaw(T) = S) And
+           (SaveLost = 0), TReadRaw(T));
+    { ligne a tabulation modifiee : la tabulation et les espaces de fin restent }
+    SetLine(W, 3, '    int y;  ');
+    K := Pos(#9'int x;', S);
+    S := Copy(S, 1, K) + 'int y;' + Copy(S, K + 1 + 6, 255);
+    TCheck('tabulation gardee dans une ligne modifiee', SaveFile(W, T) And (TReadRaw(T) = S), TReadRaw(T));
+    { ligne effacee puis remise (Annuler) : reprise du fichier d'origine }
+    D := GetLine(W, 2);
+    DocDel(W, 2);
+    If DocIns(W, 2, D) Then ;
+    TCheck('ligne effacee puis remise : euro et fleche gardes', SaveFile(W, T) And (TReadRaw(T) = S) And
+           (SaveLost = 0), IStr(SaveLost));
+    { ligne effacee : perte annoncee (2 caracteres) }
+    DocDel(W, 2);
+    TCheck('ligne effacee : perte annoncee', SaveFile(W, T) And (SaveLost = 2) And (Pos('total', TReadRaw(T)) = 0),
+           IStr(SaveLost));
+    CloseWinNow(W);
+  End;
+  { forcer la page 850 : octets montres et reecrits tels quels }
+  D := WorkDir + 'U8TEST.CS';
+  S := TReadRaw(D);
+  W := NewFilledDoc(512);
+  If W >= 0 Then
+  Begin
+    ForceEnc := EN_850;
+    Fd := LoadFile(W, D);
+    ForceEnc := -1;
+    T := WorkDir + 'U8TEST2.CS';
+    TCheck('Rouvrir en page 850 : octets tels quels', Fd And (Wins[W].Enc = EN_850) And
+           (GetLine(W, 0) = '// d'#$C3#$A9'pendance '#$C3#$A8' '#$C3#$A0' '#$C3#$A7' '#$C3#$B4) And SaveFile(W, T) And
+           (TReadRaw(T) = S), GetLine(W, 0));
+    CloseWinNow(W);
+  End;
+  { UTF-8 -> page 850 : pertes annoncees }
+  W := TLoad(D);
+  If W >= 0 Then
+  Begin
+    Wins[W].Enc := EN_850;
+    TCheck('UTF-8 -> page 850 : accents convertis, pertes annoncees', SaveFile(W, T) And (SaveLost = 2) And
+           (Copy(TReadRaw(T), 1, 17) = '// d'#130'pendance '#138' '#133), Copy(TReadRaw(T), 1, 17));
+    CloseWinNow(W);
+  End;
+  { fichier en page 850 (CR LF, ^Z, sans fin de ligne finale) }
+  S := 'd'#130'p'#13#10'x'#26'y';
+  TWriteRaw(D, S);
+  W := TLoad(D);
+  If W >= 0 Then
+  Begin
+    TCheck('page 850 : pas pris pour de l''UTF-8', (Wins[W].Enc = EN_850) And (GetLine(W, 0) = 'd'#130'p') And
+           (GetLine(W, 1) = 'xy') And Wins[W].NoFinalEol And (Wins[W].Eol = OE_CRLF), GetLine(W, 0));
+    TCheck('page 850 : enregistre a l''identique', SaveFile(W, T) And (TReadRaw(T) = S), TReadRaw(T));
+    { page 850 -> UTF-8 (le ^Z, qui ne s'affiche pas, est annonce perdu) }
+    Wins[W].Enc := EN_UTF8;
+    TCheck('page 850 -> UTF-8', SaveFile(W, T) And (TReadRaw(T) = 'd'#$C3#$A9'p'#13#10'xy') And (SaveLost = 1), TReadRaw(T));
+    CloseWinNow(W);
+  End;
+  { marque d'ordre des octets (BOM) gardee }
+  S := #$EF#$BB#$BF'a'#$C3#$A9#13#10;
+  TWriteRaw(D, S);
+  W := TLoad(D);
+  If W >= 0 Then
+  Begin
+    TCheck('UTF-8 avec BOM', (Wins[W].Enc = EN_BOM) And (GetLine(W, 0) = 'a'#130) And SaveFile(W, T) And
+           (TReadRaw(T) = S), GetLine(W, 0));
+    CloseWinNow(W);
+  End;
+  { emoji (4 octets) en CR LF : montre par ?, garde a l'enregistrement }
+  S := '// '#$F0#$9F#$98#$80' '#$C3#$A9't'#$C3#$A9#13#10'// x'#13#10;
+  TWriteRaw(D, S);
+  W := TLoad(D);
+  If W >= 0 Then
+  Begin
+    TCheck('emoji et CR LF', (Wins[W].Enc = EN_UTF8) And (GetLine(W, 0) = '// ? '#130't'#130) And (Wins[W].Eol = OE_CRLF) And
+           SaveFile(W, T) And (TReadRaw(T) = S), GetLine(W, 0));
+    SetLine(W, 1, '// y');
+    TCheck('emoji : autre ligne modifiee (CR LF garde)', SaveFile(W, T) And
+           (TReadRaw(T) = Copy(S, 1, Length(S) - 6) + '// y'#13#10) And (SaveLost = 0), TReadRaw(T));
+    CloseWinNow(W);
+  End;
+  { document vide : fichier vide }
+  TWriteRaw(D, '');
+  W := TLoad(D);
+  If W >= 0 Then
+  Begin
+    TCheck('fichier vide', (Wins[W].NLines = 1) And SaveFile(W, T) And (FileSizeOf(T) = 0), IStr(FileSizeOf(T)));
+    CloseWinNow(W);
+  End;
+  TErase(D); TErase(T);
+  { les exemples de C:\CSHARP (en ASCII) et les fichiers d'essai de C:\U8
+    (UTF-8, avec et sans BOM, s'ils sont la) : ouverts puis enregistres a
+    l'identique }
+  If IsDir('C:\CSHARP') Then
+  Begin
+    TRoundTrip('C:\CSHARP\', '*.CS', WorkDir + 'U8RT.CS', K, Ok, W2);
+    TCheck('exemples de C:\CSHARP : ' + IStr(K) + ' fichiers, ' + IStr(Ok) + ' en UTF-8, enregistr'#130's '#133' l''identique',
+           (K > 0) And (W2 = K), IStr(W2));
+  End
+  Else Log('(C:\CSHARP absent : essai de l''aller-retour saute)');
+  If IsDir('C:\U8') Then
+  Begin
+    TRoundTrip('C:\U8\', '*.CS', WorkDir + 'U8RT.CS', K, Ok, W2);
+    TCheck('C:\U8 : ' + IStr(K) + ' sources C#, ' + IStr(Ok) + ' en UTF-8, enregistr'#130's '#133' l''identique',
+           (K > 0) And (W2 = K), IStr(W2));
+  End;
   Log('CSDEV /TEST : ' + IStr(TNb) + ' essais, ' + IStr(TBad) + ' echec(s)');
   If TBad = 0 Then Log('CSDEV /TEST : TOUT VA BIEN') Else Log('CSDEV /TEST : ECHECS');
 End;
@@ -8193,6 +9305,7 @@ Var
 
 BEGIN
   FileMode := 0;
+  ForceEnc := -1;
   InsMode := True;
   Target := TG_OS2;
   MsgWin := -1; MsgSel := -1; MsgCount := 0;

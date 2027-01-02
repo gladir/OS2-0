@@ -522,6 +522,14 @@ demarre aussi par son propre secteur d'amorce (pour un gestionnaire de
 demarrage) : il charge OS2LDR de la racine, qui y lit OS2KRNL et
 FAT32.IFS. Limites : fichiers de 2 Go - 1 octet au plus (le format en
 permet 4), pas d'attributs etendus d'OS/2.
+Corrige : un nom accentue qui tient en 8.3 (ete.txt avec e accent
+aigu) etait ecrit sans nom long, avec la lettre de la page 850 dans le
+nom court, et se relisait mal (majuscules accentuees dans OS2-Zero,
+caractere different sous Linux ou Windows). Un nom qui contient un
+caractere hors ASCII recoit maintenant toujours un nom long ; son nom
+court est en ASCII, sans accents, comme sous Windows (ETE~1.TXT). Un
+nom 8.3 ecrit en minuscules par un autre systeme (mtools) se relit en
+minuscules, lettres accentuees comprises.
 
 Commande CHKDSK (verification et correction des disques)
 --------------------------------------------------------
@@ -12635,3 +12643,148 @@ Exemples :
   RAR a -r -s SAUVE.RAR C:\TRAVAIL\*.*
   RAR t SAUVE.RAR
   RAR x SAUVE.RAR D:\SORTIE\
+
+Ada, Assembler, Cobol et Fortran 77 Developer : sources UTF-8
+-------------------------------------------------------------
+
+Les editeurs d'Ada Developer, d'Assembler Developer, de Cobol Developer
+et de Fortran 77 Developer lisaient les sources octet par octet : un
+fichier en UTF-8 montrait deux signes sans rapport a la place de chaque
+lettre accentuee. Ils suivent maintenant la methode de C++ Developer :
+un source UTF-8 (marque BOM, ou suites UTF-8 valides) est montre en page
+de codes 850 ; un caractere absent de cette page est montre par ? (ou E
+pour l'euro). A l'enregistrement, une ligne non modifiee est recopiee
+octet par octet et, dans une ligne modifiee, seul l'endroit change est
+reecrit : le fichier reste en UTF-8 (avec sa marque BOM et ses fins de
+ligne) et ne perd rien ; si un caractere hors de la page 850 devait se
+perdre (ligne effacee...), une boite le dit avant d'ecrire. La ligne
+d'etat montre l'encodage (UTF-8, UTF-8 BOM ou Page 850) ; le menu
+Fichier, Encodage choisit celui de l'enregistrement ou rouvre le fichier
+en UTF-8 ou en page 850. Un source en page 850 reste en page 850.
+
+Rust, C# et Pascal Developer : sources UTF-8 dans l'editeur
+-----------------------------------------------------------
+Corrige : Rust Developer (RUSTDEV), Zero C# Developer (CSDEV) et
+Pascal Developer (PASDEV) lisaient les sources octet par octet ; un
+source en UTF-8 (les exemples de C:\RUST, gwbasic.rs de corail-Brown)
+montrait ses octets bruts dans la police de PM, par exemple
+"d|-pendance" au lieu de "dependance". Ces trois EDI reprennent la
+methode de C++ Developer (demande 381) : un fichier qui commence par
+la marque EF BB BF (BOM), ou dont toutes les suites d'octets de 80h et
+plus sont de l'UTF-8 valide, est montre en page 850 (accents et
+cadres) ; un caractere que la page 850 n'a pas est montre par ? ou par
+un signe proche (E pour l'euro). L'enregistrement ne perd rien : une
+ligne non modifiee est recopiee octet par octet, et dans une ligne
+modifiee seul l'endroit change est reecrit. Si des caracteres hors de
+la page 850 devaient se perdre (ligne effacee), une boite le dit et
+demande de confirmer. La ligne d'etat montre l'encodage (UTF-8,
+UTF-8 BOM ou Page 850) ; Fichier, Encodage choisit celui de
+l'enregistrement, ou rouvre le fichier en UTF-8 ou en page 850.
+Pascal Developer lit et ecrit maintenant ses fichiers par blocs de
+32 Ko, et PASDEV /TEST fait les essais de l'UTF-8 sur COM1.
+RUSTDEV /TEST fait 157 essais, CSDEV /TEST 66, PASDEV /TEST 26.
+
+Serveur Bureau a distance : presse-papiers partage (demande 391)
+----------------------------------------------------------------
+
+Le presse-papiers du Bureau a distance fonctionne : RDPSRV sert le canal
+virtuel "cliprdr" (MS-RDPECLIP, texte), demande par la case
+Presse-papiers de la Connexion Bureau a distance de Windows ou par
++clipboard de FreeRDP. Un texte copie chez le client devient le
+presse-papiers du systeme (page 850) et se colle dans les programmes PM,
+une Fenetre OS/2, une session plein ecran (Maj+Inser) ou Bash
+(xclip -o) ; un texte copie dans OS2-Zero est annonce au client et s'y
+colle (UTF-16). Les caracteres absents de la page 850 (euro, emoji)
+deviennent "?". Texte seulement, 32 Ko au plus ; ni images ni fichiers.
+Serveur -> Parametres : case "Presse-papiers partage avec le client
+(texte)", cochee par defaut (Clipboard=0 dans RDPSRV.CFG : canal
+ignore). Le journal compte les textes recus et envoyes par session.
+
+Modula-2, Oberon, PL/1 et Pascal/4 Developer : sources UTF-8
+------------------------------------------------------------
+
+Les editeurs de Modula-2 Developer, Oberon Developer, PL/1 Developer et
+Pascal/4 Developer reconnaissent maintenant les sources en UTF-8 (marque
+BOM, ou suites UTF-8 valides), comme C++ Developer : ils les montrent en
+page de codes 850 ("dependance" et non plus "d" suivi de deux cadres)
+et les reenregistrent sans perte. Une ligne non modifiee est recopiee
+octet par octet ; dans une ligne modifiee, seul l'endroit change est
+reecrit, et un caractere absent de la page 850 (montre par ? ou par un
+signe proche, E pour l'euro) qu'on n'a pas touche reste dans le
+fichier. S'il devait se perdre (ligne effacee...), une boite le dit
+avant d'enregistrer. La ligne d'etat montre l'encodage (UTF-8, UTF-8
+BOM ou Page 850) ; Fichier, Encodage choisit celui de l'enregistrement
+ou rouvre le fichier en UTF-8 ou en page 850. Un fichier en page 850
+reste en page 850. Pascal/4 Developer recoit aussi un mode d'essai :
+P4DEV /TEST (resultats sur la sortie standard et sur COM1).
+
+Serveur SSH : sous-systeme SFTP (demande 393)
+---------------------------------------------
+
+Le Serveur SSH (SSHSRV.EXE) sert maintenant les fichiers d'OS2-Zero par
+SFTP (version 3, celle d'OpenSSH) : sftp et scp d'OpenSSH 9 (scp passe
+par SFTP) ; les autres clients SFTP v3 (WinSCP, FileZilla) n'ont pas ete
+essayes. Exemple : sftp nom@adresse, puis ls, cd, get, put, reget,
+reput, mkdir, rmdir, rm, rename, chmod, df. Les chemins sont a la Unix :
+/ donne la liste des unites, /C/OS2/X.TXT est C:\OS2\X.TXT (C:/OS2 est
+accepte aussi) ; un chemin relatif part du dossier de depart (racine du
+disque d'OS/2, ou le dossier choisi), et .. ne remonte jamais au-dessus
+de /. Les noms accentues passent de l'UTF-8 du client a la page 850 du
+disque. Serveur -> Parametres : cases SFTP active et Lecture seule, zone
+Depart (dossier de depart) ; dans SSHSRV.CFG : Sftp=0, SftpReadOnly=1,
+SftpHome=D:\TRAVAIL. Les fichiers secrets du serveur (SSHSRV.KEY, .USR,
+.AUT, .CFG) ne passent jamais par SFTP. READ rend 32 Ko au plus, WRITE
+en accepte 128 Ko ; fichiers de 2 Go au plus ; pas de liens (READLINK,
+SYMLINK : non pris en charge). Le journal SSHSRV.LOG note l'ouverture et
+la fin de la session SFTP avec le nombre de fichiers lus et ecrits,
+jamais leur contenu. Aide -> Architecture a une page 4 sur SFTP.
+
+Commande TAR : clone de GNU tar (demande 390)
+---------------------------------------------
+
+TAR (TAR.EXE) est un clone de la commande tar de GNU tar 1.35, en mode
+texte. Il cree (-c), liste (-t, -tv), extrait (-x), compare (-d),
+complete (-r, -u, -A) et modifie (--delete) les archives tar aux
+formats gnu (par defaut), oldgnu, pax, ustar et v7, identiques a celles
+de GNU tar. Les trois styles d'options de GNU tar sont acceptes :
+"TAR cvf A.TAR REP", "TAR -c -v -f A.TAR REP" et
+"TAR --create --file=A.TAR REP" (options longues abregeables).
+
+La compression est integree, en lecture et en ecriture : -z (gzip),
+-j (bzip2), -J (xz), -Z (compress), --lzma, --lzip ; -a la choisit
+d'apres le suffixe et elle est reconnue toute seule a la lecture
+("TAR -xf A.TGZ"). -I PROG passe par un programme externe ; zstd et
+lzop ne sont pas pris en charge (message et code 2).
+
+Exemples :
+  TAR -czvf D:\SRC.TGZ SRC          cree une archive compressee
+  TAR -tvf D:\SRC.TGZ               liste en detail
+  TAR -xf D:\SRC.TGZ -C D:\TMP      extrait dans D:\TMP
+  TAR -czf D:\T.TGZ C:\TA*.EXE      TAR developpe lui-meme les jokers
+
+A l'extraction, l'unite et les "/" de tete des noms sont retires et un
+membre dont le nom contient ".." est refuse : rien ne sort du
+repertoire de destination. Les liens symboliques sont remplaces par une
+copie de leur cible ; les bandes, ACL, SELinux et proprietaires Unix
+sont acceptes sans effet (proprietaire root). Limites : noms de 255
+caracteres, fichiers de moins de 2 Go, pas d'archives multivolumes.
+Codes de sortie : 0 succes, 1 differences, 2 erreur. "TAR --help" donne
+l'aide complete en francais ; voir aussi VIEW CMDREF TAR.
+
+Bureau a distance : lecteurs du client partages (RDPDR.IFS)
+-----------------------------------------------------------
+
+Le Serveur Bureau a distance (RDPSRV.EXE) sert maintenant le canal
+rdpdr : quand le client partage ses lecteurs (case Lecteurs de la
+Connexion Bureau a distance de Windows, option /drive:nom,chemin de
+FreeRDP), chacun devient une unite d'OS2-Zero le temps de la session,
+a partir de R: (S:, T:...), avec le nom du partage comme nom de volume.
+CMD.EXE (DIR, TYPE, COPY, MOVE, MD, RD, DEL, REN), l'Explorateur, le
+Bloc-notes et tous les programmes y lisent et y ecrivent. Le systeme
+de fichiers RDPDR.IFS est attache par RDPSRV et detache a la fin de la
+session. Serveur -> Parametres : case "Lecteurs du client partages"
+(cochee par defaut), premiere lettre, et case "Lecteurs en lecture
+seule" (rien n'est ecrit chez le client). Les ports, imprimantes et
+cartes a puce du client sont refuses ; les disques d'OS2-Zero ne sont
+jamais montres au client. Le journal RDPSRV.LOG note les lecteurs et
+le nombre de fichiers lus et ecrits, jamais leur contenu.

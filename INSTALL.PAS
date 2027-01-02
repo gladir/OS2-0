@@ -9075,7 +9075,7 @@ Begin
   Else If (U = 'TCPIP32.DLL') Or (U = 'E1000.DLL') Or (U = 'PCNET.DLL') Or (U = 'ENA.DLL') Or (U = 'XENNET.DLL') Or (U = 'IFCONFIG.EXE') Or (U = 'PING.EXE') Or
           (U = 'HOST.EXE') Or (U = 'WGET.EXE') Or (U = 'IPCONFIG.EXE') Or (U = 'CURL.EXE') Or (U = 'OUTLINK.EXE') Or (U = 'SMB.IFS') Or (U = 'NET.EXE') Or
           (U = 'FTPCLI.EXE') Or (U = 'SSHCLI.EXE') Or (U = 'MSTSC.EXE') Or (U = 'SVNCLI.EXE') Or
-          (U = 'GITCLI.EXE') Or (U = 'WEBSRV.EXE') Or (U = 'RDPSRV.EXE') Or (U = 'SSHSRV.EXE') Or (U = 'FTPSRV.EXE') Or (U = 'ZEROSMB.EXE') Or
+          (U = 'GITCLI.EXE') Or (U = 'WEBSRV.EXE') Or (U = 'RDPSRV.EXE') Or (U = 'RDPDR.IFS') Or (U = 'SSHSRV.EXE') Or (U = 'FTPSRV.EXE') Or (U = 'ZEROSMB.EXE') Or
           { Serveur Git (git:// et smart HTTP, APPS/GITSRV.PAS) }
           (U = 'GITSRV.EXE') Or
           { Migration de VCS (Git, SVN, Mercurial, CVS -> Git, SVN, APPS/VCSMIG.PAS) }
@@ -9353,8 +9353,8 @@ Begin
           { commandes du systeme de base portees du depot corail : archives
             (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC,
             ACALC (calculatrice arithmetique, demande 365), ARC (archives
-            .ARC de SEA, demande 377) }
-          (U = 'ARJ.EXE') Or (U = 'ACALC.EXE') Or (U = 'ARC.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or
+            .ARC de SEA, demande 377), TAR (clone de GNU tar, demande 390) }
+          (U = 'ARJ.EXE') Or (U = 'TAR.EXE') Or (U = 'ACALC.EXE') Or (U = 'ARC.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or
           (U = 'UNDISKPC.EXE') Or (U = 'WC.EXE') Or
           { commande UPTIME (demande 388 : temps ecoule depuis le demarrage,
             clone de uptime d'Unix), une commande du systeme comme MEM }

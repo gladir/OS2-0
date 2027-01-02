@@ -66,7 +66,14 @@ Library FAT32;
   d'OS2-Zero (les caracteres absents deviennent '_') et compares sans
   tenir compte de la casse ; un nom qui n'est pas un nom 8.3 en
   majuscules recoit un nom long et un nom court NOM~N.EXT, comme
-  Windows. Les fichiers de 4 Go - 1 octet sont permis par FAT32, mais
+  Windows. Un nom qui contient un caractere hors ASCII (lettre
+  accentuee) recoit toujours un nom long ; son nom court n'a que des
+  caracteres ASCII, les lettres accentuees y perdent leur accent (ete.txt
+  -> ETE~1.TXT), comme Windows : le nom court se lit de la meme facon
+  quelle que soit la page de codes du systeme qui lit le disque. Un nom
+  8.3 ecrit par un autre systeme avec les indicateurs de minuscules de
+  Windows NT (octet +0Ch) est mis en minuscules, lettres accentuees
+  comprises (table Lower). Les fichiers de 4 Go - 1 octet sont permis par FAT32, mais
   le noyau d'OS2-Zero travaille en 32 bits signes : 2 Go - 1 octet au
   plus. Les volumes de 2 To au plus sont geres.
 
@@ -425,6 +432,7 @@ Var
   WIsRoot   : Boolean;
 
   Upper     : Array[0..255] Of Byte;   { majuscules (page de codes 850) }
+  Lower     : Array[0..255] Of Byte;   { minuscules (inverse de Upper) }
   InitDone  : Boolean;
   OptCache  : LongInt;
   OptAuto   : String;
@@ -590,6 +598,10 @@ Begin
   Upper[160] := 181; Upper[161] := 214; Upper[162] := 224; Upper[163] := 233;
   Upper[164] := 165; Upper[198] := 199; Upper[208] := 209; Upper[213] := 73;
   Upper[228] := 229; Upper[231] := 232; Upper[236] := 237;
+  { minuscules : inverse de Upper (lettres accentuees comprises) }
+  For I := 0 To 255 Do Lower[I] := I;
+  For I := 0 To 255 Do
+    If (Upper[I] <> I) And (I <> 213) Then Lower[Upper[I]] := I;
 End;
 
 Function UpStr(S : String) : String;
@@ -1344,14 +1356,14 @@ Begin
     If Raw[I] <> ' ' Then
     Begin
       C := Ord(Raw[I]);
-      If ((RdB(A + 12) And 8) <> 0) And (C >= 65) And (C <= 90) Then C := C + 32;
+      If (RdB(A + 12) And 8) <> 0 Then C := Lower[C];
       B := B + Chr(C);
     End;
   For I := 9 To 11 Do
     If Raw[I] <> ' ' Then
     Begin
       C := Ord(Raw[I]);
-      If ((RdB(A + 12) And 16) <> 0) And (C >= 65) And (C <= 90) Then C := C + 32;
+      If (RdB(A + 12) And 16) <> 0 Then C := Lower[C];
       E := E + Chr(C);
     End;
   If E <> '' Then ShortOf := B + '.' + E Else ShortOf := B;
@@ -1489,6 +1501,20 @@ Begin
   Valid83Ch := R;
 End;
 
+{ Caractere d'un nom court cree par OS2-Zero : les lettres accentuees de
+  la page 850 deviennent leur lettre ASCII sans accent (E pour e aigu,
+  comme la "meilleure correspondance" de Windows), les autres caracteres
+  hors ASCII deviennent '_' : le nom court se lit alors de la meme facon
+  quelle que soit la page de codes du systeme qui lit le disque (Windows,
+  Linux, DOS) ; le nom exact est dans le nom long (UTF-16) }
+Function Fold83(C : Char) : Char;
+Const
+  FoldHi : String[128] = 'CUEAAAACEEEIIIAAE__OOOUUYOUO_O_FAIOUNN_______________AAA________' +
+    '______AA________DDEEEIIII_____I_OSOOOO___UUUYY__________________';
+Begin
+  If Ord(C) >= 128 Then Fold83 := FoldHi[Ord(C) - 127] Else Fold83 := C;
+End;
+
 { Nom 8.3 deja present dans le repertoire ? (SN : 11 caracteres) }
 Function ShortTaken(V, Dir : LongInt; SN : String) : Boolean;
 Var Idx, A, Sec, I : LongInt; Same : Boolean;
@@ -1548,6 +1574,12 @@ Begin
     B := U; E := ''; OB := Disp; OE := '';
   End;
   Ok := (Length(B) >= 1) And (Length(B) <= 8) And (Length(E) <= 3) And Not ((P > 0) And (E = ''));
+  { un caractere hors ASCII (lettre accentuee...) exige un nom long : le
+    nom court seul depend de la page de codes de celui qui lit le disque,
+    et les indicateurs de minuscules de Windows NT ne valent que pour
+    A a Z (avant : ete.txt ecrit en ETE 8.3 seul, relu EtE.txt) }
+  For I := 1 To Length(Disp) Do
+    If Ord(Disp[I]) >= 128 Then Ok := False;
   For I := 1 To Length(B) Do
     If Not Valid83Ch(B[I]) Then Ok := False;
   For I := 1 To Length(E) Do
@@ -1581,7 +1613,12 @@ Begin
   For I := 1 To Length(B) Do
     If (B[I] <> ' ') And (B[I] <> '.') Then
     Begin
-      If Valid83Ch(B[I]) Then T := T + B[I]
+      If Ord(B[I]) >= 128 Then
+      Begin
+        T := T + Fold83(B[I]);
+        Lossy := True;
+      End
+      Else If Valid83Ch(B[I]) Then T := T + B[I]
       Else
       Begin
         T := T + '_';
@@ -1595,7 +1632,8 @@ Begin
   For I := 1 To Length(E) Do
     If (E[I] <> ' ') And (Length(T) < 3) Then
     Begin
-      If Valid83Ch(E[I]) Then T := T + E[I] Else T := T + '_';
+      If Ord(E[I]) >= 128 Then T := T + Fold83(E[I])
+      Else If Valid83Ch(E[I]) Then T := T + E[I] Else T := T + '_';
     End;
   E := T;
   While Length(E) < 3 Do E := E + ' ';
