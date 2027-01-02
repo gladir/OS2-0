@@ -606,6 +606,20 @@ echo "== Serveur VPN (OS2PC : APPS/VPNSRV.PAS, WireGuard, UDP 51820)"
 #   fpc -Mtp -O1 -oftpsrv APPS/FTPSRV.PAS
 echo "== Serveur FTP (OS2PC : APPS/FTPSRV.PAS, RFC 959, mode passif, comptes)"
 "$W/os2pc" -Q "$ROOT/APPS/FTPSRV.PAS" "$W/cd/FTPSRV.EXE"
+# Serveur de courriel (dossier Outils reseau, demande 395) : un seul source,
+# APPS/MAILSRV.PAS (SMTP RFC 5321 sur le port 25 et soumission RFC 6409 sur le
+# port 587 avec AUTH PLAIN et LOGIN, POP2 RFC 937 sur le port 109, POP3 RFC 1939
+# sur le port 110, IMAP4rev1 RFC 3501 sur le port 143 avec IDLE, LITERAL+,
+# UIDPLUS et NAMESPACE ; comptes locaux en PBKDF2-HMAC-SHA-256 avec quota,
+# domaines locaux, boites dans C:\MAILSRV\BOITES (un fichier .EML par message),
+# relais sortant facultatif par un smarthost, jamais de relais ouvert ; fenetre
+# de PM ; le serveur n'existe que tant que MAILSRV tourne, ligne
+# RUN=...MAILSRV.EXE /START /MIN de CONFIG.SYS pour l'avoir au demarrage ;
+# MAILSRV /? pour les parametres) ; il se compile aussi avec Free Pascal (essais
+# sous Linux, sans fenetre) :
+#   fpc -Mtp -O1 -omailsrv APPS/MAILSRV.PAS
+echo "== Serveur de courriel (OS2PC : APPS/MAILSRV.PAS, SMTP, POP2, POP3, IMAP4rev1)"
+"$W/os2pc" -Q "$ROOT/APPS/MAILSRV.PAS" "$W/cd/MAILSRV.EXE"
 # ZeroSMB (dossier Outils reseau) : un seul source, APPS/ZEROSMB.PAS (serveur de
 # fichiers SMB 2.0.2 a 3.1.1 sur TCP 445, et 139 en option ; SMB1 refuse ;
 # NTLMv2 seulement, aucun partage tant qu'aucun compte n'existe ; signature

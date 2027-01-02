@@ -12953,3 +12953,25 @@ OS2-Zero et indiquer l'adresse publique dans Serveur -> Parametres
 (point d'acces annonce). Limites : IPv4 seulement, fragments IP
 ignores ; le serveur ne prend pas l'initiative des poignees de main
 (le client les refait, PersistentKeepalive = 25).
+
+Serveur de courriel (MAILSRV.EXE, dossier Outils reseau)
+--------------------------------------------------------
+
+Le dossier Outils reseau contient le Serveur de courriel (MAILSRV.EXE) :
+OS2-Zero recoit le courriel par SMTP (port 25, et soumission identifiee
+sur le port 587, AUTH PLAIN et LOGIN, jamais de relais ouvert) et le
+rend aux clients par POP2 (port 109), POP3 (port 110) et IMAP4rev1
+(port 143, avec IDLE, LITERAL+ et UIDPLUS). Comptes et domaines locaux
+(Comptes -> Gerer les comptes), mots de passe gardes en PBKDF2-HMAC-
+SHA-256, quota par compte, verrouillage d'une adresse apres 5 echecs.
+Les boites sont dans C:\MAILSRV\BOITES (D:\MAILSRV sur le CD en direct),
+un fichier .EML par message. Options -> Relais sortant : serveur SMTP
+intermediaire pour le courriel exterieur (file d'attente, nouveaux
+essais, avis de non-remise). Options -> Services et ports change les
+ports ; Options -> Demarrer avec OS/2 ajoute RUN=C:\MAILSRV.EXE /START
+/MIN a CONFIG.SYS. MAILSRV /? donne les parametres (/ADDUSER:nom
+/PASSWORD:mot, /DOMAINS:, /SMARTHOST:hote[:port], /SELFTEST...).
+Pas de TLS : les mots de passe passent en clair, reserver le serveur au
+reseau local ou a un tunnel chiffre. APOP et CRAM-MD5 sont refuses.
+Un seul source, APPS\MAILSRV.PAS (aussi compile par Free Pascal pour
+les essais sous Linux).

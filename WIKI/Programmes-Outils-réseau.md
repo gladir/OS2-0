@@ -23,6 +23,7 @@ Le dossier **Outils réseau** du bureau regroupe les clients réseau. Ils utilis
 - [Outils réseau : Watchium (WATCHIUM.EXE) (nouveau)](#outils-réseau--watchium-watchiumexe-nouveau)
 - [Outils réseau : Support 24x7 (APPS/SUPPORT.PAS) (nouveau)](#outils-réseau--support-24x7-appssupportpas-nouveau)
 - [Outils réseau : Serveur VPN (APPS/VPNSRV.PAS) (nouveau, demande 396)](#outils-réseau--serveur-vpn-appsvpnsrvpas-nouveau-demande-396)
+- [Outils réseau : Serveur de courriel (APPS/MAILSRV.PAS) (nouveau, demande 395)](#outils-réseau--serveur-de-courriel-appsmailsrvpas-nouveau-demande-395)
 
 ## Outils réseau : Client FTP (APPS/FTPCLI.PAS)
 
@@ -671,3 +672,11 @@ La boîte <b>Historique</b> montre le graphique des 60 dernières vérifications
 <b>Serveur VPN</b> (icône d'une tour de serveur d'où sort un tunnel bleu nuit, avec un cadenas jaune, après Serveur DNS) est un serveur <b>WireGuard</b> (UDP 51820) : les clients WireGuard officiels (Windows, macOS, Linux, Android, iOS) se relient à OS2-Zero par un tunnel chiffré et atteignent ses services (Serveur Web, SSH... à l'adresse <code>10.8.0.1</code>), le DNS, les autres clients et, par NAT, le réseau et Internet derrière OS2-Zero. Menus d'OS/2 <i>Fichier</i> (Exporter la configuration du client, Informations de connexion), <i>Serveur</i> (Démarrer, Arrêter, Paramètres), <i>Pairs</i> (Gérer les pairs, Ajouter un pair), <i>Options</i> (Démarrer avec OS/2, NAT, Pair à pair, Afficher le journal, Essais de la cryptographie) et <i>Aide</i> (Utilisation, Architecture, A propos). La clé du serveur est créée au premier démarrage et n'est jamais montrée ; l'exportation donne au client un fichier <code>.conf</code> prêt à importer. Description complète, essais et captures : [Serveurs → Serveur VPN](Serveurs#outils-réseau--serveur-vpn-appsvpnsrvpas-nouveau-demande-396).
 
 <img width="640" height="480" alt="OS2-Zero : Serveur VPN en marche, deux clients WireGuard connectés" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VPNSRV.png" />
+
+## Outils réseau : Serveur de courriel (APPS/MAILSRV.PAS) (nouveau, demande 395)
+
+
+Le dossier <b>Outils réseau</b> contient le <b>Serveur de courriel</b> (MAILSRV.EXE, icône d'un serveur gris relié à une enveloppe où entre une flèche bleue) : OS2-Zero reçoit le courriel par <b>SMTP</b> (port 25, et soumission identifiée sur le port 587, AUTH PLAIN et LOGIN, jamais de relais ouvert) et le rend aux clients de courriel par <b>POP2</b> (port 109), <b>POP3</b> (port 110) et <b>IMAP4rev1</b> (port 143, avec IDLE, LITERAL+ et UIDPLUS). Comptes et domaines locaux (mots de passe en PBKDF2-HMAC-SHA-256, quota), boîtes aux lettres sur disque (un fichier .EML par message), relais sortant facultatif par un serveur SMTP intermédiaire, avec file d'attente et avis de non-remise. Fenêtre dans le style d'OS/2 : menus <i>Fichier</i>, <i>Serveur</i>, <i>Comptes</i>, <i>Affichage</i> (connexions, journal, file d'attente, statistiques), <i>Options</i> (paramètres, services et ports, relais sortant, démarrage avec OS/2) et <i>Aide</i> (Protocoles, Architecture en trois pages). Description complète, sécurité, limites (pas de TLS), essais et captures : [Serveurs → Serveur de courriel](Serveurs#outils-réseau--serveur-de-courriel-appsmailsrvpas-nouveau-demande-395).
+
+<img width="640" height="480" alt="OS2-Zero : Serveur de courriel en marche, quatre clients connectés" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MAILSRV.png" />
+<img width="640" height="480" alt="OS2-Zero : dossier Outils réseau avec l'objet Serveur de courriel" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MAILSRV_DOSSIER.png" />

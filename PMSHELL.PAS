@@ -620,6 +620,13 @@ Const
     dossier jaune avec une fleche verte (envoi) et une fleche bleue
     (reception) }
   IC_FTPSRV = 306;
+  { Outils reseau : Serveur de courriel (APPS/MAILSRV.PAS, demande 395),
+    serveur SMTP, POP2, POP3 et IMAP4rev1 qui n'existe que tant que le
+    programme tourne : tour grise de serveur reliee a une enveloppe blanche
+    (rabat noir, timbre rouge) ou entre une fleche bleue (courriel recu) ;
+    numero pris a l'ecart de la suite pour ne pas croiser un objet ajoute en
+    meme temps }
+  IC_MAILSRV = 3950;
   { Outils reseau : Serveur Gopher (APPS/GOPHSRV.PAS), serveur Gopher
     (RFC 1436, port 70) qui n'existe que tant que le programme tourne :
     tour grise de serveur reliee par un trait vert a un menu Gopher blanc
@@ -23593,7 +23600,8 @@ Begin
            FileExists('C:\TELEGRAM.EXE') Or FileExists('C:\TCPCFG.EXE') Or FileExists('C:\WATCHIUM.EXE') Or
            FileExists('C:\GAMESRV.EXE') Or FileExists('C:\GOPHSRV.EXE') Or FileExists('C:\GITSRV.EXE') Or
            FileExists('C:\FTPSRV.EXE') Or FileExists('C:\VCSMIG.EXE') Or FileExists('C:\DNSSRV.EXE') Or
-           FileExists('C:\VPNSRV.EXE') Then
+           FileExists('C:\VPNSRV.EXE') Or
+           FileExists('C:\MAILSRV.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_NETTOOLS, 'Outils r'#130'seau', '');
         { Outils IA : Python 3, Sumy et l'Agent conversationnel }
         If FileExists('C:\PYTHON3.EXE') Or FileExists('C:\SUMY.EXE') Or FileExists('C:\AGENTIA.EXE') Then
@@ -24235,6 +24243,12 @@ Begin
           RUN= de CONFIG.SYS pour l'avoir au demarrage (APPS/FTPSRV.PAS) }
         If FileExists('C:\FTPSRV.EXE') Then
           Dummy := NewItem(V, IC_FTPSRV, OB_GAME, 'Serveur FTP', 'C:\FTPSRV.EXE');
+        { Serveur de courriel (SMTP 25 et 587, POP2, POP3, IMAP4rev1) :
+          comptes locaux, boites dans C:\MAILSRV, relais sortant facultatif ;
+          n'existe que tant que le programme tourne ; ligne RUN= de
+          CONFIG.SYS pour l'avoir au demarrage (APPS/MAILSRV.PAS) }
+        If FileExists('C:\MAILSRV.EXE') Then
+          Dummy := NewItem(V, IC_MAILSRV, OB_GAME, 'Serveur de courriel', 'C:\MAILSRV.EXE');
         { ZeroSMB : serveur de fichiers SMB2/SMB3 compatible Windows (partages
           de dossiers, toujours avec un compte ; lance par CONFIG.SYS seulement
           si la ligne RUN= y est) (APPS/ZEROSMB.PAS) }
@@ -30190,6 +30204,27 @@ Begin
         GLn(Hps, X + 29, Y + 22, X + 26, Y + 19, CLR_DARKBLUE);
         GLn(Hps, X + 16, Y + 6, X + 28, Y + 6, CLR_BROWN);
         GLn(Hps, X + 16, Y + 10, X + 28, Y + 10, CLR_BROWN);
+      End;
+    IC_MAILSRV :
+      Begin
+        { tour de serveur grise (voyant vert), cable bleu vers une enveloppe
+          blanche (rabat noir, timbre rouge) ; fleche bleue vers le bas :
+          courriel recu }
+        FBox(Hps, X + 1, Y + 1, X + 11, Y + 26, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 3, Y + 22, X + 9, Y + 22, CLR_DARKGRAY);
+        GLn(Hps, X + 3, Y + 19, X + 9, Y + 19, CLR_DARKGRAY);
+        GDisc(Hps, X + 6, Y + 6, 1, CLR_GREEN);
+        GLn(Hps, X + 11, Y + 10, X + 13, Y + 10, CLR_BLUE);
+        FBox(Hps, X + 13, Y + 3, X + 31, Y + 17, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 13, Y + 17, X + 22, Y + 9, CLR_BLACK);
+        GLn(Hps, X + 31, Y + 17, X + 22, Y + 9, CLR_BLACK);
+        GLn(Hps, X + 13, Y + 3, X + 19, Y + 9, CLR_DARKGRAY);
+        GLn(Hps, X + 31, Y + 3, X + 25, Y + 9, CLR_DARKGRAY);
+        GBox(Hps, X + 27, Y + 12, X + 30, Y + 16, CLR_RED, DRO_FILL);
+        GLn(Hps, X + 22, Y + 20, X + 22, Y + 30, CLR_DARKBLUE);
+        GLn(Hps, X + 23, Y + 20, X + 23, Y + 30, CLR_DARKBLUE);
+        GLn(Hps, X + 19, Y + 23, X + 22, Y + 20, CLR_DARKBLUE);
+        GLn(Hps, X + 26, Y + 23, X + 23, Y + 20, CLR_DARKBLUE);
       End;
     IC_GITSRV :
       Begin

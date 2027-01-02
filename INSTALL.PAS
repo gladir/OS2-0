@@ -9084,6 +9084,8 @@ Begin
           (U = 'GITSRV.EXE') Or
           { Migration de VCS (Git, SVN, Mercurial, CVS -> Git, SVN, APPS/VCSMIG.PAS) }
           (U = 'VCSMIG.EXE') Or
+          { Serveur de courriel (SMTP, POP2, POP3, IMAP4rev1, APPS/MAILSRV.PAS) }
+          (U = 'MAILSRV.EXE') Or
           { UniPascal Administration et l'archive d'UniPascal (CRM en PSP) }
           (U = 'UPADMIN.EXE') Or (U = 'UNIPASCL.PAK') Or
           { CMS Administration et l'archive du CMS (blogue et site Web en PSP) }
