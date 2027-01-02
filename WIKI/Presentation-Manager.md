@@ -23,6 +23,7 @@ Quelques règles qui comptent pour les programmes : les programmes PM ne sont pa
 - [Cadres de groupe transparents (corrigé, demandes 248 et 248B)](#cadres-de-groupe-transparents-corrigé-demandes-248-et-248b)
 - [Menus et dialogues des ressources du RC d'OS/2 (corrigé, demande 272)](#menus-et-dialogues-des-ressources-du-rc-dos2-corrigé-demande-272)
 - [Pilotes d'imprimante (nouveau, demande 321)](#pilotes-dimprimante-nouveau-demande-321)
+- [Thèmes de l'apparence : classique, sombre, Luna, Diablo (nouveau, demande 397)](#thèmes-de-lapparence--classique-sombre-luna-diablo-nouveau-demande-397)
 
 ## Bibliothèque PMDRAG.DLL
 
@@ -433,3 +434,38 @@ La page est mesurée comme avant en points de 1/120 de pouce en largeur et 1/72 
 <img width="640" height="480" alt="Rendu de la sortie réelle de l'Epson FX-80 (ESC/P 9 aiguilles) : document WorDium imprimé par Ctrl+P, décodé sur l'hôte" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/IMPRIMANTE_FX80_RENDU.png" />
 
 <img width="640" height="480" alt="Rendu de la sortie réelle de quatre pilotes (ESC/P 24 aiguilles, IBM Proprinter, PCL 5, PostScript) : page d'essai envoyée par un DC OD_QUEUED, décodée sur l'hôte" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/IMPRIMANTE_PILOTES_RENDU.png" />
+
+## Thèmes de l'apparence : classique, sombre, Luna, Diablo (nouveau, demande 397)
+
+PMWIN dessine maintenant ses contrôles selon un <b>thème</b> choisi pour tout le système : <b>0</b> mode classique (OS/2 Warp, le défaut), <b>1</b> mode sombre, <b>2</b> mode Luna (façon Windows XP), <b>3</b> mode Diablo (rouge et noir). Deux points d'entrée internes s'ajoutent : <code>WINSETTHEME</code> (ordinal 1016, <code>WinSetTheme(n)</code>) et <code>WINQUERYTHEME</code> (ordinal 1017 : le thème, plus 100h quand ses nuances sont affichées). Le bureau les emploie (objet <a href="Workplace-Shell#configuration-du-système--objet-apparence--thème-nouveau-demande-397">Apparence / thème</a> de Configuration du système) ; PMWIN compte 666 exportations.
+
+Fonctionnement :
+
+<ul>
+	<li><b>Couleurs du système du thème</b> (<code>ThClr</code>) : une copie des SYSCLR_* où le thème remplace les couleurs des titres actifs et inactifs, des menus, des fonds des dialogues et des contrôles, des champs, des sélections et des textes (table <code>ThSys</code>, 41 couleurs par thème, toutes des couleurs du VGA). <code>WinQuerySysColor</code> et <code>WinSetSysColors</code> ne changent pas : les programmes voient toujours les couleurs du système ; <code>ThClr</code> est recalculé à chaque <code>WinSetSysColors</code> et à chaque changement de mode de l'écran.</li>
+	<li><b>Nuances</b> (<code>GPixT</code>) : en 256 couleurs ou plus (mémoire linéaire VESA), chaque thème a ses nuances des 16 couleurs (par exemple le gris clair devient beige <code>ECE9D8h</code> en Luna, gris <code>787878h</code> en sombre) ; en 16 couleurs (mode 12h, écran fantôme), ce sont les couleurs du VGA elles-mêmes, choisies pour rester lisibles.</li>
+	<li>Ces couleurs ne servent que <b>pendant le dessin d'un contrôle du système</b> : entre <code>BeginP</code> et <code>EndP</code> (procédure WM_PAINT des classes du système : cadre, barre de titre, menus, boutons, statiques, champs, listes, listes déroulantes, barres de défilement) la variable <code>ThOn</code> vaut 1. Le dessin des programmes (<code>WinBeginPaint</code>, <code>WinGetPS</code>, éléments dessinés par leur propriétaire) ne l'est jamais : un jeu, une image ou la zone cliente d'un éditeur gardent leurs couleurs. Un contrôle dont le programme a fixé le fond (<code>PP_BACKGROUNDCOLOR</code> ou son index, sur lui ou sur sa fenêtre parente si ce n'est pas un cadre) est dessiné sans thème, comme la fenêtre qui l'entoure.</li>
+	<li><b>Rôles</b> : les couleurs écrites en dur du dessin des reliefs (clair, foncé, ombre, face, fond de case, glyphe, texte grisé, barre de défilement) sont devenues neuf variables (<code>TLt</code> ... <code>TSp</code>) ; en mode classique elles valent les anciennes constantes (15, 0, 8, 7, 15, 0, 8, 7, 15).</li>
+	<li><b>Luna</b> a son propre dessin : barre de titre en dégradé bleu (deux moitiés, plus pâle quand la fenêtre est inactive), titre à gauche en gras avec une ombre, cadre bleu aux coins arrondis, boutons de la barre de titre arrondis en dégradé avec un bord blanc et un bouton de fermeture rouge. Ce bouton est un article <code>SC_CLOSE</code> ajouté au menu des boutons (FID_MINMAX) des cadres qui en ont, et retiré au retour à un autre thème. Les boutons poussoirs sont en dégradé blanc et beige à bord bleu, les champs ont un bord bleu-gris. <b>Diablo</b> a des titres en dégradé rouge. Les dégradés ne sont dessinés qu'en 256 couleurs ou plus ; en 16 couleurs, la couleur unie du VGA la plus proche les remplace.</li>
+	<li><code>WinSetTheme</code> recalcule les couleurs, ajoute ou retire les boutons de fermeture, redessine tout l'écran et envoie <code>WM_SYSCOLORCHANGE</code> à toutes les fenêtres : le changement est immédiat, sans redémarrage.</li>
+</ul>
+
+En mode classique, <code>ThOn</code> reste à 0 et les rôles valent les anciennes constantes : le dessin est celui d'avant. Vérifié dans QEMU en comparant pel à pel les captures du système d'avant et d'après la demande, en 32 bits et en 16 couleurs : bureau, Bloc-notes avec son menu Fichier, dialogue Ouvrir, Explorateur OS2-Zero, invite de commandes plein écran, identiques ; dossier Système OS2-Zero et carnet Système - Paramètres (32 bits), identiques ; Alunissage et Fenêtre OS/2 (32 bits) : cadres, titres, menus et panneaux identiques, seuls changent le paysage tiré au hasard du jeu et les dates des fichiers listés par <code>DIR</code>.
+
+<img width="640" height="480" alt="OS2-Zero en mode Luna : dialogue Ouvrir du Bloc-notes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/THEME_LUNA_DIALOGUE.png" />
+
+<img width="640" height="480" alt="OS2-Zero en mode Luna : Explorateur OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/THEME_LUNA_EXPLORATEUR.png" />
+
+<img width="640" height="480" alt="OS2-Zero en mode sombre : dialogue Ouvrir du Bloc-notes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/THEME_SOMBRE_DIALOGUE.png" />
+
+<img width="640" height="480" alt="OS2-Zero en mode Diablo : dialogue Ouvrir du Bloc-notes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/THEME_DIABLO_DIALOGUE.png" />
+
+Essais (QEMU, CD en direct, 640 × 480 en 32 bits) : chaque thème appliqué par le carnet ; Bloc-notes (menu Fichier, dialogue Ouvrir), Explorateur OS2-Zero, Alunissage, l'Architecture et les dossiers du bureau s'affichent dans le thème ; Fenêtre OS/2 (commande <code>DIR</code>) en mode Diablo sur un disque dur. En 16 couleurs (<code>SET PMRESOLUTION=640x480x4</code>) : modes sombre et Luna, Bloc-notes et dialogue Ouvrir lisibles. Le schéma 10 de l'Architecture (Presentation Manager) montre la boîte du thème.
+
+<img width="640" height="480" alt="OS2-Zero en mode Luna en 16 couleurs (VGA) : Bloc-notes et son menu Fichier, couleurs unies du VGA à la place des dégradés" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/THEME_LUNA_16_COULEURS.png" />
+
+<img width="640" height="480" alt="OS2-Zero en mode Luna : schéma 10 de l'Architecture (Presentation Manager) avec la boîte du thème" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/THEME_LUNA_ARCHITECTURE.png" />
+
+<img width="640" height="480" alt="OS2-Zero en mode Diablo : Fenêtre OS/2 après la commande DIR" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/THEME_DIABLO_FENETRE_OS2.png" />
+
+Limites : le thème ne touche que les contrôles du système ; les programmes qui dessinent eux-mêmes leurs boutons ou leurs fonds (pages des carnets du bureau, panneaux des jeux) gardent le gris d'OS/2. Le bouton de fermeture de Luna n'est ajouté qu'aux cadres qui ont des boutons de réduction ou d'agrandissement. Le texte n'a que les 16 couleurs (nuances comprises).

@@ -45,7 +45,20 @@ Library PMWIN;
   WINQUERYSCREENMODE (1008) la donne.
   Pointeur : fleche de 16 x 16 ou 32 x 32 pels, blanche ou noire, et
   pointeur comete (trainee) : WINSETPOINTERSTYLE (1009) ; boutons 1 et 2
-  inverses par SV_SWAPBUTTON. Les fenetres y sont dessinees
+  inverses par SV_SWAPBUTTON.
+  Themes de l'apparence : WINSETTHEME (1016, 0 classique, 1 sombre,
+  2 Luna, 3 Diablo) et WINQUERYTHEME (1017 : theme, plus 100h quand les
+  nuances du theme sont employees) ; PMSHELL les applique (objet
+  Apparence / theme, OS2.INI PMSHELL THEME). Les controles du systeme
+  (cadres, titres, menus, boutons, champs, listes, barres de defilement)
+  sont dessines avec les couleurs du systeme du theme (ThClr), et en 256
+  couleurs ou plus avec ses nuances des 16 couleurs (GPixT) ; Luna ajoute
+  les degrades bleus des titres, les coins arrondis, les boutons a la
+  Windows XP et un bouton de fermeture (SC_CLOSE) aux cadres qui ont des
+  boutons de reduction. Le dessin des programmes (WinBeginPaint,
+  WinGetPS) et les controles dont le programme a fixe le fond ne sont
+  jamais teintes. Le mode classique est le dessin d'avant, a l'identique.
+  Les fenetres y sont dessinees
   en pels : cadres et boutons en relief, barre de titre, menu systeme,
   boutons de reduction et d'agrandissement, barre d'actions et menus
   deroulants (mnemoniques soulignes, coches, sous-menus), cases a cocher,
@@ -408,6 +421,21 @@ Var
   { ecran VESA (memoire lineaire) : 0 = plans du VGA }
   GLfb, GPitch, GBpp, GBits, GXor : LongInt;
   GPixV : Array[0..15] Of LongInt;        { valeur du peripherique des 16 couleurs }
+  { themes de l'apparence (demande 397, WINSETTHEME) : ThCur 0 classique,
+    1 sombre, 2 Luna, 3 Diablo. Pendant le dessin d'un controle du
+    systeme (BeginP .. EndP, ThOn = 1), les couleurs du systeme sont lues
+    dans ThClr (celles du theme) et, en 256 couleurs ou plus (ThRich),
+    les 16 couleurs deviennent les nuances du theme (GPixT). Les roles
+    TLt ... TSp remplacent les couleurs ecrites en dur du dessin des
+    controles (en mode classique : 15, 0, 8, 7, 15, 0, 8, 7, 15) }
+  ThCur, ThOn, ThRich : LongInt;
+  GPixT : Array[0..15] Of LongInt;
+  ThClr : Array[0..63] Of LongInt;
+  TLt, TDk, TSh, TFc, TFl, TGl, TDs, TSb, TSp : LongInt;
+  { controle dont le programme a fixe le fond (PP_BACKGROUNDCOLOR) : dessine
+    sans theme, comme la fenetre qui l'entoure, roles du mode classique
+    jusqu'a EndP (ThPPr = 1) }
+  ThPPr : LongInt;
   PmReqW, PmReqH, PmReqBits : LongInt;    { mode demande (WINSETSCREENMODE) }
   PmCurW, PmCurH : LongInt;               { resolution courante (VESA) }
   GCarWant, GCarOn : LongInt;             { curseur demande, curseur dessine }
@@ -1023,9 +1051,17 @@ Begin
   Else If Clr = -2 Then R := 15
   Else If Clr = -3 Then
   Begin
-    If Bg Then Rgb := SysClr[20] Else Rgb := SysClr[17];
+    If ThOn <> 0 Then
+    Begin
+      If Bg Then Rgb := ThClr[20] Else Rgb := ThClr[17];
+    End
+    Else If Bg Then Rgb := SysClr[20] Else Rgb := SysClr[17];
   End
-  Else If (Clr <= -10) And (Clr >= -63) Then Rgb := SysClr[-Clr]
+  Else If (Clr <= -10) And (Clr >= -63) Then
+  Begin
+    { dessin d'un controle du systeme : couleurs du theme }
+    If ThOn <> 0 Then Rgb := ThClr[-Clr] Else Rgb := SysClr[-Clr];
+  End
   Else If (Clr >= 0) And (Clr <= 15) Then R := ClrVga[Clr]
   Else If Clr > 15 Then Rgb := Clr And $FFFFFF;
   If Bg And (GMode = 0) Then Lim := 7 Else Lim := 15;
@@ -1178,7 +1214,97 @@ End;
 Function GDev(C : LongInt) : LongInt;
 Begin
   If (C And $1000000) <> 0 Then GDev := GRgbDev(C And $FFFFFF)
+  Else If ThOn <> 0 Then GDev := GPixT[C And 15]
   Else GDev := GPixV[C And 15];
+End;
+
+{ --- themes de l'apparence (demande 397) --- }
+Const
+  { couleurs du systeme SYSCLR_10 a SYSCLR_50 des themes 1 (sombre),
+    2 (Luna) et 3 (Diablo), en couleurs exactes du VGA (les 16 couleurs
+    restent justes) ; -1 : celle du systeme est gardee }
+  ThSys : Array[0..122] Of LongInt = (
+    -1, -1, -1, -1, $000000, $555555, $FFFFFF, $FFFFFF,
+    $FFFFFF, $000000, $000000, $000000, $000000, $555555, -1, $000000,
+    $FFFFFF, $FFFFFF, $FFFFFF, $AAAAAA, $555555, $000000, $0000AA, $FFFFFF,
+    $000000, $FFFFFF, $000000, $555555, $FFFFFF, $000000, $555555, $AAAAAA,
+    $000000, $000000, $0000AA, $FFFFFF, $AAAAAA, $000000, -1, -1,
+    -1, -1, -1, -1, -1, $00AAAA, $5555FF, $FFFFFF,
+    $000000, $000000, $000000, $FFFFFF, $FFFFFF, $00AAAA, $5555FF, -1,
+    $FFFFFF, $000000, $000000, $FFFFFF, $FFFFFF, $5555FF, $00AAAA, $0000AA,
+    $FFFFFF, $AAAAAA, $FFFFFF, $555555, $5555FF, $000000, $555555, $FFFFFF,
+    $FFFFFF, $FFFFFF, $FFFFFF, $0000AA, $FFFFFF, $555555, $FFFFFF, -1,
+    -1, -1, -1, -1, -1, -1, $AA0000, $FF5555,
+    $FFFFFF, $FFFFFF, $FFFF55, $000000, $000000, $AA0000, $AA0000, $FF5555,
+    -1, $000000, $FFFF55, $FFFFFF, $FFFFFF, $AAAAAA, $FF5555, $AA0000,
+    $FF5555, $FFFFFF, $000000, $FFFF55, $000000, $FF5555, $FFFF55, $000000,
+    $AA0000, $FF5555, $000000, $000000, $FF5555, $FFFFFF, $AAAAAA, $000000,
+    -1, -1, -1);
+  { nuances des 16 couleurs (0 classique, 1 sombre, 2 Luna, 3 Diablo) en
+    256 couleurs ou plus, pendant le dessin des controles du systeme }
+  ThRgb : Array[0..63] Of LongInt = (
+    $000000, $0000AA, $00AA00, $00AAAA, $AA0000, $AA00AA, $AA5500, $AAAAAA,
+    $555555, $5555FF, $55FF55, $55FFFF, $FF5555, $FF55FF, $FFFF55, $FFFFFF,
+    $1E1E1E, $0E5A9A, $00AA00, $00AAAA, $AA0000, $AA00AA, $AA5500, $787878,
+    $3C3C3C, $5555FF, $55FF55, $55FFFF, $FF5555, $FF55FF, $FFFF55, $EBEBEB,
+    $000000, $316AC5, $00AA00, $7A96DF, $AA0000, $AA00AA, $AA5500, $ECE9D8,
+    $ACA899, $0054E3, $55FF55, $55FFFF, $FF5555, $FF55FF, $FFFF55, $FFFFFF,
+    $140404, $0000AA, $00AA00, $00AAAA, $7A1010, $AA00AA, $AA5500, $B09090,
+    $5A3030, $5555FF, $55FF55, $55FFFF, $D0281E, $FF55FF, $F0C060, $FFEDE0);
+  { roles des couleurs ecrites en dur (couleurs du VGA) : reflet, bord
+    sombre, ombre, face, interieur d'une case, coche et fleches, texte
+    grise, fond et trame d'une barre de defilement }
+  ThRole : Array[0..35] Of LongInt = (
+    15, 0, 8, 7, 15, 0, 8, 7, 15,
+    7, 0, 0, 8, 0, 15, 7, 0, 8,
+    15, 8, 8, 7, 15, 0, 8, 15, 7,
+    12, 0, 0, 4, 0, 14, 7, 0, 4);
+
+{ couleurs du theme courant : ThClr (couleurs du systeme vues par les
+  controles), roles, nuances (GPixT). Appele a chaque changement de mode
+  de l'ecran (GSysVals), des couleurs du systeme et du theme }
+{ roles des couleurs du dessin des controles du theme T }
+Procedure ThRoles(T : LongInt);
+Var B : LongInt;
+Begin
+  B := T * 9;
+  TLt := ThRole[B]; TDk := ThRole[B + 1]; TSh := ThRole[B + 2]; TFc := ThRole[B + 3]; TFl := ThRole[B + 4];
+  TGl := ThRole[B + 5]; TDs := ThRole[B + 6]; TSb := ThRole[B + 7]; TSp := ThRole[B + 8];
+End;
+
+{ fin du dessin d'un controle du systeme : plus de nuances du theme ;
+  roles du theme rendus apres un controle aux couleurs du programme }
+Procedure ThOff;
+Begin
+  ThOn := 0;
+  If ThPPr <> 0 Then
+  Begin
+    ThPPr := 0;
+    ThRoles(ThCur);
+  End;
+End;
+
+Procedure ThColors;
+Var K : LongInt;
+Begin
+  If (ThCur < 0) Or (ThCur > 3) Then ThCur := 0;
+  For K := 0 To 63 Do ThClr[K] := SysClr[K];
+  If ThCur > 0 Then
+    For K := 10 To 50 Do
+      If ThSys[(ThCur - 1) * 41 + K - 10] >= 0 Then ThClr[K] := ThSys[(ThCur - 1) * 41 + K - 10];
+  ThRoles(ThCur);
+  ThPPr := 0;
+  ThRich := 0;
+  If (ThCur > 0) And (GMode <> 0) And (GLfb <> 0) And (GShad = 0) And (GBits >= 8) Then ThRich := 1;
+  For K := 0 To 15 Do
+    If ThRich <> 0 Then GPixT[K] := GRgbDev(ThRgb[ThCur * 16 + K]) Else GPixT[K] := GPixV[K];
+End;
+
+{ couleur directe Rgb en 256 couleurs ou plus (theme), sinon la couleur C
+  du VGA }
+Function ThC(Rgb, C : LongInt) : LongInt;
+Begin
+  If ThRich <> 0 Then ThC := $1000000 Or Rgb Else ThC := C;
 End;
 
 Procedure LPut(A, V : LongInt);
@@ -5668,6 +5794,14 @@ Begin
   UpdAct := False;
   T := ChildId(I, FID_TITLEBAR);
   If (T > 1) And VisRect(T, X1, Y1, X2, Y2) Then InvalFrom(T, X1, Y1, X2, Y2);
+  { Luna : le menu systeme et les boutons sont sur le degrade du titre }
+  If ThCur = 2 Then
+  Begin
+    T := ChildId(I, FID_SYSMENU);
+    If (T > 1) And VisRect(T, X1, Y1, X2, Y2) Then InvalFrom(T, X1, Y1, X2, Y2);
+    T := ChildId(I, FID_MINMAX);
+    If (T > 1) And VisRect(T, X1, Y1, X2, Y2) Then InvalFrom(T, X1, Y1, X2, Y2);
+  End;
 End;
 
 { Cadre F place au-dessus des autres (Z : fenetres qui etaient au-dessus
@@ -5873,6 +6007,7 @@ Function WinGetPS(H : LongInt) : LongInt;
 Var I, K : LongInt;
 Begin
   WinGetPS := 0;
+  ThOff;
   If H = 0 Then I := 0 Else I := WChk(H);
   If I < 0 Then Exit;
   K := NewPS(I, 1);
@@ -5920,6 +6055,8 @@ Function WinBeginPaint(H, Hps, PRcl : LongInt) : LongInt;
 Var I, K, X1, Y1, X2, Y2, A1, B1, A2, B2 : LongInt; Ex : Boolean;
 Begin
   WinBeginPaint := 0;
+  { le dessin d'un programme n'est jamais teinte par le theme }
+  ThOff;
   I := WChk(H);
   If I < 0 Then Exit;
   If Hps <> 0 Then
@@ -9151,6 +9288,7 @@ Function NextMsg(Q, P, HF, First, Last : LongInt; Remove, Wait : Boolean) : Bool
 Var Got : Boolean; W, K, T : LongInt;
 Begin
   Got := False;
+  ThOff;
   Repeat
     { la session de PM revient au premier plan : ecran graphique redessine }
     If SesEpoch <> PmEpoch Then
@@ -9561,6 +9699,7 @@ End;
 { ==================================================================== }
 
 Function PPColor(I, Id, Def : LongInt) : LongInt; Forward;
+Function PPSearch(I, Id : LongInt; Inh : Boolean) : LongInt; Forward;
 Function ClipGetText : String; Forward;
 Procedure ClipPutText(S : String); Forward;
 Function WinDismissDlg(H, R : LongInt) : LongInt; Forward;
@@ -9678,15 +9817,43 @@ Begin
 End;
 
 { --- dessin des controles --- }
+{ fond fixe par le programme : sur le controle I, ou sur sa fenetre
+  parente quand ce n'est pas un cadre (les controles d'un cadre, barre de
+  titre, menus, et ceux d'un dialogue ne prennent pas le fond du cadre) }
+Function ThAppBg(I : LongInt) : Boolean;
+Var P : LongInt;
+Begin
+  ThAppBg := True;
+  If (PPSearch(I, 3, False) >= 0) Or (PPSearch(I, 4, False) >= 0) Then Exit;
+  P := WPar[I];
+  If (P > 1) And (KindOf(P) <> CK_FRAME) Then
+    If (PPSearch(P, 3, False) >= 0) Or (PPSearch(P, 4, False) >= 0) Then Exit;
+  ThAppBg := False;
+End;
+
 Function BeginP(I : LongInt) : LongInt;
 Var H : LongInt;
 Begin
   H := WinBeginPaint(HwOf(I), 0, 0);
   If H = 0 Then BeginP := -1 Else BeginP := H - $50530001;
+  { controle du systeme : couleurs du theme (demande 397) ; fond fixe
+    par le programme (PP_BACKGROUNDCOLOR ou son index) : ni nuances ni
+    roles du theme, le controle garde la couleur de la fenetre du
+    programme qui l'entoure }
+  If (H <> 0) And (ThCur <> 0) Then
+  Begin
+    If ThAppBg(I) Then
+    Begin
+      ThPPr := 1;
+      ThRoles(0);
+    End
+    Else ThOn := 1;
+  End;
 End;
 
 Procedure EndP(K : LongInt);
 Begin
+  ThOff;
   If K >= 0 Then Dummy := WinEndPaint($50530001 + K);
 End;
 
@@ -9835,24 +10002,85 @@ Begin
   If GPsClip(K) Then GText(X + PsOrgX[K], Y + PsOrgY[K], S, N, Fg, Bg, Opaque, Mn);
 End;
 
-{ bouton en relief (enfonce : Dn) }
-Procedure GButtonPS(K, X1, Y1, X2, Y2, Bg : LongInt; Dn : Boolean);
+{ theme : degrade vertical de Rgb1 (rangee du haut) a Rgb2 (rangee du
+  bas) en 256 couleurs ou plus ; en 16 couleurs, la couleur C unie }
+Procedure GGradPS(K, X1, Y1, X2, Y2, Rgb1, Rgb2, C : LongInt);
+Var Y, N, T, R, G, B, R1, G1, B1 : LongInt;
 Begin
-  GFillPS(K, X1, Y1, X2, Y2, Bg);
-  If Dn Then
+  If (X1 >= X2) Or (Y1 >= Y2) Then Exit;
+  If ThRich = 0 Then
   Begin
-    GBevelPS(K, X1, Y1, X2, Y2, 0, 15, 1); GBevelPS(K, X1 + 1, Y1 + 1, X2 - 1, Y2 - 1, 8, Bg, 1);
-  End
-  Else
+    GFillPS(K, X1, Y1, X2, Y2, C);
+    Exit;
+  End;
+  N := Y2 - Y1;
+  R1 := (Rgb1 Shr 16) And 255; G1 := (Rgb1 Shr 8) And 255; B1 := Rgb1 And 255;
+  For Y := 0 To N - 1 Do
   Begin
-    GBevelPS(K, X1, Y1, X2, Y2, 15, 0, 1); GBevelPS(K, X1 + 1, Y1 + 1, X2 - 1, Y2 - 1, Bg, 8, 1);
+    T := (Y * 256) Div MaxI(N - 1, 1);
+    R := R1 + ((((Rgb2 Shr 16) And 255) - R1) * T) Div 256;
+    G := G1 + ((((Rgb2 Shr 8) And 255) - G1) * T) Div 256;
+    B := B1 + (((Rgb2 And 255) - B1) * T) Div 256;
+    GFillPS(K, X1, Y2 - 1 - Y, X2, Y2 - Y, $1000000 Or (R Shl 16) Or (G Shl 8) Or B);
   End;
 End;
 
-{ champ en creux }
+{ theme : contour de 1 pel aux coins coupes (arrondi) }
+Procedure GRoundPS(K, X1, Y1, X2, Y2, C : LongInt);
+Begin
+  GFillPS(K, X1 + 1, Y2 - 1, X2 - 1, Y2, C); GFillPS(K, X1 + 1, Y1, X2 - 1, Y1 + 1, C);
+  GFillPS(K, X1, Y1 + 1, X1 + 1, Y2 - 1, C); GFillPS(K, X2 - 1, Y1 + 1, X2, Y2 - 1, C);
+End;
+
+{ Luna : bouton arrondi a la facon de Windows XP (bord bleu fonce, face
+  blanche en degrade vers le beige) ; une couleur de fond choisie par le
+  programme (parametre de presentation) reste unie }
+Procedure GLunaBtnPS(K, X1, Y1, X2, Y2, Bg : LongInt; Dn : Boolean);
+Begin
+  GFillPS(K, X1, Y1, X2, Y2, TFc);
+  If (Bg = 15) Or (Bg = TFc) Then
+  Begin
+    If Dn Then GGradPS(K, X1 + 1, Y1 + 1, X2 - 1, Y2 - 1, $DCD8CC, $F2F0E8, 7)
+    Else GGradPS(K, X1 + 1, Y1 + 1, X2 - 1, Y2 - 1, $FFFFFF, $DEDAD0, 15);
+  End
+  Else GFillPS(K, X1 + 1, Y1 + 1, X2 - 1, Y2 - 1, Bg);
+  If (ThRich <> 0) And Not Dn Then
+  Begin
+    { reflet blanc en haut, ombre beige en bas }
+    GFillPS(K, X1 + 2, Y2 - 2, X2 - 2, Y2 - 1, $1000000 Or $FFFFFF);
+    GFillPS(K, X1 + 2, Y1 + 1, X2 - 2, Y1 + 2, $1000000 Or $C9C3B6);
+  End;
+  GRoundPS(K, X1, Y1, X2, Y2, ThC($003C74, 1));
+End;
+
+{ bouton en relief (enfonce : Dn) }
+Procedure GButtonPS(K, X1, Y1, X2, Y2, Bg : LongInt; Dn : Boolean);
+Begin
+  If (ThCur = 2) And (X2 - X1 >= 6) And (Y2 - Y1 >= 6) Then
+  Begin
+    GLunaBtnPS(K, X1, Y1, X2, Y2, Bg, Dn);
+    Exit;
+  End;
+  GFillPS(K, X1, Y1, X2, Y2, Bg);
+  If Dn Then
+  Begin
+    GBevelPS(K, X1, Y1, X2, Y2, TDk, TLt, 1); GBevelPS(K, X1 + 1, Y1 + 1, X2 - 1, Y2 - 1, TSh, Bg, 1);
+  End
+  Else
+  Begin
+    GBevelPS(K, X1, Y1, X2, Y2, TLt, TDk, 1); GBevelPS(K, X1 + 1, Y1 + 1, X2 - 1, Y2 - 1, Bg, TSh, 1);
+  End;
+End;
+
+{ champ en creux (Luna : bord bleu gris de 1 pel, comme XP) }
 Procedure GSunkenPS(K, X1, Y1, X2, Y2 : LongInt);
 Begin
-  GBevelPS(K, X1, Y1, X2, Y2, 8, 15, 1); GBevelPS(K, X1 + 1, Y1 + 1, X2 - 1, Y2 - 1, 0, 7, 1);
+  If ThCur = 2 Then
+  Begin
+    GFramePS(K, X1, Y1, X2, Y2, ThC($7F9DB9, 8));
+    Exit;
+  End;
+  GBevelPS(K, X1, Y1, X2, Y2, TSh, TLt, 1); GBevelPS(K, X1 + 1, Y1 + 1, X2 - 1, Y2 - 1, TDk, TFc, 1);
 End;
 
 Function OwnerH(I : LongInt) : LongInt;
@@ -10243,6 +10471,26 @@ Procedure MenuSelect(I, Ps, Mouse : LongInt); Forward;
 Function MenuFirstSel(I : LongInt) : LongInt; Forward;
 
 { Creer les controles du cadre (FCF_*) }
+{ theme Luna : bouton Fermer (SC_CLOSE) au bout des boutons du titre
+  (menu FID_MINMAX M), marque par ItHandle = ThCloseMark ; les autres
+  themes l'enlevent (ThCloseSync) }
+Const ThCloseMark = $434C4F53;
+
+Procedure ThAddClose(M : LongInt);
+Var J, K : LongInt; Has : Boolean;
+Begin
+  Has := False;
+  For J := 0 To ItCnt(M) - 1 Do
+  Begin
+    K := ItAt(M, J);
+    If (K >= 0) And (ItId[K] = SC_CLOSE) Then Has := True;
+  End;
+  If Has Then Exit;
+  MAdd(M, MIS_TEXT Or MIS_SYSCOMMAND, SC_CLOSE, 0, '[X]');
+  K := ItAt(M, ItCnt(M) - 1);
+  If K >= 0 Then ItHandle[K] := ThCloseMark;
+End;
+
 Procedure CreateFrameCtls(I, Fl, Hmod, IdRes : LongInt);
 Var H, M, S, P : LongInt; Buf : Array[0..259] Of Byte;
 Begin
@@ -10279,6 +10527,7 @@ Begin
     Begin
       If (Fl And FCF_MINBUTTON) <> 0 Then MAdd(M, MIS_TEXT Or MIS_SYSCOMMAND, SC_MINIMIZE, 0, '[' + Chr(25) + ']');
       If (Fl And FCF_MAXBUTTON) <> 0 Then MAdd(M, MIS_TEXT Or MIS_SYSCOMMAND, SC_MAXIMIZE, 0, '[' + Chr(24) + ']');
+      If ThCur = 2 Then ThAddClose(M);
     End;
   End;
   If ((Fl And FCF_VERTSCROLL) <> 0) And (ChildId(I, FID_VERTSCROLL) < 0) Then
@@ -10297,6 +10546,64 @@ Begin
   End;
   If (Fl And FCF_SYSMODAL) <> 0 Then SysModalWin := I;
   Dummy := FormatFrameI(I, 0, 0);
+End;
+
+{ bouton Fermer de Luna ajoute (theme 2) ou enleve (autres themes) dans
+  les boutons du titre de tous les cadres, cadres remis en forme }
+Procedure ThCloseSync;
+Var I, J, K, Del : LongInt;
+Begin
+  For I := 2 To MaxWin - 1 Do
+    If (WUse[I] <> 0) And (KindOf(I) = CK_MENU) And (WId[I] = FID_MINMAX) And (WPar[I] > 1) Then
+    Begin
+      If ThCur = 2 Then ThAddClose(I)
+      Else
+      Begin
+        Del := -1;
+        For J := 0 To ItCnt(I) - 1 Do
+        Begin
+          K := ItAt(I, J);
+          If (K >= 0) And (ItHandle[K] = ThCloseMark) Then Del := K;
+        End;
+        If Del >= 0 Then ItDel(Del);
+      End;
+      If KindOf(WPar[I]) = CK_FRAME Then Dummy := FormatFrameI(WPar[I], 0, 0);
+    End;
+End;
+
+{ WINSETTHEME (ordinal 1016, interne : PMSHELL.EXE, objet Apparence /
+  theme, demande 397) : theme de l'apparence de tout le systeme, 0 mode
+  classique (OS/2 Warp 3, gris : rien n'est change), 1 mode sombre,
+  2 Luna (facon Windows XP : titres bleus en degrade, bouton Fermer
+  rouge, fond beige), 3 Diablo (rouge et noir). Cadres, titres, menus,
+  boutons, champs, listes, barres de defilement et dialogues sont
+  redessines tout de suite (WM_SYSCOLORCHANGE a toutes les fenetres) ;
+  le dessin des programmes eux-memes n'est pas change. BOOL }
+Function WinSetTheme(N : LongInt) : LongInt;
+Begin
+  WinSetTheme := 0;
+  If (N < 0) Or (N > 3) Then
+  Begin
+    SetErr(PMERR_PARAMETER_OUT_OF_RANGE);
+    Exit;
+  End;
+  If N <> ThCur Then
+  Begin
+    ThCur := N;
+    ThOn := 0;
+    ThColors;
+    ThCloseSync;
+    InvalScreen(0, 0, ScrCX, ScrCY);
+    Dummy := WinBroadcastMsg(HWND_DESKTOP, WM_SYSCOLORCHANGE, 0, 0, 1 Or 4);
+  End;
+  WinSetTheme := 1;
+End;
+
+{ WINQUERYTHEME (ordinal 1017, interne) : theme courant (0 a 3) ; bit 8
+  (100h) : nuances en 256 couleurs ou plus }
+Function WinQueryTheme : LongInt;
+Begin
+  WinQueryTheme := ThCur Or (ThRich Shl 8);
 End;
 
 { WinCreateFrameControls(hwndFrame, pfcdata, pszTitle) : BOOL }
@@ -10388,8 +10695,46 @@ Begin
   WinGetMaxPosition := 1;
 End;
 
+{ theme : fond de la barre de titre (aussi sous le menu systeme et les
+  boutons de Luna) : Luna, degrade bleu de XP ; Diablo, degrade rouge ;
+  sombre, couleur unie. C : couleur unie (16 couleurs) }
+Procedure ThTitleBg(K, X1, Y1, X2, Y2, C : LongInt; Act : Boolean);
+Var H : LongInt;
+Begin
+  H := (Y2 - Y1) Div 2;
+  If ThCur = 2 Then
+  Begin
+    If Act Then
+    Begin
+      GGradPS(K, X1, Y2 - H, X2, Y2, $3D8EF8, $0A5EE8, C); GGradPS(K, X1, Y1, X2, Y2 - H, $0058E6, $0042C0, C);
+    End
+    Else
+    Begin
+      GGradPS(K, X1, Y2 - H, X2, Y2, $AFC6F2, $8CA6E6, C); GGradPS(K, X1, Y1, X2, Y2 - H, $859FE2, $7088D2, C);
+    End;
+  End
+  Else If ThCur = 3 Then
+  Begin
+    If Act Then
+    Begin
+      GGradPS(K, X1, Y2 - H, X2, Y2, $E8402A, $B01810, C); GGradPS(K, X1, Y1, X2, Y2 - H, $A01410, $580606, C);
+    End
+    Else GGradPS(K, X1, Y1, X2, Y2, $5A1616, $300808, C);
+  End
+  Else GFillPS(K, X1, Y1, X2, Y2, C);
+End;
+
+{ cadre actif : barre de titre allumee (TBM_SETHILITE) }
+Function FrameLit(F : LongInt) : Boolean;
+Var T : LongInt;
+Begin
+  T := -1;
+  If F > 1 Then T := ChildId(F, FID_TITLEBAR);
+  If T > 1 Then FrameLit := WS0[T] <> 0 Else FrameLit := ActiveWin = F;
+End;
+
 Procedure FramePaint(I : LongInt);
-Var K, A, Bg, Bw, Bc, R1, S1, R2, S2 : LongInt; Act, Part : Boolean;
+Var K, A, Bg, Bw, Bc, R1, S1, R2, S2, E : LongInt; Act, Part : Boolean;
 Begin
   { interieur rempli seulement dans la partie "reelle" de la zone a mettre
     a jour (rien si seule l'activation a change : InvalActFrame) }
@@ -10411,14 +10756,27 @@ Begin
     Else If (R1 < R2) And (S1 < S2) Then
       GFillPS(K, MaxI(Bw, R1 - PsOrgX[K]), MaxI(Bw, S1 - PsOrgY[K]),
               MinI(WCX[I] - Bw, R2 - PsOrgX[K]), MinI(WCY[I] - Bw, S2 - PsOrgY[K]), GCol(Bg));
-    If Bw = 1 Then GFramePS(K, 0, 0, WCX[I], WCY[I], 0)
+    If Bw = 1 Then GFramePS(K, 0, 0, WCX[I], WCY[I], TDk)
+    Else If (Bw > 1) And (ThCur = 2) Then
+    Begin
+      { Luna : bordure bleue unie (haut plus clair, suite du degrade du
+        titre), contour bleu fonce }
+      If Act Then Bc := GCol(-15) Else Bc := GCol(-14);
+      GFillPS(K, 0, 0, WCX[I], Bw, Bc);
+      GFillPS(K, 0, Bw, Bw, WCY[I] - Bw, Bc); GFillPS(K, WCX[I] - Bw, Bw, WCX[I], WCY[I] - Bw, Bc);
+      If Act Then GGradPS(K, 0, WCY[I] - Bw, WCX[I], WCY[I], $5AA0FA, $3D8EF8, Bc)
+      Else GGradPS(K, 0, WCY[I] - Bw, WCX[I], WCY[I], $C2D4F4, $AFC6F2, Bc);
+      If Act Then E := ThC($0831D9, 1) Else E := ThC($6F86C8, 8);
+      GRoundPS(K, 0, 0, WCX[I], WCY[I], E);
+      GFramePS(K, Bw - 1, Bw - 1, WCX[I] - Bw + 1, WCY[I] - Bw + 1, E);
+    End
     Else If Bw > 1 Then
     Begin
       If Act Then Bc := GCol(-15) Else Bc := GCol(-14);
       GFillPS(K, 0, 0, WCX[I], Bw, Bc); GFillPS(K, 0, WCY[I] - Bw, WCX[I], WCY[I], Bc);
       GFillPS(K, 0, Bw, Bw, WCY[I] - Bw, Bc); GFillPS(K, WCX[I] - Bw, Bw, WCX[I], WCY[I] - Bw, Bc);
-      GBevelPS(K, 0, 0, WCX[I], WCY[I], 15, 0, 1);
-      GBevelPS(K, Bw - 1, Bw - 1, WCX[I] - Bw + 1, WCY[I] - Bw + 1, 8, 15, 1);
+      GBevelPS(K, 0, 0, WCX[I], WCY[I], TLt, TDk, 1);
+      GBevelPS(K, Bw - 1, Bw - 1, WCX[I] - Bw + 1, WCY[I] - Bw + 1, TSh, TLt, 1);
     End;
     EndP(K);
     Exit;
@@ -10645,6 +11003,30 @@ Begin
         If K >= 0 Then
         Begin
           If WS0[I] <> 0 Then A := Attr(-28, -23) Else A := Attr(-29, -22);
+          If (GMode <> 0) And (ThCur <> 0) Then
+          Begin
+            { theme : degrade (Luna, Diablo) ou couleur unie, sans relief ;
+              Luna : titre a gauche, en gras, ombre bleue (couleur 1 : le texte
+              n'a que les 16 couleurs) }
+            ThTitleBg(K, 0, 0, WCX[I], WCY[I], (A Shr 4) And 15, WS0[I] <> 0);
+            S := WTextGet(I);
+            N := MaxI((WCX[I] - 8) Div 8, 0);
+            If Length(S) > N Then S := Copy(S, 1, N);
+            If ThCur = 2 Then
+            Begin
+              X := 4;
+              If WS0[I] <> 0 Then GTextPS(K, X + 1, (WCY[I] - 16) Div 2 - 1, S, N, 1, 0, False, False);
+              GTextPS(K, X, (WCY[I] - 16) Div 2, S, N, A And 15, 0, False, False);
+              GTextPS(K, X + 1, (WCY[I] - 16) Div 2, S, N, A And 15, 0, False, False);
+            End
+            Else
+            Begin
+              X := MaxI((WCX[I] - Length(S) * 8) Div 2, 4);
+              GTextPS(K, X, (WCY[I] - 16) Div 2, S, N, A And 15, 0, False, False);
+            End;
+            EndP(K);
+            Exit;
+          End;
           If GMode <> 0 Then
           Begin
             GFillPS(K, 0, 0, WCX[I], WCY[I], (A Shr 4) And 15);
@@ -10737,15 +11119,15 @@ Begin
         Begin
           Typ := WStyle[I] And $3F;
           Fg := PPColor(I, 1, -26); Bg := PPColor(I, 3, CtlBg(I));
-          If (WStyle[I] And WS_DISABLED) <> 0 Then Fg := 8;
+          If (WStyle[I] And WS_DISABLED) <> 0 Then Fg := TDs;
           A := Attr(Fg, Bg);
           S := WTextGet(I);
           Case Typ Of
             SS_GROUPBOX :
               If GMode <> 0 Then
               Begin
-                GFramePS(K, 0, 0, WCX[I] - 1, WCY[I] - 8, 8);
-                GFramePS(K, 1, 1, WCX[I], WCY[I] - 7, 15);
+                GFramePS(K, 0, 0, WCX[I] - 1, WCY[I] - 8, TSh);
+                GFramePS(K, 1, 1, WCX[I], WCY[I] - 7, TLt);
                 If S <> '' Then GTextPS(K, 12, WCY[I] - 16, ' ' + S + ' ', MaxI(WCX[I] Div 8 - 3, 0), A And 15, (A Shr 4) And 15, True, True);
               End
               Else
@@ -10760,7 +11142,7 @@ Begin
             3, 4, 11 :
               Begin
                 FillPS(K, 0, 0, WCX[I], WCY[I], 32, A);
-                If GMode <> 0 Then GButtonPS(K, 0, 0, MinI(WCX[I], 32), MinI(WCY[I], 32), 7, False)
+                If GMode <> 0 Then GButtonPS(K, 0, 0, MinI(WCX[I], 32), MinI(WCY[I], 32), TFc, False)
                 Else TextPS(K, 0, WCY[I] - 16, 3, '[*]', A, A, False);
               End;
           Else
@@ -10874,11 +11256,11 @@ Begin
   If (T = BS_PUSHBUTTON) Or (T = BS_USERBUTTON) Then
   Begin
     Bg := GCol(PPColor(I, 3, -40)); Fg := GCol(PPColor(I, 1, -17));
-    If Dis Then Fg := 8;
+    If Dis Then Fg := TDs;
     Ins := 0;
     If (WStyle[I] And BS_DEFAULT) <> 0 Then
     Begin
-      GFramePS(K, 0, 0, X2, Y2, 0);
+      GFramePS(K, 0, 0, X2, Y2, TDk);
       Ins := 1;
     End;
     GButtonPS(K, Ins, Ins, X2 - Ins, Y2 - Ins, Bg, Dn);
@@ -10888,33 +11270,33 @@ Begin
       Inc(X); Dec(Y);
     End;
     GTextPS(K, X, Y, S, 255, Fg, Bg, False, True);
-    If Foc Then GDotPS(K, MaxI(X - 3, 3), MaxI(Y - 1, 3), MinI(X + Tw + 3, X2 - 3), MinI(Y + 17, Y2 - 3), 0);
+    If Foc Then GDotPS(K, MaxI(X - 3, 3), MaxI(Y - 1, 3), MinI(X + Tw + 3, X2 - 3), MinI(Y + 17, Y2 - 3), TGl);
   End
   Else
   Begin
     Bg := GCol(PPColor(I, 3, CtlBg(I))); Fg := GCol(PPColor(I, 1, -26));
-    If Dis Then Fg := 8;
+    If Dis Then Fg := TDs;
     GFillPS(K, 0, 0, X2, Y2, Bg);
     Cy := Y2 Div 2;
     If (T = BS_RADIOBUTTON) Or (T = BS_AUTORADIOBUTTON) Then
     Begin
-      GDiscPS(K, 7, Cy, 6, 8); GDiscPS(K, 7, Cy, 5, 15);
-      If WS0[I] <> 0 Then GDiscPS(K, 7, Cy, 2, 0);
+      GDiscPS(K, 7, Cy, 6, TDs); GDiscPS(K, 7, Cy, 5, TFl);
+      If WS0[I] <> 0 Then GDiscPS(K, 7, Cy, 2, TGl);
     End
     Else
     Begin
-      GFillPS(K, 1, Cy - 6, 14, Cy + 7, 15);
+      GFillPS(K, 1, Cy - 6, 14, Cy + 7, TFl);
       GSunkenPS(K, 1, Cy - 6, 14, Cy + 7);
-      If WS0[I] = 2 Then GFillPS(K, 4, Cy - 3, 11, Cy + 4, 8)
+      If WS0[I] = 2 Then GFillPS(K, 4, Cy - 3, 11, Cy + 4, TSh)
       Else If WS0[I] <> 0 Then
       Begin
-        GLinePS(K, 4, Cy, 6, Cy - 3, 0); GLinePS(K, 6, Cy - 3, 11, Cy + 3, 0);
-        GLinePS(K, 4, Cy + 1, 6, Cy - 2, 0); GLinePS(K, 6, Cy - 2, 11, Cy + 4, 0);
+        GLinePS(K, 4, Cy, 6, Cy - 3, TGl); GLinePS(K, 6, Cy - 3, 11, Cy + 3, TGl);
+        GLinePS(K, 4, Cy + 1, 6, Cy - 2, TGl); GLinePS(K, 6, Cy - 2, 11, Cy + 4, TGl);
       End;
     End;
     X := 20; Y := Cy - 8;
     GTextPS(K, X, Y, S, MaxI((X2 - X) Div 8, 0), Fg, Bg, False, True);
-    If Foc Then GDotPS(K, X - 2, MaxI(Y - 1, 0), MinI(X + Tw + 2, X2), MinI(Y + 17, Y2), 0);
+    If Foc Then GDotPS(K, X - 2, MaxI(Y - 1, 0), MinI(X + Tw + 2, X2), MinI(Y + 17, Y2), TGl);
   End;
 End;
 
@@ -11220,7 +11602,7 @@ Begin
   If K < 0 Then Exit;
   Mle := KindOf(I) = CK_MLE;
   A := Attr(PPColor(I, 1, -17), PPColor(I, 3, -47));
-  If (WStyle[I] And WS_DISABLED) <> 0 Then A := (A And $F0) Or 8;
+  If (WStyle[I] And WS_DISABLED) <> 0 Then A := (A And $F0) Or TDs;
   ASel := Attr(-33, -32);
   FillPS(K, 0, 0, WCX[I], WCY[I], 32, A);
   If GMode <> 0 Then GSunkenPS(K, 0, 0, WCX[I], WCY[I]);
@@ -11626,11 +12008,11 @@ Begin
   LSbGeom(I, L, A, Tp, Ts);
   If GMode <> 0 Then
   Begin
-    GFillPS(K, X1, Yb, X2, Yt, 7);
-    If GPsClip(K) Then GFillPat(PsOrgX[K] + X1, PsOrgY[K] + Yb, PsOrgX[K] + X2, PsOrgY[K] + Yt, 15, $AA, 0);
-    GButtonPS(K, X1, Yt - A, X2, Yt, 7, False); GArrowPS(K, X1, Yt - A, X2, Yt, 0, 0);
-    GButtonPS(K, X1, Yb, X2, Yb + A, 7, False); GArrowPS(K, X1, Yb, X2, Yb + A, 1, 0);
-    If Ts > 0 Then GButtonPS(K, X1, Yt - Tp - Ts, X2, Yt - Tp, 7, False);
+    GFillPS(K, X1, Yb, X2, Yt, TSb);
+    If GPsClip(K) Then GFillPat(PsOrgX[K] + X1, PsOrgY[K] + Yb, PsOrgX[K] + X2, PsOrgY[K] + Yt, TSp, $AA, 0);
+    GButtonPS(K, X1, Yt - A, X2, Yt, TFc, False); GArrowPS(K, X1, Yt - A, X2, Yt, 0, TGl);
+    GButtonPS(K, X1, Yb, X2, Yb + A, TFc, False); GArrowPS(K, X1, Yb, X2, Yb + A, 1, TGl);
+    If Ts > 0 Then GButtonPS(K, X1, Yt - Tp - Ts, X2, Yt - Tp, TFc, False);
   End
   Else
   Begin
@@ -11654,15 +12036,18 @@ End;
   le proprietaire l'a avance (extension d'OS2-Zero : petite image, comme
   un drapeau, devant le texte). Retour : position du texte, ou -1 }
 Function OwnerItem(I, Hps, Ix, It, X1, Y1, X2, Y2 : LongInt; Sel : Boolean) : LongInt;
-Var Oi : Array[0..11] Of LongInt;
+Var Oi : Array[0..11] Of LongInt; T : LongInt;
 Begin
   Oi[0] := HwOf(I); Oi[1] := Hps;
   If Sel Then Oi[2] := 1 Else Oi[2] := 0;
   Oi[3] := 0; Oi[4] := Oi[2]; Oi[5] := 0;
   Oi[6] := X1; Oi[7] := Y1; Oi[8] := X2; Oi[9] := Y2;
   Oi[10] := Ix; Oi[11] := ItHandle[It];
+  { le dessin du proprietaire n'est pas teinte par le theme }
+  T := ThOn; ThOn := 0;
   If SendM(OwnerH(I), WM_DRAWITEM, WId[I], LongInt(@Oi)) <> 0 Then OwnerItem := -1
   Else OwnerItem := MaxI(X1, MinI(Oi[6], X2));
+  ThOn := T;
 End;
 
 Procedure ListPaint(I : LongInt);
@@ -12046,7 +12431,7 @@ Begin
   K := BeginP(I);
   If K < 0 Then Exit;
   A := Attr(PPColor(I, 1, -17), PPColor(I, 3, -47));
-  If (WStyle[I] And WS_DISABLED) <> 0 Then A := (A And $F0) Or 8;
+  If (WStyle[I] And WS_DISABLED) <> 0 Then A := (A And $F0) Or TDs;
   FillPS(K, 0, 0, WCX[I], WCY[I], 32, A);
   GSunkenPS(K, 0, 0, WCX[I], WCY[I]);
   Y := EfY(I); Xr := WCX[I] - 20;
@@ -12103,8 +12488,10 @@ Begin
     Begin
       If GMode <> 0 Then
       Begin
-        GButtonPS(K - $50530001, WCX[I] - 18, 2, WCX[I] - 2, WCY[I] - 2, 7, False);
-        GArrowPS(K - $50530001, WCX[I] - 18, 2, WCX[I] - 2, WCY[I] - 2, 1, 0);
+        If ThCur <> 0 Then ThOn := 1;
+        GButtonPS(K - $50530001, WCX[I] - 18, 2, WCX[I] - 2, WCY[I] - 2, TFc, False);
+        GArrowPS(K - $50530001, WCX[I] - 18, 2, WCX[I] - 2, WCY[I] - 2, 1, TGl);
+        ThOn := 0;
       End
       Else CharPS(K - $50530001, WCX[I] - 8, EfY(I), 25, Attr(-17, -40));
       Dummy := WinReleasePS(K);
@@ -12178,20 +12565,20 @@ Begin
   SbGeom(I, L, A, Tp, Ts);
   Dis := (WStyle[I] And WS_DISABLED) <> 0;
   X2 := WCX[I]; Y2 := WCY[I];
-  GFillPS(K, 0, 0, X2, Y2, 7);
-  If GPsClip(K) Then GFillPat(PsOrgX[K], PsOrgY[K], PsOrgX[K] + X2, PsOrgY[K] + Y2, 15, $AA, 0);
-  If Dis Then Dc := 8 Else Dc := 0;
+  GFillPS(K, 0, 0, X2, Y2, TSb);
+  If GPsClip(K) Then GFillPat(PsOrgX[K], PsOrgY[K], PsOrgX[K] + X2, PsOrgY[K] + Y2, TSp, $AA, 0);
+  If Dis Then Dc := TDs Else Dc := TGl;
   If (WStyle[I] And SBS_VERT) <> 0 Then
   Begin
-    GButtonPS(K, 0, Y2 - A, X2, Y2, 7, False); GArrowPS(K, 0, Y2 - A, X2, Y2, 0, Dc);
-    GButtonPS(K, 0, 0, X2, A, 7, False); GArrowPS(K, 0, 0, X2, A, 1, Dc);
-    If (Not Dis) And (Ts > 0) Then GButtonPS(K, 0, Y2 - Tp - Ts, X2, Y2 - Tp, 7, False);
+    GButtonPS(K, 0, Y2 - A, X2, Y2, TFc, False); GArrowPS(K, 0, Y2 - A, X2, Y2, 0, Dc);
+    GButtonPS(K, 0, 0, X2, A, TFc, False); GArrowPS(K, 0, 0, X2, A, 1, Dc);
+    If (Not Dis) And (Ts > 0) Then GButtonPS(K, 0, Y2 - Tp - Ts, X2, Y2 - Tp, TFc, False);
   End
   Else
   Begin
-    GButtonPS(K, 0, 0, A, Y2, 7, False); GArrowPS(K, 0, 0, A, Y2, 2, Dc);
-    GButtonPS(K, X2 - A, 0, X2, Y2, 7, False); GArrowPS(K, X2 - A, 0, X2, Y2, 3, Dc);
-    If (Not Dis) And (Ts > 0) Then GButtonPS(K, Tp, 0, Tp + Ts, Y2, 7, False);
+    GButtonPS(K, 0, 0, A, Y2, TFc, False); GArrowPS(K, 0, 0, A, Y2, 2, Dc);
+    GButtonPS(K, X2 - A, 0, X2, Y2, TFc, False); GArrowPS(K, X2 - A, 0, X2, Y2, 3, Dc);
+    If (Not Dis) And (Ts > 0) Then GButtonPS(K, Tp, 0, Tp + Ts, Y2, TFc, False);
   End;
 End;
 
@@ -12700,6 +13087,71 @@ Begin
   MenuHit := R;
 End;
 
+{ Luna : menu systeme et boutons du titre a la facon de Windows XP, sur
+  le degrade de la barre de titre : carres arrondis bleus a bord blanc,
+  Fermer rouge (SC_CLOSE, ajoute par le theme), dessins blancs }
+Procedure GLunaCaps(I, K, N : LongInt; Act : Boolean);
+Var J, It, X, W, F, Cx, Cy, Fc, Wh, Y1, Y2 : LongInt; Lit, Sel : Boolean;
+Begin
+  F := WPar[I];
+  Lit := FrameLit(F);
+  If Lit Then Fc := GCol(-23) Else Fc := GCol(-22);
+  ThTitleBg(K, 0, 0, WCX[I], WCY[I], Fc, Lit);
+  Wh := ThC($FFFFFF, 15);
+  X := 0;
+  For J := 0 To N - 1 Do
+  Begin
+    It := ItAt(I, J);
+    If It >= 0 Then
+    Begin
+      W := MItemW(I, It);
+      Sel := Act And (WS0[I] = J);
+      Cx := X + W Div 2; Cy := WCY[I] Div 2;
+      Y1 := 2; Y2 := WCY[I] - 2;
+      Case ItId[It] Of
+        SC_SYSMENU :
+          Begin
+            { petite fenetre blanche a barre bleue }
+            GFillPS(K, Cx - 6, Cy - 5, Cx + 6, Cy + 5, Wh);
+            GFillPS(K, Cx - 5, Cy + 1, Cx + 5, Cy + 4, ThC($0A5EE8, 1));
+            GFramePS(K, Cx - 6, Cy - 5, Cx + 6, Cy + 5, ThC($0A246A, 1));
+          End;
+      Else
+        Begin
+          If ItId[It] = SC_CLOSE Then
+          Begin
+            If Sel Then GGradPS(K, X + 2, Y1 + 1, X + W - 2, Y2 - 1, $B02808, $E0603A, 4)
+            Else GGradPS(K, X + 2, Y1 + 1, X + W - 2, Y2 - 1, $F08A64, $C8380E, 12);
+          End
+          Else If Sel Then GGradPS(K, X + 2, Y1 + 1, X + W - 2, Y2 - 1, $1A48B8, $3C7CF0, 1)
+          Else If Lit Then GGradPS(K, X + 2, Y1 + 1, X + W - 2, Y2 - 1, $5C9CFA, $1E5CDC, 9)
+          Else GGradPS(K, X + 2, Y1 + 1, X + W - 2, Y2 - 1, $B4C8F2, $8CA4E4, 3);
+          GRoundPS(K, X + 1, Y1, X + W - 1, Y2, Wh);
+          Case ItId[It] Of
+            SC_MINIMIZE : GFillPS(K, Cx - 4, Cy - 5, Cx + 2, Cy - 2, Wh);
+            SC_MAXIMIZE, SC_RESTORE :
+              If (F > 1) And ((WStyle[F] And WS_MAXIMIZED) <> 0) Then
+              Begin
+                GFramePS(K, Cx - 5, Cy - 5, Cx + 2, Cy + 2, Wh); GFillPS(K, Cx - 5, Cy + 1, Cx + 2, Cy + 3, Wh);
+                GFillPS(K, Cx - 2, Cy + 3, Cx + 5, Cy + 5, Wh); GFillPS(K, Cx + 3, Cy - 1, Cx + 5, Cy + 3, Wh);
+              End
+              Else
+              Begin
+                GFramePS(K, Cx - 5, Cy - 5, Cx + 5, Cy + 5, Wh); GFillPS(K, Cx - 5, Cy + 2, Cx + 5, Cy + 5, Wh);
+              End;
+            SC_CLOSE :
+              Begin
+                GLinePS(K, Cx - 4, Cy - 4, Cx + 3, Cy + 3, Wh); GLinePS(K, Cx - 3, Cy - 4, Cx + 4, Cy + 3, Wh);
+                GLinePS(K, Cx - 4, Cy + 3, Cx + 3, Cy - 4, Wh); GLinePS(K, Cx - 3, Cy + 3, Cx + 4, Cy - 4, Wh);
+              End;
+          End;
+        End;
+      End;
+      X := X + W;
+    End;
+  End;
+End;
+
 { ecran graphique : barre d'actions, menu deroulant, menu systeme et
   boutons de reduction et d'agrandissement }
 Procedure GMenuPaint(I, K : LongInt);
@@ -12708,6 +13160,11 @@ Begin
   Fg := GCol(-18); Bg := GCol(-21); Hf := GCol(-45); Hb := GCol(-44); Df := GCol(-46);
   N := ItCnt(I);
   Act := (WS1[MenuRoot(I)] <> 0) Or Not IsBar(I);
+  If ((WId[I] = FID_SYSMENU) Or (WId[I] = FID_MINMAX)) And (ThCur = 2) Then
+  Begin
+    GLunaCaps(I, K, N, Act);
+    Exit;
+  End;
   If (WId[I] = FID_SYSMENU) Or (WId[I] = FID_MINMAX) Then
   Begin
     F := WPar[I];
@@ -12719,7 +13176,7 @@ Begin
       Begin
         W := MItemW(I, It);
         Sel := Act And (WS0[I] = J);
-        GButtonPS(K, X, 0, X + W, WCY[I], 7, Sel);
+        GButtonPS(K, X, 0, X + W, WCY[I], TFc, Sel);
         Cx := X + W Div 2; Cy := WCY[I] Div 2;
         If Sel Then
         Begin
@@ -12728,21 +13185,25 @@ Begin
         Case ItId[It] Of
           SC_SYSMENU :
             Begin
-              GFillPS(K, Cx - 5, Cy - 1, Cx + 6, Cy + 2, 15); GFramePS(K, Cx - 6, Cy - 2, Cx + 7, Cy + 3, 0);
+              GFillPS(K, Cx - 5, Cy - 1, Cx + 6, Cy + 2, TLt); GFramePS(K, Cx - 6, Cy - 2, Cx + 7, Cy + 3, TGl);
             End;
           SC_MINIMIZE :
-            GFramePS(K, Cx - 2, Cy - 2, Cx + 3, Cy + 3, 0);
+            GFramePS(K, Cx - 2, Cy - 2, Cx + 3, Cy + 3, TGl);
           SC_MAXIMIZE, SC_RESTORE :
             If (F > 1) And ((WStyle[F] And WS_MAXIMIZED) <> 0) Then
             Begin
-              GFramePS(K, Cx - 5, Cy - 5, Cx + 3, Cy + 3, 0); GFramePS(K, Cx - 2, Cy - 2, Cx + 6, Cy + 6, 0);
+              GFramePS(K, Cx - 5, Cy - 5, Cx + 3, Cy + 3, TGl); GFramePS(K, Cx - 2, Cy - 2, Cx + 6, Cy + 6, TGl);
             End
             Else
             Begin
-              GFramePS(K, Cx - 6, Cy - 6, Cx + 7, Cy + 7, 0); GFramePS(K, Cx - 6, Cy + 4, Cx + 7, Cy + 7, 0);
+              GFramePS(K, Cx - 6, Cy - 6, Cx + 7, Cy + 7, TGl); GFramePS(K, Cx - 6, Cy + 4, Cx + 7, Cy + 7, TGl);
+            End;
+          SC_CLOSE :
+            Begin
+              GLinePS(K, Cx - 4, Cy - 4, Cx + 4, Cy + 4, TGl); GLinePS(K, Cx - 4, Cy + 4, Cx + 4, Cy - 4, TGl);
             End;
         Else
-          GTextPS(K, X + (W - GTextW(ItTextGet(It), True)) Div 2, (WCY[I] - 16) Div 2, ItTextGet(It), 3, 0, 7, False, True);
+          GTextPS(K, X + (W - GTextW(ItTextGet(It), True)) Div 2, (WCY[I] - 16) Div 2, ItTextGet(It), 3, TGl, TFc, False, True);
         End;
         X := X + W;
       End;
@@ -12751,8 +13212,10 @@ Begin
   End;
   If IsBar(I) Then
   Begin
+    { Luna : barre de menus beige (face), menus deroulants blancs }
+    If ThCur = 2 Then Bg := TFc;
     GFillPS(K, 0, 0, WCX[I], WCY[I], Bg);
-    GFillPS(K, 0, 0, WCX[I], 1, 8);
+    GFillPS(K, 0, 0, WCX[I], 1, TSh);
     For J := 0 To N - 1 Do
     Begin
       It := ItAt(I, J);
@@ -12762,7 +13225,7 @@ Begin
         { ligne Tb de la barre : de WCY - (Tb + 1) * MenuH a WCY - Tb * MenuH }
         MBarPosW(I, WCX[I], J, X, Tb);
         Y := WCY[I] - (Tb + 1) * MenuH;
-        If (ItStyle[It] And MIS_SEPARATOR) <> 0 Then GFillPS(K, X + 3, Y + 3, X + 4, Y + MenuH - 3, 8)
+        If (ItStyle[It] And MIS_SEPARATOR) <> 0 Then GFillPS(K, X + 3, Y + 3, X + 4, Y + MenuH - 3, TSh)
         Else
         Begin
           C := Fg;
@@ -12780,8 +13243,8 @@ Begin
   End;
   { menu deroulant }
   GFillPS(K, 0, 0, WCX[I], WCY[I], Bg);
-  GFramePS(K, 0, 0, WCX[I], WCY[I], 0);
-  GBevelPS(K, 1, 1, WCX[I] - 1, WCY[I] - 1, 15, 8, 1);
+  GFramePS(K, 0, 0, WCX[I], WCY[I], TDk);
+  GBevelPS(K, 1, 1, WCX[I] - 1, WCY[I] - 1, TLt, TSh, 1);
   For J := 0 To N - 1 Do
   Begin
     It := ItAt(I, J);
@@ -12790,8 +13253,8 @@ Begin
     Begin
       If (ItStyle[It] And MIS_SEPARATOR) <> 0 Then
       Begin
-        GFillPS(K, MPad + 3, Y + MRowH Div 2, WCX[I] - MPad - 3, Y + MRowH Div 2 + 1, 8);
-        GFillPS(K, MPad + 3, Y + MRowH Div 2 - 1, WCX[I] - MPad - 3, Y + MRowH Div 2, 15);
+        GFillPS(K, MPad + 3, Y + MRowH Div 2, WCX[I] - MPad - 3, Y + MRowH Div 2 + 1, TSh);
+        GFillPS(K, MPad + 3, Y + MRowH Div 2 - 1, WCX[I] - MPad - 3, Y + MRowH Div 2, TLt);
       End
       Else
       Begin
@@ -12834,7 +13297,7 @@ Begin
     EndP(K);
     Exit;
   End;
-  A := Attr(-18, -21); AH := Attr(-45, -44); AD := (A And $F0) Or 8;
+  A := Attr(-18, -21); AH := Attr(-45, -44); AD := (A And $F0) Or TDs;
   FillPS(K, 0, 0, WCX[I], WCY[I], 32, A);
   N := ItCnt(I);
   Act := (WS1[MenuRoot(I)] <> 0) Or Not IsBar(I);
@@ -15192,6 +15655,7 @@ Begin
       Exit;
     End;
   End;
+  ThColors;
   InvalScreen(0, 0, ScrCX, ScrCY);
   Dummy := WinBroadcastMsg(HWND_DESKTOP, WM_SYSCOLORCHANGE, 0, 0, 1 Or 4);
   WinSetSysColors := 1;
@@ -16597,6 +17061,7 @@ Begin
     SysClr[47] := $FFFFFF; SysClr[42] := $FFFFFF;
   End;
   WCX[0] := ScrCX; WCY[0] := ScrCY;
+  ThColors;
 End;
 
 { PMMODE=TEXTE dans l'environnement : PM reste en mode texte }
@@ -19044,7 +19509,9 @@ exports
   WinQueryFramebuffer Index 1012 Name 'WINQUERYFRAMEBUFFER',
   WinCxWidth Index 1013 Name 'WINCXWIDTH',
   WinCxCut Index 1014 Name 'WINCXCUT',
-  WinQueryPtrSprite Index 1015 Name 'WINQUERYPTRSPRITE';
+  WinQueryPtrSprite Index 1015 Name 'WINQUERYPTRSPRITE',
+  WinSetTheme Index 1016 Name 'WINSETTHEME',
+  WinQueryTheme Index 1017 Name 'WINQUERYTHEME';
 
 Var
   InitI : LongInt;
@@ -19072,6 +19539,8 @@ BEGIN
   PhysInput := 1;
   SysValDefaults;
   SysClrDefaults;
+  ThCur := 0; ThOn := 0;
+  ThColors;
   AtbUse[0] := 1;
   MyMod := 0;
   InitDone := 0;

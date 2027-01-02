@@ -13033,3 +13033,21 @@ valait X : les trois sont traduits pour le Cray-1 (la multiplication
 par 64 doublements et additions). C:\COS\BONJOUR.JOB le montre (7! =
 5040, boucle For ... DownTo). Limite qui reste avec -CCRAY1 : une
 variable ne garde que 16 bits (convention de CRAYRUN).
+
+Configuration du systeme : Apparence / theme (nouveau, demande 397)
+-------------------------------------------------------------------
+
+L'objet Apparence / theme du dossier Configuration du systeme choisit
+l'apparence de tout le systeme : Mode classique (OS/2 Warp, gris, le
+defaut), Mode sombre (fonds noirs, texte clair), Mode Luna (titres
+bleus en degrade, coins arrondis, bouton de fermeture rouge, facon
+Windows XP) ou Mode Diablo (rouge et noir). Le carnet montre un apercu
+du theme choisi ; Appliquer redessine aussitot les cadres, titres,
+menus, boutons, champs, listes et dialogues de tous les programmes,
+Annuler rend le theme d'avant, Par defaut revient au mode classique.
+Le choix est garde dans OS2.INI (PMSHELL, THEME) et retabli au
+demarrage. En 256 couleurs ou plus, chaque theme a ses nuances ; en 16
+couleurs, il prend les couleurs du VGA les plus proches. Le dessin des
+programmes eux-memes (zone cliente, jeux, images) n'est pas touche.
+Pour les programmeurs : WINSETTHEME (ordinal 1016) et WINQUERYTHEME
+(ordinal 1017) de PMWIN.DLL.
