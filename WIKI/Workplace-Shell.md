@@ -25,6 +25,7 @@ Le **Workplace Shell** est le bureau d'OS/2 : des dossiers d'objets, des icônes
 - [Dossiers : programmes Linux (ELF) (nouveau, demande 230)](#dossiers--programmes-linux-elf-nouveau-demande-230)
 - [Dossiers : programmes macOS (Mach-O) (nouveau, demande 240)](#dossiers--programmes-macos-mach-o-nouveau-demande-240)
 - [Configuration du système : objet Imprimante (nouveau, demande 336)](#configuration-du-système--objet-imprimante-nouveau-demande-336)
+- [Configuration du système : objet Apparence / thème (nouveau, demande 397)](#configuration-du-système--objet-apparence--thème-nouveau-demande-397)
 
 ## Bureau PMSHELL.EXE (Workplace Shell)
 
@@ -508,3 +509,39 @@ Un double clic ouvre la fenêtre <b>Imprimante - file d'attente</b> du LaunchPad
 Fonctionnement : l'objet (<code>OB_PRINTER</code>, icône <code>IC_PRINTER</code> de <code>PMSHELL.PAS</code>) lance <code>LAUNCHPD.EXE /IMPRIMANTE</code>. Ce mode du LaunchPad ne crée pas de deuxième barre : s'il trouve la barre déjà ouverte (fenêtre de classe <code>LPBar</code> dont le numéro est gardé dans OS2.INI, application LAUNCHPAD, clef HWND), il lui envoie le message <code>WM_USER + 4</code> (la barre ouvre sa fenêtre Imprimante, ou la ramène au premier plan si elle est déjà ouverte) et se termine aussitôt ; sinon, il ouvre seul la fenêtre Imprimante et se termine quand elle est fermée.
 
 Essai (QEMU, CD en direct, bureau en français) : Système OS2-Zero → Configuration du système : l'objet Imprimante et son icône sont entre Gestion de l'alimentation et Pays ; double clic sur Imprimante : la fenêtre « Imprimante - file d'attente » s'ouvre (« IBM Null (LPT1) - Aucun travail en attente. »), avec la barre du LaunchPad ouverte (message envoyé à la barre). Le cas sans barre du LaunchPad (fenêtre ouverte par <code>LAUNCHPD /IMPRIMANTE</code> lui-même) n'a pas été essayé dans QEMU.
+
+## Configuration du système : objet Apparence / thème (nouveau, demande 397)
+
+Le dossier <b>Configuration du système</b> (Système OS2-Zero → Configuration du système) a un nouvel objet, <b>Apparence / thème</b>, placé après Couleurs du bureau, avec son icône dessinée en GPI : une petite fenêtre partagée en quatre bandes (titre bleu foncé et fond gris du mode classique, noir du mode sombre, bleu et blanc de Luna, rouge de Diablo) et un pinceau à la touffe rouge. Il choisit l'apparence de <b>tout le système</b> : cadres, barres de titre actives et inactives, menus, boutons, cases à cocher, boutons radio, champs de saisie, listes, barres de défilement et fonds des dialogues de tous les programmes.
+
+<table>
+	<tr><th>Thème</th><th>Apparence</th></tr>
+	<tr><td><b>Mode classique</b> (par défaut)</td><td>L'apparence d'OS/2 Warp : boîtes de dialogue grises, reliefs gris, titre actif bleu foncé. C'est le dessin d'avant la demande, <b>au pel près</b>.</td></tr>
+	<tr><td><b>Mode sombre</b> (Dark Mode)</td><td>Fonds noirs et gris très foncés, texte clair, reliefs gris foncé, choix en bleu ; bureau noir.</td></tr>
+	<tr><td><b>Mode Luna</b> (façon Windows XP)</td><td>Barre de titre bleue en dégradé, titre à gauche en gras, coins arrondis, boutons de réduction et d'agrandissement bleus arrondis et bouton de fermeture rouge (ajouté aux cadres qui ont des boutons de réduction), boutons en dégradé blanc et beige à bord bleu, menus et dialogues beige clair ; bureau bleu.</td></tr>
+	<tr><td><b>Mode Diablo</b></td><td>Rouge et noir : titres rouges en dégradé, menus rouge sombre au texte jaune, champs et listes noirs, choix en rouge ; bureau rouge foncé.</td></tr>
+</table>
+
+Le carnet <b>Apparence / thème - Paramètres</b> (une page, Thème) a les quatre boutons radio, un <b>aperçu</b> dessiné (une petite fenêtre sur le bureau avec sa barre de titre et ses boutons, un menu, une étiquette, un champ, une sélection et un bouton, aux couleurs du thème choisi, redessiné à chaque clic) et les boutons <b>Appliquer</b>, <b>Annuler</b> (rend le thème d'avant l'ouverture du carnet), <b>Par défaut</b> (mode classique) et <b>Aide</b>. Une ligne dit si l'écran montre les nuances du thème (256 couleurs ou plus) ou les couleurs proches du VGA (16 couleurs).
+
+<img width="640" height="480" alt="OS2-Zero : carnet Apparence / thème, aperçu du mode Luna, fenêtres encore en mode classique" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/THEME_CARNET.png" />
+
+Appliquer change le thème <b>tout de suite</b>, sans redémarrer : PMWIN redessine tout l'écran et envoie WM_SYSCOLORCHANGE à toutes les fenêtres. Le choix est gardé dans OS2.INI (application PMSHELL, clé <code>THEME</code> : 0 classique, 1 sombre, 2 Luna, 3 Diablo) et rétabli par le bureau à chaque démarrage, juste après la création de sa file de messages. Le bureau prend la couleur du thème (noir, bleu, rouge foncé) ; la couleur choisie dans Couleurs du bureau pour le mode classique est gardée (clé <code>COULEUR_CLASSIQUE</code>) et revient avec le mode classique.
+
+<img width="640" height="480" alt="OS2-Zero en mode sombre : Bloc-notes et son menu Fichier sur le bureau noir" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/THEME_SOMBRE.png" />
+
+<img width="640" height="480" alt="OS2-Zero en mode Luna : Bloc-notes, titre bleu en dégradé, boutons arrondis et bouton de fermeture rouge" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/THEME_LUNA.png" />
+
+<img width="640" height="480" alt="OS2-Zero en mode Diablo : Bloc-notes et son menu Fichier en rouge et noir" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/THEME_DIABLO.png" />
+
+<img width="640" height="480" alt="OS2-Zero en mode classique : Bloc-notes et son menu Fichier, dessin identique à celui d'avant les thèmes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/THEME_CLASSIQUE.png" />
+
+<img width="640" height="480" alt="OS2-Zero en mode Diablo : bureau rouge foncé, dossiers Système OS2-Zero et Configuration du système avec l'objet Apparence / thème" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/THEME_DIABLO_BUREAU.png" />
+
+Essais (QEMU) : sur le CD en direct, chaque thème appliqué par le carnet (un démarrage par thème : aperçu redessiné à chaque bouton radio, bureau et fenêtres ouvertes redessinés aussitôt) ; sur un disque dur (image faite par MIGTOOLS) : mode Diablo appliqué, redémarrage de la machine, le bureau revient en mode Diablo (bureau rouge foncé, dossiers rouges) ; puis Luna et Appliquer, Annuler (retour à Diablo), Par défaut (retour au mode classique et au bureau cyan) et Aide.
+
+Le thème est fait dans PMWIN (voir [Thèmes de l'apparence](Presentation-Manager#thèmes-de-lapparence--classique-sombre-luna-diablo-nouveau-demande-397)) : le bureau appelle seulement <code>WinSetTheme</code> et <code>WinQueryTheme</code>. Le contenu des fenêtres que les programmes dessinent eux-mêmes (zone cliente du Bloc-notes, pages grises des carnets du bureau, dessin des jeux) n'est pas touché ; les contrôles d'un programme qui en a fixé le fond (PP_BACKGROUNDCOLOR) gardent ce fond, comme les étiquettes grises du dialogue Ouvrir du Bloc-notes.
+
+<b>Corrigé en passant</b> : une couleur du bureau dont la valeur RVB va de 0 à 255 était prise par WinFillRect pour un index de couleur : Noir donnait un bureau gris clair (index 0, CLR_BACKGROUND) et Bleu un bureau noir (valeur 255 prise pour un index de la table logique des couleurs), vus dans QEMU ; Bleu foncé (valeur 128) passait par le même chemin. Ces couleurs sont maintenant marquées comme RVB directes (<code>DeskRgb</code> de PMSHELL.PAS).
+
+Limites : le nom de l'objet n'est pas encore traduit dans les autres langues du bureau ; les pages des carnets du bureau restent grises, et les cases à cocher et boutons radio posés dessus prennent les couleurs du thème ; le fond du bureau reste une des 16 couleurs du VGA.

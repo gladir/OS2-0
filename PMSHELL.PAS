@@ -91,6 +91,15 @@ Program PMSHELL;
   CMD, RUN programme, BATCH fichier, VIEW fichier, WINLIST, HELP, INFO,
   SHUTDOWN.
 
+  Apparence / theme (Configuration du systeme, demande 397) : carnet a une
+  page, quatre boutons radio (Mode classique, Mode sombre, Mode Luna, Mode
+  Diablo), apercu dessine en couleurs RVB (ThPrevPaint), Appliquer,
+  Annuler, Par defaut, Aide. Le theme est celui de tout le systeme
+  (WINSETTHEME de PMWIN : cadres, titres, menus, controles), applique
+  tout de suite, garde dans OS2.INI (PMSHELL, THEME) et retabli au
+  demarrage apres WinCreateMsgQueue ; le bureau prend la couleur du theme
+  (COULEUR_CLASSIQUE garde celle du mode classique).
+
   Parametres du systeme (Systeme OS2-Zero, Configuration du systeme :
   Systeme, Souris, Couleurs du bureau ; menu du bureau : Parametres du
   systeme...) : carnet a onglets "Systeme - Parametres" : Ecran
@@ -633,6 +642,14 @@ Const
     travaux du spouleur PMSPL, Imprimer..., Pilote... pour le modele et
     le port). OB_PRINTER : objet abstrait, sans fichier }
   IC_PRINTER = 3360; OB_PRINTER = 177;
+  { Configuration du systeme : Apparence / theme (demande 397) : carnet du
+    theme de tout le systeme (Mode classique, Mode sombre, Mode Luna,
+    Mode Diablo ; WINSETTHEME de PMWIN) : petite fenetre dont la barre de
+    titre et le fond sont partages en quatre bandes (gris et bleu du mode
+    classique, noir du mode sombre, bleu et beige de Luna, rouge de
+    Diablo) et pinceau. OB_THEME : objet abstrait, sans fichier ; numeros
+    pris a l'ecart de la suite }
+  IC_THEME = 3971; OB_THEME = 197; ThTitle = 'Apparence / th'#138'me';
   { Technologie : Calendrier agricole (CALAGRIC.PAS, demande 337 : portage
     de CALAGRIC.PAS du depot AlimBase) : page de calendrier blanche a
     bandeau rouge et anneaux gris, quadrillee, et pousse verte (tige et
@@ -812,6 +829,10 @@ Var
   WlViews, WlNS : LongInt;
   { parametres du systeme (OS2.INI, application PMSHELL) }
   DeskColor : LongInt;                     { couleur du fond du bureau (RVB) }
+  { theme de l'apparence (OS2.INI : THEME ; COULEUR_CLASSIQUE, couleur
+    du bureau gardee pour le retour au mode classique) : applique, choisi
+    dans le carnet, a l'ouverture du carnet (Annuler) }
+  CfgTheme, ThSel, ThUndo : LongInt;
   CfgConf : Array[0..2] Of LongInt;        { confirmer : dossier, objet, arret }
   CfgTitle, CfgWin, CfgLogo, CfgDbl, CfgSwap, CfgClr : LongInt;
   { arriere-plan du bureau (OS2.INI : FOND_IMAGE, FOND_FICHIER, FOND_MODE) :
@@ -958,6 +979,12 @@ Function WinResumeScreen : LongInt; External 'PMWIN' Name 'WINRESUMESCREEN';
 Function WinQueryScreenTaken : LongInt; External 'PMWIN' Name 'WINQUERYSCREENTAKEN';
 Function WinSetScreenMode(W, H, Bits : LongInt) : LongInt; External 'PMWIN' Name 'WINSETSCREENMODE';
 Function WinQueryScreenMode(P : LongInt) : LongInt; External 'PMWIN' Name 'WINQUERYSCREENMODE';
+{ theme de l'apparence de tout le systeme (demande 397) : 0 classique,
+  1 sombre, 2 Luna, 3 Diablo }
+Function WinSetTheme(N : LongInt) : LongInt; External 'PMWIN' Name 'WINSETTHEME';
+Function WinQueryTheme : LongInt; External 'PMWIN' Name 'WINQUERYTHEME';
+Function GpiCreateLogColorTable(Hps, Opt, Fmt, St, N, P : LongInt) : LongInt; External 'PMGPI';
+Function GpiCharStringAt(Hps, P, N, S : LongInt) : LongInt; External 'PMGPI';
 Function WinSetSysValue(HD, Ix, V : LongInt) : LongInt; External 'PMWIN';
 Function WinStartTimer(Hab, H, Id, Dt : LongInt) : LongInt; External 'PMWIN';
 Function WinStopTimer(Hab, H, Id : LongInt) : LongInt; External 'PMWIN';
@@ -23178,6 +23205,7 @@ Begin
     OB_KEYBOARD : Icon := IC_KEYBOARD;
     OB_CLOCKSET : Icon := IC_CLOCKSET;
     OB_PRINTER : Icon := IC_PRINTER;
+    OB_THEME : Icon := IC_THEME;
     OB_COUNTRY : Icon := IC_GLOBE;
     OB_COLORS : Icon := IC_PALETTE;
     OB_LANG : Icon := IC_LANG;
@@ -24519,6 +24547,9 @@ Begin
         Dummy := NewItem(V, IC_MOUSE, OB_MOUSE, MouseTitle, '');
         Dummy := NewItem(V, IC_KEYBOARD, OB_KEYBOARD, KbdTitle, '');
         Dummy := NewItem(V, IC_PALETTE, OB_COLORS, 'Couleurs du bureau', '');
+        { Apparence / theme : Mode classique, sombre, Luna ou Diablo pour
+          tout le systeme (demande 397) }
+        Dummy := NewItem(V, IC_THEME, OB_THEME, ThTitle, '');
         Dummy := NewItem(V, IC_LANG, OB_LANG, 'Langue', '');
         { Date et heure : carnet de l'horloge du systeme (Horloge systeme
           de Warp ; demande 165) }
@@ -30026,6 +30057,27 @@ Begin
         GBox(Hps, X + 24, Y + 16, X + 29, Y + 19, CLR_GREEN, DRO_FILL);
         GBox(Hps, X + 25, Y + 15, X + 27, Y + 20, CLR_GREEN, DRO_FILL);
       End;
+    IC_THEME :
+      Begin
+        { fenetre partagee en quatre bandes : classique (titre bleu fonce,
+          fond gris), sombre (noir), Luna (titre bleu, fond beige rendu en
+          blanc), Diablo (rouge) }
+        FBox(Hps, X + 1, Y + 3, X + 28, Y + 28, CLR_PALEGRAY, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 22, X + 7, Y + 27, CLR_DARKBLUE, DRO_FILL);
+        GBox(Hps, X + 8, Y + 4, X + 14, Y + 27, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 8, Y + 22, X + 14, Y + 27, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 15, Y + 4, X + 21, Y + 21, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 15, Y + 22, X + 21, Y + 27, CLR_BLUE, DRO_FILL);
+        GBox(Hps, X + 22, Y + 4, X + 27, Y + 27, CLR_DARKRED, DRO_FILL);
+        GBox(Hps, X + 22, Y + 22, X + 27, Y + 27, CLR_RED, DRO_FILL);
+        GLn(Hps, X + 2, Y + 21, X + 27, Y + 21, CLR_BLACK);
+        { pinceau : manche brun, virole grise, touffe rouge }
+        GLn(Hps, X + 30, Y + 20, X + 21, Y + 9, CLR_BROWN);
+        GLn(Hps, X + 31, Y + 19, X + 22, Y + 8, CLR_BROWN);
+        GLn(Hps, X + 21, Y + 8, X + 19, Y + 6, CLR_DARKGRAY);
+        GLn(Hps, X + 22, Y + 7, X + 20, Y + 5, CLR_DARKGRAY);
+        GBox(Hps, X + 16, Y + 1, X + 19, Y + 4, CLR_RED, DRO_FILL);
+      End;
     IC_PRINTER :
       Begin
         { feuille blanche lignee qui entre par le haut }
@@ -33395,6 +33447,7 @@ Begin
     { Imprimante : la barre du LaunchPad ouvre sa fenetre Imprimante, ou
       un LaunchPad sans barre l'ouvre seul (LAUNCHPD /IMPRIMANTE) }
     OB_PRINTER : RunPm('C:\LAUNCHPD.EXE', '/IMPRIMANTE');
+    OB_THEME : OpenNb(6, 0);
     OB_COLORS : OpenNotebook(6);
     OB_LANG : OpenNotebook(7);
     OB_COUNTRY : OpenNb(2, 0);
@@ -34502,10 +34555,21 @@ Begin
   Dummy := WinSetPointerStyle(1 + CfgPtrBig, CfgPtrInv, L);
 End;
 
+{ couleur RVB du bureau de rang Ix ("Couleurs du bureau") ; une valeur
+  de 0 a 255 (noir $000000, bleu fonce $000080, bleu $0000FF) se
+  confondrait avec un index de couleur de WinFillRect (0 : CLR_BACKGROUND,
+  gris clair ; 16 a 255 : table logique) : elle est marquee $01000000
+  (couleur RVB directe) }
+Function DeskRgb(Ix : LongInt) : LongInt;
+Begin
+  DeskRgb := ClrRgbTab[Ix];
+  If ClrRgbTab[Ix] <= 255 Then DeskRgb := ClrRgbTab[Ix] Or $01000000;
+End;
+
 Procedure ApplySettings;
 Begin
   If (CfgClr < 0) Or (CfgClr > 15) Then CfgClr := 0;
-  DeskColor := ClrRgbTab[CfgClr];
+  DeskColor := DeskRgb(CfgClr);
   Dummy := WinSetSysValue(HWND_DESKTOP, SV_DBLCLKTIME, CfgDbl);
   Dummy := WinSetSysValue(HWND_DESKTOP, SV_SWAPBUTTON, CfgSwap);
   ApplyMouse;
@@ -35249,6 +35313,7 @@ Begin
   If NbKind = 1 Then TabCnt := 6 Else If NbKind = 2 Then TabCnt := 5 Else If NbKind = 3 Then TabCnt := 3
   Else If NbKind = 4 Then TabCnt := 2
   Else If NbKind = 5 Then TabCnt := 2
+  Else If NbKind = 6 Then TabCnt := 1
   Else TabCnt := NbTabs;
 End;
 
@@ -35260,6 +35325,7 @@ Begin
   Begin
     If K = 0 Then TabName := Tr('Date/Heure') Else TabName := Tr('Affichage');
   End
+  Else If NbKind = 6 Then TabName := Tr('Th'#138'me')
   Else If NbKind = 3 Then
   Begin
     If K = 0 Then TabName := Tr('Programme') Else If K = 1 Then TabName := Tr('Session')
@@ -37077,6 +37143,146 @@ Begin
   NbBusy := 0;
 End;
 
+{ --- carnet Apparence / theme (NbKind = 6, demande 397) --- }
+Const
+  { apercu : couleurs de chaque theme (0 classique, 1 sombre, 2 Luna,
+    3 Diablo) : bureau, bordure, haut et bas du titre, texte du titre,
+    menu, texte du menu, fond du dialogue, texte, face d'un bouton, bord
+    sombre, fond d'un champ, texte du champ, selection, texte choisi,
+    bord clair, texte d'un bouton, contour ; en 256 couleurs ou plus puis
+    en 16 couleurs (celles que PMWIN emploie alors) }
+  ThPrevRich : Array[0..71] Of LongInt = (
+    $00AAAA, $AAAAAA, $0000AA, $0000AA, $FFFFFF, $AAAAAA, $000000, $AAAAAA, $000000,
+    $AAAAAA, $000000, $FFFFFF, $000000, $0000AA, $FFFFFF, $FFFFFF, $000000, $000000,
+    $000000, $3C3C3C, $3C3C3C, $3C3C3C, $EBEBEB, $1E1E1E, $EBEBEB, $1E1E1E, $EBEBEB,
+    $3C3C3C, $1E1E1E, $1E1E1E, $EBEBEB, $0E5A9A, $EBEBEB, $787878, $EBEBEB, $1E1E1E,
+    $0000AA, $0054E3, $3D8EF8, $0042C0, $FFFFFF, $ECE9D8, $000000, $ECE9D8, $000000,
+    $F4F2EA, $003C74, $FFFFFF, $000000, $316AC5, $FFFFFF, $FFFFFF, $000000, $0831D9,
+    $AA0000, $D0281E, $E8402A, $580606, $FFEDE0, $7A1010, $F0C060, $140404, $F0C060,
+    $7A1010, $140404, $140404, $FFEDE0, $D0281E, $FFEDE0, $D0281E, $FFEDE0, $140404);
+  ThPrevVga : Array[0..71] Of LongInt = (
+    $00AAAA, $AAAAAA, $0000AA, $0000AA, $FFFFFF, $AAAAAA, $000000, $AAAAAA, $000000,
+    $AAAAAA, $000000, $FFFFFF, $000000, $0000AA, $FFFFFF, $FFFFFF, $000000, $000000,
+    $000000, $555555, $555555, $555555, $FFFFFF, $000000, $FFFFFF, $000000, $FFFFFF,
+    $555555, $000000, $000000, $FFFFFF, $0000AA, $FFFFFF, $AAAAAA, $FFFFFF, $000000,
+    $0000AA, $5555FF, $5555FF, $5555FF, $FFFFFF, $AAAAAA, $000000, $AAAAAA, $000000,
+    $FFFFFF, $0000AA, $FFFFFF, $000000, $0000AA, $FFFFFF, $FFFFFF, $000000, $0000AA,
+    $AA0000, $FF5555, $FF5555, $FF5555, $FFFFFF, $AA0000, $FFFF55, $000000, $FFFF55,
+    $AA0000, $000000, $000000, $FFFFFF, $FF5555, $FFFFFF, $FF5555, $FFFFFF, $000000);
+  { couleur du bureau de chaque theme (rang de "Couleurs du bureau") :
+    noir, bleu, rouge fonce ; le mode classique reprend la sienne }
+  ThDeskIx : Array[0..3] Of LongInt = (0, 15, 8, 3);
+  ThName : Array[0..3] Of String[40] = ('Mode classique (OS/2 Warp, gris)', 'Mode sombre (Dark Mode)',
+                                        'Mode Luna (fa'#135'on Windows XP)', 'Mode Diablo (rouge et noir)');
+
+Procedure ThBuild;
+Var K : LongInt; M : Array[0..3] Of LongInt;
+Begin
+  NbBusy := 1;
+  NbText(0, 0, 330, 'Apparence de tout le syst'#138'me :');
+  For K := 0 To 3 Do
+    If K = 0 Then Dummy := NbCheck(10, 20, 300, 675, ThName[K], ThSel = K, BS_AUTORADIOBUTTON Or WS_GROUP)
+    Else Dummy := NbCheck(10, 20 + 22 * K, 300, 675 + K, ThName[K], ThSel = K, BS_AUTORADIOBUTTON);
+  M[0] := 640; M[1] := 480; M[2] := 4;
+  Dummy := WinQueryScreenMode(LongInt(@M));
+  If M[2] >= 8 Then NbText(0, 254, 330, 'Nuances du th'#138'me : '#130'cran de 256 couleurs ou plus.')
+  Else NbText(0, 254, 330, #144'cran de 16 couleurs : couleurs du VGA proches.');
+  Dummy := NbButton(0, 290, 80, 670, 'Appliquer');
+  Dummy := NbButton(84, 290, 76, 671, 'Annuler');
+  Dummy := NbButton(164, 290, 92, 672, 'Par d'#130'faut');
+  Dummy := NbButton(260, 290, 60, 673, 'Aide');
+  NbBusy := 0;
+End;
+
+{ apercu du theme choisi (ThSel) : petite fenetre sur le bureau (titre,
+  boutons, menu, texte, champ, selection, bouton), page de YTop 112 a 248 }
+Var ThPvH, ThPvT, ThPvHt : LongInt;
+
+{ y de l'ecran du haut de la rangee Y de la page }
+Function ThPvYb(Y : LongInt) : LongInt;
+Begin
+  ThPvYb := ThPvHt - 18 - Y;
+End;
+
+Function ThPv(E : LongInt) : LongInt;
+Var M : Array[0..3] Of LongInt;
+Begin
+  M[0] := 640; M[1] := 480; M[2] := 4;
+  Dummy := WinQueryScreenMode(LongInt(@M));
+  If M[2] >= 8 Then ThPv := ThPrevRich[ThPvT * 18 + E] Else ThPv := ThPrevVga[ThPvT * 18 + E];
+End;
+
+{ boite X1, Y1 - X2, Y2 (coordonnees de la page, y vers le bas) }
+Procedure ThPvBox(X1, Y1, X2, Y2, E, Fl : LongInt);
+Begin
+  GBox(ThPvH, 40 + X1, ThPvYb(Y2), 40 + X2 - 1, ThPvYb(Y1) - 1, ThPv(E), Fl);
+End;
+
+{ texte en couleur RVB (fond transparent) : haut de la rangee Y }
+Procedure ThPvText(X, Y : LongInt; S : String; Fg : LongInt);
+Var P : Array[0..1] Of LongInt;
+Begin
+  Dummy := GpiSetColor(ThPvH, ThPv(Fg));
+  P[0] := 40 + X; P[1] := ThPvYb(Y) - 13;
+  Dummy := GpiCharStringAt(ThPvH, LongInt(@P[0]), Length(S), Z2(S));
+End;
+
+Procedure ThPrevPaint(Hps, H : LongInt);
+Var K, X, N : LongInt;
+Begin
+  ThPvH := Hps; ThPvT := MaxI(0, MinI(3, ThSel)); ThPvHt := H;
+  { couleurs RVB (GpiCreateLogColorTable, LCOLF_RGB) }
+  Dummy := GpiCreateLogColorTable(Hps, 0, 3, 0, 0, 0);
+  ThPvBox(10, 112, 320, 248, 0, DRO_FILL);
+  GBox(Hps, 40 + 10, ThPvYb(248), 40 + 319, ThPvYb(112) - 1, 0, DRO_OUTLINE);
+  { cadre et bordure }
+  ThPvBox(24, 120, 306, 240, 1, DRO_FILL);
+  ThPvBox(24, 120, 306, 240, 17, DRO_OUTLINE);
+  { barre de titre (degrade en deux bandes), menu systeme, boutons }
+  ThPvBox(28, 124, 302, 133, 2, DRO_FILL);
+  ThPvBox(28, 133, 302, 143, 3, DRO_FILL);
+  ThPvBox(31, 127, 43, 140, 15, DRO_FILL);
+  If ThPvT = 2 Then N := 3 Else N := 2;
+  For K := 0 To N - 1 Do
+  Begin
+    X := 302 - 18 * (N - K);
+    If (ThPvT = 2) And (K = 2) Then
+    Begin
+      GBox(Hps, 40 + X + 2, ThPvYb(141), 40 + X + 15, ThPvYb(126) - 1, $E0542A, DRO_FILL);
+      GBox(Hps, 40 + X + 2, ThPvYb(141), 40 + X + 15, ThPvYb(126) - 1, $FFFFFF, DRO_OUTLINE);
+    End
+    Else If ThPvT = 2 Then
+    Begin
+      ThPvBox(X + 2, 126, X + 16, 142, 3, DRO_FILL);
+      GBox(Hps, 40 + X + 2, ThPvYb(141), 40 + X + 15, ThPvYb(126) - 1, $FFFFFF, DRO_OUTLINE);
+    End
+    Else
+    Begin
+      ThPvBox(X + 1, 125, X + 17, 142, 9, DRO_FILL);
+      ThPvBox(X + 1, 125, X + 17, 142, 10, DRO_OUTLINE);
+    End;
+  End;
+  { menu }
+  ThPvBox(28, 143, 302, 161, 5, DRO_FILL);
+  { fond du dialogue, champ, selection, bouton }
+  ThPvBox(28, 161, 302, 236, 7, DRO_FILL);
+  ThPvBox(100, 166, 210, 186, 11, DRO_FILL);
+  ThPvBox(100, 166, 210, 186, 10, DRO_OUTLINE);
+  ThPvBox(36, 192, 210, 210, 13, DRO_FILL);
+  ThPvBox(220, 200, 294, 224, 9, DRO_FILL);
+  ThPvBox(220, 200, 294, 224, 10, DRO_OUTLINE);
+  ThPvBox(221, 201, 293, 202, 15, DRO_FILL);
+  If ThPvT = 2 Then ThPvText(50, 126, 'Fen'#136'tre', 4) Else ThPvText(130, 126, 'Fen'#136'tre', 4);
+  ThPvText(36, 144, 'Fichier  '#144'dition  Aide', 6);
+  ThPvText(36, 168, 'Nom :', 8);
+  ThPvText(104, 168, 'OS2-Zero', 12);
+  ThPvText(40, 193, 'Choix', 14);
+  ThPvText(242, 204, 'OK', 16);
+  ThPvText(36, 216, 'Texte', 8);
+  { retour aux couleurs par index }
+  Dummy := GpiCreateLogColorTable(Hps, 1, 0, 0, 0, 0);
+End;
+
 Procedure NbBuild;
 Var Lb, K, Sel : LongInt; M : Array[0..3] Of LongInt; Vb : Array[0..31] Of LongInt; S : String;
 Begin
@@ -37111,6 +37317,12 @@ Begin
   If NbKind = 5 Then
   Begin
     ClkBuild;
+    Dummy := WinInvalidateRect(NbClient, 0, 1);
+    Exit;
+  End;
+  If NbKind = 6 Then
+  Begin
+    ThBuild;
     Dummy := WinInvalidateRect(NbClient, 0, 1);
     Exit;
   End;
@@ -37266,6 +37478,7 @@ Begin
   If NbKind = 2 Then CountryPaint(Hps, Rc[2], Rc[3]);
   If NbKind = 4 Then KbdPaint(Hps, Rc[2], Rc[3]);
   If NbKind = 5 Then ClkPaint(Hps, Rc[2], Rc[3]);
+  If NbKind = 6 Then ThPrevPaint(Hps, Rc[3]);
   If (NbKind = 0) And (NbTab = 8) Then BgPrevPaint(Hps, Rc[3]);
   { textes de la page }
   For K := 0 To NbLblN - 1 Do
@@ -38229,6 +38442,70 @@ Begin
   End;
 End;
 
+{ carnet Apparence / theme : theme N applique a tout le systeme (PMWIN),
+  garde dans OS2.INI (PMSHELL, THEME) ; le bureau prend la couleur du
+  theme, le mode classique reprend celle d'avant }
+Procedure ThApply(N : LongInt);
+Var Old : LongInt;
+Begin
+  Old := WinQueryTheme And 255;
+  If (Old = 0) And (N <> 0) Then PrfSet('PMSHELL', 'COULEUR_CLASSIQUE', IStr(CfgClr));
+  If N <> 0 Then CfgClr := ThDeskIx[N]
+  Else If Old <> 0 Then CfgClr := PrfNum('COULEUR_CLASSIQUE', 0);
+  If (CfgClr < 0) Or (CfgClr > 15) Then CfgClr := 0;
+  DeskColor := DeskRgb(CfgClr);
+  Dummy := WinSetTheme(N);
+  CfgTheme := N;
+  PrfSet('PMSHELL', 'THEME', IStr(N));
+  SaveSettings;
+  SetDeskColor;
+  If Desk <> 0 Then Dummy := WinInvalidateRect(Desk, 0, 1);
+End;
+
+Procedure ThInvalPrev;
+Var R : Array[0..3] Of LongInt;
+Begin
+  If NbClient = 0 Then Exit;
+  Dummy := WinQueryWindowRect(NbClient, LongInt(@R));
+  R[0] := 40 + 10; R[2] := 40 + 320; R[1] := R[3] - 18 - 248; R[3] := R[3] - 18 - 112;
+  Dummy := WinInvalidateRect(NbClient, LongInt(@R), 0);
+End;
+
+{ carnet Apparence / theme : boutons radio (apercu) }
+Procedure ThControl(Id, Code : LongInt);
+Begin
+  If NbBusy <> 0 Then Exit;
+  If (Id >= 675) And (Id <= 678) Then
+    If NbChecked(Id) Then
+    Begin
+      ThSel := Id - 675;
+      ThInvalPrev;
+    End;
+End;
+
+Procedure ThCommand(Id : LongInt);
+Begin
+  Case Id Of
+    670 : ThApply(ThSel);
+    671 :
+      Begin
+        ThSel := ThUndo;
+        If (WinQueryTheme And 255) <> ThUndo Then ThApply(ThUndo);
+        NbBuild;
+      End;
+    672 :
+      Begin
+        ThSel := 0;
+        If (WinQueryTheme And 255) <> 0 Then ThApply(0);
+        NbBuild;
+      End;
+    673 :
+      ShowMsg('Choisir un th'#138'me puis Appliquer : cadres, titres, menus, contr'#147'les et dialogues de tous les ' +
+              'programmes sont redessin'#130's aussit'#147't ; le choix est gard'#130' (OS2.INI). Annuler rend le th'#138'me ' +
+              'd''avant, Par d'#130'faut le mode classique (OS/2 Warp).', 'Aide - ' + ThTitle, MB_OK Or MB_INFORMATION);
+  End;
+End;
+
 { carnet Date et heure : boutons et cases a cocher (voir ClkBuild) }
 Procedure ClkControl(Id, Code : LongInt);
 Begin
@@ -38314,6 +38591,11 @@ Begin
   If NbKind = 5 Then
   Begin
     ClkControl(Id, Code);
+    Exit;
+  End;
+  If NbKind = 6 Then
+  Begin
+    ThControl(Id, Code);
     Exit;
   End;
   Case Id Of
@@ -38429,6 +38711,11 @@ Begin
   If NbKind = 5 Then
   Begin
     ClkCommand(Id);
+    Exit;
+  End;
+  If NbKind = 6 Then
+  Begin
+    ThCommand(Id);
     Exit;
   End;
   Case Id Of
@@ -38681,12 +38968,14 @@ End;
 
 { carnet Kind (0 : Systeme, 1 : Souris, 2 : Pays, 3 : objet programme,
   reglages dans Pg*, 4 : Clavier, plus large pour le dessin du
-  clavier, 5 : Date et heure) ; un seul carnet ouvert a la fois }
+  clavier, 5 : Date et heure, 6 : Apparence / theme) ; un seul carnet
+  ouvert a la fois }
 Procedure OpenNb(Kind, Tab : LongInt);
 Var V, K : LongInt; P, T : String;
 Begin
   If Kind = 1 Then P := 'SOURIS' Else If Kind = 2 Then P := 'PAYS' Else If Kind = 3 Then P := 'PGM'
-  Else If Kind = 4 Then P := 'CLAVIER' Else If Kind = 5 Then P := 'DATEHEURE' Else P := '';
+  Else If Kind = 4 Then P := 'CLAVIER' Else If Kind = 5 Then P := 'DATEHEURE' Else If Kind = 6 Then P := 'THEME'
+  Else P := '';
   V := FindView(VK_NOTE, P);
   If V >= 0 Then
   Begin
@@ -38694,10 +38983,11 @@ Begin
     NbSelect(Tab);
     Exit;
   End;
-  For K := 0 To 5 Do
+  For K := 0 To 6 Do
   Begin
     If K = 0 Then T := '' Else If K = 1 Then T := 'SOURIS' Else If K = 2 Then T := 'PAYS' Else If K = 4 Then T := 'CLAVIER'
     Else If K = 5 Then T := 'DATEHEURE'
+    Else If K = 6 Then T := 'THEME'
     Else T := 'PGM';
     If T <> P Then
     Begin
@@ -38718,6 +39008,7 @@ Begin
   Else If Kind = 3 Then T := Copy(PgTitle, 1, 100) + ' - Param'#138'tres'
   Else If Kind = 4 Then T := KbdTitle + ' - Param'#138'tres'
   Else If Kind = 5 Then T := ClkTitle + ' - Param'#138'tres'
+  Else If Kind = 6 Then T := ThTitle + ' - Param'#138'tres'
   Else T := 'Syst'#138'me - Param'#138'tres';
   V := NewView(VK_NOTE, P, T);
   If V < 0 Then Exit;
@@ -38733,6 +39024,12 @@ Begin
   KbdTypUndo := KKbdCtl(9, -1); KbdTyp := KbdTypUndo;
   { carnet Date et heure : heure et reglages de l'Horloge a l'ouverture }
   If Kind = 5 Then ClkOpen;
+  { carnet Apparence / theme : theme a l'ouverture (Annuler) }
+  If Kind = 6 Then
+  Begin
+    CfgTheme := WinQueryTheme And 255;
+    ThSel := CfgTheme; ThUndo := CfgTheme;
+  End;
   If Kind = 4 Then
   Begin
     If Not OpenFrame(V, 'WPNotebook', FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON, MaxI(0, (ScrW - 600) Div 2),
@@ -39286,6 +39583,9 @@ BEGIN
     Halt(1);
   End;
   LoadSettings;
+  { theme de l'apparence (OS2.INI : THEME, demande 397) }
+  CfgTheme := PrfNum('THEME', 0);
+  If (CfgTheme > 0) And (CfgTheme <= 3) Then Dummy := WinSetTheme(CfgTheme);
   { langue du bureau : SET LANGUAGE= }
   LangApply(CurLang);
   CountryLoad;

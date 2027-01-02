@@ -387,7 +387,7 @@ Begin
   ArCmd('B|376|38|118|67|G|Jeux (50)|minuterie PM|GpiDrawBits|sons MDM.DLL');
   ArCmd('B|498|38|118|67|O|Texte et DOS|CMD.EXE (PE)|OS/2 1.x (NE)|COMMAND.COM');
   ArCmd('Z|4|114|624|88|T|DLL partag'#130'es (00800000h '#133' 00FFFFFFh) : exports, puis noyau');
-  ArCmd('B|10|132|118|67|B|PM|PMWIN 664 exp|PMGPI 575 exp|PMMERGE 1039');
+  ArCmd('B|10|132|118|67|B|PM|PMWIN 666 exp|PMGPI 575 exp|PMMERGE 1039');
   ArCmd('B|132|132|118|67|N|Base|DOSCALLS 320|VIO, KBD, MOU|SESMGR, NLS..');
   ArCmd('B|254|132|118|67|T|R'#130'seau|TCPIP32 (BSD)|TLS32 client|E1000 ENA XEN');
   ArCmd('B|376|132|118|67|Y|Fichiers|HPFS.IFS (43)|NTFS, FAT32|SMB, VBOXSF');
@@ -606,7 +606,7 @@ Procedure Vue8;
 Begin
   ArCmd('H|DLL : couches, adresses de base et d'#130'pendances');
   ArCmd('B|6|22|620|67|P|Presentation Manager');
-  ArCmd('+|PMWIN 00B00000h, 664 exp. : fen'#136'tres, messages, contr'#147'les, mode 12h ou LFB|PMGPI 575 exp' +
+  ArCmd('+|PMWIN 00B00000h, 666 exp. : fen'#136'tres, messages, contr'#147'les, mode 12h ou LFB|PMGPI 575 exp' +
     '. : A0000h/LFB ; PMMERGE 1039 exp., OS2.INI ; DBCSxxx, ISCII|PMSHAPI, OS2SM, PMVIOP, PMDRAG' +
     ', PMSPL, PMPIC, PMWP, PMCTLS, HELPMGR, OPENGL');
   ArCmd('B|6|96|306|97|N|Sous-syst'#138'mes de base|DOSCALLS 320 exp. (d'#130'faut 00C00000h)|VIOCALLS 00F000' +
@@ -685,6 +685,11 @@ Begin
   ArCmd('B|6|202|196|67|P|PMWIN : NextMsg|PollInput -> KeyInput|cible : FocusWin,|sinon ActiveWin');
   ArCmd('B|6|277|196|52|B|WM_CHAR|KeyDeliver (post'#130')|autre processus : file');
   ArCmd('B|6|337|196|61|G|Programme|WinGetMsg ->|WinDispatchMsg -> proc');
+  { theme de l'apparence (demande 397) : WINSETTHEME 1016, WINQUERYTHEME
+    1017 ; ThClr (couleurs du systeme du theme) et GPixT (nuances des 16
+    couleurs) pendant le dessin des controles du systeme (BeginP) ;
+    choisi par l'objet Apparence / theme de PMSHELL (OS2.INI, THEME) }
+  ArCmd('B|214|337|196|61|Y|Th'#138'me (1016, 1017)|classique sombre Luna|Diablo : ThClr, GPixT');
   ArCmd('B|214|22|196|52|R|IRQ 12 (2Ch)|IrqMouse, 3 ou 4 octets|IntelliMouse (molette)');
   ArCmd('B|214|82|196|52|M|KrnMouRead|dx, dy, boutons, temps|invit'#130' : pos. absolue');
   ArCmd('B|214|142|196|52|N|MOUCALLS|MouReadEventQue|VBOXGST ; '#130'tat/session');
