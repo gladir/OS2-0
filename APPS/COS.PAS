@@ -166,7 +166,9 @@
     bits, 4096 parcels au plus, entree lue en $200 alors que le code
     commence a la parcel 0, ERR final compte comme une erreur, faute dans
     l'aide) ; OS2PC (voir FpInit et DoDumpJob : constante Int64 typee et
-    Copy(...)[K] mal compiles).
+    Copy(...)[K] mal compiles ; ces deux defauts, la boucle For et la
+    multiplication de -CCRAY1 sont depuis corriges dans OS2PC, les
+    contournements restent et donnent le meme resultat).
 
   Frontal d'OS2-Zero (fin du fichier) : fenetre de PM (menus Fichier,
   Edition avec copier-coller du presse-papiers, Job, Affichage, Aide ;

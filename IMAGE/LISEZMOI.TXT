@@ -13016,3 +13016,20 @@ CRAYRUN.PAS de DEV-COOLS) executent les programmes, y compris les images
 CALDEMO.JOB, VECTEUR.JOB, PDS.JOB, PROC.JOB, UPDATE.JOB, ERREUR.JOB et
 DONNEES.JOB ; sorties des jobs dans C:\COS\OUT. HELP donne la liste des
 instructions ; BYE ou Alt+F4 quitte.
+
+OS2PC : defauts trouves par COS (corriges)
+------------------------------------------
+Quatre defauts du compilateur OS2PC, trouves en ecrivant COS, sont
+corriges. Une constante typee Int64 calculee (MinI : Int64 =
+-9223372036854775807 - 1) valait 0 : les sommes et differences de
+litteraux sont maintenant calculees sur 64 bits. Copy(S, K, 1)[1] et
+ParamStr(I)[1] lisaient un caractere trop loin (le zero final ou le
+caractere suivant) : [i] lit maintenant le bon caractere (l'option -s
+de SQLCMD, separateur, aussi sous la forme -s #NN, en profite, et le
+noyau remplit juste la table des parametres de disquette de la machine
+DOS demarree sur une image). Avec
+-CCRAY1, la boucle For ne se terminait pas, A * B donnait 0 et -X
+valait X : les trois sont traduits pour le Cray-1 (la multiplication
+par 64 doublements et additions). C:\COS\BONJOUR.JOB le montre (7! =
+5040, boucle For ... DownTo). Limite qui reste avec -CCRAY1 : une
+variable ne garde que 16 bits (convention de CRAYRUN).

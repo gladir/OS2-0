@@ -14452,12 +14452,43 @@ End;
 { --- Encoder l initialiseur d une constante typee de type T a partir du jeton I --- }
 Var AnsiConstSeq : LongInt;
 
+{ ConstInt64SumAt : [-|+] litteral, puis (+|-) litteral..., calcule sur 64 bits.
+  Rend False (I inchange) si l expression contient autre chose qu un
+  litteral entier et des + ou - ; I est alors remis au depart. }
+Function ConstInt64SumAt(Var I : LongInt; Var R : Int64) : Boolean;
+Var
+  J : LongInt;
+  Neg : Boolean;
+  First : Boolean;
+  L : Int64;
+Begin
+  ConstInt64SumAt := False;
+  J := I; R := 0; First := True;
+  While J < TokenCount Do
+  Begin
+    Neg := False;
+    If TokIsOp(J, '-') Then Begin Neg := True; Inc(J); End
+    Else If TokIsOp(J, '+') Then Inc(J)
+    Else If Not First Then Break;
+    If (J >= TokenCount) Or (TokenPool^[J]^.Kind <> TK_INTEGER) Then Exit;
+    L := Int64(TokenPool^[J]^.IntVal) And $FFFFFFFF;
+    If TokenPool^[J]^.Is64 Then L := L Or (Int64(TokenPool^[J]^.IntHi) Shl 32);
+    If Neg Then R := R - L Else R := R + L;
+    Inc(J);
+    First := False;
+  End;
+  If First Then Exit;
+  I := J;
+  ConstInt64SumAt := True;
+End;
+
 Procedure EncodeConstInitAt(T : LongInt; Var I : LongInt; Base : LongInt);
 Var
   Kd : TTypeKind;
   Sz, K, N, ElemSz, FT, FJ : LongInt;
   Lo64, Hi64, J64 : LongInt;
   Neg64, Par64 : Boolean;
+  Acc64 : Int64;
   Up, SVal : TString;
   V : LongInt;
   FOfs : LongInt;
@@ -14762,7 +14793,32 @@ Begin
         Exit;
       End;
     End;
+    { somme et difference de litteraux, calculees sur 64 bits :
+      -9223372036854775807 - 1 (le plus petit Int64), 4294967296 + 5...
+      Avant, l expression passait par ConstTokExprAt (32 bits) et les
+      32 bits forts restaient nuls : -9223372036854775807 - 1 valait 0 et
+      -5 - 1 valait 4294967290. }
     I := J64;
+    If Par64 Then I := I + 2;
+    If ConstInt64SumAt(I, Acc64) And
+       ((Not Par64) Or TokIsPunct(I, ')')) Then
+    Begin
+      If Par64 Then Inc(I);
+      If (I >= TokenCount) Or TokIsPunct(I, ',') Or TokIsPunct(I, ')') Or TokIsPunct(I, ';') Then
+      Begin
+        DataInitPutInt(Base, 4, LongInt(Acc64 And $FFFFFFFF));
+        DataInitPutInt(Base + 4, 4, LongInt(Acc64 Shr 32));
+        Exit;
+      End;
+    End;
+    I := J64;
+    { autre expression (constantes nommees, Shl, *...) : 32 bits, etendus
+      avec leur signe pour un Int64 (-5 * 2 = -10, pas 4294967286) }
+    V := ConstTokExprAt(I);
+    DataInitPutInt(Base, 4, V);
+    If (V < 0) And Not TypeTab^[T]^.IsUnsigned Then DataInitPutInt(Base + 4, 4, -1)
+    Else DataInitPutInt(Base + 4, 4, 0);
+    Exit;
   End;
   V := ConstTokExprAt(I);
   If Sz > 4 Then Sz := 4;
@@ -31393,6 +31449,31 @@ End;
 { primaire : [index], .champ, ^dereference                     }
 { ------------------------------------------------------------ }
 
+{ ParenIsTypeCast : la parenthese fermante J termine-t-elle un
+  transtypage T(x) (PChar(P), String(S)...) ? Remonte jusqu a la
+  parenthese ouvrante correspondante et regarde si le mot qui la precede
+  est un nom de type. Sert a ne pas traiter T(x)[i] comme le resultat
+  d une fonction de chaine (Copy(S, K, N)[i]). }
+Function ParenIsTypeCast(J : LongInt) : Boolean;
+Var D : LongInt;
+Begin
+  ParenIsTypeCast := False;
+  D := 0;
+  While J >= 0 Do
+  Begin
+    If TokIsPunct(J, ')') Then Inc(D)
+    Else If TokIsPunct(J, '(') Then
+    Begin
+      Dec(D);
+      If D = 0 Then Break;
+    End;
+    Dec(J);
+  End;
+  If (J <= 0) Or (D <> 0) Then Exit;
+  If (TokenPool^[J - 1]^.Kind = TK_IDENT) Or (TokenPool^[J - 1]^.Kind = TK_KEYWORD) Then
+    ParenIsTypeCast := TypeFindByName(TokenPool^[J - 1]^.Val) >= 0;
+End;
+
 Procedure ParsePostfix(PI : LongInt);
 Var
   Up : TString;
@@ -31438,6 +31519,17 @@ Begin
         aussi en ASCIIZ ; sans ce recul, NOM[i] lisait le caractere i + 1 }
       Else If W32Fpu And LastLoadConstAsciiz And (EP > 0) And
               (TokenPool^[EP - 1]^.Kind = TK_IDENT) And (Not LastExprIsPascalStr) Then
+        EmitInstr('DEC EAX')
+      { Copy(S, K, N)[i], F(x)[i], (A + B)[i] : le resultat d'une fonction
+        de chaine (ou d'une expression entre parentheses) est une chaine
+        ASCIIZ sans octet de longueur ; sans ce recul, [i] lisait le
+        caractere i + 1 (Copy(S, K, 1)[1] rendait le zero final) }
+      Else If W32Fpu And (EP > 0) And TokIsPunct(EP - 1, ')') And
+              (Not ParenIsTypeCast(EP - 1)) And
+              (LastVarTypeIdx <> TY_IDX_PCHAR) And
+              (Not LastExprIsPascalStr) And (LastVarTypeIdx >= 0) And
+              (LastVarTypeIdx < TypeCount) And TypeIsString(LastVarTypeIdx) And
+              (Not TypeIsAnsi(LastVarTypeIdx)) Then
         EmitInstr('DEC EAX');
       LastLoadConstAsciiz := False;
       Inc(EP);
@@ -32498,6 +32590,7 @@ Begin
       Else If Op = '<='  Then EmitInstr('CRCMPLE')
       Else If Op = '>'   Then EmitInstr('CRCMPGT')
       Else If Op = '>='  Then EmitInstr('CRCMPGE')
+      Else If Op = '*'   Then EmitInstr('CRMUL')
       Else
       Begin
         EmitComment('CRAY: operateur ' + Op + ' non supporte (Phase 2h)');
@@ -35650,6 +35743,10 @@ End;
 { Labels : _TPL_FTEST_N, _TPL_FCONT_N, _TPL_FEND_N            }
 { ------------------------------------------------------------ }
 
+{ numero des limites cachees des boucles For du Cray-1 (_TPCRFOR_n) }
+Var
+  CrayForSeq : LongInt;
+
 Procedure ParseForStmt(PI : LongInt);
 Var
   VarName  : TString;
@@ -35722,6 +35819,54 @@ Begin
     recursif (ou d un autre fil) : au retour, la boucle externe allait
     jusqu a la limite de l appel interne. }
   LimLabel := '';
+
+  { Cray-1 : le traducteur ne connait ni la pile (PUSH), ni CMP, ni
+    INC/DEC : la boucle ne se terminait jamais (la variable restait a sa
+    valeur de depart). La limite va dans une variable cachee, et les
+    tests et l'increment passent par la pile registre (CRSAVE, CRCMP..,
+    CRADD/CRSUB) comme une expression ordinaire. }
+  If Opts.DestTarget = DEST_CRAY1 Then
+  Begin
+    Inc(CrayForSeq);
+    LimRef := '_TPCRFOR_' + IntToStr_(CrayForSeq);
+    EmitInstr('STS S1,' + LimRef);
+    LblEnd  := LabelGen;
+    LblCont := LabelGen;
+    LblBody := LabelGen;
+    If Not EPAtEnd Then
+      If (TokenPool^[EP]^.Kind = TK_KEYWORD) And
+         (StrUpperCase(TokenPool^[EP]^.Val) = 'DO') Then
+        Inc(EP);
+    { entree : depart deja au-dela de la limite -> aucun tour }
+    GenLoadVar(PI, VarName);
+    EmitInstr('CRSAVE');
+    EmitInstr('LDS S1,' + LimRef);
+    If IsDownTo Then EmitInstr('CRCMPLT') Else EmitInstr('CRCMPGT');
+    EmitInstr('JNZ ' + LblEnd);
+    EmitLabel(LblBody);
+    LoopPush(LblEnd, LblCont);
+    ParseStmt(PI);
+    If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
+       (TokIsP(EP, ';')) Then
+      Inc(EP);
+    EmitLabel(LblCont);
+    { fin quand la variable a atteint la limite, avant l'increment }
+    GenLoadVar(PI, VarName);
+    EmitInstr('CRSAVE');
+    EmitInstr('LDS S1,' + LimRef);
+    EmitInstr('CRCMPEQ');
+    EmitInstr('JNZ ' + LblEnd);
+    GenLoadVar(PI, VarName);
+    EmitInstr('CRSAVE');
+    EmitInstr('LDIMM S1,1');
+    If IsDownTo Then EmitInstr('CRSUB') Else EmitInstr('CRADD');
+    GenStoreVar(PI, VarName);
+    EmitInstr('JMP ' + LblBody);
+    EmitLabel(LblEnd);
+    LoopPop;
+    Exit;
+  End;
+
   EmitInstr('PUSH EAX');
 
   { Generer les labels de boucle }
@@ -60829,6 +60974,15 @@ Begin
     Exit;
   End;
 
+  { ---- NEG EAX : moins unaire (-X, A := -7) : S1 := S0 - S1 ---- }
+  { Avant, NEG etait ignore : -7 valait 7.                        }
+  If (Mnem = 'NEG') And (NParts >= 1) And
+     (StrUpperCase(Parts[0]) = 'EAX') Then
+  Begin
+    CraySubS(1, 0, 1);
+    Exit;
+  End;
+
   { ---- INC ESI : no-op sur Cray (saut octet de longueur Pascal) ---- }
   If Mnem = 'INC' Then Exit;
 
@@ -61004,6 +61158,47 @@ Begin
     Else If Mnem = 'CRAND' Then CrayAndS(1, Sj, 1)
     Else If Mnem = 'CROR'  Then CrayOrS (1, Sj, 1)
     Else                       CrayXorS(1, Sj, 1);
+    Exit;
+  End;
+
+  { ---- CRMUL : produit entier, gauche = sommet pile, droite = S1 ---- }
+  { Le Cray-1 n'a pas de multiplication entiere des registres S (le    }
+  { produit se fait en virgule flottante) et le jeu de CRAYRUN n'a ni  }
+  { decalage ni multiplication : avant, A * B donnait toujours 0.      }
+  { Multiplication par doublements, bit de poids fort d'abord, sur 64  }
+  { bits (le resultat est juste modulo 2^64, donc aussi pour les       }
+  { negatifs) :                                                        }
+  {   R := 0 ; C := 1                                                  }
+  {   L: R := R + R ; si S1 < 0 (bit haut) alors R := R + gauche       }
+  {      S1 := S1 + S1 ; C := C + C ; si C <> 0 aller a L (64 tours)   }
+  {   S1 := R                                                          }
+  { R est le registre libre au-dessus du sommet de pile, C est S7.     }
+  If Mnem = 'CRMUL' Then
+  Begin
+    If CraySaveDepth = 0 Then Exit;
+    Dec(CraySaveDepth);
+    If CraySaveDepth >= 4 Then
+    Begin
+      { pile registre pleine : pas de registre libre pour le produit }
+      CrayLoadImmS(1, 0);
+      Exit;
+    End;
+    Sj := 2 + CraySaveDepth;          { Sj = gauche (multiplicande) }
+    Sk := Sj + 1;                     { Sk = produit partiel R      }
+    CrayMovS(Sk, 0);
+    CrayLoadImmS(7, 1);
+    Declare_LblTrue := CrayMakeCmpLabel;   { tete de boucle }
+    Declare_LblEnd  := CrayMakeCmpLabel;   { bit nul : pas d'ajout }
+    CrayDefineLabel(Declare_LblTrue);
+    CrayAddS(Sk, Sk, Sk);
+    CrayJumpPosS1Label(Declare_LblEnd);
+    CrayAddS(Sk, Sk, Sj);
+    CrayDefineLabel(Declare_LblEnd);
+    CrayAddS(1, 1, 1);
+    CrayAddS(7, 7, 7);
+    CrayAddJumpFixup(Declare_LblTrue);
+    CrayEmitFmt2Imm22(CRAY_OP_JSN, 7, 0);
+    CrayMovS(1, Sk);
     Exit;
   End;
 
