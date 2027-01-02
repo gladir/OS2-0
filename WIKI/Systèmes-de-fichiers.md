@@ -95,6 +95,27 @@ Essais sous QEMU : un volume FAT32 créé sous Linux (mkfs.fat) est monté, lu (
 
 <img width="640" height="480" alt="OS2-Zero démarré d'un disque dur en FAT32" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/FAT32_BUREAU.png" />
 
+<b>Corrigé : noms longs accentués.</b> Un nom comme <code>été.txt</code> tient en 8 + 3 caractères. FAT32.IFS l'écrivait donc <b>sans nom long</b> : seulement l'entrée 8.3 <code>ÉTÉ     TXT</code>, avec le É de la page de codes 850 et l'indicateur « nom en minuscules » de Windows NT. Cet indicateur ne vaut que pour les lettres A à Z, et le nom relu devenait <code>ÉtÉ.txt</code>, dans OS2-Zero comme ailleurs. Sous Linux et sous Windows, l'octet du É dépend en outre de la page de codes du système qui lit le disque : le nom s'y lisait autrement (<code>_t_.txt</code>, par exemple, quand le caractère n'existe pas dans cette page). Ce défaut avait été trouvé pendant les essais de <a href="Commandes">TAR</a> (demande 390).
+
+Maintenant :
+
+<ul>
+	<li>un nom qui contient un caractère hors ASCII (lettre accentuée, €, etc.) reçoit <b>toujours un nom long</b> (UTF-16), qui garde le nom exact ;</li>
+	<li>son <b>nom court</b> n'a que des caractères ASCII : les lettres accentuées y perdent leur accent, comme le fait Windows (<code>été.txt</code> → <code>ETE~1.TXT</code>, <code>Répertoire numéro 1</code> → <code>REPERT~1</code>, <code>Ça marche.sys</code> → <code>CAMARC~1.SYS</code>, <code>crème brûlée.txt</code> → <code>CREMEB~1.TXT</code>) ; les autres caractères deviennent <code>_</code> ;</li>
+	<li>à la lecture, un nom 8.3 sans nom long écrit par un autre système avec l'indicateur de minuscules (mtools écrit ainsi <code>café.txt</code>) est mis en minuscules, lettres accentuées comprises : il se lit <code>café.txt</code> et non plus <code>cafÉ.txt</code>.</li>
+</ul>
+
+Essais dans QEMU (CD d'OS2-Zero, disque FAT32 de 100 Mo créé sous Linux par mkfs.fat, avec <code>café.txt</code> et <code>Noël.doc</code> copiés par mtools) :
+
+<ul>
+	<li>DIR liste les deux fichiers sous leur vrai nom ;</li>
+	<li><code>ECHO Bonjour &gt; D:\été.txt</code>, <code>MD "D:\Répertoire numéro 1"</code>, COPY vers <code>Ça marche.sys</code> dans ce dossier, <code>ECHO x &gt; D:\ÉCOLE.TXT</code>, REN vers <code>crème brûlée.txt</code> et DEL donnent les noms attendus dans DIR et dans l'Explorateur ;</li>
+	<li><code>TYPE D:\ÉTÉ.TXT</code> trouve <code>été.txt</code> : la comparaison ne tient pas compte de la casse, accents compris ;</li>
+	<li>sous Linux, mtools relit tous ces noms longs correctement, avec les noms courts ASCII ci-dessus, et <code>fsck.fat</code> trouve le volume sans erreur.</li>
+</ul>
+
+<img width="640" height="480" alt="Explorateur : noms accentués sur une partition FAT32" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/FAT32_ACCENTS.png" />
+
 ## Lecteurs réseau : Connecter un lecteur réseau (SMB.IFS, Windows Server, Samba)
 
 

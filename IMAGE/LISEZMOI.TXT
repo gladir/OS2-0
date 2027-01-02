@@ -522,6 +522,14 @@ demarre aussi par son propre secteur d'amorce (pour un gestionnaire de
 demarrage) : il charge OS2LDR de la racine, qui y lit OS2KRNL et
 FAT32.IFS. Limites : fichiers de 2 Go - 1 octet au plus (le format en
 permet 4), pas d'attributs etendus d'OS/2.
+Corrige : un nom accentue qui tient en 8.3 (ete.txt avec e accent
+aigu) etait ecrit sans nom long, avec la lettre de la page 850 dans le
+nom court, et se relisait mal (majuscules accentuees dans OS2-Zero,
+caractere different sous Linux ou Windows). Un nom qui contient un
+caractere hors ASCII recoit maintenant toujours un nom long ; son nom
+court est en ASCII, sans accents, comme sous Windows (ETE~1.TXT). Un
+nom 8.3 ecrit en minuscules par un autre systeme (mtools) se relit en
+minuscules, lettres accentuees comprises.
 
 Commande CHKDSK (verification et correction des disques)
 --------------------------------------------------------
