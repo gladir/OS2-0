@@ -307,6 +307,10 @@ REM TCPIP32.DLL : DHCP a attentes croissantes, TCPIPDHCPLOG (etapes de IPCONFIG 
 ..\BUILD\OS2PC -Q ..\DLL\SMB.PAS ..\BUILD\CD\SMB.IFS
 ECHO == Dossiers partages de VirtualBox : VBOXSF.IFS (HGCM VBoxSharedFolders)
 ..\BUILD\OS2PC -Q ..\DLL\VBOXSF.PAS ..\BUILD\CD\VBOXSF.IFS
+REM RDPDR.IFS (demande 392) : lecteurs du client du Bureau a distance, FSD distant
+REM attache par RDPSRV pour chaque lecteur partage par le client RDP (canal rdpdr)
+ECHO == Lecteurs du client RDP : RDPDR.IFS (canal rdpdr de RDPSRV)
+..\BUILD\OS2PC -Q ..\DLL\RDPDR.PAS ..\BUILD\CD\RDPDR.IFS
 ECHO == Multimedia : MDM.DLL et pilotes SBAUDIO.DLL, ICHAUDIO.DLL, ESAUDIO.DLL
 FOR %%B IN (MDM SBAUDIO ICHAUDIO ESAUDIO) DO ..\BUILD\OS2PC -Q ..\DLL\%%B.PAS ..\BUILD\CD\%%B.DLL
 ..\BUILD\OS2PC -Q ..\DLL\TESTMDM.PAS ..\BUILD\CD\TESTMDM.EXE
