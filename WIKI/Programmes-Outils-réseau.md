@@ -21,6 +21,7 @@ Le dossier **Outils réseau** du bureau regroupe les clients réseau. Ils utilis
 - [Outils réseau : Zero TeleMate (TM.PAS) (nouveau)](#outils-réseau--zero-telemate-tmpas-nouveau)
 - [Outils réseau : Migration de VCS (APPS/VCSMIG.PAS) (nouveau)](#outils-réseau--migration-de-vcs-appsvcsmigpas-nouveau)
 - [Outils réseau : Watchium (WATCHIUM.EXE) (nouveau)](#outils-réseau--watchium-watchiumexe-nouveau)
+- [Outils réseau : Support 24x7 (APPS/SUPPORT.PAS) (nouveau)](#outils-réseau--support-24x7-appssupportpas-nouveau)
 
 ## Outils réseau : Client FTP (APPS/FTPCLI.PAS)
 
@@ -612,3 +613,52 @@ Le dossier <b>Outils réseau</b> contient <b>Watchium</b> (WATCHIUM.EXE, source 
 <img width="640" height="480" alt="OS2-Zero : Watchium, adresse de simulateur invalide refusée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WATCHIUM_ESSAI_INVALIDE.png" />
 
 Essayé dans OS2-Zero (QEMU) : la boîte s'ouvre sur « Amazon Blink (officiels, automatique) » ; le choix « Serveur d'essai (simulateur) » avec l'adresse <code>blink</code> donne le message « Adresse d'essai invalide : elle doit commencer par http:// ou https:// ». Avec un <b>vrai compte Amazon Blink</b> (essai fait par l'auteur dans VirtualBox, champ du serveur laissé vide), Watchium se connecte aux serveurs de Blink (OAuth 2.0 avec PKCE), trouve la région du compte et affiche la mosaïque des vignettes des vraies caméras : c'est le premier essai contre les services réels. Les autres fonctions (clips, armer, vue d'une caméra) n'ont pas encore été vérifiées avec un vrai compte, ni les caméras IP avec de vraies caméras.
+
+## Outils réseau : Support 24x7 (APPS/SUPPORT.PAS) (nouveau)
+
+
+Le dossier <b>Outils réseau</b> contient <b>Support 24x7</b> (SUPPORT.EXE, source <a href="https://github.com/gladir/OS2-0/blob/main/APPS/SUPPORT.PAS">APPS/SUPPORT.PAS</a>, icône d'un moniteur au tracé de pouls vert avec une enveloppe), qui <b>surveille des sites Web</b> : chaque minute (intervalle réglable), il demande la page de chaque site et vérifie qu'elle est valable — et non une page 404 ou 500, un délai dépassé ou un serveur arrêté. Quand un site ne répond plus correctement, il envoie un <b>courriel d'alerte</b> aux adresses données dans sa configuration, puis un second courriel quand le site revient. Un seul fichier source en Pascal compilé par OS2PC (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32), avec les menus et l'apparence d'OS/2 Warp 3 : menus Fichier, Sites, Surveillance, Options, Aide (mnémoniques), boutons, boîtes de dialogue grises, fenêtre de 640 × 460 lisible en 16 couleurs.
+
+<img width="640" height="480" alt="OS2-Zero : Support 24x7, tableau des sites surveillés, voyants, temps de réponse, disponibilité et journal" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SUPPORT.png" />
+<img width="640" height="480" alt="OS2-Zero : Support 24x7 dans le dossier Outils réseau" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SUPPORT_DOSSIER.png" />
+
+<b>La vérification d'un site</b> :
+
+<ul>
+	<li>Requête <b>GET</b> en <code>http://</code> ou <code>https://</code> (TLS 1.2/1.3 par TLS32.DLL, avec SNI), en-têtes <code>Host</code>, <code>User-Agent: Support24x7/1.0 (OS2-Zero)</code>, <code>Connection: close</code> ; réponse lue avec <code>Content-Length</code>, en morceaux (<i>chunked</i>) ou jusqu'à la fermeture (256 Ko au plus).</li>
+	<li>Code <b>2xx</b> : bon. Code <b>3xx</b> : la redirection (<code>Location</code>, absolue ou relative) est suivie, 5 au plus (« Trop de redirections » au-delà). Codes <b>4xx</b> et <b>5xx</b>, <b>délai dépassé</b> (15 s par défaut, réglable, qui compte aussi une poignée de main TLS bloquée), <b>connexion refusée</b>, <b>nom introuvable</b> (DNS), <b>erreur TLS</b> : échec, avec un message en français (ex. « HTTP 503 Service Unavailable », « Connexion refusée (port 8081) », « Délai dépassé pendant la poignée de main TLS »).</li>
+	<li><b>Texte attendu</b> facultatif, par site : la page doit le contenir (recherche sans distinction de casse, accents compris en UTF-8) ; sinon l'échec est « texte attendu absent ». Utile pour une page d'erreur servie avec le code 200.</li>
+	<li>Le <b>temps de réponse</b> va de la résolution du nom à la fin de la page, redirections comprises.</li>
+</ul>
+
+<b>Les alertes</b> : un site passe <b>EN PANNE</b> après N échecs de suite (2 par défaut, réglable de 1 à 20), pour ne pas écrire à la moindre perte de paquet ; le courriel part aussitôt (il passe devant les vérifications qui restent dans le tour). Il donne le nom et l'adresse du site, l'heure du début de la panne, le dernier résultat, le code HTTP, le temps, le nombre d'échecs et la disponibilité. Au retour (case « Courriel au retour du site »), un second courriel donne la durée de la panne. Tant que le site reste en panne, aucun autre courriel n'est envoyé.
+
+<b>Le courriel</b> (Options → Paramètres) : serveur SMTP et port (25, 587 ou 465), sécurité <b>Aucune</b>, <b>STARTTLS</b> ou <b>TLS direct</b>, authentification <b>Aucune</b>, <b>AUTH LOGIN</b> ou <b>AUTH PLAIN</b>, utilisateur et mot de passe, expéditeur, destinataires séparés par des virgules. Le message est en UTF-8 (quoted-printable, sujet encodé selon la RFC 2047), avec les en-têtes <code>Date</code> et <code>Message-ID</code>. Le bouton <b>Courriel d'essai</b> enregistre les paramètres et envoie tout de suite un message d'essai ; le dialogue SMTP (connexion, STARTTLS et version de TLS, AUTH acceptée ou refusée, réponse du serveur) s'affiche dans le journal de la fenêtre. Le <b>mot de passe n'est jamais affiché</b> (champ masqué) <b>ni écrit au journal</b> ; dans le fichier de configuration il est <b>masqué</b> (pas en clair), ce qui n'est pas un chiffrement : le fichier reste à protéger.
+
+<img width="640" height="480" alt="OS2-Zero : Support 24x7, paramètres de la surveillance et du serveur SMTP (mot de passe masqué)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SUPPORT_PARAMETRES.png" />
+<img width="640" height="480" alt="OS2-Zero : Support 24x7, quatre sites EN PANNE et les courriels d'alerte envoyés (journal SMTP)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SUPPORT_PANNE.png" />
+
+<b>La fenêtre</b> : un tableau des sites avec un <b>voyant</b> (vert en ligne, jaune pour un échec sous le seuil ou une première vérification en cours, rouge EN PANNE, gris pas encore vérifié, gris clair site désactivé), l'état (« En ligne », « Échec 1/2 », « EN PANNE », « Vérification »), le code HTTP, le temps de réponse, l'heure de la dernière vérification, la disponibilité en pourcentage et les 20 dernières vérifications en petites barres ; la ligne d'état (« Prochaine vérification dans 24 s - 9 site(s) : 5 en ligne, 4 en panne ») ; le détail du site choisi (adresse, texte attendu, dernier résultat, début de la panne) ; le nombre de courriels envoyés ; le <b>journal</b>. Menus :
+
+<ul>
+	<li><b>Fichier</b> : Enregistrer la configuration, Ouvrir le journal (SUPPORT.LOG, dans le Bloc-notes), Effacer le journal de la fenêtre, Quitter.</li>
+	<li><b>Sites</b> : Ajouter (Ins), Modifier (Entrée ou double clic), Supprimer (Suppr), Surveiller ce site (activer ou désactiver), Historique, Remettre les chiffres à zéro.</li>
+	<li><b>Surveillance</b> : Démarrer, Arrêter, Vérifier maintenant (F5), Vérifier le site choisi.</li>
+	<li><b>Options</b> : Paramètres (surveillance et serveur SMTP), Envoyer un courriel d'essai.</li>
+	<li><b>Aide</b> : Index de l'aide (F1), À propos de Support 24x7.</li>
+</ul>
+
+La boîte <b>Historique</b> montre le graphique des 60 dernières vérifications (temps de réponse, barres rouges pour les échecs), le nombre de vérifications et de réussites, la disponibilité, les temps moyen, minimal et maximal, la dernière panne et sa durée.
+
+<img width="640" height="480" alt="OS2-Zero : Support 24x7, boîte Modifier le site (nom, adresse, texte attendu)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SUPPORT_SITE.png" />
+<img width="640" height="480" alt="OS2-Zero : Support 24x7, historique d'un site (panne puis retour)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SUPPORT_HISTORIQUE.png" />
+<img width="640" height="480" alt="OS2-Zero : Support 24x7, menu Surveillance" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SUPPORT_MENU.png" />
+<img width="640" height="480" alt="OS2-Zero : Support 24x7, aide" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SUPPORT_AIDE.png" />
+
+<b>Fonctionnement</b> : les vérifications et les courriels se font dans un <b>fil de travail</b> (DosCreateThread) ; la fenêtre reste libre et le bureau ne gèle pas, même pendant le délai d'un serveur lent. Le fil et la fenêtre échangent par des files protégées par un sémaphore ; un <b>chien de garde</b> coupe (soabort) une connexion qui ne répond plus, même bloquée dans la poignée de main TLS. Les sites sont vérifiés l'un après l'autre (TLS32 ne tient qu'une connexion à la fois). La configuration est dans <code>C:\SUPPORT.CFG</code> et le journal dans <code>C:\SUPPORT.LOG</code> (sur le CD-ROM en direct, sur <code>D:\</code>) ; la surveillance démarre à l'ouverture si la case « Surveiller dès le lancement » est cochée. À la première ouverture, un site d'exemple est proposé.
+
+<b>Ligne de commande</b> (sortie sur COM1) : <code>SUPPORT /CHECK adresse [texte]</code> vérifie une adresse (code de sortie 0 si bon, 1 sinon) ; <code>SUPPORT /ROUND</code> fait un tour des sites de la configuration et envoie les alertes (code de sortie : nombre de sites en panne) ; <code>SUPPORT /MAIL</code> envoie le courriel d'essai ; <code>SUPPORT /TEST</code> fait 32 essais internes (analyse d'adresses, redirections relatives, réponse HTTP en morceaux, recherche du texte attendu, Base64, quoted-printable, conversion en UTF-8, masque du mot de passe, lecture de la configuration) ; dernière ligne « SUPPORT /TEST : 32 essais, 32 OK, 0 ECHEC ».
+
+<b>Essais</b> (dans QEMU, réseau <code>user</code>, avec un serveur HTTP et HTTPS d'essai sur l'hôte — certificat auto-signé — et un serveur SMTP d'essai qui reçoit réellement les messages, joints par <code>10.0.2.2</code>) : page valable (200), page absente (404), erreur serveur (500), service à 503 sur demande, redirection, redirection en boucle, réponse en morceaux, texte attendu présent et absent, HTTPS, port fermé, nom introuvable, serveur lent (délai de 15 s), serveur muet en HTTPS (coupé par le chien de garde à 18 s) : chaque cas donne l'état et le message attendus. Les sites en 404, 500, lents, fermés ou muets passent EN PANNE au deuxième tour et un courriel par site est reçu ; le service mis à 503 passe EN PANNE (courriel reçu) puis, remis à 200, revient EN LIGNE (courriel « RETOUR » reçu avec la durée de la panne). Courriels envoyés en STARTTLS (TLS 1.3) avec AUTH LOGIN et en TLS direct avec AUTH PLAIN ; un mauvais mot de passe donne « Courriel NON envoyé : SMTP : authentification refusée » ; les accents du message et du sujet arrivent correctement. La configuration (sites ajoutés, paramètres changés) est relue après fermeture et réouverture. <code>SUPPORT /TEST</code> : 32 essais, 32 OK. <b>Pas encore essayé</b> contre de vrais sites d'Internet ni un vrai fournisseur de courriel.
+
+<b>Limites</b> : les certificats TLS des sites ne sont pas vérifiés (un site en HTTPS avec un certificat échu ou auto-signé est compté comme en ligne) ; les vérifications se font une à une, un site lent retarde donc la fin du tour ; pas de mandataire (proxy) HTTP ; l'heure du courriel utilise le fuseau fixe du noyau (-0500) ; le texte attendu est comparé aux octets de la page en UTF-8 (un mot accentué ne se trouve pas dans une page en ISO 8859-1).

@@ -537,6 +537,16 @@ echo "== Bluetooth (OS2PC : APPS/BLUETOOT.PAS, peripheriques Bluetooth par USB)"
 # boite Se connecter (cle masquee, jamais enregistree), profils C:\WIFI.INI
 echo "== WiFi (OS2PC : APPS/WIFI.PAS, adaptateurs sans fil et connexion actuelle)"
 "$W/os2pc" -Q "$ROOT/APPS/WIFI.PAS" "$W/cd/WIFI.EXE"
+# Support 24x7 (dossier Outils reseau, demande 394) : un seul source,
+# APPS/SUPPORT.PAS ; surveille des sites Web (GET http/https par TCPIP32 et
+# TLS32, chaque minute par defaut) : 2xx bon, 3xx suivi (5 au plus), 4xx, 5xx,
+# delai, refus, nom introuvable, erreur TLS ou texte attendu absent = echec ;
+# apres N echecs consecutifs, courriel d'alerte (SMTP, STARTTLS ou TLS direct,
+# AUTH LOGIN/PLAIN), puis courriel au retour ; fil de travail (le bureau ne gele
+# pas), historique, C:\SUPPORT.CFG (mot de passe masque) et C:\SUPPORT.LOG ;
+# SUPPORT /TEST, /CHECK, /ROUND, /MAIL sur COM1
+echo "== Support 24x7 (OS2PC : APPS/SUPPORT.PAS, surveillance de sites Web et alertes par courriel)"
+"$W/os2pc" -Q "$ROOT/APPS/SUPPORT.PAS" "$W/cd/SUPPORT.EXE"
 # Serveur Web (dossier Outils reseau) : un seul source, APPS/WEBSRV.PAS, pour
 # le serveur (WEBSRV /SERVICE : HTTP/1.1, HTTPS TLS 1.3, hotes virtuels,
 # moteurs PSP, ASP et PHP integres) et sa console de Presentation Manager dans le
