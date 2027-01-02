@@ -9104,6 +9104,9 @@ Begin
           { WiFi (APPS/WIFI.PAS) : adaptateurs sans fil (PCI et USB), connexion
             actuelle (TCPIP32) et mode demonstration a reseaux simules }
           (U = 'WIFI.EXE') Or
+          { Support 24x7 (APPS/SUPPORT.PAS) : surveillance de sites Web chaque
+            minute et courriel d'alerte (SMTP) quand un site ne repond plus }
+          (U = 'SUPPORT.EXE') Or
           { Messagerie Telegram (MTProto 2.0) et Configuration TCP/IP }
           (U = 'TELEGRAM.EXE') Or (U = 'TCPCFG.EXE') Or
           { Watchium (APPS/WATCHIUM.PAS) : cameras de surveillance (Amazon

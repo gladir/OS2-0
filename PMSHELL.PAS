@@ -639,6 +639,12 @@ Const
     deux feuilles) qui sort d'une bande de terre brune. Numero pris a
     l'ecart de la suite }
   IC_CALAGRIC = 3370;
+  { Outils reseau : Support 24x7 (APPS/SUPPORT.PAS, demande 394 :
+    surveillance de sites Web a chaque minute et courriel d'alerte) :
+    moniteur gris a ecran noir traverse d'un trace de pouls vert, voyant
+    rouge d'alerte et enveloppe blanche devant le pied. Numero pris a
+    l'ecart de la suite }
+  IC_SUPPORT = 3940;
   { Configuration du systeme : Temperature et voltage (APPS/CAPTEURS.PAS),
     temperatures du processeur et de la carte mere, tensions et
     ventilateurs : thermometre (tube blanc, colonne et bulbe rouges,
@@ -24170,6 +24176,11 @@ Begin
           demonstration a reseaux simules (APPS/WIFI.PAS) }
         If FileExists('C:\WIFI.EXE') Then
           Dummy := NewItem(V, IC_WIFI, OB_GAME, 'WiFi', 'C:\WIFI.EXE');
+        { Support 24x7 : surveillance de sites Web (http:// et https://, code
+          HTTP, texte attendu, temps de reponse) a chaque minute et courriel
+          d'alerte par SMTP quand un site tombe en panne (APPS/SUPPORT.PAS) }
+        If FileExists('C:\SUPPORT.EXE') Then
+          Dummy := NewItem(V, IC_SUPPORT, OB_GAME, 'Support 24x7', 'C:\SUPPORT.EXE');
         { Zero TeleMate : communication par modem (COM1 a COM4) et Telnet,
           repertoire de numerotation, emulations ANSI, VT102, VT52, AVATAR,
           ZMODEM, YMODEM, XMODEM, Kermit, scripts, en mode texte (TM.PAS) }
@@ -30004,6 +30015,28 @@ Begin
         GLn(Hps, X + 22, Y + 7, X + 26, Y + 7, CLR_DARKBLUE);
         GLn(Hps, X + 11, Y + 15, X + 14, Y + 15, CLR_DARKGREEN);
         GLn(Hps, X + 11, Y + 14, X + 14, Y + 14, CLR_DARKGREEN);
+      End;
+    IC_SUPPORT :
+      Begin
+        { moniteur : cadre gris borde de noir, ecran noir }
+        FBox(Hps, X + 1, Y + 9, X + 28, Y + 30, CLR_PALEGRAY, CLR_BLACK);
+        FBox(Hps, X + 3, Y + 12, X + 26, Y + 28, CLR_BLACK, CLR_BLACK);
+        { trace de pouls vert sur l'ecran }
+        GLn(Hps, X + 4, Y + 19, X + 9, Y + 19, CLR_GREEN);
+        GLn(Hps, X + 9, Y + 19, X + 11, Y + 26, CLR_GREEN);
+        GLn(Hps, X + 11, Y + 26, X + 14, Y + 14, CLR_GREEN);
+        GLn(Hps, X + 14, Y + 14, X + 16, Y + 22, CLR_GREEN);
+        GLn(Hps, X + 16, Y + 22, X + 18, Y + 19, CLR_GREEN);
+        GLn(Hps, X + 18, Y + 19, X + 25, Y + 19, CLR_GREEN);
+        { voyant rouge d'alerte en haut a droite }
+        GDisc(Hps, X + 23, Y + 25, 1, CLR_RED);
+        { pied du moniteur }
+        GBox(Hps, X + 12, Y + 5, X + 17, Y + 8, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 6, Y + 3, X + 21, Y + 5, CLR_DARKGRAY, DRO_FILL);
+        { enveloppe blanche (le courriel d'alerte) devant, a droite }
+        FBox(Hps, X + 18, Y + 0, X + 31, Y + 10, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 18, Y + 10, X + 24, Y + 4, CLR_BLACK);
+        GLn(Hps, X + 24, Y + 4, X + 31, Y + 10, CLR_BLACK);
       End;
     IC_CALAGRIC :
       Begin

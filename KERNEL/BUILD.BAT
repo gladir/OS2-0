@@ -368,6 +368,12 @@ REM TCPIPINFO, mode demonstration (reseaux simules) ; profils C:\WIFI.INI sans m
 ECHO == WiFi (OS2PC : APPS\WIFI.PAS, adaptateurs sans fil et connexion actuelle)
 ..\BUILD\OS2PC -Q ..\APPS\WIFI.PAS ..\BUILD\CD\WIFI.EXE
 IF NOT EXIST ..\BUILD\CD\WIFI.EXE GOTO ERREUR
+REM Support 24x7 (dossier Outils reseau, demande 394) : surveille des sites Web
+REM (GET http/https chaque minute ; 4xx, 5xx, delai, refus = echec) et envoie un
+REM courriel d'alerte (SMTP, STARTTLS/TLS, AUTH) apres N echecs, puis au retour
+ECHO == Support 24x7 (OS2PC : APPS\SUPPORT.PAS, surveillance de sites Web et alertes par courriel)
+..\BUILD\OS2PC -Q ..\APPS\SUPPORT.PAS ..\BUILD\CD\SUPPORT.EXE
+IF NOT EXIST ..\BUILD\CD\SUPPORT.EXE GOTO ERREUR
 REM Serveur Web : aussi les bases Btrieve locales (Database.Connect('FOLDER=dossier'), ADODB, PDO btrieve:)
 ECHO == Serveur Web (OS2PC : APPS\WEBSRV.PAS, HTTP/HTTPS, PSP, ASP, PHP, console dans le style d'IIS)
 ..\BUILD\OS2PC -Q ..\APPS\WEBSRV.PAS ..\BUILD\CD\WEBSRV.EXE
