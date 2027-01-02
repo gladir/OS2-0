@@ -384,6 +384,11 @@ IF NOT EXIST ..\BUILD\CD\SSHSRV.EXE GOTO ERREUR
 ECHO == Serveur FTP (OS2PC : APPS\FTPSRV.PAS, RFC 959, mode passif, comptes ; FTPSRV /? pour les parametres)
 ..\BUILD\OS2PC -Q ..\APPS\FTPSRV.PAS ..\BUILD\CD\FTPSRV.EXE
 IF NOT EXIST ..\BUILD\CD\FTPSRV.EXE GOTO ERREUR
+REM Serveur de courriel (demande 395) : SMTP (25, 587 avec AUTH), POP2 (109), POP3 (110),
+REM IMAP4rev1 (143) ; comptes PBKDF2, boites dans C:\MAILSRV ; RUN=C:\MAILSRV.EXE /START /MIN
+ECHO == Serveur de courriel (OS2PC : APPS\MAILSRV.PAS, SMTP, POP2, POP3, IMAP ; MAILSRV /? pour les parametres)
+..\BUILD\OS2PC -Q ..\APPS\MAILSRV.PAS ..\BUILD\CD\MAILSRV.EXE
+IF NOT EXIST ..\BUILD\CD\MAILSRV.EXE GOTO ERREUR
 REM ZeroSMB : serveur de fichiers SMB2/SMB3 compatible Windows (NTLMv2, signature,
 REM chiffrement ; aucun partage sans compte ; RUN=C:\ZEROSMB.EXE /START dans CONFIG.SYS)
 ECHO == ZeroSMB (OS2PC : APPS\ZEROSMB.PAS, serveur SMB2/SMB3 ; ZEROSMB /? pour les parametres)

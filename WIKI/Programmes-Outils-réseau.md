@@ -21,6 +21,7 @@ Le dossier **Outils réseau** du bureau regroupe les clients réseau. Ils utilis
 - [Outils réseau : Zero TeleMate (TM.PAS) (nouveau)](#outils-réseau--zero-telemate-tmpas-nouveau)
 - [Outils réseau : Migration de VCS (APPS/VCSMIG.PAS) (nouveau)](#outils-réseau--migration-de-vcs-appsvcsmigpas-nouveau)
 - [Outils réseau : Watchium (WATCHIUM.EXE) (nouveau)](#outils-réseau--watchium-watchiumexe-nouveau)
+- [Outils réseau : Serveur de courriel (APPS/MAILSRV.PAS) (nouveau, demande 395)](#outils-réseau--serveur-de-courriel-appsmailsrvpas-nouveau-demande-395)
 
 ## Outils réseau : Client FTP (APPS/FTPCLI.PAS)
 
@@ -612,3 +613,11 @@ Le dossier <b>Outils réseau</b> contient <b>Watchium</b> (WATCHIUM.EXE, source 
 <img width="640" height="480" alt="OS2-Zero : Watchium, adresse de simulateur invalide refusée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WATCHIUM_ESSAI_INVALIDE.png" />
 
 Essayé dans OS2-Zero (QEMU) : la boîte s'ouvre sur « Amazon Blink (officiels, automatique) » ; le choix « Serveur d'essai (simulateur) » avec l'adresse <code>blink</code> donne le message « Adresse d'essai invalide : elle doit commencer par http:// ou https:// ». Avec un <b>vrai compte Amazon Blink</b> (essai fait par l'auteur dans VirtualBox, champ du serveur laissé vide), Watchium se connecte aux serveurs de Blink (OAuth 2.0 avec PKCE), trouve la région du compte et affiche la mosaïque des vignettes des vraies caméras : c'est le premier essai contre les services réels. Les autres fonctions (clips, armer, vue d'une caméra) n'ont pas encore été vérifiées avec un vrai compte, ni les caméras IP avec de vraies caméras.
+
+## Outils réseau : Serveur de courriel (APPS/MAILSRV.PAS) (nouveau, demande 395)
+
+
+Le dossier <b>Outils réseau</b> contient le <b>Serveur de courriel</b> (MAILSRV.EXE, icône d'un serveur gris relié à une enveloppe où entre une flèche bleue) : OS2-Zero reçoit le courriel par <b>SMTP</b> (port 25, et soumission identifiée sur le port 587, AUTH PLAIN et LOGIN, jamais de relais ouvert) et le rend aux clients de courriel par <b>POP2</b> (port 109), <b>POP3</b> (port 110) et <b>IMAP4rev1</b> (port 143, avec IDLE, LITERAL+ et UIDPLUS). Comptes et domaines locaux (mots de passe en PBKDF2-HMAC-SHA-256, quota), boîtes aux lettres sur disque (un fichier .EML par message), relais sortant facultatif par un serveur SMTP intermédiaire, avec file d'attente et avis de non-remise. Fenêtre dans le style d'OS/2 : menus <i>Fichier</i>, <i>Serveur</i>, <i>Comptes</i>, <i>Affichage</i> (connexions, journal, file d'attente, statistiques), <i>Options</i> (paramètres, services et ports, relais sortant, démarrage avec OS/2) et <i>Aide</i> (Protocoles, Architecture en trois pages). Description complète, sécurité, limites (pas de TLS), essais et captures : [Serveurs → Serveur de courriel](Serveurs#outils-réseau--serveur-de-courriel-appsmailsrvpas-nouveau-demande-395).
+
+<img width="640" height="480" alt="OS2-Zero : Serveur de courriel en marche, quatre clients connectés" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MAILSRV.png" />
+<img width="640" height="480" alt="OS2-Zero : dossier Outils réseau avec l'objet Serveur de courriel" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MAILSRV_DOSSIER.png" />
