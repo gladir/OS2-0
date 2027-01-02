@@ -784,7 +784,11 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>IMAGE/JOVIAL/</b></td>
-			<td>Exemples Jovial 73 de JOVIALC (14 sources .JOV et le COMPOOL NAVCONST.CPL), copiés dans C:\JOVIAL.</td>
+			<td>Exemples Jovial 73 de JOVIALC et de Jovial Developer (14 sources .JOV et le COMPOOL NAVCONST.CPL), copiés dans C:\JOVIAL.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/JOVDEV.PAS</b></td>
+			<td>Jovial Developer (dossier Developer Kit du bureau ; demande 404) : EDI multifenêtre (MDI) du Jovial 73 aux menus d'OS/2 (coloration : mots réservés, lettres de type, commentaires " " et % %, DEFINE, !COMPOOL ; retrait automatique ; procédures du fichier, aller à la définition, ouverture des COMPOOL ; projets .JVP, modèles, exemples, aide du langage ; sources UTF-8), qui appelle JOVIALC.EXE sans bloquer le bureau et exécute le programme produit.</td>
 		</tr>
 		<tr>
 			<td><b>RUBYC.PAS</b></td>

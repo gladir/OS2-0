@@ -486,6 +486,11 @@ Const
     pris a l'ecart de la suite pour ne pas croiser un objet ajoute en meme
     temps }
   IC_PL1DEV = 571;
+  { Jovial Developer : EDI du compilateur JOVIALC (Developer Kit, demande
+    404) : fenetre d'editeur et plaque vert fonce portant "J73" en blanc ;
+    numero pris a l'ecart de la suite pour ne pas croiser un objet ajoute
+    en meme temps }
+  IC_JOVDEV = 4040;
   { Ruby Developer (demande 267) : EDI du compilateur RUBYC (Developer
     Kit) : fenetre d'editeur et rubis taille rouge (couronne, table et
     pavillon a facettes) ; numero pris a l'ecart de la suite pour ne pas
@@ -24499,6 +24504,11 @@ Begin
           Windows et DOS ; demandes 270 et 271), exemples dans C:\PL1 }
         If FileExists('C:\PL1DEV.EXE') Then
           Dummy := NewItem(V, IC_PL1DEV, OB_GAME, 'PL/1 Developer', 'C:\PL1DEV.EXE');
+        { Jovial Developer : EDI du compilateur Jovial 73 (JOVIALC.EXE,
+          cibles OS/2, Windows et DOS ; demandes 386 et 404), exemples dans
+          C:\JOVIAL }
+        If FileExists('C:\JOVDEV.EXE') Then
+          Dummy := NewItem(V, IC_JOVDEV, OB_GAME, 'Jovial Developer', 'C:\JOVDEV.EXE');
         { Ruby Developer : EDI du compilateur Ruby (RUBYC.EXE, cibles OS/2,
           Windows et DOS), projets .RBP, exemples dans C:\RUBY }
         If FileExists('C:\RUBYDEV.EXE') Then
@@ -28888,6 +28898,33 @@ Begin
         GLn(Hps, X + 27, Y + 3, X + 27, Y + 11, CLR_WHITE);
         GLn(Hps, X + 26, Y + 11, X + 28, Y + 11, CLR_WHITE);
         GLn(Hps, X + 26, Y + 3, X + 28, Y + 3, CLR_WHITE);
+      End;
+    IC_JOVDEV :
+      Begin
+        { fenetre d'editeur (titre bleu, lignes de code colorees) et plaque
+          vert fonce portant "J73" (Jovial 73) en blanc, dessine en traits }
+        FBox(Hps, X + 1, Y + 6, X + 22, Y + 28, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 21, Y + 27, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 4, Y + 20, X + 15, Y + 20, CLR_DARKBLUE);
+        GLn(Hps, X + 6, Y + 17, X + 12, Y + 17, CLR_BROWN);
+        GLn(Hps, X + 6, Y + 14, X + 9, Y + 14, CLR_DARKGREEN);
+        FBox(Hps, X + 9, Y + 1, X + 31, Y + 14, CLR_DARKGREEN, CLR_BLACK);
+        { J }
+        GLn(Hps, X + 12, Y + 11, X + 16, Y + 11, CLR_WHITE);
+        GLn(Hps, X + 14, Y + 4, X + 14, Y + 11, CLR_WHITE);
+        GLn(Hps, X + 15, Y + 4, X + 15, Y + 11, CLR_WHITE);
+        GLn(Hps, X + 12, Y + 3, X + 14, Y + 3, CLR_WHITE);
+        GLn(Hps, X + 11, Y + 4, X + 11, Y + 5, CLR_WHITE);
+        { 7 }
+        GLn(Hps, X + 18, Y + 11, X + 22, Y + 11, CLR_WHITE);
+        GLn(Hps, X + 22, Y + 11, X + 19, Y + 3, CLR_WHITE);
+        GLn(Hps, X + 21, Y + 11, X + 18, Y + 3, CLR_WHITE);
+        { 3 }
+        GLn(Hps, X + 24, Y + 11, X + 28, Y + 11, CLR_WHITE);
+        GLn(Hps, X + 25, Y + 7, X + 28, Y + 7, CLR_WHITE);
+        GLn(Hps, X + 24, Y + 3, X + 28, Y + 3, CLR_WHITE);
+        GLn(Hps, X + 28, Y + 3, X + 28, Y + 11, CLR_WHITE);
+        GLn(Hps, X + 29, Y + 4, X + 29, Y + 10, CLR_WHITE);
       End;
     IC_RUBYDEV :
       Begin

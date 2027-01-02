@@ -911,6 +911,13 @@ REM OS/2, Windows et DOS) ; exemples IMAGE\JOVIAL (.JOV, NAVCONST.CPL) dans
 REM C:\JOVIAL
 IF NOT EXIST ..\BUILD\CD\JOVIAL\NUL MD ..\BUILD\CD\JOVIAL
 COPY ..\IMAGE\JOVIAL\*.* ..\BUILD\CD\JOVIAL > NUL
+REM Jovial Developer (APPS\JOVDEV.PAS ; demande 404) : EDI MDI de JOVIALC
+REM (coloration du Jovial 73, retrait automatique, procedures du fichier,
+REM aller a la definition, COMPOOL, projets .JVP) ; il ne lance que
+REM JOVIALC.EXE (progression par \SHAREMEM\ZJOVC.PRG) ; exemples dans C:\JOVIAL
+ECHO == Jovial Developer (OS2PC : APPS\JOVDEV.PAS, EDI de JOVIALC.EXE)
+..\BUILD\OS2PC -Q ..\APPS\JOVDEV.PAS ..\BUILD\CD\JOVDEV.EXE
+IF NOT EXIST ..\BUILD\CD\JOVDEV.EXE GOTO ERREUR
 
 REM Dossier Developer Kit (demandes 266 et 267) : RUBYC (RUBYC.PAS de la
 REM racine), compilateur Ruby en code natif (cibles OS/2, Windows et DOS) ;

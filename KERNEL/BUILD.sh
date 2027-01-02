@@ -1294,6 +1294,18 @@ Exemples PL1 "$ROOT"/IMAGE/PL1/*
 # C:\JOVIAL
 Exemples JOVIAL "$ROOT"/IMAGE/JOVIAL/*
 
+# Jovial Developer (APPS/JOVDEV.PAS ; demande 404) : EDI MDI de JOVIALC,
+# tire de PL/1 Developer (coloration du Jovial 73 : mots reserves, lettres
+# de type S U F A B C P, commentaires " " et % %, texte des DEFINE,
+# directives !COMPOOL ; retrait automatique BEGIN/END et instructions
+# suspendues IF/WHILE/FOR ; procedures du fichier, aller a la definition,
+# ouverture du COMPOOL ; projets .JVP ; sources UTF-8) : il ne lance que
+# JOVIALC.EXE (en asynchrone, progression par \SHAREMEM\ZJOVC.PRG) et
+# execute le programme produit ; lance sans fichier, il se place dans
+# C:\JOVIAL (exemples ci-dessus)
+echo "== Jovial Developer (OS2PC : APPS/JOVDEV.PAS, EDI de JOVIALC.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/JOVDEV.PAS" "$W/cd/JOVDEV.EXE" > "$W/JOVDEV.log" 2>&1 || { cat "$W/JOVDEV.log"; exit 1; }
+
 # Dossier Developer Kit (demandes 266 et 267) : RUBYC (RUBYC.PAS de la
 # racine, compile par la boucle des *.PAS), compilateur Ruby en code natif
 # (classes, modules, mixins, blocs, proc et lambda, exceptions, entiers
