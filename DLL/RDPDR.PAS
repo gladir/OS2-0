@@ -495,8 +495,12 @@ Begin
   S := DrCall0(Op, Dev, Fid, A1, A2, A3, A4, A5, Path, PData, NData);
   Try_ := False;
   If (Path <> '') And (Path <> '\') Then
-    If (Op = OP_CREATE) Or ((Op = OP_SETINFO) And (A1 = FileRenameInformation)) Then
+    If Op = OP_CREATE Then
       Try_ := (S = ST_NO_SUCH_FILE) Or (S = ST_NAME_NOT_FOUND) Or (S = ST_PATH_NOT_FOUND)
+    Else If (Op = OP_SETINFO) And (A1 = FileRenameInformation) Then
+      { FreeRDP rend STATUS_UNSUCCESSFUL quand le dossier de destination
+        n'existe pas dans cette casse }
+      Try_ := (S = ST_NO_SUCH_FILE) Or (S = ST_NAME_NOT_FOUND) Or (S = ST_PATH_NOT_FOUND) Or (S = ST_UNSUCCESSFUL)
     Else If (Op = OP_QDIR) And ((A1 And 1) <> 0) Then
       Try_ := (S = ST_NO_MORE_FILES) Or (S = ST_NO_SUCH_FILE) Or (S = ST_NAME_NOT_FOUND) Or (S = ST_PATH_NOT_FOUND);
   If Try_ Then
@@ -1850,7 +1854,7 @@ End;
   FileFsSizeInformation, de la racine) ; niveau 2 : FSINFO (nom du
   volume : le nom du lecteur chez le client) }
 Function FS_FSINFO(Flag, HVpb, PData, CbData, Level : LongInt) : LongInt;
-Var D, R, S, I, Fid, Spu, Bps : LongInt; Nm : String;
+Var D, R, S, I, Fid, Spu, Bps, Tot, Fre, U : LongInt; Nm : String;
 Begin
   D := HVpb;
   If (D < 0) Or (D >= MaxNd) Then D := -1
@@ -1910,16 +1914,27 @@ Begin
     R := NtErr(S);
     If S = ST_SUCCESS Then
     Begin
-      Spu := RTime; Bps := RDir;
-      If (Bps < 512) Or (Bps > 65536) Then Bps := 512;
+      { octets par unite d'allocation du client (FreeRDP sous Linux :
+        4096 secteurs d'un octet), ramenes a des secteurs de 512 octets }
+      Spu := RTime; Bps := RDir; Tot := RAttr; Fre := RSize;
+      If (Bps < 1) Or (Bps > 65536) Then Bps := 512;
       If (Spu < 1) Or (Spu > 65536) Then Spu := 8;
+      U := Spu * Bps;
+      If (U < 1) Or (U > 16777216) Then U := 4096;
+      Bps := 512;
+      If U >= 512 Then Spu := U Div 512
+      Else
+      Begin
+        Spu := 1;
+        Tot := (Tot Div 512) * U; Fre := (Fre Div 512) * U;
+      End;
       WL(PData, 0);
       WL(PData + 4, Spu);
-      WL(PData + 8, RAttr);
-      WL(PData + 12, RSize);
+      WL(PData + 8, Tot);
+      WL(PData + 12, Fre);
       WW(PData + 16, Bps);
-      Vols[D].CSpc := Spu; Vols[D].CTot := RAttr;
-      Vols[D].CFree := RSize; Vols[D].CBps := Bps;
+      Vols[D].CSpc := Spu; Vols[D].CTot := Tot;
+      Vols[D].CFree := Fre; Vols[D].CBps := Bps;
       Vols[D].SpcT := KTicks;
     End;
     DrClose(D, Fid);
