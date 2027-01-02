@@ -440,6 +440,12 @@ Const
     en avion : caverne sombre, robot argente qui tire un laser cyan vers
     une meduse rose, l'avion passe en haut }
   IC_ZEROXDER = 240;
+  { Jeux : L'homme a la bombe (BOMBE.PAS, demande 407), jeu de poseur de
+    bombes dans un labyrinthe : pelouse verte, colonnes de pierre grises,
+    briques rouges, bombe bleu nuit a meche allumee et flamme en croix ;
+    numero pris a l'ecart de la suite pour ne pas croiser un objet ajoute
+    en meme temps }
+  IC_BOMBE = 4070;
   { Systeme OS2-Zero : Emulateur PC (APPS/EMULPC.PAS), Virtualisation dont
     le processeur (8086, 80386) est emule en Pascal : puce de processeur
     grise a broches dont le centre montre un ecran noir a texte vert }
@@ -23499,7 +23505,7 @@ Begin
   If Pos(B, ' KLONDIKE FREECELL POKER BACCARAT BADUGI BARBU BATAILLE BLACKJAK GOLF BOSTON PATIENCE ') > 0 Then GameGenre := 1
   Else If Pos(B, ' ECHECS OTHELLO CHECKERS BACKGAM BATTLE POWER4 TTT L25 XIANGQI TTT3D DOMINO MONOPOLY ') > 0 Then GameGenre := 2
   Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ANAGRAM ARRAYP MAITMOTS MASTERMD ') > 0 Then GameGenre := 3
-  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP FERME ZOO SMILINGS IMPERIUM WINTER VIVEO LORENZO LORENZOK SPACE APOCAL ZEROXDER ') > 0 Then
+  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP FERME ZOO SMILINGS IMPERIUM WINTER VIVEO LORENZO LORENZOK SPACE APOCAL ZEROXDER BOMBE ') > 0 Then
     GameGenre := 4
   Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER HOCKEY BILLARD BINGO CRAPS ROULETTE 747 KENO BOWLING ') > 0 Then GameGenre := 5;
 End;
@@ -24030,6 +24036,11 @@ Begin
           16 regions du Monde interdit, manette (ZEROXDER.PAS) }
         If FileExists('C:\ZEROXDER.EXE') Then
           Dummy := NewItem(V, IC_ZEROXDER, OB_GAME, 'Zeroxder', 'C:\ZEROXDER.EXE');
+        { L'homme a la bombe : bombes, briques, bonus et sortie cachee ;
+          Aventure, Bataille a deux ou contre l'ordinateur, manette
+          (BOMBE.PAS) }
+        If FileExists('C:\BOMBE.EXE') Then
+          Dummy := NewItem(V, IC_BOMBE, OB_GAME, 'L''homme '#133' la bombe', 'C:\BOMBE.EXE');
         { statistiques de jeu (GAMERS.DLL) : graphiques et comparaisons }
         If FileExists(GameStatPath) Then
           Dummy := NewItem(V, IC_GAMESTAT, OB_GAME, 'Statistiques de jeu', GameStatPath);
@@ -27863,6 +27874,37 @@ Begin
         GLn(Hps, X + 12, Y + 12, X + 12, Y + 9, CLR_DARKBLUE);
         GLn(Hps, X + 11, Y + 4, X + 13, Y + 4, CLR_RED);
         GLn(Hps, X + 12, Y + 3, X + 12, Y + 2, CLR_YELLOW);
+      End;
+    IC_BOMBE :
+      Begin
+        { L'homme a la bombe : pelouse, rangee de colonnes de pierre et de
+          briques en haut, bombe bleu nuit (reflet) a meche brune et
+          etincelle jaune, flamme en croix rouge et jaune en bas a droite }
+        FBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_DARKGREEN, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 2, X + 29, Y + 29, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 3, Y + 24, X + 8, Y + 29, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 4, Y + 25, X + 7, Y + 28, CLR_PALEGRAY, DRO_FILL);
+        GBox(Hps, X + 10, Y + 24, X + 20, Y + 29, CLR_RED, DRO_FILL);
+        GLn(Hps, X + 10, Y + 26, X + 20, Y + 26, CLR_DARKRED);
+        GLn(Hps, X + 15, Y + 27, X + 15, Y + 29, CLR_DARKRED);
+        GLn(Hps, X + 12, Y + 24, X + 12, Y + 25, CLR_DARKRED);
+        GLn(Hps, X + 18, Y + 24, X + 18, Y + 25, CLR_DARKRED);
+        GBox(Hps, X + 22, Y + 24, X + 27, Y + 29, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 23, Y + 25, X + 26, Y + 28, CLR_PALEGRAY, DRO_FILL);
+        GDisc(Hps, X + 11, Y + 11, 7, CLR_BLACK);
+        GDisc(Hps, X + 11, Y + 11, 6, CLR_DARKBLUE);
+        GDisc(Hps, X + 9, Y + 13, 2, CLR_PALEGRAY);
+        GBox(Hps, X + 10, Y + 17, X + 13, Y + 19, CLR_DARKGRAY, DRO_FILL);
+        GLn(Hps, X + 12, Y + 19, X + 15, Y + 21, CLR_BROWN);
+        GLn(Hps, X + 13, Y + 19, X + 16, Y + 21, CLR_BROWN);
+        GDisc(Hps, X + 17, Y + 21, 1, CLR_YELLOW);
+        GLn(Hps, X + 17, Y + 23, X + 17, Y + 24, CLR_RED);
+        GLn(Hps, X + 19, Y + 21, X + 20, Y + 21, CLR_RED);
+        GBox(Hps, X + 19, Y + 6, X + 29, Y + 10, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 22, Y + 3, X + 26, Y + 13, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 20, Y + 7, X + 28, Y + 9, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 23, Y + 4, X + 25, Y + 12, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 23, Y + 7, X + 25, Y + 9, CLR_WHITE, DRO_FILL);
       End;
     IC_ZEROXDER :
       Begin

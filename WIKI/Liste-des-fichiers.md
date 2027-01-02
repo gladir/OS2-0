@@ -511,6 +511,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Ce jeu, Zeroxder (dossier Jeux, ZEROXDER.EXE), est un jeu d'action à défilement : le véhicule d'assaut ZX-1, robot qui se transforme en avion à réaction, explore les 16 régions du Monde interdit (cavernes, cales de chargement, fonderie, réacteur... jusqu'au Noyau et son Gardien). Laser à recherche de chaleur, énergie, bouclier, ENMAX, une seule vie ; dessins, police « ordinateur », ennemis et régions originaux ; manette par GAMEPAD.DLL, meilleurs scores dans ZEROXDER.INI, mode <code>/TEST</code> (16 régions traversées par le pilote automatique, sur COM1).</td>
 		</tr>
 		<tr>
+			<td><b>BOMBE.PAS</b></td>
+			<td>Ce jeu, L'homme à la bombe (dossier Jeux, BOMBE.EXE, demande 407), est un jeu de poseur de bombes dans une grille de 15 × 13 cases, avec les règles des jeux du genre (Bomberman) mais des dessins, des ennemis et des sons originaux : bombes en croix qui éclatent au bout de 3 secondes et en chaîne, briques à casser, bonus cachés (Bombe, Flamme, Vitesse, Détonateur, Passe-muraille, Passe-bombe, Ignifugé, Invincibilité, Vie), sortie cachée qui s'ouvre quand tous les ennemis sont vaincus, huit sortes d'ennemis, temps limité, vies et niveaux sans fin ; Bataille à deux joueurs au clavier partagé ou contre l'ordinateur (mort subite après 2 minutes), démonstration, sons (MDM.DLL), manette (GAMEPAD.DLL), Statistiques de jeu (GAMERS.DLL), meilleurs scores dans BOMBE.INI, essais <code>/TEST</code> sur COM1.</td>
+		</tr>
+		<tr>
 			<td><b>HOCKEY.PAS</b></td>
 			<td>Ce jeu, Hockey - La ligne nationale de l'Arctique (dossier Jeux, HOCKEY.EXE), est un match de hockey sur glace vu de dessus selon les règles de la LNH (un gardien et cinq joueurs, lignes bleues, hors-jeu, dégagement refusé, pénalités et avantage numérique, arbitres et juges de lignes) : dix équipes avec logo, mascotte et aréna, cérémonie d'avant-match, saison, séries de la Coupe de l'Arctique, meilleurs pointeurs et records de la ligue, manette (GAMEPAD.DLL) et jeu en ligne par le Serveur de jeux (GAMENET.DLL).</td>
 		</tr>
