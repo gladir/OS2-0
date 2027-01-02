@@ -9074,6 +9074,8 @@ Begin
           (Pos('.MP3', U) > 0) Then Wanted := OptMM <> 0
   Else If (U = 'TCPIP32.DLL') Or (U = 'E1000.DLL') Or (U = 'PCNET.DLL') Or (U = 'ENA.DLL') Or (U = 'XENNET.DLL') Or (U = 'IFCONFIG.EXE') Or (U = 'PING.EXE') Or
           (U = 'HOST.EXE') Or (U = 'WGET.EXE') Or (U = 'IPCONFIG.EXE') Or (U = 'CURL.EXE') Or (U = 'OUTLINK.EXE') Or (U = 'SMB.IFS') Or (U = 'NET.EXE') Or
+          { commande FTP (clone de la commande ftp, demande 400) }
+          (U = 'FTP.EXE') Or
           (U = 'FTPCLI.EXE') Or (U = 'SSHCLI.EXE') Or (U = 'MSTSC.EXE') Or (U = 'SVNCLI.EXE') Or
           (U = 'GITCLI.EXE') Or (U = 'WEBSRV.EXE') Or (U = 'RDPSRV.EXE') Or (U = 'RDPDR.IFS') Or (U = 'SSHSRV.EXE') Or (U = 'FTPSRV.EXE') Or (U = 'ZEROSMB.EXE') Or
           { Serveur Git (git:// et smart HTTP, APPS/GITSRV.PAS) }
