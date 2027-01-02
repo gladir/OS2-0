@@ -12841,3 +12841,41 @@ Ctrl+Echap, Alt+Echap) et la souris est ramenee a la zone de la session.
 Au retour au bureau, l'image de PM est entierement renvoyee. Essais dans
 QEMU avec xfreerdp : CMD.EXE (DIR, EXIT), North Commander a la souris,
 C64 /FS, WIN-OS/2 plein ecran, programme DOS en modes 13h, 12h et CGA.
+
+Commande FTP : clone de la commande ftp (demande 400)
+-----------------------------------------------------
+
+FTP (FTP.EXE) est un clone de la commande ftp d'OS/2 Warp (TCP/IP
+d'IBM), de Windows et de BSD, en mode texte, d'apres FTP.PAS du depot
+NETWORKKIT-P. Il transfere des fichiers par le protocole FTP avec les
+sockets de TCPIP32.DLL :
+
+  FTP [-v] [-n] [-i] [-d] [-t] [-g] [-p|-a] [-A] [-s:fichier]
+      [-w:taille] [-P:port] [hote [port]]
+  FTP ftp://[utilisateur[:mot de passe]@]hote[:port]/chemin
+
+-v n'affiche pas les reponses du serveur, -n n'ouvre pas la session
+a la connexion, -i supprime les confirmations de mget, mput et
+mdelete, -d affiche les commandes envoyees (mot de passe masque),
+-g supprime les jokers, -p et -a choisissent le mode passif (par
+defaut) ou actif, -A ouvre une session anonyme, -s:fichier lit les
+commandes dans un fichier. FTPMODE=active choisit le mode actif.
+
+A l'invite "ftp> " : open, close, user, quote, ascii, binary, passive
+(EPSV puis PASV), active (PORT), ls, dir, cd, cdup, pwd, lcd, get,
+put, append, mget, mput, delete, mdelete, mkdir, rmdir, rename, size,
+modtime, newer, reget et restart (reprise par REST), prompt, hash,
+bell, glob, verbose, debug, status, system, rhelp, macdef, !commande
+(par CMD.EXE), help et bye. Les commandes s'abregent ; "help mget"
+donne le detail d'une commande. mput developpe les jokers locaux,
+mget et mdelete les jokers distants. Le mode ascii convertit les fins
+de ligne ; les noms passent en UTF-8 si le serveur l'annonce.
+
+Les commandes peuvent venir d'un fichier ("FTP -s:ENVOI.FTP",
+"FTP < ENVOI.FTP" ou "TYPE ENVOI.FTP | FTP") : le nom et le mot de
+passe y sont lus aussi, et la fin du fichier ferme la session. Au
+clavier, le mot de passe se tape sans echo. Le fichier NETRC (variable
+NETRC, %ETC%\NETRC, %HOME%\NETRC ou C:\NETRC) donne les comptes et
+les macros (macdef init). Codes de sortie : 0 succes, 1 commande ou
+transfert en echec, 2 erreur de syntaxe, 3 connexion impossible,
+4 session refusee. Pas d'IPv6 ni de FTPS, fichiers de moins de 2 Go.
