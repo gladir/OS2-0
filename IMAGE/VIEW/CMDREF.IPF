@@ -2605,6 +2605,92 @@ FSACCESS [!] lettre
 :exmp.
 :p.:hp7.Description:ehp7.
 :p.Donne (ou retire avec !) aux sessions DOS l'acc&eg.s &ag. une unit&ea. d'OS2-Zero.
+:h2 res=3940 id=C_FTP.FTP
+:i1.FTP
+:i1.transfert de fichiers
+:i1.client FTP
+:p.:hp2.FTP:ehp2. (commande externe)
+:p.:hp7.Syntaxe:ehp7.
+:xmp.
+FTP [-v] [-n] [-i] [-d] [-g] [-t] [-p]
+    [-A] [-s&colon.fichier] [-w&colon.taille]
+    [-P&colon.port] [h&oc.te [port]]
+FTP ftp&colon.//[nom[&colon.mdp]@]h&oc.te[&colon.port]/chemin
+FTP /?
+:exmp.
+:p.:hp7.Param&eg.tres:ehp7.
+:parml tsize=16 break=fit compact.
+:pt.:hp2.-v:ehp2.
+:pd.n'affiche pas les r&ea.ponses du serveur (sauf les erreurs)
+:pt.:hp2.-n:ehp2.
+:pd.pas d'ouverture de session automatique &ag. la connexion (commande user ensuite)
+:pt.:hp2.-i:ehp2.
+:pd.pas de confirmation pour mget, mput et mdelete
+:pt.:hp2.-d:ehp2.
+:pd.d&ea.bogage &colon. affiche les commandes envoy&ea.es au serveur (---> USER...)
+:pt.:hp2.-g:ehp2.
+:pd.pas de jokers dans les noms de fichiers
+:pt.:hp2.-p, -a:ehp2.
+:pd.mode passif (EPSV puis PASV, par d&ea.faut) ; mode actif (PORT)
+:pt.:hp2.-A:ehp2.
+:pd.session anonyme (anonymous)
+:pt.:hp2.-s&colon.fichier:ehp2.
+:pd.lit les commandes dans un fichier, puis l'entr&ea.e standard ; les r&ea.ponses aux questions (nom, mot de passe) y sont lues aussi, comme sous Windows
+:pt.:hp2.-w&colon.taille:ehp2.
+:pd.taille du tampon de transfert (512 &ag. 32768 octets)
+:pt.:hp2.-P&colon.port:ehp2.
+:pd.port du serveur (21 par d&ea.faut ; aussi &odq.FTP h&oc.te port&cdq.)
+:eparml.
+:p.:hp7.Commandes &ag. l'invite ftp>:ehp7.
+:parml tsize=22 break=fit compact.
+:pt.:hp2.open, close, bye:ehp2.
+:pd.connexion &ag. un serveur ; fermeture ; fin (aussi disconnect, quit)
+:pt.:hp2.user, pass, account:ehp2.
+:pd.ouverture de session (mot de passe tap&ea. sans &ea.cho)
+:pt.:hp2.ls, dir, mls, mdir:ehp2.
+:pd.liste des noms (NLST) ou d&ea.taill&ea.e (LIST), &ag. l'&ea.cran ou dans un fichier local
+:pt.:hp2.cd, cdup, pwd, lcd:ehp2.
+:pd.r&ea.pertoire distant ; r&ea.pertoire local
+:pt.:hp2.get, put, append:ehp2.
+:pd.re&cc.oit, envoie, ajoute un fichier (aussi recv, send)
+:pt.:hp2.mget, mput, mdelete:ehp2.
+:pd.plusieurs fichiers, jokers * ? [...] (locaux pour mput, distants pour mget)
+:pt.:hp2.reget, restart:ehp2.
+:pd.reprise d'un transfert interrompu (REST)
+:pt.:hp2.ascii, binary, type:ehp2.
+:pd.mode texte (fins de ligne CR LF) ou binaire (aussi image, tenex)
+:pt.:hp2.passive, active:ehp2.
+:pd.connexions de donn&ea.es passives (EPSV, PASV) ou actives (PORT)
+:pt.:hp2.delete, rename, mkdir, rmdir:ehp2.
+:pd.fichiers et r&ea.pertoires distants
+:pt.:hp2.size, modtime, newer:ehp2.
+:pd.taille (SIZE), date (MDTM) ; get si le fichier distant est plus r&ea.cent
+:pt.:hp2.quote, site, rhelp:ehp2.
+:pd.commande telle quelle (aussi literal) ; SITE ; aide du serveur
+:pt.:hp2.prompt, hash, bell, glob:ehp2.
+:pd.bascules &colon. confirmations, marques #, bip, jokers (aussi verbose, debug, trace)
+:pt.:hp2.status, system:ehp2.
+:pd.&ea.tat de la session ; syst&eg.me distant (SYST)
+:pt.:hp2.macdef, $:ehp2.
+:pd.d&ea.finit une macro, ex&ea.cute une macro ($1 &ag. $9 &colon. arguments)
+:pt.:hp2.!commande:ehp2.
+:pd.commande de CMD.EXE (! seul &colon. CMD.EXE, EXIT pour revenir)
+:pt.:hp2.help, ?:ehp2.
+:pd.liste des commandes ; help commande &colon. d&ea.tail
+:eparml.
+:p.:hp7.Description:ehp7.
+:p.Clone de la commande ftp d'OS/2 Warp (TCP/IP d'IBM), de Windows et de BSD, d'apr&eg.s FTP.PAS du d&ea.p&oc.t NETWORKKIT-P &colon. m&ec.mes options, m&ec.mes commandes (abr&ea.geables), sockets de TCPIP32.DLL. Apr&eg.s l'ouverture de session, un serveur &odq.UNIX Type&colon. L8&cdq. passe en binaire et les noms passent en UTF-8 si le serveur l'annonce (FEAT). Le mode ascii convertit les fins de ligne (CR LF sur le r&ea.seau).
+:p.Les commandes peuvent venir d'un fichier (-s&colon., FTP < fichier, tube) &colon. elles sont recopi&ea.es apr&eg.s l'invite, sans les mots de passe. Fichier NETRC (variable NETRC, %ETC%\NETRC, %HOME%\NETRC ou C&colon.\NETRC) &colon. machine, login, password, account, macdef (macro init lanc&ea.e &ag. la connexion). FTPMODE=active ou passive choisit le mode des connexions de donn&ea.es.
+:p.Codes de sortie &colon. 0 succ&eg.s, 1 commande ou transfert en &ea.chec, 2 erreur de syntaxe, 3 connexion impossible ou coup&ea.e, 4 session refus&ea.e. Limites &colon. pas d'IPv6, pas de FTPS (AUTH TLS), fichiers de moins de 2 Go.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+FTP ftp.exemple.com
+FTP -s&colon.ENVOI.FTP
+FTP -n -i 10.0.2.2 2121 < COMMANDES.TXT
+FTP ftp&colon.//ftp.exemple.com/pub/LISEZMOI.TXT
+:exmp.
+:p.Tapez :hp2.FTP /?:ehp2. pour l'aide des param&eg.tres et :hp2.help:ehp2. &ag. l'invite ftp> pour les commandes.
+:p.Voir aussi : :link reftype=hd refid=C_CURL.CURL:elink., :link reftype=hd refid=C_WGET.WGET:elink., :link reftype=hd refid=C_PING.PING:elink..
 :h2 res=169 id=C_GIT.GIT
 :i1.GIT
 :i1.Zero Git

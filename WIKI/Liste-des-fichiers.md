@@ -287,6 +287,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet de choisir les unités d'OS/2 que voient les sessions DOS : <code>FSACCESS [!] E:</code> (cacher ou montrer une lettre), <code>FSACCESS [!] D-G</code> (une plage), <code>FSACCESS E = C:</code> ou <code>FSACCESS F = C:\JEUX</code> (une lettre DOS associée à une unité d'OS/2 ou à un répertoire : des unités virtuelles faites de répertoires). Table du noyau (KrnTaskCtl 96/97), aussi commande interne de COMMAND.COM.</td>
 		</tr>
 		<tr>
+			<td><b>FTP.PAS</b></td>
+			<td>Commande FTP (nouveau, demande 400) : clone de la commande ftp d'OS/2 Warp, de Windows et de BSD, d'après FTP.PAS du dépôt NETWORKKIT-P ; invite <code>ftp&gt;</code> (open, ls, dir, get, put, mget, mput, reget, append, rename, delete, mkdir, passive, active, macdef, !...), options <code>-v -n -i -d -g -p -A -s:fichier -w:taille</code>, scripts par <code>-s:</code>, <code>&lt;</code> ou tube, NETRC, adresses ftp://, noms UTF-8 ; sockets de TCPIP32.DLL ; se compile aussi avec Free Pascal. Voir <a href="Commandes#commande-ftp--clone-de-la-commande-ftp-ftppas-nouveau-demande-400">Commande FTP</a>.</td>
+		</tr>
+		<tr>
 			<td><b>FORMATER.PAS</b></td>
 			<td>Formatage (dossier Système OS2-Zero du bureau, menu « Formater le disque... » des lecteurs) : formate une disquette, une partition, l'espace libre d'un disque, un disque entier (clé USB neuve) ou le disque virtuel, avec un aperçu du disque cible, la liste des étapes et la carte de la surface, sans figer la souris ni le bureau.</td>
 		</tr>

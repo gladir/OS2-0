@@ -5673,9 +5673,9 @@ End;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=142;
+ NExtCmd=143;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
-'123','ACALC','ADAC','APPEND','ARC','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','CVS','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','ELFRUN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HC','HG','HOST','HTOP','IFCONFIG','IPCONFIG','JOIN','JOVIALC','KEYB','KEYS','LABEL','LAZYGIT','LHICE','LINK','MACHORUN','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PIP','PL1C','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','RAR','RC','REPLACE','RESTORE','RUBYC','RUSTC','SASS','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TAR','TC','TD','TM','TREE','TSC','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','UPTIME','VMDISK','WC','WEBSRV','WGET','XCOPY','XDFCOPY');
+'123','ACALC','ADAC','APPEND','ARC','ARJ','ASM430','ASM6502','ASM68','ASM8080','ASM89','ASMARM','ASMPCODE','ASMZ80','ASMZ8000','ASSIGN','ATTRIB','BACKUP','BASH','BP','CACHE','CHKDSK','CMD','COBOLC','COMMAND','COMP','CONDA','CPAN','CPPC','CREATEDD','CSC','CSCRIPT','CURL','CV','CVS','DBASE','DEBUG','DIS6502','DIS6809','DIS8080','DISCRAY1','DISDCU','DISEXE','DISKCOMP','DISKCOPY','DISKPC','DISNT','DISOBJ','DISOVL','DISPAK','DISPCODE','DISPRG','DISSYS','DISZ80','DOSKEY','EDIT','EDLIN','ELFRUN','EXE2BIN','F77C','FDISK','FIND','FORMAT','FSACCESS','FTP','GIT','GRAFTABL','GREP','HC','HG','HOST','HTOP','IFCONFIG','IPCONFIG','JOIN','JOVIALC','KEYB','KEYS','LABEL','LAZYGIT','LHICE','LINK','MACHORUN','MAKEINI','MASM','MEM','ML','MODE','MODULA2C','MORE','MOVE','NET','NODE','NPM','NPX','OBERONC','OS2PC','OS9ASM','PASCAL4','PATCH','PERL','PING','PIP','PL1C','PMSHELL','POWER','PSCRIPT','PYTHON3','QP','RAR','RC','REPLACE','RESTORE','RUBYC','RUSTC','SASS','SETVER','SHARE','SHUTDOWN','SORT','SOUND','SQLCMD','ST','SUBST','SYS','TAR','TC','TD','TM','TREE','TSC','TURBO','UNDELETE','UNDISKPC','UNPACK','UNZIP','UPTIME','VMDISK','WC','WEBSRV','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
   'Zero 1-2-3 : tableur fa'#135'on Lotus 1-2-3 (fichiers .WK1, .WKS, .WK3, .WK4)',
   'Calculatrice arithm'#130'tique : entiers et r'#130'els, bases 2, 8, 16',
@@ -5743,6 +5743,7 @@ Const
   'Chercher une cha'#140'ne de caract'#138'res dans des fichiers',
   'Formater un disque (FAT12, FAT16, FAT32, HPFS, NTFS)',
   'Choisir les unit'#130's d''OS/2 que voient les sessions DOS',
+  'Transf'#130'rer des fichiers par FTP (clone de la commande ftp)',
   'Gestion de versions git (Zero Git : clone, commit, push, log...)',
   'Charger la table des caract'#138'res des modes graphiques',
   'Chercher des motifs (expressions r'#130'guli'#138'res) dans des fichiers',

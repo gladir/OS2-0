@@ -50,6 +50,8 @@ Le dossier <b>Outils réseau</b> du bureau contient le <b>Client FTP</b> (FTPCLI
 
 <img width="640" height="480" alt="OS2-Zero : le Client FTP connecté au Serveur FTP du même ordinateur (127.0.0.1)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/FTPSRV_FTPCLI.png" />
 
+<b>Nouveau (demande 400) : commande FTP.</b> Pour les transferts en ligne de commande et les scripts, OS2-Zero a aussi la commande <b>FTP</b> (FTP.EXE, clone de la commande <code>ftp</code> d'OS/2 Warp, de Windows et de BSD, en mode texte) : <code>FTP hôte</code>, <code>FTP -s:script</code>, <code>FTP &lt; fichier</code>. Voir <a href="Commandes#commande-ftp--clone-de-la-commande-ftp-ftppas-nouveau-demande-400">Commande FTP</a>.
+
 ## Outils réseau : Client SSH (APPS/SSHCLI.PAS)
 
 
