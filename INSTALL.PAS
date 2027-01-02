@@ -9320,6 +9320,9 @@ Begin
             386, d'apres JOVIAL86 et JOVCW32 de DEV-COOLS) ; exemples .JOV
             dans C:\JOVIAL }
           (U = 'JOVIALC.EXE') Or
+          { dossier Developer Kit : Jovial Developer (JOVDEV, demande 404),
+            EDI MDI de JOVIALC }
+          (U = 'JOVDEV.EXE') Or
           { dossier Developer Kit : compilateur Ruby (RUBYC) et son EDI
             Ruby Developer (RUBYDEV) ; exemples .RB dans C:\RUBY }
           (U = 'RUBYC.EXE') Or (U = 'RUBYDEV.EXE') Or

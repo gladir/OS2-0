@@ -2442,6 +2442,10 @@ Begin
     { source ou projet PL/I : PL/1 Developer (EDI de PL1C, demande 271) }
     Else If ((X = 'PLI') Or (X = 'PL1') Or (X = 'PLP')) And
             (AppPath('PL1DEV.EXE') <> '') Then A := AppPath('PL1DEV.EXE')
+    { source, COMPOOL ou projet Jovial : Jovial Developer (EDI de JOVIALC,
+      demande 404) }
+    Else If ((X = 'JOV') Or (X = 'J73') Or (X = 'CPL') Or (X = 'JVP')) And
+            (AppPath('JOVDEV.EXE') <> '') Then A := AppPath('JOVDEV.EXE')
     { source ou projet Ruby : Ruby Developer (EDI de RUBYC) }
     Else If ((X = 'RB') Or (X = 'RBW') Or (X = 'RBP')) And
             (AppPath('RUBYDEV.EXE') <> '') Then A := AppPath('RUBYDEV.EXE')
