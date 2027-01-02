@@ -40,6 +40,7 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [Configuration des unités (DDINSTAL.PAS) (nouveau, demande 165)](#configuration-des-unités-ddinstalpas-nouveau-demande-165)
 - [Son (SOUND.PAS) (nouveau, demande 174)](#son-soundpas-nouveau-demande-174)
 - [Gestion de l'alimentation (APPS/ALIMENT.PAS) (nouveau, demande 225)](#gestion-de-lalimentation-appsalimentpas-nouveau-demande-225)
+- [COS (Cray-1) (APPS/COS.PAS) (nouveau, demande 399)](#cos-cray-1-appscospas-nouveau-demande-399)
 
 ## Système OS2-Zero : ScanDisk (SCANDISK.PAS)
 
@@ -1786,3 +1787,75 @@ Les réglages sont ceux du noyau : la commande POWER et cette fenêtre disent to
 Pour cette fenêtre, l'extinction de l'écran du noyau a été revue : elle met à 0 le bit PAS du contrôleur d'attributs du VGA (seule la couleur du bord, noire, est affichée ; la mémoire de la carte n'est pas touchée) et, au rallumage, avance le compteur des bascules de session : PM redessine tout l'écran, comme au retour d'une session plein écran. (Sous QEMU en mode VESA, sans ce rafraîchissement, seules les lignes redessinées ensuite réapparaissaient.)
 
 <b>Essais</b> (QEMU, CD en direct) : objet du dossier Configuration du système → fenêtre ; les trois pages, onglets et aides ; ADV:MIN avec extinction après 2 minutes appliqué, puis <code>POWER</code> dans la console série (ADV:MIN, « après 2 min sans clavier ni souris ») ; <code>POWER ADV:MAX</code> dans la console série → la fenêtre suit ; ADV:MIN avec 1 minute : écran noir au bout de 72 s, rallumé par une touche (Maj), image entière ; Éteindre l'écran maintenant puis Maj (le message de la barre d'état s'efface au rallumage) ; délai 999 refusé ; Par défaut ; Redémarrer → Oui (nouvel écran de démarrage du noyau sur COM1) ; Arrêter l'ordinateur → Non, puis → Oui (le processus QEMU se termine : mise hors tension ACPI).
+
+## COS (Cray-1) (APPS/COS.PAS) (nouveau, demande 399)
+
+<img width="640" height="480" alt="OS2-Zero : COS (Cray-1) en fenêtre : job interactif, CFT compile une boucle DO, LDR l'exécute, STATUS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COS_FENETRE.png" />
+
+**COS.EXE** (source [`APPS/COS.PAS`](https://github.com/gladir/OS2-0/blob/main/APPS/COS.PAS), un seul fichier) est une station du **COS** (*Cray Operating System*, versions 1.x), le système d'exploitation par lots du superordinateur **Cray-1** de Cray Research. On y tape les instructions de contrôle (*control statements*) de COS une par une, comme à un terminal relié au Cray, ou l'on soumet un paquet de cartes (un fichier job) en traitement par lots. Tout est **réécrit en Pascal** : le processeur des instructions de contrôle, les jeux de données, le catalogue des jeux permanents, l'assembleur CAL, un sous-ensemble du compilateur Fortran CFT et l'émulateur du processeur du Cray-1. Le dossier **Système OS2-Zero** reçoit deux objets :
+
+<ul>
+<li><b>COS (Cray-1) en fenêtre</b> (<code>COS</code>) : une fenêtre de Presentation Manager de 80 colonnes sur 25 lignes (police 8 × 16 du VGA en cellules de 7 points : la fenêtre tient dans l'écran de 640 × 480), texte vert sur noir, avec les menus Fichier (Soumettre un job..., Soumettre un exemple, Quitter), Édition (Copier, Coller, Tout sélectionner, avec le presse-papiers de PM ; sélection à la souris, double clic sur un mot), Job (État du job, Journal du job, Liste des exemples, Fin du job, Interrompre le programme), Affichage (texte vert, blanc ou ambre, gardé dans <code>C:\COS\COS.CFG</code> ; effacer l'écran) et Aide (instructions de contrôle, utilisation de la station, À propos).</li>
+<li><b>COS (Cray-1) plein écran</b> (<code>COS /PLEIN</code>) : sa propre session texte de 80 × 25 (Alt+F4 ou <code>BYE</code> pour quitter, Ctrl+Échap revient au bureau).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : objets COS (Cray-1) en fenêtre et COS (Cray-1) plein écran du dossier Système OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COS_DOSSIER.png" />
+
+L'icône de la fenêtre montre le Cray-1, la tour en C à panneaux rouges posée sur sa banquette, avec une petite fenêtre de la station ; celle du plein écran, le moniteur noir de la station où s'affiche COS en vert.
+
+### Un job COS
+
+Un job commence par <code>JOB,JN=nom.</code> puis <code>ACCOUNT,US=utilisateur.</code> ; viennent ensuite les instructions de la forme <code>VERBE,MOTCLE=valeur,MOTCLE=v1:v2.</code> (séparateur <code>,</code> ou <code>(</code>, fin <code>.</code> ou <code>)</code>, commentaire après la fin, lignes commençant par <code>*</code>). <code>EXIT.</code> termine le job : COS affiche alors sa sortie (<code>$OUT</code>), puis le **journal du job** (heure, temps UC, origine CSP, USER ou PDM, message) et le bilan comptable (temps UC, instructions et périodes d'horloge du Cray-1, instructions de contrôle, champ du job, secteurs, jeux permanents). La sortie complète est aussi écrite dans <code>C:\COS\OUT\nom.LST</code>. Dans un fichier job, une ligne <code>/EOF</code> sépare les instructions des fichiers de données suivants du jeu <code>$IN</code> (source lu par CAL ou CFT, données lues par le programme) ; en job interactif, une instruction qui lit <code>$IN</code> fait passer la station à l'invite <code>$IN&gt;</code> (<code>/EOF</code> termine la saisie). Après une fin anormale, COS saute jusqu'au <code>EXIT</code> suivant et reprend après lui, comme le vrai COS.
+
+<ul>
+<li><b>Jeux de données locaux</b> (en mémoire, faits d'enregistrements et de fins de fichier) : ASSIGN, RELEASE, REWIND, SKIPR, SKIPF, SKIPD, COPYR, COPYF, COPYD, COPYU, WRITEDS, COMPARE.</li>
+<li><b>Jeux de données permanents</b> (PDN, ID, édition ED, rétention RT, propriétaire OWN, mots de passe R, W, M, accès public PAM) : ACCESS, SAVE, DELETE, ADJUST, MODIFY, PERMIT, AUDIT, ACQUIRE. Ils sont rangés dans <code>C:\COS\PDS</code> (catalogue <code>CATALOG.TXT</code> et un fichier par édition) et <b>gardés d'une session à l'autre</b> ; les utilisateurs (ACCOUNT, UPW, NUPW) sont dans <code>C:\COS\PDS\USERS.TXT</code>.</li>
+<li><b>Échanges avec OS2-Zero</b> (le « frontal ») : <code>FETCH,DN=,TEXT='fichier'.</code> lit un fichier (relatif à <code>C:\COS</code>), <code>DISPOSE</code> l'imprime dans la sortie (DC=PR), l'écrit dans un fichier (DC=ST) ou le soumet comme job (DC=IN) ; <code>SUBMIT,DN=.</code>.</li>
+<li><b>Structures de contrôle</b> : IF, ELSEIF, ELSE, ENDIF, LOOP, EXITLOOP, ENDLOOP, SET et les registres J0 à J7 (ABTCODE et FL en lecture ; opérateurs .EQ. .NE. .LT. .LE. .GT. .GE. .AND. .OR.), procédures PROC/ENDPROC avec paramètres (<code>&amp;DN</code>), CALL,DN= et RETURN.</li>
+<li><b>Programmes</b> : <b>CAL</b> (assembleur du Cray-1, listage en octal), <b>CFT</b> (Fortran : PROGRAM, INTEGER, REAL, DIMENSION, PARAMETER, DATA, expressions, fonctions intrinsèques, IF logique, arithmétique et bloc, DO, GO TO, PRINT, WRITE, READ ; comme le vrai CFT, il <b>vectorise</b> les boucles DO simples : tranches de 64 éléments dans les registres V), <b>LDR</b> (charge et exécute une image absolue, AB= en garde une copie), un jeu local contenant une image qui s'exécute comme un verbe, <b>UPDATE</b> (bibliothèque de programmes : *DECK, *IDENT, *INSERT, *DELETE, *COMPILE), DUMPJOB, DUMP et DEBUG après une erreur.</li>
+<li><b>Autres</b> : MEMORY, OPTION, SWITCH, ECHO, ROLLJOB, NORERUN, RERUN. Commandes de la station (propres à OS2-Zero) : HELP [verbe], STATUS, SUBMIT fichier, LOGFILE, EXEMPLES, CLS, BYE ; flèches haut et bas : lignes précédentes ; Ctrl+C interrompt le programme du job. Une longue sortie passe par une pagination (Entrée ou espace : page suivante, Q : fin).</li>
+</ul>
+
+<table>
+<tr><td><img width="320" height="240" alt="COS (Cray-1) : le menu Fichier, Soumettre un exemple" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COS_MENU.png" /></td>
+<td><img width="320" height="240" alt="COS (Cray-1) : le menu Job" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COS_JOB.png" /></td></tr>
+<tr><td><img width="320" height="240" alt="COS (Cray-1) : Fichier, Soumettre un job... (choix d'un fichier .JOB)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COS_SOUMETTRE.png" /></td>
+<td><img width="320" height="240" alt="COS (Cray-1) : HELP, les instructions de contrôle, en texte ambre" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COS_AIDE.png" /></td></tr>
+</table>
+
+### Le processeur du Cray-1, CAL et les images .ABS
+
+L'assembleur **CAL** reprend **CAL.PAS** du dépôt DEV-COOLS de l'auteur (deux passes, encodages du *CRAY-1 Hardware Reference Manual*), complété : instructions mémoire, registres A, S, V, B et T, transferts en bloc, masques et décalages, toutes les opérations scalaires et vectorielles (flottantes, demi-précision, inverse, comptes de population), constantes <code>O'777</code>, <code>D'12</code>, <code>X'FF</code>, réels et chaînes dans CON et DATA, START, attribut « mot » des étiquettes de données. L'émulateur part de **CRAYRUN.PAS** du même dépôt et exécute les deux sortes d'images <code>.ABS</code> (« COS Absolute Binary » de CRAYRUN) :
+
+<ul>
+<li>celles de CAL et de CFT de COS.EXE (signature <code>CRAY-1CA</code>) : jeu d'instructions réel du Cray-1 (registres A, S, V, B, T, VL, VM, horloge RT ; tout sauf les canaux d'E/S), format flottant du Cray-1 (exposant de 15 bits, coefficient de 48 bits), temps compté en périodes de 12,5 ns ;</li>
+<li>celles d'<code>OS2PC -CCRAY1</code> (et de TPCW32), dont les codes d'opération sont ceux de CRAYRUN et non ceux du vrai Cray-1 : elles passent par un décodeur à part, comme dans CRAYRUN. <code>IMAGE/COS/BONJOUR.PAS</code> est compilé par <code>OS2PC -CCRAY1</code> pendant la construction en <code>C:\COS\BONJOUR.ABS</code>, que BONJOUR.JOB lit par FETCH et exécute.</li>
+</ul>
+
+Les programmes parlent à COS par l'instruction <code>EX</code> (convention propre à OS2-Zero : S0 = code + 256 × i) : fin normale ou anormale, message au journal, écriture d'entiers, de réels et de texte dans <code>$OUT</code>, lecture de <code>$IN</code>, fonctions mathématiques, SECOND (temps UC).
+
+### Exemples (C:\COS)
+
+<table>
+<tr><th>Job</th><th>Ce qu'il montre</th></tr>
+<tr><td>BONJOUR.JOB</td><td>programme Pascal compilé par OS2PC -CCRAY1 : FETCH, exécution comme verbe, LDR,AB=</td></tr>
+<tr><td>CALDEMO.JOB</td><td>CAL : boucle scalaire (somme de 1 à 100), registres vectoriels (somme des carrés), sorties par EX</td></tr>
+<tr><td>VECTEUR.JOB</td><td>CFT : SAXPY sur 1000 éléments, boucle vectorisée puis scalaire, temps UC par SECOND (accélération d'environ 25)</td></tr>
+<tr><td>PDS.JOB</td><td>jeux permanents : SAVE (une édition de plus à chaque passage), ACCESS, PERMIT, DELETE, NA, AUDIT, DISPOSE</td></tr>
+<tr><td>PROC.JOB</td><td>PROC/ENDPROC avec paramètres, LOOP/EXITLOOP, IF/ELSEIF/ELSE, SET, CALL,DN=</td></tr>
+<tr><td>UPDATE.JOB</td><td>bibliothèque de programmes : création, modification *IDENT/*INSERT/*DELETE, CFT du deck</td></tr>
+<tr><td>ERREUR.JOB</td><td>division par zéro : fin anormale, saut à EXIT, DUMPJOB, DEBUG, DUMP</td></tr>
+<tr><td>DONNEES.JOB</td><td>CFT : READ des données de $IN, moyenne et écart type</td></tr>
+</table>
+
+<img width="640" height="480" alt="COS (Cray-1) : AUDIT,LO=L après deux passages de PDS.JOB dans deux sessions de COS : éditions 1 et 2 du jeu permanent ESSAI" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COS_PDS.png" />
+
+<img width="720" height="400" alt="COS (Cray-1) plein écran : fin du listage de CALDEMO.JOB, résultats et journal du job" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/COS_PLEIN.png" />
+
+Ligne de commande : <code>COS</code> (fenêtre), <code>COS /PLEIN</code> (plein écran), <code>COS fichier.JOB</code> (job soumis au démarrage), <code>/VERT</code>, <code>/BLANC</code>, <code>/AMBRE</code>, <code>COS /?</code> (syntaxe), <code>COS /TEST "ligne|ligne|..."</code> (les lignes sont tapées à la station et l'écran est écrit sur COM1, pour les essais). Sous Linux, le même source se compile avec Free Pascal (<code>fpc -Mtp -O1</code>) ou <code>os2pc -CLINUX32</code> : la station lit alors l'entrée standard (répertoire <code>./cosdir</code>).
+
+<b>Corrigé en chemin</b> : dans CAL.PAS, une constante écrite comme une expression commençant par un symbole (<code>A1 TABLE+1</code>) était refusée, et sous <code>BASE H</code> la constante <code>0D12</code> était lue comme le décimal 12 ; dans CRAYRUN.PAS, l'adresse des chaînes était masquée sur 16 bits, le code limité à 4096 parcels, l'entrée lue en parcel 200h alors que le code commence en 0, et l'ERR final comptait comme une erreur. Dans OS2PC (<code>TOOLS/OS2PC.PAS</code>), le tampon des parcels de <code>-CCRAY1</code> de l'outil hôte passe de 32768 à 1048576 parcels : le runtime embarqué le remplissait à lui seul et tout programme échouait sur « buffer code parcels saturé ». Deux défauts d'OS2PC restent contournés dans COS.PAS : une constante typée Int64 initialisée par <code>-9223372036854775807 - 1</code> vaut 0, et <code>Copy(S, K, 1)[1]</code> rend 0 ; et l'arrière-plan <code>-CCRAY1</code> ne sait pas encore compiler une boucle <code>For</code> ni une multiplication (BONJOUR.PAS n'utilise que <code>While</code> et des additions).
+
+<b>Essais</b> (QEMU, CD en direct) : les deux objets du dossier ; en fenêtre, un job interactif (JOB, ACCOUNT, CAL puis LDR ; CFT d'une boucle DO puis LDR ; SAVE ; AUDIT ; STATUS), Fichier → Soumettre un exemple (VECTEUR, PDS), Fichier → Soumettre un job... (UPDATE.JOB par la boîte de choix), Job → Fin du job, copier un mot et le coller à l'invite, texte ambre, HELP, la pagination, BYE puis une nouvelle session de COS où AUDIT retrouve les éditions 1 et 2 de ESSAI, Alt+F4 ; en plein écran, EXEMPLES, SUBMIT CALDEMO et sa pagination, Alt+F4. Par COM1 (<code>COS /TEST</code>) : CALDEMO, BONJOUR et VECTEUR. Sous Linux, les huit exemples donnent la même sortie avec Free Pascal et avec <code>os2pc -CLINUX32</code>, ainsi qu'un job interactif avec saisie des données et des erreurs (verbe inconnu, jeu absent, erreur de CAL et de CFT, limite de temps T=).
+
+Limites connues : écrit de mémoire, sans les manuels de COS sous les yeux (les copies en ligne n'étaient pas accessibles) : la syntaxe et les mots-clés suivent COS 1.x dans les grandes lignes, et les messages, en français, ne reprennent pas les numéros de messages de COS. Pas de canaux d'E/S, de bandes, d'échange (*exchange package*) ni de multiprogrammation : les jobs soumis passent l'un après l'autre. BUILD (bibliothèques de modules relogeables) est ignoré et SEGLDR refusé ; les formats de blocs de COS (BCW/RCW) ne sont pas reproduits. Les services EX ne sont pas les vraies requêtes de COS ni la bibliothèque $FTLIB. CFT : un seul programme principal (pas de SUBROUTINE, FUNCTION, CALL, COMMON, COMPLEX, CHARACTER), FORMAT accepté mais ignoré (format libre). Le temps UC vient d'une table approchée des durées des instructions, pas du cadencement exact du Cray-1 ; les calculs flottants passent par le Double de l'hôte.

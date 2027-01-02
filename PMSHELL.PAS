@@ -538,6 +538,14 @@ Const
     sur un CoCo 3 blanc a clavier gris ; plein ecran : le moniteur seul,
     plus grand, sur son pied }
   OB_OS9L2WIN = 82; OB_OS9L2FS = 83; IC_OS9L2 = 282; IC_OS9L2FS = 283;
+  { Systeme OS2-Zero : COS (Cray-1) en fenetre et COS (Cray-1) plein ecran
+    (APPS/COS.PAS, station du COS 1.x du Cray-1 : instructions de controle,
+    jeux de donnees, CAL, CFT et emulateur du CPU recrits en Pascal) : le
+    Cray-1 (tour en C a panneaux rouges sur sa banquette brune) et une
+    petite fenetre de la station (texte vert sur noir) ; plein ecran : le
+    moniteur noir de la station, COS en vert, sur son pied. Numeros pris a
+    l'ecart de la suite, apres ceux d'OS-9 }
+  OB_COSWIN = 84; OB_COSFS = 85; IC_COS = 284; IC_COSFS = 285;
   { Systeme OS2-Zero : Fenetre C64 et C64 plein ecran (APPS/C64.PAS,
     emulateur C64 demarre sur la ROM maison APPS/C64ROM.PAS, KERNAL et
     BASIC V2 ecrits en Pascal) : televiseur gris dont l'ecran bleu a
@@ -23164,6 +23172,8 @@ Begin
     OB_OS9FS : Icon := IC_OS9FS;
     OB_OS9L2WIN : Icon := IC_OS9L2;
     OB_OS9L2FS : Icon := IC_OS9L2FS;
+    OB_COSWIN : Icon := IC_COS;
+    OB_COSFS : Icon := IC_COSFS;
     OB_C64WIN : Icon := IC_C64;
     OB_C64FS : Icon := IC_C64FS;
     OB_SHUTDOWN : Icon := IC_SHUTDOWN;
@@ -23750,6 +23760,14 @@ Begin
             lances d'office, Multi-Vue recrit en Pascal }
           Dummy := NewItem(V, IC_OS9L2, OB_OS9L2WIN, 'OS-9 Level II en fen'#136'tre', '');
           Dummy := NewItem(V, IC_OS9L2FS, OB_OS9L2FS, 'OS-9 Level II plein '#130'cran', '');
+        End;
+        { COS (Cray-1) (APPS/COS.PAS) : station du Cray Operating System du
+          Cray-1 (jobs, jeux permanents, CAL, CFT, emulateur du CPU) ; fenetre
+          de PM ou sa propre session texte plein ecran }
+        If FileExists('C:\COS.EXE') Then
+        Begin
+          Dummy := NewItem(V, IC_COS, OB_COSWIN, 'COS (Cray-1) en fen'#136'tre', '');
+          Dummy := NewItem(V, IC_COSFS, OB_COSFS, 'COS (Cray-1) plein '#130'cran', '');
         End;
       End;
     VK_MM :
@@ -29409,6 +29427,63 @@ Begin
           GBox(Hps, X + 27, Y + 4, X + 29, Y + 5, CLR_RED, DRO_FILL);
         End;
       End;
+    IC_COS, IC_COSFS :
+      Begin
+        { Cray-1 : tour en C a panneaux verticaux rouges (ombres rouge fonce,
+          ouverture du C au milieu) sur sa banquette circulaire brune a
+          coussins ; fenetre : une petite fenetre de la station par-dessus
+          (titre bleu, texte vert sur noir) ; plein ecran : le moniteur noir
+          de la station (COS en lettres vertes, invite et curseur) sur son
+          pied, la banquette du Cray-1 dessous }
+        If Icon = IC_COSFS Then
+        Begin
+          FBox(Hps, X + 1, Y + 9, X + 30, Y + 31, CLR_DARKGRAY, CLR_BLACK);
+          GBox(Hps, X + 3, Y + 11, X + 28, Y + 29, CLR_BLACK, DRO_FILL);
+          { C }
+          GBox(Hps, X + 5, Y + 20, X + 9, Y + 21, CLR_GREEN, DRO_FILL);
+          GBox(Hps, X + 5, Y + 27, X + 9, Y + 28, CLR_GREEN, DRO_FILL);
+          GBox(Hps, X + 5, Y + 20, X + 6, Y + 28, CLR_GREEN, DRO_FILL);
+          { O }
+          GBox(Hps, X + 11, Y + 20, X + 16, Y + 28, CLR_GREEN, DRO_FILL);
+          GBox(Hps, X + 13, Y + 22, X + 14, Y + 26, CLR_BLACK, DRO_FILL);
+          { S }
+          GBox(Hps, X + 18, Y + 27, X + 23, Y + 28, CLR_GREEN, DRO_FILL);
+          GBox(Hps, X + 18, Y + 24, X + 19, Y + 27, CLR_GREEN, DRO_FILL);
+          GBox(Hps, X + 18, Y + 24, X + 23, Y + 25, CLR_GREEN, DRO_FILL);
+          GBox(Hps, X + 22, Y + 20, X + 23, Y + 24, CLR_GREEN, DRO_FILL);
+          GBox(Hps, X + 18, Y + 20, X + 23, Y + 21, CLR_GREEN, DRO_FILL);
+          { invite COS> et curseur }
+          GLn(Hps, X + 5, Y + 16, X + 12, Y + 16, CLR_GREEN);
+          GBox(Hps, X + 14, Y + 13, X + 16, Y + 14, CLR_GREEN, DRO_FILL);
+          { pied et banquette }
+          GBox(Hps, X + 13, Y + 6, X + 18, Y + 8, CLR_DARKGRAY, DRO_FILL);
+          FBox(Hps, X + 3, Y + 1, X + 28, Y + 5, CLR_BROWN, CLR_BLACK);
+          GLn(Hps, X + 4, Y + 4, X + 27, Y + 4, CLR_YELLOW);
+          GLn(Hps, X + 11, Y + 2, X + 11, Y + 4, CLR_BLACK);
+          GLn(Hps, X + 20, Y + 2, X + 20, Y + 4, CLR_BLACK);
+        End
+        Else
+        Begin
+          { la tour : panneaux rouges et rouge fonce, dessus noir }
+          FBox(Hps, X + 3, Y + 10, X + 24, Y + 29, CLR_RED, CLR_BLACK);
+          For R := 0 To 4 Do
+            GLn(Hps, X + 5 + R * 4, Y + 11, X + 5 + R * 4, Y + 28, CLR_DARKRED);
+          GBox(Hps, X + 12, Y + 11, X + 14, Y + 28, CLR_BLACK, DRO_FILL);
+          GLn(Hps, X + 4, Y + 28, X + 23, Y + 28, CLR_PINK);
+          { la banquette : coussins bruns, dessus clair }
+          FBox(Hps, X + 0, Y + 2, X + 27, Y + 10, CLR_BROWN, CLR_BLACK);
+          GLn(Hps, X + 1, Y + 9, X + 26, Y + 9, CLR_YELLOW);
+          For R := 1 To 3 Do
+            GLn(Hps, X + R * 7, Y + 3, X + R * 7, Y + 9, CLR_BLACK);
+          { petite fenetre de la station }
+          FBox(Hps, X + 17, Y + 17, X + 31, Y + 31, CLR_PALEGRAY, CLR_BLACK);
+          GBox(Hps, X + 18, Y + 28, X + 30, Y + 30, CLR_DARKBLUE, DRO_FILL);
+          GBox(Hps, X + 18, Y + 18, X + 30, Y + 27, CLR_BLACK, DRO_FILL);
+          GLn(Hps, X + 19, Y + 25, X + 27, Y + 25, CLR_GREEN);
+          GLn(Hps, X + 19, Y + 22, X + 25, Y + 22, CLR_GREEN);
+          GBox(Hps, X + 19, Y + 19, X + 20, Y + 20, CLR_GREEN, DRO_FILL);
+        End;
+      End;
     IC_OS9L2, IC_OS9L2FS :
       Begin
         { moniteur blanc du CoCo 3 : Multi-Vue sur fond bleu (barre de
@@ -32398,6 +32473,8 @@ Begin
     OB_OS9FS : T := T + ' : terminal OS-9 Level I C:\OS9.EXE dans sa propre session plein '#130'cran (Alt+F4 ou bye pour quitter).';
     OB_OS9L2WIN : T := T + ' : OS-9 Level II du CoCo 3 (C:\OS9.EXE /L2) dans une fen'#136'tre de PM : control -e et gshell lanc'#130's d''office (Multi-Vue).';
     OB_OS9L2FS : T := T + ' : OS-9 Level II du CoCo 3 et Multi-Vue en plein '#130'cran graphique (Alt+F4, bye ou Fichiers - Quitter).';
+    OB_COSWIN : T := T + ' : station COS du Cray-1 C:\COS.EXE (jobs, jeux permanents, CAL, CFT, '#130'mulateur du CPU) dans une fen'#136'tre de PM.';
+    OB_COSFS : T := T + ' : station COS du Cray-1 C:\COS.EXE dans sa propre session plein '#130'cran (Alt+F4 ou BYE pour quitter).';
     OB_ZPSFS : T := T + ' : interpr'#130'teur de commandes '#133' objets C:\ZPSHELL.EXE (plein '#130'cran).';
     OB_ZPSWIN : T := T + ' : interpr'#130'teur de commandes '#133' objets C:\ZPSHELL.EXE dans une fen'#136'tre de PM (PMVIOP.DLL).';
   Else
@@ -33278,6 +33355,20 @@ Begin
         If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
         RunTitle := 'OS-9 Level II';
         RunProgram('C:\OS9.EXE', '/L2 /PLEIN', P, False);
+        RunTitle := '';
+      End;
+    OB_COSWIN :
+      Begin
+        { COS (Cray-1) en fenetre : COS.EXE, programme de PM }
+        RunPm('C:\COS.EXE', '');
+      End;
+    OB_COSFS :
+      Begin
+        { COS (Cray-1) plein ecran : COS.EXE /PLEIN dans sa propre session
+          texte de 80 x 25 (Alt+F4 ou BYE ; Ctrl+Echap revient au bureau) }
+        If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
+        RunTitle := 'COS (Cray-1)';
+        RunProgram('C:\COS.EXE', '/PLEIN', P, False);
         RunTitle := '';
       End;
     OB_APPLE2WIN :

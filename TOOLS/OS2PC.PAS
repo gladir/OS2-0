@@ -60211,7 +60211,11 @@ Const
   CRAY_OP_STS     = $48;   { 110 octal - M(Aj+exp) <- Si }
   CRAY_OP_LDIMM   = $60;   { 140 octal - Si <- imm22     }
 
-  CRAY_MAX_PARCELS = {$IFDEF OS2PC}16{$ELSE}32768{$ENDIF};
+  { 1048576 parcels (2 Mo) pour l'outil hote : le runtime embarque
+    (environ 78 Ko de donnees, une parcel par octet) depassait les 32768
+    parcels d'origine, et tout programme -CCRAY1 echouait sur "buffer
+    code parcels sature". }
+  CRAY_MAX_PARCELS = {$IFDEF OS2PC}16{$ELSE}1048576{$ENDIF};
 
 Type
   TCrayParcel = Word;

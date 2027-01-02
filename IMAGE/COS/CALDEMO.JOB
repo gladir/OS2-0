@@ -1,0 +1,79 @@
+JOB,JN=CALDEMO,T=5.
+ACCOUNT,US=CRAY.
+* Assemble le programme CAL du deuxieme fichier de
+* $IN dans $BLD, puis LDR le charge et l'execute.
+CAL.
+LDR.
+EXIT.
+/EOF
+         IDENT     CALDEMO
+*        Demonstration de l'assembleur CAL du Cray-1 (OS2-Zero).
+*        1) somme des entiers de 1 a 100 dans les registres S ;
+*        2) TABX(i) = i (reels), puis V3 = TABX * TABX par les
+*           registres vectoriels (VL = 64) et somme des carres.
+*        Sorties par EX (S0 = code + 256 * i) : 10 debut de ligne,
+*        11 entier Si, 12 reel Si, 13 texte (A1 adresse, A2 longueur),
+*        14 fin de ligne, 1 fin du programme.
+         START     DEBUT
+DEBUT    S1        0               somme
+         S2        1               compteur
+         S3        100             limite
+         S4        1
+BOUCLE   S1        S1+S2
+         S2        S2+S4
+         S0        S3-S2
+         JSP       BOUCLE          tant que 100 - compteur >= 0
+         S0        10
+         EX
+         A1        MSG1
+         A2        22
+         S0        13
+         EX
+         S0        11+256*1        ecrit S1
+         EX
+         S0        14
+         EX
+*        remplissage de TABX : A3 = 1 a 64
+         A3        1
+         A4        64
+         A6        1
+REMPL    S5        +FA3            entier -> reel (non normalise)
+         S5        S0+FS5          normalisation (S0 lu comme 0)
+         TABX-1,A3 S5
+         A3        A3+A6
+         A0        A4-A3
+         JAP       REMPL
+*        calcul vectoriel
+         A1        64
+         VL        A1
+         A0        TABX
+         V1        ,A0,1           charge 64 mots
+         V3        V1*FV1          produit flottant
+         A0        TABY
+         ,A0,1     V3              range 64 mots
+*        somme des 64 elements de V3
+         S7        0
+         A2        0
+SOMME    S6        V3,A2
+         S7        S7+FS6
+         A2        A2+A6
+         A0        A4-A2
+         JAN       SOMME
+         S0        10
+         EX
+         A1        MSG2
+         A2        30
+         S0        13
+         EX
+         S0        12+256*7        ecrit le reel S7
+         EX
+         S0        14
+         EX
+         S0        1
+         EX
+MSG1     DATA      'Somme de 1 a 100    : '
+MSG2     DATA      'Somme des carres (vecteurs) : '
+TABX     BSS       64
+TABY     BSS       64
+         END
+/EOF

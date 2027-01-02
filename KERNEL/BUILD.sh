@@ -1559,6 +1559,19 @@ cp "$W/cd/SBAUDIO.DLL" "$W/cd/PCNET.DLL" "$W/cd/DDINSTAL/"
 # d'office, Multi-Vue recrit en Pascal ; disque C:\OS9\D0L2.OS9)
 echo "== OS-9 Level I (OS2PC : APPS/OS9.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/OS9.PAS" "$W/cd/OS9.EXE" > "$W/OS9.log" 2>&1 || { cat "$W/OS9.log"; exit 1; }
+# COS (Cray-1) en fenetre et COS (Cray-1) plein ecran (dossier Systeme
+# OS2-Zero) : un seul source, APPS/COS.PAS, station du COS 1.x (Cray Operating
+# System) du Cray-1 recrite en Pascal : instructions de controle (JOB, ACCOUNT,
+# ACCESS, SAVE, IF, LOOP, PROC...), jeux de donnees locaux et permanents
+# (C:\COS\PDS), assembleur CAL (d'apres CAL.PAS de DEV-COOLS), sous-ensemble de
+# CFT (Fortran, boucles vectorisees), UPDATE, et emulateur du CPU du Cray-1
+# (d'apres CRAYRUN.PAS de DEV-COOLS) qui charge les images .ABS de CAL, de CFT et
+# d'OS2PC -CCRAY1. Exemples IMAGE/COS (jobs .JOB) dans C:\COS, avec BONJOUR.ABS
+# compile ici par OS2PC -CCRAY1 (lu par BONJOUR.JOB avec FETCH)
+echo "== COS (Cray-1) (OS2PC : APPS/COS.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/COS.PAS" "$W/cd/COS.EXE" > "$W/COS.log" 2>&1 || { cat "$W/COS.log"; exit 1; }
+Exemples COS "$ROOT"/IMAGE/COS/*.*
+"$W/os2pc" -Q -CCRAY1 "$ROOT/IMAGE/COS/BONJOUR.PAS" "$W/cd/COS/BONJOUR.ABS" > "$W/COSBONJ.log" 2>&1 || { cat "$W/COSBONJ.log"; exit 1; }
 # Carnet d'adresses (dossier Productivite) : portage de WAB.PAS du depot
 # Pasdows95 pour Presentation Manager (liste des contacts, fiche a onglets,
 # recherche, importation/exportation CSV et vCard, impression) ; les contacts

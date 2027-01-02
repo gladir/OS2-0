@@ -1,0 +1,14 @@
+JOB,JN=BONJOUR.
+ACCOUNT,US=CRAY.
+* BONJOUR.ABS : BONJOUR.PAS compile par OS2PC -CCRAY1
+* (fichier "COS Absolute Binary" de CRAYRUN, depot
+* DEV-COOLS). FETCH le lit du frontal (C:\COS) dans
+* le jeu local BONJOUR, qui s'execute ensuite en
+* l'utilisant comme verbe.
+FETCH,DN=BONJOUR,TEXT='BONJOUR.ABS'.
+BONJOUR.
+* La meme image, par le chargeur, avec une copie dans
+* le jeu COPIE.
+LDR,DN=BONJOUR,AB=COPIE.
+AUDIT.
+EXIT.
